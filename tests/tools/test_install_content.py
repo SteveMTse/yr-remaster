@@ -698,8 +698,19 @@ def with_releases(env: Env, releases: str) -> None:
     installer.write_text(releases + installer.read_text(encoding="utf-8"), encoding="utf-8")
 
 
-# A release that installs by copying, as the Origin release does; it is appended to release nodes.
-COPY_INSTALL = "\tInstall:\n\t\tContentPackage:\n\t\t\tName: base\n\t\t\tActions:\n\t\t\t\tCopy: .\n"
+def copy_install(folder: str = ".", sources: dict[str, str] | None = None) -> str:
+    """An Install node copying each destination from `folder/<source>`, as the Origin release does."""
+    sources = sources if sources is not None else {name: name for name in SOURCE_FILES}
+    lines = "".join(
+        f"\t\t\t\t\t^SupportDir|Content/{MOD_ID}/{dest}: {src}\n" for dest, src in sources.items()
+    )
+    return (
+        f"\tInstall:\n\t\tContentPackage:\n\t\t\tName: base\n\t\t\tActions:\n\t\t\t\tCopy: {folder}\n" + lines
+    )
+
+
+# Appended to release nodes: copies every fixture file from the top folder.
+COPY_INSTALL = copy_install()
 
 
 def theme_release(env: Env, key: str = "known", digest: str | None = None) -> str:
@@ -887,3 +898,59 @@ def test_install_defaults_to_the_mods_folder_under_the_content_root(
     assert ic.main([*args, "--source", str(env.source_dir)]) == ic.EXIT_OK
     assert sorted(p.name for p in (tmp_path / "Content" / MOD_ID).iterdir()) == sorted(SOURCE_FILES)
     assert ic.main([*args, "--verify"]) == ic.EXIT_OK
+
+
+def identified_by_readme(env: Env, install: str) -> None:
+    """A release identified by a README that no content file is named after, installing with `install`."""
+    (env.source_dir / "README.TXT").write_bytes(b"readme")
+    with_releases(env, f"known: A release\n\tIDFiles:\n\t\treadme.txt: {sha1(b'readme')}\n" + install)
+
+
+def test_identified_release_copies_from_its_own_folder_and_names(env: Env) -> None:
+    """CopySourceAction reads <source>/<Copy folder>/<entry value>, case-insensitively."""
+    data = env.source_dir / "Data" / "Sub"
+    data.mkdir(parents=True)
+    for dest, (source_name, _) in SOURCE_FILES.items():
+        (env.source_dir / source_name).rename(data / f"{dest.upper()}.ORIG")
+    identified_by_readme(env, copy_install("data/sub", {dest: f"{dest}.orig" for dest in SOURCE_FILES}))
+
+    assert env.run() == ic.EXIT_OK
+    for dest in SOURCE_FILES:
+        assert (env.content_dir / dest).read_bytes() == (data / f"{dest.upper()}.ORIG").read_bytes()
+
+
+def test_file_the_identified_release_does_not_copy_is_missing(
+    env: Env, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Another release's destination is not looked up in the top folder for this one."""
+    identified_by_readme(env, copy_install(sources={"base.mix": "base.mix", "lang.mix": "lang.mix"}))
+
+    assert env.run() == ic.EXIT_OK
+    assert status_of(capsys.readouterr().out, "theme.mix") == "missing (optional)"
+    assert not (env.content_dir / "theme.mix").exists()
+
+
+def test_copy_source_that_is_a_symlink_is_missing(env: Env, capsys: pytest.CaptureFixture[str]) -> None:
+    real = env.source_dir.parent / "outside.mix"
+    (env.source_dir / "lang.mix").rename(real)
+    (env.source_dir / "lang.mix").symlink_to(real)
+    identified_by_readme(env, COPY_INSTALL)
+
+    assert env.run() == ic.EXIT_MISMATCH
+    assert status_of(capsys.readouterr().out, "lang.mix") == "missing"
+    assert not env.content_dir.exists()
+
+
+def test_copy_folder_that_leaves_the_source_by_symlink_is_refused(
+    env: Env, capsys: pytest.CaptureFixture[str]
+) -> None:
+    outside = env.source_dir.parent / "outside"
+    outside.mkdir()
+    for source_name, _ in SOURCE_FILES.values():
+        (env.source_dir / source_name).rename(outside / source_name)
+    (env.source_dir / "link").symlink_to(outside)
+    identified_by_readme(env, copy_install("link", {d: s for d, (s, _) in SOURCE_FILES.items()}))
+
+    assert env.run() == ic.EXIT_USAGE
+    assert "outside the source folder" in capsys.readouterr().err
+    assert not env.content_dir.exists()

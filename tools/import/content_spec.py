@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pathlib
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 SUPPORT_CONTENT_PREFIX = "^SupportDir|Content/"
@@ -55,6 +56,14 @@ class IdFile:
 
 
 @dataclass(frozen=True)
+class CopyEntry:
+    """One file a release's Copy action installs."""
+
+    destination: str  # name under ^SupportDir|Content/<mod>/
+    source: str  # path inside the release folder: the Copy folder joined with the entry's value
+
+
+@dataclass(frozen=True)
 class Release:
     """One install source from the installer files ModContent/Sources lists."""
 
@@ -62,6 +71,7 @@ class Release:
     title: str | None  # its value
     id_files: tuple[IdFile, ...]  # empty when it has no IDFiles
     actions: tuple[str, ...] = ()  # the install actions the engine would run, e.g. ("Copy", "Copy")
+    copies: tuple[CopyEntry, ...] = ()  # what its Copy actions install under Content/<mod>/
 
 
 @dataclass(frozen=True)
@@ -196,9 +206,11 @@ def read_releases(mods_dir: pathlib.Path, mod_id: str) -> list[Release]:
     """Every top-level node of every installer file, in file then line order.
 
     Raises ContentSpecError if an installer file can't be read or holds a malformed
-    Sources reference, IDFiles entry, Offset or Length.
+    Sources reference, IDFiles entry, Offset or Length, a key the engine would merge,
+    inherit or remove, or a Copy action whose entries are unsafe or name no source.
     """
     _, mod_content = _mod_content(mods_dir, mod_id)
+    prefix = SUPPORT_CONTENT_PREFIX + mod_id + "/"
     releases: list[Release] = []
     seen: dict[str, pathlib.Path] = {}
     for path in _installer_paths(mod_content, mods_dir):
@@ -213,23 +225,53 @@ def read_releases(mods_dir: pathlib.Path, mod_id: str) -> list[Release]:
                     title=node.value,
                     id_files=_id_files(id_files_node, path) if id_files_node is not None else (),
                     actions=_release_actions(node),
+                    copies=_release_copies(node, prefix, path),
                 )
             )
     return releases
 
 
-def _release_actions(release: YamlNode) -> tuple[str, ...]:
-    """The action keys InstallFromSourceLogic runs for this release, in install order."""
+def _action_nodes(release: YamlNode) -> Iterator[YamlNode]:
+    """The action nodes InstallFromSourceLogic runs for this release, in install order."""
     install = _find_node(release.children, "Install")
     if install is None:
-        return ()
-    actions: list[str] = []
+        return
     for group in _ACTION_GROUPS:
         for child in install.children:
             listed = _find_node(child.children, "Actions") if child.key == group else None
             if listed is not None:
-                actions.extend(action.key for action in listed.children)
-    return tuple(actions)
+                yield from listed.children
+
+
+def _release_actions(release: YamlNode) -> tuple[str, ...]:
+    """The action keys InstallFromSourceLogic runs for this release, in install order."""
+    return tuple(node.key for node in _action_nodes(release))
+
+
+def _release_copies(release: YamlNode, prefix: str, path: pathlib.Path) -> tuple[CopyEntry, ...]:
+    """What this release's Copy actions install under ^SupportDir|Content/<mod>/."""
+    copies: dict[str, CopyEntry] = {}
+    for node in _action_nodes(release):
+        if node.key != "Copy":
+            continue  # any other action installs nothing this tool can copy
+        folder = node.value or ""
+        for child in node.children:
+            if not child.key.startswith(prefix):
+                continue  # another mod's content, which CopySourceAction skips too
+            destination = child.key.removeprefix(prefix)
+            if child.value is None:
+                raise ContentSpecError(
+                    f"{path} line {child.line}: Copy of {destination!r} names no source file"
+                )
+            _check_name(destination, path)
+            source = pathlib.PurePosixPath(folder, child.value).as_posix()
+            if source.startswith("/") or ".." in re.split(r"[/\\]", source):
+                raise ContentSpecError(
+                    f"{path} line {child.line}: Copy source {source!r} leaves the release folder"
+                )
+            # The engine skips a target that already exists, so the first copy of one wins.
+            copies.setdefault(destination, CopyEntry(destination=destination, source=source))
+    return tuple(copies.values())
 
 
 def _mod_content(mods_dir: pathlib.Path, mod_id: str) -> tuple[pathlib.Path, YamlNode]:

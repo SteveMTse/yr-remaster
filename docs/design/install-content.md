@@ -21,12 +21,17 @@ game agree on what a mod needs.
    `Include:` nodes and runs `MiniYaml.Merge` before it reads `ModContent`, so
    repeated sections are combined, not "first wins". Rather than port `Merge`, the
    tool refuses (exit 2, naming file and line) everything `Merge` would change:
-   - a top-level `Include`, or a second top-level `ModContent`;
+   - a top-level `Include`, a second top-level `ModContent`, or any top-level
+     `Inherits*` or `-`-prefixed key (`Merge` resolves those at the top level too);
    - a repeated, `Inherits*` or `-`-prefixed key directly under `ModContent`,
      under `Packages`, or inside one package (`FieldLoader` builds a dictionary
      there, so the engine refuses repeats too);
    - a release key repeated across installer files (`MiniYaml.Load` merges them
      all), or a repeated key directly under a release.
+
+   `TestFiles` is split on commas, empty parts are dropped and the rest are
+   trimmed with .NET's whitespace set, as `FieldLoader` does. A whitespace-only
+   part, which the engine would keep as a file named `""`, is an error.
 
    Repeats deeper down are not merged by the engine (origin.yaml repeats
    `ContentPackage` under `Install`) and are accepted.
@@ -85,10 +90,25 @@ the same line, in every case. The unit tests pin the quirks.
 
 ## Finding the source file
 
-The source file has the destination's base name, matched case-insensitively in
-the top level of the source folder (Wenbo's copy has `THEME.MIX`; the mod wants
-`theme.mix`). Only regular files count. If two files match a name in different
-cases, that's an error: we won't guess.
+When the source is an identified release, each file comes from that release's own
+`Copy` entries, as the engine's `CopySourceAction` reads them:
+`<source>/<Copy folder>/<entry value>`, resolved case-insensitively segment by
+segment (Wenbo's copy has `THEME.MIX`; Origin's entry says `theme.mix`). So a
+renamed copy (cnc's Covert Ops installs `scores-covertops.mix` from `SCORES.MIX`)
+or one from a subfolder (d2k's `Copy: Dune 2000/data`) is found where the engine
+finds it.
+- Only the first entry for a destination counts, because the engine skips a
+  target that already exists.
+- A destination that release doesn't copy is `missing` for it, even if a file of
+  that name sits in the source folder.
+- A source path that is absolute or has a `..` segment is a content-definition
+  error (exit 2). A source that is a symlink counts as missing. A path that
+  leaves the source folder through a symlinked folder is refused (exit 2).
+
+When the mod's installers define no `IDFiles`, no release can be identified. The
+source file is then the regular file in the top level of the source folder whose
+name matches the destination's base name, ignoring case. If two files match in
+different cases, that's an error: we won't guess.
 
 ## Interfaces
 
@@ -110,9 +130,12 @@ install_content.py [--mod ID] [--source DIR] [--content-dir DIR] [--mods-dir DIR
 | `--mods-dir` | `<repo>/mods` |
 | `--manifest` | `<repo>/generated/content-manifest.json` |
 
-Exit codes: 0 success; 1 a required file is missing, the source is not a known
-release, or a verified file doesn't match; 2 usage or configuration errors (bad options, unreadable content
-definitions, unsafe folders, ambiguous source names).
+Exit codes:
+- 0: success.
+- 1: a required file is missing, the source is not a known release, the identified
+  release doesn't install by copying, or a verified file doesn't match.
+- 2: usage or configuration errors (bad options, unreadable content definitions,
+  unsafe folders, ambiguous source names).
 
 ## Identifying the release
 
@@ -200,7 +223,8 @@ and the file ends with a newline, so reruns produce identical files.
 
 ## Verify (`--verify`)
 
-Without `--content-dir` it checks the content folder the manifest recorded. It reads the manifest entry for the mod (exit 2 if there is none: "run the installer
+Without `--content-dir` it checks the content folder the manifest recorded. It
+reads the manifest entry for the mod (exit 2 if there is none: "run the installer
 first"). It re-reads the spec and, for each spec file, checks the content folder:
 - `ok`: size and SHA-256 equal the manifest's;
 - `mismatch`: different (exit 1);

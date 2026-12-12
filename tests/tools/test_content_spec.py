@@ -803,6 +803,56 @@ def test_installer_keys_the_engine_would_merge_are_refused(
         content_spec.read_releases(mods, MOD_ID)
 
 
+def test_release_copies_join_the_copy_folder_and_source_name(tmp_path: pathlib.Path) -> None:
+    a = (
+        "disc:\n"
+        "\tInstall:\n"
+        "\t\tContentPackage:\n"
+        "\t\t\tActions:\n"
+        "\t\t\t\tCopy: .\n"
+        "\t\t\t\t\t^SupportDir|Content/ra2/ra2.mix: RA2.MIX\n"
+        "\t\t\t\t\t^SupportDir|Content/other/x.mix: x.mix\n"
+        "\t\t\t\tCopy: Data/Music\n"
+        "\t\t\t\t\t^SupportDir|Content/ra2/theme.mix: SCORES.MIX\n"
+        "\t\t\t\t\t^SupportDir|Content/ra2/ra2.mix: later.mix\n"
+        "\t\t\t\tExtractMscab: x.cab\n"
+        "\t\t\t\t\t^SupportDir|Content/ra2/language.mix: language.mix\n"
+    )
+    mods = _mods_dir(tmp_path, RELEASES_MOD_YAML, {"installer/a.yaml": a, "installer/b.yaml": ""})
+
+    (disc,) = content_spec.read_releases(mods, MOD_ID)
+    # Only Copy entries for this mod; the engine skips a target that already exists, so the first wins.
+    assert disc.copies == (
+        content_spec.CopyEntry(destination="ra2.mix", source="RA2.MIX"),
+        content_spec.CopyEntry(destination="theme.mix", source="Data/Music/SCORES.MIX"),
+    )
+
+
+@pytest.mark.parametrize(
+    ("copy", "message"),
+    [
+        (
+            "Copy: .\n\t\t\t\t\t^SupportDir|Content/ra2/ra2.mix:\n",
+            r"line 6: Copy of 'ra2.mix' names no source file",
+        ),
+        (
+            "Copy: ..\n\t\t\t\t\t^SupportDir|Content/ra2/ra2.mix: ra2.mix\n",
+            r"line 6: Copy source '\.\./ra2\.mix' leaves",
+        ),
+        (
+            "Copy: .\n\t\t\t\t\t^SupportDir|Content/ra2/ra2.mix: /etc/ra2.mix\n",
+            r"line 6: Copy source '/etc/ra2\.mix' leaves",
+        ),
+        ("Copy: a\\..\\..\n\t\t\t\t\t^SupportDir|Content/ra2/ra2.mix: x\n", r"line 6: Copy source .* leaves"),
+    ],
+)
+def test_bad_copy_entries_are_errors(tmp_path: pathlib.Path, copy: str, message: str) -> None:
+    a = "disc:\n\tInstall:\n\t\tContentPackage:\n\t\t\tActions:\n\t\t\t\t" + copy
+    mods = _mods_dir(tmp_path, RELEASES_MOD_YAML, {"installer/a.yaml": a, "installer/b.yaml": ""})
+    with pytest.raises(content_spec.ContentSpecError, match=message):
+        content_spec.read_releases(mods, MOD_ID)
+
+
 def test_release_actions_are_what_the_engine_runs(tmp_path: pathlib.Path) -> None:
     """Only the Actions of ContentPackage, BeforeInstall and AfterInstall run (InstallFromSourceLogic)."""
     a = (

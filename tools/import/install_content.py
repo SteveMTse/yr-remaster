@@ -27,6 +27,7 @@ import pathlib
 import shutil
 import sys
 import tempfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -117,18 +118,21 @@ def install(
     content_dir: pathlib.Path,
     *,
     dry_run: bool = False,
+    copies: Mapping[str, str] | None = None,
 ) -> list[FileResult]:
     """Copy the spec's files from source_dir into content_dir; return one result per spec file.
 
-    Raises InstallError for unsafe folder layouts. Returns without copying anything
-    when a required file is missing (those results have status "missing"; the
-    files that are there have status "found").
+    Each file is found by its basename in source_dir unless `copies` maps its name to a path
+    inside the release folder (a release's Copy entries), which is then resolved as the engine
+    does. Raises InstallError for unsafe folder layouts, or when a copy entry resolves outside
+    source_dir. Returns without copying anything when a required file is missing (those results
+    have status "missing"; the files that are there have status "found").
     """
     source = source_dir.resolve()
     content = content_dir.resolve()
     _check_folders(source, content)
 
-    located = [(file, find_source(source, file.name)) for file in spec]
+    located = [(file, _locate(source, file.name, copies)) for file in spec]
     if any(match is None and file.required for file, match in located):
         # Nothing is copied until every required archive is known to be there.
         return [FileResult(file=file, status=_found_status(file, match)) for file, match in located]
@@ -151,6 +155,25 @@ def install(
             status = "copied"
         results.append(FileResult(file=file, status=status, source=match, size=size, sha256=digest))
     return results
+
+
+def _locate(source: pathlib.Path, name: str, copies: Mapping[str, str] | None) -> pathlib.Path | None:
+    """One spec file's source: its release's Copy entry when given, else a top-level name match."""
+    return find_source(source, name) if copies is None else _locate_copy(source, copies, name)
+
+
+def _locate_copy(source: pathlib.Path, copies: Mapping[str, str], name: str) -> pathlib.Path | None:
+    """The regular file in source that a release's Copy entry for `name` names; None if it has none."""
+    relative = copies.get(name)
+    if relative is None:
+        return None  # this release installs nothing under this name
+    match = _resolve_case_insensitive(source, relative)
+    # Symlinks and directories are not archives, as find_source skips them.
+    if match is None or match.is_symlink() or not match.is_file():
+        return None
+    if not _is_inside(match.resolve(), source):
+        raise InstallError(f"{name}: {relative!r} resolves outside the source folder {source}")
+    return match
 
 
 def verify(spec: list[ContentFile], content_dir: pathlib.Path, entry: dict[str, Any]) -> list[FileResult]:
@@ -523,7 +546,13 @@ def _install_run(
             return EXIT_MISMATCH
         print(f"release: {release.key}")
 
-    results = install(spec, source_dir, content_dir, dry_run=dry_run)
+    results = install(
+        spec,
+        source_dir,
+        content_dir,
+        dry_run=dry_run,
+        copies=None if release is None else {entry.destination: entry.source for entry in release.copies},
+    )
     _report(results)
     if any(result.status == "missing" for result in results):
         print(
@@ -534,7 +563,12 @@ def _install_run(
 
     if not dry_run:
         write_manifest(
-            manifest_path, mod_id, source_dir, content_dir, results, release=release.key if release else None
+            manifest_path,
+            mod_id,
+            source_dir,
+            content_dir,
+            results,
+            release=None if release is None else release.key,
         )
     return EXIT_OK
 
