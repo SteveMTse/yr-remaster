@@ -1,0 +1,13 @@
+World:
+	-SpawnStartingUnits:
+	-MapStartingLocations:
+	LuaScript:
+		Scripts: chrono-miner.lua
+	MissionData:
+		Briefing: Regression test for the Chrono Miner. Runs by itself and writes its results to lua.log.
+
+Player:
+	-ConquestVictoryConditions:
+
+garefn:
+	-FreeActor:

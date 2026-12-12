@@ -83,6 +83,17 @@ the engine already does, and could disagree with it.
 - Both join `OpenRA.Mods.RA2.sln`. The Mod SDK builds every `*.sln` in the
   repository root.
 
+## Test maps
+
+Gameplay fixes get a test map under `mods/yr/maps/test/<name>/`, mounted through
+`MapFolders` so `./launch-game.sh Game.Mod=yr Launch.Map=<name>` starts it directly.
+A test map plays itself: its Lua script sets up each case, watches the result, and
+prints `TEST <name> <case>: PASS|FAIL (...)` and finally `TEST <name> done` to
+`lua.log`. They are our own work: the terrain comes from upstream's Blank map
+(not a Westwood map) with whatever we add, never from the game's maps. They use
+`Visibility: MissionSelector` and the category "Test", so they stay out of the
+skirmish map list.
+
 ## Interfaces
 
 - `mod.config`: `MOD_ID="yr"`. Packaging values stay until M11 (the `.app`).

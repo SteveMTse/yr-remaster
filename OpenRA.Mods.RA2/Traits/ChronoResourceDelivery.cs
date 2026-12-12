@@ -17,7 +17,7 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.RA2.Traits
 {
 	[Desc("When returning to a refinery to deliver resources, this actor will teleport if possible.")]
-	public sealed class ChronoResourceDeliveryInfo : TraitInfo, Requires<HarvesterInfo>
+	public sealed class ChronoResourceDeliveryInfo : TraitInfo, Requires<HarvesterInfo>, Requires<DockClientManagerInfo>
 	{
 		[Desc("The number of ticks between each check to see if we can teleport to the refinery.")]
 		public readonly int CheckTeleportDelay = 10;
@@ -51,6 +51,7 @@ namespace OpenRA.Mods.RA2.Traits
 		readonly ChronoResourceDeliveryInfo info;
 
 		IPositionable positionable;
+		DockClientManager dockClient;
 		CPos? destination;
 		Actor dockHostActor;
 		IDockHost dockHost;
@@ -64,6 +65,7 @@ namespace OpenRA.Mods.RA2.Traits
 		void INotifyCreated.Created(Actor self)
 		{
 			positionable = self.Trait<IPositionable>();
+			dockClient = self.Trait<DockClientManager>();
 		}
 
 		void ITick.Tick(Actor self)
@@ -114,6 +116,17 @@ namespace OpenRA.Mods.RA2.Traits
 			// We're already here; no need to interfere.
 			if (self.Location == destination.Value)
 			{
+				Reset();
+				return;
+			}
+
+			// The refinery may have been destroyed, sold or captured since the trip began. Don't jump
+			// there. Start the delivery again instead: the harvester's own dock activity keeps waiting
+			// for a captured refinery, while a new one picks a refinery we can still use.
+			if (dockHostActor.IsDead || !dockHostActor.IsInWorld || !dockClient.CanDockAt(dockHostActor, dockHost, ignoreOccupancy: true))
+			{
+				self.CancelActivity();
+				self.QueueActivity(new FindAndDeliverResources(self));
 				Reset();
 				return;
 			}
