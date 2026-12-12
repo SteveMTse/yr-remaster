@@ -65,9 +65,12 @@ final class Context {
 	private enum VertexRuns {
 		/// All from the base buffer, as the engine asked for them.
 		case base
-		/// Runs from the base and from pieces, each drawn from its own first vertex.
-		case runs([PieceMap<any MTLBuffer>.Source])
+		/// Runs from the base and from pieces, each drawn from its own first vertex: `splitRuns`.
+		case runs
 	}
+
+	/// The runs of the draw being encoded; every split draw reuses it, so splitting allocates nothing.
+	private var splitRuns: [PieceMap<any MTLBuffer>.Source] = []
 
 	let device: any MTLDevice
 	private let queue: any MTLCommandQueue
@@ -518,11 +521,11 @@ final class Context {
 
 		if let indices = call.indices {
 			if indices.isQuads, call.first % 6 == 0, call.count % 6 == 0,
-				let runs = pieces.sources(of: call.first / 6 * 4..<(call.first + call.count) / 6 * 4, verticesPerPrimitive: 4) {
-				return .runs(runs)
+				pieces.sources(of: call.first / 6 * 4..<(call.first + call.count) / 6 * 4, verticesPerPrimitive: 4, into: &splitRuns) {
+				return .runs
 			}
-		} else if let runs = pieces.sources(of: call.first..<call.first + call.count, verticesPerPrimitive: 3) {
-			return .runs(runs)
+		} else if pieces.sources(of: call.first..<call.first + call.count, verticesPerPrimitive: 3, into: &splitRuns) {
+			return .runs
 		}
 
 		messages.report("early-fold", "a draw that pieces would split mid-primitive folded its vertex buffer first")
@@ -545,8 +548,8 @@ final class Context {
 			}
 
 			stats.draws += 1
-		case .runs(let sources):
-			for source in sources {
+		case .runs:
+			for source in splitRuns {
 				switch source.location {
 				case .base:
 					encoder.setVertexBuffer(vertices.base, offset: source.vertices.lowerBound * vertices.vertexSize,
@@ -565,7 +568,7 @@ final class Context {
 				}
 			}
 
-			stats.draws += UInt64(sources.count)
+			stats.draws += UInt64(splitRuns.count)
 		}
 	}
 

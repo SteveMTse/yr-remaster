@@ -29,10 +29,16 @@ struct VertexBufferTests {
 
 		#expect(try fixture.write(written, first: 3))
 		#expect(fixture.baseBytes(first: 0, count: 8) == before)
-		let sources = try #require(fixture.buffer.pieces.sources(of: 3..<7))
-		try #require(sources.count == 1)
-		#expect(sources[0].vertices == 3..<7)
-		guard case .piece(let storage, let offset) = sources[0].location else {
+		var sources: [PieceMap<any MTLBuffer>.Source] = []
+		#expect(fixture.buffer.pieces.sources(of: 3..<7, into: &sources))
+		guard let source = sources.first else {
+			Issue.record("the written vertices are not one run")
+			return
+		}
+
+		#expect(sources.count == 1)
+		#expect(source.vertices == 3..<7)
+		guard case .piece(let storage, let offset) = source.location else {
 			Issue.record("the written vertices are drawn from the base, not from a piece")
 			return
 		}
