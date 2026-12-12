@@ -67,7 +67,7 @@ jobs:
           ruff format --check tools tests
 
       - name: Mypy (strict)
-        run: mypy tools
+        run: mypy
 
       - name: Pytest with coverage
         run: pytest --cov=tools --cov-report=term-missing
