@@ -7,6 +7,10 @@ tick. Playing that replay back makes the map save a screenshot of each capture t
 ``<support folder>/Captures/<renderer>/tick-<tick>.png``, where ``<renderer>`` is the engine's platform
 name (``Default`` for OpenGL, ``Metal`` for Metal), and quits by itself after the last one.
 
+With ``--editor`` the tool opens the map in the map editor instead (``Launch.Editor``), once per renderer,
+and the map saves the editor's screenshots to ``<support folder>/Captures/<renderer>/Editor/``; no
+replay is recorded, and the results go to ``build/render-parity/editor/`` in the same layout.
+
 With ``Debug.ReproducibleCosmetics=True`` every playback of a replay draws exactly the same frames, so
 the two renderers' screenshots can be compared pixel by pixel: a pixel differs when its largest red,
 green or blue difference exceeds ``--tolerance``, and the run passes while no more than
@@ -32,6 +36,7 @@ missing or cannot be read. argparse's own usage errors report the same code.
 from __future__ import annotations
 
 import argparse
+import functools
 import pathlib
 import re
 import shutil
@@ -48,6 +53,8 @@ PARITY_MAP = "render-parity"
 OUTPUT = rt.REPO / "build" / "render-parity"
 SUPPORT = OUTPUT / "support"
 CAPTURES_NAME = "Captures"  # The folder in the support folder that the map saves to.
+EDITOR_CAPTURES_NAME = "Editor"  # The folder in a renderer's capture folder that the map editor saves to.
+EDITOR_RESULTS_NAME = "editor"  # The folder of the output that --editor writes to.
 REPLAYS_NAME = "Replays"  # The folder in the support folder that games record replays to.
 WINDOW_SIZE = "1600,1000"
 DEFAULT_REFERENCE = "Default"
@@ -344,6 +351,50 @@ def record(support: pathlib.Path, renderer: str, log: pathlib.Path, timeout: flo
     return newest_replay(support)
 
 
+def _collect(
+    arguments: list[str],
+    saved: pathlib.Path,
+    support: pathlib.Path,
+    renderer: str,
+    *,
+    what: str,
+    keep: pathlib.Path,
+    log: pathlib.Path,
+    timeout: float,
+) -> dict[int, pathlib.Path]:
+    """Run the game with `arguments` and return the screenshots it saved in `saved`, copied into `keep`."""
+    saved_dir = support / CAPTURES_NAME
+    if saved_dir.exists():
+        # Removed first, so that only this run's screenshots are found.
+        shutil.rmtree(saved_dir)
+
+    run_game(arguments, log, timeout)
+
+    found = captures(saved)
+    if not found:
+        folders = sorted(p.name for p in saved_dir.iterdir() if p.is_dir()) if saved_dir.is_dir() else []
+        if folders and renderer not in folders:
+            # The engine names the folder after the renderer it actually used, so a fallback is visible.
+            raise ParityError(
+                f"the game did not save its screenshots under {renderer}, but under "
+                f"{', '.join(folders)}; see {support / rt.LOGS_NAME / 'graphics.log'}"
+            )
+
+        raise ParityError(f"no screenshot was saved by {what}; see {log}")
+
+    if keep.exists():
+        shutil.rmtree(keep)
+
+    keep.mkdir(parents=True)
+    copies: dict[int, pathlib.Path] = {}
+    for tick, source in sorted(found.items()):
+        target = keep / source.name
+        shutil.copyfile(source, target)
+        copies[tick] = target
+
+    return copies
+
+
 def play(
     replay: pathlib.Path,
     support: pathlib.Path,
@@ -354,36 +405,37 @@ def play(
     timeout: float,
 ) -> dict[int, pathlib.Path]:
     """Play `replay` back with `renderer` and return its screenshots copied into `keep`, by tick."""
-    saved_dir = support / CAPTURES_NAME
-    if saved_dir.exists():
-        # Removed first, so that only this playback's screenshots are found.
-        shutil.rmtree(saved_dir)
+    return _collect(
+        [*game_args(support, renderer), f"Launch.Replay={replay}"],
+        support / CAPTURES_NAME / renderer,
+        support,
+        renderer,
+        what=f"the playback of {replay}",
+        keep=keep,
+        log=log,
+        timeout=timeout,
+    )
 
-    run_game([*game_args(support, renderer), f"Launch.Replay={replay}"], log, timeout)
 
-    saved = captures(saved_dir / renderer)
-    if not saved:
-        folders = sorted(p.name for p in saved_dir.iterdir() if p.is_dir()) if saved_dir.is_dir() else []
-        if folders:
-            # The engine names the folder after the renderer it actually used, so a fallback is visible.
-            raise ParityError(
-                f"the game did not save its screenshots under {renderer}, but under "
-                f"{', '.join(folders)}; see {support / rt.LOGS_NAME / 'graphics.log'}"
-            )
-
-        raise ParityError(f"no screenshot was saved by the playback of {replay}; see {log}")
-
-    if keep.exists():
-        shutil.rmtree(keep)
-
-    keep.mkdir(parents=True)
-    copies: dict[int, pathlib.Path] = {}
-    for tick, source in sorted(saved.items()):
-        target = keep / source.name
-        shutil.copyfile(source, target)
-        copies[tick] = target
-
-    return copies
+def edit(
+    support: pathlib.Path,
+    renderer: str,
+    *,
+    keep: pathlib.Path,
+    log: pathlib.Path,
+    timeout: float,
+) -> dict[int, pathlib.Path]:
+    """Open the parity map in the map editor with `renderer` and return its screenshots copied into `keep`."""
+    return _collect(
+        [*game_args(support, renderer), f"Launch.Editor={PARITY_MAP}"],
+        support / CAPTURES_NAME / renderer / EDITOR_CAPTURES_NAME,
+        support,
+        renderer,
+        what="the map editor",
+        keep=keep,
+        log=log,
+        timeout=timeout,
+    )
 
 
 def _read_screenshot(path: pathlib.Path) -> Image:
@@ -461,6 +513,9 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         metavar="SECONDS",
         help="seconds to wait for each game to quit by itself (default: %(default)s)",
     )
+    parser.add_argument(
+        "--editor", action="store_true", help="compare the map editor's screenshots rather than a replay's"
+    )
     parser.add_argument("--dry-run", action="store_true", help="print the commands that would run and exit")
 
     args = parser.parse_args(argv)
@@ -504,7 +559,7 @@ def _precondition_error() -> str | None:
     return None
 
 
-def _report(comparisons: dict[int, Comparison], args: argparse.Namespace) -> int:
+def _report(comparisons: dict[int, Comparison], args: argparse.Namespace, diff_dir: pathlib.Path) -> int:
     """Print one line per tick and the verdict of the run."""
     for tick, comparison in comparisons.items():
         print(
@@ -512,7 +567,7 @@ def _report(comparisons: dict[int, Comparison], args: argparse.Namespace) -> int
             f"{args.tolerance}, largest difference {comparison.largest}"
         )
 
-    print(f"diff images: {OUTPUT / 'diff'}")
+    print(f"diff images: {diff_dir}")
 
     failed = [
         tick for tick, comparison in comparisons.items() if comparison.differing_percent > args.max_differing
@@ -529,13 +584,20 @@ def _report(comparisons: dict[int, Comparison], args: argparse.Namespace) -> int
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point. Returns 0 when the candidate matches, 1 otherwise, 2 on an error."""
     args = _parse_args(argv)
+    output = OUTPUT / EDITOR_RESULTS_NAME if args.editor else OUTPUT
+    renderers = (args.reference, args.candidate)
 
     if args.dry_run:
-        print(" ".join([str(rt.LAUNCHER), *game_args(SUPPORT, args.reference), f"Launch.Map={PARITY_MAP}"]))
-        for renderer in (args.reference, args.candidate):
-            print(" ".join([str(rt.LAUNCHER), *game_args(SUPPORT, renderer), "Launch.Replay=<replay>"]))
+        if args.editor:
+            launches = [(renderer, f"Launch.Editor={PARITY_MAP}") for renderer in renderers]
+        else:
+            launches = [(args.reference, f"Launch.Map={PARITY_MAP}")]
+            launches += [(renderer, "Launch.Replay=<replay>") for renderer in renderers]
 
-        print(f"output: {OUTPUT}")
+        for renderer, launch in launches:
+            print(" ".join([str(rt.LAUNCHER), *game_args(SUPPORT, renderer), launch]))
+
+        print(f"output: {output}")
         return EXIT_PASSED
 
     problem = _precondition_error()
@@ -545,29 +607,27 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         rt.prepare_support_dir(SUPPORT, rt.USER_SUPPORT)
-        replay = record(SUPPORT, args.reference, OUTPUT / "record.log", args.timeout)
-        ref = play(
-            replay,
-            SUPPORT,
-            args.reference,
-            keep=OUTPUT / "captures" / args.reference,
-            log=OUTPUT / f"{args.reference}.log",
-            timeout=args.timeout,
+        if args.editor:
+            capture = functools.partial(edit, SUPPORT)
+        else:
+            replay = record(SUPPORT, args.reference, output / "record.log", args.timeout)
+            capture = functools.partial(play, replay, SUPPORT)
+
+        ref, cand = (
+            capture(
+                renderer,
+                keep=output / "captures" / renderer,
+                log=output / f"{renderer}.log",
+                timeout=args.timeout,
+            )
+            for renderer in renderers
         )
-        cand = play(
-            replay,
-            SUPPORT,
-            args.candidate,
-            keep=OUTPUT / "captures" / args.candidate,
-            log=OUTPUT / f"{args.candidate}.log",
-            timeout=args.timeout,
-        )
-        comparisons = compare_all(ref, cand, args.tolerance, OUTPUT / "diff")
+        comparisons = compare_all(ref, cand, args.tolerance, output / "diff")
     except ParityError as error:
         print(f"render_parity: {error}", file=sys.stderr)
         return EXIT_ERROR
 
-    return _report(comparisons, args)
+    return _report(comparisons, args, output / "diff")
 
 
 if __name__ == "__main__":
