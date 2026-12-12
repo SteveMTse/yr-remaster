@@ -1,0 +1,17 @@
+-- luacheck settings for the mission and test-map scripts (CLAUDE.md §7a).
+std = "lua51"
+
+-- The engine calls these entry points by name when a script defines them, so nothing in
+-- the script itself uses them.
+ignore = { "131/WorldLoaded", "131/Tick" }
+
+-- The engine's scripting API: every [ScriptGlobal] in OpenRA.Game and OpenRA.Mods.Common
+-- at ENGINE_VERSION release-20250330.
+read_globals = {
+	"Actor", "Angle", "Beacon", "CPos", "CVec", "Camera", "DateTime", "HSLColor", "Lighting",
+	"Map", "Media", "Player", "Radar", "Reinforcements", "Trigger", "UserInterface", "Utils",
+	"WDist", "WPos", "WVec",
+}
+
+-- A map script's own functions and tables are top-level globals by the engine's convention.
+allow_defined_top = true
