@@ -123,6 +123,8 @@ typedef struct yrm_stats
 	uint64_t upload_bytes;                // vertex and texture data the engine wrote
 	uint64_t ring_bytes;                  // of which went to the upload ring: the GPU still read its buffer
 	double gpu_milliseconds;              // GPU time of the last completed frame
+	double drawable_wait_milliseconds;    // the last frame's wait for a drawable from the window's layer
+	double gpu_wait_milliseconds;         // the last frame's wait for an older command buffer to finish
 } yrm_stats;
 
 // Context. `view` is the SDL_MetalView of the game's window (an NSView or UIView whose layer

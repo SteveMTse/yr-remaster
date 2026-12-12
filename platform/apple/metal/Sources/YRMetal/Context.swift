@@ -69,6 +69,11 @@ final class Context {
 		case runs
 	}
 
+	/// The time the frame being encoded has spent waiting, reported in `stats` when it is
+	/// presented: once for a drawable from the window's layer, once for an older command buffer.
+	private var drawableWait: Duration = .zero
+	private var gpuWait: Duration = .zero
+
 	/// The runs of the draw being encoded; every split draw reuses it, so splitting allocates nothing.
 	private var splitRuns: [PieceMap<any MTLBuffer>.Source] = []
 
@@ -483,8 +488,18 @@ final class Context {
 		drawable = nil
 		windowClear = PendingClear()
 		commit(endsFrame: true)
+		stats.drawable_wait_milliseconds = Self.milliseconds(drawableWait)
+		stats.gpu_wait_milliseconds = Self.milliseconds(gpuWait)
+		drawableWait = .zero
+		gpuWait = .zero
 		stats.frames += 1
 		presenter?.endFrame(visible: shown != nil)
+	}
+
+	/// `duration` in milliseconds, as the stats report times.
+	private static func milliseconds(_ duration: Duration) -> Double {
+		let components = duration.components
+		return Double(components.seconds) * 1000 + Double(components.attoseconds) / 1e15
 	}
 
 	private func isDrawable(_ call: DrawCall) -> Bool {
@@ -702,7 +717,15 @@ final class Context {
 		}
 
 		if drawable == nil {
-			guard presenter.isVisible, let next = presenter.nextDrawable() else {
+			guard presenter.isVisible else {
+				return nil
+			}
+
+			// Timed before the check: a drawable that never comes is the longest wait of all.
+			let start = ContinuousClock.now
+			let next = presenter.nextDrawable()
+			drawableWait += ContinuousClock.now - start
+			guard let next else {
 				return nil
 			}
 
@@ -837,7 +860,9 @@ final class Context {
 		inFlight.removeAll { progress.isIdle(lastUse: $0.serial) }
 		while inFlight.count >= Self.maxCommandBuffersInFlight {
 			let oldest = inFlight.removeFirst()
+			let start = ContinuousClock.now
 			oldest.buffer.waitUntilCompleted()
+			gpuWait += ContinuousClock.now - start
 			// The completion handler may not have run yet, and the ring must see the chunk free.
 			progress.complete(oldest.serial)
 		}

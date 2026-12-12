@@ -32,6 +32,8 @@ namespace OpenRA.Platforms.Metal
 		readonly ConcurrentQueue<Action> releases = new();
 		readonly byte[] messageBuffer = new byte[1024];
 		readonly PerfItem gpuTime;
+		readonly PerfItem drawableWait;
+		readonly PerfItem gpuWait;
 
 		IntPtr boundVertices;
 		IntPtr boundIndices;
@@ -58,9 +60,14 @@ namespace OpenRA.Platforms.Metal
 			GLVersion = $"Metal ({NativeMethods.Text(name)})";
 
 			// Ticked once a frame, as the engine's own render items are, so that the perf graph and the benchmark
-			// files hold the GPU's frame time next to the CPU's.
+			// files hold the GPU's frame time next to the CPU's, along with the two waits inside a flip: one for a
+			// drawable from the window's layer, one for an older command buffer.
 			gpuTime = PerfHistory.Items["render_gpu"];
 			gpuTime.HasNormalTick = false;
+			drawableWait = PerfHistory.Items["flip_drawable"];
+			drawableWait.HasNormalTick = false;
+			gpuWait = PerfHistory.Items["flip_gpu"];
+			gpuWait.HasNormalTick = false;
 		}
 
 		public void VerifyThreadAffinity()
@@ -211,7 +218,11 @@ namespace OpenRA.Platforms.Metal
 			// The GPU finishes a frame after it is presented, so this is the last frame it has finished.
 			NativeMethods.ContextStats(Handle, out var stats);
 			gpuTime.Val = stats.GpuMilliseconds;
+			drawableWait.Val = stats.DrawableWaitMilliseconds;
+			gpuWait.Val = stats.GpuWaitMilliseconds;
 			gpuTime.Tick();
+			drawableWait.Tick();
+			gpuWait.Tick();
 
 			LogMessages();
 		}

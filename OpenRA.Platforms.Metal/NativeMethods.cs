@@ -66,6 +66,8 @@ namespace OpenRA.Platforms.Metal
 			public ulong UploadBytes;
 			public ulong RingBytes;
 			public double GpuMilliseconds;
+			public double DrawableWaitMilliseconds;
+			public double GpuWaitMilliseconds;
 		}
 
 		public enum UniformType
