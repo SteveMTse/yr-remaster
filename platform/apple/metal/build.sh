@@ -10,7 +10,7 @@ Usage: platform/apple/metal/build.sh [debug|release|test]
 
   debug, release  build libyrmetal (default: release) and install it and its shaders into
                   ENGINE_BIN (default: engine/bin at the repository root)
-  test            run the package's tests on the GPU
+  test            run the package's tests on the GPU, under Metal's API validation
 USAGE
 }
 
@@ -51,6 +51,9 @@ fi
 
 cd "$(dirname "$0")"
 if [ "$mode" = test ]; then
+	# An error or a warning of the validation layer stops the run, so a redundant state change or
+	# a binding no draw reads fails the tests as a misuse does (man MetalValidation).
+	export MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=assert MTL_DEBUG_LAYER_WARNING_MODE=assert
 	exec swift test
 fi
 

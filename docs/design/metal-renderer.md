@@ -317,6 +317,11 @@ is off.
 - **Uniforms:** go with each draw through `setVertexBytes`/`setFragmentBytes` at
   buffer index 1. Blocks are under 200 bytes; the vertex data is at index 0 and the
   per-pass constants (`YR_PASS`) at index 2.
+- **Bound once per pass:** `PassBindings` keeps what the open pass has bound (the
+  pipeline, depth state, scissor, vertex buffer and offset, and each texture and sampler
+  slot), and a draw sets only what differs. The pass constants go to a stage at the first
+  draw whose function reads them. Metal's validation reports every redundant set and
+  every binding nothing reads, and each set is encoding work (D-031).
 - **Textures:** go in the slots that reflection reports. A slot the engine never set
   gets a 1×1 black texture, because Metal validation rejects missing bindings that
   GL would sample as black.
@@ -484,7 +489,9 @@ build makes a static library instead of a dylib (M12).
     alignment, the fold-now fallback;
   - ring chunk reuse and texture renaming against fake serials;
   - `BlendModeTableTests`: each blend mode's factors and equations against OpenGL's.
-- **Swift GPU tests**, rendering into small offscreen targets and reading pixels back:
+- **Swift GPU tests**, rendering into small offscreen targets and reading pixels back.
+  `build.sh test` runs them under Metal's API validation, with its errors and warnings
+  set to assert (D-031):
   - `ContextGPUTests`: row order, clear on bind, depth `lessEqual` and depth off, the
     depth clear mid-drawing, clears and draws inside the scissor and its clamping,
     buffer and texture rewrites after draws;

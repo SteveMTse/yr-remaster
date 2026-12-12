@@ -106,6 +106,7 @@ final class Context {
 
 	private var commandBuffer: (any MTLCommandBuffer)?
 	private var encoder: (any MTLRenderCommandEncoder)?
+	private var passBindings = PassBindings(clipYSign: 1)
 	private var drawable: (any CAMetalDrawable)?
 	/// Whether no pass has drawn into `drawable` yet; until one does, its texels are undefined.
 	private var drawableIsFresh = false
@@ -144,7 +145,12 @@ final class Context {
 	}
 
 	deinit {
-		// Metal requires an encoder to end before it goes; the unfinished frame is dropped.
+		// Metal requires an encoder to end before it goes, with every store action chosen; the
+		// unfinished frame is dropped.
+		if case .framebuffer = target {
+			encoder?.setDepthStoreAction(.dontCare)
+		}
+
 		encoder?.endEncoding()
 	}
 
@@ -404,9 +410,9 @@ final class Context {
 			return
 		}
 
-		encoder.setRenderPipelineState(color ? clearColorPipeline : clearDepthPipeline)
-		encoder.setDepthStencilState(depth ? overwriteDepth : ignoreDepth)
-		encoder.setScissorRect(rect)
+		passBindings.bind(color ? clearColorPipeline : clearDepthPipeline, on: encoder)
+		passBindings.bind(depth ? overwriteDepth : ignoreDepth, on: encoder)
+		passBindings.bind(scissor: rect, on: encoder)
 		encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 		stats.draws += 1
 	}
@@ -456,9 +462,10 @@ final class Context {
 			return
 		}
 
-		encoder.setRenderPipelineState(pipeline)
-		encoder.setDepthStencilState(isDepthTestEnabled ? testDepth : ignoreDepth)
-		encoder.setScissorRect(scissorRect)
+		passBindings.bind(pipeline, on: encoder)
+		passBindings.bind(isDepthTestEnabled ? testDepth : ignoreDepth, on: encoder)
+		passBindings.bind(scissor: scissorRect, on: encoder)
+		passBindings.bindPass(vertex: call.shader.vertexReadsPass, fragment: call.shader.fragmentReadsPass, on: encoder)
 		if let bytes = call.vertexUniforms.baseAddress, !call.vertexUniforms.isEmpty {
 			encoder.setVertexBytes(bytes, length: call.vertexUniforms.count, index: Shader.uniformsIndex)
 		}
@@ -548,7 +555,7 @@ final class Context {
 		let vertices = call.vertices
 		switch runs {
 		case .base:
-			encoder.setVertexBuffer(vertices.base, offset: 0, index: Shader.verticesIndex)
+			passBindings.bind(vertices: vertices.base, offset: 0, on: encoder)
 			vertices.lastUse = serial
 			if let indices = call.indices {
 				encoder.drawIndexedPrimitives(type: .triangle, indexCount: call.count, indexType: .uint32,
@@ -562,11 +569,11 @@ final class Context {
 			for source in splitRuns {
 				switch source.location {
 				case .base:
-					encoder.setVertexBuffer(vertices.base, offset: source.vertices.lowerBound * vertices.vertexSize,
-						index: Shader.verticesIndex)
+					passBindings.bind(vertices: vertices.base, offset: source.vertices.lowerBound * vertices.vertexSize,
+						on: encoder)
 					vertices.lastUse = serial
 				case .piece(let storage, let offset):
-					encoder.setVertexBuffer(storage, offset: offset, index: Shader.verticesIndex)
+					passBindings.bind(vertices: storage, offset: offset, on: encoder)
 				}
 
 				// Each run is bound from its first vertex, so it draws from index (or vertex) 0.
@@ -587,15 +594,15 @@ final class Context {
 			let bound = texture(slot)
 			if shader.textureSlots[slot] != nil {
 				if let bound, let backing = bound.current {
-					encoder.setFragmentTexture(backing, index: slot)
+					passBindings.bind(backing, fragmentSlot: slot, on: encoder)
 					bound.lastUse = serial
 				} else {
-					encoder.setFragmentTexture(missingTexture, index: slot)
+					passBindings.bind(missingTexture, fragmentSlot: slot, on: encoder)
 				}
 			}
 
 			if shader.samplerSlots[slot] {
-				encoder.setFragmentSamplerState(samplers[Int((bound?.filter ?? .nearest).rawValue)], index: slot)
+				passBindings.bind(samplers[Int((bound?.filter ?? .nearest).rawValue)], fragmentSlot: slot, on: encoder)
 			}
 		}
 	}
@@ -687,9 +694,7 @@ final class Context {
 			return nil
 		}
 
-		var pass = clipYSign
-		encoder.setVertexBytes(&pass, length: MemoryLayout<Float>.size, index: Shader.passIndex)
-		encoder.setFragmentBytes(&pass, length: MemoryLayout<Float>.size, index: Shader.passIndex)
+		passBindings = PassBindings(clipYSign: clipYSign)
 		stats.render_passes += 1
 		self.encoder = encoder
 		return encoder
@@ -784,6 +789,8 @@ final class Context {
 
 		encoder.endEncoding()
 		self.encoder = nil
+		// Lets go of what the pass bound, which the GPU holds on to as long as it needs it.
+		passBindings = PassBindings(clipYSign: 1)
 		foldUnfolded()
 	}
 

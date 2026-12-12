@@ -412,3 +412,28 @@ still leak, and a frame that never presents would leave its pool open; draining 
 C# through `objc_autoreleasePoolPush`, which would split one rule over two languages.
 Consequences: on the same replay the heap holds a handful of drawables and its malloc
 total stays at 36–37 MB; the iOS host in M12 inherits the same behaviour.
+
+## D-031 — Bind each render pass's state once, and test under Metal's validation (2026-12-12, M2b)
+Context: the first 10-minute validation run (`tools/perf/metal_validation.py`) logged 2.4
+million validation warnings in 45 seconds, and its log reached 3.9 GB before it was
+stopped. The renderer set the pipeline, depth state, scissor, vertex buffer, every
+texture and every sampler again on each draw, although most draws in a pass share them;
+the warnings were 1.70 million redundant samplers, 1.63 million redundant textures and
+about 180,000 each of redundant scissors, pipelines and depth states. Each pass also
+bound its constants (`YR_PASS`) to both stages, though some functions never read them.
+The tool missed almost all of it: it only counted lines naming an `MTLDebug` object, and
+most warnings start with a system-log line instead. Decision: `PassBindings` keeps what
+the open pass has bound, holding each object so another made at a freed one's address
+can't pass for it, and a draw sets only what differs. A pass starts with nothing bound.
+The pass constants go to a stage at the first draw whose function reads them, as Metal's
+reflection reports (`isUsed`). `build.sh test` runs the Swift tests with the validation
+layer on and its errors and warnings set to assert, so a redundant set, an unread binding
+or an unchosen store action fails the tests. The validation tool counts every
+system-log line but the banner, and stops a game whose output passes 100 MB. Rejected:
+ignoring the redundancy warnings in the tool, because every redundant set is encoding
+work on the CPU, and Metal's `render_prepare` was already above OpenGL's in the
+benchmark (1.54 ms against 1.12 ms, paced); comparing against the last draw's state
+in C#, which would split one rule over two languages and still miss the clear quads.
+Consequences: played whole under validation, the same replay logs no message at all.
+The screen was locked, so the window's own passes weren't drawn in that run. The
+benchmark in the M2b report predates this change.
