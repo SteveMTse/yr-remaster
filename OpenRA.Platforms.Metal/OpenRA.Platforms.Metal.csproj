@@ -15,9 +15,9 @@
 			<Private>False</Private>
 		</ProjectReference>
 
-		<ProjectReference Include="$(EngineRootPath)/OpenRA.Platforms.Default/OpenRA.Platforms.Default.csproj">
-			<Private>False</Private>
-		</ProjectReference>
+		<!-- Not Private False like OpenRA.Game: the engine loads a platform in a load context of its own, which finds only the
+		     assemblies the game has loaded and those the platform's deps.json lists, and deps.json leaves Private ones out. -->
+		<ProjectReference Include="$(EngineRootPath)/OpenRA.Platforms.Default/OpenRA.Platforms.Default.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
