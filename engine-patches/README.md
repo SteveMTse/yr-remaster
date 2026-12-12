@@ -7,6 +7,7 @@ alternatives didn't work.
 | Patch | What | Decision |
 |-------|------|----------|
 | `0001-sdl2-window-graphics-api.patch` | Lets a platform that renders through another graphics API reuse the SDL2 window, input and cursors | D-019 |
+| `0002-reproducible-cosmetics.patch` | Adds `Debug.ReproducibleCosmetics`, which seeds a game's unsynced randomness from the game's seed, so that every playback of a replay draws the same frames | D-022 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch

@@ -254,3 +254,25 @@ Rejected: a `CAMetalDisplayLink` that drives `Game.Loop` (an engine change for n
 gain we could measure on the Mac). Consequences: D-013's display link moves to M12,
 where SDL already runs the iOS loop from one. Presentation stays in one Swift type,
 so that change stays local.
+
+## D-022 — Make a replay's cosmetic randomness reproducible through an engine patch (2026-12-12, M2b)
+Context: comparing renderers needs both to draw the same frames, but the engine seeds
+its unsynced generators from the clock. Terrain tile variants (`DefaultTileCache`),
+resource variants (`World.LocalRandom`) and cosmetic effects (`Game.CosmeticRandom`)
+change on every playback of a replay: two OpenGL playbacks of one replay differed in
+73% of their pixels. Decision: `engine-patches/0002-reproducible-cosmetics.patch` adds
+`Debug.ReproducibleCosmetics`. With it on, a new world reseeds `Game.CosmeticRandom`
+from the game's seed, which the replay records, and `World.LocalRandom` and the tile
+cache are seeded from it. The loading screen gets a generator of its own: it drew one
+message from `Game.CosmeticRandom` per redraw, a count that depends on how fast the
+game loads. The setting is off by default and the game behaves as before. With it on,
+every OpenGL and Metal playback of the parity replay is identical to the pixel.
+Rejected:
+- reseeding from a mod trait: `LocalRandom` is readonly and created before any trait,
+  and the tile cache's generator is private, so only reflection reaches them;
+- always reseeding from the game's seed: every client would share one cosmetic
+  sequence, which would hide synced code drawing from it until the sequences drift;
+- a tolerance wide enough to absorb the noise: it would hide real regressions too.
+
+Consequences: about 30 changed lines to rebase when `ENGINE_VERSION` moves. The patch
+could go upstream as is (posting it needs Wenbo's permission).

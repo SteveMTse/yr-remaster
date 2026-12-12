@@ -1,0 +1,90 @@
+Adds a debug setting that makes the unsynced randomness of a game reproducible.
+
+Terrain tile variants, resource variants and cosmetic effects come from generators seeded
+from the clock, so no two playbacks of a replay draw the same frames. With
+Debug.ReproducibleCosmetics, a new world reseeds Game.CosmeticRandom from the game's seed,
+which a replay records, and World.LocalRandom and the terrain's tile cache are seeded from
+Game.CosmeticRandom. The loading screen picks its messages from a generator of its own:
+it picks one at each redraw, a number of times that depends on how fast the game loads,
+so drawing from Game.CosmeticRandom made the cosmetics differ between playbacks. Every
+playback of a replay then draws the same frames, so screenshots of it can be compared
+between renderers or engine versions. The setting is off by default, and the game behaves
+as before: the generators are still seeded from the clock.
+
+Used by tools/testmaps/render_parity.py (docs/design/metal-renderer.md, D-022).
+
+diff -ruN a/OpenRA.Game/Settings.cs b/OpenRA.Game/Settings.cs
+--- a/OpenRA.Game/Settings.cs
++++ b/OpenRA.Game/Settings.cs
+@@ -177,6 +177,10 @@
+ 
+ 		[Desc("Throw an exception if the world sync hash changes while evaluating BotModules.")]
+ 		public bool SyncCheckBotModuleCode = false;
++
++		[Desc("Seed the unsynced randomness of each game, such as terrain tile variants and cosmetic effects, from the game's seed, " +
++			"so that a replay draws the same frames every time it is played.")]
++		public bool ReproducibleCosmetics = false;
+ 	}
+ 
+ 	public class GraphicSettings
+diff -ruN a/OpenRA.Game/World.cs b/OpenRA.Game/World.cs
+--- a/OpenRA.Game/World.cs
++++ b/OpenRA.Game/World.cs
+@@ -211,7 +211,12 @@
+ 			Timestep = ReplayTimestep = GameSpeed.Timestep;
+ 
+ 			SharedRandom = new MersenneTwister(orderManager.LobbyInfo.GlobalSettings.RandomSeed);
+-			LocalRandom = new MersenneTwister();
++
++			// The other unsynced generators, the terrain's included, are seeded from this one.
++			if (Game.Settings.Debug.ReproducibleCosmetics)
++				Game.CosmeticRandom = new MersenneTwister(orderManager.LobbyInfo.GlobalSettings.RandomSeed);
++
++			LocalRandom = new MersenneTwister(Game.CosmeticRandom.Next());
+ 
+ 			var worldActorType = type == WorldType.Editor ? SystemActors.EditorWorld : SystemActors.World;
+ 			WorldActor = CreateActor(worldActorType.ToString(), new TypeDictionary());
+diff -ruN a/OpenRA.Mods.Common/LoadScreens/LogoStripeLoadScreen.cs b/OpenRA.Mods.Common/LoadScreens/LogoStripeLoadScreen.cs
+--- a/OpenRA.Mods.Common/LoadScreens/LogoStripeLoadScreen.cs
++++ b/OpenRA.Mods.Common/LoadScreens/LogoStripeLoadScreen.cs
+@@ -15,6 +15,7 @@
+ using OpenRA.Graphics;
+ using OpenRA.Mods.Common.Widgets;
+ using OpenRA.Primitives;
++using OpenRA.Support;
+ 
+ namespace OpenRA.Mods.Common.LoadScreens
+ {
+@@ -33,6 +34,10 @@
+ 
+ 		string[] messages = Array.Empty<string>();
+ 
++		// Not Game.CosmeticRandom: a message is picked at each redraw, so how many it would draw from
++		// that generator would depend on how fast the game loads.
++		readonly MersenneTwister random = new();
++
+ 		public override void Init(ModData modData, Dictionary<string, string> info)
+ 		{
+ 			base.Init(modData, info);
+@@ -65,7 +70,7 @@
+ 
+ 			if (r.Fonts != null && messages.Length > 0)
+ 			{
+-				var text = messages.Random(Game.CosmeticRandom);
++				var text = messages.Random(random);
+ 				var textSize = r.Fonts["Bold"].Measure(text);
+ 				r.Fonts["Bold"].DrawText(text, new float2(r.Resolution.Width - textSize.X - 20, r.Resolution.Height - textSize.Y - 20), Color.White);
+ 			}
+diff -ruN a/OpenRA.Mods.Common/Terrain/DefaultTileCache.cs b/OpenRA.Mods.Common/Terrain/DefaultTileCache.cs
+--- a/OpenRA.Mods.Common/Terrain/DefaultTileCache.cs
++++ b/OpenRA.Mods.Common/Terrain/DefaultTileCache.cs
+@@ -45,7 +45,8 @@
+ 		{
+ 			sheetBuilders = new Cache<SheetType, SheetBuilder>(t => new SheetBuilder(t, terrainInfo.SheetSize));
+ 
+-			random = new MersenneTwister();
++			// Seeded like World.LocalRandom, so that DebugSettings.ReproducibleCosmetics reproduces the tile variants.
++			random = new MersenneTwister(Game.CosmeticRandom.Next());
+ 
+ 			var frameCache = new FrameCache(Game.ModData.DefaultFileSystem, Game.ModData.SpriteLoaders);
+ 			foreach (var t in terrainInfo.Templates)
