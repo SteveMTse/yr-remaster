@@ -275,14 +275,18 @@ final class Context {
 			return
 		}
 
-		guard let destination = texture.backingForCopy(width: width, height: height) else {
-			reportNoMemory(width: width, height: height)
-			return
-		}
-
 		flushPendingClear()
 		split()
 		guard let blit = encodingCommandBuffer()?.makeBlitCommandEncoder() else {
+			messages.report("copy-blit", "Metal gave no blit encoder, so a copy into a texture was skipped")
+			return
+		}
+
+		// The texture takes its new backing only once the copy is sure to be encoded, so a
+		// skipped copy leaves it as it was.
+		guard let destination = texture.backingForCopy(width: width, height: height) else {
+			blit.endEncoding()
+			reportNoMemory(width: width, height: height)
 			return
 		}
 
