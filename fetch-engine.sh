@@ -17,6 +17,8 @@ require_variables() {
 		[ -z "${check}" ] && missing="${missing}   ${i}\n"
 	done
 	if [ ! -z "${missing}" ]; then
+		# The SDK relies on sh's echo expanding the \n in this message and in ${missing}.
+		# shellcheck disable=SC2028
 		echo "Required mod.config variables are missing:\n${missing}Repair your mod.config (or user.config) and try again."
 		exit 1
 	fi
@@ -29,6 +31,8 @@ TEMPLATE_ROOT=$(dirname "${TEMPLATE_LAUNCHER}")
 . "${TEMPLATE_ROOT}/mod.config"
 
 if [ -f "${TEMPLATE_ROOT}/user.config" ]; then
+	# user.config is optional and never committed, so shellcheck usually has no file to follow.
+	# shellcheck disable=SC1091
 	# shellcheck source=user.config
 	. "${TEMPLATE_ROOT}/user.config"
 fi
