@@ -29,4 +29,19 @@
 		</None>
 	</ItemGroup>
 
+	<!-- make builds the native library into the engine's bin/ on macOS; the platform's DllImport("yrmetal") finds it
+		next to the tests once it is copied here, and the context compiles the .metal sources from their folder. The
+		engine's shader bindings read their GLSL sources from glsl/ beside the engine, which is the tests' folder here. -->
+	<ItemGroup>
+		<None Include="$(EngineRootPath)/bin/libyrmetal.dylib" Link="libyrmetal.dylib" Condition="Exists('$(EngineRootPath)/bin/libyrmetal.dylib')">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+		<None Include="../platform/apple/metal/Shaders/*.metal" LinkBase="fixtures/shaders">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+		<None Include="$(EngineRootPath)/glsl/*" LinkBase="glsl">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+
 </Project>
