@@ -580,6 +580,42 @@ def test_wait_for_result_returns_at_a_lua_error(tmp_path: pathlib.Path) -> None:
     assert clock.sleeps == []
 
 
+# --- _group_alive -------------------------------------------------------------------
+
+
+def test_group_alive_asks_the_group_once_the_launcher_has_exited(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The game the launcher started can outlive it, so a run is over only once the whole group is gone."""
+    process: subprocess.Popen[bytes] = subprocess.Popen([sys.executable, "-c", "pass"])
+    process.wait()
+    signals: list[tuple[int, int]] = []
+
+    def answer(pgid: int, sig: int) -> None:
+        signals.append((pgid, sig))
+
+    monkeypatch.setattr(os, "killpg", answer)
+    assert rt._group_alive(process) is True
+
+    def gone(*_: object) -> None:
+        raise ProcessLookupError(3, "No such process")
+
+    monkeypatch.setattr(os, "killpg", gone)
+    assert rt._group_alive(process) is False
+    assert signals == [(process.pid, 0)]
+
+
+def test_group_alive_counts_unreaped_processes_as_gone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A dead launcher must not keep the runner waiting on a group that only holds unreaped processes."""
+    process = subprocess.Popen([sys.executable, "-c", "pass"])
+    process.wait()
+
+    def eperm(*_: object) -> None:
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(os, "killpg", eperm)
+
+    assert rt._group_alive(process) is False
+
+
 # --- stop ---------------------------------------------------------------------------
 
 
