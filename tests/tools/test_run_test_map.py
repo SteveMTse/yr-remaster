@@ -1,4 +1,8 @@
-"""Tests for tools/testmaps/run_test_map.py, written from its specification only."""
+"""Tests for tools/testmaps/run_test_map.py.
+
+Task 0030 wrote the first of them from the runner's specification only; later tasks had the
+runner in view.
+"""
 
 from __future__ import annotations
 
@@ -638,15 +642,16 @@ def test_run_once_keeps_the_logs_of_a_passing_run(
     assert out.count("kept ") == 2
 
 
-def test_run_once_ignores_a_lua_log_from_an_earlier_run(
+def test_run_once_keeps_no_log_from_an_earlier_run(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A crashing run keeps no lua.log when the only one predates the launch."""
+    """A crashing run keeps neither a lua.log nor an exception log that predates its launch."""
     logs = tmp_path / "logs"
     logs.mkdir()
     write_log(logs / "lua.log", PASSING_LOG, time.time() - 100.0)
+    write_log(logs / "exception-old.log", "old\n", time.time() - 100.0)
 
     result = run_with_fake_launcher(tmp_path, monkeypatch, CRASHING_LAUNCHER)
 
@@ -657,6 +662,7 @@ def test_run_once_ignores_a_lua_log_from_an_earlier_run(
     out = capsys.readouterr().out
     assert "run 1: the game exited by itself with code 3" in out
     assert not (tmp_path / "kept" / f"{prefix}.lua.log").exists()
+    assert not list((tmp_path / "kept").glob(f"{prefix}-exception-*.log"))
 
 
 def test_run_once_stops_the_game_with_sigterm(
