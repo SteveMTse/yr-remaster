@@ -1,8 +1,10 @@
 {
   "mcpServers": {
     "lmstudio": {
-      "command": "python3",
-      "args": ["tools/llm/lmstudio_mcp.py"],
+      "command": ".venv/bin/python3",
+      "args": [
+        "tools/llm/lmstudio_mcp.py"
+      ],
       "env": {
         "LMSTUDIO_BASE_URL": "http://localhost:1234"
       }
