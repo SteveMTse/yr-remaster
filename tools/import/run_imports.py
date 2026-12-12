@@ -26,6 +26,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import csf_to_fluent
 import extract_game_files
+import rules_from_ini
 from output_paths import check_output_path
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -39,7 +40,11 @@ class Step:
     run: collections.abc.Callable[[list[str]], int]
 
 
-STEPS = (Step("extract", extract_game_files.main), Step("strings", csf_to_fluent.main))
+STEPS = (
+    Step("extract", extract_game_files.main),
+    Step("strings", csf_to_fluent.main),
+    Step("rules", rules_from_ini.main),
+)
 
 PLACEHOLDER_HEADER = (
     "# Placeholder written by tools/import/run_imports.py --placeholders on a machine "
@@ -50,7 +55,11 @@ PLACEHOLDER_HEADER = (
 def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, str]:
     """Each imported file the mod loads, with placeholder text that is valid for its format."""
     # Fluent and YAML both read "#" lines as comments, so the header alone is valid.
-    return {repo_root / "mods/yr/fluent/imported/game.ftl": PLACEHOLDER_HEADER}
+    return {
+        repo_root / "mods/yr/fluent/imported/game.ftl": PLACEHOLDER_HEADER,
+        repo_root / "mods/yr/rules/imported/values.yaml": PLACEHOLDER_HEADER,
+        repo_root / "mods/yr/weapons/imported/values.yaml": PLACEHOLDER_HEADER,
+    }
 
 
 def write_placeholders(repo_root: pathlib.Path) -> list[pathlib.Path]:

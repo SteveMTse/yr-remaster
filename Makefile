@@ -160,7 +160,7 @@ else
 endif
 
 # The yr mod loads files that make import writes from the game's own files.
-IMPORTED_FILES = mods/yr/fluent/imported/game.ftl
+IMPORTED_FILES = mods/yr/fluent/imported/game.ftl mods/yr/rules/imported/values.yaml mods/yr/weapons/imported/values.yaml
 
 check-imports:
 	@for f in $(IMPORTED_FILES); do \

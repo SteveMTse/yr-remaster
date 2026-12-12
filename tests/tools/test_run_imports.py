@@ -59,9 +59,16 @@ def test_each_step_gets_its_own_argument_list() -> None:
 def test_placeholders_are_valid_and_never_overwrite(tmp_path: pathlib.Path) -> None:
     written = run_imports.write_placeholders(tmp_path)
 
-    ftl = tmp_path / "mods" / "yr" / "fluent" / "imported" / "game.ftl"
-    assert written == [ftl]
-    assert all(line.startswith("#") for line in ftl.read_text(encoding="utf-8").splitlines())
+    imported = tmp_path / "mods" / "yr"
+    ftl = imported / "fluent" / "imported" / "game.ftl"
+    assert written == [
+        ftl,
+        imported / "rules" / "imported" / "values.yaml",
+        imported / "weapons" / "imported" / "values.yaml",
+    ]
+    for path in written:
+        # Fluent and MiniYaml both read lines starting with "#" as comments.
+        assert all(line.startswith("#") for line in path.read_text(encoding="utf-8").splitlines())
 
     ftl.write_text("real\n", encoding="utf-8")
     assert run_imports.write_placeholders(tmp_path) == []
