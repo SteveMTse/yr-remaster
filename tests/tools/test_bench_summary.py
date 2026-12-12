@@ -72,6 +72,12 @@ def test_read_series_names_the_bad_line(tmp_path: pathlib.Path, text: str, line:
         bs.read_series(path)
 
 
+def test_read_series_ignores_blank_rows(tmp_path: pathlib.Path) -> None:
+    path = tmp_path / "x.csv"
+    path.write_text(HEADER + "1,2.5\n\n2,3.5\n\n", encoding="utf-8")
+    assert bs.read_series(path) == [2.5, 3.5]
+
+
 def test_read_series_of_a_missing_file(tmp_path: pathlib.Path) -> None:
     with pytest.raises(bs.BenchmarkError, match=r"nope\.csv"):
         bs.read_series(tmp_path / "nope.csv")
