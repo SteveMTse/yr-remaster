@@ -81,7 +81,7 @@ def repo(tmp_path: pathlib.Path) -> pathlib.Path:
 
 
 def test_clean_commit_passes(repo: pathlib.Path) -> None:
-    _write(repo, "mods/yr/rules/infantry.yaml", b"GI:\n")
+    _write(repo, "mods/yr/rules/infantry.yaml", b"TSOLDIER:\n")
     _git(repo, "add", "-A")
     result = _run_hook(repo)
     assert result.returncode == 0, result.stderr

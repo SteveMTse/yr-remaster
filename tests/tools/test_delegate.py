@@ -18,7 +18,7 @@ import delegate
 
 
 class _FakeLMStudio(BaseHTTPRequestHandler):
-    reply: ClassVar[str] = "```yaml\nGGI:\n\tInherits: ^Soldier\n```\n"
+    reply: ClassVar[str] = "```yaml\nTSOLDIER:\n\tInherits: ^Soldier\n```\n"
     finish_reason: ClassVar[str] = "stop"
     reasoning: ClassVar[str] = ""
     last_request: ClassVar[dict[str, Any]] = {}
@@ -65,7 +65,7 @@ def server(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> Iterator[
     monkeypatch.delenv("LMSTUDIO_MODEL", raising=False)
     monkeypatch.setattr(delegate, "REPO_ROOT", tmp_path)
     monkeypatch.setattr(delegate, "DELEGATION_DIR", tmp_path / ".delegation")
-    _FakeLMStudio.reply = "```yaml\nGGI:\n\tInherits: ^Soldier\n```\n"
+    _FakeLMStudio.reply = "```yaml\nTSOLDIER:\n\tInherits: ^Soldier\n```\n"
     _FakeLMStudio.finish_reason = "stop"
     _FakeLMStudio.reasoning = ""
     yield _FakeLMStudio
@@ -80,10 +80,10 @@ def test_list_models() -> None:
 def test_delegate_extracts_code_and_logs(server: type[_FakeLMStudio], tmp_path: pathlib.Path) -> None:
     ctx = tmp_path / "rules.yaml"
     ctx.write_text("^Soldier:\n\tHealth:\n", encoding="utf-8")
-    result = delegate.delegate("Write the Guardian GI", context_paths=[str(ctx)], task_id="t1")
+    result = delegate.delegate("Write the test soldier", context_paths=[str(ctx)], task_id="t1")
 
     out = tmp_path / ".delegation" / "out" / "t1.txt"
-    assert out.read_text(encoding="utf-8") == "GGI:\n\tInherits: ^Soldier\n"
+    assert out.read_text(encoding="utf-8") == "TSOLDIER:\n\tInherits: ^Soldier\n"
     assert result["model"] == "coder-a"
     assert result["code_blocks"] == 1
     assert result["warnings"] == []

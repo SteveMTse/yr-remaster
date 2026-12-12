@@ -34,26 +34,26 @@ Side=ThirdSide
 Flag=none
 
 [InfantryTypes]
-1=E1
-2=INIT
-3=CIV1
+1=TINFANTRY
+2=TSEER
+3=TCIVILIAN
 
-[E1]
+[TINFANTRY]
 Owner=Northland, Eastland,Mindland
 ForbiddenHouses= Eastland
 
-[INIT]
+[TSEER]
 Owner=Northland,Mindland
 RequiredHouses=Mindland , Nowhere
 
 [VehicleTypes]
-1=HTNK
+1=TCRAWLER
 
-[HTNK]
+[TCRAWLER]
 Owner=Eastland,Atlantis
 
 [SuperWeaponTypes]
-1=NukeSpecial
+1=TBlastSpecial
 """
 
 
@@ -73,9 +73,9 @@ def test_country_sides() -> None:
 
 
 def test_owner_sides_follow_owner_required_and_forbidden_houses() -> None:
-    assert _owners("E1") == ("GDI", "ThirdSide")
-    assert _owners("INIT") == ("ThirdSide",)
-    assert _owners("HTNK") == ("Nod",), "unknown countries are skipped"
+    assert _owners("TINFANTRY") == ("GDI", "ThirdSide")
+    assert _owners("TSEER") == ("ThirdSide",)
+    assert _owners("TCRAWLER") == ("Nod",), "unknown countries are skipped"
 
 
 def test_sides_are_ordered_known_first_then_alphabetically() -> None:
@@ -89,7 +89,7 @@ def test_sides_are_ordered_known_first_then_alphabetically() -> None:
 
 
 def test_build_without_notes() -> None:
-    document = f.build(_rules(), {"e1", "htnk"}, {})
+    document = f.build(_rules(), {"tinfantry", "tcrawler"}, {})
     assert document.startswith(f.HEADER)
     assert document.endswith(" |\n")
     assert not document.endswith("\n\n")
@@ -97,10 +97,10 @@ def test_build_without_notes() -> None:
     assert "## Infantry (3 types)" in lines
     assert "## Aircraft (0 types)" in lines
     assert "## Countries (5 types)" in lines
-    assert "| `E1` | GDI, ThirdSide | Y |  |  | todo |" in lines
-    assert "| `INIT` | ThirdSide | N |  |  | todo |" in lines
-    assert "| `CIV1` | — | N |  |  | todo |" in lines
-    assert "| `NukeSpecial` | — | N |  |  | todo |" in lines
+    assert "| `TINFANTRY` | GDI, ThirdSide | Y |  |  | todo |" in lines
+    assert "| `TSEER` | ThirdSide | N |  |  | todo |" in lines
+    assert "| `TCIVILIAN` | — | N |  |  | todo |" in lines
+    assert "| `TBlastSpecial` | — | N |  |  | todo |" in lines
     assert "| `Eastland` | Nod | — |  |  | todo |" in lines
     assert "| `Nobody` | — | — |  |  | todo |" in lines
     assert "| `Ghost` | — | — |  |  | todo |" in lines
@@ -111,40 +111,41 @@ def test_build_without_notes() -> None:
 def test_notes_survive_a_rebuild() -> None:
     first = f.build(_rules(), set(), {})
     edited = first.replace(
-        "| `INIT` | ThirdSide | N |  |  | todo |", "| `INIT` | ThirdSide | N | mind control | M4 | missing |"
+        "| `TSEER` | ThirdSide | N |  |  | todo |",
+        "| `TSEER` | ThirdSide | N | mind control | M4 | missing |",
     ).replace("| `Eastland` | Nod | — |  |  | todo |", "| `Eastland` | Nod | — | faction | M3 | upstream |")
     notes = f.read_notes(edited)
-    assert notes[("Infantry", "INIT")] == ("mind control", "M4", "missing")
+    assert notes[("Infantry", "TSEER")] == ("mind control", "M4", "missing")
     assert notes[("Countries", "Eastland")] == ("faction", "M3", "upstream")
-    assert notes[("Infantry", "E1")] == ("", "", "todo")
-    rebuilt = f.build(_rules(), {"init"}, notes)
-    assert "| `INIT` | ThirdSide | Y | mind control | M4 | missing |" in rebuilt.splitlines()
+    assert notes[("Infantry", "TINFANTRY")] == ("", "", "todo")
+    rebuilt = f.build(_rules(), {"tseer"}, notes)
+    assert "| `TSEER` | ThirdSide | Y | mind control | M4 | missing |" in rebuilt.splitlines()
 
 
 def test_notes_belong_to_their_section() -> None:
-    text = "## Vehicles (1 types)\n\n| `E1` | — | N | tank note | M3 | x |\n"
-    assert f.read_notes(text) == {("Vehicles", "E1"): ("tank note", "M3", "x")}
+    text = "## Vehicles (1 types)\n\n| `TINFANTRY` | — | N | tank note | M3 | x |\n"
+    assert f.read_notes(text) == {("Vehicles", "TINFANTRY"): ("tank note", "M3", "x")}
     rebuilt = f.build(_rules(), set(), f.read_notes(text))
-    assert "| `E1` | GDI, ThirdSide | N |  |  | todo |" in rebuilt.splitlines()
+    assert "| `TINFANTRY` | GDI, ThirdSide | N |  |  | todo |" in rebuilt.splitlines()
 
 
 def test_read_notes_ignores_other_lines_and_checks_rows() -> None:
     assert f.read_notes("# Title\n\n| ID | a |\n| --- |\ntext\n") == {}
     with pytest.raises(f.InventoryError, match="line 2: expected 6 cells"):
-        f.read_notes("## Infantry\n| `E1` | a | b |\n")
+        f.read_notes("## Infantry\n| `TINFANTRY` | a | b |\n")
 
 
 @pytest.mark.parametrize("note", ["a | b", "a\nb"])
 def test_notes_must_fit_a_cell(note: str) -> None:
     with pytest.raises(f.InventoryError, match="can't contain"):
-        f.build(_rules(), set(), {("Infantry", "E1"): (note, "", "")})
+        f.build(_rules(), set(), {("Infantry", "TINFANTRY"): (note, "", "")})
 
 
 def test_main(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
     rules = tmp_path / "rulesmd.ini"
     rules.write_bytes(RULES.encode("cp1252"))
     index = tmp_path / "index.json"
-    index.write_text(json.dumps({"actors": {"e1": {}}, "weapons": {}}), encoding="utf-8")
+    index.write_text(json.dumps({"actors": {"tinfantry": {}}, "weapons": {}}), encoding="utf-8")
     output = tmp_path / "FEATURES.md"
     arguments = ["--rules", str(rules), "--index", str(index), "--output", str(output)]
 
@@ -154,17 +155,17 @@ def test_main(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> Non
 
     assert f.main(arguments) == 0
     assert capsys.readouterr().out == f"10 rows, 0 with notes kept -> {output}\n"
-    assert "| `E1` | GDI, ThirdSide | Y |" in output.read_text(encoding="utf-8")
+    assert "| `TINFANTRY` | GDI, ThirdSide | Y |" in output.read_text(encoding="utf-8")
 
     output.write_text(
         output.read_text(encoding="utf-8").replace(
-            "| `HTNK` | Nod | N |  |  | todo |", "| `HTNK` | Nod | N | x | M3 | y |"
+            "| `TCRAWLER` | Nod | N |  |  | todo |", "| `TCRAWLER` | Nod | N | x | M3 | y |"
         ),
         encoding="utf-8",
     )
     assert f.main(arguments) == 0
     assert capsys.readouterr().out == f"10 rows, 10 with notes kept -> {output}\n"
-    assert "| `HTNK` | Nod | N | x | M3 | y |" in output.read_text(encoding="utf-8")
+    assert "| `TCRAWLER` | Nod | N | x | M3 | y |" in output.read_text(encoding="utf-8")
 
 
 def test_main_reports_errors(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -179,7 +180,7 @@ def test_main_asks_the_engine_for_the_actors(tmp_path: pathlib.Path, monkeypatch
         repo_root: pathlib.Path, *, mod: str, dotnet: str
     ) -> tuple[dict[str, object], dict[str, object]]:
         calls.append((repo_root, mod, dotnet))
-        return {"HTNK": object()}, {}
+        return {"TCRAWLER": object()}, {}
 
     monkeypatch.setattr(f, "load_index", load_index)
     rules = tmp_path / "rulesmd.ini"
@@ -187,4 +188,4 @@ def test_main_asks_the_engine_for_the_actors(tmp_path: pathlib.Path, monkeypatch
     output = tmp_path / "FEATURES.md"
     assert f.main(["--rules", str(rules), "--output", str(output), "--mod", "m", "--dotnet", "dn"]) == 0
     assert calls == [(f.REPO_ROOT, "m", "dn")]
-    assert "| `HTNK` | Nod | Y |" in output.read_text(encoding="utf-8")
+    assert "| `TCRAWLER` | Nod | Y |" in output.read_text(encoding="utf-8")

@@ -52,7 +52,7 @@ def test_writer_produces_the_fixture_the_engine_reads_back() -> None:
 @pytest.mark.parametrize(
     ("label", "key"),
     [
-        ("Name:E1", "csf-name-e1"),
+        ("Name:TINFANTRY", "csf-name-tinfantry"),
         ("GUI:Ok", "csf-gui-ok"),
         ("TXT_LOAD_MISSION", "csf-txt_load_mission"),
         ("a b&c<d>", "csf-a-b-c-d-"),

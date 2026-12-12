@@ -88,17 +88,17 @@ def test_names_match_exactly_first_then_ignoring_case() -> None:
 
 
 def test_sections_that_differ_only_in_case_stay_apart() -> None:
-    parsed = _parse("[Gas]\nStrength=5\n[GAS]\nVerses=1%\n")
-    assert [s.name for s in parsed.sections()] == ["Gas", "GAS"]
-    gas = parsed.section("Gas")
-    upper = parsed.section("GAS")
-    assert gas is not None and upper is not None
-    assert gas.keys() == ["Strength"]
+    parsed = _parse("[Mist]\nStrength=5\n[MIST]\nVerses=1%\n")
+    assert [s.name for s in parsed.sections()] == ["Mist", "MIST"]
+    mist = parsed.section("Mist")
+    upper = parsed.section("MIST")
+    assert mist is not None and upper is not None
+    assert mist.keys() == ["Strength"]
     assert upper.keys() == ["Verses"]
-    with pytest.raises(ini.IniError, match=r"\[gas\] matches 'Gas' and 'GAS' only by letter case"):
-        parsed.section("gas")
+    with pytest.raises(ini.IniError, match=r"\[mist\] matches 'Mist' and 'MIST' only by letter case"):
+        parsed.section("mist")
     with pytest.raises(ini.IniError, match="only by letter case"):
-        _ = "gas" in parsed
+        _ = "mist" in parsed
 
 
 def test_keys_that_differ_only_in_case_stay_apart() -> None:
@@ -141,13 +141,13 @@ def test_missing_keys() -> None:
 
 
 def test_type_lists_keep_order_and_drop_repeats() -> None:
-    parsed = _parse("[InfantryTypes]\n1=E1\n2=E2\n3=e1\n0=DOG\n")
-    assert parsed.type_list("InfantryTypes") == ["E1", "E2", "DOG"]
+    parsed = _parse("[InfantryTypes]\n1=TINFANTRY\n2=TSCOUT\n3=tinfantry\n0=TPET\n")
+    assert parsed.type_list("InfantryTypes") == ["TINFANTRY", "TSCOUT", "TPET"]
     assert parsed.type_list("VehicleTypes") == []
 
 
 def test_an_ambiguous_type_list_entry_is_an_error() -> None:
-    parsed = _parse("[VehicleTypes]\n1=MTNK\n1=HTNK\n")
+    parsed = _parse("[VehicleTypes]\n1=TROLLER\n1=TCRAWLER\n")
     with pytest.raises(ini.IniError, match=r"different values"):
         parsed.type_list("VehicleTypes")
 
