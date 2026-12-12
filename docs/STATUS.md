@@ -4,19 +4,20 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 ## Current
 
-- **Milestone:** M0 — Bootstrap: done, PR open for review
-- **Branch:** `m0-bootstrap`
-- **Next action:** after Wenbo merges M0, start **M1 — Stock RA2 mod on the Mac**
-  (Opus 5.5, `/effort high`). The plan is in `docs/reports/M0.md`.
+- **Milestone:** M1 — Stock RA2 on the Mac: done, PR open for review (stacked on M0)
+- **Branch:** `m1-stock-ra2`
+- **Next action:** after Wenbo merges M0 and M1, start **M2 — current engine, `yr`
+  skeleton, importers** (Opus 5.5, `/effort high`). The plan is in
+  `docs/reports/M1.md`.
 
 ## Milestones
 
 | # | Milestone | Status | Report |
 |---|-----------|--------|--------|
 | M0 | Bootstrap | ✅ PR open | [M0](reports/M0.md) |
-| M1 | Stock RA2 on Mac | ⬜ next | |
-| M2 | Engine, yr skeleton, importers | ⬜ | |
-| M2b | Metal renderer (D-013) | ⬜ | |
+| M1 | Stock RA2 on Mac | ✅ PR open | [M1](reports/M1.md) |
+| M2 | Engine, yr skeleton, importers | ⬜ next | |
+| M2b | Metal renderer in Swift (D-013, D-014) | ⬜ | |
 | M3 | YR Allied + Soviet | ⬜ | |
 | M4 | Yuri faction | ⬜ | |
 | M5 | Skirmish complete + fidelity | ⬜ | |
@@ -30,23 +31,24 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
-## Current milestone tasks (M0)
+## Current milestone tasks (M1)
 
-- [x] Merge `kit.gitignore` into `.gitignore`; data paths and extensions ignored
-- [x] Pre-commit hook `tools/git/pre-commit` + `make hooks` + exact-path allowlist
-- [x] Toolchain checked and recorded (below)
-- [x] Build dependencies: .NET 6 SDK per user (D-009); engine and mod build, arm64
-- [x] Delegation round trip (CLI and MCP server) and one full review loop (task 0001)
-- [x] `docs/CREDITS.md`
-- [x] Dev tooling installed; ruff, mypy, pytest, shellcheck clean locally
-- [x] Independent review pass
-- [x] M0 report and PR
+- [x] Build the pinned engine and mod as-is; native arm64 confirmed
+- [x] `tools/import/content_spec.py`: content list from the mod's definitions (literal MiniYAML port)
+- [x] `tools/import/install_content.py`: release ID, copy, manifest, `--verify`, `--dry-run`
+- [x] Real install from `~/Games/RA2` (release "origin"); idempotent; source untouched
+- [x] Skirmish with sound; screenshots in `docs/reports/M1/`
+- [x] OpenGL baseline recorded (`tools/perf/bench_summary.py`, method in the report)
+- [x] Plan: Metal renderer M2b (D-013), Swift native layer (D-014)
+- [x] Three independent review passes; M1 report and PR
 
 ## Blockers / waiting on Wenbo
 
-- **Merge the M0 PR** (after CI is green).
-- **Heads-up for M1:** screenshots use `screencapture`, which needs Screen Recording
-  permission for the app running Claude Code. macOS will ask you once.
+- **Merge the M0 PR, then the M1 PR** (M1 is stacked on M0; it retargets to `main`
+  once M0 merges).
+- `screencapture` has no Screen Recording permission. Screenshots go through the
+  dev app (`platform/macos/dev-app.sh`) and computer use instead; nothing needed
+  unless you want full-screen captures.
 
 ## Toolchain
 
