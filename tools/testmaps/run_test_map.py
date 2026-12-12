@@ -2,8 +2,8 @@
 """Run one of the yr mod's self-checking test maps in the game and report its verdicts.
 
 The map lives under ``mods/yr/maps/test/<map>/`` and its Lua script plays it while printing one
-line per case to the game's ``lua.log``, which OpenRA truncates whenever it loads a map with a
-script::
+line per case to the game's ``lua.log``, which OpenRA truncates once per game process, when the
+first map with a script loads::
 
     TEST <map> started
     TEST <map> <case>: PASS (<detail>)
@@ -224,7 +224,7 @@ def dotnet_on_path() -> bool:
 
 
 def game_is_running() -> bool:
-    """True when a yr game is already up, so the launcher would only join it."""
+    """True when a yr game is already up: both would write the same logs, and it isn't ours to stop."""
     pgrep = shutil.which("pgrep")
     if pgrep is None:
         raise RuntimeError("run_test_map needs pgrep to tell whether a game is running")
@@ -273,14 +273,16 @@ def wait_for_result(
     now: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> RunResult:
-    """Poll the game until its script is done, it exits or the timeout passes."""
+    """Poll the game until its script is done or hits a Lua error, the game exits, or the timeout passes."""
     started_at = now()
 
     while True:
         # Look for the exit before reading, so that the last read sees everything the game wrote.
         exited = process.poll() is not None
         result = parse_lua_log(_read_log(lua_log, launched_at), map_name)
-        if result.done or exited or now() - started_at > timeout:
+        # A Lua error pauses the world but leaves the game running, so a run that already failed
+        # would otherwise sit here until its whole timeout ran out.
+        if result.done or result.lua_errors or exited or now() - started_at > timeout:
             return result
 
         sleep(POLL_SECONDS)

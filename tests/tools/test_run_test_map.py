@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from typing import BinaryIO
 
 import pytest
@@ -182,6 +183,17 @@ def test_parse_lua_log_of_empty_text() -> None:
         # A Lua error wins over the failed cases.
         (
             result_of(True, (rt.Verdict("a", False, "x"),), True, ("Fatal Lua Error: boom",)),
+            False,
+            "Lua error: boom",
+        ),
+        # All cases passed, but the script still hit a Lua error.
+        (
+            result_of(
+                True,
+                (rt.Verdict("a", True, "ok"), rt.Verdict("b", True, "ok")),
+                True,
+                ("Fatal Lua Error: boom",),
+            ),
             False,
             "Lua error: boom",
         ),
@@ -431,6 +443,17 @@ def test_wait_for_result_reads_the_log_after_seeing_the_exit(tmp_path: pathlib.P
     assert result.passed is True
 
 
+def test_wait_for_result_returns_at_a_lua_error(tmp_path: pathlib.Path) -> None:
+    """A Lua error already failed the run, so polling on would only burn the timeout."""
+    log = write_log(tmp_path / "lua.log", "TEST mymap started\nFatal Lua Error: boom\n")
+    clock = FakeClock()
+
+    result = wait(FakeProcess(), log, 0.0, 600.0, clock)
+
+    assert result.lua_errors == ("Fatal Lua Error: boom",)
+    assert clock.sleeps == []
+
+
 # --- stop ---------------------------------------------------------------------------
 
 
@@ -473,48 +496,84 @@ def test_stop_escalates_to_sigkill(monkeypatch: pytest.MonkeyPatch) -> None:
             proc.wait(timeout=10)
 
 
-@pytest.mark.skipif(not hasattr(os, "setsid"), reason="needs process groups")
-def test_stop_kills_a_game_that_outlives_its_launcher(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The signal goes to the whole group, so a game started by the launcher dies too."""
-    # Record the signals, so that the SIGKILL after the grace period can't hide a missing SIGTERM.
+def record_group_signals(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Record the signals sent to process groups, which still go out.
+
+    A test can then tell a SIGTERM that worked from a SIGKILL after the grace period.
+    """
     sent: list[int] = []
     real_killpg = os.killpg
 
     def recording_killpg(pgid: int, sig: int) -> None:
-        sent.append(sig)
+        # Signal 0 only asks whether the group is alive.
+        if sig != 0:
+            sent.append(sig)
         real_killpg(pgid, sig)
 
     monkeypatch.setattr(os, "killpg", recording_killpg)
-    monkeypatch.setattr(rt, "STOP_GRACE_SECONDS", 0.5)
-    # The grandchild's output goes elsewhere, so the pipe closes when the launcher exits.
-    proc = subprocess.Popen(
-        [SH, "-c", "sleep 30 > /dev/null & echo $!"], stdout=subprocess.PIPE, start_new_session=True
+    return sent
+
+
+@contextlib.contextmanager
+def game_left_by_its_launcher(*, ignores_sigterm: bool) -> Iterator[tuple[subprocess.Popen[bytes], int]]:
+    """A launcher that started a game in its process group and exited; yields it and the game's pid."""
+    # An ignored TERM is inherited by `sleep`. The game's output goes elsewhere, so the pipe closes
+    # when the launcher exits.
+    trap = "trap '' TERM; " if ignores_sigterm else ""
+    launcher = subprocess.Popen(
+        [SH, "-c", f"{trap}sleep 30 > /dev/null & echo $!"], stdout=subprocess.PIPE, start_new_session=True
     )
-    pid = 0
+    game = 0
     try:
-        assert proc.stdout is not None
-        pid = int(proc.stdout.readline())
-        proc.wait(timeout=10)
-
-        rt.stop(proc)
-
-        assert signal.SIGTERM in sent
-        assert signal.SIGKILL not in sent
-        deadline = time.monotonic() + 5.0
-        while True:
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
-                break
-            if time.monotonic() >= deadline:
-                pytest.fail("the grandchild survived the process group")
-            time.sleep(0.1)
+        assert launcher.stdout is not None
+        game = int(launcher.stdout.readline())
+        launcher.wait(timeout=10)
+        yield launcher, game
     finally:
-        if proc.stdout is not None:
-            proc.stdout.close()
-        if pid:
+        if launcher.stdout is not None:
+            launcher.stdout.close()
+        if game:
             with contextlib.suppress(ProcessLookupError):
-                os.kill(pid, signal.SIGKILL)
+                os.kill(game, signal.SIGKILL)
+
+
+def wait_until_gone(pid: int) -> None:
+    """Fail unless process `pid` is gone within five seconds."""
+    deadline = time.monotonic() + 5.0
+    while True:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        if time.monotonic() >= deadline:
+            pytest.fail(f"process {pid} survived its process group")
+        time.sleep(0.1)
+
+
+@pytest.mark.skipif(not hasattr(os, "setsid"), reason="needs process groups")
+def test_stop_kills_a_game_that_outlives_its_launcher(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The signal goes to the whole group, so a game started by the launcher dies too."""
+    sent = record_group_signals(monkeypatch)
+    monkeypatch.setattr(rt, "STOP_GRACE_SECONDS", 0.5)
+    with game_left_by_its_launcher(ignores_sigterm=False) as (launcher, game):
+        rt.stop(launcher)
+
+        assert sent == [signal.SIGTERM]
+        wait_until_gone(game)
+
+
+@pytest.mark.skipif(not hasattr(os, "setsid"), reason="needs process groups")
+def test_stop_kills_a_game_that_ignores_sigterm_after_its_launcher_exited(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A game that ignores SIGTERM is killed even when its launcher already exited."""
+    sent = record_group_signals(monkeypatch)
+    monkeypatch.setattr(rt, "STOP_GRACE_SECONDS", 0.5)
+    with game_left_by_its_launcher(ignores_sigterm=True) as (launcher, game):
+        rt.stop(launcher)
+
+        assert sent == [signal.SIGTERM, signal.SIGKILL]
+        wait_until_gone(game)
 
 
 # --- run_once -----------------------------------------------------------------------
@@ -542,6 +601,8 @@ def run_with_fake_launcher(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
     body: str,
+    *,
+    timeout: float = 30.0,
 ) -> rt.RunResult:
     """Point the runner at a fake launcher script and run `MAP` once."""
     logs = tmp_path / "logs"
@@ -550,7 +611,7 @@ def run_with_fake_launcher(
     monkeypatch.setattr(rt, "LAUNCHER", fake_launcher(tmp_path, body))
     monkeypatch.setattr(rt, "POLL_SECONDS", 0.05)
 
-    return rt.run_once(MAP, 1, logs=logs, keep=tmp_path / "kept", timeout=30.0, stamp=STAMP)
+    return rt.run_once(MAP, 1, logs=logs, keep=tmp_path / "kept", timeout=timeout, stamp=STAMP)
 
 
 def test_run_once_keeps_the_logs_of_a_passing_run(
@@ -596,6 +657,36 @@ def test_run_once_ignores_a_lua_log_from_an_earlier_run(
     out = capsys.readouterr().out
     assert "run 1: the game exited by itself with code 3" in out
     assert not (tmp_path / "kept" / f"{prefix}.lua.log").exists()
+
+
+def test_run_once_stops_the_game_with_sigterm(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The launcher runs in its own process group, so stopping the run reaches it."""
+    launched: list[subprocess.Popen[bytes]] = []
+    real_launch = rt.launch
+
+    def keeping_launch(map_name: str, output: BinaryIO) -> subprocess.Popen[bytes]:
+        launched.append(real_launch(map_name, output))
+        return launched[-1]
+
+    monkeypatch.setattr(rt, "launch", keeping_launch)
+    run_with_fake_launcher(tmp_path, monkeypatch, PASSING_LAUNCHER)
+
+    assert [process.returncode for process in launched] == [-signal.SIGTERM]
+
+
+def test_run_once_does_not_blame_a_game_it_stopped(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A game the runner stopped at the timeout didn't exit by itself."""
+    result = run_with_fake_launcher(tmp_path, monkeypatch, "sleep 30\n", timeout=0.5)
+
+    assert result.reason() == "the script never started"
+    assert "exited by itself" not in capsys.readouterr().out
 
 
 # --- main ---------------------------------------------------------------------------
