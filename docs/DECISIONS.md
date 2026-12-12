@@ -213,8 +213,11 @@ Context: the Metal renderer needs the engine's SDL2 window, input, cursors and
 clipboard, but `Sdl2PlatformWindow` is internal and creates an OpenGL context itself.
 Decision: `engine-patches/0001-sdl2-window-graphics-api.patch` moves the OpenGL parts
 (profile probing, window flag, attributes, drawable size, a macOS hint, context
-creation) unchanged behind a public `ISdl2GraphicsApi`, and adds
-`DefaultPlatform.CreateSdl2Window`; the Default platform behaves as before.
+creation) behind a public `ISdl2GraphicsApi`, with three small changes the patch's
+header lists, and adds `DefaultPlatform.CreateSdl2Window`; the Default platform
+creates the same context as before. A window whose context can't be created is left
+as upstream leaves it: the OpenGL platform the game falls back to quits SDL while it
+probes profiles, which destroys every window SDL still has.
 `fetch-engine.sh` applies `engine-patches/` after extracting the engine and records
 the set in `engine/PATCHES`, so a changed set fetches the engine again. Rejected:
 - copying the window, input and cursor classes (about 900 lines) into our assembly:
@@ -248,7 +251,9 @@ so a display link would mean changing the engine's loop. Decision: on macOS the
 drawable queue paces frames, as GL's buffer swap did. `CAMetalLayer.nextDrawable()`
 waits while all three drawables are queued, so the game runs at the display's rate,
 120 Hz on ProMotion. A hidden window presents nothing and sleeps one refresh, and a
-frame cap uses `present(afterMinimumDuration:)` so capped frames are evenly spaced.
+frame cap uses `present(afterMinimumDuration:)` so capped frames are evenly spaced
+(amended by D-029: the engine's loop caps the frame rate, and nothing presents after a
+minimum duration).
 Rejected: a `CAMetalDisplayLink` that drives `Game.Loop` (an engine change for no
 gain we could measure on the Mac). Consequences: D-013's display link moves to M12,
 where SDL already runs the iOS loop from one. Presentation stays in one Swift type,

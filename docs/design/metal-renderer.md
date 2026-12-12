@@ -63,12 +63,17 @@ public interface ISdl2GraphicsApi
 }
 ```
 
-The GL code moves, unchanged, into an internal `OpenGLGraphicsApi`. `Initialize()` runs
+The GL code moves into an internal `OpenGLGraphicsApi`, with three small changes that
+the patch's header lists: a macOS hint set earlier, two getters without a lock, and the
+context taking the window's SDL handle. `Initialize()` runs
 where the GL probe ran, after Windows' `SetProcessDPIAware()`, so the order of window
 creation is exactly upstream's. `DefaultPlatform` gains
 `public static IPlatformWindow CreateSdl2Window(…, ISdl2GraphicsApi graphicsApi)`, and
 its existing `CreateWindow` passes an `OpenGLGraphicsApi`. `Sdl2PlatformWindow`
-and `ThreadAffine` stay internal. The Default platform behaves exactly as before. The
+and `ThreadAffine` stay internal. The Default platform creates the same context as
+before. A window whose graphics API can't create its context is left as upstream
+leaves it: the OpenGL platform the game falls back to quits SDL while it probes
+profiles, which destroys every window SDL still has. The
 patch is about 250 changed lines, most of them moved, and written to upstream
 standard: it is how any other graphics API (Vulkan, a later SDL3 GPU port) would
 reuse the window. `fetch-engine.sh` applies the patches after extracting the engine,
@@ -153,8 +158,8 @@ for the render thread.
 
 `IIndexBuffer.Bind()`: the context's current index buffer.
 
-`IShader`: uniforms live in two byte blocks per shader, vertex and fragment, written
-into the upload ring at 16-byte aligned offsets. Their layout comes from Metal's
+`IShader`: uniforms live in two byte blocks per shader, vertex and fragment, which go
+with each draw (see "Pipelines and state"). Their layout comes from Metal's
 reflection of each function's uniform struct, so the offsets have one source, the MSL.
 `SetBool`/`SetVec`/`SetMatrix` write the value at the name's offset in every block
 that has it. Setting a uniform the shader lacks throws, as OpenGL's does. `SetTexture`
@@ -306,7 +311,8 @@ is off.
 - **Pipeline cache:** key (shader, blend mode). All targets are BGRA8Unorm plus
   Depth32Float, so one key fits every pass. Pipelines are built on first use from the
   shader's functions and vertex descriptor.
-- **Depth-stencil states:** two: `lessEqual` with writes, and `always` without.
+- **Depth-stencil states:** three: `lessEqual` with writes, `always` without, and
+  `always` with writes for the clear quad, which overwrites depth as well as colour.
 - **Samplers:** two: nearest and linear, clamp to edge.
 - **Uniforms:** go with each draw through `setVertexBytes`/`setFragmentBytes` at
   buffer index 1. Blocks are under 200 bytes; the vertex data is at index 0 and the
@@ -402,6 +408,10 @@ refresh.
   `MetalGraphicsContext.Present` records it in the engine's perf history as
   `render_gpu`, ticked once a frame like the engine's render items, so the perf graph
   and benchmark CSVs hold it.
+- **Flip waits.** The engine's `render_flip` holds the whole `Present()`. Two items
+  ticked the same way split out its waits: `flip_drawable`, for a drawable from the
+  window's layer, and `flip_gpu`, for an older command buffer to finish (the
+  throttle above). So a slow flip shows whether the display or the GPU held it.
 
 ## Native C API
 
@@ -484,12 +494,26 @@ build makes a static library instead of a dylib (M12).
   - `BlendGPUTests`: each blend mode drawn and compared with what OpenGL's factors give;
   - `ShaderReflectionTests`: every engine program compiles with the engine's vertex
     layout and declares exactly the engine's uniform names and types and texture
-    names.
+    names; a missing function, an attribute of another type and a folder without
+    `common.metal` are refused, each with its own message;
+  - `FramebufferTests` and `WindowPresenterTests`: a framebuffer's targets, and the
+    window's layer set up on a view of SDL's kind, its depth texture and the wait of a
+    hidden frame.
+- **Swift C API tests**, called as the engine calls them, on a context of their own
+  without a window:
+  - `CAPITests`: the refusals of bad buffers, shaders, texture filters, framebuffer
+    sizes and draws, NULL handles reported once, and a NULL context ignored;
+  - `CAPIPoolTests`: every function the header declares runs in an autorelease pool
+    of its own (D-030);
+  - the small pieces under them: the report queue, GPU progress, handles and the copy
+    of C text.
 - **C# tests:**
   - uniform packing from a reflected layout;
   - the scissor's scaling from effective to native pixels (`ScissorTests`);
   - the P/Invoke declarations against `yrmetal.h`: every function declared once, with
-    matching parameter counts, one-byte booleans and struct layouts.
+    matching parameter counts, one-byte booleans and struct layouts;
+  - the C text the native layer hands back (`NativeTextTests`), and a frame buffer
+    whose constructor threw being finalized without an exception.
 - **Parity:** the `render-parity` test map stages a fixed scene from Lua;
   `tools/testmaps/render_parity.py` plays it once as a game, which records a replay,
   and plays that replay with each renderer. The `CaptureFrames` trait freezes the
