@@ -9,9 +9,8 @@ _Claude Code updates this file at the end of every session and every milestone._
   M2b starts stacked on this branch.
 - **Branch:** `m2-yr-skeleton`, stacked on `m1-stock-ra2` (PR #4), which is stacked
   on M0 (PR #3)
-- **Next action:** M2's visual play-test (Chrono Miner, survivors) and the
-  survivors' test map once the screen is unlocked; then M2b (Metal renderer), branch
-  `m2b-metal-renderer`.
+- **Next action:** M2b (Metal renderer), branch `m2b-metal-renderer`, stacked on
+  `m2-yr-skeleton`.
 
 ## Milestones
 
@@ -48,8 +47,8 @@ _Claude Code updates this file at the end of every session and every milestone._
 - [x] `docs/FEATURES.md` (585 rows, all with notes) and the reference study
 - [x] Clean-clone `make`/`make check`/`make test`; game launches as `yr`
 - [x] Review pass 1 fixed; Chrono Miner guard and its self-checking test map
-- [ ] Visual play-test of the Chrono Miner and survivors, plus the survivors' test
-      map (needs the screen unlocked; carried into M2b's start)
+- [x] Visual play-test of the Chrono Miner and survivors (both watched in the dev
+      app), plus the survivors' self-checking test map
 
 ## Blockers / waiting on Wenbo
 
