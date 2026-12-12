@@ -1,0 +1,31 @@
+"""Where importers may write values taken from the original game files.
+
+Importers write data lifted verbatim from the original game files. Inside the
+repository those values may only go where git ignores them and the pre-commit hook
+blocks them: under `generated/`, or under a folder named `imported` inside
+`mods/yr/`. Anything else is tracked source, so it has to be written by hand.
+"""
+
+from __future__ import annotations
+
+import pathlib
+
+
+class OutputPathError(ValueError):
+    """An importer was asked to write game data where git could track it."""
+
+
+def check_output_path(path: pathlib.Path, repo_root: pathlib.Path) -> None:
+    """Raise OutputPathError unless `path` is outside the repository or in a place importers may write."""
+    resolved = path.resolve()
+    root = repo_root.resolve()
+    if not resolved.is_relative_to(root):
+        return
+
+    lowered = tuple(part.lower() for part in resolved.relative_to(root).parts)
+    if len(lowered) > 1 and lowered[0] == "generated":
+        return
+    if lowered[:2] == ("mods", "yr") and any(part == "imported" for part in lowered[2:-1]):
+        return
+
+    raise OutputPathError(f"{path}: importers write only under generated/ or a mods/yr/**/imported/ folder")
