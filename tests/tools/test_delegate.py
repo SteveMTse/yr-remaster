@@ -593,3 +593,26 @@ def test_a_reply_without_choices_is_refused(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(delegate, "_http_json", lambda *_, **__: {"choices": []})
     with pytest.raises(delegate.DelegationError, match="Unexpected response shape"):
         delegate._complete("coder-a", "task", temperature=0.2, max_tokens=10, timeout=5)
+
+
+@pytest.mark.usefixtures("server")
+def test_a_relative_out_path_is_taken_from_the_repository(tmp_path: pathlib.Path) -> None:
+    """A relative --out must resolve against the repository, not the caller's working directory."""
+    result = delegate.delegate("Write the test soldier", task_id="t3", out_path="drafts/soldier.yaml")
+
+    out = tmp_path / "drafts" / "soldier.yaml"
+    assert out.read_text(encoding="utf-8") == "TSOLDIER:\n\tInherits: ^Soldier\n"
+    assert result["out"] == "drafts/soldier.yaml"
+
+
+def test_cli_names_a_task_after_its_file(
+    server: type[_FakeLMStudio], tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A task file's name is its id unless --task-id says otherwise, so its drafts are easy to find."""
+    task = tmp_path / "0999-soldier.md"
+    task.write_text("Write the test soldier", encoding="utf-8")
+    assert delegate.main(["--task-file", str(task)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["task_id"] == "0999-soldier"
+    assert (tmp_path / ".delegation" / "out" / "0999-soldier.txt").is_file()
+    assert "Write the test soldier" in server.last_request["messages"][1]["content"]
