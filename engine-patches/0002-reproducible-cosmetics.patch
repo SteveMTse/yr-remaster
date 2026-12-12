@@ -1,17 +1,21 @@
 Adds a debug setting that makes the unsynced randomness of a game reproducible.
 
 Terrain tile variants, resource variants and cosmetic effects come from generators seeded
-from the clock, so no two playbacks of a replay draw the same frames. With
-Debug.ReproducibleCosmetics, a new world reseeds Game.CosmeticRandom from the game's seed,
-which a replay records, and World.LocalRandom and the terrain's tile cache are seeded from
-Game.CosmeticRandom. The loading screen picks its messages from a generator of its own:
+from the clock, so no two playbacks of a replay draw the same frames. World.LocalRandom
+and the terrain's tile cache are now seeded from Game.CosmeticRandom, and with
+Debug.ReproducibleCosmetics a new world reseeds Game.CosmeticRandom from the game's seed,
+which a replay records. The loading screen picks its messages from a generator of its own:
 it picks one at each redraw, a number of times that depends on how fast the game loads,
 so drawing from Game.CosmeticRandom made the cosmetics differ between playbacks. Every
 playback of a replay then draws the same frames, so screenshots of it can be compared
 between renderers or engine versions. The game timer's status line, which blinks with the
 clock while a replay is paused or sped up, stays lit instead, so that the frames a replay
-draws while frozen don't depend on the moment they are drawn. The setting is off by
-default, and the game behaves as before: the generators are still seeded from the clock.
+draws while frozen don't depend on the moment they are drawn.
+
+The setting is off by default. Off, nothing becomes reproducible, but the generators are
+not drawn exactly as before: World.LocalRandom and the tile cache are seeded by a draw
+from Game.CosmeticRandom, itself still seeded from the clock, instead of from the clock
+directly, and the loading screen no longer draws from Game.CosmeticRandom.
 
 Used by tools/testmaps/render_parity.py (docs/design/metal-renderer.md, D-022).
 

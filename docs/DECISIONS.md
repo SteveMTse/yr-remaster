@@ -258,14 +258,16 @@ so that change stays local.
 Context: comparing renderers needs both to draw the same frames, but the engine seeds
 its unsynced generators from the clock. Terrain tile variants (`DefaultTileCache`),
 resource variants (`World.LocalRandom`) and cosmetic effects (`Game.CosmeticRandom`)
-change on every playback of a replay: two OpenGL playbacks of one replay differed in
-73% of their pixels. Decision: `engine-patches/0002-reproducible-cosmetics.patch` adds
-`Debug.ReproducibleCosmetics`. With it on, a new world reseeds `Game.CosmeticRandom`
-from the game's seed, which the replay records, and `World.LocalRandom` and the tile
-cache are seeded from it. The loading screen gets a generator of its own: it drew one
-message from `Game.CosmeticRandom` per redraw, a count that depends on how fast the
-game loads. The setting is off by default and the game behaves as before. With it on,
-every OpenGL and Metal playback of the parity replay is identical to the pixel.
+change on every playback of a replay: two OpenGL playbacks of one replay differed in 73%
+of their pixels. Decision: `engine-patches/0002-reproducible-cosmetics.patch` seeds
+`World.LocalRandom` and the tile cache from `Game.CosmeticRandom`, and adds
+`Debug.ReproducibleCosmetics`, with which a new world reseeds `Game.CosmeticRandom` from
+the game's seed, which the replay records. The loading screen gets a generator of its
+own: it drew one message from `Game.CosmeticRandom` per redraw, a count that depends on
+how fast the game loads. With the setting on, every OpenGL and Metal playback of the
+parity replay is identical to the pixel. It is off by default; off, the generators are
+still seeded from the clock, if indirectly: the two take their seeds from a draw of
+`Game.CosmeticRandom`, and the loading screen no longer draws from it.
 Rejected:
 - reseeding from a mod trait: `LocalRandom` is readonly and created before any trait,
   and the tile cache's generator is private, so only reflection reaches them;
