@@ -242,9 +242,8 @@ def _warnings(
 ) -> list[str]:
     warnings = []
     if not strip_thinking(completion.text):
-        warnings.append(
-            "The model returned no answer, only reasoning (see the raw file). Retry, or split the task."
-        )
+        what = "only reasoning (see the raw file)" if completion.reasoning.strip() else "nothing at all"
+        warnings.append(f"The model returned no answer, {what}. Retry, or split the task.")
     if completion.finish_reason == "length":
         warnings.append(
             "Output hit max_tokens and is probably cut off. Raise --max-tokens or split the task."

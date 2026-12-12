@@ -110,9 +110,17 @@ def test_delegate_warns_when_only_reasoning_comes_back(
     server.reasoning = "Let me think about the manifest format first."
     result = delegate.delegate("x", task_id="t3")
 
-    assert any("no answer" in warning for warning in result["warnings"])
+    assert any("no answer, only reasoning" in warning for warning in result["warnings"])
     raw = (tmp_path / ".delegation" / "raw" / "t3.md").read_text(encoding="utf-8")
     assert "## Reasoning\n\nLet me think about the manifest format first." in raw
+
+
+def test_delegate_warns_when_nothing_comes_back(server: type[_FakeLMStudio]) -> None:
+    server.reply = ""
+    server.reasoning = ""
+    result = delegate.delegate("x", task_id="t4")
+
+    assert any("no answer, nothing at all" in warning for warning in result["warnings"])
 
 
 @pytest.mark.parametrize("name", ["ra2.mix", ".env", "LANGMD.CSF", "id_ed25519"])
