@@ -19,6 +19,7 @@ configuration error.
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -27,11 +28,11 @@ import shutil
 import sys
 import tempfile
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from content_spec import ContentFile, ContentSpecError, read_content_spec
+from content_spec import ContentFile, ContentSpecError, IdFile, Release, read_content_spec, read_releases
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_MODS_DIR = REPO_ROOT / "mods"
@@ -39,6 +40,21 @@ DEFAULT_MANIFEST = REPO_ROOT / "generated" / "content-manifest.json"
 DEFAULT_CONTENT_ROOT = pathlib.Path.home() / "Library" / "Application Support" / "OpenRA" / "Content"
 MANIFEST_VERSION = 1
 _CHUNK_SIZE = 1024 * 1024
+
+# Folders inside the repository that git ignores, so content copied there stays out of commits.
+_REPO_IGNORED_FOLDERS = ("build", "generated")
+
+Status = Literal[
+    "copied",
+    "up-to-date",
+    "would copy",
+    "found",
+    "missing",
+    "missing (optional)",
+    "ok",
+    "mismatch",
+    "absent (optional)",
+]
 
 EXIT_OK = 0
 EXIT_MISMATCH = 1
@@ -51,14 +67,10 @@ class InstallError(RuntimeError):
 
 @dataclass(frozen=True)
 class FileResult:
-    """What happened to one content file.
-
-    status is one of: "copied", "up-to-date", "would copy", "missing",
-    "missing (optional)", "ok", "mismatch", "absent (optional)".
-    """
+    """What happened to one content file."""
 
     file: ContentFile
-    status: str
+    status: Status
     source: pathlib.Path | None = None
     size: int | None = None
     sha256: str | None = None
@@ -101,7 +113,8 @@ def install(
     """Copy the spec's files from source_dir into content_dir; return one result per spec file.
 
     Raises InstallError for unsafe folder layouts. Returns without copying anything
-    when a required file is missing (those results have status "missing").
+    when a required file is missing (those results have status "missing"; the
+    files that are there have status "found").
     """
     source = source_dir.resolve()
     content = content_dir.resolve()
@@ -110,10 +123,7 @@ def install(
     located = [(file, find_source(source, file.name)) for file in spec]
     if any(match is None and file.required for file, match in located):
         # Nothing is copied until every required archive is known to be there.
-        return [
-            FileResult(file=file, status="missing" if file.required else "missing (optional)")
-            for file, _ in located
-        ]
+        return [FileResult(file=file, status=_found_status(file, match)) for file, match in located]
 
     results: list[FileResult] = []
     for file, match in located:
@@ -122,7 +132,8 @@ def install(
             continue
         size = match.stat().st_size
         digest = sha256_file(match)
-        destination = content / file.name
+        destination = _destination(content, file.name)
+        status: Status
         if _is_up_to_date(destination, size, digest):
             status = "up-to-date"
         elif dry_run:
@@ -143,7 +154,7 @@ def verify(spec: list[ContentFile], content_dir: pathlib.Path, entry: dict[str, 
         known = recorded.get(file.name)
         if not path.is_file():
             # A recorded optional file that vanished is a real loss, not an "absent" one.
-            status = "missing" if (file.required or known is not None) else "absent (optional)"
+            status: Status = "missing" if (file.required or known is not None) else "absent (optional)"
             results.append(FileResult(file=file, status=status))
             continue
         size = path.stat().st_size
@@ -166,9 +177,82 @@ def load_manifest(path: pathlib.Path) -> dict[str, Any]:
         raise InstallError(f"Malformed manifest {path}: {error}") from error
     if not isinstance(loaded, dict) or not isinstance(loaded.get("mods"), dict):
         raise InstallError(f"Malformed manifest {path}: expected an object with a 'mods' object")
+    version = loaded.get("version")
+    # `type(...) is int` because True == 1 and "1" are not version 1 either.
+    if type(version) is not int or version != MANIFEST_VERSION:
+        raise InstallError(f"Manifest {path} has version {version!r}; this tool reads {MANIFEST_VERSION}")
     for mod_id, entry in loaded["mods"].items():
         _check_entry(path, mod_id, entry)
-    return {str(key): value for key, value in loaded.items()}
+    return loaded
+
+
+def identify_release(releases: list[Release], source_dir: pathlib.Path) -> Release | None:
+    """The first release whose IDFiles all match files in source_dir; None if none does.
+
+    Releases without IDFiles are skipped: they would match any folder, so they identify nothing.
+    """
+    for release in releases:
+        if not release.id_files:
+            continue  # IsValidSourcePath returns true for them whatever the folder holds
+        if all(_id_file_matches(source_dir, entry) for entry in release.id_files):
+            return release
+    return None
+
+
+def _id_file_matches(root: pathlib.Path, entry: IdFile) -> bool:
+    """Whether root holds a file at entry.path whose (part of it) hashes to entry.sha1."""
+    resolved = _resolve_case_insensitive(root, entry.path)
+    if resolved is None or not resolved.is_file():
+        return False
+    digest = _sha1_of(resolved, entry.offset, entry.length)
+    return digest is not None and digest == entry.sha1
+
+
+def _resolve_case_insensitive(root: pathlib.Path, relative: str) -> pathlib.Path | None:
+    """Port of FileSystem.ResolveCaseInsensitivePath below root.
+
+    Each segment of relative is matched against its folder's entries ignoring case;
+    None when a segment has no match. Unlike the engine on macOS, a backslash
+    separates folders too, so paths from Windows installers resolve.
+    """
+    current = root
+    for segment in relative.replace("\\", "/").split("/"):
+        if segment == ".":
+            continue  # the engine filters these out; an empty segment matches nothing, as there
+        try:
+            entries = sorted(current.iterdir())
+        except OSError:
+            return None
+        match = next((entry for entry in entries if entry.name.casefold() == segment.casefold()), None)
+        if match is None:
+            return None
+        current = match
+    return current
+
+
+def _sha1_of(path: pathlib.Path, offset: int | None, length: int | None) -> str | None:
+    """Hex SHA-1 of the whole file, or of `length` bytes from `offset`; None if it is too short."""
+    start = offset or 0
+    size = path.stat().st_size
+    # The engine defaults Length to fileStream.Length - Offset, so a too-long Offset leaves nothing.
+    wanted = length if length is not None else size - start
+    if wanted < 0:
+        return None
+
+    # SHA-1 only identifies a release here; it guards nothing.
+    digest = hashlib.sha1(usedforsecurity=False)
+    read_bytes = 0
+    with path.open("rb") as handle:
+        handle.seek(start)
+        while chunk := handle.read(_CHUNK_SIZE):
+            take = min(len(chunk), wanted - read_bytes)
+            digest.update(chunk[:take])
+            read_bytes += take
+            if read_bytes == wanted:
+                break
+
+    # A file shorter than offset + length makes the engine's ReadBytes throw, so it never matches.
+    return None if read_bytes < wanted else digest.hexdigest()
 
 
 def write_manifest(
@@ -177,6 +261,8 @@ def write_manifest(
     source_dir: pathlib.Path,
     content_dir: pathlib.Path,
     results: list[FileResult],
+    *,
+    release: str | None,
 ) -> None:
     """Record the copied and up-to-date results as mod_id's entry, keeping other mods' entries."""
     data = load_manifest(path)
@@ -199,6 +285,7 @@ def write_manifest(
     data["mods"][mod_id] = {
         "source": str(source_dir),
         "content_dir": str(content_dir),
+        "release": release,
         "files": files,
     }
 
@@ -208,6 +295,7 @@ def write_manifest(
         partial = pathlib.Path(temp.name)
     try:
         partial.write_text(text, encoding="utf-8")
+        partial.chmod(_default_file_mode())
         partial.replace(path)
     except BaseException:
         partial.unlink(missing_ok=True)
@@ -218,7 +306,7 @@ def main(argv: list[str] | None = None) -> int:
     """Command-line entry point. Returns the process exit code."""
     args = _build_parser().parse_args(argv)
     mod_id = str(args.mod)
-    content_dir = _default_path(args.content_dir, DEFAULT_CONTENT_ROOT / mod_id)
+    content_dir = _default_path(args.content_dir, DEFAULT_CONTENT_ROOT / mod_id).resolve()
     mods_dir = _default_path(args.mods_dir, DEFAULT_MODS_DIR)
     manifest_path = _default_path(args.manifest, DEFAULT_MANIFEST)
 
@@ -227,27 +315,73 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         spec = read_content_spec(mods_dir, mod_id)
+        if not spec:
+            raise InstallError(
+                f"{mods_dir / mod_id} lists no content files; its ModContent is empty or unread"
+            )
         if args.verify:
             return _verify_run(spec, mod_id, content_dir, manifest_path)
-        return _install_run(spec, mod_id, source_dir, content_dir, manifest_path, dry_run=bool(args.dry_run))
+        return _install_run(
+            spec,
+            mod_id,
+            mods_dir=mods_dir,
+            source_dir=source_dir,
+            content_dir=content_dir,
+            manifest_path=manifest_path,
+            dry_run=bool(args.dry_run),
+        )
     except (ContentSpecError, InstallError, OSError) as error:
         print(f"install_content: {error}", file=sys.stderr)
         return EXIT_USAGE
 
 
 def _check_folders(source: pathlib.Path, content: pathlib.Path) -> None:
-    """Refuse layouts where the copy could eat its own source."""
-    if source == content:
-        raise InstallError(f"The source folder and the content folder are both {source}")
-    if content.is_relative_to(source):
-        raise InstallError(f"The content folder {content} lies inside the source folder {source}")
-    if source.is_relative_to(content):
+    """Refuse layouts where the copy could write into its source or into the repository."""
+    if _is_inside(content, source):
+        raise InstallError(f"The content folder {content} is or lies inside the source folder {source}")
+    if _is_inside(source, content):
         raise InstallError(f"The source folder {source} lies inside the content folder {content}")
 
     repo = REPO_ROOT.resolve()
-    if source.is_relative_to(repo):
+    if _is_inside(source, repo):
         # The game folder must never live in the repository.
         raise InstallError(f"The source folder {source} lies inside the repository at {repo}")
+    # The allowance compares resolved paths as strings on purpose: a mismatch (letter case,
+    # say) only refuses a layout, it can never let one through.
+    ignored = any(content.is_relative_to(repo / name) for name in _REPO_IGNORED_FOLDERS)
+    if _is_inside(content, repo) and not ignored:
+        # Copied archives anywhere else in the checkout are one `git add` away from a commit.
+        raise InstallError(
+            f"The content folder {content} lies inside the repository; use a folder outside it "
+            f"or under {'/ or '.join(_REPO_IGNORED_FOLDERS)}/"
+        )
+
+
+def _is_inside(inner: pathlib.Path, outer: pathlib.Path) -> bool:
+    """Whether inner is outer or lies below it, comparing folders by identity.
+
+    Paths can't be compared as strings: APFS ignores letter case by default and
+    symlinks give one folder many names. The parts of inner that don't exist yet
+    are skipped; outer must exist to contain anything.
+    """
+    if not outer.exists():
+        return False
+    return any(folder.exists() and folder.samefile(outer) for folder in (inner, *inner.parents))
+
+
+def _found_status(file: ContentFile, match: pathlib.Path | None) -> Status:
+    """The status of a located file when nothing is copied because a required one is absent."""
+    if match is not None:
+        return "found"
+    return "missing" if file.required else "missing (optional)"
+
+
+def _destination(content: pathlib.Path, name: str) -> pathlib.Path:
+    """content/name, refusing a name whose folders lead out of content (e.g. through a symlink)."""
+    destination = content / name
+    if not destination.parent.resolve().is_relative_to(content):
+        raise InstallError(f"The destination of {name} lies outside the content folder {content}")
+    return destination
 
 
 def _is_up_to_date(destination: pathlib.Path, size: int, digest: str) -> bool:
@@ -285,6 +419,7 @@ def _check_entry(path: pathlib.Path, mod_id: str, entry: object) -> None:
         raise InstallError(f"Malformed manifest {path}: the entry for {mod_id} needs a list of named files")
 
 
+@functools.cache
 def _default_file_mode() -> int:
     """The mode a new file gets under the current umask (os.umask can only be read by setting it)."""
     umask = os.umask(0)
@@ -322,10 +457,11 @@ def _default_path(value: str | None, fallback: pathlib.Path) -> pathlib.Path:
 def _install_run(
     spec: list[ContentFile],
     mod_id: str,
+    *,
+    mods_dir: pathlib.Path,
     source_dir: pathlib.Path | None,
     content_dir: pathlib.Path,
     manifest_path: pathlib.Path,
-    *,
     dry_run: bool,
 ) -> int:
     """Install mode: copy what is missing and record the manifest."""
@@ -333,6 +469,20 @@ def _install_run(
         raise InstallError("No source folder; pass --source or set YR_ORIGINAL_DIR")
     if not source_dir.is_dir():
         raise InstallError(f"The source folder {source_dir} does not exist")
+
+    load_manifest(manifest_path)  # a bad manifest must stop the run before anything is copied
+    releases = read_releases(mods_dir, mod_id)
+    release: Release | None = None
+    if any(entry.id_files for entry in releases):
+        release = identify_release(releases, source_dir)
+        if release is None:
+            keys = ", ".join(entry.key for entry in releases if entry.id_files)
+            print(
+                f"install_content: {source_dir} is not a release this mod knows (tried {keys})",
+                file=sys.stderr,
+            )
+            return EXIT_MISMATCH
+        print(f"release: {release.key}")
 
     results = install(spec, source_dir, content_dir, dry_run=dry_run)
     _report(results)
@@ -344,7 +494,9 @@ def _install_run(
         return EXIT_MISMATCH
 
     if not dry_run:
-        write_manifest(manifest_path, mod_id, source_dir, content_dir, results)
+        write_manifest(
+            manifest_path, mod_id, source_dir, content_dir, results, release=release.key if release else None
+        )
     return EXIT_OK
 
 

@@ -16,7 +16,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 
 import install_content as ic
-from content_spec import ContentFile
+from content_spec import ContentFile, IdFile, Release
 
 MOD_ID = "testmod"
 
@@ -67,11 +67,13 @@ def make_source(path: pathlib.Path) -> pathlib.Path:
 
 
 def manifest_data(env: Env) -> dict[str, Any]:
-    return json.loads(env.manifest.read_text(encoding="utf-8"))
+    data: dict[str, Any] = json.loads(env.manifest.read_text(encoding="utf-8"))
+    return data
 
 
 def entry_of(data: dict[str, Any]) -> dict[str, Any]:
-    return data["mods"][MOD_ID]
+    entry: dict[str, Any] = data["mods"][MOD_ID]
+    return entry
 
 
 def files_by_name(entry: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -242,6 +244,9 @@ def test_missing_required_source_file_stops_before_copying(
     assert env.run() == ic.EXIT_MISMATCH
     captured = capsys.readouterr()
     assert status_of(captured.out, "lang.mix") == "missing"
+    # Files that are there must not be reported missing: the list tells Wenbo what to look for.
+    assert status_of(captured.out, "base.mix") == "found"
+    assert status_of(captured.out, "theme.mix") == "found"
     assert "nothing was copied" in captured.err
     assert not env.content_dir.exists()
     assert not env.manifest.exists()
@@ -278,25 +283,65 @@ def test_dry_run_writes_nothing(env: Env, capsys: pytest.CaptureFixture[str]) ->
     assert not env.manifest.exists()
 
 
+def case_insensitive(folder: pathlib.Path) -> bool:
+    """Whether `folder`'s file system ignores letter case (APFS by default, not ext4)."""
+    probe = folder / "case-probe"
+    probe.write_bytes(b"")
+    try:
+        return (folder / "CASE-PROBE").exists()
+    finally:
+        probe.unlink()
+
+
 @pytest.mark.parametrize(
-    "kind", ["same-folder", "content-inside-source", "source-inside-content", "source-in-repo"]
+    "kind",
+    [
+        "same-folder",
+        "same-folder-by-case",
+        "content-inside-source",
+        "content-inside-source-by-case",
+        "content-inside-source-by-symlink",
+        "source-inside-content",
+        "source-in-repo",
+        "source-in-repo-by-symlink",
+        "content-in-repo",
+    ],
 )
 def test_unsafe_folder_layouts_exit_usage(env: Env, kind: str, tmp_path: pathlib.Path) -> None:
+    """Folders are compared by identity, so letter case and symlinks can't sneak past the guard."""
+    if kind.endswith("-by-case") and not case_insensitive(tmp_path):
+        pytest.skip("the file system is case-sensitive, so the case variant is a different folder")
     source = env.source_dir
     content = env.content_dir
+    swapped = env.source_dir.with_name(env.source_dir.name.swapcase())
     if kind == "same-folder":
         content = source
+    elif kind == "same-folder-by-case":
+        content = swapped
     elif kind == "content-inside-source":
         content = source / "inner"
         content.mkdir()
+    elif kind == "content-inside-source-by-case":
+        content = swapped / "inner"
+    elif kind == "content-inside-source-by-symlink":
+        alias = tmp_path / "alias"
+        alias.symlink_to(source)
+        content = alias / "inner"
     elif kind == "source-inside-content":
         content = tmp_path / "outer"
         source = make_source(content / "games")
-    else:
-        assert kind == "source-in-repo"
+    elif kind == "source-in-repo":
         source = make_source(ic.REPO_ROOT / "games")
+    elif kind == "source-in-repo-by-symlink":
+        make_source(ic.REPO_ROOT / "games")
+        source = tmp_path / "games-link"
+        source.symlink_to(ic.REPO_ROOT / "games")
+    else:
+        assert kind == "content-in-repo"
+        content = ic.REPO_ROOT / "content"
 
     before = sorted(p.name for p in content.iterdir()) if content.exists() else []
+    source_before = sorted(p.name for p in env.source_dir.iterdir())
     code = ic.main(
         [
             "--mod",
@@ -316,6 +361,15 @@ def test_unsafe_folder_layouts_exit_usage(env: Env, kind: str, tmp_path: pathlib
     after = sorted(p.name for p in content.iterdir()) if content.exists() else []
     assert after == before
     assert not env.manifest.exists()
+    assert sorted(p.name for p in env.source_dir.iterdir()) == source_before
+
+
+@pytest.mark.parametrize("folder", ["build", "generated"])
+def test_content_dir_in_the_repos_ignored_folders_is_allowed(env: Env, folder: str) -> None:
+    content = ic.REPO_ROOT / folder / "content"
+    code = ic.main([*env.args(), "--content-dir", str(content), "--source", str(env.source_dir)])
+    assert code == ic.EXIT_OK
+    assert sorted(p.name for p in content.iterdir()) == sorted(SOURCE_FILES)
 
 
 def test_source_is_required_without_the_env_var(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -505,6 +559,57 @@ def test_malformed_manifest_exits_usage(
     assert env.run(*flag) == ic.EXIT_USAGE
     assert env.manifest.read_text(encoding="utf-8") == text
     assert "manifest" in capsys.readouterr().err
+    # A bad manifest is caught before anything is copied, not after.
+    assert not env.content_dir.exists()
+
+
+@pytest.mark.parametrize("version", [None, 2, "1"])
+def test_manifest_with_another_version_exits_usage(env: Env, version: object) -> None:
+    data: dict[str, Any] = {"mods": {}}
+    if version is not None:
+        data["version"] = version
+    text = json.dumps(data) + "\n"
+    env.manifest.write_text(text, encoding="utf-8")
+    assert env.run() == ic.EXIT_USAGE
+    assert env.manifest.read_text(encoding="utf-8") == text
+    assert not env.content_dir.exists()
+
+
+def test_manifest_records_resolved_folders(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(env.content_dir.parent)
+    relative = env.content_dir.name
+    assert ic.main([*env.args(), "--content-dir", relative, "--source", str(env.source_dir)]) == ic.EXIT_OK
+    entry = entry_of(manifest_data(env))
+    assert entry["content_dir"] == str(env.content_dir.resolve())
+    assert entry["source"] == str(env.source_dir.resolve())
+
+
+def test_manifest_gets_normal_permissions(env: Env) -> None:
+    env.run()
+    reference = env.manifest.with_name("reference")
+    reference.write_bytes(b"")
+    assert env.manifest.stat().st_mode & 0o777 == reference.stat().st_mode & 0o777
+
+
+def test_empty_file_list_is_an_error(env: Env, capsys: pytest.CaptureFixture[str]) -> None:
+    """A mod with ModContent but no files is far more likely a parsing regression than real."""
+    (env.mods_dir / MOD_ID / "mod.yaml").write_text("ModContent:\n", encoding="utf-8")
+    assert env.run() == ic.EXIT_USAGE
+    assert "no content files" in capsys.readouterr().err
+
+
+def test_nested_destination_cannot_escape_through_a_symlink(tmp_path: pathlib.Path) -> None:
+    source = make_source(tmp_path / "games")
+    content = tmp_path / "content"
+    content.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (content / "sub").symlink_to(outside)
+    spec = [ContentFile(name="sub/base.mix", package="base", required=True)]
+
+    with pytest.raises(ic.InstallError, match=r"sub/base\.mix"):
+        ic.install(spec, source, content)
+    assert list(outside.iterdir()) == []
 
 
 def test_failed_copy_leaves_no_partial_file(
@@ -578,3 +683,129 @@ def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
     out = capsys.readouterr().out
     for option in ("--mod", "--source", "--content-dir", "--mods-dir", "--manifest", "--verify", "--dry-run"):
         assert option in out
+
+
+# --- release identification ---------------------------------------------------
+
+
+def sha1(data: bytes) -> str:
+    return hashlib.sha1(data, usedforsecurity=False).hexdigest()
+
+
+def with_releases(env: Env, releases: str) -> None:
+    """Prepend IDFiles-only release nodes to the fixture's installer file."""
+    installer = env.mods_dir / MOD_ID / "installer" / "src.yaml"
+    installer.write_text(releases + installer.read_text(encoding="utf-8"), encoding="utf-8")
+
+
+def theme_release(env: Env, key: str = "known", digest: str | None = None) -> str:
+    """A release identified by the fixture's THEME.MIX, named in lower case as installers do."""
+    digest = digest or sha1((env.source_dir / "THEME.MIX").read_bytes())
+    return f"{key}: A release\n\tIDFiles:\n\t\ttheme.mix: {digest}\n"
+
+
+def test_known_release_is_named_and_recorded(env: Env, capsys: pytest.CaptureFixture[str]) -> None:
+    with_releases(env, theme_release(env, "other", "0" * 40) + theme_release(env))
+
+    assert env.run() == ic.EXIT_OK
+    assert capsys.readouterr().out.splitlines()[0] == "release: known"
+    assert entry_of(manifest_data(env))["release"] == "known"
+
+
+def test_unknown_release_copies_nothing(env: Env, capsys: pytest.CaptureFixture[str]) -> None:
+    with_releases(env, theme_release(env, "first", "0" * 40) + theme_release(env, "second", "1" * 40))
+
+    assert env.run() == ic.EXIT_MISMATCH
+    assert "is not a release this mod knows (tried first, second)" in capsys.readouterr().err
+    assert not env.content_dir.exists()
+    assert not env.manifest.exists()
+
+
+def test_releases_without_id_files_identify_nothing(env: Env) -> None:
+    """The fixture's own release has no IDFiles: nothing to check, so the install goes ahead."""
+    assert env.run() == ic.EXIT_OK
+    assert entry_of(manifest_data(env))["release"] is None
+
+
+def test_upper_case_hash_in_the_yaml_matches(env: Env) -> None:
+    with_releases(env, theme_release(env, digest=sha1((env.source_dir / "THEME.MIX").read_bytes()).upper()))
+    assert env.run() == ic.EXIT_OK
+
+
+def test_id_file_in_a_sub_folder_is_found_ignoring_case(env: Env) -> None:
+    data = b"readme text"
+    (env.source_dir / "Docs").mkdir()
+    (env.source_dir / "Docs" / "README.TXT").write_bytes(data)
+    with_releases(env, f"known:\n\tIDFiles:\n\t\tdocs\\.\\readme.txt: {sha1(data)}\n")
+
+    assert env.run() == ic.EXIT_OK
+    assert entry_of(manifest_data(env))["release"] == "known"
+
+
+@pytest.mark.parametrize(
+    ("offset", "length", "start", "end"),
+    [("16", "32", 16, 48), ("16", None, 16, None), (None, "8", 0, 8), ("0", "0", 0, 0)],
+)
+def test_offset_and_length_hash_part_of_the_file(
+    env: Env, offset: str | None, length: str | None, start: int, end: int | None
+) -> None:
+    data = (env.source_dir / "THEME.MIX").read_bytes()
+    entry = f"\t\ttheme.mix: {sha1(data[start:end])}\n"
+    if offset is not None:
+        entry += f"\t\t\tOffset: {offset}\n"
+    if length is not None:
+        entry += f"\t\t\tLength: {length}\n"
+    with_releases(env, "known:\n\tIDFiles:\n" + entry)
+
+    assert env.run() == ic.EXIT_OK
+
+
+def test_id_file_shorter_than_its_range_does_not_match(env: Env) -> None:
+    size = SOURCE_FILES["theme.mix"][1]
+    data = (env.source_dir / "THEME.MIX").read_bytes()
+    with_releases(
+        env, f"known:\n\tIDFiles:\n\t\ttheme.mix: {sha1(data[8:])}\n\t\t\tOffset: 8\n\t\t\tLength: {size}\n"
+    )
+    assert env.run() == ic.EXIT_MISMATCH
+
+
+def test_missing_id_file_does_not_match(env: Env) -> None:
+    with_releases(env, f"known:\n\tIDFiles:\n\t\tnot-there.bin: {'0' * 40}\n")
+    assert env.run() == ic.EXIT_MISMATCH
+
+
+def test_identify_release_skips_releases_without_id_files(env: Env) -> None:
+    digest = sha1((env.source_dir / "THEME.MIX").read_bytes())
+    releases = [Release("bare", None, ()), Release("known", None, (IdFile("theme.mix", digest, None, None),))]
+    found = ic.identify_release(releases, env.source_dir)
+    assert found is not None
+    assert found.key == "known"
+    assert ic.identify_release(releases[:1], env.source_dir) is None
+
+
+def test_id_path_through_a_file_does_not_match(env: Env) -> None:
+    with_releases(env, f"known:\n\tIDFiles:\n\t\ttheme.mix/inner.bin: {'0' * 40}\n")
+    assert env.run() == ic.EXIT_MISMATCH
+
+
+def test_offset_past_the_end_does_not_match(env: Env) -> None:
+    size = SOURCE_FILES["theme.mix"][1]
+    with_releases(env, f"known:\n\tIDFiles:\n\t\ttheme.mix: {sha1(b'')}\n\t\t\tOffset: {size + 1}\n")
+    assert env.run() == ic.EXIT_MISMATCH
+
+
+def test_failed_manifest_write_keeps_the_old_manifest(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert env.run() == ic.EXIT_OK
+    before = env.manifest.read_text(encoding="utf-8")
+    (env.source_dir / "base.mix").write_bytes(b"changed")
+    real_replace = pathlib.Path.replace
+
+    def refuse_manifest(self: pathlib.Path, target: pathlib.Path) -> pathlib.Path:
+        if pathlib.Path(target) == env.manifest:
+            raise OSError("disk full")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(pathlib.Path, "replace", refuse_manifest)
+    assert env.run() == ic.EXIT_USAGE
+    assert env.manifest.read_text(encoding="utf-8") == before
+    assert [p.name for p in env.manifest.parent.iterdir() if p.name.endswith(".part")] == []
