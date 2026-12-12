@@ -89,10 +89,14 @@ Gameplay fixes get a test map under `mods/yr/maps/test/<name>/`, mounted through
 `MapFolders` so `./launch-game.sh Game.Mod=yr Launch.Map=<name>` starts it directly.
 A test map plays itself: its Lua script sets up each case, watches the result, and
 prints `TEST <name> <case>: PASS|FAIL (...)` and finally `TEST <name> done` to
-`lua.log`. They are our own work: the terrain comes from upstream's Blank map
-(not a Westwood map) with whatever we add, never from the game's maps. They use
-`Visibility: MissionSelector` and the category "Test", so they stay out of the
-skirmish map list.
+`lua.log`. A crash shows as a missing verdict, so a run passes only when every case
+printed PASS and the `done` line came. The map is revealed (fog off, explored map
+on, both locked) and the script moves the camera to each case, so a run can also be
+watched; pass `Game.ViewportEdgeScroll=False` when the window starts in the
+background, or the view drifts to wherever the mouse is. They are our own work: the
+terrain comes from upstream's Blank map (not a Westwood map) with whatever we add,
+never from the game's maps. They use `Visibility: MissionSelector` and the category
+"Test", so they stay out of the skirmish map list.
 
 ## Interfaces
 

@@ -8,6 +8,11 @@ World:
 
 Player:
 	-ConquestVictoryConditions:
+	Shroud:
+		FogCheckboxEnabled: False
+		FogCheckboxLocked: True
+		ExploredMapCheckboxEnabled: True
+		ExploredMapCheckboxLocked: True
 
 garefn:
 	-FreeActor:

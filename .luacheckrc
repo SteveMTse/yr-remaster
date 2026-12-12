@@ -8,9 +8,11 @@ ignore = { "131/WorldLoaded", "131/Tick" }
 -- The engine's scripting API: every [ScriptGlobal] in OpenRA.Game and OpenRA.Mods.Common
 -- at ENGINE_VERSION release-20250330.
 read_globals = {
-	"Actor", "Angle", "Beacon", "CPos", "CVec", "Camera", "DateTime", "HSLColor", "Lighting",
+	"Actor", "Angle", "Beacon", "CPos", "CVec", "DateTime", "HSLColor", "Lighting",
 	"Map", "Media", "Player", "Radar", "Reinforcements", "Trigger", "UserInterface", "Utils",
 	"WDist", "WPos", "WVec",
+	-- Scripts move the view by setting Camera.Position.
+	Camera = { fields = { Position = { read_only = false } } },
 }
 
 -- A map script's own functions and tables are top-level globals by the engine's convention.
