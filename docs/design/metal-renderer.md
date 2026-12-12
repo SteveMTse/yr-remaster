@@ -4,9 +4,11 @@
 
 On Apple platforms the game renders through Metal instead of OpenGL (D-013), with
 the same pictures and at least the same speed. The engine picks its renderer by
-name: `Graphics.Platform=Metal` loads `OpenRA.Platforms.Metal.dll` from the engine's
+name: `Game.Platform=Metal` loads `OpenRA.Platforms.Metal.dll` from the engine's
 `bin/` (`Game.CreatePlatform`), so the renderer is our own assembly. The engine's
-OpenGL renderer (`Default`) stays selectable as the fallback.
+OpenGL renderer (`Default`) stays selectable as the fallback. The engine tries
+`Game.Platform`, then `Default`, so Metal falls back to OpenGL by itself if it cannot
+start.
 
 The engine renders every frame in the same order (`Renderer.cs`):
 
@@ -102,7 +104,10 @@ per draw costs well under 0.1 ms. The Metal platform therefore calls straight
 through on the game thread, which is also the main thread that AppKit, SDL and
 `CAMetalLayer` want. CPU/GPU overlap comes from keeping up to **three command
 buffers in flight**. Every Metal-backed object asserts thread affinity like the
-engine's `ThreadAffine`.
+engine's `ThreadAffine`. The wrappers verify the calling thread as OpenGL's do. A
+Dispose from another thread, a finalizer's included, is queued and run at the next
+Present, because the native layer is single-threaded. A disposed buffer or texture
+never passes its handle to native code again.
 
 ## Interface mapping
 
@@ -124,7 +129,7 @@ Swift side takes the view's `CAMetalLayer`.
 | `CreateIndexBuffer(uint[])` | an immutable index buffer; records whether it is the quad pattern (`0,1,2,2,3,0 + 4q`) |
 | `CreateTexture()` | an empty texture; storage is made by the first `SetData` |
 | `CreateFrameBuffer(size[, clear])` | BGRA8 color + Depth32Float, both private storage |
-| `CreateShader(bindings)` | vertex function `<VertexShaderName>_vertex`, fragment `<FragmentShaderName>_fragment`, vertex descriptor from `bindings.Attributes`/`Stride` |
+| `CreateShader(bindings)` | vertex function `<VertexShaderName>_vertex`, fragment `<FragmentShaderName>_fragment`, vertex descriptor from `bindings.Attributes`/`Stride`; the context keeps one program per set of bindings, so the shaders world traits make again at every map load reuse the programs already built |
 | `EnableScissor(x, y, w, h)` | scaled by the window scale as the GL code does, then clamped to the target |
 | `DisableScissor()` | scissor = whole target |
 | `Present()` | end the pass, present the drawable, commit (see *Presentation*) |
@@ -145,13 +150,14 @@ for the render thread.
 
 `IIndexBuffer.Bind()`: the context's current index buffer.
 
-`IShader`: uniforms live in two byte blocks per shader, vertex and fragment. Their
-layout comes from Metal's reflection of each function's uniform struct, so the
-offsets have one source, the MSL. `SetBool`/`SetVec`/`SetMatrix` write the value at
-the name's offset in every block that has it. Unknown names are ignored, as
-`glUniform*` ignores location −1. `SetTexture` stores the texture in the name's
-reflected slot. `Bind()` makes the shader current. `PrepareRender()` has nothing
-left to do, because textures and uniforms travel with each draw.
+`IShader`: uniforms live in two byte blocks per shader, vertex and fragment, written
+into the upload ring at 16-byte aligned offsets. Their layout comes from Metal's
+reflection of each function's uniform struct, so the offsets have one source, the MSL.
+`SetBool`/`SetVec`/`SetMatrix` write the value at the name's offset in every block
+that has it. Setting a uniform the shader lacks throws, as OpenGL's does. `SetTexture`
+stores the texture in the name's reflected slot. `Bind()` makes the shader current.
+`PrepareRender()` has nothing left to do, because textures and uniforms travel with
+each draw.
 
 `ITexture`: `ScaleFilter` picks one of two immutable samplers (nearest or linear,
 clamp to edge, no mipmaps; as the GL textures). `SetData(bgra, w, h)` and
@@ -182,8 +188,9 @@ row 0, Metal draws y = +1 to row 0.
   window, so the engine's flipped screen sprite comes out upright, as with GL. No
   pixel-art filtering or scissoring happens on this pass.
 
-The sign is a 4-byte uniform (`ClipYSign`) in every vertex function, set by the
-native layer per pass, so the engine's own uniforms are untouched.
+The sign is a 4-byte value in buffer index 2 (`YR_PASS`), after the vertices at index
+0 and the engine's uniforms at index 1, set by the native layer per pass in every
+vertex function, so the engine's own uniforms are untouched.
 
 Depth: GL maps NDC z ∈ [−1, 1] to window depth (z + 1) / 2, and Metal takes NDC z ∈
 [0, 1] as is. Every vertex function outputs `z' = (z + w) / 2` (here w = 1). Then
@@ -197,28 +204,28 @@ shader's explicit depth output (`[[depth(any)]]` for `gl_FragDepth`) is already 
 A render pass opens lazily, at the first draw or clear on the current target. Its
 load actions come from what is pending:
 
-- `Bind()` (and `Clear()`) leaves a pending clear, which becomes `loadAction =
-  .clear`;
+- `Bind()` (and `Clear()`) leaves a pending clear;
 - otherwise color and depth use `.load`.
 
-So Bind → EnableDepthBuffer → draw is one pass with both clears in its load actions.
-A target that is bound and unbound with no draws still gets its clear, as a pass
-with no draws.
+A clear becomes the pass's load action when the pass has no draws yet and covers the
+whole target; any other clear is a quad drawn by `clear.metal`'s shader inside the
+scissor. So Bind → EnableDepthBuffer → draw is one pass with both clears in its load
+actions, and a target that is bound and unbound with no draws still gets its clear, as
+a pass with no draws.
 
 Store actions: color always `.store`. Framebuffer depth is `.dontCare` when the pass
 ends at `Unbind()`, because the next `Bind()` clears it anyway. It is `.store` when
-the pass is split and will resume. The window's depth attachment is a
-`.memoryless` texture (no memory on Apple GPUs). The engine never draws to the window
-with depth across an offscreen pass, and the native layer reports it once if that
-ever happens.
+the pass is split and will resume. The window's depth attachment is a `.memoryless`
+texture (no memory on Apple GPUs). The engine never draws to the window with depth
+across an offscreen pass, and the native layer reports it once if that ever happens.
 
 **Clears inside an open pass.** `WorldRenderer.Draw` clears the depth buffer twice
 mid-pass, once after actors and once after the effects drawn above them. A Metal pass
 can't be cleared partway. Ending it and reopening it with a depth clear would store
 and reload the whole world buffer each time. So a clear inside an open pass is a
-full-target quad drawn with depth compare `always`, writing depth 1, with color
-writes off. It honours the scissor, as `glClear` does. A color clear inside a pass
-uses the same quad, writing color.
+full-target quad drawn by `clear.metal`'s shader, with depth compare `always`, writing
+depth 1 and color writes off. It honours the scissor, as `glClear` does. A color clear
+inside a pass uses the same quad, writing color.
 
 **Splits.** Two engine calls need GPU work that a render pass can't do:
 
@@ -299,7 +306,8 @@ is off.
 - **Depth-stencil states:** two: `lessEqual` with writes, and `always` without.
 - **Samplers:** two: nearest and linear, clamp to edge.
 - **Uniforms:** go with each draw through `setVertexBytes`/`setFragmentBytes` at
-  buffer index 1. Blocks are under 200 bytes; the vertex data is at index 0.
+  buffer index 1. Blocks are under 200 bytes; the vertex data is at index 0 and the
+  per-pass constants (`YR_PASS`) at index 2.
 - **Textures:** go in the slots that reflection reports. A slot the engine never set
   gets a 1×1 black texture, because Metal validation rejects missing bindings that
   GL would sample as black.
@@ -327,13 +335,15 @@ both.
 ## Shaders
 
 The engine's 11 GLSL files are ported to Metal Shading Language in
-`platform/apple/metal/Shaders/`, one `.metal` file per program family:
+`platform/apple/metal/Shaders/`, one `.metal` file per program family, plus the
+native layer's own clear quad:
 
 - `combined.metal`: sprites, `combined_vertex` / `combined_fragment`;
 - `model.metal`: voxels;
 - `postprocess.metal`: one vertex function and the chronoshift, flash, menufade and
   tint fragments;
 - `postprocess_textured.metal`: the chrono vortex.
+- `clear.metal`: the clear quad the native layer draws for clears inside an open pass.
 
 Each port keeps the GLSL's names, so reflection can map the engine's uniform names.
 It is a line-for-line translation, with these conventions:
@@ -385,6 +395,11 @@ refresh.
   timing, so using one would mean an engine change. The drawable and present-time
   pacing above covers the same needs on the Mac. iOS (M12), where SDL already runs
   the loop from a display link, revisits this (D-021).
+- **GPU time.** The native layer times each command buffer (`gpuEndTime -
+  gpuStartTime`) and `yrm_stats.gpu_milliseconds` is the last completed frame's.
+  `MetalGraphicsContext.Present` records it in the engine's perf history as
+  `render_gpu`, ticked once a frame like the engine's render items, so the perf graph
+  and benchmark CSVs hold it.
 
 ## Native C API
 
@@ -394,7 +409,8 @@ C target `CYRMetal` and a Swift target `YRMetal`:
 - `CYRMetal` holds only the plain structs and enums shared with C#
   (`yrmetal.h`: `yrm_draw`, `yrm_vertex_attribute`, `yrm_uniform_info`,
   `yrm_stats`).
-- `YRMetal` exports every function with `@_cdecl("yrm_…")`.
+- `YRMetal` implements that header's functions as `@c @implementation` functions in
+  `CAPI.swift`.
 
 Handles are opaque pointers to retained Swift objects. Every call takes the context
 first, and there is no global state. Errors come back as a status plus a message
@@ -416,8 +432,9 @@ draw      yrm_draw(ctx, const yrm_draw *)   // shader, buffers, range, uniform b
 ```
 
 The C# side declares the same functions with `[DllImport("yrmetal")]` and blittable
-types only. A C# test resolves every entry point in the built library, so a renamed
-function fails the tests.
+types only. Its tests hold those P/Invoke declarations to that header: every function
+is declared once, with matching parameter counts, one-byte booleans and struct
+layouts.
 
 ## Build and packaging
 
@@ -427,10 +444,17 @@ function fails the tests.
 - **C# platform:** `OpenRA.Platforms.Metal` builds with the mod's other C# projects
   into `engine/bin/`, so `make check` (StyleCop, analyzers) covers it on every host,
   CI included.
+- **deps.json:** `OpenRA.Platforms.Metal` lists the Default platform in its deps.json.
+  The engine loads a platform in a load context of its own, which resolves only the
+  assemblies the game has loaded and those the platform's deps.json lists; a
+  `Private=False` reference left the Default platform out, so the first Metal launch
+  failed to load the SDL2 window it shares through patch 0001.
 - **Engine patches:** applied by `fetch-engine.sh`, see above (D-019).
-- **Making Metal the default** (step 7): the dev app's launcher passes
-  `Graphics.Platform=Metal` unless the player's settings choose a platform.
-  `Graphics.Platform=Default` selects OpenGL.
+- **Making Metal the default** (step 7): the dev app's launcher
+  (`platform/macos/dev-app.sh`) passes `Game.Platform=Metal` unless its arguments name
+  a renderer; `Game.Platform=Default` picks OpenGL. It can't be left to
+  `settings.yaml`: the engine leaves out values equal to their default, so a choice of
+  OpenGL could not be saved (D-025).
 
 ## iOS (M12)
 
@@ -445,25 +469,38 @@ build makes a static library instead of a dylib (M12).
   - the piece planner: overlapping writes, segment splits, quad and primitive
     alignment, the fold-now fallback;
   - ring chunk reuse and texture renaming against fake serials;
-  - the blend table.
+  - `BlendModeTableTests`: each blend mode's factors and equations against OpenGL's.
 - **Swift GPU tests**, rendering into small offscreen targets and reading pixels back:
-  - each blend mode against its formula;
-  - the y-flip, so an offscreen draw lands in GL's rows;
-  - depth `lessEqual` and the in-pass depth clear;
-  - scissor clamping;
-  - write-after-draw ordering for buffers and textures;
-  - every shader compiling, with the reflection names the engine uses.
+  - `ContextGPUTests`: row order, clear on bind, depth `lessEqual` and depth off, the
+    depth clear mid-drawing, clears and draws inside the scissor and its clamping,
+    buffer and texture rewrites after draws;
+  - `BlendGPUTests`: each blend mode drawn and compared with what OpenGL's factors give;
+  - `ShaderReflectionTests`: every engine program compiles with the engine's vertex
+    layout and declares exactly the engine's uniform names and types and texture
+    names.
 - **C# tests:**
   - uniform packing from a reflected layout;
   - the scissor scaling;
-  - entry points present.
-- **Parity:** a capture mode saves screenshots at given ticks of a replay, through
-  `Game.TakeScreenshot`. One replay is played on `Default` and on `Metal`, and
-  `tools/parity/diff_frames.py` reports per-frame differences; anything above a
-  small tolerance fails. The map editor gets the same treatment on a saved view.
-- **Performance:** the M1 benchmark replay and a large late-game skirmish, both
-  renderers: CPU frame time from the engine's perf CSVs, GPU time from command-buffer
-  timestamps (`gpuStartTime`/`gpuEndTime`), and memory.
+  - the P/Invoke declarations against `yrmetal.h`: every function declared once, with
+    matching parameter counts, one-byte booleans and struct layouts.
+- **Parity:** the `render-parity` test map stages a fixed scene from Lua;
+  `tools/testmaps/render_parity.py` plays it once as a game, which records a replay,
+  and plays that replay with each renderer. The `CaptureFrames` trait freezes the
+  replay at listed ticks (`ReplayTimestep = 0`) and saves `Renderer.SaveScreenshot`
+  captures; not `Game.TakeScreenshot`, whose chat line would change the next frame.
+  Engine patch 0002 (`Debug.ReproducibleCosmetics`) seeds the unsynced randomness from
+  the game's seed and keeps the timer's status line from blinking, so every playback
+  draws the same frames. The games run in a support folder of the tool's own under
+  `build/`. A pixel differs when a channel differs by more than 2; a tick fails when
+  more than 0.01 % of its pixels differ. `--editor` opens the map in the map editor
+  instead (engine patch 0003, `Launch.Editor`), where `CaptureFrames` pauses the
+  editor's world. D-022, D-024, D-026.
+- **Performance:** `tools/perf/renderer_bench.py` plays one replay with both renderers
+  in the engine's benchmark mode in its own support folder, samples the game's memory
+  and CPU from `ps` and the whole GPU's busy share from `ioreg` (OpenGL has no GPU timer
+  of its own), and prints both runs' series (`render`, `render_gpu`, ...) with the
+  change against OpenGL. The `perf-skirmish` test map is its late-game scene: four AIs
+  build from their corners and fight for 12 minutes while the camera tours the map.
 - **Validation:** a 10-minute skirmish with `MTL_DEBUG_LAYER=1` reports no errors.
 
 ## Delegation
@@ -478,9 +515,11 @@ The local model writes:
 
 I write:
 
-- this design and the engine patch;
+- this design and the engine patches;
 - the Swift context, passes and planner, which hold the hazard rules;
 - the core GPU tests.
+
+What was delegated in the end, and how much was kept, is in docs/reports/M2b.md.
 
 ## Risks
 
