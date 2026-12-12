@@ -164,7 +164,9 @@ rely on them. The usual ones are:
 - Python tools: Python 3.11+, standard library where possible, `argparse`, each
   `--help` explains the tool, `--dry-run` for anything that writes outside
   `generated/`.
-- Swift/Obj-C (iOS host only): as little as possible; the game itself stays C#.
+- Swift: all Apple-native code (the Metal layer, frame pacing, Game Controller,
+  the iOS host app; D-014). Objective-C only where a system API has no Swift form.
+  The game itself stays C#; keep the C#↔Swift boundary to plain C types.
 
 ## 7a. Quality bar (Wenbo has high expectations; this section is not optional)
 

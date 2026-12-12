@@ -206,16 +206,18 @@ an engine fork.
    `IShader`, `ITexture`, `IFrameBuffer` (engine `PlatformInterfaces.cs`) to Metal;
    threading (the engine's `ThreadedGraphicsContext`); blend modes, scissor and depth
    as the GL backend uses them; how window, input and audio stay on SDL2.
-2. **Native shim** `platform/apple/metal/` (Objective-C, built by a script into
-   `libyrmetal.dylib`, arm64): a small C API over Metal (device, command queue,
+2. **Native layer** `platform/apple/metal/` (Swift, a Swift package built by a
+   script into `libyrmetal.dylib`, arm64; D-014): a small C API exported with
+   `@_cdecl` over Metal (device, command queue,
    `CAMetalLayer` from `SDL_Metal_CreateView`, buffers, textures, pipelines,
    render passes, present with `CAMetalDisplayLink`/`CADisplayLink` pacing for
-   ProMotion). The same sources must build for iOS (M12).
+   ProMotion). The same sources must build for iOS (M12). Every exported
+   function is plain C types only, so the C# side can P/Invoke it.
 3. **Shaders:** port the engine's four GLSL shaders (`glsl/combined.*`,
    `glsl/model.*`) to Metal Shading Language, compiled into a `.metallib` at build
    time.
 4. **`OpenRA.Platforms.Metal`** (C#): implements the interfaces by P/Invoke into
-   the shim; window, input, cursor and audio reuse the Default platform's SDL2 and
+   the native layer; window, input, cursor and audio reuse the Default platform's SDL2 and
    OpenAL code by composition, not by copying.
 5. **Pixel parity:** a capture mode that renders the same replay frames with
    `Default` and `Metal`, and a script that diffs them; differences above a small
@@ -227,7 +229,7 @@ an engine fork.
 
 **Local model writes:** MSL shader ports (from the GLSL, verified by the parity
 test); the C# P/Invoke declarations and wrapper classes behind your interfaces;
-the shim's buffer and texture functions from your header; the diff script.
+the native layer's buffer and texture functions behind your Swift API; the diff script.
 
 **Acceptance:** skirmish and map editor render through Metal with no visual
 regressions (parity diffs within tolerance, screenshots); frame time is no worse
@@ -470,7 +472,7 @@ Key problems and the intended approach (verify each before committing to it):
    `DllImport` names to them (for static linking that's `__Internal` plus a
    `NativeLibrary` resolver; otherwise embedded frameworks). Pick one approach and
    write down why in DECISIONS.
-3. **Graphics.** Plan A: the M2b Metal renderer, with its shim built for
+3. **Graphics.** Plan A: the M2b Metal renderer, with its Swift native layer built for
    `ios-arm64` and the simulator. Plan B, only if Plan A is blocked: SDL2 with
    OpenGL ES 3 (deprecated by Apple) or ANGLE. Record which one works.
 4. **Files.** The mod's files are bundled read-only in the app; the support folder
