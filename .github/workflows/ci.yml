@@ -34,9 +34,14 @@ jobs:
           . mod.config
           awk '/\r$/ { exit(1); }' mod.config || (echo "mod.config must use LF line endings"; exit 1)
 
+      # CI has no game files: placeholders let the yr mod load without them. Every step below
+      # loads the mod, the analyzers' checks included.
+      - name: Placeholder imports
+        run: python3 tools/import/run_imports.py --placeholders
+
       - name: Code style and analyzers
         run: |
-          make check
+          make ALLOW_IMPORT_PLACEHOLDERS=1 check
           make check-packaging-scripts
 
       - name: Lua syntax, YAML and rule lint
@@ -44,8 +49,6 @@ jobs:
           sudo apt-get install -y lua5.1 lua-check
           make check-scripts
           luacheck mods/yr/maps mods/yr/scripts
-          # CI has no game files: placeholders let the yr mod load without them.
-          python3 tools/import/run_imports.py --placeholders
           make ALLOW_IMPORT_PLACEHOLDERS=1 TREAT_WARNINGS_AS_ERRORS=true test
 
   tools:
