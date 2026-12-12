@@ -12,3 +12,8 @@ World:
 # the script controls.
 garefn:
 	-FreeActor:
+
+# The editor draws the map with its own interface around it, and nothing in it moves.
+EditorWorld:
+	CaptureFrames:
+		Ticks: 50
