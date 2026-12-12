@@ -50,11 +50,7 @@ struct CAPIPoolTests {
 
 	/// A file of the package, as its lines, empty ones kept.
 	private func source(_ components: String...) throws -> [Substring] {
-		let package = URL(fileURLWithPath: #filePath)
-			.deletingLastPathComponent()
-			.deletingLastPathComponent()
-			.deletingLastPathComponent()
-		let file = components.reduce(package) { $0.appendingPathComponent($1) }
+		let file = components.reduce(packageRoot) { $0.appendingPathComponent($1) }
 		return try String(contentsOf: file, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false)
 	}
 }

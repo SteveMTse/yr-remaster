@@ -31,31 +31,6 @@ private func makeCombinedShader(_ context: OpaquePointer, vertexName: String = "
 	return (shader, text(of: error))
 }
 
-/// A 2 × 2 BGRA texture's bytes, each different, so a readback that swaps or drops texels shows.
-private let twoByTwoTexels = (1...16).map { UInt8($0) }
-
-/// Runs `body` with a 2 × 2 texture holding `twoByTwoTexels`, made and written through the C API, and destroys it after.
-private func withWrittenTexture(_ context: OpaquePointer, _ body: (OpaquePointer) throws -> Void) throws {
-	let texture = try #require(yrm_texture_create(context))
-	defer { yrm_texture_destroy(context, texture) }
-
-	yrm_texture_set_data(context, texture, twoByTwoTexels, 2, 2)
-	try body(texture)
-}
-
-/// Reads `texture` back into `capacity` bytes as the engine does: the bytes, or nil and why the read was refused.
-private func readBack(_ context: OpaquePointer, _ texture: OpaquePointer, capacity: Int)
-	-> (bytes: [UInt8]?, refusal: String) {
-	var bytes = [UInt8](repeating: 0, count: capacity)
-	var error = [CChar](repeating: 0, count: 256)
-	let read = bytes.withUnsafeMutableBufferPointer { bgra in
-		error.withUnsafeMutableBufferPointer {
-			yrm_texture_get_data(context, texture, bgra.baseAddress, Int32(bgra.count), $0.baseAddress, Int32($0.count))
-		}
-	}
-	return (read ? bytes : nil, text(of: error))
-}
-
 /// The refusals below must come from bad requests only: a good one is made and leaves no report.
 @Test func aVertexBufferOfSomeVerticesIsMadeWithoutAReport() throws {
 	try withContext { context in

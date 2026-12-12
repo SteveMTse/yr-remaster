@@ -3,22 +3,6 @@ import Testing
 
 // The engine uploads its palettes as float textures, through these C functions.
 
-/// Runs `body` with a texture made through the C API, and destroys the texture after.
-private func withTexture(_ context: OpaquePointer, _ body: (OpaquePointer) throws -> Void) throws {
-	let texture = try #require(yrm_texture_create(context))
-	defer { yrm_texture_destroy(context, texture) }
-
-	try body(texture)
-}
-
-/// The texture's size, as the engine reads it.
-private func size(of texture: OpaquePointer, in context: OpaquePointer) -> (width: Int32, height: Int32) {
-	var width: Int32 = 0
-	var height: Int32 = 0
-	yrm_texture_size(context, texture, &width, &height)
-	return (width, height)
-}
-
 /// The engine sizes its palette sheet from the texture, so a float write must give the texture the size written.
 @Test func aFloatWriteGivesTheTextureItsSize() throws {
 	try withContext { context in
