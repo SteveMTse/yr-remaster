@@ -59,9 +59,11 @@ private func pointer(to view: NSView) -> UnsafeMutableRawPointer {
 
 /// A view in no window can never be seen, so no frame needs a drawable.
 @MainActor @Test func aViewInNoWindowIsNotVisible() throws {
-	let (_, presenter) = try makePresenter()
+	let (view, presenter) = try makePresenter()
 
-	#expect(!presenter.isVisible)
+	withExtendedLifetime(view) {
+		#expect(!presenter.isVisible)
+	}
 }
 
 /// A new depth texture every frame would allocate every frame, but one of the old size can't serve a
@@ -79,12 +81,55 @@ private func pointer(to view: NSView) -> UnsafeMutableRawPointer {
 	#expect(other.pixelFormat == .depth32Float)
 }
 
-/// A hidden game with vsync on must not spin at full speed.
+/// A hidden game with vsync on must not spin at full speed: a view in no window has no screen to
+/// give a refresh rate, so it waits a sixtieth of a second.
 @MainActor @Test func aHiddenFrameWaitsOutARefreshWhileVsyncIsOn() throws {
-	let (_, presenter) = try makePresenter()
+	let (view, presenter) = try makePresenter()
 
 	let start = ContinuousClock.now
-	presenter.endFrame(visible: false)
+	withExtendedLifetime(view) {
+		presenter.endFrame(visible: false)
+	}
 	#expect(ContinuousClock.now - start >= .milliseconds(10))
+}
+
+/// The window's scissor and whole-window clears are measured in this size until the frame has a drawable, so it
+/// must be the layer's own.
+@MainActor @Test func theDrawableSizeIsTheLayers() throws {
+	let (view, presenter) = try makePresenter()
+	let layer = try #require(view.layer as? CAMetalLayer)
+	layer.drawableSize = CGSize(width: 128, height: 64)
+
+	withExtendedLifetime(view) {
+		#expect(presenter.drawableSize == (128, 64))
+	}
+}
+
+/// The window pass draws into the drawable and presents it, so it must come in the layer's size and format.
+@MainActor @Test func aLayerInNoWindowStillHandsOutDrawablesOfItsSize() throws {
+	let (view, presenter) = try makePresenter()
+	let layer = try #require(view.layer as? CAMetalLayer)
+	layer.drawableSize = CGSize(width: 128, height: 64)
+
+	try withExtendedLifetime(view) {
+		let drawable = try #require(presenter.nextDrawable())
+		#expect(drawable.texture.width == 128)
+		#expect(drawable.texture.height == 64)
+		#expect(drawable.texture.pixelFormat == .bgra8Unorm)
+	}
+}
+
+/// The presenter holds SDL's view weakly, so once the window is gone it must report nothing to see, not reach for
+/// the view.
+@MainActor @Test func aPresenterWhoseViewIsGoneIsNotVisible() throws {
+	weak var released: NSView?
+	let presenter = try autoreleasepool {
+		let made = try makePresenter()
+		released = made.view
+		return made.presenter
+	}
+
+	#expect(released == nil)
+	#expect(!presenter.isVisible)
 }
 #endif
