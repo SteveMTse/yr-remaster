@@ -74,26 +74,46 @@ def test_value_keeps_later_equals_signs() -> None:
     assert section.require("Expr").text == "a=b"
 
 
-def test_names_match_ignoring_case_but_keep_their_first_spelling() -> None:
-    parsed = _parse("[Unit]\nCost=1\n[UNIT]\nSPEED=4\n")
+def test_names_match_exactly_first_then_ignoring_case() -> None:
+    parsed = _parse("[Unit]\nCost=1\n[Unit]\nSPEED=4\n")
     section = parsed.section("unit")
     assert section is not None
     assert section.name == "Unit"
     assert section.keys() == ["Cost", "SPEED"]
     assert "cost" in section
     assert section.get("speed") == ini.IniValue("4", 4)
-    assert [s.name for s in parsed.sections()] == ["Unit"]
+    assert "unit" in parsed
+    assert "Other" not in parsed
+    assert "other" not in section
 
 
-def test_empty_sections_are_not_stored_until_they_get_entries() -> None:
-    parsed = _parse("[Empty]\n; nothing\n[A]\nX=1\n[Empty]\nY=2\n")
-    assert [s.name for s in parsed.sections()] == ["A", "Empty"]
-    assert parsed.section("Empty").keys() == ["Y"]  # type: ignore[union-attr]
-    assert _parse("[Empty]\n").section("Empty") is None
+def test_sections_that_differ_only_in_case_stay_apart() -> None:
+    parsed = _parse("[Gas]\nStrength=5\n[GAS]\nVerses=1%\n")
+    assert [s.name for s in parsed.sections()] == ["Gas", "GAS"]
+    gas = parsed.section("Gas")
+    upper = parsed.section("GAS")
+    assert gas is not None and upper is not None
+    assert gas.keys() == ["Strength"]
+    assert upper.keys() == ["Verses"]
+    with pytest.raises(ini.IniError, match=r"\[gas\] matches 'Gas' and 'GAS' only by letter case"):
+        parsed.section("gas")
+    with pytest.raises(ini.IniError, match="only by letter case"):
+        _ = "gas" in parsed
+
+
+def test_keys_that_differ_only_in_case_stay_apart() -> None:
+    section = _parse("[A]\nMaxDebris=1\nMaxdebris=2\n").section("A")
+    assert section is not None
+    assert section.keys() == ["MaxDebris", "Maxdebris"]
+    assert section.require("Maxdebris") == ini.IniValue("2", 3)
+    with pytest.raises(
+        ini.IniError, match=r"\[A\] MAXDEBRIS matches 'MaxDebris' and 'Maxdebris' only by letter case"
+    ):
+        section.get("MAXDEBRIS")
 
 
 def test_equal_duplicates_are_one_entry() -> None:
-    section = _parse("[A]\nX=1\nx = 1\n").section("A")
+    section = _parse("[A]\nX=1\nX = 1\n").section("A")
     assert section is not None
     assert section.keys() == ["X"]
     assert section.require("X") == ini.IniValue("1", 2)
@@ -137,7 +157,14 @@ def test_only_line_feeds_end_lines_and_carriage_returns_are_dropped() -> None:
     assert section is not None
     assert section.require("X") == ini.IniValue("1", 2)
     assert section.require("Y") == ini.IniValue("2Z=3\x0bW=4\x85", 3)
-    assert section.require("Last") == ini.IniValue("5", 4), "a final line without a line feed counts"
+    assert "Last" not in section, "the original never sees a final line without a line feed"
+
+
+def test_an_unterminated_last_line_is_dropped_even_as_a_header() -> None:
+    parsed = _parse("[A]\nX=1\n[B]")
+    assert [s.name for s in parsed.sections()] == ["A"]
+    assert _parse("[A]\nX=1").sections() == []
+    assert _parse("").sections() == []
 
 
 def test_decode_uses_windows_1252() -> None:

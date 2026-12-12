@@ -12,7 +12,7 @@ into git-ignored OpenRA data that the `yr` mod loads.
 ```
 Content/yr/*.mix ──(engine utility --extract)──▶ generated/extract/{rulesmd,artmd,rules,art}.ini, ra2md.csf
 generated/extract/ra2md.csf ──csf_to_fluent.py──▶ mods/yr/fluent/imported/game.ftl
-generated/extract/*.ini ──rules_from_ini.py + ini_mapping.yaml──▶ mods/yr/rules/imported/values.yaml
+generated/extract/rulesmd.ini ──rules_from_ini.py + ini_mapping.toml──▶ mods/yr/{rules,weapons}/imported/values.yaml
 ```
 
 `tools/import/run_imports.py` (behind `make import`) runs the steps in order and
@@ -78,7 +78,9 @@ electronicarts/CnC_Remastered_Collection), the code Tiberian Sun and Red Alert 2
 grew from:
 
 - Only LF ends a line; every CR is dropped. Each whole line is trimmed of ASCII
-  whitespace (C `isspace`) before anything else.
+  whitespace (C `isspace`) before anything else. At the end of the file
+  `Read_Line` clears its buffer, so a last line that no LF ends is never read
+  (`artmd.ini` ends that way).
 - Lines before the first header are ignored. A header line starts with `[` and
   contains `]`; the name is the text between, trimmed; the rest is ignored. A `[`
   line without `]` is an ordinary line, so the entries after it stay in the
@@ -86,8 +88,6 @@ grew from:
 - `;` starts a comment anywhere on a line. A line without `=` is ignored, and so
   is a line whose key or value is empty after trimming.
 - A section with no entries is not stored.
-- Sections and keys are found by a CRC of their name; the parser matches them
-  case-insensitively.
 - A key that appears twice in a section is added twice to an index that is then
   sorted with `qsort` and searched with `bsearch`, so the original doesn't define
   which one wins. Two equal values are harmless; two different values make the key
@@ -95,13 +95,21 @@ grew from:
   such key.)
 - Bytes are decoded as Windows-1252, the files' code page.
 
-Two deliberate differences, because Red Alert 2's own files need them:
+Three deliberate differences, because Red Alert 2's own files need them:
 
 - Lines aren't cut at the original's 128 characters. One setting in `rulesmd.ini`
   is longer, so the later games' limit is evidently larger.
 - A repeated section is merged into the first. The original indexes both copies
   the way it does repeated keys, so a key whose copies disagree is ambiguous here
   too. (`artmd.ini` repeats one section, and its copies don't conflict.)
+- Names are looked up by their exact spelling first, then by the one stored name
+  that matches ignoring case. Red Alert's `Find_Section` and `Find_Entry` look up
+  a CRC of the exact bytes, but `rulesmd.ini` refers to some sections in another
+  letter case than their headers (seven weapons name their projectile that way,
+  and one general setting its warhead), and the game uses those references. Names
+  that differ only in case stay separate sections: `rulesmd.ini` has an infantry
+  type and a warhead spelled that way. Looking up a name that matches two stored
+  spellings only by case is an error.
 
 ### What the importer may write
 
@@ -140,6 +148,10 @@ parser, and our tools stay dependency-free.
   `Mobile.TurnSpeed` and `Turreted.TurnSpeed`, `Armor` → `Armor.Type`, `Power` →
   `Power.Amount`. Aircraft turn rates stay hand-written: upstream tunes them by
   hand because OpenRA's flight model turns differently.
+- A row may name the type lists it applies to (`lists`). `Aircraft.Speed` is
+  limited to `AircraftTypes`: jumpjet infantry and vehicles have an `Aircraft`
+  trait too, but their flight speed is a separate INI key and `Speed` is their
+  ground speed, so their flight speed stays hand-written until that key is mapped.
 - **Weapons** (sections with a `Warhead` key): `ROF` → `ReloadDelay`, `Range` →
   `Range`, `Damage` → the `Damage` of the weapon's one damage warhead
   (`SpreadDamage` or `TargetDamage`), and the INI warhead's `Verses` → that
@@ -164,7 +176,7 @@ then.
 | facing rate (`ROT`) | `WAngle` per tick | × 4 | RA2 facings run 0–255, `WAngle` 0–1023; upstream uses the same factor for 21 of 25 ground units and 5 of 8 turrets |
 | time in frames (`ROF`) | ticks | × 1 | one RA2 frame is one OpenRA tick, as upstream balances it; game speed is the mod's `Timestep` |
 | `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream uses for 30 of 31 ground units and most aircraft. The original's movement formula couldn't be confirmed from a primary source; check it in M5's fidelity pass |
-| percentages (`Verses`) | integer percent | `N%` → N; a plain decimal is a fraction, × 100 | `FIXED.CPP` `Set_ASCII` |
+| percentages (`Verses`) | integer percent | `N%` → N; a plain decimal is a fraction, × 100 and rounded half up to a whole percent | `FIXED.CPP` `Set_ASCII` |
 | `Strength`, `Cost`, `Damage`, `Power` | same | × 1 | same units; negative damage heals in both |
 
 Negative distances are special values in the original (four support weapons
