@@ -18,13 +18,22 @@ and a report for you to review.
 
 ```bash
 xcode-select --install                 # command line tools (install Xcode itself from the App Store)
-brew install git gh python             # Homebrew: https://brew.sh
+brew install git gh python python@3.12 lua shellcheck luacheck   # Homebrew: https://brew.sh
 gh auth login                          # sign in to GitHub
-python3 -m pip install --user -r requirements-dev.txt   # ruff, mypy, pytest, mcp (run inside the repo)
-brew install shellcheck luacheck
+# Inside the repo: Python dev tooling (ruff, mypy, pytest, mcp) in a local venv.
+# Homebrew's Python refuses `pip install --user` (docs/DECISIONS.md D-008).
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+make hooks                             # the pre-commit hook that keeps game data out of git
 ```
 
-Install the .NET SDK the engine needs when Claude Code asks (it checks in M0/M2).
+The engine pinned in `mod.config` needs the .NET 6 SDK. Claude Code installs it for
+your user only, without sudo, in `~/.dotnet` (D-009). To use `make` in your own
+terminal, add this to `~/.zprofile`:
+
+```bash
+export DOTNET_ROOT="$HOME/.dotnet"
+export PATH="$DOTNET_ROOT:$PATH"
+```
 
 In Xcode → Settings → Accounts, add your **Apple ID** (the free account is fine).
 Claude Code asks you to do this in M12.
@@ -33,7 +42,10 @@ Claude Code asks you to do this in M12.
 
 1. Install LM Studio and load your ~35B Qwen model (MLX format, 4- to 6-bit
    quantization leaves enough memory for builds and the game).
-2. Load it with a context length of at least 64k tokens.
+2. Load it with a context length of 64k to 128k tokens and **one** parallel slot:
+   `lms load <model-id> -c 131072 --parallel 1`. Much larger contexts (the 1M
+   default of some models) run the GPU out of memory on the first request
+   (D-010).
 3. Start the server: Developer tab → Start server, or `lms server start`. Check it:
    `curl http://localhost:1234/v1/models`.
 4. Note the model id that command shows; you'll put it in step 5.
