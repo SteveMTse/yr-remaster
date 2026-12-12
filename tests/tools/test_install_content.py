@@ -27,19 +27,34 @@ SOURCE_FILES: dict[str, tuple[str, int]] = {
     "theme.mix": ("THEME.MIX", 5120),
 }
 
+CONTENT_MOD_ID = f"{MOD_ID}-content"
+
+# Every release key the tests define; both packages list them all, so any identified release may install.
+RELEASE_KEYS = ("testmod", "known", "first", "second", "other", "disc")
+
+# The game mod defers its content to the content-installer mod (release-20250330 layout).
+GAME_MOD_YAML = f"FileSystem: ContentInstallerFileSystem\n\tContentInstallerMod: {CONTENT_MOD_ID}\n"
+
+# The content mod's definitions; `testmod|installer/...` resolves to mods/testmod/ through the alias.
 MOD_YAML = """\
+FileSystem: DefaultFileSystem
+	Packages:
+		$testmod: testmod
 ModContent:
+	Mod: testmod
 	Packages:
 		ContentPackage@base:
 			Identifier: base
 			TestFiles: ^SupportDir|Content/testmod/base.mix, ^SupportDir|Content/testmod/lang.mix
 			Required: true
+			Sources: SOURCES
 		ContentPackage@music:
 			Identifier: music
 			TestFiles: ^SupportDir|Content/testmod/theme.mix
+			Sources: SOURCES
 	Sources:
 		testmod|installer/src.yaml
-"""
+""".replace("SOURCES", ", ".join(RELEASE_KEYS))
 
 INSTALLER_YAML = """\
 testmod: Test source
@@ -129,7 +144,9 @@ def env(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> Env:
     mods_dir = tmp_path / "mods"
     mod_dir = mods_dir / MOD_ID
     (mod_dir / "installer").mkdir(parents=True)
-    (mod_dir / "mod.yaml").write_text(MOD_YAML, encoding="utf-8")
+    (mod_dir / "mod.yaml").write_text(GAME_MOD_YAML, encoding="utf-8")
+    (mods_dir / CONTENT_MOD_ID).mkdir()
+    (mods_dir / CONTENT_MOD_ID / "mod.yaml").write_text(MOD_YAML, encoding="utf-8")
     (mod_dir / "installer" / "src.yaml").write_text(INSTALLER_YAML, encoding="utf-8")
 
     return Env(
@@ -593,7 +610,9 @@ def test_manifest_gets_normal_permissions(env: Env) -> None:
 
 def test_empty_file_list_is_an_error(env: Env, capsys: pytest.CaptureFixture[str]) -> None:
     """A mod with ModContent but no files is far more likely a parsing regression than real."""
-    (env.mods_dir / MOD_ID / "mod.yaml").write_text("ModContent:\n", encoding="utf-8")
+    (env.mods_dir / CONTENT_MOD_ID / "mod.yaml").write_text(
+        f"ModContent:\n\tMod: {MOD_ID}\n", encoding="utf-8"
+    )
     assert env.run() == ic.EXIT_USAGE
     assert "no content files" in capsys.readouterr().err
 
@@ -953,4 +972,34 @@ def test_copy_folder_that_leaves_the_source_by_symlink_is_refused(
 
     assert env.run() == ic.EXIT_USAGE
     assert "outside the source folder" in capsys.readouterr().err
+    assert not env.content_dir.exists()
+
+
+def set_package_sources(env: Env, base: str, music: str) -> None:
+    """Replace the Sources line of the base and music packages in the content mod."""
+    content_yaml = env.mods_dir / CONTENT_MOD_ID / "mod.yaml"
+    every = "\t\t\tSources: " + ", ".join(RELEASE_KEYS) + "\n"
+    head, middle, tail = content_yaml.read_text(encoding="utf-8").split(every)
+    content_yaml.write_text(
+        f"{head}\t\t\tSources: {base}\n{middle}\t\t\tSources: {music}\n{tail}", encoding="utf-8"
+    )
+
+
+def test_only_packages_the_release_lists_are_installed(env: Env, capsys: pytest.CaptureFixture[str]) -> None:
+    """ModPackage.Sources names the releases that can install a package; others never run it."""
+    set_package_sources(env, base="known", music="other-release")
+    with_releases(env, theme_release(env))
+
+    assert env.run() == ic.EXIT_OK
+    out = capsys.readouterr().out
+    assert status_of(out, "base.mix") == "copied"
+    assert status_of(out, "theme.mix") == "missing (optional)"
+    assert not (env.content_dir / "theme.mix").exists()
+
+
+def test_required_package_the_release_cannot_install_is_missing(env: Env) -> None:
+    set_package_sources(env, base="other-release", music="known")
+    with_releases(env, theme_release(env))
+
+    assert env.run() == ic.EXIT_MISMATCH
     assert not env.content_dir.exists()

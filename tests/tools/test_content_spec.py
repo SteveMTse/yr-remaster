@@ -22,15 +22,29 @@ def _write(path: pathlib.Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
+CONTENT_MOD_ID = "ra2-content"
+
+# The game mod as the release-20250330 engine lays it out: content comes from the content mod.
+GAME_MOD_YAML = f"FileSystem: ContentInstallerFileSystem\n\tContentInstallerMod: {CONTENT_MOD_ID}\n"
+
+# Appended to every content mod.yaml so `ra2|...` source references resolve to mods/ra2/.
+CONTENT_FILE_SYSTEM = f"FileSystem: DefaultFileSystem\n\tPackages:\n\t\t${MOD_ID}: {MOD_ID}\n"
+
+
 def _mods_dir(
     tmp_path: pathlib.Path,
     mod_yaml: str | None,
     installers: dict[str, str] | None = None,
 ) -> pathlib.Path:
-    """Write mods/<MOD_ID> with the given mod.yaml (None omits it) and installer files."""
+    """Write the game mod, its content mod with mod_yaml (None omits it) and installer files.
+
+    The content mod's file-system block goes after mod_yaml, so line numbers in mod_yaml hold.
+    """
     root = tmp_path / "mods"
+    _write(root / MOD_ID / "mod.yaml", GAME_MOD_YAML)
     if mod_yaml is not None:
-        _write(root / MOD_ID / "mod.yaml", mod_yaml)
+        separator = "" if not mod_yaml or mod_yaml.endswith("\n") else "\n"
+        _write(root / CONTENT_MOD_ID / "mod.yaml", mod_yaml + separator + CONTENT_FILE_SYSTEM)
     for name, text in (installers or {}).items():
         _write(root / MOD_ID / name, text)
     return root
@@ -163,16 +177,17 @@ def test_text_without_keys_has_no_nodes(text: str) -> None:
 
 
 def test_byte_order_mark_is_ignored(tmp_path: pathlib.Path) -> None:
-    mod_yaml = tmp_path / "mods" / MOD_ID / "mod.yaml"
+    _mods_dir(tmp_path, None)
+    mod_yaml = tmp_path / "mods" / CONTENT_MOD_ID / "mod.yaml"
     mod_yaml.parent.mkdir(parents=True)
-    mod_yaml.write_bytes("\ufeffModContent:\n".encode())
+    mod_yaml.write_bytes("\ufeffModContent:\n\tMod: ra2\n".encode())
     assert content_spec.read_content_spec(tmp_path / "mods", MOD_ID) == []
 
 
 def test_test_files_are_trimmed_like_fieldloader(tmp_path: pathlib.Path) -> None:
     """FieldLoader splits on commas, drops empty parts, then trims with .NET's whitespace set."""
     mod_yaml = (
-        "ModContent:\n\tPackages:\n\t\tbase:\n"
+        "ModContent:\n\tMod: ra2\n\tPackages:\n\t\tbase:\n"
         "\t\t\tTestFiles: ^SupportDir|Content/ra2/a.mix\x1c, ^SupportDir|Content/ra2/b.mix\u3000\n"
     )
     names = [f.name for f in content_spec.read_content_spec(_mods_dir(tmp_path, mod_yaml), MOD_ID)]
@@ -182,17 +197,19 @@ def test_test_files_are_trimmed_like_fieldloader(tmp_path: pathlib.Path) -> None
 def test_a_blank_test_file_entry_is_an_error(tmp_path: pathlib.Path) -> None:
     """FieldLoader keeps a whitespace-only entry as "", a path the engine can never find."""
     mod_yaml = (
-        "ModContent:\n\tPackages:\n\t\tbase:\n\t\t\tTestFiles: ^SupportDir|Content/ra2/a.mix, \u3000 ,\n"
+        "ModContent:\n\tMod: ra2\n\tPackages:\n\t\tbase:\n"
+        "\t\t\tTestFiles: ^SupportDir|Content/ra2/a.mix, \u3000 ,\n"
     )
-    with pytest.raises(content_spec.ContentSpecError, match=r"line 4: TestFiles has a blank entry"):
+    with pytest.raises(content_spec.ContentSpecError, match=r"line 5: TestFiles has a blank entry"):
         content_spec.read_content_spec(_mods_dir(tmp_path, mod_yaml), MOD_ID)
 
 
 def test_undecodable_bytes_are_replaced_like_the_engine(tmp_path: pathlib.Path) -> None:
     """StreamReader substitutes invalid UTF-8 instead of failing, so the tool must not crash."""
-    mod_yaml = tmp_path / "mods" / MOD_ID / "mod.yaml"
+    _mods_dir(tmp_path, None)
+    mod_yaml = tmp_path / "mods" / CONTENT_MOD_ID / "mod.yaml"
     mod_yaml.parent.mkdir(parents=True)
-    mod_yaml.write_bytes(b"# caf\xe9\nModContent:\n")
+    mod_yaml.write_bytes(b"# caf\xe9\nModContent:\n\tMod: ra2\n")
     assert content_spec.read_content_spec(tmp_path / "mods", MOD_ID) == []
 
 
@@ -233,7 +250,7 @@ def test_dedenting_several_levels_attaches_to_the_right_parent() -> None:
 
 def test_ra2_like_definitions(tmp_path: pathlib.Path) -> None:
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tSources:\n"
         "\t\tra2|installer/origin.yaml\n"
         "\t\tra2|installer/music.yaml\n"
@@ -275,7 +292,7 @@ def test_ra2_like_definitions(tmp_path: pathlib.Path) -> None:
 
 def test_installer_only_package_name_is_used(tmp_path: pathlib.Path) -> None:
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tSources:\n"
         "\t\tra2|installer/origin.yaml\n"
         "\tPackages:\n"
@@ -303,7 +320,7 @@ def test_installer_only_package_name_is_used(tmp_path: pathlib.Path) -> None:
 
 def test_destination_outside_any_package_has_no_package(tmp_path: pathlib.Path) -> None:
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tSources:\n"
         "\t\tra2|installer/origin.yaml\n"
         "\tPackages:\n"
@@ -328,7 +345,7 @@ def test_destination_outside_any_package_has_no_package(tmp_path: pathlib.Path) 
 
 def test_package_name_covers_only_its_own_subtree(tmp_path: pathlib.Path) -> None:
     """A ContentPackage's Name must not leak to the sibling actions that follow it."""
-    mod_yaml = "ModContent:\n\tSources:\n\t\tra2|installer/origin.yaml\n"
+    mod_yaml = "ModContent:\n\tMod: ra2\n\tSources:\n\t\tra2|installer/origin.yaml\n"
     origin = (
         "Install:\n"
         "\tContentPackage:\n"
@@ -350,7 +367,7 @@ def test_package_name_covers_only_its_own_subtree(tmp_path: pathlib.Path) -> Non
 def test_every_packages_child_is_a_package_like_the_engine(tmp_path: pathlib.Path) -> None:
     """ModContent.LoadPackages loads every child whatever its key, with or without an Identifier."""
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tPackages:\n"
         "\t\tNotAPackage:\n"
         "\t\t\tIdentifier: bogus\n"
@@ -378,17 +395,17 @@ def test_every_packages_child_is_a_package_like_the_engine(tmp_path: pathlib.Pat
     [
         # Manifest expands Include and MiniYaml.Merge combines repeated sections before
         # ModContent is read; the tool refuses what it would otherwise read differently.
-        ("Include: content.yaml\nModContent:\n", 1, "Include"),
-        ("ModContent:\n\tPackages:\nModContent:\n\tSources:\n", 3, "ModContent"),
-        ("ModContent:\n\tPackages:\n\tPackages:\n", 3, "Packages"),
-        ("ModContent:\n\tSources:\n\tSources:\n", 3, "Sources"),
-        ("ModContent:\n\tInherits: ^Base\n", 2, "Inherits"),
-        ("ModContent:\n\tInherits@x: ^Base\n", 2, "Inherits@x"),
-        ("ModContent:\n\t-Packages:\n", 2, "-Packages"),
+        ("Include: content.yaml\nModContent:\n\tMod: ra2\n", 1, "Include"),
+        ("ModContent:\n\tMod: ra2\n\tPackages:\nModContent:\n\tMod: ra2\n\tSources:\n", 4, "ModContent"),
+        ("ModContent:\n\tMod: ra2\n\tPackages:\n\tPackages:\n", 4, "Packages"),
+        ("ModContent:\n\tMod: ra2\n\tSources:\n\tSources:\n", 4, "Sources"),
+        ("ModContent:\n\tMod: ra2\n\tInherits: ^Base\n", 3, "Inherits"),
+        ("ModContent:\n\tMod: ra2\n\tInherits@x: ^Base\n", 3, "Inherits@x"),
+        ("ModContent:\n\tMod: ra2\n\t-Packages:\n", 3, "-Packages"),
         # The top level of mod.yaml goes through ResolveInherits too.
-        ("ModContent:\n\tPackages:\n-ModContent:\n", 3, "-ModContent"),
-        ("^B:\n\tModContent:\nModContent:\nInherits@a: ^B\n", 4, "Inherits@a"),
-        ("Inherits: ^B\nModContent:\n", 1, "Inherits"),
+        ("ModContent:\n\tMod: ra2\n\tPackages:\n-ModContent:\n", 4, "-ModContent"),
+        ("^B:\n\tModContent:\nModContent:\n\tMod: ra2\nInherits@a: ^B\n", 5, "Inherits@a"),
+        ("Inherits: ^B\nModContent:\n\tMod: ra2\n", 1, "Inherits"),
     ],
 )
 def test_what_the_engine_would_merge_is_refused(
@@ -402,16 +419,17 @@ def test_what_the_engine_would_merge_is_refused(
 def test_a_field_twice_in_one_package_is_an_error(tmp_path: pathlib.Path) -> None:
     """FieldLoader builds a dictionary from the package's lines, so a repeated field stops the mod."""
     mod_yaml = (
-        "ModContent:\n\tPackages:\n\t\tContentPackage@base:\n\t\t\tRequired: false\n\t\t\tRequired: true\n"
+        "ModContent:\n\tMod: ra2\n\tPackages:\n\t\tContentPackage@base:\n"
+        "\t\t\tRequired: false\n\t\t\tRequired: true\n"
     )
     mods = _mods_dir(tmp_path, mod_yaml)
-    with pytest.raises(content_spec.ContentSpecError, match=r"line 5: 'Required' is defined twice"):
+    with pytest.raises(content_spec.ContentSpecError, match=r"line 6: 'Required' is defined twice"):
         content_spec.read_content_spec(mods, MOD_ID)
 
 
 def test_repeated_keys_deeper_in_installers_are_fine(tmp_path: pathlib.Path) -> None:
     """Merge only combines a node's direct children; origin.yaml repeats ContentPackage under Install."""
-    mod_yaml = "ModContent:\n\tSources:\n\t\tra2|installer/origin.yaml\n"
+    mod_yaml = "ModContent:\n\tMod: ra2\n\tSources:\n\t\tra2|installer/origin.yaml\n"
     origin = (
         "origin: Origin\n"
         "\tInstall:\n"
@@ -435,7 +453,7 @@ def test_repeated_keys_deeper_in_installers_are_fine(tmp_path: pathlib.Path) -> 
 
 def test_a_package_key_defined_twice_is_an_error(tmp_path: pathlib.Path) -> None:
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tPackages:\n"
         "\t\tContentPackage@base:\n"
         "\t\t\tIdentifier: base\n"
@@ -444,14 +462,14 @@ def test_a_package_key_defined_twice_is_an_error(tmp_path: pathlib.Path) -> None
     )
     mods = _mods_dir(tmp_path, mod_yaml)
 
-    with pytest.raises(content_spec.ContentSpecError, match=r"line 5.*defined twice"):
+    with pytest.raises(content_spec.ContentSpecError, match=r"line 6.*defined twice"):
         content_spec.read_content_spec(mods, MOD_ID)
 
 
 @pytest.mark.parametrize("value", ["yes", "1", "on"])
 def test_required_must_be_a_boolean(tmp_path: pathlib.Path, value: str) -> None:
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tPackages:\n"
         "\t\tContentPackage@base:\n"
         "\t\t\tIdentifier: base\n"
@@ -459,16 +477,19 @@ def test_required_must_be_a_boolean(tmp_path: pathlib.Path, value: str) -> None:
     )
     mods = _mods_dir(tmp_path, mod_yaml)
 
-    with pytest.raises(content_spec.ContentSpecError, match=rf"line 5.*Required.*{value!r}"):
+    with pytest.raises(content_spec.ContentSpecError, match=rf"line 6.*Required.*{value!r}"):
         content_spec.read_content_spec(mods, MOD_ID)
 
 
-def test_installer_package_with_a_suffix_names_nothing(tmp_path: pathlib.Path) -> None:
-    """InstallFromSourceLogic runs only `ContentPackage` nodes; `ContentPackage@x` is not one."""
-    mod_yaml = "ModContent:\n\tSources:\n\t\tra2|installer/origin.yaml\n"
+@pytest.mark.parametrize(("key", "package"), [("ContentPackage@music", "music"), ("ContentPackageX", None)])
+def test_installer_package_keys_match_the_engine(
+    tmp_path: pathlib.Path, key: str, package: str | None
+) -> None:
+    """InstallFromSourceLogic runs `ContentPackage` and `ContentPackage@<anything>` nodes, nothing else."""
+    mod_yaml = "ModContent:\n\tMod: ra2\n\tSources:\n\t\tra2|installer/origin.yaml\n"
     origin = (
         "Install:\n"
-        "\tContentPackage@music:\n"
+        f"\t{key}:\n"
         "\t\tName: music\n"
         "\t\tActions:\n"
         "\t\t\tCopy: .\n"
@@ -477,13 +498,144 @@ def test_installer_package_with_a_suffix_names_nothing(tmp_path: pathlib.Path) -
     mods = _mods_dir(tmp_path, mod_yaml, {"installer/origin.yaml": origin})
 
     assert content_spec.read_content_spec(mods, MOD_ID) == [
-        content_spec.ContentFile("theme.mix", None, False)
+        content_spec.ContentFile("theme.mix", package, False)
+    ]
+
+
+def test_a_content_package_with_two_names_is_an_error(tmp_path: pathlib.Path) -> None:
+    """The engine reads Name with NodeWithKeyOrDefault, which throws on a duplicate key."""
+    mod_yaml = "ModContent:\n\tMod: ra2\n\tSources:\n\t\tra2|installer/origin.yaml\n"
+    origin = "Install:\n\tContentPackage@a:\n\t\tName: base\n\t\tName: music\n"
+    mods = _mods_dir(tmp_path, mod_yaml, {"installer/origin.yaml": origin})
+    with pytest.raises(content_spec.ContentSpecError, match=r"origin\.yaml line 4: 'Name' is defined twice"):
+        content_spec.read_content_spec(mods, MOD_ID)
+
+
+# --- the game mod and its content-installer mod (release-20250330) -----------
+
+
+def _game_mod(tmp_path: pathlib.Path, game_yaml: str) -> pathlib.Path:
+    """A mods folder whose game mod.yaml is game_yaml and whose content mod is minimal."""
+    mods = _mods_dir(tmp_path, "ModContent:\n\tMod: ra2\n")
+    _write(mods / MOD_ID / "mod.yaml", game_yaml)
+    return mods
+
+
+@pytest.mark.parametrize(
+    ("game_yaml", "message"),
+    [
+        ("Metadata:\n", r"mods/ra2/mod\.yaml has no FileSystem section"),
+        (
+            "FileSystem: DefaultFileSystem\n",
+            r"line 1: FileSystem is DefaultFileSystem, not ContentInstallerFileSystem",
+        ),
+        ("FileSystem: ContentInstallerFileSystem\n", r"line 1: FileSystem names no ContentInstallerMod"),
+        (
+            "FileSystem: ContentInstallerFileSystem\n\tContentInstallerMod: ../x\n",
+            r"line 2: .*not a plain mod id",
+        ),
+        ("Include: x.yaml\nFileSystem: ContentInstallerFileSystem\n", r"line 1: 'Include'"),
+        (
+            "FileSystem: ContentInstallerFileSystem\nFileSystem: ContentInstallerFileSystem\n",
+            r"line 2: 'FileSystem' is defined twice",
+        ),
+        (
+            "FileSystem: ContentInstallerFileSystem\n\tContentInstallerMod: a\n\tContentInstallerMod: b\n",
+            r"line 3: 'ContentInstallerMod' is defined twice",
+        ),
+    ],
+)
+def test_game_mod_must_name_its_content_installer_mod(
+    tmp_path: pathlib.Path, game_yaml: str, message: str
+) -> None:
+    mods = _game_mod(tmp_path, game_yaml)
+    with pytest.raises(content_spec.ContentSpecError, match=message):
+        content_spec.read_content_spec(mods, MOD_ID)
+
+
+def test_content_comes_from_the_named_content_mod(tmp_path: pathlib.Path) -> None:
+    mods = _game_mod(tmp_path, "FileSystem: ContentInstallerFileSystem\n\tContentInstallerMod: other\n")
+    _write(
+        mods / "other" / "mod.yaml",
+        "ModContent:\n\tMod: ra2\n\tPackages:\n\t\tbase:\n\t\t\tTestFiles: ^SupportDir|Content/ra2/a.mix\n",
+    )
+    assert [f.name for f in content_spec.read_content_spec(mods, MOD_ID)] == ["a.mix"]
+
+
+def test_missing_content_mod_is_an_error(tmp_path: pathlib.Path) -> None:
+    mods = _game_mod(tmp_path, "FileSystem: ContentInstallerFileSystem\n\tContentInstallerMod: gone\n")
+    with pytest.raises(content_spec.ContentSpecError, match=r"gone/mod\.yaml"):
+        content_spec.read_content_spec(mods, MOD_ID)
+
+
+@pytest.mark.parametrize(
+    ("mod_content", "message"),
+    [
+        ("ModContent:\n\tPackages:\n", r"line 1: ModContent names no Mod"),
+        ("ModContent:\n\tMod: ts\n", r"line 2: ModContent installs content for mod 'ts', not 'ra2'"),
+    ],
+)
+def test_content_mod_must_name_this_mod(tmp_path: pathlib.Path, mod_content: str, message: str) -> None:
+    mods = _mods_dir(tmp_path, mod_content)
+    with pytest.raises(content_spec.ContentSpecError, match=message):
+        content_spec.read_content_spec(mods, MOD_ID)
+
+
+def test_sources_resolve_through_the_content_mods_package_aliases(tmp_path: pathlib.Path) -> None:
+    """`ra2content|installer/x.yaml` is a path inside whatever `$ra2-content: ra2content` mounts."""
+    mods = _mods_dir(tmp_path, "ModContent:\n\tMod: ra2\n\tSources:\n\t\tra2content|installer/x.yaml\n")
+    content_yaml = mods / CONTENT_MOD_ID / "mod.yaml"
+    content_yaml.write_text(
+        content_yaml.read_text(encoding="utf-8") + f"\t\t${CONTENT_MOD_ID}: ra2content\n", encoding="utf-8"
+    )
+    _write(
+        mods / CONTENT_MOD_ID / "installer" / "x.yaml",
+        "x:\n\tInstall:\n\t\tContentPackage@a:\n\t\t\tActions:\n\t\t\t\tCopy: .\n"
+        "\t\t\t\t\t^SupportDir|Content/ra2/a.mix: a.mix\n",
+    )
+    assert [f.name for f in content_spec.read_content_spec(mods, MOD_ID)] == ["a.mix"]
+    assert [r.key for r in content_spec.read_releases(mods, MOD_ID)] == ["x"]
+
+
+@pytest.mark.parametrize(
+    ("alias_line", "reference", "message"),
+    [
+        ("", "nowhere|installer/x.yaml", r"'nowhere' is not a package the content mod mounts"),
+        (
+            "\t\t^EngineDir|mods/common-content: content\n",
+            "content|x.yaml",
+            r"'content' is not a mod package",
+        ),
+    ],
+)
+def test_unresolvable_source_aliases_are_errors(
+    tmp_path: pathlib.Path, alias_line: str, reference: str, message: str
+) -> None:
+    mods = _mods_dir(tmp_path, f"ModContent:\n\tMod: ra2\n\tSources:\n\t\t{reference}\n")
+    content_yaml = mods / CONTENT_MOD_ID / "mod.yaml"
+    content_yaml.write_text(content_yaml.read_text(encoding="utf-8") + alias_line, encoding="utf-8")
+    with pytest.raises(content_spec.ContentSpecError, match=message):
+        content_spec.read_content_spec(mods, MOD_ID)
+
+
+def test_files_carry_their_packages_sources(tmp_path: pathlib.Path) -> None:
+    """ModPackage.Sources lists the releases that can install the package (FieldLoader string[])."""
+    mod_yaml = (
+        "ModContent:\n\tMod: ra2\n\tPackages:\n"
+        "\t\tbase:\n\t\t\tIdentifier: base\n\t\t\tTestFiles: ^SupportDir|Content/ra2/a.mix\n"
+        "\t\t\tSources: ra2-disk,  origin ,,tfd\n\t\t\tRequired: true\n"
+        "\t\tmusic:\n\t\t\tIdentifier: music\n\t\t\tTestFiles: ^SupportDir|Content/ra2/b.mix\n"
+    )
+    files = content_spec.read_content_spec(_mods_dir(tmp_path, mod_yaml), MOD_ID)
+    assert files == [
+        content_spec.ContentFile("a.mix", "base", True, ("ra2-disk", "origin", "tfd")),
+        content_spec.ContentFile("b.mix", "music", False, ()),
     ]
 
 
 def test_names_that_differ_only_in_case_are_an_error(tmp_path: pathlib.Path) -> None:
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tPackages:\n"
         "\t\tContentPackage@base:\n"
         "\t\t\tIdentifier: base\n"
@@ -499,16 +651,16 @@ def test_names_that_differ_only_in_case_are_an_error(tmp_path: pathlib.Path) -> 
     "reference", ["ra2|/etc/x.yaml", "ra2|../other/x.yaml", "..|x.yaml", "ra2|a/../../x.yaml"]
 )
 def test_source_references_must_stay_inside_their_mod(tmp_path: pathlib.Path, reference: str) -> None:
-    mods = _mods_dir(tmp_path, f"ModContent:\n\tSources:\n\t\t{reference}\n")
+    mods = _mods_dir(tmp_path, f"ModContent:\n\tMod: ra2\n\tSources:\n\t\t{reference}\n")
 
-    with pytest.raises(content_spec.ContentSpecError, match=r"line 3 is not <mod>\|<path inside that mod>"):
+    with pytest.raises(content_spec.ContentSpecError, match=r"line 4 is not <mod>\|<path inside that mod>"):
         content_spec.read_content_spec(mods, MOD_ID)
 
 
 @pytest.mark.parametrize("value", ["true", "True", "TRUE"])
 def test_required_accepts_any_case(tmp_path: pathlib.Path, value: str) -> None:
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tPackages:\n"
         "\t\tContentPackage@base:\n"
         "\t\t\tIdentifier: base\n"
@@ -525,7 +677,7 @@ def test_required_accepts_any_case(tmp_path: pathlib.Path, value: str) -> None:
 
 def test_absent_required_means_false(tmp_path: pathlib.Path) -> None:
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tPackages:\n"
         "\t\tContentPackage@base:\n"
         "\t\t\tIdentifier: base\n"
@@ -538,7 +690,7 @@ def test_absent_required_means_false(tmp_path: pathlib.Path) -> None:
 
 def test_testfiles_entry_without_installer_is_included(tmp_path: pathlib.Path) -> None:
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tSources:\n"
         "\t\tra2|installer/origin.yaml\n"
         "\tPackages:\n"
@@ -565,7 +717,7 @@ def test_testfiles_entry_without_installer_is_included(tmp_path: pathlib.Path) -
 
 def test_same_name_from_several_places_appears_once(tmp_path: pathlib.Path) -> None:
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tSources:\n"
         "\t\tra2|installer/origin.yaml\n"
         "\tPackages:\n"
@@ -598,7 +750,7 @@ def test_same_name_from_several_places_appears_once(tmp_path: pathlib.Path) -> N
 
 def test_other_mod_and_unprefixed_keys_are_ignored(tmp_path: pathlib.Path) -> None:
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tSources:\n"
         "\t\tra2|installer/origin.yaml\n"
         "\tPackages:\n"
@@ -624,7 +776,7 @@ def test_other_mod_and_unprefixed_keys_are_ignored(tmp_path: pathlib.Path) -> No
 
 def test_sources_entries_resolve_relative_to_mods_dir(tmp_path: pathlib.Path) -> None:
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tSources:\n"
         "\t\tothermod|installer/x.yaml\n"
         "\tPackages:\n"
@@ -643,6 +795,10 @@ def test_sources_entries_resolve_relative_to_mods_dir(tmp_path: pathlib.Path) ->
         "\t\t\t\t^SupportDir|Content/ra2/b.mix : Red Alert 2\\b.mix\n"
     )
     mods = _mods_dir(tmp_path, mod_yaml)
+    content_yaml = mods / CONTENT_MOD_ID / "mod.yaml"
+    content_yaml.write_text(
+        content_yaml.read_text(encoding="utf-8") + "\t\t$othermod: othermod\n", encoding="utf-8"
+    )
     _write(mods / "othermod" / "installer" / "x.yaml", other)
 
     assert content_spec.read_content_spec(mods, MOD_ID) == [
@@ -654,7 +810,7 @@ def test_sources_entries_resolve_relative_to_mods_dir(tmp_path: pathlib.Path) ->
 def test_sources_given_as_a_value_are_ignored_like_the_engine(tmp_path: pathlib.Path) -> None:
     """The engine reads Sources from child keys only, so a value lists nothing."""
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tSources: ra2|installer/missing.yaml\n"
         "\tPackages:\n"
         "\t\tContentPackage@base:\n"
@@ -670,7 +826,7 @@ def test_sources_given_as_a_value_are_ignored_like_the_engine(tmp_path: pathlib.
 
 
 def test_source_reference_without_a_mod_is_an_error(tmp_path: pathlib.Path) -> None:
-    mods = _mods_dir(tmp_path, "ModContent:\n\tSources:\n\t\tinstaller/origin.yaml\n")
+    mods = _mods_dir(tmp_path, "ModContent:\n\tMod: ra2\n\tSources:\n\t\tinstaller/origin.yaml\n")
 
     with pytest.raises(content_spec.ContentSpecError, match=r"installer/origin\.yaml"):
         content_spec.read_content_spec(mods, MOD_ID)
@@ -692,7 +848,7 @@ def test_mod_yaml_without_modcontent_is_an_error(tmp_path: pathlib.Path) -> None
 
 
 def test_listed_installer_file_must_exist(tmp_path: pathlib.Path) -> None:
-    mods = _mods_dir(tmp_path, "ModContent:\n\tSources:\n\t\tra2|installer/missing.yaml\n")
+    mods = _mods_dir(tmp_path, "ModContent:\n\tMod: ra2\n\tSources:\n\t\tra2|installer/missing.yaml\n")
 
     with pytest.raises(content_spec.ContentSpecError, match=r"missing\.yaml"):
         content_spec.read_content_spec(mods, MOD_ID)
@@ -714,7 +870,7 @@ def test_listed_installer_file_must_exist(tmp_path: pathlib.Path) -> None:
 )
 def test_unsafe_destination_names_are_errors(tmp_path: pathlib.Path, name: str) -> None:
     mod_yaml = (
-        "ModContent:\n"
+        "ModContent:\n\tMod: ra2\n"
         "\tPackages:\n"
         "\t\tContentPackage@base:\n"
         "\t\t\tIdentifier: base\n"
@@ -730,7 +886,9 @@ def test_unsafe_destination_names_are_errors(tmp_path: pathlib.Path, name: str) 
 
 # --- releases ---------------------------------------------------------------
 
-RELEASES_MOD_YAML = "ModContent:\n\tSources:\n\t\tra2|installer/a.yaml\n\t\tra2|installer/b.yaml\n"
+RELEASES_MOD_YAML = (
+    "ModContent:\n\tMod: ra2\n\tSources:\n\t\tra2|installer/a.yaml\n\t\tra2|installer/b.yaml\n"
+)
 
 
 def test_releases_come_in_source_then_line_order(tmp_path: pathlib.Path) -> None:
@@ -890,18 +1048,41 @@ def test_real_ra2_mod_definitions() -> None:
     files = content_spec.read_content_spec(REPO_ROOT / "mods", MOD_ID)
 
     assert files == [
-        content_spec.ContentFile("language.mix", "base", True),
-        content_spec.ContentFile("ra2.mix", "base", True),
-        content_spec.ContentFile("theme.mix", "music", False),
+        content_spec.ContentFile("language.mix", "base", True, ("ra2-disk", "origin", "tfd")),
+        content_spec.ContentFile("ra2.mix", "base", True, ("ra2-disk", "origin", "tfd")),
+        content_spec.ContentFile("theme.mix", "music", False, ("ra2-disk", "origin", "tfd")),
     ]
 
 
 def test_real_ra2_releases() -> None:
     releases = content_spec.read_releases(REPO_ROOT / "mods", MOD_ID)
 
-    assert [release.key for release in releases] == ["ra2", "origin", "tfd"]
+    assert [release.key for release in releases] == ["ra2-disk", "origin", "tfd"]
     origin = releases[1]
     assert origin.id_files == (
         content_spec.IdFile("theme.mix", "184f99e3292ab19c71c08a1ad7097ce739396190", None, None),
     )
     assert all(release.id_files for release in releases)
+
+
+def test_suffixed_actions_count_as_their_action(tmp_path: pathlib.Path) -> None:
+    """InstallFromSourceLogic strips `@suffix` before creating the `<key>SourceAction`."""
+    a = (
+        "disc:\n\tInstall:\n\t\tContentPackage@base:\n\t\t\tActions:\n"
+        "\t\t\t\tCopy@1: .\n\t\t\t\t\t^SupportDir|Content/ra2/ra2.mix: ra2.mix\n"
+        "\t\t\t\tCopy@2: data\n\t\t\t\t\t^SupportDir|Content/ra2/b.mix: B.MIX\n"
+    )
+    mods = _mods_dir(tmp_path, RELEASES_MOD_YAML, {"installer/a.yaml": a, "installer/b.yaml": ""})
+    (disc,) = content_spec.read_releases(mods, MOD_ID)
+    assert disc.actions == ("Copy", "Copy")
+    assert [c.source for c in disc.copies] == ["ra2.mix", "data/B.MIX"]
+
+
+def test_a_mounted_mod_package_must_be_a_plain_mod_id(tmp_path: pathlib.Path) -> None:
+    mods = _mods_dir(tmp_path, "ModContent:\n\tMod: ra2\n")
+    content_yaml = mods / CONTENT_MOD_ID / "mod.yaml"
+    content_yaml.write_text(content_yaml.read_text(encoding="utf-8") + "\t\t$../up: up\n", encoding="utf-8")
+    with pytest.raises(
+        content_spec.ContentSpecError, match=r"line 6: package '\$\.\./up' is not a plain mod id"
+    ):
+        content_spec.read_content_spec(mods, MOD_ID)

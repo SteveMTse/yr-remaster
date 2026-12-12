@@ -43,6 +43,7 @@ class ContentFile:
     name: str
     package: str | None
     required: bool
+    sources: tuple[str, ...] = ()  # release keys of the package naming this file; () if none names it
 
 
 @dataclass(frozen=True)
@@ -76,11 +77,12 @@ class Release:
 
 @dataclass(frozen=True)
 class _Package:
-    """One child of mod.yaml's ModContent/Packages (the engine's ModPackage)."""
+    """One child of the content mod's ModContent/Packages (the engine's ModPackage)."""
 
     identifier: str | None
     test_files: tuple[str, ...]
     required: bool
+    sources: tuple[str, ...]  # the release keys that can install this package
 
 
 def parse_miniyaml(text: str, filename: str = "<text>") -> list[YamlNode]:
@@ -174,30 +176,42 @@ def _unguard(value: str) -> str:
 def read_content_spec(mods_dir: pathlib.Path, mod_id: str) -> list[ContentFile]:
     """Return the files mods_dir/<mod_id> needs in its content folder, sorted by name.
 
-    Raises ContentSpecError if mod.yaml or a listed installer file can't be read,
-    if mod.yaml has no ModContent or one the engine would refuse, or if a
-    destination name is unsafe.
+    Raises ContentSpecError if a mod.yaml or a listed installer file can't be read, if either
+    has no ModContent (or one the engine would refuse), if the content installer mod names no
+    other mod, or if a destination name is unsafe.
     """
-    mod_yaml, mod_content = _mod_content(mods_dir, mod_id)
+    content = _content_mod(mods_dir, mod_id)
+    content_yaml = content.path
 
     prefix = SUPPORT_CONTENT_PREFIX + mod_id + "/"
-    packages = _packages_in(mod_content, mod_yaml)
+    packages = _packages_in(content.mod_content, content_yaml)
     required_by_identifier: dict[str, bool] = {}
+    sources_by_identifier: dict[str, tuple[str, ...]] = {}
     for package in packages:
         if package.identifier is not None:
             required_by_identifier.setdefault(package.identifier, package.required)
+            sources_by_identifier[package.identifier] = package.sources
 
     # TestFiles name the package first; installer ContentPackages only fill the gaps.
     found: dict[str, ContentFile] = {}
     for package in packages:
         for test_file in package.test_files:
             if test_file.startswith(prefix):  # anything else is some other mod's content
-                _add(found, test_file.removeprefix(prefix), package.identifier, package.required, mod_yaml)
+                _add(
+                    found,
+                    test_file.removeprefix(prefix),
+                    package.identifier,
+                    package.required,
+                    content_yaml,
+                    sources=package.sources,
+                )
 
-    for path in _installer_paths(mod_content, mods_dir):
-        for name, package_name in _destinations_in(_read_yaml(path), prefix, None):
+    for path in _installer_paths(content):
+        nodes = _read_yaml(path)
+        for name, package_name in _destinations_in(nodes, prefix, None, path):
             required = required_by_identifier.get(package_name, False) if package_name else False
-            _add(found, name, package_name, required, path)
+            sources = sources_by_identifier.get(package_name, ()) if package_name else ()
+            _add(found, name, package_name, required, path, sources=sources)
 
     return [found[name] for name in sorted(found)]
 
@@ -209,11 +223,11 @@ def read_releases(mods_dir: pathlib.Path, mod_id: str) -> list[Release]:
     Sources reference, IDFiles entry, Offset or Length, a key the engine would merge,
     inherit or remove, or a Copy action whose entries are unsafe or name no source.
     """
-    _, mod_content = _mod_content(mods_dir, mod_id)
+    content = _content_mod(mods_dir, mod_id)
     prefix = SUPPORT_CONTENT_PREFIX + mod_id + "/"
     releases: list[Release] = []
     seen: dict[str, pathlib.Path] = {}
-    for path in _installer_paths(mod_content, mods_dir):
+    for path in _installer_paths(content):
         for node in _read_yaml(path):
             # MiniYaml.Load merges all installer files, so a key repeated anywhere would merge.
             _refuse_merge_key(node, seen, path, "the installer files")
@@ -231,6 +245,17 @@ def read_releases(mods_dir: pathlib.Path, mod_id: str) -> list[Release]:
     return releases
 
 
+def _is_content_package(key: str) -> bool:
+    """Whether an Install child with this key is a ContentPackage, as the engine matches it."""
+    return key == "ContentPackage" or key.startswith("ContentPackage@")
+
+
+def _action_key(key: str) -> str:
+    """An action's key up to its first "@": the suffix InstallFromSourceLogic drops before lookup."""
+    split = key.find("@")
+    return key if split < 0 else key[:split]
+
+
 def _action_nodes(release: YamlNode) -> Iterator[YamlNode]:
     """The action nodes InstallFromSourceLogic runs for this release, in install order."""
     install = _find_node(release.children, "Install")
@@ -238,21 +263,23 @@ def _action_nodes(release: YamlNode) -> Iterator[YamlNode]:
         return
     for group in _ACTION_GROUPS:
         for child in install.children:
-            listed = _find_node(child.children, "Actions") if child.key == group else None
+            # ContentPackage children may carry an @suffix; the other two groups are exact keys.
+            matched = child.key == group or (group == "ContentPackage" and _is_content_package(child.key))
+            listed = _find_node(child.children, "Actions") if matched else None
             if listed is not None:
                 yield from listed.children
 
 
 def _release_actions(release: YamlNode) -> tuple[str, ...]:
     """The action keys InstallFromSourceLogic runs for this release, in install order."""
-    return tuple(node.key for node in _action_nodes(release))
+    return tuple(_action_key(node.key) for node in _action_nodes(release))
 
 
 def _release_copies(release: YamlNode, prefix: str, path: pathlib.Path) -> tuple[CopyEntry, ...]:
     """What this release's Copy actions install under ^SupportDir|Content/<mod>/."""
     copies: dict[str, CopyEntry] = {}
     for node in _action_nodes(release):
-        if node.key != "Copy":
+        if _action_key(node.key) != "Copy":
             continue  # any other action installs nothing this tool can copy
         folder = node.value or ""
         for child in node.children:
@@ -274,29 +301,102 @@ def _release_copies(release: YamlNode, prefix: str, path: pathlib.Path) -> tuple
     return tuple(copies.values())
 
 
-def _mod_content(mods_dir: pathlib.Path, mod_id: str) -> tuple[pathlib.Path, YamlNode]:
-    """The path of mods_dir/<mod_id>/mod.yaml and its ModContent node.
+@dataclass(frozen=True)
+class _ContentMod:
+    """The content-installer mod's definitions, as the engine loads them for a game mod."""
+
+    path: pathlib.Path  # its mod.yaml
+    mod_content: YamlNode
+    aliases: dict[str, pathlib.Path]  # package alias -> mod folder, from `$<mod id>: <alias>`
+    not_mods: frozenset[str]  # aliases of mounted packages that are not mods
+
+
+def _content_mod(mods_dir: pathlib.Path, mod_id: str) -> _ContentMod:
+    """Follow the game mod's ContentInstallerMod to the mod.yaml that holds its ModContent.
 
     The engine's Manifest expands Include nodes and runs MiniYaml.Merge before it reads
-    ModContent. Rather than port that, anything it would change is refused, so what this
+    either file. Rather than port that, anything it would change is refused, so what this
     tool reads is exactly what the engine reads.
     """
-    mod_yaml = mods_dir / mod_id / "mod.yaml"
-    nodes = _read_yaml(mod_yaml)
+    game_yaml = mods_dir / mod_id / "mod.yaml"
+    file_system = _find_node(_read_manifest(game_yaml), "FileSystem")
+    if file_system is None:
+        raise ContentSpecError(f"{game_yaml} has no FileSystem section")
+    if file_system.value != "ContentInstallerFileSystem":
+        raise ContentSpecError(
+            f"{game_yaml} line {file_system.line}: "
+            f"FileSystem is {file_system.value}, not ContentInstallerFileSystem"
+        )
+    _refuse_merges(file_system.children, game_yaml, "FileSystem")
+    installer = _find_node(file_system.children, "ContentInstallerMod")
+    if installer is None or installer.value is None:
+        raise ContentSpecError(
+            f"{game_yaml} line {file_system.line}: FileSystem names no ContentInstallerMod"
+        )
+    if not is_plain_name(installer.value):
+        raise ContentSpecError(
+            f"{game_yaml} line {installer.line}: "
+            f"ContentInstallerMod {installer.value!r} is not a plain mod id"
+        )
+
+    content_yaml = mods_dir / installer.value / "mod.yaml"
+    nodes = _read_manifest(content_yaml)
+    mod_content = _find_node(nodes, "ModContent")
+    if mod_content is None:
+        raise ContentSpecError(f"{content_yaml} has no ModContent section")
+    _refuse_merges(mod_content.children, content_yaml, "ModContent")
+    _check_installs_for(mod_content, mod_id, content_yaml)
+    aliases, not_mods = _mounted_mods(nodes, mods_dir, content_yaml)
+    return _ContentMod(content_yaml, mod_content, aliases, not_mods)
+
+
+def _read_manifest(path: pathlib.Path) -> list[YamlNode]:
+    """A mod.yaml's top-level nodes, refusing what Manifest's Include or Merge would change."""
+    nodes = _read_yaml(path)
     include = _find_node(nodes, "Include")
     if include is not None:
-        raise ContentSpecError(f"{mod_yaml} line {include.line}: 'Include' is not supported by this tool")
-    for node in nodes:
-        # Merge resolves Inherits and removals at the top level too, so any key could touch ModContent.
-        _refuse_inherit_or_removal(node, mod_yaml, "mod.yaml")
-    sections = [node for node in nodes if node.key == "ModContent"]
-    if not sections:
-        raise ContentSpecError(f"{mod_yaml} has no ModContent section")
-    seen: dict[str, pathlib.Path] = {}
-    for section in sections:
-        _refuse_merge_key(section, seen, mod_yaml, "mod.yaml")
-    _refuse_merges(sections[0].children, mod_yaml, "ModContent")
-    return mod_yaml, sections[0]
+        raise ContentSpecError(f"{path} line {include.line}: 'Include' is not supported by this tool")
+    # Merge resolves Inherits, removals and repeated keys at the top level too.
+    _refuse_merges(nodes, path, "mod.yaml")
+    return nodes
+
+
+def _check_installs_for(mod_content: YamlNode, mod_id: str, content_yaml: pathlib.Path) -> None:
+    """Refuse a ModContent whose required Mod field is absent or names another mod."""
+    mod = _find_node(mod_content.children, "Mod")
+    if mod is None or mod.value is None:
+        raise ContentSpecError(f"{content_yaml} line {mod_content.line}: ModContent names no Mod")
+    if mod.value != mod_id:
+        raise ContentSpecError(
+            f"{content_yaml} line {mod.line}: "
+            f"ModContent installs content for mod {mod.value!r}, not {mod_id!r}"
+        )
+
+
+def _mounted_mods(
+    nodes: list[YamlNode], mods_dir: pathlib.Path, content_yaml: pathlib.Path
+) -> tuple[dict[str, pathlib.Path], frozenset[str]]:
+    """The content mod's FileSystem packages as (alias -> mod folder, aliases that aren't mods).
+
+    FileSystem.Mount resolves a leading "$" to that mod's own folder; any other package
+    (`^EngineDir|mods/common-content: content`, say) is outside what this tool can resolve.
+    """
+    aliases: dict[str, pathlib.Path] = {}
+    not_mods: set[str] = set()
+    file_system = _find_node(nodes, "FileSystem")
+    packages = _find_node(file_system.children, "Packages") if file_system is not None else None
+    for child in packages.children if packages is not None else []:
+        if child.value is None:
+            continue  # mounted without an alias, so no Sources reference can name it
+        if not child.key.startswith("$"):
+            not_mods.add(child.value)
+        elif is_plain_name(child.key[1:]):
+            aliases.setdefault(child.value, mods_dir / child.key[1:])
+        else:
+            raise ContentSpecError(
+                f"{content_yaml} line {child.line}: package {child.key!r} is not a plain mod id"
+            )
+    return aliases, frozenset(not_mods)
 
 
 def _refuse_merges(siblings: list[YamlNode], path: pathlib.Path, parent: str) -> None:
@@ -327,7 +427,13 @@ def _refuse_inherit_or_removal(node: YamlNode, path: pathlib.Path, parent: str) 
 
 
 def _add(
-    found: dict[str, ContentFile], name: str, package: str | None, required: bool, source: pathlib.Path
+    found: dict[str, ContentFile],
+    name: str,
+    package: str | None,
+    required: bool,
+    source: pathlib.Path,
+    *,
+    sources: tuple[str, ...],
 ) -> None:
     """Record name unless it is already known, refusing unsafe names and case-only twins."""
     _check_name(name, source)
@@ -337,7 +443,7 @@ def _add(
     if twin is not None:
         # One file on a case-insensitive disk (APFS by default), so one would overwrite the other.
         raise ContentSpecError(f"content file names {twin!r} and {name!r} in {source} differ only in case")
-    found[name] = ContentFile(name=name, package=package, required=required)
+    found[name] = ContentFile(name=name, package=package, required=required, sources=sources)
 
 
 def _read_yaml(path: pathlib.Path) -> list[YamlNode]:
@@ -369,20 +475,20 @@ def _child_value(node: YamlNode, key: str) -> str | None:
     return None
 
 
-def _test_file_names(node: YamlNode | None, source: pathlib.Path) -> tuple[str, ...]:
-    """Split TestFiles like FieldLoader: drop empty parts, then trim; a blank part is an error.
+def _string_list(node: YamlNode | None, source: pathlib.Path) -> tuple[str, ...]:
+    """Split a list field like FieldLoader: drop empty parts, then trim; a blank part is an error.
 
-    FieldLoader would keep a whitespace-only part as "", a file the engine never finds.
+    FieldLoader would keep a whitespace-only part as "", which names nothing the engine finds.
     """
     if node is None or node.value is None:
         return ()
-    names: list[str] = []
+    items: list[str] = []
     for part in (part for part in node.value.split(",") if part):
-        name = part.strip(_DOTNET_WHITESPACE)
-        if not name:
-            raise ContentSpecError(f"{source} line {node.line}: TestFiles has a blank entry")
-        names.append(name)
-    return tuple(names)
+        item = part.strip(_DOTNET_WHITESPACE)
+        if not item:
+            raise ContentSpecError(f"{source} line {node.line}: {node.key} has a blank entry")
+        items.append(item)
+    return tuple(items)
 
 
 def _packages_in(mod_content: YamlNode, mod_yaml: pathlib.Path) -> list[_Package]:
@@ -399,8 +505,9 @@ def _packages_in(mod_content: YamlNode, mod_yaml: pathlib.Path) -> list[_Package
         packages.append(
             _Package(
                 identifier=_child_value(child, "Identifier"),
-                test_files=_test_file_names(_find_node(child.children, "TestFiles"), mod_yaml),
+                test_files=_string_list(_find_node(child.children, "TestFiles"), mod_yaml),
                 required=_parse_required(child, mod_yaml),
+                sources=_string_list(_find_node(child.children, "Sources"), mod_yaml),
             )
         )
     return packages
@@ -417,19 +524,19 @@ def _parse_required(package: YamlNode, mod_yaml: pathlib.Path) -> bool:
     return value.lower() == "true"
 
 
-def _installer_paths(mod_content: YamlNode, mods_dir: pathlib.Path) -> list[pathlib.Path]:
-    """Resolve ModContent/Sources' child keys `<mod>|<path>` against mods_dir."""
-    section = _find_node(mod_content.children, "Sources")
+def _installer_paths(content: _ContentMod) -> list[pathlib.Path]:
+    """Resolve ModContent/Sources' child keys `<alias>|<path>` against the mods the content mod mounts."""
+    section = _find_node(content.mod_content.children, "Sources")
     if section is None:
         return []
     paths: list[pathlib.Path] = []
     # Only child keys count, as in the engine's ModContent.LoadSources; a value lists nothing.
     for child in section.children:
-        mod, separator, path = child.key.partition("|")
+        alias, separator, path = child.key.partition("|")
         relative = pathlib.PurePosixPath(path)
         if (
             not separator
-            or not is_plain_name(mod)
+            or not is_plain_name(alias)
             or not path
             or relative.is_absolute()
             or ".." in relative.parts
@@ -437,25 +544,43 @@ def _installer_paths(mod_content: YamlNode, mods_dir: pathlib.Path) -> list[path
             raise ContentSpecError(
                 f"Source reference {child.key!r} on line {child.line} is not <mod>|<path inside that mod>"
             )
-        resolved = mods_dir / mod / relative
+        if alias in content.not_mods:
+            raise ContentSpecError(
+                f"Source reference {child.key!r} on line {child.line}: {alias!r} is not a mod package"
+            )
+        folder = content.aliases.get(alias)
+        if folder is None:
+            raise ContentSpecError(
+                f"Source reference {child.key!r} on line {child.line}: "
+                f"{alias!r} is not a package the content mod mounts"
+            )
+        resolved = folder / relative
         if not resolved.is_file():
             raise ContentSpecError(f"Installer file {resolved} does not exist")
         paths.append(resolved)
     return paths
 
 
-def _destinations_in(nodes: list[YamlNode], prefix: str, package: str | None) -> list[tuple[str, str | None]]:
+def _destinations_in(
+    nodes: list[YamlNode], prefix: str, package: str | None, source: pathlib.Path
+) -> list[tuple[str, str | None]]:
     """Every node under this prefix as (name, nearest enclosing ContentPackage Name)."""
     found: list[tuple[str, str | None]] = []
     for node in nodes:
         if node.key.startswith(prefix):
             found.append((node.key.removeprefix(prefix), package))
         # A ContentPackage names only its own subtree, never the siblings after it. The engine
-        # matches the exact key (InstallFromSourceLogic), so ContentPackage@x names nothing.
+        # matches "ContentPackage" or anything starting with "ContentPackage@" (InstallFromSourceLogic).
         inner = package
-        if node.key == "ContentPackage":
-            inner = _child_value(node, "Name") or package
-        found.extend(_destinations_in(node.children, prefix, inner))
+        if _is_content_package(node.key):
+            names = [child for child in node.children if child.key == "Name"]
+            if len(names) > 1:
+                # NodeWithKeyOrDefault throws on a repeated key, so the second one stops the load.
+                raise ContentSpecError(
+                    f"{source} line {names[1].line}: 'Name' is defined twice in a ContentPackage"
+                )
+            inner = (names[0].value if names else None) or package
+        found.extend(_destinations_in(node.children, prefix, inner, source))
     return found
 
 

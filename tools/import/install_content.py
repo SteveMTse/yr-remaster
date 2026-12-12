@@ -546,13 +546,18 @@ def _install_run(
             return EXIT_MISMATCH
         print(f"release: {release.key}")
 
-    results = install(
-        spec,
-        source_dir,
-        content_dir,
-        dry_run=dry_run,
-        copies=None if release is None else {entry.destination: entry.source for entry in release.copies},
-    )
+    # A package that does not list this release is one the engine never offers it, so its Copy
+    # entries count for nothing; a destination no spec file names has no sources to check.
+    sources_of = {file.name: file.sources for file in spec}
+    copies: Mapping[str, str] | None = None
+    if release is not None:
+        copies = {
+            entry.destination: entry.source
+            for entry in release.copies
+            if release.key in sources_of.get(entry.destination, ())
+        }
+
+    results = install(spec, source_dir, content_dir, dry_run=dry_run, copies=copies)
     _report(results)
     if any(result.status == "missing" for result in results):
         print(
