@@ -513,3 +513,27 @@ def test_warnings_say_when_context_was_cut_to_fit() -> None:
         "Some context was truncated to fit the budget."
     ]
     assert delegate._warnings("x = 1", completion, 1, [{"truncated": False}]) == []
+
+
+def test_resolve_model_refuses_when_nothing_is_loaded(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sending a task to no model at all must fail before it is sent."""
+    monkeypatch.delenv("LMSTUDIO_MODEL", raising=False)
+    monkeypatch.setattr(delegate, "list_models", lambda: [])
+    with pytest.raises(delegate.DelegationError, match="LM Studio lists none"):
+        delegate._resolve_model(None)
+
+
+def test_build_context_reads_a_relative_path_from_the_repository() -> None:
+    """A task names its context from the repository's root, wherever it was started."""
+    text, manifest = delegate.build_context(["tools/llm/delegate.py"], 20)
+    assert manifest == [{"path": "tools/llm/delegate.py", "chars": 20, "truncated": True}]
+    assert "===== FILE: tools/llm/delegate.py (TRUNCATED) =====" in text
+
+
+def test_display_path_is_relative_inside_the_repository_only(tmp_path: pathlib.Path) -> None:
+    """Paths inside the repository stay short; others stay whole, not mangled."""
+    assert (
+        delegate._display_path(delegate.REPO_ROOT / "tools" / "llm" / "delegate.py")
+        == "tools/llm/delegate.py"
+    )
+    assert delegate._display_path(tmp_path / "notes.md") == (tmp_path / "notes.md").as_posix()
