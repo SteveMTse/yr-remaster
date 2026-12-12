@@ -15,6 +15,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenRA.Mods.YR", "OpenRA.Mo
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenRA.Mods.YR.Tests", "OpenRA.Mods.YR.Tests\OpenRA.Mods.YR.Tests.csproj", "{622E3C13-28EE-4475-AA0F-1F9DFBC36986}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenRA.Platforms.Metal", "OpenRA.Platforms.Metal\OpenRA.Platforms.Metal.csproj", "{63425BB2-3DAE-4FAB-A458-45115D620FF1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -58,6 +60,12 @@ Global
 		{622E3C13-28EE-4475-AA0F-1F9DFBC36986}.Release|Any CPU.Build.0 = Release|Any CPU
 		{622E3C13-28EE-4475-AA0F-1F9DFBC36986}.Release-x86|Any CPU.ActiveCfg = Debug|Any CPU
 		{622E3C13-28EE-4475-AA0F-1F9DFBC36986}.Release-x86|Any CPU.Build.0 = Debug|Any CPU
+		{63425BB2-3DAE-4FAB-A458-45115D620FF1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{63425BB2-3DAE-4FAB-A458-45115D620FF1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{63425BB2-3DAE-4FAB-A458-45115D620FF1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{63425BB2-3DAE-4FAB-A458-45115D620FF1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{63425BB2-3DAE-4FAB-A458-45115D620FF1}.Release-x86|Any CPU.ActiveCfg = Release|Any CPU
+		{63425BB2-3DAE-4FAB-A458-45115D620FF1}.Release-x86|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
