@@ -97,15 +97,15 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			var weapons = Merged(
 				"^Bullet:\n\tReloadDelay: 10\n" +
-				"M60:\n\tInherits: ^Bullet\n\tRange: 5c0\n\tWarhead@1Dam: SpreadDamage\n\t\tDamage: 25\n\t\tVersus:\n\t\t\tHeavy: 10\n");
+				"TRIFLE:\n\tInherits: ^Bullet\n\tRange: 5c0\n\tWarhead@1Dam: SpreadDamage\n\t\tDamage: 25\n\t\tVersus:\n\t\t\tHeavy: 10\n");
 
 			var root = Write(new List<MiniYamlNode>(), weapons);
 
 			Assert.That(root.GetProperty("actors").EnumerateObject(), Is.Empty);
 			var weaponNodes = root.GetProperty("weapons");
-			Assert.That(Value(weaponNodes, "M60", "ReloadDelay"), Is.EqualTo("10"));
-			Assert.That(Value(weaponNodes, "M60", "Warhead@1Dam"), Is.EqualTo("SpreadDamage"));
-			Assert.That(Value(weaponNodes, "M60", "Warhead@1Dam", "Versus", "Heavy"), Is.EqualTo("10"));
+			Assert.That(Value(weaponNodes, "TRIFLE", "ReloadDelay"), Is.EqualTo("10"));
+			Assert.That(Value(weaponNodes, "TRIFLE", "Warhead@1Dam"), Is.EqualTo("SpreadDamage"));
+			Assert.That(Value(weaponNodes, "TRIFLE", "Warhead@1Dam", "Versus", "Heavy"), Is.EqualTo("10"));
 		}
 
 		[Test]
