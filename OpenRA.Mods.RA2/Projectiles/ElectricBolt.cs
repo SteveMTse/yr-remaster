@@ -143,8 +143,31 @@ namespace OpenRA.Mods.RA2.Projectiles
 			if (ticks == 0)
 				args.Weapon.Impact(Target.FromPos(target), new WarheadArgs(args));
 
+			// Once a tick, not once a frame drawn: the bolt then looks the same at any frame rate and stays still while
+			// the game is paused, so a replay draws the same frames every time it is played.
+			if (info.Distortion != 0)
+				Distort();
+
 			if (++ticks >= info.Duration)
 				world.AddFrameEndTask(w => w.Remove(this));
+		}
+
+		void Distort()
+		{
+			foreach (var zap in zaps)
+			{
+				var offsets = zap.Offsets;
+				for (var i = 1; i < offsets.Length - 1; i++)
+				{
+					var angle = WAngle.FromDegrees(random.Next(360));
+					var distortion = random.Next(info.Distortion);
+
+					var offset = distortion * angle.Cos() * leftVector / (1024 * 1024)
+						+ distortion * angle.Sin() * upVector / (1024 * 1024);
+
+					offsets[i] += offset;
+				}
+			}
 		}
 
 		public IEnumerable<IRenderable> Render(WorldRenderer wr)
@@ -154,24 +177,8 @@ namespace OpenRA.Mods.RA2.Projectiles
 				yield break;
 
 			if (ticks < info.Duration)
-			{
 				foreach (var zap in zaps)
-				{
-					var offsets = zap.Offsets;
-					for (var i = 1; i < offsets.Length - 1; i++)
-					{
-						var angle = WAngle.FromDegrees(random.Next(360));
-						var distortion = random.Next(info.Distortion);
-
-						var offset = distortion * angle.Cos() * leftVector / (1024 * 1024)
-							+ distortion * angle.Sin() * upVector / (1024 * 1024);
-
-						offsets[i] += offset;
-					}
-
-					yield return new ElectricBoltRenderable(offsets, info.ZOffset, info.Width, zap.Color);
-				}
-			}
+					yield return new ElectricBoltRenderable(zap.Offsets, info.ZOffset, info.Width, zap.Color);
 		}
 	}
 }

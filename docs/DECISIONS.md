@@ -276,3 +276,14 @@ Rejected:
 
 Consequences: about 30 changed lines to rebase when `ENGINE_VERSION` moves. The patch
 could go upstream as is (posting it needs Wenbo's permission).
+
+## D-023 — Distort the Electric Bolt once per tick (2026-12-12, M2b)
+Context: upstream ra2's `ElectricBolt` projectile (Tesla Coil, Tesla Trooper) moved its
+zigzag by a random step in `Render`, once per frame drawn, and kept every step. So the
+bolt wandered further at higher frame rates, kept moving while the game was paused, and
+no two playbacks of a replay drew it alike. Decision: the same step moves to `Tick`,
+once per game tick, and `Render` only draws. Rejected: leaving upstream's code alone and
+keeping bolts out of the captured frames, which is fragile and leaves the bolt's drawing
+untested. Consequences: a bolt looks the same at any frame rate and stays still while
+paused. Above 25 frames per second it is calmer than before, as it is at the original
+game's speed. A small change to `OpenRA.Mods.RA2` worth offering upstream.
