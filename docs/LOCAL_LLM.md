@@ -34,12 +34,11 @@ one-line reason.
   `LMSTUDIO_MODEL` in `.claude/settings.local.json`; confirm it with
   `python3 tools/llm/delegate.py --list-models`. Load it with
   `lms load <id> -c 131072 --parallel 1` (D-010: the 1M-token default ran the GPU
-  out of memory), use temperature 0.2 for code, and `--max-tokens 16384` for whole
-  files.
+  out of memory), and use temperature 0.2 for code.
 - It is a **reasoning model**: it thinks before answering, and the thinking counts
-  against `--max-tokens`. A 175-line script cost about 13k completion tokens in
-  round 1 (170 s) but only 2k in a focused revision round (29 s). Never go below
-  16384 for a whole file, or the answer gets cut off.
+  against the token limit. A 175-line script cost about 13k completion tokens in
+  round 1 (170 s) but only 2k in a focused revision round (29 s). A task's limit is
+  the room its prompt leaves in the window (see "The three machines").
 - Memory: the model, builds and the game share 64 GB. If memory pressure shows up
   during long play-tests, unload the model (`lms unload --all`) for the play-test
   and reload it afterwards.
@@ -49,20 +48,30 @@ one-line reason.
 
 ## The three machines
 
-Three Macs serve models, one request at a time each, so up to three tasks draft in
-parallel. Point `delegate.py` at one with `LMSTUDIO_BASE_URL` and `--model`:
+Three Macs serve models. Each loaded model answers one request at a time, and the two
+MacBooks each serve two, so up to five tasks draft in parallel. Point `delegate.py` at one
+with `LMSTUDIO_BASE_URL` and `--model`:
 
 | Machine | Server | Model | Context | Use it for |
 |---|---|---|---|---|
 | MacBook Pro (this one) | `http://localhost:1234` | `qwen4-35b-a3b-uncensored` | 131072 | whole files, revisions with the draft in context |
+| | | `qwen/qwen4-35b-a3b` | 8192 | small, fully specified tasks |
 | Mac mini | `http://wenbo-mac-mini-2024.local:1234` | `google/gemma-4-26b-a4b-qat` | 8192 | small, fully specified tasks |
-| MacBook Pro (2) | `http://MacBook-Pro-2.local:12345` | `qwen/qwen4-35b-a3b` | 8192 | small, fully specified tasks |
+| MacBook Pro (2) | `http://MacBook-Pro-2.local:12345` | `qwen4-35b-a3b-uncensored` | 131072 | whole files, revisions with the draft in context |
+| | | `qwen/qwen4-35b-a3b` | 8192 | small, fully specified tasks |
 
-Use the `.local` names, which survive the router handing out new addresses. Run the
-8K models with `--reasoning-effort none`: prompt and answer share the 8192 tokens, so
-keep a task under about 6,000 characters and `--max-tokens` near 5,000. Wenbo sets
-the loaded context in LM Studio; don't load, unload or reconfigure models on the
-other Macs yourself.
+Use the `.local` names, which survive the router handing out new addresses. Every task
+runs at the highest effort with no limit short of the window, as Wenbo asked:
+`--reasoning-effort high --timeout 3600`, and `--max-tokens` set to the room the prompt
+leaves in the loaded window (the window less delegate.py's prompt estimate: about 6,500
+on an 8K slot, 127,000 on a 131K one). Don't pass `-1`: LM Studio's MLX backend doesn't
+stop a reply at the window, and one that ran on for 19 minutes past Gemma's 8K crashed
+the Mac mini's GPU. An 8K model's reasoning shares its 8192 tokens with the prompt and
+the answer, so give the 8K slots only a short spec and one small file or function; if
+an answer is cut off, split the task or move it to a 131K slot, never turn the
+reasoning down. Keep this MacBook's models idle while the game is measured: their
+work shares its GPU. Wenbo sets the loaded context in LM Studio; don't load, unload or
+reconfigure models on the other Macs yourself.
 
 ## Power cuts
 
@@ -95,7 +104,8 @@ Mac mini restarts without its model, and the network drops for a few minutes.
 python3 tools/llm/delegate.py \
   --task-file .delegation/tasks/0042-gattling-spinup.md \
   --context OpenRA.Mods.YR/Traits/SpinUpWeapon.cs docs/design/gattling.md \
-  --out .delegation/out/0042-gattling-spinup.cs --max-tokens 16384
+  --out .delegation/out/0042-gattling-spinup.cs \
+  --reasoning-effort high --max-tokens 120000 --timeout 3600
 ```
 
 The answer goes to `.delegation/out/`, the full prompt and response to
@@ -194,6 +204,30 @@ from a local model than whole directories.
     parameter and return types, even when an earlier task had it.
   - Near the token limit they repeat themselves (the same test name five times) and
     invent behaviour. Keep their tasks to a dozen short tests or about 200 lines.
+- **Later M2b tasks** (0065–0079: GPU tests, the benchmark runner, docs):
+  - Task 0065 (Swift GPU blend tests, 131K model): its test design and arithmetic were
+    right, and all ten blend modes passed once it compiled, but it half-remembered Metal's
+    Swift API: an Objective-C factory method that Swift replaces with `init()`,
+    `setPipelineState` for `setRenderPipelineState`, an optional encoder used unwrapped,
+    `getBytes` without its `mipmapLevel:` argument, `guard let` on a call that throws.
+    **Spec rule:** build its Swift before reading it closely, and give it a compiling
+    example of each Apple API it must call.
+  - Task 0075 (gemma, tests of the benchmark runner): asked to test a module's functions,
+    it replaced those very functions with lambdas and asserted what the lambdas returned,
+    so no test could fail; it also used `pytest.Never()`, which does not exist, and `time`
+    without importing it. The tests were rewritten. **Spec rule:** name which functions are
+    under test and must never be faked, and give the fake for every dependency.
+  - Task 0079 (8K Qwen, tests): it defined again a helper the spec said the file already
+    had, with a CSV header that would have failed every test. **Spec rule:** say "do not
+    define X; the file has it", and look for duplicate definitions in review (ruff reports
+    them as F811).
+  - Task 0070: the spec asked for four dashes in one place and five in another, and the
+    model filled the test with comments arguing with itself. **Spec rule:** read the spec
+    once more for contradictions before sending it, and give each expected value once.
+  - Task 0074 (131K model, the design note brought up to date): it followed the spec's
+    facts over the old note, a mistake in the facts included, and named the conflict after
+    its answer because the spec asked for doubts. **Spec rule:** ask for a list of anything
+    it doubted after the code block, and read it.
 - Record new patterns here when you see them, so future specs get better.
 
 ## Reporting
