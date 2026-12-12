@@ -52,24 +52,19 @@ fragment float4 test_textured_fragment(TestVaryings input [[stage_in]], texture2
 	/// The folder a context opens.
 	let folder: URL
 
-	/// Copies the engine's shaders next to a generated `test.metal`.
-	init() throws {
+	/// Copies the engine's shaders next to a generated `test.metal`, and `extraSource` into `extra.metal` when given.
+	/// The files are compiled as one source, `extra.metal` before `test.metal`, so it declares its own types.
+	init(extraSource: String? = nil) throws {
 		folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 		try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
-		// The engine's shaders live in the repository beside the sources that use them.
-		let repositoryShaders = URL(fileURLWithPath: #filePath)
-			.deletingLastPathComponent()
-			.deletingLastPathComponent()
-			.deletingLastPathComponent()
-			.appendingPathComponent("Shaders", isDirectory: true)
+		let shaders = URL(fileURLWithPath: repositoryShaders, isDirectory: true)
 		for name in ["common.metal", "clear.metal"] {
-			try FileManager.default.copyItem(
-				at: repositoryShaders.appendingPathComponent(name),
-				to: folder.appendingPathComponent(name))
+			try FileManager.default.copyItem(at: shaders.appendingPathComponent(name), to: folder.appendingPathComponent(name))
 		}
 
 		try TestShaders.source.write(to: folder.appendingPathComponent("test.metal"), atomically: true, encoding: .utf8)
+		try extraSource?.write(to: folder.appendingPathComponent("extra.metal"), atomically: true, encoding: .utf8)
 	}
 
 	/// Leaves nothing of the run behind.
