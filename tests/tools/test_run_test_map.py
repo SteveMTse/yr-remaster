@@ -967,3 +967,42 @@ def test_main_counts_the_runs(
     assert code == expected_code
     assert calls == ["prepare", "run 1", "prepare", "run 2"]
     assert expected_line in capsys.readouterr().out
+
+
+# --- dotnet_on_path and game_is_running ---------------------------------------------
+
+
+def test_dotnet_on_path_follows_which(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The launcher finds dotnet through PATH, so the runner checks the same way before starting a game."""
+    monkeypatch.setattr(shutil, "which", lambda _: "/usr/local/bin/dotnet")
+    assert rt.dotnet_on_path() is True
+
+    monkeypatch.setattr(shutil, "which", lambda _: None)
+    assert rt.dotnet_on_path() is False
+
+
+def test_game_is_running_asks_pgrep_for_the_game(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A game the player already has open is theirs: the runner must neither play beside nor stop it."""
+    codes: list[int] = [0]
+    calls: list[list[str]] = []
+
+    def pgrep(command: list[str], **_: object) -> subprocess.CompletedProcess[bytes]:
+        calls.append(command)
+        return subprocess.CompletedProcess(command, codes[0])
+
+    monkeypatch.setattr(shutil, "which", lambda _: "/usr/bin/pgrep")
+    monkeypatch.setattr(subprocess, "run", pgrep)
+
+    codes[0] = 0
+    assert rt.game_is_running() is True
+    codes[0] = 1
+    assert rt.game_is_running() is False
+
+    assert calls == [["/usr/bin/pgrep", "-f", rt.RUNNING_GAME_PATTERN]] * 2
+
+
+def test_game_is_running_needs_pgrep(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prevents the runner from guessing if a game is running when pgrep is unavailable."""
+    monkeypatch.setattr(shutil, "which", lambda _: None)
+    with pytest.raises(RuntimeError, match="needs pgrep"):
+        rt.game_is_running()
