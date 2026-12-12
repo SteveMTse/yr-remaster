@@ -160,6 +160,7 @@ def test_the_committed_mapping_loads() -> None:
     assert MAPPING.actor_lists == ("InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes")
     assert MAPPING.damage_warheads == ("SpreadDamage", "TargetDamage")
     assert r.Row("Strength", "HP", "integer", "Health") in MAPPING.actor_rows
+    assert r.Row("Speed", "Speed", "speed", "Aircraft", ("AircraftTypes",)) in MAPPING.actor_rows
     assert MAPPING.weapon_rows[0] == r.Row("ROF", "ReloadDelay", "frames")
     assert MAPPING.damage_warhead_rows == (r.Row("Damage", "Damage", "integer"),)
 
@@ -193,6 +194,22 @@ _LISTS = 'actor_lists = ["InfantryTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
         (
             _LISTS + "[[damage_warhead]]\n" + 'ini = "A"\nfield = 3\nconversion = "integer"\n',
             "damage_warhead row 1",
+        ),
+        (_LISTS + '[[actor]]\nini = "A"\nfield = "B"\ntrait = "T"\n', r"actor row 1: missing conversion$"),
+        (_LISTS + "[[actor]]\n" + _GOOD_ROW + 'trait = "T"\nwhy = "x"\n', r"actor row 1: unknown why$"),
+        (
+            _LISTS + "[[weapon]]\n" + _GOOD_ROW + 'lists = ["InfantryTypes"]\n',
+            r"weapon row 1: unknown lists$",
+        ),
+        (_LISTS + "[[actor]]\n" + _GOOD_ROW + 'trait = "T"\nlists = []\n', "lists must be a non-empty list"),
+        (_LISTS + "[[actor]]\n" + _GOOD_ROW + 'trait = "T"\nlists = "InfantryTypes"\n', "lists must be"),
+        (
+            _LISTS + "[[actor]]\n" + _GOOD_ROW + 'trait = "T"\nlists = ["InfantryTypes", " "]\n',
+            "lists must be",
+        ),
+        (
+            _LISTS + "[[actor]]\n" + _GOOD_ROW + 'trait = "T"\nlists = ["VehicleTypes"]\n',
+            r"^mapping: actor row 1: list 'VehicleTypes' is not in actor_lists$",
         ),
     ],
 )
@@ -438,8 +455,9 @@ def test_main_writes_both_files(tmp_path: pathlib.Path, capsys: pytest.CaptureFi
     assert out[0] == "3 actors and 3 weapons: 28 values, 20 differ from the hand-written rules"
     assert out[1] == f"wrote {rules_out} and {weapons_out}"
     assert "kept hand-written: [TPET] Speed=x: not an integer: 'x'" in out
-    assert out[-2:] == [
+    assert out[-3:] == [
         "2 INI types have no actor in the mod yet",
+        "1 INI weapons have no weapon in the mod yet",
         "1 weapons have no single damage warhead; their damage stays hand-written",
     ]
 
@@ -523,3 +541,21 @@ def test_main_runs_the_engine_for_the_index(
     assert code == 0
     assert calls == [{"root": str(r.REPO_ROOT), "mod": "m", "dotnet": "dn"}]
     assert capsys.readouterr().out.startswith("3 actors and 3 weapons: ")
+
+
+def test_rows_limited_to_lists_skip_types_from_other_lists() -> None:
+    rules = "[InfantryTypes]\n1=THOPPER\n[AircraftTypes]\n1=TPLANE\n[THOPPER]\nSpeed=4\n[TPLANE]\nSpeed=9\n"
+    index = _index(
+        actors={
+            "thopper": _node(Aircraft=_node(Speed=_node("140"))),
+            "tplane": _node(Aircraft=_node(Speed=_node("100"))),
+        }
+    )
+    actor_tree, _, summary = _import(rules, index)
+    assert actor_tree == {"tplane": {"Aircraft": {"Speed": "135"}}}
+    assert summary.actors == 2
+
+
+def test_weapons_without_a_mod_weapon_are_counted() -> None:
+    _, _, summary = _import()
+    assert summary.unmatched_weapons == 1, "[Health] has a Warhead but the mod has no such weapon"
