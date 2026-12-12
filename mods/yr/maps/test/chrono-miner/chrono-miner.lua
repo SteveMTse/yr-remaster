@@ -2,8 +2,9 @@
    Regression test for the Chrono Miner (OpenRA.Mods.RA2 ChronoResourceDelivery).
 
    It plays itself. Run
-     ./launch-game.sh Game.Mod=yr Launch.Map=chrono-miner Graphics.VSync=False
-   and read the "TEST chrono-miner" lines in the lua log. Four cases:
+     tools/testmaps/run_test_map.py chrono-miner
+   which starts the game on this map and prints the "TEST chrono-miner" lines of the
+   lua log. Four cases:
      trip       a full miner jumps to its refinery's dock instead of driving there;
      destroyed  the refinery is destroyed while a full miner is on its way to it;
      captured   the refinery changes owner while a full miner is on its way to it;
@@ -35,7 +36,6 @@ LossDistance = 5
 -- A miner this far from the dock has left to harvest.
 FarDistance = 7
 
-Results = { }
 Watched = { }
 Refineries = { }
 DockOffset = nil
@@ -43,27 +43,6 @@ DockOffset = nil
 Distance = function(a, b)
 	local d = a - b
 	return math.max(math.abs(d.X), math.abs(d.Y))
-end
-
-Report = function(name, passed, detail)
-	if Results[name] ~= nil then
-		return
-	end
-
-	Results[name] = passed
-	local verdict = "FAIL"
-	if passed then
-		verdict = "PASS"
-	end
-
-	print("TEST chrono-miner " .. name .. ": " .. verdict .. " (" .. detail .. ")")
-	if Results.trip ~= nil and Results.destroyed ~= nil and Results.captured ~= nil and Results.sold ~= nil then
-		print("TEST chrono-miner done")
-	end
-end
-
-Look = function(cell)
-	Camera.Position = Map.CenterOfCell(cell)
 end
 
 -- True when the miner landed on the dock of a refinery it may still use.
@@ -91,9 +70,9 @@ WatchLoss = function(name, miner, refinery, lose, done)
 	local lost = false
 
 	local finish = function(passed, detail)
-		if Results[name] == nil then
+		if not TestMap.HasResult(name) then
 			Watched[miner] = nil
-			Report(name, passed, detail)
+			TestMap.Report(name, passed, detail)
 			done()
 		end
 	end
@@ -129,7 +108,7 @@ WatchLoss = function(name, miner, refinery, lose, done)
 end
 
 StartTrip = function()
-	Look(ViewA)
+	TestMap.Look(ViewA)
 	local refinery = CreateRefinery(RefinerySpotA)
 	local miner = Actor.Create("cmin", true, { Owner = Tester, Location = FieldA })
 
@@ -139,12 +118,12 @@ StartTrip = function()
 		jumped = function(from, to)
 			Watched[miner] = nil
 			if Distance(to, refinery.Location) > 4 then
-				Report("trip", false, "jumped away from its refinery")
+				TestMap.Report("trip", false, "jumped away from its refinery")
 				return
 			end
 
 			DockOffset = to - refinery.Location
-			Report("trip", true, "jumped " .. Distance(from, to) .. " cells to its refinery's dock")
+			TestMap.Report("trip", true, "jumped " .. Distance(from, to) .. " cells to its refinery's dock")
 
 			StartDestroyed(miner, refinery)
 		end
@@ -152,18 +131,18 @@ StartTrip = function()
 
 	miner.FindResources()
 	Trigger.AfterDelay(DateTime.Minutes(3), function()
-		if Results.trip == nil then
-			Report("trip", false, "never jumped")
-			Report("destroyed", false, "not run")
-			Report("captured", false, "not run")
-			Report("sold", false, "not run")
+		if not TestMap.HasResult("trip") then
+			TestMap.Report("trip", false, "never jumped")
+			TestMap.Report("destroyed", false, "not run")
+			TestMap.Report("captured", false, "not run")
+			TestMap.Report("sold", false, "not run")
 		end
 	end)
 end
 
 -- Refinery A stays usable while refinery B is destroyed under miner B.
 StartDestroyed = function(minerA, refineryA)
-	Look(ViewB)
+	TestMap.Look(ViewB)
 	local refineryB = CreateRefinery(RefinerySpotB)
 	local minerB = Actor.Create("cmin", true, { Owner = Tester, Location = FieldB })
 	WatchLoss("destroyed", minerB, refineryB, function(lost) lost.Kill() end, function()
@@ -176,7 +155,7 @@ end
 -- A new refinery on B's spot stays usable while refinery A is captured under miner A.
 -- The sold case follows.
 StartCaptured = function(minerA, refineryA)
-	Look(ViewA)
+	TestMap.Look(ViewA)
 	local refineryB2 = CreateRefinery(RefinerySpotB)
 	WatchLoss("captured", minerA, refineryA, function(lost) lost.Owner = Enemy end, function()
 		StartSold(minerA, refineryA, refineryB2)
@@ -185,7 +164,7 @@ end
 
 -- A new refinery on A's spot stays usable while refinery B2 is sold under the miner.
 StartSold = function(miner, capturedRefinery, refinery)
-	Look(ViewB)
+	TestMap.Look(ViewB)
 	capturedRefinery.Destroy()
 	Trigger.AfterDelay(DateTime.Seconds(1), function()
 		CreateRefinery(RefinerySpotA)
@@ -194,7 +173,7 @@ StartSold = function(miner, capturedRefinery, refinery)
 end
 
 WorldLoaded = function()
-	print("TEST chrono-miner started")
+	TestMap.Start("chrono-miner", { "trip", "destroyed", "captured", "sold" })
 	StartTrip()
 end
 

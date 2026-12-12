@@ -1,18 +1,8 @@
 World:
-	-SpawnStartingUnits:
-	-MapStartingLocations:
 	LuaScript:
-		Scripts: chrono-miner.lua
+		Scripts: yr|scripts/test-map.lua, chrono-miner.lua
 	MissionData:
 		Briefing: Regression test for the Chrono Miner. Runs by itself and writes its results to lua.log.
-
-Player:
-	-ConquestVictoryConditions:
-	Shroud:
-		FogCheckboxEnabled: False
-		FogCheckboxLocked: True
-		ExploredMapCheckboxEnabled: True
-		ExploredMapCheckboxLocked: True
 
 garefn:
 	-FreeActor:
