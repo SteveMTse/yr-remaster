@@ -208,3 +208,49 @@ repeated key). Consequences: a three-line diff against upstream, worth offering
 upstream (that needs Wenbo's permission to post). Upstream's commando sequences
 repeat four keys too; we don't override sequences yet, so they stay as they are
 for now.
+
+## D-019 — Share the SDL2 window between graphics APIs through an engine patch (2026-12-12, M2b)
+Context: the Metal renderer needs the engine's SDL2 window, input, cursors and
+clipboard, but `Sdl2PlatformWindow` is internal and creates an OpenGL context itself.
+Decision: `engine-patches/0001-sdl2-window-graphics-api.patch` moves the OpenGL parts
+(profile probing, window flag, attributes, drawable size, a macOS hint, context
+creation) unchanged behind a public `ISdl2GraphicsApi`, and adds
+`DefaultPlatform.CreateSdl2Window`; the Default platform behaves as before.
+`fetch-engine.sh` applies `engine-patches/` after extracting the engine and records
+the set in `engine/PATCHES`, so a changed set fetches the engine again. Rejected:
+- copying the window, input and cursor classes (about 900 lines) into our assembly:
+  duplication, and every upstream input fix would need porting;
+- reflection over the internal class: breaks silently on engine updates;
+- a Metal view over the GL window: SDL refuses Metal views on windows created
+  without `SDL_WINDOW_METAL`, and a GL context would still run.
+
+Consequences: about 250 changed lines, most of them moved, to rebase whenever
+`ENGINE_VERSION` moves. The patch could go upstream as is (posting it needs Wenbo's
+permission). With Metal the window reports no GL profiles, so the display settings
+grey out the profile choice.
+
+## D-020 — Compile the Metal shaders from source when the game starts (2026-12-12, M2b)
+Context: PLAN.md M2b asks for the shaders compiled into a `.metallib` at build time.
+Compiling `.metal` files ahead of time needs Apple's Metal Toolchain, a separate
+download of several hundred MB that this Mac doesn't have. The OS compiles Metal
+source at run time without it. Decision: ship the `.metal` sources next to
+`libyrmetal.dylib` and compile them with `makeLibrary(source:options:)` when the
+renderer starts, with fast math off for GL-like precision. `swift test` compiles
+every shader and checks its reflection, so a broken shader fails the tests, not the
+game. Measured on the M5 Max: 0.6 s the first time, then 0 ms from the system's shader
+cache on later launches. Rejected: asking for the toolchain download now, which
+would save that 0.6 s once per shader change. Consequences: the build needs nothing
+beyond the Command Line Tools. M12 revisits this for the iOS app's launch time.
+
+## D-021 — Pace frames through the Metal layer, not a display link (2026-12-12, M2b)
+Context: D-013 planned CADisplayLink pacing. A display link drives rendering from its
+callback, but on the Mac OpenRA's `Game.Loop` owns frame timing on the main thread,
+so a display link would mean changing the engine's loop. Decision: on macOS the
+drawable queue paces frames, as GL's buffer swap did. `CAMetalLayer.nextDrawable()`
+waits while all three drawables are queued, so the game runs at the display's rate,
+120 Hz on ProMotion. A hidden window presents nothing and sleeps one refresh, and a
+frame cap uses `present(afterMinimumDuration:)` so capped frames are evenly spaced.
+Rejected: a `CAMetalDisplayLink` that drives `Game.Loop` (an engine change for no
+gain we could measure on the Mac). Consequences: D-013's display link moves to M12,
+where SDL already runs the iOS loop from one. Presentation stays in one Swift type,
+so that change stays local.
