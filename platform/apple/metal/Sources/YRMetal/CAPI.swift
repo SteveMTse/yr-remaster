@@ -27,10 +27,6 @@ import Metal
 	Handle.object(context, as: Context.self)?.setVSync(enabled)
 }
 
-@c @implementation public func yrm_context_set_frame_interval(_ context: OpaquePointer?, _ seconds: Double) {
-	Handle.object(context, as: Context.self)?.setFrameInterval(seconds)
-}
-
 @c @implementation public func yrm_context_device_name(_ context: OpaquePointer?, _ buffer: UnsafeMutablePointer<CChar>?,
 	_ capacity: Int32) -> Int32 {
 	guard let context = Handle.object(context, as: Context.self) else {

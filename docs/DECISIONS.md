@@ -376,3 +376,18 @@ signature against its declaration in the header. Both sides of the boundary are 
 held to one declaration: Swift by the compiler, C# by its tests. D-014 stands otherwise.
 Rejected: `@_cdecl` with a test comparing the exported symbols with the header, which
 finds a missing function but not a wrong parameter.
+
+## D-029 — Leave a capped frame rate to the engine's loop (2026-12-12, M2b)
+Context: the Metal design planned to present each frame with
+`present(afterMinimumDuration: 1 / MaxFramerate)` when `CapFramerate` is on, so that a
+60 fps cap shows evenly on a 120 Hz panel. The native side was written, but nothing on
+the C# side ever set the interval. A minimum duration is rounded up to whole refreshes
+on a display with a fixed rate, so a cap that doesn't divide the rate would run below
+the cap: a 50 fps cap on a 60 Hz screen would show 30 fps. Only variable-refresh panels
+avoid that, and the engine's `Game.Loop` already holds both renderers to the cap by
+sleeping between frames. Decision: frames are presented as soon as they are drawn, and
+the unused interval (`yrm_context_set_frame_interval` and what it set) is removed. A
+hidden window still sleeps out one refresh per frame while VSync is on. Rejected: wiring
+the interval for every display, for the reason above; telling variable-refresh displays
+apart, which belongs with the display-link pacing that D-021 leaves to M12.
+Consequences: a capped frame rate looks as it does with OpenGL.

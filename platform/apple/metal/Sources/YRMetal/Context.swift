@@ -158,11 +158,6 @@ final class Context {
 		presenter?.vsync = enabled
 	}
 
-	/// The shortest time a frame stays on screen; 0 (or anything not a positive number) for none.
-	func setFrameInterval(_ seconds: Double) {
-		presenter?.frameInterval = seconds > 0 && seconds.isFinite ? seconds : 0
-	}
-
 	func statistics() -> yrm_stats {
 		var statistics = stats
 		statistics.ring_bytes = ring.uploadedBytes
@@ -481,8 +476,8 @@ final class Context {
 		flushPendingClear()
 		endPass(keepingDepth: true)
 		let shown = drawable
-		if let shown, let presenter, let buffer = encodingCommandBuffer() {
-			presenter.present(shown, with: buffer)
+		if let shown, let buffer = encodingCommandBuffer() {
+			buffer.present(shown)
 		}
 
 		drawable = nil

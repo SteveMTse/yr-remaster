@@ -96,9 +96,6 @@ namespace OpenRA.Platforms.Metal
 		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_context_set_vsync")]
 		public static extern void ContextSetVSync(IntPtr context, [MarshalAs(UnmanagedType.U1)] bool enabled);
 
-		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_context_set_frame_interval")]
-		public static extern void ContextSetFrameInterval(IntPtr context, double seconds);
-
 		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_context_device_name")]
 		public static extern int ContextDeviceName(IntPtr context, [Out] byte[] buffer, int capacity);
 

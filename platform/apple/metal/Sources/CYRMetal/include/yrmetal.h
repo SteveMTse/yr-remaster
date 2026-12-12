@@ -133,7 +133,6 @@ typedef struct yrm_stats
 yrm_context *yrm_context_create(void *view, const char *shader_directory, char *error, int32_t error_capacity);
 void yrm_context_destroy(yrm_context *context);
 void yrm_context_set_vsync(yrm_context *context, bool enabled);
-void yrm_context_set_frame_interval(yrm_context *context, double seconds);   // 0: none
 int32_t yrm_context_device_name(yrm_context *context, char *buffer, int32_t capacity);
 void yrm_context_stats(yrm_context *context, yrm_stats *stats);
 // Copies the oldest unread report into `buffer` and returns its length; 0 when there is none.

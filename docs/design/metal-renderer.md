@@ -386,9 +386,9 @@ refresh.
   since the last frame. So a hidden game neither blocks in `nextDrawable` (which waits
   up to a second there) nor spins at full speed. Offscreen passes still run, so
   screenshots and the simulation are unaffected.
-- **Even pacing when capped.** With `CapFramerate`, the drawable is presented with
-  `present(afterMinimumDuration: 1 / MaxFramerate)`. A 60 fps cap then shows evenly
-  on a 120 Hz panel instead of alternating 1 and 2 refreshes.
+- **Capped frame rates.** With `CapFramerate`, the engine's `Game.Loop` paces the
+  frames, as it does for OpenGL; frames are presented as soon as they are drawn
+  (D-029).
 - **No display link.** PLAN.md names `CAMetalDisplayLink`/`CADisplayLink`. A display
   link drives rendering from its callback, but here the engine's `Game.Loop` owns
   timing, so using one would mean an engine change. The drawable and present-time
@@ -417,7 +417,7 @@ copied into a caller buffer. Swift never throws across the boundary.
 
 ```
 context   yrm_context_create(view, shader_dir, err, cap) / _destroy / _set_vsync /
-          _set_frame_interval / _device_name / _stats / _next_message
+          _device_name / _stats / _next_message
 targets   yrm_bind_framebuffer(ctx, fb) / yrm_bind_window(ctx) / yrm_present(ctx)
 state     yrm_clear(ctx, color, depth) / yrm_set_depth_test / yrm_set_blend_mode /
           yrm_set_scissor / yrm_disable_scissor
