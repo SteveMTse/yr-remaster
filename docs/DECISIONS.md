@@ -287,3 +287,22 @@ keeping bolts out of the captured frames, which is fragile and leaves the bolt's
 untested. Consequences: a bolt looks the same at any frame rate and stays still while
 paused. Above 25 frames per second it is calmer than before, as it is at the original
 game's speed. A small change to `OpenRA.Mods.RA2` worth offering upstream.
+
+## D-024 — Compare renderers on a fresh replay, in a support folder of the tool's own (2026-12-12, M2b)
+Context: M2b's parity check needs the same frames from two renderers. Each game draws a
+new random seed, and a replay recorded by one engine version stops playing on the next,
+as the M1 replay did after M2's upgrade. Decision: the `render-parity` test map stages a
+fixed scene from Lua. Played as a game, its `CaptureFrames` trait quits soon after the
+last capture tick. Played as a replay, the trait freezes it (`ReplayTimestep = 0`) at
+each capture tick and saves the renderer's frame buffer, which works while the screen
+is locked. `tools/testmaps/render_parity.py` records a fresh replay on every run, plays
+it with each renderer and compares the screenshots. The games run in a support folder
+under `build/` that links the installed content and starts from a copy of the player's
+settings. The engine saves launch arguments such as `Game.Platform` to `settings.yaml`,
+and test runs had been changing the player's own settings. `run_test_map.py` now does
+the same. Rejected:
+- a committed replay: breaks with every engine update;
+- live games compared with a tolerance: they differ far beyond any useful tolerance;
+- the engine's screenshot command: its chat line makes the next frame differ.
+
+Consequences: a comparison takes about two minutes, three game launches.
