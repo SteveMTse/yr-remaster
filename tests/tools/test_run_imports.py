@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 
 import pytest
@@ -103,3 +104,10 @@ def test_main_runs_the_steps(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyP
     assert run_imports.main([]) == 0
     assert calls[-1] == ("a", [])
     assert ftl.exists(), "a real run lets the mod load before its first step"
+
+
+def test_the_makefile_recognises_the_placeholder_header() -> None:
+    makefile = (pathlib.Path(__file__).resolve().parents[2] / "Makefile").read_text(encoding="utf-8")
+    marker = re.search(r"grep -q '\^([^']+)'", makefile)
+    assert marker is not None, "check-imports greps for the placeholder header"
+    assert run_imports.PLACEHOLDER_HEADER.startswith(marker.group(1))

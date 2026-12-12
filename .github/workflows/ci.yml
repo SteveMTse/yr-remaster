@@ -45,7 +45,7 @@ jobs:
           make check-scripts
           # CI has no game files: placeholders let the yr mod load without them.
           python3 tools/import/run_imports.py --placeholders
-          make TREAT_WARNINGS_AS_ERRORS=true test
+          make ALLOW_IMPORT_PLACEHOLDERS=1 TREAT_WARNINGS_AS_ERRORS=true test
 
   tools:
     name: Python tools (ruff, mypy, pytest), shell scripts

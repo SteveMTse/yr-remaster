@@ -167,13 +167,19 @@ check-imports:
 		if [ ! -f "$$f" ]; then \
 			echo "Missing $$f."; \
 			echo "Run 'make import' (needs the game content installed by tools/import/install_content.py --mod yr)."; \
-			echo "On a machine without the game, 'python3 tools/import/run_imports.py --placeholders' lets the mod load."; \
+			echo "On a machine without the game, '$(PYTHON) tools/import/run_imports.py --placeholders' and"; \
+			echo "ALLOW_IMPORT_PLACEHOLDERS=1 let the mod load without the game's values."; \
+			exit 1; \
+		fi; \
+		if [ "$(ALLOW_IMPORT_PLACEHOLDERS)" != "1" ] && head -n 1 "$$f" | grep -q '^# Placeholder written by tools/import/run_imports.py'; then \
+			echo "$$f is a placeholder, not the game's values (a failed or skipped import)."; \
+			echo "Run 'make import', or set ALLOW_IMPORT_PLACEHOLDERS=1 on a machine without the game."; \
 			exit 1; \
 		fi; \
 	done
 
 import: build
-	@python3 tools/import/run_imports.py
+	@$(PYTHON) tools/import/run_imports.py
 
 clean: engine
 ifneq ("$(MOD_SOLUTION_FILES)","")
