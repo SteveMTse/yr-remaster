@@ -13,8 +13,10 @@ EA has not endorsed and does not support this product.
 - macOS on Apple Silicon, Xcode command-line tools, `make`
 - .NET SDK 6.0 (pinned by `global.json`)
 - Python 3.11+ for the tools in `tools/`
-- Your own copy of Red Alert 2 (the tools recognise *C&C The Ultimate
-  Collection*, the First Decade, and the original disc)
+- Your own installed copy of Red Alert 2. The installer copies from the
+  *C&C The Ultimate Collection* (Origin) release. It recognises the original disc
+  and The First Decade too, but refuses them, because their files must be extracted
+  from installer archives first.
 
 ## Build and run
 
@@ -50,12 +52,14 @@ tools/import/install_content.py --verify
 
 - The file list comes from the mod's own content definitions (`mod.yaml` and its
   installer files), not from a list in the tool.
-- Before copying anything it checks that the folder is a release the mod knows
-  (by the installers' SHA-1 IDs) and that every required file is there.
+- Before copying anything it checks that the folder is a release the mod knows,
+  by the installers' SHA-1 IDs, that the release installs by copying, and that
+  every required file is there.
 - The source folder is only read. Each copy is hashed before it replaces
   anything, and the result is recorded in `generated/content-manifest.json`
   (git-ignored) for `--verify`.
-- `--source` defaults to `$YR_ORIGINAL_DIR`; `--mod` defaults to `ra2`.
+- `--source` defaults to `$YR_ORIGINAL_DIR`; `--mod` defaults to `ra2`;
+  `--verify` checks the content folder the manifest recorded.
   `--help` lists every option. The design is in
   [docs/design/install-content.md](docs/design/install-content.md).
 

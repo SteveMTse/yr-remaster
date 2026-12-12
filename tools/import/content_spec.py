@@ -1,7 +1,7 @@
 """Read which original game files a mod needs from its own content definitions.
 
 See docs/design/install-content.md ("Where the file list comes from" and
-"MiniYAML subset"). Standard library only.
+"MiniYAML"). Standard library only.
 """
 
 from __future__ import annotations
@@ -12,6 +12,13 @@ from dataclasses import dataclass, field
 
 SUPPORT_CONTENT_PREFIX = "^SupportDir|Content/"
 _SPACES_PER_LEVEL = 4
+# .NET's Trim set (char.IsWhiteSpace). Python's str.strip also takes \x1c-\x1f, which .NET keeps.
+_DOTNET_WHITESPACE = (
+    "\t\n\v\f\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
+    "\u2028\u2029\u202f\u205f\u3000"
+)
+# The installer actions InstallFromSourceLogic runs: the Actions of these Install children.
+_ACTION_GROUPS = ("BeforeInstall", "ContentPackage", "AfterInstall")
 
 
 class ContentSpecError(ValueError):
@@ -54,6 +61,7 @@ class Release:
     key: str  # the top-level key, e.g. "origin"
     title: str | None  # its value
     id_files: tuple[IdFile, ...]  # empty when it has no IDFiles
+    actions: tuple[str, ...] = ()  # the install actions the engine would run, e.g. ("Copy", "Copy")
 
 
 @dataclass(frozen=True)
@@ -137,8 +145,10 @@ def _key_and_value(line: str, key_start: int) -> tuple[str, str | None]:
                 value_length = i - value_start
             break
 
-    key = line[key_start : key_start + key_length].strip() if key_length > 0 else ""
-    value = line[value_start : value_start + value_length].strip() if value_start >= 0 else ""
+    key = line[key_start : key_start + key_length].strip(_DOTNET_WHITESPACE) if key_length > 0 else ""
+    value = (
+        line[value_start : value_start + value_length].strip(_DOTNET_WHITESPACE) if value_start >= 0 else ""
+    )
     return key, _unguard(value) or None
 
 
@@ -190,27 +200,80 @@ def read_releases(mods_dir: pathlib.Path, mod_id: str) -> list[Release]:
     """
     _, mod_content = _mod_content(mods_dir, mod_id)
     releases: list[Release] = []
+    seen: dict[str, pathlib.Path] = {}
     for path in _installer_paths(mod_content, mods_dir):
         for node in _read_yaml(path):
-            # The engine reads source.IDFiles as one ModSource field, so only the first counts.
+            # MiniYaml.Load merges all installer files, so a key repeated anywhere would merge.
+            _refuse_merge_key(node, seen, path, "the installer files")
+            _refuse_merges(node.children, path, node.key)
             id_files_node = _find_node(node.children, "IDFiles")
             releases.append(
                 Release(
                     key=node.key,
                     title=node.value,
                     id_files=_id_files(id_files_node, path) if id_files_node is not None else (),
+                    actions=_release_actions(node),
                 )
             )
     return releases
 
 
+def _release_actions(release: YamlNode) -> tuple[str, ...]:
+    """The action keys InstallFromSourceLogic runs for this release, in install order."""
+    install = _find_node(release.children, "Install")
+    if install is None:
+        return ()
+    actions: list[str] = []
+    for group in _ACTION_GROUPS:
+        for child in install.children:
+            listed = _find_node(child.children, "Actions") if child.key == group else None
+            if listed is not None:
+                actions.extend(action.key for action in listed.children)
+    return tuple(actions)
+
+
 def _mod_content(mods_dir: pathlib.Path, mod_id: str) -> tuple[pathlib.Path, YamlNode]:
-    """The path of mods_dir/<mod_id>/mod.yaml and its ModContent node."""
+    """The path of mods_dir/<mod_id>/mod.yaml and its ModContent node.
+
+    The engine's Manifest expands Include nodes and runs MiniYaml.Merge before it reads
+    ModContent. Rather than port that, anything it would change is refused, so what this
+    tool reads is exactly what the engine reads.
+    """
     mod_yaml = mods_dir / mod_id / "mod.yaml"
-    mod_content = _find_node(_read_yaml(mod_yaml), "ModContent")
-    if mod_content is None:
+    nodes = _read_yaml(mod_yaml)
+    include = _find_node(nodes, "Include")
+    if include is not None:
+        raise ContentSpecError(f"{mod_yaml} line {include.line}: 'Include' is not supported by this tool")
+    sections = [node for node in nodes if node.key == "ModContent"]
+    if not sections:
         raise ContentSpecError(f"{mod_yaml} has no ModContent section")
-    return mod_yaml, mod_content
+    seen: dict[str, pathlib.Path] = {}
+    for section in sections:
+        _refuse_merge_key(section, seen, mod_yaml, "mod.yaml")
+    _refuse_merges(sections[0].children, mod_yaml, "ModContent")
+    return mod_yaml, sections[0]
+
+
+def _refuse_merges(siblings: list[YamlNode], path: pathlib.Path, parent: str) -> None:
+    """Refuse sibling keys MiniYaml.Merge would combine, inherit or remove."""
+    seen: dict[str, pathlib.Path] = {}
+    for node in siblings:
+        _refuse_merge_key(node, seen, path, parent)
+
+
+def _refuse_merge_key(node: YamlNode, seen: dict[str, pathlib.Path], path: pathlib.Path, parent: str) -> None:
+    """Refuse node if its key repeats one in seen, inherits or removes; then record it."""
+    if node.key == "Inherits" or node.key.startswith(("Inherits@", "-")):
+        raise ContentSpecError(
+            f"{path} line {node.line}: {node.key!r} under {parent} needs MiniYaml.Merge, "
+            "which this tool does not model"
+        )
+    if node.key in seen:
+        raise ContentSpecError(
+            f"{path} line {node.line}: {node.key!r} is defined twice under {parent} "
+            f"(first in {seen[node.key].name}); the engine would merge or refuse them"
+        )
+    seen[node.key] = path
 
 
 def _add(
@@ -230,10 +293,11 @@ def _add(
 def _read_yaml(path: pathlib.Path) -> list[YamlNode]:
     """Read and parse one YAML file, naming it in any error."""
     try:
-        # utf-8-sig: the engine's StreamReader drops a byte-order mark too.
-        text = path.read_text(encoding="utf-8-sig")
+        data = path.read_bytes()
     except OSError as error:
         raise ContentSpecError(f"Could not read {path}: {error}") from error
+    # As the engine's StreamReader: drop a byte-order mark, replace bytes that aren't UTF-8.
+    text = data.decode("utf-8", errors="replace").removeprefix("\ufeff")
     return parse_miniyaml(text, filename=str(path))
 
 
@@ -261,17 +325,16 @@ def _test_file_names(value: str | None) -> tuple[str, ...]:
 
 
 def _packages_in(mod_content: YamlNode, mod_yaml: pathlib.Path) -> list[_Package]:
-    """Every child of the first ModContent/Packages, as the engine's ModContent.LoadPackages reads it."""
+    """Every child of ModContent/Packages, as the engine's ModContent.LoadPackages reads it."""
     section = _find_node(mod_content.children, "Packages")
     if section is None:
         return []
+    # The engine adds each package to a Dictionary and loads its fields through one, so a
+    # repeated package or field stops the mod loading.
+    _refuse_merges(section.children, mod_yaml, "Packages")
     packages: list[_Package] = []
-    seen: set[str] = set()
     for child in section.children:
-        if child.key in seen:
-            # The engine adds each key to a Dictionary, so a repeated key stops the mod loading.
-            raise ContentSpecError(f"{mod_yaml} line {child.line}: package {child.key!r} is defined twice")
-        seen.add(child.key)
+        _refuse_merges(child.children, mod_yaml, child.key)
         packages.append(
             _Package(
                 identifier=_child_value(child, "Identifier"),
@@ -294,7 +357,7 @@ def _parse_required(package: YamlNode, mod_yaml: pathlib.Path) -> bool:
 
 
 def _installer_paths(mod_content: YamlNode, mods_dir: pathlib.Path) -> list[pathlib.Path]:
-    """Resolve the first ModContent/Sources' child keys `<mod>|<path>` against mods_dir."""
+    """Resolve ModContent/Sources' child keys `<mod>|<path>` against mods_dir."""
     section = _find_node(mod_content.children, "Sources")
     if section is None:
         return []
@@ -305,7 +368,7 @@ def _installer_paths(mod_content: YamlNode, mods_dir: pathlib.Path) -> list[path
         relative = pathlib.PurePosixPath(path)
         if (
             not separator
-            or not _is_plain_name(mod)
+            or not is_plain_name(mod)
             or not path
             or relative.is_absolute()
             or ".." in relative.parts
@@ -342,7 +405,7 @@ def _check_name(name: str, source: pathlib.Path) -> None:
         raise ContentSpecError(f"unsafe content file name {name!r} in {source}")
 
 
-def _is_plain_name(name: str) -> bool:
+def is_plain_name(name: str) -> bool:
     """A single path segment: not empty, not . or .., no separators."""
     return name not in ("", ".", "..") and "/" not in name and "\\" not in name
 

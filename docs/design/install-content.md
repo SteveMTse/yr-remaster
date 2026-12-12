@@ -17,12 +17,24 @@ the same tool serves `ra2` now and `yr` once M2 gives it content definitions:
 Each rule below follows the engine code named in brackets, so the tool and the
 game agree on what a mod needs.
 
-1. `mods/<mod-id>/mod.yaml` → top-level `ModContent` → the **first** `Packages`
-   node → **every** child, whatever its key [`ModContent.LoadPackages`]: its
+0. **What the engine would merge is refused.** The engine's `Manifest` expands
+   `Include:` nodes and runs `MiniYaml.Merge` before it reads `ModContent`, so
+   repeated sections are combined, not "first wins". Rather than port `Merge`, the
+   tool refuses (exit 2, naming file and line) everything `Merge` would change:
+   - a top-level `Include`, or a second top-level `ModContent`;
+   - a repeated, `Inherits*` or `-`-prefixed key directly under `ModContent`,
+     under `Packages`, or inside one package (`FieldLoader` builds a dictionary
+     there, so the engine refuses repeats too);
+   - a release key repeated across installer files (`MiniYaml.Load` merges them
+     all), or a repeated key directly under a release.
+
+   Repeats deeper down are not merged by the engine (origin.yaml repeats
+   `ContentPackage` under `Install`) and are accepted.
+1. `mods/<mod-id>/mod.yaml` → `ModContent` → `Packages` → **every** child,
+   whatever its key [`ModContent.LoadPackages`]: its
    `Identifier`, `TestFiles` (comma-separated) and `Required` (`true`/`false`, any
-   case; absent means false; anything else is an error, as in `FieldLoader`). A key
-   used twice is an error (the engine's `Dictionary.Add` throws). The **first**
-   `Sources` node lists installer files as child keys `<mod>|<path>` (for example
+   case; absent means false; anything else is an error, as in `FieldLoader`).
+   `Sources` lists installer files as child keys `<mod>|<path>` (for example
    `ra2|installer/origin.yaml`), resolved as `mods/<mod>/<path>`; a value on the
    `Sources` line lists nothing [`ModContent.LoadSources`]. A reference whose path
    is absolute or has a `..` segment is an error.
@@ -51,8 +63,11 @@ required) and `theme.mix` (music, optional).
 `parse_miniyaml` ports the engine's parser branch for branch, quirks included,
 because a "close enough" parser silently disagrees with the game on odd files:
 
-- Lines split on `\n`; a `\r` is dropped only before a `\n`; a UTF-8 BOM is
-  dropped when a file is read (the engine's `StreamReader` does both).
+- Lines split on `\n`; a `\r` is dropped only before a `\n`. When a file is
+  read, a UTF-8 BOM is dropped and bytes that aren't UTF-8 become U+FFFD, as
+  the engine's `StreamReader` does.
+- Keys and values are trimmed with .NET's whitespace set, which unlike Python's
+  `str.strip` keeps `\x1c`–`\x1f`.
 - Indentation level: each tab is one level; four spaces are one level.
 - Every non-empty line sets the level, **including whitespace-only and
   comment-only lines**: they close deeper levels and can raise "Bad indent in
@@ -64,8 +79,9 @@ because a "close enough" parser silently disagrees with the game on odd files:
 
 Checked against the engine itself: a throwaway .NET program calling
 `MiniYaml.FromString` on 30,000 random inputs (spaces, tabs, `:`, `#`, `\`,
-`\r`, `\n`, letters) plus every `.yaml` under `mods/` gave the same tree, or the
-same error at the same line, in every case. The unit tests pin the quirks.
+`\r`, `\n`, letters, and the edge whitespace `\x1c` `\x1f` `\v` NEL NBSP and
+U+3000) plus every `.yaml` under `mods/` gave the same tree, or the same error at
+the same line, in every case. The unit tests pin the quirks.
 
 ## Finding the source file
 
@@ -108,8 +124,18 @@ ignoring case, as `FileSystem.ResolveCaseInsensitivePath` does) and its hash
 matches; a file too short for its range does not match. The first matching
 release, in Sources order, is the one. Releases without `IDFiles` identify
 nothing and are skipped. If some release has `IDFiles` and none matches, the run
-stops with exit 1 before anything is copied. Wenbo's copy is recognised as
-`origin` (C&C The Ultimate Collection) by its `theme.mix`.
+stops with exit 1 before anything is copied.
+
+The tool only copies, so the identified release must install by copying: every
+action it would run must be `Copy`. Its actions are the children of `Actions`
+under the release's `Install` → `ContentPackage`, `BeforeInstall` and
+`AfterInstall`, the only ones `InstallFromSourceLogic` runs. A release that
+extracts (the disc's `ExtractMscab`) or runs no actions at all (The First
+Decade's top-level `extract-iscab`, which this engine version never runs) is
+refused with exit 1 and a message naming its actions. ID files that are
+symlinks don't count, matching how source files are found. Wenbo's copy is
+recognised as `origin` (C&C The Ultimate Collection) by its `theme.mix`, and
+it installs by copying.
 
 ## Safety checks (all before anything is written)
 
@@ -125,7 +151,9 @@ one folder many names, so `~/games/ra2` *is* `~/Games/RA2`. Refused (exit 2):
 - a destination whose parent folder resolves outside the content folder (a
   symlinked sub-folder);
 - a manifest that is not valid JSON, has the wrong shape, or has a version other
-  than 1. It is read before any copy, so a bad manifest can't strand copied files.
+  than 1. It is read before any copy, so a bad manifest can't strand copied files;
+- a manifest path inside the source folder;
+- a `--mod` that is not a plain name (it becomes a folder name).
 
 ## Install
 
@@ -172,7 +200,7 @@ and the file ends with a newline, so reruns produce identical files.
 
 ## Verify (`--verify`)
 
-Reads the manifest entry for the mod (exit 2 if there is none: "run the installer
+Without `--content-dir` it checks the content folder the manifest recorded. It reads the manifest entry for the mod (exit 2 if there is none: "run the installer
 first"). It re-reads the spec and, for each spec file, checks the content folder:
 - `ok`: size and SHA-256 equal the manifest's;
 - `mismatch`: different (exit 1);

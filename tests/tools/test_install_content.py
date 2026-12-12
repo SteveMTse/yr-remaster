@@ -698,10 +698,14 @@ def with_releases(env: Env, releases: str) -> None:
     installer.write_text(releases + installer.read_text(encoding="utf-8"), encoding="utf-8")
 
 
+# A release that installs by copying, as the Origin release does; it is appended to release nodes.
+COPY_INSTALL = "\tInstall:\n\t\tContentPackage:\n\t\t\tName: base\n\t\t\tActions:\n\t\t\t\tCopy: .\n"
+
+
 def theme_release(env: Env, key: str = "known", digest: str | None = None) -> str:
-    """A release identified by the fixture's THEME.MIX, named in lower case as installers do."""
+    """A copying release identified by the fixture's THEME.MIX, named in lower case as installers do."""
     digest = digest or sha1((env.source_dir / "THEME.MIX").read_bytes())
-    return f"{key}: A release\n\tIDFiles:\n\t\ttheme.mix: {digest}\n"
+    return f"{key}: A release\n\tIDFiles:\n\t\ttheme.mix: {digest}\n" + COPY_INSTALL
 
 
 def test_known_release_is_named_and_recorded(env: Env, capsys: pytest.CaptureFixture[str]) -> None:
@@ -736,7 +740,7 @@ def test_id_file_in_a_sub_folder_is_found_ignoring_case(env: Env) -> None:
     data = b"readme text"
     (env.source_dir / "Docs").mkdir()
     (env.source_dir / "Docs" / "README.TXT").write_bytes(data)
-    with_releases(env, f"known:\n\tIDFiles:\n\t\tdocs\\.\\readme.txt: {sha1(data)}\n")
+    with_releases(env, f"known:\n\tIDFiles:\n\t\tdocs\\.\\readme.txt: {sha1(data)}\n" + COPY_INSTALL)
 
     assert env.run() == ic.EXIT_OK
     assert entry_of(manifest_data(env))["release"] == "known"
@@ -755,7 +759,7 @@ def test_offset_and_length_hash_part_of_the_file(
         entry += f"\t\t\tOffset: {offset}\n"
     if length is not None:
         entry += f"\t\t\tLength: {length}\n"
-    with_releases(env, "known:\n\tIDFiles:\n" + entry)
+    with_releases(env, "known:\n\tIDFiles:\n" + entry + COPY_INSTALL)
 
     assert env.run() == ic.EXIT_OK
 
@@ -809,3 +813,77 @@ def test_failed_manifest_write_keeps_the_old_manifest(env: Env, monkeypatch: pyt
     assert env.run() == ic.EXIT_USAGE
     assert env.manifest.read_text(encoding="utf-8") == before
     assert [p.name for p in env.manifest.parent.iterdir() if p.name.endswith(".part")] == []
+
+
+@pytest.mark.parametrize(
+    ("install", "named"),
+    [
+        (
+            "\tInstall:\n\t\tContentPackage:\n\t\t\tActions:\n\t\t\t\tExtractMscab: INSTALL/Game1.CAB\n",
+            "ExtractMscab",
+        ),
+        ("\tInstall:\n\t\textract-iscab: data1.hdr\n", "no actions"),
+        ("", "no actions"),
+    ],
+)
+def test_release_that_does_not_copy_is_refused(
+    env: Env, install: str, named: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The tool copies; a disc or First Decade release needs extraction it doesn't do."""
+    digest = sha1((env.source_dir / "THEME.MIX").read_bytes())
+    with_releases(env, f"disc: A disc\n\tIDFiles:\n\t\ttheme.mix: {digest}\n" + install)
+
+    assert env.run() == ic.EXIT_MISMATCH
+    err = capsys.readouterr().err
+    assert "release disc" in err
+    assert named in err
+    assert "only copies" in err
+    assert not env.content_dir.exists()
+
+
+@pytest.mark.parametrize("mod", ["../testmod", "", ".", "a/b"])
+def test_mod_id_must_be_a_plain_name(env: Env, mod: str) -> None:
+    args = env.args()
+    args[args.index("--mod") + 1] = mod
+    assert ic.main([*args, "--source", str(env.source_dir)]) == ic.EXIT_USAGE
+    assert not env.content_dir.exists()
+
+
+def test_manifest_inside_the_source_is_refused(env: Env) -> None:
+    manifest = env.source_dir / "manifest.json"
+    code = ic.main([*env.args(), "--manifest", str(manifest), "--source", str(env.source_dir)])
+    assert code == ic.EXIT_USAGE
+    assert not manifest.exists()
+    assert not env.content_dir.exists()
+
+
+def test_symlinked_id_file_does_not_identify(env: Env) -> None:
+    """find_source ignores symlinks, so identification must too, or a release is named but not copied."""
+    real = env.source_dir.parent / "elsewhere.mix"
+    (env.source_dir / "THEME.MIX").rename(real)
+    (env.source_dir / "THEME.MIX").symlink_to(real)
+    with_releases(env, theme_release(env, digest=sha1(real.read_bytes())))
+
+    assert env.run() == ic.EXIT_MISMATCH
+
+
+def test_verify_defaults_to_the_recorded_content_folder(env: Env, tmp_path: pathlib.Path) -> None:
+    elsewhere = tmp_path / "elsewhere"
+    assert (
+        ic.main([*env.args(), "--content-dir", str(elsewhere), "--source", str(env.source_dir)]) == ic.EXIT_OK
+    )
+    args = env.args()
+    del args[args.index("--content-dir") : args.index("--content-dir") + 2]
+    assert ic.main([*args, "--verify"]) == ic.EXIT_OK
+
+
+def test_install_defaults_to_the_mods_folder_under_the_content_root(
+    env: Env, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ic, "DEFAULT_CONTENT_ROOT", tmp_path / "Content")
+    args = env.args()
+    del args[args.index("--content-dir") : args.index("--content-dir") + 2]
+
+    assert ic.main([*args, "--source", str(env.source_dir)]) == ic.EXIT_OK
+    assert sorted(p.name for p in (tmp_path / "Content" / MOD_ID).iterdir()) == sorted(SOURCE_FILES)
+    assert ic.main([*args, "--verify"]) == ic.EXIT_OK

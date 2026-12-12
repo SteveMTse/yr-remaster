@@ -12,8 +12,8 @@ Examples
   tools/import/install_content.py --source ~/Games/RA2 --dry-run # show what would happen
   tools/import/install_content.py --verify                       # check the content folder
 
-Exit codes: 0 ok, 1 a required file is missing or doesn't match, 2 usage or
-configuration error.
+Exit codes: 0 ok; 1 the source is not a known copying release, a required file
+is missing, or a verified file doesn't match; 2 usage or configuration error.
 """
 
 from __future__ import annotations
@@ -32,7 +32,15 @@ from typing import Any, Literal
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from content_spec import ContentFile, ContentSpecError, IdFile, Release, read_content_spec, read_releases
+from content_spec import (
+    ContentFile,
+    ContentSpecError,
+    IdFile,
+    Release,
+    is_plain_name,
+    read_content_spec,
+    read_releases,
+)
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_MODS_DIR = REPO_ROOT / "mods"
@@ -202,7 +210,8 @@ def identify_release(releases: list[Release], source_dir: pathlib.Path) -> Relea
 def _id_file_matches(root: pathlib.Path, entry: IdFile) -> bool:
     """Whether root holds a file at entry.path whose (part of it) hashes to entry.sha1."""
     resolved = _resolve_case_insensitive(root, entry.path)
-    if resolved is None or not resolved.is_file():
+    # Symlinks are skipped as find_source skips them, or a release could be named but not copied.
+    if resolved is None or resolved.is_symlink() or not resolved.is_file():
         return False
     digest = _sha1_of(resolved, entry.offset, entry.length)
     return digest is not None and digest == entry.sha1
@@ -306,14 +315,17 @@ def main(argv: list[str] | None = None) -> int:
     """Command-line entry point. Returns the process exit code."""
     args = _build_parser().parse_args(argv)
     mod_id = str(args.mod)
-    content_dir = _default_path(args.content_dir, DEFAULT_CONTENT_ROOT / mod_id).resolve()
     mods_dir = _default_path(args.mods_dir, DEFAULT_MODS_DIR)
-    manifest_path = _default_path(args.manifest, DEFAULT_MANIFEST)
+    manifest_path = _default_path(args.manifest, DEFAULT_MANIFEST).resolve()
 
     source_arg = args.source or os.environ.get("YR_ORIGINAL_DIR")
     source_dir = pathlib.Path(source_arg).expanduser().resolve() if source_arg else None
 
     try:
+        if not is_plain_name(mod_id):
+            # The id becomes a folder name under the content root and the mods folder.
+            raise InstallError(f"--mod must be a plain mod id, not {mod_id!r}")
+        content_dir = _content_dir(args.content_dir, mod_id, manifest_path, verify=bool(args.verify))
         spec = read_content_spec(mods_dir, mod_id)
         if not spec:
             raise InstallError(
@@ -333,6 +345,20 @@ def main(argv: list[str] | None = None) -> int:
     except (ContentSpecError, InstallError, OSError) as error:
         print(f"install_content: {error}", file=sys.stderr)
         return EXIT_USAGE
+
+
+def _content_dir(
+    given: str | None, mod_id: str, manifest_path: pathlib.Path, *, verify: bool
+) -> pathlib.Path:
+    """--content-dir; without it, verify checks the folder the manifest recorded, install the default."""
+    if given is not None:
+        return pathlib.Path(given).expanduser().resolve()
+    if verify:
+        entry = load_manifest(manifest_path)["mods"].get(mod_id)
+        recorded = entry.get("content_dir") if isinstance(entry, dict) else None
+        if isinstance(recorded, str):
+            return pathlib.Path(recorded)
+    return (DEFAULT_CONTENT_ROOT / mod_id).resolve()
 
 
 def _check_folders(source: pathlib.Path, content: pathlib.Path) -> None:
@@ -439,7 +465,10 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--mod", default="ra2", help="Mod id whose content definitions are read")
     parser.add_argument("--source", help="Folder holding the original game files (default: $YR_ORIGINAL_DIR)")
-    parser.add_argument("--content-dir", help="OpenRA content folder for this mod")
+    parser.add_argument(
+        "--content-dir",
+        help="OpenRA content folder for this mod (--verify defaults to the folder the manifest recorded)",
+    )
     parser.add_argument("--mods-dir", help="Folder holding mods/<mod-id>/mod.yaml")
     parser.add_argument("--manifest", help="Manifest file to read and write")
 
@@ -470,6 +499,8 @@ def _install_run(
     if not source_dir.is_dir():
         raise InstallError(f"The source folder {source_dir} does not exist")
 
+    if _is_inside(manifest_path.parent, source_dir):
+        raise InstallError(f"The manifest {manifest_path} lies inside the source folder {source_dir}")
     load_manifest(manifest_path)  # a bad manifest must stop the run before anything is copied
     releases = read_releases(mods_dir, mod_id)
     release: Release | None = None
@@ -479,6 +510,14 @@ def _install_run(
             keys = ", ".join(entry.key for entry in releases if entry.id_files)
             print(
                 f"install_content: {source_dir} is not a release this mod knows (tried {keys})",
+                file=sys.stderr,
+            )
+            return EXIT_MISMATCH
+        if not release.actions or set(release.actions) != {"Copy"}:
+            how = ", ".join(sorted(set(release.actions))) or "no actions this engine runs"
+            print(
+                f"install_content: {source_dir} is release {release.key} ({release.title}), which "
+                f"installs with {how}; this tool only copies files",
                 file=sys.stderr,
             )
             return EXIT_MISMATCH
