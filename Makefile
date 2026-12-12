@@ -229,6 +229,8 @@ test: all
 	@Mod=ra2 ./utility.sh --check-yaml
 	@echo "Running the OpenRA.Mods.YR unit tests..."
 	@$(DOTNET) test OpenRA.Mods.YR.Tests --nologo --verbosity quiet
+	@echo "Running the OpenRA.Platforms.Metal unit tests..."
+	@$(DOTNET) test OpenRA.Platforms.Metal.Tests --nologo --verbosity quiet
 	@echo "Running the Metal renderer's native tests..."
 	@./platform/apple/metal/build.sh test
 

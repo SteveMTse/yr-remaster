@@ -20,4 +20,9 @@
 		</ProjectReference>
 	</ItemGroup>
 
+	<ItemGroup>
+		<!-- The tests check the uniform packing and the P/Invoke declarations, which are internal. -->
+		<InternalsVisibleTo Include="OpenRA.Platforms.Metal.Tests" />
+	</ItemGroup>
+
 </Project>

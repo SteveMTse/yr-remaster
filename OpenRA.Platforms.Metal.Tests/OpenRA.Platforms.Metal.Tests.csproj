@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<EngineRootPath>../engine</EngineRootPath>
+	</PropertyGroup>
+
+	<Import Project="$(EngineRootPath)/Directory.Build.props" />
+
+	<PropertyGroup>
+		<!-- Tests build next to the project, not into the engine's bin/ that the game loads from. -->
+		<OutputPath>bin</OutputPath>
+		<IsPublishable>false</IsPublishable>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="$(EngineRootPath)/OpenRA.Game/OpenRA.Game.csproj" />
+		<ProjectReference Include="$(EngineRootPath)/OpenRA.Platforms.Default/OpenRA.Platforms.Default.csproj" />
+		<ProjectReference Include="../OpenRA.Platforms.Metal/OpenRA.Platforms.Metal.csproj" />
+		<!-- The versions the engine's own test project (OpenRA.Test) uses. -->
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.10.0" />
+		<PackageReference Include="NUnit" Version="3.13.3" />
+		<PackageReference Include="NUnit3TestAdapter" Version="4.5.0" />
+	</ItemGroup>
+
+</Project>
