@@ -129,6 +129,9 @@ namespace OpenRA.Mods.RA2.Traits
 				self.CancelActivity();
 				self.QueueActivity(new FindAndDeliverResources(self));
 				Reset();
+
+				// The engine may pick a refinery being sold again; wait before checking it once more.
+				ticksTillCheck = info.CheckTeleportDelay;
 				return;
 			}
 
