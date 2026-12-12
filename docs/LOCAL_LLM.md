@@ -50,8 +50,8 @@ one-line reason.
 ## Calling it
 
 1. **MCP tools** (preferred inside Claude Code): `mcp__lmstudio__delegate_task` and
-   `mcp__lmstudio__list_local_models`, from `.mcp.json` (needs `python3 -m pip
-   install mcp`).
+   `mcp__lmstudio__list_local_models`, from `.mcp.json`, which runs the server with the repo venv's
+   Python (`.venv`, set up from `requirements-dev.txt`; D-008).
 2. **CLI** (same behaviour; use it for background runs):
 
 ```bash

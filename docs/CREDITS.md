@@ -29,6 +29,6 @@ porting anything.
 ## Developer tools
 
 Used to build and check the project; none of their code is in the repository:
-.NET SDK (MIT), Python with ruff, mypy, pytest and the MCP SDK (MIT/Apache-2.0),
+.NET SDK (MIT), Python (PSF-2.0) with ruff, mypy, pytest and the MCP SDK (MIT),
 ShellCheck (GPL-3.0), Luacheck (MIT), GitHub CLI (MIT), LM Studio (proprietary,
 local only).

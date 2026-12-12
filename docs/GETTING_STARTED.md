@@ -20,10 +20,6 @@ and a report for you to review.
 xcode-select --install                 # command line tools (install Xcode itself from the App Store)
 brew install git gh python python@3.12 lua shellcheck luacheck   # Homebrew: https://brew.sh
 gh auth login                          # sign in to GitHub
-# Inside the repo: Python dev tooling (ruff, mypy, pytest, mcp) in a local venv.
-# Homebrew's Python refuses `pip install --user` (docs/DECISIONS.md D-008).
-python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-make hooks                             # the pre-commit hook that keeps game data out of git
 ```
 
 The engine pinned in `mod.config` needs the .NET 6 SDK. Claude Code installs it for
@@ -60,6 +56,10 @@ upstream OpenRA/ra2 mod plus this kit, with `upstream` pointing at
 gh repo clone <your-github-user>/yr-remaster ~/Projects/yr-remaster
 cd ~/Projects/yr-remaster
 git remote add upstream https://github.com/OpenRA/ra2.git
+# Python dev tooling (ruff, mypy, pytest, mcp) in a local venv: Homebrew's Python
+# refuses `pip install --user` (docs/DECISIONS.md D-008).
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+make hooks                             # the hooks that keep game data out of git
 ```
 
 ## 5. Local settings (not committed)
