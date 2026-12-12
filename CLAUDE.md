@@ -66,6 +66,17 @@ Wenbo has asked for **whole-milestone autonomy**:
   known gaps, and the next milestone's plan. Push the branch, open a PR with
   `gh pr create` using the report as the body, update `docs/STATUS.md`, and **stop**.
   Wenbo merges and tells you to continue.
+- **Effort reminders.** Wenbo picks the model and effort level; you can't change them
+  yourself. So remind him at these moments, using the "Claude Code setting" column
+  in `docs/PLAN.md`:
+  - at the **end of every milestone**, as the last line of your final message:
+    "Next: M<N+1> — set `/effort <level>` (and `/model <model>`) before telling me
+    to continue." Say it even when the setting doesn't change ("Next: M6 — keep
+    `/effort high`");
+  - at the **start of every milestone**, if the current setting doesn't match the
+    table, say so in one line before starting and continue unless he objects;
+  - **mid-milestone**, if you're stuck on a hard problem for a long time (repeated
+    failed approaches on the same issue), suggest raising the effort for that part.
 
 ## 3. Machines and tools
 

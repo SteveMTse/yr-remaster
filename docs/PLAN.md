@@ -11,23 +11,27 @@ no macOS-only APIs in game code, platform specifics behind small interfaces, and
 nothing that assumes a mouse or keyboard deeper than the input layer. That keeps
 the later iOS port cheap.
 
-| # | Milestone | Main risk it retires |
-|---|-----------|----------------------|
-| M0 | Bootstrap repo, toolchain, CI, delegation | — |
-| M1 | Stock OpenRA RA2 mod runs natively on the Mac with Wenbo's content | build chain |
-| M2 | Current engine, `yr` mod skeleton, importers for rules and strings | data pipeline |
-| M3 | Yuri's Revenge Allied + Soviet additions | — |
-| M4 | Yuri faction | new mechanics |
-| M5 | Skirmish complete: AI, countries, superweapons, faithfulness harness | balance fidelity |
-| M6 | HD art pipeline | art quality, memory |
-| M7 | Campaign framework + YR Allied campaign (7) | mission tooling |
-| M8 | YR Soviet campaign (7) | — |
-| M9 | RA2 Allied campaign (12) | — |
-| M10 | RA2 Soviet campaign (12) | — |
-| M11 | macOS .app packaging and polish: **the Mac version is complete** | — |
-| M12 | iOS feasibility spike: the engine boots to the main menu on iPad and iPhone | iOS runtime |
-| M13 | iOS full port: touch controls, adaptive UI, content import, performance | touch UX |
-| M14 | (stretch) Cutscenes and briefing videos | video playback |
+**Claude Code setting** is the model and effort Wenbo should select (`/model`,
+`/effort`) for that milestone. Max is for the milestones with the most new,
+unproven engineering.
+
+| # | Milestone | Main risk it retires | Claude Code setting |
+|---|-----------|----------------------|---------------------|
+| M0 | Bootstrap repo, toolchain, CI, delegation | — | Opus 5.5, high |
+| M1 | Stock OpenRA RA2 mod runs natively on the Mac with Wenbo's content | build chain | Opus 5.5, high |
+| M2 | Current engine, `yr` mod skeleton, importers for rules and strings | data pipeline | Opus 5.5, high |
+| M3 | Yuri's Revenge Allied + Soviet additions | — | Opus 5.5, high |
+| M4 | Yuri faction | new mechanics | Opus 5.5, **max** |
+| M5 | Skirmish complete: AI, countries, superweapons, faithfulness harness | balance fidelity | Opus 5.5, high |
+| M6 | HD art pipeline | art quality, memory | Opus 5.5, high |
+| M7 | Campaign framework + YR Allied campaign (7) | mission tooling | Opus 5.5, high |
+| M8 | YR Soviet campaign (7) | — | Opus 5.5, high |
+| M9 | RA2 Allied campaign (12) | — | Opus 5.5, high |
+| M10 | RA2 Soviet campaign (12) | — | Opus 5.5, high |
+| M11 | macOS .app packaging and polish: **the Mac version is complete** | — | Opus 5.5, high |
+| M12 | iOS feasibility spike: the engine boots to the main menu on iPad and iPhone | iOS runtime | Opus 5.5, **max** |
+| M13 | iOS full port: touch controls, adaptive UI, content import, performance | touch UX | Opus 5.5, **max** |
+| M14 | (stretch) Cutscenes and briefing videos | video playback | Opus 5.5, high |
 
 ---
 
