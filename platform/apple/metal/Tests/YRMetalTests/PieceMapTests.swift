@@ -213,6 +213,10 @@ private func expectLayout(_ map: Map, _ vertices: Range<Int>, in chunk: Chunk, _
 	#expect(handedOver.map(\.vertices) == [0..<10, 20..<30])
 	#expect(handedOver.map(\.offset) == [0, 256])
 	#expect(map.isEmpty)
+
+	var handedOverAgain = 0
+	#expect(map.takeAll { _ in handedOverAgain += 1 } == 0)
+	#expect(handedOverAgain == 0)
 }
 
 @Test func aQuadDrawSplitsOnlyBetweenQuads() {
