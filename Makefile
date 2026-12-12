@@ -198,6 +198,10 @@ endif
 test: all
 	@echo "Testing $(MOD_ID) mod MiniYAML..."
 	@./utility.sh --check-yaml
+	@echo "Testing the upstream ra2 reference mod MiniYAML..."
+	@Mod=ra2 ./utility.sh --check-yaml
+	@echo "Running the OpenRA.Mods.YR unit tests..."
+	@$(DOTNET) test OpenRA.Mods.YR.Tests --nologo --verbosity quiet
 
 # See docs/design/pre-commit-hook.md for why the hooks are copied launchers.
 hooks:
