@@ -444,3 +444,72 @@ def test_strip_thinking_keeps_tags_the_answer_quotes() -> None:
     answer = 'pattern = r"<think>.*?</think>"'
     assert delegate.strip_thinking(f"<think>\nplan\n</think>\n\n{answer}") == answer
     assert delegate.strip_thinking(answer) == answer
+
+
+def test_build_context_refuses_a_missing_file_and_a_directory(tmp_path: pathlib.Path) -> None:
+    """A task sent without the context it names would be drafted blind."""
+    with pytest.raises(delegate.DelegationError, match="Context file not found"):
+        delegate.build_context([str(tmp_path / "missing.py")], 1000)
+
+    with pytest.raises(delegate.DelegationError, match="is a directory"):
+        delegate.build_context([str(tmp_path)], 1000)
+
+
+def test_main_without_a_task_prints_usage_and_fails(capsys: pytest.CaptureFixture[str]) -> None:
+    """A run with nothing to do must fail loudly, not print an empty result."""
+    assert delegate.main([]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("usage:")
+    assert "[delegate] give --task, --task-file or --list-models" in captured.err
+
+
+def test_headers_carry_the_api_token_only_when_one_is_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A server that needs a token gets it, and no other gets an empty one."""
+    monkeypatch.delenv("LMSTUDIO_API_TOKEN", raising=False)
+    assert delegate._headers() == {"Content-Type": "application/json"}
+
+    monkeypatch.setenv("LMSTUDIO_API_TOKEN", "")
+    assert delegate._headers() == {"Content-Type": "application/json"}
+
+    monkeypatch.setenv("LMSTUDIO_API_TOKEN", "abc")
+    assert delegate._headers() == {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer abc",
+    }
+
+
+def test_an_empty_task_is_refused_before_anything_is_sent() -> None:
+    """A blank task would only buy a guess."""
+    with pytest.raises(delegate.DelegationError, match="Task text is empty"):
+        delegate.delegate(" \n\t ")
+
+
+def test_main_reports_a_missing_context_file_as_an_error(
+    tmp_path: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A task must not go out without the context it names."""
+    missing = tmp_path / "missing.py"
+
+    code = delegate.main(["--task", "x", "--model", "m", "--context", str(missing)])
+
+    assert code == 2
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert f"[delegate] ERROR: Context file not found: {missing}" in captured.err
+
+
+def test_warnings_say_when_context_was_cut_to_fit() -> None:
+    """A draft written from cut context may miss what the cut part said."""
+    completion = delegate.Completion(
+        text="```python\nx = 1\n```",
+        finish_reason="stop",
+        usage={},
+        seconds=1.0,
+    )
+    assert delegate._warnings("x = 1", completion, 1, [{"truncated": False}, {"truncated": True}]) == [
+        "Some context was truncated to fit the budget."
+    ]
+    assert delegate._warnings("x = 1", completion, 1, [{"truncated": False}]) == []
