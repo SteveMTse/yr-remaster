@@ -283,6 +283,7 @@ namespace OpenRA.Platforms.Metal
 
 		public void Dispose()
 		{
+			VerifyThreadAffinity();
 			if (IsDisposed)
 				return;
 
