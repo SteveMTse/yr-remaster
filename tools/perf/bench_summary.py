@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import glob
 import json
 import math
 import pathlib
@@ -26,6 +27,7 @@ PERCENT_MAX = 100.0
 TO_PERCENT = 100.0
 DEFAULT_LOGS = pathlib.Path.home() / "Library" / "Application Support" / "OpenRA" / "Logs"
 HEADER = ("tick", "time [ms]")
+RUN_SEPARATOR = "-"
 
 
 @dataclass(frozen=True)
@@ -113,10 +115,21 @@ def summarise(series: str, values: list[float], skip: int = 0) -> Summary:
 
 
 def load_run(logs: pathlib.Path, prefix: str, skip: int = 0) -> dict[str, Summary]:
-    """Every `<prefix>*.csv` in logs, keyed by series name in name order."""
+    """Every `<prefix><series>.csv` in logs, keyed by series name in name order.
+
+    Run prefixes end with "-" and engine series names never contain one, so the files of
+    a run with a longer prefix (m1-opengl-old- next to m1-opengl-) are not mistaken for
+    series of this run.
+    """
+    if not prefix.endswith(RUN_SEPARATOR):
+        raise BenchmarkError(
+            f"a run prefix must end with {RUN_SEPARATOR!r}, as in m1-opengl-; got {prefix!r}"
+        )
     run: dict[str, Summary] = {}
-    for path in sorted(logs.glob(f"{prefix}*.csv")):
+    for path in sorted(logs.glob(f"{glob.escape(prefix)}*.csv")):
         series = path.name.removeprefix(prefix).removesuffix(".csv")
+        if RUN_SEPARATOR in series:
+            continue
         run[series] = summarise(series, read_series(path), skip)
 
     if not run:
@@ -174,7 +187,9 @@ def _skip_count(text: str) -> int:
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point. Returns the exit code: 0 ok, 2 on a bad benchmark."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("prefix", help="the Launch.Benchmark prefix of the run to summarise")
+    parser.add_argument(
+        "prefix", help="the Launch.Benchmark prefix of the run to summarise; ends with '-', e.g. m1-opengl-"
+    )
     parser.add_argument(
         "--logs",
         type=pathlib.Path,

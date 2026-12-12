@@ -203,3 +203,21 @@ def test_main_usage_errors(argv: list[str]) -> None:
     with pytest.raises(SystemExit) as raised:
         bs.main(argv)
     assert raised.value.code == 2
+
+
+def test_load_run_ignores_runs_with_a_longer_prefix(tmp_path: pathlib.Path) -> None:
+    write_csv(tmp_path, "gl-render.csv", [1.0])
+    write_csv(tmp_path, "gl-old-render.csv", [9.0])
+    assert list(bs.load_run(tmp_path, "gl-")) == ["render"]
+
+
+def test_load_run_treats_the_prefix_literally(tmp_path: pathlib.Path) -> None:
+    write_csv(tmp_path, "a[1]-render.csv", [1.0])
+    write_csv(tmp_path, "a1-render.csv", [9.0])
+    assert bs.load_run(tmp_path, "a[1]-")["render"].mean == 1.0
+
+
+def test_prefix_must_end_with_a_dash(tmp_path: pathlib.Path) -> None:
+    write_csv(tmp_path, "glrender.csv", [1.0])
+    with pytest.raises(bs.BenchmarkError, match=r"end with '-'"):
+        bs.load_run(tmp_path, "gl")
