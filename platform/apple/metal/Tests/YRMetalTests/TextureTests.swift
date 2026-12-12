@@ -181,6 +181,52 @@ struct TextureTests {
 		#expect(!dataTexture.isAttachment)
 	}
 
+	/// A spare of a size the texture no longer has can't take a write of its new size, so keeping it would only hold
+	/// GPU memory.
+	@Test func sparesOfTheOldSizeAreForgottenWhenTheSizeChanges() throws {
+		let (texture, progress) = try makeTexture()
+		#expect(texture.setData(bgra: pattern(16), width: 2, height: 2))
+		let first = try #require(texture.current)
+		texture.lastUse = 1
+		#expect(texture.setData(bgra: pattern(16), width: 2, height: 2))
+		let second = try #require(texture.current)
+		texture.lastUse = 2
+
+		// Both 2 × 2 backings are spares unlike the 4 × 1 one this write makes, so it forgets them.
+		#expect(texture.setData(bgra: pattern(16), width: 4, height: 1))
+		progress.complete(2)
+
+		#expect(texture.setData(bgra: pattern(16), width: 2, height: 2))
+		let third = try #require(texture.current)
+		#expect((third as AnyObject) !== (first as AnyObject))
+		#expect((third as AnyObject) !== (second as AnyObject))
+	}
+
+	/// A texture rewritten every frame needs one spare per frame in flight; any more would only hold GPU memory.
+	@Test func onlyTheNewestSparesAreKept() throws {
+		let (texture, progress) = try makeTexture()
+		var made: [any MTLTexture] = []
+		for _ in 0..<5 {
+			#expect(texture.setData(bgra: pattern(16), width: 2, height: 2))
+			made.append(try #require(texture.current))
+			texture.lastUse = UInt64(made.count)
+		}
+
+		progress.complete(5)
+		var reused: [any MTLTexture] = []
+		for round in 1...3 {
+			texture.lastUse = 5 + UInt64(round)
+			#expect(texture.setData(bgra: pattern(16), width: 2, height: 2))
+			reused.append(try #require(texture.current))
+		}
+
+		for kept in made[1...3] {
+			#expect(reused.contains { ($0 as AnyObject) === (kept as AnyObject) })
+		}
+
+		#expect(!reused.contains { ($0 as AnyObject) === (made[0] as AnyObject) })
+	}
+
 	/// A data texture on the real device, and the progress that says when the GPU is done.
 	private func makeTexture() throws -> (Texture, GPUProgress) {
 		let progress = GPUProgress()
