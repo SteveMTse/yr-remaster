@@ -107,7 +107,10 @@ buffers in flight**. Every Metal-backed object asserts thread affinity like the
 engine's `ThreadAffine`. The wrappers verify the calling thread as OpenGL's do. A
 Dispose from another thread, a finalizer's included, is queued and run at the next
 Present, because the native layer is single-threaded. A disposed buffer or texture
-never passes its handle to native code again.
+never passes its handle to native code again. Metal hands out command buffers,
+encoders and drawables autoreleased, and the engine's loop, not AppKit's, runs the
+game thread, so nothing drains an autorelease pool between frames: every C API call
+runs in a pool of its own (D-030).
 
 ## Interface mapping
 

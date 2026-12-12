@@ -4,9 +4,9 @@ import Metal
 // The C API, declared and documented in yrmetal.h. `@c @implementation` makes the compiler check each
 // function's signature against its declaration there.
 
-/// Runs one call of the C API in an autorelease pool of its own. The engine calls it from its game
-/// thread, which has no run loop to drain a pool, so the command buffers, encoders and drawables that
-/// Metal hands out autoreleased would stay alive until the thread exits: tens of thousands a minute.
+/// Runs one call of the C API in an autorelease pool of its own. The engine's loop, not AppKit's, runs
+/// the game thread, so no pool is drained around these calls, and the command buffers, encoders and
+/// drawables Metal hands out autoreleased would pile up for as long as the game runs (D-030).
 @discardableResult
 private func drained<Result>(_ body: () throws -> Result) rethrows -> Result {
 	try autoreleasepool(invoking: body)

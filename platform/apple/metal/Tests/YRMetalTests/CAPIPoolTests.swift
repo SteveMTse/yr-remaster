@@ -1,8 +1,8 @@
 import Foundation
 import Testing
 
-/// Every C API function runs in an autorelease pool of its own: the engine's game thread has no run
-/// loop to drain one, so a function outside a pool would leak what Metal autoreleases, every frame.
+/// Every C API function runs in an autorelease pool of its own: nothing drains one around the engine's
+/// calls, so a function outside a pool would leak what Metal autoreleases, every frame (D-030).
 struct CAPIPoolTests {
 	@Test func everyFunctionRunsInItsOwnAutoreleasePool() throws {
 		let source = URL(fileURLWithPath: #filePath)

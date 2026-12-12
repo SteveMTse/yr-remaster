@@ -391,3 +391,19 @@ hidden window still sleeps out one refresh per frame while VSync is on. Rejected
 the interval for every display, for the reason above; telling variable-refresh displays
 apart, which belongs with the display-link pacing that D-021 leaves to M12.
 Consequences: a capped frame rate looks as it does with OpenGL.
+
+## D-030 — Drain an autorelease pool in every C API call (2026-12-12, M2b)
+Context: Metal hands out command buffers, encoders and drawables autoreleased. The
+engine's own loop runs the game thread, and SDL drains a pool only around its event
+pump, so nothing drained the objects the renderer made. Replaying the benchmark game
+unpaced, the heap held 311,204 render encoders, 246,213 blit encoders and 94,850
+drawables after 190 seconds, and the game's memory grew by 0.8 MB a second.
+Decision: every C API function runs its whole body in an autorelease pool of its own
+(`drained` in `CAPI.swift`), and a test fails for any function that doesn't. A push
+and a pop cost tens of nanoseconds, so even a thousand calls a frame cost well under
+0.1 ms. Rejected: one pool per frame, pushed in `yrm_bind_window` and popped in
+`yrm_present`, because calls made outside a frame (loading textures and shaders) would
+still leak, and a frame that never presents would leave its pool open; draining from
+C# through `objc_autoreleasePoolPush`, which would split one rule over two languages.
+Consequences: on the same replay the heap holds a handful of drawables and its malloc
+total stays at 36–37 MB; the iOS host in M12 inherits the same behaviour.
