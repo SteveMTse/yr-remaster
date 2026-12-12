@@ -29,8 +29,9 @@ The games run in a support folder of their own, as ``run_test_map`` does, so the
 and replays are never touched. The tool needs ``dotnet`` on ``PATH`` and the content installed.
 
 Exit codes: 0 when the candidate draws every tick within the tolerance, 1 when it doesn't, and 2 when
-the comparison could not run: a precondition failed, a game failed or timed out, or a screenshot is
-missing or cannot be read. argparse's own usage errors report the same code.
+the comparison could not run: a precondition failed, a game failed or timed out, a screenshot is
+missing or cannot be read, or a file could not be written. argparse's own usage errors report the
+same code.
 """
 
 from __future__ import annotations
@@ -623,7 +624,7 @@ def main(argv: list[str] | None = None) -> int:
             for renderer in renderers
         )
         comparisons = compare_all(ref, cand, args.tolerance, output / "diff")
-    except ParityError as error:
+    except (ParityError, OSError) as error:
         print(f"render_parity: {error}", file=sys.stderr)
         return EXIT_ERROR
 
