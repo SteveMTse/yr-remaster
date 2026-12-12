@@ -15,6 +15,7 @@ copy at import time and run time.
 |---------|-------------|---------|--------|
 | OpenRA | The engine: fetched by the Mod SDK at `ENGINE_VERSION`, built into `engine/` (not committed) | GPL-3.0 (`engine/COPYING`) | https://github.com/OpenRA/OpenRA |
 | OpenRA Red Alert 2 mod (OpenRA/ra2) | The base of this repository: `mods/ra2/`, `OpenRA.Mods.RA2/`, the Mod SDK scripts and packaging. Authors are listed in `mods/ra2/CREDITS` | GPL-3.0 (`LICENSE`) | https://github.com/OpenRA/ra2 |
+| OpenRA/ra2 pull request #814 (penev92) | The port of the mod to engine `release-20250330`, merged in M2 (D-015), including `mods/ra2-content/` | GPL-3.0 (same project) | https://github.com/OpenRA/ra2/pull/814 |
 
 ## Referenced (read, not copied yet)
 

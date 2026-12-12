@@ -129,3 +129,23 @@ pathfinding, networking, replays, map editor, UI): many times the size of the
 current plan, for no gain the player would see. Consequences: M2b's native layer
 is written in Swift; the C# side marshals only plain C types across the boundary.
 
+## D-015 — Reach release-20250330 by merging upstream OpenRA/ra2#814 (2026-12-12, M2)
+Context: M2 moves the mod to the newest stable engine, `release-20250330` (the
+newer tags are playtests). Porting our copy by hand hit more than six C# API
+breaks (harvester notifications, voxel preview rendering, model cache, nudging,
+actor definitions) plus the new mod-defined file system and content-installer
+mod. Upstream's open PR #814 (penev92, 21 commits, GPL-3.0, the project we
+forked) already does that port, including the engine's update rules and string
+extraction. Decision: merge the PR's head into our branch as one merge commit,
+then fix on top what review found: the PR left the Chrono Miner teleport dead
+(its `MovingToRefinery` hook was commented out) and nudged spawned survivors
+through the world actor; both are fixed in our C#. The engine still targets
+.NET 6 (`net6.0`), so no retarget was needed; Wenbo approved one if it had been.
+Rejected: finishing our own port (duplicates reviewed upstream work and drifts
+from upstream); waiting for the PR to merge (open since 2025-05 with no
+activity). Consequences: when upstream merges #814, or a later version of it,
+our history already contains its commits, so syncing stays a normal merge. The
+content definitions now live in the `ra2-content` mod, and
+`tools/import/install_content.py` follows the game mod's `ContentInstallerMod`
+to them.
+
