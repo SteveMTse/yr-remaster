@@ -30,8 +30,8 @@ func makeTestShader(_ context: OpaquePointer, vertexName: String = "test", fragm
 	}
 	var error = [CChar](repeating: 0, count: 256)
 	let shader = error.withUnsafeMutableBufferPointer {
-		yrm_shader_create(context, vertexName, fragmentName, Int32(TestShaders.stride), attributes, Int32(attributes.count),
-			$0.baseAddress, Int32($0.count))
+		yrm_shader_create(context, vertexName, fragmentName, Int32(TestShaders.stride), attributes,
+			Int32(attributes.count), $0.baseAddress, Int32($0.count))
 	}
 	return try #require(shader, "refused: \(text(of: error))")
 }
@@ -54,6 +54,14 @@ func withFrame(extraSource: String? = nil, clearColor: SIMD4<Float> = SIMD4(0, 0
 	}
 }
 
+/// A draw of the first `count` vertices of `vertices`, or of `indices`, with no uniforms or textures.
+func drawCall(_ shader: OpaquePointer, _ vertices: OpaquePointer, indices: OpaquePointer? = nil, count: Int32)
+	-> yrm_draw_call {
+	yrm_draw_call(shader: shader, vertices: vertices, indices: indices, primitive: Int32(YRM_PRIMITIVE_TRIANGLE_LIST),
+		first: 0, count: count, vertex_uniforms: nil, vertex_uniforms_size: 0, fragment_uniforms: nil,
+		fragment_uniforms_size: 0, textures: nil, texture_count: 0)
+}
+
 /// Draws a quad over the whole target in `color` at depth `z` through a vertex buffer made for it, as the engine does:
 /// every vertex, or the first `count` of `indices`.
 func drawQuad(_ context: OpaquePointer, _ shader: OpaquePointer, color: SIMD4<Float>, z: Float = 0,
@@ -64,9 +72,7 @@ func drawQuad(_ context: OpaquePointer, _ shader: OpaquePointer, color: SIMD4<Fl
 	defer { yrm_vertex_buffer_destroy(context, buffer) }
 
 	yrm_vertex_buffer_write(context, buffer, 0, vertices, vertexCount)
-	var call = yrm_draw_call(shader: shader, vertices: buffer, indices: indices,
-		primitive: Int32(YRM_PRIMITIVE_TRIANGLE_LIST), first: 0, count: count ?? vertexCount, vertex_uniforms: nil,
-		vertex_uniforms_size: 0, fragment_uniforms: nil, fragment_uniforms_size: 0, textures: nil, texture_count: 0)
+	var call = drawCall(shader, buffer, indices: indices, count: count ?? vertexCount)
 	yrm_draw(context, &call)
 }
 

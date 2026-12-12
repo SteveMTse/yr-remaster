@@ -503,6 +503,9 @@ build makes a static library instead of a dylib (M12).
     layout and declares exactly the engine's uniform names and types and texture
     names; a missing function, an attribute of another type and a folder without
     `common.metal` are refused, each with its own message;
+  - `VertexLayoutTests`: every vertex format other than the one a function reads, and
+    attributes Metal has no format for, are refused; an attribute no function reads is
+    ignored;
   - `FramebufferTests` and `WindowPresenterTests`: a framebuffer's targets, and the
     window's layer set up on a view of SDL's kind, its depth texture and the wait of a
     hidden frame.
@@ -510,6 +513,13 @@ build makes a static library instead of a dylib (M12).
   without a window:
   - `CAPITests`: the refusals of bad buffers, shaders, texture filters, framebuffer
     sizes and draws, NULL handles reported once, and a NULL context ignored;
+  - `CAPIFrameTests`: whole frames drawn and read back: the scissor, depth, indexed
+    draws, refused draws leaving the target as it was, clears before any draw, and
+    empty texture slots; `CAPIUniformDrawTests`: both uniform blocks reach their
+    stages;
+  - the refusals of texture writes, vertex writes and copies, each leaving its
+    texture or buffer as it was (`CAPITextureWriteTests`, `CAPIVertexWriteTests`,
+    `CAPICopyRefusalTests`), and float textures (`CAPIFloatTextureTests`);
   - `CAPIPoolTests`: every function the header declares runs in an autorelease pool
     of its own (D-030);
   - the small pieces under them: the report queue, GPU progress, handles and the copy
