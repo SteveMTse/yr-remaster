@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import pathlib
@@ -221,3 +222,112 @@ def test_prefix_must_end_with_a_dash(tmp_path: pathlib.Path) -> None:
     write_csv(tmp_path, "glrender.csv", [1.0])
     with pytest.raises(bs.BenchmarkError, match=r"end with '-'"):
         bs.load_run(tmp_path, "gl")
+
+
+# --- tick windows ------------------------------------------------------------
+
+
+def test_tick_window_holds_its_ends() -> None:
+    """Both ends belong to the window, so a window of one tick holds that tick."""
+    window = bs.TickWindow(5, 9)
+    assert all(tick in window for tick in (5, 7, 9))
+    assert not any(tick in window for tick in (4, 10))
+
+
+def test_tick_window_prints_as_a_range() -> None:
+    """The printed form is what users type back into --ticks."""
+    assert str(bs.TickWindow(5, 9)) == "5-9"
+
+
+@pytest.mark.parametrize(("text", "first", "last"), [("13500-18000", 13500, 18000), ("5-5", 5, 5)])
+def test_parse_ticks_reads_a_range(text: str, first: int, last: int) -> None:
+    """--ticks reads both ends, a window of one tick included."""
+    window = bs.parse_ticks(text)
+    assert window == bs.TickWindow(first, last)
+
+
+@pytest.mark.parametrize("text", ["", "13500", "-5", "5-", "a-b", "1-2-3", " 1-2", "+1-2"])
+def test_parse_ticks_rejects_malformed_text(text: str) -> None:
+    """A sign, a space or a missing end is refused, rather than read as some other window."""
+    with pytest.raises(argparse.ArgumentTypeError, match="expected FROM-TO"):
+        bs.parse_ticks(text)
+
+
+def test_parse_ticks_rejects_a_reversed_range() -> None:
+    """A reversed range would quietly read nothing, so it is refused."""
+    with pytest.raises(argparse.ArgumentTypeError, match="is after TO"):
+        bs.parse_ticks("9-5")
+
+
+def test_read_samples_pairs_ticks_and_values(tmp_path: pathlib.Path) -> None:
+    """The window is chosen by the tick column, so each value must keep its tick."""
+    path = write_csv(tmp_path, "r-render.csv", [3.0, 4.5])
+    assert bs.read_samples(path) == [(1, 3.0), (2, 4.5)]
+
+
+def test_read_samples_rejects_a_bad_tick(tmp_path: pathlib.Path) -> None:
+    """A tick that is not a whole number names the file and line rather than being dropped."""
+    path = tmp_path / "r.csv"
+    path.write_text(HEADER + "x,1.0\n", encoding="utf-8")
+    with pytest.raises(bs.BenchmarkError, match="bad tick"):
+        bs.read_samples(path)
+
+
+def test_load_run_keeps_the_window(tmp_path: pathlib.Path) -> None:
+    """A tick window must keep exactly the samples inside it and nothing else."""
+    write_csv(tmp_path, "r-render.csv", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    summary = bs.load_run(tmp_path, "r-", ticks=bs.TickWindow(2, 4))["render"]
+    assert summary.samples == 3
+    assert summary.mean == 3.0
+    assert summary.maximum == 4.0
+
+
+def test_load_run_skips_before_the_window(tmp_path: pathlib.Path) -> None:
+    """Skipping samples has to happen before the window is applied, not after."""
+    write_csv(tmp_path, "r-render.csv", [10.0, 1.0, 2.0, 3.0])
+    summary = bs.load_run(tmp_path, "r-", 2, bs.TickWindow(1, 3))["render"]
+    assert summary.samples == 1
+    assert summary.mean == 2.0
+
+
+def test_load_run_window_without_samples(tmp_path: pathlib.Path) -> None:
+    """A window the run never reached must fail rather than report an empty or partial figure."""
+    write_csv(tmp_path, "r-render.csv", [1.0, 2.0, 3.0])
+    with pytest.raises(bs.BenchmarkError, match="render: no samples in ticks 10-20"):
+        bs.load_run(tmp_path, "r-", ticks=bs.TickWindow(10, 20))
+
+
+def test_load_run_without_a_window_keeps_every_tick(tmp_path: pathlib.Path) -> None:
+    """Without a window, --skip alone decides which samples count, as before."""
+    write_csv(tmp_path, "r-render.csv", [1.0, 2.0, 3.0])
+    summary = bs.load_run(tmp_path, "r-", 1)["render"]
+    assert summary.samples == 2
+    assert summary.mean == 2.5
+
+
+def test_main_json_names_the_window(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The JSON says which ticks its figures cover, so they are not mistaken for the whole run."""
+    write_csv(tmp_path, "a-render.csv", [1.0, 2.0, 3.0, 4.0])
+    assert bs.main(["a-", "--logs", str(tmp_path), "--ticks", "3-4", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["ticks"] == "3-4"
+    assert data["series"]["render"]["samples"] == 2
+    assert data["series"]["render"]["mean"] == 3.5
+
+
+def test_main_json_without_a_window_has_no_ticks(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without --ticks the JSON stays exactly as before, for the scripts that read it."""
+    write_csv(tmp_path, "a-render.csv", [1.0, 2.0, 3.0, 4.0])
+    assert bs.main(["a-", "--logs", str(tmp_path), "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert "ticks" not in data
+
+
+def test_main_rejects_a_reversed_window(tmp_path: pathlib.Path) -> None:
+    """A reversed window is refused before any file is read, with the usage error's exit code."""
+    write_csv(tmp_path, "a-render.csv", [1.0, 2.0, 3.0, 4.0])
+    with pytest.raises(SystemExit) as exc:
+        bs.main(["a-", "--logs", str(tmp_path), "--ticks", "9-5"])
+    assert exc.value.code == 2
