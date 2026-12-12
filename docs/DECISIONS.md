@@ -338,3 +338,28 @@ compares those screenshots. Rejected:
 - masking the timer out of the comparison: it would hide a renderer's own mistakes there.
 
 Consequences: three engine patches. All of them are small enough to offer upstream.
+
+## D-027 — Benchmark the renderers on an AI skirmish of our own (2026-12-12, M2b)
+Context: M2b must report frame time (CPU and GPU) and memory for both renderers, on M1's
+baseline scene and on a large late-game skirmish. M1's benchmark replay no longer plays:
+replays are tied to the engine version, and M2 upgraded the engine (D-024). M1's scene was a
+3-minute game against one AI on a multiplayer map, played by hand.
+Decision: a test map, `perf-skirmish`, on the parity map's ground (130×146, two ore fields).
+Four AIs (`Bot: test`), all enemies, each start from a construction yard in a corner with
+50,000 credits; the local player only watches, with the whole map revealed. A script tours the
+camera over the middle and the four bases, 30 seconds each. The map's rules end the game at
+tick 18000 (12 minutes). One recorded game is played back by `renderer_bench.py` with OpenGL,
+then Metal. The first 3 minutes (ticks 1-4500) stand in for M1's scene, the last 3
+(13501-18000) for the late game; `bench_summary.py --ticks` summarises each window.
+Rejected:
+- replaying M1's game again by hand on the current engine: slow, and no two hand-played games
+  load the renderers alike;
+- building the map from M1's multiplayer map: that map is imported from the original game, so
+  it can't be committed;
+- giving the AIs MCVs: they drive them toward the middle of the map before deploying, away from
+  where the camera looks;
+- a scene staged by the script alone: a still scene has no AI armies, production or fights.
+
+Consequences: M1's numbers stay in the report for reference, but only the two renderers on the
+same replay are compared. The map's files must not change between recording and playback, since
+a replay names its map by a hash of them.

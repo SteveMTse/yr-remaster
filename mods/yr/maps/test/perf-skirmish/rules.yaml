@@ -1,0 +1,10 @@
+World:
+	LuaScript:
+		Scripts: perf-skirmish.lua
+	MissionData:
+		Briefing: Four AIs build up and fight for 12 minutes while the camera tours the map: the late-game skirmish that tools/perf/renderer_bench.py measures both renderers on.
+	# A game of the map quits shortly after tick 18000, so its replay holds all 12 minutes. Played
+	# back, the replay stops there for a screenshot of the late game and quits, which writes the
+	# benchmark's files.
+	CaptureFrames:
+		Ticks: 18000
