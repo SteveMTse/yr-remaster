@@ -7,17 +7,20 @@ on. An error stops the game where it happens, as the layer does by default (``ma
 log errors and carry on "may cause undefined behavior"), while warnings are logged and the game plays
 on. The run passes when the layer said it was enabled, the game quit by itself with code 0, and no line
 of its output reports a problem. A run in which Metal failed to start, and the engine played on with
-another renderer, never passes: the failed start can print the layer's banner all the same.
+another renderer, never passes: the failed start can print the layer's banner all the same. A game whose
+output passes 100 MB is stopped, since the layer can log millions of warnings a minute.
 
 Everything is written under ``build/validation/<UTC stamp>/``: ``support/``, the game's support folder,
 and ``Metal.log``, the game's output. Exit codes: 0 passed, 1 the layer reported problems, 2 otherwise
-(a precondition failed, the game failed or timed out, Metal did not start, the layer was never enabled).
+(a precondition failed, the game failed, timed out or flooded its output with something else, Metal did
+not start, the layer was never enabled).
 """
 
 from __future__ import annotations
 
 import argparse
 import pathlib
+import re
 import sys
 import time
 from collections.abc import Sequence
@@ -38,8 +41,15 @@ EXIT_FAILED = 1
 EXIT_ERROR = 2  # argparse's own usage errors report the same code.
 SHOWN_MESSAGES = 20
 ENABLED_BANNER = "Metal API Validation Enabled"
-# An error's assertion and the layer's warnings, which name the MTLDebug object that raised them.
+# An error's assertion, printed without the system log's prefix, and the MTLDebug objects that raise both.
 MESSAGE_MARKERS = ("failed assertion", "MTLDebug")
+# A line of the system log: time, process[pid:thread], text. The layer logs each message through it, and the
+# game's own output has none, so every such line but the banner counts: one that another framework logged
+# fails the run too, for a person to read.
+SYSTEM_LOG_LINE = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+ \S+\[\d+:[0-9a-fx]+\] ")
+# A clean run logs well under a megabyte. The layer can log millions of warnings a minute, which would fill
+# the disk long before the replay ends.
+MAX_LOG_BYTES = 100 * 1024 * 1024
 VALIDATION_ENV = {
     "MTL_DEBUG_LAYER": "1",
     # Set although it is the default, so that an environment asking to ignore errors cannot pass a run.
@@ -58,18 +68,28 @@ def game_arguments(support: pathlib.Path, replay: pathlib.Path) -> list[str]:
 
 
 def validation_messages(output: str) -> list[str]:
-    """The lines of the game's output that report a validation error or warning, in order."""
-    return [line for line in output.splitlines() if any(marker in line for marker in MESSAGE_MARKERS)]
+    """The lines of the game's output that start a validation error or warning, in order."""
+    return [
+        line
+        for line in output.splitlines()
+        if any(marker in line for marker in MESSAGE_MARKERS)
+        or (SYSTEM_LOG_LINE.match(line) is not None and not line.endswith(ENABLED_BANNER))
+    ]
 
 
-def run(arguments: Sequence[str], log: pathlib.Path, timeout: float) -> tuple[int, str]:
-    """Play the game with validation on; its exit code and its output, which also goes to `log`."""
+def run(arguments: Sequence[str], log: pathlib.Path, timeout: float) -> tuple[int | None, str]:
+    """Play the game with validation on; its exit code and its output, which also goes to `log`.
+
+    A game whose output passes MAX_LOG_BYTES is stopped, and has no exit code.
+    """
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("wb") as output:
         process = rt.start_game(arguments, output, env=VALIDATION_ENV)
         try:
             deadline = time.monotonic() + timeout
-            while process.poll() is None and time.monotonic() < deadline:
+            while (
+                process.poll() is None and time.monotonic() < deadline and log.stat().st_size <= MAX_LOG_BYTES
+            ):
                 time.sleep(rt.POLL_SECONDS)
 
             # Asked before stop(), whose signals would otherwise set the exit code.
@@ -77,14 +97,14 @@ def run(arguments: Sequence[str], log: pathlib.Path, timeout: float) -> tuple[in
         finally:
             rt.stop(process)
 
-    if exit_code is None:
+    if exit_code is None and log.stat().st_size <= MAX_LOG_BYTES:
         raise ValidationError(f"the game did not quit within {timeout:g} seconds; see {log}")
 
     return exit_code, log.read_text(encoding="utf-8", errors="replace")
 
 
-def verdict(exit_code: int, text: str, log: pathlib.Path) -> int:
-    """Report a finished run whose output is `text`; its exit code, as main returns it."""
+def verdict(exit_code: int | None, text: str, log: pathlib.Path) -> int:
+    """Report a run whose output is `text`, `exit_code` None if it was stopped; main's exit code."""
     # Read before the exit code: an error stops the game, and its assertion is the reason to show.
     messages = validation_messages(text)
     if messages:
@@ -93,7 +113,18 @@ def verdict(exit_code: int, text: str, log: pathlib.Path) -> int:
         for line in messages[:shown]:
             print(line)
 
+        if exit_code is None:
+            print(f"The game was stopped when its output passed {MAX_LOG_BYTES // 2**20} MB.")
+
         return EXIT_FAILED
+
+    if exit_code is None:
+        print(
+            f"metal_validation: the game's output passed {MAX_LOG_BYTES // 2**20} MB, so it was stopped; "
+            f"see {log}",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
 
     if exit_code != 0:
         print(f"metal_validation: the game quit with code {exit_code}; see {log}", file=sys.stderr)
