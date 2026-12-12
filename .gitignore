@@ -45,3 +45,58 @@ _ReSharper.*/
 
 # IntelliJ files
 .idea
+
+# ---------------------------------------------------------------------------
+# YR Remaster (merged from kit.gitignore in M0). tools/git/pre-commit enforces
+# the same rules for files that slip past these patterns (git add -f), and
+# tools/git/allowlist.txt lists the few upstream files with these extensions.
+
+# Original game data and anything derived from it: never commit.
+*.[mM][iI][xX]
+*.[sS][hH][pP]
+*.[vV][xX][lL]
+*.[hH][vV][aA]
+*.[tT][mM][pP]
+*.[pP][aA][lL]
+*.[cC][sS][fF]
+*.[aA][uU][dD]
+*.[bB][aA][gG]
+*.[iI][dD][xX]
+*.[bB][iI][kK]
+*.[wW][aA][vV]
+*.[mM][aA][pP]
+*.[mM][pP][rR]
+*.[yY][rR][mM]
+/generated/
+/build/
+/mods/yr/**/imported/
+# Assembled maps are built from Wenbo's files; our own test maps are committed.
+/mods/yr/maps/*
+!/mods/yr/maps/test/
+
+# Local model delegation scratch
+/.delegation/
+
+# Local Claude Code settings (model id, local paths)
+/.claude/settings.local.json
+
+# Engine checkout managed by the Mod SDK (see also "engine" above)
+/engine/
+/engine_temp/
+
+# Apple build output
+/platform/ios/**/bin/
+/platform/ios/**/obj/
+/platform/ios/native/build/
+*.xcuserstate
+xcuserdata/
+DerivedData/
+
+# Python tooling
+/.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+__pycache__/
