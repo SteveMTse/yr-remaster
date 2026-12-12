@@ -1,92 +1,7 @@
 import CYRMetal
-import Foundation
 import Testing
-@testable import YRMetal
 
 // Whole frames drawn through the C API alone, as the engine draws them, and judged by the pixels read back.
-
-private let red = SIMD4<Float>(1, 0, 0, 1)
-private let green = SIMD4<Float>(0, 1, 0, 1)
-private let blue = SIMD4<Float>(0, 0, 1, 1)
-private let redPixel: [UInt8] = [255, 0, 0, 255]
-private let bluePixel: [UInt8] = [0, 0, 255, 255]
-private let blackPixel: [UInt8] = [0, 0, 0, 255]
-
-/// The side of every test's square framebuffer, in pixels.
-private let side = 4
-
-/// Makes the test program through the C API as the engine does: its vertex function `test`, and `fragmentName`.
-private func makeTestShader(_ context: OpaquePointer, fragmentName: String = "test_solid") throws -> OpaquePointer {
-	// The C attributes borrow their names, so the copies have to outlive the call.
-	let names = TestShaders.attributes.map { strdup($0.name) }
-	defer { names.forEach { free($0) } }
-
-	let attributes = zip(TestShaders.attributes, names).map { attribute, name in
-		yrm_vertex_attribute(name: name, type: attribute.type, components: Int32(attribute.components),
-			offset: Int32(attribute.offset))
-	}
-	var error = [CChar](repeating: 0, count: 256)
-	let shader = error.withUnsafeMutableBufferPointer {
-		yrm_shader_create(context, "test", fragmentName, Int32(TestShaders.stride), attributes, Int32(attributes.count),
-			$0.baseAddress, Int32($0.count))
-	}
-	return try #require(shader, "refused: \(text(of: error))")
-}
-
-/// Runs `body` with a context on the test shaders, the test program and a bound framebuffer cleared to `clearColor`,
-/// all made through the C API and destroyed after.
-private func withFrame(clearColor: SIMD4<Float> = SIMD4(0, 0, 0, 1),
-	_ body: (_ context: OpaquePointer, _ shader: OpaquePointer, _ framebuffer: OpaquePointer) throws -> Void) throws {
-	let shaders = try TestShaders()
-	try withContext(shaderDirectory: shaders.folder.path) { context in
-		let shader = try makeTestShader(context)
-		defer { yrm_shader_destroy(context, shader) }
-
-		let framebuffer = try #require(yrm_framebuffer_create(context, Int32(side), Int32(side), clearColor.x,
-			clearColor.y, clearColor.z, clearColor.w))
-		defer { yrm_framebuffer_destroy(context, framebuffer) }
-
-		yrm_bind_framebuffer(context, framebuffer)
-		try body(context, shader, framebuffer)
-	}
-}
-
-/// Draws a quad over the whole target in `color` at depth `z` through a vertex buffer made for it, as the engine does:
-/// every vertex, or the first `count` of `indices`.
-private func drawQuad(_ context: OpaquePointer, _ shader: OpaquePointer, color: SIMD4<Float>, z: Float = 0,
-	indices: OpaquePointer? = nil, count: Int32? = nil) throws {
-	let vertices = GPURig.quad(left: -1, bottom: -1, right: 1, top: 1, z: z, color: color)
-	let vertexCount = Int32(vertices.count / GPURig.floatsPerVertex)
-	let buffer = try #require(yrm_vertex_buffer_create(context, Int32(TestShaders.stride), vertexCount))
-	defer { yrm_vertex_buffer_destroy(context, buffer) }
-
-	yrm_vertex_buffer_write(context, buffer, 0, vertices, vertexCount)
-	var call = yrm_draw_call(shader: shader, vertices: buffer, indices: indices,
-		primitive: Int32(YRM_PRIMITIVE_TRIANGLE_LIST), first: 0, count: count ?? vertexCount, vertex_uniforms: nil,
-		vertex_uniforms_size: 0, fragment_uniforms: nil, fragment_uniforms_size: 0, textures: nil, texture_count: 0)
-	yrm_draw(context, &call)
-}
-
-/// Reads `texture` back as the engine does, as rows of `[R, G, B, A]` pixels, row 0 (OpenGL's bottom row) first.
-private func pixels(_ context: OpaquePointer, of texture: OpaquePointer) throws -> [[[UInt8]]] {
-	var bgra = [UInt8](repeating: 0, count: side * side * 4)
-	var error = [CChar](repeating: 0, count: 256)
-	let read = yrm_texture_get_data(context, texture, &bgra, Int32(bgra.count), &error, Int32(error.count))
-	try #require(read, "no pixels: \(text(of: error))")
-
-	let pixels = stride(from: 0, to: bgra.count, by: 4).map { [bgra[$0 + 2], bgra[$0 + 1], bgra[$0], bgra[$0 + 3]] }
-	return stride(from: 0, to: pixels.count, by: side).map { Array(pixels[$0..<$0 + side]) }
-}
-
-/// The pixels of the framebuffer's colour texture, read through the C API.
-private func pixels(_ context: OpaquePointer, ofFramebuffer framebuffer: OpaquePointer) throws -> [[[UInt8]]] {
-	try pixels(context, of: try #require(yrm_framebuffer_texture(context, framebuffer)))
-}
-
-/// A whole target of `pixel`.
-private func filled(_ pixel: [UInt8]) -> [[[UInt8]]] {
-	Array(repeating: Array(repeating: pixel, count: side), count: side)
-}
 
 /// The engine draws only through these calls, so a frame drawn with them must reach its framebuffer's pixels, and be
 /// counted as the perf graph reads it: one draw, then one frame once presented.
@@ -175,5 +90,138 @@ private func filled(_ pixel: [UInt8]) -> [[[UInt8]]] {
 
 		yrm_set_blend_mode(context, Int32(YRM_BLEND_ALPHA))
 		#expect(nextMessage(context) == nil)
+	}
+}
+
+/// The engine's own draws all fit their shaders, so a refusal is a bug worth naming instead of a silently blank frame.
+struct DrawRefusal: Sendable, CustomTestStringConvertible {
+	let name: String
+	let report: String
+	let vertexSize: Int32
+	let draw: @Sendable (_ context: OpaquePointer, _ call: yrm_draw_call) -> Void
+
+	var testDescription: String { name }
+
+	static let all: [DrawRefusal] = [
+		DrawRefusal(name: "lines",
+			report: "only triangle lists, the engine's only primitive, are drawn; a draw was skipped",
+			vertexSize: 32) { context, call in
+				var call = call
+				call.primitive = Int32(YRM_PRIMITIVE_LINE_LIST)
+				yrm_draw(context, &call)
+			},
+		DrawRefusal(name: "uniforms",
+			report: "a draw whose uniform blocks aren't its shader's size was skipped",
+			vertexSize: 32) { context, call in
+				let uniforms = [UInt8](repeating: 0, count: 16)
+				uniforms.withUnsafeBytes { bytes in
+					var call = call
+					call.vertex_uniforms = bytes.baseAddress
+					call.vertex_uniforms_size = Int32(uniforms.count)
+					yrm_draw(context, &call)
+				}
+			},
+		DrawRefusal(name: "textures",
+			report: "a draw whose texture slots aren't its shader's was skipped",
+			vertexSize: 32) { context, call in
+				let textures: [OpaquePointer?] = [nil]
+				textures.withUnsafeBufferPointer { slots in
+					var call = call
+					call.textures = slots.baseAddress
+					call.texture_count = Int32(textures.count)
+					yrm_draw(context, &call)
+				}
+			},
+		DrawRefusal(name: "stride",
+			report: "a draw whose vertices aren't the size its shader reads was skipped",
+			vertexSize: 16) { context, call in
+				var call = call
+				yrm_draw(context, &call)
+			},
+		DrawRefusal(name: "past the end",
+			report: "a draw reaching past the end of its buffer was skipped",
+			vertexSize: 32) { context, call in
+				var call = call
+				call.count = 7
+				yrm_draw(context, &call)
+			},
+		DrawRefusal(name: "before the start",
+			report: "a draw reaching past the end of its buffer was skipped",
+			vertexSize: 32) { context, call in
+				var call = call
+				call.first = -1
+				call.count = 1
+				yrm_draw(context, &call)
+			},
+	]
+}
+
+/// A draw that doesn't fit its shader would make Metal read the wrong memory, so it is skipped, reported, and leaves
+/// the target as it was.
+@Test(arguments: DrawRefusal.all)
+func aDrawThatDoesNotFitItsShaderIsSkippedAndReported(_ refusal: DrawRefusal) throws {
+	try withFrame { context, shader, framebuffer in
+		// A quad over the whole target, so a draw that went through would show in red.
+		let vertices = GPURig.quad(left: -1, bottom: -1, right: 1, top: 1, color: red)
+		let buffer = try #require(yrm_vertex_buffer_create(context, refusal.vertexSize, 6))
+		defer { yrm_vertex_buffer_destroy(context, buffer) }
+
+		yrm_vertex_buffer_write(context, buffer, 0, vertices, 6)
+		let call = yrm_draw_call(shader: shader, vertices: buffer, indices: nil,
+			primitive: Int32(YRM_PRIMITIVE_TRIANGLE_LIST), first: 0, count: 6, vertex_uniforms: nil,
+			vertex_uniforms_size: 0, fragment_uniforms: nil, fragment_uniforms_size: 0, textures: nil, texture_count: 0)
+		refusal.draw(context, call)
+
+		#expect(nextMessage(context) == refusal.report)
+		#expect(try pixels(context, ofFramebuffer: framebuffer) == filled(blackPixel))
+	}
+}
+
+/// The engine clears a target as soon as it binds it, before drawing, as glClear does, so such a clear must replace
+/// the colour the framebuffer was made with.
+@Test func aClearBeforeAnyDrawReplacesTheFramebuffersColour() throws {
+	try withFrame(clearColor: red) { context, _, framebuffer in
+		yrm_clear(context, true, true)
+		let cleared = try pixels(context, ofFramebuffer: framebuffer)
+		#expect(cleared == filled(blackPixel))
+	}
+}
+
+/// The engine may draw with a framebuffer's texture after binding another target, so a framebuffer left before any
+/// draw must still have its colour.
+@Test func aFramebufferLeftBeforeAnyDrawStillGetsItsColour() throws {
+	try withFrame(clearColor: red) { context, _, framebuffer in
+		let second = try #require(yrm_framebuffer_create(context, Int32(side), Int32(side), 0, 0, 0, 1))
+		defer { yrm_framebuffer_destroy(context, second) }
+
+		yrm_bind_framebuffer(context, second)
+		#expect(try pixels(context, ofFramebuffer: framebuffer) == filled(redPixel))
+	}
+}
+
+/// A texture the engine hasn't loaded leaves its slot empty, and sampling there must give a defined colour, not
+/// whatever a missing binding reads.
+@Test func anEmptyTextureSlotSamplesOpaqueBlack() throws {
+	try withFrame(clearColor: red) { context, _, framebuffer in
+		let shader = try makeTestShader(context, fragmentName: "test_textured")
+		defer { yrm_shader_destroy(context, shader) }
+
+		let vertices = GPURig.quad(left: -1, bottom: -1, right: 1, top: 1, color: red)
+		let buffer = try #require(yrm_vertex_buffer_create(context, Int32(TestShaders.stride), 6))
+		defer { yrm_vertex_buffer_destroy(context, buffer) }
+
+		yrm_vertex_buffer_write(context, buffer, 0, vertices, 6)
+		let empty: [OpaquePointer?] = [nil]
+		empty.withUnsafeBufferPointer { slots in
+			var call = yrm_draw_call(shader: shader, vertices: buffer, indices: nil,
+				primitive: Int32(YRM_PRIMITIVE_TRIANGLE_LIST), first: 0, count: 6, vertex_uniforms: nil,
+				vertex_uniforms_size: 0, fragment_uniforms: nil, fragment_uniforms_size: 0, textures: slots.baseAddress,
+				texture_count: 1)
+			yrm_draw(context, &call)
+		}
+
+		#expect(nextMessage(context) == nil)
+		let drawn = try pixels(context, ofFramebuffer: framebuffer)
+		#expect(drawn == filled(blackPixel))
 	}
 }
