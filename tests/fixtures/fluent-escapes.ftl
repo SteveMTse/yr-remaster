@@ -1,0 +1,16 @@
+csf-plain = Plain text
+csf-empty = {""}
+csf-newline = Line one{"\u000A"}Line two
+csf-blank-line = Para one{"\u000A"}{"\u000A"}Para two
+csf-trailing-newline = End{"\u000A"}
+csf-padded = {" "}{" "}padded{" "}{" "}
+csf-only-spaces = {" "}{" "}{" "}
+csf-braces = a {"{"}b{"}"} c
+csf-control = bell{"\u0007"}end
+csf-tab = a{"\u0009"}b
+csf-quotes = say "hi" \ ok
+csf-leading-bracket = [bracket first
+csf-leading-star = *star first
+csf-leading-dot = .dot first
+csf-hash = # not a comment
+csf-unicode = café — ü

@@ -22,4 +22,10 @@
 		<PackageReference Include="NUnit3TestAdapter" Version="4.5.0" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<None Include="../tests/fixtures/fluent-escapes.ftl" Link="fixtures/fluent-escapes.ftl">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+
 </Project>
