@@ -1,5 +1,5 @@
-# Tracked upstream (OpenRA/ra2) files whose extensions the pre-commit hook would
-# otherwise reject. They are the mod authors' own art, not original game data.
+# Files that upstream OpenRA/ra2 ships with extensions the pre-commit hook would
+# otherwise reject; allowlisted as-is per docs/PLAN.md M0 step 2.
 # One repository-relative path per line; '#' starts a comment. Only exact paths
 # listed here pass, so new files with these extensions are still rejected.
 mods/ra2/bits/ammopips.shp

@@ -1,0 +1,24 @@
+#!/bin/sh
+# yr-remaster hook launcher
+# Copied into $(git-common-dir)/hooks as pre-commit and pre-merge-commit by
+# tools/git/install-hooks.sh. A copy, not a symlink: git silently skips a hook it
+# cannot run and a dangling symlink counts as missing, so the check would stop
+# without a word when the repository folder is renamed or moved.
+name="$(basename "$0")"
+
+if ! root="$(git rev-parse --show-toplevel)"; then
+	printf '%s\n' "$name: git could not find a work tree; refusing to continue." >&2
+	exit 1
+fi
+
+hook="$root/tools/git/pre-commit"
+# Fail closed: a checkout from before the hook existed must block, not wave through.
+if [ ! -f "$hook" ] || [ ! -x "$hook" ]; then
+	printf '%s\n' \
+		"$name: $hook is missing or not executable; refusing to continue." \
+		"Restore it, or run 'make hooks' again from a checkout that has it." >&2
+	exit 1
+fi
+
+# Git passes no arguments to these two hooks.
+exec "$hook"

@@ -74,7 +74,7 @@ jobs:
 
       - name: Shellcheck
         run: |
-          files=$(git ls-files 'tools/**/*.sh' 'platform/**/*.sh' 'tools/git/pre-commit')
+          files=$(git ls-files 'tools/**/*.sh' 'platform/**/*.sh' 'tools/git/pre-commit' 'tools/git/hook-launcher')
           if [ -n "$files" ]; then shellcheck $files; fi
 
       # The same script as the local pre-commit hook, over every tracked file.

@@ -199,13 +199,6 @@ test: all
 	@echo "Testing $(MOD_ID) mod MiniYAML..."
 	@./utility.sh --check-yaml
 
-# A symlink rather than a copy, so edits to tools/git/pre-commit apply at once.
-# git rev-parse --git-path also finds the hooks folder of linked worktrees.
+# See docs/design/pre-commit-hook.md for why the hooks are copied launchers.
 hooks:
-	@hook="$$(git rev-parse --git-path hooks)/pre-commit"; \
-	target="$$(git rev-parse --show-toplevel)/tools/git/pre-commit"; \
-	if [ -e "$$hook" ] && [ ! -L "$$hook" ]; then \
-		echo "$$hook exists and is not our symlink; move it away and run make hooks again."; \
-		exit 1; \
-	fi; \
-	mkdir -p "$$(dirname "$$hook")" && ln -sfn "$$target" "$$hook" && echo "Installed $$hook -> $$target"
+	@tools/git/install-hooks.sh

@@ -1,6 +1,6 @@
-"""Tests for tools/git/pre-commit, run against throwaway git repositories.
+"""Tests for tools/git/pre-commit and its installer, run against throwaway git repositories.
 
-Written from docs/design/pre-commit-hook.md before the hook existed, so they check
+Written from docs/design/pre-commit-hook.md before the code they test, so they check
 the design, not the implementation.
 """
 
@@ -14,14 +14,22 @@ import subprocess
 import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-HOOK = REPO_ROOT / "tools" / "git" / "pre-commit"
+GIT_TOOLS = REPO_ROOT / "tools" / "git"
+GIT_TOOL_FILES = ("pre-commit", "hook-launcher", "install-hooks.sh")
 ALLOWED_SHP = "mods/ra2/bits/ammopips.shp"
 # An absolute path, so the tests never pick up a stray git from the working directory.
 GIT = shutil.which("git") or "/usr/bin/git"
+# The developer's own git config (a global core.hooksPath, say) must not change results.
+ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 
 
 def _git(repo: pathlib.Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run([GIT, "-C", str(repo), *args], check=True, capture_output=True, text=True)
+    return subprocess.run([GIT, "-C", str(repo), *args], check=True, capture_output=True, text=True, env=ENV)
+
+
+def _git_status(repo: pathlib.Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Like _git, but returns failures instead of raising."""
+    return subprocess.run([GIT, "-C", str(repo), *args], capture_output=True, text=True, check=False, env=ENV)
 
 
 def _write(repo: pathlib.Path, rel: str, data: bytes = b"x") -> None:
@@ -39,6 +47,18 @@ def _run_hook(
         capture_output=True,
         text=True,
         check=False,
+        env=ENV,
+    )
+
+
+def _install(repo: pathlib.Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [str(repo / "tools" / "git" / "install-hooks.sh")],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=ENV,
     )
 
 
@@ -50,7 +70,8 @@ def repo(tmp_path: pathlib.Path) -> pathlib.Path:
     _git(tmp_path, "config", "user.name", "Test")
     hook_dir = tmp_path / "tools" / "git"
     hook_dir.mkdir(parents=True)
-    shutil.copy2(HOOK, hook_dir / "pre-commit")
+    for name in GIT_TOOL_FILES:
+        shutil.copy2(GIT_TOOLS / name, hook_dir / name)
     (hook_dir / "allowlist.txt").write_text(f"# comment line\n\n{ALLOWED_SHP}\n", encoding="utf-8")
     _write(tmp_path, ALLOWED_SHP)
     _write(tmp_path, "README.md", b"readme\n")
@@ -89,6 +110,9 @@ def test_nothing_staged_passes(repo: pathlib.Path) -> None:
         "a.map",
         "a.mpr",
         "a.yrm",
+        "rulesmd.ini",
+        "a.mmx",
+        "a.yro",
     ],
 )
 def test_game_data_extensions_are_blocked(repo: pathlib.Path, rel: str) -> None:
@@ -110,6 +134,10 @@ def test_game_data_extensions_are_blocked(repo: pathlib.Path, rel: str) -> None:
         "mods/yr/rules/imported/values.yaml",
         "mods/yr/fluent/imported/game.ftl",
         "mods/yr/maps/campaign/all01/map.yaml",
+        "GENERATED/art.png",
+        "Engine/bin/x.txt",
+        "mods/yr/rules/Imported/values.yaml",
+        "mods/YR/maps/campaign/a.yaml",
     ],
 )
 def test_data_folders_are_blocked(repo: pathlib.Path, rel: str) -> None:
@@ -244,23 +272,127 @@ def test_outside_a_git_repo_exits_2(repo: pathlib.Path, tmp_path_factory: pytest
     assert result.returncode == 2
 
 
-def test_installed_as_git_hook_blocks_commit(repo: pathlib.Path) -> None:
-    hooks = repo / ".git" / "hooks"
-    (hooks / "pre-commit").symlink_to(repo / "tools" / "git" / "pre-commit")
-    _write(repo, "test.mix")
-    _git(repo, "add", "-f", "test.mix")
-    result = subprocess.run(
-        [GIT, "-C", str(repo), "commit", "-q", "-m", "should fail"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode != 0
-    assert "test.mix" in result.stderr
-
-
 @pytest.mark.parametrize("args", [(), ("--all",)])
 def test_git_failure_fails_closed(repo: pathlib.Path, args: tuple[str, ...]) -> None:
     """If git can't list the paths, the hook must block rather than wave the commit through."""
     (repo / ".git" / "index").write_bytes(b"not an index")
     assert _run_hook(repo, *args).returncode != 0
+
+
+@pytest.mark.parametrize("name", ["engine", "generated", "build"])
+def test_data_folder_name_itself_is_blocked(repo: pathlib.Path, name: str) -> None:
+    """A gitlink or symlink called exactly like a data folder is as bad as the folder."""
+    head = _git(repo, "rev-parse", "HEAD").stdout.strip()
+    _git(repo, "update-index", "--add", "--cacheinfo", f"160000,{head},{name}")
+    result = _run_hook(repo)
+    assert result.returncode == 1
+    assert name in result.stderr
+
+
+def test_type_change_is_checked(repo: pathlib.Path) -> None:
+    """A tracked file replaced by a symlink (status T) is still checked."""
+    _write(repo, "notes.mix.txt")
+    _git(repo, "add", "notes.mix.txt")
+    _git(repo, "commit", "-q", "--no-verify", "-m", "notes")
+    _git(repo, "mv", "notes.mix.txt", "notes.mix")
+    _git(repo, "commit", "-q", "--no-verify", "-m", "renamed")
+    (repo / "notes.mix").unlink()
+    (repo / "notes.mix").symlink_to("README.md")
+    _git(repo, "add", "notes.mix")
+    assert _run_hook(repo).returncode == 1
+
+
+# --------------------------------------------------------------------------- installer
+
+
+def _hooks_dir(repo: pathlib.Path) -> pathlib.Path:
+    return repo / ".git" / "hooks"
+
+
+def test_install_puts_launchers_in_place(repo: pathlib.Path) -> None:
+    result = _install(repo)
+    assert result.returncode == 0, result.stderr
+    for name in ("pre-commit", "pre-merge-commit"):
+        hook = _hooks_dir(repo) / name
+        assert hook.is_file()
+        assert not hook.is_symlink()
+        assert os.access(hook, os.X_OK)
+
+
+def test_install_is_idempotent(repo: pathlib.Path) -> None:
+    assert _install(repo).returncode == 0
+    assert _install(repo).returncode == 0
+
+
+def test_install_replaces_an_old_symlink_to_our_hook(repo: pathlib.Path) -> None:
+    hooks = _hooks_dir(repo)
+    hooks.mkdir(exist_ok=True)
+    (hooks / "pre-commit").symlink_to(repo / "tools" / "git" / "pre-commit")
+    assert _install(repo).returncode == 0
+    assert not (hooks / "pre-commit").is_symlink()
+
+
+def test_install_refuses_a_foreign_hook(repo: pathlib.Path) -> None:
+    hooks = _hooks_dir(repo)
+    hooks.mkdir(exist_ok=True)
+    foreign = hooks / "pre-merge-commit"
+    foreign.write_text("#!/bin/sh\necho someone else's hook\n", encoding="utf-8")
+    result = _install(repo)
+    assert result.returncode != 0
+    assert "pre-merge-commit" in result.stderr
+    assert "someone else's hook" in foreign.read_text(encoding="utf-8")
+    assert not (hooks / "pre-commit").exists(), "nothing is installed when any hook is foreign"
+
+
+def test_install_refuses_core_hooks_path(repo: pathlib.Path) -> None:
+    _git(repo, "config", "core.hooksPath", str(repo / "shared-hooks"))
+    result = _install(repo)
+    assert result.returncode != 0
+    assert "core.hooksPath" in result.stderr
+    assert not (repo / "shared-hooks").exists()
+
+
+def test_installed_hook_blocks_commit(repo: pathlib.Path) -> None:
+    assert _install(repo).returncode == 0
+    _write(repo, "test.mix")
+    _git(repo, "add", "-f", "test.mix")
+    result = _git_status(repo, "commit", "-q", "-m", "should fail")
+    assert result.returncode != 0
+    assert "test.mix" in result.stderr
+
+
+def test_installed_hook_survives_moving_the_repo(repo: pathlib.Path) -> None:
+    assert _install(repo).returncode == 0
+    moved = repo.with_name(repo.name + "-moved")
+    repo.rename(moved)
+    _write(moved, "moved.mix")
+    _git(moved, "add", "-f", "moved.mix")
+    result = _git_status(moved, "commit", "-q", "-m", "should fail")
+    assert result.returncode != 0
+    assert "moved.mix" in result.stderr
+
+
+def test_missing_hook_script_refuses_every_commit(repo: pathlib.Path) -> None:
+    assert _install(repo).returncode == 0
+    (repo / "tools" / "git" / "pre-commit").unlink()
+    _write(repo, "README.md", b"harmless change\n")
+    _git(repo, "add", "README.md")
+    result = _git_status(repo, "commit", "-q", "-m", "should fail closed")
+    assert result.returncode != 0
+    assert "pre-commit" in result.stderr
+
+
+def test_merge_bringing_game_data_is_blocked(repo: pathlib.Path) -> None:
+    assert _install(repo).returncode == 0
+    base = _git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    _git(repo, "switch", "-q", "-c", "side")
+    _write(repo, "side.mix")
+    _git(repo, "add", "-f", "side.mix")
+    _git(repo, "commit", "-q", "--no-verify", "-m", "side data")
+    _git(repo, "switch", "-q", base)
+    _write(repo, "other.txt", b"diverge\n")
+    _git(repo, "add", "other.txt")
+    _git(repo, "commit", "-q", "-m", "diverge")
+    result = _git_status(repo, "merge", "--no-ff", "--no-edit", "side")
+    assert result.returncode != 0
+    assert "side.mix" in result.stderr

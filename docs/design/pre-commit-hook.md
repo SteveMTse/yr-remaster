@@ -4,39 +4,84 @@
 
 Hard rule 1 (CLAUDE.md) says original game data and anything derived from it never
 enters git. `.gitignore` stops accidental `git add .`, but not `git add -f`, files
-renamed into a tracked folder, or a pattern someone forgot. The hook is the
-enforcing check, and CI runs the same script over every tracked file, so one
-script is the single source of truth for what counts as game data.
+renamed into a tracked folder, or a pattern someone forgot. The hook is the check
+that runs before anything can be pushed, and CI runs the same script over every
+tracked file, so one script defines what counts as game data.
 
-## Interface
+## Pieces
+
+| File | Role |
+|------|------|
+| `tools/git/pre-commit` | The check itself (bash). |
+| `tools/git/allowlist.txt` | Exact paths that may have blocked names: the upstream ra2 files. |
+| `tools/git/hook-launcher` | A tiny POSIX `sh` script that `make hooks` **copies** into the hooks folder as `pre-commit` and `pre-merge-commit`. It runs the tracked check from the current work tree. |
+| `tools/git/install-hooks.sh` | The installer behind `make hooks`. |
+
+## Interfaces
 
 ```
 tools/git/pre-commit          # check the files staged for this commit (hook mode)
-tools/git/pre-commit --all    # check every tracked file (CI and manual audits)
+tools/git/pre-commit --all    # check every path in the index (CI and audits)
 tools/git/pre-commit --help
 ```
 
 - Exit 0: nothing blocked. Exit 1: one or more paths blocked; each is printed on
-  stderr with the reason. Exit 2: bad usage or not inside a git work tree.
-- Installed by `make hooks` as a symlink at `$(git rev-parse --git-path
-  hooks)/pre-commit`, so edits to the script take effect without reinstalling.
+  stderr with the reason. Exit 2: bad usage, not inside a git work tree, or git
+  couldn't list the files. Every non-zero exit stops the commit.
+- `--all` reads the index, so it includes staged additions as well as committed
+  files.
 - Reads `tools/git/allowlist.txt` from the repository root: exact repo-relative
-  paths, `#` comments and blank lines ignored.
+  paths, `#` comments and blank lines ignored. A missing allowlist means an empty one.
+
+```
+make hooks    # runs tools/git/install-hooks.sh
+```
+
+- Installs the launcher as `pre-commit` and `pre-merge-commit` in
+  `$(git rev-parse --path-format=absolute --git-common-dir)/hooks`, so linked
+  worktrees share it. Exit 0 on success, also when it is already installed.
+- **Refuses, and installs nothing**, when `core.hooksPath` is set (the hooks would
+  go to a shared folder and run in other repositories), or when either hook already
+  exists and isn't ours. A hook is ours if it contains the launcher's marker line,
+  or is a symlink whose target ends in `tools/git/pre-commit` (the M0 draft
+  installed one).
 
 ## Rules
 
-A path is **blocked** unless it is listed in the allowlist, when either:
+The path is compared in lower case (macOS file systems ignore case, so
+`GENERATED/` is `generated/`). A path is **blocked** unless it is listed in the
+allowlist (compared exactly, case and all), when either:
 
-1. its extension, compared case-insensitively, is one of
-   `mix shp vxl hva tmp pal csf aud bag idx bik wav map mpr yrm`; or
-2. it lies under a data folder: `engine/`, `engine_temp/`, `generated/`, `build/`,
-   `.delegation/`, any `imported/` folder below `mods/yr/`, or `mods/yr/maps/`
-   except `mods/yr/maps/test/`.
+1. its extension is one of
+   `mix shp vxl hva tmp pal csf aud bag idx bik wav map mpr yrm ini mmx yro`; or
+2. it is, or lies under, a data folder: `engine`, `engine_temp`, `generated`,
+   `build`, `.delegation`; or it lies under `mods/yr/` with a directory component
+   named exactly `imported`; or it lies under `mods/yr/maps/` but not
+   `mods/yr/maps/test/`.
 
-Hook mode checks added, copied, modified and renamed paths
-(`git diff --cached --name-only --diff-filter=ACMR -z`). Deletions always pass, so
-removing a mistake is never blocked. NUL-separated output keeps paths with
-spaces or newlines intact.
+`ini`, `mmx` and `yro` go beyond the plan's list: the original rules come as INI
+files and YR ships its maps as `.mmx`/`.yro` archives. Nothing upstream tracks
+them, and OpenRA mods don't use INI files.
+
+Hook mode checks every staged path except deletions
+(`git diff --cached --name-only --diff-filter=d -z`), so removing a mistake is
+never blocked. NUL-separated output keeps paths with spaces or newlines intact.
+
+## Why a copied launcher, not a symlink
+
+Git silently skips a hook it can't run, and a dangling symlink counts as missing.
+A symlink to the script stops working without a word when the repository folder
+is moved or renamed, or when the worktree it pointed into is removed. The
+launcher is a copy that resolves the script at run time from the current work
+tree, and it **refuses the commit** when the script is missing (for example after
+checking out a commit from before the hook existed). Edits to the check still
+apply at once; only edits to the launcher itself need `make hooks` again.
+
+## What the hooks don't cover
+
+`git commit --no-verify`, cherry-pick and rebase run neither hook. Merges run
+`pre-merge-commit`, which is why it is installed too. CI's `--all` audit is the
+backstop for the rest; it runs only after a push, so don't bypass the hook.
 
 ## Alternatives rejected
 
@@ -47,3 +92,6 @@ spaces or newlines intact.
 - **Allowlist by glob.** Exact paths keep the exception list as small as the 19
   upstream files it exists for; a glob such as `mods/ra2/bits/*.shp` would let new
   files through.
+- **`core.hooksPath = tools/git`.** It needs no installer, but it would replace
+  any other hooks Wenbo installs, and git would still skip the hook silently in a
+  checkout that predates it.

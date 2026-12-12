@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Enforces CLAUDE.md hard rule 1: original game data and anything derived from it
-# never enters git. Installed as .git/hooks/pre-commit through a symlink, so paths
-# are resolved from `git rev-parse --show-toplevel` rather than from $0; CI runs the
-# same script with --all to audit what is already tracked. One source of truth for
-# "what counts as game data".
+# never enters git. Git runs it through tools/git/hook-launcher, which `make hooks`
+# copies into the hooks folder, so paths are resolved from
+# `git rev-parse --show-toplevel` rather than from $0; CI runs the
+# same script with --all to audit what is already tracked. Merges run this check
+# through pre-merge-commit, and both hooks are installed by `make hooks`. One source
+# of truth for "what counts as game data".
 set -euo pipefail
 
 usage() {
@@ -13,12 +15,12 @@ Usage: tools/git/pre-commit [--all | --help]
 Blocks original game data and derived files from being committed.
 
   (no option)   check the paths staged for this commit
-  --all         check every path in the index instead (CI audit)
+  --all         check every path in the index instead (CI audit; includes staged additions)
   -h, --help    print this usage on stdout and exit 0
 
-Exit status: 0 nothing blocked, 1 at least one path blocked, 2 bad usage or not a
-git work tree. Exceptions are exact repo-relative paths, one per line, in
-tools/git/allowlist.txt; blank lines and #-comments are ignored.
+Exit status: 0 nothing blocked, 1 at least one path blocked, 2 bad usage, not a git
+work tree, or git could not list the files. Exceptions are exact repo-relative paths,
+one per line, in tools/git/allowlist.txt; blank lines and #-comments are ignored.
 EOF
 }
 
@@ -60,24 +62,30 @@ is_allowed() {
 
 # Prints the reason $1 must stay out of git, or nothing when it may be committed.
 classify() {
-	local path="$1" base ext
+	local path="$1" base ext lower
 	if is_allowed "$path"; then
 		return 0
 	fi
+	# macOS file systems ignore case, so GENERATED/art.png and mods/yr/rules/Imported/x
+	# are the same paths as their lower-case spellings; every folder pattern below
+	# matches against $lower. The allowlist compare above stays exact on purpose.
+	lower="$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')"
 	# Only the final component carries an extension: dir.mix/file has none.
-	base="${path##*/}"
+	base="${lower##*/}"
 	ext=""
 	case "$base" in
-		*.*) ext="$(printf '%s' "${base##*.}" | tr '[:upper:]' '[:lower:]')" ;;
+		*.*) ext="${base##*.}" ;;
 	esac
 	case "$ext" in
-		mix|shp|vxl|hva|tmp|pal|csf|aud|bag|idx|bik|wav|map|mpr|yrm)
+		mix|shp|vxl|hva|tmp|pal|csf|aud|bag|idx|bik|wav|map|mpr|yrm|ini|mmx|yro)
 			printf '%s\n' "game-data extension .$ext"
 			return 0
 			;;
 	esac
-	case "$path" in
-		engine/*|engine_temp/*|generated/*|build/*|.delegation/*)
+	# The bare names are listed too: a gitlink or symlink named exactly `engine`
+	# matches no `engine/*` pattern, yet it still points at the data folder.
+	case "$lower" in
+		engine|engine/*|engine_temp|engine_temp/*|generated|generated/*|build|build/*|.delegation|.delegation/*)
 			printf '%s\n' "data folder"
 			return 0
 			;;
@@ -87,16 +95,16 @@ classify() {
 	# merely named imported_something is not. The leading slash lets
 	# mods/yr/imported/x match, the trailing one stops a final component from being
 	# mistaken for a directory.
-	case "$path" in
+	case "$lower" in
 		mods/yr/*)
-			case "/${path#mods/yr/}" in
+			case "/${lower#mods/yr/}" in
 				*/imported/*)
 					printf '%s\n' "data folder"
 					return 0
 					;;
 			esac
 			# Hand-written test maps are ours; the campaign maps are not.
-			case "$path" in
+			case "$lower" in
 				mods/yr/maps/test/*) : ;;
 				mods/yr/maps/*)
 					printf '%s\n' "data folder"
@@ -130,9 +138,10 @@ load_allowlist "$root/tools/git/allowlist.txt"
 if [ "$mode" = all ]; then
 	sources=(git ls-files -z)
 else
-	# ACMR keeps deletions out: removing a mistake must never be blocked. NUL
+	# Lower-case d excludes deletions and keeps every other status, type changes
+	# (T) included: removing or replacing a mistake must never be blocked. NUL
 	# separation keeps paths with spaces or newlines intact.
-	sources=(git diff --cached --name-only --diff-filter=ACMR -z)
+	sources=(git diff --cached --name-only --diff-filter=d -z)
 fi
 
 # The path list goes through a temporary file rather than process substitution, so

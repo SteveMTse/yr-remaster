@@ -67,6 +67,10 @@ _ReSharper.*/
 *.[mM][aA][pP]
 *.[mM][pP][rR]
 *.[yY][rR][mM]
+# Original rules (INI) and YR map archives
+*.[iI][nN][iI]
+*.[mM][mM][xX]
+*.[yY][rR][oO]
 /generated/
 /build/
 /mods/yr/**/imported/
