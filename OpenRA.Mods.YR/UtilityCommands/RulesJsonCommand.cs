@@ -19,22 +19,48 @@ namespace OpenRA.Mods.YR.UtilityCommands
 	{
 		string IUtilityCommand.Name => "--rules-json";
 
-		bool IUtilityCommand.ValidateArguments(string[] args) { return args.Length == 1; }
+		bool IUtilityCommand.ValidateArguments(string[] args)
+		{
+			return args.Length == 1;
+		}
 
-		[Desc("Print the merged rules and weapons as JSON, for tools/import/rules_from_ini.py.")]
+		[Desc("Print the merged hand-written rules and weapons (not the imported values) as JSON, for tools/import/rules_from_ini.py.")]
 		void IUtilityCommand.Run(Utility utility, string[] args)
 		{
 			var modData = utility.ModData;
 			var fileSystem = modData.DefaultFileSystem;
 
-			var rules = MiniYaml.Load(fileSystem, modData.Manifest.Rules, null);
-			var weapons = MiniYaml.Load(fileSystem, modData.Manifest.Weapons, null);
+			var rules = MiniYaml.Load(fileSystem, HandWrittenFiles(modData.Manifest.Rules), null);
+			var weapons = MiniYaml.Load(fileSystem, HandWrittenFiles(modData.Manifest.Weapons), null);
 
 			using (var output = Console.OpenStandardOutput())
 			using (var writer = new Utf8JsonWriter(output))
 			{
 				WriteJson(rules, weapons, writer);
 				writer.Flush();
+			}
+		}
+
+		// Manifest entries look like `yr|rules/imported/values.yaml` or `ra2|rules/infantry.yaml`.
+		// The rules importer writes into files under a folder named `imported`, so those are skipped:
+		// an override from an earlier import would otherwise keep a trait alive that the hand-written
+		// rules no longer have.
+		public static IEnumerable<string> HandWrittenFiles(IEnumerable<string> files)
+		{
+			foreach (var entry in files)
+			{
+				var imported = false;
+				foreach (var segment in entry.Split('|', '/'))
+				{
+					if (segment.Equals("imported", StringComparison.OrdinalIgnoreCase))
+					{
+						imported = true;
+						break;
+					}
+				}
+
+				if (!imported)
+					yield return entry;
 			}
 		}
 
@@ -59,7 +85,7 @@ namespace OpenRA.Mods.YR.UtilityCommands
 			writer.WriteStartObject();
 			foreach (var node in nodes)
 			{
-				if (skipAbstract && node.Key.StartsWith("^", StringComparison.Ordinal))
+				if (skipAbstract && node.Key.StartsWith('^'))
 					continue;
 
 				if (!keys.Add(node.Key))

@@ -129,6 +129,23 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void ImportedFilesAreNotHandWritten()
+		{
+			var files = new[]
+			{
+				"yr|rules/imported/values.yaml",
+				"ra2|rules/infantry.yaml",
+				"yr|weapons/Imported/values.yaml",
+				"yr|rules/importedness.yaml",
+				"imported|values.yaml",
+			};
+
+			Assert.That(
+				RulesJsonCommand.HandWrittenFiles(files),
+				Is.EqualTo(new[] { "ra2|rules/infantry.yaml", "yr|rules/importedness.yaml" }));
+		}
+
+		[Test]
 		public void KeysAreOrdinal()
 		{
 			var rules = Merged("a:\n\tHealth:\n\t\tHP: 1\nA:\n\tHealth:\n\t\tHP: 2\n");
