@@ -74,11 +74,9 @@ jobs:
 
       - name: Shellcheck
         run: |
-          files=$(git ls-files 'tools/**/*.sh' 'platform/**/*.sh' 'tools/git/*')
+          files=$(git ls-files 'tools/**/*.sh' 'platform/**/*.sh' 'tools/git/pre-commit')
           if [ -n "$files" ]; then shellcheck $files; fi
 
+      # The same script as the local pre-commit hook, over every tracked file.
       - name: No game data tracked
-        run: |
-          if git ls-files | grep -iE '\.(mix|vxl|hva|csf|aud|bag|idx|bik|map|mpr|yrm)$'; then
-            echo "Game data must never be committed"; exit 1
-          fi
+        run: tools/git/pre-commit --all
