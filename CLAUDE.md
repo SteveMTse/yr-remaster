@@ -81,12 +81,12 @@ Wenbo has asked for **whole-milestone autonomy**:
 ## 3. Machines and tools
 
 - **Dev host:** Wenbo's MacBook Pro, Apple Silicon M5 Max, 64 GB unified memory.
+  Everything is built and run here. **The Mac version comes first** (M0–M11); iOS
+  work (Xcode) starts only at M12. Keep game code portable anyway.
 - **Graphics:** on Apple platforms the game renders through our own Metal
   renderer, `OpenRA.Platforms.Metal` (from M2b, D-013); OpenGL stays only as the
   fallback. Prefer Apple's frameworks (Metal, MetalFX, Game Controller) over
   generic ones where performance or integration is better.
-  Everything is built and run here. **The Mac version comes first** (M0–M11); iOS
-  work (Xcode) starts only at M12. Keep game code portable anyway.
 - **LM Studio** runs on the same Mac at `http://localhost:1234` with Wenbo's ~35B
   Qwen model (id in `LMSTUDIO_MODEL`). Use it through the `lmstudio` MCP server
   (`.mcp.json`) or `python3 tools/llm/delegate.py`. Memory is shared with builds and
