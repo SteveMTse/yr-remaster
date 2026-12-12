@@ -15,23 +15,23 @@ import ini
 
 RULES = """\
 [Countries]
-1=Americans
-2=Russians
-3=YuriCountry
-4=Neutral
+1=Northland
+2=Eastland
+3=Mindland
+4=Nobody
 5=Ghost
 
-[Americans]
+[Northland]
 Side=GDI
 
-[Russians]
+[Eastland]
 Side=Nod
 
-[YuriCountry]
+[Mindland]
 Side=ThirdSide
 
-[Neutral]
-Color=Grey
+[Nobody]
+Flag=none
 
 [InfantryTypes]
 1=E1
@@ -39,18 +39,18 @@ Color=Grey
 3=CIV1
 
 [E1]
-Owner=Americans, Russians,YuriCountry
-ForbiddenHouses= Russians
+Owner=Northland, Eastland,Mindland
+ForbiddenHouses= Eastland
 
 [INIT]
-Owner=Americans,YuriCountry
-RequiredHouses=YuriCountry , Nowhere
+Owner=Northland,Mindland
+RequiredHouses=Mindland , Nowhere
 
 [VehicleTypes]
 1=HTNK
 
 [HTNK]
-Owner=Russians,Atlantis
+Owner=Eastland,Atlantis
 
 [SuperWeaponTypes]
 1=NukeSpecial
@@ -69,7 +69,7 @@ def _owners(name: str) -> tuple[str, ...]:
 
 
 def test_country_sides() -> None:
-    assert f.country_sides(_rules()) == {"americans": "GDI", "russians": "Nod", "yuricountry": "ThirdSide"}
+    assert f.country_sides(_rules()) == {"northland": "GDI", "eastland": "Nod", "mindland": "ThirdSide"}
 
 
 def test_owner_sides_follow_owner_required_and_forbidden_houses() -> None:
@@ -101,8 +101,8 @@ def test_build_without_notes() -> None:
     assert "| `INIT` | ThirdSide | N |  |  | todo |" in lines
     assert "| `CIV1` | — | N |  |  | todo |" in lines
     assert "| `NukeSpecial` | — | N |  |  | todo |" in lines
-    assert "| `Russians` | Nod | — |  |  | todo |" in lines
-    assert "| `Neutral` | — | — |  |  | todo |" in lines
+    assert "| `Eastland` | Nod | — |  |  | todo |" in lines
+    assert "| `Nobody` | — | — |  |  | todo |" in lines
     assert "| `Ghost` | — | — |  |  | todo |" in lines
     header = "| " + " | ".join(f.COLUMNS) + " |"
     assert lines.count(header) == len(f.SECTIONS) + 1
@@ -112,10 +112,10 @@ def test_notes_survive_a_rebuild() -> None:
     first = f.build(_rules(), set(), {})
     edited = first.replace(
         "| `INIT` | ThirdSide | N |  |  | todo |", "| `INIT` | ThirdSide | N | mind control | M4 | missing |"
-    ).replace("| `Russians` | Nod | — |  |  | todo |", "| `Russians` | Nod | — | faction | M3 | upstream |")
+    ).replace("| `Eastland` | Nod | — |  |  | todo |", "| `Eastland` | Nod | — | faction | M3 | upstream |")
     notes = f.read_notes(edited)
     assert notes[("Infantry", "INIT")] == ("mind control", "M4", "missing")
-    assert notes[("Countries", "Russians")] == ("faction", "M3", "upstream")
+    assert notes[("Countries", "Eastland")] == ("faction", "M3", "upstream")
     assert notes[("Infantry", "E1")] == ("", "", "todo")
     rebuilt = f.build(_rules(), {"init"}, notes)
     assert "| `INIT` | ThirdSide | Y | mind control | M4 | missing |" in rebuilt.splitlines()
