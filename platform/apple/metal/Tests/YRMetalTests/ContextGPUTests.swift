@@ -63,14 +63,14 @@ final class GPURig {
 		}
 	}
 
-	/// Draws the whole buffer with one shader and at most one texture.
-	func draw(_ buffer: VertexBuffer, count: Int, shader: Shader, texture: Texture? = nil) {
+	/// Draws `count` vertices of the buffer from `first` with one shader and at most one texture.
+	func draw(_ buffer: VertexBuffer, first: Int = 0, count: Int, shader: Shader, texture: Texture? = nil) {
 		let call = DrawCall(
 			shader: shader,
 			vertices: buffer,
 			indices: nil,
 			primitive: Int32(YRM_PRIMITIVE_TRIANGLE_LIST),
-			first: 0,
+			first: first,
 			count: count,
 			vertexUniforms: UnsafeRawBufferPointer(start: nil, count: 0),
 			fragmentUniforms: UnsafeRawBufferPointer(start: nil, count: 0),

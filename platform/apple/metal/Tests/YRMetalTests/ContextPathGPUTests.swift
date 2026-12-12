@@ -123,6 +123,31 @@ struct ContextPathGPUTests {
 		#expect(rig.context.nextMessage() == nil)
 	}
 
+	/// Once a buffer has pieces, a draw from its base binds the base at the draw's first vertex, so the next such draw
+	/// in the pass must move that offset rather than draw the vertices before it again.
+	@Test func drawsFromTheBaseAtNewOffsetsReadTheirOwnVertices() throws {
+		let rig = try GPURig()
+		let framebuffer = try rig.framebuffer(width: 2, height: 2)
+		let buffer = try rig.buffer(vertexCount: 12)
+
+		// The left half in red, then the right half: its lower triangle in red and its upper one in blue.
+		let triangle = 3 * GPURig.floatsPerVertex
+		let right = GPURig.quad(left: 0, bottom: -1, right: 1, top: 1, color: Self.red)[..<triangle]
+			+ GPURig.quad(left: 0, bottom: -1, right: 1, top: 1, color: Self.blue)[triangle...]
+		Self.write(rig, GPURig.quad(left: -1, bottom: -1, right: 0, top: 1, color: Self.red) + right, to: buffer, from: 0)
+		rig.draw(buffer, count: 6, shader: rig.solidShader)
+
+		// Rewriting the left half, which that draw reads, makes a piece, so the next draws go run by run.
+		Self.write(rig, GPURig.quad(left: -1, bottom: -1, right: 0, top: 1, color: Self.green), to: buffer, from: 0)
+		#expect(!buffer.pieces.isEmpty)
+		rig.draw(buffer, first: 6, count: 3, shader: rig.solidShader)
+		rig.draw(buffer, first: 9, count: 3, shader: rig.solidShader)
+
+		let pixels = try rig.pixels(of: framebuffer, width: 2, height: 2)
+		#expect(pixels == [[Self.redPixel, Self.redPixel], [Self.redPixel, Self.bluePixel]])
+		#expect(rig.context.nextMessage() == nil)
+	}
+
 	/// A draw that pieces would split inside a quad can't be drawn run by run, so the pieces are
 	/// folded into the base first; the earlier draw keeps the old vertices and this one reads the
 	/// new ones from the base.
