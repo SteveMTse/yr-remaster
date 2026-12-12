@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 from collections.abc import Iterator
 from typing import NoReturn
@@ -305,10 +306,12 @@ def test_run_times_out(
 
 
 class Bench:
-    """Fakes for the steps of a benchmark: `runs` and `loads` record the calls; `fail` makes runs fail."""
+    """Fakes for the steps of a benchmark: `runs` and `loads` record the calls; `fail` makes runs fail,
+    and every other run writes `output` into its log."""
 
-    def __init__(self, fail: bool = False) -> None:
+    def __init__(self, *, fail: bool = False, output: str = "") -> None:
         self.fail = fail
+        self.output = output
         self.runs: list[tuple[list[str], pathlib.Path]] = []
         self.loads: list[tuple[pathlib.Path, str, int]] = []
 
@@ -317,6 +320,8 @@ class Bench:
         if self.fail:
             raise rb.BenchError("x")
 
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text(self.output, encoding="utf-8")
         return [rb.Sample(500.0, 30.0, 20.0)]
 
     def load_run(self, logs: pathlib.Path, prefix: str, skip: int) -> dict[str, bs.Summary]:
@@ -397,3 +402,47 @@ def test_main_reports_a_failed_run(
     assert rb.main([str(replay), "--output", str(tmp_path / "out")]) == rb.EXIT_ERROR
     assert capsys.readouterr().err == "renderer_bench: x\n"
     assert not (tmp_path / "out" / "summary.txt").exists()
+
+
+def test_main_stops_when_a_renderer_falls_back(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    replay: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The numbers of a renderer the game fell back to must never be reported under another's name."""
+    bench = use(
+        monkeypatch, Bench(output="Renderer initialization failed. Check graphics.log for details.\n")
+    )
+    out = tmp_path / "out"
+    assert rb.main([str(replay), "--output", str(out)]) == rb.EXIT_ERROR
+    assert len(bench.runs) == 1
+    assert bench.loads == []
+    assert capsys.readouterr().err.startswith("renderer_bench: Default did not start")
+    assert not (out / "summary.txt").exists()
+
+
+def test_a_log_without_the_fallback_line_passes(tmp_path: pathlib.Path) -> None:
+    """A run that started the renderer it was asked for is measured as usual."""
+    log = tmp_path / "Metal.log"
+    log.write_text("Metal API Validation Enabled\nLoading mod: yr\n", encoding="utf-8")
+    rb.check_renderer(log, "Metal")
+
+
+def test_a_fallback_names_the_renderer_and_the_log(tmp_path: pathlib.Path) -> None:
+    """Whoever reads the error must learn which renderer failed and where its log is."""
+    log = tmp_path / "Metal.log"
+    log.write_text(
+        "Loading mod: yr\nRenderer initialization failed. Check graphics.log for details.\nLoaded.\n",
+        encoding="utf-8",
+    )
+    expected = f"Metal did not start, so the game fell back to another renderer; see {log}"
+    with pytest.raises(rb.BenchError, match=re.escape(expected)):
+        rb.check_renderer(log, "Metal")
+
+
+def test_a_log_that_is_not_utf8_is_still_read(tmp_path: pathlib.Path) -> None:
+    """A stray byte from the game's output must not stop a benchmark."""
+    log = tmp_path / "Metal.log"
+    log.write_bytes(b"\xff\n")
+    rb.check_renderer(log, "Metal")

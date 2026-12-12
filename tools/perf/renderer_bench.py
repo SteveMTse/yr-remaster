@@ -22,8 +22,9 @@ command-line settings into the ``settings.yaml`` of the folder it runs in. The t
 ``PATH``, the content installed and no game already running: a second game would share the GPU with the
 first and skew both runs.
 
-Exit codes: 0 when both runs worked, and 2 otherwise: a precondition failed, a game failed or timed
-out, or a benchmark file is missing or malformed. argparse's own usage errors report the same code.
+Exit codes: 0 when both runs worked, and 2 otherwise: a precondition failed, a game failed, timed out
+or fell back to another renderer, or a benchmark file is missing or malformed. argparse's own usage
+errors report the same code.
 """
 
 from __future__ import annotations
@@ -62,6 +63,8 @@ KB_PER_MB = 1024.0  # ps reports RSS in kilobytes.
 IOREG = ["/usr/sbin/ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"]
 # The share of the last moments in which the GPU was busy, with every app's work counted.
 GPU_BUSY_PATTERN = re.compile(r'"Device Utilization %"=([0-9]+)')
+# What the engine prints when the renderer it was asked for fails to start and it falls back to another.
+FALLBACK_LINE = "Renderer initialization failed"
 
 
 class BenchError(Exception):
@@ -294,6 +297,13 @@ def run(arguments: list[str], log: pathlib.Path, *, sample_seconds: float, timeo
     return samples
 
 
+def check_renderer(log: pathlib.Path, renderer: str) -> None:
+    """Raise BenchError when the game that wrote `log` fell back from `renderer` to another one."""
+    text = log.read_text(encoding="utf-8", errors="replace")
+    if FALLBACK_LINE in text:
+        raise BenchError(f"{renderer} did not start, so the game fell back to another renderer; see {log}")
+
+
 def _table_line(cells: list[str], widths: list[int]) -> str:
     """One table line: the run's name left-aligned, the numbers right-aligned."""
     parts = [cells[0].ljust(widths[0])]
@@ -402,6 +412,7 @@ def main(argv: list[str] | None = None) -> int:
         for renderer, arguments in launches.items():
             log = output / f"{renderer}.log"
             samples = run(arguments, log, sample_seconds=args.sample_seconds, timeout=args.timeout)
+            check_renderer(log, renderer)
             runs.append(bs.load_run(support / rt.LOGS_NAME, run_prefix(renderer), args.skip))
             processes.append((renderer, summarise_samples(samples)))
 
