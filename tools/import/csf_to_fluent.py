@@ -18,17 +18,15 @@ Exit codes: 0 ok; 1 the table is malformed or two labels map to one key;
 from __future__ import annotations
 
 import argparse
-import os
 import pathlib
 import re
 import sys
-import tempfile
 from dataclasses import dataclass
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from csf import CsfError, CsfTable, parse_csf
-from output_paths import OutputPathError, check_output_path
+from output_paths import OutputPathError, check_output_path, write_atomically
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -105,20 +103,6 @@ def to_fluent(table: CsfTable) -> tuple[str, ConversionSummary]:
     return "".join(chunks), summary
 
 
-def _write_atomically(path: pathlib.Path, text: str) -> None:
-    """Write the Fluent file by filling a temporary file next to it and renaming it into place."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.stem}.", suffix=".tmp")
-    temporary = pathlib.Path(name)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as file:
-            file.write(text)
-        temporary.replace(path)
-    except BaseException:
-        temporary.unlink(missing_ok=True)
-        raise
-
-
 def _build_parser() -> argparse.ArgumentParser:
     """Build the command line parser for the converter."""
     parser = argparse.ArgumentParser(
@@ -165,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if not args.dry_run:
-        _write_atomically(args.output, text)
+        write_atomically(args.output, text)
 
     dry_run = " (dry run)" if args.dry_run else ""
     print(

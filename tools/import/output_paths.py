@@ -8,7 +8,9 @@ blocks them: under `generated/`, or under a folder named `imported` inside
 
 from __future__ import annotations
 
+import os
 import pathlib
+import tempfile
 
 
 class OutputPathError(ValueError):
@@ -29,3 +31,18 @@ def check_output_path(path: pathlib.Path, repo_root: pathlib.Path) -> None:
         return
 
     raise OutputPathError(f"{path}: importers write only under generated/ or a mods/yr/**/imported/ folder")
+
+
+def write_atomically(path: pathlib.Path, text: str) -> None:
+    """Write `text` by filling a temporary file next to `path` and renaming it into place, so a
+    failed or interrupted import never leaves a half-written file the mod would load."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.stem}.", suffix=".tmp")
+    temporary = pathlib.Path(name)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as file:
+            file.write(text)
+        temporary.replace(path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise

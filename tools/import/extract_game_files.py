@@ -48,9 +48,9 @@ class ExtractError(RuntimeError):
 Runner = Callable[..., subprocess.CompletedProcess[str]]  # subprocess.run's shape
 
 
-def utility_command(repo_root: pathlib.Path, mod: str, names: Sequence[str], dotnet: str) -> list[str]:
-    """The engine utility command line that extracts `names` from `mod`'s packages."""
-    return [dotnet, str(repo_root / "engine" / "bin" / "OpenRA.Utility.dll"), mod, "--extract", *names]
+def utility_command(repo_root: pathlib.Path, mod: str, arguments: Sequence[str], dotnet: str) -> list[str]:
+    """The engine utility command line that runs `arguments` (a utility command) on `mod`."""
+    return [dotnet, str(repo_root / "engine" / "bin" / "OpenRA.Utility.dll"), mod, *arguments]
 
 
 def utility_environment(repo_root: pathlib.Path) -> dict[str, str]:
@@ -101,7 +101,7 @@ def extract(
         runner = subprocess.run if run is None else run
         try:
             completed = runner(
-                utility_command(repo_root, mod, names, dotnet),
+                utility_command(repo_root, mod, ["--extract", *names], dotnet),
                 cwd=scratch,
                 env=utility_environment(repo_root),
                 capture_output=True,
@@ -176,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
         print("extract_game_files: the engine is not built; run make first", file=sys.stderr)
         return 2
 
-    command = utility_command(REPO_ROOT, args.mod, names, args.dotnet)
+    command = utility_command(REPO_ROOT, args.mod, ["--extract", *names], args.dotnet)
     if args.dry_run:
         print(f"would run: {shlex.join(command)} (files go to {output})")
         return 0
