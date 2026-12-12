@@ -89,14 +89,109 @@ def test_run_prefix_stamps_the_map_and_the_run() -> None:
 # --- launch_args --------------------------------------------------------------------
 
 
-def test_launch_args_is_the_exact_command_line() -> None:
-    assert rt.launch_args(MAP) == [
+def test_launch_args_is_the_exact_command_line(tmp_path: pathlib.Path) -> None:
+    assert rt.launch_args(MAP, tmp_path) == [
         "Game.Mod=yr",
-        f"Launch.Map={MAP}",
+        f"Engine.SupportDir={tmp_path}",
         "Graphics.VSync=False",
         "Graphics.Mode=Windowed",
         "Game.ViewportEdgeScroll=False",
+        f"Launch.Map={MAP}",
     ]
+
+
+# --- start_game ---------------------------------------------------------------------
+
+
+def test_start_game_runs_the_launcher_alone_in_its_process_group(monkeypatch: pytest.MonkeyPatch) -> None:
+    started: list[tuple[list[str], dict[str, object]]] = []
+
+    def fake_popen(argv: list[str], **kwargs: object) -> object:
+        started.append((argv, kwargs))
+        return object()
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    with pathlib.Path(os.devnull).open("wb") as output:
+        rt.start_game(["Game.Mod=yr", "Launch.Replay=a b.orarep"], output)
+
+    [(argv, kwargs)] = started
+    assert argv == [str(rt.LAUNCHER), "Game.Mod=yr", "Launch.Replay=a b.orarep"]
+    assert kwargs["cwd"] == rt.REPO
+    assert kwargs["start_new_session"] is True
+
+
+# --- prepare_support_dir ------------------------------------------------------------
+
+
+def player_folder(
+    tmp_path: pathlib.Path, *, settings: str | None = "Game:\n\tPlatform: Default\n"
+) -> pathlib.Path:
+    """Create a stand-in for the player's OpenRA folder, with one content file and optional settings."""
+    folder = tmp_path / "player"
+    write_log(folder / rt.CONTENT_NAME / "ra2" / "ra2.mix", "content\n")
+    if settings is not None:
+        write_log(folder / rt.SETTINGS_NAME, settings)
+    return folder
+
+
+def test_prepare_support_dir_links_the_content_and_copies_the_settings(tmp_path: pathlib.Path) -> None:
+    player = player_folder(tmp_path)
+    support = tmp_path / "build" / "support"
+
+    rt.prepare_support_dir(support, player)
+
+    content = support / rt.CONTENT_NAME
+    assert content.is_symlink()
+    assert content.resolve() == (player / rt.CONTENT_NAME).resolve()
+    settings = support / rt.SETTINGS_NAME
+    assert not settings.is_symlink()
+    assert settings.read_text(encoding="utf-8") == "Game:\n\tPlatform: Default\n"
+
+
+def test_prepare_support_dir_starts_fresh(tmp_path: pathlib.Path) -> None:
+    player = player_folder(tmp_path)
+    support = tmp_path / "support"
+    rt.prepare_support_dir(support, player)
+    write_log(support / rt.LOGS_NAME / "lua.log", "an earlier run\n")
+    write_log(support / rt.SETTINGS_NAME, "changed by the game\n")
+
+    rt.prepare_support_dir(support, player)
+
+    assert sorted(path.name for path in support.iterdir()) == [rt.CONTENT_NAME, rt.SETTINGS_NAME]
+    assert (support / rt.SETTINGS_NAME).read_text(encoding="utf-8") == "Game:\n\tPlatform: Default\n"
+
+
+def test_prepare_support_dir_never_changes_the_players_folder(tmp_path: pathlib.Path) -> None:
+    """Clearing the old folder removes the link to the content, never the content behind it."""
+    player = player_folder(tmp_path)
+    support = tmp_path / "support"
+    rt.prepare_support_dir(support, player)
+    write_log(support / rt.SETTINGS_NAME, "changed by the game\n")
+
+    rt.prepare_support_dir(support, player)
+    rt.prepare_support_dir(support, player)
+
+    assert (player / rt.CONTENT_NAME / "ra2" / "ra2.mix").read_text(encoding="utf-8") == "content\n"
+    assert (player / rt.SETTINGS_NAME).read_text(encoding="utf-8") == "Game:\n\tPlatform: Default\n"
+
+
+def test_prepare_support_dir_without_settings_starts_from_the_defaults(tmp_path: pathlib.Path) -> None:
+    support = tmp_path / "support"
+
+    rt.prepare_support_dir(support, player_folder(tmp_path, settings=None))
+
+    assert not (support / rt.SETTINGS_NAME).exists()
+    assert (support / rt.CONTENT_NAME).is_symlink()
+
+
+def test_prepare_support_dir_without_content_leaves_everything_alone(tmp_path: pathlib.Path) -> None:
+    support = tmp_path / "support"
+    write_log(support / rt.LOGS_NAME / "lua.log", "kept\n")
+
+    with pytest.raises(FileNotFoundError, match="no game content"):
+        rt.prepare_support_dir(support, tmp_path / "no-player")
+
+    assert (support / rt.LOGS_NAME / "lua.log").read_text(encoding="utf-8") == "kept\n"
 
 
 # --- parse_lua_log ------------------------------------------------------------------
@@ -608,14 +703,16 @@ def run_with_fake_launcher(
     *,
     timeout: float = 30.0,
 ) -> rt.RunResult:
-    """Point the runner at a fake launcher script and run `MAP` once."""
-    logs = tmp_path / "logs"
-    logs.mkdir(exist_ok=True)
+    """Point the runner at a fake launcher script and run `MAP` once in tmp_path's support folder."""
+    logs = tmp_path / "support" / rt.LOGS_NAME
+    logs.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("FAKE_TESTMAP_LOGS", str(logs))
     monkeypatch.setattr(rt, "LAUNCHER", fake_launcher(tmp_path, body))
     monkeypatch.setattr(rt, "POLL_SECONDS", 0.05)
 
-    return rt.run_once(MAP, 1, logs=logs, keep=tmp_path / "kept", timeout=timeout, stamp=STAMP)
+    return rt.run_once(
+        MAP, 1, support=tmp_path / "support", keep=tmp_path / "kept", timeout=timeout, stamp=STAMP
+    )
 
 
 def test_run_once_keeps_the_logs_of_a_passing_run(
@@ -633,7 +730,8 @@ def test_run_once_keeps_the_logs_of_a_passing_run(
     assert result.passed is True
     assert (keep_dir / f"{prefix}.lua.log").is_file()
     assert out_log.is_file()
-    assert "launched with Game.Mod=yr Launch.Map=mymap" in out_log.read_text(encoding="utf-8")
+    expected = " ".join(rt.launch_args(MAP, tmp_path / "support"))
+    assert f"launched with {expected}" in out_log.read_text(encoding="utf-8")
 
     out = capsys.readouterr().out
     assert "run 1: PASS - every case passed (1)" in out
@@ -648,8 +746,8 @@ def test_run_once_keeps_no_log_from_an_earlier_run(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A crashing run keeps neither a lua.log nor an exception log that predates its launch."""
-    logs = tmp_path / "logs"
-    logs.mkdir()
+    logs = tmp_path / "support" / rt.LOGS_NAME
+    logs.mkdir(parents=True)
     write_log(logs / "lua.log", PASSING_LOG, time.time() - 100.0)
     write_log(logs / "exception-old.log", "old\n", time.time() - 100.0)
 
@@ -673,8 +771,8 @@ def test_run_once_stops_the_game_with_sigterm(
     launched: list[subprocess.Popen[bytes]] = []
     real_launch = rt.launch
 
-    def keeping_launch(map_name: str, output: BinaryIO) -> subprocess.Popen[bytes]:
-        launched.append(real_launch(map_name, output))
+    def keeping_launch(map_name: str, output: BinaryIO, support: pathlib.Path) -> subprocess.Popen[bytes]:
+        launched.append(real_launch(map_name, output, support))
         return launched[-1]
 
     monkeypatch.setattr(rt, "launch", keeping_launch)
@@ -710,11 +808,14 @@ def test_main_dry_run_launches_nothing(
 
     monkeypatch.setattr(rt, "run_once", boom)
     monkeypatch.setattr(rt, "game_is_running", boom)
+    monkeypatch.setattr(rt, "prepare_support_dir", boom)
 
-    code = rt.main([MAP, "--dry-run", "--logs", str(tmp_path / "logs"), "--keep", str(tmp_path / "kept")])
+    code = rt.main([MAP, "--dry-run", "--keep", str(tmp_path / "kept")])
 
     assert code == 0
-    assert MAP in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert " ".join(rt.launch_args(MAP, rt.SUPPORT)) in out
+    assert f"support folder: {rt.SUPPORT}" in out
 
 
 def test_main_rejects_zero_runs(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -746,7 +847,7 @@ def test_main_without_dotnet(
     """Without `dotnet` on PATH the run stops before launching anything."""
     launched: list[str] = []
 
-    def fake_launch(map_name: str, _output: BinaryIO) -> subprocess.Popen[bytes]:
+    def fake_launch(map_name: str, _output: BinaryIO, _support: pathlib.Path) -> subprocess.Popen[bytes]:
         launched.append(map_name)
         raise AssertionError("nothing may be launched without dotnet")
 
@@ -763,6 +864,27 @@ def test_main_without_dotnet(
     assert launched == []
 
 
+def test_main_without_content(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Without installed content the run stops before preparing or launching anything."""
+
+    def boom(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("nothing may run without content")
+
+    monkeypatch.setattr(rt, "LAUNCHER", launcher_in(tmp_path))
+    monkeypatch.setattr(rt, "dotnet_on_path", lambda: True)
+    monkeypatch.setattr(rt, "USER_SUPPORT", tmp_path / "no-player")
+    monkeypatch.setattr(rt, "game_is_running", lambda: False)
+    monkeypatch.setattr(rt, "prepare_support_dir", boom)
+    monkeypatch.setattr(rt, "run_once", boom)
+
+    assert rt.main([MAP]) == 2
+    assert "no game content" in capsys.readouterr().err
+
+
 def test_main_while_the_game_is_running(
     tmp_path: pathlib.Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -770,10 +892,11 @@ def test_main_while_the_game_is_running(
 ) -> None:
     monkeypatch.setattr(rt, "LAUNCHER", launcher_in(tmp_path))
     monkeypatch.setattr(rt, "dotnet_on_path", lambda: True)
+    monkeypatch.setattr(rt, "USER_SUPPORT", player_folder(tmp_path))
     monkeypatch.setattr(rt, "game_is_running", lambda: True)
 
     assert rt.main([MAP]) == 2
-    assert capsys.readouterr().err != ""
+    assert "already running" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -792,19 +915,28 @@ def test_main_counts_the_runs(
     expected_code: int,
     expected_line: str,
 ) -> None:
-    calls: list[int] = []
+    calls: list[str] = []
+    player = player_folder(tmp_path)
 
-    def fake_run_once(_map_name: str, run: int, **_kwargs: object) -> rt.RunResult:
-        calls.append(run)
+    def fake_prepare(support: pathlib.Path, user_support: pathlib.Path) -> None:
+        assert (support, user_support) == (rt.SUPPORT, player)
+        calls.append("prepare")
+
+    def fake_run_once(_map_name: str, run: int, *, support: pathlib.Path, **_kwargs: object) -> rt.RunResult:
+        assert support == rt.SUPPORT
+        calls.append(f"run {run}")
         return results[run - 1]
 
     monkeypatch.setattr(rt, "LAUNCHER", launcher_in(tmp_path))
     monkeypatch.setattr(rt, "dotnet_on_path", lambda: True)
+    monkeypatch.setattr(rt, "USER_SUPPORT", player)
+    monkeypatch.setattr(rt, "SUPPORT", tmp_path / "support")
     monkeypatch.setattr(rt, "game_is_running", lambda: False)
+    monkeypatch.setattr(rt, "prepare_support_dir", fake_prepare)
     monkeypatch.setattr(rt, "run_once", fake_run_once)
 
     code = rt.main([MAP, "--runs", "2"])
 
     assert code == expected_code
-    assert calls == [1, 2]
+    assert calls == ["prepare", "run 1", "prepare", "run 2"]
     assert expected_line in capsys.readouterr().out
