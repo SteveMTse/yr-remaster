@@ -1,0 +1,25 @@
+# C&C The Ultimate Collection installs Red Alert 2 and Yuri's Revenge into one
+# folder, under the registry key upstream's ra2-content origin source uses.
+origin: C&C The Ultimate Collection (Origin version, English)
+	Type: RegistryDirectory
+	RegistryPrefixes: HKEY_LOCAL_MACHINE\Software\, HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\
+	RegistryKey: EA Games\Command and Conquer Red Alert II
+	RegistryValue: Install Dir
+	IDFiles:
+		ra2md.mix: 091bd7f219836a330b2339e3f8606954b4a9b01f
+	Install:
+		ContentPackage@base:
+			Name: base
+			Actions:
+				Copy: .
+					^SupportDir|Content/yr/ra2.mix: ra2.mix
+					^SupportDir|Content/yr/language.mix: language.mix
+					^SupportDir|Content/yr/ra2md.mix: ra2md.mix
+					^SupportDir|Content/yr/langmd.mix: langmd.mix
+					^SupportDir|Content/yr/expandmd01.mix: expandmd01.mix
+		ContentPackage@music:
+			Name: music
+			Actions:
+				Copy: .
+					^SupportDir|Content/yr/theme.mix: theme.mix
+					^SupportDir|Content/yr/thememd.mix: thememd.mix

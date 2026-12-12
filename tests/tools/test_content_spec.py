@@ -1065,6 +1065,30 @@ def test_real_ra2_releases() -> None:
     assert all(release.id_files for release in releases)
 
 
+def test_real_yr_mod_definitions() -> None:
+    """The yr mod's content comes from its own installer mod, from Wenbo's release only."""
+    files = content_spec.read_content_spec(REPO_ROOT / "mods", "yr")
+
+    base = ["expandmd01.mix", "langmd.mix", "language.mix", "ra2.mix", "ra2md.mix"]
+    music = ["theme.mix", "thememd.mix"]
+    assert files == sorted(
+        [content_spec.ContentFile(name, "base", True, ("origin",)) for name in base]
+        + [content_spec.ContentFile(name, "music", False, ("origin",)) for name in music],
+        key=lambda file: file.name,
+    )
+
+
+def test_real_yr_release_copies_every_file() -> None:
+    (origin,) = content_spec.read_releases(REPO_ROOT / "mods", "yr")
+
+    assert origin.key == "origin"
+    assert [id_file.path for id_file in origin.id_files] == ["ra2md.mix"]
+    assert set(origin.actions) == {"Copy"}
+    names = [file.name for file in content_spec.read_content_spec(REPO_ROOT / "mods", "yr")]
+    assert sorted(copy.destination for copy in origin.copies) == names
+    assert all(copy.source == copy.destination for copy in origin.copies)
+
+
 def test_suffixed_actions_count_as_their_action(tmp_path: pathlib.Path) -> None:
     """InstallFromSourceLogic strips `@suffix` before creating the `<key>SourceAction`."""
     a = (
