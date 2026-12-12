@@ -689,8 +689,8 @@ final class Context {
 	/// The window's drawable and depth, acquiring the drawable at the frame's first window pass,
 	/// as late as possible; nil while the window can't be seen.
 	private func windowAttachments() -> (color: any MTLTexture, depth: any MTLTexture)? {
+		// Without a presenter the window is 0×0, so no draw or clear gets this far.
 		guard let presenter else {
-			messages.report("no-window", "this context has no window, so draws to the window are skipped")
 			return nil
 		}
 
