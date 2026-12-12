@@ -1,0 +1,24 @@
+World:
+	-SpawnStartingUnits:
+	-MapStartingLocations:
+	LuaScript:
+		Scripts: survivors.lua
+	MissionData:
+		Briefing: Regression test for building survivors. Runs by itself and writes its results to lua.log.
+
+Player:
+	-ConquestVictoryConditions:
+	Shroud:
+		FogCheckboxEnabled: False
+		FogCheckboxLocked: True
+		ExploredMapCheckboxEnabled: True
+		ExploredMapCheckboxLocked: True
+
+# A power plant whose survivor can't move: survivors are nudged off their cell only when
+# they can.
+survivortest:
+	Inherits: gapowr
+	RenderSprites:
+		Image: gapowr
+	SpawnSurvivors:
+		Actors: camera
