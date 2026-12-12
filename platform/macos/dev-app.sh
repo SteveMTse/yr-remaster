@@ -10,7 +10,7 @@
 set -euo pipefail
 
 usage() {
-	sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 dry_run=false
@@ -26,7 +26,15 @@ app="$repo/build/YR Remaster (dev).app"
 
 # shellcheck source=mod.config
 . "$repo/mod.config"
-engine_dir="$repo/${ENGINE_DIRECTORY#./}"
+# The Mod SDK lets a git-ignored user.config override mod.config; honour it the same way.
+if [[ -f "$repo/user.config" ]]; then
+	# shellcheck source=/dev/null
+	. "$repo/user.config"
+fi
+case "$ENGINE_DIRECTORY" in
+	/*) engine_dir=$ENGINE_DIRECTORY ;;
+	*) engine_dir="$repo/${ENGINE_DIRECTORY#./}" ;;
+esac
 if [[ ! -f "$engine_dir/bin/OpenRA.dll" ]]; then
 	echo "dev-app: $engine_dir/bin/OpenRA.dll not found; run make first." >&2
 	exit 1
@@ -58,17 +66,21 @@ cat >"$app/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-# Paths are baked in at build time: the bundle belongs to this checkout.
+# Paths are baked in at build time: the bundle belongs to this checkout. They are
+# quoted with %q because the checkout path has a space and could hold any character.
 # LaunchServices starts apps with a minimal PATH, hence the ~/.dotnet fallback.
-cat >"$app/Contents/MacOS/launch" <<EOF
-#!/bin/bash
+{
+	echo '#!/bin/bash'
+	printf 'engine_dir=%q\nrepo=%q\nmod_id=%q\n' "$engine_dir" "$repo" "$MOD_ID"
+	cat <<'EOF'
 set -euo pipefail
-dotnet=\$(command -v dotnet || echo "\$HOME/.dotnet/dotnet")
-export DOTNET_ROOT="\${DOTNET_ROOT:-\$(dirname "\$dotnet")}"
+dotnet=$(command -v dotnet || echo "$HOME/.dotnet/dotnet")
+export DOTNET_ROOT="${DOTNET_ROOT:-$(dirname "$dotnet")}"
 cd "$engine_dir"
-exec "\$dotnet" bin/OpenRA.dll Game.Mod="$MOD_ID" Engine.EngineDir=".." \\
-	Engine.LaunchPath="$repo/launch-game.sh" Engine.ModSearchPaths="$repo/mods,./mods" "\$@"
+exec "$dotnet" bin/OpenRA.dll "Game.Mod=$mod_id" Engine.EngineDir=.. \
+	"Engine.LaunchPath=$repo/launch-game.sh" "Engine.ModSearchPaths=$repo/mods,./mods" "$@"
 EOF
+} >"$app/Contents/MacOS/launch"
 chmod +x "$app/Contents/MacOS/launch"
 
 codesign --force --sign - "$app"
