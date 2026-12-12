@@ -170,28 +170,27 @@ namespace OpenRA.Platforms.Metal
 		public void EnableScissor(int x, int y, int width, int height)
 		{
 			VerifyThreadAffinity();
-
-			if (width < 0)
-				width = 0;
-
-			if (height < 0)
-				height = 0;
-
-			var windowSize = window.EffectiveWindowSize;
-			var surfaceSize = window.SurfaceSize;
-			var scale = window.EffectiveWindowScale;
-
-			// The engine scales its UI in effective pixels while the drawable is sized in native ones.
-			if (windowSize != surfaceSize)
-			{
-				x = (int)Math.Round(scale * x);
-				y = (int)Math.Round(scale * y);
-				width = (int)Math.Round(scale * width);
-				height = (int)Math.Round(scale * height);
-			}
+			var scissor = SurfaceScissor(new Rectangle(x, y, width, height),
+				window.EffectiveWindowSize, window.SurfaceSize, window.EffectiveWindowScale);
 
 			// The scissor is context-global and clips whatever target is bound, window or framebuffer, as OpenGL's does.
-			NativeMethods.SetScissor(Handle, x, y, width, height);
+			NativeMethods.SetScissor(Handle, scissor.X, scissor.Y, scissor.Width, scissor.Height);
+		}
+
+		// The engine lays its UI out in effective pixels while the drawable is sized in native ones, so a scissor is
+		// scaled before it reaches Metal, as the engine's OpenGL context does. Kept pure so tests need no window.
+		internal static Rectangle SurfaceScissor(Rectangle scissor, Size windowSize, Size surfaceSize, float scale)
+		{
+			var width = Math.Max(scissor.Width, 0);
+			var height = Math.Max(scissor.Height, 0);
+			if (windowSize == surfaceSize)
+				return new Rectangle(scissor.X, scissor.Y, width, height);
+
+			return new Rectangle(
+				(int)Math.Round(scale * scissor.X),
+				(int)Math.Round(scale * scissor.Y),
+				(int)Math.Round(scale * width),
+				(int)Math.Round(scale * height));
 		}
 
 		public void DisableScissor()
