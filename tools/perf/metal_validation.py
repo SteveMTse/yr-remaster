@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Play a replay with the Metal renderer under Metal's API validation, and fail on any message it logs.
+
+M2b's acceptance asks that Metal's API validation (``MTL_DEBUG_LAYER=1``) report no errors during a
+10-minute skirmish. The tool plays one ``.orarep`` with ``Game.Platform=Metal`` and the validation layer
+on. An error stops the game where it happens, as the layer does by default (``man MetalValidation``: to
+log errors and carry on "may cause undefined behavior"), while warnings are logged and the game plays
+on. The run passes when the layer said it was enabled, the game quit by itself with code 0, and no line
+of its output reports a problem.
+
+Everything is written under ``build/validation/<UTC stamp>/``: ``support/``, the game's support folder,
+and ``Metal.log``, the game's output. Exit codes: 0 passed, 1 the layer reported problems, 2 otherwise
+(a precondition failed, the game failed or timed out, the layer was never enabled).
+"""
+
+from __future__ import annotations
+
+import argparse
+import pathlib
+import sys
+import time
+from collections.abc import Sequence
+
+TOOLS = pathlib.Path(__file__).resolve().parents[1]
+# run_test_map sits in tools/testmaps, next to this tool's folder rather than inside it.
+sys.path.insert(0, str(TOOLS / "testmaps"))
+
+import run_test_map as rt  # noqa: E402  (needs the path above)
+
+OUTPUT = rt.REPO / "build" / "validation"
+SUPPORT_NAME = "support"
+LOG_NAME = "Metal.log"
+STAMP_FORMAT = "%Y%m%dT%H%M%SZ"
+DEFAULT_TIMEOUT = 1800.0  # Seconds; a 12-minute replay quits well inside it, even validated.
+EXIT_PASSED = 0
+EXIT_FAILED = 1
+EXIT_ERROR = 2  # argparse's own usage errors report the same code.
+SHOWN_MESSAGES = 20
+ENABLED_BANNER = "Metal API Validation Enabled"
+# An error's assertion and the layer's warnings, which name the MTLDebug object that raised them.
+MESSAGE_MARKERS = ("failed assertion", "MTLDebug")
+VALIDATION_ENV = {
+    "MTL_DEBUG_LAYER": "1",
+    # Set although it is the default, so that an environment asking to ignore errors cannot pass a run.
+    "MTL_DEBUG_LAYER_ERROR_MODE": "assert",
+    "MTL_DEBUG_LAYER_WARNING_MODE": "nslog",
+}
+
+
+class ValidationError(Exception):
+    """A run that could not be checked (exit code 2)."""
+
+
+def game_arguments(support: pathlib.Path, replay: pathlib.Path) -> list[str]:
+    """The launcher arguments of the validated game, which plays `replay` with Metal."""
+    return [*rt.game_args(support), "Game.Platform=Metal", "Sound.Mute=True", f"Launch.Replay={replay}"]
+
+
+def validation_messages(output: str) -> list[str]:
+    """The lines of the game's output that report a validation error or warning, in order."""
+    return [line for line in output.splitlines() if any(marker in line for marker in MESSAGE_MARKERS)]
+
+
+def run(arguments: Sequence[str], log: pathlib.Path, timeout: float) -> tuple[int, str]:
+    """Play the game with validation on; its exit code and its output, which also goes to `log`."""
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("wb") as output:
+        process = rt.start_game(arguments, output, env=VALIDATION_ENV)
+        try:
+            deadline = time.monotonic() + timeout
+            while process.poll() is None and time.monotonic() < deadline:
+                time.sleep(rt.POLL_SECONDS)
+
+            # Asked before stop(), whose signals would otherwise set the exit code.
+            exit_code = process.poll()
+        finally:
+            rt.stop(process)
+
+    if exit_code is None:
+        raise ValidationError(f"the game did not quit within {timeout:g} seconds; see {log}")
+
+    return exit_code, log.read_text(encoding="utf-8", errors="replace")
+
+
+def verdict(exit_code: int, text: str, log: pathlib.Path) -> int:
+    """Report a finished run whose output is `text`; its exit code, as main returns it."""
+    # Read before the exit code: an error stops the game, and its assertion is the reason to show.
+    messages = validation_messages(text)
+    if messages:
+        shown = min(len(messages), SHOWN_MESSAGES)
+        print(f"{len(messages)} validation messages in {log}; the first {shown}:")
+        for line in messages[:shown]:
+            print(line)
+
+        return EXIT_FAILED
+
+    if exit_code != 0:
+        print(f"metal_validation: the game quit with code {exit_code}; see {log}", file=sys.stderr)
+        return EXIT_ERROR
+
+    if ENABLED_BANNER not in text:
+        print(f"metal_validation: the validation layer never said it was enabled; see {log}", file=sys.stderr)
+        return EXIT_ERROR
+
+    print(f"no validation messages in {log}")
+    return EXIT_PASSED
+
+
+def _parse_args(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("replay", type=pathlib.Path, help="the .orarep to play")
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=DEFAULT_TIMEOUT,
+        metavar="SECONDS",
+        help="stop the game if it has not quit after this long (default: %(default)g)",
+    )
+    parser.add_argument(
+        "--output",
+        type=pathlib.Path,
+        metavar="DIR",
+        help="where to write the run (default: a new folder in build/validation)",
+    )
+    parser.add_argument("--dry-run", action="store_true", help="print what would run, and run nothing")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point. Returns 0 when the run passed, 1 on validation messages, 2 on an error."""
+    args = _parse_args(argv)
+    # The launcher runs the game from the engine's folder, where a relative path would point elsewhere.
+    replay = args.replay.resolve()
+    if not replay.is_file():
+        print(f"metal_validation: no replay at {replay}", file=sys.stderr)
+        return EXIT_ERROR
+
+    output = args.output if args.output is not None else OUTPUT / time.strftime(STAMP_FORMAT, time.gmtime())
+    support = output / SUPPORT_NAME
+    log = output / LOG_NAME
+    arguments = game_arguments(support, replay)
+    if args.dry_run:
+        for name, value in VALIDATION_ENV.items():
+            print(f"{name}={value}")
+
+        print(" ".join([str(rt.LAUNCHER), *arguments]))
+        print(f"output: {output}")
+        return EXIT_PASSED
+
+    try:
+        if not rt.dotnet_on_path():
+            raise ValidationError("dotnet is not on PATH, and the launcher needs it")
+
+        if rt.game_is_running():
+            raise ValidationError("a yr game is already running; close it first")
+
+        rt.prepare_support_dir(support, rt.USER_SUPPORT)
+        exit_code, text = run(arguments, log, args.timeout)
+    except (ValidationError, FileNotFoundError) as err:
+        print(f"metal_validation: {err}", file=sys.stderr)
+        return EXIT_ERROR
+
+    return verdict(exit_code, text, log)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

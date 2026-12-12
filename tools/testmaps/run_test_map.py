@@ -39,7 +39,7 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import BinaryIO, Protocol
 
@@ -270,13 +270,19 @@ def game_is_running() -> bool:
     return result.returncode == 0
 
 
-def start_game(arguments: Sequence[str], output: BinaryIO) -> subprocess.Popen[bytes]:
-    """Start the game with `arguments`, its output going to `output`, and return the launcher process."""
+def start_game(
+    arguments: Sequence[str], output: BinaryIO, env: Mapping[str, str] | None = None
+) -> subprocess.Popen[bytes]:
+    """Start the game with `arguments`, its output going to `output`, and return the launcher process.
+
+    `env` adds variables to the game's environment, which is otherwise this process's own.
+    """
     # Its own process group, so stop() reaches the dotnet process the launcher starts. The arguments
     # are launcher arguments, never shell words, so none of them can run anything.
     return subprocess.Popen(  # noqa: S603
         [str(LAUNCHER), *arguments],
         cwd=REPO,
+        env=None if env is None else {**os.environ, **env},
         stdout=output,
         stderr=subprocess.STDOUT,
         start_new_session=True,
