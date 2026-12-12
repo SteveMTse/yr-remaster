@@ -320,3 +320,21 @@ has it. Rejected:
 
 Consequences: an OpenGL run needs the argument every time. After a Metal run the engine
 saves `Platform: Metal`, so `./launch-game.sh` follows Metal from then on.
+
+## D-026 — Open the editor from the command line, and a steady timer status in captures (2026-12-12, M2b)
+Context: M2b's acceptance includes the map editor, so the parity check must compare the
+editor's frames as it compares a replay's. Nothing opened a map in the editor at startup,
+and the parity captures showed a second flaw: while CaptureFrames holds a replay still, the
+game timer's status line blinks "Paused" on and off with the clock, so whether a screenshot
+shows it depended on the moment it was taken. Decision: engine patch 0003 adds
+`Launch.Editor=<map>`, which opens the map that `Launch.Map` would play, and patch 0002 keeps
+the status line lit under `Debug.ReproducibleCosmetics`. CaptureFrames also captures the
+editor's world, pausing it rather than a replay's timestep, and `render_parity.py --editor`
+compares those screenshots. Rejected:
+- our own load screen that reads the argument: `LogoStripeLoadScreen` is sealed, so it would
+  be a copy of it;
+- a shellmap trait that opens the editor: it would read the process's arguments itself and
+  depend on the shellmap loading first;
+- masking the timer out of the comparison: it would hide a renderer's own mistakes there.
+
+Consequences: three engine patches. All of them are small enough to offer upstream.

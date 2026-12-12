@@ -8,8 +8,10 @@ Game.CosmeticRandom. The loading screen picks its messages from a generator of i
 it picks one at each redraw, a number of times that depends on how fast the game loads,
 so drawing from Game.CosmeticRandom made the cosmetics differ between playbacks. Every
 playback of a replay then draws the same frames, so screenshots of it can be compared
-between renderers or engine versions. The setting is off by default, and the game behaves
-as before: the generators are still seeded from the clock.
+between renderers or engine versions. The game timer's status line, which blinks with the
+clock while a replay is paused or sped up, stays lit instead, so that the frames a replay
+draws while frozen don't depend on the moment they are drawn. The setting is off by
+default, and the game behaves as before: the generators are still seeded from the clock.
 
 Used by tools/testmaps/render_parity.py (docs/design/metal-renderer.md, D-022).
 
@@ -88,3 +90,18 @@ diff -ruN a/OpenRA.Mods.Common/Terrain/DefaultTileCache.cs b/OpenRA.Mods.Common/
  
  			var frameCache = new FrameCache(Game.ModData.DefaultFileSystem, Game.ModData.SpriteLoaders);
  			foreach (var t in terrainInfo.Templates)
+diff -ruN a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameTimerLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameTimerLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameTimerLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/GameTimerLogic.cs
+@@ -39,8 +39,10 @@
+ 			var tlm = world.WorldActor.TraitOrDefault<TimeLimitManager>();
+ 			var startTick = Ui.LastTickTime.Value;
+ 
++			// A blink timed by the clock would make two playbacks of a replay draw different frames.
++			var blink = !Game.Settings.Debug.ReproducibleCosmetics;
+ 			bool ShouldShowStatus() => (world.Paused || world.ReplayTimestep != world.Timestep)
+-				&& (Ui.LastTickTime.Value - startTick) / 1000 % 2 == 0;
++				&& (!blink || (Ui.LastTickTime.Value - startTick) / 1000 % 2 == 0);
+ 
+ 			bool Paused() => world.Paused || world.ReplayTimestep == 0;
+ 

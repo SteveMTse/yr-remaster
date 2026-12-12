@@ -1,0 +1,60 @@
+Adds a launch argument that opens a map in the map editor.
+
+Launch.Map starts a game on a map, but nothing opened a map in the editor at startup, which
+an automated check of the editor needs: Launch.Editor=<map> opens the map that Launch.Map
+would play, named by its UID or its package's file name. The lookup Launch.Map used moves
+into Game.FindLaunchMap, which both share.
+
+Used by tools/testmaps/render_parity.py --editor (docs/design/metal-renderer.md, D-026).
+
+diff -ruN a/OpenRA.Game/Game.cs b/OpenRA.Game/Game.cs
+--- a/OpenRA.Game/Game.cs
++++ b/OpenRA.Game/Game.cs
+@@ -985,11 +985,16 @@
+ 				Order.Command($"state {Session.ClientState.Ready}")
+ 			};
+ 
++			CreateAndStartLocalServer(FindLaunchMap(launchMap).Uid, orders);
++		}
++
++		public static MapPreview FindLaunchMap(string launchMap)
++		{
+ 			var map = ModData.MapCache.SingleOrDefault(m => m.Uid == launchMap || Path.GetFileName(m.PackageName) == launchMap);
+ 			if (map == null)
+ 				throw new ArgumentException($"Could not find map '{launchMap}'.");
+ 
+-			CreateAndStartLocalServer(map.Uid, orders);
++			return map;
+ 		}
+ 
+ 		public static void FinishBenchmark()
+diff -ruN a/OpenRA.Game/Support/LaunchArguments.cs b/OpenRA.Game/Support/LaunchArguments.cs
+--- a/OpenRA.Game/Support/LaunchArguments.cs
++++ b/OpenRA.Game/Support/LaunchArguments.cs
+@@ -31,6 +31,9 @@
+ 		[Desc("Automatically start playing the given map.")]
+ 		public string Map;
+ 
++		[Desc("Automatically open the given map in the map editor.")]
++		public string Editor;
++
+ 		public LaunchArguments(Arguments args)
+ 		{
+ 			if (args == null)
+diff -ruN a/OpenRA.Mods.Common/LoadScreens/BlankLoadScreen.cs b/OpenRA.Mods.Common/LoadScreens/BlankLoadScreen.cs
+--- a/OpenRA.Mods.Common/LoadScreens/BlankLoadScreen.cs
++++ b/OpenRA.Mods.Common/LoadScreens/BlankLoadScreen.cs
+@@ -73,6 +73,13 @@
+ 				return;
+ 			}
+ 
++			// Open a map in the editor directly
++			if (!string.IsNullOrEmpty(Launch.Editor))
++			{
++				Game.LoadEditor(Game.FindLaunchMap(Launch.Editor).Uid);
++				return;
++			}
++
+ 			// Load a replay directly
+ 			if (!string.IsNullOrEmpty(Launch.Replay))
+ 			{
