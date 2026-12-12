@@ -23,4 +23,10 @@
 		<PackageReference Include="NUnit3TestAdapter" Version="4.5.0" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<None Include="../platform/apple/metal/Sources/CYRMetal/include/yrmetal.h" Link="fixtures/yrmetal.h">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+
 </Project>
