@@ -25,8 +25,9 @@ class _FakeLMStudio(BaseHTTPRequestHandler):
     finish_reason: ClassVar[str] = "stop"
     reasoning: ClassVar[str] = ""
     last_request: ClassVar[dict[str, Any]] = {}
-    # LM Studio's own model list (/api/v0/models); None for a server without that API.
-    models: ClassVar[list[dict[str, Any]] | None] = None
+    # LM Studio's own model list (/api/v0/models); None for a server without that API. Entries
+    # are Any so that a test can serve malformed ones.
+    models: ClassVar[list[Any] | None] = None
     chat_status: ClassVar[int] = 200
 
     def log_message(self, *args: Any) -> None:
@@ -537,3 +538,58 @@ def test_display_path_is_relative_inside_the_repository_only(tmp_path: pathlib.P
         == "tools/llm/delegate.py"
     )
     assert delegate._display_path(tmp_path / "notes.md") == (tmp_path / "notes.md").as_posix()
+
+
+def test_model_states_skips_entries_without_an_id(server: type[_FakeLMStudio]) -> None:
+    """An entry the tool can't name is skipped, and a context length that isn't a number is unknown."""
+    server.models = [
+        "not an object",
+        {"state": "loaded"},
+        {"id": "", "state": "loaded"},
+        {"id": "kept", "state": "loaded", "loaded_context_length": 8192, "max_context_length": "large"},
+    ]
+    assert delegate.model_states() == [
+        delegate.ModelState(id="kept", state="loaded", loaded_context=8192, max_context=None),
+    ]
+
+
+def test_model_states_passes_on_an_error_other_than_not_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only a 404 means the server has no such API; any other error reaches the caller."""
+
+    def fail(*_: object, **__: object) -> dict[str, Any]:
+        raise delegate.HttpStatusError("LM Studio returned HTTP 500 for /api/v0/models: boom", status=500)
+
+    monkeypatch.setattr(delegate, "_http_json", fail)
+
+    with pytest.raises(delegate.HttpStatusError) as caught:
+        delegate.model_states()
+
+    assert caught.value.status == 500
+
+
+def test_a_reply_that_is_not_a_json_object_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A server that answers with a JSON array instead of an object must fail loudly, not crash on `.get`."""
+
+    class Reply:
+        def __enter__(self) -> Reply:
+            return self
+
+        def __exit__(self, *_: object, **__: object) -> None:
+            return None
+
+        def read(self) -> bytes:
+            return b"[1, 2]"
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *_, **__: Reply())
+
+    with pytest.raises(delegate.DelegationError, match="Unexpected non-object JSON"):
+        delegate.list_models()
+
+
+def test_a_reply_without_choices_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An answer with no choices fails with the reply in the message, not an IndexError."""
+    monkeypatch.setattr(delegate, "_http_json", lambda *_, **__: {"choices": []})
+    with pytest.raises(delegate.DelegationError, match="Unexpected response shape"):
+        delegate._complete("coder-a", "task", temperature=0.2, max_tokens=10, timeout=5)
