@@ -43,7 +43,7 @@ jobs:
         run: |
           sudo apt-get install -y lua5.1 lua-check
           make check-scripts
-          luacheck mods/yr/maps
+          luacheck mods/yr/maps mods/yr/scripts
           # CI has no game files: placeholders let the yr mod load without them.
           python3 tools/import/run_imports.py --placeholders
           make ALLOW_IMPORT_PLACEHOLDERS=1 TREAT_WARNINGS_AS_ERRORS=true test

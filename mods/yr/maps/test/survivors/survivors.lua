@@ -2,12 +2,13 @@
    Regression test for building survivors (OpenRA.Mods.RA2 SpawnSurvivors).
 
    It plays itself. Run
-     ./launch-game.sh Game.Mod=yr Launch.Map=survivors Graphics.VSync=False
-   and read the "TEST survivors" lines in the lua log. Three cases:
-     spawned    a power plant killed by an explosion leaves survivors on its footprint,
-                and they stay next to it;
-     deathtype  a power plant killed by a damage type it does not list leaves none;
-     immobile   a survivor that cannot move stays where it was created, and the game goes on.
+     tools/testmaps/run_test_map.py survivors
+   which starts the game on this map and prints the "TEST survivors" lines of the lua log.
+   Three cases:
+     spawned    a building killed by a damage type it lists leaves its three survivors on its
+                footprint, and each is nudged to a cell next to it;
+     deathtype  a building killed by a damage type it does not list leaves none;
+     immobile   a survivor that cannot move stays where it appeared, and the game goes on.
    The cases run one after another. The map is revealed and the camera looks at the buildings,
    so a run can also be watched. If the game crashes, no verdict line is printed: the missing
    line is the failure.
@@ -27,28 +28,12 @@ View = CPos.New(80, 10)
 -- A nudge is one cell, so the survivors are idle long before this.
 SettleTime = DateTime.Seconds(5)
 
-Results = { }
+-- survivortest's survivors, set in the map's rules.
+SurvivorCount = 3
 
-Report = function(name, passed, detail)
-	if Results[name] ~= nil then
-		return
-	end
-
-	Results[name] = passed
-	local verdict = "FAIL"
-	if passed then
-		verdict = "PASS"
-	end
-
-	print("TEST survivors " .. name .. ": " .. verdict .. " (" .. detail .. ")")
-	if Results.spawned ~= nil and Results.deathtype ~= nil and Results.immobile ~= nil then
-		print("TEST survivors done")
-	end
-end
-
-Look = function(cell)
-	Camera.Position = Map.CenterOfCell(cell)
-end
+-- Half the distance between opposite sides of a cell, so a point closer than this to a cell's
+-- centre is inside the cell.
+CellRadius = 512
 
 -- True when `cell` is one of the four cells of a 2x2 footprint.
 InFootprint = function(cell, spot)
@@ -62,50 +47,78 @@ NextToFootprint = function(cell, spot)
 	return d.X >= -1 and d.X <= 2 and d.Y >= -1 and d.Y <= 2
 end
 
--- The power plant lists ExplosionDeath, so the explosion spawns its e1 survivors.
+-- Survivors are checked by position, not cell, in the tick after they appear: by then a survivor
+-- may have taken its first step, and a moving actor's cell is the one it is moving into.
+NearFootprint = function(pos, spot)
+	for dx = 0, 1 do
+		for dy = 0, 1 do
+			local d = pos - Map.CenterOfCell(spot + CVec.New(dx, dy))
+			if d.X * d.X + d.Y * d.Y < CellRadius * CellRadius then
+				return true
+			end
+		end
+	end
+
+	return false
+end
+
+-- The survivortest building lists ExplosionDeath, so the explosion spawns its e1 survivors.
 RunSpawned = function(building, deathTypeBuilding, immobileBuilding)
-	local before = #Tester.GetActorsByType("e1")
+	local finish = function(passed, detail)
+		TestMap.Report("spawned", passed, detail)
+		RunDeathType(deathTypeBuilding, immobileBuilding)
+	end
+
 	building.Kill("ExplosionDeath")
 
 	-- The trait creates the survivors at the end of the tick in which the building dies.
 	Trigger.AfterDelay(1, function()
 		local survivors = Tester.GetActorsByType("e1")
-		if #survivors - before < 1 then
-			Report("spawned", false, "no survivors")
-			RunDeathType(deathTypeBuilding, immobileBuilding)
+		if #survivors ~= SurvivorCount then
+			finish(false, "expected " .. SurvivorCount .. " survivors, found " .. #survivors)
 			return
 		end
 
-		for _, survivor in ipairs(survivors) do
-			if not InFootprint(survivor.Location, SpotSpawned) then
-				Report("spawned", false, "a survivor appeared off the footprint")
-				RunDeathType(deathTypeBuilding, immobileBuilding)
+		local appeared = { }
+		for i, survivor in ipairs(survivors) do
+			if not NearFootprint(survivor.CenterPosition, SpotSpawned) then
+				finish(false, "a survivor appeared off the footprint")
 				return
 			end
+
+			appeared[i] = survivor.CenterPosition
 		end
 
 		Trigger.AfterDelay(SettleTime, function()
-			for _, survivor in ipairs(survivors) do
-				if survivor.IsDead or not NextToFootprint(survivor.Location, SpotSpawned) then
-					Report("spawned", false, "a survivor walked away from the building")
-					RunDeathType(deathTypeBuilding, immobileBuilding)
+			for i, survivor in ipairs(survivors) do
+				if survivor.IsDead then
+					finish(false, "a survivor died")
+					return
+				end
+
+				if not NextToFootprint(survivor.Location, SpotSpawned) then
+					finish(false, "a survivor walked away from the building")
 					return
 				end
 
 				if not survivor.IsIdle then
-					Report("spawned", false, "a survivor is still moving")
-					RunDeathType(deathTypeBuilding, immobileBuilding)
+					finish(false, "a survivor is still moving")
+					return
+				end
+
+				-- An idle survivor that never left the spot where it appeared was not nudged.
+				if survivor.CenterPosition == appeared[i] then
+					finish(false, "a survivor was not nudged")
 					return
 				end
 			end
 
-			Report("spawned", true, #survivors .. " survivors stayed next to the building")
-			RunDeathType(deathTypeBuilding, immobileBuilding)
+			finish(true, SurvivorCount .. " survivors were nudged next to the building")
 		end)
 	end)
 end
 
--- A second power plant, killed by a damage type it does not list, leaves no survivors.
+-- A second `survivortest`, killed by a damage type it does not list, leaves no survivors.
 RunDeathType = function(building, immobileBuilding)
 	local before = #Tester.GetActorsByType("e1")
 	building.Kill("UnlistedDeath")
@@ -113,45 +126,50 @@ RunDeathType = function(building, immobileBuilding)
 	Trigger.AfterDelay(1, function()
 		local spawned = #Tester.GetActorsByType("e1") - before
 		if spawned == 0 then
-			Report("deathtype", true, "no survivors")
+			TestMap.Report("deathtype", true, "no survivors")
 		else
-			Report("deathtype", false, spawned .. " survivors for a damage type the building does not list")
+			TestMap.Report("deathtype", false, spawned .. " survivors for a damage type the building does not list")
 		end
 
 		RunImmobile(immobileBuilding)
 	end)
 end
 
--- The survivortest building's only survivor is a camera, which cannot move: nudging it must not
+-- The immobiletest building's only survivor is a camera, which cannot move: nudging it must not
 -- crash the game.
 RunImmobile = function(building)
 	building.Kill("ExplosionDeath")
 
 	Trigger.AfterDelay(1, function()
 		local cameras = Tester.GetActorsByType("camera")
-		if #cameras ~= 1 or not InFootprint(cameras[1].Location, SpotImmobile) then
-			Report("immobile", false, "expected one survivor on the footprint, found " .. #cameras)
+		if #cameras ~= 1 then
+			TestMap.Report("immobile", false, "expected one survivor, found " .. #cameras)
 			return
 		end
 
 		local camera = cameras[1]
+		if not InFootprint(camera.Location, SpotImmobile) then
+			TestMap.Report("immobile", false, "the survivor appeared off the footprint")
+			return
+		end
+
 		Trigger.AfterDelay(SettleTime, function()
 			if not camera.IsDead and InFootprint(camera.Location, SpotImmobile) then
-				Report("immobile", true, "it stayed on the footprint")
+				TestMap.Report("immobile", true, "it stayed on the footprint")
 			else
-				Report("immobile", false, "it moved or was removed")
+				TestMap.Report("immobile", false, "it moved or was removed")
 			end
 		end)
 	end)
 end
 
 WorldLoaded = function()
-	print("TEST survivors started")
-	Look(View)
+	TestMap.Start("survivors", { "spawned", "deathtype", "immobile" })
+	TestMap.Look(View)
 
-	local spawnedBuilding = Actor.Create("gapowr", true, { Owner = Tester, Location = SpotSpawned })
-	local deathTypeBuilding = Actor.Create("gapowr", true, { Owner = Tester, Location = SpotDeathType })
-	local immobileBuilding = Actor.Create("survivortest", true, { Owner = Tester, Location = SpotImmobile })
+	local spawnedBuilding = Actor.Create("survivortest", true, { Owner = Tester, Location = SpotSpawned })
+	local deathTypeBuilding = Actor.Create("survivortest", true, { Owner = Tester, Location = SpotDeathType })
+	local immobileBuilding = Actor.Create("immobiletest", true, { Owner = Tester, Location = SpotImmobile })
 
 	-- Let the buildings finish being created before killing the first one.
 	Trigger.AfterDelay(DateTime.Seconds(1), function()

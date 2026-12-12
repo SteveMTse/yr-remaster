@@ -17,3 +17,6 @@ read_globals = {
 
 -- A map script's own functions and tables are top-level globals by the engine's convention.
 allow_defined_top = true
+
+-- The test maps' shared helper defines TestMap; the test-map scripts only read it.
+files["mods/yr/maps/test"] = { read_globals = { "TestMap" } }

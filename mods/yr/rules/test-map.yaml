@@ -1,0 +1,14 @@
+# Shared by the self-checking test maps in mods/yr/maps/test/, which list it first in their
+# map.yaml's Rules. Their scripts set the scene, so a test map starts empty and never ends,
+# and the whole map is revealed so a run can be watched.
+World:
+	-SpawnStartingUnits:
+	-MapStartingLocations:
+
+Player:
+	-ConquestVictoryConditions:
+	Shroud:
+		FogCheckboxEnabled: False
+		FogCheckboxLocked: True
+		ExploredMapCheckboxEnabled: True
+		ExploredMapCheckboxLocked: True
