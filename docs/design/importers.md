@@ -68,8 +68,58 @@ The engine's Fluent library (Linguini) must read back exactly the original
 string. `OpenRA.Mods.YR.Tests` checks that on a committed fixture made only of our
 own strings that cover every rule above.
 
-## Rules: `rules_from_ini.py`
+## Rules: `ini.py`, `rules_from_ini.py`
 
-Designed in its own section once the strings importer lands (M2 step 4):
-the INI parser, the mapping table `ini_mapping.yaml`, unit conversions and their
-derivation (`docs/DECISIONS.md`).
+### INI semantics (`ini.py`)
+
+The parser follows the INI reader in EA's GPL source release of Red Alert
+(`REDALERT/INI.CPP`, `READLINE.CPP`, `SEARCH.H` in
+electronicarts/CnC_Remastered_Collection), the code Tiberian Sun and Red Alert 2
+grew from:
+
+- Only LF ends a line; every CR is dropped. Each whole line is trimmed of ASCII
+  whitespace (C `isspace`) before anything else.
+- Lines before the first header are ignored. A header line starts with `[` and
+  contains `]`; the name is the text between, trimmed; the rest is ignored. A `[`
+  line without `]` is an ordinary line, so the entries after it stay in the
+  current section.
+- `;` starts a comment anywhere on a line. A line without `=` is ignored, and so
+  is a line whose key or value is empty after trimming.
+- A section with no entries is not stored.
+- Sections and keys are found by a CRC of their name; the parser matches them
+  case-insensitively.
+- A key that appears twice in a section is added twice to an index that is then
+  sorted with `qsort` and searched with `bsearch`, so the original doesn't define
+  which one wins. Two equal values are harmless; two different values make the key
+  ambiguous, and reading it is an error naming both lines. (`rulesmd.ini` has no
+  such key.)
+- Bytes are decoded as Windows-1252, the files' code page.
+
+Two deliberate differences, because Red Alert 2's own files need them:
+
+- Lines aren't cut at the original's 128 characters. One setting in `rulesmd.ini`
+  is longer, so the later games' limit is evidently larger.
+- A repeated section is merged into the first. The original indexes both copies
+  the way it does repeated keys, so a key whose copies disagree is ambiguous here
+  too. (`artmd.ini` repeats one section, and its copies don't conflict.)
+
+### Mapping
+
+`tools/import/ini_mapping.yaml` (committed) lists, per INI key, the OpenRA trait
+field it sets and the conversion to apply. M2 covers the simple numeric keys of
+units, buildings and weapons; structure (which traits an actor has) stays in the
+hand-written YAML. The importer writes values only for actors and weapons that the
+mod's rules already define, because a value on an actor with no traits would make a
+broken actor.
+
+### Unit conversions
+
+| RA2 | OpenRA | Conversion | Basis |
+|-----|--------|------------|-------|
+| distance in cells (`Range`, `Sight`) | `WDist` | × 1024, rounded | a cell is 256 leptons in RA2 and 1024 units (`1c0`) in OpenRA |
+| facing rate (`ROT`) | `WAngle` per tick | × 4 | RA2 facings run 0–255, `WAngle` 0–1023; upstream uses the same factor |
+| time in frames (`ROF`) | ticks | × 1 | one RA2 frame is one OpenRA tick, as upstream ra2 balances it; game speed is set by the mod's `Timestep` |
+| `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream ra2 uses throughout its play-tested rules. The game's own formula couldn't be confirmed from a primary source; verify it before M5's fidelity pass |
+| `Strength`, `Cost`, `Damage`, `Power` | same | × 1 | same units |
+
+The full derivation goes in `docs/DECISIONS.md` with the importer.
