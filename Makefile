@@ -32,7 +32,7 @@
 #   make check-sdk-scripts
 #   make check-packaging-scripts
 
-.PHONY: check-sdk-scripts check-packaging-scripts check-variables engine all clean version check-scripts check test hooks
+.PHONY: check-sdk-scripts check-packaging-scripts check-variables engine all clean version check-scripts check test hooks build check-imports import
 .DEFAULT_GOAL := all
 
 PYTHON = $(shell command -v python3 2> /dev/null)
@@ -146,7 +146,10 @@ engine: check-variables check-sdk-scripts
 	@./fetch-engine.sh || (printf "Unable to continue without engine files\n"; exit 1)
 	@cd $(ENGINE_DIRECTORY) && make RUNTIME=$(RUNTIME) TARGETPLATFORM=$(TARGETPLATFORM) all
 
-all: engine
+all: build
+	@$(MAKE) --no-print-directory check-imports
+
+build: engine
 ifeq ($(RUNTIME), mono)
 	@command -v $(MSBUILD) >/dev/null || (echo "OpenRA requires the '$(MSBUILD)' tool provided by Mono >= 6.12."; exit 1)
 ifneq ("$(MOD_SOLUTION_FILES)","")
@@ -155,6 +158,22 @@ endif
 else
 	@find . -maxdepth 1 -name '*.sln' -exec $(DOTNET) build -c ${CONFIGURATION} -p:TargetPlatform=$(TARGETPLATFORM) \;
 endif
+
+# The yr mod loads files that make import writes from the game's own files.
+IMPORTED_FILES = mods/yr/fluent/imported/game.ftl
+
+check-imports:
+	@for f in $(IMPORTED_FILES); do \
+		if [ ! -f "$$f" ]; then \
+			echo "Missing $$f."; \
+			echo "Run 'make import' (needs the game content installed by tools/import/install_content.py --mod yr)."; \
+			echo "On a machine without the game, 'python3 tools/import/run_imports.py --placeholders' lets the mod load."; \
+			exit 1; \
+		fi; \
+	done
+
+import: build
+	@python3 tools/import/run_imports.py
 
 clean: engine
 ifneq ("$(MOD_SOLUTION_FILES)","")

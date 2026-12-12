@@ -13,6 +13,8 @@ FileSystem: ContentInstallerFileSystem
 	SystemPackages:
 		^EngineDir
 		$yr: yr
+		# make import writes these from the game's own files (git-ignored).
+		yr|fluent/imported: imported
 		$ra2: ra2
 		$ts: ts
 		^EngineDir|mods/common: common
@@ -240,9 +242,12 @@ FluentMessages:
 	ra2|fluent/chrome.ftl
 	ra2|fluent/hotkeys.ftl
 	yr|fluent/mod.ftl
+	imported|game.ftl
 	ra2|fluent/rules.ftl
 
-AllowUnusedFluentMessagesInExternalPackages: false
+# The imported string table holds every string of the game; rules use only some of them.
+# The ra2 reference mod's own lint still checks its strings for unused keys.
+AllowUnusedFluentMessagesInExternalPackages: true
 
 Hotkeys:
 	common|hotkeys/game.yaml
