@@ -1,93 +1,84 @@
-name: Continuous Integration
+name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
-  contents: read  #  to fetch code (actions/checkout)
+  contents: read
+
+# Private repo: Actions minutes are limited, so cancel superseded runs.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  linux:
-    name: Linux (.NET 6.0)
-    runs-on: ubuntu-22.04
-
+  mod:
+    name: Mod build, style and YAML checks (Linux, .NET)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - name: Remove System .NET
-        run: sudo apt-get remove -y dotnet*
-
-      - name: Clone Repository
+      - name: Clone repository
         uses: actions/checkout@v6
 
-      - name: Install .NET 6.0
+      # Keep this in step with the .NET version the pinned engine targets
+      # (see docs/STATUS.md "Toolchain"); update it together with ENGINE_VERSION.
+      - name: Install .NET
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '6.0.x'
 
-      - name: Prepare Environment
+      - name: Check mod.config line endings
         run: |
-          . mod.config;
-          awk '/\r$$/ { exit(1); }' mod.config || (printf "Invalid mod.config format. File must be saved using unix-style (LF, not CRLF or CR) line endings.\n"; exit 1);
+          . mod.config
+          awk '/\r$/ { exit(1); }' mod.config || (echo "mod.config must use LF line endings"; exit 1)
 
-      - name: Check Code
+      - name: Code style and analyzers
         run: |
           make check
           make check-packaging-scripts
 
-      - name: Check Mod
+      - name: Lua syntax, YAML and rule lint
         run: |
-          sudo apt-get install lua5.1
+          sudo apt-get install -y lua5.1
           make check-scripts
           make TREAT_WARNINGS_AS_ERRORS=true test
 
-  linux-mono:
-    name: Linux (mono)
-    runs-on: ubuntu-22.04
-
+  tools:
+    name: Python tools (ruff, mypy, pytest), shell scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - name: Clone Repository
+      - name: Clone repository
         uses: actions/checkout@v6
 
-      - name: Prepare Environment
-        run: |
-          . mod.config;
-          awk '/\r$$/ { exit(1); }' mod.config || (printf "Invalid mod.config format. File must be saved using unix-style (LF, not CRLF or CR) line endings.\n"; exit 1);
-
-      - name: Check Code
-        run: |
-          # check-packaging-scripts does not depend on .net/mono, so is not needed here
-          mono --version
-          make RUNTIME=mono check
-
-      - name: Check Mod
-        run: |
-          # check-scripts does not depend on .net/mono, so is not needed here
-          make RUNTIME=mono TREAT_WARNINGS_AS_ERRORS=true test
-
-  windows:
-    name: Windows (.NET 6.0)
-    runs-on: windows-2022
-
-    steps:
-      - name: Clone Repository
-        uses: actions/checkout@v6
-
-      - name: Install .NET 6.0
-        uses: actions/setup-dotnet@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
         with:
-          dotnet-version: '6.0.x'
+          python-version: '3.12'
 
-      - name: Check Code
-        shell: powershell
-        run: |
-          # Work around runtime failures on the GH Actions runner
-          dotnet nuget add source https://api.nuget.org/v3/index.json -n nuget.org
-          .\make.ps1 check
+      - name: Install tooling
+        run: python -m pip install -r requirements-dev.txt
 
-      - name: Check Mods
+      - name: Ruff
         run: |
-          choco install lua --version 5.1.5.52 --no-progress
-          $ENV:Path = $ENV:Path + ";C:\Program Files (x86)\Lua\5.1\"
-          $ENV:TREAT_WARNINGS_AS_ERRORS = "true"
-          .\make.ps1 check-scripts
-          .\make.ps1 test
+          ruff check tools tests
+          ruff format --check tools tests
+
+      - name: Mypy (strict)
+        run: mypy tools
+
+      - name: Pytest with coverage
+        run: pytest --cov=tools --cov-report=term-missing
+
+      - name: Shellcheck
+        run: |
+          files=$(git ls-files 'tools/**/*.sh' 'platform/**/*.sh' 'tools/git/*')
+          if [ -n "$files" ]; then shellcheck $files; fi
+
+      - name: No game data tracked
+        run: |
+          if git ls-files | grep -iE '\.(mix|vxl|hva|csf|aud|bag|idx|bik|map|mpr|yrm)$'; then
+            echo "Game data must never be committed"; exit 1
+          fi

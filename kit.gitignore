@@ -48,3 +48,10 @@ platform/ios/native/build/
 *.xcuserstate
 xcuserdata/
 DerivedData/
+
+# Python tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+__pycache__/

@@ -1,65 +1,96 @@
-# Delegating work to local models (LM Studio)
+# Working with the local model (LM Studio)
 
-Claude Code is the lead engineer. Local models in LM Studio are **draft writers**
-for bounded tasks. They save your context and time on repetitive, well-specified
-work. Their output is never trusted until you have reviewed, built and tested it.
+## Roles
+
+Wenbo wants the **local model to do the heavy lifting** and **Claude Code to guarantee
+quality**. So, by default:
+
+| Claude Code (you) | Local model (LM Studio) |
+|-------------------|-------------------------|
+| Architecture, design notes, interfaces (class and trait signatures, YAML schemas, Lua framework API) | Implementation of those interfaces |
+| Test plans, and the tests for core logic (see "Independent tests") | Bulk YAML (actors, weapons, sequences), mission Lua drafts, parsers, scripts, boilerplate, and the remaining tests |
+| Review of every line, builds, linters, play-testing, screenshots | Revisions in response to your review comments |
+| Engine patches, determinism-critical simulation core, iOS runtime and signing, git, security | — |
+| Final integration, milestone reports, the `code-reviewer` subagent pass | — |
+
+You are the tech lead and the local model is a fast but junior engineer. Write
+specs good enough that a junior engineer could do the work, review as strictly as
+you would any junior engineer's code, and never merge something you wouldn't have
+written yourself. **Target:** at least 70 % of new hand-written lines in a
+milestone start as local-model drafts, with zero drop in quality. Report the actual
+share in each milestone report.
+
+Do the work yourself instead of delegating only when: it's in the right-hand
+column's "—" rows; the spec would be longer than the code; or two review rounds
+failed (see below). Record each such case in the report's delegation table with a
+one-line reason.
 
 ## Setup facts
 
-- LM Studio runs on the same Mac (M5 Max, 64 GB unified memory) at
-  `http://localhost:1234`. Its OpenAI-compatible `/v1/chat/completions` is what
-  `tools/llm/delegate.py` uses.
-- `LMSTUDIO_MODEL` (set in `.claude/settings.local.json` → `env`) names the default
-  model. List what's available with `python3 tools/llm/delegate.py --list-models`.
-- Memory budget: builds, the simulator and the game share the 64 GB. Keep a single
-  coding model of roughly 35 GB or less loaded (for example a 30B-class coder in
-  MLX 4- to 8-bit, or a ~20B model) with a context window of 32k–64k tokens. If
-  memory pressure shows up during Xcode builds or play-tests, unload the model
-  (`lms unload --all`) and reload it later.
-- If LM Studio is down, **don't block**: do the task yourself, and note it in
-  `docs/STATUS.md`.
+- LM Studio runs on the Mac (M5 Max, 64 GB unified memory) at
+  `http://localhost:1234`. `tools/llm/delegate.py` uses its OpenAI-compatible
+  `/v1/chat/completions` endpoint.
+- **Model:** the ~35B Qwen model Wenbo has loaded. Its exact id goes in
+  `LMSTUDIO_MODEL` in `.claude/settings.local.json`; confirm it with
+  `python3 tools/llm/delegate.py --list-models`. Use a context length of at least
+  64k tokens, temperature 0.2 for code, and `--max-tokens 16384` for whole files.
+- Memory: the model, builds and the game share 64 GB. If memory pressure shows up
+  during long play-tests, unload the model (`lms unload --all`) for the play-test
+  and reload it afterwards.
+- If LM Studio is down, tell Wenbo in `docs/STATUS.md` and continue with work that
+  doesn't need it (design notes, specs, tests, reviews). Don't silently switch to
+  writing everything yourself for a whole milestone.
 
-## Two ways to call it
+## Calling it
 
 1. **MCP tools** (preferred inside Claude Code): `mcp__lmstudio__delegate_task` and
-   `mcp__lmstudio__list_local_models`, from `.mcp.json`. Requires `python3 -m pip
-   install mcp`.
-2. **CLI** (same behaviour, works without MCP and in the background):
+   `mcp__lmstudio__list_local_models`, from `.mcp.json` (needs `python3 -m pip
+   install mcp`).
+2. **CLI** (same behaviour; use it for background runs):
 
 ```bash
 python3 tools/llm/delegate.py \
-  --task-file .delegation/tasks/0042-gattling-yaml.md \
-  --context mods/yr/rules/yuri-vehicles.yaml mods/yr/rules/defaults.yaml \
-  --out .delegation/out/0042-gattling.yaml
+  --task-file .delegation/tasks/0042-gattling-spinup.md \
+  --context OpenRA.Mods.YR/Traits/SpinUpWeapon.cs docs/design/gattling.md \
+  --out .delegation/out/0042-gattling-spinup.cs --max-tokens 16384
 ```
 
-Output goes to `.delegation/out/`, the full prompt and response to
-`.delegation/raw/`, and a log line to `.delegation/log.jsonl`. Everything under
-`.delegation/` is git-ignored. The tool refuses to send game-data files (`.mix`,
-`.shp`, `.csf`, …) or secrets as context.
+The answer goes to `.delegation/out/`, the full prompt and response to
+`.delegation/raw/`, and a log line to `.delegation/log.jsonl` (all git-ignored).
+The tool refuses to send game-data files or secrets as context. The model must
+never see original game text or data: give it type IDs, field names and the numbers
+from your spec.
 
-## What to delegate
+## The work loop (per feature)
 
-| Good fit | Why |
-|----------|-----|
-| Actor YAML blocks from a filled-in spec | repetitive, easy to lint with `make test` |
-| First-draft Lua for a mission, from `triggers.json` + the framework API | long but mechanical; you play-test it |
-| NUnit tests for code you wrote | quick to check, catches your own bugs |
-| TraitInfo/Trait boilerplate after you've fixed the interfaces | pattern-following |
-| Binary format parsers from a spec you wrote (CSF, SHP, TMP, INI) | checkable with unit tests and synthetic data |
-| Build scripts (CMake flags for iOS libs), Info.plist, scaffolding | verifiable by running them |
-| GLSL → GLSL ES ports | verifiable by compiling on device |
-| Docstrings, README sections, report formatting | low risk |
+1. **Design** (you): the design note `docs/design/<topic>.md` with interfaces.
+   Commit the interfaces as compiling stubs (signatures, `[Desc]` fields,
+   `NotImplementedException` bodies) so the model fills in code against real types.
+2. **Independent tests** (you): write the unit tests and the test-map scenario for
+   the core behaviour *before* delegating, or delegate them as a **separate task with
+   no implementation in its context**. Tests written alongside the implementation
+   tend to share its bugs.
+3. **Spec** (you): `.delegation/tasks/<NNNN>-<slug>.md` (template below). One task =
+   one to three files, at most ~400 lines of output. Split bigger work.
+4. **Draft** (model): run the delegation. While it runs (it may take minutes),
+   review the previous draft or write the next spec. Run one delegation at a time,
+   because they share the GPU.
+5. **Review** (you), in this order:
+   a. Read every line. Look for invented APIs and trait names, YAML indentation
+      (tabs), determinism violations (floats, `System.Random` in tick code),
+      per-tick allocations, unhandled edge cases from the design note, and leftover
+      `TODO(delegate)` markers.
+   b. Copy it into the tree, then build and run the linters and tests.
+   c. If anything's wrong, write **review comments** (file:line, what's wrong, what
+      you expect), save them as a follow-up task, and re-delegate with the previous
+      output and the failing test output as context.
+6. **Rounds:** up to **3** review rounds per task. After that, fix it yourself if it's
+   close, or rewrite it, and note why in the delegation table.
+7. **Polish** (you): naming, comments explaining *why*, and the final consistency
+   pass. Then commit with the trailer
+   `Delegated-To: <model id> (task <NNNN>, rounds N, accepted|edited|rewritten)`.
 
-**Don't delegate:** architecture and design decisions; engine or renderer changes;
-the iOS runtime approach and signing; anything touching git history, security,
-or file deletion; final reviews; tasks you couldn't verify within a few minutes; or
-anything where the model would need original game text or data (it must never see
-it; give it IDs and numbers from your spec).
-
-## Writing the task spec
-
-Put it in `.delegation/tasks/<NNNN>-<slug>.md` with these sections:
+## Task spec template
 
 ```markdown
 ## Goal
@@ -69,39 +100,39 @@ One or two sentences.
 Exactly which file(s), and the format. "One complete file in one fenced block."
 
 ## Interfaces and facts
-The exact types, trait names, YAML keys, Lua API functions it may use, copied
-from the context files. Anything not listed here must become TODO(delegate).
+The exact types, method signatures, trait names, YAML keys and Lua API functions it
+may use, copied from the context files. Anything not listed must become
+TODO(delegate).
+
+## Behaviour
+Numbered rules, including every edge case from the design note.
 
 ## Constraints
-Style (tabs in YAML), no new dependencies, max size, things to avoid.
+Determinism (no floats or System.Random in tick code), no per-tick allocations,
+tabs in YAML, no new dependencies, OpenRA style, max size.
 
 ## Acceptance checks
-How you'll verify it: `make test` passes, these unit tests pass, this map loads.
+The exact tests or test maps that must pass, and the commands you'll run.
 ```
 
-Pass only the context files the task needs, usually 1–4. Smaller, focused context
-gives better results from local models than whole directories.
+Pass only the context the task needs: the stub file, the design note, one or two
+similar existing files as style examples. Focused context gets much better results
+from a local model than whole directories.
 
-## Reviewing what comes back
+## What the model is good and bad at (update this as you learn)
 
-1. Read the result line by line. Check for invented APIs and trait names, wrong
-   YAML indentation (tabs), off-by-one ranges, silently dropped requirements, and
-   `TODO(delegate)` markers.
-2. Copy it into the tree yourself (with edits) and run the acceptance checks.
-3. If it's close, fix it yourself. If it's wrong, re-prompt with the specific
-   errors, **at most twice**; after that, write it yourself.
-4. Commit with a trailer: `Delegated-To: <model id> (task <NNNN>, accepted|edited)`.
-
-## Running in parallel
-
-A long delegation (a mission Lua draft, say) can take minutes. Start it in the
-background with the CLI, keep working on something independent, then review when it
-finishes. Don't run more than one delegation at a time: they share one GPU and
-memory pool.
+- **Good:** YAML actor and weapon blocks from a filled-in spec; Lua mission
+  drafts from `triggers.json` plus the framework API; parsers with a written format
+  spec; CMake and shell scripts; test cases from a written test plan; repetitive
+  edits across many similar files.
+- **Watch closely:** anything touching the simulation tick (determinism and
+  allocations); OpenRA APIs it may half-remember from older engine versions; error
+  handling; off-by-one ranges in binary parsers.
+- Record new patterns here when you see them, so future specs get better.
 
 ## Reporting
 
-Each milestone report includes a table built from `.delegation/log.jsonl`: tasks
-delegated, accepted as-is, accepted after edits, rejected, and the models used, plus
-one line on what kind of task worked best. Use that to adjust what you delegate in
-the next milestone.
+Each milestone report includes a delegation table built from
+`.delegation/log.jsonl`: tasks, rounds per task, how each ended (accepted as-is,
+edited, rewritten), share of new lines that started as model drafts, and the top 3
+failure patterns with how you'll adjust the specs.

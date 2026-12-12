@@ -14,19 +14,19 @@ Columns: **Type ID** (from the INI) · **Side(s)** · **In upstream ra2?** (Y / 
 
 ## Seed: mechanics likely to need work
 
-**YR Allied/Soviet (M4):** deployable infantry with a mode switch (Guardian GI);
+**YR Allied/Soviet (M3):** deployable infantry with a mode switch (Guardian GI);
 units that need a controlling structure to function (Robot Tank / Robot Control
 Center); vehicles whose passengers fire out (Battle Fortress); a bunker that houses
 a vehicle (Tank Bunker); air unit that deploys into artillery (Siege Chopper);
 missile submarine (Boomer); a structure that reduces vehicle cost and build time
 (Industrial Plant).
 
-**Yuri (M5):** mind control with capacity and overload; Grinder (recycles units
+**Yuri (M4):** mind control with capacity and overload; Grinder (recycles units
 into credits); Cloning Vats; Bio Reactor with infantry garrison boosting power;
 Slave Miner deploy/undeploy with slaves that harvest; weapon spin-up (Gattling);
 Magnetron lift/drag; Floating Disc drain (power/credits); berserk gas (Chaos Drone);
 poison cloud on kill (Virus); Genetic Mutator; Psychic Dominator; Psychic Radar;
 Psychic Tower; melee infantry (Brute).
 
-**Skirmish (M6):** country bonuses and unique units; tech buildings; superweapon
+**Skirmish (M5):** country bonuses and unique units; tech buildings; superweapon
 timers; veterancy; garrisons; bot AI per side.

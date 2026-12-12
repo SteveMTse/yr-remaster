@@ -11,15 +11,16 @@ from __future__ import annotations
 
 import pathlib
 import sys
+from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-try:  # mcp >= 2.0 renamed FastMCP to MCPServer
-    from mcp.server.mcpserver import MCPServer as _Server  # noqa: E402
-except ImportError:  # mcp 1.x
-    from mcp.server.fastmcp import FastMCP as _Server  # noqa: E402
+import delegate as d
 
-import delegate as d  # noqa: E402
+try:  # mcp >= 2.0 renamed FastMCP to MCPServer
+    from mcp.server.mcpserver import MCPServer as _Server
+except ImportError:  # mcp 1.x
+    from mcp.server.fastmcp import FastMCP as _Server  # type: ignore[no-redef,attr-defined]
 
 mcp = _Server("lmstudio")
 
@@ -36,6 +37,7 @@ def list_local_models() -> list[str]:
 @mcp.tool()
 def delegate_task(
     task: str,
+    *,
     context_paths: list[str] | None = None,
     output_path: str = "",
     task_id: str = "",
@@ -43,7 +45,7 @@ def delegate_task(
     extract_code: bool = True,
     max_tokens: int = 8192,
     temperature: float = 0.2,
-) -> dict:
+) -> dict[str, Any]:
     """Hand a bounded, well-specified coding task to a local model in LM Studio.
 
     The answer is written to output_path (default .delegation/out/<task_id>.txt),

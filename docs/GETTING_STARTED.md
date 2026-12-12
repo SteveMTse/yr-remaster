@@ -20,20 +20,20 @@ and a report for you to review.
 xcode-select --install                 # command line tools (install Xcode itself from the App Store)
 brew install git gh python             # Homebrew: https://brew.sh
 gh auth login                          # sign in to GitHub
-python3 -m pip install --user mcp      # lets Claude Code call LM Studio as a tool
+python3 -m pip install --user -r requirements-dev.txt   # ruff, mypy, pytest, mcp (run inside the repo)
+brew install shellcheck luacheck
 ```
 
 Install the .NET SDK the engine needs when Claude Code asks (it checks in M0/M2).
 
 In Xcode → Settings → Accounts, add your **Apple ID** (the free account is fine).
-Claude Code asks you to do this in M3.
+Claude Code asks you to do this in M12.
 
 ## 3. Set up LM Studio
 
-1. Install LM Studio and download a coding model that fits alongside builds in
-   64 GB. A 30B-class coder model in MLX format (4-bit to 8-bit) is a good default;
-   a ~20B model is lighter.
-2. Load it with a context length of at least 32k tokens.
+1. Install LM Studio and load your ~35B Qwen model (MLX format, 4- to 6-bit
+   quantization leaves enough memory for builds and the game).
+2. Load it with a context length of at least 64k tokens.
 3. Start the server: Developer tab → Start server, or `lms server start`. Check it:
    `curl http://localhost:1234/v1/models`.
 4. Note the model id that command shows; you'll put it in step 5.
@@ -87,6 +87,6 @@ anything that turns out much bigger than planned.
 ## 8. iOS with a free Apple ID
 
 Apps signed with a free account stop launching after **7 days**. Reconnect the device
-and run `platform/ios/resign.sh` (Claude Code writes it in M7), or press Run in
+and run `platform/ios/resign.sh` (Claude Code writes it in M13), or press Run in
 Xcode, to reinstall it. Your saves and game files in the app's Documents folder are
 kept across reinstalls as long as you don't delete the app.

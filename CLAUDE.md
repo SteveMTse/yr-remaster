@@ -36,16 +36,16 @@ handing work to local models are in `docs/LOCAL_LLM.md`.
    GPL-3.0. Before copying code from any other project, check its LICENSE file and
    record the source in `docs/CREDITS.md`. Never copy code without a compatible
    license.
-7. **Local models draft; you own the result.** Every line that came from a local
-   model is reviewed, built and tested by you before it is committed
-   (`docs/LOCAL_LLM.md`).
+7. **The local model writes; you own the result.** Every line that came from the
+   local model is reviewed, built and tested by you before it is committed
+   (`docs/LOCAL_LLM.md`). Its drafts never go into the tree unreviewed.
 
 ## 2. How you work: milestone autonomy
 
 Wenbo has asked for **whole-milestone autonomy**:
 
 - Work on one milestone at a time, in the order of `docs/PLAN.md`, on a branch named
-  `m<N>-<slug>` (for example `m3-yuri-faction`).
+  `m<N>-<slug>` (for example `m4-yuri-faction`).
 - Within the milestone, plan your own tasks, track them in `docs/STATUS.md`, and
   commit after each finished task.
 - **Do not stop for routine choices.** Pick the conventional option, record anything
@@ -70,11 +70,13 @@ Wenbo has asked for **whole-milestone autonomy**:
 ## 3. Machines and tools
 
 - **Dev host:** Wenbo's MacBook Pro, Apple Silicon M5 Max, 64 GB unified memory.
-  Everything is built and run here, iOS included (Xcode).
-- **LM Studio** runs on the same Mac at `http://localhost:1234`. Use it through the
-  `lmstudio` MCP server (`.mcp.json`) or `python3 tools/llm/delegate.py`. Memory is
-  shared with builds and the game. Keep one model loaded at a time, and unload it
-  (`lms unload --all`) before heavy Xcode builds or long playtests if memory is tight.
+  Everything is built and run here. **The Mac version comes first** (M0–M11); iOS
+  work (Xcode) starts only at M12. Keep game code portable anyway.
+- **LM Studio** runs on the same Mac at `http://localhost:1234` with Wenbo's ~35B
+  Qwen model (id in `LMSTUDIO_MODEL`). Use it through the `lmstudio` MCP server
+  (`.mcp.json`) or `python3 tools/llm/delegate.py`. Memory is shared with builds and
+  the game; unload the model (`lms unload --all`) for long play-tests if memory is
+  tight.
 - **Optional:** a Windows PC with an NVIDIA GPU (`wenbosgpuserver`). Use it only if
   Wenbo asks, for example to offload batch art upscaling.
 - **Repo:** a private GitHub repo `yr-remaster`. `origin` is Wenbo's private repo;
@@ -149,23 +151,84 @@ rely on them. The usual ones are:
   `generated/`.
 - Swift/Obj-C (iOS host only): as little as possible; the game itself stays C#.
 
-## 8. Local model delegation (short version)
+## 7a. Quality bar (Wenbo has high expectations; this section is not optional)
 
-Read `docs/LOCAL_LLM.md` before the first delegation of each session. In short:
+Code is judged as if it were going upstream into OpenRA. "It runs" isn't the bar;
+"a senior OpenRA maintainer would merge it without changes" is.
 
-- **Delegate** bounded, well-specified, easily checked work: YAML actor blocks from a
-  spec, Lua mission drafts from a dumped trigger graph, NUnit tests, boilerplate
-  TraitInfo classes, docstrings, format converters, shader ports, data-table
-  transforms.
-- **Don't delegate** architecture, engine or renderer changes, the iOS runtime and
-  signing setup, anything security-related, final reviews, or anything you couldn't
-  verify quickly.
-- Write the task spec to `.delegation/tasks/<id>.md`, run the delegation, review the
-  diff line by line, build, test, then commit. Allow at most 2 re-prompts per task;
-  after that, write it yourself.
-- Long delegations can run in the background while you do other work.
-- Each milestone report includes how many tasks were delegated, accepted, fixed or
-  rejected.
+**Correctness**
+- **Simulation determinism.** OpenRA's simulation is lockstep and replays and saves
+  depend on it. Inside anything that runs in the world tick: no floating point (use
+  `WDist`/`WPos`/`WAngle`/`int`), no `System.Random` (use `world.SharedRandom`), no
+  wall-clock time, and no logic that depends on `Dictionary`/`HashSet` iteration order.
+  UI and rendering code may use floats.
+- **No hot-path waste.** No LINQ, closures, or allocations inside per-tick or per-frame
+  loops of actors that exist in large numbers. Cache trait lookups in `Created` or
+  `INotifyCreated` the way engine traits do. Measure with the engine's perf graphs
+  when in doubt.
+- Handle every edge case in the design note (the owner changes, the actor dies
+  mid-action, it's captured, mind-controlled, or the transport is destroyed). Each
+  one gets a test or a test-map scenario.
+
+**Tests**
+- Pure logic (importers, unit conversions, format parsers, mechanic math) has unit
+  tests: NUnit for C#, `pytest` for Python. Aim for ≥ 85 % line coverage on
+  `tools/import/`, `tools/art/` and the pure-logic classes of `OpenRA.Mods.YR`, and
+  report the coverage numbers in each milestone report.
+- Every gameplay feature has a test map that exercises it, plus a recorded
+  screenshot. Fix bugs by first writing a test or test map that reproduces them.
+- Never weaken, skip or delete a test to make a build pass.
+
+**Static checks (all must be clean; zero warnings)**
+- C#: `make check` (StyleCop and the engine's analyzers) and
+  `TreatWarningsAsErrors=true` for `OpenRA.Mods.YR` and the test project.
+- Python: `ruff check`, `ruff format --check`, and `mypy --strict` on `tools/`.
+- Shell: `shellcheck` on every script. Lua: `luacheck` with the engine's globals.
+- YAML: `make test` and `./utility.sh yr --check-yaml`.
+
+**Design and readability**
+- Before any non-trivial feature, write the short design note
+  (`docs/design/<topic>.md`): the approach, the alternatives you rejected and why,
+  and its interfaces. Follow it, or update it when reality changes.
+- Small, single-purpose classes and functions. Names that say what something means
+  in game terms. Comments explain *why*, never *what*.
+- No dead code, no commented-out code, no `TODO` without a linked GitHub issue, no
+  copy-paste duplication (extract a shared helper or YAML template instead).
+- Engine patches are minimal and written to upstream standard. Each one has a
+  DECISIONS entry explaining why the mod-side alternative didn't work.
+- Commits are small and atomic, and the build passes at every commit. A PR is one
+  milestone; if one goes past ~3,000 changed lines of hand-written code, split the
+  milestone into parts and say so in the report.
+
+**Independent review before every PR**
+- Run the `code-reviewer` subagent (`.claude/agents/code-reviewer.md`) on the full
+  branch diff. It starts with fresh context and hasn't seen you write the code.
+  Fix every finding, or answer it in the report with a concrete reason. Then run it
+  again until it reports no blocking issues. Include its final summary in the PR body.
+- CI (`.github/workflows/ci.yml`) must be green on the PR.
+
+## 8. Working with the local model (short version)
+
+Wenbo wants the **local model to do the heavy lifting** and **you to guarantee
+quality**. Read `docs/LOCAL_LLM.md` at the start of each session. In short:
+
+- **You:** architecture, design notes, interfaces as compiling stubs, test plans and
+  core tests, task specs, line-by-line review, builds, linters, play-testing,
+  integration, reports. You also own engine patches, the determinism-critical
+  simulation core, the iOS runtime and signing, git and security.
+- **Local model:** the implementation behind your interfaces, bulk YAML, mission
+  Lua drafts, parsers, scripts, boilerplate, and the remaining tests, each as a
+  task of 1–3 files and at most ~400 lines of output.
+- **Target:** at least 70 % of new hand-written lines start as local-model drafts,
+  with the quality bar (§7a) unchanged. Review rejects anything you wouldn't have
+  written yourself.
+- **Loop:** spec → draft → review comments → revised draft, up to 3 rounds; then
+  fix or rewrite it yourself and record why. While a draft is being generated,
+  review the previous one or write the next spec.
+- **Independent tests:** write core tests yourself, or delegate them as a separate
+  task that has no implementation in its context.
+- Each milestone report has the delegation table: tasks, rounds, outcomes, share of
+  lines, and top failure patterns.
 
 ## 9. Session protocol
 

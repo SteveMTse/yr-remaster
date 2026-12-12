@@ -15,17 +15,17 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M0 | Bootstrap | ⬜ | |
 | M1 | Stock RA2 on Mac | ⬜ | |
 | M2 | Engine, yr skeleton, importers | ⬜ | |
-| M3 | iOS feasibility spike | ⬜ | |
-| M4 | YR Allied + Soviet | ⬜ | |
-| M5 | Yuri faction | ⬜ | |
-| M6 | Skirmish complete + fidelity | ⬜ | |
-| M7 | iOS full port | ⬜ | |
-| M8 | HD art | ⬜ | |
-| M9 | Campaign framework + YR Allied | ⬜ | |
-| M10 | YR Soviet campaign | ⬜ | |
-| M11 | RA2 Allied campaign | ⬜ | |
-| M12 | RA2 Soviet campaign | ⬜ | |
-| M13 | macOS .app | ⬜ | |
+| M3 | YR Allied + Soviet | ⬜ | |
+| M4 | Yuri faction | ⬜ | |
+| M5 | Skirmish complete + fidelity | ⬜ | |
+| M6 | HD art | ⬜ | |
+| M7 | Campaign framework + YR Allied | ⬜ | |
+| M8 | YR Soviet campaign | ⬜ | |
+| M9 | RA2 Allied campaign | ⬜ | |
+| M10 | RA2 Soviet campaign | ⬜ | |
+| M11 | macOS .app — Mac version complete | ⬜ | |
+| M12 | iOS feasibility spike | ⬜ | |
+| M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
 ## Current milestone tasks
@@ -44,5 +44,5 @@ _(none)_
 | Xcode | | |
 | .NET SDK / workloads | | |
 | Python | | |
-| LM Studio / model | | |
+| LM Studio / model (≈35B Qwen) | | |
 | OpenRA engine | | |

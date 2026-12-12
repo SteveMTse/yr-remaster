@@ -35,3 +35,16 @@ Consequences: No entitlements that need a paid account (iCloud, Game Center, pus
 ## D-005 — Both campaigns, YR first (2026-12-11, M0)
 Decision: Rebuild the Yuri's Revenge campaigns (7 Allied + 7 Soviet) first, then the
 original Red Alert 2 campaigns (12 + 12).
+
+## D-006 — Mac first, then iOS (2026-12-11, M0)
+Context: Wenbo wants the game running well on the Mac before anything else.
+Decision: Milestones M0–M11 deliver the complete Mac version; the iOS spike (M12)
+and port (M13) come after. Game code stays portable from the start.
+Consequences: iOS risk is retired later; portability is enforced by review.
+
+## D-007 — The local model writes most code; Claude Code guarantees quality (2026-12-11, M0)
+Context: Wenbo runs a ~35B Qwen model in LM Studio and wants it to do the heavy
+lifting. Decision: Claude Code designs, specifies, tests, reviews and integrates; the
+local model drafts most implementation (target ≥ 70 % of new lines) under the review
+loop in docs/LOCAL_LLM.md. An independent `code-reviewer` subagent and CI gate every PR.
+Consequences: More review effort per line; quality bar unchanged.
