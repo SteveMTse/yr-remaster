@@ -5,7 +5,6 @@ from __future__ import annotations
 import pathlib
 import re
 import sys
-from collections.abc import Iterator
 from typing import NoReturn
 
 import pytest
@@ -75,9 +74,9 @@ def test_game_sample_skips_lines_it_cannot_read() -> None:
 
 
 def test_summarise_samples() -> None:
-    """The report's means, peaks and growth come from every reading of the run."""
-    samples = [rb.Sample(500.0, 30.0), rb.Sample(600.0, 40.0)]
-    summary = rb.summarise_samples(samples, sample_seconds=10.0)
+    """The report's means and peaks come from every reading, and the growth from the readings' times."""
+    samples = [rb.Sample(500.0, 30.0, seconds=60.0), rb.Sample(600.0, 40.0, seconds=70.0)]
+    summary = rb.summarise_samples(samples)
     assert summary == rb.ProcessSummary(
         samples=2,
         rss_mean_mb=550.0,
@@ -90,7 +89,7 @@ def test_summarise_samples() -> None:
 
 def test_summarise_no_samples() -> None:
     """A run too short to sample has no readings, rather than readings of zero."""
-    assert rb.summarise_samples([], sample_seconds=10.0) is None
+    assert rb.summarise_samples([]) is None
 
 
 def test_process_table() -> None:
@@ -200,14 +199,14 @@ def test_gpu_busy_without_a_figure() -> None:
 def test_summarise_leaves_out_missing_gpu_readings() -> None:
     """A missing reading must not pull the GPU's mean towards zero."""
     samples = [rb.Sample(500.0, 30.0, 10.0), rb.Sample(600.0, 40.0, None), rb.Sample(700.0, 50.0, 30.0)]
-    summary = rb.summarise_samples(samples, sample_seconds=10.0)
+    summary = rb.summarise_samples(samples)
     assert summary is not None
     assert (summary.gpu_mean, summary.gpu_max) == (20.0, 30.0)
 
 
 def test_summarise_without_gpu_readings() -> None:
     """Without one GPU reading there is no GPU figure at all."""
-    summary = rb.summarise_samples([rb.Sample(500.0, 30.0)], sample_seconds=10.0)
+    summary = rb.summarise_samples([rb.Sample(500.0, 30.0)])
     assert summary is not None
     assert (summary.gpu_mean, summary.gpu_max) == (None, None)
 
@@ -215,27 +214,54 @@ def test_summarise_without_gpu_readings() -> None:
 def test_summarise_a_steady_climb() -> None:
     """A run whose memory creeps up must report that climb as a rate, not hide it in the mean."""
     samples = [
-        rb.Sample(500.0, 30.0),
-        rb.Sample(510.0, 30.0),
-        rb.Sample(520.0, 30.0),
-        rb.Sample(530.0, 30.0),
+        rb.Sample(500.0, 30.0, seconds=60.0),
+        rb.Sample(510.0, 30.0, seconds=70.0),
+        rb.Sample(520.0, 30.0, seconds=80.0),
+        rb.Sample(530.0, 30.0, seconds=90.0),
     ]
-    summary = rb.summarise_samples(samples, sample_seconds=10.0)
+    summary = rb.summarise_samples(samples)
     assert summary is not None
     assert summary.rss_growth_mb_per_minute == pytest.approx(60.0)
 
 
 def test_summarise_flat_memory() -> None:
     """A run that does not leak must report a growth of zero rather than a spurious rate."""
-    samples = [rb.Sample(500.0, 30.0), rb.Sample(500.0, 30.0), rb.Sample(500.0, 30.0)]
-    summary = rb.summarise_samples(samples, sample_seconds=10.0)
+    samples = [
+        rb.Sample(500.0, 30.0, seconds=60.0),
+        rb.Sample(500.0, 30.0, seconds=70.0),
+        rb.Sample(500.0, 30.0, seconds=80.0),
+    ]
+    summary = rb.summarise_samples(samples)
     assert summary is not None
     assert summary.rss_growth_mb_per_minute == pytest.approx(0.0)
 
 
 def test_summarise_one_reading_has_no_growth() -> None:
     """A single reading cannot say anything about growth, so the report must leave it blank."""
-    summary = rb.summarise_samples([rb.Sample(500.0, 30.0)], sample_seconds=10.0)
+    summary = rb.summarise_samples([rb.Sample(500.0, 30.0, seconds=60.0)])
+    assert summary is not None
+    assert summary.rss_growth_mb_per_minute is None
+
+
+def test_summarise_leaves_the_first_minute_out_of_the_growth() -> None:
+    """Loading the map counts in the mean and the peak, but its climb is no leak, so not in the growth."""
+    samples = [
+        rb.Sample(100.0, 0.0, seconds=0.0),
+        rb.Sample(400.0, 0.0, seconds=10.0),
+        rb.Sample(500.0, 0.0, seconds=60.0),
+        rb.Sample(510.0, 0.0, seconds=70.0),
+    ]
+    summary = rb.summarise_samples(samples)
+    assert summary is not None
+    assert summary.rss_mean_mb == pytest.approx(377.5)
+    assert summary.rss_max_mb == 510.0
+    assert summary.rss_growth_mb_per_minute == pytest.approx(60.0)
+
+
+def test_summarise_without_settled_readings_has_no_growth() -> None:
+    """A run over within its first minute must report no growth rather than the climb of loading the map."""
+    samples = [rb.Sample(500.0, 0.0, seconds=0.0), rb.Sample(510.0, 0.0, seconds=10.0)]
+    summary = rb.summarise_samples(samples)
     assert summary is not None
     assert summary.rss_growth_mb_per_minute is None
 
@@ -347,6 +373,22 @@ def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     return delays
 
 
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Make time.sleep record its delays and move a fake time.monotonic on by them."""
+    delays: list[float] = []
+    now = 1000.0
+
+    def fake_sleep(delay: float) -> None:
+        nonlocal now
+        delays.append(delay)
+        now += delay
+
+    monkeypatch.setattr("time.sleep", fake_sleep)
+    monkeypatch.setattr("time.monotonic", lambda: now)
+    return delays
+
+
 def start(monkeypatch: pytest.MonkeyPatch, game: FakeGame) -> None:
     """Make rt.start_game start `game`, and every reading of it the same."""
     monkeypatch.setattr(rt, "start_game", lambda *_: game)
@@ -354,14 +396,17 @@ def start(monkeypatch: pytest.MonkeyPatch, game: FakeGame) -> None:
 
 
 def test_run_samples_until_the_game_quits(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, stopped: list[object], sleeps: list[float]
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, stopped: list[object], clock: list[float]
 ) -> None:
-    """The game is read for as long as it plays, once per interval, and always stopped."""
+    """The game is read once per interval while it plays, each reading timed, and always stopped."""
     game = FakeGame(running=2, exit_code=0)
     start(monkeypatch, game)
     log = tmp_path / "logs" / "Metal.log"
-    assert rb.run(["arg"], log, sample_seconds=5.0, timeout=100.0) == [rb.Sample(1.0, 2.0)] * 2
-    assert sleeps == [5.0, 5.0]
+    assert rb.run(["arg"], log, sample_seconds=5.0, timeout=100.0) == [
+        rb.Sample(1.0, 2.0, seconds=0.0),
+        rb.Sample(1.0, 2.0, seconds=5.0),
+    ]
+    assert clock == [5.0, 5.0]
     assert stopped == [game]
     assert log.is_file()
 
@@ -379,16 +424,14 @@ def test_run_fails_on_an_exit_code(
 
 
 def test_run_times_out(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, stopped: list[object], sleeps: list[float]
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, stopped: list[object], clock: list[float]
 ) -> None:
-    """A replay that never ends must not hold the benchmark forever."""
+    """A replay that never ends must not hold the benchmark forever, nor sleep past its timeout."""
     game = FakeGame(running=10**6, exit_code=0)
     start(monkeypatch, game)
-    clock: Iterator[float] = iter([0.0, 30.0, 100.0])
-    monkeypatch.setattr("time.monotonic", lambda: next(clock))
-    with pytest.raises(rb.BenchError, match="did not quit within 50 seconds"):
-        rb.run(["arg"], tmp_path / "Metal.log", sample_seconds=25.0, timeout=50.0)
-    assert sleeps == [20.0]
+    with pytest.raises(rb.BenchError, match="did not quit within 60 seconds"):
+        rb.run(["arg"], tmp_path / "Metal.log", sample_seconds=25.0, timeout=60.0)
+    assert clock == [25.0, 25.0, 10.0]
     assert stopped == [game]
 
 

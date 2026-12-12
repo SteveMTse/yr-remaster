@@ -38,7 +38,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 TOOLS = pathlib.Path(__file__).resolve().parents[1]
 # run_test_map sits in tools/testmaps, next to this tool's folder rather than inside it.
@@ -62,12 +62,11 @@ PS = ["/bin/ps", "-A", "-o", "pid=,ppid=,rss=,%cpu="]
 PS_FIELDS = 4  # "pid ppid rss %cpu", as PS prints them.
 KB_PER_MB = 1024.0  # ps reports RSS in kilobytes.
 GROWTH_READINGS = 2  # The fewest readings a slope can be drawn through.
+GROWTH_SETTLE_SECONDS = 60.0  # The map loads, and RSS climbs to its working size, within the first minute.
 SECONDS_PER_MINUTE = 60
 IOREG = ["/usr/sbin/ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"]
 # The share of the last moments in which the GPU was busy, with every app's work counted.
 GPU_BUSY_PATTERN = re.compile(r'"Device Utilization %"=([0-9]+)')
-# What the engine prints when the renderer it was asked for fails to start and it falls back to another.
-FALLBACK_LINE = "Renderer initialization failed"
 
 
 class BenchError(Exception):
@@ -76,18 +75,23 @@ class BenchError(Exception):
 
 @dataclass(frozen=True)
 class Sample:
-    """One reading of the game process, and of the GPU (None where ioreg gives no figure), while it plays."""
+    """One reading of the game process, and of the GPU (None where ioreg gives no figure), while it plays.
+
+    `seconds` is when it was read, in seconds since the game was started.
+    """
 
     rss_mb: float
     cpu_percent: float
     gpu_percent: float | None = None
+    seconds: float = 0.0
 
 
 @dataclass(frozen=True)
 class ProcessSummary:
-    """Mean and peak of every reading of one run, and how fast RSS grew over it, in MB a minute.
+    """Mean and peak of every reading of one run, and RSS's growth once the map had loaded, in MB a minute.
 
-    The GPU's figures are None when ioreg never gave one; the growth is None with fewer than two readings.
+    The GPU's figures are None when ioreg never gave one; the growth is None with fewer than two readings
+    after the first minute.
     """
 
     samples: int
@@ -231,10 +235,10 @@ def gpu_busy(ioreg_output: str) -> float | None:
     return None if match is None else float(match.group(1))
 
 
-def summarise_samples(samples: list[Sample], sample_seconds: float) -> ProcessSummary | None:
-    """Mean and max of every reading, and RSS's least-squares slope; None when the game was never sampled.
+def summarise_samples(samples: list[Sample]) -> ProcessSummary | None:
+    """Mean and max of every reading, and RSS's least-squares slope once the map has loaded; None unsampled.
 
-    The readings are `sample_seconds` apart, so a reading's index times that is its time into the run.
+    The slope is drawn through the readings from GROWTH_SETTLE_SECONDS on, at the times they were taken.
     """
     if not samples:
         return None
@@ -243,9 +247,13 @@ def summarise_samples(samples: list[Sample], sample_seconds: float) -> ProcessSu
     cpu = [sample.cpu_percent for sample in samples]
     gpu = [sample.gpu_percent for sample in samples if sample.gpu_percent is not None]
     growth: float | None = None
-    if len(rss) >= GROWTH_READINGS:
-        times = [index * sample_seconds for index in range(len(rss))]
-        growth = statistics.linear_regression(times, rss).slope * SECONDS_PER_MINUTE
+
+    # Loading the map climbs by hundreds of MB, which would read as a leak.
+    settled = [sample for sample in samples if sample.seconds >= GROWTH_SETTLE_SECONDS]
+    if len(settled) >= GROWTH_READINGS:
+        times = [sample.seconds for sample in settled]
+        settled_rss = [sample.rss_mb for sample in settled]
+        growth = statistics.linear_regression(times, settled_rss).slope * SECONDS_PER_MINUTE
 
     return ProcessSummary(
         samples=len(samples),
@@ -284,6 +292,7 @@ def run(arguments: list[str], log: pathlib.Path, *, sample_seconds: float, timeo
 
     with log.open("wb") as output:
         process = rt.start_game(arguments, output)
+        started = time.monotonic()
         try:
             deadline = time.monotonic() + timeout
             while True:
@@ -293,7 +302,7 @@ def run(arguments: list[str], log: pathlib.Path, *, sample_seconds: float, timeo
                 # The launcher needs a moment to exec dotnet, so the first readings come back empty.
                 sample = sample_game(process.pid)
                 if sample is not None:
-                    samples.append(sample)
+                    samples.append(replace(sample, seconds=time.monotonic() - started))
 
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
@@ -315,8 +324,7 @@ def run(arguments: list[str], log: pathlib.Path, *, sample_seconds: float, timeo
 
 def check_renderer(log: pathlib.Path, renderer: str) -> None:
     """Raise BenchError when the game that wrote `log` fell back from `renderer` to another one."""
-    text = log.read_text(encoding="utf-8", errors="replace")
-    if FALLBACK_LINE in text:
+    if rt.fell_back(log.read_text(encoding="utf-8", errors="replace")):
         raise BenchError(f"{renderer} did not start, so the game fell back to another renderer; see {log}")
 
 
@@ -396,7 +404,8 @@ def report(
         + bs.format_table(reference_run),
         f"Candidate: {candidate}\n" + bs.format_table(candidate_run, baseline=reference_run),
         process_table(processes)
-        + "RSS growth is the least-squares slope of RSS over the run; a leak shows as one that stays high.\n"
+        + "RSS growth is the least-squares slope of RSS after the first minute, which loading the map\n"
+        + "takes; a leak shows as one that stays high.\n"
         + "GPU busy is the whole GPU's, every app's work included, as ioreg reports it.\n",
     ]
     return "\n".join(sections)
@@ -447,7 +456,7 @@ def main(argv: list[str] | None = None) -> int:
             samples = run(arguments, log, sample_seconds=args.sample_seconds, timeout=args.timeout)
             check_renderer(log, renderer)
             runs.append(bs.load_run(support / rt.LOGS_NAME, run_prefix(renderer), args.skip))
-            processes.append((renderer, summarise_samples(samples, args.sample_seconds)))
+            processes.append((renderer, summarise_samples(samples)))
 
         text = report(
             args.reference,
