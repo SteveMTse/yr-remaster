@@ -1,0 +1,525 @@
+"""Tests for tools/import/rules_from_ini.py, on small rules and indexes of our own."""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import subprocess
+import sys
+from typing import Any
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
+
+import ini
+import rules_from_ini as r
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+MAPPING = r.load_mapping((ROOT / "tools" / "import" / "ini_mapping.toml").read_text(encoding="utf-8"))
+
+RULES = """\
+[InfantryTypes]
+1=E1
+2=DOG
+3=e1
+4=YURI
+
+[VehicleTypes]
+1=HTNK
+2=NOSECTION
+
+[E1]
+Strength=125
+Cost=200
+Sight=5
+Speed=4
+Armor=flak
+Primary=M60
+
+[DOG]
+Strength=100
+Speed=x
+
+[HTNK]
+Strength=400
+Speed=6
+ROT=5
+Armor=heavy
+
+[M60]
+Damage=25
+ROF=20
+Range=4.75
+Warhead=SA
+
+[SA]
+Verses=100%,80%,70%,50%,25%,25%,75%,50%,25%,100%,100%
+
+[Heal]
+Damage=-50
+ROF=80
+Range=-2
+Warhead=Nowhere
+
+[Twin]
+Damage=10
+ROF=5
+Warhead=SA
+
+[Health]
+Warhead=SA
+"""
+
+
+def _node(value: str | None = None, /, **children: Any) -> dict[str, Any]:
+    node: dict[str, Any] = {}
+    if value is not None:
+        node["value"] = value
+    if children:
+        node["nodes"] = children
+    return node
+
+
+def _index(**overrides: Any) -> str:
+    index: dict[str, Any] = {
+        "actors": {
+            "e1": _node(
+                Health=_node(HP=_node("100")),
+                Valued=_node(Cost=_node("200")),
+                RevealsShroud=_node(Range=_node("5c0")),
+                Mobile=_node(Speed=_node("60")),
+                Armor=_node(Type=_node("Flak")),
+            ),
+            "dog": _node(Health=_node(HP=_node("100")), Mobile=_node()),
+            "htnk": _node(
+                Health=_node(), Mobile=_node(TurnSpeed=_node("20")), Turreted=_node(), Armor=_node()
+            ),
+            "pillbox": _node(Health=_node()),
+        },
+        "weapons": {
+            "M60": _node(
+                ReloadDelay=_node("20"),
+                **{
+                    "Warhead@1Dam": _node(
+                        "SpreadDamage", Damage=_node("20"), Versus=_node(Heavy=_node("25"))
+                    ),
+                    "Warhead@2Eff": _node("CreateEffect"),
+                },
+            ),
+            "Heal": _node(Warhead=_node("TargetDamage")),
+            "Twin": _node(**{"Warhead@a": _node("SpreadDamage"), "Warhead@b": _node("TargetDamage")}),
+        },
+    }
+    index.update(overrides)
+    return json.dumps(index)
+
+
+def _plain(tree: r.Tree) -> dict[str, Any]:
+    """The output tree as plain data: a leaf is its value, a node with children is a dict of
+    them, and a node with both is a (value, children) pair."""
+    plain: dict[str, Any] = {}
+    for key, node in tree.items():
+        if not node.nodes:
+            plain[key] = node.value
+        elif node.value is None:
+            plain[key] = _plain(node.nodes)
+        else:
+            plain[key] = (node.value, _plain(node.nodes))
+    return plain
+
+
+def _tree(plain: dict[str, Any]) -> r.Tree:
+    """The inverse of _plain."""
+    tree: r.Tree = {}
+    for key, entry in plain.items():
+        if isinstance(entry, str):
+            tree[key] = r.Node(entry, {})
+        elif isinstance(entry, tuple):
+            tree[key] = r.Node(entry[0], _tree(entry[1]))
+        else:
+            tree[key] = r.Node(None, _tree(entry))
+    return tree
+
+
+def _import(
+    rules: str = RULES, index: str | None = None
+) -> tuple[dict[str, Any], dict[str, Any], r.ImportSummary]:
+    actors, weapons = r.index_from_json(index or _index())
+    actor_tree, weapon_tree, summary = r.import_rules(
+        ini.parse_ini(rules, "rulesmd.ini"), MAPPING, actors, weapons
+    )
+    return _plain(actor_tree), _plain(weapon_tree), summary
+
+
+# Mapping
+
+
+def test_the_committed_mapping_loads() -> None:
+    assert MAPPING.actor_lists == ("InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes")
+    assert MAPPING.damage_warheads == ("SpreadDamage", "TargetDamage")
+    assert r.Row("Strength", "HP", "integer", "Health") in MAPPING.actor_rows
+    assert MAPPING.weapon_rows[0] == r.Row("ROF", "ReloadDelay", "frames")
+    assert MAPPING.damage_warhead_rows == (r.Row("Damage", "Damage", "integer"),)
+
+
+_GOOD_ROW = 'ini = "A"\nfield = "B"\nconversion = "integer"\n'
+_LISTS = 'actor_lists = ["InfantryTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
+
+
+@pytest.mark.parametrize(
+    ("toml", "message"),
+    [
+        ("actor_lists = [", "mapping"),
+        (_LISTS + "extra = 1\n", "extra"),
+        ('damage_warheads = ["SpreadDamage"]\n', "actor_lists"),
+        ('actor_lists = "InfantryTypes"\ndamage_warheads = ["SpreadDamage"]\n', "actor_lists"),
+        ('actor_lists = [""]\ndamage_warheads = ["SpreadDamage"]\n', "actor_lists"),
+        (_LISTS + "[[actor]]\n" + _GOOD_ROW, "actor row 1"),
+        (_LISTS + "[[weapon]]\n" + _GOOD_ROW + 'trait = "T"\n', "weapon row 1"),
+        (
+            _LISTS
+            + "[[weapon]]\n"
+            + _GOOD_ROW
+            + "[[weapon]]\n"
+            + 'ini = "A"\nfield = "B"\nconversion = "nope"\n',
+            "weapon row 2",
+        ),
+        (
+            _LISTS + "[[damage_warhead]]\n" + 'ini = "A"\nfield = ""\nconversion = "integer"\n',
+            "damage_warhead row 1",
+        ),
+        (
+            _LISTS + "[[damage_warhead]]\n" + 'ini = "A"\nfield = 3\nconversion = "integer"\n',
+            "damage_warhead row 1",
+        ),
+    ],
+)
+def test_mapping_errors(toml: str, message: str) -> None:
+    with pytest.raises(r.RulesImportError, match=message):
+        r.load_mapping(toml)
+
+
+def test_unknown_conversions_are_named() -> None:
+    toml = _LISTS + '[[weapon]]\nini = "A"\nfield = "B"\nconversion = "nope"\n'
+    with pytest.raises(r.RulesImportError, match=r"^mapping: weapon row 1: unknown conversion 'nope'$"):
+        r.load_mapping(toml)
+
+
+def test_a_mapping_without_rows_is_valid() -> None:
+    mapping = r.load_mapping(_LISTS)
+    assert mapping.actor_rows == mapping.weapon_rows == mapping.damage_warhead_rows == ()
+
+
+# Index
+
+
+def test_index_nodes() -> None:
+    actors, weapons = r.index_from_json(_index())
+    assert actors["e1"].nodes["Health"].nodes["HP"] == r.Node("100", {})
+    assert actors["dog"].nodes["Mobile"] == r.Node(None, {})
+    assert weapons["M60"].nodes["Warhead@1Dam"].value == "SpreadDamage"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{",
+        "[]",
+        '{"actors": {}}',
+        '{"actors": {}, "weapons": {}, "more": {}}',
+        '{"actors": [], "weapons": {}}',
+        '{"actors": {"e1": []}, "weapons": {}}',
+        '{"actors": {"e1": {"value": 3}}, "weapons": {}}',
+        '{"actors": {"e1": {"nodes": []}}, "weapons": {}}',
+        '{"actors": {"e1": {"other": "x"}}, "weapons": {}}',
+        '{"actors": {}, "weapons": {"M60": {"nodes": {"Range": {"value": null}}}}}',
+    ],
+)
+def test_index_errors(text: str) -> None:
+    with pytest.raises(r.RulesImportError, match=r"^index: "):
+        r.index_from_json(text)
+
+
+def test_index_errors_name_the_path() -> None:
+    text = '{"actors": {"e1": {"nodes": {"Health": {"nodes": {"HP": {"value": 1}}}}}}, "weapons": {}}'
+    with pytest.raises(r.RulesImportError, match=r"e1/Health/HP"):
+        r.index_from_json(text)
+
+
+class FakeRun:
+    def __init__(self, result: subprocess.CompletedProcess[str] | Exception) -> None:
+        self.result = result
+        self.calls: list[tuple[list[str], dict[str, Any]]] = []
+
+    def __call__(self, command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        self.calls.append((command, kwargs))
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+def test_load_index_runs_the_utility() -> None:
+    run = FakeRun(subprocess.CompletedProcess([], 0, _index(), ""))
+    actors, weapons = r.load_index(ROOT, mod="yr", dotnet="dn", run=run)
+    assert set(actors) == {"e1", "dog", "htnk", "pillbox"}
+    assert set(weapons) == {"M60", "Heal", "Twin"}
+    ((command, kwargs),) = run.calls
+    assert command[0] == "dn"
+    assert command[-2:] == ["yr", "--rules-json"]
+    assert kwargs["capture_output"] is True
+    assert kwargs["text"] is True
+    assert "MOD_SEARCH_PATHS" in kwargs["env"]
+
+
+def test_load_index_reports_a_failed_run() -> None:
+    run = FakeRun(subprocess.CompletedProcess([], 3, "", "first\nSome error\n\n"))
+    with pytest.raises(r.RulesImportError, match=r"3.*Some error"):
+        r.load_index(ROOT, mod="yr", dotnet="dn", run=run)
+    run = FakeRun(subprocess.CompletedProcess([], 1, "out line\n", ""))
+    with pytest.raises(r.RulesImportError, match="out line"):
+        r.load_index(ROOT, mod="yr", dotnet="dn", run=run)
+
+
+def test_load_index_reports_a_missing_dotnet() -> None:
+    with pytest.raises(r.RulesImportError, match="cannot run dn"):
+        r.load_index(ROOT, mod="yr", dotnet="dn", run=FakeRun(FileNotFoundError("dn")))
+
+
+# Import
+
+
+def test_actor_fields_are_written_only_into_traits_the_actor_has() -> None:
+    actor_tree, _, _ = _import()
+    assert actor_tree["e1"] == {
+        "Health": {"HP": "125"},
+        "Valued": {"Cost": "200"},
+        "RevealsShroud": {"Range": "5c0"},
+        "Mobile": {"Speed": "60"},
+        "Armor": {"Type": "Flak"},
+    }
+    assert actor_tree["htnk"] == {
+        "Health": {"HP": "400"},
+        "Mobile": {"Speed": "90", "TurnSpeed": "20"},
+        "Turreted": {"TurnSpeed": "20"},
+        "Armor": {"Type": "Heavy"},
+    }
+    assert "pillbox" not in actor_tree, "not in a type list"
+
+
+def test_actor_bookkeeping() -> None:
+    actor_tree, _, summary = _import()
+    assert summary.actors == 3, "E1 (listed twice, case-insensitively), DOG and HTNK"
+    assert summary.unmatched_types == 2, "YURI and NOSECTION have no actor"
+    assert actor_tree["dog"] == {"Health": {"HP": "100"}}
+    assert "[DOG] Speed=x: not an integer: 'x'" in summary.kept
+
+
+def test_a_type_with_an_actor_but_no_section_is_skipped_quietly() -> None:
+    rules = "[VehicleTypes]\n1=HTNK\n"
+    actor_tree, _, summary = _import(rules)
+    assert actor_tree == {}
+    assert summary.actors == 0
+    assert summary.unmatched_types == 0
+
+
+def test_weapons() -> None:
+    _, weapon_tree, summary = _import()
+    assert weapon_tree["M60"] == {
+        "ReloadDelay": "20",
+        "Range": "4c768",
+        "Warhead@1Dam": (
+            "SpreadDamage",
+            {
+            "Damage": "25",
+            "Versus": {
+                "None": "100", "Flak": "80", "Plate": "70", "Light": "50", "Medium": "25", "Heavy": "25",
+                "Wood": "75", "Steel": "50", "Concrete": "25", "Drone": "100", "Rocket": "100",
+            },
+            },
+        ),
+    }  # fmt: skip
+    assert weapon_tree["Heal"] == {"ReloadDelay": "80", "Warhead": ("TargetDamage", {"Damage": "-50"})}
+    assert weapon_tree["Twin"] == {"ReloadDelay": "5"}
+    assert "Health" not in weapon_tree, "an INI section that is no weapon of the mod"
+    assert summary.weapons == 3
+    assert summary.without_one_damage_warhead == 1
+    assert any(entry.startswith("[Heal] Range=-2: ") for entry in summary.kept)
+
+
+def test_values_and_changes_are_counted() -> None:
+    _, _, summary = _import()
+    # e1: 5 values, only HP (100 -> 125) changes. dog: HP, unchanged. htnk: HP, Mobile Speed and
+    # TurnSpeed, Turreted TurnSpeed, Armor; only Mobile's TurnSpeed (20) is already there.
+    # M60: ReloadDelay (unchanged), Range, Damage, 11 Versus (Heavy unchanged).
+    # Heal: ReloadDelay and Damage. Twin: ReloadDelay.
+    assert summary.values == 5 + 1 + 5 + 14 + 2 + 1
+    assert summary.changed == 1 + 0 + 4 + 12 + 2 + 1
+
+
+def test_a_bad_verses_line_keeps_the_versus() -> None:
+    rules = RULES.replace("Verses=100%,80%", "Verses=80%")
+    _, weapon_tree, summary = _import(rules)
+    assert "Versus" not in weapon_tree["M60"]["Warhead@1Dam"][1]
+    assert any(entry.startswith("[SA] Verses=80%,") for entry in summary.kept)
+
+
+def test_names_that_differ_only_in_case_are_an_error() -> None:
+    index = _index(actors={"e1": _node(), "E1": _node()})
+    with pytest.raises(r.RulesImportError, match="differ only in case"):
+        _import(index=index)
+
+
+def test_an_ambiguous_ini_value_is_an_error() -> None:
+    with pytest.raises(ini.IniError):
+        _import(RULES + "[E1]\nCost=300\n")
+
+
+# Render
+
+
+def test_render() -> None:
+    tree = _tree({"b": {"Health": {"HP": "1"}}, "a": {"Valued": {"Cost": "2"}, "X": "y"}})
+    assert r.render(tree) == (
+        r.HEADER + "\na:\n\tValued:\n\t\tCost: 2\n\tX: y\n" + "\nb:\n\tHealth:\n\t\tHP: 1\n"
+    )
+
+
+def test_render_writes_a_value_and_children_on_one_node() -> None:
+    tree = _tree({"M60": {"Warhead@1Dam": ("SpreadDamage", {"Damage": "25"})}})
+    assert r.render(tree) == r.HEADER + "\nM60:\n\tWarhead@1Dam: SpreadDamage\n\t\tDamage: 25\n"
+    assert r.render({}) == r.HEADER
+
+
+@pytest.mark.parametrize(
+    "tree",
+    [
+        {"a": {"B": " x"}},
+        {"a": {"B": "x#y"}},
+        {"a": {"B": ""}},
+        {"a": {"B:C": "x"}},
+        {"a b\n": {"B": "x"}},
+        {"": {}},
+    ],
+)
+def test_render_refuses_text_miniyaml_cannot_hold(tree: dict[str, Any]) -> None:
+    with pytest.raises(r.RulesImportError, match="cannot write"):
+        r.render(_tree(tree))
+
+
+# Command line
+
+
+def _run_main(tmp_path: pathlib.Path, *extra: str) -> tuple[int, pathlib.Path, pathlib.Path]:
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(RULES.encode("cp1252"))
+    index = tmp_path / "index.json"
+    index.write_text(_index(), encoding="utf-8")
+    rules_out = tmp_path / "out" / "rules.yaml"
+    weapons_out = tmp_path / "out" / "weapons.yaml"
+    code = r.main(
+        [
+            "--rules", str(rules), "--index", str(index),
+            "--rules-output", str(rules_out), "--weapons-output", str(weapons_out), *extra,
+        ]
+    )  # fmt: skip
+    return code, rules_out, weapons_out
+
+
+def test_main_writes_both_files(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    code, rules_out, weapons_out = _run_main(tmp_path)
+    assert code == 0
+    assert rules_out.read_text(encoding="utf-8").startswith(r.HEADER + "\ndog:\n")
+    weapons_text = weapons_out.read_text(encoding="utf-8")
+    assert "\tReloadDelay: 20\n" in weapons_text
+    assert "\tWarhead@1Dam: SpreadDamage\n\t\tDamage: 25\n" in weapons_text
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == "3 actors and 3 weapons: 28 values, 20 differ from the hand-written rules"
+    assert out[1] == f"wrote {rules_out} and {weapons_out}"
+    assert "kept hand-written: [DOG] Speed=x: not an integer: 'x'" in out
+    assert out[-2:] == [
+        "2 INI types have no actor in the mod yet",
+        "1 weapons have no single damage warhead; their damage stays hand-written",
+    ]
+
+
+def test_main_dry_run_writes_nothing(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    code, rules_out, weapons_out = _run_main(tmp_path, "--dry-run")
+    assert code == 0
+    assert not rules_out.exists()
+    assert not weapons_out.exists()
+    assert capsys.readouterr().out.splitlines()[1].startswith("would write ")
+
+
+def test_main_refuses_an_output_in_the_repository_outside_imported_folders(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = r.main(
+        ["--rules", str(tmp_path / "none.ini"), "--rules-output", str(ROOT / "mods" / "yr" / "x.yaml")]
+    )
+    assert code == 1
+    assert capsys.readouterr().err.startswith("rules_from_ini: ")
+
+
+def test_main_reports_a_missing_rules_file(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = r.main(
+        [
+            "--rules", str(tmp_path / "none.ini"), "--index", str(tmp_path / "none.json"),
+            "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
+        ]
+    )  # fmt: skip
+    assert code == 1
+    assert "none.ini" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("toml", "message"),
+    [
+        (_LISTS + "actor = 3\n", "actor must be a list"),
+        (_LISTS + "weapon = [1]\n", "weapon row 1: expected a table"),
+    ],
+)
+def test_row_tables_must_be_lists_of_tables(toml: str, message: str) -> None:
+    with pytest.raises(r.RulesImportError, match=message):
+        r.load_mapping(toml)
+
+
+def test_a_warhead_without_verses_keeps_the_versus() -> None:
+    rules = RULES.replace("[SA]\nVerses=", "[SA]\nSpread=")
+    _, weapon_tree, _ = _import(rules)
+    assert "Versus" not in weapon_tree["M60"]["Warhead@1Dam"][1]
+
+
+def test_a_type_in_two_lists_is_imported_once() -> None:
+    rules = RULES.replace("[VehicleTypes]\n1=HTNK\n", "[VehicleTypes]\n1=HTNK\n3=E1\n")
+    _, _, summary = _import(rules)
+    assert summary.actors == 3
+    assert summary.values == 28
+
+
+def test_main_runs_the_engine_for_the_index(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls: list[dict[str, str]] = []
+
+    def load_index(
+        repo_root: pathlib.Path, *, mod: str, dotnet: str
+    ) -> tuple[dict[str, r.Node], dict[str, r.Node]]:
+        calls.append({"root": str(repo_root), "mod": mod, "dotnet": dotnet})
+        return r.index_from_json(_index())
+
+    monkeypatch.setattr(r, "load_index", load_index)
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(RULES.encode("cp1252"))
+    code = r.main(
+        [
+            "--rules", str(rules), "--mod", "m", "--dotnet", "dn", "--dry-run",
+            "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
+        ]
+    )  # fmt: skip
+    assert code == 0
+    assert calls == [{"root": str(r.REPO_ROOT), "mod": "m", "dotnet": "dn"}]
+    assert capsys.readouterr().out.startswith("3 actors and 3 weapons: ")
