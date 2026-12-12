@@ -16,6 +16,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M0 | Bootstrap | ✅ PR open | [M0](reports/M0.md) |
 | M1 | Stock RA2 on Mac | ⬜ next | |
 | M2 | Engine, yr skeleton, importers | ⬜ | |
+| M2b | Metal renderer (D-013) | ⬜ | |
 | M3 | YR Allied + Soviet | ⬜ | |
 | M4 | Yuri faction | ⬜ | |
 | M5 | Skirmish complete + fidelity | ⬜ | |

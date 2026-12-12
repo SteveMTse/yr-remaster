@@ -20,6 +20,7 @@ unproven engineering.
 | M0 | Bootstrap repo, toolchain, CI, delegation | — | Opus 5.5, high |
 | M1 | Stock OpenRA RA2 mod runs natively on the Mac with Wenbo's content | build chain | Opus 5.5, high |
 | M2 | Current engine, `yr` mod skeleton, importers for rules and strings | data pipeline | Opus 5.5, high |
+| M2b | Native Metal renderer (`OpenRA.Platforms.Metal`) and Apple frame pacing | rendering performance, iOS graphics | Opus 5.5, **max** |
 | M3 | Yuri's Revenge Allied + Soviet additions | — | Opus 5.5, high |
 | M4 | Yuri faction | new mechanics | Opus 5.5, **max** |
 | M5 | Skirmish complete: AI, countries, superweapons, faithfulness harness | balance fidelity | Opus 5.5, high |
@@ -99,6 +100,10 @@ with Wenbo's own game files.
      `generated/content-manifest.json`; `--verify` mode; `--dry-run`.
 4. Run the game, start a skirmish against the AI, play for 2 minutes, and take
    screenshots of the main menu, the skirmish lobby and in-game.
+5. Record the **OpenGL baseline** for the Metal renderer (M2b): the engine's frame
+   time and FPS (its perf graph / `Debug.PerfText`), CPU and memory of the game
+   process, at the display's resolution, in the skirmish scene, written down so
+   it can be repeated.
 
 **Local model writes:** argparse/CLI scaffolding and hashing code for the
 installer; the README section for the installer.
@@ -181,6 +186,56 @@ conversion unit tests pass; `docs/FEATURES.md` is complete; the importers run in
 under 30 s.
 
 **Ask Wenbo:** the .NET retarget (if needed).
+
+
+---
+
+## M2b — Native Metal renderer and Apple frame pacing
+
+**Goal:** the game renders through Metal instead of OpenGL on the Mac, as fast or
+faster than the OpenGL baseline measured in M1, with the same pictures. Wenbo wants
+Apple's own graphics and game APIs for the best performance (D-013). This comes
+right after M2 because the renderer interfaces change between engine releases.
+
+The engine picks its renderer by name: `Game.Platform=<Name>` loads
+`OpenRA.Platforms.<Name>.dll` (engine `Game.cs`). So this is our own assembly, not
+an engine fork.
+
+1. **Design note** `docs/design/metal-renderer.md`: map every member of the
+   engine's `IPlatform`, `IPlatformWindow`, `IGraphicsContext`, `IVertexBuffer<T>`,
+   `IShader`, `ITexture`, `IFrameBuffer` (engine `PlatformInterfaces.cs`) to Metal;
+   threading (the engine's `ThreadedGraphicsContext`); blend modes, scissor and depth
+   as the GL backend uses them; how window, input and audio stay on SDL2.
+2. **Native shim** `platform/apple/metal/` (Objective-C, built by a script into
+   `libyrmetal.dylib`, arm64): a small C API over Metal (device, command queue,
+   `CAMetalLayer` from `SDL_Metal_CreateView`, buffers, textures, pipelines,
+   render passes, present with `CAMetalDisplayLink`/`CADisplayLink` pacing for
+   ProMotion). The same sources must build for iOS (M12).
+3. **Shaders:** port the engine's four GLSL shaders (`glsl/combined.*`,
+   `glsl/model.*`) to Metal Shading Language, compiled into a `.metallib` at build
+   time.
+4. **`OpenRA.Platforms.Metal`** (C#): implements the interfaces by P/Invoke into
+   the shim; window, input, cursor and audio reuse the Default platform's SDL2 and
+   OpenAL code by composition, not by copying.
+5. **Pixel parity:** a capture mode that renders the same replay frames with
+   `Default` and `Metal`, and a script that diffs them; differences above a small
+   tolerance fail.
+6. **Performance:** frame time (CPU and GPU) and memory on the M1 baseline scene and
+   a large late-game skirmish, both renderers, in the report.
+7. Make `Metal` the default on Apple platforms; keep `Default` (OpenGL) selectable
+   as the fallback.
+
+**Local model writes:** MSL shader ports (from the GLSL, verified by the parity
+test); the C# P/Invoke declarations and wrapper classes behind your interfaces;
+the shim's buffer and texture functions from your header; the diff script.
+
+**Acceptance:** skirmish and map editor render through Metal with no visual
+regressions (parity diffs within tolerance, screenshots); frame time is no worse
+than OpenGL on both scenes and the numbers are in the report; Xcode's Metal API
+validation (`MTL_DEBUG_LAYER=1`) reports no errors during a 10-minute skirmish.
+
+**Ask Wenbo:** only if parity can't be reached for some effect; present the closest
+Metal result side by side.
 
 
 ---
@@ -301,7 +356,9 @@ Pipeline (`tools/art/`):
    player colour is applied to HD sprites (often a separate mask or tint pass).
 4. A setting to switch between classic and HD art at run time.
 5. **Prototype first:** one infantry type, one building, one terrain theatre tile
-   set. Make a side-by-side comparison sheet for 2–3 upscalers, then **stop and ask
+   set. Make a side-by-side comparison sheet for 2–3 offline upscalers plus
+   MetalFX spatial upscaling of the classic art at run time (through the M2b
+   renderer; no extra files on disk), then **stop and ask
    Wenbo to pick** before batch processing.
 6. Batch with resume support, a progress log, and per-sequence error reports.
    Keep the scale factor a setting: the later iOS port (M13) will likely need ×2 at
@@ -375,7 +432,9 @@ Lua heavily. Review and play-test every mission yourself before marking it done.
 1. Build a self-contained `YR Remaster.app` (arm64) with the Mod SDK's macOS
    packaging scripts, ad-hoc signed (`codesign --force --deep -s -`). It's for
    Wenbo's own Mac only, so there's no notarization.
-2. Retina-correct rendering, full-screen and windowed modes, game-controller
+2. Retina-correct rendering through the Metal renderer (M2b), full-screen and
+   windowed modes, the macOS Game Mode category (`LSApplicationCategoryType`
+   `public.app-category-strategy-games` in Info.plist), Game Controller framework
    support (optional), and a settings screen for classic/HD art.
 3. A first-run content check that points to `install_content.py` (or an in-app
    folder picker, sharing logic with iOS).
@@ -411,10 +470,9 @@ Key problems and the intended approach (verify each before committing to it):
    `DllImport` names to them (for static linking that's `__Internal` plus a
    `NativeLibrary` resolver; otherwise embedded frameworks). Pick one approach and
    write down why in DECISIONS.
-3. **Graphics.** Check the engine's GL backend for an OpenGL ES 3 / "embedded"
-   profile and how shaders pick their `#version`. Plan A: SDL2 with iOS OpenGL ES 3
-   (deprecated by Apple but still functional). Plan B: ANGLE (GLES on Metal) if
-   Plan A fails or is unstable. Record which one works.
+3. **Graphics.** Plan A: the M2b Metal renderer, with its shim built for
+   `ios-arm64` and the simulator. Plan B, only if Plan A is blocked: SDL2 with
+   OpenGL ES 3 (deprecated by Apple) or ANGLE. Record which one works.
 4. **Files.** The mod's files are bundled read-only in the app; the support folder
    (settings, logs, replays, content) is the app's `Documents/`. For the spike,
    copy the content in with the simulator's file system or Finder file sharing
