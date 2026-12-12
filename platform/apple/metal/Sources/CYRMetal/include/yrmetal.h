@@ -3,6 +3,8 @@
 //
 // Every function:
 // - runs on the thread that created the context (the game's main thread);
+// - drains an autorelease pool of its own before it returns, since nothing drains one
+//   around the engine's calls (D-030);
 // - takes the context first; handles are opaque, and the caller destroys what it creates;
 // - never throws or aborts across this boundary. A call that can fail returns false (or NULL)
 //   and copies a NUL-terminated message, cut to fit, into `error` (`error_capacity` bytes).
