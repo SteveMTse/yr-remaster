@@ -75,23 +75,31 @@ def test_game_sample_skips_lines_it_cannot_read() -> None:
 
 
 def test_summarise_samples() -> None:
-    """The report's means and peaks come from every reading of the run."""
+    """The report's means, peaks and growth come from every reading of the run."""
     samples = [rb.Sample(500.0, 30.0), rb.Sample(600.0, 40.0)]
-    summary = rb.summarise_samples(samples)
+    summary = rb.summarise_samples(samples, sample_seconds=10.0)
     assert summary == rb.ProcessSummary(
-        samples=2, rss_mean_mb=550.0, rss_max_mb=600.0, cpu_mean=35.0, cpu_max=40.0
+        samples=2,
+        rss_mean_mb=550.0,
+        rss_max_mb=600.0,
+        cpu_mean=35.0,
+        cpu_max=40.0,
+        rss_growth_mb_per_minute=600.0,
     )
 
 
 def test_summarise_no_samples() -> None:
     """A run too short to sample has no readings, rather than readings of zero."""
-    assert rb.summarise_samples([]) is None
+    assert rb.summarise_samples([], sample_seconds=10.0) is None
 
 
 def test_process_table() -> None:
     """The report's readings line up in columns, and a run never sampled shows dashes, not zeros."""
     rows = [
-        ("Default", rb.ProcessSummary(36, 546.2, 563.0, 34.0, 42.0, 18.5, 31.0)),
+        (
+            "Default",
+            rb.ProcessSummary(36, 546.2, 563.0, 34.0, 42.0, 18.5, 31.0, rss_growth_mb_per_minute=2.5),
+        ),
         ("Metal", None),
     ]
     header, default, metal = rb.process_table(rows).splitlines()
@@ -102,6 +110,8 @@ def test_process_table() -> None:
         "mean",
         "RSS",
         "max",
+        "RSS",
+        "growth",
         "CPU",
         "mean",
         "CPU",
@@ -111,8 +121,21 @@ def test_process_table() -> None:
         "GPU",
         "max",
     ]
-    assert default.split() == ["Default", "36", "546", "MB", "563", "MB", "34.0%", "42.0%", "18.5%", "31.0%"]
-    assert metal.split() == ["Metal", *["-"] * 7]
+    assert default.split() == [
+        "Default",
+        "36",
+        "546",
+        "MB",
+        "563",
+        "MB",
+        "+2.5",
+        "MB/min",
+        "34.0%",
+        "42.0%",
+        "18.5%",
+        "31.0%",
+    ]
+    assert metal.split() == ["Metal", *["-"] * 8]
     assert len({len(header), len(default)}) == 1
 
 
@@ -177,16 +200,80 @@ def test_gpu_busy_without_a_figure() -> None:
 def test_summarise_leaves_out_missing_gpu_readings() -> None:
     """A missing reading must not pull the GPU's mean towards zero."""
     samples = [rb.Sample(500.0, 30.0, 10.0), rb.Sample(600.0, 40.0, None), rb.Sample(700.0, 50.0, 30.0)]
-    summary = rb.summarise_samples(samples)
+    summary = rb.summarise_samples(samples, sample_seconds=10.0)
     assert summary is not None
     assert (summary.gpu_mean, summary.gpu_max) == (20.0, 30.0)
 
 
 def test_summarise_without_gpu_readings() -> None:
     """Without one GPU reading there is no GPU figure at all."""
-    summary = rb.summarise_samples([rb.Sample(500.0, 30.0)])
+    summary = rb.summarise_samples([rb.Sample(500.0, 30.0)], sample_seconds=10.0)
     assert summary is not None
     assert (summary.gpu_mean, summary.gpu_max) == (None, None)
+
+
+def test_summarise_a_steady_climb() -> None:
+    """A run whose memory creeps up must report that climb as a rate, not hide it in the mean."""
+    samples = [
+        rb.Sample(500.0, 30.0),
+        rb.Sample(510.0, 30.0),
+        rb.Sample(520.0, 30.0),
+        rb.Sample(530.0, 30.0),
+    ]
+    summary = rb.summarise_samples(samples, sample_seconds=10.0)
+    assert summary is not None
+    assert summary.rss_growth_mb_per_minute == pytest.approx(60.0)
+
+
+def test_summarise_flat_memory() -> None:
+    """A run that does not leak must report a growth of zero rather than a spurious rate."""
+    samples = [rb.Sample(500.0, 30.0), rb.Sample(500.0, 30.0), rb.Sample(500.0, 30.0)]
+    summary = rb.summarise_samples(samples, sample_seconds=10.0)
+    assert summary is not None
+    assert summary.rss_growth_mb_per_minute == pytest.approx(0.0)
+
+
+def test_summarise_one_reading_has_no_growth() -> None:
+    """A single reading cannot say anything about growth, so the report must leave it blank."""
+    summary = rb.summarise_samples([rb.Sample(500.0, 30.0)], sample_seconds=10.0)
+    assert summary is not None
+    assert summary.rss_growth_mb_per_minute is None
+
+
+def test_process_table_shows_growth_or_a_dash() -> None:
+    """The growth column must print a signed rate, and a dash when a run has no growth to report."""
+    rows = [
+        ("Falling", rb.ProcessSummary(9, 500.0, 520.0, 30.0, 35.0, rss_growth_mb_per_minute=-3.0)),
+        ("Blind", rb.ProcessSummary(1, 500.0, 500.0, 30.0, 35.0)),
+    ]
+    falling, blind = rb.process_table(rows).splitlines()[1:]
+    assert falling.split() == [
+        "Falling",
+        "9",
+        "500",
+        "MB",
+        "520",
+        "MB",
+        "-3.0",
+        "MB/min",
+        "30.0%",
+        "35.0%",
+        "-",
+        "-",
+    ]
+    assert blind.split() == [
+        "Blind",
+        "1",
+        "500",
+        "MB",
+        "500",
+        "MB",
+        "-",
+        "30.0%",
+        "35.0%",
+        "-",
+        "-",
+    ]
 
 
 def test_output_of_returns_what_the_command_prints() -> None:
