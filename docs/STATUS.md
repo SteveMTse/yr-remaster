@@ -44,8 +44,6 @@ _Claude Code updates this file at the end of every session and every milestone._
 ## Blockers / waiting on Wenbo
 
 - **Merge the M0 PR** (after CI is green).
-- **Optional:** add `~/.dotnet` to your shell PATH (snippet in
-  `docs/GETTING_STARTED.md` §2) to run `make` in your own terminal.
 - **Heads-up for M1:** screenshots use `screencapture`, which needs Screen Recording
   permission for the app running Claude Code. macOS will ask you once.
 
@@ -58,7 +56,7 @@ Checked 2026-12-11 on the MacBook Pro (Apple M5 Max, 64 GB).
 | macOS | 27.2.1 (26B8132), arm64 | |
 | Xcode | 27.2 (27B52) | installed; `xcode-select` points at the CLT. Switching needs sudo, not needed before M12 |
 | Xcode CLT | xcode-select 2418, Apple clang 21.0.0 | |
-| .NET SDK | 6.0.428 (runtime 6.0.36), osx-arm64, in `~/.dotnet` | matches the pinned engine; no workloads installed (iOS workload comes in M12) |
+| .NET SDK | 6.0.428 (runtime 6.0.36), osx-arm64, in `~/.dotnet`, on PATH via `~/.zprofile` | matches the pinned engine; no workloads installed (iOS workload comes in M12) |
 | OpenRA engine | `release-20231010` (targets .NET 6) | native libs SDL2, FreeType, OpenAL Soft, Lua 5.1 are arm64 |
 | Python | 3.12.16 venv for tooling (`.venv`); Homebrew default 3.15.3; system 3.9.6 | D-008 |
 | Python tooling | ruff 0.17.7, mypy 2.4.1, pytest 9.2.0, pytest-cov 7.1.0, mcp 2.3.0 | |

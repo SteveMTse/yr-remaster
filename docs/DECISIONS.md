@@ -63,11 +63,11 @@ needs `python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 ## D-009 — .NET 6 SDK installed per user, without sudo (2026-12-11, M0)
 Context: The pinned engine (`release-20231010`) targets .NET 6. The official .pkg
 installer needs sudo. Decision: install SDK 6.0.428 (arm64) with Microsoft's
-`dotnet-install.sh --channel 6.0` into `~/.dotnet`; commands that build export
-`DOTNET_ROOT=$HOME/.dotnet` and put it first on PATH. .NET 6 is out of support,
-but M1 builds the pinned engine as-is; M2 upgrades the engine and asks Wenbo
-before any .NET retarget. Consequences: Wenbo's shell profile doesn't have
-`~/.dotnet` on PATH yet; adding it is his call.
+`dotnet-install.sh --channel 6.0` into `~/.dotnet`. With Wenbo's approval,
+`~/.zprofile` exports `DOTNET_ROOT=$HOME/.dotnet` and puts it first on PATH.
+.NET 6 is out of support, but M1 builds the pinned engine as-is; M2 upgrades the
+engine and asks Wenbo before any .NET retarget. Consequences: login shells find
+`dotnet`; shells opened before the change need `source ~/.zprofile`.
 
 ## D-010 — LM Studio loads the Qwen model at 128k context, 1 slot (2026-12-11, M0)
 Context: The model was loaded with a 1,048,576-token context and 4 parallel slots.
