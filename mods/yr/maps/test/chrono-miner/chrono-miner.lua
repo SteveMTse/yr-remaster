@@ -3,11 +3,12 @@
 
    It plays itself. Run
      ./launch-game.sh Game.Mod=yr Launch.Map=chrono-miner Graphics.VSync=False
-   and read the "TEST chrono-miner" lines in the lua log. Three cases:
+   and read the "TEST chrono-miner" lines in the lua log. Four cases:
      trip       a full miner jumps to its refinery's dock instead of driving there;
      destroyed  the refinery is destroyed while a full miner is on its way to it;
-     captured   the refinery changes owner while a full miner is on its way to it.
-   The cases run one after another. In the last two, an unarmed enemy vehicle holds the dock
+     captured   the refinery changes owner while a full miner is on its way to it;
+     sold       the refinery is being sold while a full miner is on its way to it.
+   The cases run one after another. In the last three, an unarmed enemy vehicle holds the dock
    cell so the jump has to wait. Once the refinery is lost the vehicle is removed: the miner
    must not jump to that dock, and should jump to the refinery it can still use.
 ]]
@@ -51,7 +52,7 @@ Report = function(name, passed, detail)
 	end
 
 	print("TEST chrono-miner " .. name .. ": " .. verdict .. " (" .. detail .. ")")
-	if Results.trip ~= nil and Results.destroyed ~= nil and Results.captured ~= nil then
+	if Results.trip ~= nil and Results.destroyed ~= nil and Results.captured ~= nil and Results.sold ~= nil then
 		print("TEST chrono-miner done")
 	end
 end
@@ -145,6 +146,7 @@ StartTrip = function()
 			Report("trip", false, "never jumped")
 			Report("destroyed", false, "not run")
 			Report("captured", false, "not run")
+			Report("sold", false, "not run")
 		end
 	end)
 end
@@ -161,9 +163,21 @@ StartDestroyed = function(minerA, refineryA)
 end
 
 -- A new refinery on B's spot stays usable while refinery A is captured under miner A.
+-- The sold case follows.
 StartCaptured = function(minerA, refineryA)
-	CreateRefinery(RefinerySpotB)
-	WatchLoss("captured", minerA, refineryA, function(lost) lost.Owner = Enemy end, function() end)
+	local refineryB2 = CreateRefinery(RefinerySpotB)
+	WatchLoss("captured", minerA, refineryA, function(lost) lost.Owner = Enemy end, function()
+		StartSold(minerA, refineryA, refineryB2)
+	end)
+end
+
+-- A new refinery on A's spot stays usable while refinery B2 is sold under the miner.
+StartSold = function(miner, capturedRefinery, refinery)
+	capturedRefinery.Destroy()
+	Trigger.AfterDelay(DateTime.Seconds(1), function()
+		CreateRefinery(RefinerySpotA)
+		WatchLoss("sold", miner, refinery, function(lost) lost.Sell() end, function() end)
+	end)
 end
 
 WorldLoaded = function()

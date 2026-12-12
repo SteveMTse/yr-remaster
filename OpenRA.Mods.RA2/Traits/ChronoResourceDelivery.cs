@@ -120,10 +120,11 @@ namespace OpenRA.Mods.RA2.Traits
 				return;
 			}
 
-			// The refinery may have been destroyed, sold or captured since the trip began. Don't jump
-			// there. Start the delivery again instead: the harvester's own dock activity keeps waiting
-			// for a captured refinery, while a new one picks a refinery we can still use.
-			if (dockHostActor.IsDead || !dockHostActor.IsInWorld || !dockClient.CanDockAt(dockHostActor, dockHost, ignoreOccupancy: true))
+			// The refinery may have been destroyed, put up for sale or captured by an enemy since the
+			// trip began. Don't jump there. Start the delivery again instead: the harvester's own dock
+			// activity keeps waiting for a captured refinery, while a new one picks a refinery we can
+			// still use. forceEnter skips the load check, so a player's order to dock empty stands.
+			if (!dockHost.IsEnabledAndInWorld || !dockClient.CanDockAt(dockHostActor, dockHost, forceEnter: true, ignoreOccupancy: true))
 			{
 				self.CancelActivity();
 				self.QueueActivity(new FindAndDeliverResources(self));
