@@ -149,3 +149,62 @@ content definitions now live in the `ra2-content` mod, and
 `tools/import/install_content.py` follows the game mod's `ContentInstallerMod`
 to them.
 
+
+## D-016 — Layer the `yr` mod on `ra2` instead of copying it (2026-12-12, M2)
+Context: the plan said to create `mods/yr` by copying `mods/ra2`. A copy would
+fork every upstream rule, sequence and chrome file on day one, and each later
+upstream fix would have to be ported by hand into two trees. Decision: `yr`'s
+manifest mounts the `ra2` mod (`$ra2: ra2`) and lists its files by `ra2|…` paths,
+then adds our own files and the YR archives on top; `yr|…` files loaded later
+override `ra2|…` ones. `mods/ra2` stays upstream's, edited only for real bugs (see
+D-018). Rejected: a full copy (drift, double maintenance); a fork of upstream's
+repo layout (the mod SDK expects one mod per folder). Consequences: `yr` changes
+upstream's behaviour only through files it loads after `ra2`'s, which keeps every
+deviation visible in `mods/yr`; `SupportsMapsFrom: ra2` lets it run upstream's
+maps.
+
+## D-017 — How INI values become OpenRA rules (2026-12-12, M2)
+Context: the rules importer turns `rulesmd.ini` values into OpenRA fields, and the
+plan asks for the unit conversions to be derived and written down. Decision, with
+the full table in `docs/design/importers.md`:
+- *Distances* (`Range`, `Sight`, in cells) are read as the original reads them,
+  from EA's GPL Red Alert source (`CCINI.CPP` `Get_Lepton`, `FIXED.CPP`): 16.16
+  fixed point with the fraction truncated to 1/65536, times 256 leptons, rounded
+  half up to whole leptons; then 4 WDist per lepton (1024 per cell, OpenRA's
+  `1c0`). That is integer arithmetic, so the import is exact and repeatable.
+- *Turn rate* (`ROT`): ×4, from RA2's 256 facings to OpenRA's 1024 `WAngle` steps.
+- *Time* (`ROF`): one RA2 frame is one OpenRA tick, as upstream ra2 balances it.
+  The real-time speed is the mod's `Timestep`, a feel decision for Wenbo later.
+- *Speed*: ×15, **calibrated, not derived**. It is the factor upstream's
+  play-tested rules use for 30 of 31 ground units. The original's movement
+  formula couldn't be confirmed from a primary source, so M5's fidelity pass must
+  check it.
+- *Percentages* (`Verses`): `N%` is N; a plain decimal is a fraction (`FIXED.CPP`).
+- *Armor*: the 11 `Verses` entries map to upstream's armor names in the order
+  none … concrete, then `special_1` → Drone and `special_2` → Rocket. Both were
+  checked against every upstream weapon that has them.
+
+The importer writes values only into traits and warheads that the engine's
+resolved hand-written rules already have (`--rules-json`), because a merged
+override for a missing trait would add the trait. The mapping table is TOML
+(`tools/import/ini_mapping.toml`), not the YAML the plan named, because Python's
+standard library reads TOML and our tools stay dependency-free. Prerequisites,
+tech levels and owners are relations between names, so they wait for M4's
+faction design. Rejected: converting through floating point (rounding would
+differ by platform); deriving speed from forum formulas (not primary sources);
+writing every mapped field to every matching actor (adds traits). Consequences:
+449 of the 2,479 imported values differ from upstream's hand-tuned rules, and the
+game now uses the original's.
+
+## D-018 — Fix upstream's repeated keys in `mods/ra2` (2026-12-12, M2)
+Context: `carrier` repeats `RevealsShroud` and `camiam04` repeats `MapEditorData`
+in upstream's rules. The engine unions the copies while nothing overrides the
+actor, but refuses to merge an override into a node with a repeated key, and the
+rules import overrides both actors. Decision: merge each pair into its first
+block, which is what the engine already used, and keep a test that the rules and
+weapons files repeat no sibling key. Rejected: skipping those actors in the
+import (hides the bug and loses their values); a yr-side override (can't remove a
+repeated key). Consequences: a three-line diff against upstream, worth offering
+upstream (that needs Wenbo's permission to post). Upstream's commando sequences
+repeat four keys too; we don't override sequences yet, so they stay as they are
+for now.
