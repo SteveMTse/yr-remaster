@@ -20,6 +20,7 @@ import delegate
 class _FakeLMStudio(BaseHTTPRequestHandler):
     reply: ClassVar[str] = "```yaml\nGGI:\n\tInherits: ^Soldier\n```\n"
     finish_reason: ClassVar[str] = "stop"
+    reasoning: ClassVar[str] = ""
     last_request: ClassVar[dict[str, Any]] = {}
 
     def log_message(self, *args: Any) -> None:
@@ -44,7 +45,12 @@ class _FakeLMStudio(BaseHTTPRequestHandler):
         type(self).last_request = json.loads(self.rfile.read(length))
         self._send(
             {
-                "choices": [{"message": {"content": self.reply}, "finish_reason": self.finish_reason}],
+                "choices": [
+                    {
+                        "message": {"content": self.reply, "reasoning_content": self.reasoning},
+                        "finish_reason": self.finish_reason,
+                    }
+                ],
                 "usage": {"prompt_tokens": 10, "completion_tokens": 5},
             }
         )
@@ -61,6 +67,7 @@ def server(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> Iterator[
     monkeypatch.setattr(delegate, "DELEGATION_DIR", tmp_path / ".delegation")
     _FakeLMStudio.reply = "```yaml\nGGI:\n\tInherits: ^Soldier\n```\n"
     _FakeLMStudio.finish_reason = "stop"
+    _FakeLMStudio.reasoning = ""
     yield _FakeLMStudio
     httpd.shutdown()
 
@@ -94,6 +101,18 @@ def test_delegate_warns_on_truncation_and_todo(server: type[_FakeLMStudio]) -> N
     assert "max_tokens" in warnings
     assert "TODO(delegate)" in warnings
     assert result["model"] == "coder-b"
+
+
+def test_delegate_warns_when_only_reasoning_comes_back(
+    server: type[_FakeLMStudio], tmp_path: pathlib.Path
+) -> None:
+    server.reply = ""
+    server.reasoning = "Let me think about the manifest format first."
+    result = delegate.delegate("x", task_id="t3")
+
+    assert any("no answer" in warning for warning in result["warnings"])
+    raw = (tmp_path / ".delegation" / "raw" / "t3.md").read_text(encoding="utf-8")
+    assert "## Reasoning\n\nLet me think about the manifest format first." in raw
 
 
 @pytest.mark.parametrize("name", ["ra2.mix", ".env", "LANGMD.CSF", "id_ed25519"])
