@@ -10,7 +10,7 @@ using namespace metal;
 #define YR_UNIFORMS 1
 #define YR_PASS 2
 
-// Set by the renderer once per render pass, for both stages.
+// Set by the renderer once per render pass, for each stage at its first draw that reads it (D-031).
 struct YRPass
 {
 	// -1 for a framebuffer, so that its rows are stored where OpenGL stores them and it can be
