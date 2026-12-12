@@ -19,13 +19,14 @@ copy at import time and run time.
 
 ## Referenced (read, not copied yet)
 
-Planned for M2 (docs/PLAN.md). Add a row here, with the license checked, before
-porting anything.
+Studied in M2; the traits that could be ported are listed in
+`docs/design/reference-mods.md`. Before porting anything, move the project to
+"Used" and name the files and the commit copied from.
 
 | Project | Why | License | Source |
 |---------|-----|---------|--------|
-| cookgreen/Yuris-Revenge | YR content on an older OpenRA engine | _check in M2_ | https://github.com/cookgreen/Yuris-Revenge |
-| Romanov's Vengeance | RA2 plus YR units on OpenRA | _check in M2_ | _find in M2_ |
+| cookgreen/Yuris-Revenge | YR mechanics on engine `release-20200503`: slave miner, tank bunker, tractor beam, berserk, missile spawners | GPL-3.0 (`COPYING`, checked 2026-12-12) | https://github.com/cookgreen/Yuris-Revenge |
+| Romanov's Vengeance | RA2 and YR units on a fork of the engine: infection, temporal erase, missile spawners | GPL-3.0 (`LICENSE`, checked 2026-12-12) | https://github.com/MustaphaTR/Romanovs-Vengeance |
 
 ## Developer tools
 
