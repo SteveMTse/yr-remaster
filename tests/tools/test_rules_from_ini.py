@@ -559,3 +559,26 @@ def test_rows_limited_to_lists_skip_types_from_other_lists() -> None:
 def test_weapons_without_a_mod_weapon_are_counted() -> None:
     _, _, summary = _import()
     assert summary.unmatched_weapons == 1, "[Health] has a Warhead but the mod has no such weapon"
+
+
+# The engine side of tests/fixtures/imported-values.yaml is OpenRA.Mods.YR.Tests/ImportedValuesMergeTest.cs:
+# it merges the file over hand-written rules with the engine's own MiniYaml and checks the result.
+
+MERGE_FIXTURE = ROOT / "tests" / "fixtures" / "imported-values.yaml"
+
+MERGE_TREE = {
+    "TINFANTRY": {"Health": {"HP": "123"}, "Mobile": {"Speed": "45"}},
+    "TGUN": {
+        "ReloadDelay": "17",
+        "Warhead@1Dam": ("SpreadDamage", {"Damage": "27", "Versus": {"Heavy": "20", "Flak": "85"}}),
+    },
+}
+
+
+MERGE_FIXTURE_NOTE = "# Invented values, as rules_from_ini.render writes them after its header.\n"
+
+
+def test_render_writes_the_fixture_the_engine_merges() -> None:
+    rendered = r.render(_tree(MERGE_TREE))
+    assert rendered.startswith(r.HEADER)
+    assert MERGE_FIXTURE.read_text(encoding="utf-8") == MERGE_FIXTURE_NOTE + rendered.removeprefix(r.HEADER)

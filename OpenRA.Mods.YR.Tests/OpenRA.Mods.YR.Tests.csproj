@@ -26,6 +26,9 @@
 		<None Include="../tests/fixtures/fluent-escapes.ftl" Link="fixtures/fluent-escapes.ftl">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
+		<None Include="../tests/fixtures/imported-values.yaml" Link="fixtures/imported-values.yaml">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
 	</ItemGroup>
 
 </Project>
