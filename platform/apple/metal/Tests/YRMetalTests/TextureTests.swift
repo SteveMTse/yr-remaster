@@ -119,6 +119,22 @@ struct TextureTests {
 		#expect(halfTexels(of: backing) == expected)
 	}
 
+	/// The scratch the halves are converted into outlives each write, so a smaller write must not
+	/// upload what a larger one left in it.
+	@Test func aSmallerFloatWriteAfterALargerOneStoresOnlyItsOwnTexels() throws {
+		let (texture, _) = try makeTexture()
+		let large: [Float] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+		let small: [Float] = [0.5, -0.5, 2, -2]
+
+		#expect(texture.setFloatData(rgba: large, width: 2, height: 2))
+		#expect(texture.setFloatData(rgba: small, width: 1, height: 1))
+
+		let backing = try #require(texture.current)
+		#expect(backing.width == 1)
+		#expect(backing.height == 1)
+		#expect(halfTexels(of: backing) == small.map { Float16($0).bitPattern })
+	}
+
 	/// A write of no texels empties the texture, as in OpenGL, instead of failing and leaving the
 	/// old texels in place.
 	@Test func aWriteOfNoTexelsClearsTheTexture() throws {
