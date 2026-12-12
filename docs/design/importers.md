@@ -103,23 +103,69 @@ Two deliberate differences, because Red Alert 2's own files need them:
   the way it does repeated keys, so a key whose copies disagree is ambiguous here
   too. (`artmd.ini` repeats one section, and its copies don't conflict.)
 
+### What the importer may write
+
+OpenRA merges every rules file into one tree, so writing `Mobile: Speed:` for an
+actor that has no `Mobile` trait would quietly *add* that trait with defaults and
+break the actor. The importer therefore writes a field only where the mod's own
+rules, resolved by the engine, already have that trait or warhead:
+
+1. `./utility.sh yr --rules-json` (our command in `OpenRA.Mods.YR`) prints the
+   merged, inheritance-resolved rules and weapons as JSON, without the abstract
+   `^` templates. It runs once per import; the engine's own `--resolved-rules`
+   takes one actor per run, which would cost minutes.
+2. `rules_from_ini.py` matches INI sections to those actors and weapons by name,
+   ignoring case (upstream names them after the INI IDs), and writes only fields
+   of traits and warheads the index lists.
+3. It writes `mods/yr/rules/imported/values.yaml` and
+   `mods/yr/weapons/imported/values.yaml`, each loaded last in its list. Values the
+   importer can't convert stay as the hand-written rules have them, and the
+   summary counts them.
+
+The importer reads YR's `rulesmd.ini` only. It is a complete rule set that
+replaces RA2's `rules.ini` when the game runs in YR mode, and no M2 field comes
+from the art files. `rules.ini`, `art.ini` and `artmd.ini` are still extracted for
+the importers that need them later.
+
 ### Mapping
 
-`tools/import/ini_mapping.yaml` (committed) lists, per INI key, the OpenRA trait
-field it sets and the conversion to apply. M2 covers the simple numeric keys of
-units, buildings and weapons; structure (which traits an actor has) stays in the
-hand-written YAML. The importer writes values only for actors and weapons that the
-mod's rules already define, because a value on an actor with no traits would make a
-broken actor.
+`tools/import/ini_mapping.toml` (committed) lists, per INI key, the OpenRA field
+it sets and the conversion to apply. It is TOML rather than the YAML the plan
+named, because Python's standard library reads TOML (`tomllib`) and has no YAML
+parser, and our tools stay dependency-free.
+
+- **Actors** (sections in `InfantryTypes`, `VehicleTypes`, `AircraftTypes`,
+  `BuildingTypes`): `Strength` → `Health.HP`, `Cost` → `Valued.Cost`, `Sight` →
+  `RevealsShroud.Range`, `Speed` → `Mobile.Speed` and `Aircraft.Speed`, `ROT` →
+  `Mobile.TurnSpeed` and `Turreted.TurnSpeed`, `Armor` → `Armor.Type`, `Power` →
+  `Power.Amount`. Aircraft turn rates stay hand-written: upstream tunes them by
+  hand because OpenRA's flight model turns differently.
+- **Weapons** (sections with a `Warhead` key): `ROF` → `ReloadDelay`, `Range` →
+  `Range`, `Damage` → the `Damage` of the weapon's one damage warhead
+  (`SpreadDamage` or `TargetDamage`), and the INI warhead's `Verses` → that
+  warhead's `Versus`. A weapon with no damage warhead, or more than one, keeps its
+  hand-written values.
+- **Armor names**: the 11 `Verses` entries are, in order, none, flak, plate,
+  light, medium, heavy, wood, steel, concrete, special_1 and special_2. Upstream
+  calls them `None` … `Concrete`, `Drone` and `Rocket`; both the order and the two
+  special names were checked against upstream's weapons, and they agree on every
+  one. Upstream spells 14 actors' armor in lower case, which its versus tables
+  never match; the import writes the capitalized names.
+
+Prerequisites, tech levels and owners are relations between names, not numbers.
+They need the faction and prerequisite naming that M4 designs, so they come
+then.
 
 ### Unit conversions
 
 | RA2 | OpenRA | Conversion | Basis |
 |-----|--------|------------|-------|
-| distance in cells (`Range`, `Sight`) | `WDist` | × 1024, rounded | a cell is 256 leptons in RA2 and 1024 units (`1c0`) in OpenRA |
-| facing rate (`ROT`) | `WAngle` per tick | × 4 | RA2 facings run 0–255, `WAngle` 0–1023; upstream uses the same factor |
-| time in frames (`ROF`) | ticks | × 1 | one RA2 frame is one OpenRA tick, as upstream ra2 balances it; game speed is set by the mod's `Timestep` |
-| `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream ra2 uses throughout its play-tested rules. The game's own formula couldn't be confirmed from a primary source; verify it before M5's fidelity pass |
-| `Strength`, `Cost`, `Damage`, `Power` | same | × 1 | same units |
+| distance in cells (`Range`, `Sight`) | `WDist` | to leptons as the original does, × 4 | the original reads cells as 16.16 fixed point (the fraction's digits truncated to 1/65536) and rounds the product with 256 half up to whole leptons (EA's `CCINI.CPP` `Get_Lepton`, `FIXED.CPP`). A cell is 256 leptons there and 1024 units (`1c0`) in OpenRA |
+| facing rate (`ROT`) | `WAngle` per tick | × 4 | RA2 facings run 0–255, `WAngle` 0–1023; upstream uses the same factor for 21 of 25 ground units and 5 of 8 turrets |
+| time in frames (`ROF`) | ticks | × 1 | one RA2 frame is one OpenRA tick, as upstream balances it; game speed is the mod's `Timestep` |
+| `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream uses for 30 of 31 ground units and most aircraft. The original's movement formula couldn't be confirmed from a primary source; check it in M5's fidelity pass |
+| percentages (`Verses`) | integer percent | `N%` → N; a plain decimal is a fraction, × 100 | `FIXED.CPP` `Set_ASCII` |
+| `Strength`, `Cost`, `Damage`, `Power` | same | × 1 | same units; negative damage heals in both |
 
-The full derivation goes in `docs/DECISIONS.md` with the importer.
+Negative distances are special values in the original (four support weapons
+use `Range=-2`), so the importer leaves them alone.

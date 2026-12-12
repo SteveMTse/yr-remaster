@@ -1,0 +1,180 @@
+"""Turn Red Alert 2 INI values into OpenRA rule values.
+
+The arithmetic here follows the way the original game reads these numbers, i.e. EA's
+GPL Red Alert source: ``fixed::Set_ASCII`` in FIXED.CPP for the 16.16 fixed point and
+``Get_Lepton`` in CCINI.CPP for distances in cells. The factors used below and their
+basis are documented in docs/design/importers.md ("Unit conversions").
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+
+FIXED_ONE = 1 << 16
+LEPTONS_PER_CELL = 256
+WDIST_PER_LEPTON = 4
+SPEED_FACTOR = 15
+FACING_RATE_FACTOR = 4
+
+# The original stores the whole part of a fixed point number in 16 bits.
+_MAX_WHOLE = 0xFFFF
+
+ARMOR_ORDER: tuple[str, ...] = (
+    "none",
+    "flak",
+    "plate",
+    "light",
+    "medium",
+    "heavy",
+    "wood",
+    "steel",
+    "concrete",
+    "special_1",
+    "special_2",
+)
+
+_SPECIAL_ARMOR_NAMES: dict[str, str] = {"special_1": "Drone", "special_2": "Rocket"}
+
+ARMOR_NAMES: dict[str, str] = {
+    name: _SPECIAL_ARMOR_NAMES.get(name, name.capitalize()) for name in ARMOR_ORDER
+}
+
+_INTEGER_PATTERN = re.compile(r"[+-]?[0-9]+")
+_PERCENT_PATTERN = re.compile(r"([0-9]+)%")
+_DECIMAL_PATTERN = re.compile(r"(?P<whole>[0-9]*)(?:\.(?P<fraction>[0-9]*))?")
+
+
+class ConversionError(ValueError):
+    """An INI value this conversion can't read."""
+
+
+def integer(text: str) -> int:
+    """Read an optionally signed decimal integer."""
+    stripped = text.strip()
+    if _INTEGER_PATTERN.fullmatch(stripped) is None:
+        raise ConversionError(f"not an integer: {text!r}")
+    return int(stripped)
+
+
+def fixed(text: str) -> int:
+    """Read a non-negative number as the original's 16.16 fixed point.
+
+    Accepts ``N%``, ``W``, ``W.F``, ``.F`` and ``W.``, truncating the fraction rather
+    than rounding it, exactly like ``fixed::Set_ASCII``.
+    """
+    stripped = text.strip()
+    percent_match = _PERCENT_PATTERN.fullmatch(stripped)
+    if percent_match is not None:
+        return int(percent_match.group(1)) * FIXED_ONE // 100
+
+    decimal_match = _DECIMAL_PATTERN.fullmatch(stripped)
+    whole, fraction = "", ""
+    if decimal_match is not None:
+        whole = decimal_match.group("whole") or ""
+        fraction = decimal_match.group("fraction") or ""
+    if not (whole or fraction):
+        raise ConversionError(f"not a fixed point number: {text!r}")
+
+    value = int(whole) if whole else 0
+    if value > _MAX_WHOLE:
+        raise ConversionError(f"fixed point whole part out of range: {text!r}")
+
+    result = value * FIXED_ONE
+    if fraction:
+        result += int(fraction) * FIXED_ONE // 10 ** len(fraction)
+    return result
+
+
+def cells_to_wdist(text: str) -> str:
+    """Read a distance in cells and write it as OpenRA WDist text.
+
+    The original converts to leptons rounding half up, then scales by four WDist per
+    lepton (1024 WDist per cell).
+    """
+    stripped = text.strip()
+    if stripped.endswith("%"):
+        raise ConversionError(f"not a distance in cells: {text!r}")
+
+    leptons = (fixed(stripped) * LEPTONS_PER_CELL + FIXED_ONE // 2) // FIXED_ONE
+    wdist = leptons * WDIST_PER_LEPTON
+    return f"{wdist // 1024}c{wdist % 1024}"
+
+
+def percent(text: str) -> int:
+    """Read a percentage or fraction and write it as an OpenRA percentage.
+
+    ``N%`` is taken literally; anything else goes through the fixed point round trip.
+    """
+    stripped = text.strip()
+    percent_match = _PERCENT_PATTERN.fullmatch(stripped)
+    if percent_match is not None:
+        return int(percent_match.group(1))
+    return (fixed(stripped) * 100 + FIXED_ONE // 2) // FIXED_ONE
+
+
+def frames_to_ticks(text: str) -> int:
+    """Read a frame count as ticks; one RA2 frame is one OpenRA tick."""
+    value = integer(text)
+    if value < 0:
+        raise ConversionError(f"not a frame count: {text!r}")
+    return value
+
+
+def speed(text: str) -> int:
+    """Read an INI speed and scale it to WDist per tick by the factor calibrated
+    against upstream ra2."""
+    value = integer(text)
+    if value < 0:
+        raise ConversionError(f"not a speed: {text!r}")
+    return value * SPEED_FACTOR
+
+
+def facing_rate(text: str) -> int:
+    """Read an INI turn rate and scale it from 256 RA2 facings to WAngle."""
+    value = integer(text)
+    if value < 0:
+        raise ConversionError(f"not a facing rate: {text!r}")
+    return value * FACING_RATE_FACTOR
+
+
+def armor(text: str) -> str:
+    """Read an INI armor type name and write the OpenRA one."""
+    openra_name = ARMOR_NAMES.get(text.strip().lower())
+    if openra_name is None:
+        raise ConversionError(f"not an armor type: {text!r}")
+    return openra_name
+
+
+def versus(text: str) -> dict[str, int]:
+    """Read a comma separated Verses line into per-armor-type percentages."""
+    parts = text.strip().split(",")
+    if len(parts) != len(ARMOR_ORDER):
+        raise ConversionError(f"not {len(ARMOR_ORDER)} armor types: {text!r}")
+    return {ARMOR_NAMES[name]: percent(part) for name, part in zip(ARMOR_ORDER, parts, strict=True)}
+
+
+def _integer_yaml(text: str) -> str:
+    return str(integer(text))
+
+
+def _frames_yaml(text: str) -> str:
+    return str(frames_to_ticks(text))
+
+
+def _speed_yaml(text: str) -> str:
+    return str(speed(text))
+
+
+def _facing_rate_yaml(text: str) -> str:
+    return str(facing_rate(text))
+
+
+CONVERSIONS: dict[str, Callable[[str], str]] = {
+    "integer": _integer_yaml,
+    "cells": cells_to_wdist,
+    "frames": _frames_yaml,
+    "speed": _speed_yaml,
+    "facing_rate": _facing_rate_yaml,
+    "armor": armor,
+}
