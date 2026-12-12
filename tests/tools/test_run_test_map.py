@@ -377,6 +377,16 @@ def test_new_exception_logs_filters_by_time_and_sorts(tmp_path: pathlib.Path) ->
     assert before not in found
 
 
+def test_new_exception_logs_skips_a_log_that_vanished(tmp_path: pathlib.Path) -> None:
+    """A log the game deletes mid-scan must not crash the runner."""
+    (tmp_path / "exception-gone.log").symlink_to(tmp_path / "missing")
+    kept = write_log(tmp_path / "exception-kept.log", "k\n", 2000.0)
+
+    found = rt.new_exception_logs(tmp_path, 1000.0)
+
+    assert found == [kept]
+
+
 # --- keep_logs ----------------------------------------------------------------------
 
 
