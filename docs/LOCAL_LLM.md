@@ -47,6 +47,43 @@ one-line reason.
   doesn't need it (design notes, specs, tests, reviews). Don't silently switch to
   writing everything yourself for a whole milestone.
 
+## The three machines
+
+Three Macs serve models, one request at a time each, so up to three tasks draft in
+parallel. Point `delegate.py` at one with `LMSTUDIO_BASE_URL` and `--model`:
+
+| Machine | Server | Model | Context | Use it for |
+|---|---|---|---|---|
+| MacBook Pro (this one) | `http://localhost:1234` | `qwen4-35b-a3b-uncensored` | 131072 | whole files, revisions with the draft in context |
+| Mac mini | `http://wenbo-mac-mini-2024.local:1234` | `google/gemma-4-26b-a4b-qat` | 8192 | small, fully specified tasks |
+| MacBook Pro (2) | `http://MacBook-Pro-2.local:12345` | `qwen/qwen4-35b-a3b` | 8192 | small, fully specified tasks |
+
+Use the `.local` names, which survive the router handing out new addresses. Run the
+8K models with `--reasoning-effort none`: prompt and answer share the 8192 tokens, so
+keep a task under about 6,000 characters and `--max-tokens` near 5,000. Wenbo sets
+the loaded context in LM Studio; don't load, unload or reconfigure models on the
+other Macs yourself.
+
+## Power cuts
+
+The house loses power often in winter. This MacBook rides through on its battery; the
+Mac mini restarts without its model, and the network drops for a few minutes.
+
+- **Commit after every finished piece**, so a cut costs at most the piece in hand.
+  Delegation drafts and specs live in git-ignored `.delegation/`, which survives
+  a cut on disk but not a lost disk.
+- `delegate.py` retries a server it can't reach (10 s, then doubling to 5 minutes,
+  `--retries`), refuses a model that isn't loaded instead of letting LM Studio load
+  it with default settings, and writes its answers whole or not at all. A job whose
+  log ends without the JSON summary was interrupted: run the same command again.
+- **After a cut**, check in this order: `pmset -g log | grep -E "Using (AC|Batt)"`
+  (when it happened), `git status` and `git fsck` (the repo), `engine/PATCHES`
+  against `engine-patches/` (the engine), `python3 tools/llm/delegate.py
+  --list-models` against each server (what is loaded, with which context), and the
+  logs of the jobs that were running. Ask Wenbo to reload a model that is gone.
+- Measure performance only on mains power (`pmset -g batt` says `AC Power`): on
+  battery the Mac may slow down, and the numbers mean nothing.
+
 ## Calling it
 
 1. **MCP tools** (preferred inside Claude Code): `mcp__lmstudio__delegate_task` and
@@ -144,6 +181,19 @@ from a local model than whole directories.
     indentation and point at a repo file in the same language as the style example.
   - One comment stated a wrong fact about the project (where `imported/` data comes
     from). Review comments for facts, not only code.
+- **The 8K models** (M2b, tasks 0059–0063, the renderer parity tool's tests):
+  - Asked to design their own fakes, they failed every time: a PNG helper that
+    packed the wrong struct format, tests using fixtures they never requested,
+    `exec('raise …')` in lambdas, an `or True` that made an assertion pass, tabs for
+    indentation. **Spec rule:** give them the helpers and fakes as code to copy, and
+    the exact data and expected value of every test; then they write good tests fast
+    (MacBook Pro (2) wrote 13 tests in 36 s, ten of them right as written).
+  - Whatever the spec leaves out, they guess, and guess wrong: two drafts called the
+    function under test with the wrong argument types because the spec named the
+    function without its signature. **Spec rule:** restate every signature, with
+    parameter and return types, even when an earlier task had it.
+  - Near the token limit they repeat themselves (the same test name five times) and
+    invent behaviour. Keep their tasks to a dozen short tests or about 200 lines.
 - Record new patterns here when you see them, so future specs get better.
 
 ## Reporting
