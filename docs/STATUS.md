@@ -4,10 +4,14 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 ## Current
 
-- **Milestone:** M2 — current engine, `yr` skeleton, importers (in progress)
+- **Milestone:** M2 done; PR open with base `m1-stock-ra2` ([report](reports/M2.md)).
+  Waiting for Wenbo to merge M0, M1 and M2 in order. Per his standing instruction,
+  M2b starts stacked on this branch.
 - **Branch:** `m2-yr-skeleton`, stacked on `m1-stock-ra2` (PR #4), which is stacked
   on M0 (PR #3)
-- **Next action:** create `mods/yr` and `OpenRA.Mods.YR` with its NUnit project.
+- **Next action:** M2's visual play-test (Chrono Miner, survivors) and the
+  survivors' test map once the screen is unlocked; then M2b (Metal renderer), branch
+  `m2b-metal-renderer`.
 
 ## Milestones
 
@@ -15,7 +19,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 |---|-----------|--------|--------|
 | M0 | Bootstrap | ✅ PR open | [M0](reports/M0.md) |
 | M1 | Stock RA2 on Mac | ✅ PR #4 open | [M1](reports/M1.md) |
-| M2 | Engine, yr skeleton, importers | 🔄 in progress | |
+| M2 | Engine, yr skeleton, importers | ✅ PR open | [M2](reports/M2.md) |
 | M2b | Metal renderer in Swift (D-013, D-014) | ⬜ | |
 | M3 | YR Allied + Soviet | ⬜ | |
 | M4 | Yuri faction | ⬜ | |
@@ -35,22 +39,22 @@ _Claude Code updates this file at the end of every session and every milestone._
 - [x] Engine `release-20250330` (newest stable; .NET 6 unchanged) via upstream
       OpenRA/ra2#814 (D-015); `make`, `make check`, `make test` clean
 - [x] Fix the PR's dead Chrono Miner teleport and world-actor survivor nudge
-- [x] Installer follows the new content-installer mod (`ra2-content`); real
-      `--dry-run`/`--verify` on `~/Games/RA2` unchanged (release `origin`)
-- [x] Game starts on the new engine and loads the menu world from the installed
-      content, with no content prompt
-- [ ] Play-test: Chrono Miner teleport and survivors (needs the screen unlocked)
-- [ ] `mods/yr` + `OpenRA.Mods.YR` + NUnit project
-- [ ] YR archives in the content definitions; archive access check
-- [ ] Rules importer (INI → `values.yaml`, mapping table, unit conversions)
-- [ ] CSF → Fluent strings importer
-- [ ] `docs/FEATURES.md`, reference study (licenses first)
-- [ ] `make import`; report, reviews, PR
+- [x] Installer follows the new content-installer mod (`ra2-content`)
+- [x] `mods/yr` layered on `ra2` (D-016) + `OpenRA.Mods.YR` + NUnit project
+- [x] YR archives in the content definitions; `--list-package` access check
+- [x] CSF → Fluent strings importer; extraction through the engine
+- [x] INI reader, conversions, mapping table, rules importer (D-017, D-018)
+- [x] `make import` (0.8 s) and the `make` gate; CI placeholders
+- [x] `docs/FEATURES.md` (585 rows, all with notes) and the reference study
+- [x] Clean-clone `make`/`make check`/`make test`; game launches as `yr`
+- [x] Review pass 1 fixed; Chrono Miner guard and its self-checking test map
+- [ ] Visual play-test of the Chrono Miner and survivors, plus the survivors' test
+      map (needs the screen unlocked; carried into M2b's start)
 
 ## Blockers / waiting on Wenbo
 
-- **Merge the M0 PR, then the M1 PR** (M1 is stacked on M0; it retargets to `main`
-  once M0 merges). M2 is stacked on M1.
+- **Merge the M0 PR, then M1 (PR #4), then M2**, in that order. Each is stacked on
+  the one before and retargets to `main` once it merges.
 - While the Mac's screen is locked, the game can't show a window, and with VSync
   on it stops at the first frame: SDL's Cocoa swap waits for a display-link tick
   that never comes, and the main thread waits for the render thread. With
