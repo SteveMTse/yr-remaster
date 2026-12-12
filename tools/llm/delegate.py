@@ -1,0 +1,352 @@
+#!/usr/bin/env python3
+"""Delegate a bounded coding task to a local model served by LM Studio.
+
+Claude Code stays in charge: it writes the task spec, calls this tool, then
+reviews, builds and tests whatever comes back. The local model never writes
+into the source tree directly; its answer lands in .delegation/out/ and Claude
+Code decides what (if anything) to copy into the repo.
+
+Standard library only, so it runs with any Python 3.9+.
+
+Examples
+--------
+  # What models can LM Studio serve right now?
+  python3 tools/llm/delegate.py --list-models
+
+  # Delegate a task described in a file, with two context files
+  python3 tools/llm/delegate.py \
+      --task-file .delegation/tasks/0007-guardian-gi-yaml.md \
+      --context mods/yr/rules/allied-infantry.yaml docs/FEATURES.md \
+      --out .delegation/out/0007-guardian-gi.yaml
+
+  # Quick one-liner task
+  python3 tools/llm/delegate.py --task "Write NUnit tests for ..." --context path/to/File.cs
+
+Environment
+-----------
+  LMSTUDIO_BASE_URL   default http://localhost:1234 (no trailing /v1)
+  LMSTUDIO_MODEL      default model id (as shown by --list-models)
+  LMSTUDIO_API_TOKEN  only if "Require Authentication" is on in LM Studio
+
+Exit codes: 0 ok, 1 bad arguments, 2 LM Studio unreachable or errored.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import hashlib
+import json
+import os
+import pathlib
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+DELEGATION_DIR = REPO_ROOT / ".delegation"
+DEFAULT_BASE_URL = "http://localhost:1234"
+DEFAULT_MAX_CONTEXT_CHARS = 120_000
+
+# Files that must never be sent to any model, local or not.
+BLOCKED_NAME_PATTERNS = [
+    re.compile(r"(^|/)\.env(\..*)?$"),
+    re.compile(r"\.(mix|MIX|csf|CSF|shp|SHP|vxl|VXL|hva|HVA|tmp|TMP|aud|AUD|bik|BIK)$"),
+    re.compile(r"(^|/)(id_rsa|id_ed25519)(\.pub)?$"),
+    re.compile(r"\.(p12|mobileprovision|keychain|pem|key)$"),
+]
+
+SYSTEM_PROMPT = """\
+You are a code generator working under the direction of a lead engineer \
+(Claude Code) on a personal OpenRA-based remaster of Red Alert 2: Yuri's Revenge. \
+The lead engineer will review, compile and test everything you write.
+
+Rules:
+1. Do exactly the task. No extra features, no refactors outside the task.
+2. Use only APIs, types, traits and YAML keys that appear in the provided \
+context or that the task explicitly names. If something you need is missing, \
+write a comment `TODO(delegate): <what is missing>` instead of guessing.
+3. Match the style of the context files (indentation, naming, comment style). \
+OpenRA YAML uses tabs for indentation.
+4. If the task asks for one file, answer with the complete file inside a single \
+fenced code block and nothing else. If it asks for several files, use one fenced \
+block per file and put `// FILE: <relative path>` (or `# FILE:` for YAML/Lua/Python) \
+as the first line of each block.
+5. Never reproduce text, dialogue, or data from the original game files; refer \
+to string IDs or values supplied in the task instead.
+"""
+
+
+class DelegationError(RuntimeError):
+    pass
+
+
+# --------------------------------------------------------------------------- HTTP
+
+
+def _base_url() -> str:
+    url = os.environ.get("LMSTUDIO_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
+    if url.endswith("/v1"):
+        url = url[: -len("/v1")]
+    return url
+
+
+def _headers() -> dict:
+    h = {"Content-Type": "application/json"}
+    token = os.environ.get("LMSTUDIO_API_TOKEN")
+    if token:
+        h["Authorization"] = f"Bearer {token}"
+    return h
+
+
+def _http_json(method: str, path: str, payload: dict | None = None, timeout: float = 30) -> dict:
+    url = _base_url() + path
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib.request.Request(url, data=data, headers=_headers(), method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", errors="replace")[:2000]
+        raise DelegationError(f"LM Studio returned HTTP {e.code} for {path}: {body}") from e
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        raise DelegationError(
+            f"Cannot reach LM Studio at {_base_url()} ({e}). Start it with `lms server start` "
+            "or the Developer tab's server switch, and check LMSTUDIO_BASE_URL."
+        ) from e
+
+
+def list_models() -> list[str]:
+    data = _http_json("GET", "/v1/models")
+    return [m.get("id", "") for m in data.get("data", []) if m.get("id")]
+
+
+# --------------------------------------------------------------------------- Context
+
+
+def _is_blocked(path: pathlib.Path) -> bool:
+    s = path.as_posix()
+    return any(p.search(s) for p in BLOCKED_NAME_PATTERNS)
+
+
+def _read_text(path: pathlib.Path) -> str:
+    raw = path.read_bytes()
+    if b"\x00" in raw[:8192]:
+        raise DelegationError(f"{path} looks binary; only text files can be context.")
+    return raw.decode("utf-8", errors="replace")
+
+
+def build_context(paths: list[str], max_chars: int) -> tuple[str, list[dict]]:
+    """Concatenate context files with headers, within a character budget."""
+    parts: list[str] = []
+    manifest: list[dict] = []
+    budget = max_chars
+    for p in paths:
+        path = pathlib.Path(p)
+        if not path.is_absolute():
+            path = (REPO_ROOT / path).resolve()
+        if not path.exists():
+            raise DelegationError(f"Context file not found: {p}")
+        if path.is_dir():
+            raise DelegationError(f"Context path is a directory, list files instead: {p}")
+        if _is_blocked(path):
+            raise DelegationError(f"Refusing to send {p}: secrets or original game data are never context.")
+        text = _read_text(path)
+        try:
+            shown = path.relative_to(REPO_ROOT).as_posix()
+        except ValueError:
+            shown = path.as_posix()
+        truncated = False
+        if len(text) > budget:
+            text = text[:budget]
+            truncated = True
+        parts.append(f"===== FILE: {shown}{' (TRUNCATED)' if truncated else ''} =====\n{text}\n")
+        manifest.append({"path": shown, "chars": len(text), "truncated": truncated})
+        budget -= len(text)
+        if budget <= 0:
+            break
+    return "\n".join(parts), manifest
+
+
+# --------------------------------------------------------------------------- Output handling
+
+_THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+_FENCE_RE = re.compile(r"```[^\n`]*\n(.*?)```", re.DOTALL)
+
+
+def strip_thinking(text: str) -> str:
+    return _THINK_RE.sub("", text).strip()
+
+
+def extract_code(text: str) -> tuple[str, int]:
+    """Return (code, number_of_blocks). With several blocks, keep them all, in order."""
+    blocks = _FENCE_RE.findall(text)
+    if not blocks:
+        return text.strip() + "\n", 0
+    if len(blocks) == 1:
+        return blocks[0].rstrip() + "\n", 1
+    return "\n".join(b.rstrip() + "\n" for b in blocks), len(blocks)
+
+
+# --------------------------------------------------------------------------- Main operation
+
+
+def _task_id(task_text: str) -> str:
+    stamp = _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    digest = hashlib.sha1(task_text.encode("utf-8")).hexdigest()[:6]
+    return f"{stamp}-{digest}"
+
+
+def delegate(
+    task_text: str,
+    context_paths: list[str] | None = None,
+    model: str | None = None,
+    out_path: str | None = None,
+    task_id: str | None = None,
+    temperature: float = 0.2,
+    max_tokens: int = 8192,
+    extract: bool = True,
+    timeout: float = 900,
+    max_context_chars: int = DEFAULT_MAX_CONTEXT_CHARS,
+) -> dict:
+    if not task_text.strip():
+        raise DelegationError("Task text is empty.")
+    context_paths = context_paths or []
+    task_id = task_id or _task_id(task_text)
+
+    model = model or os.environ.get("LMSTUDIO_MODEL")
+    if not model:
+        available = list_models()
+        if not available:
+            raise DelegationError("No model given and LM Studio lists none. Load a model first.")
+        model = available[0]
+        print(f"[delegate] LMSTUDIO_MODEL not set; using first listed model: {model}", file=sys.stderr)
+
+    context_text, manifest = build_context(context_paths, max_context_chars)
+    user_content = f"# TASK\n{task_text.strip()}\n"
+    if context_text:
+        user_content += f"\n# CONTEXT FILES\n{context_text}"
+
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user_content},
+        ],
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "stream": False,
+    }
+
+    started = time.time()
+    resp = _http_json("POST", "/v1/chat/completions", payload, timeout=timeout)
+    elapsed = round(time.time() - started, 1)
+
+    try:
+        choice = resp["choices"][0]
+        raw = choice["message"]["content"] or ""
+        finish = choice.get("finish_reason")
+    except (KeyError, IndexError, TypeError) as e:
+        raise DelegationError(f"Unexpected response shape from LM Studio: {json.dumps(resp)[:1000]}") from e
+
+    cleaned = strip_thinking(raw)
+    if extract:
+        output, n_blocks = extract_code(cleaned)
+    else:
+        output, n_blocks = cleaned + "\n", -1
+
+    out_file = pathlib.Path(out_path) if out_path else DELEGATION_DIR / "out" / f"{task_id}.txt"
+    if not out_file.is_absolute():
+        out_file = REPO_ROOT / out_file
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    out_file.write_text(output, encoding="utf-8")
+
+    raw_file = DELEGATION_DIR / "raw" / f"{task_id}.md"
+    raw_file.parent.mkdir(parents=True, exist_ok=True)
+    raw_file.write_text(f"# Task {task_id}\n\n## Prompt\n\n{user_content}\n\n## Response\n\n{raw}\n", encoding="utf-8")
+
+    usage = resp.get("usage", {}) or {}
+    warnings = []
+    if finish == "length":
+        warnings.append("Output hit max_tokens and is probably cut off. Raise --max-tokens or split the task.")
+    if "TODO(delegate)" in output:
+        warnings.append("Model left TODO(delegate) markers: it lacked context for some parts.")
+    if extract and n_blocks == 0:
+        warnings.append("No fenced code block found; saved the whole answer.")
+    if any(m["truncated"] for m in manifest):
+        warnings.append("Some context was truncated to fit the budget.")
+
+    result = {
+        "task_id": task_id,
+        "model": model,
+        "out": out_file.relative_to(REPO_ROOT).as_posix() if out_file.is_relative_to(REPO_ROOT) else str(out_file),
+        "raw": raw_file.relative_to(REPO_ROOT).as_posix(),
+        "finish_reason": finish,
+        "code_blocks": n_blocks,
+        "seconds": elapsed,
+        "prompt_tokens": usage.get("prompt_tokens"),
+        "completion_tokens": usage.get("completion_tokens"),
+        "context": manifest,
+        "warnings": warnings,
+    }
+
+    log = DELEGATION_DIR / "log.jsonl"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"time": _dt.datetime.now().isoformat(timespec="seconds"), **result}) + "\n")
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Delegate a bounded coding task to a local LM Studio model.")
+    ap.add_argument("--list-models", action="store_true", help="List model ids LM Studio can serve, then exit.")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--task", help="Task text.")
+    g.add_argument("--task-file", help="Path to a markdown file holding the task spec.")
+    ap.add_argument("--context", nargs="*", default=[], help="Text files to include as context (repo-relative or absolute).")
+    ap.add_argument("--out", help="Where to write the answer (default .delegation/out/<task-id>.txt).")
+    ap.add_argument("--task-id", help="Stable id for logs and file names.")
+    ap.add_argument("--model", help="Model id (default $LMSTUDIO_MODEL, else the first listed).")
+    ap.add_argument("--temperature", type=float, default=0.2)
+    ap.add_argument("--max-tokens", type=int, default=8192)
+    ap.add_argument("--max-context-chars", type=int, default=DEFAULT_MAX_CONTEXT_CHARS)
+    ap.add_argument("--timeout", type=float, default=900, help="Seconds to wait for the answer.")
+    ap.add_argument("--raw", action="store_true", help="Keep the whole answer instead of extracting code blocks.")
+    args = ap.parse_args(argv)
+
+    try:
+        if args.list_models:
+            for m in list_models():
+                print(m)
+            return 0
+        if args.task_file:
+            task_text = pathlib.Path(args.task_file).read_text(encoding="utf-8")
+            task_id = args.task_id or pathlib.Path(args.task_file).stem
+        elif args.task:
+            task_text, task_id = args.task, args.task_id
+        else:
+            ap.error("give --task, --task-file or --list-models")
+            return 1
+        result = delegate(
+            task_text,
+            context_paths=args.context,
+            model=args.model,
+            out_path=args.out,
+            task_id=task_id,
+            temperature=args.temperature,
+            max_tokens=args.max_tokens,
+            extract=not args.raw,
+            timeout=args.timeout,
+            max_context_chars=args.max_context_chars,
+        )
+    except DelegationError as e:
+        print(f"[delegate] ERROR: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

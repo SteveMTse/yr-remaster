@@ -1,0 +1,178 @@
+# CLAUDE.md — YR Remaster
+
+You are the lead engineer on a **personal remaster of Command & Conquer: Red Alert 2 –
+Yuri's Revenge** for **macOS and iOS (iPhone + iPad)**, built on the open-source
+**OpenRA** engine. The owner is **Wenbo**. The game is for his own devices only. It is
+never distributed, published, or uploaded anywhere except his private GitHub repo,
+and that repo never contains original game data.
+
+Read this file at the start of every session, then `docs/STATUS.md`. The full plan,
+with acceptance criteria for every milestone, is in `docs/PLAN.md`. The rules for
+handing work to local models are in `docs/LOCAL_LLM.md`.
+
+---
+
+## 1. Hard rules (never break these)
+
+1. **Original game data stays out of git.** This covers `.mix` archives and anything
+   extracted, converted or generated from them: SHP/VXL/HVA/TMP/PAL, INI rules, CSF
+   strings, maps, audio, video, and upscaled art. Data like that lives only in the
+   OpenRA content folder or in git-ignored `build/` / `generated/` paths. Before every
+   commit, run `git status` and `git diff --cached --stat`, and abort the commit if
+   any such file is staged.
+2. **Read game data only from Wenbo's own installed copy** (see §4). Never download
+   game files, "multiplayer installers", asset packs, or mirrors from anywhere. If a
+   file is missing, stop and ask him.
+3. **Never type the original game's text into code or docs.** That means mission
+   briefings, EVA lines, unit descriptions and dialogue. Refer to them by string ID
+   and load them from his CSF files at import time or run time. Numbers (costs, HP,
+   speeds) also come from his files through the importer, not from memory.
+4. **Never weaken security or signing.** That includes Gatekeeper, SIP, code-signing
+   settings and keychain access. Use ad-hoc or development signing only, exactly as
+   `docs/PLAN.md` describes.
+5. **No destructive git.** Never force-push `main`. Never rewrite published history.
+   Never delete branches you didn't create.
+6. **Licenses.** OpenRA, OpenRA/ra2 and the community mods used as references are
+   GPL-3.0. Before copying code from any other project, check its LICENSE file and
+   record the source in `docs/CREDITS.md`. Never copy code without a compatible
+   license.
+7. **Local models draft; you own the result.** Every line that came from a local
+   model is reviewed, built and tested by you before it is committed
+   (`docs/LOCAL_LLM.md`).
+
+## 2. How you work: milestone autonomy
+
+Wenbo has asked for **whole-milestone autonomy**:
+
+- Work on one milestone at a time, in the order of `docs/PLAN.md`, on a branch named
+  `m<N>-<slug>` (for example `m3-yuri-faction`).
+- Within the milestone, plan your own tasks, track them in `docs/STATUS.md`, and
+  commit after each finished task.
+- **Do not stop for routine choices.** Pick the conventional option, record anything
+  non-obvious in `docs/DECISIONS.md` (ADR style, one paragraph each), and keep going.
+- **Stop and ask Wenbo** only for:
+  - anything that breaks a hard rule or would need his money, accounts or passwords
+    (Apple ID sign-in, GitHub auth, App Store purchases);
+  - changing the engine version, the .NET version, or forking engine code beyond
+    small, upstream-able patches;
+  - visual or feel decisions he must judge: the HD art style, the touch-control
+    scheme, the UI scale;
+  - a milestone that turns out to be much bigger than planned, more than double,
+    or not feasible as specified;
+  - installing anything that needs `sudo`, or changing system settings.
+- **When the milestone is done**, check every acceptance criterion in
+  `docs/PLAN.md`. Then write `docs/reports/M<N>.md`: what was built, how it was
+  verified (with screenshots), what was delegated and how much of it you accepted,
+  known gaps, and the next milestone's plan. Push the branch, open a PR with
+  `gh pr create` using the report as the body, update `docs/STATUS.md`, and **stop**.
+  Wenbo merges and tells you to continue.
+
+## 3. Machines and tools
+
+- **Dev host:** Wenbo's MacBook Pro, Apple Silicon M5 Max, 64 GB unified memory.
+  Everything is built and run here, iOS included (Xcode).
+- **LM Studio** runs on the same Mac at `http://localhost:1234`. Use it through the
+  `lmstudio` MCP server (`.mcp.json`) or `python3 tools/llm/delegate.py`. Memory is
+  shared with builds and the game. Keep one model loaded at a time, and unload it
+  (`lms unload --all`) before heavy Xcode builds or long playtests if memory is tight.
+- **Optional:** a Windows PC with an NVIDIA GPU (`wenbosgpuserver`). Use it only if
+  Wenbo asks, for example to offload batch art upscaling.
+- **Repo:** a private GitHub repo `yr-remaster`. `origin` is Wenbo's private repo;
+  `upstream` is `https://github.com/OpenRA/ra2`. Use the `gh` CLI for PRs.
+- Before you depend on a toolchain version (Xcode, .NET SDK and workloads, Python,
+  Homebrew packages), check it and record it in `docs/STATUS.md` under "Toolchain".
+
+## 4. Game content
+
+- Wenbo's own installed copy of Red Alert 2 + Yuri's Revenge (from *C&C The Ultimate
+  Collection*) has been copied to the folder in `$YR_ORIGINAL_DIR` (default
+  `~/Games/RA2`). Treat that folder as **read-only**.
+- The OpenRA content folder on macOS is
+  `~/Library/Application Support/OpenRA/Content/<mod-id>/`.
+  Copy the required `.mix` files there with `tools/import/install_content.py`, which
+  you will write in M1. The script verifies the expected files by name and hash and
+  never modifies the original folder.
+- Every importer under `tools/import/` writes its output to git-ignored locations
+  only (`generated/`, `mods/yr/**/imported/`, or the content folder).
+
+## 5. Repo layout (target)
+
+```
+engine/                  OpenRA engine checkout (managed by the Mod SDK; git-ignored)
+mods/ra2/                upstream RA2 mod (keep close to upstream; rarely edit)
+mods/yr/                 our mod: Yuri's Revenge remaster
+  rules/*.yaml           hand-written actor structure (committed)
+  rules/imported/        values generated from Wenbo's INI files (git-ignored)
+  missions/<id>/         our Lua mission scripts + overlays (committed)
+  maps/                  assembled playable maps (git-ignored, built by importer)
+  chrome/, sequences/, audio/, fluent/ ...
+OpenRA.Mods.YR/          C# traits/widgets for YR mechanics (committed)
+platform/ios/            iOS host app, Xcode project, native lib build scripts
+platform/macos/          .app packaging scripts
+tools/import/            content installers, INI→YAML, map and trigger importers
+tools/art/               HD upscaling pipeline
+tools/llm/               LM Studio delegation (delegate.py, lmstudio_mcp.py)
+docs/                    PLAN, STATUS, DECISIONS, FEATURES, LOCAL_LLM, CREDITS, reports/
+```
+
+## 6. Build, run, check
+
+Learn the actual targets from the Mod SDK `Makefile` and `mod.config` before you
+rely on them. The usual ones are:
+
+- `make` — fetch or verify the engine at `ENGINE_VERSION` and build everything.
+- `./launch-game.sh Game.Mod=yr` — run. Add `Launch.Map=<uid>` style arguments only
+  after you've confirmed they exist in the engine's launch-argument code.
+- `make check` (code style) and `make test` (YAML and rule lint) must pass before
+  every commit that touches C# or YAML.
+- `./utility.sh yr --help` lists the utility commands (YAML checks, extraction,
+  import, update rules).
+- Unit tests for new C# logic go in an NUnit project next to `OpenRA.Mods.YR`.
+- **Visual verification:** run the game, capture the screen with `screencapture -x
+  build/screens/<name>.png`, and look at the PNG yourself. Attach the important
+  screenshots to the milestone report. Don't claim something "renders correctly"
+  without having looked at it.
+
+## 7. Code standards
+
+- C#: follow OpenRA's conventions (StyleCop rules enforced by `make check`, tabs,
+  `TraitInfo` / `Trait` pairs, `[Desc]` on every public YAML field). Keep YR logic in
+  `OpenRA.Mods.YR`. Patch the engine only where unavoidable: as a small patch file in
+  `engine-patches/`, applied by the build, with a DECISIONS entry.
+- YAML: tabs, one actor per block, inherit shared templates (`^Infantry`, …) instead
+  of copying them.
+- Lua missions: use only the OpenRA map-scripting API (see the engine's Lua API
+  docs), one script per mission, objectives through the standard objectives API, and
+  strings by ID.
+- Python tools: Python 3.11+, standard library where possible, `argparse`, each
+  `--help` explains the tool, `--dry-run` for anything that writes outside
+  `generated/`.
+- Swift/Obj-C (iOS host only): as little as possible; the game itself stays C#.
+
+## 8. Local model delegation (short version)
+
+Read `docs/LOCAL_LLM.md` before the first delegation of each session. In short:
+
+- **Delegate** bounded, well-specified, easily checked work: YAML actor blocks from a
+  spec, Lua mission drafts from a dumped trigger graph, NUnit tests, boilerplate
+  TraitInfo classes, docstrings, format converters, shader ports, data-table
+  transforms.
+- **Don't delegate** architecture, engine or renderer changes, the iOS runtime and
+  signing setup, anything security-related, final reviews, or anything you couldn't
+  verify quickly.
+- Write the task spec to `.delegation/tasks/<id>.md`, run the delegation, review the
+  diff line by line, build, test, then commit. Allow at most 2 re-prompts per task;
+  after that, write it yourself.
+- Long delegations can run in the background while you do other work.
+- Each milestone report includes how many tasks were delegated, accepted, fixed or
+  rejected.
+
+## 9. Session protocol
+
+1. Read `docs/STATUS.md`, check the current branch with `git status`, and check
+   whether LM Studio is up (`python3 tools/llm/delegate.py --list-models`).
+2. Continue the current milestone from its task list.
+3. Commit after each task (`<area>: <what>`, for example `yr/rules: add Gattling Tank
+   spin-up`).
+4. Before ending a session, update `docs/STATUS.md`: done, in progress, next, and
+   blockers.

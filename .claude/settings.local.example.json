@@ -1,0 +1,7 @@
+{
+  "env": {
+    "LMSTUDIO_BASE_URL": "http://localhost:1234",
+    "LMSTUDIO_MODEL": "PUT-YOUR-LM-STUDIO-MODEL-ID-HERE",
+    "YR_ORIGINAL_DIR": "/Users/YOUR-USER/Games/RA2"
+  }
+}

@@ -1,0 +1,476 @@
+# YR Remaster — Milestone Plan
+
+This is the master plan for Claude Code. Work through the milestones in order, one
+branch per milestone, with whole-milestone autonomy (CLAUDE.md §2). Every milestone
+lists its **goal**, **tasks**, **good delegation candidates** (docs/LOCAL_LLM.md),
+**acceptance criteria** (all must pass before you report), and **ask Wenbo** points.
+
+The order is chosen to retire the biggest technical risk early: running OpenRA on
+iOS at all is tested in M3, before most content work.
+
+| # | Milestone | Main risk it retires |
+|---|-----------|----------------------|
+| M0 | Bootstrap repo, toolchain, delegation | — |
+| M1 | Stock OpenRA RA2 mod runs natively on the Mac with Wenbo's content | build chain |
+| M2 | Current engine, `yr` mod skeleton, importers for rules and strings | data pipeline |
+| M3 | iOS feasibility spike: the engine boots to the main menu on iPad and iPhone | iOS runtime |
+| M4 | Yuri's Revenge Allied + Soviet additions | — |
+| M5 | Yuri faction | new mechanics |
+| M6 | Skirmish complete: AI, countries, superweapons, faithfulness harness | balance fidelity |
+| M7 | iOS full port: touch controls, adaptive UI, content import, performance | touch UX |
+| M8 | HD art pipeline | art quality, memory |
+| M9 | Campaign framework + YR Allied campaign (7) | mission tooling |
+| M10 | YR Soviet campaign (7) | — |
+| M11 | RA2 Allied campaign (12) | — |
+| M12 | RA2 Soviet campaign (12) | — |
+| M13 | macOS .app packaging and polish | — |
+| M14 | (stretch) Cutscenes and briefing videos | video playback |
+
+---
+
+## M0 — Bootstrap
+
+**Goal:** a private repo based on OpenRA/ra2 with this kit in it, a verified
+toolchain, and working LM Studio delegation.
+
+Wenbo does the GitHub repo creation and the first push himself (docs/GETTING_STARTED.md).
+You then:
+
+1. Merge `kit.gitignore` into `.gitignore` and delete `kit.gitignore`. Confirm that
+   `engine/`, `generated/`, `build/`, `.delegation/`, `mods/yr/**/imported/`,
+   `mods/yr/maps/`, and all game-data extensions are ignored.
+2. Add a pre-commit hook (`tools/git/pre-commit`, installed by `make hooks`) that
+   rejects staged files with game-data extensions (`.mix .shp .vxl .hva .tmp .pal
+   .csf .aud .bag .idx .bik .wav .map .mpr .yrm` and upscaled `generated/` art) or
+   paths under the ignored folders. Upstream ra2 may already track a few small
+   files with these extensions (its own art, palettes or sounds): list them with
+   `git ls-files` and put exactly those paths in `tools/git/allowlist.txt`, so the
+   hook blocks only new additions.
+3. Record the toolchain in `docs/STATUS.md`: macOS, Xcode, Xcode CLT, .NET SDKs and
+   workloads (`dotnet --info`, `dotnet workload list`), Python, Homebrew, `gh`, `lms`.
+4. Install the missing build dependencies the engine's `INSTALL.md` asks for on
+   macOS (via Homebrew and the official .NET installer), but nothing that needs
+   `sudo` without asking.
+5. Check delegation: `python3 tools/llm/delegate.py --list-models`; run one trivial
+   delegation (for example "write a Python function that validates a .mix filename")
+   and log it; confirm the `lmstudio` MCP server shows up in `/mcp` (needs
+   `python3 -m pip install mcp`).
+6. Create `docs/CREDITS.md` (OpenRA, OpenRA/ra2, and later any referenced mods).
+
+**Acceptance:** the hook rejects a staged dummy `test.mix`; delegation round-trip
+works; the toolchain table is filled in; `docs/STATUS.md` shows M1 next.
+
+---
+
+## M1 — Stock RA2 mod on the Mac
+
+**Goal:** the unmodified upstream `ra2` mod builds and runs natively on Apple Silicon
+with Wenbo's own game files.
+
+1. Read `mod.config` (`ENGINE_VERSION`, `MOD_ID`) and the Mod SDK `Makefile`. Build
+   with the engine version the mod pins, as-is.
+2. Confirm the build is native arm64: the .NET runtime is `osx-arm64`, and `file` on
+   every native dylib (SDL2, FreeType, OpenAL, Lua) shows `arm64`. If the fetched
+   native libs are x86_64-only, build or fetch arm64 ones (Homebrew) and document how.
+3. Write `tools/import/install_content.py`:
+   - input `--source $YR_ORIGINAL_DIR`, output the OpenRA content folder for a mod id;
+   - knows the required files for RA2 (`ra2.mix`, `language.mix`, optional
+     `theme.mix`) and, for later, YR (`ra2md.mix`, `langmd.mix`, `thememd.mix`, plus
+     whatever else the mod's content definitions list). **Discover the real list**
+     from the mod's content-installer YAML and Wenbo's folder, rather than trusting
+     this list;
+   - copies (never moves); records name, size and SHA-256 in
+     `generated/content-manifest.json`; `--verify` mode; `--dry-run`.
+4. Run the game, start a skirmish against the AI, play for 2 minutes, and take
+   screenshots of the main menu, the skirmish lobby and in-game.
+
+**Delegation candidates:** argparse/CLI scaffolding and hashing code for the
+installer; the README section for the installer.
+
+**Acceptance:** `make` succeeds from a clean clone; the game launches from
+`./launch-game.sh`; a skirmish runs at the display's resolution with sound;
+screenshots in `docs/reports/M1/`; the installer is idempotent and `--verify` passes.
+
+**Ask Wenbo:** only if his game folder is missing expected files.
+
+---
+
+## M2 — Current engine, `yr` mod skeleton, importers
+
+**Goal:** the project runs on the current OpenRA stable release, has its own `yr`
+mod that loads both RA2 and YR content, and has the data pipeline that turns
+Wenbo's INI and CSF files into OpenRA data at import time.
+
+1. **Engine upgrade.** Find the newest OpenRA stable release tag (it was
+   `release-20250330` when this plan was written; check GitHub for newer). Upgrade
+   `ENGINE_VERSION` and run the engine's mod-update rules
+   (`./utility.sh ra2 --update-mod <old-release> --apply`, or whatever the current
+   utility calls it). Fix what remains by hand. Check the engine's target .NET
+   version. Record it, and note that iOS will need a supported .NET with a
+   maintained iOS workload (.NET 10 LTS as of late 2026). **Ask Wenbo before
+   retargeting the engine's .NET version.**
+2. **Mod skeleton.** Create `mods/yr` by copying `mods/ra2` (keep `mods/ra2`
+   untouched as the reference). Set `MOD_ID="yr"` in `mod.config`, give it a new
+   title, and create a C# project `OpenRA.Mods.YR` that references
+   `OpenRA.Mods.RA2`/`Common`. Add the YR archives to the mod's content definitions
+   and package list, in the same load order the original game uses (expansion
+   archives override base ones).
+3. **Archive and file access.** Confirm the engine can list and read files inside
+   Wenbo's YR `.mix` archives (the utility's list or extract commands). Build a tiny
+   `tools/import/mixls.py` only if the utility can't do it.
+4. **Rules importer** (`tools/import/rules_from_ini.py`):
+   - reads `rulesmd.ini` and `artmd.ini` (from the YR archives) and `rules.ini` /
+     `art.ini` (RA2) out of Wenbo's content;
+   - uses a committed mapping table `tools/import/ini_mapping.yaml`: INI key →
+     OpenRA trait field, plus unit conversions;
+   - writes `mods/yr/rules/imported/values.yaml` (git-ignored), loaded **last** in
+     `mod.yaml`, so it only overrides numeric fields (HP, cost, build time, speed,
+     sight, armor type, weapon damage, ROF, range, warhead versus-percentages,
+     prerequisites, tech level, owners);
+   - the hand-written `mods/yr/rules/*.yaml` hold structure (traits, templates)
+     with neutral placeholder values, so the mod still loads (with odd balance)
+     before import;
+   - `make import` runs every importer; `make` fails with a clear message if the
+     imported files are missing.
+   - **Unit conversions:** derive cell distance (RA2 leptons vs OpenRA WDist), time
+     (RA2 frames vs OpenRA ticks at the chosen game speed), speed and ROF from the
+     engine and the original's documented formulas. Write the derivation in
+     `docs/DECISIONS.md`, and put unit tests on the conversion functions.
+5. **Strings importer** (`tools/import/csf_to_fluent.py`): parses Wenbo's `.csf`
+   string tables into a git-ignored Fluent file
+   `mods/yr/fluent/imported/game.ftl`, keyed by the original label names
+   (sanitized). Committed YAML, Lua and chrome refer to these keys only.
+6. **Feature inventory.** Generate `docs/FEATURES.md` from the type lists in
+   Wenbo's `rulesmd.ini` (`[InfantryTypes]`, `[VehicleTypes]`, `[AircraftTypes]`,
+   `[BuildingTypes]`, `[SuperWeaponTypes]`, countries/sides). One row per type, with
+   columns: owner side(s), exists in upstream ra2? (Y/partial/N), mechanics needed,
+   milestone, status. Commit only the type IDs and your own notes, no descriptions
+   from the game.
+7. **Reference study.** Read (don't copy yet) the GPL community projects that
+   already have YR content on OpenRA: `cookgreen/Yuris-Revenge` (pinned to an old
+   engine) and Romanov's Vengeance (RA2 plus YR units). Note in `docs/FEATURES.md`
+   which of their traits could be ported. Check their LICENSE files first.
+
+**Delegation candidates:** CSF binary parser (spec: header, label and string
+records; UTF-16 strings stored bit-inverted; give the model the format spec you
+wrote, never real file bytes); INI parser with duplicate-key handling; mapping-table
+→ YAML emitter; unit tests for conversions; first draft of `ini_mapping.yaml` rows
+for simple numeric keys.
+
+**Acceptance:** the game launches as the `yr` mod, at the current engine, with YR
+archives loaded (prove it with a YR-only asset visible in the map editor or a debug
+listing); `make import` produces `values.yaml` and `game.ftl` with no warnings;
+conversion unit tests pass; `docs/FEATURES.md` is complete; the importers run in
+under 30 s.
+
+**Ask Wenbo:** the .NET retarget (if needed).
+
+---
+
+## M3 — iOS feasibility spike
+
+**Goal:** prove that the engine and the `yr` mod can boot to the main menu and render
+a skirmish map on **iPad and iPhone** (simulator first, then a real device signed
+with Wenbo's free Apple ID). This is a spike: ugly is fine, it just has to work.
+
+Key problems and the intended approach (verify each before committing to it):
+
+1. **.NET on iOS.** Create `platform/ios/YRHost` as a `net*-ios` app project
+   (`dotnet workload install ios`). OpenRA is reflection-heavy and loads mod
+   assemblies dynamically, and iOS forbids JIT:
+   - build with the Mono AOT compiler **plus the interpreter as fallback**
+     (`UseInterpreter=true`) and **trimming off** at first;
+   - replace runtime assembly loading (the engine's ObjectCreator loads the
+     `Assemblies:` listed in `mod.yaml` from disk) with a static map from assembly
+     name to already-referenced assembly. Do this through a small engine patch with
+     a platform hook, not a rewrite;
+   - look for `Reflection.Emit`, `Expression.Compile`, and dynamic codegen in the
+     engine; confirm the interpreter handles them or patch them out.
+2. **Native libraries.** Build SDL2, OpenAL Soft, FreeType and Lua 5.1 for
+   `ios-arm64` and `ios-arm64-simulator` as `.xcframework`s with scripts in
+   `platform/ios/native/` (pinned versions, reproducible). Map the engine's
+   `DllImport` names to them (for static linking that's `__Internal` plus a
+   `NativeLibrary` resolver; otherwise embedded frameworks). Pick one approach and
+   write down why in DECISIONS.
+3. **Graphics.** Check the engine's GL backend for an OpenGL ES 3 / "embedded"
+   profile and how shaders pick their `#version`. Plan A: SDL2 with iOS OpenGL ES 3
+   (deprecated by Apple but still functional). Plan B: ANGLE (GLES on Metal) if
+   Plan A fails or is unstable. Record which one works.
+4. **Files.** The mod's files are bundled read-only in the app; the support folder
+   (settings, logs, replays, content) is the app's `Documents/`. For the spike,
+   copy the content in with the simulator's file system or Finder file sharing
+   (`UIFileSharingEnabled`), not committed anywhere.
+5. **Lifecycle.** Handle SDL background/foreground events: pause, and don't render
+   in the background.
+6. **Signing.** Development signing with Wenbo's free Apple ID team in Xcode. He has
+   to add the account in Xcode himself; **ask him** when you get there. Note the free
+   tier limits (profiles expire after 7 days; only a few side-loaded apps per device).
+
+**Delegation candidates:** native-lib build scripts (CMake toolchain flags per
+library) as drafts; Info.plist and entitlements boilerplate; GLSL → GLSL ES shader
+ports (each one verified by compiling it on device); the DllImport mapping table.
+
+**Acceptance:** on the iPad simulator, iPhone simulator, and at least one real
+device: the main menu renders; a skirmish map loads and units move when ordered
+(mouse/trackpad on the simulator is fine); a crash log, if any, is understood.
+Report includes measured FPS, memory use, and a go/no-go recommendation with the
+remaining iOS risks.
+
+**Ask Wenbo:** Xcode account setup; and, if the spike shows iOS is infeasible with
+.NET, present the alternatives with effort estimates and wait.
+
+---
+
+## M4 — Yuri's Revenge Allied + Soviet additions
+
+**Goal:** every YR-era Allied and Soviet unit, structure and mechanic from
+`docs/FEATURES.md` that upstream ra2 lacks is in the `yr` mod and works in skirmish.
+
+Typical items (check against FEATURES.md): Guardian GI (deploy, anti-armor mode),
+Robot Tank (needs a Robot Control Center; mind-control immune), Battle Fortress
+(passengers fire out), Tank Bunker, Siege Chopper (deploy into artillery), Boomer
+(missile sub), Industrial Plant (cost and build-time reduction), plus any YR changes
+to existing RA2 units.
+
+For each item: structure YAML → imported values → C# trait if needed → a test map in
+`mods/yr/maps/test/` that exercises it → screenshot. Reuse upstream ra2 traits
+wherever possible.
+
+**Delegation candidates:** actor YAML blocks from a filled-in spec; NUnit tests;
+small TraitInfo/Trait pairs once you've written the design and interfaces.
+
+**Acceptance:** every M4 row in FEATURES.md is ✅ with a test map; `make check` and
+`make test` pass; a full skirmish (both sides AI) runs 20 minutes without
+exceptions.
+
+---
+
+## M5 — Yuri faction
+
+**Goal:** a complete, playable Yuri side.
+
+Mechanics to design and implement (list from FEATURES.md, likely including):
+mind control with capacity, and the Mastermind overload; the Grinder (units in →
+credits); Cloning Vats (copies infantry); Bio Reactor infantry garrison for power;
+Slave Miner deploy/undeploy with slaves that harvest; Gattling weapon spin-up;
+Magnetron lift and drag; Floating Disc that drains power and money; Chaos Drone
+berserk gas; Virus poison cloud; Genetic Mutator (infantry → Brute); Psychic
+Dominator; Psychic Radar; Psychic Tower; Brute melee; Yuri Prime / Yuri Clone
+psychic abilities; plus the Yuri sidebar and chrome.
+
+Approach: first write a design note for each mechanic in `docs/design/<mechanic>.md`
+(behaviour, edge cases, OpenRA traits to reuse, new traits needed, interactions with
+existing traits such as Capturable and Mobile). Then implement the mechanics in order
+of how many units depend on them: mind control first, then the economy (Slave
+Miner), then the rest.
+
+**Delegation candidates:** design-note first drafts (from your bullet points); unit
+tests per mechanic; YAML for units once their traits exist; sidebar/chrome YAML
+boilerplate.
+
+**Acceptance:** all Yuri rows ✅ with test maps; skirmish Yuri vs Allied and Yuri vs
+Soviet with AI on all sides runs 30 minutes without exceptions; screenshots of each
+superweapon and of mind control in action.
+
+---
+
+## M6 — Skirmish complete + faithfulness harness
+
+**Goal:** the skirmish plays like the original: countries, AI, superweapons, tech
+buildings, and numbers that match.
+
+1. Country bonuses and unique units for every country.
+2. Tech buildings (oil derrick, hospital, machine shop, airport and so on) and
+   their effects.
+3. Superweapons and their timers, warnings and EVA notifications (by string ID).
+4. Bot AI: tune OpenRA's modular bot for each side, including Yuri-specific
+   behaviour (using the Grinder, mind-control targeting).
+5. **Faithfulness harness** `tools/fidelity/`:
+   - **rules diff**: for every actor and weapon, compare effective OpenRA values
+     (from the merged rules via the engine) against the imported INI values; report
+     mismatches and missing mappings;
+   - **combat checks**: scripted Lua test maps (unit A vs unit B, building vs
+     unit) that log time-to-kill; compare with the value expected from the INI
+     formulas (damage × versus% / ROF); tolerance ±10 %;
+   - generate `docs/reports/fidelity.md`.
+
+**Delegation candidates:** Lua combat-test map scripts from a template; report
+formatting; AI YAML variants.
+
+**Acceptance:** the rules diff has no unexplained mismatches (explained ones are
+documented); at least 40 combat checks pass within tolerance; a 4-player FFA with
+mixed sides runs to completion.
+
+**Ask Wenbo:** play two skirmishes (he decides if it "feels like YR"); collect his
+notes into issues before closing.
+
+---
+
+## M7 — iOS full port
+
+**Goal:** the skirmish is fully playable by touch on iPhone and iPad.
+
+1. **Touch control scheme.** Draft it in `docs/design/touch-controls.md`, then
+   **ask Wenbo to approve it** before you implement. Starting proposal:
+   - tap a unit: select; tap ground: move or context action; tap enemy: attack;
+   - drag on the map: selection box; two-finger drag: pan; pinch: zoom;
+   - long-press: force-fire / force-move menu;
+   - double-tap a unit: select all of that type on screen;
+   - on-screen modifier toggles: queue (shift), force-fire (ctrl), guard,
+     deploy, stop, scatter;
+   - edge-scroll is off; a minimap tap jumps the camera;
+   - control groups: a collapsible strip with 1–0 buttons (tap = select, long-press
+     = assign).
+2. **Adaptive UI.** iPad: full sidebar. iPhone: a collapsible build drawer, larger
+   hit targets (≥ 44 pt), safe-area aware, landscape only. Scale the chrome from the
+   screen's points, not its pixels.
+3. **Content import.** An in-game "Install game files" screen that opens the iOS
+   document picker for a folder, verifies the required `.mix` files by name and
+   hash (same manifest logic as `install_content.py`), and copies them into the
+   content folder; with clear errors.
+4. **Performance and thermals.** Target 60 FPS on Wenbo's devices in a mid-game
+   skirmish; cap at 30 FPS on low battery; measure memory against iPhone limits;
+   cut texture atlas sizes as needed.
+5. **Lifecycle.** Autosave on background; restore on relaunch.
+6. **Re-signing helper** `platform/ios/resign.sh`: rebuild and reinstall on a
+   connected device (`xcodebuild` + `xcrun devicectl`), for the 7-day expiry of
+   free-account profiles.
+
+**Delegation candidates:** gesture-recognizer glue code from your design; UI layout
+YAML variants; the re-sign script draft.
+
+**Acceptance:** Wenbo can play a full skirmish on both his iPhone and iPad with no
+keyboard or mouse; FPS and memory numbers in the report; the content import works
+from the Files app.
+
+**Ask Wenbo:** approve the control scheme (before implementation) and test it on his
+devices (after).
+
+---
+
+## M8 — HD art pipeline
+
+**Goal:** optional HD versions of the 2D sprites, generated locally from Wenbo's own
+files and stored only in the content folder.
+
+Facts to design around:
+- Vehicles and many aircraft in RA2 are **voxels** (VXL/HVA) rendered in 3D by the
+  engine, so upscaling doesn't apply to them; improve them, if at all, through render
+  settings (resolution, lighting).
+- Infantry, buildings, terrain tiles, overlays, animations, cameos and UI are
+  **palette-indexed SHP/TMP** sprites. A fixed palette range carries player colour
+  (check the exact remap indices in the mod's palette definitions; RA2 is commonly
+  16–31). Index 0 is transparent, and shadow frames are stored separately (see
+  `ShadowStart` and the like in the sequences).
+
+Pipeline (`tools/art/`):
+1. Decode frames + palette → RGBA, a player-colour **mask** (from the remap
+   indices), and a shadow mask, one PNG set per sequence.
+2. Upscale RGBA ×2 or ×4 with a local upscaler on the Mac (candidates:
+   `realesrgan-ncnn-vulkan` macOS build, or PyTorch on MPS with an ESRGAN-family
+   model suited to pixel art). Upscale the masks with nearest-neighbour and clean
+   alpha edges.
+3. Recombine into the format the engine's HD sprite support expects. **Study how the
+   engine already loads HD art** (it gained better HD support in release 20250303,
+   for example the Tiberian Dawn HD content) and copy that mechanism, including how
+   player colour is applied to HD sprites (often a separate mask or tint pass).
+4. A setting to switch between classic and HD art at run time.
+5. **Prototype first:** one infantry type, one building, one terrain theatre tile
+   set. Make a side-by-side comparison sheet for 2–3 upscalers, then **stop and ask
+   Wenbo to pick** before batch processing.
+6. Batch with resume support, a progress log, and per-sequence error reports.
+   iPhone gets ×2 at most, chosen by memory budget.
+
+**Delegation candidates:** the SHP/TMP decoders (from the format spec you write);
+batch orchestration; comparison-sheet generator; unit tests with synthetic sprites.
+
+**Acceptance:** HD toggle works on Mac and iPad; player colours remap correctly in
+HD; no halo artifacts on transparent edges at 100 % zoom (screenshots); memory
+within the M7 budget on iPhone.
+
+---
+
+## M9 — Campaign framework + YR Allied campaign (7 missions)
+
+**Goal:** the tooling to rebuild any original mission, plus the first campaign.
+
+1. **Map importer.** Check whether the ra2 mod/engine utility already imports RA2
+   maps (look for an import command in `./utility.sh yr --help`). If not, write one
+   in `OpenRA.Mods.YR` modelled on the engine's Tiberian Sun map importer:
+   terrain, overlays, structures, units, waypoints, cell tags.
+2. **Trigger dump** `tools/import/triggers_dump.py`: parse a mission map's INI
+   sections (`[Triggers] [Events] [Actions] [Tags] [TeamTypes] [TaskForces]
+   [ScriptTypes] [AITriggerTypes] [VariableNames] [Waypoints] [CellTags]`) into a
+   readable JSON graph with event and action **type names** (write the
+   ID → meaning table yourself from public modding documentation). Output goes to
+   `generated/missions/<id>/triggers.json` (git-ignored, because it's derived from
+   EA data).
+3. **Mission framework** `mods/yr/scripts/campaign.lua`: shared helpers for
+   reinforcements, teams following scripts, timers, objective wiring, cell-tag
+   triggers, EVA announcements by string ID, and briefing display.
+4. **Assembly.** `make missions` combines each imported map with our committed
+   `mods/yr/missions/<id>/<id>.lua` and overlay YAML into a playable map in
+   `mods/yr/maps/campaign/` (git-ignored).
+5. Rebuild the seven Allied missions one at a time: dump triggers → write the Lua
+   (draft through delegation, then review) → play-test to victory **and** check the
+   main failure conditions → screenshot.
+6. Campaign menu, mission order, briefing screen with the original briefing text
+   (by string ID).
+
+**Delegation candidates:** first-draft Lua for each mission from the trigger JSON
+plus the framework API doc; the event/action table formatting; teamtype → Lua
+conversions.
+
+**Acceptance:** all 7 missions can be won and lost as designed; every original
+objective is present; no Lua errors in the log; a play-through note per mission in
+the report.
+
+**Ask Wenbo:** where the original relies on something the engine can't reproduce
+exactly, propose the closest substitute and ask.
+
+---
+
+## M10 — YR Soviet campaign (7)
+## M11 — RA2 Allied campaign (12)
+## M12 — RA2 Soviet campaign (12)
+
+Same process and acceptance as M9, reusing the framework. The RA2 campaigns use
+RA2-era tech (no YR units unless the mission had them): add a per-campaign rules
+overlay that restricts the tech tree to the original's. Delegate the first-draft
+Lua heavily. Review and play-test every mission yourself before marking it done.
+
+---
+
+## M13 — macOS app packaging and polish
+
+1. Build a self-contained `YR Remaster.app` (arm64) with the Mod SDK's macOS
+   packaging scripts, ad-hoc signed (`codesign --force --deep -s -`). It's for
+   Wenbo's own Mac only, so there's no notarization.
+2. Retina-correct rendering, full-screen and windowed modes, game-controller
+   support (optional), and a settings screen for classic/HD art.
+3. A first-run content check that points to `install_content.py` (or an in-app
+   folder picker, sharing logic with iOS).
+
+**Acceptance:** the .app runs from `/Applications` on a clean user account after
+the content install; no dependency on the repo checkout.
+
+---
+
+## M14 — (stretch) Cutscenes and briefing videos
+
+The originals are Bink videos, which the engine doesn't play. Options to evaluate
+and **bring to Wenbo** with effort estimates: convert at import time with `ffmpeg`
+(which decodes Bink) into a format a small native player (AVFoundation) can show
+between missions, or into a format the engine can already play. Converted videos
+live only in the content folder.
+
+---
+
+## Definition of done (every milestone)
+
+- All acceptance criteria verified by running things, not by reading code.
+- `make`, `make check` and `make test` pass from a clean clone (plus `make import`
+  with content present).
+- No game data in git (the pre-commit hook passes; double-check `git ls-files`).
+- `docs/STATUS.md`, `docs/FEATURES.md` and `docs/DECISIONS.md` are up to date.
+- `docs/reports/M<N>.md` is written, the PR is open, and you've stopped.

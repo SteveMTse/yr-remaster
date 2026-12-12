@@ -1,0 +1,92 @@
+# Getting started (for Wenbo)
+
+These are the steps you do yourself, once, before handing the project to Claude Code.
+After that, Claude Code works one milestone at a time and stops at each one with a PR
+and a report for you to review.
+
+## 1. Get the game (one-time)
+
+1. Buy **Command & Conquer: The Ultimate Collection** (Steam or the EA app). It
+   includes Red Alert 2 and Yuri's Revenge. The launcher is Windows-only, so install
+   it on your Windows PC.
+2. Copy the whole installed Red Alert 2 folder from the PC to the Mac, for example to
+   `~/Games/RA2`. Check that it contains files such as `ra2.mix`, `language.mix`,
+   `ra2md.mix` and `langmd.mix` (the `md` files are Yuri's Revenge).
+3. Never put this folder inside the git repo.
+
+## 2. Prepare the Mac
+
+```bash
+xcode-select --install                 # command line tools (install Xcode itself from the App Store)
+brew install git gh python             # Homebrew: https://brew.sh
+gh auth login                          # sign in to GitHub
+python3 -m pip install --user mcp      # lets Claude Code call LM Studio as a tool
+```
+
+Install the .NET SDK the engine needs when Claude Code asks (it checks in M0/M2).
+
+In Xcode → Settings → Accounts, add your **Apple ID** (the free account is fine).
+Claude Code asks you to do this in M3.
+
+## 3. Set up LM Studio
+
+1. Install LM Studio and download a coding model that fits alongside builds in
+   64 GB. A 30B-class coder model in MLX format (4-bit to 8-bit) is a good default;
+   a ~20B model is lighter.
+2. Load it with a context length of at least 32k tokens.
+3. Start the server: Developer tab → Start server, or `lms server start`. Check it:
+   `curl http://localhost:1234/v1/models`.
+4. Note the model id that command shows; you'll put it in step 5.
+
+## 4. Get the private repo
+
+Claude (in chat) already created the private repo `yr-remaster`. It holds the
+upstream OpenRA/ra2 mod plus this kit, with `upstream` pointing at
+`https://github.com/OpenRA/ra2`. On the Mac:
+
+```bash
+gh repo clone <your-github-user>/yr-remaster ~/Projects/yr-remaster
+cd ~/Projects/yr-remaster
+git remote add upstream https://github.com/OpenRA/ra2.git
+```
+
+## 5. Local settings (not committed)
+
+Copy `.claude/settings.local.example.json` to `.claude/settings.local.json` and fill in:
+
+- `LMSTUDIO_MODEL`: the model id from step 3
+- `YR_ORIGINAL_DIR`: where you copied the game, for example `/Users/<you>/Games/RA2`
+
+## 6. Start Claude Code
+
+```bash
+cd yr-remaster
+claude
+```
+
+Approve the `lmstudio` MCP server when Claude Code asks (or check it with `/mcp`).
+Then give it this first prompt:
+
+> Read CLAUDE.md, docs/PLAN.md and docs/LOCAL_LLM.md. Then start milestone M0 and
+> work through it under the milestone-autonomy rules. Stop when M0's report and PR
+> are ready.
+
+## 7. The milestone loop
+
+For each milestone:
+
+1. Claude Code works through it, commits on an `m<N>-…` branch, opens a PR, and stops.
+2. You read `docs/reports/M<N>.md`, try the build, and leave comments.
+3. If it's good: merge the PR, then tell Claude Code *"M<N> merged. Continue with
+   M<N+1>."* If not: tell it what to fix on the same branch.
+
+Claude Code also stops mid-milestone for the decisions only you can make: the .NET
+version, Apple account setup, the touch-control scheme, the HD art style, and
+anything that turns out much bigger than planned.
+
+## 8. iOS with a free Apple ID
+
+Apps signed with a free account stop launching after **7 days**. Reconnect the device
+and run `platform/ios/resign.sh` (Claude Code writes it in M7), or press Run in
+Xcode, to reinstall it. Your saves and game files in the app's Documents folder are
+kept across reinstalls as long as you don't delete the app.

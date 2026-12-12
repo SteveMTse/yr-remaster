@@ -1,0 +1,50 @@
+# --- YR Remaster: merge into .gitignore in M0 ---
+# These patterns don't affect files upstream ra2 already tracks; the pre-commit
+# hook's allowlist (tools/git/allowlist.txt) covers those.
+
+# Original game data and anything derived from it (never commit)
+*.mix
+*.MIX
+*.shp
+*.SHP
+*.vxl
+*.VXL
+*.hva
+*.HVA
+*.tmp
+*.TMP
+*.pal
+*.PAL
+*.csf
+*.CSF
+*.aud
+*.AUD
+*.bag
+*.idx
+*.bik
+*.BIK
+*.map
+*.mpr
+*.yrm
+generated/
+build/
+mods/yr/**/imported/
+mods/yr/maps/campaign/
+mods/yr/maps/imported/
+
+# Local model delegation scratch
+.delegation/
+
+# Local Claude Code settings (model id, local paths)
+.claude/settings.local.json
+
+# Engine checkout managed by the Mod SDK
+engine/
+
+# Apple build output
+platform/ios/**/bin/
+platform/ios/**/obj/
+platform/ios/native/build/
+*.xcuserstate
+xcuserdata/
+DerivedData/
