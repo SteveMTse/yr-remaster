@@ -396,3 +396,11 @@ def test_merge_bringing_game_data_is_blocked(repo: pathlib.Path) -> None:
     result = _git_status(repo, "merge", "--no-ff", "--no-edit", "side")
     assert result.returncode != 0
     assert "side.mix" in result.stderr
+
+
+def test_install_refuses_empty_core_hooks_path(repo: pathlib.Path) -> None:
+    """An empty core.hooksPath still stops git from running .git/hooks."""
+    _git(repo, "config", "core.hooksPath", "")
+    result = _install(repo)
+    assert result.returncode != 0
+    assert "core.hooksPath" in result.stderr

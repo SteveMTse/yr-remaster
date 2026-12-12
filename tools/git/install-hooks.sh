@@ -30,12 +30,12 @@ if ! root="$(git rev-parse --show-toplevel)"; then
 fi
 cd "$root"
 
-# core.hooksPath would send the hooks to a folder shared with other repositories,
-# where they would run there too. `--get` exits 1 when the key is unset, which must
-# not trip set -e, hence the if rather than a plain assignment.
-if hooks_path="$(git config --get core.hooksPath)" && [ -n "$hooks_path" ]; then
-	die "install-hooks: core.hooksPath is set to '$hooks_path'." \
-		"Installing there would make these hooks run in every other repository that sets it." \
+# While core.hooksPath is set, even to an empty value, git ignores the hooks folder
+# we install into, so the launchers would never run. Installing into the configured
+# folder instead could make them run in other repositories that share it. `--get`
+# exits 1 when the key is unset, which must not trip set -e, hence the if.
+if hooks_path="$(git config --get core.hooksPath)"; then
+	die "install-hooks: core.hooksPath is set to '$hooks_path', so git would not run the hooks installed here." \
 		"Unset it and run make hooks again:" \
 		"  git config --unset core.hooksPath   (add --global when it is set globally)"
 fi

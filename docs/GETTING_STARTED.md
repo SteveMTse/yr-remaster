@@ -62,6 +62,9 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 make hooks                             # the hooks that keep game data out of git
 ```
 
+Before .NET is installed, `make hooks` also prints `dotnet: command not found`.
+That comes from the Mod SDK Makefile and is harmless.
+
 ## 5. Local settings (not committed)
 
 Copy `.claude/settings.local.example.json` to `.claude/settings.local.json` and fill in:

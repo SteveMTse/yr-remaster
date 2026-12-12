@@ -40,8 +40,9 @@ make hooks    # runs tools/git/install-hooks.sh
 - Installs the launcher as `pre-commit` and `pre-merge-commit` in
   `$(git rev-parse --path-format=absolute --git-common-dir)/hooks`, so linked
   worktrees share it. Exit 0 on success, also when it is already installed.
-- **Refuses, and installs nothing**, when `core.hooksPath` is set (the hooks would
-  go to a shared folder and run in other repositories), or when either hook already
+- **Refuses, and installs nothing**, when `core.hooksPath` is set, even to an empty
+  value: git then ignores the hooks folder, and installing into the configured one
+  could make the hooks run in other repositories. It also refuses when either hook already
   exists and isn't ours. A hook is ours if it contains the launcher's marker line,
   or is a symlink whose target ends in `tools/git/pre-commit` (the M0 draft
   installed one).
@@ -79,7 +80,8 @@ apply at once; only edits to the launcher itself need `make hooks` again.
 
 ## What the hooks don't cover
 
-`git commit --no-verify`, cherry-pick and rebase run neither hook. Merges run
+`git commit --no-verify`, cherry-pick, rebase, and fast-forward merges and pulls
+(which create no commit) run neither hook. Merges that create a merge commit run
 `pre-merge-commit`, which is why it is installed too. CI's `--all` audit is the
 backstop for the rest; it runs only after a push, so don't bypass the hook.
 
