@@ -306,3 +306,17 @@ the same. Rejected:
 - the engine's screenshot command: its chat line makes the next frame differ.
 
 Consequences: a comparison takes about two minutes, three game launches.
+
+## D-025 — Metal by default through the dev app's launcher (2026-12-12, M2b)
+Context: M2b makes Metal the renderer on macOS and keeps OpenGL (`Default`) as the
+fallback. The engine reads the renderer from `Game.Platform`, whose default is `Default`,
+and it leaves every value equal to its default out of `settings.yaml`, so that file cannot
+record a choice of OpenGL. Decision: the dev app's launcher passes `Game.Platform=Metal`
+unless its own arguments name a renderer (`Game.Platform=Default` picks OpenGL); the engine
+falls back to OpenGL by itself when Metal cannot start. `launch-game.sh` stays as the Mod SDK
+has it. Rejected:
+- an engine patch changing the setting's default: not upstreamable;
+- reading `settings.yaml` in the launcher to respect a saved choice: OpenGL can't be saved.
+
+Consequences: an OpenGL run needs the argument every time. After a Metal run the engine
+saves `Platform: Metal`, so `./launch-game.sh` follows Metal from then on.
