@@ -169,6 +169,25 @@ def test_byte_order_mark_is_ignored(tmp_path: pathlib.Path) -> None:
     assert content_spec.read_content_spec(tmp_path / "mods", MOD_ID) == []
 
 
+def test_test_files_are_trimmed_like_fieldloader(tmp_path: pathlib.Path) -> None:
+    """FieldLoader splits on commas, drops empty parts, then trims with .NET's whitespace set."""
+    mod_yaml = (
+        "ModContent:\n\tPackages:\n\t\tbase:\n"
+        "\t\t\tTestFiles: ^SupportDir|Content/ra2/a.mix\x1c, ^SupportDir|Content/ra2/b.mix\u3000\n"
+    )
+    names = [f.name for f in content_spec.read_content_spec(_mods_dir(tmp_path, mod_yaml), MOD_ID)]
+    assert names == ["a.mix\x1c", "b.mix"]
+
+
+def test_a_blank_test_file_entry_is_an_error(tmp_path: pathlib.Path) -> None:
+    """FieldLoader keeps a whitespace-only entry as "", a path the engine can never find."""
+    mod_yaml = (
+        "ModContent:\n\tPackages:\n\t\tbase:\n\t\t\tTestFiles: ^SupportDir|Content/ra2/a.mix, \u3000 ,\n"
+    )
+    with pytest.raises(content_spec.ContentSpecError, match=r"line 4: TestFiles has a blank entry"):
+        content_spec.read_content_spec(_mods_dir(tmp_path, mod_yaml), MOD_ID)
+
+
 def test_undecodable_bytes_are_replaced_like_the_engine(tmp_path: pathlib.Path) -> None:
     """StreamReader substitutes invalid UTF-8 instead of failing, so the tool must not crash."""
     mod_yaml = tmp_path / "mods" / MOD_ID / "mod.yaml"
@@ -342,7 +361,7 @@ def test_every_packages_child_is_a_package_like_the_engine(tmp_path: pathlib.Pat
         "\t\t\tIdentifier: empty\n"
         "\t\tContentPackage@base:\n"
         "\t\t\tIdentifier: base\n"
-        "\t\t\tTestFiles: ^SupportDir|Content/other/x.mix, ,^SupportDir|Content/ra2/a.mix,\n"
+        "\t\t\tTestFiles: ^SupportDir|Content/other/x.mix,,^SupportDir|Content/ra2/a.mix,\n"
         "\t\t\tRequired: true\n"
     )
     mods = _mods_dir(tmp_path, mod_yaml)
@@ -366,6 +385,10 @@ def test_every_packages_child_is_a_package_like_the_engine(tmp_path: pathlib.Pat
         ("ModContent:\n\tInherits: ^Base\n", 2, "Inherits"),
         ("ModContent:\n\tInherits@x: ^Base\n", 2, "Inherits@x"),
         ("ModContent:\n\t-Packages:\n", 2, "-Packages"),
+        # The top level of mod.yaml goes through ResolveInherits too.
+        ("ModContent:\n\tPackages:\n-ModContent:\n", 3, "-ModContent"),
+        ("^B:\n\tModContent:\nModContent:\nInherits@a: ^B\n", 4, "Inherits@a"),
+        ("Inherits: ^B\nModContent:\n", 1, "Inherits"),
     ],
 )
 def test_what_the_engine_would_merge_is_refused(

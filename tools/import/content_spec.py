@@ -244,6 +244,9 @@ def _mod_content(mods_dir: pathlib.Path, mod_id: str) -> tuple[pathlib.Path, Yam
     include = _find_node(nodes, "Include")
     if include is not None:
         raise ContentSpecError(f"{mod_yaml} line {include.line}: 'Include' is not supported by this tool")
+    for node in nodes:
+        # Merge resolves Inherits and removals at the top level too, so any key could touch ModContent.
+        _refuse_inherit_or_removal(node, mod_yaml, "mod.yaml")
     sections = [node for node in nodes if node.key == "ModContent"]
     if not sections:
         raise ContentSpecError(f"{mod_yaml} has no ModContent section")
@@ -263,17 +266,22 @@ def _refuse_merges(siblings: list[YamlNode], path: pathlib.Path, parent: str) ->
 
 def _refuse_merge_key(node: YamlNode, seen: dict[str, pathlib.Path], path: pathlib.Path, parent: str) -> None:
     """Refuse node if its key repeats one in seen, inherits or removes; then record it."""
-    if node.key == "Inherits" or node.key.startswith(("Inherits@", "-")):
-        raise ContentSpecError(
-            f"{path} line {node.line}: {node.key!r} under {parent} needs MiniYaml.Merge, "
-            "which this tool does not model"
-        )
+    _refuse_inherit_or_removal(node, path, parent)
     if node.key in seen:
         raise ContentSpecError(
             f"{path} line {node.line}: {node.key!r} is defined twice under {parent} "
             f"(first in {seen[node.key].name}); the engine would merge or refuse them"
         )
     seen[node.key] = path
+
+
+def _refuse_inherit_or_removal(node: YamlNode, path: pathlib.Path, parent: str) -> None:
+    """Refuse a key MiniYaml.Merge would inherit from another file or remove outright."""
+    if node.key == "Inherits" or node.key.startswith(("Inherits@", "-")):
+        raise ContentSpecError(
+            f"{path} line {node.line}: {node.key!r} under {parent} needs MiniYaml.Merge, "
+            "which this tool does not model"
+        )
 
 
 def _add(
@@ -296,7 +304,9 @@ def _read_yaml(path: pathlib.Path) -> list[YamlNode]:
         data = path.read_bytes()
     except OSError as error:
         raise ContentSpecError(f"Could not read {path}: {error}") from error
-    # As the engine's StreamReader: drop a byte-order mark, replace bytes that aren't UTF-8.
+    # As the engine's StreamReader for UTF-8: drop the byte-order mark, replace bad bytes.
+    # StreamReader also detects UTF-16/32 marks; such a file parses into keys nothing
+    # matches here, so it fails closed ("no ModContent section").
     text = data.decode("utf-8", errors="replace").removeprefix("\ufeff")
     return parse_miniyaml(text, filename=str(path))
 
@@ -317,11 +327,20 @@ def _child_value(node: YamlNode, key: str) -> str | None:
     return None
 
 
-def _test_file_names(value: str | None) -> tuple[str, ...]:
-    """Split a TestFiles value on commas, dropping empty parts."""
-    if value is None:
+def _test_file_names(node: YamlNode | None, source: pathlib.Path) -> tuple[str, ...]:
+    """Split TestFiles like FieldLoader: drop empty parts, then trim; a blank part is an error.
+
+    FieldLoader would keep a whitespace-only part as "", a file the engine never finds.
+    """
+    if node is None or node.value is None:
         return ()
-    return tuple(part.strip() for part in value.split(",") if part.strip())
+    names: list[str] = []
+    for part in (part for part in node.value.split(",") if part):
+        name = part.strip(_DOTNET_WHITESPACE)
+        if not name:
+            raise ContentSpecError(f"{source} line {node.line}: TestFiles has a blank entry")
+        names.append(name)
+    return tuple(names)
 
 
 def _packages_in(mod_content: YamlNode, mod_yaml: pathlib.Path) -> list[_Package]:
@@ -338,7 +357,7 @@ def _packages_in(mod_content: YamlNode, mod_yaml: pathlib.Path) -> list[_Package
         packages.append(
             _Package(
                 identifier=_child_value(child, "Identifier"),
-                test_files=_test_file_names(_child_value(child, "TestFiles")),
+                test_files=_test_file_names(_find_node(child.children, "TestFiles"), mod_yaml),
                 required=_parse_required(child, mod_yaml),
             )
         )
