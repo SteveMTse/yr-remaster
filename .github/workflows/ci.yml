@@ -22,8 +22,8 @@ jobs:
       - name: Clone repository
         uses: actions/checkout@v6
 
-      # Keep this in step with the .NET version the pinned engine targets
-      # (see docs/STATUS.md "Toolchain"); update it together with ENGINE_VERSION.
+      # Keep this in step with the .NET version the pinned engine targets and with
+      # global.json (D-012); update all three together with ENGINE_VERSION.
       - name: Install .NET
         uses: actions/setup-dotnet@v5
         with:

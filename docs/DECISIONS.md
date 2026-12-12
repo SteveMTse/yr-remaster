@@ -85,3 +85,15 @@ M3 puts our own test maps in `mods/yr/maps/test/`. Decision: `.gitignore` and th
 pre-commit hook block `mods/yr/maps/` except `mods/yr/maps/test/`. Test maps must
 be built only from our own YAML and the engine's map format, never from imported
 original maps. Consequences: review checks each new test map's origin.
+
+## D-012 — global.json pins the .NET SDK to the engine's version (2026-12-11, M0)
+Context: CI's `make check` failed with 211 analyzer errors (IDE0090, CA1854, …)
+in the engine's own code. The ubuntu-24.04 runner has newer .NET SDKs
+preinstalled, and without a pin `dotnet` picks the newest one, whose analyzers
+are stricter than the ones the pinned engine was written against. Upstream ra2
+works around this by uninstalling the system .NET in CI. Decision: a root
+`global.json` asks for SDK 6.0.100 with `rollForward: latestFeature` (any 6.0.x).
+It applies to every `dotnet` command under the repo, the fetched `engine/`
+included, so CI and the Mac build with the same SDK even when newer ones are
+installed. Consequences: the engine upgrade in M2 must update `global.json`, the CI
+`dotnet-version` and the STATUS toolchain row together.
