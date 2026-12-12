@@ -116,18 +116,17 @@ engine fork: the renderer is our own assembly, and only engine patches for gaps 
 the platform interfaces are allowed (each with a DECISIONS entry).
 
 ## D-014 — Swift for Apple-native code; game logic stays in OpenRA's C# (2026-12-12, M1)
-Context: Wenbo asked for Swift and Metal, and chose between moving only the
-Apple-native code to Swift and rewriting the game in Swift without OpenRA.
-Decision: every piece of Apple-native code is Swift: the M2b Metal layer
-(`libyrmetal.dylib`, a Swift package exporting a C API with `@_cdecl` for the C#
-renderer to P/Invoke), CADisplayLink pacing, Game Controller and Game Mode
-integration (M11), and the iOS host app (M12). Objective-C is used only where a
-system API has no Swift form. The game simulation, rules, AI and UI stay in the
-OpenRA engine's C#, and the offline developer tools stay in Python (they never
-ship). Rejected: a full Swift rewrite of the engine (lockstep simulation,
-pathfinding, networking, replays, map editor, UI): many times the size of the
-current plan, for no gain the player would see. Consequences: M2b's native layer
-is written in Swift; the C# side marshals only plain C types across the boundary.
+Context: Wenbo asked for Swift and Metal, and chose between moving only the Apple-native
+code to Swift and rewriting the game in Swift without OpenRA. Decision: every piece of
+Apple-native code is Swift: the M2b Metal layer (`libyrmetal.dylib`, a Swift package
+exporting a C API (`@c @implementation`, D-028) for the C# renderer to P/Invoke),
+CADisplayLink pacing, Game Controller and Game Mode integration (M11), and the iOS host
+app (M12). Objective-C is used only where a system API has no Swift form. The game
+simulation, rules, AI and UI stay in the OpenRA engine's C#, and the offline developer
+tools stay in Python (they never ship). Rejected: a full Swift rewrite of the engine
+(lockstep simulation, pathfinding, networking, replays, map editor, UI): many times the
+size of the current plan, for no gain the player would see. Consequences: M2b's native
+layer is written in Swift; the C# side marshals only plain C types across the boundary.
 
 ## D-015 — Reach release-20250330 by merging upstream OpenRA/ra2#814 (2026-12-12, M2)
 Context: M2 moves the mod to the newest stable engine, `release-20250330` (the
@@ -363,3 +362,15 @@ Rejected:
 Consequences: M1's numbers stay in the report for reference, but only the two renderers on the
 same replay are compared. The map's files must not change between recording and playback, since
 a replay names its map by a hash of them.
+
+## D-028 — Export the C API with `@c @implementation` (2026-12-12, M2b)
+Context: D-014 had the native layer export its C API with `@_cdecl`. That attribute is
+underscored, so not a supported part of the language, and it checks nothing against
+`yrmetal.h`: a Swift function and its prototype could disagree on a parameter's type or
+order, and the C# tests, which check the P/Invoke declarations against the same header,
+would still pass while the calls read garbage. Decision: `CAPI.swift` implements the
+header's prototypes with `@c @implementation`, so the compiler checks each function's
+signature against its declaration in the header. Both sides of the boundary are then
+held to one declaration: Swift by the compiler, C# by its tests. D-014 stands otherwise.
+Rejected: `@_cdecl` with a test comparing the exported symbols with the header, which
+finds a missing function but not a wrong parameter.

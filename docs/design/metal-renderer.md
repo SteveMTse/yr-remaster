@@ -28,7 +28,7 @@ OpenRA.Platforms.Metal (C#)        MetalPlatform, MetalGraphicsContext, buffers,
   │   P/Invoke, plain C types      textures, framebuffers, shaders: state and
   │                                bookkeeping the engine's interfaces need
 libyrmetal.dylib (Swift)           device, queue, passes, pipelines, uploads,
-  │   @_cdecl C API                hazards, presentation (platform/apple/metal/)
+  │   C API (@c @implementation)   hazards, presentation (platform/apple/metal/)
 Metal, QuartzCore (CAMetalLayer)
 ```
 
@@ -255,7 +255,7 @@ never stalls on the GPU. The engine writes in three patterns:
 | some rows rewritten, then all visible rows drawn | `TerrainSpriteLayer` (terrain, shroud, fog), most frames | rows go to the ring; the draw is split by source; rows are folded back later |
 
 **Upload ring.** Shared-storage chunks of 4 MB, plus a dedicated chunk for any larger
-write. Allocations are linear and 256-byte aligned. A chunk is reused once the last
+write. Allocations are linear and 16-byte aligned. A chunk is reused once the last
 command buffer that used it has completed. That is tracked by a serial number per
 command buffer: `lastUse` on each resource against the GPU's `completedSerial`, which
 completion handlers advance.
@@ -340,9 +340,8 @@ native layer's own clear quad:
 
 - `combined.metal`: sprites, `combined_vertex` / `combined_fragment`;
 - `model.metal`: voxels;
-- `postprocess.metal`: one vertex function and the chronoshift, flash, menufade and
-  tint fragments;
-- `postprocess_textured.metal`: the chrono vortex.
+- `postprocess.metal`: the plain and the textured vertex functions, and the
+  chronoshift, flash, menufade, tint and chrono vortex fragments;
 - `clear.metal`: the clear quad the native layer draws for clears inside an open pass.
 
 Each port keeps the GLSL's names, so reflection can map the engine's uniform names.
@@ -418,17 +417,19 @@ copied into a caller buffer. Swift never throws across the boundary.
 
 ```
 context   yrm_context_create(view, shader_dir, err, cap) / _destroy / _set_vsync /
-          _set_frame_interval / _device_name / _stats
-targets   yrm_bind_framebuffer(ctx, fb or NULL) / yrm_present(ctx)
-state     yrm_clear / yrm_clear_depth / yrm_set_depth_test / yrm_set_blend_mode /
-          yrm_set_scissor
+          _set_frame_interval / _device_name / _stats / _next_message
+targets   yrm_bind_framebuffer(ctx, fb) / yrm_bind_window(ctx) / yrm_present(ctx)
+state     yrm_clear(ctx, color, depth) / yrm_set_depth_test / yrm_set_blend_mode /
+          yrm_set_scissor / yrm_disable_scissor
 buffers   yrm_vertex_buffer_create / _write / _destroy, yrm_index_buffer_create / _destroy
 textures  yrm_texture_create / _set_filter / _set_data / _set_float_data /
-          _copy_from_framebuffer / _get_data / _size / _destroy
-fbos      yrm_framebuffer_create(ctx, w, h, clear rgba, out color texture) / _destroy
+          _copy_from_target / _get_data / _size / _destroy
+fbos      yrm_framebuffer_create(ctx, w, h, clear rgba) / _texture / _destroy
 shaders   yrm_shader_create(ctx, vs, fs, stride, attributes, n, err, cap) /
-          _uniform_count / _uniform / _texture_slot / _destroy
-draw      yrm_draw(ctx, const yrm_draw *)   // shader, buffers, range, uniform blocks, texture slots
+          _uniform_count / _uniform / _block_size / _texture_slot / _texture_slot_count /
+          _destroy
+draw      yrm_draw(ctx, const yrm_draw_call *)   // shader, buffers, range, uniform blocks,
+                                                 // texture slots
 ```
 
 The C# side declares the same functions with `[DllImport("yrmetal")]` and blittable
@@ -474,13 +475,16 @@ build makes a static library instead of a dylib (M12).
   - `ContextGPUTests`: row order, clear on bind, depth `lessEqual` and depth off, the
     depth clear mid-drawing, clears and draws inside the scissor and its clamping,
     buffer and texture rewrites after draws;
+  - `ContextPathGPUTests`: draws split between the base and pieces, with and without
+    indices, the early fold, copies into a texture (clipped, after a pending clear, with
+    the pass resumed afterwards), and forgetting the bound framebuffer;
   - `BlendGPUTests`: each blend mode drawn and compared with what OpenGL's factors give;
   - `ShaderReflectionTests`: every engine program compiles with the engine's vertex
     layout and declares exactly the engine's uniform names and types and texture
     names.
 - **C# tests:**
   - uniform packing from a reflected layout;
-  - the scissor scaling;
+  - the scissor's scaling from effective to native pixels (`ScissorTests`);
   - the P/Invoke declarations against `yrmetal.h`: every function declared once, with
     matching parameter counts, one-byte booleans and struct layouts.
 - **Parity:** the `render-parity` test map stages a fixed scene from Lua;
