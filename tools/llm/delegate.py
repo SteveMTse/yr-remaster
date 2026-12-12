@@ -80,6 +80,8 @@ as the first line of each block.
 to string IDs or values supplied in the task instead.
 """
 
+# The values LM Studio accepts for "reasoning_effort" (OpenAI's, plus "none").
+REASONING_EFFORTS = ("none", "low", "medium", "high")
 _THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 _FENCE_RE = re.compile(r"```[^\n`]*\n(.*?)```", re.DOTALL)
 
@@ -145,7 +147,13 @@ def list_models() -> list[str]:
 
 
 def _complete(
-    model: str, user_content: str, *, temperature: float, max_tokens: int, timeout: float
+    model: str,
+    user_content: str,
+    *,
+    temperature: float,
+    max_tokens: int,
+    timeout: float,
+    reasoning_effort: str | None = None,
 ) -> Completion:
     payload: dict[str, Any] = {
         "model": model,
@@ -157,6 +165,8 @@ def _complete(
         "max_tokens": max_tokens,
         "stream": False,
     }
+    if reasoning_effort is not None:
+        payload["reasoning_effort"] = reasoning_effort
     started = time.monotonic()
     resp = _http_json("POST", "/v1/chat/completions", payload, timeout=timeout)
     seconds = round(time.monotonic() - started, 1)
@@ -316,8 +326,13 @@ def delegate(
     extract: bool = True,
     timeout: float = 900,
     max_context_chars: int = DEFAULT_MAX_CONTEXT_CHARS,
+    reasoning_effort: str | None = None,
 ) -> dict[str, Any]:
-    """Send one task to LM Studio, save the answer under .delegation/, and return a summary."""
+    """Send one task to LM Studio, save the answer under .delegation/, and return a summary.
+
+    reasoning_effort, when given, asks a reasoning model to think less ("none" to answer at once):
+    with a small context window, the thinking would otherwise use up the tokens meant for the code.
+    """
     if not task_text.strip():
         raise DelegationError("Task text is empty.")
     task_id = task_id or _task_id(task_text)
@@ -328,7 +343,14 @@ def delegate(
     if context_text:
         prompt += f"\n# CONTEXT FILES\n{context_text}"
 
-    completion = _complete(model, prompt, temperature=temperature, max_tokens=max_tokens, timeout=timeout)
+    completion = _complete(
+        model,
+        prompt,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        timeout=timeout,
+        reasoning_effort=reasoning_effort,
+    )
     cleaned = strip_thinking(completion.text)
     output, n_blocks = extract_code(cleaned) if extract else (cleaned + "\n", -1)
     out_file = _write_outputs(task_id, out_path, output, prompt, completion)
@@ -336,6 +358,7 @@ def delegate(
     result: dict[str, Any] = {
         "task_id": task_id,
         "model": model,
+        "reasoning_effort": reasoning_effort,
         "out": _display_path(out_file),
         "raw": _display_path(DELEGATION_DIR / "raw" / f"{task_id}.md"),
         "finish_reason": completion.finish_reason,
@@ -367,6 +390,11 @@ def _parser() -> argparse.ArgumentParser:
     ap.add_argument("--max-context-chars", type=int, default=DEFAULT_MAX_CONTEXT_CHARS)
     ap.add_argument("--timeout", type=float, default=900, help="Seconds to wait for the answer.")
     ap.add_argument("--raw", action="store_true", help="Keep the whole answer instead of extracting code.")
+    ap.add_argument(
+        "--reasoning-effort",
+        choices=REASONING_EFFORTS,
+        help="Ask a reasoning model to think less; 'none' leaves a small context window to the answer.",
+    )
     return ap
 
 
@@ -398,6 +426,7 @@ def main(argv: list[str] | None = None) -> int:
             extract=not args.raw,
             timeout=args.timeout,
             max_context_chars=args.max_context_chars,
+            reasoning_effort=args.reasoning_effort,
         )
     except DelegationError as e:
         print(f"[delegate] ERROR: {e}", file=sys.stderr)
