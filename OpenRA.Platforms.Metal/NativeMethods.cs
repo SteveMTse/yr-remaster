@@ -85,7 +85,8 @@ namespace OpenRA.Platforms.Metal
 		}
 
 		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_context_create")]
-		public static extern IntPtr ContextCreate(IntPtr view, [MarshalAs(UnmanagedType.LPUTF8Str)] string shaderDirectory, [Out] byte[] error, int errorCapacity);
+		public static extern IntPtr ContextCreate(IntPtr view, [MarshalAs(UnmanagedType.LPUTF8Str)] string shaderDirectory,
+			[Out] byte[] error, int errorCapacity);
 
 		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_context_destroy")]
 		public static extern void ContextDestroy(IntPtr context);
