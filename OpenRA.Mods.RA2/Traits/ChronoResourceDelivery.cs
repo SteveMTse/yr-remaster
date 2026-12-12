@@ -9,6 +9,7 @@
  */
 #endregion
 
+using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.RA2.Activities;
 using OpenRA.Traits;
@@ -45,18 +46,24 @@ namespace OpenRA.Mods.RA2.Traits
 		public override object Create(ActorInitializer init) { return new ChronoResourceDelivery(this); }
 	}
 
-	public sealed class ChronoResourceDelivery : INotifyHarvestAction, ITick
+	public sealed class ChronoResourceDelivery : INotifyCreated, INotifyHarvestAction, INotifyDockClientMoving, ITick
 	{
 		readonly ChronoResourceDeliveryInfo info;
 
+		IPositionable positionable;
 		CPos? destination;
+		Actor dockHostActor;
+		IDockHost dockHost;
 		int ticksTillCheck;
 
-		// TODO: Rewrite this entire thing, possible to be a subclass of harvester
-		// and make it work properly with activities
 		public ChronoResourceDelivery(ChronoResourceDeliveryInfo info)
 		{
 			this.info = info;
+		}
+
+		void INotifyCreated.Created(Actor self)
+		{
+			positionable = self.Trait<IPositionable>();
 		}
 
 		void ITick.Tick(Actor self)
@@ -86,17 +93,21 @@ namespace OpenRA.Mods.RA2.Traits
 			Reset();
 		}
 
-		// void INotifyHarvestAction.MovingToRefinery(Actor self, Actor refineryActor)
-		// {
-		// 	var iao = refineryActor.Trait<IAcceptResources>();
-		// 	var targetCell = self.World.Map.CellContaining(iao.DeliveryPosition);
-		// 	if (destination != null && destination.Value != targetCell)
-		// 		ticksTillCheck = 0;
-		// 	refinery = refineryActor;
-		// 	destination = targetCell;
-		// }
-		public void Docked() { }
-		public void Undocked() { }
+		void INotifyDockClientMoving.MovingToDock(Actor self, Actor hostActor, IDockHost host)
+		{
+			var targetCell = self.World.Map.CellContaining(host.DockPosition);
+			if (destination != null && destination.Value != targetCell)
+				ticksTillCheck = 0;
+
+			dockHostActor = hostActor;
+			dockHost = host;
+			destination = targetCell;
+		}
+
+		void INotifyDockClientMoving.MovementCancelled(Actor self)
+		{
+			Reset();
+		}
 
 		void TeleportIfPossible(Actor self)
 		{
@@ -107,25 +118,29 @@ namespace OpenRA.Mods.RA2.Traits
 				return;
 			}
 
-			// HACK: Cancelling the current activity will call Reset, so cache the destination here
-			var dest = destination.Value;
-			var pos = self.Trait<IPositionable>();
-			if (pos.CanEnterCell(dest))
-			{
-				self.CancelActivity();
-				self.QueueActivity(new ChronoResourceTeleport(dest, info));
+			if (!positionable.CanEnterCell(destination.Value))
+				return;
 
-				// HACK: Manually queue a delivery and new find since we just cancelled all activities
-				// self.QueueActivity(new DeliverResources(self, refinery));
-				// self.QueueActivity(new FindAndDeliverResources(self, refinery));
-				Reset();
-			}
+			// Cancelling the current activity calls Reset, so keep the target first.
+			var cell = destination.Value;
+			var hostActor = dockHostActor;
+			var host = dockHost;
+
+			self.CancelActivity();
+			self.QueueActivity(new ChronoResourceTeleport(cell, info));
+
+			// The cancel dropped the harvester's own activities: dock here, then go back to harvesting.
+			self.QueueActivity(new MoveToDock(self, hostActor, host));
+			self.QueueActivity(new FindAndDeliverResources(self));
+			Reset();
 		}
 
 		void Reset()
 		{
 			ticksTillCheck = 0;
 			destination = null;
+			dockHostActor = null;
+			dockHost = null;
 		}
 	}
 }
