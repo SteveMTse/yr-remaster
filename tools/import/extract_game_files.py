@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Extract the game's INI and CSF files out of the ``yr`` mod's MIX archives.
 
 The original Red Alert 2 / Yuri's Revenge data is never unpacked by hand: the

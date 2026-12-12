@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Convert Yuri's Revenge's string table into Fluent messages for the `yr` mod.
 
 Reads a .csf file extracted from the game and writes one Fluent message per label,

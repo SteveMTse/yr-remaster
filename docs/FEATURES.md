@@ -34,7 +34,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CIV2` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CIV3` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CTECH` | GDI, Nod, ThirdSide | N | civilian infantry | M5 | missing |
-| `WEEDGUY` | GDI | N | not buildable (TechLevel -1); find where maps or missions use it | M5 | check |
+| `WEEDGUY` | GDI | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `CLEG` | GDI | Y | YR: temporal erase; upstream only damages and freezes | M3 | partial |
 | `SPY` | GDI | Y | — | M5 | upstream; values imported |
 | `CCOMAND` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
@@ -78,7 +78,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `EINS` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
 | `MUMY` | GDI, Nod, ThirdSide | N | mission creature, melee | M7–M10 | missing |
 | `RMNV` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
-| `LUNR` | Nod | N | jumpjet infantry; TechLevel 11, so missions only | M7–M10 | missing |
+| `LUNR` | Nod | N | jumpjet infantry; not buildable in skirmish, so missions only | M7–M10 | missing |
 | `DNOA` | Nod, ThirdSide | N | mission creature, melee | M7–M10 | missing |
 | `DNOB` | Nod, ThirdSide | N | mission creature, melee | M7–M10 | missing |
 | `SLAV` | ThirdSide | N | slave miner's workers: gather ore, freed when the miner dies | M4 | missing |
@@ -100,7 +100,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `WINI` | Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `PICK` | Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `MTNK` | GDI | Y | — | M5 | upstream; values imported |
-| `HORV` | Nod | N | not buildable (TechLevel -1); find where maps or missions use it | M5 | check |
+| `HORV` | Nod | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `TRUCKA` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `TRUCKB` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CARRIER` | GDI | Y | — | M5 | upstream; values imported |
@@ -118,14 +118,14 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `DLPH` | GDI | Y | — | M5 | upstream; values imported |
 | `SMCV` | Nod | Y | — | M5 | upstream; values imported |
 | `TNKD` | GDI | Y | — | M5 | upstream; values imported |
-| `HOWI` | GDI | N | not buildable (TechLevel -1); find where maps or missions use it | M5 | check |
+| `HOWI` | GDI | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `TTNK` | Nod | Y | — | M5 | upstream; values imported |
-| `HIND` | Nod | N | not buildable (TechLevel -1); find where maps or missions use it | M5 | check |
+| `HIND` | Nod | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `LTNK` | ThirdSide | N | Yuri light tank, no new mechanics | M4 | missing |
-| `CMON` | GDI | N | not buildable (TechLevel -1); find where maps or missions use it | M5 | check |
+| `CMON` | GDI | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `CMIN` | GDI | Y | — | M5 | upstream; values imported |
 | `SREF` | GDI | Y | — | M5 | upstream; values imported |
-| `XCOMET` | GDI | N | not buildable (TechLevel -1); find where maps or missions use it | M5 | check |
+| `XCOMET` | GDI | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `HYD` | Nod | Y | — | M5 | upstream; values imported |
 | `MGTK` | GDI | Y | — | M5 | upstream; values imported |
 | `FV` | GDI | Y | — | M5 | upstream; values imported |
@@ -148,7 +148,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YHVR` | ThirdSide | N | Yuri amphibious hover transport | M4 | missing |
 | `PCV` | ThirdSide | N | Yuri MCV: deploys into the Yuri construction yard | M4 | missing |
 | `SMIN` | ThirdSide | N | slave miner: deploys into a refinery, owns and respawns slaves | M4 | missing |
-| `SMON` | ThirdSide | N | not buildable (TechLevel -1); find where maps or missions use it | M5 | check |
+| `SMON` | ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `YCAB` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | missing |
 | `BFRT` | GDI | N | open-topped transport whose passengers fire out | M3 | missing |
@@ -161,7 +161,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `JEEP` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `MIND` | ThirdSide | N | mind-controls several units; overload damages itself | M4 | missing |
 | `DISK` | ThirdSide | N | hover craft that drains power and money | M4 | missing |
-| `UTNK` | Nod | N | not buildable (TechLevel -1); find where maps or missions use it | M5 | check |
+| `UTNK` | Nod | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `ROBO` | GDI | N | unmanned tank, disabled without its powered control center | M3 | missing |
 | `YDUM` | — | N | listed without rules; nothing to build | — | skip |
 | `SCHD` | Nod | N | deployed state of the deployable helicopter | M3 | missing |
@@ -252,7 +252,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `TSTLAMP` | — | N | civilian or map structure | M5 | missing |
 | `CASYDN03` | — | N | civilian or map structure | M5 | missing |
 | `AMMOCRAT` | — | Y | — | M5 | upstream; values imported |
-| `GAGREEN` | GDI, Nod, ThirdSide | N | not buildable (TechLevel -1); find where maps or missions use it | M5 | check |
+| `GAGREEN` | GDI, Nod, ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `NAYARD` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `GASPYSAT` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `GAGAP` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
@@ -497,7 +497,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YABRCK` | GDI, Nod, ThirdSide | N | Yuri barracks | M4 | missing |
 | `YAWEAP` | GDI, Nod, ThirdSide | N | Yuri factory | M4 | missing |
 | `YAYARD` | GDI, Nod, ThirdSide | N | Yuri naval yard | M4 | missing |
-| `YADEPT` | GDI, Nod, ThirdSide | N | repair depot; TechLevel 15, so never built | — | skip |
+| `YADEPT` | GDI, Nod, ThirdSide | N | repair depot; never buildable | — | skip |
 | `YATECH` | GDI, Nod, ThirdSide | N | Yuri tech center; carries the shield power | M4 | missing |
 | `GAFWLL` | GDI, Nod, ThirdSide | N | Yuri wall | M4 | missing |
 | `YAGGUN` | GDI, Nod, ThirdSide | N | gattling defence: fire rate rises while firing | M4 | missing |
@@ -550,7 +550,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YAPPPT` | — | N | garrisonable mission structure | M7–M10 | missing |
 | `GAROBO` | GDI, Nod, ThirdSide | N | control center the robot tanks need | M3 | missing |
 | `YAREFN` | GDI, Nod, ThirdSide | N | deployed slave miner: refinery that owns slaves | M4 | missing |
-| `YAROCK` | GDI, Nod, ThirdSide | N | not buildable (TechLevel -1); find where maps or missions use it | M5 | check |
+| `YAROCK` | GDI, Nod, ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `NABNKR` | GDI, Nod, ThirdSide | N | garrisonable bunker | M3 | missing |
 | `CASANF15` | — | N | civilian or map structure | M5 | missing |
 | `CASANF16` | — | N | civilian or map structure | M5 | missing |

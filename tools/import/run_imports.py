@@ -1,7 +1,9 @@
+#!/usr/bin/env python3
 """Run every importer in order and report how long each step took.
 
 The importers read the game's own files -- extracted archives, CSF string tables --
-and write generated outputs under ``generated/`` and ``mods/yr/fluent/imported/``.
+and write generated outputs under ``generated/`` and the ``imported/`` folders of
+``mods/yr/fluent``, ``mods/yr/rules`` and ``mods/yr/weapons``.
 Those outputs are git-ignored, so a fresh clone has none of them.  On a machine
 without the game's files (CI), pass ``--placeholders`` to write empty but valid
 outputs instead: that is enough for the mod to load.

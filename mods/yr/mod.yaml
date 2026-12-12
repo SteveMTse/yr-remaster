@@ -13,7 +13,9 @@ FileSystem: ContentInstallerFileSystem
 	SystemPackages:
 		^EngineDir
 		$yr: yr
-		# make import writes these from the game's own files (git-ignored).
+		# make import writes these from the game's own files (git-ignored). Mounted under its own
+		# name rather than as yr|..., so the engine treats game.ftl as an external file and its
+		# keys that nothing uses yet are not lint warnings (AllowUnusedFluentMessagesInExternalPackages).
 		yr|fluent/imported: imported
 		$ra2: ra2
 		$ts: ts

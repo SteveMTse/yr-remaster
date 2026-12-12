@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Writes numeric overrides from the game's rulesmd.ini into two git-ignored OpenRA MiniYaml files.
 
 The engine's resolved rules decide which traits and warheads may be written, because a merged override

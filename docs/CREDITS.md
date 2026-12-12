@@ -26,6 +26,7 @@ Studied in M2; the traits that could be ported are listed in
 | Project | Why | License | Source |
 |---------|-----|---------|--------|
 | cookgreen/Yuris-Revenge | YR mechanics on engine `release-20200503`: slave miner, tank bunker, tractor beam, berserk, missile spawners | GPL-3.0 (`COPYING`, checked 2026-12-12) | https://github.com/cookgreen/Yuris-Revenge |
+| electronicarts/CnC_Remastered_Collection | The original Red Alert source: how its INI reader (`INI.CPP`, `READLINE.CPP`, `SEARCH.H`) and fixed-point numbers (`FIXED.CPP`, `CCINI.CPP`) work, which `tools/import/ini.py` and `conversions.py` reproduce. No code copied | GPL-3.0 with additional terms (`LICENSE.md`, checked 2026-12-12) | https://github.com/electronicarts/CnC_Remastered_Collection |
 | Romanov's Vengeance | RA2 and YR units on a fork of the engine: infection, temporal erase, missile spawners | GPL-3.0 (`LICENSE`, checked 2026-12-12) | https://github.com/MustaphaTR/Romanovs-Vengeance |
 
 ## Developer tools

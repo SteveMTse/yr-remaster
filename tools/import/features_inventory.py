@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Build ``docs/FEATURES.md`` from the type lists in the game's ``rulesmd.ini``.
 
 One table row per type ID, holding only the ID, its owner sides and whether upstream
