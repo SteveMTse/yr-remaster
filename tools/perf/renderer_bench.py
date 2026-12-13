@@ -173,16 +173,21 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     if (args.replay is None) == (args.editor is None):
         parser.error("give a replay to play back, or --editor MAP to open in the map editor")
 
-    if args.candidate == args.reference:
-        parser.error(f"--candidate must differ from --reference, both are {args.candidate}")
+    # The engine loads a platform whatever the case of its name on macOS's disks, and both runs' logs would
+    # share one prefix.
+    if run_prefix(args.candidate) == run_prefix(args.reference):
+        parser.error(
+            f"--candidate must differ from --reference: {args.reference} and {args.candidate} both log as"
+            f" {run_prefix(args.candidate)!r}"
+        )
 
     if args.skip < 0:
         parser.error(f"--skip must not be negative, got {args.skip}")
 
-    if args.sample_seconds <= 0:
+    if not math.isfinite(args.sample_seconds) or args.sample_seconds <= 0:
         parser.error(f"--sample-seconds must be greater than 0, got {args.sample_seconds}")
 
-    if args.timeout <= 0:
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error(f"--timeout must be greater than 0, got {args.timeout}")
 
     return args

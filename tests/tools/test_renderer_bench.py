@@ -166,7 +166,16 @@ def test_process_table_without_gpu_readings() -> None:
 
 
 @pytest.mark.parametrize(
-    "arg_list", [["--reference", "Metal"], ["--sample-seconds", "0"], ["--timeout", "0"], ["--skip", "-1"]]
+    "arg_list",
+    [
+        ["--reference", "Metal"],
+        ["--sample-seconds", "0"],
+        ["--timeout", "0"],
+        ["--skip", "-1"],
+        ["--reference", "metal"],
+        *[["--timeout", value] for value in ("nan", "inf", "-inf")],
+        *[["--sample-seconds", value] for value in ("nan", "inf", "-inf")],
+    ],
 )
 def test_bad_options_are_usage_errors(tmp_path: pathlib.Path, arg_list: list[str]) -> None:
     """A run with a broken option would waste minutes of benchmarking before failing."""
