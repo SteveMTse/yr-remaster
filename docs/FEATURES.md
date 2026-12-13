@@ -158,7 +158,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `DDBX` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `BCAB` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | missing |
-| `SCHP` | Nod | N | helicopter that deploys into ground artillery | M3 | missing |
+| `SCHP` | Nod | N | helicopter that deploys into ground artillery | M3 | done; test map `chopper` |
 | `JEEP` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `MIND` | ThirdSide | N | mind-controls several units; overload damages itself | M4 | missing |
 | `DISK` | ThirdSide | N | hover craft that drains power and money | M4 | missing |

@@ -2,3 +2,8 @@
 # original's; it sounds like the Grizzly's until the original's sounds are mapped.
 RoboGun:
 	Inherits: 105mm
+
+# The landed siege chopper's shell is artillery like upstream's 155 mm shell. The importer replaces its numbers with
+# the original's; it sounds like upstream's until the original's sounds are mapped.
+160mm:
+	Inherits: 155mm

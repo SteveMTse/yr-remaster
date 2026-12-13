@@ -157,6 +157,7 @@ Sequences:
 	yr|sequences/allied-structures.yaml
 	yr|sequences/soviet-structures.yaml
 	yr|sequences/vehicles.yaml
+	yr|sequences/aircraft.yaml
 	yr|sequences/misc.yaml
 	# make import writes the frames of the game's own animations here (git-ignored); loaded last to complete them.
 	yr|sequences/imported/infantry.yaml

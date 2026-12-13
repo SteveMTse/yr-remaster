@@ -10,3 +10,9 @@ spyp:
 # The battle fortress has no turret: the packages hold none.
 bfrt:
 	idle: bfrt
+
+# The siege chopper in flight, and its body and turret once landed.
+schp:
+	idle: schp
+	deployed: schd
+	turret-deployed: schdtur

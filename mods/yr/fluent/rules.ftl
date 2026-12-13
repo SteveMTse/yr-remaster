@@ -32,6 +32,13 @@ actor-bfrt =
       Strong vs Infantry, Vehicles while manned
       Weak vs Aircraft
 
+actor-schp =
+    .description =
+    Helicopter that fights from the air; deployed,
+    it lands to shell ground targets from afar.
+      Strong vs Ground units, Buildings
+      Weak vs Aircraft
+
 ## The radar tower's message is upstream's, which a message here would replace whole.
 actor-naradr-spyplane =
     .description =
