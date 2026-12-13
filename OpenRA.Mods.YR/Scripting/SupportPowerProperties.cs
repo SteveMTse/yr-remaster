@@ -33,9 +33,11 @@ namespace OpenRA.Mods.YR.Scripting
 		}
 
 		// The engine's scripting fires a support power straight from its building, past its charge and the
-		// player's order; a test should go through both, as a player does.
-		[Desc("Use the player's support power with this order name on a cell, as a player's click does:",
-			"nothing happens unless the power is charged.",
+		// player's order; a test should go through both, as a player's order does. Only the checks a player's
+		// click makes on the target are left out: they belong to the order generator, not the order.
+		[Desc("Use the player's support power with this order name on a cell, through its charge as a player's order",
+			"does: nothing happens unless the power is charged. The cell isn't checked as a click's is, so a script",
+			"can use a power where a player's click would be refused.",
 			"extraLocation is the second cell of a power that takes two: the chronosphere moves the units around it",
 			"to the same places around target.")]
 		public void OrderSupportPower(string orderName, CPos target, CPos? extraLocation = null)
