@@ -4,8 +4,16 @@ World:
 	MissionData:
 		Briefing: Regression test for the battle fortress. Runs by itself and writes its results to lua.log.
 
-# The test fills every seat and turns one soldier away, so the map fixes the seats rather than take the imported
-# number; Seats in fortress.lua matches.
+# The test fills every seat and turns one soldier away, so the map fixes the seats and the share of them each of its
+# soldiers takes, rather than take the imported numbers; Seats in fortress.lua matches.
 bfrt:
 	Cargo:
 		MaxWeight: 5
+
+e1:
+	Passenger:
+		Weight: 1
+
+ptroop:
+	Passenger:
+		Weight: 1
