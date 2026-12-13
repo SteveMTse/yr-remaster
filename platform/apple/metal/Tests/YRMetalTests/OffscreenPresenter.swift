@@ -20,7 +20,7 @@ final class OffscreenPresenter: Presenter {
 	private let device: any MTLDevice
 	private let queue: any MTLCommandQueue
 	private var lastDrawable: (any CAMetalDrawable)?
-	private var depth: (any MTLTexture)?
+	private var depth = WindowDepth()
 
 	init(device: any MTLDevice, width: Int, height: Int) throws {
 		self.device = device
@@ -45,17 +45,9 @@ final class OffscreenPresenter: Presenter {
 		return lastDrawable
 	}
 
+	/// The game's own kind of depth, so that the window passes run under validation as they do in the game.
 	func depthTexture(width: Int, height: Int) -> (any MTLTexture)? {
-		if let depth, depth.width == width, depth.height == height {
-			return depth
-		}
-
-		let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-			pixelFormat: .depth32Float, width: width, height: height, mipmapped: false)
-		descriptor.usage = .renderTarget
-		descriptor.storageMode = .private
-		depth = device.makeTexture(descriptor: descriptor)
-		return depth
+		depth.texture(device: device, width: width, height: height)
 	}
 
 	func endFrame(visible: Bool) {

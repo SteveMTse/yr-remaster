@@ -27,9 +27,7 @@ final class WindowPresenter: Presenter {
 	private weak var view: View?
 	private let layer: CAMetalLayer
 	private let device: any MTLDevice
-	/// The window pass's depth, in tile memory only where the GPU allows it: nothing reads it
-	/// after the pass.
-	private var depth: (any MTLTexture)?
+	private var depth = WindowDepth()
 	private var lastFrame = CACurrentMediaTime()
 
 	/// Whether presenting waits for the display's refresh.
@@ -83,16 +81,7 @@ final class WindowPresenter: Presenter {
 
 	/// A depth texture as large as the window's drawables.
 	func depthTexture(width: Int, height: Int) -> (any MTLTexture)? {
-		if let depth, depth.width == width, depth.height == height {
-			return depth
-		}
-
-		let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-			pixelFormat: .depth32Float, width: width, height: height, mipmapped: false)
-		descriptor.usage = .renderTarget
-		descriptor.storageMode = device.supportsFamily(.apple7) ? .memoryless : .private
-		depth = device.makeTexture(descriptor: descriptor)
-		return depth
+		depth.texture(device: device, width: width, height: height)
 	}
 
 	/// Ends a frame. While the window can't be seen and vsync is on, waits out the rest of one

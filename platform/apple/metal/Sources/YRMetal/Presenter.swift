@@ -23,3 +23,22 @@ protocol Presenter: AnyObject {
 	/// Ends a frame, which presented a drawable if `visible`.
 	func endFrame(visible: Bool)
 }
+
+/// The window pass's depth, as large as the window's drawables and made again when they change
+/// size. It lives in tile memory only where the GPU allows it: nothing reads it after the pass.
+struct WindowDepth {
+	private var texture: (any MTLTexture)?
+
+	mutating func texture(device: any MTLDevice, width: Int, height: Int) -> (any MTLTexture)? {
+		if let texture, texture.width == width, texture.height == height {
+			return texture
+		}
+
+		let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+			pixelFormat: .depth32Float, width: width, height: height, mipmapped: false)
+		descriptor.usage = .renderTarget
+		descriptor.storageMode = device.supportsFamily(.apple7) ? .memoryless : .private
+		texture = device.makeTexture(descriptor: descriptor)
+		return texture
+	}
+}
