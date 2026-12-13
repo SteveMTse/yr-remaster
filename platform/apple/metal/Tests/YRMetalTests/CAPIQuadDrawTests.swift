@@ -19,15 +19,12 @@ private let twoQuads: [UInt32] = [0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4]
 /// and destroyed after.
 private func withQuads(_ context: OpaquePointer, _ vertices: [Float],
 	_ body: (_ vertices: OpaquePointer, _ indices: OpaquePointer) throws -> Void) throws {
-	let count = Int32(vertices.count / GPURig.floatsPerVertex)
-	let vertexBuffer = try #require(yrm_vertex_buffer_create(context, Int32(TestShaders.stride), count))
-	defer { yrm_vertex_buffer_destroy(context, vertexBuffer) }
+	try withVertices(context, vertices) { vertexBuffer, _ in
+		let indexBuffer = try #require(yrm_index_buffer_create(context, twoQuads, Int32(twoQuads.count)))
+		defer { yrm_index_buffer_destroy(context, indexBuffer) }
 
-	yrm_vertex_buffer_write(context, vertexBuffer, 0, vertices, count)
-	let indexBuffer = try #require(yrm_index_buffer_create(context, twoQuads, Int32(twoQuads.count)))
-	defer { yrm_index_buffer_destroy(context, indexBuffer) }
-
-	try body(vertexBuffer, indexBuffer)
+		try body(vertexBuffer, indexBuffer)
+	}
 }
 
 /// Every sprite batch is drawn this way, so a quad must take its corners from the shared indices.

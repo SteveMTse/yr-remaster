@@ -81,19 +81,17 @@ private func drawShifted(_ context: OpaquePointer, offset: SIMD2<Float>, scale: 
 	let shader = try makeTestShader(context, vertexName: "shifted", fragmentName: "tinted")
 	defer { yrm_shader_destroy(context, shader) }
 
-	let buffer = try #require(yrm_vertex_buffer_create(context, Int32(TestShaders.stride), 6))
-	defer { yrm_vertex_buffer_destroy(context, buffer) }
-
-	yrm_vertex_buffer_write(context, buffer, 0, quad, 6)
 	let blocks = try uniformBlocks(context, shader, offset: offset, scale: scale, tint: tint)
-	blocks.vertex.withUnsafeBytes { vertex in
-		blocks.fragment.withUnsafeBytes { fragment in
-			var call = drawCall(shader, buffer, count: 6)
-			call.vertex_uniforms = vertex.baseAddress
-			call.vertex_uniforms_size = Int32(vertex.count)
-			call.fragment_uniforms = fragment.baseAddress
-			call.fragment_uniforms_size = Int32(fragment.count)
-			yrm_draw(context, &call)
+	try withVertices(context, quad) { buffer, count in
+		blocks.vertex.withUnsafeBytes { vertex in
+			blocks.fragment.withUnsafeBytes { fragment in
+				var call = drawCall(shader, buffer, count: count)
+				call.vertex_uniforms = vertex.baseAddress
+				call.vertex_uniforms_size = Int32(vertex.count)
+				call.fragment_uniforms = fragment.baseAddress
+				call.fragment_uniforms_size = Int32(fragment.count)
+				yrm_draw(context, &call)
+			}
 		}
 	}
 }

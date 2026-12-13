@@ -203,17 +203,14 @@ func aDrawThatDoesNotFitItsShaderIsSkippedAndReported(_ refusal: DrawRefusal) th
 		let shader = try makeTestShader(context, fragmentName: "test_textured")
 		defer { yrm_shader_destroy(context, shader) }
 
-		let vertices = GPURig.quad(left: -1, bottom: -1, right: 1, top: 1, color: red)
-		let buffer = try #require(yrm_vertex_buffer_create(context, Int32(TestShaders.stride), 6))
-		defer { yrm_vertex_buffer_destroy(context, buffer) }
-
-		yrm_vertex_buffer_write(context, buffer, 0, vertices, 6)
-		let empty: [OpaquePointer?] = [nil]
-		empty.withUnsafeBufferPointer { slots in
-			var call = drawCall(shader, buffer, count: 6)
-			call.textures = slots.baseAddress
-			call.texture_count = 1
-			yrm_draw(context, &call)
+		try withVertices(context, GPURig.quad(left: -1, bottom: -1, right: 1, top: 1, color: red)) { buffer, count in
+			let empty: [OpaquePointer?] = [nil]
+			empty.withUnsafeBufferPointer { slots in
+				var call = drawCall(shader, buffer, count: count)
+				call.textures = slots.baseAddress
+				call.texture_count = 1
+				yrm_draw(context, &call)
+			}
 		}
 
 		#expect(nextMessage(context) == nil)

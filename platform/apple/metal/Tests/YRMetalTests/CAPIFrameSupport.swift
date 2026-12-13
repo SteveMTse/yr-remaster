@@ -62,18 +62,32 @@ func drawCall(_ shader: OpaquePointer, _ vertices: OpaquePointer, indices: Opaqu
 		fragment_uniforms_size: 0, textures: nil, texture_count: 0)
 }
 
-/// Draws a quad over the whole target in `color` at depth `z` through a vertex buffer made for it, as the engine does:
-/// every vertex, or the first `count` of `indices`.
-func drawQuad(_ context: OpaquePointer, _ shader: OpaquePointer, color: SIMD4<Float>, z: Float = 0,
-	indices: OpaquePointer? = nil, count: Int32? = nil) throws {
-	let vertices = GPURig.quad(left: -1, bottom: -1, right: 1, top: 1, z: z, color: color)
-	let vertexCount = Int32(vertices.count / GPURig.floatsPerVertex)
-	let buffer = try #require(yrm_vertex_buffer_create(context, Int32(TestShaders.stride), vertexCount))
+/// Runs `body` with a vertex buffer holding `vertices`, and their count, made through the C API and destroyed after.
+func withVertices(_ context: OpaquePointer, _ vertices: [Float],
+	_ body: (_ buffer: OpaquePointer, _ count: Int32) throws -> Void) throws {
+	let count = Int32(vertices.count / GPURig.floatsPerVertex)
+	let buffer = try #require(yrm_vertex_buffer_create(context, Int32(TestShaders.stride), count))
 	defer { yrm_vertex_buffer_destroy(context, buffer) }
 
-	yrm_vertex_buffer_write(context, buffer, 0, vertices, vertexCount)
-	var call = drawCall(shader, buffer, indices: indices, count: count ?? vertexCount)
-	yrm_draw(context, &call)
+	yrm_vertex_buffer_write(context, buffer, 0, vertices, count)
+	try body(buffer, count)
+}
+
+/// Draws `vertices` through a vertex buffer made for them, as the engine does: every vertex, or the first `count` of
+/// `indices`.
+func draw(_ context: OpaquePointer, _ shader: OpaquePointer, _ vertices: [Float], indices: OpaquePointer? = nil,
+	count: Int32? = nil) throws {
+	try withVertices(context, vertices) { buffer, vertexCount in
+		var call = drawCall(shader, buffer, indices: indices, count: count ?? vertexCount)
+		yrm_draw(context, &call)
+	}
+}
+
+/// Draws a quad over the whole target in `color` at depth `z`: every vertex, or the first `count` of `indices`.
+func drawQuad(_ context: OpaquePointer, _ shader: OpaquePointer, color: SIMD4<Float>, z: Float = 0,
+	indices: OpaquePointer? = nil, count: Int32? = nil) throws {
+	let quad = GPURig.quad(left: -1, bottom: -1, right: 1, top: 1, z: z, color: color)
+	try draw(context, shader, quad, indices: indices, count: count)
 }
 
 /// Reads `texture` back as the engine does, as rows of `[R, G, B, A]` pixels, row 0 (OpenGL's bottom row) first.
