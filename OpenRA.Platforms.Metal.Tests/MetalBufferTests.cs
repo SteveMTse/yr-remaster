@@ -112,10 +112,10 @@ namespace OpenRA.Platforms.Metal.Tests
 			var vertexBuffer = context.CreateVertexBuffer<Vertex>(4);
 			var indexBuffer = context.CreateIndexBuffer(new uint[] { 0, 1, 2 });
 
-			Assert.Throws<InvalidOperationException>(() => OffThread(vertexBuffer.Bind));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => vertexBuffer.SetData(vertices, 1)));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => vertexBuffer.SetData(vertices, 0, 0, 1)));
-			Assert.Throws<InvalidOperationException>(() => OffThread(indexBuffer.Bind));
+			AssertRefusedOffThread(vertexBuffer.Bind);
+			AssertRefusedOffThread(() => vertexBuffer.SetData(vertices, 1));
+			AssertRefusedOffThread(() => vertexBuffer.SetData(vertices, 0, 0, 1));
+			AssertRefusedOffThread(indexBuffer.Bind);
 		}
 
 		// OpenGL's threaded context takes a Dispose from any thread, so the Metal one must too, and the buffer must be

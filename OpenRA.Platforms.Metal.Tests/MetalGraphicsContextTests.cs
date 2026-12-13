@@ -104,19 +104,19 @@ namespace OpenRA.Platforms.Metal.Tests
 		[Test]
 		public void EveryContextCallFromAnotherThreadThrows()
 		{
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => context.CreateVertexBuffer<Vertex>(4)));
-			Assert.Throws<InvalidOperationException>(
-				() => OffThread(() => context.CreateIndexBuffer(new uint[] { 0, 1, 2 })));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => context.CreateTexture()));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => context.CreateFrameBuffer(new Size(4, 4))));
-			Assert.Throws<InvalidOperationException>(
-				() => OffThread(() => context.CreateShader(new CombinedShaderBindings())));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => context.Clear()));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => context.EnableDepthBuffer()));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => context.SetBlendMode(BlendMode.Alpha)));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => context.Present()));
-			Assert.Throws<InvalidOperationException>(
-				() => OffThread(() => context.DrawPrimitives(PrimitiveType.TriangleList, 0, 3)));
+			context.CreateShader(new CombinedShaderBindings()).Bind();
+			context.CreateVertexBuffer<Vertex>(4).Bind();
+
+			AssertRefusedOffThread(() => context.CreateVertexBuffer<Vertex>(4));
+			AssertRefusedOffThread(() => context.CreateIndexBuffer(new uint[] { 0, 1, 2 }));
+			AssertRefusedOffThread(() => context.CreateTexture());
+			AssertRefusedOffThread(() => context.CreateFrameBuffer(new Size(4, 4)));
+			AssertRefusedOffThread(() => context.CreateShader(new CombinedShaderBindings()));
+			AssertRefusedOffThread(() => context.Clear());
+			AssertRefusedOffThread(() => context.EnableDepthBuffer());
+			AssertRefusedOffThread(() => context.SetBlendMode(BlendMode.Alpha));
+			AssertRefusedOffThread(() => context.Present());
+			AssertRefusedOffThread(() => context.DrawPrimitives(PrimitiveType.TriangleList, 0, 3));
 		}
 	}
 }

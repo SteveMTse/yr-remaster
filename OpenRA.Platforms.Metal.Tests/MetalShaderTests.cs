@@ -140,16 +140,17 @@ namespace OpenRA.Platforms.Metal.Tests
 		public void EveryCallFromAnotherThreadThrows()
 		{
 			var texture = TextureWithPixels();
+			var model = (MetalShader)context.CreateShader(new ModelShaderBindings());
 
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => shader.SetBool("EnablePixelArtScaling", true)));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => shader.SetVec("PaletteRows", 1)));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => shader.SetVec("DepthPreviewParams", 1, 2)));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => shader.SetVec("Scroll", 1, 2, 3)));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => shader.SetVec("DepthPreviewParams", new[] { 1f, 2f }, 2)));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => shader.SetTexture("Palette", texture)));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => shader.SetMatrix("Scroll", new float[16])));
-			Assert.Throws<InvalidOperationException>(() => OffThread(shader.PrepareRender));
-			Assert.Throws<InvalidOperationException>(() => OffThread(shader.Bind));
+			AssertRefusedOffThread(() => shader.SetBool("EnablePixelArtScaling", true));
+			AssertRefusedOffThread(() => shader.SetVec("PaletteRows", 1));
+			AssertRefusedOffThread(() => shader.SetVec("DepthPreviewParams", 1, 2));
+			AssertRefusedOffThread(() => shader.SetVec("Scroll", 1, 2, 3));
+			AssertRefusedOffThread(() => shader.SetVec("DepthPreviewParams", new[] { 1f, 2f }, 2));
+			AssertRefusedOffThread(() => shader.SetTexture("Palette", texture));
+			AssertRefusedOffThread(() => model.SetMatrix("View", new float[16]));
+			AssertRefusedOffThread(shader.PrepareRender);
+			AssertRefusedOffThread(shader.Bind);
 		}
 	}
 }
