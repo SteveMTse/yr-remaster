@@ -16,7 +16,7 @@ require_variables() {
 		eval check="\$$i"
 		[ -z "${check}" ] && missing="${missing}   ${i}\n"
 	done
-	if [ ! -z "${missing}" ]; then
+	if [ -n "${missing}" ]; then
 		# The SDK relies on sh's echo expanding the \n in this message and in ${missing}.
 		# shellcheck disable=SC2028
 		echo "Required mod.config variables are missing:\n${missing}Repair your mod.config (or user.config) and try again."
