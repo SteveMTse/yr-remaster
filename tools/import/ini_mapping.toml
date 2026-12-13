@@ -69,6 +69,21 @@ trait = "Power"
 field = "Amount"
 conversion = "integer"
 
+[[actor]]
+ini = "BuildLimit"
+trait = "Buildable"
+field = "BuildLimit"
+conversion = "build_limit"
+
+# The name an actor shows: UIName names a label of the original's string table, and the
+# string import writes that label under this Fluent key. Upstream's names give way to the
+# table's; the engine's lint reports a label the table lacks.
+[[actor]]
+ini = "UIName"
+trait = "Tooltip"
+field = "Name"
+conversion = "csf_key"
+
 [[weapon]]
 ini = "ROF"
 field = "ReloadDelay"
@@ -83,3 +98,4 @@ conversion = "cells"
 ini = "Damage"
 field = "Damage"
 conversion = "integer"
+

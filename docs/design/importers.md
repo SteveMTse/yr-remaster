@@ -146,8 +146,16 @@ parser, and our tools stay dependency-free.
   `BuildingTypes`): `Strength` → `Health.HP`, `Cost` → `Valued.Cost`, `Sight` →
   `RevealsShroud.Range`, `Speed` → `Mobile.Speed` and `Aircraft.Speed`, `ROT` →
   `Mobile.TurnSpeed` and `Turreted.TurnSpeed`, `Armor` → `Armor.Type`, `Power` →
-  `Power.Amount`. Aircraft turn rates stay hand-written: upstream tunes them by
+  `Power.Amount`, `BuildLimit` → `Buildable.BuildLimit`. A build limit converts only
+  when positive: the original reads a negative one as how many may ever be built, which
+  `Buildable` can't express, and `Buildable` reads 0 as no limit, so both are reported
+  and kept. Aircraft turn rates stay hand-written: upstream tunes them by
   hand because OpenRA's flight model turns differently.
+- **Names**: `UIName` → `Tooltip.Name`. `UIName` names a label of the string table, and
+  the row writes the Fluent key the string import gives that label (`csf_key`), so
+  upstream's names give way to the ones in the player's own table. A label the table
+  lacks leaves a key the mod's strings don't have, which the engine's
+  `CheckFluentReferences` lint reports.
 - A row may name the type lists it applies to (`lists`). `Aircraft.Speed` is
   limited to `AircraftTypes`: jumpjet infantry and vehicles have an `Aircraft`
   trait too, but their flight speed is a separate INI key and `Speed` is their
@@ -178,6 +186,9 @@ then.
 | `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream uses for 30 of 31 ground units and most aircraft. The original's movement formula couldn't be confirmed from a primary source; check it in M5's fidelity pass |
 | percentages (`Verses`) | integer percent | `N%` → N; a plain decimal is a fraction, × 100 and rounded half up to a whole percent | `FIXED.CPP` `Set_ASCII` |
 | `Strength`, `Cost`, `Damage`, `Power` | same | × 1 | same units; negative damage heals in both |
+| time in minutes (`RechargeTime`) | ticks | × 1500, rounded half up | **calibrated, not derived**: the factor upstream uses for every power whose RA2 time it kept, one minute at the default 40 ms tick |
+| fraction (`UnitsCostBonus`) | integer percent | as percentages above | a plain decimal is a fraction |
+| string-table label (`UIName`) | Fluent key | the string import's key for the label | "Fluent keys" above |
 
 Negative distances are special values in the original (four support weapons
 use `Range=-2`), so the importer leaves them alone.
