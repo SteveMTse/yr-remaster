@@ -330,6 +330,9 @@ class Runner:
     def _prepare(self) -> None:
         st = self.state
         self._log("resume" if self._resumed else "start", model=self._task.model, server=self._server.url)
+        if self._resumed:
+            # The model may have been reloaded since, with another template: check the raw prompt again.
+            st.raw_verified = None
         model = self._find_model()
         if model is None:
             if not self._resumed:
@@ -345,6 +348,8 @@ class Runner:
                 "effort-mapped", requested=self._task.effort, used=chosen, options=model.reasoning_options
             )
         st.effort = chosen
+        # Recorded once: a reload restores the model as the run found it. A window that changed later most
+        # likely came from a request loading the model with default settings, not from a choice to keep.
         if st.model_key is None:
             local = host.models_on_this_mac()
             st.model_key, st.model_window, st.model_parallel = model.key, model.window, model.parallel
@@ -657,7 +662,11 @@ class Runner:
         cap = self._budget().notes_cap()
         pieces = self._compaction_pieces(cap)
         notes, notes_tokens = st.notes, st.notes_tokens
-        for piece in pieces:
+        for index, piece in enumerate(pieces):
+            if index:
+                # Each piece is a request of its own, and the model may have gone since the last: waiting
+                # for it here keeps the pieces already condensed.
+                self._refresh_model()
             notes, notes_tokens = self._compact_once(notes, piece, cap)
             if not notes:
                 st.compaction_failures += 1

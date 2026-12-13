@@ -235,6 +235,25 @@ def test_reasoning_that_outgrows_one_compaction_is_compacted_in_pieces(
     check_clean(fake, tmp_path)
 
 
+def test_a_model_gone_between_compaction_pieces_is_waited_for(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Each piece is a request of its own: one sent to a model that left would be lost, or load it anew."""
+    fake.model = Model(steps=40)
+    fake.faults = {2: Fault("overflow400"), 3: Fault("unload-after")}
+    sleeps: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        fake.model.loaded = True
+
+    limits = continuation.Limits(first_token_timeout=5, context_limit=2048)
+    assert make_runner(fake, tmp_path, limits, sleep=sleep).run().validated
+    assert sleeps == [60]
+    assert events(tmp_path, "compaction")[0]["pieces"] > 1
+    check_clean(fake, tmp_path)
+
+
 def test_notes_resume_from_the_next_step(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """The reasoning after a compaction starts where the notes left off, framed as the model's own notes."""
     fake.model = Model(steps=40)
@@ -842,6 +861,18 @@ def test_a_killed_run_resumes_from_its_checkpoint(fake: FakeLMStudio, tmp_path: 
     assert result.validated
     assert result.reasoning == fake.model.reasoning_from(1)
     assert events(tmp_path, "resume")
+    check_clean(fake, tmp_path)
+
+
+def test_a_resumed_run_checks_its_raw_prompt_again(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """The model may have been reloaded in between, with another template: a raw prompt is checked again."""
+    with pytest.raises(Killed):
+        make_runner(fake, tmp_path, SHORT, clock=kill_after(200)).run()
+    saved = runstate.load_state(tmp_path / "state.json")
+    assert saved is not None
+    assert saved.raw_verified
+    assert make_runner(fake, tmp_path, SHORT).run().validated
+    assert [event["ok"] for event in events(tmp_path, "raw-format")] == [True, True]
     check_clean(fake, tmp_path)
 
 
