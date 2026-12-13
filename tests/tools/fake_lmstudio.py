@@ -41,6 +41,7 @@ HTTP_FAULTS = {
     "overflow400": (400, OVERFLOW_MESSAGE),
     "not-loaded404": (404, "No models loaded. Please load a model in the developer page."),
     "http502": (502, "Bad Gateway"),
+    "bad400": (400, "Invalid request: 'max_tokens' must be a positive integer"),
 }
 # How LM Studio maps a request's reasoning_effort onto a model's options.
 API_TO_OPTION = {
