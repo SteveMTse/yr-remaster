@@ -31,15 +31,15 @@ Swift. OpenGL stays one argument away as the fallback.
   benchmarks ran on a build of `9a8fb22` with uncommitted work in it (see "Performance").
 - **API validation.** The 12-minute replay of the final code ran under Metal's API
   validation without a message, with 86,709 of its 86,711 frames shown in the game's window,
-  and the 222 Swift tests run with validation's errors and warnings set to fail them.
+  and the 223 Swift tests run with validation's errors and warnings set to fail them.
   Getting there took one design change:
   the first run logged 3.9 million warnings in 70 seconds, nearly all of them state set
   again on every draw, so each render pass now binds its state once (D-031).
 - **Delegation.** 210 tasks went to six local models on three Macs: 172 for code and tests,
-  26 bug hunts and 12 documentation drafts. 43% of the milestone's counted code lines and 55%
+  26 bug hunts and 12 documentation drafts. 43% of the milestone's counted code lines and 54%
   of its test lines started as a local-model draft. Every draft was reviewed, built and
   tested before it was committed.
-- **Size.** The branch changes about 20,700 lines, far past CLAUDE.md's ~3,000-line PR
+- **Size.** The branch changes about 20,800 lines, far past CLAUDE.md's ~3,000-line PR
   size, so it goes up as nine stacked PRs of 1,986 to 3,383 lines each (see "Pull requests").
 
 ## Acceptance
@@ -401,12 +401,28 @@ answered:
 
 | # | Finding | Fix |
 |---|---------|-----|
-| B1 | M1's screenshots, removed from `m1-stock-ra2`, were still in the trees of `m2-yr-skeleton` and of every M2b commit, so pushing the parts would publish them again (hard rule 1); and pass 4's N11 and STATUS.md said they were out of the repository | `m1-stock-ra2` merged into `m2-yr-skeleton` and pushed (`54a8bf0`), and this branch rebased onto that merge before any of it was pushed. Each of the 127 commits kept its message, and its tree differs from the old one only in M1's report and its screenshots folder; `build/logs/m2b-rebase-map.txt` pairs the old and new commits. The screenshots stay in the published history of `m1-stock-ra2` and `m2-yr-skeleton` (`5ec32e4`): keeping them out of `main`'s history needs squash merges of M1, M2 and M2b's parts, or a rewrite, which is Wenbo's call. N11 and STATUS.md say so |
+| B1 | M1's screenshots, removed from `m1-stock-ra2`, were still in the trees of `m2-yr-skeleton` and of every M2b commit, so pushing the parts would publish them again (hard rule 1); and pass 4's N11 and STATUS.md said they were out of the repository | `m1-stock-ra2` merged into `m2-yr-skeleton` and pushed (`54a8bf0`), and this branch rebased onto that merge before any of it was pushed. Each of the 127 commits kept its message, but for the report's (`986397d`), whose two mentions of part 8's last commit now name the new one, and its tree differs from the old one only in M1's report and its screenshots folder; `build/logs/m2b-rebase-map.txt` pairs the old and new commits. The screenshots stay in the published history of `m1-stock-ra2` and `m2-yr-skeleton` (`5ec32e4`): keeping them out of `main`'s history needs squash merges of M1, M2 and M2b's parts, or a rewrite, which is Wenbo's call. N11 and STATUS.md say so |
 | N1 | The delegation table left out 0141r, 0145r, 0150r and 0163r, so it didn't add up to the 172 tasks counted | Added to their commits' rows (`23792ec`, `1bd2b84`, `e561934`). With the five tasks that ended before any commit, the table now adds up to 172, and it says which two bug hunts it also lists |
 | N2 | `Context.swift`'s refusal of shaders without the clear quad was a reachable line no test ran, of none of the kinds the report listed | A test for it (`ab31d85`, `717ba8f`), which fails when the guard stops checking either function; 66 lines are now unreached |
 | N3 | Parts 4 to 7 had no log of a passing Swift run: their runs under validation exited 1 | Every part checked again after the rebase, with its logs in `build/logs/m2b-parts/`. Parts 4 to 7 run their Swift tests both ways, and "Verification" says where validation stops them |
 | N4 | The pytest log had no header, and the Swift count came from the coverage run, whose log didn't show the validation variables | Every final log starts with its commit, what is uncommitted outside `docs/`, and the `MTL_*` variables set. The Swift count comes from `build.sh test`, and coverage from a run of its own |
 | N5 | Part 9's line count was off, and the list of what follows `9a8fb22` left out the hidden-window pacing, the disposed context's refusals and the refused buffers' destroys | Both corrected ("Performance", "Pull requests") |
+
+**Pass 6: approved, no blocking findings.** Its five one-line corrections are made: the
+Swift test count in the Summary, the test share measured at the final commit, part 9's
+commit count, the report commit whose message now names part 8's new commit, and a word in
+part 1's PR body. Its summary:
+
+> **Independent review (code-reviewer, pass 6, on `8e1279a`): approved, no blocking
+> findings.** Six passes reviewed the full branch diff against CLAUDE.md §7a with fresh
+> context. In the last two, the reviewer traced the report's figures to their evidence: the
+> benchmark outputs, the validation replay's logs, the test and coverage logs, and the
+> delegation trailers and log. They match. The rebase that took M1's screenshots out of the
+> stack was checked pair by pair: each of the 127 commits keeps its tree apart from M1's
+> report, and no part carries game data. The last code changes, a vertex buffer of no
+> vertices and tests of the clear quad's refusal, are correct and catch their mutants. The
+> open items are those under "Known gaps": the benchmarks weren't rerun on the final code,
+> the extra graphics memory isn't broken down yet, and there is no macOS CI.
 
 ## Delegation
 
@@ -428,8 +444,8 @@ second MacBook Pro; and Gemma 4 26B and Gemma 4 E4B with 8K on the Mac mini.
   What I used of them I edited, and the share figures count no documentation.
 
 **Share.** `tools/llm/delegation_share.py 54a8bf0` measures it from `git blame` and the saved
-drafts: **43%** of the counted code lines (2,539 of 5,951) and **55%** of the test lines
-(3,890 of 7,137) started as a local-model draft. That is short of CLAUDE.md's 70%:
+drafts: **43%** of the counted code lines (2,539 of 5,951) and **54%** of the test lines
+(3,890 of 7,138) started as a local-model draft. That is short of CLAUDE.md's 70%:
 
 - the renderer's core (the context's passes and pieces, D-031's pass state, the C API's
   contract) was design work I wrote myself, and the models drafted around it;
@@ -640,7 +656,7 @@ found real defects, and each was fixed test first:
 
 ## Pull requests
 
-The branch is about 20,700 changed lines, so it goes up as nine stacked PRs. Each part was
+The branch is about 20,800 changed lines, so it goes up as nine stacked PRs. Each part was
 built and tested at its own last commit ("Verification"), and each targets the one before
 it; part 1 targets `m2-yr-skeleton` (PR #5).
 
@@ -654,7 +670,7 @@ it; part 1 targets `m2-yr-skeleton` (PR #5).
 | 6 | `m2b-6-review-fixes` | 29 | 3,162 | Review pass 1's fixes, the four-AI benchmark map (D-027), D-028 and D-029, the delegation share tool and tests of the delegation tools, the frame waits, memory growth in the benchmark, and an autorelease pool in every C API call (D-030) |
 | 7 | `m2b-7-capi-tests` | 13 | 1,986 | The C API's behavioural tests, review pass 2's fixes, and the design note brought up to date |
 | 8 | `m2b-8-pass-state` | 23 | 2,341 | Each pass's state bound once and the tests under validation (D-031), the validation tool's counts, the window's passes and their tests, and the editor benchmark: the code the benchmarks ran on |
-| 9 | `m2b-metal-renderer` | 24 | 2,003 | Review passes 3 to 5's fixes (each stage bound all it declares, the frames shown counted, a disposed context refusing every call, a vertex buffer of no vertices), tests of the paths no test reached, D-032, and this report |
+| 9 | `m2b-metal-renderer` | 26 | 2,019 | Review passes 3 to 6's fixes (each stage bound all it declares, the frames shown counted, a disposed context refusing every call, a vertex buffer of no vertices), tests of the paths no test reached, D-032, and this report |
 
 Merge them in order, after M0, M1 and M2. The repository doesn't delete a merged PR's
 branch, and GitHub retargets the next part only when that branch is deleted, so delete each
