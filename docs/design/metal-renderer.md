@@ -289,7 +289,9 @@ completion handlers advance.
 - A buffer of no vertices is made, as OpenGL makes one: the engine's voxel loader asks
   for one when no model loaded. Metal makes no empty buffer, so its base holds one
   vertex that no write or draw reaches. An index buffer must hold indices; the engine
-  never asks for an empty one.
+  never asks for an empty one. A draw through the quad pattern is refused if its quads
+  reach past the vertex buffer; another index buffer's indices aren't checked against the
+  vertices, as OpenGL doesn't check them, and the engine makes none.
 
 The batch buffer's draws are always covered by its latest piece, so they are one
 draw each. A terrain layer's draw becomes a few draws, around its freshly written
