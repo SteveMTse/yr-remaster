@@ -98,7 +98,9 @@ Mac mini restarts without its model, and the network drops for a few minutes.
   load it with default settings, and writes its answers whole or not at all. Every step
   is checkpointed in `.delegation/state/`: a job killed by a cut, or one that gave up
   on an outage longer than `--max-wait`, resumes where it stopped when the same command
-  runs again (`--fresh` starts over).
+  runs again (`--fresh` starts over). The checkpoint is found by the task's id, so give
+  every job one that stays the same: `--task-file` uses the file's name, or pass
+  `--task-id`. An inline `--task` without an id gets a new one each run, and starts over.
 - **After a cut**, check in this order: `pmset -g log | grep -E "Using (AC|Batt)"`
   (when it happened), `git status` and `git fsck` (the repo), `engine/PATCHES`
   against `engine-patches/` (the engine), `python3 tools/llm/delegate.py

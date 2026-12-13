@@ -79,7 +79,9 @@ is reached. All state is checkpointed to disk, so a killed run resumes.
    the prompt is counted first by a non-streamed `max_tokens: 1` request.
 2. **Reasoning continuation: raw completion.** The prompt is the verified rendering of the
    same chat, the reasoning-open marker, and the reasoning so far, so the model continues
-   from the token where it stopped.
+   from the token where it stopped. The rendering is verified before its first use in a run,
+   and again when a run resumes (the model may have been reloaded with another template):
+   the server must count the same prompt tokens for it as for the chat.
 3. **Answer continuation: raw completion,** ending in the reasoning, the close marker and the
    answer so far.
 4. **Answer pass: raw completion** ending in the close marker, which makes the model answer
@@ -190,7 +192,7 @@ answer.
 | Prompt over the window | HTTP 400 naming the context length | before anything was generated: refuse; later: widen the margin (a thirty-second of the window, at least 128 tokens, within the cap) and compact |
 | Silent overflow | `prompt + completion > W` in the usage | drop the overflowing tail of the segment, widen the margin, and compact before continuing |
 | Prompt undercounted | the usage's prompt count above ours | widen the margin by the difference, within the cap |
-| Compute error | HTTP 500 and other 5xx but the three below, 408 or 429, or an error event in the stream | wait 10 s, doubling; on the second in a row halve every later request's budget, and double it back (to the full budget at most) after each request that succeeds; the model's state is checked before the next request |
+| Compute error | HTTP 500 and other 5xx but the three below, 408 or 429, or an error event in the stream | wait 10 s, doubling; on the second in a row halve every later request's budget (not a compaction's: notes cut short lose the code at their end), and double it back (to the full budget at most) after each request that succeeds; the model's state is checked before the next request |
 | Linked Mac asleep, off or restarting | HTTP 502, 503 or 504 (LM Link answering for it) | poll every 60 s, up to `--max-wait` for the outage; no budget is halved: the engine didn't fail |
 | Model unloaded (crash, power cut) | `/api/v1/models` | this Mac's model, with `--allow-reload`: reload it with the config it had, after `lms load --estimate-only` shows the memory is there; a model on another Mac: wait for Wenbo to reload it, polling every 60 s up to `--max-wait` |
 | Model listed but not served | an error saying the model isn't loaded, while the model list still shows it | poll every 60 s, up to `--max-wait`: only a request shows when it is served again. Retrying at once spent 25 recoveries in 0.02 s |
@@ -235,7 +237,9 @@ reasoning `off`: it summarizes, and its own reasoning would take the room it is 
   segment and every 10 seconds while one streams, synced to the disk before it replaces the
   last one (with `F_FULLFSYNC` on macOS, where `fsync` stops at the drive's cache), so a power
   cut leaves the old checkpoint or the new one, never an empty file. The output and the raw
-  exchange are written the same way. Running the same command again resumes an
+  exchange are written the same way. The checkpoint is found by the task's id: `--task-file`
+  gives the file's name, or `--task-id` names it; an inline `--task` without an id gets a new
+  one each time, and starts over. Running the same command again resumes an
   unfinished task; `--fresh` starts over. A checkpoint resumes only the chat it came from (a
   digest of the system prompt, the prompt, the model and the effort), and a finished or
   failed run starts over.
