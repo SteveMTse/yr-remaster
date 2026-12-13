@@ -149,6 +149,20 @@ struct TextureTests {
 		#expect(texture.height == 0)
 	}
 
+	/// A float write of no texels empties the texture too, as in OpenGL, instead of leaving the
+	/// old texels in place.
+	@Test func aFloatWriteOfNoTexelsEmptiesTheTexture() throws {
+		let (texture, _) = try makeTexture()
+		let texels: [Float] = [0, 0.5, 1, 1, 1, 0.5, 0, 1]
+
+		#expect(texture.setFloatData(rgba: texels, width: 2, height: 1))
+		#expect(texture.setFloatData(rgba: texels, width: 2, height: 0))
+
+		#expect(texture.current == nil)
+		#expect(texture.width == 0)
+		#expect(texture.height == 0)
+	}
+
 	/// A copy destination has to exist before the GPU writes into it and be reused across frames at
 	/// a fixed size, or every frame allocates a new attachment-sized texture.
 	@Test func backingForCopyMakesABGRA8BackingAndReusesItWhileIdle() throws {
