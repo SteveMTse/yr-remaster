@@ -447,7 +447,8 @@ def main(argv: list[str] | None = None) -> int:
     replay = pathlib.Path(args.replay).resolve() if args.replay is not None else None
     scene = scene_argument(replay, args.editor)
     stamp = time.strftime(STAMP_FORMAT, time.gmtime())
-    output = pathlib.Path(args.output) if args.output is not None else OUTPUT / stamp
+    # The launcher runs the game from the engine's folder, where a relative support folder would land.
+    output = pathlib.Path(args.output).resolve() if args.output is not None else OUTPUT / stamp
     support = output / SUPPORT_NAME
     vsync = not args.no_vsync
     fullscreen = not args.windowed

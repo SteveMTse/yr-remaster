@@ -230,6 +230,17 @@ def test_dry_run_of_the_editor_starts_nothing(
     assert output == f"output: {output_dir}"
 
 
+def test_a_relative_output_is_made_absolute(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The launcher runs the game from the engine's folder, so a relative support folder would land there."""
+    monkeypatch.chdir(tmp_path)
+    assert rb.main(["--editor", "render-parity", "--dry-run", "--output", "out"]) == rb.EXIT_PASSED
+    default, metal, output = capsys.readouterr().out.splitlines()
+    assert all(f"Engine.SupportDir={tmp_path / 'out' / 'support'} " in line for line in (default, metal))
+    assert output == f"output: {tmp_path / 'out'}"
+
+
 def test_gpu_busy_reads_ioregs_figure() -> None:
     """The GPU's reading is the only measure of OpenGL's GPU work the report has."""
     assert (
