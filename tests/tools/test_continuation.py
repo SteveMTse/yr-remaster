@@ -547,8 +547,20 @@ def test_compute_errors_back_off_and_shrink_requests(fake: FakeLMStudio, tmp_pat
     result = runner.run()
     assert result.validated
     assert sleeps == [10, 20]
-    assert runner.state.budget_scale == 0.5
-    assert all(r.payload["max_tokens"] <= 50 for r in fake.streamed()[3:])
+    assert [e["budget_scale"] for e in events(tmp_path, "compute-wait")] == [1.0, 0.5]
+    assert fake.streamed()[3].payload["max_tokens"] <= 50
+    check_clean(fake, tmp_path)
+
+
+def test_a_shrunk_budget_is_restored_once_requests_succeed(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A passing fault must not leave every later segment at half length, and the run twice the requests."""
+    fake.faults = {2: Fault("http500"), 3: Fault("http500")}
+    runner = make_runner(fake, tmp_path, SHORT)
+    assert runner.run().validated
+    assert runner.state.budget_scale == 1.0
+    assert any(r.payload["max_tokens"] > 50 for r in fake.streamed()[4:])
     check_clean(fake, tmp_path)
 
 
@@ -596,6 +608,43 @@ def test_a_model_unloaded_mid_run_is_waited_for(fake: FakeLMStudio, tmp_path: pa
         "model-back",
     ]
     check_clean(fake, tmp_path)
+
+
+def test_a_model_listed_but_not_served_is_polled(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """The model list can't tell when such a model is back; retrying at once spent 25 recoveries in 0.02 s."""
+    fake.faults = {2: Fault("not-loaded404"), 3: Fault("not-loaded404")}
+    sleeps: list[float] = []
+    result = make_runner(fake, tmp_path, SHORT, sleep=sleeps.append).run()
+    assert result.validated
+    assert sleeps == [60, 60]
+    assert result.recoveries == 1
+    check_clean(fake, tmp_path)
+
+
+def test_a_gateway_error_waits_for_the_linked_mac(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """A Mac behind LM Link that sleeps or loses power is waited for; its 502s are no engine failure."""
+    fake.faults = {2: Fault("http502"), 3: Fault("http502")}
+    sleeps: list[float] = []
+    runner = make_runner(fake, tmp_path, SHORT, sleep=sleeps.append)
+    assert runner.run().validated
+    assert sleeps == [60, 60]
+    assert [e["failure"] for e in events(tmp_path, "recovery")] == ["gateway", "gateway"]
+    assert events(tmp_path, "compute-wait") == []
+    assert all(r.payload["max_tokens"] <= 100 for r in fake.streamed())
+    assert runner.state.budget_scale == 1.0
+    check_clean(fake, tmp_path)
+
+
+def test_a_model_outage_is_bounded_by_max_wait(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """However long the outage, polling stops at --max-wait with a diagnostic, and counts as one recovery."""
+    fake.faults = {n: Fault("http502") for n in range(2, 60)}
+    sleeps: list[float] = []
+    limits = continuation.Limits(first_token_timeout=5, max_segment=100, max_wait=180)
+    result = make_runner(fake, tmp_path, limits, sleep=sleeps.append).run()
+    assert result.failure == "unreachable"
+    assert "within 180 s (--max-wait)" in result.diagnostic
+    assert sleeps == [60, 60, 60]
+    assert result.recoveries == 1
 
 
 def test_a_model_that_stays_gone_ends_the_run(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
@@ -850,6 +899,39 @@ def test_a_checkpoint_of_another_task_is_ignored(fake: FakeLMStudio, tmp_path: p
     assert result.validated
     assert result.rounds == 1
     assert not events(tmp_path, "resume")
+
+
+def test_a_run_that_lost_its_server_resumes_when_run_again(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """An outage past --max-wait ends the run, but its reasoning is kept for when the task runs again."""
+    fake.faults = {n: Fault("http502") for n in range(3, 60)}
+    limits = continuation.Limits(first_token_timeout=5, idle_timeout=1.0, max_segment=100, max_wait=60)
+    first = make_runner(fake, tmp_path, limits).run()
+    assert first.failure == "unreachable"
+    saved = runstate.load_state(tmp_path / "state.json")
+    assert saved is not None
+    assert (saved.phase, saved.resume_phase) == ("failed", "reasoning")
+    kept = saved.reasoning
+    assert kept
+    fake.faults = {}
+    result = make_runner(fake, tmp_path, SHORT).run()
+    assert result.validated
+    assert result.reasoning.startswith(kept)
+    assert result.reasoning == fake.model.reasoning_from(1)
+    assert [(e["phase"], e["after"]) for e in events(tmp_path, "reopen")] == [("reasoning", "unreachable")]
+    assert result.recoveries == 0
+    check_clean(fake, tmp_path)
+
+
+def test_a_run_that_exhausted_its_answers_starts_again(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """Only an outage reopens a failed run: one that hit a limit would hit it again where it stopped."""
+    never = (re.compile("never in the answer"),)
+    assert make_runner(fake, tmp_path, SHORT, expect_regex=never).run().failure == "exhausted"
+    result = make_runner(fake, tmp_path, SHORT).run()
+    assert result.validated
+    assert not events(tmp_path, "resume")
+    assert not events(tmp_path, "reopen")
 
 
 def test_a_finished_run_is_not_resumed(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:

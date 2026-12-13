@@ -34,6 +34,14 @@ CHARS_PER_TOKEN = 4
 # Odd, so that the markers arrive split across events.
 CHUNK_CHARS = 7
 OVERFLOW_MESSAGE = "The number of tokens to keep from the initial prompt is greater than the context length."
+# The errors a request can be answered with instead of a reply: (status, message). A model still listed but
+# not served (not-loaded404), and LM Link's answer for a linked Mac that is asleep or off (http502).
+HTTP_FAULTS = {
+    "http500": (500, "fake engine failure"),
+    "overflow400": (400, OVERFLOW_MESSAGE),
+    "not-loaded404": (404, "No models loaded. Please load a model in the developer page."),
+    "http502": (502, "Bad Gateway"),
+}
 # How LM Studio maps a request's reasoning_effort onto a model's options.
 API_TO_OPTION = {
     "none": "off",
@@ -86,9 +94,9 @@ class Fault:
     """Something that goes wrong with one streamed request.
 
     kind: "drop" (the connection closes after `after_chars`), "stall" (no token for `stall_seconds` after
-    `after_chars`), "error-event" (the engine reports an error after `after_chars`), "http500",
-    "overflow400", "unload-after" (the model is unloaded once the reply is sent), "overcount" (usage claims a
-    full window, as from an engine that generated past it).
+    `after_chars`), "error-event" (the engine reports an error after `after_chars`), one of HTTP_FAULTS (the
+    request is answered with that error), "unload-after" (the model is unloaded once the reply is sent),
+    "overcount" (usage claims a full window, as from an engine that generated past it).
     """
 
     kind: str
@@ -402,9 +410,9 @@ class FakeLMStudio:
             self.violations.append(f"{kind}: {prompt_tokens} + {payload['max_tokens']} is past the window")
         self.streams += 1
         fault = self.faults.get(self.streams)
-        if fault is not None and fault.kind in ("http500", "overflow400"):
-            message = OVERFLOW_MESSAGE if fault.kind == "overflow400" else "fake engine failure"
-            self.send_json(h, {"error": message}, 400 if fault.kind == "overflow400" else 500)
+        if fault is not None and fault.kind in HTTP_FAULTS:
+            status, message = HTTP_FAULTS[fault.kind]
+            self.send_json(h, {"error": message}, status)
             return
         self.send_stream(
             h,

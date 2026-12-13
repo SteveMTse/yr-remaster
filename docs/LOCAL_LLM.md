@@ -91,12 +91,14 @@ Mac mini restarts without its model, and the network drops for a few minutes.
 - **Commit after every finished piece**, so a cut costs at most the piece in hand.
   Delegation drafts and specs live in git-ignored `.delegation/`, which survives
   a cut on disk but not a lost disk.
-- `delegate.py` waits for a server or a model that went away (10 s, doubling to 5
-  minutes, up to `--max-wait`, two hours by default) and then continues the reply from
-  the text it had, refuses a model that isn't loaded at the start instead of letting LM
-  Studio load it with default settings, and writes its answers whole or not at all.
-  Every step is checkpointed in `.delegation/state/`: a job killed by a cut resumes
-  where it stopped when the same command runs again (`--fresh` starts over).
+- `delegate.py` waits for a server that went away (10 s, doubling to 5 minutes) or a
+  model that did (a poll a minute, which covers a linked Mac that is asleep or off), up
+  to `--max-wait`, two hours by default, and then continues the reply from the text it
+  had. It refuses a model that isn't loaded at the start instead of letting LM Studio
+  load it with default settings, and writes its answers whole or not at all. Every step
+  is checkpointed in `.delegation/state/`: a job killed by a cut, or one that gave up
+  on an outage longer than `--max-wait`, resumes where it stopped when the same command
+  runs again (`--fresh` starts over).
 - **After a cut**, check in this order: `pmset -g log | grep -E "Using (AC|Batt)"`
   (when it happened), `git status` and `git fsck` (the repo), `engine/PATCHES`
   against `engine-patches/` (the engine), `python3 tools/llm/delegate.py

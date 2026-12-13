@@ -74,6 +74,10 @@ VISIBLE_MARKER_ENGINES = frozenset({"mlx-llm"})
 _OVERFLOW = re.compile(r"context length|tokens to keep|context window|context size|too long|exceed", re.I)
 _NOT_LOADED = re.compile(r"not loaded|no model|model not found|unknown model|no models loaded", re.I)
 _TRANSIENT_STATUS = frozenset({408, 429})
+# A linked Mac that is asleep, off or restarting: LM Link answers for it with these.
+_GATEWAY_STATUS = frozenset({502, 503, 504})
+# Failures that mean the model is unavailable for now, though the model list may still show it.
+_MODEL_OUTAGES = frozenset({"not-loaded", "gateway"})
 
 
 class RunFailed(DelegationError):
@@ -269,17 +273,12 @@ class Runner:
             "answer-pass": self._answer_pass,
             "compact": self._compact,
         }
-        resumed = None if fresh or state_path is None else load_state(state_path)
-        if (
-            resumed is not None
-            and resumed.prompt_hash == task.digest()
-            and resumed.phase not in ("done", "failed")
-        ):
-            self.state = resumed
-            self._resumed = True
-        else:
-            self.state = RunState(task_id=task_id, prompt_hash=task.digest(), model=task.model)
-            self._resumed = False
+        saved = None if fresh or state_path is None else load_state(state_path)
+        resumed = _to_resume(saved, task.digest())
+        self.state = resumed or RunState(task_id=task_id, prompt_hash=task.digest(), model=task.model)
+        self._resumed = resumed is not None
+        if resumed is not None and saved is not None and saved.phase == "failed":
+            self._log("reopen", phase=resumed.phase, after=saved.failure)
 
     # ------------------------------------------------------------------ the loop
 
@@ -298,6 +297,8 @@ class Runner:
                     self._recover(error)
                 self._save()
         except RunFailed as error:
+            if error.kind == "unreachable":
+                st.resume_phase = st.phase
             st.phase, st.failure, st.diagnostic = "failed", error.kind, str(error)
             self._log(
                 "failed",
@@ -567,6 +568,9 @@ class Runner:
         if st.empty_segments >= MAX_EMPTY_SEGMENTS:
             raise RunFailed(f"{MAX_EMPTY_SEGMENTS} requests in a row produced no text.")
         st.compute_errors = 0
+        st.model_waited = 0.0
+        # A budget halved for compute errors is restored as requests succeed again.
+        st.budget_scale = min(1.0, st.budget_scale * 2)
         if seg.looped:
             st.loops += 1
             if seg.looped == "answer" or st.loops >= MAX_REASONING_LOOPS:
@@ -861,7 +865,9 @@ class Runner:
     def _recover(self, error: DelegationError) -> None:
         st, limits = self.state, self._limits
         failure = _failure_kind(error)
-        st.recoveries += 1
+        # One model outage is one recovery, however many polls it takes: --max-wait bounds those.
+        if failure not in _MODEL_OUTAGES or st.model_waited == 0:
+            st.recoveries += 1
         self._log("recovery", failure=failure, error=str(error)[:400], count=st.recoveries)
         if st.recoveries > limits.max_recoveries:
             raise RunFailed(
@@ -881,8 +887,11 @@ class Runner:
             delay = retry_delay(st.compute_errors - 1)
             self._log("compute-wait", seconds=delay, budget_scale=st.budget_scale)
             self._sleep(delay)
-        elif failure != "not-loaded":
-            # A model that is gone needs nothing here: the next step checks the model before sending anything.
+        elif failure in _MODEL_OUTAGES:
+            # The model list can't say when a model it still shows is served again: only a request can. One
+            # gone from the list is waited for, or reloaded, by the model check before the next request.
+            self._poll_model(str(error))
+        else:
             self._wait_for_server(error)
 
     def _wait_for_server(self, error: DelegationError) -> None:
@@ -945,19 +954,23 @@ class Runner:
             model = self._find_model() if outcome.ok else None
             if model is not None:
                 return model
-        waited = 0.0
-        while waited < limits.max_wait:
-            self._log("wait-model", seconds=MODEL_POLL_SECONDS, waited=waited)
-            self._sleep(MODEL_POLL_SECONDS)
-            waited += MODEL_POLL_SECONDS
+        while True:
+            self._poll_model(f"{self._task.model} is no longer loaded.")
             model = self._find_model()
             if model is not None:
-                self._log("model-back", waited=waited)
+                self._log("model-back", waited=st.model_waited)
                 return model
-        raise RunFailed(
-            f"{self._task.model} is no longer loaded and didn't come back within {limits.max_wait:g} s.",
-            kind="unreachable",
-        )
+
+    def _poll_model(self, reason: str) -> None:
+        """Wait one poll for a model that is unavailable; --max-wait bounds the polls of one outage."""
+        st = self.state
+        if st.model_waited + MODEL_POLL_SECONDS > self._limits.max_wait:
+            raise RunFailed(
+                f"{reason} It didn't come back within {st.model_waited:g} s (--max-wait).", kind="unreachable"
+            )
+        self._log("wait-model", seconds=MODEL_POLL_SECONDS, waited=st.model_waited)
+        self._sleep(MODEL_POLL_SECONDS)
+        st.model_waited += MODEL_POLL_SECONDS
 
     def _memory_guard(self) -> None:
         """Before a request to this Mac's model, wait out critical memory pressure rather than add to it."""
@@ -1224,8 +1237,30 @@ def _reported_reasoning(usage: dict[str, Any]) -> int:
     return _int(details.get("reasoning_tokens")) if isinstance(details, dict) else 0
 
 
+def _to_resume(saved: RunState | None, digest: str) -> RunState | None:
+    """The checkpoint to take up: an unfinished run of this task, or one that lost its server or model."""
+    if saved is None or saved.prompt_hash != digest:
+        return None
+    if saved.phase == "failed" and saved.failure == "unreachable" and saved.resume_phase:
+        # The outage is over, or this run will find out: what counted it starts again.
+        return dataclasses.replace(
+            saved,
+            phase=saved.resume_phase,
+            resume_phase=None,
+            failure=None,
+            diagnostic="",
+            recoveries=0,
+            compute_errors=0,
+            model_waited=0.0,
+        )
+    return saved if saved.phase not in ("done", "failed") else None
+
+
 def _failure_kind(error: DelegationError) -> str:
-    """How to recover from `error`: overflow, not-loaded, compute, refused, stalled, cut or unreachable."""
+    """How to recover from `error`.
+
+    One of overflow, not-loaded, gateway, compute, refused, stalled, cut and unreachable.
+    """
     if isinstance(error, HttpStatusError):
         return _reported_failure(error.body, error.status)
     if isinstance(error, StreamFailed):
@@ -1237,6 +1272,8 @@ def _failure_kind(error: DelegationError) -> str:
 
 def _reported_failure(text: str, status: int | None) -> str:
     """How to recover from an error the server reported, with an HTTP status or (None) inside a stream."""
+    if status in _GATEWAY_STATUS:
+        return "gateway"
     server_side = status is None or status >= HTTP_SERVER_ERROR or status in _TRANSIENT_STATUS
     if _OVERFLOW.search(text) and (status is None or status < HTTP_SERVER_ERROR):
         return "overflow"

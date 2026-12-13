@@ -169,13 +169,16 @@ as its answer.
 
 | Failure | Detected by | Strategy |
 |---|---|---|
-| Server unreachable, stream cut mid-answer | connection errors, a stream without its last event | keep the partial text; wait for the server with growing pauses (10 s to 5 min, up to `--max-wait`, default 2 h); continue from the partial text |
+| Server unreachable, stream or reply cut mid-answer | connection errors, a stream without its last event | keep the partial text; wait for the server with growing pauses (10 s to 5 min, up to `--max-wait`, default 2 h); continue from the partial text |
 | Stalled stream | no token for `--idle-timeout` | close the stream (the slot frees itself), then as above |
 | Prompt over the window | HTTP 400 naming the context length | before anything was generated: refuse; later: widen the margin (a thirty-second of the window, at least 128 tokens, within the cap) and compact |
 | Silent overflow | `prompt + completion > W` in the usage | drop the overflowing tail of the segment, widen the margin, and compact before continuing |
 | Prompt undercounted | the usage's prompt count above ours | widen the margin by the difference, within the cap |
-| Compute error | HTTP 5xx, 408 or 429, or an error event in the stream | wait 10 s, doubling; on the second in a row halve every later request's budget; the model's state is checked before the next request |
-| Model unloaded (crash, power cut) | `/api/v1/models` | this Mac's model, with `--allow-reload`: reload it with the config it had, after `lms load --estimate-only` shows the memory is there; a model on another Mac: wait for Wenbo to reload it, up to `--max-wait` |
+| Compute error | HTTP 500 and other 5xx but the three below, 408 or 429, or an error event in the stream | wait 10 s, doubling; on the second in a row halve every later request's budget, and double it back (to the full budget at most) after each request that succeeds; the model's state is checked before the next request |
+| Linked Mac asleep, off or restarting | HTTP 502, 503 or 504 (LM Link answering for it) | poll every 60 s, up to `--max-wait` for the outage; no budget is halved: the engine didn't fail |
+| Model unloaded (crash, power cut) | `/api/v1/models` | this Mac's model, with `--allow-reload`: reload it with the config it had, after `lms load --estimate-only` shows the memory is there; a model on another Mac: wait for Wenbo to reload it, polling every 60 s up to `--max-wait` |
+| Model listed but not served | an error saying the model isn't loaded, while the model list still shows it | poll every 60 s, up to `--max-wait`: only a request shows when it is served again. Retrying at once spent 25 recoveries in 0.02 s |
+| An outage longer than `--max-wait` | any of the waits above running out | the run fails as `unreachable`, but keeps its phase in the checkpoint: the same command run again takes it up where it stopped (`reopen`), with its counters of failures cleared. A run that failed any other way starts again |
 | Window changed (reloaded with another context) | the model's config | re-plan the budgets; fail if the prompt no longer fits |
 | End-of-sequence without an answer | parse | answer pass |
 | End-of-sequence inside an open code block | the answer's fences are open when its reply ends, and it doesn't end in a line break | continue the answer from a line break added to it (`stopped-in-block`), twice per answer at most; then validation and the answer pass |
@@ -183,9 +186,10 @@ as its answer.
 | No progress | three segments in a row without text; compactions that add nothing (above) | stop with a diagnostic; answer pass |
 
 Limits are flags: `--max-rounds` (requests, default 40; the answer is forced two requests
-before), `--max-compactions` (default 12), `--max-recoveries` (default 24), `--retries` and
-`--max-wait` for waiting on the server or the model. No reload ever happens on another Mac, and no load setting is
-ever changed: a reload reuses the context length and parallel slots the model had, and leaves
+before), `--max-compactions` (default 12), `--max-recoveries` (default 24; one outage counts
+once, however many polls it takes), `--retries` and `--max-wait` for waiting on the server or
+the model. No reload ever happens on another Mac, and no load setting is ever changed: a
+reload reuses the context length and parallel slots the model had, and leaves
 memory and offload settings (such as the MLX memory allocation of 0.75 on the other Macs) as
 LM Studio has them.
 

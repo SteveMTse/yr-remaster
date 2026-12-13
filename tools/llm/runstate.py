@@ -50,6 +50,8 @@ class RunState:
     loops: int = 0
     stalled_compactions: int = 0
     compute_errors: int = 0
+    # Seconds spent polling for a model in the outage under way; --max-wait bounds them.
+    model_waited: float = 0.0
     empty_segments: int = 0
     budget_scale: float = 1.0
     margin_extra: int = 0
@@ -71,6 +73,8 @@ class RunState:
     peak_context: float = 0.0
     compaction_failures: int = 0
     failure: str | None = None
+    # The phase of a run that lost its server or model, to take it up there when the task runs again.
+    resume_phase: str | None = None
     diagnostic: str = ""
     problems: list[str] = field(default_factory=list)
 
