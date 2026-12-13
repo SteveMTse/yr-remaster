@@ -1,0 +1,10 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, nuke.lua
+	MissionData:
+		Briefing: Regression test for the nuclear missile power. Runs by itself and writes its results to lua.log.
+
+# The missile charges in ten seconds rather than minutes, so the test sees it charge and launch.
+namisl:
+	NukePower:
+		ChargeInterval: 250

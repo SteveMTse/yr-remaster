@@ -600,8 +600,8 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 
 | ID | Owner sides | Upstream | Mechanics needed | Milestone | Status |
 | --- | --- | --- | --- | --- | --- |
-| `NukeSpecial` | — | N | support power on its building (engine has one) | M3 | missing |
-| `IronCurtainSpecial` | — | N | support power on its building (engine has one) | M3 | missing |
+| `NukeSpecial` | — | N | support power on its building (engine has one) | M3 | done; test map `nuke` |
+| `IronCurtainSpecial` | — | N | support power on its building (engine has one) | M3 | done; test map `ironcurtain` |
 | `LightningStormSpecial` | — | N | weather power (upstream has a C# power) | M3 | missing |
 | `ChronoSphereSpecial` | — | N | chronoshift power, first step (engine has one) | M3 | missing |
 | `ChronoWarpSpecial` | — | N | chronoshift power, second step | M3 | missing |
