@@ -172,9 +172,10 @@ where the importer already reads the art rules.
   speeds it moves at upstream's `lcraft` speeds. Upstream has no way to switch a building
   off and no offline marker, so neither is in M3; both belong with M5's fidelity work.
 - **Battle fortress.** `bfrt` has `Cargo` for infantry and `AttackGarrisoned` with ports on
-  its hull. Each infantry type that may ride in it gets an `Armament@opentopped` with the
-  weapon the original fires from transports (its primary, or its secondary where
-  `OpenTransportWeapon` says so); it has no gun of its own in M3 (D-034). It crushes
+  its hull. Each infantry type that may ride in it gets an `Armament@opentopped`, written
+  by hand in `open-topped.yaml`, with the weapon the original fires from transports (its
+  primary, or its secondary where `OpenTransportWeapon` says so); it has no gun of its own
+  in M3 (D-034). It crushes
   vehicles through a locomotor of its own (`omnicrusher`) that crushes the class
   `omnicrushable`, which every vehicle has and which the rules import takes from the
   vehicles the original makes resistant (`OmniCrushResistant`).
