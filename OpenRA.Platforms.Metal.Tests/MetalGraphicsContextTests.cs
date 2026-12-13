@@ -106,17 +106,39 @@ namespace OpenRA.Platforms.Metal.Tests
 		{
 			context.CreateShader(new CombinedShaderBindings()).Bind();
 			context.CreateVertexBuffer<Vertex>(4).Bind();
+			context.CreateIndexBuffer(new uint[] { 0, 1, 2 }).Bind();
 
 			AssertRefusedOffThread(() => context.CreateVertexBuffer<Vertex>(4));
+			AssertRefusedOffThread(() => context.CreateVertices<Vertex>(4));
 			AssertRefusedOffThread(() => context.CreateIndexBuffer(new uint[] { 0, 1, 2 }));
 			AssertRefusedOffThread(() => context.CreateTexture());
 			AssertRefusedOffThread(() => context.CreateFrameBuffer(new Size(4, 4)));
+			AssertRefusedOffThread(() => context.CreateFrameBuffer(new Size(4, 4), Color.Black));
 			AssertRefusedOffThread(() => context.CreateShader(new CombinedShaderBindings()));
-			AssertRefusedOffThread(() => context.Clear());
-			AssertRefusedOffThread(() => context.EnableDepthBuffer());
+			AssertRefusedOffThread(() => context.EnableScissor(0, 0, 2, 2));
+			AssertRefusedOffThread(context.DisableScissor);
+			AssertRefusedOffThread(context.Clear);
+			AssertRefusedOffThread(context.EnableDepthBuffer);
+			AssertRefusedOffThread(context.DisableDepthBuffer);
+			AssertRefusedOffThread(context.ClearDepthBuffer);
 			AssertRefusedOffThread(() => context.SetBlendMode(BlendMode.Alpha));
-			AssertRefusedOffThread(() => context.Present());
+			AssertRefusedOffThread(() => context.SetVSyncEnabled(true));
 			AssertRefusedOffThread(() => context.DrawPrimitives(PrimitiveType.TriangleList, 0, 3));
+			AssertRefusedOffThread(() => context.DrawElements(3, 0));
+			AssertRefusedOffThread(context.Present);
+			AssertRefusedOffThread(context.Dispose);
+		}
+
+		[Test]
+		public void EveryFrameBufferCallFromAnotherThreadThrows()
+		{
+			var frameBuffer = context.CreateFrameBuffer(new Size(4, 4));
+
+			AssertRefusedOffThread(frameBuffer.Bind);
+			AssertRefusedOffThread(frameBuffer.Unbind);
+			AssertRefusedOffThread(() => frameBuffer.EnableScissor(new Rectangle(0, 0, 2, 2)));
+			AssertRefusedOffThread(frameBuffer.DisableScissor);
+			AssertRefusedOffThread(() => _ = frameBuffer.Texture);
 		}
 	}
 }

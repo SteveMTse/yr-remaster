@@ -23,7 +23,6 @@ namespace OpenRA.Platforms.Metal
 		public MetalIndexBuffer(MetalGraphicsContext context, uint[] indices)
 		{
 			this.context = context;
-			context.VerifyThreadAffinity();
 			handle = NativeMethods.IndexBufferCreate(context.Handle, indices, indices.Length);
 			if (handle == IntPtr.Zero)
 				throw context.Failure($"Metal could not create an index buffer of {indices.Length} indices");

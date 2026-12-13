@@ -102,36 +102,20 @@ namespace OpenRA.Platforms.Metal
 			return new InvalidOperationException(last == null ? what : $"{what}: {last}");
 		}
 
-		public void BindVertices(IntPtr buffer)
-		{
-			VerifyThreadAffinity();
-			boundVertices = buffer;
-		}
-
-		public void BindIndices(IntPtr buffer)
-		{
-			VerifyThreadAffinity();
-			boundIndices = buffer;
-		}
-
-		public void BindShader(MetalShader shader)
-		{
-			VerifyThreadAffinity();
-			boundShader = shader;
-		}
+		// What the next draw reads. Only the wrappers call these: from a Bind, which has checked the thread, or from a
+		// release, which runs on it.
+		public void BindVertices(IntPtr buffer) => boundVertices = buffer;
+		public void BindIndices(IntPtr buffer) => boundIndices = buffer;
+		public void BindShader(MetalShader shader) => boundShader = shader;
 
 		public void ForgetVertices(IntPtr buffer)
 		{
-			VerifyThreadAffinity();
-
 			if (boundVertices == buffer)
 				boundVertices = IntPtr.Zero;
 		}
 
 		public void ForgetIndices(IntPtr buffer)
 		{
-			VerifyThreadAffinity();
-
 			if (boundIndices == buffer)
 				boundIndices = IntPtr.Zero;
 		}

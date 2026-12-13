@@ -28,7 +28,6 @@ namespace OpenRA.Platforms.Metal
 		{
 			this.context = context;
 			capacity = size;
-			context.VerifyThreadAffinity();
 			handle = NativeMethods.VertexBufferCreate(context.Handle, VertexSize, size);
 			if (handle == IntPtr.Zero)
 				throw context.Failure($"Metal could not create a vertex buffer of {size} vertices");
