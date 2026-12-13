@@ -490,6 +490,52 @@ vehicle.
 Consequences: M5's fidelity pass compares the fortress with the original game and adds
 its own weapon if the original fires it; until then an empty fortress only crushes.
 
+## D-035 — The siege chopper is one actor that lands when deployed (2026-12-13, M3)
+Context: the original's siege chopper fights from the air and, deployed, lands and shells
+the ground through a turret. Its rules make it a simple deployer that borrows a second
+type's art and weapon while deployed, so it stays one unit throughout. The design note
+had planned two OpenRA actors that `Transforms` into each other.
+Decision: `schp` is one actor. Its deploy (`GrantConditionOnDeploy`, allowed only over
+ground it could land on) grants `deployed`, which pauses its `Aircraft`, so the engine
+lands it (D-036), and swaps its armament, attack and model for the landed ones; deployed
+again, it takes off. A test map orders the deploy as a player does, through a script
+call of ours (`OrderDeploy`), since the engine's scripting can only deploy an actor that
+transforms.
+Rejected: `Transforms` between a flying and a landed type, which replaces the actor at
+every deploy, so a script's or trigger's hold on the chopper ends there, and leaves two
+types to keep alike in the rules and the import for a landed form the original has only
+as art and a weapon.
+Consequences: its two attack traits need engine patch 0005 (D-037). The engine answers an
+attack order with the voice of the actor's first attack trait, so the landed attack
+lines the original gives it are left out. A chopper deployed over a cell it can't land
+on, such as one a tank stands on, holds its place in the air until it is undeployed.
+
+## D-036 — A paused aircraft lands straight below itself (engine patch 0004) (2026-12-13, M3)
+Context: the siege chopper lands by pausing its `Aircraft` (D-035). A paused aircraft can
+neither move nor turn, and `Aircraft` then lands it once if it can land where it is, but
+it aimed that landing at the center of the aircraft's cell, which a paused helicopter
+can reach only by flying there: one that wasn't exactly over a center stayed in the air
+with its landing stuck. Upstream's Tiberian Sun Orcas, which pause under EMP, share it.
+Decision: engine patch 0004 lands a paused aircraft on the spot below it, in the same
+cell, through the `Land` activity's position target.
+Rejected: a subclass of `Aircraft`, which can't reach the landing state it would have to
+set (`ForceLanding` has a private setter and `airborne` is private) and would still run
+the engine's own branch; a trait of ours that queues its own landing, which would race
+that branch, since both act on the same tick.
+Consequences: the patch is small and upstream-able as is; the chopper's test map covers it.
+
+## D-037 — A follow attack's activity uses the trait that queued it (engine patch 0005) (2026-12-13, M3)
+Context: the siege chopper attacks as an aircraft in flight and through a turret once
+landed, so it has two attack traits that follow their target, one enabled at a time.
+`AttackFollow`'s activity looked the actor's `AttackFollow` up by type, which throws when
+an actor has two: the landed chopper crashed the game as soon as it chose a target.
+Decision: engine patch 0005 hands the activity the trait that queued it.
+Rejected: one attack trait for both forms, when only `AttackAircraft` flies an aircraft
+at its target and only `AttackTurreted` aims a turret, and both are follow attacks; a
+landed attack that isn't a follow attack, such as `AttackFrontal`, which can't turn a
+turret.
+Consequences: the patch is small and upstream-able as is; the chopper's test map covers it.
+
 ## D-041 — A new building's sprite offset comes from its imported foundation (2026-12-13, M3)
 Context: a building's sprites are drawn with an offset that places the original's image
 over its foundation. Upstream types one in each building's sequences, and its buildings

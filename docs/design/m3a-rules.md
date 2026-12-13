@@ -183,10 +183,12 @@ where the importer already reads the art rules.
   It fires through upstream's ports for its civilian garrison until M5 reads the
   original's, and as upstream's garrisons do, its occupants die with it; M5 checks that
   against the original. Its test map orders soldiers in as a player does (D-033).
-- **Siege chopper.** `schp` (flying, `BlackHawkCannon`) and `schd` (landed, the 160 mm
-  cannon) `Transforms` into each other; the engine lands an aircraft before it transforms,
-  and the transform keeps health and veterancy. Its flight speed is set by hand, as
-  upstream's rocketeer's is, until M5 calibrates `JumpjetSpeed`.
+- **Siege chopper.** `schp` is one actor, as the original's simple deployer is (D-035):
+  it fights from the air with `BlackHawkCannon`, and its deploy pauses its flight, which
+  lands it, and swaps in the landed model and a turret firing the 160 mm cannon. Engine
+  patches land a paused aircraft where it is (D-036) and let an actor have two following
+  attacks (D-037). Its flight speed is the Night Hawk's until M5 calibrates
+  `JumpjetSpeed`, as upstream sets its rocketeer's by hand.
 - **Spy plane.** `naradr` gets an `AirstrikePower` that flies `spyp` over the target with a
   camera, as the RA mod's spy plane does.
 
