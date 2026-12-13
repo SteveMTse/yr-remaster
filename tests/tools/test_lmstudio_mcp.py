@@ -46,8 +46,11 @@ def test_delegate_task_passes_empty_fields_on_as_none(monkeypatch: pytest.Monkey
                 "out_path": None,
                 "task_id": None,
                 "temperature": 0.2,
-                "max_tokens": 8192,
                 "extract": True,
+                "reasoning_effort": "max",
+                "expect_code_blocks": 0,
+                "expect_regex": [],
+                "fresh": False,
             },
         )
     ]

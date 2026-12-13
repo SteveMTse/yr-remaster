@@ -66,18 +66,16 @@ and `--model`. What is loaded where changes with every power cut and with Wenbo'
 choices, so check it before planning parallel work.
 
 Use the `.local` names, which survive the router handing out new addresses. Every task
-runs at the highest effort with no limit short of the window, as Wenbo asked:
-`--reasoning-effort high --timeout 3600`, and `--max-tokens` set to the room the prompt
-leaves in the loaded window (the window less delegate.py's prompt estimate: about 6,500
-on an 8K slot, 127,000 on a 131K one). Don't pass `-1`: LM Studio's MLX backend doesn't
-stop a reply at the window, and one that ran on for 19 minutes past Gemma's 8K crashed
-the Mac mini's GPU. An 8K model's reasoning shares its 8192 tokens with the prompt and
-the answer, so give the 8K slots only a short spec and one small file or function; if an
-answer is cut off, split the task or move it to a 131K slot, never turn the reasoning
-down. In M2b, at that effort, the 8K slots finished Python tasks of a few functions but
-spent the whole window reasoning on C# and Markdown tasks of the same size (0091, 0095,
-0096, 0098), and the Mac mini's Gemma finished only tasks of one function (0093, 0097a,
-0101): give those to the 131K slot. Keep this MacBook's models idle while the game is
+runs at the model's highest reasoning option with no limit on how long it reasons, as
+Wenbo asked; that is `delegate.py`'s default, so pass neither `--reasoning-effort` nor
+`--max-tokens` (D-064, `docs/design/llm-continuation.md`). A reply that fills its window
+is continued: from the exact token while there is room, from notes the model condenses
+its reasoning into when there isn't. So an 8K slot can take a task whose reasoning needs
+several times its window, at the cost of more requests; still give it a short spec, since
+the prompt and the notes share the 8192 tokens with every request. The tool sizes every
+request from the exact prompt count and the loaded window, because LM Studio's MLX
+backend doesn't stop a reply at the window: one that ran on for 19 minutes past Gemma's
+8K crashed the Mac mini's GPU. Keep this MacBook's models idle while the game is
 measured: their work shares its GPU. Because of the link that means every model `lms ps`
 shows as `Local`, whichever server a task is sent to: on 12 December a task sent to
 MacBook Pro (2), whose own 131K model hadn't come back from a power cut, ran here for
@@ -93,10 +91,12 @@ Mac mini restarts without its model, and the network drops for a few minutes.
 - **Commit after every finished piece**, so a cut costs at most the piece in hand.
   Delegation drafts and specs live in git-ignored `.delegation/`, which survives
   a cut on disk but not a lost disk.
-- `delegate.py` retries a server it can't reach (10 s, then doubling to 5 minutes,
-  `--retries`), refuses a model that isn't loaded instead of letting LM Studio load
-  it with default settings, and writes its answers whole or not at all. A job whose
-  log ends without the JSON summary was interrupted: run the same command again.
+- `delegate.py` waits for a server or a model that went away (10 s, doubling to 5
+  minutes, up to `--max-wait`, two hours by default) and then continues the reply from
+  the text it had, refuses a model that isn't loaded at the start instead of letting LM
+  Studio load it with default settings, and writes its answers whole or not at all.
+  Every step is checkpointed in `.delegation/state/`: a job killed by a cut resumes
+  where it stopped when the same command runs again (`--fresh` starts over).
 - **After a cut**, check in this order: `pmset -g log | grep -E "Using (AC|Batt)"`
   (when it happened), `git status` and `git fsck` (the repo), `engine/PATCHES`
   against `engine-patches/` (the engine), `python3 tools/llm/delegate.py
@@ -116,12 +116,18 @@ Mac mini restarts without its model, and the network drops for a few minutes.
 python3 tools/llm/delegate.py \
   --task-file .delegation/tasks/0042-gattling-spinup.md \
   --context OpenRA.Mods.YR/Traits/SpinUpWeapon.cs docs/design/gattling.md \
-  --out .delegation/out/0042-gattling-spinup.cs \
-  --reasoning-effort high --max-tokens 120000 --timeout 3600
+  --out .delegation/out/0042-gattling-spinup.cs --expect-code-blocks 1
 ```
 
-The answer goes to `.delegation/out/`, the full prompt and response to
-`.delegation/raw/`, and a log line to `.delegation/log.jsonl` (all git-ignored).
+The answer goes to `.delegation/out/` only once it is complete and valid: it ended with
+the model's end of sequence, isn't empty, closes its code blocks, doesn't loop, and
+matches `--expect-code-blocks` and `--expect-regex` when given. The full exchange
+(prompt, all the reasoning, the notes, the answer, and the diagnostic of a run that
+failed) goes to `.delegation/raw/`, every step to `.delegation/events/<task>.jsonl`,
+and a summary line to `.delegation/log.jsonl` (all git-ignored). Exit codes: 0 a valid
+answer, 2 refused or unreachable, 3 no valid answer within the limits (`--max-rounds`,
+`--answer-attempts`, ...). `--allow-reload` lets the tool reload this MacBook's model,
+as it was loaded, after a crash; it never touches the other Macs' models.
 The tool refuses to send game-data files or secrets as context. The model must
 never see original game text or data: give it type IDs, field names and the numbers
 from your spec.
@@ -240,6 +246,21 @@ from a local model than whole directories.
     facts over the old note, a mistake in the facts included, and named the conflict after
     its answer because the spec asked for doubts. **Spec rule:** ask for a list of anything
     it doubted after the code block, and read it.
+- **Control tokens** (13 December, task 0495 and its retry, tests of the prompt
+  formats): a task that quotes a model's own control tokens (`<|im_end|>`, `<turn|>`,
+  `</think>`) can't be done by that model. LM Studio parses them as tokens even inside
+  a chat message, so the model reads a marker where the spec meant text, and writing
+  one may end its turn: Gemma looped on newlines at the first Gemma marker its tests
+  needed, three answer passes in a row, and the 131K Qwen misread
+  `feed("ans<|im_end|>junk")` as `feed("ans<junk")`. `delegate.py` now warns about such
+  a prompt. **Spec rule:** describe the tokens ("the module's `end_of_turn` constant")
+  instead of quoting them, or write that code yourself.
+- **Over-long answers on the 8K slots** (13 December, tasks 0494, 0496 and 0498, test files
+  for the delegation tools on MacBook Pro 2): specs of 10 to 26 cases came back with 44 to 73
+  tests, the last of them repeating whole tests written earlier, until the answers alone
+  filled the 8K window and the runs ended without an answer. Continuation can't help an
+  answer longer than the window. **Spec rule:** "one test per bullet, and no others"; give
+  an 8K slot at most a dozen cases, and split anything larger.
 - Record new patterns here when you see them, so future specs get better.
 
 ## Reporting
