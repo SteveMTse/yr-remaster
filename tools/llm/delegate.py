@@ -64,7 +64,7 @@ from typing import Any
 
 import answers
 from continuation import Limits, Runner, RunResult, Task
-from lmstudio import DelegationError, ModelState, Server
+from lmstudio import DelegationError, Server
 from runstate import EventLog, write_atomically
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -114,7 +114,6 @@ __all__ = [
     "extract_code",
     "list_models",
     "main",
-    "model_states",
     "strip_thinking",
 ]
 
@@ -125,11 +124,6 @@ __all__ = [
 def list_models() -> list[str]:
     """Return the model ids LM Studio can serve."""
     return Server().list_models()
-
-
-def model_states() -> list[ModelState] | None:
-    """Return every model the server knows about; None when it has no /api/v0/models API."""
-    return Server().model_states()
 
 
 def _describe_models(server: Server) -> list[str]:

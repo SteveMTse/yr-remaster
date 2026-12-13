@@ -180,8 +180,6 @@ def test_parse_loaded_models_maps_every_instance() -> None:
     assert first.reasoning_default == "low"
     assert second.reasoning_options == ("off", "high")
     assert second.reasoning_default == "low"
-    assert first.config["context_length"] == 8192
-    assert second.config == {"context_length": 4096}
 
 
 def test_parse_loaded_models_skips_incomplete_entries() -> None:

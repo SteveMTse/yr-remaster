@@ -13,7 +13,7 @@ import os
 import socket
 import urllib.parse
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 DEFAULT_BASE_URL = "http://localhost:1234"
@@ -85,7 +85,6 @@ class LoadedModel:
     architecture: str
     reasoning_options: tuple[str, ...]
     reasoning_default: str | None
-    config: dict[str, Any] = field(default_factory=dict)
 
 
 def _optional_int(value: Any) -> int | None:
@@ -125,7 +124,6 @@ def parse_loaded_models(data: dict[str, Any]) -> list[LoadedModel]:
                     architecture=str(model.get("architecture") or ""),
                     reasoning_options=options,
                     reasoning_default=str(default) if isinstance(default, str) else None,
-                    config=dict(config),
                 )
             )
     return loaded

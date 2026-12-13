@@ -118,7 +118,6 @@ class ReplySplitter:
         self._held = ""
         self._ended = False
         self.in_answer = in_answer
-        self.closed_here = False
 
     def feed(self, text: str) -> tuple[str, str]:
         """(reasoning, answer) that `text` adds, as far as can be told yet."""
@@ -136,7 +135,6 @@ class ReplySplitter:
             return text[:stop], ""
         if index >= 0:
             self.in_answer = True
-            self.closed_here = True
             return text[:index], self._answer_part(text[index + len(close) :], final=False)
         keep = max(_partial_suffix(text, close), _partial_suffix(text, end))
         self._held = text[len(text) - keep :] if keep else ""

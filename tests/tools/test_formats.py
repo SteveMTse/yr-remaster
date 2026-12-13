@@ -149,7 +149,6 @@ def test_the_close_marker_splits_reasoning_from_answer() -> None:
     splitter = ReplySplitter(QWEN4, in_answer=False)
     assert splitter.feed("abc</think>def") == ("abc", "def")
     assert splitter.in_answer
-    assert splitter.closed_here
 
 
 def test_a_marker_split_across_pieces_is_held_back() -> None:
@@ -196,10 +195,9 @@ def test_flush_returns_held_answer() -> None:
 
 
 def test_a_splitter_started_in_the_answer() -> None:
-    """A resumed answer is answer from its first character, and no close marker was seen in it."""
+    """A resumed answer is answer from its first character."""
     splitter = ReplySplitter(QWEN4, in_answer=True)
     assert splitter.feed("x") == ("", "x")
-    assert not splitter.closed_here
 
 
 def test_an_end_of_turn_in_the_reasoning_ends_the_reply() -> None:
