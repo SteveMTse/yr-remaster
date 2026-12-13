@@ -138,4 +138,21 @@ func aHiddenGameIsPacedByTheScreensRateOrSixtyHertz(reported: Int?, paced: Int) 
 	#expect(released == nil)
 	#expect(!presenter.isVisible)
 }
+
+/// A hidden game whose window is gone has no screen to pace it, so it must still wait out a sixtieth of a second.
+@MainActor @Test func aPresenterWhoseViewIsGonePacesHiddenFramesAtSixtyHertz() throws {
+	weak var released: NSView?
+	let presenter = try autoreleasepool {
+		let made = try makePresenter()
+		released = made.view
+		return made.presenter
+	}
+
+	#expect(released == nil)
+	presenter.endFrame(visible: false)
+
+	let start = ContinuousClock.now
+	presenter.endFrame(visible: false)
+	#expect(ContinuousClock.now - start >= .milliseconds(10))
+}
 #endif

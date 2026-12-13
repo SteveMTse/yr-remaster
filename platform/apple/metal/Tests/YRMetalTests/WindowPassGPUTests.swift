@@ -161,4 +161,35 @@ struct WindowPassGPUTests {
 		#expect(statistics.shown_frames == 1)
 		#expect(rig.context.nextMessage() == nil)
 	}
+
+	/// Draws into the window, then into a framebuffer, then into the window again, clearing the window's depth before
+	/// that second pass when asked to; returns the first report.
+	private static func firstReportOfASplitWindowPass(clearingDepth: Bool) throws -> String? {
+		let rig = try GPURig(window: (width: 4, height: 4))
+		let quad = GPURig.quad(left: -1, bottom: -1, right: 1, top: 1, color: SIMD4(0, 0, 1, 1))
+		try rig.fill(quad)
+		_ = try rig.framebuffer(width: 2, height: 2)
+		try rig.fill(quad)
+		rig.context.bindWindow()
+		if clearingDepth {
+			rig.context.clear(color: false, depth: true)
+		}
+
+		try rig.fill(quad)
+		let report = rig.context.nextMessage()
+		rig.context.present()
+		try rig.waitForGPU()
+		return report
+	}
+
+	/// A window pass split by a framebuffer pass can't keep the window's depth, so the engine is told it was lost.
+	@Test func aWindowPassAfterAFramebufferPassReportsTheDepthItLost() throws {
+		let report = try Self.firstReportOfASplitWindowPass(clearingDepth: false)
+		#expect(report == "the window's depth can't outlive a split pass; it was cleared")
+	}
+
+	/// A depth clear before the window's second pass asks for the depth Metal gives it, so nothing is lost.
+	@Test func aDepthClearBeforeTheWindowsSecondPassReportsNothing() throws {
+		#expect(try Self.firstReportOfASplitWindowPass(clearingDepth: true) == nil)
+	}
 }
