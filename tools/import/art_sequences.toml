@@ -1,5 +1,5 @@
 # Milliseconds a frame for each animation: the art rules don't say. These are upstream's, from the
-# infantry templates of mods/ra2/sequences.
+# infantry sequences of mods/ra2/sequences.
 [ticks]
 run = 120
 prone-run = 100

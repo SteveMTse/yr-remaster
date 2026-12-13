@@ -1362,24 +1362,31 @@ def test_main_names_actors_from_the_string_tables_messages(
     assert "kept hand-written: [TTANK] UIName: the string table has no message csf-name-tgone" in out
 
 
-@pytest.mark.parametrize(("data", "named"), [(None, "none.csf"), (b"not a table", "bad.csf")])
+@pytest.mark.parametrize(
+    ("data", "named", "expected"),
+    [
+        (None, "none.csf", "none.csf"),
+        (b"not a table", "bad.csf", "expected tag b' FSC' at byte 0, found b'not '"),
+    ],
+)
 def test_main_reports_a_string_table_it_cannot_read(
-    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str], data: bytes | None, named: str
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str], data: bytes | None, named: str, expected: str
 ) -> None:
     rules = tmp_path / "rulesmd.ini"
     rules.write_bytes(RULES.encode("cp1252"))
     csf = tmp_path / named
     if data is not None:
         csf.write_bytes(data)
+    index = tmp_path / "index.json"
+    index.write_text(NAMED_INDEX, encoding="utf-8")
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(csf),
-            "--index", str(tmp_path / "none.json"),
+            "--index", str(index),
             "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
         ]
     )  # fmt: skip
     assert code == 1
     err = capsys.readouterr().err
     assert err.startswith("rules_from_ini: ")
-    if data is None:
-        assert named in err
+    assert expected in err

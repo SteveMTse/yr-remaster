@@ -19,7 +19,7 @@ table. A label the table lacks would leave a name the mod's strings don't have, 
 engine's `CheckFluentReferences` lint reports in `make test`.
 
 The original shows no descriptions, so `Buildable.Description` stays as upstream wrote
-it, and new actors get one in our own words in `mods/yr/fluent/mod.ftl`.
+it, and new actors get one in our own words in `mods/yr/fluent/rules.ftl`.
 
 ### Support powers' charge times
 

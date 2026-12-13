@@ -51,8 +51,8 @@ GoalOffsets = { CVec.New(-10, 0), CVec.New(0, -10), CVec.New(10, 0) }
 -- original's, so only the pause keeps the tank from shooting it.
 TargetOffset = CVec.New(3, 0)
 
--- Where the medium tank and Yuri stand from the robot tank in the control case: both well inside his weapon's
--- seven cells, on open ground away from the base.
+-- Where the medium tank and Yuri stand from the robot tank in the control case: both well inside
+-- his weapon's range, on open ground away from the base.
 ControlOffset = CVec.New(0, 2)
 YuriOffset = CVec.New(3, 2)
 
