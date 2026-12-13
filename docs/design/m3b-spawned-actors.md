@@ -162,16 +162,21 @@ to hide.
 ### The planes attack until empty, then leave
 
 Each plane gets `FlyAttack` with the attack-move source, as a forced attack, then
-`FlyOffMap` to the point where it entered, which flies it there and on past the map's edge, then `RemoveSelf`.
-Without that target, `FlyOffMap` flies the plane straight on from wherever its attack
-left it facing, which could take it across the whole map. The engine ends a `FlyAttack`
-on empty ammunition only for an aircraft that can rearm, so the plane has an `AmmoPool`
-and a `Rearmable` that names no building. With the attack-move source, its empty
-`FlyAttack` ends instead of looking for a base. Without the `Rearmable`, a strafing plane
-would circle its target forever. The attack is forced because the designator fired only
-at what its owner may attack, a forced shot included: a plane held to its own rules could
-never fire at a building that isn't an enemy's, and would circle that forever too. The
-planes refuse orders and can't be selected.
+`FlyOffMap` to the point where it entered, which flies it there and on past the map's
+edge, then `RemoveSelf`. Without that target, `FlyOffMap` flies the plane straight on from
+wherever its attack left it facing, which could take it across the whole map. The engine
+ends a `FlyAttack` on empty ammunition only for an aircraft that can rearm, so the plane
+has an `AmmoPool` and a `Rearmable` that names no building. With the attack-move source,
+its empty `FlyAttack` ends instead of looking for a base. Without the `Rearmable`, a
+strafing plane would circle its target forever. The attack is forced because the
+designator fired only at what its owner may attack, a forced shot included: a plane held
+to its own rules could never fire at a building that isn't an enemy's, and would circle
+that forever too. A forced attack goes on whoever the target comes to belong to, though,
+so `AirstrikeAttack`, an activity of ours, runs the `FlyAttack` and ends it once the
+target leaves the relationships the mark was made under: those the designator attacks
+without force, when the mark was one of them, or else those a forced attack may hit. An
+enemy's building that the caller's side captures before the team arrives is spared, and
+the planes fly off with their missiles. The planes refuse orders and can't be selected.
 
 ## Edge cases
 
@@ -191,6 +196,7 @@ planes refuse orders and can't be selected.
 | Boris forced to mark a building that isn't an enemy's | the team strikes it and leaves | test map |
 | Plane shot down | the rest of the team goes on | test map |
 | Target building destroyed before the strike | the planes leave with the missiles they have | test map |
+| Target building captured by the caller's side before the strike | the planes spare it and leave with their missiles | test map |
 
 ## Importer
 
@@ -221,12 +227,14 @@ The frames convert to ticks with the existing conversions. No number is written 
   WVec EntryOffset(...); }`
 - `class AirstrikeOnAttackInfo : ConditionalTraitInfo` (designator armaments, team, plane,
   recharge); `class AirstrikeOnAttack : ConditionalTrait, INotifyAttack, ITick`.
+- `class AirstrikeAttack : Activity` (constructor: the target and the relationships that
+  hold the strike; `HeldRelationships(...)` works them out from the mark).
 
 ## Tests
 
 - **NUnit**: `BallisticArc`, held equal to the engine's arc where that doesn't overflow and
-  checked past it, and `StrikeTeam`'s placement. The flight, the launches and the recharge
-  run in the world, so the test maps check them.
+  checked past it, `StrikeTeam`'s placement, and the relationships that hold a strike. The
+  flight, the launches and the recharge run in the world, so the test maps check them.
 - **Test maps**: `v3`, `dreadnought` and `boris`, one case per row of "Edge cases" that
   applies, each checked against a break of what it tests. The dreadnought's map is
   upstream's blank map with a rectangle of open water that `tools/testmaps/flood_map.py`

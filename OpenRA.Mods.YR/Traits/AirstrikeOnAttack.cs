@@ -14,6 +14,7 @@ using System.Linq;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.YR.Activities;
 using OpenRA.Primitives;
 using OpenRA.Traits;
 
@@ -114,7 +115,9 @@ namespace OpenRA.Mods.YR.Traits
 			foreach (var airstrike in airstrikes)
 				airstrike.rechargeTicks = Info.RechargeTicks;
 
-			SendTeam(self, target);
+			var owner = AirstrikeAttack.Owner(target);
+			var atMark = owner != null ? self.Owner.RelationshipWith(owner) : PlayerRelationship.None;
+			SendTeam(self, target, AirstrikeAttack.HeldRelationships(atMark, a.Info));
 		}
 
 		void ITick.Tick(Actor self)
@@ -124,7 +127,7 @@ namespace OpenRA.Mods.YR.Traits
 		}
 
 		// The engine's AirstrikePower.SendAirstrike places its planes the same way; StrikeTeam holds that arithmetic.
-		void SendTeam(Actor self, in Target target)
+		void SendTeam(Actor self, in Target target, PlayerRelationship heldRelationships)
 		{
 			var world = self.World;
 			var facing = new WAngle(1024 * world.SharedRandom.Next(Info.QuantizedFacings) / Info.QuantizedFacings);
@@ -149,10 +152,7 @@ namespace OpenRA.Mods.YR.Traits
 				});
 			}
 
-			// Each plane leaves by its own way in, so the team keeps its formation as it flies back off the map. The
-			// designator fired only at what its owner may attack, a forced shot included, so the planes attack what it
-			// marked as a forced attack would: held to their own rules, they could never fire at a building that isn't an
-			// enemy's, and would circle it without end.
+			// Each plane leaves by its own way in, so the team keeps its formation as it flies back off the map.
 			var strikeTarget = target;
 			world.AddFrameEndTask(w =>
 			{
@@ -160,7 +160,7 @@ namespace OpenRA.Mods.YR.Traits
 				{
 					var plane = planes[i];
 					w.Add(plane);
-					plane.QueueActivity(new FlyAttack(plane, AttackSource.AttackMove, strikeTarget, true, null));
+					plane.QueueActivity(new AirstrikeAttack(strikeTarget, heldRelationships));
 					plane.QueueActivity(new FlyOffMap(plane, Target.FromPos(entries[i])));
 					plane.QueueActivity(new RemoveSelf());
 				}

@@ -4,8 +4,9 @@
    building, fire their missiles at it until they have none left, then fly off the map and are gone. The team belongs
    to Boris's owner and keeps that owner whatever happens to him afterwards; he can call one team and must wait out a
    recharge before the next, one and the same for every rank he holds; a plane shot down does not stop the others,
-   planes whose target is destroyed leave with the missiles they still hold, and a mark forced on a building that
-   isn't an enemy's brings a strike just the same. An elite Boris calls the team of an elite strike, which this map
+   planes whose target is destroyed leave with the missiles they still hold, so do planes whose target, an enemy's
+   when it was marked, is captured by their own side before they strike, and a mark forced on a building that isn't an
+   enemy's brings a strike just the same. An elite Boris calls the team of an elite strike, which this map
    makes bigger so the two can be told apart.
 
    It plays itself. Run
@@ -25,14 +26,17 @@
      plane-shot-down       one of the planes shot down as they enter: the others still strike the building;
      target-destroyed      the power plant destroyed as the team enters, before any plane can have fired at it: the
                            planes leave the map with their missiles;
+     target-captured       Boris marks an enemy's power plant without force, and it is handed to Tester as the team
+                           enters, as an engineer's capture would hand it over: the planes spare it and leave;
      forced-neutral        Boris forced to mark a Neutral building: the team strikes it and leaves as any forced
                            attack would;
      promoted-recharge     Boris made elite once his rookie team has entered: no elite team comes before the recharge
                            he started on as a rookie has run out;
      elite-team            an elite Boris: his team has five planes.
    No case inherits another's recharge, and every case after the recharge watch starts only once the sky is clear
-   again, so Planes() never mixes two teams. The camera looks at the first case's power plant, so a run can also be
-   watched.
+   again, so Planes() never mixes two teams. Each case's Boris is stopped, killed or left without a target once his
+   team is in: a forced order left standing brings a new team each time his recharge runs out, in a later case. The
+   camera looks at the first case's power plant, so a run can also be watched.
 ]]
 
 Tester = Player.GetPlayer("Tester")
@@ -40,8 +44,9 @@ Enemy = Player.GetPlayer("Enemy")
 Neutral = Player.GetPlayer("Neutral")
 
 -- Where each case places its Boris and what he marks: eight cells apart along a row of x, the pairs ten rows down
--- from one another. A cell is on this isometric map only where its x is well above its y, so the lowest pair stands
--- ten cells east of the column above it; every cell below is on the map. Every case has its own pair, so no building
+-- from one another. A cell is on this isometric map only where its x is well above its y and the two add up to well
+-- under the map's height, so the lowest pair stands ten cells east of the column above it and one pair starts a third
+-- column; every cell below is on the map. Every case has its own pair, so no building
 -- overlaps, no Boris stands on another's target and no case inherits another's recharge.
 CallsTeamBorisCell = CPos.New(60, 20)
 CallsTeamBuildingCell = CPos.New(68, 20)
@@ -55,6 +60,8 @@ ShotDownBorisCell = CPos.New(90, 20)
 ShotDownBuildingCell = CPos.New(98, 20)
 DestroyedTargetBorisCell = CPos.New(90, 30)
 DestroyedTargetBuildingCell = CPos.New(98, 30)
+CapturedBorisCell = CPos.New(110, 20)
+CapturedBuildingCell = CPos.New(118, 20)
 EliteBorisCell = CPos.New(90, 40)
 EliteBuildingCell = CPos.New(98, 40)
 PromotedBorisCell = CPos.New(70, 60)
@@ -253,7 +260,9 @@ RunBorisKilled = function(onDone)
 end
 
 -- The same, but a mind controller takes Boris instead of killing him: the planes already called keep the owner they
--- were raised under, and only a plane that changes hands would say otherwise.
+-- were raised under, and only a plane that changes hands would say otherwise. The handover takes effect at the end of
+-- the tick and gives him the stance Enemy's units start with, which attacks anything in range, so a tick later he is
+-- held and stopped: he neither marks the building, now his own side's, again nor hunts the next cases' Borises.
 RunBorisControlled = function(onDone)
 	local boris = CreateBoris(ControlledBorisCell)
 	local building = CreateBuilding(ControlledBuildingCell)
@@ -264,6 +273,10 @@ RunBorisControlled = function(onDone)
 
 		WhenTeamArrives("boris-controlled", TeamSize, function()
 			boris.Owner = Enemy
+			Trigger.AfterDelay(1, function()
+				boris.Stance = "HoldFire"
+				boris.Stop()
+			end)
 
 			TestMap.WaitFor("boris-controlled", function() return Struck(strikes) end, StrikeTimeout, function()
 				if ForeignPlane(Planes()) then
@@ -279,7 +292,8 @@ RunBorisControlled = function(onDone)
 end
 
 -- A plane shot down as the team enters does not stop the others, which still strike the building. Strikes are
--- recorded only from the kill on, so the strike counted is the rest of the team's.
+-- recorded only from the kill on, so the strike counted is the rest of the team's. Boris is stopped once his team is
+-- in: the strike is the team's, and his order would bring another later in the run.
 RunPlaneShotDown = function(onDone)
 	local boris = CreateBoris(ShotDownBorisCell)
 	local building = CreateBuilding(ShotDownBuildingCell)
@@ -289,6 +303,7 @@ RunPlaneShotDown = function(onDone)
 
 		WhenTeamArrives("plane-shot-down", TeamSize, function(planes)
 			planes[1].Kill()
+			boris.Stop()
 
 			local strikes = RecordStrikes(building)
 
@@ -301,7 +316,7 @@ RunPlaneShotDown = function(onDone)
 end
 
 -- Planes whose target is destroyed have nothing left to fire at, so they leave with the missiles they still hold;
--- planes that stayed would keep the sky from clearing. A plane also leaves once it has spent its missiles, so the
+-- planes that stayed would keep the sky from clearing. A plane also leaves once its missiles are spent, so the
 -- building is destroyed as the team enters at the map's edge, before any plane can have fired: only then is the
 -- target the reason they leave.
 RunTargetDestroyed = function(onDone)
@@ -322,6 +337,34 @@ RunTargetDestroyed = function(onDone)
 
 			WhenSkyClear("target-destroyed", function()
 				TestMap.Report("target-destroyed", true, "the planes left with their missiles once their target fell")
+				onDone()
+			end)
+		end)
+	end)
+end
+
+-- A strike called on an enemy's building because it was an enemy's must not fall on it once it is Tester's own.
+-- Boris marks it without force, and it changes hands as the team enters at the map's edge, before any plane can have
+-- fired; his order is stopped then, so he marks nothing more. Planes that went on as a forced attack would strike it.
+RunTargetCaptured = function(onDone)
+	local boris = CreateBoris(CapturedBorisCell)
+	local building = CreateBuilding(CapturedBuildingCell)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		local strikes = RecordStrikes(building)
+		boris.Attack(building, true, false)
+
+		WhenTeamArrives("target-captured", TeamSize, function()
+			if Struck(strikes) then
+				TestMap.Report("target-captured", false, "a plane fired before the building changed hands")
+				return
+			end
+
+			building.Owner = Tester
+			boris.Stop()
+
+			WhenSkyClear("target-captured", function()
+				TestMap.Report("target-captured", not Struck(strikes), "the planes spared a building their side captured")
 				onDone()
 			end)
 		end)
@@ -391,7 +434,7 @@ end
 
 WorldLoaded = function()
 	TestMap.Start("boris", { "calls-team", "one-team-per-recharge", "boris-killed", "boris-controlled",
-		"plane-shot-down", "target-destroyed", "forced-neutral", "promoted-recharge", "elite-team" })
+		"plane-shot-down", "target-destroyed", "target-captured", "forced-neutral", "promoted-recharge", "elite-team" })
 
 	TestMap.Look(CallsTeamBuildingCell)
 
@@ -401,9 +444,11 @@ WorldLoaded = function()
 				AfterSkyClears("boris-controlled", RunBorisControlled, function()
 					AfterSkyClears("plane-shot-down", RunPlaneShotDown, function()
 						AfterSkyClears("target-destroyed", RunTargetDestroyed, function()
-							AfterSkyClears("forced-neutral", RunForcedNeutral, function()
-								AfterSkyClears("promoted-recharge", RunPromotedRecharge, function()
-									AfterSkyClears("elite-team", RunEliteTeam)
+							AfterSkyClears("target-captured", RunTargetCaptured, function()
+								AfterSkyClears("forced-neutral", RunForcedNeutral, function()
+									AfterSkyClears("promoted-recharge", RunPromotedRecharge, function()
+										AfterSkyClears("elite-team", RunEliteTeam)
+									end)
 								end)
 							end)
 						end)
