@@ -73,6 +73,8 @@ MAX_COMPACTION_FAILURES = 2
 MAX_STALLED_COMPACTIONS = 2
 # A reasoning loop is cut and compacted away; the next one ends the reasoning.
 MAX_REASONING_LOOPS = 2
+# How often one answer may go on from a line break after stopping inside an open code block.
+MAX_STOP_NUDGES = 2
 # Compute errors in a row before each request's budget is halved: a long generation can exhaust GPU memory.
 COMPUTE_ERRORS_BEFORE_SHRINKING = 2
 HTTP_SERVER_ERROR = 500
@@ -527,7 +529,7 @@ class Runner:
         st.answer_attempts += 1
         st.force_answer = False
         st.phase = "answer"
-        st.answer, st.answer_tokens, st.answer_finished = "", 0, False
+        st.answer, st.answer_tokens, st.answer_finished, st.stop_nudges = "", 0, False, 0
         temperature = self._answer_temperature()
         self._log("answer-pass", attempt=st.answer_attempts, temperature=temperature)
         expected = self._base_tokens() + self._fed_tokens()
@@ -582,7 +584,7 @@ class Runner:
             return
         if seg.finish == "stop":
             if st.phase == "answer" and st.answer.strip():
-                st.answer_finished = True
+                st.answer_finished = not self._stopped_inside_a_block()
             else:
                 self._log("end-without-answer", kind=seg.kind)
                 self._force_answer("the reply ended without an answer")
@@ -594,6 +596,28 @@ class Runner:
                 st.must_compact = True
         else:
             self._log("finish-unknown", kind=seg.kind, finish=seg.finish)
+
+    def _stopped_inside_a_block(self) -> bool:
+        """True when the answer ended inside an open code block and goes on from a line break added to it.
+
+        Qwen4 on MLX ends its turn there, before the closing fence, after copying code out of its reasoning,
+        and does so again however often the answer is asked for; from the line break it closes the block. An
+        answer that already ends in a line break would only be sent again as it was, so it is left to
+        validation, as is a stop past MAX_STOP_NUDGES.
+        """
+        st = self.state
+        if (
+            st.answer.endswith("\n")
+            or st.stop_nudges >= MAX_STOP_NUDGES
+            or answers.open_fence(st.answer) is None
+            or not self._raw_ok()
+        ):
+            return False
+        st.stop_nudges += 1
+        st.answer += "\n"
+        st.answer_tokens += 1
+        self._log("stopped-in-block", nudges=st.stop_nudges, detail="the answer goes on from a line break")
+        return True
 
     # ------------------------------------------------------------------ compaction
 

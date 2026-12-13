@@ -167,6 +167,7 @@ as its answer.
 | Model unloaded (crash, power cut) | `/api/v1/models` | this Mac's model, with `--allow-reload`: reload it with the config it had, after `lms load --estimate-only` shows the memory is there; a model on another Mac: wait for Wenbo to reload it, up to `--max-wait` |
 | Window changed (reloaded with another context) | the model's config | re-plan the budgets; fail if the prompt no longer fits |
 | End-of-sequence without an answer | parse | answer pass |
+| End-of-sequence inside an open code block | the answer's fences are open when its reply ends, and it doesn't end in a line break | continue the answer from a line break added to it (`stopped-in-block`), twice per answer at most; then validation and the answer pass |
 | Repetition loop | a period of 50–400 characters repeated five times at the end, or (in reasoning) one line of 24 characters or more filling two thirds of the last 24 lines | close the stream and keep the loop's first round; a first loop in the reasoning is compacted with a note about it, a second one or any loop in the answer goes to the answer pass |
 | No progress | three segments in a row without text; compactions that add nothing (above) | stop with a diagnostic; answer pass |
 

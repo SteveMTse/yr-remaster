@@ -26,6 +26,7 @@ from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "llm"))
 
+import answers
 import compaction
 import formats
 
@@ -118,6 +119,8 @@ class Model:
     first_reply_ends_early: bool = False
     # The notes' code section holds a code block of about this many characters (none when 0).
     notes_code_chars: int = 0
+    # The answer ends its turn on the line break before its next closing fence this many times (once a reply).
+    block_stops: int = 0
 
     def step(self, number: int) -> str:
         head = f"Step {number}: "
@@ -169,6 +172,7 @@ class FakeLMStudio:
     streams: int = 0
     answer_passes: int = 0
     chat_replies: int = 0
+    block_stops_made: int = 0
     url: str = ""
 
     def __post_init__(self) -> None:
@@ -274,15 +278,20 @@ class FakeLMStudio:
         if system == compaction.SYSTEM:
             return "compaction", "", self.notes(user), prompt_tokens
         if compaction.CHAT_ANSWER_NOW in user:
-            return "answer-pass-chat", "", self.next_answer(), prompt_tokens
+            return "answer-pass-chat", "", self.answer_from(self.next_answer(), 0), prompt_tokens
         if compaction.CHAT_NOTES in user:
             done = last_step(user.split(compaction.CHAT_NOTES, 1)[1])
             reasoning = self.model.reasoning_from(done + 1) if thinking else ""
-            return "restart", reasoning, self.current_answer, prompt_tokens
+            return "restart", reasoning, self.answer_from(self.current_answer, 0), prompt_tokens
         self.chat_replies += 1
         ends_early = self.model.first_reply_ends_early and self.chat_replies == 1
         reasoning = self.model.reasoning_from(1) if thinking else ""
-        return "chat", reasoning, "" if ends_early else self.current_answer, prompt_tokens
+        return (
+            "chat",
+            reasoning,
+            "" if ends_early else self.answer_from(self.current_answer, 0),
+            prompt_tokens,
+        )
 
     def raw_reply(self, prompt: str) -> tuple[str, str] | None:
         """(kind, text) of a streamed raw request; None when the prompt doesn't continue the reply."""
@@ -297,7 +306,7 @@ class FakeLMStudio:
             target = self.next_answer() if kind == "answer-pass" else self.current_answer
             if not target.startswith(answer_so_far):
                 return None
-            return kind, target[len(answer_so_far) :] + end
+            return kind, self.answer_from(target, len(answer_so_far)) + end
         notes_end = generated.rfind(compaction.NOTES_CLOSE)
         if notes_end >= 0:
             rest = self.model.reasoning_from(last_step(generated[:notes_end]) + 1)
@@ -308,6 +317,18 @@ class FakeLMStudio:
         if not full.startswith(partial):
             return None
         return "raw-reasoning", full[len(partial) :]
+
+    def answer_from(self, target: str, written: int) -> str:
+        """What the model writes of `target` after its first `written` characters.
+
+        While its block_stops last, the model ends its turn on the line break before the next closing fence.
+        """
+        if self.block_stops_made < self.model.block_stops:
+            for line_start in _closing_fence_lines(target):
+                if line_start > written:
+                    self.block_stops_made += 1
+                    return target[written : line_start - 1]
+        return target[written:]
 
     # ------------------------------------------------------------------ HTTP
 
@@ -482,6 +503,16 @@ class FakeLMStudio:
             time.sleep(fault.stall_seconds)
             _write(h, {"choices": [{"text": "late"}]})
         # A drop: return without the last event; the connection closes.
+
+
+def _closing_fence_lines(text: str) -> Iterator[int]:
+    """Where each line that closes a code block in `text` starts (the fake's lines end in line feeds)."""
+    start, fence = 0, None
+    for line, after in answers.fence_states(text):
+        if fence is not None and after is None:
+            yield start
+        fence = after
+        start += len(line) + 1
 
 
 def _pieces(reasoning: str, answer: str) -> Iterator[tuple[str, str]]:
