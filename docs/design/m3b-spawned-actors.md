@@ -131,9 +131,10 @@ which would leave the missile to find out its launcher's rank.
 
 The missile takes upstream's `BaseSpawnerChild` as it is. A missile aboard is removed with
 its launcher: the launcher's `ChildDisposalOnKill` is `DoNothing`, and upstream's parent
-disposes its children when it is itself disposed, which a killed actor is. Disposing
-fires no death weapon, so the air burst, which belongs to a missile shot down in flight,
-doesn't go off where the missile last was. At launch a missile leaves its place among the
+disposes its children when it is itself disposed, which a killed actor is. A missile
+aboard is out of the world, and `FireWarheadsOnDeath` fires only for an actor in it, so
+the air burst, which belongs to a missile shot down in flight, can't go off where its
+launcher died, however the missile is removed. At launch a missile leaves its place among the
 launcher's children, and its own link to the launcher is cleared, so the launcher's
 death, capture or disposal no longer reaches it: in flight it keeps flying and keeps its
 owner. Its flight keeps the launcher, only to fire its warheads as it.
@@ -176,7 +177,7 @@ planes refuse orders and can't be selected.
 
 | Case | Behaviour | Checked by |
 |------|-----------|------------|
-| Launcher killed with a missile aboard | the missile is removed with it, and no air burst goes off | test map |
+| Launcher killed with a missile aboard | the missile is disposed with it and never enters the world, so no air burst can go off | test map: no missile appears |
 | Launcher killed after launching | the missile flies on and hits | test map |
 | Launcher captured or mind-controlled | its missiles aboard change owner with it; one in flight keeps its owner | test map |
 | Target dies or moves before arrival | the missile still lands where the target was at launch | test map |
@@ -239,7 +240,8 @@ Pure pieces go to the local models from specs with made-up numbers: the arc and 
 the flight's stage arithmetic, the importer rows, YAML and the test maps' Lua. The
 positioning trait, the spawner's launch and the airstrike's placement touch the
 simulation's determinism and the engine's actor lifecycle, so I write those and the core
-tests myself.
+tests myself. In the end the positioning trait and the flight were delegated too, from a
+spec that fixed their interfaces and arithmetic, and reviewed line by line.
 
 ## Risks
 
