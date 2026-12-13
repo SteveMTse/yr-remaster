@@ -171,13 +171,16 @@ parser, and our tools stay dependency-free.
   engine would show the bare key; the import reports each one.
 - **Cargo and crushing**: `Occupier` → `Passenger.CargoType`, `Passengers` and
   `MaxNumberOccupants` → `Cargo.MaxWeight`, `Size` → `Passenger.Weight`,
-  `OmniCrushResistant` → `Crushable.CrushClasses`. A passenger has one cargo type, so
-  the infantry the original lets occupy buildings board with `Occupier`, which garrisons
-  take alone, and every other infantry with `Infantry`; transports take both. Capacities
-  and sizes count seats, as the original counts them. Every vehicle is in the crush class
-  `vehicle`, and those an omni-crusher may crush also in `omnicrushable`, which only its
-  locomotor crushes; a resistant vehicle keeps `vehicle` because the engine reads an empty
-  value as a missing one, which a crush class list refuses.
+  `OmniCrushResistant` → `Crushable.CrushClasses`. A passenger has one cargo type, so the
+  infantry the original lets occupy buildings board with `Occupier`, which garrisons take
+  alone, and every other infantry with `Infantry`; transports take both. Capacities and
+  sizes count seats, as the original counts them. A garrison's capacity counts soldiers,
+  but the engine's counts its passengers' weights, so the import reports any occupier
+  that weighs more than one: a garrison would hold fewer of it than the original does.
+  Every vehicle is in the crush class `vehicle`, and those an omni-crusher may crush also
+  in `omnicrushable`, which only its locomotor crushes; a resistant vehicle keeps
+  `vehicle` because the engine reads an empty value as a missing one, which a crush class
+  list refuses.
 - A row may name the type lists it applies to (`lists`). `Aircraft.Speed` is
   limited to `AircraftTypes`: jumpjet infantry and vehicles have an `Aircraft`
   trait too, but their flight speed is a separate INI key and `Speed` is their

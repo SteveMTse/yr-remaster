@@ -1390,3 +1390,76 @@ def test_main_reports_a_string_table_it_cannot_read(
     err = capsys.readouterr().err
     assert err.startswith("rules_from_ini: ")
     assert expected in err
+
+
+# Occupiers a garrison would count by weight
+
+_OCCUPIER_RULES = """\
+[InfantryTypes]
+1=TLIGHT
+2=THEAVY
+3=TRIDER
+
+[TLIGHT]
+Occupier=yes
+
+[THEAVY]
+Occupier=yes
+Size=3
+
+[TRIDER]
+Occupier=no
+Size=3
+"""
+
+_OCCUPIER_INDEX = _index(
+    actors={
+        "tlight": _node(Passenger=_node()),
+        "theavy": _node(Passenger=_node()),
+        "trider": _node(Passenger=_node()),
+    },
+    weapons={},
+)
+
+
+def test_an_occupier_heavier_than_one_soldier_is_reported() -> None:
+    """An occupier whose imported size is above one is reported; a light one and a heavy rider aren't."""
+    _, _, summary = _import(_OCCUPIER_RULES, _OCCUPIER_INDEX)
+    assert summary.heavy_occupiers == [("theavy", "3")]
+
+
+def test_the_check_reads_the_values_the_import_leaves() -> None:
+    """Hand-written values count where the import writes none and its own where it does; no weight is one."""
+    rules = "[InfantryTypes]\n1=TSLIMMED\n2=TJOINED\n\n[TSLIMMED]\nSize=1\n\n[TJOINED]\nOccupier=yes\n"
+    index = _index(
+        actors={
+            "tjoined": _node(Passenger=_node(CargoType=_node("Infantry"), Weight=_node("4"))),
+            "thanded": _node(Passenger=_node(CargoType=_node("Occupier"), Weight=_node("2"))),
+            "tslimmed": _node(Passenger=_node(CargoType=_node("Occupier"), Weight=_node("2"))),
+            "tdefault": _node(Passenger=_node(CargoType=_node("Occupier"))),
+            "tpost": _node(Health=_node()),
+        },
+        weapons={},
+    )
+    _, _, summary = _import(rules, index)
+    assert summary.heavy_occupiers == [("thanded", "2"), ("tjoined", "4")]
+
+
+def test_main_reports_a_heavy_occupier(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The command line names each heavy occupier and its weight."""
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(_OCCUPIER_RULES.encode("cp1252"))
+    index = tmp_path / "index.json"
+    index.write_text(_OCCUPIER_INDEX, encoding="utf-8")
+    code = r.main(
+        [
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--index", str(index),
+            "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
+        ]
+    )  # fmt: skip
+    assert code == 0
+    assert (
+        "heavy occupier: theavy weighs 3, so a garrison holds fewer of it than the original"
+        in capsys.readouterr().out.splitlines()
+    )

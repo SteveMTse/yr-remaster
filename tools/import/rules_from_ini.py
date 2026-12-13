@@ -22,7 +22,7 @@ from typing import TypeVar
 import csf_to_fluent
 import footprints
 import miniyaml
-from conversions import CONVERSIONS, ConversionError, csf_key, ini_bool, versus
+from conversions import CONVERSIONS, OCCUPIER_CARGO_TYPE, ConversionError, csf_key, ini_bool, versus
 from csf import CsfError, parse_csf
 from extract_game_files import Runner, utility_command, utility_environment
 from ini import IniError, IniFile, IniSection, read_ini
@@ -117,6 +117,8 @@ class ImportSummary:
     discounted: int = 0
     # Actors the original discounts whose rules lack the trait that would take the discount.
     undiscounted: list[str] = field(default_factory=list)
+    # Occupiers that weigh more than one soldier, each with its weight.
+    heavy_occupiers: list[tuple[str, str]] = field(default_factory=list)
     footprints: int = 0
     unmatched_types: int = 0
     unmatched_weapons: int = 0
@@ -810,6 +812,32 @@ def _import_weapons(
             _set_value(written.nodes, warhead_key, warhead_node.value)
 
 
+def _final_value(actors: dict[str, Node], tree: Tree, actor: str, trait: str, field_name: str) -> str | None:
+    """The value an import leaves in an actor's trait field: the one it wrote, else the hand-written one."""
+    if actor in tree:
+        written = _current(tree[actor], trait, field_name)
+        if written is not None:
+            return written
+    return _current(actors[actor], trait, field_name)
+
+
+def _heavy_occupiers(actors: dict[str, Node], tree: Tree) -> list[tuple[str, str]]:
+    """Each occupier that weighs more than one soldier, with its weight, in name order.
+
+    A garrison's capacity counts soldiers, but the engine's counts the weight of its passengers.
+    """
+    heavy: list[tuple[str, str]] = []
+    for name in sorted(actors):
+        if "Passenger" not in actors[name].nodes:
+            continue
+        if _final_value(actors, tree, name, "Passenger", "CargoType") != OCCUPIER_CARGO_TYPE:
+            continue
+        weight = _final_value(actors, tree, name, "Passenger", "Weight") or "1"
+        if weight != "1":
+            heavy.append((name, weight))
+    return heavy
+
+
 def import_rules(
     rules: IniFile,
     mapping: Mapping,
@@ -828,6 +856,7 @@ def import_rules(
     _import_powers(rules, mapping, actors, actor_tree, summary)
     _import_bonus(rules, mapping, actors, actor_tree, summary)
     _import_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
+    summary.heavy_occupiers = _heavy_occupiers(actors, actor_tree)
     return actor_tree, weapon_tree, summary
 
 
@@ -943,6 +972,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"kept hand-written: {entry}")
     for actor in summary.undiscounted:
         print(f"no discount trait: {actor}, which the original discounts")
+    for name, weight in summary.heavy_occupiers:
+        print(f"heavy occupier: {name} weighs {weight}, so a garrison holds fewer of it than the original")
     print(f"{summary.unmatched_types} INI types have no actor in the mod yet")
     print(f"{summary.unmatched_weapons} INI weapons have no weapon in the mod yet")
     print(

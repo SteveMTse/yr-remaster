@@ -111,7 +111,7 @@ conversion = "omni_crush_classes"
 lists = ["VehicleTypes"]
 
 # A transport's capacity and a passenger's size are both counted in seats, as the original counts them. A
-# garrison counts its soldiers, every one of whom takes one seat.
+# garrison's capacity counts soldiers; the engine's counts weights, so the import reports a heavier occupier.
 [[actor]]
 ini = "Passengers"
 trait = "Cargo"
