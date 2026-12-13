@@ -13,6 +13,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 
 import ini
+import miniyaml
 import rules_from_ini as r
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -116,7 +117,7 @@ def _index(**overrides: Any) -> str:
     return json.dumps(index)
 
 
-def _plain(tree: r.Tree) -> dict[str, Any]:
+def _plain(tree: miniyaml.Tree) -> dict[str, Any]:
     """The output tree as plain data: a leaf is its value, a node with children is a dict of
     them, and a node with both is a (value, children) pair."""
     plain: dict[str, Any] = {}
@@ -130,16 +131,16 @@ def _plain(tree: r.Tree) -> dict[str, Any]:
     return plain
 
 
-def _tree(plain: dict[str, Any]) -> r.Tree:
+def _tree(plain: dict[str, Any]) -> miniyaml.Tree:
     """The inverse of _plain."""
-    tree: r.Tree = {}
+    tree: miniyaml.Tree = {}
     for key, entry in plain.items():
         if isinstance(entry, str):
-            tree[key] = r.Node(entry, {})
+            tree[key] = miniyaml.Node(entry, {})
         elif isinstance(entry, tuple):
-            tree[key] = r.Node(entry[0], _tree(entry[1]))
+            tree[key] = miniyaml.Node(entry[0], _tree(entry[1]))
         else:
-            tree[key] = r.Node(None, _tree(entry))
+            tree[key] = miniyaml.Node(None, _tree(entry))
     return tree
 
 
@@ -234,8 +235,8 @@ def test_a_mapping_without_rows_is_valid() -> None:
 
 def test_index_nodes() -> None:
     actors, weapons = r.index_from_json(_index())
-    assert actors["tinfantry"].nodes["Health"].nodes["HP"] == r.Node("100", {})
-    assert actors["tpet"].nodes["Mobile"] == r.Node(None, {})
+    assert actors["tinfantry"].nodes["Health"].nodes["HP"] == miniyaml.Node("100", {})
+    assert actors["tpet"].nodes["Mobile"] == miniyaml.Node(None, {})
     assert weapons["TGUN"].nodes["Warhead@1Dam"].value == "SpreadDamage"
 
 
@@ -393,38 +394,6 @@ def test_an_ambiguous_ini_value_is_an_error() -> None:
         _import(RULES + "[TINFANTRY]\nCost=300\n")
 
 
-# Render
-
-
-def test_render() -> None:
-    tree = _tree({"b": {"Health": {"HP": "1"}}, "a": {"Valued": {"Cost": "2"}, "X": "y"}})
-    assert r.render(tree) == (
-        r.HEADER + "\na:\n\tValued:\n\t\tCost: 2\n\tX: y\n" + "\nb:\n\tHealth:\n\t\tHP: 1\n"
-    )
-
-
-def test_render_writes_a_value_and_children_on_one_node() -> None:
-    tree = _tree({"TGUN": {"Warhead@1Dam": ("SpreadDamage", {"Damage": "27"})}})
-    assert r.render(tree) == r.HEADER + "\nTGUN:\n\tWarhead@1Dam: SpreadDamage\n\t\tDamage: 27\n"
-    assert r.render({}) == r.HEADER
-
-
-@pytest.mark.parametrize(
-    "tree",
-    [
-        {"a": {"B": " x"}},
-        {"a": {"B": "x#y"}},
-        {"a": {"B": ""}},
-        {"a": {"B:C": "x"}},
-        {"a b\n": {"B": "x"}},
-        {"": {}},
-    ],
-)
-def test_render_refuses_text_miniyaml_cannot_hold(tree: dict[str, Any]) -> None:
-    with pytest.raises(r.RulesImportError, match="cannot write"):
-        r.render(_tree(tree))
-
-
 # Command line
 
 
@@ -525,7 +494,7 @@ def test_main_runs_the_engine_for_the_index(
 
     def load_index(
         repo_root: pathlib.Path, *, mod: str, dotnet: str
-    ) -> tuple[dict[str, r.Node], dict[str, r.Node]]:
+    ) -> tuple[dict[str, miniyaml.Node], dict[str, miniyaml.Node]]:
         calls.append({"root": str(repo_root), "mod": mod, "dotnet": dotnet})
         return r.index_from_json(_index())
 

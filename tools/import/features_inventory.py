@@ -13,7 +13,7 @@ import os
 import pathlib
 import sys
 
-from ini import IniError, IniFile, IniSection, decode_ini, parse_ini
+from ini import IniError, IniFile, IniSection, read_ini
 from output_paths import write_atomically
 from rules_from_ini import RulesImportError, index_from_json, load_index
 
@@ -239,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
     """Regenerate the feature inventory, keeping the notes of the previous file."""
     args = _build_parser().parse_args(argv)
     try:
-        rules = parse_ini(decode_ini(args.rules.read_bytes()), args.rules.name)
+        rules = read_ini(args.rules)
         if args.index is not None:
             actors, _weapons = index_from_json(args.index.read_text(encoding="utf-8"))
         else:

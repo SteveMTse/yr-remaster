@@ -16,11 +16,13 @@ import sys
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import TypeAlias, TypeVar
+from typing import TypeVar
 
+import miniyaml
 from conversions import CONVERSIONS, ConversionError, versus
 from extract_game_files import Runner, utility_command, utility_environment
-from ini import IniError, IniFile, IniSection, decode_ini, parse_ini
+from ini import IniError, IniFile, IniSection, read_ini
+from miniyaml import MiniYamlError, Node, Tree
 from output_paths import OutputPathError, check_output_path, write_atomically
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -33,14 +35,6 @@ _ROW_KEYS = frozenset({"ini", "field", "conversion"})
 
 class RulesImportError(ValueError):
     """The rules can't be imported: a bad mapping, index or output."""
-
-
-@dataclass(frozen=True)
-class Node:
-    """One node of the engine's resolved rules: its value and its children by key."""
-
-    value: str | None
-    nodes: dict[str, Node]
 
 
 @dataclass(frozen=True)
@@ -68,9 +62,6 @@ class Mapping:
     actor_rows: tuple[Row, ...]
     weapon_rows: tuple[Row, ...]
     damage_warhead_rows: tuple[Row, ...]
-
-
-Tree: TypeAlias = dict[str, Node]
 
 
 @dataclass
@@ -483,32 +474,9 @@ def import_rules(
     return actor_tree, weapon_tree, summary
 
 
-def _check_writable(text: str, *, is_key: bool = False) -> None:
-    """Raise unless `text` can be written as a MiniYaml key or value."""
-    if not text or text != text.strip() or any(c in text for c in "\n\r#") or (is_key and ":" in text):
-        raise RulesImportError(f"cannot write {text!r} as MiniYaml")
-
-
-def _render_children(nodes: Tree, depth: int, out: list[str]) -> None:
-    """Append the MiniYaml lines of `nodes`' entries, indented by `depth` tabs."""
-    indent = "\t" * depth
-    for key, node in nodes.items():
-        _check_writable(key, is_key=True)
-        line = f"{indent}{key}:"
-        if node.value is not None:
-            _check_writable(node.value)
-            line += f" {node.value}"
-        out.append(f"{line}\n")
-        _render_children(node.nodes, depth + 1, out)
-
-
 def render(tree: Tree) -> str:
-    """Render one imported tree as MiniYaml, its top-level keys in ordinal order."""
-    out = [HEADER]
-    for key in sorted(tree):
-        out.append("\n")
-        _render_children({key: tree[key]}, 0, out)
-    return "".join(out)
+    """Render one imported tree as this importer's MiniYaml file."""
+    return miniyaml.render(tree, HEADER)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -571,8 +539,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         check_output_path(args.rules_output, REPO_ROOT)
         check_output_path(args.weapons_output, REPO_ROOT)
-        ini_text = decode_ini(args.rules.read_bytes())
-        rules = parse_ini(ini_text, args.rules.name)
+        rules = read_ini(args.rules)
         mapping = load_mapping(args.mapping.read_text(encoding="utf-8"))
         if args.index is None:
             actors, weapons = load_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
@@ -585,7 +552,7 @@ def main(argv: list[str] | None = None) -> int:
         if not args.dry_run:
             write_atomically(args.rules_output, rules_text)
             write_atomically(args.weapons_output, weapons_text)
-    except (RulesImportError, IniError, OutputPathError, OSError) as error:
+    except (RulesImportError, IniError, MiniYamlError, OutputPathError, OSError) as error:
         print(f"rules_from_ini: {error}", file=sys.stderr)
         return 1
 
