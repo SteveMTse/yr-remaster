@@ -30,6 +30,23 @@ import Testing
 	#expect(text(of: error) == "\(folder.path) has no common.metal")
 }
 
+/// A shader that doesn't compile is the build's mistake, so the context is refused with the compiler's own words,
+/// which name the file and line.
+@Test func aContextWhoseShadersDontCompileIsRefusedWithTheCompilersReason() throws {
+	let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+	try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+	defer { try? FileManager.default.removeItem(at: folder) }
+	try "this is no shader\n".write(to: folder.appendingPathComponent("common.metal"), atomically: true, encoding: .utf8)
+
+	var error = [CChar](repeating: 0, count: 4096)
+	let context = error.withUnsafeMutableBufferPointer {
+		yrm_context_create(nil, folder.path, $0.baseAddress, Int32($0.count))
+	}
+
+	#expect(context == nil)
+	#expect(text(of: error).contains("common.metal:1:"))
+}
+
 /// A read into no buffer would send the texels nowhere, so a NULL buffer and a negative capacity are both refused.
 @Test func aReadBackIntoNoBufferIsRefused() throws {
 	try withContext { context in

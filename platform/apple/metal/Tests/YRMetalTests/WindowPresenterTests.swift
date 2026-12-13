@@ -27,6 +27,17 @@ private func pointer(to view: NSView) -> UnsafeMutableRawPointer {
 	return (view, presenter)
 }
 
+/// The game makes its context from its window's view, so the context's settings must reach that view's layer.
+@MainActor @Test func aContextMadeFromAViewPresentsToItsLayer() throws {
+	let view = makeView()
+	let layer = try #require(view.layer as? CAMetalLayer)
+	let context = try Context(view: pointer(to: view), shaderDirectory: repositoryShaders)
+
+	context.setVSync(false)
+
+	#expect(!layer.displaySyncEnabled)
+}
+
 /// A view that hosts no CAMetalLayer has nothing for the renderer to draw into.
 @MainActor @Test func aViewWithoutAMetalLayerIsRefused() throws {
 	let device = try #require(MTLCreateSystemDefaultDevice())

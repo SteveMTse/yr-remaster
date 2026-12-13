@@ -212,6 +212,21 @@ private func makeCombinedShader(_ context: OpaquePointer, vertexName: String = "
 	}
 }
 
+/// The engine sizes every draw's texture array by this count and binds each sampler at its slot, so the slots of
+/// the combined program's ten samplers must be exactly the indices below the count.
+@Test func aShadersTextureSlotsAreTheIndicesBelowItsCount() throws {
+	try withContext { context in
+		let made = makeCombinedShader(context)
+		let shader = try #require(made.shader, "refused: \(made.refusal)")
+		defer { yrm_shader_destroy(context, shader) }
+
+		let names = (0..<8).map { "Texture\($0)" } + ["Palette", "ColorShifts"]
+		let slots = Set(names.map { yrm_shader_texture_slot(context, shader, $0) })
+		#expect(yrm_shader_texture_slot_count(context, shader) == 10)
+		#expect(slots == Set(0..<10))
+	}
+}
+
 /// The engine sets uniforms by the names it reads here, so every uniform must carry its name, and no index past the
 /// last may answer.
 @Test func everyUniformOfTheCombinedProgramHasItsName() throws {
