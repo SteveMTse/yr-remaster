@@ -99,3 +99,30 @@ ini = "Damage"
 field = "Damage"
 conversion = "integer"
 
+# A support power's charge time lives in its own section, which the building that holds it names with
+# SuperWeapon. One section sets one time for every trait of its type, so a tech airport's two
+# ParatroopersPower traits take the same one; a building with two powers can't be told apart and keeps
+# its hand-written times.
+[[support_power]]
+ini = "RechargeTime"
+field = "ChargeInterval"
+conversion = "minutes"
+list = "BuildingTypes"
+traits = [
+    "NukePower",
+    "ParatroopersPower",
+    "ChronoshiftPower",
+    "GrantExternalConditionPower",
+    "WeatherControlSupportPower",
+    "AirstrikePower",
+]
+
+# A factory plant discounts the types of one list by UnitsCostBonus. Every plant must name the same
+# bonus, because one prerequisite can't tell two plants apart; a plant that names none or a whole one
+# discounts nothing and writes no multiplier at all.
+[[cost_bonus]]
+ini = "UnitsCostBonus"
+list = "VehicleTypes"
+trait = "ProductionCostMultiplier@industrialplant"
+field = "Multiplier"
+conversion = "percent"

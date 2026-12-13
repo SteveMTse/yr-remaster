@@ -158,12 +158,33 @@ def _import(
 
 
 def test_the_committed_mapping_loads() -> None:
+    """The committed mapping parses, with the rows each step of the import relies on."""
     assert MAPPING.actor_lists == ("InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes")
     assert MAPPING.damage_warheads == ("SpreadDamage", "TargetDamage")
     assert r.Row("Strength", "HP", "integer", "Health") in MAPPING.actor_rows
     assert r.Row("Speed", "Speed", "speed", "Aircraft", ("AircraftTypes",)) in MAPPING.actor_rows
     assert MAPPING.weapon_rows[0] == r.Row("ROF", "ReloadDelay", "frames")
     assert MAPPING.damage_warhead_rows == (r.Row("Damage", "Damage", "integer"),)
+    powers = (
+        "NukePower",
+        "ParatroopersPower",
+        "ChronoshiftPower",
+        "GrantExternalConditionPower",
+        "WeatherControlSupportPower",
+        "AirstrikePower",
+    )
+    assert MAPPING.power_rows == (
+        r.PowerRow("RechargeTime", "ChargeInterval", "minutes", "BuildingTypes", powers),
+    )
+    assert MAPPING.bonus_rows == (
+        r.BonusRow(
+            "UnitsCostBonus",
+            "VehicleTypes",
+            "ProductionCostMultiplier@industrialplant",
+            "Multiplier",
+            "percent",
+        ),
+    )
 
 
 _GOOD_ROW = 'ini = "A"\nfield = "B"\nconversion = "integer"\n'
@@ -422,7 +443,7 @@ def test_main_writes_both_files(tmp_path: pathlib.Path, capsys: pytest.CaptureFi
     assert "\tWarhead@1Dam: SpreadDamage\n\t\tDamage: 27\n" in weapons_text
     out = capsys.readouterr().out.splitlines()
     assert out[0] == "3 actors and 3 weapons: 28 values, 20 differ from the hand-written rules"
-    assert out[1] == f"wrote {rules_out} and {weapons_out}"
+    assert out[2] == f"wrote {rules_out} and {weapons_out}"
     assert "kept hand-written: [TPET] Speed=x: not an integer: 'x'" in out
     assert out[-3:] == [
         "2 INI types have no actor in the mod yet",
@@ -436,7 +457,7 @@ def test_main_dry_run_writes_nothing(tmp_path: pathlib.Path, capsys: pytest.Capt
     assert code == 0
     assert not rules_out.exists()
     assert not weapons_out.exists()
-    assert capsys.readouterr().out.splitlines()[1].startswith("would write ")
+    assert capsys.readouterr().out.splitlines()[2].startswith("would write ")
 
 
 def test_main_refuses_an_output_in_the_repository_outside_imported_folders(
@@ -551,3 +572,446 @@ def test_render_writes_the_fixture_the_engine_merges() -> None:
     rendered = r.render(_tree(MERGE_TREE))
     assert rendered.startswith(r.HEADER)
     assert MERGE_FIXTURE.read_text(encoding="utf-8") == MERGE_FIXTURE_NOTE + rendered.removeprefix(r.HEADER)
+
+
+# Support powers and cost bonuses, on rules and an index of our own.
+
+_TABLE_LISTS = 'actor_lists = ["BuildingTypes", "UnitTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
+
+TABLE_RULES = """\
+[BuildingTypes]
+1=TPLANT
+2=TDock
+3=TREFINERY
+4=TSILO
+5=TDEPOT
+6=TDUP
+7=tDUP
+8=TBEACON
+9=TSECOND
+10=TMISSING
+11=TBADTIME
+
+[UnitTypes]
+1=TGUARD
+2=TKILLER
+3=tguard
+
+[TSILO]
+SuperWeapon=TRechargePower
+
+[TDEPOT]
+SuperWeapon=TRechargePower
+
+[TDUP]
+SuperWeapon=TRechargePower
+
+[TBEACON]
+SuperWeapon=TRechargePower
+
+[TSECOND]
+SuperWeapon=TRechargePower
+SuperWeapon2=TOtherPower
+
+[TMISSING]
+SuperWeapon=TNosuchSection
+
+[TBADTIME]
+SuperWeapon=TTickTime
+
+[TPLANT]
+FactoryPlant=yes
+UnitsCostBonus=0.75
+
+[TDock]
+FactoryPlant=YES
+UnitsCostBonus=0.75
+
+[TREFINERY]
+FactoryPlant=no
+UnitsCostBonus=0.25
+
+[TGUARD]
+Speed=4
+
+[TKILLER]
+Speed=6
+
+[TRechargePower]
+RechargeTime=4
+SideTimer=90
+
+[TTickTime]
+RechargeTime=x
+"""
+
+TABLE_ACTORS: dict[str, Any] = {
+    "tplant": _node(),
+    "tdock": _node(),
+    "trefinery": _node(),
+    "tsilo": _node(ChargeUp=_node(Interval=_node("6000"))),
+    "tdepot": _node(
+        **{"ChargeUp@a": _node(Interval=_node("900")), "ChargeUp@b": _node(Interval=_node("75"))}
+    ),
+    "tdup": _node(ChargeUp=_node(Interval=_node("3000"))),
+    "tbeacon": _node(Barracks=_node(Range=_node("3"))),
+    "tsecond": _node(ChargeUp=_node(Interval=_node("1250"))),
+    "tmissing": _node(ChargeUp=_node(Interval=_node("1250"))),
+    "tbadtime": _node(ChargeUp=_node(Interval=_node("1250"))),
+    "tguard": _node(**{"TMultiplier@plant": _node(Multiplier=_node("100"))}),
+    "tkiller": _node(Barracks=_node(Range=_node("3"))),
+}
+
+TABLE_INDEX = json.dumps({"actors": TABLE_ACTORS, "weapons": {}})
+
+_GOOD_POWER_ROW = """\
+[[support_power]]
+ini = "RechargeTime"
+field = "Interval"
+conversion = "minutes"
+list = "BuildingTypes"
+traits = ["ChargeUp"]
+"""
+
+_SECOND_POWER_ROW = """\
+[[support_power]]
+ini = "SideTimer"
+field = "Delay"
+conversion = "integer"
+list = "BuildingTypes"
+traits = ["ChargeUp"]
+"""
+
+_GOOD_BONUS_ROW = """\
+[[cost_bonus]]
+ini = "UnitsCostBonus"
+list = "UnitTypes"
+trait = "TMultiplier@plant"
+field = "Multiplier"
+conversion = "percent"
+"""
+
+
+def _import_with(
+    mapping_toml: str, rules: str = TABLE_RULES, index: str | None = None
+) -> tuple[dict[str, Any], dict[str, Any], r.ImportSummary]:
+    """Import `rules` with a mapping read from TOML text and return the plain trees and summary."""
+    actors, weapons = r.index_from_json(index or TABLE_INDEX)
+    actor_tree, weapon_tree, summary = r.import_rules(
+        ini.parse_ini(rules, "rulesmd.ini"), r.load_mapping(mapping_toml), actors, weapons
+    )
+    return _plain(actor_tree), _plain(weapon_tree), summary
+
+
+# Support powers
+
+
+def test_a_support_power_time_is_written_to_the_trait_named_by_the_row() -> None:
+    """The section a building names with SuperWeapon is read once and written to the row's trait."""
+    actor_tree, _, _ = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    assert actor_tree["tsilo"] == {"ChargeUp": {"Interval": "6000"}}
+
+
+def test_a_power_time_is_written_to_both_suffixed_traits_of_one_type() -> None:
+    """Every trait key whose type is in `traits` takes the one time, so ChargeUp@a and @b agree."""
+    actor_tree, _, _ = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    assert actor_tree["tdepot"] == {"ChargeUp@a": {"Interval": "6000"}, "ChargeUp@b": {"Interval": "6000"}}
+
+
+def test_a_building_whose_traits_match_none_gets_no_power_time() -> None:
+    """A building with a SuperWeapon but no trait of the row's types is left alone and not counted."""
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    assert "tbeacon" not in actor_tree
+    assert summary.powers == 3
+
+
+def test_a_second_power_on_one_building_is_kept() -> None:
+    """A building with SuperWeapon2 as well is left alone and kept, since two powers can't be told apart."""
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    assert "tsecond" not in actor_tree
+    assert (
+        "[TSECOND] SuperWeapon2=TOtherPower: two powers on one building can't be told apart" in summary.kept
+    )
+
+
+def test_a_superweapon_naming_a_missing_section_is_kept() -> None:
+    """A SuperWeapon that names no INI section is kept rather than guessed at."""
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    assert "tmissing" not in actor_tree
+    assert "[TMISSING] SuperWeapon=TNosuchSection: no such section" in summary.kept
+
+
+def test_a_power_time_that_does_not_convert_is_kept() -> None:
+    """A power section whose key is no number keeps the hand-written time and writes nothing."""
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    assert "tbadtime" not in actor_tree
+    assert any(entry.startswith("[TTickTime] RechargeTime=x: ") for entry in summary.kept)
+
+
+def test_a_type_listed_twice_gets_one_power_time() -> None:
+    """A type named twice in the list, or once in each of two cases, is imported once."""
+    rules = """\
+[BuildingTypes]
+1=TSILO
+2=TDUP
+3=tDUP
+
+[TSILO]
+SuperWeapon=TRechargePower
+
+[TDUP]
+SuperWeapon=TRechargePower
+
+[TRechargePower]
+RechargeTime=4
+"""
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW, rules)
+    assert actor_tree == {
+        "tsilo": {"ChargeUp": {"Interval": "6000"}},
+        "tdup": {"ChargeUp": {"Interval": "6000"}},
+    }
+    assert summary.powers == 2
+    assert summary.values == 2
+
+
+def test_two_power_rows_write_both_their_fields() -> None:
+    """Two rows with different INI keys and fields write both values into the same buildings."""
+    actor_tree, _, _ = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW + _SECOND_POWER_ROW)
+    assert actor_tree["tsilo"] == {"ChargeUp": {"Interval": "6000", "Delay": "90"}}
+    assert actor_tree["tdepot"]["ChargeUp@b"] == {"Interval": "6000", "Delay": "90"}
+
+
+def test_a_building_two_rows_write_counts_once() -> None:
+    """A second row writing into the same buildings adds no power times to the count."""
+    _, _, one_row = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    _, _, two_rows = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW + _SECOND_POWER_ROW)
+    assert (one_row.powers, two_rows.powers) == (3, 3)
+
+
+def test_a_bad_time_of_a_power_several_buildings_share_is_kept_once() -> None:
+    """A shared power's time is converted once per row, so a bad one is reported once."""
+    rules = TABLE_RULES.replace("RechargeTime=4\n", "RechargeTime=soon\n")
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW, rules)
+    assert sum(entry.startswith("[TRechargePower] RechargeTime=soon: ") for entry in summary.kept) == 1
+
+
+def test_a_building_left_alone_is_kept_once_however_many_rows_name_it() -> None:
+    """Two powers on one building, or a power without a section, are reported once for two rows."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW + _SECOND_POWER_ROW)
+    assert sum("SuperWeapon2=" in entry for entry in summary.kept) == 1
+    assert sum("SuperWeapon=TNosuchSection" in entry for entry in summary.kept) == 1
+
+
+def test_power_times_are_counted() -> None:
+    """Values, changes and powers are counted; a time already in the index is a value but no change."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    # tsilo's Interval is already 6000; tdepot writes two traits (900 and 75); tdup one (3000). TBEACON has
+    # no matching trait, TSECOND and TMISSING are kept and TBADTIME does not convert.
+    assert summary.values == 4
+    assert summary.changed == 3
+    assert summary.powers == 3
+
+
+# Cost bonuses
+
+
+def test_a_discount_is_written_to_every_actor_of_the_list_that_has_the_trait() -> None:
+    """Every actor of the row's list with the trait key takes the discount; one without it stays."""
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
+    assert actor_tree == {"tguard": {"TMultiplier@plant": {"Multiplier": "75"}}}
+    assert summary.discounted == 1
+
+
+def test_a_type_listed_twice_is_discounted_once() -> None:
+    """A type named twice in the list is written and counted once."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
+    assert summary.values == 1
+    assert summary.discounted == 1
+
+
+def test_a_listed_type_the_mod_lacks_gets_no_discount() -> None:
+    """A type of the discounted list that has no actor in the mod is skipped, not an error."""
+    rules = TABLE_RULES.replace("3=tguard\n", "3=tguard\n4=TGHOST\n")
+    _, _, with_ghost = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+    _, _, without = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
+    assert with_ghost.discounted == without.discounted
+
+
+def test_rules_without_a_factory_plant_write_no_discount() -> None:
+    """With no factory plant in the rules, no multiplier is written."""
+    rules = TABLE_RULES.replace("FactoryPlant=yes\n", "").replace("FactoryPlant=YES\n", "")
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+    assert actor_tree == {}
+    assert summary.discounted == 0
+
+
+def test_a_bonus_of_one_writes_nothing() -> None:
+    """A plant discounting by a whole factor writes nothing, because 100 is no discount."""
+    rules = TABLE_RULES.replace("UnitsCostBonus=0.75", "UnitsCostBonus=1")
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+    assert actor_tree == {}
+    assert summary.discounted == 0
+
+
+def test_two_plants_that_agree_write_once() -> None:
+    """Two plants with the same bonus write their one value once."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
+    assert summary.values == 1, "TPLANT and TDock both discount by 0.75"
+
+
+def test_two_plants_that_disagree_are_an_error() -> None:
+    """A plant without the bonus key is 100, so it disagrees with a plant at 0.75."""
+    rules = TABLE_RULES.replace(
+        "[TDock]\nFactoryPlant=YES\nUnitsCostBonus=0.75", "[TDock]\nFactoryPlant=YES\n"
+    )
+    with pytest.raises(
+        r.RulesImportError, match=r"factory plants TPLANT, TDock discount UnitTypes differently"
+    ):
+        _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+
+
+def test_the_disagreeing_plants_are_named_in_ini_order() -> None:
+    """The error names the plant types in INI order, not in list or index order."""
+    rules = TABLE_RULES.replace("1=TPLANT\n2=TDock", "1=TDock\n2=TPLANT").replace(
+        "[TDock]\nFactoryPlant=YES\nUnitsCostBonus=0.75", "[TDock]\nFactoryPlant=YES\n"
+    )
+    with pytest.raises(r.RulesImportError, match=r"factory plants TDock, TPLANT discount"):
+        _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+
+
+def test_a_plant_with_factoryplant_no_is_not_a_plant() -> None:
+    """TREFINERY's FactoryPlant=no keeps its own bonus out of the comparison; =1 makes it a plant."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
+    assert summary.discounted == 1, "TPLANT and TDock agree on 0.75 although TREFINERY has 0.25"
+    rules = TABLE_RULES.replace("FactoryPlant=no", "FactoryPlant=1")
+    with pytest.raises(r.RulesImportError, match=r"factory plants TPLANT, TDock, TREFINERY discount"):
+        _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+
+
+def test_a_plant_whose_bonus_fails_to_convert_counts_as_one_hundred() -> None:
+    """A plant whose bonus does not convert counts as 100 and so disagrees with a plant at 75."""
+    rules = TABLE_RULES.replace(
+        "[TPLANT]\nFactoryPlant=yes\nUnitsCostBonus=0.75", "[TPLANT]\nFactoryPlant=yes\nUnitsCostBonus=x"
+    )
+    with pytest.raises(r.RulesImportError, match=r"factory plants TPLANT, TDock discount"):
+        _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+
+
+def test_a_plant_whose_bonus_fails_to_convert_is_kept() -> None:
+    """A plant whose bonus does not convert is kept; two of them agree on 100 and write nothing."""
+    rules = TABLE_RULES.replace("UnitsCostBonus=0.75", "UnitsCostBonus=x")
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+    assert actor_tree == {}
+    assert any(entry.startswith("[TPLANT] UnitsCostBonus=x: ") for entry in summary.kept)
+    assert any(entry.startswith("[TDock] UnitsCostBonus=x: ") for entry in summary.kept)
+    assert summary.discounted == 0
+
+
+# The support power and cost bonus tables of the mapping
+
+
+def test_both_new_tables_are_optional() -> None:
+    """Both new tables are optional, so a mapping without them has two empty row tuples."""
+    mapping = r.load_mapping(_TABLE_LISTS)
+    assert mapping.power_rows == ()
+    assert mapping.bonus_rows == ()
+
+
+@pytest.mark.parametrize(
+    ("toml", "message"),
+    [
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('traits = ["ChargeUp"]\n', ""),
+            r"support_power row 1: missing traits",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('conversion = "minutes"\n', ""),
+            r"support_power row 1: missing conversion",
+        ),
+        (_TABLE_LISTS + _GOOD_POWER_ROW + 'why = "x"\n', r"support_power row 1: unknown why"),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('ini = "RechargeTime"', 'ini = ""'),
+            r"support_power row 1: ini must be a non-empty string",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('field = "Interval"', "field = 3"),
+            r"support_power row 1: field must be a non-empty string",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('"BuildingTypes"', '"VehicleTypes"'),
+            r"^mapping: support_power row 1: list 'VehicleTypes' is not in actor_lists$",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('"minutes"', '"nope"'),
+            r"^mapping: support_power row 1: unknown conversion 'nope'$",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('traits = ["ChargeUp"]\n', "traits = []\n"),
+            "traits must be",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('traits = ["ChargeUp"]\n', 'traits = "ChargeUp"\n'),
+            "traits must be",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('traits = ["ChargeUp"]\n', 'traits = ["ChargeUp", " "]\n'),
+            "traits must be",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_BONUS_ROW.replace('trait = "TMultiplier@plant"\n', ""),
+            "cost_bonus row 1: missing trait",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_BONUS_ROW.replace('list = "UnitTypes"\n', ""),
+            r"cost_bonus row 1: missing list",
+        ),
+        (_TABLE_LISTS + _GOOD_BONUS_ROW + 'why = "x"\n', r"cost_bonus row 1: unknown why"),
+        (
+            _TABLE_LISTS + _GOOD_BONUS_ROW.replace('ini = "UnitsCostBonus"', 'ini = ""'),
+            r"cost_bonus row 1: ini must be a non-empty string",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_BONUS_ROW.replace('field = "Multiplier"', "field = 3"),
+            r"cost_bonus row 1: field must be a non-empty string",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_BONUS_ROW.replace('"UnitTypes"', '"VehicleTypes"'),
+            r"^mapping: cost_bonus row 1: list 'VehicleTypes' is not in actor_lists$",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_BONUS_ROW.replace('"percent"', '"nope"'),
+            r"^mapping: cost_bonus row 1: unknown conversion 'nope'$",
+        ),
+    ],
+)
+def test_the_new_tables_are_parsed_as_strictly_as_the_old_ones(toml: str, message: str) -> None:
+    """Every key of both new tables is checked as strictly as the existing rows."""
+    with pytest.raises(r.RulesImportError, match=message):
+        r.load_mapping(toml)
+
+
+# What the command line reports of powers and discounts
+
+
+def test_main_reports_powers_and_discounts(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The command line reports the power times and discounts on a line of its own after the first."""
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(TABLE_RULES.encode("cp1252"))
+    index = tmp_path / "index.json"
+    index.write_text(TABLE_INDEX, encoding="utf-8")
+    mapping = tmp_path / "mapping.toml"
+    mapping.write_text(_TABLE_LISTS + _GOOD_POWER_ROW + _GOOD_BONUS_ROW, encoding="utf-8")
+    rules_out = tmp_path / "out" / "rules.yaml"
+    weapons_out = tmp_path / "out" / "weapons.yaml"
+    code = r.main(
+        [
+            "--rules", str(rules), "--index", str(index), "--mapping", str(mapping),
+            "--rules-output", str(rules_out), "--weapons-output", str(weapons_out),
+        ]
+    )  # fmt: skip
+    assert code == 0
+    out = capsys.readouterr().out.splitlines()
+    assert rules_out.exists() and weapons_out.exists()
+    assert out[1] == "3 buildings' power times and 1 actors' discounts"
