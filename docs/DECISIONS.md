@@ -674,3 +674,22 @@ tilt.
 Consequences: a launch can't be lost to a launcher that dies in the same tick; a held
 attack order keeps launching as places are rebuilt; each missile fires the weapon that
 launched it, with the launcher's firepower at that moment.
+
+## D-045 — Boris calls his strike team through a trait of our own (2026-12-13, M3)
+Context: Boris's designator is a `LaserZap` in his player's colour that does no damage
+and may target only buildings, so nothing in his armament sends the team, which has to
+enter at the map's edge and fly at the target, as the engine's
+`AirstrikePower.SendAirstrike` does.
+Decision: `AirstrikeOnAttack`, a trait of ours, listens to the designator's `Attacking`
+and, once its recharge is over, sends the team and starts the recharge again.
+`SendAirstrike` needs a support power's info, so its placement arithmetic is copied into
+`StrikeTeam`, a pure helper the trait calls and the tests check, with credit in
+`docs/CREDITS.md`. Each plane has an `AmmoPool` and a `Rearmable` that names no building,
+and flies `FlyAttack` with the attack-move source, then `FlyOffMap` to where it entered,
+then `RemoveSelf`.
+Rejected: a hidden `AirstrikePower`, which the support power manager and the sidebar
+would have to be taught to hide; the engine's per-plane target offset, since the planes
+attack a building rather than points beside it.
+Consequences: the planes attack until their ammunition runs out and then leave the way
+they came, so none circles its target forever; the sidebar shows no power for Boris; team
+size, plane type and recharge come from the original's rules through the import.
