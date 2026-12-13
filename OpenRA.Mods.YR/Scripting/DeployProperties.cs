@@ -28,8 +28,8 @@ namespace OpenRA.Mods.YR.Scripting
 
 		// The engine's scripting can deploy only an actor that transforms, and a test should deploy as a player does.
 		[ScriptActorPropertyActivity]
-		[Desc("Order the actor to deploy, or to undeploy if it is deployed, as a player does. Nothing happens if the",
-			"ground under the actor doesn't allow it to deploy.")]
+		[Desc("Order the actor to deploy, or to undeploy if it is deployed, as a player's queued order does: after the",
+			"actor's current activities. Nothing happens if the ground under the actor doesn't allow it to deploy.")]
 		public void OrderDeploy()
 		{
 			deploy.ResolveOrder(Self, new Order("GrantConditionOnDeploy", Self, true));

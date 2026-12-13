@@ -41,7 +41,8 @@ namespace OpenRA.Mods.YR.Traits
 				playerPower.TriggerPowerOutage(Info.Duration);
 		}
 
-		// A captured building blacks out its new owner's power, as the engine's spy infiltration does.
+		// The outage follows the building's owner, as the engine's InfiltrateForPowerOutage does: once captured, the
+		// building blacks out its new owner's power.
 		void INotifyOwnerChanged.OnOwnerChanged(Actor self, Player oldOwner, Player newOwner)
 		{
 			playerPower = newOwner.PlayerActor.Trait<PowerManager>();
