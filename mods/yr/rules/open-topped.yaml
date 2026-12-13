@@ -31,6 +31,12 @@ ghost:
 		Weapon: MP5E
 		RequiresCondition: rank-elite
 
+# The chrono commando inherits the SEAL's gun, which is its own too. The psi commando inherits it as well,
+# but its attack is mind control, so like the soldiers above it doesn't fire out.
+ptroop:
+	-Armament@opentopped:
+	-Armament@elite-opentopped:
+
 tany:
 	Armament@opentopped:
 		Name: opentopped
