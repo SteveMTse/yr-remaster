@@ -27,6 +27,12 @@ in `.delegation/out/`:
 So the cause is the reasoning budget, not the quality of the code: a reasoning model at full
 effort needs more tokens than an 8K window holds, and one request can't give it more.
 
+Two later causes were ours, found once the runner logged them. A spec that quoted the
+end-of-turn token lost all its answer passes (below, under Segments), and the fake server's
+own source quoted the turn's opening, so every task that sent it as context had its prompt
+cut there. And notes asked for at most their cap in words reached the cap every time, and
+were cut at their code (under Compaction).
+
 ## What the installed LM Studio supports
 
 LM Studio 0.4.30 (`lms` commit f2451dc). Probed with small requests on 13 December; the
@@ -95,7 +101,12 @@ tokens (as a task about these very tools would), gets chat segments only: its co
 restarts from compacted notes instead of the exact token. A prompt that quotes the model's own
 control tokens is also flagged in the summary's warnings: the server parses them even inside
 a chat message, so the model reads a marker where the task meant text (a live run read
-`feed("ans<|im_end|>junk")` as `feed("ans<junk")`). Task specs describe such tokens instead.
+`feed("ans<|im_end|>junk")` as `feed("ans<junk")`). A token that starts or ends a turn is
+worse, and its prompt is refused before the first request: the model reads the task only up to
+the token, and ends its reply each time it writes the token back. Task 0506 quoted the
+end-of-turn token and lost its reasoning and three answer passes that way, each reply
+stopping at the opening quote where the token was to go. Specs describe such tokens, and code
+builds them from the formats' constants.
 
 ### Budgets
 
@@ -129,8 +140,9 @@ When the next reasoning segment would get less than the minimum segment (512 tok
 sixteenth of the window), the runner asks the same model, with reasoning off, to rewrite its
 notes: the earlier notes plus the reasoning since, condensed under fixed headings (results
 and derivations, assumptions and constraints, rejected approaches, open problems and the next
-step, then the code drafted so far, verbatim). The code comes last because it is the longest
-part: on MacBook Pro 2 every one of six compactions of a test-writing task filled its cap
+step, then the code drafted so far, verbatim), in three quarters of their cap: asked for the
+whole cap in words, live notes reached it every time and were cut, since models overshoot a
+word count. The code comes last because it is the longest part: on MacBook Pro 2 every one of six compactions of a test-writing task filled its cap
 with test code, and with the code second the cut took the open problems and the next step
 with it. Notes cut at their cap get any open code block closed and a line saying where they
 were cut, so the model doesn't take the cut code for whole. The task text goes with it,
@@ -162,8 +174,12 @@ holds the code, then the notes themselves, since the task still says what is lef
 Only an answer that fills the window with the prompt alone fails, with a diagnostic that says
 to split the task. An empty answer, one cut by a premature end-of-sequence, or
 one that fails a check gets an answer pass, up to `--answer-attempts` (default 3), each after
-the first 0.2 hotter; after that the run fails with a diagnostic, never with the partial text
-as its answer.
+the first 0.2 hotter and told which checks the last answer failed, as the end of its own
+reasoning in a raw prompt or in the task in a chat: asked again without the reason, a model
+tends to fail the same check. Notes trimmed or dropped to make room for an answer are kept
+aside and given back to the answer pass, which starts the answer over and has the room again.
+After the last pass the run fails with a diagnostic, never with the partial text as its
+answer.
 
 ### Recovery
 
@@ -180,6 +196,7 @@ as its answer.
 | Model listed but not served | an error saying the model isn't loaded, while the model list still shows it | poll every 60 s, up to `--max-wait`: only a request shows when it is served again. Retrying at once spent 25 recoveries in 0.02 s |
 | An outage longer than `--max-wait` | any of the waits above running out | the run fails as `unreachable`, but keeps its phase in the checkpoint: the same command run again takes it up where it stopped (`reopen`), with its counters of failures cleared. A run that failed any other way starts again |
 | Window changed (reloaded with another context) | the model's config | re-plan the budgets; fail if the prompt no longer fits |
+| A prompt that quotes a turn's start or end | the format's turn tokens in the system prompt or the task | refuse before the first request, naming the token: no recovery helps (Segments) |
 | End-of-sequence without an answer | parse | answer pass |
 | End-of-sequence inside an open code block | the answer's fences are open when its reply ends, and it doesn't end in a line break | continue the answer from a line break added to it (`stopped-in-block`), twice per answer at most; then validation and the answer pass |
 | Repetition loop | a period of 50–400 characters repeated five times at the end, or (in reasoning) one line of 24 characters or more filling two thirds of the last 24 lines | close the stream and keep the loop's first round; a first loop in the reasoning is compacted with a note about it, a second one or any loop in the answer goes to the answer pass |
@@ -215,7 +232,10 @@ reasoning `off`: it summarizes, and its own reasoning would take the room it is 
 
 - `.delegation/state/<task>.json` holds everything needed to resume: the phase, the reasoning
   and notes, the answer so far, the counters and the budgets. It is written after every
-  segment and every 10 seconds while one streams. Running the same command again resumes an
+  segment and every 10 seconds while one streams, synced to the disk before it replaces the
+  last one (with `F_FULLFSYNC` on macOS, where `fsync` stops at the drive's cache), so a power
+  cut leaves the old checkpoint or the new one, never an empty file. The output and the raw
+  exchange are written the same way. Running the same command again resumes an
   unfinished task; `--fresh` starts over. A checkpoint resumes only the chat it came from (a
   digest of the system prompt, the prompt, the model and the effort), and a finished or
   failed run starts over.
@@ -265,7 +285,8 @@ reasoning `off`: it summarizes, and its own reasoning would take the room it is 
 - Unit tests against a fake LM Studio (`tests/tools/fake_lmstudio.py`) whose scripted model
   continues any prompt from what it already holds, and which records a violation for any
   prompt that doesn't continue the reply exactly, any request that could pass the window, and
-  any request to a model that isn't loaded. Every scenario checks there were none: a length
+  any request to a model that isn't loaded. Like a server, it cuts a reply at its token limit
+  between tokens, never inside a control token. Every scenario checks there were none: a length
   cut in the reasoning and in the answer, hidden markers, a small window, a cut stream, a
   stall, an error event, compute errors, an HTTP 400 overflow, a silent overflow, a model
   that unloads and comes back (or is reloaded, or stays away), a changed window, memory

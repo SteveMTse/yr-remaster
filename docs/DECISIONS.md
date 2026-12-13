@@ -1136,4 +1136,6 @@ larger windows (not ours to change).
 Consequences: the 8K slots finish tasks that need several times their window; a task
 takes as many requests as it needs, up to `--max-rounds`; a model is never loaded by a
 request, and only this Mac's own model is ever reloaded, with `--allow-reload`; task
-specs must describe a model's control tokens rather than quote them.
+specs and context files must describe a model's control tokens rather than quote them,
+and a prompt that quotes a turn's start or end is refused before its first request,
+since the server cuts the task at it and the model stops each time it writes it.
