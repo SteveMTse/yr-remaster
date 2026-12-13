@@ -52,6 +52,7 @@ import Testing
 @Test(arguments: [
 	"",
 	"#include <metal_stdlib>\nusing namespace metal;\nvertex float4 yr_clear_vertex() { return float4(0); }\n",
+	"#include <metal_stdlib>\nusing namespace metal;\nfragment float4 yr_clear_fragment() { return float4(0); }\n",
 ])
 func aContextWhoseShadersLackTheClearQuadIsRefusedByName(common: String) throws {
 	let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
