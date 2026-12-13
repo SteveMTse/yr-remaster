@@ -192,6 +192,9 @@ where the importer already reads the art rules.
 - **Spy plane.** `naradr` gets an `AirstrikePower` that flies `spyp` over the target with a
   camera, as the RA mod's spy plane does; the plane itself sees nothing, as the
   original's doesn't.
+- **Force shield.** Both battle labs get a `GrantExternalConditionPower` that only
+  buildings take, plus a trait of ours that blacks out the owner's power when it is used
+  (D-038).
 
 ## Tests
 

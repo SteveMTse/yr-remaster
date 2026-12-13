@@ -35,3 +35,7 @@ garobo:
 		Sequence: idle-dish
 		PauseOnCondition: lowpower
 		RequiresCondition: !build-incomplete
+
+# The Allied battle lab holds the force shield, as the original's does.
+gatech:
+	Inherits@forceshield: ^ForceShield

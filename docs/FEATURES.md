@@ -610,7 +610,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `PsychicDominatorSpecial` | — | N | area mind control power | M4 | missing |
 | `SpyPlaneSpecial` | — | N | reveal power flown by a plane | M3 | done; test map `spyplane` |
 | `GeneticConverterSpecial` | — | N | area infantry conversion power | M4 | missing |
-| `ForceShieldSpecial` | — | N | short invulnerability for buildings in an area | M3 | missing |
+| `ForceShieldSpecial` | — | N | short invulnerability for buildings in an area | M3 | done; test map `forceshield` |
 | `PsychicRevealSpecial` | — | N | area reveal power | M4 | missing |
 
 ## Countries (14 types)

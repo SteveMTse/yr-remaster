@@ -97,3 +97,7 @@ naradr:
 		CameraRemoveDelay: 150
 		QuantizedFacings: 8
 		ArrowSequence: arrow
+
+# The Soviet battle lab holds the force shield, as the original's does.
+natech:
+	Inherits@forceshield: ^ForceShield

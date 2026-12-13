@@ -536,6 +536,25 @@ landed attack that isn't a follow attack, such as `AttackFrontal`, which can't t
 turret.
 Consequences: the patch is small and upstream-able as is; the chopper's test map covers it.
 
+## D-038 — The battle labs' force shield (2026-12-13, M3)
+Context: the original's battle labs hold a force shield support power: the buildings in a
+small area take no damage for a while, and using it blacks out its owner's power for
+longer than the shield lasts. The engine has a power that grants a condition to the
+actors in an area (`GrantExternalConditionPower`, upstream's iron curtain) and a blackout
+(`PowerManager.TriggerPowerOutage`, a spy's), but nothing that ties a blackout to a power.
+Decision: the template `^ForceShield` is a `GrantExternalConditionPower` that grants
+`forceshield` over a square of cells. Only `^Building` takes that condition, which turns
+off its damage and tints it, so the shield passes over units. `PowerOutageOnSupportPower`,
+a trait of ours, blacks out the owner's power whenever the power is used. Both battle labs
+inherit the template; Yuri's lab follows in M4. Its duration, area and blackout are
+placeholders until the rules import reads the original's; the import already writes its
+charge time.
+Rejected: a support power trait of ours that shields and blacks out at once, which would
+repeat the engine's area targeting and condition grant; a round area from the original's
+radius, which the engine's condition power can't target.
+Consequences: the original's shield animation over the area and its sounds wait for M5's
+fidelity pass, and its area is the nearest square.
+
 ## D-041 — A new building's sprite offset comes from its imported foundation (2026-12-13, M3)
 Context: a building's sprites are drawn with an offset that places the original's image
 over its foundation. Upstream types one in each building's sequences, and its buildings

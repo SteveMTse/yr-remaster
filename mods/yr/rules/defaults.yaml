@@ -36,3 +36,46 @@
 
 ^Ship:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
+
+# A force shield leaves the buildings under it unharmed for a while and tints them blue. Only buildings can take it,
+# so it passes over units.
+^Building:
+	ExternalCondition@forceshield:
+		Condition: forceshield
+	DamageMultiplier@forceshield:
+		Modifier: 0
+		RequiresCondition: forceshield
+	WithColoredOverlay@forceshield:
+		Color: 2080FF80
+		RequiresCondition: forceshield
+	TimedConditionBar@forceshield:
+		Condition: forceshield
+		Color: 2080FF
+
+# The battle labs' force shield: it shields the buildings in a small area and blacks out its owner's power (D-038).
+# Its duration and area are upstream's iron curtain's and its blackout a spy's, placeholders until the rules import
+# reads the original's, whose blackout outlasts its shield; the import already replaces its charge time, and its name
+# comes from the imported string table. Like the original's, it shows no timer to anyone.
+^ForceShield:
+	GrantExternalConditionPower@forceshield:
+		OrderName: ForceShield
+		Icon: forceshield
+		ChargeInterval: 7500
+		Name: csf-name-forceshield
+		Description: support-power-forceshield.description
+		Condition: forceshield
+		Duration: 500
+		Dimensions: 3, 3
+		Footprint: xxx xxx xxx
+		PauseOnCondition: lowpower
+		BlockedCursor: move-blocked
+		# The labs have no animation of their own for it, so they play their idle one, which shows no change. The
+		# engine needs one: given none, it fails when the power is used.
+		Sequence: idle
+	SupportPowerChargeBar:
+	# Upstream's battle labs have no power-state condition of their own; the shield needs one to pause in low power.
+	GrantConditionOnPowerState@LOWPOWER:
+		Condition: lowpower
+		ValidPowerStates: Low, Critical
+	PowerOutageOnSupportPower:
+		Duration: 500
