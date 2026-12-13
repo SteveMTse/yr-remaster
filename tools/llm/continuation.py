@@ -43,6 +43,8 @@ SAFE_CHARS_PER_TOKEN = 3.0
 # The window of a server that doesn't report one: the smallest any of our models is loaded with.
 UNKNOWN_WINDOW = 8192
 EFFORT_ORDER = ("xhigh", "high", "on", "medium", "low")
+# The graded efforts, highest first, for mapping one a model lacks to the nearest it has.
+GRADED_EFFORTS = ("xhigh", "high", "medium", "low")
 # A request's reasoning_effort takes OpenAI's values, which LM Studio maps onto the model's own options:
 # "none" turns reasoning off, and on a model with only off and on, any other value turns it on.
 API_EFFORT = {"off": "none", "on": "high"}
@@ -159,8 +161,8 @@ def choose_effort(
 ) -> tuple[str | None, str | None]:
     """(the reasoning_effort to send, or None for the default; the model's option that will be in effect).
 
-    "max" is the highest option the model lists. A value it doesn't list maps to the nearest one it does,
-    where LM Studio would silently fall back to its default.
+    "max" is the highest option the model lists. A value it doesn't list maps to the nearest one it does, the
+    higher of two as near, where LM Studio would silently fall back to its default.
     """
     if not options:
         if requested == "max":
@@ -174,10 +176,20 @@ def choose_effort(
     elif requested in ("none", "off"):
         chosen = "off" if "off" in options else default
     else:
-        chosen = "on" if "on" in options else best
+        chosen = _nearest_effort(requested, options) or ("on" if "on" in options else best)
     if chosen is None or chosen == default:
         return None, chosen
     return API_EFFORT.get(chosen, chosen), chosen
+
+
+def _nearest_effort(requested: str, options: tuple[str, ...]) -> str | None:
+    """The graded option nearest `requested`, the higher of two as near; None if either isn't graded."""
+    graded = [option for option in GRADED_EFFORTS if option in options]
+    if requested not in GRADED_EFFORTS or not graded:
+        return None
+    rank = GRADED_EFFORTS.index(requested)
+    # Sorted highest first, so min keeps the higher of two options as near.
+    return min(graded, key=lambda option: abs(GRADED_EFFORTS.index(option) - rank))
 
 
 def retry_delay(attempt: int) -> int:
