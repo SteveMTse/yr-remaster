@@ -1,0 +1,21 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, boris.lua
+	MissionData:
+		Briefing: Regression test for Boris's air strike. Runs by itself and writes its results to lua.log.
+
+# The script counts a rookie's team and an elite's, and watches a whole minute for a second team: half the recharge.
+boris:
+	AirstrikeOnAttack:
+		UnitType: bpln
+		SquadSize: 3
+		RechargeTicks: 3000
+	AirstrikeOnAttack@elite:
+		UnitType: bpln
+		SquadSize: 5
+		RechargeTicks: 3000
+
+# No strike destroys a power plant unless a case kills it.
+gapowr:
+	Health:
+		HP: 10000

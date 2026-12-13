@@ -63,3 +63,10 @@ actor-dred =
     which anti-aircraft fire can shoot down.
       Strong vs Structures, Ships
       Weak vs Aircraft, Submarines
+
+actor-boris =
+    .description =
+    Hero with a rifle who marks a building for an
+    air strike by a team of jets.
+      Strong vs Infantry, Structures
+      Weak vs Vehicles, Aircraft

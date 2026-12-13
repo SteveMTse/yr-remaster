@@ -152,3 +152,49 @@ schp.husk:
 		Image: schp
 	BodyOrientation:
 		UseClassicPerspectiveFudge: false
+
+# The strike plane Boris calls: it flies in from the map's edge, fires its missiles at his target until it has none
+# left, then flies off the map and is gone. It takes no orders and can't be selected. Its numbers are upstream's
+# Harrier's until the rules import replaces them with the original's.
+bpln:
+	Inherits: ^SpawnedPlane
+	Tooltip:
+		Name: actor-orca.name
+	Aircraft:
+		TurnSpeed: 12
+		Speed: 210
+	Interactable:
+		Bounds: 724, 1158
+	Health:
+		HP: 150
+	Armor:
+		Type: Light
+	RevealsShroud:
+		Range: 8c0
+		Type: CenterPosition
+	Armament:
+		Weapon: Maverick3
+		PauseOnCondition: !ammo
+	AttackAircraft:
+		FacingTolerance: 80
+	AmmoPool:
+		Ammo: 1
+		AmmoCondition: ammo
+	# The engine ends an aircraft's attack on empty ammunition only if it can rearm; without this, a plane that can't
+	# would circle its target with empty guns. It names no building, so the plane never lands to rearm.
+	Rearmable:
+		RearmActors:
+	RenderSprites:
+	SpawnActorOnDeath:
+		Actor: bplnhusk
+	HitShape:
+
+bplnhusk:
+	Inherits: ^PlaneHusk
+	Tooltip:
+		Name: actor-orcahusk-name
+	Aircraft:
+		TurnSpeed: 20
+		Speed: 210
+	RenderVoxels:
+		Image: bpln
