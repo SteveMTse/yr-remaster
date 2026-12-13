@@ -683,8 +683,6 @@ final class Context {
 			descriptor.depthAttachment.loadAction = framebufferClear.depth ? .clear : .load
 			// Chosen when the pass ends: stored only if the pass resumes after a split.
 			descriptor.depthAttachment.storeAction = .unknown
-			framebufferClear = PendingClear()
-			framebuffer.color.lastUse = serial
 			clipYSign = -1
 		case .window:
 			guard let attachments = windowAttachments() else {
@@ -700,8 +698,6 @@ final class Context {
 			descriptor.depthAttachment.texture = attachments.depth
 			descriptor.depthAttachment.loadAction = .clear
 			descriptor.depthAttachment.storeAction = .dontCare
-			windowClear = PendingClear()
-			drawableIsFresh = false
 			clipYSign = 1
 		}
 
@@ -709,6 +705,16 @@ final class Context {
 		guard let encoder = encodingCommandBuffer()?.makeRenderCommandEncoder(descriptor: descriptor) else {
 			messages.report("render-pass", "Metal gave no render pass encoder; draws were skipped")
 			return nil
+		}
+
+		// Spent only once a pass will apply them, so a pass that fails to open leaves them to the next.
+		switch target {
+		case .framebuffer(let framebuffer):
+			framebufferClear = PendingClear()
+			framebuffer.color.lastUse = serial
+		case .window:
+			windowClear = PendingClear()
+			drawableIsFresh = false
 		}
 
 		passBindings = PassBindings(clipYSign: clipYSign)
