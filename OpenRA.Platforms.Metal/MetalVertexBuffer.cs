@@ -77,6 +77,10 @@ namespace OpenRA.Platforms.Metal
 
 			disposed = true;
 
+			// The finalizer also runs for a buffer whose constructor threw, when there is no native one to destroy.
+			if (handle == IntPtr.Zero)
+				return;
+
 			context.Release(() =>
 			{
 				context.ForgetVertices(handle);

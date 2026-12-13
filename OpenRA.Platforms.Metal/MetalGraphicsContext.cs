@@ -83,6 +83,9 @@ namespace OpenRA.Platforms.Metal
 					"Cross-thread operation not valid: Metal must be called from the thread that created the graphics context.");
 		}
 
+		// What finalizers have left for the next frame to destroy; the tests read it.
+		internal int QueuedReleases => releases.Count;
+
 		public void Release(Action destroy)
 		{
 			if (IsDisposed)
