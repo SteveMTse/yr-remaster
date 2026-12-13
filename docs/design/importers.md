@@ -191,7 +191,26 @@ parser, and our tools stay dependency-free.
   `Range`, `Burst` → `Burst`, `Damage` → the `Damage` of the weapon's one damage warhead
   (`SpreadDamage` or `TargetDamage`), and the INI warhead's `Verses` → that
   warhead's `Versus`. A weapon with no damage warhead, or more than one, keeps its
-  hand-written values.
+  hand-written values. `MinimumRange` → `MinRange` for every weapon with the key, so the
+  weapons that have one, the landed siege chopper's shell among them, gain the original's.
+- **Ammunition**: `Ammo` → `AmmoPool.Ammo`, for every actor with the key: Boris's strike
+  plane, and the aircraft whose `AmmoPool` upstream wrote by hand, which give way to the
+  original's.
+- **Boris's air strike**: `AirstrikeTeam`, `AirstrikeTeamType` and `AirstrikeRechargeTime`
+  → `AirstrikeOnAttack`'s `SquadSize`, `UnitType` and `RechargeTicks`, and the same keys
+  with `Elite` in front → the same fields of `AirstrikeOnAttack@elite`.
+- **Spawned missiles** (`[[spawner]]`, `[[missile]]`, `[[missile_flight]]`): a launcher's
+  `Spawns` and `SpawnsNumber` → `MissileSpawnerParent.Actors`, the missile named once
+  for each place aboard, and its `SpawnRegenRate` → `RespawnTicks`. A missile has no
+  section for its flight: `[General]` names its actor with `<prefix>Type` and gives its
+  flight under the same prefix (`PauseFrames`, `TiltFrames`, `PitchInitial`,
+  `PitchFinal`, `Acceleration` → `BallisticMissile`'s `RestTicks`, `TiltTicks`,
+  `InitialPitch`, `LaunchPitch`, `Acceleration`); its own section gives what any actor's
+  does, its `Strength` and the top `Speed` its flight accelerates to among them.
+  The launcher's two weapons, a rookie's and an elite one, take their range and reload
+  from the launcher's INI weapon, which sets the pace of its launches, their damage from
+  `<prefix>Damage` and `<prefix>EliteDamage`, and their `Versus` from the warheads
+  `[CombatDamage]` names for each rank, under a prefix that needn't be the flight's.
 - **Armor names**: the 11 `Verses` entries are, in order, none, flak, plate,
   light, medium, heavy, wood, steel, concrete, special_1 and special_2. Upstream
   calls them `None` … `Concrete`, `Drone` and `Rocket`; both the order and the two
@@ -250,6 +269,9 @@ then.
 | boolean (`Occupier`) | cargo type | true → `Occupier`, else `Infantry` | a passenger has one cargo type; garrisons take only `Occupier` |
 | boolean (`OmniCrushResistant`) | crush classes | true → `vehicle`, else `vehicle, omnicrushable` | the engine reads an empty value as missing, which a crush class list refuses |
 | `Passengers`, `MaxNumberOccupants`, `Size`, `Burst` | same | × 1 | seats and shots in both |
+| missile pitch (`PitchInitial`, `PitchFinal`) | `WAngle` | × 256, rounded half up; past straight up is refused | the original gives a pitch as a fraction of a right angle, 1.0 straight up; a right angle is 256 `WAngle` steps |
+| missile `Acceleration` | `WDist` per tick per tick | × 15, rounded half up; one that rounds to 0 is refused | **calibrated, not derived**: speed gained each frame, so it takes `Speed`'s factor |
+| type name (`AirstrikeTeamType`) | actor name | lower case; a list or other characters than letters, digits, `_` and `-` are refused | the rules load actor names in lower case |
 
 Negative distances are special values in the original (four support weapons
 use `Range=-2`), so the importer leaves them alone.
