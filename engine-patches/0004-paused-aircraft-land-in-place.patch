@@ -1,0 +1,25 @@
+Lands a paused aircraft straight below itself.
+
+An aircraft whose trait is paused can neither move nor turn, and Aircraft lands it when it
+can land where it is. That landing went to the center of the aircraft's cell, though, which
+a paused helicopter could reach only by flying there, so one that wasn't exactly over a
+cell's center stayed in the air with its landing stuck. It now lands on the spot below
+itself, in the same cell.
+
+Used by the siege chopper, whose deploy pauses its flight to land it (D-036).
+
+diff -ruN a/OpenRA.Mods.Common/Traits/Air/Aircraft.cs b/OpenRA.Mods.Common/Traits/Air/Aircraft.cs
+--- a/OpenRA.Mods.Common/Traits/Air/Aircraft.cs
++++ b/OpenRA.Mods.Common/Traits/Air/Aircraft.cs
+@@ -417,7 +417,10 @@
+ 			if (!ForceLanding && IsTraitPaused && airborne && CanLand(self.Location)
+ 				&& !((self.CurrentActivity is Land) || self.CurrentActivity is Turn))
+ 			{
+-				self.QueueActivity(false, new Land(self));
++				// A paused aircraft can neither move nor turn, so it lands straight below itself
++				// rather than at the center of its cell, which it could only reach by flying there.
++				var groundPosition = self.CenterPosition - new WVec(0, 0, self.World.Map.DistanceAboveTerrain(self.CenterPosition).Length);
++				self.QueueActivity(false, new Land(self, Target.FromPos(groundPosition)));
+ 				ForceLanding = true;
+ 			}
+ 

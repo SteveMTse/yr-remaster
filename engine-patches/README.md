@@ -9,6 +9,7 @@ alternatives didn't work.
 | `0001-sdl2-window-graphics-api.patch` | Lets a platform that renders through another graphics API reuse the SDL2 window, input and cursors | D-019 |
 | `0002-reproducible-cosmetics.patch` | Adds `Debug.ReproducibleCosmetics`, which seeds a game's unsynced randomness from the game's seed and keeps the game timer's status line from blinking, so that every playback of a replay draws the same frames | D-022, D-026 |
 | `0003-launch-editor.patch` | Adds `Launch.Editor=<map>`, which opens a map in the map editor at startup | D-026 |
+| `0004-paused-aircraft-land-in-place.patch` | Lands a paused aircraft straight below itself, not at its cell's center, which it can't reach while paused | D-036 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch
