@@ -481,7 +481,8 @@ def test_main_writes_both_files(tmp_path: pathlib.Path, capsys: pytest.CaptureFi
     assert "\tWarhead@1Dam: SpreadDamage\n\t\tDamage: 27\n" in weapons_text
     out = capsys.readouterr().out.splitlines()
     assert out[0] == "3 actors and 3 weapons: 28 values, 20 differ from the hand-written rules"
-    assert out[2] == f"wrote {rules_out} and {weapons_out}"
+    assert out[2] == "0 spawners' loads and 0 missiles' flights"
+    assert out[3] == f"wrote {rules_out} and {weapons_out}"
     assert "kept hand-written: [TPET] Speed=x: not an integer: 'x'" in out
     assert out[-3:] == [
         "2 INI types have no actor in the mod yet",
@@ -495,7 +496,7 @@ def test_main_dry_run_writes_nothing(tmp_path: pathlib.Path, capsys: pytest.Capt
     assert code == 0
     assert not rules_out.exists()
     assert not weapons_out.exists()
-    assert capsys.readouterr().out.splitlines()[2].startswith("would write ")
+    assert capsys.readouterr().out.splitlines()[3].startswith("would write ")
 
 
 def test_main_refuses_an_output_in_the_repository_outside_imported_folders(
@@ -1334,7 +1335,8 @@ def test_a_name_the_string_table_has_no_message_for_keeps_the_hand_written_one()
     """The engine would show the bare key, so the hand-written name stays, and the import says so."""
     actor_tree, _, summary = _import(NAMED_RULES, NAMED_INDEX, frozenset({"csf-name-tcrawler"}))
     assert "ttank" not in actor_tree
-    assert summary.kept == ["[TTANK] UIName: the string table has no message csf-name-tgone"]
+    kept_for_ttank = [entry for entry in summary.kept if entry.startswith("[TTANK]")]
+    assert kept_for_ttank == ["[TTANK] UIName: the string table has no message csf-name-tgone"]
 
 
 def test_main_names_actors_from_the_string_tables_messages(
@@ -1463,3 +1465,363 @@ def test_main_reports_a_heavy_occupier(tmp_path: pathlib.Path, capsys: pytest.Ca
         "heavy occupier: theavy weighs 3, so a garrison holds fewer of it than the original"
         in capsys.readouterr().out.splitlines()
     )
+
+
+# Spawners, missiles and air strikes
+
+MISSILE_RULES = """\
+[VehicleTypes]
+1=TLAUNCHER
+
+[AircraftTypes]
+1=TROCKET
+2=TPLANE
+
+[InfantryTypes]
+1=TBORIS
+
+[TLAUNCHER]
+Strength=500
+Spawns=TROCKET
+SpawnsNumber=4
+SpawnRegenRate=250
+
+[TROCKET]
+Strength=40
+Speed=40
+
+[TPLANE]
+Ammo=3
+
+[TBORIS]
+AirstrikeTeam=3
+AirstrikeTeamType=TPLANE
+AirstrikeRechargeTime=900
+EliteAirstrikeTeam=5
+EliteAirstrikeTeamType=TPLANE
+EliteAirstrikeRechargeTime=600
+
+[General]
+V3RocketType=TROCKET
+V3RocketPauseFrames=12
+V3RocketTiltFrames=30
+V3RocketPitchInitial=0.25
+V3RocketPitchFinal=0.375
+V3RocketAcceleration=2
+V3RocketDamage=260
+V3RocketEliteDamage=330
+
+[CombatDamage]
+V3Warhead=TWH
+V3EliteWarhead=TEWH
+
+[V3Launcher]
+ROF=300
+Range=20
+MinimumRange=4.5
+
+[TWH]
+Verses=10%,20%,30%,40%,50%,60%,70%,80%,90%,100%,5%
+
+[TEWH]
+Verses=15%,25%,35%,45%,55%,65%,75%,85%,95%,100%,10%
+"""
+
+_MISSILE_DAMAGE = {"Warhead@1Dam": _node("SpreadDamage", Damage=_node("50"), Versus=_node(Heavy=_node("50")))}
+
+MISSILE_ACTORS: dict[str, Any] = {
+    "tlauncher": _node(Health=_node(), MissileSpawnerParent=_node()),
+    "trocket": _node(Health=_node(), BallisticMissile=_node()),
+    "tplane": _node(AmmoPool=_node()),
+    "tboris": _node(**{"AirstrikeOnAttack": _node(), "AirstrikeOnAttack@elite": _node()}),
+}
+
+MISSILE_WEAPONS: dict[str, Any] = {
+    "V3Rocket": _node(**_MISSILE_DAMAGE),
+    "V3RocketE": _node(**_MISSILE_DAMAGE),
+}
+
+
+def _missile_index(actors: dict[str, Any] | None = None, weapons: dict[str, Any] | None = None) -> str:
+    """The engine's rules index for MISSILE_RULES."""
+    return json.dumps({"actors": actors or MISSILE_ACTORS, "weapons": weapons or MISSILE_WEAPONS})
+
+
+def _import_missile_rules(
+    rules: str = MISSILE_RULES, index: str | None = None
+) -> tuple[dict[str, Any], dict[str, Any], r.ImportSummary]:
+    """Import `rules`, a variant of MISSILE_RULES, with the committed mapping and the missile index."""
+    return _import(rules, index or _missile_index())
+
+
+def _without_section(rules: str, name: str) -> str:
+    """`rules` with its one `[name]` section and the keys below it taken out."""
+    start = rules.index(f"[{name}]\n")
+    end = rules.find("\n[", start + len(name) + 2)
+    return rules[:start] + ("" if end < 0 else rules[end + 1 :])
+
+
+# Spawners
+
+
+def test_a_launcher_writes_the_types_it_spawns() -> None:
+    """Spawns and SpawnsNumber together name the spawned type, repeated as often as it spawns at once."""
+    actor_tree, _, summary = _import_missile_rules()
+    assert actor_tree["tlauncher"]["MissileSpawnerParent"] == {
+        "Actors": "trocket, trocket, trocket, trocket",
+        "RespawnTicks": "250",
+    }
+    assert summary.spawners == 1
+
+
+@pytest.mark.parametrize(
+    ("rules", "kept"),
+    [
+        (
+            MISSILE_RULES.replace("Spawns=TROCKET\n", "Spawns=TNONE\n"),
+            "[TLAUNCHER] Spawns=TNONE: no actor of that name",
+        ),
+        (
+            MISSILE_RULES.replace("SpawnsNumber=4\n", "SpawnsNumber=0\n"),
+            "[TLAUNCHER] SpawnsNumber=0: a spawner must carry at least one",
+        ),
+        (
+            MISSILE_RULES.replace("SpawnsNumber=4\n", "SpawnsNumber=x\n"),
+            "[TLAUNCHER] SpawnsNumber=x: not an integer: 'x'",
+        ),
+    ],
+)
+def test_a_spawner_whose_keys_read_badly_keeps_its_hand_written_actors(rules: str, kept: str) -> None:
+    """Each of the two keys read badly on its own keeps Actors and says why."""
+    actor_tree, _, summary = _import_missile_rules(rules)
+    assert actor_tree["tlauncher"]["MissileSpawnerParent"] == {"RespawnTicks": "250"}
+    assert kept in summary.kept
+
+
+def test_a_spawner_with_only_one_of_the_two_keys_writes_nothing() -> None:
+    """Neither key alone says what to spawn, so nothing is written and nothing is reported."""
+    rules = MISSILE_RULES.replace("SpawnsNumber=4\n", "")
+    actor_tree, _, summary = _import_missile_rules(rules)
+    assert actor_tree["tlauncher"]["MissileSpawnerParent"] == {"RespawnTicks": "250"}
+    assert not any("Spawns" in entry for entry in summary.kept)
+
+
+def test_an_actor_without_the_spawner_trait_gets_no_actors() -> None:
+    """Only an actor that already has the trait takes Actors, so a merged override can't add one."""
+    index = _missile_index(actors={**MISSILE_ACTORS, "tlauncher": _node(Health=_node())})
+    actor_tree, _, summary = _import_missile_rules(MISSILE_RULES, index)
+    assert "MissileSpawnerParent" not in actor_tree["tlauncher"]
+    assert summary.spawners == 0
+
+
+# Missiles
+
+
+def test_a_missile_takes_its_flight_values() -> None:
+    """[General]'s <prefix>Type names the missile's type; its actor takes every flight row of that prefix."""
+    actor_tree, _, summary = _import_missile_rules()
+    assert actor_tree["trocket"] == {
+        "Health": {"HP": "40"},
+        "BallisticMissile": {
+            "RestTicks": "12",
+            "TiltTicks": "30",
+            "InitialPitch": "64",
+            "LaunchPitch": "96",
+            "Acceleration": "30",
+            "Speed": "600",
+        },
+    }  # fmt: skip
+    assert summary.missiles == 1
+
+
+def test_a_missile_whose_type_is_missing_is_reported() -> None:
+    """The table's second missile has no type in [General], so the import says so and loads no flight."""
+    _, _, summary = _import_missile_rules()
+    assert "[General] DMislType: missing" in summary.kept
+    assert summary.unmatched_weapons == 2, "the second missile has neither of its weapons in this index"
+
+
+def test_a_missile_actor_without_the_flight_trait_still_counts_as_one_missile() -> None:
+    """The flight rows go only into traits the missile already has, but it is still one loaded missile."""
+    index = _missile_index(actors={**MISSILE_ACTORS, "trocket": _node(Health=_node())})
+    actor_tree, _, summary = _import_missile_rules(MISSILE_RULES, index)
+    assert actor_tree["trocket"] == {"Health": {"HP": "40"}}
+    assert summary.missiles == 1
+
+
+def test_a_missile_type_with_no_actor_counts_one_more_unmatched_type() -> None:
+    """A missile whose type names no actor is an unmatched type, like any other listed INI type."""
+    rules = MISSILE_RULES.replace("V3RocketType=TROCKET\n", "V3RocketType=TNONE\n")
+    _, _, one = _import_missile_rules(rules)
+    _, _, none = _import_missile_rules()
+    assert one.unmatched_types == none.unmatched_types + 1
+
+
+# Missile weapons
+
+_TWH_VERSES = {
+    "None": "10", "Flak": "20", "Plate": "30", "Light": "40", "Medium": "50", "Heavy": "60",
+    "Wood": "70", "Steel": "80", "Concrete": "90", "Drone": "100", "Rocket": "5",
+}  # fmt: skip
+
+_TEWH_VERSES = {
+    "None": "15", "Flak": "25", "Plate": "35", "Light": "45", "Medium": "55", "Heavy": "65",
+    "Wood": "75", "Steel": "85", "Concrete": "95", "Drone": "100", "Rocket": "10",
+}  # fmt: skip
+
+
+def test_a_missile_weapon_takes_its_launcher_section_and_its_warhead() -> None:
+    """The weapon takes every row of its launcher's INI section, and the damage and Verses named for it."""
+    _, weapon_tree, summary = _import_missile_rules()
+    assert weapon_tree["V3Rocket"] == {
+        "ReloadDelay": "300",
+        "Range": "20c0",
+        "MinRange": "4c512",
+        "Warhead@1Dam": ("SpreadDamage", {"Damage": "260", "Versus": _TWH_VERSES}),
+    }  # fmt: skip
+    assert weapon_tree["V3RocketE"] == {
+        "ReloadDelay": "300",
+        "Range": "20c0",
+        "MinRange": "4c512",
+        "Warhead@1Dam": ("SpreadDamage", {"Damage": "330", "Versus": _TEWH_VERSES}),
+    }  # fmt: skip
+    assert summary.weapons == 2
+
+
+def test_a_missile_whose_launcher_section_is_missing_keeps_range_and_reload() -> None:
+    """Without the launcher's INI section there is no ROF, Range or MinimumRange to read."""
+    rules = _without_section(MISSILE_RULES, "V3Launcher")
+    _, weapon_tree, summary = _import_missile_rules(rules)
+    assert set(weapon_tree["V3Rocket"]) == {"Warhead@1Dam"}
+    assert set(weapon_tree["V3RocketE"]) == {"Warhead@1Dam"}
+    assert weapon_tree["V3Rocket"]["Warhead@1Dam"][1]["Damage"] == "260"
+    assert weapon_tree["V3RocketE"]["Warhead@1Dam"][1]["Damage"] == "330"
+    assert any("[V3Launcher]: missing, so V3Rocket keeps its range and reload" in e for e in summary.kept)
+    assert any("so V3RocketE keeps its range and reload" in entry for entry in summary.kept)
+
+
+def test_a_missile_without_combat_damage_keeps_the_versus() -> None:
+    """The Verses come from the warhead [CombatDamage] names; without it, the hand-written Versus stays."""
+    rules = _without_section(MISSILE_RULES, "CombatDamage")
+    _, weapon_tree, summary = _import_missile_rules(rules)
+    assert weapon_tree["V3Rocket"]["Warhead@1Dam"][1] == {"Damage": "260"}
+    assert weapon_tree["V3RocketE"]["Warhead@1Dam"][1] == {"Damage": "330"}
+    assert not any("CombatDamage" in entry or "Warhead" in entry for entry in summary.kept)
+
+
+def test_a_missile_weapon_with_two_damage_warheads_takes_no_damage() -> None:
+    """A weapon whose index node has two damage warheads keeps its hand-written damage."""
+    weapons = {
+        "V3Rocket": _node(
+            **{
+                "Warhead@a": _node("SpreadDamage", Damage=_node("50")),
+                "Warhead@b": _node("TargetDamage", Damage=_node("25")),
+            }
+        ),
+        "V3RocketE": MISSILE_WEAPONS["V3RocketE"],
+    }
+    _, weapon_tree, summary = _import_missile_rules(MISSILE_RULES, _missile_index(weapons=weapons))
+    assert weapon_tree["V3Rocket"] == {"ReloadDelay": "300", "Range": "20c0", "MinRange": "4c512"}
+    assert summary.without_one_damage_warhead == 1
+
+
+def test_rules_without_general_keep_the_missiles_hand_written() -> None:
+    """With no [General] there is neither a missile type nor a damage, so no missile row writes anything."""
+    rules = _without_section(MISSILE_RULES, "General")
+    actor_tree, weapon_tree, summary = _import_missile_rules(rules)
+    assert "[General]: missing, so the missiles keep their hand-written values" in summary.kept
+    assert actor_tree["trocket"]["BallisticMissile"] == {"Speed": "600"}, (
+        "the missile's own section still sets it"
+    )
+    assert "V3Rocket" not in weapon_tree and "V3RocketE" not in weapon_tree
+
+
+# Air strikes and ammo
+
+
+def test_an_airstrike_soldier_writes_its_team_and_the_plane_its_ammo() -> None:
+    """AirstrikeTeam* sets the squad, and its type's name is written in lower case as the actor name."""
+    actor_tree, _, _ = _import_missile_rules()
+    assert actor_tree["tboris"] == {
+        "AirstrikeOnAttack": {"SquadSize": "3", "UnitType": "tplane", "RechargeTicks": "900"},
+        "AirstrikeOnAttack@elite": {"SquadSize": "5", "UnitType": "tplane", "RechargeTicks": "600"},
+    }  # fmt: skip
+    assert actor_tree["tplane"] == {"AmmoPool": {"Ammo": "3"}}
+
+
+def test_minimum_range_is_written_into_every_weapon() -> None:
+    """MinimumRange is a weapon row, so it reaches every INI weapon section that has one."""
+    rules = RULES.replace("ROF=17\nRange=3.25", "ROF=17\nRange=3.25\nMinimumRange=1")
+    _, weapon_tree, _ = _import(rules)
+    assert weapon_tree["TGUN"]["MinRange"] == "1c0"
+
+
+# The spawner, missile and flight tables of the mapping
+
+_SPAWNER_ROW = '[[spawner]]\ntrait = "MissileSpawnerParent"\nfield = "Actors"\n'
+
+_MISSILE_ROW = """\
+[[missile]]
+prefix = "TMISS"
+warhead_prefix = "TMW"
+launcher_weapon = "TML"
+weapon = "TMISL"
+elite_weapon = "TMISE"
+"""
+
+_FLIGHT_ROW = """\
+[[missile_flight]]
+ini = "PauseFrames"
+trait = "BallisticMissile"
+field = "RestTicks"
+conversion = "frames"
+"""
+
+
+@pytest.mark.parametrize(
+    ("toml", "message"),
+    [
+        (_LISTS + _SPAWNER_ROW.replace('field = "Actors"\n', ""), "field"),
+        (_LISTS + _MISSILE_ROW.replace("elite_weapon = ", "wrong = "), "elite_weapon"),
+        (_LISTS + _MISSILE_ROW.replace('prefix = "TMISS"', 'prefix = ""'), "prefix"),
+        (_LISTS + _FLIGHT_ROW + 'why = "x"\n', "why"),
+    ],
+)
+def test_the_spawner_and_missile_tables_are_parsed_strictly(toml: str, message: str) -> None:
+    """Every key of the three new tables is checked as strictly as the existing rows."""
+    with pytest.raises(r.RulesImportError, match=message):
+        r.load_mapping(toml)
+
+
+def test_a_spawner_limited_to_another_list_writes_nothing() -> None:
+    """A spawner row's lists limit it to the types found first in those lists, as an actor row's do."""
+    lists = 'actor_lists = ["InfantryTypes", "VehicleTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
+    row = _SPAWNER_ROW.replace('field = "Actors"\n', 'field = "Actors"\nlists = ["InfantryTypes"]\n')
+    _, _, every_list = _import_with(lists + _SPAWNER_ROW, MISSILE_RULES, _missile_index())
+    assert every_list.spawners == 1, "without the limit, the vehicle launcher's load is written"
+    actor_tree, _, summary = _import_with(lists + row, MISSILE_RULES, _missile_index())
+    assert "tlauncher" not in actor_tree
+    assert summary.spawners == 0
+
+
+# What the command line reports of spawners and missiles
+
+
+def test_main_reports_the_spawners_and_missiles_it_loaded(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The command line reports both counts on a line of their own."""
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(MISSILE_RULES.encode("cp1252"))
+    index = tmp_path / "index.json"
+    index.write_text(_missile_index(), encoding="utf-8")
+    code = r.main(
+        [
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--index", str(index),
+            "--rules-output", str(tmp_path / "out" / "rules.yaml"),
+            "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
+        ]
+    )  # fmt: skip
+    assert code == 0
+    assert "1 spawners' loads and 1 missiles' flights" in capsys.readouterr().out.splitlines()

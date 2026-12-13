@@ -8,6 +8,12 @@
 # [[weapon]] rows set fields of the weapon itself, for sections that have a Warhead key.
 # [[damage_warhead]] rows set fields of the weapon's one damage warhead; the importer also
 # sets that warhead's Versus from the Verses of the INI warhead the weapon names.
+# [[spawner]] rows name the trait field that takes the load a launcher's section names with
+# Spawns and SpawnsNumber.
+# [[missile]] rows name a missile's prefix in [General], which holds its flight's keys and
+# its damage, its warheads' prefix in [CombatDamage], its launcher's INI weapon, and our
+# two weapons for it, a rookie's and an elite one.
+# [[missile_flight]] rows set fields of a missile's own actor from its prefixed keys.
 
 actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"]
 damage_warheads = ["SpreadDamage", "TargetDamage"]
@@ -132,6 +138,65 @@ trait = "Passenger"
 field = "Weight"
 conversion = "integer"
 
+# A launcher rebuilds each missile it has launched in this many frames, and so in as many ticks.
+[[actor]]
+ini = "SpawnRegenRate"
+trait = "MissileSpawnerParent"
+field = "RespawnTicks"
+conversion = "frames"
+
+# A missile's own section gives the top speed its flight accelerates to.
+[[actor]]
+ini = "Speed"
+trait = "BallisticMissile"
+field = "Speed"
+conversion = "speed"
+
+# An aircraft's shots before it must rearm; a strike plane, which rearms nowhere, leaves after its last.
+[[actor]]
+ini = "Ammo"
+trait = "AmmoPool"
+field = "Ammo"
+conversion = "integer"
+
+# Boris's air strike: how many planes answer him, which plane they are, and how long before he can call the
+# next team; an elite Boris's from the Elite keys.
+[[actor]]
+ini = "AirstrikeTeam"
+trait = "AirstrikeOnAttack"
+field = "SquadSize"
+conversion = "integer"
+
+[[actor]]
+ini = "AirstrikeTeamType"
+trait = "AirstrikeOnAttack"
+field = "UnitType"
+conversion = "actor_name"
+
+[[actor]]
+ini = "AirstrikeRechargeTime"
+trait = "AirstrikeOnAttack"
+field = "RechargeTicks"
+conversion = "frames"
+
+[[actor]]
+ini = "EliteAirstrikeTeam"
+trait = "AirstrikeOnAttack@elite"
+field = "SquadSize"
+conversion = "integer"
+
+[[actor]]
+ini = "EliteAirstrikeTeamType"
+trait = "AirstrikeOnAttack@elite"
+field = "UnitType"
+conversion = "actor_name"
+
+[[actor]]
+ini = "EliteAirstrikeRechargeTime"
+trait = "AirstrikeOnAttack@elite"
+field = "RechargeTicks"
+conversion = "frames"
+
 [[weapon]]
 ini = "ROF"
 field = "ReloadDelay"
@@ -146,6 +211,12 @@ conversion = "cells"
 ini = "Burst"
 field = "Burst"
 conversion = "integer"
+
+# A weapon can't fire at a target closer than this.
+[[weapon]]
+ini = "MinimumRange"
+field = "MinRange"
+conversion = "cells"
 
 [[damage_warhead]]
 ini = "Damage"
@@ -179,3 +250,57 @@ list = "VehicleTypes"
 trait = "ProductionCostMultiplier@industrialplant"
 field = "Multiplier"
 conversion = "percent"
+
+# A launcher's section names the missile it carries and how many; OpenRA lists the missile once for each
+# place aboard.
+[[spawner]]
+trait = "MissileSpawnerParent"
+field = "Actors"
+
+# The V3's rocket and the dreadnought's missile. The prefix of a missile's warheads in [CombatDamage]
+# needn't be its prefix in [General]: the V3's rocket's are V3Warhead and V3EliteWarhead.
+[[missile]]
+prefix = "V3Rocket"
+warhead_prefix = "V3"
+launcher_weapon = "V3Launcher"
+weapon = "V3Rocket"
+elite_weapon = "V3RocketE"
+
+[[missile]]
+prefix = "DMisl"
+warhead_prefix = "DMisl"
+launcher_weapon = "DredLauncher"
+weapon = "DMisl"
+elite_weapon = "DMislE"
+
+# A missile's flight: how long it rests on its launcher, how long it tilts from the pitch it rests at to
+# the one it launches at, both pitches, and the speed it gains each tick.
+[[missile_flight]]
+ini = "PauseFrames"
+trait = "BallisticMissile"
+field = "RestTicks"
+conversion = "frames"
+
+[[missile_flight]]
+ini = "TiltFrames"
+trait = "BallisticMissile"
+field = "TiltTicks"
+conversion = "frames"
+
+[[missile_flight]]
+ini = "PitchInitial"
+trait = "BallisticMissile"
+field = "InitialPitch"
+conversion = "pitch"
+
+[[missile_flight]]
+ini = "PitchFinal"
+trait = "BallisticMissile"
+field = "LaunchPitch"
+conversion = "pitch"
+
+[[missile_flight]]
+ini = "Acceleration"
+trait = "BallisticMissile"
+field = "Acceleration"
+conversion = "acceleration"

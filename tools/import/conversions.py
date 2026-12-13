@@ -8,8 +8,10 @@ basis are documented in docs/design/importers.md ("Unit conversions").
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable
+from fractions import Fraction
 
 from csf_to_fluent import fluent_key
 
@@ -19,6 +21,8 @@ WDIST_PER_LEPTON = 4
 SPEED_FACTOR = 15
 FACING_RATE_FACTOR = 4
 TICKS_PER_MINUTE = 1500
+# WAngle steps in a right angle: the original's pitches are fractions of one.
+QUARTER_TURN = 256
 
 # The original stores the whole part of a fixed point number in 16 bits.
 _MAX_WHOLE = 0xFFFF
@@ -56,6 +60,7 @@ OMNI_CRUSH_CLASS = "omnicrushable"
 _INTEGER_PATTERN = re.compile(r"[+-]?[0-9]+")
 _PERCENT_PATTERN = re.compile(r"([0-9]+)%")
 _DECIMAL_PATTERN = re.compile(r"(?P<whole>[0-9]*)(?:\.(?P<fraction>[0-9]*))?")
+_TYPE_NAME_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 
 # The first letters the original reads as true.
 _TRUE_INITIALS = frozenset("yYtT1")
@@ -166,6 +171,42 @@ def facing_rate(text: str) -> int:
     return value * FACING_RATE_FACTOR
 
 
+def _decimal(text: str, what: str) -> Fraction:
+    """Read a non-negative decimal exactly, for the keys the original reads as floating point numbers."""
+    stripped = text.strip()
+    match = _DECIMAL_PATTERN.fullmatch(stripped)
+    if match is None or not (match.group("whole") or match.group("fraction")):
+        raise ConversionError(f"not {what}: {text!r}")
+    return Fraction(stripped)
+
+
+def _round_half_up(value: Fraction) -> int:
+    """Round a fraction to the nearest integer, breaking ties up."""
+    return math.floor(value + Fraction(1, 2))
+
+
+def pitch(text: str) -> int:
+    """Read an INI pitch, a fraction of a right angle with 1.0 straight up, and write it in WAngle steps.
+
+    The steps are rounded half up; a pitch past straight up is refused.
+    """
+    value = _decimal(text, "a pitch") * QUARTER_TURN
+    if value > QUARTER_TURN:
+        raise ConversionError(f"a pitch past straight up: {text!r}")
+    return _round_half_up(value)
+
+
+def acceleration(text: str) -> int:
+    """Read an INI acceleration, the speed a missile gains each frame, as WDist per tick per tick.
+
+    It is scaled by the speed factor and rounded half up; one too small to move a missile at all is refused.
+    """
+    value = _round_half_up(_decimal(text, "an acceleration") * SPEED_FACTOR)
+    if value == 0:
+        raise ConversionError(f"an acceleration too small to move: {text!r}")
+    return value
+
+
 def armor(text: str) -> str:
     """Read an INI armor type name and write the OpenRA one."""
     openra_name = ARMOR_NAMES.get(text.strip().lower())
@@ -190,6 +231,18 @@ def csf_key(text: str) -> str:
     if not label:
         raise ConversionError(f"not a string label: {text!r}")
     return fluent_key(label)
+
+
+def actor_name(text: str) -> str:
+    """Read an INI type name and write the actor name the YAML gives that type, the same in lower case.
+
+    A list, an empty value or a name with other characters than ASCII letters, digits, ``_`` and ``-`` is
+    refused.
+    """
+    name = text.strip()
+    if _TYPE_NAME_PATTERN.fullmatch(name) is None:
+        raise ConversionError(f"not a type name: {text!r}")
+    return name.lower()
 
 
 def ini_bool(text: str) -> bool:
@@ -251,6 +304,14 @@ def _percent_yaml(text: str) -> str:
     return str(percent(text))
 
 
+def _pitch_yaml(text: str) -> str:
+    return str(pitch(text))
+
+
+def _acceleration_yaml(text: str) -> str:
+    return str(acceleration(text))
+
+
 CONVERSIONS: dict[str, Callable[[str], str]] = {
     "integer": _integer_yaml,
     "cells": cells_to_wdist,
@@ -262,6 +323,9 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "minutes": _minutes_yaml,
     "percent": _percent_yaml,
     "csf_key": csf_key,
+    "actor_name": actor_name,
+    "pitch": _pitch_yaml,
+    "acceleration": _acceleration_yaml,
     "occupier_cargo": occupier_cargo,
     "omni_crush_classes": omni_crush_classes,
 }

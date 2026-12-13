@@ -16,7 +16,7 @@ import subprocess
 import sys
 import tomllib
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TypeVar
 
 import csf_to_fluent
@@ -40,6 +40,8 @@ _OPTIONAL_ACTOR_ROW_KEYS = frozenset({"lists"})
 _ROW_KEYS = frozenset({"ini", "field", "conversion"})
 _POWER_ROW_KEYS = frozenset({"ini", "field", "conversion", "list", "traits"})
 _BONUS_ROW_KEYS = frozenset({"ini", "list", "trait", "field", "conversion"})
+_SPAWNER_ROW_KEYS = frozenset({"trait", "field"})
+_MISSILE_FLIGHT_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 
 
 class RulesImportError(ValueError):
@@ -93,6 +95,36 @@ class BonusRow:
 
 
 @dataclass(frozen=True)
+class SpawnerRow:
+    """One missile spawner's load mapping row.
+
+    A launcher names the actor it carries with `Spawns` and how many of them with `SpawnsNumber`; the row says
+    which trait field takes that load, and optionally the type lists its launchers are found in. An empty
+    `lists` means every list.
+    """
+
+    trait: str
+    field: str
+    lists: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class MissileRow:
+    """One missile's mapping row.
+
+    A missile has no section of its own: `[General]` holds its flight's keys and its damage under `prefix`,
+    and `[CombatDamage]` names its warheads under `warhead_prefix`, which can be another. Our two weapons for
+    it, `weapon` and `elite_weapon`, take their range and reload from the launcher's INI weapon.
+    """
+
+    prefix: str
+    warhead_prefix: str
+    launcher_weapon: str
+    weapon: str
+    elite_weapon: str
+
+
+@dataclass(frozen=True)
 class Mapping:
     """The whole mapping table: what to import and how each row converts."""
 
@@ -103,6 +135,9 @@ class Mapping:
     damage_warhead_rows: tuple[Row, ...]
     power_rows: tuple[PowerRow, ...] = ()
     bonus_rows: tuple[BonusRow, ...] = ()
+    spawner_rows: tuple[SpawnerRow, ...] = ()
+    missiles: tuple[MissileRow, ...] = ()
+    missile_flight_rows: tuple[Row, ...] = ()
 
 
 @dataclass
@@ -115,6 +150,8 @@ class ImportSummary:
     changed: int = 0
     powers: int = 0
     discounted: int = 0
+    spawners: int = 0
+    missiles: int = 0
     # Actors the original discounts whose rules lack the trait that would take the discount.
     undiscounted: list[str] = field(default_factory=list)
     # Occupiers that weigh more than one soldier, each with its weight.
@@ -250,6 +287,34 @@ def _bonus_rows(data: dict[str, object], known_lists: set[str]) -> tuple[BonusRo
     )
 
 
+def _spawner_rows(data: dict[str, object], known_lists: set[str]) -> tuple[SpawnerRow, ...]:
+    """Read the [[spawner]] table out of the mapping table."""
+    result: list[SpawnerRow] = []
+    for where, entry in _entries(data, "spawner", _SPAWNER_ROW_KEYS, frozenset({"lists"})):
+        lists: tuple[str, ...] = ()
+        if "lists" in entry:
+            lists = tuple(_known_list(name, known_lists, where) for name in _name_list(entry, "lists", where))
+        result.append(
+            SpawnerRow(trait=_text(entry, "trait", where), field=_text(entry, "field", where), lists=lists)
+        )
+    return tuple(result)
+
+
+def _missile_rows(data: dict[str, object]) -> tuple[MissileRow, ...]:
+    """Read the [[missile]] table out of the mapping table."""
+    keys = frozenset({"prefix", "warhead_prefix", "launcher_weapon", "weapon", "elite_weapon"})
+    return tuple(
+        MissileRow(
+            prefix=_text(entry, "prefix", where),
+            warhead_prefix=_text(entry, "warhead_prefix", where),
+            launcher_weapon=_text(entry, "launcher_weapon", where),
+            weapon=_text(entry, "weapon", where),
+            elite_weapon=_text(entry, "elite_weapon", where),
+        )
+        for where, entry in _entries(data, "missile", keys)
+    )
+
+
 def load_mapping(text: str) -> Mapping:
     """Read the TOML mapping table; every problem becomes a RulesImportError."""
     try:
@@ -258,7 +323,16 @@ def load_mapping(text: str) -> Mapping:
         raise RulesImportError(f"mapping: not TOML: {e}") from e
 
     required = {"actor_lists", "damage_warheads"}
-    optional = {"actor", "weapon", "damage_warhead", "support_power", "cost_bonus"}
+    optional = {
+        "actor",
+        "weapon",
+        "damage_warhead",
+        "support_power",
+        "cost_bonus",
+        "spawner",
+        "missile",
+        "missile_flight",
+    }
     unknown = sorted(set(parsed) - required - optional)
     if unknown:
         raise RulesImportError(f"mapping: unknown top-level key(s): {', '.join(unknown)}")
@@ -274,6 +348,9 @@ def load_mapping(text: str) -> Mapping:
         damage_warhead_rows=_rows(parsed, "damage_warhead", _ROW_KEYS, known_lists),
         power_rows=_power_rows(parsed, known_lists),
         bonus_rows=_bonus_rows(parsed, known_lists),
+        spawner_rows=_spawner_rows(parsed, known_lists),
+        missiles=_missile_rows(parsed),
+        missile_flight_rows=_rows(parsed, "missile_flight", _MISSILE_FLIGHT_ROW_KEYS, known_lists),
     )
 
 
@@ -519,6 +596,59 @@ def _import_actors(
             )
 
 
+def _import_spawners(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Import what each mapped launcher carries into its spawner trait.
+
+    A launcher names one carried actor with Spawns and how many of them with SpawnsNumber; the load is that
+    actor named once per place aboard. Types without an actor are counted by _import_actors, not here.
+    """
+    folded = _by_folded_name(actors, "actor")
+    for list_name, type_name in _listed_types(rules, mapping.actor_lists):
+        actor_key = folded.get(type_name.casefold())
+        if actor_key is None:
+            continue
+        section = rules.section(type_name)
+        if section is None:
+            continue
+        node = actors[actor_key]
+        for row in mapping.spawner_rows:
+            if row.lists and list_name not in row.lists:
+                continue
+            trait_node = node.nodes.get(row.trait)
+            if trait_node is None:
+                continue
+            spawns = section.get("Spawns")
+            number = section.get("SpawnsNumber")
+            if spawns is None or number is None:
+                continue
+            spawned_key = folded.get(spawns.text.casefold())
+            if spawned_key is None:
+                summary.kept.append(f"[{section.name}] Spawns={spawns.text}: no actor of that name")
+                continue
+            count_text = _read(section, "SpawnsNumber", "integer", summary)
+            # A value the conversion rejects was reported by it already; only a whole one below one is new.
+            if count_text is None or int(count_text) < 1:
+                if count_text is not None:
+                    summary.kept.append(
+                        f"[{section.name}] SpawnsNumber={number.text}: a spawner must carry at least one"
+                    )
+                continue
+            _store(
+                tree,
+                (actor_key, row.trait, row.field),
+                ", ".join([spawned_key] * int(count_text)),
+                _current(trait_node, row.field),
+                summary,
+            )
+            summary.spawners += 1
+
+
 def _power_traits(node: Node, traits: tuple[str, ...]) -> list[str]:
     """The actor's trait keys whose name before any `@` is one of `traits`."""
     return [key for key in node.nodes if key.partition("@")[0] in traits]
@@ -746,6 +876,58 @@ def _damage_warhead_keys(node: Node, damage_warheads: tuple[str, ...]) -> list[s
     ]
 
 
+def _one_damage_warhead(node: Node, mapping: Mapping, summary: ImportSummary) -> str | None:
+    """The key of the weapon's one damage warhead, or None when it has none or several.
+
+    A weapon that fires more than one kind of warhead can't say which one the INI Damage belongs to, so its
+    damage stays hand-written; every such weapon is counted once.
+    """
+    keys = _damage_warhead_keys(node, mapping.damage_warheads)
+    if len(keys) != 1:
+        summary.without_one_damage_warhead += 1
+        return None
+    return keys[0]
+
+
+def _import_verses(
+    rules: IniFile,
+    warhead_name: str,
+    *,
+    warhead_node: Node,
+    path: tuple[str, ...],
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Import the INI warhead's Verses into the Versus below `path` in `tree`.
+
+    The Versus says what share of one damage type each armour type takes; an INI warhead with no section or no
+    Verses leaves the hand-written Versus alone.
+    """
+    warhead_section = rules.section(warhead_name)
+    if warhead_section is None:
+        return
+    verses = warhead_section.get("Verses")
+    if verses is None:
+        return
+    verses_by_armor = _converted(verses.text, versus, warhead_section.name, "Verses", summary)
+    if verses_by_armor is None:
+        return
+    for armor, percent in verses_by_armor.items():
+        current = _current(warhead_node, "Versus", armor)
+        _store(tree, (*path, "Versus", armor), str(percent), current, summary)
+
+
+def _keep_warhead_type(tree: Tree, weapon_key: str, warhead_key: str, warhead_node: Node) -> None:
+    """Write the damage warhead's own type back onto the written weapon.
+
+    The engine holds a weapon's warheads' types in their node values and names them `Warhead` or `Warhead@n`;
+    an override that sets fields of one must repeat that type, or it would add a warhead of no type instead.
+    """
+    written = tree.get(weapon_key)
+    if written is not None:
+        _set_value(written.nodes, warhead_key, warhead_node.value)
+
+
 def _import_weapons(
     rules: IniFile,
     mapping: Mapping,
@@ -780,12 +962,9 @@ def _import_weapons(
                 string_keys=string_keys,
             )
 
-        damage_keys = _damage_warhead_keys(node, mapping.damage_warheads)
-        if len(damage_keys) != 1:
-            summary.without_one_damage_warhead += 1
+        warhead_key = _one_damage_warhead(node, mapping, summary)
+        if warhead_key is None:
             continue
-
-        warhead_key = damage_keys[0]
         warhead_node = node.nodes[warhead_key]
         for row in mapping.damage_warhead_rows:
             _import_row(
@@ -798,18 +977,187 @@ def _import_weapons(
                 string_keys=string_keys,
             )
 
-        warhead_section = rules.section(warhead.text)
-        if warhead_section is not None and (verses := warhead_section.get("Verses")) is not None:
-            verses_by_armor = _converted(verses.text, versus, warhead_section.name, "Verses", summary)
-            if verses_by_armor is not None:
-                for armor, percent in verses_by_armor.items():
-                    path = (weapon_key, warhead_key, "Versus", armor)
-                    current = _current(warhead_node, "Versus", armor)
-                    _store(tree, path, str(percent), current, summary)
+        _import_verses(
+            rules,
+            warhead.text,
+            warhead_node=warhead_node,
+            path=(weapon_key, warhead_key),
+            tree=tree,
+            summary=summary,
+        )
+        _keep_warhead_type(tree, weapon_key, warhead_key, warhead_node)
 
-        written = tree.get(weapon_key)
-        if written is not None:
-            _set_value(written.nodes, warhead_key, warhead_node.value)
+
+def _import_missile_flight(
+    general: IniSection,
+    missile: MissileRow,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    summary: ImportSummary,
+    *,
+    folded_actors: dict[str, str],
+    actor_tree: Tree,
+    string_keys: frozenset[str],
+) -> None:
+    """Import one missile's flight into the actor that flies it.
+
+    `[General]` names that actor with `<prefix>Type` and holds the flight's keys under the same prefix; each
+    goes into the trait its flight row names, where the actor has that trait.
+    """
+    prefix = missile.prefix
+    type_entry = general.get(prefix + "Type")
+    if type_entry is None:
+        summary.kept.append(f"[General] {prefix}Type: missing")
+        return
+
+    actor_key = folded_actors.get(type_entry.text.casefold())
+    if actor_key is None:
+        summary.unmatched_types += 1
+        return
+    summary.missiles += 1
+
+    missile_actor = actors[actor_key]
+    for row in mapping.missile_flight_rows:
+        trait_node = missile_actor.nodes.get(row.trait)
+        if trait_node is None:
+            continue
+        _import_row(
+            general,
+            replace(row, ini=prefix + row.ini),
+            node=trait_node,
+            path=(actor_key, row.trait),
+            tree=actor_tree,
+            summary=summary,
+            string_keys=string_keys,
+        )
+
+
+def _import_missile_weapons(
+    rules: IniFile,
+    missile: MissileRow,
+    mapping: Mapping,
+    weapons: dict[str, Node],
+    summary: ImportSummary,
+    *,
+    general: IniSection,
+    combat: IniSection | None,
+    folded_weapons: dict[str, str],
+    weapon_tree: Tree,
+    string_keys: frozenset[str],
+) -> None:
+    """Import the two weapons a launcher fires its missile with, a rookie's and an elite one.
+
+    Both take their range and reload from the launcher's INI weapon, which sets the pace of its launches. Each
+    takes its damage from `[General]`'s `<prefix>Damage` or `<prefix>EliteDamage`, and its Versus from the INI
+    warhead that `[CombatDamage]` names for its rank.
+    """
+    prefix = missile.prefix
+    launcher = rules.section(missile.launcher_weapon)
+    for weapon_name, rank in ((missile.weapon, ""), (missile.elite_weapon, "Elite")):
+        weapon_key = folded_weapons.get(weapon_name.casefold())
+        if weapon_key is None:
+            summary.unmatched_weapons += 1
+            continue
+        summary.weapons += 1
+        missile_weapon = weapons[weapon_key]
+
+        if launcher is None:
+            summary.kept.append(
+                f"[{missile.launcher_weapon}]: missing, so {weapon_key} keeps its range and reload"
+            )
+        else:
+            for row in mapping.weapon_rows:
+                _import_row(
+                    launcher,
+                    row,
+                    node=missile_weapon,
+                    path=(weapon_key,),
+                    tree=weapon_tree,
+                    summary=summary,
+                    string_keys=string_keys,
+                )
+
+        damage_key = _one_damage_warhead(missile_weapon, mapping, summary)
+        if damage_key is None:
+            continue
+        warhead_node = missile_weapon.nodes[damage_key]
+        for row in mapping.damage_warhead_rows:
+            _import_row(
+                general,
+                replace(row, ini=prefix + rank + row.ini),
+                node=warhead_node,
+                path=(weapon_key, damage_key),
+                tree=weapon_tree,
+                summary=summary,
+                string_keys=string_keys,
+            )
+
+        # Its warhead's key may have another prefix; without one, the hand-written Versus stands.
+        warhead = None if combat is None else combat.get(missile.warhead_prefix + rank + "Warhead")
+        if warhead is not None:
+            _import_verses(
+                rules,
+                warhead.text,
+                warhead_node=warhead_node,
+                path=(weapon_key, damage_key),
+                tree=weapon_tree,
+                summary=summary,
+            )
+
+        # An override that sets fields of a warhead must repeat its type.
+        _keep_warhead_type(weapon_tree, weapon_key, damage_key, warhead_node)
+
+
+def _import_missiles(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    weapons: dict[str, Node],
+    summary: ImportSummary,
+    *,
+    actor_tree: Tree,
+    weapon_tree: Tree,
+    string_keys: frozenset[str],
+) -> None:
+    """Import each mapped missile's flight into its actor and its launcher's two weapons into ours.
+
+    A missile has no section of its own for either: `[General]` holds its keys under its prefix, and
+    `[CombatDamage]` names its warheads.
+    """
+    if not mapping.missiles:
+        return
+    general = rules.section("General")
+    if general is None:
+        summary.kept.append("[General]: missing, so the missiles keep their hand-written values")
+        return
+
+    folded_actors = _by_folded_name(actors, "actor")
+    folded_weapons = _by_folded_name(weapons, "weapon")
+    combat = rules.section("CombatDamage")
+    for missile in mapping.missiles:
+        # A missile whose actor is missing still gets its weapons: they don't depend on it.
+        _import_missile_flight(
+            general,
+            missile,
+            mapping,
+            actors,
+            summary,
+            folded_actors=folded_actors,
+            actor_tree=actor_tree,
+            string_keys=string_keys,
+        )
+        _import_missile_weapons(
+            rules,
+            missile,
+            mapping,
+            weapons,
+            summary,
+            general=general,
+            combat=combat,
+            folded_weapons=folded_weapons,
+            weapon_tree=weapon_tree,
+            string_keys=string_keys,
+        )
 
 
 def _final_value(actors: dict[str, Node], tree: Tree, actor: str, trait: str, field_name: str) -> str | None:
@@ -853,9 +1201,20 @@ def import_rules(
     weapon_tree: Tree = {}
     summary = ImportSummary()
     _import_actors(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
+    _import_spawners(rules, mapping, actors, actor_tree, summary)
     _import_powers(rules, mapping, actors, actor_tree, summary)
     _import_bonus(rules, mapping, actors, actor_tree, summary)
     _import_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
+    _import_missiles(
+        rules,
+        mapping,
+        actors,
+        weapons,
+        summary,
+        actor_tree=actor_tree,
+        weapon_tree=weapon_tree,
+        string_keys=string_keys,
+    )
     summary.heavy_occupiers = _heavy_occupiers(actors, actor_tree)
     return actor_tree, weapon_tree, summary
 
@@ -967,6 +1326,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{summary.powers} buildings' power times, {summary.discounted} actors' discounts "
         f"and {summary.footprints} buildings' sizes"
     )
+    print(f"{summary.spawners} spawners' loads and {summary.missiles} missiles' flights")
     print(f"{verb} {args.rules_output} and {args.weapons_output}")
     for entry in summary.kept:
         print(f"kept hand-written: {entry}")
