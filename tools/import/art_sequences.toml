@@ -29,3 +29,22 @@ file = "ggrobomk.shp"
 name = "idle-dish"
 key = "ActiveAnim"
 file = "ggrobo_a.shp"
+
+[[building]]
+image = "naindp"
+art = "NAINDP"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ngindpmk.shp"
+
+[[building.sequence]]
+name = "idle-assembly"
+key = "IdleAnim"
+file = "ngindp_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-assembly"
+key = "IdleAnimDamaged"
+file = "ngindp_a.shp"

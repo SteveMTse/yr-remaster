@@ -1,0 +1,53 @@
+# The Soviet engineer repairs from inside an IFV as the Allied one does.
+fv:
+	Cargo:
+		PassengerConditions:
+			sengineer: ifv-repair
+
+# Robot tank: it has no crew, so it can't be mind-controlled or promoted, and it runs only while its owner has a
+# powered robot control center. Its name, cost, health, armor, speeds and sight are mtnk's until the importer
+# replaces them with the original's; its gun sits where mtnk's does.
+robo:
+	Inherits: ^UntrainableVehicle
+	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
+	Tooltip:
+		Name: actor-mtnk.name
+	Buildable:
+		Queue: Vehicle
+		BuildPaletteOrder: 25
+		Prerequisites: ~gaweap, garobo
+		Description: actor-robo.description
+	Valued:
+		Cost: 700
+	UpdatesPlayerStatistics:
+		AddToArmyValue: true
+	GrantConditionOnPrerequisite@robotcontrol:
+		Condition: robotcontrol
+		Prerequisites: robotcontrol
+	Mobile:
+		Speed: 105
+		TurnSpeed: 20
+		Locomotor: hover
+		PauseOnCondition: chronodisable || !robotcontrol
+	Health:
+		HP: 300
+	Armor:
+		Type: Heavy
+	RevealsShroud:
+		Range: 8c0
+	Turreted:
+		TurnSpeed: 20
+		PauseOnCondition: !robotcontrol
+	Armament:
+		Weapon: RoboGun
+		LocalOffset: 832,0,512
+		PauseOnCondition: !robotcontrol
+	AttackTurreted:
+		Voice: Attack
+		PauseOnCondition: !robotcontrol
+	RenderSprites:
+	Selectable:
+		Bounds: 1544, 2509, 0, -289
+	WithVoxelBody:
+	WithVoxelTurret:
+	HitShape:

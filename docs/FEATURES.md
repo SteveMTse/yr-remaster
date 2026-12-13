@@ -10,8 +10,9 @@ game's text. Re-run it when the rules change; it keeps the last three columns.
 - **Upstream**: Y when upstream ra2 already has an actor with this ID.
 - **Mechanics needed**, **Milestone**, **Status**: our notes.
   Status is one of `upstream` (works as upstream has it), `partial` (upstream has
-  the actor but not its YR behaviour), `missing`, `check` (not buildable; find out
-  where it is used first), `skip` (nothing to build) or `todo` (no note yet).
+  the actor but not its YR behaviour, or ours lacks part of it), `missing`, `check`
+  (not buildable; find out where it is used first), `skip` (nothing to build), `todo`
+  (no note yet) or `done` (built here, with the test map named after it).
 
 Traits from other GPL OpenRA projects that could cover these mechanics are listed in
 `docs/design/reference-mods.md`.
@@ -47,8 +48,8 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `TANY` | GDI | Y | — | M5 | upstream; values imported |
 | `FLAKT` | Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `TERROR` | Nod | Y | — | M5 | upstream; values imported |
-| `SENGINEER` | Nod | N | Soviet engineer: capture, repair, defuse (traits exist upstream) | M3 | missing |
-| `ADOG` | GDI | N | Allied dog: melee kill, immune to mind control (traits exist) | M3 | missing |
+| `SENGINEER` | Nod | N | Soviet engineer: capture, repair, defuse (traits exist upstream) | M3 | done; test map `sides` |
+| `ADOG` | GDI | N | Allied dog: melee kill, immune to mind control (traits exist) | M3 | done; test map `sides` |
 | `VLADIMIR` | Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `PENTGEN` | Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `PRES` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
@@ -66,7 +67,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `POLARB` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `JOSH` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `YENGINEER` | ThirdSide | N | Yuri engineer, as the Soviet one | M4 | missing |
-| `GGI` | GDI | N | deploys to switch weapons | M3 | missing |
+| `GGI` | GDI | N | deploys to switch weapons | M3 | partial: rules done, test map `guardian` next |
 | `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | missing |
 | `BORIS` | Nod | N | hero: flare marks a target for an air strike | M3 | missing |
 | `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | missing |
@@ -162,7 +163,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `MIND` | ThirdSide | N | mind-controls several units; overload damages itself | M4 | missing |
 | `DISK` | ThirdSide | N | hover craft that drains power and money | M4 | missing |
 | `UTNK` | Nod | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
-| `ROBO` | GDI | N | unmanned tank, disabled without its powered control center | M3 | missing |
+| `ROBO` | GDI | N | unmanned tank, disabled without its powered control center | M3 | done; test map `robot` |
 | `YDUM` | — | N | listed without rules; nothing to build | — | skip |
 | `SCHD` | Nod | N | deployed state of the deployable helicopter | M3 | missing |
 | `DOLY` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
@@ -502,7 +503,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `GAFWLL` | GDI, Nod, ThirdSide | N | Yuri wall | M4 | missing |
 | `YAGGUN` | GDI, Nod, ThirdSide | N | gattling defence: fire rate rises while firing | M4 | missing |
 | `YAPSYT` | GDI, Nod, ThirdSide | N | defence that mind-controls attackers | M4 | missing |
-| `NAINDP` | GDI, Nod, ThirdSide | N | Soviet plant that lowers vehicle costs | M3 | missing |
+| `NAINDP` | GDI, Nod, ThirdSide | N | Soviet plant that lowers vehicle costs | M3 | done; test map `plant` |
 | `YAGRND` | GDI, Nod, ThirdSide | N | recycles units into money | M4 | missing |
 | `YAGNTC` | GDI, Nod, ThirdSide | N | power: turns infantry in an area into melee units | M4 | missing |
 | `CASLAB` | — | N | tech building: unlocks a random unit for the owner | M5 | missing |
@@ -548,7 +549,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CASEAT02` | — | N | civilian or map structure | M5 | missing |
 | `YACOMD` | GDI, Nod, ThirdSide | N | mission building, not buildable | M7–M10 | missing |
 | `YAPPPT` | — | N | garrisonable mission structure | M7–M10 | missing |
-| `GAROBO` | GDI, Nod, ThirdSide | N | control center the robot tanks need | M3 | missing |
+| `GAROBO` | GDI, Nod, ThirdSide | N | control center the robot tanks need | M3 | done; test map `robot` |
 | `YAREFN` | GDI, Nod, ThirdSide | N | deployed slave miner: refinery that owns slaves | M4 | missing |
 | `YAROCK` | GDI, Nod, ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `NABNKR` | GDI, Nod, ThirdSide | N | garrisonable bunker | M3 | missing |

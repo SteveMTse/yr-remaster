@@ -1,0 +1,5 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, plant.lua
+	MissionData:
+		Briefing: Regression test for the industrial plant's discount. Runs by itself and writes its results to lua.log.

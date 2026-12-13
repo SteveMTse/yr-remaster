@@ -1,0 +1,30 @@
+# Each side's engineer speaks with its own voice, even when built from a captured barracks.
+EngineerVoice:
+	Prefixes:
+		cuba: iena
+		libya: iena
+		iraq: iena
+		russia: iena
+
+SEngineerVoice:
+	Inherits: EngineerVoice
+	Prefixes:
+		america: iens
+		germany: iens
+		england: iens
+		france: iens
+		korea: iens
+		cuba: iens
+		libya: iens
+		iraq: iens
+		russia: iens
+
+# The Guardian GI's own voice; it falls, burns and melts as the GI does.
+GGIVoice:
+	Inherits: GIVoice
+	Voices:
+		Select: iggisea, iggiseb, iggisec, iggised, iggisee, iggisef
+		Move: iggimoa, iggimob, iggimoc, iggimod, iggimoe
+		Attack: iggiata, iggiatb, iggiatc, iggiatd, iggiate
+		Feedback: iggifea, iggifeb, iggifec, iggifed, iggifee, iggifef
+		Die: iggidia, iggidib, iggidic, iggidid, iggidie

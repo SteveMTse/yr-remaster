@@ -1,0 +1,28 @@
+World:
+	# Each side starts with its own dog and engineer.
+	StartingUnits@lightallies:
+		SupportActors: adog,e1,e1
+	StartingUnits@mediumallies:
+		SupportActors: adog,e1,e1,e1,mtnk,engineer
+	StartingUnits@heavyallies:
+		SupportActors: adog,e1,e1,e1,e1,mtnk,mtnk,fv,engineer
+	StartingUnits@mediumsoviets:
+		SupportActors: dog,e2,e2,e2,e2,htnk,sengineer
+	StartingUnits@heavysoviets:
+		SupportActors: dog,e2,e2,e2,e2,e2,htnk,htnk,htk,sengineer
+	# The robot tank hovers over land and water, as the amphibious transport does, but crushes infantry, which only a
+	# locomotor of its own can say. Until the land types' speeds are imported (M5) it has lcraft's, bridges as roads.
+	Locomotor@HOVER:
+		Name: hover
+		Crushes: crate, infantry
+		TerrainSpeeds:
+			Clear: 80
+			Rough: 80
+			Rail: 50
+			Road: 100
+			Bridge: 100
+			DirtRoad: 100
+			Beach: 60
+			Ore: 50
+			Gems: 50
+			Water: 100

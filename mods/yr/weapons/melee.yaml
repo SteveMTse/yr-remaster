@@ -1,0 +1,7 @@
+# The original gives each side's dog its own weapon only for its projectile's art; the
+# import fills in each one's numbers.
+GoodTeeth:
+	Inherits: DogJaw
+
+BadTeeth:
+	Inherits: DogJaw

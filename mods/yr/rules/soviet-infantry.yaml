@@ -1,0 +1,18 @@
+dog:
+	Buildable:
+		Prerequisites: ~barracks, ~player.soviets
+	Armament:
+		Weapon: BadTeeth
+	RenderSprites:
+		Image: dog
+		-FactionImages:
+
+# The Soviet engineer has no art of its own in the original.
+sengineer:
+	Inherits: engineer
+	Buildable:
+		Prerequisites: ~barracks, ~player.soviets
+	RenderSprites:
+		Image: engineer
+	Voiced:
+		VoiceSet: SEngineerVoice

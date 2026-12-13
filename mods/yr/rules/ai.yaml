@@ -1,0 +1,7 @@
+# The AI builds only what its lists name, so it needs the Allied dog too.
+Player:
+	UnitBuilderBotModule@test:
+		UnitsToBuild:
+			adog: 1
+		UnitLimits:
+			adog: 4

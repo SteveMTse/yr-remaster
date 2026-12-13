@@ -1,0 +1,32 @@
+# A vehicle the original never promotes (Trainable=no), so it has none of the experience upstream's vehicles gain
+# and nothing that experience grants.
+^UntrainableVehicle:
+	Inherits: ^Vehicle
+	-GainsExperience:
+	-FirepowerMultiplier@VETERAN:
+	-FirepowerMultiplier@ELITE:
+	-DamageMultiplier@VETERAN:
+	-DamageMultiplier@ELITE:
+	-SpeedMultiplier@VETERAN:
+	-SpeedMultiplier@ELITE:
+	-ReloadDelayMultiplier@VETERAN:
+	-ReloadDelayMultiplier@ELITE:
+	-ChangesHealth@ELITE:
+	-InaccuracyMultiplier@ELITE:
+	-WithDecoration@VETERAN:
+	-WithDecoration@ELITE:
+
+# Vehicles and ships cost less while their owner has a powered industrial plant. The multiplier is a placeholder the
+# importer replaces with the original's vehicle discount; 100 is none.
+^IndustrialPlantDiscount:
+	ProductionCostMultiplier@industrialplant:
+		Multiplier: 100
+		Prerequisites: industrialplant
+
+# Our rules load after upstream's, so these merge into its templates. Civilian cars inherit ^Vehicle too, harmlessly:
+# nobody builds them.
+^Vehicle:
+	Inherits@industrialplant: ^IndustrialPlantDiscount
+
+^Ship:
+	Inherits@industrialplant: ^IndustrialPlantDiscount

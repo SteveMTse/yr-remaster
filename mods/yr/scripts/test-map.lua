@@ -11,6 +11,7 @@
      TEST <map> started
      TEST <map> <case>: PASS (<detail>)        or FAIL (<detail>)
      TEST <map> done                           once every case has a verdict
+   A case that trains a unit does it through TestMap.Train.
 ]]
 
 TestMap = { }
@@ -54,4 +55,34 @@ end
 -- So a run can be watched.
 TestMap.Look = function(cell)
 	Camera.Position = Map.CenterOfCell(cell)
+end
+
+-- A soldier or a vehicle trains in far less, even at a third of the speed in low power; a case whose
+-- unit never comes fails after this.
+TestMap.TrainTimeout = DateTime.Minutes(3)
+
+-- Trains one unit of the type for the player and calls onTrained with it. Build gives the order and
+-- returns true even when the queue drops a type the player can't build, so such a case fails when the
+-- timer runs out. The queue's handler for the unit goes only once Build's function returns, and Build
+-- refuses a queue that still has one, so onTrained runs a tick later, free to queue the next unit.
+TestMap.Train = function(player, type, case, onTrained)
+	Trigger.AfterDelay(TestMap.TrainTimeout, function()
+		TestMap.Report(case, false, "no " .. type .. " was trained")
+	end)
+
+	local started = player.Build({ type }, function(units)
+		if #units ~= 1 then
+			TestMap.Report(case, false, "expected one " .. type .. ", got " .. #units .. " units")
+		elseif units[1].Type ~= type then
+			TestMap.Report(case, false, "expected a " .. type .. ", got a " .. units[1].Type)
+		else
+			Trigger.AfterDelay(1, function()
+				onTrained(units[1])
+			end)
+		end
+	end)
+
+	if not started then
+		TestMap.Report(case, false, "the queue was busy before " .. type .. " was tried")
+	end
 end

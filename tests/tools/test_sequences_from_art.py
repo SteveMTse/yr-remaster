@@ -8,6 +8,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
+import content_spec
 import ini
 import miniyaml
 import sequences_from_art as s
@@ -434,3 +435,43 @@ def test_main_reports_a_missing_buildings_file(
     assert s.main(options) == 1
     assert not output(tmp_path).parent.exists()
     assert "tbmk.shp" in capsys.readouterr().err
+
+
+COMMITTED_SEQUENCES = s.REPO_ROOT / "mods" / "yr" / "sequences"
+
+
+def _filename(fields: list[content_spec.YamlNode]) -> str | None:
+    """The file a sequence's fields name, if they name one."""
+    return next((node.value for node in fields if node.key == "Filename"), None)
+
+
+def _committed_files() -> dict[str, dict[str, str | None]]:
+    """The file each committed sequence plays, by image and sequence: its own, else its image's default."""
+    images: dict[str, dict[str, str | None]] = {}
+    for path in sorted(COMMITTED_SEQUENCES.glob("*.yaml")):
+        for image in content_spec.parse_miniyaml(path.read_text(encoding="utf-8"), str(path)):
+            defaults = next((node for node in image.children if node.key == "Defaults"), None)
+            default_file = _filename(defaults.children) if defaults is not None else None
+            sequences = images.setdefault(image.key, {})
+            for node in image.children:
+                if node.key != "Defaults" and not node.key.startswith(("Inherits", "-")):
+                    sequences[node.key] = _filename(node.children) or default_file
+
+    return images
+
+
+def test_each_listed_building_sequence_plays_the_listed_file() -> None:
+    """The importer counts the listed file's frames; were the committed sequence to play another, its frame
+    numbers would fit the wrong file."""
+    committed = _committed_files()
+    for building in s.load_list(s.LIST.read_text(encoding="utf-8")).buildings:
+        for sequence in building.sequences:
+            played = committed.get(building.image, {}).get(sequence.name)
+            assert played == sequence.file, f"{building.image} {sequence.name} plays {played}"
+
+
+def test_each_listed_soldier_has_committed_sequences() -> None:
+    """The importer's frames complete the committed sequences; on their own they name no file."""
+    committed = _committed_files()
+    for image, _ in s.load_list(s.LIST.read_text(encoding="utf-8")).images:
+        assert committed.get(image), image

@@ -1,0 +1,24 @@
+# Soldiers whose animations tools/import/sequences_from_art.py imports from the game's art rules into
+# sequences/imported/infantry.yaml, which mod.yaml loads after this file: each image's file and icon.
+# See docs/design/m3a-rules.md.
+
+# Upstream's soldier template without the animations the import writes, so that one the art rules
+# lack is absent rather than playing the GI's frames.
+^ImportedInfantry:
+	Inherits: ^BasicInfantry
+	-stand:
+	-run:
+	-idle1:
+	-idle2:
+	-die1:
+	-die2:
+	-paradrop:
+	-cheer:
+
+ggi:
+	Inherits: ^ImportedInfantry
+	Inherits@MC: ^MindControllable
+	Defaults:
+		Filename: ggi.shp
+	icon:
+		Filename: gdgiicon.shp
