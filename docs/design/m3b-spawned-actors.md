@@ -11,11 +11,11 @@ importer.
 
 ## What the original does
 
-- **The V3 launcher**, ordered to attack, stops and launches its rocket. The rocket rests
-  on the rail, tilts up, then flies a high arc to the target's position at launch and
-  explodes there. Anti-air weapons can shoot it down on the way, and then it
-  bursts in the air. The launcher rebuilds a rocket after a while and launches again
-  while its attack order lasts.
+- **The V3 launcher**, ordered to attack, stops, turns to face its target and launches its
+  rocket. The rocket rests on the rail, tilts up, then flies a high arc to the target's
+  position at launch and explodes there. Anti-air weapons can shoot it down on the way,
+  and then it bursts in the air. The launcher rebuilds a rocket after a while and launches
+  again while its attack order lasts.
 - **The dreadnought** is the same, its missiles launched from its deck whatever way it
   faces.
 - **Boris** fires a rifle at units. At a building, he instead points a beam at it, and a
@@ -75,13 +75,14 @@ and anti-air can't shoot down a missile that has already hit. The warheads are t
 the weapon its launcher shot, with the launcher's firepower at the launch (below). It
 builds the warheads' arguments in full, as the engine's bombs do: `WeaponInfo.Impact`'s
 short form leaves the impact position at the map's origin, and spread damage works out
-its angles from it. It fires them as its launcher while the
-launcher stands under the same owner, so the launcher earns the experience for its kills
-and is the one its victims' owners strike back at; otherwise as itself. Shot down, it is
-killed, and its `FireWarheadsOnDeath` air burst goes off where it is. Rejected: steering
-the original's way, climbing to a cruise height and turning down at the target. Its
-algorithm isn't documented, and an arc through the same pitches is close enough until M5
-compares flights side by side.
+its angles from it. It fires them as its launcher while the launcher stands under the
+same owner, so the launcher earns the experience for its kills and is the one its
+victims' owners strike back at; otherwise as itself. Shot down, it is killed, and its
+`FireWarheadsOnDeath` air burst goes off where it is: an explosion's look and sound that
+harms nothing, since the original's rockets harm nothing when shot down. Rejected:
+steering the original's way, climbing to a cruise height and turning down at the target.
+Its algorithm isn't documented, and an arc through the same pitches is close enough until
+M5 compares flights side by side.
 
 ### Launchers build on upstream ra2's spawner
 
@@ -103,10 +104,15 @@ the children to whoever captures or kills the launcher. It adds:
 - **a loaded condition** while at least one missile is aboard. The spawner armament has
   `PauseOnCondition: !loaded`: a paused armament keeps a player's attack order going until
   the next missile is ready, while a disabled one would end it (`Attack` drops a target
-  that no enabled armament can fire at);
-- nothing for the pause after a launch: the engine's `GrantConditionOnAttack` on the
-  spawner armament grants a launching condition for a set time after each launch, which
-  stops the V3 from moving, as the original's does.
+  that no enabled armament can fire at). The engine's `AttackOmni` would end it too: it
+  drops its target once every armament is paused. Both launchers attack with
+  `AttackFrontal` instead, the dreadnought with a firing arc of the whole circle, since it
+  launches whatever way it faces, and the V3 with none, since it turns to face its target
+  first;
+- **a launching condition** from each launch until that missile leaves the rail, once it
+  has rested and tilted, which stops the V3 from moving while a rocket stands on it, as the
+  original's does. Rejected: the engine's `GrantConditionOnAttack`, whose fixed time would
+  be a second figure for the rest and tilt times the rocket already has.
 
 The spawner armament's weapon carries the missile's warheads and has no projectile, so
 the armament fires nothing itself: the engine's `Armament` skips a weapon without one but
@@ -135,7 +141,7 @@ Boris gets two armaments: his rifle, and a designator whose weapon is a `LaserZa
 player's colour that does no damage and may target only buildings. `AirstrikeOnAttack`, a
 trait of ours, listens to the designator's `Attacking`: when its recharge is over, it
 sends the team and starts the recharge again. Team size, plane type and recharge come from
-the original's rules through the importer, with veteran values where the original has
+the original's rules through the importer, with elite values where the original has
 them.
 
 The team enters at the map's edge and flies at the target, as the engine's
@@ -165,8 +171,9 @@ would circle its target forever. The planes refuse orders and can't be selected.
 | Launcher killed after launching | the missile flies on and hits | test map |
 | Launcher captured or mind-controlled | its missiles aboard change owner with it; one in flight keeps its owner | test map |
 | Target dies or moves before arrival | the missile still lands where the target was at launch | test map |
-| Missile shot down | it bursts in the air, and the target is unharmed | test map |
+| Missile shot down | it bursts in the air, harming nothing, and the target is unharmed | test map |
 | Attack order held while reloading | the launcher waits, then launches again | test map |
+| Target behind the launcher | the V3 turns to face it first; the dreadnought launches without turning | test map |
 | Elite launcher | its missiles fire the elite weapon | test map |
 | Boris killed or mind-controlled after calling | the team keeps its owner and finishes | test map |
 | Boris designating again before the recharge | no second team | test map |
@@ -178,13 +185,13 @@ would circle its target forever. The planes refuse orders and can't be selected.
 New rows read:
 
 - for the rockets: pause and tilt times, initial and launch pitch, acceleration, top
-  speed and strength, and their detonation and air-burst weapons. The flight's keys
+  speed and strength, and the warheads they detonate with. The flight's keys
   aren't in the rocket's own section but in `[General]`, each named with the rocket's
   prefix (`V3RocketPauseFrames`, `DMislPitchFinal`, ...), and `<prefix>Type` names the
   rocket's section; the warheads are in `[CombatDamage]`. That is a new kind of row;
 - for the launchers: missile count, rebuild time and the spawner weapon's range and
   reload;
-- for Boris: team size, plane type and recharge, with veteran values.
+- for Boris: team size, plane type and recharge, with elite values.
 
 The frames convert to ticks with the existing conversions. No number is written by hand.
 
@@ -209,7 +216,10 @@ The frames convert to ticks with the existing conversions. No number is written 
   checked past it, and `StrikeTeam`'s placement. The flight, the launches and the recharge
   run in the world, so the test maps check them.
 - **Test maps**: `v3`, `dreadnought` and `boris`, one case per row of "Edge cases" that
-  applies, each checked against a break of what it tests.
+  applies, each checked against a break of what it tests. The dreadnought's map is
+  upstream's blank map with a rectangle of open water that `tools/testmaps/flood_map.py`
+  floods into it, so the test needs no map editor. A missile shot down is the dreadnought
+  map's case, since both launchers' missiles share their positioning and flight.
 - **The 20-minute AI skirmish**, with the new types in the AI's lists.
 
 ## Delegation
