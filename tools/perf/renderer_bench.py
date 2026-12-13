@@ -9,6 +9,11 @@ carrying a delta column against the reference. Only Metal times its frames on th
 so while each run plays the tool also reads how busy the GPU is, as ``ioreg`` reports it for the whole
 GPU, next to the game process's own memory and CPU use.
 
+``--editor MAP`` measures the map editor instead of a replay, opening ``MAP`` with each renderer; the engine
+writes its CSV files when the editor's world is disposed, which is when the game quits. The editor never ends
+by itself, so the map has to end the session: ``render-parity`` carries our ``CaptureFrames`` trait and quits
+after its last capture, while any other map runs until ``--timeout``.
+
 Everything is written under ``build/bench/<UTC stamp>/``::
 
     build/bench/20250101T000000Z/
@@ -107,7 +112,16 @@ class ProcessSummary:
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     """The command-line options; an option that breaks its rule exits through `parser.error`."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").split(rt.PARAGRAPH_BREAK)[0])
-    parser.add_argument("replay", help="the .orarep file both renderers play back")
+    parser.add_argument("replay", nargs="?", help="the .orarep file both renderers play back")
+    parser.add_argument(
+        "--editor",
+        metavar="MAP",
+        default=None,
+        help=(
+            "open MAP in the map editor with each renderer instead of playing a replay; the map has to end"
+            " the session itself, and render-parity is the one that does"
+        ),
+    )
     parser.add_argument(
         "--reference",
         default=DEFAULT_REFERENCE,
@@ -156,6 +170,9 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
 
     args = parser.parse_args(argv)
 
+    if (args.replay is None) == (args.editor is None):
+        parser.error("give a replay to play back, or --editor MAP to open in the map editor")
+
     if args.candidate == args.reference:
         parser.error(f"--candidate must differ from --reference, both are {args.candidate}")
 
@@ -176,16 +193,24 @@ def run_prefix(renderer: str) -> str:
     return f"{renderer.lower()}-"
 
 
+def scene_argument(replay: pathlib.Path | None, editor_map: str | None) -> str:
+    """The launch argument naming what runs: a replay to play back, or a map for the editor to open.
+
+    Exactly one of the two is given: `_parse_args` refuses both and neither.
+    """
+    return f"Launch.Replay={replay}" if replay is not None else f"Launch.Editor={editor_map}"
+
+
 def game_arguments(
     support: pathlib.Path,
-    replay: pathlib.Path,
+    scene: str,
     renderer: str,
     *,
     prefix: str,
     vsync: bool,
     fullscreen: bool,
 ) -> list[str]:
-    """The launcher arguments of one benchmark run that plays `replay` with `renderer`.
+    """The launcher arguments of one benchmark run that launches `scene` with `renderer`.
 
     Built out rather than from rt.game_args because the frame times are measured under the settings M1's
     OpenGL baseline was measured with, not the test map's windowed ones.
@@ -202,7 +227,7 @@ def game_arguments(
         # As in M1: the frame time is drawn on screen too, but the CSV files are what the report reads.
         "Debug.PerfText=True",
         "Sound.Mute=True",
-        f"Launch.Replay={replay}",
+        scene,
         f"Launch.Benchmark={prefix}",
     ]
 
@@ -387,10 +412,15 @@ def _settings_note(vsync: bool, fullscreen: bool) -> str:
     return f"VSync {'on' if vsync else 'off'}, {'fullscreen' if fullscreen else 'windowed'}"
 
 
+def _scene_words(replay: pathlib.Path | None, editor_map: str | None) -> str:
+    """What was run, as it reads at the end of the report's first line."""
+    return f"replay {replay.name}" if replay is not None else f"map editor, {editor_map}"
+
+
 def report(
     reference: str,
     candidate: str,
-    replay: pathlib.Path,
+    scene: str,
     *,
     vsync: bool,
     fullscreen: bool,
@@ -400,7 +430,7 @@ def report(
 ) -> str:
     """The whole report: both runs' statistics, the candidate's against the reference's, and the readings."""
     sections = [
-        f"Reference: {reference} ({_settings_note(vsync, fullscreen)}), replay {replay.name}\n"
+        f"Reference: {reference} ({_settings_note(vsync, fullscreen)}), {scene}\n"
         + bs.format_table(reference_run),
         f"Candidate: {candidate}\n" + bs.format_table(candidate_run, baseline=reference_run),
         process_table(processes)
@@ -414,7 +444,8 @@ def report(
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point. Returns 0 when both runs worked, 2 on an error."""
     args = _parse_args(argv)
-    replay = pathlib.Path(args.replay).resolve()
+    replay = pathlib.Path(args.replay).resolve() if args.replay is not None else None
+    scene = scene_argument(replay, args.editor)
     stamp = time.strftime(STAMP_FORMAT, time.gmtime())
     output = pathlib.Path(args.output) if args.output is not None else OUTPUT / stamp
     support = output / SUPPORT_NAME
@@ -423,12 +454,13 @@ def main(argv: list[str] | None = None) -> int:
     renderers = (args.reference, args.candidate)
     launches = {
         renderer: game_arguments(
-            support, replay, renderer, prefix=run_prefix(renderer), vsync=vsync, fullscreen=fullscreen
+            support, scene, renderer, prefix=run_prefix(renderer), vsync=vsync, fullscreen=fullscreen
         )
         for renderer in renderers
     }
 
-    if not replay.is_file():
+    # An editor run names a map, which the engine finds by itself.
+    if replay is not None and not replay.is_file():
         print(f"renderer_bench: no replay at {replay}", file=sys.stderr)
         return EXIT_ERROR
 
@@ -461,7 +493,7 @@ def main(argv: list[str] | None = None) -> int:
         text = report(
             args.reference,
             args.candidate,
-            replay,
+            _scene_words(replay, args.editor),
             vsync=vsync,
             fullscreen=fullscreen,
             reference_run=runs[0],
