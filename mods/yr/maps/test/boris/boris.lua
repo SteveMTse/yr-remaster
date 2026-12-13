@@ -148,9 +148,23 @@ WhenTeamArrives = function(case, size, onArrived)
 end
 
 -- Calls onClear once no plane is left in the world. Every case after the recharge watch starts only then, so
--- Planes() never holds two teams at once.
+-- Planes() never holds two teams at once. A team still out when LeaveTimeout runs out fails the case with where its
+-- planes are, which tells a plane circling with missiles left from one on its way out.
 WhenSkyClear = function(case, onClear)
-	TestMap.WaitFor(case, function() return #Planes() == 0 end, LeaveTimeout, onClear, "the planes never left")
+	TestMap.Poll(DateTime.Seconds(1), LeaveTimeout, function() return #Planes() == 0 end, onClear, function()
+		TestMap.Report(case, false, "the planes never left: " .. DescribePlanes(Planes()))
+	end)
+end
+
+-- Each plane's owner, cell and missiles left, and whether it has nothing more to do.
+DescribePlanes = function(planes)
+	local described = {}
+	for _, plane in ipairs(planes) do
+		described[#described + 1] = plane.Owner.Name .. "'s at " .. plane.Location.X .. "," .. plane.Location.Y
+			.. " with " .. plane.AmmoCount() .. " missiles" .. (plane.IsIdle and ", idle" or "")
+	end
+
+	return table.concat(described, "; ")
 end
 
 -- Runs a case once the last case's team has left, so its Planes() are its own team's; a team that never leaves
