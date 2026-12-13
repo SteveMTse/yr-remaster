@@ -19,9 +19,11 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import TypeVar
 
+import csf_to_fluent
 import footprints
 import miniyaml
-from conversions import CONVERSIONS, ConversionError, ini_bool, versus
+from conversions import CONVERSIONS, ConversionError, csf_key, ini_bool, versus
+from csf import CsfError, parse_csf
 from extract_game_files import Runner, utility_command, utility_environment
 from ini import IniError, IniFile, IniSection, read_ini
 from miniyaml import MiniYamlError, Node, Tree
@@ -461,10 +463,18 @@ def _import_row(
     path: tuple[str, ...],
     tree: Tree,
     summary: ImportSummary,
+    string_keys: frozenset[str],
 ) -> None:
-    """Read one mapped INI key of `section` and store its converted value at `path` in `tree`."""
+    """Read one mapped INI key of `section` and store its converted value at `path` in `tree`.
+
+    A string label the imported string table has no message for keeps the hand-written value: the engine
+    would show the bare key in its place.
+    """
     text = _read(section, row.ini, row.conversion, summary)
     if text is None:
+        return
+    if CONVERSIONS[row.conversion] is csf_key and text not in string_keys:
+        summary.kept.append(f"[{section.name}] {row.ini}: the string table has no message {text}")
         return
     _store(tree, (*path, row.field), text, _current(node, row.field), summary)
 
@@ -475,6 +485,8 @@ def _import_actors(
     actors: dict[str, Node],
     tree: Tree,
     summary: ImportSummary,
+    *,
+    string_keys: frozenset[str],
 ) -> None:
     """Import the mapped actor traits of every INI type into `tree`."""
     folded = _by_folded_name(actors, "actor")
@@ -501,6 +513,7 @@ def _import_actors(
                 path=(actor_key, row.trait),
                 tree=tree,
                 summary=summary,
+                string_keys=string_keys,
             )
 
 
@@ -737,6 +750,8 @@ def _import_weapons(
     weapons: dict[str, Node],
     tree: Tree,
     summary: ImportSummary,
+    *,
+    string_keys: frozenset[str],
 ) -> None:
     """Import the mapped weapon fields and their damage warheads into `tree`."""
     folded = _by_folded_name(weapons, "weapon")
@@ -753,7 +768,15 @@ def _import_weapons(
         node = weapons[weapon_key]
         summary.weapons += 1
         for row in mapping.weapon_rows:
-            _import_row(section, row, node=node, path=(weapon_key,), tree=tree, summary=summary)
+            _import_row(
+                section,
+                row,
+                node=node,
+                path=(weapon_key,),
+                tree=tree,
+                summary=summary,
+                string_keys=string_keys,
+            )
 
         damage_keys = _damage_warhead_keys(node, mapping.damage_warheads)
         if len(damage_keys) != 1:
@@ -770,6 +793,7 @@ def _import_weapons(
                 path=(weapon_key, warhead_key),
                 tree=tree,
                 summary=summary,
+                string_keys=string_keys,
             )
 
         warhead_section = rules.section(warhead.text)
@@ -791,15 +815,19 @@ def import_rules(
     mapping: Mapping,
     actors: dict[str, Node],
     weapons: dict[str, Node],
+    string_keys: frozenset[str],
 ) -> tuple[Tree, Tree, ImportSummary]:
-    """Import the mapped values of `rules` into an actor tree and a weapon tree."""
+    """Import the mapped values of `rules` into an actor tree and a weapon tree.
+
+    `string_keys` are the keys of the imported string table's messages, which string labels may name.
+    """
     actor_tree: Tree = {}
     weapon_tree: Tree = {}
     summary = ImportSummary()
-    _import_actors(rules, mapping, actors, actor_tree, summary)
+    _import_actors(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     _import_powers(rules, mapping, actors, actor_tree, summary)
     _import_bonus(rules, mapping, actors, actor_tree, summary)
-    _import_weapons(rules, mapping, weapons, weapon_tree, summary)
+    _import_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
     return actor_tree, weapon_tree, summary
 
 
@@ -825,6 +853,13 @@ def _build_parser() -> argparse.ArgumentParser:
         type=pathlib.Path,
         default=REPO_ROOT / "generated" / "extract" / "artmd.ini",
         help="the game's art rules (default: generated/extract/artmd.ini, written by extract_game_files.py)",
+    )
+    parser.add_argument(
+        "--csf",
+        type=pathlib.Path,
+        default=REPO_ROOT / "generated" / "extract" / "ra2md.csf",
+        help="the game's string table, whose labels the imported names may use "
+        "(default: generated/extract/ra2md.csf, written by extract_game_files.py)",
     )
     parser.add_argument(
         "--mapping",
@@ -876,20 +911,21 @@ def main(argv: list[str] | None = None) -> int:
         check_output_path(args.weapons_output, REPO_ROOT)
         rules = read_ini(args.rules)
         art = read_ini(args.art)
+        string_keys = csf_to_fluent.message_keys(parse_csf(args.csf.read_bytes()))
         mapping = load_mapping(args.mapping.read_text(encoding="utf-8"))
         if args.index is None:
             actors, weapons = load_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
         else:
             actors, weapons = index_from_json(args.index.read_text(encoding="utf-8"))
 
-        actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons)
+        actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys)
         import_footprints(rules, art, actors, actor_tree, summary)
         rules_text = render(actor_tree)
         weapons_text = render(weapon_tree)
         if not args.dry_run:
             write_atomically(args.rules_output, rules_text)
             write_atomically(args.weapons_output, weapons_text)
-    except (RulesImportError, IniError, MiniYamlError, OutputPathError, OSError) as error:
+    except (RulesImportError, IniError, CsfError, MiniYamlError, OutputPathError, OSError) as error:
         print(f"rules_from_ini: {error}", file=sys.stderr)
         return 1
 

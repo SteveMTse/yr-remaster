@@ -11,10 +11,12 @@ from typing import Any
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import ini
 import miniyaml
 import rules_from_ini as r
+from test_csf import Entry, _table
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -145,11 +147,11 @@ def _tree(plain: dict[str, Any]) -> miniyaml.Tree:
 
 
 def _import(
-    rules: str = RULES, index: str | None = None
+    rules: str = RULES, index: str | None = None, string_keys: frozenset[str] = frozenset()
 ) -> tuple[dict[str, Any], dict[str, Any], r.ImportSummary]:
     actors, weapons = r.index_from_json(index or _index())
     actor_tree, weapon_tree, summary = r.import_rules(
-        ini.parse_ini(rules, "rulesmd.ini"), MAPPING, actors, weapons
+        ini.parse_ini(rules, "rulesmd.ini"), MAPPING, actors, weapons, string_keys
     )
     return _plain(actor_tree), _plain(weapon_tree), summary
 
@@ -446,6 +448,13 @@ def _art_file(tmp_path: pathlib.Path, text: str = "") -> pathlib.Path:
     return art
 
 
+def _csf_file(tmp_path: pathlib.Path, entries: list[Entry] | None = None) -> pathlib.Path:
+    """The string table for a command line, without labels unless the test names actors."""
+    csf = tmp_path / "ra2md.csf"
+    csf.write_bytes(_table(entries or []))
+    return csf
+
+
 def _run_main(tmp_path: pathlib.Path, *extra: str) -> tuple[int, pathlib.Path, pathlib.Path]:
     rules = tmp_path / "rulesmd.ini"
     rules.write_bytes(RULES.encode("cp1252"))
@@ -455,7 +464,8 @@ def _run_main(tmp_path: pathlib.Path, *extra: str) -> tuple[int, pathlib.Path, p
     weapons_out = tmp_path / "out" / "weapons.yaml"
     code = r.main(
         [
-            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--index", str(index),
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--index", str(index),
             "--rules-output", str(rules_out), "--weapons-output", str(weapons_out), *extra,
         ]
     )  # fmt: skip
@@ -552,8 +562,8 @@ def test_main_runs_the_engine_for_the_index(
     rules.write_bytes(RULES.encode("cp1252"))
     code = r.main(
         [
-            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--mod", "m", "--dotnet", "dn",
-            "--dry-run",
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--mod", "m", "--dotnet", "dn", "--dry-run",
             "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
         ]
     )  # fmt: skip
@@ -727,7 +737,7 @@ def _import_with(
     """Import `rules` with a mapping read from TOML text and return the plain trees and summary."""
     actors, weapons = r.index_from_json(index or TABLE_INDEX)
     actor_tree, weapon_tree, summary = r.import_rules(
-        ini.parse_ini(rules, "rulesmd.ini"), r.load_mapping(mapping_toml), actors, weapons
+        ini.parse_ini(rules, "rulesmd.ini"), r.load_mapping(mapping_toml), actors, weapons, frozenset()
     )
     return _plain(actor_tree), _plain(weapon_tree), summary
 
@@ -1245,8 +1255,8 @@ def test_main_reports_powers_and_discounts(
     weapons_out = tmp_path / "out" / "weapons.yaml"
     code = r.main(
         [
-            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--index", str(index),
-            "--mapping", str(mapping),
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--index", str(index), "--mapping", str(mapping),
             "--rules-output", str(rules_out), "--weapons-output", str(weapons_out),
         ]
     )  # fmt: skip
@@ -1267,7 +1277,8 @@ def test_main_reports_the_buildings_it_sized(
     rules_out = tmp_path / "out" / "rules.yaml"
     code = r.main(
         [
-            "--rules", str(rules), "--art", str(_art_file(tmp_path, _ART)), "--index", str(index),
+            "--rules", str(rules), "--art", str(_art_file(tmp_path, _ART)), "--csf", str(_csf_file(tmp_path)),
+            "--index", str(index),
             "--rules-output", str(rules_out), "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
         ]
     )  # fmt: skip
@@ -1290,3 +1301,85 @@ def test_main_reports_a_missing_art_file(tmp_path: pathlib.Path, capsys: pytest.
     )  # fmt: skip
     assert code == 1
     assert "none-art.ini" in capsys.readouterr().err
+
+
+# Names from the string table
+
+NAMED_RULES = """\
+[VehicleTypes]
+1=TCRAWLER
+2=TTANK
+
+[TCRAWLER]
+UIName=Name:TCRAWLER
+
+[TTANK]
+UIName=Name:TGONE
+"""
+
+NAMED_INDEX = _index(
+    actors={
+        "tcrawler": _node(Tooltip=_node(Name=_node("actor-tcrawler-name"))),
+        "ttank": _node(Tooltip=_node(Name=_node("actor-ttank-name"))),
+    }
+)
+
+
+def test_a_name_the_string_table_has_a_message_for_is_written() -> None:
+    actor_tree, _, _ = _import(NAMED_RULES, NAMED_INDEX, frozenset({"csf-name-tcrawler"}))
+    assert actor_tree["tcrawler"] == {"Tooltip": {"Name": "csf-name-tcrawler"}}
+
+
+def test_a_name_the_string_table_has_no_message_for_keeps_the_hand_written_one() -> None:
+    """The engine would show the bare key, so the hand-written name stays, and the import says so."""
+    actor_tree, _, summary = _import(NAMED_RULES, NAMED_INDEX, frozenset({"csf-name-tcrawler"}))
+    assert "ttank" not in actor_tree
+    assert summary.kept == ["[TTANK] UIName: the string table has no message csf-name-tgone"]
+
+
+def test_main_names_actors_from_the_string_tables_messages(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A label without a string writes no message, so a name that uses it keeps the hand-written one."""
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(NAMED_RULES.encode("cp1252"))
+    index = tmp_path / "index.json"
+    index.write_text(NAMED_INDEX, encoding="utf-8")
+    csf = _csf_file(tmp_path, [("Name:TCRAWLER", [("Crawler", None)]), ("Name:TGONE", [])])
+    rules_out = tmp_path / "out" / "rules.yaml"
+    code = r.main(
+        [
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(csf),
+            "--index", str(index),
+            "--rules-output", str(rules_out), "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
+        ]
+    )  # fmt: skip
+    assert code == 0
+    written = rules_out.read_text(encoding="utf-8")
+    assert "\ntcrawler:\n\tTooltip:\n\t\tName: csf-name-tcrawler\n" in written
+    assert "ttank" not in written
+    out = capsys.readouterr().out.splitlines()
+    assert "kept hand-written: [TTANK] UIName: the string table has no message csf-name-tgone" in out
+
+
+@pytest.mark.parametrize(("data", "named"), [(None, "none.csf"), (b"not a table", "bad.csf")])
+def test_main_reports_a_string_table_it_cannot_read(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str], data: bytes | None, named: str
+) -> None:
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(RULES.encode("cp1252"))
+    csf = tmp_path / named
+    if data is not None:
+        csf.write_bytes(data)
+    code = r.main(
+        [
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(csf),
+            "--index", str(tmp_path / "none.json"),
+            "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
+        ]
+    )  # fmt: skip
+    assert code == 1
+    err = capsys.readouterr().err
+    assert err.startswith("rules_from_ini: ")
+    if data is None:
+        assert named in err
