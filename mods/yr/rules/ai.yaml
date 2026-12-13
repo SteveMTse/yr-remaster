@@ -1,7 +1,24 @@
-# The AI builds only what its lists name, so it needs the Allied dog too.
+# The AI builds only what its lists name, so it needs this mod's new units and buildings too.
 Player:
 	UnitBuilderBotModule@test:
 		UnitsToBuild:
 			adog: 1
+			ggi: 20
+			bfrt: 10
+			robo: 15
+			schp: 10
 		UnitLimits:
 			adog: 4
+	BaseBuilderBotModule@test:
+		BuildingLimits:
+			naindp: 1
+			garobo: 1
+		BuildingFractions:
+			naindp: 1
+			garobo: 1
+	# A list given again replaces the base mod's whole, so each repeats upstream's before the new types: its aircraft
+	# before the siege chopper, and the buildings and units it defends before the battle bunker, industrial plant and
+	# robot control center.
+	SquadManagerBotModule@test:
+		AirUnitsTypes: jumpjet, shad, zep, orca, beag, schp
+		ProtectionTypes: gacnst, gapowr, gapile, garefn, gaairc, amradr, gaweap, gayard, gadept, gatech, gapill, nasam, gtgcan, gaorep, gaspysat, gagap, gaweat, gacsph, atesla, nacnst, napowr, nahand, narefn, naradr, naweap, nayard, nadept, nanrct, natech, naclon, napsis, nairon, namisl, naflak, tesla, nalasr, amcv, cmin, smcv, harv, nabnkr, naindp, garobo

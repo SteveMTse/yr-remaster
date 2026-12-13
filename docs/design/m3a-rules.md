@@ -208,5 +208,8 @@ where the importer already reads the art rules.
   firing from a moving battle fortress; the bunker garrisoned; the chopper landing,
   firing deployed and taking off; each support power fired, the spy plane revealing its
   target.
-- A 20-minute skirmish of AIs on both sides with every new type buildable, without an
-  exception.
+- A 20-minute skirmish of AIs on both sides without an exception, test map `skirmish`.
+  The AI's build lists name the new units and buildings it can use, and the verdict
+  records the most of each that the AIs had on the field at once. Upstream's AI neither
+  captures nor garrisons, so it builds no engineers or bunkers; M5 decides whether it
+  should.
