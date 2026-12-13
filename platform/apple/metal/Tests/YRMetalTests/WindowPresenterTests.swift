@@ -93,6 +93,12 @@ private func pointer(to view: NSView) -> UnsafeMutableRawPointer {
 	#expect(ContinuousClock.now - start >= .milliseconds(10))
 }
 
+/// A screen that reports no refresh rate must not stretch a hidden frame to a second or more.
+@Test(arguments: [(nil, 60), (0, 60), (-1, 60), (24, 24), (120, 120)] as [(Int?, Int)])
+func aHiddenGameIsPacedByTheScreensRateOrSixtyHertz(reported: Int?, paced: Int) {
+	#expect(WindowPresenter.refreshRate(reported: reported) == paced)
+}
+
 /// The window's scissor and whole-window clears are measured in this size until the frame has a drawable, so it
 /// must be the layer's own.
 @MainActor @Test func theDrawableSizeIsTheLayers() throws {
