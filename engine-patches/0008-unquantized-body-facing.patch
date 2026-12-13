@@ -1,0 +1,22 @@
+Keeps a body that isn't quantized from crashing the overlays drawn on it (D-042).
+
+BodyOrientation's QuantizedFacings of 0 means the body isn't quantized, as on a voxel
+model, and QuantizeOrientation and Turreted treat it so. QuantizeFacing divided by it
+instead, so an idle, attack or switchable overlay drawn on such a body threw as soon
+as it showed: in the RA2 mod, the mind control overlay on any voxel vehicle that a
+psychic took.
+
+diff -ruN a/OpenRA.Mods.Common/Traits/BodyOrientation.cs b/OpenRA.Mods.Common/Traits/BodyOrientation.cs
+--- a/OpenRA.Mods.Common/Traits/BodyOrientation.cs
++++ b/OpenRA.Mods.Common/Traits/BodyOrientation.cs
+@@ -108,7 +108,9 @@
+ 
+ 		public WAngle QuantizeFacing(WAngle facing)
+ 		{
+-			return info.QuantizeFacing(facing, quantizedFacings.Value);
++			// A body that isn't quantized, such as a voxel model's, keeps its facing, as in QuantizeOrientation.
++			var facings = quantizedFacings.Value;
++			return facings == 0 ? facing : info.QuantizeFacing(facing, facings);
+ 		}
+ 
+ 		public WAngle QuantizeFacing(WAngle facing, int facings)

@@ -13,6 +13,7 @@ alternatives didn't work.
 | `0005-attack-activity-own-trait.patch` | Hands a follow attack's activity the attack trait that queued it, so an actor may have more than one | D-037 |
 | `0006-forced-landing-cancellation.patch` | Ends a cancelled flight of a landed, paused aircraft, always finishes a forced landing, and lets an aircraft fly again once unpaused when its forced landing was cancelled before it began | D-039 |
 | `0007-hunt-several-attack-traits.patch` | Lets a script's hunt use every attack trait of an actor that has more than one | D-040 |
+| `0008-unquantized-body-facing.patch` | Leaves the facing of a body that isn't quantized, such as a voxel model's, as it is, so overlays drawn on it no longer divide by zero | D-042 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch

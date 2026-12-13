@@ -609,3 +609,18 @@ Consequences: an offset follows its building's imported foundation; a listed bui
 whose art has no foundation the import can read fails the import rather than guess one;
 the placeholder sequences have no offset, which only the lint reads. M6 revisits every
 offset with the art.
+
+## D-042 — An overlay on a body that isn't quantized keeps its facing (engine patch 0008) (2026-12-13, M3)
+Context: the robot tank's test map checks that Yuri can't take it, and first has him take
+a medium tank to show his weapon works. The game crashed when he did: upstream's mind
+control overlay, on every actor that can be taken, asked the voxel vehicle's body to
+quantize its facing, and that body, quantized to no facings as voxel models are,
+divided by zero. Any vehicle a psychic takes would crash the game the same way.
+Decision: engine patch 0008 makes the body return the facing unchanged when it isn't
+quantized, as its orientation already does and as the turret does.
+Rejected: a mod-side copy of the idle overlay that ignores the facing, which copies an
+engine trait to avoid an engine bug and leaves the attack and switchable overlays
+broken; patching each overlay trait, which leaves the next caller of the body's method
+to fail the same way.
+Consequences: the idle, attack and switchable overlays work on voxel units. A candidate
+for upstream, with patches 0006 and 0007.
