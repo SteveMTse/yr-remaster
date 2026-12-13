@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import sys
 from typing import Any
@@ -151,6 +152,32 @@ def test_save_state_overwrites_existing(tmp_path: pathlib.Path) -> None:
     loaded = runstate.load_state(path)
     assert loaded is not None
     assert loaded.task_id == "second"
+
+
+def test_a_checkpoint_reaches_the_disk_before_it_replaces_the_old_one(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After a power cut, the checkpoint is the old one or the new one, never an empty file."""
+    path = tmp_path / "state.json"
+    path.write_text("old", encoding="utf-8")
+    held_at_each_sync: list[str] = []
+    monkeypatch.setattr(runstate, "sync_to_disk", lambda _fd: held_at_each_sync.append(path.read_text()))
+    runstate.write_atomically(path, "new")
+    # The data is synced while the old checkpoint still stands; the folder, for the rename, after it.
+    assert held_at_each_sync == ["old", "new"]
+    assert [p.name for p in tmp_path.iterdir()] == ["state.json"]
+
+
+def test_fsync_is_the_sync_where_there_is_no_full_sync(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Off macOS, fsync is what reaches the disk."""
+    synced: list[int] = []
+    monkeypatch.setattr(runstate, "_FULL_SYNC", None)
+    monkeypatch.setattr(os, "fsync", synced.append)
+    with (tmp_path / "file").open("w") as file:
+        runstate.sync_to_disk(file.fileno())
+        assert synced == [file.fileno()]
 
 
 def test_chars_per_token_assumes_three_before_counting() -> None:

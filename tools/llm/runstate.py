@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import dataclasses
 import datetime as _dt
+import fcntl
 import json
+import os
 import pathlib
 import sys
 from dataclasses import dataclass, field
@@ -110,11 +112,40 @@ def load_state(path: pathlib.Path) -> RunState | None:
 
 
 def save_state(path: pathlib.Path, state: RunState) -> None:
-    """Write the checkpoint whole, through a temporary file in the same folder."""
+    """Write the checkpoint whole, so that a power cut leaves the old one or the new one."""
+    write_atomically(path, json.dumps({"version": STATE_VERSION, **dataclasses.asdict(state)}))
+
+
+def write_atomically(path: pathlib.Path, text: str) -> None:
+    """Write `text` to `path` whole, even across a power cut.
+
+    The text goes to a file in the same folder, which replaces `path` once it is on the disk; the folder is
+    synced after, for the rename. Without the syncs the rename can reach the disk before the data does, and a
+    power cut then leaves `path` empty.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".partial")
-    partial.write_text(json.dumps({"version": STATE_VERSION, **dataclasses.asdict(state)}), encoding="utf-8")
+    with partial.open("w", encoding="utf-8") as file:
+        file.write(text)
+        file.flush()
+        sync_to_disk(file.fileno())
     partial.replace(path)
+    folder = os.open(path.parent, os.O_RDONLY)
+    try:
+        sync_to_disk(folder)
+    finally:
+        os.close(folder)
+
+
+def sync_to_disk(fd: int) -> None:
+    """Flush `fd` to the disk itself. On macOS, fsync stops at the drive's cache; F_FULLFSYNC doesn't."""
+    if _FULL_SYNC is None:
+        os.fsync(fd)
+    else:
+        fcntl.fcntl(fd, _FULL_SYNC)
+
+
+_FULL_SYNC: int | None = getattr(fcntl, "F_FULLFSYNC", None)
 
 
 class EventLog:

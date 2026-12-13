@@ -65,7 +65,7 @@ from typing import Any
 import answers
 from continuation import Limits, Runner, RunResult, Task
 from lmstudio import DelegationError, ModelState, Server
-from runstate import EventLog
+from runstate import EventLog, write_atomically
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 DELEGATION_DIR = REPO_ROOT / ".delegation"
@@ -245,14 +245,6 @@ def _warnings(output: str, n_blocks: int, manifest: list[dict[str, Any]]) -> lis
     return warnings
 
 
-def _write_atomically(path: pathlib.Path, text: str) -> None:
-    """Write `text` through a temporary file in the same folder, so no half answer is left."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".partial")
-    partial.write_text(text, encoding="utf-8")
-    partial.replace(path)
-
-
 def _out_file(task_id: str, out_path: str | None) -> pathlib.Path:
     out_file = pathlib.Path(out_path) if out_path else DELEGATION_DIR / "out" / f"{task_id}.txt"
     return out_file if out_file.is_absolute() else REPO_ROOT / out_file
@@ -267,7 +259,7 @@ def _write_raw(task_id: str, prompt: str, result: RunResult) -> pathlib.Path:
     if not result.validated:
         sections += ["## Diagnostic", result.diagnostic, *result.problems]
     raw_file = DELEGATION_DIR / "raw" / f"{task_id}.md"
-    _write_atomically(raw_file, "\n\n".join(sections) + "\n")
+    write_atomically(raw_file, "\n\n".join(sections) + "\n")
     return raw_file
 
 
@@ -372,7 +364,7 @@ def delegate(
         cleaned = strip_thinking(result.answer)
         output, n_blocks = extract_code(cleaned) if extract else (cleaned + "\n", -1)
         out_file = _out_file(task_id, out_path)
-        _write_atomically(out_file, output)
+        write_atomically(out_file, output)
         warnings += _warnings(output, n_blocks if extract else 1, manifest)
     raw_file = _write_raw(task_id, prompt, result)
 
