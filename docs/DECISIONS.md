@@ -441,3 +441,21 @@ both behind a locked screen and again with the window showing, which also checks
 window's own passes (the context now logs how many frames reached the window, and the
 tool fails a run in which none did). The M2b report's benchmarks were run after this
 change.
+
+## D-032 — The early game is the first three minutes of the late-game replay (2026-12-12, M2b)
+Context: the plan compares the renderers "on the M1 baseline scene and a late-game
+skirmish". The M1 scene's replay (`build/bench/m1-skirmish.orarep`) was never finished:
+the game that recorded it stopped before writing the replay's closing metadata, and the
+engine refuses a replay without it (`ReplayUtils.PromptConfirmReplayCompatibility` shows
+its incompatible-replay dialog), so it can't be played. M1's OpenGL numbers were taken
+on that dialog over the menu: every one of their 2,571 frames drew exactly 15 batches,
+and a tick took 0.09 ms on average, where a skirmish varies and costs far more.
+Decision: the early game is ticks 51–4500, the first three minutes, of the perf-skirmish
+replay, whose four AIs start from bare construction yards; the late game is its last
+three minutes (ticks 13501–18000). Both come from the same run of each renderer,
+summarised with `bench_summary.py --ticks`. Rejected: adding metadata to the M1 replay,
+because its recording also ends without the game ending, and the engine writes a
+benchmark only when a game ends, so the run would never finish; recording another
+early-game replay, which would only repeat the first minutes of this one.
+Consequences: M1's report keeps its numbers, with a note that they show the menu; the
+M2b report compares both renderers in both windows.
