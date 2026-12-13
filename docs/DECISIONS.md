@@ -555,6 +555,42 @@ radius, which the engine's condition power can't target.
 Consequences: the original's shield animation over the area and its sounds wait for M5's
 fidelity pass, and its area is the nearest square.
 
+## D-039 — A paused aircraft's cancelled orders don't strand it (engine patch 0006) (2026-12-13, M3)
+Context: the siege chopper's deploy pauses its flight, which lands it, and only its
+undeploy, an activity queued behind whatever the chopper is doing, ends that pause
+(D-035, D-036). The engine assumes a pause ends by itself, as an EMP's does, and the
+independent review of M3a found three ways to strand a deployed chopper for good: a
+flight given while it was landed (a force-fire beyond its range, a script's move or
+attack, or a chase under the attack-anything stance) waited for the pause to end even
+once it was cancelled, so the undeploy never ran; a stop, an order or a second deploy
+during the descent made the landing queue a take-off that cancelled itself every tick,
+so the chopper hung in the air; and a second deploy before the landing began left the
+chopper unable to fly again once undeployed.
+Decision: engine patch 0006 ends a cancelled flight of a landed, paused aircraft, always
+finishes a forced landing, and lets an aircraft that is no longer paused fly again when
+its forced landing was cancelled at cruising altitude. The chopper also refuses the
+orders that would move it while deployed (`RejectsOrders@deployed`), so a player's move
+no longer cancels its attack.
+Rejected: refusing orders alone, since a force-fire beyond range, scripts and the
+attack-anything stance queue flights without a move order; a landing that orders can't
+interrupt, since a cancel still drops one that is queued but hasn't started, which
+leaves the third path; queueing the forced landing again whenever the paused aircraft
+isn't landing, which doesn't help once a second deploy has unpaused it.
+Consequences: the chopper's test map checks the first two paths. The third can't be
+scripted, since a script runs after the tick's activities and never sees a landing that
+hasn't started, so reasoning and the review cover it. For upstream's EMP the patch
+changes only what was stuck: an order during a forced descent no longer leaves the
+aircraft hanging until the EMP ends, and one whose forced landing was cancelled before
+it began flies again after the EMP.
+
+## D-040 — A hunt uses every attack trait (engine patch 0007) (2026-12-13, M3)
+Context: a script's `Hunt()` looked the actor's attack trait up by type, which throws
+for the siege chopper with its two (D-037), and the campaign's missions (M7 to M10)
+send units hunting.
+Decision: engine patch 0007 hunts what any of the actor's enabled attack traits can hit.
+Rejected: recording it as a limit until a mission needs it, when the fix is one line.
+Consequences: the chopper's test map has a hunt case.
+
 ## D-041 — A new building's sprite offset comes from its imported foundation (2026-12-13, M3)
 Context: a building's sprites are drawn with an offset that places the original's image
 over its foundation. Upstream types one in each building's sequences, and its buildings
