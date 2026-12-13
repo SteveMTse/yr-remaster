@@ -73,7 +73,7 @@ four stacked PRs of about 3,000 lines or fewer:
   rules importer's additions (support powers' charge times, the plant's discount, build
   limits and the new buildings' sizes), and their test maps. Item 9's trait turned out
   small enough to come along.
-- **M3b: spawned actors.** Items 10 and 11.
+- **M3b: spawned actors.** Items 10 and 11 ([note](m3b-spawned-actors.md)).
 - **M3c: units acting on units.** Items 12 and 13.
 
 The milestone's acceptance (PLAN.md) is checked at the end of M3c: every M3 row of
