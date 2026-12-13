@@ -1,8 +1,8 @@
 # M3b — spawned actors: missiles and air strikes
 
-M3b covers items 10 and 11 of `docs/design/m3-yr-allied-soviet.md`: the V3 launcher and the
-dreadnought, whose missiles are actors of their own, and Boris, whose designator calls in
-strike planes. Both need C# in `OpenRA.Mods.YR`. This note fixes the approach, the
+M3b covers items 10 and 11 of `docs/design/m3-yr-allied-soviet.md`: the V3 launcher and
+the dreadnought, whose missiles are actors of their own, and Boris, whose designator calls
+in strike planes. Both need C# in `OpenRA.Mods.YR`. This note fixes the approach, the
 interfaces and the tests before any of it is written.
 
 Facts about the engine below were each checked in its code; facts about the original come
@@ -134,8 +134,8 @@ its launcher: the launcher's `ChildDisposalOnKill` is `DoNothing`, and upstream'
 disposes its children when it is itself disposed, which a killed actor is. A missile
 aboard is out of the world, and `FireWarheadsOnDeath` fires only for an actor in it, so
 the air burst, which belongs to a missile shot down in flight, can't go off where its
-launcher died, however the missile is removed. At launch a missile leaves its place among the
-launcher's children, and its own link to the launcher is cleared, so the launcher's
+launcher died, however the missile is removed. At launch a missile leaves its place among
+the launcher's children, and its own link to the launcher is cleared, so the launcher's
 death, capture or disposal no longer reaches it: in flight it keeps flying and keeps its
 owner. Its flight keeps the launcher, only to fire its warheads as it.
 
@@ -147,9 +147,9 @@ Boris gets two armaments: his rifle, and a designator whose weapon is a `LaserZa
 player's colour that does no damage and may target only buildings. `AirstrikeOnAttack`, a
 trait of ours, listens to the designator's `Attacking`: when its recharge is over, it
 sends the team and starts the recharge again, that of every one of the unit's air strikes.
-A unit has one per rank, and a promotion during the recharge must not bring a team early. Team size, plane type and recharge come from
-the original's rules through the importer, with elite values where the original has
-them.
+A unit has one per rank, and a promotion during the recharge must not bring a team early.
+Team size, plane type and recharge come from the original's rules through the importer,
+with elite values where the original has them.
 
 The team enters at the map's edge and flies at the target, as the engine's
 `AirstrikePower.SendAirstrike` does. That method needs a support power's info, so its

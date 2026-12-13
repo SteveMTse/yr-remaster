@@ -31,10 +31,9 @@ namespace OpenRA.Mods.YR.Tests
 			return FieldLoader.Load<T>(new MiniYaml("", nodes));
 		}
 
-		// Checks a unit named "boris" that has an armament named armamentName and calls the plane "plane", whose traits
+		// Checks a unit named "boris" that has an armament named "secondary" and calls the plane "plane", whose traits
 		// are given: by default an ammunition pool and a Rearmable that names no building.
-		static void Check((string Key, string Value)[] fields, TraitInfo[] planeTraits = null,
-			string armamentName = "secondary")
+		static void Check((string Key, string Value)[] fields, TraitInfo[] planeTraits = null)
 		{
 			planeTraits ??= new TraitInfo[] { Load<AmmoPoolInfo>(), Load<RearmableInfo>(("RearmActors", "")) };
 			var rules = new Ruleset(
@@ -44,7 +43,7 @@ namespace OpenRA.Mods.YR.Tests
 
 			var info = Load<AirstrikeOnAttackInfo>(fields);
 			info.RulesetLoaded(rules, new ActorInfo("boris", info,
-				Load<ArmamentInfo>(("Name", armamentName), ("Weapon", "Flare"))));
+				Load<ArmamentInfo>(("Name", "secondary"), ("Weapon", "Flare"))));
 		}
 
 		static void AssertRefused(TestDelegate check, string named)

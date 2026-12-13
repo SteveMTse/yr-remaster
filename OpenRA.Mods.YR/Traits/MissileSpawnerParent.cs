@@ -22,8 +22,9 @@ namespace OpenRA.Mods.YR.Traits
 	[Desc("Launches the actors it spawns as missiles. Each shot of its spawner armament launches one missile aboard, which",
 		"flies to where the shot was aimed and fires the shot's weapon there, with the launcher's firepower at the launch.",
 		"The spawner armament's weapon has no projectile, so it fires nothing itself; its report sounds as each missile",
-		"leaves. A launched missile leaves the launcher for good. Each place aboard is rebuilt RespawnTicks after it",
-		"empties, on its own timer. Its missiles need the BallisticMissile and BaseSpawnerChild traits.")]
+		"is launched, before it rests and tilts on the rail. A launched missile leaves the launcher for good. Each place",
+		"aboard is rebuilt RespawnTicks after it empties, on its own timer. Its missiles need the BallisticMissile and",
+		"BaseSpawnerChild traits.")]
 	public class MissileSpawnerParentInfo : BaseSpawnerParentInfo, Requires<BodyOrientationInfo>
 	{
 		[Desc("Where each missile starts its flight, relative to the launcher's body. The first missile starts from the",
