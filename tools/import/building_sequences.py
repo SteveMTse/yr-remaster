@@ -1,0 +1,167 @@
+"""The frames of listed buildings' build-ups and looping animations, from the art rules and the files' frame
+counts.
+
+See docs/design/m3a-rules.md ("Building animations from the art rules").
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+import miniyaml
+from conversions import ConversionError, ini_bool, integer
+from ini import IniFile, IniSection
+
+# The art key whose sequence is a build-up; every other listed key names an animation's art section.
+BUILDUP_KEY = "Buildup"
+
+
+class BuildingSequenceError(ValueError):
+    """A listed building whose art rules or files the importer can't use."""
+
+
+@dataclass(frozen=True)
+class BuildingSequence:
+    """One imported sequence: its name, the art key that drives it, and the file whose frames it plays."""
+
+    name: str
+    key: str
+    file: str
+
+
+@dataclass(frozen=True)
+class Building:
+    """A listed building: its image, its art section, and its imported sequences."""
+
+    image: str
+    art: str
+    sequences: tuple[BuildingSequence, ...]
+
+
+def files(buildings: tuple[Building, ...]) -> tuple[str, ...]:
+    """Every file the listed sequences play, each once, in list order, for the extract step to take out."""
+    return tuple(dict.fromkeys(sequence.file for building in buildings for sequence in building.sequences))
+
+
+def sequence_frames(
+    art: IniFile, building: Building, sequence: BuildingSequence, frames: int
+) -> dict[str, int]:
+    """The sequence's frame fields, from the art rules and the frame count of the file it plays.
+
+    A build-up's file holds its frames, then as many shadows: `Length` and `ShadowStart` are half of `frames`.
+    Any other key names an animation's art section: `Start` is its `LoopStart` and `Length` is `LoopEnd` minus
+    `LoopStart`. When the section's `Shadow` is true, shadows follow all of the file's frames, so
+    `ShadowStart` is half of `frames` plus `LoopStart`, and the loop must fit in the first half. A missing art
+    section or key, a loop key that isn't an integer, a loop that is empty, starts below 0 or doesn't fit, or
+    an odd frame count where shadows follow is a `BuildingSequenceError` naming the building and the sequence.
+    """
+    where = f"{building.image} {sequence.name}: "
+    section = _section(art, building.art, where)
+    value = section.get(sequence.key)
+    if value is None:
+        raise BuildingSequenceError(f"{where}[{section.name}] has no {sequence.key}")
+
+    if sequence.key == BUILDUP_KEY:
+        half = _half(frames, where)
+        return {"Length": half, "ShadowStart": half}
+
+    animation = _section(art, value.text.strip(), where)
+    start = _loop_bound(animation, "LoopStart", where)
+    end = _loop_bound(animation, "LoopEnd", where)
+    if start < 0:
+        raise BuildingSequenceError(f"{where}[{animation.name}] LoopStart {start} is before the first frame")
+
+    if end <= start:
+        raise BuildingSequenceError(f"{where}[{animation.name}] loops from {start} to {end}: no frames")
+
+    shadows = _has_shadows(animation)
+    available = _half(frames, where) if shadows else frames
+    if end > available:
+        before = " before their shadows" if shadows else ""
+        raise BuildingSequenceError(
+            f"{where}[{animation.name}] loops from {start} to {end}, but {sequence.file} has {available} "
+            f"frames{before}"
+        )
+
+    fields = {"Start": start, "Length": end - start}
+    if shadows:
+        fields["ShadowStart"] = available + start
+
+    return fields
+
+
+def import_buildings(
+    art: IniFile, buildings: tuple[Building, ...], frame_counts: Mapping[str, int]
+) -> miniyaml.Tree:
+    """Each listed building's sequences with their frame fields, by image and in list order.
+
+    `frame_counts` holds the frame count of every file the list names; a file missing from it is a
+    `BuildingSequenceError`.
+    """
+    tree: miniyaml.Tree = {}
+    for building in buildings:
+        sequences: miniyaml.Tree = {}
+        for sequence in building.sequences:
+            frames = frame_counts.get(sequence.file)
+            if frames is None:
+                raise BuildingSequenceError(
+                    f"{building.image} {sequence.name}: no frame count for {sequence.file}"
+                )
+
+            fields = sequence_frames(art, building, sequence, frames)
+            sequences[sequence.name] = miniyaml.Node(
+                None, {name: miniyaml.Node(str(number), {}) for name, number in fields.items()}
+            )
+
+        tree[building.image] = miniyaml.Node(None, sequences)
+
+    return tree
+
+
+def placeholder_tree(buildings: tuple[Building, ...]) -> miniyaml.Tree:
+    """Every listed building with each of its sequences and no fields.
+
+    Without the game's files, the mod's lint still finds each sequence the buildings' traits name.
+    """
+    return {
+        building.image: miniyaml.Node(
+            None, {sequence.name: miniyaml.Node(None, {}) for sequence in building.sequences}
+        )
+        for building in buildings
+    }
+
+
+def _section(art: IniFile, name: str, where: str) -> IniSection:
+    """The named art section."""
+    section = art.section(name)
+    if section is None:
+        raise BuildingSequenceError(f"{where}no art section {name}")
+
+    return section
+
+
+def _loop_bound(animation: IniSection, key: str, where: str) -> int:
+    """`LoopStart` or `LoopEnd`; the end is the first frame after the loop."""
+    value = animation.get(key)
+    if value is None:
+        raise BuildingSequenceError(f"{where}[{animation.name}] has no {key}")
+
+    try:
+        return integer(value.text)
+    except ConversionError as error:
+        raise BuildingSequenceError(f"{where}[{animation.name}] {key}: {error}") from error
+
+
+def _has_shadows(animation: IniSection) -> bool:
+    """Whether the animation's shadows follow all of its file's frames."""
+    value = animation.get("Shadow")
+    return value is not None and ini_bool(value.text)
+
+
+def _half(frames: int, where: str) -> int:
+    """Half of a file's frames, the other half being their shadows."""
+    if frames % 2:
+        raise BuildingSequenceError(f"{where}{frames} frames can't be half frames and half shadows")
+
+    return frames // 2

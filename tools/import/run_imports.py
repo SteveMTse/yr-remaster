@@ -26,6 +26,7 @@ import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import building_sequences
 import csf_to_fluent
 import extract_game_files
 import miniyaml
@@ -45,8 +46,20 @@ class Step:
     run: collections.abc.Callable[[list[str]], int]
 
 
+def _extract(argv: list[str]) -> int:
+    """The extract step: the game's rules and strings, and the files the listed buildings' animations play."""
+    try:
+        listed = sequences_from_art.load_list(sequences_from_art.LIST.read_text(encoding="utf-8"))
+    except (SequenceImportError, OSError) as error:
+        print(f"run_imports: {error}", file=sys.stderr)
+        return 1
+
+    names = [*extract_game_files.GAME_FILES, *building_sequences.files(listed.buildings)]
+    return extract_game_files.main([*argv, *names])
+
+
 STEPS = (
-    Step("extract", extract_game_files.main),
+    Step("extract", _extract),
     Step("strings", csf_to_fluent.main),
     Step("rules", rules_from_ini.main),
     Step("sequences", sequences_from_art.main),
@@ -60,16 +73,19 @@ PLACEHOLDER_HEADER = (
 
 def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, str]:
     """Each imported file the mod loads, with placeholder text that is valid for its format."""
-    # The soldiers are the tool's own list, wherever the outputs go.
-    soldiers = sequences_from_art.load_list(sequences_from_art.LIST.read_text(encoding="utf-8"))
+    # The soldiers and buildings are the tool's own list, wherever the outputs go.
+    listed = sequences_from_art.load_list(sequences_from_art.LIST.read_text(encoding="utf-8"))
     # Fluent and YAML both read "#" lines as comments, so the header alone is valid; but the sequence
-    # lint needs every sequence the soldiers' traits name, even without frames.
+    # lint needs every sequence the soldiers' and buildings' traits name, even without frames.
     return {
         repo_root / "mods/yr/fluent/imported/game.ftl": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/rules/imported/values.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/weapons/imported/values.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/sequences/imported/infantry.yaml": miniyaml.render(
-            sequences_from_art.placeholder_tree(soldiers), PLACEHOLDER_HEADER
+            sequences_from_art.placeholder_tree(listed), PLACEHOLDER_HEADER
+        ),
+        repo_root / "mods/yr/sequences/imported/structures.yaml": miniyaml.render(
+            building_sequences.placeholder_tree(listed.buildings), PLACEHOLDER_HEADER
         ),
     }
 

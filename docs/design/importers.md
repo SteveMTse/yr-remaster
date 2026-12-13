@@ -10,10 +10,15 @@ into git-ignored OpenRA data that the `yr` mod loads.
 ## Pipeline
 
 ```
-Content/yr/*.mix ──(engine utility --extract)──▶ generated/extract/{rulesmd,artmd,rules,art}.ini, ra2md.csf
+Content/yr/*.mix ──(engine utility --extract)──▶ generated/extract/{rulesmd,artmd,rules,art}.ini, ra2md.csf,
+                                                   and the SHP files of the listed buildings' animations
 generated/extract/ra2md.csf ──csf_to_fluent.py──▶ mods/yr/fluent/imported/game.ftl
 generated/extract/rulesmd.ini ──rules_from_ini.py + ini_mapping.toml──▶ mods/yr/{rules,weapons}/imported/values.yaml
+generated/extract/artmd.ini + *.shp ──sequences_from_art.py + art_sequences.toml──▶
+                                                   mods/yr/sequences/imported/{infantry,structures}.yaml
 ```
+
+The sequences step is described in `m3a-rules.md`.
 
 `tools/import/run_imports.py` (behind `make import`) runs the steps in order and
 prints each step's time. Every output path is git-ignored and blocked by the

@@ -13,3 +13,19 @@ cheer = 120
 [[infantry]]
 image = "ggi"
 art = "GGI"
+
+# Buildings whose build-up and loops come from the art rules: their image and art section, and for each
+# imported sequence the art key that drives it and the file it plays, which the committed sequence names.
+[[building]]
+image = "garobo"
+art = "GAROBO"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ggrobomk.shp"
+
+[[building.sequence]]
+name = "idle-dish"
+key = "ActiveAnim"
+file = "ggrobo_a.shp"

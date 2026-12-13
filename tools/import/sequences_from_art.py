@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Writes soldiers' animations from the game's artmd.ini into a git-ignored OpenRA sequences file.
+"""Writes soldiers' and buildings' animations from the game's art rules into two git-ignored sequences files.
 
-The soldiers are those in tools/import/art_sequences.toml, which also gives each animation's speed: the
-art rules don't. The output holds frame numbers from the game's files, so it is never committed:
-mods/yr/mod.yaml loads it after the committed sequences, which name each soldier's file and inherit
-^ImportedInfantry. Without the game's files, run_imports.py writes placeholders in its place. See
-docs/design/m3a-rules.md.
+The soldiers and buildings are those in tools/import/art_sequences.toml, which also gives the soldiers'
+animation speeds: the art rules don't. A building's build-up and loops come from its art rules and the frame
+counts of the SHP files they play. Both outputs hold frame numbers from the game's files, so neither is
+committed: mods/yr/mod.yaml loads them after the committed sequences, which name each image's files. Without
+the game's files, run_imports.py writes placeholders in their place. See docs/design/m3a-rules.md.
 """
 
 from __future__ import annotations
@@ -19,8 +19,11 @@ from dataclasses import dataclass
 from typing import Any
 
 import art_sequences
+import building_sequences
 import miniyaml
+import shp
 from art_sequences import ArtSequenceError
+from building_sequences import Building, BuildingSequence, BuildingSequenceError
 from ini import IniError, IniFile, read_ini
 from miniyaml import MiniYamlError
 from output_paths import OutputPathError, check_output_path, write_atomically
@@ -39,19 +42,24 @@ class SequenceImportError(ValueError):
 
 
 @dataclass(frozen=True)
-class InfantryList:
-    """The committed list: milliseconds a frame per sequence, and each soldier's image and art section."""
+class ArtList:
+    """The committed list: each sequence's milliseconds a frame, the soldiers, and the buildings."""
 
     ticks: dict[str, int]
     images: tuple[tuple[str, str], ...]
+    buildings: tuple[Building, ...]
 
 
-def load_list(text: str) -> InfantryList:
-    """Read the committed list of soldiers from its TOML text."""
+def load_list(text: str) -> ArtList:
+    """Read the committed list of soldiers and buildings from its TOML text."""
     document = _parse(text)
     _require_tables(document)
     ticks = _load_ticks(document["ticks"])
-    return InfantryList(ticks=ticks, images=_load_images(_rows(document["infantry"])))
+    return ArtList(
+        ticks=ticks,
+        images=_load_images(_rows(document["infantry"], "list: infantry")),
+        buildings=_load_buildings(_rows(document["building"], "list: building")),
+    )
 
 
 def _parse(text: str) -> dict[str, Any]:
@@ -68,9 +76,11 @@ def _names(keys: Iterable[str]) -> str:
 
 
 def _require_tables(document: dict[str, Any]) -> None:
-    """Refuse a list whose tables aren't exactly infantry and ticks."""
-    if sorted(document) != ["infantry", "ticks"]:
-        raise SequenceImportError(f"list: expected the tables infantry and ticks, found {_names(document)}")
+    """Refuse a list whose tables aren't exactly building, infantry and ticks."""
+    if sorted(document) != ["building", "infantry", "ticks"]:
+        raise SequenceImportError(
+            f"list: expected the tables building, infantry and ticks, found {_names(document)}"
+        )
 
 
 def _load_ticks(table: object) -> dict[str, int]:
@@ -92,13 +102,13 @@ def _load_ticks(table: object) -> dict[str, int]:
     return ticks
 
 
-def _rows(value: object) -> list[dict[str, Any]]:
-    """The list's infantry rows."""
+def _rows(value: object, where: str) -> list[dict[str, Any]]:
+    """The rows of the table `where` names."""
     if not isinstance(value, list) or not all(isinstance(row, dict) for row in value):
-        raise SequenceImportError("list: infantry: not a list of tables")
+        raise SequenceImportError(f"{where}: not a list of tables")
 
     if not value:
-        raise SequenceImportError("list: infantry: no rows")
+        raise SequenceImportError(f"{where}: no rows")
 
     rows: list[dict[str, Any]] = value
     return rows
@@ -109,40 +119,87 @@ def _load_images(rows: list[dict[str, Any]]) -> tuple[tuple[str, str], ...]:
     first_row: dict[str, int] = {}
     images: list[tuple[str, str]] = []
     for number, row in enumerate(rows, start=1):
+        where = f"list: infantry row {number}"
         if sorted(row) != ["art", "image"]:
-            raise SequenceImportError(
-                f"list: infantry row {number}: expected the keys art and image, found {_names(row)}"
-            )
+            raise SequenceImportError(f"{where}: expected the keys art and image, found {_names(row)}")
 
-        image = _text(row, "image", number)
-        art = _text(row, "art", number)
-        # The engine looks images up in lower case, so two spellings would be one image listed twice.
-        earlier = first_row.setdefault(image.casefold(), number)
-        if earlier != number:
-            raise SequenceImportError(f"list: infantry row {number}: image {image} repeats row {earlier}")
+        image = _text(row, "image", where)
+        art = _text(row, "art", where)
+        _note_image(first_row, image, number, where)
 
         images.append((image, art))
 
     return tuple(images)
 
 
-def _text(row: dict[str, Any], key: str, number: int) -> str:
+def _note_image(first_row: dict[str, int], image: str, number: int, where: str) -> None:
+    """Note the row an image is first listed in, refusing one an earlier row of the table lists."""
+    # The engine looks images up in lower case, so two spellings would be one image listed twice.
+    earlier = first_row.setdefault(image.casefold(), number)
+    if earlier != number:
+        raise SequenceImportError(f"{where}: image {image} repeats row {earlier}")
+
+
+def _text(row: dict[str, Any], key: str, where: str) -> str:
     """A row's non-empty string."""
     value = row[key]
     if not isinstance(value, str) or not value:
-        raise SequenceImportError(f"list: infantry row {number}: {key}: not a non-empty string")
+        raise SequenceImportError(f"{where}: {key}: not a non-empty string")
 
     return value
 
 
-def import_sequences(art: IniFile, infantry: InfantryList) -> miniyaml.Tree:
+def _load_buildings(rows: list[dict[str, Any]]) -> tuple[Building, ...]:
+    """Each row's image, art section and sequences, in file order."""
+    first_row: dict[str, int] = {}
+    buildings: list[Building] = []
+    for number, row in enumerate(rows, start=1):
+        where = f"list: building row {number}"
+        if sorted(row) != ["art", "image", "sequence"]:
+            raise SequenceImportError(
+                f"{where}: expected the keys art, image and sequence, found {_names(row)}"
+            )
+
+        image = _text(row, "image", where)
+        art = _text(row, "art", where)
+        _note_image(first_row, image, number, where)
+
+        sequences = _load_building_sequences(row["sequence"], where)
+        buildings.append(Building(image=image, art=art, sequences=sequences))
+
+    return tuple(buildings)
+
+
+def _load_building_sequences(value: object, where: str) -> tuple[BuildingSequence, ...]:
+    """Each of a building's sequence rows as one sequence, in file order."""
+    first_sequence: dict[str, int] = {}
+    sequences: list[BuildingSequence] = []
+    for number, entry in enumerate(_rows(value, f"{where}: sequence"), start=1):
+        at = f"{where} sequence {number}"
+        if sorted(entry) != ["file", "key", "name"]:
+            raise SequenceImportError(f"{at}: expected the keys file, key and name, found {_names(entry)}")
+
+        name = _text(entry, "name", at)
+        key = _text(entry, "key", at)
+        file_name = _text(entry, "file", at)
+        # A repeated name would replace the earlier sequence in the output.
+        earlier = first_sequence.setdefault(name, number)
+        if earlier != number:
+            raise SequenceImportError(f"{at}: name {name} repeats sequence {earlier}")
+
+        sequences.append(BuildingSequence(name=name, key=key, file=file_name))
+
+    return tuple(sequences)
+
+
+def import_sequences(art: IniFile, listed: ArtList) -> miniyaml.Tree:
     """Each listed soldier's sequences from its art section's sequence section, with the list's speeds."""
     tree: miniyaml.Tree = {}
-    for image, art_name in infantry.images:
+    for image, art_name in listed.images:
         sequences = art_sequences.convert(*_sequence_section(art, image, art_name))
         tree[image] = miniyaml.Node(
             None,
-            {name: _sequence_node(fields, infantry.ticks.get(name)) for name, fields in sequences.items()},
+            {name: _sequence_node(fields, listed.ticks.get(name)) for name, fields in sequences.items()},
         )
 
     return tree
@@ -180,15 +237,32 @@ def _yaml_value(value: int | list[int]) -> str:
     return ", ".join(map(str, value)) if isinstance(value, list) else str(value)
 
 
-def placeholder_tree(infantry: InfantryList) -> miniyaml.Tree:
+def placeholder_tree(listed: ArtList) -> miniyaml.Tree:
     """Every listed soldier with every sequence and no frames.
 
     Without the game's files, the mod's lint still finds each sequence its soldiers' traits name.
     """
     return {
         image: miniyaml.Node(None, {name: miniyaml.Node(None, {}) for name in SEQUENCE_NAMES})
-        for image, _art in infantry.images
+        for image, _art in listed.images
     }
+
+
+def _frame_counts(folder: pathlib.Path, names: Iterable[str]) -> dict[str, int]:
+    """Each named file's frame count, read from the SHP files in the extract folder."""
+    counts: dict[str, int] = {}
+    for name in names:
+        try:
+            counts[name] = shp.frame_count((folder / name).read_bytes())
+        except shp.ShpError as error:
+            raise SequenceImportError(f"{name}: {error}") from error
+
+    return counts
+
+
+def _sequence_count(tree: miniyaml.Tree) -> int:
+    """How many sequences the images of `tree` hold between them."""
+    return sum(len(node.nodes) for node in tree.values())
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -206,33 +280,54 @@ def _build_parser() -> argparse.ArgumentParser:
         "--list",
         type=pathlib.Path,
         default=LIST,
-        help="the soldiers to import and their animations' speeds (default: tools/import/art_sequences.toml)",
+        help=(
+            "the soldiers and buildings to import, and the soldiers' animation speeds"
+            " (default: tools/import/art_sequences.toml)"
+        ),
+    )
+    parser.add_argument(
+        "--files",
+        type=pathlib.Path,
+        default=REPO_ROOT / "generated" / "extract",
+        help="the folder the extract step writes the buildings' SHP files to (default: generated/extract)",
     )
     parser.add_argument(
         "--output",
         type=pathlib.Path,
         default=REPO_ROOT / "mods" / "yr" / "sequences" / "imported" / "infantry.yaml",
-        help="the sequences file to write (default: mods/yr/sequences/imported/infantry.yaml)",
+        help="the soldiers' sequences file to write (default: mods/yr/sequences/imported/infantry.yaml)",
+    )
+    parser.add_argument(
+        "--buildings-output",
+        type=pathlib.Path,
+        default=REPO_ROOT / "mods" / "yr" / "sequences" / "imported" / "structures.yaml",
+        help="the buildings' sequences file to write (default: mods/yr/sequences/imported/structures.yaml)",
     )
     parser.add_argument("--dry-run", action="store_true", help="import and report, but write nothing")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Import the listed soldiers' animations and write the sequences file."""
+    """Import the listed soldiers' and buildings' animations and write both sequences files."""
     args = _build_parser().parse_args(argv)
 
     try:
         check_output_path(args.output, REPO_ROOT)
-        infantry = load_list(args.list.read_text(encoding="utf-8"))
+        check_output_path(args.buildings_output, REPO_ROOT)
+        listed = load_list(args.list.read_text(encoding="utf-8"))
         art = read_ini(args.art)
-        tree = import_sequences(art, infantry)
+        tree = import_sequences(art, listed)
+        counts = _frame_counts(args.files, building_sequences.files(listed.buildings))
+        building_tree = building_sequences.import_buildings(art, listed.buildings, counts)
         text = miniyaml.render(tree, HEADER)
+        building_text = miniyaml.render(building_tree, HEADER)
         if not args.dry_run:
             write_atomically(args.output, text)
+            write_atomically(args.buildings_output, building_text)
     except (
         SequenceImportError,
         ArtSequenceError,
+        BuildingSequenceError,
         IniError,
         MiniYamlError,
         OutputPathError,
@@ -242,8 +337,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     verb = "would write" if args.dry_run else "wrote"
-    print(f"{len(tree)} images, {sum(len(node.nodes) for node in tree.values())} sequences")
-    print(f"{verb} {args.output}")
+    print(f"{len(tree)} images, {_sequence_count(tree)} sequences")
+    print(f"{len(building_tree)} buildings, {_sequence_count(building_tree)} sequences")
+    print(f"{verb} {args.output} and {args.buildings_output}")
     return 0
 
 
