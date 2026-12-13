@@ -29,7 +29,14 @@ namespace OpenRA.Platforms.Metal.Tests
 
 			// Without the library every test would fail making the context rather than on the behaviour it is about.
 			if (!File.Exists(Path.Combine(directory, "libyrmetal.dylib")))
-				Assert.Ignore("libyrmetal.dylib is not next to the tests: make builds it on macOS.");
+			{
+				// make builds it on macOS, where a missing library is a broken build, not tests to skip.
+				const string Reason = "libyrmetal.dylib is not next to the tests: make builds it on macOS.";
+				if (OperatingSystem.IsMacOS())
+					Assert.Fail(Reason);
+
+				Assert.Ignore(Reason);
+			}
 
 			context = new MetalGraphicsContext(null, IntPtr.Zero, Path.Combine(directory, "fixtures", "shaders"));
 		}
