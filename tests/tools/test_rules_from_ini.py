@@ -163,7 +163,24 @@ def test_the_committed_mapping_loads() -> None:
     assert MAPPING.damage_warheads == ("SpreadDamage", "TargetDamage")
     assert r.Row("Strength", "HP", "integer", "Health") in MAPPING.actor_rows
     assert r.Row("Speed", "Speed", "speed", "Aircraft", ("AircraftTypes",)) in MAPPING.actor_rows
+    assert (
+        r.Row("Occupier", "CargoType", "occupier_cargo", "Passenger", ("InfantryTypes",))
+        in MAPPING.actor_rows
+    )
+    assert (
+        r.Row("OmniCrushResistant", "CrushClasses", "omni_crush_classes", "Crushable", ("VehicleTypes",))
+        in MAPPING.actor_rows
+    )
+    assert (
+        r.Row("Passengers", "MaxWeight", "integer", "Cargo", ("VehicleTypes", "AircraftTypes"))
+        in MAPPING.actor_rows
+    )
+    assert (
+        r.Row("MaxNumberOccupants", "MaxWeight", "integer", "Cargo", ("BuildingTypes",)) in MAPPING.actor_rows
+    )
+    assert r.Row("Size", "Weight", "integer", "Passenger") in MAPPING.actor_rows
     assert MAPPING.weapon_rows[0] == r.Row("ROF", "ReloadDelay", "frames")
+    assert r.Row("Burst", "Burst", "integer") in MAPPING.weapon_rows
     assert MAPPING.damage_warhead_rows == (r.Row("Damage", "Damage", "integer"),)
     powers = (
         "NukePower",

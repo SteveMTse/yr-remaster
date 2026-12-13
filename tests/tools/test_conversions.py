@@ -194,6 +194,8 @@ def test_conversions_by_name() -> None:
         "minutes",
         "percent",
         "csf_key",
+        "occupier_cargo",
+        "omni_crush_classes",
     }
 
 
@@ -256,6 +258,40 @@ def test_ini_bool_is_false(text: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("text", "cargo"),
+    [
+        ("yes", "Occupier"),
+        ("True", "Occupier"),
+        ("1", "Occupier"),
+        ("no", "Infantry"),
+        ("false", "Infantry"),
+        ("0", "Infantry"),
+        ("", "Infantry"),
+    ],
+)
+def test_occupier_cargo_reads_the_original_s_booleans(text: str, cargo: str) -> None:
+    """A soldier that may occupy buildings boards with the garrisons' cargo type; any other, Infantry."""
+    assert c.occupier_cargo(text) == cargo
+
+
+@pytest.mark.parametrize(
+    ("text", "classes"),
+    [
+        ("yes", "vehicle"),
+        ("True", "vehicle"),
+        ("1", "vehicle"),
+        ("no", "vehicle, omnicrushable"),
+        ("false", "vehicle, omnicrushable"),
+        ("0", "vehicle, omnicrushable"),
+        ("", "vehicle, omnicrushable"),
+    ],
+)
+def test_omni_crush_resistance_keeps_the_vehicle_class(text: str, classes: str) -> None:
+    """A resistant vehicle keeps the class vehicle: the engine reads an empty list as a missing one."""
+    assert c.omni_crush_classes(text) == classes
+
+
+@pytest.mark.parametrize(
     ("name", "text", "expected"),
     [
         ("integer", "-50", "-50"),
@@ -268,6 +304,10 @@ def test_ini_bool_is_false(text: str) -> None:
         ("percent", "0.75", "75"),
         ("percent", "25%", "25"),
         ("csf_key", "Name:E1", "csf-name-e1"),
+        ("occupier_cargo", "yes", "Occupier"),
+        ("occupier_cargo", "no", "Infantry"),
+        ("omni_crush_classes", "yes", "vehicle"),
+        ("omni_crush_classes", "no", "vehicle, omnicrushable"),
     ],
 )
 def test_conversions_table(name: str, text: str, expected: str) -> None:

@@ -43,6 +43,16 @@ ARMOR_NAMES: dict[str, str] = {
     name: _SPECIAL_ARMOR_NAMES.get(name, name.capitalize()) for name in ARMOR_ORDER
 }
 
+# A passenger has one cargo type. Garrisons take only Occupier, which infantry the original lets occupy
+# buildings board with; transports take it and Infantry, which every other infantry boards with.
+OCCUPIER_CARGO_TYPE = "Occupier"
+INFANTRY_CARGO_TYPE = "Infantry"
+
+# Every vehicle is in the crush class vehicle; those an omni-crusher may crush are also in omnicrushable,
+# the class only the omni-crusher's locomotor crushes.
+VEHICLE_CRUSH_CLASS = "vehicle"
+OMNI_CRUSH_CLASS = "omnicrushable"
+
 _INTEGER_PATTERN = re.compile(r"[+-]?[0-9]+")
 _PERCENT_PATTERN = re.compile(r"([0-9]+)%")
 _DECIMAL_PATTERN = re.compile(r"(?P<whole>[0-9]*)(?:\.(?P<fraction>[0-9]*))?")
@@ -191,6 +201,20 @@ def ini_bool(text: str) -> bool:
     return text.strip()[:1] in _TRUE_INITIALS
 
 
+def occupier_cargo(text: str) -> str:
+    """Read the original's Occupier flag and write the cargo type an infantry type boards with."""
+    return OCCUPIER_CARGO_TYPE if ini_bool(text) else INFANTRY_CARGO_TYPE
+
+
+def omni_crush_classes(text: str) -> str:
+    """Read the original's OmniCrushResistant flag and write a vehicle's crush classes.
+
+    A resistant vehicle keeps vehicle rather than no class at all: the engine reads an empty value as a
+    missing one, which a crush class list refuses.
+    """
+    return VEHICLE_CRUSH_CLASS if ini_bool(text) else f"{VEHICLE_CRUSH_CLASS}, {OMNI_CRUSH_CLASS}"
+
+
 def versus(text: str) -> dict[str, int]:
     """Read a comma separated Verses line into per-armor-type percentages."""
     parts = text.strip().split(",")
@@ -238,4 +262,6 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "minutes": _minutes_yaml,
     "percent": _percent_yaml,
     "csf_key": csf_key,
+    "occupier_cargo": occupier_cargo,
+    "omni_crush_classes": omni_crush_classes,
 }
