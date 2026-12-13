@@ -201,13 +201,16 @@ RunStopsWithoutCenter = function(controlCenter, tank, onDone)
 end
 
 -- The pause covers the turret and the weapon too, so the tank leaves a target in its range alone even when ordered
--- to shoot it. The target holds its fire, so it stays where it was placed and leaves the tank unharmed.
+-- to shoot it. The order would wait behind the move the last case queued, which never ends while the tank is
+-- paused, so the tank is stopped first: a cancelled move ends even then, and the attack becomes its activity. The
+-- target holds its fire, so it stays where it was placed and leaves the tank unharmed.
 RunHoldsFire = function(tank, onDone)
 	local target = Actor.Create("htnk", true, { Owner = Enemy, Location = tank.Location + TargetOffset })
 	target.Stance = "HoldFire"
 
 	Trigger.AfterDelay(SettleDelay, function()
 		local health = target.Health
+		tank.Stop()
 		tank.Attack(target)
 
 		Trigger.AfterDelay(StopDelay, function()
@@ -221,7 +224,7 @@ RunHoldsFire = function(tank, onDone)
 end
 
 -- A new control center gives robotcontrol back at once, its power being normal, so the tank fires on the target it
--- was ordered at or finds it by itself. The target is removed afterwards, so nothing else draws the tank's fire.
+-- was ordered at. The target is removed afterwards, so nothing else draws the tank's fire.
 RunFiresWithCenter = function(target, health, onDone)
 	Actor.Create("garobo", true, { Owner = Tester, Location = ControlCenterCell })
 
