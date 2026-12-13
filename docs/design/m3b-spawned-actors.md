@@ -30,8 +30,10 @@ importer.
 `IOccupySpace`), `IFacing` and `ISync`. It occupies no cells, enters the world's maps when
 added and leaves them when removed, and updates them on every move, as `Aircraft` does
 (`AddToMaps`, `UpdateMaps`, `RemoveFromMaps`). Being in the actor map is what lets
-warheads, anti-air units' scans and the radar find it. Its `Orientation` carries the
-pitch, so `WithVoxelBody` draws it tilted (its body is not quantized).
+warheads and anti-air units' scans find it. The radar shows it, as the original shows its
+missiles, through `AppearsOnRadar` at its position, since it occupies no cell. Its
+`Orientation` carries the pitch, so `WithVoxelBody` draws it tilted (its body is not
+quantized).
 
 Rejected:
 

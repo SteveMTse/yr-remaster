@@ -123,6 +123,9 @@ sqd:
 		Type: Rocket
 	Targetable:
 		TargetTypes: Air
+	# Shown on the radar, as the original's are; it occupies no cell, so it shows where it is.
+	AppearsOnRadar:
+		UseLocation: true
 	BallisticMissile:
 	BaseSpawnerChild:
 	FireWarheadsOnDeath:
