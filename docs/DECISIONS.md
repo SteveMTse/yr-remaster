@@ -414,9 +414,9 @@ Consequences: on the same replay the heap holds a handful of drawables and its m
 total stays at 36–37 MB; the iOS host in M12 inherits the same behaviour.
 
 ## D-031 — Bind each render pass's state once, and test under Metal's validation (2026-12-12, M2b)
-Context: the first 10-minute validation run (`tools/perf/metal_validation.py`) logged 2.4
-million validation warnings in 45 seconds, and its log reached 3.9 GB before it was
-stopped. The renderer set the pipeline, depth state, scissor, vertex buffer, every
+Context: the first 10-minute validation run (`tools/perf/metal_validation.py`) logged
+3.9 million validation warnings in its first 70 seconds, when it was stopped with a
+3.9 GB log. The renderer set the pipeline, depth state, scissor, vertex buffer, every
 texture and every sampler again on each draw, although most draws in a pass share them;
 the warnings were 1.70 million redundant samplers, 1.63 million redundant textures and
 about 180,000 each of redundant scissors, pipelines and depth states. Each pass also
