@@ -118,6 +118,7 @@ typedef struct yrm_draw_call
 typedef struct yrm_stats
 {
 	uint64_t frames;
+	uint64_t shown_frames;                // of which presented a drawable: they drew into a visible window
 	uint64_t draws;                       // Metal draw calls, after splitting around pieces
 	uint64_t render_passes;
 	uint64_t splits;                      // passes ended early for a copy or a readback

@@ -135,4 +135,30 @@ struct WindowPassGPUTests {
 
 		#expect(window.vsync == false)
 	}
+
+	/// The game's graphics log and the validation tool count shown frames, to tell a run that drew to the screen from
+	/// one whose window nobody saw.
+	@Test func onlyFramesThatReachTheWindowCountAsShown() throws {
+		let rig = try GPURig(window: (width: 2, height: 2))
+		let window = try #require(rig.window)
+		let blue = GPURig.quad(left: -1, bottom: -1, right: 1, top: 1, color: SIMD4(0, 0, 1, 1))
+
+		try rig.fill(blue)
+		rig.context.present()
+
+		_ = try rig.framebuffer(width: 2, height: 2)
+		try rig.fill(blue)
+		rig.context.present()
+
+		rig.context.bindWindow()
+		window.isVisible = false
+		try rig.fill(blue)
+		rig.context.present()
+		try rig.waitForGPU()
+
+		let statistics = rig.context.statistics()
+		#expect(statistics.frames == 3)
+		#expect(statistics.shown_frames == 1)
+		#expect(rig.context.nextMessage() == nil)
+	}
 }

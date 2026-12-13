@@ -502,6 +502,7 @@ final class Context {
 		let shown = drawable
 		if let shown, let buffer = encodingCommandBuffer() {
 			buffer.present(shown)
+			stats.shown_frames += 1
 		}
 
 		drawable = nil

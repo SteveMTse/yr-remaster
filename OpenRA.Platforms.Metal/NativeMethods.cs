@@ -59,6 +59,7 @@ namespace OpenRA.Platforms.Metal
 		public struct Stats
 		{
 			public ulong Frames;
+			public ulong ShownFrames;
 			public ulong Draws;
 			public ulong RenderPasses;
 			public ulong Splits;

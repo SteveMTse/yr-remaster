@@ -304,6 +304,11 @@ namespace OpenRA.Platforms.Metal
 			foreach (var program in programs.Values)
 				NativeMethods.ShaderDestroy(Handle, program.Handle);
 
+			// Tells a game whose window was never seen, behind a locked screen or on a sleeping display, from one that
+			// drew to the screen: a run that measures or validates the window's pass needs the latter.
+			NativeMethods.ContextStats(Handle, out var stats);
+			Log.Write("graphics", $"Metal: {stats.ShownFrames} of {stats.Frames} frames were shown in the window");
+
 			NativeMethods.ContextDestroy(Handle);
 
 			// A context without a window has no view to destroy.
