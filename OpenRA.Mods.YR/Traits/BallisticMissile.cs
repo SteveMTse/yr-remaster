@@ -35,10 +35,11 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The pitch the missile flies up at once it starts to move: from level up to just short of straight up.")]
 		public readonly WAngle LaunchPitch = new(128);
 
-		[Desc("World units per tick added to the missile's speed on every tick of its flight.")]
+		[Desc("World units per tick added to the missile's speed over the ground on every tick of its flight.")]
 		public readonly int Acceleration = 10;
 
-		[Desc("The missile's top speed, in world units per tick.")]
+		[Desc("The missile's top speed over the ground, in world units per tick: the arc's climb and fall come on top",
+			"of it.")]
 		public readonly int Speed = 300;
 
 		public void RulesetLoaded(Ruleset rules, ActorInfo ai)
