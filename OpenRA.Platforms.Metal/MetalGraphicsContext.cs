@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using OpenRA.Primitives;
 using OpenRA.Support;
@@ -21,12 +22,16 @@ namespace OpenRA.Platforms.Metal
 {
 	// The engine's IGraphicsContext on libyrmetal: the native layer is single-threaded and holds no per-shader state,
 	// so this owns the context, the bound state each draw reads and one program per set of bindings.
+	[SuppressMessage("Usage", "CA2216:Disposable types should declare finalizer",
+		Justification = "The context, its Metal layer and its SDL view must be released on the thread that made them, " +
+			"which a finalizer never runs on: the renderer disposes the context, and one a crash leaks ends with the process.")]
 	sealed class MetalGraphicsContext : IGraphicsContext
 	{
 		const int TriangleList = 2; // yrmetal.h's YRM_PRIMITIVE_TRIANGLE_LIST
 
 		readonly IPlatformWindow window;
 		readonly IntPtr view;
+		readonly IntPtr handle;
 		readonly int threadId;
 		readonly Dictionary<string, ShaderProgram> programs = new();
 		readonly ConcurrentQueue<Action> releases = new();
@@ -39,7 +44,8 @@ namespace OpenRA.Platforms.Metal
 		IntPtr boundIndices;
 		MetalShader boundShader;
 
-		public IntPtr Handle { get; }
+		// Dispose destroys the native context, so a call through its handle from then on would reach freed memory.
+		public IntPtr Handle => IsDisposed ? throw new ObjectDisposedException(nameof(MetalGraphicsContext)) : handle;
 		public bool IsDisposed { get; private set; }
 		public string GLVersion { get; }
 
@@ -50,8 +56,8 @@ namespace OpenRA.Platforms.Metal
 			threadId = Environment.CurrentManagedThreadId;
 
 			var error = new byte[1024];
-			Handle = NativeMethods.ContextCreate(view, shaderDirectory, error, error.Length);
-			if (Handle == IntPtr.Zero)
+			handle = NativeMethods.ContextCreate(view, shaderDirectory, error, error.Length);
+			if (handle == IntPtr.Zero)
 				throw new InvalidOperationException($"Metal could not start: {NativeMethods.Text(error)}");
 
 			// From here on the context owns the view: Dispose destroys it.

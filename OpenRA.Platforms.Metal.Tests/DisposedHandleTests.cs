@@ -16,8 +16,9 @@ using OpenRA.Primitives;
 
 namespace OpenRA.Platforms.Metal.Tests
 {
-	// A disposed texture's or frame buffer's native object is freed at the next frame, so every call that would hand its
-	// handle to native code must throw instead, and a shader must drop a disposed texture from its slots.
+	// A disposed context's native object is freed at once, and a texture's, frame buffer's or buffer's at the next frame,
+	// so every call that would hand its handle to native code must throw instead, and a shader must drop a disposed
+	// texture from its slots.
 	[TestFixture]
 	public class DisposedHandleTests : MetalContextFixture
 	{
@@ -39,6 +40,29 @@ namespace OpenRA.Platforms.Metal.Tests
 			Assert.Throws<ObjectDisposedException>(() => texture.SetDataFromReadBuffer(
 				new Rectangle(0, 0, TextureSize.Width, TextureSize.Height)));
 			Assert.Throws<ObjectDisposedException>(() => texture.GetData());
+		}
+
+		// The native context goes with the context, and every wrapper reaches it through the context's handle.
+		[Test]
+		public void EveryCallThroughADisposedContextThrows()
+		{
+			var texture = context.CreateTexture();
+			context.Dispose();
+
+			Assert.Throws<ObjectDisposedException>(context.Present);
+			Assert.Throws<ObjectDisposedException>(context.Clear);
+			Assert.Throws<ObjectDisposedException>(() => context.CreateTexture());
+			Assert.Throws<ObjectDisposedException>(() => texture.SetData(Pixels, TextureSize.Width, TextureSize.Height));
+		}
+
+		// A texture's finalizer can run after the context is gone, and its Dispose must not reach the freed context.
+		[Test]
+		public void DisposingATextureAfterItsContextIsHarmless()
+		{
+			var texture = context.CreateTexture();
+			context.Dispose();
+
+			Assert.DoesNotThrow(texture.Dispose);
 		}
 
 		[Test]
@@ -78,26 +102,6 @@ namespace OpenRA.Platforms.Metal.Tests
 
 			Assert.Throws<ObjectDisposedException>(buffer.Bind);
 			Assert.Throws<ObjectDisposedException>(() => buffer.SetData(new Vertex[4], 4));
-		}
-
-		// The native buffer holds exactly its vertices, so a write past either end would corrupt the memory beside it.
-		[Test]
-		public void AWritePastTheVertexBufferIsRefused()
-		{
-			var buffer = context.CreateVertexBuffer<Vertex>(4);
-
-			Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetData(new Vertex[5], 0, 0, 5));
-			Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetData(new Vertex[2], 0, 3, 2));
-			Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetData(new Vertex[1], 0, -1, 1));
-		}
-
-		// The engine flushes empty batches, which must cost nothing rather than throw.
-		[Test]
-		public void AnEmptyWriteIsAccepted()
-		{
-			var buffer = context.CreateVertexBuffer<Vertex>(4);
-
-			Assert.DoesNotThrow(() => buffer.SetData(Array.Empty<Vertex>(), 0, 0, 0));
 		}
 
 		// An index buffer the engine disposed is freed at the next frame, so binding it must fail here, not in Metal.

@@ -21,6 +21,26 @@ namespace OpenRA.Platforms.Metal.Tests
 	[TestFixture]
 	public class MetalBufferTests : MetalContextFixture
 	{
+		// The native buffer holds exactly its vertices, so a write past either end would corrupt the memory beside it.
+		[Test]
+		public void AWritePastTheVertexBufferIsRefused()
+		{
+			var buffer = context.CreateVertexBuffer<Vertex>(4);
+
+			Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetData(new Vertex[5], 0, 0, 5));
+			Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetData(new Vertex[2], 0, 3, 2));
+			Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetData(new Vertex[1], 0, -1, 1));
+		}
+
+		// The engine flushes empty batches, which must cost nothing rather than throw.
+		[Test]
+		public void AnEmptyWriteIsAccepted()
+		{
+			var buffer = context.CreateVertexBuffer<Vertex>(4);
+
+			Assert.DoesNotThrow(() => buffer.SetData(Array.Empty<Vertex>(), 0, 0, 0));
+		}
+
 		// The native buffer holds exactly its vertices, so a range whose end wraps past the largest int must not slip
 		// under the size check and have native code write outside it.
 		[Test]
