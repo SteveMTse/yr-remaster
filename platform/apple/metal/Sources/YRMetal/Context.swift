@@ -83,7 +83,7 @@ final class Context {
 	private let progress = GPUProgress()
 	private let reports = GPUReports()
 	private let ring: UploadRing
-	private let presenter: WindowPresenter?
+	private let presenter: (any Presenter)?
 	/// By `TextureFilter` raw value; clamped to the edge and without mipmaps, as the engine's
 	/// OpenGL textures are.
 	private let samplers: [any MTLSamplerState]
@@ -121,7 +121,15 @@ final class Context {
 
 	/// Compiles the shaders in `shaderDirectory`. Given the game window's view (an
 	/// SDL_MetalView), presents to its layer; without one, it only draws offscreen.
-	init(view: UnsafeMutableRawPointer?, shaderDirectory: String) throws {
+	convenience init(view: UnsafeMutableRawPointer?, shaderDirectory: String) throws {
+		try self.init(shaderDirectory: shaderDirectory) { device in
+			try view.map { try WindowPresenter(view: $0, device: device) }
+		}
+	}
+
+	/// Compiles the shaders in `shaderDirectory`, and presents through what `makePresenter`
+	/// returns for the context's device; with nil, it only draws offscreen.
+	init(shaderDirectory: String, makePresenter: (any MTLDevice) throws -> (any Presenter)?) throws {
 		guard let device = MTLCreateSystemDefaultDevice() else {
 			throw RendererError("this computer has no Metal device")
 		}
@@ -134,7 +142,7 @@ final class Context {
 		self.queue = queue
 		library = try Shader.makeLibrary(device: device, directory: shaderDirectory)
 		ring = UploadRing(device: device, progress: progress)
-		presenter = try view.map { try WindowPresenter(view: $0, device: device) }
+		presenter = try makePresenter(device)
 		samplers = try [MTLSamplerMinMagFilter.nearest, .linear].map { try Self.makeSampler(device: device, filter: $0) }
 		testDepth = try Self.makeDepthState(device: device, compare: .lessEqual, write: true)
 		ignoreDepth = try Self.makeDepthState(device: device, compare: .always, write: false)
@@ -482,6 +490,15 @@ final class Context {
 	func present() {
 		flushPendingClear()
 		endPass(keepingDepth: true)
+		if case .framebuffer = target, !windowClear.isEmpty {
+			// OpenGL clears the window when asked, whatever is bound when the frame is presented.
+			let bound = target
+			target = .window
+			flushPendingClear()
+			endPass(keepingDepth: true)
+			target = bound
+		}
+
 		let shown = drawable
 		if let shown, let buffer = encodingCommandBuffer() {
 			buffer.present(shown)

@@ -22,13 +22,22 @@ final class GPURig {
 	/// Samples `Image` at the vertex colour's red and green channels.
 	let texturedShader: Shader
 
+	/// The window the context presents to, when the rig was made with one.
+	let window: OffscreenPresenter?
+
 	/// The shader folder the context reads, kept for as long as the context is.
 	private let shaders: TestShaders
 
-	/// Opens an offscreen context on a fresh test shader folder.
-	init() throws {
+	/// Opens a context on a fresh test shader folder, offscreen or presenting to an offscreen window of `window`'s
+	/// size.
+	init(window size: (width: Int, height: Int)? = nil) throws {
 		shaders = try TestShaders()
-		context = try Context(view: nil, shaderDirectory: shaders.folder.path)
+		var window: OffscreenPresenter?
+		context = try Context(shaderDirectory: shaders.folder.path) { device in
+			window = try size.map { try OffscreenPresenter(device: device, width: $0.width, height: $0.height) }
+			return window
+		}
+		self.window = window
 		solidShader = try context.makeShader(vertexName: "test", fragmentName: "test_solid", stride: TestShaders.stride,
 			attributes: TestShaders.attributes)
 		texturedShader = try context.makeShader(vertexName: "test", fragmentName: "test_textured",
@@ -84,6 +93,15 @@ final class GPURig {
 		let buffer = try buffer(vertexCount: count)
 		upload(vertices, to: buffer)
 		draw(buffer, count: count, shader: shader ?? solidShader, texture: texture)
+	}
+
+	/// Waits for every command buffer the context has committed: a read-back commits one more and waits for it,
+	/// and a queue completes its command buffers in order.
+	func waitForGPU() throws {
+		let texture = context.makeTexture()
+		var texel: [UInt8] = [0, 0, 0, 0]
+		context.write(texture, bgra: texel, width: 1, height: 1)
+		try texel.withUnsafeMutableBytes { try context.read(texture, into: $0) }
 	}
 
 	/// Reads the framebuffer back as rows of `[R, G, B, A]` pixels, row 0 (OpenGL's bottom row) first.

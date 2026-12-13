@@ -11,7 +11,7 @@ import UIKit
 /// presentation, and pacing while nobody can see the window (docs/design/metal-renderer.md,
 /// "Presentation and pacing"). The view belongs to SDL and is only used on the main thread,
 /// which is the game's.
-final class WindowPresenter {
+final class WindowPresenter: Presenter {
 	#if os(macOS)
 	private typealias View = NSView
 	#else

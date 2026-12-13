@@ -393,7 +393,9 @@ is kept. That includes 120 Hz ProMotion, because the layer follows the display's
 refresh.
 
 - **Late acquisition.** The drawable is acquired only when the window pass opens,
-  at the very end of the frame. All earlier passes are encoded before any wait.
+  at the very end of the frame. All earlier passes are encoded before any wait. A
+  window clear still pending at `Present()` opens that pass then, even with a
+  framebuffer bound, since OpenGL clears the window whatever is bound when it presents.
 - **Hidden window.** When the window isn't visible (occluded, minimised, screen
   locked; `NSWindow.occlusionState`), the window pass is skipped and no drawable is
   requested. With vsync on, `Present()` sleeps until one refresh interval has passed
@@ -508,7 +510,10 @@ build makes a static library instead of a dylib (M12).
     ignored;
   - `FramebufferTests` and `WindowPresenterTests`: a framebuffer's targets, and the
     window's layer set up on a view of SDL's kind, its depth texture and the wait of a
-    hidden frame.
+    hidden frame;
+  - `WindowPassGPUTests`: the window's passes, drawn into the drawables of a layer in
+    no window (`OffscreenPresenter`, through the context's `Presenter` protocol) and
+    read back once presented, since no window of a test is ever visible.
 - **Swift C API tests**, called as the engine calls them, on a context of their own
   without a window:
   - `CAPITests`: the refusals of bad buffers, shaders, texture filters, framebuffer
