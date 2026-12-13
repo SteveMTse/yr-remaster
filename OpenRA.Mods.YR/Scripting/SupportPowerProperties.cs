@@ -16,7 +16,7 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.YR.Scripting
 {
 	[ScriptPropertyGroup("Support Powers")]
-	public class SupportPowerProperties : ScriptPlayerProperties
+	public class SupportPowerProperties : ScriptPlayerProperties, Requires<SupportPowerManagerInfo>
 	{
 		readonly SupportPowerManager supportPowers;
 
@@ -36,7 +36,8 @@ namespace OpenRA.Mods.YR.Scripting
 		// player's order; a test should go through both, as a player does.
 		[Desc("Use the player's support power with this order name on a cell, as a player's click does:",
 			"nothing happens unless the power is charged.",
-			"extraLocation is the second cell of a power that takes two, such as the chronosphere's destination.")]
+			"extraLocation is the second cell of a power that takes two: the chronosphere moves the units around it",
+			"to the same places around target.")]
 		public void OrderSupportPower(string orderName, CPos target, CPos? extraLocation = null)
 		{
 			var order = new Order(orderName, Player.PlayerActor, Target.FromCell(Player.World, target), false)

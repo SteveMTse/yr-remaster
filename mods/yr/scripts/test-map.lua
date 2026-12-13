@@ -85,14 +85,19 @@ TestMap.TrainTimeout = DateTime.Minutes(3)
 
 -- Trains one unit of the type for the player and calls onTrained with it. Build gives the order and
 -- returns true even when the queue drops a type the player can't build, so such a case fails when the
--- timer runs out. The queue's handler for the unit goes only once Build's function returns, and Build
--- refuses a queue that still has one, so onTrained runs a tick later, free to queue the next unit.
+-- timer runs out; once the unit is trained, the timer no longer fails a case that runs on past it.
+-- The queue's handler for the unit goes only once Build's function returns, and Build refuses a queue
+-- that still has one, so onTrained runs a tick later, free to queue the next unit.
 TestMap.Train = function(player, type, case, onTrained)
+	local trained = false
 	Trigger.AfterDelay(TestMap.TrainTimeout, function()
-		TestMap.Report(case, false, "no " .. type .. " was trained")
+		if not trained then
+			TestMap.Report(case, false, "no " .. type .. " was trained")
+		end
 	end)
 
 	local started = player.Build({ type }, function(units)
+		trained = true
 		if #units ~= 1 then
 			TestMap.Report(case, false, "expected one " .. type .. ", got " .. #units .. " units")
 		elseif units[1].Type ~= type then

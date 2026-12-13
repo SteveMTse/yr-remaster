@@ -30,9 +30,14 @@ namespace OpenRA.Mods.YR.Scripting
 		// script can't see which transports a player could fill with this actor.
 		[ScriptActorPropertyActivity]
 		[Desc("Order the actor into the transport as a player does. Unlike EnterTransport, the order is dropped",
-			"when the transport doesn't take the actor's cargo type or has no room for it.")]
+			"when the transport isn't allied, doesn't take the actor's cargo type or has no room for it.")]
 		public void OrderEnterTransport(Actor transport)
 		{
+			// A player can order an actor only into an allied transport, which the order's targeter checks rather
+			// than the passenger's handling of the order.
+			if (!Self.Owner.IsAlliedWith(transport.Owner))
+				return;
+
 			passenger.ResolveOrder(Self, new Order("EnterTransport", Self, Target.FromActor(transport), true));
 		}
 	}

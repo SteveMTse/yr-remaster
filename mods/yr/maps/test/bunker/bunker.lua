@@ -1,23 +1,25 @@
 --[[
    Regression test for the battle bunker (nabnkr): soldiers board it with their cargo type Occupier and fire from
-   inside through their armaments named garrison, a dog can't board it, and its garrison comes back out when it
-   unloads.
+   inside through their armaments named garrison, neither an enemy's soldier nor a dog nor a Guardian GI can board
+   it, and its garrison comes back out when it unloads.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py bunker
    which starts the game on this map and prints the "TEST bunker" lines of the lua log.
    Tester, Soviet, with a battle bunker and two conscripts four cells west of it:
-     garrison       both conscripts board it;
-     dog-refused    a dog ordered into it is turned away and stays on the field;
-     fires          an enemy engineer four cells east is shot by the garrison inside;
-     unload         the bunker unloads and both conscripts are back on the field.
+     enemy-refused     an enemy conscript ordered into the empty bunker is turned away;
+     garrison          both conscripts board it;
+     dog-refused       a dog ordered into it is turned away and stays on the field;
+     guardian-refused  so is a Guardian GI, which the original doesn't let occupy buildings either;
+     fires             an enemy engineer four cells east is shot by the garrison inside;
+     unload            the bunker unloads and both conscripts are back on the field.
    Each case follows from where the last left the bunker, so they run one after another and a failed case stops
    the later ones. The camera looks at the bunker, so a run can also be watched.
 
    Every soldier is ordered in as a player orders it (OrderEnterTransport), so the bunker turns away whoever a
-   player's order couldn't bring in; the engine's EnterTransport would let anyone in. The conscripts may garrison
-   only once the rules import has given them the cargo type Occupier from the original's rules; without it the
-   garrison case fails.
+   player's order couldn't bring in, an enemy's soldier included; the engine's EnterTransport would let anyone in.
+   The conscripts may garrison only once the rules import has given them the cargo type Occupier from the
+   original's rules; without it the garrison case fails.
 ]]
 
 Tester = Player.GetPlayer("Tester")
@@ -28,10 +30,15 @@ Enemy = Player.GetPlayer("Enemy")
 BunkerCell = CPos.New(70, 10)
 ConscriptCells = { CPos.New(66, 10), CPos.New(66, 11) }
 
--- Four cells from the bunker: inside the garrison's fire and out of reach of anything else here. The dog stands
--- with the conscripts, so a run can be watched as it is turned away at the door.
+-- Four cells from the bunker: inside the garrison's fire and out of reach of anything else here. The dog and the
+-- Guardian GI stand with the conscripts, so a run can be watched as each is turned away at the door.
 EngineerCell = CPos.New(74, 10)
 DogCell = CPos.New(66, 12)
+GuardianCell = CPos.New(66, 13)
+
+-- Four cells east of the bunker, where Tester's conscripts can't reach the enemy conscript with their rifles; the
+-- bunker is still empty then, so nothing fires from it either.
+EnemyConscriptCell = CPos.New(74, 11)
 
 -- A building made by script plays its build-up first and the garrison can't fire until it ends, so every case
 -- waits that out; ten seconds is long enough for both conscripts to board and an unloaded bunker to empty, and
@@ -58,22 +65,22 @@ RunGarrison = function(bunker, conscripts, onDone)
 	end)
 end
 
--- A dog ordered into the bunker is turned away: it has no cargo type that lets it board, so the count stays where
--- the garrison left it and the dog stands on the field. It dies afterwards, so only the garrison can shoot in the
--- next case.
-RunDogRefused = function(bunker, onDone)
-	local dog = Actor.Create("dog", true, { Owner = Tester, Location = DogCell })
-	dog.OrderEnterTransport(bunker)
+-- A unit an order of its owner's couldn't bring in, an enemy's or one without a cargo type the bunker takes, is
+-- turned away at the door: the count stays where it was and the unit stands on the field. It is removed
+-- afterwards, so only the garrison can shoot in the later cases.
+RunTurnedAway = function(case, type, owner, cell, bunker, garrisoned, onDone)
+	local unit = Actor.Create(type, true, { Owner = owner, Location = cell })
+	unit.OrderEnterTransport(bunker)
 
 	Trigger.AfterDelay(EnterDelay, function()
 		local count = bunker.PassengerCount
-		local refused = count == 2 and dog.IsInWorld
+		local refused = count == garrisoned and unit.IsInWorld
 
-		TestMap.Report("dog-refused", refused, count .. " aboard with the dog "
-			.. (dog.IsInWorld and "still on the field" or "gone"))
+		TestMap.Report(case, refused, count .. " aboard with the " .. type .. " "
+			.. (unit.IsInWorld and "still on the field" or "gone"))
 
 		if refused then
-			dog.Destroy()
+			unit.Destroy()
 			onDone()
 		end
 	end)
@@ -113,7 +120,7 @@ RunUnload = function(bunker, conscripts)
 end
 
 WorldLoaded = function()
-	TestMap.Start("bunker", { "garrison", "dog-refused", "fires", "unload" })
+	TestMap.Start("bunker", { "enemy-refused", "garrison", "dog-refused", "guardian-refused", "fires", "unload" })
 
 	local bunker = Actor.Create("nabnkr", true, { Owner = Tester, Location = BunkerCell })
 	local conscripts = {}
@@ -125,10 +132,14 @@ WorldLoaded = function()
 
 	-- The build-up has to end before the garrison can fire.
 	Trigger.AfterDelay(BuildUpDelay, function()
-		RunGarrison(bunker, conscripts, function()
-			RunDogRefused(bunker, function()
-				RunFires(function()
-					RunUnload(bunker, conscripts)
+		RunTurnedAway("enemy-refused", "e2", Enemy, EnemyConscriptCell, bunker, 0, function()
+			RunGarrison(bunker, conscripts, function()
+				RunTurnedAway("dog-refused", "dog", Tester, DogCell, bunker, #conscripts, function()
+					RunTurnedAway("guardian-refused", "ggi", Tester, GuardianCell, bunker, #conscripts, function()
+						RunFires(function()
+							RunUnload(bunker, conscripts)
+						end)
+					end)
 				end)
 			end)
 		end)

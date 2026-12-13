@@ -14,7 +14,7 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Traits
 {
-	[Desc("Blacks out the owner's power for a while when this actor's support power is used.")]
+	[Desc("Blacks out the owner's power for a while whenever one of this actor's support powers is used.")]
 	public class PowerOutageOnSupportPowerInfo : ConditionalTraitInfo
 	{
 		[Desc("How long the owner's power stays out, in ticks.")]

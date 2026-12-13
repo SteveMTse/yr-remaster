@@ -100,6 +100,13 @@ local function RunStrikes(onDone)
 end
 
 local function RunEnds()
+	-- A storm whose first strike on the plant came this late leaves no time to watch for its end.
+	if SincePowerUse >= StormOverDelay then
+		TestMap.Report("ends", false, "the storm first hurt the plant " .. SincePowerUse / DateTime.Seconds(1)
+			.. " seconds after the power's use, past the 20 after which it should be over")
+		return
+	end
+
 	Trigger.AfterDelay(StormOverDelay - SincePowerUse, function()
 		if TargetPlant.IsDead then
 			TestMap.Report("ends", false, "the plant died in the storm, so the storm's end can't be seen")
