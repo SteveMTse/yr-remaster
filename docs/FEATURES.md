@@ -67,7 +67,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `POLARB` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `JOSH` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `YENGINEER` | ThirdSide | N | Yuri engineer, as the Soviet one | M4 | missing |
-| `GGI` | GDI | N | deploys to switch weapons | M3 | partial: rules done, test map `guardian` next |
+| `GGI` | GDI | N | deploys to switch weapons | M3 | done; test map `guardian` |
 | `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | missing |
 | `BORIS` | Nod | N | hero: flare marks a target for an air strike | M3 | missing |
 | `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | missing |
