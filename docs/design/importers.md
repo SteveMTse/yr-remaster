@@ -135,12 +135,14 @@ rules, resolved by the engine, already have that trait or warhead:
    importer can't convert stay as the hand-written rules have them, and the
    summary counts them.
 
-The importer writes only the keys an INI section names, so an actor that inherits
-another in OpenRA but has a section of its own in the INI takes its parent's imported
-value for any mapped key its own section leaves out, where the original would use the
-key's default. The Guardian GI inherits the GI, and each side's dog and engineer inherit
-upstream's. None of their sections leaves out a key its parent's sets today; one that did
-would need the importer to write the original's default for it.
+The importer writes only the keys an INI section names, so an actor or weapon that
+inherits another in OpenRA but has a section of its own in the INI takes its parent's
+imported value for any mapped key its own section leaves out, where the original would use
+the key's default. The Guardian GI inherits the GI, and each side's dog and engineer inherit
+upstream's. Ten new weapons inherit too: the robot tank's and the siege chopper's guns, the
+dogs' jaws and the garrison weapons inherit upstream's, and the Guardian GI's missiles
+inherit upstream's and each other. None of their sections leaves out a key its parent's
+sets today; one that did would need the importer to write the original's default for it.
 
 The importer reads YR's `rulesmd.ini` only. It is a complete rule set that
 replaces RA2's `rules.ini` when the game runs in YR mode, and no M2 field comes
