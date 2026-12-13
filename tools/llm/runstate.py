@@ -1,0 +1,131 @@
+"""What a delegation run keeps on disk: its checkpoint, so a killed run resumes, and its event log.
+
+docs/design/llm-continuation.md describes the run; this module only stores it. The checkpoint is written whole
+through a temporary file, so a power cut leaves either the old one or the new one.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import datetime as _dt
+import json
+import pathlib
+import sys
+from dataclasses import dataclass, field
+from typing import Any
+
+STATE_VERSION = 1
+
+
+@dataclass
+class RunState:
+    """Everything needed to resume a run where it stopped."""
+
+    task_id: str
+    prompt_hash: str
+    model: str
+    # "reasoning" until the reasoning closes, then "answer"; "done" or "failed" at the end.
+    phase: str = "reasoning"
+    # Reasoning since the last compaction: it is in the context of the next request.
+    reasoning: str = ""
+    reasoning_tokens: int = 0
+    notes: str = ""
+    notes_tokens: int = 0
+    answer: str = ""
+    answer_tokens: int = 0
+    # The last answer segment ended with the model's end of sequence.
+    answer_finished: bool = False
+    # Reasoning folded into notes by compactions, kept for the raw file.
+    archive: list[str] = field(default_factory=list)
+    force_answer: bool = False
+    must_compact: bool = False
+    looped: bool = False
+    rounds: int = 0
+    continuations: int = 0
+    compactions: int = 0
+    recoveries: int = 0
+    answer_attempts: int = 0
+    loops: int = 0
+    stalled_compactions: int = 0
+    compute_errors: int = 0
+    empty_segments: int = 0
+    budget_scale: float = 1.0
+    margin_extra: int = 0
+    # The chat prompt's exact token count, and whether our rendering of it matched the server's.
+    prompt_tokens: int | None = None
+    raw_verified: bool | None = None
+    effort: str | None = None
+    # The model's load config when the run started, to reload it as it was.
+    model_key: str | None = None
+    model_window: int | None = None
+    model_parallel: int | None = None
+    model_local: bool = False
+    totals: dict[str, int] = field(
+        default_factory=lambda: {"prompt": 0, "completion": 0, "reasoning": 0, "answer": 0}
+    )
+    # Generated characters and tokens of the segments whose tokens the server counted.
+    generated_chars: int = 0
+    counted_tokens: int = 0
+    peak_context: float = 0.0
+    compaction_failures: int = 0
+    failure: str | None = None
+    diagnostic: str = ""
+    problems: list[str] = field(default_factory=list)
+
+    def chars_per_token(self) -> float:
+        """Characters per generated token so far, for text whose token count the server didn't report."""
+        if self.counted_tokens <= 0 or self.generated_chars <= 0:
+            return 3.0
+        return self.generated_chars / self.counted_tokens
+
+    def full_reasoning(self) -> str:
+        """All the reasoning of the run, the compacted parts included, in order."""
+        parts = [*self.archive, self.reasoning]
+        return "\n\n[… compacted into notes here …]\n\n".join(p for p in parts if p)
+
+
+def load_state(path: pathlib.Path) -> RunState | None:
+    """The checkpoint at `path`, or None when there is none or it can't be read as one."""
+    try:
+        data: Any = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or data.get("version") != STATE_VERSION:
+        return None
+    fields = {f.name for f in dataclasses.fields(RunState)}
+    try:
+        return RunState(**{k: v for k, v in data.items() if k in fields})
+    except TypeError:
+        return None
+
+
+def save_state(path: pathlib.Path, state: RunState) -> None:
+    """Write the checkpoint whole, through a temporary file in the same folder."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".partial")
+    partial.write_text(json.dumps({"version": STATE_VERSION, **dataclasses.asdict(state)}), encoding="utf-8")
+    partial.replace(path)
+
+
+class EventLog:
+    """One JSON line per event, to the run's event file and to standard error."""
+
+    def __init__(self, path: pathlib.Path | None, task_id: str) -> None:
+        self._path = path
+        self._task_id = task_id
+        if path is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+
+    def write(self, event: str, **fields: Any) -> None:
+        """Record `event` with its fields and the time."""
+        entry = {
+            "time": _dt.datetime.now().isoformat(timespec="seconds"),
+            "task": self._task_id,
+            "event": event,
+        }
+        entry.update(fields)
+        line = json.dumps(entry)
+        if self._path is not None:
+            with self._path.open("a", encoding="utf-8") as fh:
+                fh.write(line + "\n")
+        print(f"[delegate] {line}", file=sys.stderr)
