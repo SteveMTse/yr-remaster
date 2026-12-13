@@ -602,9 +602,9 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | --- | --- | --- | --- | --- | --- |
 | `NukeSpecial` | — | N | support power on its building (engine has one) | M3 | done; test map `nuke` |
 | `IronCurtainSpecial` | — | N | support power on its building (engine has one) | M3 | done; test map `ironcurtain` |
-| `LightningStormSpecial` | — | N | weather power (upstream has a C# power) | M3 | missing |
-| `ChronoSphereSpecial` | — | N | chronoshift power, first step (engine has one) | M3 | missing |
-| `ChronoWarpSpecial` | — | N | chronoshift power, second step | M3 | missing |
+| `LightningStormSpecial` | — | N | weather power (upstream has a C# power) | M3 | done; test map `lightningstorm` |
+| `ChronoSphereSpecial` | — | N | chronoshift power, first step (engine has one) | M3 | done; test map `chronosphere` |
+| `ChronoWarpSpecial` | — | N | chronoshift power, second step | M3 | done; test map `chronosphere` |
 | `ParaDropSpecial` | — | N | paratroopers power (engine has one) | M3 | missing |
 | `AmericanParaDropSpecial` | — | N | country bonus paratroopers | M3 | missing |
 | `PsychicDominatorSpecial` | — | N | area mind control power | M4 | missing |
