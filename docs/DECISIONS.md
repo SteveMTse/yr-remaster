@@ -633,3 +633,21 @@ broken; patching each overlay trait, which leaves the next caller of the body's 
 to fail the same way.
 Consequences: the idle, attack and switchable overlays work on voxel units. A candidate
 for upstream, with patches 0006 and 0007.
+
+## D-043 — A missile is an actor that flies the engine's arc in integers (2026-12-13, M3)
+Context: a V3's rocket and a dreadnought's missile leave their launcher, fly an arc to
+the target and can be shot down on the way, so each needs a place in the world and health
+of its own, which no projectile has.
+Decision: a missile is an actor whose own small positioning trait, `BallisticMissile`,
+gives it `IPositionable`, `IFacing` and `ISync`; it occupies no cells but enters the
+world's maps, as an aircraft does. Its one activity rests it on the launcher, tilts it up
+and flies it along `BallisticArc`, which computes the engine's quadratic arc
+(`WPos.LerpQuadratic`) and its slope in 64-bit integers, without the overflow of the
+engine's own 32-bit method.
+Rejected: the engine's `Aircraft`, whose landing, idling, repulsion and orders a missile
+must not have; the engine's `Missile` projectile, which is no actor and so can't have
+health, be targeted or be shot down; the GPL reference mod's missile, which flies a
+floating-point facing that breaks the lockstep simulation and was written for a 2020
+engine.
+Consequences: warheads, anti-air units' scans and the radar find a missile because it is
+in the actor map; the flight is deterministic; M4's Boomer reuses both traits.
