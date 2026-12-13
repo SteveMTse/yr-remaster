@@ -16,3 +16,11 @@ V3Rocket:
 
 V3RocketE:
 	Inherits: V3Rocket
+
+# The dreadnought's, launched the same way.
+DMisl:
+	Inherits: V3Rocket
+	Report: vdreatta.wav, vdreattb.wav
+
+DMislE:
+	Inherits: DMisl

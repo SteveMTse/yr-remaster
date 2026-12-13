@@ -17,9 +17,15 @@ schp:
 	deployed: schd
 	turret-deployed: schdtur
 
-# The V3 launcher and its rocket.
+# The V3 launcher and its rocket, and the dreadnought and its missile.
 v3:
 	idle: v3
 
 v3rocket:
 	idle: v3rocket
+
+dred:
+	idle: dred
+
+dmisl:
+	idle: dmisl

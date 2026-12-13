@@ -1,0 +1,60 @@
+# Dreadnought: a battleship that launches its missiles at what it is ordered to attack, whichever way it faces, and
+# launches again as it rebuilds them. A player's dreadnought never picks a target by itself; a computer player's does.
+# Its name, cost, health, armor, speeds and sight are upstream's Sea Scorpion's, and its load and the missiles' places
+# on its deck placeholders, until the rules import replaces them with the original's.
+dred:
+	Inherits: ^Ship
+	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
+	Inherits@MC: ^MindControllable
+	Valued:
+		Cost: 900
+	UpdatesPlayerStatistics:
+		AddToArmyValue: true
+	Tooltip:
+		Name: actor-hyd.name
+	Buildable:
+		Queue: Ship
+		BuildPaletteOrder: 70
+		Prerequisites: ~nayard, natech
+		Description: actor-dred.description
+	Selectable:
+		Bounds: 1206, 1448, 0, -289
+	Health:
+		HP: 300
+	Armor:
+		Type: Heavy
+	Mobile:
+		TurnSpeed: 24
+		Speed: 120
+	RevealsShroud:
+		Range: 8c0
+	AutoTarget:
+		InitialStance: HoldFire
+	# A paused armament keeps an attack order going until the next missile is aboard; a disabled one would end it.
+	Armament@primary:
+		Weapon: DMisl
+		RequiresCondition: !rank-elite
+		PauseOnCondition: !loaded
+	Armament@elite:
+		Weapon: DMislE
+		RequiresCondition: rank-elite
+		PauseOnCondition: !loaded
+	# The launcher fires whatever way the ship faces, as the original's does. The engine's omni attack would end an
+	# order whenever no missile is aboard, since it drops its target once every armament is paused, so this is the
+	# frontal attack with a firing arc of the whole circle.
+	AttackFrontal:
+		Voice: Attack
+		FacingTolerance: 512
+	MissileSpawnerParent:
+		Actors: dmisl
+		LaunchOffsets: -256,-192,341, -256,192,341
+		LoadedCondition: loaded
+		# A missile aboard is removed with its ship.
+		ChildDisposalOnKill: DoNothing
+	RenderSprites:
+	WithVoxelBody:
+	HitShape:
+
+# The dreadnought's missile.
+dmisl:
+	Inherits: ^BallisticMissile

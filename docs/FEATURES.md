@@ -113,7 +113,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `SUB` | Nod | Y | — | M5 | upstream; values imported |
 | `AEGIS` | GDI | Y | — | M5 | upstream; values imported |
 | `LCRF` | GDI | Y | — | M5 | upstream; values imported |
-| `DRED` | Nod | N | ship that launches missile actors (spawner) | M3 | missing |
+| `DRED` | Nod | N | ship that launches missile actors (spawner) | M3 | done; test map `dreadnought` |
 | `SHAD` | GDI | Y | — | M5 | upstream; values imported |
 | `SQD` | Nod | Y | — | M5 | upstream; values imported |
 | `DLPH` | GDI | Y | — | M5 | upstream; values imported |
@@ -181,7 +181,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `HORNET` | GDI | Y | — | M5 | upstream; values imported |
 | `V3ROCKET` | Nod | N | missile actor launched by the V3 artillery | M3 | done; test map `v3` |
 | `ASW` | GDI | Y | — | M5 | upstream; values imported |
-| `DMISL` | Nod | N | missile actor launched by the missile ship | M3 | missing |
+| `DMISL` | Nod | N | missile actor launched by the missile ship | M3 | done; test map `dreadnought` |
 | `PDPLANE` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `BEAG` | GDI | Y | — | M5 | upstream; values imported |
 | `CARGOPLANE` | GDI, Nod, ThirdSide | N | transport plane of the paradrop powers | M5 | missing |

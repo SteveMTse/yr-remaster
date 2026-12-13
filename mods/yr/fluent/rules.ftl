@@ -56,3 +56,10 @@ actor-v3 =
     anti-aircraft fire can shoot down.
       Strong vs Structures, Infantry
       Weak vs Aircraft
+
+actor-dred =
+    .description =
+    Battleship that launches long-range missiles,
+    which anti-aircraft fire can shoot down.
+      Strong vs Structures, Ships
+      Weak vs Aircraft, Submarines

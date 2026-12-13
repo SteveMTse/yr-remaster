@@ -1,0 +1,26 @@
+# The reload is far shorter than a missile's rebuild, so the rebuild alone sets the pace of the launches, and short
+# enough that the second missile launches while the first still rests on the deck. One missile a shot, and a rookie's
+# missile deals exactly the script's MissileDamage to a tank it lands on.
+DMisl:
+	ReloadDelay: 15
+	Range: 20c0
+	MinRange: 3c0
+	Burst: 1
+	Warhead@1Dam: SpreadDamage
+		Spread: 1c512
+		Damage: 100
+		Versus:
+			Heavy: 100
+
+# Hits the missile it aims at the moment it fires, with no projectile to miss, and deals far more than a missile's hit
+# points. An instant hit aims at where its target stood unless it aims at the actor itself, and a warhead that damages
+# its target alone needs the actor.
+TestFlak:
+	ValidTargets: Air
+	Range: 12c0
+	ReloadDelay: 10
+	TargetActorCenter: true
+	Projectile: InstantHit
+	Warhead@1Dam: TargetDamage
+		Damage: 1000
+		ValidTargets: Air
