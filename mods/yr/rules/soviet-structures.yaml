@@ -79,3 +79,21 @@ nabnkr:
 			yellow: pip-yellow
 			green: pip-green
 			red: pip-red
+
+# The Soviet radar tower holds the spy plane power, as the original's does: it flies the plane over the target
+# and leaves a camera there a while. The charge time is the RA mod's spy plane's until the rules import replaces
+# it with the original's; the original's sidebar names the power after the plane, so its name is the plane's
+# from the imported string table.
+naradr:
+	SupportPowerChargeBar:
+	AirstrikePower@spyplane:
+		OrderName: SovietSpyPlane
+		Icon: spyplane
+		ChargeInterval: 3750
+		Name: csf-name-spyp
+		Description: actor-naradr-spyplane.description
+		UnitType: spyp
+		CameraActor: camera.spyplane
+		CameraRemoveDelay: 150
+		QuantizedFacings: 8
+		ArrowSequence: arrow

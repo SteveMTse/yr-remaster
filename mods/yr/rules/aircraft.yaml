@@ -1,0 +1,32 @@
+# The spy plane power's plane, modelled on upstream's paratrooper plane: no cargo, no husk. It sees what it
+# flies over, as the original's does. Its name, health, armor, speed and sight are upstream placeholders until
+# the rules import replaces them with the original's.
+spyp:
+	Inherits: ^NeutralAircraft
+	-Selectable:
+	Interactable:
+		Bounds: 2413, 3861
+	RejectsOrders:
+	Tooltip:
+		Name: actor-pdplane-name
+	Aircraft:
+		Repulsable: false
+		CruiseAltitude: 5600
+		TurnSpeed: 20
+		Speed: 225
+	Health:
+		HP: 400
+	Armor:
+		Type: Light
+	RevealsShroud:
+		Range: 10c0
+		Type: CenterPosition
+	RenderSprites:
+	WithVoxelBody:
+	HitShape:
+	# The airstrike power flies its plane through this trait; the plane has no weapon.
+	AttackBomber:
+
+# What the spy plane power leaves over the target: upstream's camera, until M5 reads the original's range.
+camera.spyplane:
+	Inherits: CAMERA

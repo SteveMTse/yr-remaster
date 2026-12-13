@@ -2,3 +2,7 @@
 robo:
 	idle: robo
 	turret: robotur
+
+# The spy plane.
+spyp:
+	idle: spyp

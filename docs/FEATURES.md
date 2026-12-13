@@ -186,7 +186,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `BEAG` | GDI | Y | — | M5 | upstream; values imported |
 | `CARGOPLANE` | GDI, Nod, ThirdSide | N | transport plane of the paradrop powers | M5 | missing |
 | `BPLN` | GDI, Nod, ThirdSide | N | strike plane called by the hero's flare | M3 | missing |
-| `SPYP` | GDI, Nod, ThirdSide | N | plane of the reveal power | M3 | missing |
+| `SPYP` | GDI, Nod, ThirdSide | N | plane of the reveal power | M3 | partial: rules done, test map `spyplane` next |
 | `CMISL` | ThirdSide | N | missile actor launched by the submarine | M4 | missing |
 
 ## Buildings (402 types)
@@ -608,7 +608,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `ParaDropSpecial` | — | N | paratroopers power (engine has one) | M3 | missing |
 | `AmericanParaDropSpecial` | — | N | country bonus paratroopers | M3 | missing |
 | `PsychicDominatorSpecial` | — | N | area mind control power | M4 | missing |
-| `SpyPlaneSpecial` | — | N | reveal power flown by a plane | M3 | missing |
+| `SpyPlaneSpecial` | — | N | reveal power flown by a plane | M3 | partial: rules done, test map `spyplane` next |
 | `GeneticConverterSpecial` | — | N | area infantry conversion power | M4 | missing |
 | `ForceShieldSpecial` | — | N | short invulnerability for buildings in an area | M3 | missing |
 | `PsychicRevealSpecial` | — | N | area reveal power | M4 | missing |
