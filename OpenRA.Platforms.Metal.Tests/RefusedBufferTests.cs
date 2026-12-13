@@ -22,9 +22,9 @@ namespace OpenRA.Platforms.Metal.Tests
 	public class RefusedBufferTests : MetalContextFixture
 	{
 		[Test]
-		public void AVertexBufferOfNoVerticesLeavesNothingToDestroy()
+		public void AVertexBufferOfANegativeSizeLeavesNothingToDestroy()
 		{
-			Assert.That(MakeVertexBufferOfNoVertices, Throws.InvalidOperationException);
+			Assert.That(MakeVertexBufferOfANegativeSize, Throws.InvalidOperationException);
 			FinalizeWhatIsUnreachable();
 
 			Assert.That(context.QueuedReleases, Is.Zero);
@@ -47,7 +47,7 @@ namespace OpenRA.Platforms.Metal.Tests
 
 		// Frames of their own, so that nothing on the test's stack keeps the half-made buffer reachable.
 		[MethodImpl(MethodImplOptions.NoInlining)]
-		void MakeVertexBufferOfNoVertices() => _ = new MetalVertexBuffer<Vertex>(context, 0);
+		void MakeVertexBufferOfANegativeSize() => _ = new MetalVertexBuffer<Vertex>(context, -1);
 
 		[MethodImpl(MethodImplOptions.NoInlining)]
 		void MakeIndexBufferOfNoIndices() => _ = new MetalIndexBuffer(context, Array.Empty<uint>());

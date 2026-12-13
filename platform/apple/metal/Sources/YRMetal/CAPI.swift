@@ -138,7 +138,7 @@ private func drained<Result>(_ body: () throws -> Result) rethrows -> Result {
 			return nil
 		}
 
-		guard vertexSize > 0, vertexCount > 0 else {
+		guard vertexSize > 0, vertexCount >= 0 else {
 			context.report("buffer-size", "a vertex buffer of \(vertexSize) × \(vertexCount) vertices was asked for; none was made")
 			return nil
 		}

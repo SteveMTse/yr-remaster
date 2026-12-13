@@ -40,11 +40,29 @@ private func makeCombinedShader(_ context: OpaquePointer, vertexName: String = "
 	}
 }
 
-/// A buffer with no room for vertices would be a handle the engine cannot use, so the request is refused.
-@Test func aVertexBufferOfNoVerticesIsRefused() throws {
+/// A vertex of no bytes has nothing to draw, so the request is refused.
+@Test func aVertexBufferOfNoBytesPerVertexIsRefused() throws {
 	try withContext { context in
 		#expect(yrm_vertex_buffer_create(context, 0, 10) == nil)
 		#expect(nextMessage(context) == "a vertex buffer of 0 \u{D7} 10 vertices was asked for; none was made")
+	}
+}
+
+/// Fewer than no vertices is a mistake on the engine's side, so the request is refused by name.
+@Test func aVertexBufferOfANegativeCountIsRefused() throws {
+	try withContext { context in
+		#expect(yrm_vertex_buffer_create(context, 16, -1) == nil)
+		#expect(nextMessage(context) == "a vertex buffer of 16 \u{D7} -1 vertices was asked for; none was made")
+	}
+}
+
+/// The engine makes a buffer of no vertices when no voxel model loaded, as OpenGL lets it, and writes nothing to it.
+@Test func aVertexBufferOfNoVerticesIsMadeWithoutAReport() throws {
+	try withContext { context in
+		let buffer = try #require(yrm_vertex_buffer_create(context, 16, 0))
+		yrm_vertex_buffer_write(context, buffer, 0, nil, 0)
+		yrm_vertex_buffer_destroy(context, buffer)
+		#expect(nextMessage(context) == nil)
 	}
 }
 

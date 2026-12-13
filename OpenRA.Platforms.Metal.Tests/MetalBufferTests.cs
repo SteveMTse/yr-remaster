@@ -32,6 +32,21 @@ namespace OpenRA.Platforms.Metal.Tests
 			Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetData(new Vertex[1], 0, -1, 1));
 		}
 
+		// OpenGL makes a buffer of no vertices, and the engine's voxel loader asks for one when no model loaded, writes
+		// its none into it and binds it.
+		[Test]
+		public void AVertexBufferOfNoVerticesIsMadeAsOpenGLMakesOne()
+		{
+			var buffer = context.CreateVertexBuffer<Vertex>(0);
+
+			Assert.DoesNotThrow(() =>
+			{
+				buffer.SetData(Array.Empty<Vertex>(), 0);
+				buffer.Bind();
+			});
+			Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetData(new Vertex[1], 1));
+		}
+
 		// The engine flushes empty batches, which must cost nothing rather than throw.
 		[Test]
 		public void AnEmptyWriteIsAccepted()
