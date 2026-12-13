@@ -165,7 +165,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `UTNK` | Nod | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `ROBO` | GDI | N | unmanned tank, disabled without its powered control center | M3 | done; test map `robot` |
 | `YDUM` | — | N | listed without rules; nothing to build | — | skip |
-| `SCHD` | Nod | N | deployed state of the deployable helicopter | M3 | missing |
+| `SCHD` | Nod | N | deployed state of the deployable helicopter | M3 | done; test map `chopper` (`schp`'s landed form, D-035) |
 | `DOLY` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `CBLC` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `FTRK` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
@@ -535,7 +535,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CASANF04` | — | N | civilian or map structure | M5 | missing |
 | `CASANF05` | — | N | civilian or map structure | M5 | missing |
 | `CASEAT01` | — | N | civilian or map structure | M5 | missing |
-| `NATBNK` | GDI, Nod, ThirdSide | N | tank bunker: a vehicle enters, gets armour and fires out | M3 | missing |
+| `NATBNK` | GDI, Nod, ThirdSide | N | tank bunker: a vehicle enters, gets armour and fires out | M4 | missing |
 | `GAGATE_A` | GDI | Y | — | M5 | upstream; values imported |
 | `CASANF09` | — | N | civilian or map structure | M5 | missing |
 | `CASANF10` | — | N | civilian or map structure | M5 | missing |

@@ -39,7 +39,7 @@ with values the importer overrides. The audit of the rows found:
 | 4 | Robot tank and its control center | `ROBO`, `GAROBO` | The center provides a prerequisite while its owner's power is normal; the tank's `GrantConditionOnPrerequisite` enables its movement and weapon, and without it the tank stands idle. It isn't mind-controllable and never gains rank. Switching the center off and an offline marker wait for M5: upstream has neither | — |
 | 5 | Battle fortress | `BFRT` | An open-topped transport: `Cargo` and `AttackGarrisoned`, whose passengers fire their open-transport weapon through ports on the hull. Each infantry type gets an armament named for that weapon, from the importer | — |
 | 6 | Garrisonable bunker | `NABNKR` | A buildable garrison: the same `Cargo` and `AttackGarrisoned` as upstream's civilian buildings, with the occupants' garrison weapons | — |
-| 7 | Siege chopper | `SCHP`, `SCHD` | Two actors that `Transforms` into each other: the engine's transform lands an aircraft first. Deployed, it is long-range ground artillery that can't move | — |
+| 7 | Siege chopper | `SCHP`, `SCHD` | One actor, as the original's simple deployer is: its deploy pauses its flight, which lands it, and swaps in the landed model and a turret (D-035). Deployed, it is long-range ground artillery that can't move and refuses orders to | engine patches 0004 to 0007 (D-036, D-037, D-039, D-040) |
 | 8 | Spy plane | `SpyPlaneSpecial`, `SPYP` | The engine's `AirstrikePower` with a camera actor, as the RA mod's spy plane | — |
 | 9 | Force shield | `ForceShieldSpecial` | A power that makes the player's buildings in a radius invulnerable for a while, then blacks out the player's power. `GrantExternalConditionPower` covers the shield; the blackout needs a small trait that calls the power manager's outage | small |
 | 10 | Missile spawners | `V3`, `V3ROCKET`, `DRED`, `DMISL` | The launcher holds missile actors and launches one at its target; the missile flies its own arc, can be shot down, and explodes on arrival. Built on upstream ra2's `BaseSpawnerParent`/`BaseSpawnerChild`. M4's Boomer uses the same traits | yes |
@@ -65,12 +65,15 @@ gets a `docs/CREDITS.md` entry.
 ## Parts
 
 M3 is about twice what PLAN.md expected, mostly because six mechanics need C#. It goes up
-in three parts, each a PR well under CLAUDE.md's ~3,000 lines:
+in three parts. Each was planned as a PR well under CLAUDE.md's ~3,000 lines, but M3a came
+to about 9,500 changed lines, some 5,900 of them tests and test maps, so it goes up as
+four stacked PRs of about 3,000 lines or fewer:
 
 - **M3a: rules only.** Items 1 to 8, the support-power check, the art importer, the
   rules importer's additions (support powers' charge times, the plant's discount, build
-  limits and the new buildings' sizes), and their test maps.
-- **M3b: spawned actors.** Items 9 to 11.
+  limits and the new buildings' sizes), and their test maps. Item 9's trait turned out
+  small enough to come along.
+- **M3b: spawned actors.** Items 10 and 11.
 - **M3c: units acting on units.** Items 12 and 13.
 
 The milestone's acceptance (PLAN.md) is checked at the end of M3c: every M3 row of

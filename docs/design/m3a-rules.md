@@ -186,9 +186,12 @@ where the importer already reads the art rules.
 - **Siege chopper.** `schp` is one actor, as the original's simple deployer is (D-035):
   it fights from the air with `BlackHawkCannon`, and its deploy pauses its flight, which
   lands it, and swaps in the landed model and a turret firing the 160 mm cannon. Engine
-  patches land a paused aircraft where it is (D-036) and let an actor have two following
-  attacks (D-037). Its flight speed is the Night Hawk's until M5 calibrates
-  `JumpjetSpeed`, as upstream sets its rocketeer's by hand.
+  patches land a paused aircraft where it is (D-036), let an actor have two following
+  attacks (D-037), keep cancelled orders from stranding it on the ground or in the air
+  (D-039) and let a script's hunt use either attack (D-040). Deployed, it refuses the
+  orders that would move it. Its flight speed is the Night Hawk's until M5 calibrates
+  `JumpjetSpeed`, as upstream sets its rocketeer's by hand. The original counts it among
+  its vehicles, so the industrial plant discounts it.
 - **Spy plane.** `naradr` gets an `AirstrikePower` that flies `spyp` over the target with a
   camera, as the RA mod's spy plane does; the plane itself sees nothing, as the
   original's doesn't.
