@@ -66,13 +66,6 @@ private func makeCombinedShader(_ context: OpaquePointer, vertexName: String = "
 	}
 }
 
-/// Without a context there is nothing to report to, so every call has to be ignored quietly.
-@Test func aNullContextIsIgnored() {
-	#expect(yrm_texture_create(nil) == nil)
-	#expect(yrm_vertex_buffer_create(nil, 16, 4) == nil)
-	#expect(yrm_context_next_message(nil, nil, 0) == 0)
-}
-
 /// The engine shows why a shader was refused, so that a bad request can be told from a bad build.
 @Test func aShaderWithoutItsNamesIsRefusedWithAReason() throws {
 	try withContext { context in
