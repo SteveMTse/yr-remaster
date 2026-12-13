@@ -17,7 +17,7 @@
      elite                at the top rank, the next hit is far more than twice the rookie figure, so it came
                           from the elite weapon;
      holds-still          ordered to attack, then stopped and sent on towards its target as its rocket stands on
-                          it: it neither moves nor turns until the rocket has left, then moves;
+                          it: it neither moves nor turns until the tick after the rocket has left, then moves;
      killed-aboard        a launcher killed while loaded leaves no rocket behind where it stood;
      killed-after-launch  its launcher killed once its rocket is away: the rocket still hits;
      captured-aboard      Enemy takes a loaded launcher and shoots with it, so its next rocket is Enemy's;
@@ -95,11 +95,6 @@ LaunchTimeout = DateTime.Seconds(30)
 -- A rocket the dead launcher let go of would be beside where it stood within a tick, so five seconds of looking
 -- for one leaves no doubt; nothing here launches on its own.
 AboardWatch = DateTime.Seconds(5)
-
--- How long holds-still watches its launcher stand still once the rocket is on it: well short of the rocket's rest
--- and tilt in the map's rules, and long enough for a launcher free to move to have set off. Counted in ticks, since
--- the watch looks every tick.
-HoldWatch = 20
 
 -- Far longer than the rest of the rocket's time on the launcher, so a launcher that hasn't moved by then never will.
 MoveTimeout = DateTime.Seconds(10)
@@ -230,8 +225,9 @@ RunElite = function(launcher, hits, onDone)
 end
 
 -- Ordered to attack, then stopped as soon as its rocket is seen on it and sent on towards its target: while the
--- rocket rests and tilts there the launcher can neither move nor turn, so for HoldWatch ticks it must stay as it
--- was, and once the rocket has flown it moves as ordered.
+-- rocket rests and tilts there the launcher can neither move nor turn, and once the rocket has flown it moves as
+-- ordered. The world ticks every activity before it looks, so a launcher freed in the tick its rocket leaves would
+-- stir in that same tick; it looks every tick, and the launcher must first stir in a later one.
 RunHoldsStill = function(onDone)
 	local launcher = CreateLauncher(Tester, HoldsStillLauncherCell)
 	local target = CreateTank(Enemy, HoldsStillTargetCell)
@@ -239,23 +235,32 @@ RunHoldsStill = function(onDone)
 	Trigger.AfterDelay(SettleDelay, function()
 		launcher.Attack(target, true, true)
 
-		WhenLaunched("holds-still", launcher, function()
+		WhenLaunched("holds-still", launcher, function(rocket)
 			local stood = launcher.CenterPosition
 			local faced = launcher.Facing
-			local function Stirred() return launcher.CenterPosition ~= stood or launcher.Facing ~= faced end
+			local rail = rocket.CenterPosition
+			local left
 
 			launcher.Stop()
 			launcher.Move(HoldsStillGoalCell)
 
-			TestMap.Poll(1, HoldWatch, Stirred, function()
-				TestMap.Report("holds-still", false, "the launcher moved while its rocket stood on it")
+			TestMap.Poll(1, MoveTimeout, function()
+				if left == nil and rocket.CenterPosition ~= rail then
+					left = DateTime.GameTime
+				end
+
+				return launcher.CenterPosition ~= stood or launcher.Facing ~= faced
 			end, function()
-				TestMap.WaitFor("holds-still", function() return launcher.CenterPosition ~= stood end, MoveTimeout,
-					function()
-						TestMap.Report("holds-still", true,
-							"the launcher held still until its rocket had left, then moved")
-						onDone()
-					end, "the launcher never moved once its rocket had left")
+				if left == nil then
+					TestMap.Report("holds-still", false, "the launcher moved while its rocket stood on it")
+				elseif left == DateTime.GameTime then
+					TestMap.Report("holds-still", false, "the launcher moved in the tick its rocket left")
+				else
+					TestMap.Report("holds-still", true, "the launcher held still until its rocket had left, then moved")
+					onDone()
+				end
+			end, function()
+				TestMap.Report("holds-still", false, "the launcher never moved once its rocket had left")
 			end)
 		end)
 	end)

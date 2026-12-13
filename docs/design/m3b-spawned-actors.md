@@ -188,7 +188,7 @@ the planes fly off with their missiles. The planes refuse orders and can't be se
 | Target dies or moves before arrival | the missile still lands where the target was at launch | test map |
 | Missile shot down | it bursts in the air, harming nothing, and the target is unharmed | test map |
 | Attack order held while reloading | the launcher waits, then launches again | test map |
-| Launcher ordered to move while a missile stands on it | it holds still until the missile has left | test map |
+| Launcher ordered to move while a missile stands on it | it holds still until the tick after the missile has left | test map |
 | Target behind the launcher | the V3 turns to face it first; the dreadnought launches without turning | test map |
 | Elite launcher | its missiles fire the elite weapon | test map |
 | Boris killed or mind-controlled after calling | the team keeps its owner and finishes | test map |
