@@ -52,7 +52,12 @@ dred:
 		# A missile aboard is removed with its ship.
 		ChildDisposalOnKill: DoNothing
 	RenderSprites:
+	# Like the original's, the ship is drawn without its missiles while none is aboard.
 	WithVoxelBody:
+		RequiresCondition: loaded
+	WithVoxelBody@empty:
+		Sequence: empty
+		RequiresCondition: !loaded
 	HitShape:
 
 # The dreadnought's missile.

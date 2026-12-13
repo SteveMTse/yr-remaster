@@ -20,12 +20,14 @@ schp:
 # The V3 launcher and its rocket, the dreadnought and its missile, and Boris's strike plane.
 v3:
 	idle: v3
+	empty: v3wo
 
 v3rocket:
 	idle: v3rocket
 
 dred:
 	idle: dred
+	empty: dredwo
 
 dmisl:
 	idle: dmisl
