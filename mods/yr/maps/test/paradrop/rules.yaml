@@ -1,0 +1,16 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, paradrop.lua
+	MissionData:
+		Briefing: Regression test for the paratrooper powers. Runs by itself and writes its results to lua.log.
+
+# The drops charge in ten seconds rather than minutes, so the test sees them charge.
+amradr:
+	ParatroopersPower@paratroopers:
+		ChargeInterval: 250
+
+caairp:
+	ParatroopersPower@Allies:
+		ChargeInterval: 250
+	ParatroopersPower@Soviets:
+		ChargeInterval: 250
