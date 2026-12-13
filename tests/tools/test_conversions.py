@@ -196,6 +196,7 @@ def test_conversions_by_name() -> None:
         "csf_key",
         "actor_name",
         "pitch",
+        "launch_pitch",
         "acceleration",
         "occupier_cargo",
         "omni_crush_classes",
@@ -278,6 +279,19 @@ def test_pitch_rejects(text: str) -> None:
     """Only a plain decimal from level to straight up is a pitch."""
     with pytest.raises(c.ConversionError):
         c.pitch(text)
+
+
+@pytest.mark.parametrize(("text", "steps"), [("0", 0), ("0.5", 128), ("0.998", 255)])
+def test_launch_pitch(text: str, steps: int) -> None:
+    """A launch pitch is a pitch like any other, up to the last step short of straight up."""
+    assert c.launch_pitch(text) == steps
+
+
+@pytest.mark.parametrize("text", ["1", "1.0", "0.999", "1.01", "x"])
+def test_launch_pitch_rejects(text: str) -> None:
+    """A missile launched straight up, or rounded to it, has no arc to a target: the trait would refuse it."""
+    with pytest.raises(c.ConversionError):
+        c.launch_pitch(text)
 
 
 @pytest.mark.parametrize(("text", "value"), [("0.6", 9), ("1.1", 17), ("2", 30), (".04", 1)])

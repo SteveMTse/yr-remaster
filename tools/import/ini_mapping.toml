@@ -297,7 +297,7 @@ conversion = "pitch"
 ini = "PitchFinal"
 trait = "BallisticMissile"
 field = "LaunchPitch"
-conversion = "pitch"
+conversion = "launch_pitch"
 
 [[missile_flight]]
 ini = "Acceleration"

@@ -196,6 +196,18 @@ def pitch(text: str) -> int:
     return _round_half_up(value)
 
 
+def launch_pitch(text: str) -> int:
+    """Read the INI pitch a missile is launched at, as `pitch` does, but short of straight up.
+
+    The missile's arc rises from its launch and falls on its target, which no missile fired straight up
+    can do; the trait refuses one at rules load, so the import names the INI value instead.
+    """
+    steps = pitch(text)
+    if steps >= QUARTER_TURN:
+        raise ConversionError(f"a launch pitch of straight up, from which no arc reaches a target: {text!r}")
+    return steps
+
+
 def acceleration(text: str) -> int:
     """Read an INI acceleration, the speed a missile gains each frame, as WDist per tick per tick.
 
@@ -308,6 +320,10 @@ def _pitch_yaml(text: str) -> str:
     return str(pitch(text))
 
 
+def _launch_pitch_yaml(text: str) -> str:
+    return str(launch_pitch(text))
+
+
 def _acceleration_yaml(text: str) -> str:
     return str(acceleration(text))
 
@@ -325,6 +341,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "csf_key": csf_key,
     "actor_name": actor_name,
     "pitch": _pitch_yaml,
+    "launch_pitch": _launch_pitch_yaml,
     "acceleration": _acceleration_yaml,
     "occupier_cargo": occupier_cargo,
     "omni_crush_classes": omni_crush_classes,
