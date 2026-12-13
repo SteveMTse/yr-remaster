@@ -11,7 +11,6 @@
 
 using System;
 using System.IO;
-using System.Threading.Tasks;
 using NUnit.Framework;
 using OpenRA.Primitives;
 
@@ -20,27 +19,8 @@ namespace OpenRA.Platforms.Metal.Tests
 	// A texture checks every call before it reaches the native layer, as OpenGL's does: sizes, texel counts and the
 	// thread. Its texels must come back as they were written.
 	[TestFixture]
-	public class MetalTextureTests
+	public class MetalTextureTests : MetalContextFixture
 	{
-		MetalGraphicsContext context;
-
-		[SetUp]
-		public void SetUp()
-		{
-			var directory = TestContext.CurrentContext.TestDirectory;
-
-			// Without the library every test would fail making the context rather than on the check it is about.
-			if (!File.Exists(Path.Combine(directory, "libyrmetal.dylib")))
-				Assert.Ignore("libyrmetal.dylib is not next to the tests: make builds it on macOS.");
-
-			context = new MetalGraphicsContext(null, IntPtr.Zero, Path.Combine(directory, "fixtures", "shaders"));
-		}
-
-		[TearDown]
-		public void TearDown() => context?.Dispose();
-
-		static void OffThread(Action action) => Task.Run(action).GetAwaiter().GetResult();
-
 		// OpenGL's texture refuses a size that isn't a power of two, and the engine's sheets are built to fit that.
 		[TestCase(3, 2)]
 		[TestCase(2, 3)]

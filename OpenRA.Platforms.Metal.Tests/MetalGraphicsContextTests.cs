@@ -11,7 +11,6 @@
 
 using System;
 using System.IO;
-using System.Threading.Tasks;
 using NUnit.Framework;
 using OpenRA.Graphics;
 using OpenRA.Primitives;
@@ -21,27 +20,8 @@ namespace OpenRA.Platforms.Metal.Tests
 	// The context and its frame buffers check every call before it reaches the native layer, as OpenGL's do: what a
 	// draw needs bound, frame buffer sizes, the scissor when unbinding, and the thread.
 	[TestFixture]
-	public class MetalGraphicsContextTests
+	public class MetalGraphicsContextTests : MetalContextFixture
 	{
-		MetalGraphicsContext context;
-
-		[SetUp]
-		public void SetUp()
-		{
-			var directory = TestContext.CurrentContext.TestDirectory;
-
-			// Without the library every test would fail making the context rather than on the check it is about.
-			if (!File.Exists(Path.Combine(directory, "libyrmetal.dylib")))
-				Assert.Ignore("libyrmetal.dylib is not next to the tests: make builds it on macOS.");
-
-			context = new MetalGraphicsContext(null, IntPtr.Zero, Path.Combine(directory, "fixtures", "shaders"));
-		}
-
-		[TearDown]
-		public void TearDown() => context?.Dispose();
-
-		static void OffThread(Action action) => Task.Run(action).GetAwaiter().GetResult();
-
 		// Without an index buffer native code would read its indices out of memory that was never bound.
 		[Test]
 		public void DrawElementsWithoutAnIndexBufferThrows()

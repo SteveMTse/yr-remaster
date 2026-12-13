@@ -10,7 +10,6 @@
 #endregion
 
 using System;
-using System.IO;
 using NUnit.Framework;
 using OpenRA.Graphics;
 using OpenRA.Primitives;
@@ -18,30 +17,12 @@ using OpenRA.Primitives;
 namespace OpenRA.Platforms.Metal.Tests
 {
 	// A disposed texture's or frame buffer's native object is freed at the next frame, so every call that would hand its
-	// handle to native code must throw instead, and a shader must drop a disposed texture from its slots. The context has
-	// no window: the native layer renders offscreen then, and Dispose destroys no view.
+	// handle to native code must throw instead, and a shader must drop a disposed texture from its slots.
 	[TestFixture]
-	public class DisposedHandleTests
+	public class DisposedHandleTests : MetalContextFixture
 	{
 		static readonly Size TextureSize = new(2, 2);
 		static readonly byte[] Pixels = new byte[4 * TextureSize.Width * TextureSize.Height];
-
-		MetalGraphicsContext context;
-
-		[SetUp]
-		public void SetUp()
-		{
-			var directory = TestContext.CurrentContext.TestDirectory;
-
-			// Without the library every test would fail in ContextCreate rather than on a disposed handle.
-			if (!File.Exists(Path.Combine(directory, "libyrmetal.dylib")))
-				Assert.Ignore("libyrmetal.dylib is not next to the tests: make builds it on macOS.");
-
-			context = new MetalGraphicsContext(null, IntPtr.Zero, Path.Combine(directory, "fixtures", "shaders"));
-		}
-
-		[TearDown]
-		public void TearDown() => context?.Dispose();
 
 		[Test]
 		public void EveryCallOfADisposedTextureThrows()

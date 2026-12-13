@@ -13,7 +13,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
 using NUnit.Framework;
 using OpenRA.Graphics;
 using OpenRA.Primitives;
@@ -23,29 +22,15 @@ namespace OpenRA.Platforms.Metal.Tests
 	// A shader keeps its uniforms in the byte blocks that go with each draw, and its textures in slots. Both must take
 	// what the engine sets as OpenGL's shader does, and refuse what OpenGL's refuses.
 	[TestFixture]
-	public class MetalShaderTests
+	public class MetalShaderTests : MetalContextFixture
 	{
 		static readonly Size TextureSize = new(2, 2);
 		static readonly byte[] Pixels = new byte[4 * TextureSize.Width * TextureSize.Height];
 
-		MetalGraphicsContext context;
 		MetalShader shader;
 
 		[SetUp]
-		public void SetUp()
-		{
-			var directory = TestContext.CurrentContext.TestDirectory;
-
-			// Without the library every test would fail making the context rather than on what the shader does.
-			if (!File.Exists(Path.Combine(directory, "libyrmetal.dylib")))
-				Assert.Ignore("libyrmetal.dylib is not next to the tests: make builds it on macOS.");
-
-			context = new MetalGraphicsContext(null, IntPtr.Zero, Path.Combine(directory, "fixtures", "shaders"));
-			shader = (MetalShader)context.CreateShader(new CombinedShaderBindings());
-		}
-
-		[TearDown]
-		public void TearDown() => context?.Dispose();
+		public void CreateShader() => shader = (MetalShader)context.CreateShader(new CombinedShaderBindings());
 
 		MetalTexture TextureWithPixels()
 		{
@@ -58,8 +43,6 @@ namespace OpenRA.Platforms.Metal.Tests
 		{
 			return MemoryMarshal.Cast<byte, float>(block.AsSpan(offset, count * sizeof(float))).ToArray();
 		}
-
-		static void OffThread(Action action) => Task.Run(action).GetAwaiter().GetResult();
 
 		// OpenGL's shader takes one to four floats from an array, and its length check keeps a bad length from reading
 		// past the array's end.
