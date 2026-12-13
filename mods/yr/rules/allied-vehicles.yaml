@@ -51,3 +51,63 @@ robo:
 	WithVoxelBody:
 	WithVoxelTurret:
 	HitShape:
+
+# Battle fortress: soldiers ride in it and fire out through their armaments named opentopped, from ports on its
+# hull that turn with it, and it crushes vehicles. The original names a gun of its own too, which M3 leaves out
+# (D-034). Its name, cost, health, armor, speeds and sight are mtnk's, and its five seats a placeholder, until the
+# rules import replaces them with the original's.
+bfrt:
+	Inherits: ^Vehicle
+	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
+	Inherits@MC: ^MindControllable
+	Valued:
+		Cost: 700
+	UpdatesPlayerStatistics:
+		AddToArmyValue: true
+	Tooltip:
+		Name: actor-mtnk.name
+	Buildable:
+		Queue: Vehicle
+		BuildPaletteOrder: 85
+		Prerequisites: ~gaweap, gatech
+		Description: actor-bfrt.description
+	Health:
+		HP: 300
+	Armor:
+		Type: Heavy
+	RevealsShroud:
+		Range: 8c0
+	# As upstream's transports, it stands still while soldiers board.
+	Mobile:
+		Speed: 105
+		TurnSpeed: 20
+		Locomotor: omnicrusher
+		PauseOnCondition: notmobile || chronodisable
+	Cargo:
+		Types: Infantry, Occupier
+		MaxWeight: 5
+		LoadingCondition: notmobile
+		UnloadVoice: Move
+	# Upstream's ports for its garrisonable civilian building, until M5 reads the original's.
+	AttackGarrisoned:
+		Voice: Attack
+		Armaments: opentopped
+		PortOffsets: 384,0,128, 224,-341,128, -224,-341,128, -384,0,128, -224,341,128, 224,341,128
+		PortYaws: 0, 176, 341, 512, 682, 853
+		PortCones: 86, 86, 86, 86, 86, 86
+	WithCargoPipsDecoration:
+		Position: BottomLeft
+		RequiresSelection: true
+		Palette: pips
+		CustomPipSequences:
+			blue: pip-blue
+			yellow: pip-yellow
+			green: pip-green
+			red: pip-red
+	Voiced:
+		VoiceSet: BattleFortressVoice
+	RenderSprites:
+	Selectable:
+		Bounds: 1544, 2509, 0, -289
+	WithVoxelBody:
+	HitShape:

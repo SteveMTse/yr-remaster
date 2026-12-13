@@ -133,6 +133,7 @@ Rules:
 	yr|rules/soviet-structures.yaml
 	yr|rules/aircraft.yaml
 	yr|rules/cargo.yaml
+	yr|rules/open-topped.yaml
 	# make import writes the game's own values here (git-ignored); loaded last to override.
 	yr|rules/imported/values.yaml
 

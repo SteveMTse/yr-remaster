@@ -1,0 +1,192 @@
+--[[
+   Regression test for the battle fortress (bfrt): soldiers board it, a full one turns the next away, its
+   passengers fire out of it while it drives, it crushes a tank in its way but not a construction vehicle the
+   original makes resistant, and its soldiers come back out when it unloads.
+
+   It plays itself. Run
+     tools/testmaps/run_test_map.py fortress
+   which starts the game on this map and prints the "TEST fortress" lines of the lua log.
+   Tester, Allied, with a battle fortress and six GIs four cells west of it:
+     board             five GIs are ordered in and all five are aboard;
+     full              a sixth GI ordered in is turned away and stays on the field;
+     fires-moving      an enemy engineer beside the fortress's road dies while the fortress is still on its way;
+     crushes-vehicle   an enemy Rhino tank on its road dies under it;
+     resists-crushing  an enemy construction vehicle on its road survives, the control for crushes-vehicle;
+     unload            the fortress unloads and all five GIs are back on the field.
+   Each case follows from where the last left the fortress, so they run one after another and a failed case ends
+   the run. The camera follows the fortress's road, so a run can also be watched.
+
+   Every soldier is ordered in as a player orders it (OrderEnterTransport), which the fortress refuses when it is
+   full; the engine's EnterTransport would let anyone in. The construction vehicle resists crushing only once the
+   rules import has made it resistant, as the original does; without that resists-crushing fails.
+]]
+
+Tester = Player.GetPlayer("Tester")
+Enemy = Player.GetPlayer("Enemy")
+
+-- A cell is on this isometric map only where its x is well above its y. The fortress drives east along row 10,
+-- one stretch per case; every GI stands on its own cell four cells west of it.
+FortressCell = CPos.New(70, 10)
+GICells = { CPos.New(66, 8), CPos.New(66, 9), CPos.New(66, 10), CPos.New(66, 11), CPos.New(66, 12), CPos.New(66, 13) }
+Seats = 5
+
+-- The engineer stands two cells off the road, thirteen cells from both ends of the fortress's drive: out of reach
+-- from where the fortress starts and from where it stops, so it can only be shot from the road in between.
+DriveEnd = CPos.New(96, 10)
+EngineerCell = CPos.New(83, 12)
+
+-- Each crush case drives the fortress eight cells, through the cell of the vehicle it tests.
+TankCell = CPos.New(100, 10)
+CrushEnd = CPos.New(104, 10)
+ConstructionVehicleCell = CPos.New(108, 10)
+ResistEnd = CPos.New(112, 10)
+
+-- Actors a script creates join the world only at the end of the tick, so the soldiers are ordered in a second
+-- later. Ten seconds is long enough for five soldiers to board and a full fortress to empty; thirty for a drive along
+-- one stretch of the road at a heavy vehicle's pace.
+SettleDelay = DateTime.Seconds(1)
+EnterDelay = DateTime.Seconds(10)
+DriveDelay = DateTime.Seconds(30)
+
+local function DescribeHealth(actor)
+	if actor.IsDead then
+		return "dead"
+	end
+
+	return "at " .. actor.Health .. " of " .. actor.MaxHealth .. " health"
+end
+
+-- Five GIs board the fortress, which stands still while they do.
+local function RunBoard(fortress, gis, onDone)
+	for i = 1, Seats do
+		gis[i].OrderEnterTransport(fortress)
+	end
+
+	Trigger.AfterDelay(EnterDelay, function()
+		local count = fortress.PassengerCount
+		TestMap.Report("board", count == Seats, count .. " of " .. Seats .. " GIs aboard")
+		if count == Seats then
+			onDone()
+		end
+	end)
+end
+
+-- A sixth GI ordered into the full fortress has nowhere to sit, so it stays on the field. It is removed
+-- afterwards, so that only the passengers can shoot in the next case.
+local function RunFull(fortress, gis, onDone)
+	local extra = gis[Seats + 1]
+	extra.OrderEnterTransport(fortress)
+
+	Trigger.AfterDelay(EnterDelay, function()
+		local count = fortress.PassengerCount
+		local refused = count == Seats and extra.IsInWorld
+		local where = extra.IsInWorld and "still on the field" or "gone"
+		TestMap.Report("full", refused, count .. " aboard with the sixth GI " .. where)
+		if refused then
+			extra.Destroy()
+			onDone()
+		end
+	end)
+end
+
+-- The fortress has no gun of its own, so only its passengers can shoot the unarmed engineer; where the fortress
+-- was when the engineer died tells whether they shot while it drove.
+local function RunFiresMoving(fortress, onDone)
+	local engineer = Actor.Create("engineer", true, { Owner = Enemy, Location = EngineerCell })
+	local killedFrom = nil
+	Trigger.OnKilled(engineer, function()
+		killedFrom = fortress.Location
+	end)
+
+	fortress.Move(DriveEnd)
+
+	Trigger.AfterDelay(DriveDelay, function()
+		local onTheWay = killedFrom ~= nil and killedFrom.X > FortressCell.X and killedFrom.X < DriveEnd.X
+		local seen = "the engineer is " .. DescribeHealth(engineer)
+		if killedFrom ~= nil then
+			seen = seen .. ", killed while the fortress was at " .. killedFrom.X .. "," .. killedFrom.Y
+		end
+
+		TestMap.Report("fires-moving", onTheWay, seen)
+		if onTheWay then
+			onDone()
+		end
+	end)
+end
+
+-- Drives the fortress, which holds its passengers' fire, through an enemy vehicle that holds its fire too.
+local function DriveThrough(fortress, vehicleType, cell, destination)
+	fortress.Stance = "HoldFire"
+	local vehicle = Actor.Create(vehicleType, true, { Owner = Enemy, Location = cell })
+	vehicle.Stance = "HoldFire"
+	fortress.Move(destination)
+	return vehicle
+end
+
+local function RunCrushesVehicle(fortress, onDone)
+	local tank = DriveThrough(fortress, "htnk", TankCell, CrushEnd)
+
+	Trigger.AfterDelay(DriveDelay, function()
+		TestMap.Report("crushes-vehicle", tank.IsDead, "the Rhino tank is " .. DescribeHealth(tank))
+		if tank.IsDead then
+			onDone()
+		end
+	end)
+end
+
+-- The control for crushes-vehicle: the same drive through a vehicle the original makes resistant leaves it be.
+local function RunResistsCrushing(fortress, onDone)
+	local vehicle = DriveThrough(fortress, "smcv", ConstructionVehicleCell, ResistEnd)
+
+	Trigger.AfterDelay(DriveDelay, function()
+		local spared = not vehicle.IsDead
+		TestMap.Report("resists-crushing", spared, "the construction vehicle is " .. DescribeHealth(vehicle))
+		if spared then
+			onDone()
+		end
+	end)
+end
+
+local function RunUnload(fortress, gis)
+	fortress.UnloadPassengers()
+
+	Trigger.AfterDelay(EnterDelay, function()
+		local count = fortress.PassengerCount
+		local out = 0
+		for i = 1, Seats do
+			if gis[i].IsInWorld then
+				out = out + 1
+			end
+		end
+
+		TestMap.Report("unload", count == 0 and out == Seats, count .. " aboard and " .. out .. " of " .. Seats
+			.. " GIs back on the field")
+	end)
+end
+
+WorldLoaded = function()
+	TestMap.Start("fortress", { "board", "full", "fires-moving", "crushes-vehicle", "resists-crushing", "unload" })
+
+	local fortress = Actor.Create("bfrt", true, { Owner = Tester, Location = FortressCell })
+	local gis = { }
+	for _, cell in ipairs(GICells) do
+		gis[#gis + 1] = Actor.Create("e1", true, { Owner = Tester, Location = cell })
+	end
+
+	TestMap.Look(EngineerCell)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		RunBoard(fortress, gis, function()
+			RunFull(fortress, gis, function()
+				RunFiresMoving(fortress, function()
+					TestMap.Look(ConstructionVehicleCell)
+					RunCrushesVehicle(fortress, function()
+						RunResistsCrushing(fortress, function()
+							RunUnload(fortress, gis)
+						end)
+					end)
+				end)
+			end)
+		end)
+	end)
+end

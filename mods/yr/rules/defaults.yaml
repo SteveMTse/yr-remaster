@@ -27,6 +27,12 @@
 # nobody builds them.
 ^Vehicle:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
+	# Every vehicle is in the crush class omnicrushable, which only the battle fortress's locomotor crushes; the
+	# rules import leaves a vehicle the original makes resistant only in the class vehicle, which nothing crushes.
+	# Unlike a soldier, a vehicle never tries to get out of the way.
+	Crushable:
+		CrushClasses: vehicle, omnicrushable
+		WarnProbability: 0
 
 ^Ship:
 	Inherits@industrialplant: ^IndustrialPlantDiscount

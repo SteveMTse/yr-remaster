@@ -475,6 +475,21 @@ in the importer's tests, which can't show that the engine refuses the soldier.
 Consequences: the bunker's and the battle fortress's test maps cover refusal; a test map
 that only needs a unit aboard may still use `EnterTransport` or `LoadPassenger`.
 
+## D-034 — The battle fortress fires only its passengers' weapons (2026-12-13, M3)
+Context: the original's battle fortress lets its passengers fire out, which PLAN.md's M3
+asks for ("passengers fire out"), and its rules name a primary weapon for the fortress
+itself as well. When the original fires that weapon, empty or manned, couldn't be
+confirmed without running the original game.
+Decision: in M3 the fortress has no armament of its own. It fires its passengers'
+armaments named `opentopped` through `AttackGarrisoned`, as the battle bunker fires its
+garrison's, and each soldier's open-topped weapon is the one the original's rules pick.
+Rejected: giving it the named weapon as well, which could make an empty fortress fight
+where the original's can't; a trait of our own for open-topped transports, when the
+engine's garrison attack already fires passengers through ports that turn with a
+vehicle.
+Consequences: M5's fidelity pass compares the fortress with the original game and adds
+its own weapon if the original fires it; until then an empty fortress only crushes.
+
 ## D-041 — A new building's sprite offset comes from its imported foundation (2026-12-13, M3)
 Context: a building's sprites are drawn with an offset that places the original's image
 over its foundation. Upstream types one in each building's sequences, and its buildings

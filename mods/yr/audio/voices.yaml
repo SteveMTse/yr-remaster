@@ -28,3 +28,11 @@ GGIVoice:
 		Attack: iggiata, iggiatb, iggiatc, iggiatd, iggiate
 		Feedback: iggifea, iggifeb, iggifec, iggifed, iggifee, iggifef
 		Die: iggidia, iggidib, iggidic, iggidid, iggidie
+
+# The battle fortress's own voice, from Yuri's Revenge's sound bank.
+BattleFortressVoice:
+	DefaultVariant: .wav
+	Voices:
+		Select: vbatsea, vbatseb, vbatsec, vbatsed, vbatsee, vbatsef
+		Move: vbatmoa, vbatmob, vbatmoc, vbatmod, vbatmoe
+		Attack: vbatatb, vbatatc, vbatatd, vbatate

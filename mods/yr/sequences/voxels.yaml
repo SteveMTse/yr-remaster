@@ -6,3 +6,7 @@ robo:
 # The spy plane.
 spyp:
 	idle: spyp
+
+# The battle fortress has no turret: the packages hold none.
+bfrt:
+	idle: bfrt

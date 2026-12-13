@@ -152,7 +152,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `SMON` | ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `YCAB` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | missing |
-| `BFRT` | GDI | N | open-topped transport whose passengers fire out | M3 | missing |
+| `BFRT` | GDI | N | open-topped transport whose passengers fire out | M3 | done; test map `fortress` |
 | `TELE` | ThirdSide | N | tractor beam lifts and drags vehicles | M4 | missing |
 | `CAOS` | ThirdSide | N | deploys a gas that makes units attack anything | M4 | missing |
 | `DDBX` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
