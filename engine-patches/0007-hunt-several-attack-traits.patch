@@ -2,7 +2,9 @@ Lets an actor with more than one attack trait hunt.
 
 The hunt activity, which a script starts, looked the actor's attack trait up by type, which
 throws when the actor has several, such as one for each form of a unit that deploys with
-only one enabled at a time. It now hunts what any of the actor's attack traits can hit.
+only one enabled at a time. It now hunts what any of the actor's attack traits can hit. The
+traits are checked in a plain loop, so the filter, which runs each time a hunter looks for
+its next target, allocates nothing for each actor it checks.
 
 Used by the siege chopper, which attacks as an aircraft in flight and through a turret once
 landed (D-040).
@@ -10,7 +12,7 @@ landed (D-040).
 diff -ruN a/OpenRA.Mods.Common/Activities/Hunt.cs b/OpenRA.Mods.Common/Activities/Hunt.cs
 --- a/OpenRA.Mods.Common/Activities/Hunt.cs
 +++ b/OpenRA.Mods.Common/Activities/Hunt.cs
-@@ -25,10 +25,12 @@
+@@ -25,10 +25,22 @@
  		public Hunt(Actor self)
  		{
  			move = self.Trait<IMove>();
@@ -21,7 +23,17 @@ diff -ruN a/OpenRA.Mods.Common/Activities/Hunt.cs b/OpenRA.Mods.Common/Activitie
  			targets = self.World.ActorsHavingTrait<Huntable>().Where(
  				a => self != a && !a.IsDead && a.IsInWorld && a.AppearsHostileTo(self)
 -				&& a.IsTargetableBy(self) && attack.HasAnyValidWeapons(Target.FromActor(a)));
-+				&& a.IsTargetableBy(self) && attacks.Any(attack => attack.HasAnyValidWeapons(Target.FromActor(a))));
++				&& a.IsTargetableBy(self) && CanAttack(attacks, a));
++		}
++
++		static bool CanAttack(AttackBase[] attacks, Actor actor)
++		{
++			var target = Target.FromActor(actor);
++			foreach (var attack in attacks)
++				if (attack.HasAnyValidWeapons(target))
++					return true;
++
++			return false;
  		}
  
  		public override bool Tick(Actor self)

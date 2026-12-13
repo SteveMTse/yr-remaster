@@ -568,7 +568,9 @@ so the chopper hung in the air; and a second deploy before the landing began lef
 chopper unable to fly again once undeployed.
 Decision: engine patch 0006 ends a cancelled flight of a landed, paused aircraft, always
 finishes a forced landing, and lets an aircraft that is no longer paused fly again when
-its forced landing was cancelled at cruising altitude. The chopper also refuses the
+the landing it was forced into was dropped from its queue before it began: the aircraft
+keeps that landing and looks for it in its queue, so one still queued behind a slow
+cancel when the pause ends isn't mistaken for a dropped one. The chopper also refuses the
 orders that would move it while deployed (`RejectsOrders@deployed`), so a player's move
 no longer cancels its attack.
 Rejected: refusing orders alone, since a force-fire beyond range, scripts and the
@@ -579,15 +581,22 @@ isn't landing, which doesn't help once a second deploy has unpaused it.
 Consequences: the chopper's test map checks the first two paths. The third can't be
 scripted, since a script runs after the tick's activities and never sees a landing that
 hasn't started, so reasoning and the review cover it. For upstream's EMP the patch
-changes only what was stuck: an order during a forced descent no longer leaves the
-aircraft hanging until the EMP ends, and one whose forced landing was cancelled before
-it began flies again after the EMP.
+changes what was stuck: an order during a forced descent no longer leaves the aircraft
+hanging until the EMP ends, and one whose forced landing was cancelled before it began
+flies again after the EMP. It changes one thing more, which the upstream pull request
+must say: a flight ordered once the EMP has forced the aircraft down no longer cancels
+itself and its queue at once, but waits for the EMP to end, as it already did for an
+aircraft parked when the EMP hit. An aircraft that takes off again then replaces it with
+the take-off, as before; one that lands when idle, as Tiberian Sun's do, may carry it
+out, if its release runs before the flight in the tick the EMP ends. That is what a
+player who gave the order would expect.
 
 ## D-040 — A hunt uses every attack trait (engine patch 0007) (2026-12-13, M3)
 Context: a script's `Hunt()` looked the actor's attack trait up by type, which throws
 for the siege chopper with its two (D-037), and the campaign's missions (M7 to M10)
 send units hunting.
-Decision: engine patch 0007 hunts what any of the actor's enabled attack traits can hit.
+Decision: engine patch 0007 hunts what any of the actor's enabled attack traits can hit,
+checking them in a plain loop, so the filter allocates nothing for each actor it checks.
 Rejected: recording it as a limit until a mission needs it, when the fix is one line.
 Consequences: the chopper's test map has a hunt case.
 
