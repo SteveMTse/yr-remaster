@@ -33,6 +33,8 @@ import formats
 CHARS_PER_TOKEN = 4
 # Odd, so that the markers arrive split across events.
 CHUNK_CHARS = 7
+# Longer than any control token of the formats, to find one that a cut would fall inside.
+LONGEST_TOKEN_CHARS = 32
 OVERFLOW_MESSAGE = "The number of tokens to keep from the initial prompt is greater than the context length."
 # The errors a request can be answered with instead of a reply: (status, message). A model still listed but
 # not served (not-loaded404), and LM Link's answer for a linked Mac that is asleep or off (http502).
@@ -490,8 +492,10 @@ class FakeLMStudio:
         fault: Fault | None,
     ) -> None:
         budget = max_tokens * CHARS_PER_TOKEN
-        shown_reasoning = reasoning[:budget]
-        shown_answer = answer[: max(0, budget - len(shown_reasoning))]
+        shown_reasoning = cut_between_tokens(reasoning, budget, self.fmt.control_token)
+        shown_answer = cut_between_tokens(
+            answer, max(0, budget - len(shown_reasoning)), self.fmt.control_token
+        )
         finish = (
             "stop" if len(shown_reasoning) + len(shown_answer) == len(reasoning) + len(answer) else "length"
         )
@@ -543,6 +547,16 @@ class FakeLMStudio:
             time.sleep(fault.stall_seconds)
             _write(h, {"choices": [{"text": "late"}]})
         # A drop: return without the last event; the connection closes.
+
+
+def cut_between_tokens(text: str, budget: int, control_token: re.Pattern[str]) -> str:
+    """`text` cut to `budget` characters, but not inside a control token: a server cuts between tokens."""
+    for match in control_token.finditer(text, max(0, budget - LONGEST_TOKEN_CHARS)):
+        if match.start() >= budget:
+            break
+        if match.end() > budget:
+            return text[: match.start()]
+    return text[:budget]
 
 
 def _closing_fence_lines(text: str) -> Iterator[int]:
