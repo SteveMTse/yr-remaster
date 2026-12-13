@@ -16,6 +16,8 @@
                            stand on the deck together at two different places;
      omni                  both those missiles deal exactly what the rookie weapon does and the ship never turned;
      reloads               no new order: the rebuilt places launch again for the same;
+     holds-still           ordered to attack, then stopped and sent on the way it faces as its two missiles stand
+                           on the deck: it neither moves nor turns until they have left, then moves;
      sunk-aboard           a ship killed while loaded leaves no missile behind where it stood;
      shot-down             a flak track beyond the target brings one down in the air, which harms nothing below.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
@@ -31,13 +33,19 @@ Enemy = Player.GetPlayer("Enemy")
 BurstDredCell = CPos.New(58, 10)        -- two-places, omni and reloads share this ship and target
 SunkDredCell = CPos.New(58, 22)         -- nothing else in this lane: only the sunken ship's side
 ShotDownDredCell = CPos.New(58, 34)
+HoldsStillDredCell = CPos.New(58, 40)
 
 -- Fourteen cells east of each ship, on land: well inside its range and beyond its minimum, so only the missile's
 -- own arc decides whether it lands there. The flak track stands four cells beyond its lane's target, so its twelve
 -- cells' reach leaves out a missile resting on the deck, eighteen cells away, and takes in one that has flown six.
 BurstTargetCell = CPos.New(72, 10)
 ShotDownTargetCell = CPos.New(72, 34)
+HoldsStillTargetCell = CPos.New(72, 40)
 FlakCell = CPos.New(76, 34)
+
+-- Where holds-still sends its ship as its missiles stand on the deck: four cells on the way it faces, on the water,
+-- so a ship free to move would set off at once, without a turn first.
+HoldsStillGoalCell = CPos.New(54, 44)
 
 -- The map's rules fix a rookie missile at exactly this much damage on a heavy tank it lands on, and every tank here
 -- has 10000 hit points, so none of them dies of one; anything else means the hit was not a missile's at all.
@@ -70,6 +78,14 @@ AboardWatch = DateTime.Seconds(5)
 -- How long shot-down watches its target stay unharmed once the missile is brought down: twice a whole flight, so a
 -- missile whose flight or warheads outlived it would have hit the target by then.
 UnharmedWatch = DateTime.Seconds(10)
+
+-- How long holds-still watches its ship stand still once both missiles are on the deck: well short of their rest
+-- and tilt in the map's rules, and long enough for a ship free to move to have set off. Counted in ticks, since the
+-- watch looks every tick.
+HoldWatch = 20
+
+-- Far longer than the rest of the missiles' time on the deck, so a ship that hasn't moved by then never will.
+MoveTimeout = DateTime.Seconds(10)
 
 -- A ship only fires when ordered, and these cases order every one they place.
 CreateDreadnought = function(cell, facing)
@@ -186,6 +202,39 @@ RunReloads = function(ship, hits, onDone)
 	end, "the ship didn't launch again")
 end
 
+-- Ordered to attack, then stopped as soon as its two missiles are seen on the deck and sent on the way it faces:
+-- while they rest and tilt there the ship can neither move nor turn, so for HoldWatch ticks it must stay as it was,
+-- and once they have flown it moves as ordered. It runs before shot-down, whose flak track would otherwise fire at
+-- this lane's missiles.
+RunHoldsStill = function(onDone)
+	local ship = CreateDreadnought(HoldsStillDredCell, Angle.West)
+	local target = CreateTank(HoldsStillTargetCell)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		ship.Attack(target, true, true)
+
+		WhenLaunched("holds-still", ship, 2, function()
+			local stood = ship.CenterPosition
+			local faced = ship.Facing
+			local function Stirred() return ship.CenterPosition ~= stood or ship.Facing ~= faced end
+
+			ship.Stop()
+			ship.Move(HoldsStillGoalCell)
+
+			TestMap.Poll(1, HoldWatch, Stirred, function()
+				TestMap.Report("holds-still", false, "the ship moved while its missiles stood on the deck")
+			end, function()
+				TestMap.WaitFor("holds-still", function() return ship.CenterPosition ~= stood end, MoveTimeout,
+					function()
+						TestMap.Report("holds-still", true,
+							"the ship held still until its missiles had left the deck, then moved")
+						onDone()
+					end, "the ship never moved once its missiles had left")
+			end)
+		end)
+	end)
+end
+
 -- Killed while both missiles are still aboard: they go down with it, so nothing appears where it stood. The
 -- position is remembered before the kill, since a dead actor's own centre cannot be trusted afterwards.
 RunSunkAboard = function(onDone)
@@ -255,15 +304,17 @@ RunShotDown = function()
 end
 
 WorldLoaded = function()
-	TestMap.Start("dreadnought", { "two-places", "omni", "reloads", "sunk-aboard", "shot-down" })
+	TestMap.Start("dreadnought", { "two-places", "omni", "reloads", "holds-still", "sunk-aboard", "shot-down" })
 
 	TestMap.Look(BurstDredCell)
 
 	RunTwoPlaces(function(ship, hits)
 		RunOmni(ship, hits, function()
 			RunReloads(ship, hits, function()
-				RunSunkAboard(function()
-					RunShotDown()
+				RunHoldsStill(function()
+					RunSunkAboard(function()
+						RunShotDown()
+					end)
 				end)
 			end)
 		end)

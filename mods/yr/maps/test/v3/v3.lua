@@ -16,6 +16,8 @@
      reloads              no new order: the attack still holds and the rebuilt rocket hits for the same;
      elite                at the top rank, the next hit is far more than twice the rookie figure, so it came
                           from the elite weapon;
+     holds-still          ordered to attack, then stopped and sent on towards its target as its rocket stands on
+                          it: it neither moves nor turns until the rocket has left, then moves;
      killed-aboard        a launcher killed while loaded leaves no rocket behind where it stood;
      killed-after-launch  its launcher killed once its rocket is away: the rocket still hits;
      captured-aboard      Enemy takes a loaded launcher and shoots with it, so its next rocket is Enemy's;
@@ -33,8 +35,8 @@ Tester = Player.GetPlayer("Tester")
 Enemy = Player.GetPlayer("Enemy")
 
 -- Where each case's launcher stands. A cell is on this isometric map only where its x is well above its y, and
--- every case has a lane of its own: the rows apart keep one case's actors out of another's blast, and the two
--- lanes at x 90 stand thirty cells east of the ones at x 60.
+-- every case has a lane of its own: the rows apart keep one case's actors out of another's blast, and the lanes at
+-- x 90 stand thirty cells east of the ones at x 60.
 LaunchesLauncherCell = CPos.New(60, 10)         -- launches, reloads and elite share this launcher and target
 KilledAboardCell = CPos.New(60, 20)             -- nothing else in this lane: only the dead launcher's side
 KilledAfterLauncherCell = CPos.New(60, 30)
@@ -42,6 +44,7 @@ CapturedLauncherCell = CPos.New(60, 40)
 InFlightLauncherCell = CPos.New(90, 30)
 TargetGoneLauncherCell = CPos.New(90, 20)
 TargetMovedLauncherCell = CPos.New(90, 10)
+HoldsStillLauncherCell = CPos.New(90, 40)
 
 -- Twelve cells east of each launcher: well inside its range in these rules, so only the rocket's own arc decides
 -- whether it lands there. The witness tanks stand one cell beside their lane's target, which is as far as a
@@ -54,10 +57,15 @@ TargetGoneTargetCell = CPos.New(102, 20)
 TargetGoneWitnessCell = CPos.New(102, 19)
 TargetMovedMoverCell = CPos.New(102, 10)
 TargetMovedWitnessCell = CPos.New(102, 9)
+HoldsStillTargetCell = CPos.New(102, 40)
 
 -- Where the mover is sent as its rocket flies: eight cells on, far enough that neither tank is within a blast of
 -- the cell the rocket lands in.
 TargetMovedGoalCell = CPos.New(110, 10)
+
+-- Where holds-still sends its launcher as its rocket stands on it: six cells on towards the target it faces, so a
+-- launcher free to move would set off at once, without a turn first, and still stop six cells short of the blast.
+HoldsStillGoalCell = CPos.New(96, 40)
 
 -- The map's rules fix the rookie rocket at exactly this much damage on a tank it lands on, and every tank here has
 -- 10000 hit points, so none of them dies of one; the elite weapon deals three times as much before the rank's
@@ -87,6 +95,14 @@ LaunchTimeout = DateTime.Seconds(30)
 -- A rocket the dead launcher let go of would be beside where it stood within a tick, so five seconds of looking
 -- for one leaves no doubt; nothing here launches on its own.
 AboardWatch = DateTime.Seconds(5)
+
+-- How long holds-still watches its launcher stand still once the rocket is on it: well short of the rocket's rest
+-- and tilt in the map's rules, and long enough for a launcher free to move to have set off. Counted in ticks, since
+-- the watch looks every tick.
+HoldWatch = 20
+
+-- Far longer than the rest of the rocket's time on the launcher, so a launcher that hasn't moved by then never will.
+MoveTimeout = DateTime.Seconds(10)
 
 -- A launcher only fires when ordered, and these cases order every one of them. Each one starts facing north-west,
 -- away from its target, so it has to turn round to face it before it launches.
@@ -211,6 +227,38 @@ RunElite = function(launcher, hits, onDone)
 			TestMap.Report("elite", false, "the third hit dealt " .. hits[3])
 		end
 	end, "no third rocket was launched")
+end
+
+-- Ordered to attack, then stopped as soon as its rocket is seen on it and sent on towards its target: while the
+-- rocket rests and tilts there the launcher can neither move nor turn, so for HoldWatch ticks it must stay as it
+-- was, and once the rocket has flown it moves as ordered.
+RunHoldsStill = function(onDone)
+	local launcher = CreateLauncher(Tester, HoldsStillLauncherCell)
+	local target = CreateTank(Enemy, HoldsStillTargetCell)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		launcher.Attack(target, true, true)
+
+		WhenLaunched("holds-still", launcher, function()
+			local stood = launcher.CenterPosition
+			local faced = launcher.Facing
+			local function Stirred() return launcher.CenterPosition ~= stood or launcher.Facing ~= faced end
+
+			launcher.Stop()
+			launcher.Move(HoldsStillGoalCell)
+
+			TestMap.Poll(1, HoldWatch, Stirred, function()
+				TestMap.Report("holds-still", false, "the launcher moved while its rocket stood on it")
+			end, function()
+				TestMap.WaitFor("holds-still", function() return launcher.CenterPosition ~= stood end, MoveTimeout,
+					function()
+						TestMap.Report("holds-still", true,
+							"the launcher held still until its rocket had left, then moved")
+						onDone()
+					end, "the launcher never moved once its rocket had left")
+			end)
+		end)
+	end)
 end
 
 -- Killed while its rocket is still aboard: the rocket goes with it, so nothing appears where it stood. The position
@@ -359,8 +407,8 @@ RunTargetMoved = function()
 end
 
 WorldLoaded = function()
-	TestMap.Start("v3", { "faces", "launches", "reloads", "elite", "killed-aboard", "killed-after-launch",
-		"captured-aboard", "in-flight-owner", "target-gone", "target-moved" })
+	TestMap.Start("v3", { "faces", "launches", "reloads", "elite", "holds-still", "killed-aboard",
+		"killed-after-launch", "captured-aboard", "in-flight-owner", "target-gone", "target-moved" })
 
 	TestMap.Look(LaunchesLauncherCell)
 
@@ -368,12 +416,14 @@ WorldLoaded = function()
 		RunLaunches(hits, function()
 			RunReloads(hits, function()
 				RunElite(launcher, hits, function()
-					RunKilledAboard(function()
-						RunKilledAfterLaunch(function()
-							RunCapturedAboard(function()
-								RunInFlightOwner(function()
-									RunTargetGone(function()
-										RunTargetMoved()
+					RunHoldsStill(function()
+						RunKilledAboard(function()
+							RunKilledAfterLaunch(function()
+								RunCapturedAboard(function()
+									RunInFlightOwner(function()
+										RunTargetGone(function()
+											RunTargetMoved()
+										end)
 									end)
 								end)
 							end)

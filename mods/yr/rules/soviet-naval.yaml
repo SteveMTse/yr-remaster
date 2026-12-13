@@ -1,5 +1,6 @@
-# Dreadnought: a battleship that launches its missiles at what it is ordered to attack, whichever way it faces, and
-# launches again as it rebuilds them. A player's dreadnought never picks a target by itself; a computer player's does.
+# Dreadnought: a battleship that launches its missiles at what it is ordered to attack, whichever way it faces, holding
+# still while they rest and tilt on its deck, and launches again as it rebuilds them. A player's dreadnought never
+# picks a target by itself; a computer player's does.
 # Its name, cost, health, armor, speeds and sight are upstream's Sea Scorpion's, and its load a placeholder, until the
 # rules import replaces them with the original's. The missiles' places on its deck are placeholders until M5 reads the
 # original's firing positions.
@@ -27,6 +28,7 @@ dred:
 	Mobile:
 		TurnSpeed: 24
 		Speed: 120
+		PauseOnCondition: chronodisable || launching
 	RevealsShroud:
 		Range: 8c0
 	AutoTarget:
@@ -50,6 +52,7 @@ dred:
 		Actors: dmisl
 		LaunchOffsets: 64,-256,960, 64,256,960
 		LoadedCondition: loaded
+		LaunchingCondition: launching
 		# A missile aboard is removed with its ship.
 		ChildDisposalOnKill: DoNothing
 	RenderSprites:

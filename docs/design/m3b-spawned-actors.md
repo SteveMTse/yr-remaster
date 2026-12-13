@@ -111,8 +111,10 @@ the children to whoever captures or kills the launcher. It adds:
   first;
 - **a launching condition** from each launch until that missile leaves the rail, once it
   has rested and tilted, which stops the V3 from moving while a rocket stands on it, as the
-  original's does. Rejected: the engine's `GrantConditionOnAttack`, whose fixed time would
-  be a second figure for the rest and tilt times the rocket already has.
+  original's does, and the dreadnought while its missiles rest and tilt on its deck: a
+  missile stays where it was launched, so a ship that moved on would leave it hanging over
+  the water. Rejected: the engine's `GrantConditionOnAttack`, whose fixed time would be a
+  second figure for the rest and tilt times the missile already has.
 
 The spawner armament's weapon carries the missile's warheads and has no projectile, so
 the armament fires nothing itself: the engine's `Armament` skips a weapon without one but
@@ -173,6 +175,7 @@ would circle its target forever. The planes refuse orders and can't be selected.
 | Target dies or moves before arrival | the missile still lands where the target was at launch | test map |
 | Missile shot down | it bursts in the air, harming nothing, and the target is unharmed | test map |
 | Attack order held while reloading | the launcher waits, then launches again | test map |
+| Launcher ordered to move while a missile stands on it | it holds still until the missile has left | test map |
 | Target behind the launcher | the V3 turns to face it first; the dreadnought launches without turning | test map |
 | Elite launcher | its missiles fire the elite weapon | test map |
 | Boris killed or mind-controlled after calling | the team keeps its owner and finishes | test map |
