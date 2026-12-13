@@ -47,6 +47,27 @@ import Testing
 	#expect(text(of: error).contains("common.metal:1:"))
 }
 
+/// The context clears with common.metal's clear quad, so shaders that compile without both of its functions are the
+/// build's mistake, refused by name.
+@Test(arguments: [
+	"",
+	"#include <metal_stdlib>\nusing namespace metal;\nvertex float4 yr_clear_vertex() { return float4(0); }\n",
+])
+func aContextWhoseShadersLackTheClearQuadIsRefusedByName(common: String) throws {
+	let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+	try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+	defer { try? FileManager.default.removeItem(at: folder) }
+	try common.write(to: folder.appendingPathComponent("common.metal"), atomically: true, encoding: .utf8)
+
+	var error = [CChar](repeating: 0, count: 256)
+	let context = error.withUnsafeMutableBufferPointer {
+		yrm_context_create(nil, folder.path, $0.baseAddress, Int32($0.count))
+	}
+
+	#expect(context == nil)
+	#expect(text(of: error) == "the shaders have no yr_clear_vertex and yr_clear_fragment")
+}
+
 /// A read into no buffer would send the texels nowhere, so a NULL buffer and a negative capacity are both refused.
 @Test func aReadBackIntoNoBufferIsRefused() throws {
 	try withContext { context in
