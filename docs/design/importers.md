@@ -151,7 +151,8 @@ parser, and our tools stay dependency-free.
   `BuildingTypes`): `Strength` → `Health.HP`, `Cost` → `Valued.Cost`, `Sight` →
   `RevealsShroud.Range`, `Speed` → `Mobile.Speed` and `Aircraft.Speed`, `ROT` →
   `Mobile.TurnSpeed` and `Turreted.TurnSpeed`, `Armor` → `Armor.Type`, `Power` →
-  `Power.Amount`, `BuildLimit` → `Buildable.BuildLimit`. A build limit converts only
+  `Power.Amount`, `Adjacent` → `RequiresBuildableArea.Adjacent`, `BuildLimit` →
+  `Buildable.BuildLimit`. A build limit converts only
   when positive: the original reads a negative one as how many may ever be built, which
   `Buildable` can't express, and `Buildable` reads 0 as no limit, so both are reported
   and kept. Aircraft turn rates stay hand-written: upstream tunes them by

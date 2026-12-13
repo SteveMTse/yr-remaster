@@ -75,6 +75,14 @@ trait = "Buildable"
 field = "BuildLimit"
 conversion = "build_limit"
 
+# How many cells from its owner's other buildings a building may be placed; the same in OpenRA.
+[[actor]]
+ini = "Adjacent"
+trait = "RequiresBuildableArea"
+field = "Adjacent"
+conversion = "integer"
+lists = ["BuildingTypes"]
+
 # The name an actor shows: UIName names a label of the original's string table, and the
 # string import writes that label under this Fluent key. Upstream's names give way to the
 # table's; the engine's lint reports a label the table lacks.
