@@ -651,3 +651,26 @@ floating-point facing that breaks the lockstep simulation and was written for a 
 engine.
 Consequences: warheads, anti-air units' scans and the radar find a missile because it is
 in the actor map; the flight is deterministic; M4's Boomer reuses both traits.
+
+## D-044 — A launcher launches its missiles from upstream ra2's spawner on its armament's attack (2026-12-13, M3)
+Context: a launcher carries missiles that it must put into the world one per shot of its
+armament and then rebuild, while an attack order holds through the reloads. Upstream
+ra2's `BaseSpawnerParent` creates children, replaces lost ones and hands them over with
+the launcher, but launches nothing.
+Decision: `MissileSpawnerParent` extends `BaseSpawnerParent`. On each `Attacking` of its
+spawner armament, whose weapon carries the warheads and no projectile, it puts the first
+missile aboard into the world at that missile's launch offset and queues its flight to
+where the target stands. Each place aboard is rebuilt on its own timer. The armament
+pauses while no missile is aboard, which keeps the order, and both launchers attack with
+`AttackFrontal`, the dreadnought's with a firing arc of the whole circle. A launching
+condition holds the V3 still until its rocket leaves the rail.
+Rejected: upstream's `SpawnIntoWorld`, which orders the child to move and drops one whose
+parent died in the same tick without disposing of it; upstream's carrier's one timer,
+which would rebuild a second missile only after the first, and its zero-damage
+`InstantHit`, which would leave the missile to find out its launcher's rank; the engine's
+`AttackOmni`, which drops its target once every armament is paused; the engine's
+`GrantConditionOnAttack`, whose fixed time would be a second figure for the rest and
+tilt.
+Consequences: a launch can't be lost to a launcher that dies in the same tick; a held
+attack order keeps launching as places are rebuilt; each missile fires the weapon that
+launched it, with the launcher's firepower at that moment.
