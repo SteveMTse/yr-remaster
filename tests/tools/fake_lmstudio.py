@@ -97,7 +97,9 @@ class Fault:
     kind: "drop" (the connection closes after `after_chars`), "stall" (no token for `stall_seconds` after
     `after_chars`), "error-event" (the engine reports an error after `after_chars`), one of HTTP_FAULTS (the
     request is answered with that error), "unload-after" (the model is unloaded once the reply is sent),
-    "overcount" (usage claims a full window, as from an engine that generated past it).
+    "overcount" (usage claims a full window, as from an engine that generated past it), "odd-finish" (the
+    reply ends with a finish reason other than stop or length), "odd-delta" (a chat reply's first event
+    carries a delta that isn't an object, before the reply as usual).
     """
 
     kind: str
@@ -130,6 +132,8 @@ class Model:
     notes_code_chars: int = 0
     # The answer ends its turn on the line break before its next closing fence this many times (once a reply).
     block_stops: int = 0
+    # Text the second step of the reasoning quotes, such as one of the template's control tokens.
+    quoted: str = ""
 
     def step(self, number: int) -> str:
         head = f"Step {number}: "
@@ -138,7 +142,10 @@ class Model:
         while len(head) + len(" ".join(words)) < self.step_chars - 2:
             seed = (seed * 1103515245 + 12345) % 2**31
             words.append(_WORDS[seed % len(_WORDS)])
-        return (head + " ".join(words))[: self.step_chars - 2] + "\n\n"
+        text = (head + " ".join(words))[: self.step_chars - 2]
+        if number == 2 and self.quoted:
+            text = text[: self.step_chars - 3 - len(self.quoted)] + " " + self.quoted
+        return text + "\n\n"
 
     def reasoning_from(self, first: int) -> str:
         steps = "".join(self.step(n) for n in range(first, self.steps + 1))
@@ -174,6 +181,12 @@ class FakeLMStudio:
     answers: list[str] = field(default_factory=list)
     # Added to the chat prompt count, to break the raw rendering's parity check.
     chat_count_offset: int = 0
+    # False: the chat prompt count's reply has no usage, as from a server that doesn't count.
+    count_usage: bool = True
+    # Not 200: the raw prompt's count (the parity check) is answered with this error status.
+    parity_status: int = 200
+    # How many compaction replies, from the next one, come back empty.
+    empty_notes: int = 0
     has_v1: bool = True
     has_v0: bool = True
     requests: list[Request] = field(default_factory=list)
@@ -290,6 +303,9 @@ class FakeLMStudio:
         prompt_tokens = tokens(self.render(system, user, option))
         thinking = option != "off"
         if system == compaction.SYSTEM:
+            if self.empty_notes > 0:
+                self.empty_notes -= 1
+                return "compaction", "", "", prompt_tokens
             return "compaction", "", self.notes(user), prompt_tokens
         if compaction.CHAT_ANSWER_NOW in user:
             return "answer-pass-chat", "", self.answer_from(self.next_answer(), 0), prompt_tokens
@@ -441,9 +457,15 @@ class FakeLMStudio:
             if count > self.model.window:
                 self.send_json(h, {"error": OVERFLOW_MESSAGE}, 400)
                 return
+            if not self.count_usage:
+                self.send_json(h, {"choices": [{"text": "", "finish_reason": "length"}]})
+                return
         else:
             count = tokens(str(payload["prompt"]))
             self.requests.append(Request(h.path, "parity", payload, count))
+            if self.parity_status != 200:
+                self.send_json(h, {"error": "Invalid request"}, self.parity_status)
+                return
         self.send_json(
             h, {"choices": [{"text": "", "finish_reason": "length"}], "usage": {"prompt_tokens": count}}
         )
@@ -478,6 +500,8 @@ class FakeLMStudio:
         h.end_headers()
         sent = 0
         try:
+            if chat and fault is not None and fault.kind == "odd-delta":
+                _write(h, {"choices": [{"index": 0, "delta": "noise"}]})
             for section, piece in _pieces(shown_reasoning, shown_answer):
                 if (
                     fault is not None
@@ -492,6 +516,8 @@ class FakeLMStudio:
                 )
                 _write(h, event)
                 sent += len(piece)
+            if fault is not None and fault.kind == "odd-finish":
+                finish = "content_filter"
             last = (
                 {"index": 0, "delta": {}, "finish_reason": finish}
                 if chat
