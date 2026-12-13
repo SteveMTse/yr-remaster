@@ -359,15 +359,28 @@ class Runner:
         )
 
     def _check_control_tokens(self, model: LoadedModel) -> None:
-        """Note whether the prompt quotes one of the model's own control tokens.
+        """Note whether the prompt quotes one of the model's control tokens; refuse one that bounds a turn.
 
-        The server parses them as markers even inside a message, so the model never sees them as text.
+        The server parses them as markers even inside a message, so the model never sees them as text. No
+        recovery helps a turn's boundary: the model reads the task only up to it, and ends its reply each time
+        it writes the token back.
         """
         fmt = format_for(model.architecture)
-        found = fmt.control_token.search(self._task.system + self._task.user) if fmt else None
+        prompt = self._task.system + self._task.user
+        found = fmt.control_token.search(prompt) if fmt else None
         self._control_token = found.group(0) if found else None
-        if self._control_token is not None:
-            self._log("control-tokens", token=self._control_token)
+        if fmt is None or found is None:
+            return
+        self._log("control-tokens", token=self._control_token)
+        boundary = fmt.turn_token.search(prompt)
+        if boundary is not None:
+            raise RunFailed(
+                f"The prompt quotes {boundary.group(0)!r}, which {model.id} reads as the start or end of a "
+                "turn even inside a message: it would see the task cut there, and end its reply where it "
+                "wrote the token. Describe the token, or name a constant that holds it, instead of quoting "
+                "it.",
+                kind="refused",
+            )
 
     def _raw_format(self, model: LoadedModel, effort: str | None) -> PromptFormat | None:
         if not self._limits.raw:

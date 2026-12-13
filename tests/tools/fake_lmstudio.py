@@ -236,9 +236,14 @@ class FakeLMStudio:
         return self.fmt.chat(system, user, option)
 
     def generation_start(self) -> str:
-        if self.fmt is formats.GEMMA4:
-            return "<|turn>model\n" + formats.GEMMA4.reasoning_open
-        return "<|im_start|>assistant\n<think>"
+        """Where a raw prompt's reply begins: the template's opening of the model's turn and of its reasoning.
+
+        Built from the format, so this file never quotes a turn token: sent to a model as context, one would
+        cut its prompt there.
+        """
+        chat = self.fmt.chat("", "", next(iter(self.fmt.effort_words)))
+        turn_end = self.fmt.end_of_turn + "\n"
+        return chat[chat.rindex(turn_end) + len(turn_end) :] + self.fmt.reasoning_open
 
     @property
     def current_answer(self) -> str:

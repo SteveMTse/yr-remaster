@@ -746,13 +746,22 @@ def test_chat_only_sends_no_raw_prompt(fake: FakeLMStudio, tmp_path: pathlib.Pat
 
 def test_a_prompt_quoting_control_tokens_is_flagged(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """A quoted control token is parsed as a marker and misread by the model: warn, and send no raw prompt."""
-    end_of_turn = formats.QWEN4.end_of_turn
-    result = make_runner(fake, tmp_path, SHORT, user=USER + f"Stop at {end_of_turn}.\n").run()
+    close = formats.QWEN4.reasoning_close
+    result = make_runner(fake, tmp_path, SHORT, user=USER + f"Stop at {close}.\n").run()
     assert result.validated
     assert len(result.warnings) == 1
-    assert repr(end_of_turn) in result.warnings[0]
-    assert events(tmp_path, "control-tokens")[0]["token"] == end_of_turn
+    assert repr(close) in result.warnings[0]
+    assert events(tmp_path, "control-tokens")[0]["token"] == close
     assert all(r.path == "/v1/chat/completions" for r in fake.streamed())
+
+
+def test_a_prompt_quoting_a_turns_end_is_refused(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """The model would read the task only up to the token, and stop each time it wrote it: no run can pass."""
+    end_of_turn = formats.QWEN4.end_of_turn
+    result = make_runner(fake, tmp_path, user=f"Split replies on {end_of_turn}.\n" + USER).run()
+    assert result.failure == "refused"
+    assert f"quotes {end_of_turn!r}" in result.diagnostic
+    assert fake.streamed() == []
 
 
 def test_a_plain_prompt_has_no_warnings(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
