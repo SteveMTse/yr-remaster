@@ -26,3 +26,23 @@ naindp:
 			SNOW: naindpmk.shp
 	icon:
 		Filename: indpicon.shp
+
+# Battle bunker. Its image holds another number of frames than upstream's structure template assumes, so the
+# importer writes the frames of its body and its damage as well as its build-up, and the offset its foundation
+# gives it (sequences/imported, D-041).
+nabnkr:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ngbnkr.shp
+	idle:
+		TilesetFilenames:
+			SNOW: nabnkr.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: nabnkr.shp
+	make:
+		Filename: ngbnkrmk.shp
+		TilesetFilenames:
+			SNOW: nabnkrmk.shp
+	icon:
+		Filename: bnkricon.shp

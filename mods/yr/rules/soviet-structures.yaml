@@ -38,3 +38,44 @@ naindp:
 		PauseOnCondition: lowpower
 		RequiresCondition: !build-incomplete
 	-Capturable:
+
+# Battle bunker: soldiers who may occupy buildings board it and fire from inside through their armaments named
+# garrison. Its name, cost, health, armor and sight are upstream's pillbox's, and its capacity five soldiers, until
+# the importer replaces them with the original's; the importer also sizes it from its art.
+nabnkr:
+	Inherits: ^SupportBuilding
+	Inherits@AUTOTARGET: ^AutoTargetGround
+	Tooltip:
+		Name: actor-gapill.name
+	Buildable:
+		Queue: Support
+		BuildPaletteOrder: 25
+		Prerequisites: ~structures.soviets
+		Description: actor-nabnkr.description
+	Valued:
+		Cost: 500
+	Health:
+		HP: 400
+	Armor:
+		Type: Steel
+	RevealsShroud:
+		Range: 7c0
+	Cargo:
+		Types: Occupier
+		MaxWeight: 5
+	# Upstream's ports for its garrisonable civilian building, until M5 reads the original's.
+	AttackGarrisoned:
+		Armaments: garrison
+		PortOffsets: 384,0,128, 224,-341,128, -224,-341,128, -384,0,128, -224,341,128, 224,341,128
+		PortYaws: 0, 176, 341, 512, 682, 853
+		PortCones: 86, 86, 86, 86, 86, 86
+		RequiresCondition: !build-incomplete
+	WithCargoPipsDecoration:
+		Position: BottomLeft
+		RequiresSelection: true
+		Palette: pips
+		CustomPipSequences:
+			blue: pip-blue
+			yellow: pip-yellow
+			green: pip-green
+			red: pip-red

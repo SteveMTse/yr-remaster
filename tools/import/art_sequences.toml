@@ -48,3 +48,22 @@ file = "ngindp_a.shp"
 name = "damaged-idle-assembly"
 key = "IdleAnimDamaged"
 file = "ngindp_a.shp"
+
+[[building]]
+image = "nabnkr"
+art = "NABNKR"
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "ngbnkr.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "ngbnkr.shp"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ngbnkrmk.shp"

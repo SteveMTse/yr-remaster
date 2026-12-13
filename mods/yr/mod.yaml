@@ -237,6 +237,7 @@ Weapons:
 	ra2|weapons/missiles.yaml
 	ra2|weapons/zaps.yaml
 	yr|weapons/melee.yaml
+	yr|weapons/mgs.yaml
 	yr|weapons/cannons.yaml
 	yr|weapons/missiles.yaml
 	yr|weapons/imported/values.yaml

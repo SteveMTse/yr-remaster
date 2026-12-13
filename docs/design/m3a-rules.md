@@ -177,6 +177,9 @@ where the importer already reads the art rules.
   `OpenTransportWeapon` says so).
 - **Battle bunker.** `nabnkr` is a garrison like upstream's civilian buildings, with
   `Armament@garrison` on the infantry for the weapons the original uses in garrisons.
+  It fires through upstream's ports for its civilian garrison until M5 reads the
+  original's, and as upstream's garrisons do, its occupants die with it; M5 checks that
+  against the original. Its test map orders soldiers in as a player does (D-033).
 - **Siege chopper.** `schp` (flying, `BlackHawkCannon`) and `schd` (landed, the 160 mm
   cannon) `Transforms` into each other; the engine lands an aircraft before it transforms,
   and the transform keeps health and veterancy. Its flight speed is set by hand, as

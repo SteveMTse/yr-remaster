@@ -30,3 +30,17 @@ ggi:
 		VoiceSet: GGIVoice
 	GrantConditionOnDeploy:
 		DeploySounds: iggidepa.wav
+	# Unlike the GI, it can't occupy buildings, so it has no garrison weapon.
+	-Armament@garrison:
+	-Armament@elite-garrison:
+
+# The GI fires the original's garrison weapon from inside buildings.
+e1:
+	Armament@garrison:
+		Name: garrison
+		Weapon: UCPara
+		RequiresCondition: !rank-elite
+	Armament@elite-garrison:
+		Name: garrison
+		Weapon: UCElitePara
+		RequiresCondition: rank-elite

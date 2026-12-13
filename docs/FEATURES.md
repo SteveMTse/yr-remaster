@@ -552,7 +552,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `GAROBO` | GDI, Nod, ThirdSide | N | control center the robot tanks need | M3 | done; test map `robot` |
 | `YAREFN` | GDI, Nod, ThirdSide | N | deployed slave miner: refinery that owns slaves | M4 | missing |
 | `YAROCK` | GDI, Nod, ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
-| `NABNKR` | GDI, Nod, ThirdSide | N | garrisonable bunker | M3 | missing |
+| `NABNKR` | GDI, Nod, ThirdSide | N | garrisonable bunker | M3 | done; test map `bunker` |
 | `CASANF15` | — | N | civilian or map structure | M5 | missing |
 | `CASANF16` | — | N | civilian or map structure | M5 | missing |
 | `CASANF17` | — | N | civilian or map structure | M5 | missing |

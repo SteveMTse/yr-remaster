@@ -460,6 +460,21 @@ early-game replay, which would only repeat the first minutes of this one.
 Consequences: M1's report keeps its numbers, with a note that they show the menu; the
 M2b report compares both renderers in both windows.
 
+## D-033 — Test boarding through a player's order (2026-12-13, M3)
+Context: who may board what is the core of M3's garrisons (only soldiers the original
+lets occupy buildings enter a bunker). The engine checks a passenger's cargo type and
+the transport's room when it resolves a player's `EnterTransport` order, but the Lua
+call of the same name queues the boarding activity directly, which checks only room:
+the bunker's test map saw a dog walk into a bunker no player could order it into.
+Decision: `OpenRA.Mods.YR` adds the script call `OrderEnterTransport`, which hands the
+passenger the order a player's click makes, so the engine's own checks decide, and test
+maps board soldiers with it. Rejected: an engine patch making `EnterTransport` check the
+cargo type, which would change what upstream's missions may script; a script call that
+repeats the engine's checks, which could drift from them; testing the cargo types only
+in the importer's tests, which can't show that the engine refuses the soldier.
+Consequences: the bunker's and the battle fortress's test maps cover refusal; a test map
+that only needs a unit aboard may still use `EnterTransport` or `LoadPassenger`.
+
 ## D-041 — A new building's sprite offset comes from its imported foundation (2026-12-13, M3)
 Context: a building's sprites are drawn with an offset that places the original's image
 over its foundation. Upstream types one in each building's sequences, and its buildings

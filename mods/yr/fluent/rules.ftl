@@ -19,3 +19,8 @@ actor-robo =
     robot control center. Can't be mind-controlled.
       Strong vs Vehicles
       Weak vs Infantry, Aircraft
+
+actor-nabnkr =
+    .description =
+    Bunker that soldiers who may occupy buildings
+    garrison and fire from.

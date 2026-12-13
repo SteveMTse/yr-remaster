@@ -1,0 +1,13 @@
+# The weapons the GI and the conscript fire from inside a building. The importer gives them the original's numbers;
+# until then each is the weapon its soldier fires outside.
+UCPara:
+	Inherits: para
+
+UCElitePara:
+	Inherits: paraE
+
+UCM1Carbine:
+	Inherits: M1Carbine
+
+UCEliteM1Carbine:
+	Inherits: M1CarbineE

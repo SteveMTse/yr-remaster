@@ -16,3 +16,14 @@ sengineer:
 		Image: engineer
 	Voiced:
 		VoiceSet: SEngineerVoice
+
+# The conscript fires the original's garrison weapon from inside buildings.
+e2:
+	Armament@garrison:
+		Name: garrison
+		Weapon: UCM1Carbine
+		RequiresCondition: !rank-elite
+	Armament@elite-garrison:
+		Name: garrison
+		Weapon: UCEliteM1Carbine
+		RequiresCondition: rank-elite
