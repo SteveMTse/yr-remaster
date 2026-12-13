@@ -66,7 +66,7 @@ gets a `docs/CREDITS.md` entry.
 
 M3 is about twice what PLAN.md expected, mostly because six mechanics need C#. It goes up
 in three parts. Each was planned as a PR well under CLAUDE.md's ~3,000 lines, but M3a came
-to about 9,500 changed lines, some 5,900 of them tests and test maps, so it goes up as
+to about 10,400 changed lines, some 5,900 of them tests and test maps, so it goes up as
 four stacked PRs of about 3,000 lines or fewer:
 
 - **M3a: rules only.** Items 1 to 8, the support-power check, the art importer, the
