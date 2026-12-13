@@ -1,0 +1,106 @@
+"""Tests for tools/import/footprints.py."""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
+import footprints
+
+WHERE = "[TEST]"
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("3x2", (3, 2)),
+        ("1X1", (1, 1)),
+        (" 4x3\t", (4, 3)),
+        ("16x16", (16, 16)),
+    ],
+    ids=["lowercase", "uppercase-separator", "padded-with-spaces-and-tab", "largest-allowed"],
+)
+def test_parse_foundation_reads_a_rectangular_size(text: str, expected: tuple[int, int]) -> None:
+    """The importer must read every plain WxH spelling the art rules can hold."""
+    assert footprints.parse_foundation(text, WHERE) == expected
+
+
+@pytest.mark.parametrize("text", ["Custom", "custom"], ids=["title-case", "lower-case"])
+def test_parse_foundation_refuses_a_custom_size(text: str) -> None:
+    """A custom foundation has no rectangle the importer could write."""
+    with pytest.raises(footprints.FootprintError) as caught:
+        footprints.parse_foundation(text, WHERE)
+    assert str(caught.value) == "[TEST]: a custom foundation can't be imported"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["3x", "x2", "3x2x1", "-3x2", "3*2", "\uff13x2", "3 x 2", ""],
+    ids=[
+        "missing-height",
+        "missing-width",
+        "extra-separator",
+        "signed-width",
+        "star-separator",
+        "full-width-digit",
+        "interior-spaces",
+        "empty",
+    ],
+)
+def test_parse_foundation_refuses_a_malformed_size(text: str) -> None:
+    """Anything that is not two ASCII numbers around one separator must be refused."""
+    with pytest.raises(footprints.FootprintError) as caught:
+        footprints.parse_foundation(text, WHERE)
+    assert str(caught.value) == f"[TEST]: expected a foundation such as 3x2, got {text!r}"
+
+
+@pytest.mark.parametrize(
+    "text,reported",
+    [("0x2", "0x2"), ("3x0", "3x0"), ("17x1", "17x1"), ("1x17", "1x17")],
+    ids=["zero-width", "zero-height", "too-wide", "too-deep"],
+)
+def test_parse_foundation_refuses_an_out_of_range_size(text: str, reported: str) -> None:
+    """A cell count the game cannot display must be refused with a clear message."""
+    with pytest.raises(footprints.FootprintError) as caught:
+        footprints.parse_foundation(text, WHERE)
+    assert str(caught.value) == f"[TEST]: a foundation of {reported} is outside 1x1 to 16x16"
+
+
+@pytest.mark.parametrize(
+    "width,height,expected",
+    [(1, 1, "x"), (3, 2, "xxx xxx"), (2, 3, "xx xx xx")],
+    ids=["single-cell", "three-wide-two-deep", "two-wide-three-deep"],
+)
+def test_footprint_writes_one_row_of_cells_per_depth(width: int, height: int, expected: str) -> None:
+    """OpenRA wants the footprint as one row of x characters per depth."""
+    assert footprints.footprint(width, height) == expected
+
+
+@pytest.mark.parametrize(
+    "width,height,expected",
+    [(1, 1, "1,1"), (3, 2, "3,2"), (2, 3, "2,3")],
+    ids=["single-cell", "three-wide-two-deep", "two-wide-three-deep"],
+)
+def test_dimensions_put_the_width_first(width: int, height: int, expected: str) -> None:
+    """OpenRA reads a building's Dimensions as its width, then its depth."""
+    assert footprints.dimensions(width, height) == expected
+
+
+@pytest.mark.parametrize(
+    "width,height,expected",
+    [
+        (1, 1, ("-512, -512", "512, 512")),
+        (3, 2, ("-1536, -1024", "1536, 1024")),
+        (2, 3, ("-1024, -1536", "1024, 1536")),
+        (4, 4, ("-2048, -2048", "2048, 2048")),
+    ],
+    ids=["single-cell", "three-wide-two-deep", "two-wide-three-deep", "four-square"],
+)
+def test_hit_shape_corners_cover_the_footprint_around_its_centre(
+    width: int, height: int, expected: tuple[str, str]
+) -> None:
+    """A building must be hit anywhere on its footprint and nowhere off it, as upstream's shapes are."""
+    assert footprints.hit_shape_corners(width, height) == expected

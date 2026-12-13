@@ -188,6 +188,20 @@ parser, and our tools stay dependency-free.
   the key, or with a bonus of 1, discounts nothing, and nothing is written. Two plants
   whose bonuses for one list differ are an error, since one prerequisite can't tell
   them apart.
+- **Building sizes** (`--art`): a building of `BuildingTypes` whose rules give no size
+  stands on one cell, which the engine and upstream's `^Building` give it, and which the
+  resolved rules can't tell from a building written as one cell. Upstream's buildings give
+  their sizes; ours leave them to the art rules. A building still at one plain cell
+  (`Footprint: x`, `Dimensions: 1,1`) takes the art's size where that is bigger; one without
+  `Building` is no building to size, since an override would add the trait. The size is the
+  `Foundation=WxH` of the art section its rules name with `Image=`, or else of the one named
+  like the building. The stage writes `Footprint` (H rows of W `x`s) and `Dimensions`, and
+  makes the building's `HitShape`, the one-cell rectangle upstream's `^Building` gives every
+  building, upstream's rectangle for that size (`LocalYaw: -128`, corners at ±512·W and
+  ±512·H); a `HitShape` without a type becomes it too. A `HitShape` of another kind is
+  reported and kept, named shapes stay as they are, and a building that gives its own size
+  keeps it and its shapes. `Foundation=Custom`, a size it can't read, or a missing art section
+  or `Foundation` is reported, and the building keeps what its rules give.
 
 Prerequisites, tech levels and owners are relations between names, not numbers.
 They need the faction and prerequisite naming that M4 designs, so they come

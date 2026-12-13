@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Writes numeric overrides from the game's rulesmd.ini into two git-ignored OpenRA MiniYaml files.
+"""Writes overrides from the game's rulesmd.ini, and buildings' sizes from its artmd.ini, into two git-ignored
+OpenRA MiniYaml files.
 
 The engine's resolved rules decide which traits and warheads may be written, because a merged override
 for a missing trait would add that trait; see docs/design/importers.md.
@@ -18,6 +19,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import TypeVar
 
+import footprints
 import miniyaml
 from conversions import CONVERSIONS, ConversionError, ini_bool, versus
 from extract_game_files import Runner, utility_command, utility_environment
@@ -111,6 +113,7 @@ class ImportSummary:
     changed: int = 0
     powers: int = 0
     discounted: int = 0
+    footprints: int = 0
     unmatched_types: int = 0
     unmatched_weapons: int = 0
     without_one_damage_warhead: int = 0
@@ -619,6 +622,102 @@ def _import_bonus(
             summary.discounted += 1
 
 
+# Upstream's shape templates turn every rectangle by this much, to lie along the isometric map's cells.
+_SHAPE_YAW = "-128"
+
+
+def _stands_on_one_cell(node: Node) -> bool:
+    """Whether the actor is a building of one plain cell.
+
+    The engine and upstream's `^Building` give that size to a building whose rules leave its size out, so the
+    two can't be told apart.
+    """
+    if "Building" not in node.nodes:
+        return False
+    footprint = "".join((_current(node, "Building", "Footprint") or "x").split())
+    dimensions = "".join((_current(node, "Building", "Dimensions") or "1,1").split())
+    return footprint == "x" and dimensions == "1,1"
+
+
+def _store_hit_shape(
+    tree: Tree, actor_key: str, node: Node, corners: dict[str, str], summary: ImportSummary
+) -> None:
+    """Make the building's HitShape the rectangle of its size, unless its rules make it another kind of shape.
+
+    Upstream's `^Building` makes every building's HitShape a one-cell rectangle (`^1x1Shape`), which a bigger
+    building has to outgrow, and a shape without a type would load as the engine's default circle. The
+    building's named shapes are its rules' own, and stay as they are.
+    """
+    if "HitShape" not in node.nodes:
+        return
+    shape_type = _current(node, "HitShape", "Type")
+    if shape_type not in (None, "", "Rectangle"):
+        summary.kept.append(f"{actor_key} HitShape: a {shape_type}, so it stays hand-written")
+        return
+    _store(tree, (actor_key, "HitShape", "Type"), "Rectangle", shape_type, summary)
+    for name, text in corners.items():
+        _store(
+            tree,
+            (actor_key, "HitShape", "Type", name),
+            text,
+            _current(node, "HitShape", "Type", name),
+            summary,
+        )
+
+
+def _foundation(
+    rules: IniFile, art: IniFile, type_name: str, summary: ImportSummary
+) -> tuple[int, int] | None:
+    """The building's size from its art section, or None, recorded as kept, when it has none to read."""
+    section = rules.section(type_name)
+    image = None if section is None else section.get("Image")
+    art_name = type_name if image is None else image.text
+    art_section = art.section(art_name)
+    if art_section is None:
+        summary.kept.append(f"[{type_name}] art section {art_name}: missing, so its size stays hand-written")
+        return None
+    foundation = art_section.get("Foundation")
+    if foundation is None:
+        summary.kept.append(f"[{art_section.name}] Foundation: missing, so its size stays hand-written")
+        return None
+    try:
+        return footprints.parse_foundation(
+            foundation.text, f"[{art_section.name}] Foundation={foundation.text}"
+        )
+    except footprints.FootprintError as error:
+        summary.kept.append(str(error))
+        return None
+
+
+def import_footprints(
+    rules: IniFile, art: IniFile, actors: dict[str, Node], tree: Tree, summary: ImportSummary
+) -> None:
+    """Write into `tree` the size of each one-cell building whose art's Foundation is bigger.
+
+    A building's size is its Building trait's Footprint and Dimensions and the rectangle of its HitShape. One
+    cell is what a building's rules leave it when they give no size; a building whose rules give another
+    keeps everything as it stands.
+    """
+    folded = _by_folded_name(actors, "actor")
+    for _, type_name in _listed_types(rules, ("BuildingTypes",)):
+        actor_key = folded.get(type_name.casefold())
+        if actor_key is None:
+            continue
+        node = actors[actor_key]
+        if not _stands_on_one_cell(node):
+            continue
+        size = _foundation(rules, art, type_name, summary)
+        if size is None or size == (1, 1):
+            continue
+        fields = {"Footprint": footprints.footprint(*size), "Dimensions": footprints.dimensions(*size)}
+        for name, text in fields.items():
+            _store(tree, (actor_key, "Building", name), text, _current(node, "Building", name), summary)
+        summary.footprints += 1
+        top_left, bottom_right = footprints.hit_shape_corners(*size)
+        corners = {"LocalYaw": _SHAPE_YAW, "TopLeft": top_left, "BottomRight": bottom_right}
+        _store_hit_shape(tree, actor_key, node, corners, summary)
+
+
 def _damage_warhead_keys(node: Node, damage_warheads: tuple[str, ...]) -> list[str]:
     """The weapon's warhead children whose value names a damage warhead."""
     return [
@@ -718,6 +817,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="the game's rules (default: generated/extract/rulesmd.ini, written by extract_game_files.py)",
     )
     parser.add_argument(
+        "--art",
+        type=pathlib.Path,
+        default=REPO_ROOT / "generated" / "extract" / "artmd.ini",
+        help="the game's art rules (default: generated/extract/artmd.ini, written by extract_game_files.py)",
+    )
+    parser.add_argument(
         "--mapping",
         type=pathlib.Path,
         default=REPO_ROOT / "tools" / "import" / "ini_mapping.toml",
@@ -766,6 +871,7 @@ def main(argv: list[str] | None = None) -> int:
         check_output_path(args.rules_output, REPO_ROOT)
         check_output_path(args.weapons_output, REPO_ROOT)
         rules = read_ini(args.rules)
+        art = read_ini(args.art)
         mapping = load_mapping(args.mapping.read_text(encoding="utf-8"))
         if args.index is None:
             actors, weapons = load_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
@@ -773,6 +879,7 @@ def main(argv: list[str] | None = None) -> int:
             actors, weapons = index_from_json(args.index.read_text(encoding="utf-8"))
 
         actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons)
+        import_footprints(rules, art, actors, actor_tree, summary)
         rules_text = render(actor_tree)
         weapons_text = render(weapon_tree)
         if not args.dry_run:
@@ -787,7 +894,10 @@ def main(argv: list[str] | None = None) -> int:
         f"{summary.actors} actors and {summary.weapons} weapons: "
         f"{summary.values} values, {summary.changed} differ from the hand-written rules"
     )
-    print(f"{summary.powers} buildings' power times and {summary.discounted} actors' discounts")
+    print(
+        f"{summary.powers} buildings' power times, {summary.discounted} actors' discounts "
+        f"and {summary.footprints} buildings' sizes"
+    )
     print(f"{verb} {args.rules_output} and {args.weapons_output}")
     for entry in summary.kept:
         print(f"kept hand-written: {entry}")

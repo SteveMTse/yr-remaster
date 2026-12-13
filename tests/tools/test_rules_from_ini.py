@@ -418,6 +418,13 @@ def test_an_ambiguous_ini_value_is_an_error() -> None:
 # Command line
 
 
+def _art_file(tmp_path: pathlib.Path, text: str = "") -> pathlib.Path:
+    """The art rules for a command line, empty unless the test sizes buildings."""
+    art = tmp_path / "artmd.ini"
+    art.write_bytes(text.encode("cp1252"))
+    return art
+
+
 def _run_main(tmp_path: pathlib.Path, *extra: str) -> tuple[int, pathlib.Path, pathlib.Path]:
     rules = tmp_path / "rulesmd.ini"
     rules.write_bytes(RULES.encode("cp1252"))
@@ -427,7 +434,7 @@ def _run_main(tmp_path: pathlib.Path, *extra: str) -> tuple[int, pathlib.Path, p
     weapons_out = tmp_path / "out" / "weapons.yaml"
     code = r.main(
         [
-            "--rules", str(rules), "--index", str(index),
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--index", str(index),
             "--rules-output", str(rules_out), "--weapons-output", str(weapons_out), *extra,
         ]
     )  # fmt: skip
@@ -524,7 +531,8 @@ def test_main_runs_the_engine_for_the_index(
     rules.write_bytes(RULES.encode("cp1252"))
     code = r.main(
         [
-            "--rules", str(rules), "--mod", "m", "--dotnet", "dn", "--dry-run",
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--mod", "m", "--dotnet", "dn",
+            "--dry-run",
             "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
         ]
     )  # fmt: skip
@@ -907,6 +915,188 @@ def test_a_plant_whose_bonus_fails_to_convert_is_kept() -> None:
     assert summary.discounted == 0
 
 
+# Buildings' sizes
+
+_ART = "[TPLANTART]\nFoundation=3x2\n"
+
+
+def _footprints(rules: str, art: str, actors: dict[str, Any]) -> tuple[dict[str, Any], r.ImportSummary]:
+    """What importing the sizes of the buildings of `rules` from `art`, given `actors`, writes and reports."""
+    index, _ = r.index_from_json(_index(actors=actors))
+    tree: miniyaml.Tree = {}
+    summary = r.ImportSummary()
+    r.import_footprints(
+        ini.parse_ini(rules, "rulesmd.ini"), ini.parse_ini(art, "artmd.ini"), index, tree, summary
+    )
+    return _plain(tree), summary
+
+
+def test_a_building_without_a_size_takes_it_from_its_images_art() -> None:
+    """Without a size the engine would place the building on one cell."""
+    rules = "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n"
+    tree, summary = _footprints(rules, _ART, {"tplant": _node(Building=_node())})
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+    assert (summary.footprints, summary.values, summary.changed) == (1, 2, 2)
+
+
+def test_a_building_at_upstreams_one_cell_takes_its_arts_size() -> None:
+    """Upstream's `^Building` gives every building one cell, so the resolved rules hold it, spaced or not."""
+    rules = "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n"
+    building = _node(Footprint=_node(" x "), Dimensions=_node("1, 1"))
+    tree, summary = _footprints(rules, _ART, {"tplant": _node(Building=building)})
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+    assert (summary.footprints, summary.values, summary.changed) == (1, 2, 2)
+
+
+def test_a_one_cell_building_whose_art_is_one_cell_is_left_alone() -> None:
+    """Most of upstream's buildings are one cell in the art too, and have nothing to change or report."""
+    rules = "[BuildingTypes]\n1=TPOST\n"
+    building = _node(Footprint=_node("x"), Dimensions=_node("1,1"))
+    tree, summary = _footprints(rules, "[TPOST]\nFoundation=1x1\n", {"tpost": _node(Building=building)})
+    assert tree == {}
+    assert (summary.footprints, summary.values) == (0, 0)
+    assert summary.kept == []
+
+
+def test_a_building_without_an_image_takes_the_art_of_its_own_name() -> None:
+    """The game looks a building's art up by its own name when its rules name no Image, or have no section."""
+    rules = "[BuildingTypes]\n1=TDOCK\n2=TYARD\n[TYARD]\nStrength=5\n"
+    art = "[TDOCK]\nFoundation=2x1\n[TYARD]\nFoundation=1x3\n"
+    tree, _ = _footprints(rules, art, {"tdock": _node(Building=_node()), "tyard": _node(Building=_node())})
+    assert tree == {
+        "tdock": {"Building": {"Footprint": "xx", "Dimensions": "2,1"}},
+        "tyard": {"Building": {"Footprint": "x x x", "Dimensions": "1,3"}},
+    }
+
+
+def test_a_building_whose_rules_give_a_size_keeps_it() -> None:
+    """Upstream's buildings carry their own sizes, which the importer must not override or look up."""
+    actors = {
+        "tgrow": _node(Building=_node(Footprint=_node("xxx xxx"))),
+        "tsilo": _node(Building=_node(Dimensions=_node("2,1"))),
+        "tpad": _node(Building=_node(Footprint=_node("="), Dimensions=_node("1,1"))),
+    }
+    tree, summary = _footprints("[BuildingTypes]\n1=TGROW\n2=TSILO\n3=TPAD\n", "", actors)
+    assert tree == {}
+    assert summary.kept == []
+
+
+def _rectangle(top_left: str, bottom_right: str) -> Any:
+    """A hit shape's rectangle, turned as upstream's shape templates turn theirs."""
+    return _node(
+        "Rectangle", LocalYaw=_node("-128"), TopLeft=_node(top_left), BottomRight=_node(bottom_right)
+    )
+
+
+def test_a_sized_buildings_one_cell_rectangle_grows_to_its_size() -> None:
+    """Upstream's `^Building` gives every building a one-cell rectangle, too small for a bigger building."""
+    shape = _node(UseTargetableCellsOffsets=_node("true"), Type=_rectangle("-512, -512", "512, 512"))
+    tree, summary = _footprints(
+        "[BuildingTypes]\n1=TSHAPE\n",
+        "[TSHAPE]\nFoundation=3x2\n",
+        {"tshape": _node(Building=_node(), HitShape=shape)},
+    )
+    rectangle = ("Rectangle", {"LocalYaw": "-128", "TopLeft": "-1536, -1024", "BottomRight": "1536, 1024"})
+    assert tree == {
+        "tshape": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}, "HitShape": {"Type": rectangle}}
+    }
+    assert (summary.values, summary.changed) == (6, 4)
+    assert summary.kept == []
+
+
+def test_a_sized_buildings_shape_without_a_type_becomes_its_rectangle() -> None:
+    """The engine loads a shape without a type, or with an empty one, as a circle rather than the building."""
+    actors = {
+        "tbare": _node(Building=_node(), HitShape=_node(UseTargetableCellsOffsets=_node("true"))),
+        "tempty": _node(Building=_node(), HitShape=_node(Type=_node(""))),
+    }
+    tree, summary = _footprints(
+        "[BuildingTypes]\n1=TBARE\n2=TEMPTY\n", "[TBARE]\nFoundation=1x3\n[TEMPTY]\nFoundation=1x3\n", actors
+    )
+    rectangle = ("Rectangle", {"LocalYaw": "-128", "TopLeft": "-512, -1536", "BottomRight": "512, 1536"})
+    sized = {"Building": {"Footprint": "x x x", "Dimensions": "1,3"}, "HitShape": {"Type": rectangle}}
+    assert tree == {"tbare": sized, "tempty": sized}
+    assert (summary.values, summary.changed) == (12, 12)
+
+
+def test_a_sized_buildings_named_shapes_keep_theirs() -> None:
+    """Upstream gives no building a named shape, so one is its rules' own; only HitShape takes the size."""
+    actors = {
+        "tshape": _node(
+            Building=_node(),
+            HitShape=_node(Type=_rectangle("-512, -512", "512, 512")),
+            **{
+                "HitShape@turret": _node(Type=_rectangle("-512, -512", "512, 512")),
+                "HitShape@wing": _node(UseTargetableCellsOffsets=_node("true")),
+            },
+        )
+    }
+    tree, _ = _footprints("[BuildingTypes]\n1=TSHAPE\n", "[TSHAPE]\nFoundation=2x2\n", actors)
+    assert sorted(tree["tshape"]) == ["Building", "HitShape"]
+
+
+def test_a_sized_buildings_shape_of_another_kind_is_reported_and_kept() -> None:
+    """A rectangle is the only shape a size gives corners to, so a circle the rules chose keeps its own."""
+    actors = {"tdome": _node(Building=_node(), HitShape=_node(Type=_node("Circle", Radius=_node("724"))))}
+    tree, summary = _footprints("[BuildingTypes]\n1=TDOME\n", "[TDOME]\nFoundation=2x2\n", actors)
+    assert tree == {"tdome": {"Building": {"Footprint": "xx xx", "Dimensions": "2,2"}}}
+    assert (summary.footprints, summary.values) == (1, 2)
+    assert summary.kept == ["tdome HitShape: a Circle, so it stays hand-written"]
+
+
+def test_a_building_with_its_own_size_keeps_its_shape() -> None:
+    """A building whose rules give its size keeps everything as it stands, its one-cell rectangle included."""
+    shape = _node(Type=_rectangle("-512, -512", "512, 512"))
+    actors = {"tshape": _node(Building=_node(Footprint=_node("xxx xxx")), HitShape=shape)}
+    tree, summary = _footprints("[BuildingTypes]\n1=TSHAPE\n", "[TSHAPE]\nFoundation=3x2\n", actors)
+    assert tree == {}
+    assert (summary.values, summary.changed) == (0, 0)
+    assert summary.kept == []
+
+
+def test_a_building_type_whose_actor_isnt_a_building_is_left_alone() -> None:
+    """A merged override adds the traits it names, so sizing an actor without Building would make it one."""
+    rules = "[BuildingTypes]\n1=TLAMP\n"
+    tree, summary = _footprints(rules, "[TLAMP]\nFoundation=2x2\n", {"tlamp": _node(Health=_node())})
+    assert tree == {}
+    assert (summary.footprints, summary.values) == (0, 0)
+    assert summary.kept == []
+
+
+def test_only_buildings_are_sized() -> None:
+    """Only the building list is sized: a type another list names keeps what its rules give it."""
+    rules = "[InfantryTypes]\n1=TMAN\n[VehicleTypes]\n1=TBOAT\n[AircraftTypes]\n1=TJET\n"
+    art = "[TMAN]\nFoundation=1x1\n[TBOAT]\nFoundation=3x2\n[TJET]\nFoundation=2x2\n"
+    actors = {name: _node(Building=_node(), HitShape=_node()) for name in ("tman", "tboat", "tjet")}
+    tree, summary = _footprints(rules, art, actors)
+    assert tree == {}
+    assert summary.kept == []
+
+
+def test_a_size_the_art_cant_give_is_reported_and_kept() -> None:
+    """A missing art section, a missing Foundation and a custom one keep the rules' size, and say so."""
+    rules = "[BuildingTypes]\n1=TNOART\n2=TPLAIN\n3=TODD\n[TNOART]\nImage=TGONE\n[TPLAIN]\nImage=TPLAINART\n"
+    art = "[TPLAINART]\nPalette=x\n[TODD]\nFoundation=Custom\n"
+    actors = {name: _node(Building=_node()) for name in ("tnoart", "tplain", "todd")}
+    tree, summary = _footprints(rules, art, actors)
+    assert tree == {}
+    assert summary.kept == [
+        "[TNOART] art section TGONE: missing, so its size stays hand-written",
+        "[TPLAINART] Foundation: missing, so its size stays hand-written",
+        "[TODD] Foundation=Custom: a custom foundation can't be imported",
+    ]
+    assert summary.footprints == 0
+
+
+def test_each_building_is_sized_once_and_only_when_the_mod_has_it() -> None:
+    """A type listed twice is one building, and a building the mod lacks has nothing to size or report."""
+    rules = "[BuildingTypes]\n1=TDUP\n2=tdup\n3=TGHOST\n[TDUP]\nImage=TPLANTART\n"
+    tree, summary = _footprints(rules, _ART, {"tdup": _node(Building=_node())})
+    assert tree == {"tdup": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+    assert (summary.footprints, summary.values) == (1, 2)
+    assert summary.kept == []
+
+
 # The support power and cost bonus tables of the mapping
 
 
@@ -990,7 +1180,7 @@ def test_the_new_tables_are_parsed_as_strictly_as_the_old_ones(toml: str, messag
         r.load_mapping(toml)
 
 
-# What the command line reports of powers and discounts
+# What the command line reports of powers, discounts and sizes
 
 
 def test_main_reports_powers_and_discounts(
@@ -1007,11 +1197,48 @@ def test_main_reports_powers_and_discounts(
     weapons_out = tmp_path / "out" / "weapons.yaml"
     code = r.main(
         [
-            "--rules", str(rules), "--index", str(index), "--mapping", str(mapping),
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--index", str(index),
+            "--mapping", str(mapping),
             "--rules-output", str(rules_out), "--weapons-output", str(weapons_out),
         ]
     )  # fmt: skip
     assert code == 0
     out = capsys.readouterr().out.splitlines()
     assert rules_out.exists() and weapons_out.exists()
-    assert out[1] == "3 buildings' power times and 1 actors' discounts"
+    assert out[1] == "3 buildings' power times, 1 actors' discounts and 0 buildings' sizes"
+
+
+def test_main_reports_the_buildings_it_sized(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The command line counts the buildings it sized, on the line with the other tables."""
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(b"[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n")
+    index = tmp_path / "index.json"
+    index.write_text(_index(actors={"tplant": _node(Building=_node())}), encoding="utf-8")
+    rules_out = tmp_path / "out" / "rules.yaml"
+    code = r.main(
+        [
+            "--rules", str(rules), "--art", str(_art_file(tmp_path, _ART)), "--index", str(index),
+            "--rules-output", str(rules_out), "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
+        ]
+    )  # fmt: skip
+    assert code == 0
+    written = rules_out.read_text(encoding="utf-8")
+    assert "\ntplant:\n\tBuilding:\n\t\tFootprint: xxx xxx\n\t\tDimensions: 3,2\n" in written
+    assert capsys.readouterr().out.splitlines()[1].endswith(" and 1 buildings' sizes")
+
+
+def test_main_reports_a_missing_art_file(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The art rules are read as the rules are, so a missing file is an error that names it."""
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(RULES.encode("cp1252"))
+    code = r.main(
+        [
+            "--rules", str(rules), "--art", str(tmp_path / "none-art.ini"),
+            "--index", str(tmp_path / "none.json"),
+            "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
+        ]
+    )  # fmt: skip
+    assert code == 1
+    assert "none-art.ini" in capsys.readouterr().err
