@@ -1,6 +1,6 @@
-# The spy plane power's plane, modelled on upstream's paratrooper plane: no cargo, no husk. It sees what it
-# flies over, as the original's does. Its name, health, armor, speed and sight are upstream placeholders until
-# the rules import replaces them with the original's.
+# The spy plane power's plane, modelled on upstream's paratrooper plane: no cargo, no husk. Like the original's, it
+# sees nothing on its way; the power's camera shows the target. Its name, health, armor and speed are upstream
+# placeholders until the rules import replaces them with the original's.
 spyp:
 	Inherits: ^NeutralAircraft
 	-Selectable:
@@ -18,14 +18,14 @@ spyp:
 		HP: 400
 	Armor:
 		Type: Light
-	RevealsShroud:
-		Range: 10c0
-		Type: CenterPosition
 	RenderSprites:
 	WithVoxelBody:
 	HitShape:
-	# The airstrike power flies its plane through this trait; the plane has no weapon.
+	# The airstrike power flies its plane through this trait; the plane has no weapon. A plane without one passes its
+	# target, the moment the power puts its camera up, when the target leaves the narrow arc ahead of it, as with the
+	# RA mod's spy plane: the default arc takes in every direction, so the plane would never pass the target.
 	AttackBomber:
+		FacingTolerance: 8
 
 # What the spy plane power leaves over the target: upstream's camera, until M5 reads the original's range.
 camera.spyplane:

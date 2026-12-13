@@ -14,7 +14,8 @@
      TEST <map> started
      TEST <map> <case>: PASS (<detail>)        or FAIL (<detail>)
      TEST <map> done                           once every case has a verdict
-   A case that trains a unit does it through TestMap.Train.
+   A case that trains a unit does it through TestMap.Train; one that uses a support power waits for
+   its charge through TestMap.WhenPowerReady.
 ]]
 
 TestMap = { }
@@ -106,4 +107,28 @@ TestMap.Train = function(player, type, case, onTrained)
 	if not started then
 		TestMap.Report(case, false, "the queue was busy before " .. type .. " was tried")
 	end
+end
+
+-- A test map's rules shorten the charge of the power it tests to seconds; a case whose power never
+-- charges, say for want of power, fails after this.
+TestMap.ChargeTimeout = DateTime.Minutes(1)
+
+-- Calls onReady once the player's support power with this order name is charged, so the case uses it
+-- as a player does, through its charge. It checks once a second rather than setting a timeout timer,
+-- which would still fire, and fail the case, if the case ran on past it.
+TestMap.WhenPowerReady = function(player, orderName, case, onReady)
+	local waited = 0
+
+	local function Check()
+		if player.IsSupportPowerReady(orderName) then
+			onReady()
+		elseif waited >= TestMap.ChargeTimeout then
+			TestMap.Report(case, false, "the " .. orderName .. " power never charged")
+		else
+			waited = waited + DateTime.Seconds(1)
+			Trigger.AfterDelay(DateTime.Seconds(1), Check)
+		end
+	end
+
+	Check()
 end

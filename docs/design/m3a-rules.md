@@ -190,7 +190,8 @@ where the importer already reads the art rules.
   attacks (D-037). Its flight speed is the Night Hawk's until M5 calibrates
   `JumpjetSpeed`, as upstream sets its rocketeer's by hand.
 - **Spy plane.** `naradr` gets an `AirstrikePower` that flies `spyp` over the target with a
-  camera, as the RA mod's spy plane does.
+  camera, as the RA mod's spy plane does; the plane itself sees nothing, as the
+  original's doesn't.
 
 ## Tests
 

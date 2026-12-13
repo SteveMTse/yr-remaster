@@ -1,0 +1,45 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Spy plane
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: russia
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Enemies: Enemy
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: america
+		Color: FE1100
+		Enemies: Tester
+
+Actors:
+
+Rules: yr|rules/test-map.yaml, rules.yaml

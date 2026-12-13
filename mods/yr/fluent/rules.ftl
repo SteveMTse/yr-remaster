@@ -42,5 +42,5 @@ actor-schp =
 ## The radar tower's message is upstream's, which a message here would replace whole.
 actor-naradr-spyplane =
     .description =
-    Sends a spy plane over the target, revealing the
-    land it flies over and the area around the target.
+    Sends a spy plane over the target to reveal
+    the area around it for a moment.
