@@ -198,7 +198,7 @@ class Server:
         except TimeoutError as e:
             raise ReplyCut(f"LM Studio at {self.url} stopped answering {path}.", stalled=True) from e
         except (OSError, http.client.HTTPException) as e:
-            raise self._unreachable(path, e) from e
+            raise ReplyCut(f"The reply from {self.url} broke on {path} ({e}).", stalled=False) from e
         finally:
             response.close()
             conn.close()
