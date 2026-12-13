@@ -24,8 +24,8 @@ LONG_LINE = "x" * 250
 @pytest.mark.parametrize(
     ("notes", "notes_cap", "notes_section", "words"),
     [
-        ("  Notes  \n", 1000, "# EARLIER NOTES\nNotes\n", 600),
-        (" \n", 1000, "# EARLIER NOTES\n(none)\n", 600),
+        ("  Notes  \n", 1000, "# EARLIER NOTES\nNotes\n", 450),
+        (" \n", 1000, "# EARLIER NOTES\n(none)\n", 450),
         ("Notes", 50, "# EARLIER NOTES\nNotes\n", 100),
     ],
 )
