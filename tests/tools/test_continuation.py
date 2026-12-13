@@ -8,14 +8,10 @@ task also checks there were none.
 from __future__ import annotations
 
 import itertools
-import json
 import pathlib
 import re
 import sys
-import time
-from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Any
 
 import pytest
 
@@ -27,14 +23,22 @@ import compaction
 import continuation
 import formats
 import host
-import lmstudio
 import runstate
 from fake_lmstudio import LOOP_PARAGRAPH, FakeLMStudio, Fault, Model, free_port
+from runner_support import (
+    SHORT,
+    USER,
+    Killed,
+    check_clean,
+    events,
+    kill_after,
+    make_runner,
+    numbered_code,
+    small_window,
+)
 
-SYSTEM = "You write code for a game. Explain briefly, then give the code in one fenced block."
-USER = "# TASK\nWork out when the train arrives, step by step, and print the time.\n"
-FAST = continuation.Limits(first_token_timeout=5, idle_timeout=1.0)
-SHORT = continuation.Limits(first_token_timeout=5, idle_timeout=1.0, max_segment=100)
+pytestmark = pytest.mark.usefixtures("this_mac")
+
 LLAMA = {
     "engine": "llama.cpp",
     "architecture": "qwen4exp",
@@ -55,92 +59,8 @@ class Circling(Model):
         )
 
 
-class Killed(BaseException):
-    """Stands in for the process being killed: nothing in the runner catches it."""
-
-
-@pytest.fixture(autouse=True)
-def this_mac(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep every test away from the real lms command and sysctl."""
-    monkeypatch.setattr(host, "models_on_this_mac", set)
-    monkeypatch.setattr(host, "memory_pressure", lambda: 1)
-
-    def no_reload(*args: object) -> host.Outcome:
-        raise AssertionError(f"reload_model called with {args}")
-
-    monkeypatch.setattr(host, "reload_model", no_reload)
-
-
-@pytest.fixture
-def fake() -> Iterator[FakeLMStudio]:
-    server = FakeLMStudio()
-    server.start()
-    yield server
-    server.stop()
-
-
-def make_runner(
-    fake: FakeLMStudio,
-    tmp_path: pathlib.Path,
-    limits: continuation.Limits = FAST,
-    *,
-    url: str | None = None,
-    model: str = "coder",
-    user: str = USER,
-    effort: str = "max",
-    expect_regex: tuple[re.Pattern[str], ...] = (),
-    expect_code_blocks: int = 0,
-    fresh: bool = False,
-    sleep: Callable[[float], None] | None = None,
-    clock: Callable[[], float] = time.monotonic,
-) -> continuation.Runner:
-    task = continuation.Task(
-        system=SYSTEM,
-        user=user,
-        task=user,
-        model=model,
-        effort=effort,
-        expect_regex=expect_regex,
-        expect_code_blocks=expect_code_blocks,
-    )
-    return continuation.Runner(
-        lmstudio.Server(url or fake.url),
-        task,
-        limits,
-        task_id="t",
-        state_path=tmp_path / "state.json",
-        events=runstate.EventLog(tmp_path / "events.jsonl", "t"),
-        fresh=fresh,
-        sleep=sleep or (lambda _seconds: None),
-        clock=clock,
-    )
-
-
-def events(tmp_path: pathlib.Path, name: str | None = None) -> list[dict[str, Any]]:
-    path = tmp_path / "events.jsonl"
-    if not path.exists():
-        return []
-    rows = [json.loads(line) for line in path.read_text().splitlines()]
-    return [row for row in rows if name in (None, row["event"])]
-
-
 def step_numbers(text: str) -> list[int]:
     return [int(n) for n in re.findall(r"Step (\d+):", text)]
-
-
-def check_clean(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
-    assert fake.violations == []
-    assert events(tmp_path, "prompt-undercounted") == []
-
-
-def numbered_code(lines: int) -> str:
-    """A code answer of `lines` distinct lines of about 45 characters."""
-    body = "".join(f"stops.append({n})  # stop number {n} of the line\n" for n in range(lines))
-    return f"```python\n{body}```\n"
-
-
-def small_window(tokens: int) -> continuation.Limits:
-    return continuation.Limits(first_token_timeout=5, idle_timeout=1.0, context_limit=tokens)
 
 
 # ---------------------------------------------------------------------- one request
@@ -850,20 +770,6 @@ def test_a_server_without_v1_models_runs_chat_only(fake: FakeLMStudio, tmp_path:
 
 
 # ---------------------------------------------------------------------- checkpoints
-
-
-def kill_after(calls: int) -> Callable[[], float]:
-    """A clock moving 11 s a call, so every streamed event is checkpointed; it kills the run at `calls`."""
-    count = 0
-
-    def clock() -> float:
-        nonlocal count
-        count += 1
-        if count >= calls:
-            raise Killed
-        return count * 11.0
-
-    return clock
 
 
 def test_a_killed_run_resumes_from_its_checkpoint(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
