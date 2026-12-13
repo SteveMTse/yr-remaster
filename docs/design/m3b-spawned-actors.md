@@ -142,7 +142,8 @@ owner. Its flight keeps the launcher, only to fire its warheads as it.
 Boris gets two armaments: his rifle, and a designator whose weapon is a `LaserZap` in his
 player's colour that does no damage and may target only buildings. `AirstrikeOnAttack`, a
 trait of ours, listens to the designator's `Attacking`: when its recharge is over, it
-sends the team and starts the recharge again. Team size, plane type and recharge come from
+sends the team and starts the recharge again, that of every one of the unit's air strikes.
+A unit has one per rank, and a promotion during the recharge must not bring a team early. Team size, plane type and recharge come from
 the original's rules through the importer, with elite values where the original has
 them.
 
@@ -156,14 +157,17 @@ to hide.
 
 ### The planes attack until empty, then leave
 
-Each plane gets `FlyAttack` with the attack-move source, then `FlyOffMap` to the point
-where it entered, which flies it there and on past the map's edge, then `RemoveSelf`.
+Each plane gets `FlyAttack` with the attack-move source, as a forced attack, then
+`FlyOffMap` to the point where it entered, which flies it there and on past the map's edge, then `RemoveSelf`.
 Without that target, `FlyOffMap` flies the plane straight on from wherever its attack
 left it facing, which could take it across the whole map. The engine ends a `FlyAttack`
 on empty ammunition only for an aircraft that can rearm, so the plane has an `AmmoPool`
 and a `Rearmable` that names no building. With the attack-move source, its empty
 `FlyAttack` ends instead of looking for a base. Without the `Rearmable`, a strafing plane
-would circle its target forever. The planes refuse orders and can't be selected.
+would circle its target forever. The attack is forced because the designator fired only
+at what its owner may attack, a forced shot included: a plane held to its own rules could
+never fire at a building that isn't an enemy's, and would circle that forever too. The
+planes refuse orders and can't be selected.
 
 ## Edge cases
 
@@ -179,9 +183,10 @@ would circle its target forever. The planes refuse orders and can't be selected.
 | Target behind the launcher | the V3 turns to face it first; the dreadnought launches without turning | test map |
 | Elite launcher | its missiles fire the elite weapon | test map |
 | Boris killed or mind-controlled after calling | the team keeps its owner and finishes | test map |
-| Boris designating again before the recharge | no second team | test map |
+| Boris designating again before the recharge | no second team, even once he is promoted | test map |
+| Boris forced to mark a building that isn't an enemy's | the team strikes it and leaves | test map |
 | Plane shot down | the rest of the team goes on | test map |
-| Target building destroyed mid-strike | the planes leave with what ammunition they have | test map |
+| Target building destroyed before the strike | the planes leave with the missiles they have | test map |
 
 ## Importer
 

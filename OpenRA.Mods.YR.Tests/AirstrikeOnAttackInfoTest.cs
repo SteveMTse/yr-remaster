@@ -31,9 +31,10 @@ namespace OpenRA.Mods.YR.Tests
 			return FieldLoader.Load<T>(new MiniYaml("", nodes));
 		}
 
-		// Checks a unit named "boris" that calls the plane "plane", whose traits are given: by default an ammunition
-		// pool and a Rearmable that names no building.
-		static void Check((string Key, string Value)[] fields, TraitInfo[] planeTraits = null)
+		// Checks a unit named "boris" that has an armament named armamentName and calls the plane "plane", whose traits
+		// are given: by default an ammunition pool and a Rearmable that names no building.
+		static void Check((string Key, string Value)[] fields, TraitInfo[] planeTraits = null,
+			string armamentName = "secondary")
 		{
 			planeTraits ??= new TraitInfo[] { Load<AmmoPoolInfo>(), Load<RearmableInfo>(("RearmActors", "")) };
 			var rules = new Ruleset(
@@ -42,7 +43,8 @@ namespace OpenRA.Mods.YR.Tests
 				null, null, null, null, null);
 
 			var info = Load<AirstrikeOnAttackInfo>(fields);
-			info.RulesetLoaded(rules, new ActorInfo("boris", info));
+			info.RulesetLoaded(rules, new ActorInfo("boris", info,
+				Load<ArmamentInfo>(("Name", armamentName), ("Weapon", "Flare"))));
 		}
 
 		static void AssertRefused(TestDelegate check, string named)
@@ -77,6 +79,12 @@ namespace OpenRA.Mods.YR.Tests
 		public void AValueOutOfRangeIsRefusedByName(string key, string value)
 		{
 			AssertRefused(() => Check(new[] { ("UnitType", "plane"), (key, value) }), key);
+		}
+
+		[Test]
+		public void ANameThatIsNoArmamentIsRefused()
+		{
+			AssertRefused(() => Check(new[] { ("UnitType", "plane"), ("ArmamentNames", "primary") }), "primary");
 		}
 
 		[Test]
