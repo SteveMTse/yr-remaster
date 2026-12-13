@@ -11,8 +11,8 @@ GPU, next to the game process's own memory and CPU use.
 
 ``--editor MAP`` measures the map editor instead of a replay, opening ``MAP`` with each renderer; the engine
 writes its CSV files when the editor's world is disposed, which is when the game quits. The editor never ends
-by itself, so the map has to end the session: ``render-parity`` carries our ``CaptureFrames`` trait and quits
-after its last capture, while any other map runs until ``--timeout``.
+by itself, so the map has to end the session: ``render-parity`` quits after a minute through our
+``CaptureFrames`` trait, and any other map runs until ``--timeout``.
 
 Everything is written under ``build/bench/<UTC stamp>/``::
 
@@ -119,7 +119,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         default=None,
         help=(
             "open MAP in the map editor with each renderer instead of playing a replay; the map has to end"
-            " the session itself, and render-parity is the one that does"
+            " the session itself, as render-parity does after a minute"
         ),
     )
     parser.add_argument(
