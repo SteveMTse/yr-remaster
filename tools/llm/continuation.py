@@ -864,7 +864,7 @@ class Runner:
 
     def _recover(self, error: DelegationError) -> None:
         st, limits = self.state, self._limits
-        failure = _failure_kind(error)
+        failure = failure_kind(error)
         # One model outage is one recovery, however many polls it takes: --max-wait bounds those.
         if failure not in _MODEL_OUTAGES or st.model_waited == 0:
             st.recoveries += 1
@@ -1090,7 +1090,7 @@ class Runner:
                     "POST", "/v1/completions", payload, self._limits.first_token_timeout
                 )
             except HttpStatusError as error:
-                if _failure_kind(error) != "refused":
+                if failure_kind(error) != "refused":
                     raise
                 reply = {}
             raw_count = _int((reply.get("usage") or {}).get("prompt_tokens"))
@@ -1256,7 +1256,7 @@ def _to_resume(saved: RunState | None, digest: str) -> RunState | None:
     return saved if saved.phase not in ("done", "failed") else None
 
 
-def _failure_kind(error: DelegationError) -> str:
+def failure_kind(error: DelegationError) -> str:
     """How to recover from `error`.
 
     One of overflow, not-loaded, gateway, compute, refused, stalled, cut and unreachable.
