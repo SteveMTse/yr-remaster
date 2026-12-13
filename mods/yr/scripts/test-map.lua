@@ -7,6 +7,9 @@
 
    The map calls TestMap.Start once from WorldLoaded, with its name and the names of its cases;
    every case reports one verdict, and the first verdict for a case is the one that counts.
+   A case that fails ends the run at once, since the later cases never get to report: every case
+   without a verdict then fails as not run, and the done line follows, so the runner does not wait
+   out its whole timeout for a run that is already over.
    The lines it prints are what the test runner reads from lua.log:
      TEST <map> started
      TEST <map> <case>: PASS (<detail>)        or FAIL (<detail>)
@@ -24,19 +27,37 @@ TestMap.Start = function(name, cases)
 	print("TEST " .. name .. " started")
 end
 
--- A case reports once: its first verdict is the one that counts. The last verdict prints done.
-TestMap.Report = function(case, passed, detail)
-	if TestMap.HasResult(case) then
-		return
-	end
-
-	TestMap.Results[case] = passed
+-- Prints one verdict line, so the format lives in one place for both paths that report a case.
+local function PrintVerdict(case, passed, detail)
 	local verdict = "FAIL"
 	if passed then
 		verdict = "PASS"
 	end
 
 	print("TEST " .. TestMap.Name .. " " .. case .. ": " .. verdict .. " (" .. detail .. ")")
+end
+
+-- A case reports once: its first verdict is the one that counts. A failed case ends the run.
+TestMap.Report = function(case, passed, detail)
+	if TestMap.HasResult(case) then
+		return
+	end
+
+	TestMap.Results[case] = passed
+	PrintVerdict(case, passed, detail)
+
+	-- The run is over: the cases that never got to report fail as not run, then the run prints done.
+	if not passed then
+		for _, name in ipairs(TestMap.Cases) do
+			if not TestMap.HasResult(name) then
+				TestMap.Results[name] = false
+				PrintVerdict(name, false, "not run: " .. case .. " failed first")
+			end
+		end
+
+		print("TEST " .. TestMap.Name .. " done")
+		return
+	end
 
 	for _, name in ipairs(TestMap.Cases) do
 		if not TestMap.HasResult(name) then

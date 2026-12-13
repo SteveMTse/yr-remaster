@@ -14,8 +14,8 @@
      soviet-engineer    the mirror of allied-engineer;
      captured-barracks  that captured Allied barracks gives the Soviet player the Guardian GI.
    Each player's cases run one after another, since its infantry queue holds one item at a time; the
-   two players' run side by side. A failed case stops its player's later cases, and the runner
-   reports a case left without a verdict as failed. The map is revealed and the camera looks at
+   two players' run side by side. A failed case ends the run, and every case without a verdict then
+   fails as not run. The map is revealed and the camera looks at
    Tester's barracks, so a run can also be watched.
 ]]
 

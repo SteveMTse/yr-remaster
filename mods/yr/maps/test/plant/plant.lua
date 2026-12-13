@@ -14,9 +14,9 @@
      low-power   with the plant but no power plant left: the tank costs the full price again.
    No price or time is written here: each price is what the tank took from Tester's cash, as the game's
    own files set it, and each time is measured. The cases run one after another, since the war factory
-   trains one tank at a time. A failed case stops the later ones, and the runner reports a case left
-   without a verdict as failed; so low-power, which a plant that never discounts would pass, runs only
-   after discount passed. The camera looks at the war factory, so a run can also be watched.
+   trains one tank at a time. A failed case ends the run and the later ones fail as not run, so
+   low-power, which a plant that never discounts would pass, passes only after discount passed. The
+   camera looks at the war factory, so a run can also be watched.
 ]]
 
 Tester = Player.GetPlayer("Tester")
