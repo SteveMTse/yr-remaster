@@ -117,8 +117,9 @@ the children to whoever captures or kills the launcher. It adds:
   second figure for the rest and tilt times the missile already has.
 
 The spawner armament's weapon carries the missile's warheads and has no projectile, so
-the armament fires nothing itself: the engine's `Armament` skips a weapon without one but
-still notifies `Attacking`. Its range and reload time are the launch cycle's. The
+the armament fires nothing itself: the engine's `Armament` skips a weapon without one,
+its report included, but still notifies `Attacking`, so the spawner sounds the report as
+each missile leaves. Its range and reload time are the launch cycle's. The
 original gives the rockets their own elite damage and warhead, so a launcher switches to
 an elite armament on its rank, as other units do, and each missile fires the weapon that
 launched it, with the launcher's firepower modifiers at that moment. `Attacking` runs

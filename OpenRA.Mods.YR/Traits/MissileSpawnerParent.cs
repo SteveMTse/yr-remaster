@@ -21,9 +21,9 @@ namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("Launches the actors it spawns as missiles. Each shot of its spawner armament launches one missile aboard, which",
 		"flies to where the shot was aimed and fires the shot's weapon there, with the launcher's firepower at the launch.",
-		"The spawner armament's weapon has no projectile, so it fires nothing itself. A launched missile leaves the launcher",
-		"for good. Each place aboard is rebuilt RespawnTicks after it empties, on its own timer. Its missiles need the",
-		"BallisticMissile and BaseSpawnerChild traits.")]
+		"The spawner armament's weapon has no projectile, so it fires nothing itself; its report sounds as each missile",
+		"leaves. A launched missile leaves the launcher for good. Each place aboard is rebuilt RespawnTicks after it",
+		"empties, on its own timer. Its missiles need the BallisticMissile and BaseSpawnerChild traits.")]
 	public class MissileSpawnerParentInfo : BaseSpawnerParentInfo, Requires<BodyOrientationInfo>
 	{
 		[Desc("Where each missile starts its flight, relative to the launcher's body. The first missile starts from the",
@@ -59,21 +59,7 @@ namespace OpenRA.Mods.YR.Traits
 			}
 
 			// A misspelt name would leave the launcher loading missiles that it never launches.
-			foreach (var name in ArmamentNames)
-			{
-				var found = false;
-				foreach (var armament in ai.TraitInfos<ArmamentInfo>())
-				{
-					if (armament.Name == name)
-					{
-						found = true;
-						break;
-					}
-				}
-
-				if (!found)
-					throw new YamlException($"{ai.Name} has no armament {name}, which {nameof(ArmamentNames)} names.");
-			}
+			ArmamentNamesCheck.Require(ai, ArmamentNames, nameof(ArmamentNames));
 
 			foreach (var name in Actors)
 			{
@@ -88,7 +74,7 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new MissileSpawnerParent(init, this); }
 	}
 
-	public class MissileSpawnerParent : BaseSpawnerParent, INotifyAttack, ITick
+	public class MissileSpawnerParent : BaseSpawnerParent, INotifyAttack, ITick, ISync
 	{
 		readonly MissileSpawnerParentInfo info;
 
@@ -104,6 +90,21 @@ namespace OpenRA.Mods.YR.Traits
 		IFirepowerModifier[] firepowerModifiers;
 		int[] reloadModifierValues;
 		int loadedToken = Actor.InvalidConditionToken;
+
+		// The timers decide when missiles are rebuilt and when the launcher may move again, so a game that went out of
+		// step shows here first.
+		[Sync]
+		public int TimersHash
+		{
+			get
+			{
+				var hash = 0;
+				for (var i = 0; i < rebuildTicks.Length; i++)
+					hash = (hash * 31 + rebuildTicks[i]) * 31 + launchingTicks[i];
+
+				return hash;
+			}
+		}
 
 		public MissileSpawnerParent(ActorInitializer init, MissileSpawnerParentInfo info)
 			: base(init, info)
@@ -154,6 +155,11 @@ namespace OpenRA.Mods.YR.Traits
 			entry.SpawnerChild = null;
 			SetLoaded(self, FirstLoaded() >= 0);
 			StartLaunching(self, index, missile);
+
+			// The engine's armament sounds a weapon's report only as it fires the weapon's projectile, and this weapon
+			// has none: the launch is the shot.
+			if (a.Weapon.Report != null && a.Weapon.Report.Length > 0)
+				Game.Sound.Play(SoundType.World, a.Weapon.Report, self.World, self.CenterPosition);
 
 			var offset = info.LaunchOffsets[index % info.LaunchOffsets.Length];
 			var position = self.CenterPosition + body.LocalToWorld(offset.Rotate(body.QuantizeOrientation(self.Orientation)));

@@ -79,6 +79,15 @@ namespace OpenRA.Mods.YR.Tests
 			AssertRefused(() => Check(new[] { ("Actors", "") }), "Actors");
 		}
 
+		// Each launch takes its place's offset, counted round the list. The field loader refuses an empty list before
+		// the rules check sees it, so every launch has a place.
+		[Test]
+		public void NoLaunchOffsetsAreRefused()
+		{
+			var error = Assert.Throws<YamlException>(() => Load<MissileSpawnerParentInfo>(("LaunchOffsets", "")));
+			Assert.That(error.Message, Does.Contain("LaunchOffsets"));
+		}
+
 		[Test]
 		public void AnUnknownMissileIsRefused()
 		{
