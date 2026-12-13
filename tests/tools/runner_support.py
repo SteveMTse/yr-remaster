@@ -20,8 +20,11 @@ from fake_lmstudio import FakeLMStudio
 
 SYSTEM = "You write code for a game. Explain briefly, then give the code in one fenced block."
 USER = "# TASK\nWork out when the train arrives, step by step, and print the time.\n"
-FAST = continuation.Limits(first_token_timeout=5, idle_timeout=1.0)
-SHORT = continuation.Limits(first_token_timeout=5, idle_timeout=1.0, max_segment=100)
+# Long enough that a busy machine never trips it, short enough to end a test that hangs. Only the stall test
+# needs a shorter one, below its stall.
+IDLE_TIMEOUT = 30.0
+FAST = continuation.Limits(first_token_timeout=5, idle_timeout=IDLE_TIMEOUT)
+SHORT = continuation.Limits(first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, max_segment=100)
 
 
 class Killed(BaseException):
@@ -85,7 +88,7 @@ def numbered_code(lines: int) -> str:
 
 
 def small_window(tokens: int) -> continuation.Limits:
-    return continuation.Limits(first_token_timeout=5, idle_timeout=1.0, context_limit=tokens)
+    return continuation.Limits(first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, context_limit=tokens)
 
 
 def kill_after(calls: int) -> Callable[[], float]:

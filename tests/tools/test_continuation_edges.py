@@ -14,7 +14,7 @@ import continuation
 import lmstudio
 import runstate
 from fake_lmstudio import FakeLMStudio, Fault, Model
-from runner_support import SHORT, SYSTEM, USER, check_clean, events, make_runner, small_window
+from runner_support import IDLE_TIMEOUT, SHORT, SYSTEM, USER, check_clean, events, make_runner, small_window
 
 pytestmark = pytest.mark.usefixtures("this_mac")
 
@@ -86,7 +86,7 @@ def test_reaching_the_compaction_limit_moves_the_run_to_its_answer(
     """A model that never stops thinking must still be pushed to an answer once compactions run out."""
     fake.model = Model(steps=40)
     limits = continuation.Limits(
-        first_token_timeout=5, idle_timeout=1.0, context_limit=2048, max_compactions=1
+        first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, context_limit=2048, max_compactions=1
     )
 
     result = make_runner(fake, tmp_path, limits).run()
@@ -106,7 +106,7 @@ def test_a_chat_answer_cut_by_its_token_limit_is_asked_for_again(
         answer="Here it is.\n\n```python\n" + "".join(f"stops.append({i})\n" for i in range(24)) + "```\n"
     )
     fake.answers = [Model().answer]
-    limits = continuation.Limits(first_token_timeout=5, idle_timeout=1.0, max_segment=100, raw=False)
+    limits = continuation.Limits(first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, max_segment=100, raw=False)
 
     result = make_runner(fake, tmp_path, limits).run()
 
@@ -121,7 +121,7 @@ def test_a_chat_answer_cut_by_its_token_limit_is_asked_for_again(
 def test_recoveries_are_limited(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """A server that fails every request must end the run instead of retrying for ever."""
     fake.faults = {n: Fault("http500") for n in range(1, 40)}
-    limits = continuation.Limits(first_token_timeout=5, idle_timeout=1.0, max_recoveries=2)
+    limits = continuation.Limits(first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, max_recoveries=2)
 
     result = make_runner(fake, tmp_path, limits).run()
 
@@ -162,7 +162,9 @@ def test_a_server_that_stays_away_is_waited_for_and_then_the_run_ends(
     try:
         server.model = Model(steps=40)
         server.faults = {2: Fault("drop", after_chars=50)}
-        limits = continuation.Limits(first_token_timeout=5, idle_timeout=1.0, max_segment=100, max_wait=100)
+        limits = continuation.Limits(
+            first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, max_segment=100, max_wait=100
+        )
 
         result = make_runner(server, tmp_path, limits, url=url, sleep=wait).run()
 

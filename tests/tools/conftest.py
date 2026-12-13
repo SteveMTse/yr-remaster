@@ -29,10 +29,15 @@ def this_mac(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def fake() -> Iterator[FakeLMStudio]:
-    """A fake LM Studio serving on 127.0.0.1; a module's own `fake` fixture takes its place there."""
+    """A fake LM Studio serving on 127.0.0.1; a module's own `fake` fixture takes its place there.
+
+    After a test that passed, it checks the runner sent nothing a real server would mishandle, such as a
+    request past the window or to a model that isn't loaded, even where the test doesn't look.
+    """
     server = FakeLMStudio()
     server.start()
     try:
         yield server
     finally:
         server.stop()
+    assert server.violations == [], server.violations

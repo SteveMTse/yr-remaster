@@ -233,7 +233,6 @@ def test_event_log_write(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[s
     log = runstate.EventLog(path, "t1")
     log.write("segment", kind="chat", n=3)
 
-    # Check file content
     lines = path.read_text().splitlines()
     assert len(lines) == 1
     data = json.loads(lines[0])
@@ -243,7 +242,6 @@ def test_event_log_write(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[s
     assert data["n"] == 3
     assert "time" in data
 
-    # Check stderr
     captured = capsys.readouterr()
     assert captured.err.strip() == f"[delegate] {lines[0]}"
 

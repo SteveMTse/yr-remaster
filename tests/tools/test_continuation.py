@@ -7,6 +7,7 @@ task also checks there were none.
 
 from __future__ import annotations
 
+import dataclasses
 import itertools
 import pathlib
 import re
@@ -26,6 +27,7 @@ import host
 import runstate
 from fake_lmstudio import LOOP_PARAGRAPH, FakeLMStudio, Fault, Model, free_port
 from runner_support import (
+    IDLE_TIMEOUT,
     SHORT,
     USER,
     Killed,
@@ -517,7 +519,9 @@ def test_a_broken_stream_resumes_from_its_partial_text(
     """A dropped, stalled or failed stream keeps what it delivered and continues from there."""
     fake.faults = {2: Fault(kind, after_chars=150)}
     sleeps: list[float] = []
-    result = make_runner(fake, tmp_path, SHORT, sleep=sleeps.append).run()
+    # An idle timeout below the fake's stall, which the shared limits keep long.
+    limits = dataclasses.replace(SHORT, idle_timeout=1.0)
+    result = make_runner(fake, tmp_path, limits, sleep=sleeps.append).run()
     assert result.validated
     assert result.reasoning == fake.model.reasoning_from(1)
     assert result.recoveries == 1
@@ -725,6 +729,9 @@ def test_an_unreachable_server_is_retried_then_reported(fake: FakeLMStudio, tmp_
 
 def test_a_server_that_comes_back_is_used(tmp_path: pathlib.Path) -> None:
     """After a power cut the server returns on the same port; the run carries on."""
+    # Another process could take the port before start() binds it, but only within milliseconds. Holding it
+    # bound meanwhile doesn't work: macOS drops connections to a port nobody listens on, so they time out
+    # after seconds instead of being refused.
     port = free_port()
     fake = FakeLMStudio()
 
@@ -901,7 +908,9 @@ def test_a_run_that_lost_its_server_resumes_when_run_again(
 ) -> None:
     """An outage past --max-wait ends the run, but its reasoning is kept for when the task runs again."""
     fake.faults = {n: Fault("http502") for n in range(3, 60)}
-    limits = continuation.Limits(first_token_timeout=5, idle_timeout=1.0, max_segment=100, max_wait=60)
+    limits = continuation.Limits(
+        first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, max_segment=100, max_wait=60
+    )
     first = make_runner(fake, tmp_path, limits).run()
     assert first.failure == "unreachable"
     saved = runstate.load_state(tmp_path / "state.json")
