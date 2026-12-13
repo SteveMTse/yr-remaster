@@ -96,7 +96,7 @@ def test_game_sample_skips_lines_it_cannot_read() -> None:
 
 def test_summarise_samples() -> None:
     """The report's means and peaks come from every reading, and the growth from the readings' times."""
-    samples = [rb.Sample(500.0, 30.0, seconds=60.0), rb.Sample(600.0, 40.0, seconds=70.0)]
+    samples = [rb.Sample(500.0, 30.0, seconds=60.0), rb.Sample(600.0, 40.0, seconds=180.0)]
     summary = rb.summarise_samples(samples)
     assert summary == rb.ProcessSummary(
         samples=2,
@@ -104,7 +104,7 @@ def test_summarise_samples() -> None:
         rss_max_mb=600.0,
         cpu_mean=35.0,
         cpu_max=40.0,
-        rss_growth_mb_per_minute=600.0,
+        rss_growth_mb_per_minute=50.0,
     )
 
 
@@ -281,21 +281,21 @@ def test_summarise_a_steady_climb() -> None:
     """A run whose memory creeps up must report that climb as a rate, not hide it in the mean."""
     samples = [
         rb.Sample(500.0, 30.0, seconds=60.0),
-        rb.Sample(510.0, 30.0, seconds=70.0),
-        rb.Sample(520.0, 30.0, seconds=80.0),
-        rb.Sample(530.0, 30.0, seconds=90.0),
+        rb.Sample(510.0, 30.0, seconds=100.0),
+        rb.Sample(520.0, 30.0, seconds=140.0),
+        rb.Sample(530.0, 30.0, seconds=180.0),
     ]
     summary = rb.summarise_samples(samples)
     assert summary is not None
-    assert summary.rss_growth_mb_per_minute == pytest.approx(60.0)
+    assert summary.rss_growth_mb_per_minute == pytest.approx(15.0)
 
 
 def test_summarise_flat_memory() -> None:
     """A run that does not leak must report a growth of zero rather than a spurious rate."""
     samples = [
         rb.Sample(500.0, 30.0, seconds=60.0),
-        rb.Sample(500.0, 30.0, seconds=70.0),
-        rb.Sample(500.0, 30.0, seconds=80.0),
+        rb.Sample(500.0, 30.0, seconds=120.0),
+        rb.Sample(500.0, 30.0, seconds=180.0),
     ]
     summary = rb.summarise_samples(samples)
     assert summary is not None
@@ -315,13 +315,13 @@ def test_summarise_leaves_the_first_minute_out_of_the_growth() -> None:
         rb.Sample(100.0, 0.0, seconds=0.0),
         rb.Sample(400.0, 0.0, seconds=10.0),
         rb.Sample(500.0, 0.0, seconds=60.0),
-        rb.Sample(510.0, 0.0, seconds=70.0),
+        rb.Sample(510.0, 0.0, seconds=180.0),
     ]
     summary = rb.summarise_samples(samples)
     assert summary is not None
     assert summary.rss_mean_mb == pytest.approx(377.5)
     assert summary.rss_max_mb == 510.0
-    assert summary.rss_growth_mb_per_minute == pytest.approx(60.0)
+    assert summary.rss_growth_mb_per_minute == pytest.approx(5.0)
 
 
 def test_summarise_without_settled_readings_has_no_growth() -> None:
@@ -330,6 +330,19 @@ def test_summarise_without_settled_readings_has_no_growth() -> None:
     summary = rb.summarise_samples(samples)
     assert summary is not None
     assert summary.rss_growth_mb_per_minute is None
+
+
+@pytest.mark.parametrize(("last", "growth"), [(179.9, None), (180.0, 10.0)])
+def test_summarise_needs_two_minutes_of_settled_readings(last: float, growth: float | None) -> None:
+    """A minute of readings gave slopes of hundreds of MB a minute: the allocator's steps, not a leak."""
+    samples = [
+        rb.Sample(500.0, 30.0, seconds=60.0),
+        rb.Sample(510.0, 30.0, seconds=120.0),
+        rb.Sample(520.0, 30.0, seconds=last),
+    ]
+    summary = rb.summarise_samples(samples)
+    assert summary is not None
+    assert summary.rss_growth_mb_per_minute == (None if growth is None else pytest.approx(growth))
 
 
 def test_process_table_shows_growth_or_a_dash() -> None:

@@ -68,6 +68,7 @@ PS_FIELDS = 4  # "pid ppid rss %cpu", as PS prints them.
 KB_PER_MB = 1024.0  # ps reports RSS in kilobytes.
 GROWTH_READINGS = 2  # The fewest readings a slope can be drawn through.
 GROWTH_SETTLE_SECONDS = 60.0  # The map loads, and RSS climbs to its working size, within the first minute.
+GROWTH_MIN_SPAN_SECONDS = 120.0  # Over less, the allocator's steps, not a leak, decide the slope.
 SECONDS_PER_MINUTE = 60
 IOREG = ["/usr/sbin/ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"]
 # The share of the last moments in which the GPU was busy, with every app's work counted.
@@ -95,8 +96,8 @@ class Sample:
 class ProcessSummary:
     """Mean and peak of every reading of one run, and RSS's growth once the map had loaded, in MB a minute.
 
-    The GPU's figures are None when ioreg never gave one; the growth is None with fewer than two readings
-    after the first minute.
+    The GPU's figures are None when ioreg never gave one; the growth is None unless the readings after the
+    first minute span two more.
     """
 
     samples: int
@@ -268,7 +269,8 @@ def gpu_busy(ioreg_output: str) -> float | None:
 def summarise_samples(samples: list[Sample]) -> ProcessSummary | None:
     """Mean and max of every reading, and RSS's least-squares slope once the map has loaded; None unsampled.
 
-    The slope is drawn through the readings from GROWTH_SETTLE_SECONDS on, at the times they were taken.
+    The slope is drawn through the readings from GROWTH_SETTLE_SECONDS on, at the times they were taken, once
+    they span GROWTH_MIN_SPAN_SECONDS.
     """
     if not samples:
         return None
@@ -280,8 +282,8 @@ def summarise_samples(samples: list[Sample]) -> ProcessSummary | None:
 
     # Loading the map climbs by hundreds of MB, which would read as a leak.
     settled = [sample for sample in samples if sample.seconds >= GROWTH_SETTLE_SECONDS]
-    if len(settled) >= GROWTH_READINGS:
-        times = [sample.seconds for sample in settled]
+    times = [sample.seconds for sample in settled]
+    if len(settled) >= GROWTH_READINGS and max(times) - min(times) >= GROWTH_MIN_SPAN_SECONDS:
         settled_rss = [sample.rss_mb for sample in settled]
         growth = statistics.linear_regression(times, settled_rss).slope * SECONDS_PER_MINUTE
 
