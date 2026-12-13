@@ -261,6 +261,19 @@ from a local model than whole directories.
   filled the 8K window and the runs ended without an answer. Continuation can't help an
   answer longer than the window. **Spec rule:** "one test per bullet, and no others"; give
   an 8K slot at most a dozen cases, and split anything larger.
+- **Stopping inside a code block** (13 December, task 0498 round 2, MacBook Pro 2): after
+  copying its test file out of its own reasoning, the 8K Qwen ended its turn right after the
+  last line of code, before the closing fence, in all three answer passes and in a greedy
+  replay, at the same token. Given one line break, it closes the block. The runner now
+  continues such an answer from a line break (`stopped-in-block` in the events) instead of
+  asking for it again, and 0498 then validated in two more requests.
+- **Invented expected values** (13 December, round 2 of 0496 and 0498 on the 8K slots): where
+  a spec gave the behaviour but not the exact text, the model made the text up (a whole
+  compaction prompt, the detail of a failed reload), and 7 of 13 reload cases failed. One
+  draft also nested its parametrized test inside another test function, where pytest never
+  collects it. **Spec rule:** give every exact string a test compares, or ask for checks of
+  its parts (`startswith`, `in`). **Review rule:** count the collected tests against the
+  spec's bullets.
 - Record new patterns here when you see them, so future specs get better.
 
 ## Reporting
