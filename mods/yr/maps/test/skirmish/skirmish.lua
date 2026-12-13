@@ -38,9 +38,10 @@ Tour = {
 TourStep = DateTime.Seconds(30)
 
 -- The new units and buildings that the AI's build lists name and that bring mechanics of their own: the Guardian GI,
--- battle fortress, robot tank and siege chopper, the industrial plant and the robot control center. The lists also
--- name the Allied dog, which is upstream's dog with art, voices and a name of its own.
-WatchedTypes = { "ggi", "bfrt", "robo", "schp", "naindp", "garobo" }
+-- battle fortress, robot tank and siege chopper, the industrial plant and the robot control center, the V3 launcher
+-- and Boris. The lists also name the Allied dog, which is upstream's dog with art, voices and a name of its own, and
+-- the dreadnought, which this map's dry land leaves no AI a place to build.
+WatchedTypes = { "ggi", "bfrt", "robo", "schp", "naindp", "garobo", "v3", "boris" }
 
 -- A unit built and lost between two counts goes uncounted.
 CountStep = DateTime.Seconds(30)
