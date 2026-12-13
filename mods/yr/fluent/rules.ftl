@@ -49,3 +49,10 @@ support-power-forceshield =
     .description =
     Makes the buildings in a small area invulnerable
     for a while, then blacks out your power.
+
+actor-v3 =
+    .description =
+    Truck that launches a long-range rocket, which
+    anti-aircraft fire can shoot down.
+      Strong vs Structures, Infantry
+      Weak vs Aircraft

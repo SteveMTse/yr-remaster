@@ -105,7 +105,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `TRUCKA` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `TRUCKB` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CARRIER` | GDI | Y | — | M5 | upstream; values imported |
-| `V3` | Nod | N | artillery that launches a missile actor (spawner) | M3 | missing |
+| `V3` | Nod | N | artillery that launches a missile actor (spawner) | M3 | done; test map `v3` |
 | `ZEP` | Nod | Y | — | M5 | upstream; values imported |
 | `DRON` | Nod | Y | YR: infects vehicles; upstream only leaps like a dog | M3 | partial |
 | `HTK` | Nod | Y | — | M5 | upstream; values imported |
@@ -179,7 +179,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `APACHE` | — | N | listed without rules; nothing to build | — | skip |
 | `ORCA` | GDI | Y | — | M5 | upstream; values imported |
 | `HORNET` | GDI | Y | — | M5 | upstream; values imported |
-| `V3ROCKET` | Nod | N | missile actor launched by the V3 artillery | M3 | missing |
+| `V3ROCKET` | Nod | N | missile actor launched by the V3 artillery | M3 | done; test map `v3` |
 | `ASW` | GDI | Y | — | M5 | upstream; values imported |
 | `DMISL` | Nod | N | missile actor launched by the missile ship | M3 | missing |
 | `PDPLANE` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |

@@ -6,3 +6,8 @@ bfrt:
 	Inherits@MC: ^MindControllable
 	icon:
 		Filename: bfrticon.shp
+
+v3:
+	Inherits@MC: ^MindControllable
+	icon:
+		Filename: v3icon.shp

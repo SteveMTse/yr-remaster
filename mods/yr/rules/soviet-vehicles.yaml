@@ -1,0 +1,63 @@
+# V3 launcher: a truck that launches its rocket at what it is ordered to attack, standing still while the rocket rests
+# and tilts on its rail, and launches again once it has rebuilt one. A player's launcher never picks a target by itself;
+# a computer player's does. Its name, cost, health, armor, speeds and sight are upstream's Rhino Heavy Tank's, and its
+# load and the rocket's place on it placeholders, until the rules import replaces them with the original's.
+v3:
+	Inherits: ^Vehicle
+	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
+	Inherits@MC: ^MindControllable
+	Valued:
+		Cost: 900
+	UpdatesPlayerStatistics:
+		AddToArmyValue: true
+	Tooltip:
+		Name: actor-htnk.name
+	Buildable:
+		Queue: Vehicle
+		BuildPaletteOrder: 60
+		Prerequisites: ~naweap, naradr
+		Description: actor-v3.description
+	Mobile:
+		Speed: 90
+		TurnSpeed: 20
+		Locomotor: heavytracked
+		PauseOnCondition: chronodisable || launching
+	Health:
+		HP: 400
+	Armor:
+		Type: Heavy
+	RevealsShroud:
+		Range: 8c0
+	AutoTarget:
+		InitialStance: HoldFire
+	# A paused armament keeps an attack order going until the next rocket is aboard; a disabled one would end it.
+	Armament@primary:
+		Weapon: V3Rocket
+		RequiresCondition: !rank-elite
+		PauseOnCondition: !loaded
+	Armament@elite:
+		Weapon: V3RocketE
+		RequiresCondition: rank-elite
+		PauseOnCondition: !loaded
+	# Like the original's, the launcher turns to face its target before it launches.
+	AttackFrontal:
+		Voice: Attack
+		FacingTolerance: 0
+	MissileSpawnerParent:
+		Actors: v3rocket
+		LaunchOffsets: -128,0,384
+		LoadedCondition: loaded
+		LaunchingCondition: launching
+		# A rocket aboard is removed with its launcher.
+		ChildDisposalOnKill: DoNothing
+	RenderSprites:
+	WithVoxelBody:
+	Selectable:
+		Bounds: 1544, 2509, 0, -289
+	HitShape:
+	Voiced:
+		VoiceSet: V3Voice
+
+# The V3's rocket.
+v3rocket:
+	Inherits: ^BallisticMissile

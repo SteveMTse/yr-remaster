@@ -1,0 +1,21 @@
+# Reloads faster than the rocket is rebuilt, so the rebuild alone sets the pace of the launches. A rookie's rocket
+# deals exactly the script's RookieDamage to a tank it lands on, and an elite one's three times as much.
+V3Rocket:
+	ReloadDelay: 50
+	Range: 20c0
+	MinRange: 3c0
+	Warhead@1Dam: SpreadDamage
+		Spread: 1c512
+		Damage: 100
+		Versus:
+			Heavy: 100
+
+V3RocketE:
+	ReloadDelay: 50
+	Range: 20c0
+	MinRange: 3c0
+	Warhead@1Dam: SpreadDamage
+		Spread: 1c512
+		Damage: 300
+		Versus:
+			Heavy: 100

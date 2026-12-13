@@ -94,3 +94,37 @@ sqd:
 		ValidPowerStates: Low, Critical
 	PowerOutageOnSupportPower:
 		Duration: 500
+
+# A missile that flies as an actor of its own, so that anti-aircraft fire can target it and shoot it down. Its
+# launcher keeps it aboard, out of the world, until it launches it (MissileSpawnerParent). It can't be selected or
+# ordered, and its launcher's warheads, not its own death, do the damage: shot down, it explodes in the air and harms
+# nothing. Its health, armor and flight are placeholders the rules import replaces with the original's.
+^BallisticMissile:
+	ScriptTriggers:
+	HiddenUnderFog:
+		Type: CenterPosition
+	BodyOrientation:
+		QuantizedFacings: 0
+		CameraPitch: 85
+		UseClassicPerspectiveFudge: false
+	RenderVoxels:
+		Scale: 11.7
+		LightYaw: 800
+		LightPitch: 150
+		LightAmbientColor: -0.5,-0.5,-0.5
+		LightDiffuseColor: 1.4,1.4,1.4
+	WithVoxelBody:
+	Interactable:
+	RejectsOrders:
+	HitShape:
+	Health:
+		HP: 100
+	Armor:
+		Type: Rocket
+	Targetable:
+		TargetTypes: Air
+	BallisticMissile:
+	BaseSpawnerChild:
+	FireWarheadsOnDeath:
+		Weapon: UnitExplodeSmall
+		EmptyWeapon: UnitExplodeSmall

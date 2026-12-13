@@ -16,3 +16,10 @@ schp:
 	idle: schp
 	deployed: schd
 	turret-deployed: schdtur
+
+# The V3 launcher and its rocket.
+v3:
+	idle: v3
+
+v3rocket:
+	idle: v3rocket
