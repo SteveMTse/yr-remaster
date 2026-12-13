@@ -44,6 +44,28 @@ def test_buildup_halves_its_frames_and_shadows() -> None:
     assert frames(BUILDUP_ART, count=40) == {"Length": 20, "ShadowStart": 20}
 
 
+def test_body_shadows_follow_half_the_frames() -> None:
+    assert frames(NO_LISTED_KEY, key="Body", count=8) == {"Start": 0, "ShadowStart": 4}
+
+
+def test_damaged_body_is_the_second_frame() -> None:
+    assert frames(NO_LISTED_KEY, key="DamagedBody", count=8) == {"Start": 1, "ShadowStart": 5}
+
+
+def test_body_with_an_odd_frame_count_is_refused() -> None:
+    with pytest.raises(
+        b.BuildingSequenceError, match=ERROR + "7 frames can't be half frames and half shadows"
+    ):
+        frames(NO_LISTED_KEY, key="Body", count=7)
+
+
+def test_damaged_body_needs_a_second_frame() -> None:
+    with pytest.raises(
+        b.BuildingSequenceError, match=ERROR + "tbldg_a.shp has no frame 1 before its shadows"
+    ):
+        frames(NO_LISTED_KEY, key="DamagedBody", count=2)
+
+
 @pytest.mark.parametrize("shadow", [None, "no"], ids=["no-shadow-key", "shadow-no"])
 def test_animation_without_shadows(shadow: str | None) -> None:
     text = anim(loop_start="2", loop_end="7", shadow=shadow)

@@ -16,6 +16,11 @@ from ini import IniFile, IniSection
 # The art key whose sequence is a build-up; every other listed key names an animation's art section.
 BUILDUP_KEY = "Buildup"
 
+# Keys of our own, not the art rules', for the building's image itself: its file holds the building's frames,
+# then as many shadows, and as upstream's structure template has it, frame 0 is the building and frame 1 its
+# damage.
+BODY_FRAMES: dict[str, int] = {"Body": 0, "DamagedBody": 1}
+
 
 class BuildingSequenceError(ValueError):
     """A listed building whose art rules or files the importer can't use."""
@@ -52,12 +57,23 @@ def sequence_frames(
     A build-up's file holds its frames, then as many shadows: `Length` and `ShadowStart` are half of `frames`.
     Any other key names an animation's art section: `Start` is its `LoopStart` and `Length` is `LoopEnd` minus
     `LoopStart`. When the section's `Shadow` is true, shadows follow all of the file's frames, so
-    `ShadowStart` is half of `frames` plus `LoopStart`, and the loop must fit in the first half. A missing art
-    section or key, a loop key that isn't an integer, a loop that is empty, starts below 0 or doesn't fit, or
-    an odd frame count where shadows follow is a `BuildingSequenceError` naming the building and the sequence.
+    `ShadowStart` is half of `frames` plus `LoopStart`, and the loop must fit in the first half. A
+    `BODY_FRAMES` key plays that frame of the building's image: `Start` is the frame and `ShadowStart` half of
+    `frames` past it.
+    A missing art section or key, a loop key that isn't an integer, a loop that is empty, starts below 0 or
+    doesn't fit, a body frame among the shadows, or an odd frame count where shadows follow is a
+    `BuildingSequenceError` naming the building and the sequence.
     """
     where = f"{building.image} {sequence.name}: "
     section = _section(art, building.art, where)
+    if sequence.key in BODY_FRAMES:
+        frame = BODY_FRAMES[sequence.key]
+        half = _half(frames, where)
+        if frame >= half:
+            raise BuildingSequenceError(f"{where}{sequence.file} has no frame {frame} before its shadows")
+
+        return {"Start": frame, "ShadowStart": half + frame}
+
     value = section.get(sequence.key)
     if value is None:
         raise BuildingSequenceError(f"{where}[{section.name}] has no {sequence.key}")

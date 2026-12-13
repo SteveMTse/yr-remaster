@@ -119,13 +119,19 @@ the two. `tools/import/building_sequences.py` holds the rules:
   `Start` is `LoopStart` and `Length` their difference. With `Shadow=yes` its shadows
   follow all of its file's frames, so `ShadowStart` is half the frame count plus
   `LoopStart`.
+- `idle` and `damaged-idle`, from our own keys `Body` and `DamagedBody`: frames 0 and 1
+  of the building's image, as upstream's structure template has them, with their
+  shadows half the frame count later. The template assumes three frames and three
+  shadows; a building whose image holds another count, as the battle bunker's does,
+  lists them.
 
 The extract step also takes each listed file out of the game's packages, and
 `tools/import/shp.py` reads its frame count from the header. Playback speeds (`Tick`)
 stay in the committed sequences, upstream's for comparable animations, until M5 maps the
 art's `Rate`. An art section without the listed key, an animation without both loop
 keys, a loop that doesn't fit in its file's frames (or in their first half, with
-shadows), an odd frame count where shadows follow, or a file that isn't an SHP is an
+shadows), a body frame among the shadows, an odd frame count where shadows follow, or a
+file that isn't an SHP is an
 error naming the building and sequence: the committed list and the game's files
 disagree. The output is `mods/yr/sequences/imported/structures.yaml`, loaded after the
 committed sequences; on a machine without the game, the placeholder names each listed
