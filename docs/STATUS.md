@@ -52,12 +52,15 @@ _Claude Code updates this file at the end of every session and every milestone._
 - [x] Each pass binds its state once, and the tests run under Metal's validation (D-031)
 - [x] Review pass 3's findings fixed: frames shown in the window counted and required by
       the validation tool, window-pass tests, thread and disposed-context checks
-- [x] Benchmarks and parity on a build of `41beb92` with uncommitted work in it; M1's
+- [x] Benchmarks and parity on a build of `9a8fb22` with uncommitted work in it; M1's
       unplayable replay replaced by the four-AI replay's first three minutes (D-032)
 - [x] Review pass 4's findings fixed: a vertex buffer of no vertices, tests of the paths no
       test reached, nine in ten frames shown for a validation run, the benchmark's renderer
       names and memory slopes; the validation replay of the final code with its window
-      showing; M1's screenshots out of the repository (`57fc309` on `m1-stock-ra2`)
+      showing; M1's screenshots out of the trees (`57fc309` on `m1-stock-ra2`)
+- [x] Review pass 5's findings fixed: M1's screenshots out of M2's tree (`54a8bf0`) and,
+      by a rebase onto it, out of every M2b commit; the delegation table's missing rows; a
+      test of the clear quad's refusal; every part's checks and the final logs rerun
 - [x] Report, final review, nine stacked PRs
 
 ## Blockers / waiting on Wenbo
@@ -67,13 +70,15 @@ _Claude Code updates this file at the end of every session and every milestone._
   and GitHub retargets the next PR only when that branch is deleted, so delete each one
   once it has merged.
 - **M1's screenshots in the history:** `57fc309` took the three game screenshots out of
-  `m1-stock-ra2`, but they stay in its published history (`5ec32e4`), which every branch
-  stacked on it shares. Taking them out of the history needs a rewrite of published
-  branches, which only you can decide on.
+  `m1-stock-ra2`, and merging that into `m2-yr-skeleton` (`54a8bf0`) took them out of M2's
+  tree; M2b was rebased onto it before it was pushed, so no M2b commit has them. They stay
+  in the published history of `m1-stock-ra2` and `m2-yr-skeleton` (`5ec32e4`). Keeping
+  them out of `main`'s history needs squash merges of M1, M2 and M2b's parts, or a rewrite
+  of published branches, which only you can decide on.
 - While the Mac's screen is locked, the game can't show a window, and with VSync on OpenGL
   stops at the first frame: SDL's Cocoa swap waits for a display-link tick that never
   comes. With `Graphics.VSync=False` it runs. Metal's pacing doesn't block there, as the
-  hidden-window pacing tests show (`32f19a9`).
+  hidden-window pacing tests show (`5f37791`).
 - `screencapture` has no Screen Recording permission. Screenshots go through the dev app
   (`platform/macos/dev-app.sh`) and computer use instead; nothing needed unless you want
   full-screen captures.
