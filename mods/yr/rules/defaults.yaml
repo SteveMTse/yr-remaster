@@ -37,6 +37,21 @@
 ^Ship:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 
+# The original counts these among its vehicles too, so its plant discounts them, though upstream builds the Kirov and
+# the Night Hawk as aircraft and the dolphin and the giant squid as sea creatures of their own. The rules import
+# names any other actor the original discounts that lacks the multiplier.
+zep:
+	Inherits@industrialplant: ^IndustrialPlantDiscount
+
+shad:
+	Inherits@industrialplant: ^IndustrialPlantDiscount
+
+dlph:
+	Inherits@industrialplant: ^IndustrialPlantDiscount
+
+sqd:
+	Inherits@industrialplant: ^IndustrialPlantDiscount
+
 # A force shield leaves the buildings under it unharmed for a while and tints them blue. Only buildings can take it,
 # so it passes over units.
 ^Building:

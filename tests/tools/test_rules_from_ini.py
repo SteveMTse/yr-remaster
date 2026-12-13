@@ -866,6 +866,33 @@ def test_a_listed_type_the_mod_lacks_gets_no_discount() -> None:
     assert with_ghost.discounted == without.discounted
 
 
+def test_a_listed_actor_without_the_trait_is_reported() -> None:
+    """An actor the discounted list names that lacks the discount's trait is reported, not skipped."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
+    assert summary.undiscounted == ["tkiller"]
+
+
+def test_an_actor_two_discounts_miss_is_reported_once() -> None:
+    """An actor without the traits of two rows' discounts is reported once, after the first row's."""
+    second_row = _GOOD_BONUS_ROW.replace('"TMultiplier@plant"', '"TOther@plant"')
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW + second_row)
+    assert summary.undiscounted == ["tkiller", "tguard"]
+
+
+def test_a_listed_type_the_mod_lacks_is_not_reported_as_undiscounted() -> None:
+    """A listed type with no actor in the mod is an unmatched type, not an actor without the trait."""
+    rules = TABLE_RULES.replace("3=tguard\n", "3=tguard\n4=TGHOST\n")
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+    assert summary.undiscounted == ["tkiller"]
+
+
+def test_nothing_is_reported_undiscounted_without_a_discount() -> None:
+    """With no discount to give, no actor misses it."""
+    rules = TABLE_RULES.replace("UnitsCostBonus=0.75", "UnitsCostBonus=1")
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+    assert summary.undiscounted == []
+
+
 def test_rules_without_a_factory_plant_write_no_discount() -> None:
     """With no factory plant in the rules, no multiplier is written."""
     rules = TABLE_RULES.replace("FactoryPlant=yes\n", "").replace("FactoryPlant=YES\n", "")

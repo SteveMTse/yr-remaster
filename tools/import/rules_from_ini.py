@@ -113,6 +113,8 @@ class ImportSummary:
     changed: int = 0
     powers: int = 0
     discounted: int = 0
+    # Actors the original discounts whose rules lack the trait that would take the discount.
+    undiscounted: list[str] = field(default_factory=list)
     footprints: int = 0
     unmatched_types: int = 0
     unmatched_weapons: int = 0
@@ -616,6 +618,8 @@ def _import_bonus(
                 continue
             node = actors[actor_key]
             if row.trait not in node.nodes:
+                if actor_key not in summary.undiscounted:
+                    summary.undiscounted.append(actor_key)
                 continue
             path = (actor_key, row.trait, row.field)
             _store(tree, path, discount, _current(node, row.trait, row.field), summary)
@@ -901,6 +905,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{verb} {args.rules_output} and {args.weapons_output}")
     for entry in summary.kept:
         print(f"kept hand-written: {entry}")
+    for actor in summary.undiscounted:
+        print(f"no discount trait: {actor}, which the original discounts")
     print(f"{summary.unmatched_types} INI types have no actor in the mod yet")
     print(f"{summary.unmatched_weapons} INI weapons have no weapon in the mod yet")
     print(

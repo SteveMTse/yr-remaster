@@ -41,6 +41,8 @@ schp:
 	Inherits: ^Aircraft
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
 	Inherits@MC: ^MindControllable
+	# The original counts it among its vehicles, so the industrial plant discounts it.
+	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Tooltip:
 		Name: actor-shad.name
 	Selectable:
