@@ -320,6 +320,26 @@ def test_strip_thinking_and_extract_multiple_blocks() -> None:
     assert (code, n) == ("X\nY\n", 2)
 
 
+@pytest.mark.parametrize(
+    ("answer", "code"),
+    [
+        # Three backticks inside a line, as in a test's expected text, are code, not a fence (0496, round 2).
+        (
+            '```python\ncut = "## Code\\n```\\nx"\nassert cut\n```\n',
+            'cut = "## Code\\n```\\nx"\nassert cut\n',
+        ),
+        # A longer fence holds a shorter one; only its own length or more closes it.
+        ("````markdown\n```python\nx = 1\n```\n````\n", "```python\nx = 1\n```\n"),
+        ("~~~\nx = 1\n```\ny = 2\n~~~\n", "x = 1\n```\ny = 2\n"),
+        # Line endings inside the code are kept as they came.
+        ("```\r\nx = 1\r\ny = 2\r\n```\r\n", "x = 1\r\ny = 2\n"),
+    ],
+)
+def test_extract_code_finds_blocks_as_validation_does(answer: str, code: str) -> None:
+    """The blocks extracted are the ones the validator counted, whatever backticks the code holds."""
+    assert delegate.extract_code(answer) == (code, 1)
+
+
 def test_strip_thinking_keeps_tags_the_answer_quotes() -> None:
     """Only a leading reasoning block is removed, never tags the answer itself contains."""
     answer = 'pattern = r"<think>.*?</think>"'

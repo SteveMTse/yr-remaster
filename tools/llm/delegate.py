@@ -62,6 +62,7 @@ import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
+import answers
 from continuation import Limits, Runner, RunResult, Task
 from lmstudio import DelegationError, ModelState, Server
 from runstate import EventLog
@@ -104,7 +105,6 @@ to string IDs or values supplied in the task instead.
 # option a model offers when it lacks one.
 REASONING_EFFORTS = ("max", "xhigh", "high", "medium", "low", "on", "off", "none")
 _THINK_RE = re.compile(r"\A\s*<think>.*?</think>", re.DOTALL | re.IGNORECASE)
-_FENCE_RE = re.compile(r"```[^\n`]*\n(.*?)```", re.DOTALL)
 
 __all__ = [
     "DelegationError",
@@ -216,11 +216,22 @@ def strip_thinking(text: str) -> str:
 
 
 def extract_code(text: str) -> tuple[str, int]:
-    """Return (code, number_of_blocks). With several blocks, keep them all, in order."""
-    blocks = _FENCE_RE.findall(text)
+    """Return (code, number_of_blocks). With several blocks, keep them all, in order.
+
+    Blocks are found by the CommonMark rules the answer was validated with: three backticks inside a line of
+    code, in a string say, neither end a block nor start one.
+    """
+    blocks: list[list[str]] = []
+    fence: str | None = None
+    for line, (_, after) in zip(text.splitlines(keepends=True), answers.fence_states(text), strict=True):
+        if fence is None and after is not None:
+            blocks.append([])
+        elif fence is not None and after is not None:
+            blocks[-1].append(line)
+        fence = after
     if not blocks:
         return text.strip() + "\n", 0
-    return "".join(b.rstrip() + "\n" for b in blocks), len(blocks)
+    return "".join("".join(block).rstrip() + "\n" for block in blocks), len(blocks)
 
 
 def _warnings(output: str, n_blocks: int, manifest: list[dict[str, Any]]) -> list[str]:
