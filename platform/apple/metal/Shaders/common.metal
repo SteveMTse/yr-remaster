@@ -4,13 +4,14 @@
 #include <metal_stdlib>
 using namespace metal;
 
-// Buffer indices. Vertex stage: the vertices, the program's uniforms, the pass's constants.
-// Fragment stage: the program's uniforms.
+// Buffer indices. A stage is bound the ones its function declares: the program's uniforms, the pass's
+// constants and, at the vertex stage, the vertices.
 #define YR_VERTICES 0
 #define YR_UNIFORMS 1
 #define YR_PASS 2
 
-// Set by the renderer once per render pass, for each stage at its first draw that reads it (D-031).
+// Set by the renderer once per render pass, for each stage at the first draw whose function declares it
+// (D-031).
 struct YRPass
 {
 	// -1 for a framebuffer, so that its rows are stored where OpenGL stores them and it can be

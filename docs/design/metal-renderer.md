@@ -320,7 +320,7 @@ is off.
 - **Bound once per pass:** `PassBindings` keeps what the open pass has bound (the
   pipeline, depth state, scissor, vertex buffer and offset, and each texture and sampler
   slot), and a draw sets only what differs. The pass constants go to a stage at the first
-  draw whose function reads them. Metal's validation reports every redundant set and
+  draw whose function declares them. Metal's validation reports every redundant set and
   every binding nothing reads, and each set is encoding work (D-031).
 - **Textures:** go in the slots that reflection reports. A slot the engine never set
   gets a 1×1 black texture, because Metal validation rejects missing bindings that

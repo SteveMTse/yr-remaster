@@ -425,15 +425,17 @@ The tool missed almost all of it: it only counted lines naming an `MTLDebug` obj
 most warnings start with a system-log line instead. Decision: `PassBindings` keeps what
 the open pass has bound, holding each object so another made at a freed one's address
 can't pass for it, and a draw sets only what differs. A pass starts with nothing bound.
-The pass constants go to a stage at the first draw whose function reads them, as Metal's
-reflection reports (`isUsed`). `build.sh test` runs the Swift tests with the validation
-layer on and its errors and warnings set to assert, so a redundant set, an unread binding
-or an unchosen store action fails the tests. The validation tool counts every
-system-log line but the banner, and stops a game whose output passes 100 MB. Rejected:
-ignoring the redundancy warnings in the tool, because every redundant set is encoding
-work on the CPU, and Metal's `render_prepare` was already above OpenGL's in the
-benchmark (1.54 ms against 1.12 ms, paced); comparing against the last draw's state
-in C#, which would split one rule over two languages and still miss the clear quads.
+The pass constants go to a stage at the first draw whose function declares them: the
+shader ports declare only what they read, which a reflection test checks, so Metal's
+validation never finds a binding left unread. `build.sh test` runs the Swift tests with
+the validation layer on and its errors and warnings set to assert, so a redundant set,
+an unread binding or an unchosen store action fails the tests. The validation tool
+counts every system-log line but the banner, and stops a game whose output passes
+100 MB. Rejected: ignoring the redundancy warnings in the tool, because every redundant
+set is encoding work on the CPU, and Metal's `render_prepare` was already above OpenGL's
+in the benchmark (1.54 ms against 1.12 ms a game tick, paced); comparing against the
+last draw's state in C#, which would split one rule over two languages and still miss
+the clear quads.
 Consequences: played whole under validation, the same replay logs no message at all.
 The screen was locked, so the window's own passes weren't drawn in that run. The
 benchmark in the M2b report predates this change.

@@ -49,7 +49,7 @@ final class Shader {
 	let vertexReadsPass: Bool
 	let fragmentReadsPass: Bool
 
-	private let descriptor: MTLRenderPipelineDescriptor
+	let descriptor: MTLRenderPipelineDescriptor
 	private var pipelines: [(any MTLRenderPipelineState)?]
 
 	/// Compiles common.metal and then every other .metal file of `directory` as one source.
@@ -99,6 +99,8 @@ final class Shader {
 			throw RendererError("Metal gave no reflection for \(vertexName)/\(fragmentName)")
 		}
 
+		// A stage is bound every buffer and texture it declares: the ports declare only what they read
+		// (ShaderReflectionTests), so Metal's validation never finds a binding a function leaves unread.
 		let vertexBlock = try Self.uniformBlock(reflection.vertexBindings, stage: Int32(YRM_STAGE_VERTEX))
 		let fragmentBlock = try Self.uniformBlock(reflection.fragmentBindings, stage: Int32(YRM_STAGE_FRAGMENT))
 		uniforms = vertexBlock.uniforms + fragmentBlock.uniforms
@@ -225,7 +227,7 @@ final class Shader {
 	}
 
 	private static func readsPass(_ bindings: [any MTLBinding]) -> Bool {
-		bindings.contains { $0.type == .buffer && $0.index == passIndex && $0.isUsed }
+		bindings.contains { $0.type == .buffer && $0.index == passIndex }
 	}
 
 	private static func textureSlots(_ bindings: [any MTLBinding]) -> ([String?], [Bool]) {
