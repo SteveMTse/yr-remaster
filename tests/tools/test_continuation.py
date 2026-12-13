@@ -286,8 +286,28 @@ def test_a_small_window_is_never_overrun(fake: FakeLMStudio, tmp_path: pathlib.P
         assert request.prompt_tokens + request.payload["max_tokens"] <= 2048, request.kind
     compactions = events(tmp_path, "compaction")
     assert len(compactions) == result.compactions
-    assert any(event["pieces"] > 1 for event in compactions)
+    # Each segment is sized for the compaction that follows it: one request takes it whole.
+    assert all(event["pieces"] == 1 for event in compactions)
     assert all(event["progressed"] for event in compactions)
+    check_clean(fake, tmp_path)
+
+
+def test_reasoning_that_outgrows_one_compaction_is_compacted_in_pieces(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A margin widened after the segment was written halves the compaction, each half within the window."""
+    fake.model = Model(steps=40)
+    fake.faults = {2: Fault("overflow400")}
+    limits = continuation.Limits(first_token_timeout=5, context_limit=2048)
+    result = make_runner(fake, tmp_path, limits).run()
+    assert result.validated
+    assert [e["failure"] for e in events(tmp_path, "recovery")] == ["overflow"]
+    first, *later = (event["pieces"] for event in events(tmp_path, "compaction"))
+    assert first > 1
+    assert later
+    assert all(pieces == 1 for pieces in later)
+    for request in fake.streamed():
+        assert request.prompt_tokens + request.payload["max_tokens"] <= 2048, request.kind
     check_clean(fake, tmp_path)
 
 
@@ -718,6 +738,16 @@ def test_a_prompt_that_leaves_no_room_to_answer_is_refused(
     result = make_runner(fake, tmp_path, user="x" * 28000).run()
     assert result.failure == "refused"
     assert "Split the task" in result.diagnostic
+    assert fake.streamed() == []
+
+
+def test_a_prompt_that_leaves_too_little_to_reason_in_is_refused(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A task with room to answer but none to reason in before each compaction would crawl a token a time."""
+    result = make_runner(fake, tmp_path, user="x" * 18000).run()
+    assert result.failure == "refused"
+    assert "tokens to reason in before the reasoning must be compacted" in result.diagnostic
     assert fake.streamed() == []
 
 

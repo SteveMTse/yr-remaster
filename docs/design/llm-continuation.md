@@ -99,19 +99,26 @@ a chat message, so the model reads a marker where the task meant text (a live ru
 
 ### Budgets
 
-For a window `W` (the loaded context, or less with `--context-limit`):
+For a window `W` (the loaded context, or less with `--context-limit`). The arithmetic is one
+pure module, `budget.py`: each limit is a fit test, and each size is the largest that passes
+it, found by binary search, so no two places can disagree about what fits.
 
 - every request keeps `prompt + max_tokens ≤ W − margin`, with the margin 64 tokens plus 2 %
-  of the text fed back, since re-tokenizing generated text can differ slightly from the
-  count the server reported for it. When the server counts a prompt above our count by more
-  than the margin, the margin grows by the difference, up to an eighth of the window: a count
-  further off is an anomaly, and a larger margin would leave no room to work in. No request is
-  ever sent with `max_tokens` below 1;
+  (rounded up) of the text fed back, since re-tokenizing generated text can differ slightly
+  from the count the server reported for it. When the server counts a prompt above our
+  count by more than the margin, the margin grows by the difference, up to an eighth of the
+  window: a count further off is an anomaly, and a larger margin would leave no room to work
+  in. No request is ever sent with `max_tokens` below 1;
 - an **answer reserve** (default a quarter of the window, at least 1,024 tokens) is kept:
-  a task whose prompt leaves less is refused up front, and notes are capped so that an
-  answer pass always fits after a compaction;
-- reasoning segments are also capped so that a **compaction** of the reasoning they keep
-  still fits in the window, with its output;
+  notes are capped (a fifth of the window, from 256 to 8,192 tokens) and the cap lowered until
+  an answer pass behind the notes keeps its reserve;
+- a reasoning segment is exactly as long as one **compaction** can then take, task, notes
+  and the notes it writes included. Sizing segments by the window alone split 23 of 29 live
+  compactions on 8K windows in two, because the compaction request holds the task as well;
+- a task is refused up front, with the window and its sizes in the diagnostic, when its
+  prompt leaves too little for the answer reserve and notes, or less than a minimum segment
+  to reason in before the first compaction. A long spec on an 8K window used to start with
+  segments of a token or two;
 - nothing stops a model for reasoning a long time: there is no wall-clock limit on a segment
   that is still producing tokens, only an idle timeout (default 10 minutes without a token)
   and a first-token timeout (default an hour, for prompt processing).
@@ -126,13 +133,17 @@ step, then the code drafted so far, verbatim). The code comes last because it is
 part: on MacBook Pro 2 every one of six compactions of a test-writing task filled its cap
 with test code, and with the code second the cut took the open problems and the next step
 with it. Notes cut at their cap get any open code block closed and a line saying where they
-were cut, so the model doesn't take the cut code for whole. The task text goes with it, without the context files, so the model can
-judge what still matters. The next raw segment then starts its reasoning with those notes,
-framed as the model's own, and an instruction not to redo the finished steps. A compaction
-request too big for the window is split at a paragraph break near the middle, up to three
-times, and the halves are merged in turn. Notes that gain fewer than 200 characters of new or
-changed lines mean no progress; after two such compactions in a row the runner moves to the
-answer pass. Notes that come back empty twice end the run with a diagnostic.
+were cut, so the model doesn't take the cut code for whole. The task text goes with it,
+without the context files, so the model can judge what still matters. The next raw segment
+then starts its reasoning with those notes, framed as the model's own, and an instruction not
+to redo the finished steps. Segments are sized for one compaction, so a compaction is split
+only when the margin has widened since its segment was written (after an overflow, say): at a
+paragraph break near the middle, up to three times, the halves merged in turn; if even the
+smallest pieces don't fit, the run fails with a diagnostic. Notes that gain fewer than 200
+characters of new or changed lines mean no progress; after two such compactions in a row the
+runner moves to the answer pass. A compaction made during the answer pass, to give the answer
+room, isn't counted: it can't move the run to an answer pass it is already in. Notes that
+come back empty twice end the run with a diagnostic.
 
 ### Validation
 
