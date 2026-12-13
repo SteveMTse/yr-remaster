@@ -37,11 +37,14 @@ naindp:
 		Sequence: idle-assembly
 		PauseOnCondition: lowpower
 		RequiresCondition: !build-incomplete
+	# The original's plant can't be captured.
 	-Capturable:
+	-CaptureNotification:
 
 # Battle bunker: soldiers who may occupy buildings board it and fire from inside through their armaments named
-# garrison. Its name, cost, health, armor and sight are upstream's pillbox's, and its capacity five soldiers, until
-# the importer replaces them with the original's; the importer also sizes it from its art.
+# garrison. Its name, cost, health, armor and sight are upstream's pillbox's, and its capacity that of upstream's
+# garrisonable cawsh12, until the importer replaces them with the original's; the importer also sizes it from its
+# art.
 nabnkr:
 	Inherits: ^SupportBuilding
 	Inherits@AUTOTARGET: ^AutoTargetGround

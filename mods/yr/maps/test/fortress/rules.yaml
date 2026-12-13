@@ -3,3 +3,9 @@ World:
 		Scripts: yr|scripts/test-map.lua, fortress.lua
 	MissionData:
 		Briefing: Regression test for the battle fortress. Runs by itself and writes its results to lua.log.
+
+# The test fills every seat and turns one soldier away, so the map fixes the seats rather than take the imported
+# number; Seats in fortress.lua matches.
+bfrt:
+	Cargo:
+		MaxWeight: 5

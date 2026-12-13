@@ -28,6 +28,8 @@ Enemy = Player.GetPlayer("Enemy")
 -- one stretch per case; every GI stands on its own cell four cells west of it.
 FortressCell = CPos.New(70, 10)
 GICells = { CPos.New(66, 8), CPos.New(66, 9), CPos.New(66, 10), CPos.New(66, 11), CPos.New(66, 12), CPos.New(66, 13) }
+
+-- The seats this map's rules give the fortress: one GI more than these is turned away.
 Seats = 5
 
 -- The engineer stands two cells off the road, thirteen cells from both ends of the fortress's drive: out of reach

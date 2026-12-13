@@ -1,18 +1,21 @@
 --[[
    Regression test for the battle lab's force shield: a battle lab charges it, and used on a cell it leaves the
    buildings in the three by three cells around that cell unharmed for a while, and blacks out its owner's power for
-   longer still. Units are not shielded.
+   longer still. Units under it are not shielded, and once the lab is captured, using the shield blacks out the
+   captor's power instead.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py forceshield
    which starts the game on this map and prints the "TEST forceshield" lines of the lua log.
-   Tester, Allied, with two power plants, a battle lab and two barracks; Enemy, Soviet, with two heavy tanks that
-   hold their fire until the shields case sets them on the barracks:
+   Tester, Allied, with two power plants, a battle lab, two barracks and a medium tank; Enemy, Soviet, with two power
+   plants and three heavy tanks that hold their fire until the shields case sets them on the barracks and the tank:
      charges        the power is not ready at first, and it charges;
      blacks-out     used on one barracks' cell, it spends its charge, and Tester has no power;
      shields        five seconds of fire leave that barracks unharmed and hurt the other;
+     units-exposed  a tank in the shielded square takes that same fire;
      wears-off      within half a minute of the power's use, the shielded barracks is hurt;
-     power-returns  within half a minute of the power's use, Tester has power again.
+     power-returns  within half a minute of the power's use, Tester has power again;
+     captured       the lab given to Enemy, its next use blacks out Enemy's power and not Tester's.
    Each case starts when the one before it has passed, so a failed case ends the run. The camera looks at the
    shielded barracks once the power is used, so a run can also be watched.
 
@@ -32,7 +35,12 @@ LabCell = CPos.New(45, 20)
 ShieldedCell = CPos.New(60, 20)
 ExposedCell = CPos.New(60, 30)
 
--- Each tank stands six cells east of its barracks and a row south of it, well inside its gun's range.
+-- One cell west of the shielded barracks, inside the shield's three by three cells: covered, but not a building.
+-- Enemy's power plants stand apart from everything else, along the exposed barracks' row.
+ShieldedUnitCell = CPos.New(59, 20)
+EnemyPlantCells = { CPos.New(36, 30), CPos.New(40, 30) }
+
+-- Each tank stands six cells east of the cell it is set on and a row south of it, well inside its gun's range.
 AttackerOffset = CVec.New(6, 1)
 
 -- Actors a script creates join the world only at the end of the tick, so the power is first read, and the power
@@ -55,7 +63,16 @@ ExposedAttacker = nil
 ShieldedHealthAtFire = 0
 ExposedHealthAtFire = 0
 
--- Ticks since Tester used the power: the last two cases time out half a minute after the use, not after they start.
+-- The medium tank inside the shield's cells and the enemy tank set on it, with the tank's health as the fire opened.
+ShieldedUnit = nil
+UnitAttacker = nil
+UnitHealthAtFire = 0
+
+-- The battle lab, which the captured case hands to Enemy.
+Lab = nil
+
+-- Ticks since Tester used the power: wears-off and power-returns time out half a minute after the use, not after they
+-- start.
 SincePowerUse = 0
 
 local function DescribeHealth(actor)
@@ -66,8 +83,8 @@ local function DescribeHealth(actor)
 	return "at " .. actor.Health .. " of " .. actor.MaxHealth .. " health"
 end
 
-local function PlaceAttacker(barracksCell)
-	local tank = Actor.Create("htnk", true, { Owner = Enemy, Location = barracksCell + AttackerOffset })
+local function PlaceAttacker(cell)
+	local tank = Actor.Create("htnk", true, { Owner = Enemy, Location = cell + AttackerOffset })
 	tank.Stance = "HoldFire"
 	return tank
 end
@@ -108,17 +125,24 @@ end
 local function RunShields(onDone)
 	ShieldedAttacker.Attack(ShieldedBarracks)
 	ExposedAttacker.Attack(ExposedBarracks)
+	UnitAttacker.Attack(ShieldedUnit)
 	ShieldedHealthAtFire = ShieldedBarracks.Health
 	ExposedHealthAtFire = ExposedBarracks.Health
+	UnitHealthAtFire = ShieldedUnit.Health
 
 	Trigger.AfterDelay(FireDelay, function()
 		SincePowerUse = SincePowerUse + FireDelay
 		local shielded = not ShieldedBarracks.IsDead and ShieldedBarracks.Health == ShieldedHealthAtFire
 		local exposed = ExposedBarracks.IsDead or ExposedBarracks.Health < ExposedHealthAtFire
+		local unitHurt = ShieldedUnit.IsDead or ShieldedUnit.Health < UnitHealthAtFire
 		local passed = shielded and exposed
+
 		TestMap.Report("shields", passed, "the shielded barracks is " .. DescribeHealth(ShieldedBarracks)
 			.. " and the exposed one " .. DescribeHealth(ExposedBarracks))
-		if passed then
+		TestMap.Report("units-exposed", unitHurt, "the medium tank in the shielded square is "
+			.. DescribeHealth(ShieldedUnit))
+
+		if passed and unitHurt then
 			onDone()
 		end
 	end)
@@ -141,10 +165,11 @@ local function RunWearsOff(onDone)
 	Check()
 end
 
-local function RunPowerReturns()
+local function RunPowerReturns(onDone)
 	local function Check()
 		if Tester.PowerProvided > 0 then
 			TestMap.Report("power-returns", true, "Tester has " .. Tester.PowerProvided .. " power again")
+			onDone()
 		elseif SincePowerUse >= PowerReturnTimeout then
 			TestMap.Report("power-returns", false, "half a minute after the power's use Tester still has no power")
 		else
@@ -156,24 +181,50 @@ local function RunPowerReturns()
 	Check()
 end
 
+-- The blackout falls on whoever owns the lab when the power is used, which shows only once the lab has changed hands
+-- and is used again; Tester's own blackout is over by then.
+local function RunCaptured()
+	Lab.Owner = Enemy
+
+	TestMap.WhenPowerReady(Enemy, PowerOrderName, "captured", function()
+		Enemy.OrderSupportPower(PowerOrderName, ExposedCell)
+
+		Trigger.AfterDelay(SettleDelay, function()
+			local passed = Enemy.PowerProvided == 0 and Tester.PowerProvided > 0
+			TestMap.Report("captured", passed, "used by its captor, the power left Enemy " .. Enemy.PowerProvided
+				.. " power and Tester " .. Tester.PowerProvided)
+		end)
+	end)
+end
+
 WorldLoaded = function()
-	TestMap.Start("forceshield", { "charges", "blacks-out", "shields", "wears-off", "power-returns" })
+	TestMap.Start("forceshield", { "charges", "blacks-out", "shields", "units-exposed",
+		"wears-off", "power-returns", "captured" })
 
 	for _, cell in ipairs(PlantCells) do
 		Actor.Create("gapowr", true, { Owner = Tester, Location = cell })
 	end
 
-	Actor.Create("gatech", true, { Owner = Tester, Location = LabCell })
+	for _, cell in ipairs(EnemyPlantCells) do
+		Actor.Create("napowr", true, { Owner = Enemy, Location = cell })
+	end
+
+	Lab = Actor.Create("gatech", true, { Owner = Tester, Location = LabCell })
 	ShieldedBarracks = Actor.Create("gapile", true, { Owner = Tester, Location = ShieldedCell })
 	ExposedBarracks = Actor.Create("gapile", true, { Owner = Tester, Location = ExposedCell })
+	ShieldedUnit = Actor.Create("mtnk", true, { Owner = Tester, Location = ShieldedUnitCell })
+	ShieldedUnit.Stance = "HoldFire"
 	ShieldedAttacker = PlaceAttacker(ShieldedCell)
 	ExposedAttacker = PlaceAttacker(ExposedCell)
+	UnitAttacker = PlaceAttacker(ShieldedUnitCell)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		RunCharges(function()
 			RunBlacksOut(function()
 				RunShields(function()
-					RunWearsOff(RunPowerReturns)
+					RunWearsOff(function()
+						RunPowerReturns(RunCaptured)
+					end)
 				end)
 			end)
 		end)
