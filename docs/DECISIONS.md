@@ -436,6 +436,8 @@ set is encoding work on the CPU, and Metal's `render_prepare` was already above 
 in the benchmark (1.54 ms against 1.12 ms a game tick, paced); comparing against the
 last draw's state in C#, which would split one rule over two languages and still miss
 the clear quads.
-Consequences: played whole under validation, the same replay logs no message at all.
-The screen was locked, so the window's own passes weren't drawn in that run. The
-benchmark in the M2b report predates this change.
+Consequences: played whole under validation, the same replay logs no message at all,
+both behind a locked screen and again with the window showing, which also checks the
+window's own passes (the context now logs how many frames reached the window, and the
+tool fails a run in which none did). The M2b report's benchmarks were run after this
+change.
