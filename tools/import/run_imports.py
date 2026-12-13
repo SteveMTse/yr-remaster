@@ -3,7 +3,7 @@
 
 The importers read the game's own files -- extracted archives, CSF string tables --
 and write generated outputs under ``generated/`` and the ``imported/`` folders of
-``mods/yr/fluent``, ``mods/yr/rules`` and ``mods/yr/weapons``.
+``mods/yr/fluent``, ``mods/yr/rules``, ``mods/yr/weapons`` and ``mods/yr/sequences``.
 Those outputs are git-ignored, so a fresh clone has none of them.  On a machine
 without the game's files (CI), pass ``--placeholders`` to write empty but valid
 outputs instead: that is enough for the mod to load.
@@ -28,8 +28,11 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import csf_to_fluent
 import extract_game_files
+import miniyaml
 import rules_from_ini
+import sequences_from_art
 from output_paths import check_output_path
+from sequences_from_art import SequenceImportError
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -46,6 +49,7 @@ STEPS = (
     Step("extract", extract_game_files.main),
     Step("strings", csf_to_fluent.main),
     Step("rules", rules_from_ini.main),
+    Step("sequences", sequences_from_art.main),
 )
 
 PLACEHOLDER_HEADER = (
@@ -56,11 +60,17 @@ PLACEHOLDER_HEADER = (
 
 def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, str]:
     """Each imported file the mod loads, with placeholder text that is valid for its format."""
-    # Fluent and YAML both read "#" lines as comments, so the header alone is valid.
+    # The soldiers are the tool's own list, wherever the outputs go.
+    soldiers = sequences_from_art.load_list(sequences_from_art.LIST.read_text(encoding="utf-8"))
+    # Fluent and YAML both read "#" lines as comments, so the header alone is valid; but the sequence
+    # lint needs every sequence the soldiers' traits name, even without frames.
     return {
         repo_root / "mods/yr/fluent/imported/game.ftl": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/rules/imported/values.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/weapons/imported/values.yaml": PLACEHOLDER_HEADER,
+        repo_root / "mods/yr/sequences/imported/infantry.yaml": miniyaml.render(
+            sequences_from_art.placeholder_tree(soldiers), PLACEHOLDER_HEADER
+        ),
     }
 
 
@@ -108,18 +118,24 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run every importer in order, or write the placeholders; the exit code."""
     args = _build_parser().parse_args(argv)
-    if args.placeholders:
-        written = write_placeholders(REPO_ROOT)
-        for path in written:
-            print(f"placeholder -> {path}")
-        if not written:
-            print("placeholders: every output already exists")
-        return 0
-    if not args.dry_run:
-        # The extract step runs the yr mod, which can't load until each imported file exists.
-        write_placeholders(REPO_ROOT)
-    return run_steps(STEPS, ["--dry-run"] if args.dry_run else [])
+    # The extract step runs the yr mod, which can't load until each imported file exists, so a real run
+    # writes the placeholders too.
+    try:
+        written = write_placeholders(REPO_ROOT) if args.placeholders or not args.dry_run else []
+    except (SequenceImportError, OSError) as error:
+        print(f"run_imports: {error}", file=sys.stderr)
+        return 1
+
+    if not args.placeholders:
+        return run_steps(STEPS, ["--dry-run"] if args.dry_run else [])
+
+    for path in written:
+        print(f"placeholder -> {path}")
+    if not written:
+        print("placeholders: every output already exists")
+    return 0
 
 
 if __name__ == "__main__":
