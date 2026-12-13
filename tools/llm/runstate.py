@@ -73,6 +73,10 @@ class RunState:
     peak_context: float = 0.0
     compaction_failures: int = 0
     failure: str | None = None
+    # The notes as they were before an answer needed their room: an answer pass, which starts the answer
+    # over, has the room for them again.
+    kept_notes: str = ""
+    kept_notes_tokens: int = 0
     # The phase of a run that lost its server or model, to take it up there when the task runs again.
     resume_phase: str | None = None
     diagnostic: str = ""

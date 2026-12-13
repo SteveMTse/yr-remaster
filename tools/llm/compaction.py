@@ -59,6 +59,12 @@ CHAT_NOTES = (
     "open problems and the next step; don't redo the finished steps.\n\n"
 )
 CHAT_ANSWER_NOW = "\n\n# NOW\nWrite your final answer to the task, from the notes above."
+# What failed in the last answer, for the answer pass that writes it again: at the end of the model's own
+# reasoning in a raw prompt, or before CHAT_ANSWER_NOW in a chat.
+RETRY_NOTE = "\n[My last answer failed these checks: {problems}. I write it again, whole, and pass them.]\n"
+CHAT_RETRY = (
+    "\n\n# YOUR LAST ANSWER\nIt failed these checks: {problems}. Write it again, whole, so that it passes."
+)
 
 CODE_HEADING = "## Code"
 # Ends notes that reached their cap before the model finished them.

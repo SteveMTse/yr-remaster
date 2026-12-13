@@ -319,6 +319,51 @@ def test_an_invalid_answer_is_asked_for_again_hotter(fake: FakeLMStudio, tmp_pat
     assert not events(tmp_path, "stopped-in-block")
 
 
+def test_an_answer_pass_is_told_why_the_last_answer_failed(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Asked again without the reason, a model tends to write the same answer and fail the same check."""
+    fake.model = Model(answer="```python\nprint(1)\n")
+    fake.answers = ["Just the time: 19:49.", "```python\nprint('19:49')\n```\n"]
+    assert make_runner(fake, tmp_path, expect_code_blocks=1).run().validated
+    failed = [e["problems"] for e in events(tmp_path, "validation")][:2]
+    assert [e["told"] for e in events(tmp_path, "answer-pass")] == failed
+    prompts = [str(r.payload["prompt"]) for r in fake.streamed("answer-pass")]
+    for prompt, problems in zip(prompts, failed, strict=True):
+        note = compaction.RETRY_NOTE.format(problems="; ".join(problems))
+        assert prompt.endswith(note + formats.QWEN4.reasoning_close)
+
+
+def test_a_chat_answer_pass_is_told_why_the_last_answer_failed(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A model reached only through chats gets the same reasons, as part of its task."""
+    limits = continuation.Limits(first_token_timeout=5, raw=False)
+    fake.model = Model(answer="```python\nprint(1)\n")
+    fake.answers = ["```python\nprint('19:49')\n```\n"]
+    assert make_runner(fake, tmp_path, limits, expect_code_blocks=1).run().validated
+    problems = events(tmp_path, "validation")[0]["problems"]
+    (request,) = fake.streamed("answer-pass-chat")
+    told = compaction.CHAT_RETRY.format(problems="; ".join(problems))
+    assert str(request.payload["messages"][1]["content"]).endswith(told + compaction.CHAT_ANSWER_NOW)
+
+
+def test_notes_given_up_for_an_answer_come_back_for_the_next_pass(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A pass that starts the answer over has room for the notes again, and needs their code to write it."""
+    fake.model = Model(steps=12, answer=numbered_code(120))
+    fake.answers = [numbered_code(20) + "\n" + numbered_code(10)]
+    assert make_runner(fake, tmp_path, small_window(2048), expect_code_blocks=2).run().validated
+    names = [e["event"] for e in events(tmp_path)]
+    assert names.index("notes-dropped") < names.index("notes-restored") < names.index("answer-pass")
+    (compacted,) = events(tmp_path, "compaction")
+    assert events(tmp_path, "notes-restored")[0]["notes_tokens"] == compacted["notes_tokens"]
+    (request,) = fake.streamed("answer-pass")
+    assert compaction.CODE_HEADING in str(request.payload["prompt"])
+    check_clean(fake, tmp_path)
+
+
 def test_an_answer_that_stops_inside_its_block_goes_on_from_a_line_break(
     fake: FakeLMStudio, tmp_path: pathlib.Path
 ) -> None:

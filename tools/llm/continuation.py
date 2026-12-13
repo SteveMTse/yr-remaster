@@ -455,6 +455,8 @@ class Runner:
         By now the answer holds the code, and the task says what is left to write.
         """
         st = self.state
+        if st.notes and not st.kept_notes:
+            st.kept_notes, st.kept_notes_tokens = st.notes, st.notes_tokens
         trimmed = compaction.without_code(st.notes)
         if len(trimmed) < len(st.notes.strip()):
             st.notes_tokens = math.ceil(st.notes_tokens * len(trimmed) / len(st.notes))
@@ -536,14 +538,21 @@ class Runner:
         st.force_answer = False
         st.phase = "answer"
         st.answer, st.answer_tokens, st.answer_finished, st.stop_nudges = "", 0, False, 0
+        if st.kept_notes:
+            st.notes, st.notes_tokens = st.kept_notes, st.kept_notes_tokens
+            st.kept_notes, st.kept_notes_tokens = "", 0
+            self._log("notes-restored", notes_tokens=st.notes_tokens)
+        problems = "; ".join(st.problems)
         temperature = self._answer_temperature()
-        self._log("answer-pass", attempt=st.answer_attempts, temperature=temperature)
-        expected = self._base_tokens() + self._fed_tokens()
-        room = self._answer_pass_room()
+        self._log("answer-pass", attempt=st.answer_attempts, temperature=temperature, told=st.problems)
+        retry = compaction.RETRY_NOTE.format(problems=problems) if problems else ""
+        fed = self._fed_tokens() + self._estimate(retry)
+        expected = self._base_tokens() + fed
+        room = self._budget().room(fed)
         if self._raw_ok():
             fmt = self._require_fmt()
             prompt = (
-                fmt.in_reasoning(task.system, task.user, self._effort(), self._fed_text())
+                fmt.in_reasoning(task.system, task.user, self._effort(), self._fed_text() + retry)
                 + fmt.reasoning_close
             )
             payload = self._raw_payload(prompt, room, temperature)
@@ -551,7 +560,8 @@ class Runner:
             seg = self._stream("answer-pass", "/v1/completions", payload, expected, splitter)
         else:
             notes = compaction.CHAT_NOTES + st.notes if st.notes else ""
-            user = task.user + notes + compaction.CHAT_ANSWER_NOW
+            told = compaction.CHAT_RETRY.format(problems=problems) if problems else ""
+            user = task.user + notes + told + compaction.CHAT_ANSWER_NOW
             payload = self._chat_payload(task.system, user, room, temperature, self._quiet_effort())
             seg = self._stream("answer-pass", "/v1/chat/completions", payload, expected, _chat_text)
         self._after_generation(seg)
