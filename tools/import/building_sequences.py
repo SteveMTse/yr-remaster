@@ -1,5 +1,5 @@
 """The frames of listed buildings' build-ups and looping animations, from the art rules and the files' frame
-counts.
+counts, and the offset that places their images, from their foundations.
 
 See docs/design/m3a-rules.md ("Building animations from the art rules").
 """
@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+import footprints
 import miniyaml
 from conversions import ConversionError, ini_bool, integer
 from ini import IniFile, IniSection
@@ -20,6 +21,12 @@ BUILDUP_KEY = "Buildup"
 # then as many shadows, and as upstream's structure template has it, frame 0 is the building and frame 1 its
 # damage.
 BODY_FRAMES: dict[str, int] = {"Body": 0, "DamagedBody": 1}
+
+# The art key that gives a building's size, from which the import places its image.
+FOUNDATION_KEY = "Foundation"
+
+# The sequence format's node whose fields every sequence of an image inherits; it isn't a sequence itself.
+DEFAULTS_KEY = "Defaults"
 
 
 class BuildingSequenceError(ValueError):
@@ -107,17 +114,39 @@ def sequence_frames(
     return fields
 
 
+def building_offset(art: IniFile, building: Building) -> str:
+    """The sequences' `Offset` for the building's image, from its art section's `Foundation`.
+
+    A missing art section or `Foundation`, or one `footprints` can't read, is a `BuildingSequenceError` naming
+    the building.
+    """
+    where = f"{building.image}: "
+    section = _section(art, building.art, where)
+    value = section.get(FOUNDATION_KEY)
+    if value is None:
+        raise BuildingSequenceError(f"{where}[{section.name}] has no {FOUNDATION_KEY}")
+
+    try:
+        size = footprints.parse_foundation(value.text, f"{where}[{section.name}] {FOUNDATION_KEY}")
+    except footprints.FootprintError as error:
+        raise BuildingSequenceError(str(error)) from error
+
+    return footprints.sprite_offset(*size)
+
+
 def import_buildings(
     art: IniFile, buildings: tuple[Building, ...], frame_counts: Mapping[str, int]
 ) -> miniyaml.Tree:
-    """Each listed building's sequences with their frame fields, by image and in list order.
+    """Each listed building's offset and sequences, with their frame fields, by image and in list order.
 
     `frame_counts` holds the frame count of every file the list names; a file missing from it is a
-    `BuildingSequenceError`.
+    `BuildingSequenceError`, and so is a building whose foundation `building_offset` can't read.
     """
     tree: miniyaml.Tree = {}
     for building in buildings:
-        sequences: miniyaml.Tree = {}
+        sequences: miniyaml.Tree = {
+            DEFAULTS_KEY: miniyaml.Node(None, {"Offset": miniyaml.Node(building_offset(art, building), {})})
+        }
         for sequence in building.sequences:
             frames = frame_counts.get(sequence.file)
             if frames is None:

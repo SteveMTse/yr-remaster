@@ -59,6 +59,7 @@ Deploy=100,4,0
 Ready=0,1,1
 
 [TBART]
+Foundation=2x3
 Buildup=TBMK
 ActiveAnim=TB_A
 
@@ -73,6 +74,8 @@ FRAME_COUNTS = {"tbmk.shp": 20, "tb_a.shp": 16}
 
 EXPECTED_BUILDINGS = """
 tb:
+\tDefaults:
+\t\tOffset: 15, -37, 37
 \tmake:
 \t\tLength: 10
 \t\tShadowStart: 10

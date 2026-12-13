@@ -157,6 +157,7 @@ TWO_BUILDINGS_ART = """\
 [TB]
 Buildup=TBMK
 ActiveAnim=TB_A
+Foundation=2x3
 
 [TB_A]
 LoopStart=4
@@ -164,12 +165,18 @@ LoopEnd=8
 
 [TA]
 Buildup=TAMK
+Foundation=1x1
 """
 
 
 def leaf(number: int) -> miniyaml.Node:
     """A field holding a number."""
     return miniyaml.Node(str(number), {})
+
+
+def offset(text: str) -> miniyaml.Node:
+    """A building's `Defaults` holding its offset."""
+    return miniyaml.Node(None, {"Offset": miniyaml.Node(text, {})})
 
 
 def test_files_lists_each_file_once_in_list_order() -> None:
@@ -185,12 +192,49 @@ def test_import_writes_each_buildings_sequences_in_list_order() -> None:
         "tb": miniyaml.Node(
             None,
             {
+                "Defaults": offset("15, -37, 37"),
                 "make": miniyaml.Node(None, {"Length": leaf(15), "ShadowStart": leaf(15)}),
                 "dish": miniyaml.Node(None, {"Start": leaf(4), "Length": leaf(4)}),
             },
         ),
-        "ta": miniyaml.Node(None, {"make": miniyaml.Node(None, {"Length": leaf(6), "ShadowStart": leaf(6)})}),
+        "ta": miniyaml.Node(
+            None,
+            {
+                "Defaults": offset("0, -15, 15"),
+                "make": miniyaml.Node(None, {"Length": leaf(6), "ShadowStart": leaf(6)}),
+            },
+        ),
     }
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        pytest.param("[TA]\nFoundation=1x1\n", r"^tb: no art section TB$", id="no-art-section"),
+        pytest.param("[TB]\nBuildup=TBMK\n", r"^tb: \[TB\] has no Foundation$", id="no-foundation"),
+        pytest.param(
+            "[TB]\nFoundation=Custom\n",
+            r"^tb: \[TB\] Foundation: a custom foundation can't be imported$",
+            id="custom",
+        ),
+        pytest.param(
+            "[TB]\nFoundation=3by2\n",
+            r"^tb: \[TB\] Foundation: expected a foundation such as 3x2, got '3by2'$",
+            id="unreadable",
+        ),
+    ],
+)
+def test_a_building_whose_foundation_cant_be_read_is_refused(text: str, message: str) -> None:
+    with pytest.raises(b.BuildingSequenceError, match=message):
+        b.building_offset(ini.parse_ini(text, "artmd.ini"), TWO_BUILDINGS[0])
+
+
+def test_a_building_without_a_foundation_is_refused() -> None:
+    """Without a foundation there is no offset to place the image by."""
+    art = ini.parse_ini(TWO_BUILDINGS_ART.replace("Foundation=1x1\n", ""), "artmd.ini")
+    counts = {"tbmk.shp": 30, "tb_a.shp": 16, "tamk.shp": 12}
+    with pytest.raises(b.BuildingSequenceError, match=r"^ta: \[TA\] has no Foundation$"):
+        b.import_buildings(art, TWO_BUILDINGS, counts)
 
 
 def test_a_file_without_a_frame_count_is_refused() -> None:

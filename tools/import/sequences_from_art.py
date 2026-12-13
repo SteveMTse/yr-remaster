@@ -261,8 +261,8 @@ def _frame_counts(folder: pathlib.Path, names: Iterable[str]) -> dict[str, int]:
 
 
 def _sequence_count(tree: miniyaml.Tree) -> int:
-    """How many sequences the images of `tree` hold between them."""
-    return sum(len(node.nodes) for node in tree.values())
+    """How many sequences the images of `tree` hold between them, not counting their defaults."""
+    return sum(len(node.nodes.keys() - {building_sequences.DEFAULTS_KEY}) for node in tree.values())
 
 
 def _build_parser() -> argparse.ArgumentParser:
