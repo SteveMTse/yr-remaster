@@ -23,16 +23,10 @@ import answers
 import compaction
 import host
 from budget import MIN_ANSWER_RESERVE, MIN_SEGMENT, Budget
+from effort import API_EFFORT, choose_effort
 from formats import PromptFormat, ReplySplitter, format_for
-from lmstudio import (
-    DelegationError,
-    HttpStatusError,
-    LoadedModel,
-    ReplyCut,
-    Server,
-    ServerUnreachable,
-    StreamFailed,
-)
+from lmstudio import DelegationError, HttpStatusError, LoadedModel, Server
+from recovery import MODEL_OUTAGES, failure_kind, retry_delay
 from runstate import EventLog, RunState, load_state, save_state
 
 # The margin grows when the server counts more than we did, up to this share of the window: a count far off is
@@ -42,14 +36,6 @@ MAX_MARGIN_DIVISOR = 8
 SAFE_CHARS_PER_TOKEN = 3.0
 # The window of a server that doesn't report one: the smallest any of our models is loaded with.
 UNKNOWN_WINDOW = 8192
-EFFORT_ORDER = ("xhigh", "high", "on", "medium", "low")
-# The graded efforts, highest first, for mapping one a model lacks to the nearest it has.
-GRADED_EFFORTS = ("xhigh", "high", "medium", "low")
-# A request's reasoning_effort takes OpenAI's values, which LM Studio maps onto the model's own options:
-# "none" turns reasoning off, and on a model with only off and on, any other value turns it on.
-API_EFFORT = {"off": "none", "on": "high"}
-RETRY_BASE_SECONDS = 10
-RETRY_MAX_SECONDS = 300
 MODEL_POLL_SECONDS = 60
 MEMORY_WAIT_SECONDS = 600
 MEMORY_POLL_SECONDS = 30
@@ -69,17 +55,9 @@ MAX_REASONING_LOOPS = 2
 MAX_STOP_NUDGES = 2
 # Compute errors in a row before each request's budget is halved: a long generation can exhaust GPU memory.
 COMPUTE_ERRORS_BEFORE_SHRINKING = 2
-HTTP_SERVER_ERROR = 500
 # Engines whose raw replies show the reasoning's close marker and the end of turn. llama.cpp drops special
 # tokens from raw text, so where its reply turned from reasoning to answer can't be seen there.
 VISIBLE_MARKER_ENGINES = frozenset({"mlx-llm"})
-_OVERFLOW = re.compile(r"context length|tokens to keep|context window|context size|too long|exceed", re.I)
-_NOT_LOADED = re.compile(r"not loaded|no model|model not found|unknown model|no models loaded", re.I)
-_TRANSIENT_STATUS = frozenset({408, 429})
-# A linked Mac that is asleep, off or restarting: LM Link answers for it with these.
-_GATEWAY_STATUS = frozenset({502, 503, 504})
-# Failures that mean the model is unavailable for now, though the model list may still show it.
-_MODEL_OUTAGES = frozenset({"not-loaded", "gateway"})
 
 
 class RunFailed(DelegationError):
@@ -154,47 +132,6 @@ class RunResult:
     peak_context: float
     prompt_tokens: int | None
     warnings: tuple[str, ...] = ()
-
-
-def choose_effort(
-    requested: str, options: tuple[str, ...], default: str | None
-) -> tuple[str | None, str | None]:
-    """(the reasoning_effort to send, or None for the default; the model's option that will be in effect).
-
-    "max" is the highest option the model lists. A value it doesn't list maps to the nearest one it does, the
-    higher of two as near, where LM Studio would silently fall back to its default.
-    """
-    if not options:
-        if requested == "max":
-            return None, default
-        return API_EFFORT.get(requested, requested), requested
-    best = next((o for o in EFFORT_ORDER if o in options), default)
-    if requested == "max":
-        chosen = best
-    elif requested in options:
-        chosen = requested
-    elif requested in ("none", "off"):
-        chosen = "off" if "off" in options else default
-    else:
-        chosen = _nearest_effort(requested, options) or ("on" if "on" in options else best)
-    if chosen is None or chosen == default:
-        return None, chosen
-    return API_EFFORT.get(chosen, chosen), chosen
-
-
-def _nearest_effort(requested: str, options: tuple[str, ...]) -> str | None:
-    """The graded option nearest `requested`, the higher of two as near; None if either isn't graded."""
-    graded = [option for option in GRADED_EFFORTS if option in options]
-    if requested not in GRADED_EFFORTS or not graded:
-        return None
-    rank = GRADED_EFFORTS.index(requested)
-    # Sorted highest first, so min keeps the higher of two options as near.
-    return min(graded, key=lambda option: abs(GRADED_EFFORTS.index(option) - rank))
-
-
-def retry_delay(attempt: int) -> int:
-    """Seconds to wait before retry number `attempt` (from zero): 10, doubling up to 5 minutes."""
-    return min(RETRY_BASE_SECONDS << attempt, RETRY_MAX_SECONDS)
 
 
 @dataclass
@@ -910,7 +847,7 @@ class Runner:
         st, limits = self.state, self._limits
         failure = failure_kind(error)
         # One model outage is one recovery, however many polls it takes: --max-wait bounds those.
-        if failure not in _MODEL_OUTAGES or st.model_waited == 0:
+        if failure not in MODEL_OUTAGES or st.model_waited == 0:
             st.recoveries += 1
         self._log("recovery", failure=failure, error=str(error)[:400], count=st.recoveries)
         if st.recoveries > limits.max_recoveries:
@@ -931,7 +868,7 @@ class Runner:
             delay = retry_delay(st.compute_errors - 1)
             self._log("compute-wait", seconds=delay, budget_scale=st.budget_scale)
             self._sleep(delay)
-        elif failure in _MODEL_OUTAGES:
+        elif failure in MODEL_OUTAGES:
             # The model list can't say when a model it still shows is served again: only a request can. One
             # gone from the list is waited for, or reloaded, by the model check before the next request.
             self._poll_model(str(error))
@@ -1298,29 +1235,3 @@ def _to_resume(saved: RunState | None, digest: str) -> RunState | None:
             model_waited=0.0,
         )
     return saved if saved.phase not in ("done", "failed") else None
-
-
-def failure_kind(error: DelegationError) -> str:
-    """How to recover from `error`.
-
-    One of overflow, not-loaded, gateway, compute, refused, stalled, cut and unreachable.
-    """
-    if isinstance(error, HttpStatusError):
-        return _reported_failure(error.body, error.status)
-    if isinstance(error, StreamFailed):
-        return _reported_failure(str(error), None)
-    if isinstance(error, ReplyCut):
-        return "stalled" if error.stalled else "cut"
-    return "unreachable" if isinstance(error, ServerUnreachable) else "compute"
-
-
-def _reported_failure(text: str, status: int | None) -> str:
-    """How to recover from an error the server reported, with an HTTP status or (None) inside a stream."""
-    if status in _GATEWAY_STATUS:
-        return "gateway"
-    server_side = status is None or status >= HTTP_SERVER_ERROR or status in _TRANSIENT_STATUS
-    if _OVERFLOW.search(text) and (status is None or status < HTTP_SERVER_ERROR):
-        return "overflow"
-    if _NOT_LOADED.search(text):
-        return "not-loaded"
-    return "compute" if server_side else "refused"

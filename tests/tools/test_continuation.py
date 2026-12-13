@@ -97,42 +97,6 @@ def test_a_model_default_effort_is_left_to_the_server(fake: FakeLMStudio, tmp_pa
     assert "reasoning_effort" not in fake.streamed("chat")[0].payload
 
 
-@pytest.mark.parametrize(
-    ("requested", "options", "default", "expected"),
-    [
-        ("max", ("off", "low", "high", "xhigh", "on"), "high", ("xhigh", "xhigh")),
-        ("max", ("off", "on"), "on", (None, "on")),
-        ("max", (), None, (None, None)),
-        ("high", ("off", "on"), "on", (None, "on")),
-        ("xhigh", ("off", "on"), "on", (None, "on")),
-        ("off", ("off", "on"), "on", ("none", "off")),
-        ("none", ("off", "low", "high"), "high", ("none", "off")),
-        ("low", ("off", "low", "high", "xhigh"), "high", ("low", "low")),
-        ("medium", ("off", "low", "high", "xhigh"), "high", (None, "high")),
-        ("medium", ("off", "low", "xhigh"), "high", ("low", "low")),
-        ("high", ("off", "low", "xhigh"), "low", ("xhigh", "xhigh")),
-        ("low", ("off", "high", "xhigh"), "xhigh", ("high", "high")),
-        ("xhigh", ("off", "low", "high"), "low", ("high", "high")),
-        ("off", (), None, ("none", "off")),
-        ("on", (), None, ("high", "on")),
-        ("high", (), None, ("high", "high")),
-    ],
-)
-def test_choose_effort(
-    requested: str,
-    options: tuple[str, ...],
-    default: str | None,
-    expected: tuple[str | None, str | None],
-) -> None:
-    """The API takes only none..xhigh: "off" and "on" must be translated, and missing options mapped."""
-    assert continuation.choose_effort(requested, options, default) == expected
-
-
-def test_retry_delay_doubles_up_to_five_minutes() -> None:
-    """Waits for a server that went away grow, but never past five minutes."""
-    assert [continuation.retry_delay(i) for i in range(7)] == [10, 20, 40, 80, 160, 300, 300]
-
-
 # ---------------------------------------------------------------------- continuation
 
 

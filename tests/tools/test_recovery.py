@@ -1,4 +1,4 @@
-"""Tests for the classifier that picks how the delegation runner recovers from each failure."""
+"""Tests for how the delegation runner recovers: the kind of each failure, and the waits between tries."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "llm"))
 
-import continuation
 import lmstudio
+import recovery
 
 OVER = "The number of tokens to keep from the initial prompt is greater than the context length."
 
@@ -58,12 +58,17 @@ _ROWS: list[tuple[lmstudio.DelegationError, str, str]] = [
 )
 def test_each_failure_gets_the_recovery_for_its_cause(error: lmstudio.DelegationError, kind: str) -> None:
     """A wrong kind wastes the run: a full window retried as an engine error overflows again."""
-    assert continuation.failure_kind(error) == kind
+    assert recovery.failure_kind(error) == kind
 
 
 def test_the_table_reaches_every_recovery() -> None:
     """A recovery that no row reaches would go untested."""
-    returned = {continuation.failure_kind(error) for error, _, _ in _ROWS}
+    returned = {recovery.failure_kind(error) for error, _, _ in _ROWS}
     expected = {kind for _, kind, _ in _ROWS}
     assert returned <= KINDS
     assert expected == KINDS
+
+
+def test_retry_delay_doubles_up_to_five_minutes() -> None:
+    """Waits for a server that went away grow, but never past five minutes."""
+    assert [recovery.retry_delay(i) for i in range(7)] == [10, 20, 40, 80, 160, 300, 300]
