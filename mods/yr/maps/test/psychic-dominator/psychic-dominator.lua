@@ -208,7 +208,10 @@ RunDominatorThenFreed = function(onDone)
 end
 
 -- The dominator takes a controller and the GI it holds: both are Tester's, and the GI, free, stays Tester's when
--- the controller dies (D-058, D-059).
+-- the controller dies (D-058, D-059). The controller's change of owner frees its units at the frame's end, before
+-- the GI's, only if the take reaches the controller first, and only then must the controller pass over the GI the
+-- take has unlinked. The take finds the units in the actor map, whose bins list them in the order they entered the
+-- world: the two cells share a bin, and the GI enters the world again, after the controller, when it is taken.
 RunDominatorTakesPair = function(onDone)
 	local case = "dominator-takes-pair"
 	local cell = DominatorTakesPairCell
