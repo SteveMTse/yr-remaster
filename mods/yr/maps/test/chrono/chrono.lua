@@ -7,7 +7,7 @@
      tools/testmaps/run_test_map.py chrono
    which starts the game on this map and prints the "TEST chrono" lines of the lua log.
    Tester owns the legionnaires and Enemy the rest unless a case says otherwise; each case places its own actors in a
-   lane of its own, but for two buildings the map places, as a building a script creates plays its build-up first:
+   lane of its own, but for three buildings the map places, as a building a script creates plays its build-up first:
      frozen                  a tank a legionnaire holds neither drives off nor fires when ordered, and a GI can't
                              take aim at it;
      strength-ratio          a tank of twice the strength is erased EraseTicks after one held beside it;
@@ -45,6 +45,7 @@
      held-not-sold           a held power plant can't be sold until let go;
      held-not-crushed        a held soldier can't be crushed by a tank sent onto him until let go;
      held-changes-hands      a held tank the script hands to the legionnaire's side goes free at once, unharmed;
+     held-not-captured       a held power plant can't be captured by an engineer until let go;
      held-deploy-waits       a held terrorist's deploy, queued before the hold, waits for him to be let go, and he
                              goes off then.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
@@ -59,14 +60,15 @@ Tester = Player.GetPlayer("Tester")
 Enemy = Player.GetPlayer("Enemy")
 Neutral = Player.GetPlayer("Neutral")
 
--- held-yard-stays's construction yard and held-not-sold's power plant, which the map places on their lanes' target
--- cells: a building a script creates plays its build-up, during which it can be neither undeployed nor sold.
--- luacheck: read globals HeldYard HeldPlant
+-- held-yard-stays's construction yard and the power plants of held-not-sold and held-not-captured, which the map
+-- places on their lanes' target cells: a building a script creates plays its build-up first, during which it can be
+-- neither undeployed nor sold.
+-- luacheck: read globals HeldYard HeldPlant CapturePlant
 
 -- Every case has a lane of its own: its legionnaire stands on the lane's cell and the rest a few cells east of it. The
--- lanes stand eight rows or twenty columns apart, beyond any weapon's reach here, but for the last, which stands where
--- the map had room left, at least seven cells from any other lane's actors; and every unit here holds its fire unless a
--- case says otherwise. A cell is on this isometric map only where its x is above its y and their sum is at
+-- lanes stand eight rows or twenty columns apart, beyond any weapon's reach here, but for the last two, which stand
+-- where the map had room left, at least seven cells from any other lane's actors; and every unit here holds its fire
+-- unless a case says otherwise. A cell is on this isometric map only where its x is above its y and their sum is at
 -- most 144, and a unit off the map can't deploy. Water covers the five by five cells from (66, 28) and from (54, 36),
 -- where the two submarines stand, and the rest is land.
 FrozenLane = CPos.New(20, 6)
@@ -97,6 +99,7 @@ HeldBiteMidLeapLane = CPos.New(80, 46)
 HeldNotSoldLane = CPos.New(68, 54)
 HeldDesolatorHarmlessLane = CPos.New(72, 62)
 HeldChangesHandsLane = CPos.New(83, 53)
+HeldNotCapturedLane = CPos.New(134, 2)
 
 -- Where a lane's first target stands: four cells east of its legionnaire, well inside the beam's reach here.
 TargetOffset = CVec.New(4, 0)
@@ -1192,6 +1195,41 @@ RunHeldChangesHands = function(onDone)
 	end)
 end
 
+-- A building held by a beam can't be captured, which would take it out of the beam's reach as a sale would: an
+-- engineer of Tester's ordered to capture a held power plant leaves it Enemy's; once the beam has let go, the engineer
+-- does capture it, so the case can't pass merely because it never could.
+RunHeldNotCaptured = function(onDone)
+	local case = "held-not-captured"
+	TestMap.Look(HeldNotCapturedLane)
+
+	local legionnaire = CreateLegionnaire(HeldNotCapturedLane)
+	local plant = CapturePlant
+	local engineer = Actor.Create("engineer", true, { Owner = Tester, Location = HeldNotCapturedLane + CVec.New(2, 2) })
+
+	Trigger.AfterDelay(SettleDelay, function()
+		legionnaire.Attack(plant, true, true)
+
+		Trigger.AfterDelay(OrderDelay, function()
+			engineer.Capture(plant)
+
+			Trigger.AfterDelay(HoldDelay, function()
+				if plant.Owner ~= Enemy then
+					TestMap.Report(case, false, "the held power plant was captured")
+					return
+				end
+
+				WhenReleased(legionnaire, function()
+					engineer.Capture(plant)
+					TestMap.WaitFor(case, function() return plant.Owner == Tester end, DateTime.Seconds(10), function()
+						TestMap.Report(case, true, "the held power plant stayed Enemy's, and was captured once let go")
+						onDone()
+					end, "the power plant was never captured once the beam let go")
+				end)
+			end)
+		end)
+	end)
+end
+
 -- A deploy queued before a hold waits for its end, as a held unit's other orders do: a terrorist told to wait a moment
 -- and then to deploy, which blows him up, is held before the wait is over, and stays whole until the beam lets go.
 -- Once it has, he goes off, so the case can't pass merely because he never could. A terrorist has no deploy facing, so
@@ -1232,12 +1270,12 @@ WorldLoaded = function()
 		"transport-frozen", "slowed-reload-erases", "killed-releases", "drone-held", "parachute-out-of-reach",
 		"submerged-out-of-reach", "rocketeer-out-of-reach", "held-sub-surfaced", "ifv-erases",
 		"radiation-harmless", "held-mid-leap", "held-bite-mid-leap", "held-desolator-harmless", "held-yard-stays",
-		"held-not-sold", "held-not-crushed", "held-changes-hands", "held-deploy-waits" })
+		"held-not-sold", "held-not-crushed", "held-changes-hands", "held-not-captured", "held-deploy-waits" })
 
 	TestMap.RunInTurn({ RunFrozen, RunStrengthRatio, RunEliteFaster, RunReleasedUnharmed, RunBeamsAddUp,
 		RunErasedCredited, RunDroneErasedWithHost, RunNeverAircraft, RunSplashHarmless, RunBuildingErased,
 		RunTransportFrozen, RunSlowedReloadErases, RunKilledReleases, RunDroneHeld, RunParachuteOutOfReach,
 		RunSubmergedOutOfReach, RunRocketeerOutOfReach, RunHeldSubSurfaced, RunIfvErases,
 		RunRadiationHarmless, RunHeldMidLeap, RunHeldBiteMidLeap, RunHeldDesolatorHarmless, RunHeldYardStays,
-		RunHeldNotSold, RunHeldNotCrushed, RunHeldChangesHands, RunHeldDeployWaits })
+		RunHeldNotSold, RunHeldNotCrushed, RunHeldChangesHands, RunHeldNotCaptured, RunHeldDeployWaits })
 end

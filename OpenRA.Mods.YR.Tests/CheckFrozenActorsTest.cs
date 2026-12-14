@@ -102,6 +102,7 @@ namespace OpenRA.Mods.YR.Tests
 				TraitYaml.Load<CargoInfo>(disabled),
 				TraitYaml.Load<PeriodicExplosionInfo>(("Weapon", "blast"), ("RequiresCondition", "deployed && !frozen")),
 				TraitYaml.Load<SellableInfo>(disabled),
+				TraitYaml.Load<CapturableInfo>(("Types", "building"), disabled),
 				TraitYaml.Load<ChronoshiftableWithSpriteEffectInfo>(disabled),
 				Crushable(disabled),
 				PortableChrono(paused),
@@ -162,6 +163,7 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("Cargo")]
 		[TestCase("PeriodicExplosion")]
 		[TestCase("Sellable")]
+		[TestCase("Capturable")]
 		[TestCase("Crushable")]
 		[TestCase("Chronoshiftable")]
 		[TestCase("ChronoshiftableWithSpriteEffect")]
@@ -172,6 +174,7 @@ namespace OpenRA.Mods.YR.Tests
 				"Cargo" => TraitYaml.Load<CargoInfo>(),
 				"PeriodicExplosion" => TraitYaml.Load<PeriodicExplosionInfo>(("Weapon", "blast")),
 				"Sellable" => TraitYaml.Load<SellableInfo>(),
+				"Capturable" => TraitYaml.Load<CapturableInfo>(("Types", "building")),
 				"Crushable" => Crushable(),
 				"Chronoshiftable" => TraitYaml.Load<ChronoshiftableInfo>(),
 				"ChronoshiftableWithSpriteEffect" => TraitYaml.Load<ChronoshiftableWithSpriteEffectInfo>(),

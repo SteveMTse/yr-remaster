@@ -47,6 +47,9 @@ Actors:
 	HeldPlant: gapowr
 		Owner: Enemy
 		Location: 72,54
+	CapturePlant: gapowr
+		Owner: Enemy
+		Location: 138,2
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 
