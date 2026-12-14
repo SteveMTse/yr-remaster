@@ -779,8 +779,8 @@ traits that every new unit would have to repeat; disposing of the actor without 
 which credits no one.
 Consequences: an erased unit vanishes; an effect for the erase would come from `Erasable`
 itself. A building's `ShakeOnDeath`, which has no condition and names no damage types,
-still shakes the screen. A transport that lets its passengers out when it dies does so
-here too.
+still shakes the screen. Even a transport that lets its passengers out when it dies kills
+them here: out of the world, it isn't on the ground, where `Cargo` lets them out.
 
 ## D-050 — A leap's claim on its target ends with the leap (2026-12-14, M3)
 Context: the engine's `EdibleByLeap` lets only one actor at a time leap at its actor, and

@@ -13,8 +13,8 @@ importer.
 ## What the original does
 
 - **The terror drone** runs at an enemy unit and jumps on it. A soldier dies at once. A
-  vehicle takes the drone inside: the drone damages it from there at its weapon's rate,
-  and the vehicle rocks and throws sparks. Nothing can shoot the drone while it is inside.
+  vehicle takes the drone inside: the drone damages it from there at its weapon's rate.
+  Nothing can shoot the drone while it is inside.
   If the drone's damage kills the vehicle, the drone comes out unharmed and goes on; if
   anything else kills the vehicle, the drone dies with it. A service depot that repairs the
   vehicle, or a repair IFV, removes the drone. A drone doesn't attack buildings, nor a unit
@@ -74,7 +74,7 @@ vehicle, holds it:
 
 - it grants **an infested condition** while it holds a drone. The condition disables the
   vehicle's `Targetable@infestable`, whose target type is the only one the infest weapon
-  may hit, so no second drone picks it, and turns on the sparks;
+  may hit, so no second drone picks it;
 - it **deals the drone's damage** itself, since the drone, out of the world, runs no
   activity and so attacks nothing: every reload delay of the infest weapon, modified by the
   drone's reload modifiers, it applies the weapon's warheads to itself, with the drone as
@@ -96,21 +96,21 @@ transports already.
 | Killed by anything else | Killed by that attacker; out of the world, it leaves no explosion or wreck | The original kills it with the host; the engine kills carried passengers the same way |
 | Healed by another actor: a depot's repair or a repair IFV | Killed by the healer | The depot's repair is damage below zero from the depot (`Resupply`, line 317); a vehicle's own healing, such as veterancy's, comes from itself and keeps the drone |
 | It or the drone changes hands, and the two are no longer enemies | Released, once the vehicle is in the world, on the nearest free cell next to it; killed by the vehicle if there is none | Its weapon may hit only enemies; the original doesn't say. `Infestable` checks on each tick rather than when either changes hands: a vehicle in a transport changes hands with it, and has no cell to let the drone out next to until it is unloaded |
-| Disposed of without dying | Disposed of | Nothing is left for it to come out of |
+| Disposed of without dying, as an MCV that deploys is | Disposed of | Nothing is left for it to come out of; whether the original lets a drone out of an MCV that deploys is unchecked |
 | Enters a transport | Stays inside; no damage until the vehicle is unloaded, and the countdown to the next hit resumes where it stopped | The engine still ticks the traits of an actor that is out of the world, so `Infestable` checks that the vehicle is in the world |
 | Its transport is destroyed | Killed with the vehicle, or, if the transport lets the vehicle out, stays inside it | The transport kills or ejects its passengers; the rows above follow |
 | Made invulnerable, or frozen by the chrono beam | Stays inside; an invulnerable vehicle's damage modifiers block the drone's hits, and a frozen vehicle's target types turn the drone's warhead away | The damage is a warhead's, as any other |
 
 The drone itself can die inside only by being killed outright: by a script, or with its
 owner's defeat. `InfestOnAttack` then tells the vehicle, which forgets it: the infested
-condition goes, with the sparks, and nothing comes out.
+condition goes, and nothing comes out.
 
 ### What the drone needs from the rules
 
 - `^Vehicle`: `EdibleByLeap`, `Infestable` and `Targetable@infestable` (disabled by the
   infested condition). The importer removes `Infestable` and the target type from every
-  unit whose rules mark it one a parasite can't enter. The original's sparks over an
-  infested vehicle wait for the art import to read the animation they use.
+  unit whose rules mark it one a parasite can't enter. An effect over an infested vehicle
+  waits for the art import.
 - `dron`: `AttackLeap`, the two armaments, `InfestOnAttack` naming the infest armament.
   `DroneJump`, the weapon whose name the importer matches, is the infest weapon, so its
   damage, rate, range and verses are the original's; `DroneBite`, the kill against
@@ -171,28 +171,42 @@ The units react to it:
   `^ChronoDisable` already pauses `Mobile` on its `chronodisable` condition, whose name we
   reuse; a paused `Cloak` uncloaks, so a held submarine can't dive. A frozen building's
   weapons pause the same way, and a frozen transport neither loads nor unloads: its `Cargo`
-  is disabled, which keeps its passengers aboard and still kills them, or lets them out,
-  when the transport dies (`Cargo` handles its transport's death whether or not it is
-  enabled);
+  is disabled, which keeps its passengers aboard to die with it if it is erased;
+- a leaper's armaments pause too, since a leap can't be cancelled and attacks as it lands,
+  whether or not the attack trait is paused: a drone or dog held in the air lands without
+  biting or going in. A drone's `InfestOnAttack` pauses as well, and `Infest` refuses a
+  drone whose trait is paused, for one held in the tick between its landing and its entry;
+- deploys, transforms and a deployed desolator's eruption pause or are disabled, so a held
+  unit can't change its form or harm anything, nor a held construction yard leave as a
+  vehicle; Yuri's psychic wave is disabled the same way;
+- a held building can't be sold, since selling it would take it out of the beam's reach and
+  refund its owner, and a held unit can't be crushed: a crush is a kill, which damage
+  modifiers don't stop;
 - every `Targetable` but one requires its absence. The one, `Targetable@erasable`, has the
   target type only the temporal weapon lists, so only other legionnaires keep firing at it;
-- `DamageMultiplier@frozen`, with a modifier of 0, keeps off the one harm that reaches a
-  frozen unit through no weapon: radiation, which the radiation layer deals straight to
-  every soldier on its cells. Every warhead, splash included, already leaves a frozen unit
-  alone, since each checks each victim's target types. An erase is a kill, which ignores
-  damage modifiers;
+- `DamageMultiplier@frozen`, with a modifier of 0, keeps off radiation, the one harm but a
+  crush that reaches a frozen unit through no weapon: the radiation layer deals it straight
+  to every soldier on its cells. Every warhead, splash included, already leaves a frozen
+  unit alone, since each checks each victim's target types. An erase is a kill, which
+  ignores damage modifiers;
 - `WithTranslucency`, a small render modifier of ours, draws the unit see-through. The
   engine has no trait that applies alpha alone: `Cloak` also hides the unit from enemies,
-  and `WithColoredOverlay` draws a tinted copy over it. The original's sparkle over a
-  frozen unit waits for the art import to read the animation it uses.
+  and `WithColoredOverlay` draws a tinted copy over it. An effect over a frozen unit waits
+  for the art import.
+
+A held unit's orders wait and go on once the hold ends, as a move does on upstream's paused
+`Mobile`: a drone held as it lands goes in, or bites, once it is let go (D-051). A held
+building's production, power, support powers and repairs go on (D-052).
 
 The engine pauses or disables each of these traits on its own condition, so the rules name
 the frozen condition trait by trait, in `rules/frozen.yaml`: in a template where every
 actor that inherits the trait keeps the template's condition, and in an actor's own rules
 where it gives the trait itself, as an attack trait or a turret usually is, or where it
 takes the template's away and adds its own. `CheckFrozenActors`, a lint rule of ours, fails
-`make test` for any erasable actor that misses one, so a new unit can't be left able to
-fire, cloak or be shot at while frozen.
+`make test` for any erasable actor with such a trait that doesn't name it, so a new unit
+can't be left able to fire, leap, deploy, transform, erupt, cloak, be sold or be shot at
+while frozen. It can't check `Crushable`, whose rules type the engine keeps to itself, so
+the templates gate it.
 
 ### Erasing
 
@@ -203,8 +217,8 @@ effects that spawn actors or fire warheads skip an actor out of the world, so no
 explosion or debris is left. The infantry's death animations and sounds play only for the
 damage types they name, which the erase type isn't. A unit that has died since, in the same
 tick, is left alone; one that has left the world is killed where it is. A transport's
-passengers die with it, or come out of one that lets them out on death, as with any kill,
-and so does a drone inside an erased vehicle.
+passengers die with it, even in one that lets them out on death, since out of the world it
+isn't on the ground, where `Cargo` lets them out; so does a drone inside an erased vehicle.
 
 ### What the legionnaire needs from the rules
 
@@ -218,7 +232,9 @@ and so does a drone inside an erased vehicle.
   gone and a submarine to be surfaced, and a rocketeer, which never lands, isn't erasable
   at all.
 - Every erasable actor: its other `Targetable` traits, attack traits, turrets, `Mobile`,
-  `Cloak` and `Cargo` react to the frozen condition, as the lint rule checks.
+  `Cloak`, `Cargo`, a leaper's armaments, `InfestOnAttack`, deploys, transforms,
+  `PeriodicExplosion` and `Sellable` react to the frozen condition, as the lint rule
+  checks, and so does `Crushable`, which it can't.
 - `cleg`: the temporal weapon in its rookie and elite forms, with their imported rate,
   range and erase rate, and the IFV's beam, which it fires with a legionnaire aboard,
   erases in the same way. The weapon's warheads, the effect included, affect only the
@@ -232,7 +248,8 @@ Each gets a test-map case, and each case is shown to catch a break of what it te
 
 The drone:
 
-1. A soldier it leaps at dies at once, and the drone stands on the soldier's cell.
+1. A soldier it leaps at dies at once, even an elite one, and the drone stands on the
+   soldier's cell.
 2. A vehicle it leaps at takes it in and loses health at the weapon's rate.
 3. The vehicle it kills lets it out unharmed, and it attacks the next.
 4. A vehicle killed by something else takes the drone with it.
@@ -241,7 +258,7 @@ The drone:
    in a transport keeps the drone until it is unloaded.
 7. A vehicle in a transport takes no damage until it is unloaded, and the drone's countdown
    to its next hit waits until then.
-8. A second drone doesn't pick an infested vehicle.
+8. A second drone ordered at an infested vehicle leaves it alone, and goes into a free one.
 9. A vehicle that moves during the leap still takes the drone in.
 10. A vehicle that dies as the drone lands on it leaves the drone on the ground, free.
 11. A vehicle whose transport is destroyed takes its drone with it.
@@ -250,7 +267,7 @@ The drone:
 14. A vehicle killed with a husk on its cell and every cell next to it held kills its drone
     too.
 15. A drone given another order while it leaps at a vehicle obeys it, and the vehicle stays
-    uninfested.
+    uninfested and open to another drone.
 
 The legionnaire:
 
@@ -278,11 +295,20 @@ The two together:
     and loses health to the drone again once the beam lets it go.
 30. A drone whose owner is defeated while it is inside leaves its vehicle uninfested, and
     nothing comes out.
+31. A drone held in the air as it leaps at a tank lands without going in, and goes in once
+    the hold ends; one held as it leaps at a soldier lands without biting him, and bites
+    him once the hold ends.
 
 What the beam can't reach:
 
-31. It can't hold a soldier under its parachute, a submerged submarine or a rocketeer, and
+32. It can't hold a soldier under its parachute, a submerged submarine or a rocketeer, and
     a submarine it holds can't dive.
+
+What a hold stops besides moving and firing:
+
+33. A held desolator gives off no radiation, even deployed.
+34. A held construction yard doesn't undeploy, and a held power plant can't be sold.
+35. A held soldier can't be crushed.
 
 ## Importer
 
