@@ -44,6 +44,7 @@
      held-yard-stays         a held construction yard doesn't undeploy until let go;
      held-not-sold           a held power plant can't be sold until let go;
      held-not-crushed        a held soldier can't be crushed by a tank sent onto him until let go;
+     held-changes-hands      a held tank the script hands to the legionnaire's side goes free at once, unharmed;
      held-deploy-waits       a held terrorist's deploy, queued before the hold, waits for him to be let go, and he
                              goes off then.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
@@ -63,8 +64,9 @@ Neutral = Player.GetPlayer("Neutral")
 -- luacheck: read globals HeldYard HeldPlant
 
 -- Every case has a lane of its own: its legionnaire stands on the lane's cell and the rest a few cells east of it. The
--- lanes stand eight rows or twenty columns apart, beyond any weapon's reach here, and every unit here holds its fire
--- unless a case says otherwise. A cell is on this isometric map only where its x is above its y and their sum is at
+-- lanes stand eight rows or twenty columns apart, beyond any weapon's reach here, but for the last, which stands where
+-- the map had room left, at least seven cells from any other lane's actors; and every unit here holds its fire unless a
+-- case says otherwise. A cell is on this isometric map only where its x is above its y and their sum is at
 -- most 144, and a unit off the map can't deploy. Water covers the five by five cells from (66, 28) and from (54, 36),
 -- where the two submarines stand, and the rest is land.
 FrozenLane = CPos.New(20, 6)
@@ -94,6 +96,7 @@ HeldMidLeapLane = CPos.New(60, 46)
 HeldBiteMidLeapLane = CPos.New(80, 46)
 HeldNotSoldLane = CPos.New(68, 54)
 HeldDesolatorHarmlessLane = CPos.New(72, 62)
+HeldChangesHandsLane = CPos.New(83, 53)
 
 -- Where a lane's first target stands: four cells east of its legionnaire, well inside the beam's reach here.
 TargetOffset = CVec.New(4, 0)
@@ -1159,6 +1162,36 @@ RunHeldNotCrushed = function(onDone)
 	end)
 end
 
+-- A unit that changes hands while a beam holds it goes free at once, unharmed, as a shot fired at it before the
+-- change no longer hits it: a tank the script hands to Tester, whose legionnaire holds it, drives off within a few
+-- ticks, though the legionnaire's last shot would have held it for at least another reload.
+RunHeldChangesHands = function(onDone)
+	local case = "held-changes-hands"
+	TestMap.Look(HeldChangesHandsLane)
+
+	local legionnaire = CreateLegionnaire(HeldChangesHandsLane)
+	local tank = CreateHoldingFire("htnk", Enemy, HeldChangesHandsLane + TargetOffset, Angle.SouthEast)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		legionnaire.Attack(tank, true, true)
+
+		Trigger.AfterDelay(HoldDelay, function()
+			tank.Owner = Tester
+			tank.Move(HeldChangesHandsLane + CVec.New(6, 0))
+
+			WhenMoved(tank, HoldWindow / 5, function(ticks)
+				if tank.Health < tank.MaxHealth then
+					TestMap.Report(case, false, "the tank was hurt")
+					return
+				end
+
+				TestMap.Report(case, true, "the tank drove off unharmed " .. ticks .. " ticks after it changed hands")
+				onDone()
+			end, function() TestMap.Report(case, false, "the tank stayed frozen after it changed hands") end)
+		end)
+	end)
+end
+
 -- A deploy queued before a hold waits for its end, as a held unit's other orders do: a terrorist told to wait a moment
 -- and then to deploy, which blows him up, is held before the wait is over, and stays whole until the beam lets go.
 -- Once it has, he goes off, so the case can't pass merely because he never could. A terrorist has no deploy facing, so
@@ -1199,12 +1232,12 @@ WorldLoaded = function()
 		"transport-frozen", "slowed-reload-erases", "killed-releases", "drone-held", "parachute-out-of-reach",
 		"submerged-out-of-reach", "rocketeer-out-of-reach", "held-sub-surfaced", "ifv-erases",
 		"radiation-harmless", "held-mid-leap", "held-bite-mid-leap", "held-desolator-harmless", "held-yard-stays",
-		"held-not-sold", "held-not-crushed", "held-deploy-waits" })
+		"held-not-sold", "held-not-crushed", "held-changes-hands", "held-deploy-waits" })
 
 	TestMap.RunInTurn({ RunFrozen, RunStrengthRatio, RunEliteFaster, RunReleasedUnharmed, RunBeamsAddUp,
 		RunErasedCredited, RunDroneErasedWithHost, RunNeverAircraft, RunSplashHarmless, RunBuildingErased,
 		RunTransportFrozen, RunSlowedReloadErases, RunKilledReleases, RunDroneHeld, RunParachuteOutOfReach,
 		RunSubmergedOutOfReach, RunRocketeerOutOfReach, RunHeldSubSurfaced, RunIfvErases,
 		RunRadiationHarmless, RunHeldMidLeap, RunHeldBiteMidLeap, RunHeldDesolatorHarmless, RunHeldYardStays,
-		RunHeldNotSold, RunHeldNotCrushed, RunHeldDeployWaits })
+		RunHeldNotSold, RunHeldNotCrushed, RunHeldChangesHands, RunHeldDeployWaits })
 end

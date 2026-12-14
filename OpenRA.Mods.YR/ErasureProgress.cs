@@ -50,19 +50,25 @@ namespace OpenRA.Mods.YR
 
 		/// <summary>
 		/// Holds the target with <paramref name="firer"/>'s beam, which adds <paramref name="erasePerTick"/> on each tick
-		/// before <paramref name="windowEnd"/>. A beam that already holds the target keeps its place among the others and
-		/// takes the new rate and window; a beam that holds it anew, or again after letting go, comes after them.
+		/// before <paramref name="windowEnd"/>, unless <paramref name="canHold"/> says the firer can no longer hold it. A
+		/// beam that already holds the target keeps its place among the others and takes the new rate and window; a beam
+		/// that holds it anew, or again after letting go, comes after them.
 		/// </summary>
 		/// <param name="firer">The actor that fires the beam.</param>
 		/// <param name="erasePerTick">What the beam adds on each tick: at least 1.</param>
 		/// <param name="windowEnd">The first tick on which the beam no longer holds the target.</param>
-		public void Hold(TFirer firer, int erasePerTick, int windowEnd)
+		/// <param name="canHold">Whether a firer can still hold the target: false for one that has died since it fired, for
+		/// example.</param>
+		public void Hold(TFirer firer, int erasePerTick, int windowEnd, Func<TFirer, bool> canHold)
 		{
 			if (firer == null)
 				throw new ArgumentNullException(nameof(firer));
 
 			if (erasePerTick < 1)
 				throw new ArgumentOutOfRangeException(nameof(erasePerTick), erasePerTick, "A beam must add at least 1.");
+
+			if (!canHold(firer))
+				return;
 
 			var beam = new Beam(firer, erasePerTick, windowEnd);
 			for (var i = 0; i < beams.Count; i++)
@@ -75,6 +81,13 @@ namespace OpenRA.Mods.YR
 			}
 
 			beams.Add(beam);
+		}
+
+		/// <summary>Lets go of every beam and sets the progress back to zero, as the last beam to let go does.</summary>
+		public void LetGo()
+		{
+			beams.Clear();
+			Progress = 0;
 		}
 
 		/// <summary>
