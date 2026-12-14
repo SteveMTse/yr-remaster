@@ -1,7 +1,7 @@
-# Mastermind: a tank whose psychic weapon takes enemy units under its control, and which seeks them on its own. How
-# many it holds, and the harm holding them does it, come from the rules import; its name, cost, health, armor, speeds
-# and sight are htnk's until the importer replaces them with the original's. The Yuri side, M4c, makes it buildable.
-mind:
+# The Mastermind's body: a tank whose psychic weapon takes enemy units under its control, and which seeks them on its
+# own. Its name, cost, health, armor, speeds and sight are htnk's until the rules import replaces them with the
+# original's, and its art is mind's whatever the actor's name.
+^Mastermind:
 	Inherits: ^Vehicle
 	Inherits@MC: ^MindControllable
 	Valued:
@@ -36,11 +36,19 @@ mind:
 	AutoTargetPriority@DEFAULT:
 		ValidTargets: MindControl
 	RenderSprites:
+		Image: mind
 	Selectable:
 		Bounds: 1544, 2509, 0, -289
 	RenderVoxels:
+		Image: mind
 		NormalsPalette: ts-normals
 	WithVoxelBody:
 	Voiced:
 		VoiceSet: SovietVehicleVoice
 	HitShape:
+
+# The Mastermind. How many units it holds, and the harm holding them does it, the rules import writes to this actor
+# alone, so that a test map can build one on the template with numbers of its own. The Yuri side, M4c, makes it
+# buildable.
+mind:
+	Inherits: ^Mastermind

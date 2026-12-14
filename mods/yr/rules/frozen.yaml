@@ -39,6 +39,12 @@
 	ChronoshiftableWithSpriteEffect:
 		RequiresCondition: !chronodisable
 
+^Mastermind:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+	MindController:
+		PauseOnCondition: chronodisable
+
 ^MindControllable:
 	Targetable@MC:
 		RequiresCondition: !controlled && !chronodisable
@@ -294,12 +300,6 @@ limo:
 
 mgtk:
 	AttackFrontal:
-		PauseOnCondition: chronodisable
-
-mind:
-	AttackFrontal:
-		PauseOnCondition: chronodisable
-	MindController:
 		PauseOnCondition: chronodisable
 
 mtnk:
