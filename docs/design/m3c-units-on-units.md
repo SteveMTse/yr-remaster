@@ -92,7 +92,7 @@ transports already.
 
 | Event at the vehicle | What happens to the drone | Why |
 |---|---|---|
-| Killed by the drone's damage | Released, in a frame-end task queued after the vehicle has left the world, on the vehicle's cell or, if a husk or another unit holds it, the nearest free cell next to it; killed by the same attacker if there is none | The original lets it out unharmed to go on |
+| Killed by the drone's damage | Released on the next tick, once the vehicle has left the world and its husk, if any, is placed, on the vehicle's cell or, if a husk or another unit holds it, the nearest free cell next to it; killed by the same attacker if there is none | The original lets it out unharmed to go on |
 | Killed by anything else | Killed by that attacker; out of the world, it leaves no explosion or wreck | The original kills it with the host; the engine kills carried passengers the same way |
 | Healed by another actor: a depot's repair or a repair IFV | Killed by the healer | The depot's repair is damage below zero from the depot (`Resupply`, line 317); a vehicle's own healing, such as veterancy's, comes from itself and keeps the drone |
 | It or the drone changes hands, and the two are no longer enemies | Released, once the vehicle is in the world, on the nearest free cell next to it; killed by the vehicle if there is none | Its weapon may hit only enemies; the original doesn't say. `Infestable` checks on each tick rather than when either changes hands: a vehicle in a transport changes hands with it, and has no cell to let the drone out next to until it is unloaded |

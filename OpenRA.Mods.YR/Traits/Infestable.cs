@@ -11,6 +11,7 @@
 
 using System;
 using System.Linq;
+using OpenRA.Effects;
 using OpenRA.GameRules;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Traits;
@@ -138,11 +139,11 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 			}
 
-			// Its own damage killed this actor, so it comes out, once this actor has left the world and its husk, if any,
-			// has been placed. Both happen in frame-end tasks queued during this tick, and a task queued by a frame-end
-			// task runs after them.
+			// Its own damage killed this actor, so it comes out, but only on the next tick: this actor leaves the world
+			// in a frame-end task, which queues the one that places its husk, if any, so only once all of this tick's
+			// have run is it known whether the cell is free.
 			var cell = self.Location;
-			self.World.AddFrameEndTask(w => w.AddFrameEndTask(_ => LetOut(w, infester, cell, true, infester)));
+			self.World.AddFrameEndTask(w => w.Add(new DelayedAction(1, () => LetOut(w, infester, cell, true, infester))));
 		}
 
 		void INotifyActorDisposing.Disposing(Actor self)
