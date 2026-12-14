@@ -174,7 +174,8 @@ local function RunUnload(fortress, gis, onDone)
 		end
 
 		local unloaded = count == 0 and out == Seats
-		TestMap.Report("unload", unloaded, count .. " aboard and " .. out .. " of " .. Seats .. " GIs back on the field")
+		local detail = count .. " aboard and " .. out .. " of " .. Seats .. " GIs back on the field"
+		TestMap.Report("unload", unloaded, detail)
 		if unloaded then
 			onDone()
 		end
@@ -207,7 +208,8 @@ local function RunPsiHoldsFire(fortress, gis, constructionVehicle, onDone)
 			Trigger.AfterDelay(HoldDelay, function()
 				local spared = not engineer.IsDead and engineer.Health == engineer.MaxHealth and engineer.Owner == Enemy
 				local owner = engineer.Owner == Enemy and "the enemy's" or "taken"
-				TestMap.Report("psi-holds-fire", spared, "the engineer is " .. DescribeHealth(engineer) .. " and " .. owner)
+				local detail = "the engineer is " .. DescribeHealth(engineer) .. " and " .. owner
+				TestMap.Report("psi-holds-fire", spared, detail)
 				if spared then
 					onDone(engineer)
 				end
@@ -238,8 +240,9 @@ local function RunBorisFiresOut(fortress, engineer)
 			end
 
 			TestMap.WaitFor("boris-fires-out", function() return killedAboard ~= nil end, HoldDelay, function()
-				TestMap.Report("boris-fires-out", killedAboard, killedAboard and "a shot from inside killed the engineer"
-					or "the engineer died before Boris was aboard")
+				local detail = killedAboard and "a shot from inside killed the engineer"
+					or "the engineer died before Boris was aboard"
+				TestMap.Report("boris-fires-out", killedAboard, detail)
 			end, "nothing fired out of the fortress at the engineer")
 		end)
 	end)
