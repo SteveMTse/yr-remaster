@@ -926,7 +926,10 @@ end
 -- is unhurt; once the beam has let go, its attack goes on, as a held unit's orders do, and it goes in, so the case
 -- can't pass merely because it never could. The drone and the tank stand where a lane's drone and first target stand,
 -- well within the beam's reach, and the leap lasts long enough here for the legionnaire, ordered as it starts, to hold
--- the drone in the air.
+-- the drone in the air. What keeps the held drone out is its paused movement: the leap ends with a short move onto the
+-- drone's spot in the cell, which turns it first, and a held unit's turn waits, so neither the leap nor the entry
+-- queued after it ends until the hold does. The case passes with the drone's armaments and InfestOnAttack unpaused,
+-- then; held-bite-mid-leap shows the armaments' pause.
 RunHeldMidLeap = function(onDone)
 	local case = "held-mid-leap"
 	TestMap.Look(HeldMidLeapLane)
