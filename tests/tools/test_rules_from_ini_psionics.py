@@ -45,6 +45,8 @@ CONTROLLABLE = {
     "Targetable@MC": _node(TargetTypes=_node("MindControl")),
     "WithIdleOverlay@mindcontrol": _node(Sequence=_node("mindcontrol")),
     "WithMindControlArc": _node(),
+    "ExternalCondition@dominated": _node(Condition=_node("dominated")),
+    "WithIdleOverlay@dominated": _node(Sequence=_node("mark")),
 }
 
 UNITS = """\
@@ -372,5 +374,7 @@ def test_the_committed_table_makes_immune_units_uncontrollable_and_open_building
         "-MindControllable": None,
         "-Targetable@MC": None,
         "-WithIdleOverlay@mindcontrol": None,
+        "-ExternalCondition@dominated": None,
+        "-WithIdleOverlay@dominated": None,
     }
     assert actor_tree["topen"] == {"Inherits@MC": "^MindControllableBuilding"}

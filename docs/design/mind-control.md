@@ -117,15 +117,15 @@ the engine moves a building's owner on capture already, and the same change serv
 A unit the original marks immune to psionics can't be controlled at all, by a controller or
 by the dominator
 ([ImmuneToPsionics](https://modenc.renegadeprojects.com/ImmuneToPsionics)). The importer
-takes `MindControllable`, its target type and its overlay off every unit marked so, as
-M3c's rows take traits off. It leaves the arc (`WithMindControlArc`), which a controller
-draws its own arcs with; on a unit that neither controls nor can be controlled, it draws
-nothing. With no `MindControllable` a unit is no control weapon's target, and the dominator
-doesn't take it. Upstream's throw for a target without the trait (in `MindController`'s
-`Attacking`) stays: only a rules mistake can reach it, and a lint of ours,
-`CheckMindControl`, finds that mistake before a game starts. Immunity to psychic damage
-(`ImmuneToPsionicWeapons`) belongs to the psychic wave, not to control, and comes with the
-wave.
+takes `MindControllable`, its target type and its overlay off every unit marked so, and the
+dominator's mark, a condition and its overlay, as M3c's rows take traits off. It leaves the
+arc (`WithMindControlArc`), which a controller draws its own arcs with; on a unit that
+neither controls nor can be controlled, it draws nothing. With no `MindControllable` a unit
+is no control weapon's target, and the dominator doesn't take it. Upstream's throw for a
+target without the trait (in `MindController`'s `Attacking`) stays: only a rules mistake
+can reach it, and a lint of ours, `CheckMindControl`, finds that mistake before a game
+starts. Immunity to psychic damage (`ImmuneToPsionicWeapons`) belongs to the psychic wave,
+not to control, and comes with the wave.
 
 ### A held unit is not taken again
 

@@ -291,9 +291,9 @@ parser, and our tools stay dependency-free.
   and no controller takes an overload.
 - **Immunity to psionics** (`[[removal]]` with `removes_if = true`): a unit whose section
   sets `ImmuneToPsionics` loses `MindControllable`, its control target type and its control
-  overlay, so no controller can aim at it and the dominator passes over it. It keeps the
-  arc, with which a controller draws its own arcs. A missing or unreadable flag reads as
-  false, as the original reads it.
+  overlay, and the dominator's mark, a condition and its overlay, so no controller can aim
+  at it and the dominator passes over it. It keeps the arc, with which a controller draws
+  its own arcs. A missing or unreadable flag reads as false, as the original reads it.
 - **Buildings open to control** (`[[flag_inherit]]`): the original makes a building immune
   to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
   section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under
