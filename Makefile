@@ -158,6 +158,7 @@ endif
 else
 	@find . -maxdepth 1 -name '*.sln' -exec $(DOTNET) build -c ${CONFIGURATION} -p:TargetPlatform=$(TARGETPLATFORM) \;
 endif
+	@./platform/apple/metal/build.sh
 
 # The yr mod loads files that make import writes from the game's own files.
 IMPORTED_FILES = mods/yr/fluent/imported/game.ftl mods/yr/rules/imported/values.yaml mods/yr/weapons/imported/values.yaml
@@ -228,6 +229,10 @@ test: all
 	@Mod=ra2 ./utility.sh --check-yaml
 	@echo "Running the OpenRA.Mods.YR unit tests..."
 	@$(DOTNET) test OpenRA.Mods.YR.Tests --nologo --verbosity quiet
+	@echo "Running the OpenRA.Platforms.Metal unit tests..."
+	@$(DOTNET) test OpenRA.Platforms.Metal.Tests --nologo --verbosity quiet
+	@echo "Running the Metal renderer's native tests..."
+	@./platform/apple/metal/build.sh test
 
 # See docs/design/pre-commit-hook.md for why the hooks are copied launchers.
 hooks:

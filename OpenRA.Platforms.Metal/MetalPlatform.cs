@@ -1,0 +1,33 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using OpenRA.Platforms.Default;
+using OpenRA.Primitives;
+
+namespace OpenRA.Platforms.Metal
+{
+	// Renders through Metal in the default platform's SDL2 window, sharing its sound and fonts.
+	public sealed class MetalPlatform : IPlatform
+	{
+		readonly DefaultPlatform defaultPlatform = new();
+
+		public IPlatformWindow CreateWindow(Size size, WindowMode windowMode, float scaleModifier,
+			int vertexBatchSize, int indexBatchSize, int videoDisplay, GLProfile profile)
+		{
+			return DefaultPlatform.CreateSdl2Window(size, windowMode, scaleModifier, vertexBatchSize,
+				indexBatchSize, videoDisplay, new MetalGraphicsApi());
+		}
+
+		public ISoundEngine CreateSound(string device) => defaultPlatform.CreateSound(device);
+
+		public IFont CreateFont(byte[] data) => defaultPlatform.CreateFont(data);
+	}
+}

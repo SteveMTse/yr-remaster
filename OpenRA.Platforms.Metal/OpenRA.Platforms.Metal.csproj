@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<EngineRootPath>../engine</EngineRootPath>
+	</PropertyGroup>
+
+	<Import Project="$(EngineRootPath)/Directory.Build.props" />
+
+	<PropertyGroup>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="$(EngineRootPath)/OpenRA.Game/OpenRA.Game.csproj">
+			<Private>False</Private>
+		</ProjectReference>
+
+		<!-- Not Private False like OpenRA.Game: the engine loads a platform in a load context of its own, which finds only the
+		     assemblies the game has loaded and those the platform's deps.json lists, and deps.json leaves Private ones out. -->
+		<ProjectReference Include="$(EngineRootPath)/OpenRA.Platforms.Default/OpenRA.Platforms.Default.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- The tests check the uniform packing and the P/Invoke declarations, which are internal. -->
+		<InternalsVisibleTo Include="OpenRA.Platforms.Metal.Tests" />
+	</ItemGroup>
+
+</Project>

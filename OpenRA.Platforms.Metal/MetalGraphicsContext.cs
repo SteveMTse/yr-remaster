@@ -1,0 +1,365 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Text;
+using OpenRA.Primitives;
+using SDL2;
+
+namespace OpenRA.Platforms.Metal
+{
+	// The engine's IGraphicsContext on libyrmetal: the native layer is single-threaded and holds no per-shader state,
+	// so this owns the context, the bound state each draw reads and one program per set of bindings.
+	sealed class MetalGraphicsContext : IGraphicsContext
+	{
+		const int TriangleList = 2; // yrmetal.h's YRM_PRIMITIVE_TRIANGLE_LIST
+
+		readonly IPlatformWindow window;
+		readonly IntPtr view;
+		readonly int threadId;
+		readonly Dictionary<string, ShaderProgram> programs = new();
+		readonly ConcurrentQueue<Action> releases = new();
+		readonly byte[] messageBuffer = new byte[1024];
+
+		IntPtr boundVertices;
+		IntPtr boundIndices;
+		MetalShader boundShader;
+
+		public IntPtr Handle { get; }
+		public bool IsDisposed { get; private set; }
+		public string GLVersion { get; }
+
+		public MetalGraphicsContext(IPlatformWindow window, IntPtr view, string shaderDirectory)
+		{
+			this.window = window;
+			this.view = view;
+			threadId = Environment.CurrentManagedThreadId;
+
+			var error = new byte[1024];
+			Handle = NativeMethods.ContextCreate(view, shaderDirectory, error, error.Length);
+			if (Handle == IntPtr.Zero)
+				throw new InvalidOperationException($"Metal could not start: {NativeMethods.Text(error)}");
+
+			// From here on the context owns the view: Dispose destroys it.
+			var name = new byte[256];
+			NativeMethods.ContextDeviceName(Handle, name, name.Length);
+			GLVersion = $"Metal ({NativeMethods.Text(name)})";
+		}
+
+		public void VerifyThreadAffinity()
+		{
+			if (Environment.CurrentManagedThreadId != threadId)
+				throw new InvalidOperationException(
+					"Cross-thread operation not valid: Metal must be called from the thread that created the graphics context.");
+		}
+
+		public void Release(Action destroy)
+		{
+			if (IsDisposed)
+				return;
+
+			// OpenGL's threaded context takes a Dispose from any thread while the native layer is single-threaded,
+			// so a foreign one waits for the next Present.
+			if (Environment.CurrentManagedThreadId == threadId)
+				destroy();
+			else
+				releases.Enqueue(destroy);
+		}
+
+		public InvalidOperationException Failure(string what)
+		{
+			var last = LogMessages();
+			return new InvalidOperationException(last == null ? what : $"{what}: {last}");
+		}
+
+		public void BindVertices(IntPtr buffer)
+		{
+			VerifyThreadAffinity();
+			boundVertices = buffer;
+		}
+
+		public void BindIndices(IntPtr buffer)
+		{
+			VerifyThreadAffinity();
+			boundIndices = buffer;
+		}
+
+		public void BindShader(MetalShader shader)
+		{
+			VerifyThreadAffinity();
+			boundShader = shader;
+		}
+
+		public void ForgetVertices(IntPtr buffer)
+		{
+			VerifyThreadAffinity();
+
+			if (boundVertices == buffer)
+				boundVertices = IntPtr.Zero;
+		}
+
+		public void ForgetIndices(IntPtr buffer)
+		{
+			VerifyThreadAffinity();
+
+			if (boundIndices == buffer)
+				boundIndices = IntPtr.Zero;
+		}
+
+		public IVertexBuffer<T> CreateVertexBuffer<T>(int size) where T : struct
+		{
+			VerifyThreadAffinity();
+			return new MetalVertexBuffer<T>(this, size);
+		}
+
+		public T[] CreateVertices<T>(int size) where T : struct
+		{
+			VerifyThreadAffinity();
+
+			// No staging array: the native layer reads the engine's own vertices.
+			return new T[size];
+		}
+
+		public IIndexBuffer CreateIndexBuffer(uint[] indices)
+		{
+			VerifyThreadAffinity();
+			return new MetalIndexBuffer(this, indices);
+		}
+
+		public ITexture CreateTexture()
+		{
+			VerifyThreadAffinity();
+			return new MetalTexture(this);
+		}
+
+		public IFrameBuffer CreateFrameBuffer(Size s)
+		{
+			VerifyThreadAffinity();
+			return new MetalFrameBuffer(this, s, Color.FromArgb(0));
+		}
+
+		public IFrameBuffer CreateFrameBuffer(Size s, Color clearColor)
+		{
+			VerifyThreadAffinity();
+			return new MetalFrameBuffer(this, s, clearColor);
+		}
+
+		public IShader CreateShader(IShaderBindings bindings)
+		{
+			VerifyThreadAffinity();
+			return new MetalShader(this, Program(bindings));
+		}
+
+		public void EnableScissor(int x, int y, int width, int height)
+		{
+			VerifyThreadAffinity();
+
+			if (width < 0)
+				width = 0;
+
+			if (height < 0)
+				height = 0;
+
+			var windowSize = window.EffectiveWindowSize;
+			var surfaceSize = window.SurfaceSize;
+			var scale = window.EffectiveWindowScale;
+
+			// The engine scales its UI in effective pixels while the drawable is sized in native ones.
+			if (windowSize != surfaceSize)
+			{
+				x = (int)Math.Round(scale * x);
+				y = (int)Math.Round(scale * y);
+				width = (int)Math.Round(scale * width);
+				height = (int)Math.Round(scale * height);
+			}
+
+			// The scissor is context-global and clips whatever target is bound, window or framebuffer, as OpenGL's does.
+			NativeMethods.SetScissor(Handle, x, y, width, height);
+		}
+
+		public void DisableScissor()
+		{
+			VerifyThreadAffinity();
+			NativeMethods.DisableScissor(Handle);
+		}
+
+		public void Present()
+		{
+			VerifyThreadAffinity();
+
+			while (releases.TryDequeue(out var destroy))
+				destroy();
+
+			NativeMethods.Present(Handle);
+			LogMessages();
+		}
+
+		public void DrawPrimitives(PrimitiveType pt, int firstVertex, int numVertices)
+		{
+			VerifyThreadAffinity();
+
+			// PrimitiveType's values are yrmetal.h's YRM_PRIMITIVE_*, so the enum casts straight across.
+			Draw((int)pt, IntPtr.Zero, firstVertex, numVertices);
+		}
+
+		public void DrawElements(int numIndices, int offset)
+		{
+			VerifyThreadAffinity();
+
+			if (boundIndices == IntPtr.Zero)
+				throw new InvalidOperationException("DrawElements needs a bound index buffer.");
+
+			if (offset % sizeof(uint) != 0)
+				throw new ArgumentException($"Index offset {offset} is not a multiple of {sizeof(uint)} bytes.", nameof(offset));
+
+			// The engine passes the offset in bytes; yrmetal.h wants an index.
+			Draw(TriangleList, boundIndices, offset / sizeof(uint), numIndices);
+		}
+
+		public void Clear()
+		{
+			VerifyThreadAffinity();
+
+			// OpenGL cleared the colour buffer to opaque black along with depth.
+			NativeMethods.Clear(Handle, true, true);
+		}
+
+		public void EnableDepthBuffer()
+		{
+			VerifyThreadAffinity();
+
+			// As in OpenGL: depth is cleared before the test that reads it is enabled.
+			NativeMethods.Clear(Handle, false, true);
+			NativeMethods.SetDepthTest(Handle, true);
+		}
+
+		public void DisableDepthBuffer()
+		{
+			VerifyThreadAffinity();
+			NativeMethods.SetDepthTest(Handle, false);
+		}
+
+		public void ClearDepthBuffer()
+		{
+			VerifyThreadAffinity();
+			NativeMethods.Clear(Handle, false, true);
+		}
+
+		public void SetBlendMode(BlendMode mode)
+		{
+			VerifyThreadAffinity();
+
+			// BlendMode's values are yrmetal.h's YRM_BLEND_*.
+			NativeMethods.SetBlendMode(Handle, (int)mode);
+		}
+
+		public void SetVSyncEnabled(bool enabled)
+		{
+			VerifyThreadAffinity();
+			NativeMethods.ContextSetVSync(Handle, enabled);
+		}
+
+		public void Dispose()
+		{
+			if (IsDisposed)
+				return;
+
+			while (releases.TryDequeue(out var destroy))
+				destroy();
+
+			foreach (var program in programs.Values)
+				NativeMethods.ShaderDestroy(Handle, program.Handle);
+
+			NativeMethods.ContextDestroy(Handle);
+			SDL.SDL_Metal_DestroyView(view);
+
+			// Handles the engine still holds are then never destroyed: each wrapper's Dispose goes through Release,
+			// which does nothing once the context is gone.
+			IsDisposed = true;
+		}
+
+		ShaderProgram Program(IShaderBindings bindings)
+		{
+			var key = new StringBuilder();
+			key.Append(bindings.VertexShaderName).Append('|').Append(bindings.FragmentShaderName).Append('|').Append(bindings.Stride);
+			foreach (var attribute in bindings.Attributes)
+				key.Append(',').Append(attribute.Name).Append('|').Append((int)attribute.Type).Append('|')
+					.Append(attribute.Components).Append('|').Append(attribute.Offset);
+
+			var name = key.ToString();
+			if (!programs.TryGetValue(name, out var program))
+			{
+				// World traits build their shaders again at every map load and the program holds no per-shader state,
+				// so sharing it stops that growth (uniforms and textures travel with each draw).
+				program = new ShaderProgram(this, bindings);
+				programs[name] = program;
+			}
+
+			return program;
+		}
+
+		string LogMessages()
+		{
+			string last = null;
+			while (true)
+			{
+				var length = NativeMethods.ContextNextMessage(Handle, messageBuffer, messageBuffer.Length);
+				if (length == 0)
+					break;
+
+				last = NativeMethods.Text(messageBuffer);
+				Log.Write("graphics", $"Metal: {last}");
+			}
+
+			return last;
+		}
+
+		unsafe void Draw(int primitive, IntPtr indices, int first, int count)
+		{
+			if (boundShader == null)
+				throw new InvalidOperationException("Draw call without a bound shader.");
+
+			if (boundVertices == IntPtr.Zero)
+				throw new InvalidOperationException("Draw call without a bound vertex buffer.");
+
+			boundShader.PrepareTextures();
+
+			var uniforms = boundShader.Uniforms;
+			fixed (byte* vertexUniforms = uniforms.Vertex, fragmentUniforms = uniforms.Fragment)
+			{
+				// A pinned empty array is a null pointer, which the C API accepts with a size of 0.
+				fixed (IntPtr* textures = boundShader.TextureHandles)
+				{
+					var call = new NativeMethods.DrawCall
+					{
+						Shader = boundShader.Program.Handle,
+						Vertices = boundVertices,
+						Indices = indices,
+						Primitive = primitive,
+						First = first,
+						Count = count,
+						VertexUniforms = (IntPtr)vertexUniforms,
+						VertexUniformsSize = uniforms.Vertex.Length,
+						FragmentUniforms = (IntPtr)fragmentUniforms,
+						FragmentUniformsSize = uniforms.Fragment.Length,
+						Textures = (IntPtr)textures,
+						TextureCount = boundShader.TextureHandles.Length
+					};
+
+					// The native layer checks the call against the shader and reports a mismatch, which Present logs.
+					NativeMethods.Draw(Handle, in call);
+				}
+			}
+		}
+	}
+}
