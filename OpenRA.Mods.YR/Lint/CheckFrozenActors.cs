@@ -1,0 +1,99 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using System.Linq;
+using OpenRA.Mods.Common.Lint;
+using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.YR.Traits;
+using OpenRA.Mods.YR.Warheads;
+using OpenRA.Primitives;
+using OpenRA.Support;
+using OpenRA.Traits;
+
+namespace OpenRA.Mods.YR.Lint
+{
+	/// <summary>
+	/// Checks that an actor a temporal beam can freeze does nothing while frozen: it stops moving, turning its
+	/// turrets, firing and cloaking, neither loads nor unloads, and is aimed at by nothing but a temporal weapon.
+	/// Many of the traits concerned are an actor's own rather than a template's, so the rules must name the frozen
+	/// condition actor by actor, and this finds a trait that doesn't.
+	/// </summary>
+	public class CheckFrozenActors : ILintRulesPass
+	{
+		void ILintRulesPass.Run(Action<string> emitError, Action<string> emitWarning, ModData modData, Ruleset rules)
+		{
+			var temporalTargets = default(BitSet<TargetableType>);
+			foreach (var weapon in rules.Weapons.Values)
+			{
+				if (weapon.Warheads.Any(w => w is TemporalWarhead))
+					temporalTargets = temporalTargets.Union(weapon.ValidTargets);
+			}
+
+			foreach (var actor in rules.Actors.Values)
+			{
+				var erasable = actor.TraitInfoOrDefault<ErasableInfo>();
+				if (erasable == null || string.IsNullOrEmpty(erasable.FrozenCondition))
+					continue;
+
+				var frozen = erasable.FrozenCondition;
+
+				foreach (var pausable in actor.TraitInfos<AttackBaseInfo>())
+					CheckPaused(emitError, actor, pausable, frozen);
+
+				foreach (var pausable in actor.TraitInfos<TurretedInfo>())
+					CheckPaused(emitError, actor, pausable, frozen);
+
+				foreach (var pausable in actor.TraitInfos<MobileInfo>())
+					CheckPaused(emitError, actor, pausable, frozen);
+
+				foreach (var pausable in actor.TraitInfos<CloakInfo>())
+					CheckPaused(emitError, actor, pausable, frozen);
+
+				foreach (var conditional in actor.TraitInfos<CargoInfo>())
+					CheckDisabled(emitError, actor, conditional, frozen);
+
+				foreach (var targetable in actor.TraitInfos<TargetableInfo>())
+				{
+					if (!targetable.TargetTypes.IsSubsetOf(temporalTargets))
+						CheckDisabled(emitError, actor, targetable, frozen);
+				}
+			}
+		}
+
+		static void CheckPaused(Action<string> emitError, ActorInfo actor,
+			PausableConditionalTraitInfo info, string frozen)
+		{
+			if (!ConditionImplication.HoldsWhile(info.PauseOnCondition, frozen))
+				emitError($"{actor.Name}: {TraitKey(info)} must pause while {frozen}, "
+					+ $"but its PauseOnCondition is {ExpressionText(info.PauseOnCondition)}.");
+		}
+
+		static void CheckDisabled(Action<string> emitError, ActorInfo actor, ConditionalTraitInfo info, string frozen)
+		{
+			if (!ConditionImplication.FailsWhile(info.RequiresCondition, frozen))
+				emitError($"{actor.Name}: {TraitKey(info)} must be disabled while {frozen}, "
+					+ $"but its RequiresCondition is {ExpressionText(info.RequiresCondition)}.");
+		}
+
+		// As the rules write it: the info's type name without "Info", then any instance name after an @.
+		static string TraitKey(TraitInfo info)
+		{
+			var key = info.GetType().Name[..^"Info".Length];
+			return string.IsNullOrEmpty(info.InstanceName) ? key : $"{key}@{info.InstanceName}";
+		}
+
+		static string ExpressionText(BooleanExpression expression)
+		{
+			return expression == null ? "empty" : $"'{expression.Expression}'";
+		}
+	}
+}

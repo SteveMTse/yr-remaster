@@ -1,0 +1,340 @@
+# What a temporal beam's hold stops (D-048). A held unit neither moves, turns, fires, cloaks, loads nor unloads, and
+# nothing but the beam aims at it: every trait that would do one of these names the frozen condition, chronodisable,
+# in a template where it can and in a unit's own rules where it must. The CheckFrozenActors lint finds one that
+# doesn't. Upstream's ^ChronoDisable already stops a held unit's movement.
+#
+# Like upstream's, the beam reaches only the ground and the water's surface, so a unit under its parachute and a
+# submerged submarine can't be held, and a rocketeer, which never lands, is not erasable at all.
+
+^Animal:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+^Building:
+	Targetable:
+		RequiresCondition: !chronodisable
+
+^CivilianInfantry:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+^Infantry:
+	TakeCover:
+		PauseOnCondition: chronodisable
+	Targetable:
+		RequiresCondition: !chronodisable
+
+^MindControllable:
+	Targetable@MC:
+		RequiresCondition: !controlled && !chronodisable
+
+^Parachutable:
+	Targetable:
+		RequiresCondition: !parachute && !chronodisable
+	Targetable@airborne:
+		RequiresCondition: parachute && !chronodisable
+	Targetable@erasable:
+		RequiresCondition: !parachute
+
+^ParachutableVehicle:
+	Targetable:
+		RequiresCondition: !parachute && !chronodisable
+	Targetable@airborne:
+		RequiresCondition: parachute && !chronodisable
+	Targetable@erasable:
+		RequiresCondition: !parachute
+
+^Ship:
+	Targetable:
+		RequiresCondition: !chronodisable
+	Targetable@REPAIR:
+		RequiresCondition: damaged && !chronodisable
+
+^Vehicle:
+	Targetable@REPAIR:
+		RequiresCondition: damaged && !chronodisable
+
+^WithSwimSuit:
+	Targetable@WaterBorne:
+		RequiresCondition: swimming && !chronodisable
+
+aegis:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+apoc:
+	AttackTurreted:
+		PauseOnCondition: chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+atesla:
+	AttackTesla:
+		PauseOnCondition: lowpower || chronodisable
+
+bfrt:
+	AttackGarrisoned:
+		PauseOnCondition: chronodisable
+	Cargo:
+		RequiresCondition: !chronodisable
+
+boris:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+bus:
+	Cargo:
+		RequiresCondition: !chronodisable
+
+caoutp:
+	AttackTurreted:
+		PauseOnCondition: chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+carrier:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+cawsh12:
+	AttackGarrisoned:
+		PauseOnCondition: chronodisable
+	Cargo:
+		RequiresCondition: !chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+ccomand:
+	TakeCover:
+		PauseOnCondition: chronodisable
+
+cleg:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+cmin:
+	Targetable@RadiationImmunity:
+		RequiresCondition: !chronodisable
+
+deso:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+	Targetable@RadiationImmunity:
+		RequiresCondition: !chronodisable
+
+dest:
+	AttackFrontal@Spawner:
+		PauseOnCondition: chronodisable
+
+dog:
+	AttackLeap:
+		PauseOnCondition: attacking || attack-cooldown || chronodisable
+
+dred:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+dron:
+	AttackLeap:
+		PauseOnCondition: attacking || attack-cooldown || chronodisable
+	Targetable@RadiationImmunity:
+		RequiresCondition: !chronodisable
+
+dtruck:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+e1:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+	AttackTurreted@deployed:
+		PauseOnCondition: chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+e2:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+flakt:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+fv:
+	AttackTurreted:
+		PauseOnCondition: chronodisable
+	Cargo:
+		RequiresCondition: !chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+gapill:
+	AttackTurreted:
+		PauseOnCondition: chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+ghost:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+gtgcan:
+	AttackTurreted:
+		PauseOnCondition: lowpower || chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+harv:
+	AttackTurreted:
+		PauseOnCondition: chronodisable
+	Targetable@RadiationImmunity:
+		RequiresCondition: !chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+htk:
+	AttackTurreted:
+		PauseOnCondition: chronodisable
+	Cargo:
+		RequiresCondition: !chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+htnk:
+	AttackTurreted:
+		PauseOnCondition: chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+hyd:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+ivan:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+jumpjet:
+	-DamageMultiplier@frozen:
+	-Erasable:
+	-Targetable@erasable:
+	-WithTranslucency@frozen:
+
+lcrf:
+	Cargo:
+		RequiresCondition: !chronodisable
+
+limo:
+	Cargo:
+		RequiresCondition: !chronodisable
+
+mgtk:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+mtnk:
+	AttackTurreted:
+		PauseOnCondition: chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+nabnkr:
+	AttackGarrisoned:
+		PauseOnCondition: chronodisable
+	Cargo:
+		RequiresCondition: !chronodisable
+
+naflak:
+	AttackTurreted:
+		PauseOnCondition: lowpower || chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+nalasr:
+	AttackTurreted:
+		PauseOnCondition: chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+nasam:
+	AttackTurreted:
+		PauseOnCondition: lowpower || chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+robo:
+	AttackTurreted:
+		PauseOnCondition: !robotcontrol || chronodisable
+	Turreted:
+		PauseOnCondition: !robotcontrol || chronodisable
+
+sapc:
+	Cargo:
+		RequiresCondition: !chronodisable
+
+# The two aircraft that can be mind-controlled aren't erasable, so only the mind control's condition counts.
+schp:
+	Targetable@MC:
+		RequiresCondition: !controlled
+
+shad:
+	Targetable@MC:
+		RequiresCondition: !controlled
+
+shk:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+snipe:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+sref:
+	AttackTurreted:
+		PauseOnCondition: chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+sub:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+	Cloak:
+		PauseOnCondition: chronodisable
+	Targetable:
+		RequiresCondition: !underwater && !chronodisable
+	Targetable@erasable:
+		RequiresCondition: !underwater
+	Targetable@UNDERWATER:
+		RequiresCondition: underwater && !chronodisable
+	Targetable@underwater:
+		RequiresCondition: underwater && !chronodisable
+
+tany:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+terror:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+tesla:
+	AttackTesla:
+		PauseOnCondition: lowpower || chronodisable
+
+tnkd:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+ttnk:
+	AttackTurreted:
+		PauseOnCondition: chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
+
+v3:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+yuri:
+	AttackFrontal:
+		PauseOnCondition: chronodisable

@@ -67,3 +67,17 @@ v3:
 # The V3's rocket.
 v3rocket:
 	Inherits: ^BallisticMissile
+
+# The leap picks an armament by target: DroneBite kills a soldier at once, and DroneJump, which fires nothing, puts
+# the drone inside a vehicle (D-047). The drone seeks vehicles as well as soldiers.
+dron:
+	Armament:
+		Weapon: DroneBite
+	Armament@infest:
+		Name: secondary
+		Weapon: DroneJump
+		ReloadingCondition: attack-cooldown
+	InfestOnAttack:
+		ArmamentNames: secondary
+	AutoTargetPriority@DEFAULT:
+		ValidTargets: Infantry, Infestable

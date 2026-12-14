@@ -62,8 +62,9 @@ _PERCENT_PATTERN = re.compile(r"([0-9]+)%")
 _DECIMAL_PATTERN = re.compile(r"(?P<whole>[0-9]*)(?:\.(?P<fraction>[0-9]*))?")
 _TYPE_NAME_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
 
-# The first letters the original reads as true.
+# The first letters the original reads as true, and those it reads as false.
 _TRUE_INITIALS = frozenset("yYtT1")
+_FALSE_INITIALS = frozenset("nNfF0")
 
 
 class ConversionError(ValueError):
@@ -120,6 +121,17 @@ def cells_to_wdist(text: str) -> str:
     leptons = (fixed(stripped) * LEPTONS_PER_CELL + FIXED_ONE // 2) // FIXED_ONE
     wdist = leptons * WDIST_PER_LEPTON
     return f"{wdist // 1024}c{wdist % 1024}"
+
+
+def leptons(text: str) -> int:
+    """Read an INI count of leptons and scale it to WDist, four per lepton.
+
+    One frame is one tick, so a speed in leptons per frame comes out in WDist per tick.
+    """
+    value = integer(text)
+    if value < 0:
+        raise ConversionError(f"not a count of leptons: {text!r}")
+    return value * WDIST_PER_LEPTON
 
 
 def percent(text: str) -> int:
@@ -257,13 +269,15 @@ def actor_name(text: str) -> str:
     return name.lower()
 
 
-def ini_bool(text: str) -> bool:
-    """Read a boolean from its first letter, as the original does.
-
-    Text the original can't read keeps the key's default there; every key read with this one defaults to
-    false, so it reads as false here.
-    """
-    return text.strip()[:1] in _TRUE_INITIALS
+def ini_bool(text: str, *, default: bool = False) -> bool:
+    """Read a boolean from its first letter, as the original does; text it can't read keeps `default`, the
+    key's default there."""
+    initial = text.strip()[:1]
+    if initial in _TRUE_INITIALS:
+        return True
+    if initial in _FALSE_INITIALS:
+        return False
+    return default
 
 
 def occupier_cargo(text: str) -> str:
@@ -300,6 +314,10 @@ def _build_limit_yaml(text: str) -> str:
     return str(build_limit(text))
 
 
+def _leptons_yaml(text: str) -> str:
+    return str(leptons(text))
+
+
 def _speed_yaml(text: str) -> str:
     return str(speed(text))
 
@@ -333,6 +351,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "cells": cells_to_wdist,
     "frames": _frames_yaml,
     "build_limit": _build_limit_yaml,
+    "leptons": _leptons_yaml,
     "speed": _speed_yaml,
     "facing_rate": _facing_rate_yaml,
     "armor": armor,

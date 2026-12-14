@@ -1,0 +1,111 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using OpenRA.Primitives;
+using OpenRA.Traits;
+
+namespace OpenRA.Mods.YR.Traits
+{
+	[Desc("Lets the beams of TemporalWarhead weapons hold the actor. While any beam holds it, it has the frozen condition. On",
+		"each tick, every beam that holds it adds its rate, and once they have added up to ErasureFactor times its",
+		"maximum health, it is killed by the firer of the beam that has held it longest, with damage modifiers ignored. Once",
+		"no beam holds it, the sum goes back to zero, and it comes back unharmed.")]
+	public class ErasableInfo : TraitInfo, Requires<IHealthInfo>, IRulesetLoaded
+	{
+		[FieldLoader.Require]
+		[GrantedConditionReference]
+		[Desc("The condition to grant while any beam holds the actor.")]
+		public readonly string FrozenCondition = null;
+
+		[Desc("How many times its maximum health the beams must add up to before the actor is erased.")]
+		public readonly int ErasureFactor = 10;
+
+		[Desc("The damage types of the kill that erases the actor.")]
+		public readonly BitSet<DamageType> EraseDamageTypes = default;
+
+		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo ai)
+		{
+			if (ErasureFactor < 1)
+				throw new YamlException($"{ai.Name}: {nameof(ErasureFactor)} must be at least 1, but was {ErasureFactor}.");
+
+			var required = (long)ErasureFactor * ai.TraitInfo<IHealthInfo>().MaxHP;
+			if (required > int.MaxValue)
+				throw new YamlException($"{ai.Name}: {nameof(ErasureFactor)} times the actor's maximum health must fit in an int, "
+					+ $"but was {required}.");
+		}
+
+		public override object Create(ActorInitializer init) { return new Erasable(init.Self, this); }
+	}
+
+	public class Erasable : ITick, ISync
+	{
+		// A beam stops once its firer dies or leaves the world, whatever its window: the window only bridges the gaps
+		// between the hits of a firer that goes on firing.
+		static readonly Func<Actor, bool> CanHold = firer => firer.IsInWorld && !firer.IsDead;
+
+		public readonly ErasableInfo Info;
+		readonly ErasureProgress<Actor> progress;
+		int frozenToken = Actor.InvalidConditionToken;
+
+		public Erasable(Actor self, ErasableInfo info)
+		{
+			Info = info;
+			progress = new ErasureProgress<Actor>(info.ErasureFactor * self.Info.TraitInfo<IHealthInfo>().MaxHP);
+		}
+
+		/// <summary>What the beams have added towards erasing the actor since it was last free.</summary>
+		[Sync]
+		public int Progress => progress.Progress;
+
+		/// <summary>
+		/// Holds <paramref name="self"/> with <paramref name="firer"/>'s beam, which adds <paramref name="erasePerTick"/>
+		/// on each tick for the next <paramref name="window"/> ticks.
+		/// </summary>
+		public void Hold(Actor self, Actor firer, int erasePerTick, int window)
+		{
+			if (self.IsDead)
+				return;
+
+			progress.Hold(firer, erasePerTick, self.World.WorldTick + window);
+			if (frozenToken == Actor.InvalidConditionToken)
+				frozenToken = self.GrantCondition(Info.FrozenCondition);
+		}
+
+		void ITick.Tick(Actor self)
+		{
+			if (!progress.IsHeld || self.IsDead)
+				return;
+
+			var erased = progress.Tick(self.World.WorldTick, CanHold);
+			if (!progress.IsHeld)
+				frozenToken = self.RevokeCondition(frozenToken);
+			else if (erased)
+				Erase(self, progress.LongestHolder);
+		}
+
+		void Erase(Actor self, Actor eraser)
+		{
+			// Killed out of the world, as the engine kills a transport's passengers, the actor leaves no husk,
+			// explosion or debris: it is taken out of time, not destroyed (D-049).
+			self.World.AddFrameEndTask(w =>
+			{
+				if (self.IsDead)
+					return;
+
+				if (self.IsInWorld)
+					w.Remove(self);
+
+				self.Kill(eraser, Info.EraseDamageTypes);
+			});
+		}
+	}
+}

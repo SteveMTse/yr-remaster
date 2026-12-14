@@ -30,12 +30,7 @@ namespace OpenRA.Mods.YR.Tests
 		static void Check((string Key, string Value)[] launcherFields, string armamentName = "primary",
 			TraitInfo[] missileTraits = null, IProjectileInfo projectile = null)
 		{
-			var weapon = new WeaponInfo();
-
-			// Loading a projectile needs a running mod, so the field is set the way the weapon loader sets it.
-			if (projectile != null)
-				typeof(WeaponInfo).GetField(nameof(WeaponInfo.Projectile)).SetValue(weapon, projectile);
-
+			var weapon = TraitYaml.Weapon(projectile);
 			missileTraits ??= new TraitInfo[]
 			{
 				TraitYaml.Load<BallisticMissileInfo>(),

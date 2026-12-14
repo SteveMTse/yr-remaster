@@ -248,6 +248,21 @@ parser, and our tools stay dependency-free.
   reported and kept, named shapes stay as they are, and a building that gives its own size
   keeps it and its shapes. `Foundation=Custom`, a size it can't read, or a missing art section
   or `Foundation` is reported, and the building keeps what its rules give.
+- **A leap's speed** (`[[actor_weapon]]`): a dog or a terror drone leaps as its own
+  weapon's projectile, so its `AttackLeap` takes `Speed` from the section of the weapon it
+  names with `Primary`. As with an `[[actor]]` row, only an actor whose resolved rules have
+  exactly the trait key takes it; one that names no weapon, or whose weapon has no section
+  or no such key, keeps its hand-written speed.
+- **What a flag takes away** (`[[removal]]`): the original reads `Parasiteable` and
+  `Warpable` as true unless a section clears them, and a unit that clears one keeps out the
+  terror drone or the temporal beams. Our templates give every vehicle the drone's traits
+  and every erasable unit the beams', so a cleared flag writes a removal (`-Trait:`) of
+  each of its row's traits the actor has. A value the original can't read keeps the
+  default, true.
+- **The erase rate** (`[[warhead_field]]`): a temporal beam's `Damage` is what it adds
+  towards erasing its target each tick (D-048), so it sets `ErasePerTick` of each
+  `Temporal` warhead the weapon carries. Such a weapon has no damage warhead, so the damage
+  rows and the verses pass it by, and it isn't reported as lacking one.
 
 Prerequisites, tech levels and owners are relations between names, not numbers.
 They need the faction and prerequisite naming that M4 designs, so they come
@@ -261,6 +276,7 @@ then.
 | facing rate (`ROT`) | `WAngle` per tick | × 4 | RA2 facings run 0–255, `WAngle` 0–1023; upstream uses the same factor for 21 of 25 ground units and 5 of 8 turrets |
 | time in frames (`ROF`) | ticks | × 1 | one RA2 frame is one OpenRA tick, as upstream balances it; game speed is the mod's `Timestep` |
 | `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream uses for 30 of 31 ground units and most aircraft. The original's movement formula couldn't be confirmed from a primary source; check it in M5's fidelity pass |
+| projectile `Speed` (`AttackLeap.Speed`) | `WDist` per tick | × 4; a negative one is refused | a projectile's speed is in leptons per frame (ModEnc), a lepton is 4 `WDist` as above, and a frame is a tick |
 | percentages (`Verses`) | integer percent | `N%` → N; a plain decimal is a fraction, × 100 and rounded half up to a whole percent | `FIXED.CPP` `Set_ASCII` |
 | `Strength`, `Cost`, `Damage`, `Power` | same | × 1 | same units; negative damage heals in both |
 | time in minutes (`RechargeTime`) | ticks | × 1500, rounded half up | **calibrated, not derived**: the factor upstream uses for every power whose RA2 time it kept, one minute at the default 40 ms tick |
