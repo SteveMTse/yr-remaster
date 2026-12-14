@@ -47,7 +47,8 @@ Neutral = Player.GetPlayer("Neutral")
 -- Every case has a lane of its own: its legionnaire stands on the lane's cell and the rest a few cells east of it.
 -- The lanes stand eight rows or twenty columns apart, beyond any weapon's reach here, and every unit here holds its
 -- fire unless a case says otherwise. A cell is on this isometric map only where its x is well above its y and their
--- sum stays well below 144.
+-- sum stays well below 144. Water covers the five by five cells from (66, 28) and from (54, 36), where the two
+-- submarines stand, and the rest is land.
 FrozenLane = CPos.New(20, 6)
 StrengthRatioLane = CPos.New(40, 6)
 EliteFasterLane = CPos.New(60, 6)
