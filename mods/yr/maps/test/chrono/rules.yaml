@@ -80,8 +80,8 @@ cleg:
 		Modifier: 300
 		RequiresCondition: slowed
 
-# A desolator erupts only once deployed, which takes an order no script can give, so here a script deploys it by
-# granting the condition its deploy grants.
+# A desolator erupts only once deployed. Its case deploys one that a beam already holds, and a hold refuses a deploy
+# order, so here a script deploys it by granting the condition its deploy grants.
 deso:
 	ExternalCondition@deployed:
 		Condition: deployed

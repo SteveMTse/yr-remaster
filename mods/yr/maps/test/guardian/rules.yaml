@@ -9,11 +9,8 @@ shad:
 	Aircraft:
 		IdleBehavior: None
 
-# The undeployed guardian doesn't step aside from the tank, so that undeployed-crushed tests crushing, not dodging.
-# The script holds him by granting him a temporal beam's frozen condition, which it can grant only through a trait for
-# it.
+# The undeployed guardian never steps aside from the tank, so that undeployed-crushed tests crushing, not dodging. The
+# engine lets him step aside when a roll from 0 to 99 is at most this, so only a number below 0 rules it out.
 ggi:
 	Crushable:
-		WarnProbability: 0
-	ExternalCondition@chronodisable:
-		Condition: chronodisable
+		WarnProbability: -1

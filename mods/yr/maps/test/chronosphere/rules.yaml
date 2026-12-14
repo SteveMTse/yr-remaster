@@ -10,13 +10,3 @@ gacsph:
 	ChronoshiftPower@chronoshift:
 		ChargeInterval: 250
 		Duration: 250
-
-# The script holds a tank and a GI by granting them a temporal beam's frozen condition, which it can grant only through
-# a trait for it.
-mtnk:
-	ExternalCondition@chronodisable:
-		Condition: chronodisable
-
-e1:
-	ExternalCondition@chronodisable:
-		Condition: chronodisable

@@ -26,13 +26,10 @@ htnk:
 		RequiresCondition: rank-elite
 
 # The drone leaps slowly here, so that a tank sent off as a leap starts has left its cell when the drone lands, and the
-# script has time to act during a leap. The script holds a drone by granting it a temporal beam's frozen condition,
-# which it can grant only through a trait for it.
+# script has time to act during a leap.
 dron:
 	AttackLeap:
 		Speed: 32
-	ExternalCondition@chronodisable:
-		Condition: chronodisable
 
 # The vehicle that keeps drones out, marked as the rules import marks one.
 mtnk:
