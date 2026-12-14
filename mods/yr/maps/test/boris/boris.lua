@@ -35,6 +35,9 @@
                            attack would;
      promoted-recharge     Boris made elite once his rookie team has entered: no elite team comes before the recharge
                            he started on as a rookie has run out;
+     near-edge             a power plant on the map's last rows, where the team comes in: the team is in range of it
+                           before it is on the map, where no plane may fire, and the jets fly on over it, fire on it
+                           and leave. Planes that hovered would stop where they came in range and stay there;
      elite-team            an elite Boris: his team has five planes.
    No case inherits another's recharge, and every case after the recharge watch starts only once the sky is clear
    again, so Planes() never mixes two teams. Each case's Boris is stopped, killed or left without a target once his
@@ -65,6 +68,10 @@ EliteBorisCell = CPos.New(90, 40)
 EliteBuildingCell = CPos.New(98, 40)
 PromotedBorisCell = CPos.New(70, 60)
 PromotedBuildingCell = CPos.New(78, 60)
+-- Outside that layout, on purpose: this power plant's far cells are on the map's last row, on the +y side its team
+-- comes in from.
+NearEdgeBorisCell = CPos.New(108, 26)
+NearEdgeBuildingCell = CPos.New(116, 26)
 
 -- The planes an elite Boris calls: the elite strike's SquadSize in yr|rules/test-airstrike.yaml, bigger than a
 -- rookie's so that the two can be told apart.
@@ -329,6 +336,30 @@ RunPromotedRecharge = function(onDone)
 	end)
 end
 
+-- The team enters the map across the edge behind the building and is in range of it before it is on the map, where
+-- no plane may fire. Jets fly on over the building and fire on it from inside the map; Boris is stopped once his team
+-- is in, so that his team is the only one.
+RunNearEdge = function(onDone)
+	local boris = CreateBoris(NearEdgeBorisCell)
+	local building = CreateBuilding(NearEdgeBuildingCell)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		local strikes = RecordStrikes(building)
+		boris.Attack(building, true, true)
+
+		WhenTeamArrives("near-edge", TeamSize, function()
+			boris.Stop()
+
+			TestMap.WaitFor("near-edge", function() return Struck(strikes) end, StrikeTimeout, function()
+				WhenSkyClear("near-edge", function()
+					TestMap.Report("near-edge", true, "the team struck a building on the map's edge and left")
+					onDone()
+				end)
+			end, "the team never fired on a building on the map's edge")
+		end)
+	end)
+end
+
 -- An elite Boris calls the team of an elite strike, which the strike maps' rules make bigger than a rookie's so the
 -- two can be told apart. A rookie's team never reaches that size, so it fails the case when ArrivalTimeout runs out.
 -- The last case, so no sky need be clear after it.
@@ -350,7 +381,8 @@ end
 
 WorldLoaded = function()
 	TestMap.Start("boris", { "calls-team", "one-team-per-recharge", "boris-killed", "boris-controlled",
-		"plane-shot-down", "target-destroyed", "target-captured", "forced-neutral", "promoted-recharge", "elite-team" })
+		"plane-shot-down", "target-destroyed", "target-captured", "forced-neutral", "promoted-recharge", "near-edge",
+		"elite-team" })
 
 	TestMap.Look(CallsTeamBuildingCell)
 
@@ -363,7 +395,9 @@ WorldLoaded = function()
 							AfterSkyClears("target-captured", RunTargetCaptured, function()
 								AfterSkyClears("forced-neutral", RunForcedNeutral, function()
 									AfterSkyClears("promoted-recharge", RunPromotedRecharge, function()
-										AfterSkyClears("elite-team", RunEliteTeam)
+										AfterSkyClears("near-edge", RunNearEdge, function()
+											AfterSkyClears("elite-team", RunEliteTeam)
+										end)
 									end)
 								end)
 							end)

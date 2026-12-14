@@ -163,6 +163,12 @@ bpln:
 	Aircraft:
 		TurnSpeed: 12
 		Speed: 210
+		# A jet: it flies on through its attack. Upstream ra2 lets every aircraft hover, and a hovering attack stops where
+		# its target comes in range: a team in range before it is over the map would stop outside it, where no plane
+		# may fire, and stay there.
+		CanHover: false
+		VTOL: false
+		CanSlide: false
 	Interactable:
 		Bounds: 724, 1158
 	Health:

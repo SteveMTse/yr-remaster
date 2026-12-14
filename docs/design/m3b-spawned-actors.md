@@ -209,6 +209,7 @@ up until it sees the building.
 | Plane shot down | the rest of the team goes on | test map |
 | Target building destroyed before the strike | the planes leave with the missiles they have | test map |
 | Target building captured by the caller's side before the strike | the planes spare it and leave with their missiles | test map `boris-fog`, under fog |
+| Target near the map's edge on the side the team comes in from | the team flies in over it, strikes it and leaves | test map `boris`, `near-edge` case |
 
 ## Importer
 

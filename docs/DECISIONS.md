@@ -694,3 +694,23 @@ attack a building rather than points beside it.
 Consequences: the planes attack until their ammunition runs out and then leave the way
 they came, so none circles its target forever; the sidebar shows no power for Boris; team
 size, plane type and recharge come from the original's rules through the import.
+
+## D-046 — Boris's strike plane flies as a jet (2026-12-13, M3)
+Context: upstream ra2's `^NeutralAircraft` gives every aircraft `CanHover`, `VTOL` and
+`CanSlide`, and the strike plane `bpln` inherits them through `^SpawnedPlane`. In the
+engine's `FlyAttack`, an aircraft that can hover stops once its target is in range and
+only turns to face it, and `AttackAircraft` doesn't fire from outside the map. A team
+that comes in range of its target before it has crossed the map's edge stops outside the
+map and stays there, its missiles unfired. The boris test map hit this now and then: the
+team's heading is one of 32, picked at random, and some runs sent a team at a building
+near the edge it came in from.
+Decision: `bpln` sets `CanHover`, `VTOL` and `CanSlide` false, so it is a jet: its
+attack runs fly over the target and fire from inside the map. The Boris test maps pin
+the team's heading (`QuantizedFacings: 1` on `AirstrikeOnAttack`), so each case's team
+comes in from the same edge every run, and a new case, `near-edge`, marks a building on
+the map's last rows on that side.
+Rejected: the same change in `^Plane` or `^SpawnedPlane`, which would change upstream's
+planes too (a change to offer upstream instead); moving the test buildings away from the
+edge, which would hide the failure rather than fix it.
+Consequences: no team stays outside the map, whichever edge it comes in from; the boris
+maps' cases no longer hang on a random heading.
