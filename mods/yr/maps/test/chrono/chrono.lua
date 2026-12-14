@@ -519,16 +519,26 @@ RunBuildingErased = function(onDone)
 		legionnaire.Attack(gun, true, true)
 		Trigger.AfterDelay(OrderDelay, function() gun.Stance = "AttackAnything" end)
 
-		WhenErased(case, gun, EraseTimeout, function(erasedAt)
-			local took = erasedAt - orderedAt
+		-- Shots that killed the legionnaire would end its beam, and the gun would never be erased, so they are looked
+		-- for long before the erase as well as at it.
+		Trigger.AfterDelay(OrderDelay + HoldDelay, function()
 			if IsHurt(soldier) or IsHurt(legionnaire) then
 				TestMap.Report(case, false, "the held sentry gun fired")
-			elseif took < EraseTicks or took > EraseTicks + OrderDelay then
-				TestMap.Report(case, false, "the sentry gun took " .. took .. " ticks to erase")
-			else
-				TestMap.Report(case, true, "the held sentry gun never fired, and was erased in " .. took .. " ticks")
-				onDone()
+				return
 			end
+
+			WhenErased(case, gun, EraseTimeout, function(erasedAt)
+				local took = erasedAt - orderedAt
+				if IsHurt(soldier) or IsHurt(legionnaire) then
+					TestMap.Report(case, false, "the held sentry gun fired")
+				elseif took < EraseTicks or took > EraseTicks + OrderDelay then
+					TestMap.Report(case, false, "the sentry gun took " .. took .. " ticks to erase")
+				else
+					local detail = "the held sentry gun never fired, and was erased in " .. took .. " ticks"
+					TestMap.Report(case, true, detail)
+					onDone()
+				end
+			end)
 		end)
 	end)
 end
