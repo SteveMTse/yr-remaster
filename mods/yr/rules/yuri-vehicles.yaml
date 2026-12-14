@@ -1,0 +1,46 @@
+# Mastermind: a tank whose psychic weapon takes enemy units under its control, and which seeks them on its own. How
+# many it holds, and the harm holding them does it, come from the rules import; its name, cost, health, armor, speeds
+# and sight are htnk's until the importer replaces them with the original's. The Yuri side, M4c, makes it buildable.
+mind:
+	Inherits: ^Vehicle
+	Inherits@MC: ^MindControllable
+	Valued:
+		Cost: 900
+	UpdatesPlayerStatistics:
+		AddToArmyValue: true
+	Tooltip:
+		Name: actor-htnk.name
+	Mobile:
+		Speed: 90
+		TurnSpeed: 20
+		Locomotor: heavytracked
+	Health:
+		HP: 400
+	Armor:
+		Type: Heavy
+	RevealsShroud:
+		Range: 8c0
+	Armament@primary:
+		Weapon: MultipleMindControlTank
+		LocalOffset: 0,0,512
+	AttackFrontal:
+		Voice: Attack
+		FacingTolerance: 0
+	AttackMove:
+		Voice: Attack
+	MindController:
+	WithMindControllerPipsDecoration:
+		Position: BottomLeft
+		Palette: pips
+	AutoTarget:
+	AutoTargetPriority@DEFAULT:
+		ValidTargets: MindControl
+	RenderSprites:
+	Selectable:
+		Bounds: 1544, 2509, 0, -289
+	RenderVoxels:
+		NormalsPalette: ts-normals
+	WithVoxelBody:
+	Voiced:
+		VoiceSet: SovietVehicleVoice
+	HitShape:

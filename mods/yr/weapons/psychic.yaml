@@ -1,3 +1,11 @@
+# The Mastermind's and the psychic tower's control weapons, which start as Yuri's: how many units each holds, its
+# range and its reload come from the importer.
+MultipleMindControlTank:
+	Inherits: MindControl
+
+MultipleMindControlTower:
+	Inherits: MindControl
+
 # Yuri Prime's control weapon: it also takes the buildings that the importer leaves open to control.
 SuperMindControl:
 	ValidTargets: MindControl, MindControlBuilding

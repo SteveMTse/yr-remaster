@@ -1,0 +1,28 @@
+# Psychic tower. Its animation plays over its body while it is powered; the importer writes the frames of the
+# animation and of its build-up, and the offset its foundation gives it (sequences/imported, D-041). The animation
+# runs at the engine's default rate until M5 reads the art rules' rates.
+yapsyt:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ygpsyt.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yapsyt.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yapsyt.shp
+	idle-active:
+		Filename: ygpsyt_a.shp
+		TilesetFilenames:
+			SNOW: yapsyt_a.shp
+	# The damaged animation plays other frames of the same file.
+	damaged-idle-active:
+		Filename: ygpsyt_a.shp
+		TilesetFilenames:
+			SNOW: yapsyt_a.shp
+	make:
+		Filename: ygpsytmk.shp
+		TilesetFilenames:
+			SNOW: yapsytmk.shp
+	icon:
+		Filename: psyticon.shp

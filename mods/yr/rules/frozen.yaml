@@ -296,6 +296,12 @@ mgtk:
 	AttackFrontal:
 		PauseOnCondition: chronodisable
 
+mind:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+	MindController:
+		PauseOnCondition: chronodisable
+
 mtnk:
 	AttackTurreted:
 		PauseOnCondition: chronodisable
@@ -414,6 +420,12 @@ ttnk:
 
 v3:
 	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+yapsyt:
+	AttackOmni:
+		PauseOnCondition: lowpower || chronodisable
+	MindController:
 		PauseOnCondition: chronodisable
 
 yuri:
