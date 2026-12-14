@@ -92,8 +92,11 @@ namespace OpenRA.Platforms.Metal
 				return;
 
 			disposed = true;
-			texture.Dispose();
-			context.Release(() => NativeMethods.FramebufferDestroy(context.Handle, handle));
+
+			// The finalizer also runs for a frame buffer whose constructor threw, before or after making the native one.
+			texture?.Dispose();
+			if (handle != IntPtr.Zero)
+				context.Release(() => NativeMethods.FramebufferDestroy(context.Handle, handle));
 		}
 
 		// One the engine never disposed is destroyed at the next frame: Release defers a call from the finalizer's thread.

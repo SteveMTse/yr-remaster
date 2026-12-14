@@ -5,6 +5,7 @@ from __future__ import annotations
 import pathlib
 import sys
 from collections.abc import Sequence
+from typing import NoReturn
 
 import pytest
 
@@ -15,6 +16,8 @@ import metal_validation as mv
 import run_test_map as rt
 
 BANNER = "Metal API Validation Enabled\n"
+# What the engine prints when Metal fails to start and it tries the next platform.
+FALLBACK = "Renderer initialization failed. Check graphics.log for details.\n"
 
 
 def use_output(monkeypatch: pytest.MonkeyPatch, text: str, *, code: int = 0) -> list[Sequence[str]]:
@@ -102,6 +105,40 @@ def test_missing_banner_is_a_failure(
     assert run_main(tmp_path) == 2
     captured = capsys.readouterr()
     assert "never said it was enabled" in captured.err
+
+
+def test_a_run_that_fell_back_to_another_renderer_is_an_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A replay the engine played with OpenGL after Metal failed to start must never pass as validated."""
+    use_output(monkeypatch, BANNER + FALLBACK)
+    assert run_main(tmp_path) == 2
+    captured = capsys.readouterr()
+    assert "Metal did not start" in captured.err
+    assert "no validation messages" not in captured.out
+
+
+def test_validation_messages_outrank_a_fallback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """What the layer reported is the reason to show, even when Metal went on to fail."""
+    use_output(monkeypatch, BANNER + FALLBACK + "-[MTLDebugDevice y]\n")
+    assert run_main(tmp_path) == 1
+
+
+def test_an_os_error_while_preparing_is_reported(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A folder that can't be prepared means a run that wasn't checked, not a traceback read as a failure."""
+    use_output(monkeypatch, BANNER)
+
+    def refuse(*_: object) -> NoReturn:
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(rt, "prepare_support_dir", refuse)
+    assert run_main(tmp_path) == 2
+    captured = capsys.readouterr()
+    assert captured.err == "metal_validation: denied\n"
 
 
 def test_validation_error_is_reported(

@@ -63,6 +63,8 @@ LUA_LOG_SUFFIX = ".lua.log"
 OUTPUT_LOG_SUFFIX = ".out.log"
 EXCEPTION_GLOB = "exception-*.log"
 RUNNING_GAME_PATTERN = "OpenRA.dll Game.Mod=yr"
+# Game prints this when the platform it was asked for fails to start, before it tries the next one.
+FALLBACK_LINE = "Renderer initialization failed"
 LUA_ERROR_PREFIX = "Fatal Lua Error: "
 STOP_POLL_SECONDS = 0.2
 MIN_RUNS = 1
@@ -257,6 +259,11 @@ def keep_logs(
 def dotnet_on_path() -> bool:
     """True when the launcher will find dotnet."""
     return shutil.which("dotnet") is not None
+
+
+def fell_back(output: str) -> bool:
+    """True when the game that wrote `output` gave up on the renderer it was asked for and used another."""
+    return FALLBACK_LINE in output
 
 
 def game_is_running() -> bool:

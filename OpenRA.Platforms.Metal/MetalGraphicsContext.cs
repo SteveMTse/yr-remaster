@@ -305,7 +305,10 @@ namespace OpenRA.Platforms.Metal
 				NativeMethods.ShaderDestroy(Handle, program.Handle);
 
 			NativeMethods.ContextDestroy(Handle);
-			SDL.SDL_Metal_DestroyView(view);
+
+			// A context without a window has no view to destroy.
+			if (view != IntPtr.Zero)
+				SDL.SDL_Metal_DestroyView(view);
 
 			// Handles the engine still holds are then never destroyed: each wrapper's Dispose goes through Release,
 			// which does nothing once the context is gone.

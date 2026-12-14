@@ -1042,3 +1042,9 @@ def test_game_is_running_needs_pgrep(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shutil, "which", lambda _: None)
     with pytest.raises(RuntimeError, match="needs pgrep"):
         rt.game_is_running()
+
+
+def test_fell_back_finds_the_engines_line() -> None:
+    """The perf tools rely on this line to tell a renderer that started from one the engine replaced."""
+    assert rt.fell_back("Renderer initialization failed. Check graphics.log for details.\n") is True
+    assert rt.fell_back("Loading mod: yr\n") is False

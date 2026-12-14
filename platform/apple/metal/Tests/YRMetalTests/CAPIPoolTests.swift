@@ -5,29 +5,52 @@ import Testing
 /// calls, so a function outside a pool would leak what Metal autoreleases, every frame (D-030).
 struct CAPIPoolTests {
 	@Test func everyFunctionRunsInItsOwnAutoreleasePool() throws {
-		let source = URL(fileURLWithPath: #filePath)
-			.deletingLastPathComponent()
-			.deletingLastPathComponent()
-			.deletingLastPathComponent()
-			.appendingPathComponent("Sources")
-			.appendingPathComponent("YRMetal")
-			.appendingPathComponent("CAPI.swift")
-		let lines = try String(contentsOf: source, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false)
-		let declaration = "@c @implementation public func "
+		let header = try source("Sources", "CYRMetal", "include", "yrmetal.h")
+		let implementation = try source("Sources", "YRMetal", "CAPI.swift")
 
-		var found = 0
+		// The engine calls what the header declares, so the names come from it, read as build.sh reads them: a
+		// function CAPI.swift lacks or spells differently can't slip past.
+		let names = Set(header.joined(separator: "\n").matches(of: /yrm_[a-z0-9_]*\(/).map { String($0.output.dropLast()) })
+
+		var missing: [String] = []
 		var undrained: [String] = []
-		for (start, line) in lines.enumerated() where line.hasPrefix(declaration) {
-			found += 1
-			let name = String(line.dropFirst(declaration.count).prefix { $0 != "(" })
-			let signatureEnd = try #require(lines[start...].firstIndex { $0.trimmingCharacters(in: .whitespaces).hasSuffix("{") })
-			let firstLine = signatureEnd + 1 < lines.count ? String(lines[signatureEnd + 1]) : ""
-			if firstLine != "\tdrained {" && firstLine != "\treturn drained {" {
+		for name in names.sorted() {
+			let declaration = "@c @implementation public func \(name)("
+			guard let start = implementation.firstIndex(where: { $0.hasPrefix(declaration) }) else {
+				missing.append(name)
+				continue
+			}
+
+			if !runsInOnePool(implementation, from: start) {
 				undrained.append(name)
 			}
 		}
 
-		#expect(found >= 38)
-		#expect(undrained.isEmpty, "these C API functions don't run in a pool of their own: \(undrained)")
+		#expect(names.count >= 38)
+		#expect(missing.isEmpty, "the header declares these, but CAPI.swift doesn't implement them: \(missing)")
+		#expect(undrained.isEmpty, "these C API functions don't run all of their body in a pool: \(undrained)")
+	}
+
+	/// Whether the function declared at line `start` runs its whole body in one pool: the body opens the pool,
+	/// every line up to the pool's closing one is inside it, and the function ends right after.
+	private func runsInOnePool(_ lines: [Substring], from start: Int) -> Bool {
+		guard let signatureEnd = lines[start...].firstIndex(where: { $0.hasSuffix("{") }),
+			let end = lines[(signatureEnd + 1)...].firstIndex(of: "}") else {
+			return false
+		}
+
+		let body = lines[(signatureEnd + 1)..<end]
+		guard let opening = body.first, opening == "\tdrained {" || opening == "\treturn drained {",
+			body.last == "\t}" else {
+			return false
+		}
+
+		return body.dropFirst().dropLast().allSatisfy { $0.isEmpty || $0.hasPrefix("\t\t") }
+	}
+
+	/// A file of the package, as its lines, empty ones kept.
+	private func source(_ components: String...) throws -> [Substring] {
+		let file = components.reduce(packageRoot) { $0.appendingPathComponent($1) }
+		return try String(contentsOf: file, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false)
 	}
 }

@@ -13,46 +13,6 @@ final class GPURig {
 	/// x, y, z, w, then r, g, b, a: the floats of one `TestVertex`.
 	static let floatsPerVertex = 8
 
-	/// `position` at offset 0 and `color` at offset 16, the layout of `TestVertex`.
-	private static let attributes: [VertexAttribute] = [
-		VertexAttribute(name: "position", type: Int32(YRM_ATTRIBUTE_FLOAT), components: 4, offset: 0),
-		VertexAttribute(name: "color", type: Int32(YRM_ATTRIBUTE_FLOAT), components: 4, offset: 16)
-	]
-
-	/// The pipelines under test. The literal sits in the left margin so the Metal source keeps its own tabs.
-	private static let source = """
-struct TestVertex
-{
-	float4 position [[attribute(0)]];
-	float4 color [[attribute(1)]];
-};
-
-struct TestVaryings
-{
-	float4 position [[position]];
-	float4 color;
-};
-
-vertex TestVaryings test_vertex(TestVertex input [[stage_in]], constant YRPass& pass [[buffer(YR_PASS)]])
-{
-	TestVaryings out;
-	out.position = yr_clip_position(input.position, pass);
-	out.color = input.color;
-	return out;
-}
-
-fragment float4 test_solid_fragment(TestVaryings input [[stage_in]])
-{
-	return input.color;
-}
-
-// Samples at the colour's red and green, so a solid quad gives the texel under them.
-fragment float4 test_textured_fragment(TestVaryings input [[stage_in]], texture2d<float> Image [[texture(0)]], sampler ImageSampler [[sampler(0)]])
-{
-	return Image.sample(ImageSampler, input.color.xy);
-}
-"""
-
 	/// Draws with and reads back from this context.
 	let context: Context
 
@@ -62,39 +22,17 @@ fragment float4 test_textured_fragment(TestVaryings input [[stage_in]], texture2
 	/// Samples `Image` at the vertex colour's red and green channels.
 	let texturedShader: Shader
 
-	/// The folder holding the shaders, deleted again in `deinit`.
-	private let folder: URL
+	/// The shader folder the context reads, kept for as long as the context is.
+	private let shaders: TestShaders
 
-	/// Copies the engine's shaders next to a generated `test.metal` and opens an offscreen context on them.
+	/// Opens an offscreen context on a fresh test shader folder.
 	init() throws {
-		let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-		try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
-		folder = temporary
-
-		// The engine's shaders live in the repository beside the sources that use them.
-		let repositoryShaders = URL(fileURLWithPath: #filePath)
-			.deletingLastPathComponent()
-			.deletingLastPathComponent()
-			.deletingLastPathComponent()
-			.appendingPathComponent("Shaders", isDirectory: true)
-		for name in ["common.metal", "clear.metal"] {
-			try FileManager.default.copyItem(
-				at: repositoryShaders.appendingPathComponent(name),
-				to: folder.appendingPathComponent(name))
-		}
-
-		try GPURig.source.write(to: folder.appendingPathComponent("test.metal"), atomically: true, encoding: .utf8)
-
-		context = try Context(view: nil, shaderDirectory: folder.path)
-		solidShader = try context.makeShader(
-			vertexName: "test", fragmentName: "test_solid", stride: 32, attributes: GPURig.attributes)
-		texturedShader = try context.makeShader(
-			vertexName: "test", fragmentName: "test_textured", stride: 32, attributes: GPURig.attributes)
-	}
-
-	/// Leaves nothing of the run behind.
-	deinit {
-		try? FileManager.default.removeItem(at: folder)
+		shaders = try TestShaders()
+		context = try Context(view: nil, shaderDirectory: shaders.folder.path)
+		solidShader = try context.makeShader(vertexName: "test", fragmentName: "test_solid", stride: TestShaders.stride,
+			attributes: TestShaders.attributes)
+		texturedShader = try context.makeShader(vertexName: "test", fragmentName: "test_textured",
+			stride: TestShaders.stride, attributes: TestShaders.attributes)
 	}
 
 	/// Makes a framebuffer of the given size and binds it, so later draws land in it.
@@ -113,9 +51,9 @@ fragment float4 test_textured_fragment(TestVaryings input [[stage_in]], texture2
 		return corners.flatMap { [$0.x, $0.y, z, 1, color.x, color.y, color.z, color.w] }
 	}
 
-	/// An empty vertex buffer big enough for the given number of 32-byte vertices.
+	/// An empty vertex buffer big enough for the given number of test vertices.
 	func buffer(vertexCount: Int) throws -> VertexBuffer {
-		try #require(context.makeVertexBuffer(vertexSize: 32, vertexCount: vertexCount))
+		try #require(context.makeVertexBuffer(vertexSize: TestShaders.stride, vertexCount: vertexCount))
 	}
 
 	/// Copies the vertices into a buffer from its first slot.

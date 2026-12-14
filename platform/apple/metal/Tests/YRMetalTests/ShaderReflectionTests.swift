@@ -130,13 +130,7 @@ struct EngineProgram: Sendable, CustomTestStringConvertible {
 struct ShaderReflectionTests {
 	/// The shaders as the game ships them.
 	private func makeTestContext() throws -> Context {
-		let path = URL(fileURLWithPath: #filePath)
-			.deletingLastPathComponent()
-			.deletingLastPathComponent()
-			.deletingLastPathComponent()
-			.appendingPathComponent("Shaders")
-			.path
-		return try Context(view: nil, shaderDirectory: path)
+		try Context(view: nil, shaderDirectory: repositoryShaders)
 	}
 
 	/// `program` as the engine loads it.

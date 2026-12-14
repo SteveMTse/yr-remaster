@@ -6,11 +6,12 @@ M2b's acceptance asks that Metal's API validation (``MTL_DEBUG_LAYER=1``) report
 on. An error stops the game where it happens, as the layer does by default (``man MetalValidation``: to
 log errors and carry on "may cause undefined behavior"), while warnings are logged and the game plays
 on. The run passes when the layer said it was enabled, the game quit by itself with code 0, and no line
-of its output reports a problem.
+of its output reports a problem. A run in which Metal failed to start, and the engine played on with
+another renderer, never passes: the failed start can print the layer's banner all the same.
 
 Everything is written under ``build/validation/<UTC stamp>/``: ``support/``, the game's support folder,
 and ``Metal.log``, the game's output. Exit codes: 0 passed, 1 the layer reported problems, 2 otherwise
-(a precondition failed, the game failed or timed out, the layer was never enabled).
+(a precondition failed, the game failed or timed out, Metal did not start, the layer was never enabled).
 """
 
 from __future__ import annotations
@@ -98,6 +99,13 @@ def verdict(exit_code: int, text: str, log: pathlib.Path) -> int:
         print(f"metal_validation: the game quit with code {exit_code}; see {log}", file=sys.stderr)
         return EXIT_ERROR
 
+    if rt.fell_back(text):
+        print(
+            f"metal_validation: Metal did not start, so another renderer played the replay; see {log}",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
+
     if ENABLED_BANNER not in text:
         print(f"metal_validation: the validation layer never said it was enabled; see {log}", file=sys.stderr)
         return EXIT_ERROR
@@ -158,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
 
         rt.prepare_support_dir(support, rt.USER_SUPPORT)
         exit_code, text = run(arguments, log, args.timeout)
-    except (ValidationError, FileNotFoundError) as err:
+    except (ValidationError, OSError) as err:
         print(f"metal_validation: {err}", file=sys.stderr)
         return EXIT_ERROR
 

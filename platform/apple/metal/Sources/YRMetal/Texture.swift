@@ -33,6 +33,9 @@ final class Texture {
 	private let device: (any MTLDevice)?
 	private let progress: GPUProgress?
 	private var spares: [Spare] = []
+	/// The texels of the last float write, kept so a palette uploaded every frame converts into
+	/// memory it already owns instead of allocating a new buffer each time.
+	private var halfFloats: [Float16] = []
 
 	/// A texture the engine writes.
 	init(device: any MTLDevice, progress: GPUProgress) {
@@ -95,8 +98,19 @@ final class Texture {
 			return false
 		}
 
-		let texels = UnsafeBufferPointer(start: rgba, count: width * height * 4).map(Float16.init)
-		backing.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: texels,
+		// Never shrunk, so a texture that alternates between two sizes allocates once.
+		let count = width * height * 4
+		if halfFloats.count < count {
+			halfFloats = [Float16](repeating: 0, count: count)
+		}
+
+		halfFloats.withUnsafeMutableBufferPointer { texels in
+			for index in 0..<count {
+				texels[index] = Float16(rgba[index])
+			}
+		}
+
+		backing.replace(region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: halfFloats,
 			bytesPerRow: width * 8)
 		return true
 	}
