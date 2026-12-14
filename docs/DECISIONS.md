@@ -990,14 +990,17 @@ and its `MindControllable` links a unit only to a controller.
 Decision: `PsychicDominatorPower`, a support power of ours, starts a world effect that
 plays the first effect and blasts at its share of the effect's length. On the next tick,
 once the units the blast killed are gone, it takes for good every ground unit left within
-the range that has an enabled `MindControllable`, except allies' units and the owner's
-own units that no controller holds. It grants each unit taken a condition for the mark of
-a unit held for good, and plays the second effect. A unit taken loses its master at
-once, before any change of owner at the frame's end. That frees its controller's slot,
-and it stops a controller that frees its units later in the tick, as one taken in the
-same blast does, from sending the unit back. A controller that takes the unit later
-records its new owner as its creator, since `LinkMaster` records the creator of a unit
-with no master.
+the range that has an enabled `MindControllable`, except units on an ally's side and
+units on the owner's own that no controller holds. A held unit is on its controller's
+side, since a controller's take sets the unit's master at once but its owner only at the
+frame's end; judged by its owner, a unit of the owner's that an enemy controller takes on
+the tick of the take would become the enemy's for good. The effect grants each unit taken
+a condition for the mark of a unit held for good, and plays the second effect. A unit
+taken loses its master at once, before any change of owner at the frame's end. That frees
+its controller's slot, and it stops a controller that frees its units later in the tick,
+as one taken in the same blast does, from sending the unit back. A controller that takes
+the unit later records its new owner as its creator, since `LinkMaster` records the
+creator of a unit with no master.
 Rejected: a stand-in controller of the power's, which would have to be unkillable and
 never removed, since a controller frees its units when it dies or goes; a new
 `MindControllable` method for a link without a master, which a plain change of owner

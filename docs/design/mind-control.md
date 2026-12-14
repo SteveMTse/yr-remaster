@@ -165,20 +165,26 @@ kills isn't taken. Nor does it say whether allies are taken; we take only units 
 the power's owner is not allied with. A unit that one of the owner's own controllers holds
 is the owner's only until the controller dies, and we take it for good too, as a player
 would expect of the power (open question 5). The effect takes an actor in range only if it
-has an enabled `MindControllable`, is no building, stands on the ground, and belongs to a
-player the power's owner isn't allied with, or to the owner while one of the owner's
+has an enabled `MindControllable`, is no building, stands on the ground, and is on the side
+of a player the power's owner isn't allied with, or on the owner's while one of the owner's
 controllers holds it; and it takes on the tick after the blast, when the units the blast
-killed are gone.
+killed are gone. A held unit is on its controller's side, not its owner's: a controller's
+take changes the unit's owner only at the frame's end, so on the tick of a take its owner
+is still the old one, while its master is already the controller. Judged by its owner, a
+unit of the owner's that an enemy controller takes on the tick the power takes would be
+passed over as the owner's own, then become the enemy's for good at the frame's end.
 
-Taking a unit for good is a plain change of owner, which a unit already the owner's doesn't
-need. The effect unlinks a held unit from its master at once, as a change of owner would at
-the frame's end (`MindControllable.cs:123`), which frees its controller's slot, so that a
-controller that frees its units later in the tick passes over it; a controller taken this
-way frees its own units (D-058), but not one taken with it. Nothing can send the unit back:
-it has no master to free it, and a controller that takes it later records the owner the
-unit has then as its creator, since `LinkMaster` records the creator of a unit with no
-master (`MindControllable.cs:55`), so freeing it then returns it to the power's owner. The
-power grants each unit it takes a condition through the unit's `ExternalCondition`, for the
+Taking a unit for good is a plain change of owner, which a unit of the owner's that one of
+the owner's controllers holds doesn't need; one that a controller took on the same tick
+gets it after the take's own change, at the frame's end. The effect unlinks a held unit
+from its master at once, as a change of owner would at the frame's end
+(`MindControllable.cs:123`), which frees its controller's slot, so that a controller that
+frees its units later in the tick passes over it; a controller taken this way frees its own
+units (D-058), but not one taken with it. Nothing can send the unit back: it has no master
+to free it, and a controller that takes it later records the owner the unit has then as its
+creator, since `LinkMaster` records the creator of a unit with no master
+(`MindControllable.cs:55`), so freeing it then returns it to the power's owner. The power
+grants each unit it takes a condition through the unit's `ExternalCondition`, for the
 original's mark over a unit held for good (`PermaControlledAnimationType`).
 
 The power is ours, `PsychicDominatorPower`, a support power whose activation starts a world
@@ -248,6 +254,7 @@ rectangle of cells and it acts at once (task 0740).
 | A controller takes a unit the dominator took, then lets it go | It goes back to the dominator's owner | `MindControllable.cs:55` | `dominator-then-freed` |
 | The dominator takes a controller and the unit it holds | Both are the owner's for good, and the unit is free | D-058, D-059 | `dominator-takes-pair` |
 | The dominator fires on a unit the owner's own controller holds | It is the owner's for good: its link goes, which frees the controller's slot, and it stays the owner's when the controller dies | D-059 | `dominator-takes-own-held` |
+| A controller takes one of the owner's units on the tick the dominator takes | The unit is the owner's for good and bears the mark, since the take judges it by its controller's side | a take changes a unit's owner only at the frame's end (D-059) | `dominator-takes-newly-held` |
 
 ## Alternatives
 

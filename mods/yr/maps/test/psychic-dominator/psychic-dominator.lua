@@ -6,8 +6,9 @@
    which starts the game on this map and prints the "TEST psychic-dominator" lines of the lua log.
    Tester owns the dominator and its power plant, which the map places, and uses the dominator as a player does
    (OrderSupportPower), through its charge, once a case. Each case places its own units around a cell of its own, the
-   one it uses the dominator on, but for the power plant of dominator-takes, which the map places, as a building a
-   script creates plays its build-up first. Friend, Tester's ally, owns one GI of dominator-takes.
+   one it uses the dominator on, but for the buildings of dominator-takes and dominator-takes-newly-held, which the
+   map places, as a building a script creates plays its build-up first: the first's power plant, and the second's
+   tower and the power plant that powers it. Friend, Tester's ally, owns one GI of dominator-takes.
 
    The map loads the mind-control map's rules and weapons, for their controllers, their units that hold their fire
    whoever owns them, and their control weapons' reach and reload. Its own rules charge the dominator in ten seconds,
@@ -26,13 +27,16 @@
                             controller dies;
      dominator-takes-own-held
                             it takes for good a GI that Tester's own controller holds, which stays Tester's when the
-                            controller dies.
+                            controller dies;
+     dominator-takes-newly-held
+                            it takes for good a GI of Tester's that Enemy's tower takes on the tick it takes, just
+                            before the take.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's cell as it starts, so a run can also be watched.
 ]]
 
--- The power plant the map places: see above.
--- luacheck: read globals TakesPlant
+-- The buildings the map places: see above.
+-- luacheck: read globals TakesPlant NewlyHeldTower
 
 Rival = Player.GetPlayer("Rival")
 Friend = Player.GetPlayer("Friend")
@@ -50,15 +54,23 @@ DominatorTakesHeldCell = CPos.New(70, 8)
 DominatorThenFreedCell = CPos.New(90, 8)
 DominatorTakesPairCell = CPos.New(110, 8)
 DominatorTakesOwnHeldCell = CPos.New(50, 28)
+DominatorTakesNewlyHeldCell = CPos.New(70, 28)
+
+-- Uses the dominator on the cell once it has charged, and calls onDone once check holds, looking once a second; fails
+-- the case with the text failure returns if check doesn't hold within DominateTimeout.
+DominateUntil = function(case, cell, check, onDone, failure)
+	TestMap.WhenPowerReady(Tester, DominatorOrder, case, function()
+		Tester.OrderSupportPower(DominatorOrder, cell)
+		TestMap.Poll(DateTime.Seconds(1), DominateTimeout, check, onDone, function()
+			TestMap.Report(case, false, failure())
+		end)
+	end)
+end
 
 -- Uses the dominator on the cell once it has charged, and calls onTaken once the actor is Tester's.
 DominateThen = function(case, cell, actor, onTaken)
-	TestMap.WhenPowerReady(Tester, DominatorOrder, case, function()
-		Tester.OrderSupportPower(DominatorOrder, cell)
-		TestMap.Poll(DateTime.Seconds(1), DominateTimeout, function() return not actor.IsDead and actor.Owner == Tester end,
-			onTaken, function()
-				TestMap.Report(case, false, "the dominator never took the " .. actor.Type .. ": " .. Whereabouts(actor))
-			end)
+	DominateUntil(case, cell, function() return not actor.IsDead and actor.Owner == Tester end, onTaken, function()
+		return "the dominator never took the " .. actor.Type .. ": " .. Whereabouts(actor)
 	end)
 end
 
@@ -299,14 +311,47 @@ RunDominatorTakesOwnHeld = function(onDone)
 	end)
 end
 
+-- Enemy's tower takes a GI of Tester's on the tick the dominator takes, before the take: ordered as the blast kills
+-- the GI on the cell, it fires on the next tick, ahead of the dominator's effect, which ticks after every actor. The
+-- GI becomes Enemy's only at that tick's end, yet the take gives it to Tester for good: it is Tester's, bears the
+-- mark, and stays Tester's. Destroying the tower would prove nothing, as a tower's death gives the GI back to Tester.
+RunDominatorTakesNewlyHeld = function(onDone)
+	local case = "dominator-takes-newly-held"
+	local cell = DominatorTakesNewlyHeldCell
+	TestMap.Look(cell)
+
+	local victim = CreateHoldingFire("e1", Enemy, cell)
+	local gi = CreateHoldingFire("e1", Tester, cell + CVec.New(0, 2))
+	Trigger.OnKilled(victim, function()
+		NewlyHeldTower.Attack(gi, false, true)
+	end)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		DominateUntil(case, cell, function() return gi.IsDead or not gi.AcceptsCondition("dominated") end, function()
+			if gi.IsDead or gi.Owner ~= Tester then
+				TestMap.Report(case, false, "the dominator lost the GI Enemy's tower took as it took: " .. Whereabouts(gi))
+				return
+			end
+
+			WhileOwnedBy(case, gi, Tester, function()
+				TestMap.Report(case, true, "the dominator took for good, and marked, the GI Enemy's tower took on the "
+					.. "tick it took")
+				onDone()
+			end, "the GI left Tester after the dominator took it")
+		end, function()
+			return "the dominator never marked the GI: " .. Whereabouts(gi)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("psychic-dominator", {
 		"dominator-takes", "dominator-skips-frozen", "dominator-takes-held", "dominator-then-freed", "dominator-takes-pair",
-		"dominator-takes-own-held"
+		"dominator-takes-own-held", "dominator-takes-newly-held"
 	})
 
 	TestMap.RunInTurn({
 		RunDominatorTakes, RunDominatorSkipsFrozen, RunDominatorTakesHeld, RunDominatorThenFreed, RunDominatorTakesPair,
-		RunDominatorTakesOwnHeld
+		RunDominatorTakesOwnHeld, RunDominatorTakesNewlyHeld
 	})
 end

@@ -121,10 +121,12 @@ namespace OpenRA.Mods.YR.Effects
 
 				// Unlinked at once, the unit is no longer its master's, so a master that frees its units later in the tick,
 				// as one the power takes too does when its owner changes, passes over it. A unit that one of the owner's own
-				// controllers held is the owner's already, and only loses its link.
+				// controllers held is the owner's already, and only loses its link. One that a controller took this tick
+				// changes to that controller's side at the frame's end, so it is given to the owner after that change.
 				var mindControllable = actor.Trait<MindControllable>();
+				var side = Side(actor, mindControllable);
 				mindControllable.UnlinkMaster(actor, mindControllable.Master);
-				if (actor.Owner != owner)
+				if (side != owner || actor.Owner != owner)
 					actor.ChangeOwner(owner);
 
 				if (string.IsNullOrEmpty(info.TakenCondition))
@@ -143,9 +145,9 @@ namespace OpenRA.Mods.YR.Effects
 
 		/// <summary>
 		/// Whether the power may take <paramref name="actor"/> for <paramref name="owner"/>: it is alive, isn't a building,
-		/// stands on the ground or the water, has a MindControllable that is neither disabled nor paused, and either belongs
-		/// to a player <paramref name="owner"/> isn't allied with or is <paramref name="owner"/>'s only while one of its
-		/// controllers holds it. An ally's unit is left alone, held or not.
+		/// stands on the ground or the water, has a MindControllable that is neither disabled nor paused, and either is on
+		/// the side of a player <paramref name="owner"/> isn't allied with or is on <paramref name="owner"/>'s only while
+		/// one of its controllers holds it. An ally's unit is left alone, held or not.
 		/// </summary>
 		static bool CanTake(Actor actor, Player owner)
 		{
@@ -156,10 +158,21 @@ namespace OpenRA.Mods.YR.Effects
 			if (mindControllable == null || mindControllable.IsTraitDisabled || mindControllable.IsTraitPaused)
 				return false;
 
-			if (actor.Owner == owner)
+			var side = Side(actor, mindControllable);
+			if (side == owner)
 				return mindControllable.Master != null;
 
-			return owner.RelationshipWith(actor.Owner) != PlayerRelationship.Ally;
+			return owner.RelationshipWith(side) != PlayerRelationship.Ally;
+		}
+
+		/// <summary>
+		/// The player whose side <paramref name="actor"/> is on: the owner of the controller that holds it, if one does, or
+		/// else its own. A controller's take changes the unit's owner only at the frame's end, so on the tick of the take
+		/// its owner is still the one it had, while its master is already the controller.
+		/// </summary>
+		static Player Side(Actor actor, MindControllable mindControllable)
+		{
+			return mindControllable.Master?.Owner ?? actor.Owner;
 		}
 
 		public IEnumerable<IRenderable> Render(WorldRenderer wr)

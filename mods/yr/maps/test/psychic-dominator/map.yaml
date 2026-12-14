@@ -66,6 +66,12 @@ Actors:
 	TakesPlant: napowr
 		Owner: Enemy
 		Location: 29,5
+	NewlyHeldTower: yapsyt
+		Owner: Enemy
+		Location: 73,28
+	NewlyHeldPlant: gapowr
+		Owner: Enemy
+		Location: 76,30
 
 Rules: yr|rules/test-map.yaml, yr|maps/test/mind-control/rules.yaml, rules.yaml
 
