@@ -178,14 +178,17 @@ without force, when the mark was one of them, or else those a forced attack may 
 enemy's building that the caller's side captures before the team arrives is spared, and
 the planes fly off with their missiles. The planes refuse orders and can't be selected.
 
-In the open the engine already spares such a building, which is why the test map plays
-this case under fog. A plane's `FlyAttack` records its target the first time it ticks, and
-a building marked in view is recorded as itself; capture gives the building a new
-generation, which invalidates a target recorded before it, so the attack ends whatever our
-rule says. A building marked under fog is recorded as last seen, and a target of that kind
-outlasts the capture: when the planes come to see the building, their target becomes the
-building itself, now the caller's own, and only our rule spares it. Marking under fog
-needs a forced attack, since the designator otherwise walks up until it sees the building.
+In the open the engine already spares such a building, which is why `boris-fog` plays
+this case under fog. A plane's `FlyAttack` works its target out again every tick from the
+one the designator fired at. A building marked in view is a target of that building as it
+stood; a capture gives the building a new generation, which voids such a target, so the
+attack ends whatever our rule says. A building marked under fog is a target of the
+caller's last sight of it, which a capture leaves standing. Once the building is the
+caller's own he sees it, the target becomes the building itself, and only our rule spares
+it. That holds only while nothing of the caller's sees the building before it changes
+hands: seen first, it would be the target as itself before the capture, which voids it as
+in the open. Marking under fog needs a forced attack, since the designator otherwise walks
+up until it sees the building.
 
 ## Edge cases
 
@@ -205,7 +208,7 @@ needs a forced attack, since the designator otherwise walks up until it sees the
 | Boris forced to mark a building that isn't an enemy's | the team strikes it and leaves | test map |
 | Plane shot down | the rest of the team goes on | test map |
 | Target building destroyed before the strike | the planes leave with the missiles they have | test map |
-| Target building captured by the caller's side before the strike | the planes spare it and leave with their missiles | test map under fog |
+| Target building captured by the caller's side before the strike | the planes spare it and leave with their missiles | test map `boris-fog`, under fog |
 
 ## Importer
 

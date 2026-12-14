@@ -6,8 +6,8 @@
    recharge before the next, one and the same for every rank he holds; a plane shot down does not stop the others,
    planes whose target is destroyed leave with the missiles they still hold, so do planes whose target, an enemy's
    when it was marked, is captured by their own side before they strike, and a mark forced on a building that isn't an
-   enemy's brings a strike just the same. An elite Boris calls the team of an elite strike, which this map
-   makes bigger so the two can be told apart.
+   enemy's brings a strike just the same. An elite Boris calls the team of an elite strike, which the strike
+   maps' rules make bigger so the two can be told apart.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py boris
@@ -258,7 +258,9 @@ end
 
 -- A strike called on an enemy's building because it was an enemy's must not fall on it once it is Tester's own.
 -- Boris marks it without force, and it changes hands as the team enters at the map's edge, before any plane can have
--- fired; his order is stopped then, so he marks nothing more. Planes that went on as a forced attack would strike it.
+-- fired; his order is stopped then, so he marks nothing more. In the open the change of hands voids the planes' target
+-- whatever the strike's rule says, so this case shows only that they leave: boris-fog's captured-under-fog is the one
+-- that fails if the rule does.
 RunTargetCaptured = function(onDone)
 	local boris = CreateBoris(CapturedBorisCell)
 	local building = CreateBuilding(CapturedBuildingCell)
@@ -277,7 +279,7 @@ RunTargetCaptured = function(onDone)
 			boris.Stop()
 
 			WhenSkyClear("target-captured", function()
-				TestMap.Report("target-captured", not Struck(strikes), "the planes spared a building their side captured")
+				ReportSpared("target-captured", strikes, "the planes spared a building their side captured")
 				onDone()
 			end)
 		end)
@@ -327,9 +329,9 @@ RunPromotedRecharge = function(onDone)
 	end)
 end
 
--- An elite Boris calls the team of an elite strike, which this map's rules make bigger than a rookie's so the two can
--- be told apart. A rookie's team never reaches that size, so it fails the case when ArrivalTimeout runs out. The last
--- case, so no sky need be clear after it.
+-- An elite Boris calls the team of an elite strike, which the strike maps' rules make bigger than a rookie's so the
+-- two can be told apart. A rookie's team never reaches that size, so it fails the case when ArrivalTimeout runs out.
+-- The last case, so no sky need be clear after it.
 RunEliteTeam = function()
 	local boris = CreateBoris(EliteBorisCell)
 	local building = CreateBuilding(EliteBuildingCell)
@@ -340,7 +342,8 @@ RunEliteTeam = function()
 		boris.Attack(building, true, true)
 
 		WhenTeamArrives("elite-team", EliteTeamSize, function(planes)
-			TestMap.Report("elite-team", #planes == EliteTeamSize, "the elite team has " .. EliteTeamSize .. " planes")
+			TestMap.Report("elite-team", #planes == EliteTeamSize,
+				"the team that came has " .. #planes .. " planes, an elite team " .. EliteTeamSize)
 		end)
 	end)
 end

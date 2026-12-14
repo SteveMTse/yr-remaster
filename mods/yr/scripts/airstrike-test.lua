@@ -4,12 +4,15 @@
    Such a map lists this script after the one every test map shares and before its own:
      LuaScript:
        Scripts: yr|scripts/test-map.lua, yr|scripts/airstrike-test.lua, <map>.lua
-   and yr|rules/test-airstrike.yaml in its map.yaml's Rules, which sets the team sizes below and gives every power
-   plant 10000 hit points, far more than a strike takes, so that none falls unless a case destroys it.
+   It also lists yr|rules/test-airstrike.yaml in its map.yaml's Rules, which sets the sizes of a rookie's team and an
+   elite's (TeamSize below is the rookie's) and gives every power plant 10000 hit points, far more than a strike takes,
+   so that none falls unless a case destroys it; and yr|weapons/test-airstrike.yaml in its Weapons, which lets Boris's
+   beam reach a building eight cells away.
 
    A case places its own Boris, Tester's, and the building he is to mark (CreateBoris, CreateBuilding), records the
-   strikes on it (RecordStrikes, Struck), waits for his team to enter the map (WhenTeamArrives) and, at its end, for
-   every plane to have left it (WhenSkyClear), so that the next case's Planes() are its own team's (AfterSkyClears).
+   strikes on it (RecordStrikes, Struck, ReportSpared), waits for his team to enter the map (WhenTeamArrives) and, at
+   its end, for every plane to have left it (WhenSkyClear), so that the next case's Planes() are its own team's
+   (AfterSkyClears).
 ]]
 
 Tester = Player.GetPlayer("Tester")
@@ -55,6 +58,16 @@ end
 -- True once the building has taken one of the strikes recorded so far.
 Struck = function(strikes)
 	return #strikes > 0
+end
+
+-- Ends a case whose building changed hands before any strike: passed, with spared, if the planes never struck it, and
+-- failed with the count of their strikes otherwise.
+ReportSpared = function(case, strikes, spared)
+	if Struck(strikes) then
+		TestMap.Report(case, false, "the planes struck the building " .. #strikes .. " times after it changed hands")
+	else
+		TestMap.Report(case, true, spared)
+	end
 end
 
 -- The damage the strike planes do to a building. Only theirs counts: the building's own fire or a crashing plane's
