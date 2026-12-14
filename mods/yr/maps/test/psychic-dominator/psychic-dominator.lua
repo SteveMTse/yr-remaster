@@ -7,7 +7,7 @@
    Tester owns the dominator and its power plant, which the map places, and uses the dominator as a player does
    (OrderSupportPower), through its charge, once a case. Each case places its own units around a cell of its own, the
    one it uses the dominator on, but for the power plant of dominator-takes, which the map places, as a building a
-   script creates plays its build-up first.
+   script creates plays its build-up first. Friend, Tester's ally, owns one GI of dominator-takes.
 
    The map loads the mind-control map's rules and weapons, for their controllers, their units that hold their fire
    whoever owns them, and their control weapons' reach and reload. Its own rules charge the dominator in ten seconds,
@@ -16,8 +16,8 @@
 
    The cases, in the order they run:
      dominator-takes        the blast kills the GI on the cell while it is Enemy's, and the take then gives Tester the
-                            tank and the GI left in range, but not Tanya, the power plant, the Nighthawk above or the GI
-                            out of range;
+                            tank and the GI left in range, and marks the GI, but not Tanya, the power plant, the
+                            Nighthawk above or the GI out of range, and leaves Friend's GI and Tester's own unmarked;
      dominator-skips-frozen it doesn't take a tank a beam holds, and the hold goes on, but takes the GI beside it;
      dominator-takes-held   it takes a GI Enemy's controller holds, whose slot frees, and the GI stays Tester's when
                             the controller dies;
@@ -35,6 +35,7 @@
 -- luacheck: read globals TakesPlant
 
 Rival = Player.GetPlayer("Rival")
+Friend = Player.GetPlayer("Friend")
 
 DominatorOrder = "PsychicDominatorPowerInfoOrder"
 
@@ -73,7 +74,8 @@ end
 -- The dominator blasts its cell before it takes, so the GI on the cell dies Enemy's, and then it takes for good every
 -- enemy unit left in range that stands on the ground and can be controlled: the tank and the other GI become
 -- Tester's, while Tanya, to whom upstream's rules give no MindControllable, the power plant and the Nighthawk above,
--- which a controller could take, and the GI out of range stay Enemy's.
+-- which a controller could take, and the GI out of range stay Enemy's. Friend's GI and Tester's own stay their owners'
+-- and bear no mark, while the GI taken bears it.
 RunDominatorTakes = function(onDone)
 	local case = "dominator-takes"
 	local cell = DominatorTakesCell
@@ -84,6 +86,8 @@ RunDominatorTakes = function(onDone)
 	local gi = CreateHoldingFire("e1", Enemy, cell + CVec.New(0, 2))
 	local tanya = CreateHoldingFire("tany", Enemy, cell + CVec.New(-2, 0))
 	local outOfRange = CreateHoldingFire("e1", Enemy, cell + CVec.New(5, 0))
+	local own = CreateHoldingFire("e1", Tester, cell + CVec.New(0, -2))
+	local allied = CreateHoldingFire("e1", Friend, cell + CVec.New(-1, 1))
 	local above = Map.CenterOfCell(cell + CVec.New(1, -1)) + WVec.New(0, 0, Actor.CruiseAltitude("shad"))
 	local nighthawk = Actor.Create("shad", true, { Owner = Enemy, CenterPosition = above, Facing = Angle.East })
 
@@ -113,8 +117,34 @@ RunDominatorTakes = function(onDone)
 				return
 			end
 
+			if own.IsDead or own.Owner ~= Tester then
+				TestMap.Report(case, false, "the dominator touched Tester's own GI: " .. Whereabouts(own))
+				return
+			end
+
+			if allied.IsDead or allied.Owner ~= Friend then
+				TestMap.Report(case, false, "the dominator touched Friend's GI: " .. Whereabouts(allied))
+				return
+			end
+
+			-- A unit bears the mark at most once, so one that bears it accepts the mark's condition no more.
+			if not own.AcceptsCondition("dominated") then
+				TestMap.Report(case, false, "the dominator marked Tester's own GI")
+				return
+			end
+
+			if not allied.AcceptsCondition("dominated") then
+				TestMap.Report(case, false, "the dominator marked Friend's GI")
+				return
+			end
+
+			if gi.AcceptsCondition("dominated") then
+				TestMap.Report(case, false, "the GI the dominator took bears no mark")
+				return
+			end
+
 			TestMap.Report(case, true, "the blast killed the GI on the cell, and the take gave Tester the tank and the "
-				.. "GI in range but nothing else")
+				.. "GI in range, marking the GI, and nothing else: Friend's GI and Tester's own stayed theirs, unmarked")
 			onDone()
 		end)
 	end)

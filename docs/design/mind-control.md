@@ -242,7 +242,7 @@ rectangle of cells and it acts at once (task 0740).
 | A held unit rides a transport of its controller's side when its controller dies | It is its creator's again, and comes out so when unloaded | `MindControllable.cs:94` | `freed-aboard` |
 | A vehicle a terror drone rides is taken for the drone's side | The drone comes out | D-047 | `drone-host-taken` |
 | A vehicle a terror drone rides is taken for a third side | The drone stays in and goes on hitting | the vehicle is still an enemy's (D-047) | `drone-host-third-side` |
-| The dominator fires on mixed units | The blast first, then every enemy ground unit left in range is the owner's for good; buildings, immune units and aircraft are not | D-059 | `dominator-takes` |
+| The dominator fires on mixed units | The blast first, then every enemy ground unit left in range is the owner's for good and bears its mark; buildings, immune units, aircraft, an ally's units and the owner's own free units are not taken | D-059 | `dominator-takes` |
 | The dominator fires on a unit a beam holds | It isn't taken, and the hold goes on | its `MindControllable` pauses with the hold | `dominator-skips-frozen` |
 | The dominator takes a held unit | Its controller's slot frees, and nothing frees it back | `MindControllable.cs:123`, `:55` | `dominator-takes-held` |
 | A controller takes a unit the dominator took, then lets it go | It goes back to the dominator's owner | `MindControllable.cs:55` | `dominator-then-freed` |
