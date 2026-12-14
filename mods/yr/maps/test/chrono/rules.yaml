@@ -93,3 +93,8 @@ dron:
 		HP: 100
 	AttackLeap:
 		Speed: 32
+
+# A terrorist outlasts his case's hold, as every target here outlasts its own: one beam erases him in EraseTicks.
+terror:
+	Health:
+		HP: 100

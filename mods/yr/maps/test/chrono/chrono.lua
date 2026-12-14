@@ -43,7 +43,9 @@
      held-desolator-harmless a held desolator, deployed, gives off no radiation until let go;
      held-yard-stays         a held construction yard doesn't undeploy until let go;
      held-not-sold           a held power plant can't be sold until let go;
-     held-not-crushed        a held soldier can't be crushed by a tank sent onto him until let go.
+     held-not-crushed        a held soldier can't be crushed by a tank sent onto him until let go;
+     held-deploy-waits       a held terrorist's deploy, queued before the hold, waits for him to be let go, and he
+                             goes off then.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
 
@@ -60,11 +62,11 @@ Neutral = Player.GetPlayer("Neutral")
 -- cells: a building a script creates plays its build-up, during which it can be neither undeployed nor sold.
 -- luacheck: read globals HeldYard HeldPlant
 
--- Every case has a lane of its own: its legionnaire stands on the lane's cell and the rest a few cells east of it.
--- The lanes stand eight rows or twenty columns apart, beyond any weapon's reach here, and every unit here holds its
--- fire unless a case says otherwise. A cell is on this isometric map only where its x is well above its y and their
--- sum stays well below 144. Water covers the five by five cells from (66, 28) and from (54, 36), where the two
--- submarines stand, and the rest is land.
+-- Every case has a lane of its own: its legionnaire stands on the lane's cell and the rest a few cells east of it. The
+-- lanes stand eight rows or twenty columns apart, beyond any weapon's reach here, and every unit here holds its fire
+-- unless a case says otherwise. A cell is on this isometric map only where its x is above its y and their sum is at
+-- most 144, and a unit off the map can't deploy. Water covers the five by five cells from (66, 28) and from (54, 36),
+-- where the two submarines stand, and the rest is land.
 FrozenLane = CPos.New(20, 6)
 StrengthRatioLane = CPos.New(40, 6)
 EliteFasterLane = CPos.New(60, 6)
@@ -80,6 +82,7 @@ TransportFrozenLane = CPos.New(36, 22)
 SlowedReloadErasesLane = CPos.New(56, 22)
 KilledReleasesLane = CPos.New(76, 22)
 DroneHeldLane = CPos.New(96, 22)
+HeldDeployWaitsLane = CPos.New(116, 22)
 ParachuteOutOfReachLane = CPos.New(44, 30)
 SubmergedOutOfReachLane = CPos.New(64, 30)
 RocketeerOutOfReachLane = CPos.New(84, 30)
@@ -1156,18 +1159,52 @@ RunHeldNotCrushed = function(onDone)
 	end)
 end
 
+-- A deploy queued before a hold waits for its end, as a held unit's other orders do: a terrorist told to wait a moment
+-- and then to deploy, which blows him up, is held before the wait is over, and stays whole until the beam lets go.
+-- Once it has, he goes off, so the case can't pass merely because he never could. A terrorist has no deploy facing, so
+-- no turn, which a hold would stop, comes before his deploy: the case tests the deploy's own wait. The case runs last,
+-- so his blast can touch no later case's lane.
+RunHeldDeployWaits = function(onDone)
+	local case = "held-deploy-waits"
+	TestMap.Look(HeldDeployWaitsLane)
+
+	local legionnaire = CreateLegionnaire(HeldDeployWaitsLane)
+	local terrorist = CreateHoldingFire("terror", Enemy, HeldDeployWaitsLane + TargetOffset)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		-- The beam holds him within OrderDelay, at least a second before his wait is over.
+		terrorist.Wait(OrderDelay * 2)
+		terrorist.OrderDeploy()
+		legionnaire.Attack(terrorist, true, true)
+
+		Trigger.AfterDelay(OrderDelay + HoldDelay, function()
+			if terrorist.IsDead then
+				TestMap.Report(case, false, "the held terrorist went off")
+				return
+			end
+
+			WhenReleased(legionnaire, function()
+				TestMap.WaitFor(case, function() return terrorist.IsDead end, DateTime.Seconds(5), function()
+					TestMap.Report(case, true, "the held terrorist stayed whole, and went off once let go")
+					onDone()
+				end, "the terrorist never went off once the beam let go")
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("chrono", { "frozen", "strength-ratio", "elite-faster", "released-unharmed", "beams-add-up",
 		"erased-credited", "drone-erased-with-host", "never-aircraft", "splash-harmless", "building-erased",
 		"transport-frozen", "slowed-reload-erases", "killed-releases", "drone-held", "parachute-out-of-reach",
 		"submerged-out-of-reach", "rocketeer-out-of-reach", "held-sub-surfaced", "ifv-erases",
 		"radiation-harmless", "held-mid-leap", "held-bite-mid-leap", "held-desolator-harmless", "held-yard-stays",
-		"held-not-sold", "held-not-crushed" })
+		"held-not-sold", "held-not-crushed", "held-deploy-waits" })
 
 	TestMap.RunInTurn({ RunFrozen, RunStrengthRatio, RunEliteFaster, RunReleasedUnharmed, RunBeamsAddUp,
 		RunErasedCredited, RunDroneErasedWithHost, RunNeverAircraft, RunSplashHarmless, RunBuildingErased,
 		RunTransportFrozen, RunSlowedReloadErases, RunKilledReleases, RunDroneHeld, RunParachuteOutOfReach,
 		RunSubmergedOutOfReach, RunRocketeerOutOfReach, RunHeldSubSurfaced, RunIfvErases,
 		RunRadiationHarmless, RunHeldMidLeap, RunHeldBiteMidLeap, RunHeldDesolatorHarmless, RunHeldYardStays,
-		RunHeldNotSold, RunHeldNotCrushed })
+		RunHeldNotSold, RunHeldNotCrushed, RunHeldDeployWaits })
 end

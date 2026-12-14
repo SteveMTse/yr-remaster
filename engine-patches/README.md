@@ -18,6 +18,7 @@ alternatives didn't work.
 | `0010-leap-attack-zero-min-range.patch` | Lets a leaper attack a target it stands on, which a minimum range of zero no longer keeps it from | D-051 |
 | `0011-paused-harvester-waits.patch` | Keeps a harvester whose movement is paused from harvesting until it is unpaused | D-053 |
 | `0012-paused-leap-attack-keeps-target.patch` | Keeps a paused leap attack's target, so that the leaper leaps once its attack is unpaused | D-054 |
+| `0013-paused-deploy-waits.patch` | Keeps a deploy queued before its trait was paused waiting until the trait is unpaused | D-055 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch

@@ -834,10 +834,12 @@ queue for a hold that may last a moment; stopping a held building's production, 
 support powers and repairs, which nothing we have read says the original does.
 Consequences: a held building goes on producing and powering its base. M5's faithfulness
 pass compares this, and the sale, with the original. The engine drops a deploy ordered
-while the unit is held rather than keep it, and a teleport ordered with Alt while it is
-held cancels its orders and becomes a walk once the hold ends, as it does while the
-unit's chrono charges. A building whose sale began before the hold is sold all the same,
-refund and all, since the engine's sale can't be stopped once it has begun.
+while the unit is held rather than keep the order, though a deploy queued before the hold
+waits, with D-055, and Yuri's deploy, from upstream's ra2 code, keeps an order given
+while he is held. A teleport ordered with Alt while the unit is held cancels its orders
+and becomes a walk once the hold ends, as it does while the unit's chrono charges. A
+building whose sale began before the hold is sold all the same, refund and all, since the
+engine's sale can't be stopped once it has begun.
 
 ## D-053 — A held miner takes in no ore (2026-12-14, M3)
 Context: a miner that a temporal beam held as it harvested went on filling up. The
@@ -870,3 +872,21 @@ in place.
 Consequences: a drone or dog ordered at a target while held leaps at it once the hold
 ends, and so does any leaper whose attack is paused by another condition. The patch is an
 upstream candidate.
+
+## D-055 — A held unit's queued deploy waits (2026-12-14, M3)
+Context: D-052 has a held unit's orders wait, and the engine refuses a deploy ordered
+while the deploy is paused. A deploy queued before the hold still went ahead if the unit
+came to it during the hold, since the engine's `DeployForGrantedCondition` and
+`DeployInner` never check the pause. Only a turn to the deploy's facing, which waits
+while `Mobile` is paused, held such a deploy back, and only if the unit had to turn. A
+terrorist or a demolition truck has no deploy facing: one with a deploy queued behind an
+order that ended during the hold blew itself up while held.
+Decision: engine patch 0013 has `DeployForGrantedCondition` wait while its deploy trait
+is paused, keeping the order, and deploy once it can again.
+Rejected: gating the terrorist's and the truck's `KillsSelf` on the frozen condition, a
+fix that covers only those two and still lets the deploy itself go ahead while held;
+leaving the gap on record, since a held unit that blows itself up acts while held.
+Consequences: a deploy queued before a hold, or before any other pause of the deploy
+trait, waits for its end, while one ordered during it is still refused. A held unit that
+undeploys to move, as a deployed desolator does, undeploys and moves only once the hold
+ends. The patch is an upstream candidate.
