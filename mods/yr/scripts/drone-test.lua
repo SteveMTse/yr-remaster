@@ -35,9 +35,9 @@ RecordHits = function(vehicle, drone)
 end
 
 -- Calls onInside once the drone has gone into a vehicle, looking every tick; fails the case if it hasn't within
--- LeapTimeout.
-WhenInside = function(case, drone, onInside)
+-- LeapTimeout, with the case's own failure if it gives one.
+WhenInside = function(case, drone, onInside, failure)
 	TestMap.Poll(1, LeapTimeout, function() return IsInside(drone) end, onInside, function()
-		TestMap.Report(case, false, "the drone never went inside")
+		TestMap.Report(case, false, failure or "the drone never went inside")
 	end)
 end
