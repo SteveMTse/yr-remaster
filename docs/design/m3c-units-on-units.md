@@ -220,7 +220,9 @@ and so does a drone inside an erased vehicle.
 - `cleg`: the temporal weapon in its rookie and elite forms, with their imported rate,
   range and erase rate, and the IFV's beam, which it fires with a legionnaire aboard,
   erases in the same way. The weapon's warheads, the effect included, affect only the
-  temporal target type, the one a frozen target keeps.
+  temporal target type, the one a frozen target keeps. Upstream's legionnaire has no
+  `AutoTarget`, so it fires only when ordered; ours inherits the ground units' template,
+  as the original's picks its own targets.
 
 ## Edge cases
 
