@@ -1,0 +1,16 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/chrono-test.lua, chrono-hold.lua
+	MissionData:
+		Briefing: More of the chrono legionnaire's regression test. Runs by itself and writes its results to lua.log.
+
+# The chrono map's rules come first, so this map's targets have the strengths its erase times follow from. A power
+# plant here has the strength of the other targets, so that no hold here comes near erasing one.
+gapowr:
+	Health:
+		HP: 100
+
+# Tanya's charge goes off five seconds after she plants it here: the script's ChargeDelay.
+tany:
+	Demolition:
+		DetonationDelay: 125

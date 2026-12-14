@@ -1,6 +1,6 @@
 World:
 	LuaScript:
-		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, chrono.lua
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/chrono-test.lua, chrono.lua
 	MissionData:
 		Briefing: Regression test for the chrono legionnaire. Runs by itself and writes its results to lua.log.
 

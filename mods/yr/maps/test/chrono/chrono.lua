@@ -57,10 +57,6 @@
    vehicle here does.
 ]]
 
-Tester = Player.GetPlayer("Tester")
-Enemy = Player.GetPlayer("Enemy")
-Neutral = Player.GetPlayer("Neutral")
-
 -- held-yard-stays's construction yard and the power plants of held-not-sold and held-not-captured, which the map
 -- places on their lanes' target cells: a building a script creates plays its build-up first, during which it can be
 -- neither undeployed nor sold.
@@ -103,29 +99,8 @@ HeldChangesHandsLane = CPos.New(83, 53)
 HeldNotCapturedLane = CPos.New(134, 2)
 HeldNoTeleportLane = CPos.New(6, 2)
 
--- Where a lane's first target stands: four cells east of its legionnaire, well inside the beam's reach here.
-TargetOffset = CVec.New(4, 0)
-
 -- Where a lane's drone stands: two cells short of the target, inside the three cells a drone leaps.
 DroneOffset = CVec.New(2, 0)
-
--- One rookie beam erases a strength of 100, which every target here has unless a case says otherwise, in this many
--- ticks: ten times the strength at this map's 4 a tick. An elite beam takes half as long.
-EraseTicks = 250
-
--- A beam holds its target for two of its reloads, 50 ticks here, past each shot.
-HoldWindow = 50
-
--- Actors a script creates join the world only at the end of the tick, so a case gives its first order a second
--- after it places them.
-SettleDelay = DateTime.Seconds(1)
-
--- Well short of EraseTicks: long enough to see that a held unit does nothing, short enough that it is still there.
-HoldDelay = DateTime.Seconds(3)
-
--- A legionnaire four cells from its target, facing it, fires within a second of its order, and one ordered at a target
--- it can't take is idle again as soon.
-OrderDelay = DateTime.Seconds(1)
 
 -- A unit's death blast has hit all it will within a second.
 BlastDelay = DateTime.Seconds(1)
@@ -133,11 +108,6 @@ BlastDelay = DateTime.Seconds(1)
 -- A legionnaire four cells from its target fires within a second of its order, so a target is erased well within
 -- this; in ticks, as the polls that use it look every tick.
 EraseTimeout = EraseTicks + DateTime.Seconds(10)
-
--- A legionnaire of Tester's, facing east towards its lane's targets, which fires only when ordered.
-CreateLegionnaire = function(cell)
-	return CreateHoldingFire("cleg", Tester, cell)
-end
 
 -- True once the actor has lost any health, or died.
 IsHurt = function(actor)
@@ -156,15 +126,6 @@ WhenErased = function(case, target, timeout, onErased)
 
 	TestMap.Poll(1, timeout, function() return erasedAt ~= nil end, function() onErased(erasedAt, eraser) end,
 		function() TestMap.Report(case, false, "the " .. target.Type .. " was never erased") end)
-end
-
--- Calls onMoved with the ticks it took once the actor has left its cell, looking every tick; calls onStuck once limit
--- ticks have gone by without that.
-WhenMoved = function(actor, limit, onMoved, onStuck)
-	local cell = actor.Location
-	local start = DateTime.GameTime
-	TestMap.Poll(1, limit, function() return actor.Location ~= cell end,
-		function() onMoved(DateTime.GameTime - start) end, onStuck)
 end
 
 -- A held unit does nothing, and nothing but a beam can aim at it: a tank the beam holds neither fires at a GI it is
@@ -917,12 +878,6 @@ RunRadiationHarmless = function(onDone)
 			end)
 		end)
 	end)
-end
-
--- Kills the legionnaire, which ends its hold at once, as killed-releases shows, and calls onReleased a second later.
-WhenReleased = function(legionnaire, onReleased)
-	legionnaire.Kill()
-	Trigger.AfterDelay(DateTime.Seconds(1), onReleased)
 end
 
 -- Calls onLanded once the drone stands on the target's cell, which a leap gives it only as it lands; fails the case if
