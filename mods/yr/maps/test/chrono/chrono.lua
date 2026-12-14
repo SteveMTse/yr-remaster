@@ -8,8 +8,8 @@
    which starts the game on this map and prints the "TEST chrono" lines of the lua log.
    Tester owns the legionnaires and Enemy the rest unless a case says otherwise; each case places its own actors in a
    lane of its own:
-     frozen                  a tank a legionnaire holds neither drives off nor fires when ordered, and a GI's attack
-                             on it does no harm;
+     frozen                  a tank a legionnaire holds neither drives off nor fires when ordered, and a GI can't
+                             take aim at it;
      strength-ratio          a tank of twice the strength is erased EraseTicks after one held beside it;
      elite-faster            an elite legionnaire erases a tank half EraseTicks before a rookie beside it erases
                              another;
@@ -135,10 +135,10 @@ WhenMoved = function(actor, limit, onMoved, onStuck)
 		function() onMoved(DateTime.GameTime - start) end, onStuck)
 end
 
--- A held unit does nothing: a tank the beam holds neither fires at a soldier it is ordered to attack nor drives off
--- when ordered to, and the soldier's shots do it no harm. It is a medium tank, which the beam takes twice as long to
--- erase as a heavy one here, so every check is done long before it is gone, and it gets its orders two seconds after
--- the legionnaire gets its own, once the beam holds it.
+-- A held unit does nothing, and nothing but a beam can aim at it: a tank the beam holds neither fires at a GI it is
+-- ordered to attack nor drives off when ordered to, and the GI, ordered to attack it in turn, can't take aim. It is a
+-- medium tank, which the beam takes twice as long to erase as a heavy one here, so every check is done long before it
+-- is gone, and it gets its orders two seconds after the legionnaire gets its own, once the beam holds it.
 RunFrozen = function(onDone)
 	local case = "frozen"
 	TestMap.Look(FrozenLane)
@@ -164,15 +164,20 @@ RunFrozen = function(onDone)
 				tank.Move(FrozenLane + CVec.New(4, -3))
 				soldier.Attack(tank, true, true)
 
-				Trigger.AfterDelay(HoldDelay, function()
-					if tank.Location ~= FrozenLane + TargetOffset then
-						TestMap.Report(case, false, "the held tank drove off")
-					elseif tank.Health < tank.MaxHealth then
-						TestMap.Report(case, false, "the soldier's shots hurt the held tank")
-					else
-						TestMap.Report(case, true, "the held tank neither fired nor drove off, and took no harm")
-						onDone()
+				Trigger.AfterDelay(OrderDelay, function()
+					if not soldier.IsIdle then
+						TestMap.Report(case, false, "the soldier took aim at the held tank")
+						return
 					end
+
+					Trigger.AfterDelay(HoldDelay, function()
+						if tank.Location ~= FrozenLane + TargetOffset then
+							TestMap.Report(case, false, "the held tank drove off")
+						else
+							TestMap.Report(case, true, "the held tank neither fired nor drove off, and wasn't aimed at")
+							onDone()
+						end
+					end)
 				end)
 			end)
 		end)
