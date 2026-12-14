@@ -118,6 +118,7 @@ typedef struct yrm_draw_call
 typedef struct yrm_stats
 {
 	uint64_t frames;
+	uint64_t shown_frames;                // of which presented a drawable: they drew into a visible window
 	uint64_t draws;                       // Metal draw calls, after splitting around pieces
 	uint64_t render_passes;
 	uint64_t splits;                      // passes ended early for a copy or a readback
@@ -153,7 +154,8 @@ void yrm_set_blend_mode(yrm_context *context, int32_t mode);
 void yrm_set_scissor(yrm_context *context, int32_t x, int32_t y, int32_t width, int32_t height);
 void yrm_disable_scissor(yrm_context *context);
 
-// Vertex and index buffers. Sizes and offsets count vertices or indices, not bytes.
+// Vertex and index buffers. Sizes and offsets count vertices or indices, not bytes. A vertex buffer may hold no
+// vertices, as OpenGL's may; an index buffer holds at least one index, since the engine never asks for none.
 yrm_vertex_buffer *yrm_vertex_buffer_create(yrm_context *context, int32_t vertex_size, int32_t vertex_count);
 void yrm_vertex_buffer_write(yrm_context *context, yrm_vertex_buffer *buffer, int32_t first_vertex,
 	const void *data, int32_t vertex_count);

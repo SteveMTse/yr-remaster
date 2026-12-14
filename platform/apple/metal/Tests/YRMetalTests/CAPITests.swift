@@ -40,11 +40,29 @@ private func makeCombinedShader(_ context: OpaquePointer, vertexName: String = "
 	}
 }
 
-/// A buffer with no room for vertices would be a handle the engine cannot use, so the request is refused.
-@Test func aVertexBufferOfNoVerticesIsRefused() throws {
+/// A vertex of no bytes has nothing to draw, so the request is refused.
+@Test func aVertexBufferOfNoBytesPerVertexIsRefused() throws {
 	try withContext { context in
 		#expect(yrm_vertex_buffer_create(context, 0, 10) == nil)
 		#expect(nextMessage(context) == "a vertex buffer of 0 \u{D7} 10 vertices was asked for; none was made")
+	}
+}
+
+/// Fewer than no vertices is a mistake on the engine's side, so the request is refused by name.
+@Test func aVertexBufferOfANegativeCountIsRefused() throws {
+	try withContext { context in
+		#expect(yrm_vertex_buffer_create(context, 16, -1) == nil)
+		#expect(nextMessage(context) == "a vertex buffer of 16 \u{D7} -1 vertices was asked for; none was made")
+	}
+}
+
+/// The engine makes a buffer of no vertices when no voxel model loaded, as OpenGL lets it, and writes nothing to it.
+@Test func aVertexBufferOfNoVerticesIsMadeWithoutAReport() throws {
+	try withContext { context in
+		let buffer = try #require(yrm_vertex_buffer_create(context, 16, 0))
+		yrm_vertex_buffer_write(context, buffer, 0, nil, 0)
+		yrm_vertex_buffer_destroy(context, buffer)
+		#expect(nextMessage(context) == nil)
 	}
 }
 
@@ -191,6 +209,21 @@ private func makeCombinedShader(_ context: OpaquePointer, vertexName: String = "
 
 		#expect(yrm_shader_texture_slot(context, shader, "Texture0") >= 0)
 		#expect(yrm_shader_texture_slot(context, shader, "NoSuchSampler") == -1)
+	}
+}
+
+/// The engine sizes every draw's texture array by this count and binds each sampler at its slot, so the slots of
+/// the combined program's ten samplers must be exactly the indices below the count.
+@Test func aShadersTextureSlotsAreTheIndicesBelowItsCount() throws {
+	try withContext { context in
+		let made = makeCombinedShader(context)
+		let shader = try #require(made.shader, "refused: \(made.refusal)")
+		defer { yrm_shader_destroy(context, shader) }
+
+		let names = (0..<8).map { "Texture\($0)" } + ["Palette", "ColorShifts"]
+		let slots = Set(names.map { yrm_shader_texture_slot(context, shader, $0) })
+		#expect(yrm_shader_texture_slot_count(context, shader) == 10)
+		#expect(slots == Set(0..<10))
 	}
 }
 

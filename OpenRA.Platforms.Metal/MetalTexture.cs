@@ -21,10 +21,10 @@ namespace OpenRA.Platforms.Metal
 		readonly bool owned;
 		TextureScaleFilter scaleFilter;
 
+		// Like every wrapper, made only through the context's Create methods, which check the thread first.
 		public MetalTexture(MetalGraphicsContext context)
 		{
 			this.context = context;
-			context.VerifyThreadAffinity();
 			Handle = NativeMethods.TextureCreate(context.Handle);
 			if (Handle == IntPtr.Zero)
 				throw context.Failure("Metal could not create a texture");
@@ -35,7 +35,6 @@ namespace OpenRA.Platforms.Metal
 		public MetalTexture(MetalGraphicsContext context, IntPtr attachment)
 		{
 			this.context = context;
-			context.VerifyThreadAffinity();
 			Handle = attachment;
 		}
 
@@ -49,8 +48,7 @@ namespace OpenRA.Platforms.Metal
 			{
 				context.VerifyThreadAffinity();
 				ThrowIfDisposed();
-				NativeMethods.TextureSize(context.Handle, Handle, out var width, out var height);
-				return new Size(width, height);
+				return NativeSize();
 			}
 		}
 
@@ -106,7 +104,7 @@ namespace OpenRA.Platforms.Metal
 		{
 			context.VerifyThreadAffinity();
 			ThrowIfDisposed();
-			var size = Size;
+			var size = NativeSize();
 			var data = new byte[4 * size.Width * size.Height];
 			var error = new byte[256];
 
@@ -114,6 +112,12 @@ namespace OpenRA.Platforms.Metal
 				throw new InvalidOperationException($"Metal could not read a texture back: {NativeMethods.Text(error)}");
 
 			return data;
+		}
+
+		Size NativeSize()
+		{
+			NativeMethods.TextureSize(context.Handle, Handle, out var width, out var height);
+			return new Size(width, height);
 		}
 
 		// Once disposed, the native texture is gone, so a call with its handle would read freed memory.

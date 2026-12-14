@@ -23,7 +23,6 @@ namespace OpenRA.Platforms.Metal
 		public MetalIndexBuffer(MetalGraphicsContext context, uint[] indices)
 		{
 			this.context = context;
-			context.VerifyThreadAffinity();
 			handle = NativeMethods.IndexBufferCreate(context.Handle, indices, indices.Length);
 			if (handle == IntPtr.Zero)
 				throw context.Failure($"Metal could not create an index buffer of {indices.Length} indices");
@@ -50,6 +49,10 @@ namespace OpenRA.Platforms.Metal
 				return;
 
 			disposed = true;
+
+			// The finalizer also runs for a buffer whose constructor threw, when there is no native one to destroy.
+			if (handle == IntPtr.Zero)
+				return;
 
 			context.Release(() =>
 			{

@@ -286,6 +286,12 @@ completion handlers advance.
   buffer and in earlier ones.
 - The pure planning step (range bookkeeping and segmentation) is a separate Swift type
   with unit tests.
+- A buffer of no vertices is made, as OpenGL makes one: the engine's voxel loader asks
+  for one when no model loaded. Metal makes no empty buffer, so its base holds one
+  vertex that no write or draw reaches. An index buffer must hold indices; the engine
+  never asks for an empty one. A draw through the quad pattern is refused if its quads
+  reach past the vertex buffer; another index buffer's indices aren't checked against the
+  vertices, as OpenGL doesn't check them, and the engine makes none.
 
 The batch buffer's draws are always covered by its latest piece, so they are one
 draw each. A terrain layer's draw becomes a few draws, around its freshly written
@@ -320,7 +326,7 @@ is off.
 - **Bound once per pass:** `PassBindings` keeps what the open pass has bound (the
   pipeline, depth state, scissor, vertex buffer and offset, and each texture and sampler
   slot), and a draw sets only what differs. The pass constants go to a stage at the first
-  draw whose function reads them. Metal's validation reports every redundant set and
+  draw whose function declares them. Metal's validation reports every redundant set and
   every binding nothing reads, and each set is encoding work (D-031).
 - **Textures:** go in the slots that reflection reports. A slot the engine never set
   gets a 1×1 black texture, because Metal validation rejects missing bindings that
@@ -487,10 +493,15 @@ build makes a static library instead of a dylib (M12).
 ## Testing
 
 - **Swift unit tests (no GPU):**
-  - the piece planner: overlapping writes, segment splits, quad and primitive
-    alignment, the fold-now fallback;
-  - ring chunk reuse and texture renaming against fake serials;
-  - `BlendModeTableTests`: each blend mode's factors and equations against OpenGL's.
+  - the piece planner (`PieceMapTests`): overlapping writes, segment splits, quad and
+    primitive alignment, the fold-now fallback;
+  - ring chunk reuse and texture renaming against fake serials (`UploadRingTests`,
+    `TextureTests`), and where a vertex write lands: in the base, as a piece, or folded
+    back (`VertexBufferTests`);
+  - `BlendModeTableTests`: each blend mode's factors and equations against OpenGL's;
+  - the small pieces under them: the report queue (`MessagesTests`), GPU progress
+    (`GPUProgressTests`), handles (`HandleTests`), the copy of C text (`CopyTextTests`)
+    and uniform blocks by reflection (`UniformBlockTests`).
 - **Swift GPU tests**, rendering into small offscreen targets and reading pixels back.
   `build.sh test` runs them under Metal's API validation, with its errors and warnings
   set to assert (D-031):
@@ -502,8 +513,9 @@ build makes a static library instead of a dylib (M12).
     the pass resumed afterwards), and forgetting the bound framebuffer;
   - `BlendGPUTests`: each blend mode drawn and compared with what OpenGL's factors give;
   - `ShaderReflectionTests`: every engine program compiles with the engine's vertex
-    layout and declares exactly the engine's uniform names and types and texture
-    names; a missing function, an attribute of another type and a folder without
+    layout, declares exactly the engine's uniform names and types and texture names,
+    and reads every binding it declares, since a stage is bound all it declares; a
+    missing function, an attribute of another type and a folder without
     `common.metal` are refused, each with its own message;
   - `VertexLayoutTests`: every vertex format other than the one a function reads, and
     attributes Metal has no format for, are refused; an attribute no function reads is
@@ -513,29 +525,53 @@ build makes a static library instead of a dylib (M12).
     hidden frame;
   - `WindowPassGPUTests`: the window's passes, drawn into the drawables of a layer in
     no window (`OffscreenPresenter`, through the context's `Presenter` protocol) and
-    read back once presented, since no window of a test is ever visible.
+    read back once presented, since no window of a test is ever visible: clip space's
+    top in the window's top rows, the scissor's rows counted from the bottom, every
+    frame's first pass starting from black on a reused drawable, a window clear still
+    pending when a framebuffer is bound, no drawable for a frame that leaves the window
+    alone or for a hidden window, VSync reaching the layer, and the frames counted as
+    shown;
+  - `StatisticsGPUTests` and `GPUReportsTests`: the counters the perf graph and the
+    benchmark read, and the GPU's time of the last whole frame, summed over its
+    command buffers.
 - **Swift C API tests**, called as the engine calls them, on a context of their own
   without a window:
   - `CAPITests`: the refusals of bad buffers, shaders, texture filters, framebuffer
-    sizes and draws, NULL handles reported once, and a NULL context ignored;
+    sizes and draws, and NULL handles reported once, each by its function's name
+    (`CAPINullHandleTests`); `CAPINullContextTests`: with a NULL context every call does
+    nothing and answers nothing; `CAPIContextTests`: the GPU's name and the counters;
   - `CAPIFrameTests`: whole frames drawn and read back: the scissor, depth, indexed
     draws, refused draws leaving the target as it was, clears before any draw, and
     empty texture slots; `CAPIUniformDrawTests`: both uniform blocks reach their
     stages;
+  - within one pass: a resized or disabled scissor and a texture's filter changed
+    between draws (`CAPIPassStateTests`), the blend mode changed between draws
+    (`CAPIBlendDrawTests`), and the pass constants each stage reads
+    (`CAPIPassConstantTests`); quads drawn from the shared index buffer,
+    from its middle and refused past its end (`CAPIQuadDrawTests`); the target after
+    binding the window or destroying the bound framebuffer (`CAPITargetTests`);
   - the refusals of texture writes, vertex writes and copies, each leaving its
     texture or buffer as it was (`CAPITextureWriteTests`, `CAPIVertexWriteTests`,
-    `CAPICopyRefusalTests`), and float textures (`CAPIFloatTextureTests`);
+    `CAPICopyRefusalTests`), copies reaching past the framebuffer's edges
+    (`CAPIPartialCopyTests`), and float textures (`CAPIFloatTextureTests`);
   - `CAPIPoolTests`: every function the header declares runs in an autorelease pool
-    of its own (D-030);
-  - the small pieces under them: the report queue, GPU progress, handles and the copy
-    of C text.
+    of its own (D-030).
 - **C# tests:**
-  - uniform packing from a reflected layout;
+  - uniform packing from a reflected layout (`UniformTests`);
   - the scissor's scaling from effective to native pixels (`ScissorTests`);
-  - the P/Invoke declarations against `yrmetal.h`: every function declared once, with
-    matching parameter counts, one-byte booleans and struct layouts;
+  - the P/Invoke declarations against `yrmetal.h` (`NativeMethodsTest`): every function
+    declared once, with matching parameter counts, one-byte booleans and struct
+    layouts;
   - the C text the native layer hands back (`NativeTextTests`), and a frame buffer
-    whose constructor threw being finalized without an exception.
+    whose constructor threw being finalized without an exception
+    (`FrameBufferFinalizerTests`);
+  - on a context without a window (`MetalContextFixture`): what each wrapper refuses
+    before native code sees it, as OpenGL's would raise an error (`MetalBufferTests`,
+    `MetalTextureTests`, `MetalShaderTests`, `MetalGraphicsContextTests`), each
+    member's thread check, one program shared per set of bindings
+    (`ShaderProgramTests`), and a disposed context, texture, frame buffer or buffer
+    refusing every call that would reach native code (`DisposedHandleTests`). On macOS
+    a missing `libyrmetal.dylib` fails them, since `make` builds it there.
 - **Parity:** the `render-parity` test map stages a fixed scene from Lua;
   `tools/testmaps/render_parity.py` plays it once as a game, which records a replay,
   and plays that replay with each renderer. The `CaptureFrames` trait freezes the
@@ -549,12 +585,18 @@ build makes a static library instead of a dylib (M12).
   instead (engine patch 0003, `Launch.Editor`), where `CaptureFrames` pauses the
   editor's world. D-022, D-024, D-026.
 - **Performance:** `tools/perf/renderer_bench.py` plays one replay with both renderers
-  in the engine's benchmark mode in its own support folder, samples the game's memory
-  and CPU from `ps` and the whole GPU's busy share from `ioreg` (OpenGL has no GPU timer
-  of its own), and prints both runs' series (`render`, `render_gpu`, ...) with the
-  change against OpenGL. The `perf-skirmish` test map is its late-game scene: four AIs
-  build from their corners and fight for 12 minutes while the camera tours the map.
-- **Validation:** a 10-minute skirmish with `MTL_DEBUG_LAYER=1` reports no errors.
+  in the engine's benchmark mode in its own support folder, or with `--editor` opens a
+  map in the map editor with each. It samples the game's memory and CPU from `ps` and the
+  whole GPU's busy share from `ioreg` (OpenGL has no GPU timer of its own), and prints
+  both runs' series (`render`, `render_gpu`, ...) with the change against OpenGL. The
+  scene is the `perf-skirmish` test map's replay: four AIs build from their corners and
+  fight for 12 minutes while the camera tours the map. Its first three minutes are the
+  early game and its last three the late game (D-032). In the editor, the
+  `render-parity` test map quits by itself after a minute.
+- **Validation:** `tools/perf/metal_validation.py` plays the 12-minute replay with
+  `MTL_DEBUG_LAYER=1`, an error stopping the game, and fails on any message the layer
+  logs. A run passes only if frames reached the window, which the context logs when it
+  is disposed, so that the window's pass is validated as well as the framebuffers'.
 
 ## Delegation
 

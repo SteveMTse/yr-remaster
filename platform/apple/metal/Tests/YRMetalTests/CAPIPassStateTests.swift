@@ -32,3 +32,47 @@ import Testing
 		#expect(drawn == filled(bluePixel))
 	}
 }
+
+/// The engine sets a sheet's filter for the sprites it draws next, between draws of one pass, so the next draw must
+/// sample through the new filter. Both draws sample a quarter of the way from a black texel's centre to a white one's,
+/// which nearest filtering gives as black and linear filtering as a quarter of white.
+@Test func aFilterChangedBetweenDrawsReachesTheNextDraw() throws {
+	try withFrame { context, _, framebuffer in
+		let shader = try makeTestShader(context, fragmentName: "test_textured")
+		defer { yrm_shader_destroy(context, shader) }
+
+		let texture = try #require(yrm_texture_create(context))
+		defer { yrm_texture_destroy(context, texture) }
+
+		let blackThenWhite: [UInt8] = [0, 0, 0, 255, 255, 255, 255, 255]
+		yrm_texture_set_data(context, texture, blackThenWhite, 2, 1)
+		let quarterAcross = SIMD4<Float>(0.375, 0.5, 0, 1)
+
+		yrm_texture_set_filter(context, texture, Int32(YRM_FILTER_NEAREST))
+		try draw(context, shader, sampling: texture, GPURig.quad(left: -1, bottom: -1, right: 0, top: 1,
+			color: quarterAcross))
+		yrm_texture_set_filter(context, texture, Int32(YRM_FILTER_LINEAR))
+		try draw(context, shader, sampling: texture, GPURig.quad(left: 0, bottom: -1, right: 1, top: 1,
+			color: quarterAcross))
+
+		#expect(nextMessage(context) == nil)
+		let drawn = try pixels(context, ofFramebuffer: framebuffer)
+		let aQuarterOfWhite = 48...80
+		#expect(drawn.allSatisfy { row in row.prefix(side / 2).allSatisfy { $0 == blackPixel } })
+		#expect(drawn.allSatisfy { row in row.suffix(side / 2).allSatisfy { aQuarterOfWhite.contains(Int($0[0])) } })
+	}
+}
+
+/// Draws `vertices` with `texture` in the first of `shader`'s texture slots.
+private func draw(_ context: OpaquePointer, _ shader: OpaquePointer, sampling texture: OpaquePointer,
+	_ vertices: [Float]) throws {
+	try withVertices(context, vertices) { buffer, count in
+		let slots: [OpaquePointer?] = [texture]
+		slots.withUnsafeBufferPointer { textures in
+			var call = drawCall(shader, buffer, count: count)
+			call.textures = textures.baseAddress
+			call.texture_count = 1
+			yrm_draw(context, &call)
+		}
+	}
+}

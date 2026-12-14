@@ -12,12 +12,14 @@ final class VertexBuffer {
 	private(set) var pieces: PieceMap<any MTLBuffer>
 
 	init?(device: any MTLDevice, vertexSize: Int, vertexCount: Int) {
-		guard vertexSize > 0, vertexCount > 0 else {
+		guard vertexSize > 0, vertexCount >= 0 else {
 			return nil
 		}
 
+		// OpenGL makes a buffer of no vertices, and the engine asks for one when no voxel model loaded, but Metal
+		// makes no empty buffer: this one gets a vertex's bytes, which no write or draw reaches past the count.
 		guard let base = device.makeBuffer(
-			length: vertexSize * vertexCount, options: [.storageModeShared, .cpuCacheModeWriteCombined]) else {
+			length: vertexSize * max(vertexCount, 1), options: [.storageModeShared, .cpuCacheModeWriteCombined]) else {
 			return nil
 		}
 

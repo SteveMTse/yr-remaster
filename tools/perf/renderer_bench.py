@@ -11,8 +11,8 @@ GPU, next to the game process's own memory and CPU use.
 
 ``--editor MAP`` measures the map editor instead of a replay, opening ``MAP`` with each renderer; the engine
 writes its CSV files when the editor's world is disposed, which is when the game quits. The editor never ends
-by itself, so the map has to end the session: ``render-parity`` carries our ``CaptureFrames`` trait and quits
-after its last capture, while any other map runs until ``--timeout``.
+by itself, so the map has to end the session: ``render-parity`` quits after a minute through our
+``CaptureFrames`` trait, and any other map runs until ``--timeout``.
 
 Everything is written under ``build/bench/<UTC stamp>/``::
 
@@ -68,6 +68,7 @@ PS_FIELDS = 4  # "pid ppid rss %cpu", as PS prints them.
 KB_PER_MB = 1024.0  # ps reports RSS in kilobytes.
 GROWTH_READINGS = 2  # The fewest readings a slope can be drawn through.
 GROWTH_SETTLE_SECONDS = 60.0  # The map loads, and RSS climbs to its working size, within the first minute.
+GROWTH_MIN_SPAN_SECONDS = 120.0  # Over less, the allocator's steps, not a leak, decide the slope.
 SECONDS_PER_MINUTE = 60
 IOREG = ["/usr/sbin/ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"]
 # The share of the last moments in which the GPU was busy, with every app's work counted.
@@ -95,8 +96,8 @@ class Sample:
 class ProcessSummary:
     """Mean and peak of every reading of one run, and RSS's growth once the map had loaded, in MB a minute.
 
-    The GPU's figures are None when ioreg never gave one; the growth is None with fewer than two readings
-    after the first minute.
+    The GPU's figures are None when ioreg never gave one; the growth is None unless the readings after the
+    first minute span two more.
     """
 
     samples: int
@@ -119,7 +120,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         default=None,
         help=(
             "open MAP in the map editor with each renderer instead of playing a replay; the map has to end"
-            " the session itself, and render-parity is the one that does"
+            " the session itself, as render-parity does after a minute"
         ),
     )
     parser.add_argument(
@@ -173,16 +174,21 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     if (args.replay is None) == (args.editor is None):
         parser.error("give a replay to play back, or --editor MAP to open in the map editor")
 
-    if args.candidate == args.reference:
-        parser.error(f"--candidate must differ from --reference, both are {args.candidate}")
+    # The engine loads a platform whatever the case of its name on macOS's disks, and both runs' logs would
+    # share one prefix.
+    if run_prefix(args.candidate) == run_prefix(args.reference):
+        parser.error(
+            f"--candidate must differ from --reference: {args.reference} and {args.candidate} both log as"
+            f" {run_prefix(args.candidate)!r}"
+        )
 
     if args.skip < 0:
         parser.error(f"--skip must not be negative, got {args.skip}")
 
-    if args.sample_seconds <= 0:
+    if not math.isfinite(args.sample_seconds) or args.sample_seconds <= 0:
         parser.error(f"--sample-seconds must be greater than 0, got {args.sample_seconds}")
 
-    if args.timeout <= 0:
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error(f"--timeout must be greater than 0, got {args.timeout}")
 
     return args
@@ -263,7 +269,8 @@ def gpu_busy(ioreg_output: str) -> float | None:
 def summarise_samples(samples: list[Sample]) -> ProcessSummary | None:
     """Mean and max of every reading, and RSS's least-squares slope once the map has loaded; None unsampled.
 
-    The slope is drawn through the readings from GROWTH_SETTLE_SECONDS on, at the times they were taken.
+    The slope is drawn through the readings from GROWTH_SETTLE_SECONDS on, at the times they were taken, once
+    they span GROWTH_MIN_SPAN_SECONDS.
     """
     if not samples:
         return None
@@ -275,8 +282,8 @@ def summarise_samples(samples: list[Sample]) -> ProcessSummary | None:
 
     # Loading the map climbs by hundreds of MB, which would read as a leak.
     settled = [sample for sample in samples if sample.seconds >= GROWTH_SETTLE_SECONDS]
-    if len(settled) >= GROWTH_READINGS:
-        times = [sample.seconds for sample in settled]
+    times = [sample.seconds for sample in settled]
+    if len(settled) >= GROWTH_READINGS and max(times) - min(times) >= GROWTH_MIN_SPAN_SECONDS:
         settled_rss = [sample.rss_mb for sample in settled]
         growth = statistics.linear_regression(times, settled_rss).slope * SECONDS_PER_MINUTE
 

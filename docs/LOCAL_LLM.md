@@ -48,22 +48,20 @@ one-line reason.
 
 ## The three machines
 
-Three Macs serve models, and each loaded model answers one request at a time. The two
-MacBooks' LM Studios are linked: each server also lists the models loaded on the other
-MacBook and passes a request for one of them there. So a model runs on the Mac that has
-it loaded, whichever MacBook's URL the request went to; `lms ps` on this MacBook shows
-where each one is (`DEVICE`: `Local` or `MacBook-Pro-2.local`). The slots on 12 December,
-after the second power cut:
+Three Macs serve models. All three LM Studios are linked: each server also lists the
+models loaded on the other two and passes a request for one of them there. So a model runs
+on the Mac that has it loaded, whichever URL the request went to; `lms ps` on this MacBook
+shows where each one is (`DEVICE`: `Local`, `MacBook-Pro-2.local` or
+`wenbo-mac-mini-2024.local`). The slots on the evening of 12 December:
 
 | Model | Context | Loaded on | Reach it at | Use it for |
 |---|---|---|---|---|
-| `qwen4-35b-a3b-uncensored` | 131072 | this MacBook | either MacBook's server | whole files, revisions with the draft in context |
-| `qwen/qwen4-35b-a3b` | 8192 | MacBook Pro (2) | either MacBook's server | small, fully specified tasks |
-| `granite-4.2-30b` | 8192 | MacBook Pro (2) | either MacBook's server | small, fully specified tasks |
-| `google/gemma-4-26b-a4b-qat` | 8192 | Mac mini | `http://wenbo-mac-mini-2024.local:1234` | small code tasks |
+| `qwen4-35b-a3b-uncensored` | 131072, 1 slot | this MacBook | any of the three servers | whole files, revisions with the draft in context |
+| `qwen/qwen4-35b-a3b` | 8192, 4 slots | MacBook Pro (2) | any of the three servers | small, fully specified tasks |
+| `google/gemma-4-26b-a4b-qat` | 8192, 4 slots | Mac mini | any of the three servers | small code tasks |
 
-The MacBooks' servers are `http://localhost:1234` (this one) and
-`http://MacBook-Pro-2.local:12345`. Point `delegate.py` at one with `LMSTUDIO_BASE_URL`
+The servers are `http://localhost:1234` (this MacBook), `http://MacBook-Pro-2.local:12345`
+and `http://wenbo-mac-mini-2024.local:1234`. Point `delegate.py` at one with `LMSTUDIO_BASE_URL`
 and `--model`. What is loaded where changes with every power cut and with Wenbo's
 choices, so check it before planning parallel work.
 

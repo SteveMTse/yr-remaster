@@ -13,7 +13,9 @@ World:
 garefn:
 	-FreeActor:
 
-# The editor draws the map with its own interface around it, and nothing in it moves.
+# The editor draws the map with its own interface around it, and nothing in it moves. The second
+# capture, a minute in, ends the editor's session late enough for tools/perf/renderer_bench.py
+# --editor to measure it.
 EditorWorld:
 	CaptureFrames:
-		Ticks: 50
+		Ticks: 50, 1500

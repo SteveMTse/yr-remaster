@@ -21,6 +21,41 @@ namespace OpenRA.Platforms.Metal.Tests
 	[TestFixture]
 	public class MetalBufferTests : MetalContextFixture
 	{
+		// The native buffer holds exactly its vertices, so a write past either end would corrupt the memory beside it.
+		[Test]
+		public void AWritePastTheVertexBufferIsRefused()
+		{
+			var buffer = context.CreateVertexBuffer<Vertex>(4);
+
+			Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetData(new Vertex[5], 0, 0, 5));
+			Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetData(new Vertex[2], 0, 3, 2));
+			Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetData(new Vertex[1], 0, -1, 1));
+		}
+
+		// OpenGL makes a buffer of no vertices, and the engine's voxel loader asks for one when no model loaded, writes
+		// its none into it and binds it.
+		[Test]
+		public void AVertexBufferOfNoVerticesIsMadeAsOpenGLMakesOne()
+		{
+			var buffer = context.CreateVertexBuffer<Vertex>(0);
+
+			Assert.DoesNotThrow(() =>
+			{
+				buffer.SetData(Array.Empty<Vertex>(), 0);
+				buffer.Bind();
+			});
+			Assert.Throws<ArgumentOutOfRangeException>(() => buffer.SetData(new Vertex[1], 1));
+		}
+
+		// The engine flushes empty batches, which must cost nothing rather than throw.
+		[Test]
+		public void AnEmptyWriteIsAccepted()
+		{
+			var buffer = context.CreateVertexBuffer<Vertex>(4);
+
+			Assert.DoesNotThrow(() => buffer.SetData(Array.Empty<Vertex>(), 0, 0, 0));
+		}
+
 		// The native buffer holds exactly its vertices, so a range whose end wraps past the largest int must not slip
 		// under the size check and have native code write outside it.
 		[Test]
@@ -112,10 +147,10 @@ namespace OpenRA.Platforms.Metal.Tests
 			var vertexBuffer = context.CreateVertexBuffer<Vertex>(4);
 			var indexBuffer = context.CreateIndexBuffer(new uint[] { 0, 1, 2 });
 
-			Assert.Throws<InvalidOperationException>(() => OffThread(vertexBuffer.Bind));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => vertexBuffer.SetData(vertices, 1)));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => vertexBuffer.SetData(vertices, 0, 0, 1)));
-			Assert.Throws<InvalidOperationException>(() => OffThread(indexBuffer.Bind));
+			AssertRefusedOffThread(vertexBuffer.Bind);
+			AssertRefusedOffThread(() => vertexBuffer.SetData(vertices, 1));
+			AssertRefusedOffThread(() => vertexBuffer.SetData(vertices, 0, 0, 1));
+			AssertRefusedOffThread(indexBuffer.Bind);
 		}
 
 		// OpenGL's threaded context takes a Dispose from any thread, so the Metal one must too, and the buffer must be

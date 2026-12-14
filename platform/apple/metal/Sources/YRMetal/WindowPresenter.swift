@@ -100,7 +100,7 @@ final class WindowPresenter: Presenter {
 
 	private var refreshRate: Int {
 		guard let view else {
-			return 60
+			return Self.refreshRate(reported: nil)
 		}
 
 		let rate = MainActor.assumeIsolated {
@@ -111,6 +111,16 @@ final class WindowPresenter: Presenter {
 			#endif
 		}
 
-		return max(rate ?? 60, 1)
+		return Self.refreshRate(reported: rate)
+	}
+
+	/// The rate to pace a hidden game by: the screen's, or 60 Hz when there is no screen or it reports none,
+	/// since a rate of 0 would make each hidden frame wait a second or more.
+	static func refreshRate(reported: Int?) -> Int {
+		guard let reported, reported > 0 else {
+			return 60
+		}
+
+		return reported
 	}
 }

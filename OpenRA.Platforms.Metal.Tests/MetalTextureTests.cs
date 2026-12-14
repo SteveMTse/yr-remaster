@@ -117,14 +117,12 @@ namespace OpenRA.Platforms.Metal.Tests
 		{
 			var texture = context.CreateTexture();
 
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => _ = texture.Size));
-			Assert.Throws<InvalidOperationException>(
-				() => OffThread(() => texture.ScaleFilter = TextureScaleFilter.Linear));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => texture.SetData(new byte[16], 2, 2)));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => texture.SetFloatData(new float[16], 2, 2)));
-			Assert.Throws<InvalidOperationException>(
-				() => OffThread(() => texture.SetDataFromReadBuffer(new Rectangle(0, 0, 4, 4))));
-			Assert.Throws<InvalidOperationException>(() => OffThread(() => texture.GetData()));
+			AssertRefusedOffThread(() => _ = texture.Size);
+			AssertRefusedOffThread(() => texture.ScaleFilter = TextureScaleFilter.Linear);
+			AssertRefusedOffThread(() => texture.SetData(new byte[16], 2, 2));
+			AssertRefusedOffThread(() => texture.SetFloatData(new float[16], 2, 2));
+			AssertRefusedOffThread(() => texture.SetDataFromReadBuffer(new Rectangle(0, 0, 4, 4)));
+			AssertRefusedOffThread(() => texture.GetData());
 		}
 	}
 }

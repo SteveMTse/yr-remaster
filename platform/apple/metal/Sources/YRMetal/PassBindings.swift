@@ -12,7 +12,7 @@ struct PassBindings {
 	private var verticesOffset = 0
 	private var textures: [(any MTLTexture)?] = []
 	private var samplers: [(any MTLSamplerState)?] = []
-	/// The pass constants. They are bound to a stage at its first draw that reads them, since
+	/// The pass constants. They are bound to a stage at its first draw that declares them, since
 	/// validation also reports a binding that no draw of the pass reads.
 	private var clipYSign: Float
 	private var vertexHasPass = false

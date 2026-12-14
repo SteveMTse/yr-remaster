@@ -87,12 +87,22 @@ struct VertexBufferTests {
 		#expect(fixture.buffer.lastUse == 2)
 	}
 
-	/// The engine never asks for an empty buffer; making one would fail in Metal.
-	@Test func aVertexBufferNeedsVerticesOfSomeSize() throws {
+	/// OpenGL makes a buffer of no vertices, and the engine asks for one when no voxel model loaded. Metal makes no
+	/// empty buffer, so this one holds a vertex's bytes that no write or draw can reach.
+	@Test func aVertexBufferOfNoVerticesIsMadeAsOpenGLMakesOne() throws {
 		let device = try #require(MTLCreateSystemDefaultDevice())
 
-		#expect(VertexBuffer(device: device, vertexSize: bytesPerVertex, vertexCount: 0) == nil)
+		let buffer = try #require(VertexBuffer(device: device, vertexSize: bytesPerVertex, vertexCount: 0))
+		#expect(buffer.vertexCount == 0)
+		#expect(buffer.base.length == bytesPerVertex)
+	}
+
+	/// A vertex of no bytes, or fewer than no vertices, is no buffer the engine could use.
+	@Test func aVertexBufferNeedsVerticesOfSomeSizeAndNoNegativeCount() throws {
+		let device = try #require(MTLCreateSystemDefaultDevice())
+
 		#expect(VertexBuffer(device: device, vertexSize: 0, vertexCount: 8) == nil)
+		#expect(VertexBuffer(device: device, vertexSize: bytesPerVertex, vertexCount: -1) == nil)
 	}
 
 	/// The engine's quad index buffer is recognised, so draws from it can split between quads,

@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using OpenRA.Primitives;
 using OpenRA.Support;
@@ -21,12 +22,16 @@ namespace OpenRA.Platforms.Metal
 {
 	// The engine's IGraphicsContext on libyrmetal: the native layer is single-threaded and holds no per-shader state,
 	// so this owns the context, the bound state each draw reads and one program per set of bindings.
+	[SuppressMessage("Usage", "CA2216:Disposable types should declare finalizer",
+		Justification = "The context, its Metal layer and its SDL view must be released on the thread that made them, " +
+			"which a finalizer never runs on: the renderer disposes the context, and one a crash leaks ends with the process.")]
 	sealed class MetalGraphicsContext : IGraphicsContext
 	{
 		const int TriangleList = 2; // yrmetal.h's YRM_PRIMITIVE_TRIANGLE_LIST
 
 		readonly IPlatformWindow window;
 		readonly IntPtr view;
+		readonly IntPtr handle;
 		readonly int threadId;
 		readonly Dictionary<string, ShaderProgram> programs = new();
 		readonly ConcurrentQueue<Action> releases = new();
@@ -39,7 +44,8 @@ namespace OpenRA.Platforms.Metal
 		IntPtr boundIndices;
 		MetalShader boundShader;
 
-		public IntPtr Handle { get; }
+		// Dispose destroys the native context, so a call through its handle from then on would reach freed memory.
+		public IntPtr Handle => IsDisposed ? throw new ObjectDisposedException(nameof(MetalGraphicsContext)) : handle;
 		public bool IsDisposed { get; private set; }
 		public string GLVersion { get; }
 
@@ -50,8 +56,8 @@ namespace OpenRA.Platforms.Metal
 			threadId = Environment.CurrentManagedThreadId;
 
 			var error = new byte[1024];
-			Handle = NativeMethods.ContextCreate(view, shaderDirectory, error, error.Length);
-			if (Handle == IntPtr.Zero)
+			handle = NativeMethods.ContextCreate(view, shaderDirectory, error, error.Length);
+			if (handle == IntPtr.Zero)
 				throw new InvalidOperationException($"Metal could not start: {NativeMethods.Text(error)}");
 
 			// From here on the context owns the view: Dispose destroys it.
@@ -77,6 +83,9 @@ namespace OpenRA.Platforms.Metal
 					"Cross-thread operation not valid: Metal must be called from the thread that created the graphics context.");
 		}
 
+		// What finalizers have left for the next frame to destroy; the tests read it.
+		internal int QueuedReleases => releases.Count;
+
 		public void Release(Action destroy)
 		{
 			if (IsDisposed)
@@ -96,36 +105,20 @@ namespace OpenRA.Platforms.Metal
 			return new InvalidOperationException(last == null ? what : $"{what}: {last}");
 		}
 
-		public void BindVertices(IntPtr buffer)
-		{
-			VerifyThreadAffinity();
-			boundVertices = buffer;
-		}
-
-		public void BindIndices(IntPtr buffer)
-		{
-			VerifyThreadAffinity();
-			boundIndices = buffer;
-		}
-
-		public void BindShader(MetalShader shader)
-		{
-			VerifyThreadAffinity();
-			boundShader = shader;
-		}
+		// What the next draw reads. Only the wrappers call these: from a Bind, which has checked the thread, or from a
+		// release, which runs on it.
+		public void BindVertices(IntPtr buffer) => boundVertices = buffer;
+		public void BindIndices(IntPtr buffer) => boundIndices = buffer;
+		public void BindShader(MetalShader shader) => boundShader = shader;
 
 		public void ForgetVertices(IntPtr buffer)
 		{
-			VerifyThreadAffinity();
-
 			if (boundVertices == buffer)
 				boundVertices = IntPtr.Zero;
 		}
 
 		public void ForgetIndices(IntPtr buffer)
 		{
-			VerifyThreadAffinity();
-
 			if (boundIndices == buffer)
 				boundIndices = IntPtr.Zero;
 		}
@@ -303,6 +296,11 @@ namespace OpenRA.Platforms.Metal
 
 			foreach (var program in programs.Values)
 				NativeMethods.ShaderDestroy(Handle, program.Handle);
+
+			// Tells a game whose window was never seen, behind a locked screen or on a sleeping display, from one that
+			// drew to the screen: a run that measures or validates the window's pass needs the latter.
+			NativeMethods.ContextStats(Handle, out var stats);
+			Log.Write("graphics", $"Metal: {stats.ShownFrames} of {stats.Frames} frames were shown in the window");
 
 			NativeMethods.ContextDestroy(Handle);
 

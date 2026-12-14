@@ -27,6 +27,17 @@ private func pointer(to view: NSView) -> UnsafeMutableRawPointer {
 	return (view, presenter)
 }
 
+/// The game makes its context from its window's view, so the context's settings must reach that view's layer.
+@MainActor @Test func aContextMadeFromAViewPresentsToItsLayer() throws {
+	let view = makeView()
+	let layer = try #require(view.layer as? CAMetalLayer)
+	let context = try Context(view: pointer(to: view), shaderDirectory: repositoryShaders)
+
+	context.setVSync(false)
+
+	#expect(!layer.displaySyncEnabled)
+}
+
 /// A view that hosts no CAMetalLayer has nothing for the renderer to draw into.
 @MainActor @Test func aViewWithoutAMetalLayerIsRefused() throws {
 	let device = try #require(MTLCreateSystemDefaultDevice())
@@ -93,6 +104,12 @@ private func pointer(to view: NSView) -> UnsafeMutableRawPointer {
 	#expect(ContinuousClock.now - start >= .milliseconds(10))
 }
 
+/// A screen that reports no refresh rate must not stretch a hidden frame to a second or more.
+@Test(arguments: [(nil, 60), (0, 60), (-1, 60), (24, 24), (120, 120)] as [(Int?, Int)])
+func aHiddenGameIsPacedByTheScreensRateOrSixtyHertz(reported: Int?, paced: Int) {
+	#expect(WindowPresenter.refreshRate(reported: reported) == paced)
+}
+
 /// The window's scissor and whole-window clears are measured in this size until the frame has a drawable, so it
 /// must be the layer's own.
 @MainActor @Test func theDrawableSizeIsTheLayers() throws {
@@ -131,5 +148,22 @@ private func pointer(to view: NSView) -> UnsafeMutableRawPointer {
 
 	#expect(released == nil)
 	#expect(!presenter.isVisible)
+}
+
+/// A hidden game whose window is gone has no screen to pace it, so it must still wait out a sixtieth of a second.
+@MainActor @Test func aPresenterWhoseViewIsGonePacesHiddenFramesAtSixtyHertz() throws {
+	weak var released: NSView?
+	let presenter = try autoreleasepool {
+		let made = try makePresenter()
+		released = made.view
+		return made.presenter
+	}
+
+	#expect(released == nil)
+	presenter.endFrame(visible: false)
+
+	let start = ContinuousClock.now
+	presenter.endFrame(visible: false)
+	#expect(ContinuousClock.now - start >= .milliseconds(10))
 }
 #endif

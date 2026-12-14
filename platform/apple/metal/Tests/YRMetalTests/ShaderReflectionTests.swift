@@ -150,6 +150,20 @@ struct ShaderReflectionTests {
 		_ = try makeShader(program)
 	}
 
+	/// A stage is bound everything it declares, and Metal's validation fails a binding its function never reads.
+	@Test(arguments: EngineProgram.all)
+	func readsEveryBindingItDeclares(_ program: EngineProgram) throws {
+		let shader = try makeShader(program)
+		let device = try #require(shader.descriptor.vertexFunction?.device)
+		var reflection: MTLAutoreleasedRenderPipelineReflection?
+		_ = try device.makeRenderPipelineState(descriptor: shader.descriptor, options: [.bindingInfo],
+			reflection: &reflection)
+		let stages = try #require(reflection)
+
+		let unread = (stages.vertexBindings + stages.fragmentBindings).filter { !$0.isUsed }.map(\.name)
+		#expect(unread.isEmpty, "\(program.vertexName)/\(program.fragmentName) declares \(unread) without reading them")
+	}
+
 	/// A uniform the engine sets must exist with the type its call writes.
 	@Test(arguments: EngineProgram.all)
 	func declaresExactlyTheUniformsTheEngineSets(_ program: EngineProgram) throws {
