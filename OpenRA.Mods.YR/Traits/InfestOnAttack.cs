@@ -19,15 +19,17 @@ namespace OpenRA.Mods.YR.Traits
 	[Desc("Puts the actor inside the actor its infest armaments attack, if that actor has the Infestable trait. The attack",
 		"ends, and once the activity it was part of has finished, the actor leaves the world for its host, which deals the",
 		"armament's weapon to itself at the weapon's rate until it lets the actor out or kills it. Inside, the actor can't",
-		"be targeted. The infest armaments' weapons have no projectile, so they fire nothing themselves.")]
-	public class InfestOnAttackInfo : TraitInfo, Requires<ArmamentInfo>, Requires<IPositionableInfo>, IRulesetLoaded
+		"be targeted. The infest armaments' weapons have no projectile, so they fire nothing themselves. The actor goes in",
+		"only while the trait is neither paused nor disabled, both when it attacks and when it would enter.")]
+	public class InfestOnAttackInfo : PausableConditionalTraitInfo, Requires<ArmamentInfo>, Requires<IPositionableInfo>
 	{
 		[FieldLoader.Require]
 		[Desc("The armaments whose attacks put the actor inside their target.")]
 		public readonly HashSet<string> ArmamentNames = new();
 
-		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo ai)
+		public override void RulesetLoaded(Ruleset rules, ActorInfo ai)
 		{
+			base.RulesetLoaded(rules, ai);
 			ArmamentNamesCheck.Require(ai, ArmamentNames, nameof(ArmamentNames));
 
 			// The host deals the weapon's warheads, so a projectile would hit the target a second time. The weapon is
@@ -41,14 +43,10 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new InfestOnAttack(this); }
 	}
 
-	public class InfestOnAttack : INotifyAttack, INotifyKilled, INotifyActorDisposing
+	public class InfestOnAttack : PausableConditionalTrait<InfestOnAttackInfo>, INotifyAttack, INotifyKilled, INotifyActorDisposing
 	{
-		public readonly InfestOnAttackInfo Info;
-
 		public InfestOnAttack(InfestOnAttackInfo info)
-		{
-			Info = info;
-		}
+			: base(info) { }
 
 		/// <summary>The actor this one is inside, or null while it is in the world.</summary>
 		public Actor Host { get; private set; }
@@ -69,8 +67,8 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifyAttack.Attacking(Actor self, in Target target, Armament a, Barrel barrel)
 		{
-			if (!Info.ArmamentNames.Contains(a.Info.Name) || target.Type != TargetType.Actor
-				|| !target.Actor.Info.HasTraitInfo<InfestableInfo>())
+			if (IsTraitDisabled || IsTraitPaused || !Info.ArmamentNames.Contains(a.Info.Name)
+				|| target.Type != TargetType.Actor || !target.Actor.Info.HasTraitInfo<InfestableInfo>())
 				return;
 
 			// A newer order given while the drone leaps has already cancelled the attack, though not the leap, which
@@ -81,7 +79,7 @@ namespace OpenRA.Mods.YR.Traits
 
 			// Cancelling the attack keeps the drone from leaping again; the leap itself can't be cancelled, and Infest
 			// runs once it has finished.
-			self.QueueActivity(false, new Infest(target.Actor, a));
+			self.QueueActivity(false, new Infest(target.Actor, a, this));
 		}
 
 		// A drone that dies tells its host at once, so that the host never hits with a dead drone later in the same

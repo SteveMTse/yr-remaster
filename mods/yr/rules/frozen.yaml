@@ -129,6 +129,8 @@ dest:
 dog:
 	AttackLeap:
 		PauseOnCondition: attacking || attack-cooldown || chronodisable
+	Armament:
+		PauseOnCondition: chronodisable
 
 dred:
 	AttackFrontal:
@@ -137,6 +139,12 @@ dred:
 dron:
 	AttackLeap:
 		PauseOnCondition: attacking || attack-cooldown || chronodisable
+	Armament:
+		PauseOnCondition: chronodisable
+	Armament@infest:
+		PauseOnCondition: chronodisable
+	InfestOnAttack:
+		PauseOnCondition: chronodisable
 	Targetable@RadiationImmunity:
 		RequiresCondition: !chronodisable
 

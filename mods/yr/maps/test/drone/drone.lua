@@ -105,15 +105,6 @@ CreateDrone = function(cell)
 	return CreateHoldingFire("dron", Tester, cell)
 end
 
--- Calls onLeaping on the first tick the drone's centre has left the point it stood on: two cells from its target and
--- facing it, a drone ordered to attack moves only by leaping.
-WhenLeaping = function(case, drone, onLeaping)
-	local stood = drone.CenterPosition
-	TestMap.Poll(1, LeapTimeout, function() return drone.CenterPosition ~= stood end, onLeaping, function()
-		TestMap.Report(case, false, "the drone never leapt")
-	end)
-end
-
 -- Calls onOut once the drone is back in the world, looking every tick; fails the case if it isn't within
 -- ReleaseTimeout. The check runs in the first tick it is out, before it can move.
 WhenOut = function(case, drone, onOut)

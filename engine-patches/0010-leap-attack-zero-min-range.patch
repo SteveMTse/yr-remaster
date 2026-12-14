@@ -1,0 +1,25 @@
+Lets a leaper attack a target it stands on (D-051).
+
+LeapAttack counted a target at no distance at all as inside a minimum range of
+zero, which the Attack and Fly activities don't. A leaper that landed on its
+target without attacking, in the RA2 mod a terror drone whose weapons a temporal
+beam paused as it landed, then queued a move out of range on every tick that
+ended at once: it never attacked, was never idle, and orders queued after the
+attack never ran. It now leaps again where it stands, a leap of one tick, and
+attacks as it lands.
+
+diff -ruN a/OpenRA.Mods.Cnc/Activities/LeapAttack.cs b/OpenRA.Mods.Cnc/Activities/LeapAttack.cs
+--- a/OpenRA.Mods.Cnc/Activities/LeapAttack.cs
++++ b/OpenRA.Mods.Cnc/Activities/LeapAttack.cs
+@@ -105,7 +105,10 @@
+ 			var pos = self.CenterPosition;
+ 			var checkTarget = useLastVisibleTarget ? lastVisibleTarget : target;
+ 
+-			if (!checkTarget.IsInRange(pos, lastVisibleMaxRange) || checkTarget.IsInRange(pos, lastVisibleMinRange))
++			// A leaper standing on its target, as one that landed without attacking does, is in range when the minimum is
++			// zero, and leaps again where it stands.
++			if (!checkTarget.IsInRange(pos, lastVisibleMaxRange)
++				|| (lastVisibleMinRange.Length != 0 && checkTarget.IsInRange(pos, lastVisibleMinRange)))
+ 			{
+ 				if (!allowMovement || lastVisibleMaxRange == WDist.Zero || lastVisibleMaxRange < lastVisibleMinRange)
+ 					return true;

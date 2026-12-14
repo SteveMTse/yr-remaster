@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using OpenRA.GameRules;
+using OpenRA.Mods.Cnc.Traits;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Lint;
 using OpenRA.Mods.YR.Traits;
@@ -71,15 +72,23 @@ namespace OpenRA.Mods.YR.Tests
 		[Test]
 		public void AnActorThatStopsEverythingPasses()
 		{
-			var attack = TraitYaml.Load<AttackFrontalInfo>(("PauseOnCondition", "frozen"));
-			var turret = TraitYaml.Load<TurretedInfo>(("PauseOnCondition", "frozen"));
-			var cloak = TraitYaml.Load<CloakInfo>(("PauseOnCondition", "frozen"));
-			var mobile = TraitYaml.Load<MobileInfo>(("Locomotor", "foot"), ("PauseOnCondition", "notmobile || frozen"));
-			var cargo = TraitYaml.Load<CargoInfo>(("RequiresCondition", "!frozen"));
-			var targetable = TraitYaml.Load<TargetableInfo>(
-				("TargetTypes", "Ground"), ("RequiresCondition", "!frozen"));
-			var weapons = new[] { Weapon("Ground", false) };
-			var errors = Check(weapons, Erasable(), attack, turret, cloak, mobile, cargo, targetable);
+			var paused = ("PauseOnCondition", "frozen");
+			var disabled = ("RequiresCondition", "!frozen");
+			var traits = new TraitInfo[]
+			{
+				Erasable(),
+				TraitYaml.Load<AttackFrontalInfo>(paused),
+				TraitYaml.Load<AttackLeapInfo>(paused),
+				TraitYaml.Load<ArmamentInfo>(("Weapon", "bite"), paused),
+				TraitYaml.Load<TurretedInfo>(paused),
+				TraitYaml.Load<CloakInfo>(paused),
+				TraitYaml.Load<MobileInfo>(("Locomotor", "foot"), ("PauseOnCondition", "notmobile || frozen")),
+				TraitYaml.Load<InfestOnAttackInfo>(("ArmamentNames", "primary"), paused),
+				TraitYaml.Load<CargoInfo>(disabled),
+				TraitYaml.Load<TargetableInfo>(("TargetTypes", "Ground"), disabled),
+			};
+
+			var errors = Check(new[] { Weapon("Ground", false) }, traits);
 			Assert.That(errors, Is.Empty);
 		}
 
@@ -87,6 +96,7 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("Turreted")]
 		[TestCase("Mobile")]
 		[TestCase("Cloak")]
+		[TestCase("InfestOnAttack")]
 		public void ATraitThatGoesOnIsReported(string name)
 		{
 			TraitInfo trait = name switch
@@ -95,6 +105,7 @@ namespace OpenRA.Mods.YR.Tests
 				"Turreted" => TraitYaml.Load<TurretedInfo>(),
 				"Mobile" => TraitYaml.Load<MobileInfo>(("Locomotor", "foot")),
 				"Cloak" => TraitYaml.Load<CloakInfo>(),
+				"InfestOnAttack" => TraitYaml.Load<InfestOnAttackInfo>(("ArmamentNames", "primary")),
 				_ => throw new ArgumentException($"No test builds a {name}.", nameof(name)),
 			};
 
@@ -131,6 +142,30 @@ namespace OpenRA.Mods.YR.Tests
 				Assert.That(errors[0], Does.Contain("Cargo"));
 				Assert.That(errors[0], Does.Contain("empty"));
 			});
+		}
+
+		// A leap's landing attacks whether or not its attack is paused, so only a leaper's own armaments stop its bite.
+		[Test]
+		public void ALeapersArmamentThatGoesOnIsReported()
+		{
+			var leap = TraitYaml.Load<AttackLeapInfo>(("PauseOnCondition", "frozen"));
+			var pausing = TraitYaml.Load<ArmamentInfo>(("Weapon", "bite"), ("PauseOnCondition", "frozen"));
+			var going = TraitYaml.Load<ArmamentInfo>(("Weapon", "infest"));
+			var errors = Check(NoWeapons, Erasable(), leap, pausing, going);
+			Assert.Multiple(() =>
+			{
+				Assert.That(errors, Has.Count.EqualTo(1));
+				Assert.That(errors[0], Does.Contain("Armament must pause"));
+			});
+		}
+
+		[Test]
+		public void AnArmamentOfAnActorThatDoesntLeapIsLeftAlone()
+		{
+			var attack = TraitYaml.Load<AttackFrontalInfo>(("PauseOnCondition", "frozen"));
+			var armament = TraitYaml.Load<ArmamentInfo>(("Weapon", "gun"));
+			var errors = Check(NoWeapons, Erasable(), attack, armament);
+			Assert.That(errors, Is.Empty);
 		}
 
 		[Test]

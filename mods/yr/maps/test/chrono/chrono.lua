@@ -36,7 +36,10 @@
      ifv-erases              an IFV with a legionnaire aboard erases a tank with its beam in EraseTicks, as the
                              legionnaire would, and is credited with it;
      radiation-harmless      a desolator's radiation kills a free soldier and leaves a held one unhurt until it is
-                             erased.
+                             erased;
+     held-mid-leap           a drone held in the middle of its leap at a tank lands without going in, and goes in
+                             once let go;
+     held-bite-mid-leap      one held as it leaps at a soldier lands without biting him, and bites him once let go.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
 
@@ -74,6 +77,8 @@ RocketeerOutOfReachLane = CPos.New(84, 30)
 HeldSubSurfacedLane = CPos.New(52, 38)
 IfvErasesLane = CPos.New(72, 38)
 RadiationHarmlessLane = CPos.New(92, 38)
+HeldMidLeapLane = CPos.New(60, 46)
+HeldBiteMidLeapLane = CPos.New(80, 46)
 
 -- Where a lane's first target stands: four cells east of its legionnaire, well inside the beam's reach here.
 TargetOffset = CVec.New(4, 0)
@@ -890,16 +895,116 @@ RunRadiationHarmless = function(onDone)
 	end)
 end
 
+-- Kills the legionnaire, which ends its hold at once, as killed-releases shows, and calls onReleased a second later.
+WhenReleased = function(legionnaire, onReleased)
+	legionnaire.Kill()
+	Trigger.AfterDelay(DateTime.Seconds(1), onReleased)
+end
+
+-- Calls onLanded once the drone stands on the target's cell, which a leap gives it only as it lands; fails the case if
+-- it hasn't landed within LeapTimeout.
+WhenLanded = function(case, drone, target, onLanded)
+	TestMap.Poll(1, LeapTimeout, function() return drone.Location == target.Location end, onLanded, function()
+		TestMap.Report(case, false, "the drone never landed on the " .. target.Type .. "'s cell")
+	end)
+end
+
+-- A drone held by a beam in the middle of its leap at a tank lands on the tank's cell without going in, and the tank
+-- is unhurt; once the beam has let go, its attack goes on, as a held unit's orders do, and it goes in, so the case
+-- can't pass merely because it never could. The drone and the tank stand where a lane's drone and first target stand,
+-- well within the beam's reach, and the leap lasts long enough here for the legionnaire, ordered as it starts, to hold
+-- the drone in the air.
+RunHeldMidLeap = function(onDone)
+	local case = "held-mid-leap"
+	TestMap.Look(HeldMidLeapLane)
+
+	local legionnaire = CreateLegionnaire(HeldMidLeapLane)
+	local drone = CreateHoldingFire("dron", Enemy, HeldMidLeapLane + DroneOffset)
+	local tank = CreateHoldingFire("htnk", Tester, HeldMidLeapLane + TargetOffset)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		drone.Attack(tank, true, true)
+
+		WhenLeaping(case, drone, function()
+			legionnaire.Attack(drone, true, true)
+
+			WhenLanded(case, drone, tank, function()
+				-- A free drone would have gone in within the tick it landed, and hit the tank within a second.
+				Trigger.AfterDelay(DateTime.Seconds(2), function()
+					if IsInside(drone) then
+						TestMap.Report(case, false, "the held drone went into the tank")
+						return
+					end
+
+					if drone.IsDead then
+						TestMap.Report(case, false, "the held drone died")
+						return
+					end
+
+					if IsHurt(tank) then
+						TestMap.Report(case, false, "the held drone hurt the tank")
+						return
+					end
+
+					WhenReleased(legionnaire, function()
+						WhenInside(case, drone, function()
+							TestMap.Report(case, true, "the drone landed held, left the tank alone, and went in once let go")
+							onDone()
+						end, "the drone never went into the tank once the beam let go")
+					end)
+				end)
+			end)
+		end)
+	end)
+end
+
+-- A drone held by a beam in the middle of its leap at a soldier lands on the soldier's cell without biting him; once
+-- the beam has let go, its attack goes on and it bites him, so the case can't pass merely because it never could. It
+-- is laid out as held-mid-leap is, with a soldier for the tank.
+RunHeldBiteMidLeap = function(onDone)
+	local case = "held-bite-mid-leap"
+	TestMap.Look(HeldBiteMidLeapLane)
+
+	local legionnaire = CreateLegionnaire(HeldBiteMidLeapLane)
+	local drone = CreateHoldingFire("dron", Enemy, HeldBiteMidLeapLane + DroneOffset)
+	local soldier = CreateHoldingFire("e1", Tester, HeldBiteMidLeapLane + TargetOffset)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		drone.Attack(soldier, true, true)
+
+		WhenLeaping(case, drone, function()
+			legionnaire.Attack(drone, true, true)
+
+			WhenLanded(case, drone, soldier, function()
+				-- A free drone bites as it lands.
+				Trigger.AfterDelay(DateTime.Seconds(2), function()
+					if IsHurt(soldier) then
+						TestMap.Report(case, false, "the held drone bit the soldier")
+						return
+					end
+
+					WhenReleased(legionnaire, function()
+						TestMap.WaitFor(case, function() return soldier.IsDead end, LeapTimeout, function()
+							TestMap.Report(case, true, "the drone landed held, left the soldier alone, and bit him once let go")
+							onDone()
+						end, "the drone never bit the soldier once the beam let go")
+					end)
+				end)
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("chrono", { "frozen", "strength-ratio", "elite-faster", "released-unharmed", "beams-add-up",
 		"erased-credited", "drone-erased-with-host", "never-aircraft", "splash-harmless", "building-erased",
 		"transport-frozen", "slowed-reload-erases", "killed-releases", "drone-held", "parachute-out-of-reach",
 		"submerged-out-of-reach", "rocketeer-out-of-reach", "held-sub-surfaced", "ifv-erases",
-		"radiation-harmless" })
+		"radiation-harmless", "held-mid-leap", "held-bite-mid-leap" })
 
 	TestMap.RunInTurn({ RunFrozen, RunStrengthRatio, RunEliteFaster, RunReleasedUnharmed, RunBeamsAddUp,
 		RunErasedCredited, RunDroneErasedWithHost, RunNeverAircraft, RunSplashHarmless, RunBuildingErased,
 		RunTransportFrozen, RunSlowedReloadErases, RunKilledReleases, RunDroneHeld, RunParachuteOutOfReach,
 		RunSubmergedOutOfReach, RunRocketeerOutOfReach, RunHeldSubSurfaced, RunIfvErases,
-		RunRadiationHarmless })
+		RunRadiationHarmless, RunHeldMidLeap, RunHeldBiteMidLeap })
 end

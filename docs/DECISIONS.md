@@ -799,3 +799,20 @@ inside, which would need every way out of a vehicle to release it.
 Consequences: a dog or a drone can leap at a target that another leaper's leap left
 alive. The patch is an upstream candidate.
 
+## D-051 — A leaper on its target's cell leaps again where it stands (2026-12-14, M3)
+Context: a drone that a temporal beam holds as it lands has its weapons paused, so it
+lands on its vehicle without attacking. Its attack goes on once the hold ends, as a held
+unit's other orders do, but the engine's `LeapAttack` counts a target the leaper stands
+on as inside a minimum range of zero, which the engine's `Attack` and `Fly` don't. The
+drone queued a move out of range on every tick, a move that ended at once: it never
+attacked, was never idle, and never ran an order queued after the attack.
+Decision: engine patch 0010 skips the minimum range when it is zero, as `Attack` does.
+The drone leaps again where it stands, a leap of one tick, and goes in, or bites, as it
+lands.
+Rejected: moving the drone off its target in our code once the hold ends, which leaves
+the loop for any other leaper that lands without attacking; dropping the drone's attack
+as the hold starts, which leaves it on its target, where a player's new order loops the
+same way.
+Consequences: a drone held as it lands goes into its vehicle, or bites its soldier, as
+soon as the hold ends. The patch is an upstream candidate.
+

@@ -18,20 +18,22 @@ namespace OpenRA.Mods.YR.Activities
 {
 	/// <summary>
 	/// Takes an actor with <see cref="Traits.InfestOnAttack"/> out of the world and into the host its armament attacked,
-	/// at the end of the tick, if the host is still alive, in the world and free to take it. Queued after the attack, so
-	/// that the attack's last move has finished first: the engine resumes the activities of an actor that comes back
-	/// into the world.
+	/// at the end of the tick, if the host is still alive, in the world and free to take it, and the trait is neither
+	/// paused nor disabled. Queued after the attack, so that the attack's last move has finished first: the engine
+	/// resumes the activities of an actor that comes back into the world.
 	/// </summary>
 	public class Infest : Activity
 	{
 		readonly Actor host;
 		readonly Armament armament;
+		readonly InfestOnAttack infester;
 		readonly EdibleByLeap edible;
 
-		public Infest(Actor host, Armament armament)
+		public Infest(Actor host, Armament armament, InfestOnAttack infester)
 		{
 			this.host = host;
 			this.armament = armament;
+			this.infester = infester;
 			edible = host.Trait<EdibleByLeap>();
 		}
 
@@ -49,8 +51,9 @@ namespace OpenRA.Mods.YR.Activities
 			{
 				edible.ReleaseLeapBy(self);
 
-				// The vehicle may have died, or boarded a transport, since the attack: the drone then stays where it landed.
-				if (self.IsDead || !self.IsInWorld || host.IsDead)
+				// The vehicle may have died, or boarded a transport, since the attack, or a beam may hold the drone now: the
+				// drone then stays where it landed.
+				if (self.IsDead || !self.IsInWorld || host.IsDead || infester.IsTraitDisabled || infester.IsTraitPaused)
 					return;
 
 				var infestable = host.Trait<Infestable>();
@@ -58,7 +61,7 @@ namespace OpenRA.Mods.YR.Activities
 					return;
 
 				w.Remove(self);
-				self.Trait<InfestOnAttack>().EnteredHost(host);
+				infester.EnteredHost(host);
 				infestable.Take(host, self, armament);
 			});
 

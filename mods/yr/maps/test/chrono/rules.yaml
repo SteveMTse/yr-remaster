@@ -79,3 +79,11 @@ cleg:
 deso:
 	PeriodicExplosion:
 		RequiresCondition: !deployed
+
+# A drone leaps two cells in 64 ticks here, so that a legionnaire ordered as the leap starts holds it before it lands,
+# and the beam erases it as it does a heavy tank.
+dron:
+	Health:
+		HP: 100
+	AttackLeap:
+		Speed: 32

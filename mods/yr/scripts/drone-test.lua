@@ -1,6 +1,6 @@
 --[[
    What the terror drone's and the chrono legionnaire's test maps share: units that fire only when ordered, and a
-   drone watched as it goes into a vehicle and hits it from inside. Each map lists it after test-map.lua:
+   drone watched as it leaps, goes into a vehicle and hits it from inside. Each map lists it after test-map.lua:
      LuaScript:
        Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, <map>.lua
 ]]
@@ -39,5 +39,14 @@ end
 WhenInside = function(case, drone, onInside, failure)
 	TestMap.Poll(1, LeapTimeout, function() return IsInside(drone) end, onInside, function()
 		TestMap.Report(case, false, failure or "the drone never went inside")
+	end)
+end
+
+-- Calls onLeaping on the first tick the drone's centre has left the point it stood on: two cells from its target and
+-- facing it, a drone ordered to attack moves only by leaping.
+WhenLeaping = function(case, drone, onLeaping)
+	local stood = drone.CenterPosition
+	TestMap.Poll(1, LeapTimeout, function() return drone.CenterPosition ~= stood end, onLeaping, function()
+		TestMap.Report(case, false, "the drone never leapt")
 	end)
 end
