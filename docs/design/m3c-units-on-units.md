@@ -164,12 +164,13 @@ already has, a warhead that tells a trait on its target.
 
 The units react to it:
 
-- `Mobile`, the attack traits and the turrets pause on it, as upstream's `^ChronoDisable`
-  already pauses `Mobile` on its `chronodisable` condition, whose name we reuse. A frozen
-  building's weapons pause the same way, and a frozen transport neither loads nor unloads:
-  its `Cargo` is disabled, which keeps its passengers aboard and still kills them, or lets
-  them out, when the transport dies (`Cargo` handles its transport's death whether or not
-  it is enabled);
+- `Mobile`, the attack traits, the turrets and `Cloak` pause on it, as upstream's
+  `^ChronoDisable` already pauses `Mobile` on its `chronodisable` condition, whose name we
+  reuse; a paused `Cloak` uncloaks, so a held submarine can't dive. A frozen building's
+  weapons pause the same way, and a frozen transport neither loads nor unloads: its `Cargo`
+  is disabled, which keeps its passengers aboard and still kills them, or lets them out,
+  when the transport dies (`Cargo` handles its transport's death whether or not it is
+  enabled);
 - every `Targetable` but one requires its absence. The one, `Targetable@erasable`, has the
   target type only the temporal weapon lists, so only other legionnaires keep firing at it;
 - `DamageMultiplier@frozen`, with a modifier of 0, keeps any damage off it: nothing but a
@@ -180,11 +181,13 @@ The units react to it:
   and `WithColoredOverlay` draws a tinted copy over it. The original's sparkle over a
   frozen unit waits for the art import to read the animation it uses.
 
-Most of these traits are an actor's own, not a template's, and the engine pauses or
-disables each on its own condition, so every erasable actor's rules name the frozen
-condition trait by trait. `CheckFrozenActors`, a lint rule of ours, fails `make test` for
-any erasable actor that misses one, so a new unit can't be left able to fire or be shot at
-while frozen.
+The engine pauses or disables each of these traits on its own condition, so the rules name
+the frozen condition trait by trait, in `rules/frozen.yaml`: in a template where every
+actor that inherits the trait keeps the template's condition, and in an actor's own rules
+where it gives the trait itself, as an attack trait or a turret usually is, or where it
+takes the template's away and adds its own. `CheckFrozenActors`, a lint rule of ours, fails
+`make test` for any erasable actor that misses one, so a new unit can't be left able to
+fire, cloak or be shot at while frozen.
 
 ### Erasing
 
@@ -203,13 +206,17 @@ and so does a drone inside an erased vehicle.
 - `^Erasable`, a template that `^Vehicle`, `^Infantry`, `^Ship` and `^Building` inherit:
   `Erasable`, `Targetable@erasable` (the temporal weapon's own target type, so the
   legionnaire picks only what it can erase), `DamageMultiplier@frozen` and
-  `WithTranslucency@frozen`. The importer removes `Erasable` and `Targetable@erasable` from
-  every unit its rules mark unwarpable. Aircraft keep their airborne target types only,
-  which the weapon doesn't list.
-- Every erasable actor: its other `Targetable` traits, attack traits, turrets, `Mobile` and
-  `Cargo` react to the frozen condition, as the lint rule checks.
+  `WithTranslucency@frozen`. The importer removes these from every unit its rules mark
+  unwarpable. Aircraft don't inherit it, so none is erasable, not even landed.
+- Like upstream's, the beam reaches only the ground and the water's surface:
+  `Targetable@erasable` requires a paratrooper's or a paradropped vehicle's parachute to be
+  gone and a submarine to be surfaced, and a rocketeer, which never lands, isn't erasable
+  at all.
+- Every erasable actor: its other `Targetable` traits, attack traits, turrets, `Mobile`,
+  `Cloak` and `Cargo` react to the frozen condition, as the lint rule checks.
 - `cleg`: the temporal weapon in its rookie and elite forms, with their imported rate,
-  range and erase rate. The weapon's warheads, the effect included, affect only the
+  range and erase rate, and the IFV's beam, which it fires with a legionnaire aboard,
+  erases in the same way. The weapon's warheads, the effect included, affect only the
   temporal target type, the one a frozen target keeps.
 
 ## Edge cases
@@ -263,6 +270,11 @@ The two together:
 30. A drone whose owner is defeated while it is inside leaves its vehicle uninfested, and
     nothing comes out.
 
+What the beam can't reach:
+
+31. It can't hold a soldier under its parachute, a submerged submarine or a rocketeer, and
+    a submarine it holds can't dive.
+
 ## Importer
 
 - The drone's weapon: its damage, rate, range and leap speed, through the existing
@@ -304,8 +316,8 @@ turned off.
   returns, the erase tick for given strengths and rates, the order of beams); the infest
   and erase traits' rules checks (`RulesetLoaded`); `ConditionImplication`; the importer
   rows in pytest.
-- **Test maps**: `drone` for cases 1-15 and 30, and `chrono` for cases 16-29, each case
-  placing its own actors, as M3b's maps do. Each case is checked against a break.
+- **Test maps**: `drone` for cases 1-15 and 30, and `chrono` for cases 16-29 and 31, each
+  case placing its own actors, as M3b's maps do. Each case is checked against a break.
 
 ## Delegation
 
