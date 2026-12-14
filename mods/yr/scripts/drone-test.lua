@@ -1,0 +1,43 @@
+--[[
+   What the terror drone's and the chrono legionnaire's test maps share: units that fire only when ordered, and a
+   drone watched as it goes into a vehicle and hits it from inside. Each map lists it after test-map.lua:
+     LuaScript:
+       Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, <map>.lua
+]]
+
+-- A drone two cells from its target leaps at once and is inside within a second or two; ten seconds leave no doubt
+-- that one which isn't never will be. In ticks, as the polls that use it look every tick.
+LeapTimeout = DateTime.Seconds(10)
+
+-- Creates an actor that fires only when ordered, so that no case's actors shoot at another's.
+CreateHoldingFire = function(type, owner, cell, facing)
+	local actor = Actor.Create(type, true, { Owner = owner, Location = cell, Facing = facing or Angle.East })
+	actor.Stance = "HoldFire"
+
+	return actor
+end
+
+-- True while the drone rides in a vehicle: alive, but out of the world.
+IsInside = function(drone)
+	return not drone.IsDead and not drone.IsInWorld
+end
+
+-- The hits the drone deals the vehicle, each with the tick it landed on and its damage, in the order they land.
+RecordHits = function(vehicle, drone)
+	local hits = { }
+	Trigger.OnDamaged(vehicle, function(_, attacker, damage)
+		if attacker == drone then
+			hits[#hits + 1] = { Tick = DateTime.GameTime, Damage = damage }
+		end
+	end)
+
+	return hits
+end
+
+-- Calls onInside once the drone has gone into a vehicle, looking every tick; fails the case if it hasn't within
+-- LeapTimeout, with the case's own failure if it gives one.
+WhenInside = function(case, drone, onInside, failure)
+	TestMap.Poll(1, LeapTimeout, function() return IsInside(drone) end, onInside, function()
+		TestMap.Report(case, false, failure or "the drone never went inside")
+	end)
+end

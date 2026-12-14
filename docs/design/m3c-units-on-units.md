@@ -66,8 +66,11 @@ it came out. `Infest` takes the drone out of the world in a frame-end task, as t
 `RideTransport` takes a passenger. The task first checks that the vehicle is still alive,
 in the world and free to take a drone: the vehicle may have died, or boarded a transport,
 since the attack, and the drone then stays where it landed. An order given to the drone
-before then cancels `Infest`, as it would any activity, and the drone obeys it. The drone
-keeps its owner throughout. `Infestable`, a trait of ours on the vehicle, holds it:
+before then cancels `Infest`, as it would any activity, and the drone obeys it. So does one
+given during the leap: it cancels the attack, though not the leap, which attacks as it
+lands, so `InfestOnAttack` queues no `Infest` for an attack already cancelled, which would
+drop the order. The drone keeps its owner throughout. `Infestable`, a trait of ours on the
+vehicle, holds it:
 
 - it grants **an infested condition** while it holds a drone. The condition disables the
   vehicle's `Targetable@infestable`, whose target type is the only one the infest weapon
@@ -77,8 +80,8 @@ keeps its owner throughout. `Infestable`, a trait of ours on the vehicle, holds 
   drone's reload modifiers, it applies the weapon's warheads to itself, with the drone as
   the source and the drone's firepower modifiers, so the drone's veterancy counts and its
   owner is credited with the kill. While the vehicle is out of the world, in a transport,
-  the damage waits: the engine ticks the traits of an actor out of the world, though not
-  its activities, so `Infestable` checks for itself;
+  the damage waits: the engine still ticks the traits of an actor that is out of the world,
+  though not its activities, so `Infestable` checks for itself;
 - it **releases or kills the drone** when the vehicle's state calls for it (next section).
 
 Rejected: the engine's `Cargo`, which gives the vehicle unload orders, passenger pips and
@@ -89,14 +92,14 @@ transports already.
 
 | Event at the vehicle | What happens to the drone | Why |
 |---|---|---|
-| Killed by the drone's damage | Released, in a frame-end task queued after the vehicle has left the world, on the vehicle's cell or, if a husk or another unit holds it, the nearest free cell next to it; killed by the same attacker if there is none | The original lets it out unharmed to go on |
+| Killed by the drone's damage | Released on the next tick, once the vehicle has left the world and its husk, if any, is placed, on the vehicle's cell or, if a husk or another unit holds it, the nearest free cell next to it; killed by the same attacker if there is none | The original lets it out unharmed to go on |
 | Killed by anything else | Killed by that attacker; out of the world, it leaves no explosion or wreck | The original kills it with the host; the engine kills carried passengers the same way |
 | Healed by another actor: a depot's repair or a repair IFV | Killed by the healer | The depot's repair is damage below zero from the depot (`Resupply`, line 317); a vehicle's own healing, such as veterancy's, comes from itself and keeps the drone |
 | It or the drone changes hands, and the two are no longer enemies | Released, once the vehicle is in the world, on the nearest free cell next to it; killed by the vehicle if there is none | Its weapon may hit only enemies; the original doesn't say. `Infestable` checks on each tick rather than when either changes hands: a vehicle in a transport changes hands with it, and has no cell to let the drone out next to until it is unloaded |
 | Disposed of without dying | Disposed of | Nothing is left for it to come out of |
-| Enters a transport | Stays inside; no damage until the vehicle is unloaded | `Infestable` deals no damage while the vehicle is out of the world |
+| Enters a transport | Stays inside; no damage until the vehicle is unloaded, and the countdown to the next hit resumes where it stopped | The engine still ticks the traits of an actor that is out of the world, so `Infestable` checks that the vehicle is in the world |
 | Its transport is destroyed | Killed with the vehicle, or, if the transport lets the vehicle out, stays inside it | The transport kills or ejects its passengers; the rows above follow |
-| Made invulnerable, or frozen by the chrono beam | Stays inside; its damage is blocked by the vehicle's damage modifiers | The damage goes through them as any other |
+| Made invulnerable, or frozen by the chrono beam | Stays inside; an invulnerable vehicle's damage modifiers block the drone's hits, and a frozen vehicle's target types turn the drone's warhead away | The damage is a warhead's, as any other |
 
 The drone itself can die inside only by being killed outright: by a script, or with its
 owner's defeat. `InfestOnAttack` then tells the vehicle, which forgets it: the infested
@@ -173,9 +176,11 @@ The units react to it:
   enabled);
 - every `Targetable` but one requires its absence. The one, `Targetable@erasable`, has the
   target type only the temporal weapon lists, so only other legionnaires keep firing at it;
-- `DamageMultiplier@frozen`, with a modifier of 0, keeps any damage off it: nothing but a
-  temporal weapon can aim at it, so that is splash from weapons aimed elsewhere. An erase
-  is a kill, which ignores damage modifiers;
+- `DamageMultiplier@frozen`, with a modifier of 0, keeps off the one harm that reaches a
+  frozen unit through no weapon: radiation, which the radiation layer deals straight to
+  every soldier on its cells. Every warhead, splash included, already leaves a frozen unit
+  alone, since each checks each victim's target types. An erase is a kill, which ignores
+  damage modifiers;
 - `WithTranslucency`, a small render modifier of ours, draws the unit see-through. The
   engine has no trait that applies alpha alone: `Cloak` also hides the unit from enemies,
   and `WithColoredOverlay` draws a tinted copy over it. The original's sparkle over a
@@ -217,7 +222,9 @@ and so does a drone inside an erased vehicle.
 - `cleg`: the temporal weapon in its rookie and elite forms, with their imported rate,
   range and erase rate, and the IFV's beam, which it fires with a legionnaire aboard,
   erases in the same way. The weapon's warheads, the effect included, affect only the
-  temporal target type, the one a frozen target keeps.
+  temporal target type, the one a frozen target keeps. Upstream's legionnaire has no
+  `AutoTarget`, so it fires only when ordered; ours inherits the ground units' template,
+  as the original's picks its own targets.
 
 ## Edge cases
 
@@ -232,22 +239,23 @@ The drone:
 5. A depot's repair kills it; veterancy's healing doesn't.
 6. A vehicle that comes to the drone's side lets the drone out next to it; one that does so
    in a transport keeps the drone until it is unloaded.
-7. A vehicle in a transport takes no damage until it is unloaded.
+7. A vehicle in a transport takes no damage until it is unloaded, and the drone's countdown
+   to its next hit waits until then.
 8. A second drone doesn't pick an infested vehicle.
 9. A vehicle that moves during the leap still takes the drone in.
-10. A vehicle that dies during the leap leaves the drone on the ground, free.
+10. A vehicle that dies as the drone lands on it leaves the drone on the ground, free.
 11. A vehicle whose transport is destroyed takes its drone with it.
 12. A vehicle killed on a cell a husk then holds lets its drone out next to it.
 13. It never attacks a building, nor a unit marked unenterable.
 14. A vehicle killed with a husk on its cell and every cell next to it held kills its drone
     too.
-15. A drone given another order after it lands, before it is inside, obeys it, and the
-    vehicle stays uninfested.
+15. A drone given another order while it leaps at a vehicle obeys it, and the vehicle stays
+    uninfested.
 
 The legionnaire:
 
-16. Its target freezes: it neither moves nor fires, and only another legionnaire's beam
-    hits it.
+16. Its target freezes: it neither moves nor fires, and nothing but another legionnaire's
+    beam can aim at it.
 17. Two targets of different strength take times in the ratio of their strengths.
 18. Its elite beam erases faster.
 19. A target no beam holds any more is released unharmed, and a new beam starts from zero.
@@ -256,9 +264,10 @@ The legionnaire:
     owner.
 22. An erased transport's passengers and an erased vehicle's drone die with it.
 23. It never fires at an aircraft in the air, nor at a unit marked unwarpable.
-24. A splash weapon that hits a frozen unit does it no harm.
+24. A splash weapon that hits a frozen unit does it no harm; nor does radiation.
 25. A building it holds stops firing and is erased in the time its strength gives.
-26. A frozen transport can't be unloaded, and its passengers die with it when it is erased.
+26. A frozen transport can't be unloaded or loaded, and its passengers die with it when it
+    is erased.
 27. A legionnaire whose reload a condition slows still holds and erases its target.
 28. A legionnaire killed while its beam holds a target lets go of it at once, and the
     target is released unharmed.

@@ -1,0 +1,9 @@
+# A drone riding in a vehicle hits it for exactly the script's HitDamage every HitGap ticks: a heavy tank's health in
+# twenty hits. The bite that kills a soldier shares the rate and the range, which is upstream's.
+DroneJump:
+	ReloadDelay: 25
+	Range: 3c0
+	Warhead@1Dam: TargetDamage
+		Damage: 100
+		Versus:
+			Heavy: 100

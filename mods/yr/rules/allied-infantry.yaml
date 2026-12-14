@@ -45,8 +45,10 @@ e1:
 		Weapon: UCElitePara
 		RequiresCondition: rank-elite
 
-# An elite legionnaire fires the original's elite beam.
+# An elite legionnaire fires the original's elite beam. Upstream's legionnaire picks no targets of its own; ours does,
+# as the original's does, and its beam's target type limits them to what it can erase.
 cleg:
+	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
 	Armament@Temporal:
 		RequiresCondition: !rank-elite
 	Armament@elite:

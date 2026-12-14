@@ -1,0 +1,81 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, chrono.lua
+	MissionData:
+		Briefing: Regression test for the chrono legionnaire. Runs by itself and writes its results to lua.log.
+
+# The strengths the script's erase times follow from: one rookie beam erases a strength of 100 in EraseTicks, and one
+# of 200 in twice that.
+htnk:
+	Health:
+		HP: 100
+	Armor:
+		Type: Heavy
+
+mtnk:
+	Health:
+		HP: 200
+	Armor:
+		Type: Heavy
+
+# A soldier falls at half its speed here, so that a beam that could hold one under its parachute would erase it before
+# it landed.
+e2:
+	Health:
+		HP: 100
+	Parachutable:
+		FallRate: 13
+
+htk:
+	Health:
+		HP: 100
+
+nalasr:
+	Health:
+		HP: 100
+
+# Dives two seconds after it is placed and three after it last fired, as upstream's does.
+sub:
+	Health:
+		HP: 100
+	Cloak:
+		InitialDelay: 50
+		CloakDelay: 75
+
+# A vehicle that, killed any other way, leaves a unit on its cell, as a husk would, and explodes as every vehicle does:
+# erased, it must do neither. The unit has no enemies, so it shoots at nothing.
+ttnk:
+	Health:
+		HP: 100
+	SpawnActorOnDeath@husk:
+		Actor: mtnk
+		OwnerType: InternalName
+
+# The unit marked unwarpable, as the rules import marks one.
+apoc:
+	-Erasable:
+	-Targetable@erasable:
+	-DamageMultiplier@frozen:
+	-WithTranslucency@frozen:
+
+jumpjet:
+	Health:
+		HP: 100
+
+# A condition the script grants to slow a legionnaire's reload to three times its length. A legionnaire also sees a
+# submerged submarine, as a sonar shows one, so that only the beam's own reach keeps it from one.
+cleg:
+	DetectCloaked@sonar:
+		DetectionTypes: Underwater
+		Range: 8c0
+	ExternalCondition@slow:
+		Condition: slowed
+	ReloadDelayMultiplier@slow:
+		Modifier: 300
+		RequiresCondition: slowed
+
+# A desolator erupts only once deployed, which takes an order no script can give, so here it erupts undeployed:
+# radiation-harmless needs its radiation.
+deso:
+	PeriodicExplosion:
+		RequiresCondition: !deployed
