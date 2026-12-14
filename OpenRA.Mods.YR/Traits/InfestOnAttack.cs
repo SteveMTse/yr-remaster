@@ -1,0 +1,101 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System.Collections.Generic;
+using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.YR.Activities;
+using OpenRA.Traits;
+
+namespace OpenRA.Mods.YR.Traits
+{
+	[Desc("Puts the actor inside the actor its infest armaments attack, if that actor has the Infestable trait. The attack",
+		"ends, and once the activity it was part of has finished, the actor leaves the world for its host, which deals the",
+		"armament's weapon to itself at the weapon's rate until it lets the actor out or kills it. Inside, the actor can't",
+		"be targeted. The infest armaments' weapons have no projectile, so they fire nothing themselves.")]
+	public class InfestOnAttackInfo : TraitInfo, Requires<ArmamentInfo>, Requires<IPositionableInfo>, IRulesetLoaded
+	{
+		[FieldLoader.Require]
+		[Desc("The armaments whose attacks put the actor inside their target.")]
+		public readonly HashSet<string> ArmamentNames = new();
+
+		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo ai)
+		{
+			ArmamentNamesCheck.Require(ai, ArmamentNames, nameof(ArmamentNames));
+
+			// The host deals the weapon's warheads, so a projectile would hit the target a second time. The weapon is
+			// looked up by name, since the armament may not have loaded its own yet.
+			foreach (var armament in ai.TraitInfos<ArmamentInfo>())
+				if (ArmamentNames.Contains(armament.Name)
+					&& rules.Weapons.TryGetValue(armament.Weapon.ToLowerInvariant(), out var weapon) && weapon.Projectile != null)
+					throw new YamlException($"{ai.Name} infests with {armament.Weapon}, which can't have a projectile.");
+		}
+
+		public override object Create(ActorInitializer init) { return new InfestOnAttack(this); }
+	}
+
+	public class InfestOnAttack : INotifyAttack, INotifyKilled, INotifyActorDisposing
+	{
+		public readonly InfestOnAttackInfo Info;
+
+		public InfestOnAttack(InfestOnAttackInfo info)
+		{
+			Info = info;
+		}
+
+		/// <summary>The actor this one is inside, or null while it is in the world.</summary>
+		public Actor Host { get; private set; }
+
+		/// <summary>Called by <see cref="Activities.Infest"/> once <paramref name="host"/> has taken the actor in.</summary>
+		internal void EnteredHost(Actor host)
+		{
+			Host = host;
+		}
+
+		/// <summary>Called by the host's <see cref="Infestable"/> when it lets the actor out or kills it.</summary>
+		internal void LeftHost()
+		{
+			Host = null;
+		}
+
+		void INotifyAttack.PreparingAttack(Actor self, in Target target, Armament a, Barrel barrel) { }
+
+		void INotifyAttack.Attacking(Actor self, in Target target, Armament a, Barrel barrel)
+		{
+			if (!Info.ArmamentNames.Contains(a.Info.Name) || target.Type != TargetType.Actor
+				|| !target.Actor.Info.HasTraitInfo<InfestableInfo>())
+				return;
+
+			// Cancelling the attack keeps the drone from leaping again; the leap itself can't be cancelled, and Infest
+			// runs once it has finished.
+			self.QueueActivity(false, new Infest(target.Actor, a));
+		}
+
+		void INotifyKilled.Killed(Actor self, AttackInfo e)
+		{
+			TellHostItIsLost(self);
+		}
+
+		void INotifyActorDisposing.Disposing(Actor self)
+		{
+			TellHostItIsLost(self);
+		}
+
+		void TellHostItIsLost(Actor self)
+		{
+			var host = Host;
+			if (host == null)
+				return;
+
+			Host = null;
+			host.Trait<Infestable>().Lost(host, self);
+		}
+	}
+}
