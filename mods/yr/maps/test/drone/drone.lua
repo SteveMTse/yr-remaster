@@ -21,7 +21,8 @@
      aboard-no-damage       a tank it rides in takes no hit while aboard a transport, and the countdown to its
                             next hit waits until the tank is out;
      transport-destroyed    a tank it rides in dies with the transport it is aboard, and the drone with it;
-     second-drone-ignores   a second drone beside a tank the first rides in leaves it alone;
+     second-drone-ignores   a second drone ordered at a tank the first rides in leaves it alone, and goes into a
+                            free one;
      host-moves             a tank that drives off as the drone leaps still takes it in;
      host-dies              a tank killed as the drone lands on it leaves the drone free on the ground;
      order-during-leap      a drone ordered elsewhere as it leaps lands, goes there and leaves the tank alone;
@@ -492,8 +493,10 @@ RunTransportDestroyed = function(onDone)
 	end)
 end
 
--- A tank one drone rides loses the target type drones look for, so a second drone that picks its own targets leaves it
--- alone. A free tank brought in afterwards shows that the second drone does pick what it may enter.
+-- A tank one drone rides loses the target type drones look for, so a second drone ordered at it leaves it alone: once
+-- the first is inside, nothing but the target type keeps the second off. The second stands five cells south of the
+-- tank, beyond the three cells a drone leaps and looks for targets in, so that only the order could send it to the
+-- ridden tank. A free tank brought in afterwards shows that the second drone does go into one it may enter.
 RunSecondDroneIgnores = function(onDone)
 	local case = "second-drone-ignores"
 	TestMap.Look(SecondDroneIgnoresLane)
@@ -505,25 +508,29 @@ RunSecondDroneIgnores = function(onDone)
 		drone.Attack(tank, true, true)
 
 		WhenInside(case, drone, function()
-			local cell = SecondDroneIgnoresLane + CVec.New(2, 2)
+			local cell = SecondDroneIgnoresLane + CVec.New(2, 5)
 			local second = Actor.Create("dron", true, { Owner = Tester, Location = cell, Facing = Angle.North })
 			local hits = RecordHits(tank, second)
 
-			Trigger.AfterDelay(HoldDelay, function()
-				if #hits > 0 then
-					TestMap.Report(case, false, "the second drone hit the ridden tank")
-					return
-				end
+			Trigger.AfterDelay(SettleDelay, function()
+				second.Attack(tank)
 
-				if not (second.IsInWorld and second.Location == cell) then
-					TestMap.Report(case, false, "the second drone left its cell")
-					return
-				end
+				Trigger.AfterDelay(HoldDelay, function()
+					if #hits > 0 then
+						TestMap.Report(case, false, "the second drone hit the ridden tank")
+						return
+					end
 
-				CreateHoldingFire("htnk", Enemy, SecondDroneIgnoresLane + CVec.New(4, 2))
-				WhenInside(case, second, function()
-					TestMap.Report(case, true, "the second drone passed over the ridden tank and went into a free one")
-					onDone()
+					if not (second.IsInWorld and second.Location == cell) then
+						TestMap.Report(case, false, "the second drone left its cell")
+						return
+					end
+
+					CreateHoldingFire("htnk", Enemy, cell + CVec.New(2, 0))
+					WhenInside(case, second, function()
+						TestMap.Report(case, true, "the second drone left the ridden tank alone and went into a free one")
+						onDone()
+					end, "the second drone never went into the free tank")
 				end)
 			end)
 		end)
