@@ -29,12 +29,12 @@ e2:
 		RequiresCondition: rank-elite
 
 # Boris: a hero who fires his rifle at soldiers and vehicles and, at a building, points his designator at it, which
-# calls an air strike by a team of jets; an elite Boris calls a team of his own. His name, cost, health, speed and
-# sight are upstream's Tanya's, and his teams placeholders, until the rules import replaces them with the original's.
+# calls an air strike by a team of jets; an elite Boris calls a team of his own. Like Tanya, he can't be
+# mind-controlled. His name, cost, health, speed and sight are upstream's Tanya's, and his teams placeholders, until
+# the rules import replaces them with the original's.
 boris:
 	Inherits: ^Infantry
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
-	Inherits@MC: ^MindControllable
 	Buildable:
 		Queue: Infantry
 		BuildAtProductionType: Infantry

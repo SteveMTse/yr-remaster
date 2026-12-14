@@ -6,16 +6,18 @@
    recharge before the next, one and the same for every rank he holds; a plane shot down does not stop the others,
    planes whose target is destroyed leave with the missiles they still hold, so do planes whose target, an enemy's
    when it was marked, is captured by their own side before they strike, and a mark forced on a building that isn't an
-   enemy's brings a strike just the same. An elite Boris calls the team of an elite strike, which the strike
-   maps' rules make bigger so the two can be told apart.
+   enemy's brings a strike just the same. An elite Boris calls the team of an elite strike, which the strike maps'
+   rules make bigger so the two can be told apart. Like Tanya, Boris can't be mind-controlled.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py boris
    which starts the game on this map and prints the "TEST boris" lines of the lua log. The helpers it shares with
    boris-fog, which plays the cases only fog can show, are in yr|scripts/airstrike-test.lua.
-   Each case places its own Boris, Tester's, and its own power plant for him to mark; every one is Enemy's save the
-   forced-neutral case's, which is Neutral's. The strike maps' rules give every power plant 10000 hit points, far more
-   than a strike takes, so none falls unless a case destroys it:
+   Each case places its own Boris, Tester's, and each strike case its own power plant for him to mark; every one is
+   Enemy's save the forced-neutral case's, which is Neutral's. The strike maps' rules give every power plant 10000 hit
+   points, far more than a strike takes, so none falls unless a case destroys it:
+     mind-control-immune   a Yuri of Enemy's ordered to take Boris can't, while a second, as far from a GI of
+                           Tester's, takes it: Boris stays Tester's;
      calls-team            an attack order on a power plant eight cells away marks it and a team of three jets sets
                            out from beyond the map's edge, all of them Tester's; one of their missiles damages the
                            building;
@@ -23,7 +25,7 @@
                            recharge has run out;
      boris-killed          Boris killed once his team has set out: the team still strikes the building, and every
                            plane alive is still Tester's;
-     boris-controlled      Boris handed to Enemy, as a mind controller would hand him over: the team already called
+     boris-handed-over     Boris handed to Enemy, as a mission's script may hand him over: the team already called
                            keeps its owner;
      plane-shot-down       one of the planes shot down as they set out: the others still strike the building;
      target-destroyed      the power plant destroyed as the team sets out, before any plane can have fired at it: the
@@ -41,9 +43,9 @@
                            and leave. Planes that hovered would stop where they came in range and stay there;
      elite-team            an elite Boris: his team has five planes.
    No case inherits another's recharge, and every case after the recharge watch starts only once the sky is clear
-   again, so Planes() never mixes two teams. Each case's Boris is stopped, killed or left without a target once his
-   team has set out: a forced order left standing brings a new team each time his recharge runs out, in a later case.
-   The camera looks at the first case's power plant, so a run can also be watched.
+   again, so Planes() never mixes two teams. Each strike case's Boris is stopped, killed or left without a target once
+   his team has set out: a forced order left standing brings a new team each time his recharge runs out, in a later
+   case. The camera looks at calls-team's power plant, so a run can also be watched.
 ]]
 
 -- Where each case places its Boris and what he marks: eight cells apart along a row of x, the pairs ten rows down
@@ -55,8 +57,8 @@ CallsTeamBorisCell = CPos.New(60, 20)
 CallsTeamBuildingCell = CPos.New(68, 20)
 KilledBorisCell = CPos.New(60, 30)
 KilledBuildingCell = CPos.New(68, 30)
-ControlledBorisCell = CPos.New(60, 40)
-ControlledBuildingCell = CPos.New(68, 40)
+HandedOverBorisCell = CPos.New(60, 40)
+HandedOverBuildingCell = CPos.New(68, 40)
 ForcedBorisCell = CPos.New(60, 50)
 ForcedBuildingCell = CPos.New(68, 50)
 ShotDownBorisCell = CPos.New(90, 20)
@@ -73,6 +75,12 @@ PromotedBuildingCell = CPos.New(78, 60)
 -- comes in from.
 NearEdgeBorisCell = CPos.New(108, 26)
 NearEdgeBuildingCell = CPos.New(116, 26)
+-- Where mind-control-immune places Boris, the GI and the Yuri ordered to take each: apart from the strike cases'
+-- pairs, each Yuri three cells east of its target.
+ImmuneBorisCell = CPos.New(80, 50)
+ImmuneBorisYuriCell = CPos.New(83, 50)
+ImmuneGICell = CPos.New(80, 54)
+ImmuneGIYuriCell = CPos.New(83, 54)
 
 -- The planes an elite Boris calls: the elite strike's SquadSize in yr|rules/test-airstrike.yaml, bigger than a
 -- rookie's so that the two can be told apart.
@@ -81,6 +89,9 @@ EliteTeamSize = 5
 -- Half of the two-minute recharge in the strike maps' rules: long enough to see the first team fire and leave, and
 -- short enough that the recharge can't run out while it is watched.
 RechargeWatch = DateTime.Seconds(60)
+
+-- How long mind-control-immune waits for its GI to be taken: if it never is, the case shows nothing, and fails.
+MindControlTimeout = DateTime.Seconds(20)
 
 -- Watches for a second team through RechargeWatch while Boris goes on marking. It counts the planes every second and
 -- keeps the fewest it has seen: planes leaving lower that count and only a new team can raise it again, so any rise
@@ -116,6 +127,48 @@ WatchRecharge = function(case, boris, failure, success, onDone)
 	end
 
 	Check()
+end
+
+-- Like Tanya, Boris can't be mind-controlled: his rules give him no target type that a Yuri's weapon fires at. Two
+-- Yuris of Enemy's are ordered at once to take him and a GI of Tester's placed as he is, and the one that takes the GI
+-- shows that such an order works here, so a Boris still Tester's is immune, and not missed. A poll on every tick kills
+-- the GI on the tick after it changes hands, before the stance it takes with Enemy can have it fire on Boris. Two
+-- seconds later, by when the first Yuri would have taken Boris too, the case reports, and all three die, so nothing of
+-- it is left for the strike cases.
+RunMindControlImmune = function(onDone)
+	local boris = CreateBoris(ImmuneBorisCell)
+	local gi = Actor.Create("e1", true, { Owner = Tester, Location = ImmuneGICell })
+	local borisYuri = Actor.Create("yuri", true, { Owner = Enemy, Location = ImmuneBorisYuriCell })
+	local giYuri = Actor.Create("yuri", true, { Owner = Enemy, Location = ImmuneGIYuriCell })
+
+	-- CreateBoris holds Boris's fire; the GI's and the Yuris' are held too, so that only the two orders act.
+	gi.Stance = "HoldFire"
+	borisYuri.Stance = "HoldFire"
+	giYuri.Stance = "HoldFire"
+
+	Trigger.AfterDelay(SettleDelay, function()
+		borisYuri.Attack(boris, true, true)
+		giYuri.Attack(gi, true, true)
+
+		TestMap.Poll(1, MindControlTimeout, function() return gi.Owner == Enemy end, function()
+			gi.Kill()
+
+			Trigger.AfterDelay(DateTime.Seconds(2), function()
+				if boris.Owner ~= Tester then
+					TestMap.Report("mind-control-immune", false, "a Yuri took Boris")
+					return
+				end
+
+				TestMap.Report("mind-control-immune", true, "a Yuri took the GI but not Boris")
+				borisYuri.Kill()
+				giYuri.Kill()
+				boris.Kill()
+				onDone()
+			end)
+		end, function()
+			TestMap.Report("mind-control-immune", false, "the second Yuri never took the GI, so the case shows nothing")
+		end)
+	end)
 end
 
 -- An attack order marks the building and calls a team of TeamSize jets in from the map's edge; they are Boris's
@@ -180,32 +233,33 @@ RunBorisKilled = function(onDone)
 	end)
 end
 
--- The same, but a mind controller takes Boris instead of killing him: the planes already called keep the owner they
--- were raised under, and only a plane that changes hands would say otherwise. The handover takes effect at the end of
--- the tick and gives him the stance Enemy's units start with, which attacks anything in range, so a tick later he is
--- held and stopped: he neither marks the building, now his own side's, again nor hunts the next cases' Borises.
-RunBorisControlled = function(onDone)
-	local boris = CreateBoris(ControlledBorisCell)
-	local building = CreateBuilding(ControlledBuildingCell)
+-- The same, but Boris is handed to Enemy instead of killed, as a mission's script may hand him over: the planes
+-- already called keep the owner they were raised under, and only a plane that changes hands would say otherwise. The
+-- handover takes effect at the end of the tick and gives him the stance Enemy's units start with, which attacks
+-- anything in range, so a tick later he is held and stopped: he neither marks the building, now his own side's, again
+-- nor hunts the next cases' Borises.
+RunBorisHandedOver = function(onDone)
+	local boris = CreateBoris(HandedOverBorisCell)
+	local building = CreateBuilding(HandedOverBuildingCell)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		local strikes = RecordStrikes(building)
 		boris.Attack(building, true, true)
 
-		WhenTeamSetsOut("boris-controlled", TeamSize, function()
+		WhenTeamSetsOut("boris-handed-over", TeamSize, function()
 			boris.Owner = Enemy
 			Trigger.AfterDelay(1, function()
 				boris.Stance = "HoldFire"
 				boris.Stop()
 			end)
 
-			TestMap.WaitFor("boris-controlled", function() return Struck(strikes) end, StrikeTimeout, function()
+			TestMap.WaitFor("boris-handed-over", function() return Struck(strikes) end, StrikeTimeout, function()
 				if ForeignPlane(Planes()) then
-					TestMap.Report("boris-controlled", false, "a bpln changed hands with Boris under Enemy")
+					TestMap.Report("boris-handed-over", false, "a bpln changed hands with Boris under Enemy")
 					return
 				end
 
-				TestMap.Report("boris-controlled", true, "the team kept its owner")
+				TestMap.Report("boris-handed-over", true, "the team kept its owner")
 				onDone()
 			end, "the team never struck the building once Boris was Enemy's")
 		end)
@@ -381,23 +435,25 @@ RunEliteTeam = function()
 end
 
 WorldLoaded = function()
-	TestMap.Start("boris", { "calls-team", "one-team-per-recharge", "boris-killed", "boris-controlled",
-		"plane-shot-down", "target-destroyed", "target-captured", "forced-neutral", "promoted-recharge", "near-edge",
-		"elite-team" })
+	TestMap.Start("boris", { "mind-control-immune", "calls-team", "one-team-per-recharge", "boris-killed",
+		"boris-handed-over", "plane-shot-down", "target-destroyed", "target-captured", "forced-neutral",
+		"promoted-recharge", "near-edge", "elite-team" })
 
 	TestMap.Look(CallsTeamBuildingCell)
 
-	RunCallsTeam(function(boris)
-		RunOneTeamPerRecharge(boris, function()
-			AfterSkyClears("boris-killed", RunBorisKilled, function()
-				AfterSkyClears("boris-controlled", RunBorisControlled, function()
-					AfterSkyClears("plane-shot-down", RunPlaneShotDown, function()
-						AfterSkyClears("target-destroyed", RunTargetDestroyed, function()
-							AfterSkyClears("target-captured", RunTargetCaptured, function()
-								AfterSkyClears("forced-neutral", RunForcedNeutral, function()
-									AfterSkyClears("promoted-recharge", RunPromotedRecharge, function()
-										AfterSkyClears("near-edge", RunNearEdge, function()
-											AfterSkyClears("elite-team", RunEliteTeam)
+	RunMindControlImmune(function()
+		RunCallsTeam(function(boris)
+			RunOneTeamPerRecharge(boris, function()
+				AfterSkyClears("boris-killed", RunBorisKilled, function()
+					AfterSkyClears("boris-handed-over", RunBorisHandedOver, function()
+						AfterSkyClears("plane-shot-down", RunPlaneShotDown, function()
+							AfterSkyClears("target-destroyed", RunTargetDestroyed, function()
+								AfterSkyClears("target-captured", RunTargetCaptured, function()
+									AfterSkyClears("forced-neutral", RunForcedNeutral, function()
+										AfterSkyClears("promoted-recharge", RunPromotedRecharge, function()
+											AfterSkyClears("near-edge", RunNearEdge, function()
+												AfterSkyClears("elite-team", RunEliteTeam)
+											end)
 										end)
 									end)
 								end)

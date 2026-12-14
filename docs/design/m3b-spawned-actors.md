@@ -207,7 +207,8 @@ up until it sees the building.
 | Launcher ordered to move while a missile stands on it | it holds still until the tick after the missile has left | test map |
 | Target behind the launcher | the V3 turns to face it first; the dreadnought launches without turning | test map |
 | Elite launcher | its missiles fire the elite weapon | test map |
-| Boris killed or mind-controlled after calling | the team keeps its owner and finishes | test map |
+| Boris killed, or handed to another player by a script, after calling | the team keeps its owner and finishes | test map |
+| A Yuri ordered to take Boris | it can't: like Tanya, Boris has no target type that mind control fires at | test map `boris`, `mind-control-immune` case |
 | Boris designating again before the recharge | no second team, even once he is promoted | test map |
 | Boris forced to mark a building that isn't an enemy's | the team strikes it and leaves | test map |
 | Plane shot down | the rest of the team goes on | test map |
