@@ -29,3 +29,4 @@ local airstrike = {
 	"WhenSkyClear", "DescribePlanes", "AfterSkyClears",
 }
 files["mods/yr/maps/test/boris"] = { read_globals = airstrike }
+files["mods/yr/maps/test/boris-fog"] = { read_globals = airstrike }

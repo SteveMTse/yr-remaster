@@ -1,0 +1,17 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/airstrike-test.lua, boris-fog.lua
+	MissionData:
+		Briefing: Regression test for Boris's air strike under fog. Runs by itself and writes its results to lua.log.
+
+# Under fog a player sees only what his units see; the buildings he can't see are shown as last seen.
+Player:
+	Shroud:
+		FogCheckboxEnabled: True
+		FogCheckboxLocked: True
+
+# Boris sees less far than the eight cells to the building he marks, whatever sight the importer gives him, so that
+# he marks it under fog.
+boris:
+	RevealsShroud:
+		Range: 4c0

@@ -1,5 +1,5 @@
 --[[
-   What the test maps of Boris's air strike share.
+   What the test maps of Boris's air strike share: boris, and boris-fog, which plays its cases under fog.
 
    Such a map lists this script after the one every test map shares and before its own:
      LuaScript:

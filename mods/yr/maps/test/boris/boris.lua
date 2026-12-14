@@ -11,8 +11,8 @@
 
    It plays itself. Run
      tools/testmaps/run_test_map.py boris
-   which starts the game on this map and prints the "TEST boris" lines of the lua log. Its helpers, which any map of
-   the air strike can share, are in yr|scripts/airstrike-test.lua.
+   which starts the game on this map and prints the "TEST boris" lines of the lua log. The helpers it shares with
+   boris-fog, which plays the cases only fog can show, are in yr|scripts/airstrike-test.lua.
    Each case places its own Boris, Tester's, and its own power plant for him to mark; every one is Enemy's save the
    forced-neutral case's, which is Neutral's. The strike maps' rules give every power plant 10000 hit points, far more
    than a strike takes, so none falls unless a case destroys it:

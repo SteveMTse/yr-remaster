@@ -69,7 +69,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YENGINEER` | ThirdSide | N | Yuri engineer, as the Soviet one | M4 | missing |
 | `GGI` | GDI | N | deploys to switch weapons | M3 | done; test map `guardian` |
 | `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | missing |
-| `BORIS` | Nod | N | hero: flare marks a target for an air strike | M3 | done; test map `boris` |
+| `BORIS` | Nod | N | hero: flare marks a target for an air strike | M3 | done; test maps `boris`, `boris-fog` |
 | `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | missing |
 | `VIRUS` | ThirdSide | N | sniper whose kills leave a poison cloud | M4 | missing |
 | `CLNT` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
@@ -185,7 +185,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `PDPLANE` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `BEAG` | GDI | Y | — | M5 | upstream; values imported |
 | `CARGOPLANE` | GDI, Nod, ThirdSide | N | transport plane of the paradrop powers | M5 | missing |
-| `BPLN` | GDI, Nod, ThirdSide | N | strike plane called by the hero's flare | M3 | done; test map `boris` |
+| `BPLN` | GDI, Nod, ThirdSide | N | strike plane called by the hero's flare | M3 | done; test maps `boris`, `boris-fog` |
 | `SPYP` | GDI, Nod, ThirdSide | N | plane of the reveal power | M3 | done; test map `spyplane` |
 | `CMISL` | ThirdSide | N | missile actor launched by the submarine | M4 | missing |
 
