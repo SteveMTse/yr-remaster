@@ -161,7 +161,8 @@ endif
 	@./platform/apple/metal/build.sh
 
 # The yr mod loads files that make import writes from the game's own files.
-IMPORTED_FILES = mods/yr/fluent/imported/game.ftl mods/yr/rules/imported/values.yaml mods/yr/weapons/imported/values.yaml
+IMPORTED_FILES = mods/yr/fluent/imported/game.ftl mods/yr/rules/imported/values.yaml mods/yr/weapons/imported/values.yaml \
+	mods/yr/sequences/imported/infantry.yaml mods/yr/sequences/imported/structures.yaml
 
 check-imports:
 	@for f in $(IMPORTED_FILES); do \

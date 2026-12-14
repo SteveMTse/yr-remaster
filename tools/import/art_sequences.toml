@@ -13,3 +13,57 @@ cheer = 120
 [[infantry]]
 image = "ggi"
 art = "GGI"
+
+# Buildings whose build-up and loops come from the art rules: their image and art section, and for each
+# imported sequence the art key that drives it and the file it plays, which the committed sequence names.
+[[building]]
+image = "garobo"
+art = "GAROBO"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ggrobomk.shp"
+
+[[building.sequence]]
+name = "idle-dish"
+key = "ActiveAnim"
+file = "ggrobo_a.shp"
+
+[[building]]
+image = "naindp"
+art = "NAINDP"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ngindpmk.shp"
+
+[[building.sequence]]
+name = "idle-assembly"
+key = "IdleAnim"
+file = "ngindp_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-assembly"
+key = "IdleAnimDamaged"
+file = "ngindp_a.shp"
+
+[[building]]
+image = "nabnkr"
+art = "NABNKR"
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "ngbnkr.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "ngbnkr.shp"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ngbnkrmk.shp"

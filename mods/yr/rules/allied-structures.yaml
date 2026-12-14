@@ -1,0 +1,37 @@
+# A Soviet player selling this yard gets a Soviet engineer.
+gacnst:
+	SpawnActorsOnSell@soviets:
+		ActorTypes: e2, e2, e2, e2, sengineer
+
+# Robot control center: its robot tanks run while it has power. Its name, cost, health, armor, sight and power
+# are upstream's war factory's until the importer replaces them with the original's, and sizes it from its art.
+garobo:
+	Inherits: ^BaseBuilding
+	Tooltip:
+		Name: actor-gaweap.name
+	Buildable:
+		Queue: Building
+		BuildPaletteOrder: 75
+		Prerequisites: gaweap, ~structures.allies
+		Description: actor-garobo.description
+	Valued:
+		Cost: 2000
+	Health:
+		HP: 1000
+	Armor:
+		Type: Wood
+	RevealsShroud:
+		Range: 4c0
+	Power:
+		Amount: -25
+	GrantConditionOnPowerState@LOWPOWER:
+		Condition: lowpower
+		ValidPowerStates: Low, Critical
+	ProvidesPrerequisite@default:
+	ProvidesPrerequisite@robotcontrol:
+		Prerequisite: robotcontrol
+		RequiresCondition: !lowpower
+	WithIdleOverlay@dish:
+		Sequence: idle-dish
+		PauseOnCondition: lowpower
+		RequiresCondition: !build-incomplete

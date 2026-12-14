@@ -459,3 +459,37 @@ benchmark only when a game ends, so the run would never finish; recording anothe
 early-game replay, which would only repeat the first minutes of this one.
 Consequences: M1's report keeps its numbers, with a note that they show the menu; the
 M2b report compares both renderers in both windows.
+
+## D-033 — Test boarding through a player's order (2026-12-13, M3)
+Context: who may board what is the core of M3's garrisons (only soldiers the original
+lets occupy buildings enter a bunker). The engine checks a passenger's cargo type and
+the transport's room when it resolves a player's `EnterTransport` order, but the Lua
+call of the same name queues the boarding activity directly, which checks only room:
+the bunker's test map saw a dog walk into a bunker no player could order it into.
+Decision: `OpenRA.Mods.YR` adds the script call `OrderEnterTransport`, which hands the
+passenger the order a player's click makes, so the engine's own checks decide, and test
+maps board soldiers with it. Rejected: an engine patch making `EnterTransport` check the
+cargo type, which would change what upstream's missions may script; a script call that
+repeats the engine's checks, which could drift from them; testing the cargo types only
+in the importer's tests, which can't show that the engine refuses the soldier.
+Consequences: the bunker's and the battle fortress's test maps cover refusal; a test map
+that only needs a unit aboard may still use `EnterTransport` or `LoadPassenger`.
+
+## D-041 — A new building's sprite offset comes from its imported foundation (2026-12-13, M3)
+Context: a building's sprites are drawn with an offset that places the original's image
+over its foundation. Upstream types one in each building's sequences, and its buildings
+of one foundation share one, which follows from the cell's shape: the original draws a
+building from the top corner of its foundation, OpenRA from the centre. The robot
+control center, the industrial plant and the battle bunker are new, and their
+foundations come from the rules import, so an offset typed for each would tie the
+committed sequences to the original's sizes.
+Decision: the sequence import computes each listed building's offset from its art
+section's foundation (`footprints.sprite_offset`) and writes it with the building's
+frames; the committed sequences type no offset for these buildings.
+Rejected: typing an upstream building's offset into each new building's sequences, for
+the reason above; a table of upstream's offsets for each foundation, which holds the
+values the rule gives for the foundations upstream has and none for the rest.
+Consequences: an offset follows its building's imported foundation; a listed building
+whose art has no foundation the import can read fails the import rather than guess one;
+the placeholder sequences have no offset, which only the lint reads. M6 revisits every
+offset with the art.

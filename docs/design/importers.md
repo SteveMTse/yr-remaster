@@ -10,10 +10,15 @@ into git-ignored OpenRA data that the `yr` mod loads.
 ## Pipeline
 
 ```
-Content/yr/*.mix ──(engine utility --extract)──▶ generated/extract/{rulesmd,artmd,rules,art}.ini, ra2md.csf
+Content/yr/*.mix ──(engine utility --extract)──▶ generated/extract/{rulesmd,artmd,rules,art}.ini, ra2md.csf,
+                                                   and the SHP files of the listed buildings' animations
 generated/extract/ra2md.csf ──csf_to_fluent.py──▶ mods/yr/fluent/imported/game.ftl
 generated/extract/rulesmd.ini ──rules_from_ini.py + ini_mapping.toml──▶ mods/yr/{rules,weapons}/imported/values.yaml
+generated/extract/artmd.ini + *.shp ──sequences_from_art.py + art_sequences.toml──▶
+                                                   mods/yr/sequences/imported/{infantry,structures}.yaml
 ```
+
+The sequences step is described in `m3a-rules.md`.
 
 `tools/import/run_imports.py` (behind `make import`) runs the steps in order and
 prints each step's time. Every output path is git-ignored and blocked by the
@@ -146,7 +151,8 @@ parser, and our tools stay dependency-free.
   `BuildingTypes`): `Strength` → `Health.HP`, `Cost` → `Valued.Cost`, `Sight` →
   `RevealsShroud.Range`, `Speed` → `Mobile.Speed` and `Aircraft.Speed`, `ROT` →
   `Mobile.TurnSpeed` and `Turreted.TurnSpeed`, `Armor` → `Armor.Type`, `Power` →
-  `Power.Amount`, `BuildLimit` → `Buildable.BuildLimit`. A build limit converts only
+  `Power.Amount`, `Adjacent` → `RequiresBuildableArea.Adjacent`, `BuildLimit` →
+  `Buildable.BuildLimit`. A build limit converts only
   when positive: the original reads a negative one as how many may ever be built, which
   `Buildable` can't express, and `Buildable` reads 0 as no limit, so both are reported
   and kept. Aircraft turn rates stay hand-written: upstream tunes them by
@@ -156,12 +162,21 @@ parser, and our tools stay dependency-free.
   upstream's names give way to the ones in the player's own table. A label the table
   lacks leaves a key the mod's strings don't have, which the engine's
   `CheckFluentReferences` lint reports.
+- **Cargo and crushing**: `Occupier` → `Passenger.CargoType`, `Passengers` and
+  `MaxNumberOccupants` → `Cargo.MaxWeight`, `Size` → `Passenger.Weight`,
+  `OmniCrushResistant` → `Crushable.CrushClasses`. A passenger has one cargo type, so
+  the infantry the original lets occupy buildings board with `Occupier`, which garrisons
+  take alone, and every other infantry with `Infantry`; transports take both. Capacities
+  and sizes count seats, as the original counts them. Every vehicle is in the crush class
+  `vehicle`, and those an omni-crusher may crush also in `omnicrushable`, which only its
+  locomotor crushes; a resistant vehicle keeps `vehicle` because the engine reads an empty
+  value as a missing one, which a crush class list refuses.
 - A row may name the type lists it applies to (`lists`). `Aircraft.Speed` is
   limited to `AircraftTypes`: jumpjet infantry and vehicles have an `Aircraft`
   trait too, but their flight speed is a separate INI key and `Speed` is their
   ground speed, so their flight speed stays hand-written until that key is mapped.
 - **Weapons** (sections with a `Warhead` key): `ROF` → `ReloadDelay`, `Range` →
-  `Range`, `Damage` → the `Damage` of the weapon's one damage warhead
+  `Range`, `Burst` → `Burst`, `Damage` → the `Damage` of the weapon's one damage warhead
   (`SpreadDamage` or `TargetDamage`), and the INI warhead's `Verses` → that
   warhead's `Versus`. A weapon with no damage warhead, or more than one, keeps its
   hand-written values.
@@ -220,6 +235,9 @@ then.
 | time in minutes (`RechargeTime`) | ticks | × 1500, rounded half up | **calibrated, not derived**: the factor upstream uses for every power whose RA2 time it kept, one minute at the default 40 ms tick |
 | fraction (`UnitsCostBonus`) | integer percent | as percentages above | a plain decimal is a fraction |
 | string-table label (`UIName`) | Fluent key | the string import's key for the label | "Fluent keys" above |
+| boolean (`Occupier`) | cargo type | true → `Occupier`, else `Infantry` | a passenger has one cargo type; garrisons take only `Occupier` |
+| boolean (`OmniCrushResistant`) | crush classes | true → `vehicle`, else `vehicle, omnicrushable` | the engine reads an empty value as missing, which a crush class list refuses |
+| `Passengers`, `MaxNumberOccupants`, `Size`, `Burst` | same | × 1 | seats and shots in both |
 
 Negative distances are special values in the original (four support weapons
 use `Range=-2`), so the importer leaves them alone.

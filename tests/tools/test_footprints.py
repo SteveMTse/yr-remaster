@@ -104,3 +104,25 @@ def test_hit_shape_corners_cover_the_footprint_around_its_centre(
 ) -> None:
     """A building must be hit anywhere on its footprint and nowhere off it, as upstream's shapes are."""
     assert footprints.hit_shape_corners(width, height) == expected
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "offset"),
+    [
+        pytest.param(1, 1, "0, -15, 15", id="1x1"),
+        pytest.param(2, 1, "-15, -22, 22", id="2x1"),
+        pytest.param(1, 4, "45, -37, 37", id="1x4"),
+        pytest.param(2, 2, "0, -30, 30", id="2x2"),
+        pytest.param(2, 3, "15, -37, 37", id="2x3"),
+        pytest.param(3, 2, "-15, -37, 37", id="3x2"),
+        pytest.param(3, 3, "0, -45, 45", id="3x3"),
+        pytest.param(4, 2, "-30, -45, 45", id="4x2"),
+        pytest.param(4, 4, "0, -60, 60", id="4x4"),
+        pytest.param(5, 4, "-15, -67, 67", id="5x4"),
+        pytest.param(6, 4, "-30, -75, 75", id="6x4"),
+        pytest.param(2, 6, "60, -60, 60", id="2x6"),
+    ],
+)
+def test_sprite_offset_is_upstreams_for_the_foundation(width: int, height: int, offset: str) -> None:
+    """The values are upstream's for buildings of these foundations (mods/ra2/sequences)."""
+    assert footprints.sprite_offset(width, height) == offset

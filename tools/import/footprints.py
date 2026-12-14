@@ -7,6 +7,8 @@ import re
 _UNITS_PER_HALF_CELL = 512
 # No building is this many cells across: a bigger foundation is a typo, not a size.
 _MAX_DIMENSION = 16
+# A cell is a diamond this many pixels wide and half as high.
+_CELL_WIDTH_PIXELS = 60
 
 _SIZE = re.compile(r"([0-9]+)[xX]([0-9]+)")
 
@@ -50,3 +52,16 @@ def hit_shape_corners(width: int, height: int) -> tuple[str, str]:
     span_x = width * _UNITS_PER_HALF_CELL
     span_y = height * _UNITS_PER_HALF_CELL
     return (f"-{span_x}, -{span_y}", f"{span_x}, {span_y}")
+
+
+def sprite_offset(width: int, height: int) -> str:
+    """Render the sequence ``Offset`` that places a building's image over a foundation of this size.
+
+    The original draws a building from the top corner of its foundation where OpenRA draws it from the centre,
+    which lies a quarter of a cell's width across for each cell of width more than depth and an eighth of it
+    down for each cell of width and depth. The offset moves the image back by as much, rounded down as
+    upstream's are, and gives it as much depth (``Z``) as it rises.
+    """
+    across = _CELL_WIDTH_PIXELS * (height - width) // 4
+    rise = _CELL_WIDTH_PIXELS * (width + height) // 8
+    return f"{across}, {-rise}, {rise}"

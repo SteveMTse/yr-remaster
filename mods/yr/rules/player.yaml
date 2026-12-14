@@ -1,0 +1,9 @@
+# The original forbids some types to a whole side, whatever buildings it captures, and a
+# building's prerequisites keep the faction that built it, so the side comes from the player.
+Player:
+	ProvidesPrerequisite@allies:
+		Prerequisite: player.allies
+		Factions: america, germany, england, france, korea
+	ProvidesPrerequisite@soviets:
+		Prerequisite: player.soviets
+		Factions: cuba, libya, iraq, russia

@@ -1,0 +1,25 @@
+# Robot control center. The importer writes the frames of its build-up and its dish, and the offset its foundation
+# gives it (sequences/imported, D-041); the rest is upstream's structure template. Its dish turns at the spy
+# satellite uplink's dish speed until M5 reads the art rules' rates.
+garobo:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ggrobo.shp
+	idle:
+		TilesetFilenames:
+			SNOW: garobo.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: garobo.shp
+	# The art rules name a damaged dish, but the packages hold no file for it, so the dish turns when damaged too.
+	idle-dish:
+		Filename: ggrobo_a.shp
+		TilesetFilenames:
+			SNOW: garobo_a.shp
+		Tick: 180
+	make:
+		Filename: ggrobomk.shp
+		TilesetFilenames:
+			SNOW: garobomk.shp
+	icon:
+		Filename: rbccicon.shp

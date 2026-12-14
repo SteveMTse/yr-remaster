@@ -52,7 +52,7 @@ FileSystem: ContentInstallerFileSystem
 		# ra2md.mix and langmd.mix are the ones `./utility.sh --list-package` reports.
 		ra2md.mix
 		langmd.mix
-		audiomd.mix
+		audiomd.mix: audiomd
 		cachemd.mix
 		cameomd.mix
 		conqmd.mix
@@ -80,6 +80,9 @@ FileSystem: ContentInstallerFileSystem
 		isoubnmd.mix
 		~thememd.mix
 		expandmd01.mix
+		# Yuri's Revenge keeps its own sound bank, named as Red Alert 2's, in audiomd.mix. Mounted by its plain name
+		# above, audio.bag is Red Alert 2's: audiomd.mix isn't mounted yet there.
+		audiomd|audio.bag
 		# Below are mod-provided (system) packages that need to be loaded after the content packages so they can override content assets.
 		ra2|bits
 		ra2|bits/cameos
@@ -119,6 +122,16 @@ Rules:
 	ra2|rules/civilian-props.yaml
 	ra2|rules/trees.yaml
 	ra2|rules/civilian-naval.yaml
+	yr|rules/defaults.yaml
+	yr|rules/world.yaml
+	yr|rules/player.yaml
+	yr|rules/ai.yaml
+	yr|rules/allied-infantry.yaml
+	yr|rules/soviet-infantry.yaml
+	yr|rules/allied-vehicles.yaml
+	yr|rules/allied-structures.yaml
+	yr|rules/soviet-structures.yaml
+	yr|rules/cargo.yaml
 	# make import writes the game's own values here (git-ignored); loaded last to override.
 	yr|rules/imported/values.yaml
 
@@ -138,9 +151,17 @@ Sequences:
 	ra2|sequences/tech-structures.yaml
 	ra2|sequences/trees.yaml
 	ra2|sequences/vehicles.yaml
+	yr|sequences/infantry.yaml
+	yr|sequences/allied-structures.yaml
+	yr|sequences/soviet-structures.yaml
+	yr|sequences/vehicles.yaml
+	# make import writes the frames of the game's own animations here (git-ignored); loaded last to complete them.
+	yr|sequences/imported/infantry.yaml
+	yr|sequences/imported/structures.yaml
 
 ModelSequences:
 	ra2|sequences/voxels.yaml
+	yr|sequences/voxels.yaml
 
 Cursors:
 	ra2|cursors.yaml
@@ -215,10 +236,15 @@ Weapons:
 	ra2|weapons/misc.yaml
 	ra2|weapons/missiles.yaml
 	ra2|weapons/zaps.yaml
+	yr|weapons/melee.yaml
+	yr|weapons/mgs.yaml
+	yr|weapons/cannons.yaml
+	yr|weapons/missiles.yaml
 	yr|weapons/imported/values.yaml
 
 Voices:
 	ra2|audio/voices.yaml
+	yr|audio/voices.yaml
 
 Notifications:
 	ra2|audio/notifications.yaml
@@ -248,6 +274,7 @@ FluentMessages:
 	ra2|fluent/chrome.ftl
 	ra2|fluent/hotkeys.ftl
 	yr|fluent/mod.ftl
+	yr|fluent/rules.ftl
 	imported|game.ftl
 	ra2|fluent/rules.ftl
 

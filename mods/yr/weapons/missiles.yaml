@@ -1,0 +1,7 @@
+# The Guardian GI's deployed missile homes on ground and air targets as the IFV's does. The importer gives it
+# the original's numbers.
+MissileLauncher:
+	Inherits: HoverMissile
+
+MissileLauncherE:
+	Inherits: MissileLauncher

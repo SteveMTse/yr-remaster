@@ -1,0 +1,81 @@
+# The Soviet yard's crew are Soviet engineers, sold or destroyed.
+nacnst:
+	SpawnActorsOnSell@soviets:
+		ActorTypes: e2, e2, e2, e2, sengineer
+	SpawnSurvivors:
+		Actors: sengineer, e2, e2, e2, e2, e2, e2
+
+# Soviet industrial plant: vehicles and ships cost its owner less while its owner's power is normal. Its name, cost,
+# health, armor, sight and power are upstream's battle lab's until the importer replaces them with the original's, and
+# sizes it from its art.
+naindp:
+	Inherits: ^BaseBuilding
+	Tooltip:
+		Name: actor-natech.name
+	Buildable:
+		Queue: Building
+		BuildPaletteOrder: 85
+		Prerequisites: natech, refinery, ~structures.soviets
+		Description: actor-naindp.description
+	Valued:
+		Cost: 2000
+	Health:
+		HP: 500
+	Armor:
+		Type: Wood
+	RevealsShroud:
+		Range: 6c0
+	Power:
+		Amount: -100
+	GrantConditionOnPowerState@LOWPOWER:
+		Condition: lowpower
+		ValidPowerStates: Low, Critical
+	ProvidesPrerequisite@industrialplant:
+		Prerequisite: industrialplant
+		RequiresCondition: !lowpower
+	WithIdleOverlay@assembly:
+		Sequence: idle-assembly
+		PauseOnCondition: lowpower
+		RequiresCondition: !build-incomplete
+	-Capturable:
+
+# Battle bunker: soldiers who may occupy buildings board it and fire from inside through their armaments named
+# garrison. Its name, cost, health, armor and sight are upstream's pillbox's, and its capacity five soldiers, until
+# the importer replaces them with the original's; the importer also sizes it from its art.
+nabnkr:
+	Inherits: ^SupportBuilding
+	Inherits@AUTOTARGET: ^AutoTargetGround
+	Tooltip:
+		Name: actor-gapill.name
+	Buildable:
+		Queue: Support
+		BuildPaletteOrder: 25
+		Prerequisites: ~structures.soviets
+		Description: actor-nabnkr.description
+	Valued:
+		Cost: 500
+	Health:
+		HP: 400
+	Armor:
+		Type: Steel
+	RevealsShroud:
+		Range: 7c0
+	Cargo:
+		Types: Occupier
+		MaxWeight: 5
+	# Upstream's ports for its garrisonable civilian building, until M5 reads the original's.
+	AttackGarrisoned:
+		Armaments: garrison
+		PortOffsets: 384,0,128, 224,-341,128, -224,-341,128, -384,0,128, -224,341,128, 224,341,128
+		PortYaws: 0, 176, 341, 512, 682, 853
+		PortCones: 86, 86, 86, 86, 86, 86
+		RequiresCondition: !build-incomplete
+	WithCargoPipsDecoration:
+		Position: BottomLeft
+		RequiresSelection: true
+		Palette: pips
+		CustomPipSequences:
+			blue: pip-blue
+			yellow: pip-yellow
+			green: pip-green
+			red: pip-red

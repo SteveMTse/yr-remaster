@@ -10,6 +10,8 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 
+import building_sequences
+import extract_game_files
 import output_paths
 import run_imports
 import sequences_from_art
@@ -64,27 +66,35 @@ def test_placeholders_are_valid_and_never_overwrite(tmp_path: pathlib.Path) -> N
     imported = tmp_path / "mods" / "yr"
     ftl = imported / "fluent" / "imported" / "game.ftl"
     sequences = imported / "sequences" / "imported" / "infantry.yaml"
+    structures = imported / "sequences" / "imported" / "structures.yaml"
     assert written == [
         ftl,
         imported / "rules" / "imported" / "values.yaml",
         imported / "weapons" / "imported" / "values.yaml",
         sequences,
+        structures,
     ]
-    for path in written[:-1]:
+    for path in written[:-2]:
         # Fluent and MiniYaml both read lines starting with "#" as comments.
         assert all(line.startswith("#") for line in path.read_text(encoding="utf-8").splitlines())
 
-    text = sequences.read_text(encoding="utf-8")
-    assert text.startswith(run_imports.PLACEHOLDER_HEADER), (
-        "check-imports knows a placeholder by its first line"
-    )
     listed = sequences_from_art.load_list(sequences_from_art.LIST.read_text(encoding="utf-8"))
-    expected = [
+    soldiers = [
         line
         for image in sorted(image for image, _art in listed.images)
         for line in (f"{image}:", *(f"\t{name}:" for name in sequences_from_art.SEQUENCE_NAMES))
     ]
-    assert [line for line in text.splitlines() if line and not line.startswith("#")] == expected
+    buildings = [
+        line
+        for building in sorted(listed.buildings, key=lambda building: building.image)
+        for line in (f"{building.image}:", *(f"\t{sequence.name}:" for sequence in building.sequences))
+    ]
+    for path, expected in ((sequences, soldiers), (structures, buildings)):
+        text = path.read_text(encoding="utf-8")
+        assert text.startswith(run_imports.PLACEHOLDER_HEADER), (
+            "check-imports knows a placeholder by its first line"
+        )
+        assert [line for line in text.splitlines() if line and not line.startswith("#")] == expected
 
     ftl.write_text("real\n", encoding="utf-8")
     assert run_imports.write_placeholders(tmp_path) == []
@@ -117,9 +127,40 @@ def test_a_broken_list_of_soldiers_is_reported(
 
     assert run_imports.main(["--placeholders"]) == 1
     assert (
-        capsys.readouterr().err == "run_imports: list: expected the tables infantry and ticks, found ticks\n"
+        capsys.readouterr().err
+        == "run_imports: list: expected the tables building, infantry and ticks, found ticks\n"
     )
     assert not (tmp_path / "mods").exists()
+
+
+def test_the_extract_step_takes_out_the_listed_buildings_files(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The art importer reads each listed building's files where the extract step writes the game's files."""
+    calls: list[list[str]] = []
+
+    def extract(argv: list[str]) -> int:
+        calls.append(argv)
+        return 0
+
+    monkeypatch.setattr(extract_game_files, "main", extract)
+    assert run_imports.STEPS[0].name == "extract"
+    assert run_imports.STEPS[0].run(["--dry-run"]) == 0
+
+    listed = sequences_from_art.load_list(sequences_from_art.LIST.read_text(encoding="utf-8"))
+    files = building_sequences.files(listed.buildings)
+    assert files, "the committed list names at least one building"
+    assert calls == [["--dry-run", *extract_game_files.GAME_FILES, *files]]
+
+
+def test_the_extract_step_reports_a_broken_list(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A dry run reads the list first in the extract step, whose mistakes are a message, not a traceback."""
+    broken = tmp_path / "list.toml"
+    broken.write_text("[ticks]\n", encoding="utf-8")
+    monkeypatch.setattr(sequences_from_art, "LIST", broken)
+
+    assert run_imports.STEPS[0].run(["--dry-run"]) == 1
+    assert capsys.readouterr().err.startswith("run_imports: list: expected the tables")
 
 
 def test_main_runs_the_steps(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:

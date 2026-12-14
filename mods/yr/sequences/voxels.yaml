@@ -1,0 +1,4 @@
+# The robot tank's turret has no barrel of its own: the packages hold none.
+robo:
+	idle: robo
+	turret: robotur

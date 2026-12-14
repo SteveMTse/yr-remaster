@@ -75,6 +75,14 @@ trait = "Buildable"
 field = "BuildLimit"
 conversion = "build_limit"
 
+# How many cells from its owner's other buildings a building may be placed; the same in OpenRA.
+[[actor]]
+ini = "Adjacent"
+trait = "RequiresBuildableArea"
+field = "Adjacent"
+conversion = "integer"
+lists = ["BuildingTypes"]
+
 # The name an actor shows: UIName names a label of the original's string table, and the
 # string import writes that label under this Fluent key. Upstream's names give way to the
 # table's; the engine's lint reports a label the table lacks.
@@ -83,6 +91,45 @@ ini = "UIName"
 trait = "Tooltip"
 field = "Name"
 conversion = "csf_key"
+
+# A passenger has one cargo type: garrisons take only the one infantry that may occupy buildings board with,
+# and transports take it and every other infantry's.
+[[actor]]
+ini = "Occupier"
+trait = "Passenger"
+field = "CargoType"
+conversion = "occupier_cargo"
+lists = ["InfantryTypes"]
+
+# An omni-crusher crushes the vehicles in the class omnicrushable; a resistant vehicle stays only in vehicle.
+[[actor]]
+ini = "OmniCrushResistant"
+trait = "Crushable"
+field = "CrushClasses"
+conversion = "omni_crush_classes"
+lists = ["VehicleTypes"]
+
+# A transport's capacity and a passenger's size are both counted in seats, as the original counts them. A
+# garrison counts its soldiers, every one of whom takes one seat.
+[[actor]]
+ini = "Passengers"
+trait = "Cargo"
+field = "MaxWeight"
+conversion = "integer"
+lists = ["VehicleTypes", "AircraftTypes"]
+
+[[actor]]
+ini = "MaxNumberOccupants"
+trait = "Cargo"
+field = "MaxWeight"
+conversion = "integer"
+lists = ["BuildingTypes"]
+
+[[actor]]
+ini = "Size"
+trait = "Passenger"
+field = "Weight"
+conversion = "integer"
 
 [[weapon]]
 ini = "ROF"
@@ -93,6 +140,11 @@ conversion = "frames"
 ini = "Range"
 field = "Range"
 conversion = "cells"
+
+[[weapon]]
+ini = "Burst"
+field = "Burst"
+conversion = "integer"
 
 [[damage_warhead]]
 ini = "Damage"

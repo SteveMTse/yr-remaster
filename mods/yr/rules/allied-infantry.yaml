@@ -1,0 +1,46 @@
+# Each side has its own dog: upstream's one dog only changes its image by faction.
+adog:
+	Inherits: dog
+	Buildable:
+		Prerequisites: ~barracks, ~player.allies
+	Armament:
+		Weapon: GoodTeeth
+	RenderSprites:
+		Image: adog
+
+engineer:
+	Buildable:
+		Prerequisites: ~barracks, ~player.allies
+
+# Guardian GI: the GI's body and rifle; deployed, it fires missiles at vehicles and aircraft and
+# can't be crushed. It looks for aircraft too, which only its deployed missiles can hit.
+ggi:
+	Inherits: e1
+	Inherits@AUTOTARGET: ^AutoTargetAllAssaultMove
+	Buildable:
+		BuildPaletteOrder: 15
+		Description: actor-ggi.description
+	Armament@deployed:
+		Weapon: MissileLauncher
+	Armament@elite-deployed:
+		Weapon: MissileLauncherE
+	Crushable:
+		RequiresCondition: undeployed
+	Voiced:
+		VoiceSet: GGIVoice
+	GrantConditionOnDeploy:
+		DeploySounds: iggidepa.wav
+	# Unlike the GI, it can't occupy buildings, so it has no garrison weapon.
+	-Armament@garrison:
+	-Armament@elite-garrison:
+
+# The GI fires the original's garrison weapon from inside buildings.
+e1:
+	Armament@garrison:
+		Name: garrison
+		Weapon: UCPara
+		RequiresCondition: !rank-elite
+	Armament@elite-garrison:
+		Name: garrison
+		Weapon: UCElitePara
+		RequiresCondition: rank-elite

@@ -8,9 +8,12 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
+import content_spec
 import ini
 import miniyaml
 import sequences_from_art as s
+import shp
+from building_sequences import Building, BuildingSequence
 
 GOOD_LIST = """\
 [ticks]
@@ -24,6 +27,20 @@ art = "TGIART"
 [[infantry]]
 image = "tdog"
 art = "TDOGART"
+
+[[building]]
+image = "tb"
+art = "TBART"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "tbmk.shp"
+
+[[building.sequence]]
+name = "dish"
+key = "ActiveAnim"
+file = "tb_a.shp"
 """
 
 ART = """\
@@ -41,6 +58,32 @@ Deploy=100,4,0
 
 [TDogSequence]
 Ready=0,1,1
+
+[TBART]
+Foundation=2x3
+Buildup=TBMK
+ActiveAnim=TB_A
+
+[TB_A]
+LoopStart=2
+LoopEnd=6
+Shadow=yes
+"""
+
+# The building's two files: 20 frames of build-up and shadows, 16 of loop and shadows.
+FRAME_COUNTS = {"tbmk.shp": 20, "tb_a.shp": 16}
+
+EXPECTED_BUILDINGS = """
+tb:
+\tDefaults:
+\t\tOffset: 15, -37, 37
+\tmake:
+\t\tLength: 10
+\t\tShadowStart: 10
+\tdish:
+\t\tStart: 2
+\t\tLength: 4
+\t\tShadowStart: 10
 """
 
 
@@ -91,6 +134,16 @@ def art(text: str = ART) -> ini.IniFile:
 
 TICKS = "[ticks]\nstand = 80\nundeploy = 60\n\n"
 ROW = '[[infantry]]\nimage = "tgi"\nart = "TGIART"\n'
+BUILDING = """
+[[building]]
+image = "tb"
+art = "TBART"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "tbmk.shp"
+"""
 
 
 def test_a_good_list_loads() -> None:
@@ -98,6 +151,16 @@ def test_a_good_list_loads() -> None:
     loaded = s.load_list(GOOD_LIST)
     assert loaded.ticks == {"stand": 80, "undeploy": 60}
     assert loaded.images == (("tgi", "TGIART"), ("tdog", "TDOGART"))
+    assert loaded.buildings == (
+        Building(
+            "tb",
+            "TBART",
+            (
+                BuildingSequence("make", "Buildup", "tbmk.shp"),
+                BuildingSequence("dish", "ActiveAnim", "tb_a.shp"),
+            ),
+        ),
+    )
 
 
 def test_text_that_isnt_toml_is_refused() -> None:
@@ -105,63 +168,65 @@ def test_text_that_isnt_toml_is_refused() -> None:
     assert load_error("[ticks").startswith("list: ")
 
 
+TABLES = "list: expected the tables building, infantry and ticks, found"
+
+
 @pytest.mark.parametrize(
     ("text", "message"),
     [
-        pytest.param("", "list: expected the tables infantry and ticks, found nothing", id="empty"),
+        pytest.param("", f"{TABLES} nothing", id="empty"),
+        pytest.param("[ticks]\nstand = 80\n", f"{TABLES} ticks", id="no infantry"),
+        pytest.param(TICKS + ROW, f"{TABLES} infantry, ticks", id="no building"),
         pytest.param(
-            "[ticks]\nstand = 80\n",
-            "list: expected the tables infantry and ticks, found ticks",
-            id="no infantry",
+            GOOD_LIST + "\n[extra]\nx = 1\n", f"{TABLES} building, extra, infantry, ticks", id="extra table"
         ),
+        pytest.param("ticks = 5\n\n" + ROW + BUILDING, "list: ticks: not a table", id="ticks not a table"),
         pytest.param(
-            GOOD_LIST + "\n[extra]\nx = 1\n",
-            "list: expected the tables infantry and ticks, found extra, infantry, ticks",
-            id="extra table",
-        ),
-        pytest.param("ticks = 5\n\n" + ROW, "list: ticks: not a table", id="ticks not a table"),
-        pytest.param(
-            "[ticks]\nwalk = 80\n\n" + ROW, "list: ticks: walk: not a sequence name", id="unknown tick"
+            "[ticks]\nwalk = 80\n\n" + ROW + BUILDING,
+            "list: ticks: walk: not a sequence name",
+            id="unknown tick",
         ),
         *(
             pytest.param(
-                f"[ticks]\nstand = {value}\n\n" + ROW,
+                f"[ticks]\nstand = {value}\n\n" + ROW + BUILDING,
                 "list: ticks: stand: not a whole number above 0",
                 id=f"tick {value}",
             )
             for value in ("0", "-5", "true", "1.5", '"80"')
         ),
-        pytest.param("infantry = []\n\n" + TICKS, "list: infantry: no rows", id="no rows"),
+        pytest.param("infantry = []\n\n" + TICKS + BUILDING, "list: infantry: no rows", id="no rows"),
         pytest.param(
-            "infantry = [1, 2]\n\n" + TICKS, "list: infantry: not a list of tables", id="rows not tables"
+            "infantry = [1, 2]\n\n" + TICKS + BUILDING,
+            "list: infantry: not a list of tables",
+            id="rows not tables",
         ),
         pytest.param(
-            TICKS + '[infantry]\nimage = "tgi"\nart = "TGIART"\n',
+            TICKS + '[infantry]\nimage = "tgi"\nart = "TGIART"\n' + BUILDING,
             "list: infantry: not a list of tables",
             id="one table",
         ),
         pytest.param(
-            TICKS + '[[infantry]]\nimage = "tgi"\n',
+            TICKS + '[[infantry]]\nimage = "tgi"\n' + BUILDING,
             "list: infantry row 1: expected the keys art and image, found image",
             id="no art",
         ),
         pytest.param(
-            TICKS + ROW + 'extra = "x"\n',
+            TICKS + ROW + 'extra = "x"\n' + BUILDING,
             "list: infantry row 1: expected the keys art and image, found art, extra, image",
             id="extra key",
         ),
         pytest.param(
-            TICKS + '[[infantry]]\nimage = ""\nart = "TGIART"\n',
+            TICKS + '[[infantry]]\nimage = ""\nart = "TGIART"\n' + BUILDING,
             "list: infantry row 1: image: not a non-empty string",
             id="empty image",
         ),
         pytest.param(
-            TICKS + '[[infantry]]\nimage = "tgi"\nart = 5\n',
+            TICKS + '[[infantry]]\nimage = "tgi"\nart = 5\n' + BUILDING,
             "list: infantry row 1: art: not a non-empty string",
             id="art not text",
         ),
         pytest.param(
-            TICKS + ROW + '\n[[infantry]]\nimage = "TGI"\nart = "TGIART"\n',
+            TICKS + ROW + '\n[[infantry]]\nimage = "TGI"\nart = "TGIART"\n' + BUILDING,
             "list: infantry row 2: image TGI repeats row 1",
             id="image twice",
         ),
@@ -170,6 +235,89 @@ def test_text_that_isnt_toml_is_refused() -> None:
 def test_a_bad_list_is_refused(text: str, message: str) -> None:
     """Each fault is refused with a message naming it, so a broken list never half-imports."""
     assert load_error(text) == message
+
+
+def building(*, row: str = 'image = "tb"\nart = "TBART"\n', sequences: str = "") -> str:
+    """A valid list whose one building is `row`, followed by `sequences` or else one good sequence."""
+    sequence = sequences or '[[building.sequence]]\nname = "make"\nkey = "Buildup"\nfile = "tbmk.shp"\n'
+    return TICKS + ROW + "\n[[building]]\n" + row + "\n" + sequence
+
+
+SEQUENCE = '[[building.sequence]]\nname = "{name}"\nkey = "{key}"\nfile = "tbmk.shp"\n'
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        pytest.param("building = []\n\n" + TICKS + ROW, "list: building: no rows", id="no rows"),
+        pytest.param(
+            "building = [1]\n\n" + TICKS + ROW, "list: building: not a list of tables", id="rows not tables"
+        ),
+        pytest.param(
+            TICKS + ROW + '\n[[building]]\nimage = "tb"\nart = "TBART"\n',
+            "list: building row 1: expected the keys art, image and sequence, found art, image",
+            id="no sequence",
+        ),
+        pytest.param(
+            building(row='image = ""\nart = "TBART"\n'),
+            "list: building row 1: image: not a non-empty string",
+            id="empty image",
+        ),
+        pytest.param(
+            building(row='image = "tb"\nart = ["TBART"]\n'),
+            "list: building row 1: art: not a non-empty string",
+            id="art not text",
+        ),
+        pytest.param(
+            building()
+            + '\n[[building]]\nimage = "TB"\nart = "TBART"\n\n'
+            + SEQUENCE.format(name="make", key="Buildup"),
+            "list: building row 2: image TB repeats row 1",
+            id="image twice",
+        ),
+        pytest.param(
+            TICKS + ROW + '\n[[building]]\nimage = "tb"\nart = "TBART"\nsequence = []\n',
+            "list: building row 1: sequence: no rows",
+            id="no sequences",
+        ),
+        pytest.param(
+            TICKS + ROW + '\n[[building]]\nimage = "tb"\nart = "TBART"\nsequence = "make"\n',
+            "list: building row 1: sequence: not a list of tables",
+            id="sequences not tables",
+        ),
+        pytest.param(
+            building(sequences='[[building.sequence]]\nname = "make"\nkey = "Buildup"\n'),
+            "list: building row 1 sequence 1: expected the keys file, key and name, found key, name",
+            id="no file",
+        ),
+        pytest.param(
+            building(sequences='[[building.sequence]]\nname = "make"\nkey = 5\nfile = "tbmk.shp"\n'),
+            "list: building row 1 sequence 1: key: not a non-empty string",
+            id="key not text",
+        ),
+        pytest.param(
+            building(
+                sequences=SEQUENCE.format(name="make", key="Buildup")
+                + "\n"
+                + SEQUENCE.format(name="make", key="ActiveAnim")
+            ),
+            "list: building row 1 sequence 2: name make repeats sequence 1",
+            id="name twice",
+        ),
+    ],
+)
+def test_a_bad_building_row_is_refused(text: str, message: str) -> None:
+    """A building the list can't describe is refused before any of its art is read."""
+    assert load_error(text) == message
+
+
+def test_sequence_names_differing_in_case_are_two_sequences() -> None:
+    """The engine finds a building's sequences by their exact names, so only an exact repeat collides."""
+    sequences = (
+        SEQUENCE.format(name="make", key="Buildup") + "\n" + SEQUENCE.format(name="Make", key="ActiveAnim")
+    )
+    loaded = s.load_list(building(sequences=sequences))
+    assert [sequence.name for sequence in loaded.buildings[0].sequences] == ["make", "Make"]
 
 
 def test_listed_soldiers_get_their_art_sequences_and_speeds() -> None:
@@ -193,7 +341,7 @@ def test_art_that_doesnt_lead_to_a_sequence_section_is_refused(
     art_section: str, art_text: str, message: str
 ) -> None:
     """A soldier whose frames can't be found stops the import, instead of a soldier drawn with nothing."""
-    infantry = s.InfantryList(ticks={}, images=(("tgi", art_section),))
+    infantry = s.ArtList(ticks={}, images=(("tgi", art_section),), buildings=())
     with pytest.raises(s.SequenceImportError) as caught:
         s.import_sequences(art(art_text), infantry)
     assert str(caught.value) == message
@@ -210,33 +358,51 @@ def test_placeholders_name_every_sequence_with_no_frames() -> None:
 
 
 def write_inputs(tmp_path: pathlib.Path, art_text: str = ART) -> list[str]:
-    """Command-line options naming art rules and a list written under `tmp_path`, and an output there."""
+    """Options naming art rules, a list and the buildings' files written under `tmp_path`, and outputs."""
     art_file = tmp_path / "artmd.ini"
     art_file.write_text(art_text, encoding="utf-8")
     list_file = tmp_path / "list.toml"
     list_file.write_text(GOOD_LIST, encoding="utf-8")
-    return ["--art", str(art_file), "--list", str(list_file), "--output", str(output(tmp_path))]
+    files = tmp_path / "extract"
+    files.mkdir()
+    for name, frames in FRAME_COUNTS.items():
+        (files / name).write_bytes(shp.HEADER.pack(0, 60, 48, frames) + bytes(frames * shp.FRAME_HEADER_SIZE))
+    return [
+        "--art", str(art_file), "--list", str(list_file), "--files", str(files),
+        "--output", str(output(tmp_path)), "--buildings-output", str(buildings_output(tmp_path)),
+    ]  # fmt: skip
 
 
 def output(tmp_path: pathlib.Path) -> pathlib.Path:
-    """Where `write_inputs` sends the sequences, in a folder the importer has to make."""
+    """Where `write_inputs` sends the soldiers' sequences, in a folder the importer has to make."""
     return tmp_path / "out" / "infantry.yaml"
 
 
+def buildings_output(tmp_path: pathlib.Path) -> pathlib.Path:
+    """Where `write_inputs` sends the buildings' sequences."""
+    return tmp_path / "out" / "structures.yaml"
+
+
 def test_main_writes_the_sequences(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """The file the mod loads is the header and the imported sequences, and the summary counts them."""
+    """The files the mod loads are the header and the imported sequences, and the summary counts them."""
     assert s.main(write_inputs(tmp_path)) == 0
     assert output(tmp_path).read_text(encoding="utf-8") == s.HEADER + EXPECTED_RENDER
-    assert capsys.readouterr().out.splitlines() == ["2 images, 6 sequences", f"wrote {output(tmp_path)}"]
+    assert buildings_output(tmp_path).read_text(encoding="utf-8") == s.HEADER + EXPECTED_BUILDINGS
+    assert capsys.readouterr().out.splitlines() == [
+        "2 images, 6 sequences",
+        "1 buildings, 2 sequences",
+        f"wrote {output(tmp_path)} and {buildings_output(tmp_path)}",
+    ]
 
 
 def test_main_dry_run_writes_nothing(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """A dry run reports what it would write and leaves the mod's file alone."""
+    """A dry run reports what it would write and leaves the mod's files alone."""
     assert s.main([*write_inputs(tmp_path), "--dry-run"]) == 0
     assert not output(tmp_path).parent.exists()
     assert capsys.readouterr().out.splitlines() == [
         "2 images, 6 sequences",
-        f"would write {output(tmp_path)}",
+        "1 buildings, 2 sequences",
+        f"would write {output(tmp_path)} and {buildings_output(tmp_path)}",
     ]
 
 
@@ -247,3 +413,65 @@ def test_main_reports_missing_art_rules(tmp_path: pathlib.Path, capsys: pytest.C
     assert s.main(options) == 1
     assert not output(tmp_path).parent.exists()
     assert capsys.readouterr().err.startswith("sequences_from_art: ")
+
+
+def test_main_names_a_buildings_file_that_isnt_an_shp(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A bad file stops the whole import, the soldiers' file too, with a message naming the file."""
+    options = write_inputs(tmp_path)
+    (tmp_path / "extract" / "tb_a.shp").write_bytes(b"\x01\x00" + bytes(30))
+    assert s.main(options) == 1
+    assert not output(tmp_path).parent.exists()
+    assert capsys.readouterr().err == ("sequences_from_art: tb_a.shp: not an SHP in Tiberian Sun's format\n")
+
+
+def test_main_reports_a_missing_buildings_file(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The extract step takes the listed files out; one it didn't is an error, not a frameless building."""
+    options = write_inputs(tmp_path)
+    (tmp_path / "extract" / "tbmk.shp").unlink()
+    assert s.main(options) == 1
+    assert not output(tmp_path).parent.exists()
+    assert "tbmk.shp" in capsys.readouterr().err
+
+
+COMMITTED_SEQUENCES = s.REPO_ROOT / "mods" / "yr" / "sequences"
+
+
+def _filename(fields: list[content_spec.YamlNode]) -> str | None:
+    """The file a sequence's fields name, if they name one."""
+    return next((node.value for node in fields if node.key == "Filename"), None)
+
+
+def _committed_files() -> dict[str, dict[str, str | None]]:
+    """The file each committed sequence plays, by image and sequence: its own, else its image's default."""
+    images: dict[str, dict[str, str | None]] = {}
+    for path in sorted(COMMITTED_SEQUENCES.glob("*.yaml")):
+        for image in content_spec.parse_miniyaml(path.read_text(encoding="utf-8"), str(path)):
+            defaults = next((node for node in image.children if node.key == "Defaults"), None)
+            default_file = _filename(defaults.children) if defaults is not None else None
+            sequences = images.setdefault(image.key, {})
+            for node in image.children:
+                if node.key != "Defaults" and not node.key.startswith(("Inherits", "-")):
+                    sequences[node.key] = _filename(node.children) or default_file
+
+    return images
+
+
+def test_each_listed_building_sequence_plays_the_listed_file() -> None:
+    """The importer counts the listed file's frames; were the committed sequence to play another, its frame
+    numbers would fit the wrong file."""
+    committed = _committed_files()
+    for building in s.load_list(s.LIST.read_text(encoding="utf-8")).buildings:
+        for sequence in building.sequences:
+            played = committed.get(building.image, {}).get(sequence.name)
+            assert played == sequence.file, f"{building.image} {sequence.name} plays {played}"
+
+
+def test_each_listed_soldier_has_committed_sequences() -> None:
+    """The importer's frames complete the committed sequences; on their own they name no file."""
+    committed = _committed_files()
+    for image, _ in s.load_list(s.LIST.read_text(encoding="utf-8")).images:
+        assert committed.get(image), image
