@@ -162,15 +162,16 @@ only if it has an enabled `MindControllable`, is no building, stands on the grou
 belongs to a player the power's owner isn't allied with; and it takes on the tick after the
 blast, when the units the blast killed are gone.
 
-Taking a unit for good is a plain change of owner. A held unit taken this way loses its
-master as any unit that changes owner does (`MindControllable.cs:123`), which frees its
-controller's slot, and a controller taken this way frees its own units (D-058). Nothing can
-send the unit back: it has no master to free it, and a controller that takes it later
-records the owner the unit has then as its creator, since `LinkMaster` records the creator
-of a unit with no master (`MindControllable.cs:55`), so freeing it then returns it to the
-power's owner. The power grants each unit it takes a condition through the unit's
-`ExternalCondition`, for the original's mark over a unit held for good
-(`PermaControlledAnimationType`).
+Taking a unit for good is a plain change of owner. The effect unlinks a held unit from its
+master at once, as a change of owner would at the frame's end (`MindControllable.cs:123`),
+which frees its controller's slot, so that a controller that frees its units later in the
+tick passes over it; a controller taken this way frees its own units (D-058), but not one
+taken with it. Nothing can send the unit back: it has no master to free it, and a
+controller that takes it later records the owner the unit has then as its creator, since
+`LinkMaster` records the creator of a unit with no master (`MindControllable.cs:55`), so
+freeing it then returns it to the power's owner. The power grants each unit it takes a
+condition through the unit's `ExternalCondition`, for the original's mark over a unit held
+for good (`PermaControlledAnimationType`).
 
 The power is ours, `PsychicDominatorPower`, a support power whose activation starts a world
 effect that plays the two effects, detonates the blast at its fire tick and takes the
@@ -236,6 +237,7 @@ rectangle of cells and it acts at once (task 0740).
 | The dominator fires on a unit a beam holds | It isn't taken, and the hold goes on | its `MindControllable` pauses with the hold | `dominator-skips-frozen` |
 | The dominator takes a held unit | Its controller's slot frees, and nothing frees it back | `MindControllable.cs:123`, `:55` | `dominator-takes-held` |
 | A controller takes a unit the dominator took, then lets it go | It goes back to the dominator's owner | `MindControllable.cs:55` | `dominator-then-freed` |
+| The dominator takes a controller and the unit it holds | Both are the owner's for good, and the unit is free | D-058, D-059 | `dominator-takes-pair` |
 
 ## Alternatives
 

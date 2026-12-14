@@ -992,9 +992,11 @@ plays the first effect, blasts at its share of the effect's length, and on the n
 once the units the blast killed are gone, changes the owner of every enemy ground unit
 left within the range, if it has an enabled `MindControllable`, grants each such unit a
 condition for the mark of a unit held for good, and plays the second effect. A held unit
-taken so loses its master as any unit that changes owner does, which frees its
-controller's slot; a controller that takes it later records its new owner as its creator,
-since `LinkMaster` records the creator of a unit with no master.
+taken so loses its master at once, before its owner changes at the frame's end, which
+frees its controller's slot and keeps a controller that frees its units later in the
+tick, as one the power takes with it does, from sending it back; a controller that takes
+it later records its new owner as its creator, since `LinkMaster` records the creator of
+a unit with no master.
 Rejected: a stand-in controller of the power's, which would have to be unkillable and
 never removed, since a controller frees its units when it dies or goes; a new
 `MindControllable` method for a link without a master, which a plain change of owner

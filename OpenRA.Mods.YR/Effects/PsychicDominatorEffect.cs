@@ -1,0 +1,153 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System.Collections.Generic;
+using OpenRA.Effects;
+using OpenRA.Graphics;
+using OpenRA.Mods.Common;
+using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.RA2.Traits;
+using OpenRA.Mods.YR.Traits;
+using OpenRA.Traits;
+
+namespace OpenRA.Mods.YR.Effects
+{
+	/// <summary>
+	/// The psychic dominator at work (D-059). It plays the first effect at the target, blasts the target with the power's
+	/// weapon at the fire tick, and on the next tick, once the units the blast killed are gone, takes every unit it may and
+	/// starts the second effect. It removes itself once both effects have ended.
+	/// </summary>
+	public sealed class PsychicDominatorEffect : IEffect
+	{
+		// Animation.Tick advances a sequence by this many of its Tick units each world tick.
+		const int SequenceTimePerWorldTick = 40;
+
+		readonly Player owner;
+		readonly PsychicDominatorPowerInfo info;
+		readonly WPos target;
+		readonly Animation first;
+		readonly Animation second;
+		readonly int fireTick;
+
+		int ticks;
+		bool firstEnded;
+		bool secondStarted;
+		bool secondEnded;
+
+		public PsychicDominatorEffect(Player owner, PsychicDominatorPowerInfo info, World world, WPos target)
+		{
+			this.owner = owner;
+			this.info = info;
+			this.target = target;
+
+			first = new Animation(world, info.EffectImage);
+			first.PlayThen(info.FirstEffectSequence, () => firstEnded = true);
+			second = new Animation(world, info.EffectImage);
+
+			var sequence = first.GetSequence(info.FirstEffectSequence);
+			var length = (sequence.Length * sequence.Tick + SequenceTimePerWorldTick - 1) / SequenceTimePerWorldTick;
+			fireTick = PsychicDominatorPower.FireTick(length, info.FirePercentage);
+		}
+
+		/// <summary>
+		/// Ticks the effects that are playing, blasts at the fire tick, takes the units and starts the second effect on the
+		/// tick after it, and removes the effect at the frame's end once both effects have ended.
+		/// </summary>
+		public void Tick(World world)
+		{
+			if (!firstEnded)
+				first.Tick();
+
+			if (secondStarted && !secondEnded)
+				second.Tick();
+
+			if (ticks == fireTick)
+				Blast();
+			else if (ticks == fireTick + 1)
+			{
+				Take(world);
+				second.PlayThen(info.SecondEffectSequence, () => secondEnded = true);
+				secondStarted = true;
+			}
+
+			ticks++;
+
+			if (firstEnded && secondEnded)
+				world.AddFrameEndTask(w => w.Remove(this));
+		}
+
+		/// <summary>Detonates the power's weapon at the target, as the power's owner.</summary>
+		void Blast()
+		{
+			info.WeaponInfo.Impact(Target.FromPos(target), owner.PlayerActor);
+		}
+
+		/// <summary>
+		/// Gives every unit within the capture range of the target that <see cref="CanTake"/> allows to the power's owner, and
+		/// grants it the taken condition if the power names one.
+		/// </summary>
+		void Take(World world)
+		{
+			foreach (var actor in world.FindActorsInCircle(target, info.CaptureRange))
+			{
+				if (!CanTake(actor, owner))
+					continue;
+
+				// Unlinked at once, the unit is no longer its master's, so a master that frees its units later in the tick,
+				// as one the power takes too does when its owner changes, passes over it.
+				var mindControllable = actor.Trait<MindControllable>();
+				mindControllable.UnlinkMaster(actor, mindControllable.Master);
+				actor.ChangeOwner(owner);
+
+				if (string.IsNullOrEmpty(info.TakenCondition))
+					continue;
+
+				foreach (var external in actor.TraitsImplementing<ExternalCondition>())
+				{
+					if (external.Info.Condition == info.TakenCondition && external.CanGrantCondition(this))
+					{
+						external.GrantCondition(actor, this);
+						break;
+					}
+				}
+			}
+		}
+
+		/// <summary>
+		/// Whether the power may take <paramref name="actor"/> for <paramref name="owner"/>: it is alive, isn't a building,
+		/// stands on the ground or the water, belongs to a player <paramref name="owner"/> isn't allied with, and has a
+		/// MindControllable that is neither disabled nor paused.
+		/// </summary>
+		static bool CanTake(Actor actor, Player owner)
+		{
+			if (actor.IsDead || owner.RelationshipWith(actor.Owner) == PlayerRelationship.Ally)
+				return false;
+
+			if (actor.Info.HasTraitInfo<BuildingInfo>() || !actor.IsAtGroundLevel())
+				return false;
+
+			var mindControllable = actor.TraitOrDefault<MindControllable>();
+			return mindControllable != null && !mindControllable.IsTraitDisabled && !mindControllable.IsTraitPaused;
+		}
+
+		public IEnumerable<IRenderable> Render(WorldRenderer wr)
+		{
+			var palette = wr.Palette(info.EffectPalette);
+			if (!firstEnded)
+				foreach (var renderable in first.Render(target, palette))
+					yield return renderable;
+
+			if (secondStarted && !secondEnded)
+				foreach (var renderable in second.Render(target, palette))
+					yield return renderable;
+		}
+	}
+}
