@@ -1,4 +1,4 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 16
 VisualStudioVersion = 16.0.29613.14
@@ -10,6 +10,10 @@ EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "OpenRA.Mods.Cnc", "engine\OpenRA.Mods.Cnc\OpenRA.Mods.Cnc.csproj", "{95F49A14-DDCA-4A9D-901D-FCCA4B659069}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "OpenRA.Game", "engine\OpenRA.Game\OpenRA.Game.csproj", "{780F7FD2-B383-4305-B9E6-25F2D384E601}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenRA.Mods.YR", "OpenRA.Mods.YR\OpenRA.Mods.YR.csproj", "{D2129D5E-22B9-451E-A2B8-057BE6CC8316}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenRA.Mods.YR.Tests", "OpenRA.Mods.YR.Tests\OpenRA.Mods.YR.Tests.csproj", "{622E3C13-28EE-4475-AA0F-1F9DFBC36986}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -42,6 +46,18 @@ Global
 		{780F7FD2-B383-4305-B9E6-25F2D384E601}.Release|Any CPU.Build.0 = Release|Any CPU
 		{780F7FD2-B383-4305-B9E6-25F2D384E601}.Release-x86|Any CPU.ActiveCfg = Release-x86|Any CPU
 		{780F7FD2-B383-4305-B9E6-25F2D384E601}.Release-x86|Any CPU.Build.0 = Release-x86|Any CPU
+		{D2129D5E-22B9-451E-A2B8-057BE6CC8316}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D2129D5E-22B9-451E-A2B8-057BE6CC8316}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D2129D5E-22B9-451E-A2B8-057BE6CC8316}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D2129D5E-22B9-451E-A2B8-057BE6CC8316}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D2129D5E-22B9-451E-A2B8-057BE6CC8316}.Release-x86|Any CPU.ActiveCfg = Debug|Any CPU
+		{D2129D5E-22B9-451E-A2B8-057BE6CC8316}.Release-x86|Any CPU.Build.0 = Debug|Any CPU
+		{622E3C13-28EE-4475-AA0F-1F9DFBC36986}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{622E3C13-28EE-4475-AA0F-1F9DFBC36986}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{622E3C13-28EE-4475-AA0F-1F9DFBC36986}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{622E3C13-28EE-4475-AA0F-1F9DFBC36986}.Release|Any CPU.Build.0 = Release|Any CPU
+		{622E3C13-28EE-4475-AA0F-1F9DFBC36986}.Release-x86|Any CPU.ActiveCfg = Debug|Any CPU
+		{622E3C13-28EE-4475-AA0F-1F9DFBC36986}.Release-x86|Any CPU.Build.0 = Debug|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -1,0 +1,183 @@
+# Design: game-data importers (`make import`)
+
+## Purpose
+
+The remaster takes numbers (costs, HP, speeds, …) and text (names, briefings) from
+Wenbo's own files at import time, never from our memory or our source
+(CLAUDE.md hard rule 3). `make import` turns his INI rules and CSF string tables
+into git-ignored OpenRA data that the `yr` mod loads.
+
+## Pipeline
+
+```
+Content/yr/*.mix ──(engine utility --extract)──▶ generated/extract/{rulesmd,artmd,rules,art}.ini, ra2md.csf
+generated/extract/ra2md.csf ──csf_to_fluent.py──▶ mods/yr/fluent/imported/game.ftl
+generated/extract/rulesmd.ini ──rules_from_ini.py + ini_mapping.toml──▶ mods/yr/{rules,weapons}/imported/values.yaml
+```
+
+`tools/import/run_imports.py` (behind `make import`) runs the steps in order and
+prints each step's time. Every output path is git-ignored and blocked by the
+pre-commit hook.
+
+### Extraction goes through the engine
+
+The INI and CSF files live inside MIX archives whose headers are Blowfish-encrypted
+with an RSA-wrapped key. `extract_game_files.py` runs the engine's own utility
+(`OpenRA.Utility.dll yr --extract <names>`) with `generated/extract/` as the working
+directory, so the files are found exactly as the game finds them: through `yr`'s
+mounts and load order, so YR's `rulesmd.ini` is the one from `expandmd01.mix` if
+that archive overrides it. Rejected: a Python MIX reader, for the same reason as
+in `yr-mod.md` (it could disagree with the engine).
+
+## Strings: `csf.py` and `csf_to_fluent.py`
+
+**Which file.** Only `ra2md.csf`. Yuri's Revenge reads that one table, and it
+holds RA2's labels as well as YR's.
+
+**CSF format** (little-endian; checked against the real file's structure, not
+given to the model as bytes):
+
+| Part | Layout |
+|------|--------|
+| Header, 24 bytes | `" FSC"`, u32 version (3), u32 label count, u32 string count, u32 unused, u32 language |
+| Label | `" LBL"`, u32 number of strings, u32 name length, name (ASCII) |
+| String | `" RTS"` or `"WRTS"`, u32 length in UTF-16 code units, the UTF-16LE bytes with every byte inverted (`~b`) |
+| `WRTS` extra | u32 length, ASCII bytes (an audio file name); kept, not used |
+
+The parser is strict: an unknown chunk tag, a truncated field, label or string
+counts that disagree with the header, or bytes left over are errors that name
+the byte offset. A label can carry zero or several strings; the game shows the
+first, so the importer uses the first and counts the others in its summary.
+
+**Fluent keys.** `csf-` + the label lowercased, with every character outside
+`[a-z0-9_-]` replaced by `-` (`Name:E1` → `csf-name-e1`). CSF lookups ignore case,
+so lowercasing loses nothing. The prefix keeps the keys apart from the engine's
+and upstream's Fluent messages. Two labels that map to the same key are an error
+(the real table has none). Committed YAML, chrome and Lua refer to these keys only.
+
+**Fluent values.** Every value is written on one line, so Fluent's multi-line and
+indentation rules never apply. Characters Fluent would trim or treat as syntax
+are written as string-literal placeables:
+
+- line feed → `{"\u000A"}`; any other control character → `{"\uXXXX"}`;
+- `{` → `{"{"}`, `}` → `{"}"}`;
+- leading and trailing spaces → `{" "}` each (Fluent trims them);
+- an empty value → `{""}`.
+
+The engine's Fluent library (Linguini) must read back exactly the original
+string. `OpenRA.Mods.YR.Tests` checks that on a committed fixture made only of our
+own strings that cover every rule above.
+
+## Rules: `ini.py`, `rules_from_ini.py`
+
+### INI semantics (`ini.py`)
+
+The parser follows the INI reader in EA's GPL source release of Red Alert
+(`REDALERT/INI.CPP`, `READLINE.CPP`, `SEARCH.H` in
+electronicarts/CnC_Remastered_Collection), the code Tiberian Sun and Red Alert 2
+grew from:
+
+- Only LF ends a line; every CR is dropped. Each whole line is trimmed of ASCII
+  whitespace (C `isspace`) before anything else. At the end of the file
+  `Read_Line` clears its buffer, so a last line that no LF ends is never read
+  (`artmd.ini` ends that way).
+- Lines before the first header are ignored. A header line starts with `[` and
+  contains `]`; the name is the text between, trimmed; the rest is ignored. A `[`
+  line without `]` is an ordinary line, so the entries after it stay in the
+  current section.
+- `;` starts a comment anywhere on a line. A line without `=` is ignored, and so
+  is a line whose key or value is empty after trimming.
+- A section with no entries is not stored.
+- A key that appears twice in a section is added twice to an index that is then
+  sorted with `qsort` and searched with `bsearch`, so the original doesn't define
+  which one wins. Two equal values are harmless; two different values make the key
+  ambiguous, and reading it is an error naming both lines. (`rulesmd.ini` has no
+  such key.)
+- Bytes are decoded as Windows-1252, the files' code page.
+
+Three deliberate differences, because Red Alert 2's own files need them:
+
+- Lines aren't cut at the original's 128 characters. One setting in `rulesmd.ini`
+  is longer, so the later games' limit is evidently larger.
+- A repeated section is merged into the first. The original indexes both copies
+  the way it does repeated keys, so a key whose copies disagree is ambiguous here
+  too. (`artmd.ini` repeats one section, and its copies don't conflict.)
+- Names are looked up by their exact spelling first, then by the one stored name
+  that matches ignoring case. Red Alert's `Find_Section` and `Find_Entry` look up
+  a CRC of the exact bytes, but `rulesmd.ini` refers to some sections in another
+  letter case than their headers (seven weapons name their projectile that way,
+  and one general setting its warhead), and the game uses those references. Names
+  that differ only in case stay separate sections: `rulesmd.ini` has an infantry
+  type and a warhead spelled that way. Looking up a name that matches two stored
+  spellings only by case is an error.
+
+### What the importer may write
+
+OpenRA merges every rules file into one tree, so writing `Mobile: Speed:` for an
+actor that has no `Mobile` trait would quietly *add* that trait with defaults and
+break the actor. The importer therefore writes a field only where the mod's own
+rules, resolved by the engine, already have that trait or warhead:
+
+1. `./utility.sh yr --rules-json` (our command in `OpenRA.Mods.YR`) prints the
+   merged, inheritance-resolved rules and weapons as JSON, without the abstract
+   `^` templates. It runs once per import; the engine's own `--resolved-rules`
+   takes one actor per run, which would cost minutes.
+2. `rules_from_ini.py` matches INI sections to those actors and weapons by name,
+   ignoring case (upstream names them after the INI IDs), and writes only fields
+   of traits and warheads the index lists.
+3. It writes `mods/yr/rules/imported/values.yaml` and
+   `mods/yr/weapons/imported/values.yaml`, each loaded last in its list. Values the
+   importer can't convert stay as the hand-written rules have them, and the
+   summary counts them.
+
+The importer reads YR's `rulesmd.ini` only. It is a complete rule set that
+replaces RA2's `rules.ini` when the game runs in YR mode, and no M2 field comes
+from the art files. `rules.ini`, `art.ini` and `artmd.ini` are still extracted for
+the importers that need them later.
+
+### Mapping
+
+`tools/import/ini_mapping.toml` (committed) lists, per INI key, the OpenRA field
+it sets and the conversion to apply. It is TOML rather than the YAML the plan
+named, because Python's standard library reads TOML (`tomllib`) and has no YAML
+parser, and our tools stay dependency-free.
+
+- **Actors** (sections in `InfantryTypes`, `VehicleTypes`, `AircraftTypes`,
+  `BuildingTypes`): `Strength` → `Health.HP`, `Cost` → `Valued.Cost`, `Sight` →
+  `RevealsShroud.Range`, `Speed` → `Mobile.Speed` and `Aircraft.Speed`, `ROT` →
+  `Mobile.TurnSpeed` and `Turreted.TurnSpeed`, `Armor` → `Armor.Type`, `Power` →
+  `Power.Amount`. Aircraft turn rates stay hand-written: upstream tunes them by
+  hand because OpenRA's flight model turns differently.
+- A row may name the type lists it applies to (`lists`). `Aircraft.Speed` is
+  limited to `AircraftTypes`: jumpjet infantry and vehicles have an `Aircraft`
+  trait too, but their flight speed is a separate INI key and `Speed` is their
+  ground speed, so their flight speed stays hand-written until that key is mapped.
+- **Weapons** (sections with a `Warhead` key): `ROF` → `ReloadDelay`, `Range` →
+  `Range`, `Damage` → the `Damage` of the weapon's one damage warhead
+  (`SpreadDamage` or `TargetDamage`), and the INI warhead's `Verses` → that
+  warhead's `Versus`. A weapon with no damage warhead, or more than one, keeps its
+  hand-written values.
+- **Armor names**: the 11 `Verses` entries are, in order, none, flak, plate,
+  light, medium, heavy, wood, steel, concrete, special_1 and special_2. Upstream
+  calls them `None` … `Concrete`, `Drone` and `Rocket`; both the order and the two
+  special names were checked against upstream's weapons, and they agree on every
+  one. Upstream spells 14 actors' armor in lower case, which its versus tables
+  never match; the import writes the capitalized names.
+
+Prerequisites, tech levels and owners are relations between names, not numbers.
+They need the faction and prerequisite naming that M4 designs, so they come
+then.
+
+### Unit conversions
+
+| RA2 | OpenRA | Conversion | Basis |
+|-----|--------|------------|-------|
+| distance in cells (`Range`, `Sight`) | `WDist` | to leptons as the original does, × 4 | the original reads cells as 16.16 fixed point (the fraction's digits truncated to 1/65536) and rounds the product with 256 half up to whole leptons (EA's `CCINI.CPP` `Get_Lepton`, `FIXED.CPP`). A cell is 256 leptons there and 1024 units (`1c0`) in OpenRA |
+| facing rate (`ROT`) | `WAngle` per tick | × 4 | RA2 facings run 0–255, `WAngle` 0–1023; upstream uses the same factor for 21 of 25 ground units and 5 of 8 turrets |
+| time in frames (`ROF`) | ticks | × 1 | one RA2 frame is one OpenRA tick, as upstream balances it; game speed is the mod's `Timestep` |
+| `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream uses for 30 of 31 ground units and most aircraft. The original's movement formula couldn't be confirmed from a primary source; check it in M5's fidelity pass |
+| percentages (`Verses`) | integer percent | `N%` → N; a plain decimal is a fraction, × 100 and rounded half up to a whole percent | `FIXED.CPP` `Set_ASCII` |
+| `Strength`, `Cost`, `Damage`, `Power` | same | × 1 | same units; negative damage heals in both |
+
+Negative distances are special values in the original (four support weapons
+use `Range=-2`), so the importer leaves them alone.

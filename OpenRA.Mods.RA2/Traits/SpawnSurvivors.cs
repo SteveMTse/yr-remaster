@@ -66,8 +66,10 @@ namespace OpenRA.Mods.RA2.Traits
 					};
 
 					var unit = w.CreateActor(true, actorType.ToLowerInvariant(), td);
-					var mobile = unit.TraitOrDefault<Mobile>();
-					mobile?.Nudge(unit);
+
+					// Step off the shared spawn cell, as the engine's EjectOnDeath does for pilots.
+					if (unit.Info.HasTraitInfo<IMoveInfo>())
+						unit.QueueActivity(false, new Nudge(unit));
 				}
 			});
 		}

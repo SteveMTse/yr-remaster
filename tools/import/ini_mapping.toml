@@ -1,0 +1,85 @@
+# Which rulesmd.ini keys set which OpenRA fields; read by tools/import/rules_from_ini.py.
+# The reasons for each row and conversion are in docs/design/importers.md ("Mapping",
+# "Unit conversions"). Conversions are named in tools/import/conversions.py.
+#
+# [[actor]] rows apply to the sections named in the actor lists. A row sets `field` of
+# `trait` only when the actor's resolved rules already have exactly that trait key.
+# An optional `lists` limits a row to the types found first in those lists.
+# [[weapon]] rows set fields of the weapon itself, for sections that have a Warhead key.
+# [[damage_warhead]] rows set fields of the weapon's one damage warhead; the importer also
+# sets that warhead's Versus from the Verses of the INI warhead the weapon names.
+
+actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"]
+damage_warheads = ["SpreadDamage", "TargetDamage"]
+
+[[actor]]
+ini = "Strength"
+trait = "Health"
+field = "HP"
+conversion = "integer"
+
+[[actor]]
+ini = "Cost"
+trait = "Valued"
+field = "Cost"
+conversion = "integer"
+
+[[actor]]
+ini = "Sight"
+trait = "RevealsShroud"
+field = "Range"
+conversion = "cells"
+
+[[actor]]
+ini = "Speed"
+trait = "Mobile"
+field = "Speed"
+conversion = "speed"
+
+# Only real aircraft: jumpjet infantry and vehicles also have an Aircraft trait, but
+# their flight speed is a separate INI key, and Speed is their speed on the ground.
+[[actor]]
+ini = "Speed"
+trait = "Aircraft"
+field = "Speed"
+conversion = "speed"
+lists = ["AircraftTypes"]
+
+[[actor]]
+ini = "ROT"
+trait = "Mobile"
+field = "TurnSpeed"
+conversion = "facing_rate"
+
+[[actor]]
+ini = "ROT"
+trait = "Turreted"
+field = "TurnSpeed"
+conversion = "facing_rate"
+
+[[actor]]
+ini = "Armor"
+trait = "Armor"
+field = "Type"
+conversion = "armor"
+
+[[actor]]
+ini = "Power"
+trait = "Power"
+field = "Amount"
+conversion = "integer"
+
+[[weapon]]
+ini = "ROF"
+field = "ReloadDelay"
+conversion = "frames"
+
+[[weapon]]
+ini = "Range"
+field = "Range"
+conversion = "cells"
+
+[[damage_warhead]]
+ini = "Damage"
+field = "Damage"
+conversion = "integer"

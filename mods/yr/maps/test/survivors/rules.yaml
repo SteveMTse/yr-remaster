@@ -1,0 +1,21 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, survivors.lua
+	MissionData:
+		Briefing: Regression test for building survivors. Runs by itself and writes its results to lua.log.
+
+# The test's own buildings, so its counts don't depend on the values imported for gapowr:
+# exactly three e1 survivors, for one listed damage type.
+survivortest:
+	Inherits: gapowr
+	RenderSprites:
+		Image: gapowr
+	SpawnSurvivors:
+		Actors: e1, e1, e1
+		DeathTypes: ExplosionDeath
+
+# Its only survivor, a camera, can't move: survivors are nudged off their cell only when they can.
+immobiletest:
+	Inherits: survivortest
+	SpawnSurvivors:
+		Actors: camera

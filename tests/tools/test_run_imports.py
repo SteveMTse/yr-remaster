@@ -1,0 +1,113 @@
+"""Tests for tools/import/run_imports.py."""
+
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
+
+import output_paths
+import run_imports
+
+
+def _step(name: str, code: int, calls: list[tuple[str, list[str]]]) -> run_imports.Step:
+    def run(argv: list[str]) -> int:
+        calls.append((name, argv))
+        return code
+
+    return run_imports.Step(name, run)
+
+
+def test_steps_run_in_order_with_the_same_arguments(capsys: pytest.CaptureFixture[str]) -> None:
+    calls: list[tuple[str, list[str]]] = []
+    steps = [_step("a", 0, calls), _step("b", 0, calls)]
+
+    assert run_imports.run_steps(steps, ["--dry-run"]) == 0
+
+    assert calls == [("a", ["--dry-run"]), ("b", ["--dry-run"])]
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split(" ")[0] for line in lines] == ["[a]", "[b]", "all"]
+    assert lines[-1].startswith("all 2 imports done in ")
+
+
+def test_the_first_failure_stops_the_run(capsys: pytest.CaptureFixture[str]) -> None:
+    calls: list[tuple[str, list[str]]] = []
+    steps = [_step("a", 2, calls), _step("b", 0, calls)]
+
+    assert run_imports.run_steps(steps, []) == 2
+
+    assert [name for name, _ in calls] == ["a"]
+    assert "step 'a' failed with exit code 2" in capsys.readouterr().err
+
+
+def test_each_step_gets_its_own_argument_list() -> None:
+    seen: list[list[str]] = []
+
+    def mutate(argv: list[str]) -> int:
+        seen.append(argv)
+        argv.append("changed")
+        return 0
+
+    run_imports.run_steps([run_imports.Step("a", mutate), run_imports.Step("b", mutate)], ["x"])
+    assert seen == [["x", "changed"], ["x", "changed"]]
+    assert seen[0] is not seen[1]
+
+
+def test_placeholders_are_valid_and_never_overwrite(tmp_path: pathlib.Path) -> None:
+    written = run_imports.write_placeholders(tmp_path)
+
+    imported = tmp_path / "mods" / "yr"
+    ftl = imported / "fluent" / "imported" / "game.ftl"
+    assert written == [
+        ftl,
+        imported / "rules" / "imported" / "values.yaml",
+        imported / "weapons" / "imported" / "values.yaml",
+    ]
+    for path in written:
+        # Fluent and MiniYaml both read lines starting with "#" as comments.
+        assert all(line.startswith("#") for line in path.read_text(encoding="utf-8").splitlines())
+
+    ftl.write_text("real\n", encoding="utf-8")
+    assert run_imports.write_placeholders(tmp_path) == []
+    assert ftl.read_text(encoding="utf-8") == "real\n"
+
+
+def test_every_placeholder_is_somewhere_importers_may_write(tmp_path: pathlib.Path) -> None:
+    for path in run_imports.placeholder_outputs(tmp_path):
+        output_paths.check_output_path(path, tmp_path)
+
+
+def test_main_placeholders(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(run_imports, "REPO_ROOT", tmp_path)
+    assert run_imports.main(["--placeholders"]) == 0
+    assert capsys.readouterr().out.startswith("placeholder -> ")
+    assert run_imports.main(["--placeholders"]) == 0
+    assert capsys.readouterr().out == "placeholders: every output already exists\n"
+
+
+def test_main_runs_the_steps(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(run_imports, "REPO_ROOT", tmp_path)
+    calls: list[tuple[str, list[str]]] = []
+    monkeypatch.setattr(run_imports, "STEPS", (_step("a", 0, calls),))
+    ftl = tmp_path / "mods" / "yr" / "fluent" / "imported" / "game.ftl"
+
+    assert run_imports.main(["--dry-run"]) == 0
+    assert calls == [("a", ["--dry-run"])]
+    assert not ftl.exists()
+
+    assert run_imports.main([]) == 0
+    assert calls[-1] == ("a", [])
+    assert ftl.exists(), "a real run lets the mod load before its first step"
+
+
+def test_the_makefile_recognises_the_placeholder_header() -> None:
+    makefile = (pathlib.Path(__file__).resolve().parents[2] / "Makefile").read_text(encoding="utf-8")
+    marker = re.search(r"grep -q '\^([^']+)'", makefile)
+    assert marker is not None, "check-imports greps for the placeholder header"
+    assert run_imports.PLACEHOLDER_HEADER.startswith(marker.group(1))

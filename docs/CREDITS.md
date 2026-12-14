@@ -15,16 +15,19 @@ copy at import time and run time.
 |---------|-------------|---------|--------|
 | OpenRA | The engine: fetched by the Mod SDK at `ENGINE_VERSION`, built into `engine/` (not committed) | GPL-3.0 (`engine/COPYING`) | https://github.com/OpenRA/OpenRA |
 | OpenRA Red Alert 2 mod (OpenRA/ra2) | The base of this repository: `mods/ra2/`, `OpenRA.Mods.RA2/`, the Mod SDK scripts and packaging. Authors are listed in `mods/ra2/CREDITS` | GPL-3.0 (`LICENSE`) | https://github.com/OpenRA/ra2 |
+| OpenRA/ra2 pull request #814 (penev92) | The port of the mod to engine `release-20250330`, merged in M2 (D-015), including `mods/ra2-content/` | GPL-3.0 (same project) | https://github.com/OpenRA/ra2/pull/814 |
 
 ## Referenced (read, not copied yet)
 
-Planned for M2 (docs/PLAN.md). Add a row here, with the license checked, before
-porting anything.
+Studied in M2; the traits that could be ported are listed in
+`docs/design/reference-mods.md`. Before porting anything, move the project to
+"Used" and name the files and the commit copied from.
 
 | Project | Why | License | Source |
 |---------|-----|---------|--------|
-| cookgreen/Yuris-Revenge | YR content on an older OpenRA engine | _check in M2_ | https://github.com/cookgreen/Yuris-Revenge |
-| Romanov's Vengeance | RA2 plus YR units on OpenRA | _check in M2_ | _find in M2_ |
+| cookgreen/Yuris-Revenge | YR mechanics on engine `release-20200503`: slave miner, tank bunker, tractor beam, berserk, missile spawners | GPL-3.0 (`COPYING`, checked 2026-12-12) | https://github.com/cookgreen/Yuris-Revenge |
+| electronicarts/CnC_Remastered_Collection | The original Red Alert source: how its INI reader (`INI.CPP`, `READLINE.CPP`, `SEARCH.H`) and fixed-point numbers (`FIXED.CPP`, `CCINI.CPP`) work, which `tools/import/ini.py` and `conversions.py` reproduce. No code copied | GPL-3.0 with additional terms (`LICENSE.md`, checked 2026-12-12) | https://github.com/electronicarts/CnC_Remastered_Collection |
+| Romanov's Vengeance | RA2 and YR units on a fork of the engine: infection, temporal erase, missile spawners | GPL-3.0 (`LICENSE`, checked 2026-12-12) | https://github.com/MustaphaTR/Romanovs-Vengeance |
 
 ## Developer tools
 

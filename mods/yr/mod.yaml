@@ -1,0 +1,374 @@
+Metadata:
+	Title: mod-title
+	Version: {DEV_VERSION}
+	WindowTitle: mod-windowtitle
+
+ModCredits:
+	ModTabTitle: YR Remaster
+	ModCreditsFile: ra2|AUTHORS
+
+PackageFormats: Mix, AudioBag
+
+FileSystem: ContentInstallerFileSystem
+	SystemPackages:
+		^EngineDir
+		$yr: yr
+		# make import writes these from the game's own files (git-ignored). Mounted under its own
+		# name rather than as yr|..., so the engine treats game.ftl as an external file and its
+		# keys that nothing uses yet are not lint warnings (AllowUnusedFluentMessagesInExternalPackages).
+		yr|fluent/imported: imported
+		$ra2: ra2
+		$ts: ts
+		^EngineDir|mods/common: common
+		~^SupportDir|Content/yr: content
+	ContentInstallerMod: yr-content
+	ContentPackages:
+		ra2.mix
+		language.mix
+		audio.mix
+		cache.mix
+		cameo.mix
+		conquer.mix: conquer
+		generic.mix
+		isogen.mix
+		isosnow.mix
+		isotemp.mix
+		isourb.mix
+		load.mix
+		local.mix
+		neutral.mix
+		sidec01.mix
+		sidec02.mix
+		sno.mix
+		snow.mix
+		tem.mix
+		temperat.mix
+		urb.mix
+		urban.mix
+		audio.bag
+		~theme.mix
+		# Yuri's Revenge archives come after all of Red Alert 2's: the engine reads a file
+		# from the last mounted package that has it, so YR's versions win. The names inside
+		# ra2md.mix and langmd.mix are the ones `./utility.sh --list-package` reports.
+		ra2md.mix
+		langmd.mix
+		audiomd.mix
+		cachemd.mix
+		cameomd.mix
+		conqmd.mix
+		genermd.mix
+		isogenmd.mix
+		isosnomd.mix
+		isotemmd.mix
+		isourbmd.mix
+		loadmd.mix
+		localmd.mix
+		ntrlmd.mix
+		sidec02md.mix
+		snowmd.mix
+		des.mix
+		desert.mix
+		isodes.mix
+		isodesmd.mix
+		lun.mix
+		lunar.mix
+		isolun.mix
+		isolunmd.mix
+		ubn.mix
+		urbann.mix
+		isoubn.mix
+		isoubnmd.mix
+		~thememd.mix
+		expandmd01.mix
+		# Below are mod-provided (system) packages that need to be loaded after the content packages so they can override content assets.
+		ra2|bits
+		ra2|bits/cameos
+		ra2|bits/structures
+		ra2|bits/animations
+		ra2|bits/projectiles
+		ra2|uibits
+
+MapFolders:
+	ra2|maps: System
+	yr|maps/test: System
+	~^SupportDir|maps/yr/{DEV_VERSION}: User
+
+Rules:
+	ra2|rules/proxy-actors.yaml
+	ra2|rules/misc.yaml
+	ra2|rules/ai.yaml
+	ra2|rules/player.yaml
+	ra2|rules/world.yaml
+	ra2|rules/palettes.yaml
+	ra2|rules/defaults.yaml
+	ra2|rules/allied-infantry.yaml
+	ra2|rules/soviet-infantry.yaml
+	ra2|rules/civilians.yaml
+	ra2|rules/bridges.yaml
+	ra2|rules/animals.yaml
+	ra2|rules/allied-structures.yaml
+	ra2|rules/soviet-structures.yaml
+	ra2|rules/civilian-structures.yaml
+	ra2|rules/tech-structures.yaml
+	ra2|rules/allied-vehicles.yaml
+	ra2|rules/soviet-vehicles.yaml
+	ra2|rules/civilian-vehicles.yaml
+	ra2|rules/allied-naval.yaml
+	ra2|rules/soviet-naval.yaml
+	ra2|rules/aircraft.yaml
+	ra2|rules/civilian-props.yaml
+	ra2|rules/trees.yaml
+	ra2|rules/civilian-naval.yaml
+	# make import writes the game's own values here (git-ignored); loaded last to override.
+	yr|rules/imported/values.yaml
+
+Sequences:
+	ra2|sequences/aircraft.yaml
+	ra2|sequences/allied-infantry.yaml
+	ra2|sequences/allied-structures.yaml
+	ra2|sequences/animals.yaml
+	ra2|sequences/bridges.yaml
+	ra2|sequences/civilians.yaml
+	ra2|sequences/civilian-props.yaml
+	ra2|sequences/civilian-structures.yaml
+	ra2|sequences/defaults.yaml
+	ra2|sequences/misc.yaml
+	ra2|sequences/soviet-infantry.yaml
+	ra2|sequences/soviet-structures.yaml
+	ra2|sequences/tech-structures.yaml
+	ra2|sequences/trees.yaml
+	ra2|sequences/vehicles.yaml
+
+ModelSequences:
+	ra2|sequences/voxels.yaml
+
+Cursors:
+	ra2|cursors.yaml
+
+Chrome:
+	ra2|chrome.yaml
+
+Assemblies: OpenRA.Mods.Common.dll, OpenRA.Mods.Cnc.dll, OpenRA.Mods.RA2.dll, OpenRA.Mods.YR.dll
+
+ChromeLayout:
+	ts|chrome/assetbrowser.yaml
+	ra2|chrome/ingame-player.yaml
+	common|chrome/mainmenu.yaml
+	common|chrome/mainmenu-prompts.yaml
+	ra2|chrome/mainmenu-prerelease-notification.yaml
+	common|chrome/ingame-infoobjectives.yaml
+	common|chrome/ingame-infostats.yaml
+	common|chrome/musicplayer.yaml
+	common|chrome/tooltips.yaml
+	common|chrome/ingame.yaml
+	ra2|chrome/ingame-observer.yaml
+	common|chrome/ingame-chat.yaml
+	common|chrome/ingame-transients.yaml
+	common|chrome/ingame-fmvplayer.yaml
+	common|chrome/ingame-menu.yaml
+	common|chrome/ingame-info.yaml
+	common|chrome/ingame-info-lobby-options.yaml
+	common|chrome/ingame-infoscripterror.yaml
+	common|chrome/ingame-infobriefing.yaml
+	ra2|chrome/ingame-debug.yaml
+	common|chrome/ingame-perf.yaml
+	common|chrome/ingame-infochat.yaml
+	common|chrome/settings.yaml
+	common|chrome/settings-display.yaml
+	common|chrome/settings-audio.yaml
+	common|chrome/settings-input.yaml
+	common|chrome/settings-hotkeys.yaml
+	common|chrome/settings-advanced.yaml
+	common|chrome/credits.yaml
+	common|chrome/lobby.yaml
+	common|chrome/lobby-players.yaml
+	common|chrome/lobby-options.yaml
+	common|chrome/lobby-music.yaml
+	common|chrome/lobby-mappreview.yaml
+	common|chrome/lobby-servers.yaml
+	common|chrome/lobby-kickdialogs.yaml
+	common|chrome/multiplayer-browser.yaml
+	common|chrome/multiplayer-browserpanels.yaml
+	common|chrome/multiplayer-createserver.yaml
+	common|chrome/multiplayer-directconnect.yaml
+	common|chrome/map-chooser.yaml
+	common|chrome/connection.yaml
+	common|chrome/replaybrowser.yaml
+	common|chrome/missionbrowser.yaml
+	common|chrome/confirmation-dialogs.yaml
+	common|chrome/color-picker.yaml
+	common|chrome/dropdowns.yaml
+	common|chrome/editor.yaml
+	common|chrome/playerprofile.yaml
+	common|chrome/gamesave-browser.yaml
+	common|chrome/gamesave-loading.yaml
+	common|chrome/ingame-debuginfo.yaml
+	common|chrome/text-notifications.yaml
+
+Weapons:
+	ra2|weapons/bullets.yaml
+	ra2|weapons/defaults.yaml
+	ra2|weapons/explosions.yaml
+	ra2|weapons/flaks.yaml
+	ra2|weapons/melee.yaml
+	ra2|weapons/mgs.yaml
+	ra2|weapons/misc.yaml
+	ra2|weapons/missiles.yaml
+	ra2|weapons/zaps.yaml
+	yr|weapons/imported/values.yaml
+
+Voices:
+	ra2|audio/voices.yaml
+
+Notifications:
+	ra2|audio/notifications.yaml
+
+TileSets:
+	ra2|tilesets/temperat.yaml
+	ra2|tilesets/snow.yaml
+	ra2|tilesets/urban.yaml
+
+MapGrid:
+	Type: RectangularIsometric
+	TileSize: 60,30
+	EnableDepthBuffer: true
+	SubCellsOffsets: 0,0,0, -256,128,0, 0,-128,0, 256,128,0
+	DefaultSubCell: 2
+	MaximumTerrainHeight: 16
+
+Music:
+	ra2|audio/music.yaml
+
+FluentMessages:
+	common|fluent/common.ftl
+	common|fluent/chrome.ftl
+	common|fluent/hotkeys.ftl
+	common|fluent/rules.ftl
+	ra2|fluent/assetbrowser.ftl
+	ra2|fluent/chrome.ftl
+	ra2|fluent/hotkeys.ftl
+	yr|fluent/mod.ftl
+	imported|game.ftl
+	ra2|fluent/rules.ftl
+
+# The imported string table holds every string of the game; rules use only some of them.
+# The ra2 reference mod's own lint still checks its strings for unused keys.
+AllowUnusedFluentMessagesInExternalPackages: true
+
+Hotkeys:
+	common|hotkeys/game.yaml
+	common|hotkeys/observer.yaml
+	common|hotkeys/production-common.yaml
+	common|hotkeys/supportpowers.yaml
+	common|hotkeys/viewport.yaml
+	common|hotkeys/chat.yaml
+	common|hotkeys/editor.yaml
+	common|hotkeys/control-groups.yaml
+	ra2|hotkeys.yaml
+
+LoadScreen: LogoStripeLoadScreen
+	Image: ra2|uibits/loadscreen.png
+
+ServerTraits:
+	LobbyCommands
+	SkirmishLogic
+	PlayerPinger
+	MasterServerPinger
+	LobbySettingsNotification
+
+ChromeMetrics:
+	common|metrics.yaml
+	ra2|metrics.yaml
+
+Fonts:
+	Regular:
+		Font: common|FreeSans.ttf
+		Size: 14
+		Ascender: 11
+	Bold:
+		Font: common|FreeSansBold.ttf
+		Size: 14
+		Ascender: 11
+	Title:
+		Font: common|FreeSansBold.ttf
+		Size: 32
+		Ascender: 24
+	BigBold:
+		Font: common|FreeSansBold.ttf
+		Size: 24
+		Ascender: 18
+	MediumBold:
+		Font: common|FreeSansBold.ttf
+		Size: 18
+		Ascender: 14
+	Small:
+		Font: common|FreeSans.ttf
+		Size: 12
+		Ascender: 9
+	Tiny:
+		Font: common|FreeSans.ttf
+		Size: 10
+		Ascender: 8
+	TinyBold:
+		Font: common|FreeSansBold.ttf
+		Size: 10
+		Ascender: 8
+
+DefaultOrderGenerator: UnitOrderGenerator
+
+SupportsMapsFrom: ra2
+
+SoundFormats: Aud, Wav
+
+SpriteFormats: ShpTS, TmpTS, ShpTD, PngSheet
+
+VideoFormats: Vqa
+
+TerrainFormat: DefaultTerrain
+
+SpriteSequenceFormat: TilesetSpecificSpriteSequence
+	TilesetExtensions:
+		TEMPERATE: .tem
+		SNOW: .sno
+		URBAN: .urb
+	TilesetCodes:
+		GENERIC: g
+		SNOW: a
+		TEMPERATE: t
+		URBAN: u
+	TilesetSuffixes:
+		SNOW: a
+
+AssetBrowser:
+	SpriteExtensions: .shp, .tem, .urb, .sno
+	ModelExtensions: .vxl
+	AudioExtensions: .aud, .wav
+	VideoExtensions: .vqa
+
+GameSpeeds:
+	DefaultSpeed: default
+	Speeds:
+		slowest:
+			Name: options-game-speed.slowest
+			Timestep: 80
+			OrderLatency: 2
+		slower:
+			Name: options-game-speed.slower
+			Timestep: 50
+			OrderLatency: 3
+		default:
+			Name: options-game-speed.normal
+			Timestep: 40
+			OrderLatency: 3
+		fast:
+			Name: options-game-speed.fast
+			Timestep: 35
+			OrderLatency: 4
+		faster:
+			Name: options-game-speed.faster
+			Timestep: 30
+			OrderLatency: 4
+		fastest:
+			Name: options-game-speed.fastest
+			Timestep: 20
+			OrderLatency: 6

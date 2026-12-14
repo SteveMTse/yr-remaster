@@ -32,7 +32,7 @@
 #   make check-sdk-scripts
 #   make check-packaging-scripts
 
-.PHONY: check-sdk-scripts check-packaging-scripts check-variables engine all clean version check-scripts check test hooks
+.PHONY: check-sdk-scripts check-packaging-scripts check-variables engine all clean version check-scripts check test hooks build check-imports import
 .DEFAULT_GOAL := all
 
 PYTHON = $(shell command -v python3 2> /dev/null)
@@ -146,7 +146,10 @@ engine: check-variables check-sdk-scripts
 	@./fetch-engine.sh || (printf "Unable to continue without engine files\n"; exit 1)
 	@cd $(ENGINE_DIRECTORY) && make RUNTIME=$(RUNTIME) TARGETPLATFORM=$(TARGETPLATFORM) all
 
-all: engine
+all: build
+	@$(MAKE) --no-print-directory check-imports
+
+build: engine
 ifeq ($(RUNTIME), mono)
 	@command -v $(MSBUILD) >/dev/null || (echo "OpenRA requires the '$(MSBUILD)' tool provided by Mono >= 6.12."; exit 1)
 ifneq ("$(MOD_SOLUTION_FILES)","")
@@ -155,6 +158,28 @@ endif
 else
 	@find . -maxdepth 1 -name '*.sln' -exec $(DOTNET) build -c ${CONFIGURATION} -p:TargetPlatform=$(TARGETPLATFORM) \;
 endif
+
+# The yr mod loads files that make import writes from the game's own files.
+IMPORTED_FILES = mods/yr/fluent/imported/game.ftl mods/yr/rules/imported/values.yaml mods/yr/weapons/imported/values.yaml
+
+check-imports:
+	@for f in $(IMPORTED_FILES); do \
+		if [ ! -f "$$f" ]; then \
+			echo "Missing $$f."; \
+			echo "Run 'make import' (needs the game content installed by tools/import/install_content.py --mod yr)."; \
+			echo "On a machine without the game, '$(PYTHON) tools/import/run_imports.py --placeholders' and"; \
+			echo "ALLOW_IMPORT_PLACEHOLDERS=1 let the mod load without the game's values."; \
+			exit 1; \
+		fi; \
+		if [ "$(ALLOW_IMPORT_PLACEHOLDERS)" != "1" ] && head -n 1 "$$f" | grep -q '^# Placeholder written by tools/import/run_imports.py'; then \
+			echo "$$f is a placeholder, not the game's values (a failed or skipped import)."; \
+			echo "Run 'make import', or set ALLOW_IMPORT_PLACEHOLDERS=1 on a machine without the game."; \
+			exit 1; \
+		fi; \
+	done
+
+import: build
+	@$(PYTHON) tools/import/run_imports.py
 
 clean: engine
 ifneq ("$(MOD_SOLUTION_FILES)","")
@@ -190,6 +215,7 @@ else
 	@$(DOTNET) build -c Debug -nologo -warnaserror -p:TargetPlatform=$(TARGETPLATFORM)
 endif
 endif
+	@$(MAKE) --no-print-directory check-imports
 	@echo "Checking for explicit interface violations..."
 	@./utility.sh --check-explicit-interfaces
 	@echo "Checking for incorrect conditional trait interface overrides..."
@@ -198,6 +224,10 @@ endif
 test: all
 	@echo "Testing $(MOD_ID) mod MiniYAML..."
 	@./utility.sh --check-yaml
+	@echo "Testing the upstream ra2 reference mod MiniYAML..."
+	@Mod=ra2 ./utility.sh --check-yaml
+	@echo "Running the OpenRA.Mods.YR unit tests..."
+	@$(DOTNET) test OpenRA.Mods.YR.Tests --nologo --verbosity quiet
 
 # See docs/design/pre-commit-hook.md for why the hooks are copied launchers.
 hooks:

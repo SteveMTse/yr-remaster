@@ -1,0 +1,15 @@
+# Invented values, as rules_from_ini.render writes them after its header.
+
+TGUN:
+	ReloadDelay: 17
+	Warhead@1Dam: SpreadDamage
+		Damage: 27
+		Versus:
+			Heavy: 20
+			Flak: 85
+
+TINFANTRY:
+	Health:
+		HP: 123
+	Mobile:
+		Speed: 45

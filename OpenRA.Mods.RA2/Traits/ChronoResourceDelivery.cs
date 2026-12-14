@@ -17,7 +17,7 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.RA2.Traits
 {
 	[Desc("When returning to a refinery to deliver resources, this actor will teleport if possible.")]
-	public class ChronoResourceDeliveryInfo : TraitInfo, Requires<HarvesterInfo>
+	public sealed class ChronoResourceDeliveryInfo : TraitInfo, Requires<HarvesterInfo>, Requires<DockClientManagerInfo>
 	{
 		[Desc("The number of ticks between each check to see if we can teleport to the refinery.")]
 		public readonly int CheckTeleportDelay = 10;
@@ -46,19 +46,26 @@ namespace OpenRA.Mods.RA2.Traits
 		public override object Create(ActorInitializer init) { return new ChronoResourceDelivery(this); }
 	}
 
-	public class ChronoResourceDelivery : INotifyHarvesterAction, ITick
+	public sealed class ChronoResourceDelivery : INotifyCreated, INotifyHarvestAction, INotifyDockClientMoving, ITick
 	{
 		readonly ChronoResourceDeliveryInfo info;
 
+		IPositionable positionable;
+		DockClientManager dockClient;
 		CPos? destination;
-		Actor refinery;
+		Actor dockHostActor;
+		IDockHost dockHost;
 		int ticksTillCheck;
 
-		// TODO: Rewrite this entire thing, possible to be a subclass of harvester
-		// and make it work properly with activities
 		public ChronoResourceDelivery(ChronoResourceDeliveryInfo info)
 		{
 			this.info = info;
+		}
+
+		void INotifyCreated.Created(Actor self)
+		{
+			positionable = self.Trait<IPositionable>();
+			dockClient = self.Trait<DockClientManager>();
 		}
 
 		void ITick.Tick(Actor self)
@@ -76,30 +83,33 @@ namespace OpenRA.Mods.RA2.Traits
 				ticksTillCheck--;
 		}
 
-		void INotifyHarvesterAction.MovingToResources(Actor self, CPos targetCell)
+		void INotifyHarvestAction.Harvested(Actor self, string resourceType) { }
+
+		void INotifyHarvestAction.MovingToResources(Actor self, CPos targetCell)
 		{
 			Reset();
 		}
 
-		void INotifyHarvesterAction.MovingToRefinery(Actor self, Actor refineryActor)
+		void INotifyHarvestAction.MovementCancelled(Actor self)
 		{
-			var iao = refineryActor.Trait<IAcceptResources>();
-			var targetCell = self.World.Map.CellContaining(iao.DeliveryPosition);
+			Reset();
+		}
+
+		void INotifyDockClientMoving.MovingToDock(Actor self, Actor hostActor, IDockHost host)
+		{
+			var targetCell = self.World.Map.CellContaining(host.DockPosition);
 			if (destination != null && destination.Value != targetCell)
 				ticksTillCheck = 0;
 
-			refinery = refineryActor;
+			dockHostActor = hostActor;
+			dockHost = host;
 			destination = targetCell;
 		}
 
-		public void MovementCancelled(Actor self)
+		void INotifyDockClientMoving.MovementCancelled(Actor self)
 		{
 			Reset();
 		}
-
-		public void Harvested(Actor self, string resourceType) { }
-		public void Docked() { }
-		public void Undocked() { }
 
 		void TeleportIfPossible(Actor self)
 		{
@@ -110,26 +120,44 @@ namespace OpenRA.Mods.RA2.Traits
 				return;
 			}
 
-			// HACK: Cancelling the current activity will call Reset, so cache the destination here
-			var dest = destination.Value;
-			var pos = self.Trait<IPositionable>();
-			if (pos.CanEnterCell(dest))
+			// The refinery may have been destroyed, put up for sale or captured by an enemy since the
+			// trip began. Don't jump there. Start the delivery again instead: the harvester's own dock
+			// activity keeps waiting for a captured refinery, while a new one picks a refinery we can
+			// still use. forceEnter skips the load check, so a player's order to dock empty stands.
+			if (!dockHost.IsEnabledAndInWorld || !dockClient.CanDockAt(dockHostActor, dockHost, forceEnter: true, ignoreOccupancy: true))
 			{
 				self.CancelActivity();
-				self.QueueActivity(new ChronoResourceTeleport(dest, info));
-
-				// HACK: Manually queue a delivery and new find since we just cancelled all activities
-				self.QueueActivity(new DeliverResources(self, refinery));
-				self.QueueActivity(new FindAndDeliverResources(self, refinery));
+				self.QueueActivity(new FindAndDeliverResources(self));
 				Reset();
+
+				// The engine may pick a refinery being sold again; wait before checking it once more.
+				ticksTillCheck = info.CheckTeleportDelay;
+				return;
 			}
+
+			if (!positionable.CanEnterCell(destination.Value))
+				return;
+
+			// Cancelling the current activity calls Reset, so keep the target first.
+			var cell = destination.Value;
+			var hostActor = dockHostActor;
+			var host = dockHost;
+
+			self.CancelActivity();
+			self.QueueActivity(new ChronoResourceTeleport(cell, info));
+
+			// The cancel dropped the harvester's own activities: dock here, then go back to harvesting.
+			self.QueueActivity(new MoveToDock(self, hostActor, host));
+			self.QueueActivity(new FindAndDeliverResources(self));
+			Reset();
 		}
 
 		void Reset()
 		{
 			ticksTillCheck = 0;
 			destination = null;
-			refinery = null;
+			dockHostActor = null;
+			dockHost = null;
 		}
 	}
 }

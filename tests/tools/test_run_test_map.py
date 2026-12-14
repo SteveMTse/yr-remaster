@@ -1,0 +1,810 @@
+"""Tests for tools/testmaps/run_test_map.py.
+
+Task 0030 wrote the first of them from the runner's specification only; later tasks had the
+runner in view.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import os
+import pathlib
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from typing import BinaryIO
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "testmaps"))
+
+import run_test_map as rt
+
+# The shell, looked up once, so no test starts a process by a bare name.
+SH = shutil.which("sh") or "/bin/sh"
+
+MAP = "mymap"
+STAMP = "20240101-101112"
+
+
+def touch(path: pathlib.Path, when: float) -> None:
+    """Set a file's modification time to `when`."""
+    os.utime(path, (when, when))
+
+
+def write_log(path: pathlib.Path, text: str, mtime: float | None = None) -> pathlib.Path:
+    """Write `text` to `path`, creating its folder, and optionally pin its modification time."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    if mtime is not None:
+        touch(path, mtime)
+    return path
+
+
+def launcher_in(tmp_path: pathlib.Path) -> pathlib.Path:
+    """Create a file standing in for the game launcher and return its path."""
+    path = tmp_path / "openra"
+    path.write_text("#!/bin/sh\n", encoding="utf-8")
+    return path
+
+
+def fake_launcher(tmp_path: pathlib.Path, body: str) -> pathlib.Path:
+    """Write an executable shell script standing in for the game launcher."""
+    path = tmp_path / "fake-launcher"
+    path.write_text(f"#!/bin/sh\n{body}", encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+def result_of(
+    started: bool,
+    verdicts: tuple[rt.Verdict, ...],
+    done: bool,
+    lua_errors: tuple[str, ...] = (),
+) -> rt.RunResult:
+    """Build a RunResult with no Lua errors unless one is given."""
+    return rt.RunResult(started, verdicts, done, lua_errors)
+
+
+def passing_result(count: int = 2) -> rt.RunResult:
+    """A result of `count` passing cases that started and finished."""
+    return result_of(True, tuple(rt.Verdict(f"c{i}", True, "ok") for i in range(count)), True)
+
+
+def failing_result() -> rt.RunResult:
+    """A result of one case that started, finished and failed."""
+    return result_of(True, (rt.Verdict("move", False, "stuck at x=4"),), True)
+
+
+# --- run_prefix ---------------------------------------------------------------------
+
+
+def test_run_prefix_stamps_the_map_and_the_run() -> None:
+    assert rt.run_prefix(MAP, STAMP, 3) == f"{MAP}-{STAMP}-run3"
+
+
+# --- launch_args --------------------------------------------------------------------
+
+
+def test_launch_args_is_the_exact_command_line() -> None:
+    assert rt.launch_args(MAP) == [
+        "Game.Mod=yr",
+        f"Launch.Map={MAP}",
+        "Graphics.VSync=False",
+        "Graphics.Mode=Windowed",
+        "Game.ViewportEdgeScroll=False",
+    ]
+
+
+# --- parse_lua_log ------------------------------------------------------------------
+
+PASSING_LOG = (
+    "TEST mymap started\n"
+    "TEST mymap move: PASS (jumped 3 cells)\n"
+    "TEST mymap build: PASS (barracks built)\n"
+    "TEST mymap done\n"
+)
+
+
+def test_parse_lua_log_of_a_full_passing_run() -> None:
+    result = rt.parse_lua_log(PASSING_LOG, MAP)
+
+    assert result.started is True
+    assert result.done is True
+    assert result.verdicts == (
+        rt.Verdict("move", True, "jumped 3 cells"),
+        rt.Verdict("build", True, "barracks built"),
+    )
+    assert result.lua_errors == ()
+
+
+def test_parse_lua_log_of_a_failing_case() -> None:
+    text = "TEST mymap started\nTEST mymap move: FAIL (stuck at x=4)\nTEST mymap done\n"
+
+    result = rt.parse_lua_log(text, MAP)
+
+    assert result.verdicts == (rt.Verdict("move", False, "stuck at x=4"),)
+    assert result.passed is False
+
+
+def test_parse_lua_log_ignores_other_maps() -> None:
+    text = "TEST other started\nTEST mymap move: PASS (ok)\nTEST other build: FAIL (nope)\nTEST other done\n"
+
+    result = rt.parse_lua_log(text, MAP)
+
+    assert result.started is False
+    assert result.done is False
+    assert result.verdicts == (rt.Verdict("move", True, "ok"),)
+
+
+def test_parse_lua_log_keeps_parentheses_in_the_detail() -> None:
+    text = "TEST mymap started\nTEST mymap jump: PASS (jumped (11) cells)\nTEST mymap done\n"
+
+    result = rt.parse_lua_log(text, MAP)
+
+    assert result.verdicts == (rt.Verdict("jump", True, "jumped (11) cells"),)
+
+
+def test_parse_lua_log_keeps_the_first_verdict_of_a_case() -> None:
+    text = (
+        "TEST mymap started\nTEST mymap move: PASS (first)\nTEST mymap move: FAIL (second)\nTEST mymap done\n"
+    )
+
+    result = rt.parse_lua_log(text, MAP)
+
+    assert result.verdicts == (rt.Verdict("move", True, "first"),)
+
+
+def test_parse_lua_log_collects_a_lua_error_without_test_lines() -> None:
+    result = rt.parse_lua_log("Fatal Lua Error: boom\n", MAP)
+
+    assert result.started is False
+    assert result.done is False
+    assert result.verdicts == ()
+    assert result.lua_errors == ("Fatal Lua Error: boom",)
+
+
+def test_parse_lua_log_of_empty_text() -> None:
+    result = rt.parse_lua_log("", MAP)
+
+    assert result.started is False
+    assert result.done is False
+    assert result.verdicts == ()
+    assert result.lua_errors == ()
+
+
+# --- RunResult ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("result", "expected_passed", "expected_reason"),
+    [
+        (passing_result(2), True, "every case passed (2)"),
+        (result_of(False, (), False), False, "the script never started"),
+        # A Lua error wins over the failed cases.
+        (
+            result_of(True, (rt.Verdict("a", False, "x"),), True, ("Fatal Lua Error: boom",)),
+            False,
+            "Lua error: boom",
+        ),
+        # All cases passed, but the script still hit a Lua error.
+        (
+            result_of(
+                True,
+                (rt.Verdict("a", True, "ok"), rt.Verdict("b", True, "ok")),
+                True,
+                ("Fatal Lua Error: boom",),
+            ),
+            False,
+            "Lua error: boom",
+        ),
+        (
+            result_of(
+                True,
+                (rt.Verdict("a", True, "ok"), rt.Verdict("b", False, "bad"), rt.Verdict("c", True, "ok")),
+                True,
+            ),
+            False,
+            "1 of 3 cases failed: b",
+        ),
+        # Started but never done.
+        (
+            result_of(True, (rt.Verdict("a", True, "ok"),), False),
+            False,
+            "no verdict for every case (crash or timeout)",
+        ),
+        # Done with nothing to show for it; the last branch is the fallback text.
+        (result_of(True, (), True), False, "no verdict for every case (crash or timeout)"),
+    ],
+)
+def test_run_result_passed_and_reason(
+    result: rt.RunResult, expected_passed: bool, expected_reason: str
+) -> None:
+    assert result.passed is expected_passed
+    assert result.reason() == expected_reason
+
+
+# --- test_lines ---------------------------------------------------------------------
+
+
+def test_test_lines_keeps_order_and_drops_everything_else() -> None:
+    text = (
+        "some noise\n"
+        "TEST mymap started\n"
+        "TEST other started\n"
+        "TEST mymap move: PASS (ok)\n"
+        "Fatal Lua Error: boom\n"
+        "TEST mymap done\n"
+        "TEST other done\n"
+    )
+
+    assert rt.test_lines(text, MAP) == [
+        "TEST mymap started",
+        "TEST mymap move: PASS (ok)",
+        "Fatal Lua Error: boom",
+        "TEST mymap done",
+    ]
+
+
+# --- new_exception_logs -------------------------------------------------------------
+
+
+def test_new_exception_logs_filters_by_time_and_sorts(tmp_path: pathlib.Path) -> None:
+    since = 1000.0
+    before = write_log(tmp_path / "exception-a.log", "a\n", since - 5.0)
+    equal = write_log(tmp_path / "exception-b.log", "b\n", since)
+    after = write_log(tmp_path / "exception-c.log", "c\n", since + 5.0)
+    write_log(tmp_path / "notes.txt", "n\n", since + 5.0)
+
+    found = rt.new_exception_logs(tmp_path, since)
+
+    assert found == [equal, after]
+    assert before not in found
+
+
+# --- keep_logs ----------------------------------------------------------------------
+
+
+def test_keep_logs_copies_with_stamped_names(tmp_path: pathlib.Path) -> None:
+    lua_log = write_log(tmp_path / "logs" / "lua.log", "TEST mymap done\n")
+    first = write_log(tmp_path / "logs" / "exception-1.log", "one\n")
+    second = write_log(tmp_path / "logs" / "exception-2.log", "two\n")
+    keep_dir = tmp_path / "kept" / "deep"
+
+    kept = rt.keep_logs(lua_log, [first, second], keep_dir, map_name=MAP, stamp=STAMP, run=3)
+
+    assert keep_dir.is_dir()
+    assert kept == [
+        keep_dir / f"{MAP}-{STAMP}-run3.lua.log",
+        keep_dir / f"{MAP}-{STAMP}-run3-exception-1.log",
+        keep_dir / f"{MAP}-{STAMP}-run3-exception-2.log",
+    ]
+    assert kept[0].read_text(encoding="utf-8") == "TEST mymap done\n"
+    assert kept[1].read_text(encoding="utf-8") == "one\n"
+    assert kept[2].read_text(encoding="utf-8") == "two\n"
+
+
+def test_keep_logs_without_this_runs_lua_log(tmp_path: pathlib.Path) -> None:
+    """A run that wrote no lua.log keeps only the exception logs."""
+    first = write_log(tmp_path / "logs" / "exception-1.log", "one\n")
+    keep_dir = tmp_path / "kept"
+
+    kept = rt.keep_logs(None, [first], keep_dir, map_name=MAP, stamp=STAMP, run=3)
+
+    assert keep_dir.is_dir()
+    assert kept == [keep_dir / f"{MAP}-{STAMP}-run3-exception-1.log"]
+    assert kept[0].read_text(encoding="utf-8") == "one\n"
+
+
+def test_keep_logs_when_the_lua_log_does_not_exist(tmp_path: pathlib.Path) -> None:
+    first = write_log(tmp_path / "logs" / "exception-1.log", "one\n")
+    keep_dir = tmp_path / "kept"
+
+    missing = tmp_path / "logs" / "missing.lua.log"
+    kept = rt.keep_logs(missing, [first], keep_dir, map_name=MAP, stamp=STAMP, run=1)
+
+    assert keep_dir.is_dir()
+    assert kept == [keep_dir / f"{MAP}-{STAMP}-run1-exception-1.log"]
+    assert kept[0].read_text(encoding="utf-8") == "one\n"
+
+
+# --- wait_for_result ----------------------------------------------------------------
+
+
+class FakeProcess:
+    """A process whose `poll()` returns None until `exited` is set."""
+
+    def __init__(self, exited: bool = False) -> None:
+        self.exited = exited
+
+    def poll(self) -> int | None:
+        return 0 if self.exited else None
+
+
+class FakeClock:
+    """A wall clock whose `sleep()` advances it by the requested amount."""
+
+    def __init__(self, start: float = 100.0) -> None:
+        self.value = start
+        self.sleeps: list[float] = []
+
+    def now(self) -> float:
+        return self.value
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.value += seconds
+
+
+class DoneWhileWaitingClock(FakeClock):
+    """A clock whose third `sleep()` writes `text` to `path` with a fresh modification time."""
+
+    def __init__(self, path: pathlib.Path, text: str) -> None:
+        super().__init__()
+        self.path = path
+        self.text = text
+
+    def sleep(self, seconds: float) -> None:
+        """Advance the clock and write the log on the third call."""
+        super().sleep(seconds)
+        if len(self.sleeps) == 3:
+            write_log(self.path, self.text)
+
+
+def wait(
+    process: rt.Polled,
+    lua_log: pathlib.Path,
+    launched_at: float,
+    timeout: float,
+    clock: FakeClock,
+) -> rt.RunResult:
+    """Call `rt.wait_for_result` with the fake clock and the fake sleep."""
+    return rt.wait_for_result(
+        process,
+        lua_log,
+        MAP,
+        launched_at=launched_at,
+        timeout=timeout,
+        now=clock.now,
+        sleep=clock.sleep,
+    )
+
+
+def test_wait_for_result_returns_as_soon_as_the_run_is_done(tmp_path: pathlib.Path) -> None:
+    log = write_log(tmp_path / "lua.log", PASSING_LOG, 1005.0)
+    clock = FakeClock()
+
+    result = wait(FakeProcess(), log, 1000.0, 30.0, clock)
+
+    assert result.done is True
+    assert result.passed is True
+    assert clock.sleeps == []
+
+
+def test_wait_for_result_ignores_a_stale_log(tmp_path: pathlib.Path) -> None:
+    log = write_log(tmp_path / "lua.log", PASSING_LOG, 995.0)
+
+    result = wait(FakeProcess(exited=True), log, 1000.0, 30.0, FakeClock())
+
+    assert result.started is False
+    assert result.done is False
+    assert result.verdicts == ()
+
+
+def test_wait_for_result_returns_the_verdicts_when_the_process_exits(tmp_path: pathlib.Path) -> None:
+    log = write_log(
+        tmp_path / "lua.log",
+        "TEST mymap started\nTEST mymap move: PASS (ok)\n",
+        1005.0,
+    )
+
+    result = wait(FakeProcess(exited=True), log, 1000.0, 30.0, FakeClock())
+
+    assert result.started is True
+    assert result.done is False
+    assert result.verdicts == (rt.Verdict("move", True, "ok"),)
+
+
+def test_wait_for_result_times_out(tmp_path: pathlib.Path) -> None:
+    log = write_log(tmp_path / "lua.log", "TEST mymap started\n", 1005.0)
+    clock = FakeClock()
+    start = clock.now()
+
+    result = wait(FakeProcess(), log, start, 10.0, clock)
+
+    assert result.done is False
+    assert 10.0 < clock.value - start <= 10.0 + rt.POLL_SECONDS
+
+
+def test_wait_for_result_sees_a_done_line_written_while_waiting(tmp_path: pathlib.Path) -> None:
+    log = tmp_path / "lua.log"
+    clock = DoneWhileWaitingClock(log, PASSING_LOG)
+
+    result = wait(FakeProcess(), log, 1000.0, 30.0, clock)
+
+    assert result.done is True
+    assert result.passed is True
+    assert len(clock.sleeps) == 3
+
+
+def test_wait_for_result_reads_the_log_after_seeing_the_exit(tmp_path: pathlib.Path) -> None:
+    """Lines the game writes just before it exits still count."""
+    log = write_log(tmp_path / "lua.log", "TEST mymap started\n", 1005.0)
+
+    class LastWordsProcess:
+        """Writes the rest of the log, then reports its exit, all within one poll."""
+
+        def poll(self) -> int | None:
+            write_log(log, PASSING_LOG, 1006.0)
+            return 0
+
+    result = wait(LastWordsProcess(), log, 1000.0, 30.0, FakeClock())
+
+    assert result.done is True
+    assert result.passed is True
+
+
+def test_wait_for_result_returns_at_a_lua_error(tmp_path: pathlib.Path) -> None:
+    """A Lua error already failed the run, so polling on would only burn the timeout."""
+    log = write_log(tmp_path / "lua.log", "TEST mymap started\nFatal Lua Error: boom\n")
+    clock = FakeClock()
+
+    result = wait(FakeProcess(), log, 0.0, 600.0, clock)
+
+    assert result.lua_errors == ("Fatal Lua Error: boom",)
+    assert clock.sleeps == []
+
+
+# --- stop ---------------------------------------------------------------------------
+
+
+@pytest.mark.skipif(not hasattr(os, "setsid"), reason="needs process groups")
+def test_stop_terminates_the_process_group() -> None:
+    proc = subprocess.Popen([SH, "-c", "exec sleep 30"], start_new_session=True)
+    try:
+        rt.stop(proc)
+        assert proc.poll() is not None
+
+        rt.stop(proc)  # harmless once it already exited
+        assert proc.poll() is not None
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=10)
+
+
+@pytest.mark.skipif(not hasattr(os, "setsid"), reason="needs process groups")
+def test_stop_escalates_to_sigkill(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A game that ignores SIGTERM is killed once the grace period runs out."""
+    # The ignored TERM is inherited by `sleep`, so the group survives the first signal. The
+    # script says when the trap is set, so that SIGTERM can't arrive before it.
+    proc = subprocess.Popen(
+        [SH, "-c", "trap '' TERM; echo ready; exec sleep 30"], stdout=subprocess.PIPE, start_new_session=True
+    )
+    monkeypatch.setattr(rt, "STOP_GRACE_SECONDS", 0.5)
+    try:
+        assert proc.stdout is not None
+        assert proc.stdout.readline() == b"ready\n"
+
+        rt.stop(proc)
+
+        assert proc.returncode == -signal.SIGKILL
+    finally:
+        if proc.stdout is not None:
+            proc.stdout.close()
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=10)
+
+
+def record_group_signals(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Record the signals sent to process groups, which still go out.
+
+    A test can then tell a SIGTERM that worked from a SIGKILL after the grace period.
+    """
+    sent: list[int] = []
+    real_killpg = os.killpg
+
+    def recording_killpg(pgid: int, sig: int) -> None:
+        # Signal 0 only asks whether the group is alive.
+        if sig != 0:
+            sent.append(sig)
+        real_killpg(pgid, sig)
+
+    monkeypatch.setattr(os, "killpg", recording_killpg)
+    return sent
+
+
+@contextlib.contextmanager
+def game_left_by_its_launcher(*, ignores_sigterm: bool) -> Iterator[tuple[subprocess.Popen[bytes], int]]:
+    """A launcher that started a game in its process group and exited; yields it and the game's pid."""
+    # An ignored TERM is inherited by `sleep`. The game's output goes elsewhere, so the pipe closes
+    # when the launcher exits.
+    trap = "trap '' TERM; " if ignores_sigterm else ""
+    launcher = subprocess.Popen(
+        [SH, "-c", f"{trap}sleep 30 > /dev/null & echo $!"], stdout=subprocess.PIPE, start_new_session=True
+    )
+    game = 0
+    try:
+        assert launcher.stdout is not None
+        game = int(launcher.stdout.readline())
+        launcher.wait(timeout=10)
+        yield launcher, game
+    finally:
+        if launcher.stdout is not None:
+            launcher.stdout.close()
+        if game:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(game, signal.SIGKILL)
+
+
+def wait_until_gone(pid: int) -> None:
+    """Fail unless process `pid` is gone within five seconds."""
+    deadline = time.monotonic() + 5.0
+    while True:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        if time.monotonic() >= deadline:
+            pytest.fail(f"process {pid} survived its process group")
+        time.sleep(0.1)
+
+
+@pytest.mark.skipif(not hasattr(os, "setsid"), reason="needs process groups")
+def test_stop_kills_a_game_that_outlives_its_launcher(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The signal goes to the whole group, so a game started by the launcher dies too."""
+    sent = record_group_signals(monkeypatch)
+    monkeypatch.setattr(rt, "STOP_GRACE_SECONDS", 0.5)
+    with game_left_by_its_launcher(ignores_sigterm=False) as (launcher, game):
+        rt.stop(launcher)
+
+        assert sent == [signal.SIGTERM]
+        wait_until_gone(game)
+
+
+@pytest.mark.skipif(not hasattr(os, "setsid"), reason="needs process groups")
+def test_stop_kills_a_game_that_ignores_sigterm_after_its_launcher_exited(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A game that ignores SIGTERM is killed even when its launcher already exited."""
+    sent = record_group_signals(monkeypatch)
+    monkeypatch.setattr(rt, "STOP_GRACE_SECONDS", 0.5)
+    with game_left_by_its_launcher(ignores_sigterm=True) as (launcher, game):
+        rt.stop(launcher)
+
+        assert sent == [signal.SIGTERM, signal.SIGKILL]
+        wait_until_gone(game)
+
+
+# --- run_once -----------------------------------------------------------------------
+
+# It waits before writing: file timestamps on Linux come from a coarse clock, so a file written
+# right after the launch could look older than the launch.
+PASSING_LAUNCHER = """\
+sleep 0.2
+{
+    echo "TEST mymap started"
+    echo "TEST mymap move: PASS (ok)"
+    echo "TEST mymap done"
+} > "$FAKE_TESTMAP_LOGS/lua.log"
+echo "launched with $*"
+sleep 30
+"""
+
+CRASHING_LAUNCHER = """\
+echo "the game died"
+exit 3
+"""
+
+
+def run_with_fake_launcher(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    body: str,
+    *,
+    timeout: float = 30.0,
+) -> rt.RunResult:
+    """Point the runner at a fake launcher script and run `MAP` once."""
+    logs = tmp_path / "logs"
+    logs.mkdir(exist_ok=True)
+    monkeypatch.setenv("FAKE_TESTMAP_LOGS", str(logs))
+    monkeypatch.setattr(rt, "LAUNCHER", fake_launcher(tmp_path, body))
+    monkeypatch.setattr(rt, "POLL_SECONDS", 0.05)
+
+    return rt.run_once(MAP, 1, logs=logs, keep=tmp_path / "kept", timeout=timeout, stamp=STAMP)
+
+
+def test_run_once_keeps_the_logs_of_a_passing_run(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A passing run keeps its lua.log and the launcher's own output."""
+    result = run_with_fake_launcher(tmp_path, monkeypatch, PASSING_LAUNCHER)
+
+    prefix = rt.run_prefix(MAP, STAMP, 1)
+    keep_dir = tmp_path / "kept"
+    out_log = keep_dir / f"{prefix}.out.log"
+
+    assert result.passed is True
+    assert (keep_dir / f"{prefix}.lua.log").is_file()
+    assert out_log.is_file()
+    assert "launched with Game.Mod=yr Launch.Map=mymap" in out_log.read_text(encoding="utf-8")
+
+    out = capsys.readouterr().out
+    assert "run 1: PASS - every case passed (1)" in out
+    for line in ("TEST mymap started", "TEST mymap move: PASS (ok)", "TEST mymap done"):
+        assert line in out
+    assert out.count("kept ") == 2
+
+
+def test_run_once_keeps_no_log_from_an_earlier_run(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A crashing run keeps neither a lua.log nor an exception log that predates its launch."""
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    write_log(logs / "lua.log", PASSING_LOG, time.time() - 100.0)
+    write_log(logs / "exception-old.log", "old\n", time.time() - 100.0)
+
+    result = run_with_fake_launcher(tmp_path, monkeypatch, CRASHING_LAUNCHER)
+
+    prefix = rt.run_prefix(MAP, STAMP, 1)
+
+    assert result.passed is False
+    assert result.reason() == "the script never started"
+    out = capsys.readouterr().out
+    assert "run 1: the game exited by itself with code 3" in out
+    assert not (tmp_path / "kept" / f"{prefix}.lua.log").exists()
+    assert not list((tmp_path / "kept").glob(f"{prefix}-exception-*.log"))
+
+
+def test_run_once_stops_the_game_with_sigterm(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The launcher runs in its own process group, so stopping the run reaches it."""
+    launched: list[subprocess.Popen[bytes]] = []
+    real_launch = rt.launch
+
+    def keeping_launch(map_name: str, output: BinaryIO) -> subprocess.Popen[bytes]:
+        launched.append(real_launch(map_name, output))
+        return launched[-1]
+
+    monkeypatch.setattr(rt, "launch", keeping_launch)
+    run_with_fake_launcher(tmp_path, monkeypatch, PASSING_LAUNCHER)
+
+    assert [process.returncode for process in launched] == [-signal.SIGTERM]
+
+
+def test_run_once_does_not_blame_a_game_it_stopped(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A game the runner stopped at the timeout didn't exit by itself."""
+    result = run_with_fake_launcher(tmp_path, monkeypatch, "sleep 30\n", timeout=0.5)
+
+    assert result.reason() == "the script never started"
+    assert "exited by itself" not in capsys.readouterr().out
+
+
+# --- main ---------------------------------------------------------------------------
+
+
+def test_main_dry_run_launches_nothing(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(rt, "LAUNCHER", launcher_in(tmp_path))
+
+    def boom(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("a dry run must not launch the game")
+
+    monkeypatch.setattr(rt, "run_once", boom)
+    monkeypatch.setattr(rt, "game_is_running", boom)
+
+    code = rt.main([MAP, "--dry-run", "--logs", str(tmp_path / "logs"), "--keep", str(tmp_path / "kept")])
+
+    assert code == 0
+    assert MAP in capsys.readouterr().out
+
+
+def test_main_rejects_zero_runs(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rt, "LAUNCHER", launcher_in(tmp_path))
+
+    with pytest.raises(SystemExit) as raised:
+        rt.main([MAP, "--runs", "0"])
+
+    assert raised.value.code == 2
+
+
+def test_main_without_a_launcher(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(rt, "LAUNCHER", tmp_path / "no-such-launcher")
+    monkeypatch.setattr(rt, "game_is_running", lambda: False)
+
+    assert rt.main([MAP]) == 2
+    assert capsys.readouterr().err != ""
+
+
+def test_main_without_dotnet(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Without `dotnet` on PATH the run stops before launching anything."""
+    launched: list[str] = []
+
+    def fake_launch(map_name: str, _output: BinaryIO) -> subprocess.Popen[bytes]:
+        launched.append(map_name)
+        raise AssertionError("nothing may be launched without dotnet")
+
+    def boom(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("the game check must come after the dotnet check")
+
+    monkeypatch.setattr(rt, "LAUNCHER", launcher_in(tmp_path))
+    monkeypatch.setattr(rt, "dotnet_on_path", lambda: False)
+    monkeypatch.setattr(rt, "game_is_running", boom)
+    monkeypatch.setattr(rt, "launch", fake_launch)
+
+    assert rt.main([MAP]) == 2
+    assert capsys.readouterr().err != ""
+    assert launched == []
+
+
+def test_main_while_the_game_is_running(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(rt, "LAUNCHER", launcher_in(tmp_path))
+    monkeypatch.setattr(rt, "dotnet_on_path", lambda: True)
+    monkeypatch.setattr(rt, "game_is_running", lambda: True)
+
+    assert rt.main([MAP]) == 2
+    assert capsys.readouterr().err != ""
+
+
+@pytest.mark.parametrize(
+    ("results", "expected_code", "expected_line"),
+    [
+        ((passing_result(), passing_result()), 0, "2/2 runs passed"),
+        ((passing_result(), failing_result()), 1, "1/2 runs passed"),
+    ],
+)
+def test_main_counts_the_runs(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    *,
+    results: tuple[rt.RunResult, ...],
+    expected_code: int,
+    expected_line: str,
+) -> None:
+    calls: list[int] = []
+
+    def fake_run_once(_map_name: str, run: int, **_kwargs: object) -> rt.RunResult:
+        calls.append(run)
+        return results[run - 1]
+
+    monkeypatch.setattr(rt, "LAUNCHER", launcher_in(tmp_path))
+    monkeypatch.setattr(rt, "dotnet_on_path", lambda: True)
+    monkeypatch.setattr(rt, "game_is_running", lambda: False)
+    monkeypatch.setattr(rt, "run_once", fake_run_once)
+
+    code = rt.main([MAP, "--runs", "2"])
+
+    assert code == expected_code
+    assert calls == [1, 2]
+    assert expected_line in capsys.readouterr().out
