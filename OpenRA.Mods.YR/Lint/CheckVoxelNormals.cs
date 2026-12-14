@@ -50,8 +50,8 @@ namespace OpenRA.Mods.YR.Lint
 
 		/// <summary>
 		/// Reports each actor among <paramref name="actors"/> with a <c>RenderVoxels</c> whose image's voxels all have
-		/// normals of the other kind than the palette its <c>NormalsPalette</c> names, once for each, naming the actor,
-		/// those voxels, the palette and both kinds.
+		/// normals of a different kind from the palette its <c>NormalsPalette</c> names, once for each, naming the
+		/// actor, those voxels, the palette and both kinds.
 		/// <list type="bullet">
 		/// <item>The image is the <c>RenderVoxels</c>' <c>Image</c>, or the actor's name if it gives none, and its voxels
 		/// are those its sequences in <paramref name="modelSequences"/> draw: a sequence draws the voxel that the first

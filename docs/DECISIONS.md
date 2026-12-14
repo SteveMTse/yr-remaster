@@ -981,24 +981,23 @@ unit that changes hands goes free of a temporal beam (D-052). Whether the origin
 so is unverified; M5 compares.
 
 ## D-059 — The psychic dominator's control is a plain change of owner (2026-12-14, M4)
-Context: the psychic dominator blasts an area and takes every unit left in a smaller one
-for its owner for good, by `DominatorWarhead`, `DominatorDamage`, `DominatorCaptureRange`
-and `DominatorFireAtPercentage` (ModEnc's pages of those names). ModEnc says it takes no
-building, no unit in the air and no immune unit, but not whether it blasts before it
-takes or whether it takes allies' units. Upstream has no such power, and its
-`MindControllable` links a unit only to a controller.
+Context: the psychic dominator blasts an area and takes for good, for its owner, every
+unit left within a range of its target, by `DominatorWarhead`, `DominatorDamage`,
+`DominatorCaptureRange` and `DominatorFireAtPercentage` (ModEnc's pages of those names).
+ModEnc says it takes no building, no unit in the air and no immune unit, but not whether
+it blasts before it takes or whether it takes allies' units. Upstream has no such power,
+and its `MindControllable` links a unit only to a controller.
 Decision: `PsychicDominatorPower`, a support power of ours, starts a world effect that
-plays the first effect, blasts at its share of the effect's length, and on the next tick,
-once the units the blast killed are gone, changes the owner of every enemy ground unit
-left within the range, if it has an enabled `MindControllable`, takes for good every unit
-there that is the owner's only while one of the owner's controllers holds it, grants each
-unit taken a condition for the mark of a unit held for good, and plays the second effect.
-A held unit
-taken so loses its master at once, before its owner changes at the frame's end, which
-frees its controller's slot and keeps a controller that frees its units later in the
-tick, as one the power takes with it does, from sending it back; a controller that takes
-it later records its new owner as its creator, since `LinkMaster` records the creator of
-a unit with no master.
+plays the first effect and blasts at its share of the effect's length. On the next tick,
+once the units the blast killed are gone, it takes for good every ground unit left within
+the range that has an enabled `MindControllable`, except allies' units and the owner's
+own units that no controller holds. It grants each unit taken a condition for the mark of
+a unit held for good, and plays the second effect. A unit taken loses its master at
+once, before any change of owner at the frame's end. That frees its controller's slot,
+and it stops a controller that frees its units later in the tick, as one taken in the
+same blast does, from sending the unit back. A controller that takes the unit later
+records its new owner as its creator, since `LinkMaster` records the creator of a unit
+with no master.
 Rejected: a stand-in controller of the power's, which would have to be unkillable and
 never removed, since a controller frees its units when it dies or goes; a new
 `MindControllable` method for a link without a master, which a plain change of owner
@@ -1006,8 +1005,8 @@ makes unneeded; the engine's `GrantExternalConditionPower`, whose area is a rect
 cells and which acts at once.
 Consequences: nothing sends a unit the dominator took back to its old owner. The blast
 comes before the take, so a unit the blast kills isn't taken; allies' units are never
-taken, and the owner's own only while its controllers hold them; these choices are
-unverified, and M5 compares.
+taken, and the owner's own units are taken only while one of its controllers holds them;
+these choices are unverified, and M5 compares.
 
 ## D-060 — A controller needn't count its units by a condition (2026-12-14, M4)
 Context: upstream's `MindController` requires a `ControllingCondition`, which it grants
@@ -1029,20 +1028,21 @@ Consequences: our third change to upstream's mind control, after D-058's two, an
 upstream candidate: the field's requirement contradicts the trait's own handling of an
 empty condition.
 
-## D-061 — A lint reads each voxel's normals; upstream's wrong palettes mended (2026-12-14, M4)
+## D-061 — A lint checks voxels' normals palettes; upstream's mended (2026-12-14, M4)
 Context: the Mastermind drew black in the test maps' screenshots. A voxel stores each
-normal as an index into one game's table of normals, and an actor's `NormalsPalette`
-names the table its voxels are lit by; the Mastermind's rules, which began as a copy of
-upstream's Rhino tank's, named the other kind than its voxel's. No check could see it.
-Decision: `CheckVoxelNormals`, a lint of ours, reads the kind that each voxel's sections
-record and reports an actor whose palette is of the other kind than all of its image's
-voxels. The five upstream actors it reports get the right palette in our
-`rules/normals.yaml`, which keeps upstream's files as they are.
+normal as an index into one of two games' tables of normals, and records which one as
+its normals kind; an actor's `NormalsPalette` names the table its voxels are lit by. The
+Mastermind's rules, which began as a copy of upstream's Rhino tank's, named the wrong one
+for its voxel. No check could see it.
+Decision: `CheckVoxelNormals`, a lint of ours, reads each voxel's normals kind and
+reports an actor whose palette is of a different kind from all of its image's voxels.
+The five upstream actors it reports get the right palette in our `rules/normals.yaml`,
+which keeps upstream's files as they are.
 Rejected: reporting an image whose voxels mix both kinds, as a warning or an error: one
 palette lights all of an actor's voxels, so no rule can mend such an image, and a report
 that nothing can answer breaks our zero-warnings bar for good; the lint passes it over,
 and the fix, converting one kind's normals to the other's as the voxels load, is a
-follow-up. Checking only our own actors: upstream's draw wrongly in our game too.
+follow-up. Checking only our own actors: upstream's actors draw wrongly in our game too.
 Consequences: the lint needs the content, so CI, which has none, runs it on nothing. An
 upstream candidate, with the five palettes.
 
@@ -1050,12 +1050,11 @@ upstream candidate, with the five palettes.
 Context: upstream's `WithMindControllerPipsDecoration` draws one pip for each unit a
 controller can hold, as its `PipCount` gives, or else its `Capacity`, which a controller
 without a limit gives as 0 or below; for such a controller it drew none, whatever it
-held.
-The review of M4a found it.
+held. The review of M4a found it.
 Decision: where neither gives a count, the decoration draws a full pip for each unit the
 controller holds, so that the player sees how many it holds.
 Rejected: taking the decoration off such a controller, which would leave the player no
 count of what it holds; a fixed `PipCount`, which would make up a limit the controller
 doesn't have.
-Consequences: our fourth change to upstream's mind control, after D-060's, and an
-upstream candidate.
+Consequences: this is our fourth change to upstream's mind control, after D-060's, and
+an upstream candidate.
