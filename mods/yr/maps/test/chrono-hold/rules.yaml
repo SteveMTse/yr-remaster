@@ -14,3 +14,17 @@ gapowr:
 tany:
 	Demolition:
 		DetonationDelay: 125
+
+# A heavy tank whose Erasable leaves the frozen condition empty, so that a hold grants it none. An empty value can't
+# take away the condition a template names, so it trades the template's Erasable for one of its own. Its art is the
+# heavy tank's, as an actor's art goes by its own name unless its rules name another.
+htnk.conditionless:
+	Inherits: htnk
+	-Erasable:
+	Erasable@CONDITIONLESS:
+		FrozenCondition:
+		EraseDamageTypes: ErasedDeath
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk

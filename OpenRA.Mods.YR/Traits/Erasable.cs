@@ -89,8 +89,7 @@ namespace OpenRA.Mods.YR.Traits
 			// A unit that changes hands goes free, as a shot fired at it before the change no longer hits it: a firer that
 			// still aims at it starts again from nothing (D-052).
 			progress.LetGo();
-			if (frozenToken != Actor.InvalidConditionToken)
-				frozenToken = self.RevokeCondition(frozenToken);
+			Unfreeze(self);
 		}
 
 		void ITick.Tick(Actor self)
@@ -100,9 +99,16 @@ namespace OpenRA.Mods.YR.Traits
 
 			var erased = progress.Tick(self.World.WorldTick, CanHold);
 			if (!progress.IsHeld)
-				frozenToken = self.RevokeCondition(frozenToken);
+				Unfreeze(self);
 			else if (erased)
 				Erase(self, progress.LongestHolder.Actor);
+		}
+
+		// An empty FrozenCondition grants nothing, so there may be nothing to revoke.
+		void Unfreeze(Actor self)
+		{
+			if (frozenToken != Actor.InvalidConditionToken)
+				frozenToken = self.RevokeCondition(frozenToken);
 		}
 
 		void Erase(Actor self, Actor eraser)
