@@ -7,7 +7,7 @@
      tools/testmaps/run_test_map.py chrono
    which starts the game on this map and prints the "TEST chrono" lines of the lua log.
    Tester owns the legionnaires and Enemy the rest unless a case says otherwise; each case places its own actors in a
-   lane of its own:
+   lane of its own, but for two buildings the map places, as a building a script creates plays its build-up first:
      frozen                  a tank a legionnaire holds neither drives off nor fires when ordered, and a GI can't
                              take aim at it;
      strength-ratio          a tank of twice the strength is erased EraseTicks after one held beside it;
@@ -39,7 +39,11 @@
                              erased;
      held-mid-leap           a drone held in the middle of its leap at a tank lands without going in, and goes in
                              once let go;
-     held-bite-mid-leap      one held as it leaps at a soldier lands without biting him, and bites him once let go.
+     held-bite-mid-leap      one held as it leaps at a soldier lands without biting him, and bites him once let go;
+     held-desolator-harmless a held desolator, deployed, gives off no radiation until let go;
+     held-yard-stays         a held construction yard doesn't undeploy until let go;
+     held-not-sold           a held power plant can't be sold until let go;
+     held-not-crushed        a held soldier can't be crushed by a tank sent onto him until let go.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
 
@@ -52,6 +56,10 @@ Tester = Player.GetPlayer("Tester")
 Enemy = Player.GetPlayer("Enemy")
 Neutral = Player.GetPlayer("Neutral")
 
+-- held-yard-stays's construction yard and held-not-sold's power plant, which the map places on their lanes' target
+-- cells: a building a script creates plays its build-up, during which it can be neither undeployed nor sold.
+-- luacheck: read globals HeldYard HeldPlant
+
 -- Every case has a lane of its own: its legionnaire stands on the lane's cell and the rest a few cells east of it.
 -- The lanes stand eight rows or twenty columns apart, beyond any weapon's reach here, and every unit here holds its
 -- fire unless a case says otherwise. A cell is on this isometric map only where its x is well above its y and their
@@ -62,6 +70,7 @@ StrengthRatioLane = CPos.New(40, 6)
 EliteFasterLane = CPos.New(60, 6)
 ReleasedUnharmedLane = CPos.New(80, 6)
 BeamsAddUpLane = CPos.New(100, 6)
+HeldYardStaysLane = CPos.New(120, 6)
 ErasedCreditedLane = CPos.New(28, 14)
 DroneErasedWithHostLane = CPos.New(48, 14)
 NeverAircraftLane = CPos.New(68, 14)
@@ -74,11 +83,14 @@ DroneHeldLane = CPos.New(96, 22)
 ParachuteOutOfReachLane = CPos.New(44, 30)
 SubmergedOutOfReachLane = CPos.New(64, 30)
 RocketeerOutOfReachLane = CPos.New(84, 30)
+HeldNotCrushedLane = CPos.New(104, 30)
 HeldSubSurfacedLane = CPos.New(52, 38)
 IfvErasesLane = CPos.New(72, 38)
 RadiationHarmlessLane = CPos.New(92, 38)
 HeldMidLeapLane = CPos.New(60, 46)
 HeldBiteMidLeapLane = CPos.New(80, 46)
+HeldNotSoldLane = CPos.New(68, 54)
+HeldDesolatorHarmlessLane = CPos.New(72, 62)
 
 -- Where a lane's first target stands: four cells east of its legionnaire, well inside the beam's reach here.
 TargetOffset = CVec.New(4, 0)
@@ -846,8 +858,8 @@ RunRadiationHarmless = function(onDone)
 	local case = "radiation-harmless"
 	TestMap.Look(RadiationHarmlessLane)
 
-	-- Nine cells east of the legionnaire, five beyond the soldier it holds: the radiation reaches eight cells, so both
-	-- soldiers stand in it and the legionnaire out of it.
+	-- Nine cells east of the legionnaire, five beyond the soldier it holds: both soldiers stand in the radiation, and the
+	-- legionnaire out of it.
 	local desolatorOffset = CVec.New(9, 0)
 
 	local legionnaire = CreateLegionnaire(RadiationHarmlessLane)
@@ -860,7 +872,8 @@ RunRadiationHarmless = function(onDone)
 		legionnaire.Attack(held, true, true)
 
 		Trigger.AfterDelay(OrderDelay, function()
-			CreateHoldingFire("deso", Neutral, RadiationHarmlessLane + desolatorOffset)
+			local desolator = CreateHoldingFire("deso", Neutral, RadiationHarmlessLane + desolatorOffset)
+			desolator.GrantCondition("deployed")
 
 			Trigger.AfterDelay(HoldDelay, function()
 				if IsHurt(held) then
@@ -995,16 +1008,163 @@ RunHeldBiteMidLeap = function(onDone)
 	end)
 end
 
+-- A desolator held by a beam gives off no radiation, even deployed; once the beam has let go, it does, so the case
+-- can't pass merely because it never could. Once the beam holds it, the script grants it the condition its deploy
+-- grants, as if it had deployed before. A neutral soldier, whom nothing here aims at, stands two cells from it, well
+-- inside its radiation.
+RunHeldDesolatorHarmless = function(onDone)
+	local case = "held-desolator-harmless"
+	TestMap.Look(HeldDesolatorHarmlessLane)
+
+	local legionnaire = CreateLegionnaire(HeldDesolatorHarmlessLane)
+	local cell = HeldDesolatorHarmlessLane + TargetOffset
+	local desolator = CreateHoldingFire("deso", Enemy, cell)
+	local soldier = CreateHoldingFire("e2", Neutral, cell + CVec.New(0, -2))
+
+	Trigger.AfterDelay(SettleDelay, function()
+		legionnaire.Attack(desolator, true, true)
+
+		Trigger.AfterDelay(OrderDelay, function()
+			desolator.GrantCondition("deployed")
+
+			Trigger.AfterDelay(HoldDelay, function()
+				if IsHurt(soldier) then
+					TestMap.Report(case, false, "the held desolator's radiation hurt the soldier")
+					return
+				end
+
+				WhenReleased(legionnaire, function()
+					TestMap.WaitFor(case, function() return IsHurt(soldier) end, HoldDelay, function()
+						TestMap.Report(case, true, "the held desolator gave off no radiation, and did once let go")
+						onDone()
+					end, "the desolator gave off no radiation once the beam let go")
+				end)
+			end)
+		end)
+	end)
+end
+
+-- A construction yard held by a beam doesn't undeploy when told to, so it can't escape the beam as a vehicle; once the
+-- beam has let go, it does, so the case can't pass merely because it never could.
+RunHeldYardStays = function(onDone)
+	local case = "held-yard-stays"
+	TestMap.Look(HeldYardStaysLane)
+
+	local legionnaire = CreateLegionnaire(HeldYardStaysLane)
+	local yard = HeldYard
+
+	Trigger.AfterDelay(SettleDelay, function()
+		legionnaire.Attack(yard, true, true)
+
+		Trigger.AfterDelay(OrderDelay, function()
+			yard.Deploy()
+
+			Trigger.AfterDelay(HoldDelay, function()
+				if yard.IsDead then
+					TestMap.Report(case, false, "the held yard undeployed")
+					return
+				end
+
+				WhenReleased(legionnaire, function()
+					yard.Deploy()
+					TestMap.WaitFor(case, function() return yard.IsDead end, DateTime.Seconds(5), function()
+						TestMap.Report(case, true, "the held yard stayed, and undeployed once let go")
+						onDone()
+					end, "the yard never undeployed once the beam let go")
+				end)
+			end)
+		end)
+	end)
+end
+
+-- A building held by a beam can't be sold: a sale started while it is held leaves it standing; once the beam has let
+-- go, a sale does take it, so the case can't pass merely because it never could.
+RunHeldNotSold = function(onDone)
+	local case = "held-not-sold"
+	TestMap.Look(HeldNotSoldLane)
+
+	local legionnaire = CreateLegionnaire(HeldNotSoldLane)
+	local plant = HeldPlant
+
+	Trigger.AfterDelay(SettleDelay, function()
+		legionnaire.Attack(plant, true, true)
+
+		Trigger.AfterDelay(OrderDelay, function()
+			plant.Sell()
+
+			Trigger.AfterDelay(HoldDelay, function()
+				if plant.IsDead then
+					TestMap.Report(case, false, "the held power plant was sold")
+					return
+				end
+
+				WhenReleased(legionnaire, function()
+					plant.Sell()
+					TestMap.WaitFor(case, function() return plant.IsDead end, DateTime.Seconds(5), function()
+						TestMap.Report(case, true, "the held power plant stayed, and was sold once let go")
+						onDone()
+					end, "the power plant was never sold once the beam let go")
+				end)
+			end)
+		end)
+	end)
+end
+
+-- A soldier held by a beam can't be crushed: a tank sent onto his cell leaves him alive; once the beam has let go, the
+-- tank does crush him, so the case can't pass merely because it never could. The tank stands two cells from him, and a
+-- soldier here never steps out of a tank's way. A crush is told from any other death by its killer, the tank.
+RunHeldNotCrushed = function(onDone)
+	local case = "held-not-crushed"
+	TestMap.Look(HeldNotCrushedLane)
+
+	local legionnaire = CreateLegionnaire(HeldNotCrushedLane)
+	local cell = HeldNotCrushedLane + TargetOffset
+	local soldier = CreateHoldingFire("e1", Enemy, cell)
+	local tank = CreateHoldingFire("htnk", Tester, cell + CVec.New(0, -2))
+	local crushed = false
+	Trigger.OnKilled(soldier, function(_, killer) crushed = killer == tank end)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		legionnaire.Attack(soldier, true, true)
+
+		Trigger.AfterDelay(OrderDelay, function()
+			tank.Move(cell)
+
+			Trigger.AfterDelay(HoldDelay, function()
+				if soldier.IsDead then
+					TestMap.Report(case, false, crushed and "the tank crushed the held soldier" or "the held soldier died")
+					return
+				end
+
+				WhenReleased(legionnaire, function()
+					tank.Move(cell)
+					TestMap.WaitFor(case, function() return soldier.IsDead end, DateTime.Seconds(5), function()
+						if not crushed then
+							TestMap.Report(case, false, "the soldier died of something other than the tank")
+							return
+						end
+
+						TestMap.Report(case, true, "the tank left the held soldier alone, and crushed him once let go")
+						onDone()
+					end, "the tank never crushed the soldier once the beam let go")
+				end)
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("chrono", { "frozen", "strength-ratio", "elite-faster", "released-unharmed", "beams-add-up",
 		"erased-credited", "drone-erased-with-host", "never-aircraft", "splash-harmless", "building-erased",
 		"transport-frozen", "slowed-reload-erases", "killed-releases", "drone-held", "parachute-out-of-reach",
 		"submerged-out-of-reach", "rocketeer-out-of-reach", "held-sub-surfaced", "ifv-erases",
-		"radiation-harmless", "held-mid-leap", "held-bite-mid-leap" })
+		"radiation-harmless", "held-mid-leap", "held-bite-mid-leap", "held-desolator-harmless", "held-yard-stays",
+		"held-not-sold", "held-not-crushed" })
 
 	TestMap.RunInTurn({ RunFrozen, RunStrengthRatio, RunEliteFaster, RunReleasedUnharmed, RunBeamsAddUp,
 		RunErasedCredited, RunDroneErasedWithHost, RunNeverAircraft, RunSplashHarmless, RunBuildingErased,
 		RunTransportFrozen, RunSlowedReloadErases, RunKilledReleases, RunDroneHeld, RunParachuteOutOfReach,
 		RunSubmergedOutOfReach, RunRocketeerOutOfReach, RunHeldSubSurfaced, RunIfvErases,
-		RunRadiationHarmless, RunHeldMidLeap, RunHeldBiteMidLeap })
+		RunRadiationHarmless, RunHeldMidLeap, RunHeldBiteMidLeap, RunHeldDesolatorHarmless, RunHeldYardStays,
+		RunHeldNotSold, RunHeldNotCrushed })
 end

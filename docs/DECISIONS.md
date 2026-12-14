@@ -816,3 +816,19 @@ same way.
 Consequences: a drone held as it lands goes into its vehicle, or bites its soldier, as
 soon as the hold ends. The patch is an upstream candidate.
 
+## D-052 — A held unit can neither act nor escape, and its orders wait (2026-12-14, M3)
+Context: the original's held unit can neither move nor fire, and only other beams can hit
+it. Units have other ways to act, or to get away from the erase: a leap that lands, a
+deploy, a transform, a desolator's eruption, a sale, a crush by an enemy tank. The engine
+pauses or disables each trait on its own condition, so the rules have to stop them one by
+one.
+Decision: each such trait names the frozen condition in `rules/frozen.yaml`; the
+`CheckFrozenActors` lint finds one that doesn't, but for `Crushable`, whose rules type
+the engine keeps to itself, so the templates gate it. A held building can't be sold, so
+its owner can't escape the erase for a refund. A held unit's orders wait, as upstream's
+paused movement does, and go on once the hold ends.
+Rejected: cancelling a held unit's orders as the hold starts, which drops a player's
+queue for a hold that may last a moment; stopping a held building's production, power,
+support powers and repairs, which nothing we have read says the original does.
+Consequences: a held building goes on producing and powering its base. M5's faithfulness
+pass compares this, and the sale, with the original.

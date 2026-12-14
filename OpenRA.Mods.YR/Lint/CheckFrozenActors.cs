@@ -16,6 +16,7 @@ using OpenRA.GameRules;
 using OpenRA.Mods.Cnc.Traits;
 using OpenRA.Mods.Common.Lint;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.RA2.Traits;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Mods.YR.Warheads;
 using OpenRA.Primitives;
@@ -26,8 +27,8 @@ namespace OpenRA.Mods.YR.Lint
 {
 	/// <summary>
 	/// Checks that an actor a temporal beam can freeze does nothing while frozen: it stops moving, turning its
-	/// turrets, firing, leaping, going into a vehicle and cloaking, neither loads nor unloads, and is aimed at by
-	/// nothing but a temporal weapon.
+	/// turrets, firing, leaping, going into a vehicle, deploying, transforming, exploding by itself and cloaking,
+	/// neither loads nor unloads, can't be sold, and is aimed at by nothing but a temporal weapon.
 	/// Many of the traits concerned are an actor's own rather than a template's, so the rules must name the frozen
 	/// condition actor by actor, and this finds a trait that doesn't.
 	/// </summary>
@@ -82,7 +83,22 @@ namespace OpenRA.Mods.YR.Lint
 				foreach (var pausable in actor.TraitInfos<InfestOnAttackInfo>())
 					CheckPaused(emitError, actor, pausable, frozen);
 
+				foreach (var pausable in actor.TraitInfos<TransformsInfo>())
+					CheckPaused(emitError, actor, pausable, frozen);
+
+				foreach (var pausable in actor.TraitInfos<GrantConditionOnDeployInfo>())
+					CheckPaused(emitError, actor, pausable, frozen);
+
+				foreach (var pausable in actor.TraitInfos<GrantTimedConditionOnDeployInfo>())
+					CheckPaused(emitError, actor, pausable, frozen);
+
 				foreach (var conditional in actor.TraitInfos<CargoInfo>())
+					CheckDisabled(emitError, actor, conditional, frozen);
+
+				foreach (var conditional in actor.TraitInfos<PeriodicExplosionInfo>())
+					CheckDisabled(emitError, actor, conditional, frozen);
+
+				foreach (var conditional in actor.TraitInfos<SellableInfo>())
 					CheckDisabled(emitError, actor, conditional, frozen);
 
 				foreach (var targetable in actor.TraitInfos<TargetableInfo>())

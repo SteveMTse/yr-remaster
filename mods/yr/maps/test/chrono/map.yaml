@@ -41,6 +41,12 @@ Players:
 		Enemies: Tester
 
 Actors:
+	HeldYard: gacnst
+		Owner: Enemy
+		Location: 124,6
+	HeldPlant: gapowr
+		Owner: Enemy
+		Location: 72,54
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 

@@ -15,6 +15,7 @@ using NUnit.Framework;
 using OpenRA.GameRules;
 using OpenRA.Mods.Cnc.Traits;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.RA2.Traits;
 using OpenRA.Mods.YR.Lint;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Mods.YR.Warheads;
@@ -84,7 +85,12 @@ namespace OpenRA.Mods.YR.Tests
 				TraitYaml.Load<CloakInfo>(paused),
 				TraitYaml.Load<MobileInfo>(("Locomotor", "foot"), ("PauseOnCondition", "notmobile || frozen")),
 				TraitYaml.Load<InfestOnAttackInfo>(("ArmamentNames", "primary"), paused),
+				TraitYaml.Load<TransformsInfo>(("IntoActor", "building"), paused),
+				TraitYaml.Load<GrantConditionOnDeployInfo>(("DeployedCondition", "deployed"), paused),
+				TraitYaml.Load<GrantTimedConditionOnDeployInfo>(("DeployedCondition", "deployed"), paused),
 				TraitYaml.Load<CargoInfo>(disabled),
+				TraitYaml.Load<PeriodicExplosionInfo>(("Weapon", "blast"), ("RequiresCondition", "deployed && !frozen")),
+				TraitYaml.Load<SellableInfo>(disabled),
 				TraitYaml.Load<TargetableInfo>(("TargetTypes", "Ground"), disabled),
 			};
 
@@ -97,6 +103,9 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("Mobile")]
 		[TestCase("Cloak")]
 		[TestCase("InfestOnAttack")]
+		[TestCase("Transforms")]
+		[TestCase("GrantConditionOnDeploy")]
+		[TestCase("GrantTimedConditionOnDeploy")]
 		public void ATraitThatGoesOnIsReported(string name)
 		{
 			TraitInfo trait = name switch
@@ -106,6 +115,9 @@ namespace OpenRA.Mods.YR.Tests
 				"Mobile" => TraitYaml.Load<MobileInfo>(("Locomotor", "foot")),
 				"Cloak" => TraitYaml.Load<CloakInfo>(),
 				"InfestOnAttack" => TraitYaml.Load<InfestOnAttackInfo>(("ArmamentNames", "primary")),
+				"Transforms" => TraitYaml.Load<TransformsInfo>(("IntoActor", "building")),
+				"GrantConditionOnDeploy" => TraitYaml.Load<GrantConditionOnDeployInfo>(("DeployedCondition", "deployed")),
+				"GrantTimedConditionOnDeploy" => TraitYaml.Load<GrantTimedConditionOnDeployInfo>(("DeployedCondition", "deployed")),
 				_ => throw new ArgumentException($"No test builds a {name}.", nameof(name)),
 			};
 
@@ -131,16 +143,25 @@ namespace OpenRA.Mods.YR.Tests
 			});
 		}
 
-		[Test]
-		public void CargoThatStaysOpenIsReported()
+		[TestCase("Cargo")]
+		[TestCase("PeriodicExplosion")]
+		[TestCase("Sellable")]
+		public void ATraitThatStaysEnabledIsReported(string name)
 		{
-			var cargo = TraitYaml.Load<CargoInfo>();
-			var errors = Check(NoWeapons, Erasable(), cargo);
+			TraitInfo trait = name switch
+			{
+				"Cargo" => TraitYaml.Load<CargoInfo>(),
+				"PeriodicExplosion" => TraitYaml.Load<PeriodicExplosionInfo>(("Weapon", "blast")),
+				"Sellable" => TraitYaml.Load<SellableInfo>(),
+				_ => throw new ArgumentException($"No test builds a {name}.", nameof(name)),
+			};
+
+			var errors = Check(NoWeapons, Erasable(), trait);
 			Assert.Multiple(() =>
 			{
 				Assert.That(errors, Has.Count.EqualTo(1));
-				Assert.That(errors[0], Does.Contain("Cargo"));
-				Assert.That(errors[0], Does.Contain("empty"));
+				Assert.That(errors[0], Does.Contain(name));
+				Assert.That(errors[0], Does.Contain("RequiresCondition is empty"));
 			});
 		}
 

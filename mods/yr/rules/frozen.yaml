@@ -1,7 +1,8 @@
-# What a temporal beam's hold stops (D-048). A held unit neither moves, turns, fires, cloaks, loads nor unloads, and
-# nothing but the beam aims at it: every trait that would do one of these names the frozen condition, chronodisable,
-# in a template where it can and in a unit's own rules where it must. The CheckFrozenActors lint finds one that
-# doesn't. Upstream's ^ChronoDisable already stops a held unit's movement.
+# What a temporal beam's hold stops (D-052). A held unit neither moves, turns, fires, leaps, goes into a vehicle,
+# deploys, transforms, explodes by itself, cloaks, loads nor unloads; it can't be sold or crushed, and nothing but the
+# beam aims at it. Every trait that would do one of these names the frozen condition, chronodisable, in a template where
+# it can and in a unit's own rules where it must. The CheckFrozenActors lint finds one that doesn't, except a Crushable,
+# whose rules type the engine keeps to itself. Upstream's ^ChronoDisable already stops a held unit's movement.
 #
 # Like upstream's, the beam reaches only the ground and the water's surface, so a unit under its parachute and a
 # submerged submarine can't be held, and a rocketeer, which never lands, is not erasable at all.
@@ -9,6 +10,10 @@
 ^Animal:
 	AttackFrontal:
 		PauseOnCondition: chronodisable
+
+^BaseBuilding:
+	Sellable:
+		RequiresCondition: !build-incomplete && !chronodisable
 
 ^Building:
 	Targetable:
@@ -22,6 +27,8 @@
 	TakeCover:
 		PauseOnCondition: chronodisable
 	Targetable:
+		RequiresCondition: !chronodisable
+	Crushable:
 		RequiresCondition: !chronodisable
 
 ^MindControllable:
@@ -53,6 +60,8 @@
 ^Vehicle:
 	Targetable@REPAIR:
 		RequiresCondition: damaged && !chronodisable
+	Crushable:
+		RequiresCondition: !chronodisable
 
 ^WithSwimSuit:
 	Targetable@WaterBorne:
@@ -60,6 +69,10 @@
 
 aegis:
 	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+amcv:
+	Transforms:
 		PauseOnCondition: chronodisable
 
 apoc:
@@ -121,6 +134,10 @@ deso:
 		PauseOnCondition: chronodisable
 	Targetable@RadiationImmunity:
 		RequiresCondition: !chronodisable
+	PeriodicExplosion:
+		RequiresCondition: deployed && !chronodisable
+	GrantConditionOnDeploy:
+		PauseOnCondition: chronodisable
 
 dest:
 	AttackFrontal@Spawner:
@@ -159,6 +176,8 @@ e1:
 		PauseOnCondition: chronodisable
 	Turreted:
 		PauseOnCondition: chronodisable
+	GrantConditionOnDeploy:
+		PauseOnCondition: chronodisable
 
 e2:
 	AttackFrontal:
@@ -176,10 +195,18 @@ fv:
 	Turreted:
 		PauseOnCondition: chronodisable
 
+gacnst:
+	Transforms:
+		PauseOnCondition: chronodisable
+
 gapill:
 	AttackTurreted:
 		PauseOnCondition: chronodisable
 	Turreted:
+		PauseOnCondition: chronodisable
+
+ggi:
+	GrantConditionOnDeploy:
 		PauseOnCondition: chronodisable
 
 ghost:
@@ -252,6 +279,10 @@ nabnkr:
 	Cargo:
 		RequiresCondition: !chronodisable
 
+nacnst:
+	Transforms:
+		PauseOnCondition: chronodisable
+
 naflak:
 	AttackTurreted:
 		PauseOnCondition: lowpower || chronodisable
@@ -291,6 +322,10 @@ shad:
 
 shk:
 	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+smcv:
+	Transforms:
 		PauseOnCondition: chronodisable
 
 snipe:
@@ -345,4 +380,8 @@ v3:
 
 yuri:
 	AttackFrontal:
+		PauseOnCondition: chronodisable
+	PeriodicExplosion:
+		RequiresCondition: deployed && !chronodisable
+	GrantTimedConditionOnDeploy:
 		PauseOnCondition: chronodisable
