@@ -34,13 +34,18 @@ The drone attacks with the engine's `AttackLeap` (Mods.Cnc): `LeapAttack` brings
 its armament's range, then `Leap` flies it onto its target, following the target's centre
 while the target lives, lands it on the cell the target stood on when the leap began, and
 ends in the drone's attack (`DoAttack`). Upstream ra2's dog and drone use it already. A
-leap needs `EdibleByLeap` on the target, which keeps its leaper for as long as the leaper
-lives and refuses any other: upstream gives it to infantry, and our `^Vehicle` adds it.
+leap needs `EdibleByLeap` on the target, which keeps its leaper and refuses any other:
+upstream gives it to infantry, and our `^Vehicle` adds it. Engine patch 0009 ends that
+claim with the leap, so that a drone called away mid-leap leaves its vehicle open to
+others (D-050), and `Infest` claims the vehicle again until the drone is inside. Engine
+patch 0010 lets a leaper attack a target it stands on, which a drone held as it landed
+does once let go (D-051).
 
 The drone has two armaments, which the leap's attack picks between by target:
 
-- **against infantry**, an instant hit whose `HealthPercentageDamage` of 100 kills the
-  soldier, as the original's hard-coded rule does;
+- **against infantry**, an instant hit whose `HealthPercentageDamage` of 1000, ten times
+  the soldier's health, kills him through any armour a rank or a crate gives him, as the
+  original's hard-coded rule does;
 - **against a vehicle**, the infest weapon. It has no projectile, so the armament fires
   nothing itself, but still notifies `Attacking` (M3b's launchers use the same property,
   D-044). `InfestOnAttack`, a trait of ours on the drone, listens to that armament's
@@ -94,7 +99,7 @@ transports already.
 |---|---|---|
 | Killed by the drone's damage | Released on the next tick, once the vehicle has left the world and its husk, if any, is placed, on the vehicle's cell or, if a husk or another unit holds it, the nearest free cell next to it; killed by the same attacker if there is none | The original lets it out unharmed to go on |
 | Killed by anything else | Killed by that attacker; out of the world, it leaves no explosion or wreck | The original kills it with the host; the engine kills carried passengers the same way |
-| Healed by another actor: a depot's repair or a repair IFV | Killed by the healer | The depot's repair is damage below zero from the depot (`Resupply`, line 317); a vehicle's own healing, such as veterancy's, comes from itself and keeps the drone |
+| Healed by another actor: a depot's repair or a repair IFV | Killed by the healer | The depot's repair is damage below zero from the depot (`Resupply`, line 316); a vehicle's own healing, such as veterancy's, comes from itself and keeps the drone |
 | It or the drone changes hands, and the two are no longer enemies | Released, once the vehicle is in the world, on the nearest free cell next to it; killed by the vehicle if there is none | Its weapon may hit only enemies; the original doesn't say. `Infestable` checks on each tick rather than when either changes hands: a vehicle in a transport changes hands with it, and has no cell to let the drone out next to until it is unloaded |
 | Disposed of without dying, as an MCV that deploys is | Disposed of | Nothing is left for it to come out of; whether the original lets a drone out of an MCV that deploys is unchecked |
 | Enters a transport | Stays inside; no damage until the vehicle is unloaded, and the countdown to the next hit resumes where it stopped | The engine still ticks the traits of an actor that is out of the world, so `Infestable` checks that the vehicle is in the world |
@@ -178,14 +183,17 @@ The units react to it:
   drone whose trait is paused, for one held in the tick between its landing and its entry;
 - deploys, transforms and a deployed desolator's eruption pause or are disabled, so a held
   unit can't change its form or harm anything, nor a held construction yard leave as a
-  vehicle; Yuri's psychic wave is disabled the same way;
+  vehicle; Yuri's psychic wave is disabled the same way. A deploy queued before the hold
+  waits for its end, as engine patch 0013 has a paused deploy wait (D-055);
 - a held building can't be sold, since selling it would take it out of the beam's reach and
   refund its owner, and a held unit can't be crushed: a crush is a kill, which damage
   modifiers don't stop. Nor can it be chronoshifted, nor teleport with a chrono of its own,
   either of which would take it out of the beam's reach;
-- a held chrono miner neither jumps home, as `ChronoResourceDelivery` waits while the
-  miner can't move, nor harvests, as engine patch 0011 has `HarvestResource` wait while
-  `Mobile` is paused (D-053);
+- a held chrono miner neither jumps home nor harvests. `ChronoResourceDelivery` waits
+  while the miner can't move, and a jump it decided in the tick that a hold began, which
+  comes up only once the hold is on, is dropped then, for the delivery to decide again
+  once the miner can move; engine patch 0011 has `HarvestResource` wait while `Mobile` is
+  paused (D-053);
 - every `Targetable` but one requires its absence. The one, `Targetable@erasable`, has the
   target type only the temporal weapon lists, so only other legionnaires keep firing at it;
 - `DamageMultiplier@frozen`, with a modifier of 0, keeps off radiation, the one harm but a
@@ -202,8 +210,10 @@ A held unit's orders wait and go on once the hold ends, as a move does on upstre
 `Mobile`: a drone held as it lands goes in, or bites, once it is let go (D-051), and a
 leaper ordered at a target while held leaps at it once let go, as engine patch 0012 keeps
 a paused leap's target (D-054). A deploy ordered while the unit is held is dropped, as the
-engine's deploy refuses orders while it is paused. A held building's production, power,
-support powers and repairs go on (D-052).
+engine's deploy refuses orders while it is paused, but Yuri's, from upstream's ra2 code,
+takes the order as other orders are taken, and he deploys once let go; his wave stays off
+while he is held all the same. A held building's production, power, support powers and
+repairs go on (D-052).
 
 The engine pauses or disables each of these traits on its own condition, so the rules name
 the frozen condition trait by trait, in `rules/frozen.yaml`: in a template where every
@@ -324,6 +334,8 @@ What a hold stops besides moving and firing:
     nor deploy when ordered to.
 39. A drone held as it is ordered at a soldier leaves him alone, and bites him once the
     hold ends.
+41. A held terrorist's deploy, queued before the hold, waits for the hold to end, and he
+    goes off then.
 
 What the drone can't reach:
 
@@ -371,11 +383,16 @@ turned off.
   returns, the erase tick for given strengths and rates, the order of beams); the infest
   and erase traits' rules checks (`RulesetLoaded`); `ConditionImplication`; the importer
   rows in pytest.
-- **Test maps**: `drone` for cases 1-15, 30, 39 and 40, `chrono` for cases 16-29 and 31-35,
-  and the chrono miner's, the Chronosphere's and the Guardian GI's maps for cases 36-38,
-  each case placing its own actors, as M3b's maps do. Each case is checked against a break.
-  No case tries a held unit's teleport, since a script can't order one; the lint rule
-  checks its pause.
+- **Test maps**: `drone` for cases 1-15, 30, 39 and 40, `chrono` for cases 16-29, 31-35
+  and 41, and the chrono miner's, the Chronosphere's and the Guardian GI's maps for cases
+  36-38, each case placing its own actors, as M3b's maps do. Each case is checked against a
+  break. No case tries a held unit's teleport: the engine gives scripts no teleport order,
+  and one of ours would need `PortableChrono`'s types, which the engine keeps to its own
+  assembly. The lint checks its pause, and the engine's `Teleport` checks it again as it
+  jumps. Nor can a case time a hold that begins in the tick between a drone's landing and
+  its entry, which `Infest` covers by refusing a drone whose `InfestOnAttack` is paused, a
+  pause the lint checks, or in the tick a chrono miner's jump is decided, which the jump's
+  own check covers.
 
 ## Delegation
 
