@@ -27,9 +27,9 @@
 ]]
 
 -- Where each case places its Boris, its spotter and the building he marks. Each building stands near the middle of the
--- map, so the team, which enters at the map's edge, is still far out when Tester sees the building again; the two
--- buildings stand far enough apart that nothing near one can see the other; each Boris stands eight cells from his
--- building along x, beyond his sight (four cells, by this map's rules) and within his beam's reach of ten
+-- map, so the team, which sets out from beyond the map's edge, is still far out when Tester sees the building again;
+-- the two buildings stand far enough apart that nothing near one can see the other; each Boris stands eight cells from
+-- his building along x, beyond his sight (four cells, by this map's rules) and within his beam's reach of ten
 -- (yr|weapons/test-airstrike.yaml, which this map's map.yaml lists in its Weapons); each spotter stands on the cell
 -- next to its building on Boris's side. Every cell is on the map.
 StruckCells = { Boris = CPos.New(92, -28), Spotter = CPos.New(99, -28), Building = CPos.New(100, -28) }
@@ -74,7 +74,7 @@ MarkUnderFog = function(case, cells, show)
 		Trigger.AfterDelay(FogDelay, function()
 			boris.Attack(building, true, true)
 
-			WhenTeamArrives(case, TeamSize, function()
+			WhenTeamSetsOut(case, TeamSize, function()
 				boris.Stop()
 				boris.Attack(building, false, false)
 

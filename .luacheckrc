@@ -27,7 +27,7 @@ files["mods/yr/maps/test"] = { read_globals = { "TestMap" } }
 files["mods/yr/scripts/airstrike-test.lua"] = { read_globals = { "TestMap" } }
 local airstrike = {
 	"Tester", "Enemy", "Neutral", "TeamSize", "SettleDelay", "StrikeTimeout", "CreateBoris", "CreateBuilding",
-	"Planes", "Struck", "ReportSpared", "RecordStrikes", "ForeignPlane", "WhenTeamArrives", "WhenSkyClear",
+	"Planes", "Struck", "ReportSpared", "RecordStrikes", "ForeignPlane", "WhenTeamSetsOut", "WhenSkyClear",
 	"AfterSkyClears",
 }
 files["mods/yr/maps/test/boris"] = { read_globals = airstrike }

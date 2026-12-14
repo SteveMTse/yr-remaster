@@ -16,24 +16,25 @@
    Each case places its own Boris, Tester's, and its own power plant for him to mark; every one is Enemy's save the
    forced-neutral case's, which is Neutral's. The strike maps' rules give every power plant 10000 hit points, far more
    than a strike takes, so none falls unless a case destroys it:
-     calls-team            an attack order on a power plant eight cells away marks it and a team of three jets enters
-                           at the map's edge, all of them Tester's; one of their missiles damages the building;
+     calls-team            an attack order on a power plant eight cells away marks it and a team of three jets sets
+                           out from beyond the map's edge, all of them Tester's; one of their missiles damages the
+                           building;
      one-team-per-recharge the same order left standing for a minute afterwards: no second team comes before the
                            recharge has run out;
-     boris-killed          Boris killed once his team has entered: the team still strikes the building, and every
+     boris-killed          Boris killed once his team has set out: the team still strikes the building, and every
                            plane alive is still Tester's;
      boris-controlled      Boris handed to Enemy, as a mind controller would hand him over: the team already called
                            keeps its owner;
-     plane-shot-down       one of the planes shot down as they enter: the others still strike the building;
-     target-destroyed      the power plant destroyed as the team enters, before any plane can have fired at it: the
+     plane-shot-down       one of the planes shot down as they set out: the others still strike the building;
+     target-destroyed      the power plant destroyed as the team sets out, before any plane can have fired at it: the
                            planes leave the map with their missiles;
      target-captured       Boris marks an enemy's power plant without force, and it is handed to Tester as the team
-                           enters, as an engineer's capture would hand it over: the planes spare it and leave. In
+                           sets out, as an engineer's capture would hand it over: the planes spare it and leave. In
                            the open the engine ends their attack on a captured building whatever the strike's rule
                            says, so boris-fog's captured-under-fog is the case that checks the rule;
      forced-neutral        Boris forced to mark a Neutral building: the team strikes it and leaves as any forced
                            attack would;
-     promoted-recharge     Boris made elite once his rookie team has entered: no elite team comes before the recharge
+     promoted-recharge     Boris made elite once his rookie team has set out: no elite team comes before the recharge
                            he started on as a rookie has run out;
      near-edge             a power plant on the map's last rows, where the team comes in: the team is in range of it
                            before it is on the map, where no plane may fire, and the jets fly on over it, fire on it
@@ -41,8 +42,8 @@
      elite-team            an elite Boris: his team has five planes.
    No case inherits another's recharge, and every case after the recharge watch starts only once the sky is clear
    again, so Planes() never mixes two teams. Each case's Boris is stopped, killed or left without a target once his
-   team is in: a forced order left standing brings a new team each time his recharge runs out, in a later case. The
-   camera looks at the first case's power plant, so a run can also be watched.
+   team has set out: a forced order left standing brings a new team each time his recharge runs out, in a later case.
+   The camera looks at the first case's power plant, so a run can also be watched.
 ]]
 
 -- Where each case places its Boris and what he marks: eight cells apart along a row of x, the pairs ten rows down
@@ -127,7 +128,7 @@ RunCallsTeam = function(onDone)
 		local strikes = RecordStrikes(building)
 		boris.Attack(building, true, true)
 
-		WhenTeamArrives("calls-team", TeamSize, function(planes)
+		WhenTeamSetsOut("calls-team", TeamSize, function(planes)
 			if #planes ~= TeamSize then
 				TestMap.Report("calls-team", false, "the team has " .. #planes .. " planes, not " .. TeamSize)
 				return
@@ -141,7 +142,7 @@ RunCallsTeam = function(onDone)
 			TestMap.WaitFor("calls-team", function() return Struck(strikes) end, StrikeTimeout, function()
 				TestMap.Report("calls-team", true, "a team of " .. TeamSize .. " struck the building")
 				onDone(boris)
-			end, "the team arrived and never fired on the building")
+			end, "the team set out and never fired on the building")
 		end)
 	end)
 end
@@ -153,7 +154,7 @@ RunOneTeamPerRecharge = function(boris, onDone)
 		"no second team within the recharge", onDone)
 end
 
--- The team belongs to Boris's owner rather than to him, so killing him once the planes have entered does not recall
+-- The team belongs to Boris's owner rather than to him, so killing him once the planes have set out does not recall
 -- them: they strike the building, and every plane still alive is Tester's.
 RunBorisKilled = function(onDone)
 	local boris = CreateBoris(KilledBorisCell)
@@ -163,7 +164,7 @@ RunBorisKilled = function(onDone)
 		local strikes = RecordStrikes(building)
 		boris.Attack(building, true, true)
 
-		WhenTeamArrives("boris-killed", TeamSize, function()
+		WhenTeamSetsOut("boris-killed", TeamSize, function()
 			boris.Kill()
 
 			TestMap.WaitFor("boris-killed", function() return Struck(strikes) end, StrikeTimeout, function()
@@ -191,7 +192,7 @@ RunBorisControlled = function(onDone)
 		local strikes = RecordStrikes(building)
 		boris.Attack(building, true, true)
 
-		WhenTeamArrives("boris-controlled", TeamSize, function()
+		WhenTeamSetsOut("boris-controlled", TeamSize, function()
 			boris.Owner = Enemy
 			Trigger.AfterDelay(1, function()
 				boris.Stance = "HoldFire"
@@ -211,9 +212,9 @@ RunBorisControlled = function(onDone)
 	end)
 end
 
--- A plane shot down as the team enters does not stop the others, which still strike the building. Strikes are
--- recorded only from the kill on, so the strike counted is the rest of the team's. Boris is stopped once his team is
--- in: the strike is the team's, and his order would bring another later in the run.
+-- A plane shot down as the team sets out does not stop the others, which still strike the building. Strikes are
+-- recorded only from the kill on, so the strike counted is the rest of the team's. Boris is stopped once his team has
+-- set out: the strike is the team's, and his order would bring another later in the run.
 RunPlaneShotDown = function(onDone)
 	local boris = CreateBoris(ShotDownBorisCell)
 	local building = CreateBuilding(ShotDownBuildingCell)
@@ -221,7 +222,7 @@ RunPlaneShotDown = function(onDone)
 	Trigger.AfterDelay(SettleDelay, function()
 		boris.Attack(building, true, true)
 
-		WhenTeamArrives("plane-shot-down", TeamSize, function(planes)
+		WhenTeamSetsOut("plane-shot-down", TeamSize, function(planes)
 			planes[1].Kill()
 			boris.Stop()
 
@@ -237,8 +238,8 @@ end
 
 -- Planes whose target is destroyed have nothing left to fire at, so they leave with the missiles they still hold;
 -- planes that stayed would keep the sky from clearing. A plane also leaves once its missiles are spent, so the
--- building is destroyed as the team enters at the map's edge, before any plane can have fired: only then is the
--- target the reason they leave.
+-- building is destroyed as the team sets out from beyond the map's edge, before any plane can have fired: only then is
+-- the target the reason they leave.
 RunTargetDestroyed = function(onDone)
 	local boris = CreateBoris(DestroyedTargetBorisCell)
 	local building = CreateBuilding(DestroyedTargetBuildingCell)
@@ -247,7 +248,7 @@ RunTargetDestroyed = function(onDone)
 		local strikes = RecordStrikes(building)
 		boris.Attack(building, true, true)
 
-		WhenTeamArrives("target-destroyed", TeamSize, function()
+		WhenTeamSetsOut("target-destroyed", TeamSize, function()
 			if Struck(strikes) then
 				TestMap.Report("target-destroyed", false, "a plane fired before the building fell")
 				return
@@ -263,11 +264,11 @@ RunTargetDestroyed = function(onDone)
 	end)
 end
 
--- A strike called on an enemy's building because it was an enemy's must not fall on it once it is Tester's own.
--- Boris marks it without force, and it changes hands as the team enters at the map's edge, before any plane can have
--- fired; his order is stopped then, so he marks nothing more. In the open the change of hands voids the planes' target
--- whatever the strike's rule says, so this case shows only that they leave: boris-fog's captured-under-fog is the one
--- that fails if the rule does.
+-- A strike called on an enemy's building because it was an enemy's must not fall on it once it is Tester's own. Boris
+-- marks it without force, and it changes hands as the team sets out from beyond the map's edge, before any plane can
+-- have fired; his order is stopped then, so he marks nothing more. In the open the change of hands voids the planes'
+-- target whatever the strike's rule says, so this case shows only that they leave: boris-fog's captured-under-fog is
+-- the one that fails if the rule does.
 RunTargetCaptured = function(onDone)
 	local boris = CreateBoris(CapturedBorisCell)
 	local building = CreateBuilding(CapturedBuildingCell)
@@ -276,7 +277,7 @@ RunTargetCaptured = function(onDone)
 		local strikes = RecordStrikes(building)
 		boris.Attack(building, true, false)
 
-		WhenTeamArrives("target-captured", TeamSize, function()
+		WhenTeamSetsOut("target-captured", TeamSize, function()
 			if Struck(strikes) then
 				TestMap.Report("target-captured", false, "a plane fired before the building changed hands")
 				return
@@ -304,7 +305,7 @@ RunForcedNeutral = function(onDone)
 		local strikes = RecordStrikes(building)
 		boris.Attack(building, true, true)
 
-		WhenTeamArrives("forced-neutral", TeamSize, function()
+		WhenTeamSetsOut("forced-neutral", TeamSize, function()
 			TestMap.WaitFor("forced-neutral", function() return Struck(strikes) end, StrikeTimeout, function()
 				boris.Stop()
 
@@ -327,7 +328,7 @@ RunPromotedRecharge = function(onDone)
 	Trigger.AfterDelay(SettleDelay, function()
 		boris.Attack(building, true, true)
 
-		WhenTeamArrives("promoted-recharge", TeamSize, function()
+		WhenTeamSetsOut("promoted-recharge", TeamSize, function()
 			boris.GiveLevels(2, true)
 
 			WatchRecharge("promoted-recharge", boris, "an elite team came within his rookie recharge",
@@ -336,9 +337,9 @@ RunPromotedRecharge = function(onDone)
 	end)
 end
 
--- The team enters the map across the edge behind the building and is in range of it before it is on the map, where
--- no plane may fire. Jets fly on over the building and fire on it from inside the map; Boris is stopped once his team
--- is in, so that his team is the only one.
+-- The team enters the map across the edge behind the building and is in range of it before it is on the map, where no
+-- plane may fire. Jets fly on over the building and fire on it from inside the map; Boris is stopped once his team has
+-- set out, so that his team is the only one.
 RunNearEdge = function(onDone)
 	local boris = CreateBoris(NearEdgeBorisCell)
 	local building = CreateBuilding(NearEdgeBuildingCell)
@@ -347,7 +348,7 @@ RunNearEdge = function(onDone)
 		local strikes = RecordStrikes(building)
 		boris.Attack(building, true, true)
 
-		WhenTeamArrives("near-edge", TeamSize, function()
+		WhenTeamSetsOut("near-edge", TeamSize, function()
 			boris.Stop()
 
 			TestMap.WaitFor("near-edge", function() return Struck(strikes) end, StrikeTimeout, function()
@@ -361,7 +362,7 @@ RunNearEdge = function(onDone)
 end
 
 -- An elite Boris calls the team of an elite strike, which the strike maps' rules make bigger than a rookie's so the
--- two can be told apart. A rookie's team never reaches that size, so it fails the case when ArrivalTimeout runs out.
+-- two can be told apart. A rookie's team never reaches that size, so it fails the case when SetOutTimeout runs out.
 -- The last case, so no sky need be clear after it.
 RunEliteTeam = function()
 	local boris = CreateBoris(EliteBorisCell)
@@ -372,7 +373,7 @@ RunEliteTeam = function()
 		boris.GiveLevels(2, true)
 		boris.Attack(building, true, true)
 
-		WhenTeamArrives("elite-team", EliteTeamSize, function(planes)
+		WhenTeamSetsOut("elite-team", EliteTeamSize, function(planes)
 			TestMap.Report("elite-team", #planes == EliteTeamSize,
 				"the team that came has " .. #planes .. " planes, an elite team " .. EliteTeamSize)
 		end)
