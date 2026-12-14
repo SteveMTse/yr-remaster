@@ -28,7 +28,9 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			planeTraits ??= new TraitInfo[]
 			{
-				TraitYaml.Load<AttackAircraftInfo>(), TraitYaml.Load<AmmoPoolInfo>(), TraitYaml.Load<RearmableInfo>(("RearmActors", ""))
+				TraitYaml.Load<AttackAircraftInfo>(),
+				TraitYaml.Load<AmmoPoolInfo>(),
+				TraitYaml.Load<RearmableInfo>(("RearmActors", ""))
 			};
 
 			var rules = new Ruleset(
@@ -91,14 +93,22 @@ namespace OpenRA.Mods.YR.Tests
 		public void APlaneThatCantAttackIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
-				new TraitInfo[] { TraitYaml.Load<AmmoPoolInfo>(), TraitYaml.Load<RearmableInfo>(("RearmActors", "")) }), "AttackAircraft");
+				new TraitInfo[]
+				{
+					TraitYaml.Load<AmmoPoolInfo>(),
+					TraitYaml.Load<RearmableInfo>(("RearmActors", ""))
+				}), "AttackAircraft");
 		}
 
 		[Test]
 		public void APlaneWithoutAmmunitionIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
-				new TraitInfo[] { TraitYaml.Load<AttackAircraftInfo>(), TraitYaml.Load<RearmableInfo>(("RearmActors", "")) }), "AmmoPool");
+				new TraitInfo[]
+				{
+					TraitYaml.Load<AttackAircraftInfo>(),
+					TraitYaml.Load<RearmableInfo>(("RearmActors", ""))
+				}), "AmmoPool");
 		}
 
 		[Test]
@@ -114,7 +124,9 @@ namespace OpenRA.Mods.YR.Tests
 			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
 				new TraitInfo[]
 				{
-					TraitYaml.Load<AttackAircraftInfo>(), TraitYaml.Load<AmmoPoolInfo>(), TraitYaml.Load<RearmableInfo>(("RearmActors", "afld"))
+					TraitYaml.Load<AttackAircraftInfo>(),
+					TraitYaml.Load<AmmoPoolInfo>(),
+					TraitYaml.Load<RearmableInfo>(("RearmActors", "afld"))
 				}), "Rearmable");
 		}
 	}

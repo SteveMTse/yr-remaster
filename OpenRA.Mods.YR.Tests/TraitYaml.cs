@@ -13,7 +13,7 @@ using System.Collections.Generic;
 
 namespace OpenRA.Mods.YR.Tests
 {
-	/// <summary>Loads a trait's info, or an armament's, from fields as a rules file gives them.</summary>
+	/// <summary>Loads a trait's info from fields as a rules file gives them.</summary>
 	static class TraitYaml
 	{
 		/// <summary>A <typeparamref name="T"/> with the fields given, and the rest at their defaults.</summary>

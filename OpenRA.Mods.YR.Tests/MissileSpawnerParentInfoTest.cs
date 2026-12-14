@@ -24,8 +24,9 @@ namespace OpenRA.Mods.YR.Tests
 	[TestFixture]
 	public class MissileSpawnerParentInfoTest
 	{
-		// Checks a launcher named "launcher" whose one armament, named armamentName, fires the weapon "Launch". The rules
-		// hold that weapon and one actor, "missile", with the traits given: by default, a ballistic missile and spawner child.
+		// Checks a launcher named "launcher" whose one armament, named armamentName, fires the weapon "Launch". The
+		// rules hold that weapon and one actor, "missile", with the traits given: by default, a ballistic missile and
+		// spawner child.
 		static void Check((string Key, string Value)[] launcherFields, string armamentName = "primary",
 			TraitInfo[] missileTraits = null, IProjectileInfo projectile = null)
 		{
@@ -35,7 +36,11 @@ namespace OpenRA.Mods.YR.Tests
 			if (projectile != null)
 				typeof(WeaponInfo).GetField(nameof(WeaponInfo.Projectile)).SetValue(weapon, projectile);
 
-			missileTraits ??= new TraitInfo[] { TraitYaml.Load<BallisticMissileInfo>(), TraitYaml.Load<BaseSpawnerChildInfo>() };
+			missileTraits ??= new TraitInfo[]
+			{
+				TraitYaml.Load<BallisticMissileInfo>(),
+				TraitYaml.Load<BaseSpawnerChildInfo>()
+			};
 			var rules = new Ruleset(
 				new Dictionary<string, ActorInfo> { { "missile", new ActorInfo("missile", missileTraits) } },
 				new Dictionary<string, WeaponInfo> { { "launch", weapon } },
@@ -75,7 +80,8 @@ namespace OpenRA.Mods.YR.Tests
 		[Test]
 		public void NoLaunchOffsetsAreRefused()
 		{
-			var error = Assert.Throws<YamlException>(() => TraitYaml.Load<MissileSpawnerParentInfo>(("LaunchOffsets", "")));
+			var error = Assert.Throws<YamlException>(
+				() => TraitYaml.Load<MissileSpawnerParentInfo>(("LaunchOffsets", "")));
 			Assert.That(error.Message, Does.Contain("LaunchOffsets"));
 		}
 
