@@ -18,6 +18,8 @@
    points, far more than a strike takes, so none falls unless a case destroys it:
      mind-control-immune   a Yuri of Enemy's ordered to take Boris can't, while a second, as far from a GI of
                            Tester's, takes it: Boris stays Tester's;
+     arms-ifv              Boris aboard an IFV of Tester's arms it with the hero's weapon, as Tanya does: the IFV
+                           leaves an enemy tank alone and kills an enemy engineer;
      calls-team            an attack order on a power plant eight cells away marks it and a team of three jets sets
                            out from beyond the map's edge, all of them Tester's; one of their missiles damages the
                            building;
@@ -93,6 +95,19 @@ RechargeWatch = DateTime.Seconds(60)
 -- How long mind-control-immune waits for its GI to be taken: if it never is, the case shows nothing, and fails.
 MindControlTimeout = DateTime.Seconds(20)
 
+-- How long mind-control-immune then waits before it looks at Boris: the first Yuri would have taken him by then.
+TakeoverWatch = DateTime.Seconds(2)
+
+-- Where arms-ifv places its IFV, the enemy tank three cells east of it and the enemy engineer three cells south, apart
+-- from every other case's units.
+IFVCell = CPos.New(100, 34)
+IFVTankCell = CPos.New(103, 34)
+IFVEngineerCell = CPos.New(100, 37)
+
+-- How long arms-ifv leaves its IFV with the tank, and then waits for the engineer to die: an IFV firing its own
+-- missiles hits the tank well within it, and the hero's weapon kills the engineer well within it.
+IFVWatch = DateTime.Seconds(5)
+
 -- Watches for a second team through RechargeWatch while Boris goes on marking. It counts the planes every second and
 -- keeps the fewest it has seen: planes leaving lower that count and only a new team can raise it again, so any rise
 -- fails the case with failure. At the end of the watch Boris's order is stopped and the case passes with success.
@@ -153,7 +168,7 @@ RunMindControlImmune = function(onDone)
 		TestMap.Poll(1, MindControlTimeout, function() return gi.Owner == Enemy end, function()
 			gi.Kill()
 
-			Trigger.AfterDelay(DateTime.Seconds(2), function()
+			Trigger.AfterDelay(TakeoverWatch, function()
 				if boris.Owner ~= Tester then
 					TestMap.Report("mind-control-immune", false, "a Yuri took Boris")
 					return
@@ -168,6 +183,32 @@ RunMindControlImmune = function(onDone)
 		end, function()
 			TestMap.Report("mind-control-immune", false, "the second Yuri never took the GI, so the case shows nothing")
 		end)
+	end)
+end
+
+-- Boris arms an IFV with the hero's weapon, as Tanya does. The IFV leaves an enemy tank alone, which its own missiles
+-- would hit, and kills an enemy engineer brought in afterwards, which the hero's weapon is for. The tank holds its
+-- fire, and the case removes the IFV, Boris and the tank once it passes, so nothing of it is left for the strike cases.
+RunArmsIFV = function(onDone)
+	local case = "arms-ifv"
+	local ifv = Actor.Create("fv", true, { Owner = Tester, Location = IFVCell, Facing = Angle.East })
+	ifv.LoadPassenger(Actor.Create("boris", false, { Owner = Tester }))
+	local tank = Actor.Create("htnk", true, { Owner = Enemy, Location = IFVTankCell, Facing = Angle.West })
+	tank.Stance = "HoldFire"
+
+	Trigger.AfterDelay(IFVWatch, function()
+		if tank.Health < tank.MaxHealth then
+			TestMap.Report(case, false, "the IFV fired at the tank")
+			return
+		end
+
+		local engineer = Actor.Create("engineer", true, { Owner = Enemy, Location = IFVEngineerCell })
+		TestMap.WaitFor(case, function() return engineer.IsDead end, IFVWatch, function()
+			TestMap.Report(case, true, "the IFV left the tank alone and killed the engineer")
+			ifv.Destroy()
+			tank.Destroy()
+			onDone()
+		end, "the IFV never killed the engineer")
 	end)
 end
 
@@ -434,26 +475,19 @@ RunEliteTeam = function()
 	end)
 end
 
-WorldLoaded = function()
-	TestMap.Start("boris", { "mind-control-immune", "calls-team", "one-team-per-recharge", "boris-killed",
-		"boris-handed-over", "plane-shot-down", "target-destroyed", "target-captured", "forced-neutral",
-		"promoted-recharge", "near-edge", "elite-team" })
-
-	TestMap.Look(CallsTeamBuildingCell)
-
-	RunMindControlImmune(function()
-		RunCallsTeam(function(boris)
-			RunOneTeamPerRecharge(boris, function()
-				AfterSkyClears("boris-killed", RunBorisKilled, function()
-					AfterSkyClears("boris-handed-over", RunBorisHandedOver, function()
-						AfterSkyClears("plane-shot-down", RunPlaneShotDown, function()
-							AfterSkyClears("target-destroyed", RunTargetDestroyed, function()
-								AfterSkyClears("target-captured", RunTargetCaptured, function()
-									AfterSkyClears("forced-neutral", RunForcedNeutral, function()
-										AfterSkyClears("promoted-recharge", RunPromotedRecharge, function()
-											AfterSkyClears("near-edge", RunNearEdge, function()
-												AfterSkyClears("elite-team", RunEliteTeam)
-											end)
+-- The strike cases, one after another: every one after the recharge watch starts once the sky is clear again.
+local function RunStrikeCases()
+	RunCallsTeam(function(boris)
+		RunOneTeamPerRecharge(boris, function()
+			AfterSkyClears("boris-killed", RunBorisKilled, function()
+				AfterSkyClears("boris-handed-over", RunBorisHandedOver, function()
+					AfterSkyClears("plane-shot-down", RunPlaneShotDown, function()
+						AfterSkyClears("target-destroyed", RunTargetDestroyed, function()
+							AfterSkyClears("target-captured", RunTargetCaptured, function()
+								AfterSkyClears("forced-neutral", RunForcedNeutral, function()
+									AfterSkyClears("promoted-recharge", RunPromotedRecharge, function()
+										AfterSkyClears("near-edge", RunNearEdge, function()
+											AfterSkyClears("elite-team", RunEliteTeam)
 										end)
 									end)
 								end)
@@ -463,5 +497,17 @@ WorldLoaded = function()
 				end)
 			end)
 		end)
+	end)
+end
+
+WorldLoaded = function()
+	TestMap.Start("boris", { "mind-control-immune", "arms-ifv", "calls-team", "one-team-per-recharge", "boris-killed",
+		"boris-handed-over", "plane-shot-down", "target-destroyed", "target-captured", "forced-neutral",
+		"promoted-recharge", "near-edge", "elite-team" })
+
+	TestMap.Look(CallsTeamBuildingCell)
+
+	RunMindControlImmune(function()
+		RunArmsIFV(RunStrikeCases)
 	end)
 end

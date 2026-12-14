@@ -146,14 +146,14 @@ owner. Its flight keeps the launcher, only to fire its warheads as it.
 
 ### The designator calls the team
 
-Boris gets three armaments: his rifle, its elite form for his top rank, and a designator
-whose weapon is a `LaserZap` in his player's colour that does no damage and may target
-only buildings. `AirstrikeOnAttack`, a trait of ours, listens to the designator's
-`Attacking`: when its recharge is over, it sends the team and starts the recharge again,
-that of every one of the unit's air strikes. A unit has one per rank, and a promotion
-during the recharge must not bring a team early. Team size, plane type and recharge come
-from the original's rules through the importer, with elite values where the original has
-them.
+Boris gets five armaments: his rifle, its elite form for his top rank, the same two again
+for firing out of an open-topped transport, and a designator whose weapon is a `LaserZap`
+in his player's colour that does no damage and may target only buildings.
+`AirstrikeOnAttack`, a trait of ours, listens to the designator's `Attacking`: when its
+recharge is over, it sends the team and starts the recharge again, that of every one of the
+unit's air strikes. A unit has one per rank, and a promotion during the recharge must not
+bring a team early. Team size, plane type and recharge come from the original's rules
+through the importer, with elite values where the original has them.
 
 The team enters at the map's edge and flies at the target, as the engine's
 `AirstrikePower.SendAirstrike` does. That method needs a support power's info, so its
@@ -209,7 +209,8 @@ up until it sees the building.
 | Elite launcher | its missiles fire the elite weapon | test map |
 | Boris killed, or handed to another player by a script, after calling | the team keeps its owner and finishes | test map |
 | A Yuri ordered to take Boris | it can't: like Tanya, Boris has no target type that mind control fires at | test map `boris`, `mind-control-immune` case |
-| Boris in a battle fortress or an IFV | he fires his rifle out of the fortress, and arms the IFV with the hero's weapon, as Tanya does | test map `fortress`, `boris-fires-out` case, for the fortress; the IFV by its rules alone |
+| Boris in a battle fortress or an IFV | he fires his rifle out of the fortress, and arms the IFV with the hero's weapon, as Tanya does | test map `fortress`, `boris-fires-out` case, for the fortress; test map `boris`, `arms-ifv` case, for the IFV |
+| A transport carrying Boris mind-controlled | he passes to the controller with it, as every passenger does in the engine, Tanya too; one unloaded while it is controlled stays the controller's when the control ends | no case: the engine's handling of every passenger, which M4 decides for all of them with Yuri's mind control |
 | Boris designating again before the recharge | no second team, even once he is promoted | test map |
 | Boris forced to mark a building that isn't an enemy's | the team strikes it and leaves | test map |
 | Plane shot down | the rest of the team goes on | test map |
