@@ -34,7 +34,9 @@
                             out, and leaps at a heavy tank brought in after them;
      owner-defeated         a drone of Doomed's, a third side, dies inside Enemy's tank when Doomed is defeated,
                             nothing comes out, and another drone can then get in;
-     parachute-out-of-reach a tank under its parachute is out of a drone's reach until it has landed.
+     parachute-out-of-reach a tank under its parachute is out of a drone's reach until it has landed;
+     held-keeps-order       a drone held as it is ordered at a soldier keeps the order: it leaves him alone while
+                            held, and bites him once let go.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
 
@@ -72,6 +74,7 @@ NoFreeCellLane = CPos.New(64, 30)
 NeverBuildingLane = CPos.New(84, 30)
 OwnerDefeatedLane = CPos.New(52, 38)
 ParachuteOutOfReachLane = CPos.New(72, 38)
+HeldKeepsOrderLane = CPos.New(92, 38)
 
 -- Where a lane's first target stands: two cells east of its drone, inside the three cells the drone leaps.
 TargetOffset = CVec.New(2, 0)
@@ -827,14 +830,44 @@ RunParachuteOutOfReach = function(onDone)
 	end)
 end
 
+-- A drone a temporal beam holds as it is ordered at a soldier within its leap keeps the order, as a held unit's orders
+-- wait: it leaves him alone while held, and bites him once let go. It leaps only when ordered, so the case can't pass
+-- merely because a free drone picks its own target. The script holds it in the tick it gets the order by granting it
+-- the frozen condition, as a beam's hold does.
+RunHeldKeepsOrder = function(onDone)
+	local case = "held-keeps-order"
+	TestMap.Look(HeldKeepsOrderLane)
+
+	local drone = CreateDrone(HeldKeepsOrderLane)
+	local soldier = CreateHoldingFire("e1", Enemy, HeldKeepsOrderLane + TargetOffset)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		drone.Attack(soldier, true, true)
+		local hold = drone.GrantCondition("chronodisable")
+
+		Trigger.AfterDelay(HoldDelay, function()
+			if soldier.IsDead or soldier.Health < soldier.MaxHealth then
+				TestMap.Report(case, false, "the held drone bit the soldier")
+				return
+			end
+
+			drone.RevokeCondition(hold)
+			TestMap.WaitFor(case, function() return soldier.IsDead end, LeapTimeout, function()
+				TestMap.Report(case, true, "the held drone left the soldier alone, and bit him once let go")
+				onDone()
+			end, "the drone never bit the soldier once let go: it dropped its order while held")
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("drone", { "soldier-dies", "rides-and-hits", "kills-and-goes-on", "host-killed",
 		"depot-repair-kills", "elite-heal-keeps", "changes-sides", "changes-sides-aboard", "aboard-no-damage",
 		"transport-destroyed", "second-drone-ignores", "host-moves", "host-dies", "order-during-leap", "husk-cell",
-		"no-free-cell", "never-building", "owner-defeated", "parachute-out-of-reach" })
+		"no-free-cell", "never-building", "owner-defeated", "parachute-out-of-reach", "held-keeps-order" })
 
 	TestMap.RunInTurn({ RunSoldierDies, RunRidesAndHits, RunKillsAndGoesOn, RunHostKilled, RunDepotRepairKills,
 		RunEliteHealKeeps, RunChangesSides, RunChangesSidesAboard, RunAboardNoDamage, RunTransportDestroyed,
 		RunSecondDroneIgnores, RunHostMoves, RunHostDies, RunOrderDuringLeap, RunHuskCell, RunNoFreeCell,
-		RunNeverBuilding, RunOwnerDefeated, RunParachuteOutOfReach })
+		RunNeverBuilding, RunOwnerDefeated, RunParachuteOutOfReach, RunHeldKeepsOrder })
 end

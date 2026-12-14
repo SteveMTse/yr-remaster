@@ -848,3 +848,19 @@ queues it only as a harvester is created, docks or is ordered to harvest; a
 so the copy would take the harvester's whole chain of activities with it.
 Consequences: a harvester whose `Mobile` is paused, by any condition, stops harvesting
 until it is unpaused. The patch is an upstream candidate.
+
+## D-054 — A held leaper keeps its target (2026-12-14, M3)
+Context: D-052 has a held unit's orders wait, but a drone or a dog ordered at a target
+while held dropped the order. The engine's `LeapAttack` ends once the leaper has no valid
+weapon, and counts a paused armament as invalid, while its `Attack` keeps its target and
+holds its fire for as long as the attack is paused. A held leaper's armaments pause, so
+that one held in the air lands without biting (D-052).
+Decision: engine patch 0012 has `LeapAttack` wait while its attack trait is paused, and
+leap once it can again, as `Attack` does.
+Rejected: leaving a held leaper's armaments unpaused, which lets one held in the air bite
+as it lands; an `AttackLeap` of our own that queues a copy of `LeapAttack`, some 230
+lines of the engine's to keep in step with it, which patches 0009 and 0010 already
+change in place.
+Consequences: a drone or dog ordered at a target while held leaps at it once the hold
+ends, and so does any leaper whose attack is paused by another condition. The patch is an
+upstream candidate.
