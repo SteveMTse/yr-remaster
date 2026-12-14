@@ -22,8 +22,8 @@ namespace OpenRA.Mods.YR.Warheads
 	[Desc("Holds the actor it hits with its firer's beam, for that actor's Erasable trait: frozen while any beam holds it, and",
 		"erased once the beams' rates have added up to its ErasureFactor times its maximum health. Each hit holds the actor",
 		"for twice the delay the firer's armament waits between its shots, with the firer's reload modifiers, so a beam",
-		"that keeps firing holds it without a break. Only the actor the weapon is aimed at is hit, and only by a weapon",
-		"with a firer.")]
+		"that keeps firing holds it without a break. Only the actor the weapon is aimed at is hit, also through a projectile",
+		"that reports where it landed rather than what it hit, as a beam does, and only by a weapon with a firer.")]
 	public class TemporalWarhead : Warhead, IRulesetLoaded<WeaponInfo>
 	{
 		[FieldLoader.Require]
@@ -42,11 +42,14 @@ namespace OpenRA.Mods.YR.Warheads
 
 		public override void DoImpact(in Target target, WarheadArgs args)
 		{
+			// A beam such as RadBeam reports the point it reached, so what it holds is the actor the weapon was aimed at:
+			// a target that stays valid only while that actor is alive and in the world, and hasn't changed hands.
+			var aimedAt = target.Type == TargetType.Actor ? target : args.WeaponTarget;
 			var firer = args.SourceActor;
-			if (firer == null || target.Type != TargetType.Actor)
+			if (firer == null || aimedAt.Type != TargetType.Actor)
 				return;
 
-			var victim = target.Actor;
+			var victim = aimedAt.Actor;
 			if (!IsValidAgainst(victim, firer))
 				return;
 
