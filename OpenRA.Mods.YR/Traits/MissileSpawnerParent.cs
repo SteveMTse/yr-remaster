@@ -32,7 +32,9 @@ namespace OpenRA.Mods.YR.Traits
 		public readonly WVec[] LaunchOffsets = { WVec.Zero };
 
 		[GrantedConditionReference]
-		[Desc("The condition to grant while at least one missile is aboard.")]
+		[Desc("The condition to grant while at least one missile is aboard, also while the trait is disabled, which leaves",
+			"its missiles aboard. An armament that pauses without it must also pause on whatever disables the trait, or it",
+			"fires shots that launch nothing.")]
 		public readonly string LoadedCondition = null;
 
 		[GrantedConditionReference]

@@ -110,7 +110,10 @@ the children to whoever captures or kills the launcher. It adds:
   drops its target once every armament is paused. Both launchers attack with
   `AttackFrontal` instead, the dreadnought with a firing arc of the whole circle, since it
   launches whatever way it faces, and the V3 with none, since it turns to face its target
-  first;
+  first. The condition stays while the trait is disabled, which leaves the missiles
+  aboard: the launchers' rules draw a missile on the body under it. So rules that disable
+  the trait also pause the armament on whatever disables it, or the armament fires shots
+  that launch nothing;
 - **a launching condition** from each launch until that missile leaves the rail, once it
   has rested and tilted, which stops the V3 from moving while a rocket stands on it, as the
   original's does, and the dreadnought while its missiles rest and tilt on its deck: a
