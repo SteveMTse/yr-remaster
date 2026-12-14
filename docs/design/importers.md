@@ -269,12 +269,14 @@ parser, and our tools stay dependency-free.
   as `Capacity`, zero for any number, and lets its oldest unit go (`DiscardOldest`) only
   for a capacity of one. A controller that refuses a new unit when full has each armament
   its `MindController` names gated on its controlling condition numbering fewer than its
-  capacity, inside any condition the armament already requires; one that names no
-  controlling condition can't be gated, and the import reports it. A missing or unreadable
-  `Damage` keeps the hand-written capacity, reported. Since that `Damage` is no harm, a
-  weapon whose INI warhead sets a flag of `harmless_warhead_flags`, `MindControl` for a
-  control weapon, takes its reload and range but neither `Damage` nor `Versus`: upstream's
-  control weapons do no damage, and keep it so.
+  capacity, inside any condition the armament already requires. A controller whose rules
+  name no controlling condition takes the row's `condition` wherever the import writes
+  something that counts with it, so that rules without the import grant no condition that
+  nothing counts with. A missing or unreadable `Damage` keeps the hand-written capacity,
+  reported. Since that `Damage` is no harm, a weapon whose INI warhead sets a flag of
+  `harmless_warhead_flags`, `MindControl` for a control weapon, takes its reload and range
+  but neither `Damage` nor `Versus`: upstream's control weapons do no damage, and keep it
+  so.
 - **The Mastermind's overload** (`[[overload]]`, D-057): `[CombatDamage]`'s
   `OverloadCount`, `OverloadDamage` and `OverloadFrames` give levels by position. Every
   controller that holds any number of units takes one `ChangesHealth` for each level that

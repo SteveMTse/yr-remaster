@@ -18,7 +18,7 @@ import rules_from_ini as r
 from test_rules_from_ini import _import_with, _node
 
 LISTS = 'actor_lists = ["InfantryTypes"]\ndamage_warheads = ["SpreadDamage", "TargetDamage"]\n'
-CONTROLLER = '[[controller]]\nweapon = "Primary"\ntrait = "MindController"\n'
+CONTROLLER = '[[controller]]\nweapon = "Primary"\ntrait = "MindController"\ncondition = "counted"\n'
 OVERLOAD = (
     '[[overload]]\nsection = "CombatDamage"\ncounts = "OverloadCount"\ndamages = "OverloadDamage"\n'
     'frames = "OverloadFrames"\ntrait = "ChangesHealth@OVERLOAD"\ndamage_types = "OverloadDeath"\n'
@@ -27,7 +27,6 @@ OVERLOAD = (
 # Three levels: the first harms, the second does no harm, and the third harms with no upper bound.
 LEVELS = "[CombatDamage]\nOverloadCount=2,5,8\nOverloadDamage=10,0,25\nOverloadFrames=15,20,30\n"
 INFINITE = "Damage=1\nInfiniteMindControl=yes"
-NO_CONDITION = "tpsi: MindController names no ControllingCondition, so nothing can count the units it holds"
 
 
 def _rules(weapon: str, extra: str = "") -> str:
@@ -129,10 +128,20 @@ def test_a_damage_that_could_hold_no_unit_leaves_the_capacity_hand_written(damag
     assert summary.kept[0].startswith(f"[TCONTROL] Damage={damage}: ")
 
 
-def test_a_controller_whose_rules_name_no_controlling_condition_is_not_gated() -> None:
+def test_a_controller_whose_rules_name_no_counting_condition_counts_with_the_rows() -> None:
     actor_tree, summary = _import("Damage=3", index=_index(_node()))
-    assert actor_tree == {"tpsi": {"MindController": {"Capacity": "3", "DiscardOldest": "false"}}}
-    assert summary.kept == [NO_CONDITION]
+    assert actor_tree == {
+        "tpsi": {
+            "MindController": {"Capacity": "3", "DiscardOldest": "false", "ControllingCondition": "counted"},
+            "Armament": {"RequiresCondition": "counted < 3"},
+        }
+    }
+    assert (summary.values, summary.changed, summary.kept) == (4, 4, [])
+
+
+def test_a_controller_that_needs_no_gate_takes_no_counting_condition() -> None:
+    actor_tree, _ = _import("Damage=1", index=_index(_node()))
+    assert actor_tree == {"tpsi": {"MindController": {"Capacity": "1", "DiscardOldest": "true"}}}
 
 
 def test_a_controller_row_with_a_key_of_another_kind_is_refused() -> None:
@@ -213,10 +222,18 @@ def test_a_missing_section_leaves_the_controller_without_overload() -> None:
     assert summary.kept == ["[CombatDamage]: missing, so tpsi take no overload damage"]
 
 
-def test_an_infinite_controller_that_names_no_controlling_condition_takes_no_overload() -> None:
+def test_an_infinite_controller_whose_rules_name_no_counting_condition_counts_with_the_rows() -> None:
     actor_tree, summary = _import(INFINITE, LEVELS, _index(_node()), overload=True)
-    assert set(actor_tree["tpsi"]) == {"MindController"}
-    assert (summary.overloads, summary.kept) == (0, [NO_CONDITION])
+    assert actor_tree["tpsi"]["MindController"]["ControllingCondition"] == "counted"
+    assert actor_tree["tpsi"]["ChangesHealth@OVERLOAD1"]["RequiresCondition"] == "counted > 0 && counted <= 2"
+    assert actor_tree["tpsi"]["ChangesHealth@OVERLOAD2"]["RequiresCondition"] == "counted > 5"
+    assert (summary.overloads, summary.kept) == (1, [])
+
+
+def test_an_infinite_controller_without_harmful_levels_takes_no_counting_condition() -> None:
+    levels = LEVELS.replace("OverloadDamage=10,0,25", "OverloadDamage=0,0,0")
+    actor_tree, _ = _import(INFINITE, levels, _index(_node()), overload=True)
+    assert actor_tree == {"tpsi": {"MindController": {"Capacity": "0", "DiscardOldest": "false"}}}
 
 
 # A control weapon's warhead does no harm
@@ -279,3 +296,13 @@ def test_a_weapon_whose_warhead_has_no_section_isnt_taken_for_harmless() -> None
 def test_harmless_flags_that_arent_a_list_of_names_are_refused(value: str) -> None:
     with pytest.raises(r.RulesImportError, match=r"^mapping: harmless_warhead_flags "):
         r.load_mapping(LISTS + f"harmless_warhead_flags = {value}\n")
+
+
+def test_two_overload_rows_write_the_counting_condition_once() -> None:
+    surge = OVERLOAD.replace('trait = "ChangesHealth@OVERLOAD"', 'trait = "ChangesHealth@SURGE"')
+    actor_tree, _, summary = _import_with(
+        LISTS + CONTROLLER + OVERLOAD + surge, _rules(INFINITE, LEVELS), _index(_node())
+    )
+    assert actor_tree["tpsi"]["MindController"]["ControllingCondition"] == "counted"
+    assert {"ChangesHealth@OVERLOAD2", "ChangesHealth@SURGE2"} <= set(actor_tree["tpsi"])
+    assert (summary.overloads, summary.values) == (2, 3 + 2 * 2 * 5)

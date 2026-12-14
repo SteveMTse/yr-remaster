@@ -49,7 +49,7 @@ _SPAWNER_ROW_KEYS = frozenset({"trait", "field"})
 _MISSILE_FLIGHT_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 
 
-_CONTROLLER_ROW_KEYS = frozenset({"weapon", "trait"})
+_CONTROLLER_ROW_KEYS = frozenset({"weapon", "trait", "condition"})
 _OVERLOAD_ROW_KEYS = frozenset({"section", "counts", "damages", "frames", "trait", "damage_types"})
 
 
@@ -190,11 +190,13 @@ class ControllerRow:
     """One controller's capacity mapping row.
 
     The actor names its control weapon with a key of its own INI section, and that weapon's section holds the
-    damage and the flag that say how many units it takes; `trait` is the controller's trait key in our rules.
+    damage and the flag that say how many units it takes; `trait` is the controller's trait key in our rules,
+    and `condition` the condition that counts its units when its rules name none.
     """
 
     weapon: str
     trait: str
+    condition: str
 
 
 @dataclass(frozen=True)
@@ -508,7 +510,11 @@ def _missile_rows(data: dict[str, object]) -> tuple[MissileRow, ...]:
 def _controller_rows(data: dict[str, object]) -> tuple[ControllerRow, ...]:
     """Read the [[controller]] table out of the mapping table."""
     return tuple(
-        ControllerRow(weapon=_text(entry, "weapon", where), trait=_text(entry, "trait", where))
+        ControllerRow(
+            weapon=_text(entry, "weapon", where),
+            trait=_text(entry, "trait", where),
+            condition=_text(entry, "condition", where),
+        )
         for where, entry in _entries(data, "controller", _CONTROLLER_ROW_KEYS)
     )
 
@@ -941,16 +947,23 @@ def _split_list(text: str) -> list[str]:
     return [item.strip() for item in text.split(",") if item.strip()]
 
 
-def _controlling_condition(
-    actor_key: str, trait_key: str, trait_node: Node, summary: ImportSummary
-) -> str | None:
-    """The condition that numbers a controller's units; None, reported as kept, if its rules name none."""
+def _counting_condition(
+    tree: Tree, actor_key: str, row: ControllerRow, trait_node: Node, summary: ImportSummary
+) -> str:
+    """The condition that counts a controller's units, for what the import writes to count with it.
+
+    A controller whose rules name none takes the row's, so that its rules grant the condition only where
+    something counts with it.
+    """
     condition = _current(trait_node, "ControllingCondition")
-    if condition is None:
-        summary.kept.append(
-            f"{actor_key}: {trait_key} names no ControllingCondition, so nothing can count the units it holds"
-        )
-    return condition
+    if condition is not None:
+        return condition
+    path = (actor_key, row.trait, "ControllingCondition")
+    actor_node = tree.get(actor_key)
+    trait = None if actor_node is None else actor_node.nodes.get(row.trait)
+    if trait is None or "ControllingCondition" not in trait.nodes:
+        _store(tree, path, row.condition, None, summary)
+    return row.condition
 
 
 def _control_armament_names(trait_node: Node) -> frozenset[str]:
@@ -1014,16 +1027,16 @@ def _import_controllers(
     actors: dict[str, Node],
     tree: Tree,
     summary: ImportSummary,
-) -> list[tuple[str, str, Node]]:
+) -> list[tuple[str, ControllerRow, Node]]:
     """Import how each controller of a `[[controller]]` row holds units, from the weapon its section names.
 
     The weapon's Damage is how many units the controller holds, unless it has InfiniteMindControl, when it
     holds any number (D-056). The trait takes the capacity and whether the controller lets its oldest unit go
     to take another, and a controller that refuses units once full has its control armaments gated on its
-    having room. Returns the controllers that hold any number, as (actor key, trait key, trait node), for
+    having room. Returns the controllers that hold any number, as (actor key, row, trait node), for
     `[[overload]]`.
     """
-    unlimited: list[tuple[str, str, Node]] = []
+    unlimited: list[tuple[str, ControllerRow, Node]] = []
     for actor_key, section, actor in _mapped_actors(rules, mapping, actors):
         for row in mapping.controller_rows:
             trait_node = actor.nodes.get(row.trait)
@@ -1043,20 +1056,18 @@ def _import_controllers(
             _store(tree, (*path, "DiscardOldest"), discard, _current(trait_node, "DiscardOldest"), summary)
             summary.controllers += 1
             if infinite:
-                unlimited.append((actor_key, row.trait, trait_node))
+                unlimited.append((actor_key, row, trait_node))
             if control.fires_below is None:
                 continue
-            condition = _controlling_condition(actor_key, row.trait, trait_node, summary)
-            if condition is not None:
-                _import_fire_gates(
-                    actor_key,
-                    actor,
-                    trait_node,
-                    condition=condition,
-                    below=control.fires_below,
-                    tree=tree,
-                    summary=summary,
-                )
+            _import_fire_gates(
+                actor_key,
+                actor,
+                trait_node,
+                condition=_counting_condition(tree, actor_key, row, trait_node, summary),
+                below=control.fires_below,
+                tree=tree,
+                summary=summary,
+            )
     return unlimited
 
 
@@ -1109,7 +1120,7 @@ def _import_overloads(
     tree: Tree,
     summary: ImportSummary,
     *,
-    controllers: list[tuple[str, str, Node]],
+    controllers: list[tuple[str, ControllerRow, Node]],
 ) -> None:
     """Give each controller that holds any number of units the levels of each `[[overload]]` row (D-057).
 
@@ -1123,10 +1134,8 @@ def _import_overloads(
         levels = _overload_levels(rules, row, named, summary)
         if not levels:
             continue
-        for actor_key, trait_key, trait_node in controllers:
-            condition = _controlling_condition(actor_key, trait_key, trait_node, summary)
-            if condition is None:
-                continue
+        for actor_key, controller, trait_node in controllers:
+            condition = _counting_condition(tree, actor_key, controller, trait_node, summary)
             for number, level in enumerate(levels, start=1):
                 trait = f"{row.trait}{number}"
                 fields = (
