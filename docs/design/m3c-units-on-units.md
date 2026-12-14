@@ -66,8 +66,11 @@ it came out. `Infest` takes the drone out of the world in a frame-end task, as t
 `RideTransport` takes a passenger. The task first checks that the vehicle is still alive,
 in the world and free to take a drone: the vehicle may have died, or boarded a transport,
 since the attack, and the drone then stays where it landed. An order given to the drone
-before then cancels `Infest`, as it would any activity, and the drone obeys it. The drone
-keeps its owner throughout. `Infestable`, a trait of ours on the vehicle, holds it:
+before then cancels `Infest`, as it would any activity, and the drone obeys it. So does one
+given during the leap: it cancels the attack, though not the leap, which attacks as it
+lands, so `InfestOnAttack` queues no `Infest` for an attack already cancelled, which would
+drop the order. The drone keeps its owner throughout. `Infestable`, a trait of ours on the
+vehicle, holds it:
 
 - it grants **an infested condition** while it holds a drone. The condition disables the
   vehicle's `Targetable@infestable`, whose target type is the only one the infest weapon
@@ -241,8 +244,8 @@ The drone:
 13. It never attacks a building, nor a unit marked unenterable.
 14. A vehicle killed with a husk on its cell and every cell next to it held kills its drone
     too.
-15. A drone given another order after it lands, before it is inside, obeys it, and the
-    vehicle stays uninfested.
+15. A drone given another order while it leaps at a vehicle obeys it, and the vehicle stays
+    uninfested.
 
 The legionnaire:
 

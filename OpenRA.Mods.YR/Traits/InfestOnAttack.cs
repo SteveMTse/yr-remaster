@@ -73,6 +73,12 @@ namespace OpenRA.Mods.YR.Traits
 				|| !target.Actor.Info.HasTraitInfo<InfestableInfo>())
 				return;
 
+			// A newer order given while the drone leaps has already cancelled the attack, though not the leap, which
+			// can't be cancelled and attacks as it lands: the drone obeys that order rather than go in. Queueing Infest
+			// would drop the order.
+			if (self.CurrentActivity is { IsCanceling: true })
+				return;
+
 			// Cancelling the attack keeps the drone from leaping again; the leap itself can't be cancelled, and Infest
 			// runs once it has finished.
 			self.QueueActivity(false, new Infest(target.Actor, a));
