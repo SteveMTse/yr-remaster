@@ -539,9 +539,9 @@ RunSecondDroneIgnores = function(onDone)
 	end)
 end
 
--- A tank that drives off as the drone leaps at it still takes the drone in: the leap ends on the tank wherever it has
--- got to, not on the cell it left, and the drone goes in from there. The tank sets off as the leap starts, already
--- facing its way, and leaves its cell before the drone, which leaps slowly here, lands on it.
+-- A tank that drives off as the drone leaps at it still takes the drone in: the leap follows the tank, though it
+-- lands the drone on the cell the tank left, and the drone goes in from there. The tank sets off as the leap starts,
+-- already facing its way, and leaves its cell before the drone, which leaps slowly here, lands.
 RunHostMoves = function(onDone)
 	local case = "host-moves"
 	TestMap.Look(HostMovesLane)
