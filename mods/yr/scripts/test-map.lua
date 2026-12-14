@@ -16,7 +16,8 @@
      TEST <map> done                           once every case has a verdict
    A case that trains a unit does it through TestMap.Train; one that uses a support power waits for
    its charge through TestMap.WhenPowerReady. A case that waits for something to happen polls for
-   it through TestMap.Poll or TestMap.WaitFor.
+   it through TestMap.Poll or TestMap.WaitFor. A map whose cases each set their own scene can run
+   them one after another through TestMap.RunInTurn.
 ]]
 
 TestMap = { }
@@ -73,6 +74,18 @@ end
 -- True once the case has a verdict.
 TestMap.HasResult = function(case)
 	return TestMap.Results[case] ~= nil
+end
+
+-- Runs the cases one after another, each a function that takes the function to call once it has passed. A case
+-- that fails never calls it, and its report ends the run.
+TestMap.RunInTurn = function(runs)
+	local function RunFrom(i)
+		if runs[i] ~= nil then
+			runs[i](function() RunFrom(i + 1) end)
+		end
+	end
+
+	RunFrom(1)
 end
 
 -- So a run can be watched.
