@@ -7,12 +7,12 @@ _Claude Code updates this file at the end of every session and every milestone._
 - **Milestone:** M3 (YR Allied and Soviet additions). M0 to M3a are merged into `main`
   (PRs #3 to #18). M3b (the V3, the dreadnought and Boris, with their missiles and planes) is
   done: two stacked PRs on `main` ([report](reports/M3b.md)). M3c (the terror drone and the
-  chrono legionnaire) is under way, stacked on M3b's last part.
+  chrono legionnaire) is under way; it goes up on `main` once M3b's parts are merged.
 - **Branch:** `m3b-spawned-actors` (M3b's part 2), on `m3b-1-missiles` (part 1), on `main`.
 - **Next action:** M3c, on `m3c-units-on-units`: its test maps and their breaks, M3's
   acceptance, the review, the report and the PRs ([plan](reports/M3b.md#next-m3c-plan)).
 - **M3's size:** past double PLAN.md's estimate: M3a came to about 10,400 changed lines and
-  M3b to about 5,900, with M3c still to come.
+  M3b to about 5,970, with M3c still to come.
 
 ## Milestones
 

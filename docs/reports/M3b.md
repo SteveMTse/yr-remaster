@@ -24,8 +24,9 @@ Three pieces of C# carry them, with no engine patch:
   attack (D-044);
 - a trait on Boris sends the team, placed with the engine's air-strike arithmetic (D-045).
 
-Each unit has a self-checking test map (Boris has two), and each map was shown to fail when a
-feature it checks is broken: 32 breaks of the rules and of our C#, every one caught
+Each unit has a self-checking test map, Boris two of his own and a case on M3a's `fortress`
+map, and each map was shown to fail when a feature it checks is broken: 33 breaks of the rules
+and of our C#, every one caught
 ("Verification"). One was caught only after the break itself was corrected, and one only once
 its case was played under fog, on Boris's second map. A case that failed now and then led to a
 fix in the strike plane's rules: it could hover, as every aircraft in upstream's rules can, and
@@ -39,17 +40,18 @@ The importer brings in from Wenbo's files:
 - Boris's team, plane type and recharge, rookie and elite.
 
 A new tool floods a rectangle of a map with water, which gives the dreadnought's test map its
-sea. The skirmish AI's build lists name all three units. Of three 20-minute skirmishes between
-AIs, after the second review's fixes, when this report was first written and on the rules as
-they now stand, the first fielded up to nine V3s at once but no Boris, who needs a battle lab
-and has a small share of the lists, the second a Boris but no V3, and the third up to two V3s
-and no Boris: the AI's picks are partly random. On the skirmish map's dry land no AI can build
-the dreadnought.
+sea. The skirmish AI's build lists name all three units. Three 20-minute skirmishes between AIs
+were played: after the second review's fixes, when this report was first written, and on the
+rules as they now stand. In the first the AIs fielded up to nine V3s at once but no Boris, who
+needs a battle lab and has a small share of the lists; in the second a Boris but no V3; in the
+third up to two V3s and no Boris. The AI's picks are partly random. The skirmish map is all dry
+land, where no AI can build the dreadnought.
 
-**Size.** M3b is about 5,900 changed lines besides this report: 5,450 of code, tests, test maps
-and rules, more than half of them tests and test maps, and 500 of docs. It goes up as two
-stacked PRs of about 2,700 and 3,500 lines ("Pull requests"). With M3a's 10,400, M3 is already
-past twice PLAN.md's estimate, with M3c still to come: see "Next".
+**Size.** M3b is 5,966 changed lines besides this report: 5,482 of code, tests, test maps and
+rules, more than half of them tests and test maps, and 484 of docs. It goes up as two stacked
+PRs of 2,734 and 3,530 lines ("Pull requests"). Those add up to 298 more than the whole, since
+a line that part 1 adds and part 2 changes again counts in both. With M3a's 10,400, M3 is
+already past twice PLAN.md's estimate, with M3c still to come: see "Next".
 
 ## Acceptance
 
@@ -79,7 +81,7 @@ PLAN.md checks M3's acceptance at the end of M3c. M3b's share of it:
 ## Verification
 
 **Test maps.** Each map plays itself and prints a verdict per case
-(`tools/testmaps/run_test_map.py <map>`). The last column lists 32 breaks: 17 of the rules,
+(`tools/testmaps/run_test_map.py <map>`). The last column lists 33 breaks: 18 of the rules,
 each made for one run, most as a rules file after the map's own, and 15 of our C#, each patched
 into the source and built for its runs. The C# break that keeps missiles aboard alive was
 played on both launchers' maps. Every break failed first the case that should catch it, and
@@ -90,13 +92,14 @@ the V3's `holds-still` were caught again. That of `target-captured` was not, whi
 paragraph after the table explains. After the third review the dreadnought's `holds-still` was
 reworked, and its two new breaks were caught. After the fourth review the `boris` map gained
 `mind-control-immune` and the `fortress` map `boris-fires-out`, and after the fifth `boris`
-gained `arms-ifv`; all three new breaks were caught.
+gained `arms-ifv`; all three new breaks were caught. After the sixth, `arms-ifv` gained its
+check of the hero's weapon, whose break was caught too.
 
 | Map | Cases | Breaks that fail it |
 |-----|-------|---------------------|
 | `v3` | faces, launches, reloads, elite, holds-still, killed-aboard, killed-after-launch, captured-aboard, in-flight-owner, target-gone, target-moved | a firing arc of the whole circle (faces); no rebuild (reloads); the rookie weapon at the top rank (elite); no pause while the rocket stands on the launcher, and a launcher freed in the tick its rocket leaves (holds-still); a rocket aboard that survives its launcher (killed-aboard); a rocket lost with its launcher after the launch (killed-after-launch); a rocket aboard that keeps its owner (captured-aboard); a rocket in flight that follows its launcher's owner (in-flight-owner); a rocket lost with its dead target (target-gone); a rocket that chases its target (target-moved) |
 | `dreadnought` | two-places, omni, reloads, holds-still, sunk-aboard, shot-down | both missiles at one place (two-places); no firing arc (omni); no rebuild (reloads); no pause while the missiles stand on the deck, a ship freed in the tick its last missile leaves, and one freed when its first missile leaves (holds-still); missiles aboard that survive the ship (sunk-aboard); a missile that can't be targeted (shot-down) |
-| `boris` | mind-control-immune, arms-ifv, calls-team, one-team-per-recharge, boris-killed, boris-handed-over, plane-shot-down, target-destroyed, target-captured, forced-neutral, promoted-recharge, elite-team, near-edge | a Boris mind control can take (mind-control-immune); an IFV that takes nothing from Boris and fires its own missiles (arms-ifv); no air strike (calls-team); no recharge (one-team-per-recharge); a team that dies with Boris (boris-killed); a team that follows Boris's owner (boris-handed-over); a team that turns back when it loses a plane (plane-shot-down); a team that circles its destroyed target (target-destroyed); planes held to their own rules (forced-neutral); a recharge per rank (promoted-recharge); the rookie's team at the top rank (elite-team); strike planes that hover (near-edge). target-captured's break is caught only under fog, on `boris-fog` |
+| `boris` | mind-control-immune, arms-ifv, calls-team, one-team-per-recharge, boris-killed, boris-handed-over, plane-shot-down, target-destroyed, target-captured, forced-neutral, promoted-recharge, elite-team, near-edge | a Boris mind control can take (mind-control-immune); an IFV that takes nothing from Boris and fires its own missiles, and one that takes the sniper's weapon from him (arms-ifv); no air strike (calls-team); no recharge (one-team-per-recharge); a team that dies with Boris (boris-killed); a team that follows Boris's owner (boris-handed-over); a team that turns back when it loses a plane (plane-shot-down); a team that circles its destroyed target (target-destroyed); planes held to their own rules (forced-neutral); a recharge per rank (promoted-recharge); the rookie's team at the top rank (elite-team); strike planes that hover (near-edge). target-captured's break is caught only under fog, on `boris-fog` |
 | `boris-fog` | struck-under-fog, captured-under-fog | planes that strike a building their side captured (captured-under-fog); struck-under-fog is the control, with no break of its own |
 | `fortress` | boris-fires-out, M3b's one case on M3a's map | a Boris with no weapon to fire out of a transport (boris-fires-out) |
 | `skirmish` | plays | (its one case is the runner's own check for a crash or an exception) |
@@ -244,7 +247,7 @@ All are answered:
 
 The fixes for 1 and 2 were checked against breaks that undo them ("Verification").
 
-A third review, of the branch at `256d157` with both reviews' fixes, would merge the code and
+A third review, of the branch at `1775ac9` with both reviews' fixes, would merge the code and
 required one change, to how the PRs describe themselves, with nine smaller points:
 
 - **Blocking: the parts' descriptions didn't match their commits.** Part 1 holds the design
@@ -287,7 +290,7 @@ It also asked for STATUS.md and this report before the PRs. It found the simulat
 deterministic and free of allocations per tick, a test-map case for every edge case in the
 design note, and no original game data or numbers committed.
 
-A fourth review, of the branch at `9e6616c` with the third review's fixes and this report,
+A fourth review, of the branch at `cb3058a` with the third review's fixes and this report,
 found those fixes sound and their tests able to fail, and the report's figures right. It
 required three changes:
 
@@ -334,7 +337,7 @@ Its other points:
 Beyond its points, the unit tests that load a trait's fields from rules text now share one
 helper, `TraitYaml`, in place of the copies two of them had.
 
-A fifth review, of the five commits after `9e6616c` and this report's edits since, found the
+A fifth review, of the five commits after `cb3058a` and this report's edits since, found the
 code sound. Boris no longer inherits the one template that gave him mind control's target type,
 as upstream's Tanya doesn't. His open-topped armaments fire his own rifle's weapons and count
 as his shots, so the air strike, which answers only its designator, can't be called from inside
@@ -363,10 +366,11 @@ Its other points:
   open-topped transports included.
 - **No case for the IFV, and no word on a transport that is mind-controlled.** The `boris`
   map's new `arms-ifv` puts Boris aboard an IFV beside an enemy tank, which the IFV's own
-  missiles would hit and the hero's weapon can't, then brings in an enemy engineer. It fails
-  if the tank is hurt or the engineer lives, and it failed with Boris taken out of the IFV's
-  modes. A transport that is mind-controlled hands its passengers to the controller, Boris
-  too, as the engine does for every passenger; the design note and "Known gaps" now say so.
+  missiles would hit and the hero's weapon can't, then brings in an enemy engineer. The case
+  fails if the tank is hurt or the engineer lives, and it failed with Boris taken out of the
+  IFV's modes. A transport that is mind-controlled hands its passengers to the controller,
+  Boris too, as the engine does for every passenger; the design note and "Known gaps" now say
+  so.
 - **STATUS.md** was written before PRs #3 to #18 merged. It now starts from `main`.
 - **Task 0599's drafts** were kept only in a scratch folder, so the share's command gave 54%
   for the code where this report said 57%. They are saved with the others now, and the
@@ -380,19 +384,53 @@ mine, started without the longer time limit a twenty-minute game needs, so the r
 it at its default ten minutes, with no exception logged. Started again at 01:25 with that
 limit, it is the third skirmish.
 
+A sixth review, of the whole branch with this report, required two changes, both to the
+history rather than the code:
+
+1. **The count was still in an early commit.** A comment on the `boris` map, in the commit that
+   strikes what Boris was forced to mark (`659f6d8`), still said how many missiles a strike
+   plane fires. That commit and the 33 after it were rewritten before any push. The comment now
+   speaks of a plane's missiles without a number. That commit and the six after it, up to the
+   importer's pitch check (`fbc5d10`), differ from their old versions by that one line, and
+   every tree from the next commit on is the same as before. This report gives the new hashes.
+2. **M3c's branch still held the old commits**, the one with the count among them, since it
+   was started on part 2 before the rewrite. It is never pushed as it stands: once both of
+   M3b's parts are merged, only its own commits go onto `main`. "Next" and STATUS.md said it
+   was stacked on M3b's last part; they now say this.
+
+Its other points:
+
+- **Task 0604**, the proofreading pass over the fourth review's changes, was named in this
+  report but in no commit's trailer. The same rewrite gave the commit it fed its
+  `Delegated-To` trailer.
+- **The sizes** in "Summary" added up to more than M3b's whole, since a line that part 1 adds
+  and part 2 changes again counts in both. "Summary" now says so, and gives the figures
+  unrounded.
+- **The share** was said to reach the target for the tests "when rounded". "Delegation" now
+  says plainly that M3b fell short of it.
+- **`arms-ifv` couldn't tell the hero's weapon from the sniper's**, since both spare vehicles
+  and hit infantry. The `boris` map's weapons now give the two different damage against an
+  engineer, and the case fails unless the IFV's first hit on the engineer is the hero's. It
+  failed with Boris given the sniper's mode, as it did with Boris taken out of the IFV's
+  modes. The subject of the commit that added the case no longer says it shows the hero's
+  weapon.
+- **What becomes of a controlled transport's passengers** was handed to M4 only in the design
+  note. PLAN.md's M4 now lists it, and the design note's row points there.
+- **Wording:** "Summary" now names M3a's `fortress` map among the maps with a case for Boris.
+
 ## Delegation
 
-241 runs went to the three Macs' local models for M3 during M3b, besides those that built the
+242 runs went to the three Macs' local models for M3 during M3b, besides those that built the
 new runner, which its own PR counts. 107 of them were for other work: 28 for M3a, whose fixes
 and report went on meanwhile, and 79 for M3c, which read the engine for its design, critiqued
 and proofread the design, and drafted and checked its first code. M3c's report counts those,
-and its runs since the fourth review. M3b's own 134 ran on:
+and its runs since the fourth review. M3b's own 135 ran on:
 
 - Qwen4 35B-A3B with a 131K context on this MacBook Pro: 32;
-- Qwen4 35B-A3B with 8K on the second MacBook Pro: 71;
+- Qwen4 35B-A3B with 8K on the second MacBook Pro: 72;
 - Gemma 4 26B with 8K on the Mac mini: 31.
 
-The first 111 ran on the old runner, at high reasoning effort, and the last 23 on the new one
+The first 111 ran on the old runner, at high reasoning effort, and the last 24 on the new one
 (`tools/llm/continuation.py`, in a PR of its own), at the highest effort each model offers
 ("Failure patterns").
 
@@ -410,11 +448,16 @@ Where they went:
 
   Every accepted line was reviewed, built and tested first, and the test maps' cases were
   checked against breaks of what they test ("Verification").
-- **In this report: 18 runs.** The 131K slot drafted two of its sections, "What was built" and
-  "Next", and 16 proofreading passes read it: 12 on the second MacBook Pro; 3 on the Mac mini,
-  of which one ran out of tokens (0443) and one ended with a diagnostic (0511); and the last,
-  on the 131K slot, over the fourth review's changes, which found a sentence that contradicted
-  two others (0604).
+- **In this report: 19 runs**, named in its own commits. The 131K slot drafted two of its
+  sections, "What was built" and "Next", and 17 proofreading passes read it: 13 on the second
+  MacBook Pro; 3 on the Mac mini, of which one ran out of tokens (0443) and one ended with a
+  diagnostic (0511); and one on the 131K slot, over the fourth review's changes, which found a
+  sentence that contradicted two others (0604). The second MacBook Pro's last pass, over the
+  fifth review's changes (0631), made six points, and each led to a change: a sentence on the
+  skirmishes that was hard to follow, size figures that didn't add up, parts that added up to
+  more than the whole, a pronoun with no clear subject, shares that didn't say of what, and a
+  trait named only by what it does. Its rewordings of two of them were wrong, so I wrote every
+  change myself.
 - **In no commit: 41 runs.**
   - 22 summarised the engine's and upstream's code for the design note; 2 of them ran out
     of tokens (0357, 0376).
@@ -440,17 +483,18 @@ Where they went:
 **Share.** `tools/llm/delegation_share.py a4e6f58` measures it from `git blame` and the saved
 drafts:
 
-- **56%** of the counted code lines started as a local-model draft (1,757 of 3,162);
+- **55%** of the counted code lines started as a local-model draft (1,757 of 3,187);
 - **70%** of the test lines did (572 of 821);
 - together, 58%.
 
-M3a reached 45% and 41%. M3b reached CLAUDE.md's target of 70% for the tests only when rounded,
-572 of 821 being 69.7%, and fell short of it for the code. The design note had kept three
-pieces for me: the missile's positioning trait, the spawner's launch and the strike's
-placement. In the end the positioning trait and the flight went to the 131K slot too, from a
-spec that fixed their interfaces and arithmetic, and were reviewed line by line. I wrote most
-of the spawner's launch and the strike trait, the AI's lists and the reviews' fixes, and most
-of the Mac mini's drafts ran out before they were done.
+M3a reached 45% of its code lines and 41% of its test lines. M3b fell short of CLAUDE.md's
+target of 70%: 55% of the code lines, 69.7% of the test lines (572 of 821), which only rounds
+to the target, and 58% together. The design note had kept three pieces for me: the missile's
+positioning trait, the spawner's launch and the strike's placement trait. In the end the
+positioning trait and the flight went to the 131K slot too, from a spec that fixed their
+interfaces and arithmetic, and were reviewed line by line. I wrote most of the spawner's launch
+and the strike trait, the AI's lists and the reviews' fixes, and most of the Mac mini's drafts
+ran out before they were done.
 
 **Failure patterns**, most frequent first:
 
@@ -462,8 +506,8 @@ of the Mac mini's drafts ran out before they were done.
    summaries of code, so summaries became its work, and proofreading went to the second MacBook
    Pro. The new runner turns these failures into a checked answer or a diagnostic: a run that
    reaches its token limit before its answer is continued, its reasoning is compacted into
-   notes when the window fills, and its answer is checked before it is accepted. Of M3b's 23
-   runs on it, 20 gave a checked answer and three ended with a diagnostic, all Gemma's: two
+   notes when the window fills, and its answer is checked before it is accepted. Of M3b's 24
+   runs on it, 21 gave a checked answer and three ended with a diagnostic, all Gemma's: two
    proofreading passes, 0511, and 0587, whose answer went over the same few lines until it
    filled the window, and a bug hunt, 0618, whose answer quoted the code in a form the check
    didn't expect. Of its two passes over code comments on the new runner, one found a real
@@ -522,8 +566,9 @@ of the Mac mini's drafts ran out before they were done.
   missile enters the world. A missile left undisposed outside the world, whose traits would
   still tick, would pass them too. Their disposal is upstream ra2's spawner's, which the third
   review read and found right.
-- **The IFV's modes.** `arms-ifv` checks the weapon an IFV takes from Boris, the hero's, as
-  Tanya's is in upstream's rules. No test map checks the one it takes from any other passenger.
+- **The IFV's modes.** `arms-ifv` checks that an IFV takes the hero's weapon from Boris, as it
+  takes Tanya's in upstream's rules, and not the sniper's. No test map checks the weapon it
+  takes from any other passenger.
 - **Boris in a controlled transport.** A transport that is mind-controlled hands its passengers
   to the controller, Boris too, and one unloaded while it is controlled stays the controller's
   when the control ends. That is the engine's handling of every passenger, Tanya included;
@@ -540,7 +585,7 @@ M3b goes up as two stacked PRs. The counts are changed lines, added plus removed
 | PR | Branch → base | Commits | Code, tests, test maps and rules | Docs |
 |----|---------------|---------|----------------------------------|-------------|
 | Part 1 | `m3b-1-missiles` → `main` | 7, `faad7fb` to `28ac20b` | 2,442: C# 874, C# tests 514, Python 460, Python tests 419, TOML 125, Lua 50 | 292 |
-| Part 2 | `m3b-spawned-actors` → `m3b-1-missiles` | 43, from `2e1ac20` to this report | 3,168: Lua 1,628, YAML and strings 790, C# 230, C# tests 203, Python tests 168, Python 131, `.luacheckrc` 12, TOML 6 | 324, and this report |
+| Part 2 | `m3b-spawned-actors` → `m3b-1-missiles` | 46, from `2e1ac20` to this report | 3,200: Lua 1,647, YAML and strings 803, C# 230, C# tests 203, Python tests 168, Python 131, `.luacheckrc` 12, TOML 6 | 330, and this report |
 
 Part 1 holds the design note, the C# of both the missiles and the air strike as first written,
 and the importer's new rows, each piece with its unit tests; no unit uses them yet. Part 2 adds
@@ -549,8 +594,8 @@ reviews' fixes. Those also change part 1's traits and importer, and add C# of th
 strike's sparing rule, `AirstrikeAttack`, and the armament names' check, `ArmamentNamesCheck`,
 each with its unit tests. Each fix is a commit of its own after the units, which is why the
 fixes are not moved into part 1: most are shown to work by a test-map case that needs the
-units, and the two that unit tests show, the importer's pitch check (`e057d20`) and the strike
-plane's rules check (`3fbca84`), stay with the other fixes of their reviews, so that each
+units, and the two that unit tests show, the importer's pitch check (`fbc5d10`) and the strike
+plane's rules check (`3ffc465`), stay with the other fixes of their reviews, so that each
 review's fixes read as one run of commits. So part 1's code is final only with part 2, and the
 two are meant to be merged together. Every commit of both parts was built and tested on its own
 in a scratch copy, as CI does.
@@ -558,9 +603,9 @@ in a scratch copy, as CI does.
 ## Next: M3c plan
 
 M3c is items 12 and 13 of M3's design note, the units acting on units, on a branch named
-`m3c-units-on-units` stacked on M3b's last part. Its design note is written, three local-model
-critiques of the draft added nine cases to it, and its stubs, first tests and first drafts were
-under way while this part was reviewed.
+`m3c-units-on-units`, which goes up on `main` once both of M3b's parts are merged. Its design
+note is written, three local-model critiques of the draft added nine cases to it, and its
+stubs, first tests and first drafts were under way while this part was reviewed.
 
 - **The terror drone (`DRON`)** keeps upstream's leap at its target. A soldier dies at once; a
   vehicle takes the drone in, and the drone damages it from inside at its weapon's rate until
