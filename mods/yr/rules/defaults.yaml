@@ -47,10 +47,11 @@
 	Inherits@erasable: ^Erasable
 	# Every vehicle is in the crush class omnicrushable, which only the battle fortress's locomotor crushes; the
 	# rules import leaves a vehicle the original makes resistant only in the class vehicle, which nothing crushes.
-	# Unlike a soldier, a vehicle never tries to get out of the way.
+	# Unlike a soldier, a vehicle never tries to get out of the way: the engine warns a unit when a roll from 0 to 99 is at
+	# most WarnProbability, so only a value below zero rules it out.
 	Crushable:
 		CrushClasses: vehicle, omnicrushable
-		WarnProbability: 0
+		WarnProbability: -1
 	# A terror drone may leap onto any vehicle and ride inside it (D-047). While one is inside, the vehicle loses the
 	# target type the drone's infest weapon aims at, so that no second drone picks it, as it does while frozen.
 	EdibleByLeap:
