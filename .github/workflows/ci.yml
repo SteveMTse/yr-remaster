@@ -22,8 +22,8 @@ jobs:
       - name: Clone repository
         uses: actions/checkout@v6
 
-      # Keep this in step with the .NET version the pinned engine targets
-      # (see docs/STATUS.md "Toolchain"); update it together with ENGINE_VERSION.
+      # Keep this in step with the .NET version the pinned engine targets and with
+      # global.json (D-012); update all three together with ENGINE_VERSION.
       - name: Install .NET
         uses: actions/setup-dotnet@v5
         with:
@@ -74,11 +74,9 @@ jobs:
 
       - name: Shellcheck
         run: |
-          files=$(git ls-files 'tools/**/*.sh' 'platform/**/*.sh' 'tools/git/*')
+          files=$(git ls-files 'tools/**/*.sh' 'platform/**/*.sh' 'tools/git/pre-commit' 'tools/git/hook-launcher')
           if [ -n "$files" ]; then shellcheck $files; fi
 
+      # The same script as the local pre-commit hook, over every tracked file.
       - name: No game data tracked
-        run: |
-          if git ls-files | grep -iE '\.(mix|vxl|hva|csf|aud|bag|idx|bik|map|mpr|yrm)$'; then
-            echo "Game data must never be committed"; exit 1
-          fi
+        run: tools/git/pre-commit --all

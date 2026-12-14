@@ -1,0 +1,23 @@
+# Files that upstream OpenRA/ra2 ships with extensions the pre-commit hook would
+# otherwise reject; allowlisted as-is per docs/PLAN.md M0 step 2.
+# One repository-relative path per line; '#' starts a comment. Only exact paths
+# listed here pass, so new files with these extensions are still rejected.
+mods/ra2/bits/ammopips.shp
+mods/ra2/bits/animations/clock.shp
+mods/ra2/bits/assaultmove.shp
+mods/ra2/bits/cameos/acnsicon.shp
+mods/ra2/bits/cameos/scnsicon.shp
+mods/ra2/bits/camera.shp
+mods/ra2/bits/isodepth.shp
+mods/ra2/bits/mpspawn.shp
+mods/ra2/bits/pip-disguise.shp
+mods/ra2/bits/pipsra.shp
+mods/ra2/bits/projectiles/zbomb.shp
+mods/ra2/bits/structures/cgwash06_a.shp
+mods/ra2/bits/structures/cgwt01.shp
+mods/ra2/bits/structures/gaweth.shp
+mods/ra2/bits/structures/ngweapbb.shp
+mods/ra2/bits/ts-mousepal.pal
+mods/ra2/bits/tscameo.pal
+mods/ra2/bits/undeploy.shp
+mods/ra2/bits/waypoint.shp

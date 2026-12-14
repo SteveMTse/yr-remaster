@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+# Enforces CLAUDE.md hard rule 1: original game data and anything derived from it
+# never enters git. Git runs it through tools/git/hook-launcher, which `make hooks`
+# copies into the hooks folder, so paths are resolved from
+# `git rev-parse --show-toplevel` rather than from $0; CI runs the
+# same script with --all to audit what is already tracked. Merges run this check
+# through pre-merge-commit, and both hooks are installed by `make hooks`. One source
+# of truth for "what counts as game data".
+set -euo pipefail
+
+usage() {
+	cat <<'EOF'
+Usage: tools/git/pre-commit [--all | --help]
+
+Blocks original game data and derived files from being committed.
+
+  (no option)   check the paths staged for this commit
+  --all         check every path in the index instead (CI audit; includes staged additions)
+  -h, --help    print this usage on stdout and exit 0
+
+Exit status: 0 nothing blocked, 1 at least one path blocked, 2 bad usage, not a git
+work tree, or git could not list the files. Exceptions are exact repo-relative paths,
+one per line, in tools/git/allowlist.txt; blank lines and #-comments are ignored.
+EOF
+}
+
+# Usage errors go to stderr so CI can tell them apart from blocked files.
+usage_error() {
+	printf '%s\n' "pre-commit: $1" >&2
+	usage >&2
+	exit 2
+}
+
+allowlist=""
+
+# A missing allowlist is not an error: a fresh checkout may have no exceptions yet.
+load_allowlist() {
+	local file="$1" line entry=""
+	[ -f "$file" ] || return 0
+	while IFS= read -r line || [ -n "$line" ]; do
+		line="${line%$'\r'}"   # allowlists edited on Windows keep CRLF endings
+		line="${line#"${line%%[![:space:]]*}"}"
+		line="${line%"${line##*[![:space:]]}"}"
+		case "$line" in ''|'#'*) continue ;; esac
+		entry="$entry$line"$'\n'
+	done < "$file"
+	allowlist="${entry%$'\n'}"
+}
+
+is_allowed() {
+	local path="$1" line
+	[ -n "$allowlist" ] || return 1
+	# Whole-line string compare, so a prefix of an allowed path is not enough and
+	# glob characters in the path cannot match as patterns.
+	while IFS= read -r line; do
+		if [ "$line" = "$path" ]; then
+			return 0
+		fi
+	done <<< "$allowlist"
+	return 1
+}
+
+# Prints the reason $1 must stay out of git, or nothing when it may be committed.
+classify() {
+	local path="$1" base ext lower
+	if is_allowed "$path"; then
+		return 0
+	fi
+	# macOS file systems ignore case, so GENERATED/art.png and mods/yr/rules/Imported/x
+	# are the same paths as their lower-case spellings; every folder pattern below
+	# matches against $lower. The allowlist compare above stays exact on purpose.
+	lower="$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')"
+	# Only the final component carries an extension: dir.mix/file has none.
+	base="${lower##*/}"
+	ext=""
+	case "$base" in
+		*.*) ext="${base##*.}" ;;
+	esac
+	case "$ext" in
+		mix|shp|vxl|hva|tmp|pal|csf|aud|bag|idx|bik|wav|map|mpr|yrm|ini|mmx|yro)
+			printf '%s\n' "game-data extension .$ext"
+			return 0
+			;;
+	esac
+	# The bare names are listed too: a gitlink or symlink named exactly `engine`
+	# matches no `engine/*` pattern, yet it still points at the data folder.
+	case "$lower" in
+		engine|engine/*|engine_temp|engine_temp/*|generated|generated/*|build|build/*|.delegation|.delegation/*)
+			printf '%s\n' "data folder"
+			return 0
+			;;
+	esac
+	# Importers write values generated from the original game files into imported/
+	# folders. A directory component named exactly imported is blocked; a file
+	# merely named imported_something is not. The leading slash lets
+	# mods/yr/imported/x match, the trailing one stops a final component from being
+	# mistaken for a directory.
+	case "$lower" in
+		mods/yr/*)
+			case "/${lower#mods/yr/}" in
+				*/imported/*)
+					printf '%s\n' "data folder"
+					return 0
+					;;
+			esac
+			# Hand-written test maps are ours; the campaign maps are not.
+			case "$lower" in
+				mods/yr/maps/test/*) : ;;
+				mods/yr/maps/*)
+					printf '%s\n' "data folder"
+					return 0
+					;;
+			esac
+			;;
+	esac
+}
+
+mode=staged
+case "$#" in
+	0) ;;
+	1) case "$1" in
+		   --all) mode=all ;;
+		   -h|--help) usage; exit 0 ;;
+		   *) usage_error "unknown option '$1'" ;;
+	   esac ;;
+	*) usage_error "expected at most one argument, got $#" ;;
+esac
+
+if ! root="$(git rev-parse --show-toplevel)"; then
+	printf '%s\n' "pre-commit: not inside a git work tree" >&2
+	exit 2
+fi
+# Git prints repo-relative paths, so the queries below only work from the root.
+cd "$root"
+
+load_allowlist "$root/tools/git/allowlist.txt"
+
+if [ "$mode" = all ]; then
+	sources=(git ls-files -z)
+else
+	# Lower-case d excludes deletions and keeps every other status, type changes
+	# (T) included: removing or replacing a mistake must never be blocked. NUL
+	# separation keeps paths with spaces or newlines intact.
+	sources=(git diff --cached --name-only --diff-filter=d -z)
+fi
+
+# The path list goes through a temporary file rather than process substitution, so
+# that a failing git command (a corrupt index, say) stops the hook instead of
+# silently yielding an empty list and letting the commit through unchecked.
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+if ! "${sources[@]}" > "$tmp"; then
+	printf '%s\n' "pre-commit: could not list files with git; refusing to continue" >&2
+	exit 2
+fi
+
+blocked=0
+while IFS= read -r -d '' path; do
+	reason="$(classify "$path")"
+	if [ -n "$reason" ]; then
+		printf '  %s  (%s)\n' "$path" "$reason" >&2
+		blocked=$((blocked + 1))
+	fi
+done < "$tmp"
+
+if [ "$blocked" -gt 0 ]; then
+	{
+		if [ "$mode" = all ]; then
+			printf '%s\n' "" \
+				"pre-commit: $blocked tracked file(s) look like original game data." \
+				"Original game data and derived files must stay out of git (CLAUDE.md hard rule 1);" \
+				"remove them from the index with 'git rm --cached <path>'."
+		else
+			printf '%s\n' "" \
+				"pre-commit: $blocked staged file(s) look like original game data." \
+				"Original game data and derived files must stay out of git (CLAUDE.md hard rule 1);" \
+				"unstage them with 'git restore --staged <path>'."
+		fi
+		printf '%s\n' "Genuine exceptions from upstream belong in tools/git/allowlist.txt, one exact path per line."
+	} >&2
+	exit 1
+fi
+
+exit 0

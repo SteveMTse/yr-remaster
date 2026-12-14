@@ -24,12 +24,15 @@
 # to check your mod yaml for errors, run:
 #   make [RUNTIME=net6] [TREAT_WARNINGS_AS_ERRORS=false] test
 #
+# to install the git pre-commit hook that keeps game data out of the repo, run:
+#   make hooks
+#
 # the following are internal sdk helpers that are not intended to be run directly:
 #   make check-variables
 #   make check-sdk-scripts
 #   make check-packaging-scripts
 
-.PHONY: check-sdk-scripts check-packaging-scripts check-variables engine all clean version check-scripts check test
+.PHONY: check-sdk-scripts check-packaging-scripts check-variables engine all clean version check-scripts check test hooks
 .DEFAULT_GOAL := all
 
 PYTHON = $(shell command -v python3 2> /dev/null)
@@ -195,3 +198,7 @@ endif
 test: all
 	@echo "Testing $(MOD_ID) mod MiniYAML..."
 	@./utility.sh --check-yaml
+
+# See docs/design/pre-commit-hook.md for why the hooks are copied launchers.
+hooks:
+	@tools/git/install-hooks.sh

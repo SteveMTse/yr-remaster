@@ -32,8 +32,14 @@ one-line reason.
   `/v1/chat/completions` endpoint.
 - **Model:** the ~35B Qwen model Wenbo has loaded. Its exact id goes in
   `LMSTUDIO_MODEL` in `.claude/settings.local.json`; confirm it with
-  `python3 tools/llm/delegate.py --list-models`. Use a context length of at least
-  64k tokens, temperature 0.2 for code, and `--max-tokens 16384` for whole files.
+  `python3 tools/llm/delegate.py --list-models`. Load it with
+  `lms load <id> -c 131072 --parallel 1` (D-010: the 1M-token default ran the GPU
+  out of memory), use temperature 0.2 for code, and `--max-tokens 16384` for whole
+  files.
+- It is a **reasoning model**: it thinks before answering, and the thinking counts
+  against `--max-tokens`. A 175-line script cost about 13k completion tokens in
+  round 1 (170 s) but only 2k in a focused revision round (29 s). Never go below
+  16384 for a whole file, or the answer gets cut off.
 - Memory: the model, builds and the game share 64 GB. If memory pressure shows up
   during long play-tests, unload the model (`lms unload --all`) for the play-test
   and reload it afterwards.
@@ -44,8 +50,8 @@ one-line reason.
 ## Calling it
 
 1. **MCP tools** (preferred inside Claude Code): `mcp__lmstudio__delegate_task` and
-   `mcp__lmstudio__list_local_models`, from `.mcp.json` (needs `python3 -m pip
-   install mcp`).
+   `mcp__lmstudio__list_local_models`, from `.mcp.json`, which runs the server with the repo venv's
+   Python (`.venv`, set up from `requirements-dev.txt`; D-008).
 2. **CLI** (same behaviour; use it for background runs):
 
 ```bash
@@ -128,6 +134,16 @@ from a local model than whole directories.
 - **Watch closely:** anything touching the simulation tick (determinism and
   allocations); OpenRA APIs it may half-remember from older engine versions; error
   handling; off-by-one ranges in binary parsers.
+- **Seen so far** (M0, task 0001, the pre-commit hook in bash):
+  - It followed a detailed spec closely: every rule, bash 3.2 limits, NUL-safe
+    reading, and shellcheck-clean on the first try; 45 of 45 independent tests passed.
+  - It missed a fail-closed requirement the spec didn't spell out: `done < <(cmd)`
+    hides the command's exit status. **Spec rule:** for checks and gates, state
+    what must happen when a dependency (git, a file, the network) fails.
+  - It defaulted to 4-space indentation in shell. **Spec rule:** name the
+    indentation and point at a repo file in the same language as the style example.
+  - One comment stated a wrong fact about the project (where `imported/` data comes
+    from). Review comments for facts, not only code.
 - Record new patterns here when you see them, so future specs get better.
 
 ## Reporting

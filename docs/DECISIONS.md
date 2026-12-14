@@ -48,3 +48,52 @@ lifting. Decision: Claude Code designs, specifies, tests, reviews and integrates
 local model drafts most implementation (target ≥ 70 % of new lines) under the review
 loop in docs/LOCAL_LLM.md. An independent `code-reviewer` subagent and CI gate every PR.
 Consequences: More review effort per line; quality bar unchanged.
+
+## D-008 — Python tooling in a repo-local venv on Python 3.12 (2026-12-11, M0)
+Context: macOS ships Python 3.9; the tools need 3.11+. Homebrew's Python refuses
+`pip install --user` (PEP 668, "externally managed"), so the setup step in
+GETTING_STARTED.md can't work as written. Decision: Homebrew `python@3.12` (the
+version CI uses) runs a git-ignored `.venv/` holding requirements-dev.txt; run the
+linters and tests as `.venv/bin/ruff`, `.venv/bin/mypy`, `.venv/bin/pytest`.
+`.mcp.json` starts the MCP server with `.venv/bin/python3`, because it needs the
+`mcp` package. Standard-library tools such as `delegate.py` still run with any
+`python3` ≥ 3.11 (Homebrew's default is on PATH). Consequences: a fresh clone
+needs `python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt`.
+
+## D-009 — .NET 6 SDK installed per user, without sudo (2026-12-11, M0)
+Context: The pinned engine (`release-20231010`) targets .NET 6. The official .pkg
+installer needs sudo. Decision: install SDK 6.0.428 (arm64) with Microsoft's
+`dotnet-install.sh --channel 6.0` into `~/.dotnet`. With Wenbo's approval,
+`~/.zprofile` exports `DOTNET_ROOT=$HOME/.dotnet` and puts it first on PATH.
+.NET 6 is out of support, but M1 builds the pinned engine as-is; M2 upgrades the
+engine and asks Wenbo before any .NET retarget. Consequences: login shells find
+`dotnet`; shells opened before the change need `source ~/.zprofile`.
+
+## D-010 — LM Studio loads the Qwen model at 128k context, 1 slot (2026-12-11, M0)
+Context: The model was loaded with a 1,048,576-token context and 4 parallel slots.
+The first real request ran the GPU out of memory
+(`kIOGPUCommandBufferCallbackErrorOutOfMemory`) and left the Metal backend
+unusable until reload. Decision: load it with
+`lms load qwen4-35b-a3b-uncensored -c 131072 --parallel 1 --gpu max`: twice the
+64k the delegation rules need, one delegation at a time as LOCAL_LLM.md requires.
+Consequences: about 37 GiB resident while loaded, which leaves room for builds;
+unload it for long play-tests.
+
+## D-011 — Hand-made yr test maps are committed (2026-12-11, M0)
+Context: The plan ignores `mods/yr/maps/` (maps assembled from Wenbo's files) but
+M3 puts our own test maps in `mods/yr/maps/test/`. Decision: `.gitignore` and the
+pre-commit hook block `mods/yr/maps/` except `mods/yr/maps/test/`. Test maps must
+be built only from our own YAML and the engine's map format, never from imported
+original maps. Consequences: review checks each new test map's origin.
+
+## D-012 — global.json pins the .NET SDK to the engine's version (2026-12-11, M0)
+Context: CI's `make check` failed with 211 analyzer errors (IDE0090, CA1854, …)
+in the engine's own code. The ubuntu-24.04 runner has newer .NET SDKs
+preinstalled, and without a pin `dotnet` picks the newest one, whose analyzers
+are stricter than the ones the pinned engine was written against. Upstream ra2
+works around this by uninstalling the system .NET in CI. Decision: a root
+`global.json` asks for SDK 6.0.100 with `rollForward: latestFeature` (any 6.0.x).
+It applies to every `dotnet` command under the repo, the fetched `engine/`
+included, so CI and the Mac build with the same SDK even when newer ones are
+installed. Consequences: the engine upgrade in M2 must update `global.json`, the CI
+`dotnet-version` and the STATUS toolchain row together.
