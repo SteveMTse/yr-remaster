@@ -33,12 +33,13 @@ creator if it has no master, and gives it to its master's owner (`MindControllab
 to `:61`); the change, like every change of owner, happens at the end of the tick. Freeing
 a unit sends it back to its creator, or to the fallback player when the creator has lost
 the game (`:94` to `:101`). The fallback player is the one named `Creeps` unless a unit's
-rules name another, and the lookup throws if the map has none (`:101`): upstream's skirmish
-maps define it, our test maps do where a side can lose, and every map our importer
-assembles must. A unit that changes owner in any other way loses its master (`:123`), and
-so does one that dies or is disposed of (`:113`, `:118`). Upstream's `^MindControllable`
-template makes a unit a target of type `MindControl` only while it isn't held, so no
-controller can take a unit that another controller holds.
+rules name another, and the lookup throws if the map has none (`:101`). Upstream's maps
+define it, and so do our test maps; a map lint of ours, `CheckFallbackOwners`, reports a
+map that lacks the fallback player of any unit, so every map our importer assembles will
+have to define it too. A unit that changes owner in any other way loses its master
+(`:123`), and so does one that dies or is disposed of (`:113`, `:118`). Upstream's
+`^MindControllable` template makes a unit a target of type `MindControl` only while it
+isn't held, so no controller can take a unit that another controller holds.
 
 ## Behaviour
 
@@ -288,6 +289,9 @@ rectangle of cells and it acts at once (task 0740).
   that refuses when full names a controlling condition and gates its armaments on it. Its
   checks take their inputs as arguments, as `CheckFrozenActors`'s do, so the tests run them
   without a ruleset.
+- **`CheckFallbackOwners`** (ours, a map lint): every player that a `MindControllable`
+  names as its `FallbackOwner` is one of the map's, since the game looks that player up as
+  it frees a unit whose creator has lost, and throws where the map has none.
 - **`WithMindControllerPipsDecoration`** (upstream's, changed): a controller without a
   limit, and with no `PipCount`, shows a full pip for each unit it holds (D-062).
 - **`CheckFrozenActors`** (ours, M3c): `MindController` and `MindControllable` join the
