@@ -96,6 +96,8 @@ class Completion:
     finish_reason: str | None
     usage: dict[str, Any]
     seconds: float
+    # Reasoning models put their thinking here, separate from the answer.
+    reasoning: str = ""
 
 
 # --------------------------------------------------------------------------- HTTP
@@ -161,11 +163,12 @@ def _complete(
     try:
         choice = resp["choices"][0]
         text = str(choice["message"]["content"] or "")
+        reasoning = str(choice["message"].get("reasoning_content") or "")
         finish = choice.get("finish_reason")
     except (KeyError, IndexError, TypeError) as e:
         raise DelegationError(f"Unexpected response shape from LM Studio: {json.dumps(resp)[:1000]}") from e
     usage = resp.get("usage") or {}
-    return Completion(text=text, finish_reason=finish, usage=usage, seconds=seconds)
+    return Completion(text=text, finish_reason=finish, usage=usage, seconds=seconds, reasoning=reasoning)
 
 
 # --------------------------------------------------------------------------- Context
@@ -238,6 +241,9 @@ def _warnings(
     output: str, completion: Completion, n_blocks: int, manifest: list[dict[str, Any]]
 ) -> list[str]:
     warnings = []
+    if not strip_thinking(completion.text):
+        what = "only reasoning (see the raw file)" if completion.reasoning.strip() else "nothing at all"
+        warnings.append(f"The model returned no answer, {what}. Retry, or split the task.")
     if completion.finish_reason == "length":
         warnings.append(
             "Output hit max_tokens and is probably cut off. Raise --max-tokens or split the task."
@@ -271,7 +277,9 @@ def _resolve_model(model: str | None) -> str:
     return available[0]
 
 
-def _write_outputs(task_id: str, out_path: str | None, output: str, prompt: str, raw: str) -> pathlib.Path:
+def _write_outputs(
+    task_id: str, out_path: str | None, output: str, prompt: str, completion: Completion
+) -> pathlib.Path:
     out_file = pathlib.Path(out_path) if out_path else DELEGATION_DIR / "out" / f"{task_id}.txt"
     if not out_file.is_absolute():
         out_file = REPO_ROOT / out_file
@@ -281,7 +289,9 @@ def _write_outputs(task_id: str, out_path: str | None, output: str, prompt: str,
     raw_file = DELEGATION_DIR / "raw" / f"{task_id}.md"
     raw_file.parent.mkdir(parents=True, exist_ok=True)
     raw_file.write_text(
-        f"# Task {task_id}\n\n## Prompt\n\n{prompt}\n\n## Response\n\n{raw}\n", encoding="utf-8"
+        f"# Task {task_id}\n\n## Prompt\n\n{prompt}\n\n"
+        f"## Reasoning\n\n{completion.reasoning}\n\n## Response\n\n{completion.text}\n",
+        encoding="utf-8",
     )
     return out_file
 
@@ -321,7 +331,7 @@ def delegate(
     completion = _complete(model, prompt, temperature=temperature, max_tokens=max_tokens, timeout=timeout)
     cleaned = strip_thinking(completion.text)
     output, n_blocks = extract_code(cleaned) if extract else (cleaned + "\n", -1)
-    out_file = _write_outputs(task_id, out_path, output, prompt, completion.text)
+    out_file = _write_outputs(task_id, out_path, output, prompt, completion)
 
     result: dict[str, Any] = {
         "task_id": task_id,

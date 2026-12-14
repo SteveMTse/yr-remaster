@@ -67,7 +67,7 @@ jobs:
           ruff format --check tools tests
 
       - name: Mypy (strict)
-        run: mypy tools
+        run: mypy
 
       - name: Pytest with coverage
         run: pytest --cov=tools --cov-report=term-missing
@@ -75,7 +75,7 @@ jobs:
       - name: Shellcheck
         run: |
           files=$(git ls-files 'tools/**/*.sh' 'platform/**/*.sh' 'tools/git/pre-commit' 'tools/git/hook-launcher')
-          if [ -n "$files" ]; then shellcheck $files; fi
+          if [ -n "$files" ]; then shellcheck -x $files; fi
 
       # The same script as the local pre-commit hook, over every tracked file.
       - name: No game data tracked

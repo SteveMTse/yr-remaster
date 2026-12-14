@@ -97,3 +97,35 @@ It applies to every `dotnet` command under the repo, the fetched `engine/`
 included, so CI and the Mac build with the same SDK even when newer ones are
 installed. Consequences: the engine upgrade in M2 must update `global.json`, the CI
 `dotnet-version` and the STATUS toolchain row together.
+
+## D-013 — Render through Metal on Apple platforms (2026-12-11, M1)
+Context: Wenbo wants the remaster to use Apple's own graphics and game APIs for the
+best performance. OpenRA renders with OpenGL through SDL2; Apple deprecated OpenGL
+on macOS and OpenGL ES on iOS. The engine loads its renderer as a plug-in
+(`Game.Platform=<Name>` → `OpenRA.Platforms.<Name>.dll`), behind a small set of
+interfaces, and has only four shaders. Decision: write our own
+`OpenRA.Platforms.Metal` (C#) over a thin native Metal layer (Swift since D-014), in a new
+milestone M2b right after the M2 engine upgrade. Window, input and audio stay on
+SDL2 and OpenAL; frames are paced with CADisplayLink (ProMotion). The OpenGL
+platform stays as a fallback. M1 measures the OpenGL baseline; M2b must match its
+pictures and beat or equal its frame times. The same native layer is Plan A for iOS (M12),
+replacing OpenGL ES. Other Apple APIs go where they fit: MetalFX as a run-time HD
+candidate (M6), Game Mode and the Game Controller framework (M11). GameKit is out
+because it needs a paid account (D-004). Consequences: one more milestone. No
+engine fork: the renderer is our own assembly, and only engine patches for gaps in
+the platform interfaces are allowed (each with a DECISIONS entry).
+
+## D-014 — Swift for Apple-native code; game logic stays in OpenRA's C# (2026-12-12, M1)
+Context: Wenbo asked for Swift and Metal, and chose between moving only the
+Apple-native code to Swift and rewriting the game in Swift without OpenRA.
+Decision: every piece of Apple-native code is Swift: the M2b Metal layer
+(`libyrmetal.dylib`, a Swift package exporting a C API with `@_cdecl` for the C#
+renderer to P/Invoke), CADisplayLink pacing, Game Controller and Game Mode
+integration (M11), and the iOS host app (M12). Objective-C is used only where a
+system API has no Swift form. The game simulation, rules, AI and UI stay in the
+OpenRA engine's C#, and the offline developer tools stay in Python (they never
+ship). Rejected: a full Swift rewrite of the engine (lockstep simulation,
+pathfinding, networking, replays, map editor, UI): many times the size of the
+current plan, for no gain the player would see. Consequences: M2b's native layer
+is written in Swift; the C# side marshals only plain C types across the boundary.
+

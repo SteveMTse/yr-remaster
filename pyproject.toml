@@ -18,7 +18,9 @@ ignore = [
 [tool.mypy]
 strict = true
 python_version = "3.11"
-files = ["tools"]
+files = ["tools", "tests"]
+# The tests import the tools as top-level modules, as pytest runs them.
+mypy_path = "tools/import:tools/llm:tools/perf"
 exclude = ["^engine/"]
 
 [[tool.mypy.overrides]]
