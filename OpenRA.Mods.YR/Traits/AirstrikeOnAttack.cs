@@ -22,9 +22,11 @@ namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("Calls a team of planes at what its designator armaments fire at. A shot after the recharge sends the team in",
 		"from the map's edge, as the engine's airstrike power does. The planes attack the target, as a forced attack",
-		"would, until their ammunition is gone or the target is, then fly back out the way they came. They need an",
-		"AmmoPool and a Rearmable that names no building: an aircraft that can't rearm keeps circling its target with",
-		"empty guns.")]
+		"would, until their ammunition is gone or the target is, then fly back out the way they came. If the designator",
+		"could attack the target without force when it marked it, the planes attack it only while that is still so: an",
+		"enemy's building that the caller's side captures before the team arrives is spared. The planes need an",
+		"AttackAircraft, an AmmoPool and a Rearmable that names no building: an aircraft that can't rearm keeps circling",
+		"its target with empty guns.")]
 	public class AirstrikeOnAttackInfo : ConditionalTraitInfo
 	{
 		[ActorReference(typeof(AircraftInfo))]
@@ -69,6 +71,9 @@ namespace OpenRA.Mods.YR.Traits
 
 			if (!rules.Actors.TryGetValue(UnitType.ToLowerInvariant(), out var plane))
 				throw new YamlException($"{ai.Name} calls {UnitType}, which isn't an actor.");
+
+			if (!plane.HasTraitInfo<AttackAircraftInfo>())
+				throw new YamlException($"{ai.Name} calls {UnitType}, which needs an AttackAircraft to attack the target.");
 
 			if (!plane.HasTraitInfo<AmmoPoolInfo>())
 				throw new YamlException($"{ai.Name} calls {UnitType}, which needs an AmmoPool: its planes leave once it is empty.");

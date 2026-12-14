@@ -32,10 +32,14 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		// Checks a unit named "boris" that has an armament named "secondary" and calls the plane "plane", whose traits
-		// are given: by default an ammunition pool and a Rearmable that names no building.
+		// are given: by default an attack, an ammunition pool and a Rearmable that names no building.
 		static void Check((string Key, string Value)[] fields, TraitInfo[] planeTraits = null)
 		{
-			planeTraits ??= new TraitInfo[] { Load<AmmoPoolInfo>(), Load<RearmableInfo>(("RearmActors", "")) };
+			planeTraits ??= new TraitInfo[]
+			{
+				Load<AttackAircraftInfo>(), Load<AmmoPoolInfo>(), Load<RearmableInfo>(("RearmActors", ""))
+			};
+
 			var rules = new Ruleset(
 				new Dictionary<string, ActorInfo> { { "plane", new ActorInfo("plane", planeTraits) } },
 				new Dictionary<string, WeaponInfo>(),
@@ -93,24 +97,34 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void APlaneThatCantAttackIsRefused()
+		{
+			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
+				new TraitInfo[] { Load<AmmoPoolInfo>(), Load<RearmableInfo>(("RearmActors", "")) }), "AttackAircraft");
+		}
+
+		[Test]
 		public void APlaneWithoutAmmunitionIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
-				new TraitInfo[] { Load<RearmableInfo>(("RearmActors", "")) }), "AmmoPool");
+				new TraitInfo[] { Load<AttackAircraftInfo>(), Load<RearmableInfo>(("RearmActors", "")) }), "AmmoPool");
 		}
 
 		[Test]
 		public void APlaneWithoutRearmableIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
-				new TraitInfo[] { Load<AmmoPoolInfo>() }), "Rearmable");
+				new TraitInfo[] { Load<AttackAircraftInfo>(), Load<AmmoPoolInfo>() }), "Rearmable");
 		}
 
 		[Test]
 		public void APlaneThatRearmsAtABuildingIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
-				new TraitInfo[] { Load<AmmoPoolInfo>(), Load<RearmableInfo>(("RearmActors", "afld")) }), "Rearmable");
+				new TraitInfo[]
+				{
+					Load<AttackAircraftInfo>(), Load<AmmoPoolInfo>(), Load<RearmableInfo>(("RearmActors", "afld"))
+				}), "Rearmable");
 		}
 	}
 }
