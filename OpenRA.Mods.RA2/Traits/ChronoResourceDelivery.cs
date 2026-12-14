@@ -51,6 +51,7 @@ namespace OpenRA.Mods.RA2.Traits
 		readonly ChronoResourceDeliveryInfo info;
 
 		IPositionable positionable;
+		Mobile mobile;
 		DockClientManager dockClient;
 		CPos? destination;
 		Actor dockHostActor;
@@ -65,12 +66,18 @@ namespace OpenRA.Mods.RA2.Traits
 		void INotifyCreated.Created(Actor self)
 		{
 			positionable = self.Trait<IPositionable>();
+			mobile = self.TraitOrDefault<Mobile>();
 			dockClient = self.Trait<DockClientManager>();
 		}
 
 		void ITick.Tick(Actor self)
 		{
 			if (!destination.HasValue)
+				return;
+
+			// The jump stands in for the drive to the refinery, so it waits whenever the drive would: while the
+			// miner can't move, as while it is held frozen.
+			if (mobile != null && (mobile.IsTraitDisabled || mobile.IsTraitPaused))
 				return;
 
 			if (ticksTillCheck <= 0)

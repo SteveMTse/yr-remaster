@@ -6,3 +6,9 @@ World:
 
 garefn:
 	-FreeActor:
+
+# The script holds a miner by granting it a temporal beam's frozen condition, which it can grant only through a trait
+# for it.
+cmin:
+	ExternalCondition@chronodisable:
+		Condition: chronodisable

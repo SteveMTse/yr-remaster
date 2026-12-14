@@ -2,7 +2,7 @@
 # vehicle, deploys, transforms, explodes by itself, cloaks, loads nor unloads; it can't be sold, crushed or chronoshifted,
 # and nothing but the beam aims at it. Every trait that would do one of these names the frozen condition, chronodisable,
 # in a template where it can and in a unit's own rules where it must, and the CheckFrozenActors lint finds one that
-# doesn't. Upstream's ^ChronoDisable already stops a held unit's movement.
+# doesn't. Upstream's ^ChronoDisable already stops a held unit's movement, and with it a miner's jump.
 #
 # Like upstream's, the beam reaches only the ground and the water's surface, so a unit under its parachute and a
 # submerged submarine can't be held, and a rocketeer, which never lands, is not erasable at all.
