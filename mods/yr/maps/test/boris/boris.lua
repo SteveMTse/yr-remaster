@@ -109,8 +109,8 @@ IFVEngineerCell = CPos.New(100, 37)
 -- missiles hits the tank well within it, and the hero's weapon kills the engineer well within it.
 IFVWatch = DateTime.Seconds(5)
 
--- What a hit of the hero's weapon deals an engineer, by this map's weapons, which give the sniper's, also for infantry
--- alone, another amount: arms-ifv tells which of the two the IFV took from its first hit.
+-- What one hit of the hero's weapon deals an engineer under this map's weapons. The sniper's, which also hits only
+-- infantry, deals another amount, so the IFV's first hit tells arms-ifv which of the two it took.
 HeroHit = 30
 
 -- Watches for a second team through RechargeWatch while Boris goes on marking. It counts the planes every second and

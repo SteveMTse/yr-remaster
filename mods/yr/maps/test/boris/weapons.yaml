@@ -1,4 +1,4 @@
-# The weapons an IFV takes from a hero and from a sniper aboard both hit infantry alone; here they also hit an engineer
+# The weapons an IFV takes from a hero and from a sniper aboard both hit infantry alone; here they hit an engineer
 # for different amounts, so that arms-ifv can tell from the IFV's first hit which of the two Boris gave it.
 CRMP5:
 	Warhead@1Dam: SpreadDamage
