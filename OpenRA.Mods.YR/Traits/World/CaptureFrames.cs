@@ -16,9 +16,10 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Traits
 {
-	[TraitLocation(SystemActors.World)]
+	[TraitLocation(SystemActors.World | SystemActors.EditorWorld)]
 	[Desc("In a replay of the map, saves a screenshot of each listed world tick to Captures/<renderer>/tick-<tick>.png in the",
 		"support folder, freezing the replay at that tick so that every renderer draws the same frame, and quits after the last.",
+		"In the map editor, saves each listed tick of the editor's world to Captures/<renderer>/Editor/tick-<tick>.png likewise.",
 		"In a game of the map, plays on past the last of those ticks and quits, so that its replay holds them all: a replay is",
 		"the same on every run, but each game draws a new random seed.",
 		"For the test map that compares renderers (tools/testmaps/render_parity.py): never give it to a playable map.")]
@@ -37,7 +38,7 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("Milliseconds between the last file appearing and quitting, for its write to finish.")]
 		public readonly int QuitDelay = 1000;
 
-		public override object Create(ActorInitializer init) => new CaptureFrames(this);
+		public override object Create(ActorInitializer init) => new CaptureFrames(init.World, this);
 
 		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo info)
 		{
@@ -56,28 +57,31 @@ namespace OpenRA.Mods.YR.Traits
 		}
 	}
 
-	// Only a replay is captured: each game draws a new random seed, so no two games play out alike. A replay is frozen by
-	// setting ReplayTimestep to 0, which stops its recorded orders with its actors; pausing its world would stop only the
-	// actors, and the orders would run ahead of them. Renderer.SaveScreenshot is called rather than Game.TakeScreenshot,
-	// which also posts a chat line naming a timestamped file, so the next frame would differ from run to run.
+	// Only a replay or the map editor is captured: each game draws a new random seed, so no two games play out alike.
+	// Renderer.SaveScreenshot is called rather than Game.TakeScreenshot, which also posts a chat line naming a
+	// timestamped file, so the next frame would differ from run to run.
 	public class CaptureFrames : ITick
 	{
 		const int PollDelay = 250;
 
 		readonly CaptureFramesInfo info;
+		readonly bool editor;
 		readonly string directory;
 		int next;
 
-		public CaptureFrames(CaptureFramesInfo info)
+		public CaptureFrames(World world, CaptureFramesInfo info)
 		{
 			this.info = info;
+			editor = world.Type == WorldType.Editor;
 			directory = Path.Combine(Platform.SupportDir, "Captures", Game.Settings.Game.Platform);
+			if (editor)
+				directory = Path.Combine(directory, "Editor");
 		}
 
 		void ITick.Tick(Actor self)
 		{
 			var world = self.World;
-			if (!world.IsReplay)
+			if (!editor && !world.IsReplay)
 			{
 				if (world.WorldTick == info.Ticks[^1] + info.RecordMargin)
 					Game.Exit();
@@ -89,7 +93,7 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			var tick = info.Ticks[next++];
-			world.ReplayTimestep = 0;
+			Freeze(world, true);
 
 			Game.RunAfterDelay(info.SaveDelay, () =>
 			{
@@ -101,10 +105,21 @@ namespace OpenRA.Mods.YR.Traits
 				Game.Renderer.SaveScreenshot(path);
 
 				if (next < info.Ticks.Length)
-					world.ReplayTimestep = world.Timestep;
+					Freeze(world, false);
 				else
 					QuitOnceWritten(path);
 			});
+		}
+
+		// A replay is frozen by setting ReplayTimestep to 0, which stops its recorded orders with its actors: pausing its
+		// world would stop only the actors, and the orders would run ahead of them. The editor runs no orders, and only a
+		// replay's game loop reads ReplayTimestep, so its world is paused.
+		void Freeze(World world, bool frozen)
+		{
+			if (editor)
+				world.SetLocalPauseState(frozen);
+			else
+				world.ReplayTimestep = frozen ? 0 : world.Timestep;
 		}
 
 		// The engine encodes the image on a worker thread, which takes seconds for a large window, and

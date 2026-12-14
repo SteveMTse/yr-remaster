@@ -14,6 +14,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Text;
 using OpenRA.Primitives;
+using OpenRA.Support;
 using SDL2;
 
 namespace OpenRA.Platforms.Metal
@@ -30,6 +31,7 @@ namespace OpenRA.Platforms.Metal
 		readonly Dictionary<string, ShaderProgram> programs = new();
 		readonly ConcurrentQueue<Action> releases = new();
 		readonly byte[] messageBuffer = new byte[1024];
+		readonly PerfItem gpuTime;
 
 		IntPtr boundVertices;
 		IntPtr boundIndices;
@@ -54,6 +56,11 @@ namespace OpenRA.Platforms.Metal
 			var name = new byte[256];
 			NativeMethods.ContextDeviceName(Handle, name, name.Length);
 			GLVersion = $"Metal ({NativeMethods.Text(name)})";
+
+			// Ticked once a frame, as the engine's own render items are, so that the perf graph and the benchmark
+			// files hold the GPU's frame time next to the CPU's.
+			gpuTime = PerfHistory.Items["render_gpu"];
+			gpuTime.HasNormalTick = false;
 		}
 
 		public void VerifyThreadAffinity()
@@ -201,6 +208,12 @@ namespace OpenRA.Platforms.Metal
 				destroy();
 
 			NativeMethods.Present(Handle);
+
+			// The GPU finishes a frame after it is presented, so this is the last frame it has finished.
+			NativeMethods.ContextStats(Handle, out var stats);
+			gpuTime.Val = stats.GpuMilliseconds;
+			gpuTime.Tick();
+
 			LogMessages();
 		}
 

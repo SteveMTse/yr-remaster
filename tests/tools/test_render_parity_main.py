@@ -65,6 +65,18 @@ class Steps:
         self._step("play", replay, support, renderer, keep, log, timeout)
         return {tick: keep / f"tick-{tick}.png" for tick in self.comparisons}
 
+    def edit(
+        self,
+        support: pathlib.Path,
+        renderer: str,
+        *,
+        keep: pathlib.Path,
+        log: pathlib.Path,
+        timeout: float,
+    ) -> dict[int, pathlib.Path]:
+        self._step("edit", support, renderer, keep, log, timeout)
+        return {tick: keep / f"tick-{tick}.png" for tick in self.comparisons}
+
     def compare_all(
         self,
         reference: dict[int, pathlib.Path],
@@ -80,6 +92,7 @@ def use(monkeypatch: pytest.MonkeyPatch, steps: Steps) -> Steps:
     monkeypatch.setattr(rt, "prepare_support_dir", steps.prepare)
     monkeypatch.setattr(rp, "record", steps.record)
     monkeypatch.setattr(rp, "play", steps.play)
+    monkeypatch.setattr(rp, "edit", steps.edit)
     monkeypatch.setattr(rp, "compare_all", steps.compare_all)
     return steps
 
@@ -216,3 +229,56 @@ def test_a_parity_error_stops_the_run(
     assert rp.main([]) == 2
     assert capsys.readouterr().err == "render_parity: no replay\n"
     assert steps.calls[-1][0] == failing
+
+
+def test_editor_dry_run_prints_the_editor_commands(
+    monkeypatch: pytest.MonkeyPatch, out: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The editor's dry run shows the editor's commands, and nothing that records or plays a replay."""
+    for step in ("record", "play", "edit", "compare_all"):
+        monkeypatch.setattr(rp, step, refuse)
+    monkeypatch.setattr(rt, "prepare_support_dir", refuse)
+    assert rp.main(["--dry-run", "--editor"]) == 0
+
+    def command(renderer: str) -> str:
+        return " ".join(
+            [str(rt.LAUNCHER), *rp.game_args(rp.SUPPORT, renderer), "Launch.Editor=render-parity"]
+        )
+
+    assert capsys.readouterr().out.splitlines() == [
+        command("Default"),
+        command("Metal"),
+        f"output: {out / 'editor'}",
+    ]
+
+
+def test_an_editor_run_compares_the_editors_screenshots(
+    monkeypatch: pytest.MonkeyPatch, out: pathlib.Path
+) -> None:
+    """The editor needs no replay, and its results must not overwrite a replay comparison's."""
+    steps = use(monkeypatch, Steps({50: rp.Comparison(0, 100, 1)}))
+    assert rp.main(["--editor"]) == 0
+    support, editor = out / "support", out / "editor"
+    assert steps.calls == [
+        ("prepare", (support, rt.USER_SUPPORT)),
+        ("edit", (support, "Default", editor / "captures" / "Default", editor / "Default.log", 300.0)),
+        ("edit", (support, "Metal", editor / "captures" / "Metal", editor / "Metal.log", 300.0)),
+        (
+            "compare_all",
+            (
+                {50: editor / "captures" / "Default" / "tick-50.png"},
+                {50: editor / "captures" / "Metal" / "tick-50.png"},
+                2,
+                editor / "diff",
+            ),
+        ),
+    ]
+
+
+def test_an_editor_run_prints_its_diff_folder(
+    monkeypatch: pytest.MonkeyPatch, out: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The printed folder must be the one that holds this run's diff images."""
+    use(monkeypatch, Steps({50: rp.Comparison(0, 100, 1)}))
+    rp.main(["--editor"])
+    assert f"diff images: {out / 'editor' / 'diff'}" in capsys.readouterr().out.splitlines()

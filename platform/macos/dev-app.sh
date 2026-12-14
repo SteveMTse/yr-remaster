@@ -4,25 +4,37 @@
 # process *is* the app: it gets a bundle id, a Dock icon and a window that
 # macOS tools (and computer-use verification) can address. It is not the
 # self-contained release package (that is M11) and is never distributed.
+# The game draws with Metal; Game.Platform=Default among its arguments picks OpenGL.
 #
-# Usage: platform/macos/dev-app.sh [--dry-run]
+# Usage: platform/macos/dev-app.sh [--dry-run] [--output DIR]
+#   --output DIR  build the app in DIR rather than build/
 # Then:  open "build/YR Remaster (dev).app" --args Debug.PerfText=true
 set -euo pipefail
 
 usage() {
-	sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
 }
 
-dry_run=false
-case "${1:-}" in
-	"") ;;
-	--dry-run) dry_run=true ;;
-	-h | --help) usage; exit 0 ;;
-	*) usage >&2; exit 2 ;;
-esac
-
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-app="$repo/build/YR Remaster (dev).app"
+dry_run=false
+output="$repo/build"
+while (($#)); do
+	case "$1" in
+		--dry-run) dry_run=true ;;
+		--output)
+			if (($# < 2)); then
+				usage >&2
+				exit 2
+			fi
+			output=$2
+			shift
+			;;
+		-h | --help) usage; exit 0 ;;
+		*) usage >&2; exit 2 ;;
+	esac
+	shift
+done
+app="$output/YR Remaster (dev).app"
 
 # shellcheck source=mod.config
 . "$repo/mod.config"
@@ -42,7 +54,7 @@ fi
 
 if $dry_run; then
 	echo "would build: $app"
-	echo "launching: $engine_dir/bin/OpenRA.dll Game.Mod=$MOD_ID"
+	echo "launching: $engine_dir/bin/OpenRA.dll Game.Mod=$MOD_ID Game.Platform=Metal"
 	exit 0
 fi
 
@@ -76,9 +88,19 @@ EOF
 set -euo pipefail
 dotnet=$(command -v dotnet || echo "$HOME/.dotnet/dotnet")
 export DOTNET_ROOT="${DOTNET_ROOT:-$(dirname "$dotnet")}"
+# Metal unless the arguments name a renderer (docs/design/metal-renderer.md). It can't be left
+# to settings.yaml: the engine leaves out values equal to its default, so OpenGL can't be saved.
+renderer=(Game.Platform=Metal)
+for argument in "$@"; do
+	if [[ $argument == Game.Platform=* ]]; then
+		renderer=()
+	fi
+done
 cd "$engine_dir"
+# Bash 3.2 calls an empty array unbound under set -u, hence the + form.
 exec "$dotnet" bin/OpenRA.dll "Game.Mod=$mod_id" Engine.EngineDir=.. \
-	"Engine.LaunchPath=$repo/launch-game.sh" "Engine.ModSearchPaths=$repo/mods,./mods" "$@"
+	"Engine.LaunchPath=$repo/launch-game.sh" "Engine.ModSearchPaths=$repo/mods,./mods" \
+	${renderer[@]+"${renderer[@]}"} "$@"
 EOF
 } >"$app/Contents/MacOS/launch"
 chmod +x "$app/Contents/MacOS/launch"

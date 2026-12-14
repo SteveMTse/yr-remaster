@@ -118,6 +118,23 @@ def test_start_game_runs_the_launcher_alone_in_its_process_group(monkeypatch: py
     assert argv == [str(rt.LAUNCHER), "Game.Mod=yr", "Launch.Replay=a b.orarep"]
     assert kwargs["cwd"] == rt.REPO
     assert kwargs["start_new_session"] is True
+    assert kwargs["env"] is None
+
+
+def test_start_game_adds_variables_to_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A tool can switch on a check such as Metal's validation layer without losing PATH and HOME."""
+    started: list[dict[str, object]] = []
+    monkeypatch.setattr(subprocess, "Popen", lambda _argv, **kwargs: started.append(kwargs))
+    monkeypatch.setenv("YR_TEST_KEPT", "kept")
+    with pathlib.Path(os.devnull).open("wb") as output:
+        rt.start_game(["Game.Mod=yr"], output, env={"MTL_DEBUG_LAYER": "1"})
+
+    [kwargs] = started
+    env = kwargs["env"]
+    assert isinstance(env, dict)
+    assert env["MTL_DEBUG_LAYER"] == "1"
+    assert env["YR_TEST_KEPT"] == "kept"
+    assert "MTL_DEBUG_LAYER" not in os.environ
 
 
 # --- prepare_support_dir ------------------------------------------------------------

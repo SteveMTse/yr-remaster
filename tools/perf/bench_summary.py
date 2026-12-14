@@ -4,7 +4,8 @@
 Every series becomes one row of a fixed-width table (samples, mean and the p50/p95/p99/max
 percentiles), optionally with the relative change of the mean against another run -- for example
 the OpenGL baseline next to the Metal renderer. ``--skip`` drops the first samples of every series
-so that map loading spikes do not skew the numbers.
+so that map loading spikes do not skew the numbers, and ``--ticks FROM-TO`` keeps one window of
+game ticks, such as the last minutes of a long game.
 """
 
 from __future__ import annotations
@@ -47,9 +48,39 @@ class BenchmarkError(ValueError):
     """A benchmark file is missing or malformed (exit code 2)."""
 
 
-def read_series(path: pathlib.Path) -> list[float]:
-    """The values of one CSV, in file order; BenchmarkError naming path and line if it is malformed."""
-    values: list[float] = []
+@dataclass(frozen=True)
+class TickWindow:
+    """The game ticks first to last, both included, whose samples are summarised."""
+
+    first: int
+    last: int
+
+    def __contains__(self, tick: object) -> bool:
+        return isinstance(tick, int) and self.first <= tick <= self.last
+
+    def __str__(self) -> str:
+        return f"{self.first}-{self.last}"
+
+
+def parse_ticks(text: str) -> TickWindow:
+    """The --ticks value: FROM-TO, two whole numbers, FROM no greater than TO."""
+    first, separator, last = text.partition("-")
+    if not separator or not (first.isdigit() and last.isdigit()):
+        raise argparse.ArgumentTypeError(f"expected FROM-TO, as in 13500-18000; got {text!r}")
+
+    window = TickWindow(int(first), int(last))
+    if window.first > window.last:
+        raise argparse.ArgumentTypeError(f"FROM {window.first} is after TO {window.last}")
+
+    return window
+
+
+def read_samples(path: pathlib.Path) -> list[tuple[int, float]]:
+    """The (tick, value) pairs of one CSV, in file order.
+
+    BenchmarkError names the path and line if the file is malformed.
+    """
+    samples: list[tuple[int, float]] = []
     try:
         handle = path.open(newline="", encoding="utf-8-sig")
     except OSError as err:
@@ -70,6 +101,11 @@ def read_series(path: pathlib.Path) -> list[float]:
                 raise BenchmarkError(f"{path}:{number}: expected {COLUMNS} fields, got {len(row)}")
 
             try:
+                tick = int(row[0])
+            except ValueError as err:
+                raise BenchmarkError(f"{path}:{number}: bad tick {row[0]!r}") from err
+
+            try:
                 value = float(row[1])
             except ValueError as err:
                 raise BenchmarkError(f"{path}:{number}: bad value {row[1]!r}") from err
@@ -77,9 +113,14 @@ def read_series(path: pathlib.Path) -> list[float]:
             if not math.isfinite(value):
                 raise BenchmarkError(f"{path}:{number}: value is not finite")
 
-            values.append(value)
+            samples.append((tick, value))
 
-    return values
+    return samples
+
+
+def read_series(path: pathlib.Path) -> list[float]:
+    """The values of one CSV, in file order; BenchmarkError naming path and line if it is malformed."""
+    return [value for _, value in read_samples(path)]
 
 
 def percentile(sorted_values: list[float], q: float) -> float:
@@ -114,12 +155,16 @@ def summarise(series: str, values: list[float], skip: int = 0) -> Summary:
     )
 
 
-def load_run(logs: pathlib.Path, prefix: str, skip: int = 0) -> dict[str, Summary]:
+def load_run(
+    logs: pathlib.Path, prefix: str, skip: int = 0, ticks: TickWindow | None = None
+) -> dict[str, Summary]:
     """Every `<prefix><series>.csv` in logs, keyed by series name in name order.
 
     Run prefixes end with "-" and engine series names never contain one, so the files of
     a run with a longer prefix (m1-opengl-old- next to m1-opengl-) are not mistaken for
     series of this run.
+
+    With ticks, only the samples of those ticks are kept, after the first skip are dropped.
     """
     if not prefix.endswith(RUN_SEPARATOR):
         raise BenchmarkError(
@@ -130,7 +175,15 @@ def load_run(logs: pathlib.Path, prefix: str, skip: int = 0) -> dict[str, Summar
         series = path.name.removeprefix(prefix).removesuffix(".csv")
         if RUN_SEPARATOR in series:
             continue
-        run[series] = summarise(series, read_series(path), skip)
+
+        if ticks is None:
+            run[series] = summarise(series, read_series(path), skip)
+            continue
+
+        kept = [value for tick, value in read_samples(path)[skip:] if tick in ticks]
+        if not kept:
+            raise BenchmarkError(f"{series}: no samples in ticks {ticks}")
+        run[series] = summarise(series, kept)
 
     if not run:
         raise BenchmarkError(f"no {prefix}*.csv files in {logs}")
@@ -200,6 +253,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--skip", type=_skip_count, default=0, metavar="N", help="drop the first N samples of every series"
     )
+    parser.add_argument(
+        "--ticks",
+        type=parse_ticks,
+        metavar="FROM-TO",
+        help="keep only the samples of game ticks FROM to TO, both included; at 25 ticks a "
+        "second, 13501-18000 is the last 3 minutes of a 12-minute game",
+    )
 
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
@@ -210,8 +270,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        run = load_run(args.logs, args.prefix, args.skip)
-        baseline = None if args.compare is None else load_run(args.logs, args.compare, args.skip)
+        run = load_run(args.logs, args.prefix, args.skip, args.ticks)
+        baseline = None if args.compare is None else load_run(args.logs, args.compare, args.skip, args.ticks)
     except BenchmarkError as err:
         print(f"bench_summary: {err}", file=sys.stderr)
         return EXIT_ERROR
@@ -228,7 +288,10 @@ def main(argv: list[str] | None = None) -> int:
             }
             for name, s in run.items()
         }
-        print(json.dumps({"prefix": args.prefix, "series": series}, indent=2, sort_keys=True))
+        report: dict[str, object] = {"prefix": args.prefix, "series": series}
+        if args.ticks is not None:
+            report["ticks"] = str(args.ticks)
+        print(json.dumps(report, indent=2, sort_keys=True))
     else:
         sys.stdout.write(format_table(run, baseline))
 

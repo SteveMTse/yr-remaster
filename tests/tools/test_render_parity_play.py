@@ -166,3 +166,37 @@ def test_compare_all_names_a_file_that_is_not_a_png(tmp_path: pathlib.Path) -> N
     with pytest.raises(rp.ParityError) as caught:
         rp.compare_all(shots(tmp_path / "a", 50), {50: garbage}, 0, tmp_path / "diff")
     assert str(garbage) in str(caught.value)
+
+
+def test_edit_opens_the_map_in_the_editor(scene: Scene, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The editor is reached only through its launch argument, with the same settings as a playback."""
+    playback = scene.run(monkeypatch, saved_as="Metal/Editor")
+    result = rp.edit(scene.support, "Metal", keep=scene.keep, log=scene.log, timeout=9.0)
+    assert playback.calls == [
+        ([*rp.game_args(scene.support, "Metal"), "Launch.Editor=render-parity"], scene.log, 9.0)
+    ]
+    assert result == {50: scene.keep / "tick-50.png", 200: scene.keep / "tick-200.png"}
+    assert all(path.is_file() for path in result.values())
+
+
+def test_edit_removes_old_screenshots_first(scene: Scene, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A screenshot left by an earlier run would otherwise be compared as this run's."""
+    screenshot(scene.support / "Captures" / "Metal" / "Editor" / "tick-999.png", (0, 0, 0, 255))
+    playback = scene.run(monkeypatch, saved_as="Metal/Editor")
+    result = rp.edit(scene.support, "Metal", keep=scene.keep, log=scene.log, timeout=9.0)
+    assert not playback.captures_existed
+    assert set(result) == {50, 200}
+
+
+def test_edit_ignores_a_replays_screenshots(scene: Scene, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A replay's screenshots must never pass for the editor's."""
+    scene.run(monkeypatch, saved_as="Metal")
+    with pytest.raises(rp.ParityError, match="no screenshot was saved by the map editor"):
+        rp.edit(scene.support, "Metal", keep=scene.keep, log=scene.log, timeout=9.0)
+
+
+def test_edit_reports_a_fallback_renderer(scene: Scene, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An editor that fell back to OpenGL must say so, not report that it saved nothing."""
+    scene.run(monkeypatch, saved_as="Default/Editor")
+    with pytest.raises(rp.ParityError, match="under Default"):
+        rp.edit(scene.support, "Metal", keep=scene.keep, log=scene.log, timeout=9.0)

@@ -1,0 +1,161 @@
+"""Tests for tools/perf/metal_validation.py, written from its specification only."""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+from collections.abc import Sequence
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "perf"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "testmaps"))
+
+import metal_validation as mv
+import run_test_map as rt
+
+BANNER = "Metal API Validation Enabled\n"
+
+
+def use_output(monkeypatch: pytest.MonkeyPatch, text: str, *, code: int = 0) -> list[Sequence[str]]:
+    """Fake every step before the game, and the game, which quits with `code` after printing `text`."""
+    runs: list[Sequence[str]] = []
+
+    def fake_run(arguments: Sequence[str], _log: pathlib.Path, _timeout: float) -> tuple[int, str]:
+        runs.append(arguments)
+        return code, text
+
+    monkeypatch.setattr(rt, "dotnet_on_path", lambda: True)
+    monkeypatch.setattr(rt, "game_is_running", lambda: False)
+    monkeypatch.setattr(rt, "prepare_support_dir", lambda *_: None)
+    monkeypatch.setattr(mv, "run", fake_run)
+    return runs
+
+
+def run_main(tmp_path: pathlib.Path, *extra: str) -> int:
+    """main() on an existing replay, writing under tmp_path."""
+    replay = tmp_path / "x.orarep"
+    replay.write_bytes(b"replay")
+    return mv.main([str(replay), "--output", str(tmp_path / "out"), *extra])
+
+
+def test_validation_messages_keeps_both_markers_in_order() -> None:
+    """Both marker lines are reported, in order, while the plain lines between them are dropped."""
+    text = "a: failed assertion `x'\nplain\nplain\n-[MTLDebugDevice y]\n"
+    assert mv.validation_messages(text) == ["a: failed assertion `x'", "-[MTLDebugDevice y]"]
+
+
+def test_validation_messages_ignores_clean_output() -> None:
+    """Output without either marker yields no messages, so a clean run is not flagged."""
+    assert mv.validation_messages(BANNER + "ok") == []
+
+
+def test_main_reports_no_validation_messages(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A clean run exits 0 and says so on stdout, which is what a passing replay looks like."""
+    use_output(monkeypatch, BANNER + "ok\n")
+    assert run_main(tmp_path) == 0
+    captured = capsys.readouterr()
+    assert "no validation messages" in captured.out
+
+
+def test_main_reports_validation_messages(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Marker lines in the game's output make the run fail with a count and the offending lines."""
+    use_output(monkeypatch, BANNER + "a: failed assertion `x'\n-[MTLDebugDevice y]\n")
+    assert run_main(tmp_path) == 1
+    captured = capsys.readouterr()
+    assert "2 validation messages" in captured.out
+    assert "a: failed assertion `x'" in captured.out
+    assert "-[MTLDebugDevice y]" in captured.out
+
+
+def test_main_reports_crash_with_validation_messages(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A crashing game still fails on its validation messages, whatever the exit code."""
+    use_output(
+        monkeypatch, BANNER + "-[MTLDebugRenderCommandEncoder draw]:12: failed assertion `x'\n", code=134
+    )
+    assert run_main(tmp_path) == 1
+    captured = capsys.readouterr()
+    assert "-[MTLDebugRenderCommandEncoder draw]:12: failed assertion `x'" in captured.out
+
+
+def test_main_reports_other_exit_code(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A non-zero exit code without marker lines fails with the code on stderr."""
+    use_output(monkeypatch, BANNER + "ok\n", code=3)
+    assert run_main(tmp_path) == 2
+    captured = capsys.readouterr()
+    assert "quit with code 3" in captured.err
+
+
+def test_missing_banner_is_a_failure(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Output without the banner must not be reported as a clean run."""
+    use_output(monkeypatch, "ok\n", code=0)
+    assert run_main(tmp_path) == 2
+    captured = capsys.readouterr()
+    assert "never said it was enabled" in captured.err
+
+
+def test_validation_error_is_reported(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A ValidationError raised while running the game is surfaced on stderr with exit code 2."""
+    use_output(monkeypatch, "ok\n")
+
+    def raiser(_arguments: Sequence[str], _log: pathlib.Path, _timeout: float) -> tuple[int, str]:
+        raise mv.ValidationError("x")
+
+    monkeypatch.setattr(mv, "run", raiser)
+    assert run_main(tmp_path) == 2
+    captured = capsys.readouterr()
+    assert captured.err == "metal_validation: x\n"
+
+
+@pytest.mark.parametrize(
+    ("dotnet", "running", "text"), [(False, False, "dotnet"), (True, True, "already running")]
+)
+def test_environment_problems_are_reported(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    *,
+    dotnet: bool,
+    running: bool,
+    text: str,
+) -> None:
+    """A missing dotnet or a game that is already running aborts before the game is started."""
+    runs = use_output(monkeypatch, "ok\n")
+    monkeypatch.setattr(rt, "dotnet_on_path", lambda: dotnet)
+    monkeypatch.setattr(rt, "game_is_running", lambda: running)
+    assert run_main(tmp_path) == 2
+    captured = capsys.readouterr()
+    assert text in captured.err
+    assert runs == []
+
+
+def test_missing_replay_is_reported(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A replay path that does not exist fails with 'no replay at'."""
+    assert mv.main([str(tmp_path / "none.orarep"), "--output", str(tmp_path / "out")]) == 2
+    captured = capsys.readouterr()
+    assert "no replay at" in captured.err
+
+
+def test_dry_run_prints_the_launcher(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--dry-run describes the launcher command and starts nothing."""
+    runs = use_output(monkeypatch, "ok\n")
+    assert run_main(tmp_path, "--dry-run") == 0
+    captured = capsys.readouterr()
+    assert "MTL_DEBUG_LAYER=1" in captured.out
+    assert "Game.Platform=Metal" in captured.out
+    assert "output: " in captured.out
+    assert runs == []
