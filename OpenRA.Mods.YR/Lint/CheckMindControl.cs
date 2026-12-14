@@ -39,10 +39,12 @@ namespace OpenRA.Mods.YR.Lint
 		/// Reports each of these among <paramref name="actors"/>, naming the actor and what is at fault:
 		/// <list type="bullet">
 		/// <item>a <c>MindController</c> whose <c>ArmamentNames</c> names an armament its actor doesn't have;</item>
-		/// <item>a <c>MindController</c> with a positive <c>Capacity</c> that doesn't discard its oldest unit, one of
-		/// whose named armaments can fire, by its <c>RequiresCondition</c>, while its <c>ControllingCondition</c>
-		/// numbers <c>Capacity</c>, whatever the other conditions it names, or can't fire at all while it numbers
-		/// fewer; each other condition is taken as absent or granted once;</item>
+		/// <item>a <c>MindController</c> with a positive <c>Capacity</c> that doesn't discard its oldest unit and names
+		/// no <c>ControllingCondition</c>, once, as nothing could stop its armaments firing while it is full;</item>
+		/// <item>such a <c>MindController</c> that names one, one of whose named armaments can fire, by its
+		/// <c>RequiresCondition</c>, while its <c>ControllingCondition</c> numbers <c>Capacity</c>, whatever the other
+		/// conditions it names, or can't fire at all while it numbers fewer; each other condition is taken as absent
+		/// or granted once;</item>
 		/// <item>an actor without <c>MindControllable</c> that a control weapon can aim at.</item>
 		/// </list>
 		/// A control weapon is the weapon of an armament that a <c>MindController</c> names, found in
@@ -68,15 +70,20 @@ namespace OpenRA.Mods.YR.Lint
 						emitError($"{actor.Name}: {LintText.TraitKey(controller)} names the armament '{name}', "
 							+ "which the actor doesn't have.");
 
+				// One that lets its oldest unit go to take another never refuses a unit, and one with no limit never fills.
+				var refuses = controller.Capacity > 0 && !controller.DiscardOldest;
+				var counts = !string.IsNullOrEmpty(controller.ControllingCondition);
+				if (refuses && !counts)
+					emitError($"{actor.Name}: {LintText.TraitKey(controller)} takes no unit once full, but names no "
+						+ "ControllingCondition by which its armaments could stop firing then.");
+
 				// Ranks give an actor several armaments of one name, and the controller fires through each of them.
 				foreach (var armament in armaments.Where(a => controller.ArmamentNames.Contains(a.Name)))
 				{
 					if (weapons.TryGetValue(armament.Weapon.ToLowerInvariant(), out var weapon))
 						controlWeapons.Add(weapon);
 
-					// One that lets its oldest unit go to take another never refuses a unit, and one with no limit never
-					// fills.
-					if (controller.Capacity > 0 && !controller.DiscardOldest)
+					if (refuses && counts)
 						CheckGate(emitError, actor, controller, armament);
 				}
 			}

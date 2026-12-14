@@ -156,6 +156,24 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(Check(ControlWeapon, Controller(0, false, "primary", Armament("primary"))), Is.Empty);
 		}
 
+		[Test]
+		public void ARefusingControllerThatCountsByNoConditionIsReportedOnce()
+		{
+			var controller = Uncounted(3, false, Armament("primary"), Armament("primary", "rank-elite"));
+
+			var errors = Check(ControlWeapon, controller);
+
+			Assert.That(errors, Has.Count.EqualTo(1));
+			Assert.That(errors[0], Does.Contain("controller").And.Contain("ControllingCondition"));
+		}
+
+		[TestCase(1, true)]
+		[TestCase(0, false)]
+		public void AControllerThatNeverRefusesNeedsNoCondition(int capacity, bool discardOldest)
+		{
+			Assert.That(Check(ControlWeapon, Uncounted(capacity, discardOldest, Armament("primary"))), Is.Empty);
+		}
+
 		static List<string> Check(Dictionary<string, WeaponInfo> weapons, params ActorInfo[] actors)
 		{
 			var errors = new List<string>();
@@ -163,17 +181,33 @@ namespace OpenRA.Mods.YR.Tests
 			return errors;
 		}
 
+		// A controller whose MindController counts its units by mindcontrolling.
 		static ActorInfo Controller(int capacity, bool discardOldest, string armamentNames, params ArmamentInfo[] armaments)
 		{
-			var traits = new List<TraitInfo>
+			return ControllerCountingBy("mindcontrolling", capacity, discardOldest, armamentNames, armaments);
+		}
+
+		// A controller of the armaments named primary whose MindController names no condition to count its units by.
+		static ActorInfo Uncounted(int capacity, bool discardOldest, params ArmamentInfo[] armaments)
+		{
+			return ControllerCountingBy(null, capacity, discardOldest, "primary", armaments);
+		}
+
+		// A controller whose MindController counts its units by the condition, or by none if it is null.
+		static ActorInfo ControllerCountingBy(string condition, int capacity, bool discardOldest, string armamentNames,
+			ArmamentInfo[] armaments)
+		{
+			var fields = new List<(string Key, string Value)>
 			{
-				TraitYaml.Load<MindControllerInfo>(
-					("ControllingCondition", "mindcontrolling"),
-					("Capacity", capacity.ToStringInvariant()),
-					("DiscardOldest", discardOldest ? "True" : "False"),
-					("ArmamentNames", armamentNames))
+				("Capacity", capacity.ToStringInvariant()),
+				("DiscardOldest", discardOldest ? "True" : "False"),
+				("ArmamentNames", armamentNames),
 			};
 
+			if (condition != null)
+				fields.Add(("ControllingCondition", condition));
+
+			var traits = new List<TraitInfo> { TraitYaml.Load<MindControllerInfo>(fields.ToArray()) };
 			traits.AddRange(armaments);
 			return new ActorInfo("controller", traits.ToArray());
 		}

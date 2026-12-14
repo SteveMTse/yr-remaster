@@ -53,9 +53,10 @@ takes no other while full.
 The importer gives each controller its `MindController.Capacity` from its weapon and sets
 `DiscardOldest` only for a capacity of one. A controller that refuses a new target when
 full stops firing its control weapon then: its armament requires its controlling condition
-to number fewer than its capacity, a number the importer writes. Yuri keeps upstream's rule
-that he seeks no new victim of his own while he holds one; the player can still order him
-to take another.
+to number fewer than its capacity, a number the importer writes, and the importer names the
+condition too if the controller's rules don't, since only what it writes counts by it
+(D-060). Yuri keeps upstream's rule that he seeks no new victim of his own while he holds
+one; the player can still order him to take another.
 
 ### The Mastermind's overload (D-057)
 
@@ -262,7 +263,8 @@ rectangle of cells and it acts at once (task 0740).
 
 - **`MindController`** (upstream's, changed): implements `INotifyOwnerChanged`, freeing
   every unit it holds when its own owner changes, and frees only units whose master it
-  still is (D-058).
+  still is (D-058); its `ControllingCondition` is optional, as its code already allows
+  (D-060).
 - **`PsychicDominatorPowerInfo` / `PsychicDominatorPower`** (ours, a `SupportPower`):
   `Weapon`, the blast; `CaptureRange`, a `WDist`; `FirePercentage`, the share of the first
   effect's length after which it fires; `EffectImage`, `FirstEffectSequence`,
@@ -274,9 +276,9 @@ rectangle of cells and it acts at once (task 0740).
 - **`CheckMindControl`** (ours, a lint): every actor that a control weapon could aim at, by
   any one of its `Targetable` traits whatever conditions that trait requires, has
   `MindControllable`; every `MindController` names armaments its actor has; a controller
-  that refuses when full gates its armaments on its controlling condition. Its checks take
-  their inputs as arguments, as `CheckFrozenActors`'s do, so the tests run them without a
-  ruleset.
+  that refuses when full names a controlling condition and gates its armaments on it. Its
+  checks take their inputs as arguments, as `CheckFrozenActors`'s do, so the tests run them
+  without a ruleset.
 - **`CheckFrozenActors`** (ours, M3c): `MindController` and `MindControllable` join the
   traits a held unit's rules must pause, so a held controller takes no unit and the
   dominator passes over a held unit.

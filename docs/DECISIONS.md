@@ -1005,3 +1005,23 @@ cells and which acts at once.
 Consequences: nothing sends a unit the dominator took back to its old owner. The blast
 comes before the take, so a unit the blast kills isn't taken, and only units of the
 owner's enemies are taken; both choices are unverified, and M5 compares.
+
+## D-060 — A controller needn't count its units by a condition (2026-12-14, M4)
+Context: upstream's `MindController` requires a `ControllingCondition`, which it grants
+once per unit it holds, though its code already passes over an empty one. What counts by
+it in our new controllers' rules, the gate on the armaments of a controller that refuses
+a unit once full and the Mastermind's overload, comes from the importer. A controller for
+which the import writes neither, as every one is in CI, which has none of the original's
+rules, would grant a condition that nothing consumes, which the engine's lint warns of.
+Decision: `ControllingCondition` is optional, as the trait's code already allows. A
+controller's hand-written rules name a condition only where they count by it themselves,
+as upstream's Yuri's do, and the importer names the `[[controller]]` row's wherever it
+writes something that counts by it and the rules name none. `CheckMindControl` reports a
+controller that refuses a unit once full and names no condition, since nothing could then
+stop its armaments firing at what it can't take.
+Rejected: naming the condition in the hand-written rules and consuming it there through a
+trait with no other purpose, only to quiet the lint; accepting the warning, which our
+quality bar forbids.
+Consequences: our third change to upstream's mind control, after D-058's two, and an
+upstream candidate: the field's requirement contradicts the trait's own handling of an
+empty condition.

@@ -31,9 +31,8 @@ namespace OpenRA.Mods.RA2.Traits
 		public readonly bool DiscardOldest = true;
 
 		[Desc("Condition to grant to self when controlling actors. Can stack up by the number of enslaved actors. " +
-			"You can use this to forbid firing of the dummy MC weapon.")]
+			"You can use this to forbid firing of the dummy MC weapon. Leave it out if nothing needs the count.")]
 		[GrantedConditionReference]
-		[FieldLoader.Require]
 		public readonly string ControllingCondition = null;
 
 		[Desc("The sound played when the unit is mindcontrolled.")]
