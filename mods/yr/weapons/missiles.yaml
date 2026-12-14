@@ -7,7 +7,8 @@ MissileLauncherE:
 	Inherits: MissileLauncher
 
 # Boris's designator: a beam in his player's colour that marks a building for his air strike. It does no damage, so
-# it has no warhead. Its look is upstream's Prism tank's Comet; the importer gives it the original's range and reload.
+# it has no warhead. Its look is upstream's Prism tank's Comet. Its ReloadDelay and Range are placeholders, which the
+# importer replaces with the original's.
 Flare:
 	ReloadDelay: 50
 	Range: 6c0
