@@ -13,8 +13,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.GameRules;
+using OpenRA.Mods.Cnc.Traits;
 using OpenRA.Mods.Common.Lint;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.RA2.Traits;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Mods.YR.Warheads;
 using OpenRA.Primitives;
@@ -25,12 +27,20 @@ namespace OpenRA.Mods.YR.Lint
 {
 	/// <summary>
 	/// Checks that an actor a temporal beam can freeze does nothing while frozen: it stops moving, turning its
-	/// turrets, firing and cloaking, neither loads nor unloads, and is aimed at by nothing but a temporal weapon.
+	/// turrets, firing, leaping, teleporting, going into a vehicle, deploying, transforming, exploding by itself and
+	/// cloaking, neither loads nor unloads, can't be sold, captured, charged, crushed or chronoshifted, and is aimed at
+	/// by nothing but a temporal weapon.
 	/// Many of the traits concerned are an actor's own rather than a template's, so the rules must name the frozen
 	/// condition actor by actor, and this finds a trait that doesn't.
 	/// </summary>
 	public class CheckFrozenActors : ILintRulesPass
 	{
+		// The engine keeps these infos' types to itself though the rules name them. A renamed one fails the lint
+		// loudly rather than going unchecked.
+		static readonly Type CrushableInfoType = EngineType(typeof(MobileInfo), "OpenRA.Mods.Common.Traits.CrushableInfo");
+		static readonly Type PortableChronoInfoType =
+			EngineType(typeof(ChronoshiftableInfo), "OpenRA.Mods.Cnc.Traits.PortableChronoInfo");
+
 		void ILintRulesPass.Run(Action<string> emitError, Action<string> emitWarning, ModData modData, Ruleset rules)
 		{
 			Check(emitError, rules.Actors.Values, rules.Weapons.Values);
@@ -71,8 +81,50 @@ namespace OpenRA.Mods.YR.Lint
 				foreach (var pausable in actor.TraitInfos<CloakInfo>())
 					CheckPaused(emitError, actor, pausable, frozen);
 
+				// A leap's landing attacks without checking that its attack is paused, so a leaper's armaments must pause
+				// too. Another actor's paused attack stops its armaments.
+				if (actor.HasTraitInfo<AttackLeapInfo>())
+					foreach (var pausable in actor.TraitInfos<ArmamentInfo>())
+						CheckPaused(emitError, actor, pausable, frozen);
+
+				foreach (var pausable in actor.TraitInfos<InfestOnAttackInfo>())
+					CheckPaused(emitError, actor, pausable, frozen);
+
+				foreach (var pausable in actor.TraitInfos<TransformsInfo>())
+					CheckPaused(emitError, actor, pausable, frozen);
+
+				foreach (var pausable in actor.TraitInfos<GrantConditionOnDeployInfo>())
+					CheckPaused(emitError, actor, pausable, frozen);
+
+				foreach (var pausable in actor.TraitInfos<GrantTimedConditionOnDeployInfo>())
+					CheckPaused(emitError, actor, pausable, frozen);
+
 				foreach (var conditional in actor.TraitInfos<CargoInfo>())
 					CheckDisabled(emitError, actor, conditional, frozen);
+
+				foreach (var conditional in actor.TraitInfos<PeriodicExplosionInfo>())
+					CheckDisabled(emitError, actor, conditional, frozen);
+
+				foreach (var conditional in actor.TraitInfos<SellableInfo>())
+					CheckDisabled(emitError, actor, conditional, frozen);
+
+				foreach (var conditional in actor.TraitInfos<CapturableInfo>())
+					CheckDisabled(emitError, actor, conditional, frozen);
+
+				foreach (var conditional in actor.TraitInfos<DemolishableInfo>())
+					CheckDisabled(emitError, actor, conditional, frozen);
+
+				foreach (var conditional in actor.TraitInfos<ChronoshiftableInfo>())
+					CheckDisabled(emitError, actor, conditional, frozen);
+
+				foreach (var conditional in actor.TraitInfos<ConditionalTraitInfo>())
+				{
+					var type = conditional.GetType();
+					if (type == CrushableInfoType)
+						CheckDisabled(emitError, actor, conditional, frozen);
+					else if (type == PortableChronoInfoType)
+						CheckPaused(emitError, actor, (PausableConditionalTraitInfo)conditional, frozen);
+				}
 
 				foreach (var targetable in actor.TraitInfos<TargetableInfo>())
 				{
@@ -82,6 +134,11 @@ namespace OpenRA.Mods.YR.Lint
 						CheckDisabled(emitError, actor, targetable, frozen);
 				}
 			}
+		}
+
+		static Type EngineType(Type sibling, string name)
+		{
+			return sibling.Assembly.GetType(name, throwOnError: true);
 		}
 
 		static void CheckPaused(Action<string> emitError, ActorInfo actor,

@@ -8,7 +8,7 @@
    which starts the game on this map and prints the "TEST drone" lines of the lua log.
    Tester owns the drones and Enemy the rest unless a case says otherwise; each case places its own actors in a lane
    of its own:
-     soldier-dies           ordered at a GI, the drone kills it with one bite and stands on its cell;
+     soldier-dies           ordered at an elite GI, the drone kills it with one bite and stands on its cell;
      rides-and-hits         ordered at a heavy tank, it goes inside, and the tank takes HitDamage from it every
                             HitGap ticks;
      kills-and-goes-on      the tank it kills lets it out unharmed, and it leaps at a second tank of its own accord;
@@ -21,17 +21,24 @@
      aboard-no-damage       a tank it rides in takes no hit while aboard a transport, and the countdown to its
                             next hit waits until the tank is out;
      transport-destroyed    a tank it rides in dies with the transport it is aboard, and the drone with it;
-     second-drone-ignores   a second drone beside a tank the first rides in leaves it alone;
+     second-drone-ignores   a second drone ordered at a tank the first rides in leaves it alone, and goes into a
+                            free one;
      host-moves             a tank that drives off as the drone leaps still takes it in;
      host-dies              a tank killed as the drone lands on it leaves the drone free on the ground;
-     order-during-leap      a drone ordered elsewhere as it leaps lands, goes there and leaves the tank alone;
+     order-during-leap      a drone ordered elsewhere as it leaps lands, goes there and leaves the tank alone, and
+                            a second drone can then go in;
      husk-cell              a tank that leaves a unit on its cell when the drone kills it lets the drone out beside
                             the cell;
      no-free-cell           one with every cell around it held as well kills the drone;
      never-building         a drone left to pick its own targets passes over a building and a tank that keeps drones
                             out, and leaps at a heavy tank brought in after them;
      owner-defeated         a drone of Doomed's, a third side, dies inside Enemy's tank when Doomed is defeated,
-                            nothing comes out, and another drone can then get in.
+                            nothing comes out, and another drone can then get in;
+     parachute-out-of-reach a tank under its parachute is out of a drone's reach until it has landed;
+     held-keeps-order       a drone held as it is ordered at a soldier keeps the order: it leaves him alone while
+                            held, and bites him once let go;
+     held-before-entry      one held as it lands on a tank stays out while held, and once let go leaps after the tank,
+                            which has driven off meanwhile, and goes in.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
 
@@ -68,6 +75,9 @@ HuskCellLane = CPos.New(44, 30)
 NoFreeCellLane = CPos.New(64, 30)
 NeverBuildingLane = CPos.New(84, 30)
 OwnerDefeatedLane = CPos.New(52, 38)
+ParachuteOutOfReachLane = CPos.New(72, 38)
+HeldKeepsOrderLane = CPos.New(92, 38)
+HeldBeforeEntryLane = CPos.New(104, 30)
 
 -- Where a lane's first target stands: two cells east of its drone, inside the three cells the drone leaps.
 TargetOffset = CVec.New(2, 0)
@@ -101,15 +111,6 @@ BoardTimeout = DateTime.Seconds(10)
 -- A drone of Tester's, facing east towards its lane's targets, which leaps only when ordered.
 CreateDrone = function(cell)
 	return CreateHoldingFire("dron", Tester, cell)
-end
-
--- Calls onLeaping on the first tick the drone's centre has left the point it stood on: two cells from its target and
--- facing it, a drone ordered to attack moves only by leaping.
-WhenLeaping = function(case, drone, onLeaping)
-	local stood = drone.CenterPosition
-	TestMap.Poll(1, LeapTimeout, function() return drone.CenterPosition ~= stood end, onLeaping, function()
-		TestMap.Report(case, false, "the drone never leapt")
-	end)
 end
 
 -- Calls onOut once the drone is back in the world, looking every tick; fails the case if it isn't within
@@ -153,8 +154,8 @@ WhenUnloaded = function(case, tank, transport, onUnloaded)
 	end)
 end
 
--- A soldier the drone leaps at dies of the one bite, and the drone stands on the soldier's cell, which is kept
--- beforehand because a dead soldier has none.
+-- A soldier the drone leaps at dies of the one bite, even an elite one, whose rank shields him from part of every
+-- hit, and the drone stands on the soldier's cell, which is kept beforehand because a dead soldier has none.
 RunSoldierDies = function(onDone)
 	local case = "soldier-dies"
 	TestMap.Look(SoldierDiesLane)
@@ -162,9 +163,15 @@ RunSoldierDies = function(onDone)
 	local cell = SoldierDiesLane + TargetOffset
 	local drone = CreateDrone(SoldierDiesLane)
 	local soldier = CreateHoldingFire("e1", Enemy, cell)
+	soldier.GiveLevels(soldier.MaxLevel, true)
 	local hits = RecordHits(soldier, drone)
 
 	Trigger.AfterDelay(SettleDelay, function()
+		if soldier.Level ~= soldier.MaxLevel then
+			TestMap.Report(case, false, "the soldier isn't elite, so the case shows nothing")
+			return
+		end
+
 		drone.Attack(soldier, true, true)
 
 		TestMap.WaitFor(case, function() return soldier.IsDead end, LeapTimeout, function()
@@ -409,17 +416,19 @@ RunAboardNoDamage = function(onDone)
 	local transport = Actor.Create("sapc", true, { Owner = Enemy, Location = AboardNoDamageLane + TransportOffset })
 	local hits = RecordHits(tank, drone)
 
-	-- What is wrong with the first hit after unloading, if anything. A countdown that ran on aboard would give the same
-	-- timing if the tank was aboard a whole number of gaps, which would show nothing. The helpers notice the tank leave
-	-- or rejoin the world in the tick it does or the one after, hence the slack.
+	-- What is wrong with the first hit after unloading, if anything. The helpers notice the tank leave or rejoin the
+	-- world in the tick it does or the one after, hence the slack. A countdown that ran on aboard would be off by the
+	-- time aboard beyond a whole number of gaps, so a time aboard within a tick more than the slack of such a number
+	-- would show nothing.
+	local slack = 2
 	local mistimed = function(lastHit, boardedAt, unloadedAt, nextHit)
 		local aboard = (unloadedAt - boardedAt) % HitGap
-		if aboard <= 1 or aboard == HitGap - 1 then
-			return "the tank was aboard a whole number of hit gaps, so the case shows nothing"
+		if aboard <= slack + 1 or aboard >= HitGap - slack - 1 then
+			return "the tank was aboard too near a whole number of hit gaps, so the case shows nothing"
 		end
 
 		local expected = HitGap - (boardedAt - lastHit)
-		if math.abs(nextHit - unloadedAt - expected) > 2 then
+		if math.abs(nextHit - unloadedAt - expected) > slack then
 			return "the first hit after unloading came " .. nextHit - unloadedAt .. " ticks after it, not " .. expected
 		end
 	end
@@ -492,8 +501,10 @@ RunTransportDestroyed = function(onDone)
 	end)
 end
 
--- A tank one drone rides loses the target type drones look for, so a second drone that picks its own targets leaves it
--- alone. A free tank brought in afterwards shows that the second drone does pick what it may enter.
+-- A tank one drone rides loses the target type drones look for, so a second drone ordered at it leaves it alone: once
+-- the first is inside, nothing but the target type keeps the second off. The second stands five cells south of the
+-- tank, beyond the three cells a drone leaps and looks for targets in, so that only the order could send it to the
+-- ridden tank. A free tank brought in afterwards shows that the second drone does go into one it may enter.
 RunSecondDroneIgnores = function(onDone)
 	local case = "second-drone-ignores"
 	TestMap.Look(SecondDroneIgnoresLane)
@@ -505,34 +516,38 @@ RunSecondDroneIgnores = function(onDone)
 		drone.Attack(tank, true, true)
 
 		WhenInside(case, drone, function()
-			local cell = SecondDroneIgnoresLane + CVec.New(2, 2)
+			local cell = SecondDroneIgnoresLane + CVec.New(2, 5)
 			local second = Actor.Create("dron", true, { Owner = Tester, Location = cell, Facing = Angle.North })
 			local hits = RecordHits(tank, second)
 
-			Trigger.AfterDelay(HoldDelay, function()
-				if #hits > 0 then
-					TestMap.Report(case, false, "the second drone hit the ridden tank")
-					return
-				end
+			Trigger.AfterDelay(SettleDelay, function()
+				second.Attack(tank)
 
-				if not (second.IsInWorld and second.Location == cell) then
-					TestMap.Report(case, false, "the second drone left its cell")
-					return
-				end
+				Trigger.AfterDelay(HoldDelay, function()
+					if #hits > 0 then
+						TestMap.Report(case, false, "the second drone hit the ridden tank")
+						return
+					end
 
-				CreateHoldingFire("htnk", Enemy, SecondDroneIgnoresLane + CVec.New(4, 2))
-				WhenInside(case, second, function()
-					TestMap.Report(case, true, "the second drone passed over the ridden tank and went into a free one")
-					onDone()
+					if not (second.IsInWorld and second.Location == cell) then
+						TestMap.Report(case, false, "the second drone left its cell")
+						return
+					end
+
+					CreateHoldingFire("htnk", Enemy, cell + CVec.New(2, 0))
+					WhenInside(case, second, function()
+						TestMap.Report(case, true, "the second drone left the ridden tank alone and went into a free one")
+						onDone()
+					end, "the second drone never went into the free tank")
 				end)
 			end)
 		end)
 	end)
 end
 
--- A tank that drives off as the drone leaps at it still takes the drone in: the leap ends on the tank wherever it has
--- got to, not on the cell it left, and the drone goes in from there. The tank sets off as the leap starts, already
--- facing its way, and leaves its cell before the drone, which leaps slowly here, lands on it.
+-- A tank that drives off as the drone leaps at it still takes the drone in: the leap follows the tank, though it
+-- lands the drone on the cell the tank left, and the drone goes in from there. The tank sets off as the leap starts,
+-- already facing its way, and leaves its cell before the drone, which leaps slowly here, lands.
 RunHostMoves = function(onDone)
 	local case = "host-moves"
 	TestMap.Look(HostMovesLane)
@@ -597,7 +612,8 @@ end
 
 -- An order given while the drone leaps cancels its attack, though not the leap, which still attacks as it lands: the
 -- drone must then obey the order rather than go in, as a player who gave it expects. A script's move waits for the
--- order before it to end, so the attack is dropped first, as a player's order drops it.
+-- order before it to end, so the attack is dropped first, as a player's order drops it. The tank is then free for
+-- another drone, as a leap's claim on its target ends with the leap.
 RunOrderDuringLeap = function(onDone)
 	local case = "order-during-leap"
 	TestMap.Look(OrderDuringLeapLane)
@@ -618,10 +634,20 @@ RunOrderDuringLeap = function(onDone)
 				DateTime.Seconds(10), function()
 					if #hits > 0 then
 						TestMap.Report(case, false, "the drone hit the tank " .. #hits .. " times")
-					else
-						TestMap.Report(case, true, "the drone landed, went where ordered and left the tank alone")
-						onDone()
+						return
 					end
+
+					-- On the cell the first drone leapt from, which it has left.
+					local second = CreateDrone(OrderDuringLeapLane)
+					Trigger.AfterDelay(SettleDelay, function()
+						second.Attack(tank, true, true)
+
+						WhenInside(case, second, function()
+							TestMap.Report(case, true, "the drone went where ordered and left the tank alone, and a "
+								.. "second drone went into the tank")
+							onDone()
+						end, "the second drone never went in: the first drone's leap still kept the tank")
+					end)
 				end, "the drone never reached the cell it was ordered to")
 		end)
 	end)
@@ -777,14 +803,115 @@ RunOwnerDefeated = function(onDone)
 	end)
 end
 
+-- A tank under its parachute is out of a drone's reach, as it is out of a legionnaire's: a drone ordered at it stays
+-- where it is, and goes in once the tank has landed. The script gives the tank its parachute's condition, which is all
+-- the rules look at.
+RunParachuteOutOfReach = function(onDone)
+	local case = "parachute-out-of-reach"
+	TestMap.Look(ParachuteOutOfReachLane)
+
+	local drone = CreateDrone(ParachuteOutOfReachLane)
+	local tank = CreateHoldingFire("htnk", Enemy, ParachuteOutOfReachLane + TargetOffset)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		local parachute = tank.GrantCondition("parachute")
+		drone.Attack(tank, true, true)
+
+		Trigger.AfterDelay(HoldDelay, function()
+			if not (drone.IsInWorld and drone.Location == ParachuteOutOfReachLane) then
+				TestMap.Report(case, false, "the drone went at the tank under its parachute")
+				return
+			end
+
+			tank.RevokeCondition(parachute)
+			drone.Attack(tank, true, true)
+			WhenInside(case, drone, function()
+				TestMap.Report(case, true, "the drone left the tank alone under its parachute, and went in once it landed")
+				onDone()
+			end, "the drone never went into the tank once it landed")
+		end)
+	end)
+end
+
+-- A drone a temporal beam holds as it is ordered at a soldier within its leap keeps the order, as a held unit's orders
+-- wait: it leaves him alone while held, and bites him once let go. It leaps only when ordered, so the case can't pass
+-- merely because a free drone picks its own target. The script holds it in the tick it gets the order by granting it
+-- the frozen condition, as a beam's hold does.
+RunHeldKeepsOrder = function(onDone)
+	local case = "held-keeps-order"
+	TestMap.Look(HeldKeepsOrderLane)
+
+	local drone = CreateDrone(HeldKeepsOrderLane)
+	local soldier = CreateHoldingFire("e1", Enemy, HeldKeepsOrderLane + TargetOffset)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		drone.Attack(soldier, true, true)
+		local hold = drone.GrantCondition("chronodisable")
+
+		Trigger.AfterDelay(HoldDelay, function()
+			if soldier.IsDead or soldier.Health < soldier.MaxHealth then
+				TestMap.Report(case, false, "the held drone bit the soldier")
+				return
+			end
+
+			drone.RevokeCondition(hold)
+			TestMap.WaitFor(case, function() return soldier.IsDead end, LeapTimeout, function()
+				TestMap.Report(case, true, "the held drone left the soldier alone, and bit him once let go")
+				onDone()
+			end, "the drone never bit the soldier once let go: it dropped its order while held")
+		end)
+	end)
+end
+
+-- A drone a temporal beam holds as it lands on a tank, between the bite that would take it in and its entry, stays out
+-- while held, and once let go attacks the tank again, as a held unit's orders wait: the tank, which drives off two
+-- cells meanwhile, has it leap after it and go in. The script holds the drone at the end of the tick it lands in, by
+-- granting it the frozen condition, as a beam's hold does; a free drone would go in at the end of the next.
+RunHeldBeforeEntry = function(onDone)
+	local case = "held-before-entry"
+	TestMap.Look(HeldBeforeEntryLane)
+
+	local drone = CreateDrone(HeldBeforeEntryLane)
+	local tank = CreateHoldingFire("htnk", Enemy, HeldBeforeEntryLane + TargetOffset)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		drone.Attack(tank, true, true)
+
+		-- A leap gives the drone the tank's cell only as it lands.
+		TestMap.Poll(1, LeapTimeout, function() return drone.Location == tank.Location end, function()
+			local hold = drone.GrantCondition("chronodisable")
+			tank.Move(HeldBeforeEntryLane + CVec.New(4, 0))
+
+			Trigger.AfterDelay(HoldDelay, function()
+				if IsInside(drone) then
+					TestMap.Report(case, false, "the held drone went into the tank")
+					return
+				end
+
+				if drone.IsDead then
+					TestMap.Report(case, false, "the held drone died")
+					return
+				end
+
+				drone.RevokeCondition(hold)
+				WhenInside(case, drone, function()
+					TestMap.Report(case, true, "the held drone stayed out, and once let go leapt after the tank and went in")
+					onDone()
+				end, "the drone never went into the tank once let go: it dropped its attack while held")
+			end)
+		end, function() TestMap.Report(case, false, "the drone never landed on the tank") end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("drone", { "soldier-dies", "rides-and-hits", "kills-and-goes-on", "host-killed",
 		"depot-repair-kills", "elite-heal-keeps", "changes-sides", "changes-sides-aboard", "aboard-no-damage",
 		"transport-destroyed", "second-drone-ignores", "host-moves", "host-dies", "order-during-leap", "husk-cell",
-		"no-free-cell", "never-building", "owner-defeated" })
+		"no-free-cell", "never-building", "owner-defeated", "parachute-out-of-reach", "held-keeps-order",
+		"held-before-entry" })
 
 	TestMap.RunInTurn({ RunSoldierDies, RunRidesAndHits, RunKillsAndGoesOn, RunHostKilled, RunDepotRepairKills,
 		RunEliteHealKeeps, RunChangesSides, RunChangesSidesAboard, RunAboardNoDamage, RunTransportDestroyed,
 		RunSecondDroneIgnores, RunHostMoves, RunHostDies, RunOrderDuringLeap, RunHuskCell, RunNoFreeCell,
-		RunNeverBuilding, RunOwnerDefeated })
+		RunNeverBuilding, RunOwnerDefeated, RunParachuteOutOfReach, RunHeldKeepsOrder, RunHeldBeforeEntry })
 end

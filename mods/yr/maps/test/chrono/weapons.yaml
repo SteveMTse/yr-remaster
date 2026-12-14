@@ -19,8 +19,8 @@ CRNeutronRifle:
 	Warhead@Erase: Temporal
 		ErasePerTick: 4
 
-# A drone riding in a heavy tank hits it for exactly the script's DroneHitDamage a second, so a beam has time to
-# hold the tank before the drone kills it.
+# A drone riding in a heavy tank hits it for a tenth of its strength here a second, so a beam has time to hold the
+# tank before the drone kills it.
 DroneJump:
 	ReloadDelay: 25
 	Range: 3c0

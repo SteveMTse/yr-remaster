@@ -20,15 +20,24 @@ namespace OpenRA.Mods.RA2.Activities
 	{
 		readonly CPos destination;
 		readonly ChronoResourceDeliveryInfo info;
+		readonly Mobile mobile;
 
-		public ChronoResourceTeleport(CPos destination, ChronoResourceDeliveryInfo info)
+		public ChronoResourceTeleport(Actor self, CPos destination, ChronoResourceDeliveryInfo info)
 		{
 			this.destination = destination;
 			this.info = info;
+			mobile = self.TraitOrDefault<Mobile>();
 		}
 
 		public override bool Tick(Actor self)
 		{
+			// No jump while the miner couldn't drive, as the delivery checks before deciding on one. A jump it decided
+			// in the tick that a hold began comes up only once the miner's last move has wound down, with the hold on,
+			// so it is dropped here: the dock order queued after it has the delivery decide the jump again once the
+			// miner can move.
+			if (mobile != null && (mobile.IsTraitDisabled || mobile.IsTraitPaused))
+				return true;
+
 			var image = info.Image ?? self.Info.Name;
 
 			var sourcepos = self.CenterPosition;

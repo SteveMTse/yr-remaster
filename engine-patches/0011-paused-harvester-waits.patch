@@ -1,0 +1,44 @@
+Keeps a harvester whose movement is paused from harvesting (D-053).
+
+HarvestResource harvested a bale every load delay whether or not the harvester's
+Mobile was paused, though pausing Mobile is how a mod holds a unit in place: in
+the RA2 mod, a temporal beam's hold. A held harvester standing on its field went
+on filling up. It now waits, keeping its activity, until Mobile is unpaused, as
+Move and Turn do.
+
+diff -ruN a/OpenRA.Mods.Common/Activities/HarvestResource.cs b/OpenRA.Mods.Common/Activities/HarvestResource.cs
+--- a/OpenRA.Mods.Common/Activities/HarvestResource.cs
++++ b/OpenRA.Mods.Common/Activities/HarvestResource.cs
+@@ -26,6 +26,7 @@
+ 		readonly IResourceLayer resourceLayer;
+ 		readonly BodyOrientation body;
+ 		readonly IMove move;
++		readonly Mobile mobile;
+ 		readonly CPos targetCell;
+ 		readonly INotifyHarvestAction[] notifyHarvestActions;
+ 		readonly MoveCooldownHelper moveCooldownHelper;
+@@ -37,11 +38,12 @@
+ 			facing = self.Trait<IFacing>();
+ 			body = self.Trait<BodyOrientation>();
+ 			move = self.Trait<IMove>();
++			mobile = move as Mobile;
+ 			claimLayer = self.World.WorldActor.Trait<ResourceClaimLayer>();
+ 			resourceLayer = self.World.WorldActor.Trait<IResourceLayer>();
+ 			this.targetCell = targetCell;
+ 			notifyHarvestActions = self.TraitsImplementing<INotifyHarvestAction>().ToArray();
+-			moveCooldownHelper = new MoveCooldownHelper(self.World, move as Mobile);
++			moveCooldownHelper = new MoveCooldownHelper(self.World, mobile);
+ 		}
+ 
+ 		protected override void OnFirstRun(Actor self)
+@@ -59,6 +61,10 @@
+ 
+ 			if (IsCanceling || harv.IsFull)
+ 				return true;
++
++			// A harvester held in place, as a paused Mobile holds it, harvests nothing until it is let go.
++			if (mobile != null && mobile.IsTraitPaused)
++				return false;
+ 
+ 			var result = moveCooldownHelper.Tick(false);
+ 			if (result != null)

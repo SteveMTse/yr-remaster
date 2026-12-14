@@ -30,7 +30,7 @@ namespace OpenRA.Mods.YR.Tests
 			for (var tick = 0; tick < 100000; tick++)
 			{
 				if (tick % reload == 0)
-					progress.Hold(Rookie, rate, tick + 2 * reload);
+					progress.Hold(Rookie, rate, tick + 2 * reload, AllCanHold);
 
 				if (progress.Tick(tick, AllCanHold))
 					return tick + 1;
@@ -58,7 +58,7 @@ namespace OpenRA.Mods.YR.Tests
 		public void ABeamAddsItsRateOnEachTickBeforeItsWindowEnds()
 		{
 			var progress = new ErasureProgress<string>(100);
-			progress.Hold(Rookie, 7, 3);
+			progress.Hold(Rookie, 7, 3, AllCanHold);
 
 			progress.Tick(0, AllCanHold);
 			progress.Tick(1, AllCanHold);
@@ -83,7 +83,7 @@ namespace OpenRA.Mods.YR.Tests
 		public void TheTargetIsErasedOnTheTickTheSumReachesTheRequiredAmount()
 		{
 			var progress = new ErasureProgress<string>(30);
-			progress.Hold(Rookie, 10, 1000);
+			progress.Hold(Rookie, 10, 1000, AllCanHold);
 
 			Assert.Multiple(() =>
 			{
@@ -98,8 +98,8 @@ namespace OpenRA.Mods.YR.Tests
 		public void TheProgressNeverPassesTheRequiredAmount()
 		{
 			var progress = new ErasureProgress<string>(25);
-			progress.Hold(Rookie, 10, 1000);
-			progress.Hold(Elite, int.MaxValue, 1000);
+			progress.Hold(Rookie, 10, 1000, AllCanHold);
+			progress.Hold(Elite, int.MaxValue, 1000, AllCanHold);
 
 			Assert.Multiple(() =>
 			{
@@ -130,8 +130,8 @@ namespace OpenRA.Mods.YR.Tests
 		public void TwoBeamsAddUp()
 		{
 			var progress = new ErasureProgress<string>(100);
-			progress.Hold(Rookie, 10, 1000);
-			progress.Hold(Elite, 15, 1000);
+			progress.Hold(Rookie, 10, 1000, AllCanHold);
+			progress.Hold(Elite, 15, 1000, AllCanHold);
 
 			progress.Tick(0, AllCanHold);
 			progress.Tick(1, AllCanHold);
@@ -142,12 +142,12 @@ namespace OpenRA.Mods.YR.Tests
 		public void ABeamThatHitsAgainTakesItsNewRateAndWindowInsteadOfAddingASecondBeam()
 		{
 			var progress = new ErasureProgress<string>(1000);
-			progress.Hold(Rookie, 10, 2);
+			progress.Hold(Rookie, 10, 2, AllCanHold);
 			progress.Tick(0, AllCanHold);
 			progress.Tick(1, AllCanHold);
 
 			// A hit on the tick its window ends, before the target ticks, keeps the beam holding.
-			progress.Hold(Rookie, 20, 4);
+			progress.Hold(Rookie, 20, 4, AllCanHold);
 			progress.Tick(2, AllCanHold);
 			progress.Tick(3, AllCanHold);
 
@@ -163,9 +163,9 @@ namespace OpenRA.Mods.YR.Tests
 		public void TheBeamThatHasHeldTheTargetLongestIsCredited()
 		{
 			var progress = new ErasureProgress<string>(1000);
-			progress.Hold(Rookie, 10, 2);
-			progress.Hold(Elite, 10, 100);
-			progress.Hold(Rookie, 10, 3);
+			progress.Hold(Rookie, 10, 2, AllCanHold);
+			progress.Hold(Elite, 10, 100, AllCanHold);
+			progress.Hold(Rookie, 10, 3, AllCanHold);
 			Assert.That(progress.LongestHolder, Is.EqualTo(Rookie), "a beam that hits again keeps its place");
 
 			progress.Tick(0, AllCanHold);
@@ -174,7 +174,7 @@ namespace OpenRA.Mods.YR.Tests
 			progress.Tick(3, AllCanHold);
 			Assert.That(progress.LongestHolder, Is.EqualTo(Elite), "the first beam let go on tick 3");
 
-			progress.Hold(Rookie, 10, 100);
+			progress.Hold(Rookie, 10, 100, AllCanHold);
 			Assert.That(progress.LongestHolder, Is.EqualTo(Elite), "a beam that holds again comes after the others");
 		}
 
@@ -182,8 +182,8 @@ namespace OpenRA.Mods.YR.Tests
 		public void WhatABeamAddedStaysWhileAnotherHoldsTheTarget()
 		{
 			var progress = new ErasureProgress<string>(1000);
-			progress.Hold(Rookie, 10, 2);
-			progress.Hold(Elite, 1, 100);
+			progress.Hold(Rookie, 10, 2, AllCanHold);
+			progress.Hold(Elite, 1, 100, AllCanHold);
 
 			progress.Tick(0, AllCanHold);
 			progress.Tick(1, AllCanHold);
@@ -199,12 +199,12 @@ namespace OpenRA.Mods.YR.Tests
 		public void ATargetLetGoStartsFromZeroWhenABeamHoldsItAgain()
 		{
 			var progress = new ErasureProgress<string>(1000);
-			progress.Hold(Rookie, 10, 2);
+			progress.Hold(Rookie, 10, 2, AllCanHold);
 			progress.Tick(0, AllCanHold);
 			progress.Tick(1, AllCanHold);
 			progress.Tick(2, AllCanHold);
 
-			progress.Hold(Rookie, 10, 10);
+			progress.Hold(Rookie, 10, 10, AllCanHold);
 			progress.Tick(5, AllCanHold);
 			Assert.That(progress.Progress, Is.EqualTo(10));
 		}
@@ -213,7 +213,7 @@ namespace OpenRA.Mods.YR.Tests
 		public void ABeamWhoseWindowEndsByTheTickAddsNothing()
 		{
 			var progress = new ErasureProgress<string>(1000);
-			progress.Hold(Rookie, 10, 4);
+			progress.Hold(Rookie, 10, 4, AllCanHold);
 
 			Assert.Multiple(() =>
 			{
@@ -228,8 +228,8 @@ namespace OpenRA.Mods.YR.Tests
 		public void ABeamWhoseFirerCanNoLongerHoldLetsGoAtOnce()
 		{
 			var progress = new ErasureProgress<string>(1000);
-			progress.Hold(Rookie, 10, 100);
-			progress.Hold(Elite, 1, 100);
+			progress.Hold(Rookie, 10, 100, AllCanHold);
+			progress.Hold(Elite, 1, 100, AllCanHold);
 			progress.Tick(0, AllCanHold);
 
 			Assert.Multiple(() =>
@@ -240,6 +240,114 @@ namespace OpenRA.Mods.YR.Tests
 				Assert.That(progress.Tick(2, _ => false), Is.False);
 				Assert.That(progress.IsHeld, Is.False);
 				Assert.That(progress.Progress, Is.Zero, "a target its last firer can no longer hold is let go unharmed");
+			});
+		}
+
+		[Test]
+		public void AHitFromAFirerThatCanNoLongerHoldHoldsNothing()
+		{
+			var progress = new ErasureProgress<string>(1000);
+			progress.Hold(Rookie, 10, 100, _ => false);
+
+			Assert.Multiple(() =>
+			{
+				Assert.That(progress.IsHeld, Is.False, "a firer that died before its beam landed holds nothing");
+				Assert.That(progress.Tick(0, AllCanHold), Is.False);
+				Assert.That(progress.Progress, Is.Zero);
+			});
+		}
+
+		[Test]
+		public void AHitFromAFirerThatCanNoLongerHoldLeavesTheOtherBeamsAsTheyWere()
+		{
+			var progress = new ErasureProgress<string>(1000);
+			progress.Hold(Rookie, 10, 100, AllCanHold);
+			progress.Tick(0, AllCanHold);
+			progress.Hold(Elite, 20, 100, firer => firer != Elite);
+
+			Assert.Multiple(() =>
+			{
+				Assert.That(progress.LongestHolder, Is.EqualTo(Rookie));
+				Assert.That(progress.Tick(1, AllCanHold), Is.False);
+				Assert.That(progress.Progress, Is.EqualTo(20), "only the rookie's beam adds");
+			});
+		}
+
+		[Test]
+		public void LettingGoFreesTheTargetAndSetsItsProgressBackToZero()
+		{
+			var progress = new ErasureProgress<string>(1000);
+			progress.Hold(Rookie, 10, 100, AllCanHold);
+			progress.Hold(Elite, 20, 100, AllCanHold);
+			progress.Tick(0, AllCanHold);
+
+			progress.LetGo();
+
+			Assert.Multiple(() =>
+			{
+				Assert.That(progress.IsHeld, Is.False);
+				Assert.That(progress.LongestHolder, Is.Null);
+				Assert.That(progress.Progress, Is.Zero);
+				Assert.That(progress.Tick(1, AllCanHold), Is.False, "no beam holds the target, whatever its window");
+				Assert.That(progress.Progress, Is.Zero);
+			});
+		}
+
+		[Test]
+		public void ABeamAfterLettingGoStartsFromZeroAfterTheBeamsThatHoldAnew()
+		{
+			var progress = new ErasureProgress<string>(1000);
+			progress.Hold(Rookie, 10, 100, AllCanHold);
+			progress.Tick(0, AllCanHold);
+			progress.LetGo();
+
+			progress.Hold(Elite, 20, 100, AllCanHold);
+			progress.Hold(Rookie, 10, 100, AllCanHold);
+			progress.Tick(1, AllCanHold);
+
+			Assert.Multiple(() =>
+			{
+				Assert.That(progress.Progress, Is.EqualTo(30));
+				Assert.That(progress.LongestHolder, Is.EqualTo(Elite), "the rookie's beam from before the target was let go counts for nothing");
+			});
+		}
+
+		// A firer may be a value that holds only while what it stands for is unchanged, as a target of an actor does until
+		// the actor changes hands: a hit with the new value is a new beam, which comes after the others, and the old value's
+		// beam lets go once it can no longer hold, though its window runs on.
+		[Test]
+		public void AHitFromAFirerInNewHandsIsANewBeamAndTheOldOneLetsGo()
+		{
+			var progress = new ErasureProgress<(string Name, int Hands)>(1000);
+			progress.Hold((Rookie, 1), 10, 100, _ => true);
+			progress.Hold((Elite, 1), 20, 100, _ => true);
+			progress.Hold((Rookie, 2), 10, 100, _ => true);
+			progress.Tick(0, _ => true);
+			var addedByThree = progress.Progress;
+
+			progress.Tick(1, firer => firer != (Rookie, 1));
+
+			Assert.Multiple(() =>
+			{
+				Assert.That(addedByThree, Is.EqualTo(40), "the rookie's two hits, from different hands, are two beams");
+				Assert.That(progress.Progress, Is.EqualTo(70));
+				Assert.That(progress.LongestHolder, Is.EqualTo((Elite, 1)), "the beam from the rookie's new hands came last");
+			});
+		}
+
+		[Test]
+		public void AValueFirerThatCanNoLongerHoldFreesTheTarget()
+		{
+			var progress = new ErasureProgress<(string Name, int Hands)>(1000);
+			progress.Hold((Rookie, 1), 10, 100, _ => true);
+			progress.Tick(0, _ => true);
+
+			Assert.Multiple(() =>
+			{
+				Assert.That(progress.Tick(1, firer => firer.Hands != 1), Is.False);
+				Assert.That(progress.IsHeld, Is.False);
+				Assert.That(progress.Progress, Is.Zero);
+				Assert.That(progress.LongestHolder, Is.EqualTo(default((string, int))));
 			});
 		}
 
@@ -257,8 +365,8 @@ namespace OpenRA.Mods.YR.Tests
 
 			Assert.Multiple(() =>
 			{
-				Assert.Throws<ArgumentNullException>(() => progress.Hold(null, 10, 10));
-				Assert.Throws<ArgumentOutOfRangeException>(() => progress.Hold(Rookie, 0, 10));
+				Assert.Throws<ArgumentNullException>(() => progress.Hold(null, 10, 10, AllCanHold));
+				Assert.Throws<ArgumentOutOfRangeException>(() => progress.Hold(Rookie, 0, 10, AllCanHold));
 				Assert.That(progress.IsHeld, Is.False);
 			});
 		}

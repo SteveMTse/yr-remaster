@@ -4,14 +4,19 @@
    It plays itself. Run
      tools/testmaps/run_test_map.py chrono-miner
    which starts the game on this map and prints the "TEST chrono-miner" lines of the
-   lua log. Four cases:
-     trip       a full miner jumps to its refinery's dock instead of driving there;
-     destroyed  the refinery is destroyed while a full miner is on its way to it;
-     captured   the refinery changes owner while a full miner is on its way to it;
-     sold       the refinery is being sold while a full miner is on its way to it.
-   The cases run one after another. In the last three, an unarmed enemy vehicle holds the dock
-   cell so the jump has to wait. Once the refinery is lost the vehicle is removed: the miner
-   must not jump to that dock, and should jump to the refinery it can still use.
+   lua log. Six cases:
+     trip          a full miner jumps to its refinery's dock instead of driving there;
+     held          a full miner held on its way home stays where it was held, though its dock is free, and
+                   jumps to the dock once let go;
+     held-harvest  a miner held as it harvests takes in no ore, and goes on harvesting once let go;
+     destroyed     the refinery is destroyed while a full miner is on its way to it;
+     captured      the refinery changes owner while a full miner is on its way to it;
+     sold          the refinery is being sold while a full miner is on its way to it.
+   The cases run one after another. In held and the last three, an unarmed enemy vehicle holds the dock
+   cell so the jump has to wait. In held the vehicle is removed as the miner is held, so that only the
+   hold keeps it from jumping. In the last three it is removed once the refinery is lost: the miner
+   must not jump to that dock, and should jump to the refinery it can still use. The script holds a
+   miner by granting it a temporal beam's frozen condition, as the beam's hold does.
    The map is revealed and the camera moves to each case, so a run can also be watched.
 ]]
 
@@ -35,6 +40,11 @@ JumpCells = 2
 LossDistance = 5
 -- A miner this far from the dock has left to harvest.
 FarDistance = 7
+-- A held miner would look for a jump every ten ticks, and take in a bale of ore every few, so a hold this long
+-- would see it do either.
+HoldTicks = 100
+-- A miner let go jumps, or takes in ore again, well within this.
+ReleaseTimeout = DateTime.Seconds(5)
 
 Watched = { }
 Refineries = { }
@@ -107,6 +117,126 @@ WatchLoss = function(name, miner, refinery, lose, done)
 	end)
 end
 
+-- The trip's miner, on its way home with its dock held, is held once it is within LossDistance of the dock, and the
+-- dock is freed: it must stay where it was held while the hold lasts, and jump to the dock once let go.
+StartHeld = function(miner, refinery)
+	local dock = refinery.Location + DockOffset
+	local blocker = nil
+	local heldAt = nil
+	local hold = nil
+
+	local finish = function(passed, detail)
+		if not TestMap.HasResult("held") then
+			Watched[miner] = nil
+			if hold ~= nil then
+				miner.RevokeCondition(hold)
+			end
+
+			TestMap.Report("held", passed, detail)
+			StartHeldHarvest(miner, refinery)
+		end
+	end
+
+	local letGo = function()
+		miner.RevokeCondition(hold)
+		hold = nil
+		Trigger.AfterDelay(ReleaseTimeout, function()
+			finish(false, "never jumped once let go, " .. Distance(miner.Location, dock) .. " cells from the dock")
+		end)
+	end
+
+	Watched[miner] = {
+		last = miner.Location,
+		moved = function(here)
+			local distance = Distance(here, dock)
+			if hold ~= nil and here ~= heldAt then
+				finish(false, "moved " .. Distance(here, heldAt) .. " cells while held")
+			elseif blocker == nil and distance >= FarDistance then
+				blocker = Actor.Create("smcv", true, { Owner = Enemy, Location = dock })
+			elseif heldAt == nil and blocker ~= nil and distance <= LossDistance then
+				heldAt = here
+				hold = miner.GrantCondition("chronodisable")
+				blocker.Destroy()
+				Trigger.AfterDelay(HoldTicks, letGo)
+			end
+		end,
+		jumped = function(from, to)
+			if heldAt == nil then
+				finish(false, "jumped before it was held")
+			elseif hold ~= nil then
+				finish(false, "jumped " .. Distance(from, to) .. " cells while held")
+			elseif Distance(to, dock) <= 1 then
+				finish(true, "stayed put while held, and jumped " .. Distance(from, to) .. " cells to the dock once let go")
+			else
+				finish(false, "jumped to a cell that is not the dock once let go")
+			end
+		end
+	}
+
+	Trigger.AfterDelay(DateTime.Minutes(5), function()
+		finish(false, "timed out " .. Distance(miner.Location, dock) .. " cells from the dock")
+	end)
+end
+
+-- The same miner, out harvesting again, is held in the tick a bale has gone in, so as it harvests: it must take in no
+-- ore while the hold lasts, and go on harvesting once let go.
+StartHeldHarvest = function(miner, refinery)
+	local last = miner.Fullness
+	local noted = nil
+	local hold = nil
+
+	local finish = function(passed, detail)
+		if not TestMap.HasResult("held-harvest") then
+			Watched[miner] = nil
+			if hold ~= nil then
+				miner.RevokeCondition(hold)
+			end
+
+			TestMap.Report("held-harvest", passed, detail)
+			StartDestroyed(miner, refinery)
+		end
+	end
+
+	local letGo = function()
+		local fullness = miner.Fullness
+		if fullness ~= noted then
+			finish(false, "took in ore while held: " .. noted .. "% full when held, " .. fullness .. "% when let go")
+			return
+		end
+
+		miner.RevokeCondition(hold)
+		hold = nil
+		TestMap.Poll(1, ReleaseTimeout, function() return miner.Fullness > noted end, function()
+			finish(true, "took in no ore while held, and went on harvesting once let go")
+		end, function()
+			finish(false, "took in no ore once let go")
+		end)
+	end
+
+	Watched[miner] = {
+		last = miner.Location,
+		moved = function()
+			local fullness = miner.Fullness
+			if noted == nil and fullness > last and fullness < 100 then
+				noted = fullness
+				hold = miner.GrantCondition("chronodisable")
+				Trigger.AfterDelay(HoldTicks, letGo)
+			end
+
+			last = fullness
+		end,
+		jumped = function(from, to)
+			if hold ~= nil then
+				finish(false, "jumped " .. Distance(from, to) .. " cells while held")
+			end
+		end
+	}
+
+	Trigger.AfterDelay(DateTime.Minutes(5), function()
+		finish(false, "timed out, never seen harvesting")
+	end)
+end
+
 StartTrip = function()
 	TestMap.Look(ViewA)
 	local refinery = CreateRefinery(RefinerySpotA)
@@ -125,7 +255,7 @@ StartTrip = function()
 			DockOffset = to - refinery.Location
 			TestMap.Report("trip", true, "jumped " .. Distance(from, to) .. " cells to its refinery's dock")
 
-			StartDestroyed(miner, refinery)
+			StartHeld(miner, refinery)
 		end
 	}
 
@@ -133,6 +263,8 @@ StartTrip = function()
 	Trigger.AfterDelay(DateTime.Minutes(3), function()
 		if not TestMap.HasResult("trip") then
 			TestMap.Report("trip", false, "never jumped")
+			TestMap.Report("held", false, "not run")
+			TestMap.Report("held-harvest", false, "not run")
 			TestMap.Report("destroyed", false, "not run")
 			TestMap.Report("captured", false, "not run")
 			TestMap.Report("sold", false, "not run")
@@ -173,7 +305,7 @@ StartSold = function(miner, capturedRefinery, refinery)
 end
 
 WorldLoaded = function()
-	TestMap.Start("chrono-miner", { "trip", "destroyed", "captured", "sold" })
+	TestMap.Start("chrono-miner", { "trip", "held", "held-harvest", "destroyed", "captured", "sold" })
 	StartTrip()
 end
 

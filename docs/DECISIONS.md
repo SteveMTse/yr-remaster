@@ -737,7 +737,8 @@ queued, to pull the drone back to the old cell when it comes out; an engine patc
 clear an activity that can't be cancelled; porting Romanov's Vengeance's infection, which
 enters through `Enter`, depends on that mod's shared library and handles neither a side
 change nor a vehicle disposed of without dying.
-Consequences: no engine patch; for a tick, or a few if the vehicle moved during the leap,
+Consequences: no engine patch for the ride itself, though the leap's claim on the vehicle
+needed one (D-050); for a tick, or a few if the vehicle moved during the leap,
 the drone stands on the cell it landed on before it is inside, where it can be hit or
 crushed, and an order given then is obeyed instead.
 
@@ -778,5 +779,141 @@ traits that every new unit would have to repeat; disposing of the actor without 
 which credits no one.
 Consequences: an erased unit vanishes; an effect for the erase would come from `Erasable`
 itself. A building's `ShakeOnDeath`, which has no condition and names no damage types,
-still shakes the screen. A transport that lets its passengers out when it dies does so
-here too.
+still shakes the screen. Even a transport that lets its passengers out when it dies kills
+them here: out of the world, it isn't on the ground, where `Cargo` lets them out.
+
+## D-050 — A leap's claim on its target ends with the leap (2026-12-14, M3)
+Context: the engine's `EdibleByLeap` lets only one actor at a time leap at its actor, and
+kept the first leaper's claim for as long as that leaper lived. A drone ordered elsewhere
+during its leap left its vehicle out of every other drone's reach until it died. The
+claim is a private field that nothing clears, and `LeapAttack` and `Leap` look the trait
+up by its type, so no trait of ours can stand in for it.
+Decision: engine patch 0009 adds `EdibleByLeap.ReleaseLeapBy`, which `Leap` calls as it
+ends. `Infest` claims the vehicle again in the same actor's turn, before any other actor
+can, and releases it at the end of the tick, once the drone is inside or has been
+refused, so that no second drone leaps at a vehicle that the first is about to enter.
+Inside, the vehicle's `Infestable` and its lost target type keep the others out.
+Rejected: copies of `EdibleByLeap`, `LeapAttack` and `Leap` in our assembly, about 300
+lines to keep in step with the engine for one field; keeping the claim while the drone is
+inside, which would need every way out of a vehicle to release it.
+Consequences: a dog or a drone can leap at a target that another leaper's leap left
+alive. The patch is an upstream candidate.
+
+## D-051 — A leaper on its target's cell leaps again where it stands (2026-12-14, M3)
+Context: a drone that a temporal beam holds as it lands has its weapons paused, so it
+lands on its vehicle without attacking. Its attack goes on once the hold ends, as a held
+unit's other orders do, but the engine's `LeapAttack` counts a target the leaper stands
+on as inside a minimum range of zero, which the engine's `Attack` and `Fly` don't. The
+drone queued a move out of range on every tick, a move that ended at once: it never
+attacked, was never idle, and never ran an order queued after the attack.
+Decision: engine patch 0010 skips the minimum range when it is zero, as `Attack` does.
+The drone leaps again where it stands, a leap of one tick, and goes in, or bites, as it
+lands. `Infest`, which puts a drone into its vehicle at the end of the tick after it
+lands, gives its attack on the vehicle back to a drone held by then; the attack waits for
+the hold to end, so that the drone too leaps, where it stands or after a vehicle that has
+driven off, and goes in.
+Rejected: moving the drone off its target in our code once the hold ends, which leaves
+the loop for any other leaper that lands without attacking; dropping the drone's attack
+as the hold starts, which leaves it on its target, where a player's new order loops the
+same way; dropping the entry of a drone held as it would go in, which left one that holds
+its fire beside its vehicle for good.
+Consequences: a drone held as it lands, or as it would go in, goes into its vehicle, or
+bites its soldier, as soon as the hold ends. The patch is an upstream candidate.
+
+## D-052 — A held unit can neither act nor escape, and its orders wait (2026-12-14, M3)
+Context: the original's held unit can neither move nor fire, and only other beams can hit
+it. Units have other ways to act, or to get away from the erase: a leap that lands, a
+deploy, a transform, a desolator's eruption, a teleport, a sale, a capture, a
+chronoshift, a crush by an enemy tank, a chrono miner's jump home; and a commando's
+charge, set to go off after a delay, may outlast the hold. A unit may also change hands
+while held, as a mission's script may hand it over. Each trait is paused or disabled only
+by the conditions its own rules name, so the rules have to stop them one by one.
+Decision: each such trait names the frozen condition in `rules/frozen.yaml`, and the
+`CheckFrozenActors` lint finds any that doesn't, and finds `Crushable` and
+`PortableChrono`, whose rules types the engine keeps to itself, by their types' names. A
+held building can be neither sold, so that its owner gets no refund for one the erase is
+ending, nor captured, which would free it, nor charged; a charge planted before the hold
+waits for its end, since the hold disables the charge's trait, which stops its delay.
+Left enabled, the trait would keep a charge whose delay ran out during the hold and set
+it off as the hold ended. A unit that changes hands goes free at once: every beam lets go
+of it and its progress goes back to zero, as an attack aimed at it before the change no
+longer aims at it. A beam whose firer changes hands lets go at once too, as the firer no
+longer fights for the side that fired it; a hit the firer lands from its new hands is a
+new beam. A held unit's orders wait, as upstream's paused movement does, and go on once
+the hold ends; a leaper's wait too, with D-054. A held chrono miner neither jumps home
+nor harvests: its jump waits while it can't move, and so does its harvest, with D-053.
+Rejected: cancelling a held unit's orders as the hold starts, which drops a player's
+queue for a hold that may last a moment; stopping a held building's production, power,
+support powers and repairs, which nothing we have read says the original does; keeping a
+unit's beams when it changes hands, which would go on erasing it for whoever had fired
+them, its new owner's allies included, and keeping a beam whose firer changes hands,
+which would go on erasing its target for the firer's new side; letting a charge whose
+delay ends during the hold fizzle, which the engine does only for a charge whose trait
+grants a condition, and which would treat the charge unlike the held unit's orders, which
+wait.
+Consequences: a held building goes on producing and powering its base. M5's faithfulness
+pass compares this, the sale and the charge with the original. The engine drops a deploy
+ordered while the unit is held rather than keep the order, though a deploy queued before
+the hold waits, with D-055, and Yuri's deploy, from upstream's ra2 code, keeps an order
+given while he is held. A teleport ordered with Alt while the unit is held cancels its
+orders and becomes a walk once the hold ends, as it does while the unit's chrono charges.
+A building whose sale began before the hold is sold all the same, refund and all, since
+the engine's sale can't be stopped once it has begun, and a construction yard whose
+undeploy began before the hold leaves as a vehicle, which no beam holds, for the same
+reason.
+
+## D-053 — A held miner takes in no ore (2026-12-14, M3)
+Context: a miner that a temporal beam held as it harvested went on filling up. The
+engine's `HarvestResource` takes in a bale from the miner's cell, then waits a load delay
+before the next, and checks only that its `Harvester` is enabled, so pausing the miner's
+`Mobile`, as a hold does, stops it driving but not harvesting.
+Decision: engine patch 0011 has `HarvestResource` wait, keeping its activity, while the
+harvester's `Mobile` is paused, as `Move` and `Turn` wait. The miner goes on harvesting
+once the hold ends.
+Rejected: disabling `Harvester` on the frozen condition, which ends the miner's
+`FindAndDeliverResources`, and nothing starts it again once the hold ends: the engine
+queues it only as a harvester is created, docks or is ordered to harvest; a
+`HarvestResource` of our own, which only the engine's `FindAndDeliverResources` queues,
+so the copy would take the harvester's whole chain of activities with it.
+Consequences: a harvester whose `Mobile` is paused, by any condition, stops harvesting
+until it is unpaused. The patch is an upstream candidate.
+
+## D-054 — A held leaper keeps its target (2026-12-14, M3)
+Context: D-052 has a held unit's orders wait, but a drone or a dog ordered at a target
+while held dropped the order. The engine's `LeapAttack` ends once the leaper has no valid
+weapon, and counts a paused armament as invalid, while its `Attack` keeps its target and
+holds its fire for as long as the attack is paused. A held leaper's armaments pause, so
+that a leaper held in the air lands without biting (D-052).
+Decision: engine patch 0012 has `LeapAttack` wait while its attack trait is paused, and
+leap once it can again, as `Attack` does.
+Rejected: leaving a held leaper's armaments unpaused, which lets one held in the air bite
+as it lands; an `AttackLeap` of our own that queues a copy of `LeapAttack`, some 180
+lines of the engine's to keep in step with it, which patches 0009 and 0010 already change
+in place.
+Consequences: a drone or dog ordered at a target while held leaps at it once the hold
+ends, and so does any leaper whose attack is paused by another condition. The patch is an
+upstream candidate.
+
+## D-055 — A held unit's queued deploy waits (2026-12-14, M3)
+Context: D-052 has a held unit's orders wait, and the engine refuses a deploy ordered
+while the deploy is paused. A deploy queued before the hold still went ahead if its turn
+in the unit's queue came during the hold, since the engine's `DeployForGrantedCondition`
+and `DeployInner` never check the pause. Only a turn to the deploy's facing, which waits
+while `Mobile` is paused even when the unit already faces that way, held such a deploy
+back, and only for a deploy with a facing. A terrorist or a demolition truck has no
+deploy facing: one with a deploy queued behind an order that ended during the hold blew
+itself up while held.
+Decision: engine patch 0013 has `DeployForGrantedCondition` wait while its deploy trait
+is paused, keeping the order, and deploy once it can again.
+Rejected: gating the terrorist's and the truck's `KillsSelf` on the frozen condition, a
+fix that covers only those two and still lets the deploy itself go ahead while held;
+leaving the gap on record, since a held unit that blows itself up acts while held.
+Consequences: a deploy of `GrantConditionOnDeploy` queued before a hold, or before any
+other pause of the deploy trait, waits for its end, while one ordered during it is still
+refused. A transform, which the patch leaves alone, waits too in a vehicle, as an MCV's
+deploy begins with a turn to its facing, which waits while movement is paused; a
+building's has no turn, so a held construction yard's queued undeploy is dropped if its
+turn comes during the hold, as the engine's `Transform` gives up on a deploy that can't
+happen then, and the yard stays, as it does when the undeploy is ordered during the hold.
+A held unit that undeploys to move, as a deployed desolator does, undeploys and moves
+only once the hold ends. The patch is an upstream candidate.

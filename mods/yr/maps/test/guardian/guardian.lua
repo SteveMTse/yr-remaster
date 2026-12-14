@@ -14,8 +14,12 @@
      missile-tank          a tank four cells east of MissileGuardian is killed or hurt by its missiles;
      missile-air           a helicopter hovering beside MissileGuardian is hit while in the air;
      deployed-not-crushed  a tank driven through the deployed guardian's cell leaves it standing;
-     undeployed-crushed    the same drive over RifleGuardian kills it, so that the case before could not pass
-                           merely because the tank drove around the guardian.
+     held-not-crushed      the same drive over RifleGuardian, held, leaves him standing too, though his own rules
+                           replace the template's gate on a crush; ordered to deploy as well, he doesn't, as a hold
+                           refuses that;
+     undeployed-crushed    the same drive over RifleGuardian once he is let go kills him, so that neither case before
+                           could pass merely because the tank drove around the guardian, and he didn't deploy held.
+   The script holds RifleGuardian by granting him a temporal beam's frozen condition, as the beam's hold does.
    Each case follows from where the last left the field, so they run one after another and a failed case ends the
    run. The camera looks at the guardians, so a run can also be watched.
 ]]
@@ -174,19 +178,42 @@ local function RunDeployedNotCrushed(onDone)
 	end)
 end
 
--- The control for deployed-not-crushed: the same drive over the undeployed guardian kills it.
+-- Nothing crushes a guardian a temporal beam holds, though his own rules replace the template's gate on his crush,
+-- and he doesn't deploy when ordered to, as a hold refuses. He is let go once the drive is over.
+local function RunHeldNotCrushed(onDone)
+	local hold = RifleGuardian.GrantCondition("chronodisable")
+	RifleGuardian.OrderDeploy()
+	local tank = DriveTankThrough(RifleGuardian, RifleCrushStartCell, RifleTargetCell)
+
+	Trigger.AfterDelay(CrushDelay, function()
+		local alive = not RifleGuardian.IsDead
+		TestMap.Report("held-not-crushed", alive, "the held guardian is " .. DescribeHealth(RifleGuardian))
+
+		if alive then
+			if not tank.IsDead then
+				tank.Destroy()
+			end
+
+			RifleGuardian.RevokeCondition(hold)
+			onDone()
+		end
+	end)
+end
+
+-- The control for both crush cases before it: the same drive over the undeployed guardian, let go, kills him.
 local function RunUndeployedCrushed()
 	DriveTankThrough(RifleGuardian, RifleCrushStartCell, RifleTargetCell)
 
 	Trigger.AfterDelay(CrushDelay, function()
-		TestMap.Report("undeployed-crushed", RifleGuardian.IsDead, "the undeployed guardian is "
+		TestMap.Report("undeployed-crushed", RifleGuardian.IsDead, "the guardian driven over is "
 			.. DescribeHealth(RifleGuardian))
 	end)
 end
 
 WorldLoaded = function()
 	TestMap.Start("guardian", {
-		"rifle", "rifle-no-air", "missile-tank", "missile-air", "deployed-not-crushed", "undeployed-crushed"
+		"rifle", "rifle-no-air", "missile-tank", "missile-air", "deployed-not-crushed", "held-not-crushed",
+		"undeployed-crushed"
 	})
 
 	TestMap.Look(CPos.New(70, 10))
@@ -195,7 +222,9 @@ WorldLoaded = function()
 		RunRifleNoAir(function()
 			RunMissileTank(function()
 				RunMissileAir(function()
-					RunDeployedNotCrushed(RunUndeployedCrushed)
+					RunDeployedNotCrushed(function()
+						RunHeldNotCrushed(RunUndeployedCrushed)
+					end)
 				end)
 			end)
 		end)

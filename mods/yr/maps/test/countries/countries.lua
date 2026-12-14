@@ -73,7 +73,6 @@ Allies = Sides[1].Countries
 Harrier = "orca"
 NoHarrier = "korea"
 
--- The first failure of each case that has one.
 -- The orders that went wrong, in the order they were given, each with its case. A queue that wrongly takes an order
 -- stays busy, so a later order to it goes wrong as well: only the first tells what broke.
 Failures = { }

@@ -1,0 +1,23 @@
+Keeps a paused leap attack's target (D-054).
+
+LeapAttack dropped its target once the leaper's armaments were paused, since
+HasAnyValidWeapons counts a paused armament as invalid, while Attack keeps its
+target and holds its fire. A leaper whose attack a condition paused while its
+target was in reach, in the RA2 mod a terror drone or dog that a temporal beam
+held, lost the player's order to attack. LeapAttack now waits while its attack
+is paused, and leaps once it can again.
+
+diff -ruN a/OpenRA.Mods.Cnc/Activities/LeapAttack.cs b/OpenRA.Mods.Cnc/Activities/LeapAttack.cs
+--- a/OpenRA.Mods.Cnc/Activities/LeapAttack.cs
++++ b/OpenRA.Mods.Cnc/Activities/LeapAttack.cs
+@@ -122,6 +122,10 @@
+ 			if (targetIsHiddenActor || target.Type != TargetType.Actor)
+ 				return true;
+ 
++			// A paused attack keeps its target, as Attack does, and leaps once it can again.
++			if (attack.IsTraitPaused)
++				return false;
++
+ 			// Target is not valid
+ 			if (!target.IsValidFor(self) || !attack.HasAnyValidWeapons(target))
+ 				return true;

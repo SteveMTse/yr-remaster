@@ -1,6 +1,6 @@
 World:
 	LuaScript:
-		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, chrono.lua
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/chrono-test.lua, chrono.lua
 	MissionData:
 		Briefing: Regression test for the chrono legionnaire. Runs by itself and writes its results to lua.log.
 
@@ -17,6 +17,12 @@ mtnk:
 		HP: 200
 	Armor:
 		Type: Heavy
+
+# A GI never steps out of a tank's way here, so that held-not-crushed's tank crushes the one it is sent onto. The engine
+# lets him step aside when a roll from 0 to 99 is at most this, so only a number below 0 rules it out.
+e1:
+	Crushable:
+		WarnProbability: -1
 
 # A soldier falls at half its speed here, so that a beam that could hold one under its parachute would erase it before
 # it landed.
@@ -74,8 +80,21 @@ cleg:
 		Modifier: 300
 		RequiresCondition: slowed
 
-# A desolator erupts only once deployed, which takes an order no script can give, so here it erupts undeployed:
-# radiation-harmless needs its radiation.
+# A desolator erupts only once deployed. Its case deploys one that a beam already holds, and a hold refuses a deploy
+# order, so here a script deploys it by granting the condition its deploy grants.
 deso:
-	PeriodicExplosion:
-		RequiresCondition: !deployed
+	ExternalCondition@deployed:
+		Condition: deployed
+
+# A drone leaps two cells in 64 ticks here, so that a legionnaire ordered as the leap starts holds it before it lands,
+# and the beam erases it as it does a heavy tank.
+dron:
+	Health:
+		HP: 100
+	AttackLeap:
+		Speed: 32
+
+# A terrorist outlasts his case's hold, as every target here outlasts its own: one beam erases him in EraseTicks.
+terror:
+	Health:
+		HP: 100

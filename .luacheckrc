@@ -35,6 +35,15 @@ files["mods/yr/maps/test/boris-fog"] = { read_globals = airstrike }
 
 -- The same for the helper the drone's and the legionnaire's maps share.
 files["mods/yr/scripts/drone-test.lua"] = { read_globals = { "TestMap" } }
-local drone = { "LeapTimeout", "CreateHeld", "IsInside", "RecordHits", "WhenInside" }
+local drone = { "LeapTimeout", "CreateHoldingFire", "IsInside", "RecordHits", "WhenInside", "WhenLeaping" }
 files["mods/yr/maps/test/drone"] = { read_globals = drone }
-files["mods/yr/maps/test/chrono"] = { read_globals = drone }
+
+-- And for the one the legionnaire's two maps share, which uses the drone's helper.
+files["mods/yr/scripts/chrono-test.lua"] = { read_globals = { "TestMap", "CreateHoldingFire" } }
+local chrono = { "Tester", "Enemy", "Neutral", "TargetOffset", "EraseTicks", "HoldWindow", "SettleDelay", "HoldDelay",
+	"OrderDelay", "CreateLegionnaire", "WhenMoved", "WhenReleased" }
+for _, name in ipairs(drone) do
+	chrono[#chrono + 1] = name
+end
+files["mods/yr/maps/test/chrono"] = { read_globals = chrono }
+files["mods/yr/maps/test/chrono-hold"] = { read_globals = chrono }

@@ -15,7 +15,6 @@ using OpenRA.GameRules;
 using OpenRA.Mods.Common.Projectiles;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
-using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Tests
 {
@@ -42,7 +41,7 @@ namespace OpenRA.Mods.YR.Tests
 				TraitYaml.Load<ArmamentInfo>(("Name", "primary"), ("Weapon", "Infest")),
 				TraitYaml.Load<ArmamentInfo>(("Name", "secondary"), ("Weapon", "Other")));
 
-			((IRulesetLoaded<ActorInfo>)info).RulesetLoaded(rules, drone);
+			info.RulesetLoaded(rules, drone);
 		}
 
 		static void AssertRefused(TestDelegate check, string named)

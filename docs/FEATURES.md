@@ -36,7 +36,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CIV3` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CTECH` | GDI, Nod, ThirdSide | N | civilian infantry | M5 | missing |
 | `WEEDGUY` | GDI | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
-| `CLEG` | GDI | Y | YR: temporal erase; upstream only damages and freezes | M3 | done; test map `chrono` |
+| `CLEG` | GDI | Y | YR: temporal erase; upstream only damages and freezes | M3 | done; test maps `chrono`, `chrono-hold` |
 | `SPY` | GDI | Y | — | M5 | upstream; values imported |
 | `CCOMAND` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `PTROOP` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |

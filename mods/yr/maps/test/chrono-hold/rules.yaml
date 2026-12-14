@@ -1,0 +1,30 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/chrono-test.lua, chrono-hold.lua
+	MissionData:
+		Briefing: More of the chrono legionnaire's regression test. Runs by itself and writes its results to lua.log.
+
+# The chrono map's rules come first, so this map's targets have the strengths its erase times follow from. A power
+# plant here has the strength of the other targets, so that no hold here comes near erasing one.
+gapowr:
+	Health:
+		HP: 100
+
+# Tanya's charge goes off five seconds after she plants it here: the script's ChargeDelay.
+tany:
+	Demolition:
+		DetonationDelay: 125
+
+# A heavy tank whose Erasable leaves the frozen condition empty, so that a hold grants it none. An empty value can't
+# take away the condition a template names, so it trades the template's Erasable for one of its own. Its art is the
+# heavy tank's, as an actor's art goes by its own name unless its rules name another.
+htnk.conditionless:
+	Inherits: htnk
+	-Erasable:
+	Erasable@CONDITIONLESS:
+		FrozenCondition:
+		EraseDamageTypes: ErasedDeath
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk

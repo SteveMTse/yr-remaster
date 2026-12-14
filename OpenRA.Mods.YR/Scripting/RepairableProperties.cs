@@ -29,7 +29,8 @@ namespace OpenRA.Mods.YR.Scripting
 		// The engine gives scripts no way to send a ground unit to be repaired, only an aircraft.
 		[ScriptActorPropertyActivity]
 		[Desc("Order the actor to a building to be repaired there, as a player does. The order is dropped when the",
-			"building isn't allied or can't repair the actor, or when the actor is undamaged.")]
+			"building isn't allied or isn't one the actor can be repaired at, when the actor needs neither repair nor",
+			"rearming, or when it is an aircraft, which the engine's aircraft functions send instead.")]
 		public void OrderRepair(Actor building)
 		{
 			// A player can order an actor only to an allied building, which the order's targeter checks rather
