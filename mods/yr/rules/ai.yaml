@@ -10,6 +10,8 @@ Player:
 			v3: 10
 			boris: 1
 			dred: 10
+			dron: 10
+			cleg: 3
 		UnitLimits:
 			adog: 4
 	BaseBuilderBotModule@test:
