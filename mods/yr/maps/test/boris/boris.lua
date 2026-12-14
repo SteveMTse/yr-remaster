@@ -28,7 +28,9 @@
      target-destroyed      the power plant destroyed as the team enters, before any plane can have fired at it: the
                            planes leave the map with their missiles;
      target-captured       Boris marks an enemy's power plant without force, and it is handed to Tester as the team
-                           enters, as an engineer's capture would hand it over: the planes spare it and leave;
+                           enters, as an engineer's capture would hand it over: the planes spare it and leave. In
+                           the open the engine ends their attack on a captured building whatever the strike's rule
+                           says, so boris-fog's captured-under-fog is the case that checks the rule;
      forced-neutral        Boris forced to mark a Neutral building: the team strikes it and leaves as any forced
                            attack would;
      promoted-recharge     Boris made elite once his rookie team has entered: no elite team comes before the recharge

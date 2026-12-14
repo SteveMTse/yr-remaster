@@ -1,8 +1,8 @@
 --[[
    Regression test for Boris's air strike under fog (boris and his bpln jets). His designator beam, which does no
    damage, marks a building and calls a team of jets in at the map's edge; they fly at it, fire their missiles at it and
-   leave. A strike called without force on an enemy's building may strike it only while it is an enemy's: if it passes
-   to Boris's side before the planes fire, they must spare it and leave.
+   leave. A strike called on an enemy's building, forced or not, may strike it only while it is an enemy's: if it
+   passes to Boris's side before the planes fire, they must spare it and leave.
 
    The boris map plays that case in the open, where it cannot fail: the planes record their target on the tick after
    they enter the map and not again while they fly in, and an order on a building in view loses its target when the
