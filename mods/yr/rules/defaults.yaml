@@ -161,10 +161,12 @@ sqd:
 		Weapon: UnitExplodeSmall
 		EmptyWeapon: UnitExplodeSmall
 
-# A unit the psychic dominator took for good bears its mark, except while a controller holds it (D-059).
+# A unit the psychic dominator took for good bears its mark, except while a controller holds it (D-059). It bears
+# one however often a dominator takes it, so a script can tell a marked unit: it accepts the condition no more.
 ^MindControllable:
 	ExternalCondition@dominated:
 		Condition: dominated
+		TotalCap: 1
 	WithIdleOverlay@dominated:
 		Image: dominated
 		Sequence: mark
