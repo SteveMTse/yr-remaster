@@ -161,21 +161,24 @@ range doesn't reach; and no unit immune to control
 ([ImmuneToPsionics](https://modenc.renegadeprojects.com/ImmuneToPsionics)). ModEnc doesn't
 give the order of the blast and the take; we take the blast first, so that a unit the blast
 kills isn't taken. Nor does it say whether allies are taken; we take only units of players
-the power's owner is not allied with (open question 5). The effect takes an actor in range
-only if it has an enabled `MindControllable`, is no building, stands on the ground, and
-belongs to a player the power's owner isn't allied with; and it takes on the tick after the
-blast, when the units the blast killed are gone.
+the power's owner is not allied with. A unit that one of the owner's own controllers holds
+is the owner's only until the controller dies, and we take it for good too, as a player
+would expect of the power (open question 5). The effect takes an actor in range only if it
+has an enabled `MindControllable`, is no building, stands on the ground, and belongs to a
+player the power's owner isn't allied with, or to the owner while one of the owner's
+controllers holds it; and it takes on the tick after the blast, when the units the blast
+killed are gone.
 
-Taking a unit for good is a plain change of owner. The effect unlinks a held unit from its
-master at once, as a change of owner would at the frame's end (`MindControllable.cs:123`),
-which frees its controller's slot, so that a controller that frees its units later in the
-tick passes over it; a controller taken this way frees its own units (D-058), but not one
-taken with it. Nothing can send the unit back: it has no master to free it, and a
-controller that takes it later records the owner the unit has then as its creator, since
-`LinkMaster` records the creator of a unit with no master (`MindControllable.cs:55`), so
-freeing it then returns it to the power's owner. The power grants each unit it takes a
-condition through the unit's `ExternalCondition`, for the original's mark over a unit held
-for good (`PermaControlledAnimationType`).
+Taking a unit for good is a plain change of owner, which a unit already the owner's doesn't
+need. The effect unlinks a held unit from its master at once, as a change of owner would at
+the frame's end (`MindControllable.cs:123`), which frees its controller's slot, so that a
+controller that frees its units later in the tick passes over it; a controller taken this
+way frees its own units (D-058), but not one taken with it. Nothing can send the unit back:
+it has no master to free it, and a controller that takes it later records the owner the
+unit has then as its creator, since `LinkMaster` records the creator of a unit with no
+master (`MindControllable.cs:55`), so freeing it then returns it to the power's owner. The
+power grants each unit it takes a condition through the unit's `ExternalCondition`, for the
+original's mark over a unit held for good (`PermaControlledAnimationType`).
 
 The power is ours, `PsychicDominatorPower`, a support power whose activation starts a world
 effect that plays the two effects, detonates the blast at its fire tick and takes the
@@ -243,6 +246,7 @@ rectangle of cells and it acts at once (task 0740).
 | The dominator takes a held unit | Its controller's slot frees, and nothing frees it back | `MindControllable.cs:123`, `:55` | `dominator-takes-held` |
 | A controller takes a unit the dominator took, then lets it go | It goes back to the dominator's owner | `MindControllable.cs:55` | `dominator-then-freed` |
 | The dominator takes a controller and the unit it holds | Both are the owner's for good, and the unit is free | D-058, D-059 | `dominator-takes-pair` |
+| The dominator fires on a unit the owner's own controller holds | It is the owner's for good: its link goes, which frees the controller's slot, and it stays the owner's when the controller dies | D-059 | `dominator-takes-own-held` |
 
 ## Alternatives
 
@@ -334,6 +338,7 @@ the original:
 2. The overload's level at a count equal to a level's: this note puts it in that level.
 3. Whether another controller can take a held unit.
 4. Whether a controller that changes hands frees its units.
-5. Whether the dominator blasts before it takes, and whether it takes allies' units.
+5. Whether the dominator blasts before it takes, whether it takes allies' units, and
+   whether it keeps for good a unit that its owner's own controller holds.
 6. Whether a freed transport takes back the units its controller's side loaded into it.
 7. Whether a psychic tower without power keeps what it holds.

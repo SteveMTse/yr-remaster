@@ -120,10 +120,12 @@ namespace OpenRA.Mods.YR.Effects
 					continue;
 
 				// Unlinked at once, the unit is no longer its master's, so a master that frees its units later in the tick,
-				// as one the power takes too does when its owner changes, passes over it.
+				// as one the power takes too does when its owner changes, passes over it. A unit that one of the owner's own
+				// controllers held is the owner's already, and only loses its link.
 				var mindControllable = actor.Trait<MindControllable>();
 				mindControllable.UnlinkMaster(actor, mindControllable.Master);
-				actor.ChangeOwner(owner);
+				if (actor.Owner != owner)
+					actor.ChangeOwner(owner);
 
 				if (string.IsNullOrEmpty(info.TakenCondition))
 					continue;
@@ -141,19 +143,23 @@ namespace OpenRA.Mods.YR.Effects
 
 		/// <summary>
 		/// Whether the power may take <paramref name="actor"/> for <paramref name="owner"/>: it is alive, isn't a building,
-		/// stands on the ground or the water, belongs to a player <paramref name="owner"/> isn't allied with, and has a
-		/// MindControllable that is neither disabled nor paused.
+		/// stands on the ground or the water, has a MindControllable that is neither disabled nor paused, and either belongs
+		/// to a player <paramref name="owner"/> isn't allied with or is <paramref name="owner"/>'s only while one of its
+		/// controllers holds it. An ally's unit is left alone, held or not.
 		/// </summary>
 		static bool CanTake(Actor actor, Player owner)
 		{
-			if (actor.IsDead || owner.RelationshipWith(actor.Owner) == PlayerRelationship.Ally)
-				return false;
-
-			if (actor.Info.HasTraitInfo<BuildingInfo>() || !actor.IsAtGroundLevel())
+			if (actor.IsDead || actor.Info.HasTraitInfo<BuildingInfo>() || !actor.IsAtGroundLevel())
 				return false;
 
 			var mindControllable = actor.TraitOrDefault<MindControllable>();
-			return mindControllable != null && !mindControllable.IsTraitDisabled && !mindControllable.IsTraitPaused;
+			if (mindControllable == null || mindControllable.IsTraitDisabled || mindControllable.IsTraitPaused)
+				return false;
+
+			if (actor.Owner == owner)
+				return mindControllable.Master != null;
+
+			return owner.RelationshipWith(actor.Owner) != PlayerRelationship.Ally;
 		}
 
 		public IEnumerable<IRenderable> Render(WorldRenderer wr)

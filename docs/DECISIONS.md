@@ -990,8 +990,10 @@ takes or whether it takes allies' units. Upstream has no such power, and its
 Decision: `PsychicDominatorPower`, a support power of ours, starts a world effect that
 plays the first effect, blasts at its share of the effect's length, and on the next tick,
 once the units the blast killed are gone, changes the owner of every enemy ground unit
-left within the range, if it has an enabled `MindControllable`, grants each such unit a
-condition for the mark of a unit held for good, and plays the second effect. A held unit
+left within the range, if it has an enabled `MindControllable`, takes for good every unit
+there that is the owner's only while one of the owner's controllers holds it, grants each
+unit taken a condition for the mark of a unit held for good, and plays the second effect.
+A held unit
 taken so loses its master at once, before its owner changes at the frame's end, which
 frees its controller's slot and keeps a controller that frees its units later in the
 tick, as one the power takes with it does, from sending it back; a controller that takes
@@ -1003,8 +1005,9 @@ never removed, since a controller frees its units when it dies or goes; a new
 makes unneeded; the engine's `GrantExternalConditionPower`, whose area is a rectangle of
 cells and which acts at once.
 Consequences: nothing sends a unit the dominator took back to its old owner. The blast
-comes before the take, so a unit the blast kills isn't taken, and only units of the
-owner's enemies are taken; both choices are unverified, and M5 compares.
+comes before the take, so a unit the blast kills isn't taken; allies' units are never
+taken, and the owner's own only while its controllers hold them; these choices are
+unverified, and M5 compares.
 
 ## D-060 — A controller needn't count its units by a condition (2026-12-14, M4)
 Context: upstream's `MindController` requires a `ControllingCondition`, which it grants
