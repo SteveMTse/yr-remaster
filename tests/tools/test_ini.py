@@ -172,6 +172,17 @@ def test_decode_uses_windows_1252() -> None:
     assert ini.decode_ini(b"\x81") == "�"
 
 
+def test_read_ini_reads_a_file_as_the_game_does(tmp_path: pathlib.Path) -> None:
+    """Every importer reads the game's files one way: as cp1252, and named in messages by the file's name."""
+    path = tmp_path / "artmd.ini"
+    path.write_bytes(b"[A]\nName=caf\xe9\n")
+    section = ini.read_ini(path).section("A")
+    assert section is not None
+    assert section.require("Name").text == "caf\u00e9"
+    with pytest.raises(ini.IniError, match=r"^artmd\.ini: \[A\] has no X$"):
+        section.require("X")
+
+
 def test_only_strings_can_be_names() -> None:
     parsed = _parse("[1]\n1=1\n")
     section = parsed.section("1")

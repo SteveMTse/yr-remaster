@@ -101,6 +101,24 @@ def test_integer_rejects(text: str) -> None:
         c.integer(text)
 
 
+@pytest.mark.parametrize(("text", "value"), [("1", 1), (" 3 ", 3), ("+2", 2)])
+def test_build_limit(text: str, value: int) -> None:
+    assert c.build_limit(text) == value
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [("0", "not a limit"), ("-1", "not a limit"), ("x", "not an integer"), ("", "not an integer")],
+)
+def test_build_limit_rejects(text: str, message: str) -> None:
+    with pytest.raises(c.ConversionError, match=message):
+        c.build_limit(text)
+
+
+def test_build_limit_is_registered() -> None:
+    assert c.CONVERSIONS["build_limit"]("4") == "4"
+
+
 def test_scaled_values() -> None:
     assert c.frames_to_ticks("60") == 60
     assert c.speed("4") == 60
@@ -164,11 +182,94 @@ def test_versus_rejects(text: str) -> None:
 
 
 def test_conversions_by_name() -> None:
-    values = c.CONVERSIONS
-    assert set(values) == {"integer", "cells", "frames", "speed", "facing_rate", "armor"}
-    assert values["integer"]("-50") == "-50"
-    assert values["cells"]("1.5") == "1c512"
-    assert values["frames"]("20") == "20"
-    assert values["speed"]("6") == "90"
-    assert values["facing_rate"]("5") == "20"
-    assert values["armor"]("wood") == "Wood"
+    """The mapping table may name exactly these conversions."""
+    assert set(c.CONVERSIONS) == {
+        "integer",
+        "cells",
+        "frames",
+        "build_limit",
+        "speed",
+        "facing_rate",
+        "armor",
+        "minutes",
+        "percent",
+        "csf_key",
+    }
+
+
+@pytest.mark.parametrize(
+    ("text", "ticks"),
+    [
+        ("10", 15000),
+        ("0.5", 750),
+        (" 7 ", 10500),
+        # 187.5 ticks exactly, rounded up.
+        ("0.125", 188),
+        # 1.5 ticks as written, but the fraction reads as 65/65536 of a minute: 1.49 ticks.
+        ("0.001", 1),
+    ],
+)
+def test_minutes_to_ticks(text: str, ticks: int) -> None:
+    """Support powers charge for the time the original gives them, its rounding included."""
+    assert c.minutes_to_ticks(text) == ticks
+
+
+@pytest.mark.parametrize("text", ["-1", "abc", "5%"])
+def test_minutes_to_ticks_rejects(text: str) -> None:
+    """A time the original can't read must stop the import, not charge a power for some other time."""
+    with pytest.raises(c.ConversionError):
+        c.minutes_to_ticks(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        ("Name:GuardianGI", "csf-name-guardiangi"),
+        (" Name:E1 ", "csf-name-e1"),
+        # Characters outside [a-z0-9_-] become dashes; the rest is lower-cased.
+        ("Name_E1", "csf-name_e1"),
+        ("A-B c", "csf-a-b-c"),
+    ],
+)
+def test_csf_key(text: str, key: str) -> None:
+    """An actor's name must point at the key the string import wrote its label under."""
+    assert c.csf_key(text) == key
+
+
+@pytest.mark.parametrize("text", ["", " ", "  "])
+def test_csf_key_rejects(text: str) -> None:
+    """A missing label has no key to point at."""
+    with pytest.raises(c.ConversionError):
+        c.csf_key(text)
+
+
+@pytest.mark.parametrize("text", ["y", "Y", "t", "T", "1", "yes", "True", " y"])
+def test_ini_bool_is_true(text: str) -> None:
+    """The original reads a flag from its first letter, so any spelling of yes or true counts."""
+    assert c.ini_bool(text) is True
+
+
+@pytest.mark.parametrize("text", ["no", "false", "0", "", " ", "maybe"])
+def test_ini_bool_is_false(text: str) -> None:
+    """Anything else, an empty value included, reads as no."""
+    assert c.ini_bool(text) is False
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "expected"),
+    [
+        ("integer", "-50", "-50"),
+        ("cells", "1.5", "1c512"),
+        ("frames", "20", "20"),
+        ("speed", "6", "90"),
+        ("facing_rate", "5", "20"),
+        ("armor", "wood", "Wood"),
+        ("minutes", "10", "15000"),
+        ("percent", "0.75", "75"),
+        ("percent", "25%", "25"),
+        ("csf_key", "Name:E1", "csf-name-e1"),
+    ],
+)
+def test_conversions_table(name: str, text: str, expected: str) -> None:
+    """Each conversion the mapping table names writes the YAML text of its value."""
+    assert c.CONVERSIONS[name](text) == expected

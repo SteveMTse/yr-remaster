@@ -12,6 +12,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 
 import output_paths
 import run_imports
+import sequences_from_art
 
 
 def _step(name: str, code: int, calls: list[tuple[str, list[str]]]) -> run_imports.Step:
@@ -62,14 +63,28 @@ def test_placeholders_are_valid_and_never_overwrite(tmp_path: pathlib.Path) -> N
 
     imported = tmp_path / "mods" / "yr"
     ftl = imported / "fluent" / "imported" / "game.ftl"
+    sequences = imported / "sequences" / "imported" / "infantry.yaml"
     assert written == [
         ftl,
         imported / "rules" / "imported" / "values.yaml",
         imported / "weapons" / "imported" / "values.yaml",
+        sequences,
     ]
-    for path in written:
+    for path in written[:-1]:
         # Fluent and MiniYaml both read lines starting with "#" as comments.
         assert all(line.startswith("#") for line in path.read_text(encoding="utf-8").splitlines())
+
+    text = sequences.read_text(encoding="utf-8")
+    assert text.startswith(run_imports.PLACEHOLDER_HEADER), (
+        "check-imports knows a placeholder by its first line"
+    )
+    listed = sequences_from_art.load_list(sequences_from_art.LIST.read_text(encoding="utf-8"))
+    expected = [
+        line
+        for image in sorted(image for image, _art in listed.images)
+        for line in (f"{image}:", *(f"\t{name}:" for name in sequences_from_art.SEQUENCE_NAMES))
+    ]
+    assert [line for line in text.splitlines() if line and not line.startswith("#")] == expected
 
     ftl.write_text("real\n", encoding="utf-8")
     assert run_imports.write_placeholders(tmp_path) == []
@@ -89,6 +104,22 @@ def test_main_placeholders(
     assert capsys.readouterr().out.startswith("placeholder -> ")
     assert run_imports.main(["--placeholders"]) == 0
     assert capsys.readouterr().out == "placeholders: every output already exists\n"
+
+
+def test_a_broken_list_of_soldiers_is_reported(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The placeholders read the committed list, whose mistakes are an error message, not a traceback."""
+    broken = tmp_path / "list.toml"
+    broken.write_text("[ticks]\n", encoding="utf-8")
+    monkeypatch.setattr(sequences_from_art, "LIST", broken)
+    monkeypatch.setattr(run_imports, "REPO_ROOT", tmp_path)
+
+    assert run_imports.main(["--placeholders"]) == 1
+    assert (
+        capsys.readouterr().err == "run_imports: list: expected the tables infantry and ticks, found ticks\n"
+    )
+    assert not (tmp_path / "mods").exists()
 
 
 def test_main_runs_the_steps(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -11,11 +11,14 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
+from csf_to_fluent import fluent_key
+
 FIXED_ONE = 1 << 16
 LEPTONS_PER_CELL = 256
 WDIST_PER_LEPTON = 4
 SPEED_FACTOR = 15
 FACING_RATE_FACTOR = 4
+TICKS_PER_MINUTE = 1500
 
 # The original stores the whole part of a fixed point number in 16 bits.
 _MAX_WHOLE = 0xFFFF
@@ -43,6 +46,9 @@ ARMOR_NAMES: dict[str, str] = {
 _INTEGER_PATTERN = re.compile(r"[+-]?[0-9]+")
 _PERCENT_PATTERN = re.compile(r"([0-9]+)%")
 _DECIMAL_PATTERN = re.compile(r"(?P<whole>[0-9]*)(?:\.(?P<fraction>[0-9]*))?")
+
+# The first letters the original reads as true.
+_TRUE_INITIALS = frozenset("yYtT1")
 
 
 class ConversionError(ValueError):
@@ -121,6 +127,18 @@ def frames_to_ticks(text: str) -> int:
     return value
 
 
+def build_limit(text: str) -> int:
+    """Read how many of a type a player may have at once.
+
+    The original reads a negative limit as how many may ever be built, which OpenRA's `Buildable` can't
+    express, and `Buildable` reads 0 as no limit at all, so both are refused.
+    """
+    value = integer(text)
+    if value <= 0:
+        raise ConversionError(f"not a limit on how many a player has at once: {text!r}")
+    return value
+
+
 def speed(text: str) -> int:
     """Read an INI speed and scale it to WDist per tick by the factor calibrated
     against upstream ra2."""
@@ -146,6 +164,33 @@ def armor(text: str) -> str:
     return openra_name
 
 
+def minutes_to_ticks(text: str) -> int:
+    """Read a time in minutes as ticks, rounding half up.
+
+    A fraction of a minute is read in 16.16 fixed point, as the importer reads every fraction.
+    """
+    if text.strip().endswith("%"):
+        raise ConversionError(f"not a time in minutes: {text!r}")
+    return (fixed(text) * TICKS_PER_MINUTE + FIXED_ONE // 2) // FIXED_ONE
+
+
+def csf_key(text: str) -> str:
+    """Read a string-table label and write the Fluent key the string import gives it."""
+    label = text.strip()
+    if not label:
+        raise ConversionError(f"not a string label: {text!r}")
+    return fluent_key(label)
+
+
+def ini_bool(text: str) -> bool:
+    """Read a boolean from its first letter, as the original does.
+
+    Text the original can't read keeps the key's default there; every key read with this one defaults to
+    false, so it reads as false here.
+    """
+    return text.strip()[:1] in _TRUE_INITIALS
+
+
 def versus(text: str) -> dict[str, int]:
     """Read a comma separated Verses line into per-armor-type percentages."""
     parts = text.strip().split(",")
@@ -162,6 +207,10 @@ def _frames_yaml(text: str) -> str:
     return str(frames_to_ticks(text))
 
 
+def _build_limit_yaml(text: str) -> str:
+    return str(build_limit(text))
+
+
 def _speed_yaml(text: str) -> str:
     return str(speed(text))
 
@@ -170,11 +219,23 @@ def _facing_rate_yaml(text: str) -> str:
     return str(facing_rate(text))
 
 
+def _minutes_yaml(text: str) -> str:
+    return str(minutes_to_ticks(text))
+
+
+def _percent_yaml(text: str) -> str:
+    return str(percent(text))
+
+
 CONVERSIONS: dict[str, Callable[[str], str]] = {
     "integer": _integer_yaml,
     "cells": cells_to_wdist,
     "frames": _frames_yaml,
+    "build_limit": _build_limit_yaml,
     "speed": _speed_yaml,
     "facing_rate": _facing_rate_yaml,
     "armor": armor,
+    "minutes": _minutes_yaml,
+    "percent": _percent_yaml,
+    "csf_key": csf_key,
 }

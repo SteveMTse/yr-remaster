@@ -146,8 +146,16 @@ parser, and our tools stay dependency-free.
   `BuildingTypes`): `Strength` → `Health.HP`, `Cost` → `Valued.Cost`, `Sight` →
   `RevealsShroud.Range`, `Speed` → `Mobile.Speed` and `Aircraft.Speed`, `ROT` →
   `Mobile.TurnSpeed` and `Turreted.TurnSpeed`, `Armor` → `Armor.Type`, `Power` →
-  `Power.Amount`. Aircraft turn rates stay hand-written: upstream tunes them by
+  `Power.Amount`, `BuildLimit` → `Buildable.BuildLimit`. A build limit converts only
+  when positive: the original reads a negative one as how many may ever be built, which
+  `Buildable` can't express, and `Buildable` reads 0 as no limit, so both are reported
+  and kept. Aircraft turn rates stay hand-written: upstream tunes them by
   hand because OpenRA's flight model turns differently.
+- **Names**: `UIName` → `Tooltip.Name`. `UIName` names a label of the string table, and
+  the row writes the Fluent key the string import gives that label (`csf_key`), so
+  upstream's names give way to the ones in the player's own table. A label the table
+  lacks leaves a key the mod's strings don't have, which the engine's
+  `CheckFluentReferences` lint reports.
 - A row may name the type lists it applies to (`lists`). `Aircraft.Speed` is
   limited to `AircraftTypes`: jumpjet infantry and vehicles have an `Aircraft`
   trait too, but their flight speed is a separate INI key and `Speed` is their
@@ -164,6 +172,37 @@ parser, and our tools stay dependency-free.
   one. Upstream spells 14 actors' armor in lower case, which its versus tables
   never match; the import writes the capitalized names.
 
+- **Support powers** (`[[support_power]]`): a power's `RechargeTime` lives in a section
+  of its own, which the building that holds the power names with `SuperWeapon`. For
+  each building of the row's list, the time goes to `ChargeInterval` on every trait of
+  the building's actor whose type, before any `@`, the row lists: the tech airport's two
+  `ParatroopersPower` traits, one per side, take its one time. A building with a second
+  power (`SuperWeapon2`) can't tell its two times apart and keeps them hand-written, as
+  does one whose power names a missing section; each is reported once. A bad time is
+  reported once per power section, however many buildings share it, and the summary
+  counts the buildings that got a time.
+- **The factory plant's discount** (`[[cost_bonus]]`): a building with `FactoryPlant=yes`
+  discounts one list's types by a fraction (`UnitsCostBonus`). The hand-written rules
+  give those actors a `ProductionCostMultiplier@industrialplant` that needs the plant's
+  prerequisite, and the row writes the percentage into its `Multiplier`. A plant without
+  the key, or with a bonus of 1, discounts nothing, and nothing is written. Two plants
+  whose bonuses for one list differ are an error, since one prerequisite can't tell
+  them apart.
+- **Building sizes** (`--art`): a building of `BuildingTypes` whose rules give no size
+  stands on one cell, which the engine and upstream's `^Building` give it, and which the
+  resolved rules can't tell from a building written as one cell. Upstream's buildings give
+  their sizes; ours leave them to the art rules. A building still at one plain cell
+  (`Footprint: x`, `Dimensions: 1,1`) takes the art's size where that is bigger; one without
+  `Building` is no building to size, since an override would add the trait. The size is the
+  `Foundation=WxH` of the art section its rules name with `Image=`, or else of the one named
+  like the building. The stage writes `Footprint` (H rows of W `x`s) and `Dimensions`, and
+  makes the building's `HitShape`, the one-cell rectangle upstream's `^Building` gives every
+  building, upstream's rectangle for that size (`LocalYaw: -128`, corners at ±512·W and
+  ±512·H); a `HitShape` without a type becomes it too. A `HitShape` of another kind is
+  reported and kept, named shapes stay as they are, and a building that gives its own size
+  keeps it and its shapes. `Foundation=Custom`, a size it can't read, or a missing art section
+  or `Foundation` is reported, and the building keeps what its rules give.
+
 Prerequisites, tech levels and owners are relations between names, not numbers.
 They need the faction and prerequisite naming that M4 designs, so they come
 then.
@@ -178,6 +217,9 @@ then.
 | `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream uses for 30 of 31 ground units and most aircraft. The original's movement formula couldn't be confirmed from a primary source; check it in M5's fidelity pass |
 | percentages (`Verses`) | integer percent | `N%` → N; a plain decimal is a fraction, × 100 and rounded half up to a whole percent | `FIXED.CPP` `Set_ASCII` |
 | `Strength`, `Cost`, `Damage`, `Power` | same | × 1 | same units; negative damage heals in both |
+| time in minutes (`RechargeTime`) | ticks | × 1500, rounded half up | **calibrated, not derived**: the factor upstream uses for every power whose RA2 time it kept, one minute at the default 40 ms tick |
+| fraction (`UnitsCostBonus`) | integer percent | as percentages above | a plain decimal is a fraction |
+| string-table label (`UIName`) | Fluent key | the string import's key for the label | "Fluent keys" above |
 
 Negative distances are special values in the original (four support weapons
 use `Range=-2`), so the importer leaves them alone.

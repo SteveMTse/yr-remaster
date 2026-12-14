@@ -13,6 +13,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 
 import ini
+import miniyaml
 import rules_from_ini as r
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -116,7 +117,7 @@ def _index(**overrides: Any) -> str:
     return json.dumps(index)
 
 
-def _plain(tree: r.Tree) -> dict[str, Any]:
+def _plain(tree: miniyaml.Tree) -> dict[str, Any]:
     """The output tree as plain data: a leaf is its value, a node with children is a dict of
     them, and a node with both is a (value, children) pair."""
     plain: dict[str, Any] = {}
@@ -130,16 +131,16 @@ def _plain(tree: r.Tree) -> dict[str, Any]:
     return plain
 
 
-def _tree(plain: dict[str, Any]) -> r.Tree:
+def _tree(plain: dict[str, Any]) -> miniyaml.Tree:
     """The inverse of _plain."""
-    tree: r.Tree = {}
+    tree: miniyaml.Tree = {}
     for key, entry in plain.items():
         if isinstance(entry, str):
-            tree[key] = r.Node(entry, {})
+            tree[key] = miniyaml.Node(entry, {})
         elif isinstance(entry, tuple):
-            tree[key] = r.Node(entry[0], _tree(entry[1]))
+            tree[key] = miniyaml.Node(entry[0], _tree(entry[1]))
         else:
-            tree[key] = r.Node(None, _tree(entry))
+            tree[key] = miniyaml.Node(None, _tree(entry))
     return tree
 
 
@@ -157,12 +158,33 @@ def _import(
 
 
 def test_the_committed_mapping_loads() -> None:
+    """The committed mapping parses, with the rows each step of the import relies on."""
     assert MAPPING.actor_lists == ("InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes")
     assert MAPPING.damage_warheads == ("SpreadDamage", "TargetDamage")
     assert r.Row("Strength", "HP", "integer", "Health") in MAPPING.actor_rows
     assert r.Row("Speed", "Speed", "speed", "Aircraft", ("AircraftTypes",)) in MAPPING.actor_rows
     assert MAPPING.weapon_rows[0] == r.Row("ROF", "ReloadDelay", "frames")
     assert MAPPING.damage_warhead_rows == (r.Row("Damage", "Damage", "integer"),)
+    powers = (
+        "NukePower",
+        "ParatroopersPower",
+        "ChronoshiftPower",
+        "GrantExternalConditionPower",
+        "WeatherControlSupportPower",
+        "AirstrikePower",
+    )
+    assert MAPPING.power_rows == (
+        r.PowerRow("RechargeTime", "ChargeInterval", "minutes", "BuildingTypes", powers),
+    )
+    assert MAPPING.bonus_rows == (
+        r.BonusRow(
+            "UnitsCostBonus",
+            "VehicleTypes",
+            "ProductionCostMultiplier@industrialplant",
+            "Multiplier",
+            "percent",
+        ),
+    )
 
 
 _GOOD_ROW = 'ini = "A"\nfield = "B"\nconversion = "integer"\n'
@@ -234,8 +256,8 @@ def test_a_mapping_without_rows_is_valid() -> None:
 
 def test_index_nodes() -> None:
     actors, weapons = r.index_from_json(_index())
-    assert actors["tinfantry"].nodes["Health"].nodes["HP"] == r.Node("100", {})
-    assert actors["tpet"].nodes["Mobile"] == r.Node(None, {})
+    assert actors["tinfantry"].nodes["Health"].nodes["HP"] == miniyaml.Node("100", {})
+    assert actors["tpet"].nodes["Mobile"] == miniyaml.Node(None, {})
     assert weapons["TGUN"].nodes["Warhead@1Dam"].value == "SpreadDamage"
 
 
@@ -393,39 +415,14 @@ def test_an_ambiguous_ini_value_is_an_error() -> None:
         _import(RULES + "[TINFANTRY]\nCost=300\n")
 
 
-# Render
-
-
-def test_render() -> None:
-    tree = _tree({"b": {"Health": {"HP": "1"}}, "a": {"Valued": {"Cost": "2"}, "X": "y"}})
-    assert r.render(tree) == (
-        r.HEADER + "\na:\n\tValued:\n\t\tCost: 2\n\tX: y\n" + "\nb:\n\tHealth:\n\t\tHP: 1\n"
-    )
-
-
-def test_render_writes_a_value_and_children_on_one_node() -> None:
-    tree = _tree({"TGUN": {"Warhead@1Dam": ("SpreadDamage", {"Damage": "27"})}})
-    assert r.render(tree) == r.HEADER + "\nTGUN:\n\tWarhead@1Dam: SpreadDamage\n\t\tDamage: 27\n"
-    assert r.render({}) == r.HEADER
-
-
-@pytest.mark.parametrize(
-    "tree",
-    [
-        {"a": {"B": " x"}},
-        {"a": {"B": "x#y"}},
-        {"a": {"B": ""}},
-        {"a": {"B:C": "x"}},
-        {"a b\n": {"B": "x"}},
-        {"": {}},
-    ],
-)
-def test_render_refuses_text_miniyaml_cannot_hold(tree: dict[str, Any]) -> None:
-    with pytest.raises(r.RulesImportError, match="cannot write"):
-        r.render(_tree(tree))
-
-
 # Command line
+
+
+def _art_file(tmp_path: pathlib.Path, text: str = "") -> pathlib.Path:
+    """The art rules for a command line, empty unless the test sizes buildings."""
+    art = tmp_path / "artmd.ini"
+    art.write_bytes(text.encode("cp1252"))
+    return art
 
 
 def _run_main(tmp_path: pathlib.Path, *extra: str) -> tuple[int, pathlib.Path, pathlib.Path]:
@@ -437,7 +434,7 @@ def _run_main(tmp_path: pathlib.Path, *extra: str) -> tuple[int, pathlib.Path, p
     weapons_out = tmp_path / "out" / "weapons.yaml"
     code = r.main(
         [
-            "--rules", str(rules), "--index", str(index),
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--index", str(index),
             "--rules-output", str(rules_out), "--weapons-output", str(weapons_out), *extra,
         ]
     )  # fmt: skip
@@ -453,7 +450,7 @@ def test_main_writes_both_files(tmp_path: pathlib.Path, capsys: pytest.CaptureFi
     assert "\tWarhead@1Dam: SpreadDamage\n\t\tDamage: 27\n" in weapons_text
     out = capsys.readouterr().out.splitlines()
     assert out[0] == "3 actors and 3 weapons: 28 values, 20 differ from the hand-written rules"
-    assert out[1] == f"wrote {rules_out} and {weapons_out}"
+    assert out[2] == f"wrote {rules_out} and {weapons_out}"
     assert "kept hand-written: [TPET] Speed=x: not an integer: 'x'" in out
     assert out[-3:] == [
         "2 INI types have no actor in the mod yet",
@@ -467,7 +464,7 @@ def test_main_dry_run_writes_nothing(tmp_path: pathlib.Path, capsys: pytest.Capt
     assert code == 0
     assert not rules_out.exists()
     assert not weapons_out.exists()
-    assert capsys.readouterr().out.splitlines()[1].startswith("would write ")
+    assert capsys.readouterr().out.splitlines()[2].startswith("would write ")
 
 
 def test_main_refuses_an_output_in_the_repository_outside_imported_folders(
@@ -525,7 +522,7 @@ def test_main_runs_the_engine_for_the_index(
 
     def load_index(
         repo_root: pathlib.Path, *, mod: str, dotnet: str
-    ) -> tuple[dict[str, r.Node], dict[str, r.Node]]:
+    ) -> tuple[dict[str, miniyaml.Node], dict[str, miniyaml.Node]]:
         calls.append({"root": str(repo_root), "mod": mod, "dotnet": dotnet})
         return r.index_from_json(_index())
 
@@ -534,7 +531,8 @@ def test_main_runs_the_engine_for_the_index(
     rules.write_bytes(RULES.encode("cp1252"))
     code = r.main(
         [
-            "--rules", str(rules), "--mod", "m", "--dotnet", "dn", "--dry-run",
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--mod", "m", "--dotnet", "dn",
+            "--dry-run",
             "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
         ]
     )  # fmt: skip
@@ -582,3 +580,665 @@ def test_render_writes_the_fixture_the_engine_merges() -> None:
     rendered = r.render(_tree(MERGE_TREE))
     assert rendered.startswith(r.HEADER)
     assert MERGE_FIXTURE.read_text(encoding="utf-8") == MERGE_FIXTURE_NOTE + rendered.removeprefix(r.HEADER)
+
+
+# Support powers and cost bonuses, on rules and an index of our own.
+
+_TABLE_LISTS = 'actor_lists = ["BuildingTypes", "UnitTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
+
+TABLE_RULES = """\
+[BuildingTypes]
+1=TPLANT
+2=TDock
+3=TREFINERY
+4=TSILO
+5=TDEPOT
+6=TDUP
+7=tDUP
+8=TBEACON
+9=TSECOND
+10=TMISSING
+11=TBADTIME
+
+[UnitTypes]
+1=TGUARD
+2=TKILLER
+3=tguard
+
+[TSILO]
+SuperWeapon=TRechargePower
+
+[TDEPOT]
+SuperWeapon=TRechargePower
+
+[TDUP]
+SuperWeapon=TRechargePower
+
+[TBEACON]
+SuperWeapon=TRechargePower
+
+[TSECOND]
+SuperWeapon=TRechargePower
+SuperWeapon2=TOtherPower
+
+[TMISSING]
+SuperWeapon=TNosuchSection
+
+[TBADTIME]
+SuperWeapon=TTickTime
+
+[TPLANT]
+FactoryPlant=yes
+UnitsCostBonus=0.75
+
+[TDock]
+FactoryPlant=YES
+UnitsCostBonus=0.75
+
+[TREFINERY]
+FactoryPlant=no
+UnitsCostBonus=0.25
+
+[TGUARD]
+Speed=4
+
+[TKILLER]
+Speed=6
+
+[TRechargePower]
+RechargeTime=4
+SideTimer=90
+
+[TTickTime]
+RechargeTime=x
+"""
+
+TABLE_ACTORS: dict[str, Any] = {
+    "tplant": _node(),
+    "tdock": _node(),
+    "trefinery": _node(),
+    "tsilo": _node(ChargeUp=_node(Interval=_node("6000"))),
+    "tdepot": _node(
+        **{"ChargeUp@a": _node(Interval=_node("900")), "ChargeUp@b": _node(Interval=_node("75"))}
+    ),
+    "tdup": _node(ChargeUp=_node(Interval=_node("3000"))),
+    "tbeacon": _node(Barracks=_node(Range=_node("3"))),
+    "tsecond": _node(ChargeUp=_node(Interval=_node("1250"))),
+    "tmissing": _node(ChargeUp=_node(Interval=_node("1250"))),
+    "tbadtime": _node(ChargeUp=_node(Interval=_node("1250"))),
+    "tguard": _node(**{"TMultiplier@plant": _node(Multiplier=_node("100"))}),
+    "tkiller": _node(Barracks=_node(Range=_node("3"))),
+}
+
+TABLE_INDEX = json.dumps({"actors": TABLE_ACTORS, "weapons": {}})
+
+_GOOD_POWER_ROW = """\
+[[support_power]]
+ini = "RechargeTime"
+field = "Interval"
+conversion = "minutes"
+list = "BuildingTypes"
+traits = ["ChargeUp"]
+"""
+
+_SECOND_POWER_ROW = """\
+[[support_power]]
+ini = "SideTimer"
+field = "Delay"
+conversion = "integer"
+list = "BuildingTypes"
+traits = ["ChargeUp"]
+"""
+
+_GOOD_BONUS_ROW = """\
+[[cost_bonus]]
+ini = "UnitsCostBonus"
+list = "UnitTypes"
+trait = "TMultiplier@plant"
+field = "Multiplier"
+conversion = "percent"
+"""
+
+
+def _import_with(
+    mapping_toml: str, rules: str = TABLE_RULES, index: str | None = None
+) -> tuple[dict[str, Any], dict[str, Any], r.ImportSummary]:
+    """Import `rules` with a mapping read from TOML text and return the plain trees and summary."""
+    actors, weapons = r.index_from_json(index or TABLE_INDEX)
+    actor_tree, weapon_tree, summary = r.import_rules(
+        ini.parse_ini(rules, "rulesmd.ini"), r.load_mapping(mapping_toml), actors, weapons
+    )
+    return _plain(actor_tree), _plain(weapon_tree), summary
+
+
+# Support powers
+
+
+def test_a_support_power_time_is_written_to_the_trait_named_by_the_row() -> None:
+    """The section a building names with SuperWeapon is read once and written to the row's trait."""
+    actor_tree, _, _ = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    assert actor_tree["tsilo"] == {"ChargeUp": {"Interval": "6000"}}
+
+
+def test_a_power_time_is_written_to_both_suffixed_traits_of_one_type() -> None:
+    """Every trait key whose type is in `traits` takes the one time, so ChargeUp@a and @b agree."""
+    actor_tree, _, _ = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    assert actor_tree["tdepot"] == {"ChargeUp@a": {"Interval": "6000"}, "ChargeUp@b": {"Interval": "6000"}}
+
+
+def test_a_building_whose_traits_match_none_gets_no_power_time() -> None:
+    """A building with a SuperWeapon but no trait of the row's types is left alone and not counted."""
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    assert "tbeacon" not in actor_tree
+    assert summary.powers == 3
+
+
+def test_a_second_power_on_one_building_is_kept() -> None:
+    """A building with SuperWeapon2 as well is left alone and kept, since two powers can't be told apart."""
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    assert "tsecond" not in actor_tree
+    assert (
+        "[TSECOND] SuperWeapon2=TOtherPower: two powers on one building can't be told apart" in summary.kept
+    )
+
+
+def test_a_superweapon_naming_a_missing_section_is_kept() -> None:
+    """A SuperWeapon that names no INI section is kept rather than guessed at."""
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    assert "tmissing" not in actor_tree
+    assert "[TMISSING] SuperWeapon=TNosuchSection: no such section" in summary.kept
+
+
+def test_a_power_time_that_does_not_convert_is_kept() -> None:
+    """A power section whose key is no number keeps the hand-written time and writes nothing."""
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    assert "tbadtime" not in actor_tree
+    assert any(entry.startswith("[TTickTime] RechargeTime=x: ") for entry in summary.kept)
+
+
+def test_a_type_listed_twice_gets_one_power_time() -> None:
+    """A type named twice in the list, or once in each of two cases, is imported once."""
+    rules = """\
+[BuildingTypes]
+1=TSILO
+2=TDUP
+3=tDUP
+
+[TSILO]
+SuperWeapon=TRechargePower
+
+[TDUP]
+SuperWeapon=TRechargePower
+
+[TRechargePower]
+RechargeTime=4
+"""
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW, rules)
+    assert actor_tree == {
+        "tsilo": {"ChargeUp": {"Interval": "6000"}},
+        "tdup": {"ChargeUp": {"Interval": "6000"}},
+    }
+    assert summary.powers == 2
+    assert summary.values == 2
+
+
+def test_two_power_rows_write_both_their_fields() -> None:
+    """Two rows with different INI keys and fields write both values into the same buildings."""
+    actor_tree, _, _ = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW + _SECOND_POWER_ROW)
+    assert actor_tree["tsilo"] == {"ChargeUp": {"Interval": "6000", "Delay": "90"}}
+    assert actor_tree["tdepot"]["ChargeUp@b"] == {"Interval": "6000", "Delay": "90"}
+
+
+def test_a_building_two_rows_write_counts_once() -> None:
+    """A second row writing into the same buildings adds no power times to the count."""
+    _, _, one_row = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    _, _, two_rows = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW + _SECOND_POWER_ROW)
+    assert (one_row.powers, two_rows.powers) == (3, 3)
+
+
+def test_a_bad_time_of_a_power_several_buildings_share_is_kept_once() -> None:
+    """A shared power's time is converted once per row, so a bad one is reported once."""
+    rules = TABLE_RULES.replace("RechargeTime=4\n", "RechargeTime=soon\n")
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW, rules)
+    assert sum(entry.startswith("[TRechargePower] RechargeTime=soon: ") for entry in summary.kept) == 1
+
+
+def test_a_building_left_alone_is_kept_once_however_many_rows_name_it() -> None:
+    """Two powers on one building, or a power without a section, are reported once for two rows."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW + _SECOND_POWER_ROW)
+    assert sum("SuperWeapon2=" in entry for entry in summary.kept) == 1
+    assert sum("SuperWeapon=TNosuchSection" in entry for entry in summary.kept) == 1
+
+
+def test_power_times_are_counted() -> None:
+    """Values, changes and powers are counted; a time already in the index is a value but no change."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    # tsilo's Interval is already 6000; tdepot writes two traits (900 and 75); tdup one (3000). TBEACON has
+    # no matching trait, TSECOND and TMISSING are kept and TBADTIME does not convert.
+    assert summary.values == 4
+    assert summary.changed == 3
+    assert summary.powers == 3
+
+
+# Cost bonuses
+
+
+def test_a_discount_is_written_to_every_actor_of_the_list_that_has_the_trait() -> None:
+    """Every actor of the row's list with the trait key takes the discount; one without it stays."""
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
+    assert actor_tree == {"tguard": {"TMultiplier@plant": {"Multiplier": "75"}}}
+    assert summary.discounted == 1
+
+
+def test_a_type_listed_twice_is_discounted_once() -> None:
+    """A type named twice in the list is written and counted once."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
+    assert summary.values == 1
+    assert summary.discounted == 1
+
+
+def test_a_listed_type_the_mod_lacks_gets_no_discount() -> None:
+    """A type of the discounted list that has no actor in the mod is skipped, not an error."""
+    rules = TABLE_RULES.replace("3=tguard\n", "3=tguard\n4=TGHOST\n")
+    _, _, with_ghost = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+    _, _, without = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
+    assert with_ghost.discounted == without.discounted
+
+
+def test_rules_without_a_factory_plant_write_no_discount() -> None:
+    """With no factory plant in the rules, no multiplier is written."""
+    rules = TABLE_RULES.replace("FactoryPlant=yes\n", "").replace("FactoryPlant=YES\n", "")
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+    assert actor_tree == {}
+    assert summary.discounted == 0
+
+
+def test_a_bonus_of_one_writes_nothing() -> None:
+    """A plant discounting by a whole factor writes nothing, because 100 is no discount."""
+    rules = TABLE_RULES.replace("UnitsCostBonus=0.75", "UnitsCostBonus=1")
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+    assert actor_tree == {}
+    assert summary.discounted == 0
+
+
+def test_two_plants_that_agree_write_once() -> None:
+    """Two plants with the same bonus write their one value once."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
+    assert summary.values == 1, "TPLANT and TDock both discount by 0.75"
+
+
+def test_two_plants_that_disagree_are_an_error() -> None:
+    """A plant without the bonus key is 100, so it disagrees with a plant at 0.75."""
+    rules = TABLE_RULES.replace(
+        "[TDock]\nFactoryPlant=YES\nUnitsCostBonus=0.75", "[TDock]\nFactoryPlant=YES\n"
+    )
+    with pytest.raises(
+        r.RulesImportError, match=r"factory plants TPLANT, TDock discount UnitTypes differently"
+    ):
+        _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+
+
+def test_the_disagreeing_plants_are_named_in_ini_order() -> None:
+    """The error names the plant types in INI order, not in list or index order."""
+    rules = TABLE_RULES.replace("1=TPLANT\n2=TDock", "1=TDock\n2=TPLANT").replace(
+        "[TDock]\nFactoryPlant=YES\nUnitsCostBonus=0.75", "[TDock]\nFactoryPlant=YES\n"
+    )
+    with pytest.raises(r.RulesImportError, match=r"factory plants TDock, TPLANT discount"):
+        _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+
+
+def test_a_plant_with_factoryplant_no_is_not_a_plant() -> None:
+    """TREFINERY's FactoryPlant=no keeps its own bonus out of the comparison; =1 makes it a plant."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
+    assert summary.discounted == 1, "TPLANT and TDock agree on 0.75 although TREFINERY has 0.25"
+    rules = TABLE_RULES.replace("FactoryPlant=no", "FactoryPlant=1")
+    with pytest.raises(r.RulesImportError, match=r"factory plants TPLANT, TDock, TREFINERY discount"):
+        _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+
+
+def test_a_plant_whose_bonus_fails_to_convert_counts_as_one_hundred() -> None:
+    """A plant whose bonus does not convert counts as 100 and so disagrees with a plant at 75."""
+    rules = TABLE_RULES.replace(
+        "[TPLANT]\nFactoryPlant=yes\nUnitsCostBonus=0.75", "[TPLANT]\nFactoryPlant=yes\nUnitsCostBonus=x"
+    )
+    with pytest.raises(r.RulesImportError, match=r"factory plants TPLANT, TDock discount"):
+        _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+
+
+def test_a_plant_whose_bonus_fails_to_convert_is_kept() -> None:
+    """A plant whose bonus does not convert is kept; two of them agree on 100 and write nothing."""
+    rules = TABLE_RULES.replace("UnitsCostBonus=0.75", "UnitsCostBonus=x")
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
+    assert actor_tree == {}
+    assert any(entry.startswith("[TPLANT] UnitsCostBonus=x: ") for entry in summary.kept)
+    assert any(entry.startswith("[TDock] UnitsCostBonus=x: ") for entry in summary.kept)
+    assert summary.discounted == 0
+
+
+# Buildings' sizes
+
+_ART = "[TPLANTART]\nFoundation=3x2\n"
+
+
+def _footprints(rules: str, art: str, actors: dict[str, Any]) -> tuple[dict[str, Any], r.ImportSummary]:
+    """What importing the sizes of the buildings of `rules` from `art`, given `actors`, writes and reports."""
+    index, _ = r.index_from_json(_index(actors=actors))
+    tree: miniyaml.Tree = {}
+    summary = r.ImportSummary()
+    r.import_footprints(
+        ini.parse_ini(rules, "rulesmd.ini"), ini.parse_ini(art, "artmd.ini"), index, tree, summary
+    )
+    return _plain(tree), summary
+
+
+def test_a_building_without_a_size_takes_it_from_its_images_art() -> None:
+    """Without a size the engine would place the building on one cell."""
+    rules = "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n"
+    tree, summary = _footprints(rules, _ART, {"tplant": _node(Building=_node())})
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+    assert (summary.footprints, summary.values, summary.changed) == (1, 2, 2)
+
+
+def test_a_building_at_upstreams_one_cell_takes_its_arts_size() -> None:
+    """Upstream's `^Building` gives every building one cell, so the resolved rules hold it, spaced or not."""
+    rules = "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n"
+    building = _node(Footprint=_node(" x "), Dimensions=_node("1, 1"))
+    tree, summary = _footprints(rules, _ART, {"tplant": _node(Building=building)})
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+    assert (summary.footprints, summary.values, summary.changed) == (1, 2, 2)
+
+
+def test_a_one_cell_building_whose_art_is_one_cell_is_left_alone() -> None:
+    """Most of upstream's buildings are one cell in the art too, and have nothing to change or report."""
+    rules = "[BuildingTypes]\n1=TPOST\n"
+    building = _node(Footprint=_node("x"), Dimensions=_node("1,1"))
+    tree, summary = _footprints(rules, "[TPOST]\nFoundation=1x1\n", {"tpost": _node(Building=building)})
+    assert tree == {}
+    assert (summary.footprints, summary.values) == (0, 0)
+    assert summary.kept == []
+
+
+def test_a_building_without_an_image_takes_the_art_of_its_own_name() -> None:
+    """The game looks a building's art up by its own name when its rules name no Image, or have no section."""
+    rules = "[BuildingTypes]\n1=TDOCK\n2=TYARD\n[TYARD]\nStrength=5\n"
+    art = "[TDOCK]\nFoundation=2x1\n[TYARD]\nFoundation=1x3\n"
+    tree, _ = _footprints(rules, art, {"tdock": _node(Building=_node()), "tyard": _node(Building=_node())})
+    assert tree == {
+        "tdock": {"Building": {"Footprint": "xx", "Dimensions": "2,1"}},
+        "tyard": {"Building": {"Footprint": "x x x", "Dimensions": "1,3"}},
+    }
+
+
+def test_a_building_whose_rules_give_a_size_keeps_it() -> None:
+    """Upstream's buildings carry their own sizes, which the importer must not override or look up."""
+    actors = {
+        "tgrow": _node(Building=_node(Footprint=_node("xxx xxx"))),
+        "tsilo": _node(Building=_node(Dimensions=_node("2,1"))),
+        "tpad": _node(Building=_node(Footprint=_node("="), Dimensions=_node("1,1"))),
+    }
+    tree, summary = _footprints("[BuildingTypes]\n1=TGROW\n2=TSILO\n3=TPAD\n", "", actors)
+    assert tree == {}
+    assert summary.kept == []
+
+
+def _rectangle(top_left: str, bottom_right: str) -> Any:
+    """A hit shape's rectangle, turned as upstream's shape templates turn theirs."""
+    return _node(
+        "Rectangle", LocalYaw=_node("-128"), TopLeft=_node(top_left), BottomRight=_node(bottom_right)
+    )
+
+
+def test_a_sized_buildings_one_cell_rectangle_grows_to_its_size() -> None:
+    """Upstream's `^Building` gives every building a one-cell rectangle, too small for a bigger building."""
+    shape = _node(UseTargetableCellsOffsets=_node("true"), Type=_rectangle("-512, -512", "512, 512"))
+    tree, summary = _footprints(
+        "[BuildingTypes]\n1=TSHAPE\n",
+        "[TSHAPE]\nFoundation=3x2\n",
+        {"tshape": _node(Building=_node(), HitShape=shape)},
+    )
+    rectangle = ("Rectangle", {"LocalYaw": "-128", "TopLeft": "-1536, -1024", "BottomRight": "1536, 1024"})
+    assert tree == {
+        "tshape": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}, "HitShape": {"Type": rectangle}}
+    }
+    assert (summary.values, summary.changed) == (6, 4)
+    assert summary.kept == []
+
+
+def test_a_sized_buildings_shape_without_a_type_becomes_its_rectangle() -> None:
+    """The engine loads a shape without a type, or with an empty one, as a circle rather than the building."""
+    actors = {
+        "tbare": _node(Building=_node(), HitShape=_node(UseTargetableCellsOffsets=_node("true"))),
+        "tempty": _node(Building=_node(), HitShape=_node(Type=_node(""))),
+    }
+    tree, summary = _footprints(
+        "[BuildingTypes]\n1=TBARE\n2=TEMPTY\n", "[TBARE]\nFoundation=1x3\n[TEMPTY]\nFoundation=1x3\n", actors
+    )
+    rectangle = ("Rectangle", {"LocalYaw": "-128", "TopLeft": "-512, -1536", "BottomRight": "512, 1536"})
+    sized = {"Building": {"Footprint": "x x x", "Dimensions": "1,3"}, "HitShape": {"Type": rectangle}}
+    assert tree == {"tbare": sized, "tempty": sized}
+    assert (summary.values, summary.changed) == (12, 12)
+
+
+def test_a_sized_buildings_named_shapes_keep_theirs() -> None:
+    """Upstream gives no building a named shape, so one is its rules' own; only HitShape takes the size."""
+    actors = {
+        "tshape": _node(
+            Building=_node(),
+            HitShape=_node(Type=_rectangle("-512, -512", "512, 512")),
+            **{
+                "HitShape@turret": _node(Type=_rectangle("-512, -512", "512, 512")),
+                "HitShape@wing": _node(UseTargetableCellsOffsets=_node("true")),
+            },
+        )
+    }
+    tree, _ = _footprints("[BuildingTypes]\n1=TSHAPE\n", "[TSHAPE]\nFoundation=2x2\n", actors)
+    assert sorted(tree["tshape"]) == ["Building", "HitShape"]
+
+
+def test_a_sized_buildings_shape_of_another_kind_is_reported_and_kept() -> None:
+    """A rectangle is the only shape a size gives corners to, so a circle the rules chose keeps its own."""
+    actors = {"tdome": _node(Building=_node(), HitShape=_node(Type=_node("Circle", Radius=_node("724"))))}
+    tree, summary = _footprints("[BuildingTypes]\n1=TDOME\n", "[TDOME]\nFoundation=2x2\n", actors)
+    assert tree == {"tdome": {"Building": {"Footprint": "xx xx", "Dimensions": "2,2"}}}
+    assert (summary.footprints, summary.values) == (1, 2)
+    assert summary.kept == ["tdome HitShape: a Circle, so it stays hand-written"]
+
+
+def test_a_building_with_its_own_size_keeps_its_shape() -> None:
+    """A building whose rules give its size keeps everything as it stands, its one-cell rectangle included."""
+    shape = _node(Type=_rectangle("-512, -512", "512, 512"))
+    actors = {"tshape": _node(Building=_node(Footprint=_node("xxx xxx")), HitShape=shape)}
+    tree, summary = _footprints("[BuildingTypes]\n1=TSHAPE\n", "[TSHAPE]\nFoundation=3x2\n", actors)
+    assert tree == {}
+    assert (summary.values, summary.changed) == (0, 0)
+    assert summary.kept == []
+
+
+def test_a_building_type_whose_actor_isnt_a_building_is_left_alone() -> None:
+    """A merged override adds the traits it names, so sizing an actor without Building would make it one."""
+    rules = "[BuildingTypes]\n1=TLAMP\n"
+    tree, summary = _footprints(rules, "[TLAMP]\nFoundation=2x2\n", {"tlamp": _node(Health=_node())})
+    assert tree == {}
+    assert (summary.footprints, summary.values) == (0, 0)
+    assert summary.kept == []
+
+
+def test_only_buildings_are_sized() -> None:
+    """Only the building list is sized: a type another list names keeps what its rules give it."""
+    rules = "[InfantryTypes]\n1=TMAN\n[VehicleTypes]\n1=TBOAT\n[AircraftTypes]\n1=TJET\n"
+    art = "[TMAN]\nFoundation=1x1\n[TBOAT]\nFoundation=3x2\n[TJET]\nFoundation=2x2\n"
+    actors = {name: _node(Building=_node(), HitShape=_node()) for name in ("tman", "tboat", "tjet")}
+    tree, summary = _footprints(rules, art, actors)
+    assert tree == {}
+    assert summary.kept == []
+
+
+def test_a_size_the_art_cant_give_is_reported_and_kept() -> None:
+    """A missing art section, a missing Foundation and a custom one keep the rules' size, and say so."""
+    rules = "[BuildingTypes]\n1=TNOART\n2=TPLAIN\n3=TODD\n[TNOART]\nImage=TGONE\n[TPLAIN]\nImage=TPLAINART\n"
+    art = "[TPLAINART]\nPalette=x\n[TODD]\nFoundation=Custom\n"
+    actors = {name: _node(Building=_node()) for name in ("tnoart", "tplain", "todd")}
+    tree, summary = _footprints(rules, art, actors)
+    assert tree == {}
+    assert summary.kept == [
+        "[TNOART] art section TGONE: missing, so its size stays hand-written",
+        "[TPLAINART] Foundation: missing, so its size stays hand-written",
+        "[TODD] Foundation=Custom: a custom foundation can't be imported",
+    ]
+    assert summary.footprints == 0
+
+
+def test_each_building_is_sized_once_and_only_when_the_mod_has_it() -> None:
+    """A type listed twice is one building, and a building the mod lacks has nothing to size or report."""
+    rules = "[BuildingTypes]\n1=TDUP\n2=tdup\n3=TGHOST\n[TDUP]\nImage=TPLANTART\n"
+    tree, summary = _footprints(rules, _ART, {"tdup": _node(Building=_node())})
+    assert tree == {"tdup": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+    assert (summary.footprints, summary.values) == (1, 2)
+    assert summary.kept == []
+
+
+# The support power and cost bonus tables of the mapping
+
+
+def test_both_new_tables_are_optional() -> None:
+    """Both new tables are optional, so a mapping without them has two empty row tuples."""
+    mapping = r.load_mapping(_TABLE_LISTS)
+    assert mapping.power_rows == ()
+    assert mapping.bonus_rows == ()
+
+
+@pytest.mark.parametrize(
+    ("toml", "message"),
+    [
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('traits = ["ChargeUp"]\n', ""),
+            r"support_power row 1: missing traits",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('conversion = "minutes"\n', ""),
+            r"support_power row 1: missing conversion",
+        ),
+        (_TABLE_LISTS + _GOOD_POWER_ROW + 'why = "x"\n', r"support_power row 1: unknown why"),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('ini = "RechargeTime"', 'ini = ""'),
+            r"support_power row 1: ini must be a non-empty string",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('field = "Interval"', "field = 3"),
+            r"support_power row 1: field must be a non-empty string",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('"BuildingTypes"', '"VehicleTypes"'),
+            r"^mapping: support_power row 1: list 'VehicleTypes' is not in actor_lists$",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('"minutes"', '"nope"'),
+            r"^mapping: support_power row 1: unknown conversion 'nope'$",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('traits = ["ChargeUp"]\n', "traits = []\n"),
+            "traits must be",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('traits = ["ChargeUp"]\n', 'traits = "ChargeUp"\n'),
+            "traits must be",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_POWER_ROW.replace('traits = ["ChargeUp"]\n', 'traits = ["ChargeUp", " "]\n'),
+            "traits must be",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_BONUS_ROW.replace('trait = "TMultiplier@plant"\n', ""),
+            "cost_bonus row 1: missing trait",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_BONUS_ROW.replace('list = "UnitTypes"\n', ""),
+            r"cost_bonus row 1: missing list",
+        ),
+        (_TABLE_LISTS + _GOOD_BONUS_ROW + 'why = "x"\n', r"cost_bonus row 1: unknown why"),
+        (
+            _TABLE_LISTS + _GOOD_BONUS_ROW.replace('ini = "UnitsCostBonus"', 'ini = ""'),
+            r"cost_bonus row 1: ini must be a non-empty string",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_BONUS_ROW.replace('field = "Multiplier"', "field = 3"),
+            r"cost_bonus row 1: field must be a non-empty string",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_BONUS_ROW.replace('"UnitTypes"', '"VehicleTypes"'),
+            r"^mapping: cost_bonus row 1: list 'VehicleTypes' is not in actor_lists$",
+        ),
+        (
+            _TABLE_LISTS + _GOOD_BONUS_ROW.replace('"percent"', '"nope"'),
+            r"^mapping: cost_bonus row 1: unknown conversion 'nope'$",
+        ),
+    ],
+)
+def test_the_new_tables_are_parsed_as_strictly_as_the_old_ones(toml: str, message: str) -> None:
+    """Every key of both new tables is checked as strictly as the existing rows."""
+    with pytest.raises(r.RulesImportError, match=message):
+        r.load_mapping(toml)
+
+
+# What the command line reports of powers, discounts and sizes
+
+
+def test_main_reports_powers_and_discounts(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The command line reports the power times and discounts on a line of its own after the first."""
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(TABLE_RULES.encode("cp1252"))
+    index = tmp_path / "index.json"
+    index.write_text(TABLE_INDEX, encoding="utf-8")
+    mapping = tmp_path / "mapping.toml"
+    mapping.write_text(_TABLE_LISTS + _GOOD_POWER_ROW + _GOOD_BONUS_ROW, encoding="utf-8")
+    rules_out = tmp_path / "out" / "rules.yaml"
+    weapons_out = tmp_path / "out" / "weapons.yaml"
+    code = r.main(
+        [
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--index", str(index),
+            "--mapping", str(mapping),
+            "--rules-output", str(rules_out), "--weapons-output", str(weapons_out),
+        ]
+    )  # fmt: skip
+    assert code == 0
+    out = capsys.readouterr().out.splitlines()
+    assert rules_out.exists() and weapons_out.exists()
+    assert out[1] == "3 buildings' power times, 1 actors' discounts and 0 buildings' sizes"
+
+
+def test_main_reports_the_buildings_it_sized(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The command line counts the buildings it sized, on the line with the other tables."""
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(b"[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n")
+    index = tmp_path / "index.json"
+    index.write_text(_index(actors={"tplant": _node(Building=_node())}), encoding="utf-8")
+    rules_out = tmp_path / "out" / "rules.yaml"
+    code = r.main(
+        [
+            "--rules", str(rules), "--art", str(_art_file(tmp_path, _ART)), "--index", str(index),
+            "--rules-output", str(rules_out), "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
+        ]
+    )  # fmt: skip
+    assert code == 0
+    written = rules_out.read_text(encoding="utf-8")
+    assert "\ntplant:\n\tBuilding:\n\t\tFootprint: xxx xxx\n\t\tDimensions: 3,2\n" in written
+    assert capsys.readouterr().out.splitlines()[1].endswith(" and 1 buildings' sizes")
+
+
+def test_main_reports_a_missing_art_file(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The art rules are read as the rules are, so a missing file is an error that names it."""
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(RULES.encode("cp1252"))
+    code = r.main(
+        [
+            "--rules", str(rules), "--art", str(tmp_path / "none-art.ini"),
+            "--index", str(tmp_path / "none.json"),
+            "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
+        ]
+    )  # fmt: skip
+    assert code == 1
+    assert "none-art.ini" in capsys.readouterr().err

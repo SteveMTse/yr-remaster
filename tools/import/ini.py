@@ -25,6 +25,7 @@ See docs/design/importers.md for the importer design notes.
 
 from __future__ import annotations
 
+import pathlib
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -213,3 +214,8 @@ def parse_ini(text: str, source: str = "<ini>") -> IniFile:
 def decode_ini(data: bytes) -> str:
     """Decode raw INI bytes as cp1252, replacing undecodable bytes."""
     return data.decode("cp1252", errors="replace")
+
+
+def read_ini(path: pathlib.Path) -> IniFile:
+    """Read one of the game's INI files as the game does, naming it by its file name in messages."""
+    return parse_ini(decode_ini(path.read_bytes()), path.name)

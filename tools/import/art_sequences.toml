@@ -1,0 +1,15 @@
+# Milliseconds a frame for each animation: the art rules don't say. These are upstream's, from the
+# infantry templates of mods/ra2/sequences.
+[ticks]
+run = 120
+prone-run = 100
+shoot = 80
+prone-shoot = 80
+idle1 = 120
+idle2 = 120
+cheer = 120
+
+# Soldiers whose animations come from the art rules: their image and their art section.
+[[infantry]]
+image = "ggi"
+art = "GGI"
