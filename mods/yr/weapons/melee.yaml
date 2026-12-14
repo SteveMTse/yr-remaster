@@ -15,12 +15,13 @@ DroneJump:
 	Warhead@1Dam: TargetDamage
 		ValidTargets: Vehicle
 
+# The bite kills outright: ten times the soldier's strength, so that no rank or crate shields him from it.
 DroneBite:
 	Inherits: DroneJump
 	ValidTargets: Infantry
 	Projectile: InstantHit
 	-Warhead@1Dam:
 	Warhead@kill: HealthPercentageDamage
-		Damage: 100
+		Damage: 1000
 		ValidTargets: Infantry
 		DamageTypes: BulletDeath

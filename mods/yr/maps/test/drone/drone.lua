@@ -8,7 +8,7 @@
    which starts the game on this map and prints the "TEST drone" lines of the lua log.
    Tester owns the drones and Enemy the rest unless a case says otherwise; each case places its own actors in a lane
    of its own:
-     soldier-dies           ordered at a GI, the drone kills it with one bite and stands on its cell;
+     soldier-dies           ordered at an elite GI, the drone kills it with one bite and stands on its cell;
      rides-and-hits         ordered at a heavy tank, it goes inside, and the tank takes HitDamage from it every
                             HitGap ticks;
      kills-and-goes-on      the tank it kills lets it out unharmed, and it leaps at a second tank of its own accord;
@@ -146,8 +146,8 @@ WhenUnloaded = function(case, tank, transport, onUnloaded)
 	end)
 end
 
--- A soldier the drone leaps at dies of the one bite, and the drone stands on the soldier's cell, which is kept
--- beforehand because a dead soldier has none.
+-- A soldier the drone leaps at dies of the one bite, even an elite one, whose rank shields him from part of every
+-- hit, and the drone stands on the soldier's cell, which is kept beforehand because a dead soldier has none.
 RunSoldierDies = function(onDone)
 	local case = "soldier-dies"
 	TestMap.Look(SoldierDiesLane)
@@ -155,9 +155,15 @@ RunSoldierDies = function(onDone)
 	local cell = SoldierDiesLane + TargetOffset
 	local drone = CreateDrone(SoldierDiesLane)
 	local soldier = CreateHoldingFire("e1", Enemy, cell)
+	soldier.GiveLevels(soldier.MaxLevel, true)
 	local hits = RecordHits(soldier, drone)
 
 	Trigger.AfterDelay(SettleDelay, function()
+		if soldier.Level ~= soldier.MaxLevel then
+			TestMap.Report(case, false, "the soldier isn't elite, so the case shows nothing")
+			return
+		end
+
 		drone.Attack(soldier, true, true)
 
 		TestMap.WaitFor(case, function() return soldier.IsDead end, LeapTimeout, function()
