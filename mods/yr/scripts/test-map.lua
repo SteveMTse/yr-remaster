@@ -15,7 +15,8 @@
      TEST <map> <case>: PASS (<detail>)        or FAIL (<detail>)
      TEST <map> done                           once every case has a verdict
    A case that trains a unit does it through TestMap.Train; one that uses a support power waits for
-   its charge through TestMap.WhenPowerReady.
+   its charge through TestMap.WhenPowerReady. A case that waits for something to happen polls for
+   it through TestMap.Poll or TestMap.WaitFor.
 ]]
 
 TestMap = { }
@@ -79,6 +80,34 @@ TestMap.Look = function(cell)
 	Camera.Position = Map.CenterOfCell(cell)
 end
 
+-- Calls check at once and then every interval ticks until it returns true, and calls onTrue; once limit ticks
+-- have gone by without that, it calls onLimit instead. The wait is counted by adding each interval to a tally as
+-- the polls go by rather than by a timer of its own, which would still fire after the case had passed or failed.
+TestMap.Poll = function(interval, limit, check, onTrue, onLimit)
+	local waited = 0
+
+	local function Check()
+		if check() then
+			onTrue()
+		elseif waited >= limit then
+			onLimit()
+		else
+			waited = waited + interval
+			Trigger.AfterDelay(interval, Check)
+		end
+	end
+
+	Check()
+end
+
+-- Polls once a second until check holds and then calls onDone; once timeout has gone by without that, it fails
+-- the case with failure instead.
+TestMap.WaitFor = function(case, check, timeout, onDone, failure)
+	TestMap.Poll(DateTime.Seconds(1), timeout, check, onDone, function()
+		TestMap.Report(case, false, failure)
+	end)
+end
+
 -- A soldier or a vehicle trains in far less, even at a third of the speed in low power; a case whose
 -- unit never comes fails after this.
 TestMap.TrainTimeout = DateTime.Minutes(3)
@@ -119,21 +148,8 @@ end
 TestMap.ChargeTimeout = DateTime.Minutes(1)
 
 -- Calls onReady once the player's support power with this order name is charged, so the case uses it
--- as a player does, through its charge. It checks once a second rather than setting a timeout timer,
--- which would still fire, and fail the case, if the case ran on past it.
+-- as a player does, through its charge.
 TestMap.WhenPowerReady = function(player, orderName, case, onReady)
-	local waited = 0
-
-	local function Check()
-		if player.IsSupportPowerReady(orderName) then
-			onReady()
-		elseif waited >= TestMap.ChargeTimeout then
-			TestMap.Report(case, false, "the " .. orderName .. " power never charged")
-		else
-			waited = waited + DateTime.Seconds(1)
-			Trigger.AfterDelay(DateTime.Seconds(1), Check)
-		end
-	end
-
-	Check()
+	TestMap.WaitFor(case, function() return player.IsSupportPowerReady(orderName) end, TestMap.ChargeTimeout, onReady,
+		"the " .. orderName .. " power never charged")
 end

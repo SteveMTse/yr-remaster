@@ -633,3 +633,63 @@ broken; patching each overlay trait, which leaves the next caller of the body's 
 to fail the same way.
 Consequences: the idle, attack and switchable overlays work on voxel units. A candidate
 for upstream, with patches 0006 and 0007.
+
+## D-043 — A missile is an actor that flies the engine's arc in integers (2026-12-13, M3)
+Context: a V3's rocket and a dreadnought's missile leave their launcher, fly an arc to
+the target and can be shot down on the way, so each needs a place in the world and health
+of its own, which no projectile has.
+Decision: a missile is an actor whose own small positioning trait, `BallisticMissile`,
+gives it `IPositionable`, `IFacing` and `ISync`; it occupies no cells but enters the
+world's maps, as an aircraft does. Its one activity rests it on the launcher, tilts it up
+and flies it along `BallisticArc`, which computes the engine's quadratic arc
+(`WPos.LerpQuadratic`) and its slope in 64-bit integers, without the overflow of the
+engine's own 32-bit method.
+Rejected: the engine's `Aircraft`, whose landing, idling, repulsion and orders a missile
+must not have; the engine's `Missile` projectile, which is no actor and so can't have
+health, be targeted or be shot down; the GPL reference mod's missile, which flies a
+floating-point facing that breaks the lockstep simulation and was written for a 2020
+engine.
+Consequences: warheads, anti-air units' scans and the radar find a missile because it is
+in the actor map; the flight is deterministic; M4's Boomer reuses both traits.
+
+## D-044 — A launcher launches its missiles from upstream ra2's spawner on its armament's attack (2026-12-13, M3)
+Context: a launcher carries missiles that it must put into the world one per shot of its
+armament and then rebuild, while an attack order holds through the reloads. Upstream
+ra2's `BaseSpawnerParent` creates children, replaces lost ones and hands them over with
+the launcher, but launches nothing.
+Decision: `MissileSpawnerParent` extends `BaseSpawnerParent`. On each `Attacking` of its
+spawner armament, whose weapon carries the warheads and no projectile, it puts the first
+missile aboard into the world at that missile's launch offset and queues its flight to
+where the target stands. Each place aboard is rebuilt on its own timer. The armament
+pauses while no missile is aboard, which keeps the order, and both launchers attack with
+`AttackFrontal`, the dreadnought's with a firing arc of the whole circle. A launching
+condition holds the V3 still until its rocket leaves the rail.
+Rejected: upstream's `SpawnIntoWorld`, which orders the child to move and drops one whose
+parent died in the same tick without disposing of it; upstream's carrier's one timer,
+which would rebuild a second missile only after the first, and its zero-damage
+`InstantHit`, which would leave the missile to find out its launcher's rank; the engine's
+`AttackOmni`, which drops its target once every armament is paused; the engine's
+`GrantConditionOnAttack`, whose fixed time would be a second figure for the rest and
+tilt.
+Consequences: a launch can't be lost to a launcher that dies in the same tick; a held
+attack order keeps launching as places are rebuilt; each missile fires the weapon that
+launched it, with the launcher's firepower at that moment.
+
+## D-045 — Boris calls his strike team through a trait of our own (2026-12-13, M3)
+Context: Boris's designator is a `LaserZap` in his player's colour that does no damage
+and may target only buildings, so nothing in his armament sends the team, which has to
+enter at the map's edge and fly at the target, as the engine's
+`AirstrikePower.SendAirstrike` does.
+Decision: `AirstrikeOnAttack`, a trait of ours, listens to the designator's `Attacking`
+and, once its recharge is over, sends the team and starts the recharge again.
+`SendAirstrike` needs a support power's info, so its placement arithmetic is copied into
+`StrikeTeam`, a pure helper the trait calls and the tests check, with credit in
+`docs/CREDITS.md`. Each plane has an `AmmoPool` and a `Rearmable` that names no building,
+and flies `FlyAttack` with the attack-move source, then `FlyOffMap` to where it entered,
+then `RemoveSelf`.
+Rejected: a hidden `AirstrikePower`, which the support power manager and the sidebar
+would have to be taught to hide; the engine's per-plane target offset, since the planes
+attack a building rather than points beside it.
+Consequences: the planes attack until their ammunition runs out and then leave the way
+they came, so none circles its target forever; the sidebar shows no power for Boris; team
+size, plane type and recharge come from the original's rules through the import.

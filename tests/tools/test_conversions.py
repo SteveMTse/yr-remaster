@@ -194,6 +194,9 @@ def test_conversions_by_name() -> None:
         "minutes",
         "percent",
         "csf_key",
+        "actor_name",
+        "pitch",
+        "acceleration",
         "occupier_cargo",
         "omni_crush_classes",
     }
@@ -243,6 +246,51 @@ def test_csf_key_rejects(text: str) -> None:
     """A missing label has no key to point at."""
     with pytest.raises(c.ConversionError):
         c.csf_key(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [("BPLN", "bpln"), (" V3ROCKET ", "v3rocket"), ("DMisl", "dmisl"), ("E1_2", "e1_2"), ("a-b", "a-b")],
+)
+def test_actor_name(text: str, name: str) -> None:
+    """A key that names another type must name the actor the YAML defines."""
+    assert c.actor_name(text) == name
+
+
+@pytest.mark.parametrize("text", ["", "  ", "BPLN,BPLN", "B PLN", "BPLN;", "\u00c4X"])
+def test_actor_name_rejects(text: str) -> None:
+    """A value that isn't one plain type name names no actor."""
+    with pytest.raises(c.ConversionError):
+        c.actor_name(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "steps"),
+    [("0", 0), ("1", 256), ("0.25", 64), (".75", 192), ("0.3", 77), ("0.123", 31), (" 1. ", 256)],
+)
+def test_pitch(text: str, steps: int) -> None:
+    """A pitch is a fraction of a right angle, written in WAngle steps and rounded half up."""
+    assert c.pitch(text) == steps
+
+
+@pytest.mark.parametrize("text", ["1.01", "-0.1", "25%", "", ".", "x"])
+def test_pitch_rejects(text: str) -> None:
+    """Only a plain decimal from level to straight up is a pitch."""
+    with pytest.raises(c.ConversionError):
+        c.pitch(text)
+
+
+@pytest.mark.parametrize(("text", "value"), [("0.6", 9), ("1.1", 17), ("2", 30), (".04", 1)])
+def test_acceleration(text: str, value: int) -> None:
+    """An acceleration is an INI speed gained each frame, scaled by the speed factor and rounded half up."""
+    assert c.acceleration(text) == value
+
+
+@pytest.mark.parametrize("text", ["0", "0.02", "-1", "1e3", ""])
+def test_acceleration_rejects(text: str) -> None:
+    """An acceleration has to be a plain decimal that moves a missile at all."""
+    with pytest.raises(c.ConversionError):
+        c.acceleration(text)
 
 
 @pytest.mark.parametrize("text", ["y", "Y", "t", "T", "1", "yes", "True", " y"])
@@ -308,6 +356,9 @@ def test_omni_crush_resistance_keeps_the_vehicle_class(text: str, classes: str) 
         ("occupier_cargo", "no", "Infantry"),
         ("omni_crush_classes", "yes", "vehicle"),
         ("omni_crush_classes", "no", "vehicle, omnicrushable"),
+        ("actor_name", "BPLN", "bpln"),
+        ("pitch", "0.25", "64"),
+        ("acceleration", "0.6", "9"),
     ],
 )
 def test_conversions_table(name: str, text: str, expected: str) -> None:

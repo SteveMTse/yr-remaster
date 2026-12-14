@@ -17,6 +17,7 @@ copy at import time and run time.
 | OpenRA Red Alert 2 mod (OpenRA/ra2) | The base of this repository: `mods/ra2/`, `OpenRA.Mods.RA2/`, the Mod SDK scripts and packaging. Authors are listed in `mods/ra2/CREDITS` | GPL-3.0 (`LICENSE`) | https://github.com/OpenRA/ra2 |
 | OpenRA/ra2 pull request #814 (penev92) | The port of the mod to engine `release-20250330`, merged in M2 (D-015), including `mods/ra2-content/` | GPL-3.0 (same project) | https://github.com/OpenRA/ra2/pull/814 |
 | OpenRA Red Alert mod (`engine/mods/ra`) | The spy plane power's setup in `mods/yr/rules/`: an airstrike power that flies its plane over the target and leaves a camera, and its placeholder charge time | GPL-3.0 (`engine/COPYING`) | https://github.com/OpenRA/OpenRA |
+| OpenRA engine (`OpenRA.Mods.Common`) | `OpenRA.Mods.YR/StrikeTeam.cs` copies the placement arithmetic of `AirstrikePower.SendAirstrike`: where a team of planes enters the map and the offsets of its formation | GPL-3.0 (`engine/COPYING`) | https://github.com/OpenRA/OpenRA |
 | OpenRA engine shaders and SDL2 platform | `platform/apple/metal/Shaders/` ports the engine's GLSL programs (`glsl/`) to MSL; `engine-patches/0001` changes `OpenRA.Platforms.Default` | GPL-3.0 (`engine/COPYING`) | https://github.com/OpenRA/OpenRA |
 
 ## Referenced (read, not copied yet)
