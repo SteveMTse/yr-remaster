@@ -704,7 +704,10 @@ RunNeverBuilding = function(onDone)
 	TestMap.Look(NeverBuildingLane)
 
 	local drone = Actor.Create("dron", true, { Owner = Tester, Location = NeverBuildingLane, Facing = Angle.East })
-	local plant = Actor.Create("napowr", true, { Owner = Enemy, Location = NeverBuildingLane + CVec.New(1, 2) })
+
+	-- The plant's centre is a cell and a half from the drone, well inside the three cells the drone looks for targets
+	-- in, so that only the rules can keep the drone off it.
+	local plant = Actor.Create("napowr", true, { Owner = Enemy, Location = NeverBuildingLane + CVec.New(-1, 1) })
 	local unenterable = CreateHeld("mtnk", Enemy, NeverBuildingLane + TargetOffset)
 
 	Trigger.AfterDelay(HoldDelay, function()
