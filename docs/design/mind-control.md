@@ -272,8 +272,9 @@ rectangle of cells and it acts at once (task 0740).
   that refuses when full gates its armaments on its controlling condition. Its checks take
   their inputs as arguments, as `CheckFrozenActors`'s do, so the tests run them without a
   ruleset.
-- **`CheckFrozenActors`** (ours, M3c): `MindController` joins the traits a held unit's
-  rules must pause.
+- **`CheckFrozenActors`** (ours, M3c): `MindController` and `MindControllable` join the
+  traits a held unit's rules must pause, so a held controller takes no unit and the
+  dominator passes over a held unit.
 - **Rules**: `^MindControllableBuilding`; the Mastermind, the tower, the dominator and its
   power; Yuri Prime's weapon's targets.
 - **Importer rows**: each controller's capacity, discard and armament gate; the
