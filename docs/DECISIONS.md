@@ -1025,3 +1025,20 @@ quality bar forbids.
 Consequences: our third change to upstream's mind control, after D-058's two, and an
 upstream candidate: the field's requirement contradicts the trait's own handling of an
 empty condition.
+
+## D-061 — A lint reads each voxel's normals; upstream's wrong palettes mended (2026-12-14, M4)
+Context: the Mastermind drew black in the test maps' screenshots. A voxel stores each
+normal as an index into one game's table of normals, and an actor's `NormalsPalette`
+names the table its voxels are lit by; the Mastermind's rules, which began as a copy of
+upstream's Rhino tank's, named the other kind than its voxel's. No check could see it.
+Decision: `CheckVoxelNormals`, a lint of ours, reads the kind that each voxel's sections
+record and reports an actor whose palette is of the other kind than all of its image's
+voxels. The five upstream actors it reports get the right palette in our
+`rules/normals.yaml`, which keeps upstream's files as they are.
+Rejected: reporting an image whose voxels mix both kinds, as a warning or an error: one
+palette lights all of an actor's voxels, so no rule can mend such an image, and a report
+that nothing can answer breaks our zero-warnings bar for good; the lint passes it over,
+and the fix, converting one kind's normals to the other's as the voxels load, is a
+follow-up. Checking only our own actors: upstream's draw wrongly in our game too.
+Consequences: the lint needs the content, so CI, which has none, runs it on nothing. An
+upstream candidate, with the five palettes.

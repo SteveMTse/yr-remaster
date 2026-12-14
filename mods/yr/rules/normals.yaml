@@ -1,0 +1,21 @@
+# Upstream's rules light these actors' voxels with a normals palette of the other kind than their normals', which
+# lights them wrongly (D-061). CheckVoxelNormals reads each voxel's kind and reports such an actor.
+beag:
+	RenderVoxels:
+		NormalsPalette: ts-normals
+
+beaghusk:
+	RenderVoxels:
+		NormalsPalette: ts-normals
+
+hornet:
+	RenderVoxels:
+		NormalsPalette: ts-normals
+
+limo:
+	RenderVoxels:
+		NormalsPalette: ts-normals
+
+suvb:
+	RenderVoxels:
+		NormalsPalette: ts-normals
