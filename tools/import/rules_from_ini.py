@@ -40,6 +40,7 @@ _ACTOR_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 _OPTIONAL_ACTOR_ROW_KEYS = frozenset({"lists"})
 _ACTOR_WEAPON_ROW_KEYS = frozenset({"ini", "weapon", "trait", "field", "conversion"})
 _REMOVAL_ROW_KEYS = frozenset({"ini", "traits"})
+_OPTIONAL_REMOVAL_ROW_KEYS = frozenset({"removes_if"})
 _ROW_KEYS = frozenset({"ini", "field", "conversion"})
 _WARHEAD_FIELD_ROW_KEYS = frozenset({"ini", "warhead", "field", "conversion"})
 _POWER_ROW_KEYS = frozenset({"ini", "field", "conversion", "list", "traits"})
@@ -50,6 +51,15 @@ _MISSILE_FLIGHT_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 
 _CONTROLLER_ROW_KEYS = frozenset({"weapon", "trait"})
 _OVERLOAD_ROW_KEYS = frozenset({"section", "counts", "damages", "frames", "trait", "damage_types"})
+
+
+_FLAG_INHERIT_ROW_KEYS = frozenset({"ini", "list", "inherits_if", "default", "key", "template"})
+
+
+_GENERAL_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
+
+
+_GENERAL_WEAPON_ROW_KEYS = frozenset({"prefix", "weapon"})
 
 
 class RulesImportError(ValueError):
@@ -89,14 +99,16 @@ class ActorWeaponRow:
 
 @dataclass(frozen=True)
 class RemovalRow:
-    """One INI flag that takes traits away from the actors that clear it.
+    """One INI flag that takes traits away from the actors whose sections give it one value.
 
-    The original reads these flags as true unless they say otherwise, so only one that reads false removes
-    the `traits` an actor has.
+    That value is `removes_if`. Most such flags read as true unless a section says otherwise, and only a false
+    one removes the `traits` an actor has, so `removes_if` is false unless the row says otherwise; a flag that
+    marks a unit apart, such as immunity to psionics, removes them when true.
     """
 
     ini: str
     traits: tuple[str, ...]
+    removes_if: bool = False
 
 
 @dataclass(frozen=True)
@@ -202,6 +214,48 @@ class OverloadRow:
 
 
 @dataclass(frozen=True)
+class FlagInheritRow:
+    """One flag that gives the actors of one list a template of ours.
+
+    An actor of `list` whose section's `ini` reads as `inherits_if`, where a missing flag reads as `default`,
+    inherits `template` under `key`, beside what it inherits already.
+    """
+
+    ini: str
+    list: str
+    inherits_if: bool
+    default: bool
+    key: str
+    template: str
+
+
+@dataclass(frozen=True)
+class GeneralRow:
+    """One actor field read from a key of `[General]`, which no actor's section holds (D-059).
+
+    Every mapped actor whose resolved rules have exactly `trait` takes the key's value as `field`, as the
+    dominator's power takes how far it reaches.
+    """
+
+    ini: str
+    trait: str
+    field: str
+    conversion: str
+
+
+@dataclass(frozen=True)
+class GeneralWeaponRow:
+    """One weapon of ours with no INI section of its own (D-059).
+
+    `[General]` holds its damage as `<prefix>Damage` and names its INI warhead with `<prefix>Warhead`, and our
+    `weapon` takes the damage and the warhead's Verses as a missile's two weapons do.
+    """
+
+    prefix: str
+    weapon: str
+
+
+@dataclass(frozen=True)
 class Mapping:
     """The whole mapping table: what to import and how each row converts."""
 
@@ -220,6 +274,9 @@ class Mapping:
     missile_flight_rows: tuple[Row, ...] = ()
     controller_rows: tuple[ControllerRow, ...] = ()
     overload_rows: tuple[OverloadRow, ...] = ()
+    flag_inherit_rows: tuple[FlagInheritRow, ...] = ()
+    general_rows: tuple[GeneralRow, ...] = ()
+    general_weapon_rows: tuple[GeneralWeaponRow, ...] = ()
 
 
 @dataclass
@@ -236,6 +293,7 @@ class ImportSummary:
     missiles: int = 0
     controllers: int = 0
     overloads: int = 0
+    inherited: int = 0
     # Actors the original discounts whose rules lack the trait that would take the discount.
     undiscounted: list[str] = field(default_factory=list)
     # Occupiers that weigh more than one soldier, each with its weight.
@@ -303,6 +361,14 @@ def _name_list(entry: dict[str, object], key: str, where: str) -> tuple[str, ...
     return tuple(names)
 
 
+def _boolean(entry: dict[str, object], key: str, where: str) -> bool:
+    """One key of a row that must be a TOML boolean."""
+    value = entry[key]
+    if not isinstance(value, bool):
+        raise RulesImportError(f"{where}: {key} must be true or false")
+    return value
+
+
 def _conversion(entry: dict[str, object], where: str) -> str:
     """The row's conversion, which must be a registered one."""
     conversion = _text(entry, "conversion", where)
@@ -360,8 +426,12 @@ def _actor_weapon_rows(data: dict[str, object]) -> tuple[ActorWeaponRow, ...]:
 def _removal_rows(data: dict[str, object]) -> tuple[RemovalRow, ...]:
     """Read the [[removal]] table out of the mapping table."""
     return tuple(
-        RemovalRow(ini=_text(entry, "ini", where), traits=_name_list(entry, "traits", where))
-        for where, entry in _entries(data, "removal", _REMOVAL_ROW_KEYS)
+        RemovalRow(
+            ini=_text(entry, "ini", where),
+            traits=_name_list(entry, "traits", where),
+            removes_if="removes_if" in entry and _boolean(entry, "removes_if", where),
+        )
+        for where, entry in _entries(data, "removal", _REMOVAL_ROW_KEYS, _OPTIONAL_REMOVAL_ROW_KEYS)
     )
 
 
@@ -457,6 +527,42 @@ def _overload_rows(data: dict[str, object]) -> tuple[OverloadRow, ...]:
     )
 
 
+def _flag_inherit_rows(data: dict[str, object], known_lists: set[str]) -> tuple[FlagInheritRow, ...]:
+    """Read the [[flag_inherit]] table out of the mapping table."""
+    return tuple(
+        FlagInheritRow(
+            ini=_text(entry, "ini", where),
+            list=_known_list(_text(entry, "list", where), known_lists, where),
+            inherits_if=_boolean(entry, "inherits_if", where),
+            default=_boolean(entry, "default", where),
+            key=_text(entry, "key", where),
+            template=_text(entry, "template", where),
+        )
+        for where, entry in _entries(data, "flag_inherit", _FLAG_INHERIT_ROW_KEYS)
+    )
+
+
+def _general_rows(data: dict[str, object]) -> tuple[GeneralRow, ...]:
+    """Read the [[general]] table out of the mapping table."""
+    return tuple(
+        GeneralRow(
+            ini=_text(entry, "ini", where),
+            trait=_text(entry, "trait", where),
+            field=_text(entry, "field", where),
+            conversion=_conversion(entry, where),
+        )
+        for where, entry in _entries(data, "general", _GENERAL_ROW_KEYS)
+    )
+
+
+def _general_weapon_rows(data: dict[str, object]) -> tuple[GeneralWeaponRow, ...]:
+    """Read the [[general_weapon]] table out of the mapping table."""
+    return tuple(
+        GeneralWeaponRow(prefix=_text(entry, "prefix", where), weapon=_text(entry, "weapon", where))
+        for where, entry in _entries(data, "general_weapon", _GENERAL_WEAPON_ROW_KEYS)
+    )
+
+
 def load_mapping(text: str) -> Mapping:
     """Read the TOML mapping table; every problem becomes a RulesImportError."""
     try:
@@ -479,6 +585,9 @@ def load_mapping(text: str) -> Mapping:
         "missile_flight",
         "controller",
         "overload",
+        "flag_inherit",
+        "general",
+        "general_weapon",
     }
     unknown = sorted(set(parsed) - required - optional)
     if unknown:
@@ -503,6 +612,9 @@ def load_mapping(text: str) -> Mapping:
         missile_flight_rows=_rows(parsed, "missile_flight", _MISSILE_FLIGHT_ROW_KEYS, known_lists),
         controller_rows=_controller_rows(parsed),
         overload_rows=_overload_rows(parsed),
+        flag_inherit_rows=_flag_inherit_rows(parsed, known_lists),
+        general_rows=_general_rows(parsed),
+        general_weapon_rows=_general_weapon_rows(parsed),
     )
 
 
@@ -801,14 +913,16 @@ def _import_removals(
     tree: Tree,
     summary: ImportSummary,
 ) -> None:
-    """Remove each trait of a `[[removal]]` row from the mapped actors whose section clears the row's flag.
+    """Remove each trait of a `[[removal]]` row from the mapped actors whose section gives its flag the row's
+    `removes_if`.
 
-    The removal is a `-Trait:` override, written only for a trait the actor's resolved rules have.
+    A section that lacks the flag, or gives it a value that isn't a boolean, leaves the actor as it is. The
+    removal is a `-Trait:` override, written only for a trait the actor's resolved rules have.
     """
     for actor_key, section, node in _mapped_actors(rules, mapping, actors):
         for row in mapping.removal_rows:
             flag = section.get(row.ini)
-            if flag is None or ini_bool(flag.text, default=True):
+            if flag is None or ini_bool(flag.text, default=not row.removes_if) != row.removes_if:
                 continue
             for trait in row.traits:
                 if trait in node.nodes:
@@ -1023,6 +1137,59 @@ def _import_overloads(
                         tree, (actor_key, trait, key), text, _current(actors[actor_key], trait, key), summary
                     )
             summary.overloads += 1
+
+
+def _import_flag_inherits(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Give each actor of a `[[flag_inherit]]` row's list whose flag reads as the row says the row's template.
+
+    A building that its rules leave open to psionics, for instance, inherits our controllable building's
+    template, beside what it inherits already.
+    """
+    folded = _by_folded_name(actors, "actor")
+    for row in mapping.flag_inherit_rows:
+        for _, type_name in _listed_types(rules, (row.list,)):
+            actor_key = folded.get(type_name.casefold())
+            section = rules.section(type_name)
+            if actor_key is None or section is None:
+                continue
+            node = actors[actor_key]
+            flag = section.get(row.ini)
+            reads = row.default if flag is None else ini_bool(flag.text, default=row.default)
+            if reads != row.inherits_if:
+                continue
+            _store(tree, (actor_key, row.key), row.template, _current(node, row.key), summary)
+            summary.inherited += 1
+
+
+def _import_general(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Import each `[[general]]` row's key from `[General]` into the actors that have its trait (D-059)."""
+    general = rules.section("General")
+    for row in mapping.general_rows:
+        if general is None:
+            summary.kept.append(
+                f"[General]: missing, so every {row.trait} keeps its hand-written {row.field}"
+            )
+            continue
+        text = _read(general, row.ini, row.conversion, summary)
+        if text is None:
+            continue
+        for actor_key, _, node in _mapped_actors(rules, mapping, actors):
+            trait_node = node.nodes.get(row.trait)
+            if trait_node is None:
+                continue
+            _store(tree, (actor_key, row.trait, row.field), text, _current(trait_node, row.field), summary)
 
 
 def _import_spawners(
@@ -1505,6 +1672,54 @@ def _import_missile_flight(
         )
 
 
+def _import_general_warhead(
+    rules: IniFile,
+    mapping: Mapping,
+    *,
+    general: IniSection,
+    weapon_key: str,
+    node: Node,
+    tree: Tree,
+    summary: ImportSummary,
+    string_keys: frozenset[str],
+    damage_prefix: str,
+    warhead_name: str | None,
+) -> None:
+    """Import a weapon's damage from `[General]`'s keys under `damage_prefix` into its one damage warhead, and
+    that warhead's Versus from the Verses of the INI warhead `warhead_name`.
+
+    A weapon without exactly one damage warhead keeps its hand-written damage, and one whose INI warhead has
+    no name keeps its hand-written Versus. An override that sets fields of a warhead must repeat its type.
+    """
+    damage_key = _one_damage_warhead(node, mapping, summary)
+    if damage_key is None:
+        return
+    warhead_node = node.nodes[damage_key]
+    for row in mapping.damage_warhead_rows:
+        _import_row(
+            general,
+            replace(row, ini=damage_prefix + row.ini),
+            node=warhead_node,
+            path=(weapon_key, damage_key),
+            tree=tree,
+            summary=summary,
+            string_keys=string_keys,
+        )
+
+    # Without a named warhead, the hand-written Versus stands.
+    if warhead_name is not None:
+        _import_verses(
+            rules,
+            warhead_name,
+            warhead_node=warhead_node,
+            path=(weapon_key, damage_key),
+            tree=tree,
+            summary=summary,
+        )
+
+    _keep_warhead_type(tree, weapon_key, damage_key, warhead_node)
+
+
 def _import_missile_weapons(
     rules: IniFile,
     missile: MissileRow,
@@ -1550,35 +1765,20 @@ def _import_missile_weapons(
                     string_keys=string_keys,
                 )
 
-        damage_key = _one_damage_warhead(missile_weapon, mapping, summary)
-        if damage_key is None:
-            continue
-        warhead_node = missile_weapon.nodes[damage_key]
-        for row in mapping.damage_warhead_rows:
-            _import_row(
-                general,
-                replace(row, ini=prefix + rank + row.ini),
-                node=warhead_node,
-                path=(weapon_key, damage_key),
-                tree=weapon_tree,
-                summary=summary,
-                string_keys=string_keys,
-            )
-
         # Its warhead's key may have another prefix; without one, the hand-written Versus stands.
         warhead = None if combat is None else combat.get(missile.warhead_prefix + rank + "Warhead")
-        if warhead is not None:
-            _import_verses(
-                rules,
-                warhead.text,
-                warhead_node=warhead_node,
-                path=(weapon_key, damage_key),
-                tree=weapon_tree,
-                summary=summary,
-            )
-
-        # An override that sets fields of a warhead must repeat its type.
-        _keep_warhead_type(weapon_tree, weapon_key, damage_key, warhead_node)
+        _import_general_warhead(
+            rules,
+            mapping,
+            general=general,
+            weapon_key=weapon_key,
+            node=missile_weapon,
+            tree=weapon_tree,
+            summary=summary,
+            string_keys=string_keys,
+            damage_prefix=prefix + rank,
+            warhead_name=None if warhead is None else warhead.text,
+        )
 
 
 def _import_missiles(
@@ -1633,6 +1833,45 @@ def _import_missiles(
         )
 
 
+def _import_general_weapons(
+    rules: IniFile,
+    mapping: Mapping,
+    weapons: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+    *,
+    string_keys: frozenset[str],
+) -> None:
+    """Import the damage and Versus of each `[[general_weapon]]` row's weapon from `[General]` (D-059)."""
+    folded_weapons = _by_folded_name(weapons, "weapon")
+    general = rules.section("General")
+    for row in mapping.general_weapon_rows:
+        if general is None:
+            summary.kept.append(
+                f"[General]: missing, so {row.weapon} keeps its hand-written damage and Versus"
+            )
+            continue
+        weapon_key = folded_weapons.get(row.weapon.casefold())
+        if weapon_key is None:
+            summary.unmatched_weapons += 1
+            continue
+        node = weapons[weapon_key]
+        summary.weapons += 1
+        warhead = general.get(row.prefix + "Warhead")
+        _import_general_warhead(
+            rules,
+            mapping,
+            general=general,
+            weapon_key=weapon_key,
+            node=node,
+            tree=tree,
+            summary=summary,
+            string_keys=string_keys,
+            damage_prefix=row.prefix,
+            warhead_name=None if warhead is None else warhead.text,
+        )
+
+
 def _final_value(actors: dict[str, Node], tree: Tree, actor: str, trait: str, field_name: str) -> str | None:
     """The value an import leaves in an actor's trait field: the one it wrote, else the hand-written one."""
     if actor in tree:
@@ -1678,6 +1917,9 @@ def import_rules(
     _import_removals(rules, mapping, actors, actor_tree, summary)
     controllers = _import_controllers(rules, mapping, actors, actor_tree, summary)
     _import_overloads(rules, mapping, actors, actor_tree, summary, controllers=controllers)
+    _import_flag_inherits(rules, mapping, actors, actor_tree, summary)
+    _import_general(rules, mapping, actors, actor_tree, summary)
+    _import_general_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
     _import_spawners(rules, mapping, actors, actor_tree, summary)
     _import_powers(rules, mapping, actors, actor_tree, summary)
     _import_bonus(rules, mapping, actors, actor_tree, summary)
@@ -1804,7 +2046,10 @@ def main(argv: list[str] | None = None) -> int:
         f"and {summary.footprints} buildings' sizes"
     )
     print(f"{summary.spawners} spawners' loads and {summary.missiles} missiles' flights")
-    print(f"{summary.controllers} controllers' holds and {summary.overloads} controllers' overloads")
+    print(
+        f"{summary.controllers} controllers' holds, {summary.overloads} controllers' overloads "
+        f"and {summary.inherited} templates that flags give"
+    )
     print(f"{verb} {args.rules_output} and {args.weapons_output}")
     for entry in summary.kept:
         print(f"kept hand-written: {entry}")

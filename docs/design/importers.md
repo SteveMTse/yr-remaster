@@ -263,6 +263,42 @@ parser, and our tools stay dependency-free.
   towards erasing its target each tick (D-048), so it sets `ErasePerTick` of each
   `Temporal` warhead the weapon carries. Such a weapon has no damage warhead, so the damage
   rows and the verses pass it by, and it isn't reported as lacking one.
+- **How a controller holds units** (`[[controller]]`, D-056): a controller's section names
+  its control weapon with `Primary`, and that weapon's `Damage` is how many units it holds,
+  or any number if the weapon has `InfiniteMindControl`. The row's trait takes the number
+  as `Capacity`, zero for any number, and lets its oldest unit go (`DiscardOldest`) only
+  for a capacity of one. A controller that refuses a new unit when full has each armament
+  its `MindController` names gated on its controlling condition numbering fewer than its
+  capacity, inside any condition the armament already requires; one that names no
+  controlling condition can't be gated, and the import reports it. A missing or unreadable
+  `Damage` keeps the hand-written capacity, reported.
+- **The Mastermind's overload** (`[[overload]]`, D-057): `[CombatDamage]`'s
+  `OverloadCount`, `OverloadDamage` and `OverloadFrames` give levels by position. Every
+  controller that holds any number of units takes one `ChangesHealth` for each level that
+  does harm, named after the row's trait and the level's number: the level's damage as a
+  negative `Step`, its interval as `Delay`, a share above full health as `StartIfBelow`,
+  the row's damage type, and a condition that its controlling condition numbers more than
+  the count before the level and no more than the level's own, with no upper bound for the
+  last level. Lists of different lengths, a count not above the one before it, a negative
+  damage or an interval below one stop the import; a missing list or section is reported,
+  and no controller takes an overload.
+- **Immunity to psionics** (`[[removal]]` with `removes_if = true`): a unit whose section
+  sets `ImmuneToPsionics` loses `MindControllable`, its control target type and its control
+  overlay, so no controller can aim at it and the dominator passes over it. It keeps the
+  arc, with which a controller draws its own arcs. A missing or unreadable flag reads as
+  false, as the original reads it.
+- **Buildings open to control** (`[[flag_inherit]]`): the original makes a building immune
+  to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
+  section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under
+  `Inherits@MC`, which lets Yuri Prime's weapon take it. A missing or unreadable flag reads
+  as true.
+- **The psychic dominator** (`[[general]]`, `[[general_weapon]]`, D-059): its keys live in
+  `[General]`, which no actor's section names. `DominatorCaptureRange` and
+  `DominatorFireAtPercentage` go to the `CaptureRange` and `FirePercentage` of every
+  actor's `PsychicDominatorPower`. Its blast has no section of its own, so our
+  `DominatorBlast` takes its damage from `DominatorDamage` and its `Versus` from the
+  warhead `DominatorWarhead` names, as a missile's weapons do. Its charge time comes from
+  its power's section, as any support power's does.
 
 Prerequisites, tech levels and owners are relations between names, not numbers.
 They need the faction and prerequisite naming that M4 designs, so they come

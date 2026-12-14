@@ -46,6 +46,12 @@
 	MindControllable:
 		PauseOnCondition: chronodisable
 
+^MindControllableBuilding:
+	Targetable@MC:
+		RequiresCondition: !controlled && !chronodisable
+	MindControllable:
+		PauseOnCondition: chronodisable
+
 ^Parachutable:
 	Targetable:
 		RequiresCondition: !parachute && !chronodisable

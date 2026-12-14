@@ -198,6 +198,7 @@ def test_the_committed_mapping_loads() -> None:
         "GrantExternalConditionPower",
         "WeatherControlSupportPower",
         "AirstrikePower",
+        "PsychicDominatorPower",
     )
     assert MAPPING.power_rows == (
         r.PowerRow("RechargeTime", "ChargeInterval", "minutes", "BuildingTypes", powers),
@@ -504,7 +505,7 @@ def test_main_writes_both_files(tmp_path: pathlib.Path, capsys: pytest.CaptureFi
     out = capsys.readouterr().out.splitlines()
     assert out[0] == "3 actors and 3 weapons: 28 values, 20 differ from the hand-written rules"
     assert out[2] == "0 spawners' loads and 0 missiles' flights"
-    assert out[3] == "0 controllers' holds and 0 controllers' overloads"
+    assert out[3] == "0 controllers' holds, 0 controllers' overloads and 0 templates that flags give"
     assert out[4] == f"wrote {rules_out} and {weapons_out}"
     assert "kept hand-written: [TPET] Speed=x: not an integer: 'x'" in out
     assert out[-3:] == [
@@ -1661,7 +1662,7 @@ def test_a_missile_whose_type_is_missing_is_reported() -> None:
     """The table's second missile has no type in [General], so the import says so and loads no flight."""
     _, _, summary = _import_missile_rules()
     assert "[General] DMislType: missing" in summary.kept
-    assert summary.unmatched_weapons == 2, "the second missile has neither of its weapons in this index"
+    assert summary.unmatched_weapons == 3, "the second missile's two weapons and the dominator's blast"
 
 
 def test_a_missile_actor_without_the_flight_trait_still_counts_as_one_missile() -> None:

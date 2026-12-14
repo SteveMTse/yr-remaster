@@ -160,3 +160,15 @@ sqd:
 	FireWarheadsOnDeath:
 		Weapon: UnitExplodeSmall
 		EmptyWeapon: UnitExplodeSmall
+
+# A building its rules leave open to psionics: the rules import makes it inherit this. Yuri Prime's control weapon,
+# and no other, may take it while no one holds it, and it changes hands as a captured building does.
+^MindControllableBuilding:
+	MindControllable:
+		Condition: controlled
+	WithMindControlArc:
+		UsePlayerColor: true
+		Offset: 0,0,960
+	Targetable@MC:
+		TargetTypes: MindControlBuilding
+		RequiresCondition: !controlled
