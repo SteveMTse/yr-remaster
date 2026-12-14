@@ -151,7 +151,7 @@ namespace OpenRA.Mods.RA2.Traits
 			var host = dockHost;
 
 			self.CancelActivity();
-			self.QueueActivity(new ChronoResourceTeleport(cell, info));
+			self.QueueActivity(new ChronoResourceTeleport(self, cell, info));
 
 			// The cancel dropped the harvester's own activities: dock here, then go back to harvesting.
 			self.QueueActivity(new MoveToDock(self, hostActor, host));
