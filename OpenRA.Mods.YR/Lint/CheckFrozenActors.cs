@@ -20,7 +20,6 @@ using OpenRA.Mods.RA2.Traits;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Mods.YR.Warheads;
 using OpenRA.Primitives;
-using OpenRA.Support;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Lint
@@ -145,27 +144,15 @@ namespace OpenRA.Mods.YR.Lint
 			PausableConditionalTraitInfo info, string frozen)
 		{
 			if (!ConditionImplication.HoldsWhile(info.PauseOnCondition, frozen))
-				emitError($"{actor.Name}: {TraitKey(info)} must pause while {frozen}, "
-					+ $"but its PauseOnCondition is {ExpressionText(info.PauseOnCondition)}.");
+				emitError($"{actor.Name}: {LintText.TraitKey(info)} must pause while {frozen}, "
+					+ $"but its PauseOnCondition is {LintText.ExpressionText(info.PauseOnCondition)}.");
 		}
 
 		static void CheckDisabled(Action<string> emitError, ActorInfo actor, ConditionalTraitInfo info, string frozen)
 		{
 			if (!ConditionImplication.FailsWhile(info.RequiresCondition, frozen))
-				emitError($"{actor.Name}: {TraitKey(info)} must be disabled while {frozen}, "
-					+ $"but its RequiresCondition is {ExpressionText(info.RequiresCondition)}.");
-		}
-
-		// As the rules write it: the info's type name without "Info", then any instance name after an @.
-		static string TraitKey(TraitInfo info)
-		{
-			var key = info.GetType().Name[..^"Info".Length];
-			return string.IsNullOrEmpty(info.InstanceName) ? key : $"{key}@{info.InstanceName}";
-		}
-
-		static string ExpressionText(BooleanExpression expression)
-		{
-			return expression == null ? "empty" : $"'{expression.Expression}'";
+				emitError($"{actor.Name}: {LintText.TraitKey(info)} must be disabled while {frozen}, "
+					+ $"but its RequiresCondition is {LintText.ExpressionText(info.RequiresCondition)}.");
 		}
 	}
 }
