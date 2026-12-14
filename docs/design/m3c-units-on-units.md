@@ -238,7 +238,7 @@ The drone:
 7. A vehicle in a transport takes no damage until it is unloaded.
 8. A second drone doesn't pick an infested vehicle.
 9. A vehicle that moves during the leap still takes the drone in.
-10. A vehicle that dies during the leap leaves the drone on the ground, free.
+10. A vehicle that dies as the drone lands on it leaves the drone on the ground, free.
 11. A vehicle whose transport is destroyed takes its drone with it.
 12. A vehicle killed on a cell a husk then holds lets its drone out next to it.
 13. It never attacks a building, nor a unit marked unenterable.

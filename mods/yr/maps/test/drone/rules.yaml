@@ -1,0 +1,48 @@
+# Conquest, which test-map.yaml removes, comes back: it is what kills the units of a side that is defeated, as
+# owner-defeated's is, those inside vehicles too. Each side owns a power plant the map places, so that none is
+# defeated for owning nothing.
+Player:
+	ConquestVictoryConditions:
+
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, drone.lua
+	MissionData:
+		Briefing: Regression test for the terror drone. Runs by itself and writes its results to lua.log.
+
+# Most vehicles a drone rides in here are heavy tanks, which twenty of its hits in this map's weapons kill. An elite
+# one heals itself every second, even right after a hit, so that elite-heal-keeps sees it heal while a drone rides in
+# it: upstream's rules heal a veteran that isn't elite, and only once nothing has hit it for a while.
+htnk:
+	Health:
+		HP: 2000
+	Armor:
+		Type: Heavy
+	ChangesHealth@ELITE:
+		Step: 20
+		Delay: 25
+		StartIfBelow: 100
+		DamageCooldown: 0
+		RequiresCondition: rank-elite
+
+# The drone leaps slowly here, so that a tank sent off as a leap starts has left its cell when the drone lands, and the
+# script has time to act during a leap.
+dron:
+	AttackLeap:
+		Speed: 32
+
+# The vehicle that keeps drones out, marked as the rules import marks one.
+mtnk:
+	-Infestable:
+	-Targetable@infestable:
+
+# A vehicle whose death leaves a unit on its cell, as a husk would: one that keeps drones out and has no enemies, so
+# that a drone let out beside it neither leaps at it nor is shot by it.
+ttnk:
+	Health:
+		HP: 2000
+	Armor:
+		Type: Heavy
+	SpawnActorOnDeath@husk:
+		Actor: mtnk
+		OwnerType: InternalName

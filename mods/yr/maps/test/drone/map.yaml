@@ -1,0 +1,61 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Terror drone
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Enemies: Enemy
+	PlayerReference@Doomed:
+		Name: Doomed
+		Faction: russia
+		Color: 9A9A9A
+		Enemies: Enemy
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: russia
+		Color: FE1100
+		Enemies: Tester, Doomed
+
+Actors:
+	TesterPlant: gapowr
+		Owner: Tester
+		Location: 62,52
+	EnemyPlant: napowr
+		Owner: Enemy
+		Location: 70,52
+	DoomedPlant: napowr
+		Owner: Doomed
+		Location: 78,52
+
+Rules: yr|rules/test-map.yaml, rules.yaml
+
+Weapons: weapons.yaml
