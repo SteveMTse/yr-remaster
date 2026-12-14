@@ -968,8 +968,10 @@ hands, as one riding in a transport that another side takes does, would keep uni
 old side that answer to a master of its new one. Nothing we have read says what the
 original does.
 Decision: `MindController` implements `INotifyOwnerChanged` and frees every unit it holds
-when its owner changes, as its death does. It is our one change to upstream's mind
-control, and an upstream candidate.
+when its owner changes, as its death does. Its freeing also passes over a unit whose
+master it no longer is: a unit that left it earlier in the tick stays on its list until
+the frame's end, and freeing it again would send it from whoever has it now back to its
+creator. These are our two changes to upstream's mind control, and upstream candidates.
 Rejected: a trait of ours that walks the controller's units on its change of owner, which
 would repeat `MindController`'s own freeing; keeping the units with the controller's new
 side, which would let a side take a third side's units by taking the transport their

@@ -136,9 +136,11 @@ frees every unit it holds, each back to its creator. Upstream's `MindController`
 handler for its own change of owner, so a controller that changed hands would keep units
 that belong to its old side while their master fights for the new one. The handler, a few
 lines that free the units as the controller's death does, goes into upstream's
-`MindController`, our one change to upstream's control and an upstream candidate. It
-matches M3c's rule that a unit that changes hands goes free of the beams that held it
-(D-052).
+`MindController`, with a check that its freeing passes over a unit that left it earlier in
+the tick: such a unit stays on its list until the frame's end, and freeing it again would
+send it from whoever has it now back to its creator. They are our two changes to upstream's
+control, and upstream candidates. It matches M3c's rule that a unit that changes hands goes
+free of the beams that held it (D-052).
 
 ### The psychic dominator (D-059)
 
@@ -257,7 +259,8 @@ rectangle of cells and it acts at once (task 0740).
 ## Interfaces
 
 - **`MindController`** (upstream's, changed): implements `INotifyOwnerChanged`, freeing
-  every unit it holds when its own owner changes (D-058).
+  every unit it holds when its own owner changes, and frees only units whose master it
+  still is (D-058).
 - **`PsychicDominatorPowerInfo` / `PsychicDominatorPower`** (ours, a `SupportPower`):
   `Weapon`, the blast; `CaptureRange`, a `WDist`; `FirePercentage`, the share of the first
   effect's length after which it fires; `EffectImage`, `FirstEffectSequence`,
