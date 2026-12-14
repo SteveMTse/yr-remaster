@@ -283,7 +283,7 @@ conversion = "cells"
 ini = "DominatorFireAtPercentage"
 trait = "PsychicDominatorPower"
 field = "FirePercentage"
-conversion = "percent"
+conversion = "whole_percent"
 
 # The dominator's blast has no INI section of its own: [General] gives its damage and names its
 # warhead (D-059).

@@ -319,6 +319,7 @@ then.
 | `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream uses for 30 of 31 ground units and most aircraft. The original's movement formula couldn't be confirmed from a primary source; check it in M5's fidelity pass |
 | projectile `Speed` (`AttackLeap.Speed`) | `WDist` per tick | × 4; a negative one is refused | a projectile's speed is in leptons per frame (ModEnc), a lepton is 4 `WDist` as above, and a frame is a tick |
 | percentages (`Verses`) | integer percent | `N%` → N; a plain decimal is a fraction, × 100 and rounded half up to a whole percent | `FIXED.CPP` `Set_ASCII` |
+| whole percentage (`DominatorFireAtPercentage`) | integer percent | `N` or `N%` → N, from 0 to 100; a fraction is refused | the key is written as a whole number, which reading it as a fraction would make a hundred times too large |
 | `Strength`, `Cost`, `Damage`, `Power` | same | × 1 | same units; negative damage heals in both |
 | time in minutes (`RechargeTime`) | ticks | × 1500, rounded half up | **calibrated, not derived**: the factor upstream uses for every power whose RA2 time it kept, one minute at the default 40 ms tick |
 | fraction (`UnitsCostBonus`) | integer percent | as percentages above | a plain decimal is a fraction |

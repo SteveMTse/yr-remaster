@@ -35,7 +35,7 @@ GENERAL = (
     '[[general]]\nini = "DominatorCaptureRange"\ntrait = "PsychicDominatorPower"\nfield = "CaptureRange"\n'
     'conversion = "cells"\n\n'
     '[[general]]\nini = "DominatorFireAtPercentage"\ntrait = "PsychicDominatorPower"\n'
-    'field = "FirePercentage"\nconversion = "percent"\n'
+    'field = "FirePercentage"\nconversion = "whole_percent"\n'
 )
 BLAST = '[[general_weapon]]\nprefix = "Dominator"\nweapon = "DominatorBlast"\n'
 DAMAGE = '[[damage_warhead]]\nini = "Damage"\nfield = "Damage"\nconversion = "integer"\n'
@@ -114,7 +114,7 @@ RechargeTime=7.5
 
 [General]
 DominatorCaptureRange=4.5
-DominatorFireAtPercentage=0.25
+DominatorFireAtPercentage=25
 DominatorDamage=320
 DominatorWarhead=TDOMWH
 
@@ -262,10 +262,13 @@ def test_the_dominator_power_takes_its_reach_and_timing_from_general() -> None:
     assert (summary.values, summary.changed, summary.kept) == (2, 2, [])
 
 
-def test_a_percentage_written_as_one_is_taken_as_it_stands() -> None:
-    rules = DOMINATOR.replace("DominatorFireAtPercentage=0.25", "DominatorFireAtPercentage=40%")
-    actor_tree, _, _ = _import_with(LISTS + GENERAL, rules, _dominator_index())
-    assert actor_tree["tdominator"]["PsychicDominatorPower"]["FirePercentage"] == "40"
+@pytest.mark.parametrize("fire_at", ["0.4", "150"])
+def test_a_fire_percentage_that_is_no_whole_percentage_is_kept_and_reported(fire_at: str) -> None:
+    rules = DOMINATOR.replace("DominatorFireAtPercentage=25", f"DominatorFireAtPercentage={fire_at}")
+    actor_tree, _, summary = _import_with(LISTS + GENERAL, rules, _dominator_index())
+    assert actor_tree == {"tdominator": {"PsychicDominatorPower": {"CaptureRange": "4c512"}}}
+    assert len(summary.kept) == 1
+    assert summary.kept[0].startswith(f"[General] DominatorFireAtPercentage={fire_at}: ")
 
 
 def test_a_missing_general_key_leaves_its_field_hand_written() -> None:
