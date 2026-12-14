@@ -79,11 +79,6 @@ AboardWatch = DateTime.Seconds(5)
 -- missile whose flight or warheads outlived it would have hit the target by then.
 UnharmedWatch = DateTime.Seconds(10)
 
--- How long holds-still watches its ship stand still once both missiles are on the deck: well short of their rest
--- and tilt in the map's rules, and long enough for a ship free to move to have set off. Counted in ticks, since the
--- watch looks every tick.
-HoldWatch = 20
-
 -- Far longer than the rest of the missiles' time on the deck, so a ship that hasn't moved by then never will.
 MoveTimeout = DateTime.Seconds(10)
 
@@ -203,9 +198,10 @@ RunReloads = function(ship, hits, onDone)
 end
 
 -- Ordered to attack, then stopped as soon as its two missiles are seen on the deck and sent on the way it faces:
--- while they rest and tilt there the ship can neither move nor turn, so for HoldWatch ticks it must stay as it was,
--- and once they have flown it moves as ordered. It runs before shot-down, whose flak track would otherwise fire at
--- this lane's missiles.
+-- while they rest and tilt there the ship can neither move nor turn, and once both have flown it moves as ordered.
+-- The world ticks every activity before it looks, so a ship freed in the tick its last missile leaves would stir in
+-- that same tick; it looks every tick, and the ship must first stir in a later one. It runs before shot-down, whose
+-- flak track would otherwise fire at this lane's missiles.
 RunHoldsStill = function(onDone)
 	local ship = CreateDreadnought(HoldsStillDredCell, Angle.West)
 	local target = CreateTank(HoldsStillTargetCell)
@@ -213,23 +209,53 @@ RunHoldsStill = function(onDone)
 	Trigger.AfterDelay(SettleDelay, function()
 		ship.Attack(target, true, true)
 
-		WhenLaunched("holds-still", ship, 2, function()
+		WhenLaunched("holds-still", ship, 2, function(missiles)
 			local stood = ship.CenterPosition
 			local faced = ship.Facing
-			local function Stirred() return ship.CenterPosition ~= stood or ship.Facing ~= faced end
+			local decks = { }
+			local left = { }
+			for i, missile in ipairs(missiles) do
+				decks[i] = missile.CenterPosition
+			end
+
+			-- The tick the last missile left the deck, or nil while one still stands there.
+			local function LastLeft()
+				local last = 0
+				for i = 1, #missiles do
+					if left[i] == nil then
+						return nil
+					end
+
+					last = math.max(last, left[i])
+				end
+
+				return last
+			end
 
 			ship.Stop()
 			ship.Move(HoldsStillGoalCell)
 
-			TestMap.Poll(1, HoldWatch, Stirred, function()
-				TestMap.Report("holds-still", false, "the ship moved while its missiles stood on the deck")
+			TestMap.Poll(1, MoveTimeout, function()
+				-- A missile that has left is not read again: it dies when it lands.
+				for i, missile in ipairs(missiles) do
+					if left[i] == nil and missile.CenterPosition ~= decks[i] then
+						left[i] = DateTime.GameTime
+					end
+				end
+
+				return ship.CenterPosition ~= stood or ship.Facing ~= faced
 			end, function()
-				TestMap.WaitFor("holds-still", function() return ship.CenterPosition ~= stood end, MoveTimeout,
-					function()
-						TestMap.Report("holds-still", true,
-							"the ship held still until its missiles had left the deck, then moved")
-						onDone()
-					end, "the ship never moved once its missiles had left")
+				local last = LastLeft()
+				if last == nil then
+					TestMap.Report("holds-still", false, "the ship moved while a missile stood on the deck")
+				elseif last == DateTime.GameTime then
+					TestMap.Report("holds-still", false, "the ship moved in the tick its last missile left")
+				else
+					TestMap.Report("holds-still", true, "the ship held still until its missiles had left the deck, then moved")
+					onDone()
+				end
+			end, function()
+				TestMap.Report("holds-still", false, "the ship never moved once its missiles had left")
 			end)
 		end)
 	end)
