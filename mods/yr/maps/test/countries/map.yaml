@@ -1,0 +1,71 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Countries
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+	PlayerReference@Germany:
+		Name: Germany
+		Faction: germany
+		Color: 8A8A8A
+	PlayerReference@England:
+		Name: England
+		Faction: england
+		Color: 3CB44B
+	PlayerReference@France:
+		Name: France
+		Faction: france
+		Color: 46F0F0
+	PlayerReference@Korea:
+		Name: Korea
+		Faction: korea
+		Color: F032E6
+	PlayerReference@Cuba:
+		Name: Cuba
+		Faction: cuba
+		Color: FFE119
+	PlayerReference@Libya:
+		Name: Libya
+		Faction: libya
+		Color: F58231
+	PlayerReference@Iraq:
+		Name: Iraq
+		Faction: iraq
+		Color: 911EB4
+	PlayerReference@Russia:
+		Name: Russia
+		Faction: russia
+		Color: FE1100
+
+Actors:
+
+Rules: yr|rules/test-map.yaml, rules.yaml

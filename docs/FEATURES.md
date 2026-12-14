@@ -617,15 +617,15 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 
 | ID | Owner sides | Upstream | Mechanics needed | Milestone | Status |
 | --- | --- | --- | --- | --- | --- |
-| `Americans` | GDI | — | faction exists upstream | M3 | upstream |
-| `Alliance` | GDI | — | faction exists upstream | M3 | upstream |
-| `French` | GDI | — | faction exists upstream | M3 | upstream |
-| `Germans` | GDI | — | faction exists upstream | M3 | upstream |
-| `British` | GDI | — | faction exists upstream | M3 | upstream |
-| `Africans` | Nod | — | faction exists upstream | M3 | upstream |
-| `Arabs` | Nod | — | faction exists upstream | M3 | upstream |
-| `Confederation` | Nod | — | faction exists upstream | M3 | upstream |
-| `Russians` | Nod | — | faction exists upstream | M3 | upstream |
+| `Americans` | GDI | — | faction exists upstream | M3 | upstream; test map `countries` |
+| `Alliance` | GDI | — | faction exists upstream | M3 | upstream; test map `countries` |
+| `French` | GDI | — | faction exists upstream | M3 | upstream; test map `countries` |
+| `Germans` | GDI | — | faction exists upstream | M3 | upstream; test map `countries` |
+| `British` | GDI | — | faction exists upstream | M3 | upstream; test map `countries` |
+| `Africans` | Nod | — | faction exists upstream | M3 | upstream; test map `countries` |
+| `Arabs` | Nod | — | faction exists upstream | M3 | upstream; test map `countries` |
+| `Confederation` | Nod | — | faction exists upstream | M3 | upstream; test map `countries` |
+| `Russians` | Nod | — | faction exists upstream | M3 | upstream; test map `countries` |
 | `YuriCountry` | ThirdSide | — | Yuri faction | M4 | missing |
 | `GDI` | GDI | — | side placeholder, not a playable country | — | skip |
 | `Nod` | GDI | — | side placeholder, not a playable country | — | skip |
