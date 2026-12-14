@@ -23,10 +23,28 @@
 		Multiplier: 100
 		Prerequisites: industrialplant
 
+# A unit a chrono legionnaire's beam can hold and erase (D-048, D-049). While a beam holds it, it is frozen: drawn
+# see-through, unharmed by anything, and a target for nothing but the temporal weapon, whose target type it keeps.
+^Erasable:
+	Erasable:
+		FrozenCondition: chronodisable
+		EraseDamageTypes: ErasedDeath
+	Targetable@erasable:
+		TargetTypes: Erasable
+	DamageMultiplier@frozen:
+		Modifier: 0
+		RequiresCondition: chronodisable
+	WithTranslucency@frozen:
+		RequiresCondition: chronodisable
+
+^Infantry:
+	Inherits@erasable: ^Erasable
+
 # Our rules load after upstream's, so these merge into its templates. Civilian cars inherit ^Vehicle too, harmlessly:
 # nobody builds them.
 ^Vehicle:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
+	Inherits@erasable: ^Erasable
 	# Every vehicle is in the crush class omnicrushable, which only the battle fortress's locomotor crushes; the
 	# rules import leaves a vehicle the original makes resistant only in the class vehicle, which nothing crushes.
 	# Unlike a soldier, a vehicle never tries to get out of the way.
@@ -36,6 +54,7 @@
 
 ^Ship:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
+	Inherits@erasable: ^Erasable
 
 # The original counts these among its vehicles too, so its plant discounts them, though upstream builds the Kirov and
 # the Night Hawk as aircraft and the dolphin and the giant squid as sea creatures of their own. The rules import
@@ -55,6 +74,7 @@ sqd:
 # A force shield leaves the buildings under it unharmed for a while and tints them blue. Only buildings can take it,
 # so it passes over units.
 ^Building:
+	Inherits@erasable: ^Erasable
 	ExternalCondition@forceshield:
 		Condition: forceshield
 	DamageMultiplier@forceshield:

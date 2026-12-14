@@ -1,0 +1,19 @@
+# The rules import fills in the original's numbers for these weapons, whose names it matches, and makes their damage
+# the erase rate (D-048). Upstream's beams hurt and slowed their target; these only hold it, and a frozen target keeps
+# only the temporal target type, so every warhead here names it.
+NeutronRifle:
+	ValidTargets: Erasable
+	-Warhead@Damage:
+	-Warhead@Disable:
+	Warhead@Erase: Temporal
+		ErasePerTick: 1
+		ValidTargets: Erasable
+	Warhead@Stars: CreateEffect
+		ValidTargets: Erasable
+
+NeutronRifleE:
+	Inherits: NeutronRifle
+
+# An IFV carrying a legionnaire fires this, and it erases as the legionnaire's beam does.
+CRNeutronRifle:
+	-Warhead@Disable:

@@ -136,6 +136,7 @@ Rules:
 	yr|rules/aircraft.yaml
 	yr|rules/cargo.yaml
 	yr|rules/open-topped.yaml
+	yr|rules/frozen.yaml
 	# make import writes the game's own values here (git-ignored); loaded last to override.
 	yr|rules/imported/values.yaml
 
@@ -246,6 +247,7 @@ Weapons:
 	yr|weapons/mgs.yaml
 	yr|weapons/cannons.yaml
 	yr|weapons/missiles.yaml
+	yr|weapons/zaps.yaml
 	yr|weapons/imported/values.yaml
 
 Voices:

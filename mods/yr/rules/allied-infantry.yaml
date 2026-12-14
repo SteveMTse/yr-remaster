@@ -44,3 +44,12 @@ e1:
 		Name: garrison
 		Weapon: UCElitePara
 		RequiresCondition: rank-elite
+
+# An elite legionnaire fires the original's elite beam.
+cleg:
+	Armament@Temporal:
+		RequiresCondition: !rank-elite
+	Armament@elite:
+		Weapon: NeutronRifleE
+		LocalOffset: 320,128,1024
+		RequiresCondition: rank-elite
