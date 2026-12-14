@@ -1,0 +1,114 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/chrono-test.lua, yr|scripts/mind-control-test.lua, mind-control.lua
+	MissionData:
+		Briefing: Regression test for mind control. Runs by itself and writes its results to lua.log.
+
+# Every unit here holds its fire, whoever owns it: a change of owner resets a unit's stance to its new owner's, which
+# would set a lane's units on each other once one changes hands. A case's units fire only when it orders them to.
+^HoldsFire:
+	AutoTarget:
+		InitialStance: HoldFire
+		InitialStanceAI: HoldFire
+
+# Controllers whose numbers this map fixes, built on the Mastermind's template, to which the rules import writes
+# nothing. This one holds one unit and lets it go to take another; a strength of 100 is erased in the chrono map's
+# EraseTicks.
+mind.swaps:
+	Inherits: ^Mastermind
+	Inherits@HOLD: ^HoldsFire
+	Health:
+		HP: 100
+	MindController:
+		Capacity: 1
+		DiscardOldest: true
+
+# Holds two units, and its weapon fires only while it holds fewer.
+mind.pair:
+	Inherits: ^Mastermind
+	Inherits@HOLD: ^HoldsFire
+	MindController:
+		Capacity: 2
+		DiscardOldest: false
+		ControllingCondition: controlling
+	Armament@primary:
+		RequiresCondition: controlling < 2
+
+# Holds any number of units, and is hurt by holding them at this map's two levels: one or two cost it 10 a second,
+# and three or more 50 every ten ticks.
+mind.overloaded:
+	Inherits: ^Mastermind
+	Inherits@HOLD: ^HoldsFire
+	Health:
+		HP: 1000
+	MindController:
+		Capacity: 0
+		DiscardOldest: false
+		ControllingCondition: controlling
+	ChangesHealth@LEVEL1:
+		Step: -10
+		Delay: 25
+		StartIfBelow: 101
+		DamageTypes: OverloadDeath
+		RequiresCondition: controlling > 0 && controlling <= 2
+	ChangesHealth@LEVEL2:
+		Step: -50
+		Delay: 10
+		StartIfBelow: 101
+		DamageTypes: OverloadDeath
+		RequiresCondition: controlling > 2
+
+# The towers hold two units each and fire only while they hold fewer, and the map's one power plant covers them both.
+yapsyt:
+	Inherits@HOLD: ^HoldsFire
+	Power:
+		Amount: -50
+	MindController:
+		Capacity: 2
+		DiscardOldest: false
+		ControllingCondition: controlling
+	Armament@primary:
+		RequiresCondition: controlling < 2
+
+gapowr:
+	Power:
+		Amount: 200
+
+# Open to Yuri Prime's weapon, whatever the rules import leaves open.
+napowr:
+	Inherits@MC: ^MindControllableBuilding
+
+# A GI's strength is erased in EraseTicks.
+e1:
+	Inherits@HOLD: ^HoldsFire
+	Health:
+		HP: 100
+
+# Room for every passenger a case loads.
+htk:
+	Inherits@HOLD: ^HoldsFire
+	Cargo:
+		MaxWeight: 5
+
+# A drone riding in a heavy tank, at the chrono map's ten a hit, has a hundred hits to go.
+htnk:
+	Inherits@HOLD: ^HoldsFire
+	Health:
+		HP: 1000
+	Armor:
+		Type: Heavy
+
+tany:
+	Inherits@HOLD: ^HoldsFire
+
+yuri:
+	Inherits@HOLD: ^HoldsFire
+
+yuripr:
+	Inherits@HOLD: ^HoldsFire
+
+cleg:
+	Inherits@HOLD: ^HoldsFire
+
+dron:
+	Inherits@HOLD: ^HoldsFire
