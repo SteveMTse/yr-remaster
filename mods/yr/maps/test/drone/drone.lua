@@ -410,17 +410,19 @@ RunAboardNoDamage = function(onDone)
 	local transport = Actor.Create("sapc", true, { Owner = Enemy, Location = AboardNoDamageLane + TransportOffset })
 	local hits = RecordHits(tank, drone)
 
-	-- What is wrong with the first hit after unloading, if anything. A countdown that ran on aboard would give the same
-	-- timing if the tank was aboard a whole number of gaps, which would show nothing. The helpers notice the tank leave
-	-- or rejoin the world in the tick it does or the one after, hence the slack.
+	-- What is wrong with the first hit after unloading, if anything. The helpers notice the tank leave or rejoin the
+	-- world in the tick it does or the one after, hence the slack. A countdown that ran on aboard would be off by the
+	-- time aboard beyond a whole number of gaps, so a time aboard within a tick more than the slack of such a number
+	-- would show nothing.
+	local slack = 2
 	local mistimed = function(lastHit, boardedAt, unloadedAt, nextHit)
 		local aboard = (unloadedAt - boardedAt) % HitGap
-		if aboard <= 1 or aboard == HitGap - 1 then
-			return "the tank was aboard a whole number of hit gaps, so the case shows nothing"
+		if aboard <= slack + 1 or aboard >= HitGap - slack - 1 then
+			return "the tank was aboard too near a whole number of hit gaps, so the case shows nothing"
 		end
 
 		local expected = HitGap - (boardedAt - lastHit)
-		if math.abs(nextHit - unloadedAt - expected) > 2 then
+		if math.abs(nextHit - unloadedAt - expected) > slack then
 			return "the first hit after unloading came " .. nextHit - unloadedAt .. " ticks after it, not " .. expected
 		end
 	end
