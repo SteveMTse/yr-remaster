@@ -20,8 +20,9 @@ namespace OpenRA.Mods.YR
 	/// rate, and the target is erased once the sum reaches <see cref="Required"/>. Once no beam holds the target, the
 	/// sum goes back to zero, so a target that is let go comes back unharmed.
 	/// </summary>
-	/// <typeparam name="TFirer">What tells one beam from another: the actor that fires it.</typeparam>
-	public sealed class ErasureProgress<TFirer> where TFirer : class
+	/// <typeparam name="TFirer">What tells one beam from another: the actor that fires it, or a value that stands for it
+	/// as long as it may hold the target.</typeparam>
+	public sealed class ErasureProgress<TFirer>
 	{
 		// In the order they first held the target, so that every machine credits the same firer.
 		readonly List<Beam> beams = new();
@@ -45,8 +46,8 @@ namespace OpenRA.Mods.YR
 		/// <summary>Whether any beam holds the target.</summary>
 		public bool IsHeld => beams.Count > 0;
 
-		/// <summary>The firer of the beam that has held the target longest, or null while no beam holds it.</summary>
-		public TFirer LongestHolder => beams.Count > 0 ? beams[0].Firer : null;
+		/// <summary>The firer of the beam that has held the target longest, or the default while no beam holds it.</summary>
+		public TFirer LongestHolder => beams.Count > 0 ? beams[0].Firer : default;
 
 		/// <summary>
 		/// Holds the target with <paramref name="firer"/>'s beam, which adds <paramref name="erasePerTick"/> on each tick

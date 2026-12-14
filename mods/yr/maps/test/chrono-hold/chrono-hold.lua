@@ -1,6 +1,6 @@
 --[[
    Regression test for the chrono legionnaire's hold, going on from the chrono map, which has no room left: a charge on
-   a held building.
+   a held building, and a beam whose firer changes hands.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py chrono-hold
@@ -10,7 +10,9 @@
      held-not-charged     Tanya, ordered to charge a held power plant, plants nothing, and once it is let go she
                           blows it up;
      held-charge-waits    a charge planted on a power plant before a beam holds it goes off only once the beam has
-                          let go, though its delay ended during the hold.
+                          let go, though its delay ended during the hold;
+     firer-changes-hands  a held tank goes free at once, unharmed, when the script hands its legionnaire to the
+                          tank's own side.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
 
@@ -25,6 +27,7 @@
 -- stands on the lane's cell, its target four cells east, and its Tanya two cells east and two south.
 HeldNotChargedLane = CPos.New(20, 6)
 HeldChargeWaitsLane = CPos.New(40, 6)
+FirerChangesHandsLane = CPos.New(60, 6)
 TanyaOffset = CVec.New(2, 2)
 
 -- Tanya's charge goes off this long after she plants it here, as the map's rules set it: long enough that she has
@@ -122,8 +125,39 @@ RunHeldChargeWaits = function(onDone)
 	end)
 end
 
-WorldLoaded = function()
-	TestMap.Start("chrono-hold", { "held-not-charged", "held-charge-waits" })
+-- A beam whose firer changes hands lets go at once, as one whose target changes hands does: a tank held by a
+-- legionnaire the script stops and hands to the tank's own side, as a unit is stopped when it is taken over, drives
+-- off within a few ticks, though the legionnaire's last shot would have held it for at least another reload.
+RunFirerChangesHands = function(onDone)
+	local case = "firer-changes-hands"
+	TestMap.Look(FirerChangesHandsLane)
 
-	TestMap.RunInTurn({ RunHeldNotCharged, RunHeldChargeWaits })
+	local legionnaire = CreateLegionnaire(FirerChangesHandsLane)
+	local tank = CreateHoldingFire("htnk", Enemy, FirerChangesHandsLane + TargetOffset, Angle.SouthEast)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		legionnaire.Attack(tank, true, true)
+
+		Trigger.AfterDelay(HoldDelay, function()
+			legionnaire.Stop()
+			legionnaire.Owner = Enemy
+			tank.Move(FirerChangesHandsLane + CVec.New(6, 0))
+
+			WhenMoved(tank, HoldWindow / 5, function(ticks)
+				if tank.Health < tank.MaxHealth then
+					TestMap.Report(case, false, "the tank was hurt")
+					return
+				end
+
+				TestMap.Report(case, true, "the tank drove off unharmed " .. ticks .. " ticks after its legionnaire changed hands")
+				onDone()
+			end, function() TestMap.Report(case, false, "the tank stayed frozen after its legionnaire changed hands") end)
+		end)
+	end)
+end
+
+WorldLoaded = function()
+	TestMap.Start("chrono-hold", { "held-not-charged", "held-charge-waits", "firer-changes-hands" })
+
+	TestMap.RunInTurn({ RunHeldNotCharged, RunHeldChargeWaits, RunFirerChangesHands })
 end

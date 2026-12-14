@@ -19,7 +19,7 @@ namespace OpenRA.Mods.YR.Traits
 		"each tick, every beam that holds it adds its rate, and once they have added up to ErasureFactor times its",
 		"maximum health, it is killed by the firer of the beam that has held it longest, with damage modifiers ignored. Once",
 		"no beam holds it, the sum goes back to zero, and it comes back unharmed. A beam holds it only while the beam's",
-		"firer is alive and in the world, and every beam lets go of it when it changes hands.")]
+		"firer is alive, in the world and in the hands it fired from, and every beam lets go of it when it changes hands.")]
 	public class ErasableInfo : TraitInfo, Requires<IHealthInfo>, IRulesetLoaded
 	{
 		[FieldLoader.Require]
@@ -50,18 +50,20 @@ namespace OpenRA.Mods.YR.Traits
 	public class Erasable : ITick, ISync, INotifyOwnerChanged
 	{
 		// A beam's window bridges the gaps between its firer's hits, so a firer that stops firing, as one ordered to stop
-		// or to move does, holds on until its window ends; one that dies or leaves the world lets go at once, and one that
-		// died before its beam landed never holds.
-		static readonly Func<Actor, bool> CanHold = firer => firer.IsInWorld && !firer.IsDead;
+		// or to move does, holds on until its window ends; one that dies, leaves the world or changes hands lets go at
+		// once, as its target does when it changes hands (D-052), and one that died before its beam landed never holds.
+		// A beam is its firer as a target, which is invalid after any of these, and a hit fired from new hands is a new
+		// beam.
+		static readonly Func<Target, bool> CanHold = firer => firer.Type == TargetType.Actor;
 
 		public readonly ErasableInfo Info;
-		readonly ErasureProgress<Actor> progress;
+		readonly ErasureProgress<Target> progress;
 		int frozenToken = Actor.InvalidConditionToken;
 
 		public Erasable(Actor self, ErasableInfo info)
 		{
 			Info = info;
-			progress = new ErasureProgress<Actor>(info.ErasureFactor * self.Info.TraitInfo<IHealthInfo>().MaxHP);
+			progress = new ErasureProgress<Target>(info.ErasureFactor * self.Info.TraitInfo<IHealthInfo>().MaxHP);
 		}
 
 		/// <summary>What the beams have added towards erasing the actor since it was last free.</summary>
@@ -77,7 +79,7 @@ namespace OpenRA.Mods.YR.Traits
 			if (self.IsDead)
 				return;
 
-			progress.Hold(firer, erasePerTick, self.World.WorldTick + window, CanHold);
+			progress.Hold(Target.FromActor(firer), erasePerTick, self.World.WorldTick + window, CanHold);
 			if (progress.IsHeld && frozenToken == Actor.InvalidConditionToken)
 				frozenToken = self.GrantCondition(Info.FrozenCondition);
 		}
@@ -100,7 +102,7 @@ namespace OpenRA.Mods.YR.Traits
 			if (!progress.IsHeld)
 				frozenToken = self.RevokeCondition(frozenToken);
 			else if (erased)
-				Erase(self, progress.LongestHolder);
+				Erase(self, progress.LongestHolder.Actor);
 		}
 
 		void Erase(Actor self, Actor eraser)

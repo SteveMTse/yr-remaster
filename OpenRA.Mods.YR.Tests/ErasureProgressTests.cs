@@ -312,6 +312,45 @@ namespace OpenRA.Mods.YR.Tests
 			});
 		}
 
+		// A firer may be a value that holds only while what it stands for is unchanged, as a target of an actor does until
+		// the actor changes hands: a hit with the new value is a new beam, which comes after the others, and the old value's
+		// beam lets go once it can no longer hold, though its window runs on.
+		[Test]
+		public void AHitFromAFirerInNewHandsIsANewBeamAndTheOldOneLetsGo()
+		{
+			var progress = new ErasureProgress<(string Name, int Hands)>(1000);
+			progress.Hold((Rookie, 1), 10, 100, _ => true);
+			progress.Hold((Elite, 1), 20, 100, _ => true);
+			progress.Hold((Rookie, 2), 10, 100, _ => true);
+			progress.Tick(0, _ => true);
+			var addedByThree = progress.Progress;
+
+			progress.Tick(1, firer => firer != (Rookie, 1));
+
+			Assert.Multiple(() =>
+			{
+				Assert.That(addedByThree, Is.EqualTo(40), "the rookie's two hits, from different hands, are two beams");
+				Assert.That(progress.Progress, Is.EqualTo(70));
+				Assert.That(progress.LongestHolder, Is.EqualTo((Elite, 1)), "the beam from the rookie's new hands came last");
+			});
+		}
+
+		[Test]
+		public void AValueFirerThatCanNoLongerHoldFreesTheTarget()
+		{
+			var progress = new ErasureProgress<(string Name, int Hands)>(1000);
+			progress.Hold((Rookie, 1), 10, 100, _ => true);
+			progress.Tick(0, _ => true);
+
+			Assert.Multiple(() =>
+			{
+				Assert.That(progress.Tick(1, firer => firer.Hands != 1), Is.False);
+				Assert.That(progress.IsHeld, Is.False);
+				Assert.That(progress.Progress, Is.Zero);
+				Assert.That(progress.LongestHolder, Is.EqualTo(default((string, int))));
+			});
+		}
+
 		[TestCase(0)]
 		[TestCase(-1)]
 		public void ARequiredAmountBelowOneIsRefused(int required)
