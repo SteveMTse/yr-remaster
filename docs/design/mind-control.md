@@ -275,7 +275,8 @@ rectangle of cells and it acts at once (task 0740).
   `SecondEffectSequence` and `EffectPalette`; `TakenCondition`, the external condition each
   unit taken is granted. `Activate` starts a `PsychicDominatorEffect`, which ticks through
   the two effects, detonates the blast at its fire tick and takes the units on the next
-  tick. `public static int FireTick(int effectLength, int firePercentage)` is pure and
+  tick. `public static int FireTick(int effectLength, int firePercentage)` and the effect's
+  `public static int PlayTicks(int sequenceLength, int sequenceTick)` are pure and
   unit-tested.
 - **`CheckMindControl`** (ours, a lint): every actor that a control weapon could aim at, by
   any one of its `Targetable` traits whatever conditions that trait requires, has

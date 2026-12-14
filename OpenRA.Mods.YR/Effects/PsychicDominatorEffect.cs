@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using OpenRA.Effects;
 using OpenRA.Graphics;
@@ -53,13 +54,31 @@ namespace OpenRA.Mods.YR.Effects
 			second = new Animation(world, info.EffectImage);
 
 			var sequence = first.GetSequence(info.FirstEffectSequence);
-			var length = (sequence.Length * sequence.Tick + SequenceTimePerWorldTick - 1) / SequenceTimePerWorldTick;
-			fireTick = PsychicDominatorPower.FireTick(length, info.FirePercentage);
+			fireTick = PsychicDominatorPower.FireTick(PlayTicks(sequence.Length, sequence.Tick), info.FirePercentage);
+		}
+
+		/// <summary>
+		/// The world ticks that an animation of <paramref name="sequenceLength"/> frames, each <paramref name="sequenceTick"/>
+		/// long, takes to play once. An animation moves on by 40 of its sequence's tick units each world tick and ends on the
+		/// world tick that brings it to its frames' total, so this is their product divided by 40, rounded up, computed
+		/// without overflow for any two ints whose result is one.
+		/// </summary>
+		/// <exception cref="ArgumentOutOfRangeException">Either argument is negative.</exception>
+		public static int PlayTicks(int sequenceLength, int sequenceTick)
+		{
+			if (sequenceLength < 0)
+				throw new ArgumentOutOfRangeException(nameof(sequenceLength), sequenceLength, "A sequence has no frames or more.");
+
+			if (sequenceTick < 0)
+				throw new ArgumentOutOfRangeException(nameof(sequenceTick), sequenceTick, "A frame lasts no time or more.");
+
+			return (int)(((long)sequenceLength * sequenceTick + SequenceTimePerWorldTick - 1) / SequenceTimePerWorldTick);
 		}
 
 		/// <summary>
 		/// Ticks the effects that are playing, blasts at the fire tick, takes the units and starts the second effect on the
-		/// tick after it, and removes the effect at the frame's end once both effects have ended.
+		/// tick after it, and removes the effect at the frame's end once both effects have ended. The ticks are counted
+		/// after the effects have moved on, so that the blast at the whole effect's share fires on the tick it ends.
 		/// </summary>
 		public void Tick(World world)
 		{
@@ -69,6 +88,7 @@ namespace OpenRA.Mods.YR.Effects
 			if (secondStarted && !secondEnded)
 				second.Tick();
 
+			ticks++;
 			if (ticks == fireTick)
 				Blast();
 			else if (ticks == fireTick + 1)
@@ -77,8 +97,6 @@ namespace OpenRA.Mods.YR.Effects
 				second.PlayThen(info.SecondEffectSequence, () => secondEnded = true);
 				secondStarted = true;
 			}
-
-			ticks++;
 
 			if (firstEnded && secondEnded)
 				world.AddFrameEndTask(w => w.Remove(this));
