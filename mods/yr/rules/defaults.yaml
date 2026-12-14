@@ -58,7 +58,7 @@
 		InfestedCondition: infested
 	Targetable@infestable:
 		TargetTypes: Infestable
-		RequiresCondition: !infested && !chronodisable
+		RequiresCondition: !infested && !parachute && !chronodisable
 
 ^Ship:
 	Inherits@industrialplant: ^IndustrialPlantDiscount

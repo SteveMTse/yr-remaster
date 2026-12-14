@@ -33,7 +33,8 @@
      never-building         a drone left to pick its own targets passes over a building and a tank that keeps drones
                             out, and leaps at a heavy tank brought in after them;
      owner-defeated         a drone of Doomed's, a third side, dies inside Enemy's tank when Doomed is defeated,
-                            nothing comes out, and another drone can then get in.
+                            nothing comes out, and another drone can then get in;
+     parachute-out-of-reach a tank under its parachute is out of a drone's reach until it has landed.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
 
@@ -70,6 +71,7 @@ HuskCellLane = CPos.New(44, 30)
 NoFreeCellLane = CPos.New(64, 30)
 NeverBuildingLane = CPos.New(84, 30)
 OwnerDefeatedLane = CPos.New(52, 38)
+ParachuteOutOfReachLane = CPos.New(72, 38)
 
 -- Where a lane's first target stands: two cells east of its drone, inside the three cells the drone leaps.
 TargetOffset = CVec.New(2, 0)
@@ -793,14 +795,44 @@ RunOwnerDefeated = function(onDone)
 	end)
 end
 
+-- A tank under its parachute is out of a drone's reach, as it is out of a legionnaire's: a drone ordered at it stays
+-- where it is, and goes in once the tank has landed. The script gives the tank its parachute's condition, which is all
+-- the rules look at.
+RunParachuteOutOfReach = function(onDone)
+	local case = "parachute-out-of-reach"
+	TestMap.Look(ParachuteOutOfReachLane)
+
+	local drone = CreateDrone(ParachuteOutOfReachLane)
+	local tank = CreateHoldingFire("htnk", Enemy, ParachuteOutOfReachLane + TargetOffset)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		local parachute = tank.GrantCondition("parachute")
+		drone.Attack(tank, true, true)
+
+		Trigger.AfterDelay(HoldDelay, function()
+			if not (drone.IsInWorld and drone.Location == ParachuteOutOfReachLane) then
+				TestMap.Report(case, false, "the drone went at the tank under its parachute")
+				return
+			end
+
+			tank.RevokeCondition(parachute)
+			drone.Attack(tank, true, true)
+			WhenInside(case, drone, function()
+				TestMap.Report(case, true, "the drone left the tank alone under its parachute, and went in once it landed")
+				onDone()
+			end, "the drone never went into the tank once it landed")
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("drone", { "soldier-dies", "rides-and-hits", "kills-and-goes-on", "host-killed",
 		"depot-repair-kills", "elite-heal-keeps", "changes-sides", "changes-sides-aboard", "aboard-no-damage",
 		"transport-destroyed", "second-drone-ignores", "host-moves", "host-dies", "order-during-leap", "husk-cell",
-		"no-free-cell", "never-building", "owner-defeated" })
+		"no-free-cell", "never-building", "owner-defeated", "parachute-out-of-reach" })
 
 	TestMap.RunInTurn({ RunSoldierDies, RunRidesAndHits, RunKillsAndGoesOn, RunHostKilled, RunDepotRepairKills,
 		RunEliteHealKeeps, RunChangesSides, RunChangesSidesAboard, RunAboardNoDamage, RunTransportDestroyed,
 		RunSecondDroneIgnores, RunHostMoves, RunHostDies, RunOrderDuringLeap, RunHuskCell, RunNoFreeCell,
-		RunNeverBuilding, RunOwnerDefeated })
+		RunNeverBuilding, RunOwnerDefeated, RunParachuteOutOfReach })
 end
