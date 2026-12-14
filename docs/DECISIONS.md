@@ -819,19 +819,25 @@ soon as the hold ends. The patch is an upstream candidate.
 ## D-052 — A held unit can neither act nor escape, and its orders wait (2026-12-14, M3)
 Context: the original's held unit can neither move nor fire, and only other beams can hit
 it. Units have other ways to act, or to get away from the erase: a leap that lands, a
-deploy, a transform, a desolator's eruption, a sale, a crush by an enemy tank. The engine
-pauses or disables each trait on its own condition, so the rules have to stop them one by
-one.
-Decision: each such trait names the frozen condition in `rules/frozen.yaml`; the
-`CheckFrozenActors` lint finds one that doesn't, but for `Crushable`, whose rules type
-the engine keeps to itself, so the templates gate it. A held building can't be sold, so
-its owner can't escape the erase for a refund. A held unit's orders wait, as upstream's
-paused movement does, and go on once the hold ends.
+deploy, a transform, a desolator's eruption, a teleport, a sale, a chronoshift, a crush
+by an enemy tank, a chrono miner's jump home. The engine pauses or disables each trait on
+its own condition, so the rules have to stop them one by one.
+Decision: each such trait names the frozen condition in `rules/frozen.yaml`, and the
+`CheckFrozenActors` lint finds one that doesn't, by its type for `Crushable` and
+`PortableChrono`, whose rules types the engine keeps to itself. A held building can't be
+sold, so its owner can't escape the erase for a refund. A held unit's orders wait, as
+upstream's paused movement does, and go on once the hold ends; a leaper's wait too, with
+D-054. A held chrono miner neither jumps home, since its jump waits while it can't move,
+nor harvests, with D-053.
 Rejected: cancelling a held unit's orders as the hold starts, which drops a player's
 queue for a hold that may last a moment; stopping a held building's production, power,
 support powers and repairs, which nothing we have read says the original does.
 Consequences: a held building goes on producing and powering its base. M5's faithfulness
-pass compares this, and the sale, with the original.
+pass compares this, and the sale, with the original. The engine drops a deploy ordered
+while the unit is held rather than keep it, and a teleport ordered with Alt while it is
+held cancels its orders and becomes a walk once the hold ends, as it does while the
+unit's chrono charges. A building whose sale began before the hold is sold all the same,
+refund and all, since the engine's sale can't be stopped once it has begun.
 
 ## D-053 — A held miner takes in no ore (2026-12-14, M3)
 Context: a miner that a temporal beam held as it harvested went on filling up. The

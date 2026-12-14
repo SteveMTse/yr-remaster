@@ -181,7 +181,11 @@ The units react to it:
   vehicle; Yuri's psychic wave is disabled the same way;
 - a held building can't be sold, since selling it would take it out of the beam's reach and
   refund its owner, and a held unit can't be crushed: a crush is a kill, which damage
-  modifiers don't stop;
+  modifiers don't stop. Nor can it be chronoshifted, nor teleport with a chrono of its own,
+  either of which would take it out of the beam's reach;
+- a held chrono miner neither jumps home, as `ChronoResourceDelivery` waits while the
+  miner can't move, nor harvests, as engine patch 0011 has `HarvestResource` wait while
+  `Mobile` is paused (D-053);
 - every `Targetable` but one requires its absence. The one, `Targetable@erasable`, has the
   target type only the temporal weapon lists, so only other legionnaires keep firing at it;
 - `DamageMultiplier@frozen`, with a modifier of 0, keeps off radiation, the one harm but a
@@ -195,18 +199,22 @@ The units react to it:
   for the art import.
 
 A held unit's orders wait and go on once the hold ends, as a move does on upstream's paused
-`Mobile`: a drone held as it lands goes in, or bites, once it is let go (D-051). A held
-building's production, power, support powers and repairs go on (D-052).
+`Mobile`: a drone held as it lands goes in, or bites, once it is let go (D-051), and a
+leaper ordered at a target while held leaps at it once let go, as engine patch 0012 keeps
+a paused leap's target (D-054). A deploy ordered while the unit is held is dropped, as the
+engine's deploy refuses orders while it is paused. A held building's production, power,
+support powers and repairs go on (D-052).
 
 The engine pauses or disables each of these traits on its own condition, so the rules name
 the frozen condition trait by trait, in `rules/frozen.yaml`: in a template where every
 actor that inherits the trait keeps the template's condition, and in an actor's own rules
 where it gives the trait itself, as an attack trait or a turret usually is, or where it
-takes the template's away and adds its own. `CheckFrozenActors`, a lint rule of ours, fails
+takes the template's away and adds its own, or sets the trait's condition anew, as the
+Guardian GI's rules do his crush's. `CheckFrozenActors`, a lint rule of ours, fails
 `make test` for any erasable actor with such a trait that doesn't name it, so a new unit
-can't be left able to fire, leap, deploy, transform, erupt, cloak, be sold or be shot at
-while frozen. It can't check `Crushable`, whose rules type the engine keeps to itself, so
-the templates gate it.
+can't be left able to fire, leap, teleport, deploy, transform, erupt, cloak, be sold,
+crushed or chronoshifted, or be shot at while frozen. It finds `Crushable` and
+`PortableChrono`, whose rules types the engine keeps to itself, by their types' names.
 
 ### Erasing
 
@@ -233,8 +241,8 @@ isn't on the ground, where `Cargo` lets them out; so does a drone inside an eras
   at all.
 - Every erasable actor: its other `Targetable` traits, attack traits, turrets, `Mobile`,
   `Cloak`, `Cargo`, a leaper's armaments, `InfestOnAttack`, deploys, transforms,
-  `PeriodicExplosion` and `Sellable` react to the frozen condition, as the lint rule
-  checks, and so does `Crushable`, which it can't.
+  `PeriodicExplosion`, `Sellable`, `Crushable`, `Chronoshiftable` and `PortableChrono`
+  react to the frozen condition, as the lint rule checks.
 - `cleg`: the temporal weapon in its rookie and elite forms, with their imported rate,
   range and erase rate, and the IFV's beam, which it fires with a legionnaire aboard,
   erases in the same way. The weapon's warheads, the effect included, affect only the
@@ -309,6 +317,18 @@ What a hold stops besides moving and firing:
 33. A held desolator gives off no radiation, even deployed.
 34. A held construction yard doesn't undeploy, and a held power plant can't be sold.
 35. A held soldier can't be crushed.
+36. A held chrono miner on its way home stays where it is, though its dock is free, and one
+    held as it harvests takes in no ore; each goes on once the hold ends.
+37. The Chronosphere leaves a held unit where it is.
+38. A held Guardian GI can't be crushed, though his own rules set his crush's condition,
+    nor deploy when ordered to.
+39. A drone held as it is ordered at a soldier leaves him alone, and bites him once the
+    hold ends.
+
+What the drone can't reach:
+
+40. A tank under its parachute: a drone ordered at it stays where it is, and goes in once
+    the tank has landed.
 
 ## Importer
 
@@ -351,8 +371,11 @@ turned off.
   returns, the erase tick for given strengths and rates, the order of beams); the infest
   and erase traits' rules checks (`RulesetLoaded`); `ConditionImplication`; the importer
   rows in pytest.
-- **Test maps**: `drone` for cases 1-15 and 30, and `chrono` for cases 16-29 and 31, each
-  case placing its own actors, as M3b's maps do. Each case is checked against a break.
+- **Test maps**: `drone` for cases 1-15, 30, 39 and 40, `chrono` for cases 16-29 and 31-35,
+  and the chrono miner's, the Chronosphere's and the Guardian GI's maps for cases 36-38,
+  each case placing its own actors, as M3b's maps do. Each case is checked against a break.
+  No case tries a held unit's teleport, since a script can't order one; the lint rule
+  checks its pause.
 
 ## Delegation
 
