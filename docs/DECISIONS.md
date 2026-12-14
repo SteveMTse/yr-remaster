@@ -889,15 +889,21 @@ Context: D-052 has a held unit's orders wait, and the engine refuses a deploy or
 while the deploy is paused. A deploy queued before the hold still went ahead if the unit
 came to it during the hold, since the engine's `DeployForGrantedCondition` and
 `DeployInner` never check the pause. Only a turn to the deploy's facing, which waits
-while `Mobile` is paused, held such a deploy back, and only if the unit had to turn. A
-terrorist or a demolition truck has no deploy facing: one with a deploy queued behind an
-order that ended during the hold blew itself up while held.
+while `Mobile` is paused even when the unit already faces that way, held such a deploy
+back, and only for a deploy with a facing. A terrorist or a demolition truck has no
+deploy facing: one with a deploy queued behind an order that ended during the hold blew
+itself up while held.
 Decision: engine patch 0013 has `DeployForGrantedCondition` wait while its deploy trait
 is paused, keeping the order, and deploy once it can again.
 Rejected: gating the terrorist's and the truck's `KillsSelf` on the frozen condition, a
 fix that covers only those two and still lets the deploy itself go ahead while held;
 leaving the gap on record, since a held unit that blows itself up acts while held.
-Consequences: a deploy queued before a hold, or before any other pause of the deploy
-trait, waits for its end, while one ordered during it is still refused. A held unit that
+Consequences: a deploy of `GrantConditionOnDeploy` queued before a hold, or before any
+other pause of the deploy trait, waits for its end, while one ordered during it is still
+refused. A transform, which the patch leaves alone, waits too in a vehicle, as an MCV's
+deploy begins with a turn to its facing, which waits while movement is paused; a
+building's has no turn, so a held construction yard's undeploy is dropped when it comes
+up, as the engine's `Transform` gives up on a deploy that can't happen then, and the yard
+stays, as it does when the undeploy is ordered during the hold. A held unit that
 undeploys to move, as a deployed desolator does, undeploys and moves only once the hold
 ends. The patch is an upstream candidate.

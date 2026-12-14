@@ -3,12 +3,13 @@ Keeps a paused deploy from going ahead (D-055).
 GrantConditionOnDeploy refuses a deploy order while the trait is paused, but a
 deploy queued before the pause began went ahead when it came up during it, as
 DeployForGrantedCondition and DeployInner never check the pause. Only a turn to
-the deploy's facing, which waits while movement is paused, held such a deploy
-back, and only if the unit had to turn. In the RA2 mod, a terrorist or a
-demolition truck, neither of which has a deploy facing, held by a temporal beam
-with a deploy queued behind an order that ended during the hold, blew itself up
-while held. DeployForGrantedCondition now waits while the trait is paused,
-keeping the order, and deploys once it can again.
+the deploy's facing, which waits while movement is paused even when the unit
+already faces that way, held such a deploy back, and only for a deploy with a
+facing. In the RA2 mod, a terrorist or a demolition truck, neither of which has
+a deploy facing, held by a temporal beam with a deploy queued behind an order
+that ended during the hold, blew itself up while held.
+DeployForGrantedCondition now waits while the trait is paused, keeping the
+order, and deploys once it can again.
 
 diff -ruN a/OpenRA.Mods.Common/Activities/DeployForGrantedCondition.cs b/OpenRA.Mods.Common/Activities/DeployForGrantedCondition.cs
 --- a/OpenRA.Mods.Common/Activities/DeployForGrantedCondition.cs
