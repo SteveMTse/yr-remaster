@@ -1026,6 +1026,28 @@ def _import_fire_gates(
         _store(tree, (actor_key, key, "RequiresCondition"), gate, existing, summary)
 
 
+def _controller_weapon(
+    rules: IniFile, section: IniSection, row: ControllerRow, actor_key: str, summary: ImportSummary
+) -> IniSection | None:
+    """The section of the weapon that a controller's section names under the row's weapon key.
+
+    None, reported as kept for `actor_key`, if the key or the weapon's section is missing.
+    """
+    weapon = section.get(row.weapon)
+    if weapon is None:
+        summary.kept.append(
+            f"[{section.name}] {row.weapon}: missing, so {actor_key} keeps its controller's capacity"
+        )
+        return None
+    weapon_section = rules.section(weapon.text)
+    if weapon_section is None:
+        summary.kept.append(
+            f"[{section.name}] {row.weapon}={weapon.text}: no such section, "
+            f"so {actor_key} keeps its controller's capacity"
+        )
+    return weapon_section
+
+
 def _import_controllers(
     rules: IniFile,
     mapping: Mapping,
@@ -1045,9 +1067,10 @@ def _import_controllers(
     for actor_key, section, actor in _mapped_actors(rules, mapping, actors):
         for row in mapping.controller_rows:
             trait_node = actor.nodes.get(row.trait)
-            weapon = section.get(row.weapon)
-            weapon_section = rules.section(weapon.text) if weapon is not None else None
-            if trait_node is None or weapon_section is None:
+            if trait_node is None:
+                continue
+            weapon_section = _controller_weapon(rules, section, row, actor_key, summary)
+            if weapon_section is None:
                 continue
             found = _weapon_control(actor_key, weapon_section, summary)
             if found is None:
