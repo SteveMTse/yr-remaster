@@ -37,14 +37,17 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 ## Current milestone tasks (M3c)
 
-- [ ] Design note `design/m3c-units-on-units.md`: the drone's infestation and the
-      legionnaire's erasure, each edge case with its test-map case; port Romanov's
-      Vengeance's temporal traits or write the draft's
-- [ ] Interfaces as compiling stubs; core tests
-- [ ] Importer: the drone's and the legionnaire's weapons and the rules' flags
-- [ ] DRON: `InfestOnAttack`, `Infestable`, rules and AI lists; test map `drone`
-- [ ] CLEG: the erasure traits, the frozen condition, rules and AI lists; test map `chrono`
-- [ ] Breaks of every case; the 20-minute AI skirmish; M3's acceptance; review; report; PRs
+- [x] Design note `design/m3c-units-on-units.md`: the drone's infestation and the
+      legionnaire's erasure, each edge case with its test-map case; Romanov's Vengeance's
+      traits read and not ported
+- [x] Interfaces as compiling stubs; core tests
+- [x] Importer: the drone's and the legionnaire's weapons and the rules' flags
+- [x] DRON: `InfestOnAttack`, `Infestable`, rules; test map `drone`
+- [x] CLEG: the erasure traits, the frozen condition, rules; test map `chrono`
+- [ ] Breaks of every case, and the cases that miss theirs made to catch them
+- [ ] The AI's lists name the drone and the legionnaire
+- [ ] A test map for M3's nine countries, which upstream already has
+- [ ] The 20-minute AI skirmish; M3's acceptance; review; report; PRs
 
 What M3a and M3b built is in their reports.
 

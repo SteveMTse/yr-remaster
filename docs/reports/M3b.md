@@ -47,9 +47,9 @@ needs a battle lab and has a small share of the lists; in the second a Boris but
 third up to two V3s and no Boris. The AI's picks are partly random. The skirmish map is all dry
 land, where no AI can build the dreadnought.
 
-**Size.** M3b is 5,966 changed lines besides this report: 5,482 of code, tests, test maps and
-rules, more than half of them tests and test maps, and 484 of docs. It goes up as two stacked
-PRs of 2,734 and 3,530 lines ("Pull requests"). Those add up to 298 more than the whole, since
+**Size.** M3b is 5,969 changed lines besides this report: 5,482 of code, tests, test maps and
+rules, more than half of them tests and test maps, and 487 of docs. It goes up as two stacked
+PRs of 2,734 and 3,533 lines ("Pull requests"). Those add up to 298 more than the whole, since
 a line that part 1 adds and part 2 changes again counts in both. With M3a's 10,400, M3 is
 already past twice PLAN.md's estimate, with M3c still to come: see "Next".
 
@@ -177,8 +177,8 @@ played back under Metal. They hold the original game's art, so they stay in
 
 The `code-reviewer` subagent reviewed the branch's whole diff at 60bd2ac, with a fresh
 context. Its verdict was **changes required**: three blocking defects, all in the new traits
-and their rules, and eight further findings. All are fixed in nine commits on top of
-60bd2ac, each with a test map case or a unit test where one could fail.
+and their rules, and eight further findings. All are fixed in the seven commits from
+`5284d47` to `00b4596`, each with a test map case or a unit test where one could fail.
 
 Blocking:
 
@@ -393,10 +393,12 @@ history rather than the code:
    speaks of a plane's missiles without a number. That commit and the six after it, up to the
    importer's pitch check (`fbc5d10`), differ from their old versions by that one line, and
    every tree from the next commit on is the same as before. This report gives the new hashes.
-2. **M3c's branch still held the old commits**, the one with the count among them, since it
-   was started on part 2 before the rewrite. It is never pushed as it stands: once both of
-   M3b's parts are merged, only its own commits go onto `main`. "Next" and STATUS.md said it
-   was stacked on M3b's last part; they now say this.
+2. **M3c's branch still held the old commits**, since it was started on part 2 before the
+   rewrite: the count is in the `boris` map's comment in seven of them, and in the old report
+   that every tree from that report's commit to the branch's head holds. None of it is ever
+   pushed: once both of M3b's parts are merged, only M3c's own 22 commits are replayed onto
+   `main`, and the result is searched for the count before any push. "Next" and STATUS.md said
+   it was stacked on M3b's last part; they now say this.
 
 Its other points:
 
@@ -417,6 +419,30 @@ Its other points:
 - **What becomes of a controlled transport's passengers** was handed to M4 only in the design
   note. PLAN.md's M4 now lists it, and the design note's row points there.
 - **Wording:** "Summary" now names M3a's `fortress` map among the maps with a case for Boris.
+
+A seventh review, of the branch with the sixth review's changes, approved it with nothing
+blocking. Its summary: the rewrite is exact, and the count is gone from everything that will be
+pushed; the new `arms-ifv` check is correct and robust; every figure in this report matches
+git; and the risk left lies outside these PRs, in M3c's local branch, which must be replayed
+onto `main` with only its own commits before any push. Its six points, all on accuracy and
+wording, are taken:
+
+- **A message no longer matched its commit.** The commit that spares a building its own side
+  captured (`60ceaef`) said its comment stopped counting on the number of missiles a plane
+  carries. Since the sixth review's rewrite, no version of the comment counts on it, and the
+  commit only rewords it; its message now says so. That commit and the 29 after it were
+  replayed before any push, each with its tree unchanged but for this report's copies, which
+  give the new hashes.
+- **The first review's fixes** were said to be nine commits on top of `60bd2ac`. They are the
+  seven from `5284d47` to `00b4596`; the two before them answer no finding.
+- **M3c's branch** holds the count in more than one commit. The sixth review's item 2 now says
+  where, and how the branch goes up.
+- **STATUS.md's tasks for M3c** were all unticked, though M3c's branch has the design, the
+  importer, the traits and both test maps. They now tick those, and add two tasks M3c's work
+  has since turned up: the AI's lists and a test map for the countries.
+- **The share of test lines** read 70% in its bullet. It reads 69.7% there too.
+- **Wording:** `arms-ifv`'s comment on the damage it tells apart, and the `boris` map's weapons
+  file.
 
 ## Delegation
 
@@ -484,7 +510,7 @@ Where they went:
 drafts:
 
 - **55%** of the counted code lines started as a local-model draft (1,757 of 3,187);
-- **70%** of the test lines did (572 of 821);
+- **69.7%** of the test lines did (572 of 821);
 - together, 58%.
 
 M3a reached 45% of its code lines and 41% of its test lines. M3b fell short of CLAUDE.md's
@@ -585,7 +611,7 @@ M3b goes up as two stacked PRs. The counts are changed lines, added plus removed
 | PR | Branch → base | Commits | Code, tests, test maps and rules | Docs |
 |----|---------------|---------|----------------------------------|-------------|
 | Part 1 | `m3b-1-missiles` → `main` | 7, `faad7fb` to `28ac20b` | 2,442: C# 874, C# tests 514, Python 460, Python tests 419, TOML 125, Lua 50 | 292 |
-| Part 2 | `m3b-spawned-actors` → `m3b-1-missiles` | 46, from `2e1ac20` to this report | 3,200: Lua 1,647, YAML and strings 803, C# 230, C# tests 203, Python tests 168, Python 131, `.luacheckrc` 12, TOML 6 | 330, and this report |
+| Part 2 | `m3b-spawned-actors` → `m3b-1-missiles` | 48, from `2e1ac20` to this report | 3,200: Lua 1,647, YAML and strings 803, C# 230, C# tests 203, Python tests 168, Python 131, `.luacheckrc` 12, TOML 6 | 333, and this report |
 
 Part 1 holds the design note, the C# of both the missiles and the air strike as first written,
 and the importer's new rows, each piece with its unit tests; no unit uses them yet. Part 2 adds
