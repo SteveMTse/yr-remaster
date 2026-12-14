@@ -25,8 +25,9 @@ class _FakeLMStudio(BaseHTTPRequestHandler):
     finish_reason: ClassVar[str] = "stop"
     reasoning: ClassVar[str] = ""
     last_request: ClassVar[dict[str, Any]] = {}
-    # LM Studio's own model list (/api/v0/models); None for a server without that API.
-    models: ClassVar[list[dict[str, Any]] | None] = None
+    # LM Studio's own model list (/api/v0/models); None for a server without that API. Entries
+    # are Any so that a test can serve malformed ones.
+    models: ClassVar[list[Any] | None] = None
     chat_status: ClassVar[int] = 200
 
     def log_message(self, *args: Any) -> None:
@@ -444,3 +445,174 @@ def test_strip_thinking_keeps_tags_the_answer_quotes() -> None:
     answer = 'pattern = r"<think>.*?</think>"'
     assert delegate.strip_thinking(f"<think>\nplan\n</think>\n\n{answer}") == answer
     assert delegate.strip_thinking(answer) == answer
+
+
+def test_build_context_refuses_a_missing_file_and_a_directory(tmp_path: pathlib.Path) -> None:
+    """A task sent without the context it names would be drafted blind."""
+    with pytest.raises(delegate.DelegationError, match="Context file not found"):
+        delegate.build_context([str(tmp_path / "missing.py")], 1000)
+
+    with pytest.raises(delegate.DelegationError, match="is a directory"):
+        delegate.build_context([str(tmp_path)], 1000)
+
+
+def test_main_without_a_task_prints_usage_and_fails(capsys: pytest.CaptureFixture[str]) -> None:
+    """A run with nothing to do must fail loudly, not print an empty result."""
+    assert delegate.main([]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("usage:")
+    assert "[delegate] give --task, --task-file or --list-models" in captured.err
+
+
+def test_headers_carry_the_api_token_only_when_one_is_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A server that needs a token gets it, and no other gets an empty one."""
+    monkeypatch.delenv("LMSTUDIO_API_TOKEN", raising=False)
+    assert delegate._headers() == {"Content-Type": "application/json"}
+
+    monkeypatch.setenv("LMSTUDIO_API_TOKEN", "")
+    assert delegate._headers() == {"Content-Type": "application/json"}
+
+    monkeypatch.setenv("LMSTUDIO_API_TOKEN", "abc")
+    assert delegate._headers() == {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer abc",
+    }
+
+
+def test_an_empty_task_is_refused_before_anything_is_sent() -> None:
+    """A blank task would only buy a guess."""
+    with pytest.raises(delegate.DelegationError, match="Task text is empty"):
+        delegate.delegate(" \n\t ")
+
+
+def test_main_reports_a_missing_context_file_as_an_error(
+    tmp_path: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A task must not go out without the context it names."""
+    missing = tmp_path / "missing.py"
+
+    code = delegate.main(["--task", "x", "--model", "m", "--context", str(missing)])
+
+    assert code == 2
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert f"[delegate] ERROR: Context file not found: {missing}" in captured.err
+
+
+def test_warnings_say_when_context_was_cut_to_fit() -> None:
+    """A draft written from cut context may miss what the cut part said."""
+    completion = delegate.Completion(
+        text="```python\nx = 1\n```",
+        finish_reason="stop",
+        usage={},
+        seconds=1.0,
+    )
+    assert delegate._warnings("x = 1", completion, 1, [{"truncated": False}, {"truncated": True}]) == [
+        "Some context was truncated to fit the budget."
+    ]
+    assert delegate._warnings("x = 1", completion, 1, [{"truncated": False}]) == []
+
+
+def test_resolve_model_refuses_when_nothing_is_loaded(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sending a task to no model at all must fail before it is sent."""
+    monkeypatch.delenv("LMSTUDIO_MODEL", raising=False)
+    monkeypatch.setattr(delegate, "list_models", lambda: [])
+    with pytest.raises(delegate.DelegationError, match="LM Studio lists none"):
+        delegate._resolve_model(None)
+
+
+def test_build_context_reads_a_relative_path_from_the_repository() -> None:
+    """A task names its context from the repository's root, wherever it was started."""
+    text, manifest = delegate.build_context(["tools/llm/delegate.py"], 20)
+    assert manifest == [{"path": "tools/llm/delegate.py", "chars": 20, "truncated": True}]
+    assert "===== FILE: tools/llm/delegate.py (TRUNCATED) =====" in text
+
+
+def test_display_path_is_relative_inside_the_repository_only(tmp_path: pathlib.Path) -> None:
+    """Paths inside the repository stay short; others stay whole, not mangled."""
+    assert (
+        delegate._display_path(delegate.REPO_ROOT / "tools" / "llm" / "delegate.py")
+        == "tools/llm/delegate.py"
+    )
+    assert delegate._display_path(tmp_path / "notes.md") == (tmp_path / "notes.md").as_posix()
+
+
+def test_model_states_skips_entries_without_an_id(server: type[_FakeLMStudio]) -> None:
+    """An entry the tool can't name is skipped, and a context length that isn't a number is unknown."""
+    server.models = [
+        "not an object",
+        {"state": "loaded"},
+        {"id": "", "state": "loaded"},
+        {"id": "kept", "state": "loaded", "loaded_context_length": 8192, "max_context_length": "large"},
+    ]
+    assert delegate.model_states() == [
+        delegate.ModelState(id="kept", state="loaded", loaded_context=8192, max_context=None),
+    ]
+
+
+def test_model_states_passes_on_an_error_other_than_not_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only a 404 means the server has no such API; any other error reaches the caller."""
+
+    def fail(*_: object, **__: object) -> dict[str, Any]:
+        raise delegate.HttpStatusError("LM Studio returned HTTP 500 for /api/v0/models: boom", status=500)
+
+    monkeypatch.setattr(delegate, "_http_json", fail)
+
+    with pytest.raises(delegate.HttpStatusError) as caught:
+        delegate.model_states()
+
+    assert caught.value.status == 500
+
+
+def test_a_reply_that_is_not_a_json_object_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A server that answers with a JSON array instead of an object must fail loudly, not crash on `.get`."""
+
+    class Reply:
+        def __enter__(self) -> Reply:
+            return self
+
+        def __exit__(self, *_: object, **__: object) -> None:
+            return None
+
+        def read(self) -> bytes:
+            return b"[1, 2]"
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *_, **__: Reply())
+
+    with pytest.raises(delegate.DelegationError, match="Unexpected non-object JSON"):
+        delegate.list_models()
+
+
+def test_a_reply_without_choices_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An answer with no choices fails with the reply in the message, not an IndexError."""
+    monkeypatch.setattr(delegate, "_http_json", lambda *_, **__: {"choices": []})
+    with pytest.raises(delegate.DelegationError, match="Unexpected response shape"):
+        delegate._complete("coder-a", "task", temperature=0.2, max_tokens=10, timeout=5)
+
+
+@pytest.mark.usefixtures("server")
+def test_a_relative_out_path_is_taken_from_the_repository(tmp_path: pathlib.Path) -> None:
+    """A relative --out must resolve against the repository, not the caller's working directory."""
+    result = delegate.delegate("Write the test soldier", task_id="t3", out_path="drafts/soldier.yaml")
+
+    out = tmp_path / "drafts" / "soldier.yaml"
+    assert out.read_text(encoding="utf-8") == "TSOLDIER:\n\tInherits: ^Soldier\n"
+    assert result["out"] == "drafts/soldier.yaml"
+
+
+def test_cli_names_a_task_after_its_file(
+    server: type[_FakeLMStudio], tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A task file's name is its id unless --task-id says otherwise, so its drafts are easy to find."""
+    task = tmp_path / "0999-soldier.md"
+    task.write_text("Write the test soldier", encoding="utf-8")
+    assert delegate.main(["--task-file", str(task)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["task_id"] == "0999-soldier"
+    assert (tmp_path / ".delegation" / "out" / "0999-soldier.txt").is_file()
+    assert "Write the test soldier" in server.last_request["messages"][1]["content"]

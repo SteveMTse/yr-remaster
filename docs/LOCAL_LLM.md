@@ -48,17 +48,24 @@ one-line reason.
 
 ## The three machines
 
-Three Macs serve models. Each loaded model answers one request at a time, and the two
-MacBooks each serve two, so up to five tasks draft in parallel. Point `delegate.py` at one
-with `LMSTUDIO_BASE_URL` and `--model`:
+Three Macs serve models, and each loaded model answers one request at a time. The two
+MacBooks' LM Studios are linked: each server also lists the models loaded on the other
+MacBook and passes a request for one of them there. So a model runs on the Mac that has
+it loaded, whichever MacBook's URL the request went to; `lms ps` on this MacBook shows
+where each one is (`DEVICE`: `Local` or `MacBook-Pro-2.local`). The slots on 12 December,
+after the second power cut:
 
-| Machine | Server | Model | Context | Use it for |
+| Model | Context | Loaded on | Reach it at | Use it for |
 |---|---|---|---|---|
-| MacBook Pro (this one) | `http://localhost:1234` | `qwen4-35b-a3b-uncensored` | 131072 | whole files, revisions with the draft in context |
-| | | `qwen/qwen4-35b-a3b` | 8192 | small, fully specified tasks |
-| Mac mini | `http://wenbo-mac-mini-2024.local:1234` | `google/gemma-4-26b-a4b-qat` | 8192 | small, fully specified tasks |
-| MacBook Pro (2) | `http://MacBook-Pro-2.local:12345` | `qwen4-35b-a3b-uncensored` | 131072 | whole files, revisions with the draft in context |
-| | | `qwen/qwen4-35b-a3b` | 8192 | small, fully specified tasks |
+| `qwen4-35b-a3b-uncensored` | 131072 | this MacBook | either MacBook's server | whole files, revisions with the draft in context |
+| `qwen/qwen4-35b-a3b` | 8192 | MacBook Pro (2) | either MacBook's server | small, fully specified tasks |
+| `granite-4.2-30b` | 8192 | MacBook Pro (2) | either MacBook's server | small, fully specified tasks |
+| `google/gemma-4-26b-a4b-qat` | 8192 | Mac mini | `http://wenbo-mac-mini-2024.local:1234` | small code tasks |
+
+The MacBooks' servers are `http://localhost:1234` (this one) and
+`http://MacBook-Pro-2.local:12345`. Point `delegate.py` at one with `LMSTUDIO_BASE_URL`
+and `--model`. What is loaded where changes with every power cut and with Wenbo's
+choices, so check it before planning parallel work.
 
 Use the `.local` names, which survive the router handing out new addresses. Every task
 runs at the highest effort with no limit short of the window, as Wenbo asked:
@@ -67,11 +74,18 @@ leaves in the loaded window (the window less delegate.py's prompt estimate: abou
 on an 8K slot, 127,000 on a 131K one). Don't pass `-1`: LM Studio's MLX backend doesn't
 stop a reply at the window, and one that ran on for 19 minutes past Gemma's 8K crashed
 the Mac mini's GPU. An 8K model's reasoning shares its 8192 tokens with the prompt and
-the answer, so give the 8K slots only a short spec and one small file or function; if
-an answer is cut off, split the task or move it to a 131K slot, never turn the
-reasoning down. Keep this MacBook's models idle while the game is measured: their
-work shares its GPU. Wenbo sets the loaded context in LM Studio; don't load, unload or
-reconfigure models on the other Macs yourself.
+the answer, so give the 8K slots only a short spec and one small file or function; if an
+answer is cut off, split the task or move it to a 131K slot, never turn the reasoning
+down. In M2b, at that effort, the 8K slots finished Python tasks of a few functions but
+spent the whole window reasoning on C# and Markdown tasks of the same size (0091, 0095,
+0096, 0098), and the Mac mini's Gemma finished only tasks of one function (0093, 0097a,
+0101): give those to the 131K slot. Keep this MacBook's models idle while the game is
+measured: their work shares its GPU. Because of the link that means every model `lms ps`
+shows as `Local`, whichever server a task is sent to: on 12 December a task sent to
+MacBook Pro (2), whose own 131K model hadn't come back from a power cut, ran here for
+five minutes of an OpenGL benchmark run, which had to be measured again. Wenbo sets the
+loaded context in LM Studio; don't load, unload or reconfigure models on the other Macs
+yourself.
 
 ## Power cuts
 

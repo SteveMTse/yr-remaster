@@ -48,6 +48,7 @@ namespace OpenRA.Platforms.Metal
 			get
 			{
 				context.VerifyThreadAffinity();
+				ThrowIfDisposed();
 				NativeMethods.TextureSize(context.Handle, Handle, out var width, out var height);
 				return new Size(width, height);
 			}
@@ -59,6 +60,7 @@ namespace OpenRA.Platforms.Metal
 			set
 			{
 				context.VerifyThreadAffinity();
+				ThrowIfDisposed();
 				scaleFilter = value;
 				NativeMethods.TextureSetFilter(context.Handle, Handle, (int)value);
 			}
@@ -67,6 +69,7 @@ namespace OpenRA.Platforms.Metal
 		public void SetData(byte[] colors, int width, int height)
 		{
 			context.VerifyThreadAffinity();
+			ThrowIfDisposed();
 			if (!Exts.IsPowerOf2(width) || !Exts.IsPowerOf2(height))
 				throw new InvalidDataException($"Non-power-of-two array {width}x{height}");
 
@@ -79,6 +82,7 @@ namespace OpenRA.Platforms.Metal
 		public void SetFloatData(float[] data, int width, int height)
 		{
 			context.VerifyThreadAffinity();
+			ThrowIfDisposed();
 			if (!Exts.IsPowerOf2(width) || !Exts.IsPowerOf2(height))
 				throw new InvalidDataException($"Non-power-of-two array {width}x{height}");
 
@@ -91,6 +95,7 @@ namespace OpenRA.Platforms.Metal
 		public void SetDataFromReadBuffer(Rectangle rect)
 		{
 			context.VerifyThreadAffinity();
+			ThrowIfDisposed();
 			if (!Exts.IsPowerOf2(rect.Width) || !Exts.IsPowerOf2(rect.Height))
 				throw new InvalidDataException($"Non-power-of-two rectangle {rect.Width}x{rect.Height}");
 
@@ -100,6 +105,7 @@ namespace OpenRA.Platforms.Metal
 		public byte[] GetData()
 		{
 			context.VerifyThreadAffinity();
+			ThrowIfDisposed();
 			var size = Size;
 			var data = new byte[4 * size.Width * size.Height];
 			var error = new byte[256];
@@ -108,6 +114,13 @@ namespace OpenRA.Platforms.Metal
 				throw new InvalidOperationException($"Metal could not read a texture back: {NativeMethods.Text(error)}");
 
 			return data;
+		}
+
+		// Once disposed, the native texture is gone, so a call with its handle would read freed memory.
+		void ThrowIfDisposed()
+		{
+			if (IsDisposed)
+				throw new ObjectDisposedException(nameof(MetalTexture));
 		}
 
 		public void Dispose()

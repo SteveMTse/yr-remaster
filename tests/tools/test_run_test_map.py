@@ -377,6 +377,16 @@ def test_new_exception_logs_filters_by_time_and_sorts(tmp_path: pathlib.Path) ->
     assert before not in found
 
 
+def test_new_exception_logs_skips_a_log_that_vanished(tmp_path: pathlib.Path) -> None:
+    """A log the game deletes mid-scan must not crash the runner."""
+    (tmp_path / "exception-gone.log").symlink_to(tmp_path / "missing")
+    kept = write_log(tmp_path / "exception-kept.log", "k\n", 2000.0)
+
+    found = rt.new_exception_logs(tmp_path, 1000.0)
+
+    assert found == [kept]
+
+
 # --- keep_logs ----------------------------------------------------------------------
 
 
@@ -568,6 +578,42 @@ def test_wait_for_result_returns_at_a_lua_error(tmp_path: pathlib.Path) -> None:
 
     assert result.lua_errors == ("Fatal Lua Error: boom",)
     assert clock.sleeps == []
+
+
+# --- _group_alive -------------------------------------------------------------------
+
+
+def test_group_alive_asks_the_group_once_the_launcher_has_exited(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The game the launcher started can outlive it, so a run is over only once the whole group is gone."""
+    process: subprocess.Popen[bytes] = subprocess.Popen([sys.executable, "-c", "pass"])
+    process.wait()
+    signals: list[tuple[int, int]] = []
+
+    def answer(pgid: int, sig: int) -> None:
+        signals.append((pgid, sig))
+
+    monkeypatch.setattr(os, "killpg", answer)
+    assert rt._group_alive(process) is True
+
+    def gone(*_: object) -> None:
+        raise ProcessLookupError(3, "No such process")
+
+    monkeypatch.setattr(os, "killpg", gone)
+    assert rt._group_alive(process) is False
+    assert signals == [(process.pid, 0)]
+
+
+def test_group_alive_counts_unreaped_processes_as_gone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A dead launcher must not keep the runner waiting on a group that only holds unreaped processes."""
+    process = subprocess.Popen([sys.executable, "-c", "pass"])
+    process.wait()
+
+    def eperm(*_: object) -> None:
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(os, "killpg", eperm)
+
+    assert rt._group_alive(process) is False
 
 
 # --- stop ---------------------------------------------------------------------------
@@ -957,3 +1003,42 @@ def test_main_counts_the_runs(
     assert code == expected_code
     assert calls == ["prepare", "run 1", "prepare", "run 2"]
     assert expected_line in capsys.readouterr().out
+
+
+# --- dotnet_on_path and game_is_running ---------------------------------------------
+
+
+def test_dotnet_on_path_follows_which(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The launcher finds dotnet through PATH, so the runner checks the same way before starting a game."""
+    monkeypatch.setattr(shutil, "which", lambda _: "/usr/local/bin/dotnet")
+    assert rt.dotnet_on_path() is True
+
+    monkeypatch.setattr(shutil, "which", lambda _: None)
+    assert rt.dotnet_on_path() is False
+
+
+def test_game_is_running_asks_pgrep_for_the_game(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A game the player already has open is theirs: the runner must neither play beside nor stop it."""
+    codes: list[int] = [0]
+    calls: list[list[str]] = []
+
+    def pgrep(command: list[str], **_: object) -> subprocess.CompletedProcess[bytes]:
+        calls.append(command)
+        return subprocess.CompletedProcess(command, codes[0])
+
+    monkeypatch.setattr(shutil, "which", lambda _: "/usr/bin/pgrep")
+    monkeypatch.setattr(subprocess, "run", pgrep)
+
+    codes[0] = 0
+    assert rt.game_is_running() is True
+    codes[0] = 1
+    assert rt.game_is_running() is False
+
+    assert calls == [["/usr/bin/pgrep", "-f", rt.RUNNING_GAME_PATTERN]] * 2
+
+
+def test_game_is_running_needs_pgrep(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prevents the runner from guessing if a game is running when pgrep is unavailable."""
+    monkeypatch.setattr(shutil, "which", lambda _: None)
+    with pytest.raises(RuntimeError, match="needs pgrep"):
+        rt.game_is_running()

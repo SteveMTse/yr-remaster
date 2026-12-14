@@ -1,12 +1,30 @@
 Lets platforms that render through another graphics API reuse the SDL2 window.
 
 The window, input, cursors and clipboard of OpenRA.Platforms.Default don't depend
-on OpenGL, but the window class created the GL context itself and was internal.
-The OpenGL parts (profile probing, window flag, attributes, drawable size, the
-macOS async-dispatch hint and context creation) move unchanged into
-OpenGLGraphicsApi, behind a public ISdl2GraphicsApi.
-DefaultPlatform.CreateSdl2Window creates the window with any implementation of it.
-The Default platform behaves as before.
+on OpenGL, but the window class created the GL context itself and was internal. The
+OpenGL parts move into OpenGLGraphicsApi, behind a public ISdl2GraphicsApi: the
+profile probing (CanCreateGLWindow), the GL attributes (SetSDLAttributes), the
+SDL_WINDOW_OPENGL window flag, the drawable-size query, the macOS async-dispatch hint
+and context creation, including the choice between a plain Sdl2GraphicsContext and a
+ThreadedGraphicsContext. OpenGLGraphicsApi takes the window mode in its constructor
+because that choice depends on it. The window class keeps everything else: DPI
+awareness, SDL_Init, the display clamp, the high-DPI hints and the SetVSyncEnabled
+call once the context exists.
+
+Three things are not plain moves. The async-dispatch hint was set after
+SDL_CreateWindow, in the macOS branch that reads the drawable size; it is now set at
+the end of SetWindowAttributes, before SDL_CreateWindow. Both places come after the
+probing and before the GL context is created, and the hint concerns only how that
+context's updates are dispatched. The GLProfile and SupportedGLProfiles getters no
+longer lock syncObject: both values are assigned once, during construction, and the
+array is never changed; windowScale and surfaceSize, which change later, stay locked.
+And Sdl2GraphicsContext takes the window as an IPlatformWindow plus its SDL handle,
+instead of the internal Sdl2PlatformWindow, which the public
+ISdl2GraphicsApi.CreateContext can't name.
+
+DefaultPlatform.CreateSdl2Window creates the window with any implementation of
+ISdl2GraphicsApi; the Default platform passes an OpenGLGraphicsApi and behaves as
+before.
 
 Used by OpenRA.Platforms.Metal (docs/design/metal-renderer.md, D-019).
 

@@ -40,6 +40,11 @@ namespace OpenRA.Platforms.Metal
 		public void Bind()
 		{
 			context.VerifyThreadAffinity();
+
+			// Once disposed, the native frame buffer is gone; unbinding and the scissor only touch the context.
+			if (disposed)
+				throw new ObjectDisposedException(nameof(MetalFrameBuffer));
+
 			NativeMethods.BindFramebuffer(context.Handle, handle);
 		}
 

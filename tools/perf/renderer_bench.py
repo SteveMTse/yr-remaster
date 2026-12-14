@@ -22,8 +22,9 @@ command-line settings into the ``settings.yaml`` of the folder it runs in. The t
 ``PATH``, the content installed and no game already running: a second game would share the GPU with the
 first and skew both runs.
 
-Exit codes: 0 when both runs worked, and 2 otherwise: a precondition failed, a game failed or timed
-out, or a benchmark file is missing or malformed. argparse's own usage errors report the same code.
+Exit codes: 0 when both runs worked, and 2 otherwise: a precondition failed, a game failed, timed out
+or fell back to another renderer, or a benchmark file is missing or malformed. argparse's own usage
+errors report the same code.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ import argparse
 import math
 import pathlib
 import re
+import statistics
 import subprocess
 import sys
 import time
@@ -59,9 +61,13 @@ EXIT_ERROR = 2  # argparse's own usage errors report the same code.
 PS = ["/bin/ps", "-A", "-o", "pid=,ppid=,rss=,%cpu="]
 PS_FIELDS = 4  # "pid ppid rss %cpu", as PS prints them.
 KB_PER_MB = 1024.0  # ps reports RSS in kilobytes.
+GROWTH_READINGS = 2  # The fewest readings a slope can be drawn through.
+SECONDS_PER_MINUTE = 60
 IOREG = ["/usr/sbin/ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"]
 # The share of the last moments in which the GPU was busy, with every app's work counted.
 GPU_BUSY_PATTERN = re.compile(r'"Device Utilization %"=([0-9]+)')
+# What the engine prints when the renderer it was asked for fails to start and it falls back to another.
+FALLBACK_LINE = "Renderer initialization failed"
 
 
 class BenchError(Exception):
@@ -79,7 +85,10 @@ class Sample:
 
 @dataclass(frozen=True)
 class ProcessSummary:
-    """Mean and peak of every reading of one run; the GPU's are None when ioreg never gave a figure."""
+    """Mean and peak of every reading of one run, and how fast RSS grew over it, in MB a minute.
+
+    The GPU's figures are None when ioreg never gave one; the growth is None with fewer than two readings.
+    """
 
     samples: int
     rss_mean_mb: float
@@ -88,6 +97,7 @@ class ProcessSummary:
     cpu_max: float
     gpu_mean: float | None = None
     gpu_max: float | None = None
+    rss_growth_mb_per_minute: float | None = None
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -221,14 +231,22 @@ def gpu_busy(ioreg_output: str) -> float | None:
     return None if match is None else float(match.group(1))
 
 
-def summarise_samples(samples: list[Sample]) -> ProcessSummary | None:
-    """Mean and max of every reading; None when the game was never sampled."""
+def summarise_samples(samples: list[Sample], sample_seconds: float) -> ProcessSummary | None:
+    """Mean and max of every reading, and RSS's least-squares slope; None when the game was never sampled.
+
+    The readings are `sample_seconds` apart, so a reading's index times that is its time into the run.
+    """
     if not samples:
         return None
 
     rss = [sample.rss_mb for sample in samples]
     cpu = [sample.cpu_percent for sample in samples]
     gpu = [sample.gpu_percent for sample in samples if sample.gpu_percent is not None]
+    growth: float | None = None
+    if len(rss) >= GROWTH_READINGS:
+        times = [index * sample_seconds for index in range(len(rss))]
+        growth = statistics.linear_regression(times, rss).slope * SECONDS_PER_MINUTE
+
     return ProcessSummary(
         samples=len(samples),
         rss_mean_mb=math.fsum(rss) / len(rss),
@@ -237,6 +255,7 @@ def summarise_samples(samples: list[Sample]) -> ProcessSummary | None:
         cpu_max=max(cpu),
         gpu_mean=math.fsum(gpu) / len(gpu) if gpu else None,
         gpu_max=max(gpu) if gpu else None,
+        rss_growth_mb_per_minute=growth,
     )
 
 
@@ -294,6 +313,13 @@ def run(arguments: list[str], log: pathlib.Path, *, sample_seconds: float, timeo
     return samples
 
 
+def check_renderer(log: pathlib.Path, renderer: str) -> None:
+    """Raise BenchError when the game that wrote `log` fell back from `renderer` to another one."""
+    text = log.read_text(encoding="utf-8", errors="replace")
+    if FALLBACK_LINE in text:
+        raise BenchError(f"{renderer} did not start, so the game fell back to another renderer; see {log}")
+
+
 def _table_line(cells: list[str], widths: list[int]) -> str:
     """One table line: the run's name left-aligned, the numbers right-aligned."""
     parts = [cells[0].ljust(widths[0])]
@@ -306,9 +332,24 @@ def _percent(value: float | None) -> str:
     return "-" if value is None else f"{value:.1f}%"
 
 
+def _growth(value: float | None) -> str:
+    """A growth with its sign, so that memory given back reads as such, or a dash for one never measured."""
+    return "-" if value is None else f"{value:+.1f} MB/min"
+
+
 def process_table(rows: Sequence[tuple[str, ProcessSummary | None]]) -> str:
     """A fixed-width table of each run's readings; a run that was never sampled shows dashes."""
-    headers = ["Process", "samples", "RSS mean", "RSS max", "CPU mean", "CPU max", "GPU busy", "GPU max"]
+    headers = [
+        "Process",
+        "samples",
+        "RSS mean",
+        "RSS max",
+        "RSS growth",
+        "CPU mean",
+        "CPU max",
+        "GPU busy",
+        "GPU max",
+    ]
     body: list[list[str]] = []
     for name, summary in rows:
         if summary is None:
@@ -321,6 +362,7 @@ def process_table(rows: Sequence[tuple[str, ProcessSummary | None]]) -> str:
                 str(summary.samples),
                 f"{summary.rss_mean_mb:.0f} MB",
                 f"{summary.rss_max_mb:.0f} MB",
+                _growth(summary.rss_growth_mb_per_minute),
                 _percent(summary.cpu_mean),
                 _percent(summary.cpu_max),
                 _percent(summary.gpu_mean),
@@ -354,6 +396,7 @@ def report(
         + bs.format_table(reference_run),
         f"Candidate: {candidate}\n" + bs.format_table(candidate_run, baseline=reference_run),
         process_table(processes)
+        + "RSS growth is the least-squares slope of RSS over the run; a leak shows as one that stays high.\n"
         + "GPU busy is the whole GPU's, every app's work included, as ioreg reports it.\n",
     ]
     return "\n".join(sections)
@@ -402,8 +445,9 @@ def main(argv: list[str] | None = None) -> int:
         for renderer, arguments in launches.items():
             log = output / f"{renderer}.log"
             samples = run(arguments, log, sample_seconds=args.sample_seconds, timeout=args.timeout)
+            check_renderer(log, renderer)
             runs.append(bs.load_run(support / rt.LOGS_NAME, run_prefix(renderer), args.skip))
-            processes.append((renderer, summarise_samples(samples)))
+            processes.append((renderer, summarise_samples(samples, args.sample_seconds)))
 
         text = report(
             args.reference,

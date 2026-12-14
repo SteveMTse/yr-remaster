@@ -1,0 +1,90 @@
+#if os(macOS)
+import AppKit
+import Metal
+import QuartzCore
+import Testing
+@testable import YRMetal
+
+/// A layer-hosting view, as SDL makes the game window's, in no window.
+@MainActor private func makeView() -> NSView {
+	let view = NSView(frame: NSRect(x: 0, y: 0, width: 64, height: 32))
+	view.layer = CAMetalLayer()
+	view.wantsLayer = true
+	return view
+}
+
+/// The opaque pointer to a view, which the C API receives.
+private func pointer(to view: NSView) -> UnsafeMutableRawPointer {
+	Unmanaged.passUnretained(view).toOpaque()
+}
+
+/// A presenter of a new view, returned with the view: the presenter holds it weakly, and a test that let
+/// it go would test a view that no longer exists.
+@MainActor private func makePresenter() throws -> (view: NSView, presenter: WindowPresenter) {
+	let device = try #require(MTLCreateSystemDefaultDevice())
+	let view = makeView()
+	let presenter = try WindowPresenter(view: pointer(to: view), device: device)
+	return (view, presenter)
+}
+
+/// A view that hosts no CAMetalLayer has nothing for the renderer to draw into.
+@MainActor @Test func aViewWithoutAMetalLayerIsRefused() throws {
+	let device = try #require(MTLCreateSystemDefaultDevice())
+	let view = NSView(frame: NSRect(x: 0, y: 0, width: 64, height: 32))
+	let error = #expect(throws: RendererError.self) { try WindowPresenter(view: pointer(to: view), device: device) }
+	#expect(error?.description == "the game window's view has no CAMetalLayer")
+}
+
+/// The layer must be configured the way the renderer expects before it draws into it.
+@MainActor @Test func thePresenterSetsTheLayerUpForTheRenderer() throws {
+	let (view, _) = try makePresenter()
+	let layer = try #require(view.layer as? CAMetalLayer)
+
+	#expect(layer.device?.registryID == MTLCreateSystemDefaultDevice()?.registryID)
+	#expect(layer.pixelFormat == .bgra8Unorm)
+	#expect(layer.framebufferOnly)
+}
+
+/// Whether the layer waits for the display decides how a frame is paced.
+@MainActor @Test func vsyncDecidesWhetherTheLayerWaitsForTheDisplay() throws {
+	let (view, presenter) = try makePresenter()
+	let layer = try #require(view.layer as? CAMetalLayer)
+
+	presenter.vsync = false
+	#expect(!layer.displaySyncEnabled)
+
+	presenter.vsync = true
+	#expect(layer.displaySyncEnabled)
+}
+
+/// A view in no window can never be seen, so no frame needs a drawable.
+@MainActor @Test func aViewInNoWindowIsNotVisible() throws {
+	let (_, presenter) = try makePresenter()
+
+	#expect(!presenter.isVisible)
+}
+
+/// A new depth texture every frame would allocate every frame, but one of the old size can't serve a
+/// window that changed size.
+@MainActor @Test func theDepthTextureIsKeptForOneSizeAndRemadeForAnother() throws {
+	let (_, presenter) = try makePresenter()
+
+	let first = try #require(presenter.depthTexture(width: 64, height: 32))
+	let again = try #require(presenter.depthTexture(width: 64, height: 32))
+	#expect(first === again)
+
+	let other = try #require(presenter.depthTexture(width: 32, height: 32))
+	#expect(other !== first)
+	#expect(other.width == 32)
+	#expect(other.pixelFormat == .depth32Float)
+}
+
+/// A hidden game with vsync on must not spin at full speed.
+@MainActor @Test func aHiddenFrameWaitsOutARefreshWhileVsyncIsOn() throws {
+	let (_, presenter) = try makePresenter()
+
+	let start = ContinuousClock.now
+	presenter.endFrame(visible: false)
+	#expect(ContinuousClock.now - start >= .milliseconds(10))
+}
+#endif

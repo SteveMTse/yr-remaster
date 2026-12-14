@@ -1,5 +1,6 @@
 import CYRMetal
 import Foundation
+import Metal
 import Testing
 
 @testable import YRMetal
@@ -200,5 +201,55 @@ struct ShaderReflectionTests {
 				attributes: EngineProgram.combined.vertexAttributes.filter { $0.name != "aVertexTint" }
 			)
 		}
+	}
+
+	/// A program whose fragment half is missing must fail at load too, and say which half.
+	@Test func aMissingFragmentFunctionIsRefused() throws {
+		let context = try makeTestContext()
+		let error = #expect(throws: RendererError.self) {
+			try context.makeShader(
+				vertexName: "combined",
+				fragmentName: "no_such_program",
+				stride: EngineProgram.combined.stride,
+				attributes: EngineProgram.combined.vertexAttributes
+			)
+		}
+		#expect(error?.description == "the shaders have no function no_such_program_fragment")
+	}
+
+	/// An attribute the engine declares as another type than the shader reads must fail at load, not
+	/// feed the shader reinterpreted bits.
+	@Test func anAttributeOfTheWrongTypeIsRefused() throws {
+		let context = try makeTestContext()
+		let tint = try #require(EngineProgram.combined.vertexAttributes.first { $0.name == "aVertexTint" })
+		let attributes = EngineProgram.combined.vertexAttributes.map {
+			$0.name == tint.name
+				? VertexAttribute(name: tint.name, type: Int32(YRM_ATTRIBUTE_INT), components: tint.components, offset: tint.offset)
+				: $0
+		}
+
+		let error = #expect(throws: RendererError.self) {
+			try context.makeShader(
+				vertexName: "combined",
+				fragmentName: "combined",
+				stride: EngineProgram.combined.stride,
+				attributes: attributes
+			)
+		}
+		#expect(error?.description == "combined_vertex declares aVertexTint differently from the engine's vertices")
+	}
+
+	/// Every shader includes common.metal's declarations, so a folder without it must be refused by
+	/// name rather than fail to compile with a list of undeclared types.
+	@Test func aShaderFolderWithoutCommonMetalIsRefused() throws {
+		let device = try #require(MTLCreateSystemDefaultDevice())
+		let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+		try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+		defer { try? FileManager.default.removeItem(at: folder) }
+
+		let error = #expect(throws: RendererError.self) {
+			try Shader.makeLibrary(device: device, directory: folder.path)
+		}
+		#expect(error?.description == "\(folder.path) has no common.metal")
 	}
 }

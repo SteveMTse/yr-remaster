@@ -6,6 +6,17 @@ private final class Chunk {}
 
 private typealias Map = PieceMap<Chunk>
 
+/// The runs of `vertices`, as the renderer asks for them into an array it reuses; nil when a run
+/// ends inside a primitive.
+private func sources(_ map: Map, of vertices: Range<Int>, verticesPerPrimitive: Int = 1) -> [Map.Source]? {
+	var reused: [Map.Source] = []
+	guard map.sources(of: vertices, verticesPerPrimitive: verticesPerPrimitive, into: &reused) else {
+		return nil
+	}
+
+	return reused
+}
+
 /// Each source as (vertices, nil for the base or the byte offset in `chunk`).
 private func layout(_ sources: [Map.Source]?, in chunk: Chunk) -> [(Range<Int>, Int?)]? {
 	sources?.map { source in
@@ -20,7 +31,7 @@ private func layout(_ sources: [Map.Source]?, in chunk: Chunk) -> [(Range<Int>, 
 
 private func expectLayout(_ map: Map, _ vertices: Range<Int>, in chunk: Chunk, _ expected: [(Range<Int>, Int?)],
 	sourceLocation: SourceLocation = #_sourceLocation) {
-	let actual = layout(map.sources(of: vertices), in: chunk)
+	let actual = layout(sources(map, of: vertices), in: chunk)
 	#expect(actual?.map(\.0) == expected.map(\.0), sourceLocation: sourceLocation)
 	#expect(actual?.map(\.1) == expected.map(\.1), sourceLocation: sourceLocation)
 }
@@ -39,6 +50,20 @@ private func expectLayout(_ map: Map, _ vertices: Range<Int>, in chunk: Chunk, _
 	expectLayout(map, 0..<100, in: chunk, [(0..<40, nil), (40..<60, 4800), (60..<100, nil)])
 	expectLayout(map, 50..<70, in: chunk, [(50..<60, 4800 + 10 * 48), (60..<70, nil)])
 	expectLayout(map, 60..<70, in: chunk, [(60..<70, nil)])
+}
+
+@Test func aReusedSourceArrayHoldsOnlyTheLastCallsRuns() {
+	let chunk = Chunk()
+	var map = Map(vertexSize: 48)
+	map.add(0..<10, storage: chunk, offset: 0)
+	map.add(20..<30, storage: chunk, offset: 960)
+
+	var reused: [Map.Source] = []
+	#expect(map.sources(of: 0..<40, into: &reused))
+	#expect(reused.map(\.vertices) == [0..<10, 10..<20, 20..<30, 30..<40])
+
+	#expect(map.sources(of: 50..<60, into: &reused))
+	#expect(reused.map(\.vertices) == [50..<60])
 }
 
 @Test func aNewerWriteWinsOverTheMiddleOfAnOlderPiece() {
@@ -127,6 +152,25 @@ private func expectLayout(_ map: Map, _ vertices: Range<Int>, in chunk: Chunk, _
 	expectLayout(map, 0..<100, in: chunk, [(0..<30, 0), (30..<50, nil), (50..<100, 500)])
 }
 
+@Test func aWriteToTheMiddleOfAPieceLeavesItsTwoEndsWhereTheyWere() {
+	let chunk = Chunk()
+	var map = Map(vertexSize: 10)
+	map.add(0..<12, storage: chunk, offset: 64)
+	map.remove(4..<8)
+
+	expectLayout(map, 0..<12, in: chunk, [(0..<4, 64), (4..<8, nil), (8..<12, 64 + 8 * 10)])
+}
+
+@Test func aWriteOverTheJoinOfTwoPiecesShortensEachOfThem() {
+	let chunk = Chunk()
+	var map = Map(vertexSize: 10)
+	map.add(0..<20, storage: chunk, offset: 0)
+	map.add(30..<40, storage: chunk, offset: 300)
+	map.remove(15..<35)
+
+	expectLayout(map, 0..<40, in: chunk, [(0..<15, 0), (15..<35, nil), (35..<40, 300 + 5 * 10)])
+}
+
 @Test func emptyWritesChangeNothing() {
 	let chunk = Chunk()
 	var map = Map(vertexSize: 10)
@@ -135,7 +179,7 @@ private func expectLayout(_ map: Map, _ vertices: Range<Int>, in chunk: Chunk, _
 	map.remove(3..<3)
 
 	#expect(map.pieces.map(\.vertices) == [0..<10])
-	#expect(map.sources(of: 4..<4)?.isEmpty == true)
+	#expect(sources(map, of: 4..<4)?.isEmpty == true)
 }
 
 @Test func takingThePiecesForAFoldForgetsThem() {
@@ -144,22 +188,46 @@ private func expectLayout(_ map: Map, _ vertices: Range<Int>, in chunk: Chunk, _
 	map.add(0..<10, storage: chunk, offset: 0)
 	map.add(20..<30, storage: chunk, offset: 256)
 
-	let folded = map.takeAll()
+	var folded: [Map.Piece] = []
+	let count = map.takeAll { piece in
+		folded.append(piece)
+	}
 
 	#expect(folded.map(\.vertices) == [0..<10, 20..<30])
+	#expect(count == 2)
 	#expect(map.isEmpty)
 	expectLayout(map, 0..<30, in: chunk, [(0..<30, nil)])
+}
+
+@Test func takeAllHandsOverEveryPieceInVertexOrderAndForgetsThem() {
+	let first = Chunk()
+	let second = Chunk()
+	var map = Map(vertexSize: 10)
+	map.add(20..<30, storage: second, offset: 256)
+	map.add(0..<10, storage: first, offset: 0)
+
+	var handedOver: [Map.Piece] = []
+	let count = map.takeAll { handedOver.append($0) }
+
+	#expect(count == 2)
+	#expect(handedOver.map(\.vertices) == [0..<10, 20..<30])
+	#expect(handedOver.map(\.offset) == [0, 256])
+	#expect(map.isEmpty)
+
+	var handedOverAgain = 0
+	#expect(map.takeAll { _ in handedOverAgain += 1 } == 0)
+	#expect(handedOverAgain == 0)
 }
 
 @Test func aQuadDrawSplitsOnlyBetweenQuads() {
 	let chunk = Chunk()
 	var map = Map(vertexSize: 48)
 	map.add(8..<16, storage: chunk, offset: 0)
-	#expect(map.sources(of: 0..<24, verticesPerPrimitive: 4)?.count == 3)
+	#expect(sources(map, of: 0..<24, verticesPerPrimitive: 4)?.count == 3)
 
 	map.add(18..<20, storage: chunk, offset: 4096)
-	#expect(map.sources(of: 0..<24, verticesPerPrimitive: 4) == nil)
-	#expect(map.sources(of: 0..<16, verticesPerPrimitive: 4)?.count == 2)
+	#expect(sources(map, of: 0..<24, verticesPerPrimitive: 4) == nil)
+	#expect(sources(map, of: 0..<16, verticesPerPrimitive: 4)?.count == 2)
 }
 
 @Test func aTriangleDrawCountsItsPrimitivesFromItsFirstVertex() {
@@ -167,6 +235,6 @@ private func expectLayout(_ map: Map, _ vertices: Range<Int>, in chunk: Chunk, _
 	var map = Map(vertexSize: 16)
 	map.add(5..<11, storage: chunk, offset: 0)
 
-	#expect(map.sources(of: 2..<14, verticesPerPrimitive: 3)?.map(\.vertices) == [2..<5, 5..<11, 11..<14])
-	#expect(map.sources(of: 0..<12, verticesPerPrimitive: 3) == nil)
+	#expect(sources(map, of: 2..<14, verticesPerPrimitive: 3)?.map(\.vertices) == [2..<5, 5..<11, 11..<14])
+	#expect(sources(map, of: 0..<12, verticesPerPrimitive: 3) == nil)
 }

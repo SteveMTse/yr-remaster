@@ -282,3 +282,17 @@ def test_an_editor_run_prints_its_diff_folder(
     use(monkeypatch, Steps({50: rp.Comparison(0, 100, 1)}))
     rp.main(["--editor"])
     assert f"diff images: {out / 'editor' / 'diff'}" in capsys.readouterr().out.splitlines()
+
+
+def test_an_os_error_stops_the_run_as_an_error(
+    monkeypatch: pytest.MonkeyPatch, out: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A file the tool can't write is a comparison that could not run (2), not a difference (1)."""
+    del out
+
+    def full(*_: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(rt, "prepare_support_dir", full)
+    assert rp.main([]) == 2
+    assert capsys.readouterr().err == "render_parity: disk full\n"

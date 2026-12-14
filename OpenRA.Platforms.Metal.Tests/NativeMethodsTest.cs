@@ -118,7 +118,7 @@ namespace OpenRA.Platforms.Metal.Tests
 		{
 			var header = Parse();
 
-			Assert.That(header.Functions.Count, Is.AtLeast(39), "the header declares at least 39 functions");
+			Assert.That(header.Functions.Count, Is.AtLeast(38), "the header declares at least 38 functions");
 			Assert.That(header.Functions.ContainsKey("yrm_context_create"), Is.True, "yrm_context_create, which returns a pointer, was found");
 			Assert.That(header.Functions["yrm_shader_uniform"].ReturnsBool, Is.True, "yrm_shader_uniform returns a bool");
 

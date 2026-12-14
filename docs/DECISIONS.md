@@ -116,18 +116,17 @@ engine fork: the renderer is our own assembly, and only engine patches for gaps 
 the platform interfaces are allowed (each with a DECISIONS entry).
 
 ## D-014 — Swift for Apple-native code; game logic stays in OpenRA's C# (2026-12-12, M1)
-Context: Wenbo asked for Swift and Metal, and chose between moving only the
-Apple-native code to Swift and rewriting the game in Swift without OpenRA.
-Decision: every piece of Apple-native code is Swift: the M2b Metal layer
-(`libyrmetal.dylib`, a Swift package exporting a C API with `@_cdecl` for the C#
-renderer to P/Invoke), CADisplayLink pacing, Game Controller and Game Mode
-integration (M11), and the iOS host app (M12). Objective-C is used only where a
-system API has no Swift form. The game simulation, rules, AI and UI stay in the
-OpenRA engine's C#, and the offline developer tools stay in Python (they never
-ship). Rejected: a full Swift rewrite of the engine (lockstep simulation,
-pathfinding, networking, replays, map editor, UI): many times the size of the
-current plan, for no gain the player would see. Consequences: M2b's native layer
-is written in Swift; the C# side marshals only plain C types across the boundary.
+Context: Wenbo asked for Swift and Metal, and chose between moving only the Apple-native
+code to Swift and rewriting the game in Swift without OpenRA. Decision: every piece of
+Apple-native code is Swift: the M2b Metal layer (`libyrmetal.dylib`, a Swift package
+exporting a C API (`@c @implementation`, D-028) for the C# renderer to P/Invoke),
+CADisplayLink pacing, Game Controller and Game Mode integration (M11), and the iOS host
+app (M12). Objective-C is used only where a system API has no Swift form. The game
+simulation, rules, AI and UI stay in the OpenRA engine's C#, and the offline developer
+tools stay in Python (they never ship). Rejected: a full Swift rewrite of the engine
+(lockstep simulation, pathfinding, networking, replays, map editor, UI): many times the
+size of the current plan, for no gain the player would see. Consequences: M2b's native
+layer is written in Swift; the C# side marshals only plain C types across the boundary.
 
 ## D-015 — Reach release-20250330 by merging upstream OpenRA/ra2#814 (2026-12-12, M2)
 Context: M2 moves the mod to the newest stable engine, `release-20250330` (the
@@ -259,14 +258,16 @@ so that change stays local.
 Context: comparing renderers needs both to draw the same frames, but the engine seeds
 its unsynced generators from the clock. Terrain tile variants (`DefaultTileCache`),
 resource variants (`World.LocalRandom`) and cosmetic effects (`Game.CosmeticRandom`)
-change on every playback of a replay: two OpenGL playbacks of one replay differed in
-73% of their pixels. Decision: `engine-patches/0002-reproducible-cosmetics.patch` adds
-`Debug.ReproducibleCosmetics`. With it on, a new world reseeds `Game.CosmeticRandom`
-from the game's seed, which the replay records, and `World.LocalRandom` and the tile
-cache are seeded from it. The loading screen gets a generator of its own: it drew one
-message from `Game.CosmeticRandom` per redraw, a count that depends on how fast the
-game loads. The setting is off by default and the game behaves as before. With it on,
-every OpenGL and Metal playback of the parity replay is identical to the pixel.
+change on every playback of a replay: two OpenGL playbacks of one replay differed in 73%
+of their pixels. Decision: `engine-patches/0002-reproducible-cosmetics.patch` seeds
+`World.LocalRandom` and the tile cache from `Game.CosmeticRandom`, and adds
+`Debug.ReproducibleCosmetics`, with which a new world reseeds `Game.CosmeticRandom` from
+the game's seed, which the replay records. The loading screen gets a generator of its
+own: it drew one message from `Game.CosmeticRandom` per redraw, a count that depends on
+how fast the game loads. With the setting on, every OpenGL and Metal playback of the
+parity replay is identical to the pixel. It is off by default; off, the generators are
+still seeded from the clock, if indirectly: the two take their seeds from a draw of
+`Game.CosmeticRandom`, and the loading screen no longer draws from it.
 Rejected:
 - reseeding from a mod trait: `LocalRandom` is readonly and created before any trait,
   and the tile cache's generator is private, so only reflection reaches them;
@@ -338,3 +339,71 @@ compares those screenshots. Rejected:
 - masking the timer out of the comparison: it would hide a renderer's own mistakes there.
 
 Consequences: three engine patches. All of them are small enough to offer upstream.
+
+## D-027 — Benchmark the renderers on an AI skirmish of our own (2026-12-12, M2b)
+Context: M2b must report frame time (CPU and GPU) and memory for both renderers, on M1's
+baseline scene and on a large late-game skirmish. M1's benchmark replay no longer plays:
+replays are tied to the engine version, and M2 upgraded the engine (D-024). M1's scene was a
+3-minute game against one AI on a multiplayer map, played by hand.
+Decision: a test map, `perf-skirmish`, on the parity map's ground (130×146, two ore fields).
+Four AIs (`Bot: test`), all enemies, each start from a construction yard in a corner with
+50,000 credits; the local player only watches, with the whole map revealed. A script tours the
+camera over the middle and the four bases, 30 seconds each. The map's rules end the game at
+tick 18000 (12 minutes). One recorded game is played back by `renderer_bench.py` with OpenGL,
+then Metal. The first 3 minutes (ticks 1-4500) stand in for M1's scene, the last 3
+(13501-18000) for the late game; `bench_summary.py --ticks` summarises each window.
+Rejected:
+- replaying M1's game again by hand on the current engine: slow, and no two hand-played games
+  load the renderers alike;
+- building the map from M1's multiplayer map: that map is imported from the original game, so
+  it can't be committed;
+- giving the AIs MCVs: they drive them toward the middle of the map before deploying, away from
+  where the camera looks;
+- a scene staged by the script alone: a still scene has no AI armies, production or fights.
+
+Consequences: M1's numbers stay in the report for reference, but only the two renderers on the
+same replay are compared. The map's files must not change between recording and playback, since
+a replay names its map by a hash of them.
+
+## D-028 — Export the C API with `@c @implementation` (2026-12-12, M2b)
+Context: D-014 had the native layer export its C API with `@_cdecl`. That attribute is
+underscored, so not a supported part of the language, and it checks nothing against
+`yrmetal.h`: a Swift function and its prototype could disagree on a parameter's type or
+order, and the C# tests, which check the P/Invoke declarations against the same header,
+would still pass while the calls read garbage. Decision: `CAPI.swift` implements the
+header's prototypes with `@c @implementation`, so the compiler checks each function's
+signature against its declaration in the header. Both sides of the boundary are then
+held to one declaration: Swift by the compiler, C# by its tests. D-014 stands otherwise.
+Rejected: `@_cdecl` with a test comparing the exported symbols with the header, which
+finds a missing function but not a wrong parameter.
+
+## D-029 — Leave a capped frame rate to the engine's loop (2026-12-12, M2b)
+Context: the Metal design planned to present each frame with
+`present(afterMinimumDuration: 1 / MaxFramerate)` when `CapFramerate` is on, so that a
+60 fps cap shows evenly on a 120 Hz panel. The native side was written, but nothing on
+the C# side ever set the interval. A minimum duration is rounded up to whole refreshes
+on a display with a fixed rate, so a cap that doesn't divide the rate would run below
+the cap: a 50 fps cap on a 60 Hz screen would show 30 fps. Only variable-refresh panels
+avoid that, and the engine's `Game.Loop` already holds both renderers to the cap by
+sleeping between frames. Decision: frames are presented as soon as they are drawn, and
+the unused interval (`yrm_context_set_frame_interval` and what it set) is removed. A
+hidden window still sleeps out one refresh per frame while VSync is on. Rejected: wiring
+the interval for every display, for the reason above; telling variable-refresh displays
+apart, which belongs with the display-link pacing that D-021 leaves to M12.
+Consequences: a capped frame rate looks as it does with OpenGL.
+
+## D-030 — Drain an autorelease pool in every C API call (2026-12-12, M2b)
+Context: Metal hands out command buffers, encoders and drawables autoreleased. The
+engine's own loop runs the game thread, and SDL drains a pool only around its event
+pump, so nothing drained the objects the renderer made. Replaying the benchmark game
+unpaced, the heap held 311,204 render encoders, 246,213 blit encoders and 94,850
+drawables after 190 seconds, and the game's memory grew by 0.8 MB a second.
+Decision: every C API function runs its whole body in an autorelease pool of its own
+(`drained` in `CAPI.swift`), and a test fails for any function that doesn't. A push
+and a pop cost tens of nanoseconds, so even a thousand calls a frame cost well under
+0.1 ms. Rejected: one pool per frame, pushed in `yrm_bind_window` and popped in
+`yrm_present`, because calls made outside a frame (loading textures and shaders) would
+still leak, and a frame that never presents would leave its pool open; draining from
+C# through `objc_autoreleasePoolPush`, which would split one rule over two languages.
+Consequences: on the same replay the heap holds a handful of drawables and its malloc
+total stays at 36–37 MB; the iOS host in M12 inherits the same behaviour.

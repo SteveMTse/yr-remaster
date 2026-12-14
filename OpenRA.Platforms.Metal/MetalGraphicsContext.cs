@@ -32,6 +32,8 @@ namespace OpenRA.Platforms.Metal
 		readonly ConcurrentQueue<Action> releases = new();
 		readonly byte[] messageBuffer = new byte[1024];
 		readonly PerfItem gpuTime;
+		readonly PerfItem drawableWait;
+		readonly PerfItem gpuWait;
 
 		IntPtr boundVertices;
 		IntPtr boundIndices;
@@ -58,9 +60,14 @@ namespace OpenRA.Platforms.Metal
 			GLVersion = $"Metal ({NativeMethods.Text(name)})";
 
 			// Ticked once a frame, as the engine's own render items are, so that the perf graph and the benchmark
-			// files hold the GPU's frame time next to the CPU's.
+			// files hold the GPU's frame time next to the CPU's, along with the two waits inside a flip: one for a
+			// drawable from the window's layer, one for an older command buffer.
 			gpuTime = PerfHistory.Items["render_gpu"];
 			gpuTime.HasNormalTick = false;
+			drawableWait = PerfHistory.Items["flip_drawable"];
+			drawableWait.HasNormalTick = false;
+			gpuWait = PerfHistory.Items["flip_gpu"];
+			gpuWait.HasNormalTick = false;
 		}
 
 		public void VerifyThreadAffinity()
@@ -170,28 +177,27 @@ namespace OpenRA.Platforms.Metal
 		public void EnableScissor(int x, int y, int width, int height)
 		{
 			VerifyThreadAffinity();
-
-			if (width < 0)
-				width = 0;
-
-			if (height < 0)
-				height = 0;
-
-			var windowSize = window.EffectiveWindowSize;
-			var surfaceSize = window.SurfaceSize;
-			var scale = window.EffectiveWindowScale;
-
-			// The engine scales its UI in effective pixels while the drawable is sized in native ones.
-			if (windowSize != surfaceSize)
-			{
-				x = (int)Math.Round(scale * x);
-				y = (int)Math.Round(scale * y);
-				width = (int)Math.Round(scale * width);
-				height = (int)Math.Round(scale * height);
-			}
+			var scissor = SurfaceScissor(new Rectangle(x, y, width, height),
+				window.EffectiveWindowSize, window.SurfaceSize, window.EffectiveWindowScale);
 
 			// The scissor is context-global and clips whatever target is bound, window or framebuffer, as OpenGL's does.
-			NativeMethods.SetScissor(Handle, x, y, width, height);
+			NativeMethods.SetScissor(Handle, scissor.X, scissor.Y, scissor.Width, scissor.Height);
+		}
+
+		// The engine lays its UI out in effective pixels while the drawable is sized in native ones, so a scissor is
+		// scaled before it reaches Metal, as the engine's OpenGL context does. Kept pure so tests need no window.
+		internal static Rectangle SurfaceScissor(Rectangle scissor, Size windowSize, Size surfaceSize, float scale)
+		{
+			var width = Math.Max(scissor.Width, 0);
+			var height = Math.Max(scissor.Height, 0);
+			if (windowSize == surfaceSize)
+				return new Rectangle(scissor.X, scissor.Y, width, height);
+
+			return new Rectangle(
+				(int)Math.Round(scale * scissor.X),
+				(int)Math.Round(scale * scissor.Y),
+				(int)Math.Round(scale * width),
+				(int)Math.Round(scale * height));
 		}
 
 		public void DisableScissor()
@@ -212,7 +218,11 @@ namespace OpenRA.Platforms.Metal
 			// The GPU finishes a frame after it is presented, so this is the last frame it has finished.
 			NativeMethods.ContextStats(Handle, out var stats);
 			gpuTime.Val = stats.GpuMilliseconds;
+			drawableWait.Val = stats.DrawableWaitMilliseconds;
+			gpuWait.Val = stats.GpuWaitMilliseconds;
 			gpuTime.Tick();
+			drawableWait.Tick();
+			gpuWait.Tick();
 
 			LogMessages();
 		}
@@ -284,6 +294,7 @@ namespace OpenRA.Platforms.Metal
 
 		public void Dispose()
 		{
+			VerifyThreadAffinity();
 			if (IsDisposed)
 				return;
 

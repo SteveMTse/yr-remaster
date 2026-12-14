@@ -123,6 +123,8 @@ typedef struct yrm_stats
 	uint64_t upload_bytes;                // vertex and texture data the engine wrote
 	uint64_t ring_bytes;                  // of which went to the upload ring: the GPU still read its buffer
 	double gpu_milliseconds;              // GPU time of the last completed frame
+	double drawable_wait_milliseconds;    // the last frame's wait for a drawable from the window's layer
+	double gpu_wait_milliseconds;         // the last frame's wait for an older command buffer to finish
 } yrm_stats;
 
 // Context. `view` is the SDL_MetalView of the game's window (an NSView or UIView whose layer
@@ -131,7 +133,6 @@ typedef struct yrm_stats
 yrm_context *yrm_context_create(void *view, const char *shader_directory, char *error, int32_t error_capacity);
 void yrm_context_destroy(yrm_context *context);
 void yrm_context_set_vsync(yrm_context *context, bool enabled);
-void yrm_context_set_frame_interval(yrm_context *context, double seconds);   // 0: none
 int32_t yrm_context_device_name(yrm_context *context, char *buffer, int32_t capacity);
 void yrm_context_stats(yrm_context *context, yrm_stats *stats);
 // Copies the oldest unread report into `buffer` and returns its length; 0 when there is none.

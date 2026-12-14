@@ -77,7 +77,10 @@ namespace OpenRA.Mods.RA2.Projectiles
 		readonly WVec upVector;
 		readonly MersenneTwister random;
 		readonly bool hasLaunchEffect;
-		readonly HashSet<(Color Color, WPos[] Offsets)> zaps;
+
+		// An array, not a set: Distort() draws from `random` for each zap in turn, so the zaps must be
+		// visited in a fixed order, which a HashSet doesn't promise.
+		readonly (Color Color, WPos[] Offsets)[] zaps;
 
 		[Sync]
 		readonly WPos target, source;
@@ -117,8 +120,8 @@ namespace OpenRA.Mods.RA2.Projectiles
 					upVector = 1024 * upVector / upVector.Length;
 			}
 
-			zaps = new HashSet<(Color, WPos[])>();
-			foreach (var c in colors)
+			zaps = new (Color, WPos[])[colors.Length];
+			for (var z = 0; z < zaps.Length; z++)
 			{
 				var numSegments = (direction.Length - 1) / info.SegmentLength.Length + 1;
 				var offsets = new WPos[numSegments + 1];
@@ -130,7 +133,7 @@ namespace OpenRA.Mods.RA2.Projectiles
 				for (var i = 1; i < numSegments; i++)
 					offsets[i] = WPos.LerpQuadratic(source, target, angle, i, numSegments);
 
-				zaps.Add((c, offsets));
+				zaps[z] = (colors[z], offsets);
 			}
 		}
 

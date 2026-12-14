@@ -51,18 +51,17 @@ final class VertexBuffer {
 	/// Copies every piece into the base with `blit`, in command buffer `serial`, and returns
 	/// how many it copied.
 	func fold(with blit: any MTLBlitCommandEncoder, serial: UInt64) -> Int {
-		let folded = pieces.takeAll()
-		for piece in folded {
+		let folded = pieces.takeAll { piece in
 			blit.copy(
 				from: piece.storage, sourceOffset: piece.offset, to: base,
 				destinationOffset: piece.vertices.lowerBound * vertexSize, size: piece.vertices.count * vertexSize)
 		}
 
-		if !folded.isEmpty {
+		if folded > 0 {
 			lastUse = max(lastUse, serial)
 		}
 
-		return folded.count
+		return folded
 	}
 }
 

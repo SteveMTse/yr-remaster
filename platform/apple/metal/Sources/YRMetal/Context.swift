@@ -65,9 +65,17 @@ final class Context {
 	private enum VertexRuns {
 		/// All from the base buffer, as the engine asked for them.
 		case base
-		/// Runs from the base and from pieces, each drawn from its own first vertex.
-		case runs([PieceMap<any MTLBuffer>.Source])
+		/// Runs from the base and from pieces, each drawn from its own first vertex: `splitRuns`.
+		case runs
 	}
+
+	/// The time the frame being encoded has spent waiting, reported in `stats` when it is
+	/// presented: once for a drawable from the window's layer, once for an older command buffer.
+	private var drawableWait: Duration = .zero
+	private var gpuWait: Duration = .zero
+
+	/// The runs of the draw being encoded; every split draw reuses it, so splitting allocates nothing.
+	private var splitRuns: [PieceMap<any MTLBuffer>.Source] = []
 
 	let device: any MTLDevice
 	private let queue: any MTLCommandQueue
@@ -148,11 +156,6 @@ final class Context {
 
 	func setVSync(_ enabled: Bool) {
 		presenter?.vsync = enabled
-	}
-
-	/// The shortest time a frame stays on screen; 0 (or anything not a positive number) for none.
-	func setFrameInterval(_ seconds: Double) {
-		presenter?.frameInterval = seconds > 0 && seconds.isFinite ? seconds : 0
 	}
 
 	func statistics() -> yrm_stats {
@@ -275,14 +278,18 @@ final class Context {
 			return
 		}
 
-		guard let destination = texture.backingForCopy(width: width, height: height) else {
-			reportNoMemory(width: width, height: height)
-			return
-		}
-
 		flushPendingClear()
 		split()
 		guard let blit = encodingCommandBuffer()?.makeBlitCommandEncoder() else {
+			messages.report("copy-blit", "Metal gave no blit encoder, so a copy into a texture was skipped")
+			return
+		}
+
+		// The texture takes its new backing only once the copy is sure to be encoded, so a
+		// skipped copy leaves it as it was.
+		guard let destination = texture.backingForCopy(width: width, height: height) else {
+			blit.endEncoding()
+			reportNoMemory(width: width, height: height)
 			return
 		}
 
@@ -469,15 +476,25 @@ final class Context {
 		flushPendingClear()
 		endPass(keepingDepth: true)
 		let shown = drawable
-		if let shown, let presenter, let buffer = encodingCommandBuffer() {
-			presenter.present(shown, with: buffer)
+		if let shown, let buffer = encodingCommandBuffer() {
+			buffer.present(shown)
 		}
 
 		drawable = nil
 		windowClear = PendingClear()
 		commit(endsFrame: true)
+		stats.drawable_wait_milliseconds = Self.milliseconds(drawableWait)
+		stats.gpu_wait_milliseconds = Self.milliseconds(gpuWait)
+		drawableWait = .zero
+		gpuWait = .zero
 		stats.frames += 1
 		presenter?.endFrame(visible: shown != nil)
+	}
+
+	/// `duration` in milliseconds, as the stats report times.
+	private static func milliseconds(_ duration: Duration) -> Double {
+		let components = duration.components
+		return Double(components.seconds) * 1000 + Double(components.attoseconds) / 1e15
 	}
 
 	private func isDrawable(_ call: DrawCall) -> Bool {
@@ -514,11 +531,11 @@ final class Context {
 
 		if let indices = call.indices {
 			if indices.isQuads, call.first % 6 == 0, call.count % 6 == 0,
-				let runs = pieces.sources(of: call.first / 6 * 4..<(call.first + call.count) / 6 * 4, verticesPerPrimitive: 4) {
-				return .runs(runs)
+				pieces.sources(of: call.first / 6 * 4..<(call.first + call.count) / 6 * 4, verticesPerPrimitive: 4, into: &splitRuns) {
+				return .runs
 			}
-		} else if let runs = pieces.sources(of: call.first..<call.first + call.count, verticesPerPrimitive: 3) {
-			return .runs(runs)
+		} else if pieces.sources(of: call.first..<call.first + call.count, verticesPerPrimitive: 3, into: &splitRuns) {
+			return .runs
 		}
 
 		messages.report("early-fold", "a draw that pieces would split mid-primitive folded its vertex buffer first")
@@ -541,8 +558,8 @@ final class Context {
 			}
 
 			stats.draws += 1
-		case .runs(let sources):
-			for source in sources {
+		case .runs:
+			for source in splitRuns {
 				switch source.location {
 				case .base:
 					encoder.setVertexBuffer(vertices.base, offset: source.vertices.lowerBound * vertices.vertexSize,
@@ -561,7 +578,7 @@ final class Context {
 				}
 			}
 
-			stats.draws += UInt64(sources.count)
+			stats.draws += UInt64(splitRuns.count)
 		}
 	}
 
@@ -689,13 +706,21 @@ final class Context {
 	/// The window's drawable and depth, acquiring the drawable at the frame's first window pass,
 	/// as late as possible; nil while the window can't be seen.
 	private func windowAttachments() -> (color: any MTLTexture, depth: any MTLTexture)? {
+		// Without a presenter the window is 0×0, so no draw or clear gets this far.
 		guard let presenter else {
-			messages.report("no-window", "this context has no window, so draws to the window are skipped")
 			return nil
 		}
 
 		if drawable == nil {
-			guard presenter.isVisible, let next = presenter.nextDrawable() else {
+			guard presenter.isVisible else {
+				return nil
+			}
+
+			// Timed before the check: a drawable that never comes is the longest wait of all.
+			let start = ContinuousClock.now
+			let next = presenter.nextDrawable()
+			drawableWait += ContinuousClock.now - start
+			guard let next else {
 				return nil
 			}
 
@@ -830,7 +855,9 @@ final class Context {
 		inFlight.removeAll { progress.isIdle(lastUse: $0.serial) }
 		while inFlight.count >= Self.maxCommandBuffersInFlight {
 			let oldest = inFlight.removeFirst()
+			let start = ContinuousClock.now
 			oldest.buffer.waitUntilCompleted()
+			gpuWait += ContinuousClock.now - start
 			// The completion handler may not have run yet, and the ring must see the chunk free.
 			progress.complete(oldest.serial)
 		}

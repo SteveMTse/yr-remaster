@@ -32,9 +32,6 @@ final class WindowPresenter {
 	private var depth: (any MTLTexture)?
 	private var lastFrame = CACurrentMediaTime()
 
-	/// The shortest time between two presented frames; 0 for none.
-	var frameInterval = 0.0
-
 	/// Whether presenting waits for the display's refresh.
 	var vsync = true {
 		didSet {
@@ -98,23 +95,12 @@ final class WindowPresenter {
 		return depth
 	}
 
-	/// Presents `drawable` once `buffer` is done with it, no sooner than `frameInterval`
-	/// after the previous frame, so a capped frame rate shows evenly on any refresh rate.
-	func present(_ drawable: any CAMetalDrawable, with buffer: any MTLCommandBuffer) {
-		if frameInterval > 0 {
-			buffer.present(drawable, afterMinimumDuration: frameInterval)
-		} else {
-			buffer.present(drawable)
-		}
-	}
-
-	/// Ends a frame. While the window can't be seen and frames are paced, waits out the rest
-	/// of one refresh (or of `frameInterval`), so a hidden game neither spins at full speed nor
-	/// blocks on drawables that come late or never.
+	/// Ends a frame. While the window can't be seen and vsync is on, waits out the rest of one
+	/// refresh, so a hidden game neither spins at full speed nor blocks on drawables that come
+	/// late or never.
 	func endFrame(visible: Bool) {
-		if !visible, vsync || frameInterval > 0 {
-			let interval = max(frameInterval, 1 / Double(refreshRate))
-			let wait = lastFrame + interval - CACurrentMediaTime()
+		if !visible, vsync {
+			let wait = lastFrame + 1 / Double(refreshRate) - CACurrentMediaTime()
 			if wait > 0 {
 				usleep(useconds_t(wait * 1e6))
 			}

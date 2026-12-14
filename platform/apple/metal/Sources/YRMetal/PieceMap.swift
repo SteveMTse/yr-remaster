@@ -69,21 +69,29 @@ struct PieceMap<Storage: AnyObject> {
 		_ = cut(vertices)
 	}
 
-	/// Returns every piece, to be folded into the base, and forgets them.
-	mutating func takeAll() -> [Piece] {
-		defer { pieces.removeAll(keepingCapacity: true) }
-		return pieces
-	}
-
-	/// The runs that make up `vertices`, in order. A draw of whole primitives of
-	/// `verticesPerPrimitive` vertices, counted from `vertices.lowerBound`, can only be split
-	/// between primitives: nil if a run ends inside one.
-	func sources(of vertices: Range<Int>, verticesPerPrimitive: Int = 1) -> [Source]? {
-		guard !vertices.isEmpty else {
-			return []
+	/// Calls `body` with every piece, in vertex order, to be folded into the base, then forgets
+	/// them all. Returns how many there were.
+	mutating func takeAll(_ body: (Piece) -> Void) -> Int {
+		let folded = pieces.count
+		for piece in pieces {
+			body(piece)
 		}
 
-		var sources: [Source] = []
+		pieces.removeAll(keepingCapacity: true)
+		return folded
+	}
+
+	/// The runs that make up `vertices`, in order, replacing whatever `sources` held. A draw of
+	/// whole primitives of `verticesPerPrimitive` vertices, counted from `vertices.lowerBound`, can
+	/// only be split between primitives: false if a run other than the last ends inside one, and
+	/// then `sources` holds nothing useful. The caller reuses one array for every draw, so splitting
+	/// a draw allocates nothing.
+	func sources(of vertices: Range<Int>, verticesPerPrimitive: Int = 1, into sources: inout [Source]) -> Bool {
+		sources.removeAll(keepingCapacity: true)
+		guard !vertices.isEmpty else {
+			return true
+		}
+
 		var next = vertices.lowerBound
 		for piece in pieces where piece.vertices.overlaps(vertices) {
 			let lower = max(piece.vertices.lowerBound, vertices.lowerBound)
@@ -105,14 +113,11 @@ struct PieceMap<Storage: AnyObject> {
 			($0.vertices.upperBound - vertices.lowerBound) % verticesPerPrimitive != 0
 		}
 
-		if splitsAPrimitive {
-			return nil
-		}
-
-		return sources
+		return !splitsAPrimitive
 	}
 
-	/// Removes `vertices` from every piece and returns where a piece holding them would go.
+	/// Removes `vertices` from every piece, in place so that a write allocates nothing, and returns
+	/// where a piece holding them would go.
 	private mutating func cut(_ vertices: Range<Int>) -> Int {
 		guard let first = pieces.firstIndex(where: { $0.vertices.upperBound > vertices.lowerBound }) else {
 			return pieces.count
@@ -127,20 +132,24 @@ struct PieceMap<Storage: AnyObject> {
 			return first
 		}
 
-		var kept: [Piece] = []
+		// Read before shortening: one piece cut in the middle is both head and tail.
 		let head = pieces[first]
+		let tail = pieces[last - 1]
+		var kept = first
 		if head.vertices.lowerBound < vertices.lowerBound {
-			kept.append(Piece(vertices: head.vertices.lowerBound..<vertices.lowerBound, storage: head.storage, offset: head.offset))
+			pieces[first].vertices = head.vertices.lowerBound..<vertices.lowerBound
+			kept += 1
 		}
 
-		let tail = pieces[last - 1]
 		if tail.vertices.upperBound > vertices.upperBound {
 			let skipped = vertices.upperBound - tail.vertices.lowerBound
-			kept.append(Piece(vertices: vertices.upperBound..<tail.vertices.upperBound, storage: tail.storage,
-				offset: tail.offset + skipped * vertexSize))
+			let remainder = Piece(vertices: vertices.upperBound..<tail.vertices.upperBound, storage: tail.storage,
+				offset: tail.offset + skipped * vertexSize)
+			pieces.replaceSubrange(kept..<last, with: CollectionOfOne(remainder))
+		} else {
+			pieces.removeSubrange(kept..<last)
 		}
 
-		pieces.replaceSubrange(first..<last, with: kept)
 		return head.vertices.lowerBound < vertices.lowerBound ? first + 1 : first
 	}
 
