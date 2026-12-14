@@ -24,7 +24,8 @@
      splash-harmless         a barrel blown up between two tanks hurts the free one but not the held one;
      building-erased         a held sentry gun, set to fire at will, leaves a GI in its reach unharmed, and is
                              erased in EraseTicks;
-     transport-frozen        a held transport ordered to unload keeps its two soldiers, who die with it;
+     transport-frozen        a held transport ordered to unload keeps its two soldiers, who die with it, and lets
+                             no other aboard;
      slowed-reload-erases    a legionnaire whose reload a condition triples still erases its tank;
      killed-releases         a legionnaire killed while it holds a tank lets it drive off at once, unharmed;
      drone-held              a tank a drone rides in takes no hit from it while held, and is hit again once let go;
@@ -543,7 +544,8 @@ RunBuildingErased = function(onDone)
 	end)
 end
 
--- A held transport ordered to unload keeps its two soldiers aboard, and they die with it when it is erased.
+-- A held transport neither unloads nor loads: ordered to unload, it keeps its two soldiers aboard, a third ordered
+-- aboard stays out, and the two die with it when it is erased.
 RunTransportFrozen = function(onDone)
 	local case = "transport-frozen"
 	TestMap.Look(TransportFrozenLane)
@@ -556,16 +558,24 @@ RunTransportFrozen = function(onDone)
 		transport.LoadPassenger(soldiers[i])
 	end
 
+	local boarder = CreateHeld("e2", Enemy, TransportFrozenLane + TargetOffset + CVec.New(0, 2))
+
 	Trigger.AfterDelay(SettleDelay, function()
 		legionnaire.Attack(transport, true, true)
 
 		Trigger.AfterDelay(OrderDelay, function()
 			transport.UnloadPassengers()
+			boarder.EnterTransport(transport)
 
 			Trigger.AfterDelay(HoldDelay, function()
 				local aboard = transport.PassengerCount
 				if aboard < #soldiers then
 					TestMap.Report(case, false, "the held transport let " .. #soldiers - aboard .. " soldiers out")
+					return
+				end
+
+				if aboard > #soldiers or not boarder.IsInWorld then
+					TestMap.Report(case, false, "the held transport took a soldier aboard")
 					return
 				end
 
@@ -580,7 +590,8 @@ RunTransportFrozen = function(onDone)
 					if living > 0 then
 						TestMap.Report(case, false, living .. " of its soldiers outlived the erased transport")
 					else
-						TestMap.Report(case, true, "the held transport kept its two soldiers, who died with it")
+						TestMap.Report(case, true,
+							"the held transport kept its two soldiers, took no other, and they died with it")
 						onDone()
 					end
 				end)
