@@ -133,5 +133,55 @@ namespace OpenRA.Mods.YR.Tests
 				Assert.That(ConditionImplication.HoldsWhile(expression, "c1"), Is.True);
 			});
 		}
+
+		[Test]
+		public void AComparisonWithTheConditionNeitherHoldsNorFails()
+		{
+			Assert.Multiple(() =>
+			{
+				Assert.That(ConditionImplication.HoldsWhile(new BooleanExpression("frozen > 0"), Frozen), Is.False);
+				Assert.That(ConditionImplication.HoldsWhile(new BooleanExpression("frozen != 0"), Frozen), Is.False);
+				Assert.That(ConditionImplication.FailsWhile(new BooleanExpression("frozen == 0"), Frozen), Is.False);
+			});
+		}
+
+		[Test]
+		public void AComparisonOfAnotherConditionDoesNotFail()
+		{
+			Assert.That(ConditionImplication.FailsWhile(new BooleanExpression("!frozen && lowpower < 2"), Frozen), Is.False);
+		}
+
+		[Test]
+		public void ParenthesesAreFollowed()
+		{
+			Assert.Multiple(() =>
+			{
+				Assert.That(ConditionImplication.HoldsWhile(new BooleanExpression("(frozen || lowpower) && (frozen || !lowpower)"), Frozen), Is.True);
+				Assert.That(ConditionImplication.FailsWhile(new BooleanExpression("!(frozen || lowpower)"), Frozen), Is.True);
+			});
+		}
+
+		[Test]
+		public void ANameWithADashOrDigitsIsACondition()
+		{
+			Assert.Multiple(() =>
+			{
+				Assert.That(ConditionImplication.HoldsWhile(new BooleanExpression("build-incomplete || frozen"), Frozen), Is.True);
+				Assert.That(ConditionImplication.FailsWhile(new BooleanExpression("!rank2 && !frozen"), Frozen), Is.True);
+			});
+		}
+
+		[Test]
+		public void ACountingExpressionIsRefusedBeforeItsConditionsAreCounted()
+		{
+			// The comparison is refused before the conditions are counted, so the seventeen others don't make it throw.
+			var expression = new BooleanExpression(Disjunction(17) + " || frozen > 0");
+
+			Assert.Multiple(() =>
+			{
+				Assert.That(ConditionImplication.HoldsWhile(expression, Frozen), Is.False);
+				Assert.That(ConditionImplication.FailsWhile(expression, Frozen), Is.False);
+			});
+		}
 	}
 }
