@@ -6,18 +6,19 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 - **Milestone:** M3 (YR Allied and Soviet additions). M3a (rules) is done: four stacked
   PRs, #15 to #18 ([report](reports/M3a.md)). M3b (the V3, the dreadnought and Boris, with
-  their missiles and planes) is next, stacked on M3a's last part, per Wenbo's standing
-  instruction. M2b's nine PRs (#6 to #14) wait for him too.
-- **Branch:** `m3-yr-allied-soviet` (PR #18), on `m3a-3-fortress-chopper` (#17),
-  `m3a-2-first-types` (#16) and `m3a-1-importers` (#15), on `m2b-metal-renderer` (PR #14),
-  on M2b's parts 1 to 8 (#6 to #13), on `m2-yr-skeleton` (PR #5), on `m1-stock-ra2` (PR #4),
-  on M0 (PR #3).
-- **Next action:** M3b, on `m3b-spawned-actors`: its design note, C# with unit tests,
-  importer rows, rules and the V3's and Boris's test maps are written; next are the
-  dreadnought's test map, every map's runs and breaks, the skirmish, the review and the
-  PRs ([plan](design/m3-yr-allied-soviet.md)).
-- **M3's size:** past double PLAN.md's estimate, most likely; M3a alone came to three
-  times its planned share (see the M3a report's "Next").
+  their missiles and planes) is done: two stacked PRs on M3a's last part
+  ([report](reports/M3b.md)). M3c (the terror drone and the chrono legionnaire) is next,
+  stacked on M3b's last part, per Wenbo's standing instruction. M2b's nine PRs (#6 to #14)
+  wait for him too.
+- **Branch:** `m3b-spawned-actors` (M3b's part 2), on `m3b-1-missiles` (part 1), on
+  `m3-yr-allied-soviet` (PR #18), on `m3a-3-fortress-chopper` (#17), `m3a-2-first-types`
+  (#16) and `m3a-1-importers` (#15), on `m2b-metal-renderer` (PR #14), on M2b's parts 1 to 8
+  (#6 to #13), on `m2-yr-skeleton` (PR #5), on `m1-stock-ra2` (PR #4), on M0 (PR #3).
+- **Next action:** M3c, on `m3c-units-on-units`: its design note, drafted and critiqued,
+  goes on the branch first; then the interfaces as compiling stubs, the core tests and the
+  delegated implementation ([plan](reports/M3b.md#next-m3c-plan)).
+- **M3's size:** past double PLAN.md's estimate: M3a came to about 10,400 changed lines and
+  M3b to about 5,650, with M3c still to come.
 - **CI:** from M2b's part 6 (PR #11) on, every PR failed CI's shellcheck on one line of
   `fetch-engine.sh` (SC2236, which the local shellcheck doesn't report). The fix is on
   part 6's branch, merged into each branch above it.
@@ -30,7 +31,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M1 | Stock RA2 on Mac | ✅ PR #4 open | [M1](reports/M1.md) |
 | M2 | Engine, yr skeleton, importers | ✅ PR open | [M2](reports/M2.md) |
 | M2b | Metal renderer in Swift (D-013, D-014) | ✅ PRs #6–#14 open | [M2b](reports/M2b.md) |
-| M3 | YR Allied + Soviet | 🔄 M3a ✅ PRs #15–#18 open; M3b next | [M3a](reports/M3a.md) |
+| M3 | YR Allied + Soviet | 🔄 M3a ✅ PRs #15–#18 open; M3b ✅ PRs open; M3c next | [M3a](reports/M3a.md), [M3b](reports/M3b.md) |
 | M4 | Yuri faction | ⬜ | |
 | M5 | Skirmish complete + fidelity | ⬜ | |
 | M6 | HD art | ⬜ | |
@@ -43,22 +44,23 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
-## Current milestone tasks (M3b)
+## Current milestone tasks (M3c)
 
-- [x] Design note `design/m3b-spawned-actors.md` (on the M3b branch): the missiles'
-      positioning trait and arc, the launchers, Boris's designator and planes
-- [x] Core tests: the arc, the strike team's placement, the traits' rules checks
-- [x] Importer: the rockets' and launchers' sections, Boris's airstrike keys
-- [ ] V3 and V3ROCKET; the dreadnought and DMISL; Boris and BPLN: rules written, test
-      maps written, runs and breaks to do
-- [ ] The 20-minute AI skirmish; review; report; PRs
+- [ ] Design note `design/m3c-units-on-units.md`: the drone's infestation and the
+      legionnaire's erasure, each edge case with its test-map case; port Romanov's
+      Vengeance's temporal traits or write the draft's
+- [ ] Interfaces as compiling stubs; core tests
+- [ ] Importer: the drone's and the legionnaire's weapons and the rules' flags
+- [ ] DRON: `InfestOnAttack`, `Infestable`, rules and AI lists; test map `drone`
+- [ ] CLEG: the erasure traits, the frozen condition, rules and AI lists; test map `chrono`
+- [ ] Breaks of every case; the 20-minute AI skirmish; M3's acceptance; review; report; PRs
 
-M3a's task list is in its report.
+What M3a and M3b built is in their reports.
 
 ## Blockers / waiting on Wenbo
 
-- **Merge the M0 PR, then M1 (PR #4), M2 (PR #5), M2b's nine parts (#6 to #14) and M3a's
-  four (#15 to #18)**, in that order.
+- **Merge the M0 PR, then M1 (PR #4), M2 (PR #5), M2b's nine parts (#6 to #14), M3a's four
+  (#15 to #18) and M3b's two**, in that order.
   Each is stacked on the one before. The repository doesn't delete a merged PR's branch,
   and GitHub retargets the next PR only when that branch is deleted, so delete each one
   once it has merged.
