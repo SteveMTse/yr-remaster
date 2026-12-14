@@ -51,6 +51,14 @@
 	Crushable:
 		CrushClasses: vehicle, omnicrushable
 		WarnProbability: 0
+	# A terror drone may leap onto any vehicle and ride inside it (D-047). While one is inside, the vehicle loses the
+	# target type the drone's infest weapon aims at, so that no second drone picks it, as it does while frozen.
+	EdibleByLeap:
+	Infestable:
+		InfestedCondition: infested
+	Targetable@infestable:
+		TargetTypes: Infestable
+		RequiresCondition: !infested && !chronodisable
 
 ^Ship:
 	Inherits@industrialplant: ^IndustrialPlantDiscount

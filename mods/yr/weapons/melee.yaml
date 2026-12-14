@@ -5,3 +5,22 @@ GoodTeeth:
 
 BadTeeth:
 	Inherits: DogJaw
+
+# The terror drone's two weapons (D-047). The rules import fills in the original's numbers for DroneJump, whose name it
+# matches, and DroneBite inherits them. DroneJump's warhead names the vehicle's own target type: the vehicle applies it
+# to itself once it has lost the one the weapon aims at.
+DroneJump:
+	ValidTargets: Infestable
+	-Projectile:
+	Warhead@1Dam: TargetDamage
+		ValidTargets: Vehicle
+
+DroneBite:
+	Inherits: DroneJump
+	ValidTargets: Infantry
+	Projectile: InstantHit
+	-Warhead@1Dam:
+	Warhead@kill: HealthPercentageDamage
+		Damage: 100
+		ValidTargets: Infantry
+		DamageTypes: BulletDeath
