@@ -1,0 +1,23 @@
+# A rookie beam adds 4 a tick towards ten times its target's strength, and an elite one 8: the script's EraseTicks
+# for a strength of 100, and half that. Both reach well past the four cells between a legionnaire and its target.
+NeutronRifle:
+	ReloadDelay: 25
+	Range: 6c0
+	Warhead@Erase: Temporal
+		ErasePerTick: 4
+
+NeutronRifleE:
+	ReloadDelay: 25
+	Range: 6c0
+	Warhead@Erase: Temporal
+		ErasePerTick: 8
+
+# A drone riding in a heavy tank hits it for exactly the script's DroneHitDamage a second, so a beam has time to
+# hold the tank before the drone kills it.
+DroneJump:
+	ReloadDelay: 25
+	Range: 3c0
+	Warhead@1Dam: TargetDamage
+		Damage: 10
+		Versus:
+			Heavy: 100

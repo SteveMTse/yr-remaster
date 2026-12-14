@@ -37,3 +37,4 @@ files["mods/yr/maps/test/boris-fog"] = { read_globals = airstrike }
 files["mods/yr/scripts/drone-test.lua"] = { read_globals = { "TestMap" } }
 local drone = { "LeapTimeout", "CreateHeld", "IsInside", "RecordHits", "WhenInside" }
 files["mods/yr/maps/test/drone"] = { read_globals = drone }
+files["mods/yr/maps/test/chrono"] = { read_globals = drone }
