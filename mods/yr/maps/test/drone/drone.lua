@@ -25,7 +25,8 @@
                             free one;
      host-moves             a tank that drives off as the drone leaps still takes it in;
      host-dies              a tank killed as the drone lands on it leaves the drone free on the ground;
-     order-during-leap      a drone ordered elsewhere as it leaps lands, goes there and leaves the tank alone;
+     order-during-leap      a drone ordered elsewhere as it leaps lands, goes there and leaves the tank alone, and
+                            a second drone can then go in;
      husk-cell              a tank that leaves a unit on its cell when the drone kills it lets the drone out beside
                             the cell;
      no-free-cell           one with every cell around it held as well kills the drone;
@@ -604,7 +605,8 @@ end
 
 -- An order given while the drone leaps cancels its attack, though not the leap, which still attacks as it lands: the
 -- drone must then obey the order rather than go in, as a player who gave it expects. A script's move waits for the
--- order before it to end, so the attack is dropped first, as a player's order drops it.
+-- order before it to end, so the attack is dropped first, as a player's order drops it. The tank is then free for
+-- another drone, as a leap's claim on its target ends with the leap.
 RunOrderDuringLeap = function(onDone)
 	local case = "order-during-leap"
 	TestMap.Look(OrderDuringLeapLane)
@@ -625,10 +627,20 @@ RunOrderDuringLeap = function(onDone)
 				DateTime.Seconds(10), function()
 					if #hits > 0 then
 						TestMap.Report(case, false, "the drone hit the tank " .. #hits .. " times")
-					else
-						TestMap.Report(case, true, "the drone landed, went where ordered and left the tank alone")
-						onDone()
+						return
 					end
+
+					-- On the cell the first drone leapt from, which it has left.
+					local second = CreateDrone(OrderDuringLeapLane)
+					Trigger.AfterDelay(SettleDelay, function()
+						second.Attack(tank, true, true)
+
+						WhenInside(case, second, function()
+							TestMap.Report(case, true, "the drone went where ordered and left the tank alone, and a "
+								.. "second drone went into the tank")
+							onDone()
+						end, "the second drone never went in: the first drone's leap still kept the tank")
+					end)
 				end, "the drone never reached the cell it was ordered to")
 		end)
 	end)

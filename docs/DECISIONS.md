@@ -737,7 +737,8 @@ queued, to pull the drone back to the old cell when it comes out; an engine patc
 clear an activity that can't be cancelled; porting Romanov's Vengeance's infection, which
 enters through `Enter`, depends on that mod's shared library and handles neither a side
 change nor a vehicle disposed of without dying.
-Consequences: no engine patch; for a tick, or a few if the vehicle moved during the leap,
+Consequences: no engine patch for the ride itself, though the leap's claim on the vehicle
+needed one (D-050); for a tick, or a few if the vehicle moved during the leap,
 the drone stands on the cell it landed on before it is inside, where it can be hit or
 crushed, and an order given then is obeyed instead.
 
@@ -780,3 +781,21 @@ Consequences: an erased unit vanishes; an effect for the erase would come from `
 itself. A building's `ShakeOnDeath`, which has no condition and names no damage types,
 still shakes the screen. A transport that lets its passengers out when it dies does so
 here too.
+
+## D-050 — A leap's claim on its target ends with the leap (2026-12-14, M3)
+Context: the engine's `EdibleByLeap` lets only one actor at a time leap at its actor, and
+kept the first leaper's claim for as long as that leaper lived. A drone ordered elsewhere
+during its leap left its vehicle out of every other drone's reach until it died. The
+claim is a private field that nothing clears, and `LeapAttack` and `Leap` look the trait
+up by its type, so no trait of ours can stand in for it.
+Decision: engine patch 0009 adds `EdibleByLeap.ReleaseLeapBy`, which `Leap` calls as it
+ends. `Infest` claims the vehicle again in the same actor's turn, before any other actor
+can, and releases it at the end of the tick, once the drone is inside or has been
+refused, so that no second drone leaps at a vehicle that the first is about to enter.
+Inside, the vehicle's `Infestable` and its lost target type keep the others out.
+Rejected: copies of `EdibleByLeap`, `LeapAttack` and `Leap` in our assembly, about 300
+lines to keep in step with the engine for one field; keeping the claim while the drone is
+inside, which would need every way out of a vehicle to release it.
+Consequences: a dog or a drone can leap at a target that another leaper's leap left
+alive. The patch is an upstream candidate.
+

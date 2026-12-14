@@ -13,6 +13,7 @@ using System;
 using System.Linq;
 using OpenRA.Effects;
 using OpenRA.GameRules;
+using OpenRA.Mods.Cnc.Traits;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Traits;
@@ -25,7 +26,7 @@ namespace OpenRA.Mods.YR.Traits
 		"cell, or the nearest free cell next to it, or dies if there is none; when it dies of anything else, the infesting",
 		"actor dies with it. Repair by another actor kills the infesting actor, and once the two are no longer enemies,",
 		"it comes out next to this actor.")]
-	public class InfestableInfo : TraitInfo, Requires<IHealthInfo>
+	public class InfestableInfo : TraitInfo, Requires<IHealthInfo>, Requires<EdibleByLeapInfo>
 	{
 		[GrantedConditionReference]
 		[Desc("The condition to grant while an actor is inside.")]

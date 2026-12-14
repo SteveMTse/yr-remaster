@@ -1,0 +1,36 @@
+Frees a leap's target for other leapers once the leap is over (D-050).
+
+EdibleByLeap kept the first actor that leapt at it for as long as that actor
+lived, and refused every other leaper. A leap that left its target alive, because
+the attack didn't kill it or the leaper was ordered elsewhere during the leap,
+left the target out of every other leaper's reach until the first one died: in
+the RA2 mod, a second terror drone couldn't leap at a vehicle that another drone
+had leapt at and left. Leap now releases its claim as it ends.
+
+diff -ruN a/OpenRA.Mods.Cnc/Activities/Leap.cs b/OpenRA.Mods.Cnc/Activities/Leap.cs
+--- a/OpenRA.Mods.Cnc/Activities/Leap.cs
++++ b/OpenRA.Mods.Cnc/Activities/Leap.cs
+@@ -108,6 +108,8 @@
+ 
+ 		protected override void OnLastRun(Actor self)
+ 		{
++			// The target is free for other leapers again, whether this leap reached it or not.
++			edible.ReleaseLeapBy(self);
+ 			attack.RevokeLeapCondition(self);
+ 			base.OnLastRun(self);
+ 		}
+diff -ruN a/OpenRA.Mods.Cnc/Traits/EdibleByLeap.cs b/OpenRA.Mods.Cnc/Traits/EdibleByLeap.cs
+--- a/OpenRA.Mods.Cnc/Traits/EdibleByLeap.cs
++++ b/OpenRA.Mods.Cnc/Traits/EdibleByLeap.cs
+@@ -33,5 +33,11 @@
+ 			leaper = targeter;
+ 			return true;
+ 		}
++
++		public void ReleaseLeapBy(Actor targeter)
++		{
++			if (leaper == targeter)
++				leaper = null;
++		}
+ 	}
+ }

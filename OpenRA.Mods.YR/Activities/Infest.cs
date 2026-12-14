@@ -10,6 +10,7 @@
 #endregion
 
 using OpenRA.Activities;
+using OpenRA.Mods.Cnc.Traits;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
 
@@ -25,11 +26,13 @@ namespace OpenRA.Mods.YR.Activities
 	{
 		readonly Actor host;
 		readonly Armament armament;
+		readonly EdibleByLeap edible;
 
 		public Infest(Actor host, Armament armament)
 		{
 			this.host = host;
 			this.armament = armament;
+			edible = host.Trait<EdibleByLeap>();
 		}
 
 		public override bool Tick(Actor self)
@@ -37,8 +40,15 @@ namespace OpenRA.Mods.YR.Activities
 			if (IsCanceling)
 				return true;
 
+			// The leap gave up its claim on the host as it ended, earlier in this actor's turn, so no other actor can
+			// have claimed it since. Holding it again until the drone is inside keeps a second drone from leaping at a
+			// host this one is about to enter (D-050); inside, the host's own rules keep the others out.
+			edible.GetLeapAtBy(self);
+
 			self.World.AddFrameEndTask(w =>
 			{
+				edible.ReleaseLeapBy(self);
+
 				// The vehicle may have died, or boarded a transport, since the attack: the drone then stays where it landed.
 				if (self.IsDead || !self.IsInWorld || host.IsDead)
 					return;

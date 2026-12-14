@@ -35,6 +35,6 @@ files["mods/yr/maps/test/boris-fog"] = { read_globals = airstrike }
 
 -- The same for the helper the drone's and the legionnaire's maps share.
 files["mods/yr/scripts/drone-test.lua"] = { read_globals = { "TestMap" } }
-local drone = { "LeapTimeout", "CreateHeld", "IsInside", "RecordHits", "WhenInside" }
+local drone = { "LeapTimeout", "CreateHoldingFire", "IsInside", "RecordHits", "WhenInside" }
 files["mods/yr/maps/test/drone"] = { read_globals = drone }
 files["mods/yr/maps/test/chrono"] = { read_globals = drone }
