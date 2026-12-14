@@ -188,6 +188,9 @@ def test_the_committed_mapping_loads() -> None:
     assert MAPPING.weapon_rows[0] == r.Row("ROF", "ReloadDelay", "frames")
     assert r.Row("Burst", "Burst", "integer") in MAPPING.weapon_rows
     assert MAPPING.damage_warhead_rows == (r.Row("Damage", "Damage", "integer"),)
+    assert r.ActorWeaponRow("Speed", "Primary", "AttackLeap", "Speed", "leptons") in MAPPING.actor_weapon_rows
+    assert r.RemovalRow("Parasiteable", ("Infestable", "Targetable@infestable")) in MAPPING.removal_rows
+    assert r.WarheadFieldRow("Damage", "Temporal", "ErasePerTick", "integer") in MAPPING.warhead_field_rows
     powers = (
         "NukePower",
         "ParatroopersPower",
@@ -256,6 +259,24 @@ _LISTS = 'actor_lists = ["InfantryTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
             _LISTS + "[[actor]]\n" + _GOOD_ROW + 'trait = "T"\nlists = ["VehicleTypes"]\n',
             r"^mapping: actor row 1: list 'VehicleTypes' is not in actor_lists$",
         ),
+        (_LISTS + "[[actor_weapon]]\n" + _GOOD_ROW, r"^mapping: actor_weapon row 1: missing trait, weapon$"),
+        (
+            _LISTS
+            + "[[actor_weapon]]\n"
+            + _GOOD_ROW
+            + 'weapon = "W"\ntrait = "T"\nlists = ["InfantryTypes"]\n',
+            r"^mapping: actor_weapon row 1: unknown lists$",
+        ),
+        (_LISTS + '[[removal]]\nini = "A"\n', r"^mapping: removal row 1: missing traits$"),
+        (
+            _LISTS + '[[removal]]\nini = "A"\ntraits = []\n',
+            r"^mapping: removal row 1: traits must be a non-empty",
+        ),
+        (_LISTS + "[[warhead_field]]\n" + _GOOD_ROW, r"^mapping: warhead_field row 1: missing warhead$"),
+        (
+            _LISTS + '[[warhead_field]]\nini = "A"\nwarhead = "W"\nfield = "B"\nconversion = "nope"\n',
+            r"^mapping: warhead_field row 1: unknown conversion 'nope'$",
+        ),
     ],
 )
 def test_mapping_errors(toml: str, message: str) -> None:
@@ -272,6 +293,7 @@ def test_unknown_conversions_are_named() -> None:
 def test_a_mapping_without_rows_is_valid() -> None:
     mapping = r.load_mapping(_LISTS)
     assert mapping.actor_rows == mapping.weapon_rows == mapping.damage_warhead_rows == ()
+    assert (mapping.actor_weapon_rows, mapping.removal_rows, mapping.warhead_field_rows) == ((), (), ())
 
 
 # Index
@@ -1825,3 +1847,135 @@ def test_main_reports_the_spawners_and_missiles_it_loaded(
     )  # fmt: skip
     assert code == 0
     assert "1 spawners' loads and 1 missiles' flights" in capsys.readouterr().out.splitlines()
+
+
+# A leap's speed, what a flag takes away and the erase rate
+
+FIELD_LISTS = 'actor_lists = ["UnitTypes"]\ndamage_warheads = ["SpreadDamage", "TargetDamage"]\n'
+
+FIELD_RULES = """\
+[UnitTypes]
+1=TLEAPER
+2=TNOWEAPON
+3=TNOKEY
+4=TNOLEAP
+5=TDRONEPROOF
+6=TWARPED
+7=TFLAGTRUE
+8=TUNREADABLE
+
+[TLEAPER]
+Primary=TJUMP
+
+[TNOWEAPON]
+Speed=9
+
+[TNOKEY]
+Primary=TGUN
+
+[TNOLEAP]
+Primary=TJUMP
+
+[TDRONEPROOF]
+Parasiteable=no
+
+[TWARPED]
+Parasiteable=yes
+Warpable=no
+
+[TFLAGTRUE]
+Parasiteable=yes
+
+[TUNREADABLE]
+Parasiteable=maybe
+
+[TJUMP]
+Speed=64
+
+[TGUN]
+Damage=10
+Warhead=TWARHEAD
+
+[TBEAM]
+Damage=5
+Warhead=TTEMPORAL
+"""
+
+FIELD_INDEX = json.dumps(
+    {
+        "actors": {
+            "tleaper": _node(AttackLeap=_node(Speed=_node("100"))),
+            "tnoweapon": _node(AttackLeap=_node()),
+            "tnokey": _node(AttackLeap=_node(Speed=_node("64"))),
+            "tnoleap": _node(Infestable=_node()),
+            "tdroneproof": _node(Infestable=_node()),
+            "twarped": _node(Erasable=_node(), **{"Targetable@erasable": _node()}),
+            "tflagtrue": _node(Infestable=_node()),
+            "tunreadable": _node(Infestable=_node()),
+        },
+        "weapons": {
+            "TBEAM": _node(
+                **{
+                    "Warhead@1Beam": _node("Temporal", ErasePerTick=_node("0")),
+                    "Warhead@2Eff": _node("CreateEffect"),
+                }
+            ),
+        },
+    }
+)
+
+_LEAP_ROW = (
+    'ini = "Speed"\nweapon = "Primary"\ntrait = "AttackLeap"\nfield = "Speed"\nconversion = "leptons"\n'
+)
+_INFEST_ROW = '[[removal]]\nini = "Parasiteable"\ntraits = ["Infestable", "Targetable@infestable"]\n'
+_WARP_ROW = '[[removal]]\nini = "Warpable"\ntraits = ["Erasable", "Targetable@erasable"]\n'
+_BEAM_ROW = (
+    '[[warhead_field]]\nini = "Damage"\nwarhead = "Temporal"\n'
+    'field = "ErasePerTick"\nconversion = "integer"\n'
+)
+
+
+def test_a_leaping_unit_takes_its_speed_from_the_weapon_it_names() -> None:
+    """Only TLEAPER writes: TNOWEAPON names no weapon, TNOKEY's weapon has no Speed and TNOLEAP can't leap."""
+    actor_tree, _, summary = _import_with(
+        FIELD_LISTS + "[[actor_weapon]]\n" + _LEAP_ROW, FIELD_RULES, FIELD_INDEX
+    )
+    assert actor_tree == {"tleaper": {"AttackLeap": {"Speed": "256"}}}
+    assert (summary.values, summary.changed, summary.kept) == (1, 1, [])
+
+
+def test_a_cleared_flag_removes_the_traits_of_its_row_the_actor_has() -> None:
+    """TDRONEPROOF has no Targetable@infestable; TWARPED's Parasiteable is set and its Warpable clear."""
+    actor_tree, _, summary = _import_with(FIELD_LISTS + _INFEST_ROW + _WARP_ROW, FIELD_RULES, FIELD_INDEX)
+    assert actor_tree == {
+        "tdroneproof": {"-Infestable": None},
+        "twarped": {"-Erasable": None, "-Targetable@erasable": None},
+    }
+    assert (summary.values, summary.changed) == (3, 3)
+
+
+def test_a_removal_is_written_as_the_engine_reads_one() -> None:
+    """A removal is the trait's key after a dash, with no value."""
+    actors, weapons = r.index_from_json(FIELD_INDEX)
+    actor_tree, _, _ = r.import_rules(
+        ini.parse_ini(FIELD_RULES, "rulesmd.ini"),
+        r.load_mapping(FIELD_LISTS + _INFEST_ROW),
+        actors,
+        weapons,
+        frozenset(),
+    )
+    assert "\ntdroneproof:\n\t-Infestable:\n" in r.render(actor_tree)
+
+
+def test_a_set_missing_or_unreadable_flag_removes_nothing() -> None:
+    """The original reads these flags as true unless they say otherwise (TFLAGTRUE, TNOLEAP, TUNREADABLE)."""
+    actor_tree, _, _ = _import_with(FIELD_LISTS + _INFEST_ROW, FIELD_RULES, FIELD_INDEX)
+    assert set(actor_tree) == {"tdroneproof"}
+
+
+def test_a_temporal_warhead_takes_the_weapons_damage_as_its_erase_rate() -> None:
+    """The row writes the warheads of its type only, repeating the type, and the weapon isn't reported as
+    lacking a damage warhead."""
+    _, weapon_tree, summary = _import_with(FIELD_LISTS + _BEAM_ROW, FIELD_RULES, FIELD_INDEX)
+    assert weapon_tree == {"TBEAM": {"Warhead@1Beam": ("Temporal", {"ErasePerTick": "5"})}}
+    assert (summary.values, summary.without_one_damage_warhead) == (1, 0)

@@ -5,9 +5,14 @@
 # [[actor]] rows apply to the sections named in the actor lists. A row sets `field` of
 # `trait` only when the actor's resolved rules already have exactly that trait key.
 # An optional `lists` limits a row to the types found first in those lists.
+# [[actor_weapon]] rows do the same with a key of the weapon an actor names with `weapon`,
+# read from that weapon's own section.
+# [[removal]] rows take `traits` away from an actor whose section clears the flag `ini`.
 # [[weapon]] rows set fields of the weapon itself, for sections that have a Warhead key.
 # [[damage_warhead]] rows set fields of the weapon's one damage warhead; the importer also
 # sets that warhead's Versus from the Verses of the INI warhead the weapon names.
+# [[warhead_field]] rows set `field` of every warhead of the type `warhead` that a weapon the
+# [[weapon]] rows read carries, from the same section.
 # [[spawner]] rows name the trait field that takes the load a launcher's section names with
 # Spawns and SpawnsNumber.
 # [[missile]] rows name a missile's prefix in [General], which holds its flight's keys and
@@ -197,6 +202,24 @@ trait = "AirstrikeOnAttack@elite"
 field = "RechargeTicks"
 conversion = "frames"
 
+# A leaping unit flies as its own weapon's projectile, so at that weapon's speed.
+[[actor_weapon]]
+ini = "Speed"
+weapon = "Primary"
+trait = "AttackLeap"
+field = "Speed"
+conversion = "leptons"
+
+# A unit a terror drone can't enter is no target for the drone's infest weapon.
+[[removal]]
+ini = "Parasiteable"
+traits = ["Infestable", "Targetable@infestable"]
+
+# A unit the temporal beams can't erase is no target for them, and nothing freezes it.
+[[removal]]
+ini = "Warpable"
+traits = ["Erasable", "Targetable@erasable", "DamageMultiplier@frozen", "WithTranslucency@frozen"]
+
 [[weapon]]
 ini = "ROF"
 field = "ReloadDelay"
@@ -221,6 +244,13 @@ conversion = "cells"
 [[damage_warhead]]
 ini = "Damage"
 field = "Damage"
+conversion = "integer"
+
+# A temporal beam's damage is what it adds towards erasing its target each tick (D-048).
+[[warhead_field]]
+ini = "Damage"
+warhead = "Temporal"
+field = "ErasePerTick"
 conversion = "integer"
 
 # A support power's charge time lives in its own section, which the building that holds it names with

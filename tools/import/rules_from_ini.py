@@ -37,7 +37,10 @@ NO_DISCOUNT = "100"
 
 _ACTOR_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 _OPTIONAL_ACTOR_ROW_KEYS = frozenset({"lists"})
+_ACTOR_WEAPON_ROW_KEYS = frozenset({"ini", "weapon", "trait", "field", "conversion"})
+_REMOVAL_ROW_KEYS = frozenset({"ini", "traits"})
 _ROW_KEYS = frozenset({"ini", "field", "conversion"})
+_WARHEAD_FIELD_ROW_KEYS = frozenset({"ini", "warhead", "field", "conversion"})
 _POWER_ROW_KEYS = frozenset({"ini", "field", "conversion", "list", "traits"})
 _BONUS_ROW_KEYS = frozenset({"ini", "list", "trait", "field", "conversion"})
 _SPAWNER_ROW_KEYS = frozenset({"trait", "field"})
@@ -62,6 +65,47 @@ class Row:
     conversion: str
     trait: str = ""
     lists: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ActorWeaponRow:
+    """One actor trait field read from the actor's INI weapon.
+
+    The actor's section names the weapon with the key `weapon`, and the weapon's own section holds `ini`,
+    which sets `field` of `trait` as an `[[actor]]` row's key would.
+    """
+
+    ini: str
+    weapon: str
+    trait: str
+    field: str
+    conversion: str
+
+
+@dataclass(frozen=True)
+class RemovalRow:
+    """One INI flag that takes traits away from the actors that clear it.
+
+    The original reads these flags as true unless they say otherwise, so only one that reads false removes
+    the `traits` an actor has.
+    """
+
+    ini: str
+    traits: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class WarheadFieldRow:
+    """One field of every warhead of one type that a weapon carries besides its damage.
+
+    `warhead` is the type as the rules write it, and `ini` a key of the weapon's own section, which the
+    `[[weapon]]` rows read too.
+    """
+
+    ini: str
+    warhead: str
+    field: str
+    conversion: str
 
 
 @dataclass(frozen=True)
@@ -133,6 +177,9 @@ class Mapping:
     actor_rows: tuple[Row, ...]
     weapon_rows: tuple[Row, ...]
     damage_warhead_rows: tuple[Row, ...]
+    actor_weapon_rows: tuple[ActorWeaponRow, ...] = ()
+    removal_rows: tuple[RemovalRow, ...] = ()
+    warhead_field_rows: tuple[WarheadFieldRow, ...] = ()
     power_rows: tuple[PowerRow, ...] = ()
     bonus_rows: tuple[BonusRow, ...] = ()
     spawner_rows: tuple[SpawnerRow, ...] = ()
@@ -259,6 +306,41 @@ def _rows(
     return tuple(result)
 
 
+def _actor_weapon_rows(data: dict[str, object]) -> tuple[ActorWeaponRow, ...]:
+    """Read the [[actor_weapon]] table out of the mapping table."""
+    return tuple(
+        ActorWeaponRow(
+            ini=_text(entry, "ini", where),
+            weapon=_text(entry, "weapon", where),
+            trait=_text(entry, "trait", where),
+            field=_text(entry, "field", where),
+            conversion=_conversion(entry, where),
+        )
+        for where, entry in _entries(data, "actor_weapon", _ACTOR_WEAPON_ROW_KEYS)
+    )
+
+
+def _removal_rows(data: dict[str, object]) -> tuple[RemovalRow, ...]:
+    """Read the [[removal]] table out of the mapping table."""
+    return tuple(
+        RemovalRow(ini=_text(entry, "ini", where), traits=_name_list(entry, "traits", where))
+        for where, entry in _entries(data, "removal", _REMOVAL_ROW_KEYS)
+    )
+
+
+def _warhead_field_rows(data: dict[str, object]) -> tuple[WarheadFieldRow, ...]:
+    """Read the [[warhead_field]] table out of the mapping table."""
+    return tuple(
+        WarheadFieldRow(
+            ini=_text(entry, "ini", where),
+            warhead=_text(entry, "warhead", where),
+            field=_text(entry, "field", where),
+            conversion=_conversion(entry, where),
+        )
+        for where, entry in _entries(data, "warhead_field", _WARHEAD_FIELD_ROW_KEYS)
+    )
+
+
 def _power_rows(data: dict[str, object], known_lists: set[str]) -> tuple[PowerRow, ...]:
     """Read the [[support_power]] table out of the mapping table."""
     return tuple(
@@ -327,6 +409,9 @@ def load_mapping(text: str) -> Mapping:
         "actor",
         "weapon",
         "damage_warhead",
+        "actor_weapon",
+        "removal",
+        "warhead_field",
         "support_power",
         "cost_bonus",
         "spawner",
@@ -346,6 +431,9 @@ def load_mapping(text: str) -> Mapping:
         actor_rows=_rows(parsed, "actor", _ACTOR_ROW_KEYS, known_lists, optional=_OPTIONAL_ACTOR_ROW_KEYS),
         weapon_rows=_rows(parsed, "weapon", _ROW_KEYS, known_lists),
         damage_warhead_rows=_rows(parsed, "damage_warhead", _ROW_KEYS, known_lists),
+        actor_weapon_rows=_actor_weapon_rows(parsed),
+        removal_rows=_removal_rows(parsed),
+        warhead_field_rows=_warhead_field_rows(parsed),
         power_rows=_power_rows(parsed, known_lists),
         bonus_rows=_bonus_rows(parsed, known_lists),
         spawner_rows=_spawner_rows(parsed, known_lists),
@@ -594,6 +682,75 @@ def _import_actors(
                 summary=summary,
                 string_keys=string_keys,
             )
+
+
+def _mapped_actors(
+    rules: IniFile, mapping: Mapping, actors: dict[str, Node]
+) -> Iterator[tuple[str, IniSection, Node]]:
+    """Each listed INI type that has both a section and an actor of ours: the actor's key, the section and
+    the actor's resolved rules. Types without an actor are counted by _import_actors."""
+    folded = _by_folded_name(actors, "actor")
+    for _, type_name in _listed_types(rules, mapping.actor_lists):
+        actor_key = folded.get(type_name.casefold())
+        section = rules.section(type_name)
+        if actor_key is not None and section is not None:
+            yield actor_key, section, actors[actor_key]
+
+
+def _import_actor_weapons(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+    *,
+    string_keys: frozenset[str],
+) -> None:
+    """Import each `[[actor_weapon]]` row from the section of the weapon a mapped actor names.
+
+    As with an `[[actor]]` row, only an actor whose resolved rules have exactly the row's trait key takes the
+    value; one that names no weapon, or a weapon without a section of its own or without the key, writes
+    nothing.
+    """
+    for actor_key, section, node in _mapped_actors(rules, mapping, actors):
+        for row in mapping.actor_weapon_rows:
+            trait_node = node.nodes.get(row.trait)
+            weapon = section.get(row.weapon)
+            weapon_section = rules.section(weapon.text) if weapon is not None else None
+            if trait_node is None or weapon_section is None:
+                continue
+            _import_row(
+                weapon_section,
+                Row(row.ini, row.field, row.conversion),
+                node=trait_node,
+                path=(actor_key, row.trait),
+                tree=tree,
+                summary=summary,
+                string_keys=string_keys,
+            )
+
+
+def _import_removals(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Remove each trait of a `[[removal]]` row from the mapped actors whose section clears the row's flag.
+
+    The removal is a `-Trait:` override, written only for a trait the actor's resolved rules have.
+    """
+    for actor_key, section, node in _mapped_actors(rules, mapping, actors):
+        for row in mapping.removal_rows:
+            flag = section.get(row.ini)
+            if flag is None or ini_bool(flag.text, default=True):
+                continue
+            for trait in row.traits:
+                if trait in node.nodes:
+                    _child(tree, actor_key)[f"-{trait}"] = Node(None, {})
+                    summary.values += 1
+                    summary.changed += 1
 
 
 def _import_spawners(
@@ -880,13 +1037,47 @@ def _one_damage_warhead(node: Node, mapping: Mapping, summary: ImportSummary) ->
     """The key of the weapon's one damage warhead, or None when it has none or several.
 
     A weapon that fires more than one kind of warhead can't say which one the INI Damage belongs to, so its
-    damage stays hand-written; every such weapon is counted once.
+    damage stays hand-written; every such weapon is counted once. One with no damage warhead but one that a
+    `[[warhead_field]]` row reads, such as a temporal beam, has no damage to import and isn't counted.
     """
     keys = _damage_warhead_keys(node, mapping.damage_warheads)
-    if len(keys) != 1:
-        summary.without_one_damage_warhead += 1
+    if len(keys) == 1:
+        return keys[0]
+    if not keys and any(_warheads_of_type(node, row.warhead) for row in mapping.warhead_field_rows):
         return None
-    return keys[0]
+    summary.without_one_damage_warhead += 1
+    return None
+
+
+def _warheads_of_type(node: Node, warhead_type: str) -> list[str]:
+    """The weapon's warhead children whose value names `warhead_type`."""
+    return [key for key, child in node.nodes.items() if child.value == warhead_type]
+
+
+def _import_warhead_fields(
+    mapping: Mapping,
+    *,
+    section: IniSection,
+    weapon_key: str,
+    node: Node,
+    tree: Tree,
+    summary: ImportSummary,
+    string_keys: frozenset[str],
+) -> None:
+    """Import each `[[warhead_field]]` row into every warhead of the row's type that our weapon carries."""
+    for row in mapping.warhead_field_rows:
+        for key in _warheads_of_type(node, row.warhead):
+            warhead_node = node.nodes[key]
+            _import_row(
+                section,
+                Row(row.ini, row.field, row.conversion),
+                node=warhead_node,
+                path=(weapon_key, key),
+                tree=tree,
+                summary=summary,
+                string_keys=string_keys,
+            )
+            _keep_warhead_type(tree, weapon_key, key, warhead_node)
 
 
 def _import_verses(
@@ -918,7 +1109,7 @@ def _import_verses(
 
 
 def _keep_warhead_type(tree: Tree, weapon_key: str, warhead_key: str, warhead_node: Node) -> None:
-    """Write the damage warhead's own type back onto the written weapon.
+    """Write a warhead's own type back onto the written weapon.
 
     The engine holds a weapon's warheads' types in their node values and names them `Warhead` or `Warhead@n`;
     an override that sets fields of one must repeat that type, or it would add a warhead of no type instead.
@@ -961,6 +1152,16 @@ def _import_weapons(
                 summary=summary,
                 string_keys=string_keys,
             )
+
+        _import_warhead_fields(
+            mapping,
+            section=section,
+            weapon_key=weapon_key,
+            node=node,
+            tree=tree,
+            summary=summary,
+            string_keys=string_keys,
+        )
 
         warhead_key = _one_damage_warhead(node, mapping, summary)
         if warhead_key is None:
@@ -1201,6 +1402,8 @@ def import_rules(
     weapon_tree: Tree = {}
     summary = ImportSummary()
     _import_actors(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
+    _import_actor_weapons(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
+    _import_removals(rules, mapping, actors, actor_tree, summary)
     _import_spawners(rules, mapping, actors, actor_tree, summary)
     _import_powers(rules, mapping, actors, actor_tree, summary)
     _import_bonus(rules, mapping, actors, actor_tree, summary)

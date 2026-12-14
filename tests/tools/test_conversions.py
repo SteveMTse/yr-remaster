@@ -124,9 +124,11 @@ def test_scaled_values() -> None:
     assert c.speed("4") == 60
     assert c.speed("0") == 0
     assert c.facing_rate("5") == 20
+    assert c.leptons("64") == 256
+    assert c.leptons(" 7 ") == 28
 
 
-@pytest.mark.parametrize("function", [c.frames_to_ticks, c.speed, c.facing_rate])
+@pytest.mark.parametrize("function", [c.frames_to_ticks, c.speed, c.facing_rate, c.leptons])
 def test_scaled_values_reject_negatives(function: Callable[[str], int]) -> None:
     with pytest.raises(c.ConversionError):
         function("-1")
@@ -188,6 +190,7 @@ def test_conversions_by_name() -> None:
         "cells",
         "frames",
         "build_limit",
+        "leptons",
         "speed",
         "facing_rate",
         "armor",
@@ -320,6 +323,14 @@ def test_ini_bool_is_false(text: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("text", "expected"), [("no", False), ("False", False), ("0", False), ("", True), ("maybe", True)]
+)
+def test_ini_bool_keeps_its_default_for_text_it_cant_read(text: str, expected: bool) -> None:
+    """A flag that defaults to true reads as false only from a letter that says so."""
+    assert c.ini_bool(text, default=True) is expected
+
+
+@pytest.mark.parametrize(
     ("text", "cargo"),
     [
         ("yes", "Occupier"),
@@ -360,6 +371,7 @@ def test_omni_crush_resistance_keeps_the_vehicle_class(text: str, classes: str) 
         ("cells", "1.5", "1c512"),
         ("frames", "20", "20"),
         ("speed", "6", "90"),
+        ("leptons", "64", "256"),
         ("facing_rate", "5", "20"),
         ("armor", "wood", "Wood"),
         ("minutes", "10", "15000"),
