@@ -22,3 +22,11 @@ ggi:
 		Filename: ggi.shp
 	icon:
 		Filename: gdgiicon.shp
+
+boris:
+	Inherits: ^ImportedInfantry
+	Inherits@MC: ^MindControllable
+	Defaults:
+		Filename: boris.shp
+	icon:
+		Filename: brisicon.shp

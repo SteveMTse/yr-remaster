@@ -69,7 +69,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YENGINEER` | ThirdSide | N | Yuri engineer, as the Soviet one | M4 | missing |
 | `GGI` | GDI | N | deploys to switch weapons | M3 | done; test map `guardian` |
 | `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | missing |
-| `BORIS` | Nod | N | hero: flare marks a target for an air strike | M3 | missing |
+| `BORIS` | Nod | N | hero: flare marks a target for an air strike; immune to mind control | M3 | done; test maps `boris`, `boris-fog`, `fortress` |
 | `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | missing |
 | `VIRUS` | ThirdSide | N | sniper whose kills leave a poison cloud | M4 | missing |
 | `CLNT` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
@@ -105,7 +105,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `TRUCKA` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `TRUCKB` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CARRIER` | GDI | Y | — | M5 | upstream; values imported |
-| `V3` | Nod | N | artillery that launches a missile actor (spawner) | M3 | missing |
+| `V3` | Nod | N | artillery that launches a missile actor (spawner) | M3 | done; test map `v3` |
 | `ZEP` | Nod | Y | — | M5 | upstream; values imported |
 | `DRON` | Nod | Y | YR: infects vehicles; upstream only leaps like a dog | M3 | partial |
 | `HTK` | Nod | Y | — | M5 | upstream; values imported |
@@ -113,7 +113,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `SUB` | Nod | Y | — | M5 | upstream; values imported |
 | `AEGIS` | GDI | Y | — | M5 | upstream; values imported |
 | `LCRF` | GDI | Y | — | M5 | upstream; values imported |
-| `DRED` | Nod | N | ship that launches missile actors (spawner) | M3 | missing |
+| `DRED` | Nod | N | ship that launches missile actors (spawner) | M3 | done; test map `dreadnought` |
 | `SHAD` | GDI | Y | — | M5 | upstream; values imported |
 | `SQD` | Nod | Y | — | M5 | upstream; values imported |
 | `DLPH` | GDI | Y | — | M5 | upstream; values imported |
@@ -179,13 +179,13 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `APACHE` | — | N | listed without rules; nothing to build | — | skip |
 | `ORCA` | GDI | Y | — | M5 | upstream; values imported |
 | `HORNET` | GDI | Y | — | M5 | upstream; values imported |
-| `V3ROCKET` | Nod | N | missile actor launched by the V3 artillery | M3 | missing |
+| `V3ROCKET` | Nod | N | missile actor launched by the V3 artillery | M3 | done; test map `v3` |
 | `ASW` | GDI | Y | — | M5 | upstream; values imported |
-| `DMISL` | Nod | N | missile actor launched by the missile ship | M3 | missing |
+| `DMISL` | Nod | N | missile actor launched by the missile ship | M3 | done; test map `dreadnought` |
 | `PDPLANE` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `BEAG` | GDI | Y | — | M5 | upstream; values imported |
 | `CARGOPLANE` | GDI, Nod, ThirdSide | N | transport plane of the paradrop powers | M5 | missing |
-| `BPLN` | GDI, Nod, ThirdSide | N | strike plane called by the hero's flare | M3 | missing |
+| `BPLN` | GDI, Nod, ThirdSide | N | strike plane called by the hero's flare | M3 | done; test maps `boris`, `boris-fog` |
 | `SPYP` | GDI, Nod, ThirdSide | N | plane of the reveal power | M3 | done; test map `spyplane` |
 | `CMISL` | ThirdSide | N | missile actor launched by the submarine | M4 | missing |
 

@@ -10,18 +10,23 @@
 #endregion
 
 using System.Collections.Generic;
+using System.Linq;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.YR.Activities;
 using OpenRA.Primitives;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("Calls a team of planes at what its designator armaments fire at. A shot after the recharge sends the team in",
-		"from the map's edge, as the engine's airstrike power does. The planes attack the target until their ammunition",
-		"is gone or the target is, then fly back out the way they came. They need an AmmoPool and a Rearmable that names",
-		"no building: an aircraft that can't rearm keeps circling its target with empty guns.")]
+		"from the map's edge, as the engine's airstrike power does. The planes attack the target, as a forced attack",
+		"would, until their ammunition is gone or the target is, then fly back out the way they came. If the designator",
+		"could attack the target without force when it marked it, the planes attack it only while that is still so: an",
+		"enemy's building that the caller's side captures before the team arrives is spared. The planes need an",
+		"AttackAircraft, an AmmoPool and a Rearmable that names no building: an aircraft that can't rearm keeps circling",
+		"its target with empty guns.")]
 	public class AirstrikeOnAttackInfo : ConditionalTraitInfo
 	{
 		[ActorReference(typeof(AircraftInfo))]
@@ -35,7 +40,8 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The offset between the team's planes, as the engine's airstrike power takes it.")]
 		public readonly WVec SquadOffset = new(-1536, 1536, 0);
 
-		[Desc("Ticks after a team is called before the next can be.")]
+		[Desc("Ticks after a team is called before the next can be. A team called by any of the actor's air strikes starts",
+			"them all on its caller's recharge, so a unit with one per rank calls no second team on promotion.")]
 		public readonly int RechargeTicks = 1500;
 
 		[Desc("The armaments whose shots call a team.")]
@@ -60,8 +66,14 @@ namespace OpenRA.Mods.YR.Traits
 			if (QuantizedFacings < 1)
 				throw new YamlException($"{nameof(QuantizedFacings)} of {ai.Name} must be at least 1.");
 
+			// A misspelt name would leave the designator marking targets that no team ever comes for.
+			ArmamentNamesCheck.Require(ai, ArmamentNames, nameof(ArmamentNames));
+
 			if (!rules.Actors.TryGetValue(UnitType.ToLowerInvariant(), out var plane))
 				throw new YamlException($"{ai.Name} calls {UnitType}, which isn't an actor.");
+
+			if (!plane.HasTraitInfo<AttackAircraftInfo>())
+				throw new YamlException($"{ai.Name} calls {UnitType}, which needs an AttackAircraft to attack the target.");
 
 			if (!plane.HasTraitInfo<AmmoPoolInfo>())
 				throw new YamlException($"{ai.Name} calls {UnitType}, which needs an AmmoPool: its planes leave once it is empty.");
@@ -82,10 +94,20 @@ namespace OpenRA.Mods.YR.Traits
 		// Actor names are lowercase, as the rules load them.
 		readonly string planeType;
 
+		// The actor's air strikes, this one included. A unit has one per rank, and a team called at any rank starts
+		// them all on its recharge: a promotion must not bring a second team early.
+		AirstrikeOnAttack[] airstrikes;
+
 		public AirstrikeOnAttack(AirstrikeOnAttackInfo info)
 			: base(info)
 		{
 			planeType = info.UnitType.ToLowerInvariant();
+		}
+
+		protected override void Created(Actor self)
+		{
+			base.Created(self);
+			airstrikes = self.TraitsImplementing<AirstrikeOnAttack>().ToArray();
 		}
 
 		void INotifyAttack.PreparingAttack(Actor self, in Target target, Armament a, Barrel barrel) { }
@@ -95,8 +117,12 @@ namespace OpenRA.Mods.YR.Traits
 			if (IsTraitDisabled || rechargeTicks > 0 || target.Type == TargetType.Invalid || !Info.ArmamentNames.Contains(a.Info.Name))
 				return;
 
-			rechargeTicks = Info.RechargeTicks;
-			SendTeam(self, target);
+			foreach (var airstrike in airstrikes)
+				airstrike.rechargeTicks = Info.RechargeTicks;
+
+			var owner = AirstrikeAttack.Owner(target);
+			var atMark = owner != null ? self.Owner.RelationshipWith(owner) : PlayerRelationship.None;
+			SendTeam(self, target, AirstrikeAttack.HeldRelationships(atMark, a.Info));
 		}
 
 		void ITick.Tick(Actor self)
@@ -106,7 +132,7 @@ namespace OpenRA.Mods.YR.Traits
 		}
 
 		// The engine's AirstrikePower.SendAirstrike places its planes the same way; StrikeTeam holds that arithmetic.
-		void SendTeam(Actor self, in Target target)
+		void SendTeam(Actor self, in Target target, PlayerRelationship heldRelationships)
 		{
 			var world = self.World;
 			var facing = new WAngle(1024 * world.SharedRandom.Next(Info.QuantizedFacings) / Info.QuantizedFacings);
@@ -139,7 +165,7 @@ namespace OpenRA.Mods.YR.Traits
 				{
 					var plane = planes[i];
 					w.Add(plane);
-					plane.QueueActivity(new FlyAttack(plane, AttackSource.AttackMove, strikeTarget, false, null));
+					plane.QueueActivity(new AirstrikeAttack(strikeTarget, heldRelationships));
 					plane.QueueActivity(new FlyOffMap(plane, Target.FromPos(entries[i])));
 					plane.QueueActivity(new RemoveSelf());
 				}

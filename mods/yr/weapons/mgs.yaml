@@ -11,3 +11,15 @@ UCM1Carbine:
 
 UCEliteM1Carbine:
 	Inherits: M1CarbineE
+
+# Boris's rifle hits soldiers and vehicles but not buildings: at a building he calls an air strike instead. The
+# importer gives it the original's numbers; until then it is the conscript's carbine.
+AKM:
+	Inherits: M1Carbine
+	Report: iboratta.wav, iborattb.wav
+	InvalidTargets: Structure
+
+AKME:
+	Inherits: M1CarbineE
+	Report: iboratta.wav, iborattb.wav
+	InvalidTargets: Structure

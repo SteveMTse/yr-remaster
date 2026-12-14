@@ -1,0 +1,37 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, dreadnought.lua
+	MissionData:
+		Briefing: Regression test for the dreadnought and its missiles. Runs by itself and writes its results to lua.log.
+
+# Two missiles aboard, the fewest that can show each one standing at a place of its own, each rebuilt in six seconds:
+# well inside the script's ReloadTimeout.
+dred:
+	MissileSpawnerParent:
+		Actors: dmisl, dmisl
+		RespawnTicks: 150
+
+# A flight of about five seconds from launch to impact: long enough for the flak track to bring a missile down, and a
+# single flak hit kills it.
+dmisl:
+	BallisticMissile:
+		RestTicks: 25
+		TiltTicks: 25
+		Speed: 120
+		Acceleration: 15
+	Health:
+		HP: 100
+
+# No missile kills a tank here, and each takes a missile's damage in full, since the cases count the hits and what each
+# dealt.
+htnk:
+	Health:
+		HP: 10000
+	Armor:
+		Type: Heavy
+
+# The flak track fires only at what flies, with a weapon that never misses, so it can't shoot at the ships.
+htk:
+	-Armament@primary:
+	Armament@secondary:
+		Weapon: TestFlak

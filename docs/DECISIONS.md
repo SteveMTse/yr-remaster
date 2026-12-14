@@ -649,8 +649,10 @@ must not have; the engine's `Missile` projectile, which is no actor and so can't
 health, be targeted or be shot down; the GPL reference mod's missile, which flies a
 floating-point facing that breaks the lockstep simulation and was written for a 2020
 engine.
-Consequences: warheads, anti-air units' scans and the radar find a missile because it is
-in the actor map; the flight is deterministic; M4's Boomer reuses both traits.
+Consequences: warheads and anti-air units' scans find a missile because it is in the
+actor map, and the radar shows it through `AppearsOnRadar` at its position, as the
+original shows its missiles; the flight is deterministic; M4 decides how the Boomer's
+missile launches.
 
 ## D-044 — A launcher launches its missiles from upstream ra2's spawner on its armament's attack (2026-12-13, M3)
 Context: a launcher carries missiles that it must put into the world one per shot of its
@@ -663,7 +665,9 @@ missile aboard into the world at that missile's launch offset and queues its fli
 where the target stands. Each place aboard is rebuilt on its own timer. The armament
 pauses while no missile is aboard, which keeps the order, and both launchers attack with
 `AttackFrontal`, the dreadnought's with a firing arc of the whole circle. A launching
-condition holds the V3 still until its rocket leaves the rail.
+condition, granted per place from each launch until that place's missile first moves,
+pauses both launchers' `Mobile`, so neither moves from under a missile that rests or
+tilts on it: the V3 waits for its rocket, the dreadnought for the last of its missiles.
 Rejected: upstream's `SpawnIntoWorld`, which orders the child to move and drops one whose
 parent died in the same tick without disposing of it; upstream's carrier's one timer,
 which would rebuild a second missile only after the first, and its zero-damage
@@ -685,11 +689,34 @@ and, once its recharge is over, sends the team and starts the recharge again.
 `SendAirstrike` needs a support power's info, so its placement arithmetic is copied into
 `StrikeTeam`, a pure helper the trait calls and the tests check, with credit in
 `docs/CREDITS.md`. Each plane has an `AmmoPool` and a `Rearmable` that names no building,
-and flies `FlyAttack` with the attack-move source, then `FlyOffMap` to where it entered,
-then `RemoveSelf`.
+and flies `AirstrikeAttack`, then `FlyOffMap` to where it set out, then `RemoveSelf`.
+`AirstrikeAttack`, an activity of ours, runs the engine's `FlyAttack` as a forced attack,
+since the designator fires only at what its owner may attack, and ends it once the target
+leaves the relationships the mark was made under, as when the caller's side captures it.
 Rejected: a hidden `AirstrikePower`, which the support power manager and the sidebar
 would have to be taught to hide; the engine's per-plane target offset, since the planes
 attack a building rather than points beside it.
-Consequences: the planes attack until their ammunition runs out and then leave the way
-they came, so none circles its target forever; the sidebar shows no power for Boris; team
-size, plane type and recharge come from the original's rules through the import.
+Consequences: the planes attack until their ammunition runs out, or their side takes the
+target, and then leave the way they came, so none circles its target forever; the sidebar
+shows no power for Boris; team size, plane type and recharge come from the original's
+rules through the import.
+
+## D-046 — Boris's strike plane flies as a jet (2026-12-13, M3)
+Context: upstream ra2's `^NeutralAircraft` gives every aircraft `CanHover`, `VTOL` and
+`CanSlide`, and the strike plane `bpln` inherits them through `^SpawnedPlane`. In the
+engine's `FlyAttack`, an aircraft that can hover stops once its target is in range and
+only turns to face it, and `AttackAircraft` doesn't fire from outside the map. A team
+that comes in range of its target before it has crossed the map's edge stops outside the
+map and stays there, its missiles unfired. The boris test map hit this now and then: the
+team's heading is one of 32, picked at random, and some runs sent a team at a building
+near the edge it came in from.
+Decision: `bpln` sets `CanHover`, `VTOL` and `CanSlide` false, so it is a jet: its
+attack runs fly over the target and fire from inside the map. The Boris test maps pin
+the team's heading (`QuantizedFacings: 1` on `AirstrikeOnAttack`), so each case's team
+comes in from the same edge every run, and a new case, `near-edge`, marks a building on
+the map's last rows on that side.
+Rejected: the same change in `^Plane` or `^SpawnedPlane`, which would change upstream's
+planes too (a change to offer upstream instead); moving the test buildings away from the
+edge, which would hide the failure rather than fix it.
+Consequences: no team stays outside the map, whichever edge it comes in from; the boris
+maps' cases no longer hang on a random heading.

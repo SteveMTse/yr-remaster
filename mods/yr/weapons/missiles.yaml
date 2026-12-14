@@ -5,3 +5,41 @@ MissileLauncher:
 
 MissileLauncherE:
 	Inherits: MissileLauncher
+
+# Boris's designator: a beam in his player's colour that marks a building for his air strike. It does no damage, so
+# it has no warhead. Its look is upstream's Prism tank's Comet. Its ReloadDelay and Range are placeholders, which the
+# importer replaces with the original's.
+Flare:
+	ReloadDelay: 50
+	Range: 6c0
+	ValidTargets: Structure
+	Projectile: LaserZap
+		Width: 50
+		Duration: 15
+		UsePlayerColor: true
+		ZOffset: 2047
+
+# The strike plane's missile. The importer gives it the original's numbers; until then it is upstream's Harrier's.
+Maverick3:
+	Inherits: Maverick
+	Report: vmigatta.wav
+
+# What a V3 launches: the rocket that carries it fires these warheads where it lands. With no projectile the launch
+# itself hits nothing, and its range and reload are the launch cycle's; its report sounds as the rocket is launched,
+# before it rests and tilts on the rail. The importer gives each rank the original's numbers; until then they are
+# upstream's 155mm's.
+V3Rocket:
+	Inherits: 155mm
+	-Projectile:
+	Report: vv3latta.wav, vv3lattb.wav
+
+V3RocketE:
+	Inherits: V3Rocket
+
+# The dreadnought's, launched the same way.
+DMisl:
+	Inherits: V3Rocket
+	Report: vdreatta.wav, vdreattb.wav
+
+DMislE:
+	Inherits: DMisl

@@ -24,17 +24,9 @@ namespace OpenRA.Mods.YR.Tests
 	[TestFixture]
 	public class MissileSpawnerParentInfoTest
 	{
-		static T Load<T>(params (string Key, string Value)[] fields) where T : new()
-		{
-			var nodes = new List<MiniYamlNode>();
-			foreach (var (key, value) in fields)
-				nodes.Add(new MiniYamlNode(key, value));
-
-			return FieldLoader.Load<T>(new MiniYaml("", nodes));
-		}
-
-		// Checks a launcher named "launcher" whose one armament, named armamentName, fires the weapon "Launch". The rules
-		// hold that weapon and one actor, "missile", with the traits given: by default, a ballistic missile and spawner child.
+		// Checks a launcher named "launcher" whose one armament, named armamentName, fires the weapon "Launch". The
+		// rules hold that weapon and one actor, "missile", with the traits given: by default, a ballistic missile and
+		// spawner child.
 		static void Check((string Key, string Value)[] launcherFields, string armamentName = "primary",
 			TraitInfo[] missileTraits = null, IProjectileInfo projectile = null)
 		{
@@ -44,14 +36,18 @@ namespace OpenRA.Mods.YR.Tests
 			if (projectile != null)
 				typeof(WeaponInfo).GetField(nameof(WeaponInfo.Projectile)).SetValue(weapon, projectile);
 
-			missileTraits ??= new TraitInfo[] { Load<BallisticMissileInfo>(), Load<BaseSpawnerChildInfo>() };
+			missileTraits ??= new TraitInfo[]
+			{
+				TraitYaml.Load<BallisticMissileInfo>(),
+				TraitYaml.Load<BaseSpawnerChildInfo>()
+			};
 			var rules = new Ruleset(
 				new Dictionary<string, ActorInfo> { { "missile", new ActorInfo("missile", missileTraits) } },
 				new Dictionary<string, WeaponInfo> { { "launch", weapon } },
 				null, null, null, null, null);
 
-			var launcher = Load<MissileSpawnerParentInfo>(launcherFields);
-			var armament = Load<ArmamentInfo>(("Name", armamentName), ("Weapon", "Launch"));
+			var launcher = TraitYaml.Load<MissileSpawnerParentInfo>(launcherFields);
+			var armament = TraitYaml.Load<ArmamentInfo>(("Name", armamentName), ("Weapon", "Launch"));
 			launcher.RulesetLoaded(rules, new ActorInfo("launcher", launcher, armament));
 		}
 
@@ -79,6 +75,16 @@ namespace OpenRA.Mods.YR.Tests
 			AssertRefused(() => Check(new[] { ("Actors", "") }), "Actors");
 		}
 
+		// Each launch takes its place's offset, counted round the list. The field loader refuses an empty list before
+		// the rules check sees it, so every launch has a place.
+		[Test]
+		public void NoLaunchOffsetsAreRefused()
+		{
+			var error = Assert.Throws<YamlException>(
+				() => TraitYaml.Load<MissileSpawnerParentInfo>(("LaunchOffsets", "")));
+			Assert.That(error.Message, Does.Contain("LaunchOffsets"));
+		}
+
 		[Test]
 		public void AnUnknownMissileIsRefused()
 		{
@@ -102,14 +108,14 @@ namespace OpenRA.Mods.YR.Tests
 		public void AMissileThatIsNoBallisticMissileIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("Actors", "missile") },
-				missileTraits: new TraitInfo[] { Load<BaseSpawnerChildInfo>() }), "BallisticMissile");
+				missileTraits: new TraitInfo[] { TraitYaml.Load<BaseSpawnerChildInfo>() }), "BallisticMissile");
 		}
 
 		[Test]
 		public void AMissileThatIsNoSpawnerChildIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("Actors", "missile") },
-				missileTraits: new TraitInfo[] { Load<BallisticMissileInfo>() }), "BaseSpawnerChild");
+				missileTraits: new TraitInfo[] { TraitYaml.Load<BallisticMissileInfo>() }), "BaseSpawnerChild");
 		}
 	}
 }

@@ -47,3 +47,23 @@ SiegeChopperVoice:
 		Move: vchomoa, vchomob, vchomoc, vchomod, vchomoe
 		Attack: vchoa1a, vchoa1b, vchoa1c, vchoa1d, vchoa1e
 		Die: vchodia, vchodib, vchodic, vchodid, vchodie
+
+# Boris's voice, from Yuri's Revenge's sound bank; he falls, burns and melts as the conscript does.
+BorisVoice:
+	Inherits@death: ^InfantryDeath
+	DefaultVariant: .wav
+	Voices:
+		Build: iborcra, iborcrb, iborcrc, iborcrd, iborcre
+		Select: iborsea, iborseb, iborsec, iborsed, iborsee
+		Move: ibormoa, ibormob, ibormoc, ibormod, ibormoe
+		Attack: iborata, iboratb, iboratc, iboratd, iborate
+		Feedback: iborfea, iborfeb, iborfec, iborfed
+		Die: ibordia, ibordib, ibordic, ibordid, ibordie
+
+# The V3 launcher's voice, from Yuri's Revenge's sound bank.
+V3Voice:
+	DefaultVariant: .wav
+	Voices:
+		Select: vv3lsea, vv3lseb, vv3lsec, vv3lsed, vv3lsee
+		Move: vv3lmob, vv3lmoc, vv3lmod, vv3lmoe
+		Attack: vv3lata, vv3latb, vv3latc, vv3latd, vv3late

@@ -22,27 +22,25 @@ namespace OpenRA.Mods.YR.Tests
 	[TestFixture]
 	public class AirstrikeOnAttackInfoTest
 	{
-		static T Load<T>(params (string Key, string Value)[] fields) where T : new()
-		{
-			var nodes = new List<MiniYamlNode>();
-			foreach (var (key, value) in fields)
-				nodes.Add(new MiniYamlNode(key, value));
-
-			return FieldLoader.Load<T>(new MiniYaml("", nodes));
-		}
-
-		// Checks a unit named "boris" that calls the plane "plane", whose traits are given: by default an ammunition
-		// pool and a Rearmable that names no building.
+		// Checks a unit named "boris" that has an armament named "secondary" and calls the plane "plane", whose traits
+		// are given: by default an attack, an ammunition pool and a Rearmable that names no building.
 		static void Check((string Key, string Value)[] fields, TraitInfo[] planeTraits = null)
 		{
-			planeTraits ??= new TraitInfo[] { Load<AmmoPoolInfo>(), Load<RearmableInfo>(("RearmActors", "")) };
+			planeTraits ??= new TraitInfo[]
+			{
+				TraitYaml.Load<AttackAircraftInfo>(),
+				TraitYaml.Load<AmmoPoolInfo>(),
+				TraitYaml.Load<RearmableInfo>(("RearmActors", ""))
+			};
+
 			var rules = new Ruleset(
 				new Dictionary<string, ActorInfo> { { "plane", new ActorInfo("plane", planeTraits) } },
 				new Dictionary<string, WeaponInfo>(),
 				null, null, null, null, null);
 
-			var info = Load<AirstrikeOnAttackInfo>(fields);
-			info.RulesetLoaded(rules, new ActorInfo("boris", info));
+			var info = TraitYaml.Load<AirstrikeOnAttackInfo>(fields);
+			info.RulesetLoaded(rules, new ActorInfo("boris", info,
+				TraitYaml.Load<ArmamentInfo>(("Name", "secondary"), ("Weapon", "Flare"))));
 		}
 
 		static void AssertRefused(TestDelegate check, string named)
@@ -80,30 +78,56 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void ANameThatIsNoArmamentIsRefused()
+		{
+			AssertRefused(() => Check(new[] { ("UnitType", "plane"), ("ArmamentNames", "primary") }), "primary");
+		}
+
+		[Test]
 		public void AnUnknownPlaneIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("UnitType", "jet") }), "jet");
 		}
 
 		[Test]
+		public void APlaneThatCantAttackIsRefused()
+		{
+			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
+				new TraitInfo[]
+				{
+					TraitYaml.Load<AmmoPoolInfo>(),
+					TraitYaml.Load<RearmableInfo>(("RearmActors", ""))
+				}), "AttackAircraft");
+		}
+
+		[Test]
 		public void APlaneWithoutAmmunitionIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
-				new TraitInfo[] { Load<RearmableInfo>(("RearmActors", "")) }), "AmmoPool");
+				new TraitInfo[]
+				{
+					TraitYaml.Load<AttackAircraftInfo>(),
+					TraitYaml.Load<RearmableInfo>(("RearmActors", ""))
+				}), "AmmoPool");
 		}
 
 		[Test]
 		public void APlaneWithoutRearmableIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
-				new TraitInfo[] { Load<AmmoPoolInfo>() }), "Rearmable");
+				new TraitInfo[] { TraitYaml.Load<AttackAircraftInfo>(), TraitYaml.Load<AmmoPoolInfo>() }), "Rearmable");
 		}
 
 		[Test]
 		public void APlaneThatRearmsAtABuildingIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
-				new TraitInfo[] { Load<AmmoPoolInfo>(), Load<RearmableInfo>(("RearmActors", "afld")) }), "Rearmable");
+				new TraitInfo[]
+				{
+					TraitYaml.Load<AttackAircraftInfo>(),
+					TraitYaml.Load<AmmoPoolInfo>(),
+					TraitYaml.Load<RearmableInfo>(("RearmActors", "afld"))
+				}), "Rearmable");
 		}
 	}
 }

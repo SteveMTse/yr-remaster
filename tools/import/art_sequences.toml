@@ -14,6 +14,10 @@ cheer = 120
 image = "ggi"
 art = "GGI"
 
+[[infantry]]
+image = "boris"
+art = "BORIS"
+
 # Buildings whose build-up and loops come from the art rules: their image and art section, and for each
 # imported sequence the art key that drives it and the file it plays, which the committed sequence names.
 [[building]]

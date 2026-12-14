@@ -129,6 +129,8 @@ Rules:
 	yr|rules/allied-infantry.yaml
 	yr|rules/soviet-infantry.yaml
 	yr|rules/allied-vehicles.yaml
+	yr|rules/soviet-vehicles.yaml
+	yr|rules/soviet-naval.yaml
 	yr|rules/allied-structures.yaml
 	yr|rules/soviet-structures.yaml
 	yr|rules/aircraft.yaml

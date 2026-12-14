@@ -20,3 +20,15 @@ allow_defined_top = true
 
 -- The test maps' shared helper defines TestMap; the test-map scripts only read it.
 files["mods/yr/maps/test"] = { read_globals = { "TestMap" } }
+
+-- The Boris maps' shared helper reads TestMap and defines what those maps read besides. luacheck counts a global
+-- as used when any file checked with it reads it, so the helper is checked with the maps, as CI checks it: alone,
+-- each global it defines for them is reported unused.
+files["mods/yr/scripts/airstrike-test.lua"] = { read_globals = { "TestMap" } }
+local airstrike = {
+	"Tester", "Enemy", "Neutral", "TeamSize", "SettleDelay", "StrikeTimeout", "CreateBoris", "CreateBuilding",
+	"Planes", "Struck", "ReportSpared", "RecordStrikes", "ForeignPlane", "WhenTeamSetsOut", "WhenSkyClear",
+	"AfterSkyClears",
+}
+files["mods/yr/maps/test/boris"] = { read_globals = airstrike }
+files["mods/yr/maps/test/boris-fog"] = { read_globals = airstrike }

@@ -21,9 +21,10 @@ namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("Launches the actors it spawns as missiles. Each shot of its spawner armament launches one missile aboard, which",
 		"flies to where the shot was aimed and fires the shot's weapon there, with the launcher's firepower at the launch.",
-		"The spawner armament's weapon has no projectile, so it fires nothing itself. A launched missile leaves the launcher",
-		"for good. Each place aboard is rebuilt RespawnTicks after it empties, on its own timer. Its missiles need the",
-		"BallisticMissile and BaseSpawnerChild traits.")]
+		"The spawner armament's weapon has no projectile, so it fires nothing itself; its report sounds as each missile",
+		"is launched, before it rests and tilts on the rail. A launched missile leaves the launcher for good. Each place",
+		"aboard is rebuilt RespawnTicks after it empties, on its own timer. Its missiles need the BallisticMissile and",
+		"BaseSpawnerChild traits.")]
 	public class MissileSpawnerParentInfo : BaseSpawnerParentInfo, Requires<BodyOrientationInfo>
 	{
 		[Desc("Where each missile starts its flight, relative to the launcher's body. The first missile starts from the",
@@ -31,7 +32,9 @@ namespace OpenRA.Mods.YR.Traits
 		public readonly WVec[] LaunchOffsets = { WVec.Zero };
 
 		[GrantedConditionReference]
-		[Desc("The condition to grant while at least one missile is aboard.")]
+		[Desc("The condition to grant while at least one missile is aboard, also while the trait is disabled, which leaves",
+			"its missiles aboard. An armament that pauses without it must also pause on whatever disables the trait, or it",
+			"fires shots that launch nothing.")]
 		public readonly string LoadedCondition = null;
 
 		[GrantedConditionReference]
@@ -59,21 +62,7 @@ namespace OpenRA.Mods.YR.Traits
 			}
 
 			// A misspelt name would leave the launcher loading missiles that it never launches.
-			foreach (var name in ArmamentNames)
-			{
-				var found = false;
-				foreach (var armament in ai.TraitInfos<ArmamentInfo>())
-				{
-					if (armament.Name == name)
-					{
-						found = true;
-						break;
-					}
-				}
-
-				if (!found)
-					throw new YamlException($"{ai.Name} has no armament {name}, which {nameof(ArmamentNames)} names.");
-			}
+			ArmamentNamesCheck.Require(ai, ArmamentNames, nameof(ArmamentNames));
 
 			foreach (var name in Actors)
 			{
@@ -95,9 +84,9 @@ namespace OpenRA.Mods.YR.Traits
 		// The ticks left until each empty place aboard is rebuilt; 0 while it is loaded.
 		readonly int[] rebuildTicks;
 
-		// The ticks left until each place's last launched missile leaves the rail, 0 when none is on it, and the launching
-		// condition the place holds until then.
-		readonly int[] launchingTicks;
+		// The world tick in which each place's last launched missile leaves the rail, 0 when none is on it, and the
+		// launching condition the place holds until then.
+		readonly int[] leavingTicks;
 		readonly int[] launchingTokens;
 
 		BodyOrientation body;
@@ -105,12 +94,27 @@ namespace OpenRA.Mods.YR.Traits
 		int[] reloadModifierValues;
 		int loadedToken = Actor.InvalidConditionToken;
 
+		// The timers decide when missiles are rebuilt and when the launcher may move again, so a game that went out of
+		// step shows here first.
+		[Sync]
+		public int TimersHash
+		{
+			get
+			{
+				var hash = 0;
+				for (var i = 0; i < rebuildTicks.Length; i++)
+					hash = (hash * 31 + rebuildTicks[i]) * 31 + leavingTicks[i];
+
+				return hash;
+			}
+		}
+
 		public MissileSpawnerParent(ActorInitializer init, MissileSpawnerParentInfo info)
 			: base(init, info)
 		{
 			this.info = info;
 			rebuildTicks = new int[info.Actors.Length];
-			launchingTicks = new int[info.Actors.Length];
+			leavingTicks = new int[info.Actors.Length];
 			launchingTokens = new int[info.Actors.Length];
 			for (var i = 0; i < launchingTokens.Length; i++)
 				launchingTokens[i] = Actor.InvalidConditionToken;
@@ -154,6 +158,11 @@ namespace OpenRA.Mods.YR.Traits
 			entry.SpawnerChild = null;
 			SetLoaded(self, FirstLoaded() >= 0);
 			StartLaunching(self, index, missile);
+
+			// The engine's armament sounds a weapon's report only as it fires the weapon's projectile, and this weapon
+			// has none: the launch is the shot.
+			if (a.Weapon.Report != null && a.Weapon.Report.Length > 0)
+				Game.Sound.Play(SoundType.World, a.Weapon.Report, self.World, self.CenterPosition);
 
 			var offset = info.LaunchOffsets[index % info.LaunchOffsets.Length];
 			var position = self.CenterPosition + body.LocalToWorld(offset.Rotate(body.QuantizeOrientation(self.Orientation)));
@@ -217,23 +226,28 @@ namespace OpenRA.Mods.YR.Traits
 			if (string.IsNullOrEmpty(info.LaunchingCondition))
 				return;
 
+			// The missile joins the world at the end of this tick, rests and tilts, and first moves in the tick after.
+			// The world ticks every actor's activities before any trait, so the missile has moved by the time this trait
+			// frees the place in that tick, and the launcher's own activities, which the condition holds, run on only in
+			// the next. A countdown would free it a tick early, or two, depending on whether the launch came among the
+			// activities or among the traits.
 			var flight = missile.Info.TraitInfo<BallisticMissileInfo>();
-			launchingTicks[index] = Math.Max(flight.RestTicks + flight.TiltTicks, 1);
+			leavingTicks[index] = self.World.WorldTick + flight.RestTicks + flight.TiltTicks + 1;
 
-			// A place launched again before its last missile left keeps its condition, and its countdown starts over.
+			// A place launched again before its last missile left keeps its condition, and waits for the new one.
 			if (launchingTokens[index] == Actor.InvalidConditionToken)
 				launchingTokens[index] = self.GrantCondition(info.LaunchingCondition);
 		}
 
 		void TickLaunching(Actor self)
 		{
-			for (var i = 0; i < launchingTicks.Length; i++)
+			for (var i = 0; i < leavingTicks.Length; i++)
 			{
-				if (launchingTicks[i] == 0)
+				if (leavingTicks[i] == 0 || self.World.WorldTick < leavingTicks[i])
 					continue;
 
-				if (--launchingTicks[i] == 0)
-					launchingTokens[i] = self.RevokeCondition(launchingTokens[i]);
+				leavingTicks[i] = 0;
+				launchingTokens[i] = self.RevokeCondition(launchingTokens[i]);
 			}
 		}
 

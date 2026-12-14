@@ -1,0 +1,21 @@
+# Shared by the test maps of Boris's air strike, which list it after yr|rules/test-map.yaml in their map.yaml's Rules.
+# The boris map counts a rookie's team and an elite's, and watches a whole minute for a second team: half the
+# recharge. TeamSize and EliteTeamSize in their scripts are these SquadSizes. Every team flies along -y, in across
+# the map's edge on its target's +y side, so that a case can place its building where the team comes in: left to
+# itself, the trait picks one of 32 headings at random.
+boris:
+	AirstrikeOnAttack:
+		UnitType: bpln
+		SquadSize: 3
+		RechargeTicks: 3000
+		QuantizedFacings: 1
+	AirstrikeOnAttack@elite:
+		UnitType: bpln
+		SquadSize: 5
+		RechargeTicks: 3000
+		QuantizedFacings: 1
+
+# No strike destroys a power plant unless a case kills it.
+gapowr:
+	Health:
+		HP: 10000

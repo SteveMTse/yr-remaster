@@ -105,3 +105,13 @@ deso:
 		Name: opentopped
 		Weapon: RadBeamWeaponE
 		RequiresCondition: rank-elite
+
+boris:
+	Armament@opentopped:
+		Name: opentopped
+		Weapon: AKM
+		RequiresCondition: !rank-elite
+	Armament@elite-opentopped:
+		Name: opentopped
+		Weapon: AKME
+		RequiresCondition: rank-elite

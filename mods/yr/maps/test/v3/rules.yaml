@@ -1,0 +1,29 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, v3.lua
+	MissionData:
+		Briefing: Regression test for the V3 launcher and its rocket. Runs by itself and writes its results to lua.log.
+
+# One rocket aboard, rebuilt in six seconds: well inside the script's ReloadTimeout.
+v3:
+	MissileSpawnerParent:
+		Actors: v3rocket
+		RespawnTicks: 150
+
+# A flight of about four seconds from launch to impact: long enough for the mover to drive out of the blast.
+v3rocket:
+	BallisticMissile:
+		RestTicks: 25
+		TiltTicks: 25
+		Speed: 300
+		Acceleration: 30
+
+# No rocket kills a tank here, and each takes a rocket's damage in full, since the cases count the hits and what each
+# dealt. The mover drives at upstream's Rhino speed, which takes it out of the blast before its rocket lands.
+htnk:
+	Health:
+		HP: 10000
+	Armor:
+		Type: Heavy
+	Mobile:
+		Speed: 90
