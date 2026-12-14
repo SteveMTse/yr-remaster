@@ -137,10 +137,10 @@ ours on every unit that can be erased:
 - keeps **the beams that hold it**, each with its rate and the tick its window ends, in the
   order they first hit, so the sum is the same on every machine. Each hit of a beam sets
   its window to end one hold window after the hit. A beam whose firer dies or leaves the
-  world lets go at once, window or not, and a hit that lands after its firer has died holds
-  nothing. A firer that only stops firing, as one ordered to stop or to move does, holds on
-  until its window ends, up to two of its reloads later, since the target learns of a beam
-  only from its hits;
+  world lets go at once, window or not, and a hit that lands after its firer has died
+  doesn't hold it. A firer that only stops firing, as one ordered to stop or to move does,
+  holds on until its window ends, up to two of its reloads later, since the target learns
+  of a beam only from its hits;
 - on each tick drops the beams whose window has ended and **adds the others' rates** to its
   progress: one beam that keeps firing adds its weapon's damage on every tick, as the
   original does per frame, while its hits are only as frequent as its reload. What a beam
@@ -219,12 +219,12 @@ A held unit's orders wait and go on once the hold ends, as a move does on upstre
 `Mobile`: a drone held as it lands, or as it would go in, goes in, or bites, once it is let
 go (D-051), and a leaper ordered at a target while held leaps at it once let go, as engine
 patch 0012 keeps a paused leap's target (D-054). A teleport ordered while the unit is held
-is dropped as it comes up, and the unit walks where it was sent once let go, as the order's
-walk follows its jump. A deploy ordered while the unit is held is dropped, as the engine's
-deploy refuses orders while it is paused, but Yuri's, from upstream's ra2 code, takes the
-order as other orders are taken, and he deploys once let go; his wave stays off while he is
-held all the same. A held building's production, power, support powers and repairs go on
-(D-052).
+is dropped when its turn comes, as the unit can't jump, and the unit walks where it was
+sent once let go, since the order queues a walk after the jump. A deploy ordered while the
+unit is held is dropped, as the engine's deploy refuses orders while it is paused, but
+Yuri's, from upstream's ra2 code, takes the order as other orders are taken, and he deploys
+once let go; his wave stays off while he is held all the same. A held building's
+production, power, support powers and repairs go on (D-052).
 
 The engine pauses or disables each of these traits on its own condition, so the rules name
 the frozen condition trait by trait, in `rules/frozen.yaml`: in a template where every
