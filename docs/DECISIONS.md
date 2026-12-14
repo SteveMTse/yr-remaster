@@ -720,3 +720,63 @@ planes too (a change to offer upstream instead); moving the test buildings away 
 edge, which would hide the failure rather than fix it.
 Consequences: no team stays outside the map, whichever edge it comes in from; the boris
 maps' cases no longer hang on a random heading.
+
+## D-047 — A terror drone rides inside its vehicle out of the world, entering after its leap (2026-12-14, M3)
+Context: a terror drone leaps onto an enemy vehicle and stays inside it, damaging it,
+until the vehicle dies, is repaired by someone else or changes sides. The engine's `Leap`
+can't be cancelled and ends in a short move to the target's cell, and an actor taken out
+of the world keeps its activities and resumes them when it comes back.
+Decision: the drone's `InfestOnAttack` cancels its attack on the leap's hit, so it
+doesn't leap again, and queues `Infest`, which runs once the leap and its move are done:
+it checks that the vehicle is alive, in the world and free, then takes the drone out of
+the world at the end of the tick, as the engine's `RideTransport` does. The vehicle's
+`Infestable` holds the drone and deals its weapon on each reload while the vehicle is in
+the world, and lets the drone out, or kills it, when it ends.
+Rejected: taking the drone out at the hit itself, which would leave the leap's move
+queued, to pull the drone back to the old cell when it comes out; an engine patch to
+clear an activity that can't be cancelled; porting Romanov's Vengeance's infection, which
+enters through `Enter`, depends on that mod's shared library and handles neither a side
+change nor a vehicle disposed of without dying.
+Consequences: no engine patch; for a tick, or a few if the vehicle moved during the leap,
+the drone stands on the cell it landed on before it is inside, where it can be hit or
+crushed, and an order given then is obeyed instead.
+
+## D-048 — A temporal beam erases by how long it holds, at ModEnc's factor (2026-12-14, M3)
+Context: a chrono legionnaire's beam freezes its target and erases it if it holds it long
+enough; released earlier, the target comes back unharmed. ModEnc's pages on the
+original's temporal warheads say that the beam takes away its weapon's damage on every
+frame it holds, whatever the warhead's percentages against armor and the target's current
+health, and that the target is erased once ten times its maximum strength has been taken
+away. That factor is a constant of the original's engine: its rules don't hold it, so the
+importer can't read it.
+Decision: `Erasable` adds the rates of the beams that hold it on every tick and erases
+its actor at `ErasureFactor` times its maximum health, a factor whose default is ModEnc's
+ten, with this entry as its source. The rate is `TemporalWarhead`'s `ErasePerTick` alone:
+the target's armor doesn't change it, as ModEnc says, and neither do the firer's
+firepower modifiers, which ModEnc doesn't mention, so the erase time is a matter of the
+weapon and the target.
+Rejected: scaling the rate by the firer's firepower modifiers, as the engine's damage
+warheads do, which nothing we have read supports; counting by hit, which would tie the
+erase time to the reload.
+Consequences: a legionnaire's rank speeds its erasing only through the elite weapon's own
+rate, never through firepower bonuses. If play against the original shows that veterancy
+should count, the warhead can multiply its rate by the firer's firepower modifiers in one
+place. A rules file can set the factor per actor.
+
+## D-049 — An erased unit is killed out of the world (2026-12-14, M3)
+Context: an erase is a kill, so that the legionnaire's owner is credited and the
+legionnaire gains experience, but nothing of the unit may stay behind: no husk,
+explosion, debris or corpse. Each of those is a death effect in the unit's own rules,
+about 170 traits in all, most of them an actor's own rather than a template's.
+Decision: `Erasable` erases in a frame-end task that takes its actor out of the world and
+then kills it there, with the erase damage type, as the engine kills a transport's
+passengers. The engine's death effects that spawn actors or fire warheads skip an actor
+out of the world, and the infantry's death animations and sounds play only for the damage
+types they name.
+Rejected: turning off each death effect under the frozen condition, a change to about 170
+traits that every new unit would have to repeat; disposing of the actor without a kill,
+which credits no one.
+Consequences: an erased unit vanishes; an effect for the erase would come from `Erasable`
+itself. A building's `ShakeOnDeath`, which has no condition and names no damage types,
+still shakes the screen. A transport that lets its passengers out when it dies does so
+here too.
