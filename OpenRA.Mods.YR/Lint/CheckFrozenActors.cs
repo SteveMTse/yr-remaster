@@ -10,7 +10,9 @@
 #endregion
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using OpenRA.GameRules;
 using OpenRA.Mods.Common.Lint;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
@@ -31,14 +33,25 @@ namespace OpenRA.Mods.YR.Lint
 	{
 		void ILintRulesPass.Run(Action<string> emitError, Action<string> emitWarning, ModData modData, Ruleset rules)
 		{
+			Check(emitError, rules.Actors.Values, rules.Weapons.Values);
+		}
+
+		/// <summary>Reports each trait of <paramref name="actors"/> that would let a frozen one act.</summary>
+		public static void Check(Action<string> emitError, IEnumerable<ActorInfo> actors,
+			IEnumerable<WeaponInfo> weapons)
+		{
+			// A frozen actor may stay targetable only as types that temporal weapons aim at and no other weapon does.
 			var temporalTargets = default(BitSet<TargetableType>);
-			foreach (var weapon in rules.Weapons.Values)
+			var otherTargets = default(BitSet<TargetableType>);
+			foreach (var weapon in weapons)
 			{
 				if (weapon.Warheads.Any(w => w is TemporalWarhead))
 					temporalTargets = temporalTargets.Union(weapon.ValidTargets);
+				else
+					otherTargets = otherTargets.Union(weapon.ValidTargets);
 			}
 
-			foreach (var actor in rules.Actors.Values)
+			foreach (var actor in actors)
 			{
 				var erasable = actor.TraitInfoOrDefault<ErasableInfo>();
 				if (erasable == null || string.IsNullOrEmpty(erasable.FrozenCondition))
@@ -63,7 +76,9 @@ namespace OpenRA.Mods.YR.Lint
 
 				foreach (var targetable in actor.TraitInfos<TargetableInfo>())
 				{
-					if (!targetable.TargetTypes.IsSubsetOf(temporalTargets))
+					var temporalOnly = targetable.TargetTypes.IsSubsetOf(temporalTargets)
+						&& !targetable.TargetTypes.Overlaps(otherTargets);
+					if (!temporalOnly)
 						CheckDisabled(emitError, actor, targetable, frozen);
 				}
 			}
