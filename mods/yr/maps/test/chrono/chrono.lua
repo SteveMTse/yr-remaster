@@ -34,7 +34,9 @@
      rocketeer-out-of-reach  nor at a rocketeer;
      held-sub-surfaced       a submarine held before it can dive stays surfaced and is erased;
      ifv-erases              an IFV with a legionnaire aboard erases a tank with its beam in EraseTicks, as the
-                             legionnaire would, and is credited with it.
+                             legionnaire would, and is credited with it;
+     radiation-harmless      a desolator's radiation kills a free soldier and leaves a held one unhurt until it is
+                             erased.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
 
@@ -71,6 +73,7 @@ SubmergedOutOfReachLane = CPos.New(64, 30)
 RocketeerOutOfReachLane = CPos.New(84, 30)
 HeldSubSurfacedLane = CPos.New(52, 38)
 IfvErasesLane = CPos.New(72, 38)
+RadiationHarmlessLane = CPos.New(92, 38)
 
 -- Where a lane's first target stands: four cells east of its legionnaire, well inside the beam's reach here.
 TargetOffset = CVec.New(4, 0)
@@ -831,14 +834,72 @@ RunIfvErases = function(onDone)
 	end)
 end
 
+-- Radiation is the one harm that reaches a held unit through no weapon, so no target type keeps it off: the frozen
+-- condition's damage modifier does. A desolator's radiation kills a free soldier and leaves a held one beside it
+-- unhurt until the beam erases it.
+RunRadiationHarmless = function(onDone)
+	local case = "radiation-harmless"
+	TestMap.Look(RadiationHarmlessLane)
+
+	-- Nine cells east of the legionnaire, five beyond the soldier it holds: the radiation reaches eight cells, so both
+	-- soldiers stand in it and the legionnaire out of it.
+	local desolatorOffset = CVec.New(9, 0)
+
+	local legionnaire = CreateLegionnaire(RadiationHarmlessLane)
+	local cell = RadiationHarmlessLane + TargetOffset
+	local held = CreateHeld("e2", Enemy, cell)
+	local free = CreateHeld("e2", Enemy, cell + CVec.New(2, 0))
+
+	Trigger.AfterDelay(SettleDelay, function()
+		local orderedAt = DateTime.GameTime
+		legionnaire.Attack(held, true, true)
+
+		Trigger.AfterDelay(OrderDelay, function()
+			CreateHeld("deso", Neutral, RadiationHarmlessLane + desolatorOffset)
+
+			Trigger.AfterDelay(HoldDelay, function()
+				if IsHurt(held) then
+					TestMap.Report(case, false, "the radiation hurt the held soldier")
+					return
+				end
+
+				if not free.IsDead then
+					TestMap.Report(case, false, "the free soldier outlived the radiation, so the case shows nothing")
+					return
+				end
+
+				WhenErased(case, held, EraseTimeout, function(erasedAt, eraser)
+					local took = erasedAt - orderedAt
+					if took < EraseTicks or took > EraseTicks + OrderDelay then
+						TestMap.Report(case, false, "the soldier was erased " .. took .. " ticks after the order, not "
+							.. EraseTicks .. " after its first shot")
+						return
+					end
+
+					if eraser ~= legionnaire then
+						TestMap.Report(case, false, "the erase was credited to something other than the legionnaire")
+						return
+					end
+
+					TestMap.Report(case, true, "the radiation killed the free soldier and left the held one unhurt "
+						.. "until it was erased")
+					onDone()
+				end)
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("chrono", { "frozen", "strength-ratio", "elite-faster", "released-unharmed", "beams-add-up",
 		"erased-credited", "drone-erased-with-host", "never-aircraft", "splash-harmless", "building-erased",
 		"transport-frozen", "slowed-reload-erases", "killed-releases", "drone-held", "parachute-out-of-reach",
-		"submerged-out-of-reach", "rocketeer-out-of-reach", "held-sub-surfaced", "ifv-erases" })
+		"submerged-out-of-reach", "rocketeer-out-of-reach", "held-sub-surfaced", "ifv-erases",
+		"radiation-harmless" })
 
 	TestMap.RunInTurn({ RunFrozen, RunStrengthRatio, RunEliteFaster, RunReleasedUnharmed, RunBeamsAddUp,
 		RunErasedCredited, RunDroneErasedWithHost, RunNeverAircraft, RunSplashHarmless, RunBuildingErased,
 		RunTransportFrozen, RunSlowedReloadErases, RunKilledReleases, RunDroneHeld, RunParachuteOutOfReach,
-		RunSubmergedOutOfReach, RunRocketeerOutOfReach, RunHeldSubSurfaced, RunIfvErases })
+		RunSubmergedOutOfReach, RunRocketeerOutOfReach, RunHeldSubSurfaced, RunIfvErases,
+		RunRadiationHarmless })
 end

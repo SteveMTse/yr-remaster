@@ -73,3 +73,9 @@ cleg:
 	ReloadDelayMultiplier@slow:
 		Modifier: 300
 		RequiresCondition: slowed
+
+# A desolator erupts only once deployed, which takes an order no script can give, so here it erupts undeployed:
+# radiation-harmless needs its radiation.
+deso:
+	PeriodicExplosion:
+		RequiresCondition: !deployed
