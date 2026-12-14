@@ -288,6 +288,8 @@ rectangle of cells and it acts at once (task 0740).
   that refuses when full names a controlling condition and gates its armaments on it. Its
   checks take their inputs as arguments, as `CheckFrozenActors`'s do, so the tests run them
   without a ruleset.
+- **`WithMindControllerPipsDecoration`** (upstream's, changed): a controller without a
+  limit, and with no `PipCount`, shows a full pip for each unit it holds (D-062).
 - **`CheckFrozenActors`** (ours, M3c): `MindController` and `MindControllable` join the
   traits a held unit's rules must pause, so a held controller takes no unit and the
   dominator passes over a held unit.

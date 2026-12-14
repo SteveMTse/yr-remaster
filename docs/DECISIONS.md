@@ -1045,3 +1045,17 @@ and the fix, converting one kind's normals to the other's as the voxels load, is
 follow-up. Checking only our own actors: upstream's draw wrongly in our game too.
 Consequences: the lint needs the content, so CI, which has none, runs it on nothing. An
 upstream candidate, with the five palettes.
+
+## D-062 — A controller without a limit shows a pip per unit it holds (2026-12-14, M4)
+Context: upstream's `WithMindControllerPipsDecoration` draws one pip for each unit a
+controller can hold, as its `PipCount` gives, or else its `Capacity`, which a controller
+without a limit gives as 0 or below; for such a controller it drew none, whatever it
+held.
+The review of M4a found it.
+Decision: where neither gives a count, the decoration draws a full pip for each unit the
+controller holds, so that the player sees how many it holds.
+Rejected: taking the decoration off such a controller, which would leave the player no
+count of what it holds; a fixed `PipCount`, which would make up a limit the controller
+doesn't have.
+Consequences: our fourth change to upstream's mind control, after D-060's, and an
+upstream candidate.
