@@ -696,9 +696,9 @@ RunDroneHeld = function(onDone)
 	end)
 end
 
--- A soldier under its parachute is out of the beam's reach: the legionnaire is ordered at it as it jumps and keeps the
--- order all the way down, and the soldier, which falls slowly here, lands alive, where a beam that could hold it in the
--- air would have erased it on the way.
+-- A soldier under its parachute is out of the beam's reach: the legionnaire, ordered at it as it falls, can't take
+-- aim, and the soldier lands alive and walks off at once. It falls slowly here, so that a beam that could hold it in
+-- the air would erase it on the way down, or leave it held where it lands.
 RunParachuteOutOfReach = function(onDone)
 	local case = "parachute-out-of-reach"
 	TestMap.Look(ParachuteOutOfReachLane)
@@ -712,19 +712,28 @@ RunParachuteOutOfReach = function(onDone)
 	local soldier
 	Trigger.OnPassengerExited(plane, function(_, passenger)
 		soldier = passenger
-		legionnaire.Attack(soldier, true, true)
+		soldier.Stance = "HoldFire"
 	end)
 
 	plane.Paradrop(drop)
-	TestMap.Poll(1, DateTime.Seconds(30), function() return soldier ~= nil end, function()
+
+	-- A soldier who jumps joins the world only at the end of the tick, and can't be aimed at before.
+	local falling = function() return soldier ~= nil and soldier.IsInWorld end
+	TestMap.Poll(1, DateTime.Seconds(30), falling, function()
+		legionnaire.Attack(soldier, true, true)
+
 		local landed = function() return soldier.IsDead or soldier.CenterPosition.Z == 0 end
 		TestMap.Poll(1, DateTime.Seconds(30), landed, function()
 			if soldier.IsDead then
 				TestMap.Report(case, false, "the soldier was erased under its parachute")
-			else
-				TestMap.Report(case, true, "the soldier the beam was ordered at as it jumped landed alive")
-				onDone()
+				return
 			end
+
+			soldier.Move(drop + CVec.New(0, 2))
+			WhenMoved(soldier, OrderDelay, function()
+				TestMap.Report(case, true, "the soldier the beam was ordered at as it fell landed and walked off")
+				onDone()
+			end, function() TestMap.Report(case, false, "the soldier couldn't walk off once it landed") end)
 		end, function() TestMap.Report(case, false, "the soldier never landed") end)
 	end, function() TestMap.Report(case, false, "no soldier jumped") end)
 end
