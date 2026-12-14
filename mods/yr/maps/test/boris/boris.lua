@@ -19,7 +19,8 @@
      mind-control-immune   a Yuri of Enemy's ordered to take Boris can't, while a second, as far from a GI of
                            Tester's, takes it: Boris stays Tester's;
      arms-ifv              Boris aboard an IFV of Tester's arms it with the hero's weapon, as Tanya does: the IFV
-                           leaves an enemy tank alone and kills an enemy engineer;
+                           leaves an enemy tank alone, and its first hit on an enemy engineer is the hero's, not the
+                           sniper's;
      calls-team            an attack order on a power plant eight cells away marks it and a team of three jets sets
                            out from beyond the map's edge, all of them Tester's; one of their missiles damages the
                            building;
@@ -108,6 +109,10 @@ IFVEngineerCell = CPos.New(100, 37)
 -- missiles hits the tank well within it, and the hero's weapon kills the engineer well within it.
 IFVWatch = DateTime.Seconds(5)
 
+-- What a hit of the hero's weapon deals an engineer, by this map's weapons, which give the sniper's, also for infantry
+-- alone, another amount: arms-ifv tells which of the two the IFV took from its first hit.
+HeroHit = 30
+
 -- Watches for a second team through RechargeWatch while Boris goes on marking. It counts the planes every second and
 -- keeps the fewest it has seen: planes leaving lower that count and only a new team can raise it again, so any rise
 -- fails the case with failure. At the end of the watch Boris's order is stopped and the case passes with success.
@@ -187,8 +192,9 @@ RunMindControlImmune = function(onDone)
 end
 
 -- Boris arms an IFV with the hero's weapon, as Tanya does. The IFV leaves an enemy tank alone, which its own missiles
--- would hit, and kills an enemy engineer brought in afterwards, which the hero's weapon is for. The tank holds its
--- fire, and the case removes the IFV, Boris and the tank once it passes, so nothing of it is left for the strike cases.
+-- would hit, and kills an enemy engineer brought in afterwards, which the hero's weapon is for; its first hit tells the
+-- hero's weapon from the sniper's, which also spares vehicles. The tank holds its fire, and the case removes the IFV,
+-- Boris and the tank once it passes, so nothing of it is left for the strike cases.
 RunArmsIFV = function(onDone)
 	local case = "arms-ifv"
 	local ifv = Actor.Create("fv", true, { Owner = Tester, Location = IFVCell, Facing = Angle.East })
@@ -203,8 +209,21 @@ RunArmsIFV = function(onDone)
 		end
 
 		local engineer = Actor.Create("engineer", true, { Owner = Enemy, Location = IFVEngineerCell })
+		local firstHit
+		Trigger.OnDamaged(engineer, function(_, attacker, damage)
+			if firstHit == nil and attacker == ifv then
+				firstHit = damage
+			end
+		end)
+
 		TestMap.WaitFor(case, function() return engineer.IsDead end, IFVWatch, function()
-			TestMap.Report(case, true, "the IFV left the tank alone and killed the engineer")
+			if firstHit ~= HeroHit then
+				local hit = firstHit == nil and "no hit of the IFV's" or "a hit of " .. firstHit
+				TestMap.Report(case, false, "the engineer died of " .. hit .. ", not the hero's " .. HeroHit)
+				return
+			end
+
+			TestMap.Report(case, true, "the IFV left the tank alone and killed the engineer with the hero's weapon")
 			ifv.Destroy()
 			tank.Destroy()
 			onDone()

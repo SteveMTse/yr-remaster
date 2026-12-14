@@ -44,4 +44,4 @@ Actors:
 
 Rules: yr|rules/test-map.yaml, yr|rules/test-airstrike.yaml, rules.yaml
 
-Weapons: yr|weapons/test-airstrike.yaml
+Weapons: yr|weapons/test-airstrike.yaml, weapons.yaml
