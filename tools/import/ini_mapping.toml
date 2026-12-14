@@ -19,6 +19,10 @@
 # its damage, its warheads' prefix in [CombatDamage], its launcher's INI weapon, and our
 # two weapons for it, a rookie's and an elite one.
 # [[missile_flight]] rows set fields of a missile's own actor from its prefixed keys.
+# [[controller]] rows set how a controller's `trait` holds units, from the control weapon its
+# section names with `weapon`, and let its control armaments fire only while it has room.
+# [[overload]] rows make each harmful level of a section's three overload lists a trait, `trait`
+# and the level's number, of every controller that holds any number of units.
 
 actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"]
 damage_warheads = ["SpreadDamage", "TargetDamage"]
@@ -219,6 +223,21 @@ traits = ["Infestable", "Targetable@infestable"]
 [[removal]]
 ini = "Warpable"
 traits = ["Erasable", "Targetable@erasable", "DamageMultiplier@frozen", "WithTranslucency@frozen"]
+
+# A controller holds as many units as its control weapon's damage, or any number if the weapon has
+# InfiniteMindControl (D-056).
+[[controller]]
+weapon = "Primary"
+trait = "MindController"
+
+# The Mastermind's overload (D-057).
+[[overload]]
+section = "CombatDamage"
+counts = "OverloadCount"
+damages = "OverloadDamage"
+frames = "OverloadFrames"
+trait = "ChangesHealth@OVERLOAD"
+damage_types = "OverloadDeath"
 
 [[weapon]]
 ini = "ROF"

@@ -504,7 +504,8 @@ def test_main_writes_both_files(tmp_path: pathlib.Path, capsys: pytest.CaptureFi
     out = capsys.readouterr().out.splitlines()
     assert out[0] == "3 actors and 3 weapons: 28 values, 20 differ from the hand-written rules"
     assert out[2] == "0 spawners' loads and 0 missiles' flights"
-    assert out[3] == f"wrote {rules_out} and {weapons_out}"
+    assert out[3] == "0 controllers' holds and 0 controllers' overloads"
+    assert out[4] == f"wrote {rules_out} and {weapons_out}"
     assert "kept hand-written: [TPET] Speed=x: not an integer: 'x'" in out
     assert out[-3:] == [
         "2 INI types have no actor in the mod yet",
@@ -518,7 +519,7 @@ def test_main_dry_run_writes_nothing(tmp_path: pathlib.Path, capsys: pytest.Capt
     assert code == 0
     assert not rules_out.exists()
     assert not weapons_out.exists()
-    assert capsys.readouterr().out.splitlines()[3].startswith("would write ")
+    assert capsys.readouterr().out.splitlines()[4].startswith("would write ")
 
 
 def test_main_refuses_an_output_in_the_repository_outside_imported_folders(

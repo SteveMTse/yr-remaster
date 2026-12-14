@@ -21,6 +21,7 @@ from typing import TypeVar
 
 import csf_to_fluent
 import footprints
+import mind_control
 import miniyaml
 from conversions import CONVERSIONS, OCCUPIER_CARGO_TYPE, ConversionError, csf_key, ini_bool, versus
 from csf import CsfError, parse_csf
@@ -45,6 +46,10 @@ _POWER_ROW_KEYS = frozenset({"ini", "field", "conversion", "list", "traits"})
 _BONUS_ROW_KEYS = frozenset({"ini", "list", "trait", "field", "conversion"})
 _SPAWNER_ROW_KEYS = frozenset({"trait", "field"})
 _MISSILE_FLIGHT_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
+
+
+_CONTROLLER_ROW_KEYS = frozenset({"weapon", "trait"})
+_OVERLOAD_ROW_KEYS = frozenset({"section", "counts", "damages", "frames", "trait", "damage_types"})
 
 
 class RulesImportError(ValueError):
@@ -169,6 +174,34 @@ class MissileRow:
 
 
 @dataclass(frozen=True)
+class ControllerRow:
+    """One controller's capacity mapping row.
+
+    The actor names its control weapon with a key of its own INI section, and that weapon's section holds the
+    damage and the flag that say how many units it takes; `trait` is the controller's trait key in our rules.
+    """
+
+    weapon: str
+    trait: str
+
+
+@dataclass(frozen=True)
+class OverloadRow:
+    """One set of the Mastermind's overload levels mapping row.
+
+    `[section]` holds the three lists under `counts`, `damages` and `frames`; each level is written under
+    `<actor>/<trait><n>`, with `damage_types` as its DamageTypes.
+    """
+
+    section: str
+    counts: str
+    damages: str
+    frames: str
+    trait: str
+    damage_types: str
+
+
+@dataclass(frozen=True)
 class Mapping:
     """The whole mapping table: what to import and how each row converts."""
 
@@ -185,6 +218,8 @@ class Mapping:
     spawner_rows: tuple[SpawnerRow, ...] = ()
     missiles: tuple[MissileRow, ...] = ()
     missile_flight_rows: tuple[Row, ...] = ()
+    controller_rows: tuple[ControllerRow, ...] = ()
+    overload_rows: tuple[OverloadRow, ...] = ()
 
 
 @dataclass
@@ -199,6 +234,8 @@ class ImportSummary:
     discounted: int = 0
     spawners: int = 0
     missiles: int = 0
+    controllers: int = 0
+    overloads: int = 0
     # Actors the original discounts whose rules lack the trait that would take the discount.
     undiscounted: list[str] = field(default_factory=list)
     # Occupiers that weigh more than one soldier, each with its weight.
@@ -397,6 +434,29 @@ def _missile_rows(data: dict[str, object]) -> tuple[MissileRow, ...]:
     )
 
 
+def _controller_rows(data: dict[str, object]) -> tuple[ControllerRow, ...]:
+    """Read the [[controller]] table out of the mapping table."""
+    return tuple(
+        ControllerRow(weapon=_text(entry, "weapon", where), trait=_text(entry, "trait", where))
+        for where, entry in _entries(data, "controller", _CONTROLLER_ROW_KEYS)
+    )
+
+
+def _overload_rows(data: dict[str, object]) -> tuple[OverloadRow, ...]:
+    """Read the [[overload]] table out of the mapping table."""
+    return tuple(
+        OverloadRow(
+            section=_text(entry, "section", where),
+            counts=_text(entry, "counts", where),
+            damages=_text(entry, "damages", where),
+            frames=_text(entry, "frames", where),
+            trait=_text(entry, "trait", where),
+            damage_types=_text(entry, "damage_types", where),
+        )
+        for where, entry in _entries(data, "overload", _OVERLOAD_ROW_KEYS)
+    )
+
+
 def load_mapping(text: str) -> Mapping:
     """Read the TOML mapping table; every problem becomes a RulesImportError."""
     try:
@@ -417,6 +477,8 @@ def load_mapping(text: str) -> Mapping:
         "spawner",
         "missile",
         "missile_flight",
+        "controller",
+        "overload",
     }
     unknown = sorted(set(parsed) - required - optional)
     if unknown:
@@ -439,6 +501,8 @@ def load_mapping(text: str) -> Mapping:
         spawner_rows=_spawner_rows(parsed, known_lists),
         missiles=_missile_rows(parsed),
         missile_flight_rows=_rows(parsed, "missile_flight", _MISSILE_FLIGHT_ROW_KEYS, known_lists),
+        controller_rows=_controller_rows(parsed),
+        overload_rows=_overload_rows(parsed),
     )
 
 
@@ -751,6 +815,214 @@ def _import_removals(
                     _child(tree, actor_key)[f"-{trait}"] = Node(None, {})
                     summary.values += 1
                     summary.changed += 1
+
+
+def _split_list(text: str) -> list[str]:
+    """The items of a comma-separated value, each without the blanks around it, and none empty."""
+    return [item.strip() for item in text.split(",") if item.strip()]
+
+
+def _controlling_condition(
+    actor_key: str, trait_key: str, trait_node: Node, summary: ImportSummary
+) -> str | None:
+    """The condition that numbers a controller's units; None, reported as kept, if its rules name none."""
+    condition = _current(trait_node, "ControllingCondition")
+    if condition is None:
+        summary.kept.append(
+            f"{actor_key}: {trait_key} names no ControllingCondition, so nothing can count the units it holds"
+        )
+    return condition
+
+
+def _control_armament_names(trait_node: Node) -> frozenset[str]:
+    """The names of a controller's control armaments: its ArmamentNames, or `primary` if it has none."""
+    return frozenset(_split_list(_current(trait_node, "ArmamentNames") or "")) or frozenset({"primary"})
+
+
+def _weapon_control(
+    actor_key: str, weapon: IniSection, summary: ImportSummary
+) -> tuple[mind_control.Controller, bool] | None:
+    """How a control weapon holds units, and whether it holds any number of them.
+
+    None, reported as kept, if its Damage is missing, doesn't convert, or could hold no unit.
+    """
+    damage = weapon.get("Damage")
+    if damage is None:
+        summary.kept.append(
+            f"[{weapon.name}] Damage: missing, so {actor_key} keeps its controller's capacity"
+        )
+        return None
+    capacity = _converted(damage.text, CONVERSIONS["integer"], weapon.name, "Damage", summary)
+    if capacity is None:
+        return None
+    flag = weapon.get("InfiniteMindControl")
+    infinite = flag is not None and ini_bool(flag.text, default=False)
+    try:
+        return mind_control.controller(int(capacity), infinite), infinite
+    except ConversionError as error:
+        summary.kept.append(f"[{weapon.name}] Damage={damage.text}: {error}")
+        return None
+
+
+def _import_fire_gates(
+    actor_key: str,
+    actor: Node,
+    trait_node: Node,
+    *,
+    condition: str,
+    below: int,
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Let each control armament of a controller fire only while it holds fewer than `below` units.
+
+    The gate joins the condition the armament already requires, so one that fires only at a rank still does.
+    """
+    names = _control_armament_names(trait_node)
+    for key, armament in actor.nodes.items():
+        if key != "Armament" and not key.startswith("Armament@"):
+            continue
+        if (_current(armament, "Name") or "primary") not in names:
+            continue
+        existing = _current(armament, "RequiresCondition")
+        gate = mind_control.fire_gate(condition, below, existing)
+        _store(tree, (actor_key, key, "RequiresCondition"), gate, existing, summary)
+
+
+def _import_controllers(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+) -> list[tuple[str, str, Node]]:
+    """Import how each controller of a `[[controller]]` row holds units, from the weapon its section names.
+
+    The weapon's Damage is how many units the controller holds, unless it has InfiniteMindControl, when it
+    holds any number (D-056). The trait takes the capacity and whether the controller lets its oldest unit go
+    to take another, and a controller that refuses units once full has its control armaments gated on its
+    having room. Returns the controllers that hold any number, as (actor key, trait key, trait node), for
+    `[[overload]]`.
+    """
+    unlimited: list[tuple[str, str, Node]] = []
+    for actor_key, section, actor in _mapped_actors(rules, mapping, actors):
+        for row in mapping.controller_rows:
+            trait_node = actor.nodes.get(row.trait)
+            weapon = section.get(row.weapon)
+            weapon_section = rules.section(weapon.text) if weapon is not None else None
+            if trait_node is None or weapon_section is None:
+                continue
+            found = _weapon_control(actor_key, weapon_section, summary)
+            if found is None:
+                continue
+            control, infinite = found
+            path = (actor_key, row.trait)
+            _store(
+                tree, (*path, "Capacity"), str(control.capacity), _current(trait_node, "Capacity"), summary
+            )
+            discard = "true" if control.discard_oldest else "false"
+            _store(tree, (*path, "DiscardOldest"), discard, _current(trait_node, "DiscardOldest"), summary)
+            summary.controllers += 1
+            if infinite:
+                unlimited.append((actor_key, row.trait, trait_node))
+            if control.fires_below is None:
+                continue
+            condition = _controlling_condition(actor_key, row.trait, trait_node, summary)
+            if condition is not None:
+                _import_fire_gates(
+                    actor_key,
+                    actor,
+                    trait_node,
+                    condition=condition,
+                    below=control.fires_below,
+                    tree=tree,
+                    summary=summary,
+                )
+    return unlimited
+
+
+def _overload_list(section: str, key: str, text: str, conversion: str) -> list[int]:
+    """One of the overload's lists, item by item.
+
+    An item that doesn't convert stops the import, as levels read in part would harm the Mastermind at the
+    wrong counts.
+    """
+    convert = CONVERSIONS[conversion]
+    try:
+        return [int(convert(item)) for item in _split_list(text)]
+    except ConversionError as error:
+        raise RulesImportError(f"[{section}] overload: {key}: {error}") from error
+
+
+def _overload_levels(
+    rules: IniFile, row: OverloadRow, controllers: str, summary: ImportSummary
+) -> tuple[mind_control.OverloadLevel, ...]:
+    """The overload levels that do harm, read from the row's three lists.
+
+    None, reported as kept for the `controllers` named, if the section or a list is missing; lists that
+    disagree stop the import.
+    """
+    section = rules.section(row.section)
+    if section is None:
+        summary.kept.append(f"[{row.section}]: missing, so {controllers} take no overload damage")
+        return ()
+    keys = ((row.counts, "integer"), (row.damages, "integer"), (row.frames, "frames"))
+    lists: list[list[int]] = []
+    for key, conversion in keys:
+        value = section.get(key)
+        if value is None:
+            summary.kept.append(f"[{section.name}] {key}: missing, so {controllers} take no overload damage")
+        else:
+            lists.append(_overload_list(section.name, key, value.text, conversion))
+    if len(lists) < len(keys):
+        return ()
+    counts, damages, intervals = lists
+    try:
+        return mind_control.overload_levels(counts, damages, intervals)
+    except ConversionError as error:
+        raise RulesImportError(f"[{section.name}] overload: {error}") from error
+
+
+def _import_overloads(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+    *,
+    controllers: list[tuple[str, str, Node]],
+) -> None:
+    """Give each controller that holds any number of units the levels of each `[[overload]]` row (D-057).
+
+    Each level that does harm becomes a trait of its own, the row's trait key and the level's number, that
+    harms the controller at the level's interval while its controlling condition is within the level's bounds.
+    """
+    if not controllers:
+        return
+    named = ", ".join(actor_key for actor_key, _, _ in controllers)
+    for row in mapping.overload_rows:
+        levels = _overload_levels(rules, row, named, summary)
+        if not levels:
+            continue
+        for actor_key, trait_key, trait_node in controllers:
+            condition = _controlling_condition(actor_key, trait_key, trait_node, summary)
+            if condition is None:
+                continue
+            for number, level in enumerate(levels, start=1):
+                trait = f"{row.trait}{number}"
+                fields = (
+                    ("Step", str(-level.damage)),
+                    ("Delay", str(level.interval)),
+                    # ChangesHealth acts only below this share of full health, so 101 harms at any health.
+                    ("StartIfBelow", "101"),
+                    ("DamageTypes", row.damage_types),
+                    ("RequiresCondition", mind_control.overload_condition(condition, level)),
+                )
+                for key, text in fields:
+                    _store(
+                        tree, (actor_key, trait, key), text, _current(actors[actor_key], trait, key), summary
+                    )
+            summary.overloads += 1
 
 
 def _import_spawners(
@@ -1404,6 +1676,8 @@ def import_rules(
     _import_actors(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     _import_actor_weapons(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     _import_removals(rules, mapping, actors, actor_tree, summary)
+    controllers = _import_controllers(rules, mapping, actors, actor_tree, summary)
+    _import_overloads(rules, mapping, actors, actor_tree, summary, controllers=controllers)
     _import_spawners(rules, mapping, actors, actor_tree, summary)
     _import_powers(rules, mapping, actors, actor_tree, summary)
     _import_bonus(rules, mapping, actors, actor_tree, summary)
@@ -1530,6 +1804,7 @@ def main(argv: list[str] | None = None) -> int:
         f"and {summary.footprints} buildings' sizes"
     )
     print(f"{summary.spawners} spawners' loads and {summary.missiles} missiles' flights")
+    print(f"{summary.controllers} controllers' holds and {summary.overloads} controllers' overloads")
     print(f"{verb} {args.rules_output} and {args.weapons_output}")
     for entry in summary.kept:
         print(f"kept hand-written: {entry}")
