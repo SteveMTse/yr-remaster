@@ -67,7 +67,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `POLARB` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `JOSH` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `YENGINEER` | ThirdSide | N | Yuri engineer, as the Soviet one | M4 | missing |
-| `GGI` | GDI | N | deploys to switch weapons | M3 | partial: rules done, test map `guardian` next |
+| `GGI` | GDI | N | deploys to switch weapons | M3 | done; test map `guardian` |
 | `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | missing |
 | `BORIS` | Nod | N | hero: flare marks a target for an air strike | M3 | missing |
 | `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | missing |
@@ -152,13 +152,13 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `SMON` | ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `YCAB` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | missing |
-| `BFRT` | GDI | N | open-topped transport whose passengers fire out | M3 | missing |
+| `BFRT` | GDI | N | open-topped transport whose passengers fire out | M3 | done; test map `fortress` |
 | `TELE` | ThirdSide | N | tractor beam lifts and drags vehicles | M4 | missing |
 | `CAOS` | ThirdSide | N | deploys a gas that makes units attack anything | M4 | missing |
 | `DDBX` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `BCAB` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | missing |
-| `SCHP` | Nod | N | helicopter that deploys into ground artillery | M3 | missing |
+| `SCHP` | Nod | N | helicopter that deploys into ground artillery | M3 | done; test map `chopper` |
 | `JEEP` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `MIND` | ThirdSide | N | mind-controls several units; overload damages itself | M4 | missing |
 | `DISK` | ThirdSide | N | hover craft that drains power and money | M4 | missing |
@@ -186,7 +186,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `BEAG` | GDI | Y | — | M5 | upstream; values imported |
 | `CARGOPLANE` | GDI, Nod, ThirdSide | N | transport plane of the paradrop powers | M5 | missing |
 | `BPLN` | GDI, Nod, ThirdSide | N | strike plane called by the hero's flare | M3 | missing |
-| `SPYP` | GDI, Nod, ThirdSide | N | plane of the reveal power | M3 | missing |
+| `SPYP` | GDI, Nod, ThirdSide | N | plane of the reveal power | M3 | done; test map `spyplane` |
 | `CMISL` | ThirdSide | N | missile actor launched by the submarine | M4 | missing |
 
 ## Buildings (402 types)
@@ -608,7 +608,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `ParaDropSpecial` | — | N | paratroopers power (engine has one) | M3 | missing |
 | `AmericanParaDropSpecial` | — | N | country bonus paratroopers | M3 | missing |
 | `PsychicDominatorSpecial` | — | N | area mind control power | M4 | missing |
-| `SpyPlaneSpecial` | — | N | reveal power flown by a plane | M3 | missing |
+| `SpyPlaneSpecial` | — | N | reveal power flown by a plane | M3 | done; test map `spyplane` |
 | `GeneticConverterSpecial` | — | N | area infantry conversion power | M4 | missing |
 | `ForceShieldSpecial` | — | N | short invulnerability for buildings in an area | M3 | missing |
 | `PsychicRevealSpecial` | — | N | area reveal power | M4 | missing |

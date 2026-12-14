@@ -24,3 +24,23 @@ actor-nabnkr =
     .description =
     Bunker that soldiers who may occupy buildings
     garrison and fire from.
+
+actor-bfrt =
+    .description =
+    Heavy transport whose passengers fire out of it,
+    even on the move. Crushes vehicles in its way.
+      Strong vs Infantry, Vehicles while manned
+      Weak vs Aircraft
+
+actor-schp =
+    .description =
+    Helicopter that fights from the air; deployed,
+    it lands to shell ground targets from afar.
+      Strong vs Ground units, Buildings
+      Weak vs Aircraft
+
+## The radar tower's message is upstream's, which a message here would replace whole.
+actor-naradr-spyplane =
+    .description =
+    Sends a spy plane over the target to reveal
+    the area around it for a moment.

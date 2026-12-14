@@ -10,6 +10,21 @@ World:
 		SupportActors: dog,e2,e2,e2,e2,htnk,sengineer
 	StartingUnits@heavysoviets:
 		SupportActors: dog,e2,e2,e2,e2,e2,htnk,htnk,htk,sengineer
+	# The battle fortress crushes vehicles too, which only a locomotor of its own can say. Until the land types'
+	# speeds are imported (M5) it has upstream's heavy tracked speeds.
+	Locomotor@OMNICRUSHER:
+		Name: omnicrusher
+		Crushes: wall, crate, infantry, omnicrushable
+		TerrainSpeeds:
+			Clear: 100
+			Rough: 100
+			Rail: 50
+			Road: 100
+			Bridge: 100
+			DirtRoad: 100
+			Beach: 100
+			Ore: 70
+			Gems: 70
 	# The robot tank hovers over land and water, as the amphibious transport does, but crushes infantry, which only a
 	# locomotor of its own can say. Until the land types' speeds are imported (M5) it has lcraft's, bridges as roads.
 	Locomotor@HOVER:

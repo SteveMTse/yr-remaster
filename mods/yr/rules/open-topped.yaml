@@ -1,0 +1,101 @@
+# What a soldier fires from inside an open-topped transport, the battle fortress: its armaments named
+# opentopped, which the transport's AttackGarrisoned fires through its ports. The original picks each soldier's
+# weapon: the GI's and the Guardian GI's deployed one, everyone else's primary. Soldiers whose attack is no gun
+# (dogs, engineers, spies, Crazy Ivans, terrorists) don't fire out, nor yet the chrono legionnaire, whose beam is
+# an attack of its own kind.
+
+e1:
+	Armament@opentopped:
+		Name: opentopped
+		Weapon: para
+		RequiresCondition: !rank-elite
+	Armament@elite-opentopped:
+		Name: opentopped
+		Weapon: paraE
+		RequiresCondition: rank-elite
+
+# The Guardian GI inherits the GI's open-topped armaments; its deployed weapon is its missiles.
+ggi:
+	Armament@opentopped:
+		Weapon: MissileLauncher
+	Armament@elite-opentopped:
+		Weapon: MissileLauncherE
+
+ghost:
+	Armament@opentopped:
+		Name: opentopped
+		Weapon: MP5
+		RequiresCondition: !rank-elite
+	Armament@elite-opentopped:
+		Name: opentopped
+		Weapon: MP5E
+		RequiresCondition: rank-elite
+
+tany:
+	Armament@opentopped:
+		Name: opentopped
+		Weapon: DoublePistols
+		RequiresCondition: !rank-elite
+	Armament@elite-opentopped:
+		Name: opentopped
+		Weapon: DoublePistolsE
+		RequiresCondition: rank-elite
+
+snipe:
+	Armament@opentopped:
+		Name: opentopped
+		Weapon: awp
+		RequiresCondition: !rank-elite
+	Armament@elite-opentopped:
+		Name: opentopped
+		Weapon: AWPE
+		RequiresCondition: rank-elite
+
+e2:
+	Armament@opentopped:
+		Name: opentopped
+		Weapon: M1Carbine
+		RequiresCondition: !rank-elite
+	Armament@elite-opentopped:
+		Name: opentopped
+		Weapon: M1CarbineE
+		RequiresCondition: rank-elite
+
+# The flak trooper fires at ground and air alike, with a gun for each.
+flakt:
+	Armament@opentopped:
+		Name: opentopped
+		Weapon: FlakGuyGun
+		RequiresCondition: !rank-elite
+	Armament@elite-opentopped:
+		Name: opentopped
+		Weapon: FlakGuyGunE
+		RequiresCondition: rank-elite
+	Armament@opentopped-air:
+		Name: opentopped
+		Weapon: FlakGuyAAGun
+		RequiresCondition: !rank-elite
+	Armament@elite-opentopped-air:
+		Name: opentopped
+		Weapon: FlakGuyAAGunE
+		RequiresCondition: rank-elite
+
+shk:
+	Armament@opentopped:
+		Name: opentopped
+		Weapon: ElectricBolt
+		RequiresCondition: !rank-elite
+	Armament@elite-opentopped:
+		Name: opentopped
+		Weapon: ElectricBoltE
+		RequiresCondition: rank-elite
+
+deso:
+	Armament@opentopped:
+		Name: opentopped
+		Weapon: RadBeamWeapon
+		RequiresCondition: !rank-elite
+	Armament@elite-opentopped:
+		Name: opentopped
+		Weapon: RadBeamWeaponE
+		RequiresCondition: rank-elite

@@ -1,0 +1,22 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, spyplane.lua
+	MissionData:
+		Briefing: Regression test for the spy plane power. Runs by itself and writes its results to lua.log.
+
+# The spy plane shows Tester what it can't see, so unlike the other test maps this one keeps the fog and the shroud.
+Player:
+	Shroud:
+		FogCheckboxEnabled: True
+		ExploredMapCheckboxEnabled: False
+	# Lets the script hear when Tester first sees an enemy actor that announces itself.
+	EnemyWatcher:
+
+# The plant Tester must discover through the spy plane announces itself when seen.
+gapowr:
+	AnnounceOnSeen:
+
+# The power charges in ten seconds rather than minutes, so the test sees it charge.
+naradr:
+	AirstrikePower@spyplane:
+		ChargeInterval: 250

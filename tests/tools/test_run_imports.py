@@ -101,6 +101,17 @@ def test_placeholders_are_valid_and_never_overwrite(tmp_path: pathlib.Path) -> N
     assert ftl.read_text(encoding="utf-8") == "real\n"
 
 
+def test_the_placeholder_strings_declare_the_keys_the_rules_name(tmp_path: pathlib.Path) -> None:
+    rules = tmp_path / "mods" / "yr" / "rules"
+    (rules / "imported").mkdir(parents=True)
+    (rules / "a.yaml").write_text("use: csf-name-b\nalso: csf-name-b\nname: csf-name-a\n", encoding="utf-8")
+    (rules / "imported" / "values.yaml").write_text("use: csf-name-c\n", encoding="utf-8")
+
+    assert run_imports.referenced_string_keys(tmp_path) == ["csf-name-a", "csf-name-b"]
+    ftl = run_imports.placeholder_outputs(tmp_path)[tmp_path / "mods/yr/fluent/imported/game.ftl"]
+    assert ftl == run_imports.PLACEHOLDER_HEADER + "csf-name-a = csf-name-a\ncsf-name-b = csf-name-b\n"
+
+
 def test_every_placeholder_is_somewhere_importers_may_write(tmp_path: pathlib.Path) -> None:
     for path in run_imports.placeholder_outputs(tmp_path):
         output_paths.check_output_path(path, tmp_path)

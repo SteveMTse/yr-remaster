@@ -1,0 +1,15 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, guardian.lua
+	MissionData:
+		Briefing: Regression test for the Guardian GI. Runs by itself and writes its results to lua.log.
+
+# A helicopter hovers where a case sends it instead of landing there, so that it stays an aircraft.
+shad:
+	Aircraft:
+		IdleBehavior: None
+
+# The undeployed guardian doesn't step aside from the tank, so that undeployed-crushed tests crushing, not dodging.
+ggi:
+	Crushable:
+		WarnProbability: 0

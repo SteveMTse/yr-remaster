@@ -1,0 +1,35 @@
+Hands a follow attack's activity the attack trait that queued it.
+
+An actor may have more than one attack trait that follows its target, such as one for each
+form of a unit that deploys, with only one enabled at a time. AttackFollow's activity looked
+the actor's attack trait up by type, though, which throws when the actor has several. The
+activity now gets the trait that queued it.
+
+Used by the siege chopper, which attacks as an aircraft in flight and through a turret once
+landed (D-037).
+
+diff -ruN a/OpenRA.Mods.Common/Traits/Attack/AttackFollow.cs b/OpenRA.Mods.Common/Traits/Attack/AttackFollow.cs
+--- a/OpenRA.Mods.Common/Traits/Attack/AttackFollow.cs
++++ b/OpenRA.Mods.Common/Traits/Attack/AttackFollow.cs
+@@ -166,7 +166,7 @@
+ 			if (opportunityTargetIsPersistentTarget && opportunityForceAttack && newTarget == OpportunityTarget)
+ 				forceAttack = true;
+ 
+-			return new AttackActivity(self, source, newTarget, allowMove, forceAttack, targetLineColor);
++			return new AttackActivity(self, this, source, newTarget, allowMove, forceAttack, targetLineColor);
+ 		}
+ 
+ 		public override void OnResolveAttackOrder(Actor self, Activity activity, in Target target, bool queued, bool forceAttack)
+@@ -250,9 +250,10 @@
+ 			bool hasTicked;
+ 			bool returnToBase = false;
+ 
+-			public AttackActivity(Actor self, AttackSource source, in Target target, bool allowMove, bool forceAttack, Color? targetLineColor = null)
++			public AttackActivity(Actor self, AttackFollow attack, AttackSource source, in Target target, bool allowMove, bool forceAttack,
++				Color? targetLineColor = null)
+ 			{
+-				attack = self.Trait<AttackFollow>();
++				this.attack = attack;
+ 				move = allowMove ? self.TraitOrDefault<IMove>() : null;
+ 				revealsShroud = self.TraitsImplementing<RevealsShroud>().ToArray();
+ 				rearmable = self.TraitOrDefault<Rearmable>();

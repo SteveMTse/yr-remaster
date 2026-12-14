@@ -28,3 +28,22 @@ GGIVoice:
 		Attack: iggiata, iggiatb, iggiatc, iggiatd, iggiate
 		Feedback: iggifea, iggifeb, iggifec, iggifed, iggifee, iggifef
 		Die: iggidia, iggidib, iggidic, iggidid, iggidie
+
+# The battle fortress's own voice, from Yuri's Revenge's sound bank.
+BattleFortressVoice:
+	DefaultVariant: .wav
+	Voices:
+		Select: vbatsea, vbatseb, vbatsec, vbatsed, vbatsee, vbatsef
+		Move: vbatmoa, vbatmob, vbatmoc, vbatmod, vbatmoe
+		Attack: vbatatb, vbatatc, vbatatd, vbatate
+
+# The siege chopper's voice, from Yuri's Revenge's sound bank. The original gives the landed chopper attack lines of
+# its own, which are left out: the engine answers an attack order with the first attack trait's voice, even while
+# that trait is disabled.
+SiegeChopperVoice:
+	DefaultVariant: .wav
+	Voices:
+		Select: vchosea, vchoseb, vchosec, vchosed, vchosee
+		Move: vchomoa, vchomob, vchomoc, vchomod, vchomoe
+		Attack: vchoa1a, vchoa1b, vchoa1c, vchoa1d, vchoa1e
+		Die: vchodia, vchodib, vchodic, vchodid, vchodie

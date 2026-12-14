@@ -1,0 +1,6 @@
+# The siege chopper's sidebar icon and, as upstream's Night Hawk, its machine gun's muzzle flash.
+schp:
+	Inherits@MC: ^MindControllable
+	Inherits@Muzzle: ^WithMachineGunMuzzle
+	icon:
+		Filename: schpicon.shp

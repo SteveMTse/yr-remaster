@@ -1,0 +1,147 @@
+# The spy plane power's plane, modelled on upstream's paratrooper plane: no cargo, no husk. Like the original's, it
+# sees nothing on its way; the power's camera shows the target. Its name, health, armor and speed are upstream
+# placeholders until the rules import replaces them with the original's.
+spyp:
+	Inherits: ^NeutralAircraft
+	-Selectable:
+	Interactable:
+		Bounds: 2413, 3861
+	RejectsOrders:
+	Tooltip:
+		Name: actor-pdplane-name
+	Aircraft:
+		Repulsable: false
+		CruiseAltitude: 5600
+		TurnSpeed: 20
+		Speed: 225
+	Health:
+		HP: 400
+	Armor:
+		Type: Light
+	RenderSprites:
+	WithVoxelBody:
+	HitShape:
+	# The airstrike power flies its plane through this trait; the plane has no weapon. A plane without one passes its
+	# target, the moment the power puts its camera up, when the target leaves the narrow arc ahead of it, as with the
+	# RA mod's spy plane: the default arc takes in every direction, so the plane would never pass the target.
+	AttackBomber:
+		FacingTolerance: 8
+
+# What the spy plane power leaves over the target: upstream's camera, until M5 reads the original's range.
+camera.spyplane:
+	Inherits: CAMERA
+
+# The Soviet siege chopper: a helicopter that fights from the air like upstream's Night Hawk and, deployed, lands and
+# shells the ground through a turret. It is one actor (D-035): its deploy condition pauses its flight, which lands it
+# where it can land and leaves it in the air where it can't, and swaps its weapon and model for the landed ones that
+# the original keeps in a second type, schd. Its name, cost, health, armor and sight are the Night Hawk's until the
+# rules import replaces them with the original's. It flies at the Night Hawk's speed until M5 calibrates the
+# original's jumpjet speed, as upstream sets its rocketeer's by hand.
+schp:
+	Inherits: ^Aircraft
+	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
+	Inherits@MC: ^MindControllable
+	Tooltip:
+		Name: actor-shad.name
+	Selectable:
+		Bounds: 1689, 2896, 0, -965
+	Health:
+		HP: 175
+	Armor:
+		Type: Light
+	RevealsShroud:
+		Range: 7c0
+		Type: CenterPosition
+	Valued:
+		Cost: 1000
+	UpdatesPlayerStatistics:
+		AddToArmyValue: true
+	Buildable:
+		Queue: Vehicle
+		BuildPaletteOrder: 95
+		Prerequisites: ~naweap, natech
+		Description: actor-schp.description
+	Voiced:
+		VoiceSet: SiegeChopperVoice
+	# Unlike the Night Hawk it stays in the air when idle: only its deploy lands it.
+	Aircraft:
+		CruiseAltitude: 3072
+		LandableTerrainTypes: Clear, Rough, Road, DirtRoad, Ore, Gems
+		TurnSpeed: 40
+		Speed: 140
+		AltitudeVelocity: 120
+		CruisingCondition: cruising
+		PauseOnCondition: deployed
+		Crushes: crate
+	Hovers@CRUISING:
+		RequiresCondition: cruising
+		BobDistance: -45
+	# It deploys only over ground it could land on.
+	GrantConditionOnDeploy:
+		DeployedCondition: deployed
+		AllowedTerrainTypes: Clear, Rough, Road, DirtRoad, Ore, Gems
+		Voice: Move
+	Armament@primary:
+		Weapon: BlackHawkCannon
+		LocalOffset: 928,0,128
+		MuzzleSequence: muzzle
+		RequiresCondition: !deployed
+	WithMuzzleOverlay:
+	AttackAircraft:
+		Voice: Attack
+		AttackType: Hover
+		Armaments: primary
+		RequiresCondition: !deployed
+	Turreted:
+		Turret: deployed
+		TurnSpeed: 20
+	# The shell leaves the turret's barrel, above the ground: the engine sinks a landed hoverer's muzzle a step below
+	# its body, so a muzzle at the body's height would start the shell in the ground, where it bursts at once. The
+	# offset is a placeholder until M5 reads the original's firing position.
+	Armament@deployed:
+		Name: deployed
+		Weapon: 160mm
+		Turret: deployed
+		LocalOffset: 640,0,384
+		RequiresCondition: deployed && !airborne
+	# Landed, it can't move into range, so a target beyond it needs a force-fire, as with upstream's deployed Tiberian
+	# Sun artillery.
+	AttackTurreted@deployed:
+		Voice: Attack
+		Armaments: deployed
+		Turrets: deployed
+		OutsideRangeRequiresForceFire: true
+		RequiresCondition: deployed && !airborne
+	RenderSprites:
+	# The flying model shows until the chopper is down, then the landed body and its turret.
+	WithVoxelHelicopterBody:
+		TickRate: 1
+		RequiresCondition: !deployed || airborne
+	WithVoxelBody@landed:
+		Sequence: deployed
+		RequiresCondition: deployed && !airborne
+	WithVoxelTurret@deployed:
+		Turret: deployed
+		Sequence: turret-deployed
+		RequiresCondition: deployed && !airborne
+	SpawnActorOnDeath:
+		Actor: schp.husk
+	HitShape:
+
+# The siege chopper's wreck, as the Night Hawk's. It bears the chopper's own name from the imported string table.
+schp.husk:
+	Inherits: ^HelicopterHusk
+	Tooltip:
+		Name: csf-name-siegechopper
+	Aircraft:
+		TurnSpeed: 40
+		Speed: 140
+	FallsToEarth:
+		Explosion: UnitExplode
+	RevealsShroud:
+		Range: 7c0
+		Type: CenterPosition
+	RenderVoxels:
+		Image: schp
+	BodyOrientation:
+		UseClassicPerspectiveFudge: false

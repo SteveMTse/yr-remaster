@@ -1,3 +1,8 @@
 robo:
 	icon:
 		Filename: roboicon.shp
+
+bfrt:
+	Inherits@MC: ^MindControllable
+	icon:
+		Filename: bfrticon.shp

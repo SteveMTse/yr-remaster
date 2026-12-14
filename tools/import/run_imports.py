@@ -21,6 +21,7 @@ import argparse
 import collections.abc
 import dataclasses
 import pathlib
+import re
 import sys
 import time
 
@@ -70,15 +71,32 @@ PLACEHOLDER_HEADER = (
     "without the game's files. Run make import to replace it.\n"
 )
 
+# A key of the imported string table, as csf_to_fluent names them.
+STRING_KEY = re.compile(r"\bcsf-[a-z0-9_-]+")
+
+
+def referenced_string_keys(repo_root: pathlib.Path) -> list[str]:
+    """Every imported string key the mod's own YAML names, sorted, each once."""
+    mod = repo_root / "mods" / "yr"
+    keys: set[str] = set()
+    for path in sorted(mod.rglob("*.yaml")):
+        # The imported folders hold the importers' outputs, whose keys the real string table declares.
+        if "imported" in path.relative_to(mod).parts:
+            continue
+        keys.update(STRING_KEY.findall(path.read_text(encoding="utf-8")))
+    return sorted(keys)
+
 
 def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, str]:
     """Each imported file the mod loads, with placeholder text that is valid for its format."""
     # The soldiers and buildings are the tool's own list, wherever the outputs go.
     listed = sequences_from_art.load_list(sequences_from_art.LIST.read_text(encoding="utf-8"))
-    # Fluent and YAML both read "#" lines as comments, so the header alone is valid; but the sequence
-    # lint needs every sequence the soldiers' and buildings' traits name, even without frames.
+    # Fluent and YAML both read "#" lines as comments, so the header alone is valid; but the YAML lint
+    # needs every string key the mod's own rules name, and every sequence the soldiers' and buildings'
+    # traits name, even without text or frames.
+    strings = "".join(f"{key} = {key}\n" for key in referenced_string_keys(repo_root))
     return {
-        repo_root / "mods/yr/fluent/imported/game.ftl": PLACEHOLDER_HEADER,
+        repo_root / "mods/yr/fluent/imported/game.ftl": PLACEHOLDER_HEADER + strings,
         repo_root / "mods/yr/rules/imported/values.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/weapons/imported/values.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/sequences/imported/infantry.yaml": miniyaml.render(
