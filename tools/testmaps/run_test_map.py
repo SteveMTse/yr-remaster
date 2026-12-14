@@ -16,10 +16,15 @@ ever printing ``done``. Every run's ``lua.log``, any exception log written by it
 own output are copied to ``build/logs/`` so that a report can point at them, and ``--runs N`` plays
 the map N times in a row to check that a test is not flaky.
 
+Each run plays in a fresh support folder of its own, ``build/testmaps/support/``, which links to the
+content installed in the player's OpenRA folder and starts from a copy of the player's settings, so
+prompts they answered stay answered. Everything the game writes, its settings, logs and replays
+included, stays there: a run never changes the player's own settings.
+
 The launcher needs ``dotnet`` on ``PATH``, as ``make`` does.
 
 Exit codes: 0 when every run passed, 1 otherwise, and 2 without running anything when the launcher
-or ``dotnet`` is missing or a yr game was already running.
+or ``dotnet`` is missing, no game content is installed, or a yr game was already running.
 """
 
 from __future__ import annotations
@@ -34,13 +39,18 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import BinaryIO, Protocol
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 LAUNCHER = REPO / "launch-game.sh"
-DEFAULT_LOGS = pathlib.Path.home() / "Library" / "Application Support" / "OpenRA" / "Logs"
+# The player's own OpenRA folder: the tools read its content and settings, and never write to it.
+USER_SUPPORT = pathlib.Path.home() / "Library" / "Application Support" / "OpenRA"
+SUPPORT = REPO / "build" / "testmaps" / "support"
+CONTENT_NAME = "Content"
+SETTINGS_NAME = "settings.yaml"
+LOGS_NAME = "Logs"
 DEFAULT_KEEP = REPO / "build" / "logs"
 DEFAULT_TIMEOUT = 600.0  # A loaded map plays every case well inside this, even on a slow machine.
 POLL_SECONDS = 1.0
@@ -119,16 +129,42 @@ class RunResult:
         return "no verdict for every case (crash or timeout)"
 
 
-def launch_args(map_name: str) -> list[str]:
-    """The launcher arguments of one run of map_name."""
+def game_args(support: pathlib.Path) -> list[str]:
+    """The launcher arguments that every game a tool starts shares, `support` being its support folder."""
     return [
         "Game.Mod=yr",
-        f"Launch.Map={map_name}",
+        f"Engine.SupportDir={support}",
         "Graphics.VSync=False",
         "Graphics.Mode=Windowed",
         # Edge scrolling would drag the view as soon as the window opens under the mouse.
         "Game.ViewportEdgeScroll=False",
     ]
+
+
+def launch_args(map_name: str, support: pathlib.Path) -> list[str]:
+    """The launcher arguments of one run of map_name."""
+    return [*game_args(support), f"Launch.Map={map_name}"]
+
+
+def prepare_support_dir(support: pathlib.Path, user_support: pathlib.Path) -> None:
+    """Make `support` a fresh support folder that reads the content and settings of `user_support`."""
+    content = user_support / CONTENT_NAME
+    if not content.is_dir():
+        raise FileNotFoundError(f"no game content at {content}")
+
+    # Unlinked first, so that removing the folder cannot reach the player's content through the link.
+    link = support / CONTENT_NAME
+    if link.is_symlink():
+        link.unlink()
+
+    if support.exists():
+        shutil.rmtree(support)
+
+    support.mkdir(parents=True)
+    link.symlink_to(content, target_is_directory=True)
+    settings = user_support / SETTINGS_NAME
+    if settings.is_file():
+        shutil.copyfile(settings, support / SETTINGS_NAME)
 
 
 def parse_lua_log(text: str, map_name: str) -> RunResult:
@@ -224,7 +260,7 @@ def dotnet_on_path() -> bool:
 
 
 def game_is_running() -> bool:
-    """True when a yr game is already up: both would write the same logs, and it isn't ours to stop."""
+    """True when a yr game is already up, perhaps the player's own: it isn't ours to stop or play beside."""
     pgrep = shutil.which("pgrep")
     if pgrep is None:
         raise RuntimeError("run_test_map needs pgrep to tell whether a game is running")
@@ -234,17 +270,22 @@ def game_is_running() -> bool:
     return result.returncode == 0
 
 
-def launch(map_name: str, output: BinaryIO) -> subprocess.Popen[bytes]:
-    """Start the game on map_name, its output going to `output`, and return the launcher process."""
-    # Its own process group, so stop() reaches the dotnet process the launcher starts. The map name
-    # is a launcher argument, never a shell word, so it can't run anything.
+def start_game(arguments: Sequence[str], output: BinaryIO) -> subprocess.Popen[bytes]:
+    """Start the game with `arguments`, its output going to `output`, and return the launcher process."""
+    # Its own process group, so stop() reaches the dotnet process the launcher starts. The arguments
+    # are launcher arguments, never shell words, so none of them can run anything.
     return subprocess.Popen(  # noqa: S603
-        [str(LAUNCHER), *launch_args(map_name)],
+        [str(LAUNCHER), *arguments],
         cwd=REPO,
         stdout=output,
         stderr=subprocess.STDOUT,
         start_new_session=True,
     )
+
+
+def launch(map_name: str, output: BinaryIO, support: pathlib.Path) -> subprocess.Popen[bytes]:
+    """Start the game on map_name in the support folder `support`; see start_game."""
+    return start_game(launch_args(map_name, support), output)
 
 
 def stop(process: subprocess.Popen[bytes]) -> None:
@@ -289,16 +330,17 @@ def wait_for_result(
 
 
 def run_once(
-    map_name: str, run: int, *, logs: pathlib.Path, keep: pathlib.Path, timeout: float, stamp: str
+    map_name: str, run: int, *, support: pathlib.Path, keep: pathlib.Path, timeout: float, stamp: str
 ) -> RunResult:
-    """One game launch of map_name; prints its TEST lines and the verdict of that run."""
+    """One game launch of map_name in the support folder `support`; prints its TEST lines and verdict."""
+    logs = support / LOGS_NAME
     lua_log = logs / LUA_LOG_NAME
     keep.mkdir(parents=True, exist_ok=True)
     output_log = keep / f"{run_prefix(map_name, stamp, run)}{OUTPUT_LOG_SUFFIX}"
     launched_at = time.time()
 
     with output_log.open("wb") as output:
-        process = launch(map_name, output)
+        process = launch(map_name, output, support)
         try:
             result = wait_for_result(process, lua_log, map_name, launched_at=launched_at, timeout=timeout)
             # Asked before stop(), whose signals would otherwise set the exit code.
@@ -343,13 +385,6 @@ def main(argv: list[str] | None = None) -> int:
         help="seconds to wait for one run's 'done' line (default: %(default)s)",
     )
     parser.add_argument(
-        "--logs",
-        type=pathlib.Path,
-        default=DEFAULT_LOGS,
-        metavar="DIR",
-        help="the game's log directory (default: %(default)s)",
-    )
-    parser.add_argument(
         "--keep",
         type=pathlib.Path,
         default=DEFAULT_KEEP,
@@ -364,8 +399,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"--runs must be at least {MIN_RUNS}, got {args.runs}")
 
     if args.dry_run:
-        print(" ".join([str(LAUNCHER), *launch_args(args.map)]))
-        print(f"logs: {args.logs}")
+        print(" ".join([str(LAUNCHER), *launch_args(args.map, SUPPORT)]))
+        print(f"support folder: {SUPPORT}")
         print(f"keep: {args.keep}")
         return EXIT_PASSED
 
@@ -377,15 +412,23 @@ def main(argv: list[str] | None = None) -> int:
         print("run_test_map: dotnet is not on PATH, and the launcher needs it", file=sys.stderr)
         return EXIT_ERROR
 
+    if not (USER_SUPPORT / CONTENT_NAME).is_dir():
+        print(f"run_test_map: no game content at {USER_SUPPORT / CONTENT_NAME}", file=sys.stderr)
+        return EXIT_ERROR
+
     if game_is_running():
         print("a yr game is already running; close it first", file=sys.stderr)
         return EXIT_ERROR
 
     stamp = time.strftime("%Y%m%dT%H%M%S")
-    results = [
-        run_once(args.map, run, logs=args.logs, keep=args.keep, timeout=args.timeout, stamp=stamp)
-        for run in range(1, args.runs + 1)
-    ]
+    results = []
+    for run in range(1, args.runs + 1):
+        # Fresh for every run, so that no run starts from what an earlier one wrote.
+        prepare_support_dir(SUPPORT, USER_SUPPORT)
+        results.append(
+            run_once(args.map, run, support=SUPPORT, keep=args.keep, timeout=args.timeout, stamp=stamp)
+        )
+
     passed = sum(1 for result in results if result.passed)
     print(f"{passed}/{args.runs} runs passed")
 

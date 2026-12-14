@@ -254,3 +254,55 @@ Rejected: a `CAMetalDisplayLink` that drives `Game.Loop` (an engine change for n
 gain we could measure on the Mac). Consequences: D-013's display link moves to M12,
 where SDL already runs the iOS loop from one. Presentation stays in one Swift type,
 so that change stays local.
+
+## D-022 — Make a replay's cosmetic randomness reproducible through an engine patch (2026-12-12, M2b)
+Context: comparing renderers needs both to draw the same frames, but the engine seeds
+its unsynced generators from the clock. Terrain tile variants (`DefaultTileCache`),
+resource variants (`World.LocalRandom`) and cosmetic effects (`Game.CosmeticRandom`)
+change on every playback of a replay: two OpenGL playbacks of one replay differed in
+73% of their pixels. Decision: `engine-patches/0002-reproducible-cosmetics.patch` adds
+`Debug.ReproducibleCosmetics`. With it on, a new world reseeds `Game.CosmeticRandom`
+from the game's seed, which the replay records, and `World.LocalRandom` and the tile
+cache are seeded from it. The loading screen gets a generator of its own: it drew one
+message from `Game.CosmeticRandom` per redraw, a count that depends on how fast the
+game loads. The setting is off by default and the game behaves as before. With it on,
+every OpenGL and Metal playback of the parity replay is identical to the pixel.
+Rejected:
+- reseeding from a mod trait: `LocalRandom` is readonly and created before any trait,
+  and the tile cache's generator is private, so only reflection reaches them;
+- always reseeding from the game's seed: every client would share one cosmetic
+  sequence, which would hide synced code drawing from it until the sequences drift;
+- a tolerance wide enough to absorb the noise: it would hide real regressions too.
+
+Consequences: about 30 changed lines to rebase when `ENGINE_VERSION` moves. The patch
+could go upstream as is (posting it needs Wenbo's permission).
+
+## D-023 — Distort the Electric Bolt once per tick (2026-12-12, M2b)
+Context: upstream ra2's `ElectricBolt` projectile (Tesla Coil, Tesla Trooper) moved its
+zigzag by a random step in `Render`, once per frame drawn, and kept every step. So the
+bolt wandered further at higher frame rates, kept moving while the game was paused, and
+no two playbacks of a replay drew it alike. Decision: the same step moves to `Tick`,
+once per game tick, and `Render` only draws. Rejected: leaving upstream's code alone and
+keeping bolts out of the captured frames, which is fragile and leaves the bolt's drawing
+untested. Consequences: a bolt looks the same at any frame rate and stays still while
+paused. Above 25 frames per second it is calmer than before, as it is at the original
+game's speed. A small change to `OpenRA.Mods.RA2` worth offering upstream.
+
+## D-024 — Compare renderers on a fresh replay, in a support folder of the tool's own (2026-12-12, M2b)
+Context: M2b's parity check needs the same frames from two renderers. Each game draws a
+new random seed, and a replay recorded by one engine version stops playing on the next,
+as the M1 replay did after M2's upgrade. Decision: the `render-parity` test map stages a
+fixed scene from Lua. Played as a game, its `CaptureFrames` trait quits soon after the
+last capture tick. Played as a replay, the trait freezes it (`ReplayTimestep = 0`) at
+each capture tick and saves the renderer's frame buffer, which works while the screen
+is locked. `tools/testmaps/render_parity.py` records a fresh replay on every run, plays
+it with each renderer and compares the screenshots. The games run in a support folder
+under `build/` that links the installed content and starts from a copy of the player's
+settings. The engine saves launch arguments such as `Game.Platform` to `settings.yaml`,
+and test runs had been changing the player's own settings. `run_test_map.py` now does
+the same. Rejected:
+- a committed replay: breaks with every engine update;
+- live games compared with a tolerance: they differ far beyond any useful tolerance;
+- the engine's screenshot command: its chat line makes the next frame differ.
+
+Consequences: a comparison takes about two minutes, three game launches.

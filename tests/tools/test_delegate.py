@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import pathlib
 import sys
 import threading
+import urllib.error
+import urllib.request
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NoReturn
 
 import pytest
 
@@ -22,6 +25,9 @@ class _FakeLMStudio(BaseHTTPRequestHandler):
     finish_reason: ClassVar[str] = "stop"
     reasoning: ClassVar[str] = ""
     last_request: ClassVar[dict[str, Any]] = {}
+    # LM Studio's own model list (/api/v0/models); None for a server without that API.
+    models: ClassVar[list[dict[str, Any]] | None] = None
+    chat_status: ClassVar[int] = 200
 
     def log_message(self, *args: Any) -> None:
         pass
@@ -37,12 +43,17 @@ class _FakeLMStudio(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path == "/v1/models":
             self._send({"data": [{"id": "coder-a"}, {"id": "coder-b"}]})
+        elif self.path == "/api/v0/models" and self.models is not None:
+            self._send({"object": "list", "data": self.models})
         else:
             self._send({"error": "not found"}, 404)
 
     def do_POST(self) -> None:
         length = int(self.headers["Content-Length"])
         type(self).last_request = json.loads(self.rfile.read(length))
+        if self.chat_status != 200:
+            self._send({"error": "the model crashed"}, self.chat_status)
+            return
         self._send(
             {
                 "choices": [
@@ -59,7 +70,7 @@ class _FakeLMStudio(BaseHTTPRequestHandler):
 @pytest.fixture
 def server(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> Iterator[type[_FakeLMStudio]]:
     httpd = HTTPServer(("127.0.0.1", 0), _FakeLMStudio)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
     thread.start()
     monkeypatch.setenv("LMSTUDIO_BASE_URL", f"http://127.0.0.1:{httpd.server_port}/v1")
     monkeypatch.delenv("LMSTUDIO_MODEL", raising=False)
@@ -68,8 +79,35 @@ def server(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> Iterator[
     _FakeLMStudio.reply = "```yaml\nTSOLDIER:\n\tInherits: ^Soldier\n```\n"
     _FakeLMStudio.finish_reason = "stop"
     _FakeLMStudio.reasoning = ""
+    _FakeLMStudio.last_request = {}
+    _FakeLMStudio.models = None
+    _FakeLMStudio.chat_status = 200
     yield _FakeLMStudio
     httpd.shutdown()
+    httpd.server_close()
+
+
+@pytest.fixture
+def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Record the retry delays instead of waiting them out."""
+    delays: list[float] = []
+    monkeypatch.setattr("time.sleep", delays.append)
+    return delays
+
+
+def refuse_connections(monkeypatch: pytest.MonkeyPatch, times: int | None) -> None:
+    """Make the next `times` requests (all of them when None) fail as if the server were down."""
+    real = urllib.request.urlopen
+    left = [times]
+
+    def urlopen(*args: Any, **kwargs: Any) -> Any:
+        if left[0] is None or left[0] > 0:
+            if left[0] is not None:
+                left[0] -= 1
+            raise urllib.error.URLError(ConnectionRefusedError(61, "Connection refused"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
 
 
 @pytest.mark.usefixtures("server")
@@ -188,3 +226,221 @@ def test_cli_exit_codes(capsys: pytest.CaptureFixture[str]) -> None:
     assert delegate.main(["--list-models"]) == 0
     assert "coder-a" in capsys.readouterr().out
     assert delegate.main(["--task", "x", "--task-id", "t3"]) == 0
+
+
+def test_retry_delay_doubles_up_to_five_minutes() -> None:
+    assert [delegate.retry_delay(i) for i in range(7)] == [
+        10,
+        20,
+        40,
+        80,
+        160,
+        300,
+        300,
+    ]
+
+
+def test_an_unreachable_server_is_retried(
+    server: type[_FakeLMStudio],
+    monkeypatch: pytest.MonkeyPatch,
+    sleeps: list[float],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    refuse_connections(monkeypatch, 2)
+    result: dict[str, Any] = delegate.delegate("x", model="coder-a", task_id="t1")
+    assert result["retries_used"] == 2
+    assert server.last_request["model"] == "coder-a"
+    assert sleeps == [10, 20]
+    assert "Retrying in 10 s (retry 1 of 6)." in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("server")
+def test_retries_run_out(
+    monkeypatch: pytest.MonkeyPatch,
+    sleeps: list[float],
+) -> None:
+    refuse_connections(monkeypatch, None)
+    with pytest.raises(delegate.ServerUnreachable, match="Cannot reach LM Studio"):
+        delegate.delegate("x", model="coder-a", retries=2)
+    assert sleeps == [10, 20]
+
+
+@pytest.mark.usefixtures("server")
+def test_no_retries_when_asked_for_none(
+    monkeypatch: pytest.MonkeyPatch,
+    sleeps: list[float],
+) -> None:
+    refuse_connections(monkeypatch, None)
+    with pytest.raises(delegate.ServerUnreachable, match="Cannot reach LM Studio"):
+        delegate.delegate("x", model="coder-a", retries=0)
+    assert sleeps == []
+
+
+def test_an_http_error_is_not_retried(
+    server: type[_FakeLMStudio],
+    sleeps: list[float],
+) -> None:
+    server.chat_status = 500
+    with pytest.raises(delegate.HttpStatusError) as exc:
+        delegate.delegate("x", model="coder-a")
+    assert exc.value.status == 500
+    assert sleeps == []
+
+
+@pytest.mark.usefixtures("server")
+def test_a_timeout_is_not_retried(monkeypatch: pytest.MonkeyPatch, sleeps: list[float]) -> None:
+    def urlopen(*_: object, **__: object) -> NoReturn:
+        raise TimeoutError
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    with pytest.raises(delegate.DelegationError, match="took longer than") as exc:
+        delegate.delegate("x", model="coder-a")
+    assert not isinstance(exc.value, delegate.ServerUnreachable)
+    assert sleeps == []
+
+
+def test_an_answer_cut_off_by_the_server_going_away_is_retried(
+    server: type[_FakeLMStudio], monkeypatch: pytest.MonkeyPatch, sleeps: list[float]
+) -> None:
+    real = urllib.request.urlopen
+    calls: list[int] = []
+
+    def urlopen(*args: Any, **kwargs: Any) -> Any:
+        calls.append(1)
+        if len(calls) == 1:
+            raise http.client.IncompleteRead(b'{"choi')
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    result = delegate.delegate("x", model="coder-a")
+    assert result["retries_used"] == 1
+    assert sleeps == [10]
+    assert server.last_request["model"] == "coder-a"
+
+
+def test_a_model_that_is_not_loaded_is_refused(
+    server: type[_FakeLMStudio],
+) -> None:
+    server.models = [{"id": "coder-a", "state": "not-loaded", "max_context_length": 8192}]
+    with pytest.raises(delegate.DelegationError, match="is not loaded"):
+        delegate.delegate("x", model="coder-a")
+    assert server.last_request == {}
+
+
+def test_an_unknown_model_is_refused(
+    server: type[_FakeLMStudio],
+) -> None:
+    server.models = [{"id": "other", "state": "loaded", "max_context_length": 8192}]
+    with pytest.raises(delegate.DelegationError, match="has no model"):
+        delegate.delegate("x", model="coder-a")
+
+
+def test_a_prompt_that_does_not_fit_is_refused(
+    server: type[_FakeLMStudio],
+) -> None:
+    server.models = [
+        {
+            "id": "coder-a",
+            "state": "loaded",
+            "loaded_context_length": 2000,
+            "max_context_length": 8192,
+        }
+    ]
+    with pytest.raises(delegate.DelegationError, match="do not fit") as exc:
+        delegate.delegate("x" * 1000, model="coder-a", max_tokens=1500)
+    assert "Lower --max-tokens to" in str(exc.value)
+    assert server.last_request == {}
+
+
+def test_a_prompt_that_alone_does_not_fit_is_refused(
+    server: type[_FakeLMStudio],
+) -> None:
+    server.models = [
+        {
+            "id": "coder-a",
+            "state": "loaded",
+            "loaded_context_length": 1000,
+            "max_context_length": 8192,
+        }
+    ]
+    with pytest.raises(delegate.DelegationError, match="The prompt alone"):
+        delegate.delegate("x" * 5000, model="coder-a")
+
+
+def test_a_prompt_that_fits_is_sent(
+    server: type[_FakeLMStudio],
+) -> None:
+    server.models = [
+        {
+            "id": "coder-a",
+            "state": "loaded",
+            "loaded_context_length": 100000,
+            "max_context_length": 262144,
+        }
+    ]
+    result: dict[str, Any] = delegate.delegate("x", model="coder-a", max_tokens=500)
+    assert result["retries_used"] == 0
+    assert server.last_request["max_tokens"] == 500
+
+
+def test_list_models_shows_state_and_context(
+    server: type[_FakeLMStudio],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server.models = [
+        {
+            "id": "a",
+            "state": "loaded",
+            "loaded_context_length": 8192,
+            "max_context_length": 262144,
+        },
+        {
+            "id": "b",
+            "state": "not-loaded",
+            "max_context_length": 4096,
+        },
+    ]
+    delegate.main(["--list-models"])
+    lines: list[str] = capsys.readouterr().out.strip().splitlines()
+    assert lines == [
+        "a  loaded  8192 of 262144 tokens",
+        "b  not-loaded",
+    ]
+
+
+def test_list_models_without_the_rest_api_lists_ids(
+    server: type[_FakeLMStudio],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    server.models = None
+    delegate.main(["--list-models"])
+    lines: list[str] = capsys.readouterr().out.strip().splitlines()
+    assert lines == ["coder-a", "coder-b"]
+
+
+@pytest.mark.usefixtures("server")
+def test_the_answer_is_saved_whole_and_no_partial_file_is_left() -> None:
+    result = delegate.delegate("x", task_id="t2")
+    assert (delegate.REPO_ROOT / result["out"]).read_text() == "TSOLDIER:\n\tInherits: ^Soldier\n"
+    assert (delegate.REPO_ROOT / result["raw"]).is_file()
+    assert list(delegate.DELEGATION_DIR.rglob("*.partial")) == []
+
+
+def test_negative_retries_are_a_usage_error() -> None:
+    with pytest.raises(SystemExit) as exc:
+        delegate.main(["--task", "x", "--retries", "-1"])
+    assert exc.value.code == 2
+
+
+def test_list_models_without_a_maximum_shows_the_loaded_context(
+    server: type[_FakeLMStudio], capsys: pytest.CaptureFixture[str]
+) -> None:
+    server.models = [{"id": "a", "state": "loaded", "loaded_context_length": 8192}]
+    delegate.main(["--list-models"])
+    assert capsys.readouterr().out.splitlines() == ["a  loaded  8192 tokens"]
+
+
+def test_strip_thinking_keeps_tags_the_answer_quotes() -> None:
+    answer = 'pattern = r"<think>.*?</think>"'
+    assert delegate.strip_thinking(f"<think>\nplan\n</think>\n\n{answer}") == answer
+    assert delegate.strip_thinking(answer) == answer
