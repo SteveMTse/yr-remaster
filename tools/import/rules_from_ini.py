@@ -1146,8 +1146,9 @@ def _import_overloads(
                 fields = (
                     ("Step", str(-level.damage)),
                     ("Delay", str(level.interval)),
-                    # ChangesHealth acts only below this share of full health, so 101 harms at any health.
-                    ("StartIfBelow", "101"),
+                    # ChangesHealth harms only below this percentage of full health, counted in whole points,
+                    # and 200 is the least that harms a unit at full health, whatever its full health.
+                    ("StartIfBelow", "200"),
                     ("DamageTypes", row.damage_types),
                     ("RequiresCondition", mind_control.overload_condition(condition, level)),
                 )

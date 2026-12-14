@@ -48,13 +48,13 @@ mind.overloaded:
 	ChangesHealth@LEVEL1:
 		Step: -10
 		Delay: 25
-		StartIfBelow: 101
+		StartIfBelow: 200
 		DamageTypes: OverloadDeath
 		RequiresCondition: controlling > 0 && controlling <= 2
 	ChangesHealth@LEVEL2:
 		Step: -50
 		Delay: 10
-		StartIfBelow: 101
+		StartIfBelow: 200
 		DamageTypes: OverloadDeath
 		RequiresCondition: controlling > 2
 

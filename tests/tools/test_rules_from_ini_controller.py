@@ -155,7 +155,7 @@ def test_a_controller_row_with_a_key_of_another_kind_is_refused() -> None:
 def test_an_infinite_controller_takes_a_trait_for_each_overload_level_that_harms() -> None:
     """The second level does no harm, so the third becomes the second trait, with no upper bound."""
     actor_tree, summary = _import(INFINITE, LEVELS, overload=True)
-    common = {"StartIfBelow": "101", "DamageTypes": "OverloadDeath"}
+    common = {"StartIfBelow": "200", "DamageTypes": "OverloadDeath"}
     assert actor_tree == {
         "tpsi": {
             "MindController": {"Capacity": "0", "DiscardOldest": "false"},
