@@ -262,6 +262,17 @@ def test_the_dominator_power_takes_its_reach_and_timing_from_general() -> None:
     assert (summary.values, summary.changed, summary.kept) == (2, 2, [])
 
 
+def test_a_mapped_actor_without_the_power_takes_nothing_from_general() -> None:
+    rules = (
+        DOMINATOR.replace("1=TDOMINATOR\n", "1=TDOMINATOR\n2=TBYSTANDER\n") + "\n[TBYSTANDER]\nStrength=900\n"
+    )
+    actor_tree, _, summary = _import_with(LISTS + GENERAL, rules, _dominator_index())
+    assert actor_tree == {
+        "tdominator": {"PsychicDominatorPower": {"CaptureRange": "4c512", "FirePercentage": "25"}}
+    }
+    assert (summary.values, summary.changed, summary.kept) == (2, 2, [])
+
+
 @pytest.mark.parametrize("fire_at", ["0.4", "150"])
 def test_a_fire_percentage_that_is_no_whole_percentage_is_kept_and_reported(fire_at: str) -> None:
     rules = DOMINATOR.replace("DominatorFireAtPercentage=25", f"DominatorFireAtPercentage={fire_at}")
