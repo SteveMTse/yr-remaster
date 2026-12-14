@@ -83,7 +83,7 @@ final class Context {
 	private let progress = GPUProgress()
 	private let reports = GPUReports()
 	private let ring: UploadRing
-	private let presenter: WindowPresenter?
+	private let presenter: (any Presenter)?
 	/// By `TextureFilter` raw value; clamped to the edge and without mipmaps, as the engine's
 	/// OpenGL textures are.
 	private let samplers: [any MTLSamplerState]
@@ -106,6 +106,7 @@ final class Context {
 
 	private var commandBuffer: (any MTLCommandBuffer)?
 	private var encoder: (any MTLRenderCommandEncoder)?
+	private var passBindings = PassBindings(clipYSign: 1)
 	private var drawable: (any CAMetalDrawable)?
 	/// Whether no pass has drawn into `drawable` yet; until one does, its texels are undefined.
 	private var drawableIsFresh = false
@@ -120,7 +121,15 @@ final class Context {
 
 	/// Compiles the shaders in `shaderDirectory`. Given the game window's view (an
 	/// SDL_MetalView), presents to its layer; without one, it only draws offscreen.
-	init(view: UnsafeMutableRawPointer?, shaderDirectory: String) throws {
+	convenience init(view: UnsafeMutableRawPointer?, shaderDirectory: String) throws {
+		try self.init(shaderDirectory: shaderDirectory) { device in
+			try view.map { try WindowPresenter(view: $0, device: device) }
+		}
+	}
+
+	/// Compiles the shaders in `shaderDirectory`, and presents through what `makePresenter`
+	/// returns for the context's device; with nil, it only draws offscreen.
+	init(shaderDirectory: String, makePresenter: (any MTLDevice) throws -> (any Presenter)?) throws {
 		guard let device = MTLCreateSystemDefaultDevice() else {
 			throw RendererError("this computer has no Metal device")
 		}
@@ -133,7 +142,7 @@ final class Context {
 		self.queue = queue
 		library = try Shader.makeLibrary(device: device, directory: shaderDirectory)
 		ring = UploadRing(device: device, progress: progress)
-		presenter = try view.map { try WindowPresenter(view: $0, device: device) }
+		presenter = try makePresenter(device)
 		samplers = try [MTLSamplerMinMagFilter.nearest, .linear].map { try Self.makeSampler(device: device, filter: $0) }
 		testDepth = try Self.makeDepthState(device: device, compare: .lessEqual, write: true)
 		ignoreDepth = try Self.makeDepthState(device: device, compare: .always, write: false)
@@ -144,7 +153,12 @@ final class Context {
 	}
 
 	deinit {
-		// Metal requires an encoder to end before it goes; the unfinished frame is dropped.
+		// Metal requires an encoder to end before it goes, with every store action chosen; the
+		// unfinished frame is dropped.
+		if case .framebuffer = target {
+			encoder?.setDepthStoreAction(.dontCare)
+		}
+
 		encoder?.endEncoding()
 	}
 
@@ -404,9 +418,9 @@ final class Context {
 			return
 		}
 
-		encoder.setRenderPipelineState(color ? clearColorPipeline : clearDepthPipeline)
-		encoder.setDepthStencilState(depth ? overwriteDepth : ignoreDepth)
-		encoder.setScissorRect(rect)
+		passBindings.bind(color ? clearColorPipeline : clearDepthPipeline, on: encoder)
+		passBindings.bind(depth ? overwriteDepth : ignoreDepth, on: encoder)
+		passBindings.bind(scissor: rect, on: encoder)
 		encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 		stats.draws += 1
 	}
@@ -456,9 +470,10 @@ final class Context {
 			return
 		}
 
-		encoder.setRenderPipelineState(pipeline)
-		encoder.setDepthStencilState(isDepthTestEnabled ? testDepth : ignoreDepth)
-		encoder.setScissorRect(scissorRect)
+		passBindings.bind(pipeline, on: encoder)
+		passBindings.bind(isDepthTestEnabled ? testDepth : ignoreDepth, on: encoder)
+		passBindings.bind(scissor: scissorRect, on: encoder)
+		passBindings.bindPass(vertex: call.shader.vertexReadsPass, fragment: call.shader.fragmentReadsPass, on: encoder)
 		if let bytes = call.vertexUniforms.baseAddress, !call.vertexUniforms.isEmpty {
 			encoder.setVertexBytes(bytes, length: call.vertexUniforms.count, index: Shader.uniformsIndex)
 		}
@@ -475,6 +490,15 @@ final class Context {
 	func present() {
 		flushPendingClear()
 		endPass(keepingDepth: true)
+		if case .framebuffer = target, !windowClear.isEmpty {
+			// OpenGL clears the window when asked, whatever is bound when the frame is presented.
+			let bound = target
+			target = .window
+			flushPendingClear()
+			endPass(keepingDepth: true)
+			target = bound
+		}
+
 		let shown = drawable
 		if let shown, let buffer = encodingCommandBuffer() {
 			buffer.present(shown)
@@ -548,7 +572,7 @@ final class Context {
 		let vertices = call.vertices
 		switch runs {
 		case .base:
-			encoder.setVertexBuffer(vertices.base, offset: 0, index: Shader.verticesIndex)
+			passBindings.bind(vertices: vertices.base, offset: 0, on: encoder)
 			vertices.lastUse = serial
 			if let indices = call.indices {
 				encoder.drawIndexedPrimitives(type: .triangle, indexCount: call.count, indexType: .uint32,
@@ -562,11 +586,11 @@ final class Context {
 			for source in splitRuns {
 				switch source.location {
 				case .base:
-					encoder.setVertexBuffer(vertices.base, offset: source.vertices.lowerBound * vertices.vertexSize,
-						index: Shader.verticesIndex)
+					passBindings.bind(vertices: vertices.base, offset: source.vertices.lowerBound * vertices.vertexSize,
+						on: encoder)
 					vertices.lastUse = serial
 				case .piece(let storage, let offset):
-					encoder.setVertexBuffer(storage, offset: offset, index: Shader.verticesIndex)
+					passBindings.bind(vertices: storage, offset: offset, on: encoder)
 				}
 
 				// Each run is bound from its first vertex, so it draws from index (or vertex) 0.
@@ -587,15 +611,15 @@ final class Context {
 			let bound = texture(slot)
 			if shader.textureSlots[slot] != nil {
 				if let bound, let backing = bound.current {
-					encoder.setFragmentTexture(backing, index: slot)
+					passBindings.bind(backing, fragmentSlot: slot, on: encoder)
 					bound.lastUse = serial
 				} else {
-					encoder.setFragmentTexture(missingTexture, index: slot)
+					passBindings.bind(missingTexture, fragmentSlot: slot, on: encoder)
 				}
 			}
 
 			if shader.samplerSlots[slot] {
-				encoder.setFragmentSamplerState(samplers[Int((bound?.filter ?? .nearest).rawValue)], index: slot)
+				passBindings.bind(samplers[Int((bound?.filter ?? .nearest).rawValue)], fragmentSlot: slot, on: encoder)
 			}
 		}
 	}
@@ -659,8 +683,6 @@ final class Context {
 			descriptor.depthAttachment.loadAction = framebufferClear.depth ? .clear : .load
 			// Chosen when the pass ends: stored only if the pass resumes after a split.
 			descriptor.depthAttachment.storeAction = .unknown
-			framebufferClear = PendingClear()
-			framebuffer.color.lastUse = serial
 			clipYSign = -1
 		case .window:
 			guard let attachments = windowAttachments() else {
@@ -676,8 +698,6 @@ final class Context {
 			descriptor.depthAttachment.texture = attachments.depth
 			descriptor.depthAttachment.loadAction = .clear
 			descriptor.depthAttachment.storeAction = .dontCare
-			windowClear = PendingClear()
-			drawableIsFresh = false
 			clipYSign = 1
 		}
 
@@ -687,9 +707,17 @@ final class Context {
 			return nil
 		}
 
-		var pass = clipYSign
-		encoder.setVertexBytes(&pass, length: MemoryLayout<Float>.size, index: Shader.passIndex)
-		encoder.setFragmentBytes(&pass, length: MemoryLayout<Float>.size, index: Shader.passIndex)
+		// Spent only once a pass will apply them, so a pass that fails to open leaves them to the next.
+		switch target {
+		case .framebuffer(let framebuffer):
+			framebufferClear = PendingClear()
+			framebuffer.color.lastUse = serial
+		case .window:
+			windowClear = PendingClear()
+			drawableIsFresh = false
+		}
+
+		passBindings = PassBindings(clipYSign: clipYSign)
 		stats.render_passes += 1
 		self.encoder = encoder
 		return encoder
@@ -784,6 +812,8 @@ final class Context {
 
 		encoder.endEncoding()
 		self.encoder = nil
+		// Lets go of what the pass bound, which the GPU holds on to as long as it needs it.
+		passBindings = PassBindings(clipYSign: 1)
 		foldUnfolded()
 	}
 

@@ -53,8 +53,9 @@ namespace OpenRA.Platforms.Metal
 			if (disposed)
 				throw new ObjectDisposedException(GetType().Name);
 
-			if (start < 0 || length < 0 || start + length > capacity)
-				throw new ArgumentOutOfRangeException(nameof(start), $"Vertices {start} to {start + length} don't fit a buffer of {capacity}.");
+			// Compared as a length rather than an end, which could wrap past the largest int and pass.
+			if (start < 0 || length < 0 || length > capacity - start)
+				throw new ArgumentOutOfRangeException(nameof(start), $"{length} vertices from {start} don't fit a buffer of {capacity}.");
 
 			if (length == 0)
 				return;

@@ -317,6 +317,11 @@ is off.
 - **Uniforms:** go with each draw through `setVertexBytes`/`setFragmentBytes` at
   buffer index 1. Blocks are under 200 bytes; the vertex data is at index 0 and the
   per-pass constants (`YR_PASS`) at index 2.
+- **Bound once per pass:** `PassBindings` keeps what the open pass has bound (the
+  pipeline, depth state, scissor, vertex buffer and offset, and each texture and sampler
+  slot), and a draw sets only what differs. The pass constants go to a stage at the first
+  draw whose function reads them. Metal's validation reports every redundant set and
+  every binding nothing reads, and each set is encoding work (D-031).
 - **Textures:** go in the slots that reflection reports. A slot the engine never set
   gets a 1×1 black texture, because Metal validation rejects missing bindings that
   GL would sample as black.
@@ -388,7 +393,9 @@ is kept. That includes 120 Hz ProMotion, because the layer follows the display's
 refresh.
 
 - **Late acquisition.** The drawable is acquired only when the window pass opens,
-  at the very end of the frame. All earlier passes are encoded before any wait.
+  at the very end of the frame. All earlier passes are encoded before any wait. A
+  window clear still pending at `Present()` opens that pass then, even with a
+  framebuffer bound, since OpenGL clears the window whatever is bound when it presents.
 - **Hidden window.** When the window isn't visible (occluded, minimised, screen
   locked; `NSWindow.occlusionState`), the window pass is skipped and no drawable is
   requested. With vsync on, `Present()` sleeps until one refresh interval has passed
@@ -484,7 +491,9 @@ build makes a static library instead of a dylib (M12).
     alignment, the fold-now fallback;
   - ring chunk reuse and texture renaming against fake serials;
   - `BlendModeTableTests`: each blend mode's factors and equations against OpenGL's.
-- **Swift GPU tests**, rendering into small offscreen targets and reading pixels back:
+- **Swift GPU tests**, rendering into small offscreen targets and reading pixels back.
+  `build.sh test` runs them under Metal's API validation, with its errors and warnings
+  set to assert (D-031):
   - `ContextGPUTests`: row order, clear on bind, depth `lessEqual` and depth off, the
     depth clear mid-drawing, clears and draws inside the scissor and its clamping,
     buffer and texture rewrites after draws;
@@ -496,13 +505,26 @@ build makes a static library instead of a dylib (M12).
     layout and declares exactly the engine's uniform names and types and texture
     names; a missing function, an attribute of another type and a folder without
     `common.metal` are refused, each with its own message;
+  - `VertexLayoutTests`: every vertex format other than the one a function reads, and
+    attributes Metal has no format for, are refused; an attribute no function reads is
+    ignored;
   - `FramebufferTests` and `WindowPresenterTests`: a framebuffer's targets, and the
     window's layer set up on a view of SDL's kind, its depth texture and the wait of a
-    hidden frame.
+    hidden frame;
+  - `WindowPassGPUTests`: the window's passes, drawn into the drawables of a layer in
+    no window (`OffscreenPresenter`, through the context's `Presenter` protocol) and
+    read back once presented, since no window of a test is ever visible.
 - **Swift C API tests**, called as the engine calls them, on a context of their own
   without a window:
   - `CAPITests`: the refusals of bad buffers, shaders, texture filters, framebuffer
     sizes and draws, NULL handles reported once, and a NULL context ignored;
+  - `CAPIFrameTests`: whole frames drawn and read back: the scissor, depth, indexed
+    draws, refused draws leaving the target as it was, clears before any draw, and
+    empty texture slots; `CAPIUniformDrawTests`: both uniform blocks reach their
+    stages;
+  - the refusals of texture writes, vertex writes and copies, each leaving its
+    texture or buffer as it was (`CAPITextureWriteTests`, `CAPIVertexWriteTests`,
+    `CAPICopyRefusalTests`), and float textures (`CAPIFloatTextureTests`);
   - `CAPIPoolTests`: every function the header declares runs in an autorelease pool
     of its own (D-030);
   - the small pieces under them: the report queue, GPU progress, handles and the copy

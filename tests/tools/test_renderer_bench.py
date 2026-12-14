@@ -20,10 +20,10 @@ import run_test_map as rt
 def test_game_arguments_default_to_m1s_settings() -> None:
     """The runs must be played as M1's OpenGL baseline was, or the numbers don't compare."""
     support = pathlib.Path("/s")
-    replay = pathlib.Path("/r/x.orarep")
+    scene = "Launch.Replay=/r/x.orarep"
     renderer = "Metal"
     prefix = "metal-"
-    args = rb.game_arguments(support, replay, renderer, prefix=prefix, vsync=True, fullscreen=True)
+    args = rb.game_arguments(support, scene, renderer, prefix=prefix, vsync=True, fullscreen=True)
     expected = [
         "Game.Mod=yr",
         f"Engine.SupportDir={support}",
@@ -33,7 +33,7 @@ def test_game_arguments_default_to_m1s_settings() -> None:
         f"Game.Platform={renderer}",
         "Debug.PerfText=True",
         "Sound.Mute=True",
-        f"Launch.Replay={replay}",
+        scene,
         f"Launch.Benchmark={prefix}",
     ]
     assert args == expected
@@ -42,10 +42,31 @@ def test_game_arguments_default_to_m1s_settings() -> None:
 def test_game_arguments_follow_the_options() -> None:
     """--no-vsync and --windowed must reach the game, or they measure nothing new."""
     support = pathlib.Path("/s")
-    replay = pathlib.Path("/r/x.orarep")
-    args = rb.game_arguments(support, replay, "Metal", prefix="p", vsync=False, fullscreen=False)
+    args = rb.game_arguments(
+        support, "Launch.Replay=/r/x.orarep", "Metal", prefix="p", vsync=False, fullscreen=False
+    )
     assert "Graphics.VSync=False" in args
     assert "Graphics.Mode=Windowed" in args
+
+
+def test_game_arguments_put_the_editor_map_where_the_replay_was() -> None:
+    """The editor's map takes the place of the replay, so nothing else in the list shifts."""
+    support = pathlib.Path("/s")
+    scene = "Launch.Editor=render-parity"
+    args = rb.game_arguments(support, scene, "Metal", prefix="metal-", vsync=True, fullscreen=True)
+    assert args[args.index(scene) - 1] == "Sound.Mute=True"
+    assert args[args.index(scene) + 1] == "Launch.Benchmark=metal-"
+    assert not any(argument.startswith("Launch.Replay") for argument in args)
+
+
+def test_scene_argument_names_a_replay() -> None:
+    """A replay run has to tell the engine which file to play back."""
+    assert rb.scene_argument(pathlib.Path("/r/x.orarep"), None) == "Launch.Replay=/r/x.orarep"
+
+
+def test_scene_argument_names_an_editor_map() -> None:
+    """An editor run opens its map instead of playing a replay, or the game would have nothing to load."""
+    assert rb.scene_argument(None, "render-parity") == "Launch.Editor=render-parity"
 
 
 def test_game_sample_picks_the_launchers_child() -> None:
@@ -156,6 +177,14 @@ def test_bad_options_are_usage_errors(tmp_path: pathlib.Path, arg_list: list[str
     assert excinfo.value.code == 2
 
 
+@pytest.mark.parametrize("argv", [[], ["/r/x.orarep", "--editor", "render-parity"]])
+def test_exactly_one_scene_is_required(argv: list[str]) -> None:
+    """A run given both scenes, or neither, would not know what to launch."""
+    with pytest.raises(SystemExit) as excinfo:
+        rb.main(argv)
+    assert excinfo.value.code == 2
+
+
 def test_a_missing_replay_is_an_error(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
     """A mistyped replay path must stop the tool before it starts any game."""
     assert rb.main([str(tmp_path / "missing.orarep")]) == rb.EXIT_ERROR
@@ -182,6 +211,34 @@ def test_dry_run_starts_nothing(
     assert metal.endswith("Launch.Benchmark=metal-") and "Game.Platform=Metal" in metal
     assert output == f"output: {output_dir}"
     assert not output_dir.exists()
+
+
+def test_dry_run_of_the_editor_starts_nothing(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An editor run needs no replay file, and its commands must open the map rather than play one back."""
+    output_dir = tmp_path / "out"
+    monkeypatch.setattr(rt, "start_game", refuse)
+    monkeypatch.setattr(rt, "prepare_support_dir", refuse)
+
+    assert rb.main(["--editor", "render-parity", "--dry-run", "--output", str(output_dir)]) == rb.EXIT_PASSED
+    default, metal, output = capsys.readouterr().out.splitlines()
+    assert default.endswith("Launch.Benchmark=default-") and "Game.Platform=Default" in default
+    assert metal.endswith("Launch.Benchmark=metal-") and "Game.Platform=Metal" in metal
+    assert all("Launch.Editor=render-parity" in line for line in (default, metal))
+    assert not any("Launch.Replay" in line for line in (default, metal))
+    assert output == f"output: {output_dir}"
+
+
+def test_a_relative_output_is_made_absolute(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The launcher runs the game from the engine's folder, so a relative support folder would land there."""
+    monkeypatch.chdir(tmp_path)
+    assert rb.main(["--editor", "render-parity", "--dry-run", "--output", "out"]) == rb.EXIT_PASSED
+    default, metal, output = capsys.readouterr().out.splitlines()
+    assert all(f"Engine.SupportDir={tmp_path / 'out' / 'support'} " in line for line in (default, metal))
+    assert output == f"output: {tmp_path / 'out'}"
 
 
 def test_gpu_busy_reads_ioregs_figure() -> None:
@@ -497,6 +554,22 @@ def test_main_benchmarks_both_renderers(
     assert "Reference: Default (VSync on, fullscreen), replay x.orarep" in printed
     assert "Candidate: Metal" in printed
     assert "\n\n\n" not in printed
+
+
+def test_main_benchmarks_the_editor(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The editor is measured as a replay is, without a replay file."""
+    bench = use(monkeypatch, Bench())
+    out = tmp_path / "out"
+    assert rb.main(["--editor", "render-parity", "--output", str(out)]) == rb.EXIT_PASSED
+    assert [log for _, log in bench.runs] == [out / "Default.log", out / "Metal.log"]
+    assert all("Launch.Editor=render-parity" in arguments for arguments, _ in bench.runs)
+    printed = capsys.readouterr().out
+    assert printed == (out / "summary.txt").read_text(encoding="utf-8")
+    assert "Reference: Default (VSync on, fullscreen), map editor, render-parity\n" in printed
 
 
 @pytest.mark.parametrize(

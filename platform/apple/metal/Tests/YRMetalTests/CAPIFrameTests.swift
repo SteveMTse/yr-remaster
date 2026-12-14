@@ -51,8 +51,8 @@ import Testing
 /// The engine draws batches through a shared index buffer, so an indexed draw must take only the indices it names.
 @Test func anIndexedDrawThroughTheCAPIDrawsOnlyItsIndices() throws {
 	try withFrame { context, shader, framebuffer in
-		// The quad's second triangle, (left, bottom), (right, top), (left, top): a draw that ignored the indices and took
-		// the first three vertices would fill the other half. Pixels on the diagonal are left out.
+		// The quad's second triangle, (left, bottom), (right, top), (left, top): a draw that ignored the indices and
+		// took the first three vertices would fill the other half. Pixels on the diagonal are left out.
 		let secondTriangle: [UInt32] = [3, 4, 5]
 		let indices = try #require(yrm_index_buffer_create(context, secondTriangle, Int32(secondTriangle.count)))
 		defer { yrm_index_buffer_destroy(context, indices) }
@@ -167,10 +167,7 @@ func aDrawThatDoesNotFitItsShaderIsSkippedAndReported(_ refusal: DrawRefusal) th
 		defer { yrm_vertex_buffer_destroy(context, buffer) }
 
 		yrm_vertex_buffer_write(context, buffer, 0, vertices, 6)
-		let call = yrm_draw_call(shader: shader, vertices: buffer, indices: nil,
-			primitive: Int32(YRM_PRIMITIVE_TRIANGLE_LIST), first: 0, count: 6, vertex_uniforms: nil,
-			vertex_uniforms_size: 0, fragment_uniforms: nil, fragment_uniforms_size: 0, textures: nil, texture_count: 0)
-		refusal.draw(context, call)
+		refusal.draw(context, drawCall(shader, buffer, count: 6))
 
 		#expect(nextMessage(context) == refusal.report)
 		#expect(try pixels(context, ofFramebuffer: framebuffer) == filled(blackPixel))
@@ -206,18 +203,14 @@ func aDrawThatDoesNotFitItsShaderIsSkippedAndReported(_ refusal: DrawRefusal) th
 		let shader = try makeTestShader(context, fragmentName: "test_textured")
 		defer { yrm_shader_destroy(context, shader) }
 
-		let vertices = GPURig.quad(left: -1, bottom: -1, right: 1, top: 1, color: red)
-		let buffer = try #require(yrm_vertex_buffer_create(context, Int32(TestShaders.stride), 6))
-		defer { yrm_vertex_buffer_destroy(context, buffer) }
-
-		yrm_vertex_buffer_write(context, buffer, 0, vertices, 6)
-		let empty: [OpaquePointer?] = [nil]
-		empty.withUnsafeBufferPointer { slots in
-			var call = yrm_draw_call(shader: shader, vertices: buffer, indices: nil,
-				primitive: Int32(YRM_PRIMITIVE_TRIANGLE_LIST), first: 0, count: 6, vertex_uniforms: nil,
-				vertex_uniforms_size: 0, fragment_uniforms: nil, fragment_uniforms_size: 0, textures: slots.baseAddress,
-				texture_count: 1)
-			yrm_draw(context, &call)
+		try withVertices(context, GPURig.quad(left: -1, bottom: -1, right: 1, top: 1, color: red)) { buffer, count in
+			let empty: [OpaquePointer?] = [nil]
+			empty.withUnsafeBufferPointer { slots in
+				var call = drawCall(shader, buffer, count: count)
+				call.textures = slots.baseAddress
+				call.texture_count = 1
+				yrm_draw(context, &call)
+			}
 		}
 
 		#expect(nextMessage(context) == nil)

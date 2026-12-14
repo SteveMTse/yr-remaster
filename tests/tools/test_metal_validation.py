@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import pathlib
 import sys
-from collections.abc import Sequence
-from typing import NoReturn
+import time
+from collections.abc import Mapping, Sequence
+from typing import BinaryIO, NoReturn
 
 import pytest
 
@@ -51,6 +52,99 @@ def test_validation_messages_keeps_both_markers_in_order() -> None:
 def test_validation_messages_ignores_clean_output() -> None:
     """Output without either marker yields no messages, so a clean run is not flagged."""
     assert mv.validation_messages(BANNER + "ok") == []
+
+
+def test_every_system_log_line_but_the_banner_starts_a_message() -> None:
+    """Few warnings name an MTLDebug object; each starts a system-log line, which the game never writes."""
+    prefix = "2026-12-12 18:23:21.868 dotnet[95220:7791459] "
+    text = (
+        f"{prefix}Metal API Validation Enabled\n"
+        "Using window scale 2.00\n"
+        f"{prefix}Set Scissor Rect Validation\n"
+        "redundant setScissorRect.\n"
+        f"{prefix}redundant setting of <AGXG17XFamilyTexture: 0x774c43aa80>\n"
+        "    label = <none>\n"
+    )
+    assert mv.validation_messages(text) == [
+        f"{prefix}Set Scissor Rect Validation",
+        f"{prefix}redundant setting of <AGXG17XFamilyTexture: 0x774c43aa80>",
+    ]
+
+
+class FakeGame:
+    """A game process that has quit with `code`, or still runs when it is None."""
+
+    def __init__(self, code: int | None) -> None:
+        self.code = code
+
+    def poll(self) -> int | None:
+        return self.code
+
+
+def use_game(monkeypatch: pytest.MonkeyPatch, code: int | None, output: bytes) -> list[object]:
+    """Make rt.start_game start a FakeGame that has written `output`; the processes rt.stop is given."""
+    stopped: list[object] = []
+
+    def start(_arguments: Sequence[str], log: BinaryIO, env: Mapping[str, str] | None = None) -> FakeGame:
+        assert env == mv.VALIDATION_ENV
+        log.write(output)
+        log.flush()
+        return FakeGame(code)
+
+    monkeypatch.setattr(rt, "start_game", start)
+    monkeypatch.setattr(rt, "stop", stopped.append)
+    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
+    return stopped
+
+
+def test_run_gives_the_exit_code_and_output_of_a_game_that_quit(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """A game that quits is still stopped, which reaches what its launcher left running."""
+    stopped = use_game(monkeypatch, 0, b"ok\n")
+
+    assert mv.run(["a"], tmp_path / "Metal.log", 60) == (0, "ok\n")
+    assert len(stopped) == 1
+
+
+def test_run_stops_a_game_whose_output_floods_the_log(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """A game logging past the cap is stopped before it fills the disk, and has no exit code."""
+    monkeypatch.setattr(mv, "MAX_LOG_BYTES", 10)
+    stopped = use_game(monkeypatch, None, b"x" * 11)
+
+    assert mv.run(["a"], tmp_path / "Metal.log", 60) == (None, "x" * 11)
+    assert len(stopped) == 1
+
+
+def test_run_reports_a_game_that_does_not_quit_in_time(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """A game still running at the deadline, its output under the cap, can't be judged."""
+    stopped = use_game(monkeypatch, None, b"ok\n")
+
+    with pytest.raises(mv.ValidationError, match="did not quit within 0 seconds"):
+        mv.run(["a"], tmp_path / "Metal.log", 0)
+    assert len(stopped) == 1
+
+
+def test_a_stopped_run_with_messages_fails_and_says_why(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The messages are the verdict; the note explains why the replay did not finish."""
+    text = BANNER + "a: failed assertion `x'\n"
+
+    assert mv.verdict(None, text, tmp_path / "Metal.log") == mv.EXIT_FAILED
+    assert "stopped when its output passed 100 MB" in capsys.readouterr().out
+
+
+def test_a_stopped_run_without_messages_is_an_error(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Output that flooded the log without a message can't be judged either way."""
+    assert mv.verdict(None, BANNER + "x" * 10, tmp_path / "Metal.log") == mv.EXIT_ERROR
+    assert "so it was stopped" in capsys.readouterr().err
 
 
 def test_main_reports_no_validation_messages(

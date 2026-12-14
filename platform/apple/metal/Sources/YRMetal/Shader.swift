@@ -45,6 +45,9 @@ final class Shader {
 	let textureSlots: [String?]
 	/// Whether each slot also has a sampler, which takes its texture's filter.
 	let samplerSlots: [Bool]
+	/// Whether each function reads the pass constants at `passIndex`.
+	let vertexReadsPass: Bool
+	let fragmentReadsPass: Bool
 
 	private let descriptor: MTLRenderPipelineDescriptor
 	private var pipelines: [(any MTLRenderPipelineState)?]
@@ -102,6 +105,8 @@ final class Shader {
 		vertexBlockSize = vertexBlock.size
 		fragmentBlockSize = fragmentBlock.size
 		(textureSlots, samplerSlots) = Self.textureSlots(reflection.fragmentBindings)
+		vertexReadsPass = Self.readsPass(reflection.vertexBindings)
+		fragmentReadsPass = Self.readsPass(reflection.fragmentBindings)
 		pipelines = Array(repeating: nil, count: BlendMode.allCases.count)
 		pipelines[Int(BlendMode.none.rawValue)] = unblended
 	}
@@ -217,6 +222,10 @@ final class Shader {
 		case .float4x4: Int32(YRM_UNIFORM_FLOAT4X4)
 		default: nil
 		}
+	}
+
+	private static func readsPass(_ bindings: [any MTLBinding]) -> Bool {
+		bindings.contains { $0.type == .buffer && $0.index == passIndex && $0.isUsed }
 	}
 
 	private static func textureSlots(_ bindings: [any MTLBinding]) -> ([String?], [Bool]) {
