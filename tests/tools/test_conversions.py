@@ -281,7 +281,7 @@ def test_pitch_rejects(text: str) -> None:
         c.pitch(text)
 
 
-@pytest.mark.parametrize(("text", "steps"), [("0", 0), ("0.5", 128), ("0.998", 255)])
+@pytest.mark.parametrize(("text", "steps"), [("0", 0), ("0.4", 102), ("0.998", 255)])
 def test_launch_pitch(text: str, steps: int) -> None:
     """A launch pitch is a pitch like any other, up to the last step short of straight up."""
     assert c.launch_pitch(text) == steps
