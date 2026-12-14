@@ -32,10 +32,13 @@ paused, and it has no handler for a change of its own owner.
 creator if it has no master, and gives it to its master's owner (`MindControllable.cs:53`
 to `:61`); the change, like every change of owner, happens at the end of the tick. Freeing
 a unit sends it back to its creator, or to the fallback player when the creator has lost
-the game (`:94` to `:101`). A unit that changes owner in any other way loses its master
-(`:123`), and so does one that dies or is disposed of (`:113`, `:118`). Upstream's
-`^MindControllable` template makes a unit a target of type `MindControl` only while it
-isn't held, so no controller can take a unit that another controller holds.
+the game (`:94` to `:101`). The fallback player is the one named `Creeps` unless a unit's
+rules name another, and the lookup throws if the map has none (`:101`): upstream's skirmish
+maps define it, our test maps do where a side can lose, and every map our importer
+assembles must. A unit that changes owner in any other way loses its master (`:123`), and
+so does one that dies or is disposed of (`:113`, `:118`). Upstream's `^MindControllable`
+template makes a unit a target of type `MindControl` only while it isn't held, so no
+controller can take a unit that another controller holds.
 
 ## Behaviour
 
@@ -231,6 +234,7 @@ rectangle of cells and it acts at once (task 0740).
 | A taken building is freed | It goes back with its production and power | an owner change, as capture | `building-freed` |
 | A taken MCV deploys | The yard stays with the controller's side, free | the link stays on the old actor | `mcv-deploys` |
 | A taken transport is freed | Its passengers go back with it, including the ones its controller's side loaded | `Cargo.cs:473` | `transport-passengers` |
+| A held transport unloads a passenger, then is freed | The passenger stays with the controller's side for good | it changed hands with the transport, by no link of its own (`Cargo.cs:473`) | `transport-unloaded` |
 | A held unit rides a transport of its controller's side when its controller dies | It is its creator's again, and comes out so when unloaded | `MindControllable.cs:94` | `freed-aboard` |
 | A vehicle a terror drone rides is taken for the drone's side | The drone comes out | D-047 | `drone-host-taken` |
 | A vehicle a terror drone rides is taken for a third side | The drone stays in and goes on hitting | the vehicle is still an enemy's (D-047) | `drone-host-third-side` |
@@ -289,11 +293,35 @@ rectangle of cells and it acts at once (task 0740).
   blast weapon, range and percentage. What each takes from the rules is a pure function in
   `tools/import/mind_control.py`, tested with `pytest`.
 
-## Test map
+## Test maps
 
-One map, `mind-control`, plays the cases of the table above one after another, each in a
-lane of its own, as M3c's maps do; each case is shown to fail with what it checks broken.
-The skirmish's AI lists name the Mastermind, the tower and the dominator.
+Two maps play the cases of the table above one after another, each in a lane of its own, as
+M3c's maps do: `mind-control` the controllers' cases, and `psychic-dominator` the
+dominator's. The maps' rules fix every number a case checks: the controllers whose capacity
+or overload a case checks are the maps' own, built on the Mastermind's template, to which
+the import writes nothing, and every control weapon's reach and reload are the maps'. Every
+unit holds its fire whoever owns it, since a change of owner resets a unit's stance to its
+new owner's and would set a lane's units on each other. The Mastermind's and the tower's
+control weapons also nick what they hit by a point, so that a case can see that a full
+controller, or a tower without power, didn't fire. The dominator's mark over a unit it took
+is checked by screenshot.
+
+Each case was shown to fail when what it checks is broken, by a break of the rules, of our
+C# or upstream's, or of the engine, made for one run and undone after it; M4a's report
+lists them. Two checks have no break: that a yard deployed from a taken MCV, and a GI that
+a held transport unloaded, stay with the controller's side. Nothing links either to the
+controller for a break to undo.
+
+M4c's Yuri side makes the Mastermind, the tower and the dominator buildable and names them
+in the AI's lists.
+
+## Left for later
+
+- The overload's death sound (`MasterMindOverloadDeathSound`), the controllers' voices and
+  the sounds of a take and a release: M5, with the faithfulness pass.
+- The dominator's warnings, EVA notifications and sounds: M5, with the other
+  superweapons'.
+- The survivors a destroyed dominator leaves, once the Yuri side's infantry exists (M4c).
 
 ## Open questions
 
