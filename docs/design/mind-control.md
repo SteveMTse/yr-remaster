@@ -160,13 +160,13 @@ good, and plays `DominatorSecondAnim`
 takes no building, since the original never does; no unit in the air, which the original's
 range doesn't reach; and no unit immune to control
 ([ImmuneToPsionics](https://modenc.renegadeprojects.com/ImmuneToPsionics)). ModEnc doesn't
-give the order of the blast and the take; we take the blast first, so that a unit the blast
-kills isn't taken. Nor does it say whether allies are taken; we take only units of players
-the power's owner is not allied with. A unit that one of the owner's own controllers holds
-is the owner's only until the controller dies, and we take it for good too, as a player
-would expect of the power (open question 5). The effect takes an actor in range only if it
-has an enabled `MindControllable`, is no building, stands on the ground, and is on the side
-of a player the power's owner isn't allied with, or on the owner's while one of the owner's
+give the order of the blast and the take; we blast first, so that a unit the blast kills
+isn't taken. Nor does it say whether allies are taken; we take only units of players the
+power's owner is not allied with. A unit that one of the owner's own controllers holds is
+the owner's only until the controller dies, and we take it for good too, as a player would
+expect of the power (open question 5). The effect takes an actor in range only if it has an
+enabled `MindControllable`, is no building, stands on the ground, and is on the side of a
+player the power's owner isn't allied with, or on the owner's while one of the owner's
 controllers holds it; and it takes on the tick after the blast, when the units the blast
 killed are gone. A held unit is on its controller's side, not its owner's: a controller's
 take changes the unit's owner only at the frame's end, so on the tick of a take its owner
@@ -174,16 +174,16 @@ is still the old one, while its master is already the controller. Judged by its 
 unit of the owner's that an enemy controller takes on the tick the power takes would be
 passed over as the owner's own, then become the enemy's for good at the frame's end.
 
-Taking a unit for good is a plain change of owner, which a unit of the owner's that one of
-the owner's controllers holds doesn't need; a unit that a controller took on the same tick
+Taking a unit for good is a plain change of owner. A unit of the owner's that one of the
+owner's controllers holds needs none, and a unit that a controller took on the same tick
 gets it after the change that the controller's take queued, at the frame's end. The effect
 unlinks a held unit from its master at once, as a change of owner would only at the frame's
 end (`MindControllable.cs:123`). Its controller's slot frees at the frame's end, as
 `UnlinkMaster` queues it, but a controller that frees its units later in the tick already
 passes over the unit, whose master it no longer is: a controller taken this way frees its
 own units (D-058), but not one taken with it. Nothing can send the unit back: it has no
-master to free it, and a controller that takes it later records the owner the unit has then
-as its creator, since `LinkMaster` records the creator of a unit with no master
+master to free it, and a controller that takes it later records, as its creator, the owner
+the unit has then, since `LinkMaster` records the creator of a unit with no master
 (`MindControllable.cs:55`), so freeing it then returns it to the power's owner. The power
 grants each unit it takes a condition through the unit's `ExternalCondition`, for the
 original's mark over a unit held for good (`PermaControlledAnimationType`).
@@ -197,10 +197,10 @@ rectangle of cells and it acts at once (task 0740).
 
 - **A taken transport** takes its passengers with it and gives them back with it, since the
   engine's `Cargo` changes every passenger's owner with its transport's (`Cargo.cs:473` to
-  `:480`). Units that the controller's side loads into it meanwhile go with it too when it
-  is freed (open question 6). The dominator takes the passengers with their transport for
-  good, even those no controller could take, and marks none of them, since it marks only
-  the units it finds in the field (open question 8).
+  `:480`). Units that the controller's side loads into the transport meanwhile go with it
+  too when it is freed (open question 6). The dominator takes the passengers with their
+  transport for good, even those no controller could take, and marks none of them, since it
+  marks only the units it finds in the field (open question 8).
 - **A held unit inside a transport** of its controller's side stays held. If its controller
   dies meanwhile, the unit changes back to its creator inside the transport and comes out
   as its creator's when unloaded.
