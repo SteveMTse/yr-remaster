@@ -1,0 +1,8 @@
+# The dominator's blast kills a GI on the cell it is used on and harms nothing a cell or more from it.
+TestBlast:
+	ValidTargets: Ground, Water
+	Warhead@1Dam: SpreadDamage
+		Spread: 0c512
+		Damage: 1000
+		Falloff: 100, 0
+		ValidTargets: Ground, Water

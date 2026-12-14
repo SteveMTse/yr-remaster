@@ -1,0 +1,243 @@
+--[[
+   Regression test for the psychic dominator: its blast, the units it takes for good, and those it doesn't.
+
+   It plays itself. Run
+     tools/testmaps/run_test_map.py psychic-dominator
+   which starts the game on this map and prints the "TEST psychic-dominator" lines of the lua log.
+   Tester owns the dominator and its power plant, which the map places, and uses the dominator as a player does
+   (OrderSupportPower), through its charge, once a case. Each case places its own units around a cell of its own, the
+   one it uses the dominator on, but for the power plant of dominator-takes, which the map places, as a building a
+   script creates plays its build-up first.
+
+   The map loads the mind-control map's rules and weapons, for their controllers, their units that hold their fire
+   whoever owns them, and their control weapons' reach and reload. Its own rules charge the dominator in ten seconds,
+   and have it take the units within three cells of its cell, with a blast of the map's own that kills a GI on that
+   cell and harms nothing a cell or more from it.
+
+   The cases, in the order they run:
+     dominator-takes        the blast kills the GI on the cell while it is Enemy's, and the take then gives Tester the
+                            tank and the GI left in range, but not Tanya, the power plant, the Nighthawk above or the GI
+                            out of range;
+     dominator-skips-frozen it doesn't take a tank a beam holds, whose hold goes on, but takes the GI beside it;
+     dominator-takes-held   it takes a GI Enemy's controller holds, whose slot frees, and the GI stays Tester's when
+                            the controller dies;
+     dominator-then-freed   a GI it took that Rival's controller takes goes back to Tester when that controller dies;
+     dominator-takes-pair   it takes a controller and the GI it holds, and the GI, free, stays Tester's when the
+                            controller dies.
+   Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
+   looks at each case's cell as it starts, so a run can also be watched.
+]]
+
+-- The power plant the map places: see above.
+-- luacheck: read globals TakesPlant
+
+Rival = Player.GetPlayer("Rival")
+
+DominatorOrder = "PsychicDominatorPowerInfoOrder"
+
+-- The dominator's first effect plays well within this before it takes; a unit not taken by then never will be.
+DominateTimeout = DateTime.Seconds(20)
+
+-- Each case's cell, twenty columns from the next, far beyond the dominator's reach and any weapon's. A cell is on
+-- this isometric map only where its x is well above its y.
+DominatorTakesCell = CPos.New(30, 8)
+DominatorSkipsFrozenCell = CPos.New(50, 8)
+DominatorTakesHeldCell = CPos.New(70, 8)
+DominatorThenFreedCell = CPos.New(90, 8)
+DominatorTakesPairCell = CPos.New(110, 8)
+
+-- Uses the dominator on the cell once it has charged, and calls onTaken once the actor is Tester's.
+DominateThen = function(case, cell, actor, onTaken)
+	TestMap.WhenPowerReady(Tester, DominatorOrder, case, function()
+		Tester.OrderSupportPower(DominatorOrder, cell)
+		TestMap.Poll(DateTime.Seconds(1), DominateTimeout, function() return not actor.IsDead and actor.Owner == Tester end,
+			onTaken, function()
+				TestMap.Report(case, false, "the dominator never took the " .. actor.Type .. ": " .. Whereabouts(actor))
+			end)
+	end)
+end
+
+-- The first of the actors that is dead or isn't the player's, or nil if none is.
+FirstNotOwnedBy = function(actors, player)
+	for _, actor in ipairs(actors) do
+		if actor.IsDead or actor.Owner ~= player then
+			return actor
+		end
+	end
+end
+
+-- The dominator blasts its cell before it takes, so the GI on the cell dies Enemy's, and then it takes for good every
+-- enemy unit left in range that stands on the ground and can be controlled: the tank and the other GI become
+-- Tester's, while Tanya, to whom upstream's rules give no MindControllable, the power plant and the Nighthawk above,
+-- which a controller could take, and the GI out of range stay Enemy's.
+RunDominatorTakes = function(onDone)
+	local case = "dominator-takes"
+	local cell = DominatorTakesCell
+	TestMap.Look(cell)
+
+	local blasted = CreateHoldingFire("e1", Enemy, cell)
+	local tank = CreateHoldingFire("htnk", Enemy, cell + CVec.New(2, 0))
+	local gi = CreateHoldingFire("e1", Enemy, cell + CVec.New(0, 2))
+	local tanya = CreateHoldingFire("tany", Enemy, cell + CVec.New(-2, 0))
+	local outOfRange = CreateHoldingFire("e1", Enemy, cell + CVec.New(5, 0))
+	local above = Map.CenterOfCell(cell + CVec.New(1, -1)) + WVec.New(0, 0, Actor.CruiseAltitude("shad"))
+	local nighthawk = Actor.Create("shad", true, { Owner = Enemy, CenterPosition = above, Facing = Angle.East })
+
+	local blastedOwner
+	Trigger.OnKilled(blasted, function(self) blastedOwner = self.Owner end)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		DominateThen(case, cell, tank, function()
+			if not blasted.IsDead then
+				TestMap.Report(case, false, "the blast left the GI on the dominator's cell alive")
+				return
+			end
+
+			if blastedOwner ~= Enemy then
+				TestMap.Report(case, false, "the GI on the dominator's cell died " .. blastedOwner.InternalName .. "'s")
+				return
+			end
+
+			if gi.IsDead or gi.Owner ~= Tester then
+				TestMap.Report(case, false, "the dominator left the GI in range: " .. Whereabouts(gi))
+				return
+			end
+
+			local spared = FirstNotOwnedBy({ tanya, TakesPlant, nighthawk, outOfRange }, Enemy)
+			if spared then
+				TestMap.Report(case, false, "the dominator touched the " .. spared.Type .. ": " .. Whereabouts(spared))
+				return
+			end
+
+			TestMap.Report(case, true, "the blast killed the GI on the cell, and the take gave Tester the tank and the "
+				.. "GI in range but nothing else")
+			onDone()
+		end)
+	end)
+end
+
+-- The dominator passes over a tank a beam holds, whose hold goes on, and takes the free GI beside it.
+RunDominatorSkipsFrozen = function(onDone)
+	local case = "dominator-skips-frozen"
+	local cell = DominatorSkipsFrozenCell
+	TestMap.Look(cell)
+
+	local legionnaire = CreateLegionnaire(cell + CVec.New(-2, 0))
+	local tank = CreateHoldingFire("htnk", Enemy, cell + CVec.New(2, 0))
+	local gi = CreateHoldingFire("e1", Enemy, cell + CVec.New(0, 2))
+
+	Trigger.AfterDelay(SettleDelay, function()
+		legionnaire.Attack(tank, true, true)
+
+		Trigger.AfterDelay(OrderDelay, function()
+			DominateThen(case, cell, gi, function()
+				if tank.IsDead or tank.Owner ~= Enemy then
+					TestMap.Report(case, false, "the dominator took the held tank: " .. Whereabouts(tank))
+					return
+				end
+
+				tank.Move(cell + CVec.New(2, 2))
+				WhenMoved(tank, HoldWindow, function(ticks)
+					TestMap.Report(case, false, "the tank moved " .. ticks .. " ticks after its order: the hold had ended")
+				end, function()
+					TestMap.Report(case, true, "the dominator took the GI but not the tank the beam held, which it still "
+						.. "holds")
+					onDone()
+				end)
+			end)
+		end)
+	end)
+end
+
+-- The dominator takes a GI a controller holds, which frees its place: the controller takes another, and the GI
+-- stays Tester's when the controller dies.
+RunDominatorTakesHeld = function(onDone)
+	local case = "dominator-takes-held"
+	local cell = DominatorTakesHeldCell
+	TestMap.Look(cell)
+
+	local controller = CreateHoldingFire("mind.pair", Enemy, cell + CVec.New(6, 0), Angle.West)
+	local first = CreateHoldingFire("e1", Rival, cell + CVec.New(2, 0))
+	local second = CreateHoldingFire("e1", Rival, cell + CVec.New(8, 2))
+	local third = CreateHoldingFire("e1", Rival, cell + CVec.New(8, -2))
+
+	Trigger.AfterDelay(SettleDelay, function()
+		TakeThen(case, controller, first, function()
+			TakeThen(case, controller, second, function()
+				DominateThen(case, cell, first, function()
+					TakeThen(case, controller, third, function()
+						controller.Kill()
+						WhileOwnedBy(case, first, Tester, function()
+							TestMap.Report(case, true, "the dominator took a held GI, its controller took another in its "
+								.. "place, and the GI stayed Tester's when that controller died")
+							onDone()
+						end, "the GI the dominator took left Tester when the controller that had held it died")
+					end)
+				end)
+			end)
+		end)
+	end)
+end
+
+-- A unit the dominator took is Tester's like any other: taken by Rival's controller, it goes back to Tester when
+-- that controller dies (D-059).
+RunDominatorThenFreed = function(onDone)
+	local case = "dominator-then-freed"
+	local cell = DominatorThenFreedCell
+	TestMap.Look(cell)
+
+	local gi = CreateHoldingFire("e1", Enemy, cell + CVec.New(2, 0))
+	local controller = CreateHoldingFire("mind.swaps", Rival, cell + CVec.New(6, 0), Angle.West)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		DominateThen(case, cell, gi, function()
+			TakeThen(case, controller, gi, function()
+				controller.Kill()
+				WhenOwnedBy(case, gi, Tester, function()
+					TestMap.Report(case, true, "freed when Rival's controller died, the GI the dominator had taken went "
+						.. "back to Tester")
+					onDone()
+				end, "the GI didn't go back to Tester when Rival's controller died")
+			end)
+		end)
+	end)
+end
+
+-- The dominator takes a controller and the GI it holds: both are Tester's, and the GI, free, stays Tester's when
+-- the controller dies (D-058, D-059).
+RunDominatorTakesPair = function(onDone)
+	local case = "dominator-takes-pair"
+	local cell = DominatorTakesPairCell
+	TestMap.Look(cell)
+
+	local controller = CreateHoldingFire("mind.swaps", Enemy, cell + CVec.New(2, 0))
+	local gi = CreateHoldingFire("e1", Rival, cell + CVec.New(0, 2))
+
+	Trigger.AfterDelay(SettleDelay, function()
+		TakeThen(case, controller, gi, function()
+			DominateThen(case, cell, controller, function()
+				if gi.IsDead or gi.Owner ~= Tester then
+					TestMap.Report(case, false, "the dominator left the held GI: " .. Whereabouts(gi))
+					return
+				end
+
+				controller.Kill()
+				WhileOwnedBy(case, gi, Tester, function()
+					TestMap.Report(case, true, "the dominator took the controller and the GI it held, which stayed "
+						.. "Tester's when the controller died")
+					onDone()
+				end, "the GI left Tester when the controller that had held it died")
+			end)
+		end)
+	end)
+end
+
+WorldLoaded = function()
+	TestMap.Start("psychic-dominator", {
+		"dominator-takes", "dominator-skips-frozen", "dominator-takes-held", "dominator-then-freed", "dominator-takes-pair"
+	})
+
+	TestMap.RunInTurn({
+		RunDominatorTakes, RunDominatorSkipsFrozen, RunDominatorTakesHeld, RunDominatorThenFreed, RunDominatorTakesPair
+	})
+end

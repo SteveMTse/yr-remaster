@@ -55,3 +55,4 @@ for _, name in ipairs(chrono) do
 	control[#control + 1] = name
 end
 files["mods/yr/maps/test/mind-control"] = { read_globals = control }
+files["mods/yr/maps/test/psychic-dominator"] = { read_globals = control }
