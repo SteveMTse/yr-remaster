@@ -218,15 +218,17 @@ parser, and our tools stay dependency-free.
   one. Upstream spells 14 actors' armor in lower case, which its versus tables
   never match; the import writes the capitalized names.
 
-- **Support powers** (`[[support_power]]`): a power's `RechargeTime` lives in a section
-  of its own, which the building that holds the power names with `SuperWeapon`. For
-  each building of the row's list, the time goes to `ChargeInterval` on every trait of
-  the building's actor whose type, before any `@`, the row lists: the tech airport's two
+- **Support powers** (`[[support_power]]`): a power's `RechargeTime` lives in a section of
+  its own, which the building that holds the power names with `SuperWeapon`. For each
+  building of the row's list, the time goes to `ChargeInterval` on every trait of the
+  building's actor whose type, before any `@`, the row lists: the tech airport's two
   `ParatroopersPower` traits, one per side, take its one time. A building with a second
   power (`SuperWeapon2`) can't tell its two times apart and keeps them hand-written, as
   does one whose power names a missing section; each is reported once. A bad time is
-  reported once per power section, however many buildings share it, and the summary
-  counts the buildings that got a time.
+  reported once per power section, however many buildings share it, and the summary counts
+  the buildings whose powers got a value. A second row gives each power the name of its
+  section's `UIName`, a label of the string table, as an actor's name is given; a label the
+  table has no message for keeps the hand-written name and is reported once.
 - **The factory plant's discount** (`[[cost_bonus]]`): a building with `FactoryPlant=yes`
   discounts one list's types by a fraction (`UnitsCostBonus`). The hand-written rules
   give those actors a `ProductionCostMultiplier@industrialplant` that needs the plant's
@@ -302,8 +304,8 @@ parser, and our tools stay dependency-free.
   `DominatorFireAtPercentage` go to the `CaptureRange` and `FirePercentage` of every
   actor's `PsychicDominatorPower`. Its blast has no section of its own, so our
   `DominatorBlast` takes its damage from `DominatorDamage` and its `Versus` from the
-  warhead `DominatorWarhead` names, as a missile's weapons do. Its charge time comes from
-  its power's section, as any support power's does.
+  warhead `DominatorWarhead` names, as a missile's weapons do. Its charge time and its name
+  come from its power's section, as any support power's do.
 
 Prerequisites, tech levels and owners are relations between names, not numbers.
 They need the faction and prerequisite naming that M4 designs, so they come

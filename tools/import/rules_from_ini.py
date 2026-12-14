@@ -127,10 +127,10 @@ class WarheadFieldRow:
 
 @dataclass(frozen=True)
 class PowerRow:
-    """One support power's charge time mapping row.
+    """One support power field's mapping row.
 
     The building that holds the power names its section with `SuperWeapon`; `traits` are the trait types
-    of the buildings whose one charge time that section sets, matched before any `@`.
+    of the buildings whose one value of `ini` that section sets, matched before any `@`.
     """
 
     ini: str
@@ -798,6 +798,19 @@ def _read(section: IniSection, key: str, conversion: str, summary: ImportSummary
     return _converted(value.text, CONVERSIONS[conversion], section.name, key, summary)
 
 
+def _read_known(
+    section: IniSection, key: str, conversion: str, summary: ImportSummary, string_keys: frozenset[str]
+) -> str | None:
+    """`_read`, except that a string label the imported string table has no message for is kept and
+    reported: the engine would show the bare key in its place.
+    """
+    text = _read(section, key, conversion, summary)
+    if text is not None and CONVERSIONS[conversion] is csf_key and text not in string_keys:
+        summary.kept.append(f"[{section.name}] {key}: the string table has no message {text}")
+        return None
+    return text
+
+
 def _listed_types(rules: IniFile, lists: Iterable[str]) -> Iterator[tuple[str, str]]:
     """Each type of `lists` with the first list that names it; a type several lists name comes once."""
     seen: set[str] = set()
@@ -819,18 +832,10 @@ def _import_row(
     summary: ImportSummary,
     string_keys: frozenset[str],
 ) -> None:
-    """Read one mapped INI key of `section` and store its converted value at `path` in `tree`.
-
-    A string label the imported string table has no message for keeps the hand-written value: the engine
-    would show the bare key in its place.
-    """
-    text = _read(section, row.ini, row.conversion, summary)
-    if text is None:
-        return
-    if CONVERSIONS[row.conversion] is csf_key and text not in string_keys:
-        summary.kept.append(f"[{section.name}] {row.ini}: the string table has no message {text}")
-        return
-    _store(tree, (*path, row.field), text, _current(node, row.field), summary)
+    """Read one mapped INI key of `section` and store its converted value at `path` in `tree`."""
+    text = _read_known(section, row.ini, row.conversion, summary, string_keys)
+    if text is not None:
+        _store(tree, (*path, row.field), text, _current(node, row.field), summary)
 
 
 def _import_actors(
@@ -1301,21 +1306,23 @@ def _import_powers(
     actors: dict[str, Node],
     tree: Tree,
     summary: ImportSummary,
+    *,
+    string_keys: frozenset[str],
 ) -> None:
-    """Import the charge time of every mapped power into the traits of its building."""
+    """Import each mapped field of every building's power into the building's traits of the row's types."""
     powers = _building_powers(rules, [row.list for row in mapping.power_rows], actors, summary)
-    timed: set[str] = set()
+    imported: set[str] = set()
     for row in mapping.power_rows:
-        # Buildings may share a power; its time is converted, and a bad one reported, once per row.
-        times: dict[str, str | None] = {}
+        # Buildings may share a power; its value is read, and a bad one reported, once per row.
+        values: dict[str, str | None] = {}
         for type_name in rules.type_list(row.list):
             found = powers.get(type_name.casefold())
             if found is None:
                 continue
             actor_key, power = found
-            if power.name not in times:
-                times[power.name] = _read(power, row.ini, row.conversion, summary)
-            text = times[power.name]
+            if power.name not in values:
+                values[power.name] = _read_known(power, row.ini, row.conversion, summary, string_keys)
+            text = values[power.name]
             if text is None:
                 continue
             node = actors[actor_key]
@@ -1327,8 +1334,8 @@ def _import_powers(
                     _current(node, trait_key, row.field),
                     summary,
                 )
-                timed.add(actor_key)
-    summary.powers += len(timed)
+                imported.add(actor_key)
+    summary.powers += len(imported)
 
 
 def _factory_plants(rules: IniFile, lists: tuple[str, ...]) -> list[tuple[str, IniSection]]:
@@ -1946,7 +1953,7 @@ def import_rules(
     _import_general(rules, mapping, actors, actor_tree, summary)
     _import_general_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
     _import_spawners(rules, mapping, actors, actor_tree, summary)
-    _import_powers(rules, mapping, actors, actor_tree, summary)
+    _import_powers(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     _import_bonus(rules, mapping, actors, actor_tree, summary)
     _import_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
     _import_missiles(
@@ -2067,7 +2074,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{summary.values} values, {summary.changed} differ from the hand-written rules"
     )
     print(
-        f"{summary.powers} buildings' power times, {summary.discounted} actors' discounts "
+        f"{summary.powers} buildings' powers, {summary.discounted} actors' discounts "
         f"and {summary.footprints} buildings' sizes"
     )
     print(f"{summary.spawners} spawners' loads and {summary.missiles} missiles' flights")

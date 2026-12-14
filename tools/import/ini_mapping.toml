@@ -343,6 +343,24 @@ traits = [
     "PsychicDominatorPower",
 ]
 
+# The name a support power shows: its section's UIName names a label of the string table, as an
+# actor's does (see [[actor]]), and a label the table has no message for keeps the hand-written
+# name. The traits are the charge time's.
+[[support_power]]
+ini = "UIName"
+field = "Name"
+conversion = "csf_key"
+list = "BuildingTypes"
+traits = [
+    "NukePower",
+    "ParatroopersPower",
+    "ChronoshiftPower",
+    "GrantExternalConditionPower",
+    "WeatherControlSupportPower",
+    "AirstrikePower",
+    "PsychicDominatorPower",
+]
+
 # A factory plant discounts the types of one list by UnitsCostBonus. Every plant must name the same
 # bonus, because one prerequisite can't tell two plants apart; a plant that names none or a whole one
 # discounts nothing and writes no multiplier at all.
