@@ -651,7 +651,7 @@ floating-point facing that breaks the lockstep simulation and was written for a 
 engine.
 Consequences: warheads and anti-air units' scans find a missile because it is in the
 actor map, and the radar shows it through `AppearsOnRadar` at its position, as the
-original shows its missiles; the flight is deterministic; M4's Boomer reuses both traits.
+original shows its missiles; the flight is deterministic; M4 decides how the Boomer's missile launches.
 
 ## D-044 — A launcher launches its missiles from upstream ra2's spawner on its armament's attack (2026-12-13, M3)
 Context: a launcher carries missiles that it must put into the world one per shot of its

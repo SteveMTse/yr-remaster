@@ -121,16 +121,16 @@ the children to whoever captures or kills the launcher. It adds:
   the water. Rejected: the engine's `GrantConditionOnAttack`, whose fixed time would be a
   second figure for the rest and tilt times the missile already has.
 
-The spawner armament's weapon carries the missile's warheads and has no projectile, so
-the armament fires nothing itself: the engine's `Armament` skips a weapon without one,
-its report included, but still notifies `Attacking`, so the spawner sounds the report as
-each missile leaves. Its range and reload time are the launch cycle's. The
-original gives the rockets their own elite damage and warhead, so a launcher switches to
-an elite armament on its rank, as other units do, and each missile fires the weapon that
-launched it, with the launcher's firepower modifiers at that moment. `Attacking` runs
-once per shot, after the armament's fire delay, so a burst launches one missile per shot.
-Rejected: upstream's carrier's zero-damage `InstantHit` with the warheads on the missile,
-which would leave the missile to find out its launcher's rank.
+The spawner armament's weapon carries the missile's warheads and has no projectile, so the
+armament fires nothing itself: the engine's `Armament` skips a weapon without one, its
+report included, but still notifies `Attacking`, so the spawner sounds the report at each
+launch, before the missile rests and tilts. Its range and reload time are the launch
+cycle's. The original gives the rockets their own elite damage and warhead, so a launcher
+switches to an elite armament on its rank, as other units do, and each missile fires the
+weapon that launched it, with the launcher's firepower modifiers at that moment.
+`Attacking` runs once per shot, after the armament's fire delay, so a burst launches one
+missile per shot. Rejected: upstream's carrier's zero-damage `InstantHit` with the
+warheads on the missile, which would leave the missile to find out its launcher's rank.
 
 The missile takes upstream's `BaseSpawnerChild` as it is. A missile aboard is removed with
 its launcher: the launcher's `ChildDisposalOnKill` is `DoNothing`, and upstream's parent
@@ -146,13 +146,14 @@ owner. Its flight keeps the launcher, only to fire its warheads as it.
 
 ### The designator calls the team
 
-Boris gets two armaments: his rifle, and a designator whose weapon is a `LaserZap` in his
-player's colour that does no damage and may target only buildings. `AirstrikeOnAttack`, a
-trait of ours, listens to the designator's `Attacking`: when its recharge is over, it
-sends the team and starts the recharge again, that of every one of the unit's air strikes.
-A unit has one per rank, and a promotion during the recharge must not bring a team early.
-Team size, plane type and recharge come from the original's rules through the importer,
-with elite values where the original has them.
+Boris gets three armaments: his rifle, its elite form for his top rank, and a designator
+whose weapon is a `LaserZap` in his player's colour that does no damage and may target
+only buildings. `AirstrikeOnAttack`, a trait of ours, listens to the designator's
+`Attacking`: when its recharge is over, it sends the team and starts the recharge again,
+that of every one of the unit's air strikes. A unit has one per rank, and a promotion
+during the recharge must not bring a team early. Team size, plane type and recharge come
+from the original's rules through the importer, with elite values where the original has
+them.
 
 The team enters at the map's edge and flies at the target, as the engine's
 `AirstrikePower.SendAirstrike` does. That method needs a support power's info, so its
@@ -234,7 +235,7 @@ The frames convert to ticks with the existing conversions. No number is written 
 - `static class BallisticArc { WPos Position(...); WAngle Pitch(...); }`
 - `class BallisticMissileInfo : TraitInfo, IPositionableInfo, IFacingInfo` with the
   flight's fields; `class BallisticMissile : IPositionable, IFacing, ISync,
-  INotifyAddedToWorld, INotifyRemovedFromWorld`.
+  INotifyCreated, INotifyAddedToWorld, INotifyRemovedFromWorld`.
 - `class BallisticFlight : Activity` (constructor: the missile, the target position, the
   launcher, the weapon and the damage modifiers).
 - `class MissileSpawnerParentInfo : BaseSpawnerParentInfo` (launch offsets, loaded
