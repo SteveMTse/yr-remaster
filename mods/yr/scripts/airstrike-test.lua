@@ -10,7 +10,7 @@
    beam reach a building eight cells away.
 
    A case places its own Boris, Tester's, and the building he is to mark (CreateBoris, CreateBuilding), records the
-   strikes on it (RecordStrikes, Struck, ReportSpared), waits for his team to enter the map (WhenTeamArrives) and, at
+   strikes on it (RecordStrikes, Struck, ReportSpared), waits for his team to set out (WhenTeamArrives) and, at
    its end, for every plane to have left it (WhenSkyClear), so that the next case's Planes() are its own team's
    (AfterSkyClears).
 ]]
@@ -25,8 +25,8 @@ TeamSize = 3
 -- Actors a script creates join the world only at the end of the tick, so a case gives its first order a second later.
 SettleDelay = DateTime.Seconds(1)
 
--- Boris calls his team as soon as his first beam reaches the building, and it enters the map in the same tick; this
--- leaves him time to turn and aim first.
+-- Boris calls his team as soon as his first beam reaches the building, and it sets out from beyond the map's edge
+-- in the same tick; this leaves him time to turn and aim first.
 ArrivalTimeout = DateTime.Seconds(60)
 
 -- A team flies back to where it entered and on past the map's edge before it leaves the world, which takes longer
@@ -95,13 +95,14 @@ ForeignPlane = function(planes)
 	return nil
 end
 
--- Calls onArrived with the planes once at least size of them have entered the map. It polls every tick, so a case
--- acts on the team as soon as it enters; each poll is one tick, which is what ArrivalTimeout counts.
-WhenTeamArrives = function(case, size, onArrived)
-	TestMap.Poll(1, ArrivalTimeout, function() return #Planes() >= size end, function()
+-- Calls onArrived with the planes once teamSize of them or more are in the world: a team joins it beyond the map's
+-- edge, and is on the map only later. It polls every tick, so a case acts on the team as soon as it sets out; each
+-- poll is one tick, which is what ArrivalTimeout counts.
+WhenTeamArrives = function(case, teamSize, onArrived)
+	TestMap.Poll(1, ArrivalTimeout, function() return #Planes() >= teamSize end, function()
 		onArrived(Planes())
 	end, function()
-		TestMap.Report(case, false, "no team of " .. size .. " arrived")
+		TestMap.Report(case, false, "no team of " .. teamSize .. " arrived")
 	end)
 end
 

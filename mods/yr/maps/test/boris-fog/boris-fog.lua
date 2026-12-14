@@ -18,7 +18,7 @@
    which starts the game on this map and prints the "TEST boris-fog" lines of the lua log. The helpers it shares with
    boris are in yr|scripts/airstrike-test.lua. Each case places its own Boris and spotter, both Tester's, and its own
    power plant for him to mark, Enemy's until the case hands it to Tester:
-     struck-under-fog          Boris marks the power plant under fog, and soon after his team enters the map a second
+     struck-under-fog          Boris marks the power plant under fog, and soon after his team sets out a second
                                spotter shows it to Tester: the planes strike it;
      captured-under-fog        the same, except that the power plant is handed to Tester instead of shown to him: the
                                planes spare it and leave, where planes that ignored the rule would fire on their own
@@ -39,7 +39,7 @@ CapturedCells = { Boris = CPos.New(106, -14), Spotter = CPos.New(113, -14), Buil
 -- from the next; a second is far more than that.
 FogDelay = DateTime.Seconds(1)
 
--- How long after the team enters the map each case lets Tester see the building again: by a second spotter in
+-- How long after the team sets out each case lets Tester see the building again: by a second spotter in
 -- struck-under-fog, by handing it to him in captured-under-fog. The team is still far out by then. In
 -- captured-under-fog nothing of Tester's may see the building any sooner: seen before it changed hands, it would be
 -- the planes' target as itself, a target the change of hands voids as it does in the open. Boris has carried out or
@@ -57,11 +57,11 @@ end
 
 -- One case's strike on a building Boris marks under fog. The spotter shows Tester the building; once SettleDelay has
 -- passed, the strikes on it are recorded and the spotter is removed. FogDelay later, with the building under fog, Boris
--- is ordered to attack it with force, and marks it as last seen. Once his team has entered the map he is stopped, so he
+-- is ordered to attack it with force, and marks it as last seen. Once his team has set out he is stopped, so he
 -- marks nothing more, and is ordered to attack it again, without force and without moving: an order he can carry out
--- only on a building in view. ShowDelay later he must have dropped it, which shows that Tester still sees no more of
--- the building than his last sight of it, and no plane may have fired yet; show then gets the building and the
--- strikes recorded on it.
+-- only on a building in view. Unless he has dropped it ShowDelay later, the case fails: dropped, it shows that Tester
+-- still sees no more of the building than his last sight of it. No plane may have fired by then either; show then
+-- gets the building and the strikes recorded on it.
 MarkUnderFog = function(case, cells, show)
 	local boris = CreateBoris(cells.Boris)
 	local building = CreateBuilding(cells.Building)
@@ -92,9 +92,10 @@ MarkUnderFog = function(case, cells, show)
 	end)
 end
 
--- The control for the case below, played alike until a second spotter shows Tester the building, where that case hands
--- it to him. Either way the planes' target becomes the building itself, and here they must strike it: so the sparing
--- in captured-under-fog is the strike's rule at work, and not planes that give up a building once it comes into view.
+-- The control for the case below, played alike except that where that case hands Tester the building, a second spotter
+-- shows it to him. Either way the planes' target becomes the building itself, and here they must strike it: so the
+-- sparing in captured-under-fog is the strike's rule at work, and not planes that give up a building once it comes into
+-- view.
 RunStruckUnderFog = function(onDone)
 	MarkUnderFog("struck-under-fog", StruckCells, function(_, strikes)
 		CreateSpotter(StruckCells.Spotter)
