@@ -47,6 +47,17 @@ namespace OpenRA.Mods.YR.Tests
 			return weapon;
 		}
 
+		// The engine keeps Crushable's and PortableChrono's info types to itself, so a test names them.
+		static TraitInfo Crushable(params (string Key, string Value)[] fields)
+		{
+			return TraitYaml.Load("OpenRA.Mods.Common.Traits.CrushableInfo", typeof(MobileInfo), fields);
+		}
+
+		static TraitInfo PortableChrono(params (string Key, string Value)[] fields)
+		{
+			return TraitYaml.Load("OpenRA.Mods.Cnc.Traits.PortableChronoInfo", typeof(ChronoshiftableInfo), fields);
+		}
+
 		// The trait that lets a temporal beam freeze the actor, with "frozen" as its condition.
 		static ErasableInfo Erasable()
 		{
@@ -91,6 +102,9 @@ namespace OpenRA.Mods.YR.Tests
 				TraitYaml.Load<CargoInfo>(disabled),
 				TraitYaml.Load<PeriodicExplosionInfo>(("Weapon", "blast"), ("RequiresCondition", "deployed && !frozen")),
 				TraitYaml.Load<SellableInfo>(disabled),
+				TraitYaml.Load<ChronoshiftableWithSpriteEffectInfo>(disabled),
+				Crushable(disabled),
+				PortableChrono(paused),
 				TraitYaml.Load<TargetableInfo>(("TargetTypes", "Ground"), disabled),
 			};
 
@@ -106,9 +120,10 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("Transforms")]
 		[TestCase("GrantConditionOnDeploy")]
 		[TestCase("GrantTimedConditionOnDeploy")]
+		[TestCase("PortableChrono")]
 		public void ATraitThatGoesOnIsReported(string name)
 		{
-			TraitInfo trait = name switch
+			var trait = name switch
 			{
 				"AttackFrontal" => TraitYaml.Load<AttackFrontalInfo>(),
 				"Turreted" => TraitYaml.Load<TurretedInfo>(),
@@ -118,6 +133,7 @@ namespace OpenRA.Mods.YR.Tests
 				"Transforms" => TraitYaml.Load<TransformsInfo>(("IntoActor", "building")),
 				"GrantConditionOnDeploy" => TraitYaml.Load<GrantConditionOnDeployInfo>(("DeployedCondition", "deployed")),
 				"GrantTimedConditionOnDeploy" => TraitYaml.Load<GrantTimedConditionOnDeployInfo>(("DeployedCondition", "deployed")),
+				"PortableChrono" => PortableChrono(),
 				_ => throw new ArgumentException($"No test builds a {name}.", nameof(name)),
 			};
 
@@ -146,13 +162,19 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("Cargo")]
 		[TestCase("PeriodicExplosion")]
 		[TestCase("Sellable")]
+		[TestCase("Crushable")]
+		[TestCase("Chronoshiftable")]
+		[TestCase("ChronoshiftableWithSpriteEffect")]
 		public void ATraitThatStaysEnabledIsReported(string name)
 		{
-			TraitInfo trait = name switch
+			var trait = name switch
 			{
 				"Cargo" => TraitYaml.Load<CargoInfo>(),
 				"PeriodicExplosion" => TraitYaml.Load<PeriodicExplosionInfo>(("Weapon", "blast")),
 				"Sellable" => TraitYaml.Load<SellableInfo>(),
+				"Crushable" => Crushable(),
+				"Chronoshiftable" => TraitYaml.Load<ChronoshiftableInfo>(),
+				"ChronoshiftableWithSpriteEffect" => TraitYaml.Load<ChronoshiftableWithSpriteEffectInfo>(),
 				_ => throw new ArgumentException($"No test builds a {name}.", nameof(name)),
 			};
 
@@ -162,6 +184,20 @@ namespace OpenRA.Mods.YR.Tests
 				Assert.That(errors, Has.Count.EqualTo(1));
 				Assert.That(errors[0], Does.Contain(name));
 				Assert.That(errors[0], Does.Contain("RequiresCondition is empty"));
+			});
+		}
+
+		// A unit's own rules can replace the condition a template gives a trait, as the Guardian GI's do his crush's.
+		[Test]
+		public void ARequiresConditionOfSomethingElseIsReported()
+		{
+			var crushable = Crushable(("RequiresCondition", "undeployed"));
+			var errors = Check(NoWeapons, Erasable(), crushable);
+			Assert.Multiple(() =>
+			{
+				Assert.That(errors, Has.Count.EqualTo(1));
+				Assert.That(errors[0], Does.Contain("Crushable"));
+				Assert.That(errors[0], Does.Contain("'undeployed'"));
 			});
 		}
 

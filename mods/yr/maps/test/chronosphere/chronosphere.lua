@@ -5,16 +5,19 @@
    It plays itself. Run
      tools/testmaps/run_test_map.py chronosphere
    which starts the game on this map and prints the "TEST chronosphere" lines of the lua log.
-   Tester, Allied, with two power plants, a chronosphere, and a tank with a GI beside it:
+   Tester, Allied, with two power plants, a chronosphere, and a tank with a GI beside it, and another tank and GI
+   beside them that a temporal beam holds:
      charges  the power is not ready at first, and it charges;
      shifts   used to move the tank's cells to others far off, it spends its charge and moves the tank there;
      kills    the GI it would have moved with the tank dies instead;
+     held     the held tank and GI, in the cells it moved, are where they stood, and alive;
      stays    the tank is still there after the time a shifted unit could come back.
    Each case starts when the one before it has passed, so a failed case ends the run. The camera looks at the
    destination once the power is used, so a run can also be watched.
 
    The map's rules cut the power's charge to ten seconds, and the time a shifted unit could come back to ten. The power
-   is used as a player uses it (OrderSupportPower), through its charge.
+   is used as a player uses it (OrderSupportPower), through its charge. The script holds the second tank and GI by
+   granting them a temporal beam's frozen condition, as the beam's hold does.
 ]]
 
 Tester = Player.GetPlayer("Tester")
@@ -40,6 +43,13 @@ StayDelay = DateTime.Seconds(StaySeconds)
 -- The tank and the GI that the power moves, placed by WorldLoaded.
 Tank = nil
 Infantry = nil
+
+-- The tank and the GI that a beam holds, placed by WorldLoaded in the three by three cells around the source cell,
+-- where the power would move the tank and kill the GI were they not held.
+HeldTankCell = CPos.New(59, 20)
+HeldInfantryCell = CPos.New(60, 21)
+HeldTank = nil
+HeldInfantry = nil
 
 local function RunCharges(onDone)
 	if Tester.IsSupportPowerReady(PowerOrderName) then
@@ -87,6 +97,28 @@ local function RunKills(onDone)
 	onDone()
 end
 
+-- Where a held actor is, for the held case's detail.
+local function Whereabouts(actor)
+	if actor.IsDead then
+		return "dead"
+	end
+
+	local cell = actor.Location
+	return "on " .. cell.X .. "," .. cell.Y
+end
+
+-- The power has moved the cells the held tank and GI stand in, as shifts and kills show, and left both where they
+-- stood, alive.
+local function RunHeld(onDone)
+	local passed = not HeldTank.IsDead and HeldTank.Location == HeldTankCell
+		and not HeldInfantry.IsDead and HeldInfantry.Location == HeldInfantryCell
+	TestMap.Report("held", passed, "the held tank is " .. Whereabouts(HeldTank) .. ", the held GI "
+		.. Whereabouts(HeldInfantry))
+	if passed then
+		onDone()
+	end
+end
+
 local function RunStays()
 	Trigger.AfterDelay(StayDelay, function()
 		local after = StaySeconds .. " seconds after the shift the tank "
@@ -101,7 +133,7 @@ local function RunStays()
 end
 
 WorldLoaded = function()
-	TestMap.Start("chronosphere", { "charges", "shifts", "kills", "stays" })
+	TestMap.Start("chronosphere", { "charges", "shifts", "kills", "held", "stays" })
 
 	for _, cell in ipairs(PlantCells) do
 		Actor.Create("gapowr", true, { Owner = Tester, Location = cell })
@@ -110,11 +142,17 @@ WorldLoaded = function()
 	Actor.Create("gacsph", true, { Owner = Tester, Location = ChronosphereCell })
 	Tank = Actor.Create("mtnk", true, { Owner = Tester, Location = SourceCell })
 	Infantry = Actor.Create("e1", true, { Owner = Tester, Location = InfantryCell })
+	HeldTank = Actor.Create("mtnk", true, { Owner = Tester, Location = HeldTankCell })
+	HeldInfantry = Actor.Create("e1", true, { Owner = Tester, Location = HeldInfantryCell })
 
 	Trigger.AfterDelay(SettleDelay, function()
+		HeldTank.GrantCondition("chronodisable")
+		HeldInfantry.GrantCondition("chronodisable")
 		RunCharges(function()
 			RunShifts(function()
-				RunKills(RunStays)
+				RunKills(function()
+					RunHeld(RunStays)
+				end)
 			end)
 		end)
 	end)

@@ -27,13 +27,20 @@ namespace OpenRA.Mods.YR.Lint
 {
 	/// <summary>
 	/// Checks that an actor a temporal beam can freeze does nothing while frozen: it stops moving, turning its
-	/// turrets, firing, leaping, going into a vehicle, deploying, transforming, exploding by itself and cloaking,
-	/// neither loads nor unloads, can't be sold, and is aimed at by nothing but a temporal weapon.
+	/// turrets, firing, leaping, teleporting, going into a vehicle, deploying, transforming, exploding by itself and
+	/// cloaking, neither loads nor unloads, can't be sold, crushed or chronoshifted, and is aimed at by nothing but a
+	/// temporal weapon.
 	/// Many of the traits concerned are an actor's own rather than a template's, so the rules must name the frozen
 	/// condition actor by actor, and this finds a trait that doesn't.
 	/// </summary>
 	public class CheckFrozenActors : ILintRulesPass
 	{
+		// The engine keeps these infos' types to itself though the rules name them. A renamed one fails the lint
+		// loudly rather than going unchecked.
+		static readonly Type CrushableInfoType = EngineType(typeof(MobileInfo), "OpenRA.Mods.Common.Traits.CrushableInfo");
+		static readonly Type PortableChronoInfoType =
+			EngineType(typeof(ChronoshiftableInfo), "OpenRA.Mods.Cnc.Traits.PortableChronoInfo");
+
 		void ILintRulesPass.Run(Action<string> emitError, Action<string> emitWarning, ModData modData, Ruleset rules)
 		{
 			Check(emitError, rules.Actors.Values, rules.Weapons.Values);
@@ -101,6 +108,18 @@ namespace OpenRA.Mods.YR.Lint
 				foreach (var conditional in actor.TraitInfos<SellableInfo>())
 					CheckDisabled(emitError, actor, conditional, frozen);
 
+				foreach (var conditional in actor.TraitInfos<ChronoshiftableInfo>())
+					CheckDisabled(emitError, actor, conditional, frozen);
+
+				foreach (var conditional in actor.TraitInfos<ConditionalTraitInfo>())
+				{
+					var type = conditional.GetType();
+					if (type == CrushableInfoType)
+						CheckDisabled(emitError, actor, conditional, frozen);
+					else if (type == PortableChronoInfoType)
+						CheckPaused(emitError, actor, (PausableConditionalTraitInfo)conditional, frozen);
+				}
+
 				foreach (var targetable in actor.TraitInfos<TargetableInfo>())
 				{
 					var temporalOnly = targetable.TargetTypes.IsSubsetOf(temporalTargets)
@@ -109,6 +128,11 @@ namespace OpenRA.Mods.YR.Lint
 						CheckDisabled(emitError, actor, targetable, frozen);
 				}
 			}
+		}
+
+		static Type EngineType(Type sibling, string name)
+		{
+			return sibling.Assembly.GetType(name, throwOnError: true);
 		}
 
 		static void CheckPaused(Action<string> emitError, ActorInfo actor,

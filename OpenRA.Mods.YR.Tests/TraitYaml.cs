@@ -9,8 +9,10 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using OpenRA.GameRules;
+using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Tests
 {
@@ -23,11 +25,19 @@ namespace OpenRA.Mods.YR.Tests
 		/// <summary>A <typeparamref name="T"/> with the fields given, and the rest at their defaults.</summary>
 		public static T Load<T>(params (string Key, string Value)[] fields) where T : new()
 		{
-			var nodes = new List<MiniYamlNode>(fields.Length);
-			foreach (var (key, value) in fields)
-				nodes.Add(new MiniYamlNode(key, value));
+			return FieldLoader.Load<T>(Yaml(fields));
+		}
 
-			return FieldLoader.Load<T>(new MiniYaml("", nodes));
+		/// <summary>
+		/// An info of the type <paramref name="typeName"/> names in full, with the fields given and the rest at their
+		/// defaults. A test can't refer to a type the engine keeps to itself, so it names it, and gives
+		/// <paramref name="sibling"/>, any type of the same assembly.
+		/// </summary>
+		public static TraitInfo Load(string typeName, Type sibling, params (string Key, string Value)[] fields)
+		{
+			var info = Activator.CreateInstance(sibling.Assembly.GetType(typeName, throwOnError: true));
+			FieldLoader.Load(info, Yaml(fields));
+			return (TraitInfo)info;
 		}
 
 		/// <summary>
@@ -41,6 +51,15 @@ namespace OpenRA.Mods.YR.Tests
 				typeof(WeaponInfo).GetField(nameof(WeaponInfo.Projectile)).SetValue(weapon, projectile);
 
 			return weapon;
+		}
+
+		static MiniYaml Yaml((string Key, string Value)[] fields)
+		{
+			var nodes = new List<MiniYamlNode>(fields.Length);
+			foreach (var (key, value) in fields)
+				nodes.Add(new MiniYamlNode(key, value));
+
+			return new MiniYaml("", nodes);
 		}
 	}
 }
