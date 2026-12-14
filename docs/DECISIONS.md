@@ -809,9 +809,9 @@ attacked, was never idle, and never ran an order queued after the attack.
 Decision: engine patch 0010 skips the minimum range when it is zero, as `Attack` does.
 The drone leaps again where it stands, a leap of one tick, and goes in, or bites, as it
 lands. `Infest`, which puts a drone into its vehicle at the end of the tick after it
-lands, gives a drone held by then its attack on the vehicle back, which waits for the
-hold to end, so that it too leaps, where it stands or after a vehicle that has driven
-off, and goes in.
+lands, gives its attack on the vehicle back to a drone held by then; the attack waits for
+the hold to end, so that the drone too leaps, where it stands or after a vehicle that has
+driven off, and goes in.
 Rejected: moving the drone off its target in our code once the hold ends, which leaves
 the loop for any other leaper that lands without attacking; dropping the drone's attack
 as the hold starts, which leaves it on its target, where a player's new order loops the
@@ -829,19 +829,20 @@ hands while held, as a mission's script may hand it over. Each trait is paused o
 disabled only by the conditions its own rules name, so the rules have to stop them one by
 one.
 Decision: each such trait names the frozen condition in `rules/frozen.yaml`, and the
-`CheckFrozenActors` lint finds any that doesn't, by its type for `Crushable` and
-`PortableChrono`, whose rules types the engine keeps to itself. A held building can't be
-sold, so its owner gets no refund for one the erase is ending, nor captured, which would
-free it. A unit that changes hands goes free at once: every beam lets go of it and its
-progress goes back to zero, as an attack aimed at it before the change no longer aims at
-it. A held unit's orders wait, as upstream's paused movement does, and go on once the
-hold ends; a leaper's wait too, with D-054. A held chrono miner neither jumps home nor
-harvests: its jump waits while it can't move, and so does its harvest, with D-053.
+`CheckFrozenActors` lint finds any that doesn't, and finds `Crushable` and
+`PortableChrono`, whose rules types the engine keeps to itself, by their types' names. A
+held building can be neither sold, so that its owner gets no refund for one the erase is
+ending, nor captured, which would free it. A unit that changes hands goes free at once:
+every beam lets go of it and its progress goes back to zero, as an attack aimed at it
+before the change no longer aims at it. A held unit's orders wait, as upstream's paused
+movement does, and go on once the hold ends; a leaper's wait too, with D-054. A held
+chrono miner neither jumps home nor harvests: its jump waits while it can't move, and so
+does its harvest, with D-053.
 Rejected: cancelling a held unit's orders as the hold starts, which drops a player's
 queue for a hold that may last a moment; stopping a held building's production, power,
 support powers and repairs, which nothing we have read says the original does; keeping a
-unit's beams when it changes hands, which went on erasing it for whoever had fired them,
-its new owner's allies included.
+unit's beams when it changes hands, which would go on erasing it for whoever had fired
+them, its new owner's allies included.
 Consequences: a held building goes on producing and powering its base. M5's faithfulness
 pass compares this, and the sale, with the original. The engine drops a deploy ordered
 while the unit is held rather than keep the order, though a deploy queued before the hold
@@ -886,9 +887,9 @@ upstream candidate.
 
 ## D-055 — A held unit's queued deploy waits (2026-12-14, M3)
 Context: D-052 has a held unit's orders wait, and the engine refuses a deploy ordered
-while the deploy is paused. A deploy queued before the hold still went ahead if the unit
-came to it during the hold, since the engine's `DeployForGrantedCondition` and
-`DeployInner` never check the pause. Only a turn to the deploy's facing, which waits
+while the deploy is paused. A deploy queued before the hold still went ahead if its turn
+in the unit's queue came during the hold, since the engine's `DeployForGrantedCondition`
+and `DeployInner` never check the pause. Only a turn to the deploy's facing, which waits
 while `Mobile` is paused even when the unit already faces that way, held such a deploy
 back, and only for a deploy with a facing. A terrorist or a demolition truck has no
 deploy facing: one with a deploy queued behind an order that ended during the hold blew
@@ -902,8 +903,8 @@ Consequences: a deploy of `GrantConditionOnDeploy` queued before a hold, or befo
 other pause of the deploy trait, waits for its end, while one ordered during it is still
 refused. A transform, which the patch leaves alone, waits too in a vehicle, as an MCV's
 deploy begins with a turn to its facing, which waits while movement is paused; a
-building's has no turn, so a held construction yard's undeploy is dropped when it comes
-up, as the engine's `Transform` gives up on a deploy that can't happen then, and the yard
-stays, as it does when the undeploy is ordered during the hold. A held unit that
-undeploys to move, as a deployed desolator does, undeploys and moves only once the hold
-ends. The patch is an upstream candidate.
+building's has no turn, so a held construction yard's queued undeploy is dropped if its
+turn comes during the hold, as the engine's `Transform` gives up on a deploy that can't
+happen then, and the yard stays, as it does when the undeploy is ordered during the hold.
+A held unit that undeploys to move, as a deployed desolator does, undeploys and moves
+only once the hold ends. The patch is an upstream candidate.
