@@ -1,0 +1,3 @@
+# Yuri Prime's control weapon: it also takes the buildings that the importer leaves open to control.
+SuperMindControl:
+	ValidTargets: MindControl, MindControlBuilding

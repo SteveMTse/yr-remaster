@@ -248,6 +248,7 @@ Weapons:
 	yr|weapons/cannons.yaml
 	yr|weapons/missiles.yaml
 	yr|weapons/zaps.yaml
+	yr|weapons/psychic.yaml
 	yr|weapons/imported/values.yaml
 
 Voices:
