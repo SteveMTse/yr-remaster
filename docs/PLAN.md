@@ -280,6 +280,12 @@ berserk gas; Virus poison cloud; Genetic Mutator (infantry → Brute); Psychic
 Dominator; Psychic Radar; Psychic Tower; Brute melee; Yuri Prime / Yuri Clone
 psychic abilities; plus the Yuri sidebar and chrome.
 
+Mind control also settles what becomes of a controlled transport's passengers. The
+engine hands them to the controller with the transport, and one unloaded while it is
+controlled stays the controller's when the control ends. M3b left that as it is for
+every passenger, Boris included (`docs/design/m3b-spawned-actors.md`, the row on a
+transport carrying Boris).
+
 Approach: first write a design note for each mechanic in `docs/design/<mechanic>.md`
 (behaviour, edge cases, OpenRA traits to reuse, new traits needed, interactions with
 existing traits such as Capturable and Mobile). Then implement the mechanics in order

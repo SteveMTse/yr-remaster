@@ -210,7 +210,7 @@ up until it sees the building.
 | Boris killed, or handed to another player by a script, after calling | the team keeps its owner and finishes | test map |
 | A Yuri ordered to take Boris | it can't: like Tanya, Boris has no target type that mind control fires at | test map `boris`, `mind-control-immune` case |
 | Boris in a battle fortress or an IFV | he fires his rifle out of the fortress, and arms the IFV with the hero's weapon, as Tanya does | test map `fortress`, `boris-fires-out` case, for the fortress; test map `boris`, `arms-ifv` case, for the IFV |
-| A transport carrying Boris mind-controlled | he passes to the controller with it, as every passenger does in the engine, Tanya too; one unloaded while it is controlled stays the controller's when the control ends | no case: the engine's handling of every passenger, which M4 decides for all of them with Yuri's mind control |
+| A transport carrying Boris mind-controlled | he passes to the controller with it, as every passenger does in the engine, Tanya too; one unloaded while it is controlled stays the controller's when the control ends | no case: the engine's handling of every passenger, which M4 decides for all of them with Yuri's mind control, as PLAN.md's M4 says |
 | Boris designating again before the recharge | no second team, even once he is promoted | test map |
 | Boris forced to mark a building that isn't an enemy's | the team strikes it and leaves | test map |
 | Plane shot down | the rest of the team goes on | test map |
