@@ -16,6 +16,7 @@ alternatives didn't work.
 | `0008-unquantized-body-facing.patch` | Leaves the facing of a body that isn't quantized, such as a voxel model's, as it is, so overlays drawn on it no longer divide by zero | D-042 |
 | `0009-release-leap-target.patch` | Ends a leaper's claim on its target when its leap ends, so that other leapers can leap at a target the leap left alive | D-050 |
 | `0010-leap-attack-zero-min-range.patch` | Lets a leaper attack a target it stands on, which a minimum range of zero no longer keeps it from | D-051 |
+| `0011-paused-harvester-waits.patch` | Keeps a harvester whose movement is paused from harvesting until it is unpaused | D-053 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch

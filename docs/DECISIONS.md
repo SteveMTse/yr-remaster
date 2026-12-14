@@ -832,3 +832,19 @@ queue for a hold that may last a moment; stopping a held building's production, 
 support powers and repairs, which nothing we have read says the original does.
 Consequences: a held building goes on producing and powering its base. M5's faithfulness
 pass compares this, and the sale, with the original.
+
+## D-053 — A held miner takes in no ore (2026-12-14, M3)
+Context: a miner that a temporal beam held as it harvested went on filling up. The
+engine's `HarvestResource` takes in a bale every load delay where the miner stands, and
+checks only that its `Harvester` is enabled, so pausing the miner's `Mobile`, as a hold
+does, stops it driving but not harvesting.
+Decision: engine patch 0011 has `HarvestResource` wait, keeping its activity, while the
+harvester's `Mobile` is paused, as `Move` and `Turn` wait. The miner harvests on once the
+hold ends.
+Rejected: disabling `Harvester` on the frozen condition, which ends the miner's
+`FindAndDeliverResources`, and nothing starts it again once the hold ends: the engine
+queues it only as a harvester is created, docks or is ordered to harvest; a
+`HarvestResource` of our own, which only the engine's `FindAndDeliverResources` queues,
+so the copy would take the harvester's whole chain of activities with it.
+Consequences: a harvester whose `Mobile` is paused, by any condition, stops harvesting
+until it is unpaused. The patch is an upstream candidate.
