@@ -137,8 +137,10 @@ ours on every unit that can be erased:
 - keeps **the beams that hold it**, each with its rate and the tick its window ends, in the
   order they first hit, so the sum is the same on every machine. Each hit of a beam sets
   its window to end one hold window after the hit. A beam whose firer dies or leaves the
-  world lets go at once, window or not: its beam has stopped, and the window only bridges
-  the gaps between the hits of a firer that goes on firing;
+  world lets go at once, window or not, and a hit that lands after its firer has died holds
+  nothing. A firer that only stops firing, as one ordered to stop or to move does, holds on
+  until its window ends, up to two of its reloads later, since the target learns of a beam
+  only from its hits;
 - on each tick drops the beams whose window has ended and **adds the others' rates** to its
   progress: one beam that keeps firing adds its weapon's damage on every tick, as the
   original does per frame, while its hits are only as frequent as its reload. What a beam
@@ -149,6 +151,9 @@ ours on every unit that can be erased:
   so nothing that protects the actor delays it;
 - **releases** it once no beam holds it any more: the progress goes back to zero, so a
   released target is unharmed, as in the original;
+- lets every beam go at once when it **changes hands**, as a mission's script may hand it
+  over, and its progress goes back to zero as for a release: an attack aimed at it before
+  the change no longer aims at it, and one aimed at it after starts from nothing (D-052);
 - grants **a frozen condition** while any beam holds it.
 
 `ErasureFactor` is a constant of the original's engine, which its rules don't hold; ModEnc
@@ -179,16 +184,20 @@ The units react to it:
   is disabled, which keeps its passengers aboard to die with it if it is erased;
 - a leaper's armaments pause too, since a leap can't be cancelled and attacks as it lands,
   whether or not the attack trait is paused: a drone or dog held in the air lands without
-  biting or going in. A drone's `InfestOnAttack` pauses as well, and `Infest` refuses a
-  drone whose trait is paused, for one held in the tick between its landing and its entry;
+  biting or going in. A drone's `InfestOnAttack` pauses as well: one held in the tick
+  between its landing and its entry stays out, and `Infest` gives it back its attack on the
+  vehicle, which waits for the hold to end (D-051);
 - deploys, transforms and a deployed desolator's eruption pause or are disabled, so a held
   unit can't change its form or harm anything, nor a held construction yard leave as a
   vehicle; Yuri's psychic wave is disabled the same way. A deploy queued before the hold
   waits for its end, as engine patch 0013 has a paused deploy wait (D-055);
 - a held building can't be sold, since selling it would take it out of the beam's reach and
-  refund its owner, and a held unit can't be crushed: a crush is a kill, which damage
-  modifiers don't stop. Nor can it be chronoshifted, nor teleport with a chrono of its own,
-  either of which would take it out of the beam's reach;
+  refund its owner, nor captured, which would free it, as a change of hands does; and a
+  held unit can't be crushed: a crush is a kill, which damage modifiers don't stop. Nor can
+  it be chronoshifted, nor teleport with a chrono of its own, either of which would take it
+  out of the beam's reach. A charge planted on a held building fizzles if it goes off while
+  the hold lasts, since the engine's charge kills only a building its damage modifiers
+  leave open to damage;
 - a held chrono miner neither jumps home nor harvests. `ChronoResourceDelivery` waits
   while the miner can't move, and a jump it decided in the tick that a hold began, which
   comes up only once the hold is on, is dropped then, for the delivery to decide again
@@ -207,13 +216,15 @@ The units react to it:
   for the art import.
 
 A held unit's orders wait and go on once the hold ends, as a move does on upstream's paused
-`Mobile`: a drone held as it lands goes in, or bites, once it is let go (D-051), and a
-leaper ordered at a target while held leaps at it once let go, as engine patch 0012 keeps
-a paused leap's target (D-054). A deploy ordered while the unit is held is dropped, as the
-engine's deploy refuses orders while it is paused, but Yuri's, from upstream's ra2 code,
-takes the order as other orders are taken, and he deploys once let go; his wave stays off
-while he is held all the same. A held building's production, power, support powers and
-repairs go on (D-052).
+`Mobile`: a drone held as it lands, or as it would go in, goes in, or bites, once it is let
+go (D-051), and a leaper ordered at a target while held leaps at it once let go, as engine
+patch 0012 keeps a paused leap's target (D-054). A teleport ordered while the unit is held
+is dropped as it comes up, and the unit walks where it was sent once let go, as the order's
+walk follows its jump. A deploy ordered while the unit is held is dropped, as the engine's
+deploy refuses orders while it is paused, but Yuri's, from upstream's ra2 code, takes the
+order as other orders are taken, and he deploys once let go; his wave stays off while he is
+held all the same. A held building's production, power, support powers and repairs go on
+(D-052).
 
 The engine pauses or disables each of these traits on its own condition, so the rules name
 the frozen condition trait by trait, in `rules/frozen.yaml`: in a template where every
@@ -223,7 +234,7 @@ takes the template's away and adds its own, or sets the trait's condition anew, 
 Guardian GI's rules do his crush's. `CheckFrozenActors`, a lint rule of ours, fails
 `make test` for any erasable actor with such a trait that doesn't name it, so a new unit
 can't be left able to fire, leap, teleport, deploy, transform, erupt, cloak, be sold,
-crushed or chronoshifted, or be shot at while frozen. It finds `Crushable` and
+captured, crushed or chronoshifted, or be shot at while frozen. It finds `Crushable` and
 `PortableChrono`, whose rules types the engine keeps to itself, by their types' names.
 
 ### Erasing
@@ -244,15 +255,17 @@ isn't on the ground, where `Cargo` lets them out; so does a drone inside an eras
   `Erasable`, `Targetable@erasable` (the temporal weapon's own target type, so the
   legionnaire picks only what it can erase), `DamageMultiplier@frozen` and
   `WithTranslucency@frozen`. The importer removes these from every unit its rules mark
-  unwarpable. Aircraft don't inherit it, so none is erasable, not even landed.
+  unwarpable. Aircraft don't inherit it, so none is erasable, not even landed. Nor are the
+  dolphin and the giant squid, which upstream builds apart from `^Ship`; M5's faithfulness
+  pass checks whether the original's beam holds them.
 - Like upstream's, the beam reaches only the ground and the water's surface:
   `Targetable@erasable` requires a paratrooper's or a paradropped vehicle's parachute to be
   gone and a submarine to be surfaced, and a rocketeer, which never lands, isn't erasable
   at all.
 - Every erasable actor: its other `Targetable` traits, attack traits, turrets, `Mobile`,
   `Cloak`, `Cargo`, a leaper's armaments, `InfestOnAttack`, deploys, transforms,
-  `PeriodicExplosion`, `Sellable`, `Crushable`, `Chronoshiftable` and `PortableChrono`
-  react to the frozen condition, as the lint rule checks.
+  `PeriodicExplosion`, `Sellable`, `Capturable`, `Crushable`, `Chronoshiftable` and
+  `PortableChrono` react to the frozen condition, as the lint rule checks.
 - `cleg`: the temporal weapon in its rookie and elite forms, with their imported rate,
   range and erase rate, and the IFV's beam, which it fires with a legionnaire aboard,
   erases in the same way. The weapon's warheads, the effect included, affect only the
@@ -306,6 +319,7 @@ The legionnaire:
 27. A legionnaire whose reload a condition slows still holds and erases its target.
 28. A legionnaire killed while its beam holds a target lets go of it at once, and the
     target is released unharmed.
+42. A target that changes hands while a beam holds it is released at once, unharmed.
 
 The two together:
 
@@ -316,6 +330,8 @@ The two together:
 31. A drone held in the air as it leaps at a tank lands without going in, and goes in once
     the hold ends; one held as it leaps at a soldier lands without biting him, and bites
     him once the hold ends.
+43. A drone held in the tick between its landing on a tank and its entry stays out, and
+    once the hold ends leaps after the tank, which has driven off meanwhile, and goes in.
 
 What the beam can't reach:
 
@@ -336,6 +352,9 @@ What a hold stops besides moving and firing:
     hold ends.
 41. A held terrorist's deploy, queued before the hold, waits for the hold to end, and he
     goes off then.
+44. A held power plant can't be captured until the hold ends.
+45. A held legionnaire ordered to teleport stays where it is, while a free one teleports,
+    and walks where it was sent once the hold ends.
 
 What the drone can't reach:
 
@@ -355,17 +374,22 @@ What the drone can't reach:
 - `class InfestOnAttackInfo : TraitInfo` (`ArmamentNames`); `class InfestOnAttack :
   INotifyAttack, INotifyKilled, INotifyActorDisposing` (`Actor Host`, which `Infest` sets
   through `EnteredHost(Actor host)` and the host clears through `LeftHost()`).
-- `class Infest : Activity` (`Infest(Actor host, Armament armament)`).
+- `class Infest : Activity`
+  (`Infest(Actor host, Armament armament, AttackBase attack, InfestOnAttack infester)`).
 - `class InfestableInfo : TraitInfo` (`InfestedCondition`); `class Infestable : ITick,
   ISync, INotifyKilled, INotifyActorDisposing, INotifyDamage` (`bool CanTake(Actor self,
   Actor infester)`, `void Take(Actor self, Actor infester, Armament armament)`, `void
   Lost(Actor self, Actor infester)`).
 - `class TemporalWarhead : Warhead` (`ErasePerTick`).
 - `class ErasableInfo : TraitInfo` (`FrozenCondition`, `ErasureFactor`,
-  `EraseDamageTypes`); `class Erasable : ITick, ISync` (`void Hold(Actor self, Actor firer,
-  int erasePerTick, int window)`).
-- `class ErasureProgress<TFirer>`: the beams, each with its firer, rate and window, and
-  the sum, with no actor in it, so its rules can be unit-tested.
+  `EraseDamageTypes`); `class Erasable : ITick, ISync, INotifyOwnerChanged`
+  (`void Hold(Actor self, Actor firer, int erasePerTick, int window)`).
+- `class ErasureProgress<TFirer>`: the beams, each with its firer, rate and window, and the
+  sum, with no actor in it, so its rules can be unit-tested
+  (`void Hold(TFirer firer, int erasePerTick, int windowEnd, Func<TFirer, bool> canHold)`,
+  `void LetGo()`).
+- `class TeleportProperties : ScriptActorProperties` (`void OrderTeleport(CPos cell)`), for
+  the test maps.
 - `class WithTranslucencyInfo : ConditionalTraitInfo` (`Alpha`); `class WithTranslucency
   : ConditionalTrait<WithTranslucencyInfo>, IRenderModifier`.
 - `static class ConditionImplication` (`bool HoldsWhile(BooleanExpression, string)`, `bool
@@ -380,19 +404,17 @@ turned off.
 ## Tests
 
 - **NUnit**: `ErasureProgress` (one beam, two beams, a window that ends, a beam that
-  returns, the erase tick for given strengths and rates, the order of beams); the infest
-  and erase traits' rules checks (`RulesetLoaded`); `ConditionImplication`; the importer
-  rows in pytest.
-- **Test maps**: `drone` for cases 1-15, 30, 39 and 40, `chrono` for cases 16-29, 31-35
-  and 41, and the chrono miner's, the Chronosphere's and the Guardian GI's maps for cases
-  36-38, each case placing its own actors, as M3b's maps do. Each case is checked against a
-  break. No case tries a held unit's teleport: the engine gives scripts no teleport order,
-  and one of ours would need `PortableChrono`'s types, which the engine keeps to its own
-  assembly. The lint checks its pause, and the engine's `Teleport` checks it again as it
-  jumps. Nor can a case time a hold that begins in the tick between a drone's landing and
-  its entry, which `Infest` covers by refusing a drone whose `InfestOnAttack` is paused, a
-  pause the lint checks, or in the tick a chrono miner's jump is decided, which the jump's
-  own check covers.
+  returns, the erase tick for given strengths and rates, the order of beams, a hit from a
+  firer that can no longer hold, letting every beam go); the infest and erase traits' rules
+  checks (`RulesetLoaded`); `ConditionImplication`; the importer rows in pytest.
+- **Test maps**: `drone` for cases 1-15, 30, 39, 40 and 43, `chrono` for cases 16-29,
+  31-35, 41, 42, 44 and 45, and the chrono miner's, the Chronosphere's and the Guardian
+  GI's maps for cases 36-38, each case placing its own actors, as M3b's maps do. Each case
+  is checked against a break. A case that must time a hold to the tick, as one between a
+  drone's landing and its entry, holds the unit by granting it the frozen condition, as a
+  beam does, and a case orders a teleport through `OrderTeleport`, a script function of
+  ours, as the engine's scripting has none. No case times a hold that begins in the tick a
+  chrono miner's jump is decided, which the jump's own check covers.
 
 ## Delegation
 
