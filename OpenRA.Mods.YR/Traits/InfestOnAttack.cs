@@ -10,6 +10,7 @@
 #endregion
 
 using System.Collections.Generic;
+using System.Linq;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Activities;
 using OpenRA.Traits;
@@ -20,7 +21,8 @@ namespace OpenRA.Mods.YR.Traits
 		"ends, and once the activity it was part of has finished, the actor leaves the world for its host, which deals the",
 		"armament's weapon to itself at the weapon's rate until it lets the actor out or kills it. Inside, the actor can't",
 		"be targeted. The infest armaments' weapons have no projectile, so they fire nothing themselves. The actor goes in",
-		"only while the trait is neither paused nor disabled, both when it attacks and when it would enter.")]
+		"only while the trait is enabled, and not while it is paused: one whose trait is paused as it would enter attacks",
+		"its host again, and goes in once the trait is unpaused.")]
 	public class InfestOnAttackInfo : PausableConditionalTraitInfo, Requires<ArmamentInfo>, Requires<IPositionableInfo>
 	{
 		[FieldLoader.Require]
@@ -45,8 +47,16 @@ namespace OpenRA.Mods.YR.Traits
 
 	public class InfestOnAttack : PausableConditionalTrait<InfestOnAttackInfo>, INotifyAttack, INotifyKilled, INotifyActorDisposing
 	{
+		AttackBase[] attacks;
+
 		public InfestOnAttack(InfestOnAttackInfo info)
 			: base(info) { }
+
+		protected override void Created(Actor self)
+		{
+			base.Created(self);
+			attacks = self.TraitsImplementing<AttackBase>().ToArray();
+		}
 
 		/// <summary>The actor this one is inside, or null while it is in the world.</summary>
 		public Actor Host { get; private set; }
@@ -79,7 +89,7 @@ namespace OpenRA.Mods.YR.Traits
 
 			// Cancelling the attack keeps the drone from leaping again; the leap itself can't be cancelled, and Infest
 			// runs once it has finished.
-			self.QueueActivity(false, new Infest(target.Actor, a, this));
+			self.QueueActivity(false, new Infest(target.Actor, a, attacks.First(attack => attack.Armaments.Contains(a)), this));
 		}
 
 		// A drone that dies tells its host at once, so that the host never hits with a dead drone later in the same

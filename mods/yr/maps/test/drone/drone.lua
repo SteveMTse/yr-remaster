@@ -36,7 +36,9 @@
                             nothing comes out, and another drone can then get in;
      parachute-out-of-reach a tank under its parachute is out of a drone's reach until it has landed;
      held-keeps-order       a drone held as it is ordered at a soldier keeps the order: it leaves him alone while
-                            held, and bites him once let go.
+                            held, and bites him once let go;
+     held-before-entry      one held as it lands on a tank stays out while held, and once let go leaps after the tank,
+                            which has driven off meanwhile, and goes in.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
 
@@ -75,6 +77,7 @@ NeverBuildingLane = CPos.New(84, 30)
 OwnerDefeatedLane = CPos.New(52, 38)
 ParachuteOutOfReachLane = CPos.New(72, 38)
 HeldKeepsOrderLane = CPos.New(92, 38)
+HeldBeforeEntryLane = CPos.New(104, 30)
 
 -- Where a lane's first target stands: two cells east of its drone, inside the three cells the drone leaps.
 TargetOffset = CVec.New(2, 0)
@@ -860,14 +863,55 @@ RunHeldKeepsOrder = function(onDone)
 	end)
 end
 
+-- A drone a temporal beam holds as it lands on a tank, between the bite that would take it in and its entry, stays out
+-- while held, and once let go attacks the tank again, as a held unit's orders wait: the tank, which drives off two
+-- cells meanwhile, has it leap after it and go in. The script holds the drone at the end of the tick it lands in, by
+-- granting it the frozen condition, as a beam's hold does; a free drone would go in at the end of the next.
+RunHeldBeforeEntry = function(onDone)
+	local case = "held-before-entry"
+	TestMap.Look(HeldBeforeEntryLane)
+
+	local drone = CreateDrone(HeldBeforeEntryLane)
+	local tank = CreateHoldingFire("htnk", Enemy, HeldBeforeEntryLane + TargetOffset)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		drone.Attack(tank, true, true)
+
+		-- A leap gives the drone the tank's cell only as it lands.
+		TestMap.Poll(1, LeapTimeout, function() return drone.Location == tank.Location end, function()
+			local hold = drone.GrantCondition("chronodisable")
+			tank.Move(HeldBeforeEntryLane + CVec.New(4, 0))
+
+			Trigger.AfterDelay(HoldDelay, function()
+				if IsInside(drone) then
+					TestMap.Report(case, false, "the held drone went into the tank")
+					return
+				end
+
+				if drone.IsDead then
+					TestMap.Report(case, false, "the held drone died")
+					return
+				end
+
+				drone.RevokeCondition(hold)
+				WhenInside(case, drone, function()
+					TestMap.Report(case, true, "the held drone stayed out, and once let go leapt after the tank and went in")
+					onDone()
+				end, "the drone never went into the tank once let go: it dropped its attack while held")
+			end)
+		end, function() TestMap.Report(case, false, "the drone never landed on the tank") end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("drone", { "soldier-dies", "rides-and-hits", "kills-and-goes-on", "host-killed",
 		"depot-repair-kills", "elite-heal-keeps", "changes-sides", "changes-sides-aboard", "aboard-no-damage",
 		"transport-destroyed", "second-drone-ignores", "host-moves", "host-dies", "order-during-leap", "husk-cell",
-		"no-free-cell", "never-building", "owner-defeated", "parachute-out-of-reach", "held-keeps-order" })
+		"no-free-cell", "never-building", "owner-defeated", "parachute-out-of-reach", "held-keeps-order",
+		"held-before-entry" })
 
 	TestMap.RunInTurn({ RunSoldierDies, RunRidesAndHits, RunKillsAndGoesOn, RunHostKilled, RunDepotRepairKills,
 		RunEliteHealKeeps, RunChangesSides, RunChangesSidesAboard, RunAboardNoDamage, RunTransportDestroyed,
 		RunSecondDroneIgnores, RunHostMoves, RunHostDies, RunOrderDuringLeap, RunHuskCell, RunNoFreeCell,
-		RunNeverBuilding, RunOwnerDefeated, RunParachuteOutOfReach, RunHeldKeepsOrder })
+		RunNeverBuilding, RunOwnerDefeated, RunParachuteOutOfReach, RunHeldKeepsOrder, RunHeldBeforeEntry })
 end
