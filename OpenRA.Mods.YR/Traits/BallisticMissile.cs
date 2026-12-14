@@ -32,7 +32,8 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The pitch the missile is held at while it rests aboard its launcher.")]
 		public readonly WAngle InitialPitch = WAngle.Zero;
 
-		[Desc("The pitch the missile flies up at once it starts to move: from level up to just short of straight up.")]
+		[Desc("The pitch the missile flies up at once it starts to move: from level up to just short of straight up. The",
+			"default is half a right angle, midway between the two.")]
 		public readonly WAngle LaunchPitch = new(128);
 
 		[Desc("World units per tick added to the missile's speed over the ground on every tick of its flight.")]
