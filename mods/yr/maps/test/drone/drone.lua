@@ -18,7 +18,8 @@
      changes-sides          a tank it rides in, handed to Tester, lets it out beside itself;
      changes-sides-aboard   one that is aboard Enemy's transport when the transport is handed to Tester keeps it until
                             the transport unloads, and then lets it out beside itself;
-     aboard-no-damage       a tank it rides in takes no hit while aboard a transport, and is hit again once out;
+     aboard-no-damage       a tank it rides in takes no hit while aboard a transport, and the countdown to its
+                            next hit waits until the tank is out;
      transport-destroyed    a tank it rides in dies with the transport it is aboard, and the drone with it;
      second-drone-ignores   a second drone beside a tank the first rides in leaves it alone;
      host-moves             a tank that drives off as the drone leaps still takes it in;
@@ -396,8 +397,9 @@ RunChangesSidesAboard = function(onDone)
 	end)
 end
 
--- A tank aboard a transport takes no hits from the drone inside it, and takes them again once unloaded, the drone
--- still inside.
+-- A tank aboard a transport takes no hits from the drone inside it, and the drone's countdown to its next hit waits:
+-- the ticks before boarding and after unloading add up to one gap. A tank out of the world can't be hit anyway, so
+-- only that timing tells whether the countdown waits or runs on aboard.
 RunAboardNoDamage = function(onDone)
 	local case = "aboard-no-damage"
 	TestMap.Look(AboardNoDamageLane)
@@ -407,32 +409,54 @@ RunAboardNoDamage = function(onDone)
 	local transport = Actor.Create("sapc", true, { Owner = Enemy, Location = AboardNoDamageLane + TransportOffset })
 	local hits = RecordHits(tank, drone)
 
+	-- What is wrong with the first hit after unloading, if anything. A countdown that ran on aboard would give the same
+	-- timing if the tank was aboard a whole number of gaps, which would show nothing. The helpers notice the tank leave
+	-- or rejoin the world in the tick it does or the one after, hence the slack.
+	local mistimed = function(lastHit, boardedAt, unloadedAt, nextHit)
+		local aboard = (unloadedAt - boardedAt) % HitGap
+		if aboard <= 1 or aboard == HitGap - 1 then
+			return "the tank was aboard a whole number of hit gaps, so the case shows nothing"
+		end
+
+		local expected = HitGap - (boardedAt - lastHit)
+		if math.abs(nextHit - unloadedAt - expected) > 2 then
+			return "the first hit after unloading came " .. nextHit - unloadedAt .. " ticks after it, not " .. expected
+		end
+	end
+
 	Trigger.AfterDelay(SettleDelay, function()
 		drone.Attack(tank, true, true)
 
 		WhenInside(case, drone, function()
-			WhenAboard(case, tank, transport, function()
-				local boarded = #hits
+			TestMap.WaitFor(case, function() return #hits > 0 end, HoldDelay, function()
+				WhenAboard(case, tank, transport, function()
+					local boardedAt = DateTime.GameTime
+					local boarded = #hits
 
-				Trigger.AfterDelay(HoldDelay, function()
-					if #hits > boarded then
-						TestMap.Report(case, false, "the tank took " .. #hits - boarded .. " hits aboard the transport")
-						return
-					end
+					Trigger.AfterDelay(HoldDelay, function()
+						if #hits > boarded then
+							TestMap.Report(case, false, #hits - boarded .. " hits landed while the tank was aboard")
+							return
+						end
 
-					WhenUnloaded(case, tank, transport, function()
-						local unloaded = #hits
-						TestMap.WaitFor(case, function() return #hits > unloaded end, HoldDelay, function()
-							if IsInside(drone) then
-								TestMap.Report(case, true, "no hit while aboard, and hits again once unloaded")
-								onDone()
-							else
-								TestMap.Report(case, false, "the drone left the tank once it was unloaded")
-							end
-						end, "the drone never hit the tank again once it was unloaded")
+						WhenUnloaded(case, tank, transport, function()
+							local unloadedAt = DateTime.GameTime
+							TestMap.WaitFor(case, function() return #hits > boarded end, HoldDelay, function()
+								local lastHit, nextHit = hits[boarded].Tick, hits[boarded + 1].Tick
+								local failure = mistimed(lastHit, boardedAt, unloadedAt, nextHit)
+								if not IsInside(drone) then
+									TestMap.Report(case, false, "the drone left the tank once it was unloaded")
+								elseif failure then
+									TestMap.Report(case, false, failure)
+								else
+									TestMap.Report(case, true, "no hit aboard; the countdown resumed where it stopped")
+									onDone()
+								end
+							end, "the drone never hit the tank again once it was unloaded")
+						end)
 					end)
 				end)
-			end)
+			end, "the drone never hit the tank")
 		end)
 	end)
 end
