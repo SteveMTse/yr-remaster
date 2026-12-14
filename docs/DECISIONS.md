@@ -824,34 +824,43 @@ bites its soldier, as soon as the hold ends. The patch is an upstream candidate.
 Context: the original's held unit can neither move nor fire, and only other beams can hit
 it. Units have other ways to act, or to get away from the erase: a leap that lands, a
 deploy, a transform, a desolator's eruption, a teleport, a sale, a capture, a
-chronoshift, a crush by an enemy tank, a chrono miner's jump home. A unit may also change
-hands while held, as a mission's script may hand it over. Each trait is paused or
-disabled only by the conditions its own rules name, so the rules have to stop them one by
-one.
+chronoshift, a crush by an enemy tank, a chrono miner's jump home; and a commando's
+charge, set to go off after a delay, may outlast the hold. A unit may also change hands
+while held, as a mission's script may hand it over. Each trait is paused or disabled only
+by the conditions its own rules name, so the rules have to stop them one by one.
 Decision: each such trait names the frozen condition in `rules/frozen.yaml`, and the
 `CheckFrozenActors` lint finds any that doesn't, and finds `Crushable` and
 `PortableChrono`, whose rules types the engine keeps to itself, by their types' names. A
 held building can be neither sold, so that its owner gets no refund for one the erase is
-ending, nor captured, which would free it. A unit that changes hands goes free at once:
-every beam lets go of it and its progress goes back to zero, as an attack aimed at it
-before the change no longer aims at it. A held unit's orders wait, as upstream's paused
-movement does, and go on once the hold ends; a leaper's wait too, with D-054. A held
-chrono miner neither jumps home nor harvests: its jump waits while it can't move, and so
-does its harvest, with D-053.
+ending, nor captured, which would free it, nor charged; a charge planted before the hold
+waits for its end, since the hold disables the charge's trait, which stops its delay.
+Left enabled, the trait would keep a charge whose delay ran out during the hold and set
+it off as the hold ended. A unit that changes hands goes free at once: every beam lets go
+of it and its progress goes back to zero, as an attack aimed at it before the change no
+longer aims at it. A beam whose firer changes hands lets go at once too, as the firer no
+longer fights for the side that fired it; a hit the firer lands from its new hands is a
+new beam. A held unit's orders wait, as upstream's paused movement does, and go on once
+the hold ends; a leaper's wait too, with D-054. A held chrono miner neither jumps home
+nor harvests: its jump waits while it can't move, and so does its harvest, with D-053.
 Rejected: cancelling a held unit's orders as the hold starts, which drops a player's
 queue for a hold that may last a moment; stopping a held building's production, power,
 support powers and repairs, which nothing we have read says the original does; keeping a
 unit's beams when it changes hands, which would go on erasing it for whoever had fired
-them, its new owner's allies included.
+them, its new owner's allies included, and keeping a beam whose firer changes hands,
+which would go on erasing its target for the firer's new side; letting a charge whose
+delay ends during the hold fizzle, which the engine does only for a charge whose trait
+grants a condition, and which would treat the charge unlike the held unit's orders, which
+wait.
 Consequences: a held building goes on producing and powering its base. M5's faithfulness
-pass compares this, and the sale, with the original. The engine drops a deploy ordered
-while the unit is held rather than keep the order, though a deploy queued before the hold
-waits, with D-055, and Yuri's deploy, from upstream's ra2 code, keeps an order given
-while he is held. A teleport ordered with Alt while the unit is held cancels its orders
-and becomes a walk once the hold ends, as it does while the unit's chrono charges. A
-building whose sale began before the hold is sold all the same, refund and all, since the
-engine's sale can't be stopped once it has begun, and a construction yard whose undeploy
-began before the hold leaves as a vehicle, which no beam holds, for the same reason.
+pass compares this, the sale and the charge with the original. The engine drops a deploy
+ordered while the unit is held rather than keep the order, though a deploy queued before
+the hold waits, with D-055, and Yuri's deploy, from upstream's ra2 code, keeps an order
+given while he is held. A teleport ordered with Alt while the unit is held cancels its
+orders and becomes a walk once the hold ends, as it does while the unit's chrono charges.
+A building whose sale began before the hold is sold all the same, refund and all, since
+the engine's sale can't be stopped once it has begun, and a construction yard whose
+undeploy began before the hold leaves as a vehicle, which no beam holds, for the same
+reason.
 
 ## D-053 — A held miner takes in no ore (2026-12-14, M3)
 Context: a miner that a temporal beam held as it harvested went on filling up. The

@@ -136,11 +136,12 @@ ours on every unit that can be erased:
 
 - keeps **the beams that hold it**, each with its rate and the tick its window ends, in the
   order they first hit, so the sum is the same on every machine. Each hit of a beam sets
-  its window to end one hold window after the hit. A beam whose firer dies or leaves the
-  world lets go at once, window or not, and a hit that lands after its firer has died
-  doesn't hold it. A firer that only stops firing, as one ordered to stop or to move does,
-  holds on until its window ends, up to two of its reloads later, since the target learns
-  of a beam only from its hits;
+  its window to end one hold window after the hit. A beam whose firer dies, leaves the
+  world or changes hands lets go at once, window or not, and a hit that lands after its
+  firer has died doesn't hold it; a hit the firer lands from its new hands is a new beam. A
+  firer that only stops firing, as one ordered to stop or to move does, holds on until its
+  window ends, up to two of its reloads later, since the target learns of a beam only from
+  its hits;
 - on each tick drops the beams whose window has ended and **adds the others' rates** to its
   progress: one beam that keeps firing adds its weapon's damage on every tick, as the
   original does per frame, while its hits are only as frequent as its reload. What a beam
@@ -195,9 +196,10 @@ The units react to it:
   refund its owner, nor captured, which would free it, as a change of hands does; and a
   held unit can't be crushed: a crush is a kill, which damage modifiers don't stop. Nor can
   it be chronoshifted, nor teleport with a chrono of its own, either of which would take it
-  out of the beam's reach. A charge planted on a held building fizzles if it goes off while
-  the hold lasts, since the engine's charge kills only a building its damage modifiers
-  leave open to damage;
+  out of the beam's reach. Nor can a held building be charged, and a charge planted before
+  the hold waits for its end, as the hold disables the charge's trait, which stops its
+  delay: enabled, the trait would keep a charge whose delay ran out during the hold, as
+  damage can't reach the building then, and set it off as the hold ended;
 - a held chrono miner neither jumps home nor harvests. `ChronoResourceDelivery` waits
   while the miner can't move, and a jump it decided in the tick that a hold began, which
   comes up only once the hold is on, is dropped then, for the delivery to decide again
@@ -320,6 +322,10 @@ The legionnaire:
 28. A legionnaire killed while its beam holds a target lets go of it at once, and the
     target is released unharmed.
 42. A target that changes hands while a beam holds it is released at once, unharmed.
+47. A legionnaire that changes hands while its beam holds a target lets go of it at once,
+    and the target is released unharmed.
+48. A unit whose hold grants it no condition drives on while held, is released unharmed,
+    and a beam can still erase it.
 
 The two together:
 
@@ -355,6 +361,8 @@ What a hold stops besides moving and firing:
 44. A held power plant can't be captured until the hold ends.
 45. A held legionnaire ordered to teleport stays where it is, while a free one teleports,
     and walks where it was sent once the hold ends.
+46. A held power plant can't be charged, and a charge planted on one before the hold
+    waits for its end and goes off after it.
 
 What the drone can't reach:
 
@@ -405,16 +413,18 @@ turned off.
 
 - **NUnit**: `ErasureProgress` (one beam, two beams, a window that ends, a beam that
   returns, the erase tick for given strengths and rates, the order of beams, a hit from a
-  firer that can no longer hold, letting every beam go); the infest and erase traits' rules
-  checks (`RulesetLoaded`); `ConditionImplication`; the importer rows in pytest.
+  firer that can no longer hold, a firer that stands for an actor in given hands, letting
+  every beam go); the infest and erase traits' rules checks (`RulesetLoaded`);
+  `ConditionImplication`; the importer rows in pytest.
 - **Test maps**: `drone` for cases 1-15, 30, 39, 40 and 43, `chrono` for cases 16-29,
-  31-35, 41, 42, 44 and 45, and the chrono miner's, the Chronosphere's and the Guardian
-  GI's maps for cases 36-38, each case placing its own actors, as M3b's maps do. Each case
-  is checked against a break. A case that must time a hold to the tick, as one between a
-  drone's landing and its entry, holds the unit by granting it the frozen condition, as a
-  beam does, and a case orders a teleport through `OrderTeleport`, a script function of
-  ours, as the engine's scripting has none. No case times a hold that begins in the tick a
-  chrono miner's jump is decided, which the jump's own check covers.
+  31-35, 41, 42, 44 and 45, `chrono-hold`, which goes on from it, for cases 46-48, and the
+  chrono miner's, the Chronosphere's and the Guardian GI's maps for cases 36-38, each case
+  placing its own actors, as M3b's maps do. Each case is checked against a break. A case
+  that must time a hold to the tick, as one between a drone's landing and its entry, holds
+  the unit by granting it the frozen condition, as a beam does, and a case orders a
+  teleport through `OrderTeleport`, a script function of ours, as the engine's scripting
+  has none. No case times a hold that begins in the tick a chrono miner's jump is decided,
+  which the jump's own check covers.
 
 ## Delegation
 
