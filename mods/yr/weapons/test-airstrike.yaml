@@ -1,0 +1,4 @@
+# Shared by the test maps of Boris's air strike, which list it in their map.yaml's Weapons. Each case's power
+# plant stands eight cells from its Boris, so he marks it without walking up to it.
+Flare:
+	Range: 10c0

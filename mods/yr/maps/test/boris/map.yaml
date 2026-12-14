@@ -42,6 +42,6 @@ Players:
 
 Actors:
 
-Rules: yr|rules/test-map.yaml, rules.yaml
+Rules: yr|rules/test-map.yaml, yr|rules/test-airstrike.yaml, rules.yaml
 
-Weapons: weapons.yaml
+Weapons: yr|weapons/test-airstrike.yaml
