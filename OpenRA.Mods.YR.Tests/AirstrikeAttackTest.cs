@@ -9,7 +9,7 @@
  */
 #endregion
 
-using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Activities;
@@ -25,11 +25,7 @@ namespace OpenRA.Mods.YR.Tests
 
 		static ArmamentInfo Designator(params (string Key, string Value)[] fields)
 		{
-			var nodes = new List<MiniYamlNode> { new("Weapon", "Flare") };
-			foreach (var (key, value) in fields)
-				nodes.Add(new MiniYamlNode(key, value));
-
-			return FieldLoader.Load<ArmamentInfo>(new MiniYaml("", nodes));
+			return TraitYaml.Load<ArmamentInfo>(fields.Prepend(("Weapon", "Flare")).ToArray());
 		}
 
 		[Test]

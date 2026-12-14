@@ -22,22 +22,13 @@ namespace OpenRA.Mods.YR.Tests
 	[TestFixture]
 	public class AirstrikeOnAttackInfoTest
 	{
-		static T Load<T>(params (string Key, string Value)[] fields) where T : new()
-		{
-			var nodes = new List<MiniYamlNode>();
-			foreach (var (key, value) in fields)
-				nodes.Add(new MiniYamlNode(key, value));
-
-			return FieldLoader.Load<T>(new MiniYaml("", nodes));
-		}
-
 		// Checks a unit named "boris" that has an armament named "secondary" and calls the plane "plane", whose traits
 		// are given: by default an attack, an ammunition pool and a Rearmable that names no building.
 		static void Check((string Key, string Value)[] fields, TraitInfo[] planeTraits = null)
 		{
 			planeTraits ??= new TraitInfo[]
 			{
-				Load<AttackAircraftInfo>(), Load<AmmoPoolInfo>(), Load<RearmableInfo>(("RearmActors", ""))
+				TraitYaml.Load<AttackAircraftInfo>(), TraitYaml.Load<AmmoPoolInfo>(), TraitYaml.Load<RearmableInfo>(("RearmActors", ""))
 			};
 
 			var rules = new Ruleset(
@@ -45,9 +36,9 @@ namespace OpenRA.Mods.YR.Tests
 				new Dictionary<string, WeaponInfo>(),
 				null, null, null, null, null);
 
-			var info = Load<AirstrikeOnAttackInfo>(fields);
+			var info = TraitYaml.Load<AirstrikeOnAttackInfo>(fields);
 			info.RulesetLoaded(rules, new ActorInfo("boris", info,
-				Load<ArmamentInfo>(("Name", "secondary"), ("Weapon", "Flare"))));
+				TraitYaml.Load<ArmamentInfo>(("Name", "secondary"), ("Weapon", "Flare"))));
 		}
 
 		static void AssertRefused(TestDelegate check, string named)
@@ -100,21 +91,21 @@ namespace OpenRA.Mods.YR.Tests
 		public void APlaneThatCantAttackIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
-				new TraitInfo[] { Load<AmmoPoolInfo>(), Load<RearmableInfo>(("RearmActors", "")) }), "AttackAircraft");
+				new TraitInfo[] { TraitYaml.Load<AmmoPoolInfo>(), TraitYaml.Load<RearmableInfo>(("RearmActors", "")) }), "AttackAircraft");
 		}
 
 		[Test]
 		public void APlaneWithoutAmmunitionIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
-				new TraitInfo[] { Load<AttackAircraftInfo>(), Load<RearmableInfo>(("RearmActors", "")) }), "AmmoPool");
+				new TraitInfo[] { TraitYaml.Load<AttackAircraftInfo>(), TraitYaml.Load<RearmableInfo>(("RearmActors", "")) }), "AmmoPool");
 		}
 
 		[Test]
 		public void APlaneWithoutRearmableIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
-				new TraitInfo[] { Load<AttackAircraftInfo>(), Load<AmmoPoolInfo>() }), "Rearmable");
+				new TraitInfo[] { TraitYaml.Load<AttackAircraftInfo>(), TraitYaml.Load<AmmoPoolInfo>() }), "Rearmable");
 		}
 
 		[Test]
@@ -123,7 +114,7 @@ namespace OpenRA.Mods.YR.Tests
 			AssertRefused(() => Check(new[] { ("UnitType", "plane") },
 				new TraitInfo[]
 				{
-					Load<AttackAircraftInfo>(), Load<AmmoPoolInfo>(), Load<RearmableInfo>(("RearmActors", "afld"))
+					TraitYaml.Load<AttackAircraftInfo>(), TraitYaml.Load<AmmoPoolInfo>(), TraitYaml.Load<RearmableInfo>(("RearmActors", "afld"))
 				}), "Rearmable");
 		}
 	}

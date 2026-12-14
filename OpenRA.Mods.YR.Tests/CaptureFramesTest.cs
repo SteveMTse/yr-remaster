@@ -9,7 +9,6 @@
  */
 #endregion
 
-using System.Collections.Generic;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Traits;
@@ -23,11 +22,9 @@ namespace OpenRA.Mods.YR.Tests
 	{
 		static void Load(string ticks, string recordMargin = null)
 		{
-			var nodes = new List<MiniYamlNode> { new("Ticks", ticks) };
-			if (recordMargin != null)
-				nodes.Add(new("RecordMargin", recordMargin));
-
-			var info = FieldLoader.Load<CaptureFramesInfo>(new MiniYaml("", nodes));
+			var info = recordMargin == null
+				? TraitYaml.Load<CaptureFramesInfo>(("Ticks", ticks))
+				: TraitYaml.Load<CaptureFramesInfo>(("Ticks", ticks), ("RecordMargin", recordMargin));
 			((IRulesetLoaded<ActorInfo>)info).RulesetLoaded(null, null);
 		}
 

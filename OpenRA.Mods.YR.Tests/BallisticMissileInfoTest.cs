@@ -9,7 +9,6 @@
  */
 #endregion
 
-using System.Collections.Generic;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Traits;
 
@@ -22,11 +21,7 @@ namespace OpenRA.Mods.YR.Tests
 	{
 		static void Check(params (string Key, string Value)[] fields)
 		{
-			var nodes = new List<MiniYamlNode>();
-			foreach (var (key, value) in fields)
-				nodes.Add(new MiniYamlNode(key, value));
-
-			var info = FieldLoader.Load<BallisticMissileInfo>(new MiniYaml("", nodes));
+			var info = TraitYaml.Load<BallisticMissileInfo>(fields);
 			info.RulesetLoaded(null, new ActorInfo("missile", info));
 		}
 
