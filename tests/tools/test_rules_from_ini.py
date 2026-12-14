@@ -200,6 +200,7 @@ def test_the_committed_mapping_loads() -> None:
         "AirstrikePower",
         "PsychicDominatorPower",
     )
+    assert MAPPING.harmless_warhead_flags == ("MindControl",)
     assert MAPPING.power_rows == (
         r.PowerRow("RechargeTime", "ChargeInterval", "minutes", "BuildingTypes", powers),
     )

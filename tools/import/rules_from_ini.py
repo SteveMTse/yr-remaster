@@ -277,6 +277,7 @@ class Mapping:
     flag_inherit_rows: tuple[FlagInheritRow, ...] = ()
     general_rows: tuple[GeneralRow, ...] = ()
     general_weapon_rows: tuple[GeneralWeaponRow, ...] = ()
+    harmless_warhead_flags: tuple[str, ...] = ()
 
 
 @dataclass
@@ -588,6 +589,7 @@ def load_mapping(text: str) -> Mapping:
         "flag_inherit",
         "general",
         "general_weapon",
+        "harmless_warhead_flags",
     }
     unknown = sorted(set(parsed) - required - optional)
     if unknown:
@@ -615,6 +617,9 @@ def load_mapping(text: str) -> Mapping:
         flag_inherit_rows=_flag_inherit_rows(parsed, known_lists),
         general_rows=_general_rows(parsed),
         general_weapon_rows=_general_weapon_rows(parsed),
+        harmless_warhead_flags=(
+            _names(parsed, "harmless_warhead_flags") if "harmless_warhead_flags" in parsed else ()
+        ),
     )
 
 
@@ -1488,6 +1493,15 @@ def _one_damage_warhead(node: Node, mapping: Mapping, summary: ImportSummary) ->
     return None
 
 
+def _is_harmless(rules: IniFile, warhead_name: str, flags: tuple[str, ...]) -> bool:
+    """Whether the INI warhead sets one of `flags`, which make its weapon's Damage mean something other than
+    harm, as a control weapon's is how many units it holds (D-056)."""
+    section = rules.section(warhead_name)
+    if section is None:
+        return False
+    return any((entry := section.get(flag)) is not None and ini_bool(entry.text) for flag in flags)
+
+
 def _warheads_of_type(node: Node, warhead_type: str) -> list[str]:
     """The weapon's warhead children whose value names `warhead_type`."""
     return [key for key, child in node.nodes.items() if child.value == warhead_type]
@@ -1602,6 +1616,8 @@ def _import_weapons(
             string_keys=string_keys,
         )
 
+        if _is_harmless(rules, warhead.text, mapping.harmless_warhead_flags):
+            continue
         warhead_key = _one_damage_warhead(node, mapping, summary)
         if warhead_key is None:
             continue

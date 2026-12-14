@@ -11,7 +11,8 @@
 # `removes_if`, false unless the row gives it.
 # [[weapon]] rows set fields of the weapon itself, for sections that have a Warhead key.
 # [[damage_warhead]] rows set fields of the weapon's one damage warhead; the importer also
-# sets that warhead's Versus from the Verses of the INI warhead the weapon names.
+# sets that warhead's Versus from the Verses of the INI warhead the weapon names, unless that
+# warhead sets a flag of `harmless_warhead_flags`.
 # [[warhead_field]] rows set `field` of every warhead of the type `warhead` that a weapon the
 # [[weapon]] rows read carries, from the same section.
 # [[spawner]] rows name the trait field that takes the load a launcher's section names with
@@ -32,6 +33,11 @@
 
 actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"]
 damage_warheads = ["SpreadDamage", "TargetDamage"]
+
+# A warhead that sets one of these flags does no harm with its weapon's Damage, which means
+# something else: a control weapon's is how many units it holds (D-056). Such a weapon's damage
+# warhead takes neither the Damage nor the warhead's Verses.
+harmless_warhead_flags = ["MindControl"]
 
 [[actor]]
 ini = "Strength"

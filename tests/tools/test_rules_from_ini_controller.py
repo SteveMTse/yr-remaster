@@ -217,3 +217,65 @@ def test_an_infinite_controller_that_names_no_controlling_condition_takes_no_ove
     actor_tree, summary = _import(INFINITE, LEVELS, _index(_node()), overload=True)
     assert set(actor_tree["tpsi"]) == {"MindController"}
     assert (summary.overloads, summary.kept) == (0, [NO_CONDITION])
+
+
+# A control weapon's warhead does no harm
+
+
+WEAPON_ROWS = (
+    '[[weapon]]\nini = "ROF"\nfield = "ReloadDelay"\nconversion = "frames"\n\n'
+    '[[weapon]]\nini = "Range"\nfield = "Range"\nconversion = "cells"\n\n'
+    '[[damage_warhead]]\nini = "Damage"\nfield = "Damage"\nconversion = "integer"\n'
+)
+HARMLESS = 'harmless_warhead_flags = ["MindControl"]\n'
+CONTROL_WEAPON = """\
+[TCONTROL]
+Damage=3
+ROF=50
+Range=6
+Warhead=TPSIWH
+
+[TPSIWH]
+MindControl=yes
+Verses=0%,10%,20%,30%,40%,50%,60%,70%,80%,90%,100%
+"""
+CONTROL_INDEX = json.dumps(
+    {
+        "actors": {},
+        "weapons": {"TCONTROL": _node(**{"Warhead@1Dam": _node("TargetDamage", Damage=_node("0"))})},
+    }
+)
+
+
+def _import_weapon(mapping: str, rules: str = CONTROL_WEAPON) -> tuple[dict[str, Any], r.ImportSummary]:
+    _, weapon_tree, summary = _import_with(LISTS + mapping, rules, CONTROL_INDEX)
+    return weapon_tree, summary
+
+
+def test_a_control_weapons_warhead_keeps_its_damage_and_versus_while_the_weapon_takes_its_rows() -> None:
+    weapon_tree, summary = _import_weapon(HARMLESS + WEAPON_ROWS)
+    assert weapon_tree == {"TCONTROL": {"ReloadDelay": "50", "Range": "6c0"}}
+    assert (summary.weapons, summary.without_one_damage_warhead, summary.kept) == (1, 0, [])
+
+
+@pytest.mark.parametrize("flag", ["MindControl=no", "MindControl=perhaps", "Bright=yes"])
+def test_a_warhead_that_doesnt_set_the_flag_harms_with_its_weapons_damage(flag: str) -> None:
+    weapon_tree, _ = _import_weapon(HARMLESS + WEAPON_ROWS, CONTROL_WEAPON.replace("MindControl=yes", flag))
+    assert weapon_tree["TCONTROL"]["Warhead@1Dam"][1]["Damage"] == "3"
+
+
+def test_a_table_without_harmless_flags_imports_every_warheads_damage() -> None:
+    weapon_tree, _ = _import_weapon(WEAPON_ROWS)
+    assert weapon_tree["TCONTROL"]["Warhead@1Dam"][1]["Damage"] == "3"
+
+
+def test_a_weapon_whose_warhead_has_no_section_isnt_taken_for_harmless() -> None:
+    rules = CONTROL_WEAPON[: CONTROL_WEAPON.index("[TPSIWH]")]
+    weapon_tree, _ = _import_weapon(HARMLESS + WEAPON_ROWS, rules)
+    assert weapon_tree["TCONTROL"]["Warhead@1Dam"] == ("TargetDamage", {"Damage": "3"})
+
+
+@pytest.mark.parametrize("value", ['"MindControl"', "[1]", '[""]'])
+def test_harmless_flags_that_arent_a_list_of_names_are_refused(value: str) -> None:
+    with pytest.raises(r.RulesImportError, match=r"^mapping: harmless_warhead_flags "):
+        r.load_mapping(LISTS + f"harmless_warhead_flags = {value}\n")
