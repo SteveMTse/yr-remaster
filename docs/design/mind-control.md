@@ -18,15 +18,14 @@ rule of ours.
 
 ## What upstream does
 
-`MindController` takes a unit when one of its named armaments attacks
-(`MindController.cs:80`, `:85`): it refuses an allied target (`:91`), throws if the target
-has no `MindControllable` (`:94`, `:96`), skips a target whose trait is disabled or paused
-(`:102`), and refuses a take at capacity unless it discards (`:105`). A take adds the unit
-to its list, grants its `ControllingCondition` once more and links the unit (`:108` to
-`:110`); with `DiscardOldest`, a take past capacity then frees the oldest unit on the list
-(`:115`). Its capacity is unlimited at zero or below (`:27`). It frees every unit it holds
-when it is killed, disposed of or disabled (`:134`, `:139`, `:144`), but not when it is
-paused, and it has no handler for a change of its own owner.
+`MindController` takes a unit when one of its named armaments attacks (its `Attacking`): it
+refuses an allied target, throws if the target has no `MindControllable`, skips a target
+whose trait is disabled or paused, and refuses a take at capacity unless it discards. A
+take adds the unit to its list, grants its `ControllingCondition` once more and links the
+unit; with `DiscardOldest`, a take past capacity then frees the oldest unit on the list.
+Its capacity is unlimited at zero or below (its `Capacity`). It frees every unit it holds
+when it is killed, disposed of or disabled (its `Killed`, `Disposing` and `TraitDisabled`),
+but not when it is paused, and it has no handler for a change of its own owner.
 
 `MindControllable.LinkMaster` cancels the unit's activities, records its owner as its
 creator if it has no master, and gives it to its master's owner (`MindControllable.cs:53`
@@ -89,8 +88,8 @@ than its own; the last level's has no upper bound. The Mastermind's `MindControl
 unlimited capacity and never discards. Its overload damage goes through its damage
 modifiers, as any damage does, so a Mastermind that a chrono beam holds takes none (D-052),
 and its overload can kill it like any other damage, which frees every unit it holds
-(`MindController.cs:134`). Its death type is the overload's own, so that it can have the
-original's `MasterMindOverloadDeathSound`.
+(`MindController`'s `Killed`). Its death type is the overload's own, so that it can have
+the original's `MasterMindOverloadDeathSound`.
 
 ### The psychic tower
 
@@ -122,10 +121,11 @@ takes `MindControllable`, its target type and its overlay off every unit marked 
 M3c's rows take traits off. It leaves the arc (`WithMindControlArc`), which a controller
 draws its own arcs with; on a unit that neither controls nor can be controlled, it draws
 nothing. With no `MindControllable` a unit is no control weapon's target, and the dominator
-doesn't take it. Upstream's throw for a target without the trait (`MindController.cs:96`)
-stays: only a rules mistake can reach it, and a lint of ours, `CheckMindControl`, finds
-that mistake before a game starts. Immunity to psychic damage (`ImmuneToPsionicWeapons`)
-belongs to the psychic wave, not to control, and comes with the wave.
+doesn't take it. Upstream's throw for a target without the trait (in `MindController`'s
+`Attacking`) stays: only a rules mistake can reach it, and a lint of ours,
+`CheckMindControl`, finds that mistake before a game starts. Immunity to psychic damage
+(`ImmuneToPsionicWeapons`) belongs to the psychic wave, not to control, and comes with the
+wave.
 
 ### A held unit is not taken again
 
@@ -206,8 +206,8 @@ rectangle of cells and it acts at once (task 0740).
 - **A unit under a chrono beam** (M3c) is no control weapon's target, since the frozen
   condition leaves it only the temporal weapons' target types (D-052), and the dominator
   doesn't take it: its `MindControllable` pauses with the hold, and the dominator passes
-  over a paused one, as a controller does (`MindController.cs:102`). A controller under the
-  beam keeps its units and takes none: its armaments pause, and so does its
+  over a paused one, as a controller does (in `MindController`'s `Attacking`). A controller
+  under the beam keeps its units and takes none: its armaments pause, and so does its
   `MindController`, which `CheckFrozenActors` now checks. A unit a beam holds that its
   controller frees changes hands, so the beams let it go (D-052).
 
@@ -217,15 +217,15 @@ rectangle of cells and it acts at once (task 0740).
 |---|---|---|---|
 | A controller of a capacity of one, holding a unit, is ordered to take another | The first goes back to its creator, and the second becomes the controller's side's | a capacity of one discards (D-056) | `one-switches` |
 | A controller of a capacity above one, full, has an enemy in range | It doesn't fire, and takes nothing | its armament fires only while it holds fewer units than its capacity (D-056) | `full-holds-fire` |
-| A unit of that full controller dies | Its slot frees at the end of the tick, and the controller fires again | `MindControllable.cs:113`, `MindController.cs:72` | `full-takes-again` |
+| A unit of that full controller dies | Its slot frees at the end of the tick, and the controller fires again | `MindControllable.cs:113`, `MindController.UnlinkSlave` | `full-takes-again` |
 | The Mastermind holds no unit, or its count is in a level whose damage is zero | It takes no damage | no `ChangesHealth` applies (D-057) | `overload-none` |
 | Its count is in a level that does harm | It takes that level's damage once every interval of that level | one `ChangesHealth` per level (D-057) | `overload-damages` |
 | Its units die until its count is in no level that does harm | The damage stops | no harmful level's condition holds | `overload-stops` |
-| It dies of its overload | Every unit it holds goes back to its creator | `MindController.cs:134` | `overload-dies-frees` |
+| It dies of its overload | Every unit it holds goes back to its creator | `MindController`'s `Killed` | `overload-dies-frees` |
 | A chrono beam holds the overloaded Mastermind | It takes no overload damage while held, and keeps its units | the hold's damage modifiers and pause (D-052) | `overload-held` |
 | A chrono beam holds a controller that holds a unit | It keeps the unit, and takes no other until let go | its armaments and `MindController` pause with the hold (D-052) | `controller-frozen` |
-| A controller is killed | Its units go back to their creators | `MindController.cs:134` | `controller-killed` |
-| A tower is sold while it holds a unit | The unit goes back to its creator | the sale disposes of the tower, `MindController.cs:139` | `tower-sold` |
+| A controller is killed | Its units go back to their creators | `MindController`'s `Killed` | `controller-killed` |
+| A tower is sold while it holds a unit | The unit goes back to its creator | the sale disposes of the tower (`MindController`'s `Disposing`) | `tower-sold` |
 | A controller is erased by a chrono beam | Its units go back to their creators | an erase is a kill (D-049) | `controller-erased` |
 | A tower loses its power while it holds a unit | It doesn't fire, and keeps it | its armament pauses (open question 7) | `tower-unpowered` |
 | A controller boards a transport, which another side then takes | It keeps its units aboard, and frees them as the transport changes hands | D-058 | `controller-carried-off` |
@@ -256,9 +256,9 @@ rectangle of cells and it acts at once (task 0740).
   engine's `ChangesHealth` already hurts an actor on an interval under a condition; a trait
   would repeat both.
 - **A master behind permanent control**, an actor of the power's that holds the units.
-  Rejected: `MindController` frees its units when it dies or is disposed of
-  (`MindController.cs:134`, `:139`), so that actor would have to be unkillable and never
-  removed for the rest of the game.
+  Rejected: `MindController` frees its units when it dies or is disposed of (its `Killed`
+  and `Disposing`), so that actor would have to be unkillable and never removed for the
+  rest of the game.
 - **A method of `MindControllable` for a link with no master.** Rejected as unneeded: a
   plain change of owner already frees the unit from its master and leaves the next
   controller to record its new creator.
@@ -333,6 +333,9 @@ in the AI's lists.
 - The dominator's warnings, EVA notifications and sounds: M5, with the other
   superweapons'.
 - The survivors a destroyed dominator leaves, once the Yuri side's infantry exists (M4c).
+- Units that upstream leaves without `MindControllable`: the importer takes the trait off a
+  unit its rules make immune, but never adds it to one upstream's rules leave without it.
+  M5's faithfulness pass compares every unit's immunity with its rules.
 
 ## Open questions
 
