@@ -820,15 +820,15 @@ soon as the hold ends. The patch is an upstream candidate.
 Context: the original's held unit can neither move nor fire, and only other beams can hit
 it. Units have other ways to act, or to get away from the erase: a leap that lands, a
 deploy, a transform, a desolator's eruption, a teleport, a sale, a chronoshift, a crush
-by an enemy tank, a chrono miner's jump home. The engine pauses or disables each trait on
-its own condition, so the rules have to stop them one by one.
+by an enemy tank, a chrono miner's jump home. Each trait is paused or disabled only by
+the conditions its own rules name, so the rules have to stop them one by one.
 Decision: each such trait names the frozen condition in `rules/frozen.yaml`, and the
-`CheckFrozenActors` lint finds one that doesn't, by its type for `Crushable` and
+`CheckFrozenActors` lint finds any that doesn't, by its type for `Crushable` and
 `PortableChrono`, whose rules types the engine keeps to itself. A held building can't be
-sold, so its owner can't escape the erase for a refund. A held unit's orders wait, as
-upstream's paused movement does, and go on once the hold ends; a leaper's wait too, with
-D-054. A held chrono miner neither jumps home, since its jump waits while it can't move,
-nor harvests, with D-053.
+sold, so its owner gets no refund for one the erase is ending. A held unit's orders wait,
+as upstream's paused movement does, and go on once the hold ends; a leaper's wait too,
+with D-054. A held chrono miner neither jumps home nor harvests: its jump waits while it
+can't move, and so does its harvest, with D-053.
 Rejected: cancelling a held unit's orders as the hold starts, which drops a player's
 queue for a hold that may last a moment; stopping a held building's production, power,
 support powers and repairs, which nothing we have read says the original does.
@@ -841,12 +841,12 @@ refund and all, since the engine's sale can't be stopped once it has begun.
 
 ## D-053 — A held miner takes in no ore (2026-12-14, M3)
 Context: a miner that a temporal beam held as it harvested went on filling up. The
-engine's `HarvestResource` takes in a bale every load delay where the miner stands, and
-checks only that its `Harvester` is enabled, so pausing the miner's `Mobile`, as a hold
-does, stops it driving but not harvesting.
+engine's `HarvestResource` takes in a bale from the miner's cell, then waits a load delay
+before the next, and checks only that its `Harvester` is enabled, so pausing the miner's
+`Mobile`, as a hold does, stops it driving but not harvesting.
 Decision: engine patch 0011 has `HarvestResource` wait, keeping its activity, while the
-harvester's `Mobile` is paused, as `Move` and `Turn` wait. The miner harvests on once the
-hold ends.
+harvester's `Mobile` is paused, as `Move` and `Turn` wait. The miner goes on harvesting
+once the hold ends.
 Rejected: disabling `Harvester` on the frozen condition, which ends the miner's
 `FindAndDeliverResources`, and nothing starts it again once the hold ends: the engine
 queues it only as a harvester is created, docks or is ordered to harvest; a
@@ -860,13 +860,13 @@ Context: D-052 has a held unit's orders wait, but a drone or a dog ordered at a 
 while held dropped the order. The engine's `LeapAttack` ends once the leaper has no valid
 weapon, and counts a paused armament as invalid, while its `Attack` keeps its target and
 holds its fire for as long as the attack is paused. A held leaper's armaments pause, so
-that one held in the air lands without biting (D-052).
+that a leaper held in the air lands without biting (D-052).
 Decision: engine patch 0012 has `LeapAttack` wait while its attack trait is paused, and
 leap once it can again, as `Attack` does.
 Rejected: leaving a held leaper's armaments unpaused, which lets one held in the air bite
-as it lands; an `AttackLeap` of our own that queues a copy of `LeapAttack`, some 230
-lines of the engine's to keep in step with it, which patches 0009 and 0010 already
-change in place.
+as it lands; an `AttackLeap` of our own that queues a copy of `LeapAttack`, some 180
+lines of the engine's to keep in step with it, which patches 0009 and 0010 already change
+in place.
 Consequences: a drone or dog ordered at a target while held leaps at it once the hold
 ends, and so does any leaper whose attack is paused by another condition. The patch is an
 upstream candidate.
