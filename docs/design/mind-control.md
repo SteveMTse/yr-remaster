@@ -175,14 +175,15 @@ unit of the owner's that an enemy controller takes on the tick the power takes w
 passed over as the owner's own, then become the enemy's for good at the frame's end.
 
 Taking a unit for good is a plain change of owner, which a unit of the owner's that one of
-the owner's controllers holds doesn't need; one that a controller took on the same tick
-gets it after the take's own change, at the frame's end. The effect unlinks a held unit
-from its master at once, as a change of owner would at the frame's end
-(`MindControllable.cs:123`), which frees its controller's slot, so that a controller that
-frees its units later in the tick passes over it; a controller taken this way frees its own
-units (D-058), but not one taken with it. Nothing can send the unit back: it has no master
-to free it, and a controller that takes it later records the owner the unit has then as its
-creator, since `LinkMaster` records the creator of a unit with no master
+the owner's controllers holds doesn't need; a unit that a controller took on the same tick
+gets it after the change that the controller's take queued, at the frame's end. The effect
+unlinks a held unit from its master at once, as a change of owner would only at the frame's
+end (`MindControllable.cs:123`). Its controller's slot frees at the frame's end, as
+`UnlinkMaster` queues it, but a controller that frees its units later in the tick already
+passes over the unit, whose master it no longer is: a controller taken this way frees its
+own units (D-058), but not one taken with it. Nothing can send the unit back: it has no
+master to free it, and a controller that takes it later records the owner the unit has then
+as its creator, since `LinkMaster` records the creator of a unit with no master
 (`MindControllable.cs:55`), so freeing it then returns it to the power's owner. The power
 grants each unit it takes a condition through the unit's `ExternalCondition`, for the
 original's mark over a unit held for good (`PermaControlledAnimationType`).
