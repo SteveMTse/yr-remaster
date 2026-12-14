@@ -123,6 +123,28 @@ def test_delegate_warns_when_nothing_comes_back(server: type[_FakeLMStudio]) -> 
     assert any("no answer, nothing at all" in warning for warning in result["warnings"])
 
 
+def test_delegate_sends_the_reasoning_effort_only_when_asked(server: type[_FakeLMStudio]) -> None:
+    delegate.delegate("x", task_id="t5")
+    assert "reasoning_effort" not in server.last_request
+
+    result = delegate.delegate("x", task_id="t6", reasoning_effort="none")
+    assert server.last_request["reasoning_effort"] == "none"
+    assert result["reasoning_effort"] == "none"
+
+
+@pytest.mark.usefixtures("server")
+def test_cli_passes_the_reasoning_effort_on(capsys: pytest.CaptureFixture[str]) -> None:
+    assert delegate.main(["--task", "x", "--task-id", "t7", "--reasoning-effort", "low"]) == 0
+    assert _FakeLMStudio.last_request["reasoning_effort"] == "low"
+    assert json.loads(capsys.readouterr().out)["reasoning_effort"] == "low"
+
+
+@pytest.mark.usefixtures("server")
+def test_cli_refuses_an_unknown_reasoning_effort() -> None:
+    with pytest.raises(SystemExit):
+        delegate.main(["--task", "x", "--reasoning-effort", "max"])
+
+
 @pytest.mark.parametrize("name", ["ra2.mix", ".env", "LANGMD.CSF", "id_ed25519"])
 @pytest.mark.usefixtures("server")
 def test_refuses_game_data_and_secrets(tmp_path: pathlib.Path, name: str) -> None:

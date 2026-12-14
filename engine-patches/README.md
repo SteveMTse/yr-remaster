@@ -1,0 +1,21 @@
+# Engine patches
+
+Small changes to the OpenRA engine that the mod can't make from its own code. Each one
+is written to upstream standard and has a DECISIONS entry that says why the mod-side
+alternatives didn't work.
+
+| Patch | What | Decision |
+|-------|------|----------|
+| `0001-sdl2-window-graphics-api.patch` | Lets a platform that renders through another graphics API reuse the SDL2 window, input and cursors | D-019 |
+
+`fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
+the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch
+is added, removed or changed, the next `make` fetches the engine again and applies the
+new set, so a patch is never applied twice or half.
+
+With `AUTOMATIC_ENGINE_MANAGEMENT="False"`, apply the patches yourself from the engine
+directory (`patch -p1 -i ../engine-patches/<name>.patch`). Then write the list the same
+way `fetch-engine.sh` does, one line per patch: `<name> <cksum output>`.
+
+To change a patch, edit a pristine copy of the engine's files, then write the patch
+with `diff -ruN` (`a/` and `b/` prefixes, no timestamps, `/dev/null` for new files).

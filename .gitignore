@@ -104,3 +104,7 @@ DerivedData/
 .coverage
 coverage.xml
 __pycache__/
+
+# Swift Package Manager build products and Xcode state (platform/apple)
+.build/
+.swiftpm/

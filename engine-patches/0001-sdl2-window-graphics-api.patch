@@ -1,0 +1,570 @@
+Lets platforms that render through another graphics API reuse the SDL2 window.
+
+The window, input, cursors and clipboard of OpenRA.Platforms.Default don't depend
+on OpenGL, but the window class created the GL context itself and was internal.
+The OpenGL parts (profile probing, window flag, attributes, drawable size, the
+macOS async-dispatch hint and context creation) move unchanged into
+OpenGLGraphicsApi, behind a public ISdl2GraphicsApi.
+DefaultPlatform.CreateSdl2Window creates the window with any implementation of it.
+The Default platform behaves as before.
+
+Used by OpenRA.Platforms.Metal (docs/design/metal-renderer.md, D-019).
+
+--- a/OpenRA.Platforms.Default/DefaultPlatform.cs
++++ b/OpenRA.Platforms.Default/DefaultPlatform.cs
+@@ -19,7 +19,15 @@
+ 		public IPlatformWindow CreateWindow(
+ 			Size size, WindowMode windowMode, float scaleModifier, int vertexBatchSize, int indexBatchSize, int videoDisplay, GLProfile profile)
+ 		{
+-			return new Sdl2PlatformWindow(size, windowMode, scaleModifier, vertexBatchSize, indexBatchSize, videoDisplay, profile);
++			return CreateSdl2Window(size, windowMode, scaleModifier, vertexBatchSize, indexBatchSize, videoDisplay,
++				new OpenGLGraphicsApi(profile, windowMode));
++		}
++
++		// Creates the SDL2 window, input and cursors of this platform, rendering through any graphics API.
++		public static IPlatformWindow CreateSdl2Window(Size size, WindowMode windowMode, float scaleModifier,
++			int vertexBatchSize, int indexBatchSize, int videoDisplay, ISdl2GraphicsApi graphicsApi)
++		{
++			return new Sdl2PlatformWindow(size, windowMode, scaleModifier, vertexBatchSize, indexBatchSize, videoDisplay, graphicsApi);
+ 		}
+ 
+ 		public ISoundEngine CreateSound(string device)
+--- /dev/null
++++ b/OpenRA.Platforms.Default/ISdl2GraphicsApi.cs
+@@ -0,0 +1,44 @@
++#region Copyright & License Information
++/*
++ * Copyright (c) The OpenRA Developers and Contributors
++ * This file is part of OpenRA, which is free software. It is made
++ * available to you under the terms of the GNU General Public License
++ * as published by the Free Software Foundation, either version 3 of
++ * the License, or (at your option) any later version. For more
++ * information, see COPYING.
++ */
++#endregion
++
++using System;
++using OpenRA.Primitives;
++using SDL2;
++
++namespace OpenRA.Platforms.Default
++{
++	// The graphics API that renders into an SDL2 window.
++	// The window, input, cursors and clipboard don't depend on it, so a platform that renders
++	// through another API can reuse them by passing its own implementation to DefaultPlatform.CreateSdl2Window.
++	public interface ISdl2GraphicsApi
++	{
++		// The window flag that prepares the SDL window for this API.
++		SDL.SDL_WindowFlags WindowFlag { get; }
++
++		// The OpenGL profile in use, or GLProfile.Automatic for other APIs.
++		GLProfile Profile { get; }
++
++		// The OpenGL profiles that work on this system, or none for other APIs.
++		GLProfile[] SupportedProfiles { get; }
++
++		// Called first, before SDL is initialized. The API may initialize and shut down SDL itself to test the system.
++		void Initialize();
++
++		// Called after SDL is initialized and before the window is created.
++		void SetWindowAttributes();
++
++		// The size of the area the API renders into, in pixels.
++		Size GetDrawableSize(IntPtr sdlWindow);
++
++		// Called once the window is set up.
++		IGraphicsContext CreateContext(IPlatformWindow window, IntPtr sdlWindow, int vertexBatchSize, int indexBatchSize);
++	}
++}
+--- /dev/null
++++ b/OpenRA.Platforms.Default/OpenGLGraphicsApi.cs
+@@ -0,0 +1,169 @@
++#region Copyright & License Information
++/*
++ * Copyright (c) The OpenRA Developers and Contributors
++ * This file is part of OpenRA, which is free software. It is made
++ * available to you under the terms of the GNU General Public License
++ * as published by the Free Software Foundation, either version 3 of
++ * the License, or (at your option) any later version. For more
++ * information, see COPYING.
++ */
++#endregion
++
++using System;
++using System.Collections.Generic;
++using System.Linq;
++using OpenRA.Primitives;
++using SDL2;
++
++namespace OpenRA.Platforms.Default
++{
++	sealed class OpenGLGraphicsApi : ISdl2GraphicsApi
++	{
++		readonly GLProfile requestProfile;
++		readonly WindowMode windowMode;
++
++		public SDL.SDL_WindowFlags WindowFlag => SDL.SDL_WindowFlags.SDL_WINDOW_OPENGL;
++
++		public GLProfile Profile { get; private set; }
++
++		public GLProfile[] SupportedProfiles { get; private set; }
++
++		public OpenGLGraphicsApi(GLProfile requestProfile, WindowMode windowMode)
++		{
++			this.requestProfile = requestProfile;
++			this.windowMode = windowMode;
++		}
++
++		public void Initialize()
++		{
++			// Decide which OpenGL profile to use.
++			// Prefer standard GL over GLES provided by the native driver
++			var testProfiles = new List<GLProfile> { GLProfile.ANGLE, GLProfile.Modern, GLProfile.Embedded };
++			var errorLog = new List<string>();
++			SupportedProfiles = testProfiles
++				.Where(profile => CanCreateGLWindow(profile, errorLog))
++				.ToArray();
++
++			if (SupportedProfiles.Length == 0)
++			{
++				foreach (var error in errorLog)
++					Log.Write("graphics", error);
++
++				throw new InvalidOperationException("No supported OpenGL profiles were found.");
++			}
++
++			Profile = SupportedProfiles.Contains(requestProfile) ? requestProfile : SupportedProfiles[0];
++		}
++
++		public void SetWindowAttributes()
++		{
++			SetSDLAttributes(Profile);
++			Console.WriteLine($"Using SDL 2 with OpenGL ({Profile}) renderer");
++
++			// SDL expects OpenGL Context to be on the main thread on OSX by default.
++			// If this hint isn't set, window management calls will deadlock.
++			if (Platform.CurrentPlatform == PlatformType.OSX)
++				SDL.SDL_SetHint(SDL.SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH, "1");
++		}
++
++		public Size GetDrawableSize(IntPtr sdlWindow)
++		{
++			SDL.SDL_GL_GetDrawableSize(sdlWindow, out var width, out var height);
++			return new Size(width, height);
++		}
++
++		public IGraphicsContext CreateContext(IPlatformWindow window, IntPtr sdlWindow, int vertexBatchSize, int indexBatchSize)
++		{
++			// Run graphics rendering on a dedicated thread.
++			// The calling thread will then have more time to process other tasks, since rendering happens in parallel.
++			// If the calling thread is the main game thread, this means it can run more logic and render ticks.
++			// This is disabled when running in windowed mode on Windows because it breaks the ability to minimize/restore the window.
++			if (Platform.CurrentPlatform == PlatformType.Windows && windowMode == WindowMode.Windowed)
++			{
++				var ctx = new Sdl2GraphicsContext(window, sdlWindow);
++				ctx.InitializeOpenGL();
++				return ctx;
++			}
++
++			return new ThreadedGraphicsContext(new Sdl2GraphicsContext(window, sdlWindow), vertexBatchSize, indexBatchSize);
++		}
++
++		static void SetSDLAttributes(GLProfile profile)
++		{
++			SDL.SDL_GL_ResetAttributes();
++			SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_DOUBLEBUFFER, 1);
++			SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_RED_SIZE, 8);
++			SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_GREEN_SIZE, 8);
++			SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_BLUE_SIZE, 8);
++			SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_ALPHA_SIZE, 0);
++
++			var useAngle = profile == GLProfile.ANGLE ? "1" : "0";
++			SDL.SDL_SetHint("SDL_OPENGL_ES_DRIVER", useAngle);
++
++			switch (profile)
++			{
++				case GLProfile.Modern:
++					SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_CONTEXT_MAJOR_VERSION, 3);
++					SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_CONTEXT_MINOR_VERSION, 2);
++					SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_CONTEXT_PROFILE_MASK, (int)SDL.SDL_GLprofile.SDL_GL_CONTEXT_PROFILE_CORE);
++					break;
++				case GLProfile.ANGLE:
++				case GLProfile.Embedded:
++					SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_CONTEXT_MAJOR_VERSION, 3);
++					SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_CONTEXT_MINOR_VERSION, 0);
++					SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_CONTEXT_PROFILE_MASK, (int)SDL.SDL_GLprofile.SDL_GL_CONTEXT_PROFILE_ES);
++					break;
++			}
++		}
++
++		static bool CanCreateGLWindow(GLProfile profile, List<string> errorLog)
++		{
++			// Implementation inspired by TestIndividualGLVersion from Veldrid
++
++			// Need to create and destroy its own SDL contexts as a workaround for specific buggy drivers
++			if (SDL.SDL_Init(SDL.SDL_INIT_VIDEO) != 0)
++			{
++				// Continue to harvest additional SDL errors below
++				errorLog.Add($"{profile}: SDL init failed: {SDL.SDL_GetError()}");
++				SDL.SDL_ClearError();
++			}
++
++			SetSDLAttributes(profile);
++
++			const SDL.SDL_WindowFlags Flags = SDL.SDL_WindowFlags.SDL_WINDOW_HIDDEN | SDL.SDL_WindowFlags.SDL_WINDOW_OPENGL;
++			var window = SDL.SDL_CreateWindow("", 0, 0, 1, 1, Flags);
++			if (window == IntPtr.Zero || !string.IsNullOrEmpty(SDL.SDL_GetError()))
++			{
++				errorLog.Add($"{profile}: SDL window creation failed: {SDL.SDL_GetError()}");
++				SDL.SDL_ClearError();
++				SDL.SDL_Quit();
++				return false;
++			}
++
++			var context = SDL.SDL_GL_CreateContext(window);
++			if (context == IntPtr.Zero || SDL.SDL_GL_MakeCurrent(window, context) < 0)
++			{
++				errorLog.Add($"{profile}: GL context creation failed: {SDL.SDL_GetError()}");
++				SDL.SDL_ClearError();
++				SDL.SDL_DestroyWindow(window);
++				SDL.SDL_Quit();
++				return false;
++			}
++
++			// Distinguish between ANGLE and native GLES
++			var success = true;
++			if (profile == GLProfile.ANGLE || profile == GLProfile.Embedded)
++			{
++				var isAngle = SDL.SDL_GL_ExtensionSupported("GL_ANGLE_texture_usage") == SDL.SDL_bool.SDL_TRUE;
++				success = isAngle ^ (profile != GLProfile.ANGLE);
++				if (!success)
++					errorLog.Add(isAngle ? "GL profile is ANGLE" : "GL profile is Embedded");
++			}
++
++			SDL.SDL_GL_DeleteContext(context);
++			SDL.SDL_DestroyWindow(window);
++			SDL.SDL_Quit();
++			return success;
++		}
++	}
++}
+--- a/OpenRA.Platforms.Default/Sdl2GraphicsContext.cs
++++ b/OpenRA.Platforms.Default/Sdl2GraphicsContext.cs
+@@ -17,19 +17,21 @@
+ {
+ 	sealed class Sdl2GraphicsContext : ThreadAffine, IGraphicsContext
+ 	{
+-		readonly Sdl2PlatformWindow window;
++		readonly IPlatformWindow window;
++		readonly IntPtr sdlWindow;
+ 		IntPtr context;
+ 
+ 		public string GLVersion => OpenGL.Version;
+ 
+-		public Sdl2GraphicsContext(Sdl2PlatformWindow window)
++		public Sdl2GraphicsContext(IPlatformWindow window, IntPtr sdlWindow)
+ 		{
+ 			this.window = window;
++			this.sdlWindow = sdlWindow;
+ 
+ 			// SDL requires us to create the GL context on the main thread to avoid various platform-specific issues.
+ 			// We must then release it from the main thread before we rebind it to the render thread (in InitializeOpenGL below).
+-			context = SDL.SDL_GL_CreateContext(window.Window);
+-			if (context == IntPtr.Zero || SDL.SDL_GL_MakeCurrent(window.Window, IntPtr.Zero) < 0)
++			context = SDL.SDL_GL_CreateContext(sdlWindow);
++			if (context == IntPtr.Zero || SDL.SDL_GL_MakeCurrent(sdlWindow, IntPtr.Zero) < 0)
+ 				throw new InvalidOperationException($"Can not create OpenGL context. (Error: {SDL.SDL_GetError()})");
+ 		}
+ 
+@@ -37,7 +39,7 @@
+ 		{
+ 			SetThreadAffinity();
+ 
+-			if (SDL.SDL_GL_MakeCurrent(window.Window, context) < 0)
++			if (SDL.SDL_GL_MakeCurrent(sdlWindow, context) < 0)
+ 				throw new InvalidOperationException($"Can not bind OpenGL context. (Error: {SDL.SDL_GetError()})");
+ 
+ 			OpenGL.Initialize();
+@@ -135,7 +137,7 @@
+ 		public void Present()
+ 		{
+ 			VerifyThreadAffinity();
+-			SDL.SDL_GL_SwapWindow(window.Window);
++			SDL.SDL_GL_SwapWindow(sdlWindow);
+ 		}
+ 
+ 		static int ModeFromPrimitiveType(PrimitiveType pt)
+--- a/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
++++ b/OpenRA.Platforms.Default/Sdl2PlatformWindow.cs
+@@ -10,10 +10,8 @@
+ #endregion
+ 
+ using System;
+-using System.Collections.Generic;
+ using System.Diagnostics;
+ using System.Globalization;
+-using System.Linq;
+ using System.Runtime.InteropServices;
+ using OpenRA.Primitives;
+ using SDL2;
+@@ -35,8 +33,7 @@
+ 		float windowScale = 1f;
+ 		int2? lockedMousePosition;
+ 		float scaleModifier;
+-		readonly GLProfile profile;
+-		readonly GLProfile[] supportedProfiles;
++		readonly ISdl2GraphicsApi graphicsApi;
+ 
+ 		internal IntPtr Window
+ 		{
+@@ -100,23 +97,9 @@
+ 
+ 		public bool IsSuspended { get; internal set; }
+ 
+-		public GLProfile GLProfile
+-		{
+-			get
+-			{
+-				lock (syncObject)
+-					return profile;
+-			}
+-		}
++		public GLProfile GLProfile => graphicsApi.Profile;
+ 
+-		public GLProfile[] SupportedGLProfiles
+-		{
+-			get
+-			{
+-				lock (syncObject)
+-					return supportedProfiles;
+-			}
+-		}
++		public GLProfile[] SupportedGLProfiles => graphicsApi.SupportedProfiles;
+ 
+ 		public event Action<float, float, float, float> OnWindowScaleChanged = (oldNative, oldEffective, newNative, newEffective) => { };
+ 
+@@ -133,42 +116,26 @@
+ 		static extern IntPtr XFlush(IntPtr display);
+ 
+ 		public Sdl2PlatformWindow(Size requestEffectiveWindowSize, WindowMode windowMode,
+-			float scaleModifier, int vertexBatchSize, int indexBatchSize, int videoDisplay, GLProfile requestProfile)
++			float scaleModifier, int vertexBatchSize, int indexBatchSize, int videoDisplay, ISdl2GraphicsApi graphicsApi)
+ 		{
+ 			// Lock the Window/Surface properties until initialization is complete
+ 			lock (syncObject)
+ 			{
+ 				this.scaleModifier = scaleModifier;
++				this.graphicsApi = graphicsApi;
+ 
+ 				// Disable legacy scaling on Windows
+ 				if (Platform.CurrentPlatform == PlatformType.Windows)
+ 					SetProcessDPIAware();
+ 
+-				// Decide which OpenGL profile to use.
+-				// Prefer standard GL over GLES provided by the native driver
+-				var testProfiles = new List<GLProfile> { GLProfile.ANGLE, GLProfile.Modern, GLProfile.Embedded };
+-				var errorLog = new List<string>();
+-				supportedProfiles = testProfiles
+-					.Where(profile => CanCreateGLWindow(profile, errorLog))
+-					.ToArray();
++				graphicsApi.Initialize();
+ 
+-				if (supportedProfiles.Length == 0)
+-				{
+-					foreach (var error in errorLog)
+-						Log.Write("graphics", error);
+-
+-					throw new InvalidOperationException("No supported OpenGL profiles were found.");
+-				}
+-
+-				profile = supportedProfiles.Contains(requestProfile) ? requestProfile : supportedProfiles[0];
+-
+-				// Note: This must be called after the CanCreateGLWindow checks above,
+-				// which needs to create and destroy its own SDL contexts as a workaround for specific buggy drivers
++				// Note: This must be called after the graphics API is initialized,
++				// which may need to create and destroy its own SDL contexts as a workaround for specific buggy drivers
+ 				if (SDL.SDL_Init(SDL.SDL_INIT_VIDEO) != 0)
+ 					Log.Write("graphics", $"SDL initialisation failed: {SDL.SDL_GetError()}");
+ 
+-				SetSDLAttributes(profile);
+-				Console.WriteLine($"Using SDL 2 with OpenGL ({profile}) renderer");
++				graphicsApi.SetWindowAttributes();
+ 				if (videoDisplay < 0 || videoDisplay >= DisplayCount)
+ 					videoDisplay = 0;
+ 
+@@ -224,14 +191,14 @@
+ 
+ 				Console.WriteLine($"Using resolution: {windowSize.Width}x{windowSize.Height}");
+ 
+-				const SDL.SDL_WindowFlags WindowFlags = SDL.SDL_WindowFlags.SDL_WINDOW_OPENGL | SDL.SDL_WindowFlags.SDL_WINDOW_ALLOW_HIGHDPI;
++				var windowFlags = graphicsApi.WindowFlag | SDL.SDL_WindowFlags.SDL_WINDOW_ALLOW_HIGHDPI;
+ 
+ 				// HiDPI doesn't work properly on OSX with (legacy) fullscreen mode
+ 				if (Platform.CurrentPlatform == PlatformType.OSX && windowMode == WindowMode.Fullscreen)
+ 					SDL.SDL_SetHint(SDL.SDL_HINT_VIDEO_HIGHDPI_DISABLED, "1");
+ 
+ 				window = SDL.SDL_CreateWindow("OpenRA", SDL.SDL_WINDOWPOS_CENTERED_DISPLAY(videoDisplay), SDL.SDL_WINDOWPOS_CENTERED_DISPLAY(videoDisplay),
+-					windowSize.Width, windowSize.Height, WindowFlags);
++					windowSize.Width, windowSize.Height, windowFlags);
+ 
+ 				if (Platform.CurrentPlatform == PlatformType.Linux)
+ 				{
+@@ -267,14 +234,9 @@
+ 				if (Platform.CurrentPlatform == PlatformType.OSX)
+ 				{
+ 					// OSX defines the window size in "points", with a device-dependent number of pixels per point.
+-					// The window scale is simply the ratio of GL pixels / window points.
+-					SDL.SDL_GL_GetDrawableSize(Window, out var width, out var height);
+-					surfaceSize = new Size(width, height);
+-					windowScale = width * 1f / windowSize.Width;
+-
+-					// SDL expects OpenGL Context to be on the main thread on OSX by default.
+-					// If this hint isn't set, window management calls will deadlock.
+-					SDL.SDL_SetHint(SDL.SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH, "1");
++					// The window scale is simply the ratio of drawable pixels / window points.
++					surfaceSize = graphicsApi.GetDrawableSize(Window);
++					windowScale = surfaceSize.Width * 1f / windowSize.Width;
+ 				}
+ 				else
+ 					windowSize = new Size((int)(surfaceSize.Width / windowScale), (int)(surfaceSize.Height / windowScale));
+@@ -325,11 +287,9 @@
+ 						if (height != windowSize.Height)
+ 						{
+ 							windowSize = new Size(width, height);
++							surfaceSize = graphicsApi.GetDrawableSize(Window);
++							windowScale = surfaceSize.Width * 1f / windowSize.Width;
+ 
+-							SDL.SDL_GL_GetDrawableSize(Window, out width, out height);
+-							surfaceSize = new Size(width, height);
+-							windowScale = width * 1f / windowSize.Width;
+-
+ 							Console.WriteLine($"Using new resolution: {windowSize.Width}x{windowSize.Height}");
+ 						}
+ 					}
+@@ -338,19 +298,7 @@
+ 				Console.WriteLine($"Using window scale {windowScale:F2}");
+ 			}
+ 
+-			// Run graphics rendering on a dedicated thread.
+-			// The calling thread will then have more time to process other tasks, since rendering happens in parallel.
+-			// If the calling thread is the main game thread, this means it can run more logic and render ticks.
+-			// This is disabled when running in windowed mode on Windows because it breaks the ability to minimize/restore the window.
+-			if (Platform.CurrentPlatform == PlatformType.Windows && windowMode == WindowMode.Windowed)
+-			{
+-				var ctx = new Sdl2GraphicsContext(this);
+-				ctx.InitializeOpenGL();
+-				Context = ctx;
+-			}
+-			else
+-				Context = new ThreadedGraphicsContext(new Sdl2GraphicsContext(this), vertexBatchSize, indexBatchSize);
+-
++			Context = graphicsApi.CreateContext(this, window, vertexBatchSize, indexBatchSize);
+ 			Context.SetVSyncEnabled(Game.Settings.Graphics.VSync);
+ 
+ 			SDL.SDL_SetModState(SDL.SDL_Keymod.KMOD_NONE);
+@@ -448,16 +396,16 @@
+ 			// We need to recalculate our scale to account for the potential change in the actual rendered area
+ 			if (Platform.CurrentPlatform == PlatformType.OSX)
+ 			{
+-				SDL.SDL_GL_GetDrawableSize(Window, out var width, out var height);
++				var drawableSize = graphicsApi.GetDrawableSize(Window);
+ 
+-				if (width != SurfaceSize.Width || height != SurfaceSize.Height)
++				if (drawableSize != SurfaceSize)
+ 				{
+ 					float oldScale;
+ 					lock (syncObject)
+ 					{
+ 						oldScale = windowScale;
+-						surfaceSize = new Size(width, height);
+-						windowScale = width * 1f / windowSize.Width;
++						surfaceSize = drawableSize;
++						windowScale = drawableSize.Width * 1f / windowSize.Width;
+ 					}
+ 
+ 					OnWindowScaleChanged(oldScale, oldScale * scaleModifier, windowScale, windowScale * scaleModifier);
+@@ -511,84 +459,6 @@
+ 		{
+ 			VerifyThreadAffinity();
+ 			return Sdl2Input.SetClipboardText(text);
+-		}
+-
+-		static void SetSDLAttributes(GLProfile profile)
+-		{
+-			SDL.SDL_GL_ResetAttributes();
+-			SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_DOUBLEBUFFER, 1);
+-			SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_RED_SIZE, 8);
+-			SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_GREEN_SIZE, 8);
+-			SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_BLUE_SIZE, 8);
+-			SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_ALPHA_SIZE, 0);
+-
+-			var useAngle = profile == GLProfile.ANGLE ? "1" : "0";
+-			SDL.SDL_SetHint("SDL_OPENGL_ES_DRIVER", useAngle);
+-
+-			switch (profile)
+-			{
+-				case GLProfile.Modern:
+-					SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+-					SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_CONTEXT_MINOR_VERSION, 2);
+-					SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_CONTEXT_PROFILE_MASK, (int)SDL.SDL_GLprofile.SDL_GL_CONTEXT_PROFILE_CORE);
+-					break;
+-				case GLProfile.ANGLE:
+-				case GLProfile.Embedded:
+-					SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+-					SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_CONTEXT_MINOR_VERSION, 0);
+-					SDL.SDL_GL_SetAttribute(SDL.SDL_GLattr.SDL_GL_CONTEXT_PROFILE_MASK, (int)SDL.SDL_GLprofile.SDL_GL_CONTEXT_PROFILE_ES);
+-					break;
+-			}
+-		}
+-
+-		static bool CanCreateGLWindow(GLProfile profile, List<string> errorLog)
+-		{
+-			// Implementation inspired by TestIndividualGLVersion from Veldrid
+-
+-			// Need to create and destroy its own SDL contexts as a workaround for specific buggy drivers
+-			if (SDL.SDL_Init(SDL.SDL_INIT_VIDEO) != 0)
+-			{
+-				// Continue to harvest additional SDL errors below
+-				errorLog.Add($"{profile}: SDL init failed: {SDL.SDL_GetError()}");
+-				SDL.SDL_ClearError();
+-			}
+-
+-			SetSDLAttributes(profile);
+-
+-			const SDL.SDL_WindowFlags Flags = SDL.SDL_WindowFlags.SDL_WINDOW_HIDDEN | SDL.SDL_WindowFlags.SDL_WINDOW_OPENGL;
+-			var window = SDL.SDL_CreateWindow("", 0, 0, 1, 1, Flags);
+-			if (window == IntPtr.Zero || !string.IsNullOrEmpty(SDL.SDL_GetError()))
+-			{
+-				errorLog.Add($"{profile}: SDL window creation failed: {SDL.SDL_GetError()}");
+-				SDL.SDL_ClearError();
+-				SDL.SDL_Quit();
+-				return false;
+-			}
+-
+-			var context = SDL.SDL_GL_CreateContext(window);
+-			if (context == IntPtr.Zero || SDL.SDL_GL_MakeCurrent(window, context) < 0)
+-			{
+-				errorLog.Add($"{profile}: GL context creation failed: {SDL.SDL_GetError()}");
+-				SDL.SDL_ClearError();
+-				SDL.SDL_DestroyWindow(window);
+-				SDL.SDL_Quit();
+-				return false;
+-			}
+-
+-			// Distinguish between ANGLE and native GLES
+-			var success = true;
+-			if (profile == GLProfile.ANGLE || profile == GLProfile.Embedded)
+-			{
+-				var isAngle = SDL.SDL_GL_ExtensionSupported("GL_ANGLE_texture_usage") == SDL.SDL_bool.SDL_TRUE;
+-				success = isAngle ^ (profile != GLProfile.ANGLE);
+-				if (!success)
+-					errorLog.Add(isAngle ? "GL profile is ANGLE" : "GL profile is Embedded");
+-			}
+-
+-			SDL.SDL_GL_DeleteContext(context);
+-			SDL.SDL_DestroyWindow(window);
+-			SDL.SDL_Quit();
+-			return success;
+ 		}
+ 
+ 		public void SetScaleModifier(float scale)

@@ -35,16 +35,48 @@ fi
 
 require_variables "MOD_ID" "ENGINE_VERSION" "ENGINE_DIRECTORY"
 
-CURRENT_ENGINE_VERSION=$(cat "${ENGINE_DIRECTORY}/VERSION" 2> /dev/null)
+ENGINE_PATCH_DIRECTORY="${TEMPLATE_ROOT}/engine-patches"
 
-if [ -f "${ENGINE_DIRECTORY}/VERSION" ] && [ "${CURRENT_ENGINE_VERSION}" = "${ENGINE_VERSION}" ]; then
+# Names and checksums of our engine patches, in the order they are applied.
+# The engine directory keeps the list of the set it was patched with in its PATCHES file.
+engine_patch_stamp() {
+	for PATCH_FILE in "${ENGINE_PATCH_DIRECTORY}"/*.patch; do
+		[ -f "${PATCH_FILE}" ] || continue
+		echo "$(basename "${PATCH_FILE}") $(cksum < "${PATCH_FILE}")"
+	done
+}
+
+# Applies every patch to a freshly extracted engine, checking each one fully before changing a file.
+apply_engine_patches() {
+	for PATCH_FILE in "${ENGINE_PATCH_DIRECTORY}"/*.patch; do
+		[ -f "${PATCH_FILE}" ] || continue
+		echo "Applying engine patch $(basename "${PATCH_FILE}")."
+		if ! patch -d "${ENGINE_DIRECTORY}" -p1 -N -s -t --dry-run -i "${PATCH_FILE}" ||
+			! patch -d "${ENGINE_DIRECTORY}" -p1 -N -s -t -i "${PATCH_FILE}"; then
+			echo >&2 "Engine patch $(basename "${PATCH_FILE}") does not apply to engine version ${ENGINE_VERSION}."
+			exit 1
+		fi
+	done
+
+	engine_patch_stamp > "${ENGINE_DIRECTORY}/PATCHES"
+}
+
+CURRENT_ENGINE_VERSION=$(cat "${ENGINE_DIRECTORY}/VERSION" 2> /dev/null)
+CURRENT_ENGINE_PATCHES=$(cat "${ENGINE_DIRECTORY}/PATCHES" 2> /dev/null)
+ENGINE_PATCHES=$(engine_patch_stamp)
+
+if [ -f "${ENGINE_DIRECTORY}/VERSION" ] && [ "${CURRENT_ENGINE_VERSION}" = "${ENGINE_VERSION}" ] && [ "${CURRENT_ENGINE_PATCHES}" = "${ENGINE_PATCHES}" ]; then
 	exit 0
 fi
 
 if [ "${AUTOMATIC_ENGINE_MANAGEMENT}" = "True" ]; then
 	require_variables "AUTOMATIC_ENGINE_SOURCE" "AUTOMATIC_ENGINE_EXTRACT_DIRECTORY" "AUTOMATIC_ENGINE_TEMP_ARCHIVE_NAME"
 
-	echo "OpenRA engine version ${ENGINE_VERSION} is required."
+	if [ "${CURRENT_ENGINE_VERSION}" = "${ENGINE_VERSION}" ]; then
+		echo "The engine patches have changed, so engine version ${ENGINE_VERSION} is fetched again."
+	else
+		echo "OpenRA engine version ${ENGINE_VERSION} is required."
+	fi
 
 	if [ -d "${ENGINE_DIRECTORY}" ]; then
 		if [ "${CURRENT_ENGINE_VERSION}" != "" ]; then
@@ -74,6 +106,8 @@ if [ "${AUTOMATIC_ENGINE_MANAGEMENT}" = "True" ]; then
 	rmdir "${AUTOMATIC_ENGINE_EXTRACT_DIRECTORY}"
 	rm "${AUTOMATIC_ENGINE_TEMP_ARCHIVE_NAME}"
 
+	apply_engine_patches
+
 	echo "Compiling engine..."
 	cd "${ENGINE_DIRECTORY}" || exit 1
 	make version VERSION="${ENGINE_VERSION}"
@@ -81,6 +115,6 @@ if [ "${AUTOMATIC_ENGINE_MANAGEMENT}" = "True" ]; then
 fi
 
 echo "Automatic engine management is disabled."
-echo "Please manually update the engine to version ${ENGINE_VERSION}."
+echo "Please manually update the engine to version ${ENGINE_VERSION}, apply the patches in engine-patches/ and list them in ${ENGINE_DIRECTORY}/PATCHES (see engine-patches/README.md)."
 exit 1
 
