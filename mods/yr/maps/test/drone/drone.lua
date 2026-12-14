@@ -100,7 +100,7 @@ BoardTimeout = DateTime.Seconds(10)
 
 -- A drone of Tester's, facing east towards its lane's targets, which leaps only when ordered.
 CreateDrone = function(cell)
-	return CreateHeld("dron", Tester, cell)
+	return CreateHoldingFire("dron", Tester, cell)
 end
 
 -- Calls onLeaping on the first tick the drone's centre has left the point it stood on: two cells from its target and
@@ -161,7 +161,7 @@ RunSoldierDies = function(onDone)
 
 	local cell = SoldierDiesLane + TargetOffset
 	local drone = CreateDrone(SoldierDiesLane)
-	local soldier = CreateHeld("e1", Enemy, cell)
+	local soldier = CreateHoldingFire("e1", Enemy, cell)
 	local hits = RecordHits(soldier, drone)
 
 	Trigger.AfterDelay(SettleDelay, function()
@@ -188,7 +188,7 @@ RunRidesAndHits = function(onDone)
 	TestMap.Look(RidesAndHitsLane)
 
 	local drone = CreateDrone(RidesAndHitsLane)
-	local tank = CreateHeld("htnk", Enemy, RidesAndHitsLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, RidesAndHitsLane + TargetOffset)
 	local hits = RecordHits(tank, drone)
 
 	Trigger.AfterDelay(SettleDelay, function()
@@ -221,8 +221,8 @@ RunKillsAndGoesOn = function(onDone)
 	TestMap.Look(KillsAndGoesOnLane)
 
 	local drone = Actor.Create("dron", true, { Owner = Tester, Location = KillsAndGoesOnLane, Facing = Angle.East })
-	local first = CreateHeld("htnk", Enemy, KillsAndGoesOnLane + TargetOffset)
-	local second = CreateHeld("htnk", Enemy, KillsAndGoesOnLane + TargetOffset + TargetOffset)
+	local first = CreateHoldingFire("htnk", Enemy, KillsAndGoesOnLane + TargetOffset)
+	local second = CreateHoldingFire("htnk", Enemy, KillsAndGoesOnLane + TargetOffset + TargetOffset)
 	local hits = RecordHits(second, drone)
 
 	Trigger.AfterDelay(SettleDelay, function()
@@ -250,7 +250,7 @@ RunHostKilled = function(onDone)
 	TestMap.Look(HostKilledLane)
 
 	local drone = CreateDrone(HostKilledLane)
-	local tank = CreateHeld("htnk", Enemy, HostKilledLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, HostKilledLane + TargetOffset)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		drone.Attack(tank, true, true)
@@ -283,7 +283,7 @@ RunDepotRepairKills = function(onDone)
 	TestMap.Look(DepotRepairKillsLane)
 
 	local drone = CreateDrone(DepotRepairKillsLane)
-	local tank = CreateHeld("htnk", Enemy, DepotRepairKillsLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, DepotRepairKillsLane + TargetOffset)
 	local depot = Actor.Create("gadept", true, { Owner = Enemy, Location = DepotRepairKillsLane + DepotOffset })
 	local hits = RecordHits(tank, drone)
 	local killer
@@ -314,7 +314,7 @@ RunEliteHealKeeps = function(onDone)
 	TestMap.Look(EliteHealKeepsLane)
 
 	local drone = CreateDrone(EliteHealKeepsLane)
-	local tank = CreateHeld("htnk", Enemy, EliteHealKeepsLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, EliteHealKeepsLane + TargetOffset)
 	tank.GiveLevels(2, true)
 	local heals = 0
 	Trigger.OnDamaged(tank, function(_, attacker, damage)
@@ -346,7 +346,7 @@ RunChangesSides = function(onDone)
 	TestMap.Look(ChangesSidesLane)
 
 	local drone = CreateDrone(ChangesSidesLane)
-	local tank = CreateHeld("htnk", Enemy, ChangesSidesLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, ChangesSidesLane + TargetOffset)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		drone.Attack(tank, true, true)
@@ -369,7 +369,7 @@ RunChangesSidesAboard = function(onDone)
 	TestMap.Look(ChangesSidesAboardLane)
 
 	local drone = CreateDrone(ChangesSidesAboardLane)
-	local tank = CreateHeld("htnk", Enemy, ChangesSidesAboardLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, ChangesSidesAboardLane + TargetOffset)
 	local transport = Actor.Create("sapc", true, { Owner = Enemy, Location = ChangesSidesAboardLane + TransportOffset })
 
 	Trigger.AfterDelay(SettleDelay, function()
@@ -405,7 +405,7 @@ RunAboardNoDamage = function(onDone)
 	TestMap.Look(AboardNoDamageLane)
 
 	local drone = CreateDrone(AboardNoDamageLane)
-	local tank = CreateHeld("htnk", Enemy, AboardNoDamageLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, AboardNoDamageLane + TargetOffset)
 	local transport = Actor.Create("sapc", true, { Owner = Enemy, Location = AboardNoDamageLane + TransportOffset })
 	local hits = RecordHits(tank, drone)
 
@@ -467,7 +467,7 @@ RunTransportDestroyed = function(onDone)
 	TestMap.Look(TransportDestroyedLane)
 
 	local drone = CreateDrone(TransportDestroyedLane)
-	local tank = CreateHeld("htnk", Enemy, TransportDestroyedLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, TransportDestroyedLane + TargetOffset)
 	local transport = Actor.Create("sapc", true, { Owner = Enemy, Location = TransportDestroyedLane + TransportOffset })
 
 	Trigger.AfterDelay(SettleDelay, function()
@@ -499,7 +499,7 @@ RunSecondDroneIgnores = function(onDone)
 	TestMap.Look(SecondDroneIgnoresLane)
 
 	local drone = CreateDrone(SecondDroneIgnoresLane)
-	local tank = CreateHeld("htnk", Enemy, SecondDroneIgnoresLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, SecondDroneIgnoresLane + TargetOffset)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		drone.Attack(tank, true, true)
@@ -520,7 +520,7 @@ RunSecondDroneIgnores = function(onDone)
 					return
 				end
 
-				CreateHeld("htnk", Enemy, SecondDroneIgnoresLane + CVec.New(4, 2))
+				CreateHoldingFire("htnk", Enemy, SecondDroneIgnoresLane + CVec.New(4, 2))
 				WhenInside(case, second, function()
 					TestMap.Report(case, true, "the second drone passed over the ridden tank and went into a free one")
 					onDone()
@@ -538,7 +538,7 @@ RunHostMoves = function(onDone)
 	TestMap.Look(HostMovesLane)
 
 	local drone = CreateDrone(HostMovesLane)
-	local tank = CreateHeld("htnk", Enemy, HostMovesLane + TargetOffset, Angle.SouthEast)
+	local tank = CreateHoldingFire("htnk", Enemy, HostMovesLane + TargetOffset, Angle.SouthEast)
 	local hits = RecordHits(tank, drone)
 
 	Trigger.AfterDelay(SettleDelay, function()
@@ -573,7 +573,7 @@ RunHostDies = function(onDone)
 	TestMap.Look(HostDiesLane)
 
 	local drone = CreateDrone(HostDiesLane)
-	local tank = CreateHeld("htnk", Enemy, HostDiesLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, HostDiesLane + TargetOffset)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		drone.Attack(tank, true, true)
@@ -604,7 +604,7 @@ RunOrderDuringLeap = function(onDone)
 
 	local goal = OrderDuringLeapLane + CVec.New(0, 3)
 	local drone = CreateDrone(OrderDuringLeapLane)
-	local tank = CreateHeld("htnk", Enemy, OrderDuringLeapLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, OrderDuringLeapLane + TargetOffset)
 	local hits = RecordHits(tank, drone)
 
 	Trigger.AfterDelay(SettleDelay, function()
@@ -634,7 +634,7 @@ RunHuskCell = function(onDone)
 	TestMap.Look(HuskCellLane)
 
 	local drone = CreateDrone(HuskCellLane)
-	local tank = CreateHeld("ttnk", Enemy, HuskCellLane + TargetOffset)
+	local tank = CreateHoldingFire("ttnk", Enemy, HuskCellLane + TargetOffset)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		drone.Attack(tank, true, true)
@@ -666,7 +666,7 @@ RunNoFreeCell = function(onDone)
 	TestMap.Look(NoFreeCellLane)
 
 	local drone = CreateDrone(NoFreeCellLane)
-	local tank = CreateHeld("ttnk", Enemy, NoFreeCellLane + TargetOffset)
+	local tank = CreateHoldingFire("ttnk", Enemy, NoFreeCellLane + TargetOffset)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		drone.Attack(tank, true, true)
@@ -677,7 +677,7 @@ RunNoFreeCell = function(onDone)
 			for dx = -1, 1 do
 				for dy = -1, 1 do
 					if dx ~= 0 or dy ~= 0 then
-						CreateHeld("mtnk", Tester, tankCell + CVec.New(dx, dy))
+						CreateHoldingFire("mtnk", Tester, tankCell + CVec.New(dx, dy))
 					end
 				end
 			end
@@ -708,7 +708,7 @@ RunNeverBuilding = function(onDone)
 	-- The plant's centre is a cell and a half from the drone, well inside the three cells the drone looks for targets
 	-- in, so that only the rules can keep the drone off it.
 	local plant = Actor.Create("napowr", true, { Owner = Enemy, Location = NeverBuildingLane + CVec.New(-1, 1) })
-	local unenterable = CreateHeld("mtnk", Enemy, NeverBuildingLane + TargetOffset)
+	local unenterable = CreateHoldingFire("mtnk", Enemy, NeverBuildingLane + TargetOffset)
 
 	Trigger.AfterDelay(HoldDelay, function()
 		if not (drone.IsInWorld and drone.Location == NeverBuildingLane) then
@@ -726,7 +726,7 @@ RunNeverBuilding = function(onDone)
 			return
 		end
 
-		CreateHeld("htnk", Enemy, NeverBuildingLane + CVec.New(-2, 0))
+		CreateHoldingFire("htnk", Enemy, NeverBuildingLane + CVec.New(-2, 0))
 		WhenInside(case, drone, function()
 			TestMap.Report(case, true, "the drone passed over the building and the mtnk and went into a heavy tank")
 			onDone()
@@ -740,8 +740,8 @@ RunOwnerDefeated = function(onDone)
 	local case = "owner-defeated"
 	TestMap.Look(OwnerDefeatedLane)
 
-	local drone = CreateHeld("dron", Doomed, OwnerDefeatedLane)
-	local tank = CreateHeld("htnk", Enemy, OwnerDefeatedLane + TargetOffset)
+	local drone = CreateHoldingFire("dron", Doomed, OwnerDefeatedLane)
+	local tank = CreateHoldingFire("htnk", Enemy, OwnerDefeatedLane + TargetOffset)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		drone.Attack(tank, true, true)

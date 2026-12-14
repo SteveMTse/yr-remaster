@@ -10,7 +10,7 @@
 LeapTimeout = DateTime.Seconds(10)
 
 -- Creates an actor that fires only when ordered, so that no case's actors shoot at another's.
-CreateHeld = function(type, owner, cell, facing)
+CreateHoldingFire = function(type, owner, cell, facing)
 	local actor = Actor.Create(type, true, { Owner = owner, Location = cell, Facing = facing or Angle.East })
 	actor.Stance = "HoldFire"
 

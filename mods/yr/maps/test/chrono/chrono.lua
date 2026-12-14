@@ -108,7 +108,7 @@ EraseTimeout = EraseTicks + DateTime.Seconds(10)
 
 -- A legionnaire of Tester's, facing east towards its lane's targets, which fires only when ordered.
 CreateLegionnaire = function(cell)
-	return CreateHeld("cleg", Tester, cell)
+	return CreateHoldingFire("cleg", Tester, cell)
 end
 
 -- True once the actor has lost any health, or died.
@@ -148,8 +148,8 @@ RunFrozen = function(onDone)
 	TestMap.Look(FrozenLane)
 
 	local legionnaire = CreateLegionnaire(FrozenLane)
-	local tank = CreateHeld("mtnk", Enemy, FrozenLane + TargetOffset)
-	local soldier = CreateHeld("e1", Tester, FrozenLane + CVec.New(4, 2))
+	local tank = CreateHoldingFire("mtnk", Enemy, FrozenLane + TargetOffset)
+	local soldier = CreateHoldingFire("e1", Tester, FrozenLane + CVec.New(4, 2))
 
 	Trigger.AfterDelay(SettleDelay, function()
 		legionnaire.Attack(tank, true, true)
@@ -195,8 +195,8 @@ RunStrengthRatio = function(onDone)
 	local case = "strength-ratio"
 	TestMap.Look(StrengthRatioLane)
 
-	local weak = CreateHeld("htnk", Enemy, StrengthRatioLane + TargetOffset)
-	local strong = CreateHeld("mtnk", Enemy, StrengthRatioLane + CVec.New(4, 3))
+	local weak = CreateHoldingFire("htnk", Enemy, StrengthRatioLane + TargetOffset)
+	local strong = CreateHoldingFire("mtnk", Enemy, StrengthRatioLane + CVec.New(4, 3))
 	local first = CreateLegionnaire(StrengthRatioLane)
 	local second = CreateLegionnaire(StrengthRatioLane + CVec.New(0, 3))
 
@@ -225,8 +225,8 @@ RunEliteFaster = function(onDone)
 	local case = "elite-faster"
 	TestMap.Look(EliteFasterLane)
 
-	local rookiesTank = CreateHeld("htnk", Enemy, EliteFasterLane + TargetOffset)
-	local elitesTank = CreateHeld("htnk", Enemy, EliteFasterLane + CVec.New(4, 3))
+	local rookiesTank = CreateHoldingFire("htnk", Enemy, EliteFasterLane + TargetOffset)
+	local elitesTank = CreateHoldingFire("htnk", Enemy, EliteFasterLane + CVec.New(4, 3))
 	local rookie = CreateLegionnaire(EliteFasterLane)
 	local elite = CreateLegionnaire(EliteFasterLane + CVec.New(0, 3))
 	elite.GiveLevels(2, true)
@@ -259,7 +259,7 @@ RunReleasedUnharmed = function(onDone)
 	TestMap.Look(ReleasedUnharmedLane)
 
 	local legionnaire = CreateLegionnaire(ReleasedUnharmedLane)
-	local tank = CreateHeld("htnk", Enemy, ReleasedUnharmedLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, ReleasedUnharmedLane + TargetOffset)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		legionnaire.Attack(tank, true, true)
@@ -303,7 +303,7 @@ RunBeamsAddUp = function(onDone)
 
 	local first = CreateLegionnaire(BeamsAddUpLane)
 	local second = CreateLegionnaire(BeamsAddUpLane + CVec.New(0, 2))
-	local tank = CreateHeld("htnk", Enemy, BeamsAddUpLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, BeamsAddUpLane + TargetOffset)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		first.Attack(tank, true, true)
@@ -345,8 +345,8 @@ RunErasedCredited = function(onDone)
 
 	local legionnaire = CreateLegionnaire(ErasedCreditedLane)
 	local spot = ErasedCreditedLane + TargetOffset
-	local ttnk = CreateHeld("ttnk", Enemy, spot)
-	local witness = CreateHeld("htnk", Enemy, ErasedCreditedLane + CVec.New(5, 0))
+	local ttnk = CreateHoldingFire("ttnk", Enemy, spot)
+	local witness = CreateHoldingFire("htnk", Enemy, ErasedCreditedLane + CVec.New(5, 0))
 
 	Trigger.AfterDelay(SettleDelay, function()
 		local killsBefore = Tester.UnitsKilled
@@ -399,8 +399,8 @@ RunDroneErasedWithHost = function(onDone)
 	TestMap.Look(DroneErasedWithHostLane)
 
 	local legionnaire = CreateLegionnaire(DroneErasedWithHostLane)
-	local tank = CreateHeld("htnk", Enemy, DroneErasedWithHostLane + TargetOffset)
-	local drone = CreateHeld("dron", Tester, DroneErasedWithHostLane + DroneOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, DroneErasedWithHostLane + TargetOffset)
+	local drone = CreateHoldingFire("dron", Tester, DroneErasedWithHostLane + DroneOffset)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		drone.Attack(tank, true, true)
@@ -436,7 +436,7 @@ RunNeverAircraft = function(onDone)
 	local above = Map.CenterOfCell(NeverAircraftLane + TargetOffset) + WVec.New(0, 0, Actor.CruiseAltitude("zep"))
 	local airship = Actor.Create("zep", true, { Owner = Enemy, CenterPosition = above, Facing = Angle.West })
 	airship.Stance = "HoldFire"
-	local unwarpable = CreateHeld("apoc", Enemy, NeverAircraftLane + TargetOffset + CVec.New(0, 2))
+	local unwarpable = CreateHoldingFire("apoc", Enemy, NeverAircraftLane + TargetOffset + CVec.New(0, 2))
 	local tankCell = NeverAircraftLane + TargetOffset + CVec.New(0, -2)
 
 	-- Fails the case with detail unless the legionnaire is idle, and calls onIdle if it is.
@@ -461,7 +461,7 @@ RunNeverAircraft = function(onDone)
 
 						Trigger.AfterDelay(HoldDelay, function()
 							whenIdle("the legionnaire, left to pick its own targets, picked one of them", function()
-								local tank = CreateHeld("htnk", Enemy, tankCell)
+								local tank = CreateHoldingFire("htnk", Enemy, tankCell)
 								WhenErased(case, tank, EraseTimeout, function()
 									TestMap.Report(case, true, passed)
 									onDone()
@@ -484,9 +484,9 @@ RunSplashHarmless = function(onDone)
 
 	local legionnaire = CreateLegionnaire(SplashHarmlessLane)
 	local cell = SplashHarmlessLane + TargetOffset
-	local held = CreateHeld("htnk", Enemy, cell)
+	local held = CreateHoldingFire("htnk", Enemy, cell)
 	local barrel = Actor.Create("camisc01", true, { Owner = Neutral, Location = cell + CVec.New(1, 0) })
-	local free = CreateHeld("htnk", Enemy, cell + CVec.New(2, 0))
+	local free = CreateHoldingFire("htnk", Enemy, cell + CVec.New(2, 0))
 
 	Trigger.AfterDelay(SettleDelay, function()
 		legionnaire.Attack(held, true, true)
@@ -515,8 +515,8 @@ RunBuildingErased = function(onDone)
 	TestMap.Look(BuildingErasedLane)
 
 	local legionnaire = CreateLegionnaire(BuildingErasedLane)
-	local gun = CreateHeld("nalasr", Enemy, BuildingErasedLane + TargetOffset)
-	local soldier = CreateHeld("e1", Tester, BuildingErasedLane + TargetOffset + CVec.New(0, 2))
+	local gun = CreateHoldingFire("nalasr", Enemy, BuildingErasedLane + TargetOffset)
+	local soldier = CreateHoldingFire("e1", Tester, BuildingErasedLane + TargetOffset + CVec.New(0, 2))
 
 	Trigger.AfterDelay(SettleDelay, function()
 		local orderedAt = DateTime.GameTime
@@ -554,14 +554,14 @@ RunTransportFrozen = function(onDone)
 	TestMap.Look(TransportFrozenLane)
 
 	local legionnaire = CreateLegionnaire(TransportFrozenLane)
-	local transport = CreateHeld("htk", Enemy, TransportFrozenLane + TargetOffset)
+	local transport = CreateHoldingFire("htk", Enemy, TransportFrozenLane + TargetOffset)
 	local soldiers = { }
 	for i = 1, 2 do
 		soldiers[i] = Actor.Create("e2", false, { Owner = Enemy })
 		transport.LoadPassenger(soldiers[i])
 	end
 
-	local boarder = CreateHeld("e2", Enemy, TransportFrozenLane + TargetOffset + CVec.New(0, 2))
+	local boarder = CreateHoldingFire("e2", Enemy, TransportFrozenLane + TargetOffset + CVec.New(0, 2))
 
 	Trigger.AfterDelay(SettleDelay, function()
 		legionnaire.Attack(transport, true, true)
@@ -610,7 +610,7 @@ RunSlowedReloadErases = function(onDone)
 	TestMap.Look(SlowedReloadErasesLane)
 
 	local legionnaire = CreateLegionnaire(SlowedReloadErasesLane)
-	local tank = CreateHeld("htnk", Enemy, SlowedReloadErasesLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, SlowedReloadErasesLane + TargetOffset)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		legionnaire.GrantCondition("slowed")
@@ -638,7 +638,7 @@ RunKilledReleases = function(onDone)
 	TestMap.Look(KilledReleasesLane)
 
 	local legionnaire = CreateLegionnaire(KilledReleasesLane)
-	local tank = CreateHeld("htnk", Enemy, KilledReleasesLane + TargetOffset, Angle.SouthEast)
+	local tank = CreateHoldingFire("htnk", Enemy, KilledReleasesLane + TargetOffset, Angle.SouthEast)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		legionnaire.Attack(tank, true, true)
@@ -668,8 +668,8 @@ RunDroneHeld = function(onDone)
 	TestMap.Look(DroneHeldLane)
 
 	local legionnaire = CreateLegionnaire(DroneHeldLane)
-	local tank = CreateHeld("htnk", Enemy, DroneHeldLane + TargetOffset)
-	local drone = CreateHeld("dron", Tester, DroneHeldLane + CVec.New(4, 2), Angle.North)
+	local tank = CreateHoldingFire("htnk", Enemy, DroneHeldLane + TargetOffset)
+	local drone = CreateHoldingFire("dron", Tester, DroneHeldLane + CVec.New(4, 2), Angle.North)
 	local hits = RecordHits(tank, drone)
 
 	Trigger.AfterDelay(SettleDelay, function()
@@ -748,7 +748,7 @@ RunSubmergedOutOfReach = function(onDone)
 	TestMap.Look(SubmergedOutOfReachLane)
 
 	local legionnaire = CreateLegionnaire(SubmergedOutOfReachLane)
-	local sub = CreateHeld("sub", Enemy, SubmergedOutOfReachLane + TargetOffset)
+	local sub = CreateHoldingFire("sub", Enemy, SubmergedOutOfReachLane + TargetOffset)
 
 	Trigger.AfterDelay(HoldDelay, function()
 		legionnaire.Attack(sub, true, true)
@@ -769,7 +769,7 @@ RunRocketeerOutOfReach = function(onDone)
 	TestMap.Look(RocketeerOutOfReachLane)
 
 	local legionnaire = CreateLegionnaire(RocketeerOutOfReachLane)
-	local rocketeer = CreateHeld("jumpjet", Enemy, RocketeerOutOfReachLane + TargetOffset)
+	local rocketeer = CreateHoldingFire("jumpjet", Enemy, RocketeerOutOfReachLane + TargetOffset)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		legionnaire.Attack(rocketeer, true, true)
@@ -790,7 +790,7 @@ RunHeldSubSurfaced = function(onDone)
 	TestMap.Look(HeldSubSurfacedLane)
 
 	local legionnaire = CreateLegionnaire(HeldSubSurfacedLane)
-	local sub = CreateHeld("sub", Enemy, HeldSubSurfacedLane + TargetOffset)
+	local sub = CreateHoldingFire("sub", Enemy, HeldSubSurfacedLane + TargetOffset)
 
 	-- The order goes out once the submarine is in the world, long before its dive is due.
 	Trigger.AfterDelay(1, function() legionnaire.Attack(sub, true, true) end)
@@ -807,9 +807,9 @@ RunIfvErases = function(onDone)
 	local case = "ifv-erases"
 	TestMap.Look(IfvErasesLane)
 
-	local ifv = CreateHeld("fv", Tester, IfvErasesLane)
+	local ifv = CreateHoldingFire("fv", Tester, IfvErasesLane)
 	ifv.LoadPassenger(Actor.Create("cleg", false, { Owner = Tester }))
-	local tank = CreateHeld("htnk", Enemy, IfvErasesLane + TargetOffset)
+	local tank = CreateHoldingFire("htnk", Enemy, IfvErasesLane + TargetOffset)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		local orderedAt = DateTime.GameTime
@@ -847,15 +847,15 @@ RunRadiationHarmless = function(onDone)
 
 	local legionnaire = CreateLegionnaire(RadiationHarmlessLane)
 	local cell = RadiationHarmlessLane + TargetOffset
-	local held = CreateHeld("e2", Enemy, cell)
-	local free = CreateHeld("e2", Enemy, cell + CVec.New(2, 0))
+	local held = CreateHoldingFire("e2", Enemy, cell)
+	local free = CreateHoldingFire("e2", Enemy, cell + CVec.New(2, 0))
 
 	Trigger.AfterDelay(SettleDelay, function()
 		local orderedAt = DateTime.GameTime
 		legionnaire.Attack(held, true, true)
 
 		Trigger.AfterDelay(OrderDelay, function()
-			CreateHeld("deso", Neutral, RadiationHarmlessLane + desolatorOffset)
+			CreateHoldingFire("deso", Neutral, RadiationHarmlessLane + desolatorOffset)
 
 			Trigger.AfterDelay(HoldDelay, function()
 				if IsHurt(held) then
