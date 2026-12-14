@@ -121,18 +121,17 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
-		public void AnExpressionNamingTooManyConditionsThrows()
+		public void SixteenOtherConditionsAreTheMost()
 		{
-			var tooMany = new BooleanExpression(Disjunction(17));
-			var allowed = new BooleanExpression(Disjunction(16));
+			// The same expression names seventeen conditions besides the frozen one, and sixteen besides its own first.
+			var expression = new BooleanExpression(Disjunction(17));
 
 			Assert.Multiple(() =>
 			{
-				Assert.Throws<ArgumentException>(() => ConditionImplication.HoldsWhile(tooMany, Frozen));
-				Assert.Throws<ArgumentException>(() => ConditionImplication.FailsWhile(tooMany, Frozen));
+				Assert.Throws<ArgumentException>(() => ConditionImplication.HoldsWhile(expression, Frozen));
+				Assert.Throws<ArgumentException>(() => ConditionImplication.FailsWhile(expression, Frozen));
+				Assert.That(ConditionImplication.HoldsWhile(expression, "c1"), Is.True);
 			});
-
-			Assert.That(ConditionImplication.HoldsWhile(allowed, "c1"), Is.True);
 		}
 	}
 }
