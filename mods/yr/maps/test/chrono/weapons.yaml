@@ -12,6 +12,13 @@ NeutronRifleE:
 	Warhead@Erase: Temporal
 		ErasePerTick: 8
 
+# The beam an IFV fires with a legionnaire aboard, as the rookie's.
+CRNeutronRifle:
+	ReloadDelay: 25
+	Range: 6c0
+	Warhead@Erase: Temporal
+		ErasePerTick: 4
+
 # A drone riding in a heavy tank hits it for exactly the script's DroneHitDamage a second, so a beam has time to
 # hold the tank before the drone kills it.
 DroneJump:

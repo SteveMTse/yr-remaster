@@ -31,7 +31,9 @@
      parachute-out-of-reach  a soldier ordered held under its parachute walks off as soon as it lands;
      submerged-out-of-reach  a legionnaire can't be ordered at a submerged submarine;
      rocketeer-out-of-reach  nor at a rocketeer;
-     held-sub-surfaced       a submarine held before it can dive stays surfaced and is erased.
+     held-sub-surfaced       a submarine held before it can dive stays surfaced and is erased;
+     ifv-erases              an IFV with a legionnaire aboard erases a tank with its beam in EraseTicks, as the
+                             legionnaire would, and is credited with it.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
 
@@ -67,6 +69,7 @@ ParachuteOutOfReachLane = CPos.New(44, 30)
 SubmergedOutOfReachLane = CPos.New(64, 30)
 RocketeerOutOfReachLane = CPos.New(84, 30)
 HeldSubSurfacedLane = CPos.New(52, 38)
+IfvErasesLane = CPos.New(72, 38)
 
 -- Where a lane's first target stands: four cells east of its legionnaire, well inside the beam's reach here.
 TargetOffset = CVec.New(4, 0)
@@ -759,14 +762,48 @@ RunHeldSubSurfaced = function(onDone)
 	end)
 end
 
+-- An IFV carrying a legionnaire fires the legionnaire's beam, and the beam holds and erases as it does from the
+-- legionnaire: the tank is erased EraseTicks after the IFV's first shot, which comes within OrderDelay of its order,
+-- and the IFV, which fired the beam, is credited with it.
+RunIfvErases = function(onDone)
+	local case = "ifv-erases"
+	TestMap.Look(IfvErasesLane)
+
+	local ifv = CreateHeld("fv", Tester, IfvErasesLane)
+	ifv.LoadPassenger(Actor.Create("cleg", false, { Owner = Tester }))
+	local tank = CreateHeld("htnk", Enemy, IfvErasesLane + TargetOffset)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		local orderedAt = DateTime.GameTime
+		ifv.Attack(tank, true, true)
+
+		WhenErased(case, tank, EraseTimeout, function(erasedAt, eraser)
+			local took = erasedAt - orderedAt
+			if took < EraseTicks or took > EraseTicks + OrderDelay then
+				TestMap.Report(case, false, "the tank was erased " .. took .. " ticks after the IFV's order, not "
+					.. EraseTicks .. " after its first shot")
+				return
+			end
+
+			if eraser ~= ifv then
+				TestMap.Report(case, false, "the erase was credited to something other than the IFV")
+				return
+			end
+
+			TestMap.Report(case, true, "the IFV erased the tank " .. took .. " ticks after its order, and was credited")
+			onDone()
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("chrono", { "frozen", "strength-ratio", "elite-faster", "released-unharmed", "beams-add-up",
 		"erased-credited", "drone-erased-with-host", "never-aircraft", "splash-harmless", "building-erased",
 		"transport-frozen", "slowed-reload-erases", "killed-releases", "drone-held", "parachute-out-of-reach",
-		"submerged-out-of-reach", "rocketeer-out-of-reach", "held-sub-surfaced" })
+		"submerged-out-of-reach", "rocketeer-out-of-reach", "held-sub-surfaced", "ifv-erases" })
 
 	TestMap.RunInTurn({ RunFrozen, RunStrengthRatio, RunEliteFaster, RunReleasedUnharmed, RunBeamsAddUp,
 		RunErasedCredited, RunDroneErasedWithHost, RunNeverAircraft, RunSplashHarmless, RunBuildingErased,
 		RunTransportFrozen, RunSlowedReloadErases, RunKilledReleases, RunDroneHeld, RunParachuteOutOfReach,
-		RunSubmergedOutOfReach, RunRocketeerOutOfReach, RunHeldSubSurfaced })
+		RunSubmergedOutOfReach, RunRocketeerOutOfReach, RunHeldSubSurfaced, RunIfvErases })
 end
