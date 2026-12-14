@@ -23,7 +23,7 @@ mind.swaps:
 		Capacity: 1
 		DiscardOldest: true
 
-# Holds two units, and its weapon fires only while it holds fewer.
+# Holds two units, and its weapon fires only while it holds fewer than two.
 mind.pair:
 	Inherits: ^Mastermind
 	Inherits@HOLD: ^HoldsFire
@@ -58,7 +58,8 @@ mind.overloaded:
 		DamageTypes: OverloadDeath
 		RequiresCondition: controlling > 2
 
-# The towers hold two units each and fire only while they hold fewer, and the map's one power plant covers them both.
+# The towers hold two units each and fire only while they hold fewer than two, and the map's one power plant
+# covers them both.
 yapsyt:
 	Inherits@HOLD: ^HoldsFire
 	Power:
@@ -90,7 +91,7 @@ htk:
 	Cargo:
 		MaxWeight: 5
 
-# A drone riding in a heavy tank, at the chrono map's ten a hit, has a hundred hits to go.
+# A heavy tank takes a hundred of a riding drone's hits, which do ten each by the chrono map's weapons.
 htnk:
 	Inherits@HOLD: ^HoldsFire
 	Health:

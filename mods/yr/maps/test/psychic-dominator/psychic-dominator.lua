@@ -18,7 +18,7 @@
      dominator-takes        the blast kills the GI on the cell while it is Enemy's, and the take then gives Tester the
                             tank and the GI left in range, but not Tanya, the power plant, the Nighthawk above or the GI
                             out of range;
-     dominator-skips-frozen it doesn't take a tank a beam holds, whose hold goes on, but takes the GI beside it;
+     dominator-skips-frozen it doesn't take a tank a beam holds, and the hold goes on, but takes the GI beside it;
      dominator-takes-held   it takes a GI Enemy's controller holds, whose slot frees, and the GI stays Tester's when
                             the controller dies;
      dominator-then-freed   a GI it took that Rival's controller takes goes back to Tester when that controller dies;

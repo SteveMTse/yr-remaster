@@ -5,7 +5,7 @@
 ]]
 
 -- A control weapon fires once a second here and reaches six cells, past the four between a controller and its target,
--- so a controller takes its target within a second or two of its order. A unit that hasn't changed hands after this
+-- so a controller takes its target within a second or two of its order. A unit that hasn't changed hands by then
 -- never will.
 TakeTimeout = DateTime.Seconds(10)
 

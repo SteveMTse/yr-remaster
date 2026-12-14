@@ -4,18 +4,18 @@
    It plays itself. Run
      tools/testmaps/run_test_map.py mind-control
    which starts the game on this map and prints the "TEST mind-control" lines of the lua log.
-   Tester owns the controllers, Enemy the units they take, unless a case says otherwise; each case places its own
+   Tester owns the controllers, and Enemy the units they take, unless a case says otherwise; each case places its own
    actors in a lane of its own, but for the towers, their power plant and the power plants Yuri Prime takes, which the
-   map places, as a building a script creates plays its build-up first. Every unit holds its fire, whoever owns it,
-   so a case's units fire only when it orders them to.
+   map places, since a building a script creates plays its build-up first. Every unit holds its fire, whoever owns it,
+   so a case's units fire only when the case orders them to.
 
    The map's rules fix every number a case checks. The controllers whose capacity or overload a case checks are the
    map's own, built on the Mastermind's template, to which the rules import writes nothing: mind.swaps holds one unit
-   and lets it go to take another, mind.pair holds two and refuses a third, and mind.overloaded holds any number and is
-   hurt by holding them at the map's two levels. The map's rules let the towers hold two, as mind.pair does. Yuri
+   and lets it go when it takes another, mind.pair holds two and refuses a third, and mind.overloaded holds any number
+   and is hurt by holding them at the map's two levels. The map's rules let the towers hold two, as mind.pair does. Yuri
    and Yuri Prime hold one unit at most here, which any capacity allows. Every control weapon fires once a second
    and reaches six cells, and the Mastermind's and the tower's nick what they hit, so that a case can see a shot.
-   The chrono map's weapons, which the map loads first, set the legionnaire's beam and the drone's bite.
+   The chrono map's weapons, which the map loads first, fix the legionnaire's beam and the drone's bite.
 
    The cases, in the order they run:
      one-switches           a controller that holds one unit takes another, and the first goes back;
@@ -27,7 +27,7 @@
      overload-stops         once its unit dies, the damage stops;
      overload-dies-frees    it dies of its overload, and its units go back;
      overload-held          held by a beam, it takes no overload damage and keeps its unit;
-     controller-frozen      a held controller keeps its unit and takes no other until let go;
+     controller-frozen      a controller a beam holds keeps its unit and takes no other until let go;
      controller-killed      a controller that dies frees its unit;
      controller-erased      so does one a beam erases;
      tower-sold             so does a tower that is sold;

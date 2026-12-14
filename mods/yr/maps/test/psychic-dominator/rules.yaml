@@ -16,7 +16,7 @@ yappet:
 		FirePercentage: 50
 		Weapon: TestBlast
 
-# The aircraft dominator-takes places above its cell: one a controller can take. It holds its fire, so that, given
-# no order, it stays where the case creates it, and only its height keeps the dominator from taking it.
+# The aircraft that the case dominator-takes places above its cell: one a controller can take. It holds its fire, so
+# that, given no order, it stays where the case creates it, and only its height keeps the dominator from taking it.
 shad:
 	Inherits@HOLD: ^HoldsFire
