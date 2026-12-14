@@ -237,12 +237,18 @@ traits = ["Infestable", "Targetable@infestable"]
 ini = "Warpable"
 traits = ["Erasable", "Targetable@erasable", "DamageMultiplier@frozen", "WithTranslucency@frozen"]
 
-# A unit immune to psionics can't be taken under control. It keeps the arc, with which a
-# controller draws its own arcs.
+# A unit immune to psionics can't be taken under control, by a controller or by the dominator, so
+# it bears neither's mark. It keeps the arc, with which a controller draws its own arcs.
 [[removal]]
 ini = "ImmuneToPsionics"
 removes_if = true
-traits = ["MindControllable", "Targetable@MC", "WithIdleOverlay@mindcontrol"]
+traits = [
+    "MindControllable",
+    "Targetable@MC",
+    "WithIdleOverlay@mindcontrol",
+    "ExternalCondition@dominated",
+    "WithIdleOverlay@dominated",
+]
 
 # A controller holds as many units as its control weapon's damage, or any number if the weapon has
 # InfiniteMindControl (D-056). One whose rules name no condition to count its units with takes

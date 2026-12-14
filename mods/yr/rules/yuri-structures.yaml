@@ -41,3 +41,50 @@ yapsyt:
 	WithIdleOverlay@active:
 		Sequence: idle-active
 		RequiresCondition: !lowpower && !build-incomplete
+
+# Psychic dominator: its power, charged and powered, blasts the cell it is aimed at, then takes for good every enemy
+# unit left near it (D-059). Its name, cost, health, armor, sight, power and charge time are nairon's, and its size one
+# cell, until the importer replaces them with the original's, as it does the blast's damage, the reach of the take and
+# when the blast fires. The Yuri side, M4c, makes it buildable.
+yappet:
+	Inherits: ^BaseBuilding
+	Valued:
+		Cost: 2500
+	Tooltip:
+		Name: actor-nairon.name
+	IsometricSelectable:
+		Height: 75
+	Health:
+		HP: 750
+	Armor:
+		Type: Concrete
+	RevealsShroud:
+		Range: 4c0
+	Power:
+		Amount: -200
+	PsychicDominatorPower:
+		Icon: psychicdominator
+		ChargeInterval: 7500
+		Name: actor-nairon.grantexternalconditionpower-ironcurtain-name
+		Description: actor-yappet.power-description
+		DisplayTimerRelationships: Ally, Neutral, Enemy
+		DisplayRadarPing: True
+		PauseOnCondition: lowpower
+		Weapon: DominatorBlast
+		CaptureRange: 3c0
+		FirePercentage: 50
+		EffectImage: psychicdominator
+		FirstEffectSequence: first
+		SecondEffectSequence: second
+		TakenCondition: dominated
+	SupportPowerChargeBar:
+	InfiltrateForSupportPowerReset:
+		Types: SpyInfiltrate
+	Targetable:
+		TargetTypes: Ground, C4, DetonateAttack, Structure, SpyInfiltrate
+	GrantConditionOnPowerState@LOWPOWER:
+		Condition: lowpower
+		ValidPowerStates: Low, Critical
+	WithIdleOverlay@active:
+		Sequence: idle-active
+		RequiresCondition: !lowpower && !build-incomplete

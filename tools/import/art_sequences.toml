@@ -90,3 +90,22 @@ file = "ygpsyt_a.shp"
 name = "damaged-idle-active"
 key = "ActiveAnimDamaged"
 file = "ygpsyt_a.shp"
+
+[[building]]
+image = "yappet"
+art = "YAPPET"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygppetmk.shp"
+
+[[building.sequence]]
+name = "idle-active"
+key = "ActiveAnim"
+file = "ygppet_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-active"
+key = "ActiveAnimDamaged"
+file = "ygppet_a.shp"

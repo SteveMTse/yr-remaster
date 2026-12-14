@@ -161,6 +161,16 @@ sqd:
 		Weapon: UnitExplodeSmall
 		EmptyWeapon: UnitExplodeSmall
 
+# A unit the psychic dominator took for good bears its mark, except while a controller holds it (D-059).
+^MindControllable:
+	ExternalCondition@dominated:
+		Condition: dominated
+	WithIdleOverlay@dominated:
+		Image: dominated
+		Sequence: mark
+		Palette: effect
+		RequiresCondition: dominated && !controlled
+
 # A building its rules leave open to psionics: the rules import makes it inherit this. Yuri Prime's control weapon,
 # and no other, may take it while no one holds it, and it changes hands as a captured building does.
 ^MindControllableBuilding:

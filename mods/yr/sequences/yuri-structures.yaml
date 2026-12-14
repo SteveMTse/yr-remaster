@@ -26,3 +26,31 @@ yapsyt:
 			SNOW: yapsytmk.shp
 	icon:
 		Filename: psyticon.shp
+
+# Psychic dominator, whose frames and offset the importer writes as it does the tower's, and whose animation also
+# runs at the engine's default rate until M5.
+yappet:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ygppet.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yappet.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yappet.shp
+	idle-active:
+		Filename: ygppet_a.shp
+		TilesetFilenames:
+			SNOW: yappet_a.shp
+	# The damaged animation plays other frames of the same file.
+	damaged-idle-active:
+		Filename: ygppet_a.shp
+		TilesetFilenames:
+			SNOW: yappet_a.shp
+	make:
+		Filename: ygppetmk.shp
+		TilesetFilenames:
+			SNOW: yappetmk.shp
+	icon:
+		Filename: pupticon.shp
