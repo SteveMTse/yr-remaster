@@ -14,7 +14,9 @@
      resists-crushing  an enemy construction vehicle on its road survives, the control for crushes-vehicle;
      unload            the fortress unloads and all five GIs are back on the field;
      psi-holds-fire    a psi commando, whose attack is mind control, boards it alone and leaves an enemy engineer
-                       beside it unharmed and the enemy's.
+                       beside it unharmed and the enemy's;
+     boris-fires-out   Boris, who holds his fire on the way in, boards beside the psi commando, and the engineer dies
+                       while he is aboard.
    Each case follows from where the last left the fortress, so they run one after another and a failed case ends
    the run. The camera follows the fortress's road, so a run can also be watched.
 
@@ -182,7 +184,7 @@ end
 -- Only soldiers with a gun fire out of the fortress. The GIs and the construction vehicle are removed first, so that
 -- nothing but the fortress could shoot the engineer and the psi commando has no one to take on its way in; the
 -- crush cases left the fortress holding its fire, so it is told to fire at anything again.
-local function RunPsiHoldsFire(fortress, gis, constructionVehicle)
+local function RunPsiHoldsFire(fortress, gis, constructionVehicle, onDone)
 	for i = 1, Seats do
 		gis[i].Destroy()
 	end
@@ -206,14 +208,46 @@ local function RunPsiHoldsFire(fortress, gis, constructionVehicle)
 				local spared = not engineer.IsDead and engineer.Health == engineer.MaxHealth and engineer.Owner == Enemy
 				local owner = engineer.Owner == Enemy and "the enemy's" or "taken"
 				TestMap.Report("psi-holds-fire", spared, "the engineer is " .. DescribeHealth(engineer) .. " and " .. owner)
+				if spared then
+					onDone(engineer)
+				end
 			end)
+		end)
+	end)
+end
+
+-- Boris fires his rifle out of the fortress, as Tanya fires her pistols. A passenger's shot counts as his own, so
+-- only where he was tells a shot from inside from one on his way in: he holds his fire until he is aboard, and the
+-- engineer must die while he is out of the world, inside the fortress.
+local function RunBorisFiresOut(fortress, engineer)
+	local boris = Actor.Create("boris", true, { Owner = Tester, Location = PsiCell })
+	boris.Stance = "HoldFire"
+
+	local killedAboard = nil
+	Trigger.OnKilled(engineer, function()
+		killedAboard = not boris.IsInWorld
+	end)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		boris.OrderEnterTransport(fortress)
+
+		Trigger.AfterDelay(EnterDelay, function()
+			if fortress.PassengerCount ~= 2 then
+				TestMap.Report("boris-fires-out", false, "Boris didn't board, so the case shows nothing")
+				return
+			end
+
+			TestMap.WaitFor("boris-fires-out", function() return killedAboard ~= nil end, HoldDelay, function()
+				TestMap.Report("boris-fires-out", killedAboard, killedAboard and "a shot from inside killed the engineer"
+					or "the engineer died before Boris was aboard")
+			end, "nothing fired out of the fortress at the engineer")
 		end)
 	end)
 end
 
 WorldLoaded = function()
 	TestMap.Start("fortress", { "board", "full", "fires-moving", "crushes-vehicle", "resists-crushing", "unload",
-		"psi-holds-fire" })
+		"psi-holds-fire", "boris-fires-out" })
 
 	local fortress = Actor.Create("bfrt", true, { Owner = Tester, Location = FortressCell })
 	local gis = { }
@@ -231,7 +265,9 @@ WorldLoaded = function()
 					RunCrushesVehicle(fortress, function()
 						RunResistsCrushing(fortress, function(constructionVehicle)
 							RunUnload(fortress, gis, function()
-								RunPsiHoldsFire(fortress, gis, constructionVehicle)
+								RunPsiHoldsFire(fortress, gis, constructionVehicle, function(engineer)
+									RunBorisFiresOut(fortress, engineer)
+								end)
 							end)
 						end)
 					end)

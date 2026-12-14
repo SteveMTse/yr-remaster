@@ -209,6 +209,7 @@ up until it sees the building.
 | Elite launcher | its missiles fire the elite weapon | test map |
 | Boris killed, or handed to another player by a script, after calling | the team keeps its owner and finishes | test map |
 | A Yuri ordered to take Boris | it can't: like Tanya, Boris has no target type that mind control fires at | test map `boris`, `mind-control-immune` case |
+| Boris in a battle fortress or an IFV | he fires his rifle out of the fortress, and arms the IFV with the hero's weapon, as Tanya does | test map `fortress`, `boris-fires-out` case, for the fortress; the IFV by its rules alone |
 | Boris designating again before the recharge | no second team, even once he is promoted | test map |
 | Boris forced to mark a building that isn't an enemy's | the team strikes it and leaves | test map |
 | Plane shot down | the rest of the team goes on | test map |

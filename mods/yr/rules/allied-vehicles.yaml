@@ -1,8 +1,10 @@
-# The Soviet engineer repairs from inside an IFV as the Allied one does.
+# The Soviet engineer repairs from inside an IFV as the Allied one does, and Boris arms it with the hero's weapon
+# as Tanya does.
 fv:
 	Cargo:
 		PassengerConditions:
 			sengineer: ifv-repair
+			boris: ifv-hero
 
 # Robot tank: it has no crew, so it can't be mind-controlled or promoted, and it runs only while its owner has a
 # powered robot control center. Its name, cost, health, armor, speeds and sight are mtnk's until the importer
