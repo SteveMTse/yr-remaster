@@ -88,7 +88,9 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			// Cancelling the attack keeps the drone from leaping again; the leap itself can't be cancelled, and Infest
-			// runs once it has finished.
+			// runs once it has finished. The orders queued after the attack go with it: a drone that goes in acts on
+			// none until it comes out, and one the vehicle can't take, as one that has just boarded a transport or
+			// changed hands can't, stands where it landed.
 			self.QueueActivity(false, new Infest(target.Actor, a, attacks.First(attack => attack.Armaments.Contains(a)), this));
 		}
 
