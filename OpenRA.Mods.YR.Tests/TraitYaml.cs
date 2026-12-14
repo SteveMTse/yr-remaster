@@ -10,10 +10,14 @@
 #endregion
 
 using System.Collections.Generic;
+using OpenRA.GameRules;
 
 namespace OpenRA.Mods.YR.Tests
 {
-	/// <summary>Loads a trait's info from fields as a rules file gives them.</summary>
+	/// <summary>
+	/// Loads what a rules file describes, such as a trait's info, a weapon or a warhead, from fields as the file gives
+	/// them, without a running mod.
+	/// </summary>
 	static class TraitYaml
 	{
 		/// <summary>A <typeparamref name="T"/> with the fields given, and the rest at their defaults.</summary>
@@ -24,6 +28,19 @@ namespace OpenRA.Mods.YR.Tests
 				nodes.Add(new MiniYamlNode(key, value));
 
 			return FieldLoader.Load<T>(new MiniYaml("", nodes));
+		}
+
+		/// <summary>
+		/// A weapon with the fields given and <paramref name="projectile"/>, if it isn't null. Loading a projectile needs
+		/// a running mod, so the projectile is set the way the weapon loader sets it.
+		/// </summary>
+		public static WeaponInfo Weapon(IProjectileInfo projectile, params (string Key, string Value)[] fields)
+		{
+			var weapon = Load<WeaponInfo>(fields);
+			if (projectile != null)
+				typeof(WeaponInfo).GetField(nameof(WeaponInfo.Projectile)).SetValue(weapon, projectile);
+
+			return weapon;
 		}
 	}
 }
