@@ -1,0 +1,119 @@
+Keeps a paused aircraft's cancelled orders from stranding it.
+
+An aircraft whose trait is paused, as an EMP pauses it, is forced to land, and until it is
+unpaused it refuses to take off. Three paths left such an aircraft stuck for good when its
+pause ends only through an activity queued behind its current one, as when a deploy pauses
+the aircraft and the undeploy unpauses it:
+
+- A flight given to a landed, paused aircraft waited for the pause to end even once it was
+  cancelled, so the activities queued after it never ran. A cancelled flight now ends.
+- A forced landing cancelled during its descent tried to climb back, but the take-off it
+  queued cancelled itself at once while the aircraft was still paused, so the landing queued
+  it again every tick and the aircraft hung in the air. A forced landing now always lands.
+- A forced landing cancelled before it began left the aircraft forced to land at cruising
+  altitude, and once unpaused it was never released, as that happens only after a landing:
+  every later flight cancelled itself. It is now released when the aircraft is unpaused at
+  cruising altitude and the landing it was forced into is no longer queued.
+
+One more change follows: a flight ordered once a pause has forced the aircraft down no
+longer cancels itself, and whatever is queued after it, at once; it waits for the pause to
+end, as it already did for an aircraft that was on the ground when paused. An aircraft that takes off again then replaces it with the take-off, as before. One
+that lands when idle may carry it out, if its release runs before the order in the tick the
+pause ends.
+
+Used by the siege chopper, whose deploy pauses its flight to land it (D-039).
+
+diff -ruN a/OpenRA.Mods.Common/Activities/Air/Fly.cs b/OpenRA.Mods.Common/Activities/Air/Fly.cs
+--- a/OpenRA.Mods.Common/Activities/Air/Fly.cs
++++ b/OpenRA.Mods.Common/Activities/Air/Fly.cs
+@@ -116,17 +116,18 @@
+ 
+ 		public override bool Tick(Actor self)
+ 		{
+-			// Refuse to take off if it would land immediately again.
+-			if (aircraft.ForceLanding)
+-				Cancel(self);
+-
+ 			var dat = self.World.Map.DistanceAboveTerrain(aircraft.CenterPosition);
+ 			var isLanded = dat <= aircraft.LandAltitude;
+ 
+ 			// HACK: Prevent paused (for example, EMP'd) aircraft from taking off.
+ 			// This is necessary until the TODOs in the IsCanceling block below are addressed.
++			// A cancelled flight ends, though, so that the activities queued after it can run.
+ 			if (isLanded && aircraft.IsTraitPaused)
+-				return false;
++				return IsCanceling;
++
++			// Refuse to take off if it would land immediately again.
++			if (aircraft.ForceLanding)
++				Cancel(self);
+ 
+ 			if (IsCanceling)
+ 			{
+diff -ruN a/OpenRA.Mods.Common/Activities/Air/Land.cs b/OpenRA.Mods.Common/Activities/Air/Land.cs
+--- a/OpenRA.Mods.Common/Activities/Air/Land.cs
++++ b/OpenRA.Mods.Common/Activities/Air/Land.cs
+@@ -84,9 +84,11 @@
+ 					// We must return the actor to a sensible height before continuing.
+ 					// If the aircraft lands when idle and is idle, continue landing,
+ 					// otherwise climb back to CruiseAltitude.
++					// A forced landing always continues: the aircraft can't take off until it is allowed to fly again.
+ 					// TODO: Remove this after fixing all activities to work properly with arbitrary starting altitudes.
+ 					var shouldLand = aircraft.Info.IdleBehavior == IdleBehaviorType.Land;
+-					var continueLanding = shouldLand && self.CurrentActivity.IsCanceling && self.CurrentActivity.NextActivity == null;
++					var continueLanding = aircraft.ForceLanding
++						|| (shouldLand && self.CurrentActivity.IsCanceling && self.CurrentActivity.NextActivity == null);
+ 					if (!continueLanding)
+ 					{
+ 						var dat = self.World.Map.DistanceAboveTerrain(aircraft.CenterPosition);
+diff -ruN a/OpenRA.Mods.Common/Traits/Air/Aircraft.cs b/OpenRA.Mods.Common/Traits/Air/Aircraft.cs
+--- a/OpenRA.Mods.Common/Traits/Air/Aircraft.cs
++++ b/OpenRA.Mods.Common/Traits/Air/Aircraft.cs
+@@ -284,6 +284,9 @@
+ 		public bool MayYieldReservation { get; private set; }
+ 		public bool ForceLanding { get; private set; }
+ 
++		// The landing a pause queued, which holds the aircraft down until it has run or has been dropped from the queue.
++		Land forcedLanding;
++
+ 		(CPos, SubCell)[] landingCells = Array.Empty<(CPos, SubCell)>();
+ 		public bool RequireForceMove;
+ 
+@@ -411,6 +414,15 @@
+ 			Tick(self);
+ 		}
+ 
++		static bool IsQueued(Actor self, Activity activity)
++		{
++			for (var queued = self.CurrentActivity; queued != null; queued = queued.NextActivity)
++				if (queued == activity)
++					return true;
++
++			return false;
++		}
++
+ 		protected virtual void Tick(Actor self)
+ 		{
+ 			// Add land activity if Aircraft trait is paused and the actor can land at the current location.
+@@ -420,7 +432,8 @@
+ 				// A paused aircraft can neither move nor turn, so it lands straight below itself
+ 				// rather than at the center of its cell, which it could only reach by flying there.
+ 				var groundPosition = self.CenterPosition - new WVec(0, 0, self.World.Map.DistanceAboveTerrain(self.CenterPosition).Length);
+-				self.QueueActivity(false, new Land(self, Target.FromPos(groundPosition)));
++				forcedLanding = new Land(self, Target.FromPos(groundPosition));
++				self.QueueActivity(false, forcedLanding);
+ 				ForceLanding = true;
+ 			}
+ 
+@@ -432,6 +445,11 @@
+ 				if (Info.IdleBehavior != IdleBehaviorType.Land)
+ 					self.QueueActivity(false, new TakeOff(self));
+ 			}
++
++			// A forced landing that was cancelled before the aircraft left its cruising altitude leaves nothing
++			// to take off from, so once the trait is no longer paused the aircraft may fly again.
++			if (ForceLanding && !IsTraitPaused && cruising && !IsQueued(self, forcedLanding))
++				ForceLanding = false;
+ 
+ 			var oldCachedFacing = cachedFacing;
+ 			cachedFacing = Facing;

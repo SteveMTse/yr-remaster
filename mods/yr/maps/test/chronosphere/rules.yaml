@@ -1,0 +1,12 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, chronosphere.lua
+	MissionData:
+		Briefing: Regression test for the chronosphere. Runs by itself and writes its results to lua.log.
+
+# The chronosphere charges in ten seconds rather than minutes, so the test sees it charge. A shifted unit that came
+# back would do so after ten seconds rather than thirty, so the test sees that it stays.
+gacsph:
+	ChronoshiftPower@chronoshift:
+		ChargeInterval: 250
+		Duration: 250

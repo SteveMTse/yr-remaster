@@ -536,6 +536,70 @@ landed attack that isn't a follow attack, such as `AttackFrontal`, which can't t
 turret.
 Consequences: the patch is small and upstream-able as is; the chopper's test map covers it.
 
+## D-038 — The battle labs' force shield (2026-12-13, M3)
+Context: the original's battle labs hold a force shield support power: the buildings in a
+small area take no damage for a while, and using it blacks out its owner's power for
+longer than the shield lasts. The engine has a power that grants a condition to the
+actors in an area (`GrantExternalConditionPower`, upstream's iron curtain) and a blackout
+(`PowerManager.TriggerPowerOutage`, a spy's), but nothing that ties a blackout to a power.
+Decision: the template `^ForceShield` is a `GrantExternalConditionPower` that grants
+`forceshield` over a square of cells. Only `^Building` takes that condition, which turns
+off its damage and tints it, so the shield passes over units. `PowerOutageOnSupportPower`,
+a trait of ours, blacks out the owner's power whenever the power is used. Both battle labs
+inherit the template; Yuri's lab follows in M4. Its duration, area and blackout are
+placeholders until the rules import reads the original's; the import already writes its
+charge time.
+Rejected: a support power trait of ours that shields and blacks out at once, which would
+repeat the engine's area targeting and condition grant; a round area from the original's
+radius, which the engine's condition power can't target.
+Consequences: the original's shield animation over the area and its sounds wait for M5's
+fidelity pass, and its area is the nearest square.
+
+## D-039 — A paused aircraft's cancelled orders don't strand it (engine patch 0006) (2026-12-13, M3)
+Context: the siege chopper's deploy pauses its flight, which lands it, and only its
+undeploy, an activity queued behind whatever the chopper is doing, ends that pause
+(D-035, D-036). The engine assumes a pause ends by itself, as an EMP's does, and the
+independent review of M3a found three ways to strand a deployed chopper for good: a
+flight given while it was landed (a force-fire beyond its range, a script's move or
+attack, or a chase under the attack-anything stance) waited for the pause to end even
+once it was cancelled, so the undeploy never ran; a stop, an order or a second deploy
+during the descent made the landing queue a take-off that cancelled itself every tick,
+so the chopper hung in the air; and a second deploy before the landing began left the
+chopper unable to fly again once undeployed.
+Decision: engine patch 0006 ends a cancelled flight of a landed, paused aircraft, always
+finishes a forced landing, and lets an aircraft that is no longer paused fly again when
+the landing it was forced into was dropped from its queue before it began: the aircraft
+keeps that landing and looks for it in its queue, so one still queued behind a slow
+cancel when the pause ends isn't mistaken for a dropped one. The chopper also refuses the
+orders that would move it while deployed (`RejectsOrders@deployed`), so a player's move
+no longer cancels its attack.
+Rejected: refusing orders alone, since a force-fire beyond range, scripts and the
+attack-anything stance queue flights without a move order; a landing that orders can't
+interrupt, since a cancel still drops one that is queued but hasn't started, which
+leaves the third path; queueing the forced landing again whenever the paused aircraft
+isn't landing, which doesn't help once a second deploy has unpaused it.
+Consequences: the chopper's test map checks the first two paths. The third can't be
+scripted, since a script runs after the tick's activities and never sees a landing that
+hasn't started, so reasoning and the review cover it. For upstream's EMP the patch
+changes what was stuck: an order during a forced descent no longer leaves the aircraft
+hanging until the EMP ends, and one whose forced landing was cancelled before it began
+flies again after the EMP. It changes one thing more, which the upstream pull request
+must say: a flight ordered once the EMP has forced the aircraft down no longer cancels
+itself and its queue at once, but waits for the EMP to end, as it already did for an
+aircraft parked when the EMP hit. An aircraft that takes off again then replaces it with
+the take-off, as before; one that lands when idle, as Tiberian Sun's do, may carry it
+out, if its release runs before the flight in the tick the EMP ends. That is what a
+player who gave the order would expect.
+
+## D-040 — A hunt uses every attack trait (engine patch 0007) (2026-12-13, M3)
+Context: a script's `Hunt()` looked the actor's attack trait up by type, which throws
+for the siege chopper with its two (D-037), and the campaign's missions (M7 to M10)
+send units hunting.
+Decision: engine patch 0007 hunts what any of the actor's enabled attack traits can hit,
+checking them in a plain loop, so the filter allocates nothing for each actor it checks.
+Rejected: recording it as a limit until a mission needs it, when the fix is one line.
+Consequences: the chopper's test map has a hunt case.
+
 ## D-041 — A new building's sprite offset comes from its imported foundation (2026-12-13, M3)
 Context: a building's sprites are drawn with an offset that places the original's image
 over its foundation. Upstream types one in each building's sequences, and its buildings
@@ -554,3 +618,18 @@ Consequences: an offset follows its building's imported foundation; a listed bui
 whose art has no foundation the import can read fails the import rather than guess one;
 the placeholder sequences have no offset, which only the lint reads. M6 revisits every
 offset with the art.
+
+## D-042 — An overlay on a body that isn't quantized keeps its facing (engine patch 0008) (2026-12-13, M3)
+Context: the robot tank's test map checks that Yuri can't take it, and first has him take
+a medium tank to show his weapon works. The game crashed when he did: upstream's mind
+control overlay, on every actor that can be taken, asked the voxel vehicle's body to
+quantize its facing, and that body, quantized to no facings as voxel models are,
+divided by zero. Any vehicle a psychic takes would crash the game the same way.
+Decision: engine patch 0008 makes the body return the facing unchanged when it isn't
+quantized, as its orientation already does and as the turret does.
+Rejected: a mod-side copy of the idle overlay that ignores the facing, which copies an
+engine trait to avoid an engine bug and leaves the attack and switchable overlays
+broken; patching each overlay trait, which leaves the next caller of the body's method
+to fail the same way.
+Consequences: the idle, attack and switchable overlays work on voxel units. A candidate
+for upstream, with patches 0006 and 0007.

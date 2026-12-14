@@ -1,0 +1,63 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: AI skirmish
+
+Author: YR Remaster (the Chrono Miner test map's ground: upstream ra2's Blank map by Matthias Mailänder, with two ore fields)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Observer:
+		Name: Observer
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+	PlayerReference@AI1:
+		Name: AI1
+		Bot: test
+		Faction: america
+		Color: 3D8BFF
+		Enemies: AI2, AI3, AI4
+	PlayerReference@AI2:
+		Name: AI2
+		Bot: test
+		Faction: germany
+		Color: 2DB82D
+		Enemies: AI1, AI3, AI4
+	PlayerReference@AI3:
+		Name: AI3
+		Bot: test
+		Faction: russia
+		Color: FE1100
+		Enemies: AI1, AI2, AI4
+	PlayerReference@AI4:
+		Name: AI4
+		Bot: test
+		Faction: iraq
+		Color: FFD200
+		Enemies: AI1, AI2, AI3
+
+Actors:
+
+Rules: yr|rules/test-map.yaml, rules.yaml

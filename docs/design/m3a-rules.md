@@ -19,7 +19,7 @@ table. A label the table lacks would leave a name the mod's strings don't have, 
 engine's `CheckFluentReferences` lint reports in `make test`.
 
 The original shows no descriptions, so `Buildable.Description` stays as upstream wrote
-it, and new actors get one in our own words in `mods/yr/fluent/mod.ftl`.
+it, and new actors get one in our own words in `mods/yr/fluent/rules.ftl`.
 
 ### Support powers' charge times
 
@@ -172,9 +172,10 @@ where the importer already reads the art rules.
   speeds it moves at upstream's `lcraft` speeds. Upstream has no way to switch a building
   off and no offline marker, so neither is in M3; both belong with M5's fidelity work.
 - **Battle fortress.** `bfrt` has `Cargo` for infantry and `AttackGarrisoned` with ports on
-  its hull. Each infantry type that may ride in it gets an `Armament@opentopped` with the
-  weapon the original fires from transports (its primary, or its secondary where
-  `OpenTransportWeapon` says so); it has no gun of its own in M3 (D-034). It crushes
+  its hull. Each infantry type that may ride in it gets an `Armament@opentopped`, written
+  by hand in `open-topped.yaml`, with the weapon the original fires from transports (its
+  primary, or its secondary where `OpenTransportWeapon` says so); it has no gun of its own
+  in M3 (D-034). It crushes
   vehicles through a locomotor of its own (`omnicrusher`) that crushes the class
   `omnicrushable`, which every vehicle has and which the rules import takes from the
   vehicles the original makes resistant (`OmniCrushResistant`).
@@ -186,12 +187,18 @@ where the importer already reads the art rules.
 - **Siege chopper.** `schp` is one actor, as the original's simple deployer is (D-035):
   it fights from the air with `BlackHawkCannon`, and its deploy pauses its flight, which
   lands it, and swaps in the landed model and a turret firing the 160 mm cannon. Engine
-  patches land a paused aircraft where it is (D-036) and let an actor have two following
-  attacks (D-037). Its flight speed is the Night Hawk's until M5 calibrates
-  `JumpjetSpeed`, as upstream sets its rocketeer's by hand.
+  patches land a paused aircraft where it is (D-036), let an actor have two following
+  attacks (D-037), keep cancelled orders from stranding it on the ground or in the air
+  (D-039) and let a script's hunt use either attack (D-040). Deployed, it refuses the
+  orders that would move it. Its flight speed is the Night Hawk's until M5 calibrates
+  `JumpjetSpeed`, as upstream sets its rocketeer's by hand. The original counts it among
+  its vehicles, so the industrial plant discounts it.
 - **Spy plane.** `naradr` gets an `AirstrikePower` that flies `spyp` over the target with a
   camera, as the RA mod's spy plane does; the plane itself sees nothing, as the
   original's doesn't.
+- **Force shield.** Both battle labs get a `GrantExternalConditionPower` that only
+  buildings take, plus a trait of ours that blacks out the owner's power when it is used
+  (D-038).
 
 ## Tests
 
@@ -205,5 +212,8 @@ where the importer already reads the art rules.
   firing from a moving battle fortress; the bunker garrisoned; the chopper landing,
   firing deployed and taking off; each support power fired, the spy plane revealing its
   target.
-- A 20-minute skirmish of AIs on both sides with every new type buildable, without an
-  exception.
+- A 20-minute skirmish of AIs on both sides without an exception, test map `skirmish`.
+  The AI's build lists name the new units and buildings it can use, and the verdict
+  records the most of each that the AIs had on the field at once. Upstream's AI neither
+  captures nor garrisons, so it builds no engineers or bunkers; M5 decides whether it
+  should.

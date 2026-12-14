@@ -165,7 +165,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `UTNK` | Nod | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `ROBO` | GDI | N | unmanned tank, disabled without its powered control center | M3 | done; test map `robot` |
 | `YDUM` | — | N | listed without rules; nothing to build | — | skip |
-| `SCHD` | Nod | N | deployed state of the deployable helicopter | M3 | missing |
+| `SCHD` | Nod | N | deployed state of the deployable helicopter | M3 | done; test map `chopper` (`schp`'s landed form, D-035) |
 | `DOLY` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `CBLC` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `FTRK` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
@@ -306,7 +306,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CAWASH03` | — | Y | — | M5 | upstream; values imported |
 | `CAWASH07` | — | Y | — | M5 | upstream; values imported |
 | `CAWASH11` | — | Y | — | M5 | upstream; values imported |
-| `CAWSH12` | — | Y | — | M5 | upstream; values imported |
+| `CAWSH12` | — | Y | civilian garrison: soldiers enter a neutral building, which becomes theirs and fires their garrison weapons; upstream's takes no one in and names no weapon they have | M5 | partial; values imported |
 | `CAWASH14` | — | Y | — | M5 | upstream; values imported |
 | `CAWASH09` | — | Y | — | M5 | upstream; values imported |
 | `CAWASH10` | — | Y | — | M5 | upstream; values imported |
@@ -535,7 +535,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CASANF04` | — | N | civilian or map structure | M5 | missing |
 | `CASANF05` | — | N | civilian or map structure | M5 | missing |
 | `CASEAT01` | — | N | civilian or map structure | M5 | missing |
-| `NATBNK` | GDI, Nod, ThirdSide | N | tank bunker: a vehicle enters, gets armour and fires out | M3 | missing |
+| `NATBNK` | GDI, Nod, ThirdSide | N | tank bunker: a vehicle enters, gets armour and fires out | M4 | missing |
 | `GAGATE_A` | GDI | Y | — | M5 | upstream; values imported |
 | `CASANF09` | — | N | civilian or map structure | M5 | missing |
 | `CASANF10` | — | N | civilian or map structure | M5 | missing |
@@ -600,17 +600,17 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 
 | ID | Owner sides | Upstream | Mechanics needed | Milestone | Status |
 | --- | --- | --- | --- | --- | --- |
-| `NukeSpecial` | — | N | support power on its building (engine has one) | M3 | missing |
-| `IronCurtainSpecial` | — | N | support power on its building (engine has one) | M3 | missing |
-| `LightningStormSpecial` | — | N | weather power (upstream has a C# power) | M3 | missing |
-| `ChronoSphereSpecial` | — | N | chronoshift power, first step (engine has one) | M3 | missing |
-| `ChronoWarpSpecial` | — | N | chronoshift power, second step | M3 | missing |
-| `ParaDropSpecial` | — | N | paratroopers power (engine has one) | M3 | missing |
-| `AmericanParaDropSpecial` | — | N | country bonus paratroopers | M3 | missing |
+| `NukeSpecial` | — | N | support power on its building (engine has one) | M3 | done; test map `nuke` |
+| `IronCurtainSpecial` | — | N | support power on its building (engine has one) | M3 | done; test map `ironcurtain` |
+| `LightningStormSpecial` | — | N | weather power (upstream has a C# power) | M3 | done; test map `lightningstorm` |
+| `ChronoSphereSpecial` | — | N | chronoshift power, first step (engine has one) | M3 | done; test map `chronosphere` |
+| `ChronoWarpSpecial` | — | N | chronoshift power, second step | M3 | done; test map `chronosphere` |
+| `ParaDropSpecial` | — | N | paratroopers power (engine has one) | M3 | done; test map `paradrop` |
+| `AmericanParaDropSpecial` | — | N | country bonus paratroopers | M3 | done; test map `paradrop` |
 | `PsychicDominatorSpecial` | — | N | area mind control power | M4 | missing |
 | `SpyPlaneSpecial` | — | N | reveal power flown by a plane | M3 | done; test map `spyplane` |
 | `GeneticConverterSpecial` | — | N | area infantry conversion power | M4 | missing |
-| `ForceShieldSpecial` | — | N | short invulnerability for buildings in an area | M3 | missing |
+| `ForceShieldSpecial` | — | N | short invulnerability for buildings in an area | M3 | done; test map `forceshield` |
 | `PsychicRevealSpecial` | — | N | area reveal power | M4 | missing |
 
 ## Countries (14 types)

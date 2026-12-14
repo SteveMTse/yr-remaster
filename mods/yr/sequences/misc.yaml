@@ -1,4 +1,6 @@
-# The spy plane power's sidebar icon.
+# The spy plane's and the force shield's sidebar icons.
 icon:
 	spyplane:
 		Filename: spypicon.shp
+	forceshield:
+		Filename: forcicon.shp

@@ -1,0 +1,11 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, ironcurtain.lua
+	MissionData:
+		Briefing: Regression test for the iron curtain power. Runs by itself and writes its results to lua.log.
+
+# The curtain charges in ten seconds rather than minutes and lasts ten, so the test sees it charge and wear off.
+nairon:
+	GrantExternalConditionPower@IRONCURTAIN:
+		ChargeInterval: 250
+		Duration: 250

@@ -12,7 +12,9 @@
      fires-moving      an enemy engineer beside the fortress's road dies while the fortress is still on its way;
      crushes-vehicle   an enemy Rhino tank on its road dies under it;
      resists-crushing  an enemy construction vehicle on its road survives, the control for crushes-vehicle;
-     unload            the fortress unloads and all five GIs are back on the field.
+     unload            the fortress unloads and all five GIs are back on the field;
+     psi-holds-fire    a psi commando, whose attack is mind control, boards it alone and leaves an enemy engineer
+                       beside it unharmed and the enemy's.
    Each case follows from where the last left the fortress, so they run one after another and a failed case ends
    the run. The camera follows the fortress's road, so a run can also be watched.
 
@@ -28,6 +30,8 @@ Enemy = Player.GetPlayer("Enemy")
 -- one stretch per case; every GI stands on its own cell four cells west of it.
 FortressCell = CPos.New(70, 10)
 GICells = { CPos.New(66, 8), CPos.New(66, 9), CPos.New(66, 10), CPos.New(66, 11), CPos.New(66, 12), CPos.New(66, 13) }
+
+-- The seats this map's rules give the fortress: one GI more than these is turned away.
 Seats = 5
 
 -- The engineer stands two cells off the road, thirteen cells from both ends of the fortress's drive: out of reach
@@ -41,12 +45,20 @@ CrushEnd = CPos.New(104, 10)
 ConstructionVehicleCell = CPos.New(108, 10)
 ResistEnd = CPos.New(112, 10)
 
+-- Where the fortress stopped: the psi commando waits three cells west of it, and the engineer stands two cells east,
+-- in reach of any soldier's gun.
+PsiCell = CPos.New(109, 11)
+TargetCell = CPos.New(114, 10)
+
 -- Actors a script creates join the world only at the end of the tick, so the soldiers are ordered in a second
 -- later. Ten seconds is long enough for five soldiers to board and a full fortress to empty; thirty for a drive along
 -- one stretch of the road at a heavy vehicle's pace.
 SettleDelay = DateTime.Seconds(1)
 EnterDelay = DateTime.Seconds(10)
 DriveDelay = DateTime.Seconds(30)
+
+-- Long enough for a gun to have fired many times.
+HoldDelay = DateTime.Seconds(10)
 
 local function DescribeHealth(actor)
 	if actor.IsDead then
@@ -142,12 +154,12 @@ local function RunResistsCrushing(fortress, onDone)
 		local spared = not vehicle.IsDead
 		TestMap.Report("resists-crushing", spared, "the construction vehicle is " .. DescribeHealth(vehicle))
 		if spared then
-			onDone()
+			onDone(vehicle)
 		end
 	end)
 end
 
-local function RunUnload(fortress, gis)
+local function RunUnload(fortress, gis, onDone)
 	fortress.UnloadPassengers()
 
 	Trigger.AfterDelay(EnterDelay, function()
@@ -159,13 +171,49 @@ local function RunUnload(fortress, gis)
 			end
 		end
 
-		TestMap.Report("unload", count == 0 and out == Seats, count .. " aboard and " .. out .. " of " .. Seats
-			.. " GIs back on the field")
+		local unloaded = count == 0 and out == Seats
+		TestMap.Report("unload", unloaded, count .. " aboard and " .. out .. " of " .. Seats .. " GIs back on the field")
+		if unloaded then
+			onDone()
+		end
+	end)
+end
+
+-- Only soldiers with a gun fire out of the fortress. The GIs and the construction vehicle are removed first, so that
+-- nothing but the fortress could shoot the engineer and the psi commando has no one to take on its way in; the
+-- crush cases left the fortress holding its fire, so it is told to fire at anything again.
+local function RunPsiHoldsFire(fortress, gis, constructionVehicle)
+	for i = 1, Seats do
+		gis[i].Destroy()
+	end
+
+	constructionVehicle.Destroy()
+	fortress.Stance = "AttackAnything"
+	local psi = Actor.Create("ptroop", true, { Owner = Tester, Location = PsiCell })
+
+	Trigger.AfterDelay(SettleDelay, function()
+		psi.OrderEnterTransport(fortress)
+
+		Trigger.AfterDelay(EnterDelay, function()
+			if fortress.PassengerCount ~= 1 then
+				TestMap.Report("psi-holds-fire", false, "the psi commando didn't board, so the case shows nothing")
+				return
+			end
+
+			local engineer = Actor.Create("engineer", true, { Owner = Enemy, Location = TargetCell })
+
+			Trigger.AfterDelay(HoldDelay, function()
+				local spared = not engineer.IsDead and engineer.Health == engineer.MaxHealth and engineer.Owner == Enemy
+				local owner = engineer.Owner == Enemy and "the enemy's" or "taken"
+				TestMap.Report("psi-holds-fire", spared, "the engineer is " .. DescribeHealth(engineer) .. " and " .. owner)
+			end)
+		end)
 	end)
 end
 
 WorldLoaded = function()
-	TestMap.Start("fortress", { "board", "full", "fires-moving", "crushes-vehicle", "resists-crushing", "unload" })
+	TestMap.Start("fortress", { "board", "full", "fires-moving", "crushes-vehicle", "resists-crushing", "unload",
+		"psi-holds-fire" })
 
 	local fortress = Actor.Create("bfrt", true, { Owner = Tester, Location = FortressCell })
 	local gis = { }
@@ -181,8 +229,10 @@ WorldLoaded = function()
 				RunFiresMoving(fortress, function()
 					TestMap.Look(ConstructionVehicleCell)
 					RunCrushesVehicle(fortress, function()
-						RunResistsCrushing(fortress, function()
-							RunUnload(fortress, gis)
+						RunResistsCrushing(fortress, function(constructionVehicle)
+							RunUnload(fortress, gis, function()
+								RunPsiHoldsFire(fortress, gis, constructionVehicle)
+							end)
 						end)
 					end)
 				end)

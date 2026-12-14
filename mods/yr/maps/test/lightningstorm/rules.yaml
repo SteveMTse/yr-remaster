@@ -1,0 +1,15 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, lightningstorm.lua
+	MissionData:
+		Briefing: Regression test for the lightning storm. Runs by itself and writes its results to lua.log.
+
+# The storm charges in ten seconds rather than minutes, so the test sees it charge.
+gaweat:
+	WeatherControlSupportPower@LightningStorm:
+		ChargeInterval: 250
+
+# The target plant outlasts the whole storm, so the test sees the storm end as well as strike.
+napowr:
+	Health:
+		HP: 100000

@@ -11,6 +11,9 @@ alternatives didn't work.
 | `0003-launch-editor.patch` | Adds `Launch.Editor=<map>`, which opens a map in the map editor at startup | D-026 |
 | `0004-paused-aircraft-land-in-place.patch` | Lands a paused aircraft straight below itself, not at its cell's center, which it can't reach while paused | D-036 |
 | `0005-attack-activity-own-trait.patch` | Hands a follow attack's activity the attack trait that queued it, so an actor may have more than one | D-037 |
+| `0006-forced-landing-cancellation.patch` | Ends a cancelled flight of a landed, paused aircraft, always finishes a forced landing, and lets an aircraft fly again once unpaused when its forced landing was cancelled before it began | D-039 |
+| `0007-hunt-several-attack-traits.patch` | Lets a script's hunt use every attack trait of an actor that has more than one | D-040 |
+| `0008-unquantized-body-facing.patch` | Leaves the facing of a body that isn't quantized, such as a voxel model's, as it is, so overlays drawn on it no longer divide by zero | D-042 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch

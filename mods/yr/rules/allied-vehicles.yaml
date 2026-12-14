@@ -54,8 +54,8 @@ robo:
 
 # Battle fortress: soldiers ride in it and fire out through their armaments named opentopped, from ports on its
 # hull that turn with it, and it crushes vehicles. The original names a gun of its own too, which M3 leaves out
-# (D-034). Its name, cost, health, armor, speeds and sight are mtnk's, and its five seats a placeholder, until the
-# rules import replaces them with the original's.
+# (D-034). Its name, cost, health, armor, speeds and sight are mtnk's, and its seats upstream's Flak Track's, until
+# the rules import replaces them with the original's.
 bfrt:
 	Inherits: ^Vehicle
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove

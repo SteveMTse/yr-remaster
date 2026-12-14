@@ -4,14 +4,23 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 ## Current
 
-- **Milestone:** M3 (YR Allied and Soviet additions), part M3a (rules only) in progress.
-  M2b is done: nine stacked PRs, #6 to #14 ([report](reports/M2b.md)), waiting for Wenbo
-  to merge M0, M1, M2 and M2b's parts in order. Per his standing instruction, M3 is
-  stacked on M2b's last part.
-- **Branch:** `m3-yr-allied-soviet`, on `m2b-metal-renderer` (PR #14), on parts 1 to 8
-  (#6 to #13), on `m2-yr-skeleton` (PR #5), on `m1-stock-ra2` (PR #4), on M0 (PR #3)
-- **Next action:** M3a's importers, then its rules, art and test maps
-  ([design](design/m3-yr-allied-soviet.md), [M3a](design/m3a-rules.md)).
+- **Milestone:** M3 (YR Allied and Soviet additions). M3a (rules) is done: four stacked
+  PRs, #15 to #18 ([report](reports/M3a.md)). M3b (the V3, the dreadnought and Boris, with
+  their missiles and planes) is next, stacked on M3a's last part, per Wenbo's standing
+  instruction. M2b's nine PRs (#6 to #14) wait for him too.
+- **Branch:** `m3-yr-allied-soviet` (PR #18), on `m3a-3-fortress-chopper` (#17),
+  `m3a-2-first-types` (#16) and `m3a-1-importers` (#15), on `m2b-metal-renderer` (PR #14),
+  on M2b's parts 1 to 8 (#6 to #13), on `m2-yr-skeleton` (PR #5), on `m1-stock-ra2` (PR #4),
+  on M0 (PR #3).
+- **Next action:** M3b, on `m3b-spawned-actors`: its design note, C# with unit tests,
+  importer rows, rules and the V3's and Boris's test maps are written; next are the
+  dreadnought's test map, every map's runs and breaks, the skirmish, the review and the
+  PRs ([plan](design/m3-yr-allied-soviet.md)).
+- **M3's size:** past double PLAN.md's estimate, most likely; M3a alone came to three
+  times its planned share (see the M3a report's "Next").
+- **CI:** from M2b's part 6 (PR #11) on, every PR failed CI's shellcheck on one line of
+  `fetch-engine.sh` (SC2236, which the local shellcheck doesn't report). The fix is on
+  part 6's branch, merged into each branch above it.
 
 ## Milestones
 
@@ -21,7 +30,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M1 | Stock RA2 on Mac | ✅ PR #4 open | [M1](reports/M1.md) |
 | M2 | Engine, yr skeleton, importers | ✅ PR open | [M2](reports/M2.md) |
 | M2b | Metal renderer in Swift (D-013, D-014) | ✅ PRs #6–#14 open | [M2b](reports/M2b.md) |
-| M3 | YR Allied + Soviet | 🔄 M3a | |
+| M3 | YR Allied + Soviet | 🔄 M3a ✅ PRs #15–#18 open; M3b next | [M3a](reports/M3a.md) |
 | M4 | Yuri faction | ⬜ | |
 | M5 | Skirmish complete + fidelity | ⬜ | |
 | M6 | HD art | ⬜ | |
@@ -34,24 +43,22 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
-## Current milestone tasks (M3a)
+## Current milestone tasks (M3b)
 
-- [x] Design notes: M3's plan (`design/m3-yr-allied-soviet.md`) and M3a's rules and
-      importers (`design/m3a-rules.md`)
-- [ ] Importers: the MiniYaml renderer and INI reader shared; soldiers' animations from
-      the art rules; support powers' charge times; the industrial plant's discount; build
-      limits; new buildings' sizes and animations from the art rules
-- [ ] Rules: each side's dog and engineer, Guardian GI, industrial plant, robot tank and
-      its control center, battle fortress, battle bunker, siege chopper, spy plane
-- [ ] Art: sequences for every new actor, names and descriptions
-- [ ] Test maps and screenshots for each feature; the support powers checked
-- [ ] Review, report section, PR
+- [x] Design note `design/m3b-spawned-actors.md` (on the M3b branch): the missiles'
+      positioning trait and arc, the launchers, Boris's designator and planes
+- [x] Core tests: the arc, the strike team's placement, the traits' rules checks
+- [x] Importer: the rockets' and launchers' sections, Boris's airstrike keys
+- [ ] V3 and V3ROCKET; the dreadnought and DMISL; Boris and BPLN: rules written, test
+      maps written, runs and breaks to do
+- [ ] The 20-minute AI skirmish; review; report; PRs
 
-The M2b milestone's task list is in its report.
+M3a's task list is in its report.
 
 ## Blockers / waiting on Wenbo
 
-- **Merge the M0 PR, then M1 (PR #4), M2 (PR #5) and M2b's nine parts (#6 to #14)**, in that order.
+- **Merge the M0 PR, then M1 (PR #4), M2 (PR #5), M2b's nine parts (#6 to #14) and M3a's
+  four (#15 to #18)**, in that order.
   Each is stacked on the one before. The repository doesn't delete a merged PR's branch,
   and GitHub retargets the next PR only when that branch is deleted, so delete each one
   once it has merged.

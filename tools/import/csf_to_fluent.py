@@ -68,6 +68,11 @@ class ConversionSummary:
     labels_with_extra_strings: int  # labels with 2+ strings; only the first is used
 
 
+def message_keys(table: CsfTable) -> frozenset[str]:
+    """The key of every message `to_fluent` writes for `table`: one per label that has a string."""
+    return frozenset(fluent_key(label.name) for label in table.labels if label.strings)
+
+
 def to_fluent(table: CsfTable) -> tuple[str, ConversionSummary]:
     """Turn a parsed string table into one Fluent message per label plus a summary of what was converted."""
     header = (

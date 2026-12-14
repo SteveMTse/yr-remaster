@@ -135,6 +135,15 @@ rules, resolved by the engine, already have that trait or warhead:
    importer can't convert stay as the hand-written rules have them, and the
    summary counts them.
 
+The importer writes only the keys an INI section names, so an actor or weapon that
+inherits another in OpenRA but has a section of its own in the INI takes its parent's
+imported value for any mapped key its own section leaves out, where the original would use
+the key's default. The Guardian GI inherits the GI, and each side's dog and engineer inherit
+upstream's. Ten new weapons inherit too: the robot tank's and the siege chopper's guns, the
+dogs' jaws and the garrison weapons inherit upstream's, and the Guardian GI's missiles
+inherit upstream's and each other. None of their sections leaves out a key its parent's
+sets today; one that did would need the importer to write the original's default for it.
+
 The importer reads YR's `rulesmd.ini` only. It is a complete rule set that
 replaces RA2's `rules.ini` when the game runs in YR mode, and no M2 field comes
 from the art files. `rules.ini`, `art.ini` and `artmd.ini` are still extracted for
@@ -159,18 +168,21 @@ parser, and our tools stay dependency-free.
   hand because OpenRA's flight model turns differently.
 - **Names**: `UIName` → `Tooltip.Name`. `UIName` names a label of the string table, and
   the row writes the Fluent key the string import gives that label (`csf_key`), so
-  upstream's names give way to the ones in the player's own table. A label the table
-  lacks leaves a key the mod's strings don't have, which the engine's
-  `CheckFluentReferences` lint reports.
+  upstream's names give way to the ones in the player's own table. The rules import reads
+  the table too, and a label it has no message for keeps the hand-written name, since the
+  engine would show the bare key; the import reports each one.
 - **Cargo and crushing**: `Occupier` → `Passenger.CargoType`, `Passengers` and
   `MaxNumberOccupants` → `Cargo.MaxWeight`, `Size` → `Passenger.Weight`,
-  `OmniCrushResistant` → `Crushable.CrushClasses`. A passenger has one cargo type, so
-  the infantry the original lets occupy buildings board with `Occupier`, which garrisons
-  take alone, and every other infantry with `Infantry`; transports take both. Capacities
-  and sizes count seats, as the original counts them. Every vehicle is in the crush class
-  `vehicle`, and those an omni-crusher may crush also in `omnicrushable`, which only its
-  locomotor crushes; a resistant vehicle keeps `vehicle` because the engine reads an empty
-  value as a missing one, which a crush class list refuses.
+  `OmniCrushResistant` → `Crushable.CrushClasses`. A passenger has one cargo type, so the
+  infantry the original lets occupy buildings board with `Occupier`, which garrisons take
+  alone, and every other infantry with `Infantry`; transports take both. Capacities and
+  sizes count seats, as the original counts them. A garrison's capacity counts soldiers,
+  but the engine's counts its passengers' weights, so the import reports any occupier
+  that weighs more than one: a garrison would hold fewer of it than the original does.
+  Every vehicle is in the crush class `vehicle`, and those an omni-crusher may crush also
+  in `omnicrushable`, which only its locomotor crushes; a resistant vehicle keeps
+  `vehicle` because the engine reads an empty value as a missing one, which a crush class
+  list refuses.
 - A row may name the type lists it applies to (`lists`). `Aircraft.Speed` is
   limited to `AircraftTypes`: jumpjet infantry and vehicles have an `Aircraft`
   trait too, but their flight speed is a separate INI key and `Speed` is their

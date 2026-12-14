@@ -102,6 +102,21 @@ def test_labels_without_strings_are_skipped_and_extra_strings_ignored() -> None:
     assert summary == csf_to_fluent.ConversionSummary(1, 1, 1)
 
 
+def test_message_keys_are_the_keys_to_fluent_writes() -> None:
+    table = CsfTable(
+        3,
+        0,
+        (
+            CsfLabel("GUI:Ok", (CsfString("Fine", None),)),
+            CsfLabel("Empty", ()),
+            CsfLabel("Name:X", (CsfString("first", None), CsfString("second", None))),
+        ),
+    )
+    text, _ = csf_to_fluent.to_fluent(table)
+    written = {line.partition(" = ")[0] for line in text.splitlines() if " = " in line}
+    assert csf_to_fluent.message_keys(table) == written == {"csf-gui-ok", "csf-name-x"}
+
+
 def test_two_labels_with_one_key_are_an_error() -> None:
     with pytest.raises(csf_to_fluent.CsfImportError, match=r"labels 'A:B' and 'a b' both map to 'csf-a-b'"):
         csf_to_fluent.to_fluent(_labels(("A:B", "x"), ("a b", "y")))

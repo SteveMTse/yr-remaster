@@ -44,3 +44,8 @@ actor-naradr-spyplane =
     .description =
     Sends a spy plane over the target to reveal
     the area around it for a moment.
+
+support-power-forceshield =
+    .description =
+    Makes the buildings in a small area invulnerable
+    for a while, then blacks out your power.

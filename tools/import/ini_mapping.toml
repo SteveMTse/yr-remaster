@@ -85,7 +85,8 @@ lists = ["BuildingTypes"]
 
 # The name an actor shows: UIName names a label of the original's string table, and the
 # string import writes that label under this Fluent key. Upstream's names give way to the
-# table's; the engine's lint reports a label the table lacks.
+# table's; an actor whose label the table has no message for keeps its hand-written name,
+# and the import reports it.
 [[actor]]
 ini = "UIName"
 trait = "Tooltip"
@@ -110,7 +111,7 @@ conversion = "omni_crush_classes"
 lists = ["VehicleTypes"]
 
 # A transport's capacity and a passenger's size are both counted in seats, as the original counts them. A
-# garrison counts its soldiers, every one of whom takes one seat.
+# garrison's capacity counts soldiers; the engine's counts weights, so the import reports a heavier occupier.
 [[actor]]
 ini = "Passengers"
 trait = "Cargo"

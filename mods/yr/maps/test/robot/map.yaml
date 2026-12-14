@@ -33,6 +33,12 @@ Players:
 		Color: 4A7DFF
 		LockSpawn: True
 		LockTeam: True
+		Enemies: Enemy
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: russia
+		Color: FE1100
+		Enemies: Tester
 
 Actors:
 

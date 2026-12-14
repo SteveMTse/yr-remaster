@@ -1,0 +1,14 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, forceshield.lua
+	MissionData:
+		Briefing: Regression test for the battle lab's force shield. Runs by itself and writes its results to lua.log.
+
+# The shield charges in ten seconds rather than minutes and lasts ten, and the blackout it causes
+# lasts fifteen: longer than the shield, as in the original, and over within the test.
+gatech:
+	GrantExternalConditionPower@forceshield:
+		ChargeInterval: 250
+		Duration: 250
+	PowerOutageOnSupportPower:
+		Duration: 375

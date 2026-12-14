@@ -41,6 +41,8 @@ schp:
 	Inherits: ^Aircraft
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
 	Inherits@MC: ^MindControllable
+	# The original counts it among its vehicles, so the industrial plant discounts it.
+	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Tooltip:
 		Name: actor-shad.name
 	Selectable:
@@ -81,6 +83,11 @@ schp:
 		DeployedCondition: deployed
 		AllowedTerrainTypes: Clear, Rough, Road, DirtRoad, Ore, Gems
 		Voice: Move
+	# Deployed, it can't move, so it refuses the orders that would send it anywhere rather than drop what it is doing
+	# for them; it still stops, attacks and undeploys (D-039).
+	RejectsOrders@deployed:
+		Reject: Move, AttackMove, AssaultMove, Guard, Land, Enter, ForceEnter, Repair, ReturnToBase, Scatter
+		RequiresCondition: deployed
 	Armament@primary:
 		Weapon: BlackHawkCannon
 		LocalOffset: 928,0,128
@@ -104,8 +111,8 @@ schp:
 		Turret: deployed
 		LocalOffset: 640,0,384
 		RequiresCondition: deployed && !airborne
-	# Landed, it can't move into range, so a target beyond it needs a force-fire, as with upstream's deployed Tiberian
-	# Sun artillery.
+	# Landed, it can't move into range, so like upstream's deployed Tiberian Sun artillery it takes a target beyond its
+	# range only when force-fired, and it stays on its cell all the same (D-039).
 	AttackTurreted@deployed:
 		Voice: Attack
 		Armaments: deployed

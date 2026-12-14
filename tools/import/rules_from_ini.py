@@ -19,9 +19,11 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import TypeVar
 
+import csf_to_fluent
 import footprints
 import miniyaml
-from conversions import CONVERSIONS, ConversionError, ini_bool, versus
+from conversions import CONVERSIONS, OCCUPIER_CARGO_TYPE, ConversionError, csf_key, ini_bool, versus
+from csf import CsfError, parse_csf
 from extract_game_files import Runner, utility_command, utility_environment
 from ini import IniError, IniFile, IniSection, read_ini
 from miniyaml import MiniYamlError, Node, Tree
@@ -113,6 +115,10 @@ class ImportSummary:
     changed: int = 0
     powers: int = 0
     discounted: int = 0
+    # Actors the original discounts whose rules lack the trait that would take the discount.
+    undiscounted: list[str] = field(default_factory=list)
+    # Occupiers that weigh more than one soldier, each with its weight.
+    heavy_occupiers: list[tuple[str, str]] = field(default_factory=list)
     footprints: int = 0
     unmatched_types: int = 0
     unmatched_weapons: int = 0
@@ -459,10 +465,18 @@ def _import_row(
     path: tuple[str, ...],
     tree: Tree,
     summary: ImportSummary,
+    string_keys: frozenset[str],
 ) -> None:
-    """Read one mapped INI key of `section` and store its converted value at `path` in `tree`."""
+    """Read one mapped INI key of `section` and store its converted value at `path` in `tree`.
+
+    A string label the imported string table has no message for keeps the hand-written value: the engine
+    would show the bare key in its place.
+    """
     text = _read(section, row.ini, row.conversion, summary)
     if text is None:
+        return
+    if CONVERSIONS[row.conversion] is csf_key and text not in string_keys:
+        summary.kept.append(f"[{section.name}] {row.ini}: the string table has no message {text}")
         return
     _store(tree, (*path, row.field), text, _current(node, row.field), summary)
 
@@ -473,6 +487,8 @@ def _import_actors(
     actors: dict[str, Node],
     tree: Tree,
     summary: ImportSummary,
+    *,
+    string_keys: frozenset[str],
 ) -> None:
     """Import the mapped actor traits of every INI type into `tree`."""
     folded = _by_folded_name(actors, "actor")
@@ -499,6 +515,7 @@ def _import_actors(
                 path=(actor_key, row.trait),
                 tree=tree,
                 summary=summary,
+                string_keys=string_keys,
             )
 
 
@@ -616,6 +633,8 @@ def _import_bonus(
                 continue
             node = actors[actor_key]
             if row.trait not in node.nodes:
+                if actor_key not in summary.undiscounted:
+                    summary.undiscounted.append(actor_key)
                 continue
             path = (actor_key, row.trait, row.field)
             _store(tree, path, discount, _current(node, row.trait, row.field), summary)
@@ -733,6 +752,8 @@ def _import_weapons(
     weapons: dict[str, Node],
     tree: Tree,
     summary: ImportSummary,
+    *,
+    string_keys: frozenset[str],
 ) -> None:
     """Import the mapped weapon fields and their damage warheads into `tree`."""
     folded = _by_folded_name(weapons, "weapon")
@@ -749,7 +770,15 @@ def _import_weapons(
         node = weapons[weapon_key]
         summary.weapons += 1
         for row in mapping.weapon_rows:
-            _import_row(section, row, node=node, path=(weapon_key,), tree=tree, summary=summary)
+            _import_row(
+                section,
+                row,
+                node=node,
+                path=(weapon_key,),
+                tree=tree,
+                summary=summary,
+                string_keys=string_keys,
+            )
 
         damage_keys = _damage_warhead_keys(node, mapping.damage_warheads)
         if len(damage_keys) != 1:
@@ -766,6 +795,7 @@ def _import_weapons(
                 path=(weapon_key, warhead_key),
                 tree=tree,
                 summary=summary,
+                string_keys=string_keys,
             )
 
         warhead_section = rules.section(warhead.text)
@@ -782,20 +812,51 @@ def _import_weapons(
             _set_value(written.nodes, warhead_key, warhead_node.value)
 
 
+def _final_value(actors: dict[str, Node], tree: Tree, actor: str, trait: str, field_name: str) -> str | None:
+    """The value an import leaves in an actor's trait field: the one it wrote, else the hand-written one."""
+    if actor in tree:
+        written = _current(tree[actor], trait, field_name)
+        if written is not None:
+            return written
+    return _current(actors[actor], trait, field_name)
+
+
+def _heavy_occupiers(actors: dict[str, Node], tree: Tree) -> list[tuple[str, str]]:
+    """Each occupier that weighs more than one soldier, with its weight, in name order.
+
+    A garrison's capacity counts soldiers, but the engine's counts the weight of its passengers.
+    """
+    heavy: list[tuple[str, str]] = []
+    for name in sorted(actors):
+        if "Passenger" not in actors[name].nodes:
+            continue
+        if _final_value(actors, tree, name, "Passenger", "CargoType") != OCCUPIER_CARGO_TYPE:
+            continue
+        weight = _final_value(actors, tree, name, "Passenger", "Weight") or "1"
+        if weight != "1":
+            heavy.append((name, weight))
+    return heavy
+
+
 def import_rules(
     rules: IniFile,
     mapping: Mapping,
     actors: dict[str, Node],
     weapons: dict[str, Node],
+    string_keys: frozenset[str],
 ) -> tuple[Tree, Tree, ImportSummary]:
-    """Import the mapped values of `rules` into an actor tree and a weapon tree."""
+    """Import the mapped values of `rules` into an actor tree and a weapon tree.
+
+    `string_keys` are the keys of the imported string table's messages, which string labels may name.
+    """
     actor_tree: Tree = {}
     weapon_tree: Tree = {}
     summary = ImportSummary()
-    _import_actors(rules, mapping, actors, actor_tree, summary)
+    _import_actors(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     _import_powers(rules, mapping, actors, actor_tree, summary)
     _import_bonus(rules, mapping, actors, actor_tree, summary)
-    _import_weapons(rules, mapping, weapons, weapon_tree, summary)
+    _import_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
+    summary.heavy_occupiers = _heavy_occupiers(actors, actor_tree)
     return actor_tree, weapon_tree, summary
 
 
@@ -821,6 +882,13 @@ def _build_parser() -> argparse.ArgumentParser:
         type=pathlib.Path,
         default=REPO_ROOT / "generated" / "extract" / "artmd.ini",
         help="the game's art rules (default: generated/extract/artmd.ini, written by extract_game_files.py)",
+    )
+    parser.add_argument(
+        "--csf",
+        type=pathlib.Path,
+        default=REPO_ROOT / "generated" / "extract" / "ra2md.csf",
+        help="the game's string table, whose labels the imported names may use "
+        "(default: generated/extract/ra2md.csf, written by extract_game_files.py)",
     )
     parser.add_argument(
         "--mapping",
@@ -872,20 +940,21 @@ def main(argv: list[str] | None = None) -> int:
         check_output_path(args.weapons_output, REPO_ROOT)
         rules = read_ini(args.rules)
         art = read_ini(args.art)
+        string_keys = csf_to_fluent.message_keys(parse_csf(args.csf.read_bytes()))
         mapping = load_mapping(args.mapping.read_text(encoding="utf-8"))
         if args.index is None:
             actors, weapons = load_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
         else:
             actors, weapons = index_from_json(args.index.read_text(encoding="utf-8"))
 
-        actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons)
+        actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys)
         import_footprints(rules, art, actors, actor_tree, summary)
         rules_text = render(actor_tree)
         weapons_text = render(weapon_tree)
         if not args.dry_run:
             write_atomically(args.rules_output, rules_text)
             write_atomically(args.weapons_output, weapons_text)
-    except (RulesImportError, IniError, MiniYamlError, OutputPathError, OSError) as error:
+    except (RulesImportError, IniError, CsfError, MiniYamlError, OutputPathError, OSError) as error:
         print(f"rules_from_ini: {error}", file=sys.stderr)
         return 1
 
@@ -901,6 +970,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{verb} {args.rules_output} and {args.weapons_output}")
     for entry in summary.kept:
         print(f"kept hand-written: {entry}")
+    for actor in summary.undiscounted:
+        print(f"no discount trait: {actor}, which the original discounts")
+    for name, weight in summary.heavy_occupiers:
+        print(f"heavy occupier: {name} weighs {weight}, so a garrison holds fewer of it than the original")
     print(f"{summary.unmatched_types} INI types have no actor in the mod yet")
     print(f"{summary.unmatched_weapons} INI weapons have no weapon in the mod yet")
     print(
