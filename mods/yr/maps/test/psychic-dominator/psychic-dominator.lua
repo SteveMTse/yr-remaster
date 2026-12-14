@@ -30,7 +30,9 @@
                             controller dies;
      dominator-takes-newly-held
                             it takes for good a GI of Tester's that Enemy's tower takes on the tick it takes, just
-                            before the take.
+                            before the take;
+     dominator-takes-transport
+                            it takes a transport for good with the GI and Tanya aboard, and marks only the transport.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's cell as it starts, so a run can also be watched.
 ]]
@@ -55,6 +57,7 @@ DominatorThenFreedCell = CPos.New(90, 8)
 DominatorTakesPairCell = CPos.New(110, 8)
 DominatorTakesOwnHeldCell = CPos.New(50, 28)
 DominatorTakesNewlyHeldCell = CPos.New(70, 28)
+DominatorTakesTransportCell = CPos.New(90, 28)
 
 -- Uses the dominator on the cell once it has charged, and calls onDone once check holds, looking once a second; fails
 -- the case with the text failure returns if check doesn't hold within DominateTimeout.
@@ -344,14 +347,51 @@ RunDominatorTakesNewlyHeld = function(onDone)
 	end)
 end
 
+-- The dominator takes a transport for good with its passengers, as any change of a transport's owner changes theirs
+-- (Cargo.cs:473): the GI aboard and Tanya, to whom upstream's rules give no MindControllable, are Tester's with it.
+-- Only the transport bears the mark, since the take marks the units it finds in the field.
+RunDominatorTakesTransport = function(onDone)
+	local case = "dominator-takes-transport"
+	local cell = DominatorTakesTransportCell
+	TestMap.Look(cell)
+
+	local transport = CreateHoldingFire("htk", Enemy, cell + CVec.New(0, 2))
+	local gi = Actor.Create("e1", false, { Owner = Enemy })
+	local tanya = Actor.Create("tany", false, { Owner = Enemy })
+	transport.LoadPassenger(gi)
+	transport.LoadPassenger(tanya)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		DominateThen(case, cell, transport, function()
+			local left = FirstNotOwnedBy({ gi, tanya }, Tester)
+			if left then
+				TestMap.Report(case, false, "the " .. left.Type .. " aboard didn't change hands with its transport: "
+					.. Whereabouts(left))
+				return
+			end
+
+			if transport.AcceptsCondition("dominated") or not gi.AcceptsCondition("dominated") then
+				TestMap.Report(case, false, "the take didn't mark the transport alone")
+				return
+			end
+
+			WhileOwnedBy(case, transport, Tester, function()
+				TestMap.Report(case, true, "the dominator took the transport for good with the GI and Tanya aboard, and "
+					.. "marked only the transport")
+				onDone()
+			end, "the transport left Tester after the dominator took it")
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("psychic-dominator", {
 		"dominator-takes", "dominator-skips-frozen", "dominator-takes-held", "dominator-then-freed", "dominator-takes-pair",
-		"dominator-takes-own-held", "dominator-takes-newly-held"
+		"dominator-takes-own-held", "dominator-takes-newly-held", "dominator-takes-transport"
 	})
 
 	TestMap.RunInTurn({
 		RunDominatorTakes, RunDominatorSkipsFrozen, RunDominatorTakesHeld, RunDominatorThenFreed, RunDominatorTakesPair,
-		RunDominatorTakesOwnHeld, RunDominatorTakesNewlyHeld
+		RunDominatorTakesOwnHeld, RunDominatorTakesNewlyHeld, RunDominatorTakesTransport
 	})
 end

@@ -197,7 +197,9 @@ rectangle of cells and it acts at once (task 0740).
 - **A taken transport** takes its passengers with it and gives them back with it, since the
   engine's `Cargo` changes every passenger's owner with its transport's (`Cargo.cs:473` to
   `:480`). Units that the controller's side loads into it meanwhile go with it too when it
-  is freed (open question 6).
+  is freed (open question 6). The dominator takes the passengers with their transport for
+  good, even those no controller could take, and marks none of them, since it marks only
+  the units it finds in the field (open question 8).
 - **A held unit inside a transport** of its controller's side stays held. If its controller
   dies meanwhile, the unit changes back to its creator inside the transport and comes out
   as its creator's when unloaded.
@@ -255,6 +257,8 @@ rectangle of cells and it acts at once (task 0740).
 | The dominator takes a controller and the unit it holds | Both are the owner's for good, and the unit is free | D-058, D-059 | `dominator-takes-pair` |
 | The dominator fires on a unit the owner's own controller holds | It is the owner's for good: its link goes, which frees the controller's slot, and it stays the owner's when the controller dies | D-059 | `dominator-takes-own-held` |
 | A controller takes one of the owner's units on the tick the dominator takes | The unit is the owner's for good and bears the mark, since the take judges it by its controller's side | a take changes a unit's owner only at the frame's end (D-059) | `dominator-takes-newly-held` |
+| The dominator takes a loaded transport | Its passengers are the owner's for good with it, even those no controller could take, and only the transport bears the mark | `Cargo.cs:473` to `:480`; the take marks the units it finds in the field | `dominator-takes-transport` |
+| The dominator fires on a submarine under water that can be controlled | It takes it, as it takes every unit in reach at the ground's or the water's level, seen or not | `IsAtGroundLevel` holds there; open question 8 | none yet: no map that carries the power has water |
 
 ## Alternatives
 
@@ -358,3 +362,5 @@ the original:
    whether it keeps for good a unit that its owner's own controller holds.
 6. Whether a freed transport takes back the units its controller's side loaded into it.
 7. Whether a psychic tower without power keeps what it holds.
+8. Whether the dominator takes a transport's passengers with it, those immune to control
+   too, and whether it takes a submarine under water.
