@@ -321,6 +321,37 @@ keep every request inside them.
 the nearest it does and logged, instead of LM Studio's silent fallback. Compaction runs with
 reasoning `off`: it summarizes, and its own reasoning would take the room it is meant to free.
 
+### The next step
+
+Before each request the runner checks the run's state in this order, and the first row that
+matches decides what it sends. A row marked ↳ is a case of the helper named in the row
+above it. "Answer next" (`_force_answer`) puts the run back in its reasoning phase with
+`st.force_answer` set, so that a later row leads it to the answer pass.
+
+| When | Next step | Why |
+|---|---|---|
+| `st.phase == "answer"` and `st.answer_finished` | check the answer | the answer is whole: only its check is left, made before the server is contacted |
+| `st.rounds >= --max-rounds` | stop with an error | no valid answer within the limit; a rerun with it raised goes on |
+| `st.phase == "reasoning"`, not `st.force_answer`, and `st.rounds >= --max-rounds - 2` | answer next | the request limit is near |
+| `st.notes_before_compaction` is set | `compact` | a compaction once begun runs to its end, so no other step finds the reasoning half condensed |
+| `st.phase == "answer"` | `_next_in_answer()` decides (↳ below); when it gives no step, the rows after it do | an unfinished answer is continued where it can be |
+| ↳ not `_raw_ok()` | answer next | an answer can only be continued from a raw prompt |
+| ↳ `_answer_room() >= MIN_SEGMENT` | `answer` | room for at least a minimum segment of the answer |
+| ↳ `st.reasoning_tokens >= MIN_SEGMENT` | `compact` | reasoning worth keeping is condensed; a scrap of it isn't worth a request |
+| ↳ `_make_answer_room()` frees room | `answer` | the notes' code goes first, then the notes and any scrap of reasoning |
+| ↳ otherwise | stop with an error | the prompt and the answer alone leave no room: split the task, or use a larger window |
+| `st.must_compact` and `st.reasoning_tokens > 0` | `compact`, and answer next once `--max-compactions` is spent | the reasoning must be condensed to go on; past the limit, it is condensed for the answer, which comes next |
+| `st.force_answer` | `_next_toward_answer()` decides (↳ below) | the run has been told to answer |
+| ↳ `st.reasoning_tokens > 0`, and not `_raw_ok()` or `_answer_pass_room() < _answer_reserve()` | `compact` | the pass would have too little room, or can't take the reasoning back (a chat) |
+| ↳ otherwise | `answer-pass` | the whole answer is asked for |
+| `st.rounds == 0`, no `st.reasoning` and no `st.notes` | `first` | nothing has been sent yet |
+| otherwise | `_next_in_reasoning()` decides (↳ below) | the run reasons on |
+| ↳ `_raw_ok()` and room for a minimum segment | `reasoning` | the reasoning goes on from its last token |
+| ↳ not `_raw_ok()`, `st.reasoning_tokens == 0`, and room for a minimum segment | `restart` | a chat can't go on from a token: a new one starts from the notes |
+| ↳ `st.reasoning_tokens > 0` and `--max-compactions` not spent | `compact` | reasoning with no room left after it, or in a chat reply that can't be resumed, is condensed |
+| ↳ `st.reasoning_tokens > 0` | answer next, then `_next_toward_answer()` (↳ above) | the compaction limit is reached |
+| ↳ otherwise | answer next, then `answer-pass` | no room is left to reason in |
+
 ### Checkpoints and logs
 
 - `.delegation/state/<task>.json` holds everything needed to resume: the phase, the reasoning
