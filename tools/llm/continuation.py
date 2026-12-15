@@ -63,6 +63,9 @@ RESUME_IN_A_LARGER_WINDOW = (
 RAISE_TO_GO_ON = "A rerun with the limit raised goes on from here; one without starts over."
 # Requests in a row that must succeed before a halved budget is doubled back, after its first halving.
 RESTORE_AFTER = 4
+# The requests that take up the reasoning or the answer where an earlier one stopped: from its last token in
+# a raw prompt, or from the notes in a new chat, which is how a run without raw prompts goes on.
+CONTINUATIONS = frozenset({"reasoning", "answer", "restart"})
 # Engines whose raw replies show the reasoning's close marker and the end of turn. llama.cpp drops special
 # tokens from raw text, so where its reply turned from reasoning to answer can't be seen there.
 VISIBLE_MARKER_ENGINES = frozenset({"mlx-llm"})
@@ -571,10 +574,9 @@ class Runner:
         self._after_generation(self._stream(kind, "/v1/chat/completions", payload, expected, _chat_text))
 
     def _raw_reasoning(self) -> None:
-        st, fmt = self.state, self._require_fmt()
+        fmt = self._require_fmt()
         prompt = fmt.in_reasoning(self._task.system, self._task.user, self._effort(), self._fed_text())
         payload = self._raw_payload(prompt, self._reasoning_room(), self._task.temperature)
-        st.continuations += 1
         splitter = ReplySplitter(fmt, in_answer=False)
         expected = self._task_prompt()
         self._after_generation(self._stream("reasoning", "/v1/completions", payload, expected, splitter))
@@ -585,7 +587,6 @@ class Runner:
             self._task.system, self._task.user, self._effort(), self._fed_text(), self._defuse(st.answer)
         )
         payload = self._raw_payload(prompt, self._answer_room(), self._answer_temperature())
-        st.continuations += 1
         splitter = ReplySplitter(fmt, in_answer=True)
         expected = self._task_prompt(st.answer_tokens)
         self._after_generation(self._stream("answer", "/v1/completions", payload, expected, splitter))
@@ -969,6 +970,8 @@ class Runner:
                 self._store(seg)
             self._account(seg, expected, outcome, self._clock() - started)
         self._replied()
+        if kind in CONTINUATIONS:
+            st.continuations += 1
         return seg
 
     def _replied(self) -> None:

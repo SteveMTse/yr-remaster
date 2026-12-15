@@ -118,6 +118,31 @@ def test_cut_reasoning_resumes_from_the_exact_token(fake: FakeLMStudio, tmp_path
     check_clean(fake, tmp_path)
 
 
+def taken_up(tmp_path: pathlib.Path, kinds: set[str]) -> int:
+    """The requests of these kinds whose replies came back."""
+    return sum(1 for row in events(tmp_path, "segment") if row["kind"] in kinds and row["outcome"] == "ok")
+
+
+def test_a_continuation_sent_again_counts_once(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """A continuation is a request that took the work up: one that failed and was sent again is one."""
+    fake.faults = {3: Fault("http500")}
+    result = make_runner(fake, tmp_path, SHORT).run()
+    assert result.validated
+    failed = [row for row in events(tmp_path, "segment") if row["outcome"] != "ok"]
+    assert [row["kind"] for row in failed] == ["reasoning"]
+    assert result.continuations == taken_up(tmp_path, {"reasoning", "answer"}) >= 6
+
+
+def test_a_chat_that_starts_again_from_the_notes_is_a_continuation(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Without raw prompts, a new chat with the notes is how the reasoning goes on."""
+    limits = continuation.Limits(first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, max_segment=100, raw=False)
+    result = make_runner(fake, tmp_path, limits).run()
+    assert result.validated
+    assert result.continuations == taken_up(tmp_path, {"restart"}) == len(fake.streamed("restart")) > 0
+
+
 def test_a_cut_answer_continues_in_the_answer(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """An answer cut mid-way is continued as answer, not asked for again."""
     code = "".join(f"    total += {n}  # minutes of leg {n}\n" for n in range(40))
