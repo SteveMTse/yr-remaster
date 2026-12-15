@@ -61,3 +61,18 @@ def _reported_failure(text: str, status: int | None) -> str:
     if _NOT_LOADED.search(text):
         return "not-loaded"
     return "compute" if server_side else "refused"
+
+
+class RunFailed(DelegationError):
+    """The run can't go on.
+
+    `kind` is "refused" when the request can't be served as it stands, "unreachable" when the server or the
+    model didn't come back in time, "unstable" when they failed more often than --max-recoveries allows,
+    "outgrown" when what the run holds no longer fits the model's window, "unchecked" when an --expect-regex
+    pattern couldn't be checked against the answer in time, and "exhausted" when a limit was reached without a
+    valid answer.
+    """
+
+    def __init__(self, message: str, *, kind: str = "exhausted") -> None:
+        super().__init__(message)
+        self.kind = kind

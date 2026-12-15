@@ -25,8 +25,9 @@ import host
 from budget import MAX_NOTES, MIN_ANSWER_RESERVE, MIN_SEGMENT, Budget
 from effort import API_EFFORT, choose_effort
 from formats import PromptFormat, ReplySplitter, format_for
-from lmstudio import DelegationError, HttpStatusError, LoadedModel, Server, instance_for
-from recovery import MODEL_OUTAGES, RESUMABLE_FAILURES, failure_kind, retry_delay
+from lmstudio import DelegationError, HttpStatusError, LoadedModel, Server
+from modelwatch import UNKNOWN_WINDOW, ModelWatch
+from recovery import MODEL_OUTAGES, RESUMABLE_FAILURES, RunFailed, failure_kind, retry_delay
 from runstate import EventLog, RunState, load_state, save_state
 
 # The margin grows when the server counts more than we did, up to this share of the window: a count far off is
@@ -34,11 +35,6 @@ from runstate import EventLog, RunState, load_state, save_state
 MAX_MARGIN_DIVISOR = 8
 # Characters per token assumed for text no server has counted: few, so that counts come out high.
 SAFE_CHARS_PER_TOKEN = 3.0
-# The window of a server that doesn't report one: the smallest any of our models is loaded with.
-UNKNOWN_WINDOW = 8192
-MODEL_POLL_SECONDS = 60
-MEMORY_WAIT_SECONDS = 600
-MEMORY_POLL_SECONDS = 30
 CHECKPOINT_SECONDS = 10.0
 LOOP_CHECK_CHARS = 400
 # The end of each section a loop check looks at: room for the longest unit at an answer's count of rounds.
@@ -73,21 +69,6 @@ class _CompactionFailed(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
-
-
-class RunFailed(DelegationError):
-    """The run can't go on.
-
-    `kind` is "refused" when the request can't be served as it stands, "unreachable" when the server or the
-    model didn't come back in time, "unstable" when they failed more often than --max-recoveries allows,
-    "outgrown" when what the run holds no longer fits the model's window, "unchecked" when an --expect-regex
-    pattern couldn't be checked against the answer in time, and "exhausted" when a limit was reached without a
-    valid answer.
-    """
-
-    def __init__(self, message: str, *, kind: str = "exhausted") -> None:
-        super().__init__(message)
-        self.kind = kind
 
 
 @dataclass(frozen=True)
@@ -257,8 +238,6 @@ class Runner:
         self._prepared = False
         # One of the model's control tokens the prompt quotes, if it does.
         self._control_token: str | None = None
-        # The model was unavailable since it was last taken: what depends on how it is served is found again.
-        self._model_away = False
         # The raw prompt's check met an engine error, and is retried once.
         self._raw_check_failed = False
         self._steps: dict[str, Callable[[], None]] = {
@@ -273,6 +252,16 @@ class Runner:
         resumed = _to_resume(saved, task.digest())
         self.state = resumed or RunState(task_id=task_id, prompt_hash=task.digest(), model=task.model)
         self._resumed = resumed is not None
+        self._watch = ModelWatch(
+            server,
+            task.model,
+            self.state,
+            retries=limits.retries,
+            max_wait=limits.max_wait,
+            allow_reload=limits.allow_reload,
+            log=self._log,
+            sleep=sleep,
+        )
         if resumed is not None and saved is not None and saved.phase == "failed":
             self._log("reopen", phase=resumed.phase, after=saved.failure)
 
@@ -314,11 +303,11 @@ class Runner:
     def _prepare(self) -> None:
         st = self.state
         self._log("resume" if self._resumed else "start", model=self._task.model, server=self._server.url)
-        model = self._find_model()
+        model = self._watch.find()
         if model is None:
             if not self._resumed:
-                raise RunFailed(self._not_loaded_message(), kind="refused")
-            model = self._await_model()
+                raise RunFailed(self._watch.not_loaded_message(), kind="refused")
+            model = self._watch.wait_for_model()
         self._model = model
         self._take_model(model)
         # Recorded once: a reload restores the model as the run found it. A window that changed later most
@@ -335,7 +324,7 @@ class Runner:
             st.prompt_tokens = self._count_prompt()
         self._check_fit(keep_run=self._resumed)
         self._prepared = True
-        self._model_away = False
+        self._watch.away = False
         self._log(
             "plan",
             engine=model.engine,
@@ -417,7 +406,7 @@ class Runner:
             self._validate()
             return
         self._enforce_limits()
-        self._memory_guard()
+        self._watch.guard_memory()
         self._refresh_model()
         self._steps[self._next_kind()]()
 
@@ -761,7 +750,7 @@ class Runner:
                 # Each piece is a request like any other. The model may have come back with another window
                 # since the last one, or its count widened the margin, and the pieces left were sized for the
                 # old budget: the rest is planned again from what has landed.
-                self._memory_guard()
+                self._watch.guard_memory()
                 self._refresh_model()
                 if self._budget() != budget:
                     self._log(
@@ -1116,103 +1105,22 @@ class Runner:
         elif failure in MODEL_OUTAGES:
             # The model list can't say when a model it still shows is served again: only a request can. One
             # gone from the list is waited for, or reloaded, by the model check before the next request.
-            self._poll_model(str(error))
+            self._watch.poll(str(error))
         else:
-            self._wait_for_server(error)
-
-    def _wait_for_server(self, error: DelegationError) -> None:
-        waited = 0.0
-        for attempt in range(self._limits.retries):
-            delay = retry_delay(attempt)
-            if waited + delay > self._limits.max_wait:
-                break
-            self._log("wait-server", seconds=delay, attempt=attempt + 1, retries=self._limits.retries)
-            self._sleep(delay)
-            waited += delay
-            if self._server.reachable():
-                self._log("server-back", waited=waited)
-                return
-        raise RunFailed(
-            f"{error} The server didn't come back within {waited:g} s (--retries, --max-wait).",
-            kind="unreachable",
-        )
-
-    def _find_model(self) -> LoadedModel | None:
-        models = self._server.loaded_models()
-        if models is not None:
-            return instance_for(models, self._task.model)
-        # LM Studio before 0.4 has only /api/v0/models, without engines or reasoning options.
-        states = self._server.model_states()
-        if states is None:
-            return LoadedModel(self._task.model, self._task.model, "", UNKNOWN_WINDOW, 1, "", (), None)
-        state = next((s for s in states if s.id == self._task.model), None)
-        if state is None or state.state != "loaded":
-            return None
-        window = state.loaded_context or UNKNOWN_WINDOW
-        return LoadedModel(self._task.model, self._task.model, "", window, 1, "", (), None)
-
-    def _not_loaded_message(self) -> str:
-        url = self._server.url
-        if self._task.model not in self._server.list_models():
-            return f"LM Studio at {url} has no model {self._task.model!r}; see --list-models."
-        return (
-            f"{self._task.model} is not loaded on {url}, as after a restart. Load it in LM Studio, then run "
-            "this again: a request would load it with default settings."
-        )
+            self._watch.wait_for_server(error)
 
     def _refresh_model(self) -> None:
         """Check before a request that the model is still loaded, and its window; reload or wait if not."""
-        model = self._find_model() or self._await_model()
+        model = self._watch.find() or self._watch.wait_for_model()
         if self._model is not None and model.window != self._model.window:
             self._log("window-changed", old=self._model.window, new=model.window)
             self._model = model
             self._check_fit(keep_run=True)
         self._model = model
-        if self._model_away:
-            self._model_away = False
+        if self._watch.away:
+            self._watch.away = False
             self._log("model-retaken", model=model.id, engine=model.engine, window=model.window)
             self._take_model(model)
-
-    def _await_model(self) -> LoadedModel:
-        st, limits = self.state, self._limits
-        self._log("model-gone", model=self._task.model, local=st.model_local)
-        if st.model_local and limits.allow_reload and st.model_key and st.model_window:
-            outcome = host.reload_model(
-                st.model_key, self._task.model, st.model_window, st.model_parallel or 1
-            )
-            self._log("reload", ok=outcome.ok, detail=outcome.detail)
-            model = self._find_model() if outcome.ok else None
-            if model is not None:
-                self._model_away = True
-                return model
-        while True:
-            self._poll_model(f"{self._task.model} is no longer loaded.")
-            model = self._find_model()
-            if model is not None:
-                self._log("model-back", waited=st.model_waited)
-                return model
-
-    def _poll_model(self, reason: str) -> None:
-        """Wait one poll for a model that is unavailable; --max-wait bounds the polls of one outage."""
-        st = self.state
-        if st.model_waited + MODEL_POLL_SECONDS > self._limits.max_wait:
-            raise RunFailed(
-                f"{reason} It didn't come back within {st.model_waited:g} s (--max-wait).", kind="unreachable"
-            )
-        self._log("wait-model", seconds=MODEL_POLL_SECONDS, waited=st.model_waited)
-        self._model_away = True
-        self._sleep(MODEL_POLL_SECONDS)
-        st.model_waited += MODEL_POLL_SECONDS
-
-    def _memory_guard(self) -> None:
-        """Before a request to this Mac's model, wait out critical memory pressure rather than add to it."""
-        if not self.state.model_local:
-            return
-        waited = 0
-        while (host.memory_pressure() or 0) >= host.PRESSURE_CRITICAL and waited < MEMORY_WAIT_SECONDS:
-            self._log("memory-wait", seconds=MEMORY_POLL_SECONDS, waited=waited)
-            self._sleep(MEMORY_POLL_SECONDS)
-            waited += MEMORY_POLL_SECONDS
 
     # ------------------------------------------------------------------ token arithmetic
 

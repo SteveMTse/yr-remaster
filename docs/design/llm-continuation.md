@@ -383,12 +383,15 @@ reasoning `off`: it summarizes, and its own reasoning would take the room it is 
 - `tools/llm/budget.py`: `Budget`, the window's arithmetic (Budgets).
 - `tools/llm/effort.py`: `choose_effort`, the request's `reasoning_effort` for the option
   meant.
-- `tools/llm/recovery.py`: `failure_kind`, which recovery an error calls for, and
-  `retry_delay`.
+- `tools/llm/recovery.py`: `failure_kind`, which recovery an error calls for,
+  `retry_delay`, and `RunFailed`, the end of a run that can't go on, with its kind.
 - `tools/llm/answers.py`: `check_answer` (the validation rules) and `find_loop`.
 - `tools/llm/compaction.py`: the compaction prompt, the notes' framing, `made_progress`,
   `cut_for_compaction`.
 - `tools/llm/host.py`: memory pressure, the models on this Mac, and the local reload.
+- `tools/llm/modelwatch.py`: `ModelWatch`, which finds the task's model before each request
+  and, while it is away, waits for it or reloads it on this Mac; it also waits for a server
+  it can't reach, and waits out critical memory pressure.
 - `tools/llm/runstate.py`: `RunState` (the checkpoint) and `EventLog`.
 - `tools/llm/continuation.py`: `Limits`, `Task`, `Runner.run()`, which returns a `RunResult`
   with the answer, the reasoning, the counters, the warnings and the diagnostic.
