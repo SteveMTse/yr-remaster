@@ -187,10 +187,11 @@ namespace OpenRA.Mods.YR.Traits
 		public int ReloadDelay => info.ReloadDelay;
 
 		/// <summary>
-		/// Whether the actor calls its slaves in now: it carries them and is moving, or it is deployed and about to undeploy.
-		/// A slave that is out runs <see cref="Activities.ReturnToSlaveMiner"/> while it does.
+		/// Whether the actor calls its slaves in now: it carries them and is moving, or stands where every slave it has out
+		/// found no ore; or it is deployed and about to undeploy. A slave that is out runs
+		/// <see cref="Activities.ReturnToSlaveMiner"/> while it does.
 		/// </summary>
-		public bool IsCallingSlavesIn => info.CarriesSlaves ? moving : undeploying;
+		public bool IsCallingSlavesIn => info.CarriesSlaves ? moving || SlavesLackOre() : undeploying;
 
 		/// <summary>
 		/// Whether <paramref name="slave"/> is within <see cref="DockRange"/>, measured as the engine's move within range

@@ -110,8 +110,11 @@ for aircraft, moves a child only to where it is drawn, which would leave a soldi
 cell it last stood on. The undeployed miner puts none out on the cells its deployed form
 would stand on: the engine moves only idle units out of a deploying actor's way, and a
 slave is never idle, so slaves standing there would stop it deploying. A slave that is out
-goes back in when the undeployed miner moves off, or before the deployed form undeploys to
-seek ore. This is the carrier's launch-and-recall applied to ore instead of targets.
+goes back in when the undeployed miner moves off, or stands where every slave it has out
+found no ore: where it stopped away from ore, or once its ore has run out. The slaves of
+the deployed form go back in before it undeploys to seek ore. Each slave tells its miner
+whether it found ore whenever that changes. This is the carrier's launch-and-recall applied
+to ore instead of targets.
 
 ### Following a moving miner
 
@@ -208,6 +211,7 @@ Each of these is a test-map case below, checked against a break of what it tests
 - A transform with slaves out, in, or on their way back: each state must survive it.
 - Miners side by side: each slave delivers only to its own, never to the other's dock.
 - The miner moving away while a slave walks back: the entry must not fail and strand it.
+- The undeployed miner standing where its slaves find no ore: they come back in.
 - Slaves that found no ore standing by the undeployed miner when it is ordered to deploy:
   they don't stop it.
 - The miner taken over and released: its slaves follow it and return with it.
