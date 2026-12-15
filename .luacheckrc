@@ -72,3 +72,4 @@ local slaveMiner = { "Tester", "Enemy", "Neutral", "SettleDelay", "WorkTimeout",
 	"WatchUnloads", "WhenTransformed", "FreedProblem", "LinkProblem", "Clear" }
 files["mods/yr/maps/test/slave-miner"] = { read_globals = slaveMiner }
 files["mods/yr/maps/test/slave-miner-hands"] = { read_globals = slaveMiner }
+files["mods/yr/maps/test/slave-miner-seek"] = { read_globals = slaveMiner }

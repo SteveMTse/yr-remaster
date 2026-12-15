@@ -1,0 +1,22 @@
+# The slave-miner map's rules come first: the same slaves, miners and tanks.
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/slave-miner-test.lua, slave-miner-seek.lua
+	MissionData:
+		Briefing: More of the slave miner's regression test: how it seeks ore by itself. Runs by itself and writes its results to lua.log.
+
+# Here the miners seek ore by themselves, with ranges of this map's own rather than the rules import's, so that the
+# lanes can be laid for them: an smin that has stood idle for ten seconds looks for ore within 16 cells, and a yarefn
+# takes stock every two seconds and moves up to ore within 10 cells that lies more than 4 from it. The smin waits
+# longer so that a case can order it to deploy before it seeks. The ore of one lane lies more than 16 cells from
+# every other lane's miners.
+smin:
+	SlaveMinerParent:
+		KickDelay: 250
+		LongScan: 16
+
+yarefn:
+	SlaveMinerParent:
+		KickDelay: 50
+		ShortScan: 10
+		ScanCorrection: 4

@@ -284,10 +284,10 @@ Read by the importer from [General], not set on an actor:
 
 ## Test maps
 
-One case per line; each names what it checks. The cases are spread over two maps:
-`slave-miner` for work, deaths and transforms, and `slave-miner-hands` for changes of
-hands, the chrono hold and sales. Each map lays its ore with `tools/testmaps/ore_map.py`,
-on cells of a blank map.
+One case per line; each names what it checks. The cases are spread over three maps:
+`slave-miner` for work, deaths and transforms, `slave-miner-hands` for changes of hands,
+the chrono hold and sales, and `slave-miner-seek` for seeking ore, with ranges of its own.
+Each map lays its ore with `tools/testmaps/ore_map.py`, on cells of a blank map.
 
 - Freed with ore — a slave carrying ore when its miner dies no longer harvests.
 - Killed inside — the slaves are put out at the wreck before the parent disposes them.
@@ -307,3 +307,8 @@ on cells of a blank map.
 - Held while a slave unloads — the miner takes no more of that load until it is let go.
 - Miner sold — its slaves are freed to its owner as ordinary infantry.
 - `YAREFN` sold — its slaves are freed to its owner as ordinary infantry.
+- Seeking ore — an idle miner drives to ore beyond its slaves' reach and deploys over it.
+- Ore gone — the deployed miner whose ore has run out moves on to the next ore.
+- Moving up — the deployed miner moves up to ore that its slaves must walk to.
+- Deployed with slaves that found no ore standing by — they don't stop it, and the deployed
+  miner moves on once none finds ore.
