@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 STATE_VERSION = 1
+# Joins the stretches of the run's reasoning in its full record, where each was taken out of the context.
+SET_ASIDE_MARK = "\n\n[… taken out of the context here …]\n\n"
 
 
 @dataclass
@@ -46,12 +48,17 @@ class RunState:
     continuations: int = 0
     compactions: int = 0
     recoveries: int = 0
+    # Answer passes whose reply has ended. The pass under way or last sent, counted from 1 (0 before the
+    # first), counts once its reply ends, so a pass cut short is sent again as the same pass.
     answer_attempts: int = 0
+    answer_pass: int = 0
     # Times this answer stopped inside an open code block and went on from a line break.
     stop_nudges: int = 0
     loops: int = 0
     stalled_compactions: int = 0
     compute_errors: int = 0
+    # oMLX memory-guard refusals in a row: each waits twice as long as the last.
+    memory_waits: int = 0
     # Seconds spent polling for a model in the outage under way; --max-wait bounds them.
     model_waited: float = 0.0
     empty_segments: int = 0
@@ -63,6 +70,8 @@ class RunState:
     margin_extra: int = 0
     # The chat prompt's exact token count, and whether our rendering of it matched the server's.
     prompt_tokens: int | None = None
+    # A compaction request's count without notes or reasoning: its instructions and the task text.
+    compaction_base_tokens: int | None = None
     raw_verified: bool | None = None
     effort: str | None = None
     # The model's load config when the run started, to reload it as it was.
@@ -77,10 +86,15 @@ class RunState:
     generated_chars: int = 0
     counted_tokens: int = 0
     peak_context: float = 0.0
+    # Compactions in a row whose notes couldn't be used.
     compaction_failures: int = 0
+    # The compaction under way, across the steps it can take: the notes as they stood when it began (None
+    # between compactions), so that its progress is judged whole, and how many of its pieces have landed.
+    notes_before_compaction: str | None = None
+    compaction_pieces: int = 0
     failure: str | None = None
-    # The notes as they were before an answer needed their room: an answer pass, which starts the answer
-    # over, has the room for them again.
+    # The notes as they were before an answer needed their room. An answer pass, which starts the answer
+    # over, takes them back if they leave it its reserve; a compaction merges them whole.
     kept_notes: str = ""
     kept_notes_tokens: int = 0
     # The phase of a run that lost its server or model, or ran out of recoveries, to take it up there when the
@@ -96,9 +110,10 @@ class RunState:
         return self.generated_chars / self.counted_tokens
 
     def full_reasoning(self) -> str:
-        """All the reasoning of the run, the compacted parts included, in order."""
+        """All the reasoning of the run, in order, marked where it was taken out of the context: condensed
+        into notes, or dropped to make room for the answer."""
         parts = [*self.archive, self.reasoning]
-        return "\n\n[… compacted into notes here …]\n\n".join(p for p in parts if p)
+        return SET_ASIDE_MARK.join(p for p in parts if p)
 
 
 def load_state(path: pathlib.Path) -> RunState | None:

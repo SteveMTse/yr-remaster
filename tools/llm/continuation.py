@@ -22,7 +22,7 @@ from typing import Any
 import answers
 import compaction
 import host
-from budget import MIN_ANSWER_RESERVE, MIN_SEGMENT, Budget
+from budget import MAX_NOTES, MIN_ANSWER_RESERVE, MIN_SEGMENT, Budget
 from effort import API_EFFORT, choose_effort
 from formats import PromptFormat, ReplySplitter, format_for
 from lmstudio import DelegationError, HttpStatusError, LoadedModel, Server, instance_for
@@ -47,7 +47,7 @@ TEMPERATURE_STEP = 0.2
 MAX_TEMPERATURE = 1.5
 MIN_BUDGET_SCALE = 0.125
 MAX_EMPTY_SEGMENTS = 3
-MAX_COMPACTION_SPLITS = 3
+# Compactions in a row whose notes can't be used, empty or written past the window, before the run stops.
 MAX_COMPACTION_FAILURES = 2
 MAX_STALLED_COMPACTIONS = 2
 # A reasoning loop is cut and compacted away; the next one ends the reasoning.
@@ -56,6 +56,10 @@ MAX_REASONING_LOOPS = 2
 MAX_STOP_NUDGES = 2
 # Compute errors in a row before each request's budget is halved: a long generation can exhaust GPU memory.
 COMPUTE_ERRORS_BEFORE_SHRINKING = 2
+# What a run that no longer fits its model's window says it can do: it fails as "outgrown", which keeps it.
+RESUME_IN_A_LARGER_WINDOW = (
+    "The same command goes on with the run once the model is loaded with a larger window; or split the task."
+)
 # Requests in a row that must succeed before a halved budget is doubled back, after its first halving.
 RESTORE_AFTER = 4
 # Engines whose raw replies show the reasoning's close marker and the end of turn. llama.cpp drops special
@@ -63,11 +67,21 @@ RESTORE_AFTER = 4
 VISIBLE_MARKER_ENGINES = frozenset({"mlx-llm"})
 
 
+class _CompactionFailed(Exception):
+    """A compaction whose notes can't be used, and why."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
 class RunFailed(DelegationError):
     """The run can't go on.
 
     `kind` is "refused" when the request can't be served as it stands, "unreachable" when the server or the
-    model didn't come back in time, and "exhausted" when a limit was reached without a valid answer.
+    model didn't come back in time, "unstable" when they failed more often than --max-recoveries allows,
+    "outgrown" when what the run holds no longer fits the model's window, and "exhausted" when a limit was
+    reached without a valid answer.
     """
 
     def __init__(self, message: str, *, kind: str = "exhausted") -> None:
@@ -107,6 +121,8 @@ class Task:
     temperature: float = 0.2
     expect_regex: tuple[re.Pattern[str], ...] = ()
     expect_code_blocks: int = 0
+    # The paths of the context files in `user`, which a compaction request leaves out and names.
+    files: tuple[str, ...] = ()
 
     def digest(self) -> str:
         """Identifies the chat, so a checkpoint resumes only the run it came from."""
@@ -137,6 +153,19 @@ class RunResult:
     warnings: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class _Prompt:
+    """A request's prompt in tokens: what the server counted, and the model's text that the run sends back,
+    counted from the replies that wrote it, which the margin allows for."""
+
+    counted: int
+    fed: int
+
+    @property
+    def tokens(self) -> int:
+        return self.counted + self.fed
+
+
 @dataclass
 class _Segment:
     """What one streamed request produced, gathered without copying the whole text on every event."""
@@ -150,6 +179,8 @@ class _Segment:
     finish: str | None = None
     usage: dict[str, Any] = field(default_factory=dict)
     looped: str | None = None
+    # The engine generated past the window, losing the start of the context.
+    overflowed: bool = False
     reasoning_tail: str = ""
     answer_tail: str = ""
     unchecked: int = 0
@@ -216,14 +247,17 @@ class Runner:
         self._sleep = sleep
         self._clock = clock
         self._last_save = clock()
-        # Every compaction request carries the task text, uncounted by the server.
-        self._task_tokens = math.ceil(len(task.task) / SAFE_CHARS_PER_TOKEN)
         self._model: LoadedModel | None = None
+        # The format raw prompts are rendered in, None when the run only sends chats.
         self._fmt: PromptFormat | None = None
+        # The model's control tokens, to spell them as stand-ins in text sent back to it, raw or in a chat.
+        self._tokens: PromptFormat | None = None
         self._send_effort: str | None = None
         self._prepared = False
         # One of the model's control tokens the prompt quotes, if it does.
         self._control_token: str | None = None
+        # The model was unavailable since it was last taken: what depends on how it is served is found again.
+        self._model_away = False
         # The raw prompt's check met an engine error, and is retried once.
         self._raw_check_failed = False
         self._steps: dict[str, Callable[[], None]] = {
@@ -279,15 +313,54 @@ class Runner:
     def _prepare(self) -> None:
         st = self.state
         self._log("resume" if self._resumed else "start", model=self._task.model, server=self._server.url)
-        if self._resumed:
-            # The model may have been reloaded since, with another template: check the raw prompt again.
-            st.raw_verified = None
         model = self._find_model()
         if model is None:
             if not self._resumed:
                 raise RunFailed(self._not_loaded_message(), kind="refused")
             model = self._await_model()
         self._model = model
+        self._take_model(model)
+        # Recorded once: a reload restores the model as the run found it. A window that changed later most
+        # likely came from a request loading the model with default settings, not from a choice to keep.
+        if st.model_key is None:
+            local = host.models_on_this_mac()
+            st.model_key, st.model_window, st.model_parallel = model.key, model.window, model.parallel
+            st.model_local = local is not None and model.id in local
+        # The compaction's count goes first, so that the first segment finds the task's prompt still cached
+        # from its own count.
+        if st.compaction_base_tokens is None:
+            st.compaction_base_tokens = self._count_compaction_base()
+        if st.prompt_tokens is None:
+            st.prompt_tokens = self._count_prompt()
+        self._check_fit(keep_run=self._resumed)
+        self._prepared = True
+        self._model_away = False
+        self._log(
+            "plan",
+            engine=model.engine,
+            window=model.window,
+            context_limit=self._limits.context_limit,
+            effort=st.effort,
+            format=self._fmt.name if self._fmt else None,
+            prompt_tokens=st.prompt_tokens,
+            compaction_base=st.compaction_base_tokens,
+            answer_reserve=self._answer_reserve(),
+            notes_cap=self._budget().notes_cap(),
+            local=st.model_local,
+            markers="visible" if self._markers_visible() else "hidden",
+            phase=st.phase,
+            rounds=st.rounds,
+        )
+
+    def _take_model(self, model: LoadedModel) -> None:
+        """Take what depends on how the model is served: its control tokens, the effort it offers, the format
+        of its raw prompts, and whether the engine takes them.
+
+        Found at the start of each run, a resumed one too, and again once the model is back from an outage:
+        reloaded since, it may have another template, and LM Link may serve the same model from another Mac.
+        """
+        st = self.state
+        self._tokens = format_for(model.architecture)
         self._check_control_tokens(model)
         self._send_effort, chosen = choose_effort(
             self._task.effort, model.reasoning_options, model.reasoning_default
@@ -297,32 +370,9 @@ class Runner:
                 "effort-mapped", requested=self._task.effort, used=chosen, options=model.reasoning_options
             )
         st.effort = chosen
-        # Recorded once: a reload restores the model as the run found it. A window that changed later most
-        # likely came from a request loading the model with default settings, not from a choice to keep.
-        if st.model_key is None:
-            local = host.models_on_this_mac()
-            st.model_key, st.model_window, st.model_parallel = model.key, model.window, model.parallel
-            st.model_local = local is not None and model.id in local
         self._fmt = self._raw_format(model, chosen)
-        if st.prompt_tokens is None:
-            st.prompt_tokens = self._count_prompt()
-        self._check_fit()
-        self._prepared = True
-        self._log(
-            "plan",
-            engine=model.engine,
-            window=model.window,
-            context_limit=self._limits.context_limit,
-            effort=chosen,
-            format=self._fmt.name if self._fmt else None,
-            prompt_tokens=st.prompt_tokens,
-            answer_reserve=self._answer_reserve(),
-            notes_cap=self._budget().notes_cap(),
-            local=st.model_local,
-            markers="visible" if self._markers_visible() else "hidden",
-            phase=st.phase,
-            rounds=st.rounds,
-        )
+        st.raw_verified = None
+        self._raw_check_failed = False
 
     def _check_control_tokens(self, model: LoadedModel) -> None:
         """Note whether the prompt quotes one of the model's control tokens; refuse one that bounds a turn.
@@ -380,20 +430,23 @@ class Runner:
             return
         if st.rounds >= limits.max_rounds - 2:
             self._force_answer("the request limit is near")
-        elif st.compactions >= limits.max_compactions:
-            self._force_answer("the compaction limit is reached")
 
     def _next_kind(self) -> str:
         st = self.state
+        # A compaction once begun runs to its end, so that no other step finds the reasoning half condensed.
+        if st.notes_before_compaction is not None:
+            return "compact"
         if st.phase == "answer":
             kind = self._next_in_answer()
             if kind is not None:
                 return kind
         if st.must_compact and st.reasoning_tokens > 0:
+            # Condensed all the same: once the compactions are spent, for the answer, which comes next.
+            if not self._may_compact_to_reason():
+                self._force_answer("the compaction limit is reached")
             return "compact"
         if st.force_answer:
-            needs_room = not self._raw_ok() or self._answer_pass_room() < self._answer_reserve()
-            return "compact" if st.reasoning_tokens > 0 and needs_room else "answer-pass"
+            return self._next_toward_answer()
         if st.rounds == 0 and not st.reasoning and not st.notes:
             return "first"
         return self._next_in_reasoning()
@@ -414,6 +467,23 @@ class Runner:
             "The answer has outgrown the window: the prompt and the answer alone leave no room to go on. "
             "Split the task, or send it to a model with a larger window."
         )
+
+    def _restore_kept_notes(self) -> None:
+        """Put back the notes trimmed for an answer's room, if the answer pass about to start keeps its
+        reserve with them; otherwise they stay kept."""
+        st = self.state
+        if not st.kept_notes:
+            return
+        budget = self._budget()
+        fed = budget.fed(st.kept_notes_tokens, st.reasoning_tokens + self._retry_tokens())
+        if budget.room(fed) >= self._answer_reserve():
+            self._take_kept_notes()
+
+    def _take_kept_notes(self) -> None:
+        st = self.state
+        st.notes, st.notes_tokens = st.kept_notes, st.kept_notes_tokens
+        st.kept_notes, st.kept_notes_tokens = "", 0
+        self._log("notes-restored", notes_tokens=st.notes_tokens)
 
     def _make_answer_room(self) -> bool:
         """Free room for an answer that has outgrown its window: the notes' code first, then all the notes.
@@ -441,14 +511,36 @@ class Runner:
 
     def _next_in_reasoning(self) -> str:
         st = self.state
-        if not self._raw_ok():
-            return "compact" if st.reasoning_tokens > 0 else "restart"
-        if self._reasoning_room() >= self._budget().min_segment:
-            return "reasoning"
+        has_room = self._reasoning_room() >= self._budget().min_segment
+        if self._raw_ok():
+            if has_room:
+                return "reasoning"
+        elif st.reasoning_tokens == 0 and has_room:
+            return "restart"
+        # A chat reply can't be resumed mid-reasoning, so its reasoning is condensed before the next one.
         if st.reasoning_tokens > 0:
-            return "compact"
+            if self._may_compact_to_reason():
+                return "compact"
+            self._force_answer("the compaction limit is reached")
+            return self._next_toward_answer()
         self._force_answer("no room is left to reason in")
         return "answer-pass"
+
+    def _may_compact_to_reason(self) -> bool:
+        """Whether a compaction may free room to reason on: --max-compactions bounds those, and only those.
+
+        The limit is applied here rather than once it is reached, so that the room the last compaction freed
+        is reasoned in; a compaction that frees room for the answer is made past it, or the reasoning since
+        the last one would be lost.
+        """
+        return self.state.compactions < self._limits.max_compactions
+
+    def _next_toward_answer(self) -> str:
+        """The step toward an answer the run has been told to give: the answer pass, after a compaction if
+        the pass would have too little room, or can't take the reasoning back (a chat)."""
+        st = self.state
+        needs_room = not self._raw_ok() or self._answer_pass_room() < self._answer_reserve()
+        return "compact" if st.reasoning_tokens > 0 and needs_room else "answer-pass"
 
     def _force_answer(self, reason: str) -> None:
         st = self.state
@@ -465,12 +557,14 @@ class Runner:
 
     def _restart_segment(self) -> None:
         notes = self.state.notes
-        self._chat_segment("restart", self._task.user + (compaction.CHAT_NOTES + notes if notes else ""))
+        self._chat_segment(
+            "restart", self._task.user + (compaction.CHAT_NOTES + self._defuse(notes) if notes else "")
+        )
 
     def _chat_segment(self, kind: str, user: str) -> None:
         room = self._reasoning_room()
         payload = self._chat_payload(self._task.system, user, room, self._task.temperature, self._send_effort)
-        expected = self._base_tokens() + self._fed_tokens()
+        expected = self._task_prompt()
         self._after_generation(self._stream(kind, "/v1/chat/completions", payload, expected, _chat_text))
 
     def _raw_reasoning(self) -> None:
@@ -479,56 +573,55 @@ class Runner:
         payload = self._raw_payload(prompt, self._reasoning_room(), self._task.temperature)
         st.continuations += 1
         splitter = ReplySplitter(fmt, in_answer=False)
-        expected = self._base_tokens() + self._fed_tokens()
+        expected = self._task_prompt()
         self._after_generation(self._stream("reasoning", "/v1/completions", payload, expected, splitter))
 
     def _raw_answer(self) -> None:
         st, fmt = self.state, self._require_fmt()
         prompt = fmt.in_answer(
-            self._task.system, self._task.user, self._effort(), self._fed_text(), st.answer
+            self._task.system, self._task.user, self._effort(), self._fed_text(), self._defuse(st.answer)
         )
         payload = self._raw_payload(prompt, self._answer_room(), self._answer_temperature())
         st.continuations += 1
         splitter = ReplySplitter(fmt, in_answer=True)
-        expected = self._base_tokens() + self._fed_tokens() + st.answer_tokens
+        expected = self._task_prompt(st.answer_tokens)
         self._after_generation(self._stream("answer", "/v1/completions", payload, expected, splitter))
 
     def _answer_pass(self) -> None:
         st, task = self.state, self._task
         if st.answer_attempts >= self._limits.answer_attempts:
-            raise RunFailed(
-                f"No valid answer after {st.answer_attempts} answer passes (--answer-attempts)."
-                f"{self._problems()}"
-            )
-        st.answer_attempts += 1
+            raise self._passes_spent()
+        st.answer_pass = st.answer_attempts + 1
         st.force_answer = False
         st.phase = "answer"
         st.answer, st.answer_tokens, st.answer_finished, st.stop_nudges = "", 0, False, 0
-        if st.kept_notes:
-            st.notes, st.notes_tokens = st.kept_notes, st.kept_notes_tokens
-            st.kept_notes, st.kept_notes_tokens = "", 0
-            self._log("notes-restored", notes_tokens=st.notes_tokens)
-        problems = "; ".join(st.problems)
+        self._restore_kept_notes()
+        if self._answer_pass_room() < MIN_SEGMENT and not self._make_answer_room():
+            raise RunFailed(
+                f"No room is left for the answer: the prompt and what the last answer failed leave less than "
+                f"{MIN_SEGMENT} tokens. Split the task, or send it to a model with a larger window."
+            )
         temperature = self._answer_temperature()
-        self._log("answer-pass", attempt=st.answer_attempts, temperature=temperature, told=st.problems)
-        retry = compaction.RETRY_NOTE.format(problems=problems) if problems else ""
-        fed = self._fed_tokens() + self._estimate(retry)
-        expected = self._base_tokens() + fed
-        room = self._budget().room(fed)
+        self._log("answer-pass", attempt=st.answer_pass, temperature=temperature, told=st.problems)
+        expected = self._task_prompt()
+        room = self._answer_pass_room()
         if self._raw_ok():
             fmt = self._require_fmt()
-            prompt = (
-                fmt.in_reasoning(task.system, task.user, self._effort(), self._fed_text() + retry)
-                + fmt.reasoning_close
-            )
+            reasoning = self._fed_text()
+            prompt = fmt.in_reasoning(task.system, task.user, self._effort(), reasoning) + fmt.reasoning_close
             payload = self._raw_payload(prompt, room, temperature)
             splitter = ReplySplitter(fmt, in_answer=True)
             seg = self._stream("answer-pass", "/v1/completions", payload, expected, splitter)
         else:
-            notes = compaction.CHAT_NOTES + st.notes if st.notes else ""
-            told = compaction.CHAT_RETRY.format(problems=problems) if problems else ""
+            notes = compaction.CHAT_NOTES + self._defuse(st.notes) if st.notes else ""
+            told = compaction.CHAT_RETRY.format(problems="; ".join(st.problems)) if st.problems else ""
+            told = self._defuse(told)
             user = task.user + notes + told + compaction.CHAT_ANSWER_NOW
-            payload = self._chat_payload(task.system, user, room, temperature, self._quiet_effort())
+            # Its whole room, whatever the budget's scale or --max-tokens: a chat answer cut short can't be
+            # continued, only asked for again, and with a smaller room it would be cut again.
+            payload = self._chat_payload(
+                task.system, user, room, temperature, self._quiet_effort(), exact=True
+            )
             seg = self._stream("answer-pass", "/v1/chat/completions", payload, expected, _chat_text)
         self._after_generation(seg)
 
@@ -546,19 +639,24 @@ class Runner:
             st.phase = "done"
             return
         if st.answer_attempts >= self._limits.answer_attempts:
-            raise RunFailed(f"No valid answer after {st.answer_attempts} answer passes.{self._problems()}")
+            raise self._passes_spent()
         self._force_answer("the answer failed validation")
+
+    def _passes_spent(self) -> RunFailed:
+        return RunFailed(
+            f"No valid answer after {self.state.answer_attempts} answer passes (--answer-attempts)."
+            f"{self._problems()}"
+        )
 
     def _after_generation(self, seg: _Segment) -> None:
         """Classify how a generation segment ended, and set up the next step."""
         st = self.state
+        # The answer pass under way counts once its reply has ended: one cut short is sent again as that pass.
+        st.answer_attempts = max(st.answer_attempts, st.answer_pass)
         reasoning_chars, answer_chars = seg.new_chars()
         st.empty_segments = 0 if reasoning_chars or answer_chars else st.empty_segments + 1
         if st.empty_segments >= MAX_EMPTY_SEGMENTS:
             raise RunFailed(f"{MAX_EMPTY_SEGMENTS} requests in a row produced no text.")
-        st.compute_errors = 0
-        st.model_waited = 0.0
-        self._restore_budget()
         if seg.looped:
             st.loops += 1
             if seg.looped == "answer" or st.loops >= MAX_REASONING_LOOPS:
@@ -625,38 +723,92 @@ class Runner:
 
     def _compact(self) -> None:
         st = self.state
-        cap = self._budget().notes_cap()
+        if st.kept_notes:
+            # Merged whole: condensed from the trimmed notes, the new ones would replace the kept ones,
+            # code and all.
+            self._take_kept_notes()
+        budget = self._budget()
+        cap = budget.notes_cap()
         pieces = self._compaction_pieces(cap)
-        notes, notes_tokens = st.notes, st.notes_tokens
+        # Each piece is a request, and one must be left for the answer.
+        left = self._limits.max_rounds - st.rounds
+        if len(pieces) >= left:
+            raise RunFailed(
+                f"The reasoning takes {len(pieces)} compaction requests in the {budget.window}-token window, "
+                f"and only {left} of --max-rounds are left, one of them for the answer. The same command "
+                "goes on with the run once the model is loaded with a larger window, or with a larger "
+                "--max-rounds.",
+                kind="outgrown",
+            )
+        # Kept in the state across the steps a compaction can take (a new window, a failed piece or a stopped
+        # run ends one early), so that its progress is judged against the notes it began with.
+        before = st.notes_before_compaction
+        if before is None:
+            before = st.notes
+            st.notes_before_compaction = before
         for index, piece in enumerate(pieces):
             if index:
-                # Each piece is a request of its own, and the model may have gone since the last: waiting
-                # for it here keeps the pieces already condensed.
+                # Each piece is a request like any other. The model may have come back with another window
+                # since the last one, or its count widened the margin, and the pieces left were sized for the
+                # old budget: the rest is planned again from what has landed.
+                self._memory_guard()
                 self._refresh_model()
-            notes, notes_tokens = self._compact_once(notes, piece, cap)
-            if not notes:
+                if self._budget() != budget:
+                    self._log(
+                        "compaction-replanned",
+                        condensed=index,
+                        left=len(pieces) - index,
+                        window=self._window(),
+                        margin_extra=st.margin_extra,
+                    )
+                    return
+            # A loop cut off the reasoning was at its end, so only the last piece holds it.
+            looped = st.looped and index == len(pieces) - 1
+            try:
+                notes, notes_tokens = self._compact_once(st.notes, st.notes_tokens, piece, cap, looped=looped)
+            except _CompactionFailed as failure:
                 st.compaction_failures += 1
-                self._log(
-                    "compaction-failed", reason="the notes came back empty", count=st.compaction_failures
-                )
+                self._log("compaction-failed", reason=failure.reason, count=st.compaction_failures)
                 if st.compaction_failures >= MAX_COMPACTION_FAILURES:
                     raise RunFailed(
-                        f"Compaction failed {st.compaction_failures} times: the model wrote no notes."
-                    )
+                        f"Compaction failed {st.compaction_failures} times, the last because "
+                        f"{failure.reason}."
+                    ) from None
                 return
-        progressed = compaction.made_progress(st.notes, notes)
-        st.archive.append(st.reasoning)
-        st.reasoning, st.reasoning_tokens = "", 0
-        st.notes, st.notes_tokens = notes, notes_tokens
+            # Each piece lands before the next is sent, its request counted with it: after a failure, a new
+            # window or a stop, the run goes on from the pieces left.
+            rest = st.reasoning[len(piece) :]
+            rest_tokens = self._piece_tokens(rest)
+            # The pieces of one compaction are one stretch of reasoning, archived as one.
+            if st.compaction_pieces:
+                st.archive[-1] += piece
+            else:
+                st.archive.append(piece)
+            st.reasoning, st.reasoning_tokens = rest, rest_tokens
+            st.notes, st.notes_tokens = notes, notes_tokens
+            st.compaction_failures = 0
+            st.compaction_pieces += 1
+            # Recorded in the checkpoint of its last piece: a run stopped after that save must never resume
+            # with every piece landed but the compaction unrecorded.
+            if index == len(pieces) - 1:
+                self._finish_compaction(before)
+            self._save()
+
+    def _finish_compaction(self, before: str) -> None:
+        """Record the compaction whose last piece has landed; `before` is the notes it began with."""
+        st = self.state
+        progressed = compaction.made_progress(before, st.notes)
         st.compactions += 1
-        st.must_compact = st.looped = False
         self._log(
             "compaction",
             count=st.compactions,
-            pieces=len(pieces),
-            notes_tokens=notes_tokens,
+            pieces=st.compaction_pieces,
+            notes_tokens=st.notes_tokens,
             progressed=progressed,
         )
+        st.must_compact = st.looped = False
+        st.notes_before_compaction = None
+        st.compaction_pieces = 0
         # A compaction that frees room for the answer says nothing about whether the reasoning moves on.
         if st.phase == "answer":
             return
@@ -665,28 +817,31 @@ class Runner:
             self._force_answer(f"{MAX_STALLED_COMPACTIONS} compactions in a row added nothing to the notes")
 
     def _compaction_pieces(self, cap: int) -> list[str]:
-        """The reasoning in pieces one compaction each can take, halved up to MAX_COMPACTION_SPLITS times.
+        """The reasoning cut into pieces that one compaction each can take.
 
-        A segment is sized so that one compaction takes it, so a split is needed only when the margin has
-        grown or the window shrunk since.
+        A segment is sized so that one compaction takes it whole, so pieces are needed only when the margin
+        has grown or the window shrunk since: a model reloaded with a smaller window may hold many windows of
+        reasoning, and notes written for the larger one. The first piece is merged with the notes as they
+        are, each later one with the notes the piece before it wrote, which the cap bounds; notes at the cap
+        leave room for a minimum segment.
         """
-        st = self.state
-        pieces = [st.reasoning]
-        for splits in range(MAX_COMPACTION_SPLITS + 1):
-            # Later pieces carry the notes merged from earlier ones, which may reach the cap.
-            notes_bound = st.notes_tokens if len(pieces) == 1 else max(st.notes_tokens, cap)
-            if all(self._compaction_fits(piece, cap, notes_bound) for piece in pieces):
-                return pieces
-            if splits < MAX_COMPACTION_SPLITS:
-                pieces = [half for piece in pieces for half in compaction.split_for_compaction(piece)]
-        raise RunFailed(
-            f"The reasoning can't be compacted in the {self._window()}-token window, even in "
-            f"{len(pieces)} pieces: the task and the notes leave too little room. Split the task, or send it "
-            "to a model with a larger window."
+        st, budget = self.state, self._budget()
+        total = self._piece_tokens(st.reasoning)
+        first = budget.compaction_room(st.notes_tokens, cap)
+        if total <= first:
+            return [st.reasoning]
+        if first <= 0:
+            raise RunFailed(
+                f"The notes can't be compacted in the {self._window()}-token window: at {st.notes_tokens} "
+                f"tokens, over the {cap} it allows them, they leave no room for the reasoning beside the "
+                f"task. {RESUME_IN_A_LARGER_WINDOW}",
+                kind="outgrown",
+            )
+        chars_per_token = len(st.reasoning) / total
+        rest = budget.compaction_room(cap, cap)
+        return compaction.cut_for_compaction(
+            st.reasoning, max(1, int(first * chars_per_token)), max(1, int(rest * chars_per_token))
         )
-
-    def _compaction_fits(self, piece: str, cap: int, notes_tokens: int) -> bool:
-        return self._budget().compaction_fits(notes_tokens, self._piece_tokens(piece), cap)
 
     def _piece_tokens(self, piece: str) -> int:
         st = self.state
@@ -694,22 +849,44 @@ class Runner:
             return math.ceil(st.reasoning_tokens * len(piece) / len(st.reasoning))
         return self._estimate(piece)
 
-    def _compact_once(self, notes: str, reasoning: str, cap: int) -> tuple[str, int]:
-        user = compaction.user_message(self._task.task, notes, reasoning, cap, looped=self.state.looped)
-        # The notes get their cap exactly: --max-tokens, there to test continuation, must not cut them.
-        payload = self._chat_payload(
-            compaction.SYSTEM, user, cap, self._task.temperature, self._quiet_effort(), exact=True
+    def _compact_once(
+        self, notes: str, notes_tokens: int, reasoning: str, cap: int, *, looped: bool
+    ) -> tuple[str, int]:
+        """`notes` merged with `reasoning`, and their tokens; raises _CompactionFailed for notes of no use.
+        `looped` says `reasoning` ends in the loop that was cut off it."""
+        st = self.state
+        user = self._defuse(
+            compaction.user_message(
+                self._task.task, notes, reasoning, cap, looped=looped, files=self._task.files
+            )
         )
-        seg = self._stream("compaction", "/v1/chat/completions", payload, None, _chat_text, bind=False)
-        if seg.finish == "length":
-            self._log("notes-cut", cap=cap)
+        # Notes stopped short get the cut mark on top, so the limit leaves room for the mark within the cap.
+        # They get that limit exactly: --max-tokens, there to test continuation, must not cut them.
+        reply_cap = cap - self._estimate(compaction.CUT_MARK)
+        payload = self._chat_payload(
+            compaction.SYSTEM, user, reply_cap, self._task.temperature, self._quiet_effort(), exact=True
+        )
+        expected = _Prompt(st.compaction_base_tokens or 0, notes_tokens + self._piece_tokens(reasoning))
+        seg = self._stream("compaction", "/v1/chat/completions", payload, expected, _chat_text, bind=False)
+        if seg.overflowed:
+            raise _CompactionFailed(
+                "the request ran past the window, so the notes lost the start of their input"
+            )
         text = seg.answer().strip()
         if not text:
-            return "", 0
-        reported = _int(seg.usage.get("completion_tokens")) - _reported_reasoning(seg.usage)
-        tokens = max(reported, self._estimate(text, safe=False))
-        if seg.finish == "length":
-            marked = compaction.mark_cut(text)
+            raise _CompactionFailed(
+                "the reply fell into a loop before any notes" if seg.looped else "the notes came back empty"
+            )
+        # A loop cuts notes short as their limit does: either way they are kept up to there and marked, so
+        # that no later request takes them to be whole.
+        cut = "loop" if seg.looped else ("limit" if seg.finish == "length" else None)
+        # The reply may reason before its notes, and only the notes are notes.
+        _, answer_tokens = _split_completion(seg, _int(seg.usage.get("completion_tokens")))
+        tokens = max(answer_tokens, self._estimate(text, safe=False))
+        if cut is not None:
+            self._log("notes-cut", cap=cap, reason=cut)
+            note = compaction.LOOP_CUT_NOTE if cut == "loop" else compaction.CUT_NOTE
+            marked = compaction.mark_cut(text, note)
             tokens += self._estimate(marked[len(text) :])
             text = marked
         return text, tokens
@@ -721,21 +898,21 @@ class Runner:
         kind: str,
         path: str,
         payload: dict[str, Any],
-        expected_prompt: int | None,
+        expected: _Prompt,
         reader: ReplySplitter | Callable[[dict[str, Any]], tuple[str, str]],
         *,
         bind: bool = True,
     ) -> _Segment:
         st = self.state
-        st.rounds += 1
         chat = path.endswith("/chat/completions")
         seg = _Segment(kind, chat, st.reasoning if bind else "", st.answer if bind else "")
         self._log(
             "segment-start",
             kind=kind,
-            round=st.rounds,
+            # The round this request is: one that fails is sent again as the same round.
+            round=st.rounds + 1,
             max_tokens=payload["max_tokens"],
-            expected_prompt=expected_prompt,
+            expected_prompt=expected.tokens,
             window=self._window(),
         )
         started = self._clock()
@@ -774,8 +951,23 @@ class Runner:
         finally:
             if bind:
                 self._store(seg)
-            self._account(seg, expected_prompt, outcome, self._clock() - started)
+            self._account(seg, expected, outcome, self._clock() - started)
+        self._replied()
         return seg
+
+    def _replied(self) -> None:
+        """Count a request that ended without an error, and start again what counts failures in a row.
+
+        Only such requests count toward --max-rounds. A failed one counts toward --max-recoveries, and the
+        polls of an outage toward --max-wait: counted as requests as well, a model outage that the waits
+        allow used up the requests first and failed the run as spent, which the same command doesn't resume.
+        """
+        st = self.state
+        st.rounds += 1
+        st.compute_errors = 0
+        st.memory_waits = 0
+        st.model_waited = 0.0
+        self._restore_budget()
 
     def _store(self, seg: _Segment) -> None:
         st = self.state
@@ -801,20 +993,14 @@ class Runner:
         )
         save_state(self._state_path, snapshot)
 
-    def _account(self, seg: _Segment, expected_prompt: int | None, outcome: str, seconds: float) -> None:
+    def _account(self, seg: _Segment, expected: _Prompt, outcome: str, seconds: float) -> None:
         """Count the segment's tokens, check it against the window, and log it."""
         st = self.state
         reasoning_chars, answer_chars = seg.new_chars()
         prompt = _int(seg.usage.get("prompt_tokens"))
         completion = _int(seg.usage.get("completion_tokens"))
         if completion:
-            reported = _reported_reasoning(seg.usage)
-            if seg.chat and reported:
-                reasoning_tokens = min(reported, completion)
-            else:
-                share = reasoning_chars / max(1, reasoning_chars + answer_chars)
-                reasoning_tokens = round(completion * share)
-            answer_tokens = completion - reasoning_tokens
+            reasoning_tokens, answer_tokens = _split_completion(seg, completion)
             st.generated_chars += reasoning_chars + answer_chars
             st.counted_tokens += completion
         else:
@@ -827,7 +1013,7 @@ class Runner:
             st.totals["answer"] += answer_tokens
             st.reasoning_tokens += reasoning_tokens
             st.answer_tokens += answer_tokens
-        used = prompt + completion if prompt else (expected_prompt or 0) + reasoning_tokens + answer_tokens
+        used = prompt + completion if prompt else expected.tokens + reasoning_tokens + answer_tokens
         # The share of the window the run plans with (--context-limit may narrow it); overflow is the engine's
         # own window's.
         share = round(used / self._window(), 3)
@@ -839,20 +1025,29 @@ class Runner:
             finish=seg.finish,
             looped=seg.looped,
             prompt_tokens=prompt or None,
-            expected_prompt=expected_prompt,
+            expected_prompt=expected.tokens,
             completion_tokens=completion or None,
             reasoning_tokens=reasoning_tokens,
             answer_tokens=answer_tokens,
             context_used=share,
             seconds=round(seconds, 1),
         )
-        if prompt and expected_prompt is not None and prompt > expected_prompt + self._budget().margin(0):
-            self._raise_margin(prompt - expected_prompt)
+        # The margin of the text sent back allows for the server's count of it to be above ours; a count
+        # further above means the margin is too small.
+        if prompt > expected.tokens + self._budget().margin(expected.fed):
+            self._raise_margin(prompt - expected.tokens)
             self._log(
-                "prompt-undercounted", expected=expected_prompt, actual=prompt, margin_extra=st.margin_extra
+                "prompt-undercounted", expected=expected.tokens, actual=prompt, margin_extra=st.margin_extra
             )
         overflow = used - (self._model.window if self._model else UNKNOWN_WINDOW) if prompt else 0
-        if overflow > 0 and seg.kind != "compaction":
+        if overflow <= 0:
+            return
+        if seg.kind == "compaction":
+            # Its notes were written without the start of what they condense: the compaction is done again.
+            self._log("overflow", kind=seg.kind, tokens=overflow)
+            self._raise_margin(overflow)
+            seg.overflowed = True
+        else:
             self._overflowed(seg, overflow)
 
     def _overflowed(self, seg: _Segment, overflow: int) -> None:
@@ -901,6 +1096,12 @@ class Runner:
                 st.budget_halvings += 1
             delay = retry_delay(st.compute_errors - 1)
             self._log("compute-wait", seconds=delay, budget_scale=st.budget_scale)
+            self._sleep(delay)
+        elif failure == "memory":
+            # The memory comes back once whatever holds it lets go. The prompt fits, so nothing shrinks.
+            st.memory_waits += 1
+            delay = retry_delay(st.memory_waits - 1)
+            self._log("memory-wait", seconds=delay)
             self._sleep(delay)
         elif failure in MODEL_OUTAGES:
             # The model list can't say when a model it still shows is served again: only a request can. One
@@ -955,8 +1156,12 @@ class Runner:
         if self._model is not None and model.window != self._model.window:
             self._log("window-changed", old=self._model.window, new=model.window)
             self._model = model
-            self._check_fit()
+            self._check_fit(keep_run=True)
         self._model = model
+        if self._model_away:
+            self._model_away = False
+            self._log("model-retaken", model=model.id, engine=model.engine, window=model.window)
+            self._take_model(model)
 
     def _await_model(self) -> LoadedModel:
         st, limits = self.state, self._limits
@@ -968,6 +1173,7 @@ class Runner:
             self._log("reload", ok=outcome.ok, detail=outcome.detail)
             model = self._find_model() if outcome.ok else None
             if model is not None:
+                self._model_away = True
                 return model
         while True:
             self._poll_model(f"{self._task.model} is no longer loaded.")
@@ -984,6 +1190,7 @@ class Runner:
                 f"{reason} It didn't come back within {st.model_waited:g} s (--max-wait).", kind="unreachable"
             )
         self._log("wait-model", seconds=MODEL_POLL_SECONDS, waited=st.model_waited)
+        self._model_away = True
         self._sleep(MODEL_POLL_SECONDS)
         st.model_waited += MODEL_POLL_SECONDS
 
@@ -1009,7 +1216,7 @@ class Runner:
         return Budget(
             window=self._window(),
             prompt=st.prompt_tokens or 0,
-            task=self._task_tokens,
+            compaction_base=st.compaction_base_tokens or 0,
             answer_reserve=self._answer_reserve(),
             margin_extra=st.margin_extra,
         )
@@ -1018,7 +1225,7 @@ class Runner:
         """Keep at least `tokens` more free below the window from now on, and check the prompt still fits."""
         st = self.state
         st.margin_extra = min(max(st.margin_extra, tokens), self._window() // MAX_MARGIN_DIVISOR)
-        self._check_fit()
+        self._check_fit(keep_run=True)
 
     def _answer_reserve(self) -> int:
         return self._limits.answer_reserve or max(MIN_ANSWER_RESERVE, self._window() // 4)
@@ -1027,10 +1234,34 @@ class Runner:
         return self.state.prompt_tokens or 0
 
     def _fed_tokens(self) -> int:
-        return self._budget().fed(self.state.notes_tokens, self.state.reasoning_tokens)
+        st = self.state
+        return self._budget().fed(st.notes_tokens, st.reasoning_tokens + self._retry_tokens())
+
+    def _task_prompt(self, answer_tokens: int = 0) -> _Prompt:
+        """The prompt of a request on the task's chat: the chat, then the notes, the reasoning and
+        `answer_tokens` of the answer sent back with it."""
+        return _Prompt(self._base_tokens(), self._fed_tokens() + answer_tokens)
 
     def _fed_text(self) -> str:
-        return compaction.notes_block(self.state.notes) + self.state.reasoning
+        """What a raw prompt resumes the reply after: the notes and the reasoning since, and, in an answer
+        pass and its continuations alike, what the last answer failed."""
+        st = self.state
+        return self._defuse(compaction.notes_block(st.notes) + st.reasoning + self._retry_note())
+
+    def _retry_note(self) -> str:
+        """What the last answer failed, at the end of the reasoning an answer pass writes it again from.
+
+        Problems are set only when an answer fails validation, after which the run only compacts and answers.
+        """
+        problems = self.state.problems
+        return compaction.RETRY_NOTE.format(problems="; ".join(problems)) if problems else ""
+
+    def _retry_tokens(self) -> int:
+        return self._estimate(self._retry_note())
+
+    def _defuse(self, text: str) -> str:
+        """Text the model wrote, with its control tokens spelt as stand-ins, to send back to it."""
+        return self._tokens.defused(text) if self._tokens else text
 
     def _reasoning_room(self) -> int:
         st = self.state
@@ -1041,7 +1272,9 @@ class Runner:
 
     def _answer_room(self) -> int:
         st = self.state
-        return self._budget().answer_room(st.notes_tokens, st.reasoning_tokens, st.answer_tokens)
+        return self._budget().answer_room(
+            st.notes_tokens, st.reasoning_tokens + self._retry_tokens(), st.answer_tokens
+        )
 
     def _max_tokens(self, room: int) -> int:
         """max_tokens for `room` free tokens: --max-tokens caps it, compute errors scale it down."""
@@ -1049,15 +1282,24 @@ class Runner:
             room = min(room, self._limits.max_segment)
         return max(1, int(room * self.state.budget_scale))
 
-    def _check_fit(self) -> None:
+    def _check_fit(self, *, keep_run: bool) -> None:
+        """Fail a run whose prompt the window can't hold. `keep_run` says the run has work to keep, which a
+        smaller window or a wider margin since it began mustn't throw away: such a run fails as "outgrown",
+        and the same command takes it up again."""
         budget = self._budget()
         problem = budget.problem()
-        if problem is not None:
+        if problem is None:
+            return
+        message = f"The prompt ({budget.prompt} tokens) leaves {problem} in the {budget.window}-token window"
+        if keep_run:
             raise RunFailed(
-                f"The prompt ({budget.prompt} tokens) leaves {problem} in the {budget.window}-token window "
-                f"of {self._task.model}. Split the task, or send it to a model with a larger window.",
-                kind="refused",
+                f"{message} that {self._task.model} is loaded with now. {RESUME_IN_A_LARGER_WINDOW}",
+                kind="outgrown",
             )
+        raise RunFailed(
+            f"{message} of {self._task.model}. Split the task, or send it to a model with a larger window.",
+            kind="refused",
+        )
 
     def _estimate(self, text: str, *, safe: bool = True) -> int:
         ratio = SAFE_CHARS_PER_TOKEN if safe else self.state.chars_per_token()
@@ -1070,26 +1312,41 @@ class Runner:
     # ------------------------------------------------------------------ requests
 
     def _count_prompt(self) -> int:
-        payload = self._chat_payload(
-            self._task.system, self._task.user, 1, self._task.temperature, self._send_effort, stream=False
-        )
-        reply = self._server.request_json(
-            "POST", "/v1/chat/completions", payload, self._limits.first_token_timeout
-        )
-        count = _int((reply.get("usage") or {}).get("prompt_tokens"))
+        count = self._count(self._task.system, self._task.user, self._send_effort)
         if not count:
             count = self._estimate(self._task.system + self._task.user)
             self._log("prompt-estimated", tokens=count)
         return count
 
+    def _count_compaction_base(self) -> int:
+        """A compaction request's tokens without notes or reasoning: its instructions and the task it
+        carries.
+
+        Counted once, like the prompt: the MLX engine runs on past the window without an error, so a
+        compaction sized from an estimate that fell short would condense what it no longer holds. The count
+        takes the longest form of the instructions, with the loop note and the largest notes cap.
+        """
+        user = self._defuse(
+            compaction.user_message(self._task.task, "", "", MAX_NOTES, looped=True, files=self._task.files)
+        )
+        count = self._count(compaction.SYSTEM, user, self._quiet_effort())
+        if not count:
+            count = self._estimate(compaction.SYSTEM + user)
+            self._log("compaction-estimated", tokens=count)
+        return count
+
+    def _count(self, system: str, user: str, effort: str | None) -> int:
+        """The prompt tokens the server counts for this chat, or 0 where it doesn't say."""
+        payload = self._chat_payload(system, user, 1, self._task.temperature, effort, stream=False)
+        reply = self._server.request_json(
+            "POST", "/v1/chat/completions", payload, self._limits.first_token_timeout
+        )
+        return _int((reply.get("usage") or {}).get("prompt_tokens"))
+
     def _raw_ok(self) -> bool:
         """True when the next request can resume the reply from a raw prompt; verified once per run."""
         st, fmt = self.state, self._fmt
         if fmt is None:
-            return False
-        if not fmt.is_safe(st.notes, st.reasoning, st.answer):
-            self._log("raw-unavailable", reason="the reply holds the template's control tokens")
-            self._fmt = None
             return False
         if st.raw_verified is None:
             prompt = fmt.chat(self._task.system, self._task.user, self._effort())
@@ -1180,8 +1437,12 @@ class Runner:
         return self._fmt
 
     def _answer_temperature(self) -> float:
-        bump = TEMPERATURE_STEP * max(0, self.state.answer_attempts - 1)
-        return min(MAX_TEMPERATURE, self._task.temperature + bump)
+        """The task's temperature, 0.2 hotter for each answer pass after the first, up to MAX_TEMPERATURE.
+
+        Rounded, so that the third pass is sent and logged as 0.6, not as 0.6000000000000001.
+        """
+        bump = TEMPERATURE_STEP * max(0, self.state.answer_pass - 1)
+        return round(min(MAX_TEMPERATURE, self._task.temperature + bump), 2)
 
     # ------------------------------------------------------------------ bookkeeping
 
@@ -1254,6 +1515,22 @@ def _int(value: Any) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
+def _split_completion(seg: _Segment, completion: int) -> tuple[int, int]:
+    """(reasoning, answer) tokens of a segment's `completion`: the server's count of the reasoning for a
+    chat reply with text in both, where the server gives one, else the characters' share, which gives a
+    reply with text in one of them all its tokens there."""
+    reasoning_chars, answer_chars = seg.new_chars()
+    reported = _reported_reasoning(seg.usage)
+    # LM Studio's llama.cpp engine has counted part of a reply that ended inside its reasoning outside it:
+    # taken as tokens of an answer the reply didn't have, they went missing from the reasoning sent back.
+    if seg.chat and reported and reasoning_chars and answer_chars:
+        reasoning_tokens = min(reported, completion)
+    else:
+        share = reasoning_chars / max(1, reasoning_chars + answer_chars)
+        reasoning_tokens = round(completion * share)
+    return reasoning_tokens, completion - reasoning_tokens
+
+
 def _reported_reasoning(usage: dict[str, Any]) -> int:
     details = usage.get("completion_tokens_details")
     return _int(details.get("reasoning_tokens")) if isinstance(details, dict) else 0
@@ -1274,6 +1551,7 @@ def _to_resume(saved: RunState | None, digest: str) -> RunState | None:
             diagnostic="",
             recoveries=0,
             compute_errors=0,
+            memory_waits=0,
             model_waited=0.0,
             budget_scale=1.0,
             budget_halvings=0,

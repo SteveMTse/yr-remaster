@@ -42,6 +42,7 @@ def make_runner(
     effort: str = "max",
     expect_regex: tuple[re.Pattern[str], ...] = (),
     expect_code_blocks: int = 0,
+    files: tuple[str, ...] = (),
     fresh: bool = False,
     sleep: Callable[[float], None] | None = None,
     clock: Callable[[], float] = time.monotonic,
@@ -54,6 +55,7 @@ def make_runner(
         effort=effort,
         expect_regex=expect_regex,
         expect_code_blocks=expect_code_blocks,
+        files=files,
     )
     return continuation.Runner(
         lmstudio.Server(url or fake.url),

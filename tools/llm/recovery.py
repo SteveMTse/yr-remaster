@@ -12,15 +12,20 @@ from lmstudio import DelegationError, HttpStatusError, ReplyCut, ServerUnreachab
 RETRY_BASE_SECONDS = 10
 RETRY_MAX_SECONDS = 300
 HTTP_SERVER_ERROR = 500
-_OVERFLOW = re.compile(r"context length|tokens to keep|context window|context size|too long|exceed", re.I)
+_OVERFLOW = re.compile(r"context length|context window|context size|tokens to keep", re.I)
+# oMLX's prefill memory guard refuses a prompt when the memory in use leaves too little for its prefill, as a
+# second model loaded beside ours can. Its advice names the context length, so the guard is checked before an
+# overflow.
+_MEMORY_GUARD = re.compile(r"memory guard", re.I)
 _NOT_LOADED = re.compile(r"not loaded|no model|model not found|unknown model|no models loaded", re.I)
 _TRANSIENT_STATUS = frozenset({408, 429})
 # A linked Mac that is asleep, off or restarting: LM Link answers for it with these.
 _GATEWAY_STATUS = frozenset({502, 503, 504})
 # Failures that mean the model is unavailable for now, though the model list may still show it.
 MODEL_OUTAGES = frozenset({"not-loaded", "gateway"})
-# Run failures the same command takes up where they stopped: the server or the model failed, not the task.
-RESUMABLE_FAILURES = frozenset({"unreachable", "unstable"})
+# Run failures the same command takes up where they stopped: the server or the model failed, or the model came
+# back with a window too small for the run. The task itself didn't fail.
+RESUMABLE_FAILURES = frozenset({"unreachable", "unstable", "outgrown"})
 
 
 def retry_delay(attempt: int) -> int:
@@ -31,7 +36,7 @@ def retry_delay(attempt: int) -> int:
 def failure_kind(error: DelegationError) -> str:
     """How to recover from `error`.
 
-    One of overflow, not-loaded, gateway, compute, refused, stalled, cut and unreachable.
+    One of overflow, not-loaded, gateway, compute, memory, refused, stalled, cut and unreachable.
     """
     if isinstance(error, HttpStatusError):
         return _reported_failure(error.body, error.status)
@@ -46,7 +51,11 @@ def _reported_failure(text: str, status: int | None) -> str:
     """How to recover from an error the server reported, with an HTTP status or (None) inside a stream."""
     if status in _GATEWAY_STATUS:
         return "gateway"
-    server_side = status is None or status >= HTTP_SERVER_ERROR or status in _TRANSIENT_STATUS
+    if _MEMORY_GUARD.search(text):
+        return "memory"
+    if status in _TRANSIENT_STATUS:
+        return "compute"
+    server_side = status is None or status >= HTTP_SERVER_ERROR
     if _OVERFLOW.search(text) and (status is None or status < HTTP_SERVER_ERROR):
         return "overflow"
     if _NOT_LOADED.search(text):

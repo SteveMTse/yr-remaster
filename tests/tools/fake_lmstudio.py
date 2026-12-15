@@ -36,11 +36,20 @@ CHUNK_CHARS = 7
 # Longer than any control token of the formats, to find one that a cut would fall inside.
 LONGEST_TOKEN_CHARS = 32
 OVERFLOW_MESSAGE = "The number of tokens to keep from the initial prompt is greater than the context length."
+# oMLX refuses a prompt whose prefill would take more memory than it may use, often because another model is
+# loaded beside ours; its advice ends by naming the context length, as an overflow's does.
+MEMORY_GUARD_MESSAGE = (
+    "oMLX prefill memory guard rejected this prompt: Prefill would require ~31.54 GB peak (current 31.03 GB"
+    " + KV+SDPA 523.60 MB) but the prefill limit is 26.11 GB. Close other apps to free RAM, or reduce context"
+    " length."
+)
 # The errors a request can be answered with instead of a reply: (status, message). A model still listed but
-# not served (not-loaded404), and LM Link's answer for a linked Mac that is asleep or off (http502).
+# not served (not-loaded404), LM Link's answer for a linked Mac that is asleep or off (http502), and oMLX's
+# memory guard (memory400).
 HTTP_FAULTS = {
     "http500": (500, "fake engine failure"),
     "overflow400": (400, OVERFLOW_MESSAGE),
+    "memory400": (400, MEMORY_GUARD_MESSAGE),
     "not-loaded404": (404, "No models loaded. Please load a model in the developer page."),
     "http502": (502, "Bad Gateway"),
     "bad400": (400, "Invalid request: 'max_tokens' must be a positive integer"),
@@ -60,6 +69,8 @@ SERVER_POLL_SECONDS = 0.02
 LOOP_PARAGRAPH = (
     "Wait, let me check again whether the train crosses midnight; it does not, so the time stands.\n\n"
 )
+# The line looping notes repeat, long enough for the loop check to count its repeats as a loop.
+NOTES_LOOP_LINE = "The timetable agrees with the arrival times so far.\n"
 _STEP = re.compile(r"Step (\d+)")
 _WORDS = (
     "train",
@@ -99,14 +110,18 @@ class Fault:
     kind: "drop" (the connection closes after `after_chars`), "stall" (no token for `stall_seconds` after
     `after_chars`), "error-event" (the engine reports an error after `after_chars`), one of HTTP_FAULTS (the
     request is answered with that error), "unload-after" (the model is unloaded once the reply is sent),
-    "overcount" (usage claims a full window, as from an engine that generated past it), "odd-finish" (the
-    reply ends with a finish reason other than stop or length), "odd-delta" (a chat reply's first event
-    carries a delta that isn't an object, before the reply as usual).
+    "overcount" (usage claims a full window, as from an engine that generated past it), "heavy-prompt" (usage
+    counts `extra_tokens` more prompt tokens than the prompt has, as from a server that counts more than we
+    do), "reasoning-count" (a chat reply's usage counts `extra_tokens` more reasoning tokens than its
+    reasoning has, or fewer when negative, as LM Studio's llama.cpp engine counted for replies that ended
+    inside their reasoning), "odd-finish" (the reply ends with a finish reason other than stop or length),
+    "odd-delta" (a chat reply's first event carries a delta that isn't an object, before the reply as usual).
     """
 
     kind: str
     after_chars: int = 0
     stall_seconds: float = 2.5
+    extra_tokens: int = 0
 
 
 @dataclass
@@ -138,6 +153,14 @@ class Model:
     block_stops: int = 0
     # Text the second step of the reasoning quotes, such as one of the template's control tokens.
     quoted: str = ""
+    # The reasoning each compaction reply thinks before its notes, when the request's option isn't "off".
+    compaction_reasoning: str = ""
+    # Whether the server reports a chat reply's reasoning tokens.
+    reports_reasoning: bool = True
+    # Each compaction reply's notes break off after their results into this many copies of one line.
+    notes_loop: int = 0
+    # Each compaction reply's notes quote `quoted` in their next step, as notes on a task about it would.
+    notes_quote: bool = False
 
     def step(self, number: int) -> str:
         head = f"Step {number}: "
@@ -191,13 +214,14 @@ class FakeLMStudio:
     parity_status: int = 200
     # Error statuses the next parity checks are answered with, one each, before they are answered as usual.
     parity_errors: list[int] = field(default_factory=list)
-    # How many compaction replies, from the next one, come back empty.
-    empty_notes: int = 0
+    # The compaction replies that come back empty, counted from 1.
+    empty_compactions: set[int] = field(default_factory=set)
     has_v1: bool = True
     has_v0: bool = True
     requests: list[Request] = field(default_factory=list)
     violations: list[str] = field(default_factory=list)
     streams: int = 0
+    compactions: int = 0
     answer_passes: int = 0
     chat_replies: int = 0
     block_stops_made: int = 0
@@ -285,13 +309,17 @@ class FakeLMStudio:
             "over to the next hour."
             for n in range(first, done + 1)
         ]
+        results = "## Results\n" + "\n".join(lines)
+        if self.model.notes_loop:
+            return f"{results}\n{NOTES_LOOP_LINE * self.model.notes_loop}"
         return (
-            "## Results\n"
-            + "\n".join(lines)
-            + "\n\n## Assumptions and constraints\nNone.\n\n## Rejected\nNone.\n\n"
-            f"## Open problems and next step\nContinue with step {done + 1}.\n\n"
+            results + "\n\n## Assumptions and constraints\nNone.\n\n## Rejected\nNone.\n\n"
+            f"## Open problems and next step\nContinue with step {done + 1}{self.notes_quote()}.\n\n"
             f"## Code\n{self.notes_code()}\n"
         )
+
+    def notes_quote(self) -> str:
+        return f", which quotes {self.model.quoted}" if self.model.notes_quote else ""
 
     def notes_code(self) -> str:
         if not self.model.notes_code_chars:
@@ -309,10 +337,11 @@ class FakeLMStudio:
         prompt_tokens = tokens(self.render(system, user, option))
         thinking = option != "off"
         if system == compaction.SYSTEM:
-            if self.empty_notes > 0:
-                self.empty_notes -= 1
+            self.compactions += 1
+            if self.compactions in self.empty_compactions:
                 return "compaction", "", "", prompt_tokens
-            return "compaction", "", self.notes(user), prompt_tokens
+            reasoning = self.model.compaction_reasoning if thinking else ""
+            return "compaction", reasoning, self.notes(user), prompt_tokens
         if compaction.CHAT_ANSWER_NOW in user:
             return "answer-pass-chat", "", self.answer_from(self.next_answer(), 0), prompt_tokens
         if compaction.CHAT_NOTES in user:
@@ -336,6 +365,11 @@ class FakeLMStudio:
             return None
         generated = prompt[start + len(self.generation_start()) :]
         close, end = self.fmt.reasoning_close, self.fmt.end_of_turn if self.visible else ""
+        if self.fmt.control_token.search(generated.replace(close, "", 1)):
+            self.violations.append("a raw prompt that quotes a control token in the reply it continues")
+        if self.model.quoted:
+            # The runner sends what the model quoted back as a stand-in; the model reads it as what it wrote.
+            generated = generated.replace(self.fmt.defused(self.model.quoted), self.model.quoted)
         if close in generated:
             answer_so_far = generated.rsplit(close, 1)[1]
             kind = "answer-pass" if not answer_so_far else "raw-answer"
@@ -418,6 +452,9 @@ class FakeLMStudio:
             self.serve_count(h, payload, chat=chat)
             return
         if chat:
+            quoted = self.model.quoted
+            if quoted and any(quoted in str(msg["content"]) for msg in payload["messages"]):
+                self.violations.append("a chat that sends back a control token the model quoted")
             kind, reasoning, answer, prompt_tokens = self.chat_reply(payload)
         else:
             raw = self.raw_reply(str(payload["prompt"]))
@@ -537,8 +574,11 @@ class FakeLMStudio:
             usage: dict[str, Any] = {"prompt_tokens": prompt_tokens, "completion_tokens": completion}
             if fault is not None and fault.kind == "overcount":
                 usage["prompt_tokens"] = self.model.window
-            if chat:
-                usage["completion_tokens_details"] = {"reasoning_tokens": tokens(shown_reasoning)}
+            if fault is not None and fault.kind == "heavy-prompt":
+                usage["prompt_tokens"] += fault.extra_tokens
+            if chat and self.model.reports_reasoning:
+                off = fault.extra_tokens if fault is not None and fault.kind == "reasoning-count" else 0
+                usage["completion_tokens_details"] = {"reasoning_tokens": tokens(shown_reasoning) + off}
             _write(h, {"choices": [], "usage": usage})
             h.wfile.write(b"data: [DONE]\n\n")
             h.wfile.flush()

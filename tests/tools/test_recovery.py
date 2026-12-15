@@ -14,8 +14,15 @@ import recovery
 
 OVER = "The number of tokens to keep from the initial prompt is greater than the context length."
 
+# oMLX answers a prefill its memory guard turned down with 400, and advises reducing the context length.
+GUARD = (
+    "oMLX prefill memory guard rejected this prompt: Prefill would require ~31.54 GB peak "
+    "(current 31.03 GB + KV+SDPA 523.60 MB) but the prefill limit is 26.11 GB. Close other apps to free "
+    "RAM, or reduce context length."
+)
+
 KINDS = frozenset(
-    ["overflow", "not-loaded", "gateway", "compute", "refused", "stalled", "cut", "unreachable"]
+    ["overflow", "not-loaded", "gateway", "compute", "memory", "refused", "stalled", "cut", "unreachable"]
 )
 
 
@@ -31,6 +38,17 @@ def _stream(message: str) -> lmstudio.StreamFailed:
 
 _ROWS: list[tuple[lmstudio.DelegationError, str, str]] = [
     (_http(400, '{"error": "' + OVER + '"}'), "overflow", "400-context-length"),
+    (
+        _http(400, '{"error": "the request exceeds the available context size"}'),
+        "overflow",
+        "400-context-size",
+    ),
+    (
+        _http(400, '{"error": "This model is limited to a context window of 8192 tokens"}'),
+        "overflow",
+        "400-context-window",
+    ),
+    (_http(400, '{"error": "' + GUARD + '"}'), "memory", "400-memory-guard"),
     (_http(500, '{"error": "' + OVER + '"}'), "compute", "500-context-length"),
     (_http(404, '{"error": "No models loaded. Please load a model."}'), "not-loaded", "404-no-models-loaded"),
     (_http(400, '{"error": "Model not found: coder"}'), "not-loaded", "400-model-not-found"),
@@ -40,10 +58,15 @@ _ROWS: list[tuple[lmstudio.DelegationError, str, str]] = [
     (_http(500, '{"error": "fake engine failure"}'), "compute", "500-fake-engine-failure"),
     (_http(429, ""), "compute", "429-empty"),
     (_http(408, ""), "compute", "408-empty"),
+    (_http(429, '{"error": "Rate limit exceeded"}'), "compute", "429-rate-limit-exceeded"),
+    (_http(408, '{"error": "Request took too long"}'), "compute", "408-took-too-long"),
+    (_http(429, '{"error": "' + OVER + '"}'), "compute", "429-context-length"),
     (_http(400, '{"error": "Invalid request"}'), "refused", "400-invalid-request"),
     (_stream(OVER), "overflow", "stream-overflow"),
+    (_stream(GUARD), "memory", "stream-memory-guard"),
     (_stream("model not found"), "not-loaded", "stream-model-not-found"),
     (_stream("out of memory"), "compute", "stream-out-of-memory"),
+    (_stream("allocation exceeds the GPU working set"), "compute", "stream-allocation-exceeds"),
     (lmstudio.ReplyCut("x", stalled=True), "stalled", "reply-cut-stalled"),
     (lmstudio.ReplyCut("x", stalled=False), "cut", "reply-cut"),
     (lmstudio.ServerUnreachable("x"), "unreachable", "server-unreachable"),

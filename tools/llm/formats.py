@@ -50,9 +50,26 @@ class PromptFormat:
         """A prompt that resumes the reply in its answer, after `reasoning` closed and `answer` so far."""
         return self.in_reasoning(system, user, effort, reasoning) + self.reasoning_close + answer
 
-    def is_safe(self, *texts: str) -> bool:
-        """True when none of `texts` holds anything the model would read as one of its control tokens."""
-        return not any(self.control_token.search(text) for text in texts)
+    def defused(self, text: str) -> str:
+        """`text` with each of the model's control tokens in it spelt as a stand-in: <|im_end|> as <IM-END>.
+
+        The server parses control tokens even inside a message, so text the model wrote that quotes one would
+        come back to it cut there, or as the end of its turn. No stand-in reads as a token.
+        """
+        return self.control_token.sub(_stand_in, text)
+
+
+def _stand_in(match: re.Match[str]) -> str:
+    """The stand-in for one control token: its name in capitals, and which end of a pair it is."""
+    token = match.group(0)
+    name = token.strip("<>/|=").upper().replace("_", "-")
+    if token.startswith("</"):
+        name = f"END-{name}"
+    elif token.startswith("<|") and not token.endswith("|>"):
+        name = f"{name}-START"
+    elif token.endswith("|>") and not token.startswith("<|"):
+        name = f"{name}-END"
+    return f"<{name}=" if token.endswith("=") else f"<{name}>"
 
 
 def _qwen4_chat(system: str, user: str, effort_word: str) -> str:

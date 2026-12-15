@@ -18,10 +18,9 @@ from dataclasses import dataclass
 MARGIN_TOKENS = 64
 # The margin grows by one token in this many held: 2 %, for counts estimated from characters.
 MARGIN_DIVISOR = 50
-# The notes' framing, and the markers around the reasoning, in tokens.
+# Allowed for each of two framings: the markers around the notes, which come with them, and those around the
+# reasoning, which every request has.
 FRAMING_TOKENS = 64
-# A compaction request's system prompt and headings, on top of the task, notes and reasoning it carries.
-COMPACTION_OVERHEAD = 480
 MIN_NOTES = 256
 MAX_NOTES = 8192
 MIN_SEGMENT = 512
@@ -48,8 +47,9 @@ class Budget:
     window: int
     # The task's chat prompt, counted by the server.
     prompt: int
-    # The task text every compaction request carries, estimated.
-    task: int
+    # A compaction request without notes or reasoning: its instructions and the task text it carries, counted
+    # by the server.
+    compaction_base: int
     # Kept free for the answer: --answer-reserve, or a quarter of the window.
     answer_reserve: int
     # Added to the margin after an overflow or an undercount.
@@ -74,13 +74,30 @@ class Budget:
 
     def compaction_fits(self, notes: int, reasoning: int, cap: int) -> bool:
         """Whether one compaction request can take `reasoning` and `notes`, and write notes of up to `cap`."""
-        held = COMPACTION_OVERHEAD + self.task + notes + reasoning
-        return held + cap + self.margin(held) <= self.window
+        held = notes + reasoning
+        return self.compaction_base + held + cap + self.margin(held) <= self.window
+
+    def compaction_room(self, notes: int, cap: int) -> int:
+        """The most reasoning one compaction can take beside `notes` while writing up to `cap`; -1 if none."""
+        return largest(lambda reasoning: self.compaction_fits(notes, reasoning, cap), self.window)
 
     def notes_cap(self) -> int:
-        """The largest the notes may grow, an answer pass behind them keeping its reserve; -1 if none fit."""
+        """The largest the notes may grow; -1 if no size will do.
+
+        Notes this large leave an answer pass behind them its reserve, and a run between two compactions a
+        segment of at least min_segment to reason in, with room for the second compaction to write notes as
+        large again. Capped for the answer alone, a 3,300-token spec on an 8K window was left 323 tokens to
+        reason in between compactions once its notes had grown.
+        """
         upper = min(MAX_NOTES, max(MIN_NOTES, self.window // 5))
-        return largest(lambda notes: self.room(self.fed(notes, 0)) >= self.answer_reserve, upper)
+        floor = max(self.answer_reserve, self.min_segment)
+
+        def sustained(notes: int) -> bool:
+            return self.room(self.fed(notes, 0)) >= floor and self.compaction_fits(
+                notes, self.min_segment, notes
+            )
+
+        return largest(sustained, upper)
 
     def reasoning_room(self, notes: int, reasoning: int) -> int:
         """The next reasoning segment's length: what fits the window, and what one compaction can take."""
@@ -94,13 +111,14 @@ class Budget:
         return self.room(self.fed(notes, reasoning) + answer)
 
     def problem(self) -> str | None:
-        """Why a run can't work in this window, or None when it can."""
+        """Why a run can't work in this window, or None when it can.
+
+        Smaller notes only leave more room, so a run whose notes may reach MIN_NOTES has its segment and its
+        answer's reserve throughout, before its first compaction too.
+        """
         if self.notes_cap() < MIN_NOTES:
-            return f"too little for the answer ({self.answer_reserve} tokens) and notes"
-        first = self.reasoning_room(0, 0)
-        if first < self.min_segment:
             return (
-                f"only {max(first, 0)} tokens to reason in before the reasoning must be compacted, "
-                f"less than the {self.min_segment} a segment needs"
+                f"too little for the answer ({self.answer_reserve} tokens), notes ({MIN_NOTES} at least) "
+                f"and a segment of reasoning ({self.min_segment} at least) between compactions"
             )
         return None
