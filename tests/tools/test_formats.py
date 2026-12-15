@@ -100,6 +100,29 @@ def test_control_tokens_are_unsafe(fmt: formats.PromptFormat, unsafe: list[str])
     assert not fmt.is_safe("plain", f"a {unsafe[0]} b")
 
 
+@pytest.mark.parametrize(
+    ("fmt", "turn", "inside"),
+    [
+        (QWEN4, ["<|im_start|>", "<|im_end|>", "<|endoftext|>"], ["<think>", "</think>", "<tool_call>"]),
+        (
+            GEMMA4,
+            ["<|turn>", "<turn|>", "<bos>", "<eos>", "<start_of_turn>", "<end_of_turn>"],
+            ["<|think|>", "<|channel>", "<channel|>", "<pad>"],
+        ),
+    ],
+)
+def test_only_the_tokens_around_a_turn_bound_it(
+    fmt: formats.PromptFormat, turn: list[str], inside: list[str]
+) -> None:
+    """A task quoting a turn's boundary can't be run; other control tokens only cost the raw prompts."""
+    for token in turn:
+        assert fmt.turn_token.search(f"x = '{token}'"), token
+        assert not fmt.is_safe(token), token
+    for token in inside:
+        assert not fmt.turn_token.search(f"x = '{token}'"), token
+    assert fmt.turn_token.search(fmt.end_of_turn)
+
+
 @pytest.mark.parametrize("fmt", [QWEN4, GEMMA4])
 def test_ordinary_text_is_safe(fmt: formats.PromptFormat) -> None:
     """Comparisons, pipes and tags that aren't the model's own are ordinary text."""
@@ -126,7 +149,6 @@ def test_the_close_marker_splits_reasoning_from_answer() -> None:
     splitter = ReplySplitter(QWEN4, in_answer=False)
     assert splitter.feed("abc</think>def") == ("abc", "def")
     assert splitter.in_answer
-    assert splitter.closed_here
 
 
 def test_a_marker_split_across_pieces_is_held_back() -> None:
@@ -173,10 +195,9 @@ def test_flush_returns_held_answer() -> None:
 
 
 def test_a_splitter_started_in_the_answer() -> None:
-    """A resumed answer is answer from its first character, and no close marker was seen in it."""
+    """A resumed answer is answer from its first character."""
     splitter = ReplySplitter(QWEN4, in_answer=True)
     assert splitter.feed("x") == ("", "x")
-    assert not splitter.closed_here
 
 
 def test_an_end_of_turn_in_the_reasoning_ends_the_reply() -> None:

@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import dataclasses
 import datetime as _dt
+import fcntl
 import json
+import os
 import pathlib
 import sys
 from dataclasses import dataclass, field
@@ -50,8 +52,14 @@ class RunState:
     loops: int = 0
     stalled_compactions: int = 0
     compute_errors: int = 0
+    # Seconds spent polling for a model in the outage under way; --max-wait bounds them.
+    model_waited: float = 0.0
     empty_segments: int = 0
     budget_scale: float = 1.0
+    # Times the budget was halved for compute errors, and requests in a row that succeeded since the last
+    # halving or restore: each halving makes the next restore wait twice as long.
+    budget_halvings: int = 0
+    budget_successes: int = 0
     margin_extra: int = 0
     # The chat prompt's exact token count, and whether our rendering of it matched the server's.
     prompt_tokens: int | None = None
@@ -71,6 +79,13 @@ class RunState:
     peak_context: float = 0.0
     compaction_failures: int = 0
     failure: str | None = None
+    # The notes as they were before an answer needed their room: an answer pass, which starts the answer
+    # over, has the room for them again.
+    kept_notes: str = ""
+    kept_notes_tokens: int = 0
+    # The phase of a run that lost its server or model, or ran out of recoveries, to take it up there when the
+    # task runs again.
+    resume_phase: str | None = None
     diagnostic: str = ""
     problems: list[str] = field(default_factory=list)
 
@@ -102,11 +117,40 @@ def load_state(path: pathlib.Path) -> RunState | None:
 
 
 def save_state(path: pathlib.Path, state: RunState) -> None:
-    """Write the checkpoint whole, through a temporary file in the same folder."""
+    """Write the checkpoint whole, so that a power cut leaves the old one or the new one."""
+    write_atomically(path, json.dumps({"version": STATE_VERSION, **dataclasses.asdict(state)}))
+
+
+def write_atomically(path: pathlib.Path, text: str) -> None:
+    """Write `text` to `path` whole, even across a power cut.
+
+    The text goes to a file in the same folder, which replaces `path` once it is on the disk; the folder is
+    synced after, for the rename. Without the syncs the rename can reach the disk before the data does, and a
+    power cut then leaves `path` empty.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".partial")
-    partial.write_text(json.dumps({"version": STATE_VERSION, **dataclasses.asdict(state)}), encoding="utf-8")
+    with partial.open("w", encoding="utf-8") as file:
+        file.write(text)
+        file.flush()
+        sync_to_disk(file.fileno())
     partial.replace(path)
+    folder = os.open(path.parent, os.O_RDONLY)
+    try:
+        sync_to_disk(folder)
+    finally:
+        os.close(folder)
+
+
+def sync_to_disk(fd: int) -> None:
+    """Flush `fd` to the disk itself. On macOS, fsync stops at the drive's cache; F_FULLFSYNC doesn't."""
+    if _FULL_SYNC is None:
+        os.fsync(fd)
+    else:
+        fcntl.fcntl(fd, _FULL_SYNC)
+
+
+_FULL_SYNC: int | None = getattr(fcntl, "F_FULLFSYNC", None)
 
 
 class EventLog:

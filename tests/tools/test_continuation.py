@@ -7,15 +7,12 @@ task also checks there were none.
 
 from __future__ import annotations
 
+import dataclasses
 import itertools
-import json
 import pathlib
 import re
 import sys
-import time
-from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Any
 
 import pytest
 
@@ -27,14 +24,24 @@ import compaction
 import continuation
 import formats
 import host
-import lmstudio
 import runstate
 from fake_lmstudio import LOOP_PARAGRAPH, FakeLMStudio, Fault, Model, free_port
+from runner_support import (
+    FAST,
+    IDLE_TIMEOUT,
+    SHORT,
+    USER,
+    Killed,
+    check_clean,
+    events,
+    kill_after,
+    make_runner,
+    numbered_code,
+    small_window,
+)
 
-SYSTEM = "You write code for a game. Explain briefly, then give the code in one fenced block."
-USER = "# TASK\nWork out when the train arrives, step by step, and print the time.\n"
-FAST = continuation.Limits(first_token_timeout=5, idle_timeout=1.0)
-SHORT = continuation.Limits(first_token_timeout=5, idle_timeout=1.0, max_segment=100)
+pytestmark = pytest.mark.usefixtures("this_mac")
+
 LLAMA = {
     "engine": "llama.cpp",
     "architecture": "qwen4exp",
@@ -55,92 +62,8 @@ class Circling(Model):
         )
 
 
-class Killed(BaseException):
-    """Stands in for the process being killed: nothing in the runner catches it."""
-
-
-@pytest.fixture(autouse=True)
-def this_mac(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep every test away from the real lms command and sysctl."""
-    monkeypatch.setattr(host, "models_on_this_mac", set)
-    monkeypatch.setattr(host, "memory_pressure", lambda: 1)
-
-    def no_reload(*args: object) -> host.Outcome:
-        raise AssertionError(f"reload_model called with {args}")
-
-    monkeypatch.setattr(host, "reload_model", no_reload)
-
-
-@pytest.fixture
-def fake() -> Iterator[FakeLMStudio]:
-    server = FakeLMStudio()
-    server.start()
-    yield server
-    server.stop()
-
-
-def make_runner(
-    fake: FakeLMStudio,
-    tmp_path: pathlib.Path,
-    limits: continuation.Limits = FAST,
-    *,
-    url: str | None = None,
-    model: str = "coder",
-    user: str = USER,
-    effort: str = "max",
-    expect_regex: tuple[re.Pattern[str], ...] = (),
-    expect_code_blocks: int = 0,
-    fresh: bool = False,
-    sleep: Callable[[float], None] | None = None,
-    clock: Callable[[], float] = time.monotonic,
-) -> continuation.Runner:
-    task = continuation.Task(
-        system=SYSTEM,
-        user=user,
-        task=user,
-        model=model,
-        effort=effort,
-        expect_regex=expect_regex,
-        expect_code_blocks=expect_code_blocks,
-    )
-    return continuation.Runner(
-        lmstudio.Server(url or fake.url),
-        task,
-        limits,
-        task_id="t",
-        state_path=tmp_path / "state.json",
-        events=runstate.EventLog(tmp_path / "events.jsonl", "t"),
-        fresh=fresh,
-        sleep=sleep or (lambda _seconds: None),
-        clock=clock,
-    )
-
-
-def events(tmp_path: pathlib.Path, name: str | None = None) -> list[dict[str, Any]]:
-    path = tmp_path / "events.jsonl"
-    if not path.exists():
-        return []
-    rows = [json.loads(line) for line in path.read_text().splitlines()]
-    return [row for row in rows if name in (None, row["event"])]
-
-
 def step_numbers(text: str) -> list[int]:
     return [int(n) for n in re.findall(r"Step (\d+):", text)]
-
-
-def check_clean(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
-    assert fake.violations == []
-    assert events(tmp_path, "prompt-undercounted") == []
-
-
-def numbered_code(lines: int) -> str:
-    """A code answer of `lines` distinct lines of about 45 characters."""
-    body = "".join(f"stops.append({n})  # stop number {n} of the line\n" for n in range(lines))
-    return f"```python\n{body}```\n"
-
-
-def small_window(tokens: int) -> continuation.Limits:
-    return continuation.Limits(first_token_timeout=5, idle_timeout=1.0, context_limit=tokens)
 
 
 # ---------------------------------------------------------------------- one request
@@ -173,38 +96,6 @@ def test_a_model_default_effort_is_left_to_the_server(fake: FakeLMStudio, tmp_pa
     result = make_runner(fake, tmp_path).run()
     assert result.effort == "on"
     assert "reasoning_effort" not in fake.streamed("chat")[0].payload
-
-
-@pytest.mark.parametrize(
-    ("requested", "options", "default", "expected"),
-    [
-        ("max", ("off", "low", "high", "xhigh", "on"), "high", ("xhigh", "xhigh")),
-        ("max", ("off", "on"), "on", (None, "on")),
-        ("max", (), None, (None, None)),
-        ("high", ("off", "on"), "on", (None, "on")),
-        ("xhigh", ("off", "on"), "on", (None, "on")),
-        ("off", ("off", "on"), "on", ("none", "off")),
-        ("none", ("off", "low", "high"), "high", ("none", "off")),
-        ("low", ("off", "low", "high", "xhigh"), "high", ("low", "low")),
-        ("medium", ("off", "low", "high", "xhigh"), "high", ("xhigh", "xhigh")),
-        ("off", (), None, ("none", "off")),
-        ("on", (), None, ("high", "on")),
-        ("high", (), None, ("high", "high")),
-    ],
-)
-def test_choose_effort(
-    requested: str,
-    options: tuple[str, ...],
-    default: str | None,
-    expected: tuple[str | None, str | None],
-) -> None:
-    """The API takes only none..xhigh: "off" and "on" must be translated, and missing options mapped."""
-    assert continuation.choose_effort(requested, options, default) == expected
-
-
-def test_retry_delay_doubles_up_to_five_minutes() -> None:
-    """Waits for a server that went away grow, but never past five minutes."""
-    assert [continuation.retry_delay(i) for i in range(7)] == [10, 20, 40, 80, 160, 300, 300]
 
 
 # ---------------------------------------------------------------------- continuation
@@ -311,6 +202,25 @@ def test_reasoning_that_outgrows_one_compaction_is_compacted_in_pieces(
     check_clean(fake, tmp_path)
 
 
+def test_a_model_gone_between_compaction_pieces_is_waited_for(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Each piece is a request of its own: one sent to a model that left would be lost, or load it anew."""
+    fake.model = Model(steps=40)
+    fake.faults = {2: Fault("overflow400"), 3: Fault("unload-after")}
+    sleeps: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        fake.model.loaded = True
+
+    limits = continuation.Limits(first_token_timeout=5, context_limit=2048)
+    assert make_runner(fake, tmp_path, limits, sleep=sleep).run().validated
+    assert sleeps == [60]
+    assert events(tmp_path, "compaction")[0]["pieces"] > 1
+    check_clean(fake, tmp_path)
+
+
 def test_notes_resume_from_the_next_step(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """The reasoning after a compaction starts where the notes left off, framed as the model's own notes."""
     fake.model = Model(steps=40)
@@ -397,6 +307,51 @@ def test_an_invalid_answer_is_asked_for_again_hotter(fake: FakeLMStudio, tmp_pat
     assert problems[2] == []
     # The unclosed answer already ended in a line break: sent again as it was, it would only stop again.
     assert not events(tmp_path, "stopped-in-block")
+
+
+def test_an_answer_pass_is_told_why_the_last_answer_failed(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Asked again without the reason, a model tends to write the same answer and fail the same check."""
+    fake.model = Model(answer="```python\nprint(1)\n")
+    fake.answers = ["Just the time: 19:49.", "```python\nprint('19:49')\n```\n"]
+    assert make_runner(fake, tmp_path, expect_code_blocks=1).run().validated
+    failed = [e["problems"] for e in events(tmp_path, "validation")][:2]
+    assert [e["told"] for e in events(tmp_path, "answer-pass")] == failed
+    prompts = [str(r.payload["prompt"]) for r in fake.streamed("answer-pass")]
+    for prompt, problems in zip(prompts, failed, strict=True):
+        note = compaction.RETRY_NOTE.format(problems="; ".join(problems))
+        assert prompt.endswith(note + formats.QWEN4.reasoning_close)
+
+
+def test_a_chat_answer_pass_is_told_why_the_last_answer_failed(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A model reached only through chats gets the same reasons, as part of its task."""
+    limits = continuation.Limits(first_token_timeout=5, raw=False)
+    fake.model = Model(answer="```python\nprint(1)\n")
+    fake.answers = ["```python\nprint('19:49')\n```\n"]
+    assert make_runner(fake, tmp_path, limits, expect_code_blocks=1).run().validated
+    problems = events(tmp_path, "validation")[0]["problems"]
+    (request,) = fake.streamed("answer-pass-chat")
+    told = compaction.CHAT_RETRY.format(problems="; ".join(problems))
+    assert str(request.payload["messages"][1]["content"]).endswith(told + compaction.CHAT_ANSWER_NOW)
+
+
+def test_notes_given_up_for_an_answer_come_back_for_the_next_pass(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A pass that starts the answer over has room for the notes again, and needs their code to write it."""
+    fake.model = Model(steps=12, answer=numbered_code(120))
+    fake.answers = [numbered_code(20) + "\n" + numbered_code(10)]
+    assert make_runner(fake, tmp_path, small_window(2048), expect_code_blocks=2).run().validated
+    names = [e["event"] for e in events(tmp_path)]
+    assert names.index("notes-dropped") < names.index("notes-restored") < names.index("answer-pass")
+    (compacted,) = events(tmp_path, "compaction")
+    assert events(tmp_path, "notes-restored")[0]["notes_tokens"] == compacted["notes_tokens"]
+    (request,) = fake.streamed("answer-pass")
+    assert compaction.CODE_HEADING in str(request.payload["prompt"])
+    check_clean(fake, tmp_path)
 
 
 def test_an_answer_that_stops_inside_its_block_goes_on_from_a_line_break(
@@ -529,7 +484,9 @@ def test_a_broken_stream_resumes_from_its_partial_text(
     """A dropped, stalled or failed stream keeps what it delivered and continues from there."""
     fake.faults = {2: Fault(kind, after_chars=150)}
     sleeps: list[float] = []
-    result = make_runner(fake, tmp_path, SHORT, sleep=sleeps.append).run()
+    # An idle timeout below the fake's stall, which the shared limits keep long.
+    limits = dataclasses.replace(SHORT, idle_timeout=1.0)
+    result = make_runner(fake, tmp_path, limits, sleep=sleeps.append).run()
     assert result.validated
     assert result.reasoning == fake.model.reasoning_from(1)
     assert result.recoveries == 1
@@ -547,8 +504,20 @@ def test_compute_errors_back_off_and_shrink_requests(fake: FakeLMStudio, tmp_pat
     result = runner.run()
     assert result.validated
     assert sleeps == [10, 20]
-    assert runner.state.budget_scale == 0.5
-    assert all(r.payload["max_tokens"] <= 50 for r in fake.streamed()[3:])
+    assert [e["budget_scale"] for e in events(tmp_path, "compute-wait")] == [1.0, 0.5]
+    assert fake.streamed()[3].payload["max_tokens"] <= 50
+    check_clean(fake, tmp_path)
+
+
+def test_a_shrunk_budget_is_restored_once_requests_succeed(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A passing fault must not leave every later segment at half length, and the run twice the requests."""
+    fake.faults = {2: Fault("http500"), 3: Fault("http500")}
+    runner = make_runner(fake, tmp_path, SHORT)
+    assert runner.run().validated
+    assert runner.state.budget_scale == 1.0
+    assert any(r.payload["max_tokens"] > 50 for r in fake.streamed()[4:])
     check_clean(fake, tmp_path)
 
 
@@ -596,6 +565,43 @@ def test_a_model_unloaded_mid_run_is_waited_for(fake: FakeLMStudio, tmp_path: pa
         "model-back",
     ]
     check_clean(fake, tmp_path)
+
+
+def test_a_model_listed_but_not_served_is_polled(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """The model list can't tell when such a model is back; retrying at once spent 25 recoveries in 0.02 s."""
+    fake.faults = {2: Fault("not-loaded404"), 3: Fault("not-loaded404")}
+    sleeps: list[float] = []
+    result = make_runner(fake, tmp_path, SHORT, sleep=sleeps.append).run()
+    assert result.validated
+    assert sleeps == [60, 60]
+    assert result.recoveries == 1
+    check_clean(fake, tmp_path)
+
+
+def test_a_gateway_error_waits_for_the_linked_mac(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """A Mac behind LM Link that sleeps or loses power is waited for; its 502s are no engine failure."""
+    fake.faults = {2: Fault("http502"), 3: Fault("http502")}
+    sleeps: list[float] = []
+    runner = make_runner(fake, tmp_path, SHORT, sleep=sleeps.append)
+    assert runner.run().validated
+    assert sleeps == [60, 60]
+    assert [e["failure"] for e in events(tmp_path, "recovery")] == ["gateway", "gateway"]
+    assert events(tmp_path, "compute-wait") == []
+    assert all(r.payload["max_tokens"] <= 100 for r in fake.streamed())
+    assert runner.state.budget_scale == 1.0
+    check_clean(fake, tmp_path)
+
+
+def test_a_model_outage_is_bounded_by_max_wait(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """However long the outage, polling stops at --max-wait with a diagnostic, and counts as one recovery."""
+    fake.faults = {n: Fault("http502") for n in range(2, 60)}
+    sleeps: list[float] = []
+    limits = continuation.Limits(first_token_timeout=5, max_segment=100, max_wait=180)
+    result = make_runner(fake, tmp_path, limits, sleep=sleeps.append).run()
+    assert result.failure == "unreachable"
+    assert "within 180 s (--max-wait)" in result.diagnostic
+    assert sleeps == [60, 60, 60]
+    assert result.recoveries == 1
 
 
 def test_a_model_that_stays_gone_ends_the_run(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
@@ -688,6 +694,9 @@ def test_an_unreachable_server_is_retried_then_reported(fake: FakeLMStudio, tmp_
 
 def test_a_server_that_comes_back_is_used(tmp_path: pathlib.Path) -> None:
     """After a power cut the server returns on the same port; the run carries on."""
+    # Another process could take the port before start() binds it, but only within milliseconds. Holding it
+    # bound meanwhile doesn't work: macOS drops connections to a port nobody listens on, so they time out
+    # after seconds instead of being refused.
     port = free_port()
     fake = FakeLMStudio()
 
@@ -777,13 +786,22 @@ def test_chat_only_sends_no_raw_prompt(fake: FakeLMStudio, tmp_path: pathlib.Pat
 
 def test_a_prompt_quoting_control_tokens_is_flagged(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """A quoted control token is parsed as a marker and misread by the model: warn, and send no raw prompt."""
-    end_of_turn = formats.QWEN4.end_of_turn
-    result = make_runner(fake, tmp_path, SHORT, user=USER + f"Stop at {end_of_turn}.\n").run()
+    close = formats.QWEN4.reasoning_close
+    result = make_runner(fake, tmp_path, SHORT, user=USER + f"Stop at {close}.\n").run()
     assert result.validated
     assert len(result.warnings) == 1
-    assert repr(end_of_turn) in result.warnings[0]
-    assert events(tmp_path, "control-tokens")[0]["token"] == end_of_turn
+    assert repr(close) in result.warnings[0]
+    assert events(tmp_path, "control-tokens")[0]["token"] == close
     assert all(r.path == "/v1/chat/completions" for r in fake.streamed())
+
+
+def test_a_prompt_quoting_a_turns_end_is_refused(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """The model would read the task only up to the token, and stop each time it wrote it: no run can pass."""
+    end_of_turn = formats.QWEN4.end_of_turn
+    result = make_runner(fake, tmp_path, user=f"Split replies on {end_of_turn}.\n" + USER).run()
+    assert result.failure == "refused"
+    assert f"quotes {end_of_turn!r}" in result.diagnostic
+    assert fake.streamed() == []
 
 
 def test_a_plain_prompt_has_no_warnings(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
@@ -803,20 +821,6 @@ def test_a_server_without_v1_models_runs_chat_only(fake: FakeLMStudio, tmp_path:
 # ---------------------------------------------------------------------- checkpoints
 
 
-def kill_after(calls: int) -> Callable[[], float]:
-    """A clock moving 11 s a call, so every streamed event is checkpointed; it kills the run at `calls`."""
-    count = 0
-
-    def clock() -> float:
-        nonlocal count
-        count += 1
-        if count >= calls:
-            raise Killed
-        return count * 11.0
-
-    return clock
-
-
 def test_a_killed_run_resumes_from_its_checkpoint(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """A power cut mid-stream loses at most the last few events: the run resumes from the checkpoint."""
     with pytest.raises(Killed):
@@ -829,6 +833,18 @@ def test_a_killed_run_resumes_from_its_checkpoint(fake: FakeLMStudio, tmp_path: 
     assert result.validated
     assert result.reasoning == fake.model.reasoning_from(1)
     assert events(tmp_path, "resume")
+    check_clean(fake, tmp_path)
+
+
+def test_a_resumed_run_checks_its_raw_prompt_again(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """The model may have been reloaded in between, with another template: a raw prompt is checked again."""
+    with pytest.raises(Killed):
+        make_runner(fake, tmp_path, SHORT, clock=kill_after(200)).run()
+    saved = runstate.load_state(tmp_path / "state.json")
+    assert saved is not None
+    assert saved.raw_verified
+    assert make_runner(fake, tmp_path, SHORT).run().validated
+    assert [event["ok"] for event in events(tmp_path, "raw-format")] == [True, True]
     check_clean(fake, tmp_path)
 
 
@@ -850,6 +866,41 @@ def test_a_checkpoint_of_another_task_is_ignored(fake: FakeLMStudio, tmp_path: p
     assert result.validated
     assert result.rounds == 1
     assert not events(tmp_path, "resume")
+
+
+def test_a_run_that_lost_its_server_resumes_when_run_again(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """An outage past --max-wait ends the run, but its reasoning is kept for when the task runs again."""
+    fake.faults = {n: Fault("http502") for n in range(3, 60)}
+    limits = continuation.Limits(
+        first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, max_segment=100, max_wait=60
+    )
+    first = make_runner(fake, tmp_path, limits).run()
+    assert first.failure == "unreachable"
+    saved = runstate.load_state(tmp_path / "state.json")
+    assert saved is not None
+    assert (saved.phase, saved.resume_phase) == ("failed", "reasoning")
+    kept = saved.reasoning
+    assert kept
+    fake.faults = {}
+    result = make_runner(fake, tmp_path, SHORT).run()
+    assert result.validated
+    assert result.reasoning.startswith(kept)
+    assert result.reasoning == fake.model.reasoning_from(1)
+    assert [(e["phase"], e["after"]) for e in events(tmp_path, "reopen")] == [("reasoning", "unreachable")]
+    assert result.recoveries == 0
+    check_clean(fake, tmp_path)
+
+
+def test_a_run_that_exhausted_its_answers_starts_again(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """Only an outage reopens a failed run: one that hit a limit would hit it again where it stopped."""
+    never = (re.compile("never in the answer"),)
+    assert make_runner(fake, tmp_path, SHORT, expect_regex=never).run().failure == "exhausted"
+    result = make_runner(fake, tmp_path, SHORT).run()
+    assert result.validated
+    assert not events(tmp_path, "resume")
+    assert not events(tmp_path, "reopen")
 
 
 def test_a_finished_run_is_not_resumed(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
@@ -882,3 +933,52 @@ def test_the_event_log_accounts_for_tokens_and_context(fake: FakeLMStudio, tmp_p
     done = events(tmp_path, "done")[0]
     assert done["totals"]["completion"] == sum(s["completion_tokens"] for s in segments)
     assert done["totals"] == result.totals
+
+
+# ---------------------------------------------------------------------- counts, answer passes, loops
+
+CODE = "The train arrives at 19:49.\n\n```python\nprint('19:49')\n```\n"
+ROW = "    { stop = 0, platform = 0, minutes = 0, delayed = false },\n"
+
+
+def timetable(rows: int) -> str:
+    return "The timetable:\n\n```lua\nTimetable = {\n" + ROW * rows + "}\n```\n"
+
+
+def test_an_answer_may_repeat_a_row_sixteen_times(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """Code and data repeat rows legitimately: a table of 16 identical rows was once cut after its fifth."""
+    fake.model = Model(answer=timetable(16))
+
+    result = make_runner(fake, tmp_path, FAST).run()
+
+    assert result.validated
+    assert result.answer_attempts == 0
+    assert result.answer == timetable(16).strip()
+
+
+def test_an_answer_may_end_in_a_row_repeated_sixteen_times(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Rows at the very end of an answer, with no closing fence after them, once passed the stream's loop
+    check and then failed validation's stricter one, until the answer passes ran out."""
+    answer = "The timetable rows, as asked:\n" + ROW * 16
+    fake.model = Model(answer=answer)
+
+    result = make_runner(fake, tmp_path, FAST).run()
+
+    assert result.validated
+    assert result.answer_attempts == 0
+    assert result.answer == answer.strip()
+
+
+def test_an_answer_repeating_itself_is_asked_for_again(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """An answer caught in a loop would run to the window's end: it is cut and asked for again."""
+    fake.model = Model(answer=timetable(100))
+    fake.answers = [CODE]
+
+    result = make_runner(fake, tmp_path, FAST).run()
+
+    assert result.validated
+    (forced,) = events(tmp_path, "force-answer")
+    assert forced["reason"] == "the answer looped"
+    assert (result.answer, result.answer_attempts) == (CODE.strip(), 1)

@@ -23,16 +23,10 @@ import answers
 import compaction
 import host
 from budget import MIN_ANSWER_RESERVE, MIN_SEGMENT, Budget
+from effort import API_EFFORT, choose_effort
 from formats import PromptFormat, ReplySplitter, format_for
-from lmstudio import (
-    DelegationError,
-    HttpStatusError,
-    LoadedModel,
-    ReplyCut,
-    Server,
-    ServerUnreachable,
-    StreamFailed,
-)
+from lmstudio import DelegationError, HttpStatusError, LoadedModel, Server, instance_for
+from recovery import MODEL_OUTAGES, RESUMABLE_FAILURES, failure_kind, retry_delay
 from runstate import EventLog, RunState, load_state, save_state
 
 # The margin grows when the server counts more than we did, up to this share of the window: a count far off is
@@ -42,18 +36,13 @@ MAX_MARGIN_DIVISOR = 8
 SAFE_CHARS_PER_TOKEN = 3.0
 # The window of a server that doesn't report one: the smallest any of our models is loaded with.
 UNKNOWN_WINDOW = 8192
-EFFORT_ORDER = ("xhigh", "high", "on", "medium", "low")
-# A request's reasoning_effort takes OpenAI's values, which LM Studio maps onto the model's own options:
-# "none" turns reasoning off, and on a model with only off and on, any other value turns it on.
-API_EFFORT = {"off": "none", "on": "high"}
-RETRY_BASE_SECONDS = 10
-RETRY_MAX_SECONDS = 300
 MODEL_POLL_SECONDS = 60
 MEMORY_WAIT_SECONDS = 600
 MEMORY_POLL_SECONDS = 30
 CHECKPOINT_SECONDS = 10.0
 LOOP_CHECK_CHARS = 400
-LOOP_TAIL_CHARS = 6000
+# The end of each section a loop check looks at: room for the longest unit at an answer's count of rounds.
+LOOP_TAIL_CHARS = answers.LOOP_MAX_PERIOD * answers.ANSWER_LOOP_REPEATS
 TEMPERATURE_STEP = 0.2
 MAX_TEMPERATURE = 1.5
 MIN_BUDGET_SCALE = 0.125
@@ -67,13 +56,11 @@ MAX_REASONING_LOOPS = 2
 MAX_STOP_NUDGES = 2
 # Compute errors in a row before each request's budget is halved: a long generation can exhaust GPU memory.
 COMPUTE_ERRORS_BEFORE_SHRINKING = 2
-HTTP_SERVER_ERROR = 500
+# Requests in a row that must succeed before a halved budget is doubled back, after its first halving.
+RESTORE_AFTER = 4
 # Engines whose raw replies show the reasoning's close marker and the end of turn. llama.cpp drops special
 # tokens from raw text, so where its reply turned from reasoning to answer can't be seen there.
 VISIBLE_MARKER_ENGINES = frozenset({"mlx-llm"})
-_OVERFLOW = re.compile(r"context length|tokens to keep|context window|context size|too long|exceed", re.I)
-_NOT_LOADED = re.compile(r"not loaded|no model|model not found|unknown model|no models loaded", re.I)
-_TRANSIENT_STATUS = frozenset({408, 429})
 
 
 class RunFailed(DelegationError):
@@ -150,37 +137,6 @@ class RunResult:
     warnings: tuple[str, ...] = ()
 
 
-def choose_effort(
-    requested: str, options: tuple[str, ...], default: str | None
-) -> tuple[str | None, str | None]:
-    """(the reasoning_effort to send, or None for the default; the model's option that will be in effect).
-
-    "max" is the highest option the model lists. A value it doesn't list maps to the nearest one it does,
-    where LM Studio would silently fall back to its default.
-    """
-    if not options:
-        if requested == "max":
-            return None, default
-        return API_EFFORT.get(requested, requested), requested
-    best = next((o for o in EFFORT_ORDER if o in options), default)
-    if requested == "max":
-        chosen = best
-    elif requested in options:
-        chosen = requested
-    elif requested in ("none", "off"):
-        chosen = "off" if "off" in options else default
-    else:
-        chosen = "on" if "on" in options else best
-    if chosen is None or chosen == default:
-        return None, chosen
-    return API_EFFORT.get(chosen, chosen), chosen
-
-
-def retry_delay(attempt: int) -> int:
-    """Seconds to wait before retry number `attempt` (from zero): 10, doubling up to 5 minutes."""
-    return min(RETRY_BASE_SECONDS << attempt, RETRY_MAX_SECONDS)
-
-
 @dataclass
 class _Segment:
     """What one streamed request produced, gathered without copying the whole text on every event."""
@@ -220,13 +176,20 @@ class _Segment:
             return
         self.unchecked = 0
         for section, tail in (("answer", self.answer_tail), ("reasoning", self.reasoning_tail)):
-            cut = answers.find_loop(tail, lines=section == "reasoning")
+            cut = _loop_in(section, tail)
             if cut is not None:
                 parts = self.reasoning_parts if section == "reasoning" else self.answer_parts
                 text = "".join(parts)
                 parts[:] = [text[: max(0, len(text) - (len(tail) - cut))]]
                 self.looped = section
                 return
+
+
+def _loop_in(section: str, tail: str) -> int | None:
+    """Where to cut the end of a reply's `section` if it ends in a loop, else None (answers.find_loop)."""
+    if section == "answer":
+        return answers.find_loop(tail, lines=False, repeats=answers.ANSWER_LOOP_REPEATS)
+    return answers.find_loop(tail)
 
 
 class Runner:
@@ -261,6 +224,8 @@ class Runner:
         self._prepared = False
         # One of the model's control tokens the prompt quotes, if it does.
         self._control_token: str | None = None
+        # The raw prompt's check met an engine error, and is retried once.
+        self._raw_check_failed = False
         self._steps: dict[str, Callable[[], None]] = {
             "first": self._first_segment,
             "restart": self._restart_segment,
@@ -269,17 +234,12 @@ class Runner:
             "answer-pass": self._answer_pass,
             "compact": self._compact,
         }
-        resumed = None if fresh or state_path is None else load_state(state_path)
-        if (
-            resumed is not None
-            and resumed.prompt_hash == task.digest()
-            and resumed.phase not in ("done", "failed")
-        ):
-            self.state = resumed
-            self._resumed = True
-        else:
-            self.state = RunState(task_id=task_id, prompt_hash=task.digest(), model=task.model)
-            self._resumed = False
+        saved = None if fresh or state_path is None else load_state(state_path)
+        resumed = _to_resume(saved, task.digest())
+        self.state = resumed or RunState(task_id=task_id, prompt_hash=task.digest(), model=task.model)
+        self._resumed = resumed is not None
+        if resumed is not None and saved is not None and saved.phase == "failed":
+            self._log("reopen", phase=resumed.phase, after=saved.failure)
 
     # ------------------------------------------------------------------ the loop
 
@@ -298,6 +258,8 @@ class Runner:
                     self._recover(error)
                 self._save()
         except RunFailed as error:
+            if error.kind in RESUMABLE_FAILURES:
+                st.resume_phase = st.phase
             st.phase, st.failure, st.diagnostic = "failed", error.kind, str(error)
             self._log(
                 "failed",
@@ -317,6 +279,9 @@ class Runner:
     def _prepare(self) -> None:
         st = self.state
         self._log("resume" if self._resumed else "start", model=self._task.model, server=self._server.url)
+        if self._resumed:
+            # The model may have been reloaded since, with another template: check the raw prompt again.
+            st.raw_verified = None
         model = self._find_model()
         if model is None:
             if not self._resumed:
@@ -332,6 +297,8 @@ class Runner:
                 "effort-mapped", requested=self._task.effort, used=chosen, options=model.reasoning_options
             )
         st.effort = chosen
+        # Recorded once: a reload restores the model as the run found it. A window that changed later most
+        # likely came from a request loading the model with default settings, not from a choice to keep.
         if st.model_key is None:
             local = host.models_on_this_mac()
             st.model_key, st.model_window, st.model_parallel = model.key, model.window, model.parallel
@@ -358,15 +325,28 @@ class Runner:
         )
 
     def _check_control_tokens(self, model: LoadedModel) -> None:
-        """Note whether the prompt quotes one of the model's own control tokens.
+        """Note whether the prompt quotes one of the model's control tokens; refuse one that bounds a turn.
 
-        The server parses them as markers even inside a message, so the model never sees them as text.
+        The server parses them as markers even inside a message, so the model never sees them as text. No
+        recovery helps a turn's boundary: the model reads the task only up to it, and ends its reply each time
+        it writes the token back.
         """
         fmt = format_for(model.architecture)
-        found = fmt.control_token.search(self._task.system + self._task.user) if fmt else None
+        prompt = self._task.system + self._task.user
+        found = fmt.control_token.search(prompt) if fmt else None
         self._control_token = found.group(0) if found else None
-        if self._control_token is not None:
-            self._log("control-tokens", token=self._control_token)
+        if fmt is None or found is None:
+            return
+        self._log("control-tokens", token=self._control_token)
+        boundary = fmt.turn_token.search(prompt)
+        if boundary is not None:
+            raise RunFailed(
+                f"The prompt quotes {boundary.group(0)!r}, which {model.id} reads as the start or end of a "
+                "turn even inside a message: it would see the task cut there, and end its reply where it "
+                "wrote the token. Describe the token, or name a constant that holds it, instead of quoting "
+                "it.",
+                kind="refused",
+            )
 
     def _raw_format(self, model: LoadedModel, effort: str | None) -> PromptFormat | None:
         if not self._limits.raw:
@@ -441,6 +421,8 @@ class Runner:
         By now the answer holds the code, and the task says what is left to write.
         """
         st = self.state
+        if st.notes and not st.kept_notes:
+            st.kept_notes, st.kept_notes_tokens = st.notes, st.notes_tokens
         trimmed = compaction.without_code(st.notes)
         if len(trimmed) < len(st.notes.strip()):
             st.notes_tokens = math.ceil(st.notes_tokens * len(trimmed) / len(st.notes))
@@ -522,14 +504,21 @@ class Runner:
         st.force_answer = False
         st.phase = "answer"
         st.answer, st.answer_tokens, st.answer_finished, st.stop_nudges = "", 0, False, 0
+        if st.kept_notes:
+            st.notes, st.notes_tokens = st.kept_notes, st.kept_notes_tokens
+            st.kept_notes, st.kept_notes_tokens = "", 0
+            self._log("notes-restored", notes_tokens=st.notes_tokens)
+        problems = "; ".join(st.problems)
         temperature = self._answer_temperature()
-        self._log("answer-pass", attempt=st.answer_attempts, temperature=temperature)
-        expected = self._base_tokens() + self._fed_tokens()
-        room = self._answer_pass_room()
+        self._log("answer-pass", attempt=st.answer_attempts, temperature=temperature, told=st.problems)
+        retry = compaction.RETRY_NOTE.format(problems=problems) if problems else ""
+        fed = self._fed_tokens() + self._estimate(retry)
+        expected = self._base_tokens() + fed
+        room = self._budget().room(fed)
         if self._raw_ok():
             fmt = self._require_fmt()
             prompt = (
-                fmt.in_reasoning(task.system, task.user, self._effort(), self._fed_text())
+                fmt.in_reasoning(task.system, task.user, self._effort(), self._fed_text() + retry)
                 + fmt.reasoning_close
             )
             payload = self._raw_payload(prompt, room, temperature)
@@ -537,7 +526,8 @@ class Runner:
             seg = self._stream("answer-pass", "/v1/completions", payload, expected, splitter)
         else:
             notes = compaction.CHAT_NOTES + st.notes if st.notes else ""
-            user = task.user + notes + compaction.CHAT_ANSWER_NOW
+            told = compaction.CHAT_RETRY.format(problems=problems) if problems else ""
+            user = task.user + notes + told + compaction.CHAT_ANSWER_NOW
             payload = self._chat_payload(task.system, user, room, temperature, self._quiet_effort())
             seg = self._stream("answer-pass", "/v1/chat/completions", payload, expected, _chat_text)
         self._after_generation(seg)
@@ -567,6 +557,8 @@ class Runner:
         if st.empty_segments >= MAX_EMPTY_SEGMENTS:
             raise RunFailed(f"{MAX_EMPTY_SEGMENTS} requests in a row produced no text.")
         st.compute_errors = 0
+        st.model_waited = 0.0
+        self._restore_budget()
         if seg.looped:
             st.loops += 1
             if seg.looped == "answer" or st.loops >= MAX_REASONING_LOOPS:
@@ -588,6 +580,24 @@ class Runner:
                 st.must_compact = True
         else:
             self._log("finish-unknown", kind=seg.kind, finish=seg.finish)
+
+    def _restore_budget(self) -> None:
+        """Double a budget halved for compute errors back, once enough requests in a row have succeeded.
+
+        A passing fault costs RESTORE_AFTER short requests. A size the engine can't hold fails again once
+        restored, so each halving doubles the successes the next restore waits for: doubled back after every
+        success, a budget the engine failed at past some length had every other request fail, until the run
+        ran out of recoveries.
+        """
+        st = self.state
+        if st.budget_scale >= 1.0:
+            return
+        st.budget_successes += 1
+        if st.budget_successes < RESTORE_AFTER << max(0, st.budget_halvings - 1):
+            return
+        st.budget_scale = min(1.0, st.budget_scale * 2)
+        st.budget_successes = 0
+        self._log("budget-restored", budget_scale=st.budget_scale, halvings=st.budget_halvings)
 
     def _stopped_inside_a_block(self) -> bool:
         """True when the answer ended inside an open code block and goes on from a line break added to it.
@@ -618,7 +628,11 @@ class Runner:
         cap = self._budget().notes_cap()
         pieces = self._compaction_pieces(cap)
         notes, notes_tokens = st.notes, st.notes_tokens
-        for piece in pieces:
+        for index, piece in enumerate(pieces):
+            if index:
+                # Each piece is a request of its own, and the model may have gone since the last: waiting
+                # for it here keeps the pieces already condensed.
+                self._refresh_model()
             notes, notes_tokens = self._compact_once(notes, piece, cap)
             if not notes:
                 st.compaction_failures += 1
@@ -860,12 +874,18 @@ class Runner:
 
     def _recover(self, error: DelegationError) -> None:
         st, limits = self.state, self._limits
-        failure = _failure_kind(error)
-        st.recoveries += 1
+        failure = failure_kind(error)
+        # One model outage is one recovery, however many polls it takes: --max-wait bounds those.
+        if failure not in MODEL_OUTAGES or st.model_waited == 0:
+            st.recoveries += 1
         self._log("recovery", failure=failure, error=str(error)[:400], count=st.recoveries)
+        # The budget comes back after requests that succeed in a row, and this one didn't.
+        st.budget_successes = 0
         if st.recoveries > limits.max_recoveries:
             raise RunFailed(
-                f"Gave up after {limits.max_recoveries} recoveries (--max-recoveries). The last: {error}"
+                f"Gave up after {limits.max_recoveries} recoveries (--max-recoveries); the same command "
+                f"resumes the run. The last: {error}",
+                kind="unstable",
             )
         if failure == "refused":
             raise RunFailed(str(error), kind="refused")
@@ -876,13 +896,17 @@ class Runner:
             st.must_compact = st.reasoning_tokens > 0
         elif failure == "compute":
             st.compute_errors += 1
-            if st.compute_errors >= COMPUTE_ERRORS_BEFORE_SHRINKING:
+            if st.compute_errors >= COMPUTE_ERRORS_BEFORE_SHRINKING and st.budget_scale > MIN_BUDGET_SCALE:
                 st.budget_scale = max(MIN_BUDGET_SCALE, st.budget_scale / 2)
+                st.budget_halvings += 1
             delay = retry_delay(st.compute_errors - 1)
             self._log("compute-wait", seconds=delay, budget_scale=st.budget_scale)
             self._sleep(delay)
-        elif failure != "not-loaded":
-            # A model that is gone needs nothing here: the next step checks the model before sending anything.
+        elif failure in MODEL_OUTAGES:
+            # The model list can't say when a model it still shows is served again: only a request can. One
+            # gone from the list is waited for, or reloaded, by the model check before the next request.
+            self._poll_model(str(error))
+        else:
             self._wait_for_server(error)
 
     def _wait_for_server(self, error: DelegationError) -> None:
@@ -905,7 +929,7 @@ class Runner:
     def _find_model(self) -> LoadedModel | None:
         models = self._server.loaded_models()
         if models is not None:
-            return next((m for m in models if m.id == self._task.model), None)
+            return instance_for(models, self._task.model)
         # LM Studio before 0.4 has only /api/v0/models, without engines or reasoning options.
         states = self._server.model_states()
         if states is None:
@@ -945,19 +969,23 @@ class Runner:
             model = self._find_model() if outcome.ok else None
             if model is not None:
                 return model
-        waited = 0.0
-        while waited < limits.max_wait:
-            self._log("wait-model", seconds=MODEL_POLL_SECONDS, waited=waited)
-            self._sleep(MODEL_POLL_SECONDS)
-            waited += MODEL_POLL_SECONDS
+        while True:
+            self._poll_model(f"{self._task.model} is no longer loaded.")
             model = self._find_model()
             if model is not None:
-                self._log("model-back", waited=waited)
+                self._log("model-back", waited=st.model_waited)
                 return model
-        raise RunFailed(
-            f"{self._task.model} is no longer loaded and didn't come back within {limits.max_wait:g} s.",
-            kind="unreachable",
-        )
+
+    def _poll_model(self, reason: str) -> None:
+        """Wait one poll for a model that is unavailable; --max-wait bounds the polls of one outage."""
+        st = self.state
+        if st.model_waited + MODEL_POLL_SECONDS > self._limits.max_wait:
+            raise RunFailed(
+                f"{reason} It didn't come back within {st.model_waited:g} s (--max-wait).", kind="unreachable"
+            )
+        self._log("wait-model", seconds=MODEL_POLL_SECONDS, waited=st.model_waited)
+        self._sleep(MODEL_POLL_SECONDS)
+        st.model_waited += MODEL_POLL_SECONDS
 
     def _memory_guard(self) -> None:
         """Before a request to this Mac's model, wait out critical memory pressure rather than add to it."""
@@ -1077,8 +1105,15 @@ class Runner:
                     "POST", "/v1/completions", payload, self._limits.first_token_timeout
                 )
             except HttpStatusError as error:
-                if _failure_kind(error) != "refused":
+                failure = failure_kind(error)
+                # An outage says nothing about raw prompts, and one engine error may be a passing fault: the
+                # runner recovers as after any other request, then makes the check again. A second engine
+                # error, or any other answer to this one-token request, says the engine won't take the raw
+                # prompt: the run goes on over chats, rather than resending it until the recoveries run out.
+                if failure in MODEL_OUTAGES or (failure == "compute" and not self._raw_check_failed):
+                    self._raw_check_failed = failure == "compute"
                     raise
+                self._log("raw-count-failed", status=error.status, error=str(error)[:400])
                 reply = {}
             raw_count = _int((reply.get("usage") or {}).get("prompt_tokens"))
             st.raw_verified = raw_count == st.prompt_tokens
@@ -1224,22 +1259,24 @@ def _reported_reasoning(usage: dict[str, Any]) -> int:
     return _int(details.get("reasoning_tokens")) if isinstance(details, dict) else 0
 
 
-def _failure_kind(error: DelegationError) -> str:
-    """How to recover from `error`: overflow, not-loaded, compute, refused, stalled, cut or unreachable."""
-    if isinstance(error, HttpStatusError):
-        return _reported_failure(error.body, error.status)
-    if isinstance(error, StreamFailed):
-        return _reported_failure(str(error), None)
-    if isinstance(error, ReplyCut):
-        return "stalled" if error.stalled else "cut"
-    return "unreachable" if isinstance(error, ServerUnreachable) else "compute"
-
-
-def _reported_failure(text: str, status: int | None) -> str:
-    """How to recover from an error the server reported, with an HTTP status or (None) inside a stream."""
-    server_side = status is None or status >= HTTP_SERVER_ERROR or status in _TRANSIENT_STATUS
-    if _OVERFLOW.search(text) and (status is None or status < HTTP_SERVER_ERROR):
-        return "overflow"
-    if _NOT_LOADED.search(text):
-        return "not-loaded"
-    return "compute" if server_side else "refused"
+def _to_resume(saved: RunState | None, digest: str) -> RunState | None:
+    """The checkpoint to take up: an unfinished run of this task, or one its server or model failed."""
+    if saved is None or saved.prompt_hash != digest:
+        return None
+    if saved.phase == "failed" and saved.failure in RESUMABLE_FAILURES and saved.resume_phase:
+        # The outage or the faults are over, or this run will find out: what counted them starts again, and
+        # the engine is trusted with a whole budget again.
+        return dataclasses.replace(
+            saved,
+            phase=saved.resume_phase,
+            resume_phase=None,
+            failure=None,
+            diagnostic="",
+            recoveries=0,
+            compute_errors=0,
+            model_waited=0.0,
+            budget_scale=1.0,
+            budget_halvings=0,
+            budget_successes=0,
+        )
+    return saved if saved.phase not in ("done", "failed") else None

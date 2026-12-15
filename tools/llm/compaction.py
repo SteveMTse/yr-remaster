@@ -59,6 +59,12 @@ CHAT_NOTES = (
     "open problems and the next step; don't redo the finished steps.\n\n"
 )
 CHAT_ANSWER_NOW = "\n\n# NOW\nWrite your final answer to the task, from the notes above."
+# What failed in the last answer, for the answer pass that writes it again: at the end of the model's own
+# reasoning in a raw prompt, or before CHAT_ANSWER_NOW in a chat.
+RETRY_NOTE = "\n[My last answer failed these checks: {problems}. I write it again, whole, and pass them.]\n"
+CHAT_RETRY = (
+    "\n\n# YOUR LAST ANSWER\nIt failed these checks: {problems}. Write it again, whole, so that it passes."
+)
 
 CODE_HEADING = "## Code"
 # Ends notes that reached their cap before the model finished them.
@@ -68,11 +74,14 @@ CUT_NOTE = "\n[These notes were cut here, at their length limit.]\n"
 NO_PROGRESS_CHARS = 200
 # Words per token, to turn the notes' token cap into a length the model can aim for.
 WORDS_PER_TOKEN = 0.6
+# The share of the cap the notes aim for. Aimed at the whole cap, live notes reached it every time and were
+# cut, losing the end of their code: models overshoot a word count.
+NOTES_AIM = 0.75
 
 
 def user_message(task: str, notes: str, reasoning: str, notes_cap: int, *, looped: bool) -> str:
     """The compaction request for `reasoning`, given the task and the earlier notes."""
-    words = max(100, int(notes_cap * WORDS_PER_TOKEN))
+    words = max(100, int(notes_cap * WORDS_PER_TOKEN * NOTES_AIM))
     loop = f"\n\n{LOOP_NOTE}" if looped else ""
     return (
         f"# TASK (for reference only: don't solve it)\n{task.strip()}\n\n"

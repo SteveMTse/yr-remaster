@@ -33,7 +33,18 @@ import formats
 CHARS_PER_TOKEN = 4
 # Odd, so that the markers arrive split across events.
 CHUNK_CHARS = 7
+# Longer than any control token of the formats, to find one that a cut would fall inside.
+LONGEST_TOKEN_CHARS = 32
 OVERFLOW_MESSAGE = "The number of tokens to keep from the initial prompt is greater than the context length."
+# The errors a request can be answered with instead of a reply: (status, message). A model still listed but
+# not served (not-loaded404), and LM Link's answer for a linked Mac that is asleep or off (http502).
+HTTP_FAULTS = {
+    "http500": (500, "fake engine failure"),
+    "overflow400": (400, OVERFLOW_MESSAGE),
+    "not-loaded404": (404, "No models loaded. Please load a model in the developer page."),
+    "http502": (502, "Bad Gateway"),
+    "bad400": (400, "Invalid request: 'max_tokens' must be a positive integer"),
+}
 # How LM Studio maps a request's reasoning_effort onto a model's options.
 API_TO_OPTION = {
     "none": "off",
@@ -86,9 +97,11 @@ class Fault:
     """Something that goes wrong with one streamed request.
 
     kind: "drop" (the connection closes after `after_chars`), "stall" (no token for `stall_seconds` after
-    `after_chars`), "error-event" (the engine reports an error after `after_chars`), "http500",
-    "overflow400", "unload-after" (the model is unloaded once the reply is sent), "overcount" (usage claims a
-    full window, as from an engine that generated past it).
+    `after_chars`), "error-event" (the engine reports an error after `after_chars`), one of HTTP_FAULTS (the
+    request is answered with that error), "unload-after" (the model is unloaded once the reply is sent),
+    "overcount" (usage claims a full window, as from an engine that generated past it), "odd-finish" (the
+    reply ends with a finish reason other than stop or length), "odd-delta" (a chat reply's first event
+    carries a delta that isn't an object, before the reply as usual).
     """
 
     kind: str
@@ -101,6 +114,8 @@ class Model:
     """The scripted model and how LM Studio has it loaded."""
 
     id: str = "coder"
+    # The loaded instance's id when LM Studio names it apart from the model, as `coder:2` for a second load.
+    instance: str | None = None
     engine: str = "mlx-llm"
     architecture: str = "qwen4_moe"
     window: int = 8192
@@ -121,6 +136,8 @@ class Model:
     notes_code_chars: int = 0
     # The answer ends its turn on the line break before its next closing fence this many times (once a reply).
     block_stops: int = 0
+    # Text the second step of the reasoning quotes, such as one of the template's control tokens.
+    quoted: str = ""
 
     def step(self, number: int) -> str:
         head = f"Step {number}: "
@@ -129,7 +146,10 @@ class Model:
         while len(head) + len(" ".join(words)) < self.step_chars - 2:
             seed = (seed * 1103515245 + 12345) % 2**31
             words.append(_WORDS[seed % len(_WORDS)])
-        return (head + " ".join(words))[: self.step_chars - 2] + "\n\n"
+        text = (head + " ".join(words))[: self.step_chars - 2]
+        if number == 2 and self.quoted:
+            text = text[: self.step_chars - 3 - len(self.quoted)] + " " + self.quoted
+        return text + "\n\n"
 
     def reasoning_from(self, first: int) -> str:
         steps = "".join(self.step(n) for n in range(first, self.steps + 1))
@@ -165,6 +185,14 @@ class FakeLMStudio:
     answers: list[str] = field(default_factory=list)
     # Added to the chat prompt count, to break the raw rendering's parity check.
     chat_count_offset: int = 0
+    # False: the chat prompt count's reply has no usage, as from a server that doesn't count.
+    count_usage: bool = True
+    # Not 200: the raw prompt's count (the parity check) is answered with this error status.
+    parity_status: int = 200
+    # Error statuses the next parity checks are answered with, one each, before they are answered as usual.
+    parity_errors: list[int] = field(default_factory=list)
+    # How many compaction replies, from the next one, come back empty.
+    empty_notes: int = 0
     has_v1: bool = True
     has_v0: bool = True
     requests: list[Request] = field(default_factory=list)
@@ -227,9 +255,14 @@ class FakeLMStudio:
         return self.fmt.chat(system, user, option)
 
     def generation_start(self) -> str:
-        if self.fmt is formats.GEMMA4:
-            return "<|turn>model\n" + formats.GEMMA4.reasoning_open
-        return "<|im_start|>assistant\n<think>"
+        """Where a raw prompt's reply begins: the template's opening of the model's turn and of its reasoning.
+
+        Built from the format, so this file never quotes a turn token: sent to a model as context, one would
+        cut its prompt there.
+        """
+        chat = self.fmt.chat("", "", next(iter(self.fmt.effort_words)))
+        turn_end = self.fmt.end_of_turn + "\n"
+        return chat[chat.rindex(turn_end) + len(turn_end) :] + self.fmt.reasoning_open
 
     @property
     def current_answer(self) -> str:
@@ -276,6 +309,9 @@ class FakeLMStudio:
         prompt_tokens = tokens(self.render(system, user, option))
         thinking = option != "off"
         if system == compaction.SYSTEM:
+            if self.empty_notes > 0:
+                self.empty_notes -= 1
+                return "compaction", "", "", prompt_tokens
             return "compaction", "", self.notes(user), prompt_tokens
         if compaction.CHAT_ANSWER_NOW in user:
             return "answer-pass-chat", "", self.answer_from(self.next_answer(), 0), prompt_tokens
@@ -345,7 +381,7 @@ class FakeLMStudio:
             self.send_json(h, {"data": [entry]})
         elif h.path == "/api/v1/models" and self.has_v1:
             instance = {
-                "id": m.id,
+                "id": m.instance or m.id,
                 "engine": m.engine,
                 "config": {"context_length": m.window, "parallel": m.parallel},
             }
@@ -402,9 +438,9 @@ class FakeLMStudio:
             self.violations.append(f"{kind}: {prompt_tokens} + {payload['max_tokens']} is past the window")
         self.streams += 1
         fault = self.faults.get(self.streams)
-        if fault is not None and fault.kind in ("http500", "overflow400"):
-            message = OVERFLOW_MESSAGE if fault.kind == "overflow400" else "fake engine failure"
-            self.send_json(h, {"error": message}, 400 if fault.kind == "overflow400" else 500)
+        if fault is not None and fault.kind in HTTP_FAULTS:
+            status, message = HTTP_FAULTS[fault.kind]
+            self.send_json(h, {"error": message}, status)
             return
         self.send_stream(
             h,
@@ -427,9 +463,16 @@ class FakeLMStudio:
             if count > self.model.window:
                 self.send_json(h, {"error": OVERFLOW_MESSAGE}, 400)
                 return
+            if not self.count_usage:
+                self.send_json(h, {"choices": [{"text": "", "finish_reason": "length"}]})
+                return
         else:
             count = tokens(str(payload["prompt"]))
             self.requests.append(Request(h.path, "parity", payload, count))
+            status = self.parity_errors.pop(0) if self.parity_errors else self.parity_status
+            if status != 200:
+                self.send_json(h, {"error": "Invalid request"}, status)
+                return
         self.send_json(
             h, {"choices": [{"text": "", "finish_reason": "length"}], "usage": {"prompt_tokens": count}}
         )
@@ -454,8 +497,10 @@ class FakeLMStudio:
         fault: Fault | None,
     ) -> None:
         budget = max_tokens * CHARS_PER_TOKEN
-        shown_reasoning = reasoning[:budget]
-        shown_answer = answer[: max(0, budget - len(shown_reasoning))]
+        shown_reasoning = cut_between_tokens(reasoning, budget, self.fmt.control_token)
+        shown_answer = cut_between_tokens(
+            answer, max(0, budget - len(shown_reasoning)), self.fmt.control_token
+        )
         finish = (
             "stop" if len(shown_reasoning) + len(shown_answer) == len(reasoning) + len(answer) else "length"
         )
@@ -464,6 +509,8 @@ class FakeLMStudio:
         h.end_headers()
         sent = 0
         try:
+            if chat and fault is not None and fault.kind == "odd-delta":
+                _write(h, {"choices": [{"index": 0, "delta": "noise"}]})
             for section, piece in _pieces(shown_reasoning, shown_answer):
                 if (
                     fault is not None
@@ -478,6 +525,8 @@ class FakeLMStudio:
                 )
                 _write(h, event)
                 sent += len(piece)
+            if fault is not None and fault.kind == "odd-finish":
+                finish = "content_filter"
             last = (
                 {"index": 0, "delta": {}, "finish_reason": finish}
                 if chat
@@ -503,6 +552,16 @@ class FakeLMStudio:
             time.sleep(fault.stall_seconds)
             _write(h, {"choices": [{"text": "late"}]})
         # A drop: return without the last event; the connection closes.
+
+
+def cut_between_tokens(text: str, budget: int, control_token: re.Pattern[str]) -> str:
+    """`text` cut to `budget` characters, but not inside a control token: a server cuts between tokens."""
+    for match in control_token.finditer(text, max(0, budget - LONGEST_TOKEN_CHARS)):
+        if match.start() >= budget:
+            break
+        if match.end() > budget:
+            return text[: match.start()]
+    return text[:budget]
 
 
 def _closing_fence_lines(text: str) -> Iterator[int]:

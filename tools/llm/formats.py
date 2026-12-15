@@ -27,6 +27,9 @@ class PromptFormat:
     end_of_turn: str
     # Text that would read as a control token: a prompt holding it can't be rendered by hand safely.
     control_token: re.Pattern[str]
+    # The control tokens that start or end a turn. The server parses them even inside a message, so a task
+    # quoting one reaches the model cut there, and a model writing one back ends its reply on it.
+    turn_token: re.Pattern[str]
     # How each reasoning option LM Studio offers renders into the template.
     effort_words: Mapping[str, str]
     render_chat: Callable[[str, str, str], str]
@@ -76,6 +79,7 @@ QWEN4 = PromptFormat(
     reasoning_close="</think>",
     end_of_turn="<|im_end|>",
     control_token=re.compile(r"<\|[a-z_]+\|>|</?think>|</?tool_call>|</?function[=>]|</?parameter[=>]"),
+    turn_token=re.compile(r"<\|(?:im_start|im_end|endoftext)\|>"),
     effort_words={"xhigh": "xhigh", "high": "high", "low": "low", "on": "high"},
     render_chat=_qwen4_chat,
 )
@@ -88,6 +92,7 @@ GEMMA4 = PromptFormat(
     reasoning_close="<channel|>",
     end_of_turn="<turn|>",
     control_token=re.compile(r"<\|[a-z_]+\|?>|<[a-z_]+\|>|<(?:bos|eos|pad)>|<(?:start|end)_of_turn>"),
+    turn_token=re.compile(r"<\|turn>|<turn\|>|<(?:bos|eos)>|<(?:start|end)_of_turn>"),
     effort_words={"on": "<|think|>\n"},
     render_chat=_gemma4_chat,
 )
@@ -113,7 +118,6 @@ class ReplySplitter:
         self._held = ""
         self._ended = False
         self.in_answer = in_answer
-        self.closed_here = False
 
     def feed(self, text: str) -> tuple[str, str]:
         """(reasoning, answer) that `text` adds, as far as can be told yet."""
@@ -131,7 +135,6 @@ class ReplySplitter:
             return text[:stop], ""
         if index >= 0:
             self.in_answer = True
-            self.closed_here = True
             return text[:index], self._answer_part(text[index + len(close) :], final=False)
         keep = max(_partial_suffix(text, close), _partial_suffix(text, end))
         self._held = text[len(text) - keep :] if keep else ""

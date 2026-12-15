@@ -13,7 +13,7 @@ import os
 import socket
 import urllib.parse
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 DEFAULT_BASE_URL = "http://localhost:1234"
@@ -85,7 +85,6 @@ class LoadedModel:
     architecture: str
     reasoning_options: tuple[str, ...]
     reasoning_default: str | None
-    config: dict[str, Any] = field(default_factory=dict)
 
 
 def _optional_int(value: Any) -> int | None:
@@ -125,10 +124,21 @@ def parse_loaded_models(data: dict[str, Any]) -> list[LoadedModel]:
                     architecture=str(model.get("architecture") or ""),
                     reasoning_options=options,
                     reasoning_default=str(default) if isinstance(default, str) else None,
-                    config=dict(config),
                 )
             )
     return loaded
+
+
+def instance_for(models: list[LoadedModel], name: str) -> LoadedModel | None:
+    """The instance a request naming `name` reaches: the one of that id, else one of the model of that key.
+
+    LM Studio names a model loaded again beside an instance it hasn't freed `<key>:2`. Which of several
+    instances a request naming the key reaches is the server's choice, so a prompt must fit the smallest.
+    """
+    named = next((m for m in models if m.id == name), None)
+    if named is not None:
+        return named
+    return min((m for m in models if m.key == name), key=lambda m: m.window, default=None)
 
 
 class Server:
@@ -198,7 +208,7 @@ class Server:
         except TimeoutError as e:
             raise ReplyCut(f"LM Studio at {self.url} stopped answering {path}.", stalled=True) from e
         except (OSError, http.client.HTTPException) as e:
-            raise self._unreachable(path, e) from e
+            raise ReplyCut(f"The reply from {self.url} broke on {path} ({e}).", stalled=False) from e
         finally:
             response.close()
             conn.close()

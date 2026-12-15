@@ -237,6 +237,20 @@ def test_check_answer_reports_only_empty_for_blank_answers(answer: str) -> None:
     assert [problem.code for problem in problems] == ["empty"]
 
 
+def test_check_answer_accepts_an_answer_that_repeats_a_unit_nineteen_times() -> None:
+    """Validation allows what the stream allowed: code and data repeat rows legitimately, so an answer
+    may repeat a unit 19 times."""
+    answer = PREFIX + UNIT * (answers.ANSWER_LOOP_REPEATS - 1)
+    assert answers.check_answer(answer, finished=True) == []
+
+
+def test_check_answer_reports_a_loop_of_twenty_repeats() -> None:
+    """Twenty copies of a unit at an answer's end are a loop, as they are while the answer streams."""
+    answer = PREFIX + UNIT * answers.ANSWER_LOOP_REPEATS
+    problems = answers.check_answer(answer, finished=True)
+    assert [problem.code for problem in problems] == ["loop"]
+
+
 def test_check_answer_reports_unfinished_when_the_reply_was_cut_off() -> None:
     """A reply that ends without the end of sequence is reported as unfinished."""
     answer = "Here you go:\n\n```python\nx = 1\n```\n"
@@ -244,17 +258,10 @@ def test_check_answer_reports_unfinished_when_the_reply_was_cut_off() -> None:
     assert [problem.code for problem in problems] == ["unfinished"]
 
 
-@pytest.mark.parametrize(
-    ("answer", "code"),
-    [
-        ("```python\nx = 1", "fences"),
-        (PREFIX + UNIT * answers.LOOP_REPEATS, "loop"),
-    ],
-)
-def test_check_answer_reports_fences_and_loop(answer: str, code: str) -> None:
-    """An unclosed fence and a repetition loop are each their own problem."""
-    problems = answers.check_answer(answer, finished=True)
-    assert [problem.code for problem in problems] == [code]
+def test_check_answer_reports_an_unclosed_fence() -> None:
+    """An answer that ends inside a code block is reported for its fences, and for nothing else."""
+    problems = answers.check_answer("```python\nx = 1", finished=True)
+    assert [problem.code for problem in problems] == ["fences"]
 
 
 def test_check_answer_reports_code_blocks_and_missing_regex() -> None:

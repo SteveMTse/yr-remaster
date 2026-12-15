@@ -180,8 +180,30 @@ def test_parse_loaded_models_maps_every_instance() -> None:
     assert first.reasoning_default == "low"
     assert second.reasoning_options == ("off", "high")
     assert second.reasoning_default == "low"
-    assert first.config["context_length"] == 8192
-    assert second.config == {"context_length": 4096}
+
+
+def _instance(instance_id: str, key: str, window: int) -> lm.LoadedModel:
+    return lm.LoadedModel(instance_id, key, "mlx", window, 1, "", (), None)
+
+
+def test_instance_for_prefers_the_instance_named() -> None:
+    """A name that is an instance's id finds that instance, though it is also another instance's key."""
+    named = _instance("m", "other", 8192)
+    models = [_instance("m:2", "m", 4096), named]
+    assert lm.instance_for(models, "m") is named
+
+
+def test_instance_for_finds_a_model_by_its_key() -> None:
+    """With no instance of that id, an instance of the model it names; of several, the smallest window."""
+    small = _instance("m:3", "m", 4096)
+    models = [_instance("m:2", "m", 8192), small, _instance("n", "n", 2048)]
+    assert lm.instance_for(models, "m") is small
+
+
+def test_instance_for_is_none_for_a_model_not_loaded() -> None:
+    """Neither an instance nor a model of that name: not loaded."""
+    assert lm.instance_for([_instance("m:2", "m", 8192)], "n") is None
+    assert lm.instance_for([], "m") is None
 
 
 def test_parse_loaded_models_skips_incomplete_entries() -> None:

@@ -91,12 +91,16 @@ Mac mini restarts without its model, and the network drops for a few minutes.
 - **Commit after every finished piece**, so a cut costs at most the piece in hand.
   Delegation drafts and specs live in git-ignored `.delegation/`, which survives
   a cut on disk but not a lost disk.
-- `delegate.py` waits for a server or a model that went away (10 s, doubling to 5
-  minutes, up to `--max-wait`, two hours by default) and then continues the reply from
-  the text it had, refuses a model that isn't loaded at the start instead of letting LM
-  Studio load it with default settings, and writes its answers whole or not at all.
-  Every step is checkpointed in `.delegation/state/`: a job killed by a cut resumes
-  where it stopped when the same command runs again (`--fresh` starts over).
+- `delegate.py` waits for a server that went away (10 s, doubling to 5 minutes) or a
+  model that did (a poll a minute, which covers a linked Mac that is asleep or off), up
+  to `--max-wait`, two hours by default, and then continues the reply from the text it
+  had. It refuses a model that isn't loaded at the start instead of letting LM Studio
+  load it with default settings, and writes its answers whole or not at all. Every step
+  is checkpointed in `.delegation/state/`: a job killed by a cut, or one that gave up
+  on an outage longer than `--max-wait`, resumes where it stopped when the same command
+  runs again (`--fresh` starts over). The checkpoint is found by the task's id, so give
+  every job one that stays the same: `--task-file` uses the file's name, or pass
+  `--task-id`. An inline `--task` without an id gets a new one each run, and starts over.
 - **After a cut**, check in this order: `pmset -g log | grep -E "Using (AC|Batt)"`
   (when it happened), `git status` and `git fsck` (the repo), `engine/PATCHES`
   against `engine-patches/` (the engine), `python3 tools/llm/delegate.py
@@ -252,9 +256,14 @@ from a local model than whole directories.
   a chat message, so the model reads a marker where the spec meant text, and writing
   one may end its turn: Gemma looped on newlines at the first Gemma marker its tests
   needed, three answer passes in a row, and the 131K Qwen misread
-  `feed("ans<|im_end|>junk")` as `feed("ans<junk")`. `delegate.py` now warns about such
-  a prompt. **Spec rule:** describe the tokens ("the module's `end_of_turn` constant")
-  instead of quoting them, or write that code yourself.
+  `feed("ans<|im_end|>junk")` as `feed("ans<junk")`. Task 0506 quoted the end-of-turn token
+  in one case of its spec: the server cut the task there, and the 131K Qwen stopped at the
+  quote where it meant to write the token, in its reasoning and in all three answer passes.
+  Context files count too: the fake server's source quoted the turn's opening, and every task
+  that sent it (0504 among them) had its prompt cut at that line. `delegate.py` now refuses a
+  prompt that quotes a turn's start or end, and warns about other control tokens. **Spec
+  rule:** describe the tokens ("the format's `end_of_turn`") instead of quoting them, keep
+  them out of the code you send as context, or write that code yourself.
 - **Over-long answers on the 8K slots** (13 December, tasks 0494, 0496 and 0498, test files
   for the delegation tools on MacBook Pro 2): specs of 10 to 26 cases came back with 44 to 73
   tests, the last of them repeating whole tests written earlier, until the answers alone
@@ -274,6 +283,12 @@ from a local model than whole directories.
   collects it. **Spec rule:** give every exact string a test compares, or ask for checks of
   its parts (`startswith`, `in`). **Review rule:** count the collected tests against the
   spec's bullets.
+- **My own spec errors** (13 December, tasks 0504, 0506 and 0507): of four drafts that
+  failed a test or a run, three failed on the spec, not the model, which copied each mistake
+  faithfully: a call I wrote without one of its arguments, the quoted token above, and an
+  expected value I had probed with a shorter prompt than the test's helpers use (19 tokens
+  for 53). **Spec rule:** probe every expected value through the very helpers and fixtures
+  the test will use, and copy each call from code that runs.
 - Record new patterns here when you see them, so future specs get better.
 
 ## Reporting
