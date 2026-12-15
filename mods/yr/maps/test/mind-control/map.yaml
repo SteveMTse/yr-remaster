@@ -1,0 +1,95 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Mind control
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Enemies: Enemy, Rival, Doomed, Friend
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: russia
+		Color: FE1100
+		Allies: Friend
+		Enemies: Tester, Rival
+	PlayerReference@Rival:
+		Name: Rival
+		Faction: russia
+		Color: 2BD94C
+		Enemies: Tester, Enemy
+	PlayerReference@Doomed:
+		Name: Doomed
+		Faction: russia
+		Color: 9A9A9A
+		Enemies: Tester
+	PlayerReference@Friend:
+		Name: Friend
+		Faction: russia
+		Color: E0C030
+		Allies: Enemy
+		Enemies: Tester
+
+Actors:
+	TesterPlant: gapowr
+		Owner: Tester
+		Location: 6,2
+	TowerSold: yapsyt
+		Owner: Tester
+		Location: 36,22
+	TowerUnpowered: yapsyt
+		Owner: Tester
+		Location: 56,22
+	PrimePlant: napowr
+		Owner: Enemy
+		Location: 88,30
+	FreedPlant: napowr
+		Owner: Enemy
+		Location: 108,30
+	RivalPlant: gapowr
+		Owner: Rival
+		Location: 120,-46
+	RetakeTower: yapsyt
+		Owner: Rival
+		Location: 120,-40
+	FriendPlant: gapowr
+		Owner: Friend
+		Location: 120,-66
+	FriendTower: yapsyt
+		Owner: Friend
+		Location: 120,-60
+
+Rules: yr|rules/test-map.yaml, rules.yaml
+
+Weapons: yr|maps/test/chrono/weapons.yaml, weapons.yaml

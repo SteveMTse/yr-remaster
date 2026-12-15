@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using OpenRA.Effects;
 using OpenRA.Graphics;
@@ -53,13 +54,31 @@ namespace OpenRA.Mods.YR.Effects
 			second = new Animation(world, info.EffectImage);
 
 			var sequence = first.GetSequence(info.FirstEffectSequence);
-			var length = (sequence.Length * sequence.Tick + SequenceTimePerWorldTick - 1) / SequenceTimePerWorldTick;
-			fireTick = PsychicDominatorPower.FireTick(length, info.FirePercentage);
+			fireTick = PsychicDominatorPower.FireTick(PlayTicks(sequence.Length, sequence.Tick), info.FirePercentage);
+		}
+
+		/// <summary>
+		/// The world ticks that an animation of <paramref name="sequenceLength"/> frames, each <paramref name="sequenceTick"/>
+		/// long, takes to play once. An animation moves on by 40 of its sequence's tick units each world tick and ends on the
+		/// world tick that brings it to its frames' total, so this is their product divided by 40, rounded up, computed
+		/// without overflow for any two ints whose result is one.
+		/// </summary>
+		/// <exception cref="ArgumentOutOfRangeException">Either argument is negative.</exception>
+		public static int PlayTicks(int sequenceLength, int sequenceTick)
+		{
+			if (sequenceLength < 0)
+				throw new ArgumentOutOfRangeException(nameof(sequenceLength), sequenceLength, "A sequence has no frames or more.");
+
+			if (sequenceTick < 0)
+				throw new ArgumentOutOfRangeException(nameof(sequenceTick), sequenceTick, "A frame lasts no time or more.");
+
+			return (int)(((long)sequenceLength * sequenceTick + SequenceTimePerWorldTick - 1) / SequenceTimePerWorldTick);
 		}
 
 		/// <summary>
 		/// Ticks the effects that are playing, blasts at the fire tick, takes the units and starts the second effect on the
-		/// tick after it, and removes the effect at the frame's end once both effects have ended.
+		/// tick after it, and removes the effect at the frame's end once both effects have ended. The ticks are counted
+		/// after the effects have moved on, so that the blast at the whole effect's share fires on the tick it ends.
 		/// </summary>
 		public void Tick(World world)
 		{
@@ -69,6 +88,7 @@ namespace OpenRA.Mods.YR.Effects
 			if (secondStarted && !secondEnded)
 				second.Tick();
 
+			ticks++;
 			if (ticks == fireTick)
 				Blast();
 			else if (ticks == fireTick + 1)
@@ -77,8 +97,6 @@ namespace OpenRA.Mods.YR.Effects
 				second.PlayThen(info.SecondEffectSequence, () => secondEnded = true);
 				secondStarted = true;
 			}
-
-			ticks++;
 
 			if (firstEnded && secondEnded)
 				world.AddFrameEndTask(w => w.Remove(this));
@@ -102,10 +120,14 @@ namespace OpenRA.Mods.YR.Effects
 					continue;
 
 				// Unlinked at once, the unit is no longer its master's, so a master that frees its units later in the tick,
-				// as one the power takes too does when its owner changes, passes over it.
+				// as one the power takes too does when its owner changes, passes over it. A unit on the owner's side is the
+				// owner's already, or becomes it at the frame's end, and only loses its link. Any other is given to the
+				// owner after the change of control under way, if one is, since both change its owner at the frame's end.
 				var mindControllable = actor.Trait<MindControllable>();
+				var side = Side(actor, mindControllable);
 				mindControllable.UnlinkMaster(actor, mindControllable.Master);
-				actor.ChangeOwner(owner);
+				if (side != owner)
+					actor.ChangeOwner(owner);
 
 				if (string.IsNullOrEmpty(info.TakenCondition))
 					continue;
@@ -123,19 +145,34 @@ namespace OpenRA.Mods.YR.Effects
 
 		/// <summary>
 		/// Whether the power may take <paramref name="actor"/> for <paramref name="owner"/>: it is alive, isn't a building,
-		/// stands on the ground or the water, belongs to a player <paramref name="owner"/> isn't allied with, and has a
-		/// MindControllable that is neither disabled nor paused.
+		/// stands on the ground or the water, has a MindControllable that is neither disabled nor paused, and either is on
+		/// the side of a player <paramref name="owner"/> isn't allied with or is on <paramref name="owner"/>'s only while
+		/// one of its controllers holds it. An ally's unit is left alone, held or not.
 		/// </summary>
 		static bool CanTake(Actor actor, Player owner)
 		{
-			if (actor.IsDead || owner.RelationshipWith(actor.Owner) == PlayerRelationship.Ally)
-				return false;
-
-			if (actor.Info.HasTraitInfo<BuildingInfo>() || !actor.IsAtGroundLevel())
+			if (actor.IsDead || actor.Info.HasTraitInfo<BuildingInfo>() || !actor.IsAtGroundLevel())
 				return false;
 
 			var mindControllable = actor.TraitOrDefault<MindControllable>();
-			return mindControllable != null && !mindControllable.IsTraitDisabled && !mindControllable.IsTraitPaused;
+			if (mindControllable == null || mindControllable.IsTraitDisabled || mindControllable.IsTraitPaused)
+				return false;
+
+			var side = Side(actor, mindControllable);
+			if (side == owner)
+				return mindControllable.Master != null;
+
+			return owner.RelationshipWith(side) != PlayerRelationship.Ally;
+		}
+
+		/// <summary>
+		/// The player whose side <paramref name="actor"/> is on: the owner that a change of control under way gives it, if one
+		/// is, or else its own. A controller's take or release changes the unit's owner only at the frame's end, so on the
+		/// tick of the change its owner is still the one it had.
+		/// </summary>
+		static Player Side(Actor actor, MindControllable mindControllable)
+		{
+			return mindControllable.PendingOwner ?? actor.Owner;
 		}
 
 		public IEnumerable<IRenderable> Render(WorldRenderer wr)

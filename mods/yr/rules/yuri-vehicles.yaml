@@ -41,7 +41,6 @@
 		Bounds: 1544, 2509, 0, -289
 	RenderVoxels:
 		Image: mind
-		NormalsPalette: ts-normals
 	WithVoxelBody:
 	Voiced:
 		VoiceSet: SovietVehicleVoice

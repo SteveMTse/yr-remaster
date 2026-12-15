@@ -1,0 +1,22 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/chrono-test.lua, yr|scripts/mind-control-test.lua, psychic-dominator.lua
+	MissionData:
+		Briefing: Regression test for the psychic dominator. Runs by itself and writes its results to lua.log.
+
+# The map loads the mind-control map's rules first, for its controllers and units. The dominator charges in ten
+# seconds, takes the units within three cells of the cell it is used on, and fires its blast, the map's own, halfway
+# through its first effect, whatever the rules import gives it.
+yappet:
+	Power:
+		Amount: -50
+	PsychicDominatorPower:
+		ChargeInterval: 250
+		CaptureRange: 3c0
+		FirePercentage: 50
+		Weapon: TestBlast
+
+# The aircraft that the case dominator-takes places above its cell: one a controller can take. It holds its fire, so
+# that, given no order, it stays where the case creates it, and only its height keeps the dominator from taking it.
+shad:
+	Inherits@HOLD: ^HoldsFire

@@ -20,16 +20,23 @@ namespace OpenRA.Mods.YR.Tests
 	{
 		[TestCase(10, 50, ExpectedResult = 5)]
 		[TestCase(100, 25, ExpectedResult = 25)]
-		[TestCase(10, 33, ExpectedResult = 3)]
-		[TestCase(7, 50, ExpectedResult = 3)]
-		[TestCase(100, 0, ExpectedResult = 0)]
+		[TestCase(10, 33, ExpectedResult = 4)]
+		[TestCase(7, 50, ExpectedResult = 4)]
+		[TestCase(3, 1, ExpectedResult = 1)]
 		[TestCase(100, 100, ExpectedResult = 100)]
-		[TestCase(0, 50, ExpectedResult = 0)]
 		[TestCase(int.MaxValue, 100, ExpectedResult = int.MaxValue)]
-		[TestCase(int.MaxValue, 50, ExpectedResult = int.MaxValue / 2)]
-		public int TheBlastFiresAtItsShareOfTheEffectRoundedDown(int effectLength, int firePercentage)
+		[TestCase(int.MaxValue, 50, ExpectedResult = int.MaxValue / 2 + 1)]
+		public int TheBlastFiresOnTheFirstTickByWhichItsShareHasPlayed(int effectLength, int firePercentage)
 		{
 			return PsychicDominatorPower.FireTick(effectLength, firePercentage);
+		}
+
+		[TestCase(100, 0)]
+		[TestCase(0, 50)]
+		[TestCase(0, 0)]
+		public void WithNoShareOrNoLengthTheBlastFiresOnTheFirstTick(int effectLength, int firePercentage)
+		{
+			Assert.That(PsychicDominatorPower.FireTick(effectLength, firePercentage), Is.EqualTo(1));
 		}
 
 		[TestCase(-1, 50, "effectLength")]

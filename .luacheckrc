@@ -47,3 +47,12 @@ for _, name in ipairs(drone) do
 end
 files["mods/yr/maps/test/chrono"] = { read_globals = chrono }
 files["mods/yr/maps/test/chrono-hold"] = { read_globals = chrono }
+
+-- And for the one the mind-control maps share; the maps also read the legionnaire's helper and the drone's.
+files["mods/yr/scripts/mind-control-test.lua"] = { read_globals = { "TestMap" } }
+local control = { "TakeTimeout", "RefuseDelay", "Whereabouts", "WhenOwnedBy", "WhileOwnedBy", "TakeThen" }
+for _, name in ipairs(chrono) do
+	control[#control + 1] = name
+end
+files["mods/yr/maps/test/mind-control"] = { read_globals = control }
+files["mods/yr/maps/test/psychic-dominator"] = { read_globals = control }

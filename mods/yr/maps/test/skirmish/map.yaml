@@ -22,6 +22,10 @@ Players:
 		OwnsWorld: True
 		NonCombatant: True
 		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
 	PlayerReference@Observer:
 		Name: Observer
 		AllowBots: False

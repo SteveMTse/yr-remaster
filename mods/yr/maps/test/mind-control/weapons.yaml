@@ -1,0 +1,26 @@
+# Every control weapon fires once a second and reaches six cells, past the four between a controller and its target,
+# whatever the rules import gives it.
+MindControl:
+	ReloadDelay: 25
+	Range: 6c0
+
+# The Mastermind's and the tower's also nick what they hit by a point, a warhead the import never writes, so that a
+# case can see a shot: a full controller, or a tower without power, fires none. Their projectile hits a place rather
+# than an actor, so the nick reaches a quarter of a cell from it, which touches only the target.
+MultipleMindControlTank:
+	ReloadDelay: 25
+	Range: 6c0
+	Warhead@shot: TargetDamage
+		Spread: 0c256
+		Damage: 1
+
+MultipleMindControlTower:
+	ReloadDelay: 25
+	Range: 6c0
+	Warhead@shot: TargetDamage
+		Spread: 0c256
+		Damage: 1
+
+SuperMindControl:
+	ReloadDelay: 25
+	Range: 6c0

@@ -27,7 +27,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `ENGINEER` | GDI | Y | — | M5 | upstream; values imported |
 | `JUMPJET` | GDI | Y | — | M5 | upstream; values imported |
 | `GHOST` | GDI | Y | — | M5 | upstream; values imported |
-| `YURI` | GDI, Nod, ThirdSide | Y | moves to the Yuri side in YR; mind control exists upstream | M4 | upstream |
+| `YURI` | GDI, Nod, ThirdSide | Y | moves to the Yuri side in YR; mind control exists upstream | M4 | partial: control done, test map `mind-control`; the side in M4c |
 | `IVAN` | Nod | Y | — | M5 | upstream; values imported |
 | `DESO` | Nod | Y | — | M5 | upstream; values imported |
 | `DOG` | Nod | Y | — | M5 | upstream; values imported |
@@ -41,7 +41,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CCOMAND` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `PTROOP` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CIVAN` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
-| `YURIPR` | ThirdSide | Y | Yuri side; mind control and psychic wave exist upstream | M4 | upstream |
+| `YURIPR` | ThirdSide | Y | Yuri side; mind control and psychic wave exist upstream | M4 | partial: control of units and buildings done, test map `mind-control`; the side in M4c |
 | `SNIPE` | GDI | Y | — | M5 | upstream; values imported |
 | `COW` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `ALL` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
@@ -160,7 +160,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | missing |
 | `SCHP` | Nod | N | helicopter that deploys into ground artillery | M3 | done; test map `chopper` |
 | `JEEP` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
-| `MIND` | ThirdSide | N | mind-controls several units; overload damages itself | M4 | missing |
+| `MIND` | ThirdSide | N | mind-controls several units; overload damages itself | M4 | partial: done, test map `mind-control`; buildable with its icon in M4c |
 | `DISK` | ThirdSide | N | hover craft that drains power and money | M4 | missing |
 | `UTNK` | Nod | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `ROBO` | GDI | N | unmanned tank, disabled without its powered control center | M3 | done; test map `robot` |
@@ -502,13 +502,13 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YATECH` | GDI, Nod, ThirdSide | N | Yuri tech center; carries the shield power | M4 | missing |
 | `GAFWLL` | GDI, Nod, ThirdSide | N | Yuri wall | M4 | missing |
 | `YAGGUN` | GDI, Nod, ThirdSide | N | gattling defence: fire rate rises while firing | M4 | missing |
-| `YAPSYT` | GDI, Nod, ThirdSide | N | defence that mind-controls attackers | M4 | missing |
+| `YAPSYT` | GDI, Nod, ThirdSide | N | defence that mind-controls attackers | M4 | partial: done, test map `mind-control`; buildable in M4c |
 | `NAINDP` | GDI, Nod, ThirdSide | N | Soviet plant that lowers vehicle costs | M3 | done; test map `plant` |
 | `YAGRND` | GDI, Nod, ThirdSide | N | recycles units into money | M4 | missing |
 | `YAGNTC` | GDI, Nod, ThirdSide | N | power: turns infantry in an area into melee units | M4 | missing |
 | `CASLAB` | — | N | tech building: unlocks a random unit for the owner | M5 | missing |
 | `CATIME` | — | N | civilian or map structure | M5 | missing |
-| `YAPPET` | GDI, Nod, ThirdSide | N | power: mind-controls everything in an area | M4 | missing |
+| `YAPPET` | GDI, Nod, ThirdSide | N | power: mind-controls everything in an area | M4 | partial: done, test map `psychic-dominator`; buildable in M4c |
 | `CALOND04` | — | N | civilian or map structure | M5 | missing |
 | `CALOND05` | — | N | civilian or map structure | M5 | missing |
 | `CALOND06` | — | N | civilian or map structure | M5 | missing |
@@ -607,7 +607,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `ChronoWarpSpecial` | — | N | chronoshift power, second step | M3 | done; test map `chronosphere` |
 | `ParaDropSpecial` | — | N | paratroopers power (engine has one) | M3 | done; test map `paradrop` |
 | `AmericanParaDropSpecial` | — | N | country bonus paratroopers | M3 | done; test map `paradrop` |
-| `PsychicDominatorSpecial` | — | N | area mind control power | M4 | missing |
+| `PsychicDominatorSpecial` | — | N | area mind control power | M4 | partial: done, test map `psychic-dominator`; its warnings and sounds in M5 |
 | `SpyPlaneSpecial` | — | N | reveal power flown by a plane | M3 | done; test map `spyplane` |
 | `GeneticConverterSpecial` | — | N | area infantry conversion power | M4 | missing |
 | `ForceShieldSpecial` | — | N | short invulnerability for buildings in an area | M3 | done; test map `forceshield` |

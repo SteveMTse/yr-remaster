@@ -981,30 +981,36 @@ unit that changes hands goes free of a temporal beam (D-052). Whether the origin
 so is unverified; M5 compares.
 
 ## D-059 — The psychic dominator's control is a plain change of owner (2026-12-14, M4)
-Context: the psychic dominator blasts an area and takes every unit left in a smaller one
-for its owner for good, by `DominatorWarhead`, `DominatorDamage`, `DominatorCaptureRange`
-and `DominatorFireAtPercentage` (ModEnc's pages of those names). ModEnc says it takes no
-building, no unit in the air and no immune unit, but not whether it blasts before it
-takes or whether it takes allies' units. Upstream has no such power, and its
-`MindControllable` links a unit only to a controller.
+Context: the psychic dominator blasts an area and takes for good, for its owner, every
+unit left within a range of its target, by `DominatorWarhead`, `DominatorDamage`,
+`DominatorCaptureRange` and `DominatorFireAtPercentage` (ModEnc's pages of those names).
+ModEnc says it takes no building, no unit in the air and no immune unit, but not whether
+it blasts before it takes or whether it takes allies' units. Upstream has no such power,
+and its `MindControllable` links a unit only to a controller.
 Decision: `PsychicDominatorPower`, a support power of ours, starts a world effect that
-plays the first effect, blasts at its share of the effect's length, and on the next tick,
-once the units the blast killed are gone, changes the owner of every enemy ground unit
-left within the range, if it has an enabled `MindControllable`, grants each such unit a
-condition for the mark of a unit held for good, and plays the second effect. A held unit
-taken so loses its master at once, before its owner changes at the frame's end, which
-frees its controller's slot and keeps a controller that frees its units later in the
-tick, as one the power takes with it does, from sending it back; a controller that takes
-it later records its new owner as its creator, since `LinkMaster` records the creator of
-a unit with no master.
+plays the first effect and blasts at its share of the effect's length. On the next tick,
+once the units the blast killed are gone, it takes for good every ground unit left within
+the range that has an enabled `MindControllable`, except units on an ally's side and
+units on the owner's own that no controller holds. A unit is on the side that a change of
+control under way gives it (D-063), since a controller's take or release changes the
+unit's master at once but its owner only at the frame's end; judged by its owner, a unit
+of the owner's that an enemy controller takes on the tick of the take would become the
+enemy's for good. The effect grants each unit taken a condition for the mark of a unit
+held for good, and plays the second effect. A unit taken loses its master at once, before
+any change of owner at the frame's end. That frees its controller's slot at the frame's
+end, and at once stops a controller that frees its units later in the tick, as one taken
+in the same blast does, from sending the unit back. A controller that takes the unit
+later records its new owner as its creator, since `LinkMaster` records the creator of a
+unit with no master.
 Rejected: a stand-in controller of the power's, which would have to be unkillable and
 never removed, since a controller frees its units when it dies or goes; a new
 `MindControllable` method for a link without a master, which a plain change of owner
 makes unneeded; the engine's `GrantExternalConditionPower`, whose area is a rectangle of
 cells and which acts at once.
 Consequences: nothing sends a unit the dominator took back to its old owner. The blast
-comes before the take, so a unit the blast kills isn't taken, and only units of the
-owner's enemies are taken; both choices are unverified, and M5 compares.
+comes before the take, so a unit the blast kills isn't taken; allies' units are never
+taken, and the owner's own units are taken only while one of its controllers holds them;
+these choices are unverified, and M5 compares.
 
 ## D-060 — A controller needn't count its units by a condition (2026-12-14, M4)
 Context: upstream's `MindController` requires a `ControllingCondition`, which it grants
@@ -1025,3 +1031,82 @@ quality bar forbids.
 Consequences: our third change to upstream's mind control, after D-058's two, and an
 upstream candidate: the field's requirement contradicts the trait's own handling of an
 empty condition.
+
+## D-061 — A lint checks voxels' normals palettes; upstream's mended (2026-12-14, M4)
+Context: the Mastermind drew black in the test maps' screenshots. A voxel stores each
+normal as an index into one of two games' tables of normals, and records which one as
+its normals kind; an actor's `NormalsPalette` names the table its voxels are lit by. The
+Mastermind's rules, which began as a copy of upstream's Rhino tank's, named the wrong one
+for its voxel. No check could see it.
+Decision: `CheckVoxelNormals`, a lint of ours, reads each voxel's normals kind and
+reports an actor whose palette is of a different kind from all of its image's voxels.
+The five upstream actors it reports get the right palette in our `rules/normals.yaml`,
+which keeps upstream's files as they are.
+Rejected: reporting an image whose voxels mix both kinds, as a warning or an error: one
+palette lights all of an actor's voxels, so no rule can mend such an image, and a report
+that nothing can answer breaks our zero-warnings bar for good; the lint passes it over,
+and the fix, converting one kind's normals to the other's as the voxels load, is a
+follow-up. Checking only our own actors: upstream's actors draw wrongly in our game too.
+Consequences: the lint needs the content, so CI, which has none, runs it on nothing. An
+upstream candidate, with the five palettes.
+
+## D-062 — A controller without a limit shows a pip per unit it holds (2026-12-14, M4)
+Context: upstream's `WithMindControllerPipsDecoration` draws one pip for each unit a
+controller can hold, as its `PipCount` gives, or else its `Capacity`, which a controller
+without a limit gives as 0 or below; for such a controller it drew none, whatever it
+held. The review of M4a found it.
+Decision: where neither gives a count, the decoration draws a full pip for each unit the
+controller holds, so that the player sees how many it holds.
+Rejected: taking the decoration off such a controller, which would leave the player no
+count of what it holds; a fixed `PipCount`, which would make up a limit the controller
+doesn't have.
+Consequences: this is our fourth change to upstream's mind control, after D-060's, and
+an upstream candidate.
+
+## D-063 — A unit tells the owner its change of control gives it (2026-12-14, M4)
+Context: a controller's take of a unit, and its release of one, change the unit's master
+at once but its owner only at the frame's end, as the engine queues every change of
+owner, so until then the unit has the owner it had. The psychic dominator, which takes
+later in the tick, judged by its owner a unit that a controller took or freed earlier in
+the tick (D-059): one of the power owner's units that an enemy controller took became the
+enemy's for good, an enemy's unit that the owner's controller freed went back to the
+enemy, and an ally's unit that an enemy controller freed was taken for good. And
+`LinkMaster`, which records the owner of a unit with no master as its creator, made a
+unit that was freed and taken by another side's controller on one tick record the side
+that freed it, and go back there when its new controller freed it. A controller's check
+for allies read the owner too, so on the tick a unit was freed, a controller allied with
+the side it went back to could take it, and one allied with its last holder could not.
+The case that checks it, `freed-retaken`, found upstream's own slip there:
+`OnOwnerChanged` kept the link only while a flag was set, which each change of control
+set and a frame-end task cleared, so of two changes of control in one tick, the first
+one's task cleared the flag before the second change of owner, which ended the link and
+left the unit its new controller's side's for good, with no master. The reviews of M4a
+found the dominator's cases and the controller's check.
+Decision: upstream's `MindControllable` gains `PendingOwner`, the owner that a change of
+control under way gives the unit at the frame's end. `LinkMaster` and `RevokeMindControl`
+set it as they queue the change, and it clears when the last change under way ends, so a
+unit whose control changes twice in a tick holds the second owner until then. The
+dominator and a controller's check for allies judge a unit by it, or else by the unit's
+owner, and `LinkMaster` records it as the creator of a unit freed earlier in the tick. A
+count of the changes of control under way, each ended by the task that cleared the flag,
+replaces the flag, so a change of owner keeps the link while any is under way and ends it
+after the last. The cases `dominator-takes-newly-held`, `dominator-takes-newly-freed`,
+`freed-retaken` and `freed-spared-by-ally` order a take or a release before the reading
+on one tick, `held-given-away` changes a held unit's owner after its take, and each fails
+when the change is broken.
+Rejected: taking at the frame's end, by a task the effect queues, which would miss the
+changes queued after it, by effects that tick after the dominator's, such as a projectile
+that kills a controller, or by frame-end tasks, such as the disposal of a sold
+controller; judging a held unit by its master's owner, which misses a unit freed earlier
+in the tick, whose master is gone; reading `MindControllable`'s private state from
+outside, which would copy its rule for a creator that has lost the game; telling
+control's change of owner by the owner it gives, which a change to that owner queued
+earlier in the tick by other means would match first, so that control's own change then
+ended the link.
+Consequences: the coming owner and the count are our fifth and sixth changes to
+upstream's mind control, after D-062's, and both are upstream candidates. A change of
+owner that isn't control's, such as another dominator's take on the same tick, still
+shows only at the frame's end. The engine's own choice of targets still goes by a unit's
+owner until the frame's end, so a tower can pick as an enemy a unit freed earlier in the
+tick and keep it as its target while it stays in reach, though the check for allies keeps
+it from taking the unit; that was so before this change.

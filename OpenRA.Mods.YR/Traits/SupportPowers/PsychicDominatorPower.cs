@@ -96,8 +96,9 @@ namespace OpenRA.Mods.YR.Traits
 		}
 
 		/// <summary>
-		/// The tick of an effect <paramref name="effectLength"/> ticks long at which the blast fires, counted from 0: the share
-		/// <paramref name="firePercentage"/> of its length, rounded down.
+		/// The world tick at which the blast fires, counted from 1 for the first after the effect starts, for an effect
+		/// <paramref name="effectLength"/> ticks long: the first tick by whose end the share <paramref name="firePercentage"/>
+		/// of the effect has played, so its last tick at 100 percent, and the first at 0 percent or for an effect of no length.
 		/// </summary>
 		public static int FireTick(int effectLength, int firePercentage)
 		{
@@ -107,7 +108,7 @@ namespace OpenRA.Mods.YR.Traits
 			if (firePercentage < 0 || firePercentage > 100)
 				throw new ArgumentOutOfRangeException(nameof(firePercentage), firePercentage, "A share is from 0 to 100 percent.");
 
-			return (int)((long)effectLength * firePercentage / 100);
+			return Math.Max(1, (int)(((long)effectLength * firePercentage + 99) / 100));
 		}
 	}
 }

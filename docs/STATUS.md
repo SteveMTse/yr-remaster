@@ -4,17 +4,21 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 ## Current
 
-- **Milestone:** M3 (YR Allied and Soviet additions) is done, and its acceptance holds. M0 to
-  M3b are merged into `main` (PRs #3 to #21). M3c (the terror drone and the chrono legionnaire)
-  is up as three stacked PRs on `main` ([report](reports/M3c.md)).
-- **Branch:** `m3c-units-on-units` (M3c's part 3), on `m3c-2-test-maps` (part 2), on
-  `m3c-1-traits-and-rules` (part 1), on `main`.
-- **Next action:** M4, the Yuri faction, starting with M4a, mind control, on a branch stacked
-  on M3c's until M3c is merged ([plan](reports/M3c.md#next-m4-plan)).
-- **The local-model runner** (`tools/llm/continuation.py`, D-046), which ran M3c's
-  delegations, goes up as a PR of its own, from `llm-continuation-2`.
-- **M3's size:** past double PLAN.md's estimate: M3a came to about 10,400 changed lines, M3b to
-  about 5,970 and M3c to about 7,650.
+- **Milestone:** M4 (the Yuri faction) is under way. Its first part, M4a, mind control (the
+  Mastermind, the psychic tower, Yuri's and Yuri Prime's control, and the psychic dominator),
+  is done and up as two stacked PRs on `main`, #25 and #26 ([report](reports/M4a.md)).
+  M0 to M3 are merged into `main` (PRs #3 to #24).
+- **Branch:** `m4a-mind-control` (M4a's part 2), on `m4a-1-importer-and-traits` (part 1), on
+  `main`.
+- **Next action:** M4b, the economy (the slave miner, its slaves and the grinder), on a branch
+  stacked on M4a's until M4a is merged ([plan](reports/M4a.md#next-m4b-plan)).
+- **The local-model runner** (`tools/llm/continuation.py`), which ran M3c's and M4a's
+  delegations, is over 10,000 changed lines on `llm-continuation-2`, so it goes up after M4a as
+  several PRs of its own.
+- **Sizes:** M3 went past double PLAN.md's estimate: M3a came to about 10,400 changed lines,
+  M3b to about 5,970 and M3c to about 7,650. M4a came to 5,901 changed lines of code and
+  tests, besides 755 of docs and its report, past the ~3,000 lines at which a PR is split
+  (CLAUDE.md §7a), so it goes up as two PRs of under 3,000 each.
 
 ## Milestones
 
@@ -24,8 +28,8 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M1 | Stock RA2 on Mac | ✅ merged (#4) | [M1](reports/M1.md) |
 | M2 | Engine, yr skeleton, importers | ✅ merged (#5) | [M2](reports/M2.md) |
 | M2b | Metal renderer in Swift (D-013, D-014) | ✅ merged (#6–#14) | [M2b](reports/M2b.md) |
-| M3 | YR Allied + Soviet | ✅ M3a merged (#15–#18); M3b merged (#20, #21); M3c PRs open | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
-| M4 | Yuri faction | ⬜ | |
+| M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
+| M4 | Yuri faction | 🟡 M4a PRs open (#25, #26) | [M4a](reports/M4a.md) |
 | M5 | Skirmish complete + fidelity | ⬜ | |
 | M6 | HD art | ⬜ | |
 | M7 | Campaign framework + YR Allied | ⬜ | |
@@ -37,26 +41,46 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
-## Current milestone tasks (M3c)
+## Current milestone tasks (M4a)
 
-- [x] Design note `design/m3c-units-on-units.md`: the drone's infestation and the
-      legionnaire's erasure, each edge case with its test-map case; Romanov's Vengeance's
-      traits read and not ported
-- [x] Interfaces as compiling stubs; core tests
-- [x] Importer: the drone's and the legionnaire's weapons and the rules' flags
-- [x] DRON: `InfestOnAttack`, `Infestable`, rules; test map `drone`
-- [x] CLEG: the erasure traits, the frozen condition, rules; test maps `chrono`, `chrono-hold`
-- [x] Breaks of every case, and the cases that miss theirs made to catch them
-- [x] The AI's lists name the drone and the legionnaire
-- [x] A test map for M3's nine countries, which upstream already has
-- [x] The 20-minute AI skirmish; M3's acceptance; review; report; PRs
+- [x] Design note `design/mind-control.md`: capacity, the overload, the tower, buildings,
+      immunity, the dominator, each edge case with its test-map case but the submarine's,
+      which waits for water (below)
+- [x] Importer: the controllers, the overload, immunity, buildings open to control, and the
+      dominator's power
+- [x] Upstream's mind control: a controller that changes hands frees its units (D-058), a
+      controller needn't count by a condition (D-060), pips for a limitless controller (D-062),
+      a unit's coming owner (D-063)
+- [x] The dominator's power and effect; the lints `CheckMindControl`, `CheckFallbackOwners` and
+      `CheckVoxelNormals`
+- [x] Rules: the Mastermind, the tower, Yuri, Yuri Prime and the dominator
+- [x] Test maps `mind-control` and `psychic-dominator`, and a break of every check but two,
+      which the design note names
+- [x] Screenshots; five reviews and their fixes; report; PRs
 
-What M3a, M3b and M3c built is in their reports.
+What M4a built is in its report. M3c's report outlines M4b to M4g, and M4a's report plans M4b
+in detail.
+
+## Left for later
+
+- **The dominator and a submarine under water** (open question 8 of the design note): no map
+  that carries the power has water yet; M5's skirmish maps will.
+- **Voxels whose normals mix both kinds** (D-061): one palette lights all of an actor's voxels,
+  so part of such an image is lit wrong until the voxels' normals are converted to one kind as
+  they load.
+- **Mind control's sounds**, the dominator's warnings and EVA notifications: M5, with the
+  faithfulness pass.
+- **Building the Mastermind, the tower and the dominator**, and the survivors of a destroyed
+  dominator: M4c, with the Yuri side's buildings and infantry.
+- **Units that upstream leaves without `MindControllable`**: M5's faithfulness pass compares
+  every unit's immunity with the original's rules for it.
+- **The design note's open questions**, eight on how the original game behaves at mind
+  control's edges: M5's faithfulness pass checks each against the game.
 
 ## Blockers / waiting on Wenbo
 
-- **M3c's three PRs** merge in order, part 1 first. GitHub retargets a part to `main` only once
-  the branch it stands on is deleted, so each part's branch goes once that part has merged.
+- **M4a's two PRs** (#25, #26) merge in order, part 1 first. GitHub retargets part 2 to
+  `main` only once part 1's branch is deleted, so that branch goes once part 1 has merged.
 - **M1's screenshots in the history:** `57fc309` took the three game screenshots out of
   `m1-stock-ra2`, but the merges of #4 and #5 brought that branch's earlier commits, and the
   screenshots with them, into `main`'s history. Taking them out of it needs a rewrite of

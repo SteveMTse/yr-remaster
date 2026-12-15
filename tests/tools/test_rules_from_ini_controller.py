@@ -98,20 +98,36 @@ def test_only_the_armaments_the_controller_names_are_gated() -> None:
     assert gated == {"Armament@sec", "Armament@ter"}
 
 
-def test_an_actor_without_the_trait_or_whose_weapon_has_no_section_is_left_alone() -> None:
-    rules = (
-        "[InfantryTypes]\n1=TPLAIN\n2=TLOST\n\n[TPLAIN]\nPrimary=TCONTROL\n\n[TLOST]\nPrimary=TNOWHERE\n\n"
-        "[TCONTROL]\nDamage=3\n"
-    )
-    actors = {
-        "tplain": _node(Armament=_node(Weapon=_node("control"))),
-        "tlost": _node(MindController=_node(ControllingCondition=_node("controlling")), Armament=_node()),
-    }
+def test_an_actor_without_the_trait_is_left_alone() -> None:
+    rules = "[InfantryTypes]\n1=TPLAIN\n\n[TPLAIN]\nPrimary=TCONTROL\n\n[TCONTROL]\nDamage=3\n"
+    actors = {"tplain": _node(Armament=_node(Weapon=_node("control")))}
     actor_tree, _, summary = _import_with(
         LISTS + CONTROLLER, rules, json.dumps({"actors": actors, "weapons": {}})
     )
     assert actor_tree == {}
     assert (summary.controllers, summary.kept) == (0, [])
+
+
+@pytest.mark.parametrize(
+    ("entry", "kept"),
+    [
+        (
+            "Primary=TNOWHERE",
+            "[TLOST] Primary=TNOWHERE: no such section, so tlost keeps its controller's capacity",
+        ),
+        ("Secondary=TCONTROL", "[TLOST] Primary: missing, so tlost keeps its controller's capacity"),
+    ],
+)
+def test_a_controller_whose_weapon_is_missing_keeps_its_capacity_and_says_so(entry: str, kept: str) -> None:
+    rules = f"[InfantryTypes]\n1=TLOST\n\n[TLOST]\n{entry}\n\n[TCONTROL]\nDamage=3\n"
+    actors = {
+        "tlost": _node(MindController=_node(ControllingCondition=_node("controlling")), Armament=_node())
+    }
+    actor_tree, _, summary = _import_with(
+        LISTS + CONTROLLER, rules, json.dumps({"actors": actors, "weapons": {}})
+    )
+    assert actor_tree == {}
+    assert (summary.controllers, summary.kept) == (0, [kept])
 
 
 def test_a_weapon_without_damage_leaves_the_capacity_hand_written() -> None:
@@ -155,7 +171,7 @@ def test_a_controller_row_with_a_key_of_another_kind_is_refused() -> None:
 def test_an_infinite_controller_takes_a_trait_for_each_overload_level_that_harms() -> None:
     """The second level does no harm, so the third becomes the second trait, with no upper bound."""
     actor_tree, summary = _import(INFINITE, LEVELS, overload=True)
-    common = {"StartIfBelow": "101", "DamageTypes": "OverloadDeath"}
+    common = {"StartIfBelow": "200", "DamageTypes": "OverloadDeath"}
     assert actor_tree == {
         "tpsi": {
             "MindController": {"Capacity": "0", "DiscardOldest": "false"},

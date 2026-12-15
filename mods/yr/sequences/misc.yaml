@@ -8,13 +8,19 @@ icon:
 		Filename: pdomicon.shp
 
 # The psychic dominator's two effects at its target: the first plays from the power's start, the second from the take.
+# Drawn at their cell's depth, the terrain in front of the cell hid their lower halves. The first stands nearer the
+# viewer by more than it reaches below the cell, over all it overlaps; the second lies flat, just above the terrain
+# and under the units on it. An offset's third value moves a sprite's depth; ZOffset only orders the drawing.
 psychicdominator:
+	Defaults:
+		Length: *
 	first:
 		Filename: pdfxcld.shp
-		Length: *
+		Offset: 0, 0, 256
 	second:
 		Filename: pdfxloc.shp
-		Length: *
+		ZRamp: 1
+		Offset: 0, 0, 2
 
 # The mark over a unit the psychic dominator took for good.
 dominated:

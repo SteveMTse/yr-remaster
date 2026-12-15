@@ -19,7 +19,8 @@ namespace OpenRA.Mods.RA2.Traits
 {
 	public class WithMindControllerPipsDecorationInfo : WithDecorationBaseInfo, Requires<MindControllerInfo>
 	{
-		[Desc("Number of pips to display. Defaults to MindControllerInfo.Capacity.")]
+		[Desc("Number of pips to display. Defaults to MindControllerInfo.Capacity, or, for a controller without a limit, to one",
+			"for each unit it controls.")]
 		public readonly int PipCount = 0;
 
 		[Desc("If non-zero, override the spacing between adjacent pips.")]
@@ -47,14 +48,22 @@ namespace OpenRA.Mods.RA2.Traits
 	{
 		readonly MindController mindController;
 		readonly Animation pips;
-		readonly int pipCount;
 
 		public WithMindControllerPipsDecoration(Actor self, WithMindControllerPipsDecorationInfo info)
 			: base(self, info)
 		{
 			mindController = self.Trait<MindController>();
 			pips = new Animation(self.World, info.Image);
-			pipCount = Info.PipCount > 0 ? Info.PipCount : mindController.Info.Capacity;
+		}
+
+		/// <summary>
+		/// How many pips to draw: <paramref name="pipCount"/> where it is above 0, else the controller's
+		/// <paramref name="capacity"/> where that is, else, for a controller without a limit, one for each of the
+		/// <paramref name="controlled"/> units it holds, so that every one shows.
+		/// </summary>
+		public static int PipsShown(int pipCount, int capacity, int controlled)
+		{
+			return pipCount > 0 ? pipCount : capacity > 0 ? capacity : controlled;
 		}
 
 		protected override IEnumerable<IRenderable> RenderDecoration(Actor self, WorldRenderer wr, int2 screenPos)
@@ -68,6 +77,7 @@ namespace OpenRA.Mods.RA2.Traits
 			screenPos -= pipSize / 2;
 
 			var slaveCount = mindController.Slaves.Count();
+			var pipCount = PipsShown(Info.PipCount, mindController.Info.Capacity, slaveCount);
 			for (var i = 0; i < pipCount; i++)
 			{
 				var sequence = i < slaveCount ? Info.FullSequence : Info.EmptySequence;
