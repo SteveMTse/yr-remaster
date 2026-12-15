@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import dataclasses
 import itertools
+import json
 import pathlib
 import re
 import sys
+import typing
 from dataclasses import dataclass
 
 import pytest
@@ -25,8 +27,9 @@ import compaction
 import continuation
 import formats
 import host
+import recovery
 import runstate
-from fake_lmstudio import LOOP_PARAGRAPH, FakeLMStudio, Fault, Model, free_port
+from fake_lmstudio import LOOP_PARAGRAPH, FakeLMStudio, Fault, Model, free_port, last_step, tokens
 from runner_support import (
     FAST,
     IDLE_TIMEOUT,
@@ -115,6 +118,31 @@ def test_cut_reasoning_resumes_from_the_exact_token(fake: FakeLMStudio, tmp_path
     assert result.continuations >= 6
     assert all(r.payload["max_tokens"] <= 100 for r in fake.streamed())
     check_clean(fake, tmp_path)
+
+
+def taken_up(tmp_path: pathlib.Path, kinds: set[str]) -> int:
+    """The requests of these kinds whose replies came back."""
+    return sum(1 for row in events(tmp_path, "segment") if row["kind"] in kinds and row["outcome"] == "ok")
+
+
+def test_a_continuation_sent_again_counts_once(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """A continuation is a request that took the work up: one that failed and was sent again is one."""
+    fake.faults = {3: Fault("http500")}
+    result = make_runner(fake, tmp_path, SHORT).run()
+    assert result.validated
+    failed = [row for row in events(tmp_path, "segment") if row["outcome"] != "ok"]
+    assert [row["kind"] for row in failed] == ["reasoning"]
+    assert result.continuations == taken_up(tmp_path, {"reasoning", "answer"}) >= 6
+
+
+def test_a_chat_that_starts_again_from_the_notes_is_a_continuation(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Without raw prompts, a new chat with the notes is how the reasoning goes on."""
+    limits = continuation.Limits(first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, max_segment=100, raw=False)
+    result = make_runner(fake, tmp_path, limits).run()
+    assert result.validated
+    assert result.continuations == taken_up(tmp_path, {"restart"}) == len(fake.streamed("restart")) > 0
 
 
 def test_a_cut_answer_continues_in_the_answer(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
@@ -334,6 +362,36 @@ def test_a_reply_without_reasoning_counts_its_tokens_in_its_answer(
     assert (segment["reasoning_tokens"], segment["answer_tokens"]) == (0, segment["completion_tokens"])
 
 
+def test_a_reasoning_count_near_the_text_is_taken_as_the_server_gives_it(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A chat reply with text in both parts has its reasoning counted by the server, which knows the tokens
+    the characters' share can only estimate, while the count stays near that share."""
+    fake.faults = {1: Fault("reasoning-count", extra_tokens=-20)}
+    result = make_runner(fake, tmp_path).run()
+    assert result.validated
+    first = events(tmp_path, "segment")[0]
+    assert first["answer_tokens"] > 0
+    assert first["reasoning_tokens"] == first["reported_reasoning"]
+    check_clean(fake, tmp_path)
+
+
+def test_a_reasoning_count_far_below_the_text_is_put_aside(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """LM Studio's oMLX engine counted a fifth of the reasoning of chat replies that had an answer too. Taken
+    as given, the rest would pass for answer tokens, and a reasoning sent back would be sized far below what
+    it holds: the reply is split by its characters instead, and the server's count is logged beside it."""
+    fake.faults = {1: Fault("reasoning-share")}
+    result = make_runner(fake, tmp_path).run()
+    assert result.validated
+    first = events(tmp_path, "segment")[0]
+    assert first["answer_tokens"] > 0
+    assert first["reasoning_tokens"] >= 4 * first["reported_reasoning"] > 0
+    assert first["reasoning_tokens"] + first["answer_tokens"] == first["completion_tokens"]
+    check_clean(fake, tmp_path)
+
+
 def test_an_invalid_answer_is_asked_for_again_hotter(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """An unclosed fence, then a missing block, are retried with rising temperature."""
     fake.model = Model(answer="```python\nprint(1)\n")
@@ -453,6 +511,31 @@ def test_expect_regex_must_match(fake: FakeLMStudio, tmp_path: pathlib.Path) -> 
     assert result.answer_attempts == 1
 
 
+def test_a_pattern_too_slow_to_check_keeps_the_answer_for_a_better_one(
+    fake: FakeLMStudio, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pattern that backtracks without end fails the run, not the answer: a rerun of the same task with a
+    pattern that checks in time takes up the kept answer and checks it without the server, which may be gone
+    by then."""
+    monkeypatch.setattr(answers, "PATTERN_SECONDS", 0.5)
+    answer = "".join(f"\n## Heading {n}\n" + "word " * 20 for n in range(7))
+    fake.answers = [answer]
+    stuck = re.compile(r"[\s\S]*(?:\n## [^\n]+[\s\S]*){8,}")
+    result = make_runner(fake, tmp_path, expect_regex=(stuck,)).run()
+    assert not result.validated
+    assert result.failure == "unchecked"
+    assert f"/{stuck.pattern}/" in result.diagnostic
+    sent = len(fake.requests)
+
+    mended = re.compile(r"^## Heading 6$", re.MULTILINE)
+    gone = f"http://127.0.0.1:{free_port()}"
+    result = make_runner(fake, tmp_path, url=gone, expect_regex=(mended,)).run()
+    assert result.validated
+    assert result.answer.strip() == answer.strip()
+    assert len(fake.requests) == sent
+    check_clean(fake, tmp_path)
+
+
 def test_an_empty_answer_ends_in_a_diagnostic(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """Recovery that never yields an answer must say so, never return an empty answer as success."""
     fake.model = Model(answer="")
@@ -475,9 +558,35 @@ def test_the_request_limit_ends_the_run(fake: FakeLMStudio, tmp_path: pathlib.Pa
     assert not result.validated
     assert result.rounds == len(fake.streamed()) == 8
     assert result.diagnostic == (
-        "No valid answer within 8 requests (--max-rounds). "
-        "Last problems: fences: a fenced code block opens and never closes."
+        "No valid answer within 8 requests (--max-rounds). A rerun with the limit raised goes on from here; "
+        "one without starts over. Last problems: fences: a fenced code block opens and never closes."
     )
+
+
+def test_a_run_that_reached_the_request_limit_goes_on_once_it_is_raised(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """The work of a run stopped by --max-rounds is whole: a rerun with more requests takes it up where it
+    stopped, and one with no more starts over, as it would have been stopped in the same place."""
+    fake.model = Model(steps=60, answer="```python\nprint(1)\n")
+    fake.answers = ["```python\nprint(2)\n"]
+    limits = continuation.Limits(first_token_timeout=5, max_rounds=8, max_segment=40)
+    assert make_runner(fake, tmp_path, limits).run().failure == "exhausted"
+
+    again = make_runner(fake, tmp_path, limits).run()
+    assert (again.failure, again.rounds) == ("exhausted", 8)
+    assert [r.kind for r in fake.streamed()].count("chat") == 2
+    assert events(tmp_path, "reopen") == []
+
+    fake.answers = [CODE]
+    raised = make_runner(fake, tmp_path, dataclasses.replace(limits, max_rounds=10)).run()
+    assert raised.validated
+    assert raised.answer == CODE.strip()
+    assert raised.rounds == 9
+    assert [r.kind for r in fake.streamed()].count("chat") == 2
+    (reopen,) = events(tmp_path, "reopen")
+    assert reopen["after"] == "exhausted"
+    check_clean(fake, tmp_path)
 
 
 def test_a_chat_answer_pass_keeps_its_whole_room_after_engine_errors(
@@ -581,6 +690,7 @@ def test_a_memory_guard_waits_without_touching_the_budget(fake: FakeLMStudio, tm
     assert result.validated
     assert sleeps == [10, 20]
     assert [e["seconds"] for e in events(tmp_path, "memory-wait")] == [10, 20]
+    assert not events(tmp_path, "pressure-wait")
     assert result.recoveries == 2
     assert runner.state.budget_scale == 1.0
     assert events(tmp_path, "compute-wait") == []
@@ -635,17 +745,233 @@ def test_context_overflow_widens_the_margin_and_compacts(fake: FakeLMStudio, tmp
 
 
 def test_a_window_overrun_drops_the_untrusted_tail(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
-    """An engine that generated past the window lost context: the text after the window is dropped."""
+    """An engine that generated past the window lost context: the text after the window is dropped, and
+    the reasoning is condensed from what came before it."""
     fake.faults = {3: Fault("overcount")}
     runner = make_runner(fake, tmp_path, SHORT)
     result = runner.run()
     assert result.validated
-    overflow = events(tmp_path, "overflow")
-    assert len(overflow) == 1
-    assert overflow[0]["chars_dropped"] > 0
+    (overflow,) = events(tmp_path, "overflow")
+    assert overflow["reasoning_chars_dropped"] > fake.model.step_chars
+    assert overflow["answer_chars_dropped"] == 0
     assert runner.state.margin_extra == 8192 // continuation.MAX_MARGIN_DIVISOR
-    assert result.compactions >= 1
+    overrun, after = fake.streamed()[2:4]
+    assert (overrun.kind, after.kind) == ("raw-reasoning", "compaction")
+    assert last_step(json.dumps(after.payload)) == last_step(json.dumps(overrun.payload))
     assert fake.violations == []
+
+
+def test_reasoning_that_must_be_condensed_past_the_compaction_limit_goes_to_the_answer(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Reasoning cut by an overrun is condensed all the same once the compactions are spent, for the answer
+    that comes next: the reasoning before the cut is kept, and the run doesn't reason on."""
+    fake.faults = {3: Fault("overcount")}
+    limits = dataclasses.replace(SHORT, max_compactions=0)
+
+    result = make_runner(fake, tmp_path, limits).run()
+
+    assert result.validated
+    (forced,) = events(tmp_path, "force-answer")
+    assert forced["reason"] == "the compaction limit is reached"
+    assert [r.kind for r in fake.streamed()[3:]] == ["compaction", "answer-pass"]
+    assert result.compactions == 1
+    assert fake.violations == []
+
+
+def test_an_overrun_past_the_answer_drops_the_reasoning_tail_too(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A reply's last tokens are its answer's: an overrun longer than the answer reaches into the reasoning
+    before it, which was still going on where the window ended. It is cut there and condensed, and goes on
+    to an answer of its own rather than being made to answer from where it was cut."""
+    reasoning = fake.model.reasoning_from(1)
+    answer_tokens = tokens(reasoning + fake.model.answer) - tokens(reasoning)
+    fake.faults = {1: Fault("overrun", extra_tokens=answer_tokens + 25)}
+    runner = make_runner(fake, tmp_path)
+
+    result = runner.run()
+
+    assert result.validated
+    (overflow,) = events(tmp_path, "overflow")
+    assert overflow["answer_chars_dropped"] == len(fake.model.answer)
+    assert 0 < overflow["reasoning_chars_dropped"] < fake.model.step_chars
+    assert events(tmp_path, "force-answer") == []
+    assert events(tmp_path, "end-without-answer") == []
+    assert result.answer_attempts == 0
+    first, after, then = fake.streamed()[:3]
+    assert (first.kind, after.kind, then.kind) == ("chat", "compaction", "raw-reasoning")
+    condensed = after.payload["messages"][-1]["content"]
+    assert fake.model.step(11) in condensed
+    assert fake.model.step(12)[: fake.model.step_chars // 2] in condensed
+    assert fake.model.step(12) not in condensed
+    # The fault puts the reply past the window by its prompt's count, which is then above ours.
+    assert fake.violations == []
+
+
+def test_an_overrun_that_leaves_the_prompt_too_little_room_keeps_none_of_the_reply(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """The margin an overrun widens may leave a long prompt too little room in the window, which fails the
+    run for the same command to take up in a larger one. What the engine wrote past the window is off the
+    checkpoint by then, so that the rerun writes it again instead of taking it up."""
+    # 4681 tokens: room enough with the margin a run starts with, too little with the widest an overrun gives.
+    user = USER + "Note: the timetable is long. " * 635 + "\n"
+    # The whole reply lies past the window.
+    fake.faults = {1: Fault("overcount")}
+
+    first = make_runner(fake, tmp_path, user=user).run()
+
+    assert first.failure == "outgrown"
+    (overflow,) = events(tmp_path, "overflow")
+    assert overflow["answer_chars_dropped"] == len(fake.model.answer)
+    assert overflow["reasoning_chars_dropped"] > 0
+    saved = json.loads((tmp_path / "state.json").read_text())
+    kept = {key: saved[key] for key in ("reasoning", "reasoning_tokens", "answer", "answer_tokens")}
+    assert kept == {"reasoning": "", "reasoning_tokens": 0, "answer": "", "answer_tokens": 0}
+    assert saved["must_compact"] is False
+
+    fake.model.window, fake.faults = 32768, {}
+    again = make_runner(fake, tmp_path, user=user).run()
+
+    assert again.validated
+    assert [r.kind for r in fake.streamed()] == ["chat", "chat"]
+    assert fake.violations == []
+
+
+def test_reasoning_an_overrun_cut_short_is_condensed_only_where_the_run_goes_on(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Reasoning left after an overrun is condensed for room only in the window the run goes on in: a run
+    whose widened margin outgrows its window is taken up in a larger one, which has room for it as it is."""
+    user = USER + "Note: the timetable is long. " * 635 + "\n"
+    reply = tokens(fake.model.reasoning_from(1) + fake.model.answer)
+    # All but 60 tokens of the reply lie past the window.
+    fake.faults = {1: Fault("overrun", extra_tokens=reply - 60)}
+
+    first = make_runner(fake, tmp_path, user=user).run()
+
+    assert first.failure == "outgrown"
+    saved = json.loads((tmp_path / "state.json").read_text())
+    assert (saved["reasoning_tokens"], saved["must_compact"]) == (60, False)
+
+    fake.model.window, fake.faults = 32768, {}
+    sent = len(fake.streamed())
+    again = make_runner(fake, tmp_path, user=user).run()
+
+    assert again.validated
+    assert fake.streamed()[sent].kind == "raw-reasoning"
+
+
+def test_a_reply_an_overrun_takes_whole_is_written_again_without_a_compaction(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """An overrun that takes the whole reply leaves no reasoning to condense: the run reasons again from the
+    start, with nothing condensed."""
+    fake.faults = {1: Fault("overcount")}
+
+    result = make_runner(fake, tmp_path, SHORT).run()
+
+    assert result.validated
+    (overflow,) = events(tmp_path, "overflow")
+    assert overflow["reasoning_chars_dropped"] > 0
+    kinds = [r.kind for r in fake.streamed()]
+    assert kinds[:2] == ["chat", "raw-reasoning"]
+    assert "compaction" not in kinds
+
+
+def _reasoning_answer_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make a chat answer pass reason before its answer unless its effort is off, as a model does that has
+    no 'off'."""
+    chat_reply = FakeLMStudio.chat_reply
+
+    def reasoning_first(self: FakeLMStudio, payload: dict[str, typing.Any]) -> tuple[str, str, str, int]:
+        kind, reasoning, answer, prompt_tokens = chat_reply(self, payload)
+        if kind == "answer-pass-chat" and self.model.option(payload.get("reasoning_effort")) != "off":
+            reasoning = self.model.reasoning_from(10)
+        return kind, reasoning, answer, prompt_tokens
+
+    monkeypatch.setattr(FakeLMStudio, "chat_reply", reasoning_first)
+
+
+def test_an_answer_pass_cut_in_its_reasoning_is_asked_for_again(
+    fake: FakeLMStudio, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A chat answer pass of a model that can't turn its reasoning off reasons toward the answer the run
+    asked for: an overrun that reaches into that reasoning has the answer asked for again, rather than the
+    reasoning taken up as though no answer had been asked for."""
+    _reasoning_answer_passes(monkeypatch)
+    # The first answer leaves its code block open, which fails its check.
+    fake.model = Model(options=("low", "high"), default="high", answer="```python\nprint(0)\n")
+    good = "```python\nprint('19:49')\n```\n"
+    fake.answers = [good, good, good]
+    # The first answer pass runs past the window by all of its answer and some of its reasoning.
+    fake.faults = {3: Fault("overrun", extra_tokens=tokens(good) + 25)}
+    limits = continuation.Limits(first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, raw=False)
+
+    result = make_runner(fake, tmp_path, limits).run()
+
+    assert result.validated
+    kinds = [r.kind for r in fake.streamed()]
+    assert kinds == ["chat", "compaction", "answer-pass-chat", "compaction", "answer-pass-chat"]
+    reasons = [event["reason"] for event in events(tmp_path, "force-answer")]
+    assert reasons == ["the answer failed validation", "the answer pass's reasoning ran past the window"]
+    (overflow,) = events(tmp_path, "overflow")
+    assert overflow["reasoning_chars_dropped"] > 0
+    assert result.answer_attempts == 2
+
+
+def test_an_overflow_that_outgrows_the_window_leaves_a_larger_one_nothing_to_condense(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """An overflow the server reports widens the margin, which may leave a long prompt too little room: the
+    run fails for the same command to take up in a larger window, which has room for the reasoning as it
+    is, so that the rerun goes on with it rather than condensing it first."""
+    # 5442 tokens: room enough with the margin a run starts with, too little once the overflow widens it.
+    user = USER + "Note: the timetable is long. " * 740 + "\n"
+    fake.faults = {2: Fault("overflow400")}
+
+    first = make_runner(fake, tmp_path, SHORT, user=user).run()
+
+    assert first.failure == "outgrown"
+    saved = json.loads((tmp_path / "state.json").read_text())
+    assert saved["reasoning_tokens"] > 0
+    assert saved["must_compact"] is False
+
+    fake.model.window, fake.faults = 32768, {}
+    sent = len(fake.streamed())
+    again = make_runner(fake, tmp_path, SHORT, user=user).run()
+
+    assert again.validated
+    assert fake.streamed()[sent].kind == "raw-reasoning"
+
+
+def test_a_raw_segment_cut_where_the_markers_hide_is_condensed_in_a_larger_window_too(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """On an engine that hides the markers, a raw segment cut past the window may have closed its reasoning
+    unseen, as one stopped at its limit may: the rerun of a run that outgrew its window condenses it before
+    it goes on, though the larger window has room for it as it is."""
+    fake.model = Model(**LLAMA)  # type: ignore[arg-type]
+    # 4681 tokens: room enough with the margin a run starts with, too little with the widest an overrun gives.
+    user = USER + "Note: the timetable is long. " * 635 + "\n"
+    # The chat, then the first raw segment, which runs 40 tokens past the window.
+    fake.faults = {2: Fault("overrun", extra_tokens=40)}
+
+    first = make_runner(fake, tmp_path, SHORT, user=user).run()
+
+    assert first.failure == "outgrown"
+    assert fake.streamed()[1].kind == "raw-reasoning"
+    saved = json.loads((tmp_path / "state.json").read_text())
+    assert saved["reasoning_tokens"] > 0
+    assert saved["must_compact"] is True
+
+    fake.model.window, fake.faults = 32768, {}
+    sent = len(fake.streamed())
+    again = make_runner(fake, tmp_path, SHORT, user=user).run()
+
+    assert again.validated
+    assert [r.kind for r in fake.streamed()[sent : sent + 2]] == ["compaction", "raw-reasoning"]
 
 
 def test_a_model_unloaded_mid_run_is_waited_for(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
@@ -837,7 +1163,8 @@ def test_memory_pressure_holds_requests_to_this_mac(
     result = make_runner(fake, tmp_path, sleep=sleeps.append).run()
     assert result.validated
     assert sleeps == [30, 30]
-    assert len(events(tmp_path, "memory-wait")) == 2
+    assert [(e["seconds"], e["waited"]) for e in events(tmp_path, "pressure-wait")] == [(30, 0), (30, 30)]
+    assert not events(tmp_path, "memory-wait")
 
 
 def test_an_unreachable_server_is_retried_then_reported(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
@@ -969,6 +1296,29 @@ def test_a_prompt_quoting_control_tokens_is_flagged(fake: FakeLMStudio, tmp_path
     assert repr(close) in result.warnings[0]
     assert events(tmp_path, "control-tokens")[0]["token"] == close
     assert all(r.path == "/v1/chat/completions" for r in fake.streamed())
+
+
+def test_a_kept_answer_checked_again_keeps_the_prompts_warning(
+    fake: FakeLMStudio, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A rerun that checks a kept answer again doesn't ask the server for the model, whose control tokens the
+    prompt was checked against: what the first run found is kept with the answer."""
+    monkeypatch.setattr(answers, "PATTERN_SECONDS", 0.5)
+    close = formats.QWEN4.reasoning_close
+    user = USER + f"Stop at {close}.\n"
+    answer = "".join(f"\n## Heading {n}\n" + "word " * 20 for n in range(7))
+    fake.answers = [answer]
+    stuck = re.compile(r"[\s\S]*(?:\n## [^\n]+[\s\S]*){8,}")
+    first = make_runner(fake, tmp_path, user=user, expect_regex=(stuck,)).run()
+    assert first.failure == "unchecked"
+
+    mended = re.compile(r"^## Heading 6$", re.MULTILINE)
+    gone = f"http://127.0.0.1:{free_port()}"
+    again = make_runner(fake, tmp_path, url=gone, user=user, expect_regex=(mended,)).run()
+
+    assert again.validated
+    assert len(again.warnings) == 1
+    assert again.warnings == first.warnings
 
 
 def test_a_prompt_quoting_a_turns_end_is_refused(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
@@ -1256,6 +1606,38 @@ def test_an_answer_repeating_itself_is_asked_for_again(fake: FakeLMStudio, tmp_p
     assert (result.answer, result.answer_attempts) == (CODE.strip(), 1)
 
 
+def test_the_limits_a_run_goes_on_from_are_the_runners() -> None:
+    """A rerun looks up the limit its checkpoint names: a limit renamed in `Limits` alone would let no run
+    that reached it go on, without a word."""
+    names = {field.name for field in dataclasses.fields(continuation.Limits)}
+    assert set(typing.get_args(recovery.LimitName)) <= names
+
+
+def test_a_last_answer_that_failed_its_check_is_checked_again_once_the_passes_are_raised(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A run can reach --answer-attempts where the last pass's answer fails its check. Rerun with the limit
+    raised, it checks that answer again before it asks the server for anything, then makes the next pass."""
+    fake.model = Model(answer="```python\nprint(0)\n")
+    fake.answers = ["```python\nprint(1)\n"]
+    limits = dataclasses.replace(FAST, answer_attempts=1)
+    stopped = make_runner(fake, tmp_path, limits).run()
+    assert (stopped.failure, stopped.answer_attempts) == ("exhausted", 1)
+    seen = len(events(tmp_path))
+
+    fake.answers = [CODE]
+    sent = len(fake.requests)
+    raised = make_runner(fake, tmp_path, dataclasses.replace(limits, answer_attempts=2)).run()
+
+    assert raised.validated
+    assert (raised.answer, raised.answer_attempts) == (CODE.strip(), 2)
+    assert [r.kind for r in fake.requests[sent:]] == ["parity", "answer-pass"]
+    rerun = [(row["event"], row.get("ok")) for row in events(tmp_path)[seen:]]
+    assert rerun[:3] == [("reopen", None), ("validation", False), ("force-answer", None)]
+    assert ("resume", None) in rerun[3:]
+    assert rerun[-2:] == [("validation", True), ("done", None)]
+
+
 def test_an_answer_pass_that_ends_without_an_answer_counts(
     fake: FakeLMStudio, tmp_path: pathlib.Path
 ) -> None:
@@ -1268,4 +1650,14 @@ def test_an_answer_pass_that_ends_without_an_answer_counts(
     result = make_runner(fake, tmp_path, limits, expect_code_blocks=1).run()
 
     assert result.failure == "exhausted"
-    assert result.diagnostic.startswith("No valid answer after 1 answer passes (--answer-attempts).")
+    assert result.diagnostic.startswith(
+        "No valid answer after 1 answer passes (--answer-attempts). A rerun with the limit raised goes on "
+        "from here; one without starts over."
+    )
+
+    fake.answers = [CODE]
+    raised = dataclasses.replace(limits, answer_attempts=2)
+    result = make_runner(fake, tmp_path, raised, expect_code_blocks=1).run()
+    assert result.validated
+    assert (result.answer, result.answer_attempts) == (CODE.strip(), 2)
+    assert [r.kind for r in fake.streamed()].count("chat") == 1

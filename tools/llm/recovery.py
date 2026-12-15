@@ -6,6 +6,7 @@ The strategy for each kind is in docs/design/llm-continuation.md, in the recover
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 from lmstudio import DelegationError, HttpStatusError, ReplyCut, ServerUnreachable, StreamFailed
 
@@ -26,6 +27,9 @@ MODEL_OUTAGES = frozenset({"not-loaded", "gateway"})
 # Run failures the same command takes up where they stopped: the server or the model failed, or the model came
 # back with a window too small for the run. The task itself didn't fail.
 RESUMABLE_FAILURES = frozenset({"unreachable", "unstable", "outgrown"})
+# The limits a run can reach and go on from once they are raised, as `Limits` names them: a checkpoint names
+# the one its run reached, and a rerun looks it up by that name.
+LimitName = Literal["max_rounds", "answer_attempts"]
 
 
 def retry_delay(attempt: int) -> int:
@@ -61,3 +65,22 @@ def _reported_failure(text: str, status: int | None) -> str:
     if _NOT_LOADED.search(text):
         return "not-loaded"
     return "compute" if server_side else "refused"
+
+
+class RunFailed(DelegationError):
+    """The run can't go on.
+
+    `kind` is "refused" when the request can't be served as it stands, "unreachable" when the server or the
+    model didn't come back in time, "unstable" when they failed more often than --max-recoveries allows,
+    "outgrown" when what the run holds no longer fits the model's window, "unchecked" when an --expect-regex
+    pattern couldn't be checked against the answer in time, and "exhausted" when a limit was reached without a
+    valid answer. `limit` names the limit that ended an exhausted run, as `Limits` has it, and its value: a
+    rerun with it raised goes on from where the run stopped.
+    """
+
+    def __init__(
+        self, message: str, *, kind: str = "exhausted", limit: tuple[LimitName, int] | None = None
+    ) -> None:
+        super().__init__(message)
+        self.kind = kind
+        self.limit = limit

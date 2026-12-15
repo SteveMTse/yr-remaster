@@ -25,8 +25,9 @@ import host
 from budget import MAX_NOTES, MIN_ANSWER_RESERVE, MIN_SEGMENT, Budget
 from effort import API_EFFORT, choose_effort
 from formats import PromptFormat, ReplySplitter, format_for
-from lmstudio import DelegationError, HttpStatusError, LoadedModel, Server, instance_for
-from recovery import MODEL_OUTAGES, RESUMABLE_FAILURES, failure_kind, retry_delay
+from lmstudio import DelegationError, HttpStatusError, LoadedModel, Server
+from modelwatch import UNKNOWN_WINDOW, ModelWatch
+from recovery import MODEL_OUTAGES, RESUMABLE_FAILURES, RunFailed, failure_kind, retry_delay
 from runstate import EventLog, RunState, load_state, save_state
 
 # The margin grows when the server counts more than we did, up to this share of the window: a count far off is
@@ -34,13 +35,11 @@ from runstate import EventLog, RunState, load_state, save_state
 MAX_MARGIN_DIVISOR = 8
 # Characters per token assumed for text no server has counted: few, so that counts come out high.
 SAFE_CHARS_PER_TOKEN = 3.0
-# The window of a server that doesn't report one: the smallest any of our models is loaded with.
-UNKNOWN_WINDOW = 8192
-MODEL_POLL_SECONDS = 60
-MEMORY_WAIT_SECONDS = 600
-MEMORY_POLL_SECONDS = 30
 CHECKPOINT_SECONDS = 10.0
 LOOP_CHECK_CHARS = 400
+# A server's count of a reply's reasoning tokens is taken only within this factor of the characters' share:
+# LM Studio's oMLX engine counted about a fifth of them in chat replies that had an answer too.
+REPORTED_REASONING_FACTOR = 2
 # The end of each section a loop check looks at: room for the longest unit at an answer's count of rounds.
 LOOP_TAIL_CHARS = answers.LOOP_MAX_PERIOD * answers.ANSWER_LOOP_REPEATS
 TEMPERATURE_STEP = 0.2
@@ -60,11 +59,19 @@ COMPUTE_ERRORS_BEFORE_SHRINKING = 2
 RESUME_IN_A_LARGER_WINDOW = (
     "The same command goes on with the run once the model is loaded with a larger window; or split the task."
 )
+# What a run that reached a limit says it can do: it keeps its work, for a rerun with the limit raised.
+RAISE_TO_GO_ON = "A rerun with the limit raised goes on from here; one without starts over."
 # Requests in a row that must succeed before a halved budget is doubled back, after its first halving.
 RESTORE_AFTER = 4
+# The requests that take up the reasoning or the answer where an earlier one stopped: from its last token in
+# a raw prompt, or from the notes in a new chat, which is how a run without raw prompts goes on.
+CONTINUATIONS = frozenset({"reasoning", "answer", "restart"})
 # Engines whose raw replies show the reasoning's close marker and the end of turn. llama.cpp drops special
 # tokens from raw text, so where its reply turned from reasoning to answer can't be seen there.
 VISIBLE_MARKER_ENGINES = frozenset({"mlx-llm"})
+# Failures that last only a while, whatever the request: the model away, or the memory its prefill needs held
+# by another model. They are waited out, and say nothing about the request that met them.
+_PASSING_FAILURES = MODEL_OUTAGES | {"memory"}
 
 
 class _CompactionFailed(Exception):
@@ -73,20 +80,6 @@ class _CompactionFailed(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
-
-
-class RunFailed(DelegationError):
-    """The run can't go on.
-
-    `kind` is "refused" when the request can't be served as it stands, "unreachable" when the server or the
-    model didn't come back in time, "unstable" when they failed more often than --max-recoveries allows,
-    "outgrown" when what the run holds no longer fits the model's window, and "exhausted" when a limit was
-    reached without a valid answer.
-    """
-
-    def __init__(self, message: str, *, kind: str = "exhausted") -> None:
-        super().__init__(message)
-        self.kind = kind
 
 
 @dataclass(frozen=True)
@@ -254,10 +247,6 @@ class Runner:
         self._tokens: PromptFormat | None = None
         self._send_effort: str | None = None
         self._prepared = False
-        # One of the model's control tokens the prompt quotes, if it does.
-        self._control_token: str | None = None
-        # The model was unavailable since it was last taken: what depends on how it is served is found again.
-        self._model_away = False
         # The raw prompt's check met an engine error, and is retried once.
         self._raw_check_failed = False
         self._steps: dict[str, Callable[[], None]] = {
@@ -269,9 +258,19 @@ class Runner:
             "compact": self._compact,
         }
         saved = None if fresh or state_path is None else load_state(state_path)
-        resumed = _to_resume(saved, task.digest())
+        resumed = _to_resume(saved, task.digest(), limits)
         self.state = resumed or RunState(task_id=task_id, prompt_hash=task.digest(), model=task.model)
         self._resumed = resumed is not None
+        self._watch = ModelWatch(
+            server,
+            task.model,
+            self.state,
+            retries=limits.retries,
+            max_wait=limits.max_wait,
+            allow_reload=limits.allow_reload,
+            log=self._log,
+            sleep=sleep,
+        )
         if resumed is not None and saved is not None and saved.phase == "failed":
             self._log("reopen", phase=resumed.phase, after=saved.failure)
 
@@ -283,7 +282,9 @@ class Runner:
         try:
             while st.phase != "done":
                 try:
-                    if not self._prepared:
+                    # A whole answer kept from a run whose check failed is checked before anything else: it
+                    # needs neither the server nor the model, which may be gone by the time it is checked.
+                    if not self._prepared and not (st.phase == "answer" and st.answer_finished):
                         self._prepare()
                     self._step()
                 except RunFailed:
@@ -292,8 +293,9 @@ class Runner:
                     self._recover(error)
                 self._save()
         except RunFailed as error:
-            if error.kind in RESUMABLE_FAILURES:
+            if error.kind in RESUMABLE_FAILURES or error.limit:
                 st.resume_phase = st.phase
+            st.limit_reached, st.limit_at = error.limit or (None, 0)
             st.phase, st.failure, st.diagnostic = "failed", error.kind, str(error)
             self._log(
                 "failed",
@@ -313,11 +315,11 @@ class Runner:
     def _prepare(self) -> None:
         st = self.state
         self._log("resume" if self._resumed else "start", model=self._task.model, server=self._server.url)
-        model = self._find_model()
+        model = self._watch.find()
         if model is None:
             if not self._resumed:
-                raise RunFailed(self._not_loaded_message(), kind="refused")
-            model = self._await_model()
+                raise RunFailed(self._watch.not_loaded_message(), kind="refused")
+            model = self._watch.wait_for_model()
         self._model = model
         self._take_model(model)
         # Recorded once: a reload restores the model as the run found it. A window that changed later most
@@ -334,7 +336,7 @@ class Runner:
             st.prompt_tokens = self._count_prompt()
         self._check_fit(keep_run=self._resumed)
         self._prepared = True
-        self._model_away = False
+        self._watch.away = False
         self._log(
             "plan",
             engine=model.engine,
@@ -384,10 +386,10 @@ class Runner:
         fmt = format_for(model.architecture)
         prompt = self._task.system + self._task.user
         found = fmt.control_token.search(prompt) if fmt else None
-        self._control_token = found.group(0) if found else None
+        self.state.quoted_token = found.group(0) if found else None
         if fmt is None or found is None:
             return
-        self._log("control-tokens", token=self._control_token)
+        self._log("control-tokens", token=self.state.quoted_token)
         boundary = fmt.turn_token.search(prompt)
         if boundary is not None:
             raise RunFailed(
@@ -405,7 +407,7 @@ class Runner:
         if fmt is None or effort is None or not fmt.supports(effort):
             self._log("raw-unavailable", architecture=model.architecture, effort=effort)
             return None
-        if self._control_token is not None:
+        if self.state.quoted_token is not None:
             self._log("raw-unavailable", reason="the prompt holds the template's control tokens")
             return None
         return fmt
@@ -416,7 +418,7 @@ class Runner:
             self._validate()
             return
         self._enforce_limits()
-        self._memory_guard()
+        self._watch.guard_memory()
         self._refresh_model()
         self._steps[self._next_kind()]()
 
@@ -424,7 +426,9 @@ class Runner:
         st, limits = self.state, self._limits
         if st.rounds >= limits.max_rounds:
             raise RunFailed(
-                f"No valid answer within {limits.max_rounds} requests (--max-rounds).{self._problems()}"
+                f"No valid answer within {limits.max_rounds} requests (--max-rounds). {RAISE_TO_GO_ON}"
+                f"{self._problems()}",
+                limit=("max_rounds", limits.max_rounds),
             )
         if st.phase != "reasoning" or st.force_answer:
             return
@@ -568,10 +572,9 @@ class Runner:
         self._after_generation(self._stream(kind, "/v1/chat/completions", payload, expected, _chat_text))
 
     def _raw_reasoning(self) -> None:
-        st, fmt = self.state, self._require_fmt()
+        fmt = self._require_fmt()
         prompt = fmt.in_reasoning(self._task.system, self._task.user, self._effort(), self._fed_text())
         payload = self._raw_payload(prompt, self._reasoning_room(), self._task.temperature)
-        st.continuations += 1
         splitter = ReplySplitter(fmt, in_answer=False)
         expected = self._task_prompt()
         self._after_generation(self._stream("reasoning", "/v1/completions", payload, expected, splitter))
@@ -582,7 +585,6 @@ class Runner:
             self._task.system, self._task.user, self._effort(), self._fed_text(), self._defuse(st.answer)
         )
         payload = self._raw_payload(prompt, self._answer_room(), self._answer_temperature())
-        st.continuations += 1
         splitter = ReplySplitter(fmt, in_answer=True)
         expected = self._task_prompt(st.answer_tokens)
         self._after_generation(self._stream("answer", "/v1/completions", payload, expected, splitter))
@@ -627,12 +629,21 @@ class Runner:
 
     def _validate(self) -> None:
         st = self.state
-        problems = answers.check_answer(
-            st.answer,
-            finished=True,
-            expect_regex=self._task.expect_regex,
-            expect_code_blocks=self._task.expect_code_blocks,
-        )
+        try:
+            problems = answers.check_answer(
+                st.answer,
+                finished=True,
+                expect_regex=self._task.expect_regex,
+                expect_code_blocks=self._task.expect_code_blocks,
+            )
+        except answers.PatternCheckError as error:
+            raise RunFailed(
+                f"{error} A pattern with an unbounded quantifier inside a repeated group can backtrack "
+                "without end on an answer it doesn't match: anchor it, and keep each repeated group to one "
+                "way of matching. The answer is kept: a rerun of the same task with new patterns checks it "
+                "without asking the model again.",
+                kind="unchecked",
+            ) from error
         st.problems = [f"{p.code}: {p.detail}" for p in problems]
         self._log("validation", ok=not problems, problems=st.problems, answer_chars=len(st.answer))
         if not problems:
@@ -644,8 +655,9 @@ class Runner:
 
     def _passes_spent(self) -> RunFailed:
         return RunFailed(
-            f"No valid answer after {self.state.answer_attempts} answer passes (--answer-attempts)."
-            f"{self._problems()}"
+            f"No valid answer after {self.state.answer_attempts} answer passes (--answer-attempts). "
+            f"{RAISE_TO_GO_ON}{self._problems()}",
+            limit=("answer_attempts", self._limits.answer_attempts),
         )
 
     def _after_generation(self, seg: _Segment) -> None:
@@ -657,6 +669,9 @@ class Runner:
         st.empty_segments = 0 if reasoning_chars or answer_chars else st.empty_segments + 1
         if st.empty_segments >= MAX_EMPTY_SEGMENTS:
             raise RunFailed(f"{MAX_EMPTY_SEGMENTS} requests in a row produced no text.")
+        if seg.overflowed:
+            # It ended past the window, where nothing it did counts: the overflow has set the next step.
+            return
         if seg.looped:
             st.loops += 1
             if seg.looped == "answer" or st.loops >= MAX_REASONING_LOOPS:
@@ -671,13 +686,19 @@ class Runner:
                 self._log("end-without-answer", kind=seg.kind)
                 self._force_answer("the reply ended without an answer")
         elif seg.finish == "length":
-            if seg.kind == "reasoning" and not self._markers_visible():
-                # The reply may have closed its reasoning unseen and be in its answer: continued as reasoning,
-                # the model would take its answer for a draft and start over. Its notes keep either.
-                self._log("hidden-markers", detail="compacting before the reply continues")
-                st.must_compact = True
+            self._compact_if_markers_hidden(seg)
         else:
             self._log("finish-unknown", kind=seg.kind, finish=seg.finish)
+
+    def _compact_if_markers_hidden(self, seg: _Segment) -> None:
+        """Compact before a raw reasoning segment cut short goes on, on an engine that hides the markers.
+
+        The reply may have closed its reasoning unseen and be in its answer: continued as reasoning, the model
+        would take its answer for a draft and start over. Its notes keep either. That is for what the reply
+        holds, not for room, so a run taken up in a larger window compacts it too."""
+        if seg.kind == "reasoning" and not self._markers_visible():
+            self._log("hidden-markers", detail="compacting before the reply continues")
+            self.state.must_compact = True
 
     def _restore_budget(self) -> None:
         """Double a budget halved for compute errors back, once enough requests in a row have succeeded.
@@ -733,13 +754,22 @@ class Runner:
         # Each piece is a request, and one must be left for the answer.
         left = self._limits.max_rounds - st.rounds
         if len(pieces) >= left:
-            raise RunFailed(
-                f"The reasoning takes {len(pieces)} compaction requests in the {budget.window}-token window, "
-                f"and only {left} of --max-rounds are left, one of them for the answer. The same command "
-                "goes on with the run once the model is loaded with a larger window, or with a larger "
-                "--max-rounds.",
-                kind="outgrown",
+            requests = _plural(len(pieces), "compaction request")
+            shortfall = (
+                f"The reasoning takes {requests} in the {budget.window}-token window and the answer one "
+                f"more, but --max-rounds leaves {left}."
             )
+            # A model back with a smaller window than the run had is what made the pieces too many: its
+            # window back lets the same command go on, and so do more requests. With the window as it was,
+            # only more requests can.
+            if self._model is not None and self._model.window < (st.model_window or 0):
+                raise RunFailed(
+                    f"{shortfall} The same command goes on with the run once the model is loaded with a "
+                    "larger window, and a rerun with --max-rounds raised goes on in this one; or split "
+                    "the task.",
+                    kind="outgrown",
+                )
+            raise RunFailed(f"{shortfall} {RAISE_TO_GO_ON}", limit=("max_rounds", self._limits.max_rounds))
         # Kept in the state across the steps a compaction can take (a new window, a failed piece or a stopped
         # run ends one early), so that its progress is judged against the notes it began with.
         before = st.notes_before_compaction
@@ -747,52 +777,70 @@ class Runner:
             before = st.notes
             st.notes_before_compaction = before
         for index, piece in enumerate(pieces):
-            if index:
-                # Each piece is a request like any other. The model may have come back with another window
-                # since the last one, or its count widened the margin, and the pieces left were sized for the
-                # old budget: the rest is planned again from what has landed.
-                self._memory_guard()
-                self._refresh_model()
-                if self._budget() != budget:
-                    self._log(
-                        "compaction-replanned",
-                        condensed=index,
-                        left=len(pieces) - index,
-                        window=self._window(),
-                        margin_extra=st.margin_extra,
-                    )
-                    return
+            if index and self._replanned(budget, condensed=index, left=len(pieces) - index):
+                return
             # A loop cut off the reasoning was at its end, so only the last piece holds it.
             looped = st.looped and index == len(pieces) - 1
             try:
                 notes, notes_tokens = self._compact_once(st.notes, st.notes_tokens, piece, cap, looped=looped)
             except _CompactionFailed as failure:
-                st.compaction_failures += 1
-                self._log("compaction-failed", reason=failure.reason, count=st.compaction_failures)
-                if st.compaction_failures >= MAX_COMPACTION_FAILURES:
-                    raise RunFailed(
-                        f"Compaction failed {st.compaction_failures} times, the last because "
-                        f"{failure.reason}."
-                    ) from None
+                self._compaction_failed(failure)
                 return
-            # Each piece lands before the next is sent, its request counted with it: after a failure, a new
-            # window or a stop, the run goes on from the pieces left.
-            rest = st.reasoning[len(piece) :]
-            rest_tokens = self._piece_tokens(rest)
-            # The pieces of one compaction are one stretch of reasoning, archived as one.
-            if st.compaction_pieces:
-                st.archive[-1] += piece
-            else:
-                st.archive.append(piece)
-            st.reasoning, st.reasoning_tokens = rest, rest_tokens
-            st.notes, st.notes_tokens = notes, notes_tokens
-            st.compaction_failures = 0
-            st.compaction_pieces += 1
+            self._land_piece(piece, notes, notes_tokens)
             # Recorded in the checkpoint of its last piece: a run stopped after that save must never resume
             # with every piece landed but the compaction unrecorded.
             if index == len(pieces) - 1:
                 self._finish_compaction(before)
             self._save()
+
+    def _replanned(self, budget: Budget, *, condensed: int, left: int) -> bool:
+        """Whether the pieces left must be planned again before the next is sent.
+
+        Each piece is a request like any other. The model may have come back with another window since the
+        last one, or its count widened the margin, and the pieces left were sized for the old budget: the
+        rest is planned again from what has landed.
+        """
+        self._watch.guard_memory()
+        self._refresh_model()
+        if self._budget() == budget:
+            return False
+        self._log(
+            "compaction-replanned",
+            condensed=condensed,
+            left=left,
+            window=self._window(),
+            margin_extra=self.state.margin_extra,
+        )
+        return True
+
+    def _compaction_failed(self, failure: _CompactionFailed) -> None:
+        """Count a piece whose notes can't be used; only failures in a row stop the run."""
+        st = self.state
+        st.compaction_failures += 1
+        self._log("compaction-failed", reason=failure.reason, count=st.compaction_failures)
+        if st.compaction_failures >= MAX_COMPACTION_FAILURES:
+            raise RunFailed(
+                f"Compaction failed {st.compaction_failures} times, the last because {failure.reason}."
+            ) from None
+
+    def _land_piece(self, piece: str, notes: str, notes_tokens: int) -> None:
+        """Take a condensed piece off the reasoning, and its notes in.
+
+        Each piece lands before the next is sent, its request counted with it: after a failure, a new window
+        or a stop, the run goes on from the pieces left.
+        """
+        st = self.state
+        rest = st.reasoning[len(piece) :]
+        rest_tokens = self._piece_tokens(rest)
+        # The pieces of one compaction are one stretch of reasoning, archived as one.
+        if st.compaction_pieces:
+            st.archive[-1] += piece
+        else:
+            st.archive.append(piece)
+        st.reasoning, st.reasoning_tokens = rest, rest_tokens
+        st.notes, st.notes_tokens = notes, notes_tokens
+        st.compaction_failures = 0
+        st.compaction_pieces += 1
 
     def _finish_compaction(self, before: str) -> None:
         """Record the compaction whose last piece has landed; `before` is the notes it began with."""
@@ -953,6 +1001,8 @@ class Runner:
                 self._store(seg)
             self._account(seg, expected, outcome, self._clock() - started)
         self._replied()
+        if kind in CONTINUATIONS:
+            st.continuations += 1
         return seg
 
     def _replied(self) -> None:
@@ -1029,41 +1079,75 @@ class Runner:
             completion_tokens=completion or None,
             reasoning_tokens=reasoning_tokens,
             answer_tokens=answer_tokens,
+            reported_reasoning=_reported_reasoning(seg.usage) or None,
             context_used=share,
             seconds=round(seconds, 1),
         )
+        overflow = used - (self._model.window if self._model else UNKNOWN_WINDOW) if prompt else 0
+        condense = False
+        if overflow > 0 and seg.kind == "compaction":
+            # Its notes were written without the start of what they condense: the compaction is done again.
+            self._log("overflow", kind=seg.kind, tokens=overflow)
+            seg.overflowed = True
+        elif overflow > 0:
+            condense = self._overflowed(seg, overflow, reasoning_tokens, answer_tokens)
         # The margin of the text sent back allows for the server's count of it to be above ours; a count
-        # further above means the margin is too small.
-        if prompt > expected.tokens + self._budget().margin(expected.fed):
-            self._raise_margin(prompt - expected.tokens)
+        # further above means the margin is too small, as does an overflow.
+        undercount = prompt - expected.tokens
+        undercounted = undercount > self._budget().margin(expected.fed)
+        widen = max(undercount if undercounted else 0, overflow)
+        if widen > 0:
+            self._widen_margin(widen)
+        if undercounted:
             self._log(
                 "prompt-undercounted", expected=expected.tokens, actual=prompt, margin_extra=st.margin_extra
             )
-        overflow = used - (self._model.window if self._model else UNKNOWN_WINDOW) if prompt else 0
-        if overflow <= 0:
-            return
-        if seg.kind == "compaction":
-            # Its notes were written without the start of what they condense: the compaction is done again.
-            self._log("overflow", kind=seg.kind, tokens=overflow)
-            self._raise_margin(overflow)
-            seg.overflowed = True
-        else:
-            self._overflowed(seg, overflow)
+        # Checked once the overflow is settled: a margin the window can't give fails the run, whose
+        # checkpoint must keep none of the reply past the window.
+        if widen > 0:
+            self._check_fit(keep_run=True)
+        # Only a run that goes on in this window condenses for room: one that failed goes on in a larger
+        # window, which has room for what it keeps.
+        st.must_compact = st.must_compact or condense
 
-    def _overflowed(self, seg: _Segment, overflow: int) -> None:
-        """The engine generated past the window and lost context: what came after can't be trusted."""
+    def _overflowed(self, seg: _Segment, overflow: int, reasoning_tokens: int, answer_tokens: int) -> bool:
+        """The engine generated past the window and lost context: the reply's last `overflow` tokens can't be
+        trusted. The reply ends with its answer, so they come off the answer first, then off the reasoning,
+        and never off what the request was sent with.
+
+        An answer cut alone came after whole reasoning, and is asked for again. Reasoning cut was still going
+        on where the window ended, the answer with it: the reasoning goes on from there rather than to an
+        answer it didn't reach. Where any of it is left, it is condensed first for room, which this returns,
+        and, from a raw segment on an engine that hides the markers, as at the segment's token limit. In an
+        answer pass, though, reasoning only leads to the answer the run asked for: it is asked for again."""
         st = self.state
-        drop = math.ceil(overflow * st.chars_per_token())
-        self._log("overflow", tokens=overflow, chars_dropped=drop)
-        self._raise_margin(overflow)
-        if seg.answer_parts:
-            st.answer = st.answer[: max(len(seg.answer_base), len(st.answer) - drop)]
-            st.answer_tokens = max(0, st.answer_tokens - overflow)
+        reasoning_chars, answer_chars = seg.new_chars()
+        per_token = st.chars_per_token()
+        answer_drop, answer_cut = _overrun(answer_chars, answer_tokens, overflow, per_token)
+        reasoning_drop, reasoning_cut = _overrun(
+            reasoning_chars, reasoning_tokens, overflow - answer_cut, per_token
+        )
+        self._log(
+            "overflow",
+            tokens=overflow,
+            answer_chars_dropped=answer_drop,
+            reasoning_chars_dropped=reasoning_drop,
+        )
+        st.answer = st.answer[: len(st.answer) - answer_drop]
+        st.answer_tokens -= answer_cut
+        st.reasoning = st.reasoning[: len(st.reasoning) - reasoning_drop]
+        st.reasoning_tokens -= reasoning_cut
+        seg.overflowed = True
+        if reasoning_drop and seg.kind != "answer-pass":
+            st.phase, st.answer_finished = "reasoning", False
+            if st.reasoning_tokens > 0:
+                self._compact_if_markers_hidden(seg)
+            return st.reasoning_tokens > 0
+        if reasoning_drop:
+            self._force_answer("the answer pass's reasoning ran past the window")
+        elif answer_drop:
             self._force_answer("the answer ran past the window")
-        else:
-            st.reasoning = st.reasoning[: max(len(seg.reasoning_base), len(st.reasoning) - drop)]
-            st.reasoning_tokens = max(0, st.reasoning_tokens - overflow)
-            st.must_compact = True
+        return False
 
     # ------------------------------------------------------------------ recovery
 
@@ -1087,7 +1171,9 @@ class Runner:
         if failure == "overflow":
             if not self._prepared:
                 raise RunFailed(f"The prompt alone doesn't fit the model's window: {error}", kind="refused")
-            self._raise_margin(st.margin_extra + max(128, self._window() // 32))
+            self._widen_margin(st.margin_extra + max(128, self._window() // 32))
+            self._check_fit(keep_run=True)
+            # Only once the run goes on in this window, as after an overrun.
             st.must_compact = st.reasoning_tokens > 0
         elif failure == "compute":
             st.compute_errors += 1
@@ -1106,103 +1192,22 @@ class Runner:
         elif failure in MODEL_OUTAGES:
             # The model list can't say when a model it still shows is served again: only a request can. One
             # gone from the list is waited for, or reloaded, by the model check before the next request.
-            self._poll_model(str(error))
+            self._watch.poll(str(error))
         else:
-            self._wait_for_server(error)
-
-    def _wait_for_server(self, error: DelegationError) -> None:
-        waited = 0.0
-        for attempt in range(self._limits.retries):
-            delay = retry_delay(attempt)
-            if waited + delay > self._limits.max_wait:
-                break
-            self._log("wait-server", seconds=delay, attempt=attempt + 1, retries=self._limits.retries)
-            self._sleep(delay)
-            waited += delay
-            if self._server.reachable():
-                self._log("server-back", waited=waited)
-                return
-        raise RunFailed(
-            f"{error} The server didn't come back within {waited:g} s (--retries, --max-wait).",
-            kind="unreachable",
-        )
-
-    def _find_model(self) -> LoadedModel | None:
-        models = self._server.loaded_models()
-        if models is not None:
-            return instance_for(models, self._task.model)
-        # LM Studio before 0.4 has only /api/v0/models, without engines or reasoning options.
-        states = self._server.model_states()
-        if states is None:
-            return LoadedModel(self._task.model, self._task.model, "", UNKNOWN_WINDOW, 1, "", (), None)
-        state = next((s for s in states if s.id == self._task.model), None)
-        if state is None or state.state != "loaded":
-            return None
-        window = state.loaded_context or UNKNOWN_WINDOW
-        return LoadedModel(self._task.model, self._task.model, "", window, 1, "", (), None)
-
-    def _not_loaded_message(self) -> str:
-        url = self._server.url
-        if self._task.model not in self._server.list_models():
-            return f"LM Studio at {url} has no model {self._task.model!r}; see --list-models."
-        return (
-            f"{self._task.model} is not loaded on {url}, as after a restart. Load it in LM Studio, then run "
-            "this again: a request would load it with default settings."
-        )
+            self._watch.wait_for_server(error)
 
     def _refresh_model(self) -> None:
         """Check before a request that the model is still loaded, and its window; reload or wait if not."""
-        model = self._find_model() or self._await_model()
+        model = self._watch.find() or self._watch.wait_for_model()
         if self._model is not None and model.window != self._model.window:
             self._log("window-changed", old=self._model.window, new=model.window)
             self._model = model
             self._check_fit(keep_run=True)
         self._model = model
-        if self._model_away:
-            self._model_away = False
+        if self._watch.away:
+            self._watch.away = False
             self._log("model-retaken", model=model.id, engine=model.engine, window=model.window)
             self._take_model(model)
-
-    def _await_model(self) -> LoadedModel:
-        st, limits = self.state, self._limits
-        self._log("model-gone", model=self._task.model, local=st.model_local)
-        if st.model_local and limits.allow_reload and st.model_key and st.model_window:
-            outcome = host.reload_model(
-                st.model_key, self._task.model, st.model_window, st.model_parallel or 1
-            )
-            self._log("reload", ok=outcome.ok, detail=outcome.detail)
-            model = self._find_model() if outcome.ok else None
-            if model is not None:
-                self._model_away = True
-                return model
-        while True:
-            self._poll_model(f"{self._task.model} is no longer loaded.")
-            model = self._find_model()
-            if model is not None:
-                self._log("model-back", waited=st.model_waited)
-                return model
-
-    def _poll_model(self, reason: str) -> None:
-        """Wait one poll for a model that is unavailable; --max-wait bounds the polls of one outage."""
-        st = self.state
-        if st.model_waited + MODEL_POLL_SECONDS > self._limits.max_wait:
-            raise RunFailed(
-                f"{reason} It didn't come back within {st.model_waited:g} s (--max-wait).", kind="unreachable"
-            )
-        self._log("wait-model", seconds=MODEL_POLL_SECONDS, waited=st.model_waited)
-        self._model_away = True
-        self._sleep(MODEL_POLL_SECONDS)
-        st.model_waited += MODEL_POLL_SECONDS
-
-    def _memory_guard(self) -> None:
-        """Before a request to this Mac's model, wait out critical memory pressure rather than add to it."""
-        if not self.state.model_local:
-            return
-        waited = 0
-        while (host.memory_pressure() or 0) >= host.PRESSURE_CRITICAL and waited < MEMORY_WAIT_SECONDS:
-            self._log("memory-wait", seconds=MEMORY_POLL_SECONDS, waited=waited)
-            self._sleep(MEMORY_POLL_SECONDS)
-            waited += MEMORY_POLL_SECONDS
 
     # ------------------------------------------------------------------ token arithmetic
 
@@ -1221,11 +1226,11 @@ class Runner:
             margin_extra=st.margin_extra,
         )
 
-    def _raise_margin(self, tokens: int) -> None:
-        """Keep at least `tokens` more free below the window from now on, and check the prompt still fits."""
+    def _widen_margin(self, tokens: int) -> None:
+        """Keep at least `tokens` more free below the window from now on. The caller checks the prompt still
+        fits once what the run keeps is settled."""
         st = self.state
         st.margin_extra = min(max(st.margin_extra, tokens), self._window() // MAX_MARGIN_DIVISOR)
-        self._check_fit(keep_run=True)
 
     def _answer_reserve(self) -> int:
         return self._limits.answer_reserve or max(MIN_ANSWER_RESERVE, self._window() // 4)
@@ -1363,11 +1368,12 @@ class Runner:
                 )
             except HttpStatusError as error:
                 failure = failure_kind(error)
-                # An outage says nothing about raw prompts, and one engine error may be a passing fault: the
-                # runner recovers as after any other request, then makes the check again. A second engine
-                # error, or any other answer to this one-token request, says the engine won't take the raw
-                # prompt: the run goes on over chats, rather than resending it until the recoveries run out.
-                if failure in MODEL_OUTAGES or (failure == "compute" and not self._raw_check_failed):
+                # An outage or a memory guard's refusal says nothing about raw prompts, and one engine error
+                # may be a passing fault: the runner recovers as after any other request, then makes the check
+                # again. A second engine error in a row, or any other answer to this one-token request, says
+                # the engine won't take the raw prompt: the run goes on over chats, rather than resending it
+                # until the recoveries run out.
+                if failure in _PASSING_FAILURES or (failure == "compute" and not self._raw_check_failed):
                     self._raw_check_failed = failure == "compute"
                     raise
                 self._log("raw-count-failed", status=error.status, error=str(error)[:400])
@@ -1492,10 +1498,11 @@ class Runner:
         )
 
     def _result_warnings(self) -> tuple[str, ...]:
-        if self._control_token is None:
+        token = self.state.quoted_token
+        if token is None:
             return ()
         return (
-            f"The prompt quotes {self._control_token!r}, one of the model's own control tokens: the model "
+            f"The prompt quotes {token!r}, one of the model's own control tokens: the model "
             "reads it as a marker, not as text, and may misread the task. Describe such tokens instead of "
             "quoting them.",
         )
@@ -1517,18 +1524,37 @@ def _int(value: Any) -> int:
 
 def _split_completion(seg: _Segment, completion: int) -> tuple[int, int]:
     """(reasoning, answer) tokens of a segment's `completion`: the server's count of the reasoning for a
-    chat reply with text in both, where the server gives one, else the characters' share, which gives a
-    reply with text in one of them all its tokens there."""
+    chat reply with text in both, where the server gives one within REPORTED_REASONING_FACTOR of the
+    characters' share, else that share, which gives a reply with text in one of them all its tokens there."""
     reasoning_chars, answer_chars = seg.new_chars()
+    by_share = round(completion * reasoning_chars / max(1, reasoning_chars + answer_chars))
     reported = _reported_reasoning(seg.usage)
     # LM Studio's llama.cpp engine has counted part of a reply that ended inside its reasoning outside it:
     # taken as tokens of an answer the reply didn't have, they went missing from the reasoning sent back.
-    if seg.chat and reported and reasoning_chars and answer_chars:
-        reasoning_tokens = min(reported, completion)
-    else:
-        share = reasoning_chars / max(1, reasoning_chars + answer_chars)
-        reasoning_tokens = round(completion * share)
+    trusted = (
+        seg.chat
+        and reasoning_chars > 0
+        and answer_chars > 0
+        and by_share <= reported * REPORTED_REASONING_FACTOR
+        and reported <= by_share * REPORTED_REASONING_FACTOR
+    )
+    reasoning_tokens = min(reported, completion) if trusted else by_share
     return reasoning_tokens, completion - reasoning_tokens
+
+
+def _overrun(chars: int, tokens: int, overflow: int, per_token: float) -> tuple[int, int]:
+    """The characters and tokens to drop from the end of one section of a reply, `chars` long in `tokens`
+    tokens, that the last `overflow` tokens of the reply reach into: all of it once they reach its start."""
+    if overflow <= 0:
+        return 0, 0
+    if overflow >= tokens:
+        return chars, tokens
+    return min(chars, math.ceil(overflow * per_token)), overflow
+
+
+def _plural(number: int, noun: str) -> str:
+    """`number` and `noun`, plural but for one."""
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
 
 
 def _reported_reasoning(usage: dict[str, Any]) -> int:
@@ -1536,10 +1562,30 @@ def _reported_reasoning(usage: dict[str, Any]) -> int:
     return _int(details.get("reasoning_tokens")) if isinstance(details, dict) else 0
 
 
-def _to_resume(saved: RunState | None, digest: str) -> RunState | None:
-    """The checkpoint to take up: an unfinished run of this task, or one its server or model failed."""
+def _to_resume(saved: RunState | None, digest: str, limits: Limits) -> RunState | None:
+    """The checkpoint to take up: an unfinished run of this task, one that its server, its model or a
+    pattern failed, or one that reached a limit now raised."""
     if saved is None or saved.prompt_hash != digest:
         return None
+    if (
+        saved.phase == "failed"
+        and saved.limit_reached is not None
+        and saved.resume_phase
+        and getattr(limits, saved.limit_reached, 0) > saved.limit_at
+    ):
+        # Its work is whole, and what ended it allows more now: it goes on as it was.
+        return dataclasses.replace(
+            saved,
+            phase=saved.resume_phase,
+            resume_phase=None,
+            failure=None,
+            diagnostic="",
+            limit_reached=None,
+            limit_at=0,
+        )
+    if saved.phase == "failed" and saved.failure == "unchecked":
+        # Only the check failed: the answer is whole, and this run's patterns check it again.
+        return dataclasses.replace(saved, phase="answer", failure=None, diagnostic="")
     if saved.phase == "failed" and saved.failure in RESUMABLE_FAILURES and saved.resume_phase:
         # The outage or the faults are over, or this run will find out: what counted them starts again, and
         # the engine is trusted with a whole budget again.

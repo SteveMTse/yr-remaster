@@ -441,12 +441,13 @@ def test_a_model_back_with_a_smaller_window_has_its_reasoning_compacted_in_piece
     assert events(tmp_path, "compaction")[0]["pieces"] == 13
 
 
+@pytest.mark.parametrize("remedy", ["window", "requests"])
 def test_pieces_that_need_more_requests_than_are_left_keep_the_run(
-    fake: FakeLMStudio, tmp_path: pathlib.Path
+    fake: FakeLMStudio, tmp_path: pathlib.Path, remedy: str
 ) -> None:
     """Pieces that use up the requests left would end the run at --max-rounds with no answer and no word of
     why; said up front, the run stops and keeps its reasoning, which the same command takes up once the
-    model has its window back."""
+    model has its window back, and a rerun with more requests takes up in the window it has now."""
     fake.model = Model(steps=1200, window=65536)
     fake.faults = {1: Fault("unload-after")}
 
@@ -456,15 +457,59 @@ def test_pieces_that_need_more_requests_than_are_left_keep_the_run(
     stopped = make_runner(fake, tmp_path, FAST, sleep=sleep).run()
     assert stopped.failure == "outgrown"
     assert stopped.diagnostic == (
-        "The reasoning takes 86 compaction requests in the 2048-token window, and only 39 of --max-rounds "
-        "are left, one of them for the answer. The same command goes on with the run once the model is "
-        "loaded with a larger window, or with a larger --max-rounds."
+        "The reasoning takes 86 compaction requests in the 2048-token window and the answer one more, but "
+        "--max-rounds leaves 39. The same command goes on with the run once the model is loaded with a "
+        "larger window, and a rerun with --max-rounds raised goes on in this one; or split the task."
     )
     assert [r.kind for r in fake.streamed()] == ["chat"]
-    fake.model.window = 65536
-    resumed = make_runner(fake, tmp_path, FAST).run()
+    if remedy == "window":
+        fake.model.window = 65536
+        resumed = make_runner(fake, tmp_path, FAST).run()
+    else:
+        resumed = make_runner(fake, tmp_path, dataclasses.replace(FAST, max_rounds=200)).run()
     assert resumed.validated
     assert [r.kind for r in fake.streamed()].count("chat") == 1
+    check_clean(fake, tmp_path)
+
+
+@pytest.mark.parametrize(("max_rounds", "stopped"), [(10, True), (11, False)])
+def test_pieces_that_leave_no_request_for_the_answer_wait_for_more_requests(
+    fake: FakeLMStudio, tmp_path: pathlib.Path, max_rounds: int, stopped: bool
+) -> None:
+    """In the window the run has always had, only more requests let it go on: said to need a larger window,
+    it would fail the same way each time the same command ran it. One request left besides the pieces
+    is enough."""
+    task = continuation.Task(system=SYSTEM, user=USER, task=USER, model="coder")
+    reasoning = fake.model.reasoning_from(1)
+    saved = runstate.RunState(
+        task_id="t",
+        prompt_hash=task.digest(),
+        model="coder",
+        phase="answer",
+        reasoning=reasoning,
+        reasoning_tokens=len(reasoning) // 4,
+        answer="The train arrives",
+        answer_tokens=1200,
+        rounds=9,
+    )
+    runstate.save_state(tmp_path / "state.json", saved)
+    limits = dataclasses.replace(small_window(2048), max_rounds=max_rounds)
+
+    result = make_runner(fake, tmp_path, limits).run()
+
+    assert result.validated is not stopped
+    if stopped:
+        assert result.failure == "exhausted"
+        assert result.diagnostic == (
+            "The reasoning takes 1 compaction request in the 2048-token window and the answer one more, but "
+            "--max-rounds leaves 1. A rerun with the limit raised goes on from here; one without starts over."
+        )
+        assert fake.streamed() == []
+        result = make_runner(fake, tmp_path, dataclasses.replace(limits, max_rounds=11)).run()
+        assert result.validated
+        assert len(events(tmp_path, "reopen")) == 1
+    assert [r.kind for r in fake.streamed()] == ["compaction", "raw-answer"]
+    assert result.rounds == 11
     check_clean(fake, tmp_path)
 
 
@@ -727,7 +772,7 @@ def test_memory_pressure_between_pieces_holds_the_next_one(
 
     result = make_runner(fake, tmp_path, FAST, sleep=sleep).run()
     assert result.validated
-    assert [(row["seconds"], row["waited"]) for row in events(tmp_path, "memory-wait")] == [(30, 0)]
+    assert [(row["seconds"], row["waited"]) for row in events(tmp_path, "pressure-wait")] == [(30, 0)]
     check_clean(fake, tmp_path)
 
 

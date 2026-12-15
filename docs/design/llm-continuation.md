@@ -94,10 +94,11 @@ is reached. All state is checkpointed to disk, so a killed run resumes.
 MacBook's model a raw reasoning segment can close the reasoning, give the answer and end the
 turn without a visible trace. Continued as reasoning, that text makes the model take its own
 answer for a draft and write it again: in a live test the model did so 38 times, until the
-request limit. So on such an engine a raw reasoning segment that stops at its token limit is
-compacted before the reply goes on (the notes keep whatever it held, reasoning or answer), and
-one that ends with an end-of-sequence gets an answer pass, behind a close marker we place
-ourselves. On the MLX engine the markers are visible and the reply simply continues.
+request limit. So on such an engine a raw reasoning segment that stops at its token limit, or
+is cut past the window, is compacted before the reply goes on, in whatever window the run goes
+on in (the notes keep whatever it held, reasoning or answer), and one that ends with an
+end-of-sequence gets an answer pass, behind a close marker we place ourselves. On the MLX
+engine the markers are visible and the reply simply continues.
 
 A model whose rendering can't be verified gets chat segments only: its continuation starts
 again from compacted notes, not from the exact token where it stopped, and when the notes leave
@@ -120,7 +121,9 @@ code builds them from the formats' constants. Text the model wrote that quotes o
 control tokens is sent back (in a raw prompt, a chat message or a compaction request) with a
 stand-in in its place, such as `<END-THINK>` for the reasoning's close marker or `<IM-END>` for
 the end of a Qwen turn: sent back as written, the server would read the token, and the model
-would find its reasoning or its turn ended where it had only quoted it.
+would find its reasoning or its turn ended where it had only quoted it. The checkpoint
+keeps the token the prompt quotes, so that a rerun that checks a kept answer without the
+model still warns of it.
 
 ### Budgets
 
@@ -140,11 +143,14 @@ it, found by binary search, so no two places can disagree about what fits.
   widened the margin for the rest of its run while the check held them to the margin of a
   request that sent nothing back. No request is ever sent with `max_tokens` below 1;
 - a reply's tokens are split between its reasoning and its answer by the server's count of
-  the reasoning only when the reply has text in both; a reply with text in one has all its
-  tokens there. LM Studio's llama.cpp engine counted a few hundred tokens of two replies that
-  ended inside their reasoning, with no answer, outside the reasoning: taken as an answer the
-  reply didn't have, they went missing from the reasoning sent back, and in a test the
-  request after such a reply was sized past the window;
+  the reasoning only when the reply has text in both, and the count is within a factor of
+  two of the characters' share; otherwise by that share, so a reply with text in only one
+  of the two has all its tokens counted there. LM Studio's llama.cpp engine counted a few
+  hundred tokens of two replies that ended inside their reasoning, with no answer, outside
+  the reasoning: taken as an answer the reply didn't have, they went missing from the
+  reasoning sent back, and in a test the request after such a reply was sized past the
+  window. Its oMLX engine counted about a fifth of the reasoning of chat replies that had
+  an answer too (tasks 0834 and 0836);
 - an **answer reserve** (default a quarter of the window, at least 1,024 tokens) is kept: notes
   are capped at a fifth of the window, kept within 256 to 8,192 tokens, and the cap lowered
   until notes that size leave an answer pass its reserve, and leave the compaction that
@@ -213,9 +219,11 @@ progress (below) is judged against those notes, not against what its last step a
 recorded as done in the checkpoint of its last piece, so a run stopped after that save never
 resumes with every piece landed and the compaction unrecorded. Notes that leave no room at all
 fail the run as `outgrown`, which keeps it for the model to come back with a larger window
-(Recovery). Pieces that would need as many requests as `--max-rounds` has left fail the run
-as `outgrown` too, with a diagnostic: the same command takes it up with a larger
-`--max-rounds`, or once the model has a larger window.
+(Recovery). Pieces that would leave no request for the answer under `--max-rounds` fail the
+run with a diagnostic: as `outgrown` when the model came back with a smaller window than
+the run had, which the same command takes up once the window is back and a rerun with a
+larger `--max-rounds` takes up in the window it has, and otherwise as `exhausted`, which
+only a rerun with a larger `--max-rounds` takes up (Limits).
 
 Notes that gain fewer than 200 characters of new or changed lines mean no progress; after two
 such compactions in a row the runner moves to the answer pass. A compaction made during the
@@ -237,6 +245,13 @@ An answer is accepted only if:
 - it isn't empty, and its code fences are balanced;
 - it doesn't end in a repetition loop;
 - it meets the task's own checks, when given: `--expect-code-blocks N`, `--expect-regex`.
+
+A task's `--expect-regex` patterns run in an interpreter of their own, and get 10 seconds
+together: the interpreter's lock is held for the whole of a match, so only a separate
+process can stop a pattern that backtracks without end, as one with an unbounded quantifier
+inside a repeated group does on an answer it doesn't match (task 0762 sat in one for 21
+minutes). A run whose answer can't be checked against its patterns in time ends `unchecked`
+and keeps its answer, which a rerun of the same task with new patterns checks.
 
 A truncated answer is continued. When the answer leaves too little room to go on (less than 512
 tokens), the runner first condenses any reasoning still uncompacted (if there are at least 512
@@ -261,8 +276,8 @@ diagnostic, never with the partial text as its answer.
 |---|---|---|
 | Server unreachable, stream or reply cut mid-answer | connection errors, a stream without its last event | keep the partial text; wait for the server with pauses growing from 10 s to 5 min, for up to `--max-wait` in all (default 2 h); continue from the partial text |
 | Stalled stream | no token for `--idle-timeout` | close the stream (the slot frees itself), then as above |
-| Prompt over the window | HTTP 400 naming the context length | before anything was generated: refuse; later: widen the margin (a thirty-second of the window, at least 128 tokens, within the cap) and compact |
-| Silent overflow | `prompt + completion > W` in the usage | drop the overflowing tail of the segment, widen the margin, and compact before continuing; a compaction that overflowed is made again (Compaction) |
+| Prompt over the window | HTTP 400 naming the context length | before anything was generated: refuse; later: widen the margin (a thirty-second of the window, at least 128 tokens, within the cap) and, once the wider margin is seen to fit, compact |
+| Silent overflow | `prompt + completion > W` in the usage | drop the overflowing tail of the segment, off its answer first and then off its reasoning, and only then widen the margin, so that a run the wider margin no longer fits keeps none of the tail; reasoning cut goes on from what is left of it, which is condensed first once the wider margin is seen to fit (a run that fails as `outgrown` is taken up in a larger window, with room for it), and in any window from a raw segment on an engine that hides the markers (Engines that hide the markers); an answer cut alone is asked for again, as is the answer of an answer pass cut in its reasoning; a compaction that overflowed is made again (Compaction) |
 | Prompt undercounted | the usage's prompt count above ours by more than the margin | keep the difference free from then on, on top of the margin (the largest difference seen), within the cap |
 | Compute error | HTTP 500 and the other 5xx but 502, 503 and 504; 408 or 429, or an error event in the stream | wait 10 s, doubling with each compute error in a row; on the second error in a row halve every later request's budget, to an eighth at least (not a compaction's or a chat answer pass's: neither can be continued, and notes cut short lose the code at their end). The budget is doubled back after 4 requests in a row succeed, after 8 once the run has halved it twice, after 16 once three times: a server that fails again soon after is still struggling. Any failed request, of whatever kind, starts that count again; any request that succeeds, a compaction's too, counts toward it and ends a row of errors. Errors at the smallest budget halve nothing and don't add to that count. The model's state is checked before the next request |
 | Memory refused | an error naming oMLX's prefill memory guard, whatever its status but 502, 503 and 504, checked before an overflow's, whose words its advice uses: the memory in use leaves too little for the prompt, as when a second model is loaded beside ours | wait 10 s, doubling with each refusal in a row up to 5 min, and send the request again. The prompt fits the window, so no budget, margin or compaction changes; each refusal counts toward `--max-recoveries` |
@@ -285,7 +300,9 @@ default 12; once they are spent, the run answers when it next runs out of room, 
 compaction for the answer's room if it needs one), `--max-recoveries` (default 24; one outage
 counts once, however many polls it takes; past it the run stops, and the same command resumes
 it), `--retries` and `--max-wait` for waiting on the server or the model (`--max-wait` bounds
-each outage; a request that succeeds ends one). No reload ever
+each outage; a request that succeeds ends one). A run stopped by `--max-rounds` or
+`--answer-attempts` keeps its work: a rerun with that limit raised takes it up where it
+stopped, and one without starts over, since it would stop in the same place. No reload ever
 happens on another Mac, and no load setting is ever changed: a reload reuses the context length
 and parallel slots the model had, and leaves memory and offload settings (such as the MLX
 memory allocation of 0.75 on the other Macs) as LM Studio has them.
@@ -308,6 +325,37 @@ keep every request inside them.
 the nearest it does and logged, instead of LM Studio's silent fallback. Compaction runs with
 reasoning `off`: it summarizes, and its own reasoning would take the room it is meant to free.
 
+### The next step
+
+Before each request the runner checks the run's state in this order, and the first row that
+matches decides what it sends. A row marked ↳ is a case of the helper named in the row
+above it. "Answer next" (`_force_answer`) puts the run back in its reasoning phase with
+`st.force_answer` set, so that a later row leads it to the answer pass.
+
+| When | Next step | Why |
+|---|---|---|
+| `st.phase == "answer"` and `st.answer_finished` | check the answer | the answer is whole: only its check is left, made before the server is contacted |
+| `st.rounds >= --max-rounds` | stop with an error | no valid answer within the limit; a rerun with it raised goes on |
+| `st.phase == "reasoning"`, not `st.force_answer`, and `st.rounds >= --max-rounds - 2` | answer next | the request limit is near |
+| `st.notes_before_compaction` is set | `compact` | a compaction once begun runs to its end, so no other step finds the reasoning half condensed |
+| `st.phase == "answer"` | `_next_in_answer()` decides (↳ below); when it gives no step, the rows after it do | an unfinished answer is continued where it can be |
+| ↳ not `_raw_ok()` | answer next | an answer can only be continued from a raw prompt |
+| ↳ `_answer_room() >= MIN_SEGMENT` | `answer` | room for at least a minimum segment of the answer |
+| ↳ `st.reasoning_tokens >= MIN_SEGMENT` | `compact` | reasoning worth keeping is condensed; a scrap of it isn't worth a request |
+| ↳ `_make_answer_room()` frees room | `answer` | the notes' code goes first, then the notes and any scrap of reasoning |
+| ↳ otherwise | stop with an error | the prompt and the answer alone leave no room: split the task, or use a larger window |
+| `st.must_compact` and `st.reasoning_tokens > 0` | `compact`, and answer next once `--max-compactions` is spent | the reasoning must be condensed to go on; past the limit, it is condensed for the answer, which comes next |
+| `st.force_answer` | `_next_toward_answer()` decides (↳ below) | the run has been told to answer |
+| ↳ `st.reasoning_tokens > 0`, and not `_raw_ok()` or `_answer_pass_room() < _answer_reserve()` | `compact` | the pass would have too little room, or can't take the reasoning back (a chat) |
+| ↳ otherwise | `answer-pass` | the whole answer is asked for |
+| `st.rounds == 0`, no `st.reasoning` and no `st.notes` | `first` | nothing has been sent yet |
+| otherwise | `_next_in_reasoning()` decides (↳ below) | the run reasons on |
+| ↳ `_raw_ok()` and room for a minimum segment | `reasoning` | the reasoning goes on from its last token |
+| ↳ not `_raw_ok()`, `st.reasoning_tokens == 0`, and room for a minimum segment | `restart` | a chat can't go on from a token: a new one starts from the notes |
+| ↳ `st.reasoning_tokens > 0` and `--max-compactions` not spent | `compact` | reasoning with no room left after it, or in a chat reply that can't be resumed, is condensed |
+| ↳ `st.reasoning_tokens > 0` | answer next, then `_next_toward_answer()` (↳ above) | the compaction limit is reached |
+| ↳ otherwise | answer next, then `answer-pass` | no room is left to reason in |
+
 ### Checkpoints and logs
 
 - `.delegation/state/<task>.json` holds everything needed to resume: the phase, the reasoning
@@ -320,18 +368,37 @@ reasoning `off`: it summarizes, and its own reasoning would take the room it is 
   one each time, and starts over. Running the same command again resumes an unfinished task;
   `--fresh` starts over. A checkpoint resumes only the chat it came from (a digest of the
   system prompt, the prompt, the model and the effort), and a finished run starts over, as does
-  one that failed other than as `unreachable`, `unstable` or `outgrown` (Recovery).
+  a failed one, unless it failed as `unreachable`, `unstable` or `outgrown` (Recovery), as
+  `unchecked`, whose kept answer the rerun's patterns check again, or by a limit the rerun
+  raises (Limits).
 - Every event (segment, termination, continuation, compaction, recovery, validation) is one
   JSON line in `.delegation/events/<task>.jsonl` and on standard error. It records the
   termination reason, the tokens (prompt, reasoning, answer), the context used as a share of
   the window, and the outcome.
 - The final summary adds `rounds`, `continuations`, `compactions`, `recoveries`,
   `reasoning_tokens`, `answer_tokens`, `peak_context`, `validated` and `diagnostic`. Exit
-  codes: 0 validated; 1 bad arguments (an empty task, a bad `--expect-regex`, or a task or
-  context file that is missing, unreadable or binary, or is one of the game's files or a
-  secret, which are never sent); 2 not served (a request refused, or a run that ended
-  `unreachable`, `unstable` or `outgrown`, which the same command resumes); 3 no valid answer
-  within the limits (the diagnostic says why).
+  codes: 0 validated; 1 bad arguments (an empty task, a bad `--expect-regex`, a pattern too
+  slow to check the answer against, or a task or context file that is missing, unreadable
+  or binary, or is one of the game's files or a secret, which are never sent; a run stopped
+  by a slow pattern keeps its answer); 2 not served (a request refused, or a run that ended
+  `unreachable`, `unstable` or `outgrown`, which the same command resumes); 3 no valid
+  answer within the limits (the diagnostic says why; a run stopped by `--max-rounds` or
+  `--answer-attempts` goes on when rerun with it raised).
+
+## Known limits
+
+- **Loops whose copies differ.** The loop check looks for text repeated exactly at the end
+  of a reply. An answer that goes round the same points under new item numbers, or in a
+  changing order, passes it: task 0584's answer validated with items 15 to 25 alternating
+  between two of its earlier findings, and task 0587's cycled through the same lines until
+  it filled the window, when the run failed `exhausted`. A looser check was rejected: had
+  it caught 0584's answer, the whole answer would have been lost, the findings before the
+  loop with it, since an answer pass writes the answer anew. A bound on a list's length in
+  the task's `--expect-regex` catches such an answer (`docs/LOCAL_LLM.md`).
+- **Reasoning in the answer.** An answer that goes on reasoning after the model closed its
+  reasoning passes validation when its other checks pass; one of the 609 validated answers
+  scanned on 14 December did. An anchored `--expect-regex` catches it in an answer of a
+  fixed form, and the review of every answer catches the rest.
 
 ## Alternatives rejected
 
@@ -359,12 +426,15 @@ reasoning `off`: it summarizes, and its own reasoning would take the room it is 
 - `tools/llm/budget.py`: `Budget`, the window's arithmetic (Budgets).
 - `tools/llm/effort.py`: `choose_effort`, the request's `reasoning_effort` for the option
   meant.
-- `tools/llm/recovery.py`: `failure_kind`, which recovery an error calls for, and
-  `retry_delay`.
+- `tools/llm/recovery.py`: `failure_kind`, which recovery an error calls for,
+  `retry_delay`, and `RunFailed`, the end of a run that can't go on, with its kind.
 - `tools/llm/answers.py`: `check_answer` (the validation rules) and `find_loop`.
 - `tools/llm/compaction.py`: the compaction prompt, the notes' framing, `made_progress`,
   `cut_for_compaction`.
 - `tools/llm/host.py`: memory pressure, the models on this Mac, and the local reload.
+- `tools/llm/modelwatch.py`: `ModelWatch`, which finds the task's model before each request
+  and, while it is away, waits for it or reloads it on this Mac; it also waits for a server
+  it can't reach, and waits out critical memory pressure.
 - `tools/llm/runstate.py`: `RunState` (the checkpoint) and `EventLog`.
 - `tools/llm/continuation.py`: `Limits`, `Task`, `Runner.run()`, which returns a `RunResult`
   with the answer, the reasoning, the counters, the warnings and the diagnostic.

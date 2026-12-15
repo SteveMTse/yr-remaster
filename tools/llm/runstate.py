@@ -74,6 +74,9 @@ class RunState:
     compaction_base_tokens: int | None = None
     raw_verified: bool | None = None
     effort: str | None = None
+    # The model's control token that the prompt quotes, if any: found with the model, and kept so that a
+    # rerun that needs no model still warns of it.
+    quoted_token: str | None = None
     # The model's load config when the run started, to reload it as it was.
     model_key: str | None = None
     model_window: int | None = None
@@ -97,9 +100,12 @@ class RunState:
     # over, takes them back if they leave it its reserve; a compaction merges them whole.
     kept_notes: str = ""
     kept_notes_tokens: int = 0
-    # The phase of a run that lost its server or model, or ran out of recoveries, to take it up there when the
-    # task runs again.
+    # The phase of a run that lost its server or model, ran out of recoveries or reached a limit, to take it
+    # up there when the task runs again.
     resume_phase: str | None = None
+    # The limit a run reached, as `Limits` names it, and its value then: a rerun with it raised goes on.
+    limit_reached: str | None = None
+    limit_at: int = 0
     diagnostic: str = ""
     problems: list[str] = field(default_factory=list)
 
