@@ -19,6 +19,9 @@
      transform-returning  a full slave walking home unloads at the yarefn its miner became;
      moving-away          an smin ordered away from every ore calls all its slaves in as it goes;
      ran-dry              an smin standing by ore that runs out takes its slaves back in;
+     standing-on-ore      an smin driven onto a lone cell of ore, with a patch of ore a few cells off, takes its
+                          slaves back in once the patch runs out, still standing on that cell: none goes for the ore
+                          under it, which none could reach without nudging the smin aside;
      undeploy-lacking     a yarefn undeployed while slaves that found no ore are out hands them to the smin, which
                           takes them in once none finds ore;
      no-transport         a click on a transport that takes tanks gives an smin no order to go in.
@@ -41,6 +44,14 @@ MovingAwayLane = CPos.New(88, 32)
 RanDryLane = CPos.New(112, 32)
 UndeployLackingLane = CPos.New(64, 56)
 NoTransportLane = CPos.New(84, 48)
+StandingOnOreLane = CPos.New(88, -10)
+
+-- The lone cell of ore that standing-on-ore's smin drives onto, beyond its slaves' reach from its lane, and the patch
+-- of ore a few cells east of it that they gather once it stands there, from the first cell up to but not including
+-- the second.
+StandingOnOreCell = CPos.New(100, -10)
+StandingOnOrePatchFrom = CPos.New(103, -11)
+StandingOnOrePatchTo = CPos.New(105, -8)
 
 -- The two transports that take vehicles, and the tank that shows they do, beside no-transport's smin.
 NoTransportTypes = { "lcrf", "sapc" }
@@ -423,6 +434,42 @@ RunRanDry = function(onDone)
 	end)
 end
 
+RunStandingOnOre = function(onDone)
+	local case = "standing-on-ore"
+	TestMap.Look(StandingOnOreCell)
+
+	-- No ore lies within its slaves' reach of the lane, so they stay in until it has driven onto the ore. They gather
+	-- the patch and unload at the smin; once it is gone, a slave that finds no ore searches again from its dock's
+	-- position, under the smin, and must not go for the ore there: it could reach that ore only by nudging the smin
+	-- aside, which sets it moving and so calls every slave in.
+	local miner = CreateMiner("smin", StandingOnOreLane)
+	Trigger.AfterDelay(SettleDelay, function() miner.Move(StandingOnOreCell) end)
+
+	WhenCarrying(case, miner, function()
+		if miner.Location ~= StandingOnOreCell then
+			TestMap.Report(case, false, "the smin stopped short of the ore it was sent onto")
+			return
+		end
+
+		WhenAll(case, miner, IsInside, "came back in", function(slaves)
+			if AreaHoldsOre(StandingOnOrePatchFrom, StandingOnOrePatchTo) then
+				TestMap.Report(case, false, "the smin took its slaves in while the ore beside it lasted")
+				return
+			end
+
+			if miner.Location ~= StandingOnOreCell or Map.TerrainType(StandingOnOreCell) ~= "Ore" then
+				TestMap.Report(case, false, "a slave went for the ore under the smin and nudged it aside")
+				return
+			end
+
+			TestMap.Report(case, true, "with the ore beside it gone, the smin standing on ore took its slaves back in")
+			Clear(slaves)
+			Clear({ miner })
+			onDone()
+		end)
+	end)
+end
+
 RunUndeployLacking = function(onDone)
 	TestMap.Look(UndeployLackingLane)
 
@@ -480,11 +527,11 @@ end
 WorldLoaded = function()
 	TestMap.Start("slave-miner", {
 		"freed-with-ore", "killed-inside", "killed-by-no-one", "transform-out", "side-by-side",
-		"transform-in", "transform-returning", "moving-away", "ran-dry",
+		"transform-in", "transform-returning", "moving-away", "ran-dry", "standing-on-ore",
 		"undeploy-lacking", "no-transport"
 	})
 
 	TestMap.RunInTurn({ RunFreedWithOre, RunKilledInside, RunKilledByNoOne, RunTransformOut, RunSideBySide,
-		RunTransformIn, RunTransformReturning, RunMovingAway, RunRanDry,
+		RunTransformIn, RunTransformReturning, RunMovingAway, RunRanDry, RunStandingOnOre,
 		RunUndeployLacking, RunNoTransport })
 end

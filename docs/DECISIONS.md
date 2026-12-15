@@ -1410,3 +1410,29 @@ the cell it finds, if any, and each of those cells it meets that it can't enter.
 under an allied unit that can be nudged aside is still a target; D-079 keeps slaves off
 the cell under a riding miner. `ore-underneath` fails without the patch. The patch is an
 upstream candidate.
+
+## D-079 — A riding slave miner claims the ore under it (2026-12-15, M4)
+Context: a riding slave miner stands on the ore its slaves come back to. A slave that has
+unloaded at it and finds no ore near the cell it last harvested searches again from its
+dock's cell, which is the miner's own cell. After D-078 that cell is still a target,
+since an allied unit that can be nudged aside doesn't block it: a slave that went for the
+ore there walked up to the miner and nudged it aside, which set the miner moving, and a
+moving miner calls all its slaves in. The test case `standing-on-ore` showed it: the
+miner was pushed off the ore it was sent onto, and a slave took the ore under it.
+Decision: `ClaimsResourcesUnder`, on the riding miner, claims the cell it stands on in
+the `ResourceClaimLayer`. The claim follows the miner from cell to cell; where an ally
+has claimed the cell first, as a harvester on its way to it does, the claim is tried
+again each tick. The claim goes when the miner leaves the world. A claim keeps the
+harvesters of the claimer's owner and of their allies off the cell, the slaves among
+them.
+Rejected: the same claim on the deployed form, since D-078 already keeps every
+harvester's search off the cells under a building; a claim only while the miner stands
+still, since a moving miner's slaves are on their way in anyway, and following the miner
+also covers a nudge or a teleport, at the cost of a claim each time it changes cells;
+letting the slaves nudge the miner, as the engine's harvesters nudge idle allies aside,
+since each nudge calls every slave in and the miner wanders across its own field.
+Consequences: no slave of the miner's side or of its allies goes for the ore under a
+riding miner, and an enemy harvester can't nudge it, so D-078 keeps that one's search off
+the cell. The claim layer keeps one claim per actor, and the miner makes no other claim.
+The claim holds only because patch 0015 records claims again (D-075). `standing-on-ore`
+fails without the claim.
