@@ -2,8 +2,8 @@
    Regression test for what changes hands around a slave miner (smin) and its deployed form (yarefn): a miner
    handed over takes its slaves with it, still its slaves; a slave taken alone leaves for good as ordinary
    infantry of its new owner; a sold miner frees its slaves to the owner that sold it; and a chrono legionnaire's
-   hold stops a yarefn from taking loads, letting slaves out and making new ones. How many slaves a miner has is
-   read from #miner.Slaves, never written here.
+   hold stops a yarefn from taking loads, letting slaves out and making new ones, and an smin from taking slaves
+   in. How many slaves a miner has is read from #miner.Slaves, never written here.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py slave-miner-hands
@@ -18,6 +18,8 @@
      chrono-hold          a held yarefn takes no load, lets no slave out and makes none; let go, it works again;
      held-unloading       a yarefn held while a slave unloads at it takes no more of that load, and the rest once
                           let go;
+     held-lacking         an smin held while its slaves come to find no ore takes none of them in, and takes
+                          them all in once let go;
      miner-sold           a sold smin frees its slaves to Tester, put out first if they were inside;
      yarefn-sold          the same for a deployed one.
    The cases run one after another through TestMap.RunInTurn, the camera looking at a case's lane as it starts;
@@ -34,6 +36,7 @@ ChronoHoldLane = CPos.New(88, 8)
 MinerSoldLane = CPos.New(112, 8)
 YarefnSoldLane = CPos.New(40, 32)
 HeldUnloadingLane = CPos.New(64, 32)
+HeldLackingLane = CPos.New(100, 40)
 
 -- The smin taken over by the first case and its slaves, kept for released to hand back and check.
 TakenOverMiner = nil
@@ -279,6 +282,35 @@ RunHeldUnloading = function(onDone)
 	end)
 end
 
+RunHeldLacking = function(onDone)
+	TestMap.Look(HeldLackingLane)
+
+	-- The lane's one cell of ore lies four cells off and holds the least a cell can: one slave sets off for it, and
+	-- the others, finding it taken, find none. The hold begins as that slave sets off, so every slave comes to lack
+	-- ore while the smin is held, which calls them in once it is let go.
+	local miner = CreateMiner("smin", HeldLackingLane)
+
+	WhenSetOff("held-lacking", miner, 3, function()
+		local token = miner.GrantCondition("chronodisable")
+		local slaves = miner.Slaves
+
+		TestMap.Poll(PollInterval, HoldLength, function()
+			return Utils.Any(slaves, IsInside)
+		end, function()
+			TestMap.Report("held-lacking", false, "a slave went into the smin while it was held")
+		end, function()
+			miner.RevokeCondition(token)
+			WhenAll("held-lacking", miner, IsInside, "went in once the hold ended", function()
+				TestMap.Report("held-lacking", true, "held while its slaves found no ore, it took none of them in;"
+					.. " let go, it took them all in")
+				Clear(miner.Slaves)
+				Clear({ miner })
+				onDone()
+			end)
+		end)
+	end)
+end
+
 RunMinerSold = function(onDone)
 	TestMap.Look(MinerSoldLane)
 
@@ -326,8 +358,8 @@ end
 
 WorldLoaded = function()
 	TestMap.Start("slave-miner-hands", { "taken-over", "released", "deployed-taken-over", "slave-taken-alone",
-		"chrono-hold", "held-unloading", "miner-sold", "yarefn-sold" })
+		"chrono-hold", "held-unloading", "held-lacking", "miner-sold", "yarefn-sold" })
 
 	TestMap.RunInTurn({ RunTakenOver, RunReleased, RunDeployedTakenOver, RunSlaveTakenAlone, RunChronoHold,
-		RunHeldUnloading, RunMinerSold, RunYarefnSold })
+		RunHeldUnloading, RunHeldLacking, RunMinerSold, RunYarefnSold })
 end

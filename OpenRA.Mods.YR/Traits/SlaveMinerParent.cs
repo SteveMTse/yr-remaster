@@ -188,10 +188,11 @@ namespace OpenRA.Mods.YR.Traits
 
 		/// <summary>
 		/// Whether the actor calls its slaves in now: it carries them and is moving, or stands where every slave it has out
-		/// found no ore; or it is deployed and about to undeploy. A slave that is out runs
+		/// found no ore; or it is deployed and about to undeploy. Never while the trait is disabled, as a chrono beam's hold
+		/// disables it: a held unit loads nothing (D-052). A slave that is out runs
 		/// <see cref="Activities.ReturnToSlaveMiner"/> while it does.
 		/// </summary>
-		public bool IsCallingSlavesIn => info.CarriesSlaves ? moving || SlavesLackOre() : undeploying;
+		public bool IsCallingSlavesIn => !IsTraitDisabled && (info.CarriesSlaves ? moving || SlavesLackOre() : undeploying);
 
 		/// <summary>
 		/// Whether <paramref name="slave"/> is within <see cref="DockRange"/>, measured as the engine's move within range
