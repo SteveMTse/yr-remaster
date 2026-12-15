@@ -261,18 +261,22 @@ RunSideBySide = function(onDone)
 			end
 
 			stopWatch = WatchUnloads(watched, function(slave)
-				if Contains(westSlaves, slave) then
-					westUnloads = westUnloads + 1
+				local isWest = Contains(westSlaves, slave)
+				local own = isWest and westMiner or eastMiner
+				local other = isWest and eastMiner or westMiner
 
-					-- A slave walks its load back to its own miner, so it must be nearer that one than the other.
-					if SquaredDistance(slave, eastMiner.Location) < SquaredDistance(slave, westMiner.Location) then
-						Finish(false, "a slave unloaded at the other miner")
-					end
-				else
-					eastUnloads = eastUnloads + 1
+				-- A slave walks its load back to its own miner, so it must be nearer that one than the other.
+				if SquaredDistance(slave, other.Location) < SquaredDistance(slave, own.Location) then
+					Finish(false, "a slave unloaded at the other miner")
+					return
+				end
 
-					if SquaredDistance(slave, westMiner.Location) < SquaredDistance(slave, eastMiner.Location) then
-						Finish(false, "a slave unloaded at the other miner")
+				-- A load goes out over several looks, so only the look that finds it gone counts the unload.
+				if slave.Fullness == 0 then
+					if isWest then
+						westUnloads = westUnloads + 1
+					else
+						eastUnloads = eastUnloads + 1
 					end
 				end
 
