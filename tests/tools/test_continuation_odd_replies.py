@@ -33,19 +33,21 @@ NO_CODE = "The train arrives at 19:49, as worked out above.\n"
 def test_notes_that_come_back_empty_twice_end_the_run(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """A delegation whose compactions keep writing no notes must fail loudly instead of spinning."""
     fake.model = Model(steps=40)
-    fake.empty_notes = 5
+    fake.empty_compactions = {1, 2, 3, 4, 5}
 
     result = make_runner(fake, tmp_path, small_window(2048)).run()
 
     assert result.failure == "exhausted"
-    assert result.diagnostic.startswith("Compaction failed 2 times: the model wrote no notes.")
+    assert result.diagnostic.startswith(
+        "Compaction failed 2 times, the last because the notes came back empty."
+    )
     assert [row["count"] for row in events(tmp_path, "compaction-failed")] == [1, 2]
 
 
 def test_notes_that_come_back_empty_once_are_retried(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """One empty note is a hiccup of the model, not a dead delegation: it asks again and still finishes."""
     fake.model = Model(steps=40)
-    fake.empty_notes = 1
+    fake.empty_compactions = {1}
 
     result = make_runner(fake, tmp_path, small_window(2048)).run()
 

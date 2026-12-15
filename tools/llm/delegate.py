@@ -47,8 +47,8 @@ Environment
 Exit codes: 0 a validated answer; 1 bad arguments (an empty task, a bad --expect-regex, or a task or context
 file that is missing, unreadable, binary or refused); 2 not served: refused (a model that isn't loaded, a
 prompt too large or one that quotes a turn's token, a request the server rejects), or LM Studio or the model
-gone or failing past the limits, a run the same command takes up where it stopped; 3 no valid answer within
-the limits (see the diagnostic).
+gone, failing past the limits or back with a window too small for the run, a run the same command takes up
+where it stopped; 3 no valid answer within the limits (see the diagnostic).
 """
 
 from __future__ import annotations
@@ -374,6 +374,7 @@ def delegate(
         temperature=temperature,
         expect_regex=patterns,
         expect_code_blocks=expect_code_blocks,
+        files=tuple(entry["path"] for entry in manifest),
     )
     events_file = DELEGATION_DIR / "events" / f"{task_id}.jsonl"
     runner = Runner(
@@ -518,7 +519,10 @@ def _parser() -> argparse.ArgumentParser:
         help="Tokens kept free for the answer (default a quarter of the window, at least 1024).",
     )
     limits.add_argument(
-        "--max-rounds", type=_positive(int), default=defaults.max_rounds, help="Requests per task."
+        "--max-rounds",
+        type=_positive(int),
+        default=defaults.max_rounds,
+        help="Requests per task whose replies come back; a failed one counts toward --max-recoveries.",
     )
     limits.add_argument(
         "--max-compactions",
@@ -561,7 +565,7 @@ def _parser() -> argparse.ArgumentParser:
         "--max-wait",
         type=_positive(float),
         default=defaults.max_wait,
-        help="Seconds to wait in all for a server or a model that went away.",
+        help="Seconds to wait for a server or a model that went away, in each outage.",
     )
     limits.add_argument(
         "--allow-reload",

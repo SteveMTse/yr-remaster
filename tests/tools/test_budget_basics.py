@@ -49,13 +49,13 @@ def test_largest_never_asks_outside_the_range() -> None:
 )
 def test_the_margin_is_64_plus_two_percent_rounded_up(held: int, expected: int) -> None:
     """The margin covers recounting differences; rounding its 2 % down would leave a request a token over."""
-    b = budget.Budget(window=8192, prompt=1000, task=500, answer_reserve=2048)
+    b = budget.Budget(window=8192, prompt=1000, compaction_base=980, answer_reserve=2048)
     assert b.margin(held) == expected
 
 
 def test_the_margin_includes_its_extra() -> None:
     """A margin widened after the server counted more than we did must hold for every later request."""
-    b = budget.Budget(window=8192, prompt=1000, task=500, answer_reserve=2048, margin_extra=100)
+    b = budget.Budget(window=8192, prompt=1000, compaction_base=980, answer_reserve=2048, margin_extra=100)
     assert b.margin(100) == 166
 
 
@@ -65,7 +65,7 @@ def test_the_margin_includes_its_extra() -> None:
 )
 def test_the_minimum_segment_grows_with_large_windows(window: int, expected: int) -> None:
     """A shorter segment would spend a request on too little reasoning; a large window affords longer ones."""
-    b = budget.Budget(window=window, prompt=100, task=50, answer_reserve=1024)
+    b = budget.Budget(window=window, prompt=100, compaction_base=530, answer_reserve=1024)
     assert b.min_segment == expected
 
 
@@ -75,7 +75,7 @@ def test_the_minimum_segment_grows_with_large_windows(window: int, expected: int
 )
 def test_fed_adds_the_framing_only_when_there_are_notes(notes: int, reasoning: int, expected: int) -> None:
     """The notes come framed as the model's own, and the framing costs tokens only when there are notes."""
-    b = budget.Budget(window=8192, prompt=1000, task=500, answer_reserve=2048)
+    b = budget.Budget(window=8192, prompt=1000, compaction_base=980, answer_reserve=2048)
     assert b.fed(notes, reasoning) == expected
 
 
@@ -85,12 +85,12 @@ def test_fed_adds_the_framing_only_when_there_are_notes(notes: int, reasoning: i
 )
 def test_room_is_the_window_less_what_a_request_holds(fed: int, expected: int) -> None:
     """A request may generate only what the prompt, the re-fed text and the margin on it leave free."""
-    b = budget.Budget(window=8192, prompt=1000, task=500, answer_reserve=2048)
+    b = budget.Budget(window=8192, prompt=1000, compaction_base=980, answer_reserve=2048)
     assert b.room(fed) == expected
 
 
 def test_budget_is_frozen() -> None:
     """A budget is worked out from the run's state for each request; one changed underway would go stale."""
-    b = budget.Budget(window=8192, prompt=1000, task=500, answer_reserve=2048)
+    b = budget.Budget(window=8192, prompt=1000, compaction_base=980, answer_reserve=2048)
     with pytest.raises(dataclasses.FrozenInstanceError):
         b.window = 4096  # type: ignore[misc]

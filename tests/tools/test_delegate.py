@@ -16,6 +16,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "llm"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import compaction
 import delegate
 import host
 import lmstudio
@@ -46,8 +47,12 @@ def server(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> Iterator[
     monkeypatch.delenv("LMSTUDIO_MODEL", raising=False)
     monkeypatch.delenv("LMSTUDIO_API_TOKEN", raising=False)
     monkeypatch.setattr(delegate, "REPO_ROOT", tmp_path)
-    yield fake
-    fake.stop()
+    try:
+        yield fake
+    finally:
+        fake.stop()
+    # As the runner's own fixture does: nothing a real server would mishandle, even where a test doesn't look.
+    assert fake.violations == [], fake.violations
 
 
 def user_message(fake: FakeLMStudio) -> str:
@@ -83,12 +88,38 @@ def test_the_summary_accounts_for_the_run(server: FakeLMStudio, tmp_path: pathli
     assert result["failure"] is None
     assert result["rounds"] == len(server.streamed())
     assert result["continuations"] >= 6
-    assert result["prompt_tokens"] == server.requests[0].prompt_tokens
+    (prompt_count,) = (
+        r
+        for r in server.requests
+        if r.kind == "count"
+        and r.payload["max_tokens"] == 1
+        and r.payload["messages"][0]["content"] != compaction.SYSTEM
+    )
+    assert result["prompt_tokens"] == prompt_count.prompt_tokens
     assert result["completion_tokens"] == result["reasoning_tokens"] + result["answer_tokens"]
     assert 0 < result["peak_context"] < 1
     assert result["raw"] == ".delegation/raw/t1.md"
     assert result["events"] == ".delegation/events/t1.jsonl"
     assert (tmp_path / result["events"]).is_file()
+
+
+def test_a_compaction_names_the_context_files(server: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """A compaction request leaves the context files out, so it names them, or the notes take them for
+    missing."""
+    server.model = Model(steps=30)
+    ctx = tmp_path / "rules.yaml"
+    ctx.write_text("^Soldier:\n\tHealth:\n", encoding="utf-8")
+
+    result = delegate.delegate(
+        "Write the test soldier",
+        context_paths=[str(ctx)],
+        task_id="t1",
+        limits=delegate.Limits(first_token_timeout=5, context_limit=2048),
+    )
+
+    assert result["validated"] is True
+    (first, *_) = server.streamed("compaction")
+    assert compaction.FILES_NOTE.format(files="rules.yaml") in str(first.payload["messages"][1]["content"])
 
 
 def test_the_raw_record_keeps_prompt_reasoning_and_answer(
@@ -173,6 +204,30 @@ def test_main_exits_3_without_a_valid_answer(
     captured = capsys.readouterr()
     assert json.loads(captured.out)["validated"] is False
     assert "[delegate] ERROR: " in captured.err
+
+
+@pytest.mark.parametrize(
+    ("failure", "code"),
+    [
+        ("refused", delegate.EXIT_NOT_SERVED),
+        ("unreachable", delegate.EXIT_NOT_SERVED),
+        ("unstable", delegate.EXIT_NOT_SERVED),
+        ("outgrown", delegate.EXIT_NOT_SERVED),
+        ("exhausted", delegate.EXIT_NO_ANSWER),
+    ],
+)
+def test_main_exits_by_how_the_run_failed(
+    failure: str, code: int, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A script tells a run worth starting again, one the server didn't serve, from one that failed on its
+    own terms."""
+
+    def stopped_run(*_args: object, **_kwargs: object) -> dict[str, object]:
+        return {"validated": False, "failure": failure, "diagnostic": "the run stopped"}
+
+    monkeypatch.setattr(delegate, "delegate", stopped_run)
+    assert delegate.main(["--task", "x"]) == code
+    assert "[delegate] ERROR: the run stopped" in capsys.readouterr().err
 
 
 def test_expect_regex_is_part_of_a_valid_answer(server: FakeLMStudio, tmp_path: pathlib.Path) -> None:

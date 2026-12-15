@@ -8,6 +8,7 @@ The next segment starts from the notes, framed as the model's own, so it does no
 from __future__ import annotations
 
 import difflib
+from collections.abc import Sequence
 
 import answers
 
@@ -16,6 +17,10 @@ import answers
 SYSTEM = """\
 You condense a model's private working notes so that it can continue a task with less context. You don't \
 solve the task and you add nothing that isn't in the earlier notes or the new reasoning.
+
+The model goes on with the task, and any files given with it, still in front of it: the notes replace only \
+its reasoning. Never note that something given with the task is missing, and plan no step that opens a file \
+or calls a tool, which the model can't do.
 
 Merge the earlier notes and the new reasoning into one set of notes, under exactly these headings, in this \
 order:
@@ -44,6 +49,9 @@ LOOP_NOTE = (
     "The new reasoning ended in a loop, repeating itself. Under 'Open problems and next step', name the "
     "problem it was stuck on and choose a different next step."
 )
+# Follows the task in a compaction request whose task came with context files, which the request leaves
+# out: notes that took the files for missing sent the model looking for them.
+FILES_NOTE = "(The files given with the task are left out here. The model still has them: {files}.)"
 
 # The notes, framed as the model's own reasoning, at the start of the next raw segment's reasoning.
 NOTES_OPEN = "[My reasoning so far, condensed into notes:]\n"
@@ -69,6 +77,11 @@ CHAT_RETRY = (
 CODE_HEADING = "## Code"
 # Ends notes that reached their cap before the model finished them.
 CUT_NOTE = "\n[These notes were cut here, at their length limit.]\n"
+# Ends notes cut where they fell into a loop, which keep the loop's first round and lose its repeats.
+LOOP_CUT_NOTE = "\n[These notes were cut here, where they repeated.]\n"
+# What mark_cut adds to notes cut inside a code block, the most it adds: a three-backtick fence and the longer
+# note. Notes end with their code, so that is where their limit cuts them.
+CUT_MARK = "\n```" + max(CUT_NOTE, LOOP_CUT_NOTE, key=len)
 
 # Notes that gain fewer new or changed characters than this show no progress.
 NO_PROGRESS_CHARS = 200
@@ -79,12 +92,16 @@ WORDS_PER_TOKEN = 0.6
 NOTES_AIM = 0.75
 
 
-def user_message(task: str, notes: str, reasoning: str, notes_cap: int, *, looped: bool) -> str:
-    """The compaction request for `reasoning`, given the task and the earlier notes."""
+def user_message(
+    task: str, notes: str, reasoning: str, notes_cap: int, *, looped: bool, files: Sequence[str] = ()
+) -> str:
+    """The compaction request for `reasoning`, given the task, the paths of the context files it came with
+    and the earlier notes."""
     words = max(100, int(notes_cap * WORDS_PER_TOKEN * NOTES_AIM))
     loop = f"\n\n{LOOP_NOTE}" if looped else ""
+    kept = f"{FILES_NOTE.format(files=', '.join(files))}\n\n" if files else ""
     return (
-        f"# TASK (for reference only: don't solve it)\n{task.strip()}\n\n"
+        f"# TASK (for reference only: don't solve it)\n{task.strip()}\n\n{kept}"
         f"# EARLIER NOTES\n{notes.strip() or '(none)'}\n\n"
         f"# NEW REASONING\n{reasoning.strip()}\n\n"
         f"# YOUR REPLY\nThe merged notes, under the five headings, in at most {words} words.{loop}"
@@ -96,11 +113,11 @@ def notes_block(notes: str) -> str:
     return f"{NOTES_OPEN}{notes.strip()}{NOTES_CLOSE}" if notes.strip() else ""
 
 
-def mark_cut(notes: str) -> str:
-    """Notes cut at their length limit, with a code block left open closed, and the cut marked."""
+def mark_cut(notes: str, note: str = CUT_NOTE) -> str:
+    """Notes cut short, with a code block left open closed, and `note` saying where and why they were cut."""
     fence = answers.open_fence(notes)
     closing = f"\n{fence}" if fence else ""
-    return f"{notes.rstrip()}{closing}{CUT_NOTE}"
+    return f"{notes.rstrip()}{closing}{note}"
 
 
 def without_code(notes: str) -> str:
@@ -134,11 +151,22 @@ def made_progress(old: str, new: str) -> bool:
     return added >= NO_PROGRESS_CHARS
 
 
-def split_for_compaction(reasoning: str) -> tuple[str, str]:
-    """Two halves of `reasoning`, cut at the paragraph break nearest its middle."""
-    middle = len(reasoning) // 2
-    before = reasoning.rfind("\n\n", 0, middle)
-    after = reasoning.find("\n\n", middle)
-    candidates = [i for i in (before, after) if i > 0]
-    cut = min(candidates, key=lambda i: abs(i - middle)) if candidates else middle
-    return reasoning[:cut], reasoning[cut:]
+def cut_for_compaction(reasoning: str, first: int, rest: int) -> list[str]:
+    """`reasoning` in pieces: the first at most `first` characters long, each later one at most `rest`.
+
+    A piece ends at the last paragraph break within its limit when one lies in the limit's second half, so
+    that no piece is cut much shorter than it may be, and at the limit otherwise.
+    """
+    if first < 1 or rest < 1:
+        raise ValueError(f"piece limits must be positive, not {first} and {rest}")
+    pieces = []
+    limit = first
+    while len(reasoning) > limit:
+        cut = reasoning.rfind("\n\n", limit // 2, limit)
+        if cut < 0:
+            cut = limit
+        pieces.append(reasoning[:cut])
+        reasoning = reasoning[cut:]
+        limit = rest
+    pieces.append(reasoning)
+    return pieces

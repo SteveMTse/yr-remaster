@@ -57,6 +57,8 @@ class RunState:
     loops: int = 0
     stalled_compactions: int = 0
     compute_errors: int = 0
+    # oMLX memory-guard refusals in a row: each waits twice as long as the last.
+    memory_waits: int = 0
     # Seconds spent polling for a model in the outage under way; --max-wait bounds them.
     model_waited: float = 0.0
     empty_segments: int = 0
@@ -68,6 +70,8 @@ class RunState:
     margin_extra: int = 0
     # The chat prompt's exact token count, and whether our rendering of it matched the server's.
     prompt_tokens: int | None = None
+    # A compaction request's count without notes or reasoning: its instructions and the task text.
+    compaction_base_tokens: int | None = None
     raw_verified: bool | None = None
     effort: str | None = None
     # The model's load config when the run started, to reload it as it was.
@@ -82,10 +86,15 @@ class RunState:
     generated_chars: int = 0
     counted_tokens: int = 0
     peak_context: float = 0.0
+    # Compactions in a row whose notes couldn't be used.
     compaction_failures: int = 0
+    # The compaction under way, across the steps it can take: the notes as they stood when it began (None
+    # between compactions), so that its progress is judged whole, and how many of its pieces have landed.
+    notes_before_compaction: str | None = None
+    compaction_pieces: int = 0
     failure: str | None = None
     # The notes as they were before an answer needed their room. An answer pass, which starts the answer
-    # over, takes them back if they leave it its reserve.
+    # over, takes them back if they leave it its reserve; a compaction merges them whole.
     kept_notes: str = ""
     kept_notes_tokens: int = 0
     # The phase of a run that lost its server or model, or ran out of recoveries, to take it up there when the
