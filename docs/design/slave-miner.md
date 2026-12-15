@@ -58,25 +58,35 @@ the miner holds `SlavesNumber` slaves at a time. The importer reads all three ke
 The miner seeks ore by itself, with ranges and a delay read from [General]:
 `SlaveMinerLongScan`, `SlaveMinerShortScan`, `SlaveMinerSlaveScan`,
 `SlaveMinerScanCorrection` and `SlaveMinerKickFrameDelay`. An undeployed miner that has
-stood idle for the kick delay looks for the nearest ore within the long scan where its
-deployed form can stand, drives there and deploys over it. The deployed form's `Building`
-allows resources under it and lists the ore's terrain types among those it stands on: a
-cell with ore takes the ore's terrain type, and the engine checks both. Its slaves look for
-ore within the slave scan around it. Once every kick delay a deployed miner that stands
-idle takes stock: if its slaves have found no ore over the whole delay, it calls them in
-and undeploys to look further off; if not, and its nearest ore outside its own footprint
-lies within the short scan but farther than the correction, it calls them in and undeploys
-to move up to that ore. A miner that undeploys to seek seeks again at once, without the
-idle wait. ModEnc names these keys and the move toward better ore, but not the rest of the
-loop: the idle wait, the drive-and-deploy, the stock-taking and reading the correction as a
-distance are our reading, a DECISIONS entry. A player's order stops the seeking until the
-miner is idle again. `SlaveMinerSeeking` holds these rules in whole ticks and cells, apart
-from the world, so that tests can pin them down.
+stood idle for the kick delay looks for the nearest ore it can drive to within the long
+scan where its deployed form can stand, and deploys over it once it stands on that cell.
+The search is the engine's path search, as a harvester's for its ore, so ore the miner
+can't reach never draws it; a move that something stops short leaves it undeployed, to seek
+again after the kick delay. The deployed form's `Building` allows resources under it and
+lists the ore's terrain types among those it stands on: a cell with ore takes the ore's
+terrain type, and the engine checks both. Its slaves look for ore within the slave scan
+around it. Once every kick delay a deployed miner that stands idle takes stock: if its
+slaves have found no ore over the whole delay, it calls them in and undeploys to look
+further off; if not, and its nearest ore outside its own footprint lies within the short
+scan but farther than the correction, it calls them in and undeploys to move up to that
+ore. A miner that undeploys to seek seeks again at once, without the idle wait, and its
+seeking never deploys again over the ore under the deployed form it has just left: no slave
+could reach that ore, and deploying over it again would only begin the same stock-take
+again. The riding form's slaves may still gather it. ModEnc names these keys and the move
+toward better ore, but not the rest of the loop: the idle wait, the drive-and-deploy, the
+stock-taking and reading the correction as a distance are our reading, a DECISIONS entry. A
+player's order stops the seeking until the miner is idle again. `SlaveMinerSeeking` holds
+these rules in whole ticks and cells, apart from the world, so that tests can pin them
+down.
 
-`SlaveMinerOre` does the searching. It walks the cells nearest first, in the order in which
-the map lists them by distance, so that every game finds the same cell, and it gives a
-cell's distance in whole cells rounded up, so that "within N cells" is an integer
-comparison that agrees with the circle it walks.
+`SlaveMinerOre` searches for the slaves' ore: whether they have any where the undeployed
+miner comes to rest, and the deployed miner's stock-take. It walks the cells nearest first,
+in the order in which the map lists them by distance, so that every game finds the same
+cell, and it gives a cell's distance in whole cells rounded up, so that "within N cells" is
+an integer comparison that agrees with the circle it walks. It counts only ore a slave
+could walk to from the miner, the terrain alone considered, as the engine's
+`PathExistsForLocomotor` answers, so that ore across water or a cliff neither draws the
+slaves out nor holds the miner in place.
 
 ### The AI
 
@@ -85,11 +95,12 @@ bots get their difficulties in M5, so the count waits for M5, with a bot module 
 that keeps it (a DECISIONS entry). ModEnc says the original doesn't count a deployed miner,
 so its AI keeps adding miners, a quirk that module won't copy. Until then the test bot
 builds `YAREFN` as its refinery, and the miner seeks ore by itself. The engine's harvester
-module would order slaves too, as they have a `Harvester`, but it orders only idle
-harvesters in the world and those whose top-level activity is a `FindAndDeliverResources`
-that found nothing. A slave inside its miner is out of the world, and one outside always
-runs `SlaveHarvest`, which its `SlaveChild` queues again whenever it goes idle, so the
-module never orders a slave.
+module orders idle harvesters, slaves among them, since they have a `Harvester`, and a
+player may select a slave and order it; an order that never ends, such as a guard, would
+take a slave out of `SlaveHarvest` for good. So an enslaved slave takes no order from a
+player or a bot: its `enslaved` condition enables the engine's `RejectsOrders`, which the
+world's check of every order asks (D-076). It stays selectable, and takes orders again once
+it is freed.
 
 ### Sounds
 
@@ -104,19 +115,23 @@ slave-miner deploy keys have no effect.
 A slave rides inside the undeployed miner while it moves, and comes out when the miner
 stands idle with ore within the slave scan of it, which the miner checks when it comes to
 rest, stops or makes a slave rather than on every tick. The deployed form lets them out
-whenever it stands idle. A slave comes out on the free cell nearest the miner and walks
-there from its centre, as a passenger leaves a transport: the spawner's own let-out, made
-for aircraft, moves a child only to where it is drawn, which would leave a soldier on the
-cell it last stood on. The undeployed miner puts none out on the cells its deployed form
-would stand on: the engine moves only idle units out of a deploying actor's way, and a
-slave is never idle, so slaves standing there would stop it deploying (D-074). A slave that
-is out goes back in when the undeployed miner moves off, or stands where every slave it has
-out found no ore: where it stopped away from ore, or once its ore has run out. The slaves
-of the deployed form go back in before it undeploys to seek ore. Each slave tells its miner
-whether it found ore whenever that changes, and after the first search for a miner it has
-not told yet, when its work begins or once a transform has handed it to the other form, so
-that what a miner holds is never left over from before. This is the carrier's
-launch-and-recall applied to ore instead of targets.
+whenever it stands idle. A slave comes out on the free cell nearest the miner that it could
+walk back from, the terrain alone considered, and walks there from its centre, as a
+passenger leaves a transport: the spawner's own let-out, made for aircraft, moves a child
+only to where it is drawn, which would leave a soldier on the cell it last stood on. With
+no such cell, the slave stays inside until the miner next lets slaves out. The undeployed
+miner puts none out on the cells its deployed form would stand on: the engine moves only
+idle units out of a deploying actor's way, and a slave is never idle, so slaves standing
+there would stop it deploying (D-074). Slaves let out together go for different cells,
+since each claims the cell it goes to harvest, as the engine's harvesters do (D-075), and a
+slave that finds no cell left stands where it came out. A slave that is out goes back in
+when the undeployed miner moves off, or stands where every slave it has out found no ore:
+where it stopped away from ore, or once its ore has run out. The slaves of the deployed
+form go back in before it undeploys to seek ore. Each slave tells its miner whether it
+found ore whenever that changes, and after the first search for a miner it has not told
+yet, when its work begins or once a transform has handed it to the other form, so that what
+a miner holds is never left over from before. This is the carrier's launch-and-recall
+applied to ore instead of targets.
 
 ### Following a moving miner
 
@@ -139,10 +154,12 @@ so a slave never delivers to a refinery. The miner's dock is `SlaveDock`, a `Doc
 subclass whose `IsDockingPossible` accepts only the slaves of that miner, so miners side by
 side never share them, and as many at once as it has. A second dock client on the slave
 would add nothing: the manager takes a host when any client accepts it, so it could only
-widen the choice. The slave's `Harvester` searches for ore from its dock host, the miner,
-out to `SearchFromProcRadius`, which the importer sets from the slave scan. The dock itself
-is the engine's dock sequence, followed by a wait of `ReloadDelay` before the slave goes
-out again. A slave holds `EnslavedCondition` while it has a miner, which enables its
+widen the choice. The slave's `Harvester` searches for ore out to `SearchFromProcRadius`,
+which the importer sets from the slave scan: from its miner once it has unloaded there, and
+from where it stands before that. While it gathers, it searches from the cell it last
+harvested, out to `SearchFromHarvesterRadius`, as the engine's harvesters do. The dock
+itself is the engine's dock sequence, followed by a wait of `ReloadDelay` before the slave
+goes out again. A slave holds `EnslavedCondition` while it has a miner, which enables its
 `Harvester` and its dock client.
 
 ### Taking the ore
@@ -161,7 +178,10 @@ disposes every child it still tracks. So `SlaveMinerParent` implements
 `ITransformActorInitModifier` and hands its slaves to the new actor in an init of their
 own, `SlavesInit`, as `Cargo` does with its passengers; it empties their places, so that
 its `Disposing` leaves them be, and the new parent links them in `Created`. A slave that is
-out of the world then rides inside the new form.
+out of the world then rides inside the new form. A slave taken in on the tick of the
+transform is still in the world when the new form links it, which counts it out, so the
+take-in, which removes it at the end of the tick, leaves alone a slave that has gone over
+to another miner: it stays out and goes back to work for that form.
 
 ### Freed when the miner dies
 
@@ -189,13 +209,22 @@ our call.
 
 ### The chrono hold
 
-M3's erase (D-052) grants the miner the frozen condition, `chronodisable`. Its dock, its
-refinery and its spawner name that condition, so no slave unloads, goes out or is made
-while it is held. Slaves on their way wait at the dock. The engine's dock sequence goes on
-unloading into a host that has been disabled, so when the hold begins the dock stops the
-slaves bound for it, a slave halfway through its unload too, and they dock again once the
+M3's erase (D-052) grants the miner the frozen condition, `chronodisable`, which disables
+its spawner and its dock and pauses its transform: while it is held it makes, lets out and
+takes in no slaves, seeks no ore, takes no loads and neither deploys nor undeploys. Its
+slaves ask it whether it calls them in, and it answers no while it is held, so slaves that
+come to find no ore meanwhile stay out until it is let go. The
+engine's dock sequence goes on unloading into a host that has been disabled, so when the
+hold begins the dock stops the slaves bound for it, a slave halfway through its unload too.
+Like every slave that fills up meanwhile, they wait where they stand and dock once the
 miner is let go. The lint that finds a trait not naming the frozen condition
-(`CheckFrozenActors`) must know the new traits.
+(`CheckFrozenActors`) knows the new traits.
+
+### Transports
+
+No transport takes the miner for now: its `Passenger` has a cargo type of its own, which no
+transport takes. Which transports take it in the original, and what then becomes of its
+slaves out at work, wait for M5's checks against the game (D-077).
 
 ### Determinism and cost
 
@@ -224,6 +253,20 @@ Each of these is a test-map case below, checked against a break of what it tests
 - A chrono beam's hold on the miner: no unload, no sortie and no new slave while held, and
   a slave unloading when the hold begins stops.
 - The miner or `YAREFN` sold: its slaves are freed to its owner instead of lost with it.
+- The undeployed miner held while its slaves come to find no ore: it takes none in.
+- Ore left only under the deployed miner: it moves on rather than deploying over it again.
+- The deployed miner stopped as it begins to undeploy to seek ore: a later undeploy of a
+  player's doesn't seek at once.
+- The nearest ore across water: no slave goes out for it, and the miner drives to ore it
+  can reach.
+- A miner hemmed in by water: no slave comes out across it.
+- A slave with a miner: neither a player nor a bot may order it; freed, it takes orders.
+- A transport that takes vehicles: it doesn't take the miner.
+
+Two more have no case of their own. A slave taken in on the tick its miner deploys would
+need a script to time a slave's walk back to the very tick. A seek's move stopped short
+would need the way to the ore cut off for good, which a unit standing in it doesn't do: the
+engine's own move goes round it. The code handles both as above.
 
 ## Alternatives
 
@@ -241,11 +284,11 @@ Each of these is a test-map case below, checked against a break of what it tests
 
 New classes, each with what it extends and the interfaces it implements:
 
-- `SlaveMinerParent`: extends `BaseSpawnerParent`; implements `ITick`,
-  `INotifyMoving`, `INotifySold` and `ITransformActorInitModifier`. It lets slaves out,
-  takes them in, seeks ore and hands its slaves over in `SlavesInit`, with `SeekOreInit`
-  when it undeploys to seek. `IsWithinDockRange` is the one range rule of the dock and the
-  way back.
+- `SlaveMinerParent`: extends `BaseSpawnerParent`; implements `ITick`, `INotifyMoving`,
+  `INotifySold` and `ITransformActorInitModifier`. It lets slaves out, takes them in, seeks
+  ore and hands its slaves over in `SlavesInit`, with `SeekOreInit`, which holds the cells
+  of the deployed form it left, when it undeploys to seek. `IsWithinDockRange` is the one
+  range rule of the dock and the way back.
 - `SlaveChild`: extends `BaseSpawnerChild`; implements `INotifyIdle` and
   `INotifyOwnerChanged`. It holds `EnslavedCondition` while it has a miner, keeps
   `SlaveHarvest` running and leaves its miner when it changes hands alone.
@@ -257,17 +300,22 @@ New classes, each with what it extends and the interfaces it implements:
 - `ReturnToSlaveMiner`: follows the miner and is taken in within `DockRange`.
 - `SlaveMinerSeeking`: the seeking rules in whole ticks and cells: when an idle miner seeks
   ore, and when a deployed one leaves or moves up.
-- `SlaveMinerOre`: the one search for ore, nearest first, in whole cells.
+- `SlaveMinerOre`: the one search for the slaves' ore, nearest first, in whole cells, and
+  only ore a slave could walk to.
 - `WithSlaveBody`: extends `WithInfantryBody`; implements `INotifyHarvestAction`. It plays
   a harvest sequence while the slave harvests and a carry sequence in place of the move
   while it holds ore; the importer's art rows fill both from Wenbo's art.
 - `SlaveMinerProperties` and `SlaveProperties`: Lua's `Slaves` on a miner, its slaves in
   or out, and `SlaveMiner` on a slave, its miner or nil once it is free.
+- `ClickOrderProperties`: Lua's `AcceptsOrder` on any actor, whether it takes an order of
+  that name from a player or a bot.
 - `CheckFrozenActors` knows the new traits, so a held miner and its dock stop working.
 - Engine patch 0014: the stock `Refinery` without its sprite-body requirement (D-070).
 
-Set in our YAML: each new trait on both forms names the frozen condition, `chronodisable`,
-and `SLAV` has the engine's `Harvester` with a dock type of its own that no refinery has.
+Set in our YAML: each new trait on both forms names the frozen condition, `chronodisable`;
+`SLAV` has the engine's `Harvester` with a dock type of its own that no refinery has, and
+the engine's `RejectsOrders` while it is enslaved; and `SMIN`'s `Passenger` has a cargo
+type that no transport takes.
 
 Filled in by the importer from Wenbo's rules, on the actors whose rules set the key named:
 
@@ -295,7 +343,9 @@ Read by the importer from [General], not set on an actor:
 One case per line; each names what it checks. The cases are spread over three maps:
 `slave-miner` for work, deaths and transforms, `slave-miner-hands` for changes of hands,
 the chrono hold and sales, and `slave-miner-seek` for seeking ore, with ranges of its own.
-Each map lays its ore with `tools/testmaps/ore_map.py`, on cells of a blank map.
+Each map lays its ore with `tools/testmaps/ore_map.py`, on cells of a blank map, and the
+seek map its water with `flood_map.py`. The checks on slaves that stay their miner's, and
+on slaves freed, also ask whether each takes an order: none while enslaved, all once freed.
 
 - Freed with ore — a slave carrying ore when its miner dies no longer harvests.
 - Killed inside — the slaves are put out at the wreck before the parent disposes them.
@@ -307,12 +357,15 @@ Each map lays its ore with `tools/testmaps/ore_map.py`, on cells of a blank map.
 - Miner moving away — a slave walking back follows it and is taken in.
 - Ran dry — the undeployed miner whose ore has run out takes its slaves back in.
 - Undeployed with slaves that found no ore — the undeployed miner takes them in.
+- No transport — a transport that takes vehicles doesn't take the miner.
 - Miner taken over — its slaves change hands with it.
 - Miner released — its slaves change hands back with it.
 - Deployed form taken over — its slaves change hands with it.
 - Slave taken over alone — it leaves for good; the miner replaces it after the delay.
-- Chrono hold — no slave unloads, goes out or is made while the miner is held.
+- Chrono hold — held from the start, the miner lets no slave out; held while they work,
+  none unloads and none is made.
 - Held while a slave unloads — the miner takes no more of that load until it is let go.
+- Held where its slaves find no ore — the undeployed miner takes none of them in.
 - Miner sold — its slaves are freed to its owner as ordinary infantry.
 - `YAREFN` sold — its slaves are freed to its owner as ordinary infantry.
 - Seeking ore — an idle miner drives to ore beyond its slaves' reach and deploys over it.
@@ -320,3 +373,9 @@ Each map lays its ore with `tools/testmaps/ore_map.py`, on cells of a blank map.
 - Moving up — the deployed miner moves up to ore that its slaves must walk to.
 - Deployed with slaves that found no ore standing by — they don't stop it, and the deployed
   miner moves on once none finds ore.
+- Moving on — the deployed miner whose only ore lies under it moves on to the next ore
+  rather than deploying over it again.
+- Stopped undeploy — a deployed miner stopped as it begins to undeploy to seek ore, then
+  ordered to undeploy, seeks only after the idle wait.
+- Ore across water — no slave goes out for it, and the miner drives to ore it can reach.
+- Hemmed in — a miner alone on ore with water all around lets no slave out across it.
