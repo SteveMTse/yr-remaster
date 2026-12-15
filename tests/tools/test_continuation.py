@@ -633,6 +633,7 @@ def test_a_memory_guard_waits_without_touching_the_budget(fake: FakeLMStudio, tm
     assert result.validated
     assert sleeps == [10, 20]
     assert [e["seconds"] for e in events(tmp_path, "memory-wait")] == [10, 20]
+    assert not events(tmp_path, "pressure-wait")
     assert result.recoveries == 2
     assert runner.state.budget_scale == 1.0
     assert events(tmp_path, "compute-wait") == []
@@ -889,7 +890,8 @@ def test_memory_pressure_holds_requests_to_this_mac(
     result = make_runner(fake, tmp_path, sleep=sleeps.append).run()
     assert result.validated
     assert sleeps == [30, 30]
-    assert len(events(tmp_path, "memory-wait")) == 2
+    assert [(e["seconds"], e["waited"]) for e in events(tmp_path, "pressure-wait")] == [(30, 0), (30, 30)]
+    assert not events(tmp_path, "memory-wait")
 
 
 def test_an_unreachable_server_is_retried_then_reported(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:

@@ -127,6 +127,6 @@ class ModelWatch:
             return
         waited = 0
         while (host.memory_pressure() or 0) >= host.PRESSURE_CRITICAL and waited < MEMORY_WAIT_SECONDS:
-            self._log("memory-wait", seconds=MEMORY_POLL_SECONDS, waited=waited)
+            self._log("pressure-wait", seconds=MEMORY_POLL_SECONDS, waited=waited)
             self._sleep(MEMORY_POLL_SECONDS)
             waited += MEMORY_POLL_SECONDS

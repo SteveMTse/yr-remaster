@@ -727,7 +727,7 @@ def test_memory_pressure_between_pieces_holds_the_next_one(
 
     result = make_runner(fake, tmp_path, FAST, sleep=sleep).run()
     assert result.validated
-    assert [(row["seconds"], row["waited"]) for row in events(tmp_path, "memory-wait")] == [(30, 0)]
+    assert [(row["seconds"], row["waited"]) for row in events(tmp_path, "pressure-wait")] == [(30, 0)]
     check_clean(fake, tmp_path)
 
 
