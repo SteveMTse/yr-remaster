@@ -15,6 +15,7 @@ using NUnit.Framework;
 using OpenRA.GameRules;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
+using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Tests
 {
@@ -83,6 +84,24 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			var error = Assert.Throws<YamlException>(check);
 			Assert.That(error.Message, Does.Contain("miner").And.Contain(named));
+		}
+
+		static TransformsInfo Transforms(string into)
+		{
+			return TraitYaml.Load<TransformsInfo>(("IntoActor", into));
+		}
+
+		// Runs the check on a miner with a dock and the given traits, in the rules of one slave named "slave" that also
+		// hold a slave miner named "deployed" and an actor named "plain" with no traits, for it to transform into.
+		static void CheckForms((string Key, string Value)[] minerFields, params TraitInfo[] traits)
+		{
+			var miner = TraitYaml.Load<SlaveMinerParentInfo>(minerFields);
+			var actors = Rules().Actors.ToDictionary(actor => actor.Key, actor => actor.Value);
+			actors["deployed"] = new ActorInfo("deployed", TraitYaml.Load<SlaveMinerParentInfo>(("Actors", "slave")), Dock());
+			actors["plain"] = new ActorInfo("plain");
+
+			var rules = new Ruleset(actors, new Dictionary<string, WeaponInfo>(), null, null, null, null, null);
+			miner.RulesetLoaded(rules, new ActorInfo("miner", traits.Append(miner).Append(Dock()).ToArray()));
 		}
 
 		[Test]
@@ -199,6 +218,53 @@ namespace OpenRA.Mods.YR.Tests
 		public void AnInitialActorCountAboveTheNumberOfSlavesIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("Actors", "slave"), ("InitialActorCount", "2") }), "InitialActorCount");
+		}
+
+		[Test]
+		public void AMinerThatTransformsIntoAnotherSlaveMinerIsAccepted()
+		{
+			Assert.DoesNotThrow(() => CheckForms(new[] { ("Actors", "slave") }, Transforms("deployed")));
+		}
+
+		// The slaves go over to the actor the miner transforms into, which needs places of its own for them.
+		[TestCase("plain")]
+		[TestCase("nothing")]
+		public void AMinerThatTransformsIntoAnythingButASlaveMinerIsRefused(string into)
+		{
+			AssertRefused(() => CheckForms(new[] { ("Actors", "slave") }, Transforms(into)), into);
+		}
+
+		// A seek deploys or undeploys the miner, which only Transforms does.
+		[Test]
+		public void AMinerThatSeeksOreWithoutTransformsIsRefused()
+		{
+			AssertRefused(() => CheckForms(new[] { ("Actors", "slave"), ("KickDelay", "7") }), "Transforms");
+		}
+
+		// Only the form that carries its slaves drives to the ore; the other undeploys into it to seek.
+		[TestCase("false", false, true)]
+		[TestCase("true", false, false)]
+		[TestCase("true", true, true)]
+		public void AMinerThatCarriesItsSlavesAndSeeksOreNeedsMobile(string carriesSlaves, bool mobile, bool accepted)
+		{
+			var traits = new List<TraitInfo> { Transforms("deployed") };
+			if (mobile)
+				traits.Add(Mobile());
+
+			var fields = new[] { ("Actors", "slave"), ("KickDelay", "7"), ("CarriesSlaves", carriesSlaves) };
+			void Load() => CheckForms(fields, traits.ToArray());
+
+			if (accepted)
+				Assert.DoesNotThrow(Load);
+			else
+				AssertRefused(Load, "Mobile");
+		}
+
+		// A miner that never seeks ore never deploys, undeploys or drives by itself.
+		[Test]
+		public void AMinerThatDoesntSeekOreNeedsNeitherTransformsNorMobile()
+		{
+			Assert.DoesNotThrow(() => CheckForms(new[] { ("Actors", "slave"), ("CarriesSlaves", "true") }));
 		}
 	}
 }

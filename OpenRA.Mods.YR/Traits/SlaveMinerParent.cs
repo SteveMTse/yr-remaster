@@ -22,7 +22,8 @@ namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("Makes the slaves that gather ore for this actor, lets them out and takes them back in, seeks ore for them and",
 		"hands them over when the actor deploys or undeploys, as docs/design/slave-miner.md describes. Its slaves need the",
-		"SlaveChild, Harvester and Mobile traits; the actor needs a SlaveDock, a Refinery and, to seek ore, Transforms.")]
+		"SlaveChild, Harvester and Mobile traits; the actor needs a SlaveDock, a Refinery, Transforms into its other form",
+		"to deploy or undeploy, and, to seek ore while it carries its slaves, Mobile.")]
 	public class SlaveMinerParentInfo : BaseSpawnerParentInfo
 	{
 		[Desc("How long a slave waits after it unloads before it goes out again, in ticks.")]
@@ -101,6 +102,20 @@ namespace OpenRA.Mods.YR.Traits
 			for (var i = 1; i < Actors.Length; i++)
 				if (!string.Equals(Actors[i], Actors[0], StringComparison.OrdinalIgnoreCase))
 					throw new YamlException($"{ai.Name}: every place must hold the same kind of slave, {Actors[0]}.");
+
+			// The actor's slaves go over to the actor it transforms into, which needs places of its own for them; a seek
+			// deploys or undeploys the actor, and the one that carries its slaves drives to the ore first.
+			var transforms = ai.TraitInfoOrDefault<TransformsInfo>();
+			if (transforms != null
+				&& !(rules.Actors.TryGetValue(transforms.IntoActor, out var other) && other.HasTraitInfo<SlaveMinerParentInfo>()))
+				throw new YamlException(
+					$"{ai.Name}: a slave miner transforms only into another slave miner, which {transforms.IntoActor} isn't.");
+
+			if (KickDelay > 0 && transforms == null)
+				throw new YamlException($"{ai.Name}: a slave miner that seeks ore needs Transforms, or a {nameof(KickDelay)} of 0.");
+
+			if (KickDelay > 0 && CarriesSlaves && !ai.HasTraitInfo<MobileInfo>())
+				throw new YamlException($"{ai.Name}: a slave miner that carries its slaves and seeks ore needs Mobile to drive to it.");
 
 			var slaveInfo = rules.Actors[Actors[0].ToLowerInvariant()];
 			var harvester = slaveInfo.TraitInfo<HarvesterInfo>();
@@ -303,7 +318,8 @@ namespace OpenRA.Mods.YR.Traits
 				deployedBuilding = deployedInfo.TraitInfoOrDefault<BuildingInfo>();
 			}
 
-			if (transforms != null && info.KickDelay > 0)
+			// The rules refuse an actor that seeks without Transforms, or that carries its slaves and seeks without Mobile.
+			if (info.KickDelay > 0)
 			{
 				seeking = new SlaveMinerSeeking(info.KickDelay, info.ShortScan, info.ScanCorrection);
 				if (info.CarriesSlaves)
