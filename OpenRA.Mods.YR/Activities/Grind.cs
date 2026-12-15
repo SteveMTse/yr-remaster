@@ -27,24 +27,20 @@ namespace OpenRA.Mods.YR.Activities
 	public sealed class Grind : Enter
 	{
 		readonly GrindableInfo info;
-		readonly Player owner;
 		readonly Cargo cargo;
 		readonly Actor grinderActor;
 		readonly Grinder grinder;
-		readonly Player grinderOwner;
 
 		public Grind(Actor self, in Target target, GrindableInfo info)
 			: base(self, target, info.TargetLineColor)
 		{
 			this.info = info;
-			owner = self.Owner;
 			cargo = self.TraitOrDefault<Cargo>();
 
 			if (target.Type == TargetType.Actor)
 			{
 				grinderActor = target.Actor;
 				grinder = grinderActor.TraitOrDefault<Grinder>();
-				grinderOwner = grinderActor.Owner;
 			}
 		}
 
@@ -53,8 +49,9 @@ namespace OpenRA.Mods.YR.Activities
 			if (IsCanceling)
 				return;
 
-			if (targetIsDeadOrHiddenActor || grinder == null || self.Owner != owner ||
-				grinderActor.Owner != grinderOwner || !grinder.Accepts(grinderActor, self))
+			// A unit that changes hands no longer has its grinder's owner, which Accepts asks for. A grinder that changes
+			// hands is a new actor to the engine, so it is no longer a valid target, as if it had died.
+			if (targetIsDeadOrHiddenActor || grinder == null || !grinder.Accepts(grinderActor, self))
 				Cancel(self, true);
 		}
 
@@ -74,12 +71,13 @@ namespace OpenRA.Mods.YR.Activities
 
 		protected override void OnEnterComplete(Actor self, Actor targetActor)
 		{
+			var owner = targetActor.Owner;
 			var cost = self.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
-			var payment = GrinderPayment.Value(info.Value, cost, CostMultipliers(self, grinderOwner),
-				grinder.Info.RefundPercent, grinderOwner.IsBot);
+			var payment = GrinderPayment.Value(info.Value, cost, CostMultipliers(self, owner),
+				grinder.Info.RefundPercent, owner.IsBot);
 
-			var paid = grinderOwner.PlayerActor.Trait<PlayerResources>().ChangeCash(payment);
-			if (paid > 0 && grinderOwner.IsAlliedWith(self.World.RenderPlayer))
+			var paid = owner.PlayerActor.Trait<PlayerResources>().ChangeCash(payment);
+			if (paid > 0 && owner.IsAlliedWith(self.World.RenderPlayer))
 			{
 				var text = FloatingText.FormatCashTick(paid);
 				self.World.AddFrameEndTask(w => w.Add(new FloatingText(targetActor.CenterPosition, targetActor.OwnerColor(), text, 30)));

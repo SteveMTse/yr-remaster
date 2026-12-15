@@ -77,7 +77,9 @@ and the controller is paid. The control ends with the unit, as when it dies.
 
 A transport's passengers are put out at the grinder, unharmed, before it goes in: grinding
 a transport never takes units the player didn't send. ModEnc is silent on this, so it is
-our call (a DECISIONS entry).
+our call (a DECISIONS entry). A transport that can't put its passengers out where it stands
+waits at the door until it can, as the engine's own unloading waits, or until it is given
+another order.
 
 ### Sound and look
 
@@ -102,13 +104,15 @@ wait at its door until the hold ends.
 The walk ends, and the unit stays where it is, unharmed, when the grinder changes hands by
 whatever means the rules allow, when the unit itself changes hands on its way, or when the
 grinder is sold or destroyed. The activity waits at a held grinder in `TryStartEnter`, and
-gives up when either owner has changed.
+gives up once `Accepts` fails, as it does for a unit that has changed hands, or once its
+target is no longer valid: the engine counts an actor that changes hands as a new one, so a
+grinder that changes hands ends the walk as a destroyed one does.
 
 ### Determinism and cost
 
 All of it is integers: the multipliers go through `Util.ApplyPercentageModifiers`, as
 production applies them, and nothing iterates in hash order. Nothing of the grinder's runs
-per tick; a unit on its way checks the grinder and both owners each tick, as the engine's
+per tick; a unit on its way checks its target and the grinder each tick, as the engine's
 enter activities do. The overlay's condition begins and ends with its animation, which
 advances a fixed step each world tick, as `WithMakeAnimation`'s does, and only render
 traits use it.
@@ -156,7 +160,8 @@ Each is a case of the grinder's test map, checked against a break of what it tes
   `Soylent` when its rules give one.
 - `Grinder`, on the building: a pausable trait, paused while the building is held, that
   holds `RefundPercent` and the sounds of a unit going in, and says whether it takes a unit
-  in now: its owner's, unless the building is being sold (`INotifySold`).
+  in now: its owner's, while the trait is enabled. The rules disable it while the
+  building's make animation plays, as it is built or sold, by the animation's condition.
 - `Grind`, an `Enter` activity: puts a transport's passengers out, waits at a paused
   grinder, gives up when either owner changes or the grinder is being sold, and on
   completion pays the grinder's owner, tells both actors' `INotifyCashTransfer` traits, and

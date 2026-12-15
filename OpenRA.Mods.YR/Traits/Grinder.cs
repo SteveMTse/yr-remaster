@@ -16,7 +16,9 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("Turns its owner's units ordered into it into money for the owner, as docs/design/grinder.md describes. Pause it",
-		"while the building can take no one in: units ordered in wait at its door until it is no longer paused.")]
+		"while the building takes no one in for a while, as while it is held: units ordered in wait at its door until it is",
+		"no longer paused. Disable it while the building is built or sold, by its make animation's condition: units ordered",
+		"in then give up.")]
 	public class GrinderInfo : PausableConditionalTraitInfo, IRulesetLoaded
 	{
 		[FieldLoader.Require]
@@ -36,28 +38,19 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new Grinder(this); }
 	}
 
-	public class Grinder : PausableConditionalTrait<GrinderInfo>, INotifySold, INotifyCashTransfer
+	public class Grinder : PausableConditionalTrait<GrinderInfo>, INotifyCashTransfer
 	{
-		bool selling;
-
 		public Grinder(GrinderInfo info)
 			: base(info) { }
 
 		/// <summary>
-		/// Whether the grinder takes <paramref name="unit"/> in: its owner's, unless the grinder is disabled or being sold.
+		/// Whether the grinder takes <paramref name="unit"/> in: its owner's, unless the grinder is disabled.
 		/// A paused grinder still takes it in, once it is no longer paused.
 		/// </summary>
 		public bool Accepts(Actor self, Actor unit)
 		{
-			return !IsTraitDisabled && !selling && unit.Owner == self.Owner;
+			return !IsTraitDisabled && unit.Owner == self.Owner;
 		}
-
-		void INotifySold.Selling(Actor self)
-		{
-			selling = true;
-		}
-
-		void INotifySold.Sold(Actor self) { }
 
 		void INotifyCashTransfer.OnAcceptingCash(Actor self, Actor donor)
 		{
