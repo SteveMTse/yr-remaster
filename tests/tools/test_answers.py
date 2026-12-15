@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import pathlib
 import re
+import subprocess
 import sys
+import time
 
 import pytest
 
@@ -292,3 +294,53 @@ def test_check_answer_ignores_a_repeated_yaml_line_in_the_answer() -> None:
     assert len(YAML_LINE) >= answers.LOOP_MIN_LINE
     assert answers.find_loop(text, lines=True) is not None
     assert answers.check_answer(text, finished=True) == []
+
+
+# Backtracks for hours on this answer, which has fewer headings than it asks for: each heading's line and the
+# text after it can be shared out among the two unbounded quantifiers in every way.
+STUCK = re.compile(r"[\s\S]*(?:\n## [^\n]+[\s\S]*){8,}", re.MULTILINE)
+SEVEN_HEADINGS = "".join(f"\n## Heading {n}\n" + "word " * 20 for n in range(7))
+
+
+def test_a_pattern_that_backtracks_without_end_is_stopped_and_named() -> None:
+    """A pattern that would hang the run is stopped at its time limit, and the error names it, not the quick
+    pattern checked before it."""
+    quick = re.compile(r"Heading 6")
+    start = time.monotonic()
+    with pytest.raises(answers.PatternCheckError, match=r"ran past the 0\.5 s allowed") as raised:
+        answers.search_all((quick, STUCK), SEVEN_HEADINGS, 0.5)
+    assert raised.value.pattern is STUCK
+    assert time.monotonic() - start < 5
+
+
+def test_a_pattern_check_that_dies_names_the_pattern_under_way(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A check whose interpreter dies is no verdict on the answer: it is reported, never taken for a
+    mismatch."""
+    monkeypatch.setattr(answers, "_SEARCH", "print(1, flush=True)\nraise SystemExit(3)\n")
+    first, second = re.compile("a"), re.compile("b")
+    with pytest.raises(answers.PatternCheckError, match="exit code 3") as raised:
+        answers.search_all((first, second), "ab", 5.0)
+    assert raised.value.pattern is second
+
+
+@pytest.mark.parametrize(
+    "ending", ["import time\ntime.sleep(60)\n", "raise SystemExit(3)\n"], ids=["past-the-limit", "dying"]
+)
+def test_a_check_that_ends_badly_after_its_last_result_keeps_its_results(
+    monkeypatch: pytest.MonkeyPatch, ending: str
+) -> None:
+    """Each result is printed as its search ends, so an interpreter that runs past the limit, or dies, after
+    the last one has checked the answer all the same."""
+    monkeypatch.setattr(answers, "_SEARCH", "print(1, flush=True)\nprint(0, flush=True)\n" + ending)
+    assert answers.search_all((re.compile("a"), re.compile("z")), "ab", 1.0) == [True, False]
+
+
+def test_an_answer_without_patterns_is_checked_in_this_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Most tasks have no pattern, and their check starts no interpreter."""
+
+    def refuse(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("an interpreter was started")
+
+    monkeypatch.setattr(subprocess, "run", refuse)
+    assert answers.search_all((), "Anything.", 5.0) == []
+    assert answers.check_answer("A whole answer.", finished=True) == []

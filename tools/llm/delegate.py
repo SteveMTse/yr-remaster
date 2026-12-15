@@ -44,11 +44,12 @@ Environment
   LMSTUDIO_MODEL      default model id (as shown by --list-models)
   LMSTUDIO_API_TOKEN  only if "Require Authentication" is on in LM Studio
 
-Exit codes: 0 a validated answer; 1 bad arguments (an empty task, a bad --expect-regex, or a task or context
-file that is missing, unreadable, binary or refused); 2 not served: refused (a model that isn't loaded, a
-prompt too large or one that quotes a turn's token, a request the server rejects), or LM Studio or the model
-gone, failing past the limits or back with a window too small for the run, a run the same command takes up
-where it stopped; 3 no valid answer within the limits (see the diagnostic).
+Exit codes: 0 a validated answer; 1 bad arguments (an empty task, a bad --expect-regex, a pattern too slow to
+check the answer against, or a task or context file that is missing, unreadable, binary or refused; a run
+stopped by a slow pattern keeps its answer, which a rerun with a faster pattern checks); 2 not served: refused
+(a model that isn't loaded, a prompt too large or one that quotes a turn's token, a request the server
+rejects), or LM Studio or the model gone, failing past the limits or back with a window too small for the run,
+a run the same command takes up where it stopped; 3 no valid answer within the limits (see the diagnostic).
 """
 
 from __future__ import annotations
@@ -496,7 +497,12 @@ def _parser() -> argparse.ArgumentParser:
         "--expect-regex",
         action="append",
         default=[],
-        help="A regular expression the answer must match; repeat for several.",
+        help=(
+            "A regular expression the answer must match; repeat for several. Anchor it with \\A, and keep "
+            "each repeated group to one way of matching: an unbounded quantifier inside a repeated group, as "
+            "in (?:\\n## [^\\n]+[\\s\\S]*){8,}, can backtrack for hours on an answer it doesn't match, and "
+            f"the run then ends after {answers.PATTERN_SECONDS:g} s as unchecked."
+        ),
     )
     ap.add_argument(
         "--expect-code-blocks", type=_not_negative, default=0, help="Fenced code blocks the answer must have."
@@ -651,7 +657,15 @@ def main(argv: list[str] | None = None) -> int:
     if result["validated"]:
         return 0
     print(f"[delegate] ERROR: {result['diagnostic']}", file=sys.stderr)
-    return EXIT_NOT_SERVED if result["failure"] in NOT_SERVED else EXIT_NO_ANSWER
+    return _failure_exit(result["failure"])
+
+
+def _failure_exit(failure: str | None) -> int:
+    """The exit code of a run that ended without a valid answer."""
+    if failure == "unchecked":
+        # The answer is kept; a pattern too slow to check it against is the caller's to fix.
+        return EXIT_BAD_ARGUMENTS
+    return EXIT_NOT_SERVED if failure in NOT_SERVED else EXIT_NO_ANSWER
 
 
 if __name__ == "__main__":

@@ -80,8 +80,9 @@ class RunFailed(DelegationError):
 
     `kind` is "refused" when the request can't be served as it stands, "unreachable" when the server or the
     model didn't come back in time, "unstable" when they failed more often than --max-recoveries allows,
-    "outgrown" when what the run holds no longer fits the model's window, and "exhausted" when a limit was
-    reached without a valid answer.
+    "outgrown" when what the run holds no longer fits the model's window, "unchecked" when an --expect-regex
+    pattern couldn't be checked against the answer in time, and "exhausted" when a limit was reached without a
+    valid answer.
     """
 
     def __init__(self, message: str, *, kind: str = "exhausted") -> None:
@@ -627,12 +628,21 @@ class Runner:
 
     def _validate(self) -> None:
         st = self.state
-        problems = answers.check_answer(
-            st.answer,
-            finished=True,
-            expect_regex=self._task.expect_regex,
-            expect_code_blocks=self._task.expect_code_blocks,
-        )
+        try:
+            problems = answers.check_answer(
+                st.answer,
+                finished=True,
+                expect_regex=self._task.expect_regex,
+                expect_code_blocks=self._task.expect_code_blocks,
+            )
+        except answers.PatternCheckError as error:
+            raise RunFailed(
+                f"{error} A pattern with an unbounded quantifier inside a repeated group can backtrack "
+                "without end on an answer it doesn't match: anchor it, and keep each repeated group to one "
+                "way of matching. The answer is kept: a rerun of the same task with new patterns checks it "
+                "without asking the model again.",
+                kind="unchecked",
+            ) from error
         st.problems = [f"{p.code}: {p.detail}" for p in problems]
         self._log("validation", ok=not problems, problems=st.problems, answer_chars=len(st.answer))
         if not problems:
@@ -1537,9 +1547,13 @@ def _reported_reasoning(usage: dict[str, Any]) -> int:
 
 
 def _to_resume(saved: RunState | None, digest: str) -> RunState | None:
-    """The checkpoint to take up: an unfinished run of this task, or one its server or model failed."""
+    """The checkpoint to take up: an unfinished run of this task, or one that its server, its model or
+    a pattern failed."""
     if saved is None or saved.prompt_hash != digest:
         return None
+    if saved.phase == "failed" and saved.failure == "unchecked":
+        # Only the check failed: the answer is whole, and this run's patterns check it again.
+        return dataclasses.replace(saved, phase="answer", failure=None, diagnostic="")
     if saved.phase == "failed" and saved.failure in RESUMABLE_FAILURES and saved.resume_phase:
         # The outage or the faults are over, or this run will find out: what counted them starts again, and
         # the engine is trusted with a whole budget again.

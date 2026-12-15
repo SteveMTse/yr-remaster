@@ -136,18 +136,20 @@ answer gets another answer pass instead of passing as valid. The full exchange (
 all the reasoning, the notes, the answer, and the diagnostic of a run that failed) goes
 to `.delegation/raw/`, every step to `.delegation/events/<task>.jsonl`, and a summary
 line to `.delegation/log.jsonl` (all git-ignored). Exit codes: 0 a valid answer; 1 bad
-arguments (an empty task, a bad `--expect-regex`, or a task or context file that is
-missing, unreadable or binary, or is one of the game's files or a secret, which are never
-sent); 2 not served (a request refused, or a run that ended `unreachable`, `unstable` or
-`outgrown`, which the same command resumes); 3 no valid answer within the limits
-(`--max-rounds`, `--answer-attempts`, ...). `--allow-reload` lets the tool reload this
-MacBook's model, as it was loaded, after a crash; it never touches the other Macs'
-models. The tool never sends a secret (`.env` files, SSH keys, certificates and their
-keys) or the game's data: its formats (archives, strings, art, terrain, sound, video, INI
-rules and maps), what the importers write (anything in a `generated/` or `imported/`
-folder), and every file in the game's folder or OpenRA's content folder, whether named
-directly or through a link. The model must never see original game text or data: give it
-type IDs, field names and the numbers from your spec.
+arguments (an empty task, a bad `--expect-regex`, a pattern too slow to check the answer
+against, or a task or context file that is missing, unreadable or binary, or is one of
+the game's files or a secret, which are never sent; a run stopped by a slow pattern keeps
+its answer, which a rerun of the same task with a faster pattern checks); 2 not served (a
+request refused, or a run that ended `unreachable`, `unstable` or `outgrown`, which the
+same command resumes); 3 no valid answer within the limits (`--max-rounds`,
+`--answer-attempts`, ...). `--allow-reload` lets the tool reload this MacBook's model, as
+it was loaded, after a crash; it never touches the other Macs' models. The tool never
+sends a secret (`.env` files, SSH keys, certificates and their keys) or the game's data:
+its formats (archives, strings, art, terrain, sound, video, INI rules and maps), what the
+importers write (anything in a `generated/` or `imported/` folder), and every file in the
+game's folder or OpenRA's content folder, whether named directly or through a link. The
+model must never see original game text or data: give it type IDs, field names and the
+numbers from your spec.
 
 ## The work loop (per feature)
 
@@ -319,6 +321,16 @@ from a local model than whole directories.
   wrote `file:N:`, which says the same; three answer passes failed the check, and the run
   ended without the answer it had given. **Spec rule:** a format check is there to catch
   junk: accept every spelling that carries what you need.
+- **A pattern that hung the run** (14 December, task 0762, this MacBook Pro): its
+  `--expect-regex`, `[\s\S]*(?:\n## [^\n]+[\s\S]*){8,}`, has an unbounded quantifier
+  inside a repeated group, and on an answer it didn't match, it backtracked in the answer
+  check for 21 minutes after the model had answered, until the run was killed. The check
+  now runs in an interpreter of its own and gives up after 10 seconds, which ends the run
+  `unchecked` (exit 1) with its answer kept: a rerun of the same task with a better
+  pattern checks that answer without asking the model again. **Spec rule:** anchor every
+  pattern with `\A`, and keep each repeated group to one way of matching:
+  `\A(?:(?:(?!## )[^\n]*\n)*## [^\n]*\n){8}` asks for the same eight headings and takes
+  one pass over the answer.
 - Record new patterns here when you see them, so future specs get better.
 
 ## Reporting

@@ -238,6 +238,14 @@ An answer is accepted only if:
 - it doesn't end in a repetition loop;
 - it meets the task's own checks, when given: `--expect-code-blocks N`, `--expect-regex`.
 
+Each `--expect-regex` pattern runs in an interpreter of its own, and all of a task's
+patterns together get 10 seconds: the interpreter's lock is held for the whole of a match,
+so only a separate process can stop a pattern that backtracks without end, as one with an
+unbounded quantifier inside a repeated group does on an answer it doesn't match (task 0762
+sat in one for 21 minutes). A run whose answer can't be checked against its patterns in
+time ends `unchecked` and keeps its answer, which a rerun of the same task with new
+patterns checks.
+
 A truncated answer is continued. When the answer leaves too little room to go on (less than 512
 tokens), the runner first condenses any reasoning still uncompacted (if there are at least 512
 tokens of it), then drops the code section from the notes, since the answer now holds the code,
@@ -327,11 +335,12 @@ reasoning `off`: it summarizes, and its own reasoning would take the room it is 
   the window, and the outcome.
 - The final summary adds `rounds`, `continuations`, `compactions`, `recoveries`,
   `reasoning_tokens`, `answer_tokens`, `peak_context`, `validated` and `diagnostic`. Exit
-  codes: 0 validated; 1 bad arguments (an empty task, a bad `--expect-regex`, or a task or
-  context file that is missing, unreadable or binary, or is one of the game's files or a
-  secret, which are never sent); 2 not served (a request refused, or a run that ended
-  `unreachable`, `unstable` or `outgrown`, which the same command resumes); 3 no valid answer
-  within the limits (the diagnostic says why).
+  codes: 0 validated; 1 bad arguments (an empty task, a bad `--expect-regex`, a pattern too
+  slow to check the answer against, or a task or context file that is missing, unreadable
+  or binary, or is one of the game's files or a secret, which are never sent; a run stopped
+  by a slow pattern keeps its answer); 2 not served (a request refused, or a run that ended
+  `unreachable`, `unstable` or `outgrown`, which the same command resumes); 3 no valid
+  answer within the limits (the diagnostic says why).
 
 ## Alternatives rejected
 

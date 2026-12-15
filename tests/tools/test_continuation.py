@@ -453,6 +453,28 @@ def test_expect_regex_must_match(fake: FakeLMStudio, tmp_path: pathlib.Path) -> 
     assert result.answer_attempts == 1
 
 
+def test_a_pattern_too_slow_to_check_keeps_the_answer_for_a_better_one(
+    fake: FakeLMStudio, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pattern that backtracks without end fails the run, not the answer: a rerun of the same task with a
+    pattern that checks in time takes up the kept answer, and the model writes nothing more."""
+    monkeypatch.setattr(answers, "PATTERN_SECONDS", 0.5)
+    answer = "".join(f"\n## Heading {n}\n" + "word " * 20 for n in range(7))
+    fake.answers = [answer]
+    stuck = re.compile(r"[\s\S]*(?:\n## [^\n]+[\s\S]*){8,}")
+    result = make_runner(fake, tmp_path, expect_regex=(stuck,)).run()
+    assert not result.validated
+    assert result.failure == "unchecked"
+    assert f"/{stuck.pattern}/" in result.diagnostic
+    written = len(fake.streamed())
+
+    result = make_runner(fake, tmp_path, expect_regex=(re.compile(r"^## Heading 6$", re.MULTILINE),)).run()
+    assert result.validated
+    assert result.answer.strip() == answer.strip()
+    assert len(fake.streamed()) == written
+    check_clean(fake, tmp_path)
+
+
 def test_an_empty_answer_ends_in_a_diagnostic(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """Recovery that never yields an answer must say so, never return an empty answer as success."""
     fake.model = Model(answer="")

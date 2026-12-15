@@ -213,6 +213,7 @@ def test_main_exits_3_without_a_valid_answer(
         ("unreachable", delegate.EXIT_NOT_SERVED),
         ("unstable", delegate.EXIT_NOT_SERVED),
         ("outgrown", delegate.EXIT_NOT_SERVED),
+        ("unchecked", delegate.EXIT_BAD_ARGUMENTS),
         ("exhausted", delegate.EXIT_NO_ANSWER),
     ],
 )

@@ -7,7 +7,10 @@ window.
 
 from __future__ import annotations
 
+import json
 import re
+import subprocess
+import sys
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
@@ -24,6 +27,27 @@ ANSWER_LOOP_REPEATS = 20
 # code and YAML repeat lines legitimately.
 LOOP_WINDOW_LINES = 24
 LOOP_MIN_LINE = 24
+
+# How long a task's --expect-regex patterns may take, together, to check an answer. Any pattern takes
+# milliseconds, but one with an unbounded quantifier inside a repeated group can backtrack for hours on an
+# answer it doesn't match.
+PATTERN_SECONDS = 10.0
+# Run by an interpreter of its own, which can be stopped: this one's lock is held for the whole of a match, so
+# no thread or signal handler here could cut a match short. It prints 1 or 0 as each pattern's search ends.
+_SEARCH = """\
+import json, re, sys
+job = json.load(sys.stdin)
+for source, flags in job["patterns"]:
+    print(int(re.search(source, job["text"], flags) is not None), flush=True)
+"""
+
+
+class PatternCheckError(Exception):
+    """A task's --expect-regex pattern couldn't be checked against an answer."""
+
+    def __init__(self, pattern: re.Pattern[str], reason: str) -> None:
+        super().__init__(f"The answer couldn't be checked against /{pattern.pattern}/: {reason}.")
+        self.pattern = pattern
 
 
 @dataclass(frozen=True)
@@ -130,6 +154,7 @@ def check_answer(
     """Every reason `answer` isn't acceptable; empty when it is.
 
     `finished` says the reply ended with the model's end of sequence, not a token limit or a broken stream.
+    Raises PatternCheckError when the patterns can't be checked within PATTERN_SECONDS.
     """
     problems: list[Problem] = []
     if not answer.strip():
@@ -148,9 +173,42 @@ def check_answer(
                 f"the answer has {blocks} fenced code blocks, the task expects {expect_code_blocks}",
             )
         )
+    found = search_all(expect_regex, answer, PATTERN_SECONDS)
     problems.extend(
         Problem("expect-regex", f"the answer doesn't match /{pattern.pattern}/")
-        for pattern in expect_regex
-        if not pattern.search(answer)
+        for pattern, matched in zip(expect_regex, found, strict=True)
+        if not matched
     )
     return problems
+
+
+def search_all(patterns: Sequence[re.Pattern[str]], text: str, seconds: float) -> list[bool]:
+    """Whether each pattern matches somewhere in `text`, as a separate interpreter finds within `seconds`.
+
+    Raises PatternCheckError, naming the pattern under way, when time runs out or the interpreter fails before
+    every pattern has its result.
+    """
+    if not patterns:
+        return []
+    job = json.dumps({"patterns": [[p.pattern, p.flags] for p in patterns], "text": text})
+    try:
+        done = subprocess.run(  # noqa: S603
+            [sys.executable, "-I", "-c", _SEARCH],
+            input=job.encode("utf-8"),
+            capture_output=True,
+            timeout=seconds,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as expired:
+        output, failure = expired.stdout, f"it ran past the {seconds:g} s allowed"
+    else:
+        output, failure = done.stdout, f"the check ended with exit code {done.returncode}"
+    # Each result is printed as its search ends, so a full set stands however the interpreter ended after it.
+    found = _found(output)
+    if len(found) < len(patterns):
+        raise PatternCheckError(patterns[len(found)], failure)
+    return found
+
+
+def _found(output: bytes | None) -> list[bool]:
+    return [line == b"1" for line in (output or b"").split()]
