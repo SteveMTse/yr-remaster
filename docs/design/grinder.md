@@ -60,12 +60,12 @@ delivery pays.
 ### Who may go in
 
 ModEnc: the grinder takes its owner's units. We take its owner's infantry and vehicles, not
-aircraft. Infantry whose weapon heals never go in (ModEnc). An engineer ordered to a
-damaged grinder repairs it, as at any building of its owner, and one ordered to a whole
-grinder goes in (ModEnc): where both apply, the engine's repair order comes before ours.
-ModEnc says units that may attack friendly units attack the grinder instead of entering it:
-a quirk of the original's orders that we don't copy, since nothing in our orders makes it
-happen.
+aircraft. Infantry whose weapon heals never go in (ModEnc); none of the mod's soldiers has
+such a weapon, so no rule of ours stands for it. An engineer ordered to a damaged grinder
+repairs it, as at any building of its owner, and one ordered to a whole grinder goes in
+(ModEnc): where both apply, the engine's repair order comes before ours. ModEnc says units
+that may attack friendly units attack the grinder instead of entering it: a quirk of the
+original's orders that we don't copy, since nothing in our orders makes it happen.
 
 A unit under mind control belongs to its controller (M4a), so the controller may grind it,
 and the controller is paid. The control ends with the unit, as when it dies.
@@ -79,9 +79,16 @@ our call (a DECISIONS entry).
 ### Sound and look
 
 `EnterGrinderSound` plays at the grinder as each unit goes in. The grinder's traits hear of
-each unit as those of a cash delivery's acceptor do (`INotifyCashTransfer`), so the
-engine's `WithAcceptDeliveredCashAnimation` plays the animation its art gives for grinding,
-once for each unit unless it is still playing.
+each unit as those of a cash delivery's acceptor do (`INotifyCashTransfer`).
+
+The art draws the grinding as an overlay over the building's body, an animation that starts
+from the pose another overlay holds at rest. While it plays, the rest pose is hidden
+(ModEnc: the special animation replaces the active one) and the idle loop goes on. The
+engine's `WithAcceptDeliveredCashAnimation` plays a sequence of the body instead, which
+would hide the building. So a render trait of ours, `WithAcceptDeliveredCashOverlay`, plays
+the overlay once for each unit, unless it is still playing, as the engine's trait does, and
+grants a condition while it plays, as `WithMakeAnimation` does for a build-up. The rest
+pose requires the condition's absence.
 
 ### Holds, changes of hands, and the grinder lost
 
@@ -99,7 +106,9 @@ gives up when either owner has changed.
 All of it is integers: the multipliers go through `Util.ApplyPercentageModifiers`, as
 production applies them, and nothing iterates in hash order. Nothing of the grinder's runs
 per tick; a unit on its way checks the grinder and both owners each tick, as the engine's
-enter activities do.
+enter activities do. The overlay's condition begins and ends with its animation, which
+advances a fixed step each world tick, as `WithMakeAnimation`'s does, and only render
+traits use it.
 
 ## Edge cases
 
@@ -119,7 +128,7 @@ Each is a case of the grinder's test map, checked against a break of what it tes
 - The grinder sold or destroyed while a unit walks to it: the walk ends.
 - A unit held on its way: it goes in once the hold ends.
 - A held grinder: units wait at its door until the hold ends.
-- An aircraft, and infantry whose weapon heals: neither can be ordered in.
+- An aircraft: it can't be ordered in.
 - An engineer ordered to a damaged grinder: it repairs it. Ordered to a whole one: it goes
   in.
 
@@ -131,6 +140,8 @@ Each is a case of the grinder's test map, checked against a break of what it tes
   and leave a wreck. `Sell` disposes after paying, and so does `Grind`.
 - Scaling the money by health, as `Sell` does: the original doesn't, and nothing in the
   rules asks for it.
+- A timed condition for the grinding overlay: its length would have to be kept equal to the
+  sequence's by hand, and the overlay's own end already says when it is over.
 - The arithmetic inside the activity: it is one pure static method instead, so that unit
   tests check the money with made-up numbers, without a map.
 
@@ -148,20 +159,25 @@ Each is a case of the grinder's test map, checked against a break of what it tes
   disposes the unit.
 - The money: `GrinderPayment.Value`, a pure static method, taking the unit's value, its
   cost, the cost multipliers, `RefundPercent` and whether the owner is a bot.
+- `WithAcceptDeliveredCashOverlay`, a render trait on the building: plays an overlay
+  sequence once for each unit taken in, unless it is still playing, and grants a condition
+  while it plays.
 
-The YAML puts `Grindable` on the infantry and vehicle templates and takes it off infantry
-whose weapon heals, and gives the grinder `WithAcceptDeliveredCashAnimation`. The importer
-fills in `Value`, `RefundPercent` and the sounds, and puts `Grinder` on the buildings whose
-rules set `Grinding`. The frozen-actor lint learns `Grinder`, which a held building must
-pause.
+The YAML puts `Grindable` on the infantry and vehicle templates, and `Grinder` and
+`WithAcceptDeliveredCashOverlay` on the grinder, the one building whose rules set
+`Grinding`, with its idle loop and its rest pose as overlays. The importer fills in `Value`
+and `RefundPercent`, and the frames of the grinder's build-up and overlays, as it does the
+psychic tower's (D-041). It doesn't read the sound rules yet, so the YAML names the file
+that `EnterGrinderSound`'s entry there plays, as the sequences name the art's files. The
+frozen-actor lint learns `Grinder`, which a held building must pause.
 
 ## Test maps
 
 The grinder's test map has a case for each edge case above, each checked against a break of
 what it tests: the `Soylent` paid as it stands, the share for a human player, the whole
 cost for a bot, the plant's discount, damage, passengers, mind control, either side
-changing hands, the grinder sold or destroyed, both holds, the two kinds of unit that can't
-go in, and the engineer.
+changing hands, the grinder sold or destroyed, both holds, an aircraft and the engineer. A
+screenshot shows the grinding overlay in place of the rest pose.
 
 ## Open questions
 
