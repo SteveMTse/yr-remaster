@@ -1,0 +1,35 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/mind-control-test.lua, yr|scripts/grinder-test.lua, grinder-orders.lua
+	MissionData:
+		Briefing: Regression test for how an order into the grinder ends. Runs by itself and writes its results to lua.log.
+
+# Every unit here holds its fire, whoever owns it, so that Tester's and Enemy's never fight.
+^HoldsFire:
+	AutoTarget:
+		InitialStance: HoldFire
+		InitialStanceAI: HoldFire
+
+# The share a human player is paid of a unit's cost when the unit has no value of its own. A grinder uses no power
+# here, lets the script hold it, as a legionnaire's beam does through its Erasable, and pays nothing back when sold,
+# so that a sale's refund can't hide a payment for a unit.
+yagrnd:
+	Grinder:
+		RefundPercent: 40
+	Power:
+		Amount: 0
+	ExternalCondition@CHRONODISABLE:
+		Condition: chronodisable
+	Sellable:
+		RefundPercent: 0
+
+# The units the cases order in have no value of their own here, whatever the rules import gives them, so that each
+# is paid the share of its cost.
+e2:
+	Inherits@HOLD: ^HoldsFire
+	Grindable:
+		Value: 0
+
+engineer:
+	Grindable:
+		Value: 0

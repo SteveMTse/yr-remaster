@@ -182,11 +182,13 @@ files. The frozen-actor lint learns `Grinder`, which a held building must pause.
 
 ## Test maps
 
-The grinder's test map has a case for each edge case above, each checked against a break of
-what it tests: the `Soylent` paid as it stands, the share for a human player, the whole
-cost for a bot, the plant's discount, damage, passengers, mind control, either side
-changing hands, the grinder sold or destroyed, both holds, an aircraft, the rocketeer and
-the engineer. A screenshot shows the grinding overlay in place of the active animation.
+Two test maps have a case for each edge case above, each checked against a break of what
+it tests. `grinder` checks what the grinder pays: the `Soylent` paid as it stands, the
+share for a human player, the whole cost for a bot, the plant's discount, damage,
+passengers and mind control. `grinder-orders` checks who can be ordered in and how an order
+ends: an aircraft, the rocketeer, the engineer, both holds, either side changing hands, and
+the grinder sold or destroyed. A screenshot shows the grinding overlay in place of the
+active animation.
 
 ## Open questions
 
