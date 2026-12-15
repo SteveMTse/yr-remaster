@@ -8,7 +8,8 @@
    by water lets no slave out across it, an smin never deploys where its yarefn's slaves would find no ore, a
    yarefn whose slaves find nowhere to come out undeploys to seek ore, an smin with nowhere its yarefn would stay
    deploys where its slaves would still gather, but where it would stay first, and an smin goes back to no site it
-   left until its slaves have found ore again.
+   left until its slaves have found ore again, and a yarefn with nowhere ahead to deploy comes down where it stood
+   and stays.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py slave-miner-seek
@@ -43,7 +44,10 @@
                      its yarefn would stay;
      no-return       an smin.noreturn that leaves two sites, each by ore walled off as moves-on's is, deploys at
                      neither again; once its slaves find ore at the second, the walls there knocked down, it goes
-                     back to the first when that ore runs out.
+                     back to the first when that ore runs out;
+     no-site-ahead   a yarefn.sparse that the map makes by a row of ore it would move up to, along which a wall leaves
+                     no yarefn room to stand, undeploys and finds nowhere ahead to deploy; once its slaves have found
+                     that ore, it comes back down where it stood and stays there while they gather.
    How far a miner seeks is set by this map's rules, and no number of slaves is written here. The cases run one
    after another through TestMap.RunInTurn, the camera looking at a case's lane as it starts; a failed case ends
    the run and the later ones fail as not run. The waits for work are slave-miner-test.lua's.
@@ -248,6 +252,20 @@ NoReturnNextWalledOre = CPos.New(106, -45)
 -- after which it seeks again.
 NoReturnWatch = DateTime.Seconds(25)
 
+-- Where no-site-ahead makes its yarefn.sparse.
+NoSiteAheadLane = CPos.New(130, -62)
+
+-- Where the smin.sparse that its yarefn undeploys into stands, on a cell of ore under the yarefn.
+NoSiteAheadRiding = CPos.New(131, -61)
+
+-- no-site-ahead's row of ore: its first cell, more than 4 cells east of the yarefn and within its slaves' reach, and
+-- how many cells it runs eastward.
+NoSiteAheadRow = CPos.New(139, -61)
+NoSiteAheadRowLength = 12
+
+-- Longer than two of the stock-takes a yarefn.sparse takes, ten seconds apart.
+SettledWatch = DateTime.Seconds(25)
+
 -- Puts a gawall on each of cell's eight neighbours, which keeps every slave off the ore there, and returns them.
 WallOff = function(cell)
 	local walls = { }
@@ -258,6 +276,16 @@ WallOff = function(cell)
 				walls[#walls + 1] = Actor.Create("gawall", true, { Owner = Neutral, Location = at })
 			end
 		end
+	end
+
+	return walls
+end
+
+-- Puts a gawall owned by Neutral on each of count cells eastward from `from`, the cell itself first, and returns them.
+WallRow = function(from, count)
+	local walls = { }
+	for i = 0, count - 1 do
+		walls[#walls + 1] = Actor.Create("gawall", true, { Owner = Neutral, Location = CPos.New(from.X + i, from.Y) })
 	end
 
 	return walls
@@ -523,11 +551,64 @@ RunNoReturn = function(onDone)
 	end, "yarefn.noreturn")
 end
 
+-- A yarefn that a deploy brought down where its stock-take would move it up at once never moves up, but stays while
+-- its slaves find ore. The one the map makes moves up toward the row; its smin finds nowhere ahead to deploy, so once
+-- its slaves have found the row's ore, it comes back down where it stood, and must stay there.
+RunNoSiteAhead = function(onDone)
+	local case = "no-site-ahead"
+	TestMap.Look(NoSiteAheadLane)
+
+	-- A cell with ore takes the ore's terrain type, so a yarefn gone while the row still holds ore moved up.
+	local function RowHoldsOre()
+		for i = 0, NoSiteAheadRowLength - 1 do
+			if Map.TerrainType(CPos.New(NoSiteAheadRow.X + i, NoSiteAheadRow.Y)) == "Ore" then
+				return true
+			end
+		end
+
+		return false
+	end
+
+	-- The walls along the row above the ore leave no yarefn room to stand over any of it, while the slaves still walk
+	-- to it from the west and south.
+	local walls = WallRow(CPos.New(NoSiteAheadRow.X - 1, NoSiteAheadRow.Y - 1), 18)
+
+	local yarefn = CreateMiner("yarefn.sparse", NoSiteAheadLane)
+
+	WhenTransformed(case, yarefn, NoSiteAheadRiding, function(smin)
+		WhenTransformed(case, smin, NoSiteAheadLane, function(back)
+			if back.Location ~= NoSiteAheadLane then
+				TestMap.Report(case, false, "it deployed away from where it stood, though nowhere ahead let it stand")
+				return
+			end
+
+			TestMap.Poll(1, SettledWatch, function()
+				return back.IsDead
+			end, function()
+				if RowHoldsOre() then
+					TestMap.Report(case, false, "it moved up again from where it had come down to gather")
+				else
+					TestMap.Report(case, false, "its slaves gathered the whole row within the watch, so it may have"
+						.. " left for want of ore rather than moved up")
+				end
+			end, function()
+				TestMap.Report(case, true, "with nowhere ahead to stand, it came down where it stood and stayed there"
+					.. " while its slaves gathered")
+				Clear(back.Slaves)
+				Clear({ back })
+				Clear(walls)
+				onDone()
+			end)
+		end, "yarefn.sparse")
+	end, "smin.sparse")
+end
+
 WorldLoaded = function()
 	TestMap.Start("slave-miner-seek", { "seek-ore", "ore-gone", "move-up", "deploy-lacking", "moves-on",
 		"stopped-undeploy", "unreachable", "hemmed-in", "lone-cells", "no-way-out", "sparse", "stay-first",
-		"no-return" })
+		"no-return", "no-site-ahead" })
 
 	TestMap.RunInTurn({ RunSeekOre, RunOreGone, RunMoveUp, RunDeployLacking, RunMovesOn, RunStoppedUndeploy,
-		RunUnreachable, RunHemmedIn, RunLoneCells, RunNoWayOut, RunSparse, RunStayFirst, RunNoReturn })
+		RunUnreachable, RunHemmedIn, RunLoneCells, RunNoWayOut, RunSparse, RunStayFirst, RunNoReturn,
+		RunNoSiteAhead })
 end

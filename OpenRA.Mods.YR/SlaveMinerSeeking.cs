@@ -30,7 +30,7 @@ namespace OpenRA.Mods.YR
 	/// When a slave miner seeks ore, as docs/design/slave-miner.md describes: one tick at a time, in whole ticks and cells,
 	/// so that it can be tested without a world. An undeployed miner seeks ore once it has been idle for the kick delay in
 	/// a row. A deployed one takes stock once every kick delay: it leaves if its slaves lacked ore over the whole delay,
-	/// and otherwise moves up to its nearest ore as <see cref="SlaveMinerStockTaking"/> decides.
+	/// and otherwise moves up to its nearest ore as <see cref="SlaveMinerStockTaking"/> decides, if it moves up.
 	/// </summary>
 	public sealed class SlaveMinerSeeking
 	{
@@ -41,14 +41,17 @@ namespace OpenRA.Mods.YR
 		int lackingTicks;
 		int sinceStockTicks;
 
-		/// <summary>Throws when <paramref name="kickDelay"/> is below 1 or either distance is negative.</summary>
-		public SlaveMinerSeeking(int kickDelay, int shortScan, int correction)
+		/// <summary>
+		/// Seeks once every <paramref name="kickDelay"/> ticks; a deployed miner moves up as <paramref name="stockTaking"/>
+		/// decides, or never where it is null. Throws when <paramref name="kickDelay"/> is below 1.
+		/// </summary>
+		public SlaveMinerSeeking(int kickDelay, SlaveMinerStockTaking stockTaking)
 		{
 			if (kickDelay < 1)
 				throw new ArgumentOutOfRangeException(nameof(kickDelay), "must be at least one tick");
 
 			this.kickDelay = kickDelay;
-			stockTaking = new SlaveMinerStockTaking(shortScan, correction);
+			this.stockTaking = stockTaking;
 		}
 
 		/// <summary>A hash of the counts so far, for the trait's sync hash.</summary>
@@ -79,8 +82,8 @@ namespace OpenRA.Mods.YR
 		/// <summary>
 		/// One tick of a deployed miner, given whether its slaves lack ore now: every slave that is out found none when it
 		/// last looked. Returns <see cref="DeployedMinerStep.Stay"/> on every tick but those that take stock, once every
-		/// kick delay, which alone call <paramref name="nearestOreDistance"/>: the cells to the miner's nearest ore, or
-		/// null when it knows of none. Leaving takes the place of moving up.
+		/// kick delay, which alone call <paramref name="nearestOreDistance"/>, and only for a miner that moves up: the
+		/// cells to the miner's nearest ore, or null when it knows of none. Leaving takes the place of moving up.
 		/// </summary>
 		public DeployedMinerStep TickDeployed(bool slavesLackOre, Func<int?> nearestOreDistance)
 		{
@@ -98,7 +101,7 @@ namespace OpenRA.Mods.YR
 			if (lackingTicks >= kickDelay)
 				return DeployedMinerStep.LeaveForOre;
 
-			return stockTaking.MovesUp(nearestOreDistance()) ? DeployedMinerStep.MoveUp : DeployedMinerStep.Stay;
+			return stockTaking != null && stockTaking.MovesUp(nearestOreDistance()) ? DeployedMinerStep.MoveUp : DeployedMinerStep.Stay;
 		}
 	}
 }

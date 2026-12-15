@@ -1227,11 +1227,12 @@ deployed form can stand and would stay, or, where there is none, where its slave
 still find ore, and deploys once it stands on that cell. A deployed one that stands idle
 takes stock once every kick delay: it undeploys to look further off when its slaves found
 no ore over the whole delay, and to move up when its nearest ore outside its own
-footprint lies within the short scan but farther than the correction. It would stay where
-its slaves would find ore outside its footprint, within their scan, that it wouldn't move
-up to. One that undeploys to seek seeks again at once, and never deploys on a cell of a
-deployed form it has left since its slaves last found ore. Distances are whole cells
-rounded up.
+footprint lies within the short scan but farther than the correction, unless a deploy
+brought it down where it would move up at once, from where it never moves up. It would
+stay where its slaves would find ore outside its footprint, within their scan, that it
+wouldn't move up to. One that undeploys to seek seeks again at once, and never deploys on
+a cell of a deployed form it has left since its slaves last found ore. Distances are
+whole cells rounded up.
 Rejected: the correction as how much nearer the new ore must be than the miner's own,
 which has no distance to compare once the miner stands on its ore; searching every tick,
 which costs a cell search per miner per tick for an answer that changes slowly; counting
@@ -1241,7 +1242,10 @@ good between two patches each no bigger than its footprint; deploying only where
 stay, which leaves a miner idle among sparse ore that its slaves could gather;
 remembering only the footprint left last, which lets a miner go back and forth for good
 between two sites whose ore walls shut off; remembering every footprint a miner has ever
-left, which bars for good the sites it moved up from.
+left, which bars for good the sites it moved up from; letting a miner move up from where
+it came down to gather, which sends it back and forth between two sites where it would
+only gather while their ore lasts, or between deploying and undeploying where it stands
+when nowhere ahead lets it deploy.
 Consequences: the rules live in `SlaveMinerSeeking` and `SlaveMinerStockTaking`, apart
 from the world, and their tests pin them down; a closer reading of the original, if one
 turns up, changes those classes alone. A site is judged by the terrain alone, unlike the

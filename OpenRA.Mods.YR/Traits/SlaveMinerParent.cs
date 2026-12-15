@@ -346,9 +346,11 @@ namespace OpenRA.Mods.YR.Traits
 			// The rules refuse an actor that seeks without Transforms, or that carries its slaves and seeks without Mobile.
 			if (info.KickDelay > 0)
 			{
-				seeking = new SlaveMinerSeeking(info.KickDelay, info.ShortScan, info.ScanCorrection);
 				if (info.CarriesSlaves)
 				{
+					// Only the deployed form takes stock.
+					seeking = new SlaveMinerSeeking(info.KickDelay, null);
+
 					var offset = transforms.Info.Offset;
 					var longScanSquared = info.LongScan * info.LongScan;
 					deploySite = new SlaveMinerDeploySite(self.World, deployedBuilding, deployedInfo.TraitInfo<SlaveMinerParentInfo>());
@@ -364,6 +366,16 @@ namespace OpenRA.Mods.YR.Traits
 					footprint = self.OccupiesSpace.OccupiedCells().Select(c => c.Cell).ToArray();
 					isBeyondFootprint = cell => Array.IndexOf(footprint, cell) < 0;
 					nearestOreDistance = NearestOreDistance;
+
+					// A form that a deploy brought down where its stock-take would move it up at once, as a seek does only where
+					// no site would let it stay, never moves up: it would only come down where it would only gather again, or
+					// where it stood, and so go back and forth while the ore lasts. It stays while its slaves find ore. One that
+					// no deploy made, as a map's, moves up.
+					var stockTaking = new SlaveMinerStockTaking(info.ShortScan, info.ScanCorrection);
+					if (handedOver != null && stockTaking.MovesUp(NearestOreDistance()))
+						stockTaking = null;
+
+					seeking = new SlaveMinerSeeking(info.KickDelay, stockTaking);
 				}
 			}
 
@@ -623,7 +635,7 @@ namespace OpenRA.Mods.YR.Traits
 		void Seek(Actor self)
 		{
 			// A site where the deployed form would stay comes first. Where there is none, as among sparse ore, one where its
-			// slaves would still find ore keeps them gathering, though the deployed form moves up again once it takes stock.
+			// slaves would still find ore keeps them gathering.
 			var path = FindNearestSite(self, isStaySite);
 			if (path.Count == 0)
 				path = FindNearestSite(self, isGatherSite);
