@@ -441,12 +441,13 @@ def test_a_model_back_with_a_smaller_window_has_its_reasoning_compacted_in_piece
     assert events(tmp_path, "compaction")[0]["pieces"] == 13
 
 
+@pytest.mark.parametrize("remedy", ["window", "requests"])
 def test_pieces_that_need_more_requests_than_are_left_keep_the_run(
-    fake: FakeLMStudio, tmp_path: pathlib.Path
+    fake: FakeLMStudio, tmp_path: pathlib.Path, remedy: str
 ) -> None:
     """Pieces that use up the requests left would end the run at --max-rounds with no answer and no word of
     why; said up front, the run stops and keeps its reasoning, which the same command takes up once the
-    model has its window back."""
+    model has its window back, and a rerun with more requests takes up in the window it has now."""
     fake.model = Model(steps=1200, window=65536)
     fake.faults = {1: Fault("unload-after")}
 
@@ -458,11 +459,14 @@ def test_pieces_that_need_more_requests_than_are_left_keep_the_run(
     assert stopped.diagnostic == (
         "The reasoning takes 86 compaction requests in the 2048-token window and the answer one more, but "
         "--max-rounds leaves 39. The same command goes on with the run once the model is loaded with a "
-        "larger window; or split the task."
+        "larger window, and a rerun with --max-rounds raised goes on in this one; or split the task."
     )
     assert [r.kind for r in fake.streamed()] == ["chat"]
-    fake.model.window = 65536
-    resumed = make_runner(fake, tmp_path, FAST).run()
+    if remedy == "window":
+        fake.model.window = 65536
+        resumed = make_runner(fake, tmp_path, FAST).run()
+    else:
+        resumed = make_runner(fake, tmp_path, dataclasses.replace(FAST, max_rounds=200)).run()
     assert resumed.validated
     assert [r.kind for r in fake.streamed()].count("chat") == 1
     check_clean(fake, tmp_path)

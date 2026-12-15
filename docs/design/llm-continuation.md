@@ -218,8 +218,9 @@ resumes with every piece landed and the compaction unrecorded. Notes that leave 
 fail the run as `outgrown`, which keeps it for the model to come back with a larger window
 (Recovery). Pieces that would leave no request for the answer under `--max-rounds` fail the
 run with a diagnostic: as `outgrown` when the model came back with a smaller window than
-the run had, which the same command takes up once the window is back, and otherwise as
-`exhausted`, which a rerun with a larger `--max-rounds` takes up (Limits).
+the run had, which the same command takes up once the window is back and a rerun with a
+larger `--max-rounds` takes up in the window it has, and otherwise as `exhausted`, which
+only a rerun with a larger `--max-rounds` takes up (Limits).
 
 Notes that gain fewer than 200 characters of new or changed lines mean no progress; after two
 such compactions in a row the runner moves to the answer pass. A compaction made during the

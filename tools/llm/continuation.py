@@ -755,10 +755,16 @@ class Runner:
                 f"The reasoning takes {requests} in the {budget.window}-token window and the answer one "
                 f"more, but --max-rounds leaves {left}."
             )
-            # A model back with a smaller window than the run had is what made the pieces too many, and its
-            # window back lets the same command go on; with the window as it was, only more requests can.
+            # A model back with a smaller window than the run had is what made the pieces too many: its
+            # window back lets the same command go on, and so do more requests. With the window as it was,
+            # only more requests can.
             if self._model is not None and self._model.window < (st.model_window or 0):
-                raise RunFailed(f"{shortfall} {RESUME_IN_A_LARGER_WINDOW}", kind="outgrown")
+                raise RunFailed(
+                    f"{shortfall} The same command goes on with the run once the model is loaded with a "
+                    "larger window, and a rerun with --max-rounds raised goes on in this one; or split "
+                    "the task.",
+                    kind="outgrown",
+                )
             raise RunFailed(f"{shortfall} {RAISE_TO_GO_ON}", limit=("max_rounds", self._limits.max_rounds))
         # Kept in the state across the steps a compaction can take (a new window, a failed piece or a stopped
         # run ends one early), so that its progress is judged against the notes it began with.
