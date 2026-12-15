@@ -286,8 +286,28 @@ def test_a_small_window_is_never_overrun(fake: FakeLMStudio, tmp_path: pathlib.P
         assert request.prompt_tokens + request.payload["max_tokens"] <= 2048, request.kind
     compactions = events(tmp_path, "compaction")
     assert len(compactions) == result.compactions
-    assert any(event["pieces"] > 1 for event in compactions)
+    # Each segment is sized for the compaction that follows it: one request takes it whole.
+    assert all(event["pieces"] == 1 for event in compactions)
     assert all(event["progressed"] for event in compactions)
+    check_clean(fake, tmp_path)
+
+
+def test_reasoning_that_outgrows_one_compaction_is_compacted_in_pieces(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A margin widened after the segment was written halves the compaction, each half within the window."""
+    fake.model = Model(steps=40)
+    fake.faults = {2: Fault("overflow400")}
+    limits = continuation.Limits(first_token_timeout=5, context_limit=2048)
+    result = make_runner(fake, tmp_path, limits).run()
+    assert result.validated
+    assert [e["failure"] for e in events(tmp_path, "recovery")] == ["overflow"]
+    first, *later = (event["pieces"] for event in events(tmp_path, "compaction"))
+    assert first > 1
+    assert later
+    assert all(pieces == 1 for pieces in later)
+    for request in fake.streamed():
+        assert request.prompt_tokens + request.payload["max_tokens"] <= 2048, request.kind
     check_clean(fake, tmp_path)
 
 
@@ -375,6 +395,54 @@ def test_an_invalid_answer_is_asked_for_again_hotter(fake: FakeLMStudio, tmp_pat
     assert problems[0][0].startswith("fences")
     assert problems[1][0].startswith("code-blocks")
     assert problems[2] == []
+    # The unclosed answer already ended in a line break: sent again as it was, it would only stop again.
+    assert not events(tmp_path, "stopped-in-block")
+
+
+def test_an_answer_that_stops_inside_its_block_goes_on_from_a_line_break(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """The model ends its turn before the closing fence; the answer goes on from a line break."""
+    fake.model = Model(block_stops=1)
+    result = make_runner(fake, tmp_path, expect_code_blocks=1).run()
+    assert result.validated
+    assert result.answer == fake.model.answer.strip()
+    assert result.answer_attempts == 0
+    assert [e["nudges"] for e in events(tmp_path, "stopped-in-block")] == [1]
+    [resumed] = fake.streamed("raw-answer")
+    assert resumed.payload["prompt"].endswith("print('19:49')\n")
+    check_clean(fake, tmp_path)
+
+
+def test_an_answer_goes_on_from_a_line_break_at_most_twice(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A third stop inside a block is left to validation, and an answer pass writes the answer again."""
+    blocks = "".join(f"```python\nprint({n})\n```\n\n" for n in range(3))
+    fake.model = Model(answer=blocks, block_stops=3)
+    result = make_runner(fake, tmp_path, expect_code_blocks=3).run()
+    assert result.validated
+    assert result.answer == blocks.strip()
+    nudges = [e["nudges"] for e in events(tmp_path, "stopped-in-block")]
+    assert nudges == list(range(1, continuation.MAX_STOP_NUDGES + 1))
+    assert result.answer_attempts == 1
+    assert events(tmp_path, "validation")[0]["problems"][0].startswith("fences")
+    check_clean(fake, tmp_path)
+
+
+def test_an_answer_that_stops_inside_its_block_without_raw_prompts_is_asked_for_again(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Without raw prompts the answer can't go on from where it stopped, so it is asked for again."""
+    fake.chat_count_offset = 3
+    fake.model = Model(block_stops=1)
+    result = make_runner(fake, tmp_path, expect_code_blocks=1).run()
+    assert result.validated
+    assert result.answer == fake.model.answer.strip()
+    assert result.answer_attempts == 1
+    assert not events(tmp_path, "stopped-in-block")
+    assert not fake.streamed("raw-answer")
+    check_clean(fake, tmp_path)
 
 
 def test_expect_regex_must_match(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
@@ -670,6 +738,16 @@ def test_a_prompt_that_leaves_no_room_to_answer_is_refused(
     result = make_runner(fake, tmp_path, user="x" * 28000).run()
     assert result.failure == "refused"
     assert "Split the task" in result.diagnostic
+    assert fake.streamed() == []
+
+
+def test_a_prompt_that_leaves_too_little_to_reason_in_is_refused(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A task with room to answer but none to reason in before each compaction would crawl a token a time."""
+    result = make_runner(fake, tmp_path, user="x" * 18000).run()
+    assert result.failure == "refused"
+    assert "tokens to reason in before the reasoning must be compacted" in result.diagnostic
     assert fake.streamed() == []
 
 

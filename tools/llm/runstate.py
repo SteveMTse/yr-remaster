@@ -45,6 +45,8 @@ class RunState:
     compactions: int = 0
     recoveries: int = 0
     answer_attempts: int = 0
+    # Times this answer stopped inside an open code block and went on from a line break.
+    stop_nudges: int = 0
     loops: int = 0
     stalled_compactions: int = 0
     compute_errors: int = 0

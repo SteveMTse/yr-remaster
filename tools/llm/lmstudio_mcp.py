@@ -43,24 +43,34 @@ def delegate_task(
     task_id: str = "",
     model: str = "",
     extract_code: bool = True,
-    max_tokens: int = 8192,
     temperature: float = 0.2,
+    reasoning_effort: str = "max",
+    expect_code_blocks: int = 0,
+    expect_regex: list[str] | None = None,
+    fresh: bool = False,
 ) -> dict[str, Any]:
-    """Hand a bounded, well-specified coding task to a local model in LM Studio.
+    """Hand a bounded, well-specified coding task to a local model in LM Studio, and run it to a valid answer.
 
-    The answer is written to output_path (default .delegation/out/<task_id>.txt),
-    never into the source tree. Review, build and test it before using it.
-    Follow docs/LOCAL_LLM.md for what to delegate and how to write the task.
+    The model may reason past its token limit and its window: the reply is continued, and the reasoning
+    condensed into notes, until the answer is complete and valid. The answer is written to output_path
+    (default .delegation/out/<task_id>.txt), never into the source tree. Review, build and test it before
+    using it. Follow docs/LOCAL_LLM.md for what to delegate and how to write the task.
+
+    Returns the run's summary: "validated" says whether there is an answer; without one, "diagnostic" says
+    why.
 
     Args:
         task: Full task spec: goal, target file(s), constraints, acceptance checks.
         context_paths: Repo-relative text files the model needs to see.
         output_path: Where to save the answer.
-        task_id: Stable id for logs (e.g. "0007-guardian-gi-yaml").
+        task_id: Stable id for logs and the checkpoint (e.g. "0007-guardian-gi-yaml"); the same id resumes.
         model: LM Studio model id; empty uses $LMSTUDIO_MODEL.
         extract_code: Keep only fenced code blocks from the answer.
-        max_tokens: Answer length limit.
         temperature: Sampling temperature; keep low for code.
+        reasoning_effort: "max" takes the highest option the model offers.
+        expect_code_blocks: Fenced code blocks the answer must have.
+        expect_regex: Regular expressions the answer must match.
+        fresh: Start over instead of resuming the task id's checkpoint.
     """
     try:
         return d.delegate(
@@ -70,8 +80,11 @@ def delegate_task(
             out_path=output_path or None,
             task_id=task_id or None,
             temperature=temperature,
-            max_tokens=max_tokens,
             extract=extract_code,
+            reasoning_effort=reasoning_effort,
+            expect_code_blocks=expect_code_blocks,
+            expect_regex=expect_regex or [],
+            fresh=fresh,
         )
     except d.DelegationError as e:
         return {"error": str(e)}

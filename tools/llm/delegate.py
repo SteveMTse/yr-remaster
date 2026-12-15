@@ -10,18 +10,33 @@ Standard library only, so it runs with any Python 3.11+.
 
 Examples
 --------
-  # What models can LM Studio serve right now?
+  # What models can LM Studio serve right now, with which window, engine and reasoning options?
   python3 tools/llm/delegate.py --list-models
 
   # Delegate a task described in a file, with two context files
   python3 tools/llm/delegate.py \
       --task-file .delegation/tasks/0007-guardian-gi-yaml.md \
       --context mods/yr/rules/allied-infantry.yaml docs/FEATURES.md \
-      --out .delegation/out/0007-guardian-gi.yaml
+      --out .delegation/out/0007-guardian-gi.yaml --expect-code-blocks 1
 
-  # Quick one-liner task, waiting out a server that is still coming back up
-  python3 tools/llm/delegate.py --task "Write NUnit tests for ..." \
-      --context path/to/File.cs --retries 20
+  # The same command again resumes the task where it stopped (killed, power cut); --fresh starts over
+  python3 tools/llm/delegate.py --task-file .delegation/tasks/0007-guardian-gi-yaml.md ...
+
+A task runs until its answer is complete and valid (docs/design/llm-continuation.md):
+  - A reply that reaches its token limit while still reasoning is continued from the exact token where it
+    stopped, as many times as the task needs. Nothing caps how long a model may reason, only how many requests
+    a task may take (--max-rounds).
+  - Before the reasoning outgrows the model's window, the model condenses it into notes (results, derivations,
+    code, assumptions, open problems) and continues from them.
+  - An answer counts only once it ends with the model's end of sequence, is not empty, closes its code blocks,
+    doesn't loop, and matches --expect-regex / --expect-code-blocks. A reply that ends in its reasoning gets
+    an answer pass: the model is asked for the answer behind its own reasoning.
+  - A dropped connection, a stalled stream, a server error or a model that went away is waited out and the
+    reply continued, keeping everything generated so far. Each request is checked against the loaded model
+    first, so a model is never loaded by a request; --allow-reload lets this Mac's own model be reloaded as it
+    was.
+  - A run that can't finish ends with a diagnostic, and no answer file.
+Every step is checkpointed under .delegation/state/ and logged under .delegation/events/.
 
 Environment
 -----------
@@ -29,19 +44,8 @@ Environment
   LMSTUDIO_MODEL      default model id (as shown by --list-models)
   LMSTUDIO_API_TOKEN  only if "Require Authentication" is on in LM Studio
 
-Power cuts
-----------
-  A power cut takes down the Mac mini, which has no battery, and its server with it. When it
-  comes back, the server holds no loaded model, and for a few minutes its .local name may not
-  resolve. A delegation therefore checks the server before sending (--list-models shows what each
-  one has loaded) and retries one that cannot be reached, or that went away in the middle of an
-  answer, with waits of 10, 20, 40 … seconds, up to --retries times. Only those failures are
-  retried: a model that is not loaded, a prompt too large for the loaded context or an HTTP error
-  is refused at once, since waiting would not change it. Answers are written through a temporary
-  file, so a delegation whose log has no summary was interrupted before it saved anything and is
-  simply run again.
-
-Exit codes: 0 ok, 1 bad arguments, 2 LM Studio unreachable after its retries, or errored.
+Exit codes: 0 a validated answer; 1 bad arguments; 2 refused (a model that isn't loaded, a prompt too large)
+or LM Studio unreachable; 3 no valid answer within the limits (see the diagnostic).
 """
 
 from __future__ import annotations
@@ -49,28 +53,25 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import hashlib
-import http.client
 import json
-import math
 import os
 import pathlib
 import re
 import sys
 import time
-import urllib.error
-import urllib.request
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
 from typing import Any
+
+import answers
+from continuation import Limits, Runner, RunResult, Task
+from lmstudio import DelegationError, ModelState, Server
+from runstate import EventLog
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 DELEGATION_DIR = REPO_ROOT / ".delegation"
-DEFAULT_BASE_URL = "http://localhost:1234"
 DEFAULT_MAX_CONTEXT_CHARS = 120_000
-# A Mac that lost power needs a few minutes to come back with its model loaded.
-DEFAULT_RETRIES = 6
-RETRY_BASE_SECONDS = 10
-RETRY_MAX_SECONDS = 300
-CHARS_PER_TOKEN = 3.5
+EXIT_REFUSED = 2
+EXIT_NO_ANSWER = 3
 
 # Files that must never be sent to any model, local or not.
 BLOCKED_NAME_PATTERNS = [
@@ -100,169 +101,57 @@ as the first line of each block.
 to string IDs or values supplied in the task instead.
 """
 
-# The values LM Studio accepts for "reasoning_effort" (OpenAI's, plus "none").
-REASONING_EFFORTS = ("none", "low", "medium", "high")
+# "max" takes the highest option the model offers; the others are LM Studio's names, mapped to the nearest
+# option a model offers when it lacks one.
+REASONING_EFFORTS = ("max", "xhigh", "high", "medium", "low", "on", "off", "none")
 _THINK_RE = re.compile(r"\A\s*<think>.*?</think>", re.DOTALL | re.IGNORECASE)
-_FENCE_RE = re.compile(r"```[^\n`]*\n(.*?)```", re.DOTALL)
+
+__all__ = [
+    "DelegationError",
+    "Limits",
+    "build_context",
+    "delegate",
+    "extract_code",
+    "list_models",
+    "main",
+    "model_states",
+    "strip_thinking",
+]
 
 
-class DelegationError(RuntimeError):
-    """LM Studio is unreachable, returned an error, or the request is invalid."""
-
-
-class ServerUnreachable(DelegationError):
-    """The server did not answer at all: down, restarting, or its name does not resolve.
-
-    The only failure worth retrying; everything else means waiting would change nothing.
-    """
-
-
-class HttpStatusError(DelegationError):
-    """LM Studio answered with an HTTP error status."""
-
-    def __init__(self, message: str, *, status: int) -> None:
-        super().__init__(message)
-        self.status = status
-
-
-@dataclass(frozen=True)
-class Completion:
-    """The parts of an LM Studio chat completion that the tool uses."""
-
-    text: str
-    finish_reason: str | None
-    usage: dict[str, Any]
-    seconds: float
-    # Reasoning models put their thinking here, separate from the answer.
-    reasoning: str = ""
-
-
-# --------------------------------------------------------------------------- HTTP
-
-
-def _base_url() -> str:
-    url = os.environ.get("LMSTUDIO_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
-    return url.removesuffix("/v1")
-
-
-def _headers() -> dict[str, str]:
-    headers = {"Content-Type": "application/json"}
-    token = os.environ.get("LMSTUDIO_API_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    return headers
-
-
-def _http_json(
-    method: str, path: str, payload: dict[str, Any] | None = None, timeout: float = 30
-) -> dict[str, Any]:
-    url = _base_url() + path
-    data = json.dumps(payload).encode("utf-8") if payload is not None else None
-    req = urllib.request.Request(url, data=data, headers=_headers(), method=method)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            parsed: Any = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", errors="replace")[:2000]
-        raise HttpStatusError(f"LM Studio returned HTTP {e.code} for {path}: {body}", status=e.code) from e
-    except http.client.IncompleteRead as e:
-        raise ServerUnreachable(
-            f"LM Studio at {_base_url()} went away in the middle of its answer to {path} ({e})."
-        ) from e
-    except OSError as e:  # urllib wraps most in URLError, but not a connection lost mid-answer
-        reason = getattr(e, "reason", None)
-        if isinstance(e, TimeoutError) or isinstance(reason, TimeoutError):
-            raise DelegationError(
-                f"LM Studio at {_base_url()} took longer than {timeout:g} seconds to answer {path}."
-            ) from e
-        raise ServerUnreachable(
-            f"Cannot reach LM Studio at {_base_url()} ({e}). Start it with `lms server start` "
-            "or the Developer tab's server switch, and check LMSTUDIO_BASE_URL."
-        ) from e
-    if not isinstance(parsed, dict):
-        raise DelegationError(f"Unexpected non-object JSON from LM Studio for {path}.")
-    return parsed
+# --------------------------------------------------------------------------- Server
 
 
 def list_models() -> list[str]:
     """Return the model ids LM Studio can serve."""
-    data = _http_json("GET", "/v1/models")
-    return [str(m["id"]) for m in data.get("data", []) if isinstance(m, dict) and m.get("id")]
-
-
-@dataclass(frozen=True)
-class ModelState:
-    """One model as LM Studio's own API reports it, with its load state and context lengths."""
-
-    id: str
-    state: str
-    loaded_context: int | None
-    max_context: int | None
-
-
-def _optional_int(value: Any) -> int | None:
-    """Return `value` when LM Studio sent an integer, else None (missing or of another type)."""
-    if not isinstance(value, int):
-        return None
-    return value
+    return Server().list_models()
 
 
 def model_states() -> list[ModelState] | None:
     """Return every model the server knows about; None when it has no /api/v0/models API."""
-    try:
-        data = _http_json("GET", "/api/v0/models", timeout=10)
-    except HttpStatusError as e:
-        if e.status == http.HTTPStatus.NOT_FOUND:
-            return None
-        raise
-    states: list[ModelState] = []
-    for entry in data.get("data") or []:
-        if not isinstance(entry, dict) or not entry.get("id"):
-            continue
-        states.append(
-            ModelState(
-                id=str(entry["id"]),
-                state=str(entry.get("state", "")),
-                loaded_context=_optional_int(entry.get("loaded_context_length")),
-                max_context=_optional_int(entry.get("max_context_length")),
-            )
-        )
-    return states
+    return Server().model_states()
 
 
-def _complete(
-    model: str,
-    user_content: str,
-    *,
-    temperature: float,
-    max_tokens: int,
-    timeout: float,
-    reasoning_effort: str | None = None,
-) -> Completion:
-    payload: dict[str, Any] = {
-        "model": model,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_content},
-        ],
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-        "stream": False,
-    }
-    if reasoning_effort is not None:
-        payload["reasoning_effort"] = reasoning_effort
-    started = time.monotonic()
-    resp = _http_json("POST", "/v1/chat/completions", payload, timeout=timeout)
-    seconds = round(time.monotonic() - started, 1)
-    try:
-        choice = resp["choices"][0]
-        text = str(choice["message"]["content"] or "")
-        reasoning = str(choice["message"].get("reasoning_content") or "")
-        finish = choice.get("finish_reason")
-    except (KeyError, IndexError, TypeError) as e:
-        raise DelegationError(f"Unexpected response shape from LM Studio: {json.dumps(resp)[:1000]}") from e
-    usage = resp.get("usage") or {}
-    return Completion(text=text, finish_reason=finish, usage=usage, seconds=seconds, reasoning=reasoning)
+def _describe_models(server: Server) -> list[str]:
+    """One line per model: its state, and for a loaded one its window, engine, slots and reasoning options."""
+    states = server.model_states()
+    if states is None:  # No /api/v0/models; the ids alone.
+        return server.list_models()
+    loaded = {model.id: model for model in server.loaded_models() or []}
+    lines = []
+    for state in states:
+        line = f"{state.id}  {state.state}"
+        if state.loaded_context is not None:
+            limit = "" if state.max_context is None else f" of {state.max_context}"
+            line += f"  {state.loaded_context}{limit} tokens"
+        model = loaded.get(state.id)
+        if model is not None:
+            slots = "slot" if model.parallel == 1 else "slots"
+            line += f"  {model.engine or 'engine?'}  {model.parallel} {slots}"
+            if model.reasoning_options:
+                line += f"  reasoning {'/'.join(model.reasoning_options)} (default {model.reasoning_default})"
+        lines.append(line)
+    return lines
 
 
 # --------------------------------------------------------------------------- Context
@@ -327,24 +216,26 @@ def strip_thinking(text: str) -> str:
 
 
 def extract_code(text: str) -> tuple[str, int]:
-    """Return (code, number_of_blocks). With several blocks, keep them all, in order."""
-    blocks = _FENCE_RE.findall(text)
+    """Return (code, number_of_blocks). With several blocks, keep them all, in order.
+
+    Blocks are found by the CommonMark rules the answer was validated with: three backticks inside a line of
+    code, in a string say, neither end a block nor start one.
+    """
+    blocks: list[list[str]] = []
+    fence: str | None = None
+    for line, (_, after) in zip(text.splitlines(keepends=True), answers.fence_states(text), strict=True):
+        if fence is None and after is not None:
+            blocks.append([])
+        elif fence is not None and after is not None:
+            blocks[-1].append(line)
+        fence = after
     if not blocks:
         return text.strip() + "\n", 0
-    return "".join(b.rstrip() + "\n" for b in blocks), len(blocks)
+    return "".join("".join(block).rstrip() + "\n" for block in blocks), len(blocks)
 
 
-def _warnings(
-    output: str, completion: Completion, n_blocks: int, manifest: list[dict[str, Any]]
-) -> list[str]:
+def _warnings(output: str, n_blocks: int, manifest: list[dict[str, Any]]) -> list[str]:
     warnings = []
-    if not strip_thinking(completion.text):
-        what = "only reasoning (see the raw file)" if completion.reasoning.strip() else "nothing at all"
-        warnings.append(f"The model returned no answer, {what}. Retry, or split the task.")
-    if completion.finish_reason == "length":
-        warnings.append(
-            "Output hit max_tokens and is probably cut off. Raise --max-tokens or split the task."
-        )
     if "TODO(delegate)" in output:
         warnings.append("Model left TODO(delegate) markers: it lacked context for some parts.")
     if n_blocks == 0:
@@ -352,6 +243,40 @@ def _warnings(
     if any(m["truncated"] for m in manifest):
         warnings.append("Some context was truncated to fit the budget.")
     return warnings
+
+
+def _write_atomically(path: pathlib.Path, text: str) -> None:
+    """Write `text` through a temporary file in the same folder, so no half answer is left."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".partial")
+    partial.write_text(text, encoding="utf-8")
+    partial.replace(path)
+
+
+def _out_file(task_id: str, out_path: str | None) -> pathlib.Path:
+    out_file = pathlib.Path(out_path) if out_path else DELEGATION_DIR / "out" / f"{task_id}.txt"
+    return out_file if out_file.is_absolute() else REPO_ROOT / out_file
+
+
+def _write_raw(task_id: str, prompt: str, result: RunResult) -> pathlib.Path:
+    """The whole exchange, for review: prompt, all the reasoning, notes, answer and diagnostic."""
+    sections = [f"# Task {task_id}", "## Prompt", prompt, "## Reasoning", result.reasoning]
+    if result.notes:
+        sections += ["## Notes", result.notes]
+    sections += ["## Response", result.answer]
+    if not result.validated:
+        sections += ["## Diagnostic", result.diagnostic, *result.problems]
+    raw_file = DELEGATION_DIR / "raw" / f"{task_id}.md"
+    _write_atomically(raw_file, "\n\n".join(sections) + "\n")
+    return raw_file
+
+
+def _append_log(result: dict[str, Any]) -> None:
+    log = DELEGATION_DIR / "log.jsonl"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    entry = {"time": _dt.datetime.now().isoformat(timespec="seconds"), **result}
+    with log.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry) + "\n")
 
 
 # --------------------------------------------------------------------------- Main operation
@@ -363,89 +288,22 @@ def _task_id(task_text: str) -> str:
     return f"{stamp}-{digest}"
 
 
-def _resolve_model(model: str | None) -> str:
+def _resolve_model(model: str | None, server: Server) -> str:
     model = model or os.environ.get("LMSTUDIO_MODEL")
     if model:
         return model
-    available = list_models()
+    available = server.list_models()
     if not available:
         raise DelegationError("No model given and LM Studio lists none. Load a model first.")
     print(f"[delegate] LMSTUDIO_MODEL not set; using first listed model: {available[0]}", file=sys.stderr)
     return available[0]
 
 
-def estimated_tokens(chars: int) -> int:
-    """Rough token count for `chars` characters, used to check the context window."""
-    return math.ceil(chars / CHARS_PER_TOKEN)
-
-
-def retry_delay(attempt: int) -> int:
-    """Seconds to wait before the retry numbered `attempt`, counting from zero."""
-    return min(RETRY_BASE_SECONDS << attempt, RETRY_MAX_SECONDS)
-
-
-def _check_server(model: str, prompt_chars: int, max_tokens: int) -> None:
-    """Refuse a delegation the server cannot honour, before sending it."""
-    states = model_states()
-    if states is None:
-        return  # No /api/v0/models on this server; nothing to check.
-    url = _base_url()
-    listed = next((s for s in states if s.id == model), None)
-    if listed is None:
-        raise DelegationError(f"LM Studio at {url} has no model {model!r}; see --list-models.")
-    if listed.state != "loaded":
-        raise DelegationError(
-            f"{model} is not loaded on {url} (it is {listed.state}), as after a restart. Load it in "
-            "LM Studio, then run this again: a request would load it with default settings."
-        )
-    estimate = estimated_tokens(prompt_chars)
-    loaded = listed.loaded_context
-    if loaded is not None and estimate + max_tokens > loaded:
-        if estimate >= loaded:
-            raise DelegationError(
-                f"The prompt alone (about {estimate} tokens) does not fit the {loaded} tokens "
-                f"{model} is loaded with on {url}. Split the task, or load the model with a larger "
-                "context."
-            )
-        raise DelegationError(
-            f"The prompt (about {estimate} tokens) and --max-tokens {max_tokens} do not fit the "
-            f"{loaded} tokens {model} is loaded with on {url}. Lower --max-tokens to "
-            f"{loaded - estimate} or less, split the task, or load the model with a larger context."
-        )
-
-
-def _write_atomically(path: pathlib.Path, text: str) -> None:
-    """Write `text` through a temporary file in the same folder, so no half answer is left."""
-    partial = path.with_name(path.name + ".partial")
-    partial.write_text(text, encoding="utf-8")
-    partial.replace(path)
-
-
-def _write_outputs(
-    task_id: str, out_path: str | None, output: str, prompt: str, completion: Completion
-) -> pathlib.Path:
-    out_file = pathlib.Path(out_path) if out_path else DELEGATION_DIR / "out" / f"{task_id}.txt"
-    if not out_file.is_absolute():
-        out_file = REPO_ROOT / out_file
-    out_file.parent.mkdir(parents=True, exist_ok=True)
-    _write_atomically(out_file, output)
-
-    raw_file = DELEGATION_DIR / "raw" / f"{task_id}.md"
-    raw_file.parent.mkdir(parents=True, exist_ok=True)
-    _write_atomically(
-        raw_file,
-        f"# Task {task_id}\n\n## Prompt\n\n{prompt}\n\n"
-        f"## Reasoning\n\n{completion.reasoning}\n\n## Response\n\n{completion.text}\n",
-    )
-    return out_file
-
-
-def _append_log(result: dict[str, Any]) -> None:
-    log = DELEGATION_DIR / "log.jsonl"
-    log.parent.mkdir(parents=True, exist_ok=True)
-    entry = {"time": _dt.datetime.now().isoformat(timespec="seconds"), **result}
-    with log.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(entry) + "\n")
+def _compile(patterns: Sequence[str]) -> tuple[re.Pattern[str], ...]:
+    try:
+        return tuple(re.compile(p, re.MULTILINE) for p in patterns)
+    except re.error as e:
+        raise DelegationError(f"--expect-regex: {e}") from e
 
 
 def delegate(
@@ -456,125 +314,237 @@ def delegate(
     out_path: str | None = None,
     task_id: str | None = None,
     temperature: float = 0.2,
-    max_tokens: int = 8192,
     extract: bool = True,
-    timeout: float = 900,
-    retries: int = DEFAULT_RETRIES,
     max_context_chars: int = DEFAULT_MAX_CONTEXT_CHARS,
-    reasoning_effort: str | None = None,
+    reasoning_effort: str = "max",
+    limits: Limits | None = None,
+    expect_regex: Sequence[str] = (),
+    expect_code_blocks: int = 0,
+    fresh: bool = False,
+    server: Server | None = None,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> dict[str, Any]:
-    """Send one task to LM Studio, save the answer under .delegation/, and return a summary.
+    """Run one task to a validated answer, save it under .delegation/, and return a summary.
 
-    reasoning_effort, when given, asks a reasoning model to think less ("none" to answer at once):
-    with a small context window, the thinking would otherwise use up the tokens meant for the code.
-    A server that cannot be reached is retried `retries` times; see "Power cuts" above.
+    The summary's "validated" says whether there is an answer; without one, "failure" and "diagnostic" say why
+    and no answer file is written. Raises DelegationError only for a task that can't be sent at all.
     """
     if not task_text.strip():
         raise DelegationError("Task text is empty.")
+    patterns = _compile(expect_regex)
     task_id = task_id or _task_id(task_text)
     context_text, manifest = build_context(context_paths or [], max_context_chars)
-    model = _resolve_model(model)
+    server = server or Server()
+    model = _resolve_model(model, server)
 
     prompt = f"# TASK\n{task_text.strip()}\n"
     if context_text:
         prompt += f"\n# CONTEXT FILES\n{context_text}"
+    task = Task(
+        system=SYSTEM_PROMPT,
+        user=prompt,
+        task=task_text.strip(),
+        model=model,
+        effort=reasoning_effort,
+        temperature=temperature,
+        expect_regex=patterns,
+        expect_code_blocks=expect_code_blocks,
+    )
+    events_file = DELEGATION_DIR / "events" / f"{task_id}.jsonl"
+    runner = Runner(
+        server,
+        task,
+        limits or Limits(),
+        task_id=task_id,
+        state_path=DELEGATION_DIR / "state" / f"{task_id}.json",
+        events=EventLog(events_file, task_id),
+        fresh=fresh,
+        sleep=sleep,
+    )
+    started = time.monotonic()
+    result = runner.run()
+    seconds = round(time.monotonic() - started, 1)
 
-    attempt = 0
-    while True:
-        try:
-            _check_server(model, len(SYSTEM_PROMPT) + len(prompt), max_tokens)
-            completion = _complete(
-                model,
-                prompt,
-                temperature=temperature,
-                max_tokens=max_tokens,
-                timeout=timeout,
-                reasoning_effort=reasoning_effort,
-            )
-            break
-        except ServerUnreachable as error:
-            if attempt >= retries:
-                raise
-            delay = retry_delay(attempt)
-            print(
-                f"[delegate] {error} Retrying in {delay:g} s (retry {attempt + 1} of {retries}).",
-                file=sys.stderr,
-            )
-            time.sleep(delay)
-            attempt += 1
+    out_file: pathlib.Path | None = None
+    n_blocks = 0
+    warnings = list(result.warnings)
+    if result.validated:
+        cleaned = strip_thinking(result.answer)
+        output, n_blocks = extract_code(cleaned) if extract else (cleaned + "\n", -1)
+        out_file = _out_file(task_id, out_path)
+        _write_atomically(out_file, output)
+        warnings += _warnings(output, n_blocks if extract else 1, manifest)
+    raw_file = _write_raw(task_id, prompt, result)
 
-    cleaned = strip_thinking(completion.text)
-    output, n_blocks = extract_code(cleaned) if extract else (cleaned + "\n", -1)
-    out_file = _write_outputs(task_id, out_path, output, prompt, completion)
-
-    result: dict[str, Any] = {
+    summary: dict[str, Any] = {
         "task_id": task_id,
         "model": model,
-        "reasoning_effort": reasoning_effort,
-        "out": _display_path(out_file),
-        "raw": _display_path(DELEGATION_DIR / "raw" / f"{task_id}.md"),
-        "finish_reason": completion.finish_reason,
+        "reasoning_effort": result.effort,
+        "validated": result.validated,
+        "failure": result.failure,
+        "diagnostic": result.diagnostic,
+        "problems": list(result.problems),
+        "out": _display_path(out_file) if out_file else None,
+        "raw": _display_path(raw_file),
+        "events": _display_path(events_file),
         "code_blocks": n_blocks,
-        "seconds": completion.seconds,
-        "retries_used": attempt,
-        "prompt_tokens": completion.usage.get("prompt_tokens"),
-        "completion_tokens": completion.usage.get("completion_tokens"),
+        "seconds": seconds,
+        "rounds": result.rounds,
+        "continuations": result.continuations,
+        "compactions": result.compactions,
+        "recoveries": result.recoveries,
+        "answer_attempts": result.answer_attempts,
+        "prompt_tokens": result.prompt_tokens,
+        "completion_tokens": result.totals["completion"],
+        "reasoning_tokens": result.totals["reasoning"],
+        "answer_tokens": result.totals["answer"],
+        "peak_context": result.peak_context,
         "context": manifest,
-        "warnings": _warnings(output, completion, n_blocks if extract else 1, manifest),
+        "warnings": warnings,
     }
-    _append_log(result)
-    return result
+    _append_log(summary)
+    return summary
+
+
+def _positive(kind: type[int] | type[float]) -> Callable[[str], int | float]:
+    def parse(text: str) -> int | float:
+        value = kind(text)
+        if value <= 0:
+            raise argparse.ArgumentTypeError(f"must be positive, not {text}")
+        return value
+
+    return parse
+
+
+def _not_negative(text: str) -> int:
+    value = int(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"must not be negative, not {text}")
+    return value
 
 
 def _parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="Delegate a bounded coding task to a local LM Studio model.")
+    defaults = Limits()
+    ap = argparse.ArgumentParser(
+        description="Delegate a bounded coding task to a local LM Studio model, to a validated answer.",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
     ap.add_argument(
-        "--list-models", action="store_true", help="List model ids LM Studio can serve, then exit."
+        "--list-models", action="store_true", help="List the models LM Studio can serve, then exit."
     )
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--task", help="Task text.")
     g.add_argument("--task-file", help="Path to a markdown file holding the task spec.")
     ap.add_argument("--context", nargs="*", default=[], help="Text files to include as context.")
     ap.add_argument("--out", help="Where to write the answer (default .delegation/out/<task-id>.txt).")
-    ap.add_argument("--task-id", help="Stable id for logs and file names.")
+    ap.add_argument("--task-id", help="Stable id for logs, checkpoints and file names.")
     ap.add_argument("--model", help="Model id (default $LMSTUDIO_MODEL, else the first listed).")
     ap.add_argument("--temperature", type=float, default=0.2)
-    ap.add_argument("--max-tokens", type=int, default=8192)
-    ap.add_argument("--max-context-chars", type=int, default=DEFAULT_MAX_CONTEXT_CHARS)
-    ap.add_argument("--timeout", type=float, default=900, help="Seconds to wait for the answer.")
-    ap.add_argument(
-        "--retries",
-        type=int,
-        default=DEFAULT_RETRIES,
-        help="Times to retry a server that cannot be reached (0 disables).",
-    )
+    ap.add_argument("--max-context-chars", type=_positive(int), default=DEFAULT_MAX_CONTEXT_CHARS)
     ap.add_argument("--raw", action="store_true", help="Keep the whole answer instead of extracting code.")
     ap.add_argument(
         "--reasoning-effort",
         choices=REASONING_EFFORTS,
-        help="Ask a reasoning model to think less; 'none' leaves a small context window to the answer.",
+        default="max",
+        help="How hard the model reasons; 'max' takes the highest option the model offers.",
+    )
+    ap.add_argument(
+        "--expect-regex",
+        action="append",
+        default=[],
+        help="A regular expression the answer must match; repeat for several.",
+    )
+    ap.add_argument(
+        "--expect-code-blocks", type=_not_negative, default=0, help="Fenced code blocks the answer must have."
+    )
+    ap.add_argument(
+        "--fresh", action="store_true", help="Start over instead of resuming this task's checkpoint."
+    )
+    limits = ap.add_argument_group("limits")
+    limits.add_argument(
+        "--max-tokens",
+        type=_positive(int),
+        help="Largest single request, in tokens (default: all the window leaves). The run continues past it.",
+    )
+    limits.add_argument(
+        "--context-limit", type=_positive(int), help="Use at most this many tokens of the model's window."
+    )
+    limits.add_argument(
+        "--answer-reserve",
+        type=_positive(int),
+        help="Tokens kept free for the answer (default a quarter of the window, at least 1024).",
+    )
+    limits.add_argument(
+        "--max-rounds", type=_positive(int), default=defaults.max_rounds, help="Requests per task."
+    )
+    limits.add_argument("--max-compactions", type=_not_negative, default=defaults.max_compactions)
+    limits.add_argument("--max-recoveries", type=_not_negative, default=defaults.max_recoveries)
+    limits.add_argument(
+        "--answer-attempts",
+        type=_positive(int),
+        default=defaults.answer_attempts,
+        help="Answer passes per task.",
+    )
+    limits.add_argument(
+        "--timeout",
+        type=_positive(float),
+        default=defaults.first_token_timeout,
+        help="Seconds to wait for a request's first token, prompt processing included.",
+    )
+    limits.add_argument(
+        "--idle-timeout",
+        type=_positive(float),
+        default=defaults.idle_timeout,
+        help="Seconds without a token before a stream counts as stalled.",
+    )
+    limits.add_argument(
+        "--retries",
+        type=_not_negative,
+        default=defaults.retries,
+        help="Times to wait for a server that went away (0 disables).",
+    )
+    limits.add_argument(
+        "--max-wait",
+        type=_positive(float),
+        default=defaults.max_wait,
+        help="Seconds to wait in all for a server or a model that went away.",
+    )
+    limits.add_argument(
+        "--allow-reload",
+        action="store_true",
+        help="Reload the model if it is on this Mac and goes away, with the context and slots it had.",
+    )
+    limits.add_argument(
+        "--chat-only", action="store_true", help="Chat requests only: never resume a reply from a raw prompt."
     )
     return ap
+
+
+def _limits(args: argparse.Namespace) -> Limits:
+    return Limits(
+        max_rounds=args.max_rounds,
+        max_compactions=args.max_compactions,
+        max_recoveries=args.max_recoveries,
+        answer_attempts=args.answer_attempts,
+        retries=args.retries,
+        max_wait=args.max_wait,
+        first_token_timeout=args.timeout,
+        idle_timeout=args.idle_timeout,
+        answer_reserve=args.answer_reserve,
+        context_limit=args.context_limit,
+        max_segment=args.max_tokens,
+        allow_reload=args.allow_reload,
+        raw=not args.chat_only,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point. Returns the process exit code."""
     ap = _parser()
     args = ap.parse_args(argv)
-    if args.retries < 0:
-        ap.error("--retries must not be negative")
     try:
         if args.list_models:
-            states = model_states()
-            if states is None:  # No /api/v0/models; fall back to the ids alone.
-                print("\n".join(list_models()))
-            else:
-                for state in states:
-                    line = f"{state.id}  {state.state}"
-                    if state.loaded_context is not None:
-                        limit = "" if state.max_context is None else f" of {state.max_context}"
-                        line += f"  {state.loaded_context}{limit} tokens"
-                    print(line)
+            print("\n".join(_describe_models(Server())))
             return 0
         if args.task_file:
             task_text = pathlib.Path(args.task_file).read_text(encoding="utf-8")
@@ -592,18 +562,22 @@ def main(argv: list[str] | None = None) -> int:
             out_path=args.out,
             task_id=task_id,
             temperature=args.temperature,
-            max_tokens=args.max_tokens,
             extract=not args.raw,
-            timeout=args.timeout,
-            retries=args.retries,
             max_context_chars=args.max_context_chars,
             reasoning_effort=args.reasoning_effort,
+            limits=_limits(args),
+            expect_regex=args.expect_regex,
+            expect_code_blocks=args.expect_code_blocks,
+            fresh=args.fresh,
         )
     except DelegationError as e:
         print(f"[delegate] ERROR: {e}", file=sys.stderr)
-        return 2
+        return EXIT_REFUSED
     print(json.dumps(result, indent=2))
-    return 0
+    if result["validated"]:
+        return 0
+    print(f"[delegate] ERROR: {result['diagnostic']}", file=sys.stderr)
+    return EXIT_REFUSED if result["failure"] in ("refused", "unreachable") else EXIT_NO_ANSWER
 
 
 if __name__ == "__main__":
