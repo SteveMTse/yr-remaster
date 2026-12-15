@@ -9,8 +9,11 @@
  */
 #endregion
 
-using System;
+using System.Collections.Generic;
+using System.Linq;
 using OpenRA.Mods.Common.Activities;
+using OpenRA.Mods.Common.Effects;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Traits;
 
@@ -23,25 +26,84 @@ namespace OpenRA.Mods.YR.Activities
 	/// </summary>
 	public sealed class Grind : Enter
 	{
+		readonly GrindableInfo info;
+		readonly Player owner;
+		readonly Cargo cargo;
+		readonly Actor grinderActor;
+		readonly Grinder grinder;
+		readonly Player grinderOwner;
+
 		public Grind(Actor self, in Target target, GrindableInfo info)
 			: base(self, target, info.TargetLineColor)
 		{
-			throw new NotImplementedException();
+			this.info = info;
+			owner = self.Owner;
+			cargo = self.TraitOrDefault<Cargo>();
+
+			if (target.Type == TargetType.Actor)
+			{
+				grinderActor = target.Actor;
+				grinder = grinderActor.TraitOrDefault<Grinder>();
+				grinderOwner = grinderActor.Owner;
+			}
 		}
 
 		protected override void TickInner(Actor self, in Target target, bool targetIsDeadOrHiddenActor)
 		{
-			throw new NotImplementedException();
+			if (IsCanceling)
+				return;
+
+			if (targetIsDeadOrHiddenActor || grinder == null || self.Owner != owner ||
+				grinderActor.Owner != grinderOwner || !grinder.Accepts(grinderActor, self))
+				Cancel(self, true);
 		}
 
 		protected override bool TryStartEnter(Actor self, Actor targetActor)
 		{
-			throw new NotImplementedException();
+			if (grinder.IsTraitPaused)
+				return false;
+
+			if (cargo == null || cargo.IsEmpty())
+				return true;
+
+			if (cargo.CanUnload())
+				QueueChild(new UnloadCargo(self, cargo.Info.LoadRange));
+
+			return false;
 		}
 
 		protected override void OnEnterComplete(Actor self, Actor targetActor)
 		{
-			throw new NotImplementedException();
+			var cost = self.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
+			var payment = GrinderPayment.Value(info.Value, cost, CostMultipliers(self, grinderOwner),
+				grinder.Info.RefundPercent, grinderOwner.IsBot);
+
+			var paid = grinderOwner.PlayerActor.Trait<PlayerResources>().ChangeCash(payment);
+			if (paid > 0 && grinderOwner.IsAlliedWith(self.World.RenderPlayer))
+			{
+				var text = FloatingText.FormatCashTick(paid);
+				self.World.AddFrameEndTask(w => w.Add(new FloatingText(targetActor.CenterPosition, targetActor.OwnerColor(), text, 30)));
+			}
+
+			foreach (var nct in targetActor.TraitsImplementing<INotifyCashTransfer>())
+				nct.OnAcceptingCash(targetActor, self);
+
+			foreach (var nct in self.TraitsImplementing<INotifyCashTransfer>())
+				nct.OnDeliveringCash(self, targetActor);
+
+			self.Dispose();
+		}
+
+		// A multiplier may hold for one production queue only, so the unit is priced as the first of the owner's queues
+		// that builds it would price it. It runs once for each unit ground, which is why LINQ is fine here.
+		static IEnumerable<int> CostMultipliers(Actor unit, Player owner)
+		{
+			var queues = unit.Info.TraitInfoOrDefault<BuildableInfo>()?.Queue;
+			var queue = queues == null ? null : owner.PlayerActor.TraitsImplementing<ProductionQueue>()
+				.Select(q => q.Info.Type).FirstOrDefault(queues.Contains);
+
+			var techTree = owner.PlayerActor.Trait<TechTree>();
+			return unit.Info.TraitInfos<IProductionCostModifierInfo>().Select(m => m.GetProductionCostModifier(techTree, queue));
 		}
 	}
 }

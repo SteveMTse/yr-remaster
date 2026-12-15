@@ -9,10 +9,10 @@
  */
 #endregion
 
-using System;
 using System.Collections.Generic;
 using OpenRA.Mods.Common.Orders;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.YR.Activities;
 using OpenRA.Primitives;
 using OpenRA.Traits;
 
@@ -29,6 +29,7 @@ namespace OpenRA.Mods.YR.Traits
 		public readonly string Cursor = "enter";
 
 		[VoiceReference]
+		[Desc("Voice to use when ordered into a grinder.")]
 		public readonly string Voice = "Action";
 
 		[Desc("Color of the line to the grinder.")]
@@ -36,7 +37,8 @@ namespace OpenRA.Mods.YR.Traits
 
 		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo ai)
 		{
-			throw new NotImplementedException();
+			if (Value < 0)
+				throw new YamlException($"{ai.Name}: {nameof(Value)} must be at least 0, but was {Value}.");
 		}
 
 		public override object Create(ActorInitializer init) { return new Grindable(this); }
@@ -55,22 +57,32 @@ namespace OpenRA.Mods.YR.Traits
 
 		IEnumerable<IOrderTargeter> IIssueOrder.Orders
 		{
-			get { throw new NotImplementedException(); }
+			get { yield return new GrindOrderTargeter(Info); }
 		}
 
 		Order IIssueOrder.IssueOrder(Actor self, IOrderTargeter order, in Target target, bool queued)
 		{
-			throw new NotImplementedException();
+			if (order.OrderID != GrindOrder)
+				return null;
+
+			return new Order(order.OrderID, self, target, queued);
 		}
 
 		string IOrderVoice.VoicePhraseForOrder(Actor self, Order order)
 		{
-			throw new NotImplementedException();
+			if (order.OrderString != GrindOrder)
+				return null;
+
+			return Info.Voice;
 		}
 
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
 		{
-			throw new NotImplementedException();
+			if (order.OrderString != GrindOrder)
+				return;
+
+			self.QueueActivity(order.Queued, new Grind(self, order.Target, Info));
+			self.ShowTargetLines();
 		}
 
 		sealed class GrindOrderTargeter : UnitOrderTargeter
@@ -80,12 +92,13 @@ namespace OpenRA.Mods.YR.Traits
 
 			public override bool CanTargetActor(Actor self, Actor target, TargetModifiers modifiers, ref string cursor)
 			{
-				throw new NotImplementedException();
+				var grinder = target.TraitOrDefault<Grinder>();
+				return grinder != null && grinder.Accepts(target, self);
 			}
 
 			public override bool CanTargetFrozenActor(Actor self, FrozenActor target, TargetModifiers modifiers, ref string cursor)
 			{
-				throw new NotImplementedException();
+				return false;
 			}
 		}
 	}

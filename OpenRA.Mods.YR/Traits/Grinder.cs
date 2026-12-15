@@ -29,7 +29,8 @@ namespace OpenRA.Mods.YR.Traits
 
 		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo ai)
 		{
-			throw new NotImplementedException();
+			if (RefundPercent < 0)
+				throw new YamlException($"{ai.Name}: {nameof(RefundPercent)} must be at least 0, but was {RefundPercent}.");
 		}
 
 		public override object Create(ActorInitializer init) { return new Grinder(this); }
@@ -37,6 +38,8 @@ namespace OpenRA.Mods.YR.Traits
 
 	public class Grinder : PausableConditionalTrait<GrinderInfo>, INotifySold, INotifyCashTransfer
 	{
+		bool selling;
+
 		public Grinder(GrinderInfo info)
 			: base(info) { }
 
@@ -46,19 +49,20 @@ namespace OpenRA.Mods.YR.Traits
 		/// </summary>
 		public bool Accepts(Actor self, Actor unit)
 		{
-			throw new NotImplementedException();
+			return !IsTraitDisabled && !selling && unit.Owner == self.Owner;
 		}
 
 		void INotifySold.Selling(Actor self)
 		{
-			throw new NotImplementedException();
+			selling = true;
 		}
 
 		void INotifySold.Sold(Actor self) { }
 
 		void INotifyCashTransfer.OnAcceptingCash(Actor self, Actor donor)
 		{
-			throw new NotImplementedException();
+			if (Info.Sounds.Length > 0)
+				Game.Sound.Play(SoundType.World, Info.Sounds, self.World, self.CenterPosition);
 		}
 
 		void INotifyCashTransfer.OnDeliveringCash(Actor self, Actor acceptor) { }
