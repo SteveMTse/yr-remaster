@@ -9,7 +9,6 @@
  */
 #endregion
 
-using System;
 using OpenRA.Activities;
 using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
@@ -17,8 +16,9 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Traits
 {
-	[Desc("The dock of a slave miner: it takes only its own slaves, as many at once as it has, follows them to the miner",
-		"while it moves, and has each wait ReloadDelay after it unloads, as docs/design/slave-miner.md describes.")]
+	[Desc("The dock of a slave miner: it takes its own slaves only, any number at once, as soon as each comes within the",
+		"miner's DockRange, following it while it moves, and has each wait ReloadDelay after it unloads, as",
+		"docs/design/slave-miner.md describes.")]
 	public class SlaveDockInfo : DockHostInfo, Requires<SlaveMinerParentInfo>
 	{
 		public override object Create(ActorInitializer init) { return new SlaveDock(init.Self, this); }
@@ -26,28 +26,52 @@ namespace OpenRA.Mods.YR.Traits
 
 	public class SlaveDock : DockHost
 	{
+		SlaveMinerParent miner;
+
 		public SlaveDock(Actor self, SlaveDockInfo info)
 			: base(self, info) { }
 
+		protected override void Created(Actor self)
+		{
+			base.Created(self);
+			miner = self.Trait<SlaveMinerParent>();
+		}
+
+		// Every slave of the miner may dock at once: the queue limit is for clients that unload one after another.
 		public override bool IsDockingPossible(Actor clientActor, IDockClient client, bool ignoreReservations = false)
 		{
-			throw new NotImplementedException();
+			return !IsTraitDisabled && miner.IsOwnSlave(clientActor);
 		}
 
+		// As the base reserves, without its queue limit, for the same reason.
 		public override bool Reserve(Actor self, DockClientManager client)
 		{
-			throw new NotImplementedException();
+			if (ReservedDockClients.Contains(client))
+				return false;
+
+			ReservedDockClients.Add(client);
+			client.ReserveHost(self, this);
+			return true;
 		}
 
-		public override bool QueueMoveActivity(
-			Activity moveToDockActivity, Actor self, Actor clientActor, DockClientManager client, MoveCooldownHelper moveCooldownHelper)
+		// The base moves a client onto the dock's own cell and facing, which a moving miner never holds still for.
+		public override bool QueueMoveActivity(Activity moveToDockActivity, Actor self, Actor clientActor, DockClientManager client,
+			MoveCooldownHelper moveCooldownHelper)
 		{
-			throw new NotImplementedException();
+			if (miner.IsWithinDockRange(clientActor))
+				return false;
+
+			// The move paths again whenever the miner's cell changes.
+			moveCooldownHelper.NotifyMoveQueued();
+			moveToDockActivity.QueueChild(clientActor.Trait<IMove>().MoveWithinRange(Target.FromActor(self), miner.DockRange));
+			return true;
 		}
 
 		public override void QueueDockActivity(Activity moveToDockActivity, Actor self, Actor clientActor, DockClientManager client)
 		{
-			throw new NotImplementedException();
+			base.QueueDockActivity(moveToDockActivity, self, clientActor, client);
+			if (miner.ReloadDelay > 0)
+				moveToDockActivity.QueueChild(new Wait(miner.ReloadDelay));
 		}
 	}
 }

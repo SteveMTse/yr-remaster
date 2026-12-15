@@ -58,11 +58,13 @@ namespace OpenRA.Mods.YR.Traits
 
 	public class SlaveMinerParent : BaseSpawnerParent, ITick, INotifyIdle, INotifyMoving, INotifySold, ITransformActorInitModifier
 	{
+		readonly Actor self;
 		readonly SlaveMinerParentInfo info;
 
 		public SlaveMinerParent(ActorInitializer init, SlaveMinerParentInfo info)
 			: base(init, info)
 		{
+			self = init.Self;
 			this.info = info;
 		}
 
@@ -71,6 +73,15 @@ namespace OpenRA.Mods.YR.Traits
 
 		/// <summary>How long a slave waits after it unloads before it goes out again.</summary>
 		public int ReloadDelay => info.ReloadDelay;
+
+		/// <summary>
+		/// Whether <paramref name="slave"/> is near enough to unload here or be taken in: within DockRange of the actor as a
+		/// move to it measures range, so that a slave that such a move has brought in range counts as near enough.
+		/// </summary>
+		public bool IsWithinDockRange(Actor slave)
+		{
+			return Target.FromActor(self).IsInRange(slave.CenterPosition, info.DockRange);
+		}
 
 		/// <summary>Whether <paramref name="slave"/> is one of this actor's slaves now.</summary>
 		public bool IsOwnSlave(Actor slave)
