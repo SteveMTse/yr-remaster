@@ -39,12 +39,20 @@
 
 ^Infantry:
 	Inherits@erasable: ^Erasable
+	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
+	Grindable:
+
+# The rocketeer flies as an aircraft does, so it goes into no grinder.
+jumpjet:
+	-Grindable:
 
 # Our rules load after upstream's, so these merge into its templates. Civilian cars inherit ^Vehicle too, harmlessly:
 # nobody builds them.
 ^Vehicle:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
+	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
+	Grindable:
 	# Every vehicle is in the crush class omnicrushable, which only the battle fortress's locomotor crushes; the
 	# rules import leaves a vehicle the original makes resistant only in the class vehicle, which nothing crushes.
 	# Unlike a soldier, a vehicle never tries to get out of the way: the engine warns a unit when a roll from 0 to 99 is at

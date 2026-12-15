@@ -219,6 +219,13 @@ trait = "AirstrikeOnAttack@elite"
 field = "RechargeTicks"
 conversion = "frames"
 
+# What a grinder pays for the unit, whatever its price and owner (D-066).
+[[actor]]
+ini = "Soylent"
+trait = "Grindable"
+field = "Value"
+conversion = "integer"
+
 # A leaping unit flies as its own weapon's projectile, so at that weapon's speed.
 [[actor_weapon]]
 ini = "Speed"
@@ -276,6 +283,13 @@ inherits_if = false
 default = true
 key = "Inherits@MC"
 template = "^MindControllableBuilding"
+
+# The share of its worth a human player is paid for a unit ground without a value of its own (D-067).
+[[general]]
+ini = "RefundPercent"
+trait = "Grinder"
+field = "RefundPercent"
+conversion = "percent"
 
 # How far the dominator reaches to take a unit (D-059).
 [[general]]

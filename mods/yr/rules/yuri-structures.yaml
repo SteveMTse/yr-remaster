@@ -88,3 +88,38 @@ yappet:
 	WithIdleOverlay@active:
 		Sequence: idle-active
 		RequiresCondition: !lowpower && !build-incomplete
+
+# Grinder: its owner's infantry and vehicles go into it, each paid for and removed (docs/design/grinder.md). Its name,
+# cost, health, armor, sight and power are narefn's, its size one cell, and the share of a unit's cost it pays a human
+# player what selling pays back, until the importer replaces them with the original's. A unit goes into it only once it
+# is built. Its grinding plays over its body in place of its active animation (D-068). The Yuri side, M4c, makes it
+# buildable.
+yagrnd:
+	Inherits: ^BaseBuilding
+	Valued:
+		Cost: 2000
+	Tooltip:
+		Name: actor-narefn.name
+	Health:
+		HP: 1000
+	Armor:
+		Type: Wood
+	RevealsShroud:
+		Range: 6c0
+	IsometricSelectable:
+		Height: 90
+	Power:
+		Amount: -50
+	Grinder:
+		RefundPercent: 50
+		Sounds: bgrinda.wav
+		RequiresCondition: !build-incomplete
+	WithAcceptDeliveredCashOverlay:
+		Sequence: special
+		Condition: grinding
+	WithIdleOverlay@idle:
+		Sequence: idle-overlay
+		RequiresCondition: !build-incomplete
+	WithIdleOverlay@rest:
+		Sequence: idle-active
+		RequiresCondition: !build-incomplete && !grinding

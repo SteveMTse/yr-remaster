@@ -18,8 +18,9 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Traits
 {
-	[Desc("Lets the owner order the unit into a grinder of its own, which pays for it, as docs/design/grinder.md describes.")]
-	public class GrindableInfo : TraitInfo, Requires<IMoveInfo>, IRulesetLoaded
+	[Desc("Lets the owner order the unit, which moves on the ground, into a grinder of its own, which pays for it, as",
+		"docs/design/grinder.md describes.")]
+	public class GrindableInfo : TraitInfo, Requires<MobileInfo>, IRulesetLoaded
 	{
 		[Desc("What a grinder pays for the unit, whatever its cost and whoever owns it. Zero pays a share of its cost.")]
 		public readonly int Value = 0;
@@ -30,7 +31,7 @@ namespace OpenRA.Mods.YR.Traits
 
 		[VoiceReference]
 		[Desc("Voice to use when ordered into a grinder.")]
-		public readonly string Voice = "Action";
+		public readonly string Voice = "Move";
 
 		[Desc("Color of the line to the grinder.")]
 		public readonly Color TargetLineColor = Color.Yellow;

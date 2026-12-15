@@ -105,6 +105,10 @@ namespace OpenRA.Mods.YR.Lint
 				foreach (var pausable in actor.TraitInfos<MindControllableInfo>())
 					CheckPaused(emitError, actor, pausable, frozen);
 
+				// A held grinder takes no one in: the units sent to it wait at its door.
+				foreach (var pausable in actor.TraitInfos<GrinderInfo>())
+					CheckPaused(emitError, actor, pausable, frozen);
+
 				foreach (var conditional in actor.TraitInfos<CargoInfo>())
 					CheckDisabled(emitError, actor, conditional, frozen);
 
