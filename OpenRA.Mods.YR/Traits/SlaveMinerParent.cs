@@ -122,6 +122,11 @@ namespace OpenRA.Mods.YR.Traits
 		SlaveMinerOre ore;
 		SlaveMinerSeeking seeking;
 
+		// What the actor deploys into when it carries its slaves and that is a building: it lets no slave out where the
+		// building would stand, and seeks ore where the building can.
+		ActorInfo deployedInfo;
+		BuildingInfo deployedBuilding;
+
 		// Built once, so that the searches allocate no delegate.
 		Func<CPos, bool> canDeployAt;
 		Func<CPos, bool> isBeyondFootprint;
@@ -260,13 +265,17 @@ namespace OpenRA.Mods.YR.Traits
 			move = self.TraitOrDefault<IMove>();
 			ore = new SlaveMinerOre(self.World, info.SlaveResources);
 
+			if (transforms != null && info.CarriesSlaves)
+			{
+				deployedInfo = self.World.Map.Rules.Actors[transforms.Info.IntoActor];
+				deployedBuilding = deployedInfo.TraitInfoOrDefault<BuildingInfo>();
+			}
+
 			if (transforms != null && info.KickDelay > 0)
 			{
 				seeking = new SlaveMinerSeeking(info.KickDelay, info.ShortScan, info.ScanCorrection);
 				if (info.CarriesSlaves)
 				{
-					var deployedInfo = self.World.Map.Rules.Actors[transforms.Info.IntoActor];
-					var deployedBuilding = deployedInfo.TraitInfoOrDefault<BuildingInfo>();
 					var offset = transforms.Info.Offset;
 
 					// As Transforms decides whether the actor may deploy where it stands, but for any cell.
@@ -312,8 +321,9 @@ namespace OpenRA.Mods.YR.Traits
 		}
 
 		/// <summary>
-		/// Puts <paramref name="child"/> out at the end of the tick on the free cell nearest the actor, or on the actor's own
-		/// cell when none is free, walking there from <paramref name="centerPosition"/>.
+		/// Puts <paramref name="child"/> out at the end of the tick on the free cell nearest the actor, off the cells its
+		/// deployed form would stand on, or on the actor's own cell when none is free, walking there from
+		/// <paramref name="centerPosition"/>.
 		/// </summary>
 		public override void SpawnIntoWorld(Actor self, Actor child, WPos centerPosition)
 		{
@@ -332,11 +342,20 @@ namespace OpenRA.Mods.YR.Traits
 				if (parent != null && parent != self)
 					return;
 
+				// The engine moves only idle units out of a deploying actor's way, and a slave is never idle, so one standing
+				// where the deployed form would go would stop the actor deploying.
+				var deployCells = deployedBuilding != null && !self.IsDead
+					? deployedBuilding.Tiles(self.Location + transforms.Info.Offset).ToArray()
+					: null;
+
 				var positionable = child.Trait<IPositionable>();
 				var cell = w.Map.CellContaining(centerPosition);
 				var subCell = SubCell.Any;
 				foreach (var candidate in w.Map.FindTilesInCircle(cell, LetOutRadius))
 				{
+					if (deployCells != null && Array.IndexOf(deployCells, candidate) >= 0)
+						continue;
+
 					var free = positionable.GetAvailableSubCell(candidate);
 					if (free != SubCell.Invalid)
 					{

@@ -107,9 +107,11 @@ rest, stops or makes a slave rather than on every tick. The deployed form lets t
 whenever it stands idle. A slave comes out on the free cell nearest the miner and walks
 there from its centre, as a passenger leaves a transport: the spawner's own let-out, made
 for aircraft, moves a child only to where it is drawn, which would leave a soldier on the
-cell it last stood on. A slave that is out goes back in when the undeployed miner moves
-off, or before the deployed form undeploys to seek ore. This is the carrier's
-launch-and-recall applied to ore instead of targets.
+cell it last stood on. The undeployed miner puts none out on the cells its deployed form
+would stand on: the engine moves only idle units out of a deploying actor's way, and a
+slave is never idle, so slaves standing there would stop it deploying. A slave that is out
+goes back in when the undeployed miner moves off, or before the deployed form undeploys to
+seek ore. This is the carrier's launch-and-recall applied to ore instead of targets.
 
 ### Following a moving miner
 
@@ -203,6 +205,8 @@ Each of these is a test-map case below, checked against a break of what it tests
 - A transform with slaves out, in, or on their way back: each state must survive it.
 - Miners side by side: each slave delivers only to its own, never to the other's dock.
 - The miner moving away while a slave walks back: the entry must not fail and strand it.
+- Slaves that found no ore standing by the undeployed miner when it is ordered to deploy:
+  they don't stop it.
 - The miner taken over and released: its slaves follow it and return with it.
 - The deployed form taken over: its slaves change hands with it.
 - A slave taken over alone: it leaves for good; the miner replaces it after the delay.
