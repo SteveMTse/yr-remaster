@@ -96,7 +96,12 @@ namespace OpenRA.Mods.YR.Traits
 					throw new YamlException($"{ai.Name}: the slave {name} needs the SlaveChild, Harvester and Mobile traits.");
 			}
 
-			// Every place holds the same kind of slave, so the first one's harvester and locomotor speak for all of them.
+			// The searches and the let-out read one slave's harvester and locomotor for every place, so every place holds
+			// the same kind of slave, as the original's one slave type per miner gives.
+			for (var i = 1; i < Actors.Length; i++)
+				if (!string.Equals(Actors[i], Actors[0], StringComparison.OrdinalIgnoreCase))
+					throw new YamlException($"{ai.Name}: every place must hold the same kind of slave, {Actors[0]}.");
+
 			var slaveInfo = rules.Actors[Actors[0].ToLowerInvariant()];
 			var harvester = slaveInfo.TraitInfo<HarvesterInfo>();
 			SlaveResources = harvester.Resources;

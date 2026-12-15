@@ -110,14 +110,16 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
-		public void TheFirstSlaveHarvesterSpeaksForAll()
+		public void PlacesOfOneKindOfSlaveAreAccepted()
 		{
-			var miner = Check(new[] { ("Actors", "slave, other") }, Slave("slave"), Slave("other", "Gems", "3"));
-			Assert.Multiple(() =>
-			{
-				Assert.That(miner.SlaveResources, Is.EqualTo(new[] { "Ore", "Gems" }));
-				Assert.That(miner.SlaveScan, Is.EqualTo(9));
-			});
+			Assert.DoesNotThrow(() => Check(new[] { ("Actors", "slave, Slave, slave") }));
+		}
+
+		[Test]
+		public void PlacesOfTwoKindsOfSlaveAreRefused()
+		{
+			AssertRefused(() => Check(new[] { ("Actors", "slave, other") }, Slave("slave"), Slave("other", "Gems", "3")),
+				"same kind of slave");
 		}
 
 		[Test]
