@@ -61,6 +61,26 @@ WhenDeployedIn = function(case, from, to, where, onDeployed)
 	end)
 end
 
+-- Fails the case if the miner drops the deploy it has just been ordered: the engine ends a deploy whose cells
+-- something stands on and leaves the miner idle where it stood, whereas one that goes ahead leaves it idle only
+-- for the rest of the tick in which its deployed form replaces it.
+FailIfDeployDropped = function(case, miner)
+	local wasIdle = false
+	TestMap.Poll(1, WorkTimeout, function()
+		if miner.IsDead then
+			return true
+		end
+
+		local dropped = wasIdle and miner.IsIdle
+		wasIdle = miner.IsIdle
+		return dropped
+	end, function()
+		if not miner.IsDead then
+			TestMap.Report(case, false, "the " .. miner.Type .. " dropped the deploy it was ordered")
+		end
+	end, function() end)
+end
+
 RunSeekOre = function(onDone)
 	TestMap.Look(SeekOreLane)
 
@@ -112,13 +132,22 @@ end
 RunDeployLacking = function(onDone)
 	TestMap.Look(DeployLackingLane)
 
-	local smin = CreateMiner("smin", DeployLackingLane)
+	-- It faces the way it deploys, so a deploy it is ordered goes ahead, or is dropped, on the next tick.
+	local smin = CreateMiner("smin", DeployLackingLane, Angle.SouthWest)
 
-	-- The lane's one cell of ore holds the least a cell can, so while one slave carries it the others have already
-	-- found none and stand by the smin. Ordered to deploy then, it must not be stopped by them, and the yarefn must
-	-- learn at once that they found none: the next ore lies beyond their reach, so it moves on to it.
-	WhenCarrying("deploy-lacking", smin, function()
+	-- The lane's one cell of ore lies four cells off and holds the least a cell can: one slave sets off for it, and
+	-- the others, finding it taken, stand by the smin. The deploy is ordered as that slave nears the ore, since once
+	-- it has taken it the cell is empty and the smin takes the others in. The smin must not be stopped by those
+	-- standing by, and the yarefn must learn at once that they found none: the next ore lies beyond their reach, so
+	-- it moves on to it.
+	WhenSetOff("deploy-lacking", smin, 3, function(standingBy)
+		if standingBy == 0 then
+			TestMap.Report("deploy-lacking", false, "no slave stood by the smin when it was ordered to deploy")
+			return
+		end
+
 		smin.Deploy()
+		FailIfDeployDropped("deploy-lacking", smin)
 		WhenTransformed("deploy-lacking", smin, DeployLackingLane, function()
 			WhenDeployedIn("deploy-lacking", DeployLackingFrom, DeployLackingTo, "the next ore", function(yarefn)
 				TestMap.Report("deploy-lacking", true, "deployed with slaves that had found no ore standing by, it"

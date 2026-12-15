@@ -28,8 +28,9 @@ RespawnTimeout = DateTime.Seconds(30)
 -- and taken up again between two looks would pass unseen.
 PollInterval = 5
 
-CreateMiner = function(type, cell)
-	return Actor.Create(type, true, { Owner = Tester, Location = cell })
+-- Makes a miner of Tester's on cell, turned to facing when one is given.
+CreateMiner = function(type, cell, facing)
+	return Actor.Create(type, true, { Owner = Tester, Location = cell, Facing = facing })
 end
 
 -- A slave inside its miner, riding in it or waiting to go out again, is neither dead nor in the world.
@@ -65,6 +66,36 @@ SameActors = function(a, b)
 	end
 
 	return true
+end
+
+-- How many cells apart two cells are, counted along the longer of the two axes.
+CellsApart = function(a, b)
+	return math.max(math.abs(a.X - b.X), math.abs(a.Y - b.Y))
+end
+
+-- Calls onSetOff on the first tick that a slave of the miner stands `far` or more cells from it, with the number of
+-- its slaves then standing by: out, empty-handed and still within two cells of it.
+WhenSetOff = function(case, miner, far, onSetOff)
+	TestMap.Poll(1, WorkTimeout, function()
+		for _, slave in ipairs(miner.Slaves) do
+			if IsOut(slave) and CellsApart(slave.Location, miner.Location) >= far then
+				return true
+			end
+		end
+
+		return false
+	end, function()
+		local standingBy = 0
+		for _, slave in ipairs(miner.Slaves) do
+			if IsOut(slave) and slave.Fullness == 0 and CellsApart(slave.Location, miner.Location) <= 2 then
+				standingBy = standingBy + 1
+			end
+		end
+
+		onSetOff(standingBy)
+	end, function()
+		TestMap.Report(case, false, "no slave of the " .. miner.Type .. " set off for its ore")
+	end)
 end
 
 -- Calls onFound with the first of the miner's slaves that is out and for which test holds; a case whose slave
