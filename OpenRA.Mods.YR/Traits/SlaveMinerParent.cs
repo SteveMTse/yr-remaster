@@ -21,7 +21,7 @@ namespace OpenRA.Mods.YR.Traits
 	[Desc("Makes the slaves that gather ore for this actor, lets them out and takes them back in, seeks ore for them and",
 		"hands them over when the actor deploys or undeploys, as docs/design/slave-miner.md describes. Its slaves need the",
 		"SlaveChild and Harvester traits; the actor needs a SlaveDock, a Refinery and, to seek ore, Transforms.")]
-	public class SlaveMinerParentInfo : BaseSpawnerParentInfo, Requires<SlaveDockInfo>
+	public class SlaveMinerParentInfo : BaseSpawnerParentInfo
 	{
 		[Desc("How long a slave waits after it unloads before it goes out again, in ticks.")]
 		public readonly int ReloadDelay = 0;
@@ -73,6 +73,11 @@ namespace OpenRA.Mods.YR.Traits
 
 			if (DockRange < WDist.Zero)
 				throw new YamlException($"{ai.Name}: {nameof(DockRange)} must not be negative.");
+
+			// The dock requires this trait, so this one can't require the dock back: the engine would find no order to make
+			// them in.
+			if (!ai.HasTraitInfo<SlaveDockInfo>())
+				throw new YamlException($"{ai.Name}: a slave miner needs a SlaveDock for its slaves to unload at.");
 
 			if (Actors.Length == 0)
 				throw new YamlException($"{ai.Name}: {nameof(Actors)} must name at least one slave.");

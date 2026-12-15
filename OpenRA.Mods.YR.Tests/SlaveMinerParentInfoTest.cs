@@ -10,6 +10,7 @@
 #endregion
 
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using OpenRA.GameRules;
 using OpenRA.Mods.Common.Traits;
@@ -41,9 +42,13 @@ namespace OpenRA.Mods.YR.Tests
 			return TraitYaml.Load<StoresResourcesInfo>(("Capacity", "20"), ("Resources", resources));
 		}
 
-		// Puts the given slaves in the rules, or one slave named "slave" when none are given, runs the check and returns
-		// the miner's info.
-		static SlaveMinerParentInfo Check((string Key, string Value)[] minerFields, params ActorInfo[] slaves)
+		static SlaveDockInfo Dock()
+		{
+			return TraitYaml.Load<SlaveDockInfo>(("Type", "SlaveUnload"));
+		}
+
+		// Rules that hold the given slaves, or one slave named "slave" when none are given.
+		static Ruleset Rules(params ActorInfo[] slaves)
 		{
 			if (slaves.Length == 0)
 				slaves = new[] { Slave("slave") };
@@ -52,9 +57,14 @@ namespace OpenRA.Mods.YR.Tests
 			foreach (var slave in slaves)
 				actors[slave.Name] = slave;
 
-			var rules = new Ruleset(actors, new Dictionary<string, WeaponInfo>(), null, null, null, null, null);
+			return new Ruleset(actors, new Dictionary<string, WeaponInfo>(), null, null, null, null, null);
+		}
+
+		// Runs the check on a miner with a dock and the given slaves, and returns the miner's info.
+		static SlaveMinerParentInfo Check((string Key, string Value)[] minerFields, params ActorInfo[] slaves)
+		{
 			var miner = TraitYaml.Load<SlaveMinerParentInfo>(minerFields);
-			miner.RulesetLoaded(rules, new ActorInfo("miner", miner));
+			miner.RulesetLoaded(Rules(slaves), new ActorInfo("miner", miner, Dock()));
 			return miner;
 		}
 
@@ -96,6 +106,20 @@ namespace OpenRA.Mods.YR.Tests
 				Assert.That(miner.SlaveResources, Is.EqualTo(new[] { "Ore", "Gems" }));
 				Assert.That(miner.SlaveScan, Is.EqualTo(9));
 			});
+		}
+
+		[Test]
+		public void AMinerAndItsDockCanBeBuiltTogether()
+		{
+			var miner = new ActorInfo("miner", TraitYaml.Load<SlaveMinerParentInfo>(("Actors", "slave")), Dock());
+			Assert.DoesNotThrow(() => miner.TraitsInConstructOrder().ToList());
+		}
+
+		[Test]
+		public void AMinerWithoutADockIsRefused()
+		{
+			var miner = TraitYaml.Load<SlaveMinerParentInfo>(("Actors", "slave"));
+			AssertRefused(() => miner.RulesetLoaded(Rules(), new ActorInfo("miner", miner)), "SlaveDock");
 		}
 
 		[Test]
