@@ -1110,3 +1110,30 @@ shows only at the frame's end. The engine's own choice of targets still goes by 
 owner until the frame's end, so a tower can pick as an enemy a unit freed earlier in the
 tick and keep it as its target while it stays in reach, though the check for allies keeps
 it from taking the unit; that was so before this change.
+
+## D-064 — A delegation runs to a validated answer, resuming its reply from the exact token (2026-12-13, tools)
+Context: about 50 of the 57 local-model tasks rejected so far had run out of tokens: on
+the 8K slots a third to a half of all runs stopped at the length limit, nearly all of
+them still reasoning. `delegate.py` sent one request and took whatever came back, so a
+cut reply was a lost task, and the MLX engine overran the window without an error.
+Decision: `tools/llm/continuation.py` runs a task as a sequence of streamed requests
+until its answer validates (it ended with an end-of-sequence, isn't empty, closes its
+fences, doesn't loop, and passes the task's own checks) or a limit is reached, which ends
+in a diagnostic and no answer file. A reply cut at its budget is continued from the exact
+token through a raw `/v1/completions` prompt that renders the model's chat template
+ourselves (Qwen4, Gemma 4), trusted only once the server counts the same prompt tokens
+for it as for its own rendering. Before the reasoning outgrows the window, the same
+model condenses it into notes it continues from. Every request is sized from the exact
+prompt count and the loaded window; failures are recovered by kind (the server or the
+model gone, a stall, a compute error, an overflow), with progress checkpointed to disk.
+On llama.cpp, which hides the markers in raw output, a raw reasoning segment cut at its
+limit is compacted before the reply goes on. Details: `docs/design/llm-continuation.md`.
+Rejected: one larger request (an 8K window can't hold it; MLX overruns silently); a
+trailing assistant message (each engine continues it differently); `/api/v1/chat`'s
+`previous_response_id` (a new turn, not a resumed one); LM Studio's overflow policies
+(they drop context without telling the client); reloading the other Macs' models with
+larger windows (not ours to change).
+Consequences: the 8K slots finish tasks that need several times their window; a task
+takes as many requests as it needs, up to `--max-rounds`; a model is never loaded by a
+request, and only this Mac's own model is ever reloaded, with `--allow-reload`; task
+specs must describe a model's control tokens rather than quote them.
