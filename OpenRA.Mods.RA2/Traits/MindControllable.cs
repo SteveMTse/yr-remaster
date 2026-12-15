@@ -68,7 +68,6 @@ namespace OpenRA.Mods.RA2.Traits
 
 			controlChanges++;
 
-			var oldOwner = self.Owner;
 			PendingOwner = master.Owner;
 			self.ChangeOwner(master.Owner);
 
