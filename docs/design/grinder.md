@@ -1,0 +1,158 @@
+# M4b — the grinder
+
+M4b gives the Yuri side its grinder (`YAGRND`), a building that its owner's infantry and
+vehicles can be ordered into, each one turned into money for that owner. The unit is
+removed, not killed: no death animation, no kill credited to anyone, no wreck left behind.
+This note fixes the approach, the interfaces and the tests before any code is written.
+
+Sources: the engine's `Sellable` and its cash delivery (`DeliversCash`,
+`AcceptsDeliveredCash`, `DonateCash`), read in its source; ModEnc's pages on `Grinding`,
+`Soylent` and `RefundPercent`, each fact taken from them marked as ModEnc's. Every number
+reaches the mod through the importer: `Grinding` marks a grinder, `Soylent` sits on a unit
+whose rules give it one, [General] `RefundPercent` is the share, and `EnterGrinderSound` is
+the sound. The industrial plant's discount is already a `ProductionCostMultiplier` (M3), so
+no number from Wenbo's files is typed here or in a rule of ours.
+
+## What upstream does
+
+The engine knows two ways a unit becomes money, and the grinder is neither.
+
+Selling pays a share of what an actor is worth. Its worth is `GetSellValue()`: a custom
+sell value when its rules set one, else its `Valued` cost, else nothing. The `Sell`
+activity pays that times the trait's own refund percentage, scaled by the actor's health,
+with `ChangeCash`, shows a cash tick, and disposes the actor.
+
+Cash delivery is an `Enter`. A unit with `DeliversCash` carries a fixed payload for its
+kind and may deliver it to an actor with `AcceptsDeliveredCash` whose relationships and
+types allow it. `DonateCash`, an `Enter` activity, pays the target's owner with
+`ChangeCash` on completion, gives the donor's owner experience when the owners differ,
+shows a cash tick, notifies `INotifyCashTransfer` on both actors for their sounds, and
+disposes the unit.
+
+Neither fits as it stands. A fixed payload can't say what a unit is worth, and selling
+scales by health, which nothing in the grinder's rules asks for. So the grinder gets an
+`Enter` activity of ours, shaped like `DonateCash`, that pays what the grinder's rules say.
+
+## Behaviour
+
+### What a unit is worth
+
+ModEnc: a unit whose rules give it a `Soylent` is worth exactly that, whatever its cost,
+its country's cost multiplier or an industrial plant's discount. A unit with none is worth
+its cost under the multipliers in force when it is ground, the plant's discount among them,
+and a human player is then paid `RefundPercent` of that; ModEnc names no such share for a
+computer player, which is paid the whole amount. We copy both (a DECISIONS entry). ModEnc's
+`RefundPercent` page says the share applies to grinding in general, its `Soylent` page only
+to a unit without one; we follow the `Soylent` page, the more specific of the two (the same
+entry).
+
+Damage doesn't lower the money: ModEnc says nothing of health, and the original doesn't
+scale it.
+
+Two consequences come with the copy. A unit whose `Soylent` is above what it cost its owner
+under a discount returns more than it cost. And since the multipliers are read when a unit
+is ground, not when it was built, losing the plant in between raises what a unit without
+`Soylent` is worth. Both are the original's, and ModEnc records them as known.
+
+The grinder's owner is paid with `ChangeCash`, with a cash tick at the grinder, as cash
+delivery pays.
+
+### Who may go in
+
+ModEnc: the grinder takes its owner's units. We take its owner's infantry and vehicles, not
+aircraft. Infantry whose weapon heals never go in (ModEnc), and an engineer ordered to a
+damaged grinder repairs it first, as at any building of its owner (ModEnc). ModEnc says
+units that may attack friendly units attack the grinder instead of entering it: a quirk of
+the original's orders that we don't copy, since nothing in our orders makes it happen.
+
+A unit under mind control belongs to its controller (M4a), so the controller may grind it,
+and the controller is paid.
+
+### Passengers
+
+A transport's passengers are put out at the grinder, unharmed, before it goes in: grinding
+a transport never takes units the player didn't send. ModEnc is silent on this, so it is
+our call (a DECISIONS entry).
+
+### Sound and look
+
+`EnterGrinderSound` plays at the grinder as each unit goes in. The grinder grants a
+condition for a while after each, so that its YAML can run the animation its art gives for
+grinding.
+
+### Holds, changes of hands, and the grinder lost
+
+A chrono beam's hold on a unit walking to the grinder (`chronodisable`, D-052) stops it
+where it stands, and it goes on when the hold ends. A held grinder takes no one in: units
+wait at its door until the hold ends.
+
+The walk ends, and the unit stays where it is, unharmed, when the grinder changes hands by
+whatever means the rules allow, when the unit itself changes hands on its way, or when the
+grinder is sold or destroyed. The activity waits at a held grinder in `TryStartEnter`, and
+gives up when either owner has changed.
+
+### Determinism and cost
+
+All of it is integers: the multipliers go through `Util.ApplyPercentageModifiers`, as
+production applies them, and nothing iterates in hash order. Nothing runs per tick but the
+countdown of the grinder's condition.
+
+## Edge cases
+
+Each is a case of the grinder's test map, checked against a break of what it tests.
+
+- A unit with `Soylent`: it pays exactly that, under a powered plant too.
+- A unit without: it pays its cost under the multipliers in force, times `RefundPercent`
+  for a human player.
+- A computer player's unit without `Soylent`: it pays the whole cost.
+- A damaged unit and an undamaged one of the same kind: both pay the same.
+- A loaded transport: its passengers come out at the grinder, and only the transport is
+  ground.
+- A unit under mind control, ground by its controller: the controller is paid.
+- The grinder changing hands while a unit walks to it: the unit stops, unharmed.
+- The unit changing hands on its way: it stops.
+- The grinder sold or destroyed while a unit walks to it: the walk ends.
+- A unit held on its way: it goes in once the hold ends.
+- A held grinder: units wait at its door until the hold ends.
+- An aircraft, and infantry whose weapon heals: neither can be ordered in.
+
+## Alternatives
+
+- `DeliversCash` and `DonateCash`, reused: they pay a fixed payload for each kind of unit,
+  and the grinder pays what each unit is worth.
+- Killing the unit instead of removing it: a kill would credit a killer, play death effects
+  and leave a wreck. `Sell` disposes after paying, and so does `Grind`.
+- Scaling the money by health, as `Sell` does: the original doesn't, and nothing in the
+  rules asks for it.
+- The arithmetic inside the activity: it is one pure static method instead, so that unit
+  tests check the money with made-up numbers, without a map.
+
+## Interfaces
+
+- `Grindable`, on units: issues and resolves the order to go into a grinder (`IIssueOrder`,
+  `IResolveOrder`), as `DeliversCash` does, with the engine's enter cursor. Its `Soylent`
+  field holds the unit's value when its rules give one.
+- `Grinder`, on the building: says which units it takes, and holds `RefundPercent`,
+  `EnterGrinderSound`, the condition it grants after each unit and that condition's length.
+  It names the frozen condition, `chronodisable`.
+- `Grind`, an `Enter` activity: puts a transport's passengers out, waits at a held grinder,
+  gives up when either owner changes, and on completion pays the grinder's owner, plays the
+  sound, grants the condition and disposes the unit.
+- The money: one pure static method beside `Grind`, taking the `Soylent`, the cost, the
+  cost multipliers, `RefundPercent` and whether the owner is a bot.
+
+The importer fills in `Soylent`, `RefundPercent` and `EnterGrinderSound`, and puts
+`Grinder` on the buildings whose rules set `Grinding`.
+
+## Test maps
+
+The grinder's test map has a case for each edge case above, each checked against a break of
+what it tests: the `Soylent` paid as it stands, the share for a human player, the whole
+cost for a bot, the plant's discount, damage, passengers, mind control, either side
+changing hands, the grinder sold or destroyed, both holds, and the two kinds of unit that
+can't go in.
+
+## Open questions
+
+- Whether the AI grinds: M4b leaves it out, and nothing describes what the original's AI
+  does.
