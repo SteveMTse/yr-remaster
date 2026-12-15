@@ -74,6 +74,9 @@ class RunState:
     compaction_base_tokens: int | None = None
     raw_verified: bool | None = None
     effort: str | None = None
+    # The model's control token that the prompt quotes, if any: found with the model, and kept so that a
+    # rerun that needs no model still warns of it.
+    quoted_token: str | None = None
     # The model's load config when the run started, to reload it as it was.
     model_key: str | None = None
     model_window: int | None = None

@@ -1160,6 +1160,29 @@ def test_a_prompt_quoting_control_tokens_is_flagged(fake: FakeLMStudio, tmp_path
     assert all(r.path == "/v1/chat/completions" for r in fake.streamed())
 
 
+def test_a_kept_answer_checked_again_keeps_the_prompts_warning(
+    fake: FakeLMStudio, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A rerun that checks a kept answer again doesn't ask the server for the model, whose control tokens the
+    prompt was checked against: what the first run found is kept with the answer."""
+    monkeypatch.setattr(answers, "PATTERN_SECONDS", 0.5)
+    close = formats.QWEN4.reasoning_close
+    user = USER + f"Stop at {close}.\n"
+    answer = "".join(f"\n## Heading {n}\n" + "word " * 20 for n in range(7))
+    fake.answers = [answer]
+    stuck = re.compile(r"[\s\S]*(?:\n## [^\n]+[\s\S]*){8,}")
+    first = make_runner(fake, tmp_path, user=user, expect_regex=(stuck,)).run()
+    assert first.failure == "unchecked"
+
+    mended = re.compile(r"^## Heading 6$", re.MULTILINE)
+    gone = f"http://127.0.0.1:{free_port()}"
+    again = make_runner(fake, tmp_path, url=gone, user=user, expect_regex=(mended,)).run()
+
+    assert again.validated
+    assert len(again.warnings) == 1
+    assert again.warnings == first.warnings
+
+
 def test_a_prompt_quoting_a_turns_end_is_refused(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """The model would read the task only up to the token, and stop each time it wrote it: no run can pass."""
     end_of_turn = formats.QWEN4.end_of_turn

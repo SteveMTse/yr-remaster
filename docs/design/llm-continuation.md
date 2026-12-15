@@ -120,7 +120,9 @@ code builds them from the formats' constants. Text the model wrote that quotes o
 control tokens is sent back (in a raw prompt, a chat message or a compaction request) with a
 stand-in in its place, such as `<END-THINK>` for the reasoning's close marker or `<IM-END>` for
 the end of a Qwen turn: sent back as written, the server would read the token, and the model
-would find its reasoning or its turn ended where it had only quoted it.
+would find its reasoning or its turn ended where it had only quoted it. The checkpoint
+keeps the token the prompt quotes, so that a rerun that checks a kept answer without the
+model still warns of it.
 
 ### Budgets
 

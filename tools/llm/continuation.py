@@ -248,7 +248,6 @@ class Runner:
         self._send_effort: str | None = None
         self._prepared = False
         # One of the model's control tokens the prompt quotes, if it does.
-        self._control_token: str | None = None
         # The raw prompt's check met an engine error, and is retried once.
         self._raw_check_failed = False
         self._steps: dict[str, Callable[[], None]] = {
@@ -388,10 +387,10 @@ class Runner:
         fmt = format_for(model.architecture)
         prompt = self._task.system + self._task.user
         found = fmt.control_token.search(prompt) if fmt else None
-        self._control_token = found.group(0) if found else None
+        self.state.quoted_token = found.group(0) if found else None
         if fmt is None or found is None:
             return
-        self._log("control-tokens", token=self._control_token)
+        self._log("control-tokens", token=self.state.quoted_token)
         boundary = fmt.turn_token.search(prompt)
         if boundary is not None:
             raise RunFailed(
@@ -409,7 +408,7 @@ class Runner:
         if fmt is None or effort is None or not fmt.supports(effort):
             self._log("raw-unavailable", architecture=model.architecture, effort=effort)
             return None
-        if self._control_token is not None:
+        if self.state.quoted_token is not None:
             self._log("raw-unavailable", reason="the prompt holds the template's control tokens")
             return None
         return fmt
@@ -1481,10 +1480,11 @@ class Runner:
         )
 
     def _result_warnings(self) -> tuple[str, ...]:
-        if self._control_token is None:
+        token = self.state.quoted_token
+        if token is None:
             return ()
         return (
-            f"The prompt quotes {self._control_token!r}, one of the model's own control tokens: the model "
+            f"The prompt quotes {token!r}, one of the model's own control tokens: the model "
             "reads it as a marker, not as text, and may misread the task. Describe such tokens instead of "
             "quoting them.",
         )
