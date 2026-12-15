@@ -1073,23 +1073,27 @@ enemy's for good, an enemy's unit that the owner's controller freed went back to
 enemy, and an ally's unit that an enemy controller freed was taken for good. And
 `LinkMaster`, which records the owner of a unit with no master as its creator, made a
 unit freed and taken by another side's controller on one tick record the side that freed
-it, and go back there when its new controller freed it. The case that checks it,
-`freed-retaken`, found upstream's own slip there: `OnOwnerChanged` kept the link only
-while a flag was set, which each change of control set and a frame-end task cleared, so
-of two changes of control in one tick, the first one's task cleared the flag before the
-second change of owner, which ended the link and left the unit its new controller's
-side's for good, with no master. The reviews of M4a found the dominator's cases.
+it, and go back there when its new controller freed it. A controller's check for allies
+read the owner too, so on the tick a unit was freed, a controller allied with the side it
+went back to could take it, and one allied with its last holder could not. The case that
+checks it, `freed-retaken`, found upstream's own slip there: `OnOwnerChanged` kept the
+link only while a flag was set, which each change of control set and a frame-end task
+cleared, so of two changes of control in one tick, the first one's task cleared the flag
+before the second change of owner, which ended the link and left the unit its new
+controller's side's for good, with no master. The reviews of M4a found the dominator's
+cases and the controller's check.
 Decision: upstream's `MindControllable` gains `PendingOwner`, the owner that a change of
 control under way gives the unit at the frame's end. `LinkMaster` and `RevokeMindControl`
 set it as they queue the change, and it clears when the last change under way ends, so a
 unit whose control changes twice in a tick holds the second owner until then. The
-dominator judges a unit by it, or else by the unit's owner, and `LinkMaster` records it
-as the creator of a unit freed earlier in the tick. A count of the changes of control
-under way, each ended by the task that cleared the flag, replaces the flag, so a change
-of owner keeps the link while any is under way and ends it after the last. The cases
-`dominator-takes-newly-held`, `dominator-takes-newly-freed` and `freed-retaken` order a
-take or a release before the reading on one tick, `held-given-away` changes a held unit's
-owner after its take, and each fails when the change is broken.
+dominator and a controller's check for allies judge a unit by it, or else by the unit's
+owner, and `LinkMaster` records it as the creator of a unit freed earlier in the tick. A
+count of the changes of control under way, each ended by the task that cleared the flag,
+replaces the flag, so a change of owner keeps the link while any is under way and ends it
+after the last. The cases `dominator-takes-newly-held`, `dominator-takes-newly-freed`,
+`freed-retaken` and `freed-spared-by-ally` order a take or a release before the reading
+on one tick, `held-given-away` changes a held unit's owner after its take, and each fails
+when the change is broken.
 Rejected: taking at the frame's end, by a task the effect queues, which would miss the
 changes queued after it, by effects that tick after the dominator's, such as a projectile
 that kills a controller, or by frame-end tasks, such as the disposal of a sold
@@ -1099,6 +1103,7 @@ outside, which would copy its rule for a creator that has lost the game; telling
 control's change of owner by the owner it gives, which a change to that owner queued
 earlier in the tick by other means would match first, so that control's own change then
 ended the link.
-Consequences: this is our fifth change to upstream's mind control, after D-062's, and an
-upstream candidate. A change of owner that isn't control's, such as another dominator's
-take on the same tick, still shows only at the frame's end.
+Consequences: the coming owner and the count are our fifth and sixth changes to
+upstream's mind control, after D-062's, and both are upstream candidates. A change of
+owner that isn't control's, such as another dominator's take on the same tick, still
+shows only at the frame's end.

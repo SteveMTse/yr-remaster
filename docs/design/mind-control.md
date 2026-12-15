@@ -152,13 +152,15 @@ matches M3c's rule that a unit that changes hands goes free of the beams that he
 A controller's take of a unit, and its release of one, change the unit's master at once but
 its owner only at the frame's end, as the engine queues every change of owner; until then
 the unit has the owner it had. The dominator, which takes later in the tick than any
-controller, judges a unit's side by its owner, and `LinkMaster` records the owner of a unit
-with no master as its creator, so a unit freed and taken by another side's controller on
-one tick would record as its creator the side that freed it, and go back there when its new
-controller freed it. Upstream's `MindControllable` gains `PendingOwner`, the owner that a
-change of control under way gives the unit at the frame's end, which a take or a release
-sets and which clears when the last change under way ends. `LinkMaster` records it as the
-creator of a unit freed earlier in the tick, and the dominator judges a unit by it.
+controller, and a controller's check for allies judge a unit's side by its owner, so a
+controller allied with the side a unit goes back to could take it on the tick it is freed.
+`LinkMaster` records the owner of a unit with no master as its creator, so a unit freed and
+taken by another side's controller on one tick would record as its creator the side that
+freed it, and go back there when its new controller freed it. Upstream's `MindControllable`
+gains `PendingOwner`, the owner that a change of control under way gives the unit at the
+frame's end, which a take or a release sets and which clears when the last change under way
+ends. `LinkMaster` records it as the creator of a unit freed earlier in the tick, and the
+dominator and the check for allies judge a unit by it.
 
 The case of a unit freed and taken on one tick, `freed-retaken`, also found a slip of
 upstream's. `OnOwnerChanged` keeps the unit's link through a change of owner that control
@@ -269,6 +271,7 @@ rectangle of cells and it acts at once (task 0740).
 | A held unit is targeted by another enemy controller | It can't be: no control weapon may aim at it | upstream's target type needs `!controlled` | `held-not-retaken` |
 | A held unit changes hands by other means than control | It goes free, and stays with its new side when its controller dies | a change of owner once the take has ended ends the link (`MindControllable`'s `OnOwnerChanged`; D-063) | `held-given-away` |
 | A controller frees a unit, and another side's controller takes it, on one tick | The second controller holds it, and its creator is still its own side, so it goes back there when the second controller frees it | `LinkMaster` records the side a freed unit goes back to, and the second change of owner keeps the link (D-063) | `freed-retaken` |
+| A controller frees a unit on the tick that a controller allied with the unit's side fires at it | The ally takes nothing, and the unit goes back to its side | a controller's check for allies judges a unit by the side it goes back to (`MindController`; D-063) | `freed-spared-by-ally` |
 | A held unit's creator has lost | Freed, it goes to the fallback player | `MindControllable`'s `RevokeMindControl` | `creator-lost` |
 | An immune unit | No controller may aim at it, and the dominator doesn't take it | it has no `MindControllable` | `immune-untouched` |
 | Yuri aims at an open building | He can't; Yuri Prime can, and takes it | `MindControlBuilding` is only Yuri Prime's | `prime-takes-building` |
@@ -320,8 +323,9 @@ rectangle of cells and it acts at once (task 0740).
 
 - **`MindController`** (upstream's, changed): implements `INotifyOwnerChanged`, freeing
   every unit it holds when its own owner changes, and frees only units whose master it
-  still is (D-058); its `ControllingCondition` is optional, as its code already allows
-  (D-060).
+  still is (D-058); its check for allies judges a unit by the owner that a change of
+  control under way gives it (D-063); its `ControllingCondition` is optional, as its code
+  already allows (D-060).
 - **`MindControllable`** (upstream's, changed): `PendingOwner`, the owner that a change of
   control under way gives the unit at the frame's end, set by `LinkMaster` and
   `RevokeMindControl` and cleared when the last change under way ends; `LinkMaster` records
@@ -372,9 +376,10 @@ is checked by screenshot.
 
 Each case was shown to fail when what it checks is broken, by a break of the rules, of our
 C# or upstream's, or of the engine, made for one run and undone after it; M4a's report
-lists them. Two checks have no break: that a yard deployed from a taken MCV, and a GI that
-a held transport unloaded, stay with the controller's side. Nothing links either to the
-controller for a break to undo.
+lists them. The cases that need a controller to fire on the tick a unit is freed check that
+it did, and fail when a break of their own script makes it fire later. Two checks have no
+break: that a yard deployed from a taken MCV, and a GI that a held transport unloaded, stay
+with the controller's side. Nothing links either to the controller for a break to undo.
 
 M4c's Yuri side makes the Mastermind, the tower and the dominator buildable and names them
 in the AI's lists.

@@ -37,11 +37,12 @@ Players:
 		Color: 4A7DFF
 		LockSpawn: True
 		LockTeam: True
-		Enemies: Enemy, Rival, Doomed
+		Enemies: Enemy, Rival, Doomed, Friend
 	PlayerReference@Enemy:
 		Name: Enemy
 		Faction: russia
 		Color: FE1100
+		Allies: Friend
 		Enemies: Tester, Rival
 	PlayerReference@Rival:
 		Name: Rival
@@ -52,6 +53,12 @@ Players:
 		Name: Doomed
 		Faction: russia
 		Color: 9A9A9A
+		Enemies: Tester
+	PlayerReference@Friend:
+		Name: Friend
+		Faction: russia
+		Color: E0C030
+		Allies: Enemy
 		Enemies: Tester
 
 Actors:
@@ -76,6 +83,12 @@ Actors:
 	RetakeTower: yapsyt
 		Owner: Rival
 		Location: 120,-40
+	FriendPlant: gapowr
+		Owner: Friend
+		Location: 120,-66
+	FriendTower: yapsyt
+		Owner: Friend
+		Location: 120,-60
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 

@@ -87,10 +87,12 @@ namespace OpenRA.Mods.RA2.Traits
 			if (target.Actor == null || !target.IsValidFor(self))
 				return;
 
-			if (self.Owner.RelationshipWith(target.Actor.Owner) == PlayerRelationship.Ally)
-				return;
-
+			// A unit freed or taken earlier in the tick keeps its owner until the frame's end, but is already on the side
+			// that change gives it (D-063).
 			var mindControllable = target.Actor.TraitOrDefault<MindControllable>();
+			var side = mindControllable?.PendingOwner ?? target.Actor.Owner;
+			if (self.Owner.RelationshipWith(side) == PlayerRelationship.Ally)
+				return;
 
 			if (mindControllable == null)
 			{

@@ -49,6 +49,8 @@
                             dies;
      freed-retaken          a GI freed, and taken by another side's controller, on one tick goes back to its own side,
                             not the one that freed it, when that controller dies;
+     freed-spared-by-ally   a GI freed on the tick that a tower allied with its side fires at it goes back to that
+                            side, untaken;
      creator-lost           a held unit whose side has lost goes to Creeps when its controller dies.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
@@ -56,6 +58,7 @@
 
 -- The towers and power plants the map places: see above.
 -- luacheck: read globals TesterPlant TowerSold TowerUnpowered PrimePlant FreedPlant RivalPlant RetakeTower
+-- luacheck: read globals FriendPlant FriendTower
 
 Rival = Player.GetPlayer("Rival")
 Doomed = Player.GetPlayer("Doomed")
@@ -94,9 +97,10 @@ DroneHostThirdSideLane = CPos.New(68, 54)
 CreatorLostLane = CPos.New(72, 62)
 
 -- The rows fill the map's west half, and the later cases have their lanes in the east half, where y runs below zero.
--- freed-retaken's tower, which the map places, stands on its lane's cell.
+-- The towers of freed-retaken and freed-spared-by-ally, which the map places, stand on their lanes' cells.
 HeldGivenAwayLane = CPos.New(120, -20)
 FreedRetakenLane = CPos.New(120, -40)
+FreedSparedByAllyLane = CPos.New(120, -60)
 SecondOffset = CVec.New(4, 2)
 
 -- A transport unloads a passenger, or takes one in, within a few seconds of its order.
@@ -967,6 +971,56 @@ RunFreedRetaken = function(onDone)
 	end)
 end
 
+-- Tester's controller frees a GI of Enemy's on the tick that a tower of Friend's, Enemy's ally, fires at it: as in
+-- freed-retaken, the controller dies in the idle tick of a power plant the map places before the tower. The GI is
+-- Tester's until that tick's end but already on Enemy's side, and a controller takes no unit of its ally's side
+-- (D-063), so the GI goes back to Enemy. A shot a tick later would meet a GI of Enemy's and test nothing, so the case
+-- fails unless the shot lands on the tick the GI is freed.
+RunFreedSparedByAlly = function(onDone)
+	local case = "freed-spared-by-ally"
+	TestMap.Look(FreedSparedByAllyLane)
+
+	local gi = CreateHoldingFire("e1", Enemy, FreedSparedByAllyLane + TargetOffset)
+	local controller = CreateHoldingFire("mind.swaps", Tester, FreedSparedByAllyLane + TargetOffset + TargetOffset)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		TakeThen(case, controller, gi, function()
+			local shotAt
+			Trigger.OnDamaged(gi, function()
+				shotAt = shotAt or DateTime.GameTime
+			end)
+
+			FriendTower.Attack(gi, false, true)
+			Trigger.OnIdle(FriendPlant, function()
+				if not controller.IsDead then
+					controller.Kill()
+				end
+			end)
+
+			TestMap.Poll(1, TakeTimeout, function() return gi.IsDead or gi.Owner ~= Tester end, function()
+				if gi.IsDead or gi.Owner ~= Enemy then
+					TestMap.Report(case, false, "the tower of Enemy's ally took the GI freed for Enemy: " .. Whereabouts(gi))
+					return
+				end
+
+				if shotAt ~= DateTime.GameTime then
+					TestMap.Report(case, false, "Friend's tower didn't fire on the tick Tester's controller freed the GI")
+					return
+				end
+
+				WhileOwnedBy(case, gi, Enemy, function()
+					FriendTower.Kill()
+					TestMap.Report(case, true, "freed on the tick a tower of its side's ally fired at it, the GI went "
+						.. "back to Enemy")
+					onDone()
+				end, "the GI left Enemy after it went back")
+			end, function()
+				TestMap.Report(case, false, "Tester's controller never freed the GI: " .. Whereabouts(gi))
+			end)
+		end)
+	end)
+end
+
 -- A held GI whose side has lost goes, once freed, to Creeps, the fallback player, rather than back to its side.
 RunCreatorLost = function(onDone)
 	local case = "creator-lost"
@@ -999,7 +1053,7 @@ WorldLoaded = function()
 		"tower-unpowered", "controller-carried-off", "held-erased", "held-frozen-freed", "held-not-retaken",
 		"immune-untouched", "prime-takes-building", "building-freed", "mcv-deploys", "transport-passengers",
 		"transport-unloaded", "freed-aboard", "drone-host-taken", "drone-host-third-side", "held-given-away",
-		"freed-retaken", "creator-lost"
+		"freed-retaken", "freed-spared-by-ally", "creator-lost"
 	})
 
 	TestMap.RunInTurn({
@@ -1007,6 +1061,7 @@ WorldLoaded = function()
 		RunOverloadDiesFrees, RunOverloadHeld, RunControllerFrozen, RunControllerKilled, RunControllerErased, RunTowerSold,
 		RunTowerUnpowered, RunControllerCarriedOff, RunHeldErased, RunHeldFrozenFreed, RunHeldNotRetaken, RunImmuneUntouched,
 		RunPrimeTakesBuilding, RunBuildingFreed, RunMcvDeploys, RunTransportPassengers, RunTransportUnloaded, RunFreedAboard,
-		RunDroneHostTaken, RunDroneHostThirdSide, RunHeldGivenAway, RunFreedRetaken, RunCreatorLost
+		RunDroneHostTaken, RunDroneHostThirdSide, RunHeldGivenAway, RunFreedRetaken, RunFreedSparedByAlly,
+		RunCreatorLost
 	})
 end
