@@ -1,0 +1,4 @@
+# The controller fires once a second and reaches past the four cells between it and its target.
+MultipleMindControlTank:
+	ReloadDelay: 25
+	Range: 6c0
