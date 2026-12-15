@@ -3,15 +3,16 @@
    slaves cannot reach and deploys over it, a yarefn whose ore runs out undeploys and moves on to the next ore,
    a yarefn whose ore lies more than a few cells off moves up to that ore, an smin ordered to deploy among
    slaves that found no ore deploys all the same and moves on, a yarefn whose only ore lies under it moves on
-   rather than deploying over that ore again, an smin goes only for ore it can reach, and an smin hemmed in by
-   water lets no slave out across it.
+   rather than deploying over that ore again, a yarefn stopped as it begins to undeploy to seek ore seeks only
+   after the idle wait once it is ordered to undeploy, an smin goes only for ore it can reach, and an smin hemmed
+   in by water lets no slave out across it.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py slave-miner-seek
    which starts the game on this map and prints the "TEST slave-miner-seek" lines of the lua log.
-   Only Tester plays, owning every miner; each case has a lane of its own, far enough from the others that no
-   miner seeks another's ore, with the ore it needs, and for unreachable and hemmed-in the water, laid in the map
-   beside it:
+   Only Tester plays, owning every miner; each case but stopped-undeploy has a lane of its own, far enough from
+   the others that no miner seeks another's ore, with the ore it needs, and for unreachable and hemmed-in the
+   water, laid in the map beside it:
      seek-ore        an smin whose ore lies beyond its slaves' reach drives to it and deploys over it;
      ore-gone        a yarefn whose one cell of ore runs out undeploys and moves on to the next ore;
      move-up         a yarefn whose ore its slaves reach, but more than 4 cells off, moves up to that ore;
@@ -19,6 +20,10 @@
                      and the yarefn it becomes moves on to the next ore once none finds any;
      moves-on        an smin that deployed over ore no slave could then reach undeploys and moves on to the
                      next ore, rather than deploying over the same ore again;
+     stopped-undeploy
+                     a yarefn stopped on the tick it begins to undeploy to seek ore and then ordered to undeploy
+                     turns into an smin that seeks only after the idle wait, as after any undeploy of a player's;
+                     it plays on moves-on's ore, once moves-on is done;
      unreachable     an smin whose nearest ore lies across water lets no slave out for it, and drives instead to
                      ore it can reach;
      hemmed-in       an smin alone on a cell of ore with water all around lets no slave out across the water,
@@ -189,6 +194,13 @@ FailIfLetOutBeforeSetOff = function(case, smin)
 	end, function() end)
 end
 
+-- The one cell of ore that moves-on's smin first deploys over, where stopped-undeploy's starts.
+MovesOnOre = CPos.New(93, 33)
+
+-- Shorter than the idle wait this map's rules give an smin before it seeks, and far longer than an smin that seeks at
+-- once takes to drive off its cell.
+StayTime = DateTime.Seconds(5)
+
 -- A miner lets its slaves out on its first ticks, so one that has let none out by then never will.
 HemmedInWait = DateTime.Seconds(5)
 
@@ -209,6 +221,52 @@ RunMovesOn = function(onDone)
 				Clear({ yarefn })
 				onDone()
 			end)
+		end)
+	end)
+end
+
+-- The yarefn's slaves find no ore, so it calls them in and, on the tick the last is inside, begins to undeploy to
+-- seek ore. A stop then, before the undeploy has begun to play, leaves it standing, and an undeploy ordered after is
+-- a player's: the smin must wait the idle time before it seeks, as it does after any.
+RunStoppedUndeploy = function(onDone)
+	local case = "stopped-undeploy"
+	TestMap.Look(MovesOnOre)
+
+	local smin = CreateMiner("smin", MovesOnOre)
+	Trigger.AfterDelay(SettleDelay, function() smin.Deploy() end)
+
+	WhenDeployedIn(case, MovesOnFirstFrom, MovesOnFirstTo, "the first ore", function(yarefn)
+		local wentOut = false
+		TestMap.Poll(1, WorkTimeout, function()
+			wentOut = wentOut or Utils.Any(yarefn.Slaves, IsOut)
+			return wentOut and Utils.All(yarefn.Slaves, IsInside) and not yarefn.IsIdle
+		end, function()
+			yarefn.Stop()
+
+			-- Two ticks on, the stop has taken effect, and the yarefn takes stock again only after its kick delay.
+			Trigger.AfterDelay(2, function()
+				if yarefn.IsDead then
+					TestMap.Report(case, false, "the yarefn undeployed though it was stopped")
+					return
+				end
+
+				yarefn.Deploy()
+				WhenTransformed(case, yarefn, MovesOnOre, function(undeployed)
+					TestMap.Poll(1, StayTime, function()
+						return undeployed.IsDead or undeployed.Location ~= MovesOnOre
+					end, function()
+						TestMap.Report(case, false, "the smin it was ordered to undeploy into sought ore at once")
+					end, function()
+						TestMap.Report(case, true, "stopped as it began to undeploy to seek ore and then ordered to"
+							.. " undeploy, it sought ore only after the idle wait")
+						Clear(undeployed.Slaves)
+						Clear({ undeployed })
+						onDone()
+					end)
+				end)
+			end)
+		end, function()
+			TestMap.Report(case, false, "the yarefn never began to undeploy to seek ore")
 		end)
 	end)
 end
@@ -259,8 +317,8 @@ end
 
 WorldLoaded = function()
 	TestMap.Start("slave-miner-seek", { "seek-ore", "ore-gone", "move-up", "deploy-lacking", "moves-on",
-		"unreachable", "hemmed-in" })
+		"stopped-undeploy", "unreachable", "hemmed-in" })
 
-	TestMap.RunInTurn({ RunSeekOre, RunOreGone, RunMoveUp, RunDeployLacking, RunMovesOn, RunUnreachable,
-		RunHemmedIn })
+	TestMap.RunInTurn({ RunSeekOre, RunOreGone, RunMoveUp, RunDeployLacking, RunMovesOn, RunStoppedUndeploy,
+		RunUnreachable, RunHemmedIn })
 end

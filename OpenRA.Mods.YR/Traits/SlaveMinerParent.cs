@@ -453,6 +453,17 @@ namespace OpenRA.Mods.YR.Traits
 			if (idle && !wasIdle)
 				launchPending = true;
 
+			// An actor still here and idle after it began to undeploy to seek ore didn't transform, as when a Stop order
+			// cancelled it, so a later undeploy is the player's and doesn't seek at once. The check waits for the tick's
+			// end, since a transform without a make animation ends its activity in the tick but makes the new actor only
+			// then.
+			if (idle && undeployingToSeek)
+				self.World.AddFrameEndTask(_ =>
+				{
+					if (!self.WillDispose && self.IsIdle)
+						undeployingToSeek = false;
+				});
+
 			wasIdle = idle;
 
 			TickRespawns(self);
