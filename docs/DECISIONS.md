@@ -1139,3 +1139,52 @@ request, and only this Mac's own model is ever reloaded, with `--allow-reload`; 
 specs and context files must describe a model's control tokens rather than quote them,
 and a prompt that quotes a turn's start or end is refused before its first request,
 since the server cuts the task at it and the model stops each time it writes it.
+
+## D-065 — A transport goes into the grinder without its passengers (2026-12-15, M4)
+Context: ModEnc says nothing of what becomes of a transport's passengers when it goes
+into a grinder. Grinding them with it would take units the player never sent.
+Decision: the `Grind` activity puts every passenger out beside the grinder, with the
+engine's unload activity, before the transport goes in; while any passenger is inside,
+the transport waits there.
+Rejected: grinding the passengers with it, paid for or not, which takes units the player
+didn't send; refusing the order to a loaded transport, which makes the player unload it
+by hand first.
+Consequences: a transport with no room to put its passengers out waits beside the grinder
+until it has.
+
+## D-066 — A unit's own grinding value is paid whole (2026-12-15, M4)
+Context: ModEnc's page on a unit's own grinding value (`Soylent`) says the grinder pays
+it as it stands, whatever multipliers change the unit's price, and pays a unit without
+one its cost under them; its page on `RefundPercent`, the share a human player is paid,
+can be read as applying to every payment.
+Decision: `GrinderPayment` pays a unit's own value whole, to every player, and
+`RefundPercent` applies only to the cost of a unit without one, as the page on the value
+says, the more specific of the two.
+Rejected: applying `RefundPercent` to both, which the page on the value contradicts.
+Consequences: a unit's own value doesn't follow the discounts that lower its price, so
+where the rules give a unit a value above its price under a discount, grinding it pays
+more than it cost. ModEnc records that as the original's, and we keep it.
+
+## D-067 — A computer player is paid a ground unit's whole cost (2026-12-15, M4)
+Context: ModEnc says a human player is paid `RefundPercent` of the cost of a ground unit
+without a value of its own, and names no such share for a computer player, which is paid
+the whole cost under the multipliers.
+Decision: `GrinderPayment` pays a bot the whole cost under the multipliers and a human
+player `RefundPercent` of it; a unit's own value is paid whole either way (D-066).
+Rejected: `RefundPercent` for every player, which ModEnc ties to human players.
+Consequences: M4b leaves the AI's use of the grinder out, so for now only a script's
+orders send a bot's units into one.
+
+## D-068 — The grinding plays as an overlay that grants a condition (2026-12-15, M4)
+Context: ModEnc says a grinder's special animation, drawn over the building, replaces its
+active animation while it plays. The engine's `WithAcceptDeliveredCashAnimation` plays a
+sequence of the building's body instead, which would hide the building.
+Decision: `WithAcceptDeliveredCashOverlay`, a render trait of ours, plays an overlay once
+for each delivery, unless it is still playing, as the engine's trait does, and grants a
+condition while it plays, as the engine's `WithMakeAnimation` does for a build-up; the
+overlay of the active animation requires the condition's absence.
+Rejected: a timed condition, whose length would have to be kept equal to the sequence's
+by hand; the engine's body animation, which hides the building.
+Consequences: the condition begins and ends with the overlay, whose animation advances a
+fixed step each world tick, and only render traits use it. The trait is an upstream
+candidate.
