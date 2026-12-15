@@ -342,6 +342,21 @@ reasoning `off`: it summarizes, and its own reasoning would take the room it is 
   `unreachable`, `unstable` or `outgrown`, which the same command resumes); 3 no valid
   answer within the limits (the diagnostic says why).
 
+## Known limits
+
+- **Loops whose copies differ.** The loop check looks for text repeated exactly at the end
+  of a reply. An answer that goes round the same points under new item numbers, or in a
+  changing order, passes it: task 0584's answer validated with items 15 to 25 alternating
+  between two of its earlier findings, and task 0587's cycled through the same lines until
+  it filled the window, when the run failed `exhausted`. A looser check was rejected:
+  caught, 0584's answer would have been lost whole, the findings before the loop with it,
+  since an answer pass writes the answer anew. A bound on a list's length in the task's
+  `--expect-regex` catches such an answer (`docs/LOCAL_LLM.md`).
+- **Reasoning in the answer.** An answer that goes on reasoning after the model closed its
+  reasoning passes validation when its other checks pass; one of the 609 validated answers
+  scanned on 14 December did. An anchored `--expect-regex` catches it in an answer of a
+  fixed form, and the review of every answer catches the rest.
+
 ## Alternatives rejected
 
 - **A bigger `max_tokens` in one request:** the 8K windows can't hold it, and on the MLX

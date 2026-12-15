@@ -331,6 +331,15 @@ from a local model than whole directories.
   pattern with `\A`, and keep each repeated group to one way of matching:
   `\A(?:(?:(?!## )[^\n]*\n)*## [^\n]*\n){8}` asks for the same eight headings and takes
   one pass over the answer.
+- **Answers that went in circles** (14 December, tasks 0584 and 0587, a design critique
+  and a proofread on the 8K slots): from item 15 to item 25, 0584's answer alternated
+  between two of its earlier findings under new item numbers, and 0587's cycled through
+  the same lines in a changing order until it filled the window and the run failed
+  `exhausted`. The loop check looks for text repeated exactly, so neither was stopped
+  early (the design note's known limits). **Spec rule:** bound a list's length in its
+  `--expect-regex`, as `\A(?:NONE|BUG: [^\n]+(?:\nBUG: [^\n]+){0,7})\n?\Z` allows at
+  most eight findings, so that an answer that circles fails its check and gets an answer
+  pass; and ask for what was found, never for a number of items.
 - Record new patterns here when you see them, so future specs get better.
 
 ## Reporting
