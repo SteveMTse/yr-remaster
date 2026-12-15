@@ -613,6 +613,18 @@ def test_cli_exit_codes(capsys: pytest.CaptureFixture[str]) -> None:
     assert delegate.main(["--task", "x", "--task-id", "t3"]) == 0
 
 
+def test_help_says_how_a_run_goes_and_what_its_exit_code_means(capsys: pytest.CaptureFixture[str]) -> None:
+    """A script that calls the tool must learn from --help which failures the same command takes up."""
+    with pytest.raises(SystemExit) as stopped:
+        delegate.main(["--help"])
+    assert stopped.value.code == 0
+    out = capsys.readouterr().out
+    assert "(default: 40)" in out
+    assert "  # The same command again resumes the task where it stopped" in out
+    assert "Exit codes: 0 a validated answer; 1 bad arguments" in out
+    assert "run stopped by --max-rounds or --answer-attempts goes on when rerun with that limit raised" in out
+
+
 def test_main_without_a_task_prints_usage_and_fails(capsys: pytest.CaptureFixture[str]) -> None:
     """A run with nothing to do must fail loudly, not print an empty result."""
     assert delegate.main([]) == 1

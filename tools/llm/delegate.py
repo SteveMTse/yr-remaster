@@ -49,7 +49,8 @@ check the answer against, or a task or context file that is missing, unreadable,
 stopped by a slow pattern keeps its answer, which a rerun with a faster pattern checks); 2 not served: refused
 (a model that isn't loaded, a prompt too large or one that quotes a turn's token, a request the server
 rejects), or LM Studio or the model gone, failing past the limits or back with a window too small for the run,
-a run the same command takes up where it stopped; 3 no valid answer within the limits (see the diagnostic).
+a run the same command takes up where it stopped; 3 no valid answer within the limits (see the diagnostic; a
+run stopped by --max-rounds or --answer-attempts goes on when rerun with that limit raised).
 """
 
 from __future__ import annotations
@@ -450,6 +451,17 @@ def _not_negative(text: str) -> int:
     return value
 
 
+class _HelpFormatter(argparse.RawDescriptionHelpFormatter, argparse.ArgumentDefaultsHelpFormatter):
+    """Each option's default, and the epilog as it is written."""
+
+
+def _epilog() -> str:
+    """The module's docstring from its examples on: how a run goes, the environment and the exit codes."""
+    doc = __doc__ or ""
+    start = doc.find("Examples\n")
+    return doc[start:] if start >= 0 else ""
+
+
 class _Parser(argparse.ArgumentParser):
     """An argument parser that exits with EXIT_BAD_ARGUMENTS, not argparse's 2: here that means not served."""
 
@@ -462,7 +474,8 @@ def _parser() -> argparse.ArgumentParser:
     defaults = Limits()
     ap = _Parser(
         description="Delegate a bounded coding task to a local LM Studio model, to a validated answer.",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        epilog=_epilog(),
+        formatter_class=_HelpFormatter,
     )
     ap.add_argument(
         "--list-models", action="store_true", help="List the models LM Studio can serve, then exit."
