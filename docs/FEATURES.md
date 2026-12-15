@@ -82,7 +82,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `LUNR` | Nod | N | jumpjet infantry; not buildable in skirmish, so missions only | M7–M10 | missing |
 | `DNOA` | Nod, ThirdSide | N | mission creature, melee | M7–M10 | missing |
 | `DNOB` | Nod, ThirdSide | N | mission creature, melee | M7–M10 | missing |
-| `SLAV` | ThirdSide | N | slave miner's workers: gather ore, freed when the miner dies | M4 | missing |
+| `SLAV` | ThirdSide | N | slave miner's workers: gather ore, freed when the miner dies | M4 | partial: done, test maps `slave-miner`, `slave-miner-hands` and `slave-miner-seek`; in play with the miner in M4c, its voice in M5 |
 | `WWLF` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
 | `YDOG` | ThirdSide | N | dog from a captured Soviet barracks | M4 | missing |
 | `YADOG` | ThirdSide | N | dog from a captured Allied barracks | M4 | missing |
@@ -148,7 +148,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CDEST` | GDI | Y | — | M5 | upstream; values imported |
 | `YHVR` | ThirdSide | N | Yuri amphibious hover transport | M4 | missing |
 | `PCV` | ThirdSide | N | Yuri MCV: deploys into the Yuri construction yard | M4 | missing |
-| `SMIN` | ThirdSide | N | slave miner: deploys into a refinery, owns and respawns slaves | M4 | missing |
+| `SMIN` | ThirdSide | N | slave miner: deploys into a refinery, owns and respawns slaves | M4 | partial: done, test maps `slave-miner`, `slave-miner-hands` and `slave-miner-seek`; buildable in M4c, the AI's count in M5 |
 | `SMON` | ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `YCAB` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | missing |
@@ -504,7 +504,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YAGGUN` | GDI, Nod, ThirdSide | N | gattling defence: fire rate rises while firing | M4 | missing |
 | `YAPSYT` | GDI, Nod, ThirdSide | N | defence that mind-controls attackers | M4 | partial: done, test map `mind-control`; buildable in M4c |
 | `NAINDP` | GDI, Nod, ThirdSide | N | Soviet plant that lowers vehicle costs | M3 | done; test map `plant` |
-| `YAGRND` | GDI, Nod, ThirdSide | N | recycles units into money | M4 | missing |
+| `YAGRND` | GDI, Nod, ThirdSide | N | recycles units into money | M4 | partial: done, test maps `grinder` and `grinder-orders`; buildable in M4c |
 | `YAGNTC` | GDI, Nod, ThirdSide | N | power: turns infantry in an area into melee units | M4 | missing |
 | `CASLAB` | — | N | tech building: unlocks a random unit for the owner | M5 | missing |
 | `CATIME` | — | N | civilian or map structure | M5 | missing |
@@ -550,7 +550,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YACOMD` | GDI, Nod, ThirdSide | N | mission building, not buildable | M7–M10 | missing |
 | `YAPPPT` | — | N | garrisonable mission structure | M7–M10 | missing |
 | `GAROBO` | GDI, Nod, ThirdSide | N | control center the robot tanks need | M3 | done; test map `robot` |
-| `YAREFN` | GDI, Nod, ThirdSide | N | deployed slave miner: refinery that owns slaves | M4 | missing |
+| `YAREFN` | GDI, Nod, ThirdSide | N | deployed slave miner: refinery that owns slaves | M4 | partial: done, test maps `slave-miner`, `slave-miner-hands` and `slave-miner-seek`; buildable in M4c |
 | `YAROCK` | GDI, Nod, ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `NABNKR` | GDI, Nod, ThirdSide | N | garrisonable bunker | M3 | done; test map `bunker` |
 | `CASANF15` | — | N | civilian or map structure | M5 | missing |
