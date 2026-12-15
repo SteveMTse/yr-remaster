@@ -36,11 +36,21 @@ namespace OpenRA.Mods.RA2.Traits
 	{
 		readonly MindControllableInfo info;
 		Player creatorOwner;
-		bool controlChanging;
+
+		// The changes of control under way. Each queues a change of owner, and after it a task that ends it; a change of
+		// owner while any is under way keeps the unit's link. A flag, cleared by the first of two such tasks in one tick,
+		// would let the second change of owner end the link.
+		int controlChanges;
 
 		int token = Actor.InvalidConditionToken;
 
 		public Actor Master { get; private set; }
+
+		/// <summary>
+		/// The owner that a change of control under way gives the unit at the frame's end: its new controller's owner,
+		/// or the player it goes back to when freed. Null while no such change is under way.
+		/// </summary>
+		public Player PendingOwner { get; private set; }
 
 		public MindControllable(MindControllableInfo info)
 			: base(info)
@@ -52,12 +62,14 @@ namespace OpenRA.Mods.RA2.Traits
 		{
 			self.CancelActivity();
 
+			// A unit freed earlier in the tick keeps its last holder's owner until the frame's end.
 			if (Master == null)
-				creatorOwner = self.Owner;
+				creatorOwner = PendingOwner ?? self.Owner;
 
-			controlChanging = true;
+			controlChanges++;
 
 			var oldOwner = self.Owner;
+			PendingOwner = master.Owner;
 			self.ChangeOwner(master.Owner);
 
 			UnlinkMaster(self, Master);
@@ -69,7 +81,7 @@ namespace OpenRA.Mods.RA2.Traits
 			if (master.Owner == creatorOwner)
 				UnlinkMaster(self, master);
 
-			self.World.AddFrameEndTask(_ => controlChanging = false);
+			self.World.AddFrameEndTask(_ => EndControlChange());
 		}
 
 		public void UnlinkMaster(Actor self, Actor master)
@@ -95,19 +107,26 @@ namespace OpenRA.Mods.RA2.Traits
 		{
 			self.CancelActivity();
 
-			controlChanging = true;
+			controlChanges++;
 
-			if (creatorOwner.WinState == WinState.Lost)
-				self.ChangeOwner(self.World.Players.First(p => p.InternalName == info.FallbackOwner));
-			else
-				self.ChangeOwner(creatorOwner);
+			PendingOwner = creatorOwner.WinState == WinState.Lost
+				? self.World.Players.First(p => p.InternalName == info.FallbackOwner)
+				: creatorOwner;
+			self.ChangeOwner(PendingOwner);
 
 			UnlinkMaster(self, Master);
 
 			if (info.RevokeControlSounds.Length != 0)
 				Game.Sound.Play(SoundType.World, info.RevokeControlSounds.Random(self.World.SharedRandom), self.CenterPosition);
 
-			self.World.AddFrameEndTask(_ => controlChanging = false);
+			self.World.AddFrameEndTask(_ => EndControlChange());
+		}
+
+		void EndControlChange()
+		{
+			controlChanges--;
+			if (controlChanges == 0)
+				PendingOwner = null;
 		}
 
 		void INotifyKilled.Killed(Actor self, AttackInfo e)
@@ -122,7 +141,7 @@ namespace OpenRA.Mods.RA2.Traits
 
 		void INotifyOwnerChanged.OnOwnerChanged(Actor self, Player oldOwner, Player newOwner)
 		{
-			if (!controlChanging)
+			if (controlChanges == 0)
 				UnlinkMaster(self, Master);
 		}
 

@@ -5,7 +5,7 @@
      tools/testmaps/run_test_map.py mind-control
    which starts the game on this map and prints the "TEST mind-control" lines of the lua log.
    Tester owns the controllers, and Enemy the units they take, unless a case says otherwise; each case places its own
-   actors in a lane of its own, but for the towers, their power plant and the power plants Yuri Prime takes, which the
+   actors in a lane of its own, but for the towers, their power plants and the power plants Yuri Prime takes, which the
    map places, since a building a script creates plays its build-up first. Every unit holds its fire, whoever owns it,
    so a case's units fire only when the case orders them to.
 
@@ -45,13 +45,17 @@
      freed-aboard           a held GI aboard Tester's transport is Enemy's again when its controller dies;
      drone-host-taken       a tank a drone rides, taken for the drone's side, lets the drone out;
      drone-host-third-side  taken for a third side, it keeps the drone, which goes on hitting it;
+     held-given-away        a held GI that the script gives to Rival goes free, and stays Rival's when its controller
+                            dies;
+     freed-retaken          a GI freed, and taken by another side's controller, on one tick goes back to its own side,
+                            not the one that freed it, when that controller dies;
      creator-lost           a held unit whose side has lost goes to Creeps when its controller dies.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
 ]]
 
 -- The towers and power plants the map places: see above.
--- luacheck: read globals TesterPlant TowerSold TowerUnpowered PrimePlant FreedPlant
+-- luacheck: read globals TesterPlant TowerSold TowerUnpowered PrimePlant FreedPlant RivalPlant RetakeTower
 
 Rival = Player.GetPlayer("Rival")
 Doomed = Player.GetPlayer("Doomed")
@@ -88,6 +92,11 @@ FreedAboardLane = CPos.New(60, 46)
 DroneHostTakenLane = CPos.New(80, 46)
 DroneHostThirdSideLane = CPos.New(68, 54)
 CreatorLostLane = CPos.New(72, 62)
+
+-- The rows fill the map's west half, and the later cases have their lanes in the east half, where y runs below zero.
+-- freed-retaken's tower, which the map places, stands on its lane's cell.
+HeldGivenAwayLane = CPos.New(120, -20)
+FreedRetakenLane = CPos.New(120, -40)
 SecondOffset = CVec.New(4, 2)
 
 -- A transport unloads a passenger, or takes one in, within a few seconds of its order.
@@ -888,6 +897,62 @@ RunDroneHostThirdSide = function(onDone)
 	end)
 end
 
+-- A held GI that changes hands but not by control, here by the script, goes free of its controller: a change of owner
+-- once its take has ended ends its link, so the controller's death leaves it with Rival.
+RunHeldGivenAway = function(onDone)
+	local case = "held-given-away"
+	TestMap.Look(HeldGivenAwayLane)
+
+	local controller = CreateHoldingFire("mind.swaps", Tester, HeldGivenAwayLane)
+	local gi = CreateHoldingFire("e1", Enemy, HeldGivenAwayLane + TargetOffset)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		TakeThen(case, controller, gi, function()
+			gi.Owner = Rival
+			WhenOwnedBy(case, gi, Rival, function()
+				controller.Kill()
+				WhileOwnedBy(case, gi, Rival, function()
+					TestMap.Report(case, true, "given to Rival, the held GI went free, and stayed Rival's when its "
+						.. "controller died")
+					onDone()
+				end, "the GI given to Rival went back when its controller died")
+			end, "the held GI never became Rival's")
+		end)
+	end)
+end
+
+-- Tester's controller frees a GI of Enemy's, and Rival's tower takes it, on one tick: the controller dies in the idle
+-- tick of Rival's power plant, which the map places before the tower, so that the plant ticks first. The GI goes back
+-- to Enemy only at that tick's end, yet the tower records Enemy as the GI's side, not Tester, its owner until then. The
+-- tower keeps the GI through both changes of owner at the tick's end, and gives it back to Enemy when the tower dies.
+RunFreedRetaken = function(onDone)
+	local case = "freed-retaken"
+	TestMap.Look(FreedRetakenLane)
+
+	local gi = CreateHoldingFire("e1", Enemy, FreedRetakenLane + TargetOffset)
+	local controller = CreateHoldingFire("mind.swaps", Tester, FreedRetakenLane + TargetOffset + TargetOffset)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		TakeThen(case, controller, gi, function()
+			RetakeTower.Attack(gi, false, true)
+			Trigger.OnIdle(RivalPlant, function()
+				if not controller.IsDead then
+					controller.Kill()
+				end
+			end)
+
+			WhenOwnedBy(case, gi, Rival, function()
+				RetakeTower.Kill()
+				WhenOwnedBy(case, gi, Enemy, function()
+					TestMap.Report(case, true, "freed and taken on one tick, the GI went back to Enemy, not Tester, when "
+						.. "the tower that took it died")
+					onDone()
+				end, "the GI didn't go back to Enemy when the tower that took it died")
+			end, "Rival's tower never took the GI Tester's controller freed")
+		end)
+	end)
+end
+
 -- A held GI whose side has lost goes, once freed, to Creeps, the fallback player, rather than back to its side.
 RunCreatorLost = function(onDone)
 	local case = "creator-lost"
@@ -919,7 +984,8 @@ WorldLoaded = function()
 		"overload-dies-frees", "overload-held", "controller-frozen", "controller-killed", "controller-erased", "tower-sold",
 		"tower-unpowered", "controller-carried-off", "held-erased", "held-frozen-freed", "held-not-retaken",
 		"immune-untouched", "prime-takes-building", "building-freed", "mcv-deploys", "transport-passengers",
-		"transport-unloaded", "freed-aboard", "drone-host-taken", "drone-host-third-side", "creator-lost"
+		"transport-unloaded", "freed-aboard", "drone-host-taken", "drone-host-third-side", "held-given-away",
+		"freed-retaken", "creator-lost"
 	})
 
 	TestMap.RunInTurn({
@@ -927,6 +993,6 @@ WorldLoaded = function()
 		RunOverloadDiesFrees, RunOverloadHeld, RunControllerFrozen, RunControllerKilled, RunControllerErased, RunTowerSold,
 		RunTowerUnpowered, RunControllerCarriedOff, RunHeldErased, RunHeldFrozenFreed, RunHeldNotRetaken, RunImmuneUntouched,
 		RunPrimeTakesBuilding, RunBuildingFreed, RunMcvDeploys, RunTransportPassengers, RunTransportUnloaded, RunFreedAboard,
-		RunDroneHostTaken, RunDroneHostThirdSide, RunCreatorLost
+		RunDroneHostTaken, RunDroneHostThirdSide, RunHeldGivenAway, RunFreedRetaken, RunCreatorLost
 	})
 end

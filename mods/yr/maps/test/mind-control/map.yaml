@@ -70,6 +70,12 @@ Actors:
 	FreedPlant: napowr
 		Owner: Enemy
 		Location: 108,30
+	RivalPlant: gapowr
+		Owner: Rival
+		Location: 120,-46
+	RetakeTower: yapsyt
+		Owner: Rival
+		Location: 120,-40
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 

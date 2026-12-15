@@ -991,16 +991,17 @@ Decision: `PsychicDominatorPower`, a support power of ours, starts a world effec
 plays the first effect and blasts at its share of the effect's length. On the next tick,
 once the units the blast killed are gone, it takes for good every ground unit left within
 the range that has an enabled `MindControllable`, except units on an ally's side and
-units on the owner's own that no controller holds. A held unit is on its controller's
-side, since a controller's take sets the unit's master at once but its owner only at the
-frame's end; judged by its owner, a unit of the owner's that an enemy controller takes on
-the tick of the take would become the enemy's for good. The effect grants each unit taken
-a condition for the mark of a unit held for good, and plays the second effect. A unit
-taken loses its master at once, before any change of owner at the frame's end. That frees
-its controller's slot, and it stops a controller that frees its units later in the tick,
-as one taken in the same blast does, from sending the unit back. A controller that takes
-the unit later records its new owner as its creator, since `LinkMaster` records the
-creator of a unit with no master.
+units on the owner's own that no controller holds. A unit is on the side that a change of
+control under way gives it (D-063), since a controller's take or release changes the
+unit's master at once but its owner only at the frame's end; judged by its owner, a unit
+of the owner's that an enemy controller takes on the tick of the take would become the
+enemy's for good. The effect grants each unit taken a condition for the mark of a unit
+held for good, and plays the second effect. A unit taken loses its master at once, before
+any change of owner at the frame's end. That frees its controller's slot at the frame's
+end, and at once stops a controller that frees its units later in the tick, as one taken
+in the same blast does, from sending the unit back. A controller that takes the unit
+later records its new owner as its creator, since `LinkMaster` records the creator of a
+unit with no master.
 Rejected: a stand-in controller of the power's, which would have to be unkillable and
 never removed, since a controller frees its units when it dies or goes; a new
 `MindControllable` method for a link without a master, which a plain change of owner
@@ -1061,3 +1062,43 @@ count of what it holds; a fixed `PipCount`, which would make up a limit the cont
 doesn't have.
 Consequences: this is our fourth change to upstream's mind control, after D-060's, and
 an upstream candidate.
+
+## D-063 — A unit tells the owner its change of control gives it (2026-12-14, M4)
+Context: a controller's take of a unit, and its release of one, change the unit's master
+at once but its owner only at the frame's end, as the engine queues every change of
+owner, so until then the unit has the owner it had. The psychic dominator, which takes
+later in the tick, judged by its owner a unit that a controller took or freed earlier in
+the tick (D-059): one of the power owner's units that an enemy controller took became the
+enemy's for good, an enemy's unit that the owner's controller freed went back to the
+enemy, and an ally's unit that an enemy controller freed was taken for good. And
+`LinkMaster`, which records the owner of a unit with no master as its creator, made a
+unit freed and taken by another side's controller on one tick record the side that freed
+it, and go back there when its new controller freed it. The case that checks it,
+`freed-retaken`, found upstream's own slip there: `OnOwnerChanged` kept the link only
+while a flag was set, which each change of control set and a frame-end task cleared, so
+of two changes of control in one tick, the first one's task cleared the flag before the
+second change of owner, which ended the link and left the unit its new controller's
+side's for good, with no master. The reviews of M4a found the dominator's cases.
+Decision: upstream's `MindControllable` gains `PendingOwner`, the owner that a change of
+control under way gives the unit at the frame's end. `LinkMaster` and `RevokeMindControl`
+set it as they queue the change, and it clears when the last change under way ends, so a
+unit whose control changes twice in a tick holds the second owner until then. The
+dominator judges a unit by it, or else by the unit's owner, and `LinkMaster` records it
+as the creator of a unit freed earlier in the tick. A count of the changes of control
+under way, each ended by the task that cleared the flag, replaces the flag, so a change
+of owner keeps the link while any is under way and ends it after the last. The cases
+`dominator-takes-newly-held`, `dominator-takes-newly-freed` and `freed-retaken` order a
+take or a release before the reading on one tick, `held-given-away` changes a held unit's
+owner after its take, and each fails when the change is broken.
+Rejected: taking at the frame's end, by a task the effect queues, which would miss the
+changes queued after it, by effects that tick after the dominator's, such as a projectile
+that kills a controller, or by frame-end tasks, such as the disposal of a sold
+controller; judging a held unit by its master's owner, which misses a unit freed earlier
+in the tick, whose master is gone; reading `MindControllable`'s private state from
+outside, which would copy its rule for a creator that has lost the game; telling
+control's change of owner by the owner it gives, which a change to that owner queued
+earlier in the tick by other means would match first, so that control's own change then
+ended the link.
+Consequences: this is our fifth change to upstream's mind control, after D-062's, and an
+upstream candidate. A change of owner that isn't control's, such as another dominator's
+take on the same tick, still shows only at the frame's end.

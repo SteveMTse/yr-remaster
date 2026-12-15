@@ -28,15 +28,15 @@ when it is killed, disposed of or disabled (its `Killed`, `Disposing` and `Trait
 but not when it is paused, and it has no handler for a change of its own owner.
 
 `MindControllable.LinkMaster` cancels the unit's activities, records its owner as its
-creator if it has no master, and gives it to its master's owner (`MindControllable.cs:53`
-to `:61`); the change, like every change of owner, happens at the end of the tick. Freeing
-a unit sends it back to its creator, or to the fallback player when the creator has lost
-the game (`:94` to `:101`). The fallback player is the one named `Creeps` unless a unit's
-rules name another, and the lookup throws if the map has none (`:101`). Upstream's maps
-define it, and so do our test maps; a map lint of ours, `CheckFallbackOwners`, reports a
-map that lacks the fallback player of any unit, so every map our importer assembles will
-have to define it too. A unit that changes owner in any other way loses its master
-(`:123`), and so does one that dies or is disposed of (`:113`, `:118`). Upstream's
+creator if it has no master, and gives it to its master's owner; the change, like every
+change of owner, happens at the end of the tick. Freeing a unit sends it back to its
+creator, or to the fallback player when the creator has lost the game
+(`RevokeMindControl`). The fallback player is the one named `Creeps` unless a unit's rules
+name another, and the lookup throws if the map has none. Upstream's maps define it, and so
+do our test maps; a map lint of ours, `CheckFallbackOwners`, reports a map that lacks the
+fallback player of any unit, so every map our importer assembles will have to define it
+too. A unit that changes owner in any other way loses its master (its `OnOwnerChanged`),
+and so does one that dies or is disposed of (its `Killed` and `Disposing`). Upstream's
 `^MindControllable` template makes a unit a target of type `MindControl` only while it
 isn't held, so no controller can take a unit that another controller holds.
 
@@ -143,9 +143,32 @@ that belong to its old side while their master fights for the new one. The handl
 lines that free the units as the controller's death does, goes into upstream's
 `MindController`, with a check that its freeing passes over a unit that left it earlier in
 the tick: such a unit stays on its list until the frame's end, and freeing it again would
-send it from whoever has it now back to its creator. They are our two changes to upstream's
-control, and upstream candidates. It matches M3c's rule that a unit that changes hands goes
-free of the beams that held it (D-052).
+send it from whoever has it now back to its creator. Both are upstream candidates. It
+matches M3c's rule that a unit that changes hands goes free of the beams that held it
+(D-052).
+
+### A unit's coming owner (D-063)
+
+A controller's take of a unit, and its release of one, change the unit's master at once but
+its owner only at the frame's end, as the engine queues every change of owner; until then
+the unit has the owner it had. The dominator, which takes later in the tick than any
+controller, judges a unit's side by its owner, and `LinkMaster` records the owner of a unit
+with no master as its creator, so a unit freed and taken by another side's controller on
+one tick would record as its creator the side that freed it, and go back there when its new
+controller freed it. Upstream's `MindControllable` gains `PendingOwner`, the owner that a
+change of control under way gives the unit at the frame's end, which a take or a release
+sets and which clears when the last change under way ends. `LinkMaster` records it as the
+creator of a unit freed earlier in the tick, and the dominator judges a unit by it.
+
+The case of a unit freed and taken on one tick, `freed-retaken`, also found a slip of
+upstream's. `OnOwnerChanged` keeps the unit's link through a change of owner that control
+makes and ends it otherwise, so that a held unit that changes hands by other means goes
+free. Upstream told the two apart by a flag that each change of control set and a task at
+the frame's end cleared, so of two changes of control in one tick, the first one's task
+cleared the flag before the second change of owner, which then ended the link and left the
+unit its new controller's side's for good, with no master. A count of the changes of
+control under way, each ended by that task, replaces the flag. Both changes are upstream
+candidates.
 
 ### The psychic dominator (D-059)
 
@@ -163,30 +186,33 @@ range doesn't reach; and no unit immune to control
 give the order of the blast and the take; we blast first, so that a unit the blast kills
 isn't taken. Nor does it say whether allies are taken; we take only units of players the
 power's owner is not allied with. A unit that one of the owner's own controllers holds is
-the owner's only until the controller dies, and we take it for good too, as a player would
-expect of the power (open question 5). The effect takes an actor in range only if it has an
-enabled `MindControllable`, is no building, stands on the ground, and is on the side of a
-player the power's owner isn't allied with, or on the owner's while one of the owner's
-controllers holds it; and it takes on the tick after the blast, when the units the blast
-killed are gone. A held unit is on its controller's side, not its owner's: a controller's
-take changes the unit's owner only at the frame's end, so on the tick of a take its owner
-is still the old one, while its master is already the controller. Judged by its owner, a
-unit of the owner's that an enemy controller takes on the tick the power takes would be
-passed over as the owner's own, then become the enemy's for good at the frame's end.
+the owner's only until the controller lets it go, and we take it for good too, as a player
+would expect of the power (open question 5). The effect takes an actor in range only if it
+has an enabled `MindControllable`, is no building, stands on the ground, and is on the side
+of a player the power's owner isn't allied with, or on the owner's while one of the owner's
+controllers holds it; and it takes the units on the tick after the blast, when the units
+the blast killed are gone. A unit is on the side that a change of control under way gives
+it, if one is (D-063): a controller's take or release changes the unit's owner only at the
+frame's end, so on the tick of the change its owner is still the old one. Judged by its
+owner, a unit of the owner's that an enemy controller takes on the tick of the power's take
+would be passed over as the owner's own, then become the enemy's for good at the frame's
+end; an enemy's unit that one of the owner's controllers frees on that tick would be passed
+over too, then go back to the enemy; and an ally's unit that an enemy controller frees on
+that tick would be taken for good.
 
-Taking a unit for good is a plain change of owner. A unit of the owner's that one of the
-owner's controllers holds needs none, and a unit that a controller took on the same tick
-gets it after the change that the controller's take queued, at the frame's end. The effect
-unlinks a held unit from its master at once, as a change of owner would only at the frame's
-end (`MindControllable.cs:123`). Its controller's slot frees at the frame's end, as
-`UnlinkMaster` queues it, but a controller that frees its units later in the tick already
-passes over the unit, whose master it no longer is: a controller taken this way frees its
-own units (D-058), but not one taken with it. Nothing can send the unit back: it has no
-master to free it, and a controller that takes it later records, as its creator, the owner
-the unit has then, since `LinkMaster` records the creator of a unit with no master
-(`MindControllable.cs:55`), so freeing it then returns it to the power's owner. The power
-grants each unit it takes a condition through the unit's `ExternalCondition`, for the
-original's mark over a unit held for good (`PermaControlledAnimationType`).
+Taking a unit for good is a plain change of owner. A unit on the owner's side needs none,
+and any other whose control changed on the same tick gets it after the change that queued,
+at the frame's end. The effect unlinks a held unit from its master at once, as a change of
+owner would only at the frame's end (`MindControllable`'s `OnOwnerChanged`). Its
+controller's slot frees at the frame's end, as `UnlinkMaster` queues it, but a controller
+that frees its units later in the tick already passes over the unit, whose master it no
+longer is: a controller taken this way frees its own units (D-058), but not one taken with
+it. Nothing can send the unit back: it has no master to free it, and a controller that
+takes it later records, as its creator, the owner the unit has then, since `LinkMaster`
+records the creator of a unit with no master, so freeing it then returns it to the power's
+owner. The power grants each unit it takes a condition through the unit's
+`ExternalCondition`, for the original's mark over a unit held for good
+(`PermaControlledAnimationType`).
 
 The power is ours, `PsychicDominatorPower`, a support power whose activation starts a world
 effect that plays the two effects, detonates the blast at its fire tick and takes the
@@ -206,8 +232,8 @@ rectangle of cells and it acts at once (task 0740).
   as its creator's when unloaded.
 - **A held unit that deploys** into another actor, as an MCV deploys into a construction
   yard, becomes an actor of the controller's side with no master: the link lives on the old
-  actor, whose disposal frees its controller's slot (`MindControllable.cs:118`). The new
-  actor stays with the controller's side for good, as the engine's transform makes it.
+  actor, whose disposal frees its controller's slot (its `Disposing`). The new actor stays
+  with the controller's side for good, as the engine's transform makes it.
 - **A vehicle that a terror drone rides** (M3c) is taken with the drone inside it. Taken
   for the drone's own side or an ally, the drone comes out, as it does from any vehicle no
   longer an enemy's (D-047); taken for a third side, the drone stays in and goes on
@@ -226,7 +252,7 @@ rectangle of cells and it acts at once (task 0740).
 |---|---|---|---|
 | A controller of a capacity of one, holding a unit, is ordered to take another | The first goes back to its creator, and the second becomes the controller's side's | a capacity of one discards (D-056) | `one-switches` |
 | A controller of a capacity above one, full, has an enemy in range | It doesn't fire, and takes nothing | its armament fires only while it holds fewer units than its capacity (D-056) | `full-holds-fire` |
-| A unit of that full controller dies | Its slot frees at the end of the tick, and the controller fires again | `MindControllable.cs:113`, `MindController.UnlinkSlave` | `full-takes-again` |
+| A unit of that full controller dies | Its slot frees at the end of the tick, and the controller fires again | `MindControllable`'s `Killed`, `MindController.UnlinkSlave` | `full-takes-again` |
 | The Mastermind holds no unit, or its count is in a level whose damage is zero | It takes no damage | no `ChangesHealth` applies (D-057) | `overload-none` |
 | Its count is in a level that does harm | It takes that level's damage once every interval of that level | one `ChangesHealth` per level (D-057) | `overload-damages` |
 | Its units die until its count is in no level that does harm | The damage stops | no harmful level's condition holds | `overload-stops` |
@@ -238,27 +264,30 @@ rectangle of cells and it acts at once (task 0740).
 | A controller is erased by a chrono beam | Its units go back to their creators | an erase is a kill (D-049) | `controller-erased` |
 | A tower loses its power while it holds a unit | It doesn't fire, and keeps it | its armament pauses (open question 7) | `tower-unpowered` |
 | A controller boards a transport, which another side then takes | It keeps its units aboard, and frees them as the transport changes hands | D-058 | `controller-carried-off` |
-| A beam erases a held unit | Its controller's slot frees | an erase is a kill (D-049), `MindControllable.cs:113` | `held-erased` |
+| A beam erases a held unit | Its controller's slot frees | an erase is a kill (D-049), `MindControllable`'s `Killed` | `held-erased` |
 | A beam holds a held unit whose controller then dies | It goes back to its creator, and the beams let it go | D-052 | `held-frozen-freed` |
 | A held unit is targeted by another enemy controller | It can't be: no control weapon may aim at it | upstream's target type needs `!controlled` | `held-not-retaken` |
-| A held unit's creator has lost | Freed, it goes to the fallback player | `MindControllable.cs:100` | `creator-lost` |
+| A held unit changes hands by other means than control | It goes free, and stays with its new side when its controller dies | a change of owner once the take has ended ends the link (`MindControllable`'s `OnOwnerChanged`; D-063) | `held-given-away` |
+| A controller frees a unit, and another side's controller takes it, on one tick | The second controller holds it, and its creator is still its own side, so it goes back there when the second controller frees it | `LinkMaster` records the side a freed unit goes back to, and the second change of owner keeps the link (D-063) | `freed-retaken` |
+| A held unit's creator has lost | Freed, it goes to the fallback player | `MindControllable`'s `RevokeMindControl` | `creator-lost` |
 | An immune unit | No controller may aim at it, and the dominator doesn't take it | it has no `MindControllable` | `immune-untouched` |
 | Yuri aims at an open building | He can't; Yuri Prime can, and takes it | `MindControlBuilding` is only Yuri Prime's | `prime-takes-building` |
 | A taken building is freed | It goes back with its production and power | an owner change, as capture | `building-freed` |
 | A taken MCV deploys | The yard stays with the controller's side, free | the link stays on the old actor | `mcv-deploys` |
 | A taken transport is freed | Its passengers go back with it, including the ones its controller's side loaded | `Cargo.cs:473` | `transport-passengers` |
 | A held transport unloads a passenger, then is freed | The passenger stays with the controller's side for good | it changed hands with the transport, by no link of its own (`Cargo.cs:473`) | `transport-unloaded` |
-| A held unit rides a transport of its controller's side when its controller dies | It is its creator's again, and comes out so when unloaded | `MindControllable.cs:94` | `freed-aboard` |
+| A held unit rides a transport of its controller's side when its controller dies | It is its creator's again, and comes out so when unloaded | `MindControllable`'s `RevokeMindControl` | `freed-aboard` |
 | A vehicle a terror drone rides is taken for the drone's side | The drone comes out | D-047 | `drone-host-taken` |
 | A vehicle a terror drone rides is taken for a third side | The drone stays in and goes on hitting | the vehicle is still an enemy's (D-047) | `drone-host-third-side` |
 | The dominator fires on mixed units | The blast first, then every enemy ground unit left in range is the owner's for good and bears its mark; buildings, immune units, aircraft, an ally's units and the owner's own free units are not taken | D-059 | `dominator-takes` |
 | The dominator fires on a unit a beam holds | It isn't taken, and the hold goes on | its `MindControllable` pauses with the hold | `dominator-skips-frozen` |
-| The dominator takes a held unit | Its controller's slot frees, and nothing frees it back | `MindControllable.cs:123`, `:55` | `dominator-takes-held` |
-| A controller takes a unit the dominator took, then lets it go | It goes back to the dominator's owner | `MindControllable.cs:55` | `dominator-then-freed` |
+| The dominator takes a held unit | Its controller's slot frees, and nothing frees it back | `MindControllable`'s `OnOwnerChanged` and `LinkMaster` | `dominator-takes-held` |
+| A controller takes a unit the dominator took, then lets it go | It goes back to the dominator's owner | `MindControllable`'s `LinkMaster` | `dominator-then-freed` |
 | The dominator takes a controller and the unit it holds | Both are the owner's for good, and the unit is free | D-058, D-059 | `dominator-takes-pair` |
 | The dominator fires on a unit the owner's own controller holds | It is the owner's for good: its link goes, which frees the controller's slot, and it stays the owner's when the controller dies | D-059 | `dominator-takes-own-held` |
-| A controller takes one of the owner's units on the tick the dominator takes | The unit is the owner's for good and bears the mark, since the take judges it by its controller's side | a take changes a unit's owner only at the frame's end (D-059) | `dominator-takes-newly-held` |
+| A controller takes one of the owner's units on the tick the dominator takes | The unit is the owner's for good and bears the mark, since the take judges it by the side that the controller's take gives it | a take changes a unit's owner only at the frame's end (D-059, D-063) | `dominator-takes-newly-held` |
 | The dominator takes a loaded transport | Its passengers are the owner's for good with it, even those no controller could take, and only the transport bears the mark | `Cargo.cs:473` to `:480`; the take marks the units it finds in the field | `dominator-takes-transport` |
+| One of the owner's controllers frees an enemy's unit, and an enemy controller an ally's, on the tick the dominator takes | The enemy's unit is the owner's for good and bears the mark; the ally's goes back to the ally, unmarked | a release changes a unit's owner only at the frame's end, so the take judges each by the side it goes back to (D-063) | `dominator-takes-newly-freed` |
 | The dominator fires on a submarine under water that can be controlled | It takes it, as it takes every unit in reach at the ground's or the water's level, seen or not | `IsAtGroundLevel` holds there; open question 8 | none yet: no map that carries the power has water |
 
 ## Alternatives
@@ -277,6 +306,13 @@ rectangle of cells and it acts at once (task 0740).
 - **Freeing a controller's units from a trait of ours** that walks its `Slaves` when its
   owner changes. Rejected: it would repeat `MindController`'s own freeing; the handler
   belongs beside it, and upstream can take it as it is.
+- **Taking at the frame's end**, by a task the effect queues, so that the take sees every
+  change of owner made earlier in the tick. Rejected: it would miss the changes queued
+  after it, by effects that tick after the dominator's, such as a projectile that kills a
+  controller, or by frame-end tasks, such as the disposal of a sold controller, so the same
+  mistake would come back in another order (D-063).
+- **Judging a held unit by its master's owner.** Rejected: a unit freed earlier in the tick
+  has no master left, yet still the owner of the side that freed it (D-063).
 - **Letting another controller take a held unit.** Not taken: upstream forbids it, and
   nothing we have read says the original allows it.
 
@@ -286,6 +322,11 @@ rectangle of cells and it acts at once (task 0740).
   every unit it holds when its own owner changes, and frees only units whose master it
   still is (D-058); its `ControllingCondition` is optional, as its code already allows
   (D-060).
+- **`MindControllable`** (upstream's, changed): `PendingOwner`, the owner that a change of
+  control under way gives the unit at the frame's end, set by `LinkMaster` and
+  `RevokeMindControl` and cleared when the last change under way ends; `LinkMaster` records
+  it as the creator of a unit freed earlier in the tick. A count of the changes of control
+  under way replaces upstream's flag (D-063).
 - **`PsychicDominatorPowerInfo` / `PsychicDominatorPower`** (ours, a `SupportPower`):
   `Weapon`, the blast; `CaptureRange`, a `WDist`; `FirePercentage`, the share of the first
   effect's length after which it fires; `EffectImage`, `FirstEffectSequence`,

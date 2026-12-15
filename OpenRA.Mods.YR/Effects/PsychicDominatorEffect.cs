@@ -120,13 +120,13 @@ namespace OpenRA.Mods.YR.Effects
 					continue;
 
 				// Unlinked at once, the unit is no longer its master's, so a master that frees its units later in the tick,
-				// as one the power takes too does when its owner changes, passes over it. A unit that one of the owner's own
-				// controllers held is the owner's already, and only loses its link. One that a controller took this tick
-				// changes to that controller's side at the frame's end, so it is given to the owner after that change.
+				// as one the power takes too does when its owner changes, passes over it. A unit on the owner's side is the
+				// owner's already, or becomes it at the frame's end, and only loses its link. Any other is given to the
+				// owner after the change of control under way, if one is, since both change its owner at the frame's end.
 				var mindControllable = actor.Trait<MindControllable>();
 				var side = Side(actor, mindControllable);
 				mindControllable.UnlinkMaster(actor, mindControllable.Master);
-				if (side != owner || actor.Owner != owner)
+				if (side != owner)
 					actor.ChangeOwner(owner);
 
 				if (string.IsNullOrEmpty(info.TakenCondition))
@@ -166,13 +166,13 @@ namespace OpenRA.Mods.YR.Effects
 		}
 
 		/// <summary>
-		/// The player whose side <paramref name="actor"/> is on: the owner of the controller that holds it, if one does, or
-		/// else its own. A controller's take changes the unit's owner only at the frame's end, so on the tick of the take
-		/// its owner is still the one it had, while its master is already the controller.
+		/// The player whose side <paramref name="actor"/> is on: the owner that a change of control under way gives it, if one
+		/// is, or else its own. A controller's take or release changes the unit's owner only at the frame's end, so on the
+		/// tick of the change its owner is still the one it had.
 		/// </summary>
 		static Player Side(Actor actor, MindControllable mindControllable)
 		{
-			return mindControllable.Master?.Owner ?? actor.Owner;
+			return mindControllable.PendingOwner ?? actor.Owner;
 		}
 
 		public IEnumerable<IRenderable> Render(WorldRenderer wr)

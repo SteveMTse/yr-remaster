@@ -32,7 +32,10 @@
                             it takes for good a GI of Tester's that Enemy's tower takes on the tick it takes, just
                             before the take;
      dominator-takes-transport
-                            it takes a transport for good with the GI and Tanya aboard, and marks only the transport.
+                            it takes a transport for good with the GI and Tanya aboard, and marks only the transport;
+     dominator-takes-newly-freed
+                            it takes for good a GI of Enemy's that Tester's controller frees on the tick it takes, just
+                            before the take, and leaves a GI of Friend's that Enemy's controller frees then.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's cell as it starts, so a run can also be watched.
 ]]
@@ -58,6 +61,7 @@ DominatorTakesPairCell = CPos.New(110, 8)
 DominatorTakesOwnHeldCell = CPos.New(50, 28)
 DominatorTakesNewlyHeldCell = CPos.New(70, 28)
 DominatorTakesTransportCell = CPos.New(90, 28)
+DominatorTakesNewlyFreedCell = CPos.New(110, 28)
 
 -- Uses the dominator on the cell once it has charged, and calls onDone once check holds, looking once a second; fails
 -- the case with the text failure returns if check doesn't hold within DominateTimeout.
@@ -384,14 +388,71 @@ RunDominatorTakesTransport = function(onDone)
 	end)
 end
 
+-- Two controllers free a GI each on the tick the dominator takes, before the take: as the blast kills the GI on the
+-- cell, a bystander's next idle tick is set to kill both, and actors tick ahead of the dominator's effect. Each GI goes
+-- back to its own side only at that tick's end, yet the take judges it by that side, as it would had its controller
+-- died a tick before: Friend's GI, which Enemy's controller held, is left alone and bears no mark, while Enemy's GI,
+-- which Tester's controller held, is Tester's for good, bears the mark, and stays Tester's.
+RunDominatorTakesNewlyFreed = function(onDone)
+	local case = "dominator-takes-newly-freed"
+	local cell = DominatorTakesNewlyFreedCell
+	TestMap.Look(cell)
+
+	local ownController = CreateHoldingFire("mind.swaps", Tester, cell + CVec.New(6, 0), Angle.West)
+	local enemyGi = CreateHoldingFire("e1", Enemy, cell + CVec.New(2, 0))
+	local enemyController = CreateHoldingFire("mind.swaps", Enemy, cell + CVec.New(-6, 0), Angle.East)
+	local friendGi = CreateHoldingFire("e1", Friend, cell + CVec.New(-2, 0))
+	local bystander = CreateHoldingFire("e1", Tester, cell + CVec.New(6, -3))
+	local victim = CreateHoldingFire("e1", Enemy, cell)
+	Trigger.OnKilled(victim, function()
+		Trigger.OnIdle(bystander, function()
+			for _, controller in ipairs({ ownController, enemyController }) do
+				if not controller.IsDead then
+					controller.Kill()
+				end
+			end
+		end)
+	end)
+
+	local bothDead = function() return ownController.IsDead and enemyController.IsDead end
+	Trigger.AfterDelay(SettleDelay, function()
+		TakeThen(case, enemyController, friendGi, function()
+			TakeThen(case, ownController, enemyGi, function()
+				DominateUntil(case, cell, bothDead, function()
+					if friendGi.IsDead or friendGi.Owner ~= Friend or not friendGi.AcceptsCondition("dominated") then
+						TestMap.Report(case, false, "the dominator took Friend's GI that Enemy's controller freed as it "
+							.. "took: " .. Whereabouts(friendGi))
+						return
+					end
+
+					if enemyGi.IsDead or enemyGi.Owner ~= Tester or enemyGi.AcceptsCondition("dominated") then
+						TestMap.Report(case, false, "the dominator lost the GI Tester's controller freed as it took: "
+							.. Whereabouts(enemyGi))
+						return
+					end
+
+					WhileOwnedBy(case, enemyGi, Tester, function()
+						TestMap.Report(case, true, "the dominator took for good, and marked, the GI Tester's controller "
+							.. "freed on the tick it took, and left Friend's GI that Enemy's controller freed then")
+						onDone()
+					end, "the GI left Tester after the dominator took it")
+				end, function()
+					return "the controllers weren't killed as the dominator took: " .. Whereabouts(ownController) .. "; "
+						.. Whereabouts(enemyController)
+				end)
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("psychic-dominator", {
 		"dominator-takes", "dominator-skips-frozen", "dominator-takes-held", "dominator-then-freed", "dominator-takes-pair",
-		"dominator-takes-own-held", "dominator-takes-newly-held", "dominator-takes-transport"
+		"dominator-takes-own-held", "dominator-takes-newly-held", "dominator-takes-transport", "dominator-takes-newly-freed"
 	})
 
 	TestMap.RunInTurn({
 		RunDominatorTakes, RunDominatorSkipsFrozen, RunDominatorTakesHeld, RunDominatorThenFreed, RunDominatorTakesPair,
-		RunDominatorTakesOwnHeld, RunDominatorTakesNewlyHeld, RunDominatorTakesTransport
+		RunDominatorTakesOwnHeld, RunDominatorTakesNewlyHeld, RunDominatorTakesTransport, RunDominatorTakesNewlyFreed
 	})
 end
