@@ -3,13 +3,15 @@
    slaves cannot reach and deploys over it, a yarefn whose ore runs out undeploys and moves on to the next ore,
    a yarefn whose ore lies more than a few cells off moves up to that ore, an smin ordered to deploy among
    slaves that found no ore deploys all the same and moves on, a yarefn whose only ore lies under it moves on
-   rather than deploying over that ore again, and an smin goes only for ore it can reach.
+   rather than deploying over that ore again, an smin goes only for ore it can reach, and an smin hemmed in by
+   water lets no slave out across it.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py slave-miner-seek
    which starts the game on this map and prints the "TEST slave-miner-seek" lines of the lua log.
    Only Tester plays, owning every miner; each case has a lane of its own, far enough from the others that no
-   miner seeks another's ore, with the ore it needs, and for unreachable the water, laid in the map beside it:
+   miner seeks another's ore, with the ore it needs, and for unreachable and hemmed-in the water, laid in the map
+   beside it:
      seek-ore        an smin whose ore lies beyond its slaves' reach drives to it and deploys over it;
      ore-gone        a yarefn whose one cell of ore runs out undeploys and moves on to the next ore;
      move-up         a yarefn whose ore its slaves reach, but more than 4 cells off, moves up to that ore;
@@ -18,7 +20,9 @@
      moves-on        an smin that deployed over ore no slave could then reach undeploys and moves on to the
                      next ore, rather than deploying over the same ore again;
      unreachable     an smin whose nearest ore lies across water lets no slave out for it, and drives instead to
-                     ore it can reach.
+                     ore it can reach;
+     hemmed-in       an smin alone on a cell of ore with water all around lets no slave out across the water,
+                     where none could walk back from.
    How far a miner seeks is set by this map's rules, and no number of slaves is written here. The cases run one
    after another through TestMap.RunInTurn, the camera looking at a case's lane as it starts; a failed case ends
    the run and the later ones fail as not run. The waits for work are slave-miner-test.lua's.
@@ -32,6 +36,7 @@ MoveUpLane = CPos.New(100, 8)
 DeployLackingLane = CPos.New(52, 37)
 MovesOnLane = CPos.New(93, 46)
 UnreachableLane = CPos.New(73, 58)
+HemmedInLane = CPos.New(60, -12)
 
 -- Where each case's yarefn must come to stand: by the ore its miner drives to, from the first cell up to but not
 -- including the second.
@@ -184,6 +189,9 @@ FailIfLetOutBeforeSetOff = function(case, smin)
 	end, function() end)
 end
 
+-- A miner lets its slaves out on its first ticks, so one that has let none out by then never will.
+HemmedInWait = DateTime.Seconds(5)
+
 RunMovesOn = function(onDone)
 	TestMap.Look(MovesOnLane)
 
@@ -225,9 +233,34 @@ RunUnreachable = function(onDone)
 	end)
 end
 
+RunHemmedIn = function(onDone)
+	TestMap.Look(HemmedInLane)
+
+	-- The smin stands alone on its cell of ore, with water all around it, so every free cell it could put a slave
+	-- out on lies across the water.
+	local smin = CreateMiner("smin", HemmedInLane)
+
+	TestMap.Poll(1, HemmedInWait, function()
+		return Utils.Any(smin.Slaves, IsOut)
+	end, function()
+		TestMap.Report("hemmed-in", false, "a slave came out across the water")
+	end, function()
+		if #smin.Slaves == 0 or not Utils.All(smin.Slaves, IsInside) then
+			TestMap.Report("hemmed-in", false, "the smin held no slaves inside")
+			return
+		end
+
+		TestMap.Report("hemmed-in", true, "hemmed in by water, the smin let no slave out across it")
+		Clear(smin.Slaves)
+		Clear({ smin })
+		onDone()
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("slave-miner-seek", { "seek-ore", "ore-gone", "move-up", "deploy-lacking", "moves-on",
-		"unreachable" })
+		"unreachable", "hemmed-in" })
 
-	TestMap.RunInTurn({ RunSeekOre, RunOreGone, RunMoveUp, RunDeployLacking, RunMovesOn, RunUnreachable })
+	TestMap.RunInTurn({ RunSeekOre, RunOreGone, RunMoveUp, RunDeployLacking, RunMovesOn, RunUnreachable,
+		RunHemmedIn })
 end

@@ -351,9 +351,9 @@ namespace OpenRA.Mods.YR.Traits
 		}
 
 		/// <summary>
-		/// Puts <paramref name="child"/> out at the end of the tick on the free cell nearest the actor, off the cells its
-		/// deployed form would stand on, or on the actor's own cell when none is free, walking there from
-		/// <paramref name="centerPosition"/>.
+		/// Puts <paramref name="child"/> out at the end of the tick on the free cell nearest the actor that it could walk
+		/// back from, off the cells its deployed form would stand on, walking there from <paramref name="centerPosition"/>.
+		/// With no such cell, a slave the actor lets out stays inside, and one it frees comes out on the actor's own cell.
 		/// </summary>
 		public override void SpawnIntoWorld(Actor self, Actor child, WPos centerPosition)
 		{
@@ -379,11 +379,16 @@ namespace OpenRA.Mods.YR.Traits
 					: null;
 
 				var positionable = child.Trait<IPositionable>();
-				var cell = w.Map.CellContaining(centerPosition);
-				var subCell = SubCell.Any;
-				foreach (var candidate in w.Map.FindTilesInCircle(cell, LetOutRadius))
+				var origin = w.Map.CellContaining(centerPosition);
+				var cell = origin;
+				var subCell = SubCell.Invalid;
+				foreach (var candidate in w.Map.FindTilesInCircle(origin, LetOutRadius))
 				{
 					if (deployCells != null && Array.IndexOf(deployCells, candidate) >= 0)
+						continue;
+
+					// A slave put out across water or a cliff could never walk back.
+					if (!pathFinder.PathExistsForLocomotor(slaveLocomotor, origin, candidate))
 						continue;
 
 					var free = positionable.GetAvailableSubCell(candidate);
@@ -393,6 +398,21 @@ namespace OpenRA.Mods.YR.Traits
 						subCell = free;
 						break;
 					}
+				}
+
+				if (subCell == SubCell.Invalid)
+				{
+					// The actor tries again the next time it lets slaves out.
+					if (parent == self)
+					{
+						var i = IndexOf(child);
+						if (i >= 0)
+							inside[i] = true;
+
+						return;
+					}
+
+					subCell = SubCell.Any;
 				}
 
 				positionable.SetPosition(child, cell, subCell);
