@@ -367,8 +367,9 @@ above it. "Answer next" (`_force_answer`) puts the run back in its reasoning pha
   one each time, and starts over. Running the same command again resumes an unfinished task;
   `--fresh` starts over. A checkpoint resumes only the chat it came from (a digest of the
   system prompt, the prompt, the model and the effort), and a finished run starts over, as does
-  a failed one, unless it failed as `unreachable`, `unstable` or `outgrown` (Recovery) or
-  by a limit the rerun raises (Limits).
+  a failed one, unless it failed as `unreachable`, `unstable` or `outgrown` (Recovery), as
+  `unchecked`, whose kept answer the rerun's patterns check again, or by a limit the rerun
+  raises (Limits).
 - Every event (segment, termination, continuation, compaction, recovery, validation) is one
   JSON line in `.delegation/events/<task>.jsonl` and on standard error. It records the
   termination reason, the tokens (prompt, reasoning, answer), the context used as a share of
