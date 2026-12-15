@@ -1202,3 +1202,17 @@ target the unit could repair, which ties `Grindable` to the engine's repair trai
 repeats a check the engine keeps private.
 Consequences: an engineer's click on a whole grinder gives the grind cursor, not a
 blocked repair cursor, and the grinder-orders map checks both clicks.
+
+## D-070 — A refinery may stand on an actor without a sprite body (2026-12-15, M4)
+Context: the slave miner takes its slaves' ore in both of its forms, the vehicle and the
+deployed building, and pays for it as the engine's `Refinery` does. `RefineryInfo`
+requires `WithSpriteBodyInfo`, though `Refinery` never uses the sprite body, and the
+vehicle is drawn as a voxel model, so it can't have one.
+Decision: engine patch 0014 drops that requirement and keeps the one on the dock host, so
+both forms take ore with the stock `Refinery`.
+Rejected: a copy of `Refinery` in the mod without the requirement, which would repeat the
+engine's handling of resources and drift from it; a sprite body on the vehicle that is
+never drawn, which would need a sequence of its own for a body it doesn't show.
+Consequences: any actor with a dock host can take resources, a vehicle drawn as a voxel
+model included. Nothing in the engine relies on the requirement, which upstream's bleed
+still has; the patch is an upstream candidate.

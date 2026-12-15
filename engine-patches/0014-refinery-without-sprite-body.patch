@@ -1,0 +1,25 @@
+Lets a refinery stand on an actor that has no sprite body (D-070).
+
+RefineryInfo required WithSpriteBodyInfo, but Refinery never uses the sprite
+body: it takes resources, pays for them and shows cash ticks, all of which an
+actor drawn as a voxel model can do as well. The requirement kept a vehicle
+that takes deliveries, such as a mobile miner that its harvesters unload into,
+from using the refinery. It now requires only the dock host it serves.
+
+diff -ruN a/OpenRA.Mods.Common/Traits/Buildings/Refinery.cs b/OpenRA.Mods.Common/Traits/Buildings/Refinery.cs
+--- a/OpenRA.Mods.Common/Traits/Buildings/Refinery.cs
++++ b/OpenRA.Mods.Common/Traits/Buildings/Refinery.cs
+@@ -13,12 +13,11 @@
+ using System.Collections.Generic;
+ using System.Linq;
+ using OpenRA.Mods.Common.Effects;
+-using OpenRA.Mods.Common.Traits.Render;
+ using OpenRA.Traits;
+ 
+ namespace OpenRA.Mods.Common.Traits
+ {
+-	public class RefineryInfo : TraitInfo, Requires<WithSpriteBodyInfo>, Requires<IDockHostInfo>
++	public class RefineryInfo : TraitInfo, Requires<IDockHostInfo>
+ 	{
+ 		[Desc("Store resources in silos. Adds cash directly without storing if set to false.")]
+ 		public readonly bool UseStorage = true;
