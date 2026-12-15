@@ -171,6 +171,11 @@ Each is a case of the grinder's test map, checked against a break of what it tes
 - `WithAcceptDeliveredCashOverlay`, a render trait on the building: plays an overlay
   sequence once for each unit taken in, unless it is still playing, and grants a condition
   while it plays.
+- `GrindableProperties` and `ClickOrderProperties`: Lua's `OrderGrind` on a unit, which
+  orders it into a grinder as a player does, and `ClickOrderFor`, the order that a player's
+  plain click on an actor would give the unit. A script's orders bypass the priorities by
+  which a click picks one of the orders that could apply, so the maps check that pick
+  through it.
 
 The YAML puts `Grindable` on the infantry and vehicle templates, and `Grinder` and
 `WithAcceptDeliveredCashOverlay` on the grinder, the one building whose rules set
