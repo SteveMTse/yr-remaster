@@ -99,8 +99,9 @@ deploying alone: the riding form's slaves may still gather the ore by a site lef
 names these keys and the move toward better ore, but not the rest of the loop: the idle
 wait, the drive-and-deploy, the stock-taking and reading the correction as a distance are
 our reading, a DECISIONS entry. A player's order stops the seeking until the miner is idle
-again. `SlaveMinerSeeking` holds these rules in whole ticks and cells, apart from the
-world, so that tests can pin them down.
+again, and an order queued behind a seek takes over from it: the miner carries the order
+out and doesn't deploy where it ends. `SlaveMinerSeeking` holds these rules in whole ticks
+and cells, apart from the world, so that tests can pin them down.
 
 `SlaveMinerOre` searches for the slaves' ore: whether they have any where the undeployed
 miner comes to rest, and the deployed miner's stock-take. It walks the cells nearest first,
@@ -324,6 +325,8 @@ Each of these is a test-map case below, checked against a break of what it tests
 - The miner put into a grinder: its slaves are freed to its owner, as a sold one's are.
 - The deployed miner stopped as it begins to undeploy to seek ore: a later undeploy of a
   player's doesn't seek at once.
+- An order queued behind the seek: the miner carries it out, and doesn't deploy where it
+  ends.
 - The nearest ore across water: no slave goes out for it, and the miner drives to ore it
   can reach.
 - A miner hemmed in by water: no slave comes out across it.
@@ -379,6 +382,8 @@ New classes, each with what it extends and the interfaces it implements:
 - `SlaveHarvest`: a slave's top-level activity; harvests with the engine's
   `FindAndDeliverResources`, or rides back in when its miner calls it.
 - `ReturnToSlaveMiner`: follows the miner and is taken in within `DockRange`.
+- `DeployAtSeekSite`: the deploy at the end of a seek; it deploys only where the seek's
+  move took the miner, and only while no order waits behind it.
 - `SlaveMinerSeeking`: the seeking rules in whole ticks and cells: when an idle miner seeks
   ore, and when a deployed one leaves or, unless it never does, moves up.
 - `SlaveMinerStockTaking`: the distances a deployed miner moves up by, and from them
@@ -462,6 +467,8 @@ on slaves freed, also ask whether each takes an order: none while enslaved, all 
 - Slave not ground — a click on its owner's grinder gives a slave at work no order to go
   in, though it gives that order to a slave of no miner's.
 - Seeking ore — an idle miner drives to ore beyond its slaves' reach and deploys over it.
+- Queued order — a miner given a move queued behind its seek carries it out, and doesn't
+  deploy where it ends.
 - Ore gone — the deployed miner whose ore has run out moves on to the next ore.
 - Moving up — the deployed miner moves up to ore that its slaves must walk to.
 - Deployed short — a miner that a player deploys short of its ore moves up to it.

@@ -1224,16 +1224,17 @@ measures from or what the correction compares.
 Decision: an undeployed miner that has stood idle for the kick delay drives to the
 nearest ore it can reach within the long scan, by the engine's path search, where its
 deployed form can stand and would stay, or, where no such site lies within that scan,
-where its slaves would still find ore, and deploys once it stands on that cell. A
-deployed one that stands idle takes stock once every kick delay: it undeploys to look
-further off when its slaves found no ore over the whole delay, and to move up when its
-nearest ore outside its own footprint lies within the short scan but farther than the
-correction, unless its own seek brought it down where it would move up at once, from
-where it never moves up; one that a player, a script or a map brought down moves up. It
-would stay where its slaves would find ore outside its footprint, within their scan, that
-it wouldn't move up to. One that undeploys to seek seeks again at once, and never deploys
-on a cell of a deployed form it has left since its slaves last found ore; those cells go
-on with it through every transform. Distances are whole cells rounded up.
+where its slaves would still find ore, and deploys once it stands on that cell, unless an
+order queued behind the seek has taken over. A deployed one that stands idle takes stock
+once every kick delay: it undeploys to look further off when its slaves found no ore over
+the whole delay, and to move up when its nearest ore outside its own footprint lies
+within the short scan but farther than the correction, unless its own seek brought it
+down where it would move up at once, from where it never moves up; one that a player, a
+script or a map brought down moves up. It would stay where its slaves would find ore
+outside its footprint, within their scan, that it wouldn't move up to. One that undeploys
+to seek seeks again at once, and never deploys on a cell of a deployed form it has left
+since its slaves last found ore; those cells go on with it through every transform.
+Distances are whole cells rounded up.
 Rejected: the correction as how much nearer the new ore must be than the miner's own,
 which has no distance to compare once the miner stands on its ore; searching every tick,
 which costs a cell search per miner per tick for an answer that changes slowly; counting

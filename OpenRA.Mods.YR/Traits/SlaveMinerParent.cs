@@ -11,10 +11,10 @@
 
 using System;
 using System.Linq;
-using OpenRA.Activities;
 using OpenRA.Mods.Common.Pathfinder;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.RA2.Traits;
+using OpenRA.Mods.YR.Activities;
 using OpenRA.Primitives;
 using OpenRA.Traits;
 
@@ -650,14 +650,11 @@ namespace OpenRA.Mods.YR.Traits
 			else
 				return;
 
-			// A move that stops short, as when others have come to stand on the cell, would deploy where no slave may reach
-			// the ore: the actor stays undeployed there and seeks again.
+			// A move that stops short, as when others have come to stand on the cell, leaves the actor undeployed there, to
+			// seek again, and an order queued behind the seek takes over from it.
 			self.QueueActivity(false, move.MoveTo(cell));
-			self.QueueActivity(new CallFunc(() =>
+			self.QueueActivity(new DeployAtSeekSite(cell, () =>
 			{
-				if (self.Location != cell)
-					return;
-
 				deployingAtSeekSite = true;
 				transforms.DeployTransform(true);
 			}));

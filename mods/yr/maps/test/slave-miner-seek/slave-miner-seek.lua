@@ -9,17 +9,20 @@
    yarefn whose slaves find nowhere to come out undeploys to seek ore, an smin with nowhere its yarefn would stay
    deploys where its slaves would still gather, but where it would stay first, an smin goes back to no site it
    left until its slaves have found ore again, a yarefn with nowhere ahead to deploy comes down where it stood and
-   stays, a yarefn a player deploys short of ore moves up to it all the same, and a yarefn standing over ore moves
-   on once its slaves have gathered the ore they can reach.
+   stays, a yarefn a player deploys short of ore moves up to it all the same, a yarefn standing over ore moves on once
+   its slaves have gathered the ore they can reach, and an smin carries out a move queued behind its seek rather than
+   deploying where the move ends.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py slave-miner-seek
    which starts the game on this map and prints the "TEST slave-miner-seek" lines of the lua log.
-   Only Tester plays, owning every miner; moves-on and stopped-undeploy share a lane and its walls, move-up and
-   deployed-short a lane and its ore, and each other case has a lane of its own, far enough from the others that
-   no miner seeks another's ore, with the ore it needs, and for unreachable and hemmed-in the water, laid in the
-   map beside it:
+   Only Tester plays, owning every miner; moves-on and stopped-undeploy share a lane and its walls, seek-ore and
+   queued-order a lane and its ore, move-up and deployed-short another, and each other case has a lane of its own, far
+   enough from the others that no miner seeks another's ore, with the ore it needs, and for unreachable and hemmed-in
+   the water, laid in the map beside it:
      seek-ore        an smin whose ore lies beyond its slaves' reach drives to it and deploys over it;
+     queued-order    an smin given a move queued behind its seek, as it sets off for seek-ore's ore, carries the move
+                     out and doesn't deploy where it ends; it plays on seek-ore's lane, once seek-ore is done;
      ore-gone        a yarefn whose one cell of ore runs out undeploys and moves on to the next ore;
      move-up         a yarefn whose ore its slaves reach, but more than 4 cells off, moves up to that ore;
      deployed-short  an smin deployed short of move-up's ore, as a player may deploy it, turns into a yarefn that
@@ -171,6 +174,52 @@ RunSeekOre = function(onDone)
 	end)
 end
 
+RunQueuedOrder = function(onDone)
+	local case = "queued-order"
+	TestMap.Look(SeekOreLane)
+
+	-- Its seek sets off for seek-ore's ore once it has stood idle for its kick delay. A move back to where it started,
+	-- queued behind the seek as it sets off, takes over from it: the smin must carry the move out and stay undeployed
+	-- where it ends, rather than deploy there, as it would if the seek's deploy waited behind the move.
+	local smin = CreateMiner("smin", SeekOreLane)
+	TestMap.Poll(1, WorkTimeout, function()
+		return not smin.IsIdle
+	end, function()
+		smin.Move(SeekOreLane)
+		TestMap.Poll(1, WorkTimeout, function()
+			return smin.IsDead or smin.Location ~= SeekOreLane
+		end, function()
+			TestMap.Poll(1, WorkTimeout, function()
+				return smin.IsDead or smin.Location == SeekOreLane
+			end, function()
+				if smin.IsDead then
+					TestMap.Report(case, false, "the smin deployed before it carried out the move queued behind its seek")
+					return
+				end
+
+				Trigger.AfterDelay(QueuedOrderWatch, function()
+					if smin.IsDead then
+						TestMap.Report(case, false, "the smin deployed where the move queued behind its seek ended")
+						return
+					end
+
+					TestMap.Report(case, true, "the smin carried out the move queued behind its seek, and stayed"
+						.. " undeployed where it ended")
+					Clear(smin.Slaves)
+					Clear({ smin })
+					onDone()
+				end)
+			end, function()
+				TestMap.Report(case, false, "the smin never came back to where the queued move took it")
+			end)
+		end, function()
+			TestMap.Report(case, false, "the smin never left on its seek")
+		end)
+	end, function()
+		TestMap.Report(case, false, "the smin never set off to seek ore")
+	end)
+end
+
 RunOreGone = function(onDone)
 	TestMap.Look(OreGoneLane)
 
@@ -287,6 +336,10 @@ NoReturnWatch = DateTime.Seconds(25)
 -- How long no-return waits to undeploy the yarefn it has deployed: until its deploy is done, and before it would take
 -- stock and leave by itself.
 UndeployOrderDelay = DateTime.Seconds(5)
+
+-- How long queued-order's smin must stay undeployed where the move queued behind its seek ends: less than its kick
+-- delay, after which it seeks again.
+QueuedOrderWatch = DateTime.Seconds(3)
 
 -- Where deployed-short's smin stands, so that the yarefn it deploys into stands where move-up's started.
 DeployedShortRiding = CPos.New(MoveUpLane.X + 1, MoveUpLane.Y + 1)
@@ -746,11 +799,11 @@ RunOreUnderneath = function(onDone)
 end
 
 WorldLoaded = function()
-	TestMap.Start("slave-miner-seek", { "seek-ore", "ore-gone", "move-up", "deployed-short", "deploy-lacking",
-		"moves-on", "stopped-undeploy", "unreachable", "hemmed-in", "lone-cells", "no-way-out", "sparse",
-		"stay-first", "no-return", "no-site-ahead", "ore-underneath" })
+	TestMap.Start("slave-miner-seek", { "seek-ore", "queued-order", "ore-gone", "move-up", "deployed-short",
+		"deploy-lacking", "moves-on", "stopped-undeploy", "unreachable", "hemmed-in", "lone-cells", "no-way-out",
+		"sparse", "stay-first", "no-return", "no-site-ahead", "ore-underneath" })
 
-	TestMap.RunInTurn({ RunSeekOre, RunOreGone, RunMoveUp, RunDeployedShort, RunDeployLacking, RunMovesOn,
-		RunStoppedUndeploy, RunUnreachable, RunHemmedIn, RunLoneCells, RunNoWayOut, RunSparse, RunStayFirst,
-		RunNoReturn, RunNoSiteAhead, RunOreUnderneath })
+	TestMap.RunInTurn({ RunSeekOre, RunQueuedOrder, RunOreGone, RunMoveUp, RunDeployedShort, RunDeployLacking,
+		RunMovesOn, RunStoppedUndeploy, RunUnreachable, RunHemmedIn, RunLoneCells, RunNoWayOut, RunSparse,
+		RunStayFirst, RunNoReturn, RunNoSiteAhead, RunOreUnderneath })
 end
