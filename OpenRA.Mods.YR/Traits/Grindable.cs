@@ -1,0 +1,92 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using System.Collections.Generic;
+using OpenRA.Mods.Common.Orders;
+using OpenRA.Mods.Common.Traits;
+using OpenRA.Primitives;
+using OpenRA.Traits;
+
+namespace OpenRA.Mods.YR.Traits
+{
+	[Desc("Lets the owner order the unit into a grinder of its own, which pays for it, as docs/design/grinder.md describes.")]
+	public class GrindableInfo : TraitInfo, Requires<IMoveInfo>, IRulesetLoaded
+	{
+		[Desc("What a grinder pays for the unit, whatever its cost and whoever owns it. Zero pays a share of its cost.")]
+		public readonly int Value = 0;
+
+		[CursorReference]
+		[Desc("Cursor shown over a grinder that takes the unit in.")]
+		public readonly string Cursor = "enter";
+
+		[VoiceReference]
+		public readonly string Voice = "Action";
+
+		[Desc("Color of the line to the grinder.")]
+		public readonly Color TargetLineColor = Color.Yellow;
+
+		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo ai)
+		{
+			throw new NotImplementedException();
+		}
+
+		public override object Create(ActorInitializer init) { return new Grindable(this); }
+	}
+
+	public class Grindable : IIssueOrder, IResolveOrder, IOrderVoice
+	{
+		public const string GrindOrder = "Grind";
+
+		public readonly GrindableInfo Info;
+
+		public Grindable(GrindableInfo info)
+		{
+			Info = info;
+		}
+
+		IEnumerable<IOrderTargeter> IIssueOrder.Orders
+		{
+			get { throw new NotImplementedException(); }
+		}
+
+		Order IIssueOrder.IssueOrder(Actor self, IOrderTargeter order, in Target target, bool queued)
+		{
+			throw new NotImplementedException();
+		}
+
+		string IOrderVoice.VoicePhraseForOrder(Actor self, Order order)
+		{
+			throw new NotImplementedException();
+		}
+
+		void IResolveOrder.ResolveOrder(Actor self, Order order)
+		{
+			throw new NotImplementedException();
+		}
+
+		sealed class GrindOrderTargeter : UnitOrderTargeter
+		{
+			public GrindOrderTargeter(GrindableInfo info)
+				: base(GrindOrder, 5, info.Cursor, false, true) { }
+
+			public override bool CanTargetActor(Actor self, Actor target, TargetModifiers modifiers, ref string cursor)
+			{
+				throw new NotImplementedException();
+			}
+
+			public override bool CanTargetFrozenActor(Actor self, FrozenActor target, TargetModifiers modifiers, ref string cursor)
+			{
+				throw new NotImplementedException();
+			}
+		}
+	}
+}
