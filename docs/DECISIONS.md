@@ -1287,3 +1287,19 @@ Consequences: a slave that walks back with a load across those cells, or unloads
 still refuses a player's deploy order given then, and the player gives it again, as with
 any blocked deploy. The miner's own seeking calls its slaves in while it drives, so it
 deploys where it stops.
+
+## D-075 — A harvester's claim on a cell is recorded again (2026-12-15, M4)
+Context: a harvester claims the cell it goes to harvest, so that harvesters of a side and
+its allies don't go for the same cell. Since upstream's 058b725ca9, of July 2024,
+`ResourceClaimLayer.TryClaimCell` hasn't added the claimer to the cell's list, so no
+claim holds and harvesters that search on the same tick all go for the nearest cell. A
+slave miner lets its slaves out together, so every slave set off for the nearest ore, and
+the case of slaves that find none standing by a miner ordered to deploy
+(`deploy-lacking`) could not happen.
+Decision: engine patch 0015 adds the claimer to the list again.
+Rejected: a claim layer of the mod's own, which the engine's `FindAndDeliverResources`
+and `HarvestResource`, with which the slaves gather, can't use without copies of both.
+Consequences: every harvester claims its cell again, as before that commit: the slaves,
+the RA2 mod's harvesters, the cells a player's harvest order picks and those the
+harvester bot module sends idle harvesters to. Upstream's bleed still lacks the line; the
+patch is an upstream candidate.
