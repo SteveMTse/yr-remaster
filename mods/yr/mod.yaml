@@ -133,6 +133,8 @@ Rules:
 	yr|rules/soviet-naval.yaml
 	yr|rules/allied-structures.yaml
 	yr|rules/soviet-structures.yaml
+	yr|rules/yuri-structures.yaml
+	yr|rules/yuri-vehicles.yaml
 	yr|rules/aircraft.yaml
 	yr|rules/cargo.yaml
 	yr|rules/open-topped.yaml
@@ -159,6 +161,7 @@ Sequences:
 	yr|sequences/infantry.yaml
 	yr|sequences/allied-structures.yaml
 	yr|sequences/soviet-structures.yaml
+	yr|sequences/yuri-structures.yaml
 	yr|sequences/vehicles.yaml
 	yr|sequences/aircraft.yaml
 	yr|sequences/misc.yaml
@@ -248,6 +251,7 @@ Weapons:
 	yr|weapons/cannons.yaml
 	yr|weapons/missiles.yaml
 	yr|weapons/zaps.yaml
+	yr|weapons/psychic.yaml
 	yr|weapons/imported/values.yaml
 
 Voices:

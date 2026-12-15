@@ -70,3 +70,9 @@ actor-boris =
     air strike by a team of jets.
       Strong vs Infantry, Structures
       Weak vs Vehicles, Aircraft
+
+actor-yappet =
+    .power-description =
+    Blasts an area, then takes for good every enemy
+    unit left in it that is on the ground and can be
+    mind-controlled.

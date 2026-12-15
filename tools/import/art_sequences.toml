@@ -71,3 +71,41 @@ file = "ngbnkr.shp"
 name = "make"
 key = "Buildup"
 file = "ngbnkrmk.shp"
+
+[[building]]
+image = "yapsyt"
+art = "YAPSYT"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygpsytmk.shp"
+
+[[building.sequence]]
+name = "idle-active"
+key = "ActiveAnim"
+file = "ygpsyt_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-active"
+key = "ActiveAnimDamaged"
+file = "ygpsyt_a.shp"
+
+[[building]]
+image = "yappet"
+art = "YAPPET"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygppetmk.shp"
+
+[[building.sequence]]
+name = "idle-active"
+key = "ActiveAnim"
+file = "ygppet_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-active"
+key = "ActiveAnimDamaged"
+file = "ygppet_a.shp"

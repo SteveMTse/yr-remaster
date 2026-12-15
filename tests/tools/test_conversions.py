@@ -90,6 +90,20 @@ def test_percent(text: str, value: int) -> None:
     assert c.percent(text) == value
 
 
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [("0", 0), ("100", 100), ("37", 37), (" 37 ", 37), ("+5", 5), ("37%", 37), ("100%", 100)],
+)
+def test_whole_percent(text: str, value: int) -> None:
+    assert c.whole_percent(text) == value
+
+
+@pytest.mark.parametrize("text", ["101", "-1", "0.5", ".5", "150%", "-5%", "", "x"])
+def test_whole_percent_rejects(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.whole_percent(text)
+
+
 @pytest.mark.parametrize(("text", "value"), [("0", 0), ("125", 125), ("-100", -100), ("+5", 5), (" 42 ", 42)])
 def test_integer(text: str, value: int) -> None:
     assert c.integer(text) == value
@@ -196,6 +210,7 @@ def test_conversions_by_name() -> None:
         "armor",
         "minutes",
         "percent",
+        "whole_percent",
         "csf_key",
         "actor_name",
         "pitch",
@@ -377,6 +392,7 @@ def test_omni_crush_resistance_keeps_the_vehicle_class(text: str, classes: str) 
         ("minutes", "10", "15000"),
         ("percent", "0.75", "75"),
         ("percent", "25%", "25"),
+        ("whole_percent", "35", "35"),
         ("csf_key", "Name:E1", "csf-name-e1"),
         ("occupier_cargo", "yes", "Occupier"),
         ("occupier_cargo", "no", "Infantry"),

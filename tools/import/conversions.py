@@ -21,6 +21,7 @@ WDIST_PER_LEPTON = 4
 SPEED_FACTOR = 15
 FACING_RATE_FACTOR = 4
 TICKS_PER_MINUTE = 1500
+HUNDRED_PERCENT = 100
 # WAngle steps in a right angle: the original's pitches are fractions of one.
 QUARTER_TURN = 256
 
@@ -144,6 +145,20 @@ def percent(text: str) -> int:
     if percent_match is not None:
         return int(percent_match.group(1))
     return (fixed(stripped) * 100 + FIXED_ONE // 2) // FIXED_ONE
+
+
+def whole_percent(text: str) -> int:
+    """Read a percentage the original writes as a whole number, ``N`` or ``N%``, from 0 to 100.
+
+    Unlike `percent`, a plain number is the percentage itself: read as a fraction, it would come out a
+    hundred times too large.
+    """
+    stripped = text.strip()
+    percent_match = _PERCENT_PATTERN.fullmatch(stripped)
+    value = int(percent_match.group(1)) if percent_match is not None else integer(stripped)
+    if not 0 <= value <= HUNDRED_PERCENT:
+        raise ConversionError(f"not a percentage from 0 to {HUNDRED_PERCENT}: {text!r}")
+    return value
 
 
 def frames_to_ticks(text: str) -> int:
@@ -334,6 +349,10 @@ def _percent_yaml(text: str) -> str:
     return str(percent(text))
 
 
+def _whole_percent_yaml(text: str) -> str:
+    return str(whole_percent(text))
+
+
 def _pitch_yaml(text: str) -> str:
     return str(pitch(text))
 
@@ -357,6 +376,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "armor": armor,
     "minutes": _minutes_yaml,
     "percent": _percent_yaml,
+    "whole_percent": _whole_percent_yaml,
     "csf_key": csf_key,
     "actor_name": actor_name,
     "pitch": _pitch_yaml,

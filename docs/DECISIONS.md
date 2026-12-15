@@ -917,3 +917,111 @@ turn comes during the hold, as the engine's `Transform` gives up on a deploy tha
 happen then, and the yard stays, as it does when the undeploy is ordered during the hold.
 A held unit that undeploys to move, as a deployed desolator does, undeploys and moves
 only once the hold ends. The patch is an upstream candidate.
+
+## D-056 — A controller's capacity is its weapon's damage, and only a capacity of one switches (2026-12-14, M4)
+Context: the original gives a mind controller as many units as its primary control
+weapon's `Damage`, never the elite weapon's, according to ModEnc's MindControl page.
+ModEnc gives two answers to what a full controller does with a new target: its
+MindControl page says it takes no other until one of its own dies and that a capacity
+above one keeps its links, and its OverloadCount page says a value of one makes the unit
+switch targets. Upstream's `MindController` has a capacity and a choice to discard the
+oldest unit or refuse the new one.
+Decision: the importer sets each controller's `Capacity` from its weapon and
+`DiscardOldest` only for a capacity of one: a controller of capacity one, like upstream's
+Yuri, lets its unit go to take another, and one of a larger capacity, when full, takes no
+other. A controller that refuses when full has its control armament require its
+controlling condition to number fewer than its capacity, so it doesn't fire at what it
+can't take.
+Rejected: discarding at every capacity, upstream's default, which the MindControl page
+contradicts; refusing at every capacity, which the OverloadCount page and upstream's Yuri
+contradict.
+Consequences: which reading the original follows for a capacity above one is unverified;
+M5's faithfulness pass compares.
+
+## D-057 — The Mastermind's overload is one `ChangesHealth` per level (2026-12-14, M4)
+Context: the Mastermind's weapon has `InfiniteMindControl`: it holds any number of units,
+and how many it holds picks an overload level from those that `OverloadCount`,
+`OverloadDamage` and `OverloadFrames` give by position (ModEnc's InfiniteMindControl,
+OverloadDamage and OverloadFrames pages). Upstream's `MindController` stacks its
+controlling condition once per unit it holds.
+Decision: the Mastermind's `MindController` has an unlimited capacity, and the importer,
+which stops with an error if the three lists differ in length or a level's count isn't
+above the previous level's, writes one engine `ChangesHealth` per level that does harm:
+its step is the level's damage, taken off, its delay the level's interval, its health
+threshold above full health so that it harms at any health, and it requires the
+controlling condition to number more than the previous level's count, or more than none
+for the first level, and no more than its own, the last level with no upper bound. A
+level whose damage is zero gets no `ChangesHealth`. The damage goes through the
+Mastermind's damage modifiers and has a death type of its own.
+Rejected: an overload trait of our own, which would count the units the condition already
+counts and hurt the actor as `ChangesHealth` already does; reading the levels the other
+way round, with a count equal to a level's count in the next level, which ModEnc's
+wording doesn't support.
+Consequences: a Mastermind that a temporal beam holds takes no overload damage, as it
+takes no damage of any other kind (D-052). Dying of the overload frees its units as any
+death does. The level at a count equal to a level's is unverified; M5 compares.
+
+## D-058 — A controller that changes hands frees its units (2026-12-14, M4)
+Context: upstream's `MindController` frees the units it holds when it dies, is disposed
+of or is disabled, but not when its own owner changes, so a controller that changes
+hands, as one riding in a transport that another side takes does, would keep units of its
+old side that answer to a master of its new one. Nothing we have read says what the
+original does.
+Decision: `MindController` implements `INotifyOwnerChanged` and frees every unit it holds
+when its owner changes, as its death does. Its freeing also passes over a unit whose
+master it no longer is: a unit that left it earlier in the tick stays on its list until
+the frame's end, and freeing it again would send it from whoever has it now back to its
+creator. These are our two changes to upstream's mind control, and upstream candidates.
+Rejected: a trait of ours that walks the controller's units on its change of owner, which
+would repeat `MindController`'s own freeing; keeping the units with the controller's new
+side, which would let a side take a third side's units by taking the transport their
+controller rides in.
+Consequences: a controller that changes hands, by whatever means, lets its units go, as a
+unit that changes hands goes free of a temporal beam (D-052). Whether the original does
+so is unverified; M5 compares.
+
+## D-059 — The psychic dominator's control is a plain change of owner (2026-12-14, M4)
+Context: the psychic dominator blasts an area and takes every unit left in a smaller one
+for its owner for good, by `DominatorWarhead`, `DominatorDamage`, `DominatorCaptureRange`
+and `DominatorFireAtPercentage` (ModEnc's pages of those names). ModEnc says it takes no
+building, no unit in the air and no immune unit, but not whether it blasts before it
+takes or whether it takes allies' units. Upstream has no such power, and its
+`MindControllable` links a unit only to a controller.
+Decision: `PsychicDominatorPower`, a support power of ours, starts a world effect that
+plays the first effect, blasts at its share of the effect's length, and on the next tick,
+once the units the blast killed are gone, changes the owner of every enemy ground unit
+left within the range, if it has an enabled `MindControllable`, grants each such unit a
+condition for the mark of a unit held for good, and plays the second effect. A held unit
+taken so loses its master at once, before its owner changes at the frame's end, which
+frees its controller's slot and keeps a controller that frees its units later in the
+tick, as one the power takes with it does, from sending it back; a controller that takes
+it later records its new owner as its creator, since `LinkMaster` records the creator of
+a unit with no master.
+Rejected: a stand-in controller of the power's, which would have to be unkillable and
+never removed, since a controller frees its units when it dies or goes; a new
+`MindControllable` method for a link without a master, which a plain change of owner
+makes unneeded; the engine's `GrantExternalConditionPower`, whose area is a rectangle of
+cells and which acts at once.
+Consequences: nothing sends a unit the dominator took back to its old owner. The blast
+comes before the take, so a unit the blast kills isn't taken, and only units of the
+owner's enemies are taken; both choices are unverified, and M5 compares.
+
+## D-060 — A controller needn't count its units by a condition (2026-12-14, M4)
+Context: upstream's `MindController` requires a `ControllingCondition`, which it grants
+once per unit it holds, though its code already passes over an empty one. What counts by
+it in our new controllers' rules, the gate on the armaments of a controller that refuses
+a unit once full and the Mastermind's overload, comes from the importer. A controller for
+which the import writes neither, as every one is in CI, which has none of the original's
+rules, would grant a condition that nothing consumes, which the engine's lint warns of.
+Decision: `ControllingCondition` is optional, as the trait's code already allows. A
+controller's hand-written rules name a condition only where they count by it themselves,
+as upstream's Yuri's do, and the importer names the `[[controller]]` row's wherever it
+writes something that counts by it and the rules name none. `CheckMindControl` reports a
+controller that refuses a unit once full and names no condition, since nothing could then
+stop its armaments firing at what it can't take.
+Rejected: naming the condition in the hand-written rules and consuming it there through a
+trait with no other purpose, only to quiet the lint; accepting the warning, which our
+quality bar forbids.
+Consequences: our third change to upstream's mind control, after D-058's two, and an
+upstream candidate: the field's requirement contradicts the trait's own handling of an
+empty condition.

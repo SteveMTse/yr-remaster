@@ -31,9 +31,8 @@ namespace OpenRA.Mods.RA2.Traits
 		public readonly bool DiscardOldest = true;
 
 		[Desc("Condition to grant to self when controlling actors. Can stack up by the number of enslaved actors. " +
-			"You can use this to forbid firing of the dummy MC weapon.")]
+			"You can use this to forbid firing of the dummy MC weapon. Leave it out if nothing needs the count.")]
 		[GrantedConditionReference]
-		[FieldLoader.Require]
 		public readonly string ControllingCondition = null;
 
 		[Desc("The sound played when the unit is mindcontrolled.")]
@@ -42,7 +41,7 @@ namespace OpenRA.Mods.RA2.Traits
 		public override object Create(ActorInitializer init) { return new MindController(this); }
 	}
 
-	public sealed class MindController : PausableConditionalTrait<MindControllerInfo>, INotifyAttack, INotifyKilled, INotifyActorDisposing
+	public sealed class MindController : PausableConditionalTrait<MindControllerInfo>, INotifyAttack, INotifyKilled, INotifyActorDisposing, INotifyOwnerChanged
 	{
 		readonly List<Actor> slaves = new();
 
@@ -123,7 +122,11 @@ namespace OpenRA.Mods.RA2.Traits
 				if (s.IsDead || s.Disposed)
 					continue;
 
-				s.Trait<MindControllable>().RevokeMindControl(s);
+				// A unit that left this controller earlier in the tick stays on the list until the frame's end, and
+				// freeing it again would send it from whoever has it now back to its creator.
+				var mindControllable = s.Trait<MindControllable>();
+				if (mindControllable.Master == self)
+					mindControllable.RevokeMindControl(s);
 			}
 
 			slaves.Clear();
@@ -137,6 +140,12 @@ namespace OpenRA.Mods.RA2.Traits
 		}
 
 		void INotifyActorDisposing.Disposing(Actor self)
+		{
+			ReleaseSlaves(self);
+		}
+
+		// Units held for the old owner would otherwise answer to a master that now fights for another side.
+		void INotifyOwnerChanged.OnOwnerChanged(Actor self, Player oldOwner, Player newOwner)
 		{
 			ReleaseSlaves(self);
 		}

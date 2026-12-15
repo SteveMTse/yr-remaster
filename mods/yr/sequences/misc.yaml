@@ -1,6 +1,23 @@
-# The spy plane's and the force shield's sidebar icons.
+# The spy plane's, the force shield's and the psychic dominator's sidebar icons.
 icon:
 	spyplane:
 		Filename: spypicon.shp
 	forceshield:
 		Filename: forcicon.shp
+	psychicdominator:
+		Filename: pdomicon.shp
+
+# The psychic dominator's two effects at its target: the first plays from the power's start, the second from the take.
+psychicdominator:
+	first:
+		Filename: pdfxcld.shp
+		Length: *
+	second:
+		Filename: pdfxloc.shp
+		Length: *
+
+# The mark over a unit the psychic dominator took for good.
+dominated:
+	mark:
+		Filename: mindanimr.shp
+		Length: *

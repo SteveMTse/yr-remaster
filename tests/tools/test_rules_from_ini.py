@@ -198,9 +198,12 @@ def test_the_committed_mapping_loads() -> None:
         "GrantExternalConditionPower",
         "WeatherControlSupportPower",
         "AirstrikePower",
+        "PsychicDominatorPower",
     )
+    assert MAPPING.harmless_warhead_flags == ("MindControl",)
     assert MAPPING.power_rows == (
         r.PowerRow("RechargeTime", "ChargeInterval", "minutes", "BuildingTypes", powers),
+        r.PowerRow("UIName", "Name", "csf_key", "BuildingTypes", powers),
     )
     assert MAPPING.bonus_rows == (
         r.BonusRow(
@@ -504,7 +507,8 @@ def test_main_writes_both_files(tmp_path: pathlib.Path, capsys: pytest.CaptureFi
     out = capsys.readouterr().out.splitlines()
     assert out[0] == "3 actors and 3 weapons: 28 values, 20 differ from the hand-written rules"
     assert out[2] == "0 spawners' loads and 0 missiles' flights"
-    assert out[3] == f"wrote {rules_out} and {weapons_out}"
+    assert out[3] == "0 controllers' holds, 0 controllers' overloads and 0 templates that flags give"
+    assert out[4] == f"wrote {rules_out} and {weapons_out}"
     assert "kept hand-written: [TPET] Speed=x: not an integer: 'x'" in out
     assert out[-3:] == [
         "2 INI types have no actor in the mod yet",
@@ -518,7 +522,7 @@ def test_main_dry_run_writes_nothing(tmp_path: pathlib.Path, capsys: pytest.Capt
     assert code == 0
     assert not rules_out.exists()
     assert not weapons_out.exists()
-    assert capsys.readouterr().out.splitlines()[3].startswith("would write ")
+    assert capsys.readouterr().out.splitlines()[4].startswith("would write ")
 
 
 def test_main_refuses_an_output_in_the_repository_outside_imported_folders(
@@ -702,6 +706,7 @@ Speed=6
 [TRechargePower]
 RechargeTime=4
 SideTimer=90
+UIName=Name:TRecharge
 
 [TTickTime]
 RechargeTime=x
@@ -744,6 +749,15 @@ list = "BuildingTypes"
 traits = ["ChargeUp"]
 """
 
+_NAME_POWER_ROW = """\
+[[support_power]]
+ini = "UIName"
+field = "Name"
+conversion = "csf_key"
+list = "BuildingTypes"
+traits = ["ChargeUp"]
+"""
+
 _GOOD_BONUS_ROW = """\
 [[cost_bonus]]
 ini = "UnitsCostBonus"
@@ -755,12 +769,15 @@ conversion = "percent"
 
 
 def _import_with(
-    mapping_toml: str, rules: str = TABLE_RULES, index: str | None = None
+    mapping_toml: str,
+    rules: str = TABLE_RULES,
+    index: str | None = None,
+    string_keys: frozenset[str] = frozenset(),
 ) -> tuple[dict[str, Any], dict[str, Any], r.ImportSummary]:
     """Import `rules` with a mapping read from TOML text and return the plain trees and summary."""
     actors, weapons = r.index_from_json(index or TABLE_INDEX)
     actor_tree, weapon_tree, summary = r.import_rules(
-        ini.parse_ini(rules, "rulesmd.ini"), r.load_mapping(mapping_toml), actors, weapons, frozenset()
+        ini.parse_ini(rules, "rulesmd.ini"), r.load_mapping(mapping_toml), actors, weapons, string_keys
     )
     return _plain(actor_tree), _plain(weapon_tree), summary
 
@@ -843,8 +860,24 @@ def test_two_power_rows_write_both_their_fields() -> None:
     assert actor_tree["tdepot"]["ChargeUp@b"] == {"Interval": "6000", "Delay": "90"}
 
 
+def test_a_power_name_the_string_table_has_goes_to_the_traits_of_every_building_with_the_power() -> None:
+    actor_tree, _, summary = _import_with(
+        _TABLE_LISTS + _NAME_POWER_ROW, string_keys=frozenset({"csf-name-trecharge"})
+    )
+    assert actor_tree["tsilo"] == {"ChargeUp": {"Name": "csf-name-trecharge"}}
+    assert actor_tree["tdepot"]["ChargeUp@b"] == {"Name": "csf-name-trecharge"}
+    assert (summary.powers, summary.changed) == (3, 4)
+
+
+def test_a_power_name_the_string_table_lacks_is_kept_once_and_written_nowhere() -> None:
+    actor_tree, _, summary = _import_with(_TABLE_LISTS + _NAME_POWER_ROW)
+    assert actor_tree == {}
+    missing = "[TRechargePower] UIName: the string table has no message csf-name-trecharge"
+    assert (summary.kept.count(missing), summary.powers) == (1, 0)
+
+
 def test_a_building_two_rows_write_counts_once() -> None:
-    """A second row writing into the same buildings adds no power times to the count."""
+    """A second row writing into the same buildings adds nothing to the count."""
     _, _, one_row = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
     _, _, two_rows = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW + _SECOND_POWER_ROW)
     assert (one_row.powers, two_rows.powers) == (3, 3)
@@ -1267,7 +1300,7 @@ def test_the_new_tables_are_parsed_as_strictly_as_the_old_ones(toml: str, messag
 def test_main_reports_powers_and_discounts(
     tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The command line reports the power times and discounts on a line of its own after the first."""
+    """The command line reports the powers and discounts on a line of its own after the first."""
     rules = tmp_path / "rulesmd.ini"
     rules.write_bytes(TABLE_RULES.encode("cp1252"))
     index = tmp_path / "index.json"
@@ -1286,7 +1319,7 @@ def test_main_reports_powers_and_discounts(
     assert code == 0
     out = capsys.readouterr().out.splitlines()
     assert rules_out.exists() and weapons_out.exists()
-    assert out[1] == "3 buildings' power times, 1 actors' discounts and 0 buildings' sizes"
+    assert out[1] == "3 buildings' powers, 1 actors' discounts and 0 buildings' sizes"
 
 
 def test_main_reports_the_buildings_it_sized(
@@ -1660,7 +1693,7 @@ def test_a_missile_whose_type_is_missing_is_reported() -> None:
     """The table's second missile has no type in [General], so the import says so and loads no flight."""
     _, _, summary = _import_missile_rules()
     assert "[General] DMislType: missing" in summary.kept
-    assert summary.unmatched_weapons == 2, "the second missile has neither of its weapons in this index"
+    assert summary.unmatched_weapons == 3, "the second missile's two weapons and the dominator's blast"
 
 
 def test_a_missile_actor_without_the_flight_trait_still_counts_as_one_missile() -> None:

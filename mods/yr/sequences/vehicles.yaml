@@ -16,3 +16,7 @@ dred:
 	Inherits@MC: ^MindControllable
 	icon:
 		Filename: dredicon.shp
+
+# The Mastermind's body is a voxel model; its only sprites are a held unit's overlay until M4c gives it an icon.
+mind:
+	Inherits@MC: ^MindControllable

@@ -88,3 +88,8 @@ boris:
 		Sequence: stand
 	WithInfantryBody:
 		DefaultAttackSequence: shoot
+
+# Yuri Prime fires his own control weapon, which also takes the buildings the rules import leaves open to control.
+yuripr:
+	Armament:
+		Weapon: SuperMindControl

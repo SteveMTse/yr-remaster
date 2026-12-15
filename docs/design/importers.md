@@ -218,15 +218,17 @@ parser, and our tools stay dependency-free.
   one. Upstream spells 14 actors' armor in lower case, which its versus tables
   never match; the import writes the capitalized names.
 
-- **Support powers** (`[[support_power]]`): a power's `RechargeTime` lives in a section
-  of its own, which the building that holds the power names with `SuperWeapon`. For
-  each building of the row's list, the time goes to `ChargeInterval` on every trait of
-  the building's actor whose type, before any `@`, the row lists: the tech airport's two
+- **Support powers** (`[[support_power]]`): a power's `RechargeTime` lives in a section of
+  its own, which the building that holds the power names with `SuperWeapon`. For each
+  building of the row's list, the time goes to `ChargeInterval` on every trait of the
+  building's actor whose type, before any `@`, the row lists: the tech airport's two
   `ParatroopersPower` traits, one per side, take its one time. A building with a second
   power (`SuperWeapon2`) can't tell its two times apart and keeps them hand-written, as
   does one whose power names a missing section; each is reported once. A bad time is
-  reported once per power section, however many buildings share it, and the summary
-  counts the buildings that got a time.
+  reported once per power section, however many buildings share it, and the summary counts
+  the buildings whose powers got a value. A second row gives each power the name of its
+  section's `UIName`, a label of the string table, as an actor's name is given; a label the
+  table has no message for keeps the hand-written name and is reported once.
 - **The factory plant's discount** (`[[cost_bonus]]`): a building with `FactoryPlant=yes`
   discounts one list's types by a fraction (`UnitsCostBonus`). The hand-written rules
   give those actors a `ProductionCostMultiplier@industrialplant` that needs the plant's
@@ -263,6 +265,47 @@ parser, and our tools stay dependency-free.
   towards erasing its target each tick (D-048), so it sets `ErasePerTick` of each
   `Temporal` warhead the weapon carries. Such a weapon has no damage warhead, so the damage
   rows and the verses pass it by, and it isn't reported as lacking one.
+- **How a controller holds units** (`[[controller]]`, D-056): a controller's section names
+  its control weapon with `Primary`, and that weapon's `Damage` is how many units it holds,
+  or any number if the weapon has `InfiniteMindControl`. The row's trait takes the number
+  as `Capacity`, zero for any number, and lets its oldest unit go (`DiscardOldest`) only
+  for a capacity of one. A controller that refuses a new unit when full has each armament
+  its `MindController` names gated on its controlling condition numbering fewer than its
+  capacity, inside any condition the armament already requires. A controller whose rules
+  name no controlling condition takes the row's `condition` wherever the import writes
+  something that counts with it, so that rules without the import grant no condition that
+  nothing counts with. A missing or unreadable `Damage` keeps the hand-written capacity,
+  reported. Since that `Damage` is no harm, a weapon whose INI warhead sets a flag of
+  `harmless_warhead_flags`, `MindControl` for a control weapon, takes its reload and range
+  but neither `Damage` nor `Versus`: upstream's control weapons do no damage, and keep it
+  so.
+- **The Mastermind's overload** (`[[overload]]`, D-057): `[CombatDamage]`'s
+  `OverloadCount`, `OverloadDamage` and `OverloadFrames` give levels by position. Every
+  controller that holds any number of units takes one `ChangesHealth` for each level that
+  does harm, named after the row's trait and the level's number: the level's damage as a
+  negative `Step`, its interval as `Delay`, a share above full health as `StartIfBelow`,
+  the row's damage type, and a condition that its controlling condition numbers more than
+  the count before the level and no more than the level's own, with no upper bound for the
+  last level. Lists of different lengths, a count not above the one before it, a negative
+  damage or an interval below one stop the import; a missing list or section is reported,
+  and no controller takes an overload.
+- **Immunity to psionics** (`[[removal]]` with `removes_if = true`): a unit whose section
+  sets `ImmuneToPsionics` loses `MindControllable`, its control target type and its control
+  overlay, so no controller can aim at it and the dominator passes over it. It keeps the
+  arc, with which a controller draws its own arcs. A missing or unreadable flag reads as
+  false, as the original reads it.
+- **Buildings open to control** (`[[flag_inherit]]`): the original makes a building immune
+  to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
+  section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under
+  `Inherits@MC`, which lets Yuri Prime's weapon take it. A missing or unreadable flag reads
+  as true.
+- **The psychic dominator** (`[[general]]`, `[[general_weapon]]`, D-059): its keys live in
+  `[General]`, which no actor's section names. `DominatorCaptureRange` and
+  `DominatorFireAtPercentage` go to the `CaptureRange` and `FirePercentage` of every
+  actor's `PsychicDominatorPower`. Its blast has no section of its own, so our
+  `DominatorBlast` takes its damage from `DominatorDamage` and its `Versus` from the
+  warhead `DominatorWarhead` names, as a missile's weapons do. Its charge time and its name
+  come from its power's section, as any support power's do.
 
 Prerequisites, tech levels and owners are relations between names, not numbers.
 They need the faction and prerequisite naming that M4 designs, so they come
@@ -278,6 +321,7 @@ then.
 | `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream uses for 30 of 31 ground units and most aircraft. The original's movement formula couldn't be confirmed from a primary source; check it in M5's fidelity pass |
 | projectile `Speed` (`AttackLeap.Speed`) | `WDist` per tick | × 4; a negative one is refused | a projectile's speed is in leptons per frame (ModEnc), a lepton is 4 `WDist` as above, and a frame is a tick |
 | percentages (`Verses`) | integer percent | `N%` → N; a plain decimal is a fraction, × 100 and rounded half up to a whole percent | `FIXED.CPP` `Set_ASCII` |
+| whole percentage (`DominatorFireAtPercentage`) | integer percent | `N` or `N%` → N, from 0 to 100; a fraction is refused | the key is written as a whole number, which reading it as a fraction would make a hundred times too large |
 | `Strength`, `Cost`, `Damage`, `Power` | same | × 1 | same units; negative damage heals in both |
 | time in minutes (`RechargeTime`) | ticks | × 1500, rounded half up | **calibrated, not derived**: the factor upstream uses for every power whose RA2 time it kept, one minute at the default 40 ms tick |
 | fraction (`UnitsCostBonus`) | integer percent | as percentages above | a plain decimal is a fraction |

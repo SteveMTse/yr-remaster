@@ -7,10 +7,12 @@
 # An optional `lists` limits a row to the types found first in those lists.
 # [[actor_weapon]] rows do the same with a key of the weapon an actor names with `weapon`,
 # read from that weapon's own section.
-# [[removal]] rows take `traits` away from an actor whose section clears the flag `ini`.
+# [[removal]] rows take `traits` away from an actor whose section sets the flag `ini` to
+# `removes_if`, false unless the row gives it.
 # [[weapon]] rows set fields of the weapon itself, for sections that have a Warhead key.
 # [[damage_warhead]] rows set fields of the weapon's one damage warhead; the importer also
-# sets that warhead's Versus from the Verses of the INI warhead the weapon names.
+# sets that warhead's Versus from the Verses of the INI warhead the weapon names, unless that
+# warhead sets a flag of `harmless_warhead_flags`.
 # [[warhead_field]] rows set `field` of every warhead of the type `warhead` that a weapon the
 # [[weapon]] rows read carries, from the same section.
 # [[spawner]] rows name the trait field that takes the load a launcher's section names with
@@ -19,9 +21,24 @@
 # its damage, its warheads' prefix in [CombatDamage], its launcher's INI weapon, and our
 # two weapons for it, a rookie's and an elite one.
 # [[missile_flight]] rows set fields of a missile's own actor from its prefixed keys.
+# [[controller]] rows set how a controller's `trait` holds units, from the control weapon its
+# section names with `weapon`, and let its control armaments fire only while it has room,
+# counting its units with `condition` if its rules name no condition of their own.
+# [[overload]] rows make each harmful level of a section's three overload lists a trait, `trait`
+# and the level's number, of every controller that holds any number of units.
+# [[flag_inherit]] rows make each actor of `list` whose section's `ini` reads as `inherits_if`,
+# a missing flag reading as `default`, inherit `template` under `key`.
+# [[general]] rows set `field` of every actor's `trait` from a key of [General].
+# [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's Verses, come
+# from [General]'s keys under `prefix`.
 
 actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"]
 damage_warheads = ["SpreadDamage", "TargetDamage"]
+
+# A warhead that sets one of these flags does no harm with its weapon's Damage, which means
+# something else: a control weapon's is how many units it holds (D-056). Such a weapon's damage
+# warhead takes neither the Damage nor the warhead's Verses.
+harmless_warhead_flags = ["MindControl"]
 
 [[actor]]
 ini = "Strength"
@@ -220,6 +237,66 @@ traits = ["Infestable", "Targetable@infestable"]
 ini = "Warpable"
 traits = ["Erasable", "Targetable@erasable", "DamageMultiplier@frozen", "WithTranslucency@frozen"]
 
+# A unit immune to psionics can't be taken under control, by a controller or by the dominator, so
+# it bears neither's mark. It keeps the arc, with which a controller draws its own arcs.
+[[removal]]
+ini = "ImmuneToPsionics"
+removes_if = true
+traits = [
+    "MindControllable",
+    "Targetable@MC",
+    "WithIdleOverlay@mindcontrol",
+    "ExternalCondition@dominated",
+    "WithIdleOverlay@dominated",
+]
+
+# A controller holds as many units as its control weapon's damage, or any number if the weapon has
+# InfiniteMindControl (D-056). One whose rules name no condition to count its units with takes
+# `condition`, where the import writes something that counts with it.
+[[controller]]
+weapon = "Primary"
+trait = "MindController"
+condition = "controlling"
+
+# The Mastermind's overload (D-057).
+[[overload]]
+section = "CombatDamage"
+counts = "OverloadCount"
+damages = "OverloadDamage"
+frames = "OverloadFrames"
+trait = "ChangesHealth@OVERLOAD"
+damage_types = "OverloadDeath"
+
+# The original makes a building immune to psionics unless its rules say otherwise; one they leave
+# open takes the template that lets Yuri Prime take it under control.
+[[flag_inherit]]
+ini = "ImmuneToPsionics"
+list = "BuildingTypes"
+inherits_if = false
+default = true
+key = "Inherits@MC"
+template = "^MindControllableBuilding"
+
+# How far the dominator reaches to take a unit (D-059).
+[[general]]
+ini = "DominatorCaptureRange"
+trait = "PsychicDominatorPower"
+field = "CaptureRange"
+conversion = "cells"
+
+# When the dominator's blast fires, as a share of the first effect's length (D-059).
+[[general]]
+ini = "DominatorFireAtPercentage"
+trait = "PsychicDominatorPower"
+field = "FirePercentage"
+conversion = "whole_percent"
+
+# The dominator's blast has no INI section of its own: [General] gives its damage and names its
+# warhead (D-059).
+[[general_weapon]]
+prefix = "Dominator"
+weapon = "DominatorBlast"
+
 [[weapon]]
 ini = "ROF"
 field = "ReloadDelay"
@@ -269,6 +346,25 @@ traits = [
     "GrantExternalConditionPower",
     "WeatherControlSupportPower",
     "AirstrikePower",
+    "PsychicDominatorPower",
+]
+
+# The name a support power shows: its section's UIName names a label of the string table, as an
+# actor's does (see [[actor]]), and a label the table has no message for keeps the hand-written
+# name. The traits are the charge time's.
+[[support_power]]
+ini = "UIName"
+field = "Name"
+conversion = "csf_key"
+list = "BuildingTypes"
+traits = [
+    "NukePower",
+    "ParatroopersPower",
+    "ChronoshiftPower",
+    "GrantExternalConditionPower",
+    "WeatherControlSupportPower",
+    "AirstrikePower",
+    "PsychicDominatorPower",
 ]
 
 # A factory plant discounts the types of one list by UnitsCostBonus. Every plant must name the same

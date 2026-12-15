@@ -34,3 +34,7 @@ dmisl:
 
 bpln:
 	idle: bpln
+
+# The Mastermind.
+mind:
+	idle: mind

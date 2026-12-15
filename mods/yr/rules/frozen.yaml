@@ -1,9 +1,9 @@
 # What a temporal beam's hold stops (D-052). A held unit neither moves, turns, fires, leaps, teleports, goes into a
-# vehicle, deploys, transforms, explodes by itself, cloaks, loads nor unloads; it can't be sold, captured, charged,
-# crushed or chronoshifted, and nothing but the beam aims at it. Every trait that would do one of these names the frozen
-# condition, chronodisable, in a template where it can and in a unit's own rules where it must, and the
-# CheckFrozenActors lint finds one that doesn't. Upstream's ^ChronoDisable already stops a held unit's movement, and
-# with it a miner's jump and harvest.
+# vehicle, deploys, transforms, explodes by itself, cloaks, takes units under its control, loads nor unloads; it can't
+# be sold, captured, charged, crushed, chronoshifted or taken under control, and nothing but the beam aims at it. Every
+# trait that would do one of these names the frozen condition, chronodisable, in a template where it can and in a unit's
+# own rules where it must, and the CheckFrozenActors lint finds one that doesn't. Upstream's ^ChronoDisable already
+# stops a held unit's movement, and with it a miner's jump and harvest.
 #
 # Like upstream's, the beam reaches only the ground and the water's surface, so a unit under its parachute and a
 # submerged submarine can't be held, and a rocketeer, which never lands, is not erasable at all.
@@ -39,9 +39,24 @@
 	ChronoshiftableWithSpriteEffect:
 		RequiresCondition: !chronodisable
 
+^Mastermind:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+	MindController:
+		PauseOnCondition: chronodisable
+
 ^MindControllable:
 	Targetable@MC:
 		RequiresCondition: !controlled && !chronodisable
+	# The psychic dominator passes over a paused one, as a controller does.
+	MindControllable:
+		PauseOnCondition: chronodisable
+
+^MindControllableBuilding:
+	Targetable@MC:
+		RequiresCondition: !controlled && !chronodisable
+	MindControllable:
+		PauseOnCondition: chronodisable
 
 ^Parachutable:
 	Targetable:
@@ -321,6 +336,10 @@ nasam:
 	Turreted:
 		PauseOnCondition: chronodisable
 
+ptroop:
+	MindController:
+		PauseOnCondition: chronodisable
+
 robo:
 	AttackTurreted:
 		PauseOnCondition: !robotcontrol || chronodisable
@@ -331,14 +350,19 @@ sapc:
 	Cargo:
 		RequiresCondition: !chronodisable
 
-# The two aircraft that can be mind-controlled aren't erasable, so only the mind control's condition counts.
+# The two aircraft that can be mind-controlled aren't erasable, so no beam holds them and their mind control keeps
+# upstream's conditions.
 schp:
 	Targetable@MC:
 		RequiresCondition: !controlled
+	MindControllable:
+		-PauseOnCondition:
 
 shad:
 	Targetable@MC:
 		RequiresCondition: !controlled
+	MindControllable:
+		-PauseOnCondition:
 
 shk:
 	AttackFrontal:
@@ -398,8 +422,16 @@ v3:
 	AttackFrontal:
 		PauseOnCondition: chronodisable
 
+yapsyt:
+	AttackOmni:
+		PauseOnCondition: lowpower || chronodisable
+	MindController:
+		PauseOnCondition: chronodisable
+
 yuri:
 	AttackFrontal:
+		PauseOnCondition: chronodisable
+	MindController:
 		PauseOnCondition: chronodisable
 	PeriodicExplosion:
 		RequiresCondition: deployed && !chronodisable
