@@ -129,6 +129,18 @@ def parse_loaded_models(data: dict[str, Any]) -> list[LoadedModel]:
     return loaded
 
 
+def instance_for(models: list[LoadedModel], name: str) -> LoadedModel | None:
+    """The instance a request naming `name` reaches: the one of that id, else one of the model of that key.
+
+    LM Studio names a model loaded again beside an instance it hasn't freed `<key>:2`. Which of several
+    instances a request naming the key reaches is the server's choice, so a prompt must fit the smallest.
+    """
+    named = next((m for m in models if m.id == name), None)
+    if named is not None:
+        return named
+    return min((m for m in models if m.key == name), key=lambda m: m.window, default=None)
+
+
 class Server:
     """One LM Studio server. Every request opens its own connection, so a closed stream frees its slot."""
 

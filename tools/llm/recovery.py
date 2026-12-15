@@ -19,6 +19,8 @@ _TRANSIENT_STATUS = frozenset({408, 429})
 _GATEWAY_STATUS = frozenset({502, 503, 504})
 # Failures that mean the model is unavailable for now, though the model list may still show it.
 MODEL_OUTAGES = frozenset({"not-loaded", "gateway"})
+# Run failures the same command takes up where they stopped: the server or the model failed, not the task.
+RESUMABLE_FAILURES = frozenset({"unreachable", "unstable"})
 
 
 def retry_delay(attempt: int) -> int:

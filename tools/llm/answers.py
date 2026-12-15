@@ -17,6 +17,9 @@ _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 LOOP_MIN_PERIOD = 50
 LOOP_MAX_PERIOD = 400
 LOOP_REPEATS = 5
+# An answer must repeat its unit four times as often: code and data repeat rows legitimately (a table of 16
+# identical rows was cut after its fifth), while a reply caught in a loop goes on far longer.
+ANSWER_LOOP_REPEATS = 20
 # ...or, in reasoning, one long line making up two thirds of the last lines. Answers are spared this test:
 # code and YAML repeat lines legitimately.
 LOOP_WINDOW_LINES = 24
@@ -76,20 +79,20 @@ def count_code_blocks(text: str) -> int:
     return _scan_fences(text)[0]
 
 
-def find_loop(text: str, *, lines: bool = True) -> int | None:
+def find_loop(text: str, *, lines: bool = True, repeats: int = LOOP_REPEATS) -> int | None:
     """Where to cut `text` if it ends in a repetition loop (keeping the loop's first round), else None.
 
-    A unit of 50 to 400 characters repeated five times back to back at the end is a loop. With `lines`, so is
-    one line of 24 characters or more that makes up two thirds of the last 24 non-empty lines.
+    A unit of 50 to 400 characters repeated `repeats` times back to back at the end is a loop. With `lines`,
+    so is one line of 24 characters or more that makes up two thirds of the last 24 non-empty lines.
     """
     end = len(text)
     for period in range(LOOP_MIN_PERIOD, LOOP_MAX_PERIOD + 1):
-        if period * LOOP_REPEATS > end:
+        if period * repeats > end:
             break
         unit = text[end - period :]
-        if all(text[end - period * (k + 1) : end - period * k] == unit for k in range(1, LOOP_REPEATS)):
-            # Walk back to where the repetition began, which may be well before the last five rounds.
-            start = end - period * LOOP_REPEATS
+        if all(text[end - period * (k + 1) : end - period * k] == unit for k in range(1, repeats)):
+            # Walk back to where the repetition began, which may be well before the last rounds.
+            start = end - period * repeats
             while start > 0 and text[start - 1] == text[start - 1 + period]:
                 start -= 1
             return start + period
@@ -135,7 +138,7 @@ def check_answer(
         problems.append(Problem("unfinished", "the answer stopped before the model ended it"))
     if not fences_balanced(answer):
         problems.append(Problem("fences", "a fenced code block opens and never closes"))
-    if find_loop(answer, lines=False) is not None:
+    if find_loop(answer, lines=False, repeats=ANSWER_LOOP_REPEATS) is not None:
         problems.append(Problem("loop", "the answer ends in a repetition loop"))
     blocks = count_code_blocks(answer)
     if blocks < expect_code_blocks:

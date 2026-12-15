@@ -27,6 +27,7 @@ import host
 import runstate
 from fake_lmstudio import LOOP_PARAGRAPH, FakeLMStudio, Fault, Model, free_port
 from runner_support import (
+    FAST,
     IDLE_TIMEOUT,
     SHORT,
     USER,
@@ -932,3 +933,52 @@ def test_the_event_log_accounts_for_tokens_and_context(fake: FakeLMStudio, tmp_p
     done = events(tmp_path, "done")[0]
     assert done["totals"]["completion"] == sum(s["completion_tokens"] for s in segments)
     assert done["totals"] == result.totals
+
+
+# ---------------------------------------------------------------------- counts, answer passes, loops
+
+CODE = "The train arrives at 19:49.\n\n```python\nprint('19:49')\n```\n"
+ROW = "    { stop = 0, platform = 0, minutes = 0, delayed = false },\n"
+
+
+def timetable(rows: int) -> str:
+    return "The timetable:\n\n```lua\nTimetable = {\n" + ROW * rows + "}\n```\n"
+
+
+def test_an_answer_may_repeat_a_row_sixteen_times(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """Code and data repeat rows legitimately: a table of 16 identical rows was once cut after its fifth."""
+    fake.model = Model(answer=timetable(16))
+
+    result = make_runner(fake, tmp_path, FAST).run()
+
+    assert result.validated
+    assert result.answer_attempts == 0
+    assert result.answer == timetable(16).strip()
+
+
+def test_an_answer_may_end_in_a_row_repeated_sixteen_times(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Rows at the very end of an answer, with no closing fence after them, once passed the stream's loop
+    check and then failed validation's stricter one, until the answer passes ran out."""
+    answer = "The timetable rows, as asked:\n" + ROW * 16
+    fake.model = Model(answer=answer)
+
+    result = make_runner(fake, tmp_path, FAST).run()
+
+    assert result.validated
+    assert result.answer_attempts == 0
+    assert result.answer == answer.strip()
+
+
+def test_an_answer_repeating_itself_is_asked_for_again(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """An answer caught in a loop would run to the window's end: it is cut and asked for again."""
+    fake.model = Model(answer=timetable(100))
+    fake.answers = [CODE]
+
+    result = make_runner(fake, tmp_path, FAST).run()
+
+    assert result.validated
+    (forced,) = events(tmp_path, "force-answer")
+    assert forced["reason"] == "the answer looped"
+    assert (result.answer, result.answer_attempts) == (CODE.strip(), 1)

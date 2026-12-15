@@ -25,8 +25,8 @@ import host
 from budget import MIN_ANSWER_RESERVE, MIN_SEGMENT, Budget
 from effort import API_EFFORT, choose_effort
 from formats import PromptFormat, ReplySplitter, format_for
-from lmstudio import DelegationError, HttpStatusError, LoadedModel, Server
-from recovery import MODEL_OUTAGES, failure_kind, retry_delay
+from lmstudio import DelegationError, HttpStatusError, LoadedModel, Server, instance_for
+from recovery import MODEL_OUTAGES, RESUMABLE_FAILURES, failure_kind, retry_delay
 from runstate import EventLog, RunState, load_state, save_state
 
 # The margin grows when the server counts more than we did, up to this share of the window: a count far off is
@@ -41,7 +41,8 @@ MEMORY_WAIT_SECONDS = 600
 MEMORY_POLL_SECONDS = 30
 CHECKPOINT_SECONDS = 10.0
 LOOP_CHECK_CHARS = 400
-LOOP_TAIL_CHARS = 6000
+# The end of each section a loop check looks at: room for the longest unit at an answer's count of rounds.
+LOOP_TAIL_CHARS = answers.LOOP_MAX_PERIOD * answers.ANSWER_LOOP_REPEATS
 TEMPERATURE_STEP = 0.2
 MAX_TEMPERATURE = 1.5
 MIN_BUDGET_SCALE = 0.125
@@ -173,13 +174,20 @@ class _Segment:
             return
         self.unchecked = 0
         for section, tail in (("answer", self.answer_tail), ("reasoning", self.reasoning_tail)):
-            cut = answers.find_loop(tail, lines=section == "reasoning")
+            cut = _loop_in(section, tail)
             if cut is not None:
                 parts = self.reasoning_parts if section == "reasoning" else self.answer_parts
                 text = "".join(parts)
                 parts[:] = [text[: max(0, len(text) - (len(tail) - cut))]]
                 self.looped = section
                 return
+
+
+def _loop_in(section: str, tail: str) -> int | None:
+    """Where to cut the end of a reply's `section` if it ends in a loop, else None (answers.find_loop)."""
+    if section == "answer":
+        return answers.find_loop(tail, lines=False, repeats=answers.ANSWER_LOOP_REPEATS)
+    return answers.find_loop(tail)
 
 
 class Runner:
@@ -214,6 +222,8 @@ class Runner:
         self._prepared = False
         # One of the model's control tokens the prompt quotes, if it does.
         self._control_token: str | None = None
+        # The raw prompt's check met an engine error, and is retried once.
+        self._raw_check_failed = False
         self._steps: dict[str, Callable[[], None]] = {
             "first": self._first_segment,
             "restart": self._restart_segment,
@@ -246,7 +256,7 @@ class Runner:
                     self._recover(error)
                 self._save()
         except RunFailed as error:
-            if error.kind == "unreachable":
+            if error.kind in RESUMABLE_FAILURES:
                 st.resume_phase = st.phase
             st.phase, st.failure, st.diagnostic = "failed", error.kind, str(error)
             self._log(
@@ -852,7 +862,9 @@ class Runner:
         self._log("recovery", failure=failure, error=str(error)[:400], count=st.recoveries)
         if st.recoveries > limits.max_recoveries:
             raise RunFailed(
-                f"Gave up after {limits.max_recoveries} recoveries (--max-recoveries). The last: {error}"
+                f"Gave up after {limits.max_recoveries} recoveries (--max-recoveries); the same command "
+                f"resumes the run. The last: {error}",
+                kind="unstable",
             )
         if failure == "refused":
             raise RunFailed(str(error), kind="refused")
@@ -895,7 +907,7 @@ class Runner:
     def _find_model(self) -> LoadedModel | None:
         models = self._server.loaded_models()
         if models is not None:
-            return next((m for m in models if m.id == self._task.model), None)
+            return instance_for(models, self._task.model)
         # LM Studio before 0.4 has only /api/v0/models, without engines or reasoning options.
         states = self._server.model_states()
         if states is None:
@@ -1071,8 +1083,15 @@ class Runner:
                     "POST", "/v1/completions", payload, self._limits.first_token_timeout
                 )
             except HttpStatusError as error:
-                if failure_kind(error) != "refused":
+                failure = failure_kind(error)
+                # An outage says nothing about raw prompts, and one engine error may be a passing fault: the
+                # runner recovers as after any other request, then makes the check again. A second engine
+                # error, or any other answer to this one-token request, says the engine won't take the raw
+                # prompt: the run goes on over chats, rather than resending it until the recoveries run out.
+                if failure in MODEL_OUTAGES or (failure == "compute" and not self._raw_check_failed):
+                    self._raw_check_failed = failure == "compute"
                     raise
+                self._log("raw-count-failed", status=error.status, error=str(error)[:400])
                 reply = {}
             raw_count = _int((reply.get("usage") or {}).get("prompt_tokens"))
             st.raw_verified = raw_count == st.prompt_tokens
@@ -1219,11 +1238,11 @@ def _reported_reasoning(usage: dict[str, Any]) -> int:
 
 
 def _to_resume(saved: RunState | None, digest: str) -> RunState | None:
-    """The checkpoint to take up: an unfinished run of this task, or one that lost its server or model."""
+    """The checkpoint to take up: an unfinished run of this task, or one its server or model failed."""
     if saved is None or saved.prompt_hash != digest:
         return None
-    if saved.phase == "failed" and saved.failure == "unreachable" and saved.resume_phase:
-        # The outage is over, or this run will find out: what counted it starts again.
+    if saved.phase == "failed" and saved.failure in RESUMABLE_FAILURES and saved.resume_phase:
+        # The outage or the faults are over, or this run will find out: what counted them starts again.
         return dataclasses.replace(
             saved,
             phase=saved.resume_phase,

@@ -44,8 +44,11 @@ Environment
   LMSTUDIO_MODEL      default model id (as shown by --list-models)
   LMSTUDIO_API_TOKEN  only if "Require Authentication" is on in LM Studio
 
-Exit codes: 0 a validated answer; 1 bad arguments; 2 refused (a model that isn't loaded, a prompt too large)
-or LM Studio unreachable; 3 no valid answer within the limits (see the diagnostic).
+Exit codes: 0 a validated answer; 1 bad arguments (an empty task, a bad --expect-regex, or a task or context
+file that is missing, unreadable, binary or refused); 2 not served: refused (a model that isn't loaded, a
+prompt too large or one that quotes a turn's token, a request the server rejects), or LM Studio or the model
+gone or failing past the limits, a run the same command takes up where it stopped; 3 no valid answer within
+the limits (see the diagnostic).
 """
 
 from __future__ import annotations
@@ -60,23 +63,38 @@ import re
 import sys
 import time
 from collections.abc import Callable, Sequence
-from typing import Any
+from typing import Any, NoReturn
 
 import answers
 from continuation import Limits, Runner, RunResult, Task
 from lmstudio import DelegationError, Server
+from recovery import RESUMABLE_FAILURES
 from runstate import EventLog, write_atomically
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 DELEGATION_DIR = REPO_ROOT / ".delegation"
 DEFAULT_MAX_CONTEXT_CHARS = 120_000
-EXIT_REFUSED = 2
+EXIT_BAD_ARGUMENTS = 1
+EXIT_NOT_SERVED = 2
 EXIT_NO_ANSWER = 3
+# Run failures that mean the task wasn't served, rather than answered badly.
+NOT_SERVED = frozenset({"refused", *RESUMABLE_FAILURES})
+
+
+class UsageError(DelegationError):
+    """The task, its arguments or its files can't make a request: nothing was sent."""
+
 
 # Files that must never be sent to any model, local or not.
 BLOCKED_NAME_PATTERNS = [
     re.compile(r"(^|/)\.env(\..*)?$"),
-    re.compile(r"\.(mix|csf|shp|vxl|hva|tmp|aud|bik|bag|idx|pal)$", re.IGNORECASE),
+    # The game's own formats: archives, strings, art, terrain, sound, video, rules and maps.
+    re.compile(
+        r"\.(mix|csf|shp|vxl|hva|tmp|aud|bik|bag|idx|pal|mmx|tem|sno|urb|ubn|des|lun|pcx|wav|vqa|ini|map|mpr|yrm)$",
+        re.IGNORECASE,
+    ),
+    # What the importers make from the game, in the folders they write to.
+    re.compile(r"(^|/)(generated|imported)/"),
     re.compile(r"(^|/)(id_rsa|id_ed25519)(\.pub)?$"),
     re.compile(r"\.(p12|mobileprovision|keychain|pem|key)$", re.IGNORECASE),
 ]
@@ -109,6 +127,7 @@ _THINK_RE = re.compile(r"\A\s*<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 __all__ = [
     "DelegationError",
     "Limits",
+    "UsageError",
     "build_context",
     "delegate",
     "extract_code",
@@ -151,15 +170,34 @@ def _describe_models(server: Server) -> list[str]:
 # --------------------------------------------------------------------------- Context
 
 
+def _game_folders() -> list[pathlib.Path]:
+    """The folders of the game itself and of its installed content: nothing in them is ever context."""
+    folders = [
+        pathlib.Path.home() / "Games" / "RA2",
+        pathlib.Path.home() / "Library" / "Application Support" / "OpenRA" / "Content",
+    ]
+    original = os.environ.get("YR_ORIGINAL_DIR")
+    if original:
+        folders.append(pathlib.Path(original).expanduser())
+    return [folder.resolve() for folder in folders]
+
+
 def _is_blocked(path: pathlib.Path) -> bool:
-    s = path.as_posix()
-    return any(p.search(s) for p in BLOCKED_NAME_PATTERNS)
+    """Whether `path`, or the file a link at it leads to, is a secret or the game's data, by its name or
+    by the folder it is in."""
+    real = path.resolve()
+    return any(p.search(path.as_posix()) or p.search(real.as_posix()) for p in BLOCKED_NAME_PATTERNS) or any(
+        real.is_relative_to(folder) for folder in _game_folders()
+    )
 
 
 def _read_text(path: pathlib.Path) -> str:
-    raw = path.read_bytes()
+    try:
+        raw = path.read_bytes()
+    except OSError as e:
+        raise UsageError(f"Can't read {path}: {e.strerror}") from e
     if b"\x00" in raw[:8192]:
-        raise DelegationError(f"{path} looks binary; only text files can be context.")
+        raise UsageError(f"{path} looks binary; only text files can be context.")
     return raw.decode("utf-8", errors="replace")
 
 
@@ -180,11 +218,11 @@ def build_context(paths: list[str], max_chars: int) -> tuple[str, list[dict[str,
         if not path.is_absolute():
             path = (REPO_ROOT / path).resolve()
         if _is_blocked(path):
-            raise DelegationError(f"Refusing to send {p}: secrets or original game data are never context.")
+            raise UsageError(f"Refusing to send {p}: secrets or original game data are never context.")
         if not path.exists():
-            raise DelegationError(f"Context file not found: {p}")
+            raise UsageError(f"Context file not found: {p}")
         if path.is_dir():
-            raise DelegationError(f"Context path is a directory, list files instead: {p}")
+            raise UsageError(f"Context path is a directory, list files instead: {p}")
         text = _read_text(path)
         truncated = len(text) > budget
         if truncated:
@@ -289,7 +327,7 @@ def _compile(patterns: Sequence[str]) -> tuple[re.Pattern[str], ...]:
     try:
         return tuple(re.compile(p, re.MULTILINE) for p in patterns)
     except re.error as e:
-        raise DelegationError(f"--expect-regex: {e}") from e
+        raise UsageError(f"--expect-regex: {e}") from e
 
 
 def delegate(
@@ -313,10 +351,11 @@ def delegate(
     """Run one task to a validated answer, save it under .delegation/, and return a summary.
 
     The summary's "validated" says whether there is an answer; without one, "failure" and "diagnostic" say why
-    and no answer file is written. Raises DelegationError only for a task that can't be sent at all.
+    and no answer file is written. Raises UsageError for a task that can't make a request, and DelegationError
+    for one the server can't take.
     """
     if not task_text.strip():
-        raise DelegationError("Task text is empty.")
+        raise UsageError("Task text is empty.")
     patterns = _compile(expect_regex)
     task_id = task_id or _task_id(task_text)
     context_text, manifest = build_context(context_paths or [], max_context_chars)
@@ -409,9 +448,17 @@ def _not_negative(text: str) -> int:
     return value
 
 
+class _Parser(argparse.ArgumentParser):
+    """An argument parser that exits with EXIT_BAD_ARGUMENTS, not argparse's 2: here that means not served."""
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        self.exit(EXIT_BAD_ARGUMENTS, f"{self.prog}: error: {message}\n")
+
+
 def _parser() -> argparse.ArgumentParser:
     defaults = Limits()
-    ap = argparse.ArgumentParser(
+    ap = _Parser(
         description="Delegate a bounded coding task to a local LM Studio model, to a validated answer.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
@@ -425,8 +472,18 @@ def _parser() -> argparse.ArgumentParser:
     ap.add_argument("--out", help="Where to write the answer (default .delegation/out/<task-id>.txt).")
     ap.add_argument("--task-id", help="Stable id for logs, checkpoints and file names.")
     ap.add_argument("--model", help="Model id (default $LMSTUDIO_MODEL, else the first listed).")
-    ap.add_argument("--temperature", type=float, default=0.2)
-    ap.add_argument("--max-context-chars", type=_positive(int), default=DEFAULT_MAX_CONTEXT_CHARS)
+    ap.add_argument(
+        "--temperature",
+        type=float,
+        default=0.2,
+        help="Sampling temperature; each answer pass after the first is 0.2 hotter, up to 1.5.",
+    )
+    ap.add_argument(
+        "--max-context-chars",
+        type=_positive(int),
+        default=DEFAULT_MAX_CONTEXT_CHARS,
+        help="Characters of context files sent in all: the file that reaches it is cut, later ones left out.",
+    )
     ap.add_argument("--raw", action="store_true", help="Keep the whole answer instead of extracting code.")
     ap.add_argument(
         "--reasoning-effort",
@@ -463,8 +520,19 @@ def _parser() -> argparse.ArgumentParser:
     limits.add_argument(
         "--max-rounds", type=_positive(int), default=defaults.max_rounds, help="Requests per task."
     )
-    limits.add_argument("--max-compactions", type=_not_negative, default=defaults.max_compactions)
-    limits.add_argument("--max-recoveries", type=_not_negative, default=defaults.max_recoveries)
+    limits.add_argument(
+        "--max-compactions",
+        type=_not_negative,
+        default=defaults.max_compactions,
+        help="Compactions that free room to reason on; once they are spent, the model is asked for its "
+        "answer when it next runs out of room.",
+    )
+    limits.add_argument(
+        "--max-recoveries",
+        type=_not_negative,
+        default=defaults.max_recoveries,
+        help="Failures recovered from per task, an outage counting once; past them the run stops, resumable.",
+    )
     limits.add_argument(
         "--answer-attempts",
         type=_positive(int),
@@ -524,6 +592,19 @@ def _limits(args: argparse.Namespace) -> Limits:
     )
 
 
+def _read_task_file(path: pathlib.Path) -> str:
+    """The task in `path`; a file that is missing, unreadable or not UTF-8, or one that would be refused as
+    context, is a usage error."""
+    if _is_blocked(path):
+        raise UsageError(
+            f"Refusing to send the task file {path}: secrets and original game data never go to a model."
+        )
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise UsageError(f"Can't read the task file {path}: {e}") from e
+
+
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point. Returns the process exit code."""
     ap = _parser()
@@ -533,14 +614,14 @@ def main(argv: list[str] | None = None) -> int:
             print("\n".join(_describe_models(Server())))
             return 0
         if args.task_file:
-            task_text = pathlib.Path(args.task_file).read_text(encoding="utf-8")
+            task_text = _read_task_file(pathlib.Path(args.task_file))
             task_id = args.task_id or pathlib.Path(args.task_file).stem
         elif args.task:
             task_text, task_id = args.task, args.task_id
         else:
             ap.print_usage(sys.stderr)
             print("[delegate] give --task, --task-file or --list-models", file=sys.stderr)
-            return 1
+            return EXIT_BAD_ARGUMENTS
         result = delegate(
             task_text,
             context_paths=args.context,
@@ -556,14 +637,17 @@ def main(argv: list[str] | None = None) -> int:
             expect_code_blocks=args.expect_code_blocks,
             fresh=args.fresh,
         )
+    except UsageError as e:
+        print(f"[delegate] ERROR: {e}", file=sys.stderr)
+        return EXIT_BAD_ARGUMENTS
     except DelegationError as e:
         print(f"[delegate] ERROR: {e}", file=sys.stderr)
-        return EXIT_REFUSED
+        return EXIT_NOT_SERVED
     print(json.dumps(result, indent=2))
     if result["validated"]:
         return 0
     print(f"[delegate] ERROR: {result['diagnostic']}", file=sys.stderr)
-    return EXIT_REFUSED if result["failure"] in ("refused", "unreachable") else EXIT_NO_ANSWER
+    return EXIT_NOT_SERVED if result["failure"] in NOT_SERVED else EXIT_NO_ANSWER
 
 
 if __name__ == "__main__":

@@ -79,7 +79,8 @@ class RunState:
     # over, has the room for them again.
     kept_notes: str = ""
     kept_notes_tokens: int = 0
-    # The phase of a run that lost its server or model, to take it up there when the task runs again.
+    # The phase of a run that lost its server or model, or ran out of recoveries, to take it up there when the
+    # task runs again.
     resume_phase: str | None = None
     diagnostic: str = ""
     problems: list[str] = field(default_factory=list)

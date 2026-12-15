@@ -126,8 +126,10 @@ def test_recoveries_are_limited(fake: FakeLMStudio, tmp_path: pathlib.Path) -> N
     result = make_runner(fake, tmp_path, limits).run()
 
     assert not result.validated
-    assert result.failure == "exhausted"
-    assert result.diagnostic.startswith("Gave up after 2 recoveries (--max-recoveries)")
+    assert result.failure == "unstable"
+    assert result.diagnostic.startswith(
+        "Gave up after 2 recoveries (--max-recoveries); the same command resumes the run."
+    )
     assert result.recoveries == 3
 
 

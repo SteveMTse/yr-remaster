@@ -200,7 +200,7 @@ def test_a_model_that_is_not_loaded_is_refused(
 ) -> None:
     """A request would load the model with default settings, so the task is refused instead."""
     server.model.loaded = False
-    assert delegate.main(["--task", "x", "--model", "coder"]) == delegate.EXIT_REFUSED
+    assert delegate.main(["--task", "x", "--model", "coder"]) == delegate.EXIT_NOT_SERVED
     assert "is not loaded" in capsys.readouterr().err
     assert server.requests == []
 
@@ -226,8 +226,19 @@ def test_an_unreachable_server_exits_2(
     """With no retries left, a server that is down ends the task with a clear message."""
     monkeypatch.setenv("LMSTUDIO_BASE_URL", f"http://127.0.0.1:{free_port()}")
     code = delegate.main(["--task", "x", "--model", "coder", "--retries", "0"])
-    assert code == delegate.EXIT_REFUSED
+    assert code == delegate.EXIT_NOT_SERVED
     assert "Cannot reach LM Studio" in capsys.readouterr().err
+
+
+def test_a_server_that_is_down_when_no_model_is_named_exits_2(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without --model, the tool asks the server for one, so a server that is down fails the task before it
+    starts: a task not served, which the same command may run later, not a bad argument."""
+    monkeypatch.delenv("LMSTUDIO_MODEL", raising=False)
+    monkeypatch.setenv("LMSTUDIO_BASE_URL", f"http://127.0.0.1:{free_port()}")
+    assert delegate.main(["--task", "x", "--retries", "0"]) == delegate.EXIT_NOT_SERVED
+    assert "[delegate] ERROR: Cannot reach LM Studio" in capsys.readouterr().err
 
 
 def test_an_empty_task_is_refused_before_anything_is_sent() -> None:
@@ -255,6 +266,82 @@ def test_refuses_game_data_and_secrets(tmp_path: pathlib.Path, name: str) -> Non
     blocked.write_text("x", encoding="utf-8")
     with pytest.raises(delegate.DelegationError, match="never context"):
         delegate.delegate("x", context_paths=[str(blocked)])
+
+
+@pytest.mark.parametrize(
+    "name", ["rulesmd.ini", "ARTMD.INI", "amazon01.map", "tn01t.mpr", "yr_map.yrm", "theme.wav"]
+)
+def test_refuses_the_game_rules_and_maps(tmp_path: pathlib.Path, name: str) -> None:
+    """The game's rules and maps are its data as much as its archives are, whatever their case."""
+    blocked = tmp_path / name
+    blocked.write_text("x", encoding="utf-8")
+    with pytest.raises(delegate.UsageError, match="never context"):
+        delegate.build_context([str(blocked)], max_chars=100)
+
+
+@pytest.mark.parametrize("name", ["generated/extract/rules.yaml", "mods/yr/rules/imported/units.yaml"])
+def test_refuses_what_the_importers_made(tmp_path: pathlib.Path, name: str) -> None:
+    """What the importers make from the game holds its numbers and text, whatever the file's format."""
+    made = tmp_path / name
+    made.parent.mkdir(parents=True)
+    made.write_text("x", encoding="utf-8")
+    with pytest.raises(delegate.UsageError, match="never context"):
+        delegate.build_context([str(made)], max_chars=100)
+
+
+def test_refuses_files_in_the_game_folder(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every file of the installed game is its data, a text file as much as an archive."""
+    monkeypatch.setenv("YR_ORIGINAL_DIR", str(tmp_path / "RA2"))
+    readme = tmp_path / "RA2" / "readme.txt"
+    readme.parent.mkdir()
+    readme.write_text("x", encoding="utf-8")
+    with pytest.raises(delegate.UsageError, match="never context"):
+        delegate.build_context([str(readme)], max_chars=100)
+
+
+def test_refuses_files_in_the_content_folder(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """OpenRA's content folder holds the archives copied from the game, and whatever else is put there."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    readme = tmp_path / "Library" / "Application Support" / "OpenRA" / "Content" / "yr" / "readme.txt"
+    readme.parent.mkdir(parents=True)
+    readme.write_text("x", encoding="utf-8")
+    with pytest.raises(delegate.UsageError, match="never context"):
+        delegate.build_context([str(readme)], max_chars=100)
+
+
+def test_refuses_a_link_to_game_data(tmp_path: pathlib.Path) -> None:
+    """A link with an innocent name sends the file it leads to."""
+    archive = tmp_path / "ra2.mix"
+    archive.write_text("x", encoding="utf-8")
+    link = tmp_path / "notes.txt"
+    link.symlink_to(archive)
+    with pytest.raises(delegate.UsageError, match="never context"):
+        delegate.build_context([str(link)], max_chars=100)
+
+
+def test_sends_an_ordinary_file_beside_the_game_folder(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The folder rule refuses what is inside the game's folder, not its neighbours."""
+    monkeypatch.setenv("YR_ORIGINAL_DIR", str(tmp_path / "RA2"))
+    monkeypatch.setattr(delegate, "REPO_ROOT", tmp_path)
+    notes = tmp_path / "notes.txt"
+    notes.write_text("hello", encoding="utf-8")
+    assert delegate.build_context([str(notes)], max_chars=100)[1] == [
+        {"path": "notes.txt", "chars": 5, "truncated": False}
+    ]
+
+
+def test_refuses_a_context_file_it_cant_read(tmp_path: pathlib.Path) -> None:
+    """A file the user may not read is named in a usage error, not in a traceback."""
+    locked = tmp_path / "locked.txt"
+    locked.write_text("x", encoding="utf-8")
+    locked.chmod(0)
+    try:
+        with pytest.raises(delegate.UsageError, match=r"Can't read .*/locked\.txt: Permission denied"):
+            delegate.build_context([str(locked)], max_chars=100)
+    finally:
+        locked.chmod(0o600)
 
 
 @pytest.mark.usefixtures("server")
@@ -402,7 +489,7 @@ def test_cli_refuses_an_unknown_reasoning_effort() -> None:
     """A misspelt effort is a usage error, not a silent fallback."""
     with pytest.raises(SystemExit) as exc:
         delegate.main(["--task", "x", "--reasoning-effort", "extreme"])
-    assert exc.value.code == 2
+    assert exc.value.code == delegate.EXIT_BAD_ARGUMENTS
 
 
 @pytest.mark.parametrize("flag", ["--retries", "--max-rounds", "--answer-attempts", "--expect-code-blocks"])
@@ -410,7 +497,7 @@ def test_negative_counts_are_a_usage_error(flag: str) -> None:
     """A negative count is a mistake, not a request for no limit."""
     with pytest.raises(SystemExit) as exc:
         delegate.main(["--task", "x", flag, "-1"])
-    assert exc.value.code == 2
+    assert exc.value.code == delegate.EXIT_BAD_ARGUMENTS
 
 
 def test_the_flags_reach_the_runner() -> None:
@@ -485,10 +572,71 @@ def test_main_reports_a_missing_context_file_as_an_error(
 ) -> None:
     """A task must not go out without the context it names."""
     missing = tmp_path / "missing.py"
-    assert delegate.main(["--task", "x", "--model", "m", "--context", str(missing)]) == delegate.EXIT_REFUSED
+    code = delegate.main(["--task", "x", "--model", "m", "--context", str(missing)])
+    assert code == delegate.EXIT_BAD_ARGUMENTS
     captured = capsys.readouterr()
     assert captured.out == ""
     assert f"[delegate] ERROR: Context file not found: {missing}" in captured.err
+
+
+@pytest.mark.parametrize("argv", [["--task", "   "], ["--task", "x", "--expect-regex", "("]])
+def test_main_exits_1_for_arguments_that_make_no_task(
+    argv: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Arguments that make no task exit 1, not 2, so that a caller can tell a bad request from a server that
+    failed."""
+    assert delegate.main(argv) == delegate.EXIT_BAD_ARGUMENTS
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "[delegate] ERROR: " in captured.err
+
+
+@pytest.mark.parametrize("name", ["folder", "blob.dat", "ra2.mix"])
+def test_main_exits_1_for_context_it_cant_send(
+    name: str, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A context path that is a directory, binary or refused exits 1, not 2: the server was never asked."""
+    path = tmp_path / name
+    if name == "folder":
+        path.mkdir()
+    elif name == "blob.dat":
+        path.write_bytes(b"\x00\x01")
+    else:
+        path.write_text("x", encoding="utf-8")
+    assert (
+        delegate.main(["--task", "x", "--model", "m", "--context", str(path)]) == delegate.EXIT_BAD_ARGUMENTS
+    )
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "[delegate] ERROR: " in captured.err
+
+
+@pytest.mark.parametrize("content", [None, b"\xff\xfe"])
+def test_main_exits_1_for_a_task_file_it_cant_read(
+    content: bytes | None, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A task file that is missing or isn't UTF-8 exits 1 with the reason, not with a traceback."""
+    task = tmp_path / "task.md"
+    if content is not None:
+        task.write_bytes(content)
+    assert delegate.main(["--task-file", str(task)]) == delegate.EXIT_BAD_ARGUMENTS
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "[delegate] ERROR: Can't read the task file" in captured.err
+
+
+@pytest.mark.parametrize("name", ["rulesmd.ini", "generated/extract/notes.md"])
+def test_main_exits_1_for_a_task_file_of_game_data(
+    name: str, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A task file becomes the prompt, so the game's data is refused as a task as it is as context."""
+    task = tmp_path / name
+    task.parent.mkdir(parents=True, exist_ok=True)
+    task.write_text("x", encoding="utf-8")
+    assert delegate.main(["--task-file", str(task)]) == delegate.EXIT_BAD_ARGUMENTS
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "[delegate] ERROR: Refusing to send the task file" in captured.err
 
 
 def test_cli_names_a_task_after_its_file(

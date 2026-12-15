@@ -114,6 +114,8 @@ class Model:
     """The scripted model and how LM Studio has it loaded."""
 
     id: str = "coder"
+    # The loaded instance's id when LM Studio names it apart from the model, as `coder:2` for a second load.
+    instance: str | None = None
     engine: str = "mlx-llm"
     architecture: str = "qwen4_moe"
     window: int = 8192
@@ -187,6 +189,8 @@ class FakeLMStudio:
     count_usage: bool = True
     # Not 200: the raw prompt's count (the parity check) is answered with this error status.
     parity_status: int = 200
+    # Error statuses the next parity checks are answered with, one each, before they are answered as usual.
+    parity_errors: list[int] = field(default_factory=list)
     # How many compaction replies, from the next one, come back empty.
     empty_notes: int = 0
     has_v1: bool = True
@@ -377,7 +381,7 @@ class FakeLMStudio:
             self.send_json(h, {"data": [entry]})
         elif h.path == "/api/v1/models" and self.has_v1:
             instance = {
-                "id": m.id,
+                "id": m.instance or m.id,
                 "engine": m.engine,
                 "config": {"context_length": m.window, "parallel": m.parallel},
             }
@@ -465,8 +469,9 @@ class FakeLMStudio:
         else:
             count = tokens(str(payload["prompt"]))
             self.requests.append(Request(h.path, "parity", payload, count))
-            if self.parity_status != 200:
-                self.send_json(h, {"error": "Invalid request"}, self.parity_status)
+            status = self.parity_errors.pop(0) if self.parity_errors else self.parity_status
+            if status != 200:
+                self.send_json(h, {"error": "Invalid request"}, status)
                 return
         self.send_json(
             h, {"choices": [{"text": "", "finish_reason": "length"}], "usage": {"prompt_tokens": count}}

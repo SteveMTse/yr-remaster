@@ -75,13 +75,40 @@ def test_an_uncounted_prompt_is_estimated_and_reported(fake: FakeLMStudio, tmp_p
     assert estimated["tokens"] == result.prompt_tokens == math.ceil(len(SYSTEM + USER) / 3)
 
 
-def test_a_refused_parity_check_runs_the_task_on_chat(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
-    """When the raw rendering's count is refused, the delegation still has to run — over chat requests."""
-    fake.parity_status = 400
+@pytest.mark.parametrize("status", [408, 429, 500])
+def test_one_engine_error_at_the_parity_check_is_asked_again(
+    fake: FakeLMStudio, tmp_path: pathlib.Path, status: int
+) -> None:
+    """A server too busy for the parity check, or failing it once, says nothing about raw prompts: taken for a
+    refusal, it would send the whole run over chats, each continuation starting again from notes."""
+    fake.parity_errors = [status]
 
     result = make_runner(fake, tmp_path, SHORT).run()
 
     assert result.validated
+    assert result.recoveries == 1
+    assert [r.kind for r in fake.requests].count("parity") == 2
+    assert events(tmp_path, "raw-count-failed") == []
+    assert fake.streamed("raw-reasoning")
+    check_clean(fake, tmp_path)
+
+
+@pytest.mark.parametrize(("status", "recoveries"), [(400, 0), (500, 1)])
+def test_a_failed_parity_check_runs_the_task_on_chat(
+    fake: FakeLMStudio, tmp_path: pathlib.Path, status: int, recoveries: int
+) -> None:
+    """When the raw rendering's count fails, the delegation still has to run, over chat requests: after a
+    refusal, or once an engine error has failed the check twice in a row, since a check sent again each time
+    would only use up the recoveries."""
+    fake.parity_status = status
+
+    result = make_runner(fake, tmp_path, SHORT).run()
+
+    assert result.validated
+    assert result.recoveries == recoveries
+    assert [r.kind for r in fake.requests].count("parity") == recoveries + 1
+    (failed,) = events(tmp_path, "raw-count-failed")
+    assert failed["status"] == status
     (raw_format,) = events(tmp_path, "raw-format")
     assert (raw_format["ok"], raw_format["raw_tokens"]) == (False, 0)
     for request in fake.streamed():
@@ -140,6 +167,17 @@ def test_an_unloaded_model_on_the_old_api_is_refused(fake: FakeLMStudio, tmp_pat
     assert result.failure == "refused"
     assert "is not loaded" in result.diagnostic
     assert fake.requests == []
+
+
+def test_a_model_loaded_under_a_numbered_name_is_found(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """A model loaded again beside an instance LM Studio hasn't freed is named `<key>:2`; its key finds it."""
+    fake.model.instance = f"{fake.model.id}:2"
+
+    result = make_runner(fake, tmp_path, SHORT).run()
+
+    assert result.validated
+    (plan,) = events(tmp_path, "plan")
+    assert plan["window"] == fake.model.window
 
 
 def test_a_long_answer_gets_room_from_compaction(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
