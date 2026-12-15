@@ -7,13 +7,14 @@
      tools/testmaps/run_test_map.py slave-miner
    which starts the game on this map and prints the "TEST slave-miner" lines of the lua log.
    Tester owns every miner; Enemy owns the two tanks that shoot one smin down, so its slaves go to Enemy;
-   Neutral takes the slaves of a death no player's unit caused. Every case has a lane of its own, 24 cells from
-   the next, and the ore it needs is laid in the map beside its lane:
+   Neutral takes the slaves of a death no player's unit caused. Every case has a lane of its own, out of reach of
+   the others' ore, and the ore it needs is laid in the map beside its lane:
      freed-with-ore       a carrying slave is freed to Neutral by its miner's death, and it stops gathering;
      killed-inside        tanks kill an smin whose slaves never left it; they come out at the wreck for Enemy;
      killed-by-no-one     a death no player caused frees a carrying smin's slaves to Neutral;
      transform-out        a deploying smin hands its gathering slaves to the yarefn it becomes, which they unload at;
-     side-by-side         two miners with ore between them keep their own slaves' loads at their own doors;
+     side-by-side         two miners whose slaves share the ore between them keep their loads at their own doors,
+                          though the ore lies nearer the east one;
      transform-in         the slaves inside an smin go into the yarefn it becomes and come back out for it again;
      transform-returning  a full slave walking home unloads at the yarefn its miner became;
      moving-away          an smin ordered away from every ore calls all its slaves in as it goes;
@@ -26,14 +27,14 @@
    a failed case ends the run and the later ones fail as not run. The waits for work are slave-miner-test.lua's.
 ]]
 
--- Apart from each other by 24 cells, so no slave of one lane reaches another's ore: a cell is on this map only
--- where its x is above its y and the two add up to less than 146.
+-- Far enough apart that no slave of one lane reaches another's ore, though side-by-side's two miners share theirs: a
+-- cell is on this map only where its x is above its y and the two add up to less than 146.
 FreedWithOreLane = CPos.New(16, 8)
 KilledInsideLane = CPos.New(40, 8)
 KilledByNoOneLane = CPos.New(64, 8)
 TransformOutLane = CPos.New(88, 8)
 SideBySideWestLane = CPos.New(112, 8)
-SideBySideEastLane = CPos.New(124, 8)
+SideBySideEastLane = CPos.New(123, 8)
 TransformInLane = CPos.New(40, 32)
 TransformReturningLane = CPos.New(64, 32)
 MovingAwayLane = CPos.New(88, 32)
@@ -58,8 +59,9 @@ WreckRadius = 3
 -- How long killed-inside gives its tanks to shoot the smin down before it fails the case.
 KillTimeout = DateTime.Seconds(60)
 
--- How long side-by-side watches its two miners' slaves, and how many unloads each must have taken by then.
-SideBySideWatch = DateTime.Seconds(60)
+-- How long side-by-side watches its two miners' slaves, and how many unloads each must have taken by then. The west
+-- miner's slaves walk to the ore nearer the east one, so they take longer.
+SideBySideWatch = DateTime.Seconds(90)
 SideBySideUnloads = 2
 
 RunFreedWithOre = function(onDone)
@@ -219,6 +221,8 @@ end
 RunSideBySide = function(onDone)
 	TestMap.Look(SideBySideWestLane)
 
+	-- The ore lies nearer the east miner, though within reach of the west one's slaves, so a west slave fills up nearer
+	-- the east door than its own: a dock that took another miner's slave would take it there.
 	local westMiner = CreateMiner("yarefn", SideBySideWestLane)
 	local eastMiner = CreateMiner("yarefn", SideBySideEastLane)
 
@@ -277,9 +281,9 @@ RunSideBySide = function(onDone)
 				end
 			end)
 
-			-- A minute of watching: after it each miner must have taken its unloads.
+			-- After the watch, each miner must have taken its unloads.
 			Trigger.AfterDelay(SideBySideWatch, function()
-				Finish(false, "a miner took fewer than two unloads in the minute")
+				Finish(false, "a miner took fewer than two unloads in the watch")
 			end)
 		end)
 	end)

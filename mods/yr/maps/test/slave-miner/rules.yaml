@@ -10,7 +10,7 @@ World:
 		InitialStance: HoldFire
 		InitialStanceAI: HoldFire
 
-# A slave looks for ore within ten cells of its miner, which keeps it in its own lane: the lanes are 24 cells apart.
+# A slave looks for ore within ten cells of its miner, which keeps it to its own lane's ore.
 slav:
 	Inherits@HOLD: ^HoldsFire
 	Harvester:

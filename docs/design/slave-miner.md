@@ -353,7 +353,8 @@ on slaves freed, also ask whether each takes an order: none while enslaved, all 
 - Transform with slaves out — every slave is handed over and still works after it.
 - Transform with slaves in — the contained ones are handed over, not disposed.
 - Transform with a slave on its way back — it unloads at the deployed form.
-- Miners side by side — each slave delivers only to its own miner's dock.
+- Miners side by side — each slave delivers only to its own miner's dock, though the ore
+  lies nearer the other miner, whose dock is the nearer when a slave fills up.
 - Miner moving away — a slave walking back follows it and is taken in.
 - Ran dry — the undeployed miner whose ore has run out takes its slaves back in.
 - Undeployed with slaves that found no ore — the undeployed miner takes them in.
