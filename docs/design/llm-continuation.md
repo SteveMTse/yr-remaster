@@ -216,9 +216,10 @@ progress (below) is judged against those notes, not against what its last step a
 recorded as done in the checkpoint of its last piece, so a run stopped after that save never
 resumes with every piece landed and the compaction unrecorded. Notes that leave no room at all
 fail the run as `outgrown`, which keeps it for the model to come back with a larger window
-(Recovery). Pieces that would need as many requests as `--max-rounds` has left fail the run
-as `outgrown` too, with a diagnostic: the same command takes it up with a larger
-`--max-rounds`, or once the model has a larger window.
+(Recovery). Pieces that would leave no request for the answer under `--max-rounds` fail the
+run with a diagnostic: as `outgrown` when the model came back with a smaller window than
+the run had, which the same command takes up once the window is back, and otherwise as
+`exhausted`, which a rerun with a larger `--max-rounds` takes up (Limits).
 
 Notes that gain fewer than 200 characters of new or changed lines mean no progress; after two
 such compactions in a row the runner moves to the answer pass. A compaction made during the
@@ -295,7 +296,9 @@ default 12; once they are spent, the run answers when it next runs out of room, 
 compaction for the answer's room if it needs one), `--max-recoveries` (default 24; one outage
 counts once, however many polls it takes; past it the run stops, and the same command resumes
 it), `--retries` and `--max-wait` for waiting on the server or the model (`--max-wait` bounds
-each outage; a request that succeeds ends one). No reload ever
+each outage; a request that succeeds ends one). A run stopped by `--max-rounds` or
+`--answer-attempts` keeps its work: a rerun with that limit raised takes it up where it
+stopped, and one without starts over, since it would stop in the same place. No reload ever
 happens on another Mac, and no load setting is ever changed: a reload reuses the context length
 and parallel slots the model had, and leaves memory and offload settings (such as the MLX
 memory allocation of 0.75 on the other Macs) as LM Studio has them.
@@ -330,7 +333,8 @@ reasoning `off`: it summarizes, and its own reasoning would take the room it is 
   one each time, and starts over. Running the same command again resumes an unfinished task;
   `--fresh` starts over. A checkpoint resumes only the chat it came from (a digest of the
   system prompt, the prompt, the model and the effort), and a finished run starts over, as does
-  one that failed other than as `unreachable`, `unstable` or `outgrown` (Recovery).
+  a failed one, unless it failed as `unreachable`, `unstable` or `outgrown` (Recovery) or
+  by a limit the rerun raises (Limits).
 - Every event (segment, termination, continuation, compaction, recovery, validation) is one
   JSON line in `.delegation/events/<task>.jsonl` and on standard error. It records the
   termination reason, the tokens (prompt, reasoning, answer), the context used as a share of
@@ -342,7 +346,8 @@ reasoning `off`: it summarizes, and its own reasoning would take the room it is 
   or binary, or is one of the game's files or a secret, which are never sent; a run stopped
   by a slow pattern keeps its answer); 2 not served (a request refused, or a run that ended
   `unreachable`, `unstable` or `outgrown`, which the same command resumes); 3 no valid
-  answer within the limits (the diagnostic says why).
+  answer within the limits (the diagnostic says why; a run stopped by `--max-rounds` or
+  `--answer-attempts` goes on when rerun with it raised).
 
 ## Known limits
 

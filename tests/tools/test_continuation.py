@@ -530,9 +530,35 @@ def test_the_request_limit_ends_the_run(fake: FakeLMStudio, tmp_path: pathlib.Pa
     assert not result.validated
     assert result.rounds == len(fake.streamed()) == 8
     assert result.diagnostic == (
-        "No valid answer within 8 requests (--max-rounds). "
-        "Last problems: fences: a fenced code block opens and never closes."
+        "No valid answer within 8 requests (--max-rounds). A rerun with the limit raised goes on from here; "
+        "one without starts over. Last problems: fences: a fenced code block opens and never closes."
     )
+
+
+def test_a_run_that_reached_the_request_limit_goes_on_once_it_is_raised(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """The work of a run stopped by --max-rounds is whole: a rerun with more requests takes it up where it
+    stopped, and one with no more starts over, as it would have been stopped in the same place."""
+    fake.model = Model(steps=60, answer="```python\nprint(1)\n")
+    fake.answers = ["```python\nprint(2)\n"]
+    limits = continuation.Limits(first_token_timeout=5, max_rounds=8, max_segment=40)
+    assert make_runner(fake, tmp_path, limits).run().failure == "exhausted"
+
+    again = make_runner(fake, tmp_path, limits).run()
+    assert (again.failure, again.rounds) == ("exhausted", 8)
+    assert [r.kind for r in fake.streamed()].count("chat") == 2
+    assert events(tmp_path, "reopen") == []
+
+    fake.answers = [CODE]
+    raised = make_runner(fake, tmp_path, dataclasses.replace(limits, max_rounds=10)).run()
+    assert raised.validated
+    assert raised.answer == CODE.strip()
+    assert raised.rounds == 9
+    assert [r.kind for r in fake.streamed()].count("chat") == 2
+    (reopen,) = events(tmp_path, "reopen")
+    assert reopen["after"] == "exhausted"
+    check_clean(fake, tmp_path)
 
 
 def test_a_chat_answer_pass_keeps_its_whole_room_after_engine_errors(
@@ -1325,4 +1351,14 @@ def test_an_answer_pass_that_ends_without_an_answer_counts(
     result = make_runner(fake, tmp_path, limits, expect_code_blocks=1).run()
 
     assert result.failure == "exhausted"
-    assert result.diagnostic.startswith("No valid answer after 1 answer passes (--answer-attempts).")
+    assert result.diagnostic.startswith(
+        "No valid answer after 1 answer passes (--answer-attempts). A rerun with the limit raised goes on "
+        "from here; one without starts over."
+    )
+
+    fake.answers = [CODE]
+    raised = dataclasses.replace(limits, answer_attempts=2)
+    result = make_runner(fake, tmp_path, raised, expect_code_blocks=1).run()
+    assert result.validated
+    assert (result.answer, result.answer_attempts) == (CODE.strip(), 2)
+    assert [r.kind for r in fake.streamed()].count("chat") == 1

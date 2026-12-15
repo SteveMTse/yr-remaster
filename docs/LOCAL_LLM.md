@@ -142,14 +142,15 @@ the game's files or a secret, which are never sent; a run stopped by a slow patt
 its answer, which a rerun of the same task with a faster pattern checks); 2 not served (a
 request refused, or a run that ended `unreachable`, `unstable` or `outgrown`, which the
 same command resumes); 3 no valid answer within the limits (`--max-rounds`,
-`--answer-attempts`, ...). `--allow-reload` lets the tool reload this MacBook's model, as
-it was loaded, after a crash; it never touches the other Macs' models. The tool never
-sends a secret (`.env` files, SSH keys, certificates and their keys) or the game's data:
-its formats (archives, strings, art, terrain, sound, video, INI rules and maps), what the
-importers write (anything in a `generated/` or `imported/` folder), and every file in the
-game's folder or OpenRA's content folder, whether named directly or through a link. The
-model must never see original game text or data: give it type IDs, field names and the
-numbers from your spec.
+`--answer-attempts`, ...; a run stopped by either goes on when rerun with it raised).
+`--allow-reload` lets the tool reload this MacBook's model, as it was loaded, after a
+crash; it never touches the other Macs' models. The tool never sends a secret (`.env`
+files, SSH keys, certificates and their keys) or the game's data: its formats (archives,
+strings, art, terrain, sound, video, INI rules and maps), what the importers write
+(anything in a `generated/` or `imported/` folder), and every file in the game's folder
+or OpenRA's content folder, whether named directly or through a link. The model must
+never see original game text or data: give it type IDs, field names and the numbers from
+your spec.
 
 ## The work loop (per feature)
 

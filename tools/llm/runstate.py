@@ -97,9 +97,12 @@ class RunState:
     # over, takes them back if they leave it its reserve; a compaction merges them whole.
     kept_notes: str = ""
     kept_notes_tokens: int = 0
-    # The phase of a run that lost its server or model, or ran out of recoveries, to take it up there when the
-    # task runs again.
+    # The phase of a run that lost its server or model, ran out of recoveries or reached a limit, to take it
+    # up there when the task runs again.
     resume_phase: str | None = None
+    # The limit a run reached, as `Limits` names it, and its value then: a rerun with it raised goes on.
+    limit_reached: str | None = None
+    limit_at: int = 0
     diagnostic: str = ""
     problems: list[str] = field(default_factory=list)
 

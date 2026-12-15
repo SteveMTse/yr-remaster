@@ -70,9 +70,13 @@ class RunFailed(DelegationError):
     model didn't come back in time, "unstable" when they failed more often than --max-recoveries allows,
     "outgrown" when what the run holds no longer fits the model's window, "unchecked" when an --expect-regex
     pattern couldn't be checked against the answer in time, and "exhausted" when a limit was reached without a
-    valid answer.
+    valid answer. `limit` names the limit that ended an exhausted run, as `Limits` has it, and its value: a
+    rerun with it raised goes on from where the run stopped.
     """
 
-    def __init__(self, message: str, *, kind: str = "exhausted") -> None:
+    def __init__(
+        self, message: str, *, kind: str = "exhausted", limit: tuple[str, int] | None = None
+    ) -> None:
         super().__init__(message)
         self.kind = kind
+        self.limit = limit

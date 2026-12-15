@@ -59,6 +59,8 @@ COMPUTE_ERRORS_BEFORE_SHRINKING = 2
 RESUME_IN_A_LARGER_WINDOW = (
     "The same command goes on with the run once the model is loaded with a larger window; or split the task."
 )
+# What a run that reached a limit says it can do: it keeps its work, for a rerun with the limit raised.
+RAISE_TO_GO_ON = "A rerun with the limit raised goes on from here; one without starts over."
 # Requests in a row that must succeed before a halved budget is doubled back, after its first halving.
 RESTORE_AFTER = 4
 # Engines whose raw replies show the reasoning's close marker and the end of turn. llama.cpp drops special
@@ -255,7 +257,7 @@ class Runner:
             "compact": self._compact,
         }
         saved = None if fresh or state_path is None else load_state(state_path)
-        resumed = _to_resume(saved, task.digest())
+        resumed = _to_resume(saved, task.digest(), limits)
         self.state = resumed or RunState(task_id=task_id, prompt_hash=task.digest(), model=task.model)
         self._resumed = resumed is not None
         self._watch = ModelWatch(
@@ -290,8 +292,9 @@ class Runner:
                     self._recover(error)
                 self._save()
         except RunFailed as error:
-            if error.kind in RESUMABLE_FAILURES:
+            if error.kind in RESUMABLE_FAILURES or error.limit:
                 st.resume_phase = st.phase
+            st.limit_reached, st.limit_at = error.limit or (None, 0)
             st.phase, st.failure, st.diagnostic = "failed", error.kind, str(error)
             self._log(
                 "failed",
@@ -422,7 +425,9 @@ class Runner:
         st, limits = self.state, self._limits
         if st.rounds >= limits.max_rounds:
             raise RunFailed(
-                f"No valid answer within {limits.max_rounds} requests (--max-rounds).{self._problems()}"
+                f"No valid answer within {limits.max_rounds} requests (--max-rounds). {RAISE_TO_GO_ON}"
+                f"{self._problems()}",
+                limit=("max_rounds", limits.max_rounds),
             )
         if st.phase != "reasoning" or st.force_answer:
             return
@@ -651,8 +656,9 @@ class Runner:
 
     def _passes_spent(self) -> RunFailed:
         return RunFailed(
-            f"No valid answer after {self.state.answer_attempts} answer passes (--answer-attempts)."
-            f"{self._problems()}"
+            f"No valid answer after {self.state.answer_attempts} answer passes (--answer-attempts). "
+            f"{RAISE_TO_GO_ON}{self._problems()}",
+            limit=("answer_attempts", self._limits.answer_attempts),
         )
 
     def _after_generation(self, seg: _Segment) -> None:
@@ -740,13 +746,16 @@ class Runner:
         # Each piece is a request, and one must be left for the answer.
         left = self._limits.max_rounds - st.rounds
         if len(pieces) >= left:
-            raise RunFailed(
-                f"The reasoning takes {len(pieces)} compaction requests in the {budget.window}-token window, "
-                f"and only {left} of --max-rounds are left, one of them for the answer. The same command "
-                "goes on with the run once the model is loaded with a larger window, or with a larger "
-                "--max-rounds.",
-                kind="outgrown",
+            requests = _count(len(pieces), "compaction request")
+            shortfall = (
+                f"The reasoning takes {requests} in the {budget.window}-token window and the answer one "
+                f"more, but --max-rounds leaves {left}."
             )
+            # A model back with a smaller window than the run had is what made the pieces too many, and its
+            # window back lets the same command go on; with the window as it was, only more requests can.
+            if self._model is not None and self._model.window < (st.model_window or 0):
+                raise RunFailed(f"{shortfall} {RESUME_IN_A_LARGER_WINDOW}", kind="outgrown")
+            raise RunFailed(f"{shortfall} {RAISE_TO_GO_ON}", limit=("max_rounds", self._limits.max_rounds))
         # Kept in the state across the steps a compaction can take (a new window, a failed piece or a stopped
         # run ends one early), so that its progress is judged against the notes it began with.
         before = st.notes_before_compaction
@@ -1463,16 +1472,37 @@ def _split_completion(seg: _Segment, completion: int) -> tuple[int, int]:
     return reasoning_tokens, completion - reasoning_tokens
 
 
+def _count(number: int, noun: str) -> str:
+    """`number` and `noun`, plural but for one."""
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
+
+
 def _reported_reasoning(usage: dict[str, Any]) -> int:
     details = usage.get("completion_tokens_details")
     return _int(details.get("reasoning_tokens")) if isinstance(details, dict) else 0
 
 
-def _to_resume(saved: RunState | None, digest: str) -> RunState | None:
-    """The checkpoint to take up: an unfinished run of this task, or one that its server, its model or
-    a pattern failed."""
+def _to_resume(saved: RunState | None, digest: str, limits: Limits) -> RunState | None:
+    """The checkpoint to take up: an unfinished run of this task, one that its server, its model or a
+    pattern failed, or one that reached a limit now raised."""
     if saved is None or saved.prompt_hash != digest:
         return None
+    if (
+        saved.phase == "failed"
+        and saved.limit_reached is not None
+        and saved.resume_phase
+        and getattr(limits, saved.limit_reached, 0) > saved.limit_at
+    ):
+        # Its work is whole, and what ended it allows more now: it goes on as it was.
+        return dataclasses.replace(
+            saved,
+            phase=saved.resume_phase,
+            resume_phase=None,
+            failure=None,
+            diagnostic="",
+            limit_reached=None,
+            limit_at=0,
+        )
     if saved.phase == "failed" and saved.failure == "unchecked":
         # Only the check failed: the answer is whole, and this run's patterns check it again.
         return dataclasses.replace(saved, phase="answer", failure=None, diagnostic="")
