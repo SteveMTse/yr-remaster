@@ -109,10 +109,10 @@ there from its centre, as a passenger leaves a transport: the spawner's own let-
 for aircraft, moves a child only to where it is drawn, which would leave a soldier on the
 cell it last stood on. The undeployed miner puts none out on the cells its deployed form
 would stand on: the engine moves only idle units out of a deploying actor's way, and a
-slave is never idle, so slaves standing there would stop it deploying. A slave that is out
-goes back in when the undeployed miner moves off, or stands where every slave it has out
-found no ore: where it stopped away from ore, or once its ore has run out. The slaves of
-the deployed form go back in before it undeploys to seek ore. Each slave tells its miner
+slave is never idle, so slaves standing there would stop it deploying (D-074). A slave that
+is out goes back in when the undeployed miner moves off, or stands where every slave it has
+out found no ore: where it stopped away from ore, or once its ore has run out. The slaves
+of the deployed form go back in before it undeploys to seek ore. Each slave tells its miner
 whether it found ore whenever that changes, and after the first search for a miner it has
 not told yet, when its work begins or once a transform has handed it to the other form, so
 that what a miner holds is never left over from before. This is the carrier's

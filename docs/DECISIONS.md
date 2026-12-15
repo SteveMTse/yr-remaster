@@ -1267,3 +1267,21 @@ rejoining a miner after control, which by then may have replaced the slave and h
 place for it.
 Consequences: selling never loses units, and a miner never holds more slaves than its
 places.
+
+## D-074 — Where a slave miner lets its slaves out (2026-12-15, M4)
+Context: upstream's spawner lets a child out by moving where it is drawn, which suits an
+aircraft but leaves a soldier on the cell it last stood on. The engine moves only idle
+units out of a deploying actor's way, and a slave always runs its work, so slaves
+standing where the deployed form would go stop the miner deploying. ModEnc says nothing
+of where slaves come out.
+Decision: a slave comes out on the free cell nearest the miner and walks there from its
+centre, as a passenger leaves a transport. The undeployed miner puts none out on the
+cells its deployed form would stand on, and takes in the slaves it has out once every one
+of them has found no ore, rather than leave them standing by.
+Rejected: an engine patch that moves busy units out of a deploy's way, which would change
+every deploy in the game for one actor's sake; calling the slaves in on a deploy order,
+which the engine refuses before any slave could walk back in.
+Consequences: a slave that walks back with a load across those cells, or unloads on them,
+still refuses a player's deploy order given then, and the player gives it again, as with
+any blocked deploy. The miner's own seeking calls its slaves in while it drives, so it
+deploys where it stops.
