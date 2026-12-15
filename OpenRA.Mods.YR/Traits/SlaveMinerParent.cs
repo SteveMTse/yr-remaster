@@ -188,6 +188,12 @@ namespace OpenRA.Mods.YR.Traits
 			return Target.FromActor(self).IsInRange(slave.CenterPosition, info.DockRange);
 		}
 
+		/// <summary>The actor's slaves now, inside it or out, for scripts and tests: it allocates.</summary>
+		public Actor[] Slaves()
+		{
+			return ChildEntries.Where(e => e.IsValid).Select(e => e.Actor).ToArray();
+		}
+
 		/// <summary>Whether <paramref name="slave"/> is one of this actor's slaves now.</summary>
 		public bool IsOwnSlave(Actor slave)
 		{
