@@ -829,6 +829,7 @@ def test_an_overrun_that_leaves_the_prompt_too_little_room_keeps_none_of_the_rep
     saved = json.loads((tmp_path / "state.json").read_text())
     kept = {key: saved[key] for key in ("reasoning", "reasoning_tokens", "answer", "answer_tokens")}
     assert kept == {"reasoning": "", "reasoning_tokens": 0, "answer": "", "answer_tokens": 0}
+    assert saved["must_compact"] is False
 
     fake.model.window, fake.faults = 32768, {}
     again = make_runner(fake, tmp_path, user=user).run()
@@ -836,6 +837,72 @@ def test_an_overrun_that_leaves_the_prompt_too_little_room_keeps_none_of_the_rep
     assert again.validated
     assert [r.kind for r in fake.streamed()] == ["chat", "chat"]
     assert fake.violations == []
+
+
+def test_reasoning_an_overrun_cut_short_is_condensed_only_where_the_run_goes_on(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Reasoning left after an overrun is condensed for room only in the window the run goes on in: a run
+    whose widened margin outgrows its window is taken up in a larger one, which has room for it as it is."""
+    user = USER + "Note: the timetable is long. " * 635 + "\n"
+    reply = tokens(fake.model.reasoning_from(1) + fake.model.answer)
+    # All but 60 tokens of the reply lie past the window.
+    fake.faults = {1: Fault("overrun", extra_tokens=reply - 60)}
+
+    first = make_runner(fake, tmp_path, user=user).run()
+
+    assert first.failure == "outgrown"
+    saved = json.loads((tmp_path / "state.json").read_text())
+    assert (saved["reasoning_tokens"], saved["must_compact"]) == (60, False)
+
+    fake.model.window, fake.faults = 32768, {}
+    sent = len(fake.streamed())
+    again = make_runner(fake, tmp_path, user=user).run()
+
+    assert again.validated
+    assert fake.streamed()[sent].kind == "raw-reasoning"
+
+
+def test_a_reply_an_overrun_takes_whole_is_written_again_without_a_compaction(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """An overrun that takes the whole reply leaves no reasoning to condense: the run reasons again from the
+    start, with nothing condensed."""
+    fake.faults = {1: Fault("overcount")}
+
+    result = make_runner(fake, tmp_path, SHORT).run()
+
+    assert result.validated
+    (overflow,) = events(tmp_path, "overflow")
+    assert overflow["reasoning_chars_dropped"] > 0
+    kinds = [r.kind for r in fake.streamed()]
+    assert kinds[:2] == ["chat", "raw-reasoning"]
+    assert "compaction" not in kinds
+
+
+def test_an_overflow_that_outgrows_the_window_leaves_a_larger_one_nothing_to_condense(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """An overflow the server reports widens the margin, which may leave a long prompt too little room: the
+    run fails for the same command to take up in a larger window, which has room for the reasoning as it
+    is, so that the rerun goes on with it rather than condensing it first."""
+    # 5442 tokens: room enough with the margin a run starts with, too little once the overflow widens it.
+    user = USER + "Note: the timetable is long. " * 740 + "\n"
+    fake.faults = {2: Fault("overflow400")}
+
+    first = make_runner(fake, tmp_path, SHORT, user=user).run()
+
+    assert first.failure == "outgrown"
+    saved = json.loads((tmp_path / "state.json").read_text())
+    assert saved["reasoning_tokens"] > 0
+    assert saved["must_compact"] is False
+
+    fake.model.window, fake.faults = 32768, {}
+    sent = len(fake.streamed())
+    again = make_runner(fake, tmp_path, SHORT, user=user).run()
+
+    assert again.validated
+    assert fake.streamed()[sent].kind == "raw-reasoning"
 
 
 def test_a_model_unloaded_mid_run_is_waited_for(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:

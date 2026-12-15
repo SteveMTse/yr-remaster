@@ -1078,12 +1078,13 @@ class Runner:
             seconds=round(seconds, 1),
         )
         overflow = used - (self._model.window if self._model else UNKNOWN_WINDOW) if prompt else 0
+        condense = False
         if overflow > 0 and seg.kind == "compaction":
             # Its notes were written without the start of what they condense: the compaction is done again.
             self._log("overflow", kind=seg.kind, tokens=overflow)
             seg.overflowed = True
         elif overflow > 0:
-            self._overflowed(seg, overflow, reasoning_tokens, answer_tokens)
+            condense = self._overflowed(seg, overflow, reasoning_tokens, answer_tokens)
         # The margin of the text sent back allows for the server's count of it to be above ours; a count
         # further above means the margin is too small, as does an overflow.
         undercount = prompt - expected.tokens
@@ -1099,15 +1100,18 @@ class Runner:
         # checkpoint must keep none of the reply past the window.
         if widen > 0:
             self._check_fit(keep_run=True)
+        # Only a run that goes on in this window condenses for room: one that failed goes on in a larger
+        # window, which has room for what it keeps.
+        st.must_compact = st.must_compact or condense
 
-    def _overflowed(self, seg: _Segment, overflow: int, reasoning_tokens: int, answer_tokens: int) -> None:
+    def _overflowed(self, seg: _Segment, overflow: int, reasoning_tokens: int, answer_tokens: int) -> bool:
         """The engine generated past the window and lost context: the reply's last `overflow` tokens can't be
         trusted. The reply ends with its answer, so they come off the answer first, then off the reasoning,
         and never off what the request was sent with.
 
         An answer cut alone came after whole reasoning, and is asked for again. Reasoning cut was still going
-        on where the window ended, the answer with it: what came before is condensed, and the reasoning goes
-        on from there rather than to an answer it didn't reach."""
+        on where the window ended, the answer with it: the reasoning goes on from there rather than to an
+        answer it didn't reach, and is condensed first where any of it is left, which this returns."""
         st = self.state
         reasoning_chars, answer_chars = seg.new_chars()
         per_token = st.chars_per_token()
@@ -1127,9 +1131,11 @@ class Runner:
         st.reasoning_tokens -= reasoning_cut
         seg.overflowed = True
         if reasoning_drop:
-            st.phase, st.answer_finished, st.must_compact = "reasoning", False, True
-        elif answer_drop:
+            st.phase, st.answer_finished = "reasoning", False
+            return st.reasoning_tokens > 0
+        if answer_drop:
             self._force_answer("the answer ran past the window")
+        return False
 
     # ------------------------------------------------------------------ recovery
 
@@ -1153,9 +1159,10 @@ class Runner:
         if failure == "overflow":
             if not self._prepared:
                 raise RunFailed(f"The prompt alone doesn't fit the model's window: {error}", kind="refused")
-            st.must_compact = st.reasoning_tokens > 0
             self._widen_margin(st.margin_extra + max(128, self._window() // 32))
             self._check_fit(keep_run=True)
+            # Only once the run goes on in this window, as after an overrun.
+            st.must_compact = st.reasoning_tokens > 0
         elif failure == "compute":
             st.compute_errors += 1
             if st.compute_errors >= COMPUTE_ERRORS_BEFORE_SHRINKING and st.budget_scale > MIN_BUDGET_SCALE:
