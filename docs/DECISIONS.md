@@ -1222,20 +1222,27 @@ Context: [General] names the slave miner's scans, its correction and its kick de
 ModEnc says that it moves toward better ore, but neither says when it looks, what it
 measures from or what the correction compares.
 Decision: an undeployed miner that has stood idle for the kick delay drives to the
-nearest ore within the long scan where its deployed form can stand, and deploys. A
-deployed one that stands idle takes stock once every kick delay: it undeploys to look
-further off when its slaves found no ore over the whole delay, and to move up when its
-nearest ore outside its own footprint lies within the short scan but farther than the
-correction. One that undeploys to seek seeks again at once. Distances are whole cells
-rounded up.
+nearest ore within the long scan where its deployed form can stand and would stay, and
+deploys. A deployed one that stands idle takes stock once every kick delay: it undeploys
+to look further off when its slaves found no ore over the whole delay, and to move up
+when its nearest ore outside its own footprint lies within the short scan but farther
+than the correction. It would stay where its slaves would find ore outside its footprint
+within their scan that it wouldn't move up to. One that undeploys to seek seeks again at
+once, and never deploys again from a cell of the deployed form it left. Distances are
+whole cells rounded up.
 Rejected: the correction as how much nearer the new ore must be than the miner's own,
 which has no distance to compare once the miner stands on its ore; searching every tick,
 which costs a cell search per miner per tick for an answer that changes slowly; counting
 ore under the miner's own footprint, which no slave can reach and which would hold the
-miner in place for good.
+miner in place for good; deploying by any ore, which can send a miner back and forth for
+good between two patches each no bigger than its footprint; remembering every footprint
+a miner has left instead, which grows without bound and still lets it deploy where it
+wouldn't stay.
 Consequences: the rules live in `SlaveMinerSeeking`, apart from the world, and its tests
 pin them down; a closer reading of the original, if one turns up, changes that class
-alone.
+alone. A site is judged by the terrain alone, as the slaves' own search is, so ore that
+walls shut off or others' slaves have claimed may still leave the slaves lacking: the
+footprint left behind keeps the miner from deploying where it stood again.
 
 ## D-072 — The slave miner's AI count and sounds wait for M5 (2026-12-15, M4)
 Context: [General] `AISlaveMinerNumber` gives the miners an AI keeps, a value per

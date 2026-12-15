@@ -147,22 +147,23 @@ namespace OpenRA.Mods.YR.Traits
 		Transforms transforms;
 		IMove move;
 		IPathFinder pathFinder;
-		Locomotor slaveLocomotor;
 		SlaveMinerOre ore;
 		SlaveMinerSeeking seeking;
 
 		// What the actor deploys into when it carries its slaves and that is a building: it lets no slave out where the
-		// building would stand, and seeks ore where the building can.
+		// building would stand, and seeks ore where the building can stand and would stay.
 		ActorInfo deployedInfo;
 		BuildingInfo deployedBuilding;
+		SlaveMinerDeploySite deploySite;
 
 		// The cells the deployed form stands on, which it hands the riding form as the cells it left.
 		CPos[] footprint;
 
-		// The cells of the deployed form that the actor undeployed from to seek ore, or null. No slave could reach the ore
-		// under them, so the actor's seeking never deploys over that ore again, though its slaves may gather it. It is
-		// kept for the actor's life rather than until it moves, since Mobile reports a move on the first tick of an
-		// actor made on a cell, as a transform makes this one, before any move has begun.
+		// The cells of the deployed form that the actor undeployed from to seek ore, or null; its seeking never deploys
+		// from one of them. A site is judged by the ore around it, which the slaves may still fail to reach, as when walls
+		// shut it off or others' slaves have claimed it, so a miner that left for want of ore would deploy where it stood
+		// again. It is kept for the actor's life rather than until it moves, since Mobile reports a move on the first tick
+		// of an actor made on a cell, as a transform makes this one, before any move has begun.
 		readonly CPos[] leftFootprint;
 
 		// Built once, so that the searches allocate no delegate.
@@ -309,8 +310,7 @@ namespace OpenRA.Mods.YR.Traits
 			transforms = self.TraitOrDefault<Transforms>();
 			move = self.TraitOrDefault<IMove>();
 			pathFinder = self.World.WorldActor.Trait<IPathFinder>();
-			slaveLocomotor = self.World.WorldActor.TraitsImplementing<Locomotor>().Single(l => l.Info.Name == info.SlaveLocomotor);
-			ore = new SlaveMinerOre(self.World, info.SlaveResources, slaveLocomotor);
+			ore = new SlaveMinerOre(self.World, info);
 
 			if (transforms != null && info.CarriesSlaves)
 			{
@@ -326,12 +326,14 @@ namespace OpenRA.Mods.YR.Traits
 				{
 					var offset = transforms.Info.Offset;
 					var longScanSquared = info.LongScan * info.LongScan;
+					deploySite = new SlaveMinerDeploySite(self.World, deployedBuilding, deployedInfo.TraitInfo<SlaveMinerParentInfo>());
 
-					// Ore not under the deployed form just left that the actor may deploy over, as Transforms decides whether
-					// it may deploy where it stands, but for any cell.
+					// Ore off the cells of the deployed form just left that the actor may deploy over, as Transforms decides
+					// whether it may deploy where it stands, but for any cell, and where the deployed form would stay.
 					isSeekTarget = cell => ore.HoldsOre(cell)
 						&& (leftFootprint == null || Array.IndexOf(leftFootprint, cell) < 0)
-						&& (deployedBuilding == null || self.World.CanPlaceBuilding(cell + offset, deployedInfo, deployedBuilding, self));
+						&& (deployedBuilding == null || self.World.CanPlaceBuilding(cell + offset, deployedInfo, deployedBuilding, self))
+						&& deploySite.WouldStay(cell + offset);
 
 					withinLongScan = cell => (cell - self.Location).LengthSquared > longScanSquared ? PathGraph.PathCostForInvalidPath : 0;
 				}
@@ -411,7 +413,7 @@ namespace OpenRA.Mods.YR.Traits
 						continue;
 
 					// A slave put out across water or a cliff could never walk back.
-					if (!pathFinder.PathExistsForLocomotor(slaveLocomotor, origin, candidate))
+					if (!pathFinder.PathExistsForLocomotor(ore.Locomotor, origin, candidate))
 						continue;
 
 					var free = positionable.GetAvailableSubCell(candidate);
@@ -737,7 +739,7 @@ namespace OpenRA.Mods.YR.Traits
 
 	/// <summary>
 	/// Marks an actor that a slave miner undeployed into to seek ore at once, without the idle wait, and holds the cells
-	/// the deployed form stood on, whose ore the actor's seeking never deploys over again.
+	/// the deployed form stood on, from which the actor's seeking never deploys again.
 	/// </summary>
 	public class SeekOreInit : ValueActorInit<CPos[]>, ISingleInstanceInit, ISuppressInitExport
 	{

@@ -10,7 +10,9 @@
 #endregion
 
 using System;
+using System.Linq;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.YR.Traits;
 
 namespace OpenRA.Mods.YR
 {
@@ -25,19 +27,20 @@ namespace OpenRA.Mods.YR
 		readonly IResourceLayer resourceLayer;
 		readonly IPathFinder pathFinder;
 		readonly string[] resourceTypes;
-		readonly Locomotor locomotor;
 
-		/// <summary>Searches the ore of <paramref name="world"/> for the given resource types.</summary>
+		/// <summary>The locomotor the slaves walk with.</summary>
+		public Locomotor Locomotor { get; }
+
+		/// <summary>Searches the ore of <paramref name="world"/> that a miner's slaves gather.</summary>
 		/// <param name="world">The world whose resource layer holds the ore.</param>
-		/// <param name="resourceTypes">The resource types the slaves gather.</param>
-		/// <param name="locomotor">The locomotor the slaves walk with.</param>
-		public SlaveMinerOre(World world, string[] resourceTypes, Locomotor locomotor)
+		/// <param name="miner">The miner's rules, which its slaves give their resources and locomotor.</param>
+		public SlaveMinerOre(World world, SlaveMinerParentInfo miner)
 		{
 			map = world.Map;
 			resourceLayer = world.WorldActor.TraitOrDefault<IResourceLayer>();
 			pathFinder = world.WorldActor.Trait<IPathFinder>();
-			this.resourceTypes = resourceTypes;
-			this.locomotor = locomotor;
+			resourceTypes = miner.SlaveResources;
+			Locomotor = world.WorldActor.TraitsImplementing<Locomotor>().Single(l => l.Info.Name == miner.SlaveLocomotor);
 		}
 
 		/// <summary>Whether <paramref name="cell"/> holds a resource the slaves gather.</summary>
@@ -71,7 +74,7 @@ namespace OpenRA.Mods.YR
 
 			foreach (var c in map.FindTilesInCircle(center, maxRange))
 			{
-				if (!HoldsOre(c) || !pathFinder.PathExistsForLocomotor(locomotor, center, c) || (accept != null && !accept(c)))
+				if (!HoldsOre(c) || !pathFinder.PathExistsForLocomotor(Locomotor, center, c) || (accept != null && !accept(c)))
 					continue;
 
 				cell = c;
