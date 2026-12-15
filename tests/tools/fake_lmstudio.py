@@ -114,8 +114,10 @@ class Fault:
     counts `extra_tokens` more prompt tokens than the prompt has, as from a server that counts more than we
     do), "reasoning-count" (a chat reply's usage counts `extra_tokens` more reasoning tokens than its
     reasoning has, or fewer when negative, as LM Studio's llama.cpp engine counted for replies that ended
-    inside their reasoning), "odd-finish" (the reply ends with a finish reason other than stop or length),
-    "odd-delta" (a chat reply's first event carries a delta that isn't an object, before the reply as usual).
+    inside their reasoning), "reasoning-share" (a chat reply's usage counts a fifth of its reasoning's tokens,
+    as LM Studio's oMLX engine counted for replies with an answer), "odd-finish" (the reply ends with a finish
+    reason other than stop or length), "odd-delta" (a chat reply's first event carries a delta that isn't an
+    object, before the reply as usual).
     """
 
     kind: str
@@ -577,8 +579,12 @@ class FakeLMStudio:
             if fault is not None and fault.kind == "heavy-prompt":
                 usage["prompt_tokens"] += fault.extra_tokens
             if chat and self.model.reports_reasoning:
-                off = fault.extra_tokens if fault is not None and fault.kind == "reasoning-count" else 0
-                usage["completion_tokens_details"] = {"reasoning_tokens": tokens(shown_reasoning) + off}
+                counted = tokens(shown_reasoning)
+                if fault is not None and fault.kind == "reasoning-count":
+                    counted += fault.extra_tokens
+                if fault is not None and fault.kind == "reasoning-share":
+                    counted //= 5
+                usage["completion_tokens_details"] = {"reasoning_tokens": counted}
             _write(h, {"choices": [], "usage": usage})
             h.wfile.write(b"data: [DONE]\n\n")
             h.wfile.flush()

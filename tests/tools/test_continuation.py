@@ -334,6 +334,36 @@ def test_a_reply_without_reasoning_counts_its_tokens_in_its_answer(
     assert (segment["reasoning_tokens"], segment["answer_tokens"]) == (0, segment["completion_tokens"])
 
 
+def test_a_reasoning_count_near_the_text_is_taken_as_the_server_gives_it(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A chat reply with text in both parts has its reasoning counted by the server, which knows the tokens
+    the characters' share can only estimate, while the count stays near that share."""
+    fake.faults = {1: Fault("reasoning-count", extra_tokens=-20)}
+    result = make_runner(fake, tmp_path).run()
+    assert result.validated
+    first = events(tmp_path, "segment")[0]
+    assert first["answer_tokens"] > 0
+    assert first["reasoning_tokens"] == first["reported_reasoning"]
+    check_clean(fake, tmp_path)
+
+
+def test_a_reasoning_count_far_below_the_text_is_put_aside(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """LM Studio's oMLX engine counted a fifth of the reasoning of chat replies that had an answer too. Taken
+    as given, the rest would pass for answer tokens, and a reasoning sent back would be sized far below what
+    it holds: the reply is split by its characters instead, and the server's count is logged beside it."""
+    fake.faults = {1: Fault("reasoning-share")}
+    result = make_runner(fake, tmp_path).run()
+    assert result.validated
+    first = events(tmp_path, "segment")[0]
+    assert first["answer_tokens"] > 0
+    assert first["reasoning_tokens"] >= 4 * first["reported_reasoning"] > 0
+    assert first["reasoning_tokens"] + first["answer_tokens"] == first["completion_tokens"]
+    check_clean(fake, tmp_path)
+
+
 def test_an_invalid_answer_is_asked_for_again_hotter(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """An unclosed fence, then a missing block, are retried with rising temperature."""
     fake.model = Model(answer="```python\nprint(1)\n")

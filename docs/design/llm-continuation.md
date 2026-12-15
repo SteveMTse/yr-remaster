@@ -140,11 +140,14 @@ it, found by binary search, so no two places can disagree about what fits.
   widened the margin for the rest of its run while the check held them to the margin of a
   request that sent nothing back. No request is ever sent with `max_tokens` below 1;
 - a reply's tokens are split between its reasoning and its answer by the server's count of
-  the reasoning only when the reply has text in both; a reply with text in one has all its
-  tokens there. LM Studio's llama.cpp engine counted a few hundred tokens of two replies that
-  ended inside their reasoning, with no answer, outside the reasoning: taken as an answer the
-  reply didn't have, they went missing from the reasoning sent back, and in a test the
-  request after such a reply was sized past the window;
+  the reasoning only when the reply has text in both, and the count is within a factor of
+  two of the characters' share; otherwise by that share, which gives a reply with text in
+  one all its tokens there. LM Studio's llama.cpp engine counted a few hundred tokens of
+  two replies that ended inside their reasoning, with no answer, outside the reasoning:
+  taken as an answer the reply didn't have, they went missing from the reasoning sent back,
+  and in a test the request after such a reply was sized past the window. Its oMLX engine
+  counted about a fifth of the reasoning of chat replies that had an answer too (tasks 0834
+  and 0836);
 - an **answer reserve** (default a quarter of the window, at least 1,024 tokens) is kept: notes
   are capped at a fifth of the window, kept within 256 to 8,192 tokens, and the cap lowered
   until notes that size leave an answer pass its reserve, and leave the compaction that

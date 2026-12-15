@@ -37,6 +37,9 @@ MAX_MARGIN_DIVISOR = 8
 SAFE_CHARS_PER_TOKEN = 3.0
 CHECKPOINT_SECONDS = 10.0
 LOOP_CHECK_CHARS = 400
+# A server's count of a reply's reasoning tokens is taken only within this factor of the characters' share:
+# LM Studio's oMLX engine counted about a fifth of them in chat replies that had an answer too.
+REPORTED_REASONING_FACTOR = 2
 # The end of each section a loop check looks at: room for the longest unit at an answer's count of rounds.
 LOOP_TAIL_CHARS = answers.LOOP_MAX_PERIOD * answers.ANSWER_LOOP_REPEATS
 TEMPERATURE_STEP = 0.2
@@ -1028,6 +1031,7 @@ class Runner:
             completion_tokens=completion or None,
             reasoning_tokens=reasoning_tokens,
             answer_tokens=answer_tokens,
+            reported_reasoning=_reported_reasoning(seg.usage) or None,
             context_used=share,
             seconds=round(seconds, 1),
         )
@@ -1435,17 +1439,21 @@ def _int(value: Any) -> int:
 
 def _split_completion(seg: _Segment, completion: int) -> tuple[int, int]:
     """(reasoning, answer) tokens of a segment's `completion`: the server's count of the reasoning for a
-    chat reply with text in both, where the server gives one, else the characters' share, which gives a
-    reply with text in one of them all its tokens there."""
+    chat reply with text in both, where the server gives one within REPORTED_REASONING_FACTOR of the
+    characters' share, else that share, which gives a reply with text in one of them all its tokens there."""
     reasoning_chars, answer_chars = seg.new_chars()
+    by_share = round(completion * reasoning_chars / max(1, reasoning_chars + answer_chars))
     reported = _reported_reasoning(seg.usage)
     # LM Studio's llama.cpp engine has counted part of a reply that ended inside its reasoning outside it:
     # taken as tokens of an answer the reply didn't have, they went missing from the reasoning sent back.
-    if seg.chat and reported and reasoning_chars and answer_chars:
-        reasoning_tokens = min(reported, completion)
-    else:
-        share = reasoning_chars / max(1, reasoning_chars + answer_chars)
-        reasoning_tokens = round(completion * share)
+    trusted = (
+        seg.chat
+        and reasoning_chars > 0
+        and answer_chars > 0
+        and by_share <= reported * REPORTED_REASONING_FACTOR
+        and reported <= by_share * REPORTED_REASONING_FACTOR
+    )
+    reasoning_tokens = min(reported, completion) if trusted else by_share
     return reasoning_tokens, completion - reasoning_tokens
 
 
