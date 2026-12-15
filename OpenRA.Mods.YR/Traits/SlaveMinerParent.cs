@@ -102,6 +102,9 @@ namespace OpenRA.Mods.YR.Traits
 
 	public class SlaveMinerParent : BaseSpawnerParent, ITick, INotifyMoving, INotifySold, ITransformActorInitModifier
 	{
+		// How far from its centre the actor looks for a free cell to put a slave out on: beyond any footprint a miner has.
+		const int LetOutRadius = 8;
+
 		readonly Actor self;
 		readonly SlaveMinerParentInfo info;
 
@@ -308,6 +311,48 @@ namespace OpenRA.Mods.YR.Traits
 			}
 		}
 
+		/// <summary>
+		/// Puts <paramref name="child"/> out at the end of the tick on the free cell nearest the actor, or on the actor's own
+		/// cell when none is free, walking there from <paramref name="centerPosition"/>.
+		/// </summary>
+		public override void SpawnIntoWorld(Actor self, Actor child, WPos centerPosition)
+		{
+			// The base only moves a child to where it is drawn, which suits an aircraft but leaves a soldier on the cell it
+			// last stood on, so a slave is put on a cell of its own as a transport puts out a passenger. The cell is chosen
+			// at the end of the tick, once the slaves put out before it stand on theirs. The base gives up when the actor
+			// has died, which would leave a slave let out as its miner dies out of the world for good: it gives up instead
+			// when the slave has gone over to another miner, as to the actor this one transformed into, which then counts
+			// it inside.
+			self.World.AddFrameEndTask(w =>
+			{
+				if (child.IsDead || child.IsInWorld)
+					return;
+
+				var parent = child.Trait<SlaveChild>().Parent;
+				if (parent != null && parent != self)
+					return;
+
+				var positionable = child.Trait<IPositionable>();
+				var cell = w.Map.CellContaining(centerPosition);
+				var subCell = SubCell.Any;
+				foreach (var candidate in w.Map.FindTilesInCircle(cell, LetOutRadius))
+				{
+					var free = positionable.GetAvailableSubCell(candidate);
+					if (free != SubCell.Invalid)
+					{
+						cell = candidate;
+						subCell = free;
+						break;
+					}
+				}
+
+				positionable.SetPosition(child, cell, subCell);
+				positionable.SetCenterPosition(child, centerPosition);
+				child.QueueActivity(child.Trait<IMove>().ReturnToCell(child));
+				w.Add(child);
+			});
+		}
+
 		public override void Replenish(Actor self, BaseSpawnerChildEntry entry)
 		{
 			base.Replenish(self, entry);
@@ -490,7 +535,7 @@ namespace OpenRA.Mods.YR.Traits
 			return self.World.Map.CellContaining(self.CenterPosition);
 		}
 
-		void FreeSlaves(Actor self, Player newOwner, bool atWreck)
+		void FreeSlaves(Actor self, Player newOwner)
 		{
 			freed = true;
 
@@ -500,15 +545,9 @@ namespace OpenRA.Mods.YR.Traits
 				if (!entry.IsValid)
 					continue;
 
-				// A slave let out this tick enters the world at the end of it, which a dead actor's SpawnIntoWorld no longer
-				// does, so at the wreck it is put out with the slaves inside.
+				// A slave let out earlier this tick comes out at the end of it already.
 				var slave = entry.Actor;
-				if (atWreck)
-				{
-					if (inside[i] || !slave.IsInWorld)
-						PutOut(self, slave);
-				}
-				else if (inside[i])
+				if (inside[i])
 					SpawnIntoWorld(self, slave, self.CenterPosition);
 
 				((SlaveChild)entry.SpawnerChild).Free(slave, newOwner);
@@ -516,21 +555,6 @@ namespace OpenRA.Mods.YR.Traits
 				entry.SpawnerChild = null;
 				inside[i] = false;
 			}
-		}
-
-		static void PutOut(Actor self, Actor slave)
-		{
-			var position = self.CenterPosition;
-
-			self.World.AddFrameEndTask(w =>
-			{
-				if (slave.IsDead || slave.IsInWorld)
-					return;
-
-				slave.Trait<IPositionable>().SetCenterPosition(slave, position);
-				slave.QueueActivity(slave.Trait<IMove>().ReturnToCell(slave));
-				w.Add(slave);
-			});
 		}
 
 		void INotifyMoving.MovementTypeChanged(Actor self, MovementType type)
@@ -546,7 +570,7 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifySold.Selling(Actor self)
 		{
-			FreeSlaves(self, self.Owner, false);
+			FreeSlaves(self, self.Owner);
 		}
 
 		void INotifySold.Sold(Actor self) { }
@@ -587,7 +611,7 @@ namespace OpenRA.Mods.YR.Traits
 			else
 				newOwner = self.World.Players.FirstOrDefault(p => p.InternalName == "Neutral") ?? self.Owner;
 
-			FreeSlaves(self, newOwner, true);
+			FreeSlaves(self, newOwner);
 		}
 	}
 

@@ -104,7 +104,10 @@ slave-miner deploy keys have no effect.
 A slave rides inside the undeployed miner while it moves, and comes out when the miner
 stands idle with ore within the slave scan of it, which the miner checks when it comes to
 rest, stops or makes a slave rather than on every tick. The deployed form lets them out
-whenever it stands idle. A slave that is out goes back in when the undeployed miner moves
+whenever it stands idle. A slave comes out on the free cell nearest the miner and walks
+there from its centre, as a passenger leaves a transport: the spawner's own let-out, made
+for aircraft, moves a child only to where it is drawn, which would leave a soldier on the
+cell it last stood on. A slave that is out goes back in when the undeployed miner moves
 off, or before the deployed form undeploys to seek ore. This is the carrier's
 launch-and-recall applied to ore instead of targets.
 
