@@ -109,6 +109,13 @@ namespace OpenRA.Mods.YR.Lint
 				foreach (var pausable in actor.TraitInfos<GrinderInfo>())
 					CheckPaused(emitError, actor, pausable, frozen);
 
+				// A held slave miner makes, lets out and takes in no slaves and seeks no ore, and its dock takes no loads.
+				foreach (var conditional in actor.TraitInfos<SlaveMinerParentInfo>())
+					CheckDisabled(emitError, actor, conditional, frozen);
+
+				foreach (var conditional in actor.TraitInfos<SlaveDockInfo>())
+					CheckDisabled(emitError, actor, conditional, frozen);
+
 				foreach (var conditional in actor.TraitInfos<CargoInfo>())
 					CheckDisabled(emitError, actor, conditional, frozen);
 
