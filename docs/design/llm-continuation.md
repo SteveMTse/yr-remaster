@@ -141,13 +141,13 @@ it, found by binary search, so no two places can disagree about what fits.
   request that sent nothing back. No request is ever sent with `max_tokens` below 1;
 - a reply's tokens are split between its reasoning and its answer by the server's count of
   the reasoning only when the reply has text in both, and the count is within a factor of
-  two of the characters' share; otherwise by that share, which gives a reply with text in
-  one all its tokens there. LM Studio's llama.cpp engine counted a few hundred tokens of
-  two replies that ended inside their reasoning, with no answer, outside the reasoning:
-  taken as an answer the reply didn't have, they went missing from the reasoning sent back,
-  and in a test the request after such a reply was sized past the window. Its oMLX engine
-  counted about a fifth of the reasoning of chat replies that had an answer too (tasks 0834
-  and 0836);
+  two of the characters' share; otherwise by that share, so a reply with text in only one
+  of the two has all its tokens counted there. LM Studio's llama.cpp engine counted a few
+  hundred tokens of two replies that ended inside their reasoning, with no answer, outside
+  the reasoning: taken as an answer the reply didn't have, they went missing from the
+  reasoning sent back, and in a test the request after such a reply was sized past the
+  window. Its oMLX engine counted about a fifth of the reasoning of chat replies that had
+  an answer too (tasks 0834 and 0836);
 - an **answer reserve** (default a quarter of the window, at least 1,024 tokens) is kept: notes
   are capped at a fifth of the window, kept within 256 to 8,192 tokens, and the cap lowered
   until notes that size leave an answer pass its reserve, and leave the compaction that
@@ -241,13 +241,12 @@ An answer is accepted only if:
 - it doesn't end in a repetition loop;
 - it meets the task's own checks, when given: `--expect-code-blocks N`, `--expect-regex`.
 
-Each `--expect-regex` pattern runs in an interpreter of its own, and all of a task's
-patterns together get 10 seconds: the interpreter's lock is held for the whole of a match,
-so only a separate process can stop a pattern that backtracks without end, as one with an
-unbounded quantifier inside a repeated group does on an answer it doesn't match (task 0762
-sat in one for 21 minutes). A run whose answer can't be checked against its patterns in
-time ends `unchecked` and keeps its answer, which a rerun of the same task with new
-patterns checks.
+A task's `--expect-regex` patterns run in an interpreter of their own, and get 10 seconds
+together: the interpreter's lock is held for the whole of a match, so only a separate
+process can stop a pattern that backtracks without end, as one with an unbounded quantifier
+inside a repeated group does on an answer it doesn't match (task 0762 sat in one for 21
+minutes). A run whose answer can't be checked against its patterns in time ends `unchecked`
+and keeps its answer, which a rerun of the same task with new patterns checks.
 
 A truncated answer is continued. When the answer leaves too little room to go on (less than 512
 tokens), the runner first condenses any reasoning still uncompacted (if there are at least 512
@@ -351,10 +350,10 @@ reasoning `off`: it summarizes, and its own reasoning would take the room it is 
   of a reply. An answer that goes round the same points under new item numbers, or in a
   changing order, passes it: task 0584's answer validated with items 15 to 25 alternating
   between two of its earlier findings, and task 0587's cycled through the same lines until
-  it filled the window, when the run failed `exhausted`. A looser check was rejected:
-  caught, 0584's answer would have been lost whole, the findings before the loop with it,
-  since an answer pass writes the answer anew. A bound on a list's length in the task's
-  `--expect-regex` catches such an answer (`docs/LOCAL_LLM.md`).
+  it filled the window, when the run failed `exhausted`. A looser check was rejected: had
+  it caught 0584's answer, the whole answer would have been lost, the findings before the
+  loop with it, since an answer pass writes the answer anew. A bound on a list's length in
+  the task's `--expect-regex` catches such an answer (`docs/LOCAL_LLM.md`).
 - **Reasoning in the answer.** An answer that goes on reasoning after the model closed its
   reasoning passes validation when its other checks pass; one of the 609 validated answers
   scanned on 14 December did. An anchored `--expect-regex` catches it in an answer of a
