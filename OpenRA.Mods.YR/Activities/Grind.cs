@@ -21,13 +21,15 @@ namespace OpenRA.Mods.YR.Activities
 {
 	/// <summary>
 	/// Takes a unit into a grinder of its owner's, which pays the owner for it, as docs/design/grinder.md describes. A
-	/// transport puts its passengers out at the door first. The unit waits at the door of a paused grinder, and gives up
-	/// once the grinder no longer takes it in or either of them has changed hands since the order.
+	/// transport puts its passengers out at the door first. The unit waits at the door of a paused grinder, steps back out
+	/// to it from one paused while it went in, and gives up once the grinder no longer takes it in or either of them has
+	/// changed hands since the order.
 	/// </summary>
 	public sealed class Grind : Enter
 	{
 		readonly GrindableInfo info;
 		readonly Cargo cargo;
+		readonly IMove move;
 		readonly Actor grinderActor;
 		readonly Grinder grinder;
 
@@ -36,6 +38,7 @@ namespace OpenRA.Mods.YR.Activities
 		{
 			this.info = info;
 			cargo = self.TraitOrDefault<Cargo>();
+			move = self.Trait<IMove>();
 
 			if (target.Type == TargetType.Actor)
 			{
@@ -71,6 +74,15 @@ namespace OpenRA.Mods.YR.Activities
 
 		protected override void OnEnterComplete(Actor self, Actor targetActor)
 		{
+			// The engine checks a building's state only before the unit goes in, so a grinder paused on the way in would
+			// still take it: the unit steps back out instead and waits at the door for a walk in of its own.
+			if (grinder.IsTraitPaused)
+			{
+				QueueChild(move.ReturnToCell(self));
+				QueueChild(new Grind(self, Target.FromActor(targetActor), info));
+				return;
+			}
+
 			var owner = targetActor.Owner;
 			var cost = self.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
 			var payment = GrinderPayment.Value(info.Value, cost, CostMultipliers(self, owner),

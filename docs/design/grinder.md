@@ -99,14 +99,18 @@ absence.
 
 A chrono beam's hold on a unit walking to the grinder (`chronodisable`, D-052) stops it
 where it stands, and it goes on when the hold ends. A held grinder takes no one in: units
-wait at its door until the hold ends.
+wait at its door until the hold ends, and a unit already on its way in steps back out to
+the door and waits there too.
 
 The walk ends, and the unit stays where it is, unharmed, when the grinder changes hands by
 whatever means the rules allow, when the unit itself changes hands on its way, or when the
-grinder is sold or destroyed. The activity waits at a held grinder in `TryStartEnter`, and
-gives up once `Accepts` fails, as it does for a unit that has changed hands, or once its
-target is no longer valid: the engine counts an actor that changes hands as a new one, so a
-grinder that changes hands ends the walk as a destroyed one does.
+grinder is sold or destroyed. The activity waits at a held grinder in `TryStartEnter`. The
+engine checks the target only there, before the unit goes in, so `OnEnterComplete` checks
+the hold again: a unit that finds the grinder held then steps back out and starts a walk in
+of its own, which waits at the door. The activity gives up once `Accepts` fails, as it does
+for a unit that has changed hands, or once its target is no longer valid: the engine counts
+an actor that changes hands as a new one, so a grinder that changes hands ends the walk as
+a destroyed one does.
 
 ### Determinism and cost
 
@@ -135,6 +139,8 @@ Each is a case of the grinder's test map, checked against a break of what it tes
 - The grinder sold or destroyed while a unit walks to it: the walk ends.
 - A unit held on its way: it goes in once the hold ends.
 - A held grinder: units wait at its door until the hold ends.
+- A grinder held while a unit goes in: the unit steps back out to the door and goes in once
+  the hold ends.
 - An aircraft or the rocketeer: it can't be ordered in.
 - An engineer ordered to a damaged grinder: it repairs it. Ordered to a whole one: it goes
   in.
@@ -163,9 +169,9 @@ Each is a case of the grinder's test map, checked against a break of what it tes
   in now: its owner's, while the trait is enabled. The rules disable it while the
   building's make animation plays, as it is built or sold, by the animation's condition.
 - `Grind`, an `Enter` activity: puts a transport's passengers out, waits at a paused
-  grinder, gives up when either owner changes or the grinder is being sold, and on
-  completion pays the grinder's owner, tells both actors' `INotifyCashTransfer` traits, and
-  disposes the unit.
+  grinder, steps back out of one held while the unit went in, gives up when either owner
+  changes or the grinder is being sold, and on completion pays the grinder's owner, tells
+  both actors' `INotifyCashTransfer` traits, and disposes the unit.
 - The money: `GrinderPayment.Value`, a pure static method, taking the unit's value, its
   cost, the cost multipliers, `RefundPercent` and whether the owner is a bot.
 - `WithAcceptDeliveredCashOverlay`, a render trait on the building: plays an overlay
@@ -187,13 +193,13 @@ files. The frozen-actor lint learns `Grinder`, which a held building must pause.
 
 ## Test maps
 
-Two test maps have a case for each edge case above, each checked against a break of what
-it tests. `grinder` checks what the grinder pays: the `Soylent` paid as it stands, the
-share for a human player, the whole cost for a bot, the plant's discount, damage,
-passengers and mind control. `grinder-orders` checks who can be ordered in and how an order
-ends: an aircraft, the rocketeer, the engineer, both holds, either side changing hands, and
-the grinder sold or destroyed. A screenshot shows the grinding overlay in place of the
-active animation.
+Two test maps have a case for each edge case above, each checked against a break of what it
+tests. `grinder` checks what the grinder pays: the `Soylent` paid as it stands, the share
+for a human player, the whole cost for a bot, the plant's discount, damage, passengers and
+mind control. `grinder-orders` checks who can be ordered in and how an order ends: an
+aircraft, the rocketeer, the engineer, the three holds, either side changing hands, and the
+grinder sold or destroyed. A screenshot shows the grinding overlay in place of the active
+animation.
 
 ## Open questions
 
