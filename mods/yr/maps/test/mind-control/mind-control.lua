@@ -925,6 +925,8 @@ end
 -- tick of Rival's power plant, which the map places before the tower, so that the plant ticks first. The GI goes back
 -- to Enemy only at that tick's end, yet the tower records Enemy as the GI's side, not Tester, its owner until then. The
 -- tower keeps the GI through both changes of owner at the tick's end, and gives it back to Enemy when the tower dies.
+-- Taken a tick later, the GI would be Enemy's already and the case would test nothing, so it watches the GI every tick
+-- and fails if the GI is Enemy's again before Rival's.
 RunFreedRetaken = function(onDone)
 	local case = "freed-retaken"
 	TestMap.Look(FreedRetakenLane)
@@ -941,14 +943,26 @@ RunFreedRetaken = function(onDone)
 				end
 			end)
 
-			WhenOwnedBy(case, gi, Rival, function()
+			local wentBack = false
+			TestMap.Poll(1, TakeTimeout, function()
+				wentBack = wentBack or gi.Owner == Enemy
+				return gi.IsDead or gi.Owner == Rival
+			end, function()
+				if wentBack or gi.IsDead then
+					TestMap.Report(case, false, "Rival's tower didn't take the GI on the tick Tester's controller freed it, "
+						.. "before the GI was Enemy's again: " .. Whereabouts(gi))
+					return
+				end
+
 				RetakeTower.Kill()
 				WhenOwnedBy(case, gi, Enemy, function()
 					TestMap.Report(case, true, "freed and taken on one tick, the GI went back to Enemy, not Tester, when "
 						.. "the tower that took it died")
 					onDone()
 				end, "the GI didn't go back to Enemy when the tower that took it died")
-			end, "Rival's tower never took the GI Tester's controller freed")
+			end, function()
+				TestMap.Report(case, false, "Rival's tower never took the GI Tester's controller freed: " .. Whereabouts(gi))
+			end)
 		end)
 	end)
 end
