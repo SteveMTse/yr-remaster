@@ -509,16 +509,14 @@ namespace OpenRA.Mods.YR.Traits
 			if (idle && !wasIdle)
 				launchPending = true;
 
-			// An actor still here and idle after it began a transform for its seek, an undeploy to seek ore or a deploy at
-			// the site the seek chose, didn't transform, as when a Stop order cancelled it, so a later transform is the
-			// player's: an undeploy doesn't seek at once, and a deploy doesn't keep the miner where it comes down. The check
-			// waits for the tick's end, since a transform without a make animation ends its activity in the tick but makes
-			// the new actor only then.
-			if (idle && (undeployingToSeek || deployingAtSeekSite))
+			// An actor that is still here and idle after it began an undeploy to seek ore didn't transform, as when a Stop
+			// order cancelled it, so a later undeploy is the player's and doesn't seek at once. The check waits for the tick's
+			// end, since a transform without a make animation ends its activity in the tick but makes the new actor only then.
+			if (idle && undeployingToSeek)
 				self.World.AddFrameEndTask(_ =>
 				{
 					if (!self.WillDispose && self.IsIdle)
-						undeployingToSeek = deployingAtSeekSite = false;
+						undeployingToSeek = false;
 				});
 
 			wasIdle = idle;
@@ -653,11 +651,7 @@ namespace OpenRA.Mods.YR.Traits
 			// A move that stops short, as when others have come to stand on the cell, leaves the actor undeployed there, to
 			// seek again, and an order queued behind the seek takes over from it.
 			self.QueueActivity(false, move.MoveTo(cell));
-			self.QueueActivity(new DeployAtSeekSite(cell, () =>
-			{
-				deployingAtSeekSite = true;
-				transforms.DeployTransform(true);
-			}));
+			self.QueueActivity(new DeployAtSeekSite(cell, transforms, mark => deployingAtSeekSite = mark));
 		}
 
 		// Whether the deployed form would stay on a site at the cell. The search is a forward one, which asks this of each

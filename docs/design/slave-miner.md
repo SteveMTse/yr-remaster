@@ -327,6 +327,9 @@ Each of these is a test-map case below, checked against a break of what it tests
   player's doesn't seek at once.
 - An order queued behind the seek: the miner carries it out, and doesn't deploy where it
   ends.
+- A deploy at the end of the seek called off as the miner turns to deploy, and the miner
+  deployed later by a player or a script: the later deploy isn't the seek's, so the
+  deployed form moves up.
 - The nearest ore across water: no slave goes out for it, and the miner drives to ore it
   can reach.
 - A miner hemmed in by water: no slave comes out across it.
@@ -382,8 +385,9 @@ New classes, each with what it extends and the interfaces it implements:
 - `SlaveHarvest`: a slave's top-level activity; harvests with the engine's
   `FindAndDeliverResources`, or rides back in when its miner calls it.
 - `ReturnToSlaveMiner`: follows the miner and is taken in within `DockRange`.
-- `DeployAtSeekSite`: the deploy at the end of a seek; it deploys only where the seek's
-  move took the miner, and only while no order waits behind it.
+- `DeployAtSeekSite`: the activity a seek ends with. It deploys the miner only where the
+  seek's move took it, and only while no order waits behind it, and marks the deploy as the
+  seek's only while it runs the transform itself.
 - `SlaveMinerSeeking`: the seeking rules in whole ticks and cells: when an idle miner seeks
   ore, and when a deployed one leaves or, unless it never does, moves up.
 - `SlaveMinerStockTaking`: the distances a deployed miner moves up by, and from them
@@ -469,6 +473,8 @@ on slaves freed, also ask whether each takes an order: none while enslaved, all 
 - Seeking ore — an idle miner drives to ore beyond its slaves' reach and deploys over it.
 - Queued order — a miner given a move queued behind its seek carries it out, and doesn't
   deploy where it ends.
+- Called off — a miner whose deploy at the end of its seek a script calls off as it turns,
+  then deploys short of ore, moves up to the ore.
 - Ore gone — the deployed miner whose ore has run out moves on to the next ore.
 - Moving up — the deployed miner moves up to ore that its slaves must walk to.
 - Deployed short — a miner that a player deploys short of its ore moves up to it.

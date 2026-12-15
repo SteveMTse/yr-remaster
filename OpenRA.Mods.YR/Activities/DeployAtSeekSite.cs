@@ -11,31 +11,49 @@
 
 using System;
 using OpenRA.Activities;
+using OpenRA.Mods.Common.Traits;
 
 namespace OpenRA.Mods.YR.Activities
 {
 	/// <summary>
-	/// The deploy at the end of a slave miner's seek. It deploys only where the seek's move took the miner, since one that
-	/// stopped short would deploy where no slave may reach the ore, and only while no order waits behind it, since an
-	/// order queued behind the seek takes over from it.
+	/// The activity a slave miner's seek ends with, which deploys the miner. It deploys only where the seek's move took the
+	/// miner, since one that stopped short would deploy where no slave may reach the ore, and only while no order waits
+	/// behind it, since an order queued behind the seek takes over from it. It marks the deploy as the seek's only while
+	/// it runs the transform itself, so that a deploy called off as the miner turns to deploy, and any later one, are
+	/// not the seek's.
 	/// </summary>
 	public sealed class DeployAtSeekSite : Activity
 	{
 		readonly CPos site;
-		readonly Action deploy;
+		readonly Transforms transforms;
+		readonly Action<bool> markSeekDeploy;
+		bool deploying;
 
-		public DeployAtSeekSite(CPos site, Action deploy)
+		public DeployAtSeekSite(CPos site, Transforms transforms, Action<bool> markSeekDeploy)
 		{
 			this.site = site;
-			this.deploy = deploy;
+			this.transforms = transforms;
+			this.markSeekDeploy = markSeekDeploy;
 		}
 
 		public override bool Tick(Actor self)
 		{
-			if (self.Location == site && NextActivity == null)
-				deploy();
+			if (deploying || IsCanceling || self.Location != site || NextActivity != null)
+				return true;
 
-			return true;
+			deploying = true;
+			markSeekDeploy(true);
+			QueueChild(transforms.GetTransformActivity());
+			return false;
+		}
+
+		protected override void OnLastRun(Actor self)
+		{
+			// A transform reads the mark as it makes the new actor, in a task at the end of the tick in which it runs, so
+			// the mark goes at the end of that tick too, after the transform's task, whether the transform ran or was
+			// called off.
+			if (deploying)
+				self.World.AddFrameEndTask(_ => markSeekDeploy(false));
 		}
 	}
 }

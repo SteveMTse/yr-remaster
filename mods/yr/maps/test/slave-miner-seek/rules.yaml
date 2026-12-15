@@ -122,3 +122,18 @@ yarefn.underneath:
 		IntoActor: smin.underneath
 	RenderSprites:
 		Image: yarefn
+
+# called-off's smin turns slowly, and in place only to deploy, so that the case can tell the smin's turn to deploy at
+# the end of its seek and call the deploy off as it turns. It deploys facing a way that no drive leaves it facing, so
+# that it always has that turn to make. It deploys into the plain yarefn. Its art is the smin's.
+smin.slowturn:
+	Inherits: smin
+	Mobile:
+		TurnSpeed: 4
+		TurnsWhileMoving: true
+	Transforms:
+		Facing: 450
+	RenderSprites:
+		Image: smin
+	RenderVoxels:
+		Image: smin
