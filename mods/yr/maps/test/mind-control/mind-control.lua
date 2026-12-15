@@ -999,7 +999,7 @@ RunFreedSparedByAlly = function(onDone)
 
 			TestMap.Poll(1, TakeTimeout, function() return gi.IsDead or gi.Owner ~= Tester end, function()
 				if gi.IsDead or gi.Owner ~= Enemy then
-					TestMap.Report(case, false, "the tower of Enemy's ally took the GI freed for Enemy: " .. Whereabouts(gi))
+					TestMap.Report(case, false, "the GI freed for Enemy didn't go back to Enemy: " .. Whereabouts(gi))
 					return
 				end
 

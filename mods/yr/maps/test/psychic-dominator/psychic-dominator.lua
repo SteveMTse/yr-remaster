@@ -185,7 +185,7 @@ RunDominatorSkipsFrozen = function(onDone)
 		Trigger.AfterDelay(OrderDelay, function()
 			DominateThen(case, cell, gi, function()
 				if tank.IsDead or tank.Owner ~= Enemy then
-					TestMap.Report(case, false, "the dominator took the held tank: " .. Whereabouts(tank))
+					TestMap.Report(case, false, "the held tank didn't stay Enemy's: " .. Whereabouts(tank))
 					return
 				end
 
@@ -420,8 +420,8 @@ RunDominatorTakesNewlyFreed = function(onDone)
 			TakeThen(case, ownController, enemyGi, function()
 				DominateUntil(case, cell, bothDead, function()
 					if friendGi.IsDead or friendGi.Owner ~= Friend or not friendGi.AcceptsCondition("dominated") then
-						TestMap.Report(case, false, "the dominator took Friend's GI that Enemy's controller freed as it "
-							.. "took: " .. Whereabouts(friendGi))
+						TestMap.Report(case, false, "Friend's GI, which Enemy's controller freed as the dominator took, didn't "
+							.. "go back to Friend unmarked: " .. Whereabouts(friendGi))
 						return
 					end
 
