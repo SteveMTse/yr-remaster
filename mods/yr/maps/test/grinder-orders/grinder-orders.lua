@@ -55,7 +55,9 @@ UnderWay = DateTime.Seconds(1)
 StopDelay = DateTime.Seconds(2)
 
 -- How long the unit-held case holds its unit, and the grinder-held case its grinder: long enough for the unit to
--- reach the held grinder's door, where the case looks after DoorCheck for it standing still for StandStill.
+-- reach the held grinder's door well within the hold. A unit that has stood still for StandStill there is taken to
+-- be waiting at the door, which grinder-held watches it keep until the hold ends; held-entering finds it there after
+-- DoorCheck.
 UnitHoldTime = DateTime.Seconds(5)
 GrinderHoldTime = DateTime.Seconds(20)
 DoorCheck = DateTime.Seconds(15)
@@ -187,19 +189,42 @@ RunGrinderHeld = function(onDone)
 		Trigger.AfterDelay(GrinderHoldTime, function() released = true end)
 
 		-- The grinder's footprint comes from the importer, so the door's cell isn't known here: a unit that has left
-		-- its start and then stands still while the grinder is held is taken to be waiting at its door. Its position is
-		-- watched every tick, not its cell, since a unit walking into a building keeps its cell all the way in.
-		Trigger.AfterDelay(DoorCheck, function()
-			if unit.IsDead then
-				return
+		-- its start and stood still for StandStill is taken to be waiting at the door, and from then until a second
+		-- before the hold ends, when it may go in, it must not move. Its position is watched every tick, not its cell,
+		-- since a unit walking into a building keeps its cell all the way in.
+		local door = nil
+		local last = unit.CenterPosition
+		local still = 0
+
+		local function HasLeftTheDoor()
+			if unit.IsDead or not unit.IsInWorld then
+				return true
 			end
 
-			local door = unit.CenterPosition
-			local left = unit.Location ~= start
-			TestMap.Poll(1, StandStill, function()
-				return unit.IsDead or not unit.IsInWorld or unit.CenterPosition ~= door
-			end, function() end, function() waited = left end)
-		end)
+			local position = unit.CenterPosition
+			if door ~= nil then
+				return position ~= door
+			end
+
+			if position == last and unit.Location ~= start then
+				still = still + 1
+				if still >= StandStill then
+					door = position
+				end
+			else
+				still = 0
+			end
+
+			last = position
+			return false
+		end
+
+		-- A unit gone from the world went in, which the payment reports.
+		TestMap.Poll(1, GrinderHoldTime - DateTime.Seconds(1), HasLeftTheDoor, function()
+			if not unit.IsDead and unit.IsInWorld then
+				TestMap.Report("grinder-held", false, "the e2 moved off the held grinder's door: " .. Whereabouts(unit))
+			end
+		end, function() waited = door ~= nil end)
 	end)
 end
 
