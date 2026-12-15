@@ -151,11 +151,12 @@ matches M3c's rule that a unit that changes hands goes free of the beams that he
 
 A controller's take of a unit, and its release of one, change the unit's master at once but
 its owner only at the frame's end, as the engine queues every change of owner; until then
-the unit has the owner it had. The dominator, which takes later in the tick than any
-controller, and a controller's check for allies judge a unit's side by its owner, so a
-controller allied with the side a unit goes back to could take it on the tick it is freed.
-`LinkMaster` records the owner of a unit with no master as its creator, so a unit freed and
-taken by another side's controller on one tick would record as its creator the side that
+the unit has the owner it had. Judged by that owner, the dominator, which takes later in
+the tick than any controller, took or spared the wrong units. A controller's check for
+allies read it too, so on the tick a unit was freed, a controller allied with the side the
+unit went back to could take it, and one allied with its last holder could not.
+`LinkMaster`, which records the owner of a unit with no master as its creator, made a unit
+that was freed and taken by another side's controller on one tick record the side that
 freed it, and go back there when its new controller freed it. Upstream's `MindControllable`
 gains `PendingOwner`, the owner that a change of control under way gives the unit at the
 frame's end, which a take or a release sets and which clears when the last change under way

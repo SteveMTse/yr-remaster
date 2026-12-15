@@ -1072,16 +1072,16 @@ the tick (D-059): one of the power owner's units that an enemy controller took b
 enemy's for good, an enemy's unit that the owner's controller freed went back to the
 enemy, and an ally's unit that an enemy controller freed was taken for good. And
 `LinkMaster`, which records the owner of a unit with no master as its creator, made a
-unit freed and taken by another side's controller on one tick record the side that freed
-it, and go back there when its new controller freed it. A controller's check for allies
-read the owner too, so on the tick a unit was freed, a controller allied with the side it
-went back to could take it, and one allied with its last holder could not. The case that
-checks it, `freed-retaken`, found upstream's own slip there: `OnOwnerChanged` kept the
-link only while a flag was set, which each change of control set and a frame-end task
-cleared, so of two changes of control in one tick, the first one's task cleared the flag
-before the second change of owner, which ended the link and left the unit its new
-controller's side's for good, with no master. The reviews of M4a found the dominator's
-cases and the controller's check.
+unit that was freed and taken by another side's controller on one tick record the side
+that freed it, and go back there when its new controller freed it. A controller's check
+for allies read the owner too, so on the tick a unit was freed, a controller allied with
+the side it went back to could take it, and one allied with its last holder could not.
+The case that checks it, `freed-retaken`, found upstream's own slip there:
+`OnOwnerChanged` kept the link only while a flag was set, which each change of control
+set and a frame-end task cleared, so of two changes of control in one tick, the first
+one's task cleared the flag before the second change of owner, which ended the link and
+left the unit its new controller's side's for good, with no master. The reviews of M4a
+found the dominator's cases and the controller's check.
 Decision: upstream's `MindControllable` gains `PendingOwner`, the owner that a change of
 control under way gives the unit at the frame's end. `LinkMaster` and `RevokeMindControl`
 set it as they queue the change, and it clears when the last change under way ends, so a
@@ -1106,4 +1106,7 @@ ended the link.
 Consequences: the coming owner and the count are our fifth and sixth changes to
 upstream's mind control, after D-062's, and both are upstream candidates. A change of
 owner that isn't control's, such as another dominator's take on the same tick, still
-shows only at the frame's end.
+shows only at the frame's end. The engine's own choice of targets still goes by a unit's
+owner until the frame's end, so a tower can pick as an enemy a unit freed earlier in the
+tick and keep it as its target while it stays in reach, though the check for allies keeps
+it from taking the unit; that was so before this change.
