@@ -23,24 +23,40 @@ namespace OpenRA.Mods.YR
 	{
 		readonly Map map;
 		readonly IResourceLayer resourceLayer;
+		readonly IPathFinder pathFinder;
 		readonly string[] resourceTypes;
+		readonly Locomotor locomotor;
 
 		/// <summary>Searches the ore of <paramref name="world"/> for the given resource types.</summary>
 		/// <param name="world">The world whose resource layer holds the ore.</param>
 		/// <param name="resourceTypes">The resource types the slaves gather.</param>
-		public SlaveMinerOre(World world, string[] resourceTypes)
+		/// <param name="locomotor">The locomotor the slaves walk with.</param>
+		public SlaveMinerOre(World world, string[] resourceTypes, Locomotor locomotor)
 		{
 			map = world.Map;
 			resourceLayer = world.WorldActor.TraitOrDefault<IResourceLayer>();
+			pathFinder = world.WorldActor.Trait<IPathFinder>();
 			this.resourceTypes = resourceTypes;
+			this.locomotor = locomotor;
+		}
+
+		/// <summary>Whether <paramref name="cell"/> holds a resource the slaves gather.</summary>
+		public bool HoldsOre(CPos cell)
+		{
+			if (resourceLayer == null)
+				return false;
+
+			var type = resourceLayer.GetResource(cell).Type;
+			return type != null && Array.IndexOf(resourceTypes, type) >= 0;
 		}
 
 		/// <summary>
 		/// Finds the nearest cell within <paramref name="radius"/> cells of <paramref name="center"/> that holds a resource
-		/// the slaves gather and that <paramref name="accept"/>, when given, accepts. Returns false when there is none, or
-		/// when the radius is negative. <paramref name="distance"/> is the cell's distance from the centre in cells, rounded
-		/// up, so that a cell lies within N cells exactly when its distance is at most N. The search goes no further than the
-		/// map's own search range.
+		/// the slaves gather, that a slave could walk to from the centre, the terrain alone considered, and that
+		/// <paramref name="accept"/>, when given, accepts. Returns false when there is none, or when the radius is negative.
+		/// Ore across water or a cliff is left out, so that it never holds the miner in place or draws it on.
+		/// <paramref name="distance"/> is the cell's distance from the centre in cells, rounded up, so that a cell lies
+		/// within N cells exactly when its distance is at most N. The search goes no further than the map's own search range.
 		/// </summary>
 		public bool TryFindNearest(CPos center, int radius, Func<CPos, bool> accept, out CPos cell, out int distance)
 		{
@@ -55,11 +71,7 @@ namespace OpenRA.Mods.YR
 
 			foreach (var c in map.FindTilesInCircle(center, maxRange))
 			{
-				var type = resourceLayer.GetResource(c).Type;
-				if (type == null || Array.IndexOf(resourceTypes, type) < 0)
-					continue;
-
-				if (accept != null && !accept(c))
+				if (!HoldsOre(c) || !pathFinder.PathExistsForLocomotor(locomotor, center, c) || (accept != null && !accept(c)))
 					continue;
 
 				cell = c;

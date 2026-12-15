@@ -1,19 +1,24 @@
 --[[
    Regression test for how the slave miner seeks ore (smin, yarefn and slav): an idle smin drives to ore its
    slaves cannot reach and deploys over it, a yarefn whose ore runs out undeploys and moves on to the next ore,
-   a yarefn whose ore lies more than a few cells off moves up to that ore, and an smin ordered to deploy among
-   slaves that found no ore deploys all the same and moves on.
+   a yarefn whose ore lies more than a few cells off moves up to that ore, an smin ordered to deploy among
+   slaves that found no ore deploys all the same and moves on, a yarefn whose only ore lies under it moves on
+   rather than deploying over that ore again, and an smin goes only for ore it can reach.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py slave-miner-seek
    which starts the game on this map and prints the "TEST slave-miner-seek" lines of the lua log.
-   Only Tester plays, owning every miner; each case has a lane of its own on the rows y = 8 and y = 37, far
-   enough from the next that no miner seeks another's ore, with the ore it needs laid in the map beside its lane:
+   Only Tester plays, owning every miner; each case has a lane of its own, far enough from the others that no
+   miner seeks another's ore, with the ore it needs, and for unreachable the water, laid in the map beside it:
      seek-ore        an smin whose ore lies beyond its slaves' reach drives to it and deploys over it;
      ore-gone        a yarefn whose one cell of ore runs out undeploys and moves on to the next ore;
      move-up         a yarefn whose ore its slaves reach, but more than 4 cells off, moves up to that ore;
      deploy-lacking  an smin ordered to deploy while slaves that found no ore stand by is not stopped by them,
-                     and the yarefn it becomes moves on to the next ore once none finds any.
+                     and the yarefn it becomes moves on to the next ore once none finds any;
+     moves-on        an smin that deployed over ore no slave could then reach undeploys and moves on to the
+                     next ore, rather than deploying over the same ore again;
+     unreachable     an smin whose nearest ore lies across water lets no slave out for it, and drives instead to
+                     ore it can reach.
    How far a miner seeks is set by this map's rules, and no number of slaves is written here. The cases run one
    after another through TestMap.RunInTurn, the camera looking at a case's lane as it starts; a failed case ends
    the run and the later ones fail as not run. The waits for work are slave-miner-test.lua's.
@@ -25,6 +30,8 @@ SeekOreLane = CPos.New(14, 9)
 OreGoneLane = CPos.New(58, 8)
 MoveUpLane = CPos.New(100, 8)
 DeployLackingLane = CPos.New(52, 37)
+MovesOnLane = CPos.New(93, 46)
+UnreachableLane = CPos.New(73, 58)
 
 -- Where each case's yarefn must come to stand: by the ore its miner drives to, from the first cell up to but not
 -- including the second.
@@ -36,6 +43,12 @@ MoveUpFrom = CPos.New(104, 3)
 MoveUpTo = CPos.New(116, 14)
 DeployLackingFrom = CPos.New(62, 31)
 DeployLackingTo = CPos.New(74, 44)
+MovesOnFirstFrom = CPos.New(89, 29)
+MovesOnFirstTo = CPos.New(98, 38)
+MovesOnFrom = CPos.New(103, 27)
+MovesOnTo = CPos.New(113, 38)
+UnreachableFrom = CPos.New(56, 52)
+UnreachableTo = CPos.New(67, 62)
 
 -- Calls onDeployed with the yarefn of Tester that first stands in the area from `from` up to but not including
 -- `to`, so a case waits for its miner to have driven and deployed wherever this map's rules sent it. The lane a
@@ -160,8 +173,61 @@ RunDeployLacking = function(onDone)
 	end)
 end
 
-WorldLoaded = function()
-	TestMap.Start("slave-miner-seek", { "seek-ore", "ore-gone", "move-up", "deploy-lacking" })
+-- Fails the case if a slave of the smin goes out before the smin sets off by itself.
+FailIfLetOutBeforeSetOff = function(case, smin)
+	TestMap.Poll(1, WorkTimeout, function()
+		return smin.IsDead or not smin.IsIdle or Utils.Any(smin.Slaves, IsOut)
+	end, function()
+		if not smin.IsDead and Utils.Any(smin.Slaves, IsOut) then
+			TestMap.Report(case, false, "a slave went out for ore it could not reach")
+		end
+	end, function() end)
+end
 
-	TestMap.RunInTurn({ RunSeekOre, RunOreGone, RunMoveUp, RunDeployLacking })
+RunMovesOn = function(onDone)
+	TestMap.Look(MovesOnLane)
+
+	-- The one cell of ore north lies beyond its slaves' reach, so the smin drives to it and deploys over it, where
+	-- no slave can reach it. The next ore lies north-east, beyond their reach from wherever they come out, as a slave
+	-- that has yet to unload searches from where it stands, but within the smin's reach from the cells it leaves.
+	CreateMiner("smin", MovesOnLane)
+
+	WhenDeployedIn("moves-on", MovesOnFirstFrom, MovesOnFirstTo, "the first ore", function()
+		WhenDeployedIn("moves-on", MovesOnFrom, MovesOnTo, "the next ore", function(yarefn)
+			WhenCarrying("moves-on", yarefn, function()
+				TestMap.Report("moves-on", true, "deployed over ore no slave could reach, it moved on to the next ore,"
+					.. " and its slaves gathered there")
+				Clear(yarefn.Slaves)
+				Clear({ yarefn })
+				onDone()
+			end)
+		end)
+	end)
+end
+
+RunUnreachable = function(onDone)
+	TestMap.Look(UnreachableLane)
+
+	-- The nearest ore lies south, within its slaves' scan, on land that water cuts off; the next lies west, beyond
+	-- their scan, where the smin can drive. No slave may go out for the ore across the water, and the smin must
+	-- drive to the ore it can reach.
+	local smin = CreateMiner("smin", UnreachableLane)
+	FailIfLetOutBeforeSetOff("unreachable", smin)
+
+	WhenDeployedIn("unreachable", UnreachableFrom, UnreachableTo, "the ore it could reach", function(yarefn)
+		WhenCarrying("unreachable", yarefn, function()
+			TestMap.Report("unreachable", true, "it let no slave out for ore across water, drove to ore it could"
+				.. " reach instead, and its slaves gathered there")
+			Clear(yarefn.Slaves)
+			Clear({ yarefn })
+			onDone()
+		end)
+	end)
+end
+
+WorldLoaded = function()
+	TestMap.Start("slave-miner-seek", { "seek-ore", "ore-gone", "move-up", "deploy-lacking", "moves-on",
+		"unreachable" })
+
+	TestMap.RunInTurn({ RunSeekOre, RunOreGone, RunMoveUp, RunDeployLacking, RunMovesOn, RunUnreachable })
 end

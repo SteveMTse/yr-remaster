@@ -22,13 +22,20 @@ namespace OpenRA.Mods.YR.Tests
 	[TestFixture]
 	public class SlaveMinerParentInfoTest
 	{
-		// A slave that a miner accepts: the slave child and harvester traits, with the harvester's resources and search.
+		// A slave that a miner accepts: the slave child, harvester and mobile traits, with the harvester's resources and
+		// search.
 		static ActorInfo Slave(string name, string resources = "Ore, Gems", string radius = "9")
 		{
 			return new ActorInfo(name,
 				TraitYaml.Load<SlaveChildInfo>(("EnslavedCondition", "enslaved")),
 				Harvester(resources, radius),
-				Stores(resources));
+				Stores(resources),
+				Mobile());
+		}
+
+		static MobileInfo Mobile()
+		{
+			return TraitYaml.Load<MobileInfo>(("Locomotor", "foot"));
 		}
 
 		static HarvesterInfo Harvester(string resources = "Ore, Gems", string radius = "9")
@@ -47,13 +54,17 @@ namespace OpenRA.Mods.YR.Tests
 			return TraitYaml.Load<SlaveDockInfo>(("Type", "SlaveUnload"));
 		}
 
-		// Rules that hold the given slaves, or one slave named "slave" when none are given.
+		// Rules that hold the given slaves, or one slave named "slave" when none are given, and the world whose locomotor
+		// their Mobile names.
 		static Ruleset Rules(params ActorInfo[] slaves)
 		{
 			if (slaves.Length == 0)
 				slaves = new[] { Slave("slave") };
 
-			var actors = new Dictionary<string, ActorInfo>();
+			var actors = new Dictionary<string, ActorInfo>
+			{
+				["world"] = new ActorInfo("world", TraitYaml.Load<LocomotorInfo>(("Name", "foot"), ("TerrainSpeeds", "")))
+			};
 			foreach (var slave in slaves)
 				actors[slave.Name] = slave;
 
@@ -87,13 +98,14 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
-		public void TheSlaveHarvesterGivesTheMinerItsResourcesAndScan()
+		public void TheSlaveGivesTheMinerItsResourcesScanAndLocomotor()
 		{
 			var miner = Check(new[] { ("Actors", "slave") });
 			Assert.Multiple(() =>
 			{
 				Assert.That(miner.SlaveResources, Is.EqualTo(new[] { "Ore", "Gems" }));
 				Assert.That(miner.SlaveScan, Is.EqualTo(9));
+				Assert.That(miner.SlaveLocomotor, Is.EqualTo("foot"));
 			});
 		}
 
@@ -137,15 +149,22 @@ namespace OpenRA.Mods.YR.Tests
 		[Test]
 		public void ASlaveWithoutTheSlaveChildTraitIsRefused()
 		{
-			var slave = new ActorInfo("slave", Harvester(), Stores());
+			var slave = new ActorInfo("slave", Harvester(), Stores(), Mobile());
 			AssertRefused(() => Check(new[] { ("Actors", "slave") }, slave), "SlaveChild");
 		}
 
 		[Test]
 		public void ASlaveWithoutTheHarvesterTraitIsRefused()
 		{
-			var slave = new ActorInfo("slave", TraitYaml.Load<SlaveChildInfo>(("EnslavedCondition", "enslaved")));
+			var slave = new ActorInfo("slave", TraitYaml.Load<SlaveChildInfo>(("EnslavedCondition", "enslaved")), Mobile());
 			AssertRefused(() => Check(new[] { ("Actors", "slave") }, slave), "Harvester");
+		}
+
+		[Test]
+		public void ASlaveWithoutTheMobileTraitIsRefused()
+		{
+			var slave = new ActorInfo("slave", TraitYaml.Load<SlaveChildInfo>(("EnslavedCondition", "enslaved")), Harvester(), Stores());
+			AssertRefused(() => Check(new[] { ("Actors", "slave") }, slave), "Mobile");
 		}
 
 		[TestCase("ReloadDelay", "-1")]
