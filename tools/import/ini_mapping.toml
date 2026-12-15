@@ -98,6 +98,13 @@ trait = "Power"
 field = "Amount"
 conversion = "integer"
 
+# How much a harvester or a slave carries: Storage counts the bales of a load, as Capacity does.
+[[actor]]
+ini = "Storage"
+trait = "StoresResources"
+field = "Capacity"
+conversion = "integer"
+
 [[actor]]
 ini = "BuildLimit"
 trait = "Buildable"

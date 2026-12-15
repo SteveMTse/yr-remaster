@@ -54,12 +54,16 @@ SlaveMinerKickFrameDelay=135
 """
 
 
-def _index() -> str:
-    """A miner, its slave, and a harvester that is no one's slave, each with the traits the rows look for."""
+def _index(stores: bool = False) -> str:
+    """A miner, its slave, and a harvester that is no one's slave, with the traits the rows look for.
+
+    With `stores`, the slave and the harvester have stores too.
+    """
+    store = {"StoresResources": _node(Capacity=_node("40"))} if stores else {}
     actors: dict[str, Any] = {
         "tminer": _node(SlaveMinerParent=_node(Actors=_node("tslave"), RespawnTicks=_node("150"))),
-        "tslave": _node(Harvester=_node(SearchFromProcRadius=_node("24")), SlaveChild=_node()),
-        "tharv": _node(Harvester=_node(SearchFromProcRadius=_node("24"))),
+        "tslave": _node(Harvester=_node(SearchFromProcRadius=_node("24")), SlaveChild=_node(), **store),
+        "tharv": _node(Harvester=_node(SearchFromProcRadius=_node("24")), **store),
     }
     return json.dumps({"actors": actors, "weapons": {}})
 
@@ -111,6 +115,14 @@ def test_the_committed_mapping_gives_the_miner_its_slaves_timing_and_search() ->
     }
     assert actor_tree["tslave"] == {"Harvester": {"SearchFromProcRadius": "9"}}
     assert "tharv" not in actor_tree
+
+
+def test_the_committed_mapping_gives_a_slave_and_a_harvester_their_loads() -> None:
+    """Each trip pays what the original's does only if each carries what its Storage says."""
+    rules = RULES.replace("[TSLAVE]\n", "[TSLAVE]\nStorage=5\n").replace("[THARV]\n", "[THARV]\nStorage=12\n")
+    actor_tree, _, _ = _import_with(COMMITTED, rules, _index(stores=True))
+    assert actor_tree["tslave"]["StoresResources"] == {"Capacity": "5"}
+    assert actor_tree["tharv"] == {"StoresResources": {"Capacity": "12"}}
 
 
 def test_the_committed_mapping_keeps_a_negative_kick_delay_out() -> None:
