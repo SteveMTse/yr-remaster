@@ -85,17 +85,20 @@ down where it would only gather again, or where it stood when nowhere ahead lets
 and so back and forth while the ore lasts. One that no deploy made, as a map's, moves up. A
 miner that undeploys to seek seeks again at once, without the idle wait, and its seeking
 never deploys on a cell of a deployed form it has left since its slaves last found ore: the
-deployed form hands those cells to the form it undeploys into, with its own, and an
-undeployed one hands them to the form it deploys into, whoever ordered the deploy. Its rule
-judges a cell by the ore around it, as the terrain alone allows, while its slaves may still
-fail to reach that ore, as when walls shut it off or others' slaves have claimed it: a
-miner that left for want of ore would otherwise deploy where it stood again, or go back and
-forth between two such sites. Once a slave finds ore, the sites left may draw the miner
-again. The riding form's slaves may still gather the ore there. ModEnc names these keys and
-the move toward better ore, but not the rest of the loop: the idle wait, the
-drive-and-deploy, the stock-taking and reading the correction as a distance are our
-reading, a DECISIONS entry. A player's order stops the seeking until the miner is idle
-again. `SlaveMinerSeeking` holds these rules in whole ticks and cells, apart from the
+deployed form hands those cells to the form it undeploys into, with its own, and every
+other transform, whoever ordered it, hands them on as they are. Its rule judges a cell by
+the ore around it, as the terrain alone allows, while its slaves may still fail to reach
+that ore, as when walls shut it off or others' slaves have claimed it: a miner that left
+for want of ore would otherwise deploy where it stood again, or go back and forth between
+two such sites. Once a slave finds ore, the sites left may draw the miner again. A riding
+miner whose seek finds no site stands where it is: its slaves go out once if ore lies
+within their scan there, and stay in once they find none, so a site left whose ore comes
+free later, as when its walls go, draws the miner again only once a slave finds ore or a
+player's order sets it going. The riding form's slaves may still gather the ore there.
+ModEnc names these keys and the move toward better ore, but not the rest of the loop: the
+idle wait, the drive-and-deploy, the stock-taking and reading the correction as a distance
+are our reading, a DECISIONS entry. A player's order stops the seeking until the miner is
+idle again. `SlaveMinerSeeking` holds these rules in whole ticks and cells, apart from the
 world, so that tests can pin them down.
 
 `SlaveMinerOre` searches for the slaves' ore: whether they have any where the undeployed
@@ -294,7 +297,7 @@ Each of these is a test-map case below, checked against a break of what it tests
 - Ore the deployed miner would move up to, by which no deployed miner can stand: it comes
   down where it stood and stays.
 - Two sites left in turn for want of ore: the miner deploys at neither again until its
-  slaves find ore.
+  slaves find ore, whoever deploys or undeploys it meanwhile.
 - A deployed miner hemmed in, with nowhere for a slave to come out: it leaves to seek ore.
 - The miner put into a grinder: its slaves are freed to its owner, as a sold one's are.
 - The deployed miner stopped as it begins to undeploy to seek ore: a later undeploy of a
@@ -332,7 +335,7 @@ New classes, each with what it extends and the interfaces it implements:
   `INotifySold`, `INotifyCashTransfer` and `ITransformActorInitModifier`. It lets slaves
   out, takes them in, frees them when it is sold or ground, seeks ore and hands its slaves
   over in `SlavesInit`, with `LeftSitesInit`, which holds the cells of the deployed forms
-  it left since its slaves last found ore, when it deploys or undeploys to seek.
+  it left since its slaves last found ore, and, when it undeploys to seek, `SeekOreInit`.
   `IsWithinDockRange` is the one range rule of the dock and the way back.
 - `SlaveChild`: extends `BaseSpawnerChild`; implements `INotifyIdle` and
   `INotifyOwnerChanged`. It holds `EnslavedCondition` while it has a miner, keeps
@@ -441,8 +444,8 @@ on slaves freed, also ask whether each takes an order: none while enslaved, all 
 - Stay first — an idle miner by a lone cell, where its deployed form would only gather, and
   a field a little farther off, where it would stay, deploys in the field.
 - No return — a miner that leaves two sites in turn, each by ore shut off by walls, deploys
-  at neither again; once its slaves find ore at the second, it goes back to the first when
-  that ore runs out.
+  at neither again, nor once a player has deployed it by the second and undeployed it; once
+  its slaves find ore at the second, it goes back to the first when that ore runs out.
 - No site ahead — a deployed miner whose ore lies where it would move up to it, by which no
   deployed miner can stand, undeploys, comes down where it stood once its slaves find that
   ore, and stays there.

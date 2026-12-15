@@ -1231,8 +1231,8 @@ footprint lies within the short scan but farther than the correction, unless a d
 brought it down where it would move up at once, from where it never moves up. It would
 stay where its slaves would find ore outside its footprint, within their scan, that it
 wouldn't move up to. One that undeploys to seek seeks again at once, and never deploys on
-a cell of a deployed form it has left since its slaves last found ore. Distances are
-whole cells rounded up.
+a cell of a deployed form it has left since its slaves last found ore; those cells go on
+with it through every transform. Distances are whole cells rounded up.
 Rejected: the correction as how much nearer the new ore must be than the miner's own,
 which has no distance to compare once the miner stands on its ore; searching every tick,
 which costs a cell search per miner per tick for an answer that changes slowly; counting
@@ -1251,9 +1251,12 @@ from the world, and their tests pin them down; a closer reading of the original,
 turns up, changes those classes alone. A site is judged by the terrain alone, unlike the
 slaves' own search, so ore that walls shut off or others' slaves have claimed may still
 leave the slaves lacking: the sites left since they last found ore keep the miner from
-deploying on any of them again. A cell of ore farther than the slave scan from all other
-ore draws no miner, which would stand on it; the undeployed miner's slaves gather it only
-from within their scan of it.
+deploying on any of them again. A riding miner whose seek finds no site lets its slaves
+out once, if ore lies within their scan, so ore that comes free by a site left, as when
+its walls go, draws it again only once its slaves find ore or a player's order sets it
+going. A cell of ore farther than the slave scan from all other ore draws no miner, which
+would stand on it; the undeployed miner's slaves gather it only from within their scan of
+it.
 
 ## D-072 — The slave miner's AI count and sounds wait for M5 (2026-12-15, M4)
 Context: [General] `AISlaveMinerNumber` gives the miners an AI keeps, a value per

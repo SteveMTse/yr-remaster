@@ -203,9 +203,7 @@ namespace OpenRA.Mods.YR.Traits
 			inside = new bool[info.Actors.Length];
 			lacksOre = new bool[info.Actors.Length];
 			leftSites = init.GetOrDefault<LeftSitesInit>()?.Value;
-
-			// Only an undeploy to seek ore hands the form that carries the slaves the sites left.
-			seekPending = info.CarriesSlaves && leftSites != null;
+			seekPending = info.CarriesSlaves && init.Contains<SeekOreInit>();
 		}
 
 		// The counts and flags decide when slaves are made, let out, taken in and freed, and when the actor seeks ore.
@@ -793,11 +791,14 @@ namespace OpenRA.Mods.YR.Traits
 
 			init.Add(new SlavesInit(info, slaves));
 
-			// The sites left go on with the miner: from a deployed form that leaves to seek ore, with its own cells, and from
-			// an undeployed one to the form it deploys into, which hands them back if its slaves find no ore there either.
+			// The sites left go on with the miner through every transform, whoever ordered it. A deployed form that leaves to
+			// seek ore adds its own cells, and the form it undeploys into seeks at once.
 			if (undeployingToSeek)
+			{
 				init.Add(new LeftSitesInit(leftSites == null ? footprint : footprint.Concat(leftSites).ToArray()));
-			else if (info.CarriesSlaves && leftSites != null)
+				init.Add(new SeekOreInit());
+			}
+			else if (leftSites != null)
 				init.Add(new LeftSitesInit(leftSites));
 		}
 
@@ -824,12 +825,17 @@ namespace OpenRA.Mods.YR.Traits
 
 	/// <summary>
 	/// Holds the cells of the deployed forms a slave miner left to seek ore since its slaves last found ore, on which its
-	/// seeking never deploys. The form that carries the slaves gets them only when the deployed form undeploys to seek
-	/// ore, and then seeks at once, without the idle wait.
+	/// seeking never deploys: they go on with the miner through every transform.
 	/// </summary>
 	public class LeftSitesInit : ValueActorInit<CPos[]>, ISingleInstanceInit, ISuppressInitExport
 	{
 		public LeftSitesInit(CPos[] value)
 			: base(value) { }
 	}
+
+	/// <summary>
+	/// Marks the form that carries a slave miner's slaves when its deployed form undeployed into it to seek ore: it seeks
+	/// at once, without the idle wait.
+	/// </summary>
+	public class SeekOreInit : RuntimeFlagInit, ISingleInstanceInit { }
 }

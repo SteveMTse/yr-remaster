@@ -72,7 +72,8 @@ yarefn.sparse:
 	RenderSprites:
 		Image: yarefn
 
-# no-return's slaves reach 5 cells from their miner or their last ore, short of the 14 between its two sites.
+# no-return's slaves reach 5 cells from their miner or their last ore, short of the 14 between its two sites, and
+# its yarefn takes stock only every ten seconds, so that the case can order it to undeploy before it leaves by itself.
 slav.noreturn:
 	Inherits: slav
 	Harvester:
@@ -96,6 +97,7 @@ yarefn.noreturn:
 	Inherits: yarefn
 	SlaveMinerParent:
 		Actors: slav.noreturn
+		KickDelay: 250
 	Transforms:
 		IntoActor: smin.noreturn
 	RenderSprites:

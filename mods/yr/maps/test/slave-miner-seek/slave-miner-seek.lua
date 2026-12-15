@@ -43,8 +43,9 @@
      stay-first      an smin.sparse by such a lone cell and a field a little farther off deploys in the field, where
                      its yarefn would stay;
      no-return       an smin.noreturn that leaves two sites, each by ore walled off as moves-on's is, deploys at
-                     neither again; once its slaves find ore at the second, the walls there knocked down, it goes
-                     back to the first when that ore runs out;
+                     neither again, nor once a player has deployed it by the second and undeployed it; once its slaves
+                     find ore at the second, the walls there knocked down, it goes back to the first when that ore
+                     runs out;
      no-site-ahead   a yarefn.sparse that the map makes by a row of ore it would move up to, along which a wall leaves
                      no yarefn room to stand, undeploys and finds nowhere ahead to deploy; once its slaves have found
                      that ore, it comes back down where it stood and stays there while they gather.
@@ -251,6 +252,10 @@ NoReturnNextWalledOre = CPos.New(106, -45)
 -- Longer than an smin that seeks at once takes to drive between no-return's sites and deploy, and than the idle wait
 -- after which it seeks again.
 NoReturnWatch = DateTime.Seconds(25)
+
+-- How long no-return waits to undeploy the yarefn it has deployed: until its deploy is done, and before it would take
+-- stock and leave by itself.
+UndeployOrderDelay = DateTime.Seconds(5)
 
 -- Where no-site-ahead makes its yarefn.sparse.
 NoSiteAheadLane = CPos.New(130, -62)
@@ -538,6 +543,25 @@ RunNoReturn = function(onDone)
 		end, "yarefn.noreturn")
 	end
 
+	-- Ordered to deploy where it stands and then to undeploy, it keeps the sites it left through both transforms, so
+	-- once its idle wait is over it seeks and deploys at neither.
+	local function KeepsSitesThroughOrders(undeployed)
+		undeployed.Deploy()
+		WhenTransformed(case, undeployed, NoReturnNextOre, function(yarefn)
+			Trigger.AfterDelay(UndeployOrderDelay, function()
+				yarefn.Deploy()
+				WhenTransformed(case, yarefn, NoReturnNextOre, function(again)
+					TestMap.Poll(1, NoReturnWatch, function()
+						return #Tester.GetActorsByType("yarefn.noreturn") > 0
+					end, function()
+						TestMap.Report(case, false, "it deployed again at a site it had left for want of ore, once a"
+							.. " player had undeployed it")
+					end, function() ReturnOnceOreFound(again) end)
+				end, "smin.noreturn")
+			end)
+		end, "yarefn.noreturn")
+	end
+
 	WhenDeployedIn(case, NoReturnFrom, NoReturnTo, "the first site", function()
 		WhenDeployedIn(case, NoReturnNextFrom, NoReturnNextTo, "the second site", function(yarefn)
 			WhenTransformed(case, yarefn, NoReturnNextOre, function(undeployed)
@@ -545,7 +569,7 @@ RunNoReturn = function(onDone)
 					return #Tester.GetActorsByType("yarefn.noreturn") > 0
 				end, function()
 					TestMap.Report(case, false, "it deployed again at a site it had left for want of ore")
-				end, function() ReturnOnceOreFound(undeployed) end)
+				end, function() KeepsSitesThroughOrders(undeployed) end)
 			end, "smin.noreturn")
 		end, "yarefn.noreturn")
 	end, "yarefn.noreturn")
