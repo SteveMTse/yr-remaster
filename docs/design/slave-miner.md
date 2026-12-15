@@ -113,8 +113,10 @@ slave is never idle, so slaves standing there would stop it deploying. A slave t
 goes back in when the undeployed miner moves off, or stands where every slave it has out
 found no ore: where it stopped away from ore, or once its ore has run out. The slaves of
 the deployed form go back in before it undeploys to seek ore. Each slave tells its miner
-whether it found ore whenever that changes. This is the carrier's launch-and-recall applied
-to ore instead of targets.
+whether it found ore whenever that changes, and after the first search for a miner it has
+not told yet, when its work begins or once a transform has handed it to the other form, so
+that what a miner holds is never left over from before. This is the carrier's
+launch-and-recall applied to ore instead of targets.
 
 ### Following a moving miner
 
@@ -212,6 +214,7 @@ Each of these is a test-map case below, checked against a break of what it tests
 - Miners side by side: each slave delivers only to its own, never to the other's dock.
 - The miner moving away while a slave walks back: the entry must not fail and strand it.
 - The undeployed miner standing where its slaves find no ore: they come back in.
+- A transform handing over slaves that found no ore: the other form learns it at once.
 - Slaves that found no ore standing by the undeployed miner when it is ordered to deploy:
   they don't stop it.
 - The miner taken over and released: its slaves follow it and return with it.

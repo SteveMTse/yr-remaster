@@ -24,7 +24,12 @@ namespace OpenRA.Mods.YR.Activities
 	{
 		readonly SlaveChild slave;
 		FindAndDeliverResources harvesting;
-		bool reportedLack;
+
+		// The miner the slave last told whether it found ore, and what it told. A miner not told yet, as when this activity
+		// begins or once a transform has handed the slave to the miner's other form, is told at once: it may hold an old
+		// answer or none.
+		SlaveMinerParent toldMiner;
+		bool toldLack;
 
 		public SlaveHarvest(Actor self)
 		{
@@ -72,11 +77,13 @@ namespace OpenRA.Mods.YR.Activities
 		// A new FindAndDeliverResources searches on its first tick, which TickChild has just run, so the value is never stale.
 		void ReportChange(Actor self, SlaveMinerParent miner)
 		{
-			if (harvesting.LastSearchFailed == reportedLack)
+			var lack = harvesting.LastSearchFailed;
+			if (miner == toldMiner && lack == toldLack)
 				return;
 
-			reportedLack = harvesting.LastSearchFailed;
-			miner.ReportSearch(self, !reportedLack);
+			toldMiner = miner;
+			toldLack = lack;
+			miner.ReportSearch(self, !lack);
 		}
 	}
 }
