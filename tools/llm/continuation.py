@@ -1065,21 +1065,33 @@ class Runner:
             self._raise_margin(overflow)
             seg.overflowed = True
         else:
-            self._overflowed(seg, overflow)
+            self._overflowed(seg, overflow, reasoning_tokens, answer_tokens)
 
-    def _overflowed(self, seg: _Segment, overflow: int) -> None:
-        """The engine generated past the window and lost context: what came after can't be trusted."""
+    def _overflowed(self, seg: _Segment, overflow: int, reasoning_tokens: int, answer_tokens: int) -> None:
+        """The engine generated past the window and lost context: the reply's last `overflow` tokens can't be
+        trusted. The reply ends with its answer, so they come off the answer first, then off the reasoning,
+        and never off what the request was sent with."""
         st = self.state
-        drop = math.ceil(overflow * st.chars_per_token())
-        self._log("overflow", tokens=overflow, chars_dropped=drop)
+        reasoning_chars, answer_chars = seg.new_chars()
+        per_token = st.chars_per_token()
+        answer_drop, answer_cut = _overrun(answer_chars, answer_tokens, overflow, per_token)
+        reasoning_drop, reasoning_cut = _overrun(
+            reasoning_chars, reasoning_tokens, overflow - answer_cut, per_token
+        )
+        self._log(
+            "overflow",
+            tokens=overflow,
+            answer_chars_dropped=answer_drop,
+            reasoning_chars_dropped=reasoning_drop,
+        )
         self._raise_margin(overflow)
-        if seg.answer_parts:
-            st.answer = st.answer[: max(len(seg.answer_base), len(st.answer) - drop)]
-            st.answer_tokens = max(0, st.answer_tokens - overflow)
+        st.answer = st.answer[: len(st.answer) - answer_drop]
+        st.answer_tokens -= answer_cut
+        st.reasoning = st.reasoning[: len(st.reasoning) - reasoning_drop]
+        st.reasoning_tokens -= reasoning_cut
+        if answer_drop:
             self._force_answer("the answer ran past the window")
-        else:
-            st.reasoning = st.reasoning[: max(len(seg.reasoning_base), len(st.reasoning) - drop)]
-            st.reasoning_tokens = max(0, st.reasoning_tokens - overflow)
+        if reasoning_drop:
             st.must_compact = True
 
     # ------------------------------------------------------------------ recovery
@@ -1470,6 +1482,16 @@ def _split_completion(seg: _Segment, completion: int) -> tuple[int, int]:
     )
     reasoning_tokens = min(reported, completion) if trusted else by_share
     return reasoning_tokens, completion - reasoning_tokens
+
+
+def _overrun(chars: int, tokens: int, overflow: int, per_token: float) -> tuple[int, int]:
+    """The characters and tokens to drop from the end of one section of a reply, `chars` long in `tokens`
+    tokens, that the last `overflow` tokens of the reply reach into: all of it once they reach its start."""
+    if overflow <= 0:
+        return 0, 0
+    if overflow >= tokens:
+        return chars, tokens
+    return min(chars, math.ceil(overflow * per_token)), overflow
 
 
 def _count(number: int, noun: str) -> str:

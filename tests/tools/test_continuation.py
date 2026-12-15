@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import itertools
+import json
 import pathlib
 import re
 import sys
@@ -26,7 +27,7 @@ import continuation
 import formats
 import host
 import runstate
-from fake_lmstudio import LOOP_PARAGRAPH, FakeLMStudio, Fault, Model, free_port
+from fake_lmstudio import LOOP_PARAGRAPH, FakeLMStudio, Fault, Model, free_port, last_step, tokens
 from runner_support import (
     FAST,
     IDLE_TIMEOUT,
@@ -717,16 +718,47 @@ def test_context_overflow_widens_the_margin_and_compacts(fake: FakeLMStudio, tmp
 
 
 def test_a_window_overrun_drops_the_untrusted_tail(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
-    """An engine that generated past the window lost context: the text after the window is dropped."""
+    """An engine that generated past the window lost context: the text after the window is dropped, and
+    the reasoning is condensed from what came before it."""
     fake.faults = {3: Fault("overcount")}
     runner = make_runner(fake, tmp_path, SHORT)
     result = runner.run()
     assert result.validated
-    overflow = events(tmp_path, "overflow")
-    assert len(overflow) == 1
-    assert overflow[0]["chars_dropped"] > 0
+    (overflow,) = events(tmp_path, "overflow")
+    assert overflow["reasoning_chars_dropped"] > fake.model.step_chars
+    assert overflow["answer_chars_dropped"] == 0
     assert runner.state.margin_extra == 8192 // continuation.MAX_MARGIN_DIVISOR
-    assert result.compactions >= 1
+    overrun, after = fake.streamed()[2:4]
+    assert (overrun.kind, after.kind) == ("raw-reasoning", "compaction")
+    assert last_step(json.dumps(after.payload)) == last_step(json.dumps(overrun.payload))
+    assert fake.violations == []
+
+
+def test_an_overrun_past_the_answer_drops_the_reasoning_tail_too(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A reply's last tokens are its answer's: an overrun longer than the answer reaches into the reasoning
+    before it, which is cut there and condensed before the answer is asked for again."""
+    reasoning = fake.model.reasoning_from(1)
+    answer_tokens = tokens(reasoning + fake.model.answer) - tokens(reasoning)
+    fake.faults = {1: Fault("overrun", extra_tokens=answer_tokens + 25)}
+    runner = make_runner(fake, tmp_path)
+
+    result = runner.run()
+
+    assert result.validated
+    (overflow,) = events(tmp_path, "overflow")
+    assert overflow["answer_chars_dropped"] == len(fake.model.answer)
+    assert 0 < overflow["reasoning_chars_dropped"] < fake.model.step_chars
+    (forced,) = events(tmp_path, "force-answer")
+    assert forced["reason"] == "the answer ran past the window"
+    first, after = fake.streamed()[:2]
+    assert (first.kind, after.kind) == ("chat", "compaction")
+    condensed = after.payload["messages"][-1]["content"]
+    assert fake.model.step(11) in condensed
+    assert fake.model.step(12)[: fake.model.step_chars // 2] in condensed
+    assert fake.model.step(12) not in condensed
+    # The fault puts the reply past the window by its prompt's count, which is then above ours.
     assert fake.violations == []
 
 

@@ -110,7 +110,8 @@ class Fault:
     kind: "drop" (the connection closes after `after_chars`), "stall" (no token for `stall_seconds` after
     `after_chars`), "error-event" (the engine reports an error after `after_chars`), one of HTTP_FAULTS (the
     request is answered with that error), "unload-after" (the model is unloaded once the reply is sent),
-    "overcount" (usage claims a full window, as from an engine that generated past it), "heavy-prompt" (usage
+    "overcount" (usage claims a full window, as from an engine that generated past it), "overrun" (usage puts
+    the reply's last `extra_tokens` tokens past the window), "heavy-prompt" (usage
     counts `extra_tokens` more prompt tokens than the prompt has, as from a server that counts more than we
     do), "reasoning-count" (a chat reply's usage counts `extra_tokens` more reasoning tokens than its
     reasoning has, or fewer when negative, as LM Studio's llama.cpp engine counted for replies that ended
@@ -579,6 +580,8 @@ class FakeLMStudio:
             usage: dict[str, Any] = {"prompt_tokens": prompt_tokens, "completion_tokens": completion}
             if fault is not None and fault.kind == "overcount":
                 usage["prompt_tokens"] = self.model.window
+            if fault is not None and fault.kind == "overrun":
+                usage["prompt_tokens"] = self.model.window - completion + fault.extra_tokens
             if fault is not None and fault.kind == "heavy-prompt":
                 usage["prompt_tokens"] += fault.extra_tokens
             if chat and self.model.reports_reasoning:
