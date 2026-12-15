@@ -13,6 +13,7 @@ import json
 import pathlib
 import re
 import sys
+import typing
 from dataclasses import dataclass
 
 import pytest
@@ -26,6 +27,7 @@ import compaction
 import continuation
 import formats
 import host
+import recovery
 import runstate
 from fake_lmstudio import LOOP_PARAGRAPH, FakeLMStudio, Fault, Model, free_port, last_step, tokens
 from runner_support import (
@@ -1466,6 +1468,13 @@ def test_an_answer_repeating_itself_is_asked_for_again(fake: FakeLMStudio, tmp_p
     (forced,) = events(tmp_path, "force-answer")
     assert forced["reason"] == "the answer looped"
     assert (result.answer, result.answer_attempts) == (CODE.strip(), 1)
+
+
+def test_the_limits_a_run_goes_on_from_are_the_runners() -> None:
+    """A rerun looks up the limit its checkpoint names: a limit renamed in `Limits` alone would let no run
+    that reached it go on, without a word."""
+    names = {field.name for field in dataclasses.fields(continuation.Limits)}
+    assert set(typing.get_args(recovery.LimitName)) <= names
 
 
 def test_a_last_answer_that_failed_its_check_is_checked_again_once_the_passes_are_raised(

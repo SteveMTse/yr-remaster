@@ -6,6 +6,7 @@ The strategy for each kind is in docs/design/llm-continuation.md, in the recover
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 from lmstudio import DelegationError, HttpStatusError, ReplyCut, ServerUnreachable, StreamFailed
 
@@ -26,6 +27,9 @@ MODEL_OUTAGES = frozenset({"not-loaded", "gateway"})
 # Run failures the same command takes up where they stopped: the server or the model failed, or the model came
 # back with a window too small for the run. The task itself didn't fail.
 RESUMABLE_FAILURES = frozenset({"unreachable", "unstable", "outgrown"})
+# The limits a run can reach and go on from once they are raised, as `Limits` names them: a checkpoint names
+# the one its run reached, and a rerun looks it up by that name.
+LimitName = Literal["max_rounds", "answer_attempts"]
 
 
 def retry_delay(attempt: int) -> int:
@@ -75,7 +79,7 @@ class RunFailed(DelegationError):
     """
 
     def __init__(
-        self, message: str, *, kind: str = "exhausted", limit: tuple[str, int] | None = None
+        self, message: str, *, kind: str = "exhausted", limit: tuple[LimitName, int] | None = None
     ) -> None:
         super().__init__(message)
         self.kind = kind

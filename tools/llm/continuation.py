@@ -749,7 +749,7 @@ class Runner:
         # Each piece is a request, and one must be left for the answer.
         left = self._limits.max_rounds - st.rounds
         if len(pieces) >= left:
-            requests = _count(len(pieces), "compaction request")
+            requests = _plural(len(pieces), "compaction request")
             shortfall = (
                 f"The reasoning takes {requests} in the {budget.window}-token window and the answer one "
                 f"more, but --max-rounds leaves {left}."
@@ -1534,7 +1534,7 @@ def _overrun(chars: int, tokens: int, overflow: int, per_token: float) -> tuple[
     return min(chars, math.ceil(overflow * per_token)), overflow
 
 
-def _count(number: int, noun: str) -> str:
+def _plural(number: int, noun: str) -> str:
     """`number` and `noun`, plural but for one."""
     return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
 
