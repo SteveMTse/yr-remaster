@@ -24,7 +24,10 @@
      miner-sold           a sold smin frees its slaves to Tester, put out first if they were inside;
      yarefn-sold          the same for a deployed one;
      miner-ground         an smin put into a grinder frees its slaves to Tester, as a sold one does, rather than
-                          taking them with it (it shares miner-sold's lane).
+                          taking them with it (it shares miner-sold's lane);
+     slave-no-grind       a click on its owner's grinder gives a slave at work no order to go in, which it would
+                          turn away, though it gives a slave of no miner's that order (it shares miner-sold's
+                          lane and miner-ground's grinder cell).
    The cases run one after another through TestMap.RunInTurn, the camera looking at a case's lane as it starts;
    a failed case ends the run and the later ones fail as not run. The waits, the checks on freed and linked
    slaves and the watch on unloads are slave-miner-test.lua's.
@@ -43,6 +46,9 @@ HeldLackingLane = CPos.New(100, 40)
 
 -- Where miner-ground's grinder stands: west of the lane it shares with miner-sold, away from that lane's ore.
 MinerGroundGrinder = CPos.New(104, 5)
+
+-- Where slave-no-grind's slave of no miner's stands: west of that grinder, away from every lane's ore.
+SlaveNoGrindUnbound = CPos.New(100, 12)
 
 -- The smin taken over by the first case and its slaves, kept for released to hand back and check.
 TakenOverMiner = nil
@@ -398,10 +404,39 @@ RunMinerGround = function(onDone)
 	end)
 end
 
+-- A slave at work takes no order from its owner (D-076), so the cursor over its owner's grinder mustn't offer one.
+RunSlaveNoGrind = function(onDone)
+	local case = "slave-no-grind"
+	TestMap.Look(MinerSoldLane)
+
+	-- A slave of no miner's takes orders, so a click on the grinder gives it the order to go in once the grinder has
+	-- built up. Only then is the slave at work clicked: a grinder that would take no slave in, or not yet, would
+	-- give it no order whatever its bond.
+	local grinder = Actor.Create("yagrnd", true, { Owner = Tester, Location = MinerGroundGrinder })
+	local unbound = Actor.Create("slav", true, { Owner = Tester, Location = SlaveNoGrindUnbound })
+	local miner = CreateMiner("smin", MinerSoldLane)
+
+	TestMap.WaitFor(case, function() return unbound.ClickOrderFor(grinder) == "Grind" end, ReadyTimeout, function()
+		WhenCarrying(case, miner, function(slave)
+			if slave.ClickOrderFor(grinder) == "Grind" then
+				TestMap.Report(case, false, "a click on its owner's grinder gives a slave at work the order to go in")
+				return
+			end
+
+			TestMap.Report(case, true, "a click on its owner's grinder gives a slave at work no order to go in, though"
+				.. " it gives one of no miner's")
+			Clear(miner.Slaves)
+			Clear({ miner, grinder, unbound })
+			onDone()
+		end)
+	end, "a click on its owner's grinder never gave a slave of no miner's the order to go in")
+end
+
 WorldLoaded = function()
 	TestMap.Start("slave-miner-hands", { "taken-over", "released", "deployed-taken-over", "slave-taken-alone",
-		"chrono-hold", "held-unloading", "held-lacking", "miner-sold", "yarefn-sold", "miner-ground" })
+		"chrono-hold", "held-unloading", "held-lacking", "miner-sold", "yarefn-sold", "miner-ground",
+		"slave-no-grind" })
 
 	TestMap.RunInTurn({ RunTakenOver, RunReleased, RunDeployedTakenOver, RunSlaveTakenAlone, RunChronoHold,
-		RunHeldUnloading, RunHeldLacking, RunMinerSold, RunYarefnSold, RunMinerGround })
+		RunHeldUnloading, RunHeldLacking, RunMinerSold, RunYarefnSold, RunMinerGround, RunSlaveNoGrind })
 end

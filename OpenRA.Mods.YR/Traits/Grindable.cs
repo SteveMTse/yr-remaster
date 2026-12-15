@@ -93,6 +93,11 @@ namespace OpenRA.Mods.YR.Traits
 
 			public override bool CanTargetActor(Actor self, Actor target, TargetModifiers modifiers, ref string cursor)
 			{
+				// The world turns the order away from an actor that rejects it, as a slave at work does, so its cursor
+				// mustn't offer it, as Mobile's move cursor doesn't.
+				if (!self.AcceptsOrder(GrindOrder))
+					return false;
+
 				var grinder = target.TraitOrDefault<Grinder>();
 				return grinder != null && grinder.Accepts(target, self);
 			}
