@@ -167,40 +167,6 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(asked, Is.False);
 		}
 
-		[TestCase(null, false)]
-		[TestCase(0, false)]
-		[TestCase(Correction, false)]
-		[TestCase(Correction + 1, true)]
-		[TestCase(ShortScan, true)]
-		[TestCase(ShortScan + 1, false)]
-		public void AMinerMovesUpOnlyToOreBeyondTheCorrectionWithinTheShortScan(int? nearestOreDistance, bool movesUp)
-		{
-			Assert.That(NewSeeking().MovesUp(nearestOreDistance), Is.EqualTo(movesUp));
-		}
-
-		// A miner that deployed where it wouldn't stay would undeploy again at its first stock-take, and could go back
-		// and forth between two small patches for good.
-		[TestCase(null, 5, false)]
-		[TestCase(1, 5, true)]
-		[TestCase(Correction, 5, true)]
-		[TestCase(Correction + 1, 5, false)]
-		[TestCase(ShortScan + 1, 9, true)]
-		[TestCase(ShortScan + 1, ShortScan, false)]
-		public void AMinerWouldStayOnlyByOreInItsSlavesScanThatItWouldntMoveUpTo(int? nearestOreDistance, int slaveScan,
-			bool wouldStay)
-		{
-			Assert.That(SlaveMinerSeeking.WouldStay(nearestOreDistance, slaveScan, NewSeeking()), Is.EqualTo(wouldStay));
-		}
-
-		[TestCase(Correction + 1, 5, true)]
-		[TestCase(5, 5, true)]
-		[TestCase(6, 5, false)]
-		public void AMinerThatNeverTakesStockWouldStayByAnyOreInItsSlavesScan(int? nearestOreDistance, int slaveScan,
-			bool wouldStay)
-		{
-			Assert.That(SlaveMinerSeeking.WouldStay(nearestOreDistance, slaveScan, null), Is.EqualTo(wouldStay));
-		}
-
 		[Test]
 		public void TheHashFollowsTheCounts()
 		{

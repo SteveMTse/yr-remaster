@@ -29,15 +29,13 @@ namespace OpenRA.Mods.YR
 	/// <summary>
 	/// When a slave miner seeks ore, as docs/design/slave-miner.md describes: one tick at a time, in whole ticks and cells,
 	/// so that it can be tested without a world. An undeployed miner seeks ore once it has been idle for the kick delay in
-	/// a row, and deploys only where it would stay. A deployed one takes stock once every kick delay: it leaves if its
-	/// slaves lacked ore over the whole delay, and otherwise moves up to its nearest ore when that lies within the short
-	/// scan but farther than the correction.
+	/// a row. A deployed one takes stock once every kick delay: it leaves if its slaves lacked ore over the whole delay,
+	/// and otherwise moves up to its nearest ore as <see cref="SlaveMinerStockTaking"/> decides.
 	/// </summary>
 	public sealed class SlaveMinerSeeking
 	{
 		readonly int kickDelay;
-		readonly int shortScan;
-		readonly int correction;
+		readonly SlaveMinerStockTaking stockTaking;
 
 		int idleTicks;
 		int lackingTicks;
@@ -49,15 +47,8 @@ namespace OpenRA.Mods.YR
 			if (kickDelay < 1)
 				throw new ArgumentOutOfRangeException(nameof(kickDelay), "must be at least one tick");
 
-			if (shortScan < 0)
-				throw new ArgumentOutOfRangeException(nameof(shortScan), "must not be negative");
-
-			if (correction < 0)
-				throw new ArgumentOutOfRangeException(nameof(correction), "must not be negative");
-
 			this.kickDelay = kickDelay;
-			this.shortScan = shortScan;
-			this.correction = correction;
+			stockTaking = new SlaveMinerStockTaking(shortScan, correction);
 		}
 
 		/// <summary>A hash of the counts so far, for the trait's sync hash.</summary>
@@ -107,29 +98,7 @@ namespace OpenRA.Mods.YR
 			if (lackingTicks >= kickDelay)
 				return DeployedMinerStep.LeaveForOre;
 
-			return MovesUp(nearestOreDistance()) ? DeployedMinerStep.MoveUp : DeployedMinerStep.Stay;
-		}
-
-		/// <summary>
-		/// Whether a deployed miner moves up to its nearest ore outside its footprint, <paramref name="nearestOreDistance"/>
-		/// cells off, or null when it knows of none, as it takes stock: when that ore lies within the short scan but
-		/// farther than the correction.
-		/// </summary>
-		public bool MovesUp(int? nearestOreDistance)
-		{
-			return nearestOreDistance > correction && nearestOreDistance <= shortScan;
-		}
-
-		/// <summary>
-		/// Whether a miner deployed where its nearest ore outside its footprint lies <paramref name="nearestOreDistance"/>
-		/// cells off would stay, which it does only where its slaves, which search <paramref name="slaveScan"/> cells
-		/// around it, find that ore, and where <paramref name="stockTaking"/>, the rules it takes stock by, don't move it
-		/// up to it. A null distance, where it has no ore, never stays; a miner that never takes stock passes null rules.
-		/// An undeployed miner deploys only where this holds, so that it never deploys where it would leave again.
-		/// </summary>
-		public static bool WouldStay(int? nearestOreDistance, int slaveScan, SlaveMinerSeeking stockTaking)
-		{
-			return nearestOreDistance <= slaveScan && (stockTaking == null || !stockTaking.MovesUp(nearestOreDistance));
+			return stockTaking.MovesUp(nearestOreDistance()) ? DeployedMinerStep.MoveUp : DeployedMinerStep.Stay;
 		}
 	}
 }
