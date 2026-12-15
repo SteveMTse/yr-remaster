@@ -249,7 +249,9 @@ namespace OpenRA.Mods.YR.Traits
 
 			self.World.AddFrameEndTask(w =>
 			{
-				if (slave.IsDead || !slave.IsInWorld)
+				// A transform earlier in the tick may have handed the slave to the other form, which found it out and counts
+				// it so: it stays out and goes back to work for that form.
+				if (slave.IsDead || !slave.IsInWorld || slave.Trait<SlaveChild>().Parent != self)
 					return;
 
 				w.Remove(slave);
