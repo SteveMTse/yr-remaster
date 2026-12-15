@@ -182,9 +182,10 @@ DECISIONS entry records it.
 The miner, or its deployed form, changes hands by whatever means the rules allow — control,
 capture — and its slaves change hands with it, and back again when a control ends. A slave
 alone changes hands where the rules allow it: it leaves its miner for good as an ordinary
-infantry of its new owner, the miner counts it lost and makes a new one after the
-regeneration delay. A slave whose control ends goes back to its owner as ordinary infantry
-and doesn't rejoin a miner, which by then may have replaced it: our call.
+infantry of its new owner, dropping any load it carries, and the miner counts it lost and
+makes a new one after the regeneration delay. A slave whose control ends goes back to its
+owner as ordinary infantry and doesn't rejoin a miner, which by then may have replaced it:
+our call.
 
 ### The chrono hold
 
@@ -257,6 +258,12 @@ New classes, each with what it extends and the interfaces it implements:
 - `SlaveMinerSeeking`: the seeking rules in whole ticks and cells: when an idle miner seeks
   ore, and when a deployed one leaves or moves up.
 - `SlaveMinerOre`: the one search for ore, nearest first, in whole cells.
+- `WithSlaveBody`: extends `WithInfantryBody`; implements `INotifyHarvestAction`. It plays
+  a harvest sequence while the slave harvests and a carry sequence in place of the move
+  while it holds ore; the importer's art rows fill both from Wenbo's art.
+- `SlaveMinerProperties` and `SlaveProperties`: Lua's `Slaves` on a miner, its slaves in
+  or out, and `SlaveMiner` on a slave, its miner or nil once it is free.
+- `CheckFrozenActors` knows the new traits, so a held miner and its dock stop working.
 - Engine patch 0014: the stock `Refinery` without its sprite-body requirement (D-070).
 
 Set in our YAML: each new trait on both forms names the frozen condition, `chronodisable`,
@@ -268,6 +275,7 @@ Filled in by the importer from Wenbo's rules, on the actors whose rules set the 
 - `SlaveReloadRate`: the delay before a slave goes out again.
 - `SlaveRegenRate`: the delay before a dead slave is replaced.
 - `Enslaves`: which unit is the miner's slave.
+- `Storage`: how much ore a harvester carries, as its `StoresResources` capacity.
 
 Left for M5: `SlavesFreeSound` and `VoiceSelectEnslaved`, which need the sound import, and
 `AISlaveMinerNumber`, which needs the bots' difficulties.
