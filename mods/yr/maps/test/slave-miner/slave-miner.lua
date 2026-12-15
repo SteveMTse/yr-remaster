@@ -318,27 +318,40 @@ RunTransformReturning = function(onDone)
 	local miner = CreateMiner("smin", TransformReturningLane)
 
 	WhenFull("transform-returning", miner, function(slave)
-		-- It is on its way home with a load, so the smin deploys while that load is still in it.
+		-- It is on its way home with a load, so the smin deploys while that load is still in it. The load must be
+		-- dropped at the yarefn the smin becomes, so its watch begins now: a slave drops a load only at its own
+		-- miner, and the first drop seen is that load's, made at the yarefn only if the smin is gone by then.
 		miner.Deploy()
+
+		local unloaded = false
+		local atYarefn = false
+		local stopWatch = WatchUnloads({ slave }, function()
+			if not unloaded then
+				unloaded = true
+				atYarefn = miner.IsDead
+			end
+		end)
 
 		WhenTransformed("transform-returning", miner, TransformReturningLane, function(yarefn)
 			if slave.SlaveMiner ~= yarefn then
+				stopWatch()
 				TestMap.Report("transform-returning", false, "the full slave did not go on working for the yarefn")
 				return
 			end
 
-			-- The load it carries must be dropped at the yarefn it now works for.
-			local unloaded = false
-			local stopWatch = WatchUnloads({ slave }, function()
-				unloaded = true
-			end)
-
 			TestMap.Poll(DateTime.Seconds(1), WorkTimeout, function() return unloaded end, function()
 				stopWatch()
-				TestMap.Report("transform-returning", true, "the full slave kept working for the yarefn it became")
-				Clear(yarefn.Slaves)
-				Clear({ yarefn })
-				onDone()
+				local detail = "the full slave dropped its load at the smin before it deployed"
+				if atYarefn then
+					detail = "the full slave went on working for the yarefn it became and dropped its load there"
+				end
+
+				TestMap.Report("transform-returning", atYarefn, detail)
+				if atYarefn then
+					Clear(yarefn.Slaves)
+					Clear({ yarefn })
+					onDone()
+				end
 			end, function()
 				stopWatch()
 				TestMap.Report("transform-returning", false, "the full slave never unloaded at the yarefn it became")
