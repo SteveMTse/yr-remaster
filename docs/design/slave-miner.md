@@ -122,27 +122,27 @@ slave-miner deploy keys have no effect.
 ### Riding in and out
 
 A slave rides inside the undeployed miner while it moves, and comes out when the miner
-stands idle with ore within the slave scan of it, which the miner checks when it comes to
-rest, stops or makes a slave rather than on every tick. The deployed form lets them out
-whenever it stands idle. A slave comes out on the free cell nearest the miner that it could
-walk back from, the terrain alone considered, and walks there from its centre, as a
+stands idle with ore within the slave scan of it, which the miner checks when it becomes
+idle, stops moving or makes a slave rather than on every tick. The deployed form lets them
+out whenever it stands idle. A slave comes out on the free cell nearest the miner that it
+could walk back from, the terrain alone considered, and walks there from its centre, as a
 passenger leaves a transport: the spawner's own let-out, made for aircraft, moves a child
 only to where it is drawn, which would leave a soldier on the cell it last stood on. With
 no such cell, the slave stays inside and counts as having found no ore, so that a deployed
 miner hemmed in leaves to seek ore after its kick delay; the miner tries again a second
-later, since each try checks a path to every cell near it. The undeployed
-miner puts none out on the cells its deployed form would stand on: the engine moves only
-idle units out of a deploying actor's way, and a slave is never idle, so slaves standing
-there would stop it deploying (D-074). Slaves let out together go for different cells,
-since each claims the cell it goes to harvest, as the engine's harvesters do (D-075), and a
-slave that finds no cell left stands where it came out. A slave that is out goes back in
-when the undeployed miner moves off, or stands where every slave it has out found no ore:
-where it stopped away from ore, or once its ore has run out. The slaves of the deployed
-form go back in before it undeploys to seek ore. Each slave tells its miner whether it
-found ore whenever that changes, and after the first search for a miner it has not told
-yet, when its work begins or once a transform has handed it to the other form, so that what
-a miner holds is never left over from before. This is the carrier's launch-and-recall
-applied to ore instead of targets.
+later rather than on the next tick, since each try checks a path to every cell near it. The
+undeployed miner puts none out on the cells its deployed form would stand on: the engine
+moves only idle units out of a deploying actor's way, and a slave is never idle, so slaves
+standing there would stop it deploying (D-074). Slaves let out together go for different
+cells, since each claims the cell it goes to harvest, as the engine's harvesters do
+(D-075), and a slave that finds no cell left stands where it came out. A slave that is out
+goes back in when the undeployed miner moves off, or stands where every slave it has out
+found no ore: where it stopped away from ore, or once its ore has run out. The slaves of
+the deployed form go back in before it undeploys to seek ore. Each slave tells its miner
+whether it found ore whenever that changes, and after the first search for a miner it has
+not told yet, when its work begins or once a transform has handed it to the other form, so
+that what a miner holds is never left over from before. This is the carrier's
+launch-and-recall applied to ore instead of targets.
 
 ### Following a moving miner
 
@@ -204,8 +204,8 @@ longer harvests. The freeing sound waits for M5 (Sounds).
 
 ### Freed when the miner is sold
 
-The miner, or its deployed form, sold frees its slaves to its owner as ordinary infantry.
-ModEnc says nothing of selling; this is our call, made so that selling never loses units. A
+A miner sold, in either form, frees its slaves to its owner as ordinary infantry. ModEnc
+says nothing of selling; this is our call, made so that selling never loses units. A
 DECISIONS entry records it. A miner put into a grinder frees them the same way: the grinder
 pays for it through the engine's cash-transfer notice and then disposes of it, which would
 otherwise dispose of its slaves with it.

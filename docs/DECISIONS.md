@@ -1222,14 +1222,15 @@ Context: [General] names the slave miner's scans, its correction and its kick de
 ModEnc says that it moves toward better ore, but neither says when it looks, what it
 measures from or what the correction compares.
 Decision: an undeployed miner that has stood idle for the kick delay drives to the
-nearest ore within the long scan where its deployed form can stand and would stay, and
-deploys. A deployed one that stands idle takes stock once every kick delay: it undeploys
-to look further off when its slaves found no ore over the whole delay, and to move up
-when its nearest ore outside its own footprint lies within the short scan but farther
-than the correction. It would stay where its slaves would find ore outside its footprint
-within their scan that it wouldn't move up to. One that undeploys to seek seeks again at
-once, and never deploys again from a cell of the deployed form it left. Distances are
-whole cells rounded up.
+nearest ore it can reach within the long scan, by the engine's path search, where its
+deployed form can stand and would stay, and deploys once it stands on that cell. A
+deployed one that stands idle takes stock once every kick delay: it undeploys to look
+further off when its slaves found no ore over the whole delay, and to move up when its
+nearest ore outside its own footprint lies within the short scan but farther than the
+correction. It would stay where its slaves would find ore outside its footprint within
+their scan that it wouldn't move up to. One that undeploys to seek seeks again at once,
+and never deploys again from a cell of the deployed form it left. Distances are whole
+cells rounded up.
 Rejected: the correction as how much nearer the new ore must be than the miner's own,
 which has no distance to compare once the miner stands on its ore; searching every tick,
 which costs a cell search per miner per tick for an answer that changes slowly; counting
