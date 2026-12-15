@@ -1468,6 +1468,31 @@ def test_an_answer_repeating_itself_is_asked_for_again(fake: FakeLMStudio, tmp_p
     assert (result.answer, result.answer_attempts) == (CODE.strip(), 1)
 
 
+def test_a_last_answer_that_failed_its_check_is_checked_again_once_the_passes_are_raised(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A run can reach --answer-attempts where the last pass's answer fails its check. Rerun with the limit
+    raised, it checks that answer again before it asks the server for anything, then makes the next pass."""
+    fake.model = Model(answer="```python\nprint(0)\n")
+    fake.answers = ["```python\nprint(1)\n"]
+    limits = dataclasses.replace(FAST, answer_attempts=1)
+    stopped = make_runner(fake, tmp_path, limits).run()
+    assert (stopped.failure, stopped.answer_attempts) == ("exhausted", 1)
+    seen = len(events(tmp_path))
+
+    fake.answers = [CODE]
+    sent = len(fake.requests)
+    raised = make_runner(fake, tmp_path, dataclasses.replace(limits, answer_attempts=2)).run()
+
+    assert raised.validated
+    assert (raised.answer, raised.answer_attempts) == (CODE.strip(), 2)
+    assert [r.kind for r in fake.requests[sent:]] == ["parity", "answer-pass"]
+    rerun = [(row["event"], row.get("ok")) for row in events(tmp_path)[seen:]]
+    assert rerun[:3] == [("reopen", None), ("validation", False), ("force-answer", None)]
+    assert ("resume", None) in rerun[3:]
+    assert rerun[-2:] == [("validation", True), ("done", None)]
+
+
 def test_an_answer_pass_that_ends_without_an_answer_counts(
     fake: FakeLMStudio, tmp_path: pathlib.Path
 ) -> None:
