@@ -284,20 +284,26 @@ Read by the importer from [General], not set on an actor:
 
 ## Test maps
 
-One case per line; each names what it checks.
+One case per line; each names what it checks. The cases are spread over two maps:
+`slave-miner` for work, deaths and transforms, and `slave-miner-hands` for changes of
+hands, the chrono hold and sales. Each map lays its ore with `tools/testmaps/ore_map.py`,
+on cells of a blank map.
 
 - Freed with ore — a slave carrying ore when its miner dies no longer harvests.
 - Killed inside — the slaves are put out at the wreck before the parent disposes them.
 - Killed by no player's unit — its slaves go to the neutral player.
 - Transform with slaves out — every slave is handed over and still works after it.
 - Transform with slaves in — the contained ones are handed over, not disposed.
-- Transform with a slave on its way back — it is taken in when it reaches the miner.
+- Transform with a slave on its way back — it unloads at the deployed form.
 - Miners side by side — each slave delivers only to its own miner's dock.
 - Miner moving away — a slave walking back follows it and is taken in.
+- Ran dry — the undeployed miner whose ore has run out takes its slaves back in.
+- Undeployed with slaves that found no ore — the undeployed miner takes them in.
 - Miner taken over — its slaves change hands with it.
 - Miner released — its slaves change hands back with it.
 - Deployed form taken over — its slaves change hands with it.
 - Slave taken over alone — it leaves for good; the miner replaces it after the delay.
 - Chrono hold — no slave unloads, goes out or is made while the miner is held.
+- Held while a slave unloads — the miner takes no more of that load until it is let go.
 - Miner sold — its slaves are freed to its owner as ordinary infantry.
 - `YAREFN` sold — its slaves are freed to its owner as ordinary infantry.

@@ -1,0 +1,6 @@
+# The slave-miner map's rules come first: the same slaves, miners and tanks.
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/slave-miner-test.lua, slave-miner-hands.lua
+	MissionData:
+		Briefing: More of the slave miner's regression test: changes of hands, the chrono hold and sales. Runs by itself and writes its results to lua.log.
