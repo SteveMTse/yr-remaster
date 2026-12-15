@@ -17,9 +17,9 @@ using OpenRA.Mods.YR.Traits;
 namespace OpenRA.Mods.YR
 {
 	/// <summary>
-	/// Judges where a slave miner that carries its slaves may deploy, as docs/design/slave-miner.md describes: only where
-	/// its deployed form would stay, by the ore that form's slaves could reach from there outside its footprint, as
-	/// <see cref="SlaveMinerStockTaking.WouldStay"/> decides it.
+	/// Judges where a slave miner that carries its slaves may deploy, as docs/design/slave-miner.md describes: by the ore
+	/// its deployed form's slaves could reach from there outside its footprint, as <see cref="SlaveMinerStockTaking"/>
+	/// decides whether that form would stay there or only gather.
 	/// </summary>
 	public sealed class SlaveMinerDeploySite
 	{
@@ -52,16 +52,28 @@ namespace OpenRA.Mods.YR
 			isBeyondFootprint = cell => Array.IndexOf(footprint, cell - topLeft) < 0;
 		}
 
-		/// <summary>
-		/// Whether the deployed form would stay with the top-left cell of its footprint on <paramref name="site"/>, its
-		/// nearest ore measured from its centre as it measures it once there.
-		/// </summary>
+		/// <summary>Whether the deployed form would stay with the top-left cell of its footprint on <paramref name="site"/>.</summary>
 		public bool WouldStay(CPos site)
+		{
+			return SlaveMinerStockTaking.WouldStay(NearestOreDistance(site), slaveScan, stockTaking);
+		}
+
+		/// <summary>
+		/// Whether the deployed form's slaves would find ore with the top-left cell of its footprint on <paramref name="site"/>,
+		/// though it may move up from there once it takes stock.
+		/// </summary>
+		public bool WouldGather(CPos site)
+		{
+			return SlaveMinerStockTaking.WouldGather(NearestOreDistance(site), slaveScan);
+		}
+
+		// The cells to the deployed form's nearest ore outside its footprint, measured from its centre as it measures them
+		// once there, or null when its slaves would find none.
+		int? NearestOreDistance(CPos site)
 		{
 			topLeft = site;
 			var center = map.CellContaining(map.CenterOfCell(site) + centerOffset);
-			int? nearest = ore.TryFindNearest(center, slaveScan, isBeyondFootprint, out _, out var distance) ? distance : null;
-			return SlaveMinerStockTaking.WouldStay(nearest, slaveScan, stockTaking);
+			return ore.TryFindNearest(center, slaveScan, isBeyondFootprint, out _, out var distance) ? distance : null;
 		}
 	}
 }

@@ -15,8 +15,8 @@ namespace OpenRA.Mods.YR
 {
 	/// <summary>
 	/// The distances by which a deployed slave miner moves up to its ore as it takes stock, as docs/design/slave-miner.md
-	/// describes, and from them whether a miner would stay where it stood: fixed by its rules, so that a site can be
-	/// judged before any miner deploys on it.
+	/// describes, and from them whether a miner would gather or stay where it stood: fixed by its rules, so that a site
+	/// can be judged before any miner deploys on it.
 	/// </summary>
 	public sealed class SlaveMinerStockTaking
 	{
@@ -47,14 +47,23 @@ namespace OpenRA.Mods.YR
 		}
 
 		/// <summary>
+		/// Whether the slaves of a miner deployed where its nearest ore outside its footprint lies
+		/// <paramref name="nearestOreDistance"/> cells off would find that ore, searching <paramref name="slaveScan"/> cells
+		/// around it. A null distance, where it has no ore, never gathers.
+		/// </summary>
+		public static bool WouldGather(int? nearestOreDistance, int slaveScan)
+		{
+			return nearestOreDistance <= slaveScan;
+		}
+
+		/// <summary>
 		/// Whether a miner deployed where its nearest ore outside its footprint lies <paramref name="nearestOreDistance"/>
-		/// cells off would stay, which it does only where its slaves, which search <paramref name="slaveScan"/> cells
-		/// around it, find that ore, and where <paramref name="stockTaking"/>, the rules it takes stock by, don't move it
-		/// up to it. A null distance, where it has no ore, never stays; a miner that never takes stock passes null rules.
+		/// cells off would stay: where its slaves would find that ore and <paramref name="stockTaking"/>, the rules it
+		/// takes stock by, don't move it up to it. A miner that never takes stock passes null rules.
 		/// </summary>
 		public static bool WouldStay(int? nearestOreDistance, int slaveScan, SlaveMinerStockTaking stockTaking)
 		{
-			return nearestOreDistance <= slaveScan && (stockTaking == null || !stockTaking.MovesUp(nearestOreDistance));
+			return WouldGather(nearestOreDistance, slaveScan) && (stockTaking == null || !stockTaking.MovesUp(nearestOreDistance));
 		}
 	}
 }

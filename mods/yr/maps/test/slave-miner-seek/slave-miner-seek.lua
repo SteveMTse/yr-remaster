@@ -5,8 +5,9 @@
    slaves that found no ore deploys all the same and moves on, a yarefn whose only nearby ore is walled off moves
    on rather than deploying where it stood again, a yarefn stopped as it begins to undeploy to seek ore seeks only
    after the idle wait once it is ordered to undeploy, an smin goes only for ore it can reach, an smin hemmed in
-   by water lets no slave out across it, an smin deploys only where its yarefn would stay, and a yarefn whose
-   slaves find nowhere to come out undeploys to seek ore.
+   by water lets no slave out across it, an smin never deploys where its yarefn's slaves would find no ore, a
+   yarefn whose slaves find nowhere to come out undeploys to seek ore, an smin with nowhere its yarefn would stay
+   deploys where its slaves would still gather, but where it would stay first.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py slave-miner-seek
@@ -31,9 +32,14 @@
      hemmed-in       an smin alone on a cell of ore with water all around lets no slave out across the water,
                      where none could walk back from;
      lone-cells      an smin by two lone cells of ore too far apart for one yarefn to work both never deploys by
-                     either, where its yarefn wouldn't stay, while its slaves gather the near one;
+                     either, from which its yarefn's slaves would find no ore, while its own slaves gather the
+                     near one;
      no-way-out      a yarefn whose slaves can only swim, as this map's rules give them, stands on dry ground where
-                     no cell around it lets one out, and undeploys to seek ore.
+                     no cell around it lets one out, and undeploys to seek ore;
+     sparse          an smin.sparse by two lone cells of ore, nine cells apart, which its yarefn would move up from,
+                     deploys by the nearer, where its slaves gather the other;
+     stay-first      an smin.sparse by such a lone cell and a field a little farther off deploys in the field, where
+                     its yarefn would stay.
    How far a miner seeks is set by this map's rules, and no number of slaves is written here. The cases run one
    after another through TestMap.RunInTurn, the camera looking at a case's lane as it starts; a failed case ends
    the run and the later ones fail as not run. The waits for work are slave-miner-test.lua's.
@@ -49,6 +55,8 @@ UnreachableLane = CPos.New(73, 58)
 HemmedInLane = CPos.New(60, -12)
 LoneCellsLane = CPos.New(53, -30)
 NoWayOutLane = CPos.New(76, -30)
+SparseLane = CPos.New(110, -25)
+StayFirstLane = CPos.New(127, -90)
 
 -- Where each case's yarefn must come to stand: by the ore its miner drives to, from the first cell up to but not
 -- including the second.
@@ -66,20 +74,32 @@ MovesOnFrom = CPos.New(103, 27)
 MovesOnTo = CPos.New(113, 38)
 UnreachableFrom = CPos.New(56, 52)
 UnreachableTo = CPos.New(67, 62)
+SparseFrom = CPos.New(121, -29)
+SparseTo = CPos.New(130, -20)
+StayFirstFrom = CPos.New(100, -97)
+StayFirstTo = CPos.New(120, -82)
 
--- Calls onDeployed with the yarefn of Tester that first stands in the area from `from` up to but not including
--- `to`, so a case waits for its miner to have driven and deployed wherever this map's rules sent it. The lane a
--- case starts its own yarefn on lies outside every such area, so only the one it moved can answer.
-WhenDeployedIn = function(case, from, to, where, onDeployed)
+-- stay-first's yarefn must stand in its field, but would stand by the lone cell east of its lane were the case to
+-- fail, so the case waits for one anywhere from the field to past that cell. sparse's yarefn, gone only at the end
+-- of the tick in which stay-first begins, stands outside that area.
+StayFirstSitesFrom = CPos.New(100, -97)
+StayFirstSitesTo = CPos.New(152, -82)
+
+-- Whether cell lies in the area from `from` up to but not including `to`.
+Within = function(cell, from, to)
+	return cell.X >= from.X and cell.X < to.X and cell.Y >= from.Y and cell.Y < to.Y
+end
+
+-- Calls onDeployed with the yarefn of Tester, or the deployed form type names, that first stands in the area from
+-- `from` up to but not including `to`, so a case waits for its miner to have driven and deployed wherever this map's
+-- rules sent it. The lane a case starts its own yarefn on lies outside every such area, so only the one it moved
+-- can answer.
+WhenDeployedIn = function(case, from, to, where, onDeployed, type)
 	local found = nil
 
-	local function Within(cell)
-		return cell.X >= from.X and cell.X < to.X and cell.Y >= from.Y and cell.Y < to.Y
-	end
-
 	TestMap.Poll(DateTime.Seconds(1), WorkTimeout, function()
-		for _, yarefn in ipairs(Tester.GetActorsByType("yarefn")) do
-			if Within(yarefn.Location) then
+		for _, yarefn in ipairs(Tester.GetActorsByType(type or "yarefn")) do
+			if Within(yarefn.Location, from, to) then
 				found = yarefn
 				return true
 			end
@@ -87,7 +107,7 @@ WhenDeployedIn = function(case, from, to, where, onDeployed)
 
 		return false
 	end, function() onDeployed(found) end, function()
-		TestMap.Report(case, false, "no yarefn of Tester ever stood at " .. where)
+		TestMap.Report(case, false, "no " .. (type or "yarefn") .. " of Tester ever stood at " .. where)
 	end)
 end
 
@@ -346,15 +366,16 @@ RunLoneCells = function(onDone)
 	TestMap.Look(LoneCellsLane)
 
 	-- The lone cell three cells east lies within its slaves' reach, so they go out for it; the one farther off lies
-	-- within the smin's scan but too far from that cell for one yarefn to work both, so neither is a place its
-	-- yarefn would stay.
+	-- within the smin's scan but too far from that cell for one yarefn to work both, so from neither would its
+	-- yarefn's slaves find ore.
 	local smin = CreateMiner("smin", LoneCellsLane)
 
 	WhenCarrying("lone-cells", smin, function()
 		TestMap.Poll(1, LoneCellsWatch, function()
 			return smin.IsDead or smin.Location ~= LoneCellsLane
 		end, function()
-			TestMap.Report("lone-cells", false, "the smin set off to deploy by ore its yarefn couldn't stay by")
+			TestMap.Report("lone-cells", false, "the smin set off to deploy by a lone cell, from which its yarefn's"
+				.. " slaves would find no ore")
 		end, function()
 			TestMap.Report("lone-cells", true, "it never deployed by lone cells too far apart for its slaves to"
 				.. " work, and its slaves gathered the one by it")
@@ -389,10 +410,53 @@ RunNoWayOut = function(onDone)
 	end)
 end
 
+RunSparse = function(onDone)
+	local case = "sparse"
+	TestMap.Look(SparseLane)
+
+	-- The smin stands beyond its slaves' reach of both cells, so it lets none out, and the nearer lies within its scan:
+	-- nowhere would its yarefn stay, but by the nearer its slaves would gather the other, nine cells off.
+	CreateMiner("smin.sparse", SparseLane)
+
+	WhenDeployedIn(case, SparseFrom, SparseTo, "the nearer cell", function(yarefn)
+		WhenCarrying(case, yarefn, function()
+			TestMap.Report(case, true, "with nowhere its yarefn would stay, it deployed where its slaves would gather,"
+				.. " and they gathered there")
+			Clear(yarefn.Slaves)
+			Clear({ yarefn })
+			onDone()
+		end)
+	end, "yarefn.sparse")
+end
+
+RunStayFirst = function(onDone)
+	local case = "stay-first"
+	TestMap.Look(StayFirstLane)
+
+	-- By the lone cell 14 cells east its yarefn would only gather, the nearest other ore nine cells beyond it; in the
+	-- field 15 cells west it would stay. The smin stands beyond its slaves' reach of both, so it lets none out, and
+	-- goes to the field though the lone cell lies nearer.
+	CreateMiner("smin.sparse", StayFirstLane)
+
+	WhenDeployedIn(case, StayFirstSitesFrom, StayFirstSitesTo, "the field or the lone cell", function(yarefn)
+		if not Within(yarefn.Location, StayFirstFrom, StayFirstTo) then
+			TestMap.Report(case, false, "it deployed where its yarefn would only gather, though it would stay in the"
+				.. " field")
+			return
+		end
+
+		TestMap.Report(case, true, "it deployed in the field, where its yarefn would stay, rather than by the nearer"
+			.. " lone cell")
+		Clear(yarefn.Slaves)
+		Clear({ yarefn })
+		onDone()
+	end, "yarefn.sparse")
+end
+
 WorldLoaded = function()
 	TestMap.Start("slave-miner-seek", { "seek-ore", "ore-gone", "move-up", "deploy-lacking", "moves-on",
-		"stopped-undeploy", "unreachable", "hemmed-in", "lone-cells", "no-way-out" })
+		"stopped-undeploy", "unreachable", "hemmed-in", "lone-cells", "no-way-out", "sparse", "stay-first" })
 
 	TestMap.RunInTurn({ RunSeekOre, RunOreGone, RunMoveUp, RunDeployLacking, RunMovesOn, RunStoppedUndeploy,
-		RunUnreachable, RunHemmedIn, RunLoneCells, RunNoWayOut })
+		RunUnreachable, RunHemmedIn, RunLoneCells, RunNoWayOut, RunSparse, RunStayFirst })
 end

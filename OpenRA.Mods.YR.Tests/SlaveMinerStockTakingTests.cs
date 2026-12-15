@@ -34,8 +34,8 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(NewStockTaking().MovesUp(nearestOreDistance), Is.EqualTo(movesUp));
 		}
 
-		// A miner that deployed where it wouldn't stay would undeploy again at its first stock-take, and could go back
-		// and forth between two small patches for good.
+		// A miner deploys where it would stay before anywhere else: one that deployed where it would move up would undeploy
+		// again at its first stock-take.
 		[TestCase(null, 5, false)]
 		[TestCase(1, 5, true)]
 		[TestCase(Correction, 5, true)]
@@ -55,6 +55,18 @@ namespace OpenRA.Mods.YR.Tests
 			bool wouldStay)
 		{
 			Assert.That(SlaveMinerStockTaking.WouldStay(nearestOreDistance, slaveScan, null), Is.EqualTo(wouldStay));
+		}
+
+		// A miner deploys where it would only gather when no site would let it stay, as among sparse ore, so the ore it
+		// would move up to counts.
+		[TestCase(null, 5, false)]
+		[TestCase(1, 5, true)]
+		[TestCase(Correction + 1, 5, true)]
+		[TestCase(5, 5, true)]
+		[TestCase(6, 5, false)]
+		public void AMinerWouldGatherByAnyOreInItsSlavesScan(int? nearestOreDistance, int slaveScan, bool wouldGather)
+		{
+			Assert.That(SlaveMinerStockTaking.WouldGather(nearestOreDistance, slaveScan), Is.EqualTo(wouldGather));
 		}
 
 		[TestCase(-1, Correction)]

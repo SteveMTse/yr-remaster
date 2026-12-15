@@ -10,6 +10,7 @@
 #endregion
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Activities;
 using OpenRA.Mods.Common.Pathfinder;
@@ -22,8 +23,9 @@ namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("Makes the slaves that gather ore for this actor, lets them out and takes them back in, seeks ore for them and",
 		"hands them over when the actor deploys or undeploys, as docs/design/slave-miner.md describes. Its slaves need the",
-		"SlaveChild, Harvester and Mobile traits; the actor needs a SlaveDock, a Refinery, Transforms into its other form",
-		"to deploy or undeploy, and, to seek ore while it carries its slaves, Mobile.")]
+		"SlaveChild, Harvester and Mobile traits; the actor needs a SlaveDock and a Refinery, Transforms into its other",
+		"form, which is a slave miner too, to deploy, undeploy or seek ore, and Mobile to seek ore while it carries its",
+		"slaves.")]
 	public class SlaveMinerParentInfo : BaseSpawnerParentInfo
 	{
 		[Desc("How long a slave waits after it unloads before it goes out again, in ticks.")]
@@ -156,7 +158,7 @@ namespace OpenRA.Mods.YR.Traits
 		SlaveMinerSeeking seeking;
 
 		// What the actor deploys into when it carries its slaves and that is a building: it lets no slave out where the
-		// building would stand, and seeks ore where the building can stand and would stay.
+		// building would stand, and seeks ore where the building can stand and its slaves would find ore.
 		ActorInfo deployedInfo;
 		BuildingInfo deployedBuilding;
 		SlaveMinerDeploySite deploySite;
@@ -172,7 +174,8 @@ namespace OpenRA.Mods.YR.Traits
 		readonly CPos[] leftFootprint;
 
 		// Built once, so that the searches allocate no delegate.
-		Func<CPos, bool> isSeekTarget;
+		Func<CPos, bool> isStaySite;
+		Func<CPos, bool> isGatherSite;
 		Func<CPos, int> withinLongScan;
 		Func<CPos, bool> isBeyondFootprint;
 		Func<int?> nearestOreDistance;
@@ -337,12 +340,8 @@ namespace OpenRA.Mods.YR.Traits
 					var longScanSquared = info.LongScan * info.LongScan;
 					deploySite = new SlaveMinerDeploySite(self.World, deployedBuilding, deployedInfo.TraitInfo<SlaveMinerParentInfo>());
 
-					// Ore off the cells of the deployed form just left that the actor may deploy over, as Transforms decides
-					// whether it may deploy where it stands, but for any cell, and where the deployed form would stay.
-					isSeekTarget = cell => ore.HoldsOre(cell)
-						&& (leftFootprint == null || Array.IndexOf(leftFootprint, cell) < 0)
-						&& (deployedBuilding == null || self.World.CanPlaceBuilding(cell + offset, deployedInfo, deployedBuilding, self))
-						&& deploySite.WouldStay(cell + offset);
+					isStaySite = cell => IsSite(cell, offset) && deploySite.WouldStay(cell + offset);
+					isGatherSite = cell => IsSite(cell, offset) && deploySite.WouldGather(cell + offset);
 
 					withinLongScan = cell => (cell - self.Location).LengthSquared > longScanSquared ? PathGraph.PathCostForInvalidPath : 0;
 				}
@@ -599,11 +598,23 @@ namespace OpenRA.Mods.YR.Traits
 				undeploying = true;
 		}
 
+		// Ore off the cells of the deployed form just left that the actor may deploy over, as Transforms decides whether it
+		// may deploy where it stands, but for any cell.
+		bool IsSite(CPos cell, CVec offset)
+		{
+			return ore.HoldsOre(cell)
+				&& (leftFootprint == null || Array.IndexOf(leftFootprint, cell) < 0)
+				&& (deployedBuilding == null || self.World.CanPlaceBuilding(cell + offset, deployedInfo, deployedBuilding, self));
+		}
+
 		void Seek(Actor self)
 		{
-			// The nearest by path, as a harvester finds its ore, so that ore the actor can't reach never draws it.
-			var path = pathFinder.FindPathToTargetCellByPredicate(
-				self, new[] { self.Location }, isSeekTarget, BlockedByActor.Stationary, withinLongScan);
+			// A site where the deployed form would stay comes first. Where there is none, as among sparse ore, one where its
+			// slaves would still find ore keeps them gathering, though the deployed form moves up again once it takes stock.
+			var path = FindNearestSite(self, isStaySite);
+			if (path.Count == 0)
+				path = FindNearestSite(self, isGatherSite);
+
 			if (path.Count == 0)
 				return;
 
@@ -616,6 +627,12 @@ namespace OpenRA.Mods.YR.Traits
 				if (self.Location == cell)
 					transforms.DeployTransform(true);
 			}));
+		}
+
+		// The nearest by path, as a harvester finds its ore, so that ore the actor can't reach never draws it.
+		List<CPos> FindNearestSite(Actor self, Func<CPos, bool> isSite)
+		{
+			return pathFinder.FindPathToTargetCellByPredicate(self, new[] { self.Location }, isSite, BlockedByActor.Stationary, withinLongScan);
 		}
 
 		int? NearestOreDistance()
