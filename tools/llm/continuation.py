@@ -1111,7 +1111,8 @@ class Runner:
 
         An answer cut alone came after whole reasoning, and is asked for again. Reasoning cut was still going
         on where the window ended, the answer with it: the reasoning goes on from there rather than to an
-        answer it didn't reach, and is condensed first where any of it is left, which this returns."""
+        answer it didn't reach, and is condensed first where any of it is left, which this returns. In an
+        answer pass, though, reasoning only leads to the answer the run asked for: it is asked for again."""
         st = self.state
         reasoning_chars, answer_chars = seg.new_chars()
         per_token = st.chars_per_token()
@@ -1130,10 +1131,12 @@ class Runner:
         st.reasoning = st.reasoning[: len(st.reasoning) - reasoning_drop]
         st.reasoning_tokens -= reasoning_cut
         seg.overflowed = True
-        if reasoning_drop:
+        if reasoning_drop and seg.kind != "answer-pass":
             st.phase, st.answer_finished = "reasoning", False
             return st.reasoning_tokens > 0
-        if answer_drop:
+        if reasoning_drop:
+            self._force_answer("the answer pass's reasoning ran past the window")
+        elif answer_drop:
             self._force_answer("the answer ran past the window")
         return False
 

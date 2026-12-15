@@ -880,6 +880,47 @@ def test_a_reply_an_overrun_takes_whole_is_written_again_without_a_compaction(
     assert "compaction" not in kinds
 
 
+def _reasoning_answer_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make a chat answer pass reason before its answer unless its effort is off, as a model does that has
+    no 'off'."""
+    chat_reply = FakeLMStudio.chat_reply
+
+    def reasoning_first(self: FakeLMStudio, payload: dict[str, typing.Any]) -> tuple[str, str, str, int]:
+        kind, reasoning, answer, prompt_tokens = chat_reply(self, payload)
+        if kind == "answer-pass-chat" and self.model.option(payload.get("reasoning_effort")) != "off":
+            reasoning = self.model.reasoning_from(10)
+        return kind, reasoning, answer, prompt_tokens
+
+    monkeypatch.setattr(FakeLMStudio, "chat_reply", reasoning_first)
+
+
+def test_an_answer_pass_cut_in_its_reasoning_is_asked_for_again(
+    fake: FakeLMStudio, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A chat answer pass of a model that can't turn its reasoning off reasons toward the answer the run
+    asked for: an overrun that reaches into that reasoning has the answer asked for again, rather than the
+    reasoning taken up as though no answer had been asked for."""
+    _reasoning_answer_passes(monkeypatch)
+    # The first answer leaves its code block open, which fails its check.
+    fake.model = Model(options=("low", "high"), default="high", answer="```python\nprint(0)\n")
+    good = "```python\nprint('19:49')\n```\n"
+    fake.answers = [good, good, good]
+    # The first answer pass runs past the window by all of its answer and some of its reasoning.
+    fake.faults = {3: Fault("overrun", extra_tokens=tokens(good) + 25)}
+    limits = continuation.Limits(first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, raw=False)
+
+    result = make_runner(fake, tmp_path, limits).run()
+
+    assert result.validated
+    kinds = [r.kind for r in fake.streamed()]
+    assert kinds == ["chat", "compaction", "answer-pass-chat", "compaction", "answer-pass-chat"]
+    reasons = [event["reason"] for event in events(tmp_path, "force-answer")]
+    assert reasons == ["the answer failed validation", "the answer pass's reasoning ran past the window"]
+    (overflow,) = events(tmp_path, "overflow")
+    assert overflow["reasoning_chars_dropped"] > 0
+    assert result.answer_attempts == 2
+
+
 def test_an_overflow_that_outgrows_the_window_leaves_a_larger_one_nothing_to_condense(
     fake: FakeLMStudio, tmp_path: pathlib.Path
 ) -> None:
