@@ -79,7 +79,9 @@ namespace OpenRA.Mods.YR.Traits
 
 			foreach (var name in Actors)
 			{
-				var slave = rules.Actors[name.ToLowerInvariant()];
+				if (!rules.Actors.TryGetValue(name.ToLowerInvariant(), out var slave))
+					throw new YamlException($"{ai.Name}: the slave {name} isn't an actor.");
+
 				if (!slave.HasTraitInfo<SlaveChildInfo>() || !slave.HasTraitInfo<HarvesterInfo>())
 					throw new YamlException($"{ai.Name}: the slave {name} needs the SlaveChild and Harvester traits.");
 			}
