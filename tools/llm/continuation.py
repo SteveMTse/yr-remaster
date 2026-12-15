@@ -56,6 +56,8 @@ MAX_REASONING_LOOPS = 2
 MAX_STOP_NUDGES = 2
 # Compute errors in a row before each request's budget is halved: a long generation can exhaust GPU memory.
 COMPUTE_ERRORS_BEFORE_SHRINKING = 2
+# Requests in a row that must succeed before a halved budget is doubled back, after its first halving.
+RESTORE_AFTER = 4
 # Engines whose raw replies show the reasoning's close marker and the end of turn. llama.cpp drops special
 # tokens from raw text, so where its reply turned from reasoning to answer can't be seen there.
 VISIBLE_MARKER_ENGINES = frozenset({"mlx-llm"})
@@ -556,8 +558,7 @@ class Runner:
             raise RunFailed(f"{MAX_EMPTY_SEGMENTS} requests in a row produced no text.")
         st.compute_errors = 0
         st.model_waited = 0.0
-        # A budget halved for compute errors is restored as requests succeed again.
-        st.budget_scale = min(1.0, st.budget_scale * 2)
+        self._restore_budget()
         if seg.looped:
             st.loops += 1
             if seg.looped == "answer" or st.loops >= MAX_REASONING_LOOPS:
@@ -579,6 +580,24 @@ class Runner:
                 st.must_compact = True
         else:
             self._log("finish-unknown", kind=seg.kind, finish=seg.finish)
+
+    def _restore_budget(self) -> None:
+        """Double a budget halved for compute errors back, once enough requests in a row have succeeded.
+
+        A passing fault costs RESTORE_AFTER short requests. A size the engine can't hold fails again once
+        restored, so each halving doubles the successes the next restore waits for: doubled back after every
+        success, a budget the engine failed at past some length had every other request fail, until the run
+        ran out of recoveries.
+        """
+        st = self.state
+        if st.budget_scale >= 1.0:
+            return
+        st.budget_successes += 1
+        if st.budget_successes < RESTORE_AFTER << max(0, st.budget_halvings - 1):
+            return
+        st.budget_scale = min(1.0, st.budget_scale * 2)
+        st.budget_successes = 0
+        self._log("budget-restored", budget_scale=st.budget_scale, halvings=st.budget_halvings)
 
     def _stopped_inside_a_block(self) -> bool:
         """True when the answer ended inside an open code block and goes on from a line break added to it.
@@ -860,6 +879,8 @@ class Runner:
         if failure not in MODEL_OUTAGES or st.model_waited == 0:
             st.recoveries += 1
         self._log("recovery", failure=failure, error=str(error)[:400], count=st.recoveries)
+        # The budget comes back after requests that succeed in a row, and this one didn't.
+        st.budget_successes = 0
         if st.recoveries > limits.max_recoveries:
             raise RunFailed(
                 f"Gave up after {limits.max_recoveries} recoveries (--max-recoveries); the same command "
@@ -875,8 +896,9 @@ class Runner:
             st.must_compact = st.reasoning_tokens > 0
         elif failure == "compute":
             st.compute_errors += 1
-            if st.compute_errors >= COMPUTE_ERRORS_BEFORE_SHRINKING:
+            if st.compute_errors >= COMPUTE_ERRORS_BEFORE_SHRINKING and st.budget_scale > MIN_BUDGET_SCALE:
                 st.budget_scale = max(MIN_BUDGET_SCALE, st.budget_scale / 2)
+                st.budget_halvings += 1
             delay = retry_delay(st.compute_errors - 1)
             self._log("compute-wait", seconds=delay, budget_scale=st.budget_scale)
             self._sleep(delay)
@@ -1242,7 +1264,8 @@ def _to_resume(saved: RunState | None, digest: str) -> RunState | None:
     if saved is None or saved.prompt_hash != digest:
         return None
     if saved.phase == "failed" and saved.failure in RESUMABLE_FAILURES and saved.resume_phase:
-        # The outage or the faults are over, or this run will find out: what counted them starts again.
+        # The outage or the faults are over, or this run will find out: what counted them starts again, and
+        # the engine is trusted with a whole budget again.
         return dataclasses.replace(
             saved,
             phase=saved.resume_phase,
@@ -1252,5 +1275,8 @@ def _to_resume(saved: RunState | None, digest: str) -> RunState | None:
             recoveries=0,
             compute_errors=0,
             model_waited=0.0,
+            budget_scale=1.0,
+            budget_halvings=0,
+            budget_successes=0,
         )
     return saved if saved.phase not in ("done", "failed") else None

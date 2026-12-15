@@ -216,3 +216,94 @@ def test_a_model_without_an_off_option_compacts_at_the_runs_effort(
     compactions = fake.streamed("compaction")
     assert compactions != []
     assert all(row.payload["reasoning_effort"] == "low" for row in compactions)
+
+
+# ---------------------------------------------------------------------- budgets after compute errors
+
+
+def test_a_halved_budget_comes_back_after_four_requests_that_succeed(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A budget halved for a passing fault would leave every later segment half as long, and the run with
+    twice the requests and compactions."""
+    fake.faults = {2: Fault("http500"), 3: Fault("http500")}
+
+    runner = make_runner(fake, tmp_path, SHORT)
+    result = runner.run()
+
+    assert result.validated
+    assert [r.payload["max_tokens"] for r in fake.streamed()] == [100] * 3 + [50] * 4 + [100] * 4
+    restored = [(row["budget_scale"], row["halvings"]) for row in events(tmp_path, "budget-restored")]
+    assert restored == [(1.0, 1)]
+    assert runner.state.budget_scale == 1.0
+    check_clean(fake, tmp_path)
+
+
+def test_each_halving_doubles_the_requests_before_the_budget_comes_back(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A server that fails again soon after its budget came back is still struggling: it keeps the smaller
+    budget twice as long each time, rather than failing every few requests."""
+    fake.model = Model(steps=30)
+    fake.faults = {n: Fault("http500") for n in (2, 3, 8, 9)}
+
+    result = make_runner(fake, tmp_path, SHORT).run()
+
+    assert result.validated
+    sent = [r.payload["max_tokens"] for r in fake.streamed()]
+    assert sent == [100] * 3 + [50] * 4 + [100] * 2 + [50] * 8 + [100] * 9
+    restored = [(row["budget_scale"], row["halvings"]) for row in events(tmp_path, "budget-restored")]
+    assert restored == [(1.0, 1), (1.0, 2)]
+    check_clean(fake, tmp_path)
+
+
+def test_any_failed_request_starts_the_count_of_successes_again(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """The budget comes back after requests that succeed in a row: a cut stream between them shows a server
+    still struggling as much as another compute error would."""
+    fake.faults = {2: Fault("http500"), 3: Fault("http500"), 6: Fault("drop")}
+
+    result = make_runner(fake, tmp_path, SHORT).run()
+
+    assert result.validated
+    # Two halved requests succeed, the third is cut, and four more must succeed before the budget is whole.
+    assert [r.payload["max_tokens"] for r in fake.streamed()][:11] == [100] * 3 + [50] * 7 + [100]
+    check_clean(fake, tmp_path)
+
+
+def test_errors_at_the_smallest_budget_halve_nothing(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """Errors at the smallest budget can't halve it again: counted as halvings, each would double the
+    requests the budget needs to come back, and a long outage would keep it small for good."""
+    fake.model = Model(steps=60)
+    fake.faults = {n: Fault("http500") for n in range(2, 8)}
+    limits = continuation.Limits(
+        first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, max_segment=100, max_rounds=80
+    )
+
+    runner = make_runner(fake, tmp_path, limits)
+    result = runner.run()
+
+    assert result.validated
+    assert runner.state.budget_halvings == 3
+    restored = [(row["budget_scale"], row["halvings"]) for row in events(tmp_path, "budget-restored")]
+    assert restored == [(0.25, 3), (0.5, 3), (1.0, 3)]
+    check_clean(fake, tmp_path)
+
+
+def test_a_run_out_of_recoveries_resumes_with_its_budget_whole(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Recoveries run out on a server that keeps failing, not on the task: the same command takes the run
+    up where it stopped, its failures forgotten and its budget whole again."""
+    fake.faults = {n: Fault("http500") for n in (1, 2, 3)}
+    limits = continuation.Limits(first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, max_recoveries=2)
+
+    stopped = make_runner(fake, tmp_path, limits).run()
+    resumed = make_runner(fake, tmp_path, limits).run()
+
+    assert stopped.failure == "unstable"
+    assert resumed.validated
+    first, *_, last = fake.streamed()
+    assert last.payload["max_tokens"] == first.payload["max_tokens"]
+    check_clean(fake, tmp_path)

@@ -56,6 +56,10 @@ class RunState:
     model_waited: float = 0.0
     empty_segments: int = 0
     budget_scale: float = 1.0
+    # Times the budget was halved for compute errors, and requests in a row that succeeded since the last
+    # halving or restore: each halving makes the next restore wait twice as long.
+    budget_halvings: int = 0
+    budget_successes: int = 0
     margin_extra: int = 0
     # The chat prompt's exact token count, and whether our rendering of it matched the server's.
     prompt_tokens: int | None = None
