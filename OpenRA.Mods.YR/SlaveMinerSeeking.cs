@@ -34,14 +34,33 @@ namespace OpenRA.Mods.YR
 	/// </summary>
 	public sealed class SlaveMinerSeeking
 	{
+		readonly int kickDelay;
+		readonly int shortScan;
+		readonly int correction;
+
+		int idleTicks;
+		int lackingTicks;
+		int sinceStockTicks;
+
 		/// <summary>Throws when <paramref name="kickDelay"/> is below 1 or either distance is negative.</summary>
 		public SlaveMinerSeeking(int kickDelay, int shortScan, int correction)
 		{
-			throw new NotImplementedException();
+			if (kickDelay < 1)
+				throw new ArgumentOutOfRangeException(nameof(kickDelay), "must be at least one tick");
+
+			if (shortScan < 0)
+				throw new ArgumentOutOfRangeException(nameof(shortScan), "must not be negative");
+
+			if (correction < 0)
+				throw new ArgumentOutOfRangeException(nameof(correction), "must not be negative");
+
+			this.kickDelay = kickDelay;
+			this.shortScan = shortScan;
+			this.correction = correction;
 		}
 
 		/// <summary>A hash of the counts so far, for the trait's sync hash.</summary>
-		public int Hash => throw new NotImplementedException();
+		public int Hash => (idleTicks * 31 + lackingTicks) * 31 + sinceStockTicks;
 
 		/// <summary>
 		/// One tick of an undeployed miner. Returns true on the tick it has been idle for the kick delay in a row, and starts
@@ -49,7 +68,20 @@ namespace OpenRA.Mods.YR
 		/// </summary>
 		public bool TickUndeployed(bool idle)
 		{
-			throw new NotImplementedException();
+			if (!idle)
+			{
+				idleTicks = 0;
+				return false;
+			}
+
+			idleTicks++;
+			if (idleTicks >= kickDelay)
+			{
+				idleTicks = 0;
+				return true;
+			}
+
+			return false;
 		}
 
 		/// <summary>
@@ -60,7 +92,22 @@ namespace OpenRA.Mods.YR
 		/// </summary>
 		public DeployedMinerStep TickDeployed(bool slavesLackOre, Func<int?> nearestOreDistance)
 		{
-			throw new NotImplementedException();
+			if (!slavesLackOre)
+				lackingTicks = 0;
+			else if (lackingTicks < kickDelay)
+				lackingTicks++;
+
+			sinceStockTicks++;
+			if (sinceStockTicks < kickDelay)
+				return DeployedMinerStep.Stay;
+
+			sinceStockTicks = 0;
+
+			if (lackingTicks >= kickDelay)
+				return DeployedMinerStep.LeaveForOre;
+
+			var nearest = nearestOreDistance();
+			return nearest > correction && nearest <= shortScan ? DeployedMinerStep.MoveUp : DeployedMinerStep.Stay;
 		}
 	}
 }
