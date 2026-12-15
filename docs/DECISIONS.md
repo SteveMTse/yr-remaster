@@ -1265,12 +1265,12 @@ bot module drafted for M4 waits in the work notes.
 Context: ModEnc says a destroyed slave miner frees its slaves to the player who destroyed
 it. It says nothing of a miner that is sold, of a death no player caused, or of a slave
 that changes hands alone.
-Decision: a miner sold, in either form, frees its slaves to its owner as ordinary
-infantry. One that dies with no player to blame, as when nothing or a non-combatant
-killed it, frees them to the neutral player. A slave that changes hands alone, as by
-control, leaves its miner for good; the miner replaces it after the regeneration delay,
-and when the control ends the slave goes back to its owner as ordinary infantry without
-rejoining.
+Decision: a miner sold, in either form, or put into a grinder, frees its slaves to its
+owner as ordinary infantry. One that dies with no player to blame, as when nothing or a
+non-combatant killed it, frees them to the neutral player. A slave that changes hands
+alone, as by control, leaves its miner for good; the miner replaces it after the
+regeneration delay, and when the control ends the slave goes back to its owner as
+ordinary infantry without rejoining.
 Rejected: losing the slaves with a sold miner, which would make selling cost units;
 rejoining a miner after control, which by then may have replaced the slave and have no
 place for it.

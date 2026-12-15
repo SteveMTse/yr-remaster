@@ -1,6 +1,7 @@
-# The slave-miner map's rules come first: the same slaves, miners and tanks.
+# The slave-miner map's rules come first: the same slaves, miners and tanks. miner-ground sends a miner into a
+# grinder with the grinder maps' helper, which reads the mind-control helper's.
 World:
 	LuaScript:
-		Scripts: yr|scripts/test-map.lua, yr|scripts/slave-miner-test.lua, slave-miner-hands.lua
+		Scripts: yr|scripts/test-map.lua, yr|scripts/mind-control-test.lua, yr|scripts/grinder-test.lua, yr|scripts/slave-miner-test.lua, slave-miner-hands.lua
 	MissionData:
-		Briefing: More of the slave miner's regression test: changes of hands, the chrono hold and sales. Runs by itself and writes its results to lua.log.
+		Briefing: More of the slave miner's regression test: changes of hands, the chrono hold, sales and the grinder. Runs by itself and writes its results to lua.log.

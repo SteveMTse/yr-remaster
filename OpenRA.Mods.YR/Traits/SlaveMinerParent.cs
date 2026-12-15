@@ -127,7 +127,8 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new SlaveMinerParent(init, this); }
 	}
 
-	public class SlaveMinerParent : BaseSpawnerParent, ITick, INotifyMoving, INotifySold, ITransformActorInitModifier
+	public class SlaveMinerParent : BaseSpawnerParent, ITick, INotifyMoving, INotifySold, INotifyCashTransfer,
+		ITransformActorInitModifier
 	{
 		// How far from its centre the actor looks for a free cell to put a slave out on: beyond any footprint a miner has.
 		const int LetOutRadius = 8;
@@ -706,6 +707,15 @@ namespace OpenRA.Mods.YR.Traits
 		}
 
 		void INotifySold.Sold(Actor self) { }
+
+		void INotifyCashTransfer.OnAcceptingCash(Actor self, Actor donor) { }
+
+		void INotifyCashTransfer.OnDeliveringCash(Actor self, Actor acceptor)
+		{
+			// The actor is paid for and disposed of next, as a grinder takes it in, which would dispose of its slaves with
+			// it: they go free to its owner instead, as a sold one's do.
+			FreeSlaves(self, self.Owner);
+		}
 
 		void ITransformActorInitModifier.ModifyTransformActorInit(Actor self, TypeDictionary init)
 		{

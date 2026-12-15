@@ -1,7 +1,7 @@
 --[[
    What the grinder's two test maps share: the share a human player is paid, and the waits that see a grinder
-   ready to take a unit in and the unit gone into it. A map lists it after test-map.lua and
-   mind-control-test.lua, whose TestMap and Whereabouts it uses.
+   ready to take a unit in and the unit gone into it, which the slave miner's hands map uses too. A map lists it
+   after test-map.lua and mind-control-test.lua, whose TestMap and Whereabouts it uses.
 ]]
 
 -- The share of its worth a human player is paid for a unit with no value of its own: both maps' rules give
@@ -34,8 +34,8 @@ end
 
 -- Orders the unit into the grinder as a player's click does, calls onOrdered at once if it is given, and hands
 -- onPaid what the grinder's owner gained once the unit is gone. The cash is taken just before the order, since
--- that gain is the payment: nothing else on these maps earns or spends money. A unit that isn't gone by
--- GrindTimeout fails the case with where it was then.
+-- that gain is the payment where nothing else earns or spends money, as on the grinder's maps. A unit that isn't
+-- gone by GrindTimeout fails the case with where it was then.
 GrindThen = function(case, unit, grinder, onPaid, onOrdered)
 	WhenReady(case, unit, grinder, function()
 		local owner = grinder.Owner

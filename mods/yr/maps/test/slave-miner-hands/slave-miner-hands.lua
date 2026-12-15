@@ -1,15 +1,15 @@
 --[[
    Regression test for what changes hands around a slave miner (smin) and its deployed form (yarefn): a miner
    handed over takes its slaves with it, still its slaves; a slave taken alone leaves for good as ordinary
-   infantry of its new owner; a sold miner frees its slaves to the owner that sold it; and a chrono legionnaire's
+   infantry of its new owner; a miner sold or ground frees its slaves to its owner; and a chrono legionnaire's
    hold stops a yarefn from taking loads, letting slaves out and making new ones, and an smin from taking slaves
    in. How many slaves a miner has is read from #miner.Slaves, never written here.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py slave-miner-hands
    which starts the game on this map and prints the "TEST slave-miner-hands" lines of the lua log.
-   Tester is a human player and Enemy its enemy; every case has a lane of its own, 24 cells from the next, so no
-   slave reaches another lane's ore:
+   Tester is a human player and Enemy its enemy; the cases' lanes lie 24 cells or more apart, so no slave reaches
+   another lane's ore:
      taken-over           an smin handed to Enemy keeps its slaves as its slaves, working on for it;
      released             that same smin handed back to Tester works for them again (the two share a lane);
      deployed-taken-over  the same handing over of a yarefn, whose slaves are already out;
@@ -22,7 +22,9 @@
      held-lacking         an smin held while its slaves come to find no ore takes none of them in, and takes
                           them all in once let go;
      miner-sold           a sold smin frees its slaves to Tester, put out first if they were inside;
-     yarefn-sold          the same for a deployed one.
+     yarefn-sold          the same for a deployed one;
+     miner-ground         an smin put into a grinder frees its slaves to Tester, as a sold one does, rather than
+                          taking them with it (it shares miner-sold's lane).
    The cases run one after another through TestMap.RunInTurn, the camera looking at a case's lane as it starts;
    a failed case ends the run and the later ones fail as not run. The waits, the checks on freed and linked
    slaves and the watch on unloads are slave-miner-test.lua's.
@@ -38,6 +40,9 @@ MinerSoldLane = CPos.New(112, 8)
 YarefnSoldLane = CPos.New(40, 32)
 HeldUnloadingLane = CPos.New(64, 32)
 HeldLackingLane = CPos.New(100, 40)
+
+-- Where miner-ground's grinder stands: west of the lane it shares with miner-sold, away from that lane's ore.
+MinerGroundGrinder = CPos.New(104, 5)
 
 -- The smin taken over by the first case and its slaves, kept for released to hand back and check.
 TakenOverMiner = nil
@@ -369,10 +374,34 @@ RunYarefnSold = function(onDone)
 	end)
 end
 
+-- The grinder takes the smin in and pays for it, and so disposes of it, which mustn't dispose of its slaves with it.
+-- What the grinder pays isn't checked: the slaves' ore earns money too.
+RunMinerGround = function(onDone)
+	TestMap.Look(MinerSoldLane)
+
+	local grinder = Actor.Create("yagrnd", true, { Owner = Tester, Location = MinerGroundGrinder })
+	local miner = CreateMiner("smin", MinerSoldLane)
+
+	WhenCarrying("miner-ground", miner, function(_)
+		local slaves = miner.Slaves
+		GrindThen("miner-ground", miner, grinder, function(_)
+			Trigger.AfterDelay(SettleDelay, function()
+				local problem = FreedProblem(slaves, Tester)
+				TestMap.Report("miner-ground", problem == nil, problem or "ground, and its slaves were freed to Tester")
+				if problem == nil then
+					Clear(slaves)
+					Clear({ grinder })
+					onDone()
+				end
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("slave-miner-hands", { "taken-over", "released", "deployed-taken-over", "slave-taken-alone",
-		"chrono-hold", "held-unloading", "held-lacking", "miner-sold", "yarefn-sold" })
+		"chrono-hold", "held-unloading", "held-lacking", "miner-sold", "yarefn-sold", "miner-ground" })
 
 	TestMap.RunInTurn({ RunTakenOver, RunReleased, RunDeployedTakenOver, RunSlaveTakenAlone, RunChronoHold,
-		RunHeldUnloading, RunHeldLacking, RunMinerSold, RunYarefnSold })
+		RunHeldUnloading, RunHeldLacking, RunMinerSold, RunYarefnSold, RunMinerGround })
 end

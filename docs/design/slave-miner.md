@@ -206,7 +206,9 @@ longer harvests. The freeing sound waits for M5 (Sounds).
 
 The miner, or its deployed form, sold frees its slaves to its owner as ordinary infantry.
 ModEnc says nothing of selling; this is our call, made so that selling never loses units. A
-DECISIONS entry records it.
+DECISIONS entry records it. A miner put into a grinder frees them the same way: the grinder
+pays for it through the engine's cash-transfer notice and then disposes of it, which would
+otherwise dispose of its slaves with it.
 
 ### Change of hands
 
@@ -269,6 +271,7 @@ Each of these is a test-map case below, checked against a break of what it tests
   deploying where it stood again.
 - Lone cells of ore, each too small for the deployed miner to stay by: it doesn't deploy.
 - A deployed miner hemmed in, with nowhere for a slave to come out: it leaves to seek ore.
+- The miner put into a grinder: its slaves are freed to its owner, as a sold one's are.
 - The deployed miner stopped as it begins to undeploy to seek ore: a later undeploy of a
   player's doesn't seek at once.
 - The nearest ore across water: no slave goes out for it, and the miner drives to ore it
@@ -299,10 +302,11 @@ engine's own move goes round it. The code handles both as above.
 New classes, each with what it extends and the interfaces it implements:
 
 - `SlaveMinerParent`: extends `BaseSpawnerParent`; implements `ITick`, `INotifyMoving`,
-  `INotifySold` and `ITransformActorInitModifier`. It lets slaves out, takes them in, seeks
-  ore and hands its slaves over in `SlavesInit`, with `SeekOreInit`, which holds the cells
-  of the deployed form it left, when it undeploys to seek. `IsWithinDockRange` is the one
-  range rule of the dock and the way back.
+  `INotifySold`, `INotifyCashTransfer` and `ITransformActorInitModifier`. It lets slaves
+  out, takes them in, frees them when it is sold or ground, seeks ore and hands its slaves
+  over in `SlavesInit`, with `SeekOreInit`, which holds the cells of the deployed form it
+  left, when it undeploys to seek. `IsWithinDockRange` is the one range rule of the dock
+  and the way back.
 - `SlaveChild`: extends `BaseSpawnerChild`; implements `INotifyIdle` and
   `INotifyOwnerChanged`. It holds `EnslavedCondition` while it has a miner, keeps
   `SlaveHarvest` running and leaves its miner when it changes hands alone.
@@ -385,6 +389,7 @@ on slaves freed, also ask whether each takes an order: none while enslaved, all 
 - Held where its slaves find no ore — the undeployed miner takes none of them in.
 - Miner sold — its slaves are freed to its owner as ordinary infantry.
 - `YAREFN` sold — its slaves are freed to its owner as ordinary infantry.
+- Miner ground — its slaves are freed to its owner, as a sold one's are.
 - Seeking ore — an idle miner drives to ore beyond its slaves' reach and deploys over it.
 - Ore gone — the deployed miner whose ore has run out moves on to the next ore.
 - Moving up — the deployed miner moves up to ore that its slaves must walk to.
