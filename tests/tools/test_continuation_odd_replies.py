@@ -11,7 +11,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "llm"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from fake_lmstudio import FakeLMStudio, Fault, Model
+from fake_lmstudio import HTTP_FAULTS, FakeLMStudio, Fault, Model
 from runner_support import (
     FAST,
     SHORT,
@@ -96,7 +96,7 @@ def test_one_engine_error_at_the_parity_check_is_asked_again(
 ) -> None:
     """A server too busy for the parity check, or failing it once, says nothing about raw prompts: taken for a
     refusal, it would send the whole run over chats, each continuation starting again from notes."""
-    fake.parity_errors = [status]
+    fake.parity_errors = [(status, "Invalid request")]
 
     result = make_runner(fake, tmp_path, SHORT).run()
 
@@ -104,6 +104,25 @@ def test_one_engine_error_at_the_parity_check_is_asked_again(
     assert result.recoveries == 1
     assert [r.kind for r in fake.requests].count("parity") == 2
     assert events(tmp_path, "raw-count-failed") == []
+    assert fake.streamed("raw-reasoning")
+    check_clean(fake, tmp_path)
+
+
+def test_a_memory_guard_at_the_parity_check_is_waited_out(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """oMLX's memory guard turns a prompt down for the memory another model holds, not for its form: taken for
+    a refusal, it would send the whole run over chats, each continuation starting again from notes."""
+    fake.parity_errors = [HTTP_FAULTS["memory400"]]
+    sleeps: list[float] = []
+
+    result = make_runner(fake, tmp_path, SHORT, sleep=sleeps.append).run()
+
+    assert result.validated
+    assert result.recoveries == 1
+    assert sleeps == [10]
+    assert [r.kind for r in fake.requests].count("parity") == 2
+    assert events(tmp_path, "raw-count-failed") == []
+    (raw_format,) = events(tmp_path, "raw-format")
+    assert raw_format["ok"]
     assert fake.streamed("raw-reasoning")
     check_clean(fake, tmp_path)
 

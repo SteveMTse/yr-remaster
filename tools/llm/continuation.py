@@ -64,6 +64,9 @@ RESTORE_AFTER = 4
 # Engines whose raw replies show the reasoning's close marker and the end of turn. llama.cpp drops special
 # tokens from raw text, so where its reply turned from reasoning to answer can't be seen there.
 VISIBLE_MARKER_ENGINES = frozenset({"mlx-llm"})
+# Failures that last only a while, whatever the request: the model away, or the memory its prefill needs held
+# by another model. They are waited out, and say nothing about the request that met them.
+_PASSING_FAILURES = MODEL_OUTAGES | {"memory"}
 
 
 class _CompactionFailed(Exception):
@@ -1285,11 +1288,12 @@ class Runner:
                 )
             except HttpStatusError as error:
                 failure = failure_kind(error)
-                # An outage says nothing about raw prompts, and one engine error may be a passing fault: the
-                # runner recovers as after any other request, then makes the check again. A second engine
-                # error, or any other answer to this one-token request, says the engine won't take the raw
-                # prompt: the run goes on over chats, rather than resending it until the recoveries run out.
-                if failure in MODEL_OUTAGES or (failure == "compute" and not self._raw_check_failed):
+                # An outage or a memory guard's refusal says nothing about raw prompts, and one engine error
+                # may be a passing fault: the runner recovers as after any other request, then makes the check
+                # again. A second engine error in a row, or any other answer to this one-token request, says
+                # the engine won't take the raw prompt: the run goes on over chats, rather than resending it
+                # until the recoveries run out.
+                if failure in _PASSING_FAILURES or (failure == "compute" and not self._raw_check_failed):
                     self._raw_check_failed = failure == "compute"
                     raise
                 self._log("raw-count-failed", status=error.status, error=str(error)[:400])

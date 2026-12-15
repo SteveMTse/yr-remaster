@@ -214,8 +214,9 @@ class FakeLMStudio:
     count_usage: bool = True
     # Not 200: the raw prompt's count (the parity check) is answered with this error status.
     parity_status: int = 200
-    # Error statuses the next parity checks are answered with, one each, before they are answered as usual.
-    parity_errors: list[int] = field(default_factory=list)
+    # Errors the next parity checks are answered with, (status, message) one each, before they are answered as
+    # usual.
+    parity_errors: list[tuple[int, str]] = field(default_factory=list)
     # The compaction replies that come back empty, counted from 1.
     empty_compactions: set[int] = field(default_factory=set)
     has_v1: bool = True
@@ -508,9 +509,11 @@ class FakeLMStudio:
         else:
             count = tokens(str(payload["prompt"]))
             self.requests.append(Request(h.path, "parity", payload, count))
-            status = self.parity_errors.pop(0) if self.parity_errors else self.parity_status
+            status, message = (
+                self.parity_errors.pop(0) if self.parity_errors else (self.parity_status, "Invalid request")
+            )
             if status != 200:
-                self.send_json(h, {"error": "Invalid request"}, status)
+                self.send_json(h, {"error": message}, status)
                 return
         self.send_json(
             h, {"choices": [{"text": "", "finish_reason": "length"}], "usage": {"prompt_tokens": count}}
