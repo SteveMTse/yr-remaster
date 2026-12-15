@@ -764,52 +764,70 @@ class Runner:
             before = st.notes
             st.notes_before_compaction = before
         for index, piece in enumerate(pieces):
-            if index:
-                # Each piece is a request like any other. The model may have come back with another window
-                # since the last one, or its count widened the margin, and the pieces left were sized for the
-                # old budget: the rest is planned again from what has landed.
-                self._watch.guard_memory()
-                self._refresh_model()
-                if self._budget() != budget:
-                    self._log(
-                        "compaction-replanned",
-                        condensed=index,
-                        left=len(pieces) - index,
-                        window=self._window(),
-                        margin_extra=st.margin_extra,
-                    )
-                    return
+            if index and self._replanned(budget, condensed=index, left=len(pieces) - index):
+                return
             # A loop cut off the reasoning was at its end, so only the last piece holds it.
             looped = st.looped and index == len(pieces) - 1
             try:
                 notes, notes_tokens = self._compact_once(st.notes, st.notes_tokens, piece, cap, looped=looped)
             except _CompactionFailed as failure:
-                st.compaction_failures += 1
-                self._log("compaction-failed", reason=failure.reason, count=st.compaction_failures)
-                if st.compaction_failures >= MAX_COMPACTION_FAILURES:
-                    raise RunFailed(
-                        f"Compaction failed {st.compaction_failures} times, the last because "
-                        f"{failure.reason}."
-                    ) from None
+                self._compaction_failed(failure)
                 return
-            # Each piece lands before the next is sent, its request counted with it: after a failure, a new
-            # window or a stop, the run goes on from the pieces left.
-            rest = st.reasoning[len(piece) :]
-            rest_tokens = self._piece_tokens(rest)
-            # The pieces of one compaction are one stretch of reasoning, archived as one.
-            if st.compaction_pieces:
-                st.archive[-1] += piece
-            else:
-                st.archive.append(piece)
-            st.reasoning, st.reasoning_tokens = rest, rest_tokens
-            st.notes, st.notes_tokens = notes, notes_tokens
-            st.compaction_failures = 0
-            st.compaction_pieces += 1
+            self._land_piece(piece, notes, notes_tokens)
             # Recorded in the checkpoint of its last piece: a run stopped after that save must never resume
             # with every piece landed but the compaction unrecorded.
             if index == len(pieces) - 1:
                 self._finish_compaction(before)
             self._save()
+
+    def _replanned(self, budget: Budget, *, condensed: int, left: int) -> bool:
+        """Whether the pieces left must be planned again before the next is sent.
+
+        Each piece is a request like any other. The model may have come back with another window since the
+        last one, or its count widened the margin, and the pieces left were sized for the old budget: the
+        rest is planned again from what has landed.
+        """
+        self._watch.guard_memory()
+        self._refresh_model()
+        if self._budget() == budget:
+            return False
+        self._log(
+            "compaction-replanned",
+            condensed=condensed,
+            left=left,
+            window=self._window(),
+            margin_extra=self.state.margin_extra,
+        )
+        return True
+
+    def _compaction_failed(self, failure: _CompactionFailed) -> None:
+        """Count a piece whose notes can't be used; only failures in a row stop the run."""
+        st = self.state
+        st.compaction_failures += 1
+        self._log("compaction-failed", reason=failure.reason, count=st.compaction_failures)
+        if st.compaction_failures >= MAX_COMPACTION_FAILURES:
+            raise RunFailed(
+                f"Compaction failed {st.compaction_failures} times, the last because {failure.reason}."
+            ) from None
+
+    def _land_piece(self, piece: str, notes: str, notes_tokens: int) -> None:
+        """Take a condensed piece off the reasoning, and its notes in.
+
+        Each piece lands before the next is sent, its request counted with it: after a failure, a new window
+        or a stop, the run goes on from the pieces left.
+        """
+        st = self.state
+        rest = st.reasoning[len(piece) :]
+        rest_tokens = self._piece_tokens(rest)
+        # The pieces of one compaction are one stretch of reasoning, archived as one.
+        if st.compaction_pieces:
+            st.archive[-1] += piece
+        else:
+            st.archive.append(piece)
+        st.reasoning, st.reasoning_tokens = rest, rest_tokens
+        st.notes, st.notes_tokens = notes, notes_tokens
+        st.compaction_failures = 0
+        st.compaction_pieces += 1
 
     def _finish_compaction(self, before: str) -> None:
         """Record the compaction whose last piece has landed; `before` is the notes it began with."""
