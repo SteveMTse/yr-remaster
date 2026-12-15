@@ -58,8 +58,8 @@ mind.overloaded:
 		DamageTypes: OverloadDeath
 		RequiresCondition: controlling > 2
 
-# The towers hold two units each and fire only while they hold fewer than two, and the map's one power plant
-# covers them both.
+# The towers hold two units each and fire only while they hold fewer than two, and each side's power plant covers
+# its towers.
 yapsyt:
 	Inherits@HOLD: ^HoldsFire
 	Power:

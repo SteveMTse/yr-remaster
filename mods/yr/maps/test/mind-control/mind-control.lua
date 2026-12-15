@@ -945,6 +945,8 @@ RunFreedRetaken = function(onDone)
 				if not controller.IsDead then
 					controller.Kill()
 				end
+
+				Trigger.Clear(RivalPlant, "OnIdle")
 			end)
 
 			local wentBack = false
@@ -995,6 +997,8 @@ RunFreedSparedByAlly = function(onDone)
 				if not controller.IsDead then
 					controller.Kill()
 				end
+
+				Trigger.Clear(FriendPlant, "OnIdle")
 			end)
 
 			TestMap.Poll(1, TakeTimeout, function() return gi.IsDead or gi.Owner ~= Tester end, function()
@@ -1004,7 +1008,8 @@ RunFreedSparedByAlly = function(onDone)
 				end
 
 				if shotAt ~= DateTime.GameTime then
-					TestMap.Report(case, false, "Friend's tower didn't fire on the tick Tester's controller freed the GI")
+					TestMap.Report(case, false, "Friend's tower didn't fire on tick " .. DateTime.GameTime .. ", when Tester's "
+						.. "controller freed the GI: " .. (shotAt and "it fired on tick " .. shotAt or "it hadn't fired"))
 					return
 				end
 
