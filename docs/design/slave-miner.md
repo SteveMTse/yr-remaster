@@ -185,8 +185,11 @@ and doesn't rejoin a miner, which by then may have replaced it: our call.
 
 M3's erase (D-052) grants the miner the frozen condition, `chronodisable`. Its dock, its
 refinery and its spawner name that condition, so no slave unloads, goes out or is made
-while it is held. Slaves on their way wait at the dock. The lint that finds a trait not
-naming the frozen condition (`CheckFrozenActors`) must know the new traits.
+while it is held. Slaves on their way wait at the dock. The engine's dock sequence goes on
+unloading into a host that has been disabled, so when the hold begins the dock stops the
+slaves bound for it, a slave halfway through its unload too, and they dock again once the
+miner is let go. The lint that finds a trait not naming the frozen condition
+(`CheckFrozenActors`) must know the new traits.
 
 ### Determinism and cost
 
@@ -210,7 +213,8 @@ Each of these is a test-map case below, checked against a break of what it tests
 - The miner taken over and released: its slaves follow it and return with it.
 - The deployed form taken over: its slaves change hands with it.
 - A slave taken over alone: it leaves for good; the miner replaces it after the delay.
-- A chrono beam's hold on the miner: no unload, no sortie and no new slave while held.
+- A chrono beam's hold on the miner: no unload, no sortie and no new slave while held, and
+  a slave unloading when the hold begins stops.
 - The miner or `YAREFN` sold: its slaves are freed to its owner instead of lost with it.
 
 ## Alternatives

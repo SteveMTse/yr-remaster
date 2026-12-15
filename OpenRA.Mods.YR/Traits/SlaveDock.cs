@@ -73,5 +73,16 @@ namespace OpenRA.Mods.YR.Traits
 			if (miner.ReloadDelay > 0)
 				moveToDockActivity.QueueChild(new Wait(miner.ReloadDelay));
 		}
+
+		// The engine's dock sequence goes on unloading into a host that has been disabled, so a held miner would still take
+		// a load: the slaves bound for it stop, and dock again once it takes loads.
+		protected override void TraitDisabled(Actor self)
+		{
+			foreach (var slave in miner.Slaves())
+				if (slave.IsInWorld && slave.Trait<DockClientManager>().ReservedHostActor == self)
+					slave.CancelActivity();
+
+			base.TraitDisabled(self);
+		}
 	}
 }
