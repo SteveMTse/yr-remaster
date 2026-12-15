@@ -72,7 +72,9 @@ Wenbo asked; that is `delegate.py`'s default, so pass neither `--reasoning-effor
 is continued: from the exact token while there is room, from notes the model condenses
 its reasoning into when there isn't. So an 8K slot can take a task whose reasoning needs
 several times its window, at the cost of more requests; still give it a short spec, since
-the prompt and the notes share the 8192 tokens with every request. The tool sizes every
+the prompt and the notes share the 8192 tokens with every request. A spec that leaves too
+little for the answer, notes and a segment of reasoning between compactions is refused up
+front, with the sizes in the diagnostic. The tool sizes every
 request from the exact prompt count and the loaded window, because LM Studio's MLX
 backend doesn't stop a reply at the window: one that ran on for 19 minutes past Gemma's
 8K crashed the Mac mini's GPU. Keep this MacBook's models idle while the game is
@@ -96,9 +98,10 @@ Mac mini restarts without its model, and the network drops for a few minutes.
   to `--max-wait`, two hours by default, and then continues the reply from the text it
   had. It refuses a model that isn't loaded at the start instead of letting LM Studio
   load it with default settings, and writes its answers whole or not at all. Every step
-  is checkpointed in `.delegation/state/`: a job killed by a cut, or one that gave up
-  on an outage longer than `--max-wait`, resumes where it stopped when the same command
-  runs again (`--fresh` starts over). The checkpoint is found by the task's id, so give
+  is checkpointed in `.delegation/state/`: a job killed by a cut, one that gave up on an
+  outage longer than `--max-wait`, or one whose server kept failing until
+  `--max-recoveries` ran out, resumes where it stopped when the same command runs again
+  (`--fresh` starts over). The checkpoint is found by the task's id, so give
   every job one that stays the same: `--task-file` uses the file's name, or pass
   `--task-id`. An inline `--task` without an id gets a new one each run, and starts over.
 - **After a cut**, check in this order: `pmset -g log | grep -E "Using (AC|Batt)"`
@@ -123,18 +126,28 @@ python3 tools/llm/delegate.py \
   --out .delegation/out/0042-gattling-spinup.cs --expect-code-blocks 1
 ```
 
-The answer goes to `.delegation/out/` only once it is complete and valid: it ended with
-the model's end of sequence, isn't empty, closes its code blocks, doesn't loop, and
-matches `--expect-code-blocks` and `--expect-regex` when given. The full exchange
-(prompt, all the reasoning, the notes, the answer, and the diagnostic of a run that
-failed) goes to `.delegation/raw/`, every step to `.delegation/events/<task>.jsonl`,
-and a summary line to `.delegation/log.jsonl` (all git-ignored). Exit codes: 0 a valid
-answer, 2 refused or unreachable, 3 no valid answer within the limits (`--max-rounds`,
-`--answer-attempts`, ...). `--allow-reload` lets the tool reload this MacBook's model,
-as it was loaded, after a crash; it never touches the other Macs' models.
-The tool refuses to send game-data files or secrets as context. The model must
-never see original game text or data: give it type IDs, field names and the numbers
-from your spec.
+The answer goes to `.delegation/out/` only once it is complete and valid: its reasoning
+closed, its last segment ended with the model's end of sequence, it isn't empty, closes
+its code blocks, doesn't end in a loop, and matches `--expect-code-blocks` and
+`--expect-regex` when given. Give every task whose answer has a set form one of those,
+loose enough to take any spelling that carries what you need: a proofreading task that
+wants `line N: ...` or `none` gets an `--expect-regex` for that form, so that any other
+answer gets another answer pass instead of passing as valid. The full exchange (prompt,
+all the reasoning, the notes, the answer, and the diagnostic of a run that failed) goes
+to `.delegation/raw/`, every step to `.delegation/events/<task>.jsonl`, and a summary
+line to `.delegation/log.jsonl` (all git-ignored). Exit codes: 0 a valid answer; 1 bad
+arguments (an empty task, a bad `--expect-regex`, or a task or context file that is
+missing, unreadable or binary, or is one of the game's files or a secret, which are never
+sent); 2 not served (a request refused, or a run that ended `unreachable`, `unstable` or
+`outgrown`, which the same command resumes); 3 no valid answer within the limits
+(`--max-rounds`, `--answer-attempts`, ...). `--allow-reload` lets the tool reload this
+MacBook's model, as it was loaded, after a crash; it never touches the other Macs'
+models. The tool never sends a secret (`.env` files, SSH keys, certificates and their
+keys) or the game's data: its formats (archives, strings, art, terrain, sound, video, INI
+rules and maps), what the importers write (anything in a `generated/` or `imported/`
+folder), and every file in the game's folder or OpenRA's content folder, whether named
+directly or through a link. The model must never see original game text or data: give it
+type IDs, field names and the numbers from your spec.
 
 ## The work loop (per feature)
 
@@ -250,20 +263,23 @@ from a local model than whole directories.
     facts over the old note, a mistake in the facts included, and named the conflict after
     its answer because the spec asked for doubts. **Spec rule:** ask for a list of anything
     it doubted after the code block, and read it.
-- **Control tokens** (13 December, task 0495 and its retry, tests of the prompt
-  formats): a task that quotes a model's own control tokens (`<|im_end|>`, `<turn|>`,
-  `</think>`) can't be done by that model. LM Studio parses them as tokens even inside
-  a chat message, so the model reads a marker where the spec meant text, and writing
-  one may end its turn: Gemma looped on newlines at the first Gemma marker its tests
-  needed, three answer passes in a row, and the 131K Qwen misread
-  `feed("ans<|im_end|>junk")` as `feed("ans<junk")`. Task 0506 quoted the end-of-turn token
-  in one case of its spec: the server cut the task there, and the 131K Qwen stopped at the
-  quote where it meant to write the token, in its reasoning and in all three answer passes.
-  Context files count too: the fake server's source quoted the turn's opening, and every task
-  that sent it (0504 among them) had its prompt cut at that line. `delegate.py` now refuses a
-  prompt that quotes a turn's start or end, and warns about other control tokens. **Spec
-  rule:** describe the tokens ("the format's `end_of_turn`") instead of quoting them, keep
-  them out of the code you send as context, or write that code yourself.
+- **Control tokens** (13 December, task 0495 and its retry, tests of the prompt formats):
+  a task that quotes a model's own control tokens (`<|im_end|>`, `<turn|>`, `</think>`)
+  can't be done by that model. LM Studio parses them as tokens even inside a chat
+  message, so the model reads a marker where the spec meant text, and writing one may end
+  its turn: Gemma looped on newlines at the first Gemma marker its tests needed, three
+  answer passes in a row, and the 131K Qwen misread `feed("ans<|im_end|>junk")` as
+  `feed("ans<junk")`. Task 0506 quoted the end-of-turn token in one case of its spec: the
+  server cut the task there, and the 131K Qwen stopped at the quote where it meant to
+  write the token, in its reasoning and in all three answer passes. Context files count
+  too: the fake server's source quoted the turn's opening, and every task that sent it
+  (0504 among them) had its prompt cut at that line. `delegate.py` now refuses a prompt
+  that quotes a turn's start or end, and warns about other control tokens; a token the
+  model quotes in its own reasoning or answer is sent back with a stand-in
+  (`<END-THINK>`, `<IM-END>`): sent back as written, the server would read the token, and
+  the model would find its reasoning or its turn ended where it had only quoted it.
+  **Spec rule:** describe the tokens ("the format's `end_of_turn`") instead of quoting
+  them, keep them out of the code you send as context, or write that code yourself.
 - **Over-long answers on the 8K slots** (13 December, tasks 0494, 0496 and 0498, test files
   for the delegation tools on MacBook Pro 2): specs of 10 to 26 cases came back with 44 to 73
   tests, the last of them repeating whole tests written earlier, until the answers alone
@@ -289,6 +305,20 @@ from a local model than whole directories.
   expected value I had probed with a shorter prompt than the test's helpers use (19 tokens
   for 53). **Spec rule:** probe every expected value through the very helpers and fixtures
   the test will use, and copy each call from code that runs.
+- **An answer only its form could have caught** (13 December, task 0562, MacBook Pro 2,
+  proofreading the runner's comments): the answer was `undefined` three times and two
+  lines posing as a tool's result, and it passed as valid, since nothing checked its
+  form. Its reasoning had been compacted, and the compaction request left out the context
+  file to save room, so the notes said the file was missing and planned to open it; the
+  reasoning resumed from them wrote out a call to a tool the model doesn't have, and
+  stopped without an answer. A compaction request now names the context files, says the
+  model still has them, and forbids steps that open files or call tools (task 0565).
+  **Spec rule:** give every task with a set answer form an `--expect-regex`.
+- **A format check that rejected a good answer** (13 December, task 0564, MacBook Pro 2,
+  the retry of 0562): its `--expect-regex` took only the spec's `line N:`, and the model
+  wrote `file:N:`, which says the same; three answer passes failed the check, and the run
+  ended without the answer it had given. **Spec rule:** a format check is there to catch
+  junk: accept every spelling that carries what you need.
 - Record new patterns here when you see them, so future specs get better.
 
 ## Reporting
