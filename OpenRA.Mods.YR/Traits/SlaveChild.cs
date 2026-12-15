@@ -9,6 +9,7 @@
  */
 #endregion
 
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.RA2.Traits;
 using OpenRA.Mods.YR.Activities;
 using OpenRA.Traits;
@@ -18,7 +19,7 @@ namespace OpenRA.Mods.YR.Traits
 	[Desc("A slave of a SlaveMinerParent: it gathers ore for its miner while it has one, and goes free as ordinary",
 		"infantry when the miner is destroyed or sold, or when it changes hands alone, as docs/design/slave-miner.md",
 		"describes. A slave that changes hands alone leaves its miner, whatever AllowOwnerChange says.")]
-	public class SlaveChildInfo : BaseSpawnerChildInfo
+	public class SlaveChildInfo : BaseSpawnerChildInfo, Requires<HarvesterInfo>
 	{
 		[GrantedConditionReference]
 		[FieldLoader.Require]
@@ -59,6 +60,12 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			LinkParent(self, null, null);
 			self.CancelActivity();
+
+			// A disabled harvester keeps its load, which would slow the soldier and show it carrying ore for good.
+			var resourceTypes = self.Info.TraitInfo<HarvesterInfo>().Resources;
+			foreach (var store in self.TraitsImplementing<IStoresResources>())
+				foreach (var resourceType in resourceTypes)
+					store.RemoveResource(resourceType, store.ContentsSum);
 		}
 
 		/// <summary>
