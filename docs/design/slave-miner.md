@@ -59,46 +59,47 @@ The miner seeks ore by itself, with ranges and a delay read from [General]:
 `SlaveMinerLongScan`, `SlaveMinerShortScan`, `SlaveMinerSlaveScan`,
 `SlaveMinerScanCorrection` and `SlaveMinerKickFrameDelay`. An undeployed miner that has
 stood idle for the kick delay looks for the nearest ore it can drive to within the long
-scan where its deployed form can stand and would stay, or, where there is none, where its
-slaves would still find ore, and deploys over it once it stands on that cell. The deployed
-form would stay where its slaves would find ore outside its footprint within their scan,
-and where that ore lies no farther than the correction or beyond the short scan, so that
-its own stock-take, below, wouldn't move it up at once: `SlaveMinerStockTaking` holds the
-rule, and `SlaveMinerDeploySite` measures the ore from the centre the deployed form would
-have, as it measures its own. A site where it wouldn't stay serves only where none would
-let it stay, as among sparse ore; the one search finds both, since it passes the nearest
-site of the second kind on its way. The miner never deploys where its slaves would find no
-ore, since two small patches, each no bigger than its footprint, could then hold it going
-back and forth between them for good. The search is the engine's path search, as a
-harvester's for its ore, so ore the miner can't reach never draws it; a move that something
-stops short leaves it undeployed, to seek again after the kick delay. The deployed form's
-`Building` allows resources under it and lists the ore's terrain types among those it
-stands on: a cell with ore takes the ore's terrain type, and the engine checks both. Its
-slaves look for ore within the slave scan around it. Once every kick delay a deployed miner
-that stands idle takes stock: if its slaves have found no ore over the whole delay, it
-calls them in and undeploys to look further off; if not, and its nearest ore outside its
-own footprint lies within the short scan but farther than the correction, it calls them in
-and undeploys to move up to that ore. A deployed form that a deploy brought down where its
-stock-take would move it up at once, as a seek does only where no site would let it stay,
-never moves up: it stays while its slaves find ore, since moving up would only bring it
-down where it would only gather again, or where it stood when nowhere ahead lets it stand,
-and so back and forth while the ore lasts. One that no deploy made, as a map's, moves up. A
-miner that undeploys to seek seeks again at once, without the idle wait, and its seeking
-never deploys on a cell of a deployed form it has left since its slaves last found ore: the
-deployed form hands those cells to the form it undeploys into, with its own, and every
-other transform, whoever ordered it, hands them on as they are. Its rule judges a cell by
-the ore around it, as the terrain alone allows, while its slaves may still fail to reach
-that ore, as when walls shut it off or others' slaves have claimed it: a miner that left
-for want of ore would otherwise deploy where it stood again, or go back and forth between
-two such sites. Once a slave finds ore, the sites left may draw the miner again. A riding
-miner whose seek finds no site stands where it is: its slaves go out once if ore lies
-within their scan there, and stay in once they find none, so a site left whose ore comes
-free later, as when its walls go, draws the miner again only once a slave finds ore or a
-player's order sets it going. The riding form's slaves may still gather the ore there.
-ModEnc names these keys and the move toward better ore, but not the rest of the loop: the
-idle wait, the drive-and-deploy, the stock-taking and reading the correction as a distance
-are our reading, a DECISIONS entry. A player's order stops the seeking until the miner is
-idle again. `SlaveMinerSeeking` holds these rules in whole ticks and cells, apart from the
+scan where its deployed form can stand and would stay, or, where no such site lies within
+that scan, where its slaves would still find ore, and deploys over it once it stands on
+that cell. The deployed form would stay where its slaves would find ore outside its
+footprint within their scan, and where that ore lies no farther than the correction or
+beyond the short scan, so that its own stock-take, below, wouldn't move it up at once:
+`SlaveMinerStockTaking` holds the rule, and `SlaveMinerDeploySite` measures the ore from
+the centre the deployed form would have, as it measures its own. A site where it wouldn't
+stay serves only where none would let it stay, as among sparse ore; the one search finds
+both, since it passes the nearest site of the second kind on its way. The miner never
+deploys where its slaves would find no ore, since two small patches, each no bigger than
+its footprint, could then hold it going back and forth between them for good. The search is
+the engine's path search, as a harvester's for its ore, so ore the miner can't reach never
+draws it; a move that something stops short leaves it undeployed, to seek again after the
+kick delay. The deployed form's `Building` allows resources under it and lists the ore's
+terrain types among those it stands on: a cell with ore takes the ore's terrain type, and
+the engine checks both. Its slaves look for ore within the slave scan around it. Once every
+kick delay a deployed miner that stands idle takes stock: if its slaves have found no ore
+over the whole delay, it calls them in and undeploys to look further off; if not, and its
+nearest ore outside its own footprint lies within the short scan but farther than the
+correction, it calls them in and undeploys to move up to that ore. A deployed form that a
+deploy brought down where its stock-take would move it up at once never moves up; a seek
+brings it down there only where no site would let it stay. It stays while its slaves find
+ore, since moving up would only bring it down where it would only gather again, or where it
+stood when nowhere ahead lets it stand, and so back and forth while the ore lasts. One that
+no deploy made, as a map's, moves up. A miner that undeploys to seek seeks again at once,
+without the idle wait, and its seeking never deploys on a cell of a deployed form it has
+left since its slaves last found ore: the deployed form hands those cells to the form it
+undeploys into, with its own, and every other transform, whoever ordered it, hands them on
+as they are. Its rule judges a cell by the ore around it, as the terrain alone allows,
+while its slaves may still fail to reach that ore, as when walls shut it off or others'
+slaves have claimed it: a miner that left for want of ore would otherwise deploy where it
+stood again, or go back and forth between two such sites. Once a slave finds ore, the sites
+left may draw the miner again. A riding miner whose seek finds no site stands where it is:
+its slaves go out once if ore lies within their scan there, and stay in once they find
+none, so a site left whose ore comes free later, as when its walls go, draws the miner
+again only once a slave finds ore or a player's order sets it going. The bar is on
+deploying alone: the riding form's slaves may still gather the ore by a site left. ModEnc
+names these keys and the move toward better ore, but not the rest of the loop: the idle
+wait, the drive-and-deploy, the stock-taking and reading the correction as a distance are
+our reading, a DECISIONS entry. A player's order stops the seeking until the miner is idle
+again. `SlaveMinerSeeking` holds these rules in whole ticks and cells, apart from the
 world, so that tests can pin them down.
 
 `SlaveMinerOre` searches for the slaves' ore: whether they have any where the undeployed
