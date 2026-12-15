@@ -15,7 +15,8 @@
      deployed-taken-over  the same handing over of a yarefn, whose slaves are already out;
      slave-taken-alone    one slave taken by itself drops its load and becomes ordinary infantry of Enemy, while
                           the yarefn makes another in its place after a delay;
-     chrono-hold          a held yarefn takes no load, lets no slave out and makes none; let go, it works again;
+     chrono-hold          a yarefn held from the start lets no slave out; let go, and held again while its
+                          slaves work, it takes no load and makes no slave; let go, it works again;
      held-unloading       a yarefn held while a slave unloads at it takes no more of that load, and the rest once
                           let go;
      held-lacking         an smin held while its slaves come to find no ore takes none of them in, and takes
@@ -159,15 +160,12 @@ RunSlaveTakenAlone = function(onDone)
 	end)
 end
 
-RunChronoHold = function(onDone)
-	TestMap.Look(ChronoHoldLane)
-
-	local miner = CreateMiner("yarefn", ChronoHoldLane)
-
+-- Held while its slaves work, the yarefn takes no load and makes no slave in place of one killed; let go, it works
+-- again.
+HoldWorking = function(miner, onDone)
 	WhenCarrying("chrono-hold", miner, function(slave)
 		local slaves = miner.Slaves
 		local count = #slaves
-		local inside = Utils.Where(slaves, IsInside)
 		local unloaded = false
 		local stopWatch = WatchUnloads(slaves, function()
 			unloaded = true
@@ -189,8 +187,6 @@ RunChronoHold = function(onDone)
 				Fail("a slave unloaded while the yarefn was held")
 			elseif #miner.Slaves ~= count - 1 then
 				Fail("the yarefn made a slave while held")
-			elseif Utils.Any(inside, function(s) return s.IsInWorld end) then
-				Fail("a slave went out while the yarefn was held")
 			elseif waited >= HoldLength then
 				miner.RevokeCondition(token)
 				unloaded = false
@@ -200,8 +196,8 @@ RunChronoHold = function(onDone)
 					return unloaded and #miner.Slaves == count
 				end, WorkTimeout, function()
 					stopWatch()
-					TestMap.Report("chrono-hold", true, "held, it took no load, let no slave out and made none;" ..
-						" let go, it worked again")
+					TestMap.Report("chrono-hold", true, "held from the start, it let no slave out; held while its"
+						.. " slaves worked, it took no load and made none; let go, it worked again")
 					Clear(miner.Slaves)
 					Clear({ miner })
 					onDone()
@@ -214,6 +210,23 @@ RunChronoHold = function(onDone)
 
 		-- The first look is a poll later, so that the slave killed above is already gone from the miner.
 		Trigger.AfterDelay(PollInterval, CheckHold)
+	end)
+end
+
+RunChronoHold = function(onDone)
+	TestMap.Look(ChronoHoldLane)
+
+	-- Held as it is made, before its first tick, the yarefn has every slave it made still inside.
+	local miner = CreateMiner("yarefn", ChronoHoldLane)
+	local token = miner.GrantCondition("chronodisable")
+
+	TestMap.Poll(PollInterval, HoldLength, function()
+		return Utils.Any(miner.Slaves, IsOut)
+	end, function()
+		TestMap.Report("chrono-hold", false, "a slave went out while the yarefn was held")
+	end, function()
+		miner.RevokeCondition(token)
+		HoldWorking(miner, onDone)
 	end)
 end
 
