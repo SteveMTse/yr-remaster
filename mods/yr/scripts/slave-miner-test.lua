@@ -179,8 +179,15 @@ WatchUnloads = function(slaves, onUnload)
 	return function() stopped = true end
 end
 
--- What each form of the slave miner becomes when it deploys or undeploys.
-local otherForm = { smin = "yarefn", yarefn = "smin" }
+-- What a form of the slave miner becomes when it deploys or undeploys: an smin deploys into a yarefn, and every
+-- deployed form, a map's own among them, undeploys into an smin.
+local function OtherForm(type)
+	if type == "smin" then
+		return "yarefn"
+	end
+
+	return "smin"
+end
 
 -- Calls onTransformed with the miner's other form once the miner is gone and an actor of that form, its owner's,
 -- stands near the cell it transformed at. The owner and the type are taken now, while the miner still lives: once
@@ -188,7 +195,7 @@ local otherForm = { smin = "yarefn", yarefn = "smin" }
 WhenTransformed = function(case, miner, cell, onTransformed)
 	local owner = miner.Owner
 	local from = miner.Type
-	local into = otherForm[from]
+	local into = OtherForm(from)
 	local transformed = nil
 
 	TestMap.Poll(DateTime.Seconds(1), WorkTimeout, function()

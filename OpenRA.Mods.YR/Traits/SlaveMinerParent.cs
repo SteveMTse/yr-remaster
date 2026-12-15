@@ -132,6 +132,10 @@ namespace OpenRA.Mods.YR.Traits
 		// How far from its centre the actor looks for a free cell to put a slave out on: beyond any footprint a miner has.
 		const int LetOutRadius = 8;
 
+		// How long the actor waits, once a slave found nowhere to come out, before it tries again: about a second, as what
+		// hems a miner in is mostly units, which move on, and each try checks a path to every cell near it.
+		const int LetOutRetryDelay = 25;
+
 		readonly Actor self;
 		readonly SlaveMinerParentInfo info;
 
@@ -180,6 +184,9 @@ namespace OpenRA.Mods.YR.Traits
 		bool undeployingToSeek;
 		bool freed;
 
+		// The ticks before the actor lets slaves out again, once one found nowhere to come out.
+		int letOutWait;
+
 		public SlaveMinerParent(ActorInitializer init, SlaveMinerParentInfo info)
 			: base(init, info)
 		{
@@ -217,6 +224,7 @@ namespace OpenRA.Mods.YR.Traits
 				hash = hash * 31 + (undeploying ? 1 : 0);
 				hash = hash * 31 + (undeployingToSeek ? 1 : 0);
 				hash = hash * 31 + (freed ? 1 : 0);
+				hash = hash * 31 + letOutWait;
 
 				return hash * 31 + (seeking?.Hash ?? 0);
 			}
@@ -427,13 +435,18 @@ namespace OpenRA.Mods.YR.Traits
 
 				if (subCell == SubCell.Invalid)
 				{
-					// The actor tries again the next time it lets slaves out.
+					// A slave the actor lets out stays inside, counted as having found no ore, so that a deployed actor hemmed
+					// in leaves to seek ore; the actor tries again after a while.
 					if (parent == self)
 					{
 						var i = IndexOf(child);
 						if (i >= 0)
+						{
 							inside[i] = true;
+							lacksOre[i] = true;
+						}
 
+						letOutWait = LetOutRetryDelay;
 						return;
 					}
 
@@ -483,6 +496,8 @@ namespace OpenRA.Mods.YR.Traits
 				});
 
 			wasIdle = idle;
+			if (letOutWait > 0)
+				letOutWait--;
 
 			TickRespawns(self);
 			TickSeeking(self, idle);
@@ -515,7 +530,7 @@ namespace OpenRA.Mods.YR.Traits
 
 		void TickLaunches(Actor self, bool idle)
 		{
-			if (undeploying || moving || !idle)
+			if (undeploying || moving || !idle || letOutWait > 0)
 				return;
 
 			// The riding form lets its slaves out only by ore, and looks only when something has changed: it came to
@@ -610,20 +625,22 @@ namespace OpenRA.Mods.YR.Traits
 			return null;
 		}
 
+		// Whether there is a slave out, or one that found nowhere to come out, and every such slave found no ore. The others
+		// inside wait to go out, and haven't looked.
 		bool SlavesLackOre()
 		{
-			var anyOut = false;
+			var any = false;
 			for (var i = 0; i < ChildEntries.Length; i++)
 			{
-				if (!ChildEntries[i].IsValid || inside[i])
+				if (!ChildEntries[i].IsValid || (inside[i] && !lacksOre[i]))
 					continue;
 
-				anyOut = true;
+				any = true;
 				if (!lacksOre[i])
 					return false;
 			}
 
-			return anyOut;
+			return any;
 		}
 
 		bool AnySlave(bool riding)

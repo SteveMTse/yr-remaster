@@ -1283,13 +1283,16 @@ aircraft but leaves a soldier on the cell it last stood on. The engine moves onl
 units out of a deploying actor's way, and a slave always runs its work, so slaves
 standing where the deployed form would go stop the miner deploying. ModEnc says nothing
 of where slaves come out.
-Decision: a slave comes out on the free cell nearest the miner and walks there from its
-centre, as a passenger leaves a transport. The undeployed miner puts none out on the
-cells its deployed form would stand on, and takes in the slaves it has out once every one
-of them has found no ore, rather than leave them standing by.
+Decision: a slave comes out on the free cell nearest the miner that it could walk back
+from, and walks there from its centre, as a passenger leaves a transport. With no such
+cell it stays inside, counted as having found no ore, so that a deployed miner hemmed in
+leaves to seek ore, and the miner tries again a second later. The undeployed miner puts
+none out on the cells its deployed form would stand on, and takes in the slaves it has
+out once every one of them has found no ore, rather than leave them standing by.
 Rejected: an engine patch that moves busy units out of a deploy's way, which would change
 every deploy in the game for one actor's sake; calling the slaves in on a deploy order,
-which the engine refuses before any slave could walk back in.
+which the engine refuses before any slave could walk back in; trying again every tick,
+which checks a path to every cell near the miner each time.
 Consequences: a slave that walks back with a load across those cells, or unloads on them,
 still refuses a player's deploy order given then, and the player gives it again, as with
 any blocked deploy. The miner's own seeking calls its slaves in while it drives, so it

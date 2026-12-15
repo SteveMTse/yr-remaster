@@ -128,7 +128,9 @@ whenever it stands idle. A slave comes out on the free cell nearest the miner th
 walk back from, the terrain alone considered, and walks there from its centre, as a
 passenger leaves a transport: the spawner's own let-out, made for aircraft, moves a child
 only to where it is drawn, which would leave a soldier on the cell it last stood on. With
-no such cell, the slave stays inside until the miner next lets slaves out. The undeployed
+no such cell, the slave stays inside and counts as having found no ore, so that a deployed
+miner hemmed in leaves to seek ore after its kick delay; the miner tries again a second
+later, since each try checks a path to every cell near it. The undeployed
 miner puts none out on the cells its deployed form would stand on: the engine moves only
 idle units out of a deploying actor's way, and a slave is never idle, so slaves standing
 there would stop it deploying (D-074). Slaves let out together go for different cells,
@@ -266,6 +268,7 @@ Each of these is a test-map case below, checked against a break of what it tests
 - Ore left only under the deployed miner, or shut off by walls: it moves on rather than
   deploying where it stood again.
 - Lone cells of ore, each too small for the deployed miner to stay by: it doesn't deploy.
+- A deployed miner hemmed in, with nowhere for a slave to come out: it leaves to seek ore.
 - The deployed miner stopped as it begins to undeploy to seek ore: a later undeploy of a
   player's doesn't seek at once.
 - The nearest ore across water: no slave goes out for it, and the miner drives to ore it
@@ -395,3 +398,4 @@ on slaves freed, also ask whether each takes an order: none while enslaved, all 
 - Hemmed in — a miner alone on ore with water all around lets no slave out across it.
 - Lone cells — an idle miner doesn't deploy by lone cells of ore too far apart for its
   slaves to work both, where its deployed form wouldn't stay.
+- No way out — a deployed miner with nowhere for its slaves to come out leaves to seek ore.

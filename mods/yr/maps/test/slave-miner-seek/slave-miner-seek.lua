@@ -5,7 +5,8 @@
    slaves that found no ore deploys all the same and moves on, a yarefn whose only nearby ore is walled off moves
    on rather than deploying where it stood again, a yarefn stopped as it begins to undeploy to seek ore seeks only
    after the idle wait once it is ordered to undeploy, an smin goes only for ore it can reach, an smin hemmed in
-   by water lets no slave out across it, and an smin deploys only where its yarefn would stay.
+   by water lets no slave out across it, an smin deploys only where its yarefn would stay, and a yarefn whose
+   slaves find nowhere to come out undeploys to seek ore.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py slave-miner-seek
@@ -30,7 +31,9 @@
      hemmed-in       an smin alone on a cell of ore with water all around lets no slave out across the water,
                      where none could walk back from;
      lone-cells      an smin by two lone cells of ore too far apart for one yarefn to work both never deploys by
-                     either, where its yarefn wouldn't stay, while its slaves gather the near one.
+                     either, where its yarefn wouldn't stay, while its slaves gather the near one;
+     no-way-out      a yarefn whose slaves can only swim, as this map's rules give them, stands on dry ground where
+                     no cell around it lets one out, and undeploys to seek ore.
    How far a miner seeks is set by this map's rules, and no number of slaves is written here. The cases run one
    after another through TestMap.RunInTurn, the camera looking at a case's lane as it starts; a failed case ends
    the run and the later ones fail as not run. The waits for work are slave-miner-test.lua's.
@@ -45,6 +48,7 @@ DeployLackingLane = CPos.New(52, 37)
 UnreachableLane = CPos.New(73, 58)
 HemmedInLane = CPos.New(60, -12)
 LoneCellsLane = CPos.New(53, -30)
+NoWayOutLane = CPos.New(76, -30)
 
 -- Where each case's yarefn must come to stand: by the ore its miner drives to, from the first cell up to but not
 -- including the second.
@@ -361,10 +365,34 @@ RunLoneCells = function(onDone)
 	end)
 end
 
+RunNoWayOut = function(onDone)
+	local case = "no-way-out"
+	TestMap.Look(NoWayOutLane)
+
+	-- This map's rules give yarefn.stranded slaves that can only swim, so on this dry ground no cell around it lets one
+	-- out: it keeps them inside, counted as having found no ore, and once its kick delay has passed it undeploys to
+	-- seek ore. A slave out while it stands fails the case.
+	local yarefn = CreateMiner("yarefn.stranded", NoWayOutLane)
+	TestMap.Poll(1, WorkTimeout, function()
+		return yarefn.IsDead or Utils.Any(yarefn.Slaves, IsOut)
+	end, function()
+		if not yarefn.IsDead then
+			TestMap.Report(case, false, "a slave came out though none could walk anywhere")
+		end
+	end, function() end)
+
+	WhenTransformed(case, yarefn, NoWayOutLane, function(undeployed)
+		TestMap.Report(case, true, "with nowhere for its slaves to come out, the yarefn undeployed to seek ore")
+		Clear(undeployed.Slaves)
+		Clear({ undeployed })
+		onDone()
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("slave-miner-seek", { "seek-ore", "ore-gone", "move-up", "deploy-lacking", "moves-on",
-		"stopped-undeploy", "unreachable", "hemmed-in", "lone-cells" })
+		"stopped-undeploy", "unreachable", "hemmed-in", "lone-cells", "no-way-out" })
 
 	TestMap.RunInTurn({ RunSeekOre, RunOreGone, RunMoveUp, RunDeployLacking, RunMovesOn, RunStoppedUndeploy,
-		RunUnreachable, RunHemmedIn, RunLoneCells })
+		RunUnreachable, RunHemmedIn, RunLoneCells, RunNoWayOut })
 end

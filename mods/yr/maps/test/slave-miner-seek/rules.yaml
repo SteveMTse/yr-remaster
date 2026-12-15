@@ -20,3 +20,20 @@ yarefn:
 		KickDelay: 50
 		ShortScan: 10
 		ScanCorrection: 4
+
+# no-way-out's yarefn makes slaves that can only swim, so that on this dry map no cell around it lets one out, as when
+# a miner is hemmed in. Their art is the slave's and the yarefn's, as an actor's art goes by its own name unless its
+# rules name another.
+slav.stranded:
+	Inherits: slav
+	Mobile:
+		Locomotor: naval
+	RenderSprites:
+		Image: slav
+
+yarefn.stranded:
+	Inherits: yarefn
+	SlaveMinerParent:
+		Actors: slav.stranded
+	RenderSprites:
+		Image: yarefn
