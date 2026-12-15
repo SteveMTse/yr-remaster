@@ -7,19 +7,23 @@
    after the idle wait once it is ordered to undeploy, an smin goes only for ore it can reach, an smin hemmed in
    by water lets no slave out across it, an smin never deploys where its yarefn's slaves would find no ore, a
    yarefn whose slaves find nowhere to come out undeploys to seek ore, an smin with nowhere its yarefn would stay
-   deploys where its slaves would still gather, but where it would stay first, and an smin goes back to no site it
-   left until its slaves have found ore again, and a yarefn with nowhere ahead to deploy comes down where it stood
-   and stays.
+   deploys where its slaves would still gather, but where it would stay first, an smin goes back to no site it
+   left until its slaves have found ore again, a yarefn with nowhere ahead to deploy comes down where it stood and
+   stays, and a yarefn a player deploys short of ore moves up to it all the same.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py slave-miner-seek
    which starts the game on this map and prints the "TEST slave-miner-seek" lines of the lua log.
-   Only Tester plays, owning every miner; moves-on and stopped-undeploy share a lane and its walls, and each other
-   case has a lane of its own, far enough from the others that no miner seeks another's ore, with the ore it
-   needs, and for unreachable and hemmed-in the water, laid in the map beside it:
+   Only Tester plays, owning every miner; moves-on and stopped-undeploy share a lane and its walls, move-up and
+   deployed-short a lane and its ore, and each other case has a lane of its own, far enough from the others that
+   no miner seeks another's ore, with the ore it needs, and for unreachable and hemmed-in the water, laid in the
+   map beside it:
      seek-ore        an smin whose ore lies beyond its slaves' reach drives to it and deploys over it;
      ore-gone        a yarefn whose one cell of ore runs out undeploys and moves on to the next ore;
      move-up         a yarefn whose ore its slaves reach, but more than 4 cells off, moves up to that ore;
+     deployed-short  an smin deployed short of move-up's ore, as a player may deploy it, turns into a yarefn that
+                     moves up to that ore as move-up's does: only a yarefn its own seek brought down stays where it
+                     would move up; it plays on move-up's lane, once move-up is done;
      deploy-lacking  an smin ordered to deploy while slaves that found no ore stand by is not stopped by them,
                      and the yarefn it becomes moves on to the next ore once none finds any;
      moves-on        an smin that deploys by a cell of ore its slaves cannot reach, a gawall standing on each cell
@@ -193,6 +197,28 @@ RunMoveUp = function(onDone)
 	end)
 end
 
+RunDeployedShort = function(onDone)
+	local case = "deployed-short"
+	TestMap.Look(MoveUpLane)
+
+	-- Deployed by a script, as a player deploys it, where move-up's yarefn started, the yarefn it becomes would move up
+	-- at once, as move-up's does, and must: only one that its own seek brought down stays where it would move up.
+	local smin = CreateMiner("smin", DeployedShortRiding, Angle.SouthWest)
+	Trigger.AfterDelay(SettleDelay, function()
+		smin.Deploy()
+		FailIfDeployDropped(case, smin)
+	end)
+
+	WhenTransformed(case, smin, MoveUpLane, function()
+		WhenDeployedIn(case, MoveUpFrom, MoveUpTo, "the ore it moved up to", function(yarefn)
+			TestMap.Report(case, true, "the yarefn a player deployed short of its ore moved up to it")
+			Clear(yarefn.Slaves)
+			Clear({ yarefn })
+			onDone()
+		end)
+	end)
+end
+
 RunDeployLacking = function(onDone)
 	TestMap.Look(DeployLackingLane)
 
@@ -256,6 +282,9 @@ NoReturnWatch = DateTime.Seconds(25)
 -- How long no-return waits to undeploy the yarefn it has deployed: until its deploy is done, and before it would take
 -- stock and leave by itself.
 UndeployOrderDelay = DateTime.Seconds(5)
+
+-- Where deployed-short's smin stands, so that the yarefn it deploys into stands where move-up's started.
+DeployedShortRiding = CPos.New(MoveUpLane.X + 1, MoveUpLane.Y + 1)
 
 -- Where no-site-ahead makes its yarefn.sparse.
 NoSiteAheadLane = CPos.New(130, -62)
@@ -575,7 +604,7 @@ RunNoReturn = function(onDone)
 	end, "yarefn.noreturn")
 end
 
--- A yarefn that a deploy brought down where its stock-take would move it up at once never moves up, but stays while
+-- A yarefn that its seek brought down where its stock-take would move it up at once never moves up, but stays while
 -- its slaves find ore. The one the map makes moves up toward the row; its smin finds nowhere ahead to deploy, so once
 -- its slaves have found the row's ore, it comes back down where it stood, and must stay there.
 RunNoSiteAhead = function(onDone)
@@ -628,11 +657,11 @@ RunNoSiteAhead = function(onDone)
 end
 
 WorldLoaded = function()
-	TestMap.Start("slave-miner-seek", { "seek-ore", "ore-gone", "move-up", "deploy-lacking", "moves-on",
-		"stopped-undeploy", "unreachable", "hemmed-in", "lone-cells", "no-way-out", "sparse", "stay-first",
-		"no-return", "no-site-ahead" })
+	TestMap.Start("slave-miner-seek", { "seek-ore", "ore-gone", "move-up", "deployed-short", "deploy-lacking",
+		"moves-on", "stopped-undeploy", "unreachable", "hemmed-in", "lone-cells", "no-way-out", "sparse",
+		"stay-first", "no-return", "no-site-ahead" })
 
-	TestMap.RunInTurn({ RunSeekOre, RunOreGone, RunMoveUp, RunDeployLacking, RunMovesOn, RunStoppedUndeploy,
-		RunUnreachable, RunHemmedIn, RunLoneCells, RunNoWayOut, RunSparse, RunStayFirst, RunNoReturn,
-		RunNoSiteAhead })
+	TestMap.RunInTurn({ RunSeekOre, RunOreGone, RunMoveUp, RunDeployedShort, RunDeployLacking, RunMovesOn,
+		RunStoppedUndeploy, RunUnreachable, RunHemmedIn, RunLoneCells, RunNoWayOut, RunSparse, RunStayFirst,
+		RunNoReturn, RunNoSiteAhead })
 end

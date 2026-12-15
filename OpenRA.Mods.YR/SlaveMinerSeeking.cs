@@ -54,8 +54,8 @@ namespace OpenRA.Mods.YR
 			this.stockTaking = stockTaking;
 		}
 
-		/// <summary>A hash of the counts so far, for the trait's sync hash.</summary>
-		public int Hash => (idleTicks * 31 + lackingTicks) * 31 + sinceStockTicks;
+		/// <summary>A hash of the counts so far, and of whether a deployed miner moves up, for the sync hash.</summary>
+		public int Hash => ((idleTicks * 31 + lackingTicks) * 31 + sinceStockTicks) * 31 + (stockTaking == null ? 0 : 1);
 
 		/// <summary>
 		/// One tick of an undeployed miner. Returns true on the tick it has been idle for the kick delay in a row, and starts

@@ -47,6 +47,20 @@ namespace OpenRA.Mods.YR
 		}
 
 		/// <summary>
+		/// The rules a deployed form takes stock by, from its <paramref name="shortScan"/> and <paramref name="correction"/>,
+		/// or null for one that never moves up: a form that its seek brought down where it would move up at once to its
+		/// nearest ore outside its footprint, <paramref name="nearestOreDistance"/> cells off, as the seek does only where no
+		/// site would let it stay. Moving up could only bring it down where it would only gather again, or where it stood.
+		/// Any other form moves up, and is never measured.
+		/// </summary>
+		public static SlaveMinerStockTaking ForDeployedForm(int shortScan, int correction, bool broughtDownBySeek,
+			Func<int?> nearestOreDistance)
+		{
+			var rules = new SlaveMinerStockTaking(shortScan, correction);
+			return broughtDownBySeek && rules.MovesUp(nearestOreDistance()) ? null : rules;
+		}
+
+		/// <summary>
 		/// Whether the slaves of a miner deployed where its nearest ore outside its footprint lies
 		/// <paramref name="nearestOreDistance"/> cells off would find that ore, searching <paramref name="slaveScan"/> cells
 		/// around it. A null distance, where it has no ore, never gathers.

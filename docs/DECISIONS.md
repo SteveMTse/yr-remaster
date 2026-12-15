@@ -1228,12 +1228,12 @@ where its slaves would still find ore, and deploys once it stands on that cell. 
 deployed one that stands idle takes stock once every kick delay: it undeploys to look
 further off when its slaves found no ore over the whole delay, and to move up when its
 nearest ore outside its own footprint lies within the short scan but farther than the
-correction, unless a deploy brought it down where it would move up at once, from where it
-never moves up. It would stay where its slaves would find ore outside its footprint,
-within their scan, that it wouldn't move up to. One that undeploys to seek seeks again at
-once, and never deploys on a cell of a deployed form it has left since its slaves last
-found ore; those cells go on with it through every transform. Distances are whole cells
-rounded up.
+correction, unless its own seek brought it down where it would move up at once, from
+where it never moves up; one that a player, a script or a map brought down moves up. It
+would stay where its slaves would find ore outside its footprint, within their scan, that
+it wouldn't move up to. One that undeploys to seek seeks again at once, and never deploys
+on a cell of a deployed form it has left since its slaves last found ore; those cells go
+on with it through every transform. Distances are whole cells rounded up.
 Rejected: the correction as how much nearer the new ore must be than the miner's own,
 which has no distance to compare once the miner stands on its ore; searching every tick,
 which costs a cell search per miner per tick for an answer that changes slowly; counting
@@ -1246,7 +1246,9 @@ between two sites whose ore walls shut off; remembering every footprint a miner 
 left, which bars for good the sites it moved up from; letting a miner move up from where
 it came down to gather, which sends it back and forth between two sites where it would
 only gather while their ore lasts, or between deploying and undeploying where it stands
-when nowhere ahead lets it deploy.
+when nowhere ahead lets it deploy; keeping any deployed form where it came down when it
+would move up at once, which takes the move-up from a miner that a player deploys short
+of its ore.
 Consequences: the rules live in `SlaveMinerSeeking` and `SlaveMinerStockTaking`, apart
 from the world, and their tests pin them down; a closer reading of the original, if one
 turns up, changes those classes alone. A site is judged by the terrain alone, unlike the
@@ -1257,7 +1259,10 @@ out once, if ore lies within their scan, so ore that comes free by a site left, 
 its walls go, draws it again only once its slaves find ore or a player's order sets it
 going. A cell of ore farther than the slave scan from all other ore draws no miner, since
 the deployed form would stand on it and leave its slaves no ore; the undeployed miner's
-slaves gather it only from within their scan of it.
+slaves gather it only from within their scan of it. A deployed form that its seek brought
+down to gather stays settled while it stands: neither a site where it would stay that
+comes free later, as when the units on that site move off, nor ore that grows back within
+its short scan moves it up; it moves on once its slaves find no ore.
 
 ## D-072 — The slave miner's AI count and sounds wait for M5 (2026-12-15, M4)
 Context: [General] `AISlaveMinerNumber` gives the miners an AI keeps, a value per

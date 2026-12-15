@@ -78,23 +78,23 @@ the engine checks both. Its slaves look for ore within the slave scan around it.
 kick delay a deployed miner that stands idle takes stock: if its slaves have found no ore
 over the whole delay, it calls them in and undeploys to look further off; if not, and its
 nearest ore outside its own footprint lies within the short scan but farther than the
-correction, it calls them in and undeploys to move up to that ore. A deployed form that a
-deploy brought down where its stock-take would move it up at once never moves up; a seek
+correction, it calls them in and undeploys to move up to that ore. A deployed form that its
+seek brought down where its stock-take would move it up at once never moves up; the seek
 brings it down there only where no site would let it stay. It stays while its slaves find
 ore, since moving up would only bring it down where it would only gather again, or where it
 stood when nowhere ahead lets it stand, and so back and forth while the ore lasts. One that
-no deploy made, as a map's, moves up. A miner that undeploys to seek seeks again at once,
-without the idle wait, and its seeking never deploys on a cell of a deployed form it has
-left since its slaves last found ore: the deployed form hands those cells to the form it
-undeploys into, with its own, and every other transform, whoever ordered it, hands them on
-as they are. Its rule judges a cell by the ore around it, as the terrain alone allows,
-while its slaves may still fail to reach that ore, as when walls shut it off or others'
-slaves have claimed it: a miner that left for want of ore would otherwise deploy where it
-stood again, or go back and forth between two such sites. Once a slave finds ore, the sites
-left may draw the miner again. A riding miner whose seek finds no site stands where it is:
-its slaves go out once if ore lies within their scan there, and stay in once they find
-none, so a site left whose ore comes free later, as when its walls go, draws the miner
-again only once a slave finds ore or a player's order sets it going. The bar is on
+a player, a script or a map brought down moves up. A miner that undeploys to seek seeks
+again at once, without the idle wait, and its seeking never deploys on a cell of a deployed
+form it has left since its slaves last found ore: the deployed form hands those cells to
+the form it undeploys into, with its own, and every other transform, whoever ordered it,
+hands them on as they are. Its rule judges a cell by the ore around it, as the terrain
+alone allows, while its slaves may still fail to reach that ore, as when walls shut it off
+or others' slaves have claimed it: a miner that left for want of ore would otherwise deploy
+where it stood again, or go back and forth between two such sites. Once a slave finds ore,
+the sites left may draw the miner again. A riding miner whose seek finds no site stands
+where it is: its slaves go out once if ore lies within their scan there, and stay in once
+they find none, so a site left whose ore comes free later, as when its walls go, draws the
+miner again only once a slave finds ore or a player's order sets it going. The bar is on
 deploying alone: the riding form's slaves may still gather the ore by a site left. ModEnc
 names these keys and the move toward better ore, but not the rest of the loop: the idle
 wait, the drive-and-deploy, the stock-taking and reading the correction as a distance are
@@ -297,6 +297,8 @@ Each of these is a test-map case below, checked against a break of what it tests
   gather: it goes to the first.
 - Ore the deployed miner would move up to, by which no deployed miner can stand: it comes
   down where it stood and stays.
+- A player's deploy short of the ore: the deployed miner moves up to it; only one that its
+  own seek brought down there stays.
 - Two sites left in turn for want of ore: the miner deploys at neither again until its
   slaves find ore, whoever deploys or undeploys it meanwhile.
 - A deployed miner hemmed in, with nowhere for a slave to come out: it leaves to seek ore.
@@ -336,8 +338,9 @@ New classes, each with what it extends and the interfaces it implements:
   `INotifySold`, `INotifyCashTransfer` and `ITransformActorInitModifier`. It lets slaves
   out, takes them in, frees them when it is sold or ground, seeks ore and hands its slaves
   over in `SlavesInit`, with `LeftSitesInit`, which holds the cells of the deployed forms
-  it left since its slaves last found ore, and, when it undeploys to seek, `SeekOreInit`.
-  `IsWithinDockRange` is the one range rule of the dock and the way back.
+  it left since its slaves last found ore, and, when it undeploys to seek, `SeekOreInit`,
+  or, when it deploys at the site its seek chose, `SeekSiteInit`. `IsWithinDockRange` is
+  the one range rule of the dock and the way back.
 - `SlaveChild`: extends `BaseSpawnerChild`; implements `INotifyIdle` and
   `INotifyOwnerChanged`. It holds `EnslavedCondition` while it has a miner, keeps
   `SlaveHarvest` running and leaves its miner when it changes hands alone.
@@ -429,6 +432,7 @@ on slaves freed, also ask whether each takes an order: none while enslaved, all 
 - Seeking ore — an idle miner drives to ore beyond its slaves' reach and deploys over it.
 - Ore gone — the deployed miner whose ore has run out moves on to the next ore.
 - Moving up — the deployed miner moves up to ore that its slaves must walk to.
+- Deployed short — a miner that a player deploys short of its ore moves up to it.
 - Deployed with slaves that found no ore standing by — they don't stop it, and the deployed
   miner moves on once none finds ore.
 - Moving on — the deployed miner whose slaves can't reach the ore by it, as walls shut it

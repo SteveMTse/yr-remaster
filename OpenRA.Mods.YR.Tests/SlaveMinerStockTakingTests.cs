@@ -69,6 +69,45 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(SlaveMinerStockTaking.WouldGather(nearestOreDistance, slaveScan), Is.EqualTo(wouldGather));
 		}
 
+		// The seek brings a miner down where it would move up at once only where no site would let it stay, so that form
+		// never moves up: moving up could only bring it down where it would only gather again, or where it stood.
+		[TestCase(Correction + 1)]
+		[TestCase(ShortScan)]
+		public void AFormTheSeekBroughtDownWhereItWouldMoveUpAtOnceNeverMovesUp(int nearestOreDistance)
+		{
+			Assert.That(SlaveMinerStockTaking.ForDeployedForm(ShortScan, Correction, true, () => nearestOreDistance), Is.Null);
+		}
+
+		[TestCase(null)]
+		[TestCase(Correction)]
+		[TestCase(ShortScan + 1)]
+		public void AFormTheSeekBroughtDownWhereItWouldNotMoveUpKeepsItsRules(int? nearestOreDistance)
+		{
+			var rules = SlaveMinerStockTaking.ForDeployedForm(ShortScan, Correction, true, () => nearestOreDistance);
+
+			Assert.That(rules, Is.Not.Null);
+			Assert.That(rules.MovesUp(Correction + 1), Is.True);
+		}
+
+		// A player, a script or a map may bring a miner down short of a field, and it moves up into the field. A map makes
+		// its actors before the path finder can measure anything, so such a form is never measured.
+		[Test]
+		public void AFormNoSeekBroughtDownMovesUpAndIsNeverMeasured()
+		{
+			var measured = 0;
+			int? Measure()
+			{
+				measured++;
+				return Correction + 1;
+			}
+
+			var rules = SlaveMinerStockTaking.ForDeployedForm(ShortScan, Correction, false, Measure);
+
+			Assert.That(rules, Is.Not.Null);
+			Assert.That(rules.MovesUp(Correction + 1), Is.True);
+			Assert.That(measured, Is.Zero);
+		}
+
 		[TestCase(-1, Correction)]
 		[TestCase(ShortScan, -1)]
 		public void TheRulesRefuseNegativeDistances(int shortScan, int correction)
