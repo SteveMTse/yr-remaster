@@ -279,7 +279,9 @@ class Runner:
         try:
             while st.phase != "done":
                 try:
-                    if not self._prepared:
+                    # A whole answer kept from a run whose check failed is checked before anything else: it
+                    # needs neither the server nor the model, which may be gone by the time it is checked.
+                    if not self._prepared and not (st.phase == "answer" and st.answer_finished):
                         self._prepare()
                     self._step()
                 except RunFailed:
