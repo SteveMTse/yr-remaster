@@ -210,7 +210,8 @@ WhenTransformed = function(case, miner, cell, onTransformed)
 end
 
 -- What is wrong with slaves freed as ordinary infantry: nil when every one of them is out, the owner's, without
--- a miner and without a load. The first problem in the table's order is reported, so a case says what it saw.
+-- a miner and without a load, and takes orders again. The first problem in the order checked is reported, so a
+-- case says what it saw.
 FreedProblem = function(slaves, owner)
 	for _, slave in ipairs(slaves) do
 		if slave.IsDead then
@@ -223,6 +224,8 @@ FreedProblem = function(slaves, owner)
 			return "a slave still has its miner"
 		elseif slave.Fullness > 0 then
 			return "a slave kept its load"
+		elseif not slave.AcceptsOrder("Move") then
+			return "a slave still turns orders away"
 		end
 	end
 
@@ -230,7 +233,7 @@ FreedProblem = function(slaves, owner)
 end
 
 -- What is wrong with slaves that stay their miner's: nil when every one of them is alive, the owner's and works
--- for the miner, which has all of them as its own.
+-- for the miner, which has all of them as its own, and none takes an order from a player or a bot.
 LinkProblem = function(slaves, miner, owner)
 	for _, slave in ipairs(slaves) do
 		if slave.IsDead then
@@ -239,6 +242,8 @@ LinkProblem = function(slaves, miner, owner)
 			return "a slave is " .. slave.Owner.InternalName .. "'s"
 		elseif slave.SlaveMiner ~= miner then
 			return "a slave left its miner"
+		elseif slave.AcceptsOrder("Move") then
+			return "a slave takes orders"
 		end
 	end
 

@@ -1303,3 +1303,25 @@ Consequences: every harvester claims its cell again, as before that commit: the 
 the RA2 mod's harvesters, the cells a player's harvest order picks and those the
 harvester bot module sends idle harvesters to. Upstream's bleed still lacks the line; the
 patch is an upstream candidate.
+
+## D-076 — An enslaved slave takes no orders (2026-12-15, M4)
+Context: a slave works for its miner through `SlaveHarvest`, which its `SlaveChild`
+queues again whenever it goes idle. An order replaces that activity, and an order that
+never ends, such as a guard, or a harvest order, which ends only once no ore is left,
+takes the slave out of its work for good. A player may select a slave and order it, and
+the engine's harvester bot module orders the idle harvesters it finds, slaves among them,
+in the tick between one activity's end and the next. ModEnc names a voice for an enslaved
+slave's selection, so it is selectable, but says nothing of orders.
+Decision: while a slave has a miner, its `enslaved` condition enables the engine's
+`RejectsOrders` with no list, which turns every order away. The world's check of each
+order, from a player or a bot, asks it, and the move cursor shows the order refused. The
+slave stays selectable, and takes orders again once it is freed.
+Rejected: queuing the work again in the same tick as an activity ends
+(`INotifyBecomingIdle`), which shuts out the bot's order but not a player's, and would
+queue it too for a slave that ends its walk back by going in; and letting a player's
+order through and taking the slave back once it ends, which loses it to an order that
+never ends.
+Consequences: whether the original lets a player order a slave is to be checked against
+the game in M5; if it does, the orders it allows join `RejectsOrders`' exceptions. Test
+maps check each linked slave's refusal and each freed slave's acceptance through Lua's
+`AcceptsOrder`.
