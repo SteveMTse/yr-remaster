@@ -1,0 +1,159 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System.Collections.Generic;
+using NUnit.Framework;
+using OpenRA.GameRules;
+using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.YR.Traits;
+
+namespace OpenRA.Mods.YR.Tests
+{
+	// A miner whose slaves can't gather, or whose search makes no sense, fails at load instead of in a game.
+	[TestFixture]
+	public class SlaveMinerParentInfoTest
+	{
+		// A slave that a miner accepts: the slave child and harvester traits, with the harvester's resources and search.
+		static ActorInfo Slave(string name, string resources = "Ore, Gems", string radius = "9")
+		{
+			return new ActorInfo(name,
+				TraitYaml.Load<SlaveChildInfo>(("EnslavedCondition", "enslaved")),
+				Harvester(resources, radius),
+				Stores(resources));
+		}
+
+		static HarvesterInfo Harvester(string resources = "Ore, Gems", string radius = "9")
+		{
+			return TraitYaml.Load<HarvesterInfo>(("Resources", resources), ("SearchFromProcRadius", radius));
+		}
+
+		// The rules refuse a harvester that gathers what its actor can't store.
+		static StoresResourcesInfo Stores(string resources = "Ore, Gems")
+		{
+			return TraitYaml.Load<StoresResourcesInfo>(("Capacity", "20"), ("Resources", resources));
+		}
+
+		// Puts the given slaves in the rules, or one slave named "slave" when none are given, runs the check and returns
+		// the miner's info.
+		static SlaveMinerParentInfo Check((string Key, string Value)[] minerFields, params ActorInfo[] slaves)
+		{
+			if (slaves.Length == 0)
+				slaves = new[] { Slave("slave") };
+
+			var actors = new Dictionary<string, ActorInfo>();
+			foreach (var slave in slaves)
+				actors[slave.Name] = slave;
+
+			var rules = new Ruleset(actors, new Dictionary<string, WeaponInfo>(), null, null, null, null, null);
+			var miner = TraitYaml.Load<SlaveMinerParentInfo>(minerFields);
+			miner.RulesetLoaded(rules, new ActorInfo("miner", miner));
+			return miner;
+		}
+
+		static void AssertRefused(TestDelegate check, string named)
+		{
+			var error = Assert.Throws<YamlException>(check);
+			Assert.That(error.Message, Does.Contain("miner").And.Contain(named));
+		}
+
+		[Test]
+		public void AValidMinerIsAccepted()
+		{
+			Assert.DoesNotThrow(() => Check(new[] { ("Actors", "slave") }));
+		}
+
+		[Test]
+		public void ASlaveNamedInCapitalsIsFound()
+		{
+			Assert.DoesNotThrow(() => Check(new[] { ("Actors", "Slave") }));
+		}
+
+		[Test]
+		public void TheSlaveHarvesterGivesTheMinerItsResourcesAndScan()
+		{
+			var miner = Check(new[] { ("Actors", "slave") });
+			Assert.Multiple(() =>
+			{
+				Assert.That(miner.SlaveResources, Is.EqualTo(new[] { "Ore", "Gems" }));
+				Assert.That(miner.SlaveScan, Is.EqualTo(9));
+			});
+		}
+
+		[Test]
+		public void TheFirstSlaveHarvesterSpeaksForAll()
+		{
+			var miner = Check(new[] { ("Actors", "slave, other") }, Slave("slave"), Slave("other", "Gems", "3"));
+			Assert.Multiple(() =>
+			{
+				Assert.That(miner.SlaveResources, Is.EqualTo(new[] { "Ore", "Gems" }));
+				Assert.That(miner.SlaveScan, Is.EqualTo(9));
+			});
+		}
+
+		[Test]
+		public void AMinerWithoutSlavesIsRefused()
+		{
+			AssertRefused(() => Check(new[] { ("Actors", "") }), "Actors");
+		}
+
+		[Test]
+		public void AnUnknownSlaveIsRefused()
+		{
+			AssertRefused(() => Check(new[] { ("Actors", "drone") }), "drone");
+		}
+
+		[Test]
+		public void ASlaveWithoutTheSlaveChildTraitIsRefused()
+		{
+			var slave = new ActorInfo("slave", Harvester(), Stores());
+			AssertRefused(() => Check(new[] { ("Actors", "slave") }, slave), "SlaveChild");
+		}
+
+		[Test]
+		public void ASlaveWithoutTheHarvesterTraitIsRefused()
+		{
+			var slave = new ActorInfo("slave", TraitYaml.Load<SlaveChildInfo>(("EnslavedCondition", "enslaved")));
+			AssertRefused(() => Check(new[] { ("Actors", "slave") }, slave), "Harvester");
+		}
+
+		[TestCase("ReloadDelay", "-1")]
+		[TestCase("LongScan", "-1")]
+		[TestCase("ShortScan", "-1")]
+		[TestCase("ScanCorrection", "-1")]
+		[TestCase("KickDelay", "-1")]
+		[TestCase("DockRange", "-1c0")]
+		public void ANegativeFieldIsRefused(string field, string value)
+		{
+			AssertRefused(() => Check(new[] { ("Actors", "slave"), (field, value) }), field);
+		}
+
+		[Test]
+		public void EveryFieldAtZeroIsAccepted()
+		{
+			Assert.DoesNotThrow(() => Check(new[]
+			{
+				("Actors", "slave"),
+				("ReloadDelay", "0"),
+				("LongScan", "0"),
+				("ShortScan", "0"),
+				("ScanCorrection", "0"),
+				("KickDelay", "0"),
+				("DockRange", "0c0")
+			}));
+		}
+
+		[Test]
+		public void AnInitialActorCountAboveTheNumberOfSlavesIsRefused()
+		{
+			AssertRefused(() => Check(new[] { ("Actors", "slave"), ("InitialActorCount", "2") }), "InitialActorCount");
+		}
+	}
+}
