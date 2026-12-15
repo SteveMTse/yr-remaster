@@ -187,16 +187,18 @@ RunGrinderHeld = function(onDone)
 		Trigger.AfterDelay(GrinderHoldTime, function() released = true end)
 
 		-- The grinder's footprint comes from the importer, so the door's cell isn't known here: a unit that has left
-		-- its start and stands still while the grinder is held is taken to be waiting at its door.
+		-- its start and then stands still while the grinder is held is taken to be waiting at its door. Its position is
+		-- watched every tick, not its cell, since a unit walking into a building keeps its cell all the way in.
 		Trigger.AfterDelay(DoorCheck, function()
 			if unit.IsDead then
 				return
 			end
 
-			local cell = unit.Location
-			Trigger.AfterDelay(StandStill, function()
-				waited = not unit.IsDead and unit.IsInWorld and unit.Location == cell and cell ~= start
-			end)
+			local door = unit.CenterPosition
+			local left = unit.Location ~= start
+			TestMap.Poll(1, StandStill, function()
+				return unit.IsDead or not unit.IsInWorld or unit.CenterPosition ~= door
+			end, function() end, function() waited = left end)
 		end)
 	end)
 end
