@@ -1,6 +1,7 @@
 --[[
    Regression test for the slave miner's work, its deaths and its transforms (smin, yarefn and slav): what
-   becomes of a miner's slaves when their miner is killed, deployed into a yarefn or ordered away from ore.
+   becomes of a miner's slaves when their miner is killed, deployed into a yarefn or ordered away from ore,
+   and that no transport takes the miner for now.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py slave-miner
@@ -18,7 +19,8 @@
      moving-away          an smin ordered away from every ore calls all its slaves in as it goes;
      ran-dry              an smin standing by ore that runs out takes its slaves back in;
      undeploy-lacking     a yarefn undeployed while slaves that found no ore are out hands them to the smin, which
-                          takes them in once none finds ore.
+                          takes them in once none finds ore;
+     no-transport         a click on a transport that takes tanks gives an smin no order to go in.
    No number of slaves is written here: each case reads them from #miner.Slaves through the shared helpers.
    The cases run one after another through TestMap.RunInTurn, the camera looking at a case's lane as it starts;
    a failed case ends the run and the later ones fail as not run. The waits for work are slave-miner-test.lua's.
@@ -37,6 +39,12 @@ TransformReturningLane = CPos.New(64, 32)
 MovingAwayLane = CPos.New(88, 32)
 RanDryLane = CPos.New(112, 32)
 UndeployLackingLane = CPos.New(64, 56)
+NoTransportLane = CPos.New(84, 48)
+
+-- The two transports that take vehicles, and the tank that shows they do, beside no-transport's smin.
+NoTransportTypes = { "lcrf", "sapc" }
+NoTransportOffsets = { CVec.New(4, -2), CVec.New(4, 2) }
+ProbeOffset = CVec.New(0, 3)
 
 -- Where moving-away sends its smin, past every ore rectangle on the map, so no slave can reach ore from there.
 MovingAwayDestination = CPos.New(76, 52)
@@ -428,14 +436,47 @@ RunUndeployLacking = function(onDone)
 	end)
 end
 
+-- Which transports take the smin in the original, and what then becomes of its slaves out at work, is left for
+-- M5's checks against the game; until then none takes it.
+RunNoTransport = function(onDone)
+	TestMap.Look(NoTransportLane)
+
+	local smin = CreateMiner("smin", NoTransportLane)
+	local probe = Actor.Create("htnk", true, { Owner = Tester, Location = NoTransportLane + ProbeOffset })
+	local transports = { }
+	for i, type in ipairs(NoTransportTypes) do
+		transports[i] = Actor.Create(type, true, { Owner = Tester, Location = NoTransportLane + NoTransportOffsets[i] })
+	end
+
+	Trigger.AfterDelay(SettleDelay, function()
+		for _, transport in ipairs(transports) do
+			if probe.ClickOrderFor(transport) ~= "EnterTransport" then
+				TestMap.Report("no-transport", false, "a click on the " .. transport.Type .. " doesn't send a tank in")
+				return
+			end
+
+			if smin.ClickOrderFor(transport) == "EnterTransport" then
+				TestMap.Report("no-transport", false, "a click on the " .. transport.Type .. " sends the smin in")
+				return
+			end
+		end
+
+		TestMap.Report("no-transport", true, "a click on a transport that takes tanks gives the smin no order to go in")
+		Clear(smin.Slaves)
+		Clear({ smin, probe })
+		Clear(transports)
+		onDone()
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("slave-miner", {
 		"freed-with-ore", "killed-inside", "killed-by-no-one", "transform-out", "side-by-side",
 		"transform-in", "transform-returning", "moving-away", "ran-dry",
-		"undeploy-lacking"
+		"undeploy-lacking", "no-transport"
 	})
 
 	TestMap.RunInTurn({ RunFreedWithOre, RunKilledInside, RunKilledByNoOne, RunTransformOut, RunSideBySide,
 		RunTransformIn, RunTransformReturning, RunMovingAway, RunRanDry,
-		RunUndeployLacking })
+		RunUndeployLacking, RunNoTransport })
 end

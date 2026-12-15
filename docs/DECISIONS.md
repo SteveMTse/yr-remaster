@@ -1325,3 +1325,17 @@ Consequences: whether the original lets a player order a slave is to be checked 
 the game in M5; if it does, the orders it allows join `RejectsOrders`' exceptions. Test
 maps check each linked slave's refusal and each freed slave's acceptance through Lua's
 `AcceptsOrder`.
+
+## D-077 — No transport takes the slave miner for now (2026-12-15, M4)
+Context: the undeployed miner inherits the vehicles' `Passenger`, so the transports that
+carry vehicles would take it in, and its slaves out at work would be left gathering for a
+miner gone from the world. What the original does is not known: which transports take the
+miner and what becomes of its slaves then.
+Decision: the miner's `Passenger` has a cargo type of its own, `SlaveMiner`, which no
+transport takes.
+Rejected: removing the trait, which wouldn't hold, since the rules import, merged after
+our rules, writes a `Passenger` for any actor whose rules give a size; and guessing what
+becomes of the slaves.
+Consequences: M5 checks against the game which transports take the miner and what its
+slaves do then, and adds the cargo type to those transports with that behaviour. A test
+map checks that no transport that takes vehicles takes the miner.

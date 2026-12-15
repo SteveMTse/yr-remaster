@@ -92,6 +92,10 @@ smin:
 		ShowTicks: True
 		TickRate: 10
 		UseStorage: false
+	# A cargo type of its own, which no transport takes for now: which transports take it in the original, and what
+	# becomes then of its slaves out at work, are left for M5's checks against the game (D-077).
+	Passenger:
+		CargoType: SlaveMiner
 	Transforms:
 		IntoActor: yarefn
 		Offset: -1,-1
