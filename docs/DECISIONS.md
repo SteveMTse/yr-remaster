@@ -1324,8 +1324,8 @@ in the tick between one activity's end and the next. ModEnc names a voice for an
 slave's selection, so it is selectable, but says nothing of orders.
 Decision: while a slave has a miner, its `enslaved` condition enables the engine's
 `RejectsOrders` with no list, which turns every order away. The world's check of each
-order, from a player or a bot, asks it, and the move cursor shows the order refused. The
-slave stays selectable, and takes orders again once it is freed.
+order, from a player or a bot, asks it, so a player's cursor offers the slave no order.
+The slave stays selectable, and takes orders again once it is freed.
 Rejected: queuing the work again in the same tick as an activity ends
 (`INotifyBecomingIdle`), which shuts out the bot's order but not a player's, and would
 queue it too for a slave that ends its walk back by going in; and letting a player's
