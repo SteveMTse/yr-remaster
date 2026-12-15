@@ -93,13 +93,14 @@ namespace OpenRA.Mods.YR.Traits
 
 			public override bool CanTargetActor(Actor self, Actor target, TargetModifiers modifiers, ref string cursor)
 			{
-				// The world turns the order away from an actor that rejects it, as a slave at work does, so its cursor
-				// mustn't offer it, as Mobile's move cursor doesn't.
-				if (!self.AcceptsOrder(GrindOrder))
+				var grinder = target.TraitOrDefault<Grinder>();
+				if (grinder == null || !grinder.Accepts(target, self))
 					return false;
 
-				var grinder = target.TraitOrDefault<Grinder>();
-				return grinder != null && grinder.Accepts(target, self);
+				// The world turns the order away from an actor that rejects it, as a slave at work does, so its cursor
+				// mustn't offer it, as Mobile's move cursor doesn't. Asked last, since the engine's check allocates and
+				// the cursor asks it for every selected unit each frame.
+				return self.AcceptsOrder(GrindOrder);
 			}
 
 			public override bool CanTargetFrozenActor(Actor self, FrozenActor target, TargetModifiers modifiers, ref string cursor)
