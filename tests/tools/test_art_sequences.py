@@ -44,8 +44,10 @@ def test_the_table_is_the_specified_one() -> None:
         "Cheer": "cheer",
         "SecondaryFire": "shoot-secondary",
         "SecondaryProne": "prone-shoot-secondary",
+        "Shovel": "harvest",
+        "Carry": "carry",
     }
-    ignored = {"Guard", "Die3", "Die4", "Die5", "DeployedIdle", "Undeploy", "Panic"}
+    ignored = {"Guard", "Die3", "Die4", "Die5", "DeployedIdle", "Undeploy", "Panic", "FireUpSounds"}
     assert set(art_sequences.IGNORED) == ignored
 
 
@@ -93,7 +95,7 @@ def test_an_empty_deploy_has_no_undeploy() -> None:
 
 
 def test_the_ignored_names_give_nothing() -> None:
-    """The engine draws these deaths with effects and has no guard or panic animation for soldiers."""
+    """The engine draws these deaths with effects, has no guard or panic animation, and no sounds yet."""
     section = dict.fromkeys(art_sequences.IGNORED, "5,2,0")
     assert art_sequences.convert(section, "TestSequence") == {}
 

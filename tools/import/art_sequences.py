@@ -33,12 +33,15 @@ INFANTRY_SEQUENCES: Final[Mapping[str, str]] = {
     "Cheer": "cheer",
     "SecondaryFire": "shoot-secondary",
     "SecondaryProne": "prone-shoot-secondary",
+    "Shovel": "harvest",
+    "Carry": "carry",
 }
 
-# Known animations with no sequence: the engine draws these deaths with effect files and has no guard or
-# panic animation for soldiers, and the reversed deploy replaces the art rules' undeploy.
+# Known entries with no sequence: the engine draws these deaths with effect files and has no guard or
+# panic animation for soldiers, the reversed deploy replaces the art rules' undeploy, and the sounds an
+# animation plays wait for the sound import, as the original's other sounds do.
 IGNORED: Final[frozenset[str]] = frozenset(
-    {"Guard", "Die3", "Die4", "Die5", "DeployedIdle", "Undeploy", "Panic"}
+    {"Guard", "Die3", "Die4", "Die5", "DeployedIdle", "Undeploy", "Panic", "FireUpSounds"}
 )
 
 # Every soldier in the original's art faces eight ways.
