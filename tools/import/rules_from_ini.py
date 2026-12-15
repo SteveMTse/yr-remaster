@@ -58,6 +58,7 @@ _FLAG_INHERIT_ROW_KEYS = frozenset({"ini", "list", "inherits_if", "default", "ke
 
 
 _GENERAL_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
+_GENERAL_ROW_OPTIONAL = frozenset({"with_trait"})
 
 
 _GENERAL_WEAPON_ROW_KEYS = frozenset({"prefix", "weapon"})
@@ -240,13 +241,15 @@ class GeneralRow:
     """One actor field read from a key of `[General]`, which no actor's section holds (D-059).
 
     Every mapped actor whose resolved rules have exactly `trait` takes the key's value as `field`, as the
-    dominator's power takes how far it reaches.
+    dominator's power takes how far it reaches. A row may name a second trait, `with_trait`, that an actor
+    must also have, so that the row sets only those actors.
     """
 
     ini: str
     trait: str
     field: str
     conversion: str
+    with_trait: str | None = None
 
 
 @dataclass(frozen=True)
@@ -561,8 +564,9 @@ def _general_rows(data: dict[str, object]) -> tuple[GeneralRow, ...]:
             trait=_text(entry, "trait", where),
             field=_text(entry, "field", where),
             conversion=_conversion(entry, where),
+            with_trait=_text(entry, "with_trait", where) if "with_trait" in entry else None,
         )
-        for where, entry in _entries(data, "general", _GENERAL_ROW_KEYS)
+        for where, entry in _entries(data, "general", _GENERAL_ROW_KEYS, _GENERAL_ROW_OPTIONAL)
     )
 
 
@@ -1221,7 +1225,10 @@ def _import_general(
     tree: Tree,
     summary: ImportSummary,
 ) -> None:
-    """Import each `[[general]]` row's key from `[General]` into the actors that have its trait (D-059)."""
+    """Import each `[[general]]` row's key from `[General]` into the actors that have its trait (D-059).
+
+    A row that names `with_trait` sets only the actors whose node also has that trait.
+    """
     general = rules.section("General")
     for row in mapping.general_rows:
         if general is None:
@@ -1233,6 +1240,8 @@ def _import_general(
         if text is None:
             continue
         for actor_key, _, node in _mapped_actors(rules, mapping, actors):
+            if row.with_trait is not None and row.with_trait not in node.nodes:
+                continue
             trait_node = node.nodes.get(row.trait)
             if trait_node is None:
                 continue

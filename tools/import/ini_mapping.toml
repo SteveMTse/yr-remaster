@@ -28,7 +28,8 @@
 # and the level's number, of every controller that holds any number of units.
 # [[flag_inherit]] rows make each actor of `list` whose section's `ini` reads as `inherits_if`,
 # a missing flag reading as `default`, inherit `template` under `key`.
-# [[general]] rows set `field` of every actor's `trait` from a key of [General].
+# [[general]] rows set `field` of every actor's `trait` from a key of [General]; a row's
+# `with_trait` limits it to the actors that also have that trait.
 # [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's Verses, come
 # from [General]'s keys under `prefix`.
 
@@ -444,3 +445,56 @@ ini = "Acceleration"
 trait = "BallisticMissile"
 field = "Acceleration"
 conversion = "acceleration"
+
+# A slave miner's slaves are the type its section names, once per place.
+[[spawner]]
+trait = "SlaveMinerParent"
+field = "Actors"
+type_key = "Enslaves"
+count_key = "SlavesNumber"
+
+# How long a lost slave takes to replace, and how long a slave rests after it unloads.
+[[actor]]
+ini = "SlaveRegenRate"
+trait = "SlaveMinerParent"
+field = "RespawnTicks"
+conversion = "frames"
+
+[[actor]]
+ini = "SlaveReloadRate"
+trait = "SlaveMinerParent"
+field = "ReloadDelay"
+conversion = "frames"
+
+# How a slave miner seeks ore (docs/design/slave-miner.md).
+[[general]]
+ini = "SlaveMinerLongScan"
+trait = "SlaveMinerParent"
+field = "LongScan"
+conversion = "integer"
+
+[[general]]
+ini = "SlaveMinerShortScan"
+trait = "SlaveMinerParent"
+field = "ShortScan"
+conversion = "integer"
+
+[[general]]
+ini = "SlaveMinerScanCorrection"
+trait = "SlaveMinerParent"
+field = "ScanCorrection"
+conversion = "integer"
+
+[[general]]
+ini = "SlaveMinerKickFrameDelay"
+trait = "SlaveMinerParent"
+field = "KickDelay"
+conversion = "frames"
+
+# Only a slave's harvester takes how far a slave looks for ore around its miner.
+[[general]]
+ini = "SlaveMinerSlaveScan"
+trait = "Harvester"
+field = "SearchFromProcRadius"
+conversion = "integer"
+with_trait = "SlaveChild"
