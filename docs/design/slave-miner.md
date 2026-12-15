@@ -29,13 +29,15 @@ the world while they are inside. Its children come back with `EnterCarrierParent
 
 The engine gives the rest, with traps. `Enter` completes only when the unit stands on the
 target's position after its last step, so a moving target makes the entry fail and end. The
-stock `Refinery` needs a sprite body and a dock host on the same actor, which a voxel
-vehicle cannot have. A dock client manager takes a host as soon as any client accepts it,
-and `IsDockingPossible` is virtual. `Transforms` queues the old actor's disposal, then
-builds the new one, and the old actor's `Disposing` runs after that: a parent's `Disposing`
-disposes every child it still tracks, even one handed to the new actor. `Cargo` hands its
-passengers to the new actor in an init of their own, through `ITransformActorInitModifier`,
-but nothing in it then stops its old `Disposing` from disposing them as well.
+stock `Refinery` asks for a sprite body it never uses, which a voxel vehicle cannot have. A
+dock client manager takes a host as soon as any client accepts it, and `IsDockingPossible`
+is virtual. The stock dock moves a client onto its exact cell and facing before the dock
+begins, which a host on the move never holds still for. `Transforms` queues the old actor's
+disposal, then builds the new one, and the old actor's `Disposing` runs after that: a
+parent's `Disposing` disposes every child it still tracks, even one handed to the new
+actor. `Cargo` hands its passengers to the new actor in an init of their own, through
+`ITransformActorInitModifier`, but nothing in it then stops its old `Disposing` from
+disposing them as well.
 
 Upstream's spawner says nothing of ore or of selling, and ModEnc adds that the
 [AudioVisual] slave-miner deploy keys have no effect. Both are picked up where they bite
@@ -56,24 +58,29 @@ sound that plays when they are freed.
 
 The miner seeks ore by itself, with ranges and a delay read from [General]:
 `SlaveMinerLongScan`, `SlaveMinerShortScan`, `SlaveMinerSlaveScan`,
-`SlaveMinerScanCorrection` and `SlaveMinerKickFrameDelay`. An undeployed miner with no
-orders looks for ore within the long scan, drives to it and deploys. Its slaves look for
-ore within the slave scan around it. A deployed miner whose slaves have found none for the
-kick delay calls them in, undeploys and looks again. One that finds a spot within the short
-scan better by more than the correction moves up to it. ModEnc names these keys and the
-move toward better ore, but not the rest of the loop: the drive-and-deploy and the call-in
-at the kick delay are our reading. A player's order stops the seeking until the miner is
-idle again.
+`SlaveMinerScanCorrection` and `SlaveMinerKickFrameDelay`. An undeployed miner that has
+stood idle for the kick delay looks for the nearest ore within the long scan, drives up to
+it and deploys there. Its slaves look for ore within the slave scan around it. Once every
+kick delay a deployed miner takes stock: if its slaves have found no ore over the whole
+delay, it calls them in and undeploys to look further off; if not, and its nearest ore lies
+within the short scan but farther than the correction, it calls them in and undeploys to
+move up to that ore. ModEnc names these keys and the move toward better ore, but not the
+rest of the loop: the idle wait, the drive-and-deploy, the stock-taking and reading the
+correction as a distance are our reading, a DECISIONS entry. A player's order stops the
+seeking until the miner is idle again. `SlaveMinerSeeking` holds these rules in whole ticks
+and cells, apart from the world, so that tests can pin them down.
 
 ### The AI
 
 The AI keeps as many miners as [General] `AISlaveMinerNumber` gives for its difficulty. It
 counts deployed ones too: ModEnc says the original doesn't count a deployed miner, so its
-AI keeps adding miners, a quirk we don't copy (a DECISIONS entry). The engine's harvester
-bot module orders every idle unit that has a `Harvester` to the ore, slaves included, so it
-must leave slaves alone (Open questions), and a bot module of ours, `SlaveMinerBotModule`,
-keeps the miners and deploys them by ore, which the engine's MCV module, built to deploy by
-the base, can't.
+AI keeps adding miners, a quirk we don't copy (a DECISIONS entry). A bot module of ours,
+`SlaveMinerBotModule`, keeps the miners and deploys them by ore, which the engine's MCV
+module, built to deploy by the base, can't. The engine's harvester module would order
+slaves too, as they have a `Harvester`, but it orders only idle harvesters in the world and
+those whose top-level activity is a `FindAndDeliverResources` that found nothing. A slave
+inside its miner is out of the world, and one outside always runs `SlaveHarvest`, which its
+`SlaveChild` queues again whenever it goes idle, so the module never orders a slave.
 
 ### Sounds
 
@@ -83,34 +90,39 @@ slave's selection voice while it is enslaved is `VoiceSelectEnslaved`.
 
 ### Riding in and out
 
-A slave rides inside the miner while it moves, or while it has no ore within reach, and
-comes out when it stands with ore in reach. The deployed form always lets them out. A slave
-that has unloaded goes back in when the miner is on the move. This is the carrier's
-launch-and-recall applied to ore instead of targets.
+A slave rides inside the undeployed miner while it moves, or while no ore lies within its
+slave scan of it, and comes out when the miner stands still with ore in reach. The deployed
+form always lets them out. A slave that is out goes back in when the miner moves off. This
+is the carrier's launch-and-recall applied to ore instead of targets.
 
 ### Following a moving miner
 
-A slave on its way back to a miner that moves follows it: the dock position is live, and
-`MoveOnto` re-paths whenever the target's cell changes. A slave recalled to a moving miner
-instead runs an activity of ours that follows the miner, as `MoveOnto` does, and is taken
-in once it is within a short range of it — a field of the parent — out of the world as
-upstream's carrier children are.
+A slave on its way back to a miner that moves follows it. `SlaveDock` moves it with the
+engine's `MoveWithinRange`, which re-paths whenever the miner's cell changes, and lets it
+unload once it is within `DockRange` of the miner, a field of the parent with a default of
+ours, as no key names it. A slave recalled to a moving miner runs `ReturnToSlaveMiner`,
+which follows the miner the same way and is taken in within `DockRange`, out of the world
+as upstream's carrier children are.
 
 ### Delivering ore
 
 Each slave has the engine's `Harvester` with a dock type of its own that no refinery has,
 so a slave never delivers to a refinery. The miner's dock is `SlaveDock`, a `DockHost`
 subclass whose `IsDockingPossible` accepts only the slaves of that miner, so miners side by
-side never share them. A second dock client on the slave would add nothing: the manager
-takes a host when any client accepts it, so it could only widen the choice.
+side never share them, and as many at once as it has. A second dock client on the slave
+would add nothing: the manager takes a host when any client accepts it, so it could only
+widen the choice. The slave's `Harvester` searches for ore from its dock host, the miner,
+out to `SearchFromProcRadius`, which the importer sets from the slave scan. The dock itself
+is the engine's dock sequence, followed by a wait of `ReloadDelay` before the slave goes
+out again. A slave holds `EnslavedCondition` while it has a miner, which enables its
+`Harvester` and its dock client.
 
 ### Taking the ore
 
-The engine's `Refinery` needs a sprite body and a dock host on the same actor, which a
-voxel vehicle cannot have. So `SlaveMinerRefinery` implements `IAcceptResources` with the
-refinery's arithmetic — the player's resource values, the actor's
-`IResourceValueModifier`s, storage or discard — on both forms, so there is one code path
-for either form to take deliveries.
+Both forms take the ore with the engine's `Refinery`: the player's resource values, the
+actor's `IResourceValueModifier`s, storage or discard, as at any refinery. `RefineryInfo`
+asked for a sprite body it never used, which kept it off the vehicle; engine patch 0014
+drops that requirement (D-070).
 
 ### Deploying
 
@@ -178,7 +190,10 @@ Each of these is a test-map case below, checked against a break of what it tests
 ## Alternatives
 
 - `Enter` for the way back in: rejected, since it fails when the miner moves on.
-- The stock `Refinery` on the miner: rejected, since it needs a sprite body and dock host.
+- A refinery of our own on the miner: rejected, since engine patch 0014 lets the stock one
+  stand on a voxel vehicle (D-070), and a copy would drift from it.
+- The stock dock move: rejected, since it waits for an exact cell and facing that a moving
+  host never holds still for.
 - The stock dock type for the slaves: rejected, since they would deliver to any refinery.
 - A second dock client on the slave: rejected, since it can only widen the choice.
 - `Cargo` to carry the slaves: rejected — unload orders and the disposal trap it shares.
@@ -188,14 +203,22 @@ Each of these is a test-map case below, checked against a break of what it tests
 
 New classes, each with what it extends and the interfaces it implements:
 
-- `SlaveMinerParent`: extends `BaseSpawnerParent`; implements
-  `ITransformActorInitModifier`.
-- `SlaveChild`: extends `BaseSpawnerChild`; the condition it holds enables its harvesting.
+- `SlaveMinerParent`: extends `BaseSpawnerParent`; implements `ITick`,
+  `INotifyMoving`, `INotifySold` and `ITransformActorInitModifier`. It lets slaves out,
+  takes them in, seeks ore and hands its slaves over in `SlavesInit`.
+- `SlaveChild`: extends `BaseSpawnerChild`; implements `INotifyIdle`. It holds
+  `EnslavedCondition` while it has a miner and keeps `SlaveHarvest` running.
 - `SlaveDock`: a `DockHost` subclass; `IsDockingPossible` takes only the miner's own
-  slaves.
-- `SlaveMinerRefinery`: implements `IAcceptResources`; the stock refinery's arithmetic.
+  slaves; `QueueMoveActivity` follows the miner to `DockRange`; `QueueDockActivity` adds
+  the `ReloadDelay` wait.
+- `SlaveHarvest`: a slave's top-level activity; harvests with the engine's
+  `FindAndDeliverResources`, or rides back in when its miner calls it.
+- `ReturnToSlaveMiner`: follows the miner and is taken in within `DockRange`.
+- `SlaveMinerSeeking`: the seeking rules in whole ticks and cells: when an idle miner seeks
+  ore, and when a deployed one leaves or moves up.
 - `SlaveMinerBotModule`: a bot module; keeps `AISlaveMinerNumber` miners and deploys them
   by ore.
+- Engine patch 0014: the stock `Refinery` without its sprite-body requirement (D-070).
 
 Set in our YAML: each new trait on both forms names the frozen condition, `chronodisable`,
 and `SLAV` has the engine's `Harvester` with a dock type of its own that no refinery has.
@@ -237,10 +260,3 @@ One case per line; each names what it checks.
 - Chrono hold — no slave unloads, goes out or is made while the miner is held.
 - Miner sold — its slaves are freed to its owner as ordinary infantry.
 - `YAREFN` sold — its slaves are freed to its owner as ordinary infantry.
-
-## Open questions
-
-- The condition a slave holds while enslaved is unnamed, as is the key that sets it.
-- The parent's short recall range has no key named; what to call it is open.
-- How the engine's harvester bot module is kept off the slaves: a slave harvester it
-  doesn't index, or a small upstream-able check that lets an actor opt out of it.
