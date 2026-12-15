@@ -73,8 +73,8 @@ local slaveMiner = { "Tester", "Enemy", "Neutral", "SettleDelay", "WorkTimeout",
 files["mods/yr/maps/test/slave-miner"] = { read_globals = slaveMiner }
 files["mods/yr/maps/test/slave-miner-seek"] = { read_globals = slaveMiner }
 
--- The hands map also sends a miner into a grinder with the grinder maps' helper.
-local slaveMinerHands = { "GrindThen" }
+-- The hands map also sends a miner into a grinder with the grinder maps' helper, and waits as long as they do.
+local slaveMinerHands = { "GrindThen", "ReadyTimeout" }
 for _, name in ipairs(slaveMiner) do
 	slaveMinerHands[#slaveMinerHands + 1] = name
 end
