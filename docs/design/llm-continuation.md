@@ -94,10 +94,11 @@ is reached. All state is checkpointed to disk, so a killed run resumes.
 MacBook's model a raw reasoning segment can close the reasoning, give the answer and end the
 turn without a visible trace. Continued as reasoning, that text makes the model take its own
 answer for a draft and write it again: in a live test the model did so 38 times, until the
-request limit. So on such an engine a raw reasoning segment that stops at its token limit is
-compacted before the reply goes on (the notes keep whatever it held, reasoning or answer), and
-one that ends with an end-of-sequence gets an answer pass, behind a close marker we place
-ourselves. On the MLX engine the markers are visible and the reply simply continues.
+request limit. So on such an engine a raw reasoning segment that stops at its token limit, or
+is cut past the window, is compacted before the reply goes on, in whatever window the run goes
+on in (the notes keep whatever it held, reasoning or answer), and one that ends with an
+end-of-sequence gets an answer pass, behind a close marker we place ourselves. On the MLX
+engine the markers are visible and the reply simply continues.
 
 A model whose rendering can't be verified gets chat segments only: its continuation starts
 again from compacted notes, not from the exact token where it stopped, and when the notes leave
@@ -276,7 +277,7 @@ diagnostic, never with the partial text as its answer.
 | Server unreachable, stream or reply cut mid-answer | connection errors, a stream without its last event | keep the partial text; wait for the server with pauses growing from 10 s to 5 min, for up to `--max-wait` in all (default 2 h); continue from the partial text |
 | Stalled stream | no token for `--idle-timeout` | close the stream (the slot frees itself), then as above |
 | Prompt over the window | HTTP 400 naming the context length | before anything was generated: refuse; later: widen the margin (a thirty-second of the window, at least 128 tokens, within the cap) and, once the wider margin is seen to fit, compact |
-| Silent overflow | `prompt + completion > W` in the usage | drop the overflowing tail of the segment, off its answer first and then off its reasoning, and only then widen the margin, so that a run the wider margin no longer fits keeps none of the tail; reasoning cut goes on from what is left of it, which is condensed first once the wider margin is seen to fit (a run that fails as `outgrown` is taken up in a larger window, with room for it); an answer cut alone is asked for again, as is the answer of an answer pass cut in its reasoning; a compaction that overflowed is made again (Compaction) |
+| Silent overflow | `prompt + completion > W` in the usage | drop the overflowing tail of the segment, off its answer first and then off its reasoning, and only then widen the margin, so that a run the wider margin no longer fits keeps none of the tail; reasoning cut goes on from what is left of it, which is condensed first once the wider margin is seen to fit (a run that fails as `outgrown` is taken up in a larger window, with room for it), and in any window from a raw segment on an engine that hides the markers (Engines that hide the markers); an answer cut alone is asked for again, as is the answer of an answer pass cut in its reasoning; a compaction that overflowed is made again (Compaction) |
 | Prompt undercounted | the usage's prompt count above ours by more than the margin | keep the difference free from then on, on top of the margin (the largest difference seen), within the cap |
 | Compute error | HTTP 500 and the other 5xx but 502, 503 and 504; 408 or 429, or an error event in the stream | wait 10 s, doubling with each compute error in a row; on the second error in a row halve every later request's budget, to an eighth at least (not a compaction's or a chat answer pass's: neither can be continued, and notes cut short lose the code at their end). The budget is doubled back after 4 requests in a row succeed, after 8 once the run has halved it twice, after 16 once three times: a server that fails again soon after is still struggling. Any failed request, of whatever kind, starts that count again; any request that succeeds, a compaction's too, counts toward it and ends a row of errors. Errors at the smallest budget halve nothing and don't add to that count. The model's state is checked before the next request |
 | Memory refused | an error naming oMLX's prefill memory guard, whatever its status but 502, 503 and 504, checked before an overflow's, whose words its advice uses: the memory in use leaves too little for the prompt, as when a second model is loaded beside ours | wait 10 s, doubling with each refusal in a row up to 5 min, and send the request again. The prompt fits the window, so no budget, margin or compaction changes; each refusal counts toward `--max-recoveries` |

@@ -686,13 +686,19 @@ class Runner:
                 self._log("end-without-answer", kind=seg.kind)
                 self._force_answer("the reply ended without an answer")
         elif seg.finish == "length":
-            if seg.kind == "reasoning" and not self._markers_visible():
-                # The reply may have closed its reasoning unseen and be in its answer: continued as reasoning,
-                # the model would take its answer for a draft and start over. Its notes keep either.
-                self._log("hidden-markers", detail="compacting before the reply continues")
-                st.must_compact = True
+            self._compact_if_markers_hidden(seg)
         else:
             self._log("finish-unknown", kind=seg.kind, finish=seg.finish)
+
+    def _compact_if_markers_hidden(self, seg: _Segment) -> None:
+        """Compact before a raw reasoning segment cut short goes on, on an engine that hides the markers.
+
+        The reply may have closed its reasoning unseen and be in its answer: continued as reasoning, the model
+        would take its answer for a draft and start over. Its notes keep either. That is for what the reply
+        holds, not for room, so a run taken up in a larger window compacts it too."""
+        if seg.kind == "reasoning" and not self._markers_visible():
+            self._log("hidden-markers", detail="compacting before the reply continues")
+            self.state.must_compact = True
 
     def _restore_budget(self) -> None:
         """Double a budget halved for compute errors back, once enough requests in a row have succeeded.
@@ -1111,7 +1117,8 @@ class Runner:
 
         An answer cut alone came after whole reasoning, and is asked for again. Reasoning cut was still going
         on where the window ended, the answer with it: the reasoning goes on from there rather than to an
-        answer it didn't reach, and is condensed first where any of it is left, which this returns. In an
+        answer it didn't reach. Where any of it is left, it is condensed first for room, which this returns,
+        and, from a raw segment on an engine that hides the markers, as at the segment's token limit. In an
         answer pass, though, reasoning only leads to the answer the run asked for: it is asked for again."""
         st = self.state
         reasoning_chars, answer_chars = seg.new_chars()
@@ -1133,6 +1140,8 @@ class Runner:
         seg.overflowed = True
         if reasoning_drop and seg.kind != "answer-pass":
             st.phase, st.answer_finished = "reasoning", False
+            if st.reasoning_tokens > 0:
+                self._compact_if_markers_hidden(seg)
             return st.reasoning_tokens > 0
         if reasoning_drop:
             self._force_answer("the answer pass's reasoning ran past the window")

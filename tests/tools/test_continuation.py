@@ -946,6 +946,34 @@ def test_an_overflow_that_outgrows_the_window_leaves_a_larger_one_nothing_to_con
     assert fake.streamed()[sent].kind == "raw-reasoning"
 
 
+def test_a_raw_segment_cut_where_the_markers_hide_is_condensed_in_a_larger_window_too(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """On an engine that hides the markers, a raw segment cut past the window may have closed its reasoning
+    unseen, as one stopped at its limit may: the rerun of a run that outgrew its window condenses it before
+    it goes on, though the larger window has room for it as it is."""
+    fake.model = Model(**LLAMA)  # type: ignore[arg-type]
+    # 4681 tokens: room enough with the margin a run starts with, too little with the widest an overrun gives.
+    user = USER + "Note: the timetable is long. " * 635 + "\n"
+    # The chat, then the first raw segment, which runs 40 tokens past the window.
+    fake.faults = {2: Fault("overrun", extra_tokens=40)}
+
+    first = make_runner(fake, tmp_path, SHORT, user=user).run()
+
+    assert first.failure == "outgrown"
+    assert fake.streamed()[1].kind == "raw-reasoning"
+    saved = json.loads((tmp_path / "state.json").read_text())
+    assert saved["reasoning_tokens"] > 0
+    assert saved["must_compact"] is True
+
+    fake.model.window, fake.faults = 32768, {}
+    sent = len(fake.streamed())
+    again = make_runner(fake, tmp_path, SHORT, user=user).run()
+
+    assert again.validated
+    assert [r.kind for r in fake.streamed()[sent : sent + 2]] == ["compaction", "raw-reasoning"]
+
+
 def test_a_model_unloaded_mid_run_is_waited_for(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
     """No request may load a model by itself; the runner waits until it is loaded again."""
     fake.faults = {1: Fault("unload-after")}
