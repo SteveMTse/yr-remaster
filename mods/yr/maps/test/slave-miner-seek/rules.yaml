@@ -102,3 +102,23 @@ yarefn.noreturn:
 		IntoActor: smin.noreturn
 	RenderSprites:
 		Image: yarefn
+
+# ore-underneath's yarefn moves up to no ore, as its short scan reaches none, so it leaves only for want of ore,
+# wherever the ore its slaves gather lies. Their art is the smin's and the yarefn's.
+smin.underneath:
+	Inherits: smin
+	Transforms:
+		IntoActor: yarefn.underneath
+	RenderSprites:
+		Image: smin
+	RenderVoxels:
+		Image: smin
+
+yarefn.underneath:
+	Inherits: yarefn
+	SlaveMinerParent:
+		ShortScan: 0
+	Transforms:
+		IntoActor: smin.underneath
+	RenderSprites:
+		Image: yarefn

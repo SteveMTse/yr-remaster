@@ -9,7 +9,8 @@
    yarefn whose slaves find nowhere to come out undeploys to seek ore, an smin with nowhere its yarefn would stay
    deploys where its slaves would still gather, but where it would stay first, an smin goes back to no site it
    left until its slaves have found ore again, a yarefn with nowhere ahead to deploy comes down where it stood and
-   stays, and a yarefn a player deploys short of ore moves up to it all the same.
+   stays, a yarefn a player deploys short of ore moves up to it all the same, and a yarefn standing over ore moves
+   on once its slaves have gathered the ore they can reach.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py slave-miner-seek
@@ -52,7 +53,11 @@
                      runs out;
      no-site-ahead   a yarefn.sparse that the map makes by a row of ore it would move up to, along which a wall leaves
                      no yarefn room to stand, undeploys and finds nowhere ahead to deploy; once its slaves have found
-                     that ore, it comes back down where it stood and stays there while they gather.
+                     that ore, it comes back down where it stood and stays there while they gather;
+     ore-underneath  an smin.underneath that drives into a small field of ore and deploys in its middle, with a
+                     patch of ore a few cells off, turns into a yarefn.underneath that undeploys to seek more once its
+                     slaves have gathered the ore they can reach: none goes for the ore under it, which none could
+                     reach.
    How far a miner seeks is set by this map's rules, and no number of slaves is written here. The cases run one
    after another through TestMap.RunInTurn, the camera looking at a case's lane as it starts; a failed case ends
    the run and the later ones fail as not run. The waits for work are slave-miner-test.lua's.
@@ -299,6 +304,19 @@ NoSiteAheadRowLength = 12
 
 -- Longer than two of the stock-takes a yarefn.sparse takes, ten seconds apart.
 SettledWatch = DateTime.Seconds(25)
+
+-- Where ore-underneath's smin starts, beyond its slaves' reach of any ore, and the middle of the small field of ore it
+-- drives to and deploys on, which the yarefn it deploys into stands over. Besides the field's cells around the yarefn,
+-- its slaves gather a patch of ore a few cells east, from the first cell up to but not including the second.
+OreUnderneathLane = CPos.New(148, -33)
+OreUnderneathField = CPos.New(160, -33)
+OreUnderneathPatchFrom = CPos.New(163, -34)
+OreUnderneathPatchTo = CPos.New(165, -31)
+
+-- Time enough, once that patch is gone, for the slaves to gather what is left of the field around the yarefn and bring
+-- in their last loads, and for the yarefn to take stock twice and undeploy. One whose slaves went for the ore under it
+-- would stay for good.
+LeaveWait = DateTime.Seconds(60)
 
 -- Puts a gawall on each of cell's eight neighbours, which keeps every slave off the ore there, and returns them.
 WallOff = function(cell)
@@ -656,12 +674,57 @@ RunNoSiteAhead = function(onDone)
 	end, "smin.sparse")
 end
 
+RunOreUnderneath = function(onDone)
+	local case = "ore-underneath"
+	TestMap.Look(OreUnderneathField)
+
+	-- The smin drives with its slaves inside and deploys as it arrives, before any can come out onto the field and
+	-- stand where its deployed form would. The yarefn's slaves gather the field around it and the patch, and unload at
+	-- it. Once that ore is gone, a slave that finds no ore searches again from its dock's position, under the yarefn,
+	-- and must not go for the ore there, which it could never reach: the yarefn would never learn that its slaves find
+	-- none, and would stay for good.
+	local smin = CreateMiner("smin.underneath", OreUnderneathLane)
+	Trigger.AfterDelay(SettleDelay, function()
+		smin.Move(OreUnderneathField)
+		smin.Deploy()
+		FailIfDeployDropped(case, smin)
+	end)
+
+	WhenTransformed(case, smin, OreUnderneathField, function(yarefn)
+		TestMap.Poll(PollInterval, WorkTimeout, function()
+			return yarefn.IsDead or not AreaHoldsOre(OreUnderneathPatchFrom, OreUnderneathPatchTo)
+		end, function()
+			if yarefn.IsDead then
+				TestMap.Report(case, false, "the yarefn left before its slaves had gathered the ore beside it")
+				return
+			end
+
+			TestMap.Poll(PollInterval, LeaveWait, function()
+				return yarefn.IsDead
+			end, function()
+				WhenTransformed(case, yarefn, OreUnderneathField, function(undeployed)
+					TestMap.Report(case, true, "with the ore its slaves could reach gone, the yarefn standing over ore"
+						.. " undeployed to seek more")
+					Clear(undeployed.Slaves)
+					Clear({ undeployed })
+					onDone()
+				end, "smin.underneath")
+			end, function()
+				TestMap.Report(case, false, "the yarefn stayed though its slaves had gathered all the ore they could"
+					.. " reach")
+			end)
+		end, function()
+			TestMap.Report(case, false, "the yarefn's slaves never gathered the ore beside it")
+		end)
+	end, "yarefn.underneath")
+end
+
 WorldLoaded = function()
 	TestMap.Start("slave-miner-seek", { "seek-ore", "ore-gone", "move-up", "deployed-short", "deploy-lacking",
 		"moves-on", "stopped-undeploy", "unreachable", "hemmed-in", "lone-cells", "no-way-out", "sparse",
-		"stay-first", "no-return", "no-site-ahead" })
+		"stay-first", "no-return", "no-site-ahead", "ore-underneath" })
 
 	TestMap.RunInTurn({ RunSeekOre, RunOreGone, RunMoveUp, RunDeployedShort, RunDeployLacking, RunMovesOn,
 		RunStoppedUndeploy, RunUnreachable, RunHemmedIn, RunLoneCells, RunNoWayOut, RunSparse, RunStayFirst,
-		RunNoReturn, RunNoSiteAhead })
+		RunNoReturn, RunNoSiteAhead, RunOreUnderneath })
 end

@@ -1372,3 +1372,41 @@ becomes of the slaves.
 Consequences: M5 checks against the game which transports take the miner and what its
 slaves do then, and adds the cargo type to those transports with that behaviour. A test
 map checks that no transport that takes vehicles takes the miner.
+
+## D-078 — A harvester's search skips cells it can't enter (2026-12-15, M4)
+Context: in the engine's `FindAndDeliverResources`, a harvester searches for resources
+from the cell it last harvested, or, once nothing is left near that cell, from the cell
+of the dock it last unloaded at. The path search takes such a start cell as its target
+without entering it, even where nothing can stand on it. A deployed slave miner is a
+building that stands on ore, and a slave's dock is its miner, whose position lies in a
+cell under the building. So once a slave's nearby ore ran out, it took the ore under its
+deployed miner as its target, walked toward it, couldn't reach it, searched again from
+that same cell and went for it again, for good. It never reported that it found no ore,
+and the deployed miner never left an exhausted field. Any harvester whose last harvested
+cell a deployed miner came to stand over was caught the same way, a war miner of either
+side among them. The milestone's fifth independent review found the dock's part of it by
+reading the engine. The test case `ore-underneath` reproduces it: a miner deployed in the
+middle of a small field stayed once its slaves had gathered all the ore they could reach.
+Decision: engine patch 0016 adds one condition to the search's test of a cell: the
+harvester must be able to enter it, as `BlockedByActor.Immovable` judges. A building or a
+unit that can't be nudged aside, such as an enemy's, blocks the cell; an allied unit that
+can be nudged doesn't.
+Rejected: the slave miner's dock claiming the cell under it: as an actor holds one claim,
+it covers the dock's cell only and not the other cells under the building, where a
+harvester's last harvested cell may lie, and claims don't hold enemy harvesters back;
+`BlockedByActor.Stationary` for the new check: it would also keep harvesters off
+resources under an idle allied unit, which the engine's harvesters nudge aside; skipping
+blocked start cells in the path search itself: that changes every search with several
+start cells; copies of `FindAndDeliverResources` and `HarvestResource` for the slaves:
+two engine classes to keep in step with upstream, and other harvesters would still be
+caught.
+Consequences: a harvester's search takes no cell under a building, or under a unit the
+harvester can't nudge, as its target, and searches on past it, so a deployed miner's
+slaves report finding no ore once the ore they can reach is gone, and the miner leaves. A
+harvester ordered to harvest a given cell still goes for that cell, as before: the patch
+changes only the search. The new check runs only on cells whose resources the harvester
+could claim, and the first of those that it can enter ends the search: a search checks
+the cell it finds, if any, and each of those cells it meets that it can't enter. A cell
+under an allied unit that can be nudged aside is still a target; D-079 keeps slaves off
+the cell under a riding miner. `ore-underneath` fails without the patch. The patch is an
+upstream candidate.

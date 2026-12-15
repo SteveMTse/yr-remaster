@@ -28,6 +28,20 @@ RespawnTimeout = DateTime.Seconds(30)
 -- and taken up again between two looks would pass unseen.
 PollInterval = 5
 
+-- Whether a cell in the area from `from` up to but not including `to` still holds ore: a cell with ore takes the
+-- ore's terrain type.
+AreaHoldsOre = function(from, to)
+	for x = from.X, to.X - 1 do
+		for y = from.Y, to.Y - 1 do
+			if Map.TerrainType(CPos.New(x, y)) == "Ore" then
+				return true
+			end
+		end
+	end
+
+	return false
+end
+
 -- Makes a miner of Tester's on cell, turned to facing when one is given.
 CreateMiner = function(type, cell, facing)
 	return Actor.Create(type, true, { Owner = Tester, Location = cell, Facing = facing })

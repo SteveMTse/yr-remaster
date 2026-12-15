@@ -188,6 +188,13 @@ itself is the engine's dock sequence, followed by a wait of `ReloadDelay` before
 goes out again. A slave holds `EnslavedCondition` while it has a miner, which enables its
 `Harvester` and its dock client.
 
+The engine's harvest search takes a start cell as its target without entering it: the cell
+a slave last harvested or, once no ore is left near that cell, the cell of its dock, which
+lies under its miner. Engine patch 0016 (D-078) has the search skip a cell the harvester
+can't enter even by nudging allies aside, so the search never takes a cell under the
+deployed miner as a slave's target, nor as any other harvester's, and its slaves report
+finding no ore once the ore they can reach is gone.
+
 ### Taking the ore
 
 Both forms take the ore with the engine's `Refinery`: the player's resource values, the
@@ -288,7 +295,7 @@ Each of these is a test-map case below, checked against a break of what it tests
 - The miner or `YAREFN` sold: its slaves are freed to its owner instead of lost with it.
 - The undeployed miner held while its slaves come to find no ore: it takes none in.
 - Ore left only under the deployed miner, or shut off by walls: it moves on rather than
-  deploying where it stood again.
+  deploying where it stood again, since no slave goes for ore it can't reach.
 - Lone cells of ore too far apart for the slaves of a miner deployed over one to reach the
   other: it deploys by neither.
 - Only sparse ore, by none of which the deployed miner would stay: it deploys where its
@@ -313,10 +320,13 @@ Each of these is a test-map case below, checked against a break of what it tests
   to go in.
 - A transport that takes vehicles: it doesn't take the miner.
 
-Two more have no case of their own. A slave taken in on the tick its miner deploys would
+Three more have no case of their own. A slave taken in on the tick its miner deploys would
 need a script to time a slave's walk back to the very tick. A seek's move stopped short
 would need the way to the ore cut off for good, which a unit standing in it doesn't do: the
-engine's own move goes round it. The code handles both as above.
+engine's own move goes round it. A harvester whose last harvested cell a deployed miner
+comes to stand over would need a script to time a deploy to that harvester's walk; the
+patch keeps it off by the check that keeps a slave off the cell of its dock, which Ore
+underneath tests. The code handles all three as above.
 
 ## Alternatives
 
@@ -327,6 +337,9 @@ engine's own move goes round it. The code handles both as above.
   host never holds still for.
 - The stock dock type for the slaves: rejected, since they would deliver to any refinery.
 - A second dock client on the slave: rejected, since it can only widen the choice.
+- The dock claiming the cell under the deployed miner: rejected, since an actor holds one
+  claim, which covers the dock's cell but no other cell under the miner, and claims don't
+  hold enemy harvesters back (D-078).
 - `Cargo` to carry the slaves: rejected — unload orders and the disposal trap it shares.
 - A spawner of our own: rejected — upstream's already makes, tracks, respawns and frees.
 
@@ -454,3 +467,5 @@ on slaves freed, also ask whether each takes an order: none while enslaved, all 
 - No site ahead — a deployed miner whose ore lies where it would move up to it, by which no
   deployed miner can stand, undeploys, comes down where it stood once its slaves find that
   ore, and stays there.
+- Ore underneath — a miner deployed in the middle of a small field, with more ore a few
+  cells off, undeploys to seek more once its slaves have gathered the ore they can reach.

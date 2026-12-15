@@ -1,0 +1,34 @@
+Keeps a harvester's search off cells it can't enter (D-078).
+
+A harvester searches for resources from the cell it last harvested, or from
+its refinery's dock, and the path search takes such a start cell as its
+target without entering it. Where a building stands on resources, as a
+deployed slave miner does, a harvester whose last cell or dock lay under it
+went for that cell, couldn't reach it, searched again from the same cell and
+went for it again, for good: it never found other resources, and never
+reported finding none. The search now skips a cell the harvester can't enter
+even by nudging allies aside.
+
+diff -ruN a/OpenRA.Mods.Common/Activities/FindAndDeliverResources.cs b/OpenRA.Mods.Common/Activities/FindAndDeliverResources.cs
+--- a/OpenRA.Mods.Common/Activities/FindAndDeliverResources.cs
++++ b/OpenRA.Mods.Common/Activities/FindAndDeliverResources.cs
+@@ -194,13 +194,17 @@
+ 			var map = self.World.Map;
+ 			var harvPos = self.CenterPosition;
+ 
+-			// Find any harvestable resources:
++			// Find any harvestable resources.
++			// The search takes a start cell as its target without entering it, so skip any cell that we can't enter
++			// even by nudging allies aside, such as one under a building that stands on resources:
++			// we would otherwise try to reach it forever.
+ 			var path = mobile.PathFinder.FindPathToTargetCellByPredicate(
+ 				self,
+ 				new[] { searchFromLoc, self.Location },
+ 				loc =>
+ 					harv.CanHarvestCell(loc) &&
+-					claimLayer.CanClaimCell(self, loc),
++					claimLayer.CanClaimCell(self, loc) &&
++					mobile.CanEnterCell(loc, null, BlockedByActor.Immovable),
+ 				BlockedByActor.Stationary,
+ 				loc =>
+ 				{
