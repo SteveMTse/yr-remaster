@@ -1248,7 +1248,9 @@ import. Until then the test bot builds the deployed miner as its refinery, and f
 plays no sound.
 Rejected: one entry of the count for the one bot we have, which would pick a difficulty
 for it; a hand-set count, which would be a number of ours in place of the original's;
-typing sound file names, which would come from his files.
+naming the files the two entries play, as the grinder's rules do for its one sound,
+which alone would play neither: freeing has no sound of its own yet, and nothing changes
+a slave's voice while it works.
 Consequences: M4's skirmish runs with the test bot's economy as it builds refineries; the
 bot module drafted for M4 waits in the work notes.
 
