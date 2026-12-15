@@ -66,7 +66,8 @@ and where that ore lies no farther than the correction or beyond the short scan,
 its own stock-take, below, wouldn't move it up at once: `SlaveMinerStockTaking` holds the
 rule, and `SlaveMinerDeploySite` measures the ore from the centre the deployed form would
 have, as it measures its own. A site where it wouldn't stay serves only where none would
-let it stay, as among sparse ore. The miner never deploys where its slaves would find no
+let it stay, as among sparse ore; the one search finds both, since it passes the nearest
+site of the second kind on its way. The miner never deploys where its slaves would find no
 ore, since two small patches, each no bigger than its footprint, could then hold it going
 back and forth between them for good. The search is the engine's path search, as a
 harvester's for its ore, so ore the miner can't reach never draws it; a move that something
@@ -348,8 +349,9 @@ New classes, each with what it extends and the interfaces it implements:
   whether a miner would gather or stay where it stood.
 - `SlaveMinerOre`: the one search for the slaves' ore, nearest first, in whole cells, and
   only ore a slave could walk to.
-- `SlaveMinerDeploySite`: whether the deployed form would stay or gather on a cell, by the
-  ore its own slaves would find there, measured as it measures its own once deployed.
+- `SlaveMinerDeploySite`: what the deployed form would do on a cell, a `DeploySiteUse`:
+  stay, only gather or neither, by the ore its own slaves would find there, measured as it
+  measures its own once deployed.
 - `WithSlaveBody`: extends `WithInfantryBody`; implements `INotifyHarvestAction`. It plays
   a harvest sequence while the slave harvests and a carry sequence in place of the move
   while it holds ore; the importer's art rows fill both from Wenbo's art.

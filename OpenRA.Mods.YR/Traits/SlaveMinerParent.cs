@@ -10,7 +10,6 @@
 #endregion
 
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Activities;
 using OpenRA.Mods.Common.Pathfinder;
@@ -176,10 +175,12 @@ namespace OpenRA.Mods.YR.Traits
 
 		// Built once, so that the searches allocate no delegate.
 		Func<CPos, bool> isStaySite;
-		Func<CPos, bool> isGatherSite;
 		Func<CPos, int> withinLongScan;
 		Func<CPos, bool> isBeyondFootprint;
 		Func<int?> nearestOreDistance;
+
+		// The nearest site where the deployed form would only gather that the seek under way has passed, or null.
+		CPos? nearestGatherSite;
 
 		bool moving;
 		bool wasIdle;
@@ -354,10 +355,7 @@ namespace OpenRA.Mods.YR.Traits
 					var offset = transforms.Info.Offset;
 					var longScanSquared = info.LongScan * info.LongScan;
 					deploySite = new SlaveMinerDeploySite(self.World, deployedBuilding, deployedInfo.TraitInfo<SlaveMinerParentInfo>());
-
-					isStaySite = cell => IsSite(cell, offset) && deploySite.WouldStay(cell + offset);
-					isGatherSite = cell => IsSite(cell, offset) && deploySite.WouldGather(cell + offset);
-
+					isStaySite = cell => IsStaySite(cell, offset);
 					withinLongScan = cell => (cell - self.Location).LengthSquared > longScanSquared ? PathGraph.PathCostForInvalidPath : 0;
 				}
 				else
@@ -634,18 +632,23 @@ namespace OpenRA.Mods.YR.Traits
 
 		void Seek(Actor self)
 		{
-			// A site where the deployed form would stay comes first. Where there is none, as among sparse ore, one where its
-			// slaves would still find ore keeps them gathering.
-			var path = FindNearestSite(self, isStaySite);
-			if (path.Count == 0)
-				path = FindNearestSite(self, isGatherSite);
+			// A site where the deployed form would stay comes first. Where there is none, as among sparse ore, the nearest
+			// where its slaves would still find ore keeps them gathering. The search is by path, as a harvester's for its
+			// ore, so that ore the actor can't reach never draws it.
+			nearestGatherSite = null;
+			var path = pathFinder.FindPathToTargetCellByPredicate(
+				self, new[] { self.Location }, isStaySite, BlockedByActor.Stationary, withinLongScan);
 
-			if (path.Count == 0)
+			CPos cell;
+			if (path.Count > 0)
+				cell = path[0];
+			else if (nearestGatherSite != null)
+				cell = nearestGatherSite.Value;
+			else
 				return;
 
 			// A move that stops short, as when others have come to stand on the cell, would deploy where no slave may reach
 			// the ore: the actor stays undeployed there and seeks again.
-			var cell = path[0];
 			self.QueueActivity(false, move.MoveTo(cell));
 			self.QueueActivity(new CallFunc(() =>
 			{
@@ -654,10 +657,18 @@ namespace OpenRA.Mods.YR.Traits
 			}));
 		}
 
-		// The nearest by path, as a harvester finds its ore, so that ore the actor can't reach never draws it.
-		List<CPos> FindNearestSite(Actor self, Func<CPos, bool> isSite)
+		// Whether the deployed form would stay on a site at the cell. The search tries the cells nearest first, so the first
+		// it passes where the deployed form would only gather is the nearest such, as a search for one would find.
+		bool IsStaySite(CPos cell, CVec offset)
 		{
-			return pathFinder.FindPathToTargetCellByPredicate(self, new[] { self.Location }, isSite, BlockedByActor.Stationary, withinLongScan);
+			if (!IsSite(cell, offset))
+				return false;
+
+			var use = deploySite.Judge(cell + offset);
+			if (use == DeploySiteUse.GatherOnly && nearestGatherSite == null)
+				nearestGatherSite = cell;
+
+			return use == DeploySiteUse.Stay;
 		}
 
 		int? NearestOreDistance()
