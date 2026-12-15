@@ -663,8 +663,10 @@ namespace OpenRA.Mods.YR.Traits
 			}));
 		}
 
-		// Whether the deployed form would stay on a site at the cell. The search tries the cells nearest first, so the first
-		// it passes where the deployed form would only gather is the nearest such, as a search for one would find.
+		// Whether the deployed form would stay on a site at the cell. The search is a forward one, which asks this of each
+		// cell once, as it takes the cell off its queue, cheapest by path cost first (a reverse search asks it of the cells
+		// it adds too), so the first cell it passes where the deployed form would only gather is the cheapest such, as a
+		// search for one would find.
 		bool IsStaySite(CPos cell, CVec offset)
 		{
 			if (!IsSite(cell, offset))
