@@ -59,17 +59,19 @@ The miner seeks ore by itself, with ranges and a delay read from [General]:
 `SlaveMinerLongScan`, `SlaveMinerShortScan`, `SlaveMinerSlaveScan`,
 `SlaveMinerScanCorrection` and `SlaveMinerKickFrameDelay`. An undeployed miner that has
 stood idle for the kick delay looks for the nearest ore within the long scan where its
-deployed form can stand, drives there and deploys. Its slaves look for ore within the slave
-scan around it. Once every kick delay a deployed miner that stands idle takes stock: if its
-slaves have found no ore over the whole delay, it calls them in and undeploys to look
-further off; if not, and its nearest ore outside its own footprint lies within the short
-scan but farther than the correction, it calls them in and undeploys to move up to that
-ore. A miner that undeploys to seek seeks again at once, without the idle wait. ModEnc
-names these keys and the move toward better ore, but not the rest of the loop: the idle
-wait, the drive-and-deploy, the stock-taking and reading the correction as a distance are
-our reading, a DECISIONS entry. A player's order stops the seeking until the miner is idle
-again. `SlaveMinerSeeking` holds these rules in whole ticks and cells, apart from the
-world, so that tests can pin them down.
+deployed form can stand, drives there and deploys over it. The deployed form's `Building`
+allows resources under it and lists the ore's terrain types among those it stands on: a
+cell with ore takes the ore's terrain type, and the engine checks both. Its slaves look for
+ore within the slave scan around it. Once every kick delay a deployed miner that stands
+idle takes stock: if its slaves have found no ore over the whole delay, it calls them in
+and undeploys to look further off; if not, and its nearest ore outside its own footprint
+lies within the short scan but farther than the correction, it calls them in and undeploys
+to move up to that ore. A miner that undeploys to seek seeks again at once, without the
+idle wait. ModEnc names these keys and the move toward better ore, but not the rest of the
+loop: the idle wait, the drive-and-deploy, the stock-taking and reading the correction as a
+distance are our reading, a DECISIONS entry. A player's order stops the seeking until the
+miner is idle again. `SlaveMinerSeeking` holds these rules in whole ticks and cells, apart
+from the world, so that tests can pin them down.
 
 `SlaveMinerOre` does the searching. It walks the cells nearest first, in the order in which
 the map lists them by distance, so that every game finds the same cell, and it gives a

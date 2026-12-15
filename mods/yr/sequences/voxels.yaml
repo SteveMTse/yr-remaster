@@ -38,3 +38,8 @@ bpln:
 # The Mastermind.
 mind:
 	idle: mind
+
+# The slave miner.
+smin:
+	idle: smin
+	turret: smintur

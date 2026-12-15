@@ -14,20 +14,24 @@ Player:
 			cleg: 3
 		UnitLimits:
 			adog: 4
+	# A list given again replaces the base mod's whole, so each repeats upstream's before the new types: its
+	# refineries before the deployed slave miner, its aircraft before the siege chopper, its ships before the
+	# dreadnought, the units it keeps out of squads before the missiles, strike planes, slave miner and slaves, and the
+	# buildings and units it defends before the battle bunker, industrial plant, robot control center and slave miner.
 	BaseBuilderBotModule@test:
+		RefineryTypes: garefn, narefn, yarefn
 		BuildingLimits:
 			naindp: 1
 			garobo: 1
+			yarefn: 4
 		BuildingFractions:
 			naindp: 1
 			garobo: 1
-	# A list given again replaces the base mod's whole, so each repeats upstream's before the new types: its aircraft
-	# before the siege chopper, its ships before the dreadnought, the units it keeps out of squads before the missiles
-	# and strike planes, and the buildings and units it defends before the battle bunker, industrial plant and robot
-	# control center.
+			yarefn: 30
 	SquadManagerBotModule@test:
 		AirUnitsTypes: jumpjet, shad, zep, orca, beag, schp
 		NavalUnitsTypes: dest, aegis, dlph, carrier, sub, hyd, sqd, dred
-		# Missiles and strike planes are the AI's own actors too, but they act on their own and take no orders.
-		ExcludeFromSquadsTypes: cmin, harv, amcv, smcv, v3rocket, dmisl, bpln
-		ProtectionTypes: gacnst, gapowr, gapile, garefn, gaairc, amradr, gaweap, gayard, gadept, gatech, gapill, nasam, gtgcan, gaorep, gaspysat, gagap, gaweat, gacsph, atesla, nacnst, napowr, nahand, narefn, naradr, naweap, nayard, nadept, nanrct, natech, naclon, napsis, nairon, namisl, naflak, tesla, nalasr, amcv, cmin, smcv, harv, nabnkr, naindp, garobo
+		# Missiles and strike planes are the AI's own actors too, but they act on their own and take no orders, and the
+		# slave miner and its slaves gather ore on their own, as the harvesters do.
+		ExcludeFromSquadsTypes: cmin, harv, amcv, smcv, v3rocket, dmisl, bpln, smin, slav
+		ProtectionTypes: gacnst, gapowr, gapile, garefn, gaairc, amradr, gaweap, gayard, gadept, gatech, gapill, nasam, gtgcan, gaorep, gaspysat, gagap, gaweat, gacsph, atesla, nacnst, napowr, nahand, narefn, naradr, naweap, nayard, nadept, nanrct, natech, naclon, napsis, nairon, namisl, naflak, tesla, nalasr, amcv, cmin, smcv, harv, nabnkr, naindp, garobo, smin, yarefn

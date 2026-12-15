@@ -128,6 +128,7 @@ Rules:
 	yr|rules/ai.yaml
 	yr|rules/allied-infantry.yaml
 	yr|rules/soviet-infantry.yaml
+	yr|rules/yuri-infantry.yaml
 	yr|rules/allied-vehicles.yaml
 	yr|rules/soviet-vehicles.yaml
 	yr|rules/soviet-naval.yaml

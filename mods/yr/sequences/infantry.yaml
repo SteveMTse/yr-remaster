@@ -30,3 +30,11 @@ boris:
 		Filename: boris.shp
 	icon:
 		Filename: brisicon.shp
+
+slav:
+	Inherits: ^ImportedInfantry
+	Inherits@MC: ^MindControllable
+	Defaults:
+		Filename: slav.shp
+	icon:
+		Filename: e2icon.shp

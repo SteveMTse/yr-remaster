@@ -20,3 +20,11 @@ dred:
 # The Mastermind's body is a voxel model; its only sprites are a held unit's overlay until M4c gives it an icon.
 mind:
 	Inherits@MC: ^MindControllable
+
+# The slave miner's body and turret are voxel models; its sprites are its gun's flash, a held unit's overlay and
+# its icon.
+smin:
+	Inherits@MC: ^MindControllable
+	Inherits@Muzzle: ^WithFlakMuzzle
+	icon:
+		Filename: sminicon.shp
