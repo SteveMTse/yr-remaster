@@ -671,6 +671,9 @@ class Runner:
         st.empty_segments = 0 if reasoning_chars or answer_chars else st.empty_segments + 1
         if st.empty_segments >= MAX_EMPTY_SEGMENTS:
             raise RunFailed(f"{MAX_EMPTY_SEGMENTS} requests in a row produced no text.")
+        if seg.overflowed:
+            # It ended past the window, where nothing it did counts: the overflow has set the next step.
+            return
         if seg.looped:
             st.loops += 1
             if seg.looped == "answer" or st.loops >= MAX_REASONING_LOOPS:
@@ -1070,28 +1073,37 @@ class Runner:
             context_used=share,
             seconds=round(seconds, 1),
         )
+        overflow = used - (self._model.window if self._model else UNKNOWN_WINDOW) if prompt else 0
+        if overflow > 0 and seg.kind == "compaction":
+            # Its notes were written without the start of what they condense: the compaction is done again.
+            self._log("overflow", kind=seg.kind, tokens=overflow)
+            seg.overflowed = True
+        elif overflow > 0:
+            self._overflowed(seg, overflow, reasoning_tokens, answer_tokens)
         # The margin of the text sent back allows for the server's count of it to be above ours; a count
-        # further above means the margin is too small.
-        if prompt > expected.tokens + self._budget().margin(expected.fed):
-            self._raise_margin(prompt - expected.tokens)
+        # further above means the margin is too small, as does an overflow.
+        undercount = prompt - expected.tokens
+        undercounted = undercount > self._budget().margin(expected.fed)
+        widen = max(undercount if undercounted else 0, overflow)
+        if widen > 0:
+            self._widen_margin(widen)
+        if undercounted:
             self._log(
                 "prompt-undercounted", expected=expected.tokens, actual=prompt, margin_extra=st.margin_extra
             )
-        overflow = used - (self._model.window if self._model else UNKNOWN_WINDOW) if prompt else 0
-        if overflow <= 0:
-            return
-        if seg.kind == "compaction":
-            # Its notes were written without the start of what they condense: the compaction is done again.
-            self._log("overflow", kind=seg.kind, tokens=overflow)
-            self._raise_margin(overflow)
-            seg.overflowed = True
-        else:
-            self._overflowed(seg, overflow, reasoning_tokens, answer_tokens)
+        # Checked once the overflow is settled: a margin the window can't give fails the run, whose
+        # checkpoint must keep none of the reply past the window.
+        if widen > 0:
+            self._check_fit(keep_run=True)
 
     def _overflowed(self, seg: _Segment, overflow: int, reasoning_tokens: int, answer_tokens: int) -> None:
         """The engine generated past the window and lost context: the reply's last `overflow` tokens can't be
         trusted. The reply ends with its answer, so they come off the answer first, then off the reasoning,
-        and never off what the request was sent with."""
+        and never off what the request was sent with.
+
+        An answer cut alone came after whole reasoning, and is asked for again. Reasoning cut was still going
+        on where the window ended, the answer with it: what came before is condensed, and the reasoning goes
+        on from there rather than to an answer it didn't reach."""
         st = self.state
         reasoning_chars, answer_chars = seg.new_chars()
         per_token = st.chars_per_token()
@@ -1105,15 +1117,15 @@ class Runner:
             answer_chars_dropped=answer_drop,
             reasoning_chars_dropped=reasoning_drop,
         )
-        self._raise_margin(overflow)
         st.answer = st.answer[: len(st.answer) - answer_drop]
         st.answer_tokens -= answer_cut
         st.reasoning = st.reasoning[: len(st.reasoning) - reasoning_drop]
         st.reasoning_tokens -= reasoning_cut
-        if answer_drop:
-            self._force_answer("the answer ran past the window")
+        seg.overflowed = True
         if reasoning_drop:
-            st.must_compact = True
+            st.phase, st.answer_finished, st.must_compact = "reasoning", False, True
+        elif answer_drop:
+            self._force_answer("the answer ran past the window")
 
     # ------------------------------------------------------------------ recovery
 
@@ -1137,8 +1149,9 @@ class Runner:
         if failure == "overflow":
             if not self._prepared:
                 raise RunFailed(f"The prompt alone doesn't fit the model's window: {error}", kind="refused")
-            self._raise_margin(st.margin_extra + max(128, self._window() // 32))
             st.must_compact = st.reasoning_tokens > 0
+            self._widen_margin(st.margin_extra + max(128, self._window() // 32))
+            self._check_fit(keep_run=True)
         elif failure == "compute":
             st.compute_errors += 1
             if st.compute_errors >= COMPUTE_ERRORS_BEFORE_SHRINKING and st.budget_scale > MIN_BUDGET_SCALE:
@@ -1190,11 +1203,11 @@ class Runner:
             margin_extra=st.margin_extra,
         )
 
-    def _raise_margin(self, tokens: int) -> None:
-        """Keep at least `tokens` more free below the window from now on, and check the prompt still fits."""
+    def _widen_margin(self, tokens: int) -> None:
+        """Keep at least `tokens` more free below the window from now on. The caller checks the prompt still
+        fits once what the run keeps is settled."""
         st = self.state
         st.margin_extra = min(max(st.margin_extra, tokens), self._window() // MAX_MARGIN_DIVISOR)
-        self._check_fit(keep_run=True)
 
     def _answer_reserve(self) -> int:
         return self._limits.answer_reserve or max(MIN_ANSWER_RESERVE, self._window() // 4)

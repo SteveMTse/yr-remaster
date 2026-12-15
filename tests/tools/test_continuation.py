@@ -781,7 +781,8 @@ def test_an_overrun_past_the_answer_drops_the_reasoning_tail_too(
     fake: FakeLMStudio, tmp_path: pathlib.Path
 ) -> None:
     """A reply's last tokens are its answer's: an overrun longer than the answer reaches into the reasoning
-    before it, which is cut there and condensed before the answer is asked for again."""
+    before it, which was still going on where the window ended. It is cut there and condensed, and goes on
+    to an answer of its own rather than being made to answer from where it was cut."""
     reasoning = fake.model.reasoning_from(1)
     answer_tokens = tokens(reasoning + fake.model.answer) - tokens(reasoning)
     fake.faults = {1: Fault("overrun", extra_tokens=answer_tokens + 25)}
@@ -793,15 +794,45 @@ def test_an_overrun_past_the_answer_drops_the_reasoning_tail_too(
     (overflow,) = events(tmp_path, "overflow")
     assert overflow["answer_chars_dropped"] == len(fake.model.answer)
     assert 0 < overflow["reasoning_chars_dropped"] < fake.model.step_chars
-    (forced,) = events(tmp_path, "force-answer")
-    assert forced["reason"] == "the answer ran past the window"
-    first, after = fake.streamed()[:2]
-    assert (first.kind, after.kind) == ("chat", "compaction")
+    assert events(tmp_path, "force-answer") == []
+    assert events(tmp_path, "end-without-answer") == []
+    assert result.answer_attempts == 0
+    first, after, then = fake.streamed()[:3]
+    assert (first.kind, after.kind, then.kind) == ("chat", "compaction", "raw-reasoning")
     condensed = after.payload["messages"][-1]["content"]
     assert fake.model.step(11) in condensed
     assert fake.model.step(12)[: fake.model.step_chars // 2] in condensed
     assert fake.model.step(12) not in condensed
     # The fault puts the reply past the window by its prompt's count, which is then above ours.
+    assert fake.violations == []
+
+
+def test_an_overrun_that_leaves_the_prompt_too_little_room_keeps_none_of_the_reply(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """The margin an overrun widens may leave a long prompt too little room in the window, which fails the
+    run for the same command to take up in a larger one. What the engine wrote past the window is off the
+    checkpoint by then, so that the rerun writes it again instead of taking it up."""
+    # 4681 tokens: room enough with the margin a run starts with, too little with the widest an overrun gives.
+    user = USER + "Note: the timetable is long. " * 635 + "\n"
+    # The whole reply lies past the window.
+    fake.faults = {1: Fault("overcount")}
+
+    first = make_runner(fake, tmp_path, user=user).run()
+
+    assert first.failure == "outgrown"
+    (overflow,) = events(tmp_path, "overflow")
+    assert overflow["answer_chars_dropped"] == len(fake.model.answer)
+    assert overflow["reasoning_chars_dropped"] > 0
+    saved = json.loads((tmp_path / "state.json").read_text())
+    kept = {key: saved[key] for key in ("reasoning", "reasoning_tokens", "answer", "answer_tokens")}
+    assert kept == {"reasoning": "", "reasoning_tokens": 0, "answer": "", "answer_tokens": 0}
+
+    fake.model.window, fake.faults = 32768, {}
+    again = make_runner(fake, tmp_path, user=user).run()
+
+    assert again.validated
+    assert [r.kind for r in fake.streamed()] == ["chat", "chat"]
     assert fake.violations == []
 
 
