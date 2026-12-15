@@ -621,6 +621,8 @@ def test_help_says_how_a_run_goes_and_what_its_exit_code_means(capsys: pytest.Ca
     out = capsys.readouterr().out
     assert "(default: 40)" in out
     assert "  # The same command again resumes the task where it stopped" in out
+    # The examples' commands are shown as typed, over several lines.
+    assert "  python3 tools/llm/delegate.py \\\n      --task-file .delegation/tasks/" in out
     assert "Exit codes: 0 a validated answer; 1 bad arguments" in out
     assert "run stopped by --max-rounds or --answer-attempts goes on when rerun with that limit raised" in out
 

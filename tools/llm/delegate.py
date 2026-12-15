@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Delegate a bounded coding task to a local model served by LM Studio.
+r"""Delegate a bounded coding task to a local model served by LM Studio.
 
 Claude Code stays in charge: it writes the task spec, calls this tool, then
 reviews, builds and tests whatever comes back. The local model never writes
