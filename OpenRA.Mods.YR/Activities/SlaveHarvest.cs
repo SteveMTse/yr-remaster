@@ -9,8 +9,9 @@
  */
 #endregion
 
-using System;
 using OpenRA.Activities;
+using OpenRA.Mods.Common.Activities;
+using OpenRA.Mods.YR.Traits;
 
 namespace OpenRA.Mods.YR.Activities
 {
@@ -21,14 +22,61 @@ namespace OpenRA.Mods.YR.Activities
 	/// </summary>
 	public sealed class SlaveHarvest : Activity
 	{
+		readonly SlaveChild slave;
+		FindAndDeliverResources harvesting;
+		bool reportedLack;
+
 		public SlaveHarvest(Actor self)
 		{
-			throw new NotImplementedException();
+			slave = self.Trait<SlaveChild>();
+
+			// Tick runs alongside the child, so that the slave answers its miner's call at once.
+			ChildHasPriority = false;
 		}
 
 		public override bool Tick(Actor self)
 		{
-			throw new NotImplementedException();
+			var miner = slave.Miner;
+			if (IsCanceling || miner == null)
+			{
+				ChildActivity?.Cancel(self);
+				return TickChild(self);
+			}
+
+			if (miner.IsCallingSlavesIn && harvesting != null)
+			{
+				harvesting.Cancel(self);
+				harvesting = null;
+			}
+
+			var childDone = TickChild(self);
+			if (harvesting != null)
+				ReportChange(self, miner);
+
+			if (!childDone)
+				return false;
+
+			harvesting = null;
+			if (miner.IsCallingSlavesIn)
+				QueueChild(new ReturnToSlaveMiner(self, slave.Parent, miner));
+			else
+			{
+				harvesting = new FindAndDeliverResources(self);
+				QueueChild(harvesting);
+			}
+
+			// The slave works until it is freed or taken in, which cancels its activities.
+			return false;
+		}
+
+		// A new FindAndDeliverResources searches on its first tick, which TickChild has just run, so the value is never stale.
+		void ReportChange(Actor self, SlaveMinerParent miner)
+		{
+			if (harvesting.LastSearchFailed == reportedLack)
+				return;
+
+			reportedLack = harvesting.LastSearchFailed;
+			miner.ReportSearch(self, !reportedLack);
 		}
 	}
 }
