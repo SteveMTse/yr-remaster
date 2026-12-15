@@ -1188,3 +1188,17 @@ by hand; the engine's body animation, which hides the building.
 Consequences: the condition begins and ends with the overlay, whose animation advances a
 fixed step each world tick, and only render traits use it. The trait is an upstream
 candidate.
+
+## D-069 — An engineer's click on a whole grinder sends it in (2026-12-15, M4)
+Context: ModEnc says an engineer repairs a damaged grinder and goes into a whole one. The
+engine's repair order outranks our grind order, and its targeter takes any building of
+the owner's that can be repaired, whole or not, showing a blocked cursor over a whole one
+and dropping the order once given: an engineer could never be sent into a grinder.
+Decision: the grinder can be repaired only while it is damaged: its `InstantlyRepairable`
+requires the `damaged` condition, which upstream's `GrantConditionOnDamageState` grants
+from the first damage on, as upstream's vehicles have it for their repair orders.
+Rejected: a grind order that outranks the repair order and stands aside for a damaged
+target the unit could repair, which ties `Grindable` to the engine's repair traits and
+repeats a check the engine keeps private.
+Consequences: an engineer's click on a whole grinder gives the grind cursor, not a
+blocked repair cursor, and the grinder-orders map checks both clicks.

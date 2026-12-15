@@ -63,8 +63,10 @@ ModEnc: the grinder takes its owner's units. We take its owner's infantry and ve
 move on the ground: not aircraft, nor the rocketeer, which flies as they do. Infantry whose
 weapon heals never go in (ModEnc); none of the mod's soldiers has such a weapon, so no rule
 of ours stands for it. An engineer ordered to a damaged grinder repairs it, as at any
-building of its owner, and one ordered to a whole grinder goes in (ModEnc): where both
-apply, the engine's repair order comes before ours. ModEnc says units that may attack
+building of its owner, and one ordered to a whole grinder goes in (ModEnc). The engine's
+repair order comes before ours, and a player's click gives it for any building of its
+owner's, whole or not, though it does nothing to a whole one; so the grinder can be
+repaired only while it is damaged (D-069). ModEnc says units that may attack
 friendly units attack the grinder instead of entering it: a quirk of the original's orders
 that we don't copy, since nothing in our orders makes it happen.
 
