@@ -247,7 +247,6 @@ class Runner:
         self._tokens: PromptFormat | None = None
         self._send_effort: str | None = None
         self._prepared = False
-        # One of the model's control tokens the prompt quotes, if it does.
         # The raw prompt's check met an engine error, and is retried once.
         self._raw_check_failed = False
         self._steps: dict[str, Callable[[], None]] = {
