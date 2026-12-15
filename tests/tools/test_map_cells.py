@@ -92,6 +92,14 @@ def test_rectangle_refuses_an_empty_span(x0: int, y0: int, x1: int, y1: int, mes
         m.rectangle(x0, y0, x1, y1)
 
 
+@pytest.mark.parametrize(
+    ("count", "words"), [(0, "0 cells"), (1, "1 cell"), (2, "2 cells"), (21, "21 cells")]
+)
+def test_cells_count_says_cell_for_one_alone(count: int, words: str) -> None:
+    """The tools report each change in a sentence, so one cell isn't "1 cells"."""
+    assert m.cells_count(count) == words
+
+
 def test_map_index_counts_each_column_in_turn() -> None:
     """The layers store each map column u in turn, so cell (3, 1), at (1, 4), follows a whole column of 6."""
     header = m.MapHeader(4, 6, 17)

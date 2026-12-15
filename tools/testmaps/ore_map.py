@@ -15,7 +15,7 @@ import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from map_cells import MapBinError, map_index, read_header, rectangle
+from map_cells import MapBinError, cells_count, map_index, read_header, rectangle
 
 # The RA2 world's resource layer's ore and its greatest density there.
 _DEFAULT_TYPE = 1
@@ -79,7 +79,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         verb = "would lay" if args.dry_run else "laid"
         if not args.dry_run:
             Path(args.output).write_bytes(laid)
-        print(f"{verb} {len(cells)} cells of {args.source} into {args.output}")
+        print(f"{verb} {cells_count(len(cells))} of {args.source} into {args.output}")
     except (MapBinError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

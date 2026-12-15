@@ -15,7 +15,7 @@ import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from map_cells import TILES_OFFSET, MapBinError, map_index, read_header, rectangle
+from map_cells import TILES_OFFSET, MapBinError, cells_count, map_index, read_header, rectangle
 
 # The temperate tileset's one-cell open water, which the test maps' tileset has.
 _DEFAULT_TEMPLATE = 322
@@ -72,7 +72,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         verb = "would flood" if args.dry_run else "flooded"
         if not args.dry_run:
             Path(args.output).write_bytes(flooded)
-        print(f"{verb} {len(cells)} cells of {args.source} into {args.output}")
+        print(f"{verb} {cells_count(len(cells))} of {args.source} into {args.output}")
     except (MapBinError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
