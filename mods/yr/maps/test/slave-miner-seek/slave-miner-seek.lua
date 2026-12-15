@@ -302,8 +302,11 @@ NoSiteAheadRiding = CPos.New(131, -61)
 NoSiteAheadRow = CPos.New(139, -61)
 NoSiteAheadRowLength = 12
 
--- Longer than two of the stock-takes a yarefn.sparse takes, ten seconds apart.
-SettledWatch = DateTime.Seconds(25)
+-- How often a yarefn.sparse takes stock, by this map's rules: it first does so this long after it comes down.
+SparseStockTake = DateTime.Seconds(10)
+
+-- Longer than two of the stock-takes a yarefn.sparse takes.
+SettledWatch = SparseStockTake * 2 + DateTime.Seconds(5)
 
 -- Where ore-underneath's smin starts, beyond its slaves' reach of any ore, and the middle of the small field of ore it
 -- drives to and deploys on, which the yarefn it deploys into stands over. Besides the field's cells around the yarefn,
@@ -622,6 +625,24 @@ RunNoReturn = function(onDone)
 	end, "yarefn.noreturn")
 end
 
+-- Whether a cell of no-site-ahead's row still holds ore where the yarefn's stock-take would move it up to: more than
+-- 4 cells off and within its scan of 13, measured from its centre cell. The look measures from its centre position,
+-- which lies within that cell, so its bounds lie a cell inside those: a cell it counts is one the stock-take counts.
+NoSiteAheadBandHoldsOre = function(yarefn)
+	local near = WDist.FromCells(5).Length
+	local far = WDist.FromCells(12).Length
+	for i = 0, NoSiteAheadRowLength - 1 do
+		local cell = CPos.New(NoSiteAheadRow.X + i, NoSiteAheadRow.Y)
+		local offset = Map.CenterOfCell(cell) - yarefn.CenterPosition
+		local squared = offset.X * offset.X + offset.Y * offset.Y
+		if Map.TerrainType(cell) == "Ore" and squared > near * near and squared <= far * far then
+			return true
+		end
+	end
+
+	return false
+end
+
 -- A yarefn that its seek brought down where its stock-take would move it up at once never moves up, but stays while
 -- its slaves find ore. The one the map makes moves up toward the row; its smin finds nowhere ahead to deploy, so once
 -- its slaves have found the row's ore, it comes back down where it stood, and must stay there.
@@ -629,16 +650,8 @@ RunNoSiteAhead = function(onDone)
 	local case = "no-site-ahead"
 	TestMap.Look(NoSiteAheadLane)
 
-	-- A cell with ore takes the ore's terrain type, so a yarefn gone while the row still holds ore moved up.
-	local function RowHoldsOre()
-		for i = 0, NoSiteAheadRowLength - 1 do
-			if Map.TerrainType(CPos.New(NoSiteAheadRow.X + i, NoSiteAheadRow.Y)) == "Ore" then
-				return true
-			end
-		end
-
-		return false
-	end
+	-- A yarefn gone while the row still holds ore moved up.
+	local rowEnd = CPos.New(NoSiteAheadRow.X + NoSiteAheadRowLength, NoSiteAheadRow.Y + 1)
 
 	-- The walls along the row above the ore leave no yarefn room to stand over any of it, while the slaves still walk
 	-- to it from the west and south.
@@ -653,16 +666,29 @@ RunNoSiteAhead = function(onDone)
 				return
 			end
 
+			-- A yarefn that stays only shows that it never moves up while ore it would move up to lies in the row at its
+			-- first stock-take, so the case looks a second after: ore still there then was there at the stock-take.
+			local wouldMoveUp = false
+			Trigger.AfterDelay(SparseStockTake + DateTime.Seconds(1), function()
+				wouldMoveUp = not back.IsDead and NoSiteAheadBandHoldsOre(back)
+			end)
+
 			TestMap.Poll(1, SettledWatch, function()
 				return back.IsDead
 			end, function()
-				if RowHoldsOre() then
+				if AreaHoldsOre(NoSiteAheadRow, rowEnd) then
 					TestMap.Report(case, false, "it moved up again from where it had come down to gather")
 				else
 					TestMap.Report(case, false, "its slaves gathered the whole row within the watch, so it may have"
 						.. " left for want of ore rather than moved up")
 				end
 			end, function()
+				if not wouldMoveUp then
+					TestMap.Report(case, false, "its slaves had gathered the ore it would move up to by its first"
+						.. " stock-take, so it may have stayed with none to move up to")
+					return
+				end
+
 				TestMap.Report(case, true, "with nowhere ahead to stand, it came down where it stood and stayed there"
 					.. " while its slaves gathered")
 				Clear(back.Slaves)
