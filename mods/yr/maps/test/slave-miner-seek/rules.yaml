@@ -38,8 +38,8 @@ yarefn.stranded:
 	RenderSprites:
 		Image: yarefn
 
-# The sparse miners are a kind of this map's own, whose slaves reach as far as its cases need rather than as far as
-# the rules import's do. Their art is the slave's, the smin's and the yarefn's.
+# The sparse and no-return miners are kinds of this map's own, whose slaves reach as far as their cases need rather
+# than as far as the rules import's do. Their art is the slave's, the smin's and the yarefn's.
 #
 # The sparse kind's slaves reach 13 cells, as far as its yarefn moves up to ore more than 4 cells off, and it takes
 # stock only every ten seconds, so that its slaves gather before it moves up.
@@ -69,5 +69,34 @@ yarefn.sparse:
 		ShortScan: 13
 	Transforms:
 		IntoActor: smin.sparse
+	RenderSprites:
+		Image: yarefn
+
+# no-return's slaves reach 5 cells from their miner or their last ore, short of the 14 between its two sites.
+slav.noreturn:
+	Inherits: slav
+	Harvester:
+		SearchFromProcRadius: 5
+		SearchFromHarvesterRadius: 5
+	RenderSprites:
+		Image: slav
+
+smin.noreturn:
+	Inherits: smin
+	SlaveMinerParent:
+		Actors: slav.noreturn
+	Transforms:
+		IntoActor: yarefn.noreturn
+	RenderSprites:
+		Image: smin
+	RenderVoxels:
+		Image: smin
+
+yarefn.noreturn:
+	Inherits: yarefn
+	SlaveMinerParent:
+		Actors: slav.noreturn
+	Transforms:
+		IntoActor: smin.noreturn
 	RenderSprites:
 		Image: yarefn

@@ -190,12 +190,12 @@ local function OtherForm(type)
 end
 
 -- Calls onTransformed with the miner's other form once the miner is gone and an actor of that form, its owner's,
--- stands near the cell it transformed at. The owner and the type are taken now, while the miner still lives: once
--- it is dead there is no actor left to ask.
-WhenTransformed = function(case, miner, cell, onTransformed)
+-- stands near the cell it transformed at: the type into names, or OtherForm's for the forms it knows. The owner and
+-- the type are taken now, while the miner still lives: once it is dead there is no actor left to ask.
+WhenTransformed = function(case, miner, cell, onTransformed, into)
 	local owner = miner.Owner
 	local from = miner.Type
-	local into = OtherForm(from)
+	into = into or OtherForm(from)
 	local transformed = nil
 
 	TestMap.Poll(DateTime.Seconds(1), WorkTimeout, function()
