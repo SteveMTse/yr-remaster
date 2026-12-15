@@ -759,6 +759,24 @@ def test_a_window_overrun_drops_the_untrusted_tail(fake: FakeLMStudio, tmp_path:
     assert fake.violations == []
 
 
+def test_reasoning_that_must_be_condensed_past_the_compaction_limit_goes_to_the_answer(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Reasoning cut by an overrun is condensed all the same once the compactions are spent, for the answer
+    that comes next: the reasoning before the cut is kept, and the run doesn't reason on."""
+    fake.faults = {3: Fault("overcount")}
+    limits = dataclasses.replace(SHORT, max_compactions=0)
+
+    result = make_runner(fake, tmp_path, limits).run()
+
+    assert result.validated
+    (forced,) = events(tmp_path, "force-answer")
+    assert forced["reason"] == "the compaction limit is reached"
+    assert [r.kind for r in fake.streamed()[3:]] == ["compaction", "answer-pass"]
+    assert result.compactions == 1
+    assert fake.violations == []
+
+
 def test_an_overrun_past_the_answer_drops_the_reasoning_tail_too(
     fake: FakeLMStudio, tmp_path: pathlib.Path
 ) -> None:
