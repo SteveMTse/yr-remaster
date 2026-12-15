@@ -138,6 +138,8 @@ class Model:
     block_stops: int = 0
     # Text the second step of the reasoning quotes, such as one of the template's control tokens.
     quoted: str = ""
+    # Each compaction reply's notes quote `quoted` in their next step, as notes on a task about it would.
+    notes_quote: bool = False
 
     def step(self, number: int) -> str:
         head = f"Step {number}: "
@@ -289,9 +291,12 @@ class FakeLMStudio:
             "## Results\n"
             + "\n".join(lines)
             + "\n\n## Assumptions and constraints\nNone.\n\n## Rejected\nNone.\n\n"
-            f"## Open problems and next step\nContinue with step {done + 1}.\n\n"
+            f"## Open problems and next step\nContinue with step {done + 1}{self.notes_quote()}.\n\n"
             f"## Code\n{self.notes_code()}\n"
         )
+
+    def notes_quote(self) -> str:
+        return f", which quotes {self.model.quoted}" if self.model.notes_quote else ""
 
     def notes_code(self) -> str:
         if not self.model.notes_code_chars:
@@ -336,6 +341,11 @@ class FakeLMStudio:
             return None
         generated = prompt[start + len(self.generation_start()) :]
         close, end = self.fmt.reasoning_close, self.fmt.end_of_turn if self.visible else ""
+        if self.fmt.control_token.search(generated.replace(close, "", 1)):
+            self.violations.append("a raw prompt that quotes a control token in the reply it continues")
+        if self.model.quoted:
+            # The runner sends what the model quoted back as a stand-in; the model reads it as what it wrote.
+            generated = generated.replace(self.fmt.defused(self.model.quoted), self.model.quoted)
         if close in generated:
             answer_so_far = generated.rsplit(close, 1)[1]
             kind = "answer-pass" if not answer_so_far else "raw-answer"
@@ -418,6 +428,9 @@ class FakeLMStudio:
             self.serve_count(h, payload, chat=chat)
             return
         if chat:
+            quoted = self.model.quoted
+            if quoted and any(quoted in str(msg["content"]) for msg in payload["messages"]):
+                self.violations.append("a chat that sends back a control token the model quoted")
             kind, reasoning, answer, prompt_tokens = self.chat_reply(payload)
         else:
             raw = self.raw_reply(str(payload["prompt"]))

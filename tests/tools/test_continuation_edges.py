@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 
 import pytest
@@ -10,11 +11,23 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "llm"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import compaction
 import continuation
 import lmstudio
 import runstate
 from fake_lmstudio import FakeLMStudio, Fault, Model
-from runner_support import IDLE_TIMEOUT, SHORT, SYSTEM, USER, check_clean, events, make_runner, small_window
+from runner_support import (
+    FAST,
+    IDLE_TIMEOUT,
+    SHORT,
+    SYSTEM,
+    USER,
+    check_clean,
+    events,
+    make_runner,
+    numbered_code,
+    small_window,
+)
 
 pytestmark = pytest.mark.usefixtures("this_mac")
 
@@ -307,3 +320,39 @@ def test_a_run_out_of_recoveries_resumes_with_its_budget_whole(
     first, *_, last = fake.streamed()
     assert last.payload["max_tokens"] == first.payload["max_tokens"]
     check_clean(fake, tmp_path)
+
+
+def test_notes_set_aside_for_an_answer_stay_aside_in_a_window_too_small_for_them(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Notes that gave up their code for an answer get it back for the next answer pass only if the pass
+    keeps its reserve beside them: in a window that has halved since, they would crowd the answer out."""
+    fake.model = Model(steps=20, window=4096, notes_code_chars=3000, answer=numbered_code(250))
+    fake.answers = [numbered_code(20) + "\n" + numbered_code(10)]
+    fake.faults = {4: Fault("unload-after")}
+
+    def sleep(_seconds: float) -> None:
+        fake.model.loaded, fake.model.window = True, 2048
+
+    result = make_runner(fake, tmp_path, FAST, expect_code_blocks=2, sleep=sleep).run()
+    assert result.validated
+    kinds = [r.kind for r in fake.streamed()]
+    assert kinds == ["chat", "raw-answer", "compaction", "raw-answer", "answer-pass"]
+    assert events(tmp_path, "notes-restored") == []
+    prompt = str(fake.streamed("answer-pass")[0].payload["prompt"])
+    assert compaction.NOTES_OPEN in prompt
+    assert compaction.CODE_HEADING not in prompt
+    check_clean(fake, tmp_path)
+
+
+def test_an_answer_with_no_room_left_ends_the_run(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """The note on a failed answer quotes the failed check, here a long pattern, and may leave another answer
+    no room: the run must end with a diagnostic rather than ask for an answer that can't fit."""
+    runner = make_runner(fake, tmp_path, small_window(2048), expect_regex=(re.compile("x" * 4500),))
+    result = runner.run()
+    assert result.failure == "exhausted"
+    assert result.diagnostic == (
+        "No room is left for the answer: the prompt and what the last answer failed leave less "
+        "than 512 tokens. Split the task, or send it to a model with a larger window."
+    )
+    assert [r.kind for r in fake.streamed()] == ["chat", "compaction"]

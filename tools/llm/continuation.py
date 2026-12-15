@@ -219,11 +219,16 @@ class Runner:
         # Every compaction request carries the task text, uncounted by the server.
         self._task_tokens = math.ceil(len(task.task) / SAFE_CHARS_PER_TOKEN)
         self._model: LoadedModel | None = None
+        # The format raw prompts are rendered in, None when the run only sends chats.
         self._fmt: PromptFormat | None = None
+        # The model's control tokens, to spell them as stand-ins in text sent back to it, raw or in a chat.
+        self._tokens: PromptFormat | None = None
         self._send_effort: str | None = None
         self._prepared = False
         # One of the model's control tokens the prompt quotes, if it does.
         self._control_token: str | None = None
+        # The model was unavailable since it was last taken: what depends on how it is served is found again.
+        self._model_away = False
         # The raw prompt's check met an engine error, and is retried once.
         self._raw_check_failed = False
         self._steps: dict[str, Callable[[], None]] = {
@@ -279,41 +284,30 @@ class Runner:
     def _prepare(self) -> None:
         st = self.state
         self._log("resume" if self._resumed else "start", model=self._task.model, server=self._server.url)
-        if self._resumed:
-            # The model may have been reloaded since, with another template: check the raw prompt again.
-            st.raw_verified = None
         model = self._find_model()
         if model is None:
             if not self._resumed:
                 raise RunFailed(self._not_loaded_message(), kind="refused")
             model = self._await_model()
         self._model = model
-        self._check_control_tokens(model)
-        self._send_effort, chosen = choose_effort(
-            self._task.effort, model.reasoning_options, model.reasoning_default
-        )
-        if self._task.effort not in ("max", chosen):
-            self._log(
-                "effort-mapped", requested=self._task.effort, used=chosen, options=model.reasoning_options
-            )
-        st.effort = chosen
+        self._take_model(model)
         # Recorded once: a reload restores the model as the run found it. A window that changed later most
         # likely came from a request loading the model with default settings, not from a choice to keep.
         if st.model_key is None:
             local = host.models_on_this_mac()
             st.model_key, st.model_window, st.model_parallel = model.key, model.window, model.parallel
             st.model_local = local is not None and model.id in local
-        self._fmt = self._raw_format(model, chosen)
         if st.prompt_tokens is None:
             st.prompt_tokens = self._count_prompt()
         self._check_fit()
         self._prepared = True
+        self._model_away = False
         self._log(
             "plan",
             engine=model.engine,
             window=model.window,
             context_limit=self._limits.context_limit,
-            effort=chosen,
+            effort=st.effort,
             format=self._fmt.name if self._fmt else None,
             prompt_tokens=st.prompt_tokens,
             answer_reserve=self._answer_reserve(),
@@ -323,6 +317,28 @@ class Runner:
             phase=st.phase,
             rounds=st.rounds,
         )
+
+    def _take_model(self, model: LoadedModel) -> None:
+        """Take what depends on how the model is served: its control tokens, the effort it offers, the format
+        of its raw prompts, and whether the engine takes them.
+
+        Found at the start of each run, a resumed one too, and again once the model is back from an outage:
+        reloaded since, it may have another template, and LM Link may serve the same model from another Mac.
+        """
+        st = self.state
+        self._tokens = format_for(model.architecture)
+        self._check_control_tokens(model)
+        self._send_effort, chosen = choose_effort(
+            self._task.effort, model.reasoning_options, model.reasoning_default
+        )
+        if self._task.effort not in ("max", chosen):
+            self._log(
+                "effort-mapped", requested=self._task.effort, used=chosen, options=model.reasoning_options
+            )
+        st.effort = chosen
+        self._fmt = self._raw_format(model, chosen)
+        st.raw_verified = None
+        self._raw_check_failed = False
 
     def _check_control_tokens(self, model: LoadedModel) -> None:
         """Note whether the prompt quotes one of the model's control tokens; refuse one that bounds a turn.
@@ -415,6 +431,23 @@ class Runner:
             "Split the task, or send it to a model with a larger window."
         )
 
+    def _restore_kept_notes(self) -> None:
+        """Put back the notes trimmed for an answer's room, if the answer pass about to start keeps its
+        reserve with them; otherwise they stay kept."""
+        st = self.state
+        if not st.kept_notes:
+            return
+        budget = self._budget()
+        fed = budget.fed(st.kept_notes_tokens, st.reasoning_tokens + self._retry_tokens())
+        if budget.room(fed) >= self._answer_reserve():
+            self._take_kept_notes()
+
+    def _take_kept_notes(self) -> None:
+        st = self.state
+        st.notes, st.notes_tokens = st.kept_notes, st.kept_notes_tokens
+        st.kept_notes, st.kept_notes_tokens = "", 0
+        self._log("notes-restored", notes_tokens=st.notes_tokens)
+
     def _make_answer_room(self) -> bool:
         """Free room for an answer that has outgrown its window: the notes' code first, then all the notes.
 
@@ -465,7 +498,9 @@ class Runner:
 
     def _restart_segment(self) -> None:
         notes = self.state.notes
-        self._chat_segment("restart", self._task.user + (compaction.CHAT_NOTES + notes if notes else ""))
+        self._chat_segment(
+            "restart", self._task.user + (compaction.CHAT_NOTES + self._defuse(notes) if notes else "")
+        )
 
     def _chat_segment(self, kind: str, user: str) -> None:
         room = self._reasoning_room()
@@ -485,7 +520,7 @@ class Runner:
     def _raw_answer(self) -> None:
         st, fmt = self.state, self._require_fmt()
         prompt = fmt.in_answer(
-            self._task.system, self._task.user, self._effort(), self._fed_text(), st.answer
+            self._task.system, self._task.user, self._effort(), self._fed_text(), self._defuse(st.answer)
         )
         payload = self._raw_payload(prompt, self._answer_room(), self._answer_temperature())
         st.continuations += 1
@@ -496,39 +531,38 @@ class Runner:
     def _answer_pass(self) -> None:
         st, task = self.state, self._task
         if st.answer_attempts >= self._limits.answer_attempts:
-            raise RunFailed(
-                f"No valid answer after {st.answer_attempts} answer passes (--answer-attempts)."
-                f"{self._problems()}"
-            )
-        st.answer_attempts += 1
+            raise self._passes_spent()
+        st.answer_pass = st.answer_attempts + 1
         st.force_answer = False
         st.phase = "answer"
         st.answer, st.answer_tokens, st.answer_finished, st.stop_nudges = "", 0, False, 0
-        if st.kept_notes:
-            st.notes, st.notes_tokens = st.kept_notes, st.kept_notes_tokens
-            st.kept_notes, st.kept_notes_tokens = "", 0
-            self._log("notes-restored", notes_tokens=st.notes_tokens)
-        problems = "; ".join(st.problems)
+        self._restore_kept_notes()
+        if self._answer_pass_room() < MIN_SEGMENT and not self._make_answer_room():
+            raise RunFailed(
+                f"No room is left for the answer: the prompt and what the last answer failed leave less than "
+                f"{MIN_SEGMENT} tokens. Split the task, or send it to a model with a larger window."
+            )
         temperature = self._answer_temperature()
-        self._log("answer-pass", attempt=st.answer_attempts, temperature=temperature, told=st.problems)
-        retry = compaction.RETRY_NOTE.format(problems=problems) if problems else ""
-        fed = self._fed_tokens() + self._estimate(retry)
-        expected = self._base_tokens() + fed
-        room = self._budget().room(fed)
+        self._log("answer-pass", attempt=st.answer_pass, temperature=temperature, told=st.problems)
+        expected = self._base_tokens() + self._fed_tokens()
+        room = self._answer_pass_room()
         if self._raw_ok():
             fmt = self._require_fmt()
-            prompt = (
-                fmt.in_reasoning(task.system, task.user, self._effort(), self._fed_text() + retry)
-                + fmt.reasoning_close
-            )
+            reasoning = self._fed_text()
+            prompt = fmt.in_reasoning(task.system, task.user, self._effort(), reasoning) + fmt.reasoning_close
             payload = self._raw_payload(prompt, room, temperature)
             splitter = ReplySplitter(fmt, in_answer=True)
             seg = self._stream("answer-pass", "/v1/completions", payload, expected, splitter)
         else:
-            notes = compaction.CHAT_NOTES + st.notes if st.notes else ""
-            told = compaction.CHAT_RETRY.format(problems=problems) if problems else ""
+            notes = compaction.CHAT_NOTES + self._defuse(st.notes) if st.notes else ""
+            told = compaction.CHAT_RETRY.format(problems="; ".join(st.problems)) if st.problems else ""
+            told = self._defuse(told)
             user = task.user + notes + told + compaction.CHAT_ANSWER_NOW
-            payload = self._chat_payload(task.system, user, room, temperature, self._quiet_effort())
+            # Its whole room, whatever the budget's scale or --max-tokens: a chat answer cut short can't be
+            # continued, only asked for again, and with a smaller room it would be cut again.
+            payload = self._chat_payload(
+                task.system, user, room, temperature, self._quiet_effort(), exact=True
+            )
             seg = self._stream("answer-pass", "/v1/chat/completions", payload, expected, _chat_text)
         self._after_generation(seg)
 
@@ -546,12 +580,20 @@ class Runner:
             st.phase = "done"
             return
         if st.answer_attempts >= self._limits.answer_attempts:
-            raise RunFailed(f"No valid answer after {st.answer_attempts} answer passes.{self._problems()}")
+            raise self._passes_spent()
         self._force_answer("the answer failed validation")
+
+    def _passes_spent(self) -> RunFailed:
+        return RunFailed(
+            f"No valid answer after {self.state.answer_attempts} answer passes (--answer-attempts)."
+            f"{self._problems()}"
+        )
 
     def _after_generation(self, seg: _Segment) -> None:
         """Classify how a generation segment ended, and set up the next step."""
         st = self.state
+        # The answer pass under way counts once its reply has ended: one cut short is sent again as that pass.
+        st.answer_attempts = max(st.answer_attempts, st.answer_pass)
         reasoning_chars, answer_chars = seg.new_chars()
         st.empty_segments = 0 if reasoning_chars or answer_chars else st.empty_segments + 1
         if st.empty_segments >= MAX_EMPTY_SEGMENTS:
@@ -695,7 +737,9 @@ class Runner:
         return self._estimate(piece)
 
     def _compact_once(self, notes: str, reasoning: str, cap: int) -> tuple[str, int]:
-        user = compaction.user_message(self._task.task, notes, reasoning, cap, looped=self.state.looped)
+        user = self._defuse(
+            compaction.user_message(self._task.task, notes, reasoning, cap, looped=self.state.looped)
+        )
         # The notes get their cap exactly: --max-tokens, there to test continuation, must not cut them.
         payload = self._chat_payload(
             compaction.SYSTEM, user, cap, self._task.temperature, self._quiet_effort(), exact=True
@@ -957,6 +1001,10 @@ class Runner:
             self._model = model
             self._check_fit()
         self._model = model
+        if self._model_away:
+            self._model_away = False
+            self._log("model-retaken", model=model.id, engine=model.engine, window=model.window)
+            self._take_model(model)
 
     def _await_model(self) -> LoadedModel:
         st, limits = self.state, self._limits
@@ -968,6 +1016,7 @@ class Runner:
             self._log("reload", ok=outcome.ok, detail=outcome.detail)
             model = self._find_model() if outcome.ok else None
             if model is not None:
+                self._model_away = True
                 return model
         while True:
             self._poll_model(f"{self._task.model} is no longer loaded.")
@@ -984,6 +1033,7 @@ class Runner:
                 f"{reason} It didn't come back within {st.model_waited:g} s (--max-wait).", kind="unreachable"
             )
         self._log("wait-model", seconds=MODEL_POLL_SECONDS, waited=st.model_waited)
+        self._model_away = True
         self._sleep(MODEL_POLL_SECONDS)
         st.model_waited += MODEL_POLL_SECONDS
 
@@ -1027,10 +1077,29 @@ class Runner:
         return self.state.prompt_tokens or 0
 
     def _fed_tokens(self) -> int:
-        return self._budget().fed(self.state.notes_tokens, self.state.reasoning_tokens)
+        st = self.state
+        return self._budget().fed(st.notes_tokens, st.reasoning_tokens + self._retry_tokens())
 
     def _fed_text(self) -> str:
-        return compaction.notes_block(self.state.notes) + self.state.reasoning
+        """What a raw prompt resumes the reply after: the notes and the reasoning since, and, in an answer
+        pass and its continuations alike, what the last answer failed."""
+        st = self.state
+        return self._defuse(compaction.notes_block(st.notes) + st.reasoning + self._retry_note())
+
+    def _retry_note(self) -> str:
+        """What the last answer failed, at the end of the reasoning an answer pass writes it again from.
+
+        Problems are set only when an answer fails validation, after which the run only compacts and answers.
+        """
+        problems = self.state.problems
+        return compaction.RETRY_NOTE.format(problems="; ".join(problems)) if problems else ""
+
+    def _retry_tokens(self) -> int:
+        return self._estimate(self._retry_note())
+
+    def _defuse(self, text: str) -> str:
+        """Text the model wrote, with its control tokens spelt as stand-ins, to send back to it."""
+        return self._tokens.defused(text) if self._tokens else text
 
     def _reasoning_room(self) -> int:
         st = self.state
@@ -1041,7 +1110,9 @@ class Runner:
 
     def _answer_room(self) -> int:
         st = self.state
-        return self._budget().answer_room(st.notes_tokens, st.reasoning_tokens, st.answer_tokens)
+        return self._budget().answer_room(
+            st.notes_tokens, st.reasoning_tokens + self._retry_tokens(), st.answer_tokens
+        )
 
     def _max_tokens(self, room: int) -> int:
         """max_tokens for `room` free tokens: --max-tokens caps it, compute errors scale it down."""
@@ -1086,10 +1157,6 @@ class Runner:
         """True when the next request can resume the reply from a raw prompt; verified once per run."""
         st, fmt = self.state, self._fmt
         if fmt is None:
-            return False
-        if not fmt.is_safe(st.notes, st.reasoning, st.answer):
-            self._log("raw-unavailable", reason="the reply holds the template's control tokens")
-            self._fmt = None
             return False
         if st.raw_verified is None:
             prompt = fmt.chat(self._task.system, self._task.user, self._effort())
@@ -1180,8 +1247,12 @@ class Runner:
         return self._fmt
 
     def _answer_temperature(self) -> float:
-        bump = TEMPERATURE_STEP * max(0, self.state.answer_attempts - 1)
-        return min(MAX_TEMPERATURE, self._task.temperature + bump)
+        """The task's temperature, 0.2 hotter for each answer pass after the first, up to MAX_TEMPERATURE.
+
+        Rounded, so that the third pass is sent and logged as 0.6, not as 0.6000000000000001.
+        """
+        bump = TEMPERATURE_STEP * max(0, self.state.answer_pass - 1)
+        return round(min(MAX_TEMPERATURE, self._task.temperature + bump), 2)
 
     # ------------------------------------------------------------------ bookkeeping
 

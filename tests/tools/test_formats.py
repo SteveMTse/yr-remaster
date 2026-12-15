@@ -87,17 +87,42 @@ def test_markers() -> None:
 
 
 @pytest.mark.parametrize(
-    ("fmt", "unsafe"),
+    ("fmt", "stand_ins"),
     [
-        (QWEN4, ["<|im_start|>", "<|im_end|>", "<think>", "</think>", "<tool_call>", "</function>"]),
-        (GEMMA4, ["<|turn>", "<turn|>", "<|think|>", "<|channel>", "<channel|>", "<bos>", "<start_of_turn>"]),
+        (
+            QWEN4,
+            {
+                "<|im_start|>": "<IM-START>",
+                "<|im_end|>": "<IM-END>",
+                "<think>": "<THINK>",
+                "</think>": "<END-THINK>",
+                "<tool_call>": "<TOOL-CALL>",
+                "</function>": "<END-FUNCTION>",
+                "<function=": "<FUNCTION=",
+            },
+        ),
+        (
+            GEMMA4,
+            {
+                "<|turn>": "<TURN-START>",
+                "<turn|>": "<TURN-END>",
+                "<|think|>": "<THINK>",
+                "<|channel>": "<CHANNEL-START>",
+                "<channel|>": "<CHANNEL-END>",
+                "<bos>": "<BOS>",
+                "<start_of_turn>": "<START-OF-TURN>",
+            },
+        ),
     ],
 )
-def test_control_tokens_are_unsafe(fmt: formats.PromptFormat, unsafe: list[str]) -> None:
-    """Text holding a control token would be read as one: it must not go into a raw prompt."""
-    for token in unsafe:
-        assert not fmt.is_safe(f"x = '{token}'"), token
-    assert not fmt.is_safe("plain", f"a {unsafe[0]} b")
+def test_control_tokens_are_spelt_as_stand_ins(fmt: formats.PromptFormat, stand_ins: dict[str, str]) -> None:
+    """Text the model wrote goes back to it with each control token as a stand-in the server can't parse.
+
+    Each end of a pair keeps a stand-in of its own, so the text still says which end it quoted.
+    """
+    for token, stand_in in stand_ins.items():
+        assert fmt.defused(f"x = '{token}'") == f"x = '{stand_in}'", token
+        assert not fmt.control_token.search(stand_in), stand_in
 
 
 @pytest.mark.parametrize(
@@ -114,20 +139,20 @@ def test_control_tokens_are_unsafe(fmt: formats.PromptFormat, unsafe: list[str])
 def test_only_the_tokens_around_a_turn_bound_it(
     fmt: formats.PromptFormat, turn: list[str], inside: list[str]
 ) -> None:
-    """A task quoting a turn's boundary can't be run; other control tokens only cost the raw prompts."""
+    """A task quoting a turn's boundary can't be run; other control tokens are only spelt as stand-ins."""
     for token in turn:
         assert fmt.turn_token.search(f"x = '{token}'"), token
-        assert not fmt.is_safe(token), token
+        assert fmt.control_token.fullmatch(token), token
     for token in inside:
         assert not fmt.turn_token.search(f"x = '{token}'"), token
     assert fmt.turn_token.search(fmt.end_of_turn)
 
 
 @pytest.mark.parametrize("fmt", [QWEN4, GEMMA4])
-def test_ordinary_text_is_safe(fmt: formats.PromptFormat) -> None:
-    """Comparisons, pipes and tags that aren't the model's own are ordinary text."""
-    assert fmt.is_safe("a < b", "x <| y", "<div>", "|> z", "plain")
-    assert fmt.is_safe()
+def test_ordinary_text_is_sent_back_as_it_is(fmt: formats.PromptFormat) -> None:
+    """Comparisons, pipes, tags that aren't the model's, and the stand-ins themselves are ordinary text."""
+    for text in ("a < b", "x <| y", "<div>", "|> z", "plain", "", "<IM-END> and <END-THINK>"):
+        assert fmt.defused(text) == text, text
 
 
 # ---------------------------------------------------------------------- ReplySplitter

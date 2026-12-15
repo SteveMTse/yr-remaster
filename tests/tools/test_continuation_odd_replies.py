@@ -12,9 +12,22 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from fake_lmstudio import FakeLMStudio, Fault, Model
-from runner_support import SHORT, SYSTEM, USER, check_clean, events, make_runner, numbered_code, small_window
+from runner_support import (
+    FAST,
+    SHORT,
+    SYSTEM,
+    USER,
+    check_clean,
+    events,
+    make_runner,
+    numbered_code,
+    small_window,
+)
 
 pytestmark = pytest.mark.usefixtures("this_mac")
+
+CODE = "The train arrives at 19:49.\n\n```python\nprint('19:49')\n```\n"
+NO_CODE = "The train arrives at 19:49, as worked out above.\n"
 
 
 def test_notes_that_come_back_empty_twice_end_the_run(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
@@ -115,18 +128,66 @@ def test_a_failed_parity_check_runs_the_task_on_chat(
         assert request.kind in ("chat", "compaction", "restart")
 
 
-def test_a_reply_quoting_a_control_token_stays_on_chat(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
-    """A reply holding one of the template's control tokens can't be trusted as raw context again."""
+def test_a_reply_quoting_a_control_token_goes_on_with_a_stand_in(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Sent back as written, a control token the model quoted would be read as the token itself: the server
+    parses them even inside a message. The fake fails any request that holds one."""
     fake.model = Model(quoted=fake.fmt.end_of_turn)
 
     result = make_runner(fake, tmp_path, SHORT).run()
 
     assert result.validated
     assert fake.fmt.end_of_turn in result.reasoning
-    unavailable = events(tmp_path, "raw-unavailable")
-    assert any(row["reason"] == "the reply holds the template's control tokens" for row in unavailable)
-    for request in fake.streamed()[1:]:
-        assert request.kind in ("compaction", "restart")
+    raw = fake.streamed("raw-reasoning")
+    assert raw, "the run went off raw prompts"
+    assert all(fake.fmt.defused(fake.fmt.end_of_turn) in str(r.payload["prompt"]) for r in raw)
+
+
+def test_reasoning_quoting_a_control_token_is_compacted_with_a_stand_in(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A compaction sends the reasoning back to the model inside a chat message, where the server would read
+    a quoted control token as the token itself."""
+    fake.model = Model(quoted=fake.fmt.end_of_turn, steps=200)
+
+    result = make_runner(fake, tmp_path, FAST).run()
+
+    assert result.validated
+    assert fake.streamed("compaction")
+    check_clean(fake, tmp_path)
+
+
+def test_an_answer_quoting_a_control_token_goes_on_with_a_stand_in(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """An answer cut at its token limit goes on from a raw prompt that holds it: a control token it quotes
+    must go back as a stand-in, and come out of the answer as written."""
+    fake.model = Model(quoted="<tool_call>", answer="Call it as <tool_call> shows.\n\n" + numbered_code(30))
+
+    result = make_runner(fake, tmp_path, SHORT).run()
+
+    assert result.validated
+    assert fake.streamed("raw-answer")
+    assert result.answer.startswith("Call it as <tool_call> shows.")
+    check_clean(fake, tmp_path)
+
+
+def test_notes_quoting_a_control_token_go_back_over_chats_with_a_stand_in(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """On a server without raw prompts, the notes go back in the chats that restart the reasoning and ask for
+    the answer again: a control token they quote must be a stand-in there too."""
+    fake.parity_status = 500
+    fake.model = Model(quoted=fake.fmt.end_of_turn, notes_quote=True, steps=200, answer=NO_CODE)
+    fake.answers = [CODE]
+
+    result = make_runner(fake, tmp_path, FAST, expect_code_blocks=1).run()
+
+    assert result.validated
+    assert fake.streamed("restart")
+    assert fake.streamed("answer-pass-chat")
+    check_clean(fake, tmp_path)
 
 
 def test_an_answer_past_the_window_is_asked_for_again(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:

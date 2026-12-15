@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 STATE_VERSION = 1
+# Joins the stretches of the run's reasoning in its full record, where each was taken out of the context.
+SET_ASIDE_MARK = "\n\n[… taken out of the context here …]\n\n"
 
 
 @dataclass
@@ -46,7 +48,10 @@ class RunState:
     continuations: int = 0
     compactions: int = 0
     recoveries: int = 0
+    # Answer passes whose reply has ended. The pass under way or last sent, counted from 1 (0 before the
+    # first), counts once its reply ends, so a pass cut short is sent again as the same pass.
     answer_attempts: int = 0
+    answer_pass: int = 0
     # Times this answer stopped inside an open code block and went on from a line break.
     stop_nudges: int = 0
     loops: int = 0
@@ -79,8 +84,8 @@ class RunState:
     peak_context: float = 0.0
     compaction_failures: int = 0
     failure: str | None = None
-    # The notes as they were before an answer needed their room: an answer pass, which starts the answer
-    # over, has the room for them again.
+    # The notes as they were before an answer needed their room. An answer pass, which starts the answer
+    # over, takes them back if they leave it its reserve.
     kept_notes: str = ""
     kept_notes_tokens: int = 0
     # The phase of a run that lost its server or model, or ran out of recoveries, to take it up there when the
@@ -96,9 +101,10 @@ class RunState:
         return self.generated_chars / self.counted_tokens
 
     def full_reasoning(self) -> str:
-        """All the reasoning of the run, the compacted parts included, in order."""
+        """All the reasoning of the run, in order, marked where it was taken out of the context: condensed
+        into notes, or dropped to make room for the answer."""
         parts = [*self.archive, self.reasoning]
-        return "\n\n[… compacted into notes here …]\n\n".join(p for p in parts if p)
+        return SET_ASIDE_MARK.join(p for p in parts if p)
 
 
 def load_state(path: pathlib.Path) -> RunState | None:

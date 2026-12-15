@@ -196,8 +196,8 @@ def test_chars_per_token_normal() -> None:
 
 
 def test_full_reasoning_archive_and_reasoning() -> None:
-    """The raw record keeps all the reasoning, with each compaction marked."""
-    sep = "\n\n[… compacted into notes here …]\n\n"
+    """The raw record keeps all the reasoning, marked where it was taken out of the context."""
+    sep = runstate.SET_ASIDE_MARK
     # archive ["a", "b"], reasoning "c" -> "a" + sep + "b" + sep + "c"
     state = create_valid_state(archive=["a", "b"], reasoning="c")
     assert state.full_reasoning() == f"a{sep}b{sep}c"

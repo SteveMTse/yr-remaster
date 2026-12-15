@@ -417,7 +417,8 @@ def test_an_empty_answer_ends_in_a_diagnostic(fake: FakeLMStudio, tmp_path: path
     assert not result.validated
     assert result.failure == "exhausted"
     assert result.answer == ""
-    assert "no text" in result.diagnostic or "answer passes" in result.diagnostic
+    assert result.diagnostic == "3 requests in a row produced no text."
+    assert result.answer_attempts == 3
     assert events(tmp_path, "failed")
     assert runstate.load_state(tmp_path / "state.json") is not None
 
@@ -429,9 +430,28 @@ def test_the_request_limit_ends_the_run(fake: FakeLMStudio, tmp_path: pathlib.Pa
     limits = continuation.Limits(first_token_timeout=5, max_rounds=8, max_segment=40)
     result = make_runner(fake, tmp_path, limits).run()
     assert not result.validated
-    assert result.rounds <= 8
-    assert len(fake.streamed()) <= 8
-    assert "--max-rounds" in result.diagnostic or "answer passes" in result.diagnostic
+    assert result.rounds == len(fake.streamed()) == 8
+    assert result.diagnostic == (
+        "No valid answer within 8 requests (--max-rounds). "
+        "Last problems: fences: a fenced code block opens and never closes."
+    )
+
+
+def test_a_chat_answer_pass_keeps_its_whole_room_after_engine_errors(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A chat answer cut short can't be continued, only asked for again: sent with a budget halved for engine
+    errors, each pass of a long answer was cut, and the run ended without one."""
+    fake.model = Model(first_reply_ends_early=True, answer=numbered_code(400))
+    fake.faults = {2: Fault("http500"), 3: Fault("http500")}
+    limits = continuation.Limits(first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, raw=False)
+    runner = make_runner(fake, tmp_path, limits)
+
+    assert runner.run().validated
+    assert runner.state.budget_halvings == 1
+    # The room the window leaves it, as in the same run without the errors.
+    assert [r.payload["max_tokens"] for r in fake.streamed("answer-pass-chat")] == [7581]
+    check_clean(fake, tmp_path)
 
 
 def test_an_answer_that_outgrows_the_window_drops_the_code_from_its_notes(
@@ -563,7 +583,49 @@ def test_a_model_unloaded_mid_run_is_waited_for(fake: FakeLMStudio, tmp_path: pa
         "wait-model",
         "wait-model",
         "model-back",
+        "model-retaken",
     ]
+    check_clean(fake, tmp_path)
+
+
+def test_a_model_back_from_an_outage_has_its_raw_prompt_checked_again(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """Reloaded, a model may have another template, or LM Link may serve it from another Mac: the raw prompt
+    that matched before the outage is checked again before it is sent."""
+    fake.faults = {2: Fault("unload-after")}
+
+    def sleep(_seconds: float) -> None:
+        fake.model.loaded = True
+
+    result = make_runner(fake, tmp_path, SHORT, sleep=sleep).run()
+
+    assert result.validated
+    kinds = [r.kind for r in fake.requests if r.kind in ("chat", "parity", "raw-reasoning")]
+    assert kinds[:5] == ["chat", "parity", "raw-reasoning", "parity", "raw-reasoning"]
+    assert kinds.count("parity") == 2
+    check_clean(fake, tmp_path)
+
+
+def test_a_model_back_where_raw_prompts_are_refused_goes_on_over_chats(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """LM Link may serve a model back from an outage from another Mac, whose engine refuses raw prompts:
+    sent the raw prompt it took before, it would fail every request until the recoveries ran out."""
+    fake.faults = {2: Fault("unload-after")}
+
+    def sleep(_seconds: float) -> None:
+        fake.model.loaded = True
+        fake.parity_status = 400
+
+    result = make_runner(fake, tmp_path, SHORT, sleep=sleep).run()
+
+    assert result.validated
+    assert result.recoveries == 0
+    kinds = [r.kind for r in fake.streamed()]
+    assert kinds[:2] == ["chat", "raw-reasoning"]
+    assert "raw-reasoning" not in kinds[2:]
+    assert fake.streamed("restart")
     check_clean(fake, tmp_path)
 
 
@@ -937,12 +999,64 @@ def test_the_event_log_accounts_for_tokens_and_context(fake: FakeLMStudio, tmp_p
 
 # ---------------------------------------------------------------------- counts, answer passes, loops
 
+CHAT_ONLY = continuation.Limits(first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, raw=False)
 CODE = "The train arrives at 19:49.\n\n```python\nprint('19:49')\n```\n"
+NO_CODE = "The train arrives at 19:49, as worked out above.\n"
 ROW = "    { stop = 0, platform = 0, minutes = 0, delayed = false },\n"
 
 
 def timetable(rows: int) -> str:
     return "The timetable:\n\n```lua\nTimetable = {\n" + ROW * rows + "}\n```\n"
+
+
+def test_an_answer_pass_that_fails_is_sent_again_as_the_same_pass(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A request the server failed is no answer the model wrote: counted, it would use up an answer pass
+    and send the next one hotter for nothing."""
+    fake.model = Model(answer=NO_CODE)
+    fake.answers = [CODE]
+    fake.faults = {3: Fault("http500")}
+
+    result = make_runner(fake, tmp_path, CHAT_ONLY, expect_code_blocks=1).run()
+
+    assert result.validated
+    assert result.answer_attempts == 1
+    passes = events(tmp_path, "answer-pass")
+    assert [(row["attempt"], row["temperature"]) for row in passes] == [(1, 0.2), (1, 0.2)]
+    assert len(fake.streamed("answer-pass-chat")) == 2
+
+
+def test_answer_pass_temperatures_are_rounded(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
+    """Each pass is 0.2 hotter than the last, and 0.2 + 2 x 0.2 is 0.6000000000000001 in binary floating
+    point: the third pass must be sent and logged at 0.6."""
+    fake.model = Model(answer=NO_CODE)
+    fake.answers = [NO_CODE, NO_CODE, CODE]
+
+    result = make_runner(fake, tmp_path, CHAT_ONLY, expect_code_blocks=1).run()
+
+    assert result.validated
+    assert result.answer_attempts == 3
+    sent = [request.payload["temperature"] for request in fake.streamed("answer-pass-chat")]
+    logged = [row["temperature"] for row in events(tmp_path, "answer-pass")]
+    assert sent == logged == [0.2, 0.4, 0.6]
+
+
+def test_the_retry_note_goes_with_each_continuation_of_the_answer(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """An answer pass cut at its token limit goes on from a raw prompt: without the note there, the rest of
+    the answer is written without knowing what the last one failed."""
+    fake.model = Model(answer=NO_CODE)
+    fake.answers = ["Here it is.\n\n" + numbered_code(30)]
+
+    result = make_runner(fake, tmp_path, SHORT, expect_code_blocks=1).run()
+
+    assert result.validated
+    passes, continuations = fake.streamed("answer-pass"), fake.streamed("raw-answer")
+    assert (len(passes), len(continuations)) == (1, 3)
+    note = compaction.RETRY_NOTE.split("{")[0]
+    assert all(note in str(request.payload["prompt"]) for request in passes + continuations)
 
 
 def test_an_answer_may_repeat_a_row_sixteen_times(fake: FakeLMStudio, tmp_path: pathlib.Path) -> None:
@@ -982,3 +1096,18 @@ def test_an_answer_repeating_itself_is_asked_for_again(fake: FakeLMStudio, tmp_p
     (forced,) = events(tmp_path, "force-answer")
     assert forced["reason"] == "the answer looped"
     assert (result.answer, result.answer_attempts) == (CODE.strip(), 1)
+
+
+def test_an_answer_pass_that_ends_without_an_answer_counts(
+    fake: FakeLMStudio, tmp_path: pathlib.Path
+) -> None:
+    """A pass whose reply ended, with or without an answer, is one of --answer-attempts: else a model that
+    never answers would be asked for ever."""
+    fake.model = Model(answer=NO_CODE)
+    fake.answers = [""]
+    limits = continuation.Limits(first_token_timeout=5, idle_timeout=IDLE_TIMEOUT, answer_attempts=1)
+
+    result = make_runner(fake, tmp_path, limits, expect_code_blocks=1).run()
+
+    assert result.failure == "exhausted"
+    assert result.diagnostic.startswith("No valid answer after 1 answer passes (--answer-attempts).")
