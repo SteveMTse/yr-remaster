@@ -60,13 +60,15 @@ delivery pays.
 ### Who may go in
 
 ModEnc: the grinder takes its owner's units. We take its owner's infantry and vehicles, not
-aircraft. Infantry whose weapon heals never go in (ModEnc), and an engineer ordered to a
-damaged grinder repairs it first, as at any building of its owner (ModEnc). ModEnc says
-units that may attack friendly units attack the grinder instead of entering it: a quirk of
-the original's orders that we don't copy, since nothing in our orders makes it happen.
+aircraft. Infantry whose weapon heals never go in (ModEnc). An engineer ordered to a
+damaged grinder repairs it, as at any building of its owner, and one ordered to a whole
+grinder goes in (ModEnc): where both apply, the engine's repair order comes before ours.
+ModEnc says units that may attack friendly units attack the grinder instead of entering it:
+a quirk of the original's orders that we don't copy, since nothing in our orders makes it
+happen.
 
 A unit under mind control belongs to its controller (M4a), so the controller may grind it,
-and the controller is paid.
+and the controller is paid. The control ends with the unit, as when it dies.
 
 ### Passengers
 
@@ -76,9 +78,10 @@ our call (a DECISIONS entry).
 
 ### Sound and look
 
-`EnterGrinderSound` plays at the grinder as each unit goes in. The grinder grants a
-condition for a while after each, so that its YAML can run the animation its art gives for
-grinding.
+`EnterGrinderSound` plays at the grinder as each unit goes in. The grinder's traits hear of
+each unit as those of a cash delivery's acceptor do (`INotifyCashTransfer`), so the
+engine's `WithAcceptDeliveredCashAnimation` plays the animation its art gives for grinding,
+once for each unit unless it is still playing.
 
 ### Holds, changes of hands, and the grinder lost
 
@@ -94,8 +97,9 @@ gives up when either owner has changed.
 ### Determinism and cost
 
 All of it is integers: the multipliers go through `Util.ApplyPercentageModifiers`, as
-production applies them, and nothing iterates in hash order. Nothing runs per tick but the
-countdown of the grinder's condition.
+production applies them, and nothing iterates in hash order. Nothing of the grinder's runs
+per tick; a unit on its way checks the grinder and both owners each tick, as the engine's
+enter activities do.
 
 ## Edge cases
 
@@ -108,13 +112,16 @@ Each is a case of the grinder's test map, checked against a break of what it tes
 - A damaged unit and an undamaged one of the same kind: both pay the same.
 - A loaded transport: its passengers come out at the grinder, and only the transport is
   ground.
-- A unit under mind control, ground by its controller: the controller is paid.
+- A unit under mind control, ground by its controller: the controller is paid, and its
+  control of the unit ends.
 - The grinder changing hands while a unit walks to it: the unit stops, unharmed.
 - The unit changing hands on its way: it stops.
 - The grinder sold or destroyed while a unit walks to it: the walk ends.
 - A unit held on its way: it goes in once the hold ends.
 - A held grinder: units wait at its door until the hold ends.
 - An aircraft, and infantry whose weapon heals: neither can be ordered in.
+- An engineer ordered to a damaged grinder: it repairs it. Ordered to a whole one: it goes
+  in.
 
 ## Alternatives
 
@@ -130,27 +137,31 @@ Each is a case of the grinder's test map, checked against a break of what it tes
 ## Interfaces
 
 - `Grindable`, on units: issues and resolves the order to go into a grinder (`IIssueOrder`,
-  `IResolveOrder`), as `DeliversCash` does, with the engine's enter cursor. Its `Soylent`
-  field holds the unit's value when its rules give one.
-- `Grinder`, on the building: says which units it takes, and holds `RefundPercent`,
-  `EnterGrinderSound`, the condition it grants after each unit and that condition's length.
-  It names the frozen condition, `chronodisable`.
-- `Grind`, an `Enter` activity: puts a transport's passengers out, waits at a held grinder,
-  gives up when either owner changes, and on completion pays the grinder's owner, plays the
-  sound, grants the condition and disposes the unit.
-- The money: one pure static method beside `Grind`, taking the `Soylent`, the cost, the
-  cost multipliers, `RefundPercent` and whether the owner is a bot.
+  `IResolveOrder`, `IOrderVoice`), as `DeliversCash` does, with the engine's enter cursor.
+  Its `Value` holds the unit's `Soylent` when its rules give one.
+- `Grinder`, on the building: a pausable trait, paused while the building is held, that
+  holds `RefundPercent` and the sounds of a unit going in, and says whether it takes a unit
+  in now: its owner's, unless the building is being sold (`INotifySold`).
+- `Grind`, an `Enter` activity: puts a transport's passengers out, waits at a paused
+  grinder, gives up when either owner changes or the grinder is being sold, and on
+  completion pays the grinder's owner, tells both actors' `INotifyCashTransfer` traits, and
+  disposes the unit.
+- The money: `GrinderPayment.Value`, a pure static method, taking the unit's value, its
+  cost, the cost multipliers, `RefundPercent` and whether the owner is a bot.
 
-The importer fills in `Soylent`, `RefundPercent` and `EnterGrinderSound`, and puts
-`Grinder` on the buildings whose rules set `Grinding`.
+The YAML puts `Grindable` on the infantry and vehicle templates and takes it off infantry
+whose weapon heals, and gives the grinder `WithAcceptDeliveredCashAnimation`. The importer
+fills in `Value`, `RefundPercent` and the sounds, and puts `Grinder` on the buildings whose
+rules set `Grinding`. The frozen-actor lint learns `Grinder`, which a held building must
+pause.
 
 ## Test maps
 
 The grinder's test map has a case for each edge case above, each checked against a break of
 what it tests: the `Soylent` paid as it stands, the share for a human player, the whole
 cost for a bot, the plant's discount, damage, passengers, mind control, either side
-changing hands, the grinder sold or destroyed, both holds, and the two kinds of unit that
-can't go in.
+changing hands, the grinder sold or destroyed, both holds, the two kinds of unit that can't
+go in, and the engineer.
 
 ## Open questions
 
