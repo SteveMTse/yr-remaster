@@ -10,10 +10,10 @@ to the sizes of upstream's chrome, and writes, into ``mods/yr/uibits/imported/``
 - ``flags.png``: upstream's ``buttons.png`` with the listed flags in a row below it, in list order;
 - ``radar-<suffix>.png``: each listed insignia, cut to the radar's shape and scaled to its size.
 
-Each image is padded with transparency to sides that are powers of two, since the engine's OpenGL
-renderer refuses a chrome image of any other size. ``run_imports.py --placeholders`` writes the same
-images with every flag and insignia transparent, from ``placeholder_images``: the flags image
-replaces upstream's for every country, so the lobby can't draw a flag without it.
+Each image is padded with transparency to sides that are powers of two, since both renderers, the
+engine's OpenGL and our Metal, refuse a chrome image of any other size. ``run_imports.py --placeholders``
+writes the same images with every flag and insignia transparent, from ``placeholder_images``: the
+flags image replaces upstream's for every country, so the lobby can't draw a flag without it.
 
 ``tools/import/ui_art.toml`` lists the flags and insignias. The chrome's regions for the images
 are committed in ``mods/yr/chrome.yaml``, which a test keeps in step with what this tool writes.
@@ -571,7 +571,8 @@ def add_row_below(base: Image, images: Sequence[Image]) -> tuple[Image, tuple[tu
 
 def pad_to_power_of_two(image: Image) -> Image:
     """`image` at the top-left of a transparent canvas whose sides are the least powers of two at or
-    above its own: the engine's OpenGL renderer refuses a chrome image of any other size."""
+    above its own: both renderers, the engine's OpenGL and our Metal, refuse a chrome image of any
+    other size."""
     width = 1 << (image.width - 1).bit_length()
     height = 1 << (image.height - 1).bit_length()
     if (width, height) == (image.width, image.height):

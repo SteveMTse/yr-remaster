@@ -123,7 +123,7 @@ def test_main_writes_the_flags_below_upstreams_and_the_insignia(
 
     buttons = ui_art.read_png(ui_art.UPSTREAM_BUTTONS.read_bytes())
     flags = ui_art.read_png((tmp_path / "out" / "flags.png").read_bytes())
-    # Each image is padded to sides that are powers of two, which the engine's OpenGL renderer needs.
+    # Each image is padded to sides that are powers of two, as the engine's OpenGL and our Metal both need.
     assert (flags.width, flags.height) == (_power_of_two(buttons.width), _power_of_two(buttons.height + 21))
     row = buttons.height * flags.width * 4
     assert flags.pixels[row : row + 4] == bytes((10, 20, 30, 255))

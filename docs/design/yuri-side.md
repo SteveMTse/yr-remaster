@@ -256,8 +256,8 @@ M5, which tunes the bot for each side.
   image, made from Wenbo's files through the engine utility's `--extract` and `--png`, with
   a reader and writer of its own for the two simple image formats it needs, since no image
   library is installed. It pads each image it writes to sides that are powers of two, since
-  the engine's OpenGL renderer refuses a chrome image of any other size: a Yuri player's
-  first game crashed on the insignia before it did.
+  both renderers, the engine's OpenGL and our Metal, refuse a chrome image of any other
+  size.
 
 ## Test maps
 

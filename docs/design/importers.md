@@ -357,7 +357,8 @@ sidebar art of its own but its radar's insignia, and its country needs a flag
   radar's shape at its centre and scaled to its size, as upstream's Soviet insignia is.
 
 Each image is padded with transparency to sides that are powers of two, its picture at the
-top left, since the engine's OpenGL renderer refuses a chrome image of any other size.
+top left, since both renderers, the engine's OpenGL and our Metal, refuse a chrome image of
+any other size.
 
 The engine utility extracts the files (`--extract`, through `extract_game_files.py`) and
 turns the sprite's frames into PNG files (`--png`), so the sprite is read as the game reads
