@@ -26,9 +26,8 @@ def frame_count(data: bytes) -> int:
     if len(data) < HEADER.size:
         raise ShpError("no SHP header")
 
-    zero: int
-    frames: int
-    zero, _width, _height, frames = HEADER.unpack_from(data)
+    header: tuple[int, int, int, int] = HEADER.unpack_from(data)
+    zero, _width, _height, frames = header
     if zero != 0:
         raise ShpError("not an SHP in Tiberian Sun's format")
     if frames == 0:
