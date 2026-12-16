@@ -1607,3 +1607,115 @@ that merges later resolves them in its merge of `main`. M4's acceptance is check
 its last part is on `main`, and M5's work for the Yuri side, its AI and the
 four-player game with every side, waits for M4's parts. M6 stops for Wenbo to pick an
 upscaler before its batch, as PLAN.md asks.
+
+## D-090 — The genetic mutator detonates its weapon at once, in the explosion mode only (2026-12-16, M4)
+Context: ModEnc describes two modes for the original's genetic mutator, which
+`[General] MutateExplosion` chooses between: a blast by `[SpecialWeapons]
+MutateExplosionWarhead` with 10,000 damage, shaped by the warhead's spread, falloff and
+Verses; or a lethal blow by `MutateWarhead` to each soldier in a fixed 3×3 block of cells.
+No engine power just detonates a weapon: upstream's ion cannon needs an effect at the
+target, where the original shows only the soldiers' own animations.
+Decision: a new `DetonateWeaponPower` detonates its weapon at the target as the power is
+used, fired by the owner's player actor as the dominator's blast is (D-059). The mutator's
+weapon is the explosion mode's, whose spread, falloff and Verses the importer reads from
+the warhead `[SpecialWeapons]` names (D-096). The import reports a set of files that
+selects the cell mode, which isn't built (docs/design/genetic-mutation.md).
+Rejected: `IonCannonPower` with an empty effect; building the cell mode too, which needs a
+warhead for a square of cells, no engine warhead has one, and ModEnc describes the mode
+only loosely.
+Consequences: the animations the original plays on a superweapon's building as its power
+charges and fires wait for M5's superweapon presentation.
+
+## D-091 — A soldier mutates on its death, into a brute made when its animation ends (2026-12-16, M4)
+Context: in the original, a soldier killed by a warhead of the mutation's death type plays
+`[General] InfantryMutate`'s animation, owned by its killer and in the killer's colours,
+and the animation's end makes a brute for that player. A type that `NotHuman` marks dies by
+its first death animation instead.
+Decision: a new `MutatesOnDeath` trait, on every soldier the template `^Mutable` reaches,
+plays its animation where the soldier died, in the killer's owner's player palette, and
+when it ends creates its actor for that owner: on the victim's sub-cell if free, else
+another free one of the cell, else the nearest cell within two where the new soldier may
+stand; none if the killer's owner has lost by then, or there was no killer. An import row
+gives `^Mutable` to each soldier whose section doesn't set `NotHuman`; `^Mutable` also
+grants `mutable`, which keeps `^Infantry`'s new `WithDeathAnimation@mutation` (the first
+death animation, for `MutationDeath`) from playing on a soldier that mutates.
+Rejected: `SpawnActorOnDeath`, which makes the brute at once, over the animation and with
+no sub-cell of its own; a temporary actor that plays the animation, whose life would have to
+match the art's length in typed ticks; `WithDeathAnimation`, which draws in the victim's
+owner's palette.
+
+## D-092 — The brute inherits the conscript, and its victims die by an animation of their own (2026-12-16, M4)
+Context: the brute is a Yuri soldier with no Soviet counterpart, which punches what it
+attacks. Our rules give the conscript what every soldier of the mod needs: weapons fired
+from garrisons and open-topped carriers, and a pause while a temporal beam holds it. A
+soldier the original's brute kills plays `[General] InfantryBrute`'s animation in place of
+its own death (`InfDeath` 10, ModEnc). Whether vehicles crush a soldier is a flag of its
+section, which no import row reads yet.
+Decision: `brute` inherits `e2`, as the initiate does (D-083), and overrides its
+prerequisites, its weapons (`Punch`, `PunchE`, also from open-topped carriers) and its
+art, and drops the garrison weapons. The fists' warhead deals `BruteDeath`, which joins
+`^Infantry`'s `WithDeathAnimation@effect` with the suffix 10, and `^Animal`'s sequences
+gain `die10`. A new `[[removal]]` row takes `Crushable` from every soldier whose section
+says it can't be crushed.
+Rejected: writing the brute out on the shared templates, which would miss or copy what
+our rules add to the conscript; playing the victims' animation with a weapon fired on
+death; hand-writing `-Crushable:` on the brute alone.
+Consequences: the import makes every soldier the game's files call uncrushable so, not the
+brute alone; a test map can't pin the removal (D-083), so no map case covers it.
+
+## D-093 — The psychic sensor becomes the Yuri side's radar (2026-12-16, M4)
+Context: upstream's `napsis` is a Soviet building of the Support queue that sees cloaked
+units. In Yuri's Revenge it is the Yuri side's radar building, and until M4e the side had
+no radar, so it could build no battle lab (M4c's report).
+Decision: `napsis` moves from our Soviet rules to the Yuri side's: the Building queue,
+prerequisites hand-written after upstream radar's pattern and checked privately (D-080),
+which replace upstream's Soviet ones, and `naradr`'s radar traits: it grants `radar`, gives
+the radar map while powered, and a spy resets its owner's map. Its cloak detection's reach
+comes from a new import row on `SensorsSight`.
+Consequences: a Soviet player builds no psychic sensor; the AI's Yuri base builds one.
+
+## D-094 — The psychic sensor shows enemy units' attack orders as dashed lines (2026-12-16, M4)
+Context: the original's sensor shows its owner, within `PsychicDetectionRadius`, each enemy
+unit about to attack, by a dashed line to its target. The engine draws a unit's order lines
+only for its owner and allies, solid, and its frontal attackers expose their target only
+through the order line, which a target a unit takes up on its own doesn't get.
+Decision: a new `RevealsAttackOrders` trait draws, for its owner, the owner's allies and
+observers, and while the sensor has power, a dashed line from each enemy unit within range
+to each target of its attack orders: the order lines in the colour of one of its attack
+traits. A line takes the colour of the unit's owner. A new `DashedLineRenderable` draws it.
+Rejected: showing every order line (moves too), more than the original shows; showing
+every target a unit aims at, which needs an engine patch.
+Consequences: a unit firing on its own at what comes near shows no line. A scripting
+property lists the attackers a sensor reveals, for the test map.
+
+## D-095 — The psychic reveal is upstream's actor-spawning power with a camera (2026-12-16, M4)
+Context: the original's psychic reveal lifts the shroud within `[CombatDamage]
+PsychicRevealRadius` cells of its target. Upstream's `SpawnActorPower` creates an actor at
+the target for the power's owner for a set time, and may be aimed under the shroud.
+Decision: the sensor's `SpawnActorPower` places `camera.psychicreveal`, upstream's
+`CAMERA` with the import's radius, for 150 ticks, as long as the spy plane's camera stays.
+Rejected: a power of our own.
+
+## D-096 — Import rows may read keys of other sections than [General] (2026-12-16, M4)
+Context: the reveal's radius lives in `[CombatDamage]`, the mutator's warhead in
+`[SpecialWeapons]`, and the reveal's camera is an actor of ours that no INI section maps.
+`[[general]]` rows read only `[General]` and set every mapped actor with a trait, and
+`[[general_weapon]]` rows read only `[General]`'s damage and warhead keys.
+Decision: both kinds take an optional `section`, `General` unless given; `[[general]]`
+takes an optional `actor`, which sets only that actor of ours, mapped or not; and
+`[[general_weapon]]` takes an optional `spread`, which also imports the named warhead's
+`CellSpread` and `PercentAtMax` into the weapon's `Range: 0, <spread>` and
+`Falloff: 100, <percent>`.
+Rejected: new row kinds for each section.
+Consequences: the dominator's blast could take its warhead's spread the same way; M5's
+rules diff decides.
+
+## D-097 — A test map may give an attack order as a player does (2026-12-16, M4)
+Context: a script's `Attack` queues the attack with no order line (README's lessons: a
+script gives no orders), and the psychic sensor shows only attack orders.
+Decision: a scripting method, `OrderAttack`, resolves a player's attack order on the actor
+through its traits' `ResolveOrder`, as the engine does with an order it has validated, so
+the attack carries its order line.
+Rejected: showing a script's attacks too, which the original doesn't.
+Consequences: the order's client-side checks, which a targeting cursor makes, are skipped,
+as for every order a script gives.
