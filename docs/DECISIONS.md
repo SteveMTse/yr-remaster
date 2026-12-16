@@ -1534,3 +1534,51 @@ finding nothing left to remove from the Yuri type, refuses the rules as it loads
 M5's rules diff compares each type's effective values with the original's, defaults
 included, and so finds any such key or flag; making the removals follow the inheritance
 comes with it.
+
+## D-084 — The bio reactor's occupants each switch on a power trait of their own (2026-12-16, M4)
+Context: the bio reactor gives more power for each soldier aboard. The engine's `Power`
+gives a fixed amount while its condition holds, and the `PowerManager` adds up only
+`Power` traits; `Cargo` grants its `LoadedCondition` once for each passenger aboard.
+Decision: the importer gives the reactor one `Power@occupantK` for each of its places, K
+from one to its capacity, each with one occupant's power, enabled while at least K
+soldiers are aboard and the plant's own power is on. How many places and how much power
+each come from Wenbo's files, so the traits are written only into the imported rules
+(`[[occupant_power]]` rows; design note `design/yuri-infantry.md`).
+Rejected: an engine patch that makes a `Power`'s amount follow the passengers, for what
+conditions already do; a power modifier, which scales the plant's own power by a
+percentage, so each occupant's power would have to become a rounded share of it; a trait
+of our own, which the `PowerManager` wouldn't count; and the traits written by hand,
+whose number would state the reactor's capacity.
+Consequences: the occupants' power stops with the plant's under a spy's sabotage and
+falls with the plant's as it is damaged, since `ScalePowerWithHealth` scales every
+`Power` of its actor; whether the original's does is open question 2 of the design note.
+A reactor created with passengers aboard would count them as one, since `Cargo` grants
+one token for all of them at creation; ours has no `InitialUnits` and never transforms.
+
+## D-085 — The bio reactor's occupants die with it (2026-12-16, M4)
+Context: the wiki says nothing of what happens to the soldiers aboard a bio reactor that
+is sold, destroyed or captured.
+Decision: upstream's defaults stand: a sale puts them out alive, a death kills them with
+the reactor, by its killer, and a captor gets them with it, their power with them.
+Rejected: putting them out alive on death (`EjectOnDeath`), which would need a source to
+prefer it over upstream's default.
+Consequences: M5's faithfulness pass compares the reactor with the original's and
+changes the flag if the original saves them (open question 1 of the design note).
+
+## D-086 — The Yuri side's crews follow upstream's pattern (2026-12-16, M4)
+Context: upstream gives every building's seller soldiers of the building's side, through
+a `SpawnActorsOnSell` block for each side in `^Building`, and gives each destroyed
+building the soldiers of its own `SpawnSurvivors` list. It has no block or list for the
+Yuri side, and M4c's Yuri buildings leave no survivors.
+Decision: `^Building` gets a block for the Yuri country, whose soldiers are the
+initiate, and the yards' blocks add a Yuri engineer, as M3's add a Soviet one. Each Yuri
+building leaves as many initiates as the Soviet building of its role, the yard's
+engineer a Yuri engineer; the dominator leaves the superweapons' number.
+Rejected for now: an importer row that counts each building's crews from Wenbo's files.
+It is the faithful end state, but the same row would change every Allied and Soviet
+building's crews, upstream's among them, which belongs with M5's rules diff, as D-080
+says of prerequisites.
+Consequences: the three sides' crews follow one pattern until M5 compares them all with
+the original's (open question 5 of the design note). Since the block that serves is
+fixed when a building is made, a building that a Yuri player captures gives its
+builder's crew.

@@ -1,0 +1,208 @@
+# M4d — the Yuri side's infantry
+
+M4d gives the Yuri side its power plant, the bio reactor, which soldiers board for more
+power; its basic soldier, the initiate; the cloning vats; and the two dogs that a Yuri
+player trains in a captured barracks. It also gives the side's buildings their crews, sold
+or destroyed, the dominator's among them, which M4a left. This note fixes the approach, the
+interfaces and the tests before any of it is built.
+
+Sources: upstream's rules, read in the mod's files; the engine's traits, read in its source;
+Wenbo's files, through the importers, for every number. Which building each type asks for,
+which side builds it, and which weapons and crews a type names are checked against his rules
+before commit (D-080). No number, name or prerequisite from his files is typed here.
+
+## What upstream does
+
+- **Power.** A building's `Power` gives its `Amount`, or drains it when the amount is
+  negative. The player's `PowerManager` adds up the enabled `Power` traits of every actor
+  the player owns, each scaled by its actor's power modifiers. Upstream's Soviet power
+  plant, `napowr`, has one `Power`, off while a spy's sabotage holds (`!power-outage`), and
+  `ScalePowerWithHealth`, a modifier that lowers every `Power` of its actor as the actor is
+  damaged.
+- **Carriers.** `Cargo` takes soldiers whose `Passenger` cargo type is one of its `Types`,
+  up to its `MaxWeight`, which is none unless the rules give one. A sale puts them out alive
+  (`EjectOnSell`, on unless the rules turn it off); a death kills them with the carrier, by
+  the carrier's killer, unless `EjectOnDeath` is set (`Cargo.cs:408` to `:439`). A new owner
+  of the carrier gets every passenger with it (`Cargo.cs:473`). `LoadedCondition` grants a
+  token as each passenger boards and revokes one as each leaves, but an actor created with
+  passengers aboard gets one token for all of them (`Cargo.cs:167`). A soldier boards its
+  own side's carriers and its allies' (`Passenger.cs:85`), and stays its own owner's aboard.
+  Upstream's civilian garrisons take any soldier; the mod's take only the soldiers the
+  original lets occupy buildings, and its transports take every soldier (`cargo.yaml`, M3).
+- **Engineers.** Upstream's engineer repairs a damaged building of its side or an ally's at
+  once (`InstantlyRepairs`) and captures an enemy's (`Captures`). Its repair order outranks
+  its order to board, 6 to 5, and takes every building of its side or an ally's, showing a
+  blocked cursor on an undamaged one (`InstantlyRepairs.cs:136` to `:152`), so no click puts
+  an engineer into a building of its side that carries soldiers.
+- **Cloning.** Upstream's Soviet cloning vats, `naclon`, have `ClonesProducedUnits`
+  (`CloneableTypes: infantry`, `ProductionType: Cloning`), a `Production` of `Cloning` and
+  exits all round it. When a producer of the vats' owner that isn't a vats produces a unit
+  whose `Cloneable` types meet the vats', each vats of that owner produces one more at a
+  free exit; a vats with every exit blocked makes none and doesn't try again
+  (`ClonesProducedUnits.cs`). The trait has no condition, so the vats copy at low power.
+  Every soldier is `Cloneable` as `infantry` (`^Infantry`).
+- **Dogs.** Upstream has one dog, which changes its image by faction; M3 gave each side its
+  own, the Soviet `dog` and the Allied `adog`.
+- **Crews.** `^Building` has a `SpawnActorsOnSell` block for the Allied countries and one
+  for the Soviet ones. The block that serves is fixed when the building is made, by its
+  owner's country then; it spends a share of the building's cost, scaled by its health and
+  nothing below `MinHpPercent`, on soldiers of its `ActorTypes` at their own costs, one to a
+  cell of the footprint (`SpawnActorsOnSell.cs`). A destroyed building gives the soldiers of
+  its `SpawnSurvivors` list to its owner, whoever that is, if the damage is of the list's
+  kinds (`OpenRA.Mods.RA2/Traits/SpawnSurvivors.cs`). M3 put a Soviet engineer among the
+  crews that the Soviet and Allied yards give a Soviet seller; M4c took the survivors away
+  from the four Yuri buildings that inherited Soviet ones, until this part.
+
+## Behaviour
+
+### The bio reactor (`yapowr`)
+
+The reactor inherits the Soviet power plant (D-083) and adds a `Cargo` that takes both of
+the soldiers' cargo types, `Infantry` and `Occupier`, as a transport does. Its capacity, its
+own power and the power each occupant adds are the original's, through the importer.
+
+- **Power for each occupant** (D-084). The cargo's `LoadedCondition` is `reactor-occupants`.
+  The importer gives the reactor one `Power@occupantK` for each of its places, K from one to
+  its capacity, each giving one occupant's power while at least K soldiers are aboard and
+  the plant's own power is on: `!power-outage && reactor-occupants >= K`. The player's power
+  follows the occupants as they board and leave; a spy's sabotage stops theirs with the
+  plant's; the inherited `ScalePowerWithHealth` lowers theirs with the plant's as it is
+  damaged.
+- **Leaving** (D-085). The owner's deploy order puts the occupants out, through `Cargo`'s
+  unload order; a sale puts them out alive; they die with the reactor when it is destroyed.
+  A new owner gets them with the reactor, and their power with them.
+- **Who boards.** Any soldier of the owner's or an ally's. An ally's stays the ally's aboard
+  and powers the reactor's owner, as OpenRA's carriers all allow. An engineer boards only by
+  a script's order, since every click on a building of its side is a repair order. A
+  soldier that a Yuri controller holds boards like any other; if its controller dies, it
+  goes back to its creator inside the reactor and comes out as its creator's when unloaded
+  (M4a's rule for transports), and its power stays the reactor owner's meanwhile.
+- **Starting empty.** The reactor has no `InitialUnits` and never transforms, so the one
+  token that the engine grants for passengers aboard at creation can't arise.
+- It fires nothing: it has no `AttackGarrisoned`, so its occupants' weapons stay silent.
+
+### The cloning vats (`naclon`)
+
+Upstream's actor and trait stay as they are; the vats become a Yuri building, asking for the
+Yuri side's building prerequisite as its other buildings do, with the rest of their
+prerequisites written after D-080's pattern. What a player of another side who captures
+those buildings may build is M5's, with the side's stolen technology (M4c). Their survivors
+are the Yuri side's crew ("Crews").
+
+### The initiate (`init`)
+
+The initiate inherits the conscript (D-083) and keeps its two garrison armaments, which name
+the initiate's own weapons, as its main armament does: the psychic weapon it fires in the
+open and the one it fires from a building. Our weapons' rules give each its projectile and
+warheads, and the importer's weapon rows fill in their numbers from his files (M3). The
+initiate joins the Yuri side's starting units where the other sides start with their basic
+soldier, in the same numbers.
+
+### The dogs (`ydog`, `yadog`)
+
+The two dogs inherit `dog` and `adog`. Only a Yuri player trains them, in a captured
+barracks, with prerequisites written after D-080's pattern for side-only infantry. Their
+voice and sounds are their parents' until M5 maps the original's.
+
+### Crews (D-086)
+
+The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
+
+- **Sold.** `^Building` gets a third block, `SpawnActorsOnSell@yuri`, for the Yuri country,
+  whose `ActorTypes` is the initiate and which budgets as the other two do. The two yards'
+  Yuri blocks, which the Yuri yard inherits, add a Yuri engineer to their `ActorTypes`, as
+  M3's Soviet blocks add a Soviet one.
+- **Destroyed.** Each Yuri building gets as many initiates as the Soviet building of its
+  role leaves, the yard's engineer a Yuri engineer: the yard, the barracks, the factory, the
+  tech centre, the reactor and the vats their counterparts' numbers; the slave miner's
+  deployed form the refinery's; the grinder, which units drive into as they drive into a
+  service depot, the depot's; the dominator the two superweapons'. The naval yard and the
+  psychic tower leave none, as upstream's naval yard and defences don't.
+
+## Edge cases
+
+| Edge | What happens | Why | Case |
+|------|--------------|-----|------|
+| Soldiers board the reactor and leave it | Power rises and falls by one occupant's power for each | `Power@occupantK` follows the tokens | `power-follows-occupants` |
+| The reactor is full | The next soldier stays outside | `Cargo`'s room | `full-refuses-one-more` |
+| A vehicle is ordered into the reactor | It stays outside | Its cargo type isn't the reactor's | `vehicle-refused` |
+| The owner orders the occupants out | They come out; the power falls | `Cargo`'s unload order | `unload-order` |
+| The reactor is sold with occupants | They come out alive | `EjectOnSell` (D-085) | `sale-ejects-alive` |
+| It is destroyed with occupants | They die, killed by its killer | `EjectOnDeath` off (D-085) | `death-kills-occupants` |
+| It is captured with occupants | The captor gets them and their power | `Cargo.cs:473` | `capture-moves-occupants` |
+| An ally's soldier boards | It stays the ally's; the reactor's owner gets its power | `Passenger.cs:85` | `ally-soldier-enters` |
+| A spy sabotages the reactor | The occupants' power stops with the plant's | Their condition includes the plant's | `outage-stops-occupants` |
+| The reactor is damaged | The occupants' power falls with the plant's | `ScalePowerWithHealth` scales the actor | `damage-scales-occupants` |
+| A held occupant's controller dies | It goes back to its creator inside; the power stays | M4a's rule for transports | `held-occupant-freed` |
+| An engineer is clicked onto the reactor | It repairs, or shows a blocked cursor; it never boards | The repair order outranks boarding | none: a script can't click |
+| A reactor is created with occupants | Can't happen | No `InitialUnits`, no transform | none |
+| A barracks of the vats' owner trains a soldier | Each vats makes one more | `ClonesProducedUnits` | `barracks-soldier-copied` |
+| The owner has two vats | Two copies, and no copy of a copy | Each vats copies; vats skip vats | `two-vats-two-copies` |
+| A vehicle is built | No copy | Vehicles aren't `Cloneable` | `vehicle-not-copied` |
+| Every exit of the vats is blocked | No copy, then or later | `Production` finds no exit | `blocked-exits-copy-nothing` |
+| Another player's barracks trains a soldier | No copy | The owners differ | `other-owner-barracks` |
+| The owner's power is low | The vats still copy | The trait has no condition | `low-power-still-copies` |
+| The vats are captured | They copy for the captor | The owner check reads the new owner | `captured-vats-copies-for-captor` |
+| The initiate meets an enemy in the open, or garrisons | It fires its weapon, or its garrison weapon | Its armaments | `initiate-fires-in-open`, `initiate-fires-from-garrison` |
+| A Yuri player captures a Soviet or Allied barracks | It trains that side's dog for the Yuri side | The dogs' prerequisites | `dogs-from-captured-barracks` |
+| A Yuri building is sold, or destroyed | Initiates come out; from a yard, a Yuri engineer too | D-086 | `crew-on-sale`, `crew-on-death` |
+| The dominator is destroyed | Initiates come out | D-086 | `dominator-survivors` |
+| A building a Yuri player captured is sold | Its builder's crew comes out | The block is fixed when the building is made | `captured-building-crew` |
+
+## Alternatives
+
+- **An engine patch** that makes a `Power`'s amount follow its actor's passengers: an engine
+  change for what conditions already do.
+- **A power modifier**, which scales the plant's own power by a percentage: each occupant's
+  power would have to become a share of the plant's, rounded.
+- **A trait of our own** that adds power: the `PowerManager` counts only `Power` traits.
+- **`Power@occupantK` traits written by hand:** how many there are would state the reactor's
+  capacity, a number from his files.
+- **Occupants that survive the reactor** (`EjectOnDeath`): the wiki says nothing of their
+  fate, so upstream's default stands until M5 compares the original (D-085).
+- **Crews counted from his files** by the importer: the faithful end state, but the row
+  would change the other sides' crews too, which belongs with M5's rules diff (D-086, as
+  D-080 says of prerequisites).
+
+## Interfaces
+
+- **`yapowr`** (`rules/yuri-structures.yaml`): inherits `napowr`; `Cargo` with `Types:
+  Infantry, Occupier` and `LoadedCondition: reactor-occupants`, and no `MaxWeight` of ours,
+  so without the import no one boards it.
+- **`[[occupant_power]]` rows** (`tools/import/ini_mapping.toml`, read by
+  `tools/import/rules_from_ini.py`): for each section of the row's `lists` whose `amount`
+  key is positive, whose actor's resolved rules have `Cargo` with a `LoadedCondition` and a
+  `Power`, set `Cargo.MaxWeight` from the `count` key and write `Power@occupant1` to
+  `Power@occupantN`, N the count, each with the amount as its `Amount` and, as its
+  `RequiresCondition`, the actor's `Power` condition, if any, and `<LoadedCondition> >= K`.
+  A count or amount that is missing or below one writes nothing. Tests in
+  `tests/tools/test_occupant_power.py`.
+- **`naclon`**: its `Buildable` for the Yuri side (D-080) and its survivors.
+- **`init`** (`rules/yuri-infantry.yaml`, its weapons in `weapons/psychic.yaml`): inherits
+  `e2`, its armaments naming its weapons.
+- **`ydog`, `yadog`** (`rules/yuri-infantry.yaml`): inherit `dog` and `adog`, each with a
+  `Buildable` for the Yuri player (D-080).
+- **Crews:** `^Building`'s `SpawnActorsOnSell@yuri`, the yards' Yuri blocks, and the Yuri
+  buildings' `SpawnSurvivors`.
+- **The starting units:** the Yuri side's classes in `rules/world.yaml`, which M4c's lint of
+  the starting units checks.
+- **Test maps** `yuri-reactor`, `yuri-vats` and `yuri-infantry`, with their cases above. The
+  reactor's map gives it test numbers of its own, so that its script checks exact sums.
+
+## Test maps
+
+Each case is shown to fail under a break, a change to the map's rules that breaks what the
+case checks and nothing an earlier case checks, so the cases run in an order where each
+break's own case fails first. Where only the engine's code decides a case, as the vats'
+owner check does, no change to the rules can break it; the report names those cases.
+
+## Open questions
+
+1. Do the original's reactor occupants die with it, or come out? The wiki is silent (D-085).
+2. Does the original's occupant power fall as the reactor is damaged? Ours does, with the
+   plant's own.
+3. Does the original let an ally's soldier or an engineer board the reactor? Ours lets an
+   ally's, and an engineer only by script.
+4. Does the original copy every soldier in the vats, its heroes among them? Ours copies
+   every soldier.
+5. The crews' numbers and who gets them: ours are upstream's, for every side (D-086).
