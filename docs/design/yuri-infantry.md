@@ -61,7 +61,9 @@ before commit (D-080). No number, name or prerequisite from his files is typed h
 
 The reactor inherits the Soviet power plant (D-083) and adds a `Cargo` that takes both of
 the soldiers' cargo types, `Infantry` and `Occupier`, as a transport does. Its capacity, its
-own power and the power each occupant adds are the original's, through the importer.
+own power and the power each occupant adds are the original's, through the importer, and so
+is its size: the foundation that its images, drawn from the art rules, are placed over
+(D-088).
 
 - **Power for each occupant** (D-084). The cargo's `LoadedCondition` is `reactor-occupants`.
   The importer gives the reactor one `Power@occupantK` for each of its places, K from one to
@@ -76,7 +78,8 @@ own power and the power each occupant adds are the original's, through the impor
 - **Who boards.** Any soldier of the owner's or an ally's. An ally's stays the ally's aboard
   and powers the reactor's owner, as OpenRA's carriers all allow. The engine's room counts
   the passengers' weights while the power counts soldiers, so a soldier that the import
-  makes heavier than one, as it reports, takes more than one place. An engineer boards only
+  makes heavier than one takes more than one place; the import's report of heavy soldiers
+  names only those that occupy buildings. An engineer boards only
   by a script's order, since every click on a building of its side is a repair order. A
   soldier that a Yuri controller holds boards like any other; if its controller dies, it
   goes back to its creator inside the reactor and comes out as its creator's when unloaded
@@ -91,7 +94,9 @@ Upstream's actor and trait stay as they are; the vats become a Yuri building, as
 Yuri side's building prerequisite as its other buildings do, with the rest of their
 prerequisites written after D-080's pattern. What a player of another side who captures
 those buildings may build is M5's, with the side's stolen technology (M4c). Their survivors
-are the Yuri side's crew ("Crews").
+are the Yuri side's crew ("Crews"). Upstream's vats also take the soldiers that walk into
+them for cash (`AcceptsDeliveredCash`), much as the grinder takes units; they keep that
+until M5 compares the vats with his rules.
 
 ### The initiate (`init`)
 
@@ -102,12 +107,18 @@ warheads, and the importer's weapon rows fill in their numbers from his files (M
 initiate joins the Yuri side's starting units where the Soviet side starts with its
 conscripts, in the same number.
 
+It inherits the conscript's open-topped armaments too, which a battle fortress fires
+through its ports; ours name the initiate's psychic weapon, as `rules/open-topped.yaml`
+gives every soldier its primary. Aboard an IFV it leaves the IFV its own weapon, as does
+every soldier whom the IFV's passenger conditions don't name; M5 compares the IFV's weapon
+for each soldier with his rules.
+
 ### The dogs (`ydog`, `yadog`)
 
 The two dogs inherit `dog` and `adog`. Only a Yuri player who has captured a Soviet or
 Allied barracks trains them, at any of the player's barracks, as the infantry queue serves
-them all; their prerequisites follow D-080's pattern for side-only infantry. Their voice and
-sounds are their parents' until M5 maps the original's.
+them all; their prerequisites are written by hand, as D-080 has every Yuri type's. Their
+voice and sounds are their parents' until M5 maps the original's.
 
 ### Crews (D-086)
 
@@ -152,9 +163,11 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 | Another player's barracks trains a soldier | No copy | The owners differ | `other-owner-barracks` |
 | The owner's power is low | The vats still copy | The trait has no condition | `low-power-still-copies` |
 | The vats are captured | They copy for the captor | The owner check reads the new owner | `captured-vats-copies-for-captor` |
-| The initiate meets an enemy in the open, or garrisons | It fires its weapon, or its garrison weapon | Its armaments | `initiate-fires-in-open`, `initiate-fires-from-garrison` |
+| The initiate meets an enemy in the open, in a building, or aboard a battle fortress | It fires its psychic weapon, or its garrison weapon from the building | Its armaments, the open-topped ones among them | `initiate-fires-in-open`, `initiate-fires-from-garrison`, `initiate-fires-from-fortress` |
+| An initiate rides in an IFV | The IFV keeps its own weapon | The IFV's passenger conditions don't name the initiate | none: M5 compares the IFV's weapons with his rules |
+| A soldier walks into the vats | It is turned into cash | Upstream's `AcceptsDeliveredCash` | none: upstream's, until M5 compares the vats with his rules |
 | A Yuri player captures a Soviet or Allied barracks | It trains that side's dog for the Yuri side | The dogs' prerequisites | `dogs-from-captured-barracks` |
-| A Yuri building is sold, or one that leaves survivors is destroyed | Initiates come out; from a yard, a Yuri engineer too | D-086 | `crew-on-sale`, `crew-on-death` |
+| A Yuri building is sold, or one that leaves survivors is destroyed | Initiates come out; from a yard, a Yuri engineer too | D-086 | `crew-on-sale`, `crew-on-death`, `yard-crew-on-death` |
 | The dominator is destroyed | Initiates come out | D-086 | `dominator-survivors` |
 | A building a Yuri player captured is sold | Its builder's crew comes out | The block is fixed when the building is made | `captured-building-crew` |
 
@@ -179,7 +192,8 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
   Infantry, Occupier` and `LoadedCondition: reactor-occupants`, and no `MaxWeight` of ours,
   so without the import no one boards it; `^CargoPips`, the template of the carriers'
   passenger pips; three animations of its own from the art rules
-  (`tools/import/art_sequences.toml`) in place of the plant's lights; and, in
+  (`tools/import/art_sequences.toml`) in place of the plant's lights, and the size of the
+  foundation they are placed over, which the importer writes (D-088); and, in
   `rules/frozen.yaml`, a `Cargo` that a temporal beam's hold disables, as the freeze lint
   asks (D-052).
 - **`[[occupant_power]]` rows** (`tools/import/ini_mapping.toml`, read by
@@ -188,12 +202,14 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
   `Power`, set `Cargo.MaxWeight` from the `count` key and write `Power@occupant1` to
   `Power@occupantN`, N the count, each with the amount as its `Amount` and, as its
   `RequiresCondition`, the actor's `Power` condition, if any, and `<LoadedCondition> >= K`.
-  A count or amount that is missing or below one writes nothing. Tests in
-  `tests/tools/test_occupant_power.py`.
+  A count or amount that is missing or below one writes nothing. The row's `trait` must
+  name an instance, `Trait@name`, as the overload row's must. Tests in
+  `tests/tools/test_rules_from_ini_occupant_power.py`.
 - **`naclon`**: its `Buildable` for the Yuri side (D-080) and its survivors.
 - **`init`** (`rules/yuri-infantry.yaml`, its weapons in `weapons/psychic.yaml`): inherits
-  `e2`, its armaments naming its weapons; its body from the art rules, and the fire its
-  weapons leave, the image its art names, in `sequences/misc.yaml`.
+  `e2`, its armaments naming its weapons, the open-topped ones in `rules/open-topped.yaml`;
+  its body from the art rules, and the fire its weapons leave, the image its art names, in
+  `sequences/misc.yaml`.
 - **`ydog`, `yadog`** (`rules/yuri-infantry.yaml`): inherit `dog` and `adog`, each with a
   `Buildable` for the Yuri player (D-080).
 - **Crews:** `^Building`'s `SpawnActorsOnSell@yuri`, the yards' Yuri blocks, and the Yuri
@@ -203,9 +219,12 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 - **Test maps** `yuri-reactor`, `yuri-vats` and `yuri-infantry`, with their cases above.
   Each map gives the numbers its cases count on values of its own, so that no case depends
   on the import: the reactor's power, room and health, the room each soldier aboard it
-  takes, the vats' size, and the costs that a sale's crew is paid from. A building a script
-  creates plays its build-up first, during which it can't be sold, so the buildings the
-  infantry map sells are the map's own, and the reactor map waits the build-up out.
+  takes, the vats' size, the costs that a sale's crew is paid from, and the initiate's
+  weapons, which reach and hurt the conscripts' armor of the map's own while the conscript's
+  carbine does no harm, so a conscript loses health only to a weapon of the initiate's. A
+  building a script creates plays its build-up first, whose length comes from the import
+  and during which it can't be sold, so the buildings the infantry map sells are the map's
+  own, and the reactor map offers its reactor's sale every second until it takes.
 
 ## Test maps
 
