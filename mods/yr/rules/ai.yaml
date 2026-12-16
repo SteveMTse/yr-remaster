@@ -18,6 +18,8 @@ Player:
 			init: 90
 			ydog: 1
 			yadog: 1
+			# M4g: effects left behind.
+			caos: 10
 		UnitLimits:
 			adog: 4
 			ydog: 4

@@ -48,3 +48,9 @@ smin:
 	Inherits@Muzzle: ^WithFlakMuzzle
 	icon:
 		Filename: sminicon.shp
+
+# The chaos drone's body is a voxel model; its sprites are a held unit's overlay and its icon.
+caos:
+	Inherits@MC: ^MindControllable
+	icon:
+		Filename: caosicon.shp

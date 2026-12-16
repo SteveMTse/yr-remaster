@@ -174,3 +174,53 @@ yhvr:
 		Prerequisites: ~yayard
 	Mobile:
 		Locomotor: hover
+
+# The chaos drone: a drone whose gas sends the units around it berserk (docs/design/berserk-gas.md). It bursts its gas
+# at its own cell when an enemy comes within its reach, and at once when deployed, as often as the gas reloads. Its
+# name, cost, health, armor, speeds and sight are the terror drone's until the rules import replaces them with the
+# original's, and so is its voice until M5 maps the original's sounds.
+caos:
+	Inherits: ^Vehicle
+	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
+	Inherits@MC: ^MindControllable
+	Buildable:
+		Queue: Vehicle
+		BuildPaletteOrder: 45
+		Prerequisites: ~yaweap
+		Description: actor-caos.description
+	Valued:
+		Cost: 500
+	UpdatesPlayerStatistics:
+		AddToArmyValue: true
+	Tooltip:
+		Name: actor-dron.name
+	Mobile:
+		Speed: 150
+		TurnSpeed: 60
+	Health:
+		HP: 100
+	Armor:
+		Type: Drone
+	RevealsShroud:
+		Range: 4c0
+	Armament@primary:
+		Weapon: ChaosAttack
+	AttackFrontal:
+		Voice: Attack
+	# Deploying bursts the gas for one tick, and the rules import makes the drone wait for the gas to reload before the
+	# next.
+	GrantTimedConditionOnDeploy@gas:
+		DeployedCondition: gassing
+		DeployedTicks: 1
+		CooldownTicks: 100
+		StartsFullyCharged: true
+		ShowSelectionBar: false
+		Voice: Attack
+	PeriodicExplosion@gas:
+		Weapon: ChaosAttack
+		RequiresCondition: gassing
+	RenderSprites:
+	WithVoxelBody:
+	Voiced:
+		VoiceSet: TerrorDroneVoice
+	HitShape:

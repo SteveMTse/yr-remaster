@@ -162,7 +162,7 @@ def _import(
 def test_the_committed_mapping_loads() -> None:
     """The committed mapping parses, with the rows each step of the import relies on."""
     assert MAPPING.actor_lists == ("InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes")
-    assert MAPPING.damage_warheads == ("SpreadDamage", "TargetDamage")
+    assert MAPPING.damage_warheads == ("SpreadDamage", "TargetDamage", "Berserk")
     assert r.Row("Strength", "HP", "integer", "Health") in MAPPING.actor_rows
     assert r.Row("Speed", "Speed", "speed", "Aircraft", ("AircraftTypes",)) in MAPPING.actor_rows
     assert (

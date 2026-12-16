@@ -16,6 +16,14 @@
 	Sellable:
 		RequiresCondition: !build-incomplete && !chronodisable
 
+^Berserkable:
+	Berserkable:
+		PauseOnCondition: chronodisable
+
+^BerserkFriendly:
+	Targetable@BerserkFriendly:
+		RequiresCondition: !chronodisable
+
 ^Building:
 	Targetable:
 		RequiresCondition: !chronodisable
@@ -125,6 +133,14 @@ boris:
 bus:
 	Cargo:
 		RequiresCondition: !chronodisable
+
+caos:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+	GrantTimedConditionOnDeploy@gas:
+		PauseOnCondition: chronodisable
+	PeriodicExplosion@gas:
+		RequiresCondition: gassing && !chronodisable
 
 caoutp:
 	AttackTurreted:

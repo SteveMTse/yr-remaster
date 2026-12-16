@@ -37,6 +37,26 @@
 	WithTranslucency@frozen:
 		RequiresCondition: chronodisable
 
+# A unit the chaos drone's gas can send berserk (docs/design/berserk-gas.md, D-120): for as long as the gas grants, it
+# refuses every order, attacks whatever is nearest whoever owns it, and is tinted red. A second gassing keeps the longer
+# time (D-121). The rules import takes it from the types immune to psionics.
+^Berserkable:
+	ExternalCondition@berserk:
+		Condition: berserk
+	Berserkable:
+		RequiresCondition: berserk
+		InvalidTargets: BerserkFriendly
+	RejectsOrders@berserk:
+		RequiresCondition: berserk
+	WithColoredOverlay@berserk:
+		Color: E0202070
+		RequiresCondition: berserk
+
+# A unit that no berserk unit picks as its target. The rules import gives it to the types whose rules ask for it.
+^BerserkFriendly:
+	Targetable@BerserkFriendly:
+		TargetTypes: BerserkFriendly
+
 # A carrier's passengers as pips by its selection box, each in the colour its passenger asks for: upstream's carriers'
 # block, which each of them repeats.
 ^CargoPips:
@@ -52,18 +72,24 @@
 
 ^Infantry:
 	Inherits@erasable: ^Erasable
+	Inherits@berserk: ^Berserkable
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
 
-# The rocketeer flies as an aircraft does, so it goes into no grinder.
+# The rocketeer flies as an aircraft does, so it goes into no grinder, and no gas on the ground reaches it.
 jumpjet:
 	-Grindable:
+	-Berserkable:
+	-ExternalCondition@berserk:
+	-RejectsOrders@berserk:
+	-WithColoredOverlay@berserk:
 
 # Our rules load after upstream's, so these merge into its templates. Civilian cars inherit ^Vehicle too, harmlessly:
 # nobody builds them.
 ^Vehicle:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
+	Inherits@berserk: ^Berserkable
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
 	# Every vehicle is in the crush class omnicrushable, which only the battle fortress's locomotor crushes; the
@@ -85,6 +111,7 @@ jumpjet:
 ^Ship:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
+	Inherits@berserk: ^Berserkable
 	# The Yuri naval yard repairs ships as the other two do; upstream's list names only those two.
 	Repairable:
 		RepairActors: gayard, nayard, yayard

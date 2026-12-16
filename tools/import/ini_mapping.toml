@@ -37,7 +37,8 @@
 # from [General]'s keys under `prefix`.
 
 actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"]
-damage_warheads = ["SpreadDamage", "TargetDamage"]
+# A berserk warhead's damage is how long it sends a unit berserk, scaled as damage is (D-120).
+damage_warheads = ["SpreadDamage", "TargetDamage", "Berserk"]
 
 # A warhead that sets one of these flags does no harm with its weapon's Damage, which means
 # something else: a control weapon's is how many units it holds (D-056). Such a weapon's damage
@@ -521,3 +522,45 @@ trait = "Harvester"
 field = "SearchFromProcRadius"
 conversion = "integer"
 with_trait = "SlaveChild"
+
+# M4g: effects left behind.
+
+# A unit immune to psionics can't be sent berserk either: no gas reaches it, and it bears neither
+# the berserk refusal nor the tint.
+[[removal]]
+ini = "ImmuneToPsionics"
+removes_if = true
+traits = ["Berserkable", "ExternalCondition@berserk", "RejectsOrders@berserk", "WithColoredOverlay@berserk"]
+
+# A type whose rules ask berserk units to spare it takes the template that hides it from them.
+[[flag_inherit]]
+ini = "BerserkFriendly"
+list = "InfantryTypes"
+inherits_if = true
+default = false
+key = "Inherits@BerserkFriendly"
+template = "^BerserkFriendly"
+
+[[flag_inherit]]
+ini = "BerserkFriendly"
+list = "VehicleTypes"
+inherits_if = true
+default = false
+key = "Inherits@BerserkFriendly"
+template = "^BerserkFriendly"
+
+[[flag_inherit]]
+ini = "BerserkFriendly"
+list = "AircraftTypes"
+inherits_if = true
+default = false
+key = "Inherits@BerserkFriendly"
+template = "^BerserkFriendly"
+
+# A unit that bursts its gas when deployed waits for the gas to reload before it may deploy again.
+[[actor_weapon]]
+ini = "ROF"
+weapon = "Primary"
+trait = "GrantTimedConditionOnDeploy@gas"
+field = "CooldownTicks"
+conversion = "frames"

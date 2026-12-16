@@ -64,24 +64,28 @@ here, and which types his files make immune or safe from berserk units is the im
 - The gas's warhead, `BerserkWarhead`, is a spread warhead whose damage is a time: each
   actor in its range gets its `ExternalCondition@berserk` for the damage in ticks, scaled
   by falloff and `Versus` exactly as damage would be. It never touches an actor of the
-  firer's player, nor one without an enabled `Berserkable`; its `ValidRelationships` and
+  firer's player, nor one without an `ExternalCondition` for its condition that takes the
+  firer's grant: an immune actor, a building. Since a weapon is valid only against what one
+  of its warheads is, the drone never aims at them either. Its `ValidRelationships` and
   target types do the rest, as any warhead's do.
 - A second hit while berserk sets the time left to the longer of the two
   (`ExternalCondition` without caps, D-121). A hit of no time, or less, does nothing.
 - While `berserk` holds:
   - `RejectsOrders@berserk` refuses every order, from players and bots alike.
-  - `Berserkable` overrides the actor's auto-targeting, and on becoming enabled cancels
-    whatever the actor was doing. When idle it picks, every few ticks, the actor it would
+  - `Berserkable` overrides the actor's auto-targeting, and on becoming enabled stops
+    the actor as a stop order does. When idle it picks, every few ticks, the actor it would
     attack if all were enemies: one within its `AutoTarget`'s scan radius, or its
     armaments' longest range without one, that its player can see, that one of its
     enabled armaments can hit when forced, that is neither itself nor of a type in its
     `InvalidTargets` (`BerserkFriendly`), and that one of its enabled `AutoTargetPriority`
     traits takes by target type, whatever their relationships. It takes the highest
-    priority, then the nearest, then the lowest actor id, and attacks it as a forced attack
+    priority, then the nearest, then the lowest actor id (so that no order of the actor
+    map decides), and attacks it as a forced attack
     that may move.
   - `WithColoredOverlay@berserk` tints it.
-- When `berserk` runs out, `Berserkable` cancels the attack, and the actor goes back to its
-  owner's control and its own auto-targeting.
+- When `berserk` runs out, `Berserkable` stops the actor as a stop order does, since a
+  cancelled attack leaves a turret firing on its target while it stays in range, and the
+  actor goes back to its owner's control and its own auto-targeting.
 - An unarmed actor refuses orders and attacks nothing while berserk.
 
 ### The drone
@@ -89,8 +93,13 @@ here, and which types his files make immune or safe from berserk units is the im
 - `caos` attacks the enemies that come within its weapon's range as any armed unit does;
   its weapon's `AreaFire` projectile detonates the gas at the drone's own cell.
 - Deploying fires the same gas at once, as upstream's `yuri` fires its wave: a
-  `GrantTimedConditionOnDeploy` for one tick and a `PeriodicExplosion` that needs it.
-- The gas's animation plays where it detonates (`CreateEffect`).
+  `GrantTimedConditionOnDeploy` for one tick and a `PeriodicExplosion` that needs it. The
+  deploy's cooldown is the gas's reload, which the importer copies, so that deploying
+  bursts it no more often than attacking does.
+- The gas's animation plays where it detonates (`CreateEffect`). That warhead is valid
+  against no actor (`ValidRelationships: None`, `ImpactActors: false`): a weapon is valid
+  against whatever one of its warheads is, and the effect would otherwise make buildings
+  and immune units targets for the drone.
 
 ## Edge cases
 
@@ -103,7 +112,7 @@ here, and which types his files make immune or safe from berserk units is the im
 | A building is in the gas | Unaffected | No `Berserkable` | `building-unaffected` |
 | A berserk unit's owner orders it | Refused | `RejectsOrders@berserk` | none: a script can't give an order; the lint |
 | A berserk GI is deployed | It refuses every order, even those its deployment allows | `RejectsOrders@deployment` needs `!berserk` | none: the lint |
-| The time runs out | It stops its attack and obeys again | `Berserkable` cancels on disable | `berserk-ends` |
+| The time runs out | It stops its attack and obeys again | `Berserkable` stops it on disable | `berserk-ends` |
 | A second, longer hit lands | It stays berserk until the longer ends | Timed tokens, no caps | `longer-hit-extends` |
 | A second, shorter hit lands | The first's time stands | Same | `shorter-hit-keeps-time` |
 | A `BerserkFriendly` unit stands nearer than any other | Never attacked by a berserk unit | `InvalidTargets` | `berserk-friendly-spared` |
@@ -116,7 +125,7 @@ here, and which types his files make immune or safe from berserk units is the im
 | A temporal beam holds a berserk unit | It stops attacking; its time runs on | Attacks and `Berserkable` pause while frozen | `frozen-berserk-pauses` |
 | A transport with passengers is gassed | The transport goes berserk; its passengers are untouched | Passengers aren't in the world | `passengers-untouched` |
 | A berserk transport | Refuses to unload | Every order refused | none: a script can't give an order |
-| An aircraft flies over the gas | Unaffected | `^Berserkable` is for ground units and ships | none |
+| An aircraft or a rocketeer flies over the gas | Unaffected | `^Berserkable` is for ground units and ships, and the rocketeer never lands | none |
 | The drone deploys | It releases the gas at once | `GrantTimedConditionOnDeploy` | none: a script can't deploy it; the test map's own trigger |
 
 ## Alternatives
@@ -144,23 +153,28 @@ here, and which types his files make immune or safe from berserk units is the im
 - **`BerserkWarhead`** (`OpenRA.Mods.YR/Warheads/BerserkWarhead.cs`):
   `SpreadDamageWarhead`, with `[FieldLoader.Require] string Condition` — the
   `ExternalCondition` it grants; `Damage` is the time in ticks. `IsValidAgainst` adds:
-  the victim isn't the firer's player's and has an enabled `Berserkable`.
-  `InflictDamage` grants the condition for the scaled time, which is the damage
-  pipeline's `Util.ApplyPercentageModifiers(Damage, modifiers + Versus)`. A `Damage`
-  below one fails the rules (`IRulesetLoaded`).
+  the victim isn't the firer's player's and has an `ExternalCondition` for `Condition`
+  that can take the firer's grant (a `Berserkable` is disabled until the condition comes,
+  so it can't be the test). `InflictDamage` grants the condition for the scaled time, which
+  is the damage pipeline's `Util.ApplyPercentageModifiers(Damage, modifiers + Versus)`,
+  and does nothing for a time of nothing, which the falloff's last steps give and which
+  would grant the condition for good. A `Damage` below one fails `CheckBerserkActors`:
+  `SpreadDamageWarhead` implements the weapon's rules check itself, and a subclass that
+  did too would hide it.
 - **`Berserkable`** (`OpenRA.Mods.YR/Traits/Berserkable.cs`):
   `PausableConditionalTrait`, `INotifyIdle`, `ITick`, `IOverrideAutoTarget`; its
   `RequiresCondition` is the berserk condition and must be set. Fields:
   `InvalidTargets` (target types never picked), `MinimumScanTimeInterval`,
-  `MaximumScanTimeInterval`. The choice is a pure function,
-  `BerserkTargeting.Choose<T>(candidates)`, over each candidate's priority, distance and
-  id, with NUnit tests.
+  `MaximumScanTimeInterval`. The choice follows `AutoTarget.ChooseTarget` inline, with
+  every relationship, forced armaments and the actor id as the last tie-break; the test
+  map's cases check it, as nothing in it is worth a pure function of its own.
 - **`AreaFire`** (`OpenRA.Mods.YR/Projectiles/AreaFire.cs`): an `IProjectile` that
   impacts its weapon at the centre of its firer's cell on its first tick.
 - **`CheckBerserkActors`** (`OpenRA.Mods.YR/Lint/`): each actor with a `Berserkable`
   names one condition in its `RequiresCondition`, has a `RejectsOrders` with no `Reject`
   or `Except` list that holds while that condition is granted, and every other
-  `RejectsOrders` with a list fails while it is (`ConditionImplication`). NUnit tests.
+  `RejectsOrders` with a list fails while it is (`ConditionImplication`); and each
+  `BerserkWarhead` grants at least one tick. NUnit tests.
 - **`CheckFrozenActors`**: `Berserkable` must pause while frozen.
 - **Rules:** `^Berserkable` (`rules/defaults.yaml`): `ExternalCondition@berserk`,
   `Berserkable` with `InvalidTargets: BerserkFriendly` and `PauseOnCondition:
@@ -168,15 +182,17 @@ here, and which types his files make immune or safe from berserk units is the im
   our own. `^Vehicle`, `^Infantry` and `^Ship` inherit it; the GI's and the guardian GI's
   `RejectsOrders@deployment` also need `!berserk`. `^BerserkFriendly` adds a
   `Targetable@BerserkFriendly` that a frozen actor drops.
-- **`caos`** (`rules/yuri-vehicles.yaml`) and its weapon `ChaosGas`
-  (`weapons/psychic.yaml`): `AreaFire`, a `Berserk` warhead and the gas's
+- **`caos`** (`rules/yuri-vehicles.yaml`) and its weapon `ChaosAttack`, the name the
+  importer matches (`weapons/psychic.yaml`): `AreaFire`, a `Berserk` warhead and the gas's
   `CreateEffect`; the deploy as above, both in `rules/frozen.yaml` where the freeze lint
-  asks.
-- **Importer** (`tools/import/ini_mapping.toml`, a block of M4g's): a `[[warhead_field]]`
-  for the berserk warhead's time; `ImmuneToPsionics` also removes `Berserkable`, its
-  condition, rejection and tint; a `[[flag_inherit]]` gives types marked `BerserkFriendly`
-  `^BerserkFriendly`; `AffectsAllies=no` takes allies from the warhead's
-  `ValidRelationships`. The gas's animation through the effect rows of
+  asks. Its spread and falloff are placeholders until M5, as the dominator's are.
+- **Importer** (`tools/import/ini_mapping.toml`, a block of M4g's): `Berserk` joins the
+  damage warheads, so that the gas takes its weapon's damage as its time and its
+  warhead's Verses; a second `ImmuneToPsionics` removal takes `Berserkable`, its
+  condition, refusal and tint; `[[flag_inherit]]` rows give the infantry and vehicles
+  marked `BerserkFriendly` `^BerserkFriendly`; an `[[actor_weapon]]` row copies the gas's
+  reload into the deploy's cooldown. The warhead's relationships are ours: the importer
+  reads no `AffectsAllies`. The gas's animation through the effect rows of
   `tools/import/art_sequences.toml` (D-126). Tests in `tests/tools/`.
 - **AI:** the bot builds `caos` among its Yuri vehicles (`rules/ai.yaml`).
 

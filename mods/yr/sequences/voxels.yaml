@@ -51,3 +51,7 @@ yhvr:
 smin:
 	idle: smin
 	turret: smintur
+
+# The chaos drone.
+caos:
+	idle: caos
