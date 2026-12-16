@@ -66,12 +66,19 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
 
 - [x] Part plan and design notes `design/m5-skirmish.md`, `design/fidelity-harness.md`;
       D-130 to D-133
-- [ ] M5a: `--effective-rules-json`, `tools/fidelity/` (normalize, findings,
+- [x] M5a: `--effective-rules-json`, `tools/fidelity/` (normalize, findings,
       explanations, report, effective, rules_diff, the CLI), their tests
 - [ ] M5a: the first run; fixes and `explained.toml` until nothing is unexplained;
-      `docs/reports/fidelity.md`
+      `docs/reports/fidelity.md`. Done: the harness's own fixes (footprints, conditions,
+      the yaw, sets, unapplied by key, unmatched weapons); the importer's rows for aircraft
+      turn rate (D-134), carriers' aircraft and a disguise's own name; private reasons for
+      every unapplied, unconverted and unmatched finding (D-130: no committed file pairs one
+      of the game's types with a key). Left: reasons for the unmapped keys, as key families
 - [ ] M5a: reviews, report, PR
-- [ ] M5b to M5f
+- [ ] M5b: drafted and reviewed, not yet committed (it stacks on M5a): the combat map
+      (`cases.lua`, `combat.lua`), `tools/fidelity/combat.py` and its 37 tests, the report
+      renderers and the `combat` subcommand
+- [ ] M5c to M5f
 
 ## Left for later
 
