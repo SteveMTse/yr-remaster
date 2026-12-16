@@ -16,6 +16,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ini
 import miniyaml
 import rules_from_ini as r
+import sequences_from_art
 from test_csf import Entry, _table
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -1359,13 +1360,13 @@ file = "tyardmk.shp"
 
 
 def test_the_art_list_gives_each_building_its_art_section() -> None:
-    assert r.drawn_from_art(_ART_LIST) == {"tplant": "TPLANTART", "tyard": "TYARDART"}
+    assert r.buildings_drawn_from_art(_ART_LIST) == {"tplant": "TPLANTART", "tyard": "TYARDART"}
 
 
 def test_an_art_list_that_isnt_toml_is_refused() -> None:
     """A list the importer can't read is an error rather than a list of no buildings."""
-    with pytest.raises(r.SequenceImportError, match=r"^list: "):
-        r.drawn_from_art("[[building]\n")
+    with pytest.raises(sequences_from_art.SequenceImportError, match=r"^list: "):
+        r.buildings_drawn_from_art("[[building]\n")
 
 
 # The support power and cost bonus tables of the mapping
