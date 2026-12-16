@@ -516,7 +516,14 @@ RunHeldOccupantFreed = function(onDone)
 				yuri.Kill("ExplosionDeath")
 
 				Trigger.AfterDelay(SettleDelay, function()
-					if reactor.Passengers[1].Owner ~= Enemy then
+					local freed = reactor.Passengers[1]
+
+					if freed == nil then
+						TestMap.Report(case, false, "the occupant was out of the reactor once its controller died")
+						return
+					end
+
+					if freed.Owner ~= Enemy then
 						TestMap.Report(case, false, "the freed occupant was still Tester's after its controller died")
 						return
 					end
