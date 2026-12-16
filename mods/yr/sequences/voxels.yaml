@@ -39,6 +39,10 @@ bpln:
 mind:
 	idle: mind
 
+# The Yuri MCV.
+pcv:
+	idle: pcv
+
 # The slave miner.
 smin:
 	idle: smin

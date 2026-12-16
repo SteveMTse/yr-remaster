@@ -1,3 +1,12 @@
+# Yuri MCV: the Soviet MCV's kind, for the Yuri side (docs/design/yuri-side.md). It deploys into the Yuri construction
+# yard. Its name, cost, health, armor, speeds and sight are the Soviet MCV's until the rules import replaces them with
+# the original's. The side's factory makes it buildable.
+pcv:
+	Inherits: smcv
+	-Buildable:
+	Transforms:
+		IntoActor: yacnst
+
 # The Mastermind's body: a tank whose psychic weapon takes enemy units under its control, and which seeks them on its
 # own. Its name, cost, health, armor, speeds and sight are htnk's until the rules import replaces them with the
 # original's, and its art is mind's whatever the actor's name.

@@ -1,0 +1,8 @@
+# A crate that gives an MCV to a player without a base gives a Yuri player the side's, as upstream's give the other
+# sides theirs.
+crate:
+	GiveBaseBuilderCrateAction@yuri:
+		SelectionShares: 0
+		NoBaseSelectionShares: 150
+		ValidFactions: yuri
+		Units: pcv

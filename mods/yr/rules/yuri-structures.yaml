@@ -1,3 +1,18 @@
+# Yuri construction yard: the Soviet yard's kind, for the Yuri side (docs/design/yuri-side.md). It grants
+# structures.yuri, which every Yuri building asks for, and packs up into the Yuri MCV. Its name, cost, health, armor,
+# sight and size are the Soviet yard's until the importer replaces them with the original's. It gives up no infantry,
+# sold or destroyed, until the side's crews come with the part of M4 that finishes the side's infantry.
+yacnst:
+	Inherits: nacnst
+	-ProvidesPrerequisite@soviets:
+	ProvidesPrerequisite@yuri:
+		Prerequisite: structures.yuri
+	Transforms:
+		IntoActor: pcv
+	-SpawnActorsOnSell@allies:
+	-SpawnActorsOnSell@soviets:
+	-SpawnSurvivors:
+
 # Psychic tower: a defence whose control weapon takes the enemies in its range on its own, up to as many as it may hold,
 # and only while powered; without power it fires at nothing and keeps what it holds. Its name, cost, health, armor,
 # sight and power are tesla's, and its size one cell, until the importer replaces them with the original's. The Yuri

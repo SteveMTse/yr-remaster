@@ -123,6 +123,7 @@ Rules:
 	ra2|rules/trees.yaml
 	ra2|rules/civilian-naval.yaml
 	yr|rules/defaults.yaml
+	yr|rules/misc.yaml
 	yr|rules/world.yaml
 	yr|rules/player.yaml
 	yr|rules/ai.yaml

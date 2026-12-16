@@ -1,3 +1,12 @@
+# The Yuri side's one country (docs/design/yuri-side.md). The lobby offers it, but Random leaves it out until the
+# side can play a whole game (D-081). Its name comes from the imported string table.
+^BaseWorld:
+	Faction@yuri:
+		Name: csf-name-yuricountry
+		InternalName: yuri
+		Side: Yuri
+		Description: faction-yuri.description
+
 World:
 	# Each side starts with its own dog and engineer.
 	StartingUnits@lightallies:

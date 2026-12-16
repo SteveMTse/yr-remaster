@@ -1,4 +1,11 @@
-## Rules: descriptions of the actors upstream lacks; their names come from the imported string table
+## Rules: descriptions of the Yuri country and of the actors upstream lacks; their names come from the imported string
+## table
+
+faction-yuri =
+    .description =
+    Yuri
+    Takes enemies under mind control, mines ore
+    with slaves and grinds units into money.
 
 actor-ggi =
     .description =

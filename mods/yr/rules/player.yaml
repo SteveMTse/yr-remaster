@@ -7,3 +7,6 @@ Player:
 	ProvidesPrerequisite@soviets:
 		Prerequisite: player.soviets
 		Factions: cuba, libya, iraq, russia
+	ProvidesPrerequisite@yuri:
+		Prerequisite: player.yuri
+		Factions: yuri

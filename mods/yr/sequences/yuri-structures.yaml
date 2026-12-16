@@ -1,3 +1,49 @@
+# Yuri construction yard, whose parts play as upstream's Soviet yard's do, from the same kinds of art: the crane is the
+# body, so that it plays its build animation when a building is placed; the building itself is an overlay drawn
+# below it, and the active animation an overlay on top. The importer writes the frames of each and the offset the
+# yard's foundation gives it (sequences/imported, D-041); they run at the engine's default rate until M5 reads the art
+# rules' rates.
+yacnst:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ygcnst.shp
+	# The crane plays the generic file on every tileset: the snow one numbers its frames otherwise, and a sequence's
+	# frames can't differ by tileset. The damaged animations play other frames of the same files.
+	idle:
+		Filename: ygcnst_c.shp
+	damaged-idle:
+		Filename: ygcnst_c.shp
+	idle-normal:
+		TilesetFilenames:
+			SNOW: yacnst.shp
+		ZOffset: -1024
+	damaged-idle-normal:
+		TilesetFilenames:
+			SNOW: yacnst.shp
+		ZOffset: -1024
+	idle-top:
+		Filename: ygcnst_a.shp
+		TilesetFilenames:
+			SNOW: yacnst_a.shp
+	damaged-idle-top:
+		Filename: ygcnst_a.shp
+		TilesetFilenames:
+			SNOW: yacnst_a.shp
+	build:
+		Filename: ygcnst_b.shp
+		TilesetFilenames:
+			SNOW: yacnst_b.shp
+	damaged-build:
+		Filename: ygcnst_b.shp
+		TilesetFilenames:
+			SNOW: yacnst_b.shp
+	make:
+		Filename: ygcnstmk.shp
+		TilesetFilenames:
+			SNOW: yacnstmk.shp
+	icon:
+		Filename: yconicon.shp
+
 # Psychic tower. Its animation plays over its body while it is powered; the importer writes the frames of the
 # animation and of its build-up, and the offset its foundation gives it (sequences/imported, D-041). The animation
 # runs at the engine's default rate until M5 reads the art rules' rates.

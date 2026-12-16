@@ -17,6 +17,12 @@ dred:
 	icon:
 		Filename: dredicon.shp
 
+# The Yuri MCV's body is a voxel model; its sprites are a held unit's overlay and its icon.
+pcv:
+	Inherits@MC: ^MindControllable
+	icon:
+		Filename: ypcvicon.shp
+
 # The Mastermind's body is a voxel model; its only sprites are a held unit's overlay until M4c gives it an icon.
 mind:
 	Inherits@MC: ^MindControllable

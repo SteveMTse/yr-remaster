@@ -77,6 +77,55 @@ key = "Buildup"
 file = "ngbnkrmk.shp"
 
 [[building]]
+image = "yacnst"
+art = "YACNST"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygcnstmk.shp"
+
+[[building.sequence]]
+name = "idle"
+key = "IdleAnim"
+file = "ygcnst_c.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "IdleAnimDamaged"
+file = "ygcnst_c.shp"
+
+[[building.sequence]]
+name = "idle-normal"
+key = "Body"
+file = "ygcnst.shp"
+
+[[building.sequence]]
+name = "damaged-idle-normal"
+key = "DamagedBody"
+file = "ygcnst.shp"
+
+[[building.sequence]]
+name = "idle-top"
+key = "ActiveAnim"
+file = "ygcnst_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-top"
+key = "ActiveAnimDamaged"
+file = "ygcnst_a.shp"
+
+[[building.sequence]]
+name = "build"
+key = "ProductionAnim"
+file = "ygcnst_b.shp"
+
+[[building.sequence]]
+name = "damaged-build"
+key = "ProductionAnimDamaged"
+file = "ygcnst_b.shp"
+
+[[building]]
 image = "yapsyt"
 art = "YAPSYT"
 
