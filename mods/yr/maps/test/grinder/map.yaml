@@ -1,0 +1,56 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Grinder
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: russia
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Enemies: Enemy
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: russia
+		Color: FE1100
+		Enemies: Tester
+	PlayerReference@Computer:
+		Name: Computer
+		Bot: idle
+		Faction: russia
+		Color: 2BD94C
+
+Actors:
+
+Rules: yr|rules/test-map.yaml, rules.yaml
+
+Weapons: weapons.yaml

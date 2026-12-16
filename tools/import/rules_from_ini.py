@@ -46,6 +46,7 @@ _WARHEAD_FIELD_ROW_KEYS = frozenset({"ini", "warhead", "field", "conversion"})
 _POWER_ROW_KEYS = frozenset({"ini", "field", "conversion", "list", "traits"})
 _BONUS_ROW_KEYS = frozenset({"ini", "list", "trait", "field", "conversion"})
 _SPAWNER_ROW_KEYS = frozenset({"trait", "field"})
+_SPAWNER_ROW_OPTIONAL = frozenset({"lists", "type_key", "count_key"})
 _MISSILE_FLIGHT_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 
 
@@ -157,16 +158,19 @@ class BonusRow:
 
 @dataclass(frozen=True)
 class SpawnerRow:
-    """One missile spawner's load mapping row.
+    """One spawner's load mapping row.
 
-    A launcher names the actor it carries with `Spawns` and how many of them with `SpawnsNumber`; the row says
-    which trait field takes that load, and optionally the type lists its launchers are found in. An empty
-    `lists` means every list.
+    A section names the actor it carries with one key and how many of them with another: `Spawns` and
+    `SpawnsNumber`, unless the row names other keys with `type_key` and `count_key`. The row says which
+    trait field takes that load, and optionally the type lists its spawners are found in. An empty `lists`
+    means every list.
     """
 
     trait: str
     field: str
     lists: tuple[str, ...] = ()
+    type_key: str = "Spawns"
+    count_key: str = "SpawnsNumber"
 
 
 @dataclass(frozen=True)
@@ -482,13 +486,13 @@ def _bonus_rows(data: dict[str, object], known_lists: set[str]) -> tuple[BonusRo
 def _spawner_rows(data: dict[str, object], known_lists: set[str]) -> tuple[SpawnerRow, ...]:
     """Read the [[spawner]] table out of the mapping table."""
     result: list[SpawnerRow] = []
-    for where, entry in _entries(data, "spawner", _SPAWNER_ROW_KEYS, frozenset({"lists"})):
+    for where, entry in _entries(data, "spawner", _SPAWNER_ROW_KEYS, _SPAWNER_ROW_OPTIONAL):
         lists: tuple[str, ...] = ()
         if "lists" in entry:
             lists = tuple(_known_list(name, known_lists, where) for name in _name_list(entry, "lists", where))
-        result.append(
-            SpawnerRow(trait=_text(entry, "trait", where), field=_text(entry, "field", where), lists=lists)
-        )
+        keys = {key: _text(entry, key, where) for key in ("type_key", "count_key") if key in entry}
+        trait, field = _text(entry, "trait", where), _text(entry, "field", where)
+        result.append(SpawnerRow(trait=trait, field=field, lists=lists, **keys))
     return tuple(result)
 
 
@@ -1244,8 +1248,9 @@ def _import_spawners(
 ) -> None:
     """Import what each mapped launcher carries into its spawner trait.
 
-    A launcher names one carried actor with Spawns and how many of them with SpawnsNumber; the load is that
-    actor named once per place aboard. Types without an actor are counted by _import_actors, not here.
+    A section names one carried actor with the row's type key and how many of them with its count key; the
+    load is that actor named once per place aboard. Types without an actor are counted by _import_actors, not
+    here.
     """
     folded = _by_folded_name(actors, "actor")
     for list_name, type_name in _listed_types(rules, mapping.actor_lists):
@@ -1262,20 +1267,20 @@ def _import_spawners(
             trait_node = node.nodes.get(row.trait)
             if trait_node is None:
                 continue
-            spawns = section.get("Spawns")
-            number = section.get("SpawnsNumber")
+            spawns = section.get(row.type_key)
+            number = section.get(row.count_key)
             if spawns is None or number is None:
                 continue
             spawned_key = folded.get(spawns.text.casefold())
             if spawned_key is None:
-                summary.kept.append(f"[{section.name}] Spawns={spawns.text}: no actor of that name")
+                summary.kept.append(f"[{section.name}] {row.type_key}={spawns.text}: no actor of that name")
                 continue
-            count_text = _read(section, "SpawnsNumber", "integer", summary)
+            count_text = _read(section, row.count_key, "integer", summary)
             # A value the conversion rejects was reported by it already; only a whole one below one is new.
             if count_text is None or int(count_text) < 1:
                 if count_text is not None:
                     summary.kept.append(
-                        f"[{section.name}] SpawnsNumber={number.text}: a spawner must carry at least one"
+                        f"[{section.name}] {row.count_key}={number.text}: a spawner must carry at least one"
                     )
                 continue
             _store(

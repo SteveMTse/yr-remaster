@@ -1,9 +1,9 @@
 # What a temporal beam's hold stops (D-052). A held unit neither moves, turns, fires, leaps, teleports, goes into a
-# vehicle, deploys, transforms, explodes by itself, cloaks, takes units under its control, loads nor unloads; it can't
-# be sold, captured, charged, crushed, chronoshifted or taken under control, and nothing but the beam aims at it. Every
-# trait that would do one of these names the frozen condition, chronodisable, in a template where it can and in a unit's
-# own rules where it must, and the CheckFrozenActors lint finds one that doesn't. Upstream's ^ChronoDisable already
-# stops a held unit's movement, and with it a miner's jump and harvest.
+# vehicle or a grinder, deploys, transforms, explodes by itself, cloaks, takes units under its control or into its
+# grinder, loads nor unloads; it can't be sold, captured, charged, crushed, chronoshifted or taken under control, and
+# nothing but the beam aims at it. Every trait that would do one of these names the frozen condition, chronodisable,
+# in a template where it can and in a unit's own rules where it must, and the CheckFrozenActors lint finds one that
+# doesn't. Upstream's ^ChronoDisable already stops a held unit's movement, and with it a miner's jump and harvest.
 #
 # Like upstream's, the beam reaches only the ground and the water's surface, so a unit under its parachute and a
 # submerged submarine can't be held, and a rocketeer, which never lands, is not erasable at all.
@@ -420,6 +420,10 @@ ttnk:
 
 v3:
 	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+yagrnd:
+	Grinder:
 		PauseOnCondition: chronodisable
 
 yapsyt:

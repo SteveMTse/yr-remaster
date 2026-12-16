@@ -1,0 +1,67 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/mind-control-test.lua, yr|scripts/grinder-test.lua, grinder.lua
+	MissionData:
+		Briefing: Regression test for what the grinder pays. Runs by itself and writes its results to lua.log.
+
+# A computer player that does nothing, for Computer: what a grinder pays a bot is the case, not what an AI does.
+Player:
+	ModularBot@idle:
+		Name: actor-player-modularbot-testai-name
+		Type: idle
+
+# Every unit here holds its fire, whoever owns it, so that the controller's unit and Enemy's never fight.
+^HoldsFire:
+	AutoTarget:
+		InitialStance: HoldFire
+		InitialStanceAI: HoldFire
+
+# The share a human player is paid of a unit's cost when the unit has no value of its own. A grinder uses no power
+# here, so that two power plants power the industrial plant however many grinders the cases build.
+yagrnd:
+	Grinder:
+		RefundPercent: 40
+	Power:
+		Amount: 0
+
+# The units the cases grind have no value of their own here, whatever the rules import gives them, so that each is
+# paid its cost or the share of it.
+e2:
+	Inherits@HOLD: ^HoldsFire
+	Grindable:
+		Value: 0
+
+htk:
+	Inherits@HOLD: ^HoldsFire
+	Grindable:
+		Value: 0
+
+# The tank's price under a powered industrial plant, as a share of its cost.
+htnk:
+	Inherits@HOLD: ^HoldsFire
+	Grindable:
+		Value: 0
+	ProductionCostMultiplier@industrialplant:
+		Multiplier: 80
+
+# A tank whose rules give it a value of its own, paid whatever its price. Its art is the heavy tank's, as an actor's
+# art goes by its own name unless its rules name another.
+grind.valued:
+	Inherits: htnk
+	Grindable:
+		Value: 700
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk
+
+# A controller that holds one unit and refuses a second: its weapon fires only while it holds none.
+mind.one:
+	Inherits: ^Mastermind
+	Inherits@HOLD: ^HoldsFire
+	MindController:
+		Capacity: 1
+		DiscardOldest: false
+		ControllingCondition: controlling
+	Armament@primary:
+		RequiresCondition: controlling < 1

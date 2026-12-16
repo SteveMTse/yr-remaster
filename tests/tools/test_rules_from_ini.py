@@ -1669,6 +1669,93 @@ def test_an_actor_without_the_spawner_trait_gets_no_actors() -> None:
     assert summary.spawners == 0
 
 
+SLAVE_RULES = """\
+[VehicleTypes]
+1=TMINER
+
+[InfantryTypes]
+1=TSLAVE
+
+[TMINER]
+Strength=600
+Enslaves=TSLAVE
+SlavesNumber=3
+
+[TSLAVE]
+Strength=100
+"""
+
+
+SLAVE_INDEX = json.dumps(
+    {
+        "actors": {
+            "tminer": _node(Health=_node(), SlaveMinerParent=_node()),
+            "tslave": _node(Health=_node()),
+        },
+        "weapons": {},
+    }
+)
+
+
+_SLAVE_ROW = """\
+[[spawner]]
+trait = "SlaveMinerParent"
+field = "Actors"
+type_key = "Enslaves"
+count_key = "SlavesNumber"
+"""
+
+_SLAVE_LISTS = 'actor_lists = ["InfantryTypes", "VehicleTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
+
+
+def test_a_row_naming_its_own_keys_writes_the_slaves() -> None:
+    """A row that names Enslaves and SlavesNumber writes the slave miner's load like a launcher's does."""
+    actor_tree, _, summary = _import_with(_SLAVE_LISTS + _SLAVE_ROW, SLAVE_RULES, SLAVE_INDEX)
+    assert actor_tree["tminer"]["SlaveMinerParent"] == {"Actors": "tslave, tslave, tslave"}
+    assert summary.spawners == 1
+
+
+@pytest.mark.parametrize(
+    ("rules", "kept"),
+    [
+        (
+            SLAVE_RULES.replace("SlavesNumber=3\n", "SlavesNumber=0\n"),
+            "[TMINER] SlavesNumber=0: a spawner must carry at least one",
+        ),
+        (
+            SLAVE_RULES.replace("Enslaves=TSLAVE\n", "Enslaves=TNONE\n"),
+            "[TMINER] Enslaves=TNONE: no actor of that name",
+        ),
+    ],
+)
+def test_a_slave_row_whose_keys_read_badly_keeps_its_trait_empty(rules: str, kept: str) -> None:
+    """Each of the row's two keys read badly on its own leaves Actors unwritten and names the key."""
+    actor_tree, _, summary = _import_with(_SLAVE_LISTS + _SLAVE_ROW, rules, SLAVE_INDEX)
+    assert "tminer" not in actor_tree
+    assert kept in summary.kept
+
+
+def test_a_slave_row_reads_only_its_own_keys() -> None:
+    """A row that names Enslaves and SlavesNumber ignores a section that only names Spawns."""
+    rules = SLAVE_RULES.replace("Enslaves=", "Spawns=").replace("SlavesNumber=", "SpawnsNumber=")
+    actor_tree, _, summary = _import_with(_SLAVE_LISTS + _SLAVE_ROW, rules, SLAVE_INDEX)
+    assert "tminer" not in actor_tree
+    assert summary.spawners == 0
+
+
+@pytest.mark.parametrize(
+    ("toml", "message"),
+    [
+        (_SLAVE_LISTS + _SLAVE_ROW.replace('type_key = "Enslaves"\n', 'type_key = ""\n'), "type_key"),
+        (_SLAVE_LISTS + _SLAVE_ROW.replace('count_key = "SlavesNumber"\n', "count_key = 3\n"), "count_key"),
+    ],
+)
+def test_the_spawner_rows_two_keys_are_parsed_strictly(toml: str, message: str) -> None:
+    """A row's type_key and count_key are read as strictly as its other keys."""
+    with pytest.raises(r.RulesImportError, match=message):
+        r.load_mapping(toml)
+
+
 # Missiles
 
 

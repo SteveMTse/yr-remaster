@@ -56,3 +56,11 @@ for _, name in ipairs(chrono) do
 end
 files["mods/yr/maps/test/mind-control"] = { read_globals = control }
 files["mods/yr/maps/test/psychic-dominator"] = { read_globals = control }
+
+-- And for the one the grinder's two maps share, which uses the mind-control helper's Whereabouts; the maps also
+-- read that helper's waits for a unit to change hands.
+files["mods/yr/scripts/grinder-test.lua"] = { read_globals = { "TestMap", "Whereabouts" } }
+local grinder = { "RefundPercent", "ReadyTimeout", "GrindTimeout", "OrderDelay", "HumanShare", "WhenReady", "GrindThen",
+	"Whereabouts", "TakeThen" }
+files["mods/yr/maps/test/grinder"] = { read_globals = grinder }
+files["mods/yr/maps/test/grinder-orders"] = { read_globals = grinder }

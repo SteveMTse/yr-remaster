@@ -54,3 +54,47 @@ yappet:
 			SNOW: yappetmk.shp
 	icon:
 		Filename: pupticon.shp
+
+# Grinder, whose frames and offset the importer writes as it does the tower's. Its special animation plays over its
+# body for each unit that goes in, in place of its active animation.
+yagrnd:
+	Inherits: ^Structure
+	Defaults:
+		Filename: yggrnd.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yagrnd.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yagrnd.shp
+	idle-overlay:
+		Filename: yggrnd_a.shp
+		TilesetFilenames:
+			SNOW: yagrnd_a.shp
+	# The damaged animations play the same frames, or other frames of the same file.
+	damaged-idle-overlay:
+		Filename: yggrnd_a.shp
+		TilesetFilenames:
+			SNOW: yagrnd_a.shp
+	idle-active:
+		Filename: yggrnd_b.shp
+		TilesetFilenames:
+			SNOW: yagrnd_b.shp
+	damaged-idle-active:
+		Filename: yggrnd_b.shp
+		TilesetFilenames:
+			SNOW: yagrnd_b.shp
+	special:
+		Filename: yggrnd_b.shp
+		TilesetFilenames:
+			SNOW: yagrnd_b.shp
+	damaged-special:
+		Filename: yggrnd_b.shp
+		TilesetFilenames:
+			SNOW: yagrnd_b.shp
+	make:
+		Filename: yggrndmk.shp
+		TilesetFilenames:
+			SNOW: yagrndmk.shp
+	icon:
+		Filename: grndicon.shp

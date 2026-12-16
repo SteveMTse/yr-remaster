@@ -15,8 +15,8 @@
 # warhead sets a flag of `harmless_warhead_flags`.
 # [[warhead_field]] rows set `field` of every warhead of the type `warhead` that a weapon the
 # [[weapon]] rows read carries, from the same section.
-# [[spawner]] rows name the trait field that takes the load a launcher's section names with
-# Spawns and SpawnsNumber.
+# [[spawner]] rows name the trait field that takes the load a section names with two keys:
+# Spawns and SpawnsNumber, or the ones the row names with type_key and count_key.
 # [[missile]] rows name a missile's prefix in [General], which holds its flight's keys and
 # its damage, its warheads' prefix in [CombatDamage], its launcher's INI weapon, and our
 # two weapons for it, a rookie's and an elite one.
@@ -219,6 +219,13 @@ trait = "AirstrikeOnAttack@elite"
 field = "RechargeTicks"
 conversion = "frames"
 
+# What a grinder pays for the unit, whatever its price and owner (D-066).
+[[actor]]
+ini = "Soylent"
+trait = "Grindable"
+field = "Value"
+conversion = "integer"
+
 # A leaping unit flies as its own weapon's projectile, so at that weapon's speed.
 [[actor_weapon]]
 ini = "Speed"
@@ -276,6 +283,13 @@ inherits_if = false
 default = true
 key = "Inherits@MC"
 template = "^MindControllableBuilding"
+
+# The share of its worth a human player is paid for a unit ground without a value of its own (D-067).
+[[general]]
+ini = "RefundPercent"
+trait = "Grinder"
+field = "RefundPercent"
+conversion = "percent"
 
 # How far the dominator reaches to take a unit (D-059).
 [[general]]
