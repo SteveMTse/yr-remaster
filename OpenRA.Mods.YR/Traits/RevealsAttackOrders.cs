@@ -10,7 +10,9 @@
 #endregion
 
 using System.Collections.Generic;
+using System.Linq;
 using OpenRA.Graphics;
+using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Graphics;
 using OpenRA.Primitives;
@@ -61,6 +63,10 @@ namespace OpenRA.Mods.YR.Traits
 		readonly List<(Actor Attacker, Target Target)> shownOrders = new();
 		int shownOrdersTick = -1;
 
+		// The colours each kind of unit's attacks draw their lines in, which its rules fix, so they are looked up once
+		// for each kind rather than for each line of each unit.
+		readonly Dictionary<ActorInfo, Color[]> attackColors = new();
+
 		public RevealsAttackOrders(RevealsAttackOrdersInfo info)
 			: base(info) { }
 
@@ -81,11 +87,13 @@ namespace OpenRA.Mods.YR.Traits
 				// The activities a unit carries out and has queued, as the engine walks them to draw a selected unit's lines.
 				for (var activity = unit.CurrentActivity; activity != null; activity = activity.NextActivity)
 				{
-					if (activity.IsCanceling)
+					// A unit that enters its target, to take it or to plant a charge on it, may draw its line in an attack's
+					// colour, but carries out no attack.
+					if (activity.IsCanceling || activity is Enter)
 						continue;
 
 					foreach (var node in activity.TargetLineNodes(unit))
-						if (node.Target.Type != TargetType.Invalid && IsAttackOrder(unit, node.Color))
+						if (node.Target.Type != TargetType.Invalid && IsAttackOrder(AttackColors(unit), node.Color))
 							orders.Add((unit, node.Target));
 				}
 			}
@@ -109,12 +117,23 @@ namespace OpenRA.Mods.YR.Traits
 					Info.LineWidth, Info.MarkerWidth, Info.DashLength);
 		}
 
+		Color[] AttackColors(Actor unit)
+		{
+			if (!attackColors.TryGetValue(unit.Info, out var colors))
+			{
+				colors = unit.Info.TraitInfos<AttackBaseInfo>().Select(a => a.TargetLineColor).ToArray();
+				attackColors.Add(unit.Info, colors);
+			}
+
+			return colors;
+		}
+
 		// An attack a player orders draws its line in the colour of the unit's attack trait; one the unit takes up on
 		// its own draws none, and other orders use colours of their own.
-		static bool IsAttackOrder(Actor unit, Color color)
+		static bool IsAttackOrder(Color[] attackColors, Color color)
 		{
-			foreach (var attack in unit.TraitsImplementing<AttackBase>())
-				if (attack.Info.TargetLineColor == color)
+			foreach (var attackColor in attackColors)
+				if (attackColor == color)
 					return true;
 
 			return false;

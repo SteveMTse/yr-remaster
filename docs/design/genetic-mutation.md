@@ -8,9 +8,10 @@ any of it is built.
 Sources: ModEnc's pages on `InfDeath`, `MutateExplosion`, `MutateWarhead`,
 `MutateExplosionWarhead`, `InfantryMutate` and `NotHuman`, which describe the original
 engine; upstream's rules and the engine's source, read in the mod's files; Wenbo's files,
-through the importers, for every number and every name of art. Which building the mutator
-asks for and which side builds it are checked against his rules before commit (D-080). No
-number, name or prerequisite from his files is typed here.
+through the importers, for every number; the sequences name the original's art files, as
+upstream's do. Which building the mutator asks for and which side builds it are checked
+against his rules before commit (D-080). No number, name or prerequisite from his files is
+typed here.
 
 ## What the original does (ModEnc)
 

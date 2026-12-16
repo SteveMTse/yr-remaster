@@ -35,6 +35,7 @@ namespace OpenRA.Mods.YR.Effects
 		readonly CPos cell;
 		readonly SubCell subCell;
 		readonly WAngle facing;
+		readonly string palette;
 		readonly Animation anim;
 		bool started;
 
@@ -48,6 +49,7 @@ namespace OpenRA.Mods.YR.Effects
 			this.cell = cell;
 			this.subCell = subCell;
 			this.facing = facing;
+			palette = info.IsPlayerPalette ? info.Palette + owner.InternalName : info.Palette;
 			anim = new Animation(world, info.Image, () => facing);
 		}
 
@@ -70,7 +72,6 @@ namespace OpenRA.Mods.YR.Effects
 			if (!started || world.FogObscures(position))
 				return SpriteRenderable.None;
 
-			var palette = info.IsPlayerPalette ? info.Palette + owner.InternalName : info.Palette;
 			return anim.Render(position, wr.Palette(palette));
 		}
 

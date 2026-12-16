@@ -85,8 +85,9 @@ mod's sonar pulse: the engine asks each such power for an effect.
 | An enemy unit ordered to attack, in range | Its order is shown | `TargetLineNodes` | `reveals-orders` |
 | One out of range, or an ally's, or the owner's own | Not shown | Range; relationship | `reveals-orders` |
 | An enemy unit that takes up a target on its own | Not shown | No order line | `ignores-own-targets` |
-| An enemy unit dies, or leaves range | Its line goes | Looked up each frame | `reveals-orders` |
-| The sensor is captured | Its new owner gets the radar, the lines for its own enemies and the power | Owner looked up each frame; `SupportPowerManager` | `captured-sensor` |
+| An enemy unit ordered to capture its target or plant a charge on it | Not shown, though its line may share an attack's colour | `Enter` activities skipped | none: a script's capture or charge draws no order line, so only a player's order meets the case |
+| An enemy unit dies, or leaves range | Its line goes | Gathered afresh each tick | `reveals-orders`, for a death; a unit that leaves range is one out of it at the next look |
+| The sensor is captured | Its new owner gets the radar, the lines for its own enemies and the power | Owner read as the orders are gathered, each tick; `SupportPowerManager` | `captured-sensor` |
 | A spy enters it | Its owner's map resets | `InfiltrateForExploration` | none: M3's spy cases cover the trait |
 | The reveal is used under the shroud | The area appears for its owner, then is shrouded or fogged again as the map's settings say | The camera | `reveal-lifts-shroud` |
 | The sensor dies while the camera stands | The camera stays its time | It is an actor of its own | `reveal-outlives-sensor` |
