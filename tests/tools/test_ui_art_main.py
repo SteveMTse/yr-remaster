@@ -6,7 +6,7 @@ from __future__ import annotations
 import pathlib
 import struct
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import pytest
 
@@ -15,6 +15,14 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 import extract_game_files
 import ui_art
 from extract_game_files import ExtractError
+
+
+@pytest.fixture(autouse=True)
+def staging(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Path:
+    """Stage under the test's own folder rather than the repository's generated/."""
+    staging = tmp_path / "generated"
+    monkeypatch.setattr(ui_art, "STAGING", staging)
+    return staging
 
 
 def _pcx() -> bytes:
@@ -194,3 +202,47 @@ def test_an_output_where_git_tracks_files_is_refused(
     assert ui_art.main(argv) == 1
     assert "importers write only under" in capsys.readouterr().err
     assert not (target / "flags.png").exists()
+
+
+def test_the_games_files_are_staged_under_generated_and_removed(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, staging: pathlib.Path
+) -> None:
+    """The game's files are extracted into a folder under generated/ that is gone once the images are made."""
+    _fake_utility(monkeypatch)
+
+    folders: list[pathlib.Path] = []
+    extract: Callable[..., None] = extract_game_files.extract
+
+    def fake_extract(*args: object, **kwargs: object) -> None:
+        folders.append(pathlib.Path(str(args[3])))
+        extract(*args, **kwargs)
+
+    monkeypatch.setattr(extract_game_files, "extract", fake_extract)
+
+    argv = ["--list", str(_list(tmp_path)), "--output", str(tmp_path / "out")]
+    assert ui_art.main(argv) == 0
+
+    assert len(folders) == 1
+    assert folders[0].parent == staging
+    assert folders[0].name.startswith(".ui-art-")
+    assert not folders[0].exists()
+
+
+def test_a_failed_extraction_leaves_nothing_staged(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, staging: pathlib.Path
+) -> None:
+    """An extraction that fails after writing a file into the staging folder leaves nothing there."""
+    folders: list[pathlib.Path] = []
+
+    def fake_extract(*args: object, **_kwargs: object) -> None:
+        folder = pathlib.Path(str(args[3]))
+        folders.append(folder)
+        (folder / "f1.pcx").write_bytes(b"x")
+        raise ExtractError("no archive")
+
+    monkeypatch.setattr(extract_game_files, "extract", fake_extract)
+
+    argv = ["--list", str(_list(tmp_path)), "--output", str(tmp_path / "out")]
+    assert ui_art.main(argv) == 1
+    assert [folder.parent for folder in folders] == [staging]
+    assert list(staging.iterdir()) == []

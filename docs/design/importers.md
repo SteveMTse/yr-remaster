@@ -361,12 +361,15 @@ top left, since the engine's OpenGL renderer refuses a chrome image of any other
 
 The engine utility extracts the files (`--extract`, through `extract_game_files.py`) and
 turns the sprite's frames into PNG files (`--png`), so the sprite is read as the game reads
-it. The tool reads PCX and PNG and writes PNG with code of its own, since no image library is
-installed and the formats it meets are few: 8-bit PCX in one plane, and PNG of 8 bits per
-channel in RGBA or a palette. It checks the CRC only of the PNG chunks it reads, as decoders
-may: upstream's `chrome.png` carries a colour profile that fails its CRC. The sizes come from
-upstream's chrome (`flags`'s `Random` region and `radar-soviets`'s `insignia`), and
-`tests/tools/test_chrome_yuri.py` checks the committed regions against them.
+it. They are staged in a folder of their own under `generated/`, removed once the images are
+made, so that an import cut short leaves the game's files where git ignores them rather than
+in the system's temporary folder. The tool reads PCX and PNG and writes PNG with code of its
+own, since no image library is installed and the formats it meets are few: 8-bit PCX in one
+plane, and PNG of 8 bits per channel in RGBA or a palette. It checks the CRC only of the PNG
+chunks it reads, as decoders may: upstream's `chrome.png` carries a colour profile that
+fails its CRC. The sizes come from upstream's chrome (`flags`'s `Random` region and
+`radar-soviets`'s `insignia`), and `tests/tools/test_chrome_yuri.py` checks the committed
+regions against them.
 
 The flags image replaces upstream's for every country, so without it the lobby stops at the
 first flag it draws. `make` therefore requires both images, as it requires the text

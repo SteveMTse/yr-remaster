@@ -51,6 +51,10 @@ OUTPUT = REPO_ROOT / "mods" / "yr" / "uibits" / "imported"
 UPSTREAM_CHROME = REPO_ROOT / "mods" / "ra2" / "chrome.yaml"
 UPSTREAM_BUTTONS = REPO_ROOT / "mods" / "ra2" / "uibits" / "buttons.png"
 
+# The game's files are staged here while the images are made, so that an import cut short leaves them
+# where git ignores them rather than in the system's temporary folder.
+STAGING = REPO_ROOT / "generated"
+
 # The original's flags mark their transparent pixels with this colour.
 FLAG_KEY_COLOUR = (255, 0, 255)
 
@@ -721,7 +725,8 @@ def main(argv: list[str] | None = None) -> int:
         names = [flag.file for flag in art.flags]
         names += [name for insignia in art.insignias for name in (insignia.sprite, insignia.palette)]
 
-        with tempfile.TemporaryDirectory() as directory:
+        STAGING.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=STAGING, prefix=".ui-art-") as directory:
             folder = pathlib.Path(directory)
             extract_game_files.extract(
                 REPO_ROOT, args.mod, list(dict.fromkeys(names)), folder, dotnet=args.dotnet
