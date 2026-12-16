@@ -89,6 +89,7 @@ jumpjet:
 	Inherits@erasable: ^Erasable
 	-Repairable:
 	RepairableNear:
+		Voice: Move
 		RepairActors: gayard, nayard, yayard
 
 # The original counts these among its vehicles too, so its plant discounts them, though upstream builds the Kirov and
@@ -105,12 +106,14 @@ dlph:
 	# The dolphin and the giant squid name the yards that repair them themselves, and are repaired as ships are.
 	-Repairable:
 	RepairableNear:
+		Voice: Move
 		RepairActors: gayard, nayard, yayard
 
 sqd:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	-Repairable:
 	RepairableNear:
+		Voice: Move
 		RepairActors: gayard, nayard, yayard
 
 # A force shield leaves the buildings under it unharmed for a while and tints them blue. Only buildings can take it,
