@@ -1642,3 +1642,18 @@ Rejected: stage armaments and weapons written by hand, which would state his num
 names.
 Consequences: a checkout without the import loads, and each gattling fires its stand-ins
 there at one stage. The importer's tests build their own small INI and rules.
+
+## D-102 — Ships are repaired beside a naval yard (2026-12-16, M4)
+Context: upstream's ships and sea creatures name the naval yards in `Repairable`, which
+moves a unit onto its repair building's centre cell. A naval yard covers that cell, so a
+ship ordered there stops beside it and is never repaired, at any of the three yards
+(M4c's report).
+Decision: `^Ship`, the dolphin and the giant squid trade `Repairable` for the engine's
+`RepairableNear`, naming the three yards: a damaged ship waits within four cells of an
+allied yard while the yard repairs it at its owner's cost. A scripting property gives
+scripts the same `OrderRepair` for such units as for the others.
+Rejected: a dock in the yard, a centre cell ships may enter, which would change three
+buildings' footprints and let one ship in at a time; a trait of our own, since the
+engine's does the work, as it does for the engine's RA mod.
+Consequences: several ships can be repaired at one yard at once. Whether the original
+docks them one at a time is left for M5's comparison with it.
