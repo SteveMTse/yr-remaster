@@ -62,10 +62,11 @@ M6, the HD art pipeline, runs beside M4d on `m6-hd-art` (D-087). Prototype first
 Wenbo picks the art style, then the batch and the run time ([design](design/hd-art.md)).
 
 - [x] Design note `design/hd-art.md` and the format spec `design/classic-art-formats.md`
-- [ ] Decoders (PAL done; SHP, TMP), layers, Scale2x, colour maths, recombination, sheet,
-      upscaler adapters, each with tests on synthetic sprites
+- [x] Decoders (PAL, SHP, TMP), layers, Scale2x, colour maths, recombination, scenes, sheet,
+      upscaler adapters and the prototype driver, with tests on synthetic sprites (587 tests,
+      98 % of `tools/art`)
 - [x] Real-ESRGAN's ncnn build in `build/upscalers/`; MetalFX tool `yr-metalfx-upscale`
-- [ ] Prototype: GI, Allied power plant, temperate clear tiles and a cliff; the sheet
+- [ ] Prototype run: GI, Allied power plant, temperate clear tiles and a cliff; the sheet
 - [ ] **Stop: Wenbo picks the art style**
 - [ ] Batch, the world render scale (engine patch 0060), HD sequences and terrain, toggle
 - [ ] Player colour and edges in HD (screenshots); texture memory at x2 and x4
