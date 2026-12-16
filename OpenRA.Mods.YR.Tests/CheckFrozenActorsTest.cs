@@ -101,12 +101,15 @@ namespace OpenRA.Mods.YR.Tests
 				TraitYaml.Load<GrantTimedConditionOnDeployInfo>(("DeployedCondition", "deployed"), paused),
 				TraitYaml.Load<MindControllerInfo>(("ControllingCondition", "controlling"), paused),
 				TraitYaml.Load<MindControllableInfo>(paused),
+				TraitYaml.Load<GrinderInfo>(("RefundPercent", "50"), paused),
 				TraitYaml.Load<CargoInfo>(disabled),
 				TraitYaml.Load<PeriodicExplosionInfo>(("Weapon", "blast"), ("RequiresCondition", "deployed && !frozen")),
 				TraitYaml.Load<SellableInfo>(disabled),
 				TraitYaml.Load<CapturableInfo>(("Types", "building"), disabled),
 				TraitYaml.Load<DemolishableInfo>(disabled),
 				TraitYaml.Load<ChronoshiftableWithSpriteEffectInfo>(disabled),
+				TraitYaml.Load<SlaveMinerParentInfo>(("Actors", "slave"), disabled),
+				TraitYaml.Load<SlaveDockInfo>(("Type", "Slave"), disabled),
 				Crushable(disabled),
 				PortableChrono(paused),
 				TraitYaml.Load<TargetableInfo>(("TargetTypes", "Ground"), disabled),
@@ -127,6 +130,7 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("PortableChrono")]
 		[TestCase("MindController")]
 		[TestCase("MindControllable")]
+		[TestCase("Grinder")]
 		public void ATraitThatGoesOnIsReported(string name)
 		{
 			var trait = name switch
@@ -142,6 +146,7 @@ namespace OpenRA.Mods.YR.Tests
 				"PortableChrono" => PortableChrono(),
 				"MindController" => TraitYaml.Load<MindControllerInfo>(("ControllingCondition", "controlling")),
 				"MindControllable" => TraitYaml.Load<MindControllableInfo>(),
+				"Grinder" => TraitYaml.Load<GrinderInfo>(("RefundPercent", "50")),
 				_ => throw new ArgumentException($"No test builds a {name}.", nameof(name)),
 			};
 
@@ -175,6 +180,8 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("Crushable")]
 		[TestCase("Chronoshiftable")]
 		[TestCase("ChronoshiftableWithSpriteEffect")]
+		[TestCase("SlaveMinerParent")]
+		[TestCase("SlaveDock")]
 		public void ATraitThatStaysEnabledIsReported(string name)
 		{
 			var trait = name switch
@@ -187,6 +194,8 @@ namespace OpenRA.Mods.YR.Tests
 				"Crushable" => Crushable(),
 				"Chronoshiftable" => TraitYaml.Load<ChronoshiftableInfo>(),
 				"ChronoshiftableWithSpriteEffect" => TraitYaml.Load<ChronoshiftableWithSpriteEffectInfo>(),
+				"SlaveMinerParent" => TraitYaml.Load<SlaveMinerParentInfo>(("Actors", "slave")),
+				"SlaveDock" => TraitYaml.Load<SlaveDockInfo>(("Type", "Slave")),
 				_ => throw new ArgumentException($"No test builds a {name}.", nameof(name)),
 			};
 

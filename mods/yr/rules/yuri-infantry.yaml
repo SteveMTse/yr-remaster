@@ -1,0 +1,57 @@
+# Slave: a soldier a slave miner makes, who gathers ore for it and walks each load back to it while enslaved, and goes
+# free as ordinary infantry who may fight (docs/design/slave-miner.md). It rides inside the miner rather than in a
+# transport, so it is no passenger: a slave out of the world is one inside its miner. Its name, cost, health and sight
+# are the conscript's, and its load and search the war miner's, until the rules import replaces them with the
+# original's; its weapons and voice are the conscript's. Nothing builds it: only a slave miner makes slaves.
+slav:
+	Inherits: ^Infantry
+	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
+	Inherits@MC: ^MindControllable
+	Valued:
+		Cost: 100
+	UpdatesPlayerStatistics:
+		AddToArmyValue: true
+	Tooltip:
+		Name: actor-e2.name
+	Selectable:
+		Bounds: 482, 1448, 0, -530
+	Health:
+		HP: 125
+	RevealsShroud:
+		Range: 5c0
+	-Passenger:
+	SlaveChild:
+		EnslavedCondition: enslaved
+	Harvester:
+		Type: SlaveUnload
+		Resources: Ore, Gems
+		BaleUnloadDelay: 1
+		SearchFromProcRadius: 24
+		SearchFromHarvesterRadius: 12
+		HarvestVoice: Move
+		RequiresCondition: enslaved
+	StoresResources:
+		Capacity: 40
+		Resources: Ore, Gems
+	DockClientManager:
+		Voice: Move
+		RequiresCondition: enslaved
+	AttackFrontal:
+		Voice: Attack
+		FacingTolerance: 0
+		RequiresCondition: !enslaved
+	Armament@primary:
+		Weapon: M1Carbine
+		RequiresCondition: !enslaved && !rank-elite
+	Armament@elite:
+		Weapon: M1CarbineE
+		RequiresCondition: !enslaved && rank-elite
+	-WithInfantryBody:
+	WithSlaveBody:
+		IdleSequences: idle1,idle2
+		StandSequences: stand
+		DefaultAttackSequence: shoot
+	Voiced:
+		VoiceSet: ConscriptVoice
+	QuantizeFacingsFromSequence:
+		Sequence: stand

@@ -130,3 +130,47 @@ yagrnd:
 	WithIdleOverlay@rest:
 		Sequence: idle-active
 		RequiresCondition: !build-incomplete && !grinding
+
+# Deployed slave miner: a building that lets its slaves out whenever it stands idle and is paid for each load they
+# bring it. It may stand on ore, and undeploys into smin as its owner orders or on its own to move up to ore nearer
+# (docs/design/slave-miner.md). Its name, cost, health, armor, sight and power are the refinery's, its size one cell
+# and its slaves one, until the importer replaces them with the original's; it undeploys as the construction yard does.
+yarefn:
+	Inherits: ^BaseBuilding
+	Valued:
+		Cost: 2000
+	Tooltip:
+		Name: actor-narefn.name
+	Health:
+		HP: 1000
+	Armor:
+		Type: Wood
+	RevealsShroud:
+		Range: 6c0
+	IsometricSelectable:
+		Height: 90
+	Power:
+		Amount: -50
+	# It deploys over the ore its slaves gather, and a cell with ore takes the ore's terrain type, which the base's
+	# list leaves out.
+	Building:
+		AllowPlacementOnResources: true
+		TerrainTypes: Clear, Road, DirtRoad, Rough, Ore, Gems
+	SlaveMinerParent:
+		Actors: slav
+		RequiresCondition: !build-incomplete
+	SlaveDock:
+		Type: SlaveUnload
+	Refinery:
+		ShowTicks: True
+		TickRate: 10
+		UseStorage: false
+	Transforms:
+		IntoActor: smin
+		Offset: 1,1
+		Facing: 384
+		DeployCursor: undeploy
+		RequiresCondition: !build-incomplete
+	WithIdleOverlay@idle:
+		Sequence: idle-overlay
+		RequiresCondition: !build-incomplete

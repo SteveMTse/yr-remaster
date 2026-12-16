@@ -368,8 +368,27 @@ shk:
 	AttackFrontal:
 		PauseOnCondition: chronodisable
 
+slav:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+
 smcv:
 	Transforms:
+		PauseOnCondition: chronodisable
+
+# A held slave miner makes, lets out and takes in no slaves, seeks no ore and takes no loads, in either form.
+smin:
+	SlaveMinerParent:
+		RequiresCondition: !chronodisable
+	Targetable@RadiationImmunity:
+		RequiresCondition: !chronodisable
+	SlaveDock:
+		RequiresCondition: !chronodisable
+	Transforms:
+		PauseOnCondition: chronodisable
+	AttackTurreted:
+		PauseOnCondition: chronodisable
+	Turreted:
 		PauseOnCondition: chronodisable
 
 snipe:
@@ -430,6 +449,14 @@ yapsyt:
 	AttackOmni:
 		PauseOnCondition: lowpower || chronodisable
 	MindController:
+		PauseOnCondition: chronodisable
+
+yarefn:
+	SlaveMinerParent:
+		RequiresCondition: !build-incomplete && !chronodisable
+	SlaveDock:
+		RequiresCondition: !chronodisable
+	Transforms:
 		PauseOnCondition: chronodisable
 
 yuri:

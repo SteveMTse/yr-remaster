@@ -12,6 +12,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "testmaps"))
 
 import flood_map as f
+import map_cells
 
 TEMPLATE = 322
 
@@ -30,34 +31,6 @@ def _patch(data: bytes, fmt: int | None = None, tiles_offset: int | None = None)
     if tiles_offset is not None:
         struct.pack_into("<I", out, 5, tiles_offset)
     return bytes(out)
-
-
-@pytest.mark.parametrize(
-    ("x", "y", "expected"),
-    [
-        (0, 0, (0, 0)),
-        (3, 1, (1, 4)),
-        (4, 1, (1, 5)),
-        (1, 4, (-1, 5)),
-        (2, 5, (-1, 7)),
-        (10, 2, (4, 12)),
-    ],
-)
-def test_cell_to_map(x: int, y: int, expected: tuple[int, int]) -> None:
-    """u is the halved difference truncated toward zero, v is x + y."""
-    assert f.cell_to_map(x, y) == expected
-
-
-def test_rectangle_is_ordered_by_y_then_x() -> None:
-    """rectangle walks rows in y order and the cells inside a row in x order."""
-    assert f.rectangle(1, 2, 3, 4) == [(1, 2), (2, 2), (1, 3), (2, 3)]
-
-
-@pytest.mark.parametrize(("x0", "y0", "x1", "y1"), [(0, 2, 0, 4), (1, 2, 3, 2)])
-def test_rectangle_refuses_an_empty_span(x0: int, y0: int, x1: int, y1: int) -> None:
-    """An empty width or an empty height is refused."""
-    with pytest.raises(f.FloodError):
-        f.rectangle(x0, y0, x1, y1)
 
 
 def test_flood_writes_the_template_at_the_cell_offsets() -> None:
@@ -84,20 +57,29 @@ def test_flood_copies_rather_than_mutates() -> None:
 
 
 @pytest.mark.parametrize(
-    ("data", "cells", "match"),
+    ("data", "cells", "error", "match"),
     [
-        pytest.param(_map(2, 2)[:16], [(0, 0)], "short", id="header-too-short"),
-        pytest.param(_patch(_map(2, 2), fmt=3), [(0, 0)], "format", id="bad-format"),
-        pytest.param(_patch(_map(2, 2), tiles_offset=18), [(0, 0)], "offset", id="bad-offset"),
-        pytest.param(_map(4, 8)[:100], [(0, 0)], "short", id="tiles-truncated"),
-        pytest.param(_map(4, 8), [(-1, 3)], "outside", id="u-below-zero"),
-        pytest.param(_map(4, 8), [(5, 3)], "outside", id="v-past-height"),
+        pytest.param(_map(2, 2)[:16], [(0, 0)], map_cells.MapBinError, "short", id="header-too-short"),
+        pytest.param(_patch(_map(2, 2), fmt=3), [(0, 0)], map_cells.MapBinError, "format", id="bad-format"),
+        pytest.param(
+            _patch(_map(2, 2), tiles_offset=18), [(0, 0)], map_cells.MapBinError, "offset", id="bad-offset"
+        ),
+        pytest.param(_map(4, 8)[:100], [(0, 0)], f.FloodError, "short", id="tiles-truncated"),
+        pytest.param(_map(4, 8), [(-1, 3)], map_cells.MapBinError, "outside", id="u-below-zero"),
+        pytest.param(_map(4, 8), [(5, 3)], map_cells.MapBinError, "outside", id="v-past-height"),
     ],
 )
-def test_flood_refusals(data: bytes, cells: list[tuple[int, int]], match: str) -> None:
-    """Bad headers and out-of-range cells raise a FloodError naming the problem."""
-    with pytest.raises(f.FloodError, match=match):
+def test_flood_refusals(
+    data: bytes, cells: list[tuple[int, int]], error: type[map_cells.MapBinError], match: str
+) -> None:
+    """Bad headers and cells off the map raise the shared MapBinError, and tiles cut short a FloodError."""
+    with pytest.raises(error, match=match):
         f.flood(data, cells, TEMPLATE)
+
+
+def test_a_flood_error_is_a_map_bin_error() -> None:
+    """The command line catches MapBinError, so flooding's own refusals must be one."""
+    assert issubclass(f.FloodError, map_cells.MapBinError)
 
 
 def test_main_floods_a_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -1,0 +1,603 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using System.Linq;
+using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.RA2.Traits;
+using OpenRA.Primitives;
+using OpenRA.Traits;
+
+namespace OpenRA.Mods.YR.Traits
+{
+	[Desc("Makes the slaves that gather ore for this actor, lets them out and takes them back in, seeks ore for them and",
+		"hands them over when the actor deploys or undeploys, as docs/design/slave-miner.md describes. Its slaves need the",
+		"SlaveChild and Harvester traits; the actor needs a SlaveDock, a Refinery and, to seek ore, Transforms.")]
+	public class SlaveMinerParentInfo : BaseSpawnerParentInfo
+	{
+		[Desc("How long a slave waits after it unloads before it goes out again, in ticks.")]
+		public readonly int ReloadDelay = 0;
+
+		[Desc("How near a slave must come to the actor to unload there or be taken in.")]
+		public readonly WDist DockRange = WDist.FromCells(2);
+
+		[Desc("Whether the slaves ride inside while the actor moves, and come out only while it stands idle with ore in",
+			"their reach. Otherwise they are always out.")]
+		public readonly bool CarriesSlaves = false;
+
+		[Desc("How far an idle actor that carries its slaves looks for ore to deploy by, in cells.")]
+		public readonly int LongScan = 0;
+
+		[Desc("How far a deployed actor looks for ore to move up to, in cells.")]
+		public readonly int ShortScan = 0;
+
+		[Desc("How far, in cells, the nearest ore within ShortScan must lie before a deployed actor moves up to it.")]
+		public readonly int ScanCorrection = 0;
+
+		[Desc("How long an actor that carries its slaves stands idle before it seeks ore, and how often a deployed one",
+			"takes stock, in ticks: it leaves when its slaves found no ore over the whole delay. 0 for an actor that doesn't seek.")]
+		public readonly int KickDelay = 0;
+
+		/// <summary>The resource types the slaves gather, from their Harvester.</summary>
+		public string[] SlaveResources { get; private set; }
+
+		/// <summary>How far the slaves look for ore around the actor, in cells, from their Harvester.</summary>
+		public int SlaveScan { get; private set; }
+
+		public override void RulesetLoaded(Ruleset rules, ActorInfo ai)
+		{
+			base.RulesetLoaded(rules, ai);
+
+			if (ReloadDelay < 0)
+				throw new YamlException($"{ai.Name}: {nameof(ReloadDelay)} must not be negative.");
+
+			if (LongScan < 0)
+				throw new YamlException($"{ai.Name}: {nameof(LongScan)} must not be negative.");
+
+			if (ShortScan < 0)
+				throw new YamlException($"{ai.Name}: {nameof(ShortScan)} must not be negative.");
+
+			if (ScanCorrection < 0)
+				throw new YamlException($"{ai.Name}: {nameof(ScanCorrection)} must not be negative.");
+
+			if (KickDelay < 0)
+				throw new YamlException($"{ai.Name}: {nameof(KickDelay)} must not be negative.");
+
+			if (DockRange < WDist.Zero)
+				throw new YamlException($"{ai.Name}: {nameof(DockRange)} must not be negative.");
+
+			// The dock requires this trait, so this one can't require the dock back: the engine would find no order to make
+			// them in.
+			if (!ai.HasTraitInfo<SlaveDockInfo>())
+				throw new YamlException($"{ai.Name}: a slave miner needs a SlaveDock for its slaves to unload at.");
+
+			if (Actors.Length == 0)
+				throw new YamlException($"{ai.Name}: {nameof(Actors)} must name at least one slave.");
+
+			foreach (var name in Actors)
+			{
+				if (!rules.Actors.TryGetValue(name.ToLowerInvariant(), out var slave))
+					throw new YamlException($"{ai.Name}: the slave {name} isn't an actor.");
+
+				if (!slave.HasTraitInfo<SlaveChildInfo>() || !slave.HasTraitInfo<HarvesterInfo>())
+					throw new YamlException($"{ai.Name}: the slave {name} needs the SlaveChild and Harvester traits.");
+			}
+
+			// Every place holds the same kind of slave, so the first one's harvester speaks for all of them.
+			var harvester = rules.Actors[Actors[0].ToLowerInvariant()].TraitInfo<HarvesterInfo>();
+			SlaveResources = harvester.Resources;
+			SlaveScan = harvester.SearchFromProcRadius;
+		}
+
+		public override object Create(ActorInitializer init) { return new SlaveMinerParent(init, this); }
+	}
+
+	public class SlaveMinerParent : BaseSpawnerParent, ITick, INotifyMoving, INotifySold, ITransformActorInitModifier
+	{
+		readonly Actor self;
+		readonly SlaveMinerParentInfo info;
+
+		// The slaves of the actor this one transformed from, linked in Created; null for a new miner.
+		readonly Actor[] handedOver;
+
+		// For each place: the ticks until it is filled again while it is empty, 0 while it holds a slave; whether its
+		// slave rides inside, out of the world; whether its slave found no ore when it last looked.
+		readonly int[] respawnTicks;
+		readonly bool[] inside;
+		readonly bool[] lacksOre;
+
+		Transforms transforms;
+		IMove move;
+		SlaveMinerOre ore;
+		SlaveMinerSeeking seeking;
+
+		// Built once, so that the searches allocate no delegate.
+		Func<CPos, bool> canDeployAt;
+		Func<CPos, bool> isBeyondFootprint;
+		Func<int?> nearestOreDistance;
+
+		bool moving;
+		bool wasIdle;
+		bool launchPending;
+		bool seekPending;
+		bool undeploying;
+		bool undeployingToSeek;
+		bool freed;
+
+		public SlaveMinerParent(ActorInitializer init, SlaveMinerParentInfo info)
+			: base(init, info)
+		{
+			self = init.Self;
+			this.info = info;
+			handedOver = init.GetOrDefault<SlavesInit>(info)?.Value;
+			respawnTicks = new int[info.Actors.Length];
+			inside = new bool[info.Actors.Length];
+			lacksOre = new bool[info.Actors.Length];
+			seekPending = init.Contains<SeekOreInit>();
+		}
+
+		// The counts and flags decide when slaves are made, let out, taken in and freed, and when the actor seeks ore.
+		[Sync]
+		public int StateHash
+		{
+			get
+			{
+				var hash = 0;
+				for (var i = 0; i < respawnTicks.Length; i++)
+					hash = hash * 31 + respawnTicks[i];
+
+				for (var i = 0; i < inside.Length; i++)
+					hash = hash * 31 + (inside[i] ? 1 : 0);
+
+				for (var i = 0; i < lacksOre.Length; i++)
+					hash = hash * 31 + (lacksOre[i] ? 1 : 0);
+
+				hash = hash * 31 + (moving ? 1 : 0);
+				hash = hash * 31 + (wasIdle ? 1 : 0);
+				hash = hash * 31 + (launchPending ? 1 : 0);
+				hash = hash * 31 + (seekPending ? 1 : 0);
+				hash = hash * 31 + (undeploying ? 1 : 0);
+				hash = hash * 31 + (undeployingToSeek ? 1 : 0);
+				hash = hash * 31 + (freed ? 1 : 0);
+
+				return hash * 31 + (seeking?.Hash ?? 0);
+			}
+		}
+
+		/// <summary>How near a slave must come to unload here or be taken in.</summary>
+		public WDist DockRange => info.DockRange;
+
+		/// <summary>How long a slave waits after it unloads before it goes out again.</summary>
+		public int ReloadDelay => info.ReloadDelay;
+
+		/// <summary>
+		/// Whether the actor calls its slaves in now: it carries them and is moving, or it is deployed and about to undeploy.
+		/// A slave that is out runs <see cref="Activities.ReturnToSlaveMiner"/> while it does.
+		/// </summary>
+		public bool IsCallingSlavesIn => info.CarriesSlaves ? moving : undeploying;
+
+		/// <summary>
+		/// Whether <paramref name="slave"/> is within <see cref="DockRange"/>, measured as the engine's move within range
+		/// measures it, so that a slave such a move has brought in range is in range.
+		/// </summary>
+		public bool IsWithinDockRange(Actor slave)
+		{
+			return Target.FromActor(self).IsInRange(slave.CenterPosition, info.DockRange);
+		}
+
+		/// <summary>The actor's slaves now, inside it or out, for scripts and tests: it allocates.</summary>
+		public Actor[] Slaves()
+		{
+			return ChildEntries.Where(e => e.IsValid).Select(e => e.Actor).ToArray();
+		}
+
+		/// <summary>Whether <paramref name="slave"/> is one of this actor's slaves now.</summary>
+		public bool IsOwnSlave(Actor slave)
+		{
+			return IndexOf(slave) >= 0;
+		}
+
+		/// <summary>Takes <paramref name="slave"/> in, out of the world, and cancels its activities.</summary>
+		public void TakeIn(Actor self, Actor slave)
+		{
+			var i = IndexOf(slave);
+			if (i < 0 || inside[i])
+				return;
+
+			inside[i] = true;
+			lacksOre[i] = false;
+			slave.CancelActivity();
+
+			self.World.AddFrameEndTask(w =>
+			{
+				if (slave.IsDead || !slave.IsInWorld)
+					return;
+
+				w.Remove(slave);
+			});
+		}
+
+		/// <summary>
+		/// Forgets <paramref name="slave"/>, which leaves the actor for good, as when it changes hands alone: its place is
+		/// filled again after RespawnTicks.
+		/// </summary>
+		public void Release(Actor self, Actor slave)
+		{
+			var i = IndexOf(slave);
+			if (i < 0)
+				return;
+
+			ChildEntries[i].Actor = null;
+			ChildEntries[i].SpawnerChild = null;
+			inside[i] = false;
+			lacksOre[i] = false;
+		}
+
+		/// <summary>Records that <paramref name="slave"/> looked for ore and found none, or found some.</summary>
+		public void ReportSearch(Actor slave, bool foundOre)
+		{
+			var i = IndexOf(slave);
+			if (i >= 0)
+				lacksOre[i] = !foundOre;
+		}
+
+		protected override void Created(Actor self)
+		{
+			base.Created(self);
+
+			transforms = self.TraitOrDefault<Transforms>();
+			move = self.TraitOrDefault<IMove>();
+			ore = new SlaveMinerOre(self.World, info.SlaveResources);
+
+			if (transforms != null && info.KickDelay > 0)
+			{
+				seeking = new SlaveMinerSeeking(info.KickDelay, info.ShortScan, info.ScanCorrection);
+				if (info.CarriesSlaves)
+				{
+					var deployedInfo = self.World.Map.Rules.Actors[transforms.Info.IntoActor];
+					var deployedBuilding = deployedInfo.TraitInfoOrDefault<BuildingInfo>();
+					var offset = transforms.Info.Offset;
+
+					// As Transforms decides whether the actor may deploy where it stands, but for any cell.
+					canDeployAt = cell => deployedBuilding == null ||
+						self.World.CanPlaceBuilding(cell + offset, deployedInfo, deployedBuilding, self);
+				}
+				else
+				{
+					// No slave can reach the ore under the actor itself, so that ore must never hold it in place.
+					var footprint = self.OccupiesSpace.OccupiedCells().Select(c => c.Cell).ToArray();
+					isBeyondFootprint = cell => Array.IndexOf(footprint, cell) < 0;
+					nearestOreDistance = NearestOreDistance;
+				}
+			}
+
+			if (handedOver == null)
+			{
+				var initialCount = info.InitialActorCount == -1 ? info.Actors.Length : info.InitialActorCount;
+				for (var i = 0; i < initialCount; i++)
+					Replenish(self, ChildEntries[i]);
+
+				return;
+			}
+
+			var places = Math.Min(ChildEntries.Length, handedOver.Length);
+			for (var i = 0; i < places; i++)
+			{
+				var slave = handedOver[i];
+				InitializeChildEntry(slave, ChildEntries[i]);
+				ChildEntries[i].SpawnerChild.LinkParent(slave, self, this);
+				inside[i] = !slave.IsInWorld;
+			}
+
+			// A form with fewer places than the other frees the slaves it has no place for.
+			for (var i = places; i < handedOver.Length; i++)
+			{
+				var slave = handedOver[i];
+				if (!slave.IsInWorld)
+					SpawnIntoWorld(self, slave, self.CenterPosition);
+
+				slave.Trait<SlaveChild>().Free(slave, self.Owner);
+			}
+		}
+
+		public override void Replenish(Actor self, BaseSpawnerChildEntry entry)
+		{
+			base.Replenish(self, entry);
+
+			var i = Array.IndexOf(ChildEntries, entry);
+			if (i >= 0)
+			{
+				inside[i] = true;
+				lacksOre[i] = false;
+			}
+
+			// A slave made here starts inside the actor and waits for it to stand by ore.
+			launchPending = true;
+		}
+
+		void ITick.Tick(Actor self)
+		{
+			if (freed || IsTraitDisabled)
+				return;
+
+			var idle = self.IsIdle;
+			if (idle && !wasIdle)
+				launchPending = true;
+
+			wasIdle = idle;
+
+			TickRespawns(self);
+			TickSeeking(self, idle);
+
+			// A seek may just have set the actor moving, and a slave let out now would only be called back in.
+			TickLaunches(self, self.IsIdle);
+		}
+
+		void TickRespawns(Actor self)
+		{
+			for (var i = 0; i < ChildEntries.Length; i++)
+			{
+				var entry = ChildEntries[i];
+				if (entry.IsValid)
+				{
+					// A place filled some other way must not keep an old countdown.
+					respawnTicks[i] = 0;
+					continue;
+				}
+
+				if (info.NoRegeneration)
+					continue;
+
+				if (respawnTicks[i] == 0)
+					respawnTicks[i] = Math.Max(info.RespawnTicks, 1);
+				else if (--respawnTicks[i] == 0)
+					Replenish(self, entry);
+			}
+		}
+
+		void TickLaunches(Actor self, bool idle)
+		{
+			if (undeploying || moving || !idle)
+				return;
+
+			// The riding form lets its slaves out only by ore, and looks only when something has changed: it came to
+			// rest, it stopped or it made a slave. The deployed form always lets them out.
+			if (info.CarriesSlaves)
+			{
+				if (!launchPending)
+					return;
+
+				launchPending = false;
+				if (!AnySlave(true) || !ore.TryFindNearest(CenterCell(), info.SlaveScan, null, out _, out _))
+					return;
+			}
+
+			for (var i = 0; i < ChildEntries.Length; i++)
+			{
+				var entry = ChildEntries[i];
+				if (!entry.IsValid || !inside[i])
+					continue;
+
+				inside[i] = false;
+				lacksOre[i] = false;
+				SpawnIntoWorld(self, entry.Actor, self.CenterPosition);
+			}
+		}
+
+		void TickSeeking(Actor self, bool idle)
+		{
+			if (seeking == null)
+				return;
+
+			// Each form is an actor of its own, so the rule says which of them this one is.
+			if (info.CarriesSlaves)
+			{
+				if (seekPending)
+				{
+					seekPending = false;
+					Seek(self);
+				}
+				else if (seeking.TickUndeployed(idle))
+					Seek(self);
+
+				return;
+			}
+
+			if (undeploying)
+			{
+				// The slaves ride inside the actor it turns back into, so they must all be in first.
+				if (AnySlave(false))
+					return;
+
+				undeploying = false;
+
+				// Transforms answers a transform it can't make with the player's cannot-deploy notification, which a move
+				// no one ordered must not raise.
+				if (!transforms.CanDeploy())
+					return;
+
+				undeployingToSeek = true;
+				transforms.DeployTransform(false);
+				return;
+			}
+
+			if (idle && seeking.TickDeployed(SlavesLackOre(), nearestOreDistance) != DeployedMinerStep.Stay)
+				undeploying = true;
+		}
+
+		void Seek(Actor self)
+		{
+			if (!ore.TryFindNearest(CenterCell(), info.LongScan, canDeployAt, out var cell, out _))
+				return;
+
+			self.QueueActivity(false, move.MoveTo(cell));
+			transforms.DeployTransform(true);
+		}
+
+		int? NearestOreDistance()
+		{
+			if (ore.TryFindNearest(CenterCell(), info.ShortScan, isBeyondFootprint, out _, out var distance))
+				return distance;
+
+			return null;
+		}
+
+		bool SlavesLackOre()
+		{
+			var anyOut = false;
+			for (var i = 0; i < ChildEntries.Length; i++)
+			{
+				if (!ChildEntries[i].IsValid || inside[i])
+					continue;
+
+				anyOut = true;
+				if (!lacksOre[i])
+					return false;
+			}
+
+			return anyOut;
+		}
+
+		bool AnySlave(bool riding)
+		{
+			for (var i = 0; i < ChildEntries.Length; i++)
+				if (ChildEntries[i].IsValid && inside[i] == riding)
+					return true;
+
+			return false;
+		}
+
+		int IndexOf(Actor slave)
+		{
+			for (var i = 0; i < ChildEntries.Length; i++)
+				if (ChildEntries[i].IsValid && ChildEntries[i].Actor == slave)
+					return i;
+
+			return -1;
+		}
+
+		CPos CenterCell()
+		{
+			// A building's Location is the cell of its top-left corner, so the actor's centre is what the searches use.
+			return self.World.Map.CellContaining(self.CenterPosition);
+		}
+
+		void FreeSlaves(Actor self, Player newOwner, bool atWreck)
+		{
+			freed = true;
+
+			for (var i = 0; i < ChildEntries.Length; i++)
+			{
+				var entry = ChildEntries[i];
+				if (!entry.IsValid)
+					continue;
+
+				// A slave let out this tick enters the world at the end of it, which a dead actor's SpawnIntoWorld no longer
+				// does, so at the wreck it is put out with the slaves inside.
+				var slave = entry.Actor;
+				if (atWreck)
+				{
+					if (inside[i] || !slave.IsInWorld)
+						PutOut(self, slave);
+				}
+				else if (inside[i])
+					SpawnIntoWorld(self, slave, self.CenterPosition);
+
+				((SlaveChild)entry.SpawnerChild).Free(slave, newOwner);
+				entry.Actor = null;
+				entry.SpawnerChild = null;
+				inside[i] = false;
+			}
+		}
+
+		static void PutOut(Actor self, Actor slave)
+		{
+			var position = self.CenterPosition;
+
+			self.World.AddFrameEndTask(w =>
+			{
+				if (slave.IsDead || slave.IsInWorld)
+					return;
+
+				slave.Trait<IPositionable>().SetCenterPosition(slave, position);
+				slave.QueueActivity(slave.Trait<IMove>().ReturnToCell(slave));
+				w.Add(slave);
+			});
+		}
+
+		void INotifyMoving.MovementTypeChanged(Actor self, MovementType type)
+		{
+			var now = type.HasMovementType(MovementType.Horizontal);
+			if (now == moving)
+				return;
+
+			moving = now;
+			if (!now)
+				launchPending = true;
+		}
+
+		void INotifySold.Selling(Actor self)
+		{
+			FreeSlaves(self, self.Owner, false);
+		}
+
+		void INotifySold.Sold(Actor self) { }
+
+		void ITransformActorInitModifier.ModifyTransformActorInit(Actor self, TypeDictionary init)
+		{
+			var count = 0;
+			for (var i = 0; i < ChildEntries.Length; i++)
+				if (ChildEntries[i].IsValid)
+					count++;
+
+			var slaves = new Actor[count];
+			var n = 0;
+			for (var i = 0; i < ChildEntries.Length; i++)
+			{
+				var entry = ChildEntries[i];
+				if (entry.IsValid)
+					slaves[n++] = entry.Actor;
+
+				// The actor it transforms into takes the slaves over through SlavesInit, so the base's Disposing must
+				// leave them alone.
+				entry.Actor = null;
+				entry.SpawnerChild = null;
+			}
+
+			init.Add(new SlavesInit(info, slaves));
+			if (undeployingToSeek)
+				init.Add(new SeekOreInit());
+		}
+
+		protected override void Killed(Actor self, AttackInfo e)
+		{
+			// Replaces the base's handling, which disposes of the children as the rules say: slaves go free, those inside
+			// are put out at the wreck first, and a death no player caused frees them to the neutral player.
+			Player newOwner;
+			if (e.Attacker != null && e.Attacker != self && !e.Attacker.Owner.NonCombatant)
+				newOwner = e.Attacker.Owner;
+			else
+				newOwner = self.World.Players.FirstOrDefault(p => p.InternalName == "Neutral") ?? self.Owner;
+
+			FreeSlaves(self, newOwner, true);
+		}
+	}
+
+	/// <summary>The slaves a slave miner hands to the actor it deploys or undeploys into.</summary>
+	public class SlavesInit : ValueActorInit<Actor[]>, ISuppressInitExport
+	{
+		public SlavesInit(TraitInfo info, Actor[] value)
+			: base(info, value) { }
+	}
+
+	/// <summary>Marks an actor that a slave miner undeployed into to seek ore: it seeks at once, without the idle wait.</summary>
+	public class SeekOreInit : RuntimeFlagInit, ISingleInstanceInit { }
+}

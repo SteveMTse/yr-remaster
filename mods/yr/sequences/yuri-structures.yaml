@@ -98,3 +98,26 @@ yagrnd:
 			SNOW: yagrndmk.shp
 	icon:
 		Filename: grndicon.shp
+
+# Deployed slave miner, whose frames and offset the importer writes as it does the grinder's. Its idle animation
+# plays over its body.
+yarefn:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ygrefn.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yarefn.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yarefn.shp
+	idle-overlay:
+		Filename: ygrefn_a.shp
+		TilesetFilenames:
+			SNOW: yarefn_a.shp
+	make:
+		Filename: ygrefnmk.shp
+		TilesetFilenames:
+			SNOW: yarefnmk.shp
+	icon:
+		Filename: sminicon.shp

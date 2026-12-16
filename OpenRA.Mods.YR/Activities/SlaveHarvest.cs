@@ -1,0 +1,82 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using OpenRA.Activities;
+using OpenRA.Mods.Common.Activities;
+using OpenRA.Mods.YR.Traits;
+
+namespace OpenRA.Mods.YR.Activities
+{
+	/// <summary>
+	/// A slave's top-level activity while it has a miner, as docs/design/slave-miner.md describes: it gathers ore with the
+	/// engine's FindAndDeliverResources and tells its miner whether it found any, and rides back in with
+	/// <see cref="ReturnToSlaveMiner"/> while the miner calls its slaves in. It ends once the slave has no miner.
+	/// </summary>
+	public sealed class SlaveHarvest : Activity
+	{
+		readonly SlaveChild slave;
+		FindAndDeliverResources harvesting;
+		bool reportedLack;
+
+		public SlaveHarvest(Actor self)
+		{
+			slave = self.Trait<SlaveChild>();
+
+			// Tick runs alongside the child, so that the slave answers its miner's call at once.
+			ChildHasPriority = false;
+		}
+
+		public override bool Tick(Actor self)
+		{
+			var miner = slave.Miner;
+			if (IsCanceling || miner == null)
+			{
+				ChildActivity?.Cancel(self);
+				return TickChild(self);
+			}
+
+			if (miner.IsCallingSlavesIn && harvesting != null)
+			{
+				harvesting.Cancel(self);
+				harvesting = null;
+			}
+
+			var childDone = TickChild(self);
+			if (harvesting != null)
+				ReportChange(self, miner);
+
+			if (!childDone)
+				return false;
+
+			harvesting = null;
+			if (miner.IsCallingSlavesIn)
+				QueueChild(new ReturnToSlaveMiner(self, slave.Parent, miner));
+			else
+			{
+				harvesting = new FindAndDeliverResources(self);
+				QueueChild(harvesting);
+			}
+
+			// The slave works until it is freed or taken in, which cancels its activities.
+			return false;
+		}
+
+		// A new FindAndDeliverResources searches on its first tick, which TickChild has just run, so the value is never stale.
+		void ReportChange(Actor self, SlaveMinerParent miner)
+		{
+			if (harvesting.LastSearchFailed == reportedLack)
+				return;
+
+			reportedLack = harvesting.LastSearchFailed;
+			miner.ReportSearch(self, !reportedLack);
+		}
+	}
+}

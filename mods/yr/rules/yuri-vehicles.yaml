@@ -51,3 +51,74 @@
 # buildable.
 mind:
 	Inherits: ^Mastermind
+
+# Slave miner: a vehicle that makes slaves to gather ore for it, carries them inside while it moves and lets them out
+# where it stands with ore in their reach, and is paid for each load they bring it. It deploys into yarefn, as its
+# owner orders or on its own to work by ore (docs/design/slave-miner.md). Its name, cost, health, armor, speed and
+# sight are the war miner's, and its slaves one, until the rules import replaces them with the original's; its gun and
+# its immunity to radiation are the war miner's, and it deploys as the construction vehicle does. The Yuri side, M4c,
+# makes it buildable.
+smin:
+	Inherits: ^Vehicle
+	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
+	Inherits@MC: ^MindControllable
+	Valued:
+		Cost: 1400
+	UpdatesPlayerStatistics:
+		AddToArmyValue: true
+	Tooltip:
+		Name: actor-harv.name
+	Selectable:
+		Priority: 7
+		Bounds: 1544, 2509, 0, -289
+	Health:
+		HP: 1000
+	Armor:
+		Type: Medium
+	Targetable@RadiationImmunity:
+		TargetTypes: ImmuneToRadiation
+	Mobile:
+		Speed: 60
+		TurnSpeed: 32
+		Locomotor: tracked
+	RevealsShroud:
+		Range: 4c0
+	SlaveMinerParent:
+		Actors: slav
+		CarriesSlaves: true
+	SlaveDock:
+		Type: SlaveUnload
+	Refinery:
+		ShowTicks: True
+		TickRate: 10
+		UseStorage: false
+	Transforms:
+		IntoActor: yarefn
+		Offset: -1,-1
+		Facing: 384
+		TransformSounds: uplace.wav
+		NoTransformNotification: BuildingCannotPlaceAudio
+		Voice: Move
+	Armament@primary:
+		Weapon: 20mmrapid
+		LocalOffset: 384,0,1024
+		MuzzleSequence: muzzle
+		RequiresCondition: !rank-elite
+	Armament@elite:
+		Weapon: 20mmrapidE
+		LocalOffset: 384,0,1024
+		MuzzleSequence: muzzle
+		RequiresCondition: rank-elite
+	AttackTurreted:
+		Voice: Attack
+	WithMuzzleOverlay:
+	Turreted:
+		TurnSpeed: 40
+		Offset: 196,0,-24
+	RenderSprites:
+	RenderVoxels:
+	WithVoxelBody:
+	WithVoxelTurret:
+	Voiced:
+		VoiceSet: SovietVehicleVoice
+	HitShape:

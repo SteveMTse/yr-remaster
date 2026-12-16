@@ -18,6 +18,10 @@ art = "GGI"
 image = "boris"
 art = "BORIS"
 
+[[infantry]]
+image = "slav"
+art = "SLAV"
+
 # Buildings whose build-up and loops come from the art rules: their image and art section, and for each
 # imported sequence the art key that drives it and the file it plays, which the committed sequence names.
 [[building]]
@@ -148,3 +152,17 @@ file = "yggrnd_b.shp"
 name = "damaged-special"
 key = "SpecialAnimDamaged"
 file = "yggrnd_b.shp"
+
+[[building]]
+image = "yarefn"
+art = "YAREFN"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygrefnmk.shp"
+
+[[building.sequence]]
+name = "idle-overlay"
+key = "IdleAnim"
+file = "ygrefn_a.shp"

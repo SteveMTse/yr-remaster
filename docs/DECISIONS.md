@@ -1202,3 +1202,68 @@ target the unit could repair, which ties `Grindable` to the engine's repair trai
 repeats a check the engine keeps private.
 Consequences: an engineer's click on a whole grinder gives the grind cursor, not a
 blocked repair cursor, and the grinder-orders map checks both clicks.
+
+## D-070 — A refinery may stand on an actor without a sprite body (2026-12-15, M4)
+Context: the slave miner takes its slaves' ore in both of its forms, the vehicle and the
+deployed building, and pays for it as the engine's `Refinery` does. `RefineryInfo`
+requires `WithSpriteBodyInfo`, though `Refinery` never uses the sprite body, and the
+vehicle is drawn as a voxel model, so it can't have one.
+Decision: engine patch 0014 drops that requirement and keeps the one on the dock host, so
+both forms take ore with the stock `Refinery`.
+Rejected: a copy of `Refinery` in the mod without the requirement, which would repeat the
+engine's handling of resources and drift from it; a sprite body on the vehicle that is
+never drawn, which would need a sequence of its own for a body it doesn't show.
+Consequences: any actor with a dock host can take resources, a vehicle drawn as a voxel
+model included. Nothing in the engine relies on the requirement, which upstream's bleed
+still has; the patch is an upstream candidate.
+
+## D-071 — How a slave miner seeks ore (2026-12-15, M4)
+Context: [General] names the slave miner's scans, its correction and its kick delay, and
+ModEnc says that it moves toward better ore, but neither says when it looks, what it
+measures from or what the correction compares.
+Decision: an undeployed miner that has stood idle for the kick delay drives to the
+nearest ore within the long scan where its deployed form can stand, and deploys. A
+deployed one that stands idle takes stock once every kick delay: it undeploys to look
+further off when its slaves found no ore over the whole delay, and to move up when its
+nearest ore outside its own footprint lies within the short scan but farther than the
+correction. One that undeploys to seek seeks again at once. Distances are whole cells
+rounded up.
+Rejected: the correction as how much nearer the new ore must be than the miner's own,
+which has no distance to compare once the miner stands on its ore; searching every tick,
+which costs a cell search per miner per tick for an answer that changes slowly; counting
+ore under the miner's own footprint, which no slave can reach and which would hold the
+miner in place for good.
+Consequences: the rules live in `SlaveMinerSeeking`, apart from the world, and its tests
+pin them down; a closer reading of the original, if one turns up, changes that class
+alone.
+
+## D-072 — The slave miner's AI count and sounds wait for M5 (2026-12-15, M4)
+Context: [General] `AISlaveMinerNumber` gives the miners an AI keeps, a value per
+difficulty, and our bots have no difficulties yet. `SlavesFreeSound` and
+`VoiceSelectEnslaved` name entries of the original's sound list, which no importer reads
+yet.
+Decision: M5 brings both: a bot module of ours that keeps the count for each difficulty,
+counting deployed miners too, which ModEnc says the original doesn't, and the sound
+import. Until then the test bot builds the deployed miner as its refinery, and freeing
+plays no sound.
+Rejected: one entry of the count for the one bot we have, which would pick a difficulty
+for it; a hand-set count, which would be a number of ours in place of the original's;
+typing sound file names, which would come from his files.
+Consequences: M4's skirmish runs with the test bot's economy as it builds refineries; the
+bot module drafted for M4 waits in the work notes.
+
+## D-073 — Where a slave miner's slaves go (2026-12-15, M4)
+Context: ModEnc says a destroyed slave miner frees its slaves to the player who destroyed
+it. It says nothing of a miner that is sold, of a death no player caused, or of a slave
+that changes hands alone.
+Decision: a miner sold, in either form, frees its slaves to its owner as ordinary
+infantry. One that dies with no player to blame, as when nothing or a non-combatant
+killed it, frees them to the neutral player. A slave that changes hands alone, as by
+control, leaves its miner for good; the miner replaces it after the regeneration delay,
+and when the control ends the slave goes back to its owner as ordinary infantry without
+rejoining.
+Rejected: losing the slaves with a sold miner, which would make selling cost units;
+rejoining a miner after control, which by then may have replaced the slave and have no
+place for it.
+Consequences: selling never loses units, and a miner never holds more slaves than its
+places.
