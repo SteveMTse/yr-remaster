@@ -22,7 +22,9 @@ Player:
 	# defences before the psychic tower, its aircraft before the siege chopper, its ships before the dreadnought, the
 	# units it keeps out of squads before the missiles, strike planes, Yuri MCV, slave miner and slaves, and the buildings
 	# and units it defends before the battle bunker, industrial plant, robot control center, slave miner and the Yuri
-	# side's. The Yuri side's buildings come as often as their Soviet kinds', the grinder as the service depot.
+	# side's. The Yuri side's buildings come as often as their Soviet kinds', the grinder as the service depot, but for
+	# the psychic dominator: the bot fires none of the side's powers yet, and a superweapon it never fires would only
+	# cost it money and power.
 	BaseBuilderBotModule@test:
 		ConstructionYardTypes: gacnst, nacnst, yacnst
 		RefineryTypes: garefn, narefn, yarefn
@@ -50,7 +52,6 @@ Player:
 			yatech: 1
 			yagrnd: 1
 			yapsyt: 4
-			yappet: 1
 	SquadManagerBotModule@test:
 		ConstructionYardTypes: gacnst, nacnst, yacnst
 		NavalProductionTypes: nayard, gayard, yayard

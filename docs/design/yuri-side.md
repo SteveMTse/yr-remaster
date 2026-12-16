@@ -177,7 +177,9 @@ can play a whole game. Until then an AI plays the side only if the lobby gives i
 country. The AI builds the side's buildings as often as their Soviet kinds, and the grinder
 as the service depot. The AI's count of slave miners and these units' sounds wait for M5
 (D-072). Like the other sides' powers but the paratroopers and the nuke, the dominator's
-isn't one the AI fires; its decision comes with M5, which tunes the bot for each side.
+isn't one the AI fires, so the AI doesn't build it: a superweapon it never fires would only
+cost it money and power. The dominator joins the AI's lists with its decision to fire it, in
+M5, which tunes the bot for each side.
 
 ## Edge cases
 
