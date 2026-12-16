@@ -8,8 +8,9 @@ from dataclasses import replace
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "fidelity"))
 
+from combat import Case, Duel, Expected, Measured, Outcome
 from findings import Finding, Verdict
-from report import render_private, render_public
+from report import render_combat_private, render_combat_public, render_private, render_public
 
 SENTINEL = "SENTINEL-VALUE-7731"
 
@@ -77,3 +78,24 @@ def test_private_listing_counts_the_sections_of_an_unmapped_key() -> None:
     )
     assert "| unmapped | — | — | Explodes | 12 |" in text
     assert "| lost | t | — | — | — |" in text
+
+
+def test_combat_public_tallies_outcomes_only() -> None:
+    text = render_combat_public([Outcome.PASS, Outcome.PASS, Outcome.TIME])
+    assert "Passing: 2 of 3 duels." in text
+    assert "| pass | 2 |" in text
+    assert "| time | 1 |" in text
+    assert "| hits |" not in text
+
+
+def test_combat_private_lists_each_duel_with_its_numbers() -> None:
+    case = Case(name="tgun_vs_twall", attacker="tgun", target="twall", distance=3)
+    duels = [
+        Duel(case, Outcome.TIME, Expected(shots=4, ticks=60), Measured(hits=4, first=10, dead=90)),
+        Duel(case, Outcome.TIMEOUT, Expected(shots=4, ticks=60), Measured(hits=1, first=None, dead=None)),
+        Duel(case, Outcome.UNPLAYED, Expected(shots=4, ticks=60), None),
+    ]
+    rows = render_combat_private(duels).splitlines()
+    assert "| tgun_vs_twall | tgun | twall | time | 4 | 4 | 60 | 80 |" in rows
+    assert "| tgun_vs_twall | tgun | twall | timeout | 4 | 1 | 60 | — |" in rows
+    assert "| tgun_vs_twall | tgun | twall | unplayed | 4 | — | 60 | — |" in rows

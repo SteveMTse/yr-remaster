@@ -1,11 +1,12 @@
-"""The faithfulness report: the committed one, which tallies verdicts, and the private one.
+"""The faithfulness reports: the committed ones, which tally verdicts and outcomes, and the private ones.
 
-`render_public` takes only `Finding.public()` views, the verdicts alone, so no name or value from the
-game's files can reach `docs/reports/fidelity.md` (D-130).
+`render_public` takes only `Finding.public()` views, the verdicts alone, and `render_combat_public` only
+the duels' outcomes, so no name or value from the game's files can reach `docs/reports/` (D-130).
 """
 
 from __future__ import annotations
 
+from combat import Duel, Outcome
 from findings import NEEDS_NOTHING, Finding, PublicFinding, Verdict
 
 _DASH = "—"
@@ -75,4 +76,36 @@ def render_private(findings: list[Finding]) -> str:
                 f"| {_cell(finding.key)} | {_sections(finding)} | {_cell(finding.ours)} "
                 f"| {_cell(finding.original)} | {_cell(finding.source)} | {_cell(finding.reason)} |"
             )
+    return "\n".join(lines) + "\n"
+
+
+def render_combat_public(outcomes: list[Outcome]) -> str:
+    """The committed combat report's section, in Markdown: how many duels came out each way."""
+    passing = outcomes.count(Outcome.PASS)
+    lines = ["## Combat checks", "", f"Passing: {passing} of {len(outcomes)} duels.", ""]
+    lines += ["| Outcome | Duels |", "| --- | --- |"]
+    lines += [
+        f"| {outcome.value} | {outcomes.count(outcome)} |" for outcome in Outcome if outcome in outcomes
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def render_combat_private(duels: list[Duel]) -> str:
+    """The private combat listing, in Markdown: each duel's pair and its expected and measured numbers."""
+    lines = [
+        "# Combat checks, with numbers (private: never commit)",
+        "",
+        "| Case | Attacker | Target | Outcome | Shots | Hits | Expected ticks | Measured ticks |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for duel in sorted(duels, key=lambda duel: duel.case.name):
+        case, measured = duel.case, duel.measured
+        hits = _DASH if measured is None else str(measured.hits)
+        ticks = _DASH
+        if measured is not None and measured.dead is not None and measured.first is not None:
+            ticks = str(measured.dead - measured.first)
+        lines.append(
+            f"| {_cell(case.name)} | {_cell(case.attacker)} | {_cell(case.target)} "
+            f"| {duel.outcome.value} | {duel.expected.shots} | {hits} | {duel.expected.ticks} | {ticks} |"
+        )
     return "\n".join(lines) + "\n"

@@ -12,6 +12,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 
 import csf_to_fluent
 import fidelity
+from combat import CombatError, Expected
 from findings import Finding, Verdict
 from rules_from_ini import RulesImportError
 
@@ -178,3 +179,96 @@ def test_a_malformed_explanations_file_is_named(
     assert (
         f"{tmp_path / 'explained.toml'}: explained.toml entry 1: unknown verdict" in capsys.readouterr().err
     )
+
+
+COMBAT_TABLE = """
+CombatCases = {
+    { Name = "tgun_vs_twall", Attacker = "tgun", Target = "twall", Distance = 3 },
+    { Name = "tgun_vs_tpet", Attacker = "tgun", Target = "tpet", Distance = 3 },
+}
+"""
+
+
+def combat_inputs(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, log: str) -> list[str]:
+    """Fake the rules and the engine for the combat check: every duel expects 2 shots over 10 ticks."""
+    cases = tmp_path / "cases.lua"
+    cases.write_text(COMBAT_TABLE, encoding="utf-8")
+    log_path = tmp_path / "combat.lua.log"
+    log_path.write_text(log, encoding="utf-8")
+    monkeypatch.setattr(fidelity, "read_ini", lambda path: path)
+    monkeypatch.setattr(fidelity, "load_effective", lambda _root, **_options: None)
+    monkeypatch.setattr(fidelity, "weapon_of", lambda _rules, _case: "TCannon")
+    monkeypatch.setattr(fidelity, "burst_delays", lambda _effective, _weapon: [])
+    monkeypatch.setattr(fidelity, "expected", lambda _rules, _case, _delays: Expected(2, 10))
+    return [
+        "--rules",
+        str(tmp_path / "rulesmd.ini"),
+        "--cases",
+        str(cases),
+        "--log",
+        str(log_path),
+        "--private-dir",
+        str(tmp_path / "private"),
+    ]
+
+
+def test_combat_exits_zero_when_every_duel_passes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    log = "COMBAT tgun_vs_twall hits=2 first=100 dead=110\nCOMBAT tgun_vs_tpet hits=2 first=50 dead=60\n"
+    report = tmp_path / "combat.md"
+    options = combat_inputs(monkeypatch, tmp_path, log)
+    assert fidelity.main(["combat", *options, "--report", str(report)]) == 0
+    private = (tmp_path / "private" / "combat.md").read_text(encoding="utf-8")
+    assert "tgun_vs_twall" in private
+    public = report.read_text(encoding="utf-8")
+    assert public.startswith(fidelity.COMBAT_REPORT_HEADER)
+    assert "Passing: 2 of 2 duels." in public
+
+
+def test_combat_report_names_no_duel(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    log = "COMBAT tgun_vs_twall hits=3 first=100 dead=130\n"
+    report = tmp_path / "combat.md"
+    options = combat_inputs(monkeypatch, tmp_path, log)
+    assert fidelity.main(["combat", *options, "--report", str(report)]) == 1
+    public = report.read_text(encoding="utf-8")
+    for name in ("tgun", "twall", "tpet", "TCannon"):
+        assert name not in public
+    assert "| hits | 1 |" in public
+    assert "| unplayed | 1 |" in public
+
+
+def test_combat_without_a_log_exits_two(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    options = combat_inputs(monkeypatch, tmp_path, "")
+    options[options.index("--log") + 1] = str(tmp_path / "missing.lua.log")
+    assert fidelity.main(["combat", *options]) == 2
+    assert "missing.lua.log" in capsys.readouterr().err
+
+
+def test_combat_dry_run_writes_nothing(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    options = combat_inputs(monkeypatch, tmp_path, "COMBAT tgun_vs_twall hits=2 first=1 dead=11\n")
+    report = tmp_path / "combat.md"
+    assert fidelity.main(["combat", *options, "--report", str(report), "--dry-run"]) == 1
+    assert not report.exists()
+    assert not (tmp_path / "private").exists()
+
+
+def test_newest_log_takes_the_latest_kept_run(tmp_path: pathlib.Path) -> None:
+    names = (
+        "combat-20261216T090000-run1.lua.log",
+        "combat-20261216T100000-run9.lua.log",
+        "combat-20261216T100000-run10.lua.log",
+        "combat-20261216T100000-run2.out.log",
+        "combat-notes.lua.log",
+        "other-20261217T000000-run1.lua.log",
+    )
+    for name in names:
+        (tmp_path / name).write_text("", encoding="utf-8")
+    assert fidelity.newest_log(tmp_path).name == "combat-20261216T100000-run10.lua.log"
+
+
+def test_newest_log_says_how_to_make_one(tmp_path: pathlib.Path) -> None:
+    with pytest.raises(CombatError, match=r"run_test_map\.py combat"):
+        fidelity.newest_log(tmp_path)

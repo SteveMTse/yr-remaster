@@ -4,6 +4,9 @@
 applies the hand-written explanations, writes the private listing with values under generated/fidelity/,
 and with --report, the committed report, which states no value (D-130). It exits 1 while any finding is
 neither a match nor explained.
+
+`fidelity.py combat` judges the duels the combat test map played against the game's formula, writes the
+private listing and, with --report, a committed report of tallies; it exits 1 while any duel fails.
 """
 
 from __future__ import annotations
@@ -11,6 +14,7 @@ from __future__ import annotations
 import argparse
 import os
 import pathlib
+import re
 import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -24,6 +28,17 @@ DEFAULT_EXPLAINED = (
 
 import csf_to_fluent  # noqa: E402
 import sequences_from_art  # noqa: E402
+from combat import (  # noqa: E402
+    CombatError,
+    Duel,
+    Outcome,
+    burst_delays,
+    expected,
+    judge,
+    parse_cases,
+    parse_log,
+    weapon_of,
+)
 from csf import CsfError, parse_csf  # noqa: E402
 from effective import EffectiveRulesError, load_effective  # noqa: E402
 from explanations import Explanation, ExplanationError, apply, load_explained  # noqa: E402
@@ -31,7 +46,7 @@ from findings import Verdict, unexplained  # noqa: E402
 from ini import IniError, read_ini  # noqa: E402
 from miniyaml import MiniYamlError  # noqa: E402
 from output_paths import OutputPathError, check_output_path, write_atomically  # noqa: E402
-from report import render_private, render_public  # noqa: E402
+from report import render_combat_private, render_combat_public, render_private, render_public  # noqa: E402
 from rules_diff import diff_rules  # noqa: E402
 from rules_from_ini import RulesImportError, buildings_drawn_from_art, load_index, load_mapping  # noqa: E402
 
@@ -48,6 +63,56 @@ value, are in the private listing under `generated/fidelity/`, which is never co
 
 """
 
+KEPT_LOG = re.compile(r"combat-(?P<stamp>[0-9T]+)-run(?P<run>[0-9]+)\.lua\.log")
+
+COMBAT_REPORT_HEADER = """\
+# Combat checks
+
+Written by `tools/fidelity/fidelity.py combat` ([design](../design/fidelity-harness.md)) from the combat
+map's kept log. Each duel of the map's case table is timed from the target's first hit to its death and
+judged against the time the game's own formula gives, within 10 % (D-132). This report tallies the
+outcomes over all the duels only; each duel's pair and numbers are in the private listing under
+`generated/fidelity/`, which is never committed (D-130).
+
+"""
+
+
+def _add_shared_options(subparser: argparse.ArgumentParser) -> None:
+    """The options every check takes: the game's rules, where to write, and how to run the engine."""
+    subparser.add_argument(
+        "--rules",
+        type=pathlib.Path,
+        default=REPO_ROOT / "generated" / "extract" / "rulesmd.ini",
+        help="the game's rules (default: %(default)s)",
+    )
+    subparser.add_argument(
+        "--private-dir",
+        type=pathlib.Path,
+        default=REPO_ROOT / "generated" / "fidelity",
+        help="where the private listing is written (default: %(default)s)",
+    )
+    subparser.add_argument(
+        "--report",
+        type=pathlib.Path,
+        default=None,
+        help="also write the committed report here, e.g. docs/reports/fidelity.md",
+    )
+    subparser.add_argument(
+        "--mod",
+        default="yr",
+        help="the mod to check (default: %(default)s)",
+    )
+    subparser.add_argument(
+        "--dotnet",
+        default=os.environ.get("DOTNET", "dotnet"),
+        help="the dotnet to run the engine's utility with (default: %(default)s)",
+    )
+    subparser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="check and print the counts, but write nothing",
+    )
+
 
 def build_parser() -> argparse.ArgumentParser:
     """The command line: one subcommand per check."""
@@ -61,12 +126,7 @@ def build_parser() -> argparse.ArgumentParser:
         "rules",
         help="compare the imported rules with the rules the engine loads",
     )
-    rules.add_argument(
-        "--rules",
-        type=pathlib.Path,
-        default=REPO_ROOT / "generated" / "extract" / "rulesmd.ini",
-        help="the rules to compare (default: %(default)s)",
-    )
+    _add_shared_options(rules)
     rules.add_argument(
         "--art",
         type=pathlib.Path,
@@ -99,34 +159,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="an explanations file to apply, which must exist; may be given more than once (default: each of"
         f" {', '.join(str(path) for path in DEFAULT_EXPLAINED)} that exists)",
     )
-    rules.add_argument(
-        "--private-dir",
+    rules.set_defaults(handler=run_rules)
+
+    combat = subparsers.add_parser("combat", help="judge the combat map's duels against the game's formula")
+    _add_shared_options(combat)
+    combat.add_argument(
+        "--cases",
         type=pathlib.Path,
-        default=REPO_ROOT / "generated" / "fidelity",
-        help="where the private listing is written (default: %(default)s)",
+        default=REPO_ROOT / "mods" / "yr" / "maps" / "test" / "combat" / "cases.lua",
+        help="the combat map's case table (default: %(default)s)",
     )
-    rules.add_argument(
-        "--report",
+    combat.add_argument(
+        "--log",
         type=pathlib.Path,
         default=None,
-        help="also write the committed report here, e.g. docs/reports/fidelity.md",
+        help="the combat map's lua.log (default: the newest kept one in build/logs/)",
     )
-    rules.add_argument(
-        "--mod",
-        default="yr",
-        help="the mod to compare (default: %(default)s)",
-    )
-    rules.add_argument(
-        "--dotnet",
-        default=os.environ.get("DOTNET", "dotnet"),
-        help="the dotnet to run the import with (default: %(default)s)",
-    )
-    rules.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="compare and print the counts, but write nothing",
-    )
-    rules.set_defaults(handler=run_rules)
+    combat.set_defaults(handler=run_combat)
     return parser
 
 
@@ -172,24 +221,81 @@ def run_rules(args: argparse.Namespace) -> int:
         if count > 0:
             print(f"{verdict.value}: {count}")
 
-    private_path: pathlib.Path = args.private_dir / "rules.md"
-    if args.dry_run:
-        print(f"would write {private_path}")
-        if args.report is not None:
-            print(f"would write {args.report}")
-        return 1 if unexplained(findings) else 0
-
-    try:
-        write_atomically(private_path, render_private(findings))
-        print(f"wrote {private_path}")
-        if args.report is not None:
-            report_path: pathlib.Path = args.report
-            write_atomically(report_path, REPORT_HEADER + render_public(findings))
-            print(f"wrote {report_path}")
-    except OSError as error:
-        print(f"fidelity: {error}", file=sys.stderr)
+    outputs = [(args.private_dir / "rules.md", render_private(findings))]
+    if args.report is not None:
+        outputs.append((args.report, REPORT_HEADER + render_public(findings)))
+    if not _write(outputs, dry_run=args.dry_run):
         return 2
     return 1 if unexplained(findings) else 0
+
+
+def _write(outputs: list[tuple[pathlib.Path, str]], *, dry_run: bool) -> bool:
+    """Write each text to its path, or with `dry_run` only say where; False, said on stderr, if one fails."""
+    for path, text in outputs:
+        if dry_run:
+            print(f"would write {path}")
+            continue
+        try:
+            write_atomically(path, text)
+        except OSError as error:
+            print(f"fidelity: {error}", file=sys.stderr)
+            return False
+        print(f"wrote {path}")
+    return True
+
+
+def newest_log(keep_dir: pathlib.Path) -> pathlib.Path:
+    """The newest kept log of the combat map, by the runner's `combat-<stamp>-run<n>.lua.log` names: the
+    latest stamp, then the highest run, counted as a number so that run 10 comes after run 9."""
+    logs: list[tuple[str, int, pathlib.Path]] = []
+    for path in keep_dir.glob("combat-*.lua.log"):
+        match = KEPT_LOG.fullmatch(path.name)
+        if match is not None:
+            logs.append((match["stamp"], int(match["run"]), path))
+    if not logs:
+        raise CombatError(
+            f"no combat log in {keep_dir}: play the map with tools/testmaps/run_test_map.py combat"
+        )
+    return max(logs)[2]
+
+
+def _judge_all(args: argparse.Namespace) -> list[Duel]:
+    """Every case of the table, judged against the game's formula and the log."""
+    rules = read_ini(args.rules)
+    cases = parse_cases(args.cases.read_text(encoding="utf-8"))
+    log_path: pathlib.Path = args.log if args.log is not None else newest_log(REPO_ROOT / "build" / "logs")
+    measured = parse_log(log_path.read_text(encoding="utf-8"))
+    effective = load_effective(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
+    return [
+        judge(
+            case,
+            expected(rules, case, burst_delays(effective, weapon_of(rules, case))),
+            measured.get(case.name),
+        )
+        for case in cases
+    ]
+
+
+def run_combat(args: argparse.Namespace) -> int:
+    """The `combat` subcommand; its exit code: 0 when every duel passes, 1 while any doesn't."""
+    try:
+        check_output_path(args.private_dir / "combat.md", REPO_ROOT)
+        duels = _judge_all(args)
+    except (CombatError, EffectiveRulesError, IniError, OutputPathError, OSError) as error:
+        print(f"fidelity: {error}", file=sys.stderr)
+        return 2
+
+    outcomes = [duel.outcome for duel in duels]
+    for outcome in Outcome:
+        if outcome in outcomes:
+            print(f"{outcome.value}: {outcomes.count(outcome)}")
+
+    outputs = [(args.private_dir / "combat.md", render_combat_private(duels))]
+    if args.report is not None:
+        outputs.append((args.report, COMBAT_REPORT_HEADER + render_combat_public(outcomes)))
+    if not _write(outputs, dry_run=args.dry_run):
+        return 2
+    return 0 if all(outcome is Outcome.PASS for outcome in outcomes) else 1
 
 
 def _explanations(given: list[pathlib.Path] | None) -> list[Explanation]:
