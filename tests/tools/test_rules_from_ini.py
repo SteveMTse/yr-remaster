@@ -1776,10 +1776,11 @@ def test_a_missile_takes_its_flight_values() -> None:
 
 
 def test_a_missile_whose_type_is_missing_is_reported() -> None:
-    """The table's second missile has no type in [General], so the import says so and loads no flight."""
+    """The table's later missiles have no type in [General], so the import says so and loads no flight."""
     _, _, summary = _import_missile_rules()
     assert "[General] DMislType: missing" in summary.kept
-    assert summary.unmatched_weapons == 3, "the second missile's two weapons and the dominator's blast"
+    assert "[General] CMislType: missing" in summary.kept
+    assert summary.unmatched_weapons == 5, "the later missiles' two weapons each and the dominator's blast"
 
 
 def test_a_missile_actor_without_the_flight_trait_still_counts_as_one_missile() -> None:

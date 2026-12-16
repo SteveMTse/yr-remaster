@@ -20,6 +20,7 @@ Player:
 			yadog: 1
 			# M4f's vehicles and ships.
 			ytnk: 40
+			bsub: 10
 		UnitLimits:
 			adog: 4
 			ydog: 4
@@ -68,10 +69,10 @@ Player:
 		ConstructionYardTypes: gacnst, nacnst, yacnst
 		NavalProductionTypes: nayard, gayard, yayard
 		AirUnitsTypes: jumpjet, shad, zep, orca, beag, schp
-		NavalUnitsTypes: dest, aegis, dlph, carrier, sub, hyd, sqd, dred
+		NavalUnitsTypes: dest, aegis, dlph, carrier, sub, hyd, sqd, dred, bsub
 		# Missiles and strike planes are the AI's own actors too, but they act on their own and take no orders, and the
 		# slave miner and its slaves gather ore on their own, as the harvesters do.
-		ExcludeFromSquadsTypes: cmin, harv, amcv, smcv, v3rocket, dmisl, bpln, pcv, smin, slav
+		ExcludeFromSquadsTypes: cmin, harv, amcv, smcv, v3rocket, dmisl, bpln, pcv, smin, slav, cmisl
 		ProtectionTypes: gacnst, gapowr, gapile, garefn, gaairc, amradr, gaweap, gayard, gadept, gatech, gapill, nasam, gtgcan, gaorep, gaspysat, gagap, gaweat, gacsph, atesla, nacnst, napowr, nahand, narefn, naradr, naweap, nayard, nadept, nanrct, natech, naclon, napsis, nairon, namisl, naflak, tesla, nalasr, amcv, cmin, smcv, harv, nabnkr, naindp, garobo, smin, yarefn, yacnst, yapowr, yabrck, yaweap, yayard, yatech, yagrnd, yapsyt, yappet, pcv, yaggun
 	McvManagerBotModule@test:
 		McvTypes: amcv, smcv, pcv

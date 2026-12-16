@@ -541,3 +541,12 @@ ground = "Armament@primary"
 air = "Armament@antiair"
 elite_ground = "Armament@elite"
 elite_air = "Armament@antiair-elite"
+
+# M4f: the Boomer's cruise missile, launched as the dreadnought's is (docs/design/boomer.md).
+[[missile]]
+prefix = "CMisl"
+warhead_prefix = "CMisl"
+launcher_weapon = "CruiseLauncher"
+weapon = "CMisl"
+elite_weapon = "CMislE"
+

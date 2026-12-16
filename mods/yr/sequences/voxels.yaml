@@ -59,3 +59,10 @@ ytnk:
 
 yaggun:
 	turret: yaggun
+
+# The Boomer, and the cruise missile it launches.
+bsub:
+	idle: bsub
+
+cmisl:
+	idle: bsubmisl
