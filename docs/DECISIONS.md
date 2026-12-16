@@ -1626,3 +1626,19 @@ start a promoted unit's rate from zero.
 Consequences: one frame is one tick, as in every other time the importer converts. Aim is
 the engine's: a target out of range, or out of the turret's arc, isn't aimed at, so the
 rate falls while the unit closes in (open question 1 of the design note).
+
+## D-101 — The importer writes a gattling's stages, armaments and weapons (2026-12-16, M4)
+Context: how many stages a gattling has, where they end, how fast its rate moves and which
+weapon each stage fires are all in Wenbo's files, which committed rules may not state.
+The stage armaments' number would state the stages' number.
+Decision: the committed rules give each gattling a ground and an air stand-in armament for
+each rank it can reach, firing two stand-in weapons of ours, and a `Gattling` trait with
+one stage. A `[[gattling]]` row of the mapping sets the trait's rates and stage ends from the
+unit's section, copies the stand-ins once for each stage with the stage's weapon and the
+stage's condition joined to theirs, and removes the stand-ins. A stage weapon that our
+rules don't define is written into the imported weapons as a weapon inheriting the
+stand-in it replaces, and the weapon rows give it the original's numbers.
+Rejected: stage armaments and weapons written by hand, which would state his numbers and
+names.
+Consequences: a checkout without the import loads, and each gattling fires its stand-ins
+there at one stage. The importer's tests build their own small INI and rules.

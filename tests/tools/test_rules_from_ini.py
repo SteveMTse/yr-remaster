@@ -506,7 +506,7 @@ def test_main_writes_both_files(tmp_path: pathlib.Path, capsys: pytest.CaptureFi
     assert "\tWarhead@1Dam: SpreadDamage\n\t\tDamage: 27\n" in weapons_text
     out = capsys.readouterr().out.splitlines()
     assert out[0] == "3 actors and 3 weapons: 28 values, 20 differ from the hand-written rules"
-    assert out[2] == "0 spawners' loads and 0 missiles' flights"
+    assert out[2] == "0 spawners' loads, 0 missiles' flights and 0 gattlings' stages"
     assert out[3] == "0 controllers' holds, 0 controllers' overloads and 0 templates that flags give"
     assert out[4] == "0 carriers' power for each occupant"
     assert out[5] == f"wrote {rules_out} and {weapons_out}"
@@ -1967,7 +1967,10 @@ def test_main_reports_the_spawners_and_missiles_it_loaded(
         ]
     )  # fmt: skip
     assert code == 0
-    assert "1 spawners' loads and 1 missiles' flights" in capsys.readouterr().out.splitlines()
+    assert (
+        "1 spawners' loads, 1 missiles' flights and 0 gattlings' stages"
+        in capsys.readouterr().out.splitlines()
+    )
 
 
 # A leap's speed, what a flag takes away and the erase rate
