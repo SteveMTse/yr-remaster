@@ -5,15 +5,16 @@ _Claude Code updates this file at the end of every session and every milestone._
 ## Current
 
 - **Milestone:** M4 (the Yuri faction) is under way. M4a, mind control, is merged into `main`
-  (#25, #26). Its second part, M4b, the economy (the grinder, and the slave miner with its
-  slaves and its deployed form), is done and up as four stacked PRs on `main`, #33 to #36
-  ([report](reports/M4b.md)). M0 to M3 are merged into `main` (PRs #3 to #24).
-- **Branch:** `m4b-economy` (M4b's part 4), on `m4b-3-slave-miner-maps` (part 3), on
-  `m4b-2-slave-miner` (part 2), on `m4b-1-grinder` (part 1), on `main`.
-- **Next action:** M4c, the Yuri side itself (its country, buildings, infantry and vehicles,
-  and the sidebar), once M4b is merged ([plan](reports/M4b.md#next-m4c-plan)).
+  (#25, #26), and so is M4b, the economy (the grinder, and the slave miner with its slaves
+  and its deployed form), as four PRs (#33 to #36, [report](reports/M4b.md)). M4c, the Yuri
+  side itself, has begun ([plan](reports/M4b.md#next-m4c-plan)). M0 to M3 are merged into
+  `main` (PRs #3 to #24).
+- **Branch:** `m4c-yuri-side`, on `main`.
+- **Next action:** M4c's design note, `design/yuri-side.md`, and its decision on how the
+  side's prerequisites follow Wenbo's rules; then the importer's build-area row, the side's
+  rules, sidebar and chrome, and its test map.
 - **The local-model runner** (`tools/llm/continuation.py`) is merged into `main` as six PRs
-  (#27 to #32), and ran M4b's delegations.
+  (#27 to #32), and runs the delegations.
 - **Sizes:** M3 went past double PLAN.md's estimate: M3a came to about 10,400 changed lines,
   M3b to about 5,970 and M3c to about 7,650. M4a came to 5,901 changed lines of code and
   tests, and M4b to 8,411, past the ~3,000 lines at which a PR is split (CLAUDE.md §7a), so
@@ -28,7 +29,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M2 | Engine, yr skeleton, importers | ✅ merged (#5) | [M2](reports/M2.md) |
 | M2b | Metal renderer in Swift (D-013, D-014) | ✅ merged (#6–#14) | [M2b](reports/M2b.md) |
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
-| M4 | Yuri faction | 🟡 M4a merged (#25, #26); M4b PRs open (#33–#36) | [M4a](reports/M4a.md), [M4b](reports/M4b.md) |
+| M4 | Yuri faction | 🟡 M4a (#25, #26) and M4b (#33–#36) merged; M4c under way | [M4a](reports/M4a.md), [M4b](reports/M4b.md) |
 | M5 | Skirmish complete + fidelity | ⬜ | |
 | M6 | HD art | ⬜ | |
 | M7 | Campaign framework + YR Allied | ⬜ | |
@@ -40,21 +41,20 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
-## Current milestone tasks (M4b)
+## Current milestone tasks (M4c)
 
-- [x] Design notes `design/grinder.md` and `design/slave-miner.md`, each edge case with its
-      test-map case or the reason it has none
-- [x] Importer: the grinder's share and each unit's value; the slave miner's slaves, delays
-      and seeking keys; a harvester's load; the slave's animations
-- [x] The grinder: `Grindable`, `Grinder`, the `Grind` activity, `GrinderPayment` and the
-      overlay (D-065 to D-069)
-- [x] The slave miner: its slaves, dock, let-out, hand-over, seeking and deploy site, the
-      riding miner's claim, and engine patches 0014 to 0016 (D-070 to D-079)
-- [x] Test maps `grinder`, `grinder-orders`, `slave-miner`, `slave-miner-hands` and
-      `slave-miner-seek`, 63 cases, each but one checked against a break
-- [x] Screenshots; the independent reviews and their fixes; report; PRs
+- [ ] Design note `design/yuri-side.md`, each edge case with its test-map case; D-080 on how
+      the side's prerequisites follow Wenbo's rules
+- [ ] Importer: which buildings give build area (`BaseNormal`)
+- [ ] The side: its country, its player and yard prerequisites, and the sidebar and chrome
+      from Wenbo's art
+- [ ] The buildings, infantry and vehicles of the thirteen rows, and the AI's lists; the
+      Mastermind, the tower, the dominator, the slave miner and the grinder made buildable;
+      the dominator's survivors
+- [ ] Test map for the side, each case checked against a break
+- [ ] Screenshots; the independent reviews and their fixes; report; PRs
 
-What M4b built is in its report, which also plans M4c.
+M4b's report plans M4c; M3c's outlines M4d to M4g.
 
 ## Left for later
 
@@ -79,8 +79,9 @@ What M4b built is in its report, which also plans M4c.
 
 ## Blockers / waiting on Wenbo
 
-- **M4b's four PRs** (#33 to #36) merge in order, part 1 first, each once its CI is green and
-  retargeted to `main`.
+- **The second MacBook Pro's memory:** LM Studio there also has `qwen/qwen3.6-27b` loaded,
+  and while it is, our Qwen's prompts there are refused for lack of memory. If you don't
+  need that model, unloading it puts the Mac back to work; I don't load or unload models.
 - **M1's screenshots in the history:** `57fc309` took the three game screenshots out of
   `m1-stock-ra2`, but the merges of #4 and #5 brought that branch's earlier commits, and the
   screenshots with them, into `main`'s history. Taking them out of it needs a rewrite of
