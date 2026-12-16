@@ -14,8 +14,9 @@
      TEST <map> started
      TEST <map> <case>: PASS (<detail>)        or FAIL (<detail>)
      TEST <map> done                           once every case has a verdict
-   A case that trains a unit does it through TestMap.Train; one that uses a support power waits for
-   its charge through TestMap.WhenPowerReady. A case that waits for something to happen polls for
+   A case that trains a unit does it through TestMap.Train, and one that checks that a player can't
+   build a type through TestMap.CheckRefused; one that uses a support power waits for its charge
+   through TestMap.WhenPowerReady. A case that waits for something to happen polls for
    it through TestMap.Poll or TestMap.WaitFor. A map whose cases each set their own scene can run
    them one after another through TestMap.RunInTurn.
 ]]
@@ -154,6 +155,26 @@ TestMap.Train = function(player, type, case, onTrained)
 	if not started then
 		TestMap.Report(case, false, "the queue was busy before " .. type .. " was tried")
 	end
+end
+
+-- Calls onRefused once the player's queue has refused the type. Build gives the order and returns true
+-- either way, and the queue drops an order it can't build without a word, so whether it took the type
+-- shows in IsProducing a tick later. No function is passed: its handler would stay registered for a unit
+-- that never comes and block the queue.
+TestMap.CheckRefused = function(player, type, case, onRefused)
+	if not player.Build({ type }) then
+		TestMap.Report(case, false, "the queue was busy before " .. type .. " was tried")
+		return
+	end
+
+	Trigger.AfterDelay(1, function()
+		if player.IsProducing(type) then
+			TestMap.Report(case, false, "the queue took " .. type .. ", which the player can't build")
+			return
+		end
+
+		onRefused()
+	end)
 end
 
 -- A test map's rules shorten the charge of the power it tests to seconds; a case whose power never

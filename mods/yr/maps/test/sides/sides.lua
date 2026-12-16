@@ -35,26 +35,6 @@ SovietPower = CPos.New(60, 48)
 -- Enough for every soldier a player trains here.
 StartingCash = 10000
 
--- A type the player must not build. Build gives the order and returns true either way, and the queue
--- drops an order it can't build without a word, so whether it took the type shows in IsProducing. No
--- function is passed: its handler would stay registered for a unit that never comes and block the
--- queue.
-CheckRefused = function(player, type, case, onRefused)
-	if not player.Build({ type }) then
-		TestMap.Report(case, false, "the queue was busy before " .. type .. " was tried")
-		return
-	end
-
-	Trigger.AfterDelay(1, function()
-		if player.IsProducing(type) then
-			TestMap.Report(case, false, "the queue took " .. type .. ", which the player's side forbids")
-			return
-		end
-
-		onRefused()
-	end)
-end
-
 -- A type the player must build.
 CheckBuilt = function(player, type, case, onBuilt)
 	TestMap.Train(player, type, case, function()
@@ -67,7 +47,7 @@ end
 
 -- One side-only pair: the other side's type first, since a refused order leaves the queue empty.
 CheckSide = function(player, refused, built, case, onDone)
-	CheckRefused(player, refused, case, function()
+	TestMap.CheckRefused(player, refused, case, function()
 		CheckBuilt(player, built, case, onDone)
 	end)
 end
