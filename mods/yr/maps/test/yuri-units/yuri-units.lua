@@ -17,10 +17,10 @@
      engineer-captures        the Yuri engineer trained here takes Enemy's power plant;
      hover-crosses            a hover transport with two engineers aboard, ordered from land west of the water to
                               land east of it, goes over water and arrives with both;
-     hover-unloads            told to unload on water beside that shore, it keeps both aboard, and back on land it
-                              puts both out;
-     hover-repair-order       damaged and ordered to Tester's naval yard to be repaired, it sets off for the yard;
-     hover-sunk               another, killed on water with two engineers aboard, takes them down with it.
+     hover-sunk               another, killed on water with two engineers aboard, takes them down with it;
+     hover-unloads            the first, told to unload on water beside the east shore, keeps both aboard, and back
+                              on land puts both out;
+     hover-repair-order       damaged and ordered to Tester's naval yard to be repaired, it sets off for the yard.
    Each queue's units train one after another, and the hover transport's cases run one after another; the queues
    and the hover transport's cases run side by side. A failed case ends the run, and every case without a verdict
    then fails as not run. The map is revealed and the camera looks at the barracks, so a run can also be watched.
@@ -173,7 +173,7 @@ RunHoverUnloads = function(hover, passengers, onDone)
 
 		hover.UnloadPassengers()
 
-		-- Where its transport may not unload, the unloading ends at once with the passengers still aboard.
+		-- Where its transport may not unload, the unloading ends after its delays with the passengers still aboard.
 		TestMap.WaitFor(case, function() return hover.IsIdle end, UnloadTimeout, function()
 			if hover.PassengerCount ~= 2 then
 				TestMap.Report(case, false, "it put an engineer out while it stood on water")
@@ -197,7 +197,7 @@ end
 -- Damages the hover transport and orders it to Tester's naval yard to be repaired: the yard must take the order, so
 -- the transport sets off for it. A ship stops beside a naval yard rather than reaching its dock (see the side's
 -- design note), so the case checks the order rather than the repair, and stops the transport there.
-RunHoverRepairOrder = function(hover, onDone)
+RunHoverRepairOrder = function(hover)
 	local case = "hover-repair-order"
 	local yard = Tester.GetActorsByType("yayard")[1]
 
@@ -210,12 +210,11 @@ RunHoverRepairOrder = function(hover, onDone)
 	end, RepairTimeout, function()
 		hover.Stop()
 		TestMap.Report(case, true, "it set off for the Yuri naval yard to be repaired")
-		onDone()
 	end, "it never set off for the Yuri naval yard")
 end
 
 -- Kills a hover transport with two engineers aboard on water, and checks that they go down with it.
-RunHoverSunk = function()
+RunHoverSunk = function(onDone)
 	local case = "hover-sunk"
 
 	local hover = Actor.Create("yhvr", true, { Owner = Tester, Location = SunkCell })
@@ -248,6 +247,7 @@ RunHoverSunk = function()
 			end
 
 			TestMap.Report(case, true, "the hover transport sank with both engineers")
+			onDone()
 		end)
 	end)
 end
@@ -289,19 +289,24 @@ RunVehicles = function()
 	end)
 end
 
--- Runs the hover transport's cases in turn: it crosses the water, unloads its engineers and takes a repair order,
--- and then another sinks.
+-- Runs the hover transport's cases in turn: it crosses the water, another sinks, and then the first unloads its
+-- engineers and takes a repair order. Engineers outlive a transport sunk on water only if it may put passengers out
+-- on water and they can stand there. A break allowing both would also have the first transport put its engineers
+-- out on water when told to unload there, failing the unloading; so the sinking runs before the unloading, and that
+-- break fails the sinking.
 RunHover = function()
 	RunHoverCrosses(function(hover, passengers)
-		RunHoverUnloads(hover, passengers, function()
-			RunHoverRepairOrder(hover, RunHoverSunk)
+		RunHoverSunk(function()
+			RunHoverUnloads(hover, passengers, function()
+				RunHoverRepairOrder(hover)
+			end)
 		end)
 	end)
 end
 
 WorldLoaded = function()
 	TestMap.Start("yuri-units", { "yengineer", "yuri", "yuripr", "ltnk", "mind", "smin", "smin-refinery", "pcv",
-		"yhvr", "engineer-captures", "hover-crosses", "hover-unloads", "hover-repair-order", "hover-sunk" })
+		"yhvr", "engineer-captures", "hover-crosses", "hover-sunk", "hover-unloads", "hover-repair-order" })
 
 	Tester.Cash = StartingCash
 
