@@ -17,7 +17,7 @@ _Claude Code updates this file at the end of every session and every milestone._
   (#27 to #32), and runs the delegations.
 - **Sizes:** M3 went past double PLAN.md's estimate: M3a came to about 10,400 changed lines,
   M3b to about 5,970 and M3c to about 7,650. M4a came to 5,901 changed lines of code and
-  tests, M4b to 8,411 and M4c to 5,104, past the ~3,000 lines at which a PR is split
+  tests, M4b to 8,411 and M4c to 5,107, past the ~3,000 lines at which a PR is split
   (CLAUDE.md §7a), so M4a went up as two PRs, M4b as four and M4c as two.
 
 ## Milestones
