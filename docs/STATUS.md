@@ -4,21 +4,20 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 ## Current
 
-- **Milestone:** M4 (the Yuri faction) is under way. Its first part, M4a, mind control (the
-  Mastermind, the psychic tower, Yuri's and Yuri Prime's control, and the psychic dominator),
-  is done and up as two stacked PRs on `main`, #25 and #26 ([report](reports/M4a.md)).
-  M0 to M3 are merged into `main` (PRs #3 to #24).
-- **Branch:** `m4a-mind-control` (M4a's part 2), on `m4a-1-importer-and-traits` (part 1), on
-  `main`.
-- **Next action:** M4b, the economy (the slave miner, its slaves and the grinder), on a branch
-  stacked on M4a's until M4a is merged ([plan](reports/M4a.md#next-m4b-plan)).
-- **The local-model runner** (`tools/llm/continuation.py`), which ran M3c's and M4a's
-  delegations, is over 10,000 changed lines on `llm-continuation-2`, so it goes up after M4a as
-  several PRs of its own.
+- **Milestone:** M4 (the Yuri faction) is under way. M4a, mind control, is merged into `main`
+  (#25, #26). Its second part, M4b, the economy (the grinder, and the slave miner with its
+  slaves and its deployed form), is done and up as four stacked PRs on `main`, #33 to #36
+  ([report](reports/M4b.md)). M0 to M3 are merged into `main` (PRs #3 to #24).
+- **Branch:** `m4b-economy` (M4b's part 4), on `m4b-3-slave-miner-maps` (part 3), on
+  `m4b-2-slave-miner` (part 2), on `m4b-1-grinder` (part 1), on `main`.
+- **Next action:** M4c, the Yuri side itself (its country, buildings, infantry and vehicles,
+  and the sidebar), once M4b is merged ([plan](reports/M4b.md#next-m4c-plan)).
+- **The local-model runner** (`tools/llm/continuation.py`) is merged into `main` as six PRs
+  (#27 to #32), and ran M4b's delegations.
 - **Sizes:** M3 went past double PLAN.md's estimate: M3a came to about 10,400 changed lines,
   M3b to about 5,970 and M3c to about 7,650. M4a came to 5,901 changed lines of code and
-  tests, besides 755 of docs and its report, past the ~3,000 lines at which a PR is split
-  (CLAUDE.md §7a), so it goes up as two PRs of under 3,000 each.
+  tests, and M4b to 8,411, past the ~3,000 lines at which a PR is split (CLAUDE.md §7a), so
+  M4a went up as two PRs and M4b as four, the largest of them 2,757.
 
 ## Milestones
 
@@ -29,7 +28,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M2 | Engine, yr skeleton, importers | ✅ merged (#5) | [M2](reports/M2.md) |
 | M2b | Metal renderer in Swift (D-013, D-014) | ✅ merged (#6–#14) | [M2b](reports/M2b.md) |
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
-| M4 | Yuri faction | 🟡 M4a PRs open (#25, #26) | [M4a](reports/M4a.md) |
+| M4 | Yuri faction | 🟡 M4a merged (#25, #26); M4b PRs open (#33–#36) | [M4a](reports/M4a.md), [M4b](reports/M4b.md) |
 | M5 | Skirmish complete + fidelity | ⬜ | |
 | M6 | HD art | ⬜ | |
 | M7 | Campaign framework + YR Allied | ⬜ | |
@@ -41,25 +40,21 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
-## Current milestone tasks (M4a)
+## Current milestone tasks (M4b)
 
-- [x] Design note `design/mind-control.md`: capacity, the overload, the tower, buildings,
-      immunity, the dominator, each edge case with its test-map case but the submarine's,
-      which waits for water (below)
-- [x] Importer: the controllers, the overload, immunity, buildings open to control, and the
-      dominator's power
-- [x] Upstream's mind control: a controller that changes hands frees its units (D-058), a
-      controller needn't count by a condition (D-060), pips for a limitless controller (D-062),
-      a unit's coming owner (D-063)
-- [x] The dominator's power and effect; the lints `CheckMindControl`, `CheckFallbackOwners` and
-      `CheckVoxelNormals`
-- [x] Rules: the Mastermind, the tower, Yuri, Yuri Prime and the dominator
-- [x] Test maps `mind-control` and `psychic-dominator`, and a break of every check but two,
-      which the design note names
-- [x] Screenshots; five reviews and their fixes; report; PRs
+- [x] Design notes `design/grinder.md` and `design/slave-miner.md`, each edge case with its
+      test-map case or the reason it has none
+- [x] Importer: the grinder's share and each unit's value; the slave miner's slaves, delays
+      and seeking keys; a harvester's load; the slave's animations
+- [x] The grinder: `Grindable`, `Grinder`, the `Grind` activity, `GrinderPayment` and the
+      overlay (D-065 to D-069)
+- [x] The slave miner: its slaves, dock, let-out, hand-over, seeking and deploy site, the
+      riding miner's claim, and engine patches 0014 to 0016 (D-070 to D-079)
+- [x] Test maps `grinder`, `grinder-orders`, `slave-miner`, `slave-miner-hands` and
+      `slave-miner-seek`, 63 cases, each but one checked against a break
+- [x] Screenshots; the independent reviews and their fixes; report; PRs
 
-What M4a built is in its report. M3c's report outlines M4b to M4g, and M4a's report plans M4b
-in detail.
+What M4b built is in its report, which also plans M4c.
 
 ## Left for later
 
@@ -76,11 +71,16 @@ in detail.
   every unit's immunity with the original's rules for it.
 - **The design note's open questions**, eight on how the original game behaves at mind
   control's edges: M5's faithfulness pass checks each against the game.
+- **Building the grinder, the slave miner and its deployed form**: M4c, with the Yuri side's
+  buildings and the sidebar; the AI's count of slave miners, freeing's sound and a slave's
+  voice: M5 (D-072).
+- **Which transports take the slave miner** (D-077), whether the AI grinds, and M4b's
+  choices that ModEnc doesn't settle: M5's faithfulness pass.
 
 ## Blockers / waiting on Wenbo
 
-- **M4a's two PRs** (#25, #26) merge in order, part 1 first. GitHub retargets part 2 to
-  `main` only once part 1's branch is deleted, so that branch goes once part 1 has merged.
+- **M4b's four PRs** (#33 to #36) merge in order, part 1 first, each once its CI is green and
+  retargeted to `main`.
 - **M1's screenshots in the history:** `57fc309` took the three game screenshots out of
   `m1-stock-ra2`, but the merges of #4 and #5 brought that branch's earlier commits, and the
   screenshots with them, into `main`'s history. Taking them out of it needs a rewrite of
