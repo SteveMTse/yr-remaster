@@ -398,6 +398,7 @@ def test_diff_rules_runs_the_import_and_every_check() -> None:
         weapons={"tgun": branch(ReloadDelay=leaf("1"))},
         effective=effective,
         string_keys=frozenset(),
+        drawn_from_art={},
     )
     assert [(f.verdict, f.subject, f.path, f.key) for f in findings] == [
         (Verdict.MATCH, "tsoldier", "Health.HP", ""),

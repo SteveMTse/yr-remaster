@@ -1,0 +1,48 @@
+# The conscript's carbine does no harm here, so a conscript loses health only to a weapon of the initiate's own: an
+# initiate armament that fell back to the carbine it inherits from the conscript would leave its target unharmed.
+M1Carbine:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+M1CarbineE:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+UCM1Carbine:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+UCEliteM1Carbine:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+# The initiate's blasts, in the open, from a building and from a battle fortress, reach every conscript the cases
+# place, whatever size the import gives the building, and hurt the conscripts' armor of the test's own (rules.yaml),
+# so no case depends on the values imported.
+PsychicJab:
+	Range: 8c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 27
+		Versus:
+			Plate: 85
+
+PsychicJabE:
+	Range: 8c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 27
+		Versus:
+			Plate: 85
+
+UCPsychicJab:
+	Range: 8c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 27
+		Versus:
+			Plate: 85
+
+UCElitePsychicJab:
+	Range: 8c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 27
+		Versus:
+			Plate: 85

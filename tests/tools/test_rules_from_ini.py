@@ -1035,13 +1035,21 @@ def test_a_plant_whose_bonus_fails_to_convert_is_kept() -> None:
 _ART = "[TPLANTART]\nFoundation=3x2\n"
 
 
-def _footprints(rules: str, art: str, actors: dict[str, Any]) -> tuple[dict[str, Any], r.ImportSummary]:
-    """What importing the sizes of the buildings of `rules` from `art`, given `actors`, writes and reports."""
+def _footprints(
+    rules: str, art: str, actors: dict[str, Any], drawn: dict[str, str] | None = None
+) -> tuple[dict[str, Any], r.ImportSummary]:
+    """What importing the sizes of the buildings of `rules` from `art`, given `actors`, writes and reports;
+    `drawn` holds the images the sequence import draws from their art, each with its art section."""
     index, _ = r.index_from_json(_index(actors=actors))
     tree: miniyaml.Tree = {}
     summary = r.ImportSummary()
     r.import_footprints(
-        ini.parse_ini(rules, "rulesmd.ini"), ini.parse_ini(art, "artmd.ini"), index, tree, summary
+        ini.parse_ini(rules, "rulesmd.ini"),
+        ini.parse_ini(art, "artmd.ini"),
+        index,
+        tree,
+        summary,
+        drawn_from_art={} if drawn is None else drawn,
     )
     return _plain(tree), summary
 
@@ -1208,6 +1216,154 @@ def test_each_building_is_sized_once_and_only_when_the_mod_has_it() -> None:
     assert tree == {"tdup": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
     assert (summary.footprints, summary.values) == (1, 2)
     assert summary.kept == []
+
+
+# A building inherits another's size, two cells square, while its art may give it another.
+_TWO_BY_TWO = _node(Footprint=_node("xx xx"), Dimensions=_node("2,2"))
+
+
+def test_a_building_drawn_from_its_art_takes_its_arts_size_over_the_one_it_inherits() -> None:
+    """The sequence import places its images over its art's foundation, so it must stand on those cells."""
+    shape = _node(UseTargetableCellsOffsets=_node("true"), Type=_rectangle("-1024, -1024", "1024, 1024"))
+    tree, summary = _footprints(
+        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n",
+        _ART,
+        {"tplant": _node(Building=_TWO_BY_TWO, HitShape=shape)},
+        {"tplant": "TPLANTART"},
+    )
+    rectangle = ("Rectangle", {"LocalYaw": "896", "TopLeft": "-1536, -1024", "BottomRight": "1536, 1024"})
+    assert tree == {
+        "tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}, "HitShape": {"Type": rectangle}}
+    }
+    assert (summary.footprints, summary.kept) == (1, [])
+
+
+def test_a_building_drawn_from_its_art_is_sized_by_the_section_the_list_names() -> None:
+    """That section places its images, whatever section its Image key names."""
+    tree, _ = _footprints(
+        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=OTHERART\n",
+        "[OTHERART]\nFoundation=2x2\n[TPLANTART]\nFoundation=3x2\n",
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+
+
+def test_a_building_drawn_from_one_cell_of_art_stands_on_one_cell() -> None:
+    """Unlike a building sized only because its rules leave it one cell, it is written at one cell too."""
+    tree, _ = _footprints(
+        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n",
+        "[TPLANTART]\nFoundation=1x1\n",
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "x", "Dimensions": "1,1"}}}
+
+
+def test_a_building_drawn_from_its_art_that_has_its_size_already_is_written_unchanged() -> None:
+    tree, summary = _footprints(
+        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n",
+        _ART,
+        {"tplant": _node(Building=_node(Footprint=_node("xxx xxx"), Dimensions=_node("3,2")))},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+    assert (summary.footprints, summary.values, summary.changed) == (1, 2, 0)
+
+
+def test_a_building_not_drawn_from_its_art_keeps_the_size_its_rules_give() -> None:
+    """Upstream's buildings draw their own images, placed for the sizes their rules give them."""
+    rules = "[BuildingTypes]\n1=TPLANT\n2=TPOST\n[TPLANT]\nImage=TPLANTART\n[TPOST]\nImage=TPOSTART\n"
+    actors = {"tplant": _node(Building=_TWO_BY_TWO), "tpost": _node(Building=_TWO_BY_TWO)}
+    tree, summary = _footprints(rules, _ART + "[TPOSTART]\nFoundation=3x3\n", actors, {"tplant": "TPLANTART"})
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+    assert summary.kept == []
+
+
+def test_an_image_drawn_from_art_that_no_building_type_names_is_reported() -> None:
+    """Its images would be placed over a foundation that no building stands on."""
+    tree, summary = _footprints(
+        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n",
+        _ART,
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"TGhost": "TGHOSTART"},
+    )
+    assert tree == {}
+    assert summary.kept == [
+        "TGhost: drawn from its art's foundation, but no building of BuildingTypes, so nothing sizes it"
+    ]
+
+
+def test_an_actor_drawn_from_its_art_that_is_no_building_is_reported_and_left_alone() -> None:
+    """A size written for it would give it a Building trait of the import's making."""
+    tree, summary = _footprints(
+        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n",
+        _ART,
+        {"tplant": _node(HitShape=_node())},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {}
+    assert summary.kept == ["tplant: drawn from its art's foundation, but it is no building"]
+
+
+def test_a_building_drawn_from_an_art_section_the_art_lacks_keeps_its_size_and_says_so() -> None:
+    tree, summary = _footprints(
+        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n",
+        _ART,
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"tplant": "TGONEART"},
+    )
+    assert tree == {}
+    assert summary.kept == ["[TPLANT] art section TGONEART: missing, so its size stays hand-written"]
+
+
+def test_an_image_drawn_from_art_finds_its_actor_whatever_the_case() -> None:
+    """Every name the import matches, it matches without regard to case, as its sources spell them apart."""
+    tree, _ = _footprints(
+        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n",
+        _ART,
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"TPlant": "TPLANTART"},
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+
+
+_ART_LIST = """\
+[ticks]
+stand = 80
+
+[[infantry]]
+image = "tman"
+art = "TMANART"
+
+[[building]]
+image = "tplant"
+art = "TPLANTART"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "tplantmk.shp"
+
+[[building]]
+image = "tyard"
+art = "TYARDART"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "tyardmk.shp"
+"""
+
+
+def test_the_art_list_gives_each_building_its_art_section() -> None:
+    assert r.drawn_from_art(_ART_LIST) == {"tplant": "TPLANTART", "tyard": "TYARDART"}
+
+
+def test_an_art_list_that_isnt_toml_is_refused() -> None:
+    """A list the importer can't read is an error rather than a list of no buildings."""
+    with pytest.raises(r.SequenceImportError, match=r"^list: "):
+        r.drawn_from_art("[[building]\n")
 
 
 # The support power and cost bonus tables of the mapping

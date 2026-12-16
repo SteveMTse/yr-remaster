@@ -11,15 +11,19 @@
    its build-up first, during which it can't be sold:
      initiate-fires-in-open         an initiate in the open shoots an Enemy conscript that holds its fire;
      initiate-fires-from-garrison   an initiate aboard a bunker shoots an Enemy conscript beside it;
+     initiate-fires-from-fortress   an initiate aboard a battle fortress shoots an Enemy conscript beside it;
      dogs-from-captured-barracks    both dogs are refused until Tester takes a barracks, and then only the dog of
                                     the side whose barracks it took is trained;
-     crew-on-sale                   a Yuri barracks and a Yuri construction yard, sold, leave their crews;
+     crew-on-sale                   a sold Yuri barracks leaves initiates, and a sold Yuri construction yard its
+                                    Yuri engineer alone;
      crew-on-death                  a Yuri barracks, destroyed, leaves three initiates;
+     yard-crew-on-death             a Yuri construction yard, destroyed, leaves a Yuri engineer and six initiates;
      dominator-survivors            a psychic dominator, destroyed, leaves seven initiates;
      captured-building-crew         a Soviet barracks that Tester takes from Enemy and sells leaves conscripts.
-   The cases run one after another, and each clears the soldiers it made before passing, so no soldier of one case
-   fights in the next and every count starts afresh. A failed case ends the run, and every case without a verdict
-   then fails as not run. The camera looks at Tester's buildings, so a run can also be watched.
+   The map's weapons make the conscript's carbine harmless, so a conscript loses health only to a weapon of the
+   initiate's own. The cases run one after another, and each clears the soldiers it made before passing, so no
+   soldier of one case fights in the next and every count starts afresh. A failed case ends the run, and every case
+   without a verdict then fails as not run. The camera looks at Tester's buildings, so a run can also be watched.
 ]]
 
 -- Tester, of the Yuri side, trains and owns everything this map checks.
@@ -46,8 +50,15 @@ CaptureTimeout = DateTime.Seconds(45)
 -- A sold building is gone from the world well within this.
 SellTimeout = DateTime.Seconds(30)
 
+-- The Yuri engineers a sold Yuri yard leaves: the test's costs let its sale pay for one and for no initiate.
+YardSaleEngineers = 1
+
 -- The number of soldiers a destroyed Yuri barracks leaves behind.
 BarracksSurvivors = 3
+
+-- The Yuri engineers and the initiates a destroyed Yuri yard leaves behind.
+YardEngineerSurvivors = 1
+YardInitiateSurvivors = 6
 
 -- The number of soldiers a destroyed psychic dominator leaves behind.
 DominatorSurvivors = 7
@@ -150,6 +161,39 @@ RunInitiateFiresFromGarrison = function(onDone)
 		"the conscript never lost health to the initiate in the bunker")
 end
 
+-- An initiate aboard a battle fortress shoots an Enemy conscript beside it.
+RunInitiateFiresFromFortress = function(onDone)
+	local case = "initiate-fires-from-fortress"
+	local fortress = Actor.Create("bfrt", true, { Owner = Tester, Location = CPos.New(80, 14) })
+
+	-- Created outside the world, as LoadPassenger asks, and put aboard at once.
+	local initiate = Actor.Create("init", false, { Owner = Tester })
+
+	fortress.LoadPassenger(initiate)
+
+	local conscript = Actor.Create("e2", true, { Owner = Enemy, Location = CPos.New(83, 14) })
+
+	-- The conscript holds its fire, so only the initiate aboard shoots.
+	conscript.Stance = "HoldFire"
+
+	-- An attack order needs its target in the world, which the conscript joins at the end of the tick.
+	Trigger.AfterDelay(SettleDelay, function()
+		local health = conscript.Health
+
+		-- The fortress fires from where it stands: one that drove onto the conscript could crush it, and a crushed
+		-- conscript must not pass as a shot.
+		fortress.Attack(conscript, false, true)
+
+		TestMap.WaitFor(case, function() return Hurt(conscript, health) end, FireTimeout,
+			function()
+				TestMap.Report(case, true, "the initiate shot the conscript from the battle fortress")
+				fortress.Destroy()
+				ClearSoldiers(onDone)
+			end,
+			"the conscript never lost health to the initiate in the battle fortress")
+	end)
+end
+
 -- Both dogs are refused until Tester takes a barracks, and then only the dog of that barracks' side is trained.
 RunDogsFromCapturedBarracks = function(onDone)
 	local case = "dogs-from-captured-barracks"
@@ -177,8 +221,9 @@ RunDogsFromCapturedBarracks = function(onDone)
 	end)
 end
 
--- A Yuri barracks and a Yuri construction yard leave their crews when they are sold. A sold building's crew joins
--- the world before the building leaves it, so the counts are taken as soon as it is gone.
+-- A Yuri barracks and a Yuri construction yard leave their crews when they are sold: the barracks initiates,
+-- and the yard, whose share the test's costs set, its Yuri engineer alone. A sold building's crew joins the
+-- world before the building leaves it, so the counts are taken as soon as it is gone.
 RunCrewOnSale = function(onDone)
 	local case = "crew-on-sale"
 	local initBefore = CountOf(Tester, "init")
@@ -205,30 +250,33 @@ RunCrewOnSale = function(onDone)
 				return
 			end
 
-			local crewBefore = CountOf(Tester, "init") + CountOf(Tester, "yengineer")
-			local e2CrewBefore = CountOf(Tester, "e2")
+			local yardInitBefore = CountOf(Tester, "init")
+			local yardEngineerBefore = CountOf(Tester, "yengineer")
+			local yardE2Before = CountOf(Tester, "e2")
 
 			SoldYard.Sell()
 
 			TestMap.WaitFor(case, function() return SoldYard.IsDead end, SellTimeout,
 				function()
-					local crewMore = CountOf(Tester, "init") + CountOf(Tester, "yengineer") - crewBefore
-					local e2CrewMore = CountOf(Tester, "e2") - e2CrewBefore
+					local yardInitMore = CountOf(Tester, "init") - yardInitBefore
+					local yardEngineerMore = CountOf(Tester, "yengineer") - yardEngineerBefore
+					local yardE2More = CountOf(Tester, "e2") - yardE2Before
 
-					if crewMore < 1 then
-						TestMap.Report(case, false, "Tester has " .. crewMore ..
-							" more init and yengineer after the yard sale, expected at least 1")
+					if yardEngineerMore ~= YardSaleEngineers or yardInitMore > 0 then
+						TestMap.Report(case, false, "Tester has " .. yardEngineerMore .. " more yengineer and " ..
+							yardInitMore .. " more init after the yard sale, expected " .. YardSaleEngineers ..
+							" and none")
 						return
 					end
 
-					if e2CrewMore > 0 then
-						TestMap.Report(case, false, "Tester has " .. e2CrewMore ..
+					if yardE2More > 0 then
+						TestMap.Report(case, false, "Tester has " .. yardE2More ..
 							" more e2 after the yard sale, expected none")
 						return
 					end
 
 					TestMap.Report(case, true,
-						"the sold barracks left initiates, and the sold yard initiates or an engineer")
+						"the sold barracks left initiates, and the sold yard its Yuri engineer alone")
 					ClearSoldiers(onDone)
 				end,
 				"the yard never died after it was sold")
@@ -261,6 +309,34 @@ RunCrewOnDeath = function(onDone)
 	end)
 end
 
+-- A Yuri construction yard, destroyed, leaves its Yuri engineer and its initiates.
+RunYardCrewOnDeath = function(onDone)
+	local case = "yard-crew-on-death"
+	local yard = Actor.Create("yacnst", true, { Owner = Tester, Location = CPos.New(110, 34), Faction = "yuri" })
+
+	Trigger.AfterDelay(SettleDelay, function()
+		local initBefore = CountOf(Tester, "init")
+		local engineerBefore = CountOf(Tester, "yengineer")
+
+		yard.Kill("ExplosionDeath")
+
+		Trigger.AfterDelay(SettleDelay, function()
+			local initMore = CountOf(Tester, "init") - initBefore
+			local engineerMore = CountOf(Tester, "yengineer") - engineerBefore
+
+			if engineerMore ~= YardEngineerSurvivors or initMore ~= YardInitiateSurvivors then
+				TestMap.Report(case, false, "Tester has " .. engineerMore .. " more yengineer and " .. initMore ..
+					" more init after the yard died, expected " .. YardEngineerSurvivors .. " and " ..
+					YardInitiateSurvivors)
+				return
+			end
+
+			TestMap.Report(case, true, "the destroyed yard left " .. engineerMore .. " Yuri engineer and " ..
+				initMore .. " initiates")
+			ClearSoldiers(onDone)
+		end)
+	end)
+end
 -- A psychic dominator, destroyed, leaves its soldiers.
 RunDominatorSurvivors = function(onDone)
 	local case = "dominator-survivors"
@@ -332,9 +408,11 @@ WorldLoaded = function()
 	TestMap.Start("yuri-infantry", {
 		"initiate-fires-in-open",
 		"initiate-fires-from-garrison",
+		"initiate-fires-from-fortress",
 		"dogs-from-captured-barracks",
 		"crew-on-sale",
 		"crew-on-death",
+		"yard-crew-on-death",
 		"dominator-survivors",
 		"captured-building-crew"
 	})
@@ -346,9 +424,11 @@ WorldLoaded = function()
 		TestMap.RunInTurn({
 			RunInitiateFiresInOpen,
 			RunInitiateFiresFromGarrison,
+			RunInitiateFiresFromFortress,
 			RunDogsFromCapturedBarracks,
 			RunCrewOnSale,
 			RunCrewOnDeath,
+			RunYardCrewOnDeath,
 			RunDominatorSurvivors,
 			RunCapturedBuildingCrew
 		})

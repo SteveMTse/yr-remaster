@@ -23,6 +23,7 @@ DEFAULT_EXPLAINED = (
 )
 
 import csf_to_fluent  # noqa: E402
+import sequences_from_art  # noqa: E402
 from csf import CsfError, parse_csf  # noqa: E402
 from effective import EffectiveRulesError, load_effective  # noqa: E402
 from explanations import Explanation, ExplanationError, apply, load_explained  # noqa: E402
@@ -32,7 +33,7 @@ from miniyaml import MiniYamlError  # noqa: E402
 from output_paths import OutputPathError, check_output_path, write_atomically  # noqa: E402
 from report import render_private, render_public  # noqa: E402
 from rules_diff import diff_rules  # noqa: E402
-from rules_from_ini import RulesImportError, load_index, load_mapping  # noqa: E402
+from rules_from_ini import RulesImportError, drawn_from_art, load_index, load_mapping  # noqa: E402
 
 REPORT_HEADER = """\
 # Faithfulness report
@@ -71,6 +72,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=pathlib.Path,
         default=REPO_ROOT / "generated" / "extract" / "artmd.ini",
         help="the art rules to compare (default: %(default)s)",
+    )
+    rules.add_argument(
+        "--art-list",
+        type=pathlib.Path,
+        default=sequences_from_art.LIST,
+        help="the buildings whose size the importer takes from their art (default: %(default)s)",
     )
     rules.add_argument(
         "--csf",
@@ -141,6 +148,7 @@ def run_rules(args: argparse.Namespace) -> int:
             weapons=weapons,
             effective=effective,
             string_keys=string_keys,
+            drawn_from_art=drawn_from_art(args.art_list.read_text(encoding="utf-8")),
         )
         findings = apply(findings, _explanations(args.explained))
     except (

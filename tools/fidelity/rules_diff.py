@@ -271,12 +271,14 @@ def diff_rules(
     weapons: dict[str, Node],
     effective: EffectiveRules,
     string_keys: frozenset[str],
+    drawn_from_art: dict[str, str],
 ) -> list[Finding]:
-    """Every finding of the rules diff: the import run in-process (`import_rules` and `import_footprints`),
+    """Every finding of the rules diff: the import run in-process (`import_rules` and `import_footprints`,
+    which takes `drawn_from_art` as the importer's `--art-list` gives it),
     its trees compared with `effective`, then the unapplied rows, the unmatched types and weapons, the
     unconverted values and the unmapped keys."""
     actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys)
-    import_footprints(rules, art, actors, actor_tree, summary)
+    import_footprints(rules, art, actors, actor_tree, summary, drawn_from_art=drawn_from_art)
 
     findings = diff_actor_tree(actor_tree, effective)
     findings += diff_weapon_tree(weapon_tree, effective)

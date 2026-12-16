@@ -61,3 +61,5 @@ Actors:
 		Location: 100,24
 
 Rules: yr|rules/test-map.yaml, rules.yaml
+
+Weapons: weapons.yaml
