@@ -64,11 +64,7 @@ namespace OpenRA.Mods.YR.Traits
 			if (FirePercentage < 0 || FirePercentage > 100)
 				throw new YamlException($"{ai.Name}: {nameof(FirePercentage)} must be from 0 to 100, not {FirePercentage}.");
 
-			var weapon = Weapon.ToLowerInvariant();
-			if (!rules.Weapons.TryGetValue(weapon, out var weaponInfo))
-				throw new YamlException($"{ai.Name}: the weapons have no entry '{weapon}'.");
-
-			WeaponInfo = weaponInfo;
+			WeaponInfo = PowerWeapon.Find(rules, ai, Weapon);
 			base.RulesetLoaded(rules, ai);
 		}
 	}
