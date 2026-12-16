@@ -1689,8 +1689,8 @@ def _exits_covered(node: Node, size: tuple[int, int], actor_key: str) -> list[st
 
     An exit's cell counts from the footprint's top-left cell. An exit that gives no cell has that top-left
     cell, which every footprint covers, so counting it would keep each such building at its rules' size. It
-    is left out: production checks an exit's cell only for units that move on the ground
-    (`Production.CanUseExit`), and an exit without a cell serves aircraft, as an airfield's pads do.
+    is left out: production checks an exit's cell only for units with `Mobile`, which move on the ground or
+    water (`Production.CanUseExit`), and an exit without a cell serves aircraft, as an airfield's pads do.
     """
     width, height = size
     covered = []
