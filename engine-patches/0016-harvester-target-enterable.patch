@@ -12,12 +12,10 @@ even by nudging allies aside.
 diff -ruN a/OpenRA.Mods.Common/Activities/FindAndDeliverResources.cs b/OpenRA.Mods.Common/Activities/FindAndDeliverResources.cs
 --- a/OpenRA.Mods.Common/Activities/FindAndDeliverResources.cs
 +++ b/OpenRA.Mods.Common/Activities/FindAndDeliverResources.cs
-@@ -194,13 +194,17 @@
- 			var map = self.World.Map;
+@@ -195,12 +195,16 @@
  			var harvPos = self.CenterPosition;
  
--			// Find any harvestable resources:
-+			// Find any harvestable resources.
+ 			// Find any harvestable resources:
 +			// The search takes a start cell as its target without entering it, so skip any cell that we can't enter
 +			// even by nudging allies aside, such as one under a building that stands on resources:
 +			// we would otherwise try to reach it forever.
