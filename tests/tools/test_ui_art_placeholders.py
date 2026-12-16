@@ -80,6 +80,13 @@ def test_blank_is_transparent() -> None:
     assert ui_art.blank(3, 2) == ui_art.Image(3, 2, bytes(24))
 
 
+@pytest.mark.parametrize(("width", "height"), [(0, 2), (3, 0), (-1, 2)])
+def test_blank_refuses_a_size_under_one_pixel(width: int, height: int) -> None:
+    """A chrome region of no width or height gives blank a size it refuses, rather than an empty image."""
+    with pytest.raises(ui_art.UiArtError):
+        ui_art.blank(width, height)
+
+
 def test_load_upstream_reads_the_sizes_from_the_chrome() -> None:
     """load_upstream reads the buttons image and both regions' widths and heights from the chrome."""
     chrome = (
