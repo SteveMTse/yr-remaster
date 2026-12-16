@@ -1582,3 +1582,28 @@ Consequences: the three sides' crews follow one pattern until M5 compares them a
 the original's (open question 5 of the design note). Since the block that serves is
 fixed when a building is made, a building that a Yuri player captures gives its
 builder's crew.
+
+## D-087 — M4e, M4f, M4g, M5 and M6 are built at the same time (2026-12-16, M4)
+Context: CLAUDE.md builds one milestone at a time, in PLAN.md's order, and M3c's report
+stacks each part of M4 on the one before. Wenbo asked for M4's last three parts, M5 and
+M6 to be built in parallel, and for the local models never to stand idle. One Mac plays
+every game and runs every build, and decisions, engine patches and delegation tasks are
+numbered in one sequence each.
+Decision: each of the five runs in a Claude Code session of its own, on a branch from
+M4d's tip, in a worktree under the main checkout's git-ignored `build/worktrees/`, while
+M4d finishes in the session that started them. One lock lets one game or .NET build run
+at a time across the sessions. Each branch takes blocks of numbers: decisions M4d up to
+D-089, M4e D-090–D-099, M4f D-100–D-119, M4g D-120–D-129, M5 D-130–D-159, M6
+D-160–D-189; engine patches M4d 0017–0019, M4e 0020–0029, M4f 0030–0039, M4g 0040–0049,
+M5 0050–0059, M6 0060–0069; delegation tasks M4e 2000–2999, M4f 3000–3999, M4g
+4000–4999, M5 5000–5999, M6 6000–6999. A block's unused numbers stay gaps. M4d merges
+first; after it, each branch merges `main` into itself rather than rebasing, passes its
+checks and CI against that `main`, and merges.
+Rejected: the plan's stacking of each part on the one before, which keeps every branch
+free of conflicts but builds one part at a time.
+Consequences: a branch may meet conflicts in the files every part touches: STATUS,
+FEATURES, DECISIONS, the importer's mapping and art rows and the AI's lists; the branch
+that merges later resolves them in its merge of `main`. M4's acceptance is checked once
+its last part is on `main`, and M5's work for the Yuri side, its AI and the
+four-player game with every side, waits for M4's parts. M6 stops for Wenbo to pick an
+upscaler before its batch, as PLAN.md asks.
