@@ -192,7 +192,9 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 
 - **`yapowr`** (`rules/yuri-structures.yaml`): inherits `napowr`; `Cargo` with `Types:
   Infantry, Occupier` and `LoadedCondition: reactor-occupants`, and no `MaxWeight` of ours,
-  so without the import no one boards it; `^CargoPips`, the template of the carriers'
+  so without the import no one boards it; `Power@occupant1`, the first place's power trait
+  with its condition and no amount, which reads the cargo's condition where the import
+  hasn't run (D-084); `^CargoPips`, the template of the carriers'
   passenger pips; three animations of its own from the art rules
   (`tools/import/art_sequences.toml`) in place of the plant's lights, and the size of the
   foundation they are placed over, which the importer writes (D-088); and, in
