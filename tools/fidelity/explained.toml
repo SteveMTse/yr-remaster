@@ -108,11 +108,3 @@ keys = [
 	"LimboLaunch", "PenetratesBunker", "Projectile", "RadLevel", "RevealOnFire", "Suicide", "TurboBoost", "Spawner",
 ]
 reason = "A weapon's behaviour beyond the timing and damage the rows import: our projectiles, warheads and armaments' conditions, hand-written per weapon."
-
-[[explained]]
-verdict = "unmapped"
-subject = "(weapon sections)"
-keys = [
-	"Ammo", "Armor", "Cost", "ROT", "Sight", "Strength", "UIName",
-]
-reason = "A missile's section is its weapon and its type at once (D-043): these keys are its type's, and the import reads them for the missile actor."
