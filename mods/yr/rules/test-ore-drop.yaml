@@ -1,0 +1,15 @@
+# A test actor for the test maps that need ore to turn up on a cell as they play, which list this file after
+# yr|rules/test-map.yaml in their map.yaml's Rules and yr|weapons/test-ore-drop.yaml in its Weapons: the scripting API
+# has no call that lays ore. It takes up no cell, so that a script can make one under a unit, and lays ore on its cell
+# as the script kills it. Nothing shows it, selects it or targets it.
+oredrop:
+	Immobile:
+		OccupiesSpace: false
+	BodyOrientation:
+		QuantizedFacings: 1
+	AlwaysVisible:
+	HitShape:
+	Health:
+		HP: 1
+	FireWarheadsOnDeath:
+		Weapon: DropOre

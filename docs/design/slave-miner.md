@@ -202,9 +202,10 @@ An allied unit that can be nudged aside doesn't block a cell, so the undeployed 
 cell would still be a target: a slave that went for the ore there would nudge the miner
 aside, which sets it moving, and a moving miner calls every slave in. The undeployed miner
 has `ClaimsResourcesUnder`, which claims the cell it stands on in the engine's
-`ResourceClaimLayer` and follows it from cell to cell; a claim keeps the harvesters of its
-owner and of their allies off the cell (D-079). An enemy harvester can't nudge the miner,
-so the patch keeps that one's search off the cell.
+`ResourceClaimLayer` when the cell holds resources, and keeps the claim until it leaves the
+cell; a claim keeps the harvesters of its owner and of their allies off the cell (D-079).
+An enemy harvester can't nudge the miner, so the patch keeps that one's search off the
+cell.
 
 ### Taking the ore
 
@@ -276,13 +277,15 @@ slaves out at work, wait for M5's checks against the game (D-077).
 No floats and no `System.Random`: the spawner picks with the world's shared random, and
 nothing iterates in hash order. Countdowns run in ticks. Trait lookups are cached in
 `Created`, and nothing allocates per tick, save the engine's claim layer, a little, each
-time the undeployed miner's claim moves to another cell, as it does for the engine's
-harvesters. A riding miner seeks at most once per kick delay, in at most two searches, the
-second, for a site where its slaves would only gather, only when the first finds none where
-its deployed form would stay; each judges a deploy site only at ore cells where the
-deployed form can stand, nearest first, until one passes; the site's own search stops at
-the nearest ore that settles the site's use, and its path checks are the engine's
-terrain-only lookups in its hierarchical path finder, not searches.
+time the undeployed miner claims a cell, and on each tick that an ally's earlier claim
+keeps it off the cell under it. It claims only cells that hold resources, as a harvester
+does, since the layer keeps an entry for every cell ever claimed. A riding miner seeks at
+most once per kick delay, in at most two searches, the second, for a site where its slaves
+would only gather, only when the first finds none where its deployed form would stay; each
+judges a deploy site only at ore cells where the deployed form can stand, nearest first,
+until one passes; the site's own search stops at the nearest ore that settles the site's
+use, and its path checks are the engine's terrain-only lookups in its hierarchical path
+finder, not searches.
 
 ## Edge cases
 
@@ -300,6 +303,10 @@ Each of these is a test-map case below, checked against a break of what it tests
   back in, and none nudges it aside to reach the ore under it.
 - The undeployed miner alone on a cell of ore, with no other ore within its slaves' reach:
   no slave comes out.
+- The undeployed miner driven off a cell of ore onto one that holds none: its claim on the
+  cell goes, and its slaves gather that ore.
+- Ore turning up under the undeployed miner while its slaves gather ore beside it: the
+  miner claims it, and none nudges the miner aside to reach it once the other ore runs out.
 - A transform handing over slaves that found no ore: the other form learns it at once.
 - Slaves that found no ore standing by the undeployed miner when it is ordered to deploy:
   they don't stop it.
@@ -386,9 +393,10 @@ New classes, each with what it extends and the interfaces it implements:
   slaves; `QueueMoveActivity` follows the miner to `DockRange`; `QueueDockActivity` adds
   the `ReloadDelay` wait.
 - `ClaimsResourcesUnder`: implements `ITick`, `INotifyAddedToWorld` and
-  `INotifyRemovedFromWorld`. It claims the resources of the cell the actor stands on in the
-  engine's `ResourceClaimLayer`, following it from cell to cell, which keeps the harvesters
-  of its owner and of their allies off them. The undeployed miner has it.
+  `INotifyRemovedFromWorld`. It claims the cell the actor stands on in the engine's
+  `ResourceClaimLayer` when the cell holds resources, and keeps the claim until the actor
+  leaves the cell, which keeps the harvesters of its owner and of their allies off it. The
+  undeployed miner has it.
 - `SlaveHarvest`: a slave's top-level activity; harvests with the engine's
   `FindAndDeliverResources`, or rides back in when its miner calls it.
 - `ReturnToSlaveMiner`: follows the miner and is taken in within `DockRange`.
@@ -466,6 +474,11 @@ on slaves freed, also ask whether each takes an order: none while enslaved, all 
   no slave has taken.
 - Alone on ore — an undeployed miner driven onto a lone cell of ore, with no other ore
   within its slaves' reach, lets no slave out.
+- Left ore — an undeployed miner driven off a lone cell of ore, onto a cell that holds
+  none, lets its slaves gather the ore it left.
+- Ore turns up — an undeployed miner stands beside a patch its slaves gather, on a cell
+  that holds no ore until the case lays some there while they work; it takes them in once
+  the patch runs out, still on its cell, whose ore no slave has taken.
 - Undeployed with slaves that found no ore — the undeployed miner takes them in.
 - No transport — a transport that takes vehicles doesn't take the miner.
 - Miner taken over — its slaves change hands with it.

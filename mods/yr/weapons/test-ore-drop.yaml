@@ -1,0 +1,5 @@
+# Shared by the test maps that list yr|rules/test-ore-drop.yaml: an oredrop's death lays ore on its own cell, and only
+# there: the warhead's Size is left at 0.
+DropOre:
+	Warhead@Ore: CreateResource
+		AddsResourceType: Ore

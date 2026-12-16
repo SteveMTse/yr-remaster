@@ -27,11 +27,13 @@ namespace OpenRA.Mods.YR.Traits
 	public class ClaimsResourcesUnder : ITick, INotifyAddedToWorld, INotifyRemovedFromWorld
 	{
 		readonly ResourceClaimLayer claimLayer;
+		readonly IResourceLayer resourceLayer;
 		CPos? claimedCell;
 
 		public ClaimsResourcesUnder(Actor self)
 		{
 			claimLayer = self.World.WorldActor.Trait<ResourceClaimLayer>();
+			resourceLayer = self.World.WorldActor.TraitOrDefault<IResourceLayer>();
 		}
 
 		void INotifyAddedToWorld.AddedToWorld(Actor self)
@@ -39,8 +41,9 @@ namespace OpenRA.Mods.YR.Traits
 			ClaimCellUnder(self);
 		}
 
-		// The claim follows the actor from cell to cell. Where an ally has claimed the cell first, as a harvester on its
-		// way to it does, the claim is tried again each tick.
+		// The actor claims a cell that holds resources as it comes to the cell, or as resources turn up there later, and keeps
+		// the claim until it leaves the cell or the world. Where an ally has claimed the cell first, as a harvester on its way
+		// to it does, the claim is tried again each tick.
 		void ITick.Tick(Actor self)
 		{
 			if (self.IsInWorld)
@@ -59,10 +62,12 @@ namespace OpenRA.Mods.YR.Traits
 			if (cell == claimedCell)
 				return;
 
-			// A claim that fails leaves the last one in place, on a cell the actor has left.
-			if (claimLayer.TryClaimCell(self, cell))
+			// The claim layer keeps an entry for every cell ever claimed, so only a cell that holds resources is claimed, as
+			// only such cells are a harvester's. A claim that fails leaves the last one in place, on a cell the actor has
+			// left.
+			if (resourceLayer != null && resourceLayer.GetResource(cell).Type != null && claimLayer.TryClaimCell(self, cell))
 				claimedCell = cell;
-			else
+			else if (claimedCell != null)
 			{
 				claimLayer.RemoveClaim(self);
 				claimedCell = null;

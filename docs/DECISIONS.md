@@ -1421,21 +1421,32 @@ ore there walked up to the miner and nudged it aside, which set the miner moving
 moving miner calls all its slaves in. The test case `standing-on-ore` showed it: the
 miner was pushed off the ore it was sent onto, and a slave took the ore under it.
 Decision: `ClaimsResourcesUnder`, on the riding miner, claims the cell it stands on in
-the `ResourceClaimLayer`. The claim follows the miner from cell to cell; where an ally
-has claimed the cell first, as a harvester on its way to it does, the claim is tried
-again each tick. The claim goes when the miner leaves the world. A claim keeps the
-harvesters of the claimer's owner and of their allies off the cell, the slaves among
-them.
+the `ResourceClaimLayer` when the cell holds resources, as the miner comes to the cell or
+as resources turn up there, and keeps the claim until the miner leaves the cell or the
+world; where an ally has claimed the cell first, as a harvester on its way to the cell
+does, the claim is tried again each tick. A claim keeps the harvesters of the claimer's
+owner and of their allies off the cell, the slaves among them.
 Rejected: the same claim on the deployed form, since D-078 already keeps every
 harvester's search off the cells under a building; a claim only while the miner stands
 still, since a moving miner's slaves are on their way in anyway, and following the miner
-also covers a nudge or a teleport, at the cost of a claim each time it changes cells;
-letting the slaves nudge the miner, as the engine's harvesters nudge idle allies aside,
-since each nudge calls every slave in and the miner wanders across its own field.
+also covers a nudge or a teleport, at the cost of a claim each time it comes to a cell of
+ore; claiming every cell the miner stands on, since the claim layer keeps an entry for
+every cell ever claimed, which would grow with each cell the miner drove onto; letting
+the claim go once the ore under a standing miner runs out, since no harvester goes for a
+cell that holds none, and the miner, which looks at the resources of its cell on every
+tick it holds no claim there, would look on every tick it holds one too; letting the
+slaves nudge the miner, as the engine's harvesters nudge idle allies aside, since each
+nudge calls every slave in and the miner wanders across its own field.
 Consequences: no slave of the miner's side or of its allies goes for the ore under a
 riding miner, and an enemy harvester can't nudge it, so D-078 keeps that one's search off
 the cell. The claim layer keeps one claim per actor, and the miner makes no other claim.
 The claim holds only because patch 0015 records claims again (D-075). `standing-on-ore`
-fails without the claim. No slave can gather the ore under a riding miner, so the miner
-counts none there when it decides whether to let its slaves out, or they would come out
-for that ore and go back in, as `alone-on-ore` checks.
+fails without the claim, `left-ore` with a claim that stays on a cell the miner leaves
+for one that holds no resources, and `ore-turns-up` with a miner that looks for resources
+under it only as it comes to a cell. The scripting API has no call that lays ore, so that
+case lays it under the standing miner with the engine's `CreateResource` warhead, fired
+by the death of a test actor that takes up no cell, rather than with an ore drill's
+`SeedsResource`, which lays ore on a random cell near the drill. No slave can gather the
+ore under a riding miner, so the miner counts none there when it decides whether to let
+its slaves out, or they would come out for that ore and go back in, as `alone-on-ore`
+checks.
