@@ -56,6 +56,23 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 M4c's report plans M4d; M3c's report outlines M4e to M4g.
 
+## M5 tasks
+
+M5, skirmish complete and the faithfulness harness, runs beside M4e to M4g (D-087) on
+`m5-skirmish-fidelity` in `build/worktrees/m5`, in six parts
+([plan](design/m5-skirmish.md)): M5a the rules diff, M5b the combat checks, M5c the
+countries and tech buildings, M5d the superweapons' warnings and sounds, M5e the Allied
+and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
+
+- [x] Part plan and design notes `design/m5-skirmish.md`, `design/fidelity-harness.md`;
+      D-130 to D-133
+- [ ] M5a: `--effective-rules-json`, `tools/fidelity/` (normalize, findings,
+      explanations, report, effective, rules_diff, the CLI), their tests
+- [ ] M5a: the first run; fixes and `explained.toml` until nothing is unexplained;
+      `docs/reports/fidelity.md`
+- [ ] M5a: reviews, report, PR
+- [ ] M5b to M5f
+
 ## Left for later
 
 - **The dominator and a submarine under water** (open question 8 of the design note): no map

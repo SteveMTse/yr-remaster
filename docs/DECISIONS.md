@@ -1607,3 +1607,68 @@ that merges later resolves them in its merge of `main`. M4's acceptance is check
 its last part is on `main`, and M5's work for the Yuri side, its AI and the
 four-player game with every side, waits for M4's parts. M6 stops for Wenbo to pick an
 upscaler before its batch, as PLAN.md asks.
+
+## D-130 — The committed faithfulness report states no value (2026-12-16, M5)
+Context: PLAN.md's M5 asks for a rules diff and combat checks that compare our rules
+with the values the importer reads from Wenbo's files, and for a committed
+`docs/reports/fidelity.md`. A listing of mismatches with their values would be a
+listing of his values, which CLAUDE.md §1 and the parallel README's rule 12 keep out
+of git, commits, PRs and chat.
+Decision: the harness writes two outputs. The committed report names our actors and
+weapons, the type IDs FEATURES.md lists, our trait and field names and the INI format's
+key names, and gives verdicts, counts and the reasons of `tools/fidelity/explained.toml`;
+it states no value, ratio or time, and never which keys a type's section holds. The
+private listing, under git-ignored `generated/fidelity/`, adds the values and the
+sections they came from. A finding keeps its values in fields that the committed
+report's renderer never receives (`Finding.public()`), and a test feeds it findings
+whose values are a sentinel that must not appear.
+Rejected: one report with values kept git-ignored (the PR's reviewer needs the
+committed one); rounding or banding the values, or hashing them, which still give his
+numbers away.
+Consequences: a reason in `explained.toml` says why without a number. Anyone checking
+a verdict reads the private listing on this Mac.
+
+## D-131 — The rules diff compares the import with the rules as the engine loads them (2026-12-16, M5)
+Context: our rules come from upstream's YAML, ours on top, and the imported values on
+top of both, through the engine's inheritance, removals and defaults. A value the import
+writes can be lost on the way: a trait key that differs, a removal that reaches through
+an inheritance (D-083), a later file that overrides it.
+Decision: a utility command of ours, `--effective-rules-json`, loads the ruleset the way
+the game does and prints every actor's traits with every field the engine loaded,
+defaults included, and every weapon with its warheads under their YAML keys. The diff
+runs the importer in-process on the extracted rules and compares each value it writes
+with the effective one, after normalising both texts; it also reports the mapping rows
+the importer skipped because the actor lacks the trait, the INI types without an actor,
+the values that didn't convert, and the INI keys no row reads.
+Rejected: merging the YAML in Python, which would have to repeat the engine's
+inheritance and defaults and so could agree with itself where the game doesn't;
+comparing with the git-ignored `values.yaml` alone, which can't see what the import
+skipped.
+Consequences: a finding names our actor and our trait's field, so a fix is found where
+it is made. The command loads the imported files, so its output is private like them.
+
+## D-132 — The combat checks measure the imported rules and pin nothing (2026-12-16, M5)
+Context: the feature maps pin every value their cases count on, so that no case depends
+on the import (the parallel README's rule 14). The combat checks exist to measure the
+imported values: a duel's time is a function of them.
+Decision: the combat map pins no value. Its script logs, for each duel, the tick of the
+first hit and of the death; `tools/fidelity` computes the time the INI's formulas give,
+privately, and compares; the committed report gives the case, the pair and the verdict.
+Rejected: pinning values and checking the formula's arithmetic only, which would not
+show that the imported numbers reach the game.
+Consequences: the combat map's expectations exist only on a Mac with the import. A rules
+break (the break runner) shows each kind of case catches a change of damage, reload or
+armour.
+
+## D-133 — Skirmishes use upstream's maps until M7 imports the original's (2026-12-16, M5)
+Context: PLAN.md's M5 asks for a four-player game with every side, and earlier notes
+expect "our own" skirmish maps in M5. Importing the original's maps needs a map importer
+(terrain, overlays, the civilian buildings FEATURES.md lists as missing), which M7 builds
+for the campaign's maps.
+Decision: M5's skirmishes, the four-player game among them, play on upstream's maps,
+which are GPL and made for OpenRA, and have water for the dominator against a submarine.
+The civilian buildings that only the original's maps place stay for M7.
+Rejected: a map importer in M5, which would roughly double the milestone for maps the
+campaign importer brings anyway.
+Consequences: FEATURES.md's civilian structures stay `missing`, their status naming M7
+and this decision, and Wenbo's two skirmishes are on upstream's maps.
