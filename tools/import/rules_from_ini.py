@@ -1567,8 +1567,12 @@ def _stands_on_one_cell(node: Node) -> bool:
     if "Building" not in node.nodes:
         return False
     footprint = "".join((_current(node, "Building", "Footprint") or "x").split())
-    dimensions = "".join((_current(node, "Building", "Dimensions") or "1,1").split())
-    return footprint == "x" and dimensions == "1,1"
+    return footprint == "x" and _current_dimensions(node) == "1,1"
+
+
+def _current_dimensions(node: Node) -> str:
+    """The building's Dimensions without spaces, or the engine's one cell when its rules give none."""
+    return "".join((_current(node, "Building", "Dimensions") or "1,1").split())
 
 
 def _store_hit_shape(
@@ -1641,7 +1645,9 @@ def import_footprints(
     they give no size. It takes it too, whatever size it inherits, when the sequence import places its images
     over its art's foundation (D-041), so that it stands on the cells its images cover (D-088):
     `drawn_from_art` maps each such building's image, its actor's name, to the art section the list names.
-    Any other building keeps the size its rules give it.
+    One whose rules give it that size already keeps their footprint, whose passable cells, such as a factory's
+    door, a solid one would close. Any other building keeps the size its rules give it, and so does one that a
+    new size would stand on one of its own exits, where the units it makes would be shut in.
     """
     folded = _by_folded_name(actors, "actor")
     drawn = {image.casefold(): (image, art_name) for image, art_name in drawn_from_art.items()}
@@ -1662,13 +1668,43 @@ def import_footprints(
                 summary.kept.append(f"{actor_key}: drawn from its art's foundation, but it is no building")
                 continue
             size = _foundation(rules, art, type_name, summary, listed[1])
-            if size is None:
+            if size is None or _current_dimensions(node) == footprints.dimensions(*size):
                 continue
+        covered = _exits_covered(node, size, actor_key)
+        if covered:
+            summary.kept.append(
+                f"{actor_key}: its {', '.join(covered)} would lie on its art's foundation, so its size stays"
+                " hand-written"
+            )
+            continue
         _store_size(tree, actor_key, node, size, summary)
     for image, _ in sorted(drawn.values()):
         summary.kept.append(
             f"{image}: drawn from its art's foundation, but no building of BuildingTypes, so nothing sizes it"
         )
+
+
+def _exits_covered(node: Node, size: tuple[int, int], actor_key: str) -> list[str]:
+    """The building's exits whose cell a footprint of `size` covers, by trait name.
+
+    An exit's cell counts from the footprint's top-left cell. An exit that gives no cell lets its units out
+    where they are made, as an airfield's does, so it is never covered.
+    """
+    width, height = size
+    covered = []
+    for key, child in node.nodes.items():
+        if key != "Exit" and not key.startswith("Exit@"):
+            continue
+        cell = _current(child, "ExitCell")
+        if cell is None:
+            continue
+        try:
+            x, y = (int(part) for part in cell.split(","))
+        except ValueError:
+            raise RulesImportError(f"{actor_key}: {key}: ExitCell {cell!r} is no cell offset") from None
+        if 0 <= x < width and 0 <= y < height:
+            covered.append(key)
+    return covered
 
 
 def buildings_drawn_from_art(list_text: str) -> dict[str, str]:

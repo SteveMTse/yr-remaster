@@ -1224,12 +1224,15 @@ def test_each_building_is_sized_once_and_only_when_the_mod_has_it() -> None:
 # A building inherits another's size, two cells square, while its art may give it another.
 _TWO_BY_TWO = _node(Footprint=_node("xx xx"), Dimensions=_node("2,2"))
 
+# The rules of the tests of art-drawn buildings: one building, TPLANT, whose image _ART founds on 3x2.
+_PLANT = "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n"
+
 
 def test_a_building_drawn_from_its_art_takes_its_arts_size_over_the_one_it_inherits() -> None:
     """The sequence import places its images over its art's foundation, so it must stand on those cells."""
     shape = _node(UseTargetableCellsOffsets=_node("true"), Type=_rectangle("-1024, -1024", "1024, 1024"))
     tree, summary = _footprints(
-        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n",
+        _PLANT,
         _ART,
         {"tplant": _node(Building=_TWO_BY_TWO, HitShape=shape)},
         {"tplant": "TPLANTART"},
@@ -1255,7 +1258,7 @@ def test_a_building_drawn_from_its_art_is_sized_by_the_section_the_list_names() 
 def test_a_building_drawn_from_one_cell_of_art_stands_on_one_cell() -> None:
     """Unlike a building sized only because its rules leave it one cell, it is written at one cell too."""
     tree, _ = _footprints(
-        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n",
+        _PLANT,
         "[TPLANTART]\nFoundation=1x1\n",
         {"tplant": _node(Building=_TWO_BY_TWO)},
         {"tplant": "TPLANTART"},
@@ -1263,15 +1266,80 @@ def test_a_building_drawn_from_one_cell_of_art_stands_on_one_cell() -> None:
     assert tree == {"tplant": {"Building": {"Footprint": "x", "Dimensions": "1,1"}}}
 
 
-def test_a_building_drawn_from_its_art_that_has_its_size_already_is_written_unchanged() -> None:
+@pytest.mark.parametrize(("footprint", "dimensions"), [("xx= xx=", "3,2"), ("xxx xxx", "3, 2")])
+def test_a_building_drawn_from_its_art_that_has_its_size_already_keeps_its_footprint(
+    footprint: str, dimensions: str
+) -> None:
+    """Its rules' footprint already fits its art, and may leave a door to pass, as a factory's does."""
+    shape = _node(Type=_rectangle("-1024, -1024", "1024, 1024"))
+    building = _node(Footprint=_node(footprint), Dimensions=_node(dimensions))
     tree, summary = _footprints(
-        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n",
+        _PLANT,
         _ART,
-        {"tplant": _node(Building=_node(Footprint=_node("xxx xxx"), Dimensions=_node("3,2")))},
+        {"tplant": _node(Building=building, HitShape=shape)},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {}
+    assert (summary.footprints, summary.values, summary.kept) == (0, 0, [])
+
+
+def test_a_building_drawn_from_its_art_whose_size_changes_stands_on_every_cell_of_it() -> None:
+    """A door's cells at one size can't say where it goes at another, so the new one is solid (D-088)."""
+    tree, _ = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(Building=_node(Footprint=_node("x= x="), Dimensions=_node("2,2")))},
         {"tplant": "TPLANTART"},
     )
     assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
-    assert (summary.footprints, summary.values, summary.changed) == (1, 2, 0)
+
+
+@pytest.mark.parametrize("cell", ["0,0", "2,1", "1, 0"])
+def test_a_building_is_not_sized_over_one_of_its_exits(cell: str) -> None:
+    """The units it made would stand inside it, so it keeps the size its exits were placed beside."""
+    exits = {"Exit@door": _node(ExitCell=_node(cell))}
+    tree, summary = _footprints(
+        _PLANT, _ART, {"tplant": _node(Building=_TWO_BY_TWO, **exits)}, {"tplant": "TPLANTART"}
+    )
+    assert tree == {}
+    assert summary.kept == [
+        "tplant: its Exit@door would lie on its art's foundation, so its size stays hand-written"
+    ]
+
+
+def test_exits_beside_the_arts_foundation_or_without_a_cell_let_a_building_be_sized() -> None:
+    """Units leave by a cell beside the building, or, without one, where they are made, as at an airfield."""
+    exits = {
+        "Exit": _node(ExitCell=_node("3, 1")),
+        "Exit@below": _node(ExitCell=_node("2,2")),
+        "Exit@left": _node(ExitCell=_node("-1,0")),
+        "Exit@above": _node(ExitCell=_node("0,-1")),
+        "Exit@pad": _node(SpawnOffset=_node("0,0,0")),
+    }
+    tree, summary = _footprints(
+        _PLANT, _ART, {"tplant": _node(Building=_TWO_BY_TWO, **exits)}, {"tplant": "TPLANTART"}
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+    assert summary.kept == []
+
+
+def test_a_building_of_one_cell_is_not_sized_over_one_of_its_exits() -> None:
+    """A building its rules leave at one cell is sized by the same rule as one drawn from its art."""
+    tree, summary = _footprints(
+        _PLANT, _ART, {"tplant": _node(Building=_node(), Exit=_node(ExitCell=_node("1,1")))}
+    )
+    assert tree == {}
+    assert summary.kept == [
+        "tplant: its Exit would lie on its art's foundation, so its size stays hand-written"
+    ]
+
+
+@pytest.mark.parametrize("cell", ["2", "2,1,0", "two,1"])
+def test_an_exit_cell_that_is_no_offset_is_an_error(cell: str) -> None:
+    """The engine's index never holds one, so one would mean the index is broken, not a building to skip."""
+    exits = {"Exit@door": _node(ExitCell=_node(cell))}
+    with pytest.raises(r.RulesImportError, match=r"^tplant: Exit@door: ExitCell '.*' is no cell offset$"):
+        _footprints(_PLANT, _ART, {"tplant": _node(Building=_TWO_BY_TWO, **exits)}, {"tplant": "TPLANTART"})
 
 
 def test_a_building_not_drawn_from_its_art_keeps_the_size_its_rules_give() -> None:
@@ -1286,7 +1354,7 @@ def test_a_building_not_drawn_from_its_art_keeps_the_size_its_rules_give() -> No
 def test_an_image_drawn_from_art_that_no_building_type_names_is_reported() -> None:
     """Its images would be placed over a foundation that no building stands on."""
     tree, summary = _footprints(
-        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n",
+        _PLANT,
         _ART,
         {"tplant": _node(Building=_TWO_BY_TWO)},
         {"TGhost": "TGHOSTART"},
@@ -1300,7 +1368,7 @@ def test_an_image_drawn_from_art_that_no_building_type_names_is_reported() -> No
 def test_an_actor_drawn_from_its_art_that_is_no_building_is_reported_and_left_alone() -> None:
     """A size written for it would give it a Building trait of the import's making."""
     tree, summary = _footprints(
-        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n",
+        _PLANT,
         _ART,
         {"tplant": _node(HitShape=_node())},
         {"tplant": "TPLANTART"},
@@ -1311,7 +1379,7 @@ def test_an_actor_drawn_from_its_art_that_is_no_building_is_reported_and_left_al
 
 def test_a_building_drawn_from_an_art_section_the_art_lacks_keeps_its_size_and_says_so() -> None:
     tree, summary = _footprints(
-        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n",
+        _PLANT,
         _ART,
         {"tplant": _node(Building=_TWO_BY_TWO)},
         {"tplant": "TGONEART"},
@@ -1323,7 +1391,7 @@ def test_a_building_drawn_from_an_art_section_the_art_lacks_keeps_its_size_and_s
 def test_an_image_drawn_from_art_finds_its_actor_whatever_the_case() -> None:
     """Every name the import matches, it matches without regard to case, as its sources spell them apart."""
     tree, _ = _footprints(
-        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n",
+        _PLANT,
         _ART,
         {"tplant": _node(Building=_TWO_BY_TWO)},
         {"TPlant": "TPLANTART"},

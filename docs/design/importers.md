@@ -238,14 +238,22 @@ parser, and our tools stay dependency-free.
   the key, or with a bonus of 1, discounts nothing, and nothing is written. Two plants
   whose bonuses for one list differ are an error, since one prerequisite can't tell
   them apart.
-- **Building sizes** (`--art`): a building of `BuildingTypes` whose rules give no size
-  stands on one cell, which the engine and upstream's `^Building` give it, and which the
-  resolved rules can't tell from a building written as one cell. Upstream's buildings give
-  their sizes; ours leave them to the art rules. A building still at one plain cell
-  (`Footprint: x`, `Dimensions: 1,1`) takes the art's size where that is bigger; one without
-  `Building` is no building to size, since an override would add the trait. The size is the
-  `Foundation=WxH` of the art section its rules name with `Image=`, or else of the one named
-  like the building. The stage writes `Footprint` (H rows of W `x`s) and `Dimensions`, and
+- **Building sizes** (`--art`, `--art-list`): a building of `BuildingTypes` takes its size
+  from the art rules in two cases. One whose rules give no size stands on one cell, which
+  the engine and upstream's `^Building` give it, and which the resolved rules can't tell
+  from a building written as one cell. Upstream's buildings give their sizes; ours leave
+  them to the art rules. So a building still at one plain cell (`Footprint: x`,
+  `Dimensions: 1,1`) takes the art's size where that is bigger: the `Foundation=WxH` of the
+  art section its rules name with `Image=`, or else of the one named like the building. And
+  a building whose images the sequence import draws from its art, which the list
+  `--art-list` names (`tools/import/art_sequences.toml` by default), takes the size of the
+  art section the list names, whatever size it inherits, so that it stands on the cells its
+  images cover (D-088). One whose rules give it that size already keeps their footprint,
+  with any cell it leaves passable, such as a factory's door. Either way a building keeps
+  its rules' size, and says so, when the new one would cover the cell of one of its exits,
+  where the units it makes would be shut in; one without `Building` is no building to size,
+  since an override would add the trait. A listed image that no building of `BuildingTypes`
+  matches, or whose actor is no building, is reported and left alone. The stage writes `Footprint` (H rows of W `x`s) and `Dimensions`, and
   makes the building's `HitShape`, the one-cell rectangle upstream's `^Building` gives every
   building, upstream's rectangle for that size (`LocalYaw: -128`, corners at ±512·W and
   ±512·H); a `HitShape` without a type becomes it too. A `HitShape` of another kind is
