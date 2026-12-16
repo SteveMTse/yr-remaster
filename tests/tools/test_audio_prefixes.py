@@ -36,9 +36,12 @@ def _files(section: str) -> list[pathlib.Path]:
 
 def _countries() -> set[str]:
     """The internal names of the countries a player may take: every faction of the rules but those that pick
-    one of the others at random."""
+    one of the others at random. Only the hand-written rules define factions: the imported ones hold the
+    game's values, and are missing wherever the import hasn't run, as in CI's Python job."""
     countries = set()
     for path in _files("Rules"):
+        if "imported" in path.relative_to(REPO_ROOT).parts:
+            continue
         for actor in _parse(path):
             for trait in actor.children:
                 fields = {field.key: field.value for field in trait.children}
