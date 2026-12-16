@@ -185,8 +185,10 @@ M5, which tunes the bot for each side.
 
 - **A captured Yuri building** grants its own name and its kind's name to its new owner, and
   the side-only types stay out of the captor's reach, since the player prerequisite follows
-  the player's country (`captured-yuri-barracks`, `captured-soviet-barracks` and
-  `captured-allied-barracks`).
+  the player's country, and so do the side's buildings, since only the side's yard grants
+  `structures.yuri`; a captured war factory and tech centre build what asks for nothing more
+  than them and the captured barracks (`captured-yuri-barracks`, `captured-yuri-factory`,
+  `captured-soviet-barracks` and `captured-allied-barracks`).
 - **The yard destroyed as it unfolds** from the MCV, or **as it packs up** into one: it
   leaves no MCV, and the first no yard either (`killed-deploying`, `killed-packing`).
 - **The hover transport destroyed over water** with infantry aboard: they die with it, as in
@@ -276,9 +278,13 @@ Three maps, each case checked against a break that must fail it:
   repaired at the naval yard, and sunk with them aboard.
 - `yuri-only`: Yuri and Yuri Prime off the Soviet side, and neither other side building any
   Yuri type, the Soviet player holding every building that the Soviet kinds of the side's
-  types ask for in upstream's rules, so that only the side's own prerequisites refuse them;
-  and the captured barracks both ways, a captured Yuri barracks still refusing the side's
-  other types.
+  types ask for in upstream's rules, so that only the side's own prerequisites refuse them,
+  but for the grinder, the tech centre and the dominator, which ask for Yuri buildings too;
+  the captured barracks both ways, a captured Yuri barracks still refusing the side's other
+  types; and a captured Yuri war factory and tech centre, with which every Yuri building,
+  the MCV, the hover transport and the engineer are still refused, and the light tank, the
+  Mastermind and Yuri Prime, which ask for nothing more than those and the captured
+  barracks, built.
 
 The side has no power plant or radar in M4c, so the maps give the Yuri player another
 side's. Screenshots show the sidebar with its radar insignia, the flag, and the new

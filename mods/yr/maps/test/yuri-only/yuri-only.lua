@@ -1,22 +1,27 @@
 --[[
    Regression test for the Yuri side's types and the other two sides (yuri-structures.yaml, yuri-vehicles.yaml and
    yuri-infantry.yaml): no type of the Yuri side is one another side builds, Yuri and Yuri Prime among them, which
-   upstream's rules give the Soviet side; and a captured barracks gives a player of another side the types it alone
-   allows but not those of its side alone, both ways.
+   upstream's rules give the Soviet side; a captured barracks gives a player of another side the types it alone
+   allows but not those of its side alone, both ways; and so do a captured Yuri war factory and tech centre.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py yuri-only
    which starts the game on this map and prints the "TEST yuri-only" lines of the lua log.
-   Seven cases:
+   Eight cases:
      soviet-yuri               Soviet, Russian, with every building that the Soviet kinds of the Yuri side's types
                                ask for in upstream's rules, so that only the side refuses them: Yuri, whom
                                upstream's prerequisites would train here, is refused;
      soviet-yuri-prime         with the prize for stealing Soviet technology too: Yuri Prime is refused;
-     soviet-refused            every other type of the Yuri side is refused, from every queue;
+     soviet-refused            every other type of the Yuri side is refused, from every queue; the grinder, the tech
+                               centre and the dominator ask for Yuri buildings too, which the captured factory's
+                               case gives;
      allied-refused            Allied, American, with a base of every kind of production building: every type of
                                the Yuri side is refused;
      captured-yuri-barracks    Soviet given a captured Yuri barracks: every other type of the Yuri side is still
                                refused, the Yuri engineer among them, and Yuri trained;
+     captured-yuri-factory     Soviet, keeping the captured Yuri barracks, given a captured Yuri war factory and tech
+                               centre: the side's buildings, MCV, hover transport and engineer are still refused,
+                               and the light tank, the Mastermind and Yuri Prime built;
      captured-soviet-barracks  Tester, of the Yuri side, with a captured Soviet barracks: the Soviet dog and engineer
                                are refused, and the conscript and the Yuri engineer trained;
      captured-allied-barracks  that barracks gone and a captured Allied one given: the Allied dog and engineer are
@@ -46,6 +51,8 @@ SovietBase = {
 	{ "nadept", CPos.New(78, 11) }
 }
 SovietCapturedBarracksCell = CPos.New(72, 11)
+SovietCapturedFactoryCell = CPos.New(80, 21)
+SovietCapturedTechCentreCell = CPos.New(87, 21)
 AlliedBase = {
 	{ "gapowr", CPos.New(60, 16) },
 	{ "gacnst", CPos.New(66, 16) },
@@ -69,8 +76,13 @@ YuriTypes = {
 	"yengineer"
 }
 
--- Enough for every soldier a player trains here.
-StartingCash = 10000
+-- The types of YuriTypes that a captured Yuri war factory and tech centre give their captor, since they ask for no
+-- more than those: the light tank and the Mastermind, which the case builds, and the slave miner, which asks for the
+-- factory alone, as the light tank does, so isn't tried.
+CapturedFactoryGives = { ltnk = true, mind = true, smin = true }
+
+-- Enough for every unit a player trains or builds here.
+StartingCash = 20000
 
 -- An actor the script creates or destroys joins or leaves the world at the end of the tick, and the prerequisites
 -- it gives with it; a second is far longer.
@@ -122,6 +134,36 @@ RunCapturedYuriBarracks = function()
 			CheckAllRefused(Soviet, YuriTypes, case, function()
 				TestMap.Train(Soviet, "yuri", case, function()
 					TestMap.Report(case, true, "the " .. #YuriTypes .. " other types refused and Yuri trained")
+
+					RunCapturedYuriFactory()
+				end)
+			end)
+		end)
+	end)
+end
+
+-- Gives Soviet a captured Yuri war factory and tech centre too: the side's buildings, MCV, hover transport and
+-- engineer must still be refused, and the light tank, the Mastermind and Yuri Prime, which ask for nothing more than
+-- those and the captured barracks, must be built.
+RunCapturedYuriFactory = function()
+	local case = "captured-yuri-factory"
+	local refused = Utils.Where(YuriTypes, function(name) return not CapturedFactoryGives[name] end)
+
+	Actor.Create("yaweap", true, { Owner = Soviet, Location = SovietCapturedFactoryCell, Faction = "yuri" })
+	Actor.Create("yatech", true, { Owner = Soviet, Location = SovietCapturedTechCentreCell, Faction = "yuri" })
+
+	Trigger.AfterDelay(SettleDelay, function()
+		CheckGiven(Soviet, "yaweap", case, function()
+			CheckGiven(Soviet, "yatech", case, function()
+				CheckAllRefused(Soviet, refused, case, function()
+					TestMap.Train(Soviet, "ltnk", case, function()
+						TestMap.Train(Soviet, "mind", case, function()
+							TestMap.Train(Soviet, "yuripr", case, function()
+								TestMap.Report(case, true, "the " .. #refused
+									.. " types refused, and the light tank, the Mastermind and Yuri Prime built")
+							end)
+						end)
+					end)
 				end)
 			end)
 		end)
@@ -213,6 +255,7 @@ WorldLoaded = function()
 		"soviet-refused",
 		"allied-refused",
 		"captured-yuri-barracks",
+		"captured-yuri-factory",
 		"captured-soviet-barracks",
 		"captured-allied-barracks"
 	})
