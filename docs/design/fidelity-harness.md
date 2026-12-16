@@ -111,10 +111,12 @@ entry of the explanations, committed or private, which turns it into `explained`
 reason. An entry names `verdict` and any of `subject` (an actor, weapon or type), `path`
 (`Trait.Field`, dotted further for a dictionary; a trailing `.*` takes every path below it) and
 `key` (an INI key name); `subjects` and `keys` list several names one reason covers; a key may be a
-pattern, `*` standing for any text. An omitted name matches any. An entry that explains nothing, or
-a name of its lists that matches nothing, is itself reported (`stale`), so the file can't rot. The
-command exits 1 while any finding is unexplained, and 2 when an input can't be read, the engine
-fails, an explanations file given doesn't exist, or a write fails.
+pattern, `*` standing for any text. An omitted name matches any. Keys match ignoring case, as the
+diff counts them. An entry that explains nothing is itself reported (`stale`), and so is each name
+of a private entry's lists that matches nothing; a list of key families goes stale only as a whole,
+since its patterns come from the format's documentation (D-130). So the files can't rot. The command
+exits 1 while any finding is unexplained, and 2 when an input can't be read, the engine fails, an
+explanations file given doesn't exist, or a write fails.
 
 Values compare after normalising both texts (`normalize.py`): whitespace trimmed; `XcY` lengths
 to world units (`-1c512` is -1536: the sign covers the whole length); integers by value;

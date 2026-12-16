@@ -44,7 +44,7 @@ reason = "What builds what, and who may: OpenRA prerequisites and production tra
 [[explained]]
 verdict = "unmapped"
 keys = [
-	"Secondary", "Elite*", "Weapon*", "WeaponCount", "TurretCount", "*TurretIndex", "*TurretWeapon",
+	"Secondary", "ElitePrimary", "EliteSecondary", "EliteWeapon*", "EliteOccupyWeapon", "Weapon*", "WeaponCount", "TurretCount", "*TurretIndex", "*TurretWeapon",
 	"OccupyWeapon", "OpenTransportWeapon", "DeathWeapon*", "IFVMode", "Gunner", "Turret", "IsChargeTurret",
 ]
 reason = "Which weapon a unit fires is our armaments', hand-written; the weapons' own values are imported by name, and M5c checks the armaments against the game's."
@@ -87,7 +87,7 @@ keys = [
 	"TiberiumProof", "InfantryAbsorb", "UnitAbsorb", "UnitReload", "UnitRepair", "InfantryGainSelfHeal", "SelfHealing",
 	"Infiltrate", "Spyable", "Ivan", "NeedsEngineer", "OpenTopped", "Organic", "NotHuman", "Natural", "Unnatural",
 	"Nominal", "Overpowerable", "Powered*", "PowersUnit", "TogglePower", "Sensor*", "Repairable", "Unsellable",
-	"Slaved", "Spawned", "MissileSpawn", "Wall", "LeaveRubble", "VeteranAbilities", "TargetLaser",
+	"Slaved", "Spawned", "MissileSpawn", "Wall", "LeaveRubble", "VeteranAbilities", "EliteAbilities", "TargetLaser",
 ]
 reason = "What a unit is and can do: each a trait of ours, given by hand where FEATURES.md lists the mechanic; the numbers those traits take go through mapping rows."
 

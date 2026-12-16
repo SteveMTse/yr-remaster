@@ -155,9 +155,11 @@ def apply(findings: list[Finding], explanations: list[Explanation]) -> list[Find
     `subjects`, that matched nothing (`_stale`).
 
     `match` findings are never explained. A stale finding's subject, path and key are the entry's, with
-    the unused name of its `subjects` in its place, and its reason is `explains no <verdict> finding`.
+    the unused name of its `subjects` or `keys` in its place, and its reason is
+    `explains no <verdict> finding`.
     """
     used_subjects: list[set[str]] = [set() for _ in explanations]
+    used_keys: list[set[str]] = [set() for _ in explanations]
     explained: list[Finding] = []
     for finding in findings:
         if finding.verdict == Verdict.MATCH:
@@ -167,28 +169,36 @@ def apply(findings: list[Finding], explanations: list[Explanation]) -> list[Find
             if not entry.matches(finding):
                 continue
             used_subjects[index].add(finding.subject)
+            used_keys[index].add(finding.key)
             explained.append(finding.explained(entry.reason))
             break
         else:
             explained.append(finding)
 
     for index, entry in enumerate(explanations):
-        explained += _stale(entry, used_subjects[index])
+        explained += _stale(entry, used_subjects[index], used_keys[index])
     return explained
 
 
-def _stale(entry: Explanation, used_subjects: set[str]) -> list[Finding]:
+def _stale(entry: Explanation, used_subjects: set[str], used_keys: set[str]) -> list[Finding]:
     """The stale findings of one entry: one per name of its `subjects` that matched nothing, or one for
-    the whole entry when it has no `subjects` and matched nothing. A `keys` list goes stale only as a
-    whole: its patterns are families of the format's keys, written from its documentation, and need
-    not each be found in the game's files (D-130)."""
+    the whole entry when it has no `subjects` and matched nothing. An entry with `subjects` is a
+    private reason about the game's types, so each of its `keys` that matched nothing is stale too;
+    any other `keys` list is a family of the format's keys, written from its documentation, which
+    need not each be found in the game's files (D-130), and goes stale only as a whole."""
     reason = f"explains no {entry.verdict.value} finding"
     stale = [
         Finding(Verdict.STALE, subject=name, path=entry.path, key=entry.key, reason=reason)
         for name in entry.subjects
         if name not in used_subjects
     ]
-    if not entry.subjects and not used_subjects:
+    if entry.subjects:
+        stale += [
+            Finding(Verdict.STALE, subject=entry.subject, path=entry.path, key=name, reason=reason)
+            for name in entry.keys
+            if not any(_key_matches(key, name) for key in used_keys)
+        ]
+    elif not used_subjects:
         stale.append(
             Finding(Verdict.STALE, subject=entry.subject, path=entry.path, key=entry.key, reason=reason)
         )

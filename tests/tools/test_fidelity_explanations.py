@@ -101,6 +101,7 @@ def test_each_name_of_a_list_that_explains_nothing_is_stale_on_its_own() -> None
     assert [(f.verdict, f.subject, f.key) for f in result[1:]] == [
         (Verdict.STALE, "a", ""),
         (Verdict.STALE, "c", ""),
+        (Verdict.STALE, "", "L"),
     ]
 
 

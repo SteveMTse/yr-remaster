@@ -39,11 +39,11 @@ REPORT_HEADER = """\
 
 Written by `tools/fidelity/fidelity.py` ([design](../design/fidelity-harness.md)). The rules diff runs
 the importer on the game's rules and compares what it writes with the rules as the engine loads them,
-then sets every key of the game's sections against what the import reads. Every finding is either a
+then sets every key of the game's sections against what the import reads. Each finding is to be a
 match or explained: by a family of the format's keys in `tools/fidelity/explained.toml`, or by a
-reason in the private explanations. This report gives tallies over the whole comparison only; which
-type, field or key each finding concerns, and every value, are in the private listing under
-`generated/fidelity/`, which is never committed (D-130).
+reason in the private explanations; the last line counts those that are neither. This report gives
+tallies over the whole comparison only; which type, field or key each finding concerns, and every
+value, are in the private listing under `generated/fidelity/`, which is never committed (D-130).
 
 """
 
