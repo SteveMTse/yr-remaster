@@ -56,6 +56,21 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 M4c's report plans M4d; M3c's report outlines M4e to M4g.
 
+## M6 tasks
+
+M6, the HD art pipeline, runs beside M4d on `m6-hd-art` (D-087). Prototype first, then
+Wenbo picks the art style, then the batch and the run time ([design](design/hd-art.md)).
+
+- [x] Design note `design/hd-art.md` and the format spec `design/classic-art-formats.md`
+- [ ] Decoders (PAL done; SHP, TMP), layers, Scale2x, colour maths, recombination, sheet,
+      upscaler adapters, each with tests on synthetic sprites
+- [x] Real-ESRGAN's ncnn build in `build/upscalers/`; MetalFX tool `yr-metalfx-upscale`
+- [ ] Prototype: GI, Allied power plant, temperate clear tiles and a cliff; the sheet
+- [ ] **Stop: Wenbo picks the art style**
+- [ ] Batch, the world render scale (engine patch 0060), HD sequences and terrain, toggle
+- [ ] Player colour and edges in HD (screenshots); texture memory at x2 and x4
+- [ ] Reviews, report, PR
+
 ## Left for later
 
 - **The dominator and a submarine under water** (open question 8 of the design note): no map
@@ -129,4 +144,5 @@ Checked 2026-12-11 on the MacBook Pro (Apple M5 Max, 64 GB).
 | ShellCheck / Luacheck / Lua | 0.12.0 / 1.2.0 / 5.5.1 (`luac -p` for `make check-scripts`) | |
 | LM Studio / `lms` | 0.4.30+2, server on `localhost:1234` | |
 | Model | `qwen4-35b-a3b-uncensored`, loaded with 128k context, 1 slot (D-010) | reasoning model; ~37 GiB resident |
+| HD upscalers (M6) | `realesrgan-ncnn-vulkan` 20220424 (Real-ESRGAN v0.2.5.0, universal), in a worktree's `build/upscalers/`; MetalFX through `yr-metalfx-upscale` (Swift package, macOS 15 API) | checked 2026-12-16; D-161 |
 | Other delegation machines | MacBook Pro (2) at `MacBook-Pro-2.local:12345` (Qwen 35B, 8K, 4 slots); Mac mini at `wenbo-mac-mini-2024.local:1234` (Gemma 26B, 8K, 4 slots) | all three LM Studios are linked, so any server reaches any loaded model; see `docs/LOCAL_LLM.md`; checked 2026-12-12 with `lms ps` |

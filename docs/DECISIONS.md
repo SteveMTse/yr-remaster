@@ -1607,3 +1607,30 @@ that merges later resolves them in its merge of `main`. M4's acceptance is check
 its last part is on `main`, and M5's work for the Yuri side, its AI and the
 four-player game with every side, waits for M4's parts. M6 stops for Wenbo to pick an
 upscaler before its batch, as PLAN.md asks.
+
+## D-160 — HD art is the engine's RGBA PNG sheets, with player colour in a hue band (2026-12-16, M6)
+Context: PLAN.md asks M6 to copy how the engine already loads HD art. In `release-20250330`
+that is `PngSheetLoader` (RGBA sheets with `Frame[i]` regions and offsets), a sequence's
+`Scale`, and `PlayerColorShift`, whose shader pass moves every RGBA pixel of a hue band to
+the player's hue. Decision: an HD sprite is an RGBA PNG sheet under the classic file's name
+(loaders go by content), drawn at `Scale: 1/S`; its remap pixels are stored as a pure, fully
+saturated reference hue (one of the six that 8-bit sRGB holds exactly) with their original
+linear brightness, other pixels in the band are nudged out of it, and `PlayerColorShift`
+runs with that hue, saturation 1 and value 1, which gives the same colour as
+`PlayerColorRemap` gives the classic sprite. The hue is the one the unit and building art
+uses least. Rejected: a separate mask texture and shaders of our own (a second texture per
+sprite, and changes to sprite batching and both shaders); re-quantising the upscaled art to
+the palette (it throws away what the upscaler added). Consequences: `tools/art/colour.py`
+reproduces the engine's colour maths, and its tests pin it.
+
+## D-161 — Upscalers on this Mac: Real-ESRGAN's ncnn build, Scale2x and MetalFX (2026-12-16, M6)
+Context: PLAN.md names `realesrgan-ncnn-vulkan` and PyTorch on MPS as candidates, and MetalFX
+spatial upscaling at run time. Decision: the prototype compares Real-ESRGAN's ncnn build with
+two of its bundled models (`realesrgan-x4plus-anime`, `realesr-animevideov3`), an in-house
+Scale2x on palette indices (exact, no new colours, the "crisp pixel art" style), and MetalFX
+spatial upscaling of the composed classic frame through `YRMetalFX` and the tool
+`yr-metalfx-upscale`, the code the run time would use. The ncnn build is a universal binary
+that runs on the GPU through MoltenVK, in the worktree's `build/upscalers/`; nothing needs
+`sudo`, and Gatekeeper is left alone. Rejected: PyTorch on MPS, which runs the same networks
+for a far larger install and no gain in quality. Consequences: CREDITS lists the tools;
+STATUS's Toolchain their versions.
