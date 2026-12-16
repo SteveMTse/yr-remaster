@@ -23,6 +23,7 @@ yapowr:
 	Inherits@pips: ^CargoPips
 	Buildable:
 		Prerequisites: ~structures.yuri
+		Description: actor-yapowr.description
 	Cargo:
 		Types: Infantry, Occupier
 		LoadedCondition: reactor-occupants
