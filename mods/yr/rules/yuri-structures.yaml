@@ -9,9 +9,36 @@ yacnst:
 		Prerequisite: structures.yuri
 	Transforms:
 		IntoActor: pcv
-	-SpawnActorsOnSell@allies:
-	-SpawnActorsOnSell@soviets:
 	-SpawnSurvivors:
+
+# Yuri barracks: the Soviet barracks' kind, for the Yuri side. It grants barracks, as every side's barracks does, and
+# its own name. Its name, cost, health, armor, sight, power and size are the Soviet barracks' until the importer
+# replaces them with the original's. Its soldiers leave by the Soviet barracks' exits that lie before its first row
+# or column, which no foundation covers, whatever size the importer gives it: the engine would let a soldier out onto
+# a cell under the building itself. Its animation plays over its body whether or not it has power. It gives up no
+# infantry, sold or destroyed, until the side's crews come.
+yabrck:
+	Inherits: nahand
+	Buildable:
+		Prerequisites: power, ~structures.yuri
+	-ProvidesPrerequisite@cuba:
+	-ProvidesPrerequisite@iraq:
+	-Exit@2_0:
+	-Exit@2_1:
+	-Exit@0_2:
+	-Exit@1_2:
+	-Exit@2_2:
+	-SpawnSurvivors:
+	WithIdleOverlay@active:
+		Sequence: idle-active
+		RequiresCondition: !build-incomplete
+
+# Yuri wall: the Soviet wall's kind, for the Yuri side. Its name, cost, health and armor are the Soviet wall's until
+# the importer replaces them with the original's.
+gafwll:
+	Inherits: nawall
+	Buildable:
+		Prerequisites: yabrck, ~structures.yuri
 
 # Psychic tower: a defence whose control weapon takes the enemies in its range on its own, up to as many as it may hold,
 # and only while powered; without power it fires at nothing and keeps what it holds. Its name, cost, health, armor,

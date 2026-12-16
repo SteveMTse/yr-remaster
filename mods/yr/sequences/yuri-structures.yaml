@@ -44,6 +44,46 @@ yacnst:
 	icon:
 		Filename: yconicon.shp
 
+# Yuri barracks. The importer writes the frames of its body, its build-up and its animation, and the offset its
+# foundation gives it (sequences/imported, D-041). The animation runs at the engine's default rate until M5 reads the
+# art rules' rates.
+yabrck:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ygbrck.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yabrck.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yabrck.shp
+	idle-active:
+		Filename: ygbrck_a.shp
+		TilesetFilenames:
+			SNOW: yabrck_a.shp
+	# The damaged animation plays other frames of the same file.
+	damaged-idle-active:
+		Filename: ygbrck_a.shp
+		TilesetFilenames:
+			SNOW: yabrck_a.shp
+	make:
+		Filename: ygbrckmk.shp
+		TilesetFilenames:
+			SNOW: yabrckmk.shp
+	icon:
+		Filename: brckicon.shp
+
+# Yuri wall: a generic file, and one for snow.
+gafwll:
+	Inherits: ^Wall
+	Defaults:
+		Filename: ggfwll.shp
+		TilesetFilenames:
+			SNOW: gafwll.shp
+	icon:
+		Filename: citwicon.shp
+		TilesetFilenames:
+
 # Psychic tower. Its animation plays over its body while it is powered; the importer writes the frames of the
 # animation and of its build-up, and the offset its foundation gives it (sequences/imported, D-041). The animation
 # runs at the engine's default rate until M5 reads the art rules' rates.

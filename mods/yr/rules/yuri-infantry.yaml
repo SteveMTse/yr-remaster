@@ -1,3 +1,17 @@
+# Yuri engineer: the Soviet engineer's kind, for the Yuri side alone, whatever barracks its player captures. Its
+# name and cost come from the importer; its art and voice are the engineer's until M5 maps the original's sounds.
+yengineer:
+	Inherits: engineer
+	Buildable:
+		Prerequisites: ~barracks, ~player.yuri
+	RenderSprites:
+		Image: engineer
+
+# Yuri trains at the Yuri barracks, as in the original, rather than at upstream's Soviet one.
+yuri:
+	Buildable:
+		Prerequisites: napsis, ~yabrck
+
 # Slave: a soldier a slave miner makes, who gathers ore for it and walks each load back to it while enslaved, and goes
 # free as ordinary infantry who may fight (docs/design/slave-miner.md). It rides inside the miner rather than in a
 # transport, so it is no passenger: a slave out of the world is one inside its miner. Its name, cost, health and sight

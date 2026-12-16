@@ -59,10 +59,11 @@ the side can play a whole game, in the last part of M4 (D-081). With one country
 gets no entry of its own that picks at random.
 
 `Player` grants `player.yuri` to the country, beside the other two. The Yuri yard grants
-`structures.yuri`, and every Yuri building asks for `~structures.yuri`. Every Yuri building
-grants its own name; the barracks also grants `barracks`, and the deployed slave miner
-`refinery`, which M4b left it without. The side has no power plant or radar in M4c, so none
-of its buildings grants `power` or `radar` yet.
+`structures.yuri`, and every Yuri building asks for `~structures.yuri`. Each Yuri building
+that another type asks for grants its own name, and so does upstream's psychic sensor, which
+the side's types ask for too; the barracks also grants `barracks`, and the slave miner
+`refinery` in both its forms, which M4b left it without. The side has no power plant or
+radar in M4c, so none of its buildings grants `power` or `radar` yet.
 
 Which buildings each type asks for, and which side may build it, follow Wenbo's rules: each
 `Buildable` is written by hand after upstream's pattern and checked against his rules before
@@ -78,8 +79,9 @@ without a base gives a Yuri player the side's.
 
 The yard, barracks, factory, naval yard, tech centre and wall are new. The psychic tower,
 the dominator, the grinder and the deployed slave miner gain their `Buildable` and their
-cameos. Each inherits the shared templates (`^BaseBuilding`, `^Wall` and the rest) and takes
-its numbers, name and art through the importers, as M3's buildings do.
+cameos. Each new one is its Soviet counterpart's kind: it inherits it and overrides only
+what is the side's own (D-083). Each takes its numbers, name and art through the importers,
+as M3's buildings do.
 
 - The Yuri MCV deploys into the Yuri yard, and the yard packs back up into it, by upstream's
   `Transforms` pair. The pair's offsets are upstream's, checked against the footprints that
@@ -91,12 +93,17 @@ its numbers, name and art through the importers, as M3's buildings do.
   rules turn it off. The row reads every side's buildings, so an Allied or Soviet building
   whose rules turn it off loses the build area that upstream gives it.
 - The wall is placed in lines, by `^Wall`.
+- The barracks' soldiers leave by the Soviet barracks' exits that lie before its first row
+  or column, which no foundation covers, whatever size the importer gives it: the engine
+  would let a soldier out onto a cell under the building itself. Exits of its own wait for
+  an import of his rules' exit points.
 
 ### The units
 
 The engineer, the light tank, the MCV and the hover transport are new. Yuri Prime, the
-Mastermind and the slave miner gain their `Buildable` and their cameos. Each type inherits
-the shared templates and takes its numbers, name and art through the importers.
+Mastermind and the slave miner gain their `Buildable` and their cameos. Each new one
+inherits its Soviet or Allied counterpart (D-083) and takes its numbers, name and art
+through the importers.
 
 - The engineer is the Soviet engineer's kind: it inherits `engineer`, as `sengineer` does.
 - The hover transport carries infantry over land and water and puts them out on land, as
@@ -173,6 +180,8 @@ country. The AI's count of slave miners and these units' sounds wait for M5 (D-0
   Soviet twin.
 - A suffix logic of our own that falls back to `-soviets` where a `-yuri` collection is
   missing: the sidebar's layout files would have to be copied to name it.
+- Each new type written out on the shared templates, as M4b's buildings are: each would copy
+  dozens of its counterpart's lines and stop following upstream's changes to them (D-083).
 - A side entry that picks at random: with one country it has nothing to pick from.
 - The country kept out of the lobby until the side is whole: the side couldn't be tried as
   it grows, and staying out of `Random` already keeps skirmishes whole.
@@ -183,7 +192,8 @@ country. The AI's count of slave miners and these units' sounds wait for M5 (D-0
 
 - `Faction@yuri`: internal name `yuri`, side `Yuri`, its name from Wenbo's CSF.
 - `ProvidesPrerequisite@yuri` on `Player`, granting `player.yuri`; `structures.yuri` from
-  the Yuri yard; `barracks` from the barracks and `refinery` from the deployed slave miner.
+  the Yuri yard; `barracks` from the barracks, `refinery` from the slave miner in both
+  forms, and each building's own name where another type asks for it.
 - The `-yuri` collections in `mods/yr/chrome.yaml`, the country's internal name as their
   suffix; the images of `radar-yuri` and `flags` in `mods/yr/uibits/imported/`.
 - The importer's `[[removal]]` row: `BaseNormal` takes away `GivesBuildableArea`.
