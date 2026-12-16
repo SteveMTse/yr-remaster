@@ -28,9 +28,9 @@ Upstream gives each side the same few pieces, and M3 added one:
   prerequisite, `player.allies` or `player.soviets`, which our `Player` grants by country,
   so that a side-only type stays out of reach of a player who captures another side's
   building: a building's prerequisites keep the faction that built it.
-- **Generic prerequisites.** Every building grants its own name. A building whose kind other
-  types ask for also grants the kind's name: `barracks`, `refinery`, `power`, `radar` or
-  `repairpad`.
+- **Generic prerequisites.** Nearly every building grants its own name; upstream's psychic
+  sensor is one that doesn't. A building whose kind other types ask for also grants the
+  kind's name: `barracks`, `refinery`, `power`, `radar` or `repairpad`.
 - **The MCV and the yard** turn into each other by a pair of `Transforms`, each offset so
   that the new actor stands where the old one stood.
 - **Naval yards** stand on water, give no build area (`-GivesBuildableArea`) and may be
@@ -60,10 +60,10 @@ gets no entry of its own that picks at random.
 
 `Player` grants `player.yuri` to the country, beside the other two. The Yuri yard grants
 `structures.yuri`, and every Yuri building asks for `~structures.yuri`. Each Yuri building
-that another type asks for grants its own name, and so does upstream's psychic sensor, which
-the side's types ask for too; the barracks also grants `barracks`, and the slave miner
-`refinery` in both its forms, which M4b left it without. The side has no power plant or
-radar in M4c, so none of its buildings grants `power` or `radar` yet.
+that another type asks for grants its own name, and the psychic sensor, which the side's
+types ask for too, now grants its own as well; the barracks also grants `barracks`, and the
+slave miner `refinery` in both its forms, which M4b left it without. The side has no power
+plant or radar in M4c, so none of its buildings grants `power` or `radar` yet.
 
 Which buildings each type asks for, and which side may build it, follow Wenbo's rules: each
 `Buildable` is written by hand after upstream's pattern and checked against his rules before
