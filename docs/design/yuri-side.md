@@ -67,7 +67,12 @@ of its buildings grants `power` or `radar` yet.
 Which buildings each type asks for, and which side may build it, follow Wenbo's rules: each
 `Buildable` is written by hand after upstream's pattern and checked against his rules before
 it is committed (D-080). Side-only infantry ask for `~barracks, ~player.yuri`, as M3's do.
-Yuri leaves the Soviet side for the Yuri side.
+The infantry `yuri`, which upstream's Soviet side trains, moves to the Yuri side.
+
+The lobby's starting units give the country the side's MCV in every class, with the side's
+tank and engineer where a class gives the other sides theirs; the side's infantry join the
+classes with the part of M4 that finishes them. A crate that gives an MCV to a player
+without a base gives a Yuri player the side's.
 
 ### The buildings
 
@@ -112,14 +117,16 @@ it, as upstream's do.
 Wenbo's files give the Yuri side a radar insignia and a flag of its own, and no sidebar art
 of its own: the rest of its sidebar is the Soviet side's. So:
 
-- `mods/yr/chrome.yaml` gives each of the 137 Soviet collections a `-yuri` twin that
-  inherits it, and the country's `FactionSuffix` is `yuri`. A unit test checks that the
-  twins and the Soviet collections match one for one.
-- `radar-yuri` sets its own image: the art importer turns the side's radar insignia into an
-  image of the radar's size, in a git-ignored folder.
+- `mods/yr/chrome.yaml` gives each of the 137 Soviet collections a `-yuri` twin, which
+  inherits it unless the side has art of its own. The suffix is the country's internal name,
+  `yuri`, which the engine uses when the metrics name no other, so the side needs no
+  `FactionSuffix` entry. A unit test checks that the twins and the Soviet collections match
+  one for one.
+- `radar-yuri` has an image of its own: the art importer turns the side's radar insignia
+  into an image of the radar's size, in a git-ignored folder.
 - The `flags` collection takes an image that the art importer writes to the same folder: a
   copy of upstream's `buttons.png` with the Yuri flag added below it, which a new `yuri`
-  region names.
+  region names. The flag keeps the original's layout (D-082).
 - Each new type's cameo is its icon from Wenbo's art, named by its sequence, as M3's are.
 
 A missing collection or image stops the game when a widget draws it. The unit test finds a
@@ -177,8 +184,8 @@ country. The AI's count of slave miners and these units' sounds wait for M5 (D-0
 - `Faction@yuri`: internal name `yuri`, side `Yuri`, its name from Wenbo's CSF.
 - `ProvidesPrerequisite@yuri` on `Player`, granting `player.yuri`; `structures.yuri` from
   the Yuri yard; `barracks` from the barracks and `refinery` from the deployed slave miner.
-- `FactionSuffix-yuri: yuri`; the `-yuri` collections in `mods/yr/chrome.yaml`; the images
-  of `radar-yuri` and `flags` in `mods/yr/uibits/imported/`.
+- The `-yuri` collections in `mods/yr/chrome.yaml`, the country's internal name as their
+  suffix; the images of `radar-yuri` and `flags` in `mods/yr/uibits/imported/`.
 - The importer's `[[removal]]` row: `BaseNormal` takes away `GivesBuildableArea`.
 - The art importer's new step, `tools/import/ui_art.py`: the radar insignia and the flags
   image, made from Wenbo's files through the engine utility's `--extract` and `--png`, with
