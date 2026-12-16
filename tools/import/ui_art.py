@@ -35,7 +35,7 @@ import sys
 import tempfile
 import tomllib
 import zlib
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -405,22 +405,21 @@ def _palette_pixels(rows: list[bytes], palette: bytes, transparency: bytes) -> b
     return bytes(pixels)
 
 
-def write_png(image: Image, comment: str | None = None) -> bytes:
-    """Encode `image` as an RGBA PNG file of 8 bits per channel, each row without a filter; with
-    `comment`, a tEXt chunk of keyword Comment and that text, in Latin-1, between the header and the
-    pixels. A comment that Latin-1 can't hold, or that holds a NUL, raises UiArtError."""
+def write_png(image: Image, comment: str | None = None, *, text: Mapping[str, str] | None = None) -> bytes:
+    """Encode `image` as an RGBA PNG file of 8 bits per channel, each row without a filter.
+
+    With `comment`, a tEXt chunk of keyword Comment and that text; with `text`, a tEXt chunk for
+    each keyword and its text, in the mapping's order (the engine's PNG sheets keep their frame
+    metadata so). The chunks sit between the header and the pixels, in Latin-1. A keyword or text
+    that Latin-1 can't hold, or that holds a NUL, raises UiArtError.
+    """
     out = bytearray(PNG_SIGNATURE)
     _append_chunk(
         out, b"IHDR", struct.pack(">IIBBBBB", image.width, image.height, BIT_DEPTH, PNG_RGBA, 0, 0, 0)
     )
-    if comment is not None:
-        try:
-            text = comment.encode("latin-1")
-        except UnicodeEncodeError as error:
-            raise UiArtError(f"the comment {comment!r} is not Latin-1 text: {error}") from error
-        if b"\x00" in text:
-            raise UiArtError(f"the comment {comment!r} holds a NUL, which a tEXt chunk's text may not")
-        _append_chunk(out, b"tEXt", b"Comment\x00" + text)
+    entries = ([("Comment", comment)] if comment is not None else []) + list((text or {}).items())
+    for keyword, value in entries:
+        _append_chunk(out, b"tEXt", _latin1(keyword, "keyword") + b"\x00" + _latin1(value, "text"))
     raw = bytearray()
     for y in range(image.height):
         start = y * image.width * 4
@@ -429,6 +428,17 @@ def write_png(image: Image, comment: str | None = None) -> bytes:
     _append_chunk(out, b"IDAT", zlib.compress(bytes(raw), 9))
     _append_chunk(out, b"IEND", b"")
     return bytes(out)
+
+
+def _latin1(value: str, what: str) -> bytes:
+    """`value` as a tEXt chunk's Latin-1 bytes, which may hold no NUL."""
+    try:
+        encoded = value.encode("latin-1")
+    except UnicodeEncodeError as error:
+        raise UiArtError(f"the {what} {value!r} is not Latin-1 text: {error}") from error
+    if b"\x00" in encoded:
+        raise UiArtError(f"the {what} {value!r} holds a NUL, which a tEXt chunk may not")
+    return encoded
 
 
 def _append_chunk(out: bytearray, kind: bytes, payload: bytes) -> None:
