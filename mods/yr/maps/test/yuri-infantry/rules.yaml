@@ -23,18 +23,18 @@ nahand:
 	Valued:
 		Cost: 1000
 
+# The conscripts the initiates shoot wear an armor of the test's own, which the initiate's blasts hurt at a share of
+# the test's own (weapons.yaml).
 e2:
 	Valued:
 		Cost: 150
+	Armor:
+		Type: Plate
 
 yengineer:
 	Valued:
 		Cost: 150
 
-# The initiate also boards the battle bunker as a soldier who can occupy buildings, whatever the import makes it.
 init:
 	Valued:
 		Cost: 150
-	Passenger:
-		CargoType: Occupier
-		Weight: 1

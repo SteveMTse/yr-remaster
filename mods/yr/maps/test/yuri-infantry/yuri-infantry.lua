@@ -11,15 +11,17 @@
    its build-up first, during which it can't be sold:
      initiate-fires-in-open         an initiate in the open shoots an Enemy conscript that holds its fire;
      initiate-fires-from-garrison   an initiate aboard a bunker shoots an Enemy conscript beside it;
+     initiate-fires-from-fortress   an initiate aboard a battle fortress shoots an Enemy conscript beside it;
      dogs-from-captured-barracks    both dogs are refused until Tester takes a barracks, and then only the dog of
                                     the side whose barracks it took is trained;
      crew-on-sale                   a Yuri barracks and a Yuri construction yard, sold, leave their crews;
      crew-on-death                  a Yuri barracks, destroyed, leaves three initiates;
      dominator-survivors            a psychic dominator, destroyed, leaves seven initiates;
      captured-building-crew         a Soviet barracks that Tester takes from Enemy and sells leaves conscripts.
-   The cases run one after another, and each clears the soldiers it made before passing, so no soldier of one case
-   fights in the next and every count starts afresh. A failed case ends the run, and every case without a verdict
-   then fails as not run. The camera looks at Tester's buildings, so a run can also be watched.
+   The map's weapons make the conscript's carbine harmless, so a conscript loses health only to a weapon of the
+   initiate's own. The cases run one after another, and each clears the soldiers it made before passing, so no
+   soldier of one case fights in the next and every count starts afresh. A failed case ends the run, and every case
+   without a verdict then fails as not run. The camera looks at Tester's buildings, so a run can also be watched.
 ]]
 
 -- Tester, of the Yuri side, trains and owns everything this map checks.
@@ -148,6 +150,39 @@ RunInitiateFiresFromGarrison = function(onDone)
 			ClearSoldiers(onDone)
 		end,
 		"the conscript never lost health to the initiate in the bunker")
+end
+
+-- An initiate aboard a battle fortress shoots an Enemy conscript beside it.
+RunInitiateFiresFromFortress = function(onDone)
+	local case = "initiate-fires-from-fortress"
+	local fortress = Actor.Create("bfrt", true, { Owner = Tester, Location = CPos.New(80, 14) })
+
+	-- Created outside the world, as LoadPassenger asks, and put aboard at once.
+	local initiate = Actor.Create("init", false, { Owner = Tester })
+
+	fortress.LoadPassenger(initiate)
+
+	local conscript = Actor.Create("e2", true, { Owner = Enemy, Location = CPos.New(83, 14) })
+
+	-- The conscript holds its fire, so only the initiate aboard shoots.
+	conscript.Stance = "HoldFire"
+
+	-- An attack order needs its target in the world, which the conscript joins at the end of the tick.
+	Trigger.AfterDelay(SettleDelay, function()
+		local health = conscript.Health
+
+		-- The fortress fires from where it stands: one that drove onto the conscript could crush it, and a crushed
+		-- conscript must not pass as a shot.
+		fortress.Attack(conscript, false, true)
+
+		TestMap.WaitFor(case, function() return Hurt(conscript, health) end, FireTimeout,
+			function()
+				TestMap.Report(case, true, "the initiate shot the conscript from the battle fortress")
+				fortress.Destroy()
+				ClearSoldiers(onDone)
+			end,
+			"the conscript never lost health to the initiate in the battle fortress")
+	end)
 end
 
 -- Both dogs are refused until Tester takes a barracks, and then only the dog of that barracks' side is trained.
@@ -332,6 +367,7 @@ WorldLoaded = function()
 	TestMap.Start("yuri-infantry", {
 		"initiate-fires-in-open",
 		"initiate-fires-from-garrison",
+		"initiate-fires-from-fortress",
 		"dogs-from-captured-barracks",
 		"crew-on-sale",
 		"crew-on-death",
@@ -346,6 +382,7 @@ WorldLoaded = function()
 		TestMap.RunInTurn({
 			RunInitiateFiresInOpen,
 			RunInitiateFiresFromGarrison,
+			RunInitiateFiresFromFortress,
 			RunDogsFromCapturedBarracks,
 			RunCrewOnSale,
 			RunCrewOnDeath,
