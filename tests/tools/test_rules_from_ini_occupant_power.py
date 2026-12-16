@@ -90,6 +90,15 @@ def test_one_place_gives_one_trait() -> None:
     assert actor_tree["treactor"] == _places("!sabotaged && aboard >= {k}", count=1)
 
 
+def test_a_place_our_rules_already_name_still_gets_its_amount() -> None:
+    """Our rules give the reactor's first place its condition and no amount, so that the cargo's condition
+    has a reader where the import hasn't run (D-084); the import still writes that place whole."""
+    carrier = _carrier()
+    carrier["nodes"]["Power@occupant1"] = _node(RequiresCondition=_node("!sabotaged && aboard >= 1"))
+    actor_tree, _, _ = _import_with(LISTS + ROW, RULES, _index(treactor=carrier))
+    assert actor_tree["treactor"] == _places("!sabotaged && aboard >= {k}")
+
+
 def test_the_row_reads_only_its_lists() -> None:
     """The bus has both keys and a cargo that counts, but only the buildings' list is the row's."""
     every_list = ROW.replace('lists = ["BuildingTypes"]', 'lists = ["BuildingTypes", "VehicleTypes"]')
