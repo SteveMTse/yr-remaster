@@ -27,7 +27,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `ENGINEER` | GDI | Y | — | M5 | upstream; values imported |
 | `JUMPJET` | GDI | Y | — | M5 | upstream; values imported |
 | `GHOST` | GDI | Y | — | M5 | upstream; values imported |
-| `YURI` | GDI, Nod, ThirdSide | Y | moves to the Yuri side in YR; mind control exists upstream | M4 | partial: control done, test map `mind-control`; the side in M4c |
+| `YURI` | GDI, Nod, ThirdSide | Y | moves to the Yuri side in YR; mind control exists upstream | M4 | done, test maps `mind-control`, `yuri-units` and `yuri-only` |
 | `IVAN` | Nod | Y | — | M5 | upstream; values imported |
 | `DESO` | Nod | Y | — | M5 | upstream; values imported |
 | `DOG` | Nod | Y | — | M5 | upstream; values imported |
@@ -41,7 +41,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CCOMAND` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `PTROOP` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CIVAN` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
-| `YURIPR` | ThirdSide | Y | Yuri side; mind control and psychic wave exist upstream | M4 | partial: control of units and buildings done, test map `mind-control`; the side in M4c |
+| `YURIPR` | ThirdSide | Y | Yuri side; mind control and psychic wave exist upstream | M4 | partial: done, test maps `mind-control`, `yuri-units` and `yuri-only`; upstream's art and cameo until the infantry import reads the original's layout |
 | `SNIPE` | GDI | Y | — | M5 | upstream; values imported |
 | `COW` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `ALL` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
@@ -66,7 +66,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CIVSTM` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `POLARB` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `JOSH` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
-| `YENGINEER` | ThirdSide | N | Yuri engineer, as the Soviet one | M4 | missing |
+| `YENGINEER` | ThirdSide | N | Yuri engineer, as the Soviet one | M4 | done, test maps `yuri-units` and `yuri-only` |
 | `GGI` | GDI | N | deploys to switch weapons | M3 | done; test map `guardian` |
 | `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | missing |
 | `BORIS` | Nod | N | hero: flare marks a target for an air strike; immune to mind control | M3 | done; test maps `boris`, `boris-fog`, `fortress` |
@@ -82,7 +82,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `LUNR` | Nod | N | jumpjet infantry; not buildable in skirmish, so missions only | M7–M10 | missing |
 | `DNOA` | Nod, ThirdSide | N | mission creature, melee | M7–M10 | missing |
 | `DNOB` | Nod, ThirdSide | N | mission creature, melee | M7–M10 | missing |
-| `SLAV` | ThirdSide | N | slave miner's workers: gather ore, freed when the miner dies | M4 | partial: done, test maps `slave-miner`, `slave-miner-hands` and `slave-miner-seek`; in play with the miner in M4c, its voice in M5 |
+| `SLAV` | ThirdSide | N | slave miner's workers: gather ore, freed when the miner dies | M4 | partial: done, test maps `slave-miner`, `slave-miner-hands` and `slave-miner-seek`; its voice in M5 |
 | `WWLF` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
 | `YDOG` | ThirdSide | N | dog from a captured Soviet barracks | M4 | missing |
 | `YADOG` | ThirdSide | N | dog from a captured Allied barracks | M4 | missing |
@@ -122,7 +122,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `HOWI` | GDI | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `TTNK` | Nod | Y | — | M5 | upstream; values imported |
 | `HIND` | Nod | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
-| `LTNK` | ThirdSide | N | Yuri light tank, no new mechanics | M4 | missing |
+| `LTNK` | ThirdSide | N | Yuri light tank, no new mechanics | M4 | done, test maps `yuri-units` and `yuri-only` |
 | `CMON` | GDI | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `CMIN` | GDI | Y | — | M5 | upstream; values imported |
 | `SREF` | GDI | Y | — | M5 | upstream; values imported |
@@ -146,9 +146,9 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CRUISE` | Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `TUG` | Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CDEST` | GDI | Y | — | M5 | upstream; values imported |
-| `YHVR` | ThirdSide | N | Yuri amphibious hover transport | M4 | missing |
-| `PCV` | ThirdSide | N | Yuri MCV: deploys into the Yuri construction yard | M4 | missing |
-| `SMIN` | ThirdSide | N | slave miner: deploys into a refinery, owns and respawns slaves | M4 | partial: done, test maps `slave-miner`, `slave-miner-hands` and `slave-miner-seek`; buildable in M4c, the AI's count in M5 |
+| `YHVR` | ThirdSide | N | Yuri amphibious hover transport | M4 | done, test map `yuri-units` |
+| `PCV` | ThirdSide | N | Yuri MCV: deploys into the Yuri construction yard | M4 | done, test maps `yuri-base` and `yuri-units` |
+| `SMIN` | ThirdSide | N | slave miner: deploys into a refinery, owns and respawns slaves | M4 | partial: done, test maps `slave-miner`, `slave-miner-hands`, `slave-miner-seek` and `yuri-units`; the AI's count in M5 |
 | `SMON` | ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `YCAB` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | missing |
@@ -160,7 +160,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | missing |
 | `SCHP` | Nod | N | helicopter that deploys into ground artillery | M3 | done; test map `chopper` |
 | `JEEP` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
-| `MIND` | ThirdSide | N | mind-controls several units; overload damages itself | M4 | partial: done, test map `mind-control`; buildable with its icon in M4c |
+| `MIND` | ThirdSide | N | mind-controls several units; overload damages itself | M4 | done, test maps `mind-control` and `yuri-units` |
 | `DISK` | ThirdSide | N | hover craft that drains power and money | M4 | missing |
 | `UTNK` | Nod | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `ROBO` | GDI | N | unmanned tank, disabled without its powered control center | M3 | done; test map `robot` |
@@ -493,22 +493,22 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CASTRT03` | — | Y | — | M5 | upstream; values imported |
 | `CASTRT04` | — | Y | — | M5 | upstream; values imported |
 | `CASTRT05` | — | Y | — | M5 | upstream; values imported |
-| `YACNST` | ThirdSide | N | Yuri construction yard | M4 | missing |
+| `YACNST` | ThirdSide | N | Yuri construction yard | M4 | done, test map `yuri-base` |
 | `YAPOWR` | GDI, Nod, ThirdSide | N | power plant that takes infantry for extra power | M4 | missing |
-| `YABRCK` | GDI, Nod, ThirdSide | N | Yuri barracks | M4 | missing |
-| `YAWEAP` | GDI, Nod, ThirdSide | N | Yuri factory | M4 | missing |
-| `YAYARD` | GDI, Nod, ThirdSide | N | Yuri naval yard | M4 | missing |
+| `YABRCK` | GDI, Nod, ThirdSide | N | Yuri barracks | M4 | done, test maps `yuri-base` and `yuri-only` |
+| `YAWEAP` | GDI, Nod, ThirdSide | N | Yuri factory | M4 | done, test maps `yuri-base` and `yuri-units` |
+| `YAYARD` | GDI, Nod, ThirdSide | N | Yuri naval yard | M4 | done, test maps `yuri-base` and `yuri-units` |
 | `YADEPT` | GDI, Nod, ThirdSide | N | repair depot; never buildable | — | skip |
-| `YATECH` | GDI, Nod, ThirdSide | N | Yuri tech center; carries the shield power | M4 | missing |
-| `GAFWLL` | GDI, Nod, ThirdSide | N | Yuri wall | M4 | missing |
+| `YATECH` | GDI, Nod, ThirdSide | N | Yuri tech center; carries the shield power | M4 | partial: done, test map `yuri-base`; the stolen technology its spy gives, in M5 |
+| `GAFWLL` | GDI, Nod, ThirdSide | N | Yuri wall | M4 | done, test maps `yuri-base` and `yuri-only` |
 | `YAGGUN` | GDI, Nod, ThirdSide | N | gattling defence: fire rate rises while firing | M4 | missing |
-| `YAPSYT` | GDI, Nod, ThirdSide | N | defence that mind-controls attackers | M4 | partial: done, test map `mind-control`; buildable in M4c |
+| `YAPSYT` | GDI, Nod, ThirdSide | N | defence that mind-controls attackers | M4 | done, test maps `mind-control` and `yuri-base` |
 | `NAINDP` | GDI, Nod, ThirdSide | N | Soviet plant that lowers vehicle costs | M3 | done; test map `plant` |
-| `YAGRND` | GDI, Nod, ThirdSide | N | recycles units into money | M4 | partial: done, test maps `grinder` and `grinder-orders`; buildable in M4c |
+| `YAGRND` | GDI, Nod, ThirdSide | N | recycles units into money | M4 | done, test maps `grinder`, `grinder-orders` and `yuri-base` |
 | `YAGNTC` | GDI, Nod, ThirdSide | N | power: turns infantry in an area into melee units | M4 | missing |
 | `CASLAB` | — | N | tech building: unlocks a random unit for the owner | M5 | missing |
 | `CATIME` | — | N | civilian or map structure | M5 | missing |
-| `YAPPET` | GDI, Nod, ThirdSide | N | power: mind-controls everything in an area | M4 | partial: done, test map `psychic-dominator`; buildable in M4c |
+| `YAPPET` | GDI, Nod, ThirdSide | N | power: mind-controls everything in an area | M4 | partial: done, test maps `psychic-dominator` and `yuri-base`; the AI's use in M5 |
 | `CALOND04` | — | N | civilian or map structure | M5 | missing |
 | `CALOND05` | — | N | civilian or map structure | M5 | missing |
 | `CALOND06` | — | N | civilian or map structure | M5 | missing |
@@ -550,7 +550,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YACOMD` | GDI, Nod, ThirdSide | N | mission building, not buildable | M7–M10 | missing |
 | `YAPPPT` | — | N | garrisonable mission structure | M7–M10 | missing |
 | `GAROBO` | GDI, Nod, ThirdSide | N | control center the robot tanks need | M3 | done; test map `robot` |
-| `YAREFN` | GDI, Nod, ThirdSide | N | deployed slave miner: refinery that owns slaves | M4 | partial: done, test maps `slave-miner`, `slave-miner-hands` and `slave-miner-seek`; buildable in M4c |
+| `YAREFN` | GDI, Nod, ThirdSide | N | deployed slave miner: refinery that owns slaves | M4 | done, test maps `slave-miner`, `slave-miner-hands`, `slave-miner-seek` and `yuri-base` |
 | `YAROCK` | GDI, Nod, ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `NABNKR` | GDI, Nod, ThirdSide | N | garrisonable bunker | M3 | done; test map `bunker` |
 | `CASANF15` | — | N | civilian or map structure | M5 | missing |
@@ -626,7 +626,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `Arabs` | Nod | — | faction exists upstream | M3 | upstream; test map `countries` |
 | `Confederation` | Nod | — | faction exists upstream | M3 | upstream; test map `countries` |
 | `Russians` | Nod | — | faction exists upstream | M3 | upstream; test map `countries` |
-| `YuriCountry` | ThirdSide | — | Yuri faction | M4 | missing |
+| `YuriCountry` | ThirdSide | — | Yuri faction | M4 | done, test map `yuri-base` |
 | `GDI` | GDI | — | side placeholder, not a playable country | — | skip |
 | `Nod` | GDI | — | side placeholder, not a playable country | — | skip |
 | `Neutral` | Civilian | — | map owner for civilians | M5 | upstream |
