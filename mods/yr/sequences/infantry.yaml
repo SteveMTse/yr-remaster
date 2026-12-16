@@ -69,7 +69,8 @@ brute:
 		Filename: bruticon.shp
 
 # A soldier the brute kills plays the brute's death animation, from a file of its own as the other special deaths are
-# (D-092); every soldier's and animal's image inherits this template.
+# (D-092); every soldier's and animal's image inherits this template but the rocketeer's, whose rules drop the
+# animation (rules/defaults.yaml).
 ^Animal:
 	die10:
 		Filename: brutdie.shp

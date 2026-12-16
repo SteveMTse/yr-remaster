@@ -78,14 +78,31 @@
 		RequiresCondition: !human
 
 # A soldier that the game's files call not human, which the rules import makes inherit this: the genetic mutator's blast
-# and the brute's blow kill it by its first death animation, and no brute rises from it (D-091, D-092).
+# and the brute's blow kill it by its first death animation, and no brute rises from it (D-091, D-092). It names the
+# condition as well as switching the grant off, so that a soldier without the grant, as the rocketeer, loads with it.
 ^NotHuman:
 	GrantCondition@human:
+		Condition: human
 		RequiresCondition: false
 
-# The rocketeer flies as an aircraft does, so it goes into no grinder.
+# The rocketeer flies as an aircraft does, so it goes into no grinder. Upstream's rules take away a soldier's death
+# animations from it, which its image lacks, and ours take away the brute's and the mutation's too: nothing that
+# punches or mutates reaches it in the air, and its image has no animation for either. Nothing left on it reads the
+# condition `human`, so it isn't granted.
 jumpjet:
 	-Grindable:
+	-GrantCondition@human:
+	-MutatesOnDeath:
+	-WithDeathAnimation@brute:
+	-WithDeathAnimation@nothuman:
+
+# Upstream's animals die by their own animations to a soldier's radiation and electric deaths, but merge their death
+# types into the soldier's and so keep its psychic death, whose animation their images lack: a psychic wave that killed
+# one would crash the game. They die by their first to it, as to radiation (D-098).
+^Animal:
+	WithDeathAnimation@effect:
+		DeathTypes:
+			PsychicDeath: 1
 
 # Our rules load after upstream's, so these merge into its templates. Civilian cars inherit ^Vehicle too, harmlessly:
 # nobody builds them.

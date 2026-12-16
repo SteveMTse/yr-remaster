@@ -117,6 +117,7 @@ mutation.
 | A soldier beyond the spread | Untouched | `Range`'s last step | `outside-spread` |
 | A soldier in a transport or a garrison | Untouched; the carrier takes the blast by its own Versus | Passengers aren't in the world | `passenger-spared` |
 | A soldier parachuting down | Untouched | Targetable only as `Air` while falling | `parachutist-spared` |
+| A rocketeer | Untouched in the air; one the blast catches as it leaves its barracks dies without mutating | Targetable only as `Air` once airborne; the rocketeer drops `MutatesOnDeath` | none: it stands on the ground only for the tick it takes off |
 | A soldier under someone's mind control | Mutates into a free brute of the firer's; the controller's slot frees | A new actor; `MindControllable` frees on death | `controlled-mutates-free` |
 | An enemy brute in the blast | It mutates into the firer's brute | The brute can mutate | `brute-mutates` |
 | The brute's moment | It appears only after the animation, not as the soldier dies | The animation's end creates it | `brute-after-animation` |
