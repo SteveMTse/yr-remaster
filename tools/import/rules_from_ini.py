@@ -1646,8 +1646,8 @@ def import_footprints(
     over its art's foundation (D-041), so that it stands on the cells its images cover (D-088):
     `drawn_from_art` maps each such building's image, its actor's name, to the art section the list names.
     One whose rules give it that size already keeps their footprint, whose passable cells, such as a factory's
-    door, a solid one would close. Any other building keeps the size its rules give it, and so does one that a
-    new size would stand on one of its own exits, where the units it makes would be shut in.
+    door, a solid one would close. Any other building keeps the size its rules give it, and so does one whose
+    new size would cover the cell of one of its exits, where the units it makes would be shut in.
     """
     folded = _by_folded_name(actors, "actor")
     drawn = {image.casefold(): (image, art_name) for image, art_name in drawn_from_art.items()}
@@ -1687,8 +1687,10 @@ def import_footprints(
 def _exits_covered(node: Node, size: tuple[int, int], actor_key: str) -> list[str]:
     """The building's exits whose cell a footprint of `size` covers, by trait name.
 
-    An exit's cell counts from the footprint's top-left cell. An exit that gives no cell lets its units out
-    where they are made, as an airfield's does, so it is never covered.
+    An exit's cell counts from the footprint's top-left cell. An exit that gives no cell has that top-left
+    cell, which every footprint covers, so counting it would keep each such building at its rules' size. It
+    is left out: production checks an exit's cell only for units that move on the ground
+    (`Production.CanUseExit`), and an exit without a cell serves aircraft, as an airfield's pads do.
     """
     width, height = size
     covered = []
