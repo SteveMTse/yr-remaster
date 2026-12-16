@@ -1607,3 +1607,22 @@ that merges later resolves them in its merge of `main`. M4's acceptance is check
 its last part is on `main`, and M5's work for the Yuri side, its AI and the
 four-player game with every side, waits for M4's parts. M6 stops for Wenbo to pick an
 upscaler before its batch, as PLAN.md asks.
+
+## D-100 — A gattling's spin-up is a trait of its own, driven by its aim (2026-12-16, M4)
+Context: the original's gattlings keep a rate that rises in each frame in which the unit
+fires and falls in each frame in which it doesn't; the stage ends it reaches pick the
+weapons it fires, and an elite unit has stage ends of its own. The engine's nearest trait,
+`GrantConditionOnAttack`, counts shots and takes a level back after a delay.
+Decision: a `Gattling` trait keeps the rate in a pure class, `GattlingRate`, rises in each
+tick in which one of the unit's attacks aims at a target, neither paused nor disabled
+(its carrier's while it fires from a tank bunker), and falls in any other tick. It grants
+its condition once for each stage past the first, and each stage's armaments require
+their count. Promotion swaps the stage ends and keeps the rate; a pause holds it; a
+disabled trait drops it to zero.
+Rejected: `GrantConditionOnAttack`, whose times would follow the weapons' rates of fire
+rather than the original's frames; one armament with a `ReloadDelayMultiplier` for each
+stage, since a stage changes the whole weapon; two traits, one for each rank, which would
+start a promoted unit's rate from zero.
+Consequences: one frame is one tick, as in every other time the importer converts. Aim is
+the engine's: a target out of range, or out of the turret's arc, isn't aimed at, so the
+rate falls while the unit closes in (open question 1 of the design note).

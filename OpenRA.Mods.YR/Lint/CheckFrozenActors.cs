@@ -26,9 +26,10 @@ namespace OpenRA.Mods.YR.Lint
 {
 	/// <summary>
 	/// Checks that an actor a temporal beam can freeze does nothing while frozen: it stops moving, turning its
-	/// turrets, firing, leaping, teleporting, going into a vehicle, deploying, transforming, exploding by itself,
-	/// cloaking and taking units under its control, neither loads nor unloads, can't be sold, captured, charged,
-	/// crushed, chronoshifted or taken under control, and is aimed at by nothing but a temporal weapon.
+	/// turrets, firing, spinning a gattling up or down, leaping, teleporting, going into a vehicle, deploying,
+	/// transforming, exploding by itself, cloaking and taking units under its control, neither loads nor unloads,
+	/// can't be sold, captured, charged, crushed, chronoshifted or taken under control, and is aimed at by nothing but a
+	/// temporal weapon.
 	/// Many of the traits concerned are an actor's own rather than a template's, so the rules must name the frozen
 	/// condition actor by actor, and this finds a trait that doesn't.
 	/// </summary>
@@ -107,6 +108,10 @@ namespace OpenRA.Mods.YR.Lint
 
 				// A held grinder takes no one in: the units sent to it wait at its door.
 				foreach (var pausable in actor.TraitInfos<GrinderInfo>())
+					CheckPaused(emitError, actor, pausable, frozen);
+
+				// A held gattling keeps its rate: it neither spins up nor slows down.
+				foreach (var pausable in actor.TraitInfos<GattlingInfo>())
 					CheckPaused(emitError, actor, pausable, frozen);
 
 				// A held slave miner makes, lets out and takes in no slaves and seeks no ore, and its dock takes no loads.
