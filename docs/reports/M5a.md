@@ -203,7 +203,7 @@ test fixtures with real type names, and example values in the design note. They 
 (`git reset --soft` to the last pushed commit, then new commits through `commit.sh`) before
 anything was pushed, so no pushed commit holds them.
 
-M4d's latest commits are merged in (a merge commit). Its importer now sizes buildings from their
+M4d's latest commits are merged in, twice, as M4d moved on (merge commits). Its importer now sizes buildings from their
 art, so the rules diff passes the art list on. The report was rerun on the merged rules and still
 has nothing needing a fix or an explanation.
 

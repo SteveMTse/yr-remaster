@@ -1554,6 +1554,9 @@ falls with the plant's as it is damaged, since `ScalePowerWithHealth` scales eve
 `Power` of its actor; whether the original's does is open question 2 of the design note.
 A reactor created with passengers aboard would count them as one, since `Cargo` grants
 one token for all of them at creation; ours has no `InitialUnits` and never transforms.
+Our rules write the first place's trait themselves, without an amount, which states
+nothing of the capacity: where the import hasn't run, as in CI, it is the cargo's
+condition's only reader, and the engine's lint refuses a condition that nothing reads.
 
 ## D-085 — The bio reactor's occupants die with it (2026-12-16, M4)
 Context: the wiki says nothing of what happens to the soldiers aboard a bio reactor that
@@ -1618,16 +1621,22 @@ it did. A building whose images and cells disagree is drawn off its cells, and i
 selected, hit and walked around where it isn't drawn.
 Decision: the rules import reads the art sequences' list (`tools/import/art_sequences.toml`,
 through `sequences_from_art`) and gives each listed building the size of the art section
-the list names, whatever size its rules give it; a building of one cell takes its art's
-size as before, and any other keeps its rules' size. A listed image that no building of
-`BuildingTypes` matches, or whose actor is no building, is reported and left alone.
+the list names, whatever size its rules give it, standing on every cell of it; one whose
+rules give it that size already keeps their footprint, with any cell it leaves passable,
+such as a factory's door. A building of one cell takes its art's size as before, and any
+other keeps its rules' size. Either way a building keeps its rules' size, and the import
+says so, when the new one would cover the cell of one of its exits, where the units it
+makes would be shut in. A listed image that no building of `BuildingTypes` matches, or
+whose actor is no building, is reported and left alone.
 Rejected: sizing every building from its art, which would change upstream's buildings,
 whose images upstream places for the sizes its rules give them, and belongs with M5's
 rules diff; resetting each listed building's size to one cell in our rules so that the
-old test catches it, which would write a size only to have it overwritten; and a second
-list in the mapping, which would have to follow the art list by hand.
+old test catches it, which would write a size only to have it overwritten; a second
+list in the mapping, which would have to follow the art list by hand; and moving a
+parent's passable cells onto the new size, which would guess where the art's door is.
 Consequences: an inherited building's other fields sized for its parent stay
-placeholders, as D-083 says of the Yuri barracks' exits. A building added to the art list
+placeholders, as D-083 says of the Yuri barracks' exits, and a building sized anew has no
+passable cell until its rules give it a footprint of that size. A building added to the art list
 takes its size from the import with its images, so no test map may lay out a case around
 an inherited size; a map that needs a size of its own pins it.
 
