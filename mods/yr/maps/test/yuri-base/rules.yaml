@@ -1,0 +1,12 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yuri-base.lua
+	MissionData:
+		Briefing: Regression test for the Yuri side's country, MCV and buildings. Runs by itself and writes its results to lua.log.
+
+# The cases build ten buildings one after another, so each comes in seconds.
+Player:
+	ClassicProductionQueue@Building:
+		BuildDurationModifier: 5
+	ClassicProductionQueue@Support:
+		BuildDurationModifier: 5
