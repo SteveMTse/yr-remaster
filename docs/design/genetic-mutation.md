@@ -97,10 +97,11 @@ The victim plays no death animation of its own. Its other death traits work as f
 death: its controller's slot is freed, its experience counts for the killer.
 
 Which soldiers mutate is the game's files' to say: a `[[flag_inherit]]` row gives
-`Inherits@mutation: ^Mutable` to each soldier whose section doesn't set `NotHuman`.
-`^Mutable` holds `MutatesOnDeath` and grants the condition `mutable`. A new
-`WithDeathAnimation@mutation` on `^Infantry` plays the first death animation for
-`MutationDeath` unless `mutable` holds, so a soldier that can't mutate dies as the
+`Inherits@human: ^Human` to each soldier whose section doesn't set `NotHuman`.
+`^Human` holds `MutatesOnDeath` and grants the condition `human`. A new
+`WithDeathAnimation@nothuman` on `^Infantry` plays the first death animation for
+`MutationDeath` (and for the brute's `BruteDeath`) unless `human` holds, so a soldier that
+can't mutate dies as the
 original's not-human types do, and one that mutates plays only the mutation.
 
 ## Edge cases
@@ -109,7 +110,7 @@ original's not-human types do, and one that mutates plays only the mutation.
 |------|--------------|-----|------|
 | An enemy soldier in the blast | It dies, and a brute of the firer's stands in its cell once the animation ends | `MutatesOnDeath` | `mutates-enemy` |
 | The firer's own soldier, an ally's, a neutral's | Each mutates into the firer's brute | The warhead hits every relationship, as the original's does | `mutates-any-owner` |
-| A soldier that can't mutate | It dies by its first death animation, and no brute appears | It lacks `^Mutable` | `not-human-dies` |
+| A soldier that can't mutate | It dies by its first death animation, and no brute appears | It lacks `^Human` | `not-human-dies` |
 | A vehicle or a building in the blast | Only the Versus the importer gives harms it | `SpreadDamage`'s Versus | `versus-spares-vehicle` |
 | A soldier beyond the spread | Untouched | `Range`'s last step | `outside-spread` |
 | A soldier in a transport or a garrison | Untouched; the carrier takes the blast by its own Versus | Passengers aren't in the world | `passenger-spared` |
@@ -193,33 +194,37 @@ public sealed class MutatesOnDeath : ConditionalTrait<MutatesOnDeathInfo>, INoti
 
 // OpenRA.Mods.YR/Effects/MutationEffect.cs
 // Plays the animation at the victim's position, then creates the actor in a frame-end task.
-public sealed class MutationEffect : IEffect, ISpatiallyPartitionable { }
-
-// OpenRA.Mods.YR/Traits/MutationSite.cs: pure logic, unit-tested.
-// The sub-cell a new soldier takes in a cell: the preferred one if free, else the first free one, else none.
-public static class MutationSite
+public sealed class MutationEffect : IEffect, ISpatiallyPartitionable
 {
-	public static SubCell Choose(SubCell preferred, IReadOnlyList<SubCell> free);
+	public MutationEffect(World world, MutatesOnDeathInfo info, Player owner, WPos position, CPos cell,
+		SubCell subCell, WAngle facing);
 }
 ```
 
-Rules: `^Mutable` in `rules/defaults.yaml` (`MutatesOnDeath: Actor: brute,
-DeathTypes: MutationDeath, Image: mutation`, and `GrantCondition@mutable`), and
-`^Infantry`'s `WithDeathAnimation@mutation` there; `yagntc` in `rules/yuri-structures.yaml`;
+The place needs no logic of its own: the engine's `ActorMap.FreeSubCell(cell, preferred)`
+already returns the preferred sub-cell if it is free, else the first free one, else none,
+and the brute's `Locomotor` says whether its terrain lets the brute stand on a cell
+(`MovementCostForCell`, `CanStayInCell`). `MutatesOnDeathInfo` refuses, as the rules load,
+an actor that isn't mobile or doesn't share cells, and a negative search range.
+
+Rules: `^Human` in `rules/defaults.yaml` (`MutatesOnDeath: Actor: brute,
+DeathTypes: MutationDeath, Image: mutation`, and `GrantCondition@human`), and
+`^Infantry`'s `WithDeathAnimation@nothuman` there; `yagntc` in `rules/yuri-structures.yaml`;
 `MutateExplosion` in `weapons/psychic.yaml`; the `mutation` image and the mutator's icon in
 `sequences/misc.yaml`; `yagntc`'s sequences in `sequences/yuri-structures.yaml`.
 
 Importer rows, each in a block of M4e's: the `[[flag_inherit]]` row on `NotHuman`; a
-`[[general_weapon]]` row for `MutateExplosion`, with the two new keys D-096 adds: `section`,
-the INI section that names the warhead, and `spread`, which imports the warhead's spread
-and falloff; `DetonateWeaponPower` in the `[[support_power]]` rows' lists; `yagntc`'s
-`[[building]]` art row.
+`[[general_weapon]]` row for `MutateExplosion`, with the three new keys D-096 adds:
+`section`, the INI section that names the warhead; `spread`, which imports the warhead's
+spread and falloff; and `requires_flag`, which reports files that choose the cell mode;
+`DetonateWeaponPower` in the `[[support_power]]` rows' lists; `yagntc`'s `[[building]]` art
+row.
 
 ## Test maps
 
 `genetic-mutation`: Tester owns a mutator, charged in seconds by the map's rules, with a
 blast of the map's own: its spread, falloff and Versus are pinned, values that differ from
-the import's. Its soldiers inherit `^Mutable` by the map's rules, as the import would give
+the import's. Its soldiers inherit `^Human` by the map's rules, as the import would give
 them, but for the not-human case's. Each case aims the power at a cell of its own and
 checks what it finds when the animation has played, with a case per row of the table
 above, and `breaks_m4e.py` shows each case failing under a break of the rule it guards.

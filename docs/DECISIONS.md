@@ -1631,14 +1631,14 @@ Context: in the original, a soldier killed by a warhead of the mutation's death 
 `[General] InfantryMutate`'s animation, owned by its killer and in the killer's colours,
 and the animation's end makes a brute for that player. A type that `NotHuman` marks dies by
 its first death animation instead.
-Decision: a new `MutatesOnDeath` trait, on every soldier the template `^Mutable` reaches,
+Decision: a new `MutatesOnDeath` trait, on every soldier the template `^Human` reaches,
 plays its animation where the soldier died, in the killer's owner's player palette, and
 when it ends creates its actor for that owner: on the victim's sub-cell if free, else
 another free one of the cell, else the nearest cell within two where the new soldier may
 stand; none if the killer's owner has lost by then, or there was no killer. An import row
-gives `^Mutable` to each soldier whose section doesn't set `NotHuman`; `^Mutable` also
-grants `mutable`, which keeps `^Infantry`'s new `WithDeathAnimation@mutation` (the first
-death animation, for `MutationDeath`) from playing on a soldier that mutates.
+gives `^Human` to each soldier whose section doesn't set `NotHuman`; `^Human` also grants
+`human`, without which `^Infantry`'s new `WithDeathAnimation@nothuman` plays the first
+death animation for `MutationDeath` (and `BruteDeath`, D-092).
 Rejected: `SpawnActorOnDeath`, which makes the brute at once, over the animation and with
 no sub-cell of its own; a temporary actor that plays the animation, whose life would have to
 match the art's length in typed ticks; `WithDeathAnimation`, which draws in the victim's
@@ -1649,14 +1649,15 @@ Context: the brute is a Yuri soldier with no Soviet counterpart, which punches w
 attacks. Our rules give the conscript what every soldier of the mod needs: weapons fired
 from garrisons and open-topped carriers, and a pause while a temporal beam holds it. A
 soldier the original's brute kills plays `[General] InfantryBrute`'s animation in place of
-its own death (`InfDeath` 10, ModEnc). Whether vehicles crush a soldier is a flag of its
-section, which no import row reads yet.
+its own death (`InfDeath` 10, ModEnc), unless `NotHuman` marks it, which forces its first.
+Whether vehicles crush a soldier is a flag of its section, which no import row reads yet.
 Decision: `brute` inherits `e2`, as the initiate does (D-083), and overrides its
 prerequisites, its weapons (`Punch`, `PunchE`, also from open-topped carriers) and its
-art, and drops the garrison weapons. The fists' warhead deals `BruteDeath`, which joins
-`^Infantry`'s `WithDeathAnimation@effect` with the suffix 10, and `^Animal`'s sequences
-gain `die10`. A new `[[removal]]` row takes `Crushable` from every soldier whose section
-says it can't be crushed.
+art, and drops the garrison weapons. The fists' warhead deals `BruteDeath`: a new
+`WithDeathAnimation@brute` on `^Infantry` plays `die10` for it while the condition `human`
+holds (D-091), `WithDeathAnimation@nothuman` the first death animation otherwise, and
+`^Animal`'s sequences gain `die10`. A new `[[removal]]` row takes `Crushable` from every
+soldier whose section says it can't be crushed.
 Rejected: writing the brute out on the shared templates, which would miss or copy what
 our rules add to the conscript; playing the victims' animation with a weapon fired on
 death; hand-writing `-Crushable:` on the brute alone.
@@ -1705,7 +1706,9 @@ Decision: both kinds take an optional `section`, `General` unless given; `[[gene
 takes an optional `actor`, which sets only that actor of ours, mapped or not; and
 `[[general_weapon]]` takes an optional `spread`, which also imports the named warhead's
 `CellSpread` and `PercentAtMax` into the weapon's `Range: 0, <spread>` and
-`Falloff: 100, <percent>`.
+`Falloff: 100, <percent>`, and an optional `requires_flag`, a `[General]` key whose false
+value chooses a mode the weapon doesn't play: the row then imports nothing and says so,
+which is how the import reports the mutator's cell mode (D-090).
 Rejected: new row kinds for each section.
 Consequences: the dominator's blast could take its warhead's spread the same way; M5's
 rules diff decides.

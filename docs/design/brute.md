@@ -62,17 +62,21 @@ a cell's reach and hits hard. The warhead's death type is `BruteDeath`.
 
 ### The death of its victims
 
-`BruteDeath` joins `WithDeathAnimation@effect`'s list with the suffix 10, after the
-original's `InfDeath` number, and `^Animal` gains the sequence `die10`, which names the
-file of the original's animation. A soldier killed by the brute plays it in place of its
-own death; a vehicle or a building dies as it always does.
+A new `WithDeathAnimation@brute` on `^Infantry` plays `die10` for `BruteDeath`, after the
+original's `InfDeath` number, in the effect palette, while the condition `human` holds;
+`^Animal` gains the sequence `die10`, which names the file of the original's animation. A
+human soldier killed by the brute plays it in place of its own death. One the game's files
+call not human (D-091) plays its first death animation instead, through
+`WithDeathAnimation@nothuman`, as the original's do; a vehicle or a building dies as it
+always does.
 
 ## Edge cases
 
 | Edge | What happens | Why | Case |
 |------|--------------|-----|------|
 | An enemy soldier in sight | The brute walks up to it and punches it to death | `AttackFrontal` with a melee weapon; auto-target | `punches-soldier` |
-| Its victim dies | It plays the brute's death animation, not its own | `BruteDeath` in `@effect`'s list | `punches-soldier` |
+| Its victim dies | It plays the brute's death animation, not its own | `WithDeathAnimation@brute` | `punches-soldier` |
+| Its victim isn't human | It plays its first death animation | `WithDeathAnimation@nothuman` | `punches-not-human` |
 | A vehicle or a building | The brute punches it too, by the weapon's Versus | `ValidTargets` | `punches-vehicle`, `punches-building` |
 | The target moves off | The brute follows, as any soldier does | `AttackFrontal` | `punches-soldier` (the victim starts away) |
 | Trained | A Yuri player with a Yuri barracks may train it; a Soviet player may not | Prerequisites | `trains-at-yuri-barracks` |
@@ -80,7 +84,7 @@ own death; a vehicle or a building dies as it always does.
 | A controller or the dominator aims at it | Taken or not as the game's files say | The `ImmuneToPsionics` row | none, as above |
 | It boards a transport, which dies | It dies with the transport, as every passenger does | `Cargo` | `dies-with-transport` |
 | It is mind-controlled, where its files allow | It punches for its controller | `MindControllable` | none: covered by M4b's controller cases for any soldier |
-| The genetic mutator kills it | It mutates into the firer's brute | `^Mutable` | `brute-mutates`, in the mutation map |
+| The genetic mutator kills it | It mutates into the firer's brute | `^Human` | `brute-mutates`, in the mutation map |
 | It dies mid-punch | The punch it has thrown lands; no other is thrown | `InstantHit` lands at once | none |
 
 ## Alternatives
@@ -97,8 +101,8 @@ own death; a vehicle or a building dies as it always does.
 
 ## Interfaces
 
-No new code. Rules: `brute` in `rules/yuri-infantry.yaml`; `BruteDeath: 10` in
-`rules/defaults.yaml`'s `^Infantry`; `Punch` and `PunchE` in `weapons/melee.yaml`; `brute`'s
+No new code. Rules: `brute` in `rules/yuri-infantry.yaml`; `^Infantry`'s
+`WithDeathAnimation@brute` and `@nothuman` in `rules/defaults.yaml`; `Punch` and `PunchE` in `weapons/melee.yaml`; `brute`'s
 sequences in `sequences/infantry.yaml` and `die10` on `^Animal` there; the AI's lists.
 Importer rows, in blocks of M4e's: the `[[removal]]` row on `Crushable`, and the brute's
 `[[infantry]]` art row.

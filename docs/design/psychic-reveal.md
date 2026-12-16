@@ -115,21 +115,31 @@ public sealed class RevealsAttackOrdersInfo : ConditionalTraitInfo
 	[Desc("The width of the lines, in pixels.")]
 	public readonly int LineWidth = 1;
 
+	[Desc("The width of the mark at each line's target end, in pixels.")]
+	public readonly int MarkerWidth = 2;
+
 	[Desc("The length of each dash, and of each gap between two, in pixels.")]
 	public readonly int DashLength = 6;
 }
 
 public sealed class RevealsAttackOrders : ConditionalTrait<RevealsAttackOrdersInfo>, IRenderAboveShroud
 {
-	// The enemy units within range carrying out attack orders, each with its targets, for the scripting property.
-	public void RevealedOrders(List<(Actor Attacker, Target Target)> orders);
+	// Adds the enemy units within range carrying out attack orders, each with an order's target, while enabled:
+	// what the lines show, and what the scripting property reads.
+	public void CollectOrders(Actor self, List<(Actor Attacker, Target Target)> orders);
 }
 
 // OpenRA.Mods.YR/Graphics/DashedLineRenderable.cs
-public readonly struct DashedLineRenderable : IRenderable, IFinalizedRenderable { }
+// A class, as the engine's TargetLineRenderable is; one buffer of dashes serves every line, since only the main
+// thread renders.
+public sealed class DashedLineRenderable : IRenderable, IFinalizedRenderable
+{
+	public DashedLineRenderable(WPos from, WPos to, Color color, int width, int markerWidth, int dashLength);
+}
 
 // OpenRA.Mods.YR/Graphics/Dashes.cs: pure logic, unit-tested.
-// The dashes along a line from one point to another: start and end of each, the last cut at the end.
+// The dashes along a line from one point to another: start and end of each, the last cut at the end. A dash of
+// no length, or a gap of less, is refused.
 public static class Dashes
 {
 	public static void Along(float2 from, float2 to, float dash, float gap, List<(float2 Start, float2 End)> dashes);
