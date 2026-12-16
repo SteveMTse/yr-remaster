@@ -161,9 +161,11 @@ else
 endif
 	@./platform/apple/metal/build.sh
 
-# The yr mod loads files that make import writes from the game's own files.
+# The yr mod loads files that make import writes from the game's own files. The flags image replaces upstream's for
+# every country, so the lobby stops at the first flag it draws without it.
 IMPORTED_FILES = mods/yr/fluent/imported/game.ftl mods/yr/rules/imported/values.yaml mods/yr/weapons/imported/values.yaml \
-	mods/yr/sequences/imported/infantry.yaml mods/yr/sequences/imported/structures.yaml
+	mods/yr/sequences/imported/infantry.yaml mods/yr/sequences/imported/structures.yaml \
+	mods/yr/uibits/imported/flags.png mods/yr/uibits/imported/radar-yuri.png
 
 check-imports:
 	@for f in $(IMPORTED_FILES); do \
@@ -174,7 +176,7 @@ check-imports:
 			echo "ALLOW_IMPORT_PLACEHOLDERS=1 let the mod load without the game's values."; \
 			exit 1; \
 		fi; \
-		if [ "$(ALLOW_IMPORT_PLACEHOLDERS)" != "1" ] && head -n 1 "$$f" | grep -q '^# Placeholder written by tools/import/run_imports.py'; then \
+		if [ "$(ALLOW_IMPORT_PLACEHOLDERS)" != "1" ] && LC_ALL=C grep -q -F 'Placeholder written by tools/import/run_imports.py' "$$f"; then \
 			echo "$$f is a placeholder, not the game's values (a failed or skipped import)."; \
 			echo "Run 'make import', or set ALLOW_IMPORT_PLACEHOLDERS=1 on a machine without the game."; \
 			exit 1; \

@@ -34,14 +34,19 @@ def check_output_path(path: pathlib.Path, repo_root: pathlib.Path) -> None:
 
 
 def write_atomically(path: pathlib.Path, text: str) -> None:
-    """Write `text` by filling a temporary file next to `path` and renaming it into place, so a
+    """Write `text` as UTF-8, its newlines as they are, as `write_bytes_atomically` writes bytes."""
+    write_bytes_atomically(path, text.encode("utf-8"))
+
+
+def write_bytes_atomically(path: pathlib.Path, data: bytes) -> None:
+    """Write `data` by filling a temporary file next to `path` and renaming it into place, so a
     failed or interrupted import never leaves a half-written file the mod would load."""
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.stem}.", suffix=".tmp")
     temporary = pathlib.Path(name)
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as file:
-            file.write(text)
+        with os.fdopen(descriptor, "wb") as file:
+            file.write(data)
         temporary.replace(path)
     except BaseException:
         temporary.unlink(missing_ok=True)

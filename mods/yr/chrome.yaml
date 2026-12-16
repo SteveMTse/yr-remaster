@@ -1,0 +1,425 @@
+# The Yuri side's chrome (docs/design/yuri-side.md). The game's files give the side a radar insignia
+# and a flag of its own but no sidebar of its own, so each of upstream's Soviet collections has a
+# twin for the side's suffix, -yuri, that inherits it. The radar's twin instead takes the insignia
+# that tools/import/ui_art.py makes from the game's files. tests/tools/test_chrome_yuri.py checks
+# that the twins and upstream's Soviet collections match one for one, and that the images fit.
+
+# The lobby's flags: upstream's image with the flags that tools/import/ui_art.py adds in a row below
+# it, in the order of tools/import/ui_art.toml.
+flags:
+	Image: yr|uibits/imported/flags.png
+	Regions:
+		yuri: 0, 256, 45, 21
+
+sidebar-yuri:
+	Inherits: sidebar-soviets
+
+sidebar-button-yuri:
+	Inherits: sidebar-button-soviets
+
+sidebar-button-yuri-hover:
+	Inherits: sidebar-button-soviets-hover
+
+sidebar-button-yuri-pressed:
+	Inherits: sidebar-button-soviets-pressed
+
+sidebar-button-yuri-highlighted:
+	Inherits: sidebar-button-soviets-highlighted
+
+sidebar-button-yuri-highlighted-hover:
+	Inherits: sidebar-button-soviets-highlighted-hover
+
+sidebar-button-yuri-highlighted-pressed:
+	Inherits: sidebar-button-soviets-highlighted-pressed
+
+sidebar-button-yuri-highlighted-disabled:
+	Inherits: sidebar-button-soviets-highlighted-disabled
+
+sidebar-button-yuri-disabled:
+	Inherits: sidebar-button-soviets-disabled
+
+scrollup-buttons-yuri:
+	Inherits: scrollup-buttons-soviets
+
+scrollup-buttons-yuri-hover:
+	Inherits: scrollup-buttons-soviets-hover
+
+scrollup-buttons-yuri-pressed:
+	Inherits: scrollup-buttons-soviets-pressed
+
+scrollup-buttons-yuri-highlighted:
+	Inherits: scrollup-buttons-soviets-highlighted
+
+scrollup-buttons-yuri-highlighted-hover:
+	Inherits: scrollup-buttons-soviets-highlighted-hover
+
+scrollup-buttons-yuri-highlighted-pressed:
+	Inherits: scrollup-buttons-soviets-highlighted-pressed
+
+scrollup-button-yuri-highlighted-disabled:
+	Inherits: scrollup-button-soviets-highlighted-disabled
+
+scrollup-buttons-yuri-disabled:
+	Inherits: scrollup-buttons-soviets-disabled
+
+scrolldown-buttons-yuri:
+	Inherits: scrolldown-buttons-soviets
+
+scrolldown-buttons-yuri-hover:
+	Inherits: scrolldown-buttons-soviets-hover
+
+scrolldown-buttons-yuri-pressed:
+	Inherits: scrolldown-buttons-soviets-pressed
+
+scrolldown-buttons-yuri-highlighted:
+	Inherits: scrolldown-buttons-soviets-highlighted
+
+scrolldown-buttons-yuri-highlighted-hover:
+	Inherits: scrolldown-buttons-soviets-highlighted-hover
+
+scrolldown-buttons-yuri-highlighted-pressed:
+	Inherits: scrolldown-buttons-soviets-highlighted-pressed
+
+scrolldown-button-yuri-highlighted-disabled:
+	Inherits: scrolldown-button-soviets-highlighted-disabled
+
+scrolldown-buttons-yuri-disabled:
+	Inherits: scrolldown-buttons-soviets-disabled
+
+radar-yuri:
+	Image: yr|uibits/imported/radar-yuri.png
+	Regions:
+		insignia: 0, 0, 202, 157
+
+repair-button-yuri:
+	Inherits: repair-button-soviets
+
+repair-button-yuri-hover:
+	Inherits: repair-button-soviets-hover
+
+repair-button-yuri-pressed:
+	Inherits: repair-button-soviets-pressed
+
+repair-button-yuri-highlighted:
+	Inherits: repair-button-soviets-highlighted
+
+repair-button-yuri-highlighted-hover:
+	Inherits: repair-button-soviets-highlighted-hover
+
+repair-button-yuri-highlighted-pressed:
+	Inherits: repair-button-soviets-highlighted-pressed
+
+repair-button-yuri-disabled:
+	Inherits: repair-button-soviets-disabled
+
+repair-button-yuri-highlighted-disabled:
+	Inherits: repair-button-soviets-highlighted-disabled
+
+beacon-button-yuri:
+	Inherits: beacon-button-soviets
+
+beacon-button-yuri-hover:
+	Inherits: beacon-button-soviets-hover
+
+beacon-button-yuri-pressed:
+	Inherits: beacon-button-soviets-pressed
+
+beacon-button-yuri-highlighted:
+	Inherits: beacon-button-soviets-highlighted
+
+beacon-button-yuri-highlighted-hover:
+	Inherits: beacon-button-soviets-highlighted-hover
+
+beacon-button-yuri-highlighted-pressed:
+	Inherits: beacon-button-soviets-highlighted-pressed
+
+beacon-button-yuri-disabled:
+	Inherits: beacon-button-soviets-disabled
+
+beacon-button-yuri-highlighted-disabled:
+	Inherits: beacon-button-soviets-highlighted-disabled
+
+sell-button-yuri:
+	Inherits: sell-button-soviets
+
+sell-button-yuri-hover:
+	Inherits: sell-button-soviets-hover
+
+sell-button-yuri-pressed:
+	Inherits: sell-button-soviets-pressed
+
+sell-button-yuri-highlighted:
+	Inherits: sell-button-soviets-highlighted
+
+sell-button-yuri-highlighted-hover:
+	Inherits: sell-button-soviets-highlighted-hover
+
+sell-button-yuri-highlighted-pressed:
+	Inherits: sell-button-soviets-highlighted-pressed
+
+sell-button-yuri-disabled:
+	Inherits: sell-button-soviets-disabled
+
+sell-button-yuri-highlighted-disabled:
+	Inherits: sell-button-soviets-highlighted-disabled
+
+buildings-button-yuri:
+	Inherits: buildings-button-soviets
+
+buildings-button-yuri-hover:
+	Inherits: buildings-button-soviets-hover
+
+buildings-button-yuri-pressed:
+	Inherits: buildings-button-soviets-pressed
+
+buildings-button-yuri-highlighted:
+	Inherits: buildings-button-soviets-highlighted
+
+buildings-button-yuri-highlighted-hover:
+	Inherits: buildings-button-soviets-highlighted-hover
+
+buildings-button-yuri-highlighted-pressed:
+	Inherits: buildings-button-soviets-highlighted-pressed
+
+buildings-button-yuri-disabled:
+	Inherits: buildings-button-soviets-disabled
+
+buildings-button-yuri-highlighted-disabled:
+	Inherits: buildings-button-soviets-highlighted-disabled
+
+support-button-yuri:
+	Inherits: support-button-soviets
+
+support-button-yuri-hover:
+	Inherits: support-button-soviets-hover
+
+support-button-yuri-pressed:
+	Inherits: support-button-soviets-pressed
+
+support-button-yuri-highlighted:
+	Inherits: support-button-soviets-highlighted
+
+support-button-yuri-highlighted-hover:
+	Inherits: support-button-soviets-highlighted-hover
+
+support-button-yuri-highlighted-pressed:
+	Inherits: support-button-soviets-highlighted-pressed
+
+support-button-yuri-disabled:
+	Inherits: support-button-soviets-disabled
+
+support-button-yuri-highlighted-disabled:
+	Inherits: support-button-soviets-highlighted-disabled
+
+infantry-button-yuri:
+	Inherits: infantry-button-soviets
+
+infantry-button-yuri-hover:
+	Inherits: infantry-button-soviets-hover
+
+infantry-button-yuri-pressed:
+	Inherits: infantry-button-soviets-pressed
+
+infantry-button-yuri-highlighted:
+	Inherits: infantry-button-soviets-highlighted
+
+infantry-button-yuri-highlighted-hover:
+	Inherits: infantry-button-soviets-highlighted-hover
+
+infantry-button-yuri-highlighted-pressed:
+	Inherits: infantry-button-soviets-highlighted-pressed
+
+infantry-button-yuri-disabled:
+	Inherits: infantry-button-soviets-disabled
+
+infantry-button-yuri-highlighted-disabled:
+	Inherits: infantry-button-soviets-highlighted-disabled
+
+vehicles-button-yuri:
+	Inherits: vehicles-button-soviets
+
+vehicles-button-yuri-hover:
+	Inherits: vehicles-button-soviets-hover
+
+vehicles-button-yuri-pressed:
+	Inherits: vehicles-button-soviets-pressed
+
+vehicles-button-yuri-highlighted:
+	Inherits: vehicles-button-soviets-highlighted
+
+vehicles-button-yuri-highlighted-hover:
+	Inherits: vehicles-button-soviets-highlighted-hover
+
+vehicles-button-yuri-highlighted-pressed:
+	Inherits: vehicles-button-soviets-highlighted-pressed
+
+vehicles-button-yuri-highlighted-disabled:
+	Inherits: vehicles-button-soviets-highlighted-disabled
+
+vehicles-button-yuri-disabled:
+	Inherits: vehicles-button-soviets-disabled
+
+aircrafts-button-yuri:
+	Inherits: aircrafts-button-soviets
+
+aircrafts-button-yuri-hover:
+	Inherits: aircrafts-button-soviets-hover
+
+aircrafts-button-yuri-pressed:
+	Inherits: aircrafts-button-soviets-pressed
+
+aircrafts-button-yuri-highlighted:
+	Inherits: aircrafts-button-soviets-highlighted
+
+aircrafts-button-yuri-highlighted-hover:
+	Inherits: aircrafts-button-soviets-highlighted-hover
+
+aircrafts-button-yuri-highlighted-pressed:
+	Inherits: aircrafts-button-soviets-highlighted-pressed
+
+aircrafts-button-yuri-highlighted-disabled:
+	Inherits: aircrafts-button-soviets-highlighted-disabled
+
+aircrafts-button-yuri-disabled:
+	Inherits: aircrafts-button-soviets-disabled
+
+ships-button-yuri:
+	Inherits: ships-button-soviets
+
+ships-button-yuri-hover:
+	Inherits: ships-button-soviets-hover
+
+ships-button-yuri-pressed:
+	Inherits: ships-button-soviets-pressed
+
+ships-button-yuri-highlighted:
+	Inherits: ships-button-soviets-highlighted
+
+ships-button-yuri-highlighted-hover:
+	Inherits: ships-button-soviets-highlighted-hover
+
+ships-button-yuri-highlighted-pressed:
+	Inherits: ships-button-soviets-highlighted-pressed
+
+ships-button-yuri-highlighted-disabled:
+	Inherits: ships-button-soviets-highlighted-disabled
+
+ships-button-yuri-disabled:
+	Inherits: ships-button-soviets-disabled
+
+power-icons-yuri:
+	Inherits: power-icons-soviets
+
+cash-icons-yuri:
+	Inherits: cash-icons-soviets
+
+diplomacy-button-yuri:
+	Inherits: diplomacy-button-soviets
+
+diplomacy-button-yuri-hover:
+	Inherits: diplomacy-button-soviets-hover
+
+diplomacy-button-yuri-pressed:
+	Inherits: diplomacy-button-soviets-pressed
+
+diplomacy-button-yuri-highlighted:
+	Inherits: diplomacy-button-soviets-highlighted
+
+diplomacy-button-yuri-highlighted-hover:
+	Inherits: diplomacy-button-soviets-highlighted-hover
+
+diplomacy-button-yuri-highlighted-pressed:
+	Inherits: diplomacy-button-soviets-highlighted-pressed
+
+diplomacy-button-yuri-highlighted-disabled:
+	Inherits: diplomacy-button-soviets-highlighted-disabled
+
+diplomacy-button-yuri-disabled:
+	Inherits: diplomacy-button-soviets-disabled
+
+debug-button-yuri:
+	Inherits: debug-button-soviets
+
+debug-button-yuri-hover:
+	Inherits: debug-button-soviets-hover
+
+debug-button-yuri-pressed:
+	Inherits: debug-button-soviets-pressed
+
+debug-button-yuri-highlighted:
+	Inherits: debug-button-soviets-highlighted
+
+debug-button-yuri-highlighted-hover:
+	Inherits: debug-button-soviets-highlighted-hover
+
+debug-button-yuri-highlighted-pressed:
+	Inherits: debug-button-soviets-highlighted-pressed
+
+debug-button-yuri-highlighted-disabled:
+	Inherits: debug-button-soviets-highlighted-disabled
+
+debug-button-yuri-disabled:
+	Inherits: debug-button-soviets-disabled
+
+options-button-yuri:
+	Inherits: options-button-soviets
+
+options-button-yuri-hover:
+	Inherits: options-button-soviets-hover
+
+options-button-yuri-pressed:
+	Inherits: options-button-soviets-pressed
+
+options-button-yuri-highlighted:
+	Inherits: options-button-soviets-highlighted
+
+options-button-yuri-highlighted-hover:
+	Inherits: options-button-soviets-highlighted-hover
+
+options-button-yuri-highlighted-pressed:
+	Inherits: options-button-soviets-highlighted-pressed
+
+options-button-yuri-highlighted-disabled:
+	Inherits: options-button-soviets-highlighted-disabled
+
+options-button-yuri-disabled:
+	Inherits: options-button-soviets-disabled
+
+stats-button-yuri:
+	Inherits: stats-button-soviets
+
+stats-button-yuri-hover:
+	Inherits: stats-button-soviets-hover
+
+stats-button-yuri-pressed:
+	Inherits: stats-button-soviets-pressed
+
+stats-button-yuri-highlighted:
+	Inherits: stats-button-soviets-highlighted
+
+stats-button-yuri-highlighted-hover:
+	Inherits: stats-button-soviets-highlighted-hover
+
+stats-button-yuri-highlighted-pressed:
+	Inherits: stats-button-soviets-highlighted-pressed
+
+stats-button-yuri-highlighted-disabled:
+	Inherits: stats-button-soviets-highlighted-disabled
+
+stats-button-yuri-disabled:
+	Inherits: stats-button-soviets-disabled
+
+production-icons-yuri:
+	Inherits: production-icons-soviets
+
+command-icons-yuri:
+	Inherits: command-icons-soviets
+
+command-icons-yuri-highlighted:
+	Inherits: command-icons-soviets-highlighted
+
+stance-icons-yuri:
+	Inherits: stance-icons-soviets
+
+stance-icons-yuri-highlighted:
+	Inherits: stance-icons-soviets-highlighted

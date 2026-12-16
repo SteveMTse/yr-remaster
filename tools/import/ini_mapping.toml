@@ -265,6 +265,12 @@ traits = [
     "WithIdleOverlay@dominated",
 ]
 
+# A building that doesn't count as part of its owner's base gives no build area: no other building may be placed
+# near it for its sake.
+[[removal]]
+ini = "BaseNormal"
+traits = ["GivesBuildableArea"]
+
 # A controller holds as many units as its control weapon's damage, or any number if the weapon has
 # InfiniteMindControl (D-056). One whose rules name no condition to count its units with takes
 # `condition`, where the import writes something that counts with it.
