@@ -1,7 +1,9 @@
-# The Soviet yard's crew are Soviet engineers, sold or destroyed.
+# The Soviet yard's crew are Soviet engineers, sold or destroyed, but for a Yuri seller's, who gets a Yuri engineer.
 nacnst:
 	SpawnActorsOnSell@soviets:
 		ActorTypes: e2, e2, e2, e2, sengineer
+	SpawnActorsOnSell@yuri:
+		ActorTypes: init, init, init, init, yengineer
 	SpawnSurvivors:
 		Actors: sengineer, e2, e2, e2, e2, e2, e2
 
@@ -100,3 +102,7 @@ natech:
 # The psychic sensor grants its own name, which the Yuri side's types that need one ask for.
 napsis:
 	ProvidesPrerequisite@default:
+
+# A naval yard gives up no crew when sold, as upstream's give up none to the other sides.
+nayard:
+	-SpawnActorsOnSell@yuri:

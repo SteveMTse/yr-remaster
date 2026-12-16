@@ -113,6 +113,11 @@ sqd:
 # so it passes over units.
 ^Building:
 	Inherits@erasable: ^Erasable
+	# Upstream gives a sold building's crew by the seller's country, Allied or Soviet; a Yuri seller's are initiates
+	# (D-086).
+	SpawnActorsOnSell@yuri:
+		ActorTypes: init
+		Factions: yuri
 	ExternalCondition@forceshield:
 		Condition: forceshield
 	DamageMultiplier@forceshield:

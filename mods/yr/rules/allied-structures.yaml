@@ -1,7 +1,9 @@
-# A Soviet player selling this yard gets a Soviet engineer.
+# A Soviet player selling this yard gets a Soviet engineer, and a Yuri player a Yuri engineer.
 gacnst:
 	SpawnActorsOnSell@soviets:
 		ActorTypes: e2, e2, e2, e2, sengineer
+	SpawnActorsOnSell@yuri:
+		ActorTypes: init, init, init, init, yengineer
 
 # Robot control center: its robot tanks run while it has power. Its name, cost, health, armor, sight and power
 # are upstream's war factory's until the importer replaces them with the original's, and sizes it from its art.
@@ -39,3 +41,7 @@ garobo:
 # The Allied battle lab holds the force shield, as the original's does.
 gatech:
 	Inherits@forceshield: ^ForceShield
+
+# A naval yard gives up no crew when sold, as upstream's give up none to the other sides.
+gayard:
+	-SpawnActorsOnSell@yuri:
