@@ -16,8 +16,12 @@ Player:
 			mind: 10
 			yuripr: 1
 			init: 90
+			ydog: 1
+			yadog: 1
 		UnitLimits:
 			adog: 4
+			ydog: 4
+			yadog: 4
 	# A list given again replaces the base mod's whole, so each repeats upstream's before the new types: its yards,
 	# barracks, factories and naval yards before the Yuri side's, its refineries before the deployed slave miner, its
 	# defences before the psychic tower, its aircraft before the siege chopper, its ships before the dreadnought, the

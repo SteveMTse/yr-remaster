@@ -93,3 +93,16 @@ init:
 		Weapon: UCPsychicJab
 	Armament@elite-garrison:
 		Weapon: UCElitePsychicJab
+
+# The Yuri side's dogs: the Soviet dog's kind and the Allied dog's, which a Yuri player trains once it holds a
+# barracks of that side, at any barracks of its own, as one queue serves them all (docs/design/yuri-infantry.md). They
+# bite as their kinds do; their name, cost, health, speed and sight come from the importer.
+ydog:
+	Inherits: dog
+	Buildable:
+		Prerequisites: ~nahand, ~player.yuri
+
+yadog:
+	Inherits: adog
+	Buildable:
+		Prerequisites: ~gapile, ~player.yuri
