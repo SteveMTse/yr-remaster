@@ -59,10 +59,11 @@ _FLAG_INHERIT_ROW_KEYS = frozenset({"ini", "list", "inherits_if", "default", "ke
 
 
 _GENERAL_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
-_GENERAL_ROW_OPTIONAL = frozenset({"with_trait"})
+_GENERAL_ROW_OPTIONAL = frozenset({"with_trait", "section", "actor"})
 
 
 _GENERAL_WEAPON_ROW_KEYS = frozenset({"prefix", "weapon"})
+_GENERAL_WEAPON_ROW_OPTIONAL = frozenset({"section", "spread", "requires_flag"})
 
 
 class RulesImportError(ValueError):
@@ -255,11 +256,12 @@ class FlagInheritRow:
 
 @dataclass(frozen=True)
 class GeneralRow:
-    """One actor field read from a key of `[General]`, which no actor's section holds (D-059).
+    """One actor field read from a key of a section no actor owns: `[General]`, or `section` (D-059, D-096).
 
     Every mapped actor whose resolved rules have exactly `trait` takes the key's value as `field`, as the
     dominator's power takes how far it reaches. A row may name a second trait, `with_trait`, that an actor
-    must also have, so that the row sets only those actors.
+    must also have, so that the row sets only those actors, or name the one `actor` it sets, mapped by a
+    list or not, as the psychic reveal's camera takes how far it sees.
     """
 
     ini: str
@@ -267,18 +269,25 @@ class GeneralRow:
     field: str
     conversion: str
     with_trait: str | None = None
+    section: str = "General"
+    actor: str | None = None
 
 
 @dataclass(frozen=True)
 class GeneralWeaponRow:
     """One weapon of ours with no INI section of its own (D-059).
 
-    `[General]` holds its damage as `<prefix>Damage` and names its INI warhead with `<prefix>Warhead`, and our
-    `weapon` takes the damage and the warhead's Verses as a missile's two weapons do.
+    A section, `[General]` unless the row names another, holds its damage as `<prefix>Damage` and names its
+    INI warhead with `<prefix>Warhead`, and our `weapon` takes the damage and the warhead's Verses as a
+    missile's two weapons do; with `spread`, also the warhead's spread and falloff. A row may name
+    `requires_flag`, a `[General]` key whose false value chooses a mode the weapon doesn't play (D-096).
     """
 
     prefix: str
     weapon: str
+    section: str = "General"
+    spread: bool = False
+    requires_flag: str | None = None
 
 
 @dataclass(frozen=True)
@@ -597,6 +606,8 @@ def _general_rows(data: dict[str, object]) -> tuple[GeneralRow, ...]:
             field=_text(entry, "field", where),
             conversion=_conversion(entry, where),
             with_trait=_text(entry, "with_trait", where) if "with_trait" in entry else None,
+            section=_text(entry, "section", where) if "section" in entry else "General",
+            actor=_text(entry, "actor", where) if "actor" in entry else None,
         )
         for where, entry in _entries(data, "general", _GENERAL_ROW_KEYS, _GENERAL_ROW_OPTIONAL)
     )
@@ -605,8 +616,16 @@ def _general_rows(data: dict[str, object]) -> tuple[GeneralRow, ...]:
 def _general_weapon_rows(data: dict[str, object]) -> tuple[GeneralWeaponRow, ...]:
     """Read the [[general_weapon]] table out of the mapping table."""
     return tuple(
-        GeneralWeaponRow(prefix=_text(entry, "prefix", where), weapon=_text(entry, "weapon", where))
-        for where, entry in _entries(data, "general_weapon", _GENERAL_WEAPON_ROW_KEYS)
+        GeneralWeaponRow(
+            prefix=_text(entry, "prefix", where),
+            weapon=_text(entry, "weapon", where),
+            section=_text(entry, "section", where) if "section" in entry else "General",
+            spread=_boolean(entry, "spread", where) if "spread" in entry else False,
+            requires_flag=_text(entry, "requires_flag", where) if "requires_flag" in entry else None,
+        )
+        for where, entry in _entries(
+            data, "general_weapon", _GENERAL_WEAPON_ROW_KEYS, _GENERAL_WEAPON_ROW_OPTIONAL
+        )
     )
 
 
@@ -1340,19 +1359,22 @@ def _import_general(
     tree: Tree,
     summary: ImportSummary,
 ) -> None:
-    """Import each `[[general]]` row's key from `[General]` into the actors that have its trait (D-059).
+    """Import each `[[general]]` row's key from its section into the actors that have its trait (D-059).
 
-    A row that names `with_trait` sets only the actors whose node also has that trait.
+    A row that names `with_trait` sets only the actors whose node also has that trait, and one that names an
+    `actor` sets only that actor (D-096).
     """
-    general = rules.section("General")
     for row in mapping.general_rows:
-        if general is None:
-            summary.kept.append(
-                f"[General]: missing, so every {row.trait} keeps its hand-written {row.field}"
-            )
+        section = rules.section(row.section)
+        if section is None:
+            whom = f"every {row.trait}" if row.actor is None else f"{row.actor}'s {row.trait}"
+            summary.kept.append(f"[{row.section}]: missing, so {whom} keeps its hand-written {row.field}")
             continue
-        text = _read(general, row.ini, row.conversion, summary)
+        text = _read(section, row.ini, row.conversion, summary)
         if text is None:
+            continue
+        if row.actor is not None:
+            _import_general_actor(row.actor, row, text, actors, tree, summary=summary)
             continue
         for actor_key, _, node in _mapped_actors(rules, mapping, actors):
             if row.with_trait is not None and row.with_trait not in node.nodes:
@@ -1361,6 +1383,23 @@ def _import_general(
             if trait_node is None:
                 continue
             _store(tree, (actor_key, row.trait, row.field), text, _current(trait_node, row.field), summary)
+
+
+def _import_general_actor(
+    actor: str, row: GeneralRow, text: str, actors: dict[str, Node], tree: Tree, *, summary: ImportSummary
+) -> None:
+    """Store a `[[general]]` row's value in the one actor it names, which no list need map."""
+    node = actors.get(actor)
+    if node is None:
+        summary.kept.append(f"{actor}: no such actor, so [{row.section}] {row.ini} sets nothing")
+        return
+    if row.with_trait is not None and row.with_trait not in node.nodes:
+        return
+    trait_node = node.nodes.get(row.trait)
+    if trait_node is None:
+        summary.kept.append(f"{actor}: no {row.trait}, so [{row.section}] {row.ini} sets nothing")
+        return
+    _store(tree, (actor, row.trait, row.field), text, _current(trait_node, row.field), summary)
 
 
 def _import_spawners(
@@ -1730,6 +1769,46 @@ def _import_verses(
         _store(tree, (*path, "Versus", armor), str(percent), current, summary)
 
 
+def _import_spread(
+    rules: IniFile,
+    warhead_name: str,
+    *,
+    warhead_node: Node,
+    path: tuple[str, ...],
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Import an INI warhead's spread, and its share of damage at the edge, into the SpreadDamage at `path`.
+
+    The damage falls off from the whole at the centre to `PercentAtMax` of it, the whole if the warhead names
+    none, at `CellSpread` cells. A warhead with no section or no spread keeps the hand-written Range and
+    Falloff, as does one whose spread or share can't be read.
+    """
+    section = rules.section(warhead_name)
+    spread = None if section is None else section.get("CellSpread")
+    if section is None or spread is None:
+        return
+    cells = _converted(spread.text, CONVERSIONS["cells"], section.name, "CellSpread", summary)
+    if cells is None:
+        return
+    if cells == "0c0":
+        summary.kept.append(
+            f"[{section.name}] CellSpread={spread.text}: no spread, "
+            f"so {path[0]} keeps its hand-written Range and Falloff"
+        )
+        return
+    at_max = section.get("PercentAtMax")
+    share = (
+        "100"
+        if at_max is None
+        else _converted(at_max.text, CONVERSIONS["percent"], section.name, "PercentAtMax", summary)
+    )
+    if share is None:
+        return
+    _store(tree, (*path, "Range"), f"0, {cells}", _current(warhead_node, "Range"), summary)
+    _store(tree, (*path, "Falloff"), f"100, {share}", _current(warhead_node, "Falloff"), summary)
+
+
 def _keep_warhead_type(tree: Tree, weapon_key: str, warhead_key: str, warhead_node: Node) -> None:
     """Write a warhead's own type back onto the written weapon.
 
@@ -1861,7 +1940,7 @@ def _import_general_warhead(
     rules: IniFile,
     mapping: Mapping,
     *,
-    general: IniSection,
+    section: IniSection,
     weapon_key: str,
     node: Node,
     tree: Tree,
@@ -1869,12 +1948,14 @@ def _import_general_warhead(
     string_keys: frozenset[str],
     damage_prefix: str,
     warhead_name: str | None,
+    spread: bool = False,
 ) -> None:
-    """Import a weapon's damage from `[General]`'s keys under `damage_prefix` into its one damage warhead, and
-    that warhead's Versus from the Verses of the INI warhead `warhead_name`.
+    """Import a weapon's damage from `section`'s keys under `damage_prefix` into its one damage warhead, and
+    that warhead's Versus from the Verses of the INI warhead `warhead_name`, and with `spread` its spread too.
 
-    A weapon without exactly one damage warhead keeps its hand-written damage, and one whose INI warhead has
-    no name keeps its hand-written Versus. An override that sets fields of a warhead must repeat its type.
+    A weapon without exactly one damage warhead keeps its hand-written damage, and one whose INI warhead
+    has no name keeps its hand-written Versus and spread. An override that sets fields of a warhead must
+    repeat its type.
     """
     damage_key = _one_damage_warhead(node, mapping, summary)
     if damage_key is None:
@@ -1882,7 +1963,7 @@ def _import_general_warhead(
     warhead_node = node.nodes[damage_key]
     for row in mapping.damage_warhead_rows:
         _import_row(
-            general,
+            section,
             replace(row, ini=damage_prefix + row.ini),
             node=warhead_node,
             path=(weapon_key, damage_key),
@@ -1901,6 +1982,15 @@ def _import_general_warhead(
             tree=tree,
             summary=summary,
         )
+        if spread:
+            _import_spread(
+                rules,
+                warhead_name,
+                warhead_node=warhead_node,
+                path=(weapon_key, damage_key),
+                tree=tree,
+                summary=summary,
+            )
 
     _keep_warhead_type(tree, weapon_key, damage_key, warhead_node)
 
@@ -1955,7 +2045,7 @@ def _import_missile_weapons(
         _import_general_warhead(
             rules,
             mapping,
-            general=general,
+            section=general,
             weapon_key=weapon_key,
             node=missile_weapon,
             tree=weapon_tree,
@@ -2027,13 +2117,24 @@ def _import_general_weapons(
     *,
     string_keys: frozenset[str],
 ) -> None:
-    """Import the damage and Versus of each `[[general_weapon]]` row's weapon from `[General]` (D-059)."""
+    """Import the damage and Versus of each `[[general_weapon]]` row's weapon from its section (D-059, D-096).
+
+    A row whose `requires_flag` the files set false keeps its weapon's hand-written values, and says so.
+    """
     folded_weapons = _by_folded_name(weapons, "weapon")
     general = rules.section("General")
     for row in mapping.general_weapon_rows:
-        if general is None:
+        flag = None if general is None or row.requires_flag is None else general.get(row.requires_flag)
+        if flag is not None and not ini_bool(flag.text, default=True):
             summary.kept.append(
-                f"[General]: missing, so {row.weapon} keeps its hand-written damage and Versus"
+                f"[General] {row.requires_flag}={flag.text}: the files choose a mode that {row.weapon} "
+                "doesn't play, so it keeps its hand-written values"
+            )
+            continue
+        section = rules.section(row.section)
+        if section is None:
+            summary.kept.append(
+                f"[{row.section}]: missing, so {row.weapon} keeps its hand-written damage and Versus"
             )
             continue
         weapon_key = folded_weapons.get(row.weapon.casefold())
@@ -2042,11 +2143,11 @@ def _import_general_weapons(
             continue
         node = weapons[weapon_key]
         summary.weapons += 1
-        warhead = general.get(row.prefix + "Warhead")
+        warhead = section.get(row.prefix + "Warhead")
         _import_general_warhead(
             rules,
             mapping,
-            general=general,
+            section=section,
             weapon_key=weapon_key,
             node=node,
             tree=tree,
@@ -2054,6 +2155,7 @@ def _import_general_weapons(
             string_keys=string_keys,
             damage_prefix=row.prefix,
             warhead_name=None if warhead is None else warhead.text,
+            spread=row.spread,
         )
 
 
