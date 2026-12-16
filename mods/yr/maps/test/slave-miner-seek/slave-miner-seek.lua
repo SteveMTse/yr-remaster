@@ -630,7 +630,7 @@ HemmedInIsland = CPos.New(60, -12)
 -- cell it comes to. It takes how far to wall from where the island lies, so the two can't drift apart.
 WallAsNearAsIsland = function(cell)
 	local toIsland = HemmedInIsland - cell
-	local farthest = toIsland.X * toIsland.X + toIsland.Y * toIsland.Y
+	local farthestSquared = toIsland.X * toIsland.X + toIsland.Y * toIsland.Y
 
 	-- A square this many cells out from cell each way holds every cell as near as the island.
 	local span = math.abs(toIsland.X) + math.abs(toIsland.Y)
@@ -638,7 +638,7 @@ WallAsNearAsIsland = function(cell)
 	for x = -span, span do
 		for y = -span, span do
 			local at = CPos.New(cell.X + x, cell.Y + y)
-			if x * x + y * y <= farthest and at ~= cell and at ~= HemmedInIsland and Map.TerrainType(at) ~= "Water" then
+			if x * x + y * y <= farthestSquared and at ~= cell and at ~= HemmedInIsland and Map.TerrainType(at) ~= "Water" then
 				walls[#walls + 1] = Actor.Create("gawall", true, { Owner = Neutral, Location = at })
 			end
 		end
