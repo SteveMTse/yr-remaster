@@ -78,7 +78,14 @@ namespace OpenRA.Mods.YR.UtilityCommands
 						keys = Array.Empty<string>();
 
 					writer.WritePropertyName(name);
-					WriteWeapon(ruleset.Weapons[name], keys, writer);
+					try
+					{
+						WriteWeapon(ruleset.Weapons[name], keys, writer);
+					}
+					catch (InvalidOperationException e)
+					{
+						throw new InvalidOperationException($"weapon {name}: {e.Message}", e);
+					}
 				}
 
 				writer.WriteEndObject();
@@ -215,7 +222,6 @@ namespace OpenRA.Mods.YR.UtilityCommands
 			return string.Join(" ", rows);
 		}
 
-		/// <summary>Writes an object's loaded fields as a JSON object, each named as in YAML.</summary>
 		/// <summary>
 		/// A set's members, as an array sorted ordinally: the engine prints a bit set in the order its
 		/// members were first allocated anywhere in the rules, which says nothing about this field.
@@ -243,6 +249,7 @@ namespace OpenRA.Mods.YR.UtilityCommands
 			return definition == typeof(BitSet<>) || definition == typeof(HashSet<>);
 		}
 
+		/// <summary>Writes an object's loaded fields as a JSON object, each named as in YAML.</summary>
 		public static void WriteFields(object loaded, Utf8JsonWriter writer)
 		{
 			var isWeapon = loaded is WeaponInfo;
