@@ -1,0 +1,5 @@
+# A Yuri player hears the Soviet announcer until M5 maps the original's sounds: without a prefix for the player's
+# country, the engine looks for a file that doesn't exist and plays nothing.
+Speech:
+	Prefixes:
+		yuri: csof

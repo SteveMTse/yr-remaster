@@ -300,7 +300,9 @@ parser, and our tools stay dependency-free.
   base, where other buildings may be placed near it, unless its section clears `BaseNormal`
   (ModEnc). A building that clears it loses `GivesBuildableArea`; a missing or unreadable
   flag keeps it. Upstream's naval yards have no build area already, and the row writes no
-  removal for a trait an actor lacks (M4c, `design/yuri-side.md`).
+  removal for a trait an actor lacks (M4c, `design/yuri-side.md`). A removal written for a
+  type reaches the types that inherit it, as each Yuri type inherits its counterpart; D-083
+  says what that leaves to M5.
 - **Buildings open to control** (`[[flag_inherit]]`): the original makes a building immune
   to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
   section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under
@@ -357,7 +359,8 @@ sidebar art of its own but its radar's insignia, and its country needs a flag
   radar's shape at its centre and scaled to its size, as upstream's Soviet insignia is.
 
 Each image is padded with transparency to sides that are powers of two, its picture at the
-top left, since the engine's OpenGL renderer refuses a chrome image of any other size.
+top left, since both renderers, the engine's OpenGL and our Metal, refuse a chrome image of
+any other size.
 
 The engine utility extracts the files (`--extract`, through `extract_game_files.py`) and
 turns the sprite's frames into PNG files (`--png`), so the sprite is read as the game reads

@@ -1,9 +1,66 @@
+# Yuri construction yard: the Soviet yard's kind, for the Yuri side (docs/design/yuri-side.md). It grants
+# structures.yuri, which every Yuri building asks for, and packs up into the Yuri MCV. Its name, cost, health, armor,
+# sight and size are the Soviet yard's until the importer replaces them with the original's. It gives up no infantry,
+# sold or destroyed, until the side's crews come with the part of M4 that finishes the side's infantry.
+yacnst:
+	Inherits: nacnst
+	-ProvidesPrerequisite@soviets:
+	ProvidesPrerequisite@yuri:
+		Prerequisite: structures.yuri
+	Transforms:
+		IntoActor: pcv
+	-SpawnSurvivors:
+
+# Yuri barracks: the Soviet barracks' kind, for the Yuri side. It grants barracks, as every side's barracks does, and
+# its own name. Its name, cost, health, armor, sight, power and size are the Soviet barracks' until the importer
+# replaces them with the original's. Its soldiers leave by the Soviet barracks' exits that lie before its first row
+# or column, which no foundation covers, whatever size the importer gives it: the engine would let a soldier out onto
+# a cell under the building itself. Its animation plays over its body whether or not it has power. It gives up no
+# infantry, sold or destroyed, until the side's crews come.
+yabrck:
+	Inherits: nahand
+	Buildable:
+		Prerequisites: power, ~structures.yuri
+	-ProvidesPrerequisite@cuba:
+	-ProvidesPrerequisite@iraq:
+	-Exit@2_0:
+	-Exit@2_1:
+	-Exit@0_2:
+	-Exit@1_2:
+	-Exit@2_2:
+	-SpawnSurvivors:
+	WithIdleOverlay@active:
+		Sequence: idle-active
+		RequiresCondition: !build-incomplete
+
+# Yuri wall: the Soviet wall's kind, for the Yuri side. Its name, cost, health and armor are the Soviet wall's until
+# the importer replaces them with the original's.
+gafwll:
+	Inherits: nawall
+	Buildable:
+		Prerequisites: yabrck, ~structures.yuri
+
+# Yuri war factory: the Soviet factory's kind, for the Yuri side. It grants its own name, which the side's types ask
+# for. Its name, cost, health, armor, sight, power and size are the Soviet factory's until the importer replaces them
+# with the original's. Its parts play as the Soviet factory's do, from the same kinds of art.
+yaweap:
+	Inherits: naweap
+	Buildable:
+		Prerequisites: refinery, yabrck, ~structures.yuri
+	-ProvidesPrerequisite@libya:
+	-ProvidesPrerequisite@russia:
+	-SpawnSurvivors:
+
 # Psychic tower: a defence whose control weapon takes the enemies in its range on its own, up to as many as it may hold,
 # and only while powered; without power it fires at nothing and keeps what it holds. Its name, cost, health, armor,
-# sight and power are tesla's, and its size one cell, until the importer replaces them with the original's. The Yuri
-# side, M4c, makes it buildable.
+# sight and power are tesla's, and its size one cell, until the importer replaces them with the original's.
 yapsyt:
 	Inherits: ^SupportBuilding
+	Buildable:
+		Queue: Support
+		BuildPaletteOrder: 40
+		Prerequisites: napsis, ~structures.yuri
+		Description: actor-yapsyt.description
 	Valued:
 		Cost: 1500
 	Tooltip:
@@ -45,9 +102,15 @@ yapsyt:
 # Psychic dominator: its power, charged and powered, blasts the cell it is aimed at, then takes for good every enemy
 # unit left near it (D-059). Its name, cost, health, armor, sight, power and charge time are nairon's, and its size one
 # cell, until the importer replaces them with the original's, as it does the blast's damage, the reach of the take and
-# when the blast fires. The Yuri side, M4c, makes it buildable.
+# when the blast fires. One may stand at a time, and only where the lobby allows superweapons, as upstream's.
 yappet:
 	Inherits: ^BaseBuilding
+	Buildable:
+		Queue: Support
+		BuildPaletteOrder: 80
+		BuildLimit: 1
+		Prerequisites: yatech, ~structures.yuri, ~techlevel.unrestricted
+		Description: actor-yappet.description
 	Valued:
 		Cost: 2500
 	Tooltip:
@@ -92,10 +155,16 @@ yappet:
 # Grinder: its owner's infantry and vehicles go into it, each paid for and removed (docs/design/grinder.md). Its name,
 # cost, health, armor, sight and power are narefn's, its size one cell, and the share of a unit's cost it pays a human
 # player what selling pays back, until the importer replaces them with the original's. A unit goes into it only once
-# it is built. Its grinding plays over its body in place of its active animation (D-068). The Yuri side, M4c, makes it
-# buildable.
+# it is built. Its grinding plays over its body in place of its active animation (D-068). It grants its own name, which
+# a type of the side asks for.
 yagrnd:
 	Inherits: ^BaseBuilding
+	Buildable:
+		Queue: Building
+		BuildPaletteOrder: 70
+		Prerequisites: yaweap, ~structures.yuri
+		Description: actor-yagrnd.description
+	ProvidesPrerequisite@default:
 	Valued:
 		Cost: 2000
 	Tooltip:
@@ -135,8 +204,16 @@ yagrnd:
 # bring it. It may stand on ore, and undeploys into smin as its owner orders or on its own to move up to ore nearer
 # (docs/design/slave-miner.md). Its name, cost, health, armor, sight and power are the refinery's, its size one cell
 # and its slaves one, until the importer replaces them with the original's; it undeploys as the construction yard does.
+# Like every refinery it grants refinery, as the slave miner does in its other form.
 yarefn:
 	Inherits: ^BaseBuilding
+	Buildable:
+		Queue: Building
+		BuildPaletteOrder: 30
+		Prerequisites: power, ~structures.yuri
+		Description: actor-yarefn.description
+	ProvidesPrerequisite:
+		Prerequisite: refinery
 	Valued:
 		Cost: 2000
 	Tooltip:
@@ -174,3 +251,30 @@ yarefn:
 	WithIdleOverlay@idle:
 		Sequence: idle-overlay
 		RequiresCondition: !build-incomplete
+
+# Yuri naval yard: the Soviet naval yard's kind, for the Yuri side. It grants its own name, which the side's types ask
+# for. Its name, cost, health, armor, sight, power and size are the Soviet yard's until the importer replaces them with
+# the original's. While it builds it plays an animation of its own, having no lights of the Soviet yard's kind.
+yayard:
+	Inherits: nayard
+	Buildable:
+		Prerequisites: power, refinery, ~structures.yuri
+	-WithProductionOverlay@lights:
+	WithProductionOverlay@production:
+		Sequence: production
+		RequiresCondition: !build-incomplete
+
+# Yuri tech centre: the Soviet tech centre's kind, for the Yuri side, with its force shield. It grants its own name,
+# which the side's types ask for. Its name, cost, health, armor, sight, power and size are the Soviet tech centre's
+# until the importer replaces them with the original's. A spy who enters it gives its player the Yuri side's stolen
+# technology rather than the Soviet side's. Its animation plays over its body while it has power.
+yatech:
+	Inherits: natech
+	Buildable:
+		Prerequisites: yaweap, radar, ~structures.yuri
+	InfiltrateForSupportPower:
+		Proxy: yuri.tech.infiltrated
+	-SpawnSurvivors:
+	WithIdleOverlay@active:
+		Sequence: idle-active
+		RequiresCondition: !lowpower && !build-incomplete

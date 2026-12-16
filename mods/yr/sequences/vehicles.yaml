@@ -17,9 +17,29 @@ dred:
 	icon:
 		Filename: dredicon.shp
 
-# The Mastermind's body is a voxel model; its only sprites are a held unit's overlay until M4c gives it an icon.
+# The Yuri MCV's body is a voxel model; its sprites are a held unit's overlay and its icon.
+pcv:
+	Inherits@MC: ^MindControllable
+	icon:
+		Filename: ypcvicon.shp
+
+# Upstream's Yuri light tank gets the Rhino's gun flash, which the Rhino's kind of gun it fires needs, and its own icon.
+ltnk:
+	Inherits@Muzzle: ^WithCannonMuzzle
+	icon:
+		Filename: ltnkicon.shp
+
+# The Yuri hover transport's body is a voxel model; its sprites are a held unit's overlay and its icon.
+yhvr:
+	Inherits@MC: ^MindControllable
+	icon:
+		Filename: yhvricon.shp
+
+# The Mastermind's body is a voxel model; its sprites are a held unit's overlay and its icon.
 mind:
 	Inherits@MC: ^MindControllable
+	icon:
+		Filename: mindicon.shp
 
 # The slave miner's body and turret are voxel models; its sprites are its gun's flash, a held unit's overlay and
 # its icon.

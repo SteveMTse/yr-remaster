@@ -72,6 +72,9 @@ jumpjet:
 ^Ship:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
+	# The Yuri naval yard repairs ships as the other two do; upstream's list names only those two.
+	Repairable:
+		RepairActors: gayard, nayard, yayard
 
 # The original counts these among its vehicles too, so its plant discounts them, though upstream builds the Kirov and
 # the Night Hawk as aircraft and the dolphin and the giant squid as sea creatures of their own. The rules import
@@ -84,9 +87,14 @@ shad:
 
 dlph:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
+	# The dolphin and the giant squid name the yards that repair them themselves.
+	Repairable:
+		RepairActors: gayard, nayard, yayard
 
 sqd:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
+	Repairable:
+		RepairActors: gayard, nayard, yayard
 
 # A force shield leaves the buildings under it unharmed for a while and tints them blue. Only buildings can take it,
 # so it passes over units.

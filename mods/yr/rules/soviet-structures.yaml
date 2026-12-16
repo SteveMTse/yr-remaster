@@ -104,3 +104,7 @@ naradr:
 # The Soviet battle lab holds the force shield, as the original's does.
 natech:
 	Inherits@forceshield: ^ForceShield
+
+# The psychic sensor grants its own name, which the Yuri side's types that need one ask for.
+napsis:
+	ProvidesPrerequisite@default:

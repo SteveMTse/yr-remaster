@@ -1,4 +1,11 @@
-## Rules: descriptions of the actors upstream lacks; their names come from the imported string table
+## Rules: descriptions of the Yuri country and of the actors upstream lacks; their names come from the imported string
+## table
+
+faction-yuri =
+    .description =
+    Yuri
+    Takes enemies under mind control, mines ore
+    with slaves and grinds units into money.
 
 actor-ggi =
     .description =
@@ -72,7 +79,47 @@ actor-boris =
       Weak vs Vehicles, Aircraft
 
 actor-yappet =
+    .description =
+    Superweapon whose psychic blast takes control
+    of the enemy units in the area it strikes.
     .power-description =
     Blasts an area, then takes for good every enemy
     unit left in it that is on the ground and can be
     mind-controlled.
+
+actor-ltnk =
+    .description =
+    Light battle tank of the Yuri side.
+      Strong vs Vehicles
+      Weak vs Infantry, Aircraft
+
+actor-smin =
+    .description =
+    Mobile refinery whose slaves mine the ore around
+    it. Deploys to mine, and packs up to move on.
+      Strong vs Infantry
+      Weak vs Vehicles, Aircraft
+
+actor-yarefn =
+    .description =
+    Refinery whose slaves mine the ore around it.
+    Packs up into a slave miner to move on.
+
+actor-yagrnd =
+    .description =
+    Takes in your own infantry and vehicles,
+    and pays you for each.
+
+actor-yapsyt =
+    .description =
+    Defence that takes control of enemy units in
+    its range while powered.
+      Strong vs Infantry, Vehicles
+      Weak vs Aircraft
+
+actor-mind =
+    .description =
+    Tank that takes control of several enemy units,
+    but takes harm while it holds too many.
+      Strong vs Infantry, Vehicles
+      Weak vs Aircraft, Buildings

@@ -1,3 +1,167 @@
+# Yuri construction yard, whose parts play as upstream's Soviet yard's do, from the same kinds of art: the crane is the
+# body, so that it plays its build animation when a building is placed; the building itself is an overlay drawn
+# below it, and the active animation an overlay on top. The importer writes the frames of each and the offset the
+# yard's foundation gives it (sequences/imported, D-041); they run at the engine's default rate until M5 reads the art
+# rules' rates.
+yacnst:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ygcnst.shp
+	# The crane plays the generic file on every tileset: the snow one numbers its frames otherwise, and a sequence's
+	# frames can't differ by tileset. The damaged animations play other frames of the same files.
+	idle:
+		Filename: ygcnst_c.shp
+	damaged-idle:
+		Filename: ygcnst_c.shp
+	idle-normal:
+		TilesetFilenames:
+			SNOW: yacnst.shp
+		ZOffset: -1024
+	damaged-idle-normal:
+		TilesetFilenames:
+			SNOW: yacnst.shp
+		ZOffset: -1024
+	idle-top:
+		Filename: ygcnst_a.shp
+		TilesetFilenames:
+			SNOW: yacnst_a.shp
+	damaged-idle-top:
+		Filename: ygcnst_a.shp
+		TilesetFilenames:
+			SNOW: yacnst_a.shp
+	build:
+		Filename: ygcnst_b.shp
+		TilesetFilenames:
+			SNOW: yacnst_b.shp
+	damaged-build:
+		Filename: ygcnst_b.shp
+		TilesetFilenames:
+			SNOW: yacnst_b.shp
+	make:
+		Filename: ygcnstmk.shp
+		TilesetFilenames:
+			SNOW: yacnstmk.shp
+	icon:
+		Filename: yconicon.shp
+
+# Yuri barracks. The importer writes the frames of its body, its build-up and its animation, and the offset its
+# foundation gives it (sequences/imported, D-041). The animation runs at the engine's default rate until M5 reads the
+# art rules' rates.
+yabrck:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ygbrck.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yabrck.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yabrck.shp
+	idle-active:
+		Filename: ygbrck_a.shp
+		TilesetFilenames:
+			SNOW: yabrck_a.shp
+	# The damaged animation plays other frames of the same file.
+	damaged-idle-active:
+		Filename: ygbrck_a.shp
+		TilesetFilenames:
+			SNOW: yabrck_a.shp
+	make:
+		Filename: ygbrckmk.shp
+		TilesetFilenames:
+			SNOW: yabrckmk.shp
+	icon:
+		Filename: brckicon.shp
+
+# Yuri war factory, whose parts play as upstream's Soviet factory's do, from the same kinds of art and in the same
+# order of depth: the doors over the vehicle that leaves, the bib under the building, and the roof's two parts for
+# what leaves by air. Each part shows a frame of its file for damage, as the body does; the lights play a damaged
+# animation of their own. The importer writes the frames of each and the offset the factory's foundation gives it
+# (sequences/imported, D-041); the lights run at the engine's default rate until M5 reads the art rules' rates.
+yaweap:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ygweap.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yaweap.shp
+		ZOffset: -1536
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yaweap.shp
+		ZOffset: -1536
+	build-door:
+		Filename: ygweap_1.shp
+		TilesetFilenames:
+			SNOW: yaweap_1.shp
+		ZOffset: -1024
+	damaged-build-door:
+		Filename: ygweap_1.shp
+		TilesetFilenames:
+			SNOW: yaweap_1.shp
+		ZOffset: -1024
+	build-top:
+		Filename: ygweap_2.shp
+		TilesetFilenames:
+			SNOW: yaweap_2.shp
+		ZOffset: 1024
+	damaged-build-top:
+		Filename: ygweap_2.shp
+		TilesetFilenames:
+			SNOW: yaweap_2.shp
+		ZOffset: 1024
+	build-air-open:
+		Filename: ygweap_4.shp
+		TilesetFilenames:
+			SNOW: yaweap_4.shp
+	damaged-build-air-open:
+		Filename: ygweap_4.shp
+		TilesetFilenames:
+			SNOW: yaweap_4.shp
+	build-air-inside:
+		Filename: ygweap_3.shp
+		TilesetFilenames:
+			SNOW: yaweap_3.shp
+	damaged-build-air-inside:
+		Filename: ygweap_3.shp
+		TilesetFilenames:
+			SNOW: yaweap_3.shp
+	bib:
+		Filename: ygweapbb.shp
+		TilesetFilenames:
+			SNOW: yaweapbb.shp
+		ZOffset: -1024
+	damaged-bib:
+		Filename: ygweapbb.shp
+		TilesetFilenames:
+			SNOW: yaweapbb.shp
+		ZOffset: -1024
+	idle-lights:
+		Filename: ygweap_a.shp
+		TilesetFilenames:
+			SNOW: yaweap_a.shp
+	damaged-idle-lights:
+		Filename: ygweap_ad.shp
+		TilesetFilenames:
+			SNOW: yaweap_ad.shp
+	make:
+		Filename: ygweapmk.shp
+		TilesetFilenames:
+			SNOW: yaweapmk.shp
+	icon:
+		Filename: ywepicon.shp
+
+# Yuri wall: a generic file, and one for snow.
+gafwll:
+	Inherits: ^Wall
+	Defaults:
+		Filename: ggfwll.shp
+		TilesetFilenames:
+			SNOW: gafwll.shp
+	icon:
+		Filename: citwicon.shp
+		TilesetFilenames:
+
 # Psychic tower. Its animation plays over its body while it is powered; the importer writes the frames of the
 # animation and of its build-up, and the offset its foundation gives it (sequences/imported, D-041). The animation
 # runs at the engine's default rate until M5 reads the art rules' rates.
@@ -121,3 +285,86 @@ yarefn:
 			SNOW: yarefnmk.shp
 	icon:
 		Filename: sminicon.shp
+
+# Yuri naval yard, whose parts play as upstream's Soviet yard's do where it has their kind: its crane and its waves all
+# the time, its repair while it repairs. While it builds it plays its own animation, over its body as the Soviet yard's
+# lights are. The importer writes the frames of each and the offset the yard's foundation gives it (sequences/imported,
+# D-041); they run at the engine's default rate until M5 reads the art rules' rates.
+yayard:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ygyard.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yayard.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yayard.shp
+	idle-crane:
+		Filename: ygyard_a.shp
+		TilesetFilenames:
+			SNOW: yayard_a.shp
+	damaged-idle-crane:
+		Filename: ygyard_a.shp
+		TilesetFilenames:
+			SNOW: yayard_a.shp
+	idle-waves:
+		Filename: ygyard_c.shp
+		TilesetFilenames:
+			SNOW: yayard_c.shp
+	damaged-idle-waves:
+		Filename: ygyard_c.shp
+		TilesetFilenames:
+			SNOW: yayard_c.shp
+	production:
+		Filename: ygyard_d.shp
+		TilesetFilenames:
+			SNOW: yayard_d.shp
+		ZOffset: 256
+	damaged-production:
+		Filename: ygyard_d.shp
+		TilesetFilenames:
+			SNOW: yayard_d.shp
+		ZOffset: 256
+	repair:
+		Filename: ygyard_s.shp
+		TilesetFilenames:
+			SNOW: yayard_s.shp
+	damaged-repair:
+		Filename: ygyard_s.shp
+		TilesetFilenames:
+			SNOW: yayard_s.shp
+	make:
+		Filename: ygyardmk.shp
+		TilesetFilenames:
+			SNOW: yayardmk.shp
+	icon:
+		Filename: yyrdicon.shp
+
+# Yuri tech centre, whose animation plays over its body while it has power. The importer writes the frames of each and
+# the offset the centre's foundation gives it (sequences/imported, D-041); the animation runs at the engine's default
+# rate until M5 reads the art rules' rates.
+yatech:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ygtech.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yatech.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yatech.shp
+	idle-active:
+		Filename: ygtech_a.shp
+		TilesetFilenames:
+			SNOW: yatech_a.shp
+	damaged-idle-active:
+		Filename: ygtech_a.shp
+		TilesetFilenames:
+			SNOW: yatech_a.shp
+	make:
+		Filename: ygtechmk.shp
+		TilesetFilenames:
+			SNOW: yatechmk.shp
+	icon:
+		Filename: ytchicon.shp

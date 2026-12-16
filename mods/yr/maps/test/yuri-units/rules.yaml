@@ -1,0 +1,14 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yuri-units.lua
+	MissionData:
+		Briefing: Regression test for the Yuri side's units. Runs by itself and writes its results to lua.log.
+
+# Each queue trains its units one after another, so each comes in seconds.
+Player:
+	ClassicProductionQueue@Infantry:
+		BuildDurationModifier: 20
+	ClassicProductionQueue@Vehicle:
+		BuildDurationModifier: 20
+	ClassicProductionQueue@Ship:
+		BuildDurationModifier: 20

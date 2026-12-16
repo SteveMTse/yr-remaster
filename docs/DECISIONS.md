@@ -1503,3 +1503,34 @@ upstream's art for the nine countries it covers, a change beyond the Yuri side.
 Consequences: in the lobby's list the Yuri flag reads the other way round from its
 neighbours. Taking every country's flag from his files instead is a change to
 `ui_art.toml` and the chrome's `flags` regions.
+
+## D-083 — The Yuri side's types inherit their Soviet counterparts (2026-12-16, M4)
+Context: M4c's new Yuri types need no new mechanic: the yard, barracks, factory, naval
+yard, tech centre and wall, the MCV, engineer, light tank and hover transport each do
+what a Soviet or Allied type of upstream's already does. What is the side's own is its
+prerequisites and grants, what its yard and MCV turn into, its art, and its name and
+numbers, which the importers give.
+Decision: each inherits its counterpart, as M3's `sengineer` inherits `engineer`, and
+overrides only what is the side's own: `yacnst` inherits `nacnst`, `pcv` inherits
+`smcv`, and so on. It drops what belongs to the counterpart's side: Soviet survivors,
+the Soviet countries' grants.
+Rejected: writing each out on the shared templates, as M4b's buildings are, since each
+would copy dozens of its counterpart's lines and stop following upstream's changes to
+them; and new shared templates for each kind of building, which upstream's own blocks
+wouldn't use, so the copies would stay.
+Consequences: a change upstream makes to a Soviet type reaches its Yuri counterpart
+unless the Yuri type overrides it, and a Soviet-only trait added to a counterpart later
+has to be dropped from the Yuri type too. Whatever is sized for the counterpart's
+foundation stays a placeholder where the importer gives the Yuri building another: the
+barracks keeps only the exits that no foundation covers. The importer writes only the
+keys that a type's own section holds, and the counterpart's imported values merge into
+the counterpart before the inheritance resolves, so a key that the Yuri type's section
+leaves out keeps the counterpart's value where the original would take its default. A
+removal row's flag, the build-area row's among them, reaches further: a removal written
+for the counterpart reaches the Yuri type through the inheritance whether the type's
+section leaves the flag out or gives it the value that keeps the trait, and where both
+sections give it the value that removes the trait, each gets the removal, so the engine,
+finding nothing left to remove from the Yuri type, refuses the rules as it loads them.
+M5's rules diff compares each type's effective values with the original's, defaults
+included, and so finds any such key or flag; making the removals follow the inheritance
+comes with it.

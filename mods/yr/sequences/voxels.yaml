@@ -39,6 +39,14 @@ bpln:
 mind:
 	idle: mind
 
+# The Yuri MCV.
+pcv:
+	idle:
+
+# The Yuri hover transport.
+yhvr:
+	idle:
+
 # The slave miner.
 smin:
 	idle: smin

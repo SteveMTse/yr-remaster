@@ -1,5 +1,6 @@
 # Soldiers whose animations tools/import/sequences_from_art.py imports from the game's art rules into
-# sequences/imported/infantry.yaml, which mod.yaml loads after this file: each image's file and icon.
+# sequences/imported/infantry.yaml, which mod.yaml loads after this file: each image's file and icon. Then
+# upstream's soldiers whose icons the original's art changes.
 # See docs/design/m3a-rules.md.
 
 # Upstream's soldier template without the animations the import writes, so that one the art rules
@@ -38,3 +39,14 @@ slav:
 		Filename: slav.shp
 	icon:
 		Filename: e2icon.shp
+
+# Yuri's icon is the original's.
+yuri:
+	icon:
+		Filename: yclnicon.shp
+
+# The Yuri engineer is drawn as the engineer, with an icon of its own.
+yengineer:
+	Inherits: engineer
+	icon:
+		Filename: yengicon.shp

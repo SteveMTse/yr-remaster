@@ -17,9 +17,9 @@ from ini import IniFile, IniSection
 # The art key whose sequence is a build-up; every other listed key names an animation's art section.
 BUILDUP_KEY = "Buildup"
 
-# Keys of our own, not the art rules', for the building's image itself: its file holds the building's frames,
-# then as many shadows, and as upstream's structure template has it, frame 0 is the building and frame 1 its
-# damage.
+# Keys of our own, not the art rules', for a still part laid out as the building's image is: its file holds
+# the part's frames, then as many shadows, and as upstream's structure template has it, frame 0 is the part
+# and frame 1 its damage. The image itself is such a part, and so are a bib and a factory's doors.
 BODY_FRAMES: dict[str, int] = {"Body": 0, "DamagedBody": 1}
 
 # The art key that gives a building's size, from which the import places its image.
@@ -65,7 +65,7 @@ def sequence_frames(
     Any other key names an animation's art section: `Start` is its `LoopStart` and `Length` is `LoopEnd` minus
     `LoopStart`. When the section's `Shadow` is true, shadows follow all of the file's frames, so
     `ShadowStart` is half of `frames` plus `LoopStart`, and the loop must fit in the first half. A
-    `BODY_FRAMES` key plays that frame of the building's image: `Start` is the frame and `ShadowStart` half of
+    `BODY_FRAMES` key plays that frame of a still part: `Start` is the frame and `ShadowStart` half of
     `frames` past it.
     A missing art section or key, a loop key that isn't an integer, a loop that is empty, starts below 0 or
     doesn't fit, a body frame among the shadows, or an odd frame count where shadows follow is a

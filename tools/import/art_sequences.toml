@@ -77,6 +77,251 @@ key = "Buildup"
 file = "ngbnkrmk.shp"
 
 [[building]]
+image = "yacnst"
+art = "YACNST"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygcnstmk.shp"
+
+[[building.sequence]]
+name = "idle"
+key = "IdleAnim"
+file = "ygcnst_c.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "IdleAnimDamaged"
+file = "ygcnst_c.shp"
+
+[[building.sequence]]
+name = "idle-normal"
+key = "Body"
+file = "ygcnst.shp"
+
+[[building.sequence]]
+name = "damaged-idle-normal"
+key = "DamagedBody"
+file = "ygcnst.shp"
+
+[[building.sequence]]
+name = "idle-top"
+key = "ActiveAnim"
+file = "ygcnst_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-top"
+key = "ActiveAnimDamaged"
+file = "ygcnst_a.shp"
+
+[[building.sequence]]
+name = "build"
+key = "ProductionAnim"
+file = "ygcnst_b.shp"
+
+[[building.sequence]]
+name = "damaged-build"
+key = "ProductionAnimDamaged"
+file = "ygcnst_b.shp"
+
+[[building]]
+image = "yabrck"
+art = "YABRCK"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygbrckmk.shp"
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "ygbrck.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "ygbrck.shp"
+
+[[building.sequence]]
+name = "idle-active"
+key = "ActiveAnim"
+file = "ygbrck_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-active"
+key = "ActiveAnimDamaged"
+file = "ygbrck_a.shp"
+
+[[building]]
+image = "yaweap"
+art = "YAWEAP"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygweapmk.shp"
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "ygweap.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "ygweap.shp"
+
+[[building.sequence]]
+name = "build-door"
+key = "Body"
+file = "ygweap_1.shp"
+
+[[building.sequence]]
+name = "damaged-build-door"
+key = "DamagedBody"
+file = "ygweap_1.shp"
+
+[[building.sequence]]
+name = "build-top"
+key = "Body"
+file = "ygweap_2.shp"
+
+[[building.sequence]]
+name = "damaged-build-top"
+key = "DamagedBody"
+file = "ygweap_2.shp"
+
+[[building.sequence]]
+name = "build-air-open"
+key = "Body"
+file = "ygweap_4.shp"
+
+[[building.sequence]]
+name = "damaged-build-air-open"
+key = "DamagedBody"
+file = "ygweap_4.shp"
+
+[[building.sequence]]
+name = "build-air-inside"
+key = "Body"
+file = "ygweap_3.shp"
+
+[[building.sequence]]
+name = "damaged-build-air-inside"
+key = "DamagedBody"
+file = "ygweap_3.shp"
+
+[[building.sequence]]
+name = "bib"
+key = "Body"
+file = "ygweapbb.shp"
+
+[[building.sequence]]
+name = "damaged-bib"
+key = "DamagedBody"
+file = "ygweapbb.shp"
+
+[[building.sequence]]
+name = "idle-lights"
+key = "ActiveAnim"
+file = "ygweap_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-lights"
+key = "ActiveAnimDamaged"
+file = "ygweap_ad.shp"
+
+[[building]]
+image = "yayard"
+art = "YAYARD"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygyardmk.shp"
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "ygyard.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "ygyard.shp"
+
+[[building.sequence]]
+name = "idle-crane"
+key = "IdleAnim"
+file = "ygyard_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-crane"
+key = "IdleAnimDamaged"
+file = "ygyard_a.shp"
+
+[[building.sequence]]
+name = "idle-waves"
+key = "ActiveAnimThree"
+file = "ygyard_c.shp"
+
+[[building.sequence]]
+name = "damaged-idle-waves"
+key = "ActiveAnimThreeDamaged"
+file = "ygyard_c.shp"
+
+[[building.sequence]]
+name = "production"
+key = "ProductionAnim"
+file = "ygyard_d.shp"
+
+[[building.sequence]]
+name = "damaged-production"
+key = "ProductionAnimDamaged"
+file = "ygyard_d.shp"
+
+[[building.sequence]]
+name = "repair"
+key = "SpecialAnim"
+file = "ygyard_s.shp"
+
+[[building.sequence]]
+name = "damaged-repair"
+key = "SpecialAnimDamaged"
+file = "ygyard_s.shp"
+
+[[building]]
+image = "yatech"
+art = "YATECH"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygtechmk.shp"
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "ygtech.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "ygtech.shp"
+
+[[building.sequence]]
+name = "idle-active"
+key = "ActiveAnim"
+file = "ygtech_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-active"
+key = "ActiveAnimDamaged"
+file = "ygtech_a.shp"
+
+[[building]]
 image = "yapsyt"
 art = "YAPSYT"
 
