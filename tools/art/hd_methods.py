@@ -142,11 +142,20 @@ def scale2x_frames(sources: Sequence[Source], k: int, band: HueBand) -> list[HdF
             frames.append(hd_frame(source, b"", k))
             continue
         big = scale_indices(source.indices, source.width, source.height, k)
+        if source.tile:
+            big = _with_tile_outline(big, scale_nearest(source.indices, source.width, source.height, 1, k))
         split = split_layers(
             big, source.width * k, source.height * k, source.palette, remap=source.remap, shadow=SHADOW
         )
         frames.append(hd_frame(source, hd_texels(split.colour, split, 1, _band_of(source, band)), k))
     return frames
+
+
+def _with_tile_outline(scaled: bytes, nearest: bytes) -> bytes:
+    """`scaled` cut to the outline of `nearest`, with holes filled from it. Scale2x rounds the
+    stair steps of a tile's diamond edge inward and outward, and a neighbouring tile's own
+    rounding doesn't fill the hole it leaves, so tiles keep their classic outline."""
+    return bytes(0 if near == 0 else (big or near) for big, near in zip(scaled, nearest, strict=True))
 
 
 def esrgan_frames(

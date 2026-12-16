@@ -139,6 +139,31 @@ def test_scale2x_frames() -> None:
     assert frames[0].rgba[28:32] == bytes([128, 128, 128, 255])
 
 
+def tile(indices: bytes, width: int, height: int) -> Source:
+    """A terrain tile source filling a cell of its own size."""
+    return Source(indices, width, height, width, height, 0, 0, GREY, frozenset(), True)
+
+
+@pytest.mark.parametrize(
+    ("indices", "width"),
+    [
+        # Scale2x would cut the inner corner of a stair step, leaving a hole at the tile's edge.
+        (bytes([0, 0, 0, 0, 200, 200, 0, 200, 200]), 3),
+        # Scale2x would grow into the empty corner, past the tile's edge.
+        (bytes([200, 200, 200, 0]), 2),
+    ],
+)
+def test_scale2x_keeps_a_tiles_outline(indices: bytes, width: int) -> None:
+    """A tile keeps its outline exactly as nearest scaling draws it, so neighbouring tiles meet
+    without gaps or overlaps; a sprite's outline is Scale2x's own."""
+    height = len(indices) // width
+    tiled = scale2x_frames([tile(indices, width, height)], 2, BAND)[0]
+    nearest = nearest_frames([tile(indices, width, height)], 2, BAND)[0]
+    assert tiled.rgba[3::4] == nearest.rgba[3::4]
+    sprited = scale2x_frames([sprite(indices, width, height)], 2, BAND)[0]
+    assert sprited.rgba[3::4] != nearest.rgba[3::4]
+
+
 class FakeEsrgan:
     """Stands in for upscale.realesrgan: records each call's images and model, and returns each
     image upscaled as solid grey."""
