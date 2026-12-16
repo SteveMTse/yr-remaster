@@ -17,16 +17,26 @@ import sys
 import tomllib
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
+from fractions import Fraction
 from typing import TypeVar
 
 import csf_to_fluent
 import footprints
 import mind_control
 import miniyaml
-from conversions import CONVERSIONS, OCCUPIER_CARGO_TYPE, ConversionError, csf_key, ini_bool, versus
+from conversions import (
+    CONVERSIONS,
+    OCCUPIER_CARGO_TYPE,
+    ConversionError,
+    csf_key,
+    ini_bool,
+    range_bonus_percent,
+    reach_bonus,
+    versus,
+)
 from csf import CsfError, parse_csf
 from extract_game_files import Runner, utility_command, utility_environment
-from ini import IniError, IniFile, IniSection, read_ini
+from ini import IniError, IniFile, IniSection, IniValue, read_ini
 from miniyaml import MiniYamlError, Node, Tree
 from output_paths import OutputPathError, check_output_path, write_atomically
 
@@ -59,10 +69,11 @@ _FLAG_INHERIT_ROW_KEYS = frozenset({"ini", "list", "inherits_if", "default", "ke
 
 
 _GENERAL_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
-_GENERAL_ROW_OPTIONAL = frozenset({"with_trait"})
+_GENERAL_ROW_OPTIONAL = frozenset({"with_trait", "section"})
 
 
 _GENERAL_WEAPON_ROW_KEYS = frozenset({"prefix", "weapon"})
+_RANGE_BONUS_ROW_KEYS = frozenset({"section", "ini", "weapon_keys", "trait", "field"})
 
 
 _GATTLING_ROW_KEYS = frozenset(
@@ -274,11 +285,12 @@ class FlagInheritRow:
 
 @dataclass(frozen=True)
 class GeneralRow:
-    """One actor field read from a key of `[General]`, which no actor's section holds (D-059).
+    """One actor field read from a key of a section no actor's section holds, `[General]` by default (D-059).
 
     Every mapped actor whose resolved rules have exactly `trait` takes the key's value as `field`, as the
     dominator's power takes how far it reaches. A row may name a second trait, `with_trait`, that an actor
-    must also have, so that the row sets only those actors.
+    must also have, so that the row sets only those actors. A row may also name the `section` it reads, as
+    the tank bunker's bonuses are read from `[CombatDamage]`.
     """
 
     ini: str
@@ -286,6 +298,24 @@ class GeneralRow:
     field: str
     conversion: str
     with_trait: str | None = None
+    section: str = "General"
+
+
+@dataclass(frozen=True)
+class RangeBonusRow:
+    """A bonus to reach, read from a key of a section no actor's section is (docs/design/tank-bunker.md).
+
+    The original adds `ini` cells to a weapon's reach, as a vehicle in a tank bunker reaches farther; the
+    engine multiplies a unit's reach by `trait`'s `field` instead, so the row writes, for each actor that has
+    `trait`, the percentage that gives the weapon named by the first of `weapon_keys` its section holds its
+    reach plus the bonus.
+    """
+
+    section: str
+    ini: str
+    weapon_keys: tuple[str, ...]
+    trait: str
+    field: str
 
 
 @dataclass(frozen=True)
@@ -348,6 +378,7 @@ class Mapping:
     flag_inherit_rows: tuple[FlagInheritRow, ...] = ()
     general_rows: tuple[GeneralRow, ...] = ()
     general_weapon_rows: tuple[GeneralWeaponRow, ...] = ()
+    range_bonus_rows: tuple[RangeBonusRow, ...] = ()
     gattlings: tuple[GattlingRow, ...] = ()
     harmless_warhead_flags: tuple[str, ...] = ()
 
@@ -665,6 +696,7 @@ def _general_rows(data: dict[str, object]) -> tuple[GeneralRow, ...]:
             field=_text(entry, "field", where),
             conversion=_conversion(entry, where),
             with_trait=_text(entry, "with_trait", where) if "with_trait" in entry else None,
+            section=_text(entry, "section", where) if "section" in entry else "General",
         )
         for where, entry in _entries(data, "general", _GENERAL_ROW_KEYS, _GENERAL_ROW_OPTIONAL)
     )
@@ -675,6 +707,20 @@ def _general_weapon_rows(data: dict[str, object]) -> tuple[GeneralWeaponRow, ...
     return tuple(
         GeneralWeaponRow(prefix=_text(entry, "prefix", where), weapon=_text(entry, "weapon", where))
         for where, entry in _entries(data, "general_weapon", _GENERAL_WEAPON_ROW_KEYS)
+    )
+
+
+def _range_bonus_rows(data: dict[str, object]) -> tuple[RangeBonusRow, ...]:
+    """Read the [[range_bonus]] table out of the mapping table."""
+    return tuple(
+        RangeBonusRow(
+            section=_text(entry, "section", where),
+            ini=_text(entry, "ini", where),
+            weapon_keys=_name_list(entry, "weapon_keys", where),
+            trait=_text(entry, "trait", where),
+            field=_text(entry, "field", where),
+        )
+        for where, entry in _entries(data, "range_bonus", _RANGE_BONUS_ROW_KEYS)
     )
 
 
@@ -704,6 +750,7 @@ def load_mapping(text: str) -> Mapping:
         "flag_inherit",
         "general",
         "general_weapon",
+        "range_bonus",
         "gattling",
         "harmless_warhead_flags",
     }
@@ -734,6 +781,7 @@ def load_mapping(text: str) -> Mapping:
         flag_inherit_rows=_flag_inherit_rows(parsed, known_lists),
         general_rows=_general_rows(parsed),
         general_weapon_rows=_general_weapon_rows(parsed),
+        range_bonus_rows=_range_bonus_rows(parsed),
         gattlings=_gattling_rows(parsed),
         harmless_warhead_flags=(
             _names(parsed, "harmless_warhead_flags") if "harmless_warhead_flags" in parsed else ()
@@ -1862,18 +1910,18 @@ def _import_general(
     tree: Tree,
     summary: ImportSummary,
 ) -> None:
-    """Import each `[[general]]` row's key from `[General]` into the actors that have its trait (D-059).
+    """Import each `[[general]]` row's key from its section into the actors that have its trait (D-059).
 
     A row that names `with_trait` sets only the actors whose node also has that trait.
     """
-    general = rules.section("General")
     for row in mapping.general_rows:
-        if general is None:
+        section = rules.section(row.section)
+        if section is None:
             summary.kept.append(
-                f"[General]: missing, so every {row.trait} keeps its hand-written {row.field}"
+                f"[{row.section}]: missing, so every {row.trait} keeps its hand-written {row.field}"
             )
             continue
-        text = _read(general, row.ini, row.conversion, summary)
+        text = _read(section, row.ini, row.conversion, summary)
         if text is None:
             continue
         for actor_key, _, node in _mapped_actors(rules, mapping, actors):
@@ -1881,6 +1929,71 @@ def _import_general(
                 continue
             trait_node = node.nodes.get(row.trait)
             if trait_node is None:
+                continue
+            _store(tree, (actor_key, row.trait, row.field), text, _current(trait_node, row.field), summary)
+
+
+def _first_value(section: IniSection, keys: tuple[str, ...]) -> IniValue | None:
+    """The value of the first of `keys` the section holds, or None when it holds none."""
+    for key in keys:
+        value = section.get(key)
+        if value is not None:
+            return value
+    return None
+
+
+def _with_bonus(bonus: Fraction) -> Callable[[str], str]:
+    """The conversion of a weapon's Range, in cells, to the percentage of it that adds `bonus` cells."""
+    return lambda cells: str(range_bonus_percent(cells, bonus))
+
+
+def _import_range_bonuses(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Import each `[[range_bonus]]` row's bonus as the reach percentage of the actors that have its trait.
+
+    The percentage is exact for the actor's first weapon; the original adds the same cells to its other
+    weapons, which a percentage of the first weapon's reach gives only roughly.
+    """
+    for row in mapping.range_bonus_rows:
+        section = rules.section(row.section)
+        if section is None:
+            summary.kept.append(
+                f"[{row.section}]: missing, so every {row.trait} keeps its hand-written {row.field}"
+            )
+            continue
+        value = section.get(row.ini)
+        if value is None:
+            continue
+        bonus = _converted(value.text, reach_bonus, section.name, row.ini, summary)
+        if bonus is None:
+            continue
+        to_percent = _with_bonus(bonus)
+        for actor_key, actor_section, node in _mapped_actors(rules, mapping, actors):
+            trait_node = node.nodes.get(row.trait)
+            if trait_node is None:
+                continue
+            weapon = _first_value(actor_section, row.weapon_keys)
+            if weapon is None:
+                summary.kept.append(
+                    f"[{actor_section.name}]: no {' or '.join(row.weapon_keys)}, so its {row.trait}"
+                    f" keeps its hand-written {row.field}"
+                )
+                continue
+            weapon_section = rules.section(weapon.text)
+            reach = None if weapon_section is None else weapon_section.get("Range")
+            if weapon_section is None or reach is None:
+                summary.kept.append(
+                    f"[{weapon.text}]: no Range, so [{actor_section.name}] keeps its hand-written"
+                    f" {row.trait} {row.field}"
+                )
+                continue
+            text = _converted(reach.text, to_percent, weapon_section.name, "Range", summary)
+            if text is None:
                 continue
             _store(tree, (actor_key, row.trait, row.field), text, _current(trait_node, row.field), summary)
 
@@ -2640,6 +2753,7 @@ def import_rules(
     _import_overloads(rules, mapping, actors, actor_tree, summary, controllers=controllers)
     _import_flag_inherits(rules, mapping, actors, actor_tree, summary)
     _import_general(rules, mapping, actors, actor_tree, summary)
+    _import_range_bonuses(rules, mapping, actors, actor_tree, summary)
     _import_general_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
     _import_spawners(rules, mapping, actors, actor_tree, summary)
     _import_occupant_powers(rules, mapping, actors, actor_tree, summary)

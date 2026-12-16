@@ -550,3 +550,33 @@ launcher_weapon = "CruiseLauncher"
 weapon = "CMisl"
 elite_weapon = "CMislE"
 
+# M4f: a vehicle's bonuses inside a tank bunker, which [CombatDamage] gives every vehicle alike
+# (docs/design/tank-bunker.md): its weapons' damage as a percentage, and how often they fire as the percentage of
+# their reload delay.
+[[general]]
+section = "CombatDamage"
+ini = "BunkerDamageMultiplier"
+trait = "FirepowerMultiplier@bunkered"
+field = "Modifier"
+conversion = "percent"
+
+[[general]]
+section = "CombatDamage"
+ini = "BunkerROFMultiplier"
+trait = "ReloadDelayMultiplier@bunkered"
+field = "Modifier"
+conversion = "reciprocal_percent"
+
+# M4f: a vehicle's extra reach inside a tank bunker, cells the original adds to its weapons' reach, as the
+# percentage of its first weapon's reach that adds them (docs/design/tank-bunker.md).
+[[range_bonus]]
+section = "CombatDamage"
+ini = "BunkerWeaponRangeBonus"
+weapon_keys = ["Primary", "Weapon1"]
+trait = "RangeMultiplier@bunkered"
+field = "Modifier"
+
+# M4f: a vehicle the original keeps out of tank bunkers takes neither the trait nor the bonuses it grants.
+[[removal]]
+ini = "Bunkerable"
+traits = ["Bunkerable", "FirepowerMultiplier@bunkered", "ReloadDelayMultiplier@bunkered", "RangeMultiplier@bunkered"]
