@@ -275,9 +275,6 @@ yatech:
 	InfiltrateForSupportPower:
 		Proxy: yuri.tech.infiltrated
 	-SpawnSurvivors:
-	GrantConditionOnPowerState@LOWPOWER:
-		Condition: lowpower
-		ValidPowerStates: Low, Critical
 	WithIdleOverlay@active:
 		Sequence: idle-active
 		RequiresCondition: !lowpower && !build-incomplete
