@@ -73,7 +73,8 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
       carriers' aircraft and a disguise's own name; the harness's own fixes; key families
       committed, per-type reasons private (D-130). The four test maps with aircraft pass
       with the new turn rates
-- [ ] M5a: reviews (two rounds, fixed), report, PR
+- [x] M5a: three review rounds (the last approves), M4d merged in, every commit checked,
+      `docs/reports/M5a.md`; PR open against `m4d-yuri-infantry`
 - [ ] M5b: drafted and reviewed, not yet committed (it stacks on M5a): the combat map
       (`cases.lua`, `combat.lua`), `tools/fidelity/combat.py` and its 37 tests, the report
       renderers and the `combat` subcommand
