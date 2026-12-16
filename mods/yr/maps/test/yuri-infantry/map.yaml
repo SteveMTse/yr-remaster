@@ -1,0 +1,63 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Yuri Infantry
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: yuri
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Enemies: Enemy, Allied
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: russia
+		Color: FE1100
+		Enemies: Tester
+	PlayerReference@Allied:
+		Name: Allied
+		Faction: america
+		Color: 2BD94C
+		Enemies: Tester
+
+Actors:
+	SoldBarracks: yabrck
+		Owner: Tester
+		Location: 80,24
+	SoldYard: yacnst
+		Owner: Tester
+		Location: 90,24
+	TakenBarracks: nahand
+		Owner: Enemy
+		Location: 100,24
+
+Rules: yr|rules/test-map.yaml, rules.yaml
