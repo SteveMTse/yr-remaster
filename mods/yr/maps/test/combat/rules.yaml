@@ -1,0 +1,15 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, cases.lua, combat.lua
+	MissionData:
+		Briefing: Plays every duel of cases.lua at once and logs how each went; tools/fidelity/combat.py judges the log.
+	# A crate's bonus would change a duel's damage or speed.
+	-CrateSpawner:
+
+# The harness's formula leaves prone damage out, so infantry here still go prone but take full
+# damage there; removing TakeCover would break the infantry that remove it themselves.
+^Infantry:
+	TakeCover:
+		DamageModifiers:
+			Prone50Percent: 100
+			Prone70Percent: 100

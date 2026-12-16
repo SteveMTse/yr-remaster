@@ -75,9 +75,11 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
       with the new turn rates
 - [x] M5a: three review rounds (the last approves), M4d merged in, every commit checked,
       `docs/reports/M5a.md`; PR open against `m4d-yuri-infantry`
-- [ ] M5b: drafted and reviewed, not yet committed (it stacks on M5a): the combat map
-      (`cases.lua`, `combat.lua`), `tools/fidelity/combat.py` and its 37 tests, the report
-      renderers and the `combat` subcommand
+- [x] M5b: committed on `m5b-combat-checks` (stacked on M5a): `combat.py` and its tests, the
+      `combat` subcommand with a committed report of tallies only (D-130), the combat map
+- [ ] M5b: the map plays all its duels (arenas laid out for the isometric grid; infantry take
+      full damage while prone); at least 40 duels pass; breaks of damage, reload and armour
+      shown caught; reviews, report, PR
 - [ ] M5c to M5f
 
 ## Left for later

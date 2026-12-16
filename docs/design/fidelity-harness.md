@@ -154,25 +154,30 @@ INI's formulas give, within ±10 %; at least forty pass.
 
 - **One map, many arenas.** `mods/yr/maps/test/combat/` holds a grid of arenas far enough apart
   that no weapon reaches the next. Its script reads a case table (`cases.lua`, committed: case
-  name, attacker type, target type, the attacker's weapon slot, the distance in cells), puts each
-  case's pair in its arena owned by two enemy players, orders the attack, and logs
-  `COMBAT <case> first=<tick> dead=<tick>` when the target first takes damage and when it dies,
-  or `COMBAT <case> timeout`. All duels run in one game, which takes the Mac's lock once (README
+  name, attacker type, target type, the distance in cells), puts each case's pair in its arena
+  owned by two enemy players, orders the attack, and logs how often the target took harm and the
+  ticks of its first hit and of its death, or a timeout (below). All duels run in one game, which takes the Mac's lock once (README
   rule 3).
 - **Timed from the first hit.** Measuring from the first damage to the death leaves out the
   approach, the turn and the projectile's flight, which the formula doesn't model; a target one
-  shot kills measures zero, as the formula says.
+  shot kills measures zero, as the formula says, since its first hit and its death come in the
+  same call.
 - **The expectation, privately (D-132).** `combat.py` reads the INI: the target's `Strength` and
   `Armor`, the weapon's `Damage`, `ROF`, `Burst` and warhead `Verses`, and computes the shots to
   kill, `ceil(Strength / max(1, floor(Damage × Verses)))`, and the ticks between the first and the
-  last, with the importer's frames-to-ticks conversion and OpenRA's burst timing. The measured
-  time passes within ±10 %, or one tick when the expectation is zero. Expected and measured go to
+  last, with the importer's frames-to-ticks conversion and OpenRA's burst timing: the shots of a
+  burst are our weapon's `BurstDelays` apart, and the next burst comes the reload after the last
+  shot of one. The measured time passes within ±10 %, and never needs to be closer than a tick.
+  Known gaps: the gaps within a burst come from our own rules, which the game's files lack, so
+  only the reload and the shot count check them; and whether the original counts its reload from
+  a burst's last shot, as OpenRA does, is not checked. Expected and measured go to
   the private listing; the committed report gives tallies by outcome over all the duels (D-130).
 - **Nothing pinned.** Unlike the feature maps (README rule 14), these maps exist to measure the
   imported rules, so they pin no value. A rules break (the break runner of the feature maps) shows
   that a case catches a change of damage, of reload and of armour.
-- Veterancy, prone infantry and crates stay out of a duel: the targets don't go prone (the case
-  table's targets are given `TakeCover` off by the map's rules) and no crate spawns. A case where
+- Veterancy, prone damage and crates stay out of a duel: infantry still go prone, but the map's
+  rules make `TakeCover` cost them no damage, since the formula leaves prone damage out (removing
+  the trait would break the infantry that remove it themselves), and no crate spawns. A case where
   the original's formula and OpenRA's differ by design is an explained finding.
 - **Its own report.** `fidelity.py combat` reads the case table, the newest kept log and the game's
   files, writes the private listing `generated/fidelity/combat.md` and, with `--report`, the public
@@ -181,12 +186,17 @@ INI's formulas give, within ±10 %; at least forty pass.
 ### The combat map in detail
 
 - **Players.** `Attackers` and `Targets`, enemies, neither with a bot; every unit of both on
-  `HoldFire` once placed, so that a target never shoots back and an attacker, its target dead,
-  never turns on the next arena. An explicit attack order fires through `HoldFire`.
-- **Arenas.** Case *i* (from 1) has its origin at column `(i - 1) % 8`, row `(i - 1) // 8`, sixteen
-  cells apart from cell (8, 8), so the blank map of 128 by 144 cells holds 72 arenas. The target stands
-  at the origin facing west, the attacker the case's distance to the west of it facing east. The
-  script creates both, buildings too, and orders the attacks five seconds later, once every
+  `HoldFire`, those that join them during the game too (a wreck's crew, a miner's slaves), which
+  a sweep every second catches: a target never shoots back and an attacker, its target dead, never
+  turns on the next arena. An explicit attack order fires through `HoldFire`.
+- **Arenas.** The map's grid is isometric, so the arenas are laid out in map positions and turned
+  into cells as the engine's `MPos.ToCPos` does. Case *i* (from 1) has its origin at map column `6 +
+  13 × ((i - 1) % 9)` and row `8 + 24 × ((i - 1) // 9)`, so the blank map of 128 by 144 holds 54
+  arenas, and the script fails its case when the table has more. An arena's units are about 15
+  cells or more from any other arena's, past every case's weapon range. The target stands at the
+  origin facing west, the attacker the case's distance away in cells (`CVec(-d, 0)`) facing east;
+  either turns as it needs to.
+  The script creates both, buildings too, and orders the attacks five seconds later, once every
   building's build-up has played: placing buildings through `map.yaml` would tie the map's actors to
   the order of the case table.
 - **The log.** For each case, one line once its target dies or its time runs out:
@@ -196,10 +206,12 @@ INI's formulas give, within ±10 %; at least forty pass.
   dies first makes its case a timeout at once. The map reports one test case, `duels`, through
   `TestMap`, passing when every target died, so the test-map runner plays it like any other map and
   keeps its log in `build/logs/`, where `combat.py` reads it.
-- **The case table** (`cases.lua`, committed): `{ Name, Attacker, Target, Distance }`, with an
-  optional `Weapon` naming the attacker's armament when it has several, which the harness reads
-  to pick the INI weapon (`Primary` or `Secondary`). The harness parses the table with a small
-  reader of that one form, not a Lua interpreter.
+- **The case table** (`cases.lua`, committed): `{ Name, Attacker, Target, Distance }`. The attack
+  order lets the engine pick the armament, which is the attacker's first, so the harness reads its
+  section's `Primary`; a case for another armament waits until the map can force it. The harness
+  parses the table with a small reader of that one form, not a Lua interpreter. It names pairs of
+  our actors and nothing else, and cases join or leave it without a reason that concerns one of
+  the game's types (D-130).
 - **Which pairs.** Direct-fire weapons whose damage lands on the target alone: rifles, machine
   guns, cannons and the defences that fire them, against infantry, vehicles and buildings of
   each side. Weapons whose damage spreads, bounces or depends on the path (the prism's chain, the
@@ -212,4 +224,7 @@ INI's formulas give, within ±10 %; at least forty pass.
   paired with their keys, and a count mismatch refused.
 - pytest: `canonical` on each form; every verdict from small fixture trees and INI text written
   for the test (never the game's); explanations matching by each name and the stale check; the
-  public renderer never printing a private field; the CLI's exit codes and output paths.
+  public renderer never printing a private field; the CLI's exit codes and output paths. For the
+  combat checks: the case table's one form and the log's lines; shots, armour and burst timing,
+  bursts cut short and their delays in order, by hand-worked numbers for made-up weapons; the
+  verdicts; the newest kept log; and that the committed report names no duel.

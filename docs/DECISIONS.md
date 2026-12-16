@@ -1657,7 +1657,10 @@ sentinels that must not appear. Everything else goes to git-ignored
 that pair a type with a key or field. The committed `tools/fidelity/explained.toml`
 holds only families of the format's keys, written as patterns from its public
 documentation, with reasons. Commit messages and docs describe a fix by what our rules
-or importer now do for every type, never by which of his types needed it.
+or importer now do for every type, never by which of his types needed it. The combat
+map's case table names pairs of our actors and nothing else, so it may be committed; a
+pass states no value. A case is added to it or taken out of it without a reason that
+concerns one of his types, so that the table's history says nothing of his files.
 Rejected: a committed per-type listing without values (it states which keys his
 sections hold); one report with values kept git-ignored (the PR's reviewer needs the
 committed one); rounding, banding or hashing the values, which still give his numbers
@@ -1695,7 +1698,8 @@ on the import (the parallel README's rule 14). The combat checks exist to measur
 imported values: a duel's time is a function of them.
 Decision: the combat map pins no value. Its script logs, for each duel, the tick of the
 first hit and of the death; `tools/fidelity` computes the time the INI's formulas give,
-privately, and compares; the committed report gives the case, the pair and the verdict.
+privately, and compares; the committed report tallies the outcomes over all the duels
+(D-130), and each duel's pair and numbers stay in the private listing.
 Rejected: pinning values and checking the formula's arithmetic only, which would not
 show that the imported numbers reach the game.
 Consequences: the combat map's expectations exist only on a Mac with the import. A rules
