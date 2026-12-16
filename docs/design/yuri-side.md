@@ -203,7 +203,9 @@ M5, which tunes the bot for each side.
   is repaired at a naval yard yet: the engine moves a unit to be repaired onto the cell at
   its repair building's centre, which upstream's naval yards cover, so a ship stops beside
   the yard, upstream's ships at upstream's yards too. Ships' repair comes with M4f's ships;
-  the case checks the order until then.
+  the case checks the order until then. `RepairableNear`, which the engine's RA mod gives
+  its ships, repairs a unit within reach of the yard rather than on its centre; M4f weighs
+  it against a dock in the yard.
 - **A Yuri building sold or destroyed** gives up no infantry in M4c; its cases come with the
   side's crews.
 - **The importer's row** for build area has unit tests with made-up rules; the trait it
