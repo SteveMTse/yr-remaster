@@ -497,7 +497,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YAPOWR` | GDI, Nod, ThirdSide | N | power plant that takes infantry for extra power | M4 | done, test map `yuri-reactor` |
 | `YABRCK` | GDI, Nod, ThirdSide | N | Yuri barracks | M4 | done, test maps `yuri-base` and `yuri-only` |
 | `YAWEAP` | GDI, Nod, ThirdSide | N | Yuri factory | M4 | done, test maps `yuri-base`, `yuri-units` and `yuri-only` |
-| `YAYARD` | GDI, Nod, ThirdSide | N | Yuri naval yard | M4 | partial: done, test maps `yuri-base`, `yuri-units` and `yuri-only`; ships' repair, which no naval yard gives yet, with M4f's ships |
+| `YAYARD` | GDI, Nod, ThirdSide | N | Yuri naval yard | M4 | done; test maps `yuri-base`, `yuri-units`, `yuri-only` and `ship-repair` |
 | `YADEPT` | GDI, Nod, ThirdSide | N | repair depot; never buildable | — | skip |
 | `YATECH` | GDI, Nod, ThirdSide | N | Yuri tech center; carries the shield power | M4 | partial: done, test maps `yuri-base` and `yuri-only`; the stolen technology its spy gives, in M5 |
 | `GAFWLL` | GDI, Nod, ThirdSide | N | Yuri wall | M4 | done, test maps `yuri-base` and `yuri-only` |
