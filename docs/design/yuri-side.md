@@ -1,0 +1,204 @@
+# M4c — the Yuri side
+
+M4c gives the game its third side, Yuri's: its country; its construction yard, barracks,
+factory, naval yard, tech centre and wall; its engineer, light tank, MCV and hover
+transport; and Yuri and Yuri Prime, whose control M4a built. What M4a and M4b built only for
+test maps becomes buildable: the Mastermind, the psychic tower, the dominator, the grinder,
+and the slave miner and its deployed form. The side gets its sidebar, its flag and its
+cameos, and the importer learns which buildings give build area. This note fixes the
+approach, the interfaces and the tests before any of it is built.
+
+Sources: upstream's rules and chrome for the other two sides, read in the mod's files; the
+engine's traits, read in its source; Wenbo's files, through the importers, for every number,
+name and image. Which building each type asks for, and which side may build it, are checked
+against his rules before commit (D-080). No number, name or prerequisite from his files is
+typed here.
+
+## What upstream does
+
+Upstream gives each side the same few pieces, and M3 added one:
+
+- **Countries.** The world has a `Faction` entry for each country, with its internal name,
+  its side, and the strings of its name and description. Three more entries pick at random:
+  `Random` picks a side, and `random-allies` and `random-soviets` pick one of a side's
+  countries.
+- **The side's prerequisites.** Each yard grants its side's building prerequisite,
+  `structures.allies` or `structures.soviets`, and every building of the side asks for it
+  with a tilde, which hides the type from a sidebar that lacks it. M3 added a player
+  prerequisite, `player.allies` or `player.soviets`, which our `Player` grants by country,
+  so that a side-only type stays out of reach of a player who captures another side's
+  building: a building's prerequisites keep the faction that built it.
+- **Generic prerequisites.** Every building grants its own name. A building whose kind other
+  types ask for also grants the kind's name: `barracks`, `refinery`, `power`, `radar` or
+  `repairpad`.
+- **The MCV and the yard** turn into each other by a pair of `Transforms`, each offset so
+  that the new actor stands where the old one stood.
+- **Naval yards** stand on water, give no build area (`-GivesBuildableArea`) and may be
+  placed farther from one (`RequiresBuildableArea`'s `Adjacent`). Walls inherit `^Wall`,
+  which places them in lines.
+- **Infantry from buildings.** The building template's `SpawnActorsOnSell@allies` and
+  `@soviets` give infantry when a building is sold, each list for its side's countries, and
+  the yards' lists add an engineer. Each list checks the faction once, when the building is
+  made, so a sold building gives the infantry of the side that built it, to the player who
+  sells it. `SpawnSurvivors` gives a destroyed building's own list of survivors.
+- **Chrome.** `chrome.yaml` keeps 137 collections for each side, named with the side's
+  suffix (`sidebar-soviets`, `radar-soviets` and the rest) and cut from one image. A
+  country's `FactionSuffix` metric names the suffix, which `AddFactionSuffixLogic` adds to
+  the sidebar's widgets. The `flags` collection has a flag for each faction, named by its
+  internal name.
+- **The AI** builds and uses only the types that its bot modules' lists name.
+
+## Behaviour
+
+### The country and its prerequisites
+
+The side, `Yuri`, has one country, `yuri`. Its `Faction` entry takes its name from Wenbo's
+CSF, by the ID that his rules give the country. The country can be chosen in the lobby from
+M4c on, so that the side can be tried as it grows, but it joins `Random`'s members only once
+the side can play a whole game, in the last part of M4 (D-081). With one country, the side
+gets no entry of its own that picks at random.
+
+`Player` grants `player.yuri` to the country, beside the other two. The Yuri yard grants
+`structures.yuri`, and every Yuri building asks for `~structures.yuri`. Every Yuri building
+grants its own name; the barracks also grants `barracks`, and the deployed slave miner
+`refinery`, which M4b left it without. The side has no power plant or radar in M4c, so none
+of its buildings grants `power` or `radar` yet.
+
+Which buildings each type asks for, and which side may build it, follow Wenbo's rules: each
+`Buildable` is written by hand after upstream's pattern and checked against his rules before
+it is committed (D-080). Side-only infantry ask for `~barracks, ~player.yuri`, as M3's do.
+Yuri leaves the Soviet side for the Yuri side.
+
+### The buildings
+
+The yard, barracks, factory, naval yard, tech centre and wall are new. The psychic tower,
+the dominator, the grinder and the deployed slave miner gain their `Buildable` and their
+cameos. Each inherits the shared templates (`^BaseBuilding`, `^Wall` and the rest) and takes
+its numbers, name and art through the importers, as M3's buildings do.
+
+- The Yuri MCV deploys into the Yuri yard, and the yard packs back up into it, by upstream's
+  `Transforms` pair. The pair's offsets are upstream's, checked against the footprints that
+  the importer gives the two.
+- The naval yard is placed as upstream's are: on water, giving no build area, as far from
+  one as his rules allow.
+- Whether a building gives build area comes from his rules' `BaseNormal`: a new
+  `[[removal]]` row of the importer takes `GivesBuildableArea` away from each building whose
+  rules turn it off. The row reads every side's buildings, so an Allied or Soviet building
+  whose rules turn it off loses the build area that upstream gives it.
+- The wall is placed in lines, by `^Wall`.
+
+### The units
+
+The engineer, the light tank, the MCV and the hover transport are new. Yuri Prime, the
+Mastermind and the slave miner gain their `Buildable` and their cameos. Each type inherits
+the shared templates and takes its numbers, name and art through the importers.
+
+- The engineer is the Soviet engineer's kind: it inherits `engineer`, as `sengineer` does.
+- The hover transport carries infantry over land and water and puts them out on land, as
+  upstream's amphibious transports do. Its locomotor, and the queue that builds it, follow
+  Wenbo's rules, checked as its prerequisites are.
+- Yuri and Yuri Prime keep what M4a built for them; only what builds them changes.
+
+### Sold and destroyed buildings
+
+In M4c a Yuri building gives up no infantry, sold or destroyed. The side's crews, and with
+them the dominator's survivors that M4a left, come with the part of M4 that finishes the
+side's infantry; that part writes each crew list once and checks it in its map. A captured
+Allied or Soviet building that a Yuri player sells gives the infantry of the side that built
+it, as upstream's do.
+
+### The sidebar, the flag and the cameos
+
+Wenbo's files give the Yuri side a radar insignia and a flag of its own, and no sidebar art
+of its own: the rest of its sidebar is the Soviet side's. So:
+
+- `mods/yr/chrome.yaml` gives each of the 137 Soviet collections a `-yuri` twin that
+  inherits it, and the country's `FactionSuffix` is `yuri`. A unit test checks that the
+  twins and the Soviet collections match one for one.
+- `radar-yuri` sets its own image: the art importer turns the side's radar insignia into an
+  image of the radar's size, in a git-ignored folder.
+- The `flags` collection takes an image that the art importer writes to the same folder: a
+  copy of upstream's `buttons.png` with the Yuri flag added below it, which a new `yuri`
+  region names.
+- Each new type's cameo is its icon from Wenbo's art, named by its sequence, as M3's are.
+
+A missing collection or image stops the game when a widget draws it. The unit test finds a
+missing twin; the side's test map, whose player is Yuri, finds a missing image.
+
+### The AI
+
+The bot modules' lists gain the Yuri yard, barracks, factory and naval yard, the MCV, and
+the side's units, as M3's types joined them, so that an AI can play the side once the side
+can play a whole game. Until then an AI plays the side only if the lobby gives it the
+country. The AI's count of slave miners and these units' sounds wait for M5 (D-072).
+
+## Edge cases
+
+- **A captured Yuri building** grants its own name and its kind's name to its new owner, and
+  the side-only types stay out of the captor's reach, since the player prerequisite follows
+  the player's country (`captured-barracks`, both ways).
+- **The MCV destroyed as it deploys**, and **the yard destroyed as it packs up**: neither a
+  yard nor an MCV comes of it (`mcv-killed-deploying`, `yard-killed-packing`).
+- **The hover transport destroyed over water** with infantry aboard: they die with it, as in
+  upstream's amphibious transports (`hover-sunk`).
+- **The hover transport taken by mind control** with infantry aboard: M4a's transport cases
+  hold for it, since every transport's passengers change hands through the engine's `Cargo`;
+  it has no case of its own.
+- **The naval yard placed on land** is refused, and placed on water is built (`naval-yard`).
+- **A Yuri building sold or destroyed** gives up no infantry in M4c; its cases come with the
+  side's crews.
+- **The importer's row** for build area has unit tests with made-up rules; the trait it
+  takes away is the engine's, so it has no map case.
+
+## Alternatives
+
+- D-080, chosen: each Yuri type's `Buildable` prerequisites are written by hand in our rules
+  after upstream's pattern, as M3's types' are, and a private check against Wenbo's rules
+  confirms each relation before commit.
+- Rejected for now: an importer row that turns each type's `Prerequisite` and `Owner` keys
+  into `Buildable` prerequisites for every side, mapping his building IDs to our actor names
+  and his generic prerequisite groups to the generic names. It is the faithful end state
+  that D-017 deferred, but it would rewrite every Allied and Soviet type's prerequisites
+  too, upstream's hand-tuned ones among them, which belongs with M5's rules diff that
+  compares every side at once. That diff also finds any hand-written prerequisite that
+  drifts from his rules.
+- The 137 collections copied instead of inherited: a copy wouldn't follow a change to its
+  Soviet twin.
+- A suffix logic of our own that falls back to `-soviets` where a `-yuri` collection is
+  missing: the sidebar's layout files would have to be copied to name it.
+- A side entry that picks at random: with one country it has nothing to pick from.
+- The country kept out of the lobby until the side is whole: the side couldn't be tried as
+  it grows, and staying out of `Random` already keeps skirmishes whole.
+- Crews now, with the types M4c has: the lists would be written twice, and the yard's sale
+  checked twice.
+
+## Interfaces
+
+- `Faction@yuri`: internal name `yuri`, side `Yuri`, its name from Wenbo's CSF.
+- `ProvidesPrerequisite@yuri` on `Player`, granting `player.yuri`; `structures.yuri` from
+  the Yuri yard; `barracks` from the barracks and `refinery` from the deployed slave miner.
+- `FactionSuffix-yuri: yuri`; the `-yuri` collections in `mods/yr/chrome.yaml`; the images
+  of `radar-yuri` and `flags` in `mods/yr/uibits/imported/`.
+- The importer's `[[removal]]` row: `BaseNormal` takes away `GivesBuildableArea`.
+- The art importer's new step, `tools/import/ui_art.py`: the radar insignia and the flags
+  image, made from Wenbo's files through the engine utility's `--extract` and `--png`, with
+  a reader and writer of its own for the two simple image formats it needs, since no image
+  library is installed.
+
+## Test map
+
+`yuri-side` builds the side from its MCV, with a Yuri player, and checks each case against a
+break that must fail it. Its cases: the country; the MCV both ways, and each destroyed
+halfway; each building placed, the naval yard on water and refused on land, and the wall in
+a line; the `barracks` and `refinery` grants; each unit made, with one break for each type;
+the engineer taking a building; the hover transport crossing water, putting its infantry out
+on land, and sunk with them aboard; Yuri off the Soviet side, and neither other side
+building any Yuri type; and the captured barracks both ways. The side has no power plant in
+M4c, so the map gives the Yuri player another side's. Screenshots show the sidebar with its
+radar insignia, the flag, and the new buildings and units.
+
+## Open questions
+
+- The power that the side lacks until its own power plant comes in a later part of M4.
+- The Yuri side's own backgrounds for dialogs: upstream's dialogs are the same for every
+  side, so M4c leaves them out.

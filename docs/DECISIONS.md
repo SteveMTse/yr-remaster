@@ -1450,3 +1450,41 @@ by the death of a test actor that takes up no cell, rather than with an ore dril
 ore under a riding miner, so the miner counts none there when it decides whether to let
 its slaves out, or they would come out for that ore and go back in, as `alone-on-ore`
 checks.
+
+## D-080 — The Yuri side's prerequisites are hand-written and checked (2026-12-16, M4)
+Context: D-017 left prerequisites, tech levels and owners to M4's faction design, since
+they are relations between names. M4c brings the Yuri side's thirteen types, and makes
+buildable the types that M4a and M4b built only for test maps; each needs the buildings
+it asks for and the sides that may build it.
+Decision: each Yuri type's `Buildable` prerequisites are written by hand in our rules,
+after upstream's pattern: the side's building prerequisite with a tilde, the generic
+names where his rules ask for a kind of building, and an actor's name where his rules
+ask for one building. Side-only infantry ask for `~barracks, ~player.yuri`, as M3's do.
+A private check against Wenbo's rules confirms each relation before commit, as it did
+for M3's types; the committed text names none of them.
+Rejected for now: an importer row that turns each type's `Prerequisite` and `Owner` keys
+into `Buildable` prerequisites for every side, mapping his building IDs to our actor
+names and his generic prerequisite groups to the generic names. It is the faithful end
+state, but it would rewrite every Allied and Soviet type's prerequisites too, upstream's
+hand-tuned ones among them, which belongs with M5's rules diff that compares every side
+at once.
+Consequences: M5's rules diff checks the prerequisites with the rest of the rules, so a
+hand-written one that drifts from his rules shows up there. The hover transport's
+locomotor and queue, which also follow his rules, are checked the same way.
+
+## D-081 — The Yuri country joins Random only once the side is whole (2026-12-16, M4)
+Context: the Yuri side grows over M4's parts. In M4c it has no power plant, radar or
+basic infantry, so a player whom a skirmish dealt the side at random couldn't play it.
+Decision: the `yuri` country is selectable in the lobby from M4c on, so that the side
+can be tried as it grows, but it joins `Random`'s members only in the last part of M4,
+once the side can play a whole game. The side gets no entry of its own that picks at
+random: it has one country.
+Rejected: keeping the country out of the lobby until the side is whole, since the side
+couldn't be tried in a game before then; test maps would still reach it, since a map's
+player with a locked faction may take an unselectable one. Also rejected: a
+`random-yuri` entry beside upstream's two, since with one country it has nothing to pick
+from.
+Consequences: neither a random player nor a bot left at random gets the side in M4c; a
+player to whom the lobby gives the country plays the side as far as it goes. M4's last
+part adds `yuri` to `Random`'s members, which the 30-minute skirmish of PLAN.md's
+acceptance then exercises.
