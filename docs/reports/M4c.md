@@ -61,14 +61,14 @@ side's types refused to the other two sides, the captured barracks of each side 
 Yuri war factory and tech centre. Each case was shown to fail when what it checks is broken:
 60 breaks of the rules and one of the code, all caught.
 
-**Size.** M4c changed 5,099 lines of code and tests against `main`: 1.70 times the 3,000 or
+**Size.** M4c changed 5,104 lines of code and tests against `main`: 1.70 times the 3,000 or
 fewer that M3c's plan gave each part of M4, calling this one small, and under the double at
 which CLAUDE.md asks me to stop and ask. It also changed 527 lines of docs before this report's
 commit. It goes up as two stacked PRs, each under the cap: part 1, the design note, the
-importer row, the art step and the chrome, 2,379 lines of code (and 357 of docs); part 2, the
+importer row, the art step and the chrome, 2,384 lines of code (and 357 of docs); part 2, the
 rules, the lint, the scripting calls, the AI's lists and the three maps, 2,732 (and 250 of
 docs). The parts add up to more than the whole, since part 2 changes some of part 1's lines. By
-kind: Python tests 1,233, YAML 1,232, Lua 1,159, Python 860, TOML 265, C# 163, C# tests 130,
+kind: Python tests 1,233, YAML 1,232, Lua 1,159, Python 865, TOML 265, C# 163, C# tests 130,
 Fluent 49 and the Makefile 8.
 
 ## Acceptance
@@ -228,16 +228,24 @@ case it names.
 - `luacheck` on every map and script: no warnings in 44 files;
 - no shell script changed, so `shellcheck` had nothing new to read.
 
-**Every commit.** Each of the 40 commits before this report's, 7 in part 1 and 33 in part 2,
-was checked out in a scratch copy with CI's placeholder import, built with warnings as errors,
-and passed the YAML checks of both mods and the interface checks, the C# unit tests where that
-commit's C# changed, `luacheck` where its Lua changed, and `ruff`, `mypy` and `pytest` where
-its Python changed. Each was checked as it stands now, after the last change to it or to a
-commit before it. Part 1's sixth was checked last of all: the run after its last rebase had
-skipped it, which the logs showed when a proofread of this paragraph led me to look. Each
-part's last commit passed CI's checks in full: `make check` with no warnings, the packaging and
-script checks, and `make test` with the mod's 408 NUnit tests (398 in part 1), the Metal
-renderer's 125 C# tests and 223 Swift tests.
+**Every commit.** Each of M4c's commits but the two that write this report and STATUS, 8 in
+part 1 and 33 in part 2, was checked out in a scratch copy with CI's placeholder import, built
+with warnings as errors, and passed the YAML checks of both mods and the interface checks, the
+C# unit tests where that commit's C# changed, `luacheck` where its Lua changed, and `ruff`,
+`mypy` and `pytest` where its Python changed. Each was checked as it stands now, after the last
+change to it or to a commit before it. Part 1's sixth was checked late: the run after its last
+rebase had skipped it, which the logs showed when a proofread of this paragraph led me to look.
+Each part's last commit passed CI's checks in full: `make check` with no warnings, the
+packaging and script checks, and `make test` with the mod's 408 NUnit tests (398 in part 1),
+the Metal renderer's 125 C# tests and 223 Swift tests.
+
+**CI.** On both PRs, CI's Python job failed at first, on a line of `tools/import/shp.py` that
+has been on `main` since M3a: CI installs the newest `ruff` and `mypy` that
+`requirements-dev.txt` allows, and `mypy` 2.5.0, newer than the 2.4.1 that the checks here run,
+took the frame count that the SHP reader returns for `Any`. Part 1's eighth commit declares the
+SHP header's type where the reader unpacks it, as `csf.py` declares its words, and CI's Python
+job passed on part 1 with it; part 2's CI checks it merged into part 1's branch, which has the
+fix.
 
 **Every map.** After the last change to `mods/` other than two later ones to test maps'
 scripts, every self-checking test map of every milestone was played: 35 maps and 324 cases,
@@ -515,7 +523,7 @@ MacBook Pro's 13, all edited. The checks and proofreads whose points this report
 the design note use are named by this report's commit; part 1's description, which no commit
 holds, names none.
 
-**Share of lines.** About 2,640 of the 5,099 changed lines of code and tests (52%) started as
+**Share of lines.** About 2,640 of the 5,104 changed lines of code and tests (52%) started as
 local-model drafts: the art step and its placeholder images, seven test files, the lint and the
 three maps' scripts, less the headers that the specs gave word for word and the parts I added
 after review. That is short of the 70% target. Most of the rest is YAML and TOML, about 1,460
@@ -599,6 +607,10 @@ local model with his files kept out of its context; the chrome's 137 twins came 
   units for a player's faction. Each commit builds and passes its checks, no test map plays a
   skirmish there, and the commit that ends it says so; I kept that history rather than split
   the country's commit, since the starting units need types that later commits add.
+- **CI's Python tools aren't pinned:** `requirements-dev.txt` gives only the lowest versions,
+  so CI takes each new release of `ruff` and `mypy` as it comes and can fail a PR on code the
+  PR didn't change, as `mypy` 2.5.0 did here ("Verification"). Pinning the versions and raising
+  them on purpose would stop that; it is left for a change of its own.
 
 ## What waits on you
 
@@ -618,17 +630,18 @@ CLAUDE.md splits a PR. The counts are changed lines, added plus removed, from `g
 
 | PR | Branch → base | Commits | Code, tests, test maps and rules | Docs |
 |----|---------------|---------|----------------------------------|------|
-| #37, part 1 | `m4c-1-yuri-chrome` → `main` | 7, `b059b22` to `36bf31e` | 2,379: Python tests 1,074, Python 851, YAML 426, TOML 20, Makefile 8 | 357 |
+| #37, part 1 | `m4c-1-yuri-chrome` → `main` | 8, `b059b22` to `6c3f4ec` | 2,384: Python tests 1,074, Python 856, YAML 426, TOML 20, Makefile 8 | 357 |
 | #38, part 2 | `m4c-yuri-side` → `m4c-1-yuri-chrome` | 34, `e42429d` to this report's | 2,732: Lua 1,159, YAML 806, TOML 245, C# 163, Python tests 161, C# tests 130, Fluent 49, Python 19 | 250, and this report |
 
 Part 1 holds the design note with D-080 to D-082, the importer's build-area row, the art step
 that makes the side's radar insignia and lobby flag from Wenbo's files, the placeholders that
-CI and a checkout without the import use, the side's chrome, and the art step's staging under
-`generated/`. Part 2 holds the side's country, buildings, units and AI lists with D-083, the
-starting-units lint, the scripting calls through which the test maps place buildings, the three
-test maps, the reviews' fixes and this report. Part 2's rules use part 1's chrome and art, so
-the two are meant to be merged together, in order, with `make import` run after part 1, since
-the lobby's flags image needs it.
+CI and a checkout without the import use, the side's chrome, the art step's staging under
+`generated/`, and the SHP reader's typing that a newer `mypy` asked for ("Verification"). Part
+2 holds the side's country, buildings, units and AI lists with D-083, the starting-units lint,
+the scripting calls through which the test maps place buildings, the three test maps, the
+reviews' fixes and this report. Part 2's rules use part 1's chrome and art, so the two are
+meant to be merged together, in order, with `make import` run after part 1, since the lobby's
+flags image needs it.
 
 ## Next: M4d plan
 

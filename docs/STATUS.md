@@ -17,7 +17,7 @@ _Claude Code updates this file at the end of every session and every milestone._
   (#27 to #32), and runs the delegations.
 - **Sizes:** M3 went past double PLAN.md's estimate: M3a came to about 10,400 changed lines,
   M3b to about 5,970 and M3c to about 7,650. M4a came to 5,901 changed lines of code and
-  tests, M4b to 8,411 and M4c to 5,099, past the ~3,000 lines at which a PR is split
+  tests, M4b to 8,411 and M4c to 5,104, past the ~3,000 lines at which a PR is split
   (CLAUDE.md §7a), so M4a went up as two PRs, M4b as four and M4c as two.
 
 ## Milestones
@@ -121,7 +121,7 @@ Checked 2026-12-11 on the MacBook Pro (Apple M5 Max, 64 GB).
 | .NET SDK | 6.0.428 (runtime 6.0.36), osx-arm64, in `~/.dotnet`, on PATH via `~/.zprofile` | matches the pinned engine; no workloads installed (iOS workload comes in M12) |
 | OpenRA engine | `release-20250330` since M2 (targets .NET 6, `net6.0`; D-015) | native libs SDL2, FreeType, OpenAL Soft, Lua 5.1 are arm64 |
 | Python | 3.12.16 venv for tooling (`.venv`); Homebrew default 3.15.3; system 3.9.6 | D-008 |
-| Python tooling | ruff 0.17.7, mypy 2.4.1, pytest 9.2.0, pytest-cov 7.1.0, mcp 2.3.0 | |
+| Python tooling | ruff 0.17.7, mypy 2.4.1, pytest 9.2.0, pytest-cov 7.1.0, mcp 2.3.0 | CI installs the newest that `requirements-dev.txt` allows: mypy 2.5.0 on 16 December |
 | Homebrew | 7.0.21 | |
 | git / gh | 2.50.1 (Apple) / 2.107.0 | `gh` signed in |
 | ShellCheck / Luacheck / Lua | 0.12.0 / 1.2.0 / 5.5.1 (`luac -p` for `make check-scripts`) | |
