@@ -49,6 +49,7 @@ NO_DISCOUNT = "100"
 _ACTOR_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 _OPTIONAL_ACTOR_ROW_KEYS = frozenset({"lists"})
 _ACTOR_WEAPON_ROW_KEYS = frozenset({"ini", "weapon", "trait", "field", "conversion"})
+_UNIT_WEAPON_ROW_KEYS = frozenset({"actor", "ini", "weapon"})
 _REMOVAL_ROW_KEYS = frozenset({"ini", "traits"})
 _OPTIONAL_REMOVAL_ROW_KEYS = frozenset({"removes_if"})
 _ROW_KEYS = frozenset({"ini", "field", "conversion"})
@@ -128,6 +129,19 @@ class ActorWeaponRow:
     trait: str
     field: str
     conversion: str
+
+
+@dataclass(frozen=True)
+class UnitWeaponRow:
+    """One weapon of ours that takes its values from the INI weapon a unit names.
+
+    The section of the actor `actor` names the INI weapon with the key `ini`, which fills our `weapon` as it
+    would a weapon of ours with its own name. Our rules may so name a unit's weapons for what they do.
+    """
+
+    actor: str
+    ini: str
+    weapon: str
 
 
 @dataclass(frozen=True)
@@ -365,6 +379,7 @@ class Mapping:
     weapon_rows: tuple[Row, ...]
     damage_warhead_rows: tuple[Row, ...]
     actor_weapon_rows: tuple[ActorWeaponRow, ...] = ()
+    unit_weapon_rows: tuple[UnitWeaponRow, ...] = ()
     removal_rows: tuple[RemovalRow, ...] = ()
     warhead_field_rows: tuple[WarheadFieldRow, ...] = ()
     power_rows: tuple[PowerRow, ...] = ()
@@ -527,6 +542,21 @@ def _actor_weapon_rows(data: dict[str, object]) -> tuple[ActorWeaponRow, ...]:
         )
         for where, entry in _entries(data, "actor_weapon", _ACTOR_WEAPON_ROW_KEYS)
     )
+
+
+def _unit_weapon_rows(data: dict[str, object]) -> tuple[UnitWeaponRow, ...]:
+    """Read the [[unit_weapon]] table out of the mapping table."""
+    rows: list[UnitWeaponRow] = []
+    seen: set[str] = set()
+    for where, entry in _entries(data, "unit_weapon", _UNIT_WEAPON_ROW_KEYS):
+        actor = _text(entry, "actor", where)
+        ini = _text(entry, "ini", where)
+        weapon = _text(entry, "weapon", where)
+        if weapon.casefold() in seen:
+            raise RulesImportError(f"{where}: {weapon} is filled by an earlier row")
+        seen.add(weapon.casefold())
+        rows.append(UnitWeaponRow(actor=actor, ini=ini, weapon=weapon))
+    return tuple(rows)
 
 
 def _removal_rows(data: dict[str, object]) -> tuple[RemovalRow, ...]:
@@ -737,6 +767,7 @@ def load_mapping(text: str) -> Mapping:
         "weapon",
         "damage_warhead",
         "actor_weapon",
+        "unit_weapon",
         "removal",
         "warhead_field",
         "support_power",
@@ -768,6 +799,7 @@ def load_mapping(text: str) -> Mapping:
         weapon_rows=_rows(parsed, "weapon", _ROW_KEYS, known_lists),
         damage_warhead_rows=_rows(parsed, "damage_warhead", _ROW_KEYS, known_lists),
         actor_weapon_rows=_actor_weapon_rows(parsed),
+        unit_weapon_rows=_unit_weapon_rows(parsed),
         removal_rows=_removal_rows(parsed),
         warhead_field_rows=_warhead_field_rows(parsed),
         power_rows=_power_rows(parsed, known_lists),
@@ -2376,6 +2408,60 @@ def _keep_warhead_type(tree: Tree, weapon_key: str, warhead_key: str, warhead_no
         _set_value(written.nodes, warhead_key, warhead_node.value)
 
 
+def _unit_weapon_aliases(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    weapons: dict[str, Node],
+    summary: ImportSummary,
+) -> dict[str, tuple[str, ...]]:
+    """Each INI weapon a `[[unit_weapon]]` row points at, by folded name, with the weapons of ours it fills.
+
+    A row's weapon of ours takes the values of the weapon the row's actor's section names under the row's key,
+    as a weapon of ours with that weapon's name would. A row whose weapon of ours, actor, key or INI weapon is
+    missing, or whose weapon of ours has a namesake in the INI file, which fills it by name, fills nothing and
+    is reported as kept.
+    """
+    folded = _by_folded_name(weapons, "weapon")
+    sections: dict[str, IniSection] = {
+        key.casefold(): section for key, section, _ in _mapped_actors(rules, mapping, actors)
+    }
+    aliases: dict[str, list[str]] = {}
+    for row in mapping.unit_weapon_rows:
+        weapon_key = folded.get(row.weapon.casefold())
+        if weapon_key is None:
+            summary.kept.append(
+                f"[[unit_weapon]] {row.actor} {row.ini}: our rules have no weapon {row.weapon}"
+            )
+            continue
+        section = sections.get(row.actor.casefold())
+        if section is None:
+            summary.kept.append(
+                f"[[unit_weapon]] {row.actor} {row.ini}: no listed actor of ours, "
+                f"so {weapon_key} keeps its values"
+            )
+            continue
+        named = section.get(row.ini)
+        if named is None:
+            summary.kept.append(f"[{section.name}] {row.ini}: missing, so {weapon_key} keeps its values")
+            continue
+        text = named.text.strip()
+        weapon_section = rules.section(text)
+        if weapon_section is None:
+            summary.kept.append(
+                f"[{section.name}] {row.ini}={text}: no such weapon, so {weapon_key} keeps its values"
+            )
+            continue
+        if rules.section(weapon_key) is not None:
+            summary.kept.append(
+                f"[{section.name}] {row.ini}: {weapon_key} has a namesake in the INI file, "
+                "which fills it instead"
+            )
+            continue
+        aliases.setdefault(weapon_section.name.casefold(), []).append(weapon_key)
+    return {key: tuple(values) for key, values in aliases.items()}
+
+
 def _import_weapons(
     rules: IniFile,
     mapping: Mapping,
@@ -2385,11 +2471,13 @@ def _import_weapons(
     *,
     string_keys: frozenset[str],
     generated: dict[str, tuple[str, str]],
+    aliases: dict[str, tuple[str, ...]],
 ) -> None:
     """Import the mapped weapon fields and their damage warheads into `tree`.
 
     A section that names no weapon of ours but one a gattling's import generated is imported as one of ours,
-    with the values of the stand-in weapon it inherits as the ones it replaces.
+    with the values of the stand-in weapon it inherits as the ones it replaces. A section that a
+    [[unit_weapon]] row points at also fills each weapon of ours the row names.
     """
     folded = _by_folded_name(weapons, "weapon")
     for section in rules.sections():
@@ -2398,64 +2486,95 @@ def _import_weapons(
             continue
 
         low = section.name.casefold()
+        targets: list[tuple[str, Node]] = []
         weapon_key = folded.get(low)
         if weapon_key is not None:
-            node = weapons[weapon_key]
+            targets.append((weapon_key, weapons[weapon_key]))
         elif low in generated:
             weapon_key, stand_in_key = generated[low]
-            node = weapons[stand_in_key]
-        else:
+            targets.append((weapon_key, weapons[stand_in_key]))
+        for alias in aliases.get(low, ()):
+            targets.append((alias, weapons[alias]))
+
+        if not targets:
             summary.unmatched_weapons += 1
             continue
 
-        summary.weapons += 1
-        for row in mapping.weapon_rows:
-            _import_row(
+        for weapon_key, node in targets:
+            _import_weapon(
+                rules,
+                mapping,
                 section,
-                row,
+                warhead.text,
+                weapon_key=weapon_key,
                 node=node,
-                path=(weapon_key,),
                 tree=tree,
                 summary=summary,
                 string_keys=string_keys,
             )
 
-        _import_warhead_fields(
-            mapping,
-            section=section,
-            weapon_key=weapon_key,
+
+def _import_weapon(
+    rules: IniFile,
+    mapping: Mapping,
+    section: IniSection,
+    warhead_name: str,
+    *,
+    weapon_key: str,
+    node: Node,
+    tree: Tree,
+    summary: ImportSummary,
+    string_keys: frozenset[str],
+) -> None:
+    """Import one INI weapon section into our weapon at `weapon_key`, whose resolved rules are `node`."""
+    summary.weapons += 1
+    for row in mapping.weapon_rows:
+        _import_row(
+            section,
+            row,
             node=node,
+            path=(weapon_key,),
             tree=tree,
             summary=summary,
             string_keys=string_keys,
         )
 
-        if _is_harmless(rules, warhead.text, mapping.harmless_warhead_flags):
-            continue
-        warhead_key = _one_damage_warhead(node, mapping, summary)
-        if warhead_key is None:
-            continue
-        warhead_node = node.nodes[warhead_key]
-        for row in mapping.damage_warhead_rows:
-            _import_row(
-                section,
-                row,
-                node=warhead_node,
-                path=(weapon_key, warhead_key),
-                tree=tree,
-                summary=summary,
-                string_keys=string_keys,
-            )
+    _import_warhead_fields(
+        mapping,
+        section=section,
+        weapon_key=weapon_key,
+        node=node,
+        tree=tree,
+        summary=summary,
+        string_keys=string_keys,
+    )
 
-        _import_verses(
-            rules,
-            warhead.text,
-            warhead_node=warhead_node,
+    if _is_harmless(rules, warhead_name, mapping.harmless_warhead_flags):
+        return
+    warhead_key = _one_damage_warhead(node, mapping, summary)
+    if warhead_key is None:
+        return
+    warhead_node = node.nodes[warhead_key]
+    for row in mapping.damage_warhead_rows:
+        _import_row(
+            section,
+            row,
+            node=warhead_node,
             path=(weapon_key, warhead_key),
             tree=tree,
             summary=summary,
+            string_keys=string_keys,
         )
-        _keep_warhead_type(tree, weapon_key, warhead_key, warhead_node)
+
+    _import_verses(
+        rules,
+        warhead_name,
+        warhead_node=warhead_node,
+        path=(weapon_key, warhead_key),
+        tree=tree,
+        summary=summary,
+    )
+    _keep_warhead_type(tree, weapon_key, warhead_key, warhead_node)
 
 
 def _import_missile_flight(
@@ -2762,8 +2881,16 @@ def import_rules(
     generated = _import_gattlings(
         rules, mapping, actors, weapons, summary, actor_tree=actor_tree, weapon_tree=weapon_tree
     )
+    aliases = _unit_weapon_aliases(rules, mapping, actors, weapons, summary)
     _import_weapons(
-        rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys, generated=generated
+        rules,
+        mapping,
+        weapons,
+        weapon_tree,
+        summary,
+        string_keys=string_keys,
+        generated=generated,
+        aliases=aliases,
     )
     _import_missiles(
         rules,

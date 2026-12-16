@@ -31,10 +31,14 @@
 # and the carrier's own power is on (D-084).
 # [[flag_inherit]] rows make each actor of `list` whose section's `ini` reads as `inherits_if`,
 # a missing flag reading as `default`, inherit `template` under `key`.
-# [[general]] rows set `field` of every actor's `trait` from a key of [General]; a row's
-# `with_trait` limits it to the actors that also have that trait.
+# [[general]] rows set `field` of every actor's `trait` from a key of [General], or of the
+# section a row names with `section`; a row's `with_trait` limits it to the actors that also
+# have that trait.
 # [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's Verses, come
 # from [General]'s keys under `prefix`.
+# [[unit_weapon]] rows fill `weapon`, a weapon of ours named for what it does, with the values
+# of the weapon the section of `actor` names with the key `ini`, as the [[weapon]] and
+# [[damage_warhead]] rows fill a weapon of ours named as the original's.
 
 actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"]
 damage_warheads = ["SpreadDamage", "TargetDamage"]
