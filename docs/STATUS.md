@@ -66,8 +66,9 @@ Wenbo picks the art style, then the batch and the run time ([design](design/hd-a
       upscaler adapters and the prototype driver, with tests on synthetic sprites (587 tests,
       98 % of `tools/art`)
 - [x] Real-ESRGAN's ncnn build in `build/upscalers/`; MetalFX tool `yr-metalfx-upscale`
-- [ ] Prototype run: GI, Allied power plant, temperate clear tiles and a cliff; the sheet
-- [ ] **Stop: Wenbo picks the art style**
+- [x] Prototype run: GI, Allied power plant, temperate clear tiles and a cliff, at x2 and x4,
+      in two player colours; the sheet sent to Wenbo (it found Scale2x's tile seams, now fixed)
+- [ ] **Stop: Wenbo picks the art style** (waiting since 16 December)
 - [ ] Batch, the world render scale (engine patch 0060), HD sequences and terrain, toggle
 - [ ] Player colour and edges in HD (screenshots); texture memory at x2 and x4
 - [ ] Reviews, report, PR
