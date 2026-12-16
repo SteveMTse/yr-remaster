@@ -44,3 +44,9 @@ slav:
 yuri:
 	icon:
 		Filename: yclnicon.shp
+
+# The Yuri engineer is drawn as the engineer, with an icon of its own.
+yengineer:
+	Inherits: engineer
+	icon:
+		Filename: yengicon.shp

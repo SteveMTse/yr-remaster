@@ -1,11 +1,10 @@
 # Yuri engineer: the Soviet engineer's kind, for the Yuri side alone, whatever barracks its player captures. Its
-# name and cost come from the importer; its art and voice are the engineer's until M5 maps the original's sounds.
+# name and cost come from the importer. It is drawn as the engineer, with an icon of its own, and speaks as the
+# engineer until M5 maps the original's sounds.
 yengineer:
 	Inherits: engineer
 	Buildable:
 		Prerequisites: ~barracks, ~player.yuri
-	RenderSprites:
-		Image: engineer
 
 # Yuri trains at the Yuri barracks, as in the original, rather than at upstream's Soviet one.
 yuri:
