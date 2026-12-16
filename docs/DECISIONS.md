@@ -1657,7 +1657,9 @@ art, and drops the garrison weapons. The fists' warhead deals `BruteDeath`: a ne
 `WithDeathAnimation@brute` on `^Infantry` plays `die10` for it while the condition `human`
 holds (D-091), `WithDeathAnimation@nothuman` the first death animation otherwise, and
 `^Animal`'s sequences gain `die10`. A new `[[removal]]` row takes `Crushable` from every
-soldier whose section says it can't be crushed.
+soldier whose section says it can't be crushed; `[[removal]]` rows take an optional `list`,
+which keeps this one to `InfantryTypes`, so that it decides soldiers' crushing and nothing
+else's.
 Rejected: writing the brute out on the shared templates, which would miss or copy what
 our rules add to the conscript; playing the victims' animation with a weapon fired on
 death; hand-writing `-Crushable:` on the brute alone.

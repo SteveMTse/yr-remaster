@@ -40,7 +40,7 @@ _ACTOR_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 _OPTIONAL_ACTOR_ROW_KEYS = frozenset({"lists"})
 _ACTOR_WEAPON_ROW_KEYS = frozenset({"ini", "weapon", "trait", "field", "conversion"})
 _REMOVAL_ROW_KEYS = frozenset({"ini", "traits"})
-_OPTIONAL_REMOVAL_ROW_KEYS = frozenset({"removes_if"})
+_OPTIONAL_REMOVAL_ROW_KEYS = frozenset({"removes_if", "list"})
 _ROW_KEYS = frozenset({"ini", "field", "conversion"})
 _WARHEAD_FIELD_ROW_KEYS = frozenset({"ini", "warhead", "field", "conversion"})
 _POWER_ROW_KEYS = frozenset({"ini", "field", "conversion", "list", "traits"})
@@ -107,12 +107,14 @@ class RemovalRow:
 
     That value is `removes_if`. Most such flags read as true unless a section says otherwise, and only a false
     one removes the `traits` an actor has, so `removes_if` is false unless the row says otherwise; a flag that
-    marks a unit apart, such as immunity to psionics, removes them when true.
+    marks a unit apart, such as immunity to psionics, removes them when true. A row that names a `list`
+    removes the traits only from the types of that list.
     """
 
     ini: str
     traits: tuple[str, ...]
     removes_if: bool = False
+    list: str | None = None
 
 
 @dataclass(frozen=True)
@@ -468,6 +470,7 @@ def _removal_rows(data: dict[str, object]) -> tuple[RemovalRow, ...]:
             ini=_text(entry, "ini", where),
             traits=_name_list(entry, "traits", where),
             removes_if="removes_if" in entry and _boolean(entry, "removes_if", where),
+            list=_text(entry, "list", where) if "list" in entry else None,
         )
         for where, entry in _entries(data, "removal", _REMOVAL_ROW_KEYS, _OPTIONAL_REMOVAL_ROW_KEYS)
     )
@@ -994,10 +997,17 @@ def _import_removals(
     `removes_if`.
 
     A section that lacks the flag, or gives it a value that isn't a boolean, leaves the actor as it is. The
-    removal is a `-Trait:` override, written only for a trait the actor's resolved rules have.
+    removal is a `-Trait:` override, written only for a trait the actor's resolved rules have. A row that
+    names a `list` touches only that list's types.
     """
+    listed: dict[str, set[str]] = {
+        name: {type_name.casefold() for type_name in rules.type_list(name)}
+        for name in {row.list for row in mapping.removal_rows if row.list is not None}
+    }
     for actor_key, section, node in _mapped_actors(rules, mapping, actors):
         for row in mapping.removal_rows:
+            if row.list is not None and section.name.casefold() not in listed[row.list]:
+                continue
             flag = section.get(row.ini)
             if flag is None or ini_bool(flag.text, default=not row.removes_if) != row.removes_if:
                 continue

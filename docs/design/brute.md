@@ -104,8 +104,8 @@ always does.
 No new code. Rules: `brute` in `rules/yuri-infantry.yaml`; `^Infantry`'s
 `WithDeathAnimation@brute` and `@nothuman` in `rules/defaults.yaml`; `Punch` and `PunchE` in `weapons/melee.yaml`; `brute`'s
 sequences in `sequences/infantry.yaml` and `die10` on `^Animal` there; the AI's lists.
-Importer rows, in blocks of M4e's: the `[[removal]]` row on `Crushable`, and the brute's
-`[[infantry]]` art row.
+Importer rows, in blocks of M4e's: the `[[removal]]` row on `Crushable`, kept to
+`InfantryTypes` by the kind's new optional `list` key, and the brute's `[[infantry]]` art row.
 
 ## Test maps
 
