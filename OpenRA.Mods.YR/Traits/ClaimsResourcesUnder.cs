@@ -14,9 +14,9 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Traits
 {
-	[Desc("Claims the resources of the cell the actor stands on, which keeps the harvesters of its owner and of their",
+	[Desc("Claims the resources of the cell the unit stands on, which keeps the harvesters of its owner and of their",
 		"allies from going for them. Needs ResourceClaimLayer on the world actor.")]
-	public class ClaimsResourcesUnderInfo : TraitInfo
+	public class ClaimsResourcesUnderInfo : TraitInfo, Requires<MobileInfo>
 	{
 		public override object Create(ActorInitializer init) { return new ClaimsResourcesUnder(init.Self); }
 	}

@@ -51,7 +51,7 @@ namespace OpenRA.Mods.YR
 		/// or null for one that never moves up: a form that its seek brought down where it would move up at once to its
 		/// nearest ore outside its footprint, <paramref name="nearestOreDistance"/> cells off, as the seek does only where no
 		/// site would let it stay. Moving up could only bring it down where it would only gather again, or where it stood.
-		/// Any other form moves up, and is never measured.
+		/// Any other form keeps its move-up rules, and <paramref name="nearestOreDistance"/> isn't called for it.
 		/// </summary>
 		public static SlaveMinerStockTaking ForDeployedForm(int shortScan, int correction, bool broughtDownBySeek,
 			Func<int?> nearestOreDistance)

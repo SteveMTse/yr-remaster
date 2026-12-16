@@ -144,6 +144,9 @@ namespace OpenRA.Mods.YR.Traits
 		// The slaves of the actor this one transformed from, linked in Created; null for a new miner.
 		readonly Actor[] handedOver;
 
+		// Whether its seek, rather than a player or a script, brought this deployed form down.
+		readonly bool broughtDownBySeek;
+
 		// For each place: the ticks until it is filled again while it is empty, 0 while it holds a slave; whether its
 		// slave rides inside, out of the world; whether its slave found no ore when it last looked.
 		readonly int[] respawnTicks;
@@ -193,9 +196,6 @@ namespace OpenRA.Mods.YR.Traits
 
 		// The ticks before the actor lets slaves out again, once one found nowhere to come out.
 		int letOutWait;
-
-		// Whether its seek, rather than a player or a script, brought this deployed form down.
-		readonly bool broughtDownBySeek;
 
 		public SlaveMinerParent(ActorInitializer init, SlaveMinerParentInfo info)
 			: base(init, info)
@@ -371,7 +371,7 @@ namespace OpenRA.Mods.YR.Traits
 
 					// A form that its seek brought down where it would move up at once never moves up, or it would go back and
 					// forth while the ore lasts; it stays while its slaves find ore. One that a player, a script or a map brought
-					// down moves up, and isn't measured here: a map makes its actors before the path finder can answer.
+					// down keeps its move-up rules, and isn't measured here: a map makes its actors before the path finder can answer.
 					var stockTaking = SlaveMinerStockTaking.ForDeployedForm(info.ShortScan, info.ScanCorrection, broughtDownBySeek,
 						nearestOreDistance);
 
@@ -651,7 +651,16 @@ namespace OpenRA.Mods.YR.Traits
 			// A move that stops short, as when others have come to stand on the cell, leaves the actor undeployed there, to
 			// seek again, and an order queued behind the seek takes over from it.
 			self.QueueActivity(false, move.MoveTo(cell));
-			self.QueueActivity(new DeployAtSeekSite(cell, transforms, mark => deployingAtSeekSite = mark));
+			self.QueueActivity(new DeployAtSeekSite(cell, transforms, this));
+		}
+
+		/// <summary>
+		/// Marks whether the deploy under way is the one the seek's <see cref="DeployAtSeekSite"/> runs, which tells the
+		/// deployed form that its seek brought it down.
+		/// </summary>
+		internal void MarkSeekDeploy(bool isSeekDeploy)
+		{
+			deployingAtSeekSite = isSeekDeploy;
 		}
 
 		// Whether the deployed form would stay on a site at the cell. The search is a forward one, which asks this of each

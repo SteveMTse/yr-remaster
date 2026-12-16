@@ -9,9 +9,9 @@
  */
 #endregion
 
-using System;
 using OpenRA.Activities;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.YR.Traits;
 
 namespace OpenRA.Mods.YR.Activities
 {
@@ -26,14 +26,14 @@ namespace OpenRA.Mods.YR.Activities
 	{
 		readonly CPos site;
 		readonly Transforms transforms;
-		readonly Action<bool> markSeekDeploy;
+		readonly SlaveMinerParent parent;
 		bool deploying;
 
-		public DeployAtSeekSite(CPos site, Transforms transforms, Action<bool> markSeekDeploy)
+		public DeployAtSeekSite(CPos site, Transforms transforms, SlaveMinerParent parent)
 		{
 			this.site = site;
 			this.transforms = transforms;
-			this.markSeekDeploy = markSeekDeploy;
+			this.parent = parent;
 		}
 
 		public override bool Tick(Actor self)
@@ -42,7 +42,7 @@ namespace OpenRA.Mods.YR.Activities
 				return true;
 
 			deploying = true;
-			markSeekDeploy(true);
+			parent.MarkSeekDeploy(true);
 			QueueChild(transforms.GetTransformActivity());
 			return false;
 		}
@@ -53,7 +53,7 @@ namespace OpenRA.Mods.YR.Activities
 			// the mark goes at the end of that tick too, after the transform's task, whether the transform ran or was
 			// called off.
 			if (deploying)
-				self.World.AddFrameEndTask(_ => markSeekDeploy(false));
+				self.World.AddFrameEndTask(_ => parent.MarkSeekDeploy(false));
 		}
 	}
 }

@@ -257,12 +257,11 @@ M3's erase (D-052) grants the miner the frozen condition, `chronodisable`, which
 its spawner and its dock and pauses its transform: while it is held it makes, lets out and
 takes in no slaves, seeks no ore, takes no loads and neither deploys nor undeploys. Its
 slaves ask it whether it calls them in, and it answers no while it is held, so slaves that
-come to find no ore meanwhile stay out until it is let go. The
-engine's dock sequence goes on unloading into a host that has been disabled, so when the
-hold begins the dock stops the slaves bound for it, a slave halfway through its unload too.
-Like every slave that fills up meanwhile, they wait where they stand and dock once the
-miner is let go. The lint that finds a trait not naming the frozen condition
-(`CheckFrozenActors`) knows the new traits.
+come to find no ore meanwhile stay out until it is let go. The engine's dock sequence goes
+on unloading into a host that has been disabled, so when the hold begins the dock stops the
+slaves bound for it, a slave halfway through its unload too. Like every slave that fills up
+meanwhile, they wait where they stand and dock once the miner is let go. The lint that
+finds a trait not naming the frozen condition (`CheckFrozenActors`) knows the new traits.
 
 ### Transports
 
