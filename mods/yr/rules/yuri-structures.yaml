@@ -27,6 +27,10 @@ yapowr:
 	Cargo:
 		Types: Infantry, Occupier
 		LoadedCondition: reactor-occupants
+	# The first place's power, which the importer gives its amount with every other place's. Written here, it reads
+	# the cargo's condition where the import hasn't run, as in CI, whose lint refuses a condition that nothing reads.
+	Power@occupant1:
+		RequiresCondition: !power-outage && reactor-occupants >= 1
 	-WithIdleOverlay@lights:
 	WithIdleOverlay@active:
 		Sequence: idle-active

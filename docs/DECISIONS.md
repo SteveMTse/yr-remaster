@@ -1554,6 +1554,9 @@ falls with the plant's as it is damaged, since `ScalePowerWithHealth` scales eve
 `Power` of its actor; whether the original's does is open question 2 of the design note.
 A reactor created with passengers aboard would count them as one, since `Cargo` grants
 one token for all of them at creation; ours has no `InitialUnits` and never transforms.
+Our rules write the first place's trait themselves, without an amount, which states
+nothing of the capacity: where the import hasn't run, as in CI, it is the cargo's
+condition's only reader, and the engine's lint refuses a condition that nothing reads.
 
 ## D-085 — The bio reactor's occupants die with it (2026-12-16, M4)
 Context: the wiki says nothing of what happens to the soldiers aboard a bio reactor that

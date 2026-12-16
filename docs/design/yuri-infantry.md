@@ -71,7 +71,8 @@ is its size: the foundation that its images, drawn from the art rules, are place
   the plant's own power is on: `!power-outage && reactor-occupants >= K`. The player's power
   follows the occupants as they board and leave; a spy's sabotage stops theirs with the
   plant's; the inherited `ScalePowerWithHealth` lowers theirs with the plant's as it is
-  damaged.
+  damaged. Our rules give the first place's trait its condition and no amount, so that
+  the condition has a reader where the import hasn't run, as in CI.
 - **Leaving** (D-085). The owner's deploy order puts the occupants out, through `Cargo`'s
   unload order; a sale puts them out alive; they die with the reactor when it is destroyed.
   A new owner gets them with the reactor, and their power with them.
