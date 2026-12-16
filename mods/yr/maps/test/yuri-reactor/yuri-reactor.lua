@@ -47,9 +47,6 @@ HalfHealthPower = 77
 -- An actor the script creates joins the world, and a change of power reaches its owner, within this.
 SettleDelay = DateTime.Seconds(1)
 
--- A building's make animation, during which it can't be sold, is over well within this.
-MakeDelay = DateTime.Seconds(3)
-
 -- Each far longer than the boarding, the unloading, the sale or the capture takes; a case that never sees it done
 -- fails after it.
 BoardTimeout = DateTime.Seconds(30)
@@ -101,6 +98,18 @@ ExpectPower = function(case, player, expected, what)
 	end
 
 	return true
+end
+
+-- Offers the building's sale every second until it is sold. A building can't be sold during its build-up, whose length
+-- comes from the import, and an offer it can't take does nothing; once the sale has begun, its build-up played
+-- backwards refuses every later offer until the building is gone.
+OfferSale = function(building)
+	if building.IsDead then
+		return
+	end
+
+	building.Sell()
+	Trigger.AfterDelay(DateTime.Seconds(1), function() OfferSale(building) end)
 end
 
 -- Destroys every actor of the list that is still standing, so the next case starts with no power for any player.
@@ -242,22 +251,20 @@ RunSaleEjectsAlive = function(onDone)
 	local reactor = CreateReactor(Lanes[4])
 	local engineers = LoadEngineers(reactor, 2)
 
-	Trigger.AfterDelay(MakeDelay, function()
-		reactor.Sell()
+	OfferSale(reactor)
 
-		TestMap.WaitFor(case, function() return reactor.IsDead end, SellTimeout, function()
-			for _, engineer in ipairs(engineers) do
-				if not engineer.IsInWorld or engineer.IsDead then
-					TestMap.Report(case, false, "the sold reactor did not put both engineers out alive")
-					return
-				end
+	TestMap.WaitFor(case, function() return reactor.IsDead end, SellTimeout, function()
+		for _, engineer in ipairs(engineers) do
+			if not engineer.IsInWorld or engineer.IsDead then
+				TestMap.Report(case, false, "the sold reactor did not put both engineers out alive")
+				return
 			end
+		end
 
-			TestMap.Report(case, true, "the sold reactor died and put both engineers out alive")
-			Clear({ reactor, engineers[1], engineers[2] })
-			onDone()
-		end, "a sold reactor never died")
-	end)
+		TestMap.Report(case, true, "the sold reactor died and put both engineers out alive")
+		Clear({ reactor, engineers[1], engineers[2] })
+		onDone()
+	end, "a sold reactor never died")
 end
 
 -- A killed reactor takes its two engineers down with it.
