@@ -12,7 +12,7 @@ value, are in the private listing under `generated/fidelity/`, which is never co
 
 | Verdict | Findings |
 | --- | --- |
-| match | 3957 |
+| match | 3999 |
 | explained | 1030 |
 
 ### Explained, by the verdict each replaced
