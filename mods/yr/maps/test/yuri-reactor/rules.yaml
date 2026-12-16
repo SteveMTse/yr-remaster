@@ -1,0 +1,48 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yuri-reactor.lua
+	MissionData:
+		Briefing: Regression test for the bio reactor. Runs by itself and writes its results to lua.log.
+
+# The test's own reactor, so the power the cases expect doesn't depend on the values imported for yapowr: its own
+# power, its health, three places and each occupant's power. The power traits of the first three places keep the
+# conditions the importer gives them, which the cases check, and those of any further places never turn on with three
+# places. A script grants it the outage a spy's sabotage gives. It leaves no crew, whose initiates would fire at the
+# enemies of later cases.
+reactortest:
+	Inherits: yapowr
+	RenderSprites:
+		Image: yapowr
+	Health:
+		HP: 1000
+	Power:
+		Amount: 120
+	Cargo:
+		MaxWeight: 3
+	Power@occupant1:
+		Amount: 35
+	Power@occupant2:
+		Amount: 35
+	Power@occupant3:
+		Amount: 35
+	ExternalCondition@outage:
+		Condition: power-outage
+	-SpawnSurvivors:
+	-SpawnActorsOnSell@yuri:
+
+# Each passenger's weight, so the room it takes doesn't depend on the import.
+yengineer:
+	Passenger:
+		Weight: 1
+
+e1:
+	Passenger:
+		Weight: 1
+
+e2:
+	Passenger:
+		Weight: 1
+
+init:
+	Passenger:
+		Weight: 1
