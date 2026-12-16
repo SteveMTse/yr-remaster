@@ -160,7 +160,11 @@ missing twin; the side's test map, whose player is Yuri, finds a missing image.
 The bot modules' lists gain the Yuri yard, barracks, factory and naval yard, the MCV, and
 the side's units, as M3's types joined them, so that an AI can play the side once the side
 can play a whole game. Until then an AI plays the side only if the lobby gives it the
-country. The AI's count of slave miners and these units' sounds wait for M5 (D-072).
+country. The AI builds the side's buildings as often as their Soviet kinds, and the grinder
+as the service depot. The AI's count of slave miners and these units' sounds wait for M5
+(D-072). Like the other sides' powers but the paratroopers and the nuke, the dominator's
+isn't one the AI fires; its decision comes with the part of M4 that makes the side whole,
+where a test can watch an AI fire it.
 
 ## Edge cases
 
