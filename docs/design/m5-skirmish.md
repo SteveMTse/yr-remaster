@@ -43,6 +43,21 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   `m3a-rules.md`), the flights side by side (`m3b-spawned-actors.md`): play in M5f, each answer
   recorded as a decision.
 - The dominator against a submarine under water: M5f's skirmish maps have water.
+- FEATURES.md's other M5 rows: civilian garrisons (`CAWSH12`: soldiers enter a neutral building,
+  which becomes theirs and fires their garrison weapons) and the ten types marked `check`, whose
+  use by maps or missions is to be found: M5c. Its civilian structures, vehicles and people stay
+  for M7 (D-133), their status naming it.
+- What M5a's rules diff leaves to the parts that own the types: values the import can't apply
+  because our actor lacks the trait they go to, each an entry of the private explanations that
+  turns stale once fixed. M5c gives each actor the trait or records why it has none; the private
+  listing names them (D-130).
+- The weapons our types fire under upstream's names where the game's rules use others: the import
+  matches weapons by name (`importers.md`), so such a weapon keeps upstream's values. M5c checks
+  each armament against the game's and points it at a weapon of the game's name.
+- Keys no mapping row reads yet that a trait of ours has a field for: a jumpjet's flight values
+  (left out by D-134) and the numbers our abilities take by hand (deploy and cloak times,
+  detection and gap radii, harvest and cash rates). M5c maps each, or gives its family in
+  `tools/fidelity/explained.toml` the reason it stays hand-written.
 
 ## Decisions
 
@@ -52,6 +67,7 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   computed privately.
 - D-133: the skirmishes use upstream's maps; importing the original's multiplayer maps waits for
   the map importer M7 builds for the campaign.
+- D-134: aircraft take their turn rate from the game's rules.
 
 ## Acceptance (PLAN.md)
 

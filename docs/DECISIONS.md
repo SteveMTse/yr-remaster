@@ -1608,25 +1608,30 @@ its last part is on `main`, and M5's work for the Yuri side, its AI and the
 four-player game with every side, waits for M4's parts. M6 stops for Wenbo to pick an
 upscaler before its batch, as PLAN.md asks.
 
-## D-130 — The committed faithfulness report states no value (2026-12-16, M5)
+## D-130 — The committed faithfulness report gives tallies only (2026-12-16, M5)
 Context: PLAN.md's M5 asks for a rules diff and combat checks that compare our rules
 with the values the importer reads from Wenbo's files, and for a committed
 `docs/reports/fidelity.md`. A listing of mismatches with their values would be a
 listing of his values, which CLAUDE.md §1 and the parallel README's rule 12 keep out
-of git, commits, PRs and chat.
-Decision: the harness writes two outputs. The committed report names our actors and
-weapons, the type IDs FEATURES.md lists, our trait and field names and the INI format's
-key names, and gives verdicts, counts and the reasons of `tools/fidelity/explained.toml`;
-it states no value, ratio or time, and never which keys a type's section holds. The
-private listing, under git-ignored `generated/fidelity/`, adds the values and the
-sections they came from. A finding keeps its values in fields that the committed
-report's renderer never receives (`Finding.public()`), and a test feeds it findings
-whose values are a sentinel that must not appear.
-Rejected: one report with values kept git-ignored (the PR's reviewer needs the
-committed one); rounding or banding the values, or hashing them, which still give his
-numbers away.
-Consequences: a reason in `explained.toml` says why without a number. Anyone checking
-a verdict reads the private listing on this Mac.
+of git, commits, PRs and chat. A listing without values still says what his files
+hold: a row naming one of his types with a key or field says his section has that key,
+and a `match` on a field our rules write by hand gives the value away.
+Decision: the committed report describes the method and gives tallies over the whole
+comparison (per verdict, and per verdict an explanation replaced); it names no type,
+field or key and states no value. A finding's public view is its verdicts alone
+(`Finding.public()`), and a test feeds the renderer findings whose names and values are
+sentinels that must not appear. Everything else goes to git-ignored
+`generated/fidelity/`: the listing with names, values and sources, and the explanations
+that pair a type with a key or field. The committed `tools/fidelity/explained.toml`
+holds only families of the format's keys, written as patterns from its public
+documentation, with reasons. Commit messages and docs describe a fix by what our rules
+or importer now do for every type, never by which of his types needed it.
+Rejected: a committed per-type listing without values (it states which keys his
+sections hold); one report with values kept git-ignored (the PR's reviewer needs the
+committed one); rounding, banding or hashing the values, which still give his numbers
+away.
+Consequences: a reviewer of the PR sees that every finding is matched or explained,
+not which; anyone checking a verdict reads the private listing on this Mac.
 
 ## D-131 — The rules diff compares the import with the rules as the engine loads them (2026-12-16, M5)
 Context: our rules come from upstream's YAML, ours on top, and the imported values on
@@ -1672,3 +1677,16 @@ Rejected: a map importer in M5, which would roughly double the milestone for map
 campaign importer brings anyway.
 Consequences: FEATURES.md's civilian structures stay `missing`, their status naming M7
 and this decision, and Wenbo's two skirmishes are on upstream's maps.
+
+## D-134 — Aircraft take their turn rate from the game's rules (2026-12-16, M5)
+Context: the importer set the INI's ROT on `Mobile` and `Turreted` only. Upstream's aircraft
+turn with `Aircraft.TurnSpeed`, so every aircraft kept upstream's hand-tuned turn rate, and
+M5's rules diff listed their ROT as unapplied.
+Decision: a mapping row sets `Aircraft.TurnSpeed` from ROT with the same conversion, for the
+types of AircraftTypes only. Jumpjet infantry and vehicles also fly with an `Aircraft` trait,
+but the game gives them a turn rate of their own under another key, so the row leaves them out.
+Rejected: keeping upstream's rates, which the faithfulness harness exists to replace; and
+applying ROT to every actor with `Aircraft`, which would give a jumpjet its ground turn rate in
+the air.
+Consequences: aircraft turn as the game's files say. Every test map with aircraft is played
+again for this change.
