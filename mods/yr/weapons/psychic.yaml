@@ -20,3 +20,23 @@ DominatorBlast:
 		Falloff: 100, 50, 25
 		ValidTargets: Ground, Water
 		DamageTypes: ExplosionDeath
+
+# The initiate's psychic blast, which sets what it hits alight. Its damage, reload, range and Versus come from the
+# importer, and it is silent until M5 maps the original's sounds. The elite blast and the two fired from a building
+# inherit it, as the conscript's do its carbine.
+PsychicJab:
+	Inherits: ^MG
+	-Report:
+	Warhead@1Dam: SpreadDamage
+		DamageTypes: Prone70Percent, TriggerProne, FlameDeath
+	Warhead@2Eff: CreateEffect
+		Explosions: initfire
+
+PsychicJabE:
+	Inherits: PsychicJab
+
+UCPsychicJab:
+	Inherits: PsychicJab
+
+UCElitePsychicJab:
+	Inherits: PsychicJabE

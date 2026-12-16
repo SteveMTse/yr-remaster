@@ -15,6 +15,7 @@ Player:
 			ltnk: 50
 			mind: 10
 			yuripr: 1
+			init: 90
 		UnitLimits:
 			adog: 4
 	# A list given again replaces the base mod's whole, so each repeats upstream's before the new types: its yards,

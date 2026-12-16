@@ -99,8 +99,8 @@ The initiate inherits the conscript (D-083) and keeps its two garrison armaments
 the initiate's own weapons, as its main armament does: the psychic weapon it fires in the
 open and the one it fires from a building. Our weapons' rules give each its projectile and
 warheads, and the importer's weapon rows fill in their numbers from his files (M3). The
-initiate joins the Yuri side's starting units where the other sides start with their basic
-soldier, in the same numbers.
+initiate joins the Yuri side's starting units where the Soviet side starts with its
+conscripts, as many.
 
 ### The dogs (`ydog`, `yadog`)
 

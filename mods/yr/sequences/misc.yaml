@@ -27,3 +27,9 @@ dominated:
 	mark:
 		Filename: mindanimr.shp
 		Length: *
+
+# The fire of the initiate's blast on what it hits: the image its art names, at the engine's default rate until M5
+# reads the art rules' rates.
+explosion:
+	initfire:
+		Filename: fire01.shp

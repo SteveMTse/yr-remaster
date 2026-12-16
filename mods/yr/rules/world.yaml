@@ -19,8 +19,9 @@ World:
 		SupportActors: dog,e2,e2,e2,e2,htnk,sengineer
 	StartingUnits@heavysoviets:
 		SupportActors: dog,e2,e2,e2,e2,e2,htnk,htnk,htk,sengineer
-	# The Yuri side starts with its MCV, and with its tank and engineer where the other sides start with theirs; its
-	# infantry join the classes with the part of M4 that finishes them.
+	# The Yuri side starts with its MCV; with initiates where the Soviet side starts with its conscripts, as many; and
+	# with its tank and engineer where the other sides start with theirs. It starts with no dog: only a barracks it
+	# captures trains one (docs/design/yuri-infantry.md).
 	StartingUnits@pcv:
 		Class: none
 		ClassName: options-starting-units.mcv-only
@@ -33,13 +34,17 @@ World:
 		Factions: yuri
 		BaseActor: pcv
 		BaseActorFacing: 896
+		SupportActors: init,init,init
+		SupportActorsFacing: 896
+		InnerSupportRadius: 3
+		OuterSupportRadius: 5
 	StartingUnits@mediumyuri:
 		Class: medium
 		ClassName: options-starting-units.medium
 		Factions: yuri
 		BaseActor: pcv
 		BaseActorFacing: 896
-		SupportActors: ltnk,yengineer
+		SupportActors: init,init,init,init,ltnk,yengineer
 		SupportActorsFacing: 896
 		InnerSupportRadius: 3
 		OuterSupportRadius: 5
@@ -49,7 +54,7 @@ World:
 		Factions: yuri
 		BaseActor: pcv
 		BaseActorFacing: 896
-		SupportActors: ltnk,ltnk,yengineer
+		SupportActors: init,init,init,init,init,ltnk,ltnk,yengineer
 		SupportActorsFacing: 896
 		InnerSupportRadius: 3
 		OuterSupportRadius: 5
