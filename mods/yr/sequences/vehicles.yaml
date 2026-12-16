@@ -23,10 +23,8 @@ pcv:
 	icon:
 		Filename: ypcvicon.shp
 
-# The Yuri light tank's body, turret and barrel are voxel models; its sprites are its gun's flash, a held unit's overlay
-# and its icon.
+# Upstream's Yuri light tank gets the Rhino's gun flash, which the Rhino's kind of gun it fires needs, and its own icon.
 ltnk:
-	Inherits@MC: ^MindControllable
 	Inherits@Muzzle: ^WithCannonMuzzle
 	icon:
 		Filename: ltnkicon.shp
