@@ -130,10 +130,10 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 
 | Edge | What happens | Why | Case |
 |------|--------------|-----|------|
-| Soldiers board the reactor and leave it | Power rises and falls by one occupant's power for each | `Power@occupantK` follows the tokens | `power-follows-occupants` |
+| Soldiers board the reactor | Power rises by one occupant's power for each | `Power@occupantK` follows the tokens | `power-follows-occupants` |
 | The reactor is full | The next soldier stays outside | `Cargo`'s room | `full-refuses-one-more` |
-| A vehicle is ordered into the reactor | It stays outside | Its cargo type isn't the reactor's | `vehicle-refused` |
-| The owner orders the occupants out | They come out; the power falls | `Cargo`'s unload order | `unload-order` |
+| A vehicle is ordered into the reactor | It stays outside | The order checks its cargo type against the reactor's; a script's boarding checks only room (`Passenger.cs:180`) | none: a script can't give an order |
+| The owner orders the occupants out | They come out; the power falls back to the plant's | `Cargo`'s unload order | `unload-order` |
 | The reactor is sold with occupants | They come out alive | `EjectOnSell` (D-085) | `sale-ejects-alive` |
 | It is destroyed with occupants | They die, killed by its killer | `EjectOnDeath` off (D-085) | `death-kills-occupants` |
 | It changes owner with occupants, captured or taken by control | The new owner gets them and their power | `Cargo.cs:473` | `capture-moves-occupants` |
@@ -142,12 +142,13 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 | The reactor is damaged | The occupants' power falls with the plant's | `ScalePowerWithHealth` scales the actor | `damage-scales-occupants` |
 | An enemy comes within the occupants' reach | No one fires from the reactor | It has no `AttackGarrisoned` | `occupants-hold-fire` |
 | A held occupant's controller dies | It goes back to its creator inside; the power stays | M4a's rule for transports | `held-occupant-freed` |
+| A temporal beam holds the reactor | No soldier boards or leaves; its power stays | Its `Cargo` needs `!chronodisable`; its power traits don't | none: the freeze lint (D-052) |
 | An engineer is clicked onto the reactor | It repairs, or shows a blocked cursor; it never boards | The repair order outranks boarding | none: a script can't click |
 | A reactor is created with occupants | Can't happen | No `InitialUnits`, no transform | none |
 | A barracks of the vats' owner trains a soldier | Each vats makes one more | `ClonesProducedUnits` | `barracks-soldier-copied` |
 | The owner has two vats | Two copies, and no copy of a copy | Each vats copies; vats skip vats | `two-vats-two-copies` |
 | A vehicle is built | No copy | Vehicles aren't `Cloneable` | `vehicle-not-copied` |
-| Every exit of the vats is blocked | No copy, then or later | `Production` finds no exit | `blocked-exits-copy-nothing` |
+| Every exit of the vats is blocked | No copy, then or once the exits are clear; the next soldier is copied | `Production` finds no exit | `blocked-exits-copy-nothing` |
 | Another player's barracks trains a soldier | No copy | The owners differ | `other-owner-barracks` |
 | The owner's power is low | The vats still copy | The trait has no condition | `low-power-still-copies` |
 | The vats are captured | They copy for the captor | The owner check reads the new owner | `captured-vats-copies-for-captor` |
@@ -176,7 +177,11 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 
 - **`yapowr`** (`rules/yuri-structures.yaml`): inherits `napowr`; `Cargo` with `Types:
   Infantry, Occupier` and `LoadedCondition: reactor-occupants`, and no `MaxWeight` of ours,
-  so without the import no one boards it.
+  so without the import no one boards it; `^CargoPips`, the template of the carriers'
+  passenger pips; three animations of its own from the art rules
+  (`tools/import/art_sequences.toml`) in place of the plant's lights; and, in
+  `rules/frozen.yaml`, a `Cargo` that a temporal beam's hold disables, as the freeze lint
+  asks (D-052).
 - **`[[occupant_power]]` rows** (`tools/import/ini_mapping.toml`, read by
   `tools/import/rules_from_ini.py`): for each section of the row's `lists` whose `amount`
   key is positive, whose actor's resolved rules have `Cargo` with a `LoadedCondition` and a
@@ -187,15 +192,20 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
   `tests/tools/test_occupant_power.py`.
 - **`naclon`**: its `Buildable` for the Yuri side (D-080) and its survivors.
 - **`init`** (`rules/yuri-infantry.yaml`, its weapons in `weapons/psychic.yaml`): inherits
-  `e2`, its armaments naming its weapons.
+  `e2`, its armaments naming its weapons; its body from the art rules, and the fire its
+  weapons leave, the image its art names, in `sequences/misc.yaml`.
 - **`ydog`, `yadog`** (`rules/yuri-infantry.yaml`): inherit `dog` and `adog`, each with a
   `Buildable` for the Yuri player (D-080).
 - **Crews:** `^Building`'s `SpawnActorsOnSell@yuri`, the yards' Yuri blocks, and the Yuri
   buildings' `SpawnSurvivors`.
 - **The starting units:** the Yuri side's classes in `rules/world.yaml`, which M4c's lint of
   the starting units checks.
-- **Test maps** `yuri-reactor`, `yuri-vats` and `yuri-infantry`, with their cases above. The
-  reactor's map gives it test numbers of its own, so that its script checks exact sums.
+- **Test maps** `yuri-reactor`, `yuri-vats` and `yuri-infantry`, with their cases above.
+  Each map gives the numbers its cases count on values of its own, so that no case depends
+  on the import: the reactor's power, room and health, the room each soldier aboard it
+  takes, the vats' size, and the costs that a sale's crew is paid from. A building a script
+  creates plays its build-up first, during which it can't be sold, so the buildings the
+  infantry map sells are the map's own, and the reactor map waits the build-up out.
 
 ## Test maps
 
