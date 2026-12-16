@@ -33,7 +33,7 @@ from miniyaml import MiniYamlError  # noqa: E402
 from output_paths import OutputPathError, check_output_path, write_atomically  # noqa: E402
 from report import render_private, render_public  # noqa: E402
 from rules_diff import diff_rules  # noqa: E402
-from rules_from_ini import RulesImportError, drawn_from_art, load_index, load_mapping  # noqa: E402
+from rules_from_ini import RulesImportError, buildings_drawn_from_art, load_index, load_mapping  # noqa: E402
 
 REPORT_HEADER = """\
 # Faithfulness report
@@ -148,7 +148,7 @@ def run_rules(args: argparse.Namespace) -> int:
             weapons=weapons,
             effective=effective,
             string_keys=string_keys,
-            drawn_from_art=drawn_from_art(args.art_list.read_text(encoding="utf-8")),
+            drawn_from_art=buildings_drawn_from_art(args.art_list.read_text(encoding="utf-8")),
         )
         findings = apply(findings, _explanations(args.explained))
     except (

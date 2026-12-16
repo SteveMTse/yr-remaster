@@ -24,13 +24,9 @@ nahand:
 	Valued:
 		Cost: 1000
 
-# The conscripts the initiates shoot wear an armor of the test's own, which the initiate's blasts hurt at a share of
-# the test's own (weapons.yaml).
 e2:
 	Valued:
 		Cost: 150
-	Armor:
-		Type: Plate
 
 yengineer:
 	Valued:
@@ -39,3 +35,33 @@ yengineer:
 init:
 	Valued:
 		Cost: 150
+
+# The conscripts the initiates shoot, each in an armor of the test's own that only one of the initiate's four weapons
+# harms (weapons.yaml): its blast in the open and from a battle fortress, the elite one, and the two a garrison
+# fires. They are drawn as conscripts, and no one trains them. Their base is an actor, not a template: the lobby
+# loads a map's templates without the actors they would inherit, so a template here can't inherit the conscript.
+e2.shot:
+	Inherits: e2
+	-Buildable:
+	RenderSprites:
+		Image: e2
+
+e2.open:
+	Inherits: e2.shot
+	Armor:
+		Type: OpenBlast
+
+e2.open.elite:
+	Inherits: e2.shot
+	Armor:
+		Type: EliteOpenBlast
+
+e2.garrison:
+	Inherits: e2.shot
+	Armor:
+		Type: GarrisonBlast
+
+e2.garrison.elite:
+	Inherits: e2.shot
+	Armor:
+		Type: EliteGarrisonBlast

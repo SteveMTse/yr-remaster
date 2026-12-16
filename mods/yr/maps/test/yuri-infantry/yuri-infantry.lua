@@ -12,6 +12,7 @@
      initiate-fires-in-open         an initiate in the open shoots an Enemy conscript that holds its fire;
      initiate-fires-from-garrison   an initiate aboard a bunker shoots an Enemy conscript beside it;
      initiate-fires-from-fortress   an initiate aboard a battle fortress shoots an Enemy conscript beside it;
+     elite-initiate-fires-...       the same three, each with an elite initiate, which fires its elite weapons;
      dogs-from-captured-barracks    both dogs are refused until Tester takes a barracks, and then only the dog of
                                     the side whose barracks it took is trained;
      crew-on-sale                   a sold Yuri barracks leaves initiates, and a sold Yuri construction yard its
@@ -20,10 +21,11 @@
      yard-crew-on-death             a Yuri construction yard, destroyed, leaves a Yuri engineer and six initiates;
      dominator-survivors            a psychic dominator, destroyed, leaves seven initiates;
      captured-building-crew         a Soviet barracks that Tester takes from Enemy and sells leaves conscripts.
-   The map's weapons make the conscript's carbine harmless, so a conscript loses health only to a weapon of the
-   initiate's own. The cases run one after another, and each clears the soldiers it made before passing, so no
-   soldier of one case fights in the next and every count starts afresh. A failed case ends the run, and every case
-   without a verdict then fails as not run. The camera looks at Tester's buildings, so a run can also be watched.
+   The map's weapons make the conscript's carbine harmless, and each conscript the initiates shoot wears an armor
+   that only the weapon its case checks harms, so a case passes only if the initiate fires that weapon. The cases
+   run one after another, and each clears the soldiers it made before passing, so no soldier of one case fights in
+   the next and every count starts afresh. A failed case ends the run, and every case without a verdict then fails
+   as not run. The camera looks at Tester's buildings, so a run can also be watched.
 ]]
 
 -- Tester, of the Yuri side, trains and owns everything this map checks.
@@ -100,7 +102,8 @@ end
 -- calls onCleared() once they have left the world, so every count of the next case starts afresh.
 ClearSoldiers = function(onCleared)
 	for _, player in ipairs({ Tester, Enemy }) do
-		for _, actorType in ipairs({ "init", "e2", "yengineer", "ydog", "yadog" }) do
+		for _, actorType in ipairs({ "init", "e2", "yengineer", "ydog", "yadog", "e2.open", "e2.open.elite",
+			"e2.garrison", "e2.garrison.elite" }) do
 			for _, unit in ipairs(player.GetActorsByType(actorType)) do
 				unit.Destroy()
 			end
@@ -110,11 +113,36 @@ ClearSoldiers = function(onCleared)
 	Trigger.AfterDelay(SettleDelay, onCleared)
 end
 
--- An initiate in the open shoots an Enemy conscript that holds its fire.
-RunInitiateFiresInOpen = function(onDone)
-	local case = "initiate-fires-in-open"
+-- The conscripts the initiates shoot, by rank: each wears an armor that only the one weapon the initiate should
+-- fire there harms (weapons.yaml), so a shot of any other weapon of its own, or of the carbine, leaves it whole.
+-- The open targets serve the open and the battle fortress, which fires its passengers' open blasts.
+OpenTarget = { rookie = "e2.open", elite = "e2.open.elite" }
+GarrisonTarget = { rookie = "e2.garrison", elite = "e2.garrison.elite" }
+
+-- How a case's report names the initiate of its rank.
+InitiateName = { rookie = "the initiate", elite = "the elite initiate" }
+
+-- Raises the initiate to the rank: an elite initiate fires its elite weapons in place of its plain ones.
+Promote = function(initiate, rank)
+	if rank == "elite" then
+		initiate.GiveLevels(initiate.MaxLevel, true)
+	end
+end
+
+-- Returns the case at the rank as TestMap.RunInTurn runs it, a function of onDone.
+Ranked = function(run, case, rank)
+	return function(onDone)
+		run(case, rank, onDone)
+	end
+end
+
+-- An initiate of the rank in the open shoots an Enemy conscript that holds its fire.
+RunInitiateFiresInOpen = function(case, rank, onDone)
 	local initiate = Actor.Create("init", true, { Owner = Tester, Location = CPos.New(60, 14) })
-	local conscript = Actor.Create("e2", true, { Owner = Enemy, Location = CPos.New(63, 14) })
+
+	Promote(initiate, rank)
+
+	local conscript = Actor.Create(OpenTarget[rank], true, { Owner = Enemy, Location = CPos.New(63, 14) })
 
 	-- Both hold their fire, so the conscript can't kill the initiate first and the initiate fires only when ordered,
 	-- once the two have joined the world: an attack order needs its target in the world.
@@ -128,24 +156,25 @@ RunInitiateFiresInOpen = function(onDone)
 
 		TestMap.WaitFor(case, function() return Hurt(conscript, health) end, FireTimeout,
 			function()
-				TestMap.Report(case, true, "the initiate shot the conscript in the open")
+				TestMap.Report(case, true, InitiateName[rank] .. " shot the conscript in the open")
 				ClearSoldiers(onDone)
 			end,
-			"the conscript never lost health to the initiate in the open")
+			"the conscript never lost health to " .. InitiateName[rank] .. " in the open")
 	end)
 end
 
--- An initiate aboard a bunker shoots an Enemy conscript below it.
-RunInitiateFiresFromGarrison = function(onDone)
-	local case = "initiate-fires-from-garrison"
+-- An initiate of the rank aboard a bunker shoots an Enemy conscript beside it.
+RunInitiateFiresFromGarrison = function(case, rank, onDone)
 	local bunker = Actor.Create("nabnkr", true, { Owner = Tester, Location = CPos.New(70, 14) })
 
-	-- Created outside the world, as LoadPassenger asks, and put aboard at once.
+	-- Created outside the world, as LoadPassenger asks, raised to its rank, and put aboard.
 	local initiate = Actor.Create("init", false, { Owner = Tester })
+
+	Promote(initiate, rank)
 
 	bunker.LoadPassenger(initiate)
 
-	local conscript = Actor.Create("e2", true, { Owner = Enemy, Location = CPos.New(70, 17) })
+	local conscript = Actor.Create(GarrisonTarget[rank], true, { Owner = Enemy, Location = CPos.New(70, 17) })
 
 	-- The conscript holds its fire, so only the initiate aboard shoots.
 	conscript.Stance = "HoldFire"
@@ -154,24 +183,25 @@ RunInitiateFiresFromGarrison = function(onDone)
 
 	TestMap.WaitFor(case, function() return Hurt(conscript, health) end, FireTimeout,
 		function()
-			TestMap.Report(case, true, "the initiate shot the conscript from the bunker")
+			TestMap.Report(case, true, InitiateName[rank] .. " shot the conscript from the bunker")
 			bunker.Destroy()
 			ClearSoldiers(onDone)
 		end,
-		"the conscript never lost health to the initiate in the bunker")
+		"the conscript never lost health to " .. InitiateName[rank] .. " in the bunker")
 end
 
--- An initiate aboard a battle fortress shoots an Enemy conscript beside it.
-RunInitiateFiresFromFortress = function(onDone)
-	local case = "initiate-fires-from-fortress"
+-- An initiate of the rank aboard a battle fortress shoots an Enemy conscript beside it.
+RunInitiateFiresFromFortress = function(case, rank, onDone)
 	local fortress = Actor.Create("bfrt", true, { Owner = Tester, Location = CPos.New(80, 14) })
 
-	-- Created outside the world, as LoadPassenger asks, and put aboard at once.
+	-- Created outside the world, as LoadPassenger asks, raised to its rank, and put aboard.
 	local initiate = Actor.Create("init", false, { Owner = Tester })
+
+	Promote(initiate, rank)
 
 	fortress.LoadPassenger(initiate)
 
-	local conscript = Actor.Create("e2", true, { Owner = Enemy, Location = CPos.New(83, 14) })
+	local conscript = Actor.Create(OpenTarget[rank], true, { Owner = Enemy, Location = CPos.New(83, 14) })
 
 	-- The conscript holds its fire, so only the initiate aboard shoots.
 	conscript.Stance = "HoldFire"
@@ -186,11 +216,11 @@ RunInitiateFiresFromFortress = function(onDone)
 
 		TestMap.WaitFor(case, function() return Hurt(conscript, health) end, FireTimeout,
 			function()
-				TestMap.Report(case, true, "the initiate shot the conscript from the battle fortress")
+				TestMap.Report(case, true, InitiateName[rank] .. " shot the conscript from the battle fortress")
 				fortress.Destroy()
 				ClearSoldiers(onDone)
 			end,
-			"the conscript never lost health to the initiate in the battle fortress")
+			"the conscript never lost health to " .. InitiateName[rank] .. " in the battle fortress")
 	end)
 end
 
@@ -407,8 +437,11 @@ WorldLoaded = function()
 
 	TestMap.Start("yuri-infantry", {
 		"initiate-fires-in-open",
+		"elite-initiate-fires-in-open",
 		"initiate-fires-from-garrison",
+		"elite-initiate-fires-from-garrison",
 		"initiate-fires-from-fortress",
+		"elite-initiate-fires-from-fortress",
 		"dogs-from-captured-barracks",
 		"crew-on-sale",
 		"crew-on-death",
@@ -422,9 +455,12 @@ WorldLoaded = function()
 	-- The buildings join the world at the end of this tick, so the cases start after SettleDelay.
 	Trigger.AfterDelay(SettleDelay, function()
 		TestMap.RunInTurn({
-			RunInitiateFiresInOpen,
-			RunInitiateFiresFromGarrison,
-			RunInitiateFiresFromFortress,
+			Ranked(RunInitiateFiresInOpen, "initiate-fires-in-open", "rookie"),
+			Ranked(RunInitiateFiresInOpen, "elite-initiate-fires-in-open", "elite"),
+			Ranked(RunInitiateFiresFromGarrison, "initiate-fires-from-garrison", "rookie"),
+			Ranked(RunInitiateFiresFromGarrison, "elite-initiate-fires-from-garrison", "elite"),
+			Ranked(RunInitiateFiresFromFortress, "initiate-fires-from-fortress", "rookie"),
+			Ranked(RunInitiateFiresFromFortress, "elite-initiate-fires-from-fortress", "elite"),
 			RunDogsFromCapturedBarracks,
 			RunCrewOnSale,
 			RunCrewOnDeath,

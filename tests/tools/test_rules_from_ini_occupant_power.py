@@ -13,7 +13,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import rules_from_ini as r
-from test_rules_from_ini import MAPPING, _art_file, _csf_file, _import_with, _node
+from test_rules_from_ini import MAPPING, _art_file, _art_list_file, _csf_file, _import_with, _node
 
 LISTS = 'actor_lists = ["BuildingTypes", "VehicleTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
 
@@ -197,6 +197,7 @@ def test_main_reports_the_carriers_it_powered(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(tmp_path / "out" / "rules.yaml"),
             "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),

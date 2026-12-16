@@ -16,33 +16,45 @@ UCEliteM1Carbine:
 	Warhead@1Dam: SpreadDamage
 		Damage: 0
 
-# The initiate's blasts, in the open, from a building and from a battle fortress, reach every conscript the cases
-# place, whatever size the import gives the building, and hurt the conscripts' armor of the test's own (rules.yaml),
-# so no case depends on the values imported.
+# The initiate's four blasts reach every conscript the cases place, whatever size the import gives the building, and
+# each harms only the armor of the conscripts its own cases shoot (rules.yaml), at a share of the test's own: an
+# armament that named another of the four would leave its target unharmed, and no case depends on the values imported.
 PsychicJab:
 	Range: 8c0
 	Warhead@1Dam: SpreadDamage
 		Damage: 27
 		Versus:
-			Plate: 85
+			OpenBlast: 85
+			EliteOpenBlast: 0
+			GarrisonBlast: 0
+			EliteGarrisonBlast: 0
 
 PsychicJabE:
 	Range: 8c0
 	Warhead@1Dam: SpreadDamage
 		Damage: 27
 		Versus:
-			Plate: 85
+			OpenBlast: 0
+			EliteOpenBlast: 85
+			GarrisonBlast: 0
+			EliteGarrisonBlast: 0
 
 UCPsychicJab:
 	Range: 8c0
 	Warhead@1Dam: SpreadDamage
 		Damage: 27
 		Versus:
-			Plate: 85
+			OpenBlast: 0
+			EliteOpenBlast: 0
+			GarrisonBlast: 85
+			EliteGarrisonBlast: 0
 
 UCElitePsychicJab:
 	Range: 8c0
 	Warhead@1Dam: SpreadDamage
 		Damage: 27
 		Versus:
-			Plate: 85
+			OpenBlast: 0
+			EliteOpenBlast: 0
+			GarrisonBlast: 0
+			EliteGarrisonBlast: 85

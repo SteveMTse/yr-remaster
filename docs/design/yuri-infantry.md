@@ -71,7 +71,8 @@ is its size: the foundation that its images, drawn from the art rules, are place
   the plant's own power is on: `!power-outage && reactor-occupants >= K`. The player's power
   follows the occupants as they board and leave; a spy's sabotage stops theirs with the
   plant's; the inherited `ScalePowerWithHealth` lowers theirs with the plant's as it is
-  damaged.
+  damaged. Our rules give the first place's trait its condition and no amount, so that
+  the condition has a reader where the import hasn't run, as in CI.
 - **Leaving** (D-085). The owner's deploy order puts the occupants out, through `Cargo`'s
   unload order; a sale puts them out alive; they die with the reactor when it is destroyed.
   A new owner gets them with the reactor, and their power with them.
@@ -163,7 +164,7 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 | Another player's barracks trains a soldier | No copy | The owners differ | `other-owner-barracks` |
 | The owner's power is low | The vats still copy | The trait has no condition | `low-power-still-copies` |
 | The vats are captured | They copy for the captor | The owner check reads the new owner | `captured-vats-copies-for-captor` |
-| The initiate meets an enemy in the open, in a building, or aboard a battle fortress | It fires its psychic weapon, or its garrison weapon from the building | Its armaments, the open-topped ones among them | `initiate-fires-in-open`, `initiate-fires-from-garrison`, `initiate-fires-from-fortress` |
+| The initiate meets an enemy in the open, in a building, or aboard a battle fortress | It fires its psychic weapon, or its garrison weapon from the building, and their elite forms once it is elite | Its armaments, the open-topped ones among them; each case's target is harmed by its weapon alone | `initiate-fires-in-open`, `initiate-fires-from-garrison`, `initiate-fires-from-fortress`, and the three `elite-` cases |
 | An initiate rides in an IFV | The IFV keeps its own weapon | The IFV's passenger conditions don't name the initiate | none: M5 compares the IFV's weapons with his rules |
 | A soldier walks into the vats | It is turned into cash | Upstream's `AcceptsDeliveredCash` | none: upstream's, until M5 compares the vats with his rules |
 | A Yuri player captures a Soviet or Allied barracks | It trains that side's dog for the Yuri side | The dogs' prerequisites | `dogs-from-captured-barracks` |
