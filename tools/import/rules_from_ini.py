@@ -52,6 +52,7 @@ _MISSILE_FLIGHT_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 
 _CONTROLLER_ROW_KEYS = frozenset({"weapon", "trait", "condition"})
 _OVERLOAD_ROW_KEYS = frozenset({"section", "counts", "damages", "frames", "trait", "damage_types"})
+_OCCUPANT_POWER_ROW_KEYS = frozenset({"count", "amount", "trait", "lists"})
 
 
 _FLAG_INHERIT_ROW_KEYS = frozenset({"ini", "list", "inherits_if", "default", "key", "template"})
@@ -221,6 +222,22 @@ class OverloadRow:
 
 
 @dataclass(frozen=True)
+class OccupantPowerRow:
+    """One mapping row of a carrier's power for each soldier aboard (D-084).
+
+    A section of `lists` gives how many soldiers fit with `count` and the power each adds with `amount`.
+    A carrier whose rules have `Cargo` with a `LoadedCondition`, and a `Power` of its own, takes the count
+    as its `Cargo.MaxWeight` and gets a trait `<trait><K>` for each place K, which adds the amount while at
+    least K soldiers are aboard and its own `Power` is enabled.
+    """
+
+    count: str
+    amount: str
+    trait: str
+    lists: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class FlagInheritRow:
     """One flag that gives the actors of one list a template of ours.
 
@@ -283,6 +300,7 @@ class Mapping:
     missile_flight_rows: tuple[Row, ...] = ()
     controller_rows: tuple[ControllerRow, ...] = ()
     overload_rows: tuple[OverloadRow, ...] = ()
+    occupant_power_rows: tuple[OccupantPowerRow, ...] = ()
     flag_inherit_rows: tuple[FlagInheritRow, ...] = ()
     general_rows: tuple[GeneralRow, ...] = ()
     general_weapon_rows: tuple[GeneralWeaponRow, ...] = ()
@@ -303,6 +321,7 @@ class ImportSummary:
     missiles: int = 0
     controllers: int = 0
     overloads: int = 0
+    occupant_powers: int = 0
     inherited: int = 0
     # Actors the original discounts whose rules lack the trait that would take the discount.
     undiscounted: list[str] = field(default_factory=list)
@@ -541,6 +560,19 @@ def _overload_rows(data: dict[str, object]) -> tuple[OverloadRow, ...]:
     )
 
 
+def _occupant_power_rows(data: dict[str, object], known_lists: set[str]) -> tuple[OccupantPowerRow, ...]:
+    """Read the [[occupant_power]] table out of the mapping table."""
+    return tuple(
+        OccupantPowerRow(
+            count=_text(entry, "count", where),
+            amount=_text(entry, "amount", where),
+            trait=_text(entry, "trait", where),
+            lists=tuple(_known_list(name, known_lists, where) for name in _name_list(entry, "lists", where)),
+        )
+        for where, entry in _entries(data, "occupant_power", _OCCUPANT_POWER_ROW_KEYS)
+    )
+
+
 def _flag_inherit_rows(data: dict[str, object], known_lists: set[str]) -> tuple[FlagInheritRow, ...]:
     """Read the [[flag_inherit]] table out of the mapping table."""
     return tuple(
@@ -600,6 +632,7 @@ def load_mapping(text: str) -> Mapping:
         "missile_flight",
         "controller",
         "overload",
+        "occupant_power",
         "flag_inherit",
         "general",
         "general_weapon",
@@ -628,6 +661,7 @@ def load_mapping(text: str) -> Mapping:
         missile_flight_rows=_rows(parsed, "missile_flight", _MISSILE_FLIGHT_ROW_KEYS, known_lists),
         controller_rows=_controller_rows(parsed),
         overload_rows=_overload_rows(parsed),
+        occupant_power_rows=_occupant_power_rows(parsed, known_lists),
         flag_inherit_rows=_flag_inherit_rows(parsed, known_lists),
         general_rows=_general_rows(parsed),
         general_weapon_rows=_general_weapon_rows(parsed),
@@ -1188,6 +1222,87 @@ def _import_overloads(
                         tree, (actor_key, trait, key), text, _current(actors[actor_key], trait, key), summary
                     )
             summary.overloads += 1
+
+
+def _import_occupant_powers(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Give each carrier of an `[[occupant_power]]` row its room and a power for each place (D-084).
+
+    Only a carrier that our rules give a `Cargo` counting its passengers and a `Power` of its own takes the
+    row, so that a merged override can't make one.
+    """
+    folded = _by_folded_name(actors, "actor")
+    for list_name, type_name in _listed_types(rules, mapping.actor_lists):
+        actor_key = folded.get(type_name.casefold())
+        section = rules.section(type_name)
+        if actor_key is None or section is None:
+            continue
+        node = actors[actor_key]
+        loaded = _current(node, "Cargo", "LoadedCondition")
+        if not loaded or "Power" not in node.nodes:
+            continue
+        for row in mapping.occupant_power_rows:
+            if list_name not in row.lists:
+                continue
+            values = _occupant_values(section, row, summary)
+            if values is None:
+                continue
+            count, amount = values
+            _store(
+                tree,
+                (actor_key, "Cargo", "MaxWeight"),
+                str(count),
+                _current(node, "Cargo", "MaxWeight"),
+                summary,
+            )
+            own = _current(node, "Power", "RequiresCondition")
+            for place in range(1, count + 1):
+                trait = f"{row.trait}{place}"
+                fields = (("Amount", amount), ("RequiresCondition", _occupant_condition(own, loaded, place)))
+                for key, text in fields:
+                    _store(tree, (actor_key, trait, key), text, _current(node, trait, key), summary)
+            summary.occupant_powers += 1
+
+
+def _occupant_values(
+    section: IniSection, row: OccupantPowerRow, summary: ImportSummary
+) -> tuple[int, str] | None:
+    """How many soldiers a section's carrier holds and the power each adds, or None if it adds none.
+
+    A section without both keys adds none, quietly; either key read badly keeps both, and says why: room
+    without power, or power without room, would be half a reactor.
+    """
+    count, amount = section.get(row.count), section.get(row.amount)
+    if count is None or amount is None:
+        return None
+    count_text = _read(section, row.count, "integer", summary)
+    amount_text = _read(section, row.amount, "integer", summary)
+    # A value the conversion rejects was reported by it already; only a whole one below one is new.
+    if count_text is not None and int(count_text) < 1:
+        summary.kept.append(
+            f"[{section.name}] {row.count}={count.text}: a carrier's power needs at least one place"
+        )
+    if amount_text is not None and int(amount_text) < 1:
+        summary.kept.append(
+            f"[{section.name}] {row.amount}={amount.text}: an occupant's power must be positive"
+        )
+    if count_text is None or amount_text is None or int(count_text) < 1 or int(amount_text) < 1:
+        return None
+    return int(count_text), amount_text
+
+
+def _occupant_condition(own: str | None, loaded: str, place: int) -> str:
+    """When a carrier's power for its `place`th soldier is on: that many aboard, and its own power on."""
+    aboard = f"{loaded} >= {place}"
+    if own is None:
+        return aboard
+    # `&&` binds before `||`, so an own condition with an `||` keeps its meaning only in parentheses.
+    return f"({own}) && {aboard}" if "||" in own else f"{own} && {aboard}"
 
 
 def _import_flag_inherits(
@@ -1991,6 +2106,7 @@ def import_rules(
     _import_general(rules, mapping, actors, actor_tree, summary)
     _import_general_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
     _import_spawners(rules, mapping, actors, actor_tree, summary)
+    _import_occupant_powers(rules, mapping, actors, actor_tree, summary)
     _import_powers(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     _import_bonus(rules, mapping, actors, actor_tree, summary)
     _import_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
@@ -2120,6 +2236,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{summary.controllers} controllers' holds, {summary.overloads} controllers' overloads "
         f"and {summary.inherited} templates that flags give"
     )
+    print(f"{summary.occupant_powers} carriers' power for each occupant")
     print(f"{verb} {args.rules_output} and {args.weapons_output}")
     for entry in summary.kept:
         print(f"kept hand-written: {entry}")

@@ -26,6 +26,9 @@
 # counting its units with `condition` if its rules name no condition of their own.
 # [[overload]] rows make each harmful level of a section's three overload lists a trait, `trait`
 # and the level's number, of every controller that holds any number of units.
+# [[occupant_power]] rows give a carrier of `lists` the room its section's `count` key gives and, for each
+# place K, a trait `trait` and K that adds the power of the `amount` key while at least K soldiers are aboard
+# and the carrier's own power is on (D-084).
 # [[flag_inherit]] rows make each actor of `list` whose section's `ini` reads as `inherits_if`,
 # a missing flag reading as `default`, inherit `template` under `key`.
 # [[general]] rows set `field` of every actor's `trait` from a key of [General]; a row's
@@ -278,6 +281,13 @@ traits = ["GivesBuildableArea"]
 weapon = "Primary"
 trait = "MindController"
 condition = "controlling"
+
+# The bio reactor: soldiers aboard add power, each enabling a power trait of its own (D-084).
+[[occupant_power]]
+count = "Passengers"
+amount = "ExtraPower"
+trait = "Power@occupant"
+lists = ["BuildingTypes"]
 
 # The Mastermind's overload (D-057).
 [[overload]]

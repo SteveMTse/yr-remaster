@@ -291,6 +291,14 @@ parser, and our tools stay dependency-free.
   last level. Lists of different lengths, a count not above the one before it, a negative
   damage or an interval below one stop the import; a missing list or section is reported,
   and no controller takes an overload.
+- **A carrier's power for each soldier aboard** (`[[occupant_power]]`, D-084): a building of
+  `BuildingTypes` whose section gives `Passengers` and `ExtraPower`, and whose rules give it a
+  `Cargo` that counts its passengers with a `LoadedCondition` and a `Power` of its own, takes
+  `Passengers` as its `Cargo.MaxWeight` and one `Power@occupant` and K for each place K, with
+  `ExtraPower` as its amount, enabled while at least K soldiers are aboard and the building's
+  own power is on (`design/yuri-infantry.md`). A section without both keys gets nothing; a
+  key that isn't a whole number, a room below one or a power that isn't positive is reported
+  and leaves both.
 - **Immunity to psionics** (`[[removal]]` with `removes_if = true`): a unit whose section
   sets `ImmuneToPsionics` loses `MindControllable`, its control target type and its control
   overlay, and the dominator's mark, a condition and its overlay, so no controller can aim
