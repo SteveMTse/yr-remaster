@@ -26,7 +26,7 @@ before commit (D-080). No number, name or prerequisite from his files is typed h
   of the carrier gets every passenger with it (`Cargo.cs:473`). `LoadedCondition` grants a
   token as each passenger boards and revokes one as each leaves, but an actor created with
   passengers aboard gets one token for all of them (`Cargo.cs:167`). A soldier boards its
-  own side's carriers and its allies' (`Passenger.cs:85`), and stays its own owner's aboard.
+  own side's carriers and its allies' (`Passenger.cs:85`), and keeps its owner while aboard.
   Upstream's civilian garrisons take any soldier; the mod's take only the soldiers the
   original lets occupy buildings, and its transports take every soldier (`cargo.yaml`, M3).
 - **Engineers.** Upstream's engineer repairs a damaged building of its side or an ally's at
@@ -100,7 +100,7 @@ the initiate's own weapons, as its main armament does: the psychic weapon it fir
 open and the one it fires from a building. Our weapons' rules give each its projectile and
 warheads, and the importer's weapon rows fill in their numbers from his files (M3). The
 initiate joins the Yuri side's starting units where the Soviet side starts with its
-conscripts, as many.
+conscripts, in the same number.
 
 ### The dogs (`ydog`, `yadog`)
 
