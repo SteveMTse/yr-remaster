@@ -106,6 +106,11 @@ inherits its Soviet or Allied counterpart (D-083) and takes its numbers, name an
 through the importers.
 
 - The engineer is the Soviet engineer's kind: it inherits `engineer`, as `sengineer` does.
+- The light tank is the Rhino's kind with a gun of its own, which inherits the Rhino's
+  cannon, and its veteran's the Rhino veteran's, until the importer gives the two the
+  original's numbers.
+- The slave miner and its deployed form each grant `refinery`, so that either stands for a
+  refinery where a type asks for one.
 - The hover transport carries infantry over land and water and puts them out on land, as
   upstream's amphibious transports do. Its locomotor, and the queue that builds it, follow
   Wenbo's rules, checked as its prerequisites are.

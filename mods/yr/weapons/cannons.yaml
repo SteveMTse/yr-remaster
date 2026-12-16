@@ -7,3 +7,11 @@ RoboGun:
 # the original's; it sounds like upstream's until the original's sounds are mapped.
 160mm:
 	Inherits: 155mm
+
+# The light tank's gun is a cannon like the Rhino's, a veteran's like the Rhino veteran's. The importer replaces their
+# numbers with the original's; they sound like the Rhino's until the original's sounds are mapped.
+ATGUN:
+	Inherits: 120mm
+
+ATGUNE:
+	Inherits: 120mmE

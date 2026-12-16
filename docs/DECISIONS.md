@@ -1506,14 +1506,14 @@ neighbours. Taking every country's flag from his files instead is a change to
 
 ## D-083 — The Yuri side's types inherit their Soviet counterparts (2026-12-16, M4)
 Context: M4c's new Yuri types need no new mechanic: the yard, barracks, factory, naval
-yard, tech centre and wall, the MCV, engineer, light tank and hover transport each do what
-a Soviet or Allied type of upstream's already does. What is the side's own is its
+yard, tech centre and wall, the MCV, engineer, light tank and hover transport each do
+what a Soviet or Allied type of upstream's already does. What is the side's own is its
 prerequisites and grants, what its yard and MCV turn into, its art, and its name and
 numbers, which the importers give.
 Decision: each inherits its counterpart, as M3's `sengineer` inherits `engineer`, and
-overrides only what is the side's own: `yacnst` inherits `nacnst`, `pcv` inherits `smcv`,
-and so on. It drops what belongs to the counterpart's side: Soviet survivors, the Soviet
-countries' grants.
+overrides only what is the side's own: `yacnst` inherits `nacnst`, `pcv` inherits
+`smcv`, and so on. It drops what belongs to the counterpart's side: Soviet survivors,
+the Soviet countries' grants.
 Rejected: writing each out on the shared templates, as M4b's buildings are, since each
 would copy dozens of its counterpart's lines and stop following upstream's changes to
 them; and new shared templates for each kind of building, which upstream's own blocks

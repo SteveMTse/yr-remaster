@@ -155,6 +155,85 @@ key = "ActiveAnimDamaged"
 file = "ygbrck_a.shp"
 
 [[building]]
+image = "yaweap"
+art = "YAWEAP"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygweapmk.shp"
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "ygweap.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "ygweap.shp"
+
+[[building.sequence]]
+name = "build-door"
+key = "Body"
+file = "ygweap_1.shp"
+
+[[building.sequence]]
+name = "damaged-build-door"
+key = "DamagedBody"
+file = "ygweap_1.shp"
+
+[[building.sequence]]
+name = "build-top"
+key = "Body"
+file = "ygweap_2.shp"
+
+[[building.sequence]]
+name = "damaged-build-top"
+key = "DamagedBody"
+file = "ygweap_2.shp"
+
+[[building.sequence]]
+name = "build-air-open"
+key = "Body"
+file = "ygweap_4.shp"
+
+[[building.sequence]]
+name = "damaged-build-air-open"
+key = "DamagedBody"
+file = "ygweap_4.shp"
+
+[[building.sequence]]
+name = "build-air-inside"
+key = "Body"
+file = "ygweap_3.shp"
+
+[[building.sequence]]
+name = "damaged-build-air-inside"
+key = "DamagedBody"
+file = "ygweap_3.shp"
+
+[[building.sequence]]
+name = "bib"
+key = "Body"
+file = "ygweapbb.shp"
+
+[[building.sequence]]
+name = "damaged-bib"
+key = "DamagedBody"
+file = "ygweapbb.shp"
+
+[[building.sequence]]
+name = "idle-lights"
+key = "ActiveAnim"
+file = "ygweap_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-lights"
+key = "ActiveAnimDamaged"
+file = "ygweap_ad.shp"
+
+[[building]]
 image = "yapsyt"
 art = "YAPSYT"
 

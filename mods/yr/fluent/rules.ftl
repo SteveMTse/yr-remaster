@@ -83,3 +83,26 @@ actor-yappet =
     Blasts an area, then takes for good every enemy
     unit left in it that is on the ground and can be
     mind-controlled.
+
+actor-ltnk =
+    .description =
+    Light battle tank of the Yuri side.
+      Strong vs Vehicles
+      Weak vs Infantry, Aircraft
+
+actor-smin =
+    .description =
+    Mobile refinery whose slaves mine the ore around
+    it. Deploys to mine, and packs up to move on.
+      Strong vs Infantry
+      Weak vs Vehicles, Aircraft
+
+actor-yarefn =
+    .description =
+    Refinery whose slaves mine the ore around it.
+    Packs up into a slave miner to move on.
+
+actor-yagrnd =
+    .description =
+    Takes in your own infantry and vehicles,
+    and pays you for each.

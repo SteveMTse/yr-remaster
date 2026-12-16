@@ -23,6 +23,14 @@ pcv:
 	icon:
 		Filename: ypcvicon.shp
 
+# The Yuri light tank's body, turret and barrel are voxel models; its sprites are its gun's flash, a held unit's overlay
+# and its icon.
+ltnk:
+	Inherits@MC: ^MindControllable
+	Inherits@Muzzle: ^WithCannonMuzzle
+	icon:
+		Filename: ltnkicon.shp
+
 # The Mastermind's body is a voxel model; its only sprites are a held unit's overlay until M4c gives it an icon.
 mind:
 	Inherits@MC: ^MindControllable

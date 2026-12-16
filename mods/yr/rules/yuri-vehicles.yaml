@@ -1,11 +1,25 @@
 # Yuri MCV: the Soviet MCV's kind, for the Yuri side (docs/design/yuri-side.md). It deploys into the Yuri construction
 # yard. Its name, cost, health, armor, speeds and sight are the Soviet MCV's until the rules import replaces them with
-# the original's. The side's factory makes it buildable.
+# the original's.
 pcv:
 	Inherits: smcv
-	-Buildable:
+	Buildable:
+		Prerequisites: ~yaweap, yagrnd
 	Transforms:
 		IntoActor: yacnst
+
+# Yuri light tank: the Rhino tank's kind, for the Yuri side, with a gun of its own. Its name, cost, health, armor,
+# speeds and sight are the Rhino's until the rules import replaces them with the original's; its turret's place and
+# its voice stay the Rhino's until M5.
+ltnk:
+	Inherits: htnk
+	Buildable:
+		Prerequisites: ~yaweap
+		Description: actor-ltnk.description
+	Armament@primary:
+		Weapon: ATGUN
+	Armament@elite:
+		Weapon: ATGUNE
 
 # The Mastermind's body: a tank whose psychic weapon takes enemy units under its control, and which seeks them on its
 # own. Its name, cost, health, armor, speeds and sight are htnk's until the rules import replaces them with the
@@ -65,12 +79,19 @@ mind:
 # where it stands with ore in their reach, and is paid for each load they bring it. It deploys into yarefn, as its
 # owner orders or on its own to work by ore (docs/design/slave-miner.md). Its name, cost, health, armor, speed and
 # sight are the war miner's, and its slaves one, until the rules import replaces them with the original's; its gun and
-# its immunity to radiation are the war miner's, and it deploys as the construction vehicle does. The Yuri side, M4c,
-# makes it buildable.
+# its immunity to radiation are the war miner's, and it deploys as the construction vehicle does. It grants refinery,
+# as its deployed form does, so that it stands for a refinery where a type asks for one.
 smin:
 	Inherits: ^Vehicle
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
 	Inherits@MC: ^MindControllable
+	Buildable:
+		Queue: Vehicle
+		BuildPaletteOrder: 10
+		Prerequisites: ~yaweap
+		Description: actor-smin.description
+	ProvidesPrerequisite:
+		Prerequisite: refinery
 	Valued:
 		Cost: 1400
 	UpdatesPlayerStatistics:

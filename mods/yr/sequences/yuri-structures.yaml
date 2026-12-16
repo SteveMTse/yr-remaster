@@ -73,6 +73,84 @@ yabrck:
 	icon:
 		Filename: brckicon.shp
 
+# Yuri war factory, whose parts play as upstream's Soviet factory's do, from the same kinds of art and in the same
+# order of depth: the doors over the vehicle that leaves, the bib under the building, and the roof's two parts for
+# what leaves by air. Each part shows a frame of its file for damage, as the body does; the lights play a damaged
+# animation of their own. The importer writes the frames of each and the offset the factory's foundation gives it
+# (sequences/imported, D-041); the lights run at the engine's default rate until M5 reads the art rules' rates.
+yaweap:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ygweap.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yaweap.shp
+		ZOffset: -1536
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yaweap.shp
+		ZOffset: -1536
+	build-door:
+		Filename: ygweap_1.shp
+		TilesetFilenames:
+			SNOW: yaweap_1.shp
+		ZOffset: -1024
+	damaged-build-door:
+		Filename: ygweap_1.shp
+		TilesetFilenames:
+			SNOW: yaweap_1.shp
+		ZOffset: -1024
+	build-top:
+		Filename: ygweap_2.shp
+		TilesetFilenames:
+			SNOW: yaweap_2.shp
+		ZOffset: 1024
+	damaged-build-top:
+		Filename: ygweap_2.shp
+		TilesetFilenames:
+			SNOW: yaweap_2.shp
+		ZOffset: 1024
+	build-air-open:
+		Filename: ygweap_4.shp
+		TilesetFilenames:
+			SNOW: yaweap_4.shp
+	damaged-build-air-open:
+		Filename: ygweap_4.shp
+		TilesetFilenames:
+			SNOW: yaweap_4.shp
+	build-air-inside:
+		Filename: ygweap_3.shp
+		TilesetFilenames:
+			SNOW: yaweap_3.shp
+	damaged-build-air-inside:
+		Filename: ygweap_3.shp
+		TilesetFilenames:
+			SNOW: yaweap_3.shp
+	bib:
+		Filename: ygweapbb.shp
+		TilesetFilenames:
+			SNOW: yaweapbb.shp
+		ZOffset: -1024
+	damaged-bib:
+		Filename: ygweapbb.shp
+		TilesetFilenames:
+			SNOW: yaweapbb.shp
+		ZOffset: -1024
+	idle-lights:
+		Filename: ygweap_a.shp
+		TilesetFilenames:
+			SNOW: yaweap_a.shp
+	damaged-idle-lights:
+		Filename: ygweap_ad.shp
+		TilesetFilenames:
+			SNOW: yaweap_ad.shp
+	make:
+		Filename: ygweapmk.shp
+		TilesetFilenames:
+			SNOW: yaweapmk.shp
+	icon:
+		Filename: ywepicon.shp
+
 # Yuri wall: a generic file, and one for snow.
 gafwll:
 	Inherits: ^Wall

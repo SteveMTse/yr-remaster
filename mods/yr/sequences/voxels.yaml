@@ -43,6 +43,12 @@ mind:
 pcv:
 	idle: pcv
 
+# The Yuri light tank.
+ltnk:
+	idle: ltnk
+	turret: ltnktur
+	barrel: ltnkbarl
+
 # The slave miner.
 smin:
 	idle: smin

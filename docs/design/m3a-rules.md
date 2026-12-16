@@ -119,11 +119,13 @@ the two. `tools/import/building_sequences.py` holds the rules:
   `Start` is `LoopStart` and `Length` their difference. With `Shadow=yes` its shadows
   follow all of its file's frames, so `ShadowStart` is half the frame count plus
   `LoopStart`.
-- `idle` and `damaged-idle`, from our own keys `Body` and `DamagedBody`: frames 0 and 1
-  of the building's image, as upstream's structure template has them, with their
-  shadows half the frame count later. The template assumes three frames and three
-  shadows; a building whose image holds another count, as the battle bunker's does,
-  lists them.
+- a still part, from our own keys `Body` and `DamagedBody`: frames 0 and 1 of a file
+  laid out as the building's image is, as upstream's structure template has them, with
+  their shadows half the frame count later. The image itself, which `idle` and
+  `damaged-idle` play, is such a file, and so are a bib and a factory's doors and roof,
+  which the factory's exits show rather than an art section's loop. The template
+  assumes three frames and three shadows; a building whose image holds another count,
+  as the battle bunker's does, lists them.
 - the `Offset` in the building's `Defaults`, from its art section's `Foundation`: it
   places the original's image over the foundation. Upstream's buildings of one
   foundation share one, which follows from the cell's shape (`footprints.sprite_offset`,
