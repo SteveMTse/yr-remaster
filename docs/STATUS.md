@@ -6,13 +6,12 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 - **Milestone:** M4 (the Yuri faction) is under way. M4a, mind control, is merged into
   `main` (#25, #26), and so is M4b, the economy (the grinder, and the slave miner with its
-  slaves and its deployed form), as four PRs (#33 to #36, [report](reports/M4b.md)). M4c,
-  the Yuri side itself, is done and up for review as two stacked PRs (#37, #38,
-  [report](reports/M4c.md)). M0 to M3 are merged into `main` (PRs #3 to #24).
-- **Branch:** `m4c-yuri-side` (part 2), on `m4c-1-yuri-chrome` (part 1), on `main`.
-- **Next action:** Wenbo merges M4c's two PRs in order and runs `make import`, which now
-  writes the lobby's flags image; then M4d, which brings the side's power plant and infantry
-  ([plan](reports/M4c.md#next-m4d-plan)).
+  slaves and its deployed form), as four PRs (#33 to #36, [report](reports/M4b.md)), and
+  M4c, the Yuri side itself, as two (#37, #38, [report](reports/M4c.md)). M4d, the side's
+  infantry, is under way. M0 to M3 are merged into `main` (PRs #3 to #24).
+- **Branch:** `m4d-yuri-infantry`, on `main`.
+- **Next action:** M4d's design note, `design/yuri-infantry.md`: the bio reactor, the
+  cloning vats, the initiate, the dogs and the crews ([plan](reports/M4c.md#next-m4d-plan)).
 - **The local-model runner** (`tools/llm/continuation.py`) is merged into `main` as six PRs
   (#27 to #32), and runs the delegations.
 - **Sizes:** M3 went past double PLAN.md's estimate: M3a came to about 10,400 changed lines,
@@ -29,7 +28,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M2 | Engine, yr skeleton, importers | ✅ merged (#5) | [M2](reports/M2.md) |
 | M2b | Metal renderer in Swift (D-013, D-014) | ✅ merged (#6–#14) | [M2b](reports/M2b.md) |
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
-| M4 | Yuri faction | 🟡 M4a (#25, #26) and M4b (#33–#36) merged; M4c PRs open (#37, #38) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md) |
+| M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d in progress | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md) |
 | M5 | Skirmish complete + fidelity | ⬜ | |
 | M6 | HD art | ⬜ | |
 | M7 | Campaign framework + YR Allied | ⬜ | |
@@ -41,19 +40,18 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
 
-## Current milestone tasks (M4c)
+## Current milestone tasks (M4d)
 
-- [x] Design note `design/yuri-side.md`, each edge case with its test-map case; D-080 on how
-      the side's prerequisites follow Wenbo's rules, D-081 to D-083
-- [x] Importer: which buildings give build area (`BaseNormal`)
-- [x] The side: its country, its player and yard prerequisites, and the sidebar and chrome
-      from Wenbo's art (`tools/import/ui_art.py`)
-- [x] The buildings, infantry and vehicles of the thirteen rows, and the AI's lists; the
-      Mastermind, the tower, the dominator, the slave miner and the grinder made buildable;
-      the dominator's survivors moved to M4d, with the side's crews
-- [x] Test maps `yuri-base`, `yuri-units` and `yuri-only`, 40 cases, each shown to fail when
+- [ ] Design note `design/yuri-infantry.md`, each edge case with its test-map case;
+      decisions from D-084
+- [ ] Importer: the bio reactor's power for each occupant, and each Yuri building's crews
+- [ ] The bio reactor, the cloning vats on the Yuri side, the initiate and the two dogs;
+      the crews and the dominator's survivors
+- [ ] Test maps for the reactor, the vats and the infantry, each case shown to fail when
       what it checks is broken
-- [x] Screenshots; the independent reviews and their fixes; report; PRs
+- [ ] Every commit built and tested on its own, `pytest` in a clean tree as CI runs it;
+      every test map on the last commit
+- [ ] Screenshots; the independent reviews and their fixes; report; PRs
 
 M4c's report plans M4d; M3c's report outlines M4e to M4g.
 
@@ -66,8 +64,6 @@ M4c's report plans M4d; M3c's report outlines M4e to M4g.
   one kind as they load.
 - **Mind control's sounds**, the dominator's warnings and EVA notifications: M5, with the
   faithfulness pass.
-- **The survivors of a destroyed dominator**, and every Yuri building's crews: M4d, with the
-  side's infantry.
 - **Units that upstream leaves without `MindControllable`**: M5's faithfulness pass compares
   every unit's immunity with the original's rules for it.
 - **The design note's open questions**, eight on how the original game behaves at mind
@@ -86,9 +82,14 @@ M4c's report plans M4d; M3c's report outlines M4e to M4g.
   upstream's included, so none is repaired there; the Yuri yard takes the orders. M4f, with
   the ships, weighing the engine's `RepairableNear`, which repairs a ship within reach of
   the yard as the RA mod's ships are.
+- **CI's Python tools aren't pinned** (M4c's report): `requirements-dev.txt` gives only the
+  lowest versions, so a new release of `ruff` or `mypy` can fail a PR on code it didn't
+  change; pinning them, and raising them on purpose, is a change of its own.
 
 ## Blockers / waiting on Wenbo
 
+- **`make import` after pulling `main`:** since M4c, `make` requires the lobby's flags
+  image, which the import writes from your files.
 - **The Yuri flag's layout (D-082),** a visual choice: the original's icon keeps its emblem
   on the left, so in the lobby's list it reads the other way round from upstream's nine
   flags; taking every country's flag from your files instead would make them agree.
