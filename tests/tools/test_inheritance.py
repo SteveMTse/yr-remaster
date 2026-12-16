@@ -133,6 +133,18 @@ def test_a_later_inherits_with_the_same_key_replaces_the_parent() -> None:
     assert written == {"p": ("T",)}
 
 
+def test_a_later_inherits_with_the_same_key_takes_the_earlier_ones_place() -> None:
+    # Files that give c its parent twice: the engine merges the later Inherits into the earlier one where it
+    # stands, so the removal that follows it takes T from q, the parent that wins.
+    shapes = {
+        "p": PARENT,
+        "q": (("T", None), ("U", None)),
+        "c": (("Inherits", "p"), ("-T", None), ("Inherits", "q")),
+    }
+    written = _write(shapes, {"p": {"T", "Health"}, "q": {"T", "U"}, "c": {"U"}}, {"c": ["U"]})
+    assert written == {"c": ("U",)}
+
+
 def test_shapes_that_resolve_to_other_traits_than_the_index_are_refused() -> None:
     with pytest.raises(InheritanceError, match=r"^c: "):
         _write({"p": PARENT, "c": CHILD}, {"p": {"T", "Health"}, "c": {"U"}}, {})
