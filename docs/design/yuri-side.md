@@ -202,6 +202,9 @@ country. The AI's count of slave miners and these units' sounds wait for M5 (D-0
 - The `-yuri` collections in `mods/yr/chrome.yaml`, the country's internal name as their
   suffix; the images of `radar-yuri` and `flags` in `mods/yr/uibits/imported/`.
 - The importer's `[[removal]]` row: `BaseNormal` takes away `GivesBuildableArea`.
+- `CheckStartingUnits`, a rules lint: each faction a player may pick in the lobby has
+  starting units of every class a game may give, since a game that gives a player none
+  crashes as it starts. It found that the country, once in the lobby, had none.
 - The art importer's new step, `tools/import/ui_art.py`: the radar insignia and the flags
   image, made from Wenbo's files through the engine utility's `--extract` and `--png`, with
   a reader and writer of its own for the two simple image formats it needs, since no image

@@ -19,6 +19,40 @@ World:
 		SupportActors: dog,e2,e2,e2,e2,htnk,sengineer
 	StartingUnits@heavysoviets:
 		SupportActors: dog,e2,e2,e2,e2,e2,htnk,htnk,htk,sengineer
+	# The Yuri side starts with its MCV, and with its tank and engineer where the other sides start with theirs; its
+	# infantry join the classes with the part of M4 that finishes them.
+	StartingUnits@pcv:
+		Class: none
+		ClassName: options-starting-units.mcv-only
+		Factions: yuri
+		BaseActor: pcv
+		BaseActorFacing: 896
+	StartingUnits@lightyuri:
+		Class: light
+		ClassName: options-starting-units.light
+		Factions: yuri
+		BaseActor: pcv
+		BaseActorFacing: 896
+	StartingUnits@mediumyuri:
+		Class: medium
+		ClassName: options-starting-units.medium
+		Factions: yuri
+		BaseActor: pcv
+		BaseActorFacing: 896
+		SupportActors: ltnk,yengineer
+		SupportActorsFacing: 896
+		InnerSupportRadius: 3
+		OuterSupportRadius: 5
+	StartingUnits@heavyyuri:
+		Class: heavy
+		ClassName: options-starting-units.heavy
+		Factions: yuri
+		BaseActor: pcv
+		BaseActorFacing: 896
+		SupportActors: ltnk,ltnk,yengineer
+		SupportActorsFacing: 896
+		InnerSupportRadius: 3
+		OuterSupportRadius: 5
 	# The battle fortress crushes vehicles too, which only a locomotor of its own can say. Until the land types'
 	# speeds are imported (M5) it has upstream's heavy tracked speeds.
 	Locomotor@OMNICRUSHER:
