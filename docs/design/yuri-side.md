@@ -163,22 +163,23 @@ can play a whole game. Until then an AI plays the side only if the lobby gives i
 country. The AI builds the side's buildings as often as their Soviet kinds, and the grinder
 as the service depot. The AI's count of slave miners and these units' sounds wait for M5
 (D-072). Like the other sides' powers but the paratroopers and the nuke, the dominator's
-isn't one the AI fires; its decision comes with the part of M4 that makes the side whole,
-where a test can watch an AI fire it.
+isn't one the AI fires; its decision comes with M5, which tunes the bot for each side.
 
 ## Edge cases
 
 - **A captured Yuri building** grants its own name and its kind's name to its new owner, and
   the side-only types stay out of the captor's reach, since the player prerequisite follows
-  the player's country (`captured-barracks`, both ways).
-- **The MCV destroyed as it deploys**, and **the yard destroyed as it packs up**: neither a
-  yard nor an MCV comes of it (`mcv-killed-deploying`, `yard-killed-packing`).
+  the player's country (`captured-yuri-barracks`, `captured-soviet-barracks` and
+  `captured-allied-barracks`).
+- **The yard destroyed as it unfolds** from the MCV, or **as it packs up** into one: it
+  leaves no MCV, and the first no yard either (`killed-deploying`, `killed-packing`).
 - **The hover transport destroyed over water** with infantry aboard: they die with it, as in
   upstream's amphibious transports (`hover-sunk`).
 - **The hover transport taken by mind control** with infantry aboard: M4a's transport cases
   hold for it, since every transport's passengers change hands through the engine's `Cargo`;
   it has no case of its own.
-- **The naval yard placed on land** is refused, and placed on water is built (`naval-yard`).
+- **The naval yard placed on land** is refused, and placed on water is built
+  (`naval-yard-land`, `naval-yard-water`).
 - **A Yuri building sold or destroyed** gives up no infantry in M4c; its cases come with the
   side's crews.
 - **The importer's row** for build area has unit tests with made-up rules; the trait it
@@ -220,6 +221,10 @@ where a test can watch an AI fire it.
 - `CheckStartingUnits`, a rules lint: each faction a player may pick in the lobby has
   starting units of every class a game may give, since a game that gives a player none
   crashes as it starts. It found that the country, once in the lobby, had none.
+- `IsBuildingReady` and `PlaceBuilding`, scripting calls of a player: whether one of its
+  queues holds a building done, and placing that building through the checks a player's
+  click makes, a wall as a line. The engine's scripting can only create a building outright,
+  past the checks of where it may stand that the naval yard's cases test.
 - The art importer's new step, `tools/import/ui_art.py`: the radar insignia and the flags
   image, made from Wenbo's files through the engine utility's `--extract` and `--png`, with
   a reader and writer of its own for the two simple image formats it needs, since no image
@@ -227,17 +232,22 @@ where a test can watch an AI fire it.
   the engine's OpenGL renderer refuses a chrome image of any other size: a Yuri player's
   first game crashed on the insignia before it did.
 
-## Test map
+## Test maps
 
-`yuri-side` builds the side from its MCV, with a Yuri player, and checks each case against a
-break that must fail it. Its cases: the country; the MCV both ways, and each destroyed
-halfway; each building placed, the naval yard on water and refused on land, and the wall in
-a line; the `barracks` and `refinery` grants; each unit made, with one break for each type;
-the engineer taking a building; the hover transport crossing water, putting its infantry out
-on land, and sunk with them aboard; Yuri off the Soviet side, and neither other side
-building any Yuri type; and the captured barracks both ways. The side has no power plant in
-M4c, so the map gives the Yuri player another side's. Screenshots show the sidebar with its
-radar insignia, the flag, and the new buildings and units.
+Three maps, each case checked against a break that must fail it:
+
+- `yuri-base`: the country; the MCV both ways, and the yard destroyed halfway either way;
+  each building built and placed as a player places it, the naval yard on water and refused
+  on land, and the wall in a line; and the `barracks` and `refinery` grants.
+- `yuri-units`: each unit trained, with one break for each type; the engineer taking a
+  building; and the hover transport crossing water, putting its infantry out on land, and
+  sunk with them aboard.
+- `yuri-only`: Yuri and Yuri Prime off the Soviet side, neither other side building any Yuri
+  type, and the captured barracks both ways.
+
+The side has no power plant or radar in M4c, so the maps give the Yuri player another
+side's. Screenshots show the sidebar with its radar insignia, the flag, and the new
+buildings and units.
 
 ## Open questions
 
