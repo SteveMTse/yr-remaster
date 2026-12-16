@@ -15,6 +15,7 @@ using NUnit.Framework;
 using OpenRA.GameRules;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
+using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Tests
 {
@@ -22,13 +23,20 @@ namespace OpenRA.Mods.YR.Tests
 	[TestFixture]
 	public class SlaveMinerParentInfoTest
 	{
-		// A slave that a miner accepts: the slave child and harvester traits, with the harvester's resources and search.
+		// A slave that a miner accepts: the slave child, harvester and mobile traits, with the harvester's resources and
+		// search.
 		static ActorInfo Slave(string name, string resources = "Ore, Gems", string radius = "9")
 		{
 			return new ActorInfo(name,
 				TraitYaml.Load<SlaveChildInfo>(("EnslavedCondition", "enslaved")),
 				Harvester(resources, radius),
-				Stores(resources));
+				Stores(resources),
+				Mobile());
+		}
+
+		static MobileInfo Mobile()
+		{
+			return TraitYaml.Load<MobileInfo>(("Locomotor", "foot"));
 		}
 
 		static HarvesterInfo Harvester(string resources = "Ore, Gems", string radius = "9")
@@ -47,13 +55,17 @@ namespace OpenRA.Mods.YR.Tests
 			return TraitYaml.Load<SlaveDockInfo>(("Type", "SlaveUnload"));
 		}
 
-		// Rules that hold the given slaves, or one slave named "slave" when none are given.
+		// Rules that hold the given slaves, or one slave named "slave" when none are given, and the world whose locomotor
+		// their Mobile names.
 		static Ruleset Rules(params ActorInfo[] slaves)
 		{
 			if (slaves.Length == 0)
 				slaves = new[] { Slave("slave") };
 
-			var actors = new Dictionary<string, ActorInfo>();
+			var actors = new Dictionary<string, ActorInfo>
+			{
+				["world"] = new ActorInfo("world", TraitYaml.Load<LocomotorInfo>(("Name", "foot"), ("TerrainSpeeds", "")))
+			};
 			foreach (var slave in slaves)
 				actors[slave.Name] = slave;
 
@@ -74,6 +86,24 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(error.Message, Does.Contain("miner").And.Contain(named));
 		}
 
+		static TransformsInfo Transforms(string into)
+		{
+			return TraitYaml.Load<TransformsInfo>(("IntoActor", into));
+		}
+
+		// Runs the check on a miner with a dock and the given traits, in the rules of one slave named "slave" that also
+		// hold a slave miner named "deployed" and an actor named "plain" with no traits, for it to transform into.
+		static void CheckForms((string Key, string Value)[] minerFields, params TraitInfo[] traits)
+		{
+			var miner = TraitYaml.Load<SlaveMinerParentInfo>(minerFields);
+			var actors = Rules().Actors.ToDictionary(actor => actor.Key, actor => actor.Value);
+			actors["deployed"] = new ActorInfo("deployed", TraitYaml.Load<SlaveMinerParentInfo>(("Actors", "slave")), Dock());
+			actors["plain"] = new ActorInfo("plain");
+
+			var rules = new Ruleset(actors, new Dictionary<string, WeaponInfo>(), null, null, null, null, null);
+			miner.RulesetLoaded(rules, new ActorInfo("miner", traits.Append(miner).Append(Dock()).ToArray()));
+		}
+
 		[Test]
 		public void AValidMinerIsAccepted()
 		{
@@ -87,25 +117,28 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
-		public void TheSlaveHarvesterGivesTheMinerItsResourcesAndScan()
+		public void TheSlaveGivesTheMinerItsResourcesScanAndLocomotor()
 		{
 			var miner = Check(new[] { ("Actors", "slave") });
 			Assert.Multiple(() =>
 			{
 				Assert.That(miner.SlaveResources, Is.EqualTo(new[] { "Ore", "Gems" }));
 				Assert.That(miner.SlaveScan, Is.EqualTo(9));
+				Assert.That(miner.SlaveLocomotor, Is.EqualTo("foot"));
 			});
 		}
 
 		[Test]
-		public void TheFirstSlaveHarvesterSpeaksForAll()
+		public void PlacesOfOneKindOfSlaveAreAccepted()
 		{
-			var miner = Check(new[] { ("Actors", "slave, other") }, Slave("slave"), Slave("other", "Gems", "3"));
-			Assert.Multiple(() =>
-			{
-				Assert.That(miner.SlaveResources, Is.EqualTo(new[] { "Ore", "Gems" }));
-				Assert.That(miner.SlaveScan, Is.EqualTo(9));
-			});
+			Assert.DoesNotThrow(() => Check(new[] { ("Actors", "slave, Slave, slave") }));
+		}
+
+		[Test]
+		public void PlacesOfTwoKindsOfSlaveAreRefused()
+		{
+			AssertRefused(() => Check(new[] { ("Actors", "slave, other") }, Slave("slave"), Slave("other", "Gems", "3")),
+				"same kind of slave");
 		}
 
 		[Test]
@@ -137,15 +170,22 @@ namespace OpenRA.Mods.YR.Tests
 		[Test]
 		public void ASlaveWithoutTheSlaveChildTraitIsRefused()
 		{
-			var slave = new ActorInfo("slave", Harvester(), Stores());
+			var slave = new ActorInfo("slave", Harvester(), Stores(), Mobile());
 			AssertRefused(() => Check(new[] { ("Actors", "slave") }, slave), "SlaveChild");
 		}
 
 		[Test]
 		public void ASlaveWithoutTheHarvesterTraitIsRefused()
 		{
-			var slave = new ActorInfo("slave", TraitYaml.Load<SlaveChildInfo>(("EnslavedCondition", "enslaved")));
+			var slave = new ActorInfo("slave", TraitYaml.Load<SlaveChildInfo>(("EnslavedCondition", "enslaved")), Mobile());
 			AssertRefused(() => Check(new[] { ("Actors", "slave") }, slave), "Harvester");
+		}
+
+		[Test]
+		public void ASlaveWithoutTheMobileTraitIsRefused()
+		{
+			var slave = new ActorInfo("slave", TraitYaml.Load<SlaveChildInfo>(("EnslavedCondition", "enslaved")), Harvester(), Stores());
+			AssertRefused(() => Check(new[] { ("Actors", "slave") }, slave), "Mobile");
 		}
 
 		[TestCase("ReloadDelay", "-1")]
@@ -178,6 +218,53 @@ namespace OpenRA.Mods.YR.Tests
 		public void AnInitialActorCountAboveTheNumberOfSlavesIsRefused()
 		{
 			AssertRefused(() => Check(new[] { ("Actors", "slave"), ("InitialActorCount", "2") }), "InitialActorCount");
+		}
+
+		[Test]
+		public void AMinerThatTransformsIntoAnotherSlaveMinerIsAccepted()
+		{
+			Assert.DoesNotThrow(() => CheckForms(new[] { ("Actors", "slave") }, Transforms("deployed")));
+		}
+
+		// The slaves go over to the actor the miner transforms into, which needs places of its own for them.
+		[TestCase("plain")]
+		[TestCase("nothing")]
+		public void AMinerThatTransformsIntoAnythingButASlaveMinerIsRefused(string into)
+		{
+			AssertRefused(() => CheckForms(new[] { ("Actors", "slave") }, Transforms(into)), into);
+		}
+
+		// A seek deploys or undeploys the miner, which only Transforms does.
+		[Test]
+		public void AMinerThatSeeksOreWithoutTransformsIsRefused()
+		{
+			AssertRefused(() => CheckForms(new[] { ("Actors", "slave"), ("KickDelay", "7") }), "Transforms");
+		}
+
+		// Only the form that carries its slaves drives to the ore; the other undeploys into it to seek.
+		[TestCase("false", false, true)]
+		[TestCase("true", false, false)]
+		[TestCase("true", true, true)]
+		public void AMinerThatCarriesItsSlavesAndSeeksOreNeedsMobile(string carriesSlaves, bool mobile, bool accepted)
+		{
+			var traits = new List<TraitInfo> { Transforms("deployed") };
+			if (mobile)
+				traits.Add(Mobile());
+
+			var fields = new[] { ("Actors", "slave"), ("KickDelay", "7"), ("CarriesSlaves", carriesSlaves) };
+			void Load() => CheckForms(fields, traits.ToArray());
+
+			if (accepted)
+				Assert.DoesNotThrow(Load);
+			else
+				AssertRefused(Load, "Mobile");
+		}
+
+		// A miner that never seeks ore never deploys, undeploys or drives by itself.
+		[Test]
+		public void AMinerThatDoesntSeekOreNeedsNeitherTransformsNorMobile()
+		{
+			Assert.DoesNotThrow(() => CheckForms(new[] { ("Actors", "slave"), ("CarriesSlaves", "true") }));
 		}
 	}
 }

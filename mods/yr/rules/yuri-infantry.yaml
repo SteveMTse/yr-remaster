@@ -22,6 +22,9 @@ slav:
 	-Passenger:
 	SlaveChild:
 		EnslavedCondition: enslaved
+	# An enslaved slave works for its miner alone, so it takes no order from a player or a bot (D-076).
+	RejectsOrders:
+		RequiresCondition: enslaved
 	Harvester:
 		Type: SlaveUnload
 		Resources: Ore, Gems

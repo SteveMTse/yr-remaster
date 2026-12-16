@@ -20,6 +20,7 @@ alternatives didn't work.
 | `0012-paused-leap-attack-keeps-target.patch` | Keeps a paused leap attack's target, so that the leaper leaps once its attack is unpaused | D-054 |
 | `0013-paused-deploy-waits.patch` | Keeps a deploy queued before its trait was paused waiting until the trait is unpaused | D-055 |
 | `0014-refinery-without-sprite-body.patch` | Lets a refinery stand on an actor that has no sprite body, such as a vehicle drawn as a voxel model that takes deliveries | D-070 |
+| `0015-resource-claim-recorded.patch` | Records a harvester's claim on the cell it goes to harvest, which upstream stopped doing in 2024, so that allied harvesters, a slave miner's slaves among them, go for different cells | D-075 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch

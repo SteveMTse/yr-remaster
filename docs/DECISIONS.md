@@ -1222,20 +1222,28 @@ Context: [General] names the slave miner's scans, its correction and its kick de
 ModEnc says that it moves toward better ore, but neither says when it looks, what it
 measures from or what the correction compares.
 Decision: an undeployed miner that has stood idle for the kick delay drives to the
-nearest ore within the long scan where its deployed form can stand, and deploys. A
+nearest ore it can reach within the long scan, by the engine's path search, where its
+deployed form can stand and would stay, and deploys once it stands on that cell. A
 deployed one that stands idle takes stock once every kick delay: it undeploys to look
 further off when its slaves found no ore over the whole delay, and to move up when its
 nearest ore outside its own footprint lies within the short scan but farther than the
-correction. One that undeploys to seek seeks again at once. Distances are whole cells
-rounded up.
+correction. It would stay where its slaves would find ore outside its footprint within
+their scan that it wouldn't move up to. One that undeploys to seek seeks again at once,
+and never deploys again from a cell of the deployed form it left. Distances are whole
+cells rounded up.
 Rejected: the correction as how much nearer the new ore must be than the miner's own,
 which has no distance to compare once the miner stands on its ore; searching every tick,
 which costs a cell search per miner per tick for an answer that changes slowly; counting
 ore under the miner's own footprint, which no slave can reach and which would hold the
-miner in place for good.
+miner in place for good; deploying by any ore, which can send a miner back and forth for
+good between two patches each no bigger than its footprint; remembering every footprint
+a miner has left instead, which grows without bound and still lets it deploy where it
+wouldn't stay.
 Consequences: the rules live in `SlaveMinerSeeking`, apart from the world, and its tests
 pin them down; a closer reading of the original, if one turns up, changes that class
-alone.
+alone. A site is judged by the terrain alone, as the slaves' own search is, so ore that
+walls shut off or others' slaves have claimed may still leave the slaves lacking: the
+footprint left behind keeps the miner from deploying where it stood again.
 
 ## D-072 — The slave miner's AI count and sounds wait for M5 (2026-12-15, M4)
 Context: [General] `AISlaveMinerNumber` gives the miners an AI keeps, a value per
@@ -1248,7 +1256,9 @@ import. Until then the test bot builds the deployed miner as its refinery, and f
 plays no sound.
 Rejected: one entry of the count for the one bot we have, which would pick a difficulty
 for it; a hand-set count, which would be a number of ours in place of the original's;
-typing sound file names, which would come from his files.
+naming the files the two entries play, as the grinder's rules do for its one sound,
+which alone would play neither: freeing has no sound of its own yet, and nothing changes
+a slave's voice while it works.
 Consequences: M4's skirmish runs with the test bot's economy as it builds refineries; the
 bot module drafted for M4 waits in the work notes.
 
@@ -1256,14 +1266,87 @@ bot module drafted for M4 waits in the work notes.
 Context: ModEnc says a destroyed slave miner frees its slaves to the player who destroyed
 it. It says nothing of a miner that is sold, of a death no player caused, or of a slave
 that changes hands alone.
-Decision: a miner sold, in either form, frees its slaves to its owner as ordinary
-infantry. One that dies with no player to blame, as when nothing or a non-combatant
-killed it, frees them to the neutral player. A slave that changes hands alone, as by
-control, leaves its miner for good; the miner replaces it after the regeneration delay,
-and when the control ends the slave goes back to its owner as ordinary infantry without
-rejoining.
+Decision: a miner sold, in either form, or put into a grinder, frees its slaves to its
+owner as ordinary infantry. One that dies with no player to blame, as when nothing or a
+non-combatant killed it, frees them to the neutral player. A slave that changes hands
+alone, as by control, leaves its miner for good; the miner replaces it after the
+regeneration delay, and when the control ends the slave goes back to its owner as
+ordinary infantry without rejoining.
 Rejected: losing the slaves with a sold miner, which would make selling cost units;
 rejoining a miner after control, which by then may have replaced the slave and have no
 place for it.
 Consequences: selling never loses units, and a miner never holds more slaves than its
 places.
+
+## D-074 — Where a slave miner lets its slaves out (2026-12-15, M4)
+Context: upstream's spawner lets a child out by moving where it is drawn, which suits an
+aircraft but leaves a soldier on the cell it last stood on. The engine moves only idle
+units out of a deploying actor's way, and a slave always runs its work, so slaves
+standing where the deployed form would go stop the miner deploying. ModEnc says nothing
+of where slaves come out.
+Decision: a slave comes out on the free cell nearest the miner that it could walk back
+from, and walks there from its centre, as a passenger leaves a transport. With no such
+cell it stays inside, counted as having found no ore, so that a deployed miner hemmed in
+leaves to seek ore, and the miner tries again a second later. The undeployed miner puts
+none out on the cells its deployed form would stand on, and takes in the slaves it has
+out once every one of them has found no ore, rather than leave them standing by.
+Rejected: an engine patch that moves busy units out of a deploy's way, which would change
+every deploy in the game for one actor's sake; calling the slaves in on a deploy order,
+which the engine refuses before any slave could walk back in; trying again every tick,
+which checks a path to every cell near the miner each time.
+Consequences: a slave that walks back with a load across those cells, or unloads on them,
+still refuses a player's deploy order given then, and the player gives it again, as with
+any blocked deploy. The miner's own seeking calls its slaves in while it drives, so it
+deploys where it stops.
+
+## D-075 — A harvester's claim on a cell is recorded again (2026-12-15, M4)
+Context: a harvester claims the cell it goes to harvest, so that harvesters of a side and
+its allies don't go for the same cell. Since upstream's 058b725ca9, of July 2024,
+`ResourceClaimLayer.TryClaimCell` hasn't added the claimer to the cell's list, so no
+claim holds and harvesters that search on the same tick all go for the nearest cell. A
+slave miner lets its slaves out together, so every slave set off for the nearest ore, and
+the case of slaves that find none standing by a miner ordered to deploy
+(`deploy-lacking`) could not happen.
+Decision: engine patch 0015 adds the claimer to the list again.
+Rejected: a claim layer of the mod's own, which the engine's `FindAndDeliverResources`
+and `HarvestResource`, with which the slaves gather, can't use without copies of both.
+Consequences: every harvester claims its cell again, as before that commit: the slaves,
+the RA2 mod's harvesters, the cells a player's harvest order picks and those the
+harvester bot module sends idle harvesters to. Upstream's bleed still lacks the line; the
+patch is an upstream candidate.
+
+## D-076 — An enslaved slave takes no orders (2026-12-15, M4)
+Context: a slave works for its miner through `SlaveHarvest`, which its `SlaveChild`
+queues again whenever it goes idle. An order replaces that activity, and an order that
+never ends, such as a guard, or a harvest order, which ends only once no ore is left,
+takes the slave out of its work for good. A player may select a slave and order it, and
+the engine's harvester bot module orders the idle harvesters it finds, slaves among them,
+in the tick between one activity's end and the next. ModEnc names a voice for an enslaved
+slave's selection, so it is selectable, but says nothing of orders.
+Decision: while a slave has a miner, its `enslaved` condition enables the engine's
+`RejectsOrders` with no list, which turns every order away. The world's check of each
+order, from a player or a bot, asks it, so a player's cursor offers the slave no order.
+The slave stays selectable, and takes orders again once it is freed.
+Rejected: queuing the work again in the same tick as an activity ends
+(`INotifyBecomingIdle`), which shuts out the bot's order but not a player's, and would
+queue it too for a slave that ends its walk back by going in; and letting a player's
+order through and taking the slave back once it ends, which loses it to an order that
+never ends.
+Consequences: whether the original lets a player order a slave is to be checked against
+the game in M5; if it does, the orders it allows join `RejectsOrders`' exceptions. Test
+maps check each linked slave's refusal and each freed slave's acceptance through Lua's
+`AcceptsOrder`.
+
+## D-077 — No transport takes the slave miner for now (2026-12-15, M4)
+Context: the undeployed miner inherits the vehicles' `Passenger`, so the transports that
+carry vehicles would take it in, and its slaves out at work would be left gathering for a
+miner gone from the world. What the original does is not known: which transports take the
+miner and what becomes of its slaves then.
+Decision: the miner's `Passenger` has a cargo type of its own, `SlaveMiner`, which no
+transport takes.
+Rejected: removing the trait, which wouldn't hold, since the rules import, merged after
+our rules, writes a `Passenger` for any actor whose rules give a size; and guessing what
+becomes of the slaves.
+Consequences: M5 checks against the game which transports take the miner and what its
+slaves do then, and adds the cargo type to those transports with that behaviour. A test
+map checks that no transport that takes vehicles takes the miner.

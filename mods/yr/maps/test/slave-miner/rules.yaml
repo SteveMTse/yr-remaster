@@ -1,0 +1,41 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/slave-miner-test.lua, slave-miner.lua
+	MissionData:
+		Briefing: Regression test for the slave miner's work, deaths and transforms. Runs by itself and writes its results to lua.log.
+
+# Every unit here holds its fire unless a case orders an attack, so that no lane's units fight another's.
+^HoldsFire:
+	AutoTarget:
+		InitialStance: HoldFire
+		InitialStanceAI: HoldFire
+
+# A slave looks for ore within ten cells of its miner, which keeps it to its own lane's ore.
+slav:
+	Inherits@HOLD: ^HoldsFire
+	Harvester:
+		SearchFromProcRadius: 10
+
+# A miner makes a new slave four seconds after it lost one and a slave that has unloaded waits under a second, so that
+# the cases are quick, and no miner seeks ore by itself: each stays where its case puts it unless the case moves it.
+# How many slaves a miner has stays the rules import's. The undeployed miner can be sold, as a case sells it.
+smin:
+	Inherits@HOLD: ^HoldsFire
+	SlaveMinerParent:
+		RespawnTicks: 100
+		ReloadDelay: 20
+		KickDelay: 0
+	Sellable:
+		RequiresCondition: !chronodisable
+
+# The deployed miner takes the chrono legionnaire's hold from a script too, as the beam grants it.
+yarefn:
+	SlaveMinerParent:
+		RespawnTicks: 100
+		ReloadDelay: 20
+		KickDelay: 0
+	ExternalCondition@hold:
+		Condition: chronodisable
+
+htnk:
+	Inherits@HOLD: ^HoldsFire

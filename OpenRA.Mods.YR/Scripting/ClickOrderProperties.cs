@@ -9,6 +9,7 @@
  */
 #endregion
 
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Scripting;
 using OpenRA.Traits;
 
@@ -43,6 +44,15 @@ namespace OpenRA.Mods.YR.Scripting
 			}
 
 			return picked?.OrderID;
+		}
+
+		// Scripts' orders bypass the check the world makes of every order a player or a bot gives, so a test map asks it
+		// here whether the actor would take one.
+		[Desc("Whether the actor takes an order of the given name from a player or a bot, as the world's check of their",
+			"orders decides: false while a trait such as RejectsOrders turns the order away.")]
+		public bool AcceptsOrder(string order)
+		{
+			return Self.AcceptsOrder(order);
 		}
 	}
 }

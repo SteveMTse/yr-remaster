@@ -1,0 +1,20 @@
+Records a harvester's claim on the cell it goes to harvest (D-075).
+
+TryClaimCell has made the list of a cell's claimers without adding the claimer
+to it since 058b725ca9 ("Reduce lag spikes from HarvesterBotModule"), so
+CanClaimCell always answered yes, and harvesters of a side, or of allies, that
+searched on the same tick went for the same cell, as a slave miner's slaves do
+once they are let out together. The claimer is added again, so that, as the
+method's comment says, allied harvesters don't fight over the same cell.
+
+diff -ruN a/OpenRA.Mods.Common/Traits/World/ResourceClaimLayer.cs b/OpenRA.Mods.Common/Traits/World/ResourceClaimLayer.cs
+--- a/OpenRA.Mods.Common/Traits/World/ResourceClaimLayer.cs
++++ b/OpenRA.Mods.Common/Traits/World/ResourceClaimLayer.cs
+@@ -46,6 +46,7 @@
+ 
+ 			if (claimers == null)
+ 				claimByCell.Add(cell, claimers = new List<Actor>());
++			claimers.Add(claimer);
+ 			claimByActor[claimer] = cell;
+ 			return true;
+ 		}

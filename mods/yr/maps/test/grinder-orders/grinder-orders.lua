@@ -14,6 +14,8 @@
      engineer        an engineer's click on a damaged grinder repairs it, and on a whole one sends it in;
      unit-held       a unit held on its way goes in once the hold ends;
      grinder-held    a unit waits at a held grinder's door and goes in once the hold ends;
+     held-entering   a unit already going in when its grinder is held steps back out to the door, and goes in
+                     once the hold ends;
      grinder-owner   a unit whose grinder changes hands on its way stops, unharmed, and no one is paid;
      unit-owner      a unit that changes hands on its way stops, and no one is paid;
      sold            a unit whose grinder is sold on its way stops, unharmed, and no one is paid;
@@ -39,6 +41,7 @@ GrinderOwnerCell = CPos.New(40, 30)
 UnitOwnerCell = CPos.New(60, 30)
 SoldCell = CPos.New(80, 30)
 DestroyedCell = CPos.New(100, 30)
+HeldEnteringCell = CPos.New(60, 54)
 
 -- Where a case's unit stands: eight cells east of its grinder, so that its walk takes several seconds.
 UnitOffset = CVec.New(8, 0)
@@ -52,11 +55,20 @@ UnderWay = DateTime.Seconds(1)
 StopDelay = DateTime.Seconds(2)
 
 -- How long the unit-held case holds its unit, and the grinder-held case its grinder: long enough for the unit to
--- reach the held grinder's door, where the case looks after DoorCheck for it standing still for StandStill.
+-- reach the held grinder's door well within the hold. A unit that has stood still for StandStill there is taken to
+-- be waiting at the door, which grinder-held watches it keep until the hold ends; held-entering finds it there after
+-- DoorCheck.
 UnitHoldTime = DateTime.Seconds(5)
 GrinderHoldTime = DateTime.Seconds(20)
 DoorCheck = DateTime.Seconds(15)
 StandStill = DateTime.Seconds(1)
+
+-- held-entering lets its grinder go once its unit waits at the door, and holds it again EnterDelay ticks later:
+-- the unit begins to go in on the first of them and is still on its way in by then. That second hold lasts
+-- ReholdTime, and the case looks StepBackCheck into it for the unit back at the door.
+EnterDelay = 3
+ReholdTime = DateTime.Seconds(6)
+StepBackCheck = DateTime.Seconds(4)
 
 -- An actor of the type can't be ordered into a grinder: it has no order for one, and a click on one doesn't send
 -- it in. The e2 beside it shows when the grinder takes units in.
@@ -177,15 +189,98 @@ RunGrinderHeld = function(onDone)
 		Trigger.AfterDelay(GrinderHoldTime, function() released = true end)
 
 		-- The grinder's footprint comes from the importer, so the door's cell isn't known here: a unit that has left
-		-- its start and stands still while the grinder is held is taken to be waiting at its door.
+		-- its start and stood still for StandStill is taken to be waiting at the door, and from then until a second
+		-- before the hold ends, when it may go in, it must not move. Its position is watched every tick, not its cell,
+		-- since a unit walking into a building keeps its cell all the way in.
+		local door = nil
+		local last = unit.CenterPosition
+		local still = 0
+
+		local function HasLeftTheDoor()
+			if unit.IsDead or not unit.IsInWorld then
+				return true
+			end
+
+			local position = unit.CenterPosition
+			if door ~= nil then
+				return position ~= door
+			end
+
+			if position == last and unit.Location ~= start then
+				still = still + 1
+				if still >= StandStill then
+					door = position
+				end
+			else
+				still = 0
+			end
+
+			last = position
+			return false
+		end
+
+		-- A unit gone from the world went in, which the payment reports.
+		TestMap.Poll(1, GrinderHoldTime - DateTime.Seconds(1), HasLeftTheDoor, function()
+			if not unit.IsDead and unit.IsInWorld then
+				TestMap.Report("grinder-held", false, "the e2 moved off the held grinder's door: " .. Whereabouts(unit))
+			end
+		end, function() waited = door ~= nil end)
+	end)
+end
+
+-- A unit already going in when its grinder is held steps back out to the door, and goes in once the hold ends.
+RunHeldEntering = function(onDone)
+	TestMap.Look(HeldEnteringCell)
+
+	local grinder = Actor.Create("yagrnd", true, { Owner = Tester, Location = HeldEnteringCell })
+	local start = HeldEnteringCell + UnitOffset
+	local unit = Actor.Create("e2", true, { Owner = Tester, Location = start })
+	local expected = HumanShare(Actor.Cost("e2"))
+	local released = false
+	local steppedBack = false
+
+	local function Fail(detail)
+		TestMap.Report("held-entering", false, detail)
+	end
+
+	GrindThen("held-entering", unit, grinder, function(payment)
+		if not released then
+			Fail("the e2 went in while its grinder was held")
+		elseif not steppedBack then
+			Fail("the e2 wasn't back at the door while its grinder was held")
+		elseif payment ~= expected then
+			Fail("paid " .. payment .. ", expected " .. expected)
+		else
+			TestMap.Report("held-entering", true, "held as the e2 went in, the grinder let it step back out to the"
+				.. " door, and took it in once let go, paid " .. payment)
+			onDone()
+		end
+	end, function()
+		-- Held at first, the grinder keeps its unit waiting at the door, where the case notes where it stands.
+		local token = grinder.GrantCondition("chronodisable")
 		Trigger.AfterDelay(DoorCheck, function()
-			if unit.IsDead then
+			if unit.IsDead or unit.Location == start then
+				Fail("the e2 never came to the held grinder's door: " .. Whereabouts(unit))
 				return
 			end
 
-			local cell = unit.Location
-			Trigger.AfterDelay(StandStill, function()
-				waited = not unit.IsDead and unit.IsInWorld and unit.Location == cell and cell ~= start
+			local door = unit.CenterPosition
+			grinder.RevokeCondition(token)
+			Trigger.AfterDelay(EnterDelay, function()
+				if unit.IsDead or unit.CenterPosition == door then
+					Fail("the e2 hadn't begun to go in when its grinder was held again")
+					return
+				end
+
+				token = grinder.GrantCondition("chronodisable")
+				Trigger.AfterDelay(StepBackCheck, function()
+					steppedBack = not unit.IsDead and unit.IsInWorld and unit.CenterPosition == door
+				end)
+
+				Trigger.AfterDelay(ReholdTime, function()
+					released = true
+					grinder.RevokeCondition(token)
+				end)
 			end)
 		end)
 	end)
@@ -310,8 +405,8 @@ RunDestroyed = function(onDone)
 end
 
 WorldLoaded = function()
-	TestMap.Start("grinder-orders", { "aircraft", "rocketeer", "engineer", "unit-held", "grinder-held", "grinder-owner",
-		"unit-owner", "sold", "destroyed" })
-	TestMap.RunInTurn({ RunAircraft, RunRocketeer, RunEngineer, RunUnitHeld, RunGrinderHeld, RunGrinderOwner,
-		RunUnitOwner, RunSold, RunDestroyed })
+	TestMap.Start("grinder-orders", { "aircraft", "rocketeer", "engineer", "unit-held", "grinder-held", "held-entering",
+		"grinder-owner", "unit-owner", "sold", "destroyed" })
+	TestMap.RunInTurn({ RunAircraft, RunRocketeer, RunEngineer, RunUnitHeld, RunGrinderHeld, RunHeldEntering,
+		RunGrinderOwner, RunUnitOwner, RunSold, RunDestroyed })
 end

@@ -62,6 +62,11 @@ def rectangle(x0: int, y0: int, x1: int, y1: int) -> list[tuple[int, int]]:
     return [(x, y) for y in range(y0, y1) for x in range(x0, x1)]
 
 
+def cells_count(count: int) -> str:
+    """Return ``count`` cells in words, as the tools report how many they changed: "1 cell", "3 cells"."""
+    return f"{count} cell" if count == 1 else f"{count} cells"
+
+
 def map_index(header: MapHeader, x: int, y: int) -> int:
     """Return the place of the cell ``(x, y)`` in a layer, which stores each column ``u`` in turn."""
     u, v = cell_to_map(x, y)

@@ -64,3 +64,18 @@ local grinder = { "RefundPercent", "ReadyTimeout", "GrindTimeout", "OrderDelay",
 	"Whereabouts", "TakeThen" }
 files["mods/yr/maps/test/grinder"] = { read_globals = grinder }
 files["mods/yr/maps/test/grinder-orders"] = { read_globals = grinder }
+
+-- And for the one the slave miner's maps share.
+files["mods/yr/scripts/slave-miner-test.lua"] = { read_globals = { "TestMap" } }
+local slaveMiner = { "Tester", "Enemy", "Neutral", "SettleDelay", "WorkTimeout", "RespawnTimeout", "PollInterval",
+	"CreateMiner", "IsInside", "IsOut", "Contains", "SameActors", "CellsApart", "WhenSetOff", "WhenSlave", "WhenCarrying",
+	"WhenFull", "WhenAll", "WatchUnloads", "WhenTransformed", "FreedProblem", "LinkProblem", "Clear" }
+files["mods/yr/maps/test/slave-miner"] = { read_globals = slaveMiner }
+files["mods/yr/maps/test/slave-miner-seek"] = { read_globals = slaveMiner }
+
+-- The hands map also sends a miner into a grinder with the grinder maps' helper.
+local slaveMinerHands = { "GrindThen" }
+for _, name in ipairs(slaveMiner) do
+	slaveMinerHands[#slaveMinerHands + 1] = name
+end
+files["mods/yr/maps/test/slave-miner-hands"] = { read_globals = slaveMinerHands }

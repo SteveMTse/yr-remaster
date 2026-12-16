@@ -147,7 +147,7 @@ def test_main_dry_run_writes_nothing(tmp_path: Path, capsys: pytest.CaptureFixtu
     output = tmp_path / "out.map"
     source.write_bytes(_map())
     assert o.main([str(source), str(output), "--rect", "1", "0", "2", "1", "--dry-run"]) == 0
-    assert capsys.readouterr().out == f"would lay 1 cells of {source} into {output}\n"
+    assert capsys.readouterr().out == f"would lay 1 cell of {source} into {output}\n"
     assert not output.exists()
 
 
