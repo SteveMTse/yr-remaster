@@ -88,7 +88,8 @@ as M3's buildings do.
   the importer gives the two.
 - The naval yard is placed as upstream's are: on water, giving no build area, as far from
   one as his rules allow. While it builds it plays an animation of its own, where the Soviet
-  yard shows lights of a kind it lacks.
+  yard shows lights of a kind it lacks. Ships may be ordered to it for repair, as to the
+  other two.
 - Whether a building gives build area comes from his rules' `BaseNormal`: a new
   `[[removal]]` row of the importer takes `GivesBuildableArea` away from each building whose
   rules turn it off. The row reads every side's buildings, so an Allied or Soviet building
@@ -153,7 +154,20 @@ of its own: the rest of its sidebar is the Soviet side's. So:
   and so is Yuri's.
 
 A missing collection or image stops the game when a widget draws it. The unit test finds a
-missing twin; the side's test map, whose player is Yuri, finds a missing image.
+missing twin; the side's test map, whose player is Yuri, finds a missing image. The flags
+image stands in for upstream's for every country, so a checkout that lacks it stops in the
+lobby: `make` requires it, as it requires the importers' other outputs, and on a machine
+without Wenbo's files a placeholder of the same size and layout takes its place
+(`docs/design/importers.md`). After pulling M4c, `make import` writes the two images.
+
+### Sounds
+
+The engine plays the announcer, and the engineers' voices, under a prefix for the player's
+country, and upstream's sounds name only its nine countries: for any other it looks for a
+file that doesn't exist, and the player hears nothing. So a Yuri player hears the Soviet
+announcer, and an engineer of a Yuri player speaks as it does for any other player, the Yuri
+engineer as the engineer, until M5 maps the original's sounds. A unit test checks that each
+set played by country names every country.
 
 ### The AI
 
@@ -180,6 +194,14 @@ isn't one the AI fires; its decision comes with M5, which tunes the bot for each
   it has no case of its own.
 - **The naval yard placed on land** is refused, and placed on water is built
   (`naval-yard-land`, `naval-yard-water`).
+- **The hover transport told to unload on water** keeps its infantry aboard, though land
+  lies beside it, and puts them out once it stands on land (`hover-unloads`).
+- **A damaged hover transport** ordered to the Yuri naval yard sets off for it, since our
+  rules add the yard to those that repair upstream's ships (`hover-repair-order`). No ship
+  is repaired at a naval yard yet: the engine moves a unit to be repaired onto the cell at
+  its repair building's centre, which upstream's naval yards cover, so a ship stops beside
+  the yard, upstream's ships at upstream's yards too. Ships' repair comes with M4f's ships;
+  the case checks the order until then.
 - **A Yuri building sold or destroyed** gives up no infantry in M4c; its cases come with the
   side's crews.
 - **The importer's row** for build area has unit tests with made-up rules; the trait it
@@ -244,11 +266,15 @@ Three maps, each case checked against a break that must fail it:
   on land, and the wall in a line; the `barracks` and `refinery` grants; and a building
   whose prerequisite goes while it waits done, which `PlaceBuilding` refuses, as the engine
   would drop the order.
-- `yuri-units`: each unit trained, with one break for each type; the engineer taking a
-  building; and the hover transport crossing water, putting its infantry out on land, and
-  sunk with them aboard.
-- `yuri-only`: Yuri and Yuri Prime off the Soviet side, neither other side building any Yuri
-  type, and the captured barracks both ways.
+- `yuri-units`: each unit trained, with one break for each type; the slave miner's
+  `refinery` grant; the engineer taking a building; and the hover transport crossing water,
+  keeping its infantry aboard on water and putting them out on land, taking an order to be
+  repaired at the naval yard, and sunk with them aboard.
+- `yuri-only`: Yuri and Yuri Prime off the Soviet side, and neither other side building any
+  Yuri type, the Soviet player holding every building that the Soviet kinds of the side's
+  types ask for in upstream's rules, so that only the side's own prerequisites refuse them;
+  and the captured barracks both ways, a captured Yuri barracks still refusing the side's
+  other types.
 
 The side has no power plant or radar in M4c, so the maps give the Yuri player another
 side's. Screenshots show the sidebar with its radar insignia, the flag, and the new

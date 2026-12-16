@@ -1522,4 +1522,10 @@ Consequences: a change upstream makes to a Soviet type reaches its Yuri counterp
 unless the Yuri type overrides it, and a Soviet-only trait added to a counterpart later
 has to be dropped from the Yuri type too. Whatever is sized for the counterpart's
 foundation stays a placeholder where the importer gives the Yuri building another: the
-barracks keeps only the exits that no foundation covers.
+barracks keeps only the exits that no foundation covers. The importer writes only the
+keys that a type's own section holds, and the counterpart's imported values merge into
+the counterpart before the inheritance resolves, so a key that the Yuri type's section
+leaves out keeps the counterpart's value where the original would take its default; so
+does a removal row's flag, the build-area row's among them. M5's rules diff compares
+each type's effective values with the original's, defaults included, and so finds any
+such key.
