@@ -356,6 +356,9 @@ sidebar art of its own but its radar's insignia, and its country needs a flag
 - `radar-<suffix>.png`: each listed insignia, a frame of the side's radar sprite cut to the
   radar's shape at its centre and scaled to its size, as upstream's Soviet insignia is.
 
+Each image is padded with transparency to sides that are powers of two, its picture at the
+top left, since the engine's OpenGL renderer refuses a chrome image of any other size.
+
 The engine utility extracts the files (`--extract`, through `extract_game_files.py`) and
 turns the sprite's frames into PNG files (`--png`), so the sprite is read as the game reads
 it. The tool reads PCX and PNG and writes PNG with code of its own, since no image library is
@@ -365,5 +368,9 @@ may: upstream's `chrome.png` carries a colour profile that fails its CRC. The si
 upstream's chrome (`flags`'s `Random` region and `radar-soviets`'s `insignia`), and
 `tests/tools/test_chrome_yuri.py` checks the committed regions against them.
 
-A machine without the game's files has no images, and the mod still loads: the engine reads
-a chrome image only when a widget first draws it.
+The flags image replaces upstream's for every country, so without it the lobby stops at the
+first flag it draws. `make` therefore requires both images, as it requires the text
+outputs. On a machine without the game's files, `run_imports.py --placeholders` writes each
+image as an import would, of its size and layout, with every listed flag and insignia
+transparent; a PNG text chunk carries the placeholder note, which `make` finds there as it
+finds a text output's header.

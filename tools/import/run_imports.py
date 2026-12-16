@@ -7,7 +7,8 @@ and write generated outputs under ``generated/`` and the ``imported/`` folders o
 and ``mods/yr/uibits``.
 Those outputs are git-ignored, so a fresh clone has none of them.  On a machine
 without the game's files (CI), pass ``--placeholders`` to write empty but valid
-outputs instead: that is enough for the mod to load.
+outputs instead, and images of the right sizes with nothing where the game's art
+goes: that is enough for the mod to load.
 
 See docs/design/importers.md for what each importer does and where it writes.
 
@@ -69,10 +70,11 @@ STEPS = (
     Step("ui art", ui_art.main),
 )
 
-PLACEHOLDER_HEADER = (
-    "# Placeholder written by tools/import/run_imports.py --placeholders on a machine "
-    "without the game's files. Run make import to replace it.\n"
+PLACEHOLDER_NOTE = (
+    "Placeholder written by tools/import/run_imports.py --placeholders on a machine "
+    "without the game's files. Run make import to replace it."
 )
+PLACEHOLDER_HEADER = f"# {PLACEHOLDER_NOTE}\n"
 
 # A key of the imported string table, as csf_to_fluent names them.
 STRING_KEY = re.compile(r"\bcsf-[a-z0-9_-]+")
@@ -90,15 +92,19 @@ def referenced_string_keys(repo_root: pathlib.Path) -> list[str]:
     return sorted(keys)
 
 
-def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, str]:
-    """Each imported file the mod loads, with placeholder text that is valid for its format."""
-    # The soldiers and buildings are the tool's own list, wherever the outputs go.
+def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, bytes]:
+    """Each imported file the mod loads, with placeholder content that is valid for its format."""
+    # The soldiers, buildings, flags and insignias are the tools' own lists, wherever the outputs go.
     listed = sequences_from_art.load_list(sequences_from_art.LIST.read_text(encoding="utf-8"))
+    art = ui_art.load_list(ui_art.LIST.read_text(encoding="utf-8"))
+    upstream = ui_art.load_upstream(
+        ui_art.UPSTREAM_CHROME.read_text(encoding="utf-8"), ui_art.UPSTREAM_BUTTONS.read_bytes()
+    )
     # Fluent and YAML both read "#" lines as comments, so the header alone is valid; but the YAML lint
     # needs every string key the mod's own rules name, and every sequence the soldiers' and buildings'
     # traits name, even without text or frames.
     strings = "".join(f"{key} = {key}\n" for key in referenced_string_keys(repo_root))
-    return {
+    texts = {
         repo_root / "mods/yr/fluent/imported/game.ftl": PLACEHOLDER_HEADER + strings,
         repo_root / "mods/yr/rules/imported/values.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/weapons/imported/values.yaml": PLACEHOLDER_HEADER,
@@ -109,18 +115,23 @@ def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, str]:
             building_sequences.placeholder_tree(listed.buildings), PLACEHOLDER_HEADER
         ),
     }
+    outputs = {path: text.encode("utf-8") for path, text in texts.items()}
+    # An image has no comment lines, so it carries the note in a PNG text chunk, where check-imports finds it
+    # as it finds the header of a text file.
+    images = ui_art.placeholder_images(art, repo_root / ui_art.OUTPUT.relative_to(ui_art.REPO_ROOT), upstream)
+    outputs.update({path: ui_art.write_png(image, PLACEHOLDER_NOTE) for path, image in images.items()})
+    return outputs
 
 
 def write_placeholders(repo_root: pathlib.Path) -> list[pathlib.Path]:
     """Write placeholders for outputs that don't exist yet; never overwrite real imports."""
     written: list[pathlib.Path] = []
-    for path, text in placeholder_outputs(repo_root).items():
+    for path, content in placeholder_outputs(repo_root).items():
         check_output_path(path, repo_root)
         if path.exists():
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("w", encoding="utf-8", newline="\n") as handle:
-            handle.write(text)
+        path.write_bytes(content)
         written.append(path)
     return written
 
@@ -161,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     # writes the placeholders too.
     try:
         written = write_placeholders(REPO_ROOT) if args.placeholders or not args.dry_run else []
-    except (SequenceImportError, OSError) as error:
+    except (SequenceImportError, ui_art.UiArtError, OSError) as error:
         print(f"run_imports: {error}", file=sys.stderr)
         return 1
 

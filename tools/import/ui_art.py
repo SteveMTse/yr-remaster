@@ -10,6 +10,11 @@ to the sizes of upstream's chrome, and writes, into ``mods/yr/uibits/imported/``
 - ``flags.png``: upstream's ``buttons.png`` with the listed flags in a row below it, in list order;
 - ``radar-<suffix>.png``: each listed insignia, cut to the radar's shape and scaled to its size.
 
+Each image is padded with transparency to sides that are powers of two, since the engine's OpenGL
+renderer refuses a chrome image of any other size. ``run_imports.py --placeholders`` writes the same
+images with every flag and insignia transparent, from ``placeholder_images``: the flags image
+replaces upstream's for every country, so the lobby can't draw a flag without it.
+
 ``tools/import/ui_art.toml`` lists the flags and insignias. The chrome's regions for the images
 are committed in ``mods/yr/chrome.yaml``, which a test keeps in step with what this tool writes.
 
@@ -116,6 +121,16 @@ class ArtList:
 
     flags: tuple[Flag, ...]
     insignias: tuple[Insignia, ...]
+
+
+@dataclass(frozen=True)
+class Upstream:
+    """What the images are fitted to: upstream's flags image, and the sizes of a flag and of a radar
+    insignia, as width and height, in upstream's chrome."""
+
+    buttons: Image
+    flag_size: tuple[int, int]
+    insignia_size: tuple[int, int]
 
 
 def load_list(text: str) -> ArtList:
@@ -386,12 +401,22 @@ def _palette_pixels(rows: list[bytes], palette: bytes, transparency: bytes) -> b
     return bytes(pixels)
 
 
-def write_png(image: Image) -> bytes:
-    """Encode `image` as an RGBA PNG file of 8 bits per channel, each row without a filter."""
+def write_png(image: Image, comment: str | None = None) -> bytes:
+    """Encode `image` as an RGBA PNG file of 8 bits per channel, each row without a filter; with
+    `comment`, a tEXt chunk of keyword Comment and that text, in Latin-1, between the header and the
+    pixels. A comment that Latin-1 can't hold, or that holds a NUL, raises UiArtError."""
     out = bytearray(PNG_SIGNATURE)
     _append_chunk(
         out, b"IHDR", struct.pack(">IIBBBBB", image.width, image.height, BIT_DEPTH, PNG_RGBA, 0, 0, 0)
     )
+    if comment is not None:
+        try:
+            text = comment.encode("latin-1")
+        except UnicodeEncodeError as error:
+            raise UiArtError(f"the comment {comment!r} is not Latin-1 text: {error}") from error
+        if b"\x00" in text:
+            raise UiArtError(f"the comment {comment!r} holds a NUL, which a tEXt chunk's text may not")
+        _append_chunk(out, b"tEXt", b"Comment\x00" + text)
     raw = bytearray()
     for y in range(image.height):
         start = y * image.width * 4
@@ -554,6 +579,13 @@ def pad_to_power_of_two(image: Image) -> Image:
     return Image(width, height, bytes(pixels))
 
 
+def blank(width: int, height: int) -> Image:
+    """A fully transparent image of `width` by `height`."""
+    if width < 1 or height < 1:
+        raise UiArtError(f"a blank image of {width}x{height} is smaller than one pixel")
+    return Image(width, height, b"\x00\x00\x00\x00" * (width * height))
+
+
 def chrome_region(chrome_text: str, collection: str, region: str) -> tuple[int, int, int, int]:
     """The left, top, width and height of `region` in `collection` of a chrome file's MiniYaml text."""
     try:
@@ -597,6 +629,57 @@ def make_insignia(frame: Image, width: int, height: int) -> Image:
     return cover(frame, width, height)
 
 
+def load_upstream(chrome_text: str, buttons_png: bytes) -> Upstream:
+    """Upstream's flags image read from `buttons_png`, and the flag's and the insignia's sizes from the
+    regions FLAG_SIZE_REGION and INSIGNIA_SIZE_REGION of `chrome_text`."""
+    _, _, flag_width, flag_height = chrome_region(chrome_text, *FLAG_SIZE_REGION)
+    _, _, insignia_width, insignia_height = chrome_region(chrome_text, *INSIGNIA_SIZE_REGION)
+    return Upstream(read_png(buttons_png), (flag_width, flag_height), (insignia_width, insignia_height))
+
+
+def compose(
+    art: ArtList, upstream: Upstream, output: pathlib.Path, flags: Sequence[Image], frames: Sequence[Image]
+) -> tuple[dict[pathlib.Path, Image], tuple[tuple[int, int], ...]]:
+    """The images to write into `output`, each padded to powers of two: flags.png, upstream's flags
+    image with `flags`, one for each flag of `art` in its order, in a row below it; and
+    radar-<suffix>.png for each insignia of `art`, made from its frame among `frames`, in the same order.
+    Also each flag's top-left corner in flags.png. Flags or frames of another count than the list's
+    raise UiArtError."""
+    if len(flags) != len(art.flags):
+        raise UiArtError(f"the list has {len(art.flags)} flags but there are {len(flags)} to place")
+    if len(frames) != len(art.insignias):
+        raise UiArtError(
+            f"the list has {len(art.insignias)} insignias but there are {len(frames)} frames for them"
+        )
+
+    flag_width, flag_height = upstream.flag_size
+    insignia_width, insignia_height = upstream.insignia_size
+    flags_image, corners = make_flags(upstream.buttons, flags, flag_width, flag_height)
+
+    images: dict[pathlib.Path, Image] = {output / "flags.png": pad_to_power_of_two(flags_image)}
+    for insignia, frame in zip(art.insignias, frames, strict=True):
+        images[output / f"radar-{insignia.suffix}.png"] = pad_to_power_of_two(
+            make_insignia(frame, insignia_width, insignia_height)
+        )
+    return images, corners
+
+
+def placeholder_images(art: ArtList, output: pathlib.Path, upstream: Upstream) -> dict[pathlib.Path, Image]:
+    """The images that `compose` makes from blank flags of the flag size and blank frames of the
+    insignia size: the files an import writes, of the same sizes and layout, with every listed flag and
+    insignia transparent, so that the mod loads on a machine without the game's files."""
+    flag_width, flag_height = upstream.flag_size
+    insignia_width, insignia_height = upstream.insignia_size
+    images, _ = compose(
+        art,
+        upstream,
+        output,
+        [blank(flag_width, flag_height) for _ in art.flags],
+        [blank(insignia_width, insignia_height) for _ in art.insignias],
+    )
+    return images
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -634,10 +717,7 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     try:
         art = load_list(args.list.read_text(encoding="utf-8"))
-        chrome = UPSTREAM_CHROME.read_text(encoding="utf-8")
-        buttons = read_png(UPSTREAM_BUTTONS.read_bytes())
-        _, _, flag_width, flag_height = chrome_region(chrome, *FLAG_SIZE_REGION)
-        _, _, insignia_width, insignia_height = chrome_region(chrome, *INSIGNIA_SIZE_REGION)
+        upstream = load_upstream(UPSTREAM_CHROME.read_text(encoding="utf-8"), UPSTREAM_BUTTONS.read_bytes())
         names = [flag.file for flag in art.flags]
         names += [name for insignia in art.insignias for name in (insignia.sprite, insignia.palette)]
 
@@ -647,13 +727,8 @@ def main(argv: list[str] | None = None) -> int:
                 REPO_ROOT, args.mod, list(dict.fromkeys(names)), folder, dotnet=args.dotnet
             )
             flags = [read_pcx((folder / flag.file).read_bytes()) for flag in art.flags]
-            flags_image, corners = make_flags(buttons, flags, flag_width, flag_height)
-            images = {args.output / "flags.png": pad_to_power_of_two(flags_image)}
-            for insignia in art.insignias:
-                frame = _frame(folder, insignia, args.mod, args.dotnet)
-                images[args.output / f"radar-{insignia.suffix}.png"] = pad_to_power_of_two(
-                    make_insignia(frame, insignia_width, insignia_height)
-                )
+            frames = [_frame(folder, insignia, args.mod, args.dotnet) for insignia in art.insignias]
+            images, corners = compose(art, upstream, args.output, flags, frames)
 
         verb = "would write" if args.dry_run else "wrote"
         for path, image in images.items():

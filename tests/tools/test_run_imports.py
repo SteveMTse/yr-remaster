@@ -15,6 +15,7 @@ import extract_game_files
 import output_paths
 import run_imports
 import sequences_from_art
+import ui_art
 
 
 def _step(name: str, code: int, calls: list[tuple[str, list[str]]]) -> run_imports.Step:
@@ -73,8 +74,10 @@ def test_placeholders_are_valid_and_never_overwrite(tmp_path: pathlib.Path) -> N
         imported / "weapons" / "imported" / "values.yaml",
         sequences,
         structures,
+        imported / "uibits" / "imported" / "flags.png",
+        imported / "uibits" / "imported" / "radar-yuri.png",
     ]
-    for path in written[:-2]:
+    for path in written[:3]:
         # Fluent and MiniYaml both read lines starting with "#" as comments.
         assert all(line.startswith("#") for line in path.read_text(encoding="utf-8").splitlines())
 
@@ -109,7 +112,24 @@ def test_the_placeholder_strings_declare_the_keys_the_rules_name(tmp_path: pathl
 
     assert run_imports.referenced_string_keys(tmp_path) == ["csf-name-a", "csf-name-b"]
     ftl = run_imports.placeholder_outputs(tmp_path)[tmp_path / "mods/yr/fluent/imported/game.ftl"]
-    assert ftl == run_imports.PLACEHOLDER_HEADER + "csf-name-a = csf-name-a\ncsf-name-b = csf-name-b\n"
+    expected = run_imports.PLACEHOLDER_HEADER + "csf-name-a = csf-name-a\ncsf-name-b = csf-name-b\n"
+    assert ftl == expected.encode("utf-8")
+
+
+def test_the_placeholder_images_are_upstreams_layout_with_the_note(tmp_path: pathlib.Path) -> None:
+    """An image placeholder is what ui_art makes without the game's art, as a PNG whose text chunk holds
+    the note that check-imports looks for."""
+    art = ui_art.load_list(ui_art.LIST.read_text(encoding="utf-8"))
+    upstream = ui_art.load_upstream(
+        ui_art.UPSTREAM_CHROME.read_text(encoding="utf-8"), ui_art.UPSTREAM_BUTTONS.read_bytes()
+    )
+    images = ui_art.placeholder_images(art, tmp_path / "mods/yr/uibits/imported", upstream)
+    outputs = run_imports.placeholder_outputs(tmp_path)
+
+    assert images, "the art list names at least one image"
+    for path, image in images.items():
+        assert ui_art.read_png(outputs[path]) == image
+        assert run_imports.PLACEHOLDER_NOTE.encode("latin-1") in outputs[path]
 
 
 def test_every_placeholder_is_somewhere_importers_may_write(tmp_path: pathlib.Path) -> None:
@@ -189,8 +209,27 @@ def test_main_runs_the_steps(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyP
     assert ftl.exists(), "a real run lets the mod load before its first step"
 
 
-def test_the_makefile_recognises_the_placeholder_header() -> None:
-    makefile = (pathlib.Path(__file__).resolve().parents[2] / "Makefile").read_text(encoding="utf-8")
-    marker = re.search(r"grep -q '\^([^']+)'", makefile)
-    assert marker is not None, "check-imports greps for the placeholder header"
-    assert run_imports.PLACEHOLDER_HEADER.startswith(marker.group(1))
+def _makefile() -> str:
+    """The repository's Makefile."""
+    return (pathlib.Path(__file__).resolve().parents[2] / "Makefile").read_text(encoding="utf-8")
+
+
+def test_the_makefile_recognises_a_placeholder() -> None:
+    """check-imports looks for a phrase that each kind of placeholder holds: the text files' header and the
+    images' note."""
+    marker = re.search(r"grep -q -F '([^']+)'", _makefile())
+    assert marker is not None, "check-imports greps for the placeholder note"
+    assert marker.group(1) in run_imports.PLACEHOLDER_HEADER
+    assert marker.group(1) in run_imports.PLACEHOLDER_NOTE
+
+
+def test_the_makefile_requires_every_imported_file(tmp_path: pathlib.Path) -> None:
+    """check-imports refuses to build without any file the mod loads, which are the files a placeholder run
+    writes; a file it doesn't list would stop the game where the mod first reads it instead."""
+    listed = re.search(r"^IMPORTED_FILES = ((?:.*\\\n)*.*)$", _makefile(), re.MULTILINE)
+    assert listed is not None, "the Makefile lists the imported files"
+    required = set(listed.group(1).replace("\\\n", " ").split())
+    placeholders = {
+        path.relative_to(tmp_path).as_posix() for path in run_imports.placeholder_outputs(tmp_path)
+    }
+    assert required == placeholders
