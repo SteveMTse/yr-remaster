@@ -168,6 +168,15 @@ def test_a_controller_row_with_a_key_of_another_kind_is_refused() -> None:
 # The overload
 
 
+def test_an_overload_row_whose_trait_names_no_instance_is_refused() -> None:
+    """Its levels are numbered after the trait, and `ChangesHealth2` would name no trait the engine knows."""
+    overload = OVERLOAD.replace('"ChangesHealth@OVERLOAD"', '"ChangesHealth"')
+    with pytest.raises(
+        r.RulesImportError, match=r"^mapping: overload row 1: trait must name a trait instance"
+    ):
+        r.load_mapping(LISTS + CONTROLLER + overload)
+
+
 def test_an_infinite_controller_takes_a_trait_for_each_overload_level_that_harms() -> None:
     """The second level does no harm, so the third becomes the second trait, with no upper bound."""
     actor_tree, summary = _import(INFINITE, LEVELS, overload=True)

@@ -168,6 +168,10 @@ def test_the_committed_mapping_gives_the_reactor_its_row() -> None:
         (ROW.replace('trait = "Power@occupant"\n', ""), "mapping: occupant_power row 1: missing trait"),
         (ROW + 'field = "Amount"\n', "mapping: occupant_power row 1: unknown field"),
         (
+            ROW.replace('"Power@occupant"', '"Power"'),
+            "mapping: occupant_power row 1: trait must name a trait instance",
+        ),
+        (
             ROW.replace('"BuildingTypes"]', '"Nope"]'),
             "mapping: occupant_power row 1: list 'Nope' is not in actor_lists",
         ),

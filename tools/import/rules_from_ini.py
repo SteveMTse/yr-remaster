@@ -384,6 +384,18 @@ def _text(entry: dict[str, object], key: str, where: str) -> str:
     return value
 
 
+def _numbered_trait(entry: dict[str, object], key: str, where: str) -> str:
+    """A row's trait whose copies the import numbers, which must name an instance, `Trait@name`.
+
+    The import writes each copy as the trait with a number after it, and the engine would read a name with no
+    `@` as the name of a trait, which no trait has.
+    """
+    trait = _text(entry, key, where)
+    if "@" not in trait:
+        raise RulesImportError(f"{where}: {key} must name a trait instance, Trait@name, to number its copies")
+    return trait
+
+
 def _name_list(entry: dict[str, object], key: str, where: str) -> tuple[str, ...]:
     """One key of a row that must be a non-empty list of names."""
     names = entry[key]
@@ -555,7 +567,7 @@ def _overload_rows(data: dict[str, object]) -> tuple[OverloadRow, ...]:
             counts=_text(entry, "counts", where),
             damages=_text(entry, "damages", where),
             frames=_text(entry, "frames", where),
-            trait=_text(entry, "trait", where),
+            trait=_numbered_trait(entry, "trait", where),
             damage_types=_text(entry, "damage_types", where),
         )
         for where, entry in _entries(data, "overload", _OVERLOAD_ROW_KEYS)
@@ -568,7 +580,7 @@ def _occupant_power_rows(data: dict[str, object], known_lists: set[str]) -> tupl
         OccupantPowerRow(
             count=_text(entry, "count", where),
             amount=_text(entry, "amount", where),
-            trait=_text(entry, "trait", where),
+            trait=_numbered_trait(entry, "trait", where),
             lists=tuple(_known_list(name, known_lists, where) for name in _name_list(entry, "lists", where)),
         )
         for where, entry in _entries(data, "occupant_power", _OCCUPANT_POWER_ROW_KEYS)
