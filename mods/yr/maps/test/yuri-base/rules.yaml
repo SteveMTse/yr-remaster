@@ -10,3 +10,20 @@ Player:
 		BuildDurationModifier: 5
 	ClassicProductionQueue@Support:
 		BuildDurationModifier: 5
+
+# The lost-key case's stand-in, a power plant's kind, which gives Tester a key while it stands, and the building that
+# asks for the key, a psychic tower's kind: the case takes the key away while the building waits done in its queue.
+test.key:
+	Inherits: napowr
+	-Buildable:
+	ProvidesPrerequisite@test-key:
+		Prerequisite: test-key
+	RenderSprites:
+		Image: napowr
+
+test.lock:
+	Inherits: yapsyt
+	Buildable:
+		Prerequisites: test-key
+	RenderSprites:
+		Image: yapsyt

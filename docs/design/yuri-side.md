@@ -224,7 +224,10 @@ isn't one the AI fires; its decision comes with M5, which tunes the bot for each
 - `IsBuildingReady` and `PlaceBuilding`, scripting calls of a player: whether one of its
   queues holds a building done, and placing that building through the checks a player's
   click makes, a wall as a line. The engine's scripting can only create a building outright,
-  past the checks of where it may stand that the naval yard's cases test.
+  past the checks of where it may stand that the naval yard's cases test. Each takes the
+  queue that the engine's handling of the order takes, one that may still build the type: a
+  queue keeps a building whose last prerequisite has gone until its next tick, and the
+  engine drops an order to place it.
 - The art importer's new step, `tools/import/ui_art.py`: the radar insignia and the flags
   image, made from Wenbo's files through the engine utility's `--extract` and `--png`, with
   a reader and writer of its own for the two simple image formats it needs, since no image
@@ -238,7 +241,9 @@ Three maps, each case checked against a break that must fail it:
 
 - `yuri-base`: the country; the MCV both ways, and the yard destroyed halfway either way;
   each building built and placed as a player places it, the naval yard on water and refused
-  on land, and the wall in a line; and the `barracks` and `refinery` grants.
+  on land, and the wall in a line; the `barracks` and `refinery` grants; and a building
+  whose prerequisite goes while it waits done, which `PlaceBuilding` refuses, as the engine
+  would drop the order.
 - `yuri-units`: each unit trained, with one break for each type; the engineer taking a
   building; and the hover transport crossing water, putting its infantry out on land, and
   sunk with them aboard.

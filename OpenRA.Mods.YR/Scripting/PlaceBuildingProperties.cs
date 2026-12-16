@@ -31,30 +31,27 @@ namespace OpenRA.Mods.YR.Scripting
 			placeBuilding = player.PlayerActor.Trait<PlaceBuilding>();
 		}
 
-		[Desc("True when a production queue of the player holds a building of the given type done, ready to place.")]
+		[Desc("True when a production queue of the player that may still build the given type holds one done, ready",
+			"to place.")]
 		public bool IsBuildingReady(string type)
 		{
-			return QueueHolding(type) != null;
+			return QueueHolding(BuildingType(type)) != null;
 		}
 
 		[Desc("Place the building of the given type that a production queue of the player holds done, its top left",
 			"corner at the cell, as a player's click does: a wall is built as a line to the player's walls in line with",
-			"it. Returns false, and gives no order, when no queue holds one done or when the building may not stand",
-			"there, where a click is refused too. A plug isn't placed this way.")]
+			"it. Returns true when it gives the order, and false, giving none, when no queue that may still build the",
+			"type holds one done or when the building may not stand there, where a click is refused too. A plug isn't",
+			"placed this way.")]
 		public bool PlaceBuilding(string type, CPos topLeft)
 		{
-			var world = Player.World;
-			if (!world.Map.Rules.Actors.TryGetValue(type, out var actorInfo))
-				throw new LuaException($"Unknown actor type '{type}'.");
-
-			var buildingInfo = actorInfo.TraitInfoOrDefault<BuildingInfo>();
-			if (buildingInfo == null || actorInfo.HasTraitInfo<PlugInfo>())
-				throw new LuaException($"'{type}' isn't a building that a click places.");
-
-			var queue = QueueHolding(type);
+			var actorInfo = BuildingType(type);
+			var queue = QueueHolding(actorInfo);
 			if (queue == null)
 				return false;
 
+			var world = Player.World;
+			var buildingInfo = actorInfo.TraitInfo<BuildingInfo>();
 			if (!world.CanPlaceBuilding(topLeft, actorInfo, buildingInfo, null)
 				|| !buildingInfo.IsCloseEnoughToBase(world, Player, actorInfo, topLeft))
 				return false;
@@ -70,12 +67,25 @@ namespace OpenRA.Mods.YR.Scripting
 			return true;
 		}
 
-		ProductionQueue QueueHolding(string type)
+		ActorInfo BuildingType(string type)
+		{
+			if (!Player.World.Map.Rules.Actors.TryGetValue(type, out var actorInfo))
+				throw new LuaException($"Unknown actor type '{type}'.");
+
+			if (!actorInfo.HasTraitInfo<BuildingInfo>() || actorInfo.HasTraitInfo<PlugInfo>())
+				throw new LuaException($"'{type}' isn't a building that a click places.");
+
+			return actorInfo;
+		}
+
+		// The queue that the placement order goes to, chosen as the engine chooses it when the order arrives: one that
+		// can build the type and holds one done. A queue that holds one but can't build it would drop the order.
+		ProductionQueue QueueHolding(ActorInfo actorInfo)
 		{
 			return Player.World.ActorsWithTrait<ProductionQueue>()
 				.Where(p => p.Actor.Owner == Player)
 				.Select(p => p.Trait)
-				.FirstOrDefault(q => q.AllQueued().Any(i => i.Done && i.Item == type));
+				.FirstOrDefault(q => q.CanBuild(actorInfo) && q.AllQueued().Any(i => i.Done && i.Item == actorInfo.Name));
 		}
 	}
 }

@@ -28,7 +28,10 @@
      naval-yard-water  and placed on water;
      psychic-tower     the psychic tower;
      wall-line         a wall, and a second five cells along the row, which joins the first with walls between;
-     dominator         the psychic dominator.
+     dominator         the psychic dominator;
+     lost-key          a building of this map's rules that asks for a key, which a stand-in gives Tester: with the
+                       stand-in gone while the building waits done, the call that places it refuses it, as the engine
+                       drops the order; with the key back, the building is placed on the same cell.
    The cases run one after another, since each building's queue holds one at a time and the later buildings ask
    for the earlier, and a failed case ends the run; every case without a verdict then fails as not run. The map is
    revealed and the camera looks at each case's place, so a run can also be watched.
@@ -60,6 +63,11 @@ PsychicTowerCell = CPos.New(89, 25)
 WallStartCell = CPos.New(74, 34)
 WallEndCell = CPos.New(79, 34)
 DominatorCell = CPos.New(84, 28)
+
+-- Where the lost-key case's stand-in gives Tester the key, apart from the base, and where the building that asks for
+-- it goes, between the reactor and the yard.
+KeyCell = CPos.New(60, 30)
+LockCell = CPos.New(78, 21)
 
 -- Enough for every building Tester builds here.
 StartingCash = 100000
@@ -411,10 +419,57 @@ RunWallLine = function(onDone)
 	end)
 end
 
+-- Builds the map's test building while the stand-in gives Tester its key, and takes the key away while the building
+-- waits done: the call that places it must refuse it then, as the engine drops the order of a queue that may no
+-- longer build it. Given the key again, Tester builds it once more and places it on the same cell, which shows that
+-- the cell was not the reason.
+RunLostKey = function(onDone)
+	local case = "lost-key"
+	local key = Actor.Create("test.key", true, { Owner = Tester, Location = KeyCell, Faction = "russia" })
+
+	TestMap.Look(LockCell)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		if not Tester.Build({ "test.lock" }) then
+			TestMap.Report(case, false, "the queue was busy before test.lock was tried")
+			return
+		end
+
+		TestMap.WaitFor(case, function() return Tester.IsBuildingReady("test.lock") end, BuildTimeout, function()
+			-- The key leaves Tester's prerequisites before the stand-in's removal triggers run, and the queue gives the
+			-- building up only on its next tick: the one moment a queue holds a building it may no longer build.
+			Trigger.OnRemovedFromWorld(key, function()
+				if Tester.IsBuildingReady("test.lock") then
+					TestMap.Report(case, false, "test.lock counted as ready after its key was lost")
+					return
+				end
+
+				if Tester.PlaceBuilding("test.lock", LockCell) then
+					TestMap.Report(case, false, "test.lock was placed after its key was lost")
+					return
+				end
+
+				Trigger.AfterDelay(1, function()
+					Actor.Create("test.key", true, { Owner = Tester, Location = KeyCell, Faction = "russia" })
+
+					Trigger.AfterDelay(SettleDelay, function()
+						BuildAndPlace("test.lock", LockCell, case, function()
+							TestMap.Report(case, true, "refused while its key was lost, and placed on the cell once it was back")
+							onDone()
+						end)
+					end)
+				end)
+			end)
+
+			key.Destroy()
+		end, "no test.lock was ever ready")
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("yuri-base", { "country", "deploy", "pack", "killed-deploying", "killed-packing", "refinery",
 		"refinery-grant", "barracks", "barracks-grant", "war-factory", "grinder", "tech-centre", "naval-yard-land",
-		"naval-yard-water", "psychic-tower", "wall-line", "dominator" })
+		"naval-yard-water", "psychic-tower", "wall-line", "dominator", "lost-key" })
 
 	Tester.Cash = StartingCash
 
@@ -437,7 +492,8 @@ WorldLoaded = function()
 			RunNavalYard,
 			Placed("psychic-tower", "yapsyt", PsychicTowerCell),
 			RunWallLine,
-			Placed("dominator", "yappet", DominatorCell)
+			Placed("dominator", "yappet", DominatorCell),
+			RunLostKey
 		})
 	end)
 end
