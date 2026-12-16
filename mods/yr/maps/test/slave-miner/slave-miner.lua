@@ -7,8 +7,9 @@
      tools/testmaps/run_test_map.py slave-miner
    which starts the game on this map and prints the "TEST slave-miner" lines of the lua log.
    Tester owns every miner; Enemy owns the two tanks that shoot one smin down, so its slaves go to Enemy;
-   Neutral takes the slaves of a death no player's unit caused. Every case has a lane of its own, out of reach of
-   the others' ore, and the ore it needs is laid in the map beside its lane:
+   Neutral takes the slaves of a death no player's unit caused, and owns ore-turns-up's oredrop. Every case but
+   left-ore, which plays on alone-on-ore's lane once alone-on-ore is done, has a lane of its own, out of reach of the
+   others' ore, and the ore it needs is laid in the map beside its lane:
      freed-with-ore       a carrying slave is freed to Neutral by its miner's death, and it stops gathering;
      killed-inside        tanks kill an smin whose slaves never left it; they come out at the wreck for Enemy;
      killed-by-no-one     a death no player caused frees a carrying smin's slaves to Neutral;
@@ -19,6 +20,16 @@
      transform-returning  a full slave walking home unloads at the yarefn its miner became;
      moving-away          an smin ordered away from every ore calls all its slaves in as it goes;
      ran-dry              an smin standing by ore that runs out takes its slaves back in;
+     standing-on-ore      an smin driven onto a lone cell of ore, with a patch of ore a few cells off, takes its
+                          slaves back in once the patch runs out, still standing on that cell: none goes for the ore
+                          under it, which none could reach without nudging the smin aside;
+     alone-on-ore         an smin driven onto a lone cell of ore, with no other ore within its slaves' reach, lets no
+                          slave out: none could gather the ore under it;
+     left-ore             an smin driven onto alone-on-ore's cell and then a cell back, off the ore, lets its slaves
+                          gather the ore it left: its claim on that cell goes as it leaves;
+     ore-turns-up         an smin standing beside ore its slaves gather, on a cell that holds none, claims ore that
+                          turns up under it, which the case lays there as an ore drill might: once the ore beside it is
+                          gone, it takes its slaves back in, still standing on that cell;
      undeploy-lacking     a yarefn undeployed while slaves that found no ore are out hands them to the smin, which
                           takes them in once none finds ore;
      no-transport         a click on a transport that takes tanks gives an smin no order to go in.
@@ -41,6 +52,33 @@ MovingAwayLane = CPos.New(88, 32)
 RanDryLane = CPos.New(112, 32)
 UndeployLackingLane = CPos.New(64, 56)
 NoTransportLane = CPos.New(84, 48)
+StandingOnOreLane = CPos.New(88, -10)
+AloneOnOreLane = CPos.New(60, -30)
+OreTurnsUpLane = CPos.New(100, -50)
+
+-- The lone cell of ore that standing-on-ore's smin drives onto, beyond its slaves' reach from its lane, and the patch
+-- of ore a few cells east of it that they gather once it stands there, from the first cell up to but not including
+-- the second.
+StandingOnOreCell = CPos.New(100, -10)
+StandingOnOrePatchFrom = CPos.New(103, -11)
+StandingOnOrePatchTo = CPos.New(105, -8)
+
+-- The lone cell of ore that alone-on-ore's smin drives onto, beyond its slaves' reach from its lane, with no other ore
+-- within their reach of it.
+AloneOnOreCell = CPos.New(72, -30)
+
+-- How long alone-on-ore's smin must stand idle on its cell with no slave out: far longer than an smin that comes to
+-- rest by ore takes to let its slaves out.
+AloneOnOreWatch = DateTime.Seconds(5)
+
+-- The cell next to alone-on-ore's cell of ore, toward its lane, that left-ore's smin drives back onto: it holds no ore,
+-- and the ore it left lies within its slaves' reach of it.
+LeftOreCell = CPos.New(71, -30)
+
+-- The patch of ore a few cells east of ore-turns-up's lane that its smin's slaves gather, from the first cell up to but
+-- not including the second. The lane's own cell holds no ore until the case lays some there.
+OreTurnsUpPatchFrom = CPos.New(103, -51)
+OreTurnsUpPatchTo = CPos.New(105, -48)
 
 -- The two transports that take vehicles, and the tank that shows they do, beside no-transport's smin.
 NoTransportTypes = { "lcrf", "sapc" }
@@ -423,6 +461,175 @@ RunRanDry = function(onDone)
 	end)
 end
 
+-- Checks that a miner standing on cell, which holds ore, takes its slaves back in only once they have gathered the
+-- patch of ore beside it, from patchFrom up to but not including patchTo, and that none went for the ore under the
+-- miner, which none could reach without nudging it aside; passed is the case's report if so.
+TakesSlavesInOnOre = function(case, miner, cell, patchFrom, patchTo, passed, onDone)
+	WhenAll(case, miner, IsInside, "came back in", function(slaves)
+		-- A nudge sets the smin moving, which calls in every slave, those still gathering the patch too, so it is looked for
+		-- before the patch.
+		if miner.Location ~= cell or Map.TerrainType(cell) ~= "Ore" then
+			TestMap.Report(case, false, "a slave went for the ore under the smin and nudged it aside")
+			return
+		end
+
+		if AreaHoldsOre(patchFrom, patchTo) then
+			TestMap.Report(case, false, "the smin took its slaves in while the ore beside it lasted")
+			return
+		end
+
+		TestMap.Report(case, true, passed)
+		Clear(slaves)
+		Clear({ miner })
+		onDone()
+	end)
+end
+
+RunStandingOnOre = function(onDone)
+	local case = "standing-on-ore"
+	TestMap.Look(StandingOnOreCell)
+
+	if Map.TerrainType(StandingOnOreCell) ~= "Ore" then
+		TestMap.Report(case, false, "the cell the smin is sent onto held no ore")
+		return
+	end
+
+	-- No ore lies within its slaves' reach of the lane, so they stay in until it has driven onto the ore. They gather
+	-- the patch and unload at the smin; once it is gone, a slave that finds no ore searches again from its dock's
+	-- position, under the smin, and must not go for the ore there: it could reach that ore only by nudging the smin
+	-- aside, which sets it moving and so calls every slave in.
+	local miner = CreateMiner("smin", StandingOnOreLane)
+	Trigger.AfterDelay(SettleDelay, function() miner.Move(StandingOnOreCell) end)
+
+	WhenCarrying(case, miner, function()
+		if miner.Location ~= StandingOnOreCell then
+			TestMap.Report(case, false, "the smin stopped short of the ore it was sent onto")
+			return
+		end
+
+		TakesSlavesInOnOre(case, miner, StandingOnOreCell, StandingOnOrePatchFrom, StandingOnOrePatchTo,
+			"with the ore beside it gone, the smin standing on ore took its slaves back in", onDone)
+	end)
+end
+
+RunAloneOnOre = function(onDone)
+	local case = "alone-on-ore"
+	TestMap.Look(AloneOnOreCell)
+
+	if Map.TerrainType(AloneOnOreCell) ~= "Ore" then
+		TestMap.Report(case, false, "the lone cell held no ore")
+		return
+	end
+
+	-- Once the smin stands on the cell, the only ore within its slaves' reach is under it, which none can gather, so
+	-- none may come out: any that did would find nothing and go back in, each time the smin came to rest.
+	local miner = CreateMiner("smin", AloneOnOreLane)
+	Trigger.AfterDelay(SettleDelay, function() miner.Move(AloneOnOreCell) end)
+
+	local slaveOut = false
+	local noSlave = false
+	local restedFor = 0
+	TestMap.Poll(1, WorkTimeout, function()
+		local slaves = miner.Slaves
+		for _, slave in ipairs(slaves) do
+			if IsOut(slave) then
+				slaveOut = true
+				return true
+			end
+		end
+
+		if miner.Location == AloneOnOreCell and miner.IsIdle then
+			if restedFor == 0 and #slaves == 0 then
+				noSlave = true
+				return true
+			end
+
+			restedFor = restedFor + 1
+		else
+			restedFor = 0
+		end
+
+		return restedFor >= AloneOnOreWatch
+	end, function()
+		if slaveOut then
+			TestMap.Report(case, false, "a slave came out of the smin standing alone on ore, which none could gather")
+			return
+		end
+
+		if noSlave then
+			TestMap.Report(case, false, "the smin came to rest on the lone cell with no slave inside to keep in")
+			return
+		end
+
+		TestMap.Report(case, true, "standing alone on ore, the smin let no slave out for the ore under it")
+		Clear(miner.Slaves)
+		Clear({ miner })
+		onDone()
+	end, function()
+		TestMap.Report(case, false, "the smin never came to rest on the lone cell of ore")
+	end)
+end
+
+RunLeftOre = function(onDone)
+	local case = "left-ore"
+	TestMap.Look(AloneOnOreCell)
+
+	-- On the lone cell, the smin claims the ore under it, which keeps its slaves off that cell. Driven back off it, onto a
+	-- cell that holds no ore, it must let the claim go, or its slaves would never gather the ore it left, the only ore
+	-- within their reach.
+	local miner = CreateMiner("smin", AloneOnOreLane)
+	Trigger.AfterDelay(SettleDelay, function() miner.Move(AloneOnOreCell) end)
+
+	TestMap.Poll(1, WorkTimeout, function()
+		return miner.Location == AloneOnOreCell and miner.IsIdle
+	end, function()
+		miner.Move(LeftOreCell)
+		WhenCarrying(case, miner, function()
+			if miner.Location ~= LeftOreCell then
+				TestMap.Report(case, false, "a slave gathered the ore before the smin had left the lone cell")
+				return
+			end
+
+			TestMap.Report(case, true, "driven off its lone cell of ore, the smin let its slaves gather the ore it left")
+			Clear(miner.Slaves)
+			Clear({ miner })
+			onDone()
+		end)
+	end, function()
+		TestMap.Report(case, false, "the smin never came to rest on the lone cell of ore")
+	end)
+end
+
+RunOreTurnsUp = function(onDone)
+	local case = "ore-turns-up"
+	TestMap.Look(OreTurnsUpLane)
+
+	-- With ore under it from the start, the smin would claim that ore as it came into the world, and the case would pass
+	-- with a miner that looks for resources under it only as it comes to a cell.
+	if Map.TerrainType(OreTurnsUpLane) == "Ore" then
+		TestMap.Report(case, false, "the lane held ore before the case laid any there")
+		return
+	end
+
+	-- The smin stands on a cell that holds no ore, so it claims none there, and lets its slaves out for the patch beside
+	-- it. Once one carries ore, the case kills the oredrop under the smin, which lays ore on that cell: the smin must
+	-- claim it then, or a slave that found the patch gone would go for that ore and nudge the smin aside.
+	local drop = Actor.Create("oredrop", true, { Owner = Neutral, Location = OreTurnsUpLane })
+	local miner = CreateMiner("smin", OreTurnsUpLane)
+
+	WhenCarrying(case, miner, function()
+		drop.Kill()
+		if Map.TerrainType(OreTurnsUpLane) ~= "Ore" then
+			TestMap.Report(case, false, "no ore turned up under the smin")
+			return
+		end
+
+		TakesSlavesInOnOre(case, miner, OreTurnsUpLane, OreTurnsUpPatchFrom, OreTurnsUpPatchTo,
+			"with the ore beside it gone, the smin took its slaves back in, still standing on"
+				.. " the ore that turned up under it", onDone)
+	end)
+end
+
 RunUndeployLacking = function(onDone)
 	TestMap.Look(UndeployLackingLane)
 
@@ -480,11 +687,11 @@ end
 WorldLoaded = function()
 	TestMap.Start("slave-miner", {
 		"freed-with-ore", "killed-inside", "killed-by-no-one", "transform-out", "side-by-side",
-		"transform-in", "transform-returning", "moving-away", "ran-dry",
-		"undeploy-lacking", "no-transport"
+		"transform-in", "transform-returning", "moving-away", "ran-dry", "standing-on-ore", "alone-on-ore", "left-ore",
+		"ore-turns-up", "undeploy-lacking", "no-transport"
 	})
 
 	TestMap.RunInTurn({ RunFreedWithOre, RunKilledInside, RunKilledByNoOne, RunTransformOut, RunSideBySide,
-		RunTransformIn, RunTransformReturning, RunMovingAway, RunRanDry,
-		RunUndeployLacking, RunNoTransport })
+		RunTransformIn, RunTransformReturning, RunMovingAway, RunRanDry, RunStandingOnOre, RunAloneOnOre, RunLeftOre,
+		RunOreTurnsUp, RunUndeployLacking, RunNoTransport })
 end

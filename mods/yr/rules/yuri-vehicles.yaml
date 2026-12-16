@@ -88,6 +88,9 @@ smin:
 		CarriesSlaves: true
 	SlaveDock:
 		Type: SlaveUnload
+	# Keeps its slaves off the ore it stands on: they search again from the cell of the dock they last unloaded at, its
+	# own, and one that went for the ore there would nudge it aside, which calls them all in.
+	ClaimsResourcesUnder:
 	Refinery:
 		ShowTicks: True
 		TickRate: 10

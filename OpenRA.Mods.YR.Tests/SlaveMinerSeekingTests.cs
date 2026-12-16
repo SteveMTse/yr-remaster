@@ -22,7 +22,7 @@ namespace OpenRA.Mods.YR.Tests
 		const int ShortScan = 6;
 		const int Correction = 2;
 
-		static SlaveMinerSeeking NewSeeking() { return new SlaveMinerSeeking(KickDelay, ShortScan, Correction); }
+		static SlaveMinerSeeking NewSeeking() { return new SlaveMinerSeeking(KickDelay, new SlaveMinerStockTaking(ShortScan, Correction)); }
 
 		// Ticks a deployed miner through one whole kick delay and returns the step of its stock-take, the last tick.
 		static DeployedMinerStep TakeStock(SlaveMinerSeeking seeking, bool slavesLackOre, int? nearestOreDistance)
@@ -167,38 +167,40 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(asked, Is.False);
 		}
 
-		[TestCase(null, false)]
-		[TestCase(0, false)]
-		[TestCase(Correction, false)]
-		[TestCase(Correction + 1, true)]
-		[TestCase(ShortScan, true)]
-		[TestCase(ShortScan + 1, false)]
-		public void AMinerMovesUpOnlyToOreBeyondTheCorrectionWithinTheShortScan(int? nearestOreDistance, bool movesUp)
+		// A miner that came down where it would move up at once would otherwise go back and forth while the ore lasts.
+		[TestCase(Correction + 1)]
+		[TestCase(ShortScan)]
+		public void ADeployedMinerThatNeverMovesUpStaysByOreItWouldMoveUpTo(int distance)
 		{
-			Assert.That(NewSeeking().MovesUp(nearestOreDistance), Is.EqualTo(movesUp));
+			var seeking = new SlaveMinerSeeking(KickDelay, null);
+
+			Assert.That(TakeStock(seeking, false, distance), Is.EqualTo(DeployedMinerStep.Stay));
 		}
 
-		// A miner that deployed where it wouldn't stay would undeploy again at its first stock-take, and could go back
-		// and forth between two small patches for good.
-		[TestCase(null, 5, false)]
-		[TestCase(1, 5, true)]
-		[TestCase(Correction, 5, true)]
-		[TestCase(Correction + 1, 5, false)]
-		[TestCase(ShortScan + 1, 9, true)]
-		[TestCase(ShortScan + 1, ShortScan, false)]
-		public void AMinerWouldStayOnlyByOreInItsSlavesScanThatItWouldntMoveUpTo(int? nearestOreDistance, int slaveScan,
-			bool wouldStay)
+		// Never moving up mustn't keep a miner where its slaves find no ore.
+		[Test]
+		public void ADeployedMinerThatNeverMovesUpStillLeavesWhenItsSlavesLackedOre()
 		{
-			Assert.That(SlaveMinerSeeking.WouldStay(nearestOreDistance, slaveScan, NewSeeking()), Is.EqualTo(wouldStay));
+			var seeking = new SlaveMinerSeeking(KickDelay, null);
+
+			Assert.That(TakeStock(seeking, true, null), Is.EqualTo(DeployedMinerStep.LeaveForOre));
 		}
 
-		[TestCase(Correction + 1, 5, true)]
-		[TestCase(5, 5, true)]
-		[TestCase(6, 5, false)]
-		public void AMinerThatNeverTakesStockWouldStayByAnyOreInItsSlavesScan(int? nearestOreDistance, int slaveScan,
-			bool wouldStay)
+		[Test]
+		public void ADeployedMinerThatNeverMovesUpNeverAsksForItsNearestOre()
 		{
-			Assert.That(SlaveMinerSeeking.WouldStay(nearestOreDistance, slaveScan, null), Is.EqualTo(wouldStay));
+			var seeking = new SlaveMinerSeeking(KickDelay, null);
+			var asked = 0;
+			int? Ask()
+			{
+				asked++;
+				return 1;
+			}
+
+			for (var i = 1; i <= 2 * KickDelay; i++)
+				Assert.That(seeking.TickDeployed(false, Ask), Is.EqualTo(DeployedMinerStep.Stay));
+
+			Assert.That(asked, Is.Zero);
 		}
 
 		[Test]
@@ -210,12 +212,12 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(seeking.Hash, Is.Not.EqualTo(start));
 		}
 
-		[TestCase(0, ShortScan, Correction)]
-		[TestCase(KickDelay, -1, Correction)]
-		[TestCase(KickDelay, ShortScan, -1)]
-		public void TheRulesRefuseAKickDelayBelowOneAndNegativeDistances(int kickDelay, int shortScan, int correction)
+		// The stock-take's distances are its own rules', which refuse negative ones.
+		[TestCase(0)]
+		[TestCase(-1)]
+		public void TheRulesRefuseAKickDelayBelowOne(int kickDelay)
 		{
-			Assert.That(() => new SlaveMinerSeeking(kickDelay, shortScan, correction), Throws.InstanceOf<ArgumentOutOfRangeException>());
+			Assert.That(() => new SlaveMinerSeeking(kickDelay, null), Throws.InstanceOf<ArgumentOutOfRangeException>());
 		}
 	}
 }

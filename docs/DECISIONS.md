@@ -1223,27 +1223,47 @@ ModEnc says that it moves toward better ore, but neither says when it looks, wha
 measures from or what the correction compares.
 Decision: an undeployed miner that has stood idle for the kick delay drives to the
 nearest ore it can reach within the long scan, by the engine's path search, where its
-deployed form can stand and would stay, and deploys once it stands on that cell. A
-deployed one that stands idle takes stock once every kick delay: it undeploys to look
-further off when its slaves found no ore over the whole delay, and to move up when its
-nearest ore outside its own footprint lies within the short scan but farther than the
-correction. It would stay where its slaves would find ore outside its footprint within
-their scan that it wouldn't move up to. One that undeploys to seek seeks again at once,
-and never deploys again from a cell of the deployed form it left. Distances are whole
-cells rounded up.
+deployed form can stand and would stay, or, where no such site lies within that scan,
+where its slaves would still find ore, and deploys once it stands on that cell, unless an
+order queued behind the seek has taken over, before the deploy or as the miner turns to
+deploy. A deployed one that stands idle takes stock once every kick delay: it undeploys
+to look further off when its slaves found no ore over the whole delay, and to move up
+when its nearest ore outside its own footprint lies within the short scan but farther
+than the correction, unless its own seek brought it down where it would move up at once,
+from where it never moves up; one that a player, a script or a map brought down moves up.
+It would stay where its slaves would find ore outside its footprint, within their scan,
+that it wouldn't move up to. One that undeploys to seek seeks again at once, and never
+deploys on a cell of a deployed form it has left since its slaves last found ore; those
+cells go on with it through every transform. Distances are whole cells rounded up.
 Rejected: the correction as how much nearer the new ore must be than the miner's own,
 which has no distance to compare once the miner stands on its ore; searching every tick,
 which costs a cell search per miner per tick for an answer that changes slowly; counting
 ore under the miner's own footprint, which no slave can reach and which would hold the
 miner in place for good; deploying by any ore, which can send a miner back and forth for
-good between two patches each no bigger than its footprint; remembering every footprint
-a miner has left instead, which grows without bound and still lets it deploy where it
-wouldn't stay.
-Consequences: the rules live in `SlaveMinerSeeking`, apart from the world, and its tests
-pin them down; a closer reading of the original, if one turns up, changes that class
-alone. A site is judged by the terrain alone, as the slaves' own search is, so ore that
-walls shut off or others' slaves have claimed may still leave the slaves lacking: the
-footprint left behind keeps the miner from deploying where it stood again.
+good between two patches each no bigger than its footprint; deploying only where it would
+stay, which leaves a miner idle among sparse ore that its slaves could gather;
+remembering only the footprint left last, which lets a miner go back and forth for good
+between two sites whose ore walls shut off; remembering every footprint a miner has ever
+left, which bars for good the sites it moved up from; letting a miner move up from where
+it came down to gather, which sends it back and forth between two sites where it would
+only gather while their ore lasts, or between deploying and undeploying where it stands
+when nowhere ahead lets it deploy; keeping any deployed form where it came down when it
+would move up at once, which takes the move-up from a miner that a player deploys short
+of its ore.
+Consequences: the rules live in `SlaveMinerSeeking` and `SlaveMinerStockTaking`, apart
+from the world, and their tests pin them down; a closer reading of the original, if one
+turns up, changes those classes alone. A site is judged by the terrain alone, unlike the
+slaves' own search, so ore that walls shut off or others' slaves have claimed may still
+leave the slaves lacking: the sites left since they last found ore keep the miner from
+deploying on any of them again. A riding miner whose seek finds no site lets its slaves
+out once, if ore lies within their scan, so ore that comes free by a site left, as when
+its walls go, draws it again only once its slaves find ore or a player's order sets it
+going. A cell of ore farther than the slave scan from all other ore draws no miner, since
+the deployed form would stand on it and leave its slaves no ore; the undeployed miner's
+slaves gather it only from within their scan of it. A deployed form that its seek brought
+down to gather stays settled while it stands: neither a site where it would stay that
+comes free later, as when the units on that site move off, nor ore that grows back within
+its short scan moves it up; it moves on once its slaves find no ore.
 
 ## D-072 — The slave miner's AI count and sounds wait for M5 (2026-12-15, M4)
 Context: [General] `AISlaveMinerNumber` gives the miners an AI keeps, a value per
@@ -1287,9 +1307,10 @@ of where slaves come out.
 Decision: a slave comes out on the free cell nearest the miner that it could walk back
 from, and walks there from its centre, as a passenger leaves a transport. With no such
 cell it stays inside, counted as having found no ore, so that a deployed miner hemmed in
-leaves to seek ore, and the miner tries again a second later. The undeployed miner puts
-none out on the cells its deployed form would stand on, and takes in the slaves it has
-out once every one of them has found no ore, rather than leave them standing by.
+leaves to seek ore; a deployed miner tries again a second later, an undeployed one when
+it next becomes idle, stops moving or makes a slave. The undeployed miner puts none out
+on the cells its deployed form would stand on, and takes in the slaves it has out once
+every one of them has found no ore, rather than leave them standing by.
 Rejected: an engine patch that moves busy units out of a deploy's way, which would change
 every deploy in the game for one actor's sake; calling the slaves in on a deploy order,
 which the engine refuses before any slave could walk back in; trying again every tick,
@@ -1325,8 +1346,10 @@ in the tick between one activity's end and the next. ModEnc names a voice for an
 slave's selection, so it is selectable, but says nothing of orders.
 Decision: while a slave has a miner, its `enslaved` condition enables the engine's
 `RejectsOrders` with no list, which turns every order away. The world's check of each
-order, from a player or a bot, asks it, so a player's cursor offers the slave no order.
-The slave stays selectable, and takes orders again once it is freed.
+order, from a player or a bot, asks it, so the slave acts on none, and the move and
+grinder cursors ask it too and offer none; the engine's guard cursor doesn't ask, and its
+order is turned away. The slave stays selectable, and takes orders again once it is
+freed.
 Rejected: queuing the work again in the same tick as an activity ends
 (`INotifyBecomingIdle`), which shuts out the bot's order but not a player's, and would
 queue it too for a slave that ends its walk back by going in; and letting a player's
@@ -1350,3 +1373,80 @@ becomes of the slaves.
 Consequences: M5 checks against the game which transports take the miner and what its
 slaves do then, and adds the cargo type to those transports with that behaviour. A test
 map checks that no transport that takes vehicles takes the miner.
+
+## D-078 — A harvester's search skips cells it can't enter (2026-12-15, M4)
+Context: in the engine's `FindAndDeliverResources`, a harvester searches for resources
+from the cell it last harvested, or, once nothing is left near that cell, from the cell
+of the dock it last unloaded at. The path search takes such a start cell as its target
+without entering it, even where nothing can stand on it. A deployed slave miner is a
+building that stands on ore, and a slave's dock is its miner, whose position lies in a
+cell under the building. So once a slave's nearby ore ran out, it took the ore under its
+deployed miner as its target, walked toward it, couldn't reach it, searched again from
+that same cell and went for it again, for good. It never reported that it found no ore,
+and the deployed miner never left an exhausted field. Any harvester whose last harvested
+cell a deployed miner came to stand over was caught the same way, a war miner of either
+side among them. The milestone's fifth independent review found the dock's part of it by
+reading the engine. The test case `ore-underneath` reproduces it: a miner deployed in the
+middle of a small field stayed once its slaves had gathered all the ore they could reach.
+Decision: engine patch 0016 adds one condition to the search's test of a cell: the
+harvester must be able to enter it, as `BlockedByActor.Immovable` judges. A building or a
+unit that can't be nudged aside, such as an enemy's, blocks the cell; an allied unit that
+can be nudged doesn't.
+Rejected: the slave miner's dock claiming the cell under it: as an actor holds one claim,
+it covers the dock's cell only and not the other cells under the building, where a
+harvester's last harvested cell may lie, and claims don't hold enemy harvesters back;
+`BlockedByActor.Stationary` for the new check: it would also keep harvesters off
+resources under an idle allied unit, which the engine's harvesters nudge aside; skipping
+blocked start cells in the path search itself: that changes every search with several
+start cells; copies of `FindAndDeliverResources` and `HarvestResource` for the slaves:
+two engine classes to keep in step with upstream, and other harvesters would still be
+caught.
+Consequences: a harvester's search takes no cell under a building, or under a unit the
+harvester can't nudge, as its target, and searches on past it, so a deployed miner's
+slaves report finding no ore once the ore they can reach is gone, and the miner leaves. A
+harvester ordered to harvest a given cell still goes for that cell, as before: the patch
+changes only the search. The new check runs only on cells whose resources the harvester
+could claim, and the first of those that it can enter ends the search: a search checks
+the cell it finds, if any, and each of those cells it meets that it can't enter. A cell
+under an allied unit that can be nudged aside is still a target; D-079 keeps slaves off
+the cell under a riding miner. `ore-underneath` fails without the patch. The patch is an
+upstream candidate.
+
+## D-079 — A riding slave miner claims the ore under it (2026-12-15, M4)
+Context: a riding slave miner stands on the ore its slaves come back to. A slave that has
+unloaded at it and finds no ore near the cell it last harvested searches again from its
+dock's cell, which is the miner's own cell. After D-078 that cell is still a target,
+since an allied unit that can be nudged aside doesn't block it: a slave that went for the
+ore there walked up to the miner and nudged it aside, which set the miner moving, and a
+moving miner calls all its slaves in. The test case `standing-on-ore` showed it: the
+miner was pushed off the ore it was sent onto, and a slave took the ore under it.
+Decision: `ClaimsResourcesUnder`, on the riding miner, claims the cell it stands on in
+the `ResourceClaimLayer` when the cell holds resources, as the miner comes to the cell or
+as resources turn up there, and keeps the claim until the miner leaves the cell or the
+world; where an ally has claimed the cell first, as a harvester on its way to the cell
+does, the claim is tried again each tick. A claim keeps the harvesters of the claimer's
+owner and of their allies off the cell, the slaves among them.
+Rejected: the same claim on the deployed form, since D-078 already keeps every
+harvester's search off the cells under a building; a claim only while the miner stands
+still, since a moving miner's slaves are on their way in anyway, and following the miner
+also covers a nudge or a teleport, at the cost of a claim each time it comes to a cell of
+ore; claiming every cell the miner stands on, since the claim layer keeps an entry for
+every cell ever claimed, which would grow with each cell the miner drove onto; letting
+the claim go once the ore under a standing miner runs out, since no harvester goes for a
+cell that holds none, and the miner, which looks at the resources of its cell on every
+tick it holds no claim there, would look on every tick it holds one too; letting the
+slaves nudge the miner, as the engine's harvesters nudge idle allies aside, since each
+nudge calls every slave in and the miner wanders across its own field.
+Consequences: no slave of the miner's side or of its allies goes for the ore under a
+riding miner, and an enemy harvester can't nudge it, so D-078 keeps that one's search off
+the cell. The claim layer keeps one claim per actor, and the miner makes no other claim.
+The claim holds only because patch 0015 records claims again (D-075). `standing-on-ore`
+fails without the claim, `left-ore` with a claim that stays on a cell the miner leaves
+for one that holds no resources, and `ore-turns-up` with a miner that looks for resources
+under it only as it comes to a cell. The scripting API has no call that lays ore, so that
+case lays it under the standing miner with the engine's `CreateResource` warhead, fired
+by the death of a test actor that takes up no cell, rather than with an ore drill's
+`SeedsResource`, which lays ore on a random cell near the drill. No slave can gather the
+ore under a riding miner, so the miner counts none there when it decides whether to let
+its slaves out, or they would come out for that ore and go back in, as `alone-on-ore`
+checks.

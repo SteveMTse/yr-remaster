@@ -28,6 +28,20 @@ RespawnTimeout = DateTime.Seconds(30)
 -- and taken up again between two looks would pass unseen.
 PollInterval = 5
 
+-- Whether a cell in the area from `from` up to but not including `to` still holds ore: a cell with ore takes the
+-- ore's terrain type.
+AreaHoldsOre = function(from, to)
+	for x = from.X, to.X - 1 do
+		for y = from.Y, to.Y - 1 do
+			if Map.TerrainType(CPos.New(x, y)) == "Ore" then
+				return true
+			end
+		end
+	end
+
+	return false
+end
+
 -- Makes a miner of Tester's on cell, turned to facing when one is given.
 CreateMiner = function(type, cell, facing)
 	return Actor.Create(type, true, { Owner = Tester, Location = cell, Facing = facing })
@@ -190,12 +204,12 @@ local function OtherForm(type)
 end
 
 -- Calls onTransformed with the miner's other form once the miner is gone and an actor of that form, its owner's,
--- stands near the cell it transformed at. The owner and the type are taken now, while the miner still lives: once
--- it is dead there is no actor left to ask.
-WhenTransformed = function(case, miner, cell, onTransformed)
+-- stands near the cell it transformed at: the type into names, or OtherForm's for the forms it knows. The owner and
+-- the type are taken now, while the miner still lives: once it is dead there is no actor left to ask.
+WhenTransformed = function(case, miner, cell, onTransformed, into)
 	local owner = miner.Owner
 	local from = miner.Type
-	local into = OtherForm(from)
+	into = into or OtherForm(from)
 	local transformed = nil
 
 	TestMap.Poll(DateTime.Seconds(1), WorkTimeout, function()

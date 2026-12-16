@@ -37,3 +37,121 @@ yarefn.stranded:
 		Actors: slav.stranded
 	RenderSprites:
 		Image: yarefn
+
+# The sparse and no-return miners are kinds of this map's own, whose slaves reach as far as their cases need rather
+# than as far as the rules import's do. Their art is the slave's, the smin's and the yarefn's.
+#
+# The sparse kind's slaves reach 13 cells, as far as its yarefn moves up to ore more than 4 cells off, and it takes
+# stock only every ten seconds, so that its slaves gather before it moves up.
+slav.sparse:
+	Inherits: slav
+	Harvester:
+		SearchFromProcRadius: 13
+	RenderSprites:
+		Image: slav
+
+smin.sparse:
+	Inherits: smin
+	SlaveMinerParent:
+		Actors: slav.sparse
+	Transforms:
+		IntoActor: yarefn.sparse
+	RenderSprites:
+		Image: smin
+	RenderVoxels:
+		Image: smin
+
+yarefn.sparse:
+	Inherits: yarefn
+	SlaveMinerParent:
+		Actors: slav.sparse
+		KickDelay: 250
+		ShortScan: 13
+	Transforms:
+		IntoActor: smin.sparse
+	RenderSprites:
+		Image: yarefn
+
+# no-return's slaves reach 5 cells from their miner or their last ore, short of the 14 between its two sites, and
+# its yarefn takes stock only every ten seconds, so that the case can order it to undeploy before it leaves by itself.
+slav.noreturn:
+	Inherits: slav
+	Harvester:
+		SearchFromProcRadius: 5
+		SearchFromHarvesterRadius: 5
+	RenderSprites:
+		Image: slav
+
+smin.noreturn:
+	Inherits: smin
+	SlaveMinerParent:
+		Actors: slav.noreturn
+	Transforms:
+		IntoActor: yarefn.noreturn
+	RenderSprites:
+		Image: smin
+	RenderVoxels:
+		Image: smin
+
+yarefn.noreturn:
+	Inherits: yarefn
+	SlaveMinerParent:
+		Actors: slav.noreturn
+		KickDelay: 250
+	Transforms:
+		IntoActor: smin.noreturn
+	RenderSprites:
+		Image: yarefn
+
+# ore-underneath's yarefn moves up to no ore, as its short scan reaches none, so it leaves only for want of ore,
+# wherever the ore its slaves gather lies. Their art is the smin's and the yarefn's.
+smin.underneath:
+	Inherits: smin
+	Transforms:
+		IntoActor: yarefn.underneath
+	RenderSprites:
+		Image: smin
+	RenderVoxels:
+		Image: smin
+
+yarefn.underneath:
+	Inherits: yarefn
+	SlaveMinerParent:
+		ShortScan: 0
+	Transforms:
+		IntoActor: smin.underneath
+	RenderSprites:
+		Image: yarefn
+
+# The smin of called-off and queued-turning turns slowly, and in place only to deploy, so that a case can tell the
+# smin's turn to deploy at the end of its seek, and call the deploy off or queue a move as it turns. It deploys facing a
+# way that no drive leaves it facing, so that it always has that turn to make. It deploys into the plain yarefn. Its art
+# is the smin's.
+smin.slowturn:
+	Inherits: smin
+	Mobile:
+		TurnSpeed: 4
+		TurnsWhileMoving: true
+	Transforms:
+		Facing: 450
+	RenderSprites:
+		Image: smin
+	RenderVoxels:
+		Image: smin
+
+# The smin of queued-facing never turns, so that it comes to the site its seek chose already facing the way it deploys,
+# whichever way it drove there, and its deploy has no turn to make. It turns at a speed of 0, and does so as it moves
+# rather than before it moves, since a turn before a move would never end and would hold it in place. The script makes
+# it face the way it deploys, NoTurnDeployFacing, which must be this Facing, as queued-facing checks as it ends. It
+# deploys into the plain yarefn, and its art is the smin's.
+smin.noturn:
+	Inherits: smin
+	Mobile:
+		TurnSpeed: 0
+		TurnsWhileMoving: true
+	Transforms:
+		Facing: 768
+	RenderSprites:
+		Image: smin
+	RenderVoxels:
+		Image: smin

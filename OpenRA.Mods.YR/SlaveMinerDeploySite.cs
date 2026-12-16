@@ -17,9 +17,24 @@ using OpenRA.Mods.YR.Traits;
 namespace OpenRA.Mods.YR
 {
 	/// <summary>
-	/// Judges where a slave miner that carries its slaves may deploy, as docs/design/slave-miner.md describes: only where
-	/// its deployed form would stay, by the ore that form's slaves could reach from there outside its footprint, as
-	/// <see cref="SlaveMinerSeeking.WouldStay"/> decides it.
+	/// What a slave miner's deployed form would do on a site, as <see cref="SlaveMinerDeploySite"/> judges it.
+	/// </summary>
+	public enum DeploySiteUse
+	{
+		/// <summary>Its slaves would find no ore there.</summary>
+		None,
+
+		/// <summary>Its slaves would find ore there, but only ore its stock-take would move it up to.</summary>
+		GatherOnly,
+
+		/// <summary>Its slaves would find ore there, and it would stay.</summary>
+		Stay
+	}
+
+	/// <summary>
+	/// Judges where a slave miner that carries its slaves may deploy, as docs/design/slave-miner.md describes: by the ore
+	/// its deployed form's slaves could reach from there outside its footprint, as <see cref="SlaveMinerStockTaking"/>
+	/// decides whether that form would stay there or only gather.
 	/// </summary>
 	public sealed class SlaveMinerDeploySite
 	{
@@ -28,7 +43,7 @@ namespace OpenRA.Mods.YR
 		readonly CVec[] footprint;
 		readonly WVec centerOffset;
 		readonly int slaveScan;
-		readonly SlaveMinerSeeking stockTaking;
+		readonly SlaveMinerStockTaking stockTaking;
 		readonly Func<CPos, bool> isBeyondFootprint;
 
 		// The top-left cell of the footprint being judged, which isBeyondFootprint reads, so that judging a cell allocates
@@ -47,21 +62,31 @@ namespace OpenRA.Mods.YR
 			centerOffset = building?.CenterOffset(world) ?? WVec.Zero;
 			slaveScan = deployed.SlaveScan;
 			if (deployed.KickDelay > 0)
-				stockTaking = new SlaveMinerSeeking(deployed.KickDelay, deployed.ShortScan, deployed.ScanCorrection);
+				stockTaking = new SlaveMinerStockTaking(deployed.ShortScan, deployed.ScanCorrection);
 
 			isBeyondFootprint = cell => Array.IndexOf(footprint, cell - topLeft) < 0;
 		}
 
 		/// <summary>
-		/// Whether the deployed form would stay with the top-left cell of its footprint on <paramref name="site"/>, its
-		/// nearest ore measured from its centre as it measures it once there.
+		/// What the deployed form would do with the top-left cell of its footprint on <paramref name="site"/>.
 		/// </summary>
-		public bool WouldStay(CPos site)
+		public DeploySiteUse Judge(CPos site)
+		{
+			// One search for the ore answers both, as a seek asks both of every cell it passes.
+			var distance = NearestOreDistance(site);
+			if (SlaveMinerStockTaking.WouldStay(distance, slaveScan, stockTaking))
+				return DeploySiteUse.Stay;
+
+			return SlaveMinerStockTaking.WouldGather(distance, slaveScan) ? DeploySiteUse.GatherOnly : DeploySiteUse.None;
+		}
+
+		// The cells to the deployed form's nearest ore outside its footprint, measured from its centre as it measures them
+		// once there, or null when its slaves would find none.
+		int? NearestOreDistance(CPos site)
 		{
 			topLeft = site;
 			var center = map.CellContaining(map.CenterOfCell(site) + centerOffset);
-			int? nearest = ore.TryFindNearest(center, slaveScan, isBeyondFootprint, out _, out var distance) ? distance : null;
-			return SlaveMinerSeeking.WouldStay(nearest, slaveScan, stockTaking);
+			return ore.TryFindNearest(center, slaveScan, isBeyondFootprint, out _, out var distance) ? distance : null;
 		}
 	}
 }

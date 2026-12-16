@@ -11,10 +11,10 @@
 
 using System;
 using System.Linq;
-using OpenRA.Activities;
 using OpenRA.Mods.Common.Pathfinder;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.RA2.Traits;
+using OpenRA.Mods.YR.Activities;
 using OpenRA.Primitives;
 using OpenRA.Traits;
 
@@ -22,8 +22,9 @@ namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("Makes the slaves that gather ore for this actor, lets them out and takes them back in, seeks ore for them and",
 		"hands them over when the actor deploys or undeploys, as docs/design/slave-miner.md describes. Its slaves need the",
-		"SlaveChild, Harvester and Mobile traits; the actor needs a SlaveDock, a Refinery, Transforms into its other form",
-		"to deploy or undeploy, and, to seek ore while it carries its slaves, Mobile.")]
+		"SlaveChild, Harvester and Mobile traits; the actor needs a SlaveDock and a Refinery, Transforms into its other",
+		"form, which is a slave miner too, to deploy, undeploy or seek ore, and Mobile to seek ore while it carries its",
+		"slaves.")]
 	public class SlaveMinerParentInfo : BaseSpawnerParentInfo
 	{
 		[Desc("How long a slave waits after it unloads before it goes out again, in ticks.")]
@@ -143,6 +144,9 @@ namespace OpenRA.Mods.YR.Traits
 		// The slaves of the actor this one transformed from, linked in Created; null for a new miner.
 		readonly Actor[] handedOver;
 
+		// Whether its seek, rather than a player or a script, brought this deployed form down.
+		readonly bool broughtDownBySeek;
+
 		// For each place: the ticks until it is filled again while it is empty, 0 while it holds a slave; whether its
 		// slave rides inside, out of the world; whether its slave found no ore when it last looked.
 		readonly int[] respawnTicks;
@@ -156,7 +160,7 @@ namespace OpenRA.Mods.YR.Traits
 		SlaveMinerSeeking seeking;
 
 		// What the actor deploys into when it carries its slaves and that is a building: it lets no slave out where the
-		// building would stand, and seeks ore where the building can stand and would stay.
+		// building would stand, and seeks ore where the building can stand and its slaves would find ore.
 		ActorInfo deployedInfo;
 		BuildingInfo deployedBuilding;
 		SlaveMinerDeploySite deploySite;
@@ -164,18 +168,23 @@ namespace OpenRA.Mods.YR.Traits
 		// The cells the deployed form stands on, which it hands the riding form as the cells it left.
 		CPos[] footprint;
 
-		// The cells of the deployed form that the actor undeployed from to seek ore, or null; its seeking never deploys
-		// from one of them. A site is judged by the ore around it, which the slaves may still fail to reach, as when walls
-		// shut it off or others' slaves have claimed it, so a miner that left for want of ore would deploy where it stood
-		// again. It is kept for the actor's life rather than until it moves, since Mobile reports a move on the first tick
-		// of an actor made on a cell, as a transform makes this one, before any move has begun.
-		readonly CPos[] leftFootprint;
+		// The cells of the deployed forms that the miner left to seek ore since its slaves last found ore, in this actor or
+		// those it was made from, or null; its seeking never deploys on one of them. A site is judged by the ore around it,
+		// which the slaves may still fail to reach, as when walls shut it off or others' slaves have claimed it, so a miner
+		// that left for want of ore would deploy where it stood again, or go back and forth between two such sites. The
+		// cells are kept until a slave finds ore rather than until the actor moves, since Mobile reports a move on the
+		// first tick of an actor made on a cell, as a transform makes this one, before any move has begun.
+		CPos[] leftSites;
 
 		// Built once, so that the searches allocate no delegate.
-		Func<CPos, bool> isSeekTarget;
+		Func<CPos, bool> isNotUnderActor;
+		Func<CPos, bool> isStaySite;
 		Func<CPos, int> withinLongScan;
 		Func<CPos, bool> isBeyondFootprint;
 		Func<int?> nearestOreDistance;
+
+		// The nearest site where the deployed form would only gather that the seek under way has passed, or null.
+		CPos? nearestGatherSite;
 
 		bool moving;
 		bool wasIdle;
@@ -183,6 +192,7 @@ namespace OpenRA.Mods.YR.Traits
 		bool seekPending;
 		bool undeploying;
 		bool undeployingToSeek;
+		bool deployingAtSeekSite;
 		bool freed;
 
 		// The ticks before the actor lets slaves out again, once one found nowhere to come out.
@@ -197,8 +207,9 @@ namespace OpenRA.Mods.YR.Traits
 			respawnTicks = new int[info.Actors.Length];
 			inside = new bool[info.Actors.Length];
 			lacksOre = new bool[info.Actors.Length];
-			leftFootprint = init.GetOrDefault<SeekOreInit>()?.Value;
-			seekPending = leftFootprint != null;
+			leftSites = init.GetOrDefault<LeftSitesInit>()?.Value;
+			seekPending = info.CarriesSlaves && init.Contains<SeekOreInit>();
+			broughtDownBySeek = !info.CarriesSlaves && init.Contains<SeekSiteInit>();
 		}
 
 		// The counts and flags decide when slaves are made, let out, taken in and freed, and when the actor seeks ore.
@@ -221,9 +232,14 @@ namespace OpenRA.Mods.YR.Traits
 				hash = hash * 31 + (wasIdle ? 1 : 0);
 				hash = hash * 31 + (launchPending ? 1 : 0);
 				hash = hash * 31 + (seekPending ? 1 : 0);
-				hash = hash * 31 + (leftFootprint != null ? 1 : 0);
+				hash = hash * 31 + (leftSites?.Length ?? 0);
+				if (leftSites != null)
+					for (var i = 0; i < leftSites.Length; i++)
+						hash = hash * 31 + leftSites[i].Bits;
+
 				hash = hash * 31 + (undeploying ? 1 : 0);
 				hash = hash * 31 + (undeployingToSeek ? 1 : 0);
+				hash = hash * 31 + (deployingAtSeekSite ? 1 : 0);
 				hash = hash * 31 + (freed ? 1 : 0);
 				hash = hash * 31 + letOutWait;
 
@@ -308,8 +324,14 @@ namespace OpenRA.Mods.YR.Traits
 		public void ReportSearch(Actor slave, bool foundOre)
 		{
 			var i = IndexOf(slave);
-			if (i >= 0)
-				lacksOre[i] = !foundOre;
+			if (i < 0)
+				return;
+
+			lacksOre[i] = !foundOre;
+
+			// Where the slaves find ore, the miner hasn't lost its way, and the sites it left may be worth deploying on again.
+			if (foundOre)
+				leftSites = null;
 		}
 
 		protected override void Created(Actor self)
@@ -321,6 +343,9 @@ namespace OpenRA.Mods.YR.Traits
 			pathFinder = self.World.WorldActor.Trait<IPathFinder>();
 			ore = new SlaveMinerOre(self.World, info);
 
+			if (info.CarriesSlaves)
+				isNotUnderActor = cell => cell != self.Location;
+
 			if (transforms != null && info.CarriesSlaves)
 			{
 				deployedInfo = self.World.Map.Rules.Actors[transforms.Info.IntoActor];
@@ -330,20 +355,15 @@ namespace OpenRA.Mods.YR.Traits
 			// The rules refuse an actor that seeks without Transforms, or that carries its slaves and seeks without Mobile.
 			if (info.KickDelay > 0)
 			{
-				seeking = new SlaveMinerSeeking(info.KickDelay, info.ShortScan, info.ScanCorrection);
 				if (info.CarriesSlaves)
 				{
+					// Only the deployed form takes stock.
+					seeking = new SlaveMinerSeeking(info.KickDelay, null);
+
 					var offset = transforms.Info.Offset;
 					var longScanSquared = info.LongScan * info.LongScan;
 					deploySite = new SlaveMinerDeploySite(self.World, deployedBuilding, deployedInfo.TraitInfo<SlaveMinerParentInfo>());
-
-					// Ore off the cells of the deployed form just left that the actor may deploy over, as Transforms decides
-					// whether it may deploy where it stands, but for any cell, and where the deployed form would stay.
-					isSeekTarget = cell => ore.HoldsOre(cell)
-						&& (leftFootprint == null || Array.IndexOf(leftFootprint, cell) < 0)
-						&& (deployedBuilding == null || self.World.CanPlaceBuilding(cell + offset, deployedInfo, deployedBuilding, self))
-						&& deploySite.WouldStay(cell + offset);
-
+					isStaySite = cell => IsStaySite(cell, offset);
 					withinLongScan = cell => (cell - self.Location).LengthSquared > longScanSquared ? PathGraph.PathCostForInvalidPath : 0;
 				}
 				else
@@ -352,6 +372,14 @@ namespace OpenRA.Mods.YR.Traits
 					footprint = self.OccupiesSpace.OccupiedCells().Select(c => c.Cell).ToArray();
 					isBeyondFootprint = cell => Array.IndexOf(footprint, cell) < 0;
 					nearestOreDistance = NearestOreDistance;
+
+					// A form that its seek brought down where it would move up at once never moves up, or it would go back and
+					// forth while the ore lasts; it stays while its slaves find ore. One that a player, a script or a map brought
+					// down keeps its move-up rules, and isn't measured here: a map makes its actors before the path finder can answer.
+					var stockTaking = SlaveMinerStockTaking.ForDeployedForm(info.ShortScan, info.ScanCorrection, broughtDownBySeek,
+						nearestOreDistance);
+
+					seeking = new SlaveMinerSeeking(info.KickDelay, stockTaking);
 				}
 			}
 
@@ -485,10 +513,9 @@ namespace OpenRA.Mods.YR.Traits
 			if (idle && !wasIdle)
 				launchPending = true;
 
-			// An actor still here and idle after it began to undeploy to seek ore didn't transform, as when a Stop order
-			// cancelled it, so a later undeploy is the player's and doesn't seek at once. The check waits for the tick's
-			// end, since a transform without a make animation ends its activity in the tick but makes the new actor only
-			// then.
+			// An actor that is still here and idle after it began an undeploy to seek ore didn't transform, as when a Stop
+			// order cancelled it, so a later undeploy is the player's and doesn't seek at once. The check waits for the tick's
+			// end, since a transform without a make animation ends its activity in the tick but makes the new actor only then.
 			if (idle && undeployingToSeek)
 				self.World.AddFrameEndTask(_ =>
 				{
@@ -535,14 +562,16 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			// The riding form lets its slaves out only by ore, and looks only when something has changed: it came to
-			// rest, it stopped or it made a slave. The deployed form always lets them out.
+			// rest, it stopped or it made a slave. The ore under it doesn't count: a slave could reach that ore only by
+			// nudging the riding form aside, and ClaimsResourcesUnder keeps the slaves off that cell. The deployed form
+			// always lets them out.
 			if (info.CarriesSlaves)
 			{
 				if (!launchPending)
 					return;
 
 				launchPending = false;
-				if (!AnySlave(true) || !ore.TryFindNearest(CenterCell(), info.SlaveScan, null, out _, out _))
+				if (!AnySlave(true) || !ore.TryFindNearest(CenterCell(), info.SlaveScan, isNotUnderActor, out _, out _))
 					return;
 			}
 
@@ -599,23 +628,61 @@ namespace OpenRA.Mods.YR.Traits
 				undeploying = true;
 		}
 
+		// Ore off the sites left that the actor may deploy over, as Transforms decides whether it may deploy where it
+		// stands, but for any cell.
+		bool IsSite(CPos cell, CVec offset)
+		{
+			return ore.HoldsOre(cell)
+				&& (leftSites == null || Array.IndexOf(leftSites, cell) < 0)
+				&& (deployedBuilding == null || self.World.CanPlaceBuilding(cell + offset, deployedInfo, deployedBuilding, self));
+		}
+
 		void Seek(Actor self)
 		{
-			// The nearest by path, as a harvester finds its ore, so that ore the actor can't reach never draws it.
+			// A site where the deployed form would stay comes first. Where there is none, as among sparse ore, the nearest
+			// where its slaves would still find ore keeps them gathering. The search is by path, as a harvester's for its
+			// ore, so that ore the actor can't reach never draws it.
+			nearestGatherSite = null;
 			var path = pathFinder.FindPathToTargetCellByPredicate(
-				self, new[] { self.Location }, isSeekTarget, BlockedByActor.Stationary, withinLongScan);
-			if (path.Count == 0)
+				self, new[] { self.Location }, isStaySite, BlockedByActor.Stationary, withinLongScan);
+
+			CPos cell;
+			if (path.Count > 0)
+				cell = path[0];
+			else if (nearestGatherSite != null)
+				cell = nearestGatherSite.Value;
+			else
 				return;
 
-			// A move that stops short, as when others have come to stand on the cell, would deploy where no slave may reach
-			// the ore: the actor stays undeployed there and seeks again.
-			var cell = path[0];
+			// A move that stops short, as when others have come to stand on the cell, leaves the actor undeployed there, to
+			// seek again, and an order queued behind the seek takes over from it.
 			self.QueueActivity(false, move.MoveTo(cell));
-			self.QueueActivity(new CallFunc(() =>
-			{
-				if (self.Location == cell)
-					transforms.DeployTransform(true);
-			}));
+			self.QueueActivity(new DeployAtSeekSite(cell, transforms, this));
+		}
+
+		/// <summary>
+		/// Marks whether the deploy under way is the one the seek's <see cref="DeployAtSeekSite"/> runs, which tells the
+		/// deployed form that its seek brought it down.
+		/// </summary>
+		internal void MarkSeekDeploy(bool isSeekDeploy)
+		{
+			deployingAtSeekSite = isSeekDeploy;
+		}
+
+		// Whether the deployed form would stay on a site at the cell. The search is a forward one, which asks this of each
+		// cell once, as it takes the cell off its queue, cheapest by path cost first (a reverse search asks it of the cells
+		// it adds too), so the first cell it passes where the deployed form would only gather is the cheapest such, as a
+		// search for one would find.
+		bool IsStaySite(CPos cell, CVec offset)
+		{
+			if (!IsSite(cell, offset))
+				return false;
+
+			var use = deploySite.Judge(cell + offset);
+			if (use == DeploySiteUse.GatherOnly && nearestGatherSite == null)
+				nearestGatherSite = cell;
+
+			return use == DeploySiteUse.Stay;
 		}
 
 		int? NearestOreDistance()
@@ -739,8 +806,20 @@ namespace OpenRA.Mods.YR.Traits
 			}
 
 			init.Add(new SlavesInit(info, slaves));
+
+			// The sites left go on with the miner through every transform, whoever ordered it. A deployed form that leaves to
+			// seek ore adds its own cells, and the form it undeploys into seeks at once; a deploy at the site the seek chose
+			// tells the deployed form that the seek brought it down.
 			if (undeployingToSeek)
-				init.Add(new SeekOreInit(footprint));
+			{
+				init.Add(new LeftSitesInit(leftSites == null ? footprint : footprint.Concat(leftSites).ToArray()));
+				init.Add(new SeekOreInit());
+			}
+			else if (leftSites != null)
+				init.Add(new LeftSitesInit(leftSites));
+
+			if (deployingAtSeekSite)
+				init.Add(new SeekSiteInit());
 		}
 
 		protected override void Killed(Actor self, AttackInfo e)
@@ -765,12 +844,24 @@ namespace OpenRA.Mods.YR.Traits
 	}
 
 	/// <summary>
-	/// Marks an actor that a slave miner undeployed into to seek ore at once, without the idle wait, and holds the cells
-	/// the deployed form stood on, from which the actor's seeking never deploys again.
+	/// Holds the cells of the deployed forms a slave miner left to seek ore since its slaves last found ore, on which its
+	/// seeking never deploys: they go on with the miner through every transform.
 	/// </summary>
-	public class SeekOreInit : ValueActorInit<CPos[]>, ISingleInstanceInit, ISuppressInitExport
+	public class LeftSitesInit : ValueActorInit<CPos[]>, ISingleInstanceInit, ISuppressInitExport
 	{
-		public SeekOreInit(CPos[] value)
+		public LeftSitesInit(CPos[] value)
 			: base(value) { }
 	}
+
+	/// <summary>
+	/// Marks the form that carries a slave miner's slaves when its deployed form undeployed into it to seek ore: it seeks
+	/// at once, without the idle wait.
+	/// </summary>
+	public class SeekOreInit : RuntimeFlagInit, ISingleInstanceInit { }
+
+	/// <summary>
+	/// Marks the deployed form that a slave miner's seek brought down at the site it chose: where it would move up at
+	/// once, it never moves up.
+	/// </summary>
+	public class SeekSiteInit : RuntimeFlagInit, ISingleInstanceInit { }
 }
