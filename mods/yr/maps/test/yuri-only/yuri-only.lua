@@ -8,14 +8,15 @@
      tools/testmaps/run_test_map.py yuri-only
    which starts the game on this map and prints the "TEST yuri-only" lines of the lua log.
    Seven cases:
-     soviet-yuri               Soviet, Russian, with a barracks, a tech centre and a psychic sensor: Yuri, whom
+     soviet-yuri               Soviet, Russian, with every building that the Soviet kinds of the Yuri side's types
+                               ask for in upstream's rules, so that only the side refuses them: Yuri, whom
                                upstream's prerequisites would train here, is refused;
      soviet-yuri-prime         with the prize for stealing Soviet technology too: Yuri Prime is refused;
      soviet-refused            every other type of the Yuri side is refused, from every queue;
      allied-refused            Allied, American, with a base of every kind of production building: every type of
                                the Yuri side is refused;
-     captured-yuri-barracks    Soviet given a captured Yuri barracks: the Yuri engineer, the side's own, is refused
-                               and Yuri trained;
+     captured-yuri-barracks    Soviet given a captured Yuri barracks: every other type of the Yuri side is still
+                               refused, the Yuri engineer among them, and Yuri trained;
      captured-soviet-barracks  Tester, of the Yuri side, with a captured Soviet barracks: the Soviet dog and engineer
                                are refused, and the conscript and the Yuri engineer trained;
      captured-allied-barracks  that barracks gone and a captured Allied one given: the Allied dog and engineer are
@@ -39,7 +40,10 @@ SovietBase = {
 	{ "naweap", CPos.New(76, 6) },
 	{ "natech", CPos.New(83, 6) },
 	{ "napsis", CPos.New(88, 6) },
-	{ "nayard", CPos.New(94, 6) }
+	{ "nayard", CPos.New(94, 6) },
+	{ "narefn", CPos.New(60, 11) },
+	{ "naradr", CPos.New(66, 11) },
+	{ "nadept", CPos.New(78, 11) }
 }
 SovietCapturedBarracksCell = CPos.New(72, 11)
 AlliedBase = {
@@ -106,7 +110,8 @@ CheckAllRefused = function(player, types, case, onRefused)
 	From(1)
 end
 
--- Gives Soviet a captured Yuri barracks, which must not train the Yuri engineer but must train Yuri.
+-- Gives Soviet a captured Yuri barracks, with which every other type of the Yuri side must still be refused, those
+-- that ask for the barracks among them, but Yuri must be trained.
 RunCapturedYuriBarracks = function()
 	local case = "captured-yuri-barracks"
 
@@ -114,9 +119,9 @@ RunCapturedYuriBarracks = function()
 
 	Trigger.AfterDelay(SettleDelay, function()
 		CheckGiven(Soviet, "yabrck", case, function()
-			TestMap.CheckRefused(Soviet, "yengineer", case, function()
+			CheckAllRefused(Soviet, YuriTypes, case, function()
 				TestMap.Train(Soviet, "yuri", case, function()
-					TestMap.Report(case, true, "the Yuri engineer refused and Yuri trained")
+					TestMap.Report(case, true, "the " .. #YuriTypes .. " other types refused and Yuri trained")
 				end)
 			end)
 		end)
