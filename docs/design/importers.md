@@ -294,6 +294,11 @@ parser, and our tools stay dependency-free.
   overlay, and the dominator's mark, a condition and its overlay, so no controller can aim
   at it and the dominator passes over it. It keeps the arc, with which a controller draws
   its own arcs. A missing or unreadable flag reads as false, as the original reads it.
+- **Build area** (`[[removal]]`): the original lets a building count as part of its owner's
+  base, where other buildings may be placed near it, unless its section clears `BaseNormal`
+  (ModEnc). A building that clears it loses `GivesBuildableArea`; a missing or unreadable
+  flag keeps it. Upstream's naval yards have no build area already, and the row writes no
+  removal for a trait an actor lacks (M4c, `design/yuri-side.md`).
 - **Buildings open to control** (`[[flag_inherit]]`): the original makes a building immune
   to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
   section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under
