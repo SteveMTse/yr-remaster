@@ -4,16 +4,17 @@
    a yarefn whose ore lies more than a few cells off moves up to that ore, an smin ordered to deploy among
    slaves that found no ore deploys all the same and moves on, a yarefn whose only nearby ore is walled off moves
    on rather than deploying where it stood again, a yarefn stopped as it begins to undeploy to seek ore seeks only after
-   the idle wait, once it is ordered to undeploy, an smin goes only for ore it can reach, an smin hemmed in by water
-   lets no slave out across it, an smin never deploys where its yarefn's slaves would find no ore, a yarefn whose slaves
-   find nowhere to come out undeploys to seek ore, an smin with nowhere its yarefn would stay deploys where its slaves
-   would still gather, but prefers a place where its yarefn would stay to nearer ore, an smin goes back to no site it
-   left until its slaves have found ore again, a yarefn with nowhere ahead to deploy comes down where it stood and
-   stays, a yarefn a player deploys short of ore moves up to it all the same, a yarefn standing over ore moves on once
-   its slaves have gathered the ore they can reach, a yarefn that a script deploys once the script has called off the
-   deploy at the end of an smin's seek moves up all the same, and an smin carries out a move queued behind its seek
-   rather than deploying where the move ends: one given the move as it sets off, one that comes to its site already
-   facing the way it deploys, and one that, given the move as it turns to deploy, calls the deploy off.
+   the idle wait, once it is ordered to undeploy, an smin goes only for ore it can reach, an smin hemmed in by walls
+   and water lets no slave out across the water, an smin never deploys where its yarefn's slaves would find no ore, a
+   yarefn whose slaves find nowhere to come out undeploys to seek ore, an smin with nowhere its yarefn would stay
+   deploys where its slaves would still gather, but prefers a place where its yarefn would stay to nearer ore, an
+   smin goes back to no site it left until its slaves have found ore again, a yarefn with nowhere ahead to deploy
+   comes down where it stood and stays, a yarefn a player deploys short of ore moves up to it all the same, a yarefn
+   standing over ore moves on once its slaves have gathered the ore they can reach, a yarefn that a script deploys
+   once the script has called off the deploy at the end of an smin's seek moves up all the same, and an smin carries
+   out a move queued behind its seek rather than deploying where the move ends: one given the move as it sets off,
+   one that comes to its site already facing the way it deploys, and one that, given the move as it turns to deploy,
+   calls the deploy off.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py slave-miner-seek
@@ -52,8 +53,10 @@
                      it plays on moves-on's ore, once moves-on is done;
      unreachable     an smin whose nearest ore lies across water lets no slave out for it, and drives instead to
                      ore it can reach;
-     hemmed-in       an smin alone on a cell of ore with water all around lets no slave out across the water,
-                     where none could walk back from;
+     hemmed-in       an smin beside the water round an island of ore, with a gawall on each cell of dry land no
+                     farther from it than the island, lets its slaves out for the ore past the water, which they
+                     walk round to, and never on the island, the nearest free cell, where none could walk back
+                     from;
      lone-cells      an smin by two lone cells of ore too far apart for one yarefn to work both never deploys by
                      either, from which its yarefn's slaves would find no ore, while its own slaves gather the
                      near one;
@@ -86,7 +89,7 @@ OreGoneLane = CPos.New(58, 8)
 MoveUpLane = CPos.New(100, 8)
 DeployLackingLane = CPos.New(52, 37)
 UnreachableLane = CPos.New(73, 58)
-HemmedInLane = CPos.New(60, -12)
+HemmedInLane = CPos.New(62, -12)
 LoneCellsLane = CPos.New(53, -30)
 NoWayOutLane = CPos.New(76, -30)
 SparseLane = CPos.New(110, -25)
@@ -618,6 +621,32 @@ StayTime = DateTime.Seconds(5)
 -- A miner lets its slaves out on its first ticks, so one that has let none out by then never will.
 HemmedInWait = DateTime.Seconds(5)
 
+-- hemmed-in's island of ore, two cells west of its smin across the water round it. The smin's own ore lies past
+-- the water, west of the island.
+HemmedInIsland = CPos.New(60, -12)
+
+-- Puts a gawall owned by Neutral on each cell of dry land no farther from cell than hemmed-in's island, which lies
+-- two cells off, and returns them. The let-out tries the cells round its miner nearest first, so with these walled
+-- the island is the first free cell it comes to.
+WallAsNearAsIsland = function(cell)
+	local walls = { }
+	for x = -2, 2 do
+		for y = -2, 2 do
+			local at = CPos.New(cell.X + x, cell.Y + y)
+			if x * x + y * y <= 4 and at ~= cell and at ~= HemmedInIsland and Map.TerrainType(at) ~= "Water" then
+				walls[#walls + 1] = Actor.Create("gawall", true, { Owner = Neutral, Location = at })
+			end
+		end
+	end
+
+	return walls
+end
+
+-- Whether slave is out of its miner on hemmed-in's island.
+OnHemmedInIsland = function(slave)
+	return IsOut(slave) and slave.Location == HemmedInIsland
+end
+
 -- Longer than two of the idle waits this map's rules give an smin before it seeks, so an smin still on its cell by
 -- then has sought ore and found nowhere to deploy.
 LoneCellsWatch = DateTime.Seconds(25)
@@ -715,23 +744,30 @@ end
 RunHemmedIn = function(onDone)
 	TestMap.Look(HemmedInLane)
 
-	-- The smin stands alone on its cell of ore, with water all around it, so every free cell it could put a slave
-	-- out on lies across the water.
+	-- The smin stands on dry land beside the water, its slaves' ore past the water. Walled in, it has no free cell as
+	-- near as the island but the island, so only the let-out's check that a slave could walk back keeps them off it.
+	-- It stands on no ore: a riding smin doesn't count the ore under it as its slaves', so one on the island would
+	-- let none out at all.
+	local walls = WallAsNearAsIsland(HemmedInLane)
 	local smin = CreateMiner("smin", HemmedInLane)
+	local letOut = false
 
 	TestMap.Poll(1, HemmedInWait, function()
-		return Utils.Any(smin.Slaves, IsOut)
+		letOut = letOut or Utils.Any(smin.Slaves, IsOut)
+		return Utils.Any(smin.Slaves, OnHemmedInIsland)
 	end, function()
-		TestMap.Report("hemmed-in", false, "a slave came out across the water")
+		TestMap.Report("hemmed-in", false, "a slave came out on the island across the water")
 	end, function()
-		if #smin.Slaves == 0 or not Utils.All(smin.Slaves, IsInside) then
-			TestMap.Report("hemmed-in", false, "the smin held no slaves inside")
+		if not letOut then
+			TestMap.Report("hemmed-in", false, "the smin never let a slave out")
 			return
 		end
 
-		TestMap.Report("hemmed-in", true, "hemmed in by water, the smin let no slave out across it")
+		TestMap.Report("hemmed-in", true, "walled in beside the water, the smin let its slaves out on dry land,"
+			.. " none on the island across the water")
 		Clear(smin.Slaves)
 		Clear({ smin })
+		Clear(walls)
 		onDone()
 	end)
 end
