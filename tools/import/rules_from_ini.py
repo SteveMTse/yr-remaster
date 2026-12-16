@@ -775,19 +775,62 @@ def _nodes(data: object, what: str) -> dict[str, Node]:
     return {key: node_from_json(value, key) for key, value in data.items()}
 
 
-def index_from_json(text: str) -> tuple[dict[str, Node], dict[str, Node]]:
-    """Parse the engine's rules index into its actor and weapon trees."""
+# Each rules node's own keys in the engine's merge order, each with the parent an Inherits key names (D-103).
+OwnKeys = dict[str, tuple[tuple[str, str | None], ...]]
+
+
+def _index_object(text: str) -> dict[str, object]:
+    """Parse the engine's index, whose top level every reader of it needs to be an object."""
     try:
         data = json.loads(text)
     except ValueError as e:
         raise RulesImportError(f"index: not JSON: {e}") from e
     if not isinstance(data, dict):
         raise RulesImportError("index: the top level must be an object")
-    if set(data) != {"actors", "weapons"}:
+    return data
+
+
+def index_from_json(text: str) -> tuple[dict[str, Node], dict[str, Node]]:
+    """Parse the engine's rules index into its actor and weapon trees."""
+    data = _index_object(text)
+    if not {"actors", "weapons"} <= set(data) <= {"actors", "weapons", "own"}:
         found = ", ".join(sorted(data)) or "nothing"
-        raise RulesImportError(f"index: expected exactly 'actors' and 'weapons', found {found}")
+        raise RulesImportError(f"index: expected 'actors' and 'weapons', and maybe 'own', found {found}")
 
     return _nodes(data["actors"], "actors"), _nodes(data["weapons"], "weapons")
+
+
+def own_keys_from_json(text: str) -> OwnKeys:
+    """Read each rules node's own keys from the engine's index; an index without them gives none."""
+    raw = _index_object(text).get("own")
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise RulesImportError("index: own must be an object")
+
+    own: OwnKeys = {}
+    for name, pairs in raw.items():
+        if not isinstance(pairs, list) or not all(_is_key_pair(pair) for pair in pairs):
+            raise RulesImportError(f"index: own/{name}: not a list of [key, parent] pairs")
+        for key, parent in pairs:
+            if _is_inherits(key) and parent is None:
+                raise RulesImportError(f"index: own/{name}: {key} names no parent")
+        own[name] = tuple((key, parent) for key, parent in pairs)
+
+    return own
+
+
+def _is_key_pair(pair: object) -> bool:
+    """Whether one item of a node's own keys is a key and its parent, or null."""
+    match pair:
+        case [str(), str() | None]:
+            return True
+    return False
+
+
+def _is_inherits(key: str) -> bool:
+    """Whether a node's key inherits another node, as the engine reads its keys."""
+    return key == "Inherits" or key.startswith("Inherits@")
 
 
 def _last_line(stream: str) -> str:
@@ -798,14 +841,14 @@ def _last_line(stream: str) -> str:
     return ""
 
 
-def load_index(
+def run_index(
     repo_root: pathlib.Path,
     *,
     mod: str,
     dotnet: str,
     run: Runner | None = None,
-) -> tuple[dict[str, Node], dict[str, Node]]:
-    """Ask the engine for its resolved rules and parse them."""
+) -> str:
+    """Ask the engine for its index of the hand-written rules, as JSON."""
     runner: Runner = subprocess.run if run is None else run
     command = utility_command(repo_root, mod, ["--rules-json"], dotnet)
     try:
@@ -825,7 +868,18 @@ def load_index(
         suffix = f": {detail}" if detail else ""
         raise RulesImportError(f"index: the engine utility failed with exit code {code}{suffix}")
 
-    return index_from_json(completed.stdout)
+    return completed.stdout
+
+
+def load_index(
+    repo_root: pathlib.Path,
+    *,
+    mod: str,
+    dotnet: str,
+    run: Runner | None = None,
+) -> tuple[dict[str, Node], dict[str, Node]]:
+    """Ask the engine for its resolved rules and parse them."""
+    return index_from_json(run_index(repo_root, mod=mod, dotnet=dotnet, run=run))
 
 
 def _by_folded_name(nodes: dict[str, Node], what: str) -> dict[str, str]:
@@ -1034,29 +1088,97 @@ def _import_actor_weapons(
             )
 
 
+@dataclass
+class _ResolvedTraits:
+    """Whether a rules node has a trait once the import's removals are merged, found as the engine's
+    ResolveInherits finds it: in order, an Inherits key adds the trait if the parent keeps it after its own
+    removal, the trait's key adds it and its removal takes it away (D-103)."""
+
+    own: OwnKeys
+    asked: dict[str, set[str]]
+    _found: dict[tuple[str, str], bool] = field(default_factory=dict)
+    _resolving: set[tuple[str, str]] = field(default_factory=set)
+
+    def before_removal(self, name: str, trait: str) -> bool:
+        """Whether the node has the trait before the import's own removal of it, if any."""
+        found = self._found.get((name, trait))
+        if found is not None:
+            return found
+        if (name, trait) in self._resolving:
+            raise RulesImportError(f"index: {name} inherits itself")
+        keys = self.own.get(name)
+        if keys is None:
+            raise RulesImportError(f"index: no own keys for {name}")
+
+        self._resolving.add((name, trait))
+        present = False
+        for key, parent in keys:
+            if parent is not None:
+                present = self.after_removal(parent, trait) or present
+            elif key == trait:
+                present = True
+            elif key == f"-{trait}":
+                present = False
+        self._resolving.discard((name, trait))
+        self._found[(name, trait)] = present
+        return present
+
+    def after_removal(self, name: str, trait: str) -> bool:
+        """Whether the node has the trait once the import's removals are merged. Its own removal comes after
+        every hand-written key, since the import's file is merged last."""
+        return self.before_removal(name, trait) and trait not in self.asked.get(name, set())
+
+
 def _import_removals(
     rules: IniFile,
     mapping: Mapping,
     actors: dict[str, Node],
     tree: Tree,
     summary: ImportSummary,
+    *,
+    own: OwnKeys,
 ) -> None:
     """Remove each trait of a `[[removal]]` row from the mapped actors whose section gives its flag the row's
     `removes_if`.
 
     A section that lacks the flag, or gives it a value that isn't a boolean, leaves the actor as it is. The
-    removal is a `-Trait:` override, written only for a trait the actor's resolved rules have.
+    removal is a `-Trait:` override.
+
+    A removal is written only for a trait the actor still has once the removals of the actors it inherits are
+    merged: the engine refuses an override for a trait the actor no longer has (D-103). Without the index's
+    own keys, the actor's resolved hand-written rules say whether it has the trait.
     """
+    # Every removal is decided before any is written, since an actor's may depend on the actors it inherits.
+    decisions: list[tuple[str, IniSection, Node, str, str, bool]] = []
+    asked: dict[str, set[str]] = {}
     for actor_key, section, node in _mapped_actors(rules, mapping, actors):
         for row in mapping.removal_rows:
             flag = section.get(row.ini)
-            if flag is None or ini_bool(flag.text, default=not row.removes_if) != row.removes_if:
+            if flag is None:
+                continue
+            # A value the original can't read as a boolean takes the default, so reading it with each default
+            # tells a flag that removes from one that keeps from one that says neither.
+            removes = ini_bool(flag.text, default=not row.removes_if) == row.removes_if
+            keeps = ini_bool(flag.text, default=row.removes_if) != row.removes_if
+            if not (removes or keeps):
                 continue
             for trait in row.traits:
-                if trait in node.nodes:
-                    _child(tree, actor_key)[f"-{trait}"] = Node(None, {})
-                    summary.values += 1
-                    summary.changed += 1
+                decisions.append((actor_key, section, node, row.ini, trait, removes))
+                if removes:
+                    asked.setdefault(actor_key, set()).add(trait)
+
+    resolved = _ResolvedTraits(own, asked)
+    for actor_key, section, node, flag_key, trait, removes in decisions:
+        has = resolved.before_removal(actor_key, trait) if actor_key in own else trait in node.nodes
+        if removes and has:
+            _child(tree, actor_key)[f"-{trait}"] = Node(None, {})
+            summary.values += 1
+            summary.changed += 1
+        elif not removes and trait in node.nodes and not has:
+            summary.kept.append(
+                f"[{section.name}] {flag_key}: {actor_key} loses {trait} with a removal it inherits,"
+                " which the import can't undo"
+            )
 
 
 def _split_list(text: str) -> list[str]:
@@ -2499,17 +2621,21 @@ def import_rules(
     actors: dict[str, Node],
     weapons: dict[str, Node],
     string_keys: frozenset[str],
+    *,
+    own: OwnKeys | None = None,
 ) -> tuple[Tree, Tree, ImportSummary]:
     """Import the mapped values of `rules` into an actor tree and a weapon tree.
 
-    `string_keys` are the keys of the imported string table's messages, which string labels may name.
+    `string_keys` are the keys of the imported string table's messages, which string labels may name. `own`
+    gives each rules node's own keys in the engine's merge order, so that a removal is written only for a
+    trait the actor still has (D-103).
     """
     actor_tree: Tree = {}
     weapon_tree: Tree = {}
     summary = ImportSummary()
     _import_actors(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     _import_actor_weapons(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
-    _import_removals(rules, mapping, actors, actor_tree, summary)
+    _import_removals(rules, mapping, actors, actor_tree, summary, own=own or {})
     controllers = _import_controllers(rules, mapping, actors, actor_tree, summary)
     _import_overloads(rules, mapping, actors, actor_tree, summary, controllers=controllers)
     _import_flag_inherits(rules, mapping, actors, actor_tree, summary)
@@ -2622,11 +2748,13 @@ def main(argv: list[str] | None = None) -> int:
         string_keys = csf_to_fluent.message_keys(parse_csf(args.csf.read_bytes()))
         mapping = load_mapping(args.mapping.read_text(encoding="utf-8"))
         if args.index is None:
-            actors, weapons = load_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
+            index_text = run_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
         else:
-            actors, weapons = index_from_json(args.index.read_text(encoding="utf-8"))
+            index_text = args.index.read_text(encoding="utf-8")
+        actors, weapons = index_from_json(index_text)
+        own = own_keys_from_json(index_text)
 
-        actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys)
+        actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys, own=own)
         import_footprints(rules, art, actors, actor_tree, summary)
         rules_text = render(actor_tree)
         weapons_text = render(weapon_tree)

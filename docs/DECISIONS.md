@@ -1657,3 +1657,26 @@ buildings' footprints and let one ship in at a time; a trait of our own, since t
 engine's does the work, as it does for the engine's RA mod.
 Consequences: several ships can be repaired at one yard at once. Whether the original
 docks them one at a time is left for M5's comparison with it.
+
+## D-103 — A removal an actor inherits isn't imported twice (2026-12-16, M4)
+Context: the rules import writes a `-Trait:` override for each mapped actor whose section
+asks for the trait's removal and whose hand-written rules have the trait. Its index of
+those rules is resolved, so it can't tell that one mapped actor inherits another: when
+both ask for the same removal, the parent's override already takes the trait from the
+child, and the engine refuses the child's own override for a trait it no longer has, so
+the game doesn't load.
+Decision: the index command also writes each rules node's own keys, in the order in which
+the engine merges the mod's files, with the parent each Inherits key names. The import
+resolves a trait as the engine's `ResolveInherits` does, key by key: an Inherits key adds
+it if the parent still has it once the parent's own removal is merged, the trait's key
+adds it, its removal takes it. It writes a removal only for a trait the actor still has,
+and reports an actor whose section keeps a trait that an inherited removal takes, since
+an override can't give it back.
+Rejected: the parents alone, skipping a removal that an ancestor makes, which is wrong when
+the child's own key, even one that changes a field, brings the trait back; reading the
+files in Python, which would have to repeat how the engine finds them; leaving the trait in
+the parent, which would lose the original's value; writing the actor's rules without the
+actor it inherits, which would copy them.
+Consequences: the index's JSON has a third object, `own`, and the index command repeats,
+on keys, the engine's private merge of the files (tested against its cases). An index
+without it reads as before: the actor's resolved rules say whether it has the trait.
