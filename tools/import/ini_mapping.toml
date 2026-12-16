@@ -89,6 +89,15 @@ trait = "Turreted"
 field = "TurnSpeed"
 conversion = "facing_rate"
 
+# An aircraft turns at its ROT too (D-134). A jumpjet's turn rate is a key of its own, so the row
+# leaves the vehicles and infantry that fly out.
+[[actor]]
+ini = "ROT"
+trait = "Aircraft"
+field = "TurnSpeed"
+conversion = "facing_rate"
+lists = ["AircraftTypes"]
+
 [[actor]]
 ini = "Armor"
 trait = "Armor"
@@ -132,6 +141,13 @@ trait = "Tooltip"
 field = "Name"
 conversion = "csf_key"
 
+# An actor that can disguise shows its own name to its owner on its disguise's tooltip.
+[[actor]]
+ini = "UIName"
+trait = "DisguiseTooltip"
+field = "Name"
+conversion = "csf_key"
+
 # A passenger has one cargo type: garrisons take only the one infantry that may occupy buildings board with,
 # and transports take it and every other infantry's.
 [[actor]]
@@ -171,10 +187,17 @@ trait = "Passenger"
 field = "Weight"
 conversion = "integer"
 
-# A launcher rebuilds each missile it has launched in this many frames, and so in as many ticks.
+# A launcher rebuilds each missile it has launched in this many frames, and so in as many ticks; a
+# carrier (CarrierParent) each aircraft it has lost.
 [[actor]]
 ini = "SpawnRegenRate"
 trait = "MissileSpawnerParent"
+field = "RespawnTicks"
+conversion = "frames"
+
+[[actor]]
+ini = "SpawnRegenRate"
+trait = "CarrierParent"
 field = "RespawnTicks"
 conversion = "frames"
 
@@ -419,6 +442,11 @@ conversion = "percent"
 # place aboard.
 [[spawner]]
 trait = "MissileSpawnerParent"
+field = "Actors"
+
+# A carrier's section names the aircraft it carries and how many in the same keys.
+[[spawner]]
+trait = "CarrierParent"
 field = "Actors"
 
 # The V3's rocket and the dreadnought's missile. The prefix of a missile's warheads in [CombatDamage]

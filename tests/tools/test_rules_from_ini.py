@@ -370,7 +370,7 @@ def test_load_index_reports_a_failed_run() -> None:
 
 
 def test_load_index_reports_a_missing_dotnet() -> None:
-    with pytest.raises(r.RulesImportError, match="cannot run dn"):
+    with pytest.raises(r.RulesImportError, match="index: dn not found"):
         r.load_index(ROOT, mod="yr", dotnet="dn", run=FakeRun(FileNotFoundError("dn")))
 
 
@@ -1098,9 +1098,7 @@ def test_a_building_whose_rules_give_a_size_keeps_it() -> None:
 
 def _rectangle(top_left: str, bottom_right: str) -> Any:
     """A hit shape's rectangle, turned as upstream's shape templates turn theirs."""
-    return _node(
-        "Rectangle", LocalYaw=_node("-128"), TopLeft=_node(top_left), BottomRight=_node(bottom_right)
-    )
+    return _node("Rectangle", LocalYaw=_node("896"), TopLeft=_node(top_left), BottomRight=_node(bottom_right))
 
 
 def test_a_sized_buildings_one_cell_rectangle_grows_to_its_size() -> None:
@@ -1111,7 +1109,7 @@ def test_a_sized_buildings_one_cell_rectangle_grows_to_its_size() -> None:
         "[TSHAPE]\nFoundation=3x2\n",
         {"tshape": _node(Building=_node(), HitShape=shape)},
     )
-    rectangle = ("Rectangle", {"LocalYaw": "-128", "TopLeft": "-1536, -1024", "BottomRight": "1536, 1024"})
+    rectangle = ("Rectangle", {"LocalYaw": "896", "TopLeft": "-1536, -1024", "BottomRight": "1536, 1024"})
     assert tree == {
         "tshape": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}, "HitShape": {"Type": rectangle}}
     }
@@ -1128,7 +1126,7 @@ def test_a_sized_buildings_shape_without_a_type_becomes_its_rectangle() -> None:
     tree, summary = _footprints(
         "[BuildingTypes]\n1=TBARE\n2=TEMPTY\n", "[TBARE]\nFoundation=1x3\n[TEMPTY]\nFoundation=1x3\n", actors
     )
-    rectangle = ("Rectangle", {"LocalYaw": "-128", "TopLeft": "-512, -1536", "BottomRight": "512, 1536"})
+    rectangle = ("Rectangle", {"LocalYaw": "896", "TopLeft": "-512, -1536", "BottomRight": "512, 1536"})
     sized = {"Building": {"Footprint": "x x x", "Dimensions": "1,3"}, "HitShape": {"Type": rectangle}}
     assert tree == {"tbare": sized, "tempty": sized}
     assert (summary.values, summary.changed) == (12, 12)
