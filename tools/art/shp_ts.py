@@ -97,7 +97,8 @@ def _read_length_prefixed(data: bytes, index: int, offset: int, size: tuple[int,
 
 
 def _read_rle_zeros(data: bytes, index: int, offset: int, size: tuple[int, int]) -> bytes:
-    """Rows of RLE-zero data, each after a length that counts itself; a short row ends transparent."""
+    """Rows of RLE-zero data, each after a length that counts itself; a short row ends transparent and
+    a zero run past the row's end is clipped."""
     w, h = size
     pixels = bytearray(w * h)
     pos = offset
@@ -116,10 +117,12 @@ def _read_rle_zeros(data: bytes, index: int, offset: int, size: tuple[int, int])
                     raise ShpError(f"frame {index}: row {row}'s zero run at offset {pos} has no count")
                 step = data[pos]
                 pos += 1
-            if col + step > w:
-                raise ShpError(f"frame {index}: row {row} decodes to more than {w} pixels")
             if value != 0:
+                if col >= w:
+                    raise ShpError(f"frame {index}: row {row} decodes to more than {w} pixels")
                 pixels[row * w + col] = value
+            # A zero run may reach past the row: the engine clears those bytes in a buffer still
+            # all zeros, so clipping the run draws the same frame.
             col += step
     return bytes(pixels)
 

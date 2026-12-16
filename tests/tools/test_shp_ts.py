@@ -65,6 +65,13 @@ def test_long_rle_row_is_refused() -> None:
         read_shp(data)
 
 
+def test_zero_run_past_the_row_is_clipped() -> None:
+    """A zero run reaching past the row ends the row transparent, as the engine draws it."""
+    rows = struct.pack("<H", 5) + b"\x05\x00\x09" + struct.pack("<H", 3) + b"\x07"
+    data = make_shp(8, 6, [ShpFrameSpec(0, 0, 3, 2, raw=rows)])
+    assert read_shp(data)[0].pixels == bytes([5, 0, 0, 7, 0, 0])
+
+
 def test_bad_zero_word() -> None:
     """Test that a bad zero word in the header raises an error."""
     data = bytearray(make_shp(8, 6, [ShpFrameSpec(2, 1, 3, 2, ROWS)]))

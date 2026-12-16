@@ -62,8 +62,10 @@ A frame whose `offset` is 0 has no data: it is empty, fully transparent, whateve
   RLE-zero data, decoded left to right:
   - a byte `0` is followed by a count byte `n`: `n` transparent pixels (index 0);
   - any other byte is one pixel of that index.
-  A row that decodes to more than `w` pixels is an error; one that decodes to fewer leaves
-  the rest of the row transparent.
+  A row that decodes to fewer than `w` pixels leaves the rest of the row transparent. A zero
+  run may reach past the row's end, even past the padded width (the game's own files do
+  this): the engine clears those bytes in a buffer that is still all zeros, so the decoder
+  clips the run. A pixel past the row's end is an error.
 - Any other `format` is an error.
 - Reading past the end of the file is an error, whatever the format.
 
