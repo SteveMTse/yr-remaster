@@ -166,6 +166,11 @@ RunHoverUnloads = function(hover, passengers, onDone)
 	local case = "hover-unloads"
 
 	MoveAndStop(hover, ShoreWaterCell, case, function()
+		if Map.TerrainType(hover.Location) ~= "Water" then
+			TestMap.Report(case, false, "the hover transport didn't stand on water by the shore")
+			return
+		end
+
 		hover.UnloadPassengers()
 
 		-- Where its transport may not unload, the unloading ends at once with the passengers still aboard.
