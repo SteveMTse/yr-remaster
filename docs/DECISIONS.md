@@ -1436,4 +1436,6 @@ Consequences: no slave of the miner's side or of its allies goes for the ore und
 riding miner, and an enemy harvester can't nudge it, so D-078 keeps that one's search off
 the cell. The claim layer keeps one claim per actor, and the miner makes no other claim.
 The claim holds only because patch 0015 records claims again (D-075). `standing-on-ore`
-fails without the claim.
+fails without the claim. No slave can gather the ore under a riding miner, so the miner
+counts none there when it decides whether to let its slaves out, or they would come out
+for that ore and go back in, as `alone-on-ore` checks.

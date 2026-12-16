@@ -138,28 +138,29 @@ slave-miner deploy keys have no effect.
 ### Riding in and out
 
 A slave rides inside the undeployed miner while it moves, and comes out when the miner
-stands idle with ore within the slave scan of it, which the miner checks when it becomes
-idle, stops moving or makes a slave rather than on every tick. The deployed form lets them
-out whenever it stands idle. A slave comes out on the free cell nearest the miner that it
-could walk back from, the terrain alone considered, and walks there from its centre, as a
-passenger leaves a transport: the spawner's own let-out, made for aircraft, moves a child
-only to where it is drawn, which would leave a soldier on the cell it last stood on. With
-no such cell, the slave stays inside and counts as having found no ore, so that a deployed
-miner hemmed in leaves to seek ore after its kick delay; the miner tries again a second
-later rather than on the next tick, since each try checks a path to every cell near it; the
-undeployed miner tries again when it next becomes idle, stops moving or makes a slave. The
-undeployed miner puts none out on the cells its deployed form would stand on: the engine
-moves only idle units out of a deploying actor's way, and a slave is never idle, so slaves
-standing there would stop it deploying (D-074). Slaves let out together go for different
-cells, since each claims the cell it goes to harvest, as the engine's harvesters do
-(D-075), and a slave that finds no cell left stands where it came out. A slave that is out
-goes back in when the undeployed miner moves off, or stands where every slave it has out
-found no ore: where it stopped away from ore, or once its ore has run out. The slaves of
-the deployed form go back in before it undeploys to seek ore. Each slave tells its miner
-whether it found ore whenever that changes, and after its first search for ore under a
-miner it hasn't told yet: when its work begins, or once a transform has handed it to the
-other form, so that what a miner holds is never left over from before. This is the
-carrier's launch-and-recall applied to ore instead of targets.
+stands idle with ore within the slave scan of it, the ore under the miner aside, which no
+slave can gather (D-079); the miner checks this when it becomes idle, stops moving or makes
+a slave rather than on every tick. The deployed form lets them out whenever it stands idle.
+A slave comes out on the free cell nearest the miner that it could walk back from, the
+terrain alone considered, and walks there from its centre, as a passenger leaves a
+transport: the spawner's own let-out, made for aircraft, moves a child only to where it is
+drawn, which would leave a soldier on the cell it last stood on. With no such cell, the
+slave stays inside and counts as having found no ore, so that a deployed miner hemmed in
+leaves to seek ore after its kick delay; the miner tries again a second later rather than
+on the next tick, since each try checks a path to every cell near it; the undeployed miner
+tries again when it next becomes idle, stops moving or makes a slave. The undeployed miner
+puts none out on the cells its deployed form would stand on: the engine moves only idle
+units out of a deploying actor's way, and a slave is never idle, so slaves standing there
+would stop it deploying (D-074). Slaves let out together go for different cells, since each
+claims the cell it goes to harvest, as the engine's harvesters do (D-075), and a slave that
+finds no cell left stands where it came out. A slave that is out goes back in when the
+undeployed miner moves off, or stands where every slave it has out found no ore: where it
+stopped away from ore, or once its ore has run out. The slaves of the deployed form go back
+in before it undeploys to seek ore. Each slave tells its miner whether it found ore
+whenever that changes, and after its first search for ore under a miner it hasn't told yet:
+when its work begins, or once a transform has handed it to the other form, so that what a
+miner holds is never left over from before. This is the carrier's launch-and-recall applied
+to ore instead of targets.
 
 ### Following a moving miner
 
@@ -297,6 +298,8 @@ Each of these is a test-map case below, checked against a break of what it tests
 - The undeployed miner standing where its slaves find no ore: they come back in.
 - The undeployed miner standing on ore when the ore its slaves gather runs out: they come
   back in, and none nudges it aside to reach the ore under it.
+- The undeployed miner alone on a cell of ore, with no other ore within its slaves' reach:
+  no slave comes out.
 - A transform handing over slaves that found no ore: the other form learns it at once.
 - Slaves that found no ore standing by the undeployed miner when it is ordered to deploy:
   they don't stop it.
@@ -461,6 +464,8 @@ on slaves freed, also ask whether each takes an order: none while enslaved, all 
 - Standing on ore — an undeployed miner driven onto a lone cell of ore, with more ore a few
   cells off, takes its slaves in once that other ore runs out, still on its cell, whose ore
   no slave has taken.
+- Alone on ore — an undeployed miner driven onto a lone cell of ore, with no other ore
+  within its slaves' reach, lets no slave out.
 - Undeployed with slaves that found no ore — the undeployed miner takes them in.
 - No transport — a transport that takes vehicles doesn't take the miner.
 - Miner taken over — its slaves change hands with it.

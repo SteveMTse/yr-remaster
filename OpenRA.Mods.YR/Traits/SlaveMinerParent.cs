@@ -177,6 +177,7 @@ namespace OpenRA.Mods.YR.Traits
 		CPos[] leftSites;
 
 		// Built once, so that the searches allocate no delegate.
+		Func<CPos, bool> isNotUnderActor;
 		Func<CPos, bool> isStaySite;
 		Func<CPos, int> withinLongScan;
 		Func<CPos, bool> isBeyondFootprint;
@@ -341,6 +342,9 @@ namespace OpenRA.Mods.YR.Traits
 			move = self.TraitOrDefault<IMove>();
 			pathFinder = self.World.WorldActor.Trait<IPathFinder>();
 			ore = new SlaveMinerOre(self.World, info);
+
+			if (info.CarriesSlaves)
+				isNotUnderActor = cell => cell != self.Location;
 
 			if (transforms != null && info.CarriesSlaves)
 			{
@@ -558,14 +562,16 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			// The riding form lets its slaves out only by ore, and looks only when something has changed: it came to
-			// rest, it stopped or it made a slave. The deployed form always lets them out.
+			// rest, it stopped or it made a slave. The ore under it doesn't count: a slave could reach that ore only by
+			// nudging the riding form aside, and ClaimsResourcesUnder keeps the slaves off that cell. The deployed form
+			// always lets them out.
 			if (info.CarriesSlaves)
 			{
 				if (!launchPending)
 					return;
 
 				launchPending = false;
-				if (!AnySlave(true) || !ore.TryFindNearest(CenterCell(), info.SlaveScan, null, out _, out _))
+				if (!AnySlave(true) || !ore.TryFindNearest(CenterCell(), info.SlaveScan, isNotUnderActor, out _, out _))
 					return;
 			}
 
