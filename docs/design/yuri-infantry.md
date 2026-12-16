@@ -31,9 +31,10 @@ before commit (D-080). No number, name or prerequisite from his files is typed h
   original lets occupy buildings, and its transports take every soldier (`cargo.yaml`, M3).
 - **Engineers.** Upstream's engineer repairs a damaged building of its side or an ally's at
   once (`InstantlyRepairs`) and captures an enemy's (`Captures`). Its repair order outranks
-  its order to board, 6 to 5, and takes every building of its side or an ally's, showing a
-  blocked cursor on an undamaged one (`InstantlyRepairs.cs:136` to `:152`), so no click puts
-  an engineer into a building of its side that carries soldiers.
+  its order to board, 6 to 5, and takes every building of its side or an ally's that it can
+  repair, as `^Building`'s `InstantlyRepairable` makes every building, showing a blocked
+  cursor on an undamaged one (`InstantlyRepairs.cs:136` to `:152`); so no click puts an
+  engineer into a building of its side that carries soldiers.
 - **Cloning.** Upstream's Soviet cloning vats, `naclon`, have `ClonesProducedUnits`
   (`CloneableTypes: infantry`, `ProductionType: Cloning`), a `Production` of `Cloning` and
   exits all round it. When a producer of the vats' owner that isn't a vats produces a unit
@@ -48,10 +49,11 @@ before commit (D-080). No number, name or prerequisite from his files is typed h
   owner's country then; it spends a share of the building's cost, scaled by its health and
   nothing below `MinHpPercent`, on soldiers of its `ActorTypes` at their own costs, one to a
   cell of the footprint (`SpawnActorsOnSell.cs`). A destroyed building gives the soldiers of
-  its `SpawnSurvivors` list to its owner, whoever that is, if the damage is of the list's
-  kinds (`OpenRA.Mods.RA2/Traits/SpawnSurvivors.cs`). M3 put a Soviet engineer among the
-  crews that the Soviet and Allied yards give a Soviet seller; M4c took the survivors away
-  from the four Yuri buildings that inherited Soviet ones, until this part.
+  its `SpawnSurvivors` list to its owner, whoever that is, if the damage is of the kinds the
+  list names, or of any kind if it names none (`OpenRA.Mods.RA2/Traits/SpawnSurvivors.cs`).
+  M3 put a Soviet engineer among the crews that the Soviet and Allied yards give a Soviet
+  seller; M4c took the survivors away from the four Yuri buildings that inherited Soviet
+  ones, until this part.
 
 ## Behaviour
 
@@ -72,14 +74,16 @@ own power and the power each occupant adds are the original's, through the impor
   unload order; a sale puts them out alive; they die with the reactor when it is destroyed.
   A new owner gets them with the reactor, and their power with them.
 - **Who boards.** Any soldier of the owner's or an ally's. An ally's stays the ally's aboard
-  and powers the reactor's owner, as OpenRA's carriers all allow. An engineer boards only by
-  a script's order, since every click on a building of its side is a repair order. A
+  and powers the reactor's owner, as OpenRA's carriers all allow. The engine's room counts
+  the passengers' weights while the power counts soldiers, so a soldier that the import
+  makes heavier than one, as it reports, takes more than one place. An engineer boards only
+  by a script's order, since every click on a building of its side is a repair order. A
   soldier that a Yuri controller holds boards like any other; if its controller dies, it
   goes back to its creator inside the reactor and comes out as its creator's when unloaded
   (M4a's rule for transports), and its power stays the reactor owner's meanwhile.
 - **Starting empty.** The reactor has no `InitialUnits` and never transforms, so the one
   token that the engine grants for passengers aboard at creation can't arise.
-- It fires nothing: it has no `AttackGarrisoned`, so its occupants' weapons stay silent.
+- **Holding fire.** It has no `AttackGarrisoned`, so its occupants' weapons stay silent.
 
 ### The cloning vats (`naclon`)
 
@@ -100,9 +104,10 @@ soldier, in the same numbers.
 
 ### The dogs (`ydog`, `yadog`)
 
-The two dogs inherit `dog` and `adog`. Only a Yuri player trains them, in a captured
-barracks, with prerequisites written after D-080's pattern for side-only infantry. Their
-voice and sounds are their parents' until M5 maps the original's.
+The two dogs inherit `dog` and `adog`. Only a Yuri player who has captured a Soviet or
+Allied barracks trains them, at any of the player's barracks, as the infantry queue serves
+them all; their prerequisites follow D-080's pattern for side-only infantry. Their voice and
+sounds are their parents' until M5 maps the original's.
 
 ### Crews (D-086)
 
@@ -116,8 +121,10 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
   role leaves, the yard's engineer a Yuri engineer: the yard, the barracks, the factory, the
   tech centre, the reactor and the vats their counterparts' numbers; the slave miner's
   deployed form the refinery's; the grinder, which units drive into as they drive into a
-  service depot, the depot's; the dominator the two superweapons'. The naval yard and the
-  psychic tower leave none, as upstream's naval yard and defences don't.
+  service depot, the depot's; the dominator the two superweapons'. A list that a Yuri
+  building inherits keeps its counterpart's kinds of damage, and a new one names the same
+  kinds. The naval yard and the psychic tower leave none, as upstream's naval yard and
+  defences don't.
 
 ## Edge cases
 
@@ -129,10 +136,11 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 | The owner orders the occupants out | They come out; the power falls | `Cargo`'s unload order | `unload-order` |
 | The reactor is sold with occupants | They come out alive | `EjectOnSell` (D-085) | `sale-ejects-alive` |
 | It is destroyed with occupants | They die, killed by its killer | `EjectOnDeath` off (D-085) | `death-kills-occupants` |
-| It is captured with occupants | The captor gets them and their power | `Cargo.cs:473` | `capture-moves-occupants` |
+| It changes owner with occupants, captured or taken by control | The new owner gets them and their power | `Cargo.cs:473` | `capture-moves-occupants` |
 | An ally's soldier boards | It stays the ally's; the reactor's owner gets its power | `Passenger.cs:85` | `ally-soldier-enters` |
 | A spy sabotages the reactor | The occupants' power stops with the plant's | Their condition includes the plant's | `outage-stops-occupants` |
 | The reactor is damaged | The occupants' power falls with the plant's | `ScalePowerWithHealth` scales the actor | `damage-scales-occupants` |
+| An enemy comes within the occupants' reach | No one fires from the reactor | It has no `AttackGarrisoned` | `occupants-hold-fire` |
 | A held occupant's controller dies | It goes back to its creator inside; the power stays | M4a's rule for transports | `held-occupant-freed` |
 | An engineer is clicked onto the reactor | It repairs, or shows a blocked cursor; it never boards | The repair order outranks boarding | none: a script can't click |
 | A reactor is created with occupants | Can't happen | No `InitialUnits`, no transform | none |
@@ -145,7 +153,7 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 | The vats are captured | They copy for the captor | The owner check reads the new owner | `captured-vats-copies-for-captor` |
 | The initiate meets an enemy in the open, or garrisons | It fires its weapon, or its garrison weapon | Its armaments | `initiate-fires-in-open`, `initiate-fires-from-garrison` |
 | A Yuri player captures a Soviet or Allied barracks | It trains that side's dog for the Yuri side | The dogs' prerequisites | `dogs-from-captured-barracks` |
-| A Yuri building is sold, or destroyed | Initiates come out; from a yard, a Yuri engineer too | D-086 | `crew-on-sale`, `crew-on-death` |
+| A Yuri building is sold, or one that leaves survivors is destroyed | Initiates come out; from a yard, a Yuri engineer too | D-086 | `crew-on-sale`, `crew-on-death` |
 | The dominator is destroyed | Initiates come out | D-086 | `dominator-survivors` |
 | A building a Yuri player captured is sold | Its builder's crew comes out | The block is fixed when the building is made | `captured-building-crew` |
 
