@@ -11,6 +11,33 @@ yacnst:
 		IntoActor: pcv
 	-SpawnSurvivors:
 
+# Bio reactor: the Soviet power plant's kind, for the Yuri side, into which the owner's and its allies' soldiers go to
+# add their power (D-084, D-085; docs/design/yuri-infantry.md). Each soldier aboard enables one of the importer's
+# Power@occupant traits, which the plant's outage and its health govern as they govern its own power. Deploying it lets
+# them out, selling it lets them out, its death kills them, and whoever takes it takes them. Its occupants hold their
+# fire. Its name, cost, health, armor, sight, power, room and size come from the importer; its three animations play
+# over its body once it stands.
+yapowr:
+	Inherits: napowr
+	Inherits@pips: ^CargoPips
+	Buildable:
+		Prerequisites: ~structures.yuri
+	Cargo:
+		Types: Infantry, Occupier
+		LoadedCondition: reactor-occupants
+	-WithIdleOverlay@lights:
+	WithIdleOverlay@active:
+		Sequence: idle-active
+		RequiresCondition: !build-incomplete
+	WithIdleOverlay@active-two:
+		Sequence: idle-active-two
+		RequiresCondition: !build-incomplete
+	WithIdleOverlay@idle:
+		Sequence: idle-anim
+		RequiresCondition: !build-incomplete
+	SpawnSurvivors:
+		Actors: init, init, init
+
 # Yuri barracks: the Soviet barracks' kind, for the Yuri side. It grants barracks, as every side's barracks does, and
 # its own name. Its name, cost, health, armor, sight, power and size are the Soviet barracks' until the importer
 # replaces them with the original's. Its soldiers leave by the Soviet barracks' exits that lie before its first row

@@ -130,6 +130,55 @@ key = "ProductionAnimDamaged"
 file = "ygcnst_b.shp"
 
 [[building]]
+image = "yapowr"
+art = "YAPOWR"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygpowrmk.shp"
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "ygpowr.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "ygpowr.shp"
+
+[[building.sequence]]
+name = "idle-active"
+key = "ActiveAnim"
+file = "ygpowr_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-active"
+key = "ActiveAnimDamaged"
+file = "ygpowr_a.shp"
+
+[[building.sequence]]
+name = "idle-active-two"
+key = "ActiveAnimTwo"
+file = "ygpowr_b.shp"
+
+[[building.sequence]]
+name = "damaged-idle-active-two"
+key = "ActiveAnimTwoDamaged"
+file = "ygpowr_b.shp"
+
+[[building.sequence]]
+name = "idle-anim"
+key = "IdleAnim"
+file = "ygpowr_c.shp"
+
+[[building.sequence]]
+name = "damaged-idle-anim"
+key = "IdleAnimDamaged"
+file = "ygpowr_c.shp"
+
+[[building]]
 image = "yabrck"
 art = "YABRCK"
 
