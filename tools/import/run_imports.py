@@ -3,7 +3,8 @@
 
 The importers read the game's own files -- extracted archives, CSF string tables --
 and write generated outputs under ``generated/`` and the ``imported/`` folders of
-``mods/yr/fluent``, ``mods/yr/rules``, ``mods/yr/weapons`` and ``mods/yr/sequences``.
+``mods/yr/fluent``, ``mods/yr/rules``, ``mods/yr/weapons``, ``mods/yr/sequences``
+and ``mods/yr/uibits``.
 Those outputs are git-ignored, so a fresh clone has none of them.  On a machine
 without the game's files (CI), pass ``--placeholders`` to write empty but valid
 outputs instead: that is enough for the mod to load.
@@ -33,6 +34,7 @@ import extract_game_files
 import miniyaml
 import rules_from_ini
 import sequences_from_art
+import ui_art
 from output_paths import check_output_path
 from sequences_from_art import SequenceImportError
 
@@ -64,6 +66,7 @@ STEPS = (
     Step("strings", csf_to_fluent.main),
     Step("rules", rules_from_ini.main),
     Step("sequences", sequences_from_art.main),
+    Step("ui art", ui_art.main),
 )
 
 PLACEHOLDER_HEADER = (

@@ -64,6 +64,35 @@ def utility_environment(repo_root: pathlib.Path) -> dict[str, str]:
     }
 
 
+def run_utility(
+    repo_root: pathlib.Path,
+    mod: str,
+    arguments: Sequence[str],
+    cwd: pathlib.Path,
+    *,
+    dotnet: str = "dotnet",
+    run: Runner | None = None,
+) -> None:
+    """Run the engine utility command `arguments` on `mod` in `cwd`; raise ExtractError if it fails."""
+    runner = subprocess.run if run is None else run
+    try:
+        completed = runner(
+            utility_command(repo_root, mod, arguments, dotnet),
+            cwd=cwd,
+            env=utility_environment(repo_root),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except FileNotFoundError as error:
+        raise ExtractError(f"{dotnet} not found") from error
+    if completed.returncode != 0:
+        raise ExtractError(
+            f"the engine utility failed (exit {completed.returncode}): "
+            f"{_last_line(completed.stderr, completed.stdout)}"
+        )
+
+
 def _last_line(*streams: str) -> str:
     """The last non-blank line of the first stream that has one, else "no output"."""
     for stream in streams:
@@ -99,23 +128,7 @@ def extract(
     output_dir.parent.mkdir(parents=True, exist_ok=True)
     scratch = pathlib.Path(tempfile.mkdtemp(dir=output_dir.parent, prefix=".extract-"))
     try:
-        runner = subprocess.run if run is None else run
-        try:
-            completed = runner(
-                utility_command(repo_root, mod, ["--extract", *names], dotnet),
-                cwd=scratch,
-                env=utility_environment(repo_root),
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-        except FileNotFoundError as error:
-            raise ExtractError(f"{dotnet} not found") from error
-        if completed.returncode != 0:
-            raise ExtractError(
-                f"the engine utility failed (exit {completed.returncode}): "
-                f"{_last_line(completed.stderr, completed.stdout)}"
-            )
+        run_utility(repo_root, mod, ["--extract", *names], scratch, dotnet=dotnet, run=run)
         for name in names:
             written = scratch / name
             if not written.is_file() or written.stat().st_size == 0:

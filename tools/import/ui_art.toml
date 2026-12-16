@@ -1,0 +1,14 @@
+# The UI images that tools/import/ui_art.py makes from the player's own game files
+# (docs/design/yuri-side.md). Each [[flag]] is a faction's flag for the lobby, named by the
+# faction's internal name; each [[insignia]] is a side's radar insignia, for the chrome
+# collection radar-<suffix>, from one frame of its radar's sprite.
+
+[[flag]]
+faction = "yuri"
+file = "yrii.pcx"
+
+[[insignia]]
+suffix = "yuri"
+sprite = "radary.shp"
+palette = "radaryuri.pal"
+frame = 0

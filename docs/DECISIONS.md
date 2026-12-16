@@ -1488,3 +1488,18 @@ Consequences: neither a random player nor a bot left at random gets the side in 
 player to whom the lobby gives the country plays the side as far as it goes. M4's last
 part adds `yuri` to `Random`'s members, which the 30-minute skirmish of PLAN.md's
 acceptance then exercises.
+
+## D-082 — The Yuri flag keeps the original's layout (2026-12-16, M4)
+Context: upstream's lobby flags are its own art, each with the country's flag on the
+left and its side's emblem over the right. The original's flag icons, which `ui_art.py`
+reads from Wenbo's files, have the emblem on the left and the flag on the right, and are
+two pixels larger each way.
+Decision: the Yuri flag is the original's icon, its key colour made transparent and a
+pixel trimmed from each edge to upstream's size, its layout kept.
+Rejected: redrawing it in upstream's layout, which would be art of our own rather than
+the original's and would need a cut position read from his file; and taking every
+country's flag from his files, which would make the lobby's flags agree but replace
+upstream's art for the nine countries it covers, a change beyond the Yuri side.
+Consequences: in the lobby's list the Yuri flag reads the other way round from its
+neighbours. Taking every country's flag from his files instead is a change to
+`ui_art.toml` and the chrome's `flags` regions.

@@ -183,7 +183,9 @@ country. The AI's count of slave miners and these units' sounds wait for M5 (D-0
 - The art importer's new step, `tools/import/ui_art.py`: the radar insignia and the flags
   image, made from Wenbo's files through the engine utility's `--extract` and `--png`, with
   a reader and writer of its own for the two simple image formats it needs, since no image
-  library is installed.
+  library is installed. It pads each image it writes to sides that are powers of two, since
+  the engine's OpenGL renderer refuses a chrome image of any other size: a Yuri player's
+  first game crashed on the insignia before it did.
 
 ## Test map
 

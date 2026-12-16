@@ -16,6 +16,8 @@ generated/extract/ra2md.csf ──csf_to_fluent.py──▶ mods/yr/fluent/impor
 generated/extract/rulesmd.ini ──rules_from_ini.py + ini_mapping.toml──▶ mods/yr/{rules,weapons}/imported/values.yaml
 generated/extract/artmd.ini + *.shp ──sequences_from_art.py + art_sequences.toml──▶
                                                    mods/yr/sequences/imported/{infantry,structures}.yaml
+Content/yr/*.mix ──ui_art.py + ui_art.toml (engine utility --extract, --png)──▶
+                                                   mods/yr/uibits/imported/{flags,radar-<suffix>}.png
 ```
 
 The sequences step is described in `m3a-rules.md`.
@@ -340,3 +342,28 @@ then.
 
 Negative distances are special values in the original (four support weapons
 use `Range=-2`), so the importer leaves them alone.
+
+## UI art: `ui_art.py`
+
+Upstream's chrome draws each side's sidebar from images of its own. The Yuri side has no
+sidebar art of its own but its radar's insignia, and its country needs a flag
+(`yuri-side.md`). `ui_art.py` makes both from Wenbo's files into
+`mods/yr/uibits/imported/`, which `mods/yr/chrome.yaml` names:
+
+- `flags.png`: upstream's `buttons.png` with each flag that `ui_art.toml` lists in a row
+  below it, in list order. A flag is the original's icon with its key colour made
+  transparent, centre-cropped to upstream's flag size, its layout kept (D-082).
+- `radar-<suffix>.png`: each listed insignia, a frame of the side's radar sprite cut to the
+  radar's shape at its centre and scaled to its size, as upstream's Soviet insignia is.
+
+The engine utility extracts the files (`--extract`, through `extract_game_files.py`) and
+turns the sprite's frames into PNG files (`--png`), so the sprite is read as the game reads
+it. The tool reads PCX and PNG and writes PNG with code of its own, since no image library is
+installed and the formats it meets are few: 8-bit PCX in one plane, and PNG of 8 bits per
+channel in RGBA or a palette. It checks the CRC only of the PNG chunks it reads, as decoders
+may: upstream's `chrome.png` carries a colour profile that fails its CRC. The sizes come from
+upstream's chrome (`flags`'s `Random` region and `radar-soviets`'s `insignia`), and
+`tests/tools/test_chrome_yuri.py` checks the committed regions against them.
+
+A machine without the game's files has no images, and the mod still loads: the engine reads
+a chrome image only when a widget first draws it.
