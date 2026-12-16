@@ -66,6 +66,11 @@ image=TWALL
 [TGUN]
 ROF=20
 Damage=5
+Warhead=TAP
+Projectile=Invisible
+
+[TSTONE]
+ROF=30
 Projectile=Invisible
 """,
     "rulesmd.ini",
@@ -357,8 +362,9 @@ def test_every_key_the_importer_reads_by_name_counts_as_mapped() -> None:
 
 
 def test_unmapped_keys_are_counted_across_matched_sections() -> None:
+    # TSTONE has no Warhead key, so it is no weapon section, though a weapon of ours has its name.
     actors = {"tsoldier": branch(), "twall": branch()}
-    findings = d.unmapped_keys(RULES, MAPPING, actors, {"tgun": branch()})
+    findings = d.unmapped_keys(RULES, MAPPING, actors, {"tgun": branch(), "tstone": branch()})
     assert [(f.subject, f.key, f.count) for f in findings] == [
         (d.ACTOR_SECTIONS, "Explodes", 1),
         (d.WEAPON_SECTIONS, "Projectile", 1),
@@ -402,3 +408,42 @@ def test_diff_rules_runs_the_import_and_every_check() -> None:
         (Verdict.UNMATCHED, "TCANNON", "", "Warhead"),
         (Verdict.UNMAPPED, d.ACTOR_SECTIONS, "", "Explodes"),
     ]
+
+
+def test_a_spawner_key_whose_actor_has_no_spawner_trait_is_unapplied() -> None:
+    mapping = load_mapping(
+        'actor_lists = ["VehicleTypes"]\ndamage_warheads = ["SpreadDamage"]\n\n'
+        '[[spawner]]\ntrait = "TLauncherParent"\nfield = "Actors"\n\n'
+        '[[spawner]]\ntrait = "TCarrierParent"\nfield = "Actors"\n'
+    )
+    game_rules = parse_ini(
+        "[VehicleTypes]\n1=TBOAT\n2=TSHIP\n\n[TBOAT]\nSpawns=TDRONE\nSpawnsNumber=3\n\n"
+        "[TSHIP]\nSpawns=TDRONE\nSpawnsNumber=2\n",
+        "rulesmd.ini",
+    )
+    actors = {"tboat": branch(), "tship": branch(TCarrierParent=branch())}
+    findings = d.unapplied_rows(game_rules, mapping, actors)
+    path = "TLauncherParent.Actors or TCarrierParent.Actors"
+    assert [(f.subject, f.path, f.key) for f in findings] == [
+        ("tboat", path, "Spawns"),
+        ("tboat", path, "SpawnsNumber"),
+    ]
+
+
+def test_a_weapon_field_removal_is_not_compared() -> None:
+    effective = EffectiveRules(
+        actors={}, weapons={"tgun": EffectiveWeapon(fields={"Burst": "1"}, warheads={})}
+    )
+    assert d.diff_weapon_tree(tree(TGun=branch(**{"-Burst": branch()})), effective) == []
+
+
+def test_a_weapon_the_engine_lacks_is_lost() -> None:
+    effective = EffectiveRules(actors={}, weapons={})
+    assert verdicts(d.diff_weapon_tree(tree(TGun=branch(ReloadDelay=leaf("20"))), effective)) == [
+        (Verdict.LOST, "TGun", "")
+    ]
+
+
+def test_a_weapon_inheritance_is_not_compared() -> None:
+    effective = EffectiveRules(actors={}, weapons={"tgun": EffectiveWeapon(fields={}, warheads={})})
+    assert d.diff_weapon_tree(tree(TGun=branch(Inherits=leaf("^TBase"))), effective) == []

@@ -64,7 +64,7 @@ reason = "How a unit moves and aims: upstream's locomotors and Aircraft, Mobile 
 
 [[explained]]
 verdict = "unmapped"
-keys = ["JumpJet*", "Jumpjet*"]
+key = "JumpJet*"
 reason = "A jumpjet's flight values: M5c imports them, which D-134 left out."
 
 [[explained]]

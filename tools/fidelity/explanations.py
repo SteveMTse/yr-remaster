@@ -20,7 +20,7 @@ class Explanation:
     An empty `subject`, `path` or `key` matches any. A `path` ending in `.*` matches that path and
     every path below it. `subjects` and `keys`, when not empty, list the names one reason covers. A key
     may be a pattern, `*` standing for any text (`Voice*`), so that a family of the format's keys
-    shares one reason; keys compare case-sensitively, as the format spells them.
+    shares one reason; keys compare ignoring case, as the diff counts them.
     """
 
     verdict: Verdict
@@ -52,8 +52,10 @@ class Explanation:
 
 
 def _key_matches(key: str, pattern: str) -> bool:
-    """Whether `key` is `pattern`, where `*` in it stands for any text and nothing else is special."""
-    return fnmatch.fnmatchcase(key, pattern.replace("[", "[[]").replace("?", "[?]"))
+    """Whether `key` is `pattern`, ignoring case, where `*` in it stands for any text and nothing else is
+    special."""
+    literal = pattern.casefold().replace("[", "[[]").replace("?", "[?]")
+    return fnmatch.fnmatchcase(key.casefold(), literal)
 
 
 def load_explained(text: str) -> list[Explanation]:
@@ -149,15 +151,13 @@ def _verdict(number: int, value: str) -> Verdict:
 
 def apply(findings: list[Finding], explanations: list[Explanation]) -> list[Finding]:
     """`findings`, each one the first matching explanation explains turned into an explained one,
-    in order, followed by a `stale` finding for each explanation, or each name of an explanation's list,
-    that matched nothing.
+    in order, followed by a `stale` finding for each explanation, or each name of an explanation's
+    `subjects`, that matched nothing (`_stale`).
 
     `match` findings are never explained. A stale finding's subject, path and key are the entry's, with
-    the unused name of a `subjects` or `keys` list in its place, and its reason is
-    `explains no <verdict> finding`.
+    the unused name of its `subjects` in its place, and its reason is `explains no <verdict> finding`.
     """
     used_subjects: list[set[str]] = [set() for _ in explanations]
-    used_keys: list[set[str]] = [set() for _ in explanations]
     explained: list[Finding] = []
     for finding in findings:
         if finding.verdict == Verdict.MATCH:
@@ -167,32 +167,28 @@ def apply(findings: list[Finding], explanations: list[Explanation]) -> list[Find
             if not entry.matches(finding):
                 continue
             used_subjects[index].add(finding.subject)
-            used_keys[index].add(finding.key)
             explained.append(finding.explained(entry.reason))
             break
         else:
             explained.append(finding)
 
     for index, entry in enumerate(explanations):
-        explained += _stale(entry, used_subjects[index], used_keys[index])
+        explained += _stale(entry, used_subjects[index])
     return explained
 
 
-def _stale(entry: Explanation, used_subjects: set[str], used_keys: set[str]) -> list[Finding]:
-    """The stale findings of one entry: one per name of its lists that matched nothing, or one for the
-    whole entry when it has no list and matched nothing."""
+def _stale(entry: Explanation, used_subjects: set[str]) -> list[Finding]:
+    """The stale findings of one entry: one per name of its `subjects` that matched nothing, or one for
+    the whole entry when it has no `subjects` and matched nothing. A `keys` list goes stale only as a
+    whole: its patterns are families of the format's keys, written from its documentation, and need
+    not each be found in the game's files (D-130)."""
     reason = f"explains no {entry.verdict.value} finding"
     stale = [
         Finding(Verdict.STALE, subject=name, path=entry.path, key=entry.key, reason=reason)
         for name in entry.subjects
         if name not in used_subjects
     ]
-    stale += [
-        Finding(Verdict.STALE, subject=entry.subject, path=entry.path, key=name, reason=reason)
-        for name in entry.keys
-        if not any(_key_matches(key, name) for key in used_keys)
-    ]
-    if not entry.subjects and not entry.keys and not used_subjects:
+    if not entry.subjects and not used_subjects:
         stale.append(
             Finding(Verdict.STALE, subject=entry.subject, path=entry.path, key=entry.key, reason=reason)
         )

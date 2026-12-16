@@ -94,7 +94,9 @@ one armour of a `Versus`):
 A weapon's `-Warhead…` key is a `match` when the warhead is gone and `overridden` when it
 remains; a removed field can't be seen, since it loads at its default.
 
-For each listed INI type and each `[[actor]]` row of the mapping whose lists include the type:
+For each listed INI type and each `[[actor]]` or `[[spawner]]` row of the mapping whose lists include
+the type (rows that select actors by a trait of ours apply only where it is, and an inheritance the
+import adds isn't compared; D-131):
 
 | `unapplied` | the type's section has the row's key, but our actor lacks the row's trait, so the importer skipped it |
 

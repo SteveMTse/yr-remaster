@@ -7,10 +7,12 @@ import sys
 
 import pytest
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "fidelity"))
 
 from explanations import Explanation, ExplanationError, apply, load_explained
 from findings import Finding, Verdict
+from rules_diff import ACTOR_SECTIONS, WEAPON_SECTIONS
 
 
 def test_load_reads_entries() -> None:
@@ -99,7 +101,6 @@ def test_each_name_of_a_list_that_explains_nothing_is_stale_on_its_own() -> None
     assert [(f.verdict, f.subject, f.key) for f in result[1:]] == [
         (Verdict.STALE, "a", ""),
         (Verdict.STALE, "c", ""),
-        (Verdict.STALE, "", "L"),
     ]
 
 
@@ -127,7 +128,7 @@ def test_a_malformed_list_of_names_is_refused(body: str, message: str) -> None:
     [
         pytest.param("Voice*", "VoiceSelect", True, id="prefix"),
         pytest.param("*Sound", "DieSound", True, id="suffix"),
-        pytest.param("Voice*", "voiceSelect", False, id="case-sensitive"),
+        pytest.param("Voice*", "voiceSelect", True, id="any-case"),
         pytest.param("Voice*", "Voice", True, id="empty-rest"),
         pytest.param("Cameo[1]", "Cameo1", False, id="brackets-are-literal"),
         pytest.param("Cameo?", "Cameo1", False, id="question-mark-is-literal"),
@@ -141,7 +142,22 @@ def test_a_key_may_be_a_pattern(pattern: str, key: str, matched: bool) -> None:
         assert entry.matches(Finding(Verdict.UNMAPPED, key=key)) is matched
 
 
-def test_a_key_pattern_that_matches_nothing_is_stale() -> None:
+def test_a_key_list_goes_stale_only_as_a_whole() -> None:
     entry = Explanation(Verdict.UNMAPPED, "r", keys=("Voice*", "*Sound"))
-    result = apply([Finding(Verdict.UNMAPPED, key="VoiceMove")], [entry])
-    assert [(f.verdict, f.key) for f in result[1:]] == [(Verdict.STALE, "*Sound")]
+    assert apply([Finding(Verdict.UNMAPPED, key="VoiceMove")], [entry]) == [
+        Finding(Verdict.UNMAPPED, key="VoiceMove").explained("r")
+    ]
+    assert [f.verdict for f in apply([], [entry])] == [Verdict.STALE]
+
+
+def test_the_committed_explanations_are_families_of_keys_only() -> None:
+    # D-130: the committed file may name families of the format's keys, never one of the game's types.
+    committed = pathlib.Path(__file__).resolve().parents[2] / "tools" / "fidelity" / "explained.toml"
+    entries = load_explained(committed.read_text(encoding="utf-8"))
+    assert entries
+    for entry in entries:
+        assert entry.verdict is Verdict.UNMAPPED
+        assert entry.key or entry.keys
+        assert not entry.path
+        assert not entry.subjects
+        assert entry.subject in ("", ACTOR_SECTIONS, WEAPON_SECTIONS)

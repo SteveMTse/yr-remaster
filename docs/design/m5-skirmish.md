@@ -31,7 +31,7 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   inheritance, and the crews' pattern (D-086). Fixes to what it finds land in the part that owns
   the type: M5a for the importer's own bugs, M5c for prerequisites and owners.
 - The prerequisites and owners of every buildable type (D-080) are compared privately in M5c;
-  the hover transport's locomotor and queue with them.
+  how the hover transport moves and where it is built, with them.
 - `MindControllable` on the units upstream leaves without it, and the eight open questions of
   `mind-control.md`: M5c's prerequisites pass reads the immunity flags with the rest; the open
   questions on how the game behaves are answered by play, in M5f.
@@ -71,8 +71,8 @@ Searched in `docs/` for "M5". Each item lands in the part named.
 
 ## Acceptance (PLAN.md)
 
-- The rules diff has no unexplained mismatches: every mismatch is fixed or has a reason in
-  `tools/fidelity/explained.toml`.
+- The rules diff has no unexplained mismatches: every mismatch is fixed or has a reason, a
+  family of keys in `tools/fidelity/explained.toml` or a private one (D-130).
 - At least forty combat checks pass within ±10 %.
 - A four-player free-for-all with every side runs to its end.
 - Wenbo plays two skirmishes; his notes become issues before the last PR merges.

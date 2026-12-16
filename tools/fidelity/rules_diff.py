@@ -17,7 +17,6 @@ from rules_from_ini import (
     ACTOR_KEYS_READ_BY_NAME,
     WEAPON_KEYS_READ_BY_NAME,
     Mapping,
-    Row,
     by_folded_name,
     import_footprints,
     import_rules,
@@ -116,9 +115,11 @@ def diff_weapon(subject: str, weapon: Node, ours: EffectiveWeapon) -> list[Findi
     for key, node in weapon.nodes.items():
         if key.startswith("Inherits"):
             continue
-        # Only a warhead's removal can be seen: a removed field still loads, at its default.
         if key.startswith("-Warhead"):
             findings.append(_removal_finding(subject, key, key[1:] in ours.warheads))
+            continue
+        # A removed field still loads, at its default, so nothing tells whether its removal took.
+        if key.startswith("-"):
             continue
         if key.startswith("Warhead"):
             findings += _warhead_findings(subject, key, node, ours.warheads.get(key))
@@ -128,10 +129,13 @@ def diff_weapon(subject: str, weapon: Node, ours: EffectiveWeapon) -> list[Findi
 
 
 def unapplied_rows(rules: IniFile, mapping: Mapping, actors: dict[str, Node]) -> list[Finding]:
-    """An `unapplied` finding for each INI key of a listed type's section that `[[actor]]` rows map but that
-    the importer skipped, since the type's actor has the trait of none of the rows for that key: subject
-    the actor, path the rows' `Trait.Field`s joined by " or ", key the INI key; the INI value and
-    `[section] key` are private."""
+    """An `unapplied` finding for each INI key of a listed type's section that rows selected by the type's
+    keys map (`[[actor]]` rows, and `[[spawner]]` rows by their two keys) but that the importer skipped,
+    since the type's actor has the trait of none of the rows for that key: subject the actor, path the
+    rows' `Trait.Field`s joined by " or ", key the INI key; the INI value and `[section] key` are private.
+
+    Rows that select actors by a trait of ours (`[[actor_weapon]]`, `[[controller]]`, occupant power)
+    apply to the actors with that trait only, so they can't be skipped this way."""
     findings: list[Finding] = []
     folded = by_folded_name(actors, "actor")
     for list_name, type_id in listed_types(rules, mapping.actor_lists):
@@ -140,15 +144,15 @@ def unapplied_rows(rules: IniFile, mapping: Mapping, actors: dict[str, Node]) ->
         if actor_key is None or section is None:
             continue
         traits = actors[actor_key].nodes
-        for ini_key, rows in _rows_by_key(mapping, list_name).items():
+        for ini_key, targets in _targets_by_key(mapping, list_name).items():
             value = section.get(ini_key)
-            if value is None or any(row.trait in traits for row in rows):
+            if value is None or any(trait in traits for trait, _field in targets):
                 continue
             findings.append(
                 Finding(
                     Verdict.UNAPPLIED,
                     subject=actor_key,
-                    path=" or ".join(f"{row.trait}.{row.field}" for row in rows),
+                    path=" or ".join(f"{trait}.{field}" for trait, field in targets),
                     key=ini_key,
                     original=value.text,
                     source=f"[{section.name}] {ini_key}",
@@ -157,13 +161,18 @@ def unapplied_rows(rules: IniFile, mapping: Mapping, actors: dict[str, Node]) ->
     return findings
 
 
-def _rows_by_key(mapping: Mapping, list_name: str) -> dict[str, list[Row]]:
-    """The `[[actor]]` rows that apply to the types of `list_name`, by INI key, in the mapping's order."""
-    rows: dict[str, list[Row]] = {}
+def _targets_by_key(mapping: Mapping, list_name: str) -> dict[str, list[tuple[str, str]]]:
+    """The trait and field each key of a type of `list_name` goes to, by the rows that apply to the list,
+    in the mapping's order."""
+    targets: dict[str, list[tuple[str, str]]] = {}
     for row in mapping.actor_rows:
         if not row.lists or list_name in row.lists:
-            rows.setdefault(row.ini, []).append(row)
-    return rows
+            targets.setdefault(row.ini, []).append((row.trait, row.field))
+    for spawner in mapping.spawner_rows:
+        if not spawner.lists or list_name in spawner.lists:
+            for key in (spawner.type_key, spawner.count_key):
+                targets.setdefault(key, []).append((spawner.trait, spawner.field))
+    return targets
 
 
 def unmatched_types(rules: IniFile, mapping: Mapping, actors: dict[str, Node]) -> list[Finding]:
@@ -293,9 +302,11 @@ def _listed_sections(rules: IniFile, mapping: Mapping, actors: dict[str, Node]) 
 
 
 def _weapon_sections(rules: IniFile, weapons: dict[str, Node]) -> list[IniSection]:
-    """The weapon sections of the rules that have a weapon of ours."""
+    """The weapon sections of the rules (those with a Warhead key) that have a weapon of ours."""
     ours = {name.casefold() for name in weapons}
-    return [section for section in rules.sections() if section.name.casefold() in ours]
+    return [
+        section for section in rules.sections() if WARHEAD_KEY in section and section.name.casefold() in ours
+    ]
 
 
 def _unmapped_counts(sections: list[IniSection], mapped: frozenset[str]) -> dict[str, tuple[int, str]]:

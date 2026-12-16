@@ -1642,15 +1642,20 @@ Decision: a utility command of ours, `--effective-rules-json`, loads the ruleset
 the game does and prints every actor's traits with every field the engine loaded,
 defaults included, and every weapon with its warheads under their YAML keys. The diff
 runs the importer in-process on the extracted rules and compares each value it writes
-with the effective one, after normalising both texts; it also reports the mapping rows
-the importer skipped because the actor lacks the trait, the INI types without an actor,
-the values that didn't convert, and the INI keys no row reads.
+with the effective one, after normalising both texts; it also reports the keys of a
+type's section that rows selected by the type's keys (`[[actor]]` and `[[spawner]]`)
+map but the importer skipped because the actor lacks the trait, the INI types and
+weapons without one of ours, the values that didn't convert, and the INI keys no row
+reads. Rows that select actors by a trait of ours apply only where it is, and an
+inheritance the import adds (`[[flag_inherit]]`) isn't compared: the engine's output
+has no inheritance, and M5c's immunity pass reads those flags.
 Rejected: merging the YAML in Python, which would have to repeat the engine's
 inheritance and defaults and so could agree with itself where the game doesn't;
 comparing with the git-ignored `values.yaml` alone, which can't see what the import
 skipped.
 Consequences: a finding names our actor and our trait's field, so a fix is found where
-it is made. The command loads the imported files, so its output is private like them.
+it is made; the names stay in the private listing (D-130). The command loads the imported
+files, so its output is private like them.
 
 ## D-132 — The combat checks measure the imported rules and pin nothing (2026-12-16, M5)
 Context: the feature maps pin every value their cases count on, so that no case depends

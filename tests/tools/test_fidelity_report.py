@@ -69,3 +69,11 @@ def test_private_listing_escapes_pipes_and_dashes_empty_cells() -> None:
     text = render_private([Finding(Verdict.LOST, subject="a|b", ours="x\ny")])
     assert "| lost | a\\|b | — |" in text
     assert "x y" in text
+
+
+def test_private_listing_counts_the_sections_of_an_unmapped_key() -> None:
+    text = render_private(
+        [Finding(Verdict.UNMAPPED, key="Explodes", count=12), Finding(Verdict.LOST, subject="t")]
+    )
+    assert "| unmapped | — | — | Explodes | 12 |" in text
+    assert "| lost | t | — | — | — |" in text
