@@ -76,9 +76,10 @@ always does.
 |------|--------------|-----|------|
 | An enemy soldier in sight | The brute walks up to it and punches it to death | `AttackFrontal` with a melee weapon; auto-target | `punches-soldier` |
 | Its victim dies | It plays the brute's death animation, not its own | `WithDeathAnimation@brute` | `punches-soldier` |
-| Its victim isn't human | It plays its first death animation | `WithDeathAnimation@nothuman` | `punches-not-human` |
+| Its victim isn't human | It plays its first death animation | `WithDeathAnimation@nothuman` | none: a script can't see which animation plays; the screenshots show it |
 | A vehicle or a building | The brute punches it too, by the weapon's Versus | `ValidTargets` | `punches-vehicle`, `punches-building` |
 | The target moves off | The brute follows, as any soldier does | `AttackFrontal` | `punches-soldier` (the victim starts away) |
+| It rides in an open-topped carrier | It punches what comes within its reach from aboard | `Armament@opentopped` | `punches-from-fortress` |
 | Trained | A Yuri player with a Yuri barracks may train it; a Soviet player may not | Prerequisites | `trains-at-yuri-barracks` |
 | A vehicle drives over it | Crushed or not as the game's files say | The `Crushable` row | none: the import writes it, and a map can't pin a removal the import also writes (D-083) |
 | A controller or the dominator aims at it | Taken or not as the game's files say | The `ImmuneToPsionics` row | none, as above |
@@ -109,10 +110,12 @@ Importer rows, in blocks of M4e's: the `[[removal]]` row on `Crushable`, kept to
 
 ## Test maps
 
-`brute`: the map's brutes punch with weapons of the map's own, values that differ from the
-import's, and its soldiers carry a pinned `SpawnActorOnDeath` for `BruteDeath`, whose marker
-shows a case how they died. A case per row of the table above that has one, each shown to
-fail under a break of its rule by `breaks_m4e.py`.
+`brute`: the map's brutes punch with fists of the map's own, values that differ from the
+import's, which kill a soldier with one blow and reach a cell and a half, as far as a
+passenger of the battle fortress needs. What they punch wears armor of the map's own, which
+the blow hits in full, and its soldiers carry a pinned `SpawnActorOnDeath` for
+`BruteDeath`, whose marker shows a case how they died. A case per row of the table above
+that has one, each shown to fail under a break of its rule by `breaks_m4e.py`.
 
 ## Open questions
 

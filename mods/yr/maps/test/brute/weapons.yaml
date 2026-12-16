@@ -1,0 +1,7 @@
+# The brute's fists are the test's own, whatever the import gives them: a blow every second that reaches a cell and a
+# half, as far as a passenger of the battle fortress needs to hit a soldier beside it, and kills any soldier at once.
+Punch:
+	ReloadDelay: 25
+	Range: 1c512
+	Warhead@1Dam: TargetDamage
+		Damage: 5000

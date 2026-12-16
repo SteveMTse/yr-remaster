@@ -119,7 +119,7 @@ mutation.
 | A soldier under someone's mind control | Mutates into a free brute of the firer's; the controller's slot frees | A new actor; `MindControllable` frees on death | `controlled-mutates-free` |
 | An enemy brute in the blast | It mutates into the firer's brute | The brute can mutate | `brute-mutates` |
 | The brute's moment | It appears only after the animation, not as the soldier dies | The animation's end creates it | `brute-after-animation` |
-| The victim's sub-cell taken | The brute takes another sub-cell of the cell | `FreeSubCell` | covered by `mutates-enemy`'s full cell |
+| The victim's sub-cell taken | The brute takes another sub-cell of the cell | `FreeSubCell` | `sub-cell-taken` |
 | A vehicle comes onto the cell during the animation | The brute stands on the nearest free cell | The search | `cell-taken` |
 | The firer loses during the animation | No brute | Defeated players get no new units | none: a test map can't end a player's game mid-case and go on |
 | The mutator has low power | Its charge holds until power returns | `PauseOnCondition: lowpower` | `paused-without-power` |
@@ -226,10 +226,13 @@ row.
 
 `genetic-mutation`: Tester owns a mutator, charged in seconds by the map's rules, with a
 blast of the map's own: its spread, falloff and Versus are pinned, values that differ from
-the import's. Its soldiers inherit `^Human` by the map's rules, as the import would give
-them, but for the not-human case's. Each case aims the power at a cell of its own and
-checks what it finds when the animation has played, with a case per row of the table
-above, and `breaks_m4e.py` shows each case failing under a break of the rule it guards.
+the import's. Its soldiers are human by its rules whatever the import makes them, but for
+one of its own that inherits `^NotHuman`. Each case aims the power at a cell of its own and
+checks what it finds when the animation has played, with a case per row of the table above,
+and `breaks_m4e.py` shows each case failing under a break of the rule it guards, but
+`sub-cell-taken`, which only the engine's code decides. A break must leave the cases before
+its own passing, so the brute's moment, which any brute that rises at once breaks, runs
+first.
 
 ## Open questions
 

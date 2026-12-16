@@ -165,12 +165,17 @@ lists.
 ## Test maps
 
 `psychic-reveal`: keeps the fog and the shroud, as the spy plane's map does, so the script
-can tell what Tester sees. Tester, a Yuri player, owns a powered sensor; Enemy's units,
-which hold their fire, take attack orders as a player gives them, through the new
-scripting method `OrderAttack` (D-097), since a script's `Attack` draws no order line. Its
-rules pin the sensor's range, the reveal's charge and radius, values that differ from the
-import's. A case per row of the table above that has one, each shown to fail under a break
-of its rule by `breaks_m4e.py`.
+can tell what Tester sees. Tester, a Yuri player, builds and places a sensor as a player
+does; the units, gunners of the map's own whose guns reach two cells, hold their fire and
+take attack orders as a player gives them, through the new scripting method `OrderAttack`
+(D-097), since a script's `Attack` draws no order line, while a hunter of the map's fires at
+will. Its rules pin the sensor's range and power, the reveal's charge and radius, and the
+plants' power, values that differ from the import's. A case per row of the table above that
+has one, each shown to fail under a break of its rule by `breaks_m4e.py` but where only the
+engine's code decides, as for allies' and the owner's own units, a dead unit's line and a
+target a unit takes up itself, which the report names; the reveal's two cases come last, the
+one that needs its camera only to stand before the one that needs it to see, so that a break
+of either fails its own case first.
 
 ## Open questions
 
