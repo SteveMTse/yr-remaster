@@ -1,0 +1,147 @@
+"""Tests for tools/fidelity/explanations.py: the hand-written reasons that explain findings."""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "fidelity"))
+
+from explanations import Explanation, ExplanationError, apply, load_explained
+from findings import Finding, Verdict
+
+
+def test_load_reads_entries() -> None:
+    assert load_explained(
+        '[[explained]]\nverdict = "overridden"\nreason = "why"\nsubject = "tsoldier"\npath = "Health.HP"\n'
+    ) == [Explanation(Verdict.OVERRIDDEN, "why", subject="tsoldier", path="Health.HP")]
+
+
+def test_load_empty_text() -> None:
+    assert load_explained("") == []
+
+
+def test_load_rejects_unknown_key() -> None:
+    with pytest.raises(ExplanationError, match="entry 1: unknown key colour"):
+        load_explained('[[explained]]\nverdict = "lost"\nreason = "r"\ncolour = "x"\n')
+
+
+def test_load_rejects_missing_reason() -> None:
+    with pytest.raises(ExplanationError, match="entry 1: reason is required"):
+        load_explained('[[explained]]\nverdict = "lost"\n')
+
+
+def test_load_rejects_match_verdict() -> None:
+    with pytest.raises(ExplanationError, match="verdict match cannot be explained"):
+        load_explained('[[explained]]\nverdict = "match"\nreason = "r"\n')
+
+
+def test_load_rejects_bad_toml() -> None:
+    with pytest.raises(ExplanationError, match=r"explained\.toml"):
+        load_explained("[[explained")
+
+
+def test_matches_by_wildcard_path() -> None:
+    e = Explanation(Verdict.OVERRIDDEN, "r", path="Versus.*")
+    assert e.matches(Finding(Verdict.OVERRIDDEN, path="Versus"))
+    assert e.matches(Finding(Verdict.OVERRIDDEN, path="Versus.heavy"))
+    assert not e.matches(Finding(Verdict.OVERRIDDEN, path="VersusX"))
+
+
+def test_matches_needs_same_verdict() -> None:
+    assert not Explanation(Verdict.LOST, "r").matches(Finding(Verdict.OVERRIDDEN))
+
+
+def test_apply_explains_first_match() -> None:
+    f = Finding(Verdict.LOST, subject="tsoldier", path="Health.HP")
+    explanations = [
+        Explanation(Verdict.LOST, "first", subject="tsoldier"),
+        Explanation(Verdict.LOST, "second"),
+    ]
+    expected = [f.explained("first"), Finding(Verdict.STALE, reason="explains no lost finding")]
+    assert apply([f], explanations) == expected
+
+
+def test_apply_never_explains_match() -> None:
+    m = Finding(Verdict.MATCH, subject="tsoldier")
+    explanations = [Explanation(Verdict.LOST, "r", subject="tsoldier")]
+    expected = [m, Finding(Verdict.STALE, subject="tsoldier", reason="explains no lost finding")]
+    assert apply([m], explanations) == expected
+
+
+def test_apply_keeps_input() -> None:
+    findings = [Finding(Verdict.LOST)]
+    apply(findings, [Explanation(Verdict.LOST, "r")])
+    assert findings == [Finding(Verdict.LOST)]
+
+
+def test_one_explanation_explains_every_finding_it_matches() -> None:
+    findings = [Finding(Verdict.LOST, subject="tsoldier"), Finding(Verdict.LOST, subject="tsniper")]
+    assert apply(findings, [Explanation(Verdict.LOST, "r")]) == [f.explained("r") for f in findings]
+
+
+def test_a_list_of_subjects_and_keys_covers_each_name_it_lists() -> None:
+    (entry,) = load_explained(
+        '[[explained]]\nverdict = "unmapped"\nreason = "r"\nsubjects = ["a", "b"]\nkeys = ["K"]\n'
+    )
+    assert entry.matches(Finding(Verdict.UNMAPPED, subject="b", key="K"))
+    assert not entry.matches(Finding(Verdict.UNMAPPED, subject="c", key="K"))
+    assert not entry.matches(Finding(Verdict.UNMAPPED, subject="a", key="L"))
+
+
+def test_each_name_of_a_list_that_explains_nothing_is_stale_on_its_own() -> None:
+    entry = Explanation(Verdict.UNAPPLIED, "r", subjects=("a", "b", "c"), keys=("K", "L"))
+    findings = [Finding(Verdict.UNAPPLIED, subject="b", key="K")]
+    result = apply(findings, [entry])
+    assert result[0] == findings[0].explained("r")
+    assert [(f.verdict, f.subject, f.key) for f in result[1:]] == [
+        (Verdict.STALE, "a", ""),
+        (Verdict.STALE, "c", ""),
+        (Verdict.STALE, "", "L"),
+    ]
+
+
+def test_a_used_list_entry_is_not_stale() -> None:
+    entry = Explanation(Verdict.UNMATCHED, "r", subjects=("a", "b"))
+    findings = [Finding(Verdict.UNMATCHED, subject="a"), Finding(Verdict.UNMATCHED, subject="b")]
+    assert apply(findings, [entry]) == [finding.explained("r") for finding in findings]
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ('subjects = ["a"]\nsubject = "a"\n', r"subjects and subject together"),
+        ("subjects = []\n", r"subjects must be a non-empty list"),
+        ('keys = ["K", 1]\n', r"keys must be a non-empty list"),
+    ],
+)
+def test_a_malformed_list_of_names_is_refused(body: str, message: str) -> None:
+    with pytest.raises(ExplanationError, match=message):
+        load_explained(f'[[explained]]\nverdict = "unmapped"\nreason = "r"\n{body}')
+
+
+@pytest.mark.parametrize(
+    ("pattern", "key", "matched"),
+    [
+        pytest.param("Voice*", "VoiceSelect", True, id="prefix"),
+        pytest.param("*Sound", "DieSound", True, id="suffix"),
+        pytest.param("Voice*", "voiceSelect", False, id="case-sensitive"),
+        pytest.param("Voice*", "Voice", True, id="empty-rest"),
+        pytest.param("Cameo[1]", "Cameo1", False, id="brackets-are-literal"),
+        pytest.param("Cameo?", "Cameo1", False, id="question-mark-is-literal"),
+    ],
+)
+def test_a_key_may_be_a_pattern(pattern: str, key: str, matched: bool) -> None:
+    for entry in (
+        Explanation(Verdict.UNMAPPED, "r", key=pattern),
+        Explanation(Verdict.UNMAPPED, "r", keys=(pattern,)),
+    ):
+        assert entry.matches(Finding(Verdict.UNMAPPED, key=key)) is matched
+
+
+def test_a_key_pattern_that_matches_nothing_is_stale() -> None:
+    entry = Explanation(Verdict.UNMAPPED, "r", keys=("Voice*", "*Sound"))
+    result = apply([Finding(Verdict.UNMAPPED, key="VoiceMove")], [entry])
+    assert [(f.verdict, f.key) for f in result[1:]] == [(Verdict.STALE, "*Sound")]
