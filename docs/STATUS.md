@@ -56,6 +56,24 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 M4c's report plans M4d; M3c's report outlines M4e to M4g.
 
+## M4g tasks
+
+Branch `m4g-effects`, built in parallel with M4d's last steps (D-087).
+
+- [x] Design notes `design/berserk-gas.md`, `design/virus-cloud.md` and
+      `design/disc-drain.md`, each edge case with its test-map case; D-120 to D-127
+- [ ] Interfaces as compiling stubs; the core tests
+- [ ] The berserk gas: its warhead, the berserk unit, the area fire, the lint; the
+      chaos drone
+- [ ] The poison cloud: the gas, its warheads; the virus
+- [ ] The drain: its warhead, the drainable buildings; the floating disc
+- [ ] Importer rows: the gas's time, the poison cloud, the drainable buildings, the
+      effect images
+- [ ] Test maps `berserk-gas`, `virus-cloud` and `disc-drain`, each case shown to fail
+      when what it checks is broken
+- [ ] Every commit built and tested on its own; every test map on the last commit
+- [ ] Screenshots; the independent reviews and their fixes; report; PR
+
 ## Left for later
 
 - **The dominator and a submarine under water** (open question 8 of the design note): no map
