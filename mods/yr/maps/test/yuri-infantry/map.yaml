@@ -65,6 +65,15 @@ Actors:
 	SoldSovietYard: nacnst
 		Owner: Tester
 		Location: 110,14
+	SoldAlliedNavalYard: gayard
+		Owner: Tester
+		Location: 100,4
+	SoldSovietNavalYard: nayard
+		Owner: Tester
+		Location: 110,4
+	SoldYuriNavalYard: yayard
+		Owner: Tester
+		Location: 120,4
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 

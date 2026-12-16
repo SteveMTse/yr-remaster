@@ -15,10 +15,10 @@
      elite-initiate-fires-...       the same three, each with an elite initiate, which fires its elite weapons;
      dogs-from-captured-barracks    both dogs are refused until Tester takes a barracks, and then only the dog of
                                     the side whose barracks it took is trained;
-     crew-on-sale                   a sold Yuri barracks leaves an initiate, and each construction yard made for
-                                    Tester, Yuri, Allied or Soviet, its Yuri engineer alone;
-     crew-on-death                  every Yuri building, destroyed in turn, leaves its own crew, and the naval yard
-                                    and the psychic tower none;
+     crew-on-sale                   a sold Yuri barracks leaves an initiate, each construction yard made for Tester,
+                                    Yuri, Allied or Soviet, its Yuri engineer alone, and each naval yard nothing;
+     crew-on-death                  every Yuri building, destroyed in turn, leaves its own crew, and the naval yard,
+                                    the psychic tower and the wall none;
      captured-building-crew         a Soviet barracks that Tester takes from Enemy and sells leaves a conscript.
    The crew cases count every soldier type a crew could hold, so a crew of the wrong side's soldiers fails as surely
    as a missing one.
@@ -65,7 +65,7 @@ CaseSoldierTypes = { "ydog", "yadog", "e2.open", "e2.open.elite", "e2.garrison",
 DeathCell = CPos.New(90, 4)
 
 -- Every Yuri building and the soldiers it leaves when destroyed, as our rules list them (D-086); a type it leaves
--- none of is left out. The naval yard and the psychic tower leave none.
+-- none of is left out. The naval yard, the psychic tower and the wall leave none.
 Survivors = {
 	{ type = "yacnst", crew = { yengineer = 1, init = 6 } },
 	{ type = "yapowr", crew = { init = 3 } },
@@ -77,7 +77,8 @@ Survivors = {
 	{ type = "yatech", crew = { init = 9 } },
 	{ type = "naclon", crew = { init = 4 } },
 	{ type = "yayard", crew = {} },
-	{ type = "yapsyt", crew = {} }
+	{ type = "yapsyt", crew = {} },
+	{ type = "gafwll", crew = {} }
 }
 
 -- Enemy's barracks, which the dogs case takes.
@@ -86,10 +87,11 @@ EnemyBarracks = nil
 -- Allied's barracks, taken by the dogs case for the allied dog.
 AlliedBarracks = nil
 
--- The barracks and the three construction yards that crew-on-sale sells, and the Soviet barracks that
--- captured-building-crew takes and sells, which the map places: a building a script creates plays its build-up
--- first, during which it can't be sold.
+-- The barracks, the three construction yards and the three naval yards that crew-on-sale sells, and the Soviet
+-- barracks that captured-building-crew takes and sells, which the map places: a building a script creates plays its
+-- build-up first, during which it can't be sold.
 -- luacheck: read globals SoldBarracks SoldYard SoldAlliedYard SoldSovietYard TakenBarracks
+-- luacheck: read globals SoldAlliedNavalYard SoldSovietNavalYard SoldYuriNavalYard
 
 -- Returns the number of actors of the type the player owns.
 CountOf = function(player, actorType)
@@ -361,8 +363,9 @@ KillInTurn = function(case, index, onKilled)
 end
 
 -- The map gives Tester a Yuri barracks and three construction yards, Yuri, Allied and Soviet, each of which leaves
--- its crew when sold. The test's costs (rules.yaml) let the barracks' sale pay for one initiate and each yard's for
--- its Yuri engineer and no initiate, so each count is exact whatever the import gives.
+-- its crew when sold, and three naval yards, which leave none, as upstream's leave none to any side. The test's costs
+-- (rules.yaml) let the barracks' sale pay for one initiate and each yard's for its Yuri engineer and no initiate, so
+-- each count is exact whatever the import gives, and each naval yard's for an initiate, which its rules keep back.
 RunCrewOnSale = function(onDone)
 	local case = "crew-on-sale"
 
@@ -371,16 +374,20 @@ RunCrewOnSale = function(onDone)
 		{ building = SoldBarracks, crew = { init = 1 } },
 		{ building = SoldYard, crew = { yengineer = 1 } },
 		{ building = SoldAlliedYard, crew = { yengineer = 1 } },
-		{ building = SoldSovietYard, crew = { yengineer = 1 } }
+		{ building = SoldSovietYard, crew = { yengineer = 1 } },
+		{ building = SoldAlliedNavalYard, crew = {} },
+		{ building = SoldSovietNavalYard, crew = {} },
+		{ building = SoldYuriNavalYard, crew = {} }
 	}
 
 	SellInTurn(case, sales, 1, function()
-		TestMap.Report(case, true, "the sold barracks left an initiate, and each sold yard its Yuri engineer alone")
+		TestMap.Report(case, true,
+			"the sold barracks left an initiate, each sold yard its Yuri engineer alone and each naval yard nothing")
 		ClearSoldiers(onDone)
 	end)
 end
 
--- Every Yuri building, destroyed, leaves its crew, and the naval yard and the psychic tower none.
+-- Every Yuri building, destroyed, leaves its crew, and the naval yard, the psychic tower and the wall none.
 RunCrewOnDeath = function(onDone)
 	local case = "crew-on-death"
 

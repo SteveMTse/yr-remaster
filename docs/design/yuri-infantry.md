@@ -128,15 +128,18 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 - **Sold.** `^Building` gets a third block, `SpawnActorsOnSell@yuri`, for the Yuri country,
   whose `ActorTypes` is the initiate and which budgets as the other two do. The two yards'
   Yuri blocks, which the Yuri yard inherits, add a Yuri engineer to their `ActorTypes`, as
-  M3's Soviet blocks add a Soviet one.
+  M3's Soviet blocks add a Soviet one. The Allied and Soviet naval yards drop the Yuri
+  block, as upstream's drop every side's, and the Yuri naval yard inherits the Soviet one's,
+  so no naval yard leaves a crew; nor does the wall, whose kind, upstream's `^Wall`, has no
+  block.
 - **Destroyed.** Each Yuri building gets as many initiates as the Soviet building of its
   role leaves, the yard's engineer a Yuri engineer: the yard, the barracks, the factory, the
   tech centre, the reactor and the vats their counterparts' numbers; the slave miner's
   deployed form the refinery's; the grinder, which units drive into as they drive into a
   service depot, the depot's; the dominator the two superweapons'. A list that a Yuri
   building inherits keeps its counterpart's kinds of damage, and a new one names the same
-  kinds. The naval yard and the psychic tower leave none, as upstream's naval yard and
-  defences don't.
+  kinds. The naval yard, the psychic tower and the wall leave none, as upstream's naval
+  yard, defences and walls don't.
 
 ## Edge cases
 
@@ -170,7 +173,8 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 | A Yuri player captures a Soviet or Allied barracks | It trains that side's dog for the Yuri side | The dogs' prerequisites | `dogs-from-captured-barracks` |
 | A Yuri building is sold | Initiates come out; from a yard, its Yuri engineer | D-086 | `crew-on-sale` |
 | A Yuri player sells an Allied or a Soviet yard made for it | Its Yuri engineer comes out | The yards' Yuri blocks (D-086) | `crew-on-sale` |
-| A Yuri building is destroyed, the dominator among them | Its initiates come out, and a yard's Yuri engineer; the naval yard and the psychic tower leave none | D-086 | `crew-on-death`, every Yuri building in turn |
+| A Yuri player sells a naval yard of any side | No one comes out | The naval yards drop the Yuri block, as upstream's drop every side's (D-086) | `crew-on-sale` |
+| A Yuri building is destroyed, the dominator among them | Its initiates come out, and a yard's Yuri engineer; the naval yard, the psychic tower and the wall leave none | D-086 | `crew-on-death`, every Yuri building in turn |
 | A building a Yuri player captured is sold | Its builder's crew comes out | The block is fixed when the building is made | `captured-building-crew` |
 
 ## Alternatives

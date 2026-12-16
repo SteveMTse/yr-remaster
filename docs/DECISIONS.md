@@ -1576,7 +1576,8 @@ Yuri side, and M4c's Yuri buildings leave no survivors.
 Decision: `^Building` gets a block for the Yuri country, whose soldiers are the
 initiate, and the yards' blocks add a Yuri engineer, as M3's add a Soviet one. Each Yuri
 building leaves as many initiates as the Soviet building of its role, the yard's
-engineer a Yuri engineer; the dominator leaves the superweapons' number.
+engineer a Yuri engineer; the dominator leaves the superweapons' number. The naval yards
+drop the Yuri block, as upstream's drop every side's, so none leaves a crew when sold.
 Rejected for now: an importer row that counts each building's crews from Wenbo's files.
 It is the faithful end state, but the same row would change every Allied and Soviet
 building's crews, upstream's among them, which belongs with M5's rules diff, as D-080
