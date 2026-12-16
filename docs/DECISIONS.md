@@ -1687,3 +1687,17 @@ Decision: `disk` is an `^Aircraft` with `CanHover`, `VTOL` and `CanSlide` that a
 with `AttackFrontal`, as upstream's Kirov does, built by the war factory.
 Rejected: a ground unit with a hover locomotor.
 Consequences: anti-air weapons hit it and anti-ground ones don't, as they do the Kirov.
+
+## D-129 — The rules import follows Inherits before it removes a trait (2026-12-16, M4)
+Context: the import's `-Trait:` overrides reach every actor that inherits the one they are
+written on. The engine refused a child's removal of a trait that its parent's removal had
+taken already, and a parent's removal would take the trait from a child whose own flags
+keep it.
+Decision: the rules index also gives each block's children in the order of the rules'
+files (its shape). `inheritance.py` resolves the shapes as the engine resolves Inherits,
+checks them against the index's resolved traits, writes each removal only where the trait
+is still there, and refuses a removal that would reach a child that keeps the trait.
+Rejected: immunity as a template or a condition, which children inherit the same way; a
+MiniYaml reader in Python, a second parser to keep in step with the engine's.
+Consequences: a future removal row that reaches such a child fails the import, naming the
+child; giving the child its trait back, from the index, is not built.

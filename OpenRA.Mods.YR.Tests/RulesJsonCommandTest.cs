@@ -26,13 +26,40 @@ namespace OpenRA.Mods.YR.Tests
 			return MiniYaml.Merge(new[] { MiniYaml.FromString(yaml, "test.yaml") });
 		}
 
-		static JsonElement Write(List<MiniYamlNode> rules, List<MiniYamlNode> weapons)
+		static JsonElement Write(List<MiniYamlNode> rules, List<MiniYamlNode> weapons, params string[] ruleFiles)
 		{
+			var shapes = new List<IReadOnlyCollection<MiniYamlNode>>();
+			for (var i = 0; i < ruleFiles.Length; i++)
+				shapes.Add(MiniYaml.FromString(ruleFiles[i], $"file{i}.yaml"));
+
 			using var stream = new MemoryStream();
 			using (var writer = new Utf8JsonWriter(stream))
-				RulesJsonCommand.WriteJson(rules, weapons, writer);
+				RulesJsonCommand.WriteJson(rules, weapons, shapes, writer);
 
 			return JsonDocument.Parse(stream.ToArray()).RootElement.Clone();
+		}
+
+		// A shape as text: each [key, parent] pair as key=parent, or the key alone when the parent is null.
+		static string[] Shape(JsonElement shapes, string name)
+		{
+			var pairs = new List<string>();
+			foreach (var pair in shapes.GetProperty(name).EnumerateArray())
+			{
+				Assert.That(pair.GetArrayLength(), Is.EqualTo(2));
+				var key = pair[0].GetString();
+				pairs.Add(pair[1].ValueKind == JsonValueKind.Null ? key : $"{key}={pair[1].GetString()}");
+			}
+
+			return pairs.ToArray();
+		}
+
+		static string[] Names(JsonElement shapes)
+		{
+			var names = new List<string>();
+			foreach (var property in shapes.EnumerateObject())
+				names.Add(property.Name);
+
+			return names.ToArray();
 		}
 
 		// Follows keys down through the nested "nodes" objects, starting at an object of nodes.
@@ -126,6 +153,59 @@ namespace OpenRA.Mods.YR.Tests
 
 			var error = Assert.Throws<InvalidOperationException>(() => Write(nodes, new List<MiniYamlNode>()));
 			Assert.That(error.Message, Is.EqualTo("test.yaml:4: duplicate key HP"));
+		}
+
+		[Test]
+		public void ShapesGiveEachBlocksChildrenInFileOrderWithTheParentsTheyInherit()
+		{
+			var shapes = Write(
+				new List<MiniYamlNode>(),
+				new List<MiniYamlNode>(),
+				"^Unit:\n\tHealth:\n\t\tHP: 1\ntank:\n\tInherits: ^Unit\n\t-Health:\n",
+				"tank:\n\tArmor:\n\tInherits@b: ^Other\n^Other:\n\tMobile:\n").GetProperty("shapes");
+
+			Assert.That(Names(shapes), Is.EqualTo(new[] { "^Unit", "tank", "^Other" }));
+			Assert.That(Shape(shapes, "^Unit"), Is.EqualTo(new[] { "Health" }));
+			Assert.That(Shape(shapes, "tank"), Is.EqualTo(new[] { "Inherits=^Unit", "-Health", "Armor", "Inherits@b=^Other" }));
+			Assert.That(Shape(shapes, "^Other"), Is.EqualTo(new[] { "Mobile" }));
+		}
+
+		[Test]
+		public void ABlockRepeatedInOneFileKeepsBothPartsInOrder()
+		{
+			var shapes = Write(
+				new List<MiniYamlNode>(), new List<MiniYamlNode>(), "dog:\n\tHealth:\ncat:\n\tMobile:\ndog:\n\tInherits: ^Pet\n")
+				.GetProperty("shapes");
+
+			Assert.That(Shape(shapes, "dog"), Is.EqualTo(new[] { "Health", "Inherits=^Pet" }));
+		}
+
+		[Test]
+		public void ATopLevelRemovalHasNoShapeOfItsOwn()
+		{
+			var shapes = Write(new List<MiniYamlNode>(), new List<MiniYamlNode>(), "tank:\n\tHealth:\n", "-tank:\n")
+				.GetProperty("shapes");
+
+			Assert.That(Names(shapes), Is.EqualTo(new[] { "tank" }));
+			Assert.That(Shape(shapes, "tank"), Is.EqualTo(new[] { "Health" }));
+		}
+
+		[Test]
+		public void AnInheritsWithNoParentIsWrittenAsNull()
+		{
+			var shapes = Write(new List<MiniYamlNode>(), new List<MiniYamlNode>(), "tank:\n\tInherits:\n").GetProperty("shapes");
+
+			var pair = shapes.GetProperty("tank")[0];
+			Assert.That(pair[0].GetString(), Is.EqualTo("Inherits"));
+			Assert.That(pair[1].ValueKind, Is.EqualTo(JsonValueKind.Null));
+		}
+
+		[Test]
+		public void WithoutRuleFilesTheShapesAreEmpty()
+		{
+			var root = Write(new List<MiniYamlNode>(), new List<MiniYamlNode>());
+
+			Assert.That(root.GetProperty("shapes").EnumerateObject(), Is.Empty);
 		}
 
 		[Test]

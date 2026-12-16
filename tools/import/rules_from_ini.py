@@ -21,11 +21,13 @@ from typing import TypeVar
 
 import csf_to_fluent
 import footprints
+import inheritance
 import mind_control
 import miniyaml
 from conversions import CONVERSIONS, OCCUPIER_CARGO_TYPE, ConversionError, csf_key, ini_bool, versus
 from csf import CsfError, parse_csf
 from extract_game_files import Runner, utility_command, utility_environment
+from inheritance import InheritanceError, Shape
 from ini import IniError, IniFile, IniSection, read_ini
 from miniyaml import MiniYamlError, Node, Tree
 from output_paths import OutputPathError, check_output_path, write_atomically
@@ -707,17 +709,31 @@ def _nodes(data: object, what: str) -> dict[str, Node]:
 
 def index_from_json(text: str) -> tuple[dict[str, Node], dict[str, Node]]:
     """Parse the engine's rules index into its actor and weapon trees."""
+    data = _index_data(text)
+    return _nodes(data["actors"], "actors"), _nodes(data["weapons"], "weapons")
+
+
+def shapes_from_json(text: str) -> dict[str, Shape]:
+    """Parse the rules' shapes out of the engine's rules index; an index without them describes none."""
+    try:
+        return inheritance.shapes_from_json(_index_data(text).get("shapes", {}))
+    except InheritanceError as e:
+        raise RulesImportError(f"index: {e}") from e
+
+
+def _index_data(text: str) -> dict[str, object]:
+    """The rules index's top-level object: actors and weapons, and maybe the rules' shapes."""
     try:
         data = json.loads(text)
     except ValueError as e:
         raise RulesImportError(f"index: not JSON: {e}") from e
     if not isinstance(data, dict):
         raise RulesImportError("index: the top level must be an object")
-    if set(data) != {"actors", "weapons"}:
+    if not {"actors", "weapons"} <= set(data) <= {"actors", "weapons", "shapes"}:
         found = ", ".join(sorted(data)) or "nothing"
-        raise RulesImportError(f"index: expected exactly 'actors' and 'weapons', found {found}")
+        raise RulesImportError(f"index: expected 'actors' and 'weapons', and maybe 'shapes', found {found}")
 
-    return _nodes(data["actors"], "actors"), _nodes(data["weapons"], "weapons")
+    return data
 
 
 def _last_line(stream: str) -> str:
@@ -736,6 +752,17 @@ def load_index(
     run: Runner | None = None,
 ) -> tuple[dict[str, Node], dict[str, Node]]:
     """Ask the engine for its resolved rules and parse them."""
+    return index_from_json(load_index_text(repo_root, mod=mod, dotnet=dotnet, run=run))
+
+
+def load_index_text(
+    repo_root: pathlib.Path,
+    *,
+    mod: str,
+    dotnet: str,
+    run: Runner | None = None,
+) -> str:
+    """Ask the engine for its rules index, as JSON text."""
     runner: Runner = subprocess.run if run is None else run
     command = utility_command(repo_root, mod, ["--rules-json"], dotnet)
     try:
@@ -755,7 +782,7 @@ def load_index(
         suffix = f": {detail}" if detail else ""
         raise RulesImportError(f"index: the engine utility failed with exit code {code}{suffix}")
 
-    return index_from_json(completed.stdout)
+    return completed.stdout
 
 
 def _by_folded_name(nodes: dict[str, Node], what: str) -> dict[str, str]:
@@ -970,23 +997,34 @@ def _import_removals(
     actors: dict[str, Node],
     tree: Tree,
     summary: ImportSummary,
+    *,
+    shapes: dict[str, Shape],
 ) -> None:
     """Remove each trait of a `[[removal]]` row from the mapped actors whose section gives its flag the row's
     `removes_if`.
 
     A section that lacks the flag, or gives it a value that isn't a boolean, leaves the actor as it is. The
-    removal is a `-Trait:` override, written only for a trait the actor's resolved rules have.
+    removal is a `-Trait:` override, written only for a trait the actor still has once its parents' removals
+    are made; a parent's removal that would reach an actor whose own flags keep the trait is refused (D-129).
     """
+    wanted: dict[str, list[str]] = {}
     for actor_key, section, node in _mapped_actors(rules, mapping, actors):
         for row in mapping.removal_rows:
             flag = section.get(row.ini)
             if flag is None or ini_bool(flag.text, default=not row.removes_if) != row.removes_if:
                 continue
-            for trait in row.traits:
-                if trait in node.nodes:
-                    _child(tree, actor_key)[f"-{trait}"] = Node(None, {})
-                    summary.values += 1
-                    summary.changed += 1
+            wanted.setdefault(actor_key, []).extend(trait for trait in row.traits if trait in node.nodes)
+
+    traits = {key: frozenset(node.nodes) for key, node in actors.items()}
+    try:
+        written = inheritance.removals_to_write(shapes, traits, wanted)
+    except InheritanceError as e:
+        raise RulesImportError(f"removals: {e}") from e
+    for actor_key, removed in written.items():
+        for trait in removed:
+            _child(tree, actor_key)[f"-{trait}"] = Node(None, {})
+            summary.values += 1
+            summary.changed += 1
 
 
 def _split_list(text: str) -> list[str]:
@@ -2089,17 +2127,20 @@ def import_rules(
     actors: dict[str, Node],
     weapons: dict[str, Node],
     string_keys: frozenset[str],
+    *,
+    shapes: dict[str, Shape] | None = None,
 ) -> tuple[Tree, Tree, ImportSummary]:
     """Import the mapped values of `rules` into an actor tree and a weapon tree.
 
     `string_keys` are the keys of the imported string table's messages, which string labels may name.
+    `shapes` are the rules' shapes from the index; without them each actor is taken to inherit nothing.
     """
     actor_tree: Tree = {}
     weapon_tree: Tree = {}
     summary = ImportSummary()
     _import_actors(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     _import_actor_weapons(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
-    _import_removals(rules, mapping, actors, actor_tree, summary)
+    _import_removals(rules, mapping, actors, actor_tree, summary, shapes=shapes or {})
     controllers = _import_controllers(rules, mapping, actors, actor_tree, summary)
     _import_overloads(rules, mapping, actors, actor_tree, summary, controllers=controllers)
     _import_flag_inherits(rules, mapping, actors, actor_tree, summary)
@@ -2207,11 +2248,14 @@ def main(argv: list[str] | None = None) -> int:
         string_keys = csf_to_fluent.message_keys(parse_csf(args.csf.read_bytes()))
         mapping = load_mapping(args.mapping.read_text(encoding="utf-8"))
         if args.index is None:
-            actors, weapons = load_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
+            index_text = load_index_text(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
         else:
-            actors, weapons = index_from_json(args.index.read_text(encoding="utf-8"))
+            index_text = args.index.read_text(encoding="utf-8")
+        actors, weapons = index_from_json(index_text)
 
-        actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys)
+        actor_tree, weapon_tree, summary = import_rules(
+            rules, mapping, actors, weapons, string_keys, shapes=shapes_from_json(index_text)
+        )
         import_footprints(rules, art, actors, actor_tree, summary)
         rules_text = render(actor_tree)
         weapons_text = render(weapon_tree)

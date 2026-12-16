@@ -329,6 +329,22 @@ def test_index_errors(text: str) -> None:
         r.index_from_json(text)
 
 
+def test_an_index_may_carry_the_rules_shapes() -> None:
+    text = '{"actors": {"tpet": {}}, "weapons": {}, "shapes": {"tpet": [["Inherits", "^Pet"]], "^Pet": []}}'
+    actors, _ = r.index_from_json(text)
+    assert list(actors) == ["tpet"]
+    assert r.shapes_from_json(text) == {"tpet": (("Inherits", "^Pet"),), "^Pet": ()}
+
+
+def test_an_index_without_shapes_describes_none() -> None:
+    assert r.shapes_from_json(_index()) == {}
+
+
+def test_malformed_shapes_are_an_index_error() -> None:
+    with pytest.raises(r.RulesImportError, match=r"^index: shapes: tpet: Inherits names no parent$"):
+        r.shapes_from_json('{"actors": {}, "weapons": {}, "shapes": {"tpet": [["Inherits", null]]}}')
+
+
 def test_index_errors_name_the_path() -> None:
     text = '{"actors": {"tinfantry": {"nodes": {"Health": {"nodes": {"HP": {"value": 1}}}}}}, "weapons": {}}'
     with pytest.raises(r.RulesImportError, match=r"tinfantry/Health/HP"):
@@ -579,13 +595,11 @@ def test_main_runs_the_engine_for_the_index(
 ) -> None:
     calls: list[dict[str, str]] = []
 
-    def load_index(
-        repo_root: pathlib.Path, *, mod: str, dotnet: str
-    ) -> tuple[dict[str, miniyaml.Node], dict[str, miniyaml.Node]]:
+    def load_index_text(repo_root: pathlib.Path, *, mod: str, dotnet: str) -> str:
         calls.append({"root": str(repo_root), "mod": mod, "dotnet": dotnet})
-        return r.index_from_json(_index())
+        return _index()
 
-    monkeypatch.setattr(r, "load_index", load_index)
+    monkeypatch.setattr(r, "load_index_text", load_index_text)
     rules = tmp_path / "rulesmd.ini"
     rules.write_bytes(RULES.encode("cp1252"))
     code = r.main(
@@ -778,7 +792,12 @@ def _import_with(
     """Import `rules` with a mapping read from TOML text and return the plain trees and summary."""
     actors, weapons = r.index_from_json(index or TABLE_INDEX)
     actor_tree, weapon_tree, summary = r.import_rules(
-        ini.parse_ini(rules, "rulesmd.ini"), r.load_mapping(mapping_toml), actors, weapons, string_keys
+        ini.parse_ini(rules, "rulesmd.ini"),
+        r.load_mapping(mapping_toml),
+        actors,
+        weapons,
+        string_keys,
+        shapes=r.shapes_from_json(index or TABLE_INDEX),
     )
     return _plain(actor_tree), _plain(weapon_tree), summary
 
