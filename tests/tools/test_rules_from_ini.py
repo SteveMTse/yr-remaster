@@ -481,6 +481,42 @@ def _csf_file(tmp_path: pathlib.Path, entries: list[Entry] | None = None) -> pat
     return csf
 
 
+# The art-drawn soldiers and buildings most tests list: two buildings, tplant and tyard, and one soldier.
+_ART_LIST = """\
+[ticks]
+stand = 80
+
+[[infantry]]
+image = "tman"
+art = "TMANART"
+
+[[building]]
+image = "tplant"
+art = "TPLANTART"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "tplantmk.shp"
+
+[[building]]
+image = "tyard"
+art = "TYARDART"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "tyardmk.shp"
+"""
+
+
+def _art_list_file(tmp_path: pathlib.Path, text: str = _ART_LIST) -> pathlib.Path:
+    """The art list for a command line: the test's own, never the committed one that milestones edit."""
+    art_list = tmp_path / "art_sequences.toml"
+    art_list.write_text(text, encoding="utf-8")
+    return art_list
+
+
 def _run_main(tmp_path: pathlib.Path, *extra: str) -> tuple[int, pathlib.Path, pathlib.Path]:
     rules = tmp_path / "rulesmd.ini"
     rules.write_bytes(RULES.encode("cp1252"))
@@ -491,6 +527,7 @@ def _run_main(tmp_path: pathlib.Path, *extra: str) -> tuple[int, pathlib.Path, p
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(rules_out), "--weapons-output", str(weapons_out), *extra,
         ]
@@ -592,6 +629,7 @@ def test_main_runs_the_engine_for_the_index(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--mod", "m", "--dotnet", "dn", "--dry-run",
             "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
         ]
@@ -1399,34 +1437,6 @@ def test_an_image_drawn_from_art_finds_its_actor_whatever_the_case() -> None:
     assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
 
 
-_ART_LIST = """\
-[ticks]
-stand = 80
-
-[[infantry]]
-image = "tman"
-art = "TMANART"
-
-[[building]]
-image = "tplant"
-art = "TPLANTART"
-
-[[building.sequence]]
-name = "make"
-key = "Buildup"
-file = "tplantmk.shp"
-
-[[building]]
-image = "tyard"
-art = "TYARDART"
-
-[[building.sequence]]
-name = "make"
-key = "Buildup"
-file = "tyardmk.shp"
-"""
-
-
 def test_the_art_list_gives_each_building_its_art_section() -> None:
     assert r.buildings_drawn_from_art(_ART_LIST) == {"tplant": "TPLANTART", "tyard": "TYARDART"}
 
@@ -1538,6 +1548,7 @@ def test_main_reports_powers_and_discounts(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index), "--mapping", str(mapping),
             "--rules-output", str(rules_out), "--weapons-output", str(weapons_out),
         ]
@@ -1560,6 +1571,7 @@ def test_main_reports_the_buildings_it_sized(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path, _ART)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(rules_out), "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
         ]
@@ -1568,6 +1580,63 @@ def test_main_reports_the_buildings_it_sized(
     written = rules_out.read_text(encoding="utf-8")
     assert "\ntplant:\n\tBuilding:\n\t\tFootprint: xxx xxx\n\t\tDimensions: 3,2\n" in written
     assert capsys.readouterr().out.splitlines()[1].endswith(" and 1 buildings' sizes")
+
+
+def _size_with_art_list(tmp_path: pathlib.Path, art_list: pathlib.Path) -> tuple[int, pathlib.Path]:
+    """The command line's exit code and rules output for one building, given `art_list`.
+
+    tplant inherits two cells square, its Image names a 4x2 section, and _ART_LIST names TPLANTART,
+    3x2, for it: the size written says which section the command line took, and no size that it took none.
+    """
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(b"[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=OTHERART\n")
+    index = tmp_path / "index.json"
+    index.write_text(_index(actors={"tplant": _node(Building=_TWO_BY_TWO)}), encoding="utf-8")
+    art = _art_file(tmp_path, "[OTHERART]\nFoundation=4x2\n" + _ART)
+    rules_out = tmp_path / "out" / "rules.yaml"
+    code = r.main(
+        [
+            "--rules", str(rules), "--art", str(art), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(art_list),
+            "--index", str(index),
+            "--rules-output", str(rules_out), "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
+        ]
+    )  # fmt: skip
+    return code, rules_out
+
+
+def test_main_sizes_a_listed_building_from_the_section_its_art_list_names(tmp_path: pathlib.Path) -> None:
+    """The list, not the building's Image, names the foundation that the sequence import draws it over."""
+    code, rules_out = _size_with_art_list(tmp_path, _art_list_file(tmp_path))
+    assert code == 0
+    written = rules_out.read_text(encoding="utf-8")
+    assert "\ntplant:\n\tBuilding:\n\t\tFootprint: xxx xxx\n\t\tDimensions: 3,2\n" in written
+
+
+def test_main_leaves_a_building_its_art_list_doesnt_name_at_its_size(tmp_path: pathlib.Path) -> None:
+    """A building whose images upstream draws keeps the size they were placed for, whatever its art says."""
+    other = _ART_LIST.replace('image = "tplant"', 'image = "tother"')
+    code, rules_out = _size_with_art_list(tmp_path, _art_list_file(tmp_path, other))
+    assert code == 0
+    assert "\ntplant:\n" not in rules_out.read_text(encoding="utf-8")
+
+
+def test_main_refuses_an_art_list_that_isnt_toml(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without the list it can't tell which buildings to size, so it writes nothing rather than guess."""
+    code, rules_out = _size_with_art_list(tmp_path, _art_list_file(tmp_path, "[[building]\n"))
+    assert code == 1
+    assert capsys.readouterr().err.startswith("rules_from_ini: list: ")
+    assert not rules_out.exists()
+
+
+def test_main_reports_a_missing_art_list(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The list is read as the rules are, so a missing file is an error that names it."""
+    code, rules_out = _size_with_art_list(tmp_path, tmp_path / "none.toml")
+    assert code == 1
+    assert "none.toml" in capsys.readouterr().err
+    assert not rules_out.exists()
 
 
 def test_main_reports_a_missing_art_file(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -1633,6 +1702,7 @@ def test_main_names_actors_from_the_string_tables_messages(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(csf),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(rules_out), "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
         ]
@@ -1737,6 +1807,7 @@ def test_main_reports_a_heavy_occupier(tmp_path: pathlib.Path, capsys: pytest.Ca
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
         ]
@@ -2186,6 +2257,7 @@ def test_main_reports_the_spawners_and_missiles_it_loaded(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(tmp_path / "out" / "rules.yaml"),
             "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
