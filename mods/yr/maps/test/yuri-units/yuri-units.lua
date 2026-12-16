@@ -61,11 +61,15 @@ SettleDelay = DateTime.Seconds(1)
 -- The hover transport is checked this often on its way, so it is seen on water however fast it crosses.
 CrossPollInterval = 5
 
--- Each far longer than the walk, the crossing or the unloading takes; a case that never sees it done fails after it.
+-- Each far longer than the walk, the crossing, the unloading or the trip to the yard takes; a case that never sees it
+-- done fails after it.
 CaptureTimeout = DateTime.Seconds(45)
 CrossTimeout = DateTime.Seconds(60)
 UnloadTimeout = DateTime.Seconds(15)
 RepairTimeout = DateTime.Seconds(60)
+
+-- A ship sent to the naval yard stops within this many cells of the yard's top left cell, and the hover transport
+-- starts far further away.
 YardReach = 6
 
 -- Trains each type of the list for Tester in turn, each its own case, and calls onDone once they are all trained.
@@ -265,7 +269,7 @@ RunVehicles = function()
 	TrainInTurn({ "ltnk", "mind", "smin" }, function()
 		Trigger.AfterDelay(SettleDelay, function()
 			if #Tester.GetActorsByType("smin") ~= 1 or #Tester.GetActorsByType("yarefn") ~= 0 then
-				TestMap.Report(case, false, "the slave miner wasn't the one undeployed miner")
+				TestMap.Report(case, false, "Tester's miners weren't one undeployed slave miner")
 				return
 			end
 
