@@ -1,0 +1,107 @@
+"""Tests of the SHP (TS) decoder on synthetic sprites."""
+
+from __future__ import annotations
+
+import pathlib
+import struct
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "art"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+from art_builders import ShpFrameSpec, make_shp
+from shp_ts import ShpError, ShpFrame, read_shp
+
+ROWS = (bytes([5, 0, 7]), bytes([0, 0, 9]))
+
+
+def test_format_3_frame() -> None:
+    """Test decoding a standard format 3 frame."""
+    data = make_shp(8, 6, [ShpFrameSpec(2, 1, 3, 2, ROWS)])
+    expected = [ShpFrame(8, 6, 2, 1, 3, 2, bytes([5, 0, 7, 0, 0, 9]))]
+    assert read_shp(data) == expected
+
+
+@pytest.mark.parametrize("fmt", (0, 1, 2))
+def test_formats_store_the_same_pixels(fmt: int) -> None:
+    """Test that different formats store the same pixel data."""
+    data = make_shp(8, 6, [ShpFrameSpec(2, 1, 3, 2, ROWS, format=fmt)])
+    frames = read_shp(data)
+    assert frames[0].pixels == bytes([5, 0, 7, 0, 0, 9])
+
+
+def test_empty_frame() -> None:
+    """Test decoding an empty frame."""
+    data = make_shp(8, 6, [ShpFrameSpec(4, 3, 5, 5, empty=True)])
+    assert read_shp(data) == [ShpFrame(8, 6, 4, 3, 0, 0, b"")]
+
+
+def test_zero_width_frame_is_empty() -> None:
+    """Test that a frame with zero width is treated as empty."""
+    data = make_shp(8, 6, [ShpFrameSpec(1, 1, 0, 2, raw=b"")])
+    assert read_shp(data) == [ShpFrame(8, 6, 1, 1, 0, 0, b"")]
+
+
+def test_frames_keep_file_order() -> None:
+    """Test that frames are returned in the order they appear in the file."""
+    data = make_shp(8, 6, [ShpFrameSpec(0, 0, 1, 1, (bytes([3]),)), ShpFrameSpec(1, 1, 1, 1, (bytes([4]),))])
+    frames = read_shp(data)
+    assert frames[0].pixels == bytes([3])
+    assert frames[1].pixels == bytes([4])
+
+
+def test_short_rle_row_is_padded() -> None:
+    """Test that short RLE rows are padded with zeros."""
+    data = make_shp(8, 6, [ShpFrameSpec(0, 0, 3, 1, raw=struct.pack("<H", 3) + b"\x04")])
+    assert read_shp(data)[0].pixels == bytes([4, 0, 0])
+
+
+def test_long_rle_row_is_refused() -> None:
+    """Test that RLE rows longer than the specified width are rejected."""
+    data = make_shp(8, 6, [ShpFrameSpec(0, 0, 2, 1, raw=struct.pack("<H", 5) + b"\x01\x02\x03")])
+    with pytest.raises(ShpError, match="frame 0"):
+        read_shp(data)
+
+
+def test_bad_zero_word() -> None:
+    """Test that a bad zero word in the header raises an error."""
+    data = bytearray(make_shp(8, 6, [ShpFrameSpec(2, 1, 3, 2, ROWS)]))
+    data[0:2] = struct.pack("<H", 1)
+    with pytest.raises(ShpError):
+        read_shp(bytes(data))
+
+
+def test_no_frames() -> None:
+    """Test that a file with no frames raises an error."""
+    with pytest.raises(ShpError):
+        read_shp(make_shp(8, 6, []))
+
+
+def test_truncated_headers() -> None:
+    """Test that truncated headers raise an error."""
+    data = make_shp(8, 6, [ShpFrameSpec(2, 1, 3, 2, ROWS)])
+    with pytest.raises(ShpError):
+        read_shp(data[:20])
+
+
+def test_unknown_format() -> None:
+    """Test that an unknown format raises an error."""
+    data = make_shp(8, 6, [ShpFrameSpec(0, 0, 1, 1, raw=bytes([1]), format=4)])
+    with pytest.raises(ShpError, match="frame 0"):
+        read_shp(data)
+
+
+def test_truncated_data() -> None:
+    """Test that truncated frame data raises an error."""
+    data = make_shp(8, 6, [ShpFrameSpec(2, 1, 3, 2, ROWS)])
+    with pytest.raises(ShpError, match="frame 0"):
+        read_shp(data[:-1])
+
+
+def test_format_2_wrong_row_length() -> None:
+    """Test that incorrect row lengths in format 2 raise an error."""
+    data = make_shp(8, 6, [ShpFrameSpec(0, 0, 3, 1, raw=struct.pack("<H", 4) + b"\x01\x02", format=2)])
+    with pytest.raises(ShpError):
+        read_shp(data)
