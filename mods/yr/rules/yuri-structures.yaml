@@ -319,7 +319,8 @@ yatech:
 		RequiresCondition: !lowpower && !build-incomplete
 
 # Cloning vats: upstream's, for the Yuri side, each copying every soldier that a barracks of its owner trains
-# (docs/design/yuri-infantry.md). Its name, cost, health, armor, sight, power and size come from the importer.
+# (docs/design/yuri-infantry.md). Its name, cost, health, armor, sight and power come from the importer; its size and
+# images stay upstream's.
 naclon:
 	Buildable:
 		Prerequisites: yatech, ~structures.yuri

@@ -1607,3 +1607,26 @@ that merges later resolves them in its merge of `main`. M4's acceptance is check
 its last part is on `main`, and M5's work for the Yuri side, its AI and the
 four-player game with every side, waits for M4's parts. M6 stops for Wenbo to pick an
 upscaler before its batch, as PLAN.md asks.
+
+## D-088 — A building drawn from its art takes its size from the same foundation (2026-12-16, M4)
+Context: D-041 has the sequence import place each listed building's images over its art's
+foundation, and the rules import size a building from that foundation only when its rules
+leave it one cell. The Yuri buildings of M4c and the bio reactor inherit a Soviet
+building, and with it a size, so their images followed one foundation while their cells
+followed another: the importer sized none of them, as D-083 and their comments assumed
+it did. A building whose images and cells disagree is drawn off its cells, and is
+selected, hit and walked around where it isn't drawn.
+Decision: the rules import reads the art sequences' list (`tools/import/art_sequences.toml`,
+through `sequences_from_art`) and gives each listed building the size of the art section
+the list names, whatever size its rules give it; a building of one cell takes its art's
+size as before, and any other keeps its rules' size. A listed image that no building of
+`BuildingTypes` matches, or whose actor is no building, is reported and left alone.
+Rejected: sizing every building from its art, which would change upstream's buildings,
+whose images upstream places for the sizes its rules give them, and belongs with M5's
+rules diff; resetting each listed building's size to one cell in our rules so that the
+old test catches it, which would write a size only to have it overwritten; and a second
+list in the mapping, which would have to follow the art list by hand.
+Consequences: an inherited building's other fields sized for its parent stay
+placeholders, as D-083 says of the Yuri barracks' exits. A building added to the art list
+takes its size from the import with its images, so no test map may lay out a case around
+an inherited size; a map that needs a size of its own pins it.
