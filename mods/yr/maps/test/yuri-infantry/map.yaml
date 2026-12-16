@@ -59,6 +59,12 @@ Actors:
 	TakenBarracks: nahand
 		Owner: Enemy
 		Location: 100,24
+	SoldAlliedYard: gacnst
+		Owner: Tester
+		Location: 100,14
+	SoldSovietYard: nacnst
+		Owner: Tester
+		Location: 110,14
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 

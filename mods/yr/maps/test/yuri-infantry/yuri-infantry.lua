@@ -15,12 +15,13 @@
      elite-initiate-fires-...       the same three, each with an elite initiate, which fires its elite weapons;
      dogs-from-captured-barracks    both dogs are refused until Tester takes a barracks, and then only the dog of
                                     the side whose barracks it took is trained;
-     crew-on-sale                   a sold Yuri barracks leaves initiates, and a sold Yuri construction yard its
-                                    Yuri engineer alone;
-     crew-on-death                  a Yuri barracks, destroyed, leaves three initiates;
-     yard-crew-on-death             a Yuri construction yard, destroyed, leaves a Yuri engineer and six initiates;
-     dominator-survivors            a psychic dominator, destroyed, leaves seven initiates;
-     captured-building-crew         a Soviet barracks that Tester takes from Enemy and sells leaves conscripts.
+     crew-on-sale                   a sold Yuri barracks leaves an initiate, and each construction yard made for
+                                    Tester, Yuri, Allied or Soviet, its Yuri engineer alone;
+     crew-on-death                  every Yuri building, destroyed in turn, leaves its own crew, and the naval yard
+                                    and the psychic tower none;
+     captured-building-crew         a Soviet barracks that Tester takes from Enemy and sells leaves a conscript.
+   The crew cases count every soldier type a crew could hold, so a crew of the wrong side's soldiers fails as surely
+   as a missing one.
    The map's weapons make the conscript's carbine harmless, and each conscript the initiates shoot wears an armor
    that only the weapon its case checks harms, so a case passes only if the initiate fires that weapon. The cases
    run one after another, and each clears the soldiers it made before passing, so no soldier of one case fights in
@@ -52,18 +53,32 @@ CaptureTimeout = DateTime.Seconds(45)
 -- A sold building is gone from the world well within this.
 SellTimeout = DateTime.Seconds(30)
 
--- The Yuri engineers a sold Yuri yard leaves: the test's costs let its sale pay for one and for no initiate.
-YardSaleEngineers = 1
+-- Every soldier type a crew could hold, counted before and after each sale and each death, so a crew of the wrong
+-- side's soldiers fails as surely as a missing one.
+CrewTypes = { "init", "yengineer", "e2", "sengineer", "e1", "engineer" }
 
--- The number of soldiers a destroyed Yuri barracks leaves behind.
-BarracksSurvivors = 3
+-- The other soldiers the cases make: the dogs and the conscripts the initiates shoot.
+CaseSoldierTypes = { "ydog", "yadog", "e2.open", "e2.open.elite", "e2.garrison", "e2.garrison.elite" }
 
--- The Yuri engineers and the initiates a destroyed Yuri yard leaves behind.
-YardEngineerSurvivors = 1
-YardInitiateSurvivors = 6
+-- Where crew-on-death creates each building in turn: clear of the map's own, and far from the map's edges, since a
+-- crew comes out on its building's cells, and a soldier off the map stops the game.
+DeathCell = CPos.New(90, 4)
 
--- The number of soldiers a destroyed psychic dominator leaves behind.
-DominatorSurvivors = 7
+-- Every Yuri building and the soldiers it leaves when destroyed, as our rules list them (D-086); a type it leaves
+-- none of is left out. The naval yard and the psychic tower leave none.
+Survivors = {
+	{ type = "yacnst", crew = { yengineer = 1, init = 6 } },
+	{ type = "yapowr", crew = { init = 3 } },
+	{ type = "yabrck", crew = { init = 3 } },
+	{ type = "yaweap", crew = { init = 6 } },
+	{ type = "yappet", crew = { init = 7 } },
+	{ type = "yagrnd", crew = { init = 3 } },
+	{ type = "yarefn", crew = { init = 3 } },
+	{ type = "yatech", crew = { init = 9 } },
+	{ type = "naclon", crew = { init = 4 } },
+	{ type = "yayard", crew = {} },
+	{ type = "yapsyt", crew = {} }
+}
 
 -- Enemy's barracks, which the dogs case takes.
 EnemyBarracks = nil
@@ -71,10 +86,10 @@ EnemyBarracks = nil
 -- Allied's barracks, taken by the dogs case for the allied dog.
 AlliedBarracks = nil
 
--- The barracks and the construction yard that crew-on-sale sells, and the Soviet barracks that captured-building-crew
--- takes and sells, which the map places: a building a script creates plays its build-up first, during which it can't
--- be sold.
--- luacheck: read globals SoldBarracks SoldYard TakenBarracks
+-- The barracks and the three construction yards that crew-on-sale sells, and the Soviet barracks that
+-- captured-building-crew takes and sells, which the map places: a building a script creates plays its build-up
+-- first, during which it can't be sold.
+-- luacheck: read globals SoldBarracks SoldYard SoldAlliedYard SoldSovietYard TakenBarracks
 
 -- Returns the number of actors of the type the player owns.
 CountOf = function(player, actorType)
@@ -98,16 +113,21 @@ Capture = function(engineerCell, building, case, onTaken)
 		"the engineer never took the " .. building.Type)
 end
 
--- Destroys every soldier of these types Tester or Enemy owns, so no soldier of one case fights in the next, and
+-- Destroys every actor of the types that the player owns.
+DestroyAll = function(player, actorTypes)
+	for _, actorType in ipairs(actorTypes) do
+		for _, unit in ipairs(player.GetActorsByType(actorType)) do
+			unit.Destroy()
+		end
+	end
+end
+
+-- Destroys every soldier the cases make that Tester or Enemy owns, so no soldier of one case fights in the next, and
 -- calls onCleared() once they have left the world, so every count of the next case starts afresh.
 ClearSoldiers = function(onCleared)
 	for _, player in ipairs({ Tester, Enemy }) do
-		for _, actorType in ipairs({ "init", "e2", "yengineer", "ydog", "yadog", "e2.open", "e2.open.elite",
-			"e2.garrison", "e2.garrison.elite" }) do
-			for _, unit in ipairs(player.GetActorsByType(actorType)) do
-				unit.Destroy()
-			end
-		end
+		DestroyAll(player, CrewTypes)
+		DestroyAll(player, CaseSoldierTypes)
 	end
 
 	Trigger.AfterDelay(SettleDelay, onCleared)
@@ -251,178 +271,134 @@ RunDogsFromCapturedBarracks = function(onDone)
 	end)
 end
 
--- A Yuri barracks and a Yuri construction yard leave their crews when they are sold: the barracks initiates,
--- and the yard, whose share the test's costs set, its Yuri engineer alone. A sold building's crew joins the
--- world before the building leaves it, so the counts are taken as soon as it is gone.
+-- Counts Tester's soldiers of every crew type, so that a sale or a death is checked for each soldier it could leave.
+CountCrew = function()
+	local counts = {}
+
+	for _, crewType in ipairs(CrewTypes) do
+		counts[crewType] = CountOf(Tester, crewType)
+	end
+
+	return counts
+end
+
+-- Returns, for the first crew type of which more or fewer came between the counts before and after than the crew
+-- names, how many came and how many it names, none for a type it doesn't name; nil when each came as named.
+CrewDifference = function(before, after, crew)
+	for _, crewType in ipairs(CrewTypes) do
+		local came = after[crewType] - before[crewType]
+		local wanted = crew[crewType] or 0
+
+		if came ~= wanted then
+			return came .. " " .. crewType .. ", expected " .. wanted
+		end
+	end
+
+	return nil
+end
+
+-- Sells each building of sales in turn, from position index, and checks the crew it leaves; onSold() runs once all
+-- have passed. A sold building's crew joins the world before the building leaves it, so the counts are taken as soon
+-- as it is gone.
+SellInTurn = function(case, sales, index, onSold)
+	local sale = sales[index]
+
+	if not sale then
+		onSold()
+		return
+	end
+
+	-- A sold building's properties go with it, so its type is read first.
+	local buildingType = sale.building.Type
+	local before = CountCrew()
+
+	sale.building.Sell()
+
+	TestMap.WaitFor(case, function() return sale.building.IsDead end, SellTimeout,
+		function()
+			local difference = CrewDifference(before, CountCrew(), sale.crew)
+
+			if difference then
+				TestMap.Report(case, false, "the sold " .. buildingType .. " left " .. difference)
+				return
+			end
+
+			SellInTurn(case, sales, index + 1, onSold)
+		end,
+		"the " .. buildingType .. " never died after it was sold")
+end
+
+-- Creates and destroys each building of Survivors in turn, from position index, and checks the soldiers it leaves;
+-- onKilled() runs once all have passed. The soldiers each leaves are cleared before the next is made, so each count
+-- starts afresh.
+KillInTurn = function(case, index, onKilled)
+	local entry = Survivors[index]
+
+	if not entry then
+		onKilled()
+		return
+	end
+
+	local building = Actor.Create(entry.type, true, { Owner = Tester, Location = DeathCell })
+
+	-- It joins the world at the end of the tick. An explosion is a kind of damage every survivor list names.
+	Trigger.AfterDelay(SettleDelay, function()
+		local before = CountCrew()
+
+		building.Kill("ExplosionDeath")
+
+		Trigger.AfterDelay(SettleDelay, function()
+			local difference = CrewDifference(before, CountCrew(), entry.crew)
+
+			if difference then
+				TestMap.Report(case, false, "the destroyed " .. entry.type .. " left " .. difference)
+				return
+			end
+
+			ClearSoldiers(function() KillInTurn(case, index + 1, onKilled) end)
+		end)
+	end)
+end
+
+-- The map gives Tester a Yuri barracks and three construction yards, Yuri, Allied and Soviet, each of which leaves
+-- its crew when sold. The test's costs (rules.yaml) let the barracks' sale pay for one initiate and each yard's for
+-- its Yuri engineer and no initiate, so each count is exact whatever the import gives.
 RunCrewOnSale = function(onDone)
 	local case = "crew-on-sale"
-	local initBefore = CountOf(Tester, "init")
-	local e2Before = CountOf(Tester, "e2")
-	local engineerBefore = CountOf(Tester, "yengineer")
 
-	SoldBarracks.Sell()
+	-- The map's actors are globals only once the map runs, so the list is made here.
+	local sales = {
+		{ building = SoldBarracks, crew = { init = 1 } },
+		{ building = SoldYard, crew = { yengineer = 1 } },
+		{ building = SoldAlliedYard, crew = { yengineer = 1 } },
+		{ building = SoldSovietYard, crew = { yengineer = 1 } }
+	}
 
-	TestMap.WaitFor(case, function() return SoldBarracks.IsDead end, SellTimeout,
-		function()
-			local initMore = CountOf(Tester, "init") - initBefore
-			local e2More = CountOf(Tester, "e2") - e2Before
-			local engineerMore = CountOf(Tester, "yengineer") - engineerBefore
-
-			if initMore < 1 then
-				TestMap.Report(case, false, "Tester has " .. initMore ..
-					" more init after the barracks sale, expected at least 1")
-				return
-			end
-
-			if e2More > 0 or engineerMore > 0 then
-				TestMap.Report(case, false, "Tester has " .. e2More .. " more e2 and " .. engineerMore ..
-					" more yengineer after the barracks sale, expected none")
-				return
-			end
-
-			local yardInitBefore = CountOf(Tester, "init")
-			local yardEngineerBefore = CountOf(Tester, "yengineer")
-			local yardE2Before = CountOf(Tester, "e2")
-
-			SoldYard.Sell()
-
-			TestMap.WaitFor(case, function() return SoldYard.IsDead end, SellTimeout,
-				function()
-					local yardInitMore = CountOf(Tester, "init") - yardInitBefore
-					local yardEngineerMore = CountOf(Tester, "yengineer") - yardEngineerBefore
-					local yardE2More = CountOf(Tester, "e2") - yardE2Before
-
-					if yardEngineerMore ~= YardSaleEngineers or yardInitMore > 0 then
-						TestMap.Report(case, false, "Tester has " .. yardEngineerMore .. " more yengineer and " ..
-							yardInitMore .. " more init after the yard sale, expected " .. YardSaleEngineers ..
-							" and none")
-						return
-					end
-
-					if yardE2More > 0 then
-						TestMap.Report(case, false, "Tester has " .. yardE2More ..
-							" more e2 after the yard sale, expected none")
-						return
-					end
-
-					TestMap.Report(case, true,
-						"the sold barracks left initiates, and the sold yard its Yuri engineer alone")
-					ClearSoldiers(onDone)
-				end,
-				"the yard never died after it was sold")
-		end,
-		"the barracks never died after it was sold")
+	SellInTurn(case, sales, 1, function()
+		TestMap.Report(case, true, "the sold barracks left an initiate, and each sold yard its Yuri engineer alone")
+		ClearSoldiers(onDone)
+	end)
 end
 
--- A Yuri barracks, destroyed, leaves its soldiers.
+-- Every Yuri building, destroyed, leaves its crew, and the naval yard and the psychic tower none.
 RunCrewOnDeath = function(onDone)
 	local case = "crew-on-death"
-	local barracks = Actor.Create("yabrck", true, { Owner = Tester, Location = CPos.New(80, 34) })
 
-	Trigger.AfterDelay(SettleDelay, function()
-		local initBefore = CountOf(Tester, "init")
-
-		barracks.Kill("ExplosionDeath")
-
-		Trigger.AfterDelay(SettleDelay, function()
-			local more = CountOf(Tester, "init") - initBefore
-
-			if more ~= BarracksSurvivors then
-				TestMap.Report(case, false, "Tester has " .. more .. " more init after the barracks died, expected "
-					.. BarracksSurvivors)
-				return
-			end
-
-			TestMap.Report(case, true, "the destroyed barracks left " .. more .. " initiates")
-			ClearSoldiers(onDone)
-		end)
+	KillInTurn(case, 1, function()
+		TestMap.Report(case, true, "each of the " .. #Survivors .. " Yuri buildings left its own crew")
+		ClearSoldiers(onDone)
 	end)
 end
 
--- A Yuri construction yard, destroyed, leaves its Yuri engineer and its initiates.
-RunYardCrewOnDeath = function(onDone)
-	local case = "yard-crew-on-death"
-	local yard = Actor.Create("yacnst", true, { Owner = Tester, Location = CPos.New(110, 34), Faction = "yuri" })
-
-	Trigger.AfterDelay(SettleDelay, function()
-		local initBefore = CountOf(Tester, "init")
-		local engineerBefore = CountOf(Tester, "yengineer")
-
-		yard.Kill("ExplosionDeath")
-
-		Trigger.AfterDelay(SettleDelay, function()
-			local initMore = CountOf(Tester, "init") - initBefore
-			local engineerMore = CountOf(Tester, "yengineer") - engineerBefore
-
-			if engineerMore ~= YardEngineerSurvivors or initMore ~= YardInitiateSurvivors then
-				TestMap.Report(case, false, "Tester has " .. engineerMore .. " more yengineer and " .. initMore ..
-					" more init after the yard died, expected " .. YardEngineerSurvivors .. " and " ..
-					YardInitiateSurvivors)
-				return
-			end
-
-			TestMap.Report(case, true, "the destroyed yard left " .. engineerMore .. " Yuri engineer and " ..
-				initMore .. " initiates")
-			ClearSoldiers(onDone)
-		end)
-	end)
-end
--- A psychic dominator, destroyed, leaves its soldiers.
-RunDominatorSurvivors = function(onDone)
-	local case = "dominator-survivors"
-	local dominator = Actor.Create("yappet", true, { Owner = Tester, Location = CPos.New(90, 34) })
-
-	Trigger.AfterDelay(SettleDelay, function()
-		local initBefore = CountOf(Tester, "init")
-
-		dominator.Kill("ExplosionDeath")
-
-		Trigger.AfterDelay(SettleDelay, function()
-			local more = CountOf(Tester, "init") - initBefore
-
-			if more ~= DominatorSurvivors then
-				TestMap.Report(case, false, "Tester has " .. more .. " more init after the dominator died, expected "
-					.. DominatorSurvivors)
-				return
-			end
-
-			TestMap.Report(case, true, "the destroyed dominator left " .. more .. " initiates")
-			ClearSoldiers(onDone)
-		end)
-	end)
-end
-
--- A building Tester takes from Enemy leaves the conscripts of its builder, not initiates.
+-- A building Tester takes from Enemy leaves the crew of its builder, a conscript at the test's costs, not initiates.
 RunCapturedBuildingCrew = function(onDone)
 	local case = "captured-building-crew"
 
 	Capture(CPos.New(100, 30), TakenBarracks, case, function()
-		local e2Before = CountOf(Tester, "e2")
-		local initBefore = CountOf(Tester, "init")
-
-		TakenBarracks.Sell()
-
-		TestMap.WaitFor(case, function() return TakenBarracks.IsDead end, SellTimeout,
-			function()
-				local e2More = CountOf(Tester, "e2") - e2Before
-				local initMore = CountOf(Tester, "init") - initBefore
-
-				if e2More < 1 then
-					TestMap.Report(case, false, "Tester has " .. e2More ..
-						" more e2 after the captured barracks sale, expected at least 1")
-					return
-				end
-
-				if initMore > 0 then
-					TestMap.Report(case, false, "Tester has " .. initMore ..
-						" more init after the captured barracks sale, expected none")
-					return
-				end
-
-				TestMap.Report(case, true, "the captured barracks left its builder's conscripts behind")
-				ClearSoldiers(onDone)
-			end,
-			"the captured barracks never died after it was sold")
+		SellInTurn(case, { { building = TakenBarracks, crew = { e2 = 1 } } }, 1, function()
+			TestMap.Report(case, true, "the captured barracks left its builder's conscript")
+			ClearSoldiers(onDone)
+		end)
 	end)
 end
 
@@ -445,8 +421,6 @@ WorldLoaded = function()
 		"dogs-from-captured-barracks",
 		"crew-on-sale",
 		"crew-on-death",
-		"yard-crew-on-death",
-		"dominator-survivors",
 		"captured-building-crew"
 	})
 
@@ -464,8 +438,6 @@ WorldLoaded = function()
 			RunDogsFromCapturedBarracks,
 			RunCrewOnSale,
 			RunCrewOnDeath,
-			RunYardCrewOnDeath,
-			RunDominatorSurvivors,
 			RunCapturedBuildingCrew
 		})
 	end)
