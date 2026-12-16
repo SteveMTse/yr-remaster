@@ -62,6 +62,7 @@ bfrt:
 	Inherits: ^Vehicle
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
 	Inherits@MC: ^MindControllable
+	Inherits@pips: ^CargoPips
 	Valued:
 		Cost: 700
 	UpdatesPlayerStatistics:
@@ -97,15 +98,6 @@ bfrt:
 		PortOffsets: 384,0,128, 224,-341,128, -224,-341,128, -384,0,128, -224,341,128, 224,341,128
 		PortYaws: 0, 176, 341, 512, 682, 853
 		PortCones: 86, 86, 86, 86, 86, 86
-	WithCargoPipsDecoration:
-		Position: BottomLeft
-		RequiresSelection: true
-		Palette: pips
-		CustomPipSequences:
-			blue: pip-blue
-			yellow: pip-yellow
-			green: pip-green
-			red: pip-red
 	Voiced:
 		VoiceSet: BattleFortressVoice
 	RenderSprites:

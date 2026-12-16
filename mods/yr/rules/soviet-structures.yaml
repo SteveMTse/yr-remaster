@@ -48,6 +48,7 @@ naindp:
 nabnkr:
 	Inherits: ^SupportBuilding
 	Inherits@AUTOTARGET: ^AutoTargetGround
+	Inherits@pips: ^CargoPips
 	Tooltip:
 		Name: actor-gapill.name
 	Buildable:
@@ -73,15 +74,6 @@ nabnkr:
 		PortYaws: 0, 176, 341, 512, 682, 853
 		PortCones: 86, 86, 86, 86, 86, 86
 		RequiresCondition: !build-incomplete
-	WithCargoPipsDecoration:
-		Position: BottomLeft
-		RequiresSelection: true
-		Palette: pips
-		CustomPipSequences:
-			blue: pip-blue
-			yellow: pip-yellow
-			green: pip-green
-			red: pip-red
 
 # The Soviet radar tower holds the spy plane power, as the original's does: it flies the plane over the target
 # and leaves a camera there a while. The charge time is the RA mod's spy plane's until the rules import replaces
