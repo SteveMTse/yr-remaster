@@ -264,6 +264,7 @@ Voices:
 
 Notifications:
 	ra2|audio/notifications.yaml
+	yr|audio/notifications.yaml
 
 TileSets:
 	ra2|tilesets/temperat.yaml
