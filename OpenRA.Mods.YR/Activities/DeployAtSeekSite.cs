@@ -17,10 +17,10 @@ namespace OpenRA.Mods.YR.Activities
 {
 	/// <summary>
 	/// The activity a slave miner's seek ends with, which deploys the miner. It deploys only where the seek's move took the
-	/// miner, since one that stopped short would deploy where no slave may reach the ore, and only while no order waits
-	/// behind it, since an order queued behind the seek takes over from it. It marks the deploy as the seek's only while
-	/// it runs the transform itself, so that a deploy called off as the miner turns to deploy, and any later one, are
-	/// not the seek's.
+	/// miner, since one that stopped short would deploy where no slave may reach the ore, and an order queued behind the
+	/// seek takes over from it, before the deploy or as the miner turns to deploy. It marks the deploy as the seek's only
+	/// while it runs the transform itself, so that a deploy called off as the miner turns to deploy, and any later one,
+	/// are not the seek's.
 	/// </summary>
 	public sealed class DeployAtSeekSite : Activity
 	{
@@ -34,11 +34,26 @@ namespace OpenRA.Mods.YR.Activities
 			this.site = site;
 			this.transforms = transforms;
 			this.parent = parent;
+
+			// The activity ticks the transform itself, so that it can call the transform off for an order queued behind it
+			// before the transform replaces the miner, which would lose the order.
+			ChildHasPriority = false;
 		}
 
 		public override bool Tick(Actor self)
 		{
-			if (deploying || IsCanceling || self.Location != site || NextActivity != null)
+			if (deploying)
+			{
+				// A transform that can no longer be called off, as once a make animation has begun, goes ahead all the same.
+				if (NextActivity != null && !IsCanceling)
+					Cancel(self, true);
+
+				return TickChild(self);
+			}
+
+			// An order already waiting takes over before the deploy begins: a transform with no turn to make can replace the miner
+			// within the tick it begins, too soon to be called off.
+			if (IsCanceling || self.Location != site || NextActivity != null)
 				return true;
 
 			deploying = true;

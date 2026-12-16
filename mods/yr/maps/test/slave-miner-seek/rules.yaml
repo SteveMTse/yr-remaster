@@ -123,9 +123,10 @@ yarefn.underneath:
 	RenderSprites:
 		Image: yarefn
 
-# called-off's smin turns slowly, and in place only to deploy, so that the case can tell the smin's turn to deploy at
-# the end of its seek and call the deploy off as it turns. It deploys facing a way that no drive leaves it facing, so
-# that it always has that turn to make. It deploys into the plain yarefn. Its art is the smin's.
+# The smin of called-off and queued-turning turns slowly, and in place only to deploy, so that a case can tell the
+# smin's turn to deploy at the end of its seek, and call the deploy off or queue a move as it turns. It deploys facing a
+# way that no drive leaves it facing, so that it always has that turn to make. It deploys into the plain yarefn. Its art
+# is the smin's.
 smin.slowturn:
 	Inherits: smin
 	Mobile:
@@ -133,6 +134,23 @@ smin.slowturn:
 		TurnsWhileMoving: true
 	Transforms:
 		Facing: 450
+	RenderSprites:
+		Image: smin
+	RenderVoxels:
+		Image: smin
+
+# The smin of queued-facing never turns, so that it comes to the site its seek chose already facing the way it deploys,
+# whichever way it drove there, and its deploy has no turn to make. It turns at a speed of 0, and does so as it moves
+# rather than before it moves, since a turn before a move would never end and would hold it in place. The script makes
+# it face the way it deploys, NoTurnDeployFacing, which must be this Facing, as queued-facing checks as it ends. It
+# deploys into the plain yarefn, and its art is the smin's.
+smin.noturn:
+	Inherits: smin
+	Mobile:
+		TurnSpeed: 0
+		TurnsWhileMoving: true
+	Transforms:
+		Facing: 768
 	RenderSprites:
 		Image: smin
 	RenderVoxels:

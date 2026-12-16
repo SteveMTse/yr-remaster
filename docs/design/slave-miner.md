@@ -99,9 +99,10 @@ deploying alone: the riding form's slaves may still gather the ore by a site lef
 names these keys and the move toward better ore, but not the rest of the loop: the idle
 wait, the drive-and-deploy, the stock-taking and reading the correction as a distance are
 our reading, a DECISIONS entry. A player's order stops the seeking until the miner is idle
-again, and an order queued behind a seek takes over from it: the miner carries the order
-out and doesn't deploy where it ends. `SlaveMinerSeeking` holds these rules in whole ticks
-and cells, apart from the world, so that tests can pin them down.
+again, and an order queued behind a seek takes over from it, even as the miner turns to
+deploy: the miner carries the order out and doesn't deploy where it ends.
+`SlaveMinerSeeking` holds these rules in whole ticks and cells, apart from the world, so
+that tests can pin them down.
 
 `SlaveMinerOre` searches for the slaves' ore: whether they have any where the undeployed
 miner comes to rest, and the deployed miner's stock-take. It walks the cells nearest first,
@@ -326,6 +327,10 @@ Each of these is a test-map case below, checked against a break of what it tests
   player's doesn't seek at once.
 - An order queued behind the seek: the miner carries it out, and doesn't deploy where it
   ends.
+- The same order with the miner coming to the site already facing the way it deploys: the
+  deploy, which has no turn to make, doesn't begin.
+- An order queued behind the seek as the miner turns to deploy: the deploy is called off,
+  and the miner carries the order out.
 - A deploy at the end of the seek called off as the miner turns to deploy, and the miner
   deployed later by a player or a script: the later deploy isn't the seek's, so the
   deployed form moves up.
@@ -385,8 +390,10 @@ New classes, each with what it extends and the interfaces it implements:
   `FindAndDeliverResources`, or rides back in when its miner calls it.
 - `ReturnToSlaveMiner`: follows the miner and is taken in within `DockRange`.
 - `DeployAtSeekSite`: the activity a seek ends with. It deploys the miner only where the
-  seek's move took it, and only while no order waits behind it, and marks the deploy as the
-  seek's only while it runs the transform itself.
+  seek's move took it, and gives way to an order queued behind it, before the deploy or as
+  the miner turns to deploy: it ticks the transform itself, so that it can call the
+  transform off before the transform replaces the miner. It marks the deploy as the seek's
+  only while it runs the transform.
 - `SlaveMinerSeeking`: the seeking rules in whole ticks and cells: when an idle miner seeks
   ore, and when a deployed one leaves or, unless it never does, moves up.
 - `SlaveMinerStockTaking`: the distances a deployed miner moves up by, and from them
@@ -472,8 +479,13 @@ on slaves freed, also ask whether each takes an order: none while enslaved, all 
 - Seeking ore — an idle miner drives to ore beyond its slaves' reach and deploys over it.
 - Queued order — a miner given a move queued behind its seek carries it out, and doesn't
   deploy where it ends.
+- Queued facing — a miner given such a move, which comes to the site already facing the way
+  it deploys, carries the move out and doesn't deploy where it ends until told to, and then
+  deploys at once.
 - Called off — a miner whose deploy at the end of its seek a script calls off as it turns,
   then deploys short of ore, moves up to the ore.
+- Queued as it turns — a miner given a move queued behind its seek as it turns to deploy
+  calls the deploy off, carries the move out and stays undeployed where it ends.
 - Ore gone — the deployed miner whose ore has run out moves on to the next ore.
 - Moving up — the deployed miner moves up to ore that its slaves must walk to.
 - Deployed short — a miner that a player deploys short of its ore moves up to it.

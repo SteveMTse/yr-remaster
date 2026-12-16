@@ -10,20 +10,25 @@
    would still gather, but prefers a place where its yarefn would stay to nearer ore, an smin goes back to no site it
    left until its slaves have found ore again, a yarefn with nowhere ahead to deploy comes down where it stood and
    stays, a yarefn a player deploys short of ore moves up to it all the same, a yarefn standing over ore moves on once
-   its slaves have gathered the ore they can reach, an smin carries out a move queued behind its seek rather than
-   deploying where the move ends, and a yarefn a script deploys once it has called off the deploy at the end of an
-   smin's seek moves up all the same.
+   its slaves have gathered the ore they can reach, a yarefn that a script deploys once the script has called off the
+   deploy at the end of an smin's seek moves up all the same, and an smin carries out a move queued behind its seek
+   rather than deploying where the move ends: one given the move as it sets off, one that comes to its site already
+   facing the way it deploys, and one that, given the move as it turns to deploy, calls the deploy off.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py slave-miner-seek
    which starts the game on this map and prints the "TEST slave-miner-seek" lines of the lua log.
-   Only Tester plays, owning every miner; moves-on and stopped-undeploy share a lane and its walls, seek-ore and
-   queued-order a lane and its ore, move-up, deployed-short and called-off another, and each other case has a lane of
-   its own, far enough from the others that no miner seeks another's ore, with the ore it needs, and for unreachable and
-   hemmed-in the water, laid in the map beside it:
+   Only Tester plays, owning every miner; moves-on and stopped-undeploy share a lane and its walls, seek-ore,
+   queued-order and queued-facing a lane and its ore, move-up, deployed-short, called-off and queued-turning another,
+   and each other case has a lane of its own, far enough from the others that no miner seeks another's ore, with the
+   ore it needs, and for unreachable and hemmed-in the water, laid in the map beside it:
      seek-ore        an smin whose ore lies beyond its slaves' reach drives to it and deploys over it;
      queued-order    an smin given a move queued behind its seek, as it sets off for seek-ore's ore, carries the move
                      out and doesn't deploy where it ends; it plays on seek-ore's lane, once seek-ore is done;
+     queued-facing   an smin.noturn given such a move, which comes to the site its seek chose already facing the way
+                     it deploys, so that its deploy has no turn to make, carries the move out and doesn't deploy where
+                     it ends until told to, and then deploys there at once; it plays on seek-ore's lane, once
+                     queued-order is done;
      ore-gone        a yarefn whose one cell of ore runs out undeploys and moves on to the next ore;
      move-up         a yarefn whose ore its slaves reach, but more than 4 cells off, moves up to that ore;
      deployed-short  an smin deployed short of move-up's ore, as a player may deploy it, turns into a yarefn that
@@ -33,6 +38,9 @@
                      smin turns to deploy, and which the script then deploys where deployed-short's smin stood, turns
                      into a yarefn that moves up to that ore as deployed-short's does: the deploy called off doesn't
                      make the later one the seek's; it plays on move-up's lane, once deployed-short is done;
+     queued-turning  an smin.slowturn given a move queued behind its seek as it turns to deploy at the end of it, by
+                     move-up's ore, calls the deploy off, carries the move out and stays undeployed where it ends; it
+                     plays on move-up's lane, once called-off is done;
      deploy-lacking  an smin ordered to deploy while slaves that found no ore stand by is not stopped by them,
                      and the yarefn it becomes moves on to the next ore once none finds any;
      moves-on        an smin that deploys by a cell of ore its slaves cannot reach, a gawall standing on each cell
@@ -179,50 +187,137 @@ RunSeekOre = function(onDone)
 	end)
 end
 
-RunQueuedOrder = function(onDone)
-	local case = "queued-order"
-	TestMap.Look(SeekOreLane)
-
-	-- Its seek sets off for seek-ore's ore once it has stood idle for its kick delay. A move back to where it started,
-	-- queued behind the seek as it sets off, takes over from it: the smin must carry the move out and stay undeployed
-	-- where it ends, rather than deploy there, as it would if the seek's deploy waited behind the move.
-	local smin = CreateMiner("smin", SeekOreLane)
+-- Queues behind the smin's seek, as the seek sets off, a move back to where the smin started, and checks that the smin
+-- carries the move out and stays undeployed where it ends, as CarriesOutQueuedMove does, whose passed, facing and
+-- onCarriedOut these are.
+QueueMoveBehindSeek = function(case, smin, passed, onDone, facing, onCarriedOut)
+	local start = smin.Location
 	TestMap.Poll(1, WorkTimeout, function()
 		return not smin.IsIdle
 	end, function()
-		smin.Move(SeekOreLane)
+		smin.Move(start)
 		TestMap.Poll(1, WorkTimeout, function()
-			return smin.IsDead or smin.Location ~= SeekOreLane
+			return smin.IsDead or smin.Location ~= start
 		end, function()
-			TestMap.Poll(1, WorkTimeout, function()
-				return smin.IsDead or smin.Location == SeekOreLane
-			end, function()
-				if smin.IsDead then
-					TestMap.Report(case, false, "the smin deployed before it carried out the move queued behind its seek")
-					return
-				end
-
-				Trigger.AfterDelay(QueuedOrderWatch, function()
-					if smin.IsDead then
-						TestMap.Report(case, false, "the smin deployed where the move queued behind its seek ended")
-						return
-					end
-
-					TestMap.Report(case, true, "the smin carried out the move queued behind its seek, and stayed"
-						.. " undeployed where it ended")
-					Clear(smin.Slaves)
-					Clear({ smin })
-					onDone()
-				end)
-			end, function()
-				TestMap.Report(case, false, "the smin never came back to where the queued move took it")
-			end)
+			CarriesOutQueuedMove(case, smin, start, "behind its seek", passed, onDone, facing, onCarriedOut)
 		end, function()
 			TestMap.Report(case, false, "the smin never left on its seek")
 		end)
 	end, function()
 		TestMap.Report(case, false, "the smin never set off to seek ore")
 	end)
+end
+
+-- Checks that the smin carries out the move to cell that the case has just queued behind its seek, as queued tells, and
+-- stays there undeployed for QueuedOrderWatch, rather than deploy at the site the seek chose or where the move ends, or
+-- move on. facing, if given, is the way the smin deploys, which it must face until the move ends, so that its deploy at
+-- that site has no turn to make. Then onCarriedOut, or PassesUndeployed if not given, ends the case, and reports passed
+-- if it passes.
+CarriesOutQueuedMove = function(case, smin, cell, queued, passed, onDone, facing, onCarriedOut)
+	onCarriedOut = onCarriedOut or PassesUndeployed
+	local facedAway = false
+	TestMap.Poll(1, WorkTimeout, function()
+		if smin.IsDead then
+			return true
+		end
+
+		facedAway = facing ~= nil and smin.Facing.Angle ~= facing.Angle
+		return facedAway or smin.Location == cell
+	end, function()
+		if facedAway then
+			TestMap.Report(case, false, "the smin faced away from the way it deploys before the queued move ended")
+			return
+		end
+
+		if smin.IsDead then
+			TestMap.Report(case, false, "the smin deployed at the site its seek chose, and dropped the move queued "
+				.. queued)
+			return
+		end
+
+		Trigger.AfterDelay(QueuedOrderWatch, function()
+			if smin.IsDead then
+				TestMap.Report(case, false, "the smin deployed where the move queued " .. queued .. " ended")
+				return
+			end
+
+			if smin.Location ~= cell then
+				TestMap.Report(case, false, "the smin moved on from where the move queued " .. queued .. " ended")
+				return
+			end
+
+			onCarriedOut(case, smin, passed, onDone)
+		end)
+	end, function()
+		TestMap.Report(case, false, "the smin never came back to where the queued move took it")
+	end)
+end
+
+-- How a case that queued a move behind its smin's seek ends once the smin has carried the move out and stayed
+-- undeployed where it ended, unless the case gives an end of its own: it reports passed and clears the smin away.
+PassesUndeployed = function(case, smin, passed, onDone)
+	TestMap.Report(case, true, passed)
+	Clear(smin.Slaves)
+	Clear({ smin })
+	onDone()
+end
+
+-- queued-facing's end, once its smin has carried out the move queued behind its seek, facing the way it deploys, and
+-- stayed where the move ended: tells the smin to deploy there, and reports passed once it has become a yarefn, which it
+-- must within NoTurnDeployTicks, as it does with no turn to make. Were its deploy facing in the map's rules another
+-- way, it would turn for ever at its speed of 0, and the case would have shown nothing about a deploy with no turn to
+-- make.
+DeploysAtOnce = function(case, smin, passed, onDone)
+	smin.Deploy()
+	WhenTransformed(case, smin, smin.Location, function(yarefn)
+		TestMap.Report(case, true, passed)
+		Clear(yarefn.Slaves)
+		Clear({ yarefn })
+		onDone()
+	end, "yarefn")
+
+	-- WhenTransformed looks only once a second, so the case checks the smin with a timer of its own, NoTurnDeployTicks
+	-- after it was told.
+	Trigger.AfterDelay(NoTurnDeployTicks, function()
+		if smin.IsDead then
+			return
+		end
+
+		if smin.IsIdle then
+			TestMap.Report(case, false, "told to deploy where the queued move ended, the smin couldn't")
+			return
+		end
+
+		TestMap.Report(case, false, "told to deploy where the queued move ended, the smin was still busy "
+			.. NoTurnDeployTicks .. " ticks later, as it is when its deploy facing in the map's rules isn't"
+			.. " NoTurnDeployFacing")
+	end)
+end
+
+RunQueuedOrder = function(onDone)
+	TestMap.Look(SeekOreLane)
+
+	-- Its seek sets off for seek-ore's ore once it has stood idle for its kick delay. A move back to where it started,
+	-- queued behind the seek as it sets off, takes over from it: the smin must carry the move out and stay undeployed
+	-- where it ends, rather than deploy there, as it would if the seek's deploy waited behind the move.
+	local smin = CreateMiner("smin", SeekOreLane)
+	QueueMoveBehindSeek("queued-order", smin, "the smin carried out the move queued behind its seek, and stayed"
+		.. " undeployed where it ended", onDone)
+end
+
+RunQueuedFacing = function(onDone)
+	TestMap.Look(SeekOreLane)
+
+	-- As queued-order's, but its smin comes to the site its seek chose already facing the way it deploys, so its deploy
+	-- has no turn to make, and would replace the smin within the tick it began, too soon to be called off for the move:
+	-- the deploy must not begin while the move waits behind the seek. The case fails if the smin faces any other way
+	-- before the move ends: with a turn to make, its deploy would give way to the move during the turn, and the case would
+	-- pass without the check it is for. For the same reason, it ends by checking that the smin deploys at once where it
+	-- stands.
+	local smin = CreateMiner("smin.noturn", SeekOreLane, NoTurnDeployFacing)
+	QueueMoveBehindSeek("queued-facing", smin, "the smin that came to its site facing the way it deploys carried out"
+		.. " the move queued behind its seek, stayed undeployed where it ended and, told to, deployed there at once",
+		onDone, NoTurnDeployFacing, DeploysAtOnce)
 end
 
 RunOreGone = function(onDone)
@@ -278,12 +373,38 @@ RunDeployedShort = function(onDone)
 	end)
 end
 
--- Whether called-off's smin is turning to deploy: it turns where it stands, which its rules let it do only to deploy,
--- and faces near the way it deploys, but not yet that way. lastPosition and lastFacing are where it stood and how it
--- faced a tick before.
+-- Whether the smin.slowturn of called-off or queued-turning is turning to deploy: it turns where it stands, which its
+-- rules let it do only to deploy, and faces near the way it deploys, but not yet that way. lastPosition and lastFacing
+-- are where it stood and how it faced a tick before.
 TurningToDeploy = function(smin, lastPosition, lastFacing)
 	local off = math.abs(smin.Facing.Angle - SlowTurnDeployFacing)
-	return smin.CenterPosition == lastPosition and smin.Facing.Angle ~= lastFacing and off > 0 and off <= CalledOffNear
+	return smin.CenterPosition == lastPosition and smin.Facing.Angle ~= lastFacing and off > 0 and off <= TurnNear
+end
+
+-- Calls onTurning once the smin.slowturn of called-off or queued-turning turns to deploy at the site its seek chose,
+-- and fails the case if the smin deploys first; before tells what the case does as it turns, for that report.
+WhenTurningToDeploy = function(case, smin, before, onTurning)
+	local lastPosition = smin.CenterPosition
+	local lastFacing = smin.Facing.Angle
+	TestMap.Poll(1, WorkTimeout, function()
+		if smin.IsDead then
+			return true
+		end
+
+		local turning = TurningToDeploy(smin, lastPosition, lastFacing)
+		lastPosition = smin.CenterPosition
+		lastFacing = smin.Facing.Angle
+		return turning
+	end, function()
+		if smin.IsDead then
+			TestMap.Report(case, false, "the smin deployed at the site its seek chose before " .. before)
+			return
+		end
+
+		onTurning()
+	end, function()
+		TestMap.Report(case, false, "the smin never turned to deploy at a site its seek chose")
+	end)
 end
 
 -- Calls onDeployed with the yarefn of Tester that miner deploys into on cell itself, and fails the case if it deploys
@@ -313,23 +434,7 @@ RunCalledOff = function(onDone)
 	-- off and deploys it where deployed-short's smin stood: the yarefn it becomes, which the script's deploy brought
 	-- down, not the seek's, must move up to the ore as deployed-short's does.
 	local smin = CreateMiner("smin.slowturn", DeployedShortRiding, Angle.East)
-	local lastPosition = smin.CenterPosition
-	local lastFacing = smin.Facing.Angle
-	TestMap.Poll(1, WorkTimeout, function()
-		if smin.IsDead then
-			return true
-		end
-
-		local turning = TurningToDeploy(smin, lastPosition, lastFacing)
-		lastPosition = smin.CenterPosition
-		lastFacing = smin.Facing.Angle
-		return turning
-	end, function()
-		if smin.IsDead then
-			TestMap.Report(case, false, "the smin deployed at the site its seek chose before the script called it off")
-			return
-		end
-
+	WhenTurningToDeploy(case, smin, "the script called it off", function()
 		smin.Stop()
 		smin.Move(DeployedShortRiding)
 		smin.Deploy()
@@ -343,8 +448,21 @@ RunCalledOff = function(onDone)
 				onDone()
 			end)
 		end)
-	end, function()
-		TestMap.Report(case, false, "the smin never turned to deploy at a site its seek chose")
+	end)
+end
+
+RunQueuedTurning = function(onDone)
+	local case = "queued-turning"
+	TestMap.Look(MoveUpLane)
+
+	-- Its seek drives it toward move-up's ore and turns it to deploy there. A move queued as it turns must take over
+	-- from the seek, as one queued before the turn does, rather than be lost with the smin the deploy would replace.
+	local smin = CreateMiner("smin.slowturn", DeployedShortRiding, Angle.East)
+	WhenTurningToDeploy(case, smin, "the script queued its move", function()
+		smin.Move(DeployedShortRiding)
+		CarriesOutQueuedMove(case, smin, DeployedShortRiding, "as it turned to deploy", "the smin called its deploy off"
+			.. " for the move queued as it turned to deploy, carried the move out and stayed undeployed where it ended",
+			onDone)
 	end)
 end
 
@@ -412,20 +530,31 @@ NoReturnWatch = DateTime.Seconds(25)
 -- stock and leave by itself.
 UndeployOrderDelay = DateTime.Seconds(5)
 
--- How long queued-order's smin must stay undeployed where the move queued behind its seek ends: less than its kick
--- delay, after which it seeks again.
+-- How long the smin of queued-order, queued-facing or queued-turning must stay undeployed where the move queued behind
+-- its seek ends: less than its kick delay, after which it seeks again.
 QueuedOrderWatch = DateTime.Seconds(3)
 
 -- Where deployed-short's smin stands, so that the yarefn it deploys into stands where move-up's started.
 DeployedShortRiding = CPos.New(MoveUpLane.X + 1, MoveUpLane.Y + 1)
 
--- The way called-off's smin.slowturn faces to deploy, by the map's rules. It starts facing east, and its drives turn it
--- four at a time toward the ways between cells, so it only ever faces multiples of four, which this isn't.
+-- The way the smin.noturn of queued-facing deploys, which must be its Transforms facing in the map's rules: the case
+-- makes it facing that way, and as it never turns, its deploy at the site its seek chose has no turn to make. As the
+-- case ends, the smin must deploy at once where it stands, which it can only if the two agree.
+NoTurnDeployFacing = Angle.East
+
+-- How many ticks after telling the smin.noturn of queued-facing to deploy where it stands the case looks for it to be
+-- gone. With no turn to make, its transform runs in the next tick, but the smin is only removed after the case's timers
+-- for that tick have run, so the second tick is the first at which the case can see it gone.
+NoTurnDeployTicks = 2
+
+-- The way the smin.slowturn of called-off and queued-turning faces to deploy, by the map's rules. It starts facing
+-- east, and its drives turn it four at a time toward the ways between cells, so it only ever faces multiples of four,
+-- which this isn't.
 SlowTurnDeployFacing = 450
 
--- How near the way it deploys called-off's smin must face to be turning to deploy: it takes many ticks to turn through
+-- How near the way it deploys the smin.slowturn must face to be turning to deploy: it takes many ticks to turn through
 -- that.
-CalledOffNear = 100
+TurnNear = 100
 
 -- Where no-site-ahead makes its yarefn.sparse.
 NoSiteAheadLane = CPos.New(130, -62)
@@ -882,11 +1011,11 @@ RunOreUnderneath = function(onDone)
 end
 
 WorldLoaded = function()
-	TestMap.Start("slave-miner-seek", { "seek-ore", "queued-order", "ore-gone", "move-up", "deployed-short",
-		"called-off", "deploy-lacking", "moves-on", "stopped-undeploy", "unreachable", "hemmed-in", "lone-cells",
-		"no-way-out", "sparse", "stay-first", "no-return", "no-site-ahead", "ore-underneath" })
+	TestMap.Start("slave-miner-seek", { "seek-ore", "queued-order", "queued-facing", "ore-gone", "move-up",
+		"deployed-short", "called-off", "queued-turning", "deploy-lacking", "moves-on", "stopped-undeploy", "unreachable",
+		"hemmed-in", "lone-cells", "no-way-out", "sparse", "stay-first", "no-return", "no-site-ahead", "ore-underneath" })
 
-	TestMap.RunInTurn({ RunSeekOre, RunQueuedOrder, RunOreGone, RunMoveUp, RunDeployedShort, RunCalledOff,
-		RunDeployLacking, RunMovesOn, RunStoppedUndeploy, RunUnreachable, RunHemmedIn, RunLoneCells, RunNoWayOut,
-		RunSparse, RunStayFirst, RunNoReturn, RunNoSiteAhead, RunOreUnderneath })
+	TestMap.RunInTurn({ RunSeekOre, RunQueuedOrder, RunQueuedFacing, RunOreGone, RunMoveUp, RunDeployedShort,
+		RunCalledOff, RunQueuedTurning, RunDeployLacking, RunMovesOn, RunStoppedUndeploy, RunUnreachable, RunHemmedIn,
+		RunLoneCells, RunNoWayOut, RunSparse, RunStayFirst, RunNoReturn, RunNoSiteAhead, RunOreUnderneath })
 end
