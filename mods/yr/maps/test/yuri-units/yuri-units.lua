@@ -1,7 +1,9 @@
 --[[
    Regression test for the Yuri side's units (yuri-vehicles.yaml and yuri-infantry.yaml): each trains at the side's
-   own production building, the Yuri engineer takes a building as the other sides' engineers do, and the hover
-   transport crosses water with its passengers, puts them out on land and takes them down with it when sunk.
+   own production building, the Yuri engineer takes a building as the other sides' engineers do, the slave miner
+   gives the prerequisite a refinery gives, and the hover transport crosses water with its passengers, puts them out
+   on land but not on water, takes an order to be repaired at the side's naval yard and takes its passengers down
+   with it when sunk.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py yuri-units
@@ -10,11 +12,14 @@
    sensor, and a nuclear reactor for their power; Enemy has only a power plant, for the engineer to take:
      yengineer, yuri, yuripr  each trained at the barracks, in turn;
      ltnk, mind, smin, pcv    each trained at the war factory, in turn;
+     smin-refinery            the slave miner, trained while Tester has no refinery, gives it refinery undeployed;
      yhvr                     trained at the naval yard;
      engineer-captures        the Yuri engineer trained here takes Enemy's power plant;
      hover-crosses            a hover transport with two engineers aboard, ordered from land west of the water to
                               land east of it, goes over water and arrives with both;
-     hover-unloads            it puts them out there, each on land;
+     hover-unloads            told to unload on water beside that shore, it keeps both aboard, and back on land it
+                              puts both out;
+     hover-repair-order       damaged and ordered to Tester's naval yard to be repaired, it sets off for the yard;
      hover-sunk               another, killed on water with two engineers aboard, takes them down with it.
    Each queue's units train one after another, and the hover transport's cases run one after another; the queues
    and the hover transport's cases run side by side. A failed case ends the run, and every case without a verdict
@@ -41,6 +46,7 @@ BarracksCell = CPos.New(80, 20)
 EnemyPlantCell = CPos.New(80, 32)
 CrossStartCell = CPos.New(86, 30)
 CrossEndCell = CPos.New(110, 30)
+ShoreWaterCell = CPos.New(104, 30)
 SunkCell = CPos.New(98, 24)
 
 -- Enemy's power plant, which the engineer takes, placed by WorldLoaded.
@@ -59,6 +65,8 @@ CrossPollInterval = 5
 CaptureTimeout = DateTime.Seconds(45)
 CrossTimeout = DateTime.Seconds(60)
 UnloadTimeout = DateTime.Seconds(15)
+RepairTimeout = DateTime.Seconds(60)
+YardReach = 6
 
 -- Trains each type of the list for Tester in turn, each its own case, and calls onDone once they are all trained.
 TrainInTurn = function(types, onDone)
@@ -140,25 +148,61 @@ RunHoverCrosses = function(onDone)
 	end)
 end
 
--- Has the hover transport put both engineers out on the east shore, and checks that each stands on land.
+-- Calls onThere once the hover transport has gone to the cell and stopped.
+MoveAndStop = function(hover, cell, case, onThere)
+	hover.Move(cell)
+
+	TestMap.WaitFor(case, function() return hover.Location == cell and hover.IsIdle end, UnloadTimeout, onThere,
+		"the hover transport never stopped at " .. tostring(cell))
+end
+
+-- Tells the hover transport to unload on the water's edge, where it must keep both engineers aboard though the land
+-- beside it would take them, and then on the east shore, where it must put both out.
 RunHoverUnloads = function(hover, passengers, onDone)
 	local case = "hover-unloads"
 
-	hover.UnloadPassengers()
+	MoveAndStop(hover, ShoreWaterCell, case, function()
+		hover.UnloadPassengers()
 
-	TestMap.WaitFor(case, function()
-		return not hover.HasPassengers and passengers[1].IsInWorld and passengers[2].IsInWorld
-	end, UnloadTimeout, function()
-		for _, passenger in ipairs(passengers) do
-			if Map.TerrainType(passenger.Location) == "Water" then
-				TestMap.Report(case, false, "an engineer was put out on water")
+		-- Where its transport may not unload, the unloading ends at once with the passengers still aboard.
+		TestMap.WaitFor(case, function() return hover.IsIdle end, UnloadTimeout, function()
+			if hover.PassengerCount ~= 2 then
+				TestMap.Report(case, false, "it put an engineer out while it stood on water")
 				return
 			end
-		end
 
-		TestMap.Report(case, true, "both engineers stood on land")
+			MoveAndStop(hover, CrossEndCell, case, function()
+				hover.UnloadPassengers()
+
+				TestMap.WaitFor(case, function()
+					return not hover.HasPassengers and passengers[1].IsInWorld and passengers[2].IsInWorld
+				end, UnloadTimeout, function()
+					TestMap.Report(case, true, "it kept both engineers aboard on water and put both out on land")
+					onDone()
+				end, "the hover transport never put both engineers out on land")
+			end)
+		end, "the hover transport never finished unloading on water")
+	end)
+end
+
+-- Damages the hover transport and orders it to Tester's naval yard to be repaired: the yard must take the order, so
+-- the transport sets off for it. A ship stops beside a naval yard rather than reaching its dock (see the side's
+-- design note), so the case checks the order rather than the repair, and stops the transport there.
+RunHoverRepairOrder = function(hover, onDone)
+	local case = "hover-repair-order"
+	local yard = Tester.GetActorsByType("yayard")[1]
+
+	hover.Health = math.floor(hover.MaxHealth / 2)
+	hover.OrderRepair(yard)
+
+	TestMap.WaitFor(case, function()
+		return math.max(math.abs(hover.Location.X - yard.Location.X), math.abs(hover.Location.Y - yard.Location.Y))
+			<= YardReach
+	end, RepairTimeout, function()
+		hover.Stop()
+		TestMap.Report(case, true, "it set off for the Yuri naval yard to be repaired")
 		onDone()
-	end, "the hover transport never put both engineers out")
+	end, "it never set off for the Yuri naval yard")
 end
 
 -- Kills a hover transport with two engineers aboard on water, and checks that they go down with it.
@@ -208,22 +252,47 @@ RunInfantry = function()
 	end)
 end
 
--- Trains the war factory's vehicles in turn.
+-- Trains the war factory's vehicles in turn, and checks that the slave miner, trained while Tester has no refinery,
+-- gives it the prerequisite refinery before it deploys.
 RunVehicles = function()
-	TrainInTurn({ "ltnk", "mind", "smin", "pcv" })
-end
+	local case = "smin-refinery"
 
--- Runs the hover transport's cases in turn: it crosses the water, unloads its engineers and then sinks.
-RunHover = function()
-	RunHoverCrosses(function(hover, passengers)
-		RunHoverUnloads(hover, passengers, RunHoverSunk)
+	if Tester.HasPrerequisites({ "refinery" }) then
+		TestMap.Report(case, false, "Tester had refinery before the slave miner")
+		return
+	end
+
+	TrainInTurn({ "ltnk", "mind", "smin" }, function()
+		Trigger.AfterDelay(SettleDelay, function()
+			if #Tester.GetActorsByType("smin") ~= 1 or #Tester.GetActorsByType("yarefn") ~= 0 then
+				TestMap.Report(case, false, "the slave miner wasn't the one undeployed miner")
+				return
+			end
+
+			if not Tester.HasPrerequisites({ "refinery" }) then
+				TestMap.Report(case, false, "the slave miner gave Tester no refinery")
+				return
+			end
+
+			TestMap.Report(case, true, "the undeployed slave miner gave Tester refinery")
+			TrainInTurn({ "pcv" })
+		end)
 	end)
 end
 
+-- Runs the hover transport's cases in turn: it crosses the water, unloads its engineers and takes a repair order,
+-- and then another sinks.
+RunHover = function()
+	RunHoverCrosses(function(hover, passengers)
+		RunHoverUnloads(hover, passengers, function()
+			RunHoverRepairOrder(hover, RunHoverSunk)
+		end)
+	end)
+end
 
 WorldLoaded = function()
-	TestMap.Start("yuri-units", { "yengineer", "yuri", "yuripr", "ltnk", "mind", "smin", "pcv", "yhvr",
-		"engineer-captures", "hover-crosses", "hover-unloads", "hover-sunk" })
+	TestMap.Start("yuri-units", { "yengineer", "yuri", "yuripr", "ltnk", "mind", "smin", "smin-refinery", "pcv",
+		"yhvr", "engineer-captures", "hover-crosses", "hover-unloads", "hover-repair-order", "hover-sunk" })
 
 	Tester.Cash = StartingCash
 
