@@ -1631,18 +1631,22 @@ Context: in the original, a soldier killed by a warhead of the mutation's death 
 `[General] InfantryMutate`'s animation, owned by its killer and in the killer's colours,
 and the animation's end makes a brute for that player. A type that `NotHuman` marks dies by
 its first death animation instead.
-Decision: a new `MutatesOnDeath` trait, on every soldier the template `^Human` reaches,
-plays its animation where the soldier died, in the killer's owner's player palette, and
-when it ends creates its actor for that owner: on the victim's sub-cell if free, else
-another free one of the cell, else the nearest cell within two where the new soldier may
-stand; none if the killer's owner has lost by then, or there was no killer. An import row
-gives `^Human` to each soldier whose section doesn't set `NotHuman`; `^Human` also grants
-`human`, without which `^Infantry`'s new `WithDeathAnimation@nothuman` plays the first
-death animation for `MutationDeath` (and `BruteDeath`, D-092).
+Decision: a new `MutatesOnDeath` trait, on every soldier through `^Infantry`, plays its
+animation where the soldier died, in the killer's owner's player palette, and when it ends
+creates its actor for that owner: on the victim's sub-cell if free, else another free one of
+the cell, else the nearest cell within two where the new soldier may stand; none if the
+killer's owner has lost by then, or there was no killer. `^Infantry` grants `human`, which
+the trait requires, and without which its new `WithDeathAnimation@nothuman` plays the
+first death animation for `MutationDeath` (and `BruteDeath`, D-092). A `[[flag_inherit]]`
+row gives each soldier whose section sets `NotHuman` a template, `^NotHuman`, that switches
+the grant off: the original's soldiers are human unless it says otherwise.
 Rejected: `SpawnActorOnDeath`, which makes the brute at once, over the animation and with
 no sub-cell of its own; a temporary actor that plays the animation, whose life would have to
 match the art's length in typed ticks; `WithDeathAnimation`, which draws in the victim's
-owner's palette.
+owner's palette; a template of the human traits that each soldier the flag doesn't mark
+inherits, which would make a soldier that the import never reaches inhuman, against the
+original's default, and change every imported soldier's rules; a `[[removal]]` row, which
+the engine refuses where a soldier and the soldier it inherits are both marked (D-083).
 
 ## D-092 — The brute inherits the conscript, and its victims die by an animation of their own (2026-12-16, M4)
 Context: the brute is a Yuri soldier with no Soviet counterpart, which punches what it

@@ -71,7 +71,8 @@ places `camera.psychicreveal` there for its owner. The camera inherits upstream'
 reveals the area within the importer's radius, and is removed after 150 ticks, as the spy
 plane's is. The power's charge time and name come from the importer; its charge goes on
 whether or not the sensor has power, as the spy plane's does. Its icon is the original's
-sidebar image.
+sidebar image. The ring of a move order flashes at its target, as at the target of the RA
+mod's sonar pulse: the engine asks each such power for an effect.
 
 ## Edge cases
 

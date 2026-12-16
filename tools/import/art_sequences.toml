@@ -464,3 +464,17 @@ file = "ygrefnmk.shp"
 name = "idle-overlay"
 key = "IdleAnim"
 file = "ygrefn_a.shp"
+
+# M4e: the brute and the genetic mutator.
+[[infantry]]
+image = "brute"
+art = "BRUTE"
+
+[[building]]
+image = "yagntc"
+art = "YAGNTC"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "yggntcmk.shp"

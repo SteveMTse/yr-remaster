@@ -62,16 +62,16 @@ M4e, mutation, brute and reveal, runs beside M4d on `m4e-mutation-reveal` (D-087
 
  - [x] Design notes: `docs/design/genetic-mutation.md`, `brute.md`, `psychic-reveal.md`;
        D-090 to D-097
- - [ ] Interfaces as compiling stubs, then core tests: `DetonateWeaponPower`,
+ - [x] Interfaces as compiling stubs, then core tests: `DetonateWeaponPower`,
        `MutatesOnDeath` and its effect, `RevealsAttackOrders`, the dashed line, the
        scripting properties
- - [ ] Implementations delegated to the local models and reviewed
- - [ ] Importer rows (NotHuman, Crushable, the mutator's weapon, the sensor's two
+ - [x] Implementations delegated to the local models and reviewed
+ - [x] Importer rows (NotHuman, Crushable, the mutator's weapon, the sensor's two
        ranges, the reveal's radius, the powers) with their tests; art rows
- - [ ] Rules: `brute`, `yagntc`, `napsis` on the Yuri side, `camera.psychicreveal`,
+ - [x] Rules: `brute`, `yagntc`, `napsis` on the Yuri side, `camera.psychicreveal`,
        weapons, sequences; the AI's lists
  - [ ] Test maps `genetic-mutation`, `brute`, `psychic-reveal`, each case shown to fail
-       under a break
+       under a break (in progress: scripts drafted by the local models, under review)
  - [ ] Every commit checked; every test map on the last commit
  - [ ] Screenshots; the independent reviews and their fixes; report; PR
 

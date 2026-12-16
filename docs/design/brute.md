@@ -84,7 +84,7 @@ always does.
 | A controller or the dominator aims at it | Taken or not as the game's files say | The `ImmuneToPsionics` row | none, as above |
 | It boards a transport, which dies | It dies with the transport, as every passenger does | `Cargo` | `dies-with-transport` |
 | It is mind-controlled, where its files allow | It punches for its controller | `MindControllable` | none: covered by M4b's controller cases for any soldier |
-| The genetic mutator kills it | It mutates into the firer's brute | `^Human` | `brute-mutates`, in the mutation map |
+| The genetic mutator kills it | It mutates into the firer's brute | `^Infantry`'s `MutatesOnDeath` | `brute-mutates`, in the mutation map |
 | It dies mid-punch | The punch it has thrown lands; no other is thrown | `InstantHit` lands at once | none |
 
 ## Alternatives

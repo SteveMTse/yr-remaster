@@ -96,13 +96,14 @@ owner:
 The victim plays no death animation of its own. Its other death traits work as for any
 death: its controller's slot is freed, its experience counts for the killer.
 
-Which soldiers mutate is the game's files' to say: a `[[flag_inherit]]` row gives
-`Inherits@human: ^Human` to each soldier whose section doesn't set `NotHuman`.
-`^Human` holds `MutatesOnDeath` and grants the condition `human`. A new
+Which soldiers mutate is the game's files' to say. Every soldier is human, as in the
+original unless its section says otherwise: `^Infantry` grants the condition `human`, which
+its `MutatesOnDeath` requires, and a `[[flag_inherit]]` row gives each soldier whose section
+sets `NotHuman` the template `^NotHuman`, which switches the grant off. A new
 `WithDeathAnimation@nothuman` on `^Infantry` plays the first death animation for
 `MutationDeath` (and for the brute's `BruteDeath`) unless `human` holds, so a soldier that
-can't mutate dies as the
-original's not-human types do, and one that mutates plays only the mutation.
+can't mutate dies as the original's not-human types do, and one that mutates plays only the
+mutation.
 
 ## Edge cases
 
@@ -110,7 +111,7 @@ original's not-human types do, and one that mutates plays only the mutation.
 |------|--------------|-----|------|
 | An enemy soldier in the blast | It dies, and a brute of the firer's stands in its cell once the animation ends | `MutatesOnDeath` | `mutates-enemy` |
 | The firer's own soldier, an ally's, a neutral's | Each mutates into the firer's brute | The warhead hits every relationship, as the original's does | `mutates-any-owner` |
-| A soldier that can't mutate | It dies by its first death animation, and no brute appears | It lacks `^Human` | `not-human-dies` |
+| A soldier that can't mutate | It dies by its first death animation, and no brute appears | `^NotHuman` | `not-human-dies` |
 | A vehicle or a building in the blast | Only the Versus the importer gives harms it | `SpreadDamage`'s Versus | `versus-spares-vehicle` |
 | A soldier beyond the spread | Untouched | `Range`'s last step | `outside-spread` |
 | A soldier in a transport or a garrison | Untouched; the carrier takes the blast by its own Versus | Passengers aren't in the world | `passenger-spared` |
@@ -207,9 +208,10 @@ and the brute's `Locomotor` says whether its terrain lets the brute stand on a c
 (`MovementCostForCell`, `CanStayInCell`). `MutatesOnDeathInfo` refuses, as the rules load,
 an actor that isn't mobile or doesn't share cells, and a negative search range.
 
-Rules: `^Human` in `rules/defaults.yaml` (`MutatesOnDeath: Actor: brute,
-DeathTypes: MutationDeath, Image: mutation`, and `GrantCondition@human`), and
-`^Infantry`'s `WithDeathAnimation@nothuman` there; `yagntc` in `rules/yuri-structures.yaml`;
+Rules: `^Infantry`'s `MutatesOnDeath` in `rules/defaults.yaml` (`Actor: brute,
+DeathTypes: MutationDeath, Image: mutation, RequiresCondition: human`), its
+`GrantCondition@human` and its `WithDeathAnimation@nothuman`, and the template
+`^NotHuman`; `yagntc` in `rules/yuri-structures.yaml`;
 `MutateExplosion` in `weapons/psychic.yaml`; the `mutation` image and the mutator's icon in
 `sequences/misc.yaml`; `yagntc`'s sequences in `sequences/yuri-structures.yaml`.
 
