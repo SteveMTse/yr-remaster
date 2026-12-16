@@ -123,3 +123,19 @@ actor-mind =
     but takes harm while it holds too many.
       Strong vs Infantry, Vehicles
       Weak vs Aircraft, Buildings
+
+## M4f's vehicles, ships and defences
+
+actor-ytnk =
+    .description =
+    Tank whose gattling gun fires faster the longer
+    it fires, at ground and air alike.
+      Strong vs Infantry, Aircraft
+      Weak vs Vehicles, Buildings
+
+actor-yaggun =
+    .description =
+    Defence whose gattling gun fires faster the
+    longer it fires, at ground and air, while powered.
+      Strong vs Infantry, Aircraft
+      Weak vs Vehicles

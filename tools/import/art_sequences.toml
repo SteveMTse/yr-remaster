@@ -464,3 +464,13 @@ file = "ygrefnmk.shp"
 name = "idle-overlay"
 key = "IdleAnim"
 file = "ygrefn_a.shp"
+
+# M4f's buildings.
+[[building]]
+image = "yaggun"
+art = "YAGGUN"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygggunmk.shp"

@@ -174,3 +174,38 @@ yhvr:
 		Prerequisites: ~yayard
 	Mobile:
 		Locomotor: hover
+
+# Gattling tank: the Rhino tank's kind, for the Yuri side, whose gattling gun fires at ground and air from its turret
+# and spins up while it fires (docs/design/gattling.md). Its four armaments, ground and air for each rank, and its
+# gattling's one stage stand in for the stages the rules import writes (D-101). Its name, cost, health, armor, speeds
+# and sight are the Rhino's until the import replaces them with the original's, and its voice until M5.
+ytnk:
+	Inherits: htnk
+	Inherits@AUTOTARGET: ^AutoTargetAllAssaultMove
+	Buildable:
+		BuildPaletteOrder: 30
+		Prerequisites: ~yaweap
+		Description: actor-ytnk.description
+	Armament@primary:
+		Weapon: GattlingGun
+	Armament@elite:
+		Weapon: GattlingGun
+		MuzzleSequence: muzzle
+	Armament@antiair:
+		Weapon: GattlingGunAA
+		LocalOffset: 768,0,512
+		MuzzleSequence: muzzle
+		RequiresCondition: !rank-elite
+	Armament@antiair-elite:
+		Weapon: GattlingGunAA
+		LocalOffset: 768,0,512
+		MuzzleSequence: muzzle
+		RequiresCondition: rank-elite
+	Gattling:
+		Condition: gattling
+		Stages: 100
+		EliteCondition: rank-elite
+	-WithVoxelBarrel:
+	# The Rhino's voxels need the other normals palette; the gattling tank's own take the default (D-061).
+	RenderVoxels:
+		NormalsPalette: normals

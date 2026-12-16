@@ -128,6 +128,30 @@ yapsyt:
 		Sequence: idle-active
 		RequiresCondition: !lowpower && !build-incomplete
 
+# Gattling cannon: the Soviet flak cannon's kind, for the Yuri side, a defence whose gattling gun fires at ground and
+# air while powered and spins up while it fires (docs/design/gattling.md). Its two armaments, ground and air, and its
+# gattling's one stage stand in for the stages the rules import writes (D-101). Its name, cost, health, armor, sight
+# and power are the flak cannon's, and its turret's place, until the importer replaces them with the original's.
+yaggun:
+	Inherits: naflak
+	Inherits@AUTOTARGET: ^AutoTargetAll
+	Buildable:
+		Prerequisites: barracks, ~structures.yuri
+		Description: actor-yaggun.description
+	-Armament:
+	Armament@primary:
+		Weapon: GattlingGun
+		LocalOffset: 640,0,1536
+		MuzzleSequence: muzzle
+	Armament@antiair:
+		Weapon: GattlingGunAA
+		LocalOffset: 640,0,1536
+		MuzzleSequence: muzzle
+	Gattling:
+		Condition: gattling
+		Stages: 100
+	-WithRangeCircle:
+
 # Psychic dominator: its power, charged and powered, blasts the cell it is aimed at, then takes for good every enemy
 # unit left near it (D-059). Its name, cost, health, armor, sight, power and charge time are nairon's, and its size one
 # cell, until the importer replaces them with the original's, as it does the blast's damage, the reach of the take and

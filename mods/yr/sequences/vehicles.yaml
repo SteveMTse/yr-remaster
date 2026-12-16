@@ -48,3 +48,11 @@ smin:
 	Inherits@Muzzle: ^WithFlakMuzzle
 	icon:
 		Filename: sminicon.shp
+
+# The gattling tank's body and turret are voxel models; its sprites are its gun's flash, a held unit's overlay and its
+# icon.
+ytnk:
+	Inherits@MC: ^MindControllable
+	Inherits@Muzzle: ^WithMachineGunMuzzle
+	icon:
+		Filename: ytnkicon.shp
