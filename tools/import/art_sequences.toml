@@ -293,6 +293,35 @@ key = "SpecialAnimDamaged"
 file = "ygyard_s.shp"
 
 [[building]]
+image = "yatech"
+art = "YATECH"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygtechmk.shp"
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "ygtech.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "ygtech.shp"
+
+[[building.sequence]]
+name = "idle-active"
+key = "ActiveAnim"
+file = "ygtech_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-active"
+key = "ActiveAnimDamaged"
+file = "ygtech_a.shp"
+
+[[building]]
 image = "yapsyt"
 art = "YAPSYT"
 

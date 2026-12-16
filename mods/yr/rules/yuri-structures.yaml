@@ -53,10 +53,14 @@ yaweap:
 
 # Psychic tower: a defence whose control weapon takes the enemies in its range on its own, up to as many as it may hold,
 # and only while powered; without power it fires at nothing and keeps what it holds. Its name, cost, health, armor,
-# sight and power are tesla's, and its size one cell, until the importer replaces them with the original's. The Yuri
-# side, M4c, makes it buildable.
+# sight and power are tesla's, and its size one cell, until the importer replaces them with the original's.
 yapsyt:
 	Inherits: ^SupportBuilding
+	Buildable:
+		Queue: Support
+		BuildPaletteOrder: 40
+		Prerequisites: napsis, ~structures.yuri
+		Description: actor-yapsyt.description
 	Valued:
 		Cost: 1500
 	Tooltip:
@@ -98,9 +102,15 @@ yapsyt:
 # Psychic dominator: its power, charged and powered, blasts the cell it is aimed at, then takes for good every enemy
 # unit left near it (D-059). Its name, cost, health, armor, sight, power and charge time are nairon's, and its size one
 # cell, until the importer replaces them with the original's, as it does the blast's damage, the reach of the take and
-# when the blast fires. The Yuri side, M4c, makes it buildable.
+# when the blast fires. One may stand at a time, and only where the lobby allows superweapons, as upstream's.
 yappet:
 	Inherits: ^BaseBuilding
+	Buildable:
+		Queue: Support
+		BuildPaletteOrder: 80
+		BuildLimit: 1
+		Prerequisites: yatech, ~structures.yuri, ~techlevel.unrestricted
+		Description: actor-yappet.description
 	Valued:
 		Cost: 2500
 	Tooltip:
@@ -253,3 +263,21 @@ yayard:
 	WithProductionOverlay@production:
 		Sequence: production
 		RequiresCondition: !build-incomplete
+
+# Yuri tech centre: the Soviet tech centre's kind, for the Yuri side, with its force shield. It grants its own name,
+# which the side's types ask for. Its name, cost, health, armor, sight, power and size are the Soviet tech centre's
+# until the importer replaces them with the original's. A spy who enters it gives its player the Yuri side's stolen
+# technology rather than the Soviet side's. Its animation plays over its body while it has power.
+yatech:
+	Inherits: natech
+	Buildable:
+		Prerequisites: yaweap, radar, ~structures.yuri
+	InfiltrateForSupportPower:
+		Proxy: yuri.tech.infiltrated
+	-SpawnSurvivors:
+	GrantConditionOnPowerState@LOWPOWER:
+		Condition: lowpower
+		ValidPowerStates: Low, Critical
+	WithIdleOverlay@active:
+		Sequence: idle-active
+		RequiresCondition: !lowpower && !build-incomplete

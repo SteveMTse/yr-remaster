@@ -79,6 +79,9 @@ actor-boris =
       Weak vs Vehicles, Aircraft
 
 actor-yappet =
+    .description =
+    Superweapon whose psychic blast takes control
+    of the enemy units in the area it strikes.
     .power-description =
     Blasts an area, then takes for good every enemy
     unit left in it that is on the ground and can be
@@ -106,3 +109,17 @@ actor-yagrnd =
     .description =
     Takes in your own infantry and vehicles,
     and pays you for each.
+
+actor-yapsyt =
+    .description =
+    Defence that takes control of enemy units in
+    its range while powered.
+      Strong vs Infantry, Vehicles
+      Weak vs Aircraft
+
+actor-mind =
+    .description =
+    Tank that takes control of several enemy units,
+    but takes harm while it holds too many.
+      Strong vs Infantry, Vehicles
+      Weak vs Aircraft, Buildings

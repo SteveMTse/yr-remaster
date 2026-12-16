@@ -70,10 +70,14 @@ ltnk:
 	HitShape:
 
 # The Mastermind. How many units it holds, and the harm holding them does it, the rules import writes to this actor
-# alone, so that a test map can build one on the template with numbers of its own. The Yuri side, M4c, makes it
-# buildable.
+# alone, so that a test map can build one on the template with numbers of its own.
 mind:
 	Inherits: ^Mastermind
+	Buildable:
+		Queue: Vehicle
+		BuildPaletteOrder: 70
+		Prerequisites: ~yaweap, yatech
+		Description: actor-mind.description
 
 # Slave miner: a vehicle that makes slaves to gather ore for it, carries them inside while it moves and lets them out
 # where it stands with ore in their reach, and is paid for each load they bring it. It deploys into yarefn, as its

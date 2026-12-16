@@ -94,6 +94,9 @@ as M3's buildings do.
   rules turn it off. The row reads every side's buildings, so an Allied or Soviet building
   whose rules turn it off loses the build area that upstream gives it.
 - The wall is placed in lines, by `^Wall`.
+- A spy who enters the Yuri tech centre gives its player the Yuri side's stolen technology,
+  a grant of its own beside upstream's two, rather than the Soviet side's. No type asks for
+  it until M5 compares every side's prerequisites with Wenbo's rules.
 - The barracks' soldiers leave by the Soviet barracks' exits that lie before its first row
   or column, which no foundation covers, whatever size the importer gives it: the engine
   would let a soldier out onto a cell under the building itself. Exits of its own wait for
@@ -116,7 +119,12 @@ through the importers.
   transport carries, over land and water, and puts it out on land. On the robot tank's
   locomotor it also crushes infantry in its way. Its locomotor, and the queue that builds
   it, follow Wenbo's rules, checked as its prerequisites are.
-- Yuri and Yuri Prime keep what M4a built for them; only what builds them changes.
+- Yuri and Yuri Prime keep what M4a built for them; only what builds them changes. Yuri
+  Prime becomes the Yuri side's, so the Soviet side's stolen technology, which upstream gave
+  him, gives a Soviet player nothing until M5 compares every side's prerequisites with
+  Wenbo's rules.
+- Yuri Prime keeps upstream's art and cameo: the original's image for him has another
+  layout, with animations for water that the infantry import doesn't read yet.
 
 ### Sold and destroyed buildings
 
@@ -141,7 +149,8 @@ of its own: the rest of its sidebar is the Soviet side's. So:
 - The `flags` collection takes an image that the art importer writes to the same folder: a
   copy of upstream's `buttons.png` with the Yuri flag added below it, which a new `yuri`
   region names. The flag keeps the original's layout (D-082).
-- Each new type's cameo is its icon from Wenbo's art, named by its sequence, as M3's are.
+- Each new type's cameo is its icon from Wenbo's art, named by its sequence, as M3's are,
+  and so is Yuri's.
 
 A missing collection or image stops the game when a widget draws it. The unit test finds a
 missing twin; the side's test map, whose player is Yuri, finds a missing image.

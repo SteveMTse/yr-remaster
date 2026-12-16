@@ -340,3 +340,31 @@ yayard:
 			SNOW: yayardmk.shp
 	icon:
 		Filename: yyrdicon.shp
+
+# Yuri tech centre, whose animation plays over its body while it has power. The importer writes the frames of each and
+# the offset the centre's foundation gives it (sequences/imported, D-041); the animation runs at the engine's default
+# rate until M5 reads the art rules' rates.
+yatech:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ygtech.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yatech.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yatech.shp
+	idle-active:
+		Filename: ygtech_a.shp
+		TilesetFilenames:
+			SNOW: yatech_a.shp
+	damaged-idle-active:
+		Filename: ygtech_a.shp
+		TilesetFilenames:
+			SNOW: yatech_a.shp
+	make:
+		Filename: ygtechmk.shp
+		TilesetFilenames:
+			SNOW: yatechmk.shp
+	icon:
+		Filename: ytchicon.shp

@@ -12,6 +12,11 @@ yuri:
 	Buildable:
 		Prerequisites: napsis, ~yabrck
 
+# Yuri Prime is the Yuri side's, as in the original, rather than the Soviet side's prize for stolen technology.
+yuripr:
+	Buildable:
+		Prerequisites: yatech, ~yabrck
+
 # Slave: a soldier a slave miner makes, who gathers ore for it and walks each load back to it while enslaved, and goes
 # free as ordinary infantry who may fight (docs/design/slave-miner.md). It rides inside the miner rather than in a
 # transport, so it is no passenger: a slave out of the world is one inside its miner. Its name, cost, health and sight
