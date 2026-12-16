@@ -19,7 +19,8 @@
      outage-stops-occupants    an outage stops the reactor's own power and its occupants', and its end brings both
                                back;
      damage-scales-occupants   at half health, its own power and its occupant's are each halved;
-     occupants-hold-fire       two initiates aboard hold their fire on an enemy conscript beside the reactor;
+     occupants-hold-fire       the reactor has no attack of its own, so two initiates aboard can't fire out of it,
+                               and an enemy conscript beside it takes no harm;
      held-occupant-freed       a conscript under Tester's control boards and adds its power to Tester; when its
                                controller dies, it is Enemy's again, aboard and once out, and its power stays Tester's.
    The cases run one after another, each on its own lane, and each clears what it created, so no player has power but
@@ -60,7 +61,7 @@ ControlTimeout = DateTime.Seconds(30)
 -- Long enough for an order to board to be tried and refused, the soldier standing where it was.
 RefuseWait = DateTime.Seconds(10)
 
--- Long enough for initiates aboard a reactor to fire at an enemy beside them if they meant to.
+-- Long enough for initiates aboard a reactor to fire at an enemy within their reach if they could.
 HoldFireWait = DateTime.Seconds(8)
 
 -- One cell per case, in case order, so no actor of one case stands in another's way; each case creates its reactor
@@ -436,13 +437,20 @@ RunDamageScalesOccupants = function(onDone)
 	end)
 end
 
--- Two initiates aboard hold their fire on an enemy conscript beside the reactor.
+-- Two initiates aboard hold their fire on an enemy conscript beside the reactor. Soldiers aboard fire out of a
+-- building only through an attack of the building's own, as a garrison's, and the reactor has none. That is the
+-- check that counts: the reactor's size comes from the import, so the conscript may stand beyond their reach.
 RunOccupantsHoldFire = function(onDone)
 	local case = "occupants-hold-fire"
 
 	TestMap.Look(Lanes[10])
 
 	local reactor = CreateReactor(Lanes[10])
+	if reactor.HasProperty("Attack") then
+		TestMap.Report(case, false, "the reactor has an attack, through which its occupants could fire")
+		return
+	end
+
 	local initiates = {}
 
 	for i = 1, 2 do
@@ -466,7 +474,8 @@ RunOccupantsHoldFire = function(onDone)
 			return
 		end
 
-		TestMap.Report(case, true, "two initiates aboard held their fire on the conscript beside them")
+		TestMap.Report(case, true, "the reactor has no attack, and the conscript beside it took no harm from the "
+			.. "initiates aboard")
 		Clear({ reactor, initiates[1], initiates[2], conscript })
 		onDone()
 	end)
