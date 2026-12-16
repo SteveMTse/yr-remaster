@@ -10,8 +10,9 @@ _Claude Code updates this file at the end of every session and every milestone._
   M4c, the Yuri side itself, as two (#37, #38, [report](reports/M4c.md)). M4d, the side's
   infantry, is under way. M0 to M3 are merged into `main` (PRs #3 to #24).
 - **Branch:** `m4d-yuri-infantry`, on `main`.
-- **Next action:** M4d's importer row for the bio reactor's power per occupant
-  ([design](design/yuri-infantry.md)), then the rules and the test maps.
+- **Next action:** M4d's test maps `yuri-reactor`, `yuri-vats` and `yuri-infantry`
+  ([design](design/yuri-infantry.md)): play each, then its breaks; then the screenshots,
+  the reviews and the report.
 - **The local-model runner** (`tools/llm/continuation.py`) is merged into `main` as six PRs
   (#27 to #32), and runs the delegations.
 - **Sizes:** M3 went past double PLAN.md's estimate: M3a came to about 10,400 changed lines,
@@ -44,8 +45,8 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 - [x] Design note `design/yuri-infantry.md`, each edge case with its test-map case;
       D-084 to D-086
-- [ ] Importer: the bio reactor's power for each occupant, and each Yuri building's crews
-- [ ] The bio reactor, the cloning vats on the Yuri side, the initiate and the two dogs;
+- [x] Importer: the bio reactor's power for each occupant
+- [x] The bio reactor, the cloning vats on the Yuri side, the initiate and the two dogs;
       the crews and the dominator's survivors
 - [ ] Test maps for the reactor, the vats and the infantry, each case shown to fail when
       what it checks is broken
