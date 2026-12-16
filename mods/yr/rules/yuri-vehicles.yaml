@@ -159,3 +159,14 @@ smin:
 	Voiced:
 		VoiceSet: SovietVehicleVoice
 	HitShape:
+
+# Yuri hover transport: upstream's amphibious transport's kind, for the Yuri side. It carries what that transport
+# carries, over land and water, and crushes infantry in its way, as the robot tank does on the same locomotor. Its
+# name, cost, health, armor, speed and sight are the amphibious transport's until the rules import replaces them with
+# the original's, and its voice until M5.
+yhvr:
+	Inherits: lcrf
+	Buildable:
+		Prerequisites: ~yayard
+	Mobile:
+		Locomotor: hover

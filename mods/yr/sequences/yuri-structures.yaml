@@ -285,3 +285,58 @@ yarefn:
 			SNOW: yarefnmk.shp
 	icon:
 		Filename: sminicon.shp
+
+# Yuri naval yard, whose parts play as upstream's Soviet yard's do where it has their kind: its crane and its waves all
+# the time, its repair while it repairs. While it builds it plays its own animation, over its body as the Soviet yard's
+# lights are. The importer writes the frames of each and the offset the yard's foundation gives it (sequences/imported,
+# D-041); they run at the engine's default rate until M5 reads the art rules' rates.
+yayard:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ygyard.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yayard.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yayard.shp
+	idle-crane:
+		Filename: ygyard_a.shp
+		TilesetFilenames:
+			SNOW: yayard_a.shp
+	damaged-idle-crane:
+		Filename: ygyard_a.shp
+		TilesetFilenames:
+			SNOW: yayard_a.shp
+	idle-waves:
+		Filename: ygyard_c.shp
+		TilesetFilenames:
+			SNOW: yayard_c.shp
+	damaged-idle-waves:
+		Filename: ygyard_c.shp
+		TilesetFilenames:
+			SNOW: yayard_c.shp
+	production:
+		Filename: ygyard_d.shp
+		TilesetFilenames:
+			SNOW: yayard_d.shp
+		ZOffset: 256
+	damaged-production:
+		Filename: ygyard_d.shp
+		TilesetFilenames:
+			SNOW: yayard_d.shp
+		ZOffset: 256
+	repair:
+		Filename: ygyard_s.shp
+		TilesetFilenames:
+			SNOW: yayard_s.shp
+	damaged-repair:
+		Filename: ygyard_s.shp
+		TilesetFilenames:
+			SNOW: yayard_s.shp
+	make:
+		Filename: ygyardmk.shp
+		TilesetFilenames:
+			SNOW: yayardmk.shp
+	icon:
+		Filename: yyrdicon.shp

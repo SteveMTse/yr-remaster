@@ -29,6 +29,12 @@ ltnk:
 	icon:
 		Filename: ltnkicon.shp
 
+# The Yuri hover transport's body is a voxel model; its sprites are a held unit's overlay and its icon.
+yhvr:
+	Inherits@MC: ^MindControllable
+	icon:
+		Filename: yhvricon.shp
+
 # The Mastermind's body is a voxel model; its only sprites are a held unit's overlay until M4c gives it an icon.
 mind:
 	Inherits@MC: ^MindControllable

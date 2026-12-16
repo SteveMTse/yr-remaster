@@ -41,7 +41,11 @@ mind:
 
 # The Yuri MCV.
 pcv:
-	idle: pcv
+	idle:
+
+# The Yuri hover transport.
+yhvr:
+	idle:
 
 # The slave miner.
 smin:

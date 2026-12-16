@@ -87,7 +87,8 @@ as M3's buildings do.
   `Transforms` pair. The pair's offsets are upstream's, checked against the footprints that
   the importer gives the two.
 - The naval yard is placed as upstream's are: on water, giving no build area, as far from
-  one as his rules allow.
+  one as his rules allow. While it builds it plays an animation of its own, where the Soviet
+  yard shows lights of a kind it lacks.
 - Whether a building gives build area comes from his rules' `BaseNormal`: a new
   `[[removal]]` row of the importer takes `GivesBuildableArea` away from each building whose
   rules turn it off. The row reads every side's buildings, so an Allied or Soviet building
@@ -111,9 +112,10 @@ through the importers.
   original's numbers.
 - The slave miner and its deployed form each grant `refinery`, so that either stands for a
   refinery where a type asks for one.
-- The hover transport carries infantry over land and water and puts them out on land, as
-  upstream's amphibious transports do. Its locomotor, and the queue that builds it, follow
-  Wenbo's rules, checked as its prerequisites are.
+- The hover transport is upstream's amphibious transport's kind: it carries what that
+  transport carries, over land and water, and puts it out on land. On the robot tank's
+  locomotor it also crushes infantry in its way. Its locomotor, and the queue that builds
+  it, follow Wenbo's rules, checked as its prerequisites are.
 - Yuri and Yuri Prime keep what M4a built for them; only what builds them changes.
 
 ### Sold and destroyed buildings

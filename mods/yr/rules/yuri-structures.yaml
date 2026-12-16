@@ -241,3 +241,15 @@ yarefn:
 	WithIdleOverlay@idle:
 		Sequence: idle-overlay
 		RequiresCondition: !build-incomplete
+
+# Yuri naval yard: the Soviet naval yard's kind, for the Yuri side. It grants its own name, which the side's types ask
+# for. Its name, cost, health, armor, sight, power and size are the Soviet yard's until the importer replaces them with
+# the original's. While it builds it plays an animation of its own, having no lights of the Soviet yard's kind.
+yayard:
+	Inherits: nayard
+	Buildable:
+		Prerequisites: power, refinery, ~structures.yuri
+	-WithProductionOverlay@lights:
+	WithProductionOverlay@production:
+		Sequence: production
+		RequiresCondition: !build-incomplete

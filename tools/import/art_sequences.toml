@@ -234,6 +234,65 @@ key = "ActiveAnimDamaged"
 file = "ygweap_ad.shp"
 
 [[building]]
+image = "yayard"
+art = "YAYARD"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygyardmk.shp"
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "ygyard.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "ygyard.shp"
+
+[[building.sequence]]
+name = "idle-crane"
+key = "IdleAnim"
+file = "ygyard_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-crane"
+key = "IdleAnimDamaged"
+file = "ygyard_a.shp"
+
+[[building.sequence]]
+name = "idle-waves"
+key = "ActiveAnimThree"
+file = "ygyard_c.shp"
+
+[[building.sequence]]
+name = "damaged-idle-waves"
+key = "ActiveAnimThreeDamaged"
+file = "ygyard_c.shp"
+
+[[building.sequence]]
+name = "production"
+key = "ProductionAnim"
+file = "ygyard_d.shp"
+
+[[building.sequence]]
+name = "damaged-production"
+key = "ProductionAnimDamaged"
+file = "ygyard_d.shp"
+
+[[building.sequence]]
+name = "repair"
+key = "SpecialAnim"
+file = "ygyard_s.shp"
+
+[[building.sequence]]
+name = "damaged-repair"
+key = "SpecialAnimDamaged"
+file = "ygyard_s.shp"
+
+[[building]]
 image = "yapsyt"
 art = "YAPSYT"
 
