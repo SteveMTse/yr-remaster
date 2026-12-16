@@ -157,7 +157,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CAOS` | ThirdSide | N | deploys a gas that makes units attack anything | M4 | missing |
 | `DDBX` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `BCAB` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
-| `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | missing |
+| `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | done; test map `boomer` |
 | `SCHP` | Nod | N | helicopter that deploys into ground artillery | M3 | done; test map `chopper` |
 | `JEEP` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `MIND` | ThirdSide | N | mind-controls several units; overload damages itself | M4 | done, test maps `mind-control`, `yuri-units` and `yuri-only` |
@@ -187,7 +187,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CARGOPLANE` | GDI, Nod, ThirdSide | N | transport plane of the paradrop powers | M5 | missing |
 | `BPLN` | GDI, Nod, ThirdSide | N | strike plane called by the hero's flare | M3 | done; test maps `boris`, `boris-fog` |
 | `SPYP` | GDI, Nod, ThirdSide | N | plane of the reveal power | M3 | done; test map `spyplane` |
-| `CMISL` | ThirdSide | N | missile actor launched by the submarine | M4 | missing |
+| `CMISL` | ThirdSide | N | missile actor launched by the submarine | M4 | done; test map `boomer` |
 
 ## Buildings (402 types)
 
