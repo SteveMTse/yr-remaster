@@ -1,0 +1,178 @@
+# M4f — the Magnetron's tractor beam
+
+One row of `docs/FEATURES.md`: `TELE`, the Magnetron, whose beam lifts an enemy vehicle off the
+ground and draws it towards itself, and whose second beam shakes buildings. This note fixes the
+approach, the interfaces and the tests before any of it is built.
+
+Sources: ModEnc's pages on `IsMagBeam`, `IsLocomotor`, `Locomotor`, `JumpjetControls`,
+`JumpjetHeight`, `JumpjetClimb`, `JumpjetCrash`, `JumpjetSpeed` and `NoParachuteMaxFallRate`
+(2026-12-16); the engine's `Mobile`, `Parachute`, `Parachutable` and `Carryall`, read in its source
+(studies 1011 and 3003); cookgreen/Yuris-Revenge's `Tractable`, `TractorWarhead` and
+`TractionFallToEarth` (GPL-3.0, `master`, read, not copied).
+
+## How the original's beam works (ModEnc)
+
+- A weapon with `IsMagBeam=yes` draws a wave between its firer and its target. A warhead with
+  `IsLocomotor=yes` gives the vehicle it hits another locomotor for as long as the beam holds
+  it, and the Magnetron's gives the jumpjet's: the vehicle rises and is drawn along as a jumpjet
+  is. Only vehicle and aircraft types can be given a locomotor this way.
+- The lift takes the vehicle's own jumpjet keys, whose built-in defaults ModEnc gives:
+  `JumpjetHeight` 500 leptons above the ground, `JumpjetClimb` 5, `JumpjetCrash` 5 and
+  `JumpjetSpeed` 14. ModEnc calls a height under 208 leptons void, and a vehicle climbing below
+  208 leptons doesn't yet count as in the air. `[JumpjetControls]`, which would set other
+  defaults, ModEnc believes obsolete in Yuri's Revenge.
+- The beam has no effect on a vehicle inside a tank bunker: the attack goes on, and the vehicle
+  stays inside. Nor does it affect a unit already more than 128 leptons up.
+- Let go, the vehicle falls at its climb and crash speeds added together; neither gravity nor a
+  parachute's rate applies.
+- The Magnetron's second weapon, also a wave, has no such warhead: it harms what it hits, and its
+  warhead's armour table aims it at buildings.
+
+ModEnc doesn't say how close the vehicle is drawn, whether it fires while held, or what a fall
+does to it where it lands. Those are M5's to compare in play (open questions 1 to 3).
+
+## Behaviour
+
+- **The beam.** `TractorBeamWarhead`, like the temporal beam's warhead, acts only on the actor its
+  weapon was aimed at, and holds it for twice its firer's reload (with the firer's reload
+  modifiers), so a beam that keeps firing holds it without a break (D-052's window).
+- **Who is lifted.** Every vehicle of `^Vehicle` takes `^Tractable`: our ground vehicles. Ships,
+  aircraft and infantry are not lifted; whether the original lifts ships is open question 4, and
+  ModEnc says it lifts aircraft too, which ours never are. A frozen vehicle is no target for the
+  beam (D-052), and a lifted one none for the temporal beam or a terror drone, as a unit under its
+  parachute isn't. A vehicle inside a tank bunker is hit but not lifted, as in the original: a
+  trait that implements `IPreventsLift`, here `Bunkerable` while its vehicle is inside, keeps it
+  on the ground (D-107).
+- **One beam at a time.** The first beam holds the vehicle. Another beam's hits change nothing
+  while the first still holds it, and take it once the first lets go, but only once it is no
+  higher than `MaxTakeHeight`, 128 leptons: no beam takes a vehicle that is still falling from
+  higher up, as the original's has no effect on a unit already in the air (D-107).
+- **Rising and drawn.** The first hold stops what the vehicle was doing. It finishes the step it
+  is in, which the engine lets nothing cancel, and once it stands still on one cell it rises at
+  its climb speed to its lift height, then is drawn towards the beam's firer at its drag speed,
+  until its centre is `HangDistance` from the firer's, where it hangs. It doesn't turn.
+  `Tractable` places it itself, at the same height above the ground under it as it crosses, and
+  the cell it occupies follows the cell under it, so that no unit drives under it.
+- **While lifted** (from the first hold until it is back on the ground) the vehicle has
+  `lifted`: its `Mobile` pauses, and it takes no order but to attack or to stop, so its weapons
+  still fire at what they reach from where it hangs. From 208 leptons up it also has `airborne`:
+  it stops being a ground target, for weapons and for repairs, and becomes an air target, `Air`,
+  which the beam's weapon can still aim at as `Lifted`. Mind control still reaches it, as it
+  reaches aircraft.
+- **Let go.** The beam lets go once its window ends (its firer stopped firing, or the vehicle left
+  its reach), at once when its firer dies, leaves the world or changes hands, and at once when
+  the vehicle changes hands. The vehicle then falls at its climb plus crash speed, moving across
+  to the centre of the cell under it as it falls.
+- **Landing.** On the ground, it lands on that cell if it could drive onto it, crushing what it
+  would crush driving there, and fights on, unharmed by the fall. Otherwise, over water, a cliff,
+  a building or a unit it can't crush, it is killed, as the engine kills a paradropped unit that
+  lands where it can't stand, and the beam that let it go gets the kill.
+- **Moved by anything else**, such as a chronoshift or a script's teleport, the vehicle is let go
+  where it now is, and falls from there if it is in the air.
+- **Passengers** of a lifted transport stay inside through the lift and the landing; killed in the
+  air, the engine kills them with it, as it does an aircraft's.
+- **The buildings' beam.** The Magnetron's second armament fires its second weapon at buildings
+  only, as a wave that harms.
+- **The beams' look.** Both weapons fire `RadBeam`, the desolator's wave, in colours of our
+  choosing, which M5's look at the art may change.
+- **The beams' damage.** A wave lands on its target's centre, not on the actor, and a warhead
+  that harms only the actor it lands on harms nothing there. So each weapon's damage spreads
+  from that centre, as upstream's chrono legionnaire's wave does, too short a way to reach any
+  actor but its target.
+
+## Interfaces
+
+- `TractableInfo : ConditionalTraitInfo, Requires<MobileInfo>`: `LiftedCondition` (required),
+  `AirborneCondition`, `AirborneHeight` (832), `LiftHeight` (1c976), `ClimbSpeed` (20),
+  `CrashSpeed` (20), `DragSpeed` (56), `HangDistance` (1c512), `MaxTakeHeight` (512) and
+  `DeathTypes` for a fatal landing. The numbers are ModEnc's in our units: four per lepton, and
+  one tick a frame.
+- `IPreventsLift`: `PreventsLift(self)`, true while a trait keeps its actor from being taken by a
+  beam; `Bunkerable` implements it.
+- `Tractable : ConditionalTrait<TractableInfo>, ITick, ISync, INotifyOwnerChanged`: `IsLifted`,
+  `Holder` (the firer of the beam that holds it, or null) and `Hold(self, firer, window)`, which
+  the warhead calls.
+- `LiftMotion`, pure integer arithmetic the trait steps with, unit-tested: `Rise`, `Fall` and
+  `Drag`, the step across that stops `HangDistance` short of the firer.
+- `BeamHold`, shared with the temporal beam's warhead: the actor a beam's weapon was aimed at, and
+  the window a hit holds it for.
+- `TractorBeamWarhead : Warhead`: no fields of its own; it needs a weapon with a reload.
+- `TractableProperties` for scripts: `IsLifted` and `LiftedBy`.
+- A lint, `CheckTractableActors`: an actor with `Tractable` has a `Mobile` that pauses on its
+  `LiftedCondition`.
+
+## Rules and import
+
+- `mods/yr/rules/lift.yaml`, loaded after `frozen.yaml`: `^Tractable` (the trait, the orders a
+  lifted vehicle refuses and the air target that starts at `airborne`), inherited by `^Vehicle`,
+  whose `Mobile` pauses on `chronodisable || lifted`. The ground targetables' conditions are
+  restated there with `airborne` or `lifted`, after `frozen.yaml`'s, as they keep its
+  `chronodisable`. The five vehicles whose own rules pause `Mobile` on more add `lifted` there,
+  which the lint checks (D-108).
+- `tele`, the Magnetron, on the Yuri side, built at its war factory, with its two armaments, its
+  weapons with the other beams', its art and its place in the AI's vehicle lists.
+- The importer writes a vehicle's own `JumpjetHeight`, `JumpjetClimb`, `JumpjetCrash` and
+  `JumpjetSpeed` into its `Tractable` with `[[actor]]` rows; a vehicle that sets none keeps
+  ModEnc's defaults, the trait's own. Three new conversions read them: `jumpjet_height`, in whole
+  leptons, which refuses a void height under 208; `lepton_rate`, leptons a frame with a fraction,
+  rounded half up to world units a tick; and `climb_rate`, which refuses a climb that rounds to
+  nothing, as it would never lift its vehicle. A refused value keeps the trait's and is reported
+  (D-109).
+- The Magnetron's cost, strength, speed and sight come in as every unit's do. Its weapons, which
+  our rules name for what they do, `TractorBeam` and `MagneticWave` and their veterans', the
+  importer fills from the weapons its section names, with `[[unit_weapon]]` rows (D-106).
+
+## Edge cases
+
+| Edge | What happens | Why | Case |
+|------|--------------|-----|------|
+| The Magnetron ordered from a war factory | The Yuri war factory builds it | Its rules | `built-at-factory` |
+| A beam hits a tank | It stops, rises to its lift height and is an air target from 208 leptons | `Hold`, `LiftMotion.Rise` | `lifts` |
+| Held at its height | It is drawn to the Magnetron and hangs `HangDistance` from it | `LiftMotion.Drag` | `drawn-in` |
+| A click on a cell while lifted | No order; it stays held | `RejectsOrders@lifted` | `move-refused` |
+| Lifted, aimed at | A ground gun can't aim at it; an anti-air gun can | `airborne` | `air-target` |
+| A click on the Magnetron while lifted | The tank attacks it, and its gun hits | `RejectsOrders@lifted` lets attacks through | `fires-while-lifted` |
+| The Magnetron killed | The tank falls where it hangs and lands unharmed | The firer's target turns invalid | `falls-unharmed` |
+| The Magnetron stops firing | The tank falls once the window ends | The window | `stop-lets-go` |
+| Let go over water | It is killed as it lands | `CanEnterCell` | `dropped-in-water` |
+| Let go over a building | It is killed as it lands | `CanEnterCell` | `dropped-on-building` |
+| The tank taken under control | It falls, and serves its new owner | `INotifyOwnerChanged` | `vehicle-controlled` |
+| The Magnetron taken under control | Its beam lets go | The firer's target turns invalid | `magnetron-controlled` |
+| A second Magnetron's beam | The first keeps the tank | One beam at a time | `first-beam-holds` |
+| The first Magnetron killed, the second firing | It takes the tank only once it has fallen to `MaxTakeHeight` | `MaxTakeHeight` | `falling-not-taken` |
+| A tank inside a tank bunker | Hit, but stays inside, on the ground | `Bunkerable`'s `IPreventsLift` | `bunkered-stays` |
+| A transport with a soldier inside | It lands with the soldier still inside | `Cargo` | `transport-lifted` |
+| Infantry | No target for the beam | No `Tractable`, no target type | `infantry-not-lifted` |
+| A building | Harmed by the second beam | Its armament | `building-harmed` |
+| Teleported while lifted | Let go at once; it stands where it was sent | The position it was left at | `teleported-let-go` |
+| Hit while it drives | It finishes its step, then rises from the centre of the cell it ends on | `Tractable` waits for `Mobile`'s step | `lifted-while-driving` |
+| Killed while lifted | It dies in the air, with its passengers; our vehicles leave no husk | The engine | — |
+| Frozen by a temporal beam | No target for the beam, nor a lifted one for the temporal beam | D-052 | freeze check |
+
+## Alternatives
+
+- **A locomotor swap**, as the original. Rejected: the engine has no locomotor that another trait
+  drives, and `Mobile`'s locomotor is fixed at creation.
+- **The vehicle carried as a carryall's cargo**, out of the world and drawn by its carrier.
+  Rejected: the original's lifted vehicle stays in the world, a target, and fires.
+- **The engine's `Parachute` activity for the fall.** Rejected: it shows the vehicle's parachute,
+  falls at one rate, and as an activity it would fight `Tractable` for the vehicle's queue.
+- **Pausing every vehicle's attacks while lifted**, as the temporal beam's freeze does. Rejected:
+  the original's vehicle fires while held, as the community implementation also lets it.
+- **Fall damage**, as the community implementation deals a quarter of the vehicle's strength.
+  Rejected until M5 compares it: ModEnc documents none.
+
+## Test map
+
+`tractor-beam`, on the boomer map's ground with its sea, with the cases above. Its rules fix every
+number they count on: the Magnetrons' weapons, reach and reload, the lift's height and speeds, the
+tanks' and the building's strength. Its guns' damage comes from warheads of its own, as the
+imported warheads' versus would make a hit's damage depend on the original's armour.
+
+## Open questions
+
+1. How close the original draws a vehicle to the Magnetron before it hangs.
+2. Whether a vehicle the original's beam holds fires its weapons.
+3. What a fall does to a vehicle that lands on open ground, and where exactly it comes down.
+4. Whether the original's Magnetron lifts ships, which are vehicle types there.
+5. The unit of `JumpjetSpeed`: read here as leptons a frame, like `JumpjetClimb`.

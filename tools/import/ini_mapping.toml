@@ -584,3 +584,26 @@ field = "Modifier"
 [[removal]]
 ini = "Bunkerable"
 traits = ["Bunkerable", "FirepowerMultiplier@bunkered", "ReloadDelayMultiplier@bunkered", "RangeMultiplier@bunkered"]
+
+# M4f: the Magnetron's weapons, which our rules name for what they do (docs/design/tractor-beam.md): its tractor beam
+# and the wave it fires at buildings, each with a veteran's. A veteran's weapon our rules inherit from the rookie's,
+# so one the original doesn't name keeps the rookie's values.
+[[unit_weapon]]
+actor = "tele"
+ini = "Primary"
+weapon = "TractorBeam"
+
+[[unit_weapon]]
+actor = "tele"
+ini = "ElitePrimary"
+weapon = "TractorBeamE"
+
+[[unit_weapon]]
+actor = "tele"
+ini = "Secondary"
+weapon = "MagneticWave"
+
+[[unit_weapon]]
+actor = "tele"
+ini = "EliteSecondary"
+weapon = "MagneticWaveE"

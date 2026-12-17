@@ -21,6 +21,7 @@ Player:
 			# M4f's vehicles and ships.
 			ytnk: 40
 			bsub: 10
+			tele: 20
 		UnitLimits:
 			adog: 4
 			ydog: 4

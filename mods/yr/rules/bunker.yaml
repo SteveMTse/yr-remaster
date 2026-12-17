@@ -16,8 +16,8 @@
 		Modifier: 100
 		RequiresCondition: bunkered
 
-# The vehicles with a turret and a turreted attack, but for the robot tank, which hovers. The Lasher and the gattling
-# tank take the Rhino's rules, and with them this.
+# The vehicles with a turret and a turreted attack, but for the robot tank, which hovers. The Lasher, the gattling
+# tank and the Magnetron take the Rhino's rules, and with them this.
 htnk:
 	Inherits@bunker: ^Bunkerable
 

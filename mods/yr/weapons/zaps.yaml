@@ -17,3 +17,45 @@ NeutronRifleE:
 # An IFV carrying a legionnaire fires this, and it erases as the legionnaire's beam does.
 CRNeutronRifle:
 	-Warhead@Disable:
+
+# The Magnetron's beam lifts the vehicle it hits and draws it in (docs/design/tractor-beam.md), and its wave harms
+# buildings. Our rules name them for what they do, and the rules import fills in the numbers of the weapons the
+# Magnetron's rules name, its veteran's weapons inheriting the rookie's where it names none. Each is a wave like the
+# desolator's, in colours of our own until M5. A wave lands on its target's centre, not on the actor, and a
+# TargetDamage warhead harms nothing there, so each spreads its damage from that centre, as upstream's chrono
+# legionnaire's wave does, too short a way to reach any actor but its target.
+TractorBeam:
+	ValidTargets: Vehicle, Lifted
+	Range: 6c0
+	ReloadDelay: 30
+	Projectile: RadBeam
+		Color: 7070FF90
+		Amplitude: 96
+		WaveLength: 384
+		ZOffset: 2047
+	Warhead@1Dam: SpreadDamage
+		Spread: 64
+		Damage: 5
+		ValidTargets: Vehicle, Lifted
+	Warhead@2Lift: TractorBeam
+		ValidTargets: Vehicle, Lifted
+
+TractorBeamE:
+	Inherits: TractorBeam
+
+MagneticWave:
+	ValidTargets: Structure
+	Range: 5c0
+	ReloadDelay: 60
+	Projectile: RadBeam
+		Color: 7070FF90
+		Amplitude: 256
+		WaveLength: 256
+		ZOffset: 2047
+	Warhead@1Dam: SpreadDamage
+		Spread: 64
+		Damage: 50
+		ValidTargets: Structure
+
+MagneticWaveE:
+	Inherits: MagneticWave

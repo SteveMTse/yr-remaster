@@ -67,9 +67,9 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
 - **Held by a temporal beam**, a bunker takes no vehicle in; the vehicle inside keeps its place
   and its bonuses (D-052). A held vehicle inside neither fires nor leaves, as anywhere.
 - **Which vehicles.** Our rules give the bunkerable template to the vehicles whose rules give them
-  a turret and a turreted attack: the Rhino, the Grizzly, the Apocalypse, the Tesla tank, the
-  flak track, the IFV, the prism tank, and with the Rhino's rules the Lasher and the gattling
-  tank. The robot tank hovers in our rules, and ModEnc says the original takes no hovering
+  a turret and a turreted attack: the Rhino, the Grizzly, the Apocalypse, the Tesla tank, the flak
+  track, the IFV, the prism tank, and with the Rhino's rules the Lasher, the gattling tank and the
+  Magnetron. The robot tank hovers in our rules, and ModEnc says the original takes no hovering
   vehicle in; the miners are left out because a miner inside would stop harvesting. The importer
   takes the template's trait away from a vehicle whose section sets `Bunkerable=no`.
 - **The bot** builds no bunker, as it has no way to send a vehicle into one; it defends one it

@@ -57,6 +57,12 @@ ytnk:
 	icon:
 		Filename: ytnkicon.shp
 
+# The Magnetron's body and turret are voxel models; its sprites are a held unit's overlay and its icon.
+tele:
+	Inherits@MC: ^MindControllable
+	icon:
+		Filename: teleicon.shp
+
 # The Boomer's body is a voxel model; its sprites are a held unit's overlay and its icon.
 bsub:
 	Inherits@MC: ^MindControllable

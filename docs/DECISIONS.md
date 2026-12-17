@@ -1730,3 +1730,63 @@ tests, which would need a world of actors.
 Consequences: the world's order validators, which check the player who sent an order,
 aren't asked; a test map uses these properties for the order a case is about and the
 scripting API for the rest.
+
+## D-106 — Our rules name a unit's weapons, which the import fills (2026-12-16, M4)
+Context: the Magnetron's two weapons, and their veterans', need names in our rules. The
+importer fills a weapon only from the INI section of the same name, and naming ours after
+the original's sections would put names from Wenbo's files into committed text.
+Decision: `[[unit_weapon]]` rows name an actor of ours, a key of its section (`Primary`,
+`ElitePrimary`, `Secondary`, `EliteSecondary`) and a weapon of our rules; the importer
+fills that weapon from the section the key names, with the same weapon and warhead rows as
+a namesake. A weapon with a namesake in the INI file is filled from the namesake, and a
+row naming a weapon an earlier row fills is refused, so each weapon is filled once.
+Rejected: renaming our weapons after the original's at import time, which would change the
+names our rules and maps use with each import; hand-written weapon values, against the
+rule that the original's numbers come through the importer.
+Consequences: a veteran's weapon the original doesn't name keeps its rookie's values
+through inheritance, and the import reports a key whose weapon is missing.
+
+## D-107 — No beam takes a bunkered vehicle or one in the air (2026-12-16, M4)
+Context: ModEnc says the original's tractor beam has no effect on a vehicle inside a tank
+bunker, nor on a unit already more than 128 leptons up; a beam that took a vehicle falling
+from another would catch it in mid-air.
+Decision: `Tractable.Hold` refuses a vehicle no beam holds while it is higher than
+`MaxTakeHeight` (512, 128 leptons) or while a trait implementing `IPreventsLift` says so,
+as `Bunkerable` does while its vehicle is inside. A beam that already holds a vehicle
+keeps it at any height.
+Rejected: a `bunkered` condition pausing `Tractable`, which the condition lint would
+refuse on the vehicles that never enter a bunker; letting the beam lift a vehicle out of
+its bunker, which the bunker allows for any move off its centre, against the original.
+Consequences: a vehicle falling from one beam can be taken by another only in the last
+half cell of its fall. Whether a bunker keeps its vehicle down is decided by code, so the
+test map's case has no rules break that catches it.
+
+## D-108 — A lifted vehicle is an air target (2026-12-16, M4)
+Context: a vehicle held in the air shouldn't be hit by ground weapons or repaired from the
+ground, but the beam that holds it must keep aiming at it, and anti-air weapons should
+reach it, as they reach a unit in the air.
+Decision: `lift.yaml`, loaded after `frozen.yaml`, restates the ground targetables'
+conditions with `!airborne`, which `Tractable` grants from `AirborneHeight` up, and adds
+`Targetable@lifted` with `Air, Lifted` from then on; the beam's weapons aim at `Vehicle,
+Lifted`. Being erased, infested and crushed end at `lifted`, from the first hold.
+Rejected: switching one targetable's types with a condition, which the engine can't do;
+lifted vehicles that nothing can target, against the original, where they are shot down.
+Consequences: a vehicle whose own rules pause `Mobile` on more than `chronodisable` must
+add `lifted` there, which `CheckTractableActors` checks; a template that restates these
+targetables must keep the lift's conditions.
+
+## D-109 — The lift's numbers come from each vehicle's jumpjet keys (2026-12-16, M4)
+Context: ModEnc says the beam lifts a vehicle with the vehicle's own `JumpjetHeight`,
+`JumpjetClimb`, `JumpjetCrash` and `JumpjetSpeed`, and gives their built-in defaults; the
+three speeds have fractions. `[JumpjetControls]` would set other defaults, but ModEnc
+believes the section obsolete in Yuri's Revenge.
+Decision: `[[actor]]` rows read the four keys of each vehicle into its `Tractable`,
+through three new conversions: `jumpjet_height`, whole leptons, refusing a height under
+208, which ModEnc calls void; `lepton_rate`, leptons a frame rounded half up to world
+units a tick; and `climb_rate`, the same, refusing a climb that rounds to nothing. The
+trait's defaults are ModEnc's built-in values, and `[JumpjetControls]` isn't read.
+`JumpjetSpeed` is read as leptons a frame, as the climb is.
+Rejected: `[[general]]` rows from `[JumpjetControls]`, which would run after the vehicles'
+own rows and overwrite them, for a section ModEnc says the game ignores.
+Consequences: should M5's comparison find `JumpjetSpeed` in another unit, only its row's
+conversion changes.
