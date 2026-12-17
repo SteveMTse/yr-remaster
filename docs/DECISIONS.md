@@ -1711,3 +1711,22 @@ latest decides, so a move queued between orders into two bunkers is dropped in t
 A second weapon of a different reach gets a slightly different bonus from the original's.
 Whether the original gives a bunkered vehicle armour, and how a player gets it out, are
 open until M5's comparison.
+
+## D-105 — Test maps give a player's orders through click properties (2026-12-16, M4)
+Context: scripts give orders through functions of their own (`Move`, `Attack`), which
+queue activities and skip the traits' answers to the orders a player gives, so a trait
+that acts on an order, such as `Bunkerable` letting its vehicle leave on a move order,
+can't be tested on a test map.
+Decision: `ClickOrderProperties` gains `ClickOn(actor, queued)` and `ClickAt(cell,
+queued)`: they pick the order a player's click would give, as `ClickOrderFor` does, with
+the modifier that queues orders when `queued` is true, check that the actor takes it
+from a player, and resolve it on the actor as the world resolves a player's order. Every
+client's script resolves the same order at the same tick, so it needs no network.
+`PressStop()` gives the stop key's order the same way: the script's `Stop` only cancels
+activities, after which a turreted attack keeps firing at its target.
+Rejected: issuing the order through the order manager, as bots do, which in a game of
+several players would send it once from each client; testing the order handling in unit
+tests, which would need a world of actors.
+Consequences: the world's order validators, which check the player who sent an order,
+aren't asked; a test map uses these properties for the order a case is about and the
+scripting API for the rest.

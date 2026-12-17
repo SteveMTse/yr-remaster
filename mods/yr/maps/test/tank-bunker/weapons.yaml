@@ -1,0 +1,23 @@
+# The test tank's gun hits its target at once, for 10 every 20 ticks, within four cells.
+BunkerTestGun:
+	ValidTargets: Ground, Water
+	Range: 4c0
+	ReloadDelay: 20
+	TargetActorCenter: true
+	Projectile: InstantHit
+	Warhead@1Dam: TargetDamage
+		Damage: 10
+		ValidTargets: Ground, Water
+
+# held-refuses's beam fires once a second and reaches past the three cells between its legionnaire and the bunker. It
+# adds 4 a tick towards ten times the bunker's strength, which would take far longer than the case holds it for.
+NeutronRifle:
+	ReloadDelay: 25
+	Range: 6c0
+	Warhead@Erase: Temporal
+		ErasePerTick: 4
+
+# vehicle-controlled's controller's weapon reaches past the four cells between it and the tank it takes.
+MultipleMindControlTank:
+	ReloadDelay: 25
+	Range: 5c0
