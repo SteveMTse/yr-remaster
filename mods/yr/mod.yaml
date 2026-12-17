@@ -139,6 +139,7 @@ Rules:
 	yr|rules/yuri-vehicles.yaml
 	yr|rules/aircraft.yaml
 	yr|rules/cargo.yaml
+	yr|rules/bunker.yaml
 	yr|rules/open-topped.yaml
 	yr|rules/frozen.yaml
 	yr|rules/normals.yaml

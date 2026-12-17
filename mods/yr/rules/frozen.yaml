@@ -340,6 +340,10 @@ nasam:
 	Turreted:
 		PauseOnCondition: chronodisable
 
+natbnk:
+	TankBunker:
+		PauseOnCondition: chronodisable
+
 ptroop:
 	MindController:
 		PauseOnCondition: chronodisable

@@ -19,11 +19,11 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("Spins the actor's weapons up while it aims at a target, as the original's gattlings do. A rate rises by",
-		"RateUp in each tick in which an attack of the actor, or of the carrier it fires from, aims at a target, and",
-		"falls by RateDown in any other tick, from zero to the last of the Stages. The stage is the number of Stages",
-		"the rate has reached, not counting the last, and the actor has Condition once for each stage past the first,",
-		"so the armaments of stage N require Condition == N - 1. While EliteCondition holds, EliteStages apply",
-		"instead, and the rate stays what it was. Paused, the rate stays as it is; disabled, it goes back to zero.")]
+		"RateUp in each tick in which an attack of the actor aims at a target, and falls by RateDown in any other tick,",
+		"from zero to the last of the Stages. The stage is the number of Stages the rate has reached, not counting the",
+		"last, and the actor has Condition once for each stage past the first, so the armaments of stage N require",
+		"Condition == N - 1. While EliteCondition holds, EliteStages apply instead, and the rate stays what it was.",
+		"Paused, the rate stays as it is; disabled, it goes back to zero.")]
 	public class GattlingInfo : PausableConditionalTraitInfo, Requires<AttackBaseInfo>
 	{
 		[FieldLoader.Require]
@@ -81,12 +81,11 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new Gattling(this); }
 	}
 
-	public class Gattling : PausableConditionalTrait<GattlingInfo>, ITick, INotifyEnteredCargo, INotifyExitedCargo
+	public class Gattling : PausableConditionalTrait<GattlingInfo>, ITick, ISync
 	{
 		readonly GattlingRate rate;
 		readonly Stack<int> tokens = new();
 		AttackBase[] attacks;
-		AttackBase[] carrierAttacks;
 		bool elite;
 
 		/// <summary>The rate, which the sync check compares across players.</summary>
@@ -134,8 +133,7 @@ namespace OpenRA.Mods.YR.Traits
 			if (IsTraitDisabled || IsTraitPaused)
 				return;
 
-			var aiming = AnyAiming(carrierAttacks ?? attacks);
-			if (rate.Tick(aiming))
+			if (rate.Tick(AnyAiming(attacks)))
 				UpdateConditions(self);
 		}
 
@@ -146,16 +144,6 @@ namespace OpenRA.Mods.YR.Traits
 					return true;
 
 			return false;
-		}
-
-		void INotifyEnteredCargo.OnEnteredCargo(Actor self, Actor cargo)
-		{
-			carrierAttacks = cargo.TraitsImplementing<AttackGarrisoned>().ToArray<AttackBase>();
-		}
-
-		void INotifyExitedCargo.OnExitedCargo(Actor self, Actor cargo)
-		{
-			carrierAttacks = null;
 		}
 
 		protected override void TraitDisabled(Actor self)
