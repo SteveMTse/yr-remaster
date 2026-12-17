@@ -371,3 +371,83 @@ def test_the_mapping_reads_the_row() -> None:
 def test_a_bad_row_is_refused(old: str, new: str, message: str) -> None:
     with pytest.raises(r.RulesImportError, match=message):
         r.load_mapping(LISTS + ROW.replace(old, new, 1))
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "key"),
+    [
+        ("WeaponStages=2\n", "WeaponStages=two\n", "WeaponStages"),
+        ("Stage2=20\n", "Stage2=x\n", "Stage2"),
+    ],
+)
+def test_a_value_that_is_not_a_number_keeps_its_stand_ins(old: str, new: str, key: str) -> None:
+    """Half a gattling would be worse than its stand-ins, so all of it is left out and the reason kept."""
+    actor_tree, _, summary = _import_with(LISTS + ROW, RULES.replace(old, new, 1), _index())
+    assert "tgat" not in actor_tree
+    assert any(entry.startswith("[TGAT]") and key in entry for entry in summary.kept)
+
+
+def test_a_negative_rate_is_reported_and_left_off() -> None:
+    rules = RULES.replace("RateUp=2\n", "RateUp=-1\n", 1)
+    actor_tree, _, summary = _import_with(LISTS + ROW, rules, _index())
+    assert actor_tree["tgat"]["Gattling"] == {"RateDown": "3", "Stages": "10, 20", "EliteStages": "8, 16"}
+    assert "[TGAT] RateUp=-1: a rate can't be negative" in summary.kept
+
+
+def test_a_rate_it_cant_read_leaves_the_trait_without_one() -> None:
+    rules = RULES.replace("RateDown=3\n", "RateDown=slow\n", 1)
+    actor_tree, _, summary = _import_with(LISTS + ROW, rules, _index())
+    assert "RateDown" not in actor_tree["tgat"]["Gattling"]
+    assert any(entry.startswith("[TGAT]") and "RateDown" in entry for entry in summary.kept)
+
+
+def test_a_stage_weapon_no_ini_section_defines_keeps_its_stand_ins() -> None:
+    rules = RULES.replace("Weapon3=TGround2\n", "Weapon3=TNone\n", 1)
+    actor_tree, _, summary = _import_with(LISTS + ROW, rules, _index())
+    assert "tgat" not in actor_tree
+    assert "[TGAT] Weapon3=TNone: no such weapon" in summary.kept
+
+
+def test_a_stand_in_whose_weapon_our_rules_lack_keeps_its_stand_ins() -> None:
+    tank = _tank()
+    tank["nodes"]["Armament@primary"] = _armament("TMissing", "!rank-elite")
+    actor_tree, _, summary = _import_with(
+        LISTS + ROW, RULES, _index(actors={"tgat": tank, "tgun": _defence()})
+    )
+    assert "tgat" not in actor_tree
+    assert "[TGAT] Armament@primary: our rules give it no weapon" in summary.kept
+
+
+def test_a_gattling_node_with_no_condition_keeps_its_stand_ins() -> None:
+    tank = _tank()
+    tank["nodes"]["Gattling"] = _node(Stages=_node("100"), EliteCondition=_node("rank-elite"))
+    actor_tree, _, summary = _import_with(
+        LISTS + ROW, RULES, _index(actors={"tgat": tank, "tgun": _defence()})
+    )
+    assert "tgat" not in actor_tree
+    assert "[TGAT] Gattling: our rules give it no Condition" in summary.kept
+
+
+def test_a_gattling_with_no_stand_in_armaments_is_reported() -> None:
+    """The trait reads and its section is whole, yet our rules give the actor nothing to copy."""
+    tank = _tank()
+    for key in ("Armament@primary", "Armament@elite", "Armament@antiair", "Armament@antiair-elite"):
+        del tank["nodes"][key]
+    actor_tree, _, summary = _import_with(
+        LISTS + ROW, RULES, _index(actors={"tgat": tank, "tgun": _defence()})
+    )
+    assert "tgat" not in actor_tree
+    assert "[TGAT] IsGattling: our rules give tgat no stand-in armaments" in summary.kept
+
+
+def test_a_weapon_fired_from_two_stand_ins_inherits_the_first() -> None:
+    """The ground stand-ins are copied first, so the weapon inherits theirs and says so where it is kept."""
+    rules = RULES.replace("Weapon6=TAir3\n", "Weapon6=TMade\n", 1)
+    _, weapon_tree, summary = _import_with(LISTS + ROW, rules, _index())
+    assert weapon_tree["TMade"] == {"Inherits": "TStandIn", "ReloadDelay": "39"}
+    assert "[TGUN] Weapon6=TMade: fires from stand-ins of two weapons; it inherits TStandIn" in summary.kept
+
+
+def test_an_empty_list_of_stage_ends_is_a_problem() -> None:
+    """A rule the import can't reach through RULES, since a count below one is refused first."""
+    assert r._stage_ends_problem([]) == "a gattling needs at least one stage"
