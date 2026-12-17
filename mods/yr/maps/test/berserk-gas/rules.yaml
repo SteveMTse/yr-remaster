@@ -4,9 +4,9 @@ World:
 	MissionData:
 		Briefing: Regression test for the chaos drone's berserk gas. Runs by itself and writes its results to lua.log.
 
-# The units the gas sends berserk are tanks and a bus, all armoured as the map's gas expects and strong enough to outlive
-# every shot a case sees. The drones are as strong, so that the berserk units beside them can't kill them before they
-# burst their gas.
+# The units the gas sends berserk are tanks, a bus and a harvester, all armoured as the map's gas expects and strong
+# enough to outlive every shot a case sees. The drones are as strong, so that the berserk units beside them can't kill
+# them before they burst their gas.
 htnk:
 	Health:
 		HP: 3000
@@ -16,6 +16,23 @@ htnk:
 bus:
 	Health:
 		HP: 3000
+	Armor:
+		Type: Heavy
+
+# The harvester the gas sends berserk, given what ^Berserkable gives whatever the import makes it, trait by trait:
+# the engine refuses a second Inherits of a template that a type's own templates inherit.
+cmin:
+	ExternalCondition@berserk:
+		Condition: berserk
+	Berserkable:
+		RequiresCondition: berserk
+		InvalidTargets: BerserkFriendly
+		PauseOnCondition: chronodisable
+	RejectsOrders@berserk:
+		RequiresCondition: berserk
+	WithColoredOverlay@berserk:
+		Color: E0202070
+		RequiresCondition: berserk
 	Armor:
 		Type: Heavy
 

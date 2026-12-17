@@ -27,7 +27,8 @@
      controlled-by-firer-unaffected  a tank that Yuri holds for the drone's side obeys on in the gas;
      frozen-unaffected               a tank a temporal beam holds takes no gas;
      frozen-berserk-pauses           a berserk tank that a beam holds fires on nothing while held, and its time runs on;
-     passengers-untouched            a bus goes berserk, and the soldiers aboard it take no gas.
+     passengers-untouched            a bus goes berserk, and the soldiers aboard it take no gas;
+     harvester-back-to-work          a harvester goes back to work once it comes to its senses.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched, and a case that passes takes its actors off
    the map, so that no berserk unit lingers.
@@ -62,6 +63,7 @@ ControlledByFirerUnaffectedLane = CPos.New(76, 22)
 FrozenUnaffectedLane = CPos.New(96, 22)
 FrozenBerserkPausesLane = CPos.New(44, 30)
 PassengersUntouchedLane = CPos.New(64, 30)
+HarvesterBackToWorkLane = CPos.New(104, 30)
 
 -- Where a lane's units stand, from its drone. The map's gas reaches two cells: a unit Near the drone, or Beside it,
 -- one cell south, takes its whole time, and one Far from it half. One Aside, three rows south of Near, is beyond the
@@ -668,14 +670,48 @@ RunPassengersUntouched = function(onDone)
 	end)
 end
 
+-- The gas cancels a harvester's harvest, and once it comes to its senses it goes back to work, as it does when made.
+-- The map has no ore, so a harvester at work goes on looking for some, and is never idle.
+RunHarvesterBackToWork = function(onDone)
+	local case = "harvester-back-to-work"
+	TestMap.Look(HarvesterBackToWorkLane)
+
+	local drone = CreateHoldingFire("caos", Tester, HarvesterBackToWorkLane)
+
+	-- Not CreateHoldingFire: the miner has no weapon, and so no stance to set.
+	local miner = Actor.Create("cmin", true,
+		{ Owner = Enemy, Location = HarvesterBackToWorkLane + Near, Facing = Angle.East })
+
+	Trigger.AfterDelay(SettleDelay, function()
+		-- At work from the start, as a harvester is once made: else the case would have no work to see it go back to.
+		if miner.IsIdle then
+			TestMap.Report(case, false, "the harvester stood idle before the gas")
+			return
+		end
+
+		Gas(case, drone, miner, miner, function()
+			WhenObeys(case, miner, function()
+				Trigger.AfterDelay(SettleDelay, function()
+					if miner.IsIdle then
+						TestMap.Report(case, false, "the harvester stood idle once it came to its senses")
+						return
+					end
+
+					Pass(case, "the harvester went back to work once it came to its senses", { drone, miner }, onDone)
+				end)
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("berserk-gas", { "turns-on-own-side", "own-units-unaffected", "ally-affected", "immune-unaffected",
 		"building-unaffected", "berserk-ends", "longer-hit-extends", "shorter-hit-keeps-time", "berserk-friendly-spared",
 		"unarmed-stands", "drone-death-keeps-berserk", "controlled-stays-berserk", "controlled-by-firer-unaffected",
-		"frozen-unaffected", "frozen-berserk-pauses", "passengers-untouched" })
+		"frozen-unaffected", "frozen-berserk-pauses", "passengers-untouched", "harvester-back-to-work" })
 
 	TestMap.RunInTurn({ RunTurnsOnOwnSide, RunOwnUnitsUnaffected, RunAllyAffected, RunImmuneUnaffected,
 		RunBuildingUnaffected, RunBerserkEnds, RunLongerHitExtends, RunShorterHitKeepsTime, RunBerserkFriendlySpared,
 		RunUnarmedStands, RunDroneDeathKeepsBerserk, RunControlledStaysBerserk, RunControlledByFirerUnaffected,
-		RunFrozenUnaffected, RunFrozenBerserkPauses, RunPassengersUntouched })
+		RunFrozenUnaffected, RunFrozenBerserkPauses, RunPassengersUntouched, RunHarvesterBackToWork })
 end

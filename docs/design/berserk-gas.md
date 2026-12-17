@@ -113,6 +113,7 @@ here, and which types his files make immune or safe from berserk units is the im
 | A berserk unit's owner orders it | Refused | `RejectsOrders@berserk` | none: a script can't give an order; the lint |
 | A berserk GI is deployed | It refuses every order, even those its deployment allows | `RejectsOrders@deployment` needs `!berserk` | none: the lint |
 | The time runs out | It stops its attack and obeys again | `Berserkable` stops it on disable | `berserk-ends` |
+| A harvester's time runs out | It goes back to work, as when it is made | The gas cancelled its harvest, and `Harvester` has no idle hook to resume it, so `Berserkable` queues the search on disable | `harvester-back-to-work` |
 | A second, longer hit lands | It stays berserk until the longer ends | Timed tokens, no caps | `longer-hit-extends` |
 | A second, shorter hit lands | The first's time stands | Same | `shorter-hit-keeps-time` |
 | A `BerserkFriendly` unit stands nearer than any other | Never attacked by a berserk unit | `InvalidTargets` | `berserk-friendly-spared` |
@@ -167,7 +168,9 @@ here, and which types his files make immune or safe from berserk units is the im
   `InvalidTargets` (target types never picked), `MinimumScanTimeInterval`,
   `MaximumScanTimeInterval`. The choice follows `AutoTarget.ChooseTarget` inline, with
   every relationship, forced armaments and the actor id as the last tie-break; the test
-  map's cases check it, as nothing in it is worth a pure function of its own.
+  map's cases check it, as nothing in it is worth a pure function of its own. When the
+  berserk ends, a harvester's search for ore is queued again, as `Harvester` queues it
+  when the harvester is made.
 - **`AreaFire`** (`OpenRA.Mods.YR/Projectiles/AreaFire.cs`): an `IProjectile` that
   impacts its weapon at the centre of its firer's cell on its first tick.
 - **`CheckBerserkActors`** (`OpenRA.Mods.YR/Lint/`): each actor with a `Berserkable`

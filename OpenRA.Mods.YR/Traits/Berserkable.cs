@@ -10,6 +10,7 @@
 #endregion
 
 using System.Linq;
+using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Primitives;
 using OpenRA.Traits;
@@ -48,6 +49,8 @@ namespace OpenRA.Mods.YR.Traits
 	{
 		AttackBase[] attackBases;
 		AutoTargetPriority[] priorities;
+		Harvester harvester;
+		Mobile mobile;
 		int scanRadius;
 		int nextScanTime;
 
@@ -59,6 +62,8 @@ namespace OpenRA.Mods.YR.Traits
 			attackBases = self.TraitsImplementing<AttackBase>().ToArray();
 			priorities = self.TraitsImplementing<AutoTargetPriority>().ToArray();
 			scanRadius = self.Info.TraitInfoOrDefault<AutoTargetInfo>()?.ScanRadius ?? 0;
+			harvester = self.TraitOrDefault<Harvester>();
+			mobile = self.TraitOrDefault<Mobile>();
 
 			base.Created(self);
 		}
@@ -72,8 +77,11 @@ namespace OpenRA.Mods.YR.Traits
 
 		protected override void TraitDisabled(Actor self)
 		{
-			// A unit coming to its senses stops attacking whatever the gas made it attack.
+			// A unit coming to its senses stops attacking whatever the gas made it attack, and a harvester that can move
+			// goes back to work as it does when made: the gas took its harvest, and nothing else would send it out again.
 			Stop(self);
+			if (harvester != null && mobile != null && !harvester.IsTraitDisabled && harvester.Info.SearchOnCreation)
+				self.QueueActivity(new FindAndDeliverResources(self));
 		}
 
 		void Stop(Actor self)
