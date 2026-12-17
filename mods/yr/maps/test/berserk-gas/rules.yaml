@@ -1,0 +1,43 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, berserk-gas.lua
+	MissionData:
+		Briefing: Regression test for the chaos drone's berserk gas. Runs by itself and writes its results to lua.log.
+
+# The units the gas sends berserk are tanks and a bus, all armoured as the map's gas expects and strong enough to outlive
+# every shot a case sees. The drones are as strong, so that the berserk units beside them can't kill them before they
+# burst their gas.
+htnk:
+	Health:
+		HP: 3000
+	Armor:
+		Type: Heavy
+
+bus:
+	Health:
+		HP: 3000
+	Armor:
+		Type: Heavy
+
+caos:
+	Health:
+		HP: 3000
+
+# The tank that no berserk unit picks as its target, marked as the rules import marks a type whose rules ask for it.
+mtnk:
+	Inherits@BerserkFriendly: ^BerserkFriendly
+	Health:
+		HP: 3000
+	Armor:
+		Type: Heavy
+
+# The tank that is immune to the gas, marked as the rules import marks a type immune to psionics.
+ttnk:
+	-Berserkable:
+	-ExternalCondition@berserk:
+	-RejectsOrders@berserk:
+	-WithColoredOverlay@berserk:
+	Health:
+		HP: 3000
+	Armor:
+		Type: Heavy

@@ -154,7 +154,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | missing |
 | `BFRT` | GDI | N | open-topped transport whose passengers fire out | M3 | done; test map `fortress` |
 | `TELE` | ThirdSide | N | tractor beam lifts and drags vehicles | M4 | missing |
-| `CAOS` | ThirdSide | N | deploys a gas that makes units attack anything | M4 | missing |
+| `CAOS` | ThirdSide | N | deploys a gas that makes units attack anything | M4 | done, test map `berserk-gas` |
 | `DDBX` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `BCAB` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | missing |
