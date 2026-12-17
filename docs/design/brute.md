@@ -49,10 +49,10 @@ give a soldier, and overrides what is its own (D-092):
   it has no garrison weapons, so a garrison that took it would add no fire;
 - its name, cost, health, speed and sight come from the importer, and its sequences from
   the art importer, with its own file and icon;
-- whether vehicles crush it comes from the importer: a new `[[removal]]` row takes
-  `Crushable` from every soldier whose section says it can't be crushed (D-092), as the
-  existing row on `ImmuneToPsionics` takes mind control from every soldier immune to
-  psionics;
+- whether vehicles crush it comes from the importer: a new `[[flag_inherit]]` row gives
+  every soldier whose section says it can't be crushed a template, `^Uncrushable`, that
+  switches its `Crushable` off (D-092), as `^NotHuman` switches off what makes a soldier
+  human (D-091);
 - it speaks as the conscript until M5 maps the original's sounds, as the initiate does.
 
 ### Its fists (`Punch`, `PunchE`)
@@ -83,7 +83,7 @@ always does.
 | The target moves off | The brute follows, as any soldier does | `AttackFrontal` | `punches-soldier` (the victim starts away) |
 | It rides in an open-topped carrier | It punches what comes within its reach from aboard | `Armament@opentopped` | `punches-from-fortress` |
 | Trained | A Yuri player with a Yuri barracks may train it; a Soviet player may not | Prerequisites | `trains-at-yuri-barracks` |
-| A vehicle drives over it | Crushed or not as the game's files say | The `Crushable` row | none: the import writes it, and a map can't pin a removal the import also writes (D-083) |
+| A vehicle drives over it | Crushed or not as the game's files say | The `Crushable` row's template, `^Uncrushable` | none: the import writes it, and the importer's tests cover the row |
 | A controller or the dominator aims at it | Taken or not as the game's files say | The `ImmuneToPsionics` row | none, as above |
 | It boards a transport, which dies | It dies with the transport, as every passenger does | `Cargo` | `dies-with-transport` |
 | It is mind-controlled, where its files allow | It punches for its controller | `MindControllable` | none: covered by M4b's controller cases for any soldier |
@@ -108,8 +108,8 @@ always does.
 No new code. Rules: `brute` in `rules/yuri-infantry.yaml`; `^Infantry`'s
 `WithDeathAnimation@brute` and `@nothuman` in `rules/defaults.yaml`; `Punch` and `PunchE` in `weapons/melee.yaml`; `brute`'s
 sequences in `sequences/infantry.yaml` and `die10` on `^Animal` there; the AI's lists.
-Importer rows, in blocks of M4e's: the `[[removal]]` row on `Crushable`, kept to
-`InfantryTypes` by the kind's new optional `list` key, and the brute's `[[infantry]]` art row.
+Importer rows, in blocks of M4e's: the `[[flag_inherit]]` row on `Crushable`, with its
+template `^Uncrushable` in `rules/defaults.yaml`, and the brute's `[[infantry]]` art row.
 
 ## Test maps
 

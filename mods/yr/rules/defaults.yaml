@@ -85,6 +85,12 @@
 		Condition: human
 		RequiresCondition: false
 
+# A soldier that the game's files say vehicles can't crush, which the rules import makes inherit this (D-092). The trait
+# is switched off rather than taken away, so that a soldier and the soldier it inherits may both inherit this.
+^Uncrushable:
+	Crushable:
+		RequiresCondition: false
+
 # The rocketeer flies as an aircraft does, so it goes into no grinder. Upstream's rules take away a soldier's death
 # animations from it, which its image lacks, and ours take away the brute's and the mutation's too: nothing that
 # punches or mutates reaches it in the air, and its image has no animation for either. Nothing left on it reads the

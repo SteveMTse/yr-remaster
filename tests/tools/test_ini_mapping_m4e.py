@@ -22,8 +22,13 @@ def test_a_soldier_called_not_human_inherits_the_template_that_says_so() -> None
     assert row in MAPPING.flag_inherit_rows
 
 
-def test_only_soldiers_lose_their_crushability() -> None:
-    assert r.RemovalRow("Crushable", ("Crushable",), list="InfantryTypes") in MAPPING.removal_rows
+def test_a_soldier_vehicles_cant_crush_inherits_the_template_that_says_so() -> None:
+    row = r.FlagInheritRow("Crushable", "InfantryTypes", False, True, "Inherits@uncrushable", "^Uncrushable")
+    assert row in MAPPING.flag_inherit_rows
+
+
+def test_no_removal_row_takes_crushability() -> None:
+    assert all("Crushable" not in row.traits for row in MAPPING.removal_rows)
 
 
 def test_the_mutators_blast_takes_its_spread_in_explosion_mode_only() -> None:

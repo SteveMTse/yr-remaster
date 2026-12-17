@@ -541,12 +541,16 @@ default = false
 key = "Inherits@nothuman"
 template = "^NotHuman"
 
-# A soldier whose section says vehicles can't crush it isn't crushed (D-092). The row keeps to
-# soldiers, whose crushing this is about.
-[[removal]]
+# A soldier whose section says vehicles can't crush it isn't crushed (D-092). As for NotHuman, the
+# flag gives a template, which a soldier and the soldier it inherits in our rules may both take,
+# where a removal written for both would stop the rules loading (D-083).
+[[flag_inherit]]
 ini = "Crushable"
 list = "InfantryTypes"
-traits = ["Crushable"]
+inherits_if = false
+default = true
+key = "Inherits@uncrushable"
+template = "^Uncrushable"
 
 # The genetic mutator's blast in its explosion mode, the only one built: [SpecialWeapons] names its
 # warhead, whose spread, falloff and Verses it takes. Files that choose the cell mode keep the

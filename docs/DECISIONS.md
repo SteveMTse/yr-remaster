@@ -1660,15 +1660,17 @@ prerequisites, its weapons (`Punch`, `PunchE`, also from open-topped carriers) a
 art, and drops the garrison weapons. The fists' warhead deals `BruteDeath`: a new
 `WithDeathAnimation@brute` on `^Infantry` plays `die10` for it while the condition `human`
 holds (D-091), `WithDeathAnimation@nothuman` the first death animation otherwise, and
-`^Animal`'s sequences gain `die10`. A new `[[removal]]` row takes `Crushable` from every
-soldier whose section says it can't be crushed; `[[removal]]` rows take an optional `list`,
-which keeps this one to `InfantryTypes`, so that it decides soldiers' crushing and nothing
-else's.
+`^Animal`'s sequences gain `die10`. A new `[[flag_inherit]]` row on `InfantryTypes` gives
+every soldier whose section says it can't be crushed a template, `^Uncrushable`, that
+switches its `Crushable` off, as `^NotHuman` does the grant of `human` (D-091).
 Rejected: writing the brute out on the shared templates, which would miss or copy what
 our rules add to the conscript; playing the victims' animation with a weapon fired on
-death; hand-writing `-Crushable:` on the brute alone.
+death; hand-writing `-Crushable:` on the brute alone; a `[[removal]]` row, which the engine
+refuses where a soldier and the soldier it inherits are both marked (D-083), as the brute
+and the conscript it inherits may be.
 Consequences: the import makes every soldier the game's files call uncrushable so, not the
-brute alone; a test map can't pin the removal (D-083), so no map case covers it.
+brute alone. The importer's tests cover the row; no map case does, since a map can't know
+whether the import gave a soldier the template.
 
 ## D-093 — The psychic sensor becomes the Yuri side's radar (2026-12-16, M4)
 Context: upstream's `napsis` is a Soviet building of the Support queue that sees cloaked
