@@ -74,6 +74,9 @@ Actors:
 	SoldYuriNavalYard: yayard
 		Owner: Tester
 		Location: 120,4
+	SoldYuriWall: gafwll
+		Owner: Tester
+		Location: 70,4
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 

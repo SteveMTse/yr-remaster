@@ -11,8 +11,9 @@ Player:
 
 # Costs of the test's own, so the crew a sale leaves doesn't depend on the values imported: a sale spends a share of
 # the building's cost on soldiers, at their own costs. Each barracks' share pays for one soldier and each yard's for
-# its Yuri engineer and no initiate, so every sale's crew is exact. Each naval yard's would pay for an initiate, so
-# only its rules, which drop the Yuri side's crew, keep its sale empty.
+# its Yuri engineer and no initiate, so every sale's crew is exact. Each naval yard's and the wall's would pay for an
+# initiate, so only their rules keep their sales empty: the naval yards drop the Yuri side's crew, and the wall's kind
+# has none.
 yabrck:
 	Valued:
 		Cost: 400
@@ -42,6 +43,10 @@ nayard:
 		Cost: 400
 
 yayard:
+	Valued:
+		Cost: 400
+
+gafwll:
 	Valued:
 		Cost: 400
 

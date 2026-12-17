@@ -16,7 +16,8 @@
      dogs-from-captured-barracks    both dogs are refused until Tester takes a barracks, and then only the dog of
                                     the side whose barracks it took is trained;
      crew-on-sale                   a sold Yuri barracks leaves an initiate, each construction yard made for Tester,
-                                    Yuri, Allied or Soviet, its Yuri engineer alone, and each naval yard nothing;
+                                    Yuri, Allied or Soviet, its Yuri engineer alone, and each naval yard and the
+                                    Yuri wall nothing;
      crew-on-death                  every Yuri building, destroyed in turn, leaves its own crew, and the naval yard,
                                     the psychic tower and the wall none;
      captured-building-crew         a Soviet barracks that Tester takes from Enemy and sells leaves a conscript.
@@ -87,11 +88,11 @@ EnemyBarracks = nil
 -- Allied's barracks, taken by the dogs case for the allied dog.
 AlliedBarracks = nil
 
--- The barracks, the three construction yards and the three naval yards that crew-on-sale sells, and the Soviet
--- barracks that captured-building-crew takes and sells, which the map places: a building a script creates plays its
--- build-up first, during which it can't be sold.
+-- The barracks, the three construction yards, the three naval yards and the wall that crew-on-sale sells, and the
+-- Soviet barracks that captured-building-crew takes and sells, which the map places: a building a script creates
+-- plays its build-up first, during which it can't be sold.
 -- luacheck: read globals SoldBarracks SoldYard SoldAlliedYard SoldSovietYard TakenBarracks
--- luacheck: read globals SoldAlliedNavalYard SoldSovietNavalYard SoldYuriNavalYard
+-- luacheck: read globals SoldAlliedNavalYard SoldSovietNavalYard SoldYuriNavalYard SoldYuriWall
 
 -- Returns the number of actors of the type the player owns.
 CountOf = function(player, actorType)
@@ -363,9 +364,10 @@ KillInTurn = function(case, index, onKilled)
 end
 
 -- The map gives Tester a Yuri barracks and three construction yards, Yuri, Allied and Soviet, each of which leaves
--- its crew when sold, and three naval yards, which leave none, as upstream's leave none to any side. The test's costs
--- (rules.yaml) let the barracks' sale pay for one initiate and each yard's for its Yuri engineer and no initiate, so
--- each count is exact whatever the import gives, and each naval yard's for an initiate, which its rules keep back.
+-- its crew when sold, and three naval yards and a Yuri wall, which leave none, as upstream's naval yards and walls
+-- leave none to any side. The test's costs (rules.yaml) let the barracks' sale pay for one initiate and each yard's
+-- for its Yuri engineer and no initiate, so each count is exact whatever the import gives, and each naval yard's and
+-- the wall's for an initiate, which their rules keep back.
 RunCrewOnSale = function(onDone)
 	local case = "crew-on-sale"
 
@@ -377,12 +379,14 @@ RunCrewOnSale = function(onDone)
 		{ building = SoldSovietYard, crew = { yengineer = 1 } },
 		{ building = SoldAlliedNavalYard, crew = {} },
 		{ building = SoldSovietNavalYard, crew = {} },
-		{ building = SoldYuriNavalYard, crew = {} }
+		{ building = SoldYuriNavalYard, crew = {} },
+		{ building = SoldYuriWall, crew = {} }
 	}
 
 	SellInTurn(case, sales, 1, function()
 		TestMap.Report(case, true,
-			"the sold barracks left an initiate, each sold yard its Yuri engineer alone and each naval yard nothing")
+			"the sold barracks left an initiate, each sold yard its Yuri engineer alone, and each naval yard and the "
+				.. "wall nothing")
 		ClearSoldiers(onDone)
 	end)
 end
