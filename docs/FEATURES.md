@@ -153,7 +153,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YCAB` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | done; test map `gattling` |
 | `BFRT` | GDI | N | open-topped transport whose passengers fire out | M3 | done; test map `fortress` |
-| `TELE` | ThirdSide | N | tractor beam lifts and drags vehicles | M4 | missing |
+| `TELE` | ThirdSide | N | tractor beam lifts and drags vehicles | M4 | done; test map `tractor-beam`; how close it draws a vehicle, whether a held one fires and what a fall does are M5's to compare (`design/tractor-beam.md`) |
 | `CAOS` | ThirdSide | N | deploys a gas that makes units attack anything | M4 | missing |
 | `DDBX` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
 | `BCAB` | Nod, ThirdSide | N | civilian vehicle | M5 | missing |
