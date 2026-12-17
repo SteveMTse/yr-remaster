@@ -24,6 +24,8 @@ TICKS_PER_MINUTE = 1500
 HUNDRED_PERCENT = 100
 # WAngle steps in a right angle: the original's pitches are fractions of one.
 QUARTER_TURN = 256
+# The lowest jumpjet height, in leptons, that ModEnc doesn't call void.
+JUMPJET_HEIGHT_FLOOR = 208
 
 # The original stores the whole part of a fixed point number in 16 bits.
 _MAX_WHOLE = 0xFFFF
@@ -278,6 +280,34 @@ def acceleration(text: str) -> int:
     return value
 
 
+def lepton_rate(text: str) -> int:
+    """Read a rate in leptons a frame, which the original reads as a decimal, as WDist a tick.
+
+    Four WDist make a lepton and a frame is a tick; the result is rounded half up, so a rate too small to
+    move rounds to zero.
+    """
+    return _round_half_up(_decimal(text, "a rate in leptons a frame") * WDIST_PER_LEPTON)
+
+
+def climb_rate(text: str) -> int:
+    """Read a climb in leptons a frame as `lepton_rate` does; one too slow to rise at all is refused."""
+    value = lepton_rate(text)
+    if value == 0:
+        raise ConversionError(f"a climb too slow to rise: {text!r}")
+    return value
+
+
+def jumpjet_height(text: str) -> int:
+    """Read a jumpjet height in leptons as WDist, as `leptons` does.
+
+    ModEnc calls a height under 208 leptons void, so one is refused and the trait keeps its own.
+    """
+    value = leptons(text)
+    if value < JUMPJET_HEIGHT_FLOOR * WDIST_PER_LEPTON:
+        raise ConversionError(f"a jumpjet height under {JUMPJET_HEIGHT_FLOOR} leptons: {text!r}")
+    return value
+
+
 def armor(text: str) -> str:
     """Read an INI armor type name and write the OpenRA one."""
     openra_name = ARMOR_NAMES.get(text.strip().lower())
@@ -401,6 +431,18 @@ def _acceleration_yaml(text: str) -> str:
     return str(acceleration(text))
 
 
+def _lepton_rate_yaml(text: str) -> str:
+    return str(lepton_rate(text))
+
+
+def _climb_rate_yaml(text: str) -> str:
+    return str(climb_rate(text))
+
+
+def _jumpjet_height_yaml(text: str) -> str:
+    return str(jumpjet_height(text))
+
+
 CONVERSIONS: dict[str, Callable[[str], str]] = {
     "integer": _integer_yaml,
     "cells": cells_to_wdist,
@@ -419,6 +461,9 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "pitch": _pitch_yaml,
     "launch_pitch": _launch_pitch_yaml,
     "acceleration": _acceleration_yaml,
+    "lepton_rate": _lepton_rate_yaml,
+    "climb_rate": _climb_rate_yaml,
+    "jumpjet_height": _jumpjet_height_yaml,
     "occupier_cargo": occupier_cargo,
     "omni_crush_classes": omni_crush_classes,
 }

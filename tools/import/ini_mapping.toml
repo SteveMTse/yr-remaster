@@ -607,3 +607,33 @@ weapon = "MagneticWave"
 actor = "tele"
 ini = "EliteSecondary"
 weapon = "MagneticWaveE"
+
+# M4f: how a tractor beam lifts a vehicle, from the vehicle's own jumpjet keys, which the original's beam moves it
+# with (docs/design/tractor-beam.md); one that doesn't set a key keeps the trait's default, ModEnc's built-in value.
+[[actor]]
+ini = "JumpjetHeight"
+trait = "Tractable"
+field = "LiftHeight"
+conversion = "jumpjet_height"
+lists = ["VehicleTypes"]
+
+[[actor]]
+ini = "JumpjetClimb"
+trait = "Tractable"
+field = "ClimbSpeed"
+conversion = "climb_rate"
+lists = ["VehicleTypes"]
+
+[[actor]]
+ini = "JumpjetCrash"
+trait = "Tractable"
+field = "CrashSpeed"
+conversion = "lepton_rate"
+lists = ["VehicleTypes"]
+
+[[actor]]
+ini = "JumpjetSpeed"
+trait = "Tractable"
+field = "DragSpeed"
+conversion = "lepton_rate"
+lists = ["VehicleTypes"]
