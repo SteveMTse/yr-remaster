@@ -10,9 +10,11 @@ _Claude Code updates this file at the end of every session and every milestone._
   M4c, the Yuri side itself, as two (#37, #38, [report](reports/M4c.md)). M4d, the side's
   infantry, is under way. M0 to M3 are merged into `main` (PRs #3 to #24).
 - **Branch:** `m4d-yuri-infantry`, on `main`.
-- **Next action:** M4d's test maps `yuri-reactor`, `yuri-vats` and `yuri-infantry`
-  ([design](design/yuri-infantry.md)): play each, then its breaks; then the screenshots,
-  the reviews and the report.
+- **Paused (16 December):** Wenbo paused all work to save the plan's allowance. M4d's
+  commits are all pushed and its fourth review approved it; left are the last checks on an
+  import made with the final code, the report and the PR. The direction for whoever
+  continues, and each track's own note, are in the main checkout's git-ignored
+  `build/HANDOFF.md` and `build/handoff/`.
 - **The local-model runner** (`tools/llm/continuation.py`) is merged into `main` as six PRs
   (#27 to #32), and runs the delegations.
 - **Sizes:** M3 went past double PLAN.md's estimate: M3a came to about 10,400 changed lines,
