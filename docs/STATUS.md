@@ -97,23 +97,29 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
 
 ## M4e tasks
 
-M4e, mutation, brute and reveal, runs beside M4d on `m4e-mutation-reveal` (D-087).
+M4e, mutation, brute and reveal, ran beside M4d (D-087). It goes up as three stacked PRs, to be
+merged in order after M4d and M5a: `m4e-1-mutation-mechanics` (the design and the code),
+`m4e-2-test-maps` (the test maps and the first review's fixes) and `m4e-mutation-reveal` (the
+later reviews' fixes and the [report](reports/M4e.md)).
 
  - [x] Design notes: `docs/design/genetic-mutation.md`, `brute.md`, `psychic-reveal.md`;
-       D-090 to D-097
+       D-090 to D-099
  - [x] Interfaces as compiling stubs, then core tests: `DetonateWeaponPower`,
        `MutatesOnDeath` and its effect, `RevealsAttackOrders`, the dashed line, the
        scripting properties
  - [x] Implementations delegated to the local models and reviewed
- - [x] Importer rows (NotHuman, Crushable, the mutator's weapon, the sensor's two
-       ranges, the reveal's radius, the powers) with their tests; art rows
+ - [x] Importer rows (NotHuman, Crushable, GuardRange, the mutator's weapon and its mode, the
+       sensor's two ranges, the reveal's radius, the powers) with their tests; art rows
  - [x] Rules: `brute`, `yagntc`, `napsis` on the Yuri side, `camera.psychicreveal`,
-       weapons, sequences; the AI's lists
- - [x] Test maps `genetic-mutation` (15 cases), `brute` (6) and `psychic-reveal` (8),
-       each case shown to fail under a break, or named in the report where only the
-       engine's code decides it
- - [ ] Every commit checked; every test map on the last commit
- - [ ] Screenshots; the independent reviews and their fixes; report; PR
+       weapons, sequences; the AI's lists; two lints, for death animations and the
+       mutation's search range
+ - [x] Test maps `genetic-mutation` (20 cases), `brute` (9) and `psychic-reveal` (12),
+       each case shown to fail under a break, or named in the report where none can show it;
+       the mutator and the sensor added to `yuri-infantry`'s crew check
+ - [x] Every commit checked; screenshots; four independent reviews and their fixes; report
+ - [ ] Every test map once on the whole stack, at M4g's tip
+ - [ ] PRs merged in order once M4d and M5a are on `main`, CI is green and every test map has passed
+       at M4g's tip; `make import` after part 1 and again after part 3
 
 ## Left for later
 
