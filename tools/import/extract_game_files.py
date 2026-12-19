@@ -47,6 +47,8 @@ class ExtractError(RuntimeError):
 
 
 Runner = Callable[..., subprocess.CompletedProcess[str]]  # subprocess.run's shape
+# What .NET prints before the exception that ended a program, on the same line.
+_UNHANDLED = "Unhandled exception. "
 
 
 def utility_command(repo_root: pathlib.Path, mod: str, arguments: Sequence[str], dotnet: str) -> list[str]:
@@ -94,7 +96,7 @@ def utility_stdout(
     if completed.returncode != 0:
         raise UtilityError(
             f"the engine utility failed (exit {completed.returncode}): "
-            f"{_last_line(completed.stderr, completed.stdout)}"
+            f"{_reason(completed.stderr, completed.stdout)}"
         )
     return completed.stdout
 
@@ -115,12 +117,16 @@ def run_utility(
         raise ExtractError(str(error)) from error
 
 
-def _last_line(*streams: str) -> str:
-    """The last non-blank line of the first stream that has one, else "no output"."""
+def _reason(*streams: str) -> str:
+    """Why a run failed, by the first stream that isn't blank: the exception that ended it, which a stack
+    trace follows, else the stream's last line. "no output" if every stream is blank."""
     for stream in streams:
-        for line in reversed(stream.splitlines()):
-            if line.strip():
-                return line.strip()
+        lines = [line.strip() for line in stream.splitlines() if line.strip()]
+        for line in lines:
+            if line.startswith(_UNHANDLED):
+                return line.removeprefix(_UNHANDLED)
+        if lines:
+            return lines[-1]
     return "no output"
 
 
