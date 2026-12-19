@@ -62,11 +62,11 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   draws none to a cell another hangs over: it hangs short of it. A vehicle on the ground under one
   that hangs, though held, waits there until the other has gone (D-110).
 - **While lifted** (from when it rises until it is back on the ground) the vehicle has `lifted`:
-  its `Mobile` pauses, and it takes no order but to attack or to stop, so its weapons still fire
-  at what they reach from where it hangs. From 208 leptons up it also has `airborne`: it stops
-  being a ground target, for weapons and for repairs, and becomes an air target, `Air`, which the
-  beam's weapon can still aim at as `Lifted`. Mind control still reaches it, as it reaches
-  aircraft.
+  its `Mobile` pauses, it takes no one aboard and lets no slave in or out, and it takes no order
+  but to attack or to stop, so its weapons still fire at what they reach from where it hangs. From
+  208 leptons up it also has `airborne`: it stops being a ground target, for weapons and for
+  repairs, and becomes an air target, `Air`, which the beam's weapon can still aim at as `Lifted`.
+  Mind control still reaches it, as it reaches aircraft.
 - **Let go.** The beam lets go once its window ends (its firer stopped firing, or the vehicle left
   its reach), at once when its firer dies, leaves the world or changes hands, and at once when
   the vehicle changes hands. The vehicle then falls at its climb plus crash speed, moving across
@@ -110,8 +110,8 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   the window a hit holds it for.
 - `TractorBeamWarhead : Warhead`: no fields of its own; it needs a weapon with a reload.
 - `TractableProperties` for scripts: `IsLifted` and `LiftedBy`.
-- A lint, `CheckTractableActors`: an actor with `Tractable` has a `Mobile` that pauses on its
-  `LiftedCondition`.
+- A lint, `CheckTractableActors`: on its `LiftedCondition`, an actor with `Tractable` has a `Mobile`
+  that pauses, and a `Cargo`, a `SlaveMinerParent` and a `SlaveDock`, if any, that are off.
 
 ## Rules and import
 
@@ -120,7 +120,8 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   `^Vehicle`, whose `Mobile` pauses on `chronodisable || lifted`. The ground targetables'
   conditions are restated there with `airborne` or `lifted`, after `frozen.yaml`'s, as they keep
   its `chronodisable`. The five vehicles whose own rules pause `Mobile` on more add `lifted` there,
-  which the lint checks (D-108).
+  and so do the five with a `Cargo` and the slave miner with its two traits, which the lint checks
+  (D-108).
 - `tele`, the Magnetron, on the Yuri side, built at its war factory, with its two armaments, its
   weapons with the other beams', its art and its place in the AI's vehicle lists.
 - The importer writes a vehicle's own `JumpjetHeight`, `JumpjetClimb`, `JumpjetCrash` and
@@ -161,6 +162,8 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
 | Hit while it drives into a bunker, out of one or out of a factory | It ends the drive, then rises, and stays where it lands | `Tractable` waits until it is idle | `lifted-while-entering` |
 | Ordered while it ends its drive | No order is taken | `RejectsOrders@stopping` | `lifted-while-driving` |
 | Let go before it has ended its drive | It stands where the drive ends, never lifted, and takes orders again | `Release` before `lifted` | `let-go-early` |
+| A soldier ordered into a lifted transport | They wait until it has landed | `Cargo` off on `lifted` | `boarding-refused` |
+| A slave miner lifted with slaves in or out | No slave goes in or out until it has landed | `SlaveMinerParent` and `SlaveDock` off on `lifted` | the lint |
 | A miner taken from its harvest | It goes back to it once let go, unless told to stop while it hung | `Tractable` queues the harvest again | `miner-goes-back` |
 | Two beams draw two tanks to one place | They hang over cells of their own, and both land unharmed | One vehicle over a cell | `apart-in-the-air` |
 | A beam holds a tank under one that hangs | It stays on the ground until the other has gone | One vehicle over a cell | `none-from-below` |

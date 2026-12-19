@@ -18,10 +18,11 @@ using OpenRA.Mods.YR.Traits;
 namespace OpenRA.Mods.YR.Lint
 {
 	/// <summary>
-	/// Checks that a vehicle a tractor beam can lift moves only as the beam moves it: its <c>Mobile</c> pauses whenever
-	/// its <c>Tractable</c>'s lifted condition is granted, whatever else is. Several vehicles set their own
-	/// <c>PauseOnCondition</c>, so the rules must name the lifted condition actor by actor, and this finds one that
-	/// doesn't.
+	/// Checks that a vehicle a tractor beam can lift moves only as the beam moves it, and that nothing goes in or out
+	/// of it in the air: whenever its <c>Tractable</c>'s lifted condition is granted, whatever else is, its
+	/// <c>Mobile</c> pauses, and its <c>Cargo</c>, <c>SlaveMinerParent</c> and <c>SlaveDock</c> are off. Several
+	/// vehicles set their own conditions on these, so the rules must name the lifted condition actor by actor, and this
+	/// finds one that doesn't.
 	/// </summary>
 	public class CheckTractableActors : ILintRulesPass
 	{
@@ -32,7 +33,8 @@ namespace OpenRA.Mods.YR.Lint
 
 		/// <summary>
 		/// Reports each <c>Mobile</c> of an actor among <paramref name="actors"/> that doesn't pause while a
-		/// <c>Tractable</c> of the actor has its lifted condition granted. An empty lifted condition is left alone.
+		/// <c>Tractable</c> of the actor has its lifted condition granted, and each <c>Cargo</c>,
+		/// <c>SlaveMinerParent</c> or <c>SlaveDock</c> that isn't off then. An empty lifted condition is left alone.
 		/// </summary>
 		public static void Check(Action<string> emitError, IEnumerable<ActorInfo> actors)
 		{
@@ -48,6 +50,15 @@ namespace OpenRA.Mods.YR.Lint
 						if (!ConditionImplication.HoldsWhile(mobile.PauseOnCondition, tractable.LiftedCondition))
 							emitError(Report(actor, mobile, tractable));
 					}
+
+					foreach (var cargo in actor.TraitInfos<CargoInfo>())
+						CheckOff(emitError, actor, cargo, tractable);
+
+					foreach (var slaveMiner in actor.TraitInfos<SlaveMinerParentInfo>())
+						CheckOff(emitError, actor, slaveMiner, tractable);
+
+					foreach (var slaveDock in actor.TraitInfos<SlaveDockInfo>())
+						CheckOff(emitError, actor, slaveDock, tractable);
 				}
 			}
 		}
@@ -57,6 +68,18 @@ namespace OpenRA.Mods.YR.Lint
 			return $"{actor.Name}'s {LintText.TraitKey(mobile)} must pause while its {LintText.TraitKey(tractable)}'s "
 				+ $"LiftedCondition, {tractable.LiftedCondition}, is granted, so that only the beam moves it, but pauses on "
 				+ $"{LintText.ExpressionText(mobile.PauseOnCondition)}.";
+		}
+
+		static void CheckOff(Action<string> emitError, ActorInfo actor, ConditionalTraitInfo conditional,
+			TractableInfo tractable)
+		{
+			if (ConditionImplication.FailsWhile(conditional.RequiresCondition, tractable.LiftedCondition))
+				return;
+
+			emitError($"{actor.Name}'s {LintText.TraitKey(conditional)} must be off while its "
+				+ $"{LintText.TraitKey(tractable)}'s LiftedCondition, {tractable.LiftedCondition}, is granted, so that "
+				+ "nothing goes in or out of it in the air, but its RequiresCondition is "
+				+ $"{LintText.ExpressionText(conditional.RequiresCondition)}.");
 		}
 	}
 }

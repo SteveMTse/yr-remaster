@@ -37,7 +37,8 @@
      none-from-below        a tank under one that hangs stays on the ground while a second beam holds it, and rises once
                             the first is gone;
      lifted-while-entering  a tank the beam hits as it drives into a bunker, drawn away and let go, stays on the centre
-                            of the cell it lands on.
+                            of the cell it lands on;
+     boarding-refused       a soldier can't board an IFV that hangs in the air, and boards it once it has landed.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each lane as its case begins, so a run can also be watched.
    The map's rules fix every number a case counts on: the test tank's lift, its gun and its strength, the beams'
@@ -100,6 +101,9 @@ LowerTankCell = CPos.New(116, -42)
 LowerMagnetronCell = CPos.New(121, -47)
 EnteringTankCell = CPos.New(89, -61)     -- lifted-while-entering: one cell west of ApproachedBunker
 EnteringMagnetronCell = CPos.New(94, -66)
+BoardingCell = CPos.New(93, -57)         -- boarding-refused: the IFV, and the soldier beside the cell it is drawn over
+BoardingSoldierCell = CPos.New(98, -60)
+BoardingMagnetronCell = CPos.New(98, -62)
 WaterTankCell = CPos.New(49, 9)          -- dropped-in-water: six cells apart, the sea's from x 50 to 54 between them
 WaterMagnetronCell = CPos.New(55, 3)
 SeaCell = CPos.New(52, 6)
@@ -1021,6 +1025,42 @@ RunLiftedWhileEntering = function(onDone)
 	end)
 end
 
+-- The same order takes the soldier aboard once the IFV stands on the ground, so only the lift kept them out.
+RunBoardingRefused = function(onDone)
+	local case = "boarding-refused"
+	TestMap.Look(BoardingCell)
+	local transport = CreateHoldingFire("fv", Enemy, BoardingCell, Angle.East)
+	local soldier = CreateHoldingFire("e1", Enemy, BoardingSoldierCell, Angle.East)
+	local magnetron = CreateHoldingFire("tele", Tester, BoardingMagnetronCell, Angle.West)
+
+	local boardOnTheGround = function()
+		soldier.EnterTransport(transport)
+		TestMap.Poll(1, MoveTimeout, function() return transport.PassengerCount == 1 end, function()
+			TestMap.Report(case, true, "the soldier stayed out of the IFV in the air, and boarded it once it was down")
+			onDone()
+		end, function() TestMap.Report(case, false, "once the IFV had landed, the soldier never boarded it") end)
+	end
+
+	Trigger.AfterDelay(SettleDelay, function()
+		Lift(case, magnetron, transport, function()
+			WhenDrawnIn(case, transport, magnetron, function()
+				soldier.EnterTransport(transport)
+				TestMap.Poll(1, StayWatch, function() return transport.PassengerCount > 0 end,
+					function() TestMap.Report(case, false, "the soldier boarded the IFV in the air") end,
+					function()
+						if not IsHeldBy(transport, magnetron) then
+							TestMap.Report(case, false, "the beam let go of the IFV, which shows nothing")
+							return
+						end
+
+						magnetron.Kill()
+						WhenLanded(case, transport, boardOnTheGround, "let go, the IFV never landed")
+					end)
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	Tester.Cash = StartingCash
 
@@ -1028,10 +1068,11 @@ WorldLoaded = function()
 		"fires-while-lifted", "falls-unharmed", "stop-lets-go", "dropped-in-water", "dropped-on-building",
 		"vehicle-controlled", "magnetron-controlled", "first-beam-holds", "falling-not-taken", "bunkered-stays",
 		"transport-lifted", "infantry-not-lifted", "building-harmed", "teleported-let-go", "lifted-while-driving",
-		"let-go-early", "miner-goes-back", "apart-in-the-air", "none-from-below", "lifted-while-entering" })
+		"let-go-early", "miner-goes-back", "apart-in-the-air", "none-from-below", "lifted-while-entering",
+		"boarding-refused" })
 	TestMap.RunInTurn({ RunBuiltAtFactory, RunLifts, RunAirTarget, RunDrawnIn, RunMoveRefused, RunFiresWhileLifted,
 		RunFallsUnharmed, RunStopLetsGo, RunDroppedInWater, RunDroppedOnBuilding, RunVehicleControlled,
 		RunMagnetronControlled, RunFirstBeamHolds, RunFallingNotTaken, RunBunkeredStays, RunTransportLifted,
 		RunInfantryNotLifted, RunBuildingHarmed, RunTeleportedLetGo, RunLiftedWhileDriving, RunLetGoEarly,
-		RunMinerGoesBack, RunApartInTheAir, RunNoneFromBelow, RunLiftedWhileEntering })
+		RunMinerGoesBack, RunApartInTheAir, RunNoneFromBelow, RunLiftedWhileEntering, RunBoardingRefused })
 end

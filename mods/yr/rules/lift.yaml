@@ -1,9 +1,10 @@
 # What a tractor beam's hold does to a vehicle (docs/design/tractor-beam.md). Every vehicle may be lifted. From the
 # first hit until what it was doing has ended it takes no order at all. Lifted, it neither moves nor takes an order but
 # to attack or to stop, can't be frozen, infested or crushed, and from its airborne height up it is an air target:
-# ground weapons and repairers can't aim at it, and the beam that holds it aims at it as Lifted. These keys restate
-# frozen.yaml's conditions with the lift's, so this file loads after it. The CheckTractableActors lint finds a vehicle
-# whose Mobile doesn't pause while it is lifted.
+# ground weapons and repairers can't aim at it, and the beam that holds it aims at it as Lifted. Lifted, it takes no
+# passenger aboard and lets no slave in or out. These keys restate frozen.yaml's conditions with the lift's, so this
+# file loads after it. The CheckTractableActors lint finds a vehicle whose Mobile doesn't pause, or whose Cargo,
+# SlaveMinerParent or SlaveDock isn't off, while it is lifted.
 
 ^Tractable:
 	Tractable:
@@ -38,10 +39,14 @@
 fv:
 	Mobile:
 		PauseOnCondition: notmobile || chronodisable || lifted
+	Cargo:
+		RequiresCondition: !chronodisable && !lifted
 
 htk:
 	Mobile:
 		PauseOnCondition: notmobile || chronodisable || lifted
+	Cargo:
+		RequiresCondition: !chronodisable && !lifted
 
 robo:
 	Mobile:
@@ -50,7 +55,24 @@ robo:
 bfrt:
 	Mobile:
 		PauseOnCondition: notmobile || chronodisable || lifted
+	Cargo:
+		RequiresCondition: !chronodisable && !lifted
 
 v3:
 	Mobile:
 		PauseOnCondition: chronodisable || launching || lifted
+
+# Nothing goes in or out of a vehicle that hangs in the air.
+bus:
+	Cargo:
+		RequiresCondition: !chronodisable && !lifted
+
+limo:
+	Cargo:
+		RequiresCondition: !chronodisable && !lifted
+
+smin:
+	SlaveMinerParent:
+		RequiresCondition: !chronodisable && !lifted
+	SlaveDock:
+		RequiresCondition: !chronodisable && !lifted
