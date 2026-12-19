@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pathlib
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -14,21 +15,32 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 
 import check_app
 
+REPO = pathlib.Path(__file__).resolve().parents[2]
 NEEDS_COMPILER = pytest.mark.skipif(sys.platform != "darwin", reason="builds and reads macOS libraries")
 MOD = "Contents/Resources/mods/yr/mod.yaml"
+START_SCRIPT = "Contents/MacOS/apphost-arm64"
 PARTS = [
     "Contents/Info.plist",
     "Contents/MacOS/Launcher",
     "Contents/MacOS/game-host",
-    "Contents/MacOS/apphost-arm64",
+    START_SCRIPT,
     "Contents/MacOS/arm64/OpenRA.dll",
+    "Contents/MacOS/arm64/OpenRA.Game.dll",
+    "Contents/MacOS/arm64/OpenRA.Mods.Common.dll",
+    "Contents/MacOS/arm64/OpenRA.Mods.Cnc.dll",
+    "Contents/MacOS/arm64/OpenRA.Mods.RA2.dll",
+    "Contents/MacOS/arm64/OpenRA.Mods.YR.dll",
     "Contents/MacOS/arm64/OpenRA.Platforms.Metal.dll",
+    "Contents/MacOS/arm64/SDL2.dylib",
+    "Contents/MacOS/arm64/freetype6.dylib",
     "Contents/MacOS/arm64/libhostfxr.dylib",
     "Contents/MacOS/arm64/libyrmetal.dylib",
+    "Contents/MacOS/arm64/lua51.dylib",
+    "Contents/MacOS/arm64/soft_oal.dylib",
     "Contents/MacOS/arm64/yrmetal/common.metal",
     MOD,
 ]
-CODE = [part for part in PARTS if part.endswith((".dylib", "Launcher", "game-host"))]
+CODE = sorted(part for part in PARTS if part.endswith((".dylib", "Launcher", "game-host")))
 
 
 def build_library(
@@ -48,14 +60,22 @@ def parts(tmp_path: pathlib.Path) -> pathlib.Path:
     for part in PARTS:
         (app / part).parent.mkdir(parents=True, exist_ok=True)
         (app / part).write_bytes(b"MZ")
-    (app / "Contents" / "Info.plist").write_bytes(plistlib.dumps({"ModId": "yr"}))
+    shutil.copy2(REPO / "platform" / "macos" / "start-game.sh", app / START_SCRIPT)
+    describe(app)
     return app
+
+
+def describe(app: pathlib.Path, mod: str = "yr", oldest_macos: str = "15.0") -> None:
+    """Write the app's Info.plist."""
+    info = {"ModId": mod, "LSMinimumSystemVersion": oldest_macos}
+    (app / "Contents" / "Info.plist").write_bytes(plistlib.dumps(info))
 
 
 @pytest.fixture(scope="session")
 def library(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path:
-    """A library that loads nothing but macOS's own."""
-    return build_library(tmp_path_factory.mktemp("library") / "library", "library")
+    """A library that loads nothing but macOS's own, from both of their folders."""
+    path = tmp_path_factory.mktemp("library") / "library"
+    return build_library(path, "library", "-Wl,-needed_framework,CoreFoundation")
 
 
 @pytest.fixture
@@ -89,11 +109,37 @@ def test_a_missing_part_is_reported(
     assert check(parts, capsys) == (1, [f"check_app: {part} is missing"])
 
 
+@pytest.mark.parametrize("part", PARTS)
+def test_an_empty_part_is_reported(
+    parts: pathlib.Path, capsys: pytest.CaptureFixture[str], part: str
+) -> None:
+    """What a build that ran out of disk space leaves has the right name."""
+    (parts / part).write_bytes(b"")
+    assert check(parts, capsys) == (1, [f"check_app: {part} is empty"])
+
+
+@pytest.mark.parametrize("mod", ["yr", "yr-content"])
+def test_the_parts_hold_every_assembly_that_our_mods_name(mod: str) -> None:
+    """The game stops at the first one that it doesn't find."""
+    manifest = (REPO / "mods" / mod / "mod.yaml").read_text(encoding="utf-8")
+    named = re.search(r"^Assemblies: (.+)$", manifest, re.MULTILINE)
+    assert named is not None
+    assert {f"Contents/MacOS/arm64/{name}" for name in named[1].split(", ")} <= set(PARTS)
+
+
+def test_a_start_script_that_isnt_ours_is_reported(
+    parts: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The engine's host has this name in its own apps, and would start the game with OpenGL."""
+    shutil.copyfile(parts / "Contents" / "MacOS" / "game-host", parts / START_SCRIPT)
+    assert check(parts, capsys) == (1, [f"check_app: {START_SCRIPT} isn't platform/macos/start-game.sh"])
+
+
 def test_the_mod_is_the_one_that_the_launcher_starts(
     parts: pathlib.Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """The launcher takes its name from Info.plist."""
-    (parts / "Contents" / "Info.plist").write_bytes(plistlib.dumps({"ModId": "other"}))
+    describe(parts, mod="other")
     assert check(parts, capsys) == (
         1,
         ["check_app: Contents/Resources/mods/other/mod.yaml is missing"],
@@ -127,13 +173,43 @@ def test_an_original_archive_is_refused_wherever_it_lies(
 
 @NEEDS_COMPILER
 @pytest.mark.parametrize("part", CODE)
-@pytest.mark.parametrize("content", [b"", b"#!/bin/sh\n"])
 def test_a_program_or_library_that_is_no_code_is_reported(
-    app: pathlib.Path, capsys: pytest.CaptureFixture[str], part: str, content: bytes
+    app: pathlib.Path, capsys: pytest.CaptureFixture[str], part: str
 ) -> None:
-    """What a build that ran out of disk space leaves has the right name."""
-    (app / part).write_bytes(content)
+    """Whatever else has its name."""
+    (app / part).write_bytes(b"#!/bin/sh\n")
     assert check(app, capsys) == (1, [f"check_app: {part} has no code for Apple silicon"])
+
+
+@NEEDS_COMPILER
+@pytest.mark.parametrize("oldest_macos", ["15", "15.0", "15.0.1", "26.0"])
+def test_code_for_the_oldest_macos_is_right(
+    app: pathlib.Path, capsys: pytest.CaptureFixture[str], oldest_macos: str
+) -> None:
+    """It is built for macOS 15.0."""
+    describe(app, oldest_macos=oldest_macos)
+    assert check(app, capsys) == (0, [])
+
+
+@NEEDS_COMPILER
+def test_code_that_needs_a_newer_macos_is_reported(
+    app: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The app would start there and stop at the first such library."""
+    describe(app, oldest_macos="14.7.1")
+    reported = [f"check_app: {part} needs macOS 15.0, but Info.plist names 14.7.1" for part in CODE]
+    assert check(app, capsys) == (1, reported)
+
+
+@NEEDS_COMPILER
+def test_the_numbers_of_a_version_are_compared_one_by_one(
+    app: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """15.10 comes after 15.9, though not as text or as a decimal number."""
+    describe(app, oldest_macos="15.9")
+    build_library(app / "Contents" / "MacOS" / "newer", "newer", target="arm64-apple-macos15.10")
+    reported = ["check_app: Contents/MacOS/newer needs macOS 15.10, but Info.plist names 15.9"]
+    assert check(app, capsys) == (1, reported)
 
 
 @NEEDS_COMPILER

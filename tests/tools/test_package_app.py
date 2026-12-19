@@ -46,19 +46,24 @@ for argument in "$@"; do
 	case "$argument" in -p:PublishDir=*) folder="${{argument#*=}}" ;; esac
 done
 mkdir -p "$folder"
-if [ -d engine ]; then
-	touch "$folder/OpenRA.Mods.YR.dll" "$folder/OpenRA.Platforms.Metal.dll"
+if [ -f game.sln ]; then
+	assemblies="OpenRA.Mods.RA2 OpenRA.Mods.YR OpenRA.Platforms.Metal"
 else
-	touch "$folder/OpenRA.dll"
-	{BUILD_LIBRARY} -install_name @rpath/libhostfxr.dylib -o "$folder/libhostfxr.dylib" -
+	assemblies="OpenRA OpenRA.Game OpenRA.Mods.Cnc OpenRA.Mods.Common"
+	for library in SDL2 freetype6 libhostfxr lua51 soft_oal; do
+		{BUILD_LIBRARY} -install_name "@rpath/$library.dylib" -o "$folder/$library.dylib" -
+	done
 fi
+for assembly in $assemblies; do
+	echo x >"$folder/$assembly.dll"
+done
 """
 RENDERER = f"""#!/bin/bash
 set -e
 [ "${{1:-release}}" = release ]
 folder="${{ENGINE_BIN:-engine/bin}}"
 mkdir -p "$folder/yrmetal"
-touch "$folder/yrmetal/common.metal"
+echo x >"$folder/yrmetal/common.metal"
 {BUILD_LIBRARY} -install_name @rpath/libyrmetal.dylib -o "$folder/libyrmetal.dylib" -
 """
 
@@ -202,10 +207,18 @@ def test_the_app_holds_the_launcher_the_runtime_and_the_renderer(checkout: pathl
     assert b"hostfxr_run_app" in (programs / "game-host").read_bytes()
     assert {path.name for path in (programs / "arm64").iterdir()} == {
         "OpenRA.dll",
+        "OpenRA.Game.dll",
+        "OpenRA.Mods.Cnc.dll",
+        "OpenRA.Mods.Common.dll",
+        "OpenRA.Mods.RA2.dll",
         "OpenRA.Mods.YR.dll",
         "OpenRA.Platforms.Metal.dll",
+        "SDL2.dylib",
+        "freetype6.dylib",
         "libhostfxr.dylib",
         "libyrmetal.dylib",
+        "lua51.dylib",
+        "soft_oal.dylib",
         "yrmetal",
     }
 
@@ -316,20 +329,20 @@ def break_import(checkout: pathlib.Path) -> None:
     write(checkout / imported_files()[0], "# Placeholder written by tools/import/run_imports.py\n")
 
 
-def break_publish(checkout: pathlib.Path, last_file: str) -> None:
+def break_publish(checkout: pathlib.Path, folder: pathlib.Path) -> None:
     """Have a solution's publish fail after it wrote its files, so that only its exit code tells."""
-    failing = DOTNET.replace(last_file, f"{last_file}\n\techo 'not published' >&2\n\texit 1")
-    write(checkout.parent / "bin" / "dotnet", failing, executable=True)
+    failing = f'[ "$PWD" != "{folder}" ] || {{ echo "not published" >&2; exit 1; }}\n'
+    write(checkout.parent / "bin" / "dotnet", DOTNET + failing, executable=True)
 
 
 def break_engine_publish(checkout: pathlib.Path) -> None:
     """The engine's, which its own packaging function runs."""
-    break_publish(checkout, '-o "$folder/libhostfxr.dylib" -')
+    break_publish(checkout, checkout / "engine")
 
 
 def break_mod_publish(checkout: pathlib.Path) -> None:
-    """Ours, after which the engine's files would still make an app that starts."""
-    break_publish(checkout, '"$folder/OpenRA.Platforms.Metal.dll"')
+    """Ours, whose files are all there."""
+    break_publish(checkout, checkout)
 
 
 def break_renderer(checkout: pathlib.Path) -> None:
