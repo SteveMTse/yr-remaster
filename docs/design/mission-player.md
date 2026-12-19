@@ -146,12 +146,12 @@ trigger's.
 | | `MakeEnemy` (`House`) | its house and the one named are enemies |
 | | `ProductionBegins`, `AITriggersBegin`, `AITriggersStop` (`House`) | the house's plan (below) starts or stops |
 | | `DestroyAllOf`, `DestroyBuildingsOf`, `DestroyLandUnitsOf`, `DestroyNavalUnitsOf` (`House`) | kills them; aircraft go with all |
-| | `CreateBuilding` (`Type`, `Waypoint`) | its house gets the building there, at once |
+| | `CreateBuilding` (`Type`, `Waypoint`) | its house gets the building there, at once, unless another stands there |
 | | `RestoreStartingBuildingsOf` (`House`) | each building that the map gave the house is whole again, or stands again |
 | | `SetBaseCenter`, `SetPreferredTarget` (`Waypoint`), `ClearPreferredTarget` | where its base counts as being; where its superweapons aim |
 | | `SetSuperweaponCharge` (`Power`, `Percent`), `SetSuperweaponRecharge` (`Power`, `Ticks`) | of its house's superweapon |
 | | `SetTechLevelOf` (`Type`, `Level`) | the type can be built, or no longer |
-| | `Cheer` (`House`) | its idle infantry cheers |
+| | `Cheer` (`House`) | those of its infantry cheer who have nothing to do |
 | `CarrierActions.cs` | `ChangeHouse` (`House`), `DestroyAttached`, `SellBuilding`, `EvictOccupiers`, `WakeSelf` | done to every carrier of the trigger's tag |
 | `ViewActions.cs` | `RevealMap`, `ReshroudMap`, `RevealAround`, `RevealZoneOf` (`Waypoint`) | of the player's shroud |
 | | `MoveCamera` (`Speed`, `Waypoint`), `JumpCamera` (`Waypoint`), `LockInput`, `UnlockInput`, `ResizeView` (`Bounds`) | what the player sees and may do |

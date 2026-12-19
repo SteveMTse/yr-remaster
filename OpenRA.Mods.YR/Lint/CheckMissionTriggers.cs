@@ -106,10 +106,12 @@ namespace OpenRA.Mods.YR.Lint
 				{ MissionPart.Team, teams.Types.Select(t => t.Id).ToHashSet().Contains },
 				{ MissionPart.Script, teams.Scripts.Select(s => s.Id).ToHashSet().Contains },
 				{ MissionPart.Waypoint, triggers.Waypoints.Keys.Select(n => n.ToStringInvariant()).ToHashSet().Contains },
+				{ MissionPart.Superweapon, houses.Superweapons.ContainsKey },
 				{ MissionPart.Text, map.HasText }
 			};
 
-			var check = new MissionCheck(emitError, map, has);
+			var comeNowhere = teams.Types.Where(t => t.Waypoint == null).Select(t => t.Id).ToHashSet();
+			var check = new MissionCheck(emitError, map, has, comeNowhere);
 			check.Tags(triggers.Tags);
 			check.Waypoints(triggers.Waypoints);
 			foreach (var script in teams.Scripts)
@@ -135,11 +137,16 @@ namespace OpenRA.Mods.YR.Lint
 			readonly MissionMap map;
 			readonly Dictionary<MissionPart, Func<string, bool>> has;
 
-			public MissionCheck(Action<string> emitError, MissionMap map, Dictionary<MissionPart, Func<string, bool>> has)
+			// The types of team without a waypoint of their own.
+			readonly HashSet<string> comeNowhere;
+
+			public MissionCheck(Action<string> emitError, MissionMap map, Dictionary<MissionPart, Func<string, bool>> has,
+				HashSet<string> comeNowhere)
 			{
 				this.emitError = emitError;
 				this.map = map;
 				this.has = has;
+				this.comeNowhere = comeNowhere;
 			}
 
 			public void Tags(IEnumerable<MissionTagInfo> tags)
@@ -188,6 +195,8 @@ namespace OpenRA.Mods.YR.Lint
 				{
 					var action = trigger.Actions[i];
 					NamedPart($"{place}'s action {i}", action, "Action", (action as NotPlayedAction)?.Name);
+					if (action is ReinforceAction reinforce && comeNowhere.Contains(reinforce.Team))
+						emitError($"{place}'s action {i}, Reinforce, brings in the team {reinforce.Team}, which has no waypoint.");
 				}
 			}
 

@@ -61,6 +61,8 @@ Types:
 ";
 
 		const string Houses = @"
+Superweapons:
+	Storm: StormPowerInfoOrder
 Houses:
 	Red:
 		Base:
@@ -159,6 +161,31 @@ Goals:
 		public void APartThatTheMissionDoesNotHaveIsReported(string old, string changed, string error)
 		{
 			Assert.That(ErrorsWith(old, changed), Is.EqualTo(new[] { error }));
+		}
+
+		[TestCase("SetSuperweaponCharge", "Power: Storm", "Power: Quake", "Percent: 5", "superweapon Quake in Power")]
+		public void WhatAnActionNamesMustBeThere(string action, string known, string unknown, string more, string named)
+		{
+			const string Place = "EnableTrigger\n\t\t\t\t\t\tTrigger: A";
+			string With(string name) => action + "\n\t\t\t\t\t\t" + name + (more == null ? "" : "\n\t\t\t\t\t\t" + more);
+
+			Assert.That(ErrorsWith(Place, With(known)), Is.Empty);
+			Assert.That(ErrorsWith(Place, With(unknown)), Is.EqualTo(new[]
+			{
+				$"Trigger A's action 0, {action}, names the {named}, which the mission doesn't have."
+			}));
+		}
+
+		[Test]
+		public void ATeamThatComesToItsOwnWaypointNeedsOne()
+		{
+			var triggers = Triggers.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A", "Reinforce\n\t\t\t\t\t\tTeam: G");
+			Assert.That(Errors(triggers, Teams, Houses, Goals, Players), Is.Empty);
+
+			var teams = Teams.Replace("\t\tWaypoint: 5\n", "");
+			Assert.That(Errors(triggers, teams, Houses, Goals, Players),
+				Is.EqualTo(new[] { "Trigger A's action 0, Reinforce, brings in the team G, which has no waypoint." }));
+			Assert.That(Errors(Triggers, teams, Houses, Goals, Players), Is.Empty);
 		}
 
 		[TestCase("\t\t\t\tHouse: Blue\n", "")]

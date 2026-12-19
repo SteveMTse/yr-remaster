@@ -41,4 +41,18 @@ namespace OpenRA.Mods.YR.Missions
 			trigger.State.Countdown.Stop();
 		}
 	}
+
+	[Desc("Sets the text that stands beside the countdown on the player's screen.")]
+	public sealed class TimerTextAction : MissionAction
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.Text)]
+		[Desc("Its key.")]
+		public readonly string Text = null;
+
+		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		{
+			trigger.Mission.View.CountdownText = Text;
+		}
+	}
 }

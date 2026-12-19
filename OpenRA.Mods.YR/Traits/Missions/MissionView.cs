@@ -10,7 +10,9 @@
 #endregion
 
 using OpenRA.Graphics;
+using OpenRA.Mods.Common.Effects;
 using OpenRA.Mods.YR.Missions;
+using OpenRA.Primitives;
 using OpenRA.Traits;
 using OpenRA.Widgets;
 
@@ -71,6 +73,13 @@ namespace OpenRA.Mods.YR.Traits
 		public void GlideTo(CPos cell, int speed)
 		{
 			Glide = new CameraGlide(viewport.CenterPosition, world.Map.CenterOfCell(cell), info.CameraSpeed * (speed + 1));
+		}
+
+		/// <summary>Has an actor flash for so many ticks.</summary>
+		public void Flash(Actor actor, int ticks)
+		{
+			const int Interval = 2;
+			world.AddFrameEndTask(w => w.Add(new FlashTarget(actor, Color.White, count: ticks / Interval, interval: Interval)));
 		}
 
 		public void LockInput()
