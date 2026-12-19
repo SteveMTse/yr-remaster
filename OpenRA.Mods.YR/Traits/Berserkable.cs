@@ -45,14 +45,17 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new Berserkable(this); }
 	}
 
-	public class Berserkable : PausableConditionalTrait<BerserkableInfo>, INotifyIdle, ITick, IOverrideAutoTarget
+	public class Berserkable : PausableConditionalTrait<BerserkableInfo>, INotifyIdle, IOverrideAutoTarget
 	{
 		AttackBase[] attackBases;
 		AutoTargetPriority[] priorities;
 		Harvester harvester;
 		Mobile mobile;
 		int scanRadius;
-		int nextScanTime;
+
+		// The world's tick from which the actor may look for a target again: a deadline, so that the trait, which every
+		// unit has, needs no tick of its own.
+		int nextScanTick;
 
 		public Berserkable(BerserkableInfo info)
 			: base(info) { }
@@ -71,7 +74,7 @@ namespace OpenRA.Mods.YR.Traits
 		protected override void TraitEnabled(Actor self)
 		{
 			// The gas takes the unit over at once, whatever it was doing, and it looks for a target on its next idle tick.
-			nextScanTime = 0;
+			nextScanTick = self.World.WorldTick;
 			Stop(self);
 		}
 
@@ -101,18 +104,13 @@ namespace OpenRA.Mods.YR.Traits
 			return !IsTraitDisabled;
 		}
 
-		void ITick.Tick(Actor self)
-		{
-			if (!IsTraitDisabled && !IsTraitPaused && nextScanTime > 0)
-				nextScanTime--;
-		}
-
 		void INotifyIdle.TickIdle(Actor self)
 		{
-			if (IsTraitDisabled || IsTraitPaused || nextScanTime > 0)
+			if (IsTraitDisabled || IsTraitPaused || self.World.WorldTick < nextScanTick)
 				return;
 
-			nextScanTime = self.World.SharedRandom.Next(Info.MinimumScanTimeInterval, Info.MaximumScanTimeInterval);
+			nextScanTick = self.World.WorldTick
+				+ self.World.SharedRandom.Next(Info.MinimumScanTimeInterval, Info.MaximumScanTimeInterval);
 
 			foreach (var ab in attackBases)
 			{
