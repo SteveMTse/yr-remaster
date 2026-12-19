@@ -1,0 +1,116 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Floating disc drain
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: yuri
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Allies: Friend
+		Enemies: Enemy
+	PlayerReference@Friend:
+		Name: Friend
+		Faction: america
+		Color: E0C030
+		Allies: Tester
+		Enemies: Enemy
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: russia
+		Color: FE1100
+		Enemies: Tester, Friend
+
+Actors:
+	DrainsPowerPlant: napowr
+		Owner: Enemy
+		Location: 26,8
+	DrainsMoneyRefinery: narefn
+		Owner: Enemy
+		Location: 44,8
+		FreeActor: False
+	LaserSparesRefinery: narefn
+		Owner: Enemy
+		Location: 62,8
+		FreeActor: False
+	BesideRefinery: narefn
+		Owner: Enemy
+		Location: 98,8
+		FreeActor: False
+	TwoDiscsRefinery: narefn
+		Owner: Enemy
+		Location: 116,8
+		FreeActor: False
+	PoorRefinery: narefn
+		Owner: Enemy
+		Location: 38,20
+		FreeActor: False
+	DiscDeathRefinery: garefn
+		Owner: Enemy
+		Location: 56,20
+		FreeActor: False
+	ControlledRefinery: narefn
+		Owner: Friend
+		Location: 74,20
+		FreeActor: False
+	CapturedRefinery: narefn
+		Owner: Enemy
+		Location: 92,20
+		FreeActor: False
+	SpyOutageRefinery: garefn
+		Owner: Enemy
+		Location: 110,20
+		FreeActor: False
+	OutageEndsPlant: napowr
+		Owner: Enemy
+		Location: 50,32
+	FrozenPlant: napowr
+		Owner: Enemy
+		Location: 66,32
+	AllyPlant: gapowr
+		Owner: Friend
+		Location: 82,32
+	MoneyAndPowerBarracks: nahand
+		Owner: Enemy
+		Location: 98,32
+	FrozenRefinery: narefn
+		Owner: Enemy
+		Location: 62,44
+		FreeActor: False
+	YardDepot: nadept
+		Owner: Enemy
+		Location: 78,44
+
+Rules: yr|rules/test-map.yaml, rules.yaml
+
+Weapons: weapons.yaml

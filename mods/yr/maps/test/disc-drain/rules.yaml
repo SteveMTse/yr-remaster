@@ -1,0 +1,93 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, disc-drain.lua
+	MissionData:
+		Briefing: Regression test for the floating disc's drain. Runs by itself and writes its results to lua.log.
+
+# The map's drainable buildings, whatever the import makes them: the plants put their owner out of power, the Soviet
+# refinery and service depot take the script's CashAmount from their owner every CashInterval ticks, and the Allied
+# refinery and the Soviet barracks do both.
+napowr:
+	Inherits@drainable: ^Drainable
+	Drainable:
+		CashAmount: 0
+		PowerOutage: true
+	# The script holds a plant as a temporal beam does, in frozen-plant-not-drained.
+	ExternalCondition@chronodisable:
+		Condition: chronodisable
+
+gapowr:
+	Inherits@drainable: ^Drainable
+	Drainable:
+		CashAmount: 0
+		PowerOutage: true
+
+narefn:
+	Inherits@drainable: ^Drainable
+	Drainable:
+		CashAmount: 35
+		CashInterval: 15
+		PowerOutage: false
+	Health:
+		HP: 3000
+	Armor:
+		Type: Heavy
+	# The script holds a refinery as a temporal beam does, in frozen-mid-drain-lets-go.
+	ExternalCondition@chronodisable:
+		Condition: chronodisable
+
+garefn:
+	Inherits@drainable: ^Drainable
+	Drainable:
+		CashAmount: 35
+		CashInterval: 15
+		PowerOutage: true
+
+nahand:
+	Inherits@drainable: ^Drainable
+	Drainable:
+		CashAmount: 35
+		CashInterval: 15
+		PowerOutage: true
+
+# Units drive over all of a service depot but its western column, so a disc that comes from the east stops there.
+nadept:
+	Inherits@drainable: ^Drainable
+	Drainable:
+		CashAmount: 35
+		CashInterval: 15
+		PowerOutage: false
+
+# A building no drain takes anything from, whatever the import makes it: its drainable target type is one no weapon
+# names. The laser burns it, and the tank beside it, by its damage a shot.
+nalasr:
+	Targetable@drainable:
+		TargetTypes: Undrainable
+		RequiresCondition: !chronodisable
+	Health:
+		HP: 3000
+	Armor:
+		Type: Heavy
+
+htnk:
+	Health:
+		HP: 3000
+	Armor:
+		Type: Heavy
+
+# A disc that changes hands holds its fire under its new owner, as the cases' discs do under Tester, so that whatever a
+# disc Yuri takes drains after is what its old hold takes.
+disk:
+	AutoTarget:
+		InitialStanceAI: HoldFire
+
+# A disc whose drain reaches a building from beside it, in beside-drains-nothing. Its art is the disc's, as an actor's
+# art goes by its own name unless its rules name another.
+disk.reach:
+	Inherits: disk
+	Armament@drain:
+		Weapon: DiskDrainReach
+	RenderSprites:
+		Image: disk
+	RenderVoxels:
+		Image: disk

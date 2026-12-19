@@ -39,6 +39,7 @@ local drone = { "LeapTimeout", "CreateHoldingFire", "Remove", "IsInside", "Recor
 files["mods/yr/maps/test/drone"] = { read_globals = drone }
 files["mods/yr/maps/test/berserk-gas"] = { read_globals = drone }
 files["mods/yr/maps/test/virus-cloud"] = { read_globals = drone }
+files["mods/yr/maps/test/disc-drain"] = { read_globals = drone }
 
 -- And for the one the legionnaire's two maps share, which uses the drone's helper.
 files["mods/yr/scripts/chrono-test.lua"] = { read_globals = { "TestMap", "CreateHoldingFire" } }
