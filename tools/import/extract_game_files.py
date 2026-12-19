@@ -41,6 +41,9 @@ from output_paths import OutputPathError, check_output_path
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 GAME_FILES = ("rulesmd.ini", "artmd.ini", "rules.ini", "art.ini", "ra2md.csf")
 
+UNHANDLED = "Unhandled exception. "
+"""How .NET opens the line that names the exception which ended a program."""
+
 
 class ExtractError(RuntimeError):
     """The engine could not extract the files."""
@@ -94,7 +97,7 @@ def utility_stdout(
     if completed.returncode != 0:
         raise UtilityError(
             f"the engine utility failed (exit {completed.returncode}): "
-            f"{_last_line(completed.stderr, completed.stdout)}"
+            f"{_complaint(completed.stderr, completed.stdout)}"
         )
     return completed.stdout
 
@@ -115,12 +118,16 @@ def run_utility(
         raise ExtractError(str(error)) from error
 
 
-def _last_line(*streams: str) -> str:
-    """The last non-blank line of the first stream that has one, else "no output"."""
+def _complaint(*streams: str) -> str:
+    """The line that says what went wrong: .NET's on the exception that ended the utility, which a stack trace
+    follows, or else the last non-blank line of the first stream that has one, or "no output"."""
     for stream in streams:
-        for line in reversed(stream.splitlines()):
-            if line.strip():
-                return line.strip()
+        lines = [line.strip() for line in stream.splitlines() if line.strip()]
+        for line in lines:
+            if line.startswith(UNHANDLED):
+                return line.removeprefix(UNHANDLED)
+        if lines:
+            return lines[-1]
     return "no output"
 
 
