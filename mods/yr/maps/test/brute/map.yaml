@@ -48,6 +48,9 @@ Actors:
 	TesterBarracks: yabrck
 		Owner: Tester
 		Location: 6,2
+	TesterBunker: nabnkr
+		Owner: Tester
+		Location: 92,-12
 	EnemyBarracks: nahand
 		Owner: Enemy
 		Location: 20,2

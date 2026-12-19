@@ -4,11 +4,11 @@
    It plays itself. Run
      tools/testmaps/run_test_map.py brute
    which starts the game on this map and prints the "TEST brute" lines of the lua log.
-   Tester, of the Yuri side, has a Yuri barracks; Enemy, Soviet, has a Soviet barracks and the two power plants the
-   brute punches, which the map places, as a building a script creates plays its build-up first. The map's rules
-   give the brute fists of its own, which kill a soldier with one blow, and dress what it punches in armor of the
-   map's own, which the blow hits in full. The soldier it punches is the map's own conscript, which leaves a marker
-   where it falls when the brute's death type kills it:
+   Tester, of the Yuri side, has a Yuri barracks and a battle bunker; Enemy, Soviet, has a Soviet barracks and the two
+   power plants the brute punches. The map places them, as a building a script creates plays its build-up first. The
+   map's rules give the brute fists of its own, which kill a soldier with one blow, and dress what it punches in armor
+   of the map's own, which the blow hits in full. The soldier it punches is the map's own conscript, which leaves a
+   marker where it falls when the brute's death type kills it:
      punches-soldier          a brute ordered to attack a soldier four cells off walks up to it and kills it with the
                               brute's death type;
      punches-vehicle          it harms a tank it is ordered to attack;
@@ -19,6 +19,7 @@
      punches-on-the-way       ordered to move and attack past another power plant, it stops to harm that;
      punches-from-fortress    aboard a battle fortress told to fire at will, it kills a soldier beside the fortress;
      dies-with-transport      a brute aboard a flak track dies with it;
+     occupies-no-building     a click on the battle bunker sends an initiate in, and not a brute;
      trains-at-yuri-barracks  Enemy's Soviet barracks can't train a brute, and Tester's Yuri barracks trains one.
    Each case starts when the one before it has passed, so a failed case ends the run. The camera looks at each case's
    cell as it starts, so a run can also be watched.
@@ -27,9 +28,9 @@
 Tester = Player.GetPlayer("Tester")
 Enemy = Player.GetPlayer("Enemy")
 
--- The power plants that punches-building and punches-on-the-way punch, and the barracks that trains-at-yuri-barracks
--- trains at: see above.
--- luacheck: read globals PunchedPlant PassedPlant TesterBarracks
+-- The power plants that punches-building and punches-on-the-way punch, the bunker that occupies-no-building clicks on,
+-- and the barracks that trains-at-yuri-barracks trains at: see above.
+-- luacheck: read globals PunchedPlant PassedPlant TesterBunker TesterBarracks
 
 -- Enough for the brute Tester trains.
 StartingCash = 50000
@@ -44,8 +45,8 @@ PunchTimeout = DateTime.Seconds(30)
 IdleDelay = DateTime.Seconds(5)
 
 -- Each case's cell, twenty cells from every other, far beyond any weapon's reach. A cell (x, y) is on this isometric
--- map where x is at least y + 2 and x + y lies between 1 and 144. Each of the map's power plants stands two cells east
--- of its case's cell.
+-- map where x is at least y + 2 and x + y lies between 1 and 144. Each of the map's power plants, and the bunker,
+-- stands two cells east of its case's cell.
 PunchesSoldierCell = CPos.New(30, 8)
 PunchesVehicleCell = CPos.New(50, 8)
 PunchesBuildingCell = CPos.New(70, 8)
@@ -53,6 +54,7 @@ FortressCell = CPos.New(90, 8)
 TransportCell = CPos.New(110, 8)
 SeeksEnemiesCell = CPos.New(50, -12)
 OnTheWayCell = CPos.New(70, -12)
+OccupiesCell = CPos.New(90, -12)
 
 -- True once the actor is dead or has lost health.
 Hurt = function(actor)
@@ -246,6 +248,30 @@ RunDiesWithTransport = function(onDone)
 	end)
 end
 
+-- The bunker takes only the soldiers that may occupy buildings, as the civilian buildings do. The brute inherits the
+-- conscript, who may, but may not itself.
+RunOccupiesNoBuilding = function(onDone)
+	local case = "occupies-no-building"
+	TestMap.Look(OccupiesCell)
+	local brute = CreateHoldingFire("brute", Tester, OccupiesCell)
+	local initiate = CreateHoldingFire("init", Tester, OccupiesCell + CVec.New(-1, 0))
+
+	Trigger.AfterDelay(SettleDelay, function()
+		if initiate.ClickOrderFor(TesterBunker) ~= "EnterTransport" then
+			TestMap.Report(case, false, "a click on the bunker wouldn't send the initiate in, which shows nothing")
+			return
+		end
+
+		if brute.ClickOrderFor(TesterBunker) == "EnterTransport" then
+			TestMap.Report(case, false, "a click on the bunker would send the brute in")
+			return
+		end
+
+		TestMap.Report(case, true, "a click on the bunker would send the initiate in, and not the brute")
+		onDone()
+	end)
+end
+
 -- The brute is the Yuri side's: a Soviet barracks may not train one, and a Yuri barracks may.
 RunTrainsAtYuriBarracks = function(onDone)
 	local case = "trains-at-yuri-barracks"
@@ -269,6 +295,7 @@ WorldLoaded = function()
 		"punches-on-the-way",
 		"punches-from-fortress",
 		"dies-with-transport",
+		"occupies-no-building",
 		"trains-at-yuri-barracks"
 	})
 
@@ -280,6 +307,7 @@ WorldLoaded = function()
 		RunPunchesOnTheWay,
 		RunPunchesFromFortress,
 		RunDiesWithTransport,
+		RunOccupiesNoBuilding,
 		RunTrainsAtYuriBarracks
 	})
 end

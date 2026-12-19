@@ -59,7 +59,9 @@ give a soldier, and overrides what is its own (D-092):
 - it is trained in the Infantry queue, its prerequisites written by hand after upstream's
   pattern and checked privately (D-080);
 - its fists are its rookie's and elite's weapons, also fired from an open-topped carrier;
-  it has no garrison weapons, so a garrison that took it would add no fire;
+- it occupies no building, as the original's can't either, so it drops the conscript's
+  garrison weapons and names its own cargo type, `Infantry`, over the one that the import
+  gives the conscript (D-083);
 - its name, cost, health, speed and sight come from the importer, and its sequences from
   the art importer, with its own file and icon;
 - it starts on the stance of upstream's dogs, `AttackAnything`, which walks it up to an
@@ -115,6 +117,7 @@ building does but for its crew, who don't come out ("Edge cases").
 | A vehicle drives over it | Crushed or not as the game's files say | The `Crushable` row's template, `^Uncrushable` | none: the import writes it, and the importer's tests cover the row |
 | A controller or the dominator aims at it | Taken or not as the game's files say | The `ImmuneToPsionics` row | none, as above |
 | It boards a transport, which dies | It dies with the transport, as every passenger does | `Cargo` | `dies-with-transport` |
+| It is clicked onto a building that soldiers occupy | It takes no order to go in | Its cargo type, `Infantry` | `occupies-no-building` |
 | It is mind-controlled, where its files allow | It punches for its controller | `MindControllable` | none: covered by M4b's controller cases for any soldier |
 | The genetic mutator kills it | It mutates into the firer's brute | `^Infantry`'s `MutatesOnDeath` | `brute-mutates`, in the mutation map |
 | It dies mid-punch | The punch it has thrown lands; no other is thrown | `InstantHit` lands at once | none |
