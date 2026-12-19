@@ -30,7 +30,7 @@ name follow the rules' entries, but for those the rules list already.
 | `tags` | by ID: `name`, `trigger`, `repeat`, and what carries it: `cells` as `[x, y]`, `objects`, and `teams` by ID |
 | `teams` | by ID: `name`, `house` (a country), `script`, `members` as `[type, count]`, `waypoint`, `transport-waypoint`, `tag`, `max`, `priority`, `group` (its task force's where it has none of its own), `tech-level`, `veterancy`, `mind-control-decision`, and `flags`, the keys the map sets to yes |
 | `scripts` | by ID: `name` and `steps` |
-| `ai-triggers` | by ID: `name`, `enabled`, `teams` (one or two IDs), `house`, `tech-level`, `condition`, `object`, `comparison`, `amount`, `weights` (at the start, least, most), `skirmish`, `side`, `base-defense`, `difficulties` |
+| `ai-triggers` | by ID: `name`, `enabled`, `teams` (one or two IDs), `house`, `tech-level` (see below), `condition`, `object`, `comparison`, `amount`, `weights` (at the start, least, most), `skirmish`, `side`, `base-defense`, `difficulties` |
 | `missing` | by kind (`teams`, `scripts`, `triggers`, `tags`, `task-forces`): the IDs the map refers to and doesn't hold, sorted |
 | `own-rules` | the names of the map's other sections, in order: rules the map changes for itself, which the assembly reads from the map |
 
@@ -88,10 +88,13 @@ Two take what they need from it, and neither goes back to the map for it:
 - `[Tags]`, by ID: how it repeats, name, trigger. `[CellTags]`: the cell and its tag.
 - `[TeamTypes]`, `[ScriptTypes]` and `[TaskForces]` list IDs, each the name of a section. A script's numbered keys hold
   its steps in order as `number,value`; a task force's hold its members as `count,type`.
-- `[AITriggerTypes]`, by ID: name, team, house (`<all>` for every one), tech level, condition, its object, 64
+- `[AITriggerTypes]`, by ID: name, team, house (`<all>` for every one), a technology level, condition, its object, 64
   hexadecimal digits, the three weights, skirmish, a field nothing reads, side, base defense, the second team, easy,
   medium, hard. The digits hold eight numbers of four bytes, the lowest byte first: the first is the amount and the
-  second the comparison. `[AITriggerTypesEnable]` says yes or no for each.
+  second the comparison. `[AITriggerTypesEnable]` says yes or no for each. The game doesn't go by the line's technology
+  level (ModEnc, `AITriggerTypes`): it takes the lowest at which a house can build every member of the teams. The dump
+  has that one, from each type's `TechLevel` in the map's own rules or else in the game's; a type that nobody can build,
+  at -1, asks for nothing.
 - `[Structures]`, `[Units]`, `[Infantry]`, `[Aircraft]`: an object's house, type and health, then its cell's x and y;
   the tag is field 7, 8, 9 or 8 of its line.
 - `[Houses]` lists sections; in one, the numbered keys hold the base's buildings as `type,x,y`.
