@@ -1773,7 +1773,7 @@ def _store_size(
     _store_hit_shape(tree, actor_key, node, corners, summary)
 
 
-def _damage_warhead_keys(node: Node, damage_warheads: tuple[str, ...]) -> list[str]:
+def damage_warhead_keys(node: Node, damage_warheads: tuple[str, ...]) -> list[str]:
     """The weapon's warhead children whose value names a damage warhead."""
     return [
         key
@@ -1789,7 +1789,7 @@ def _one_damage_warhead(node: Node, mapping: Mapping, summary: ImportSummary) ->
     damage stays hand-written; every such weapon is counted once. One with no damage warhead but one that a
     `[[warhead_field]]` row reads, such as a temporal beam, has no damage to import and isn't counted.
     """
-    keys = _damage_warhead_keys(node, mapping.damage_warheads)
+    keys = damage_warhead_keys(node, mapping.damage_warheads)
     if len(keys) == 1:
         return keys[0]
     if not keys and any(_warheads_of_type(node, row.warhead) for row in mapping.warhead_field_rows):

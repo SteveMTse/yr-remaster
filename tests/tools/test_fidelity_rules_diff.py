@@ -146,6 +146,7 @@ def test_diff_rules_runs_the_import_and_every_check() -> None:
         (Verdict.OVERRIDDEN, "thall", "Building.Footprint", ""),
         (Verdict.MATCH, "thall", "Building.Dimensions", ""),
         (Verdict.MATCH, "tgun", "ReloadDelay", ""),
+        (Verdict.LEFT_OUT, "twall", "RevealsShroud.Range", "Sight"),
         (Verdict.UNAPPLIED, "tplant", "Mobile.Speed", "Speed"),
         (Verdict.UNAPPLIED, "tgun", "SpreadDamage.Versus", "Warhead"),
         (Verdict.UNAPPLIED, "tgun", "SpreadDamage.Versus", "Verses"),

@@ -1,8 +1,9 @@
 """The rules diff: what the import makes of the game's rules, against the rules as the engine loads them.
 
 docs/design/fidelity-harness.md ("The rules diff") gives the verdicts. compare.py compares the values that the
-import writes, and unused.py finds the keys it took no account of. Every finding's values are private
-(findings.py); these modules only find, and report.py decides what may be shown.
+import writes, unused.py finds the keys it took no account of, and left_out.py what our rules say where the
+game's say nothing. Every finding's values are private (findings.py); these modules only find, and report.py
+decides what may be shown.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from compare import diff_actor_tree, diff_weapon_tree
 from effective import EffectiveRules
 from findings import Finding, Verdict
 from ini import IniFile
+from left_out import left_out_keys
 from miniyaml import Node
 from rules_from_ini import Mapping, by_folded_name, import_footprints, import_rules, listed_types
 from unused import WARHEAD_KEY, undiscounted, unused_keys
@@ -37,14 +39,15 @@ def diff_rules(
 
     The import runs in-process (`import_rules` and `import_footprints`, which takes `drawn_from_art` as the
     importer's `--art-list` gives it). Its trees are compared with `effective`; then come the keys the
-    import left unused, the types it found no discount trait on, the types and weapons without one of ours,
-    and the values it couldn't convert.
+    sections leave out, the keys the import left unused, the types it found no discount trait on, the types
+    and weapons without one of ours, and the values it couldn't convert.
     """
     actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys)
     import_footprints(rules, art, actors, actor_tree, summary, drawn_from_art=drawn_from_art)
 
     findings = diff_actor_tree(actor_tree, effective)
     findings += diff_weapon_tree(weapon_tree, effective)
+    findings += left_out_keys(rules, mapping, actors=actors, weapons=weapons, effective=effective)
     findings += unused_keys(rules, mapping, actors=actors, weapons=weapons, used=summary.used)
     findings += undiscounted(mapping, summary.undiscounted)
     findings += unmatched_types(rules, mapping, actors)
