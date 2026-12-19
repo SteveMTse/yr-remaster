@@ -26,6 +26,7 @@ LISTS = (
 IMMUNITY = (
     '[[removal]]\nini = "ImmuneToPsionics"\nremoves_if = true\n'
     'traits = ["MindControllable", "Targetable@MC", "WithIdleOverlay@mindcontrol"]\n'
+    'lists = ["InfantryTypes"]\n'
 )
 OPEN_BUILDINGS = (
     '[[flag_inherit]]\nini = "ImmuneToPsionics"\nlist = "BuildingTypes"\ninherits_if = false\n'
@@ -193,14 +194,19 @@ def test_a_cleared_missing_or_unreadable_immunity_removes_nothing() -> None:
 
 
 def test_a_row_without_removes_if_still_removes_on_a_cleared_flag() -> None:
-    cleared = '[[removal]]\nini = "ImmuneToPsionics"\ntraits = ["WithMindControlArc"]\n'
+    cleared = (
+        '[[removal]]\nini = "ImmuneToPsionics"\ntraits = ["WithMindControlArc"]\nlists = ["InfantryTypes"]\n'
+    )
     actor_tree, _, _ = _import_with(LISTS + cleared, UNITS, _units_index())
     assert actor_tree == {"tstubborn": {"-WithMindControlArc": None}}
 
 
 @pytest.mark.parametrize("value", ['"yes"', "1", "[true]"])
 def test_a_removes_if_that_isnt_a_boolean_is_refused(value: str) -> None:
-    row = f'[[removal]]\nini = "ImmuneToPsionics"\nremoves_if = {value}\ntraits = ["MindControllable"]\n'
+    row = (
+        f'[[removal]]\nini = "ImmuneToPsionics"\nremoves_if = {value}\n'
+        'traits = ["MindControllable"]\nlists = ["InfantryTypes"]\n'
+    )
     with pytest.raises(
         r.RulesImportError, match=r"^mapping: removal row 1: removes_if must be true or false$"
     ):
@@ -214,6 +220,14 @@ def test_a_building_its_rules_leave_open_inherits_the_controllable_template() ->
     actor_tree, _, summary = _import_with(LISTS + OPEN_BUILDINGS, BUILDINGS, _buildings_index())
     assert actor_tree == {"topen": {"Inherits@MC": "^MindControllableBuilding"}}
     assert (summary.inherited, summary.values, summary.changed) == (1, 1, 1)
+
+
+def test_a_flag_inherit_row_uses_its_flag_whatever_it_says() -> None:
+    """Else the rules diff would call the flag of each such building unread."""
+    _, _, summary = _import_with(LISTS + OPEN_BUILDINGS, BUILDINGS, _buildings_index())
+    flags = {section for section, key in summary.used if key == "immunetopsionics"}
+    assert {"topen", "tshut", "toddhut"} <= flags
+    assert "tnoactor" not in flags
 
 
 def test_a_flag_read_as_the_default_gives_the_template_when_the_default_is_the_rows_value() -> None:
@@ -328,6 +342,13 @@ def test_a_blast_whose_warhead_general_doesnt_name_keeps_its_versus_and_says_so(
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + BLAST, rules, _dominator_index())
     assert weapon_tree == {"DominatorBlast": {"Warhead@1Dam": ("SpreadDamage", {"Damage": "320"})}}
     assert summary.kept == ["DominatorBlast: the files name no warhead, so it keeps its hand-written Versus"]
+
+
+def test_a_blast_whose_warhead_has_no_section_keeps_its_versus_and_says_so() -> None:
+    rules = DOMINATOR.replace("DominatorWarhead=TDOMWH", "DominatorWarhead=TNOWHERE")
+    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + BLAST, rules, _dominator_index())
+    assert weapon_tree == {"DominatorBlast": {"Warhead@1Dam": ("SpreadDamage", {"Damage": "320"})}}
+    assert summary.kept == ["[TNOWHERE]: missing, so DominatorBlast keeps its hand-written Versus"]
 
 
 def test_a_blast_weapon_the_mod_lacks_is_counted_unmatched() -> None:

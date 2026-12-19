@@ -19,9 +19,9 @@ World:
 		SupportActors: dog,e2,e2,e2,e2,htnk,sengineer
 	StartingUnits@heavysoviets:
 		SupportActors: dog,e2,e2,e2,e2,e2,htnk,htnk,htk,sengineer
-	# The Yuri side starts with its MCV; with initiates where the Soviet side starts with its conscripts, as many; and
-	# with its tank and engineer where the other sides start with theirs. It starts with no dog: only a barracks it
-	# captures trains one (docs/design/yuri-infantry.md).
+	# The Yuri side starts with its MCV; with initiates where the Soviet side starts with conscripts, in the same
+	# number; and with its tank and engineer where the other sides start with theirs. It starts with no dog: only a
+	# barracks it captures trains one (docs/design/yuri-infantry.md).
 	StartingUnits@pcv:
 		Class: none
 		ClassName: options-starting-units.mcv-only

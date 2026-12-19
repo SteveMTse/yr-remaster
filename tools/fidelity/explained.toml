@@ -1,0 +1,186 @@
+# Why the import reads no key of each of these families (docs/design/fidelity-harness.md, D-130): what in
+# our rules stands for it. A reason doesn't say that ours agrees with the game's files: the diff compares
+# none of these keys, and where they are to be compared or imported, the reason names the part that does it.
+# Families are written from the INI format's public documentation, never from what the game's files hold, so
+# an entry names keys, or patterns of them (`*` stands for any text), and never one of the game's types. No
+# entry takes a key that another one names, nor one that a row of the mapping reads: were the row to go, the
+# entry would hide the loss. The exceptions are Image, Primary and a weapon's Speed, which the import reads for
+# a few types only: their reasons say for which. A `subject` limits an entry to one kind of section. The
+# reasons that pair a type with a key or field are private, in generated/fidelity/explained.toml.
+
+[[explained]]
+verdict = "unmapped"
+keys = ["Voice*", "*Sound*", "Report", "CaptureEvaEvent"]
+reason = "Voices and sounds are our audio rules', hand-written from upstream's; M5d brings the game's warnings and the sounds the part plan names."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"Image", "AltImage", "AlphaImage", "SidebarImage", "AlternateArcticArt", "Bib", "Barrel*", "TurretAnim*",
+	"TurretRecoil", "TurretTravel", "NoShadow", "Pip*", "OccupyPip", "Light*", "*Smoke*", "*ParticleSystem*",
+	"Debris*", "MaxDebris", "MinDebris", "DestroyAnim", "Explosion", "*Anim", "ZFudge*",
+	"PixelSelectionBracketDelta", "Bright", "Is*Color", "IsLaser", "IsElectricBolt", "IsRad*", "IsSonic",
+	"Laser*", "UseSparkParticles", "IsLine", "*RadialIndicator", "ChargedAnimTime", "NoSpawnAlt",
+	"UnloadingClass",
+]
+reason = "How a unit or a shot is drawn: our sequences and render traits, written by hand from the art and upstream's. The import reads Image only to find a building's art."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"AIBasePlanningSide", "AIBuildThis", "AIDefendAgainst", "Anti*Value", "ThreatPosed",
+	"ThreatAvoidanceCoefficient", "SpecialThreatValue", "Points", "DontScore", "LeadershipRating", "IsBase",
+	"IsBaseDefense", "ToProtect", "ProtectWithWall", "Assaulter", "StupidHunt", "HasStupidGuardMode",
+	"*IfLimboed", "EligibleForDelayKill", "Insignificant", "Fraidycat", "SuppressionThreshold",
+	"DefaultToGuardArea", "CanPassiveAquire", "CanRetaliate", "OpportunityFire", "DistributedFire", "VHPScan",
+]
+reason = "The game's AI, scoring and idle-targeting hints; our units use OpenRA's targeting and our bots OpenRA's bot modules (M5e, M5f)."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"Prerequisite*", "Owner", "RequiredHouses", "ForbiddenHouses", "SecretHouses", "TechLevel", "BuildCat",
+	"AllowedToStartInMultiplayer", "RequiresStolen*Tech", "Category", "Eligib*ForAllyBuilding", "Upgrades",
+	"*Barracks", "WeaponsFactory", "Factory", "ConstructionYard",
+]
+reason = "What builds what, and who may: OpenRA prerequisites and production traits, hand-written; M5c compares prerequisites and owners privately (D-080)."
+
+[[explained]]
+verdict = "unmapped"
+keys = ["AircraftCostBonus", "BuildingsCostBonus", "DefensesCostBonus", "InfantryCostBonus"]
+reason = "How much cheaper a factory plant makes the other kinds of unit: M5c maps each, as a [[cost_bonus]] row does the vehicles' discount."
+
+[[explained]]
+verdict = "unmapped"
+key = "BuildTimeMultiplier"
+reason = "How long a type takes to build: the original works it out from the type's cost, [General]'s BuildSpeed and this factor, so it needs a formula, not a row. M5c writes it."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"Primary", "Secondary", "ElitePrimary", "EliteSecondary", "EliteWeapon*", "EliteOccupyWeapon", "Weapon1*",
+	"Weapon2", "Weapon3", "Weapon4", "Weapon5", "Weapon6", "Weapon7", "Weapon8", "Weapon9", "WeaponCount",
+	"TurretCount", "*TurretIndex", "*TurretWeapon", "OccupyWeapon", "OpenTransportWeapon", "DeathWeapon*",
+	"IFVMode", "Gunner", "IsChargeTurret",
+]
+reason = "Which weapon a unit fires is our armaments', hand-written; the weapons' own values are imported by name, and M5c checks the armaments against the game's. The import reads Primary only to find a leaper's or a controller's weapon."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"Locomotor", "MovementZone", "SpeedType", "MovementRestrictedTo", "Accelerates", "AccelerationFactor",
+	"DeaccelerationFactor", "BalloonHover", "HoverAttack", "FlyBy", "FlyBack", "Landable", "AirportBound",
+	"Naval", "WaterBound", "Underwater", "TooBigToFitUnderBridge", "Pitch*", "IsTilter", "WalkRate",
+	"IdleRate", "Crashable", "ConsideredAircraft", "Fighter", "MoveToShroud", "Height", "Weight",
+	"PhysicalSize", "DeployToLand", "LandTargeting", "NavalTargeting", "TargetCoordOffset",
+	"CanApproachTarget", "PreventAttackMove", "FireAngle", "OmniFire", "Lobber",
+]
+reason = "How a unit moves and aims: upstream's locomotors and Aircraft, Mobile and attack traits, chosen per kind of unit by hand; M5c checks the choice for each type."
+
+[[explained]]
+verdict = "unmapped"
+key = "JumpJet*"
+reason = "A jumpjet's flight values: M5c imports them, which D-134 left out."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"CloakingSpeed", "DeployTime", "UndeployDelay", "DetectDisguiseRange", "*GapRadiusInCells",
+	"HarvestRate", "GateCloseDelay", "ProduceCash*", "SpawnReloadRate", "AirRangeBonus",
+	"RadialFireSegments", "DeployFacing", "ExitCoord", "NumberImpassableRows", "NumberOfDocks", "SizeLimit",
+	"BombSight",
+]
+reason = "A number an ability of ours takes by hand: M5c maps each one a trait of ours has a field for, and gives the reason for the rest."
+
+[[explained]]
+verdict = "unmapped"
+subject = "(actor sections)"
+keys = ["Trainable", "VeteranAbilities", "EliteAbilities"]
+reason = "Whether a type is promoted, and what that brings: upstream's one template for every kind of unit. M5c compares them type by type."
+
+[[explained]]
+verdict = "unmapped"
+subject = "(actor sections)"
+keys = [
+	"Agent", "Bombable", "BridgeRepairHut", "Bunkerable", "C4", "CanC4", "CanBeOccupied", "CanOccupyFire",
+	"CanDisguise", "Capturable", "Cloning", "Crusher", "OmniCrusher", "AutoCrush", "DeployedCrushable",
+	"GapGenerator", "Helipad", "LegalTarget", "NukeSilo", "Radar", "RadarInvisible", "RadarVisible",
+	"Refinery", "RevealToAll", "SpySat", "Teleporter", "Turret", "CarriesCrate", "Civilian",
+	"ClickRepairable", "Cloakable", "Crewed", "DamageSelf", "DeployFire", "Deployer", "DeploysInto",
+	"UndeploysInto", "IsSimpleDeployer", "DetectDisguise", "DisguiseWhenStill", "PermaDisguise", "Dock",
+	"DockUnload", "Drainable", "Engineer", "Explodes", "Fearless", "FreeUnit", "Gate", "Grinding",
+	"Harvester", "ResourceDestination", "ResourceGatherer", "OrePurifier", "Immune", "ImmuneToPsionicWeapons",
+	"ImmuneToRadiation", "ImmuneToVeins", "IsImmuneToRadiation", "TypeImmune", "TiberiumProof",
+	"InfantryAbsorb", "UnitAbsorb", "UnitReload", "UnitRepair", "InfantryGainSelfHeal", "SelfHealing",
+	"Infiltrate", "Spyable", "Ivan", "NeedsEngineer", "OpenTopped", "Organic", "Natural",
+	"Unnatural", "Nominal", "Overpowerable", "Powered*", "PowersUnit", "TogglePower", "Sensors",
+	"SensorArray", "Repairable", "Unsellable", "Slaved", "Spawned", "MissileSpawn", "Wall", "LeaveRubble",
+	"TargetLaser",
+]
+reason = "What a type is, can do and turns into: a trait given by hand where ours has the mechanic. Nothing compares them yet; M5c sets each beside the type's traits."
+
+[[explained]]
+verdict = "unmapped"
+keys = [
+	"AttackCursorOnFriendlies", "HasTurretTooltips", "InvisibleInGame", "IsSelectableCombatant", "Selectable",
+	"Name", "UseOwnName", "MigAttackCursor", "Crate*", "PlaceAnywhere",
+]
+reason = "Selection, cursors, names for the editor and what a map places: OpenRA's own traits and the map's, set by hand."
+
+[[explained]]
+verdict = "unmapped"
+subject = "(weapon sections)"
+keys = [
+	"AreaFire", "CellRangefinding", "DecloakToFire", "Disguise*", "FireInTransport", "FireOnce",
+	"LimboLaunch", "PenetratesBunker", "Projectile", "RevealOnFire", "Suicide", "TurboBoost", "Spawner",
+]
+reason = "A weapon's behaviour beyond the timing and damage the rows import: our projectiles, warheads and armaments' conditions, hand-written per weapon; M5c checks them with the armaments."
+
+[[explained]]
+verdict = "unmapped"
+subject = "(weapon sections)"
+keys = ["AmbientDamage", "RadLevel"]
+reason = "The harm a shot does on its way and leaves behind, in numbers our warheads take by hand: M5c maps them."
+
+[[explained]]
+verdict = "unmapped"
+subject = "(weapon sections)"
+key = "Speed"
+reason = "How fast a shot flies: our projectiles' speeds, hand-written; M5c maps them. The import reads it only where a leaping unit is its own weapon's projectile."
+
+[[explained]]
+verdict = "unmapped"
+subject = "(warhead sections)"
+keys = ["CellSpread", "CellInset", "PercentAtMax", "ProneDamage", "AffectsAllies"]
+reason = "How far a blast reaches, how it falls off and whom it spares: our warheads' Spread, Falloff and relationships, hand-written; M5c maps the numbers."
+
+[[explained]]
+verdict = "unmapped"
+subject = "(warhead sections)"
+keys = [
+	"Sparky", "Fire", "Conventional", "Bullets", "Rocker", "Deform", "DeformThreshhold", "InfDeath",
+	"AnimList", "CLDisable*",
+]
+reason = "How a hit looks, shakes the ground and kills a soldier: our warheads' effects and death types, hand-written."
+
+[[explained]]
+verdict = "unmapped"
+subject = "(warhead sections)"
+keys = [
+	"Wall", "WallAbsoluteDestroyer", "Wood", "Tiberium", "Temporal", "Parasite", "IvanBomb",
+	"ElectricAssault", "PsychicDamage", "Radiation", "Sonic", "PenetratesBunker", "EMEffect", "Poison",
+	"IsLocomotor", "Airstrike", "Psychedelic", "BombDisarm", "MakesDisguise",
+]
+reason = "What a hit does beside its damage, and whether it harms walls, trees and ore: our warheads and their targets, given by hand where ours has the mechanic. Nothing compares them yet; M5c does, with the armaments."
+
+[[explained]]
+verdict = "unmapped"
+subject = "(power sections)"
+keys = ["Type", "Action", "IsPowered", "DisableableFromShell", "PreClick", "PostClick", "PreDependent", "AuxBuilding", "WeaponType"]
+reason = "What a support power is and when it may fire: our power traits, chosen by hand per building; M5c checks them with every country's powers."
+
+[[explained]]
+verdict = "unmapped"
+subject = "(power sections)"
+keys = ["FlashSidebarTabFrames", "Range", "LineMultiplier", "ShowTimer"]
+reason = "How a support power is aimed, timed on screen and announced: M5d brings the timers and the warnings; the cursor and its range are our power traits'."
