@@ -257,7 +257,7 @@ GRAPH: dict[str, t.Json] = {
             "steps": [
                 {"step": "move-to", "waypoint": 27},
                 {"step": "attack-building", "building": "TTOWER", "which": "most-threat"},
-                {"step": "mission", "mission": "hunt"},
+                {"step": "take-posture", "mission": "hunt"},
             ],
         }
     },

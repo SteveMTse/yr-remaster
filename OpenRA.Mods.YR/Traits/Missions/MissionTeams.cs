@@ -35,6 +35,9 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("How many cells around its waypoint a team is brought in at.")]
 		public readonly int ArrivalRange = 10;
 
+		[Desc("How many cells from the middle of an enemy's base a team gathers.")]
+		public readonly int SafeDistance = 12;
+
 		[Desc("The image of the flash in which a unit that comes by chronosphere appears.")]
 		public readonly string ChronosphereImage = "chrono";
 

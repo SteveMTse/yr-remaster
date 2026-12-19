@@ -12,6 +12,7 @@
 using System.Collections.Generic;
 using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Missions
 {
@@ -21,9 +22,6 @@ namespace OpenRA.Mods.YR.Missions
 	/// </summary>
 	public abstract class TravelStep : MemberStep
 	{
-		// As many cells from the place as the engine has a unit stop that a person sends to one that others have taken.
-		const int NearEnough = 8;
-
 		CPos destination;
 		HashSet<Actor> fighting;
 
@@ -49,16 +47,8 @@ namespace OpenRA.Mods.YR.Missions
 
 		protected override bool Act(MissionTeam team, Actor member)
 		{
-			var move = member.TraitOrDefault<IMove>();
-			if (move == null)
-				return false;
-
 			var fights = AlwaysFights || (team.Info.IsAggressive && !team.Info.IgnoresAttacks) || fighting.Contains(member);
-			member.QueueActivity(false, fights
-				? new AttackMoveActivity(member, () => move.MoveTo(destination, NearEnough, evaluateNearestMovableCell: true))
-				: move.MoveTo(destination, NearEnough, evaluateNearestMovableCell: true));
-
-			return true;
+			return TeamOrders.SendTo(member, destination, fights);
 		}
 
 		protected override bool IsCloseEnough(MissionTeam team, Actor member)
@@ -78,6 +68,78 @@ namespace OpenRA.Mods.YR.Missions
 		protected override CPos DestinationOf(MissionTeam team)
 		{
 			return team.Teams.Mission.Waypoint(Waypoint);
+		}
+	}
+
+	[Desc("The members go to a building of their own house's.")]
+	public sealed class MoveToOwnBuildingStep : TravelStep
+	{
+		[FieldLoader.Require]
+		[Desc("The building's type.")]
+		public readonly string Type = null;
+
+		[FieldLoader.Require]
+		[Desc("Which one, if there are several.")]
+		public readonly WhichBuilding Which = WhichBuilding.Nearest;
+
+		protected override CPos DestinationOf(MissionTeam team)
+		{
+			return (TeamOrders.Choose(team, Type, owner => owner == team.Owner, Which) ?? team.Members[0]).Location;
+		}
+	}
+
+	[Desc("The members go to the middle of their own base.")]
+	public sealed class RegroupAtOwnBaseStep : TravelStep
+	{
+		protected override CPos DestinationOf(MissionTeam team)
+		{
+			return team.Teams.Mission.Houses.BaseCenter(team.Owner) ?? team.Members[0].Location;
+		}
+	}
+
+	[Desc("The members go to where they are still safe from the enemy's base.")]
+	public sealed class GatherAtEnemyBaseStep : TravelStep
+	{
+		protected override CPos DestinationOf(MissionTeam team)
+		{
+			var houses = team.Teams.Mission.Houses;
+			var here = team.Members[0].Location;
+			var enemy = houses.Enemy(team.Owner);
+			if (enemy == null || houses.BaseCenter(enemy) is not CPos center)
+				return here;
+
+			var way = here - center;
+			var safe = team.Teams.Info.SafeDistance;
+			return way.Length > safe ? center + way * safe / way.Length : here;
+		}
+	}
+
+	[Desc("The members leave the cells that they stand on.")]
+	public sealed class ScatterStep : MemberStep
+	{
+		protected override bool Act(MissionTeam team, Actor member)
+		{
+			if (!member.Info.HasTraitInfo<IMoveInfo>())
+				return false;
+
+			member.QueueActivity(false, new Nudge(member));
+			return true;
+		}
+	}
+
+	[Desc("The members turn.")]
+	public sealed class FaceStep : MemberStep
+	{
+		[Desc("Which way they look then.")]
+		public readonly WAngle Facing = WAngle.Zero;
+
+		protected override bool Act(MissionTeam team, Actor member)
+		{
+			if (!member.Info.HasTraitInfo<MobileInfo>())
+				return false;
+
+			member.QueueActivity(false, new Turn(member, Facing));
+			return true;
 		}
 	}
 

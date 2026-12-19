@@ -313,7 +313,9 @@ def test_an_action_is_its_class_with_a_field_for_each_value(action: dict[str, An
     [
         pytest.param({"step": "guard", "time": 20}, ["0: Guard", "Tenths: 20"], id="a-time"),
         pytest.param(
-            {"step": "mission", "mission": "area-guard"}, ["0: Mission", "Posture: AreaGuard"], id="a-posture"
+            {"step": "take-posture", "mission": "area-guard"},
+            ["0: TakePosture", "Posture: AreaGuard"],
+            id="a-posture",
         ),
         pytest.param(
             {"step": "unload", "keep": "passengers"}, ["0: Unload", "Keep: Passengers"], id="whom-it-keeps"

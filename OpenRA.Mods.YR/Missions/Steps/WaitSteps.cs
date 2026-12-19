@@ -9,6 +9,9 @@
  */
 #endregion
 
+using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.YR.Traits;
+
 namespace OpenRA.Mods.YR.Missions
 {
 	[Desc("The members stand where they are for a while.")]
@@ -30,6 +33,61 @@ namespace OpenRA.Mods.YR.Missions
 		public override bool IsDone(MissionTeam team)
 		{
 			return team.State.Now >= end;
+		}
+	}
+
+	[Desc("The members flash.")]
+	public sealed class FlashStep : MissionStep
+	{
+		[FieldLoader.Require]
+		[Desc("For how many ticks.")]
+		public readonly int Ticks = 0;
+
+		public override void Begin(MissionTeam team)
+		{
+			foreach (var member in team.Members)
+				if (member.IsInWorld)
+					team.Teams.Mission.View.Flash(member, Ticks);
+		}
+	}
+
+	[Desc("The infantry among the members runs apart.")]
+	public sealed class PanicStep : MissionStep
+	{
+		public override void Begin(MissionTeam team)
+		{
+			foreach (var member in team.Members)
+				if (member.IsInWorld && member.Trait<MissionActor>().Forces == MissionForces.Infantry)
+					member.QueueActivity(false, new Nudge(member));
+		}
+	}
+
+	[Desc("The members vanish, and whoever is aboard them.")]
+	public sealed class DeleteTeamStep : MissionStep
+	{
+		public override void Begin(MissionTeam team)
+		{
+			foreach (var member in team.Members)
+				member.Dispose();
+
+			team.End();
+		}
+	}
+
+	[Desc("The members become another house's, and the team is over.")]
+	public sealed class ChangeHouseStep : MissionStep
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.House)]
+		[Desc("The house.")]
+		public readonly string House = null;
+
+		public override void Begin(MissionTeam team)
+		{
+			foreach (var member in team.Members)
+				member.ChangeOwner(team.Teams.Mission.House(House));
+
+			team.End();
 		}
 	}
 

@@ -262,11 +262,11 @@ once.
 | | `RegroupAtOwnBase`, `GatherAtEnemyBase` | go to the middle of their base; to the safe distance from the enemy's | the same |
 | | `Scatter`, `Face` (`Facing`) | leave their cells; turn | each has |
 | `AttackSteps.cs` | `Attack` (`Target`) | go for the enemy of that kind that is nearest to the team, all for the same, then for the next | none is left that one of them could hit |
-| | `AttackAt` (`Waypoint`) | each does to the building there what a click of a player's on it would: capture, plant, garrison, fire; without one, fires at the ground | it is gone, or no enemy any more, or nobody is at it |
-| | `AttackBuildingAt` (`Waypoint`), `AttackBuilding` (`Type`, `Which`) | the same, to the building there; to the one of the enemy's that `Which` picks | the same |
-| | `Mission` (`Posture`) | take up the posture | never, unless it is `Guard` |
+| | `AttackAt` (`Waypoint`) | each does to the building there what a click of a player's on it would: capture, plant, garrison, fire; without one, fires at the ground | it is gone or changed hands, or nobody is at it |
+| | `AttackBuildingAt` (`Waypoint`), `AttackBuilding` (`Type`, `Which`) | the same, to the building there; to the one that `Which` picks of those that aren't their side's | the same |
+| | `TakePosture` (`Posture`) | take up the posture | never, unless it is `Guard` |
 | `WaitSteps.cs` | `Guard` (`Tenths`) | stand guard | so many tenths of a minute have gone by |
-| | `Flash` (`Ticks`), `Panic` | flash; the infantry panics | at once |
+| | `Flash` (`Ticks`), `Panic` | flash; the infantry runs apart | at once |
 | | `JumpToLine` (`Line`) | — | at once; the next is that line, of which the first is 1 |
 | | `SetLocal`, `ClearLocal` (`Variable`), `RegisterSuccess` | — | at once |
 | | `DeleteTeam` | vanish | at once |
@@ -284,7 +284,7 @@ never on who sits at the machine.
 ### Postures
 
 What a unit does when nobody orders it about is its **posture** (`MissionPosture`, on every unit that moves). The map
-gives each placed unit one, a script's `Mission` step sets it, and a change of hands sets it back to `Guard`.
+gives each placed unit one, a script's `TakePosture` step sets it, and a change of hands sets it back to `Guard`.
 
 | Posture | The unit |
 | --- | --- |
