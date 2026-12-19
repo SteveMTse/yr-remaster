@@ -5,13 +5,14 @@
    It plays itself. Run
      tools/testmaps/run_test_map.py berserk-gas
    which starts the game on this map and prints the "TEST berserk-gas" lines of the lua log.
-   Tester owns the drones and Yuri, Enemy the units they gas, and Friend, Tester's ally, one tank, unless a case says
-   otherwise. Each case places its own actors in a lane of its own, but for the sentry guns of building-unaffected and
-   spares-what-gas-spares, which the map places, since a building a script creates plays its build-up first. Every unit
-   but spares-what-gas-spares' drone holds its fire, so that it fires only when berserk or ordered. A lane's drone
-   stands on its cell, facing east: a tank one cell east of it, Near, is gassed for NearTime, one two cells east, Far,
-   for half as long, and one Aside, three rows south of Near, is beyond the gas but within a berserk tank's reach. The
-   cases, in the order they run:
+   Tester owns the drones, Yuri and the Magnetrons, Enemy the units they gas, and Friend, Tester's ally, one tank,
+   unless a case says otherwise. Each case places its own actors in a lane of its own, but for the sentry guns of
+   building-unaffected and spares-what-gas-spares, which the map places, since a building a script creates plays its
+   build-up first. Every unit holds its fire, so that it fires only when berserk or ordered, but for the drones of
+   spares-what-gas-spares and lifted-spared, which a case leaves to themselves. A lane's drone stands on its cell,
+   facing east: a tank one cell east of it, Near, is gassed for NearTime, one two cells east, Far, for half as long,
+   and one Aside, three rows south of Near, is beyond the gas but within a berserk tank's reach. The cases, in the
+   order they run:
      turns-on-own-side               a gassed tank fires on its own side's tank Aside;
      own-units-unaffected            a tank of the drone's own side in the gas obeys on, as an enemy tank goes berserk;
      ally-affected                   an ally's tank in the gas goes berserk;
@@ -34,13 +35,18 @@
      no-time-no-berserk              a tank whose armour the gas gives no time obeys on;
      iron-curtain-no-berserk         a tank under the iron curtain obeys on, as the tank beside it goes berserk;
      spares-what-gas-spares          a drone left to itself bursts its gas beside neither a tank immune to it nor a
-                                     sentry gun, but at once for a tank farther off that the gas can send berserk.
+                                     sentry gun, but at once for a tank farther off that the gas can send berserk;
+     lifted-spared                   a drone left to itself bursts no gas under a tank that a tractor beam holds in the
+                                     air, but at once when the tank comes down;
+     lifted-stays-berserk            a berserk tank that a beam lifts fires on the Magnetron from the air and takes no
+                                     order, not even one to attack, which it takes there once it comes to its senses.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched, and a case that passes takes its actors off
    the map, so that no berserk unit lingers.
 
    The map's rules and weapons fix the numbers the cases check: the gas's time, reach and falloff, the armour of the
-   units it reaches, and their health, which outlasts every shot here. They also mark a tank immune to the gas and one
+   units it reaches, and their health, which outlasts every shot here, the tractor beam's reach and how it lifts the
+   tank. They also mark a tank immune to the gas and one
    that berserk units spare, as the rules import marks the types the game's rules name, and give the Apocalypse tank
    an armour that the gas gives no time.
 ]]
@@ -75,6 +81,8 @@ HarvesterBackToWorkLane = CPos.New(104, 30)
 NoTimeNoBerserkLane = CPos.New(52, 38)
 IronCurtainNoBerserkLane = CPos.New(72, 38)
 SparesWhatGasSparesLane = CPos.New(92, 38)
+LiftedSparedLane = CPos.New(60, 46)
+LiftedStaysBerserkLane = CPos.New(80, 46)
 
 -- Where a lane's units stand, from its drone. The map's gas reaches two cells: a unit Near the drone, or Beside it,
 -- one cell south, takes its whole time, and one Far from it half. One Aside, three rows south of Near, is beyond the
@@ -109,6 +117,12 @@ ShellFlight = 10
 
 -- Yuri takes a tank four cells from him within a few seconds of his order.
 ControlTimeout = DateTime.Seconds(5)
+
+-- A Magnetron Far from its lane's drone, beside the tank Near it, lifts the tank straight up, as that hangs no closer
+-- to it: the beam takes the tank within a few seconds and lifts it in two, to where it is an air target alone, from
+-- AirborneHeight up, as the map's rules say.
+AirborneHeight = 832
+LiftTimeout = DateTime.Seconds(10)
 
 -- A unit is berserk while it refuses every order. The gas's refusal is the only one that a unit here has, so whether
 -- the unit takes a Stop tells.
@@ -147,6 +161,17 @@ EndedAfter = function(case, ended, from, expected)
 	end
 
 	return true
+end
+
+-- Orders the Magnetron to lift the tank and calls onAirborne once its beam holds the tank as an air target, looking
+-- every tick; fails the case if it doesn't within LiftTimeout.
+LiftIntoAir = function(case, magnetron, tank, onAirborne)
+	magnetron.Attack(tank, false)
+	TestMap.Poll(1, LiftTimeout, function()
+		return tank.LiftedBy == magnetron and tank.CenterPosition.Z >= AirborneHeight
+	end, onAirborne, function()
+		TestMap.Report(case, false, "the beam never lifted the tank into the air")
+	end)
 end
 
 -- The first of the recorded hits that landed from tick `from` to tick `to`, or nil.
@@ -816,16 +841,91 @@ RunSparesWhatGasSpares = function(onDone)
 	end)
 end
 
+-- A tank that a tractor beam holds in the air is out of the gas's reach, and the drone, which aims only at what its gas
+-- can send berserk, holds its gas under it, which the ally's tank Beside it shows. Once the beam lets go and the tank
+-- comes down, the drone bursts its gas for it.
+RunLiftedSpared = function(onDone)
+	local case = "lifted-spared"
+	TestMap.Look(LiftedSparedLane)
+
+	local drone = CreateHoldingFire("caos", Tester, LiftedSparedLane)
+	local tank = CreateHoldingFire("htnk", Enemy, LiftedSparedLane + Near)
+	local magnetron = CreateHoldingFire("tele", Tester, LiftedSparedLane + Far)
+	local ally = CreateHoldingFire("htnk", Friend, LiftedSparedLane + Beside)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		LiftIntoAir(case, magnetron, tank, function()
+			drone.Stance = "AttackAnything"
+			TestMap.Poll(1, HoldDelay, function() return IsBerserk(ally) end, function()
+				TestMap.Report(case, false, "the drone burst its gas under a tank in the air")
+			end, function()
+				if tank.LiftedBy ~= magnetron then
+					TestMap.Report(case, false, "the beam let go of the tank, so the case shows nothing")
+					return
+				end
+
+				magnetron.PressStop()
+				TestMap.Poll(1, GasTimeout, function() return IsBerserk(tank) end, function()
+					Pass(case, "the drone held its gas under a tank in the air, and burst it as the tank came down",
+						{ drone, tank, magnetron, ally }, onDone)
+				end, function()
+					TestMap.Report(case, false, "the drone never burst its gas for the tank that came down")
+				end)
+			end)
+		end)
+	end)
+end
+
+-- A lifted vehicle takes an order to attack, but a berserk one takes none, in the air as on the ground. The berserk
+-- tank fires at what is nearest from where it hangs, the Magnetron that holds it, and takes an order to attack, while
+-- it still hangs there, only once it has come to its senses.
+RunLiftedStaysBerserk = function(onDone)
+	local case = "lifted-stays-berserk"
+	TestMap.Look(LiftedStaysBerserkLane)
+
+	local drone = CreateHoldingFire("caos", Tester, LiftedStaysBerserkLane)
+	local tank = CreateHoldingFire("htnk", Enemy, LiftedStaysBerserkLane + Near)
+	local magnetron = CreateHoldingFire("tele", Tester, LiftedStaysBerserkLane + Far)
+	local hits = RecordHits(magnetron, tank)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		Gas(case, drone, tank, tank, function()
+			Remove(drone)
+			LiftIntoAir(case, magnetron, tank, function()
+				local airborne = DateTime.GameTime
+				if tank.AcceptsOrder("Attack") then
+					TestMap.Report(case, false, "the berserk tank took an order to attack in the air")
+					return
+				end
+
+				WhenObeys(case, tank, function(obeys)
+					if HitBetween(hits, airborne + ShellFlight + 1, obeys) == nil then
+						TestMap.Report(case, false, "the berserk tank never fired from the air")
+					elseif tank.LiftedBy ~= magnetron or not tank.AcceptsOrder("Attack") or tank.AcceptsOrder("Move") then
+						TestMap.Report(case, false, "the tank that came to its senses in the air didn't take an order to "
+							.. "attack there, or took one to move")
+					else
+						Pass(case, "the berserk tank fired from the air and took no order until it came to its senses",
+							{ tank, magnetron }, onDone)
+					end
+				end)
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("berserk-gas", { "turns-on-own-side", "own-units-unaffected", "ally-affected", "immune-unaffected",
 		"building-unaffected", "berserk-ends", "longer-hit-extends", "shorter-hit-keeps-time", "berserk-friendly-spared",
 		"unarmed-stands", "drone-death-keeps-berserk", "controlled-stays-berserk", "controlled-by-firer-unaffected",
 		"frozen-unaffected", "frozen-berserk-pauses", "passengers-untouched", "deploy-releases-gas",
-		"harvester-back-to-work", "no-time-no-berserk", "iron-curtain-no-berserk", "spares-what-gas-spares" })
+		"harvester-back-to-work", "no-time-no-berserk", "iron-curtain-no-berserk", "spares-what-gas-spares",
+		"lifted-spared", "lifted-stays-berserk" })
 
 	TestMap.RunInTurn({ RunTurnsOnOwnSide, RunOwnUnitsUnaffected, RunAllyAffected, RunImmuneUnaffected,
 		RunBuildingUnaffected, RunBerserkEnds, RunLongerHitExtends, RunShorterHitKeepsTime, RunBerserkFriendlySpared,
 		RunUnarmedStands, RunDroneDeathKeepsBerserk, RunControlledStaysBerserk, RunControlledByFirerUnaffected,
 		RunFrozenUnaffected, RunFrozenBerserkPauses, RunPassengersUntouched, RunDeployReleasesGas,
-		RunHarvesterBackToWork, RunNoTimeNoBerserk, RunIronCurtainNoBerserk, RunSparesWhatGasSpares })
+		RunHarvesterBackToWork, RunNoTimeNoBerserk, RunIronCurtainNoBerserk, RunSparesWhatGasSpares,
+		RunLiftedSpared, RunLiftedStaysBerserk })
 end

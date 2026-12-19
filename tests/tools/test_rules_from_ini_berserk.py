@@ -13,7 +13,6 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-import rules_from_ini as r
 from test_rules_from_ini import _import_with, _node
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -141,9 +140,9 @@ def test_the_gas_takes_its_damage_as_its_time_and_its_warhead_verses() -> None:
     assert WEAPONS["TGAS"]["Warhead@1Dam"] == ("Berserk", {"Damage": "90", "Versus": GAS_VERSUS})
 
 
-# A child of an immune parent inherits the parent's removals (D-129): one that is immune too writes none of
-# its own, which the engine would refuse, and one whose own flags keep the traits would lose them, so the
-# import refuses it.
+# A child of an immune parent inherits the parent's removals (D-103): one that is immune too writes none of
+# its own, which the engine would refuse, and one whose own flag keeps the traits loses them, which the import
+# reports.
 FAMILY_RULES = """\
 [InfantryTypes]
 1=TSIRE
@@ -163,11 +162,11 @@ ImmuneToPsionics=no
 
 def _family_index(*children: str) -> str:
     actors = {name: _node(**BERSERKABLE) for name in ("tsire", *children)}
-    shapes = {
+    own = {
         "tsire": [[key, None] for key in BERSERKABLE],
         **{name: [["Inherits", "tsire"]] for name in children},
     }
-    return json.dumps({"actors": actors, "weapons": {}, "shapes": shapes})
+    return json.dumps({"actors": actors, "weapons": {}, "own": own})
 
 
 def test_an_immune_child_inherits_its_immune_parents_removals() -> None:
@@ -176,6 +175,11 @@ def test_an_immune_child_inherits_its_immune_parents_removals() -> None:
     assert "tscion" not in actors
 
 
-def test_a_child_that_keeps_what_its_immune_parent_loses_is_refused() -> None:
-    with pytest.raises(r.RulesImportError, match=r"^removals: tward: "):
-        _import_with(COMMITTED, FAMILY_RULES, _family_index("tscion", "tward"))
+def test_a_child_that_loses_what_its_own_flag_keeps_is_reported() -> None:
+    actors, _, summary = _import_with(COMMITTED, FAMILY_RULES, _family_index("tscion", "tward"))
+    assert "tward" not in actors
+    for key in BERSERKABLE:
+        assert (
+            f"[TWARD] ImmuneToPsionics: tward loses {key} with a removal it inherits,"
+            " which the import can't undo" in summary.kept
+        )

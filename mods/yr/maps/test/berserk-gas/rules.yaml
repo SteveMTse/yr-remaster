@@ -12,6 +12,19 @@ htnk:
 		HP: 3000
 	Armor:
 		Type: Heavy
+	# How a Magnetron lifts it: a cell and a half up, a thirty-second of a cell a tick, where it hangs as far from the
+	# Magnetron beside it as it stood, and down twice as fast.
+	Tractable:
+		LiftHeight: 1536
+		ClimbSpeed: 32
+		CrashSpeed: 32
+		HangDistance: 1536
+		AirborneHeight: 832
+
+# A berserk tank fires at the Magnetron that holds it.
+tele:
+	Health:
+		HP: 3000
 
 bus:
 	Health:

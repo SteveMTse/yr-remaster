@@ -345,7 +345,8 @@ RunKilledPacking = function(onDone)
 	end)
 end
 
--- The base the side's buildings are built in; the Yuri side has no power plant or radar of its own yet.
+-- The base the side's buildings are built in. Its power plant and radar are the Soviets', since it stands for what
+-- it gives the side's buildings, not for the side's own, which yuri-reactor and psychic-reveal build.
 SetUpBase = function(onDone)
 	TestMap.Look(BaseYardCell)
 

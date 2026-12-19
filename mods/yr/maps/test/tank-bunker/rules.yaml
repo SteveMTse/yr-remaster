@@ -1,0 +1,73 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, tank-bunker.lua
+	MissionData:
+		Briefing: Regression test for the tank bunker. Runs by itself and writes its results to lua.log.
+
+# built-at-yard's bunker comes in seconds.
+Player:
+	ClassicProductionQueue@Support:
+		BuildDurationModifier: 5
+
+# The test tank: a Rhino with a gun of the test's own, whose hits show the bonuses it fires with. Inside a bunker the
+# gun deals three times its damage, reloads in half its time and reaches twice as far.
+bunkertest:
+	Inherits: htnk
+	-Armament@primary:
+	-Armament@elite:
+	-WithVoxelBarrel:
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk
+	Armament@test:
+		Weapon: BunkerTestGun
+		LocalOffset: 768,0,512
+	FirepowerMultiplier@bunkered:
+		Modifier: 300
+	ReloadDelayMultiplier@bunkered:
+		Modifier: 50
+	RangeMultiplier@bunkered:
+		Modifier: 200
+
+# The tanks outlast every case here.
+htnk:
+	Health:
+		HP: 100000
+
+# A beam would take far longer to erase a bunker than held-refuses holds it for. The bunker is one cell, as in our
+# rules before the import, so that OutsideDistance tells its cell from the cells around it whatever size the rules
+# import gives it.
+natbnk:
+	Health:
+		HP: 4000
+	Building:
+		Dimensions: 1,1
+		Footprint: x
+
+# wide-bunker's bunker covers two cells by two, so its centre is the corner its four cells share, not a cell's centre.
+bunker.wide:
+	Inherits: natbnk
+	RenderSprites:
+		Image: natbnk
+	Building:
+		Dimensions: 2,2
+		Footprint: xx xx
+
+# gattling-inside's gattling tank reaches its second stage within seconds of firing, and its first stage fires the
+# test gun, so that its target stands in its reach whatever the rules import gives it.
+ytnk:
+	Gattling:
+		Stages: 20, 40
+		EliteStages: 10, 20
+		RateUp: 2
+		RateDown: 3
+	Armament@primary-1:
+		Weapon: BunkerTestGun
+
+# vehicle-controlled's controller, built on the Mastermind's template, to which the rules import writes nothing: it
+# holds one unit.
+bunker.controller:
+	Inherits: ^Mastermind
+	MindController:
+		Capacity: 1

@@ -99,10 +99,6 @@ naradr:
 natech:
 	Inherits@forceshield: ^ForceShield
 
-# The psychic sensor grants its own name, which the Yuri side's types that need one ask for.
-napsis:
-	ProvidesPrerequisite@default:
-
 # A naval yard gives up no crew when sold, as upstream's give up none to the other sides.
 nayard:
 	-SpawnActorsOnSell@yuri:
