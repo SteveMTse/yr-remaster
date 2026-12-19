@@ -166,6 +166,31 @@ Branch `m4g-effects`, built in parallel with M4d's last steps (D-087).
 - [ ] Every commit built and tested on its own; every test map on the last commit
 - [ ] Screenshots; the independent reviews and their fixes; report; PR
 
+## M11 tasks
+
+Branch `m11-mac-app`: the steps of the packaged app that depend on no other milestone. The
+rest waits for the campaigns and for M6's art.
+
+- [x] Design note `design/mac-app.md`; D-240 to D-242
+- [x] The app, archives of it and copies of the imported files kept out of git
+- [x] The category and the oldest macOS of both apps
+- [x] `platform/macos/package-app.sh`, `platform/macos/start-game.sh` and
+      `tools/macos/check_app.py`, tested with stand-ins. The packaging has never run for real
+- [x] The content installer finds the game's folder, as the app has no checkout to install
+      from, and gives no file its name before it is whole
+- [x] Rehearsed offline, with the installed .NET runtime in place of the published one: the app
+      runs without its checkout, draws with Metal, also after it restarts itself, and installs
+      stand-ins for the archives, also after an installation that was cut off
+- [ ] The first real build, which downloads the .NET runtime
+- [ ] On a screen, with the real archives: the content prompt and the installation, the icon in
+      the Dock, Retina and full screen (the settings' "legacy" mode switches high resolution
+      off), Game Mode, a restart from the settings
+- [ ] The app closes without a word when the game stops with an error: the engine's host
+      doesn't pass the exit code on to the launcher
+- [ ] The app's own icon; the switch between classic and HD art, with M6; a game controller,
+      if Wenbo wants one
+- [ ] The acceptance in a second account; report; PR
+
 ## Left for later
 
 - **The dominator and a submarine under water** (open question 8 of the design note): no map
