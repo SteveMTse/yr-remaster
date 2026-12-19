@@ -31,8 +31,8 @@ files is typed here.
   hits only the actor aimed at (`mods/ra2/weapons/melee.yaml`).
 - **Special deaths.** `^Infantry`'s `WithDeathAnimation@effect` plays, for each death type
   it lists, the sequence `die` plus that type's suffix, in the effect palette; the
-  sequences `die4` to `die6` of `^Animal`, which every soldier's image inherits but the
-  rocketeer's, name files of their own (`mods/ra2/sequences/defaults.yaml`). The
+  sequences `die4` to `die6` of `^BasicInfantry`, which every soldier's image inherits
+  but the rocketeer's, name files of their own (`mods/ra2/sequences/defaults.yaml`). The
   rocketeer, an aircraft in upstream's rules, drops `^Infantry`'s death animations, which
   its image lacks.
 
@@ -52,8 +52,10 @@ give a soldier, and overrides what is its own (D-092):
 - whether vehicles crush it comes from the importer: a new `[[flag_inherit]]` row gives
   every soldier whose section says it can't be crushed a template, `^Uncrushable`, that
   switches its `Crushable` off (D-092), as `^NotHuman` switches off what makes a soldier
-  human (D-091);
-- it speaks as the conscript until M5 maps the original's sounds, as the initiate does.
+  human (D-091). As with every key the importer writes (D-083), the brute takes the
+  conscript's template whatever its own section says; M5's rules diff finds any soldier
+  whose own section says otherwise;
+- it speaks as the conscript, as the initiate does, until M5 maps the original's sounds.
 
 ### Its fists (`Punch`, `PunchE`)
 
@@ -77,8 +79,9 @@ always does.
 | Edge | What happens | Why | Case |
 |------|--------------|-----|------|
 | An enemy soldier in sight | The brute walks up to it and punches it to death | `AttackFrontal` with a melee weapon; auto-target | `punches-soldier` |
-| Its victim dies | It plays the brute's death animation, not its own | `WithDeathAnimation@brute` | `punches-soldier` |
-| Its victim isn't human | It plays its first death animation | `WithDeathAnimation@nothuman` | none: a script can't see which animation plays; the screenshots show it |
+| Its victim dies | The victim plays the brute's death animation, not its own | `WithDeathAnimation@brute` | `punches-soldier`, for the death type; a script can't see which animation plays: the lint `CheckDeathAnimations` checks the image has it, and the screenshots show it |
+| Its victim swims | The victim plays its swim death, not the brute's | `^WithSwimSuit`'s `!swimming` (D-099) | none: a script can't see which animation plays; the lint checks the swimmer's image has it |
+| Its victim isn't human | It plays its first death animation | `WithDeathAnimation@nothuman` | none: a script can't see which animation plays; the lint checks the image has it |
 | A vehicle or a building | The brute punches it too, by the weapon's Versus | `ValidTargets` | `punches-vehicle`, `punches-building` |
 | The target moves off | The brute follows, as any soldier does | `AttackFrontal` | `punches-soldier` (the victim starts away) |
 | It rides in an open-topped carrier | It punches what comes within its reach from aboard | `Armament@opentopped` | `punches-from-fortress` |
@@ -105,11 +108,23 @@ always does.
 
 ## Interfaces
 
-No new code. Rules: `brute` in `rules/yuri-infantry.yaml`; `^Infantry`'s
-`WithDeathAnimation@brute` and `@nothuman` in `rules/defaults.yaml`; `Punch` and `PunchE` in `weapons/melee.yaml`; `brute`'s
-sequences in `sequences/infantry.yaml` and `die10` on `^Animal` there; the AI's lists.
-Importer rows, in blocks of M4e's: the `[[flag_inherit]]` row on `Crushable`, with its
-template `^Uncrushable` in `rules/defaults.yaml`, and the brute's `[[infantry]]` art row.
+The brute itself needs no new code. Rules: `brute` in `rules/yuri-infantry.yaml`;
+`^Infantry`'s `WithDeathAnimation@brute` and `@nothuman`, and our additions to upstream's
+`^WithSwimSuit`, in `rules/defaults.yaml`; `Punch` and `PunchE` in `weapons/melee.yaml`;
+`brute`'s sequences in `sequences/infantry.yaml` and `die10` on `^Animal` there; the AI's
+lists. Importer rows, in blocks of M4e's: the `[[flag_inherit]]` row on `Crushable`, with
+its template `^Uncrushable` in `rules/defaults.yaml`, and the brute's `[[infantry]]` art
+row.
+
+A lint, `OpenRA.Mods.YR/Lint/CheckDeathAnimations.cs`, run by `--check-yaml`, reports each
+death animation that an actor may play and that one of its images lacks, naming the actor,
+the image and the animation. `WithDeathAnimation` plays its `DeathSequence` with a number
+its death types give appended, and the engine's sequence check reads that field only as a
+prefix, so an image that lacks a numbered animation passed the check, and the game threw
+when the actor died that way. The lint checks the mod's rules against each tileset's
+sequences, and a map's own rules against the map's sequences; an image the sequences
+don't define has no animations to lack, and is passed over. Its pure part, `Check`, is
+unit-tested.
 
 ## Test maps
 

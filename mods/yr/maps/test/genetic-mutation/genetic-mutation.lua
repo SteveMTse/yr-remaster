@@ -7,7 +7,8 @@
    Tester owns the mutator and a power plant, which the map places, as a building a script creates plays its build-up
    first, and uses the mutator as a player does, through its charge (OrderSupportPower). Enemy owns a plant and the
    bunker of passenger-spared; Friend is Tester's ally, Creeps is neutral, and Rival owns the controller of
-   controlled-mutates-free. Each case aims the blast at a cell of its own, where it places its soldiers.
+   controlled-mutates-free. Each case aims the blast at a cell of its own, where it places its soldiers. A patch
+   of open water at the map's east holds swimmer-unmutated's swimmer.
 
    The map's rules pin what the cases count on, whatever the import gives: the mutator charges in ten seconds and draws
    less power than a plant gives; the blast kills every soldier within two cells of the cell it is aimed at and spares
@@ -29,6 +30,8 @@
                               to stand beside it;
      sub-cell-taken           a soldier that takes the dead conscript's place on its cell leaves the brute to rise on
                               another place of the same cell;
+     swimmer-unmutated        a soldier swimming off the shore dies without rising, while the conscript on the
+                              shore beside it rises;
      other-death-stays        a conscript killed by bullets dies as it does, while one killed by the mutation's death
                               type rises;
      paused-without-power     the mutator's charge holds while Tester has no plant and ends once a new one stands;
@@ -85,6 +88,11 @@ OtherDeathCell = CPos.New(70, -12)
 EmptyCell = CPos.New(90, -12)
 CapturedCell = CPos.New(110, -12)
 SubCellTakenCell = CPos.New(50, -12)
+
+-- swimmer-unmutated's swimmer, in the map's open water, which covers (130, -14) to (134, -10), and the conscript on
+-- the shore west of it.
+SwimmerCell = CPos.New(130, -12)
+ShoreCell = CPos.New(129, -12)
 
 -- Where the map's plant stands, on which paused-without-power places a new one.
 TesterPlantCell = CPos.New(6, 2)
@@ -515,6 +523,37 @@ RunSubCellTaken = function(onDone)
 	end)
 end
 
+-- A soldier swimming in the water dies in the blast by its swim death, with no brute after it, while the conscript on
+-- the shore beside it rises.
+RunSwimmerUnmutated = function(onDone)
+	local case = "swimmer-unmutated"
+	TestMap.Look(SwimmerCell)
+	local swimmer = CreateSoldier("ghost", Enemy, SwimmerCell, 1)
+	CreateSoldier("e2", Enemy, ShoreCell, 1)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		Mutate(case, Tester, SwimmerCell, function()
+			WhenBrutesOn(case, Tester, ShoreCell, 1, function()
+				if not swimmer.IsDead then
+					TestMap.Report(case, false, "the blast left the swimmer alive")
+					return
+				end
+
+				local brutes = #BrutesNear(Tester, SwimmerCell, 3)
+				if brutes ~= 1 then
+					TestMap.Report(case, false, brutes .. " of " .. Tester.InternalName .. "'s brutes stood near the "
+						.. "swimmer's cell, where the case expected only the conscript's")
+					return
+				end
+
+				TestMap.Report(case, true, "the swimmer died without rising, while the conscript on the shore beside it "
+					.. "rose")
+				onDone()
+			end)
+		end)
+	end)
+end
+
 -- Only the mutation's death type raises a brute: of two conscripts the script kills, one by bullets and one by that
 -- death type, only the second rises, and as Enemy's, since a soldier a script kills is its own killer.
 RunOtherDeathStays = function(onDone)
@@ -610,6 +649,7 @@ WorldLoaded = function()
 		"brute-mutates",
 		"cell-taken",
 		"sub-cell-taken",
+		"swimmer-unmutated",
 		"other-death-stays",
 		"paused-without-power",
 		"captured-power-moves"
@@ -628,6 +668,7 @@ WorldLoaded = function()
 		RunBruteMutates,
 		RunCellTaken,
 		RunSubCellTaken,
+		RunSwimmerUnmutated,
 		RunOtherDeathStays,
 		RunPausedWithoutPower,
 		RunCapturedPowerMoves

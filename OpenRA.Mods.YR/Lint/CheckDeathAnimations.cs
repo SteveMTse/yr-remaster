@@ -24,10 +24,24 @@ namespace OpenRA.Mods.YR.Lint
 	/// <c>DeathSequence</c> with a number its death types give appended, and the engine's sequence check reads that field
 	/// only as a prefix, so an image that lacks one of the numbered animations passes it, and the game throws when the
 	/// actor dies that way: as the rocketeer would by the brute's blow, its image inheriting no soldier's animations.
+	/// The mod's rules are checked against each tileset's sequences, and a map's own rules against the map's.
 	/// </summary>
-	public class CheckDeathAnimations : ILintSequencesPass
+	public class CheckDeathAnimations : ILintSequencesPass, ILintMapPass
 	{
 		void ILintSequencesPass.Run(Action<string> emitError, Action<string> emitWarning, ModData modData, Ruleset rules, SequenceSet sequences)
+		{
+			Run(emitError, rules, sequences);
+		}
+
+		// The engine checks a map's own rules only with the rules passes, which can't see the sequences, and a map's own
+		// sequences only against the mod's rules: this pass checks what the map plays with, its rules and its sequences.
+		void ILintMapPass.Run(Action<string> emitError, Action<string> emitWarning, ModData modData, Map map)
+		{
+			if (map.RuleDefinitions != null || map.SequenceDefinitions != null)
+				Run(emitError, map.Rules, map.Sequences);
+		}
+
+		static void Run(Action<string> emitError, Ruleset rules, SequenceSet sequences)
 		{
 			var factions = rules.Actors[SystemActors.World].TraitInfos<FactionInfo>().Select(f => f.InternalName).ToArray();
 			var images = sequences.Images.ToHashSet();

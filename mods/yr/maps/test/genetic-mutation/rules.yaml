@@ -38,6 +38,15 @@ brute:
 	GrantCondition@human:
 		RequiresCondition: true
 
+# The map's swimmer, which upstream's swim suit lets into the water, holds its fire, wears the map's armor and is
+# human, as the map's other soldiers do.
+ghost:
+	Inherits@HOLD: ^HoldsFire
+	Armor:
+		Type: TestSoldier
+	GrantCondition@human:
+		RequiresCondition: true
+
 # The map's soldier that isn't human, as the import makes one that the game's files call so.
 nothuman:
 	Inherits: e2

@@ -1753,3 +1753,23 @@ Rejected: dropping the psychic death from the animals, which would leave no body
 their images the soldiers' `die5`, drawn for a soldier's body; editing upstream's files,
 which we keep as upstream has them.
 Consequences: the chimpanzee, whose rules name its own effect deaths, keeps them.
+
+## D-099 — A soldier in the water dies by its swim death and doesn't mutate (2026-12-16, M4)
+Context: upstream's swimmers, `ghost` and `tany`, inherit `^WithSwimSuit`: they turn their
+land death animations off while `swimming` and play `swim-die` for the death types upstream
+names. The brute's blow and the mutator's blast reach a swimmer, which keeps its `Ground`
+target type, but their death types weren't among those, and the death animations and the
+mutation that M4e adds to `^Infantry` didn't look at `swimming`: a swimmer the brute killed
+played the brute's animation over the water, and one the mutator killed raised a brute on
+the nearest land within the search's reach.
+Decision: our rules add to `^WithSwimSuit` `!swimming` on `MutatesOnDeath` and on the
+brute's and the not-human death animations, and give `WithDeathAnimation@Water` the brute's
+death type, for the second animation, which bullets play, and the mutation's, for the
+first, which explosions play. So a swimmer dies by its swim death to the brute's blow and to
+the mutator's blast alike, and no brute rises from it. `ccomand` inherits `ghost` but takes
+its swim suit off, and `ptroop` inherits `ccomand`: nothing grants them `swimming`, so our
+rules give them back the conditions of a soldier on land.
+Rejected: a brute on the nearest land, which hands the firer a brute where none of its
+victims stood; a brute on the water, where no soldier's locomotor lets it stand.
+Consequences: the mutation map's `swimmer-unmutated` checks it, on a patch of open water
+that `tools/testmaps/flood_map.py` floods into the map.
