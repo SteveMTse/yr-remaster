@@ -1666,7 +1666,10 @@ sections hold); one report with values kept git-ignored (the PR's reviewer needs
 committed one); rounding, banding or hashing the values, which still give his numbers
 away.
 Consequences: a reviewer of the PR sees that every finding is matched or explained,
-not which; anyone checking a verdict reads the private listing on this Mac.
+not which; anyone checking a verdict reads the private listing on this Mac. FEATURES.md,
+the inventory of every type that PLAN.md asks for, was generated from the rules before this
+decision and keeps its column of owner sides, which the milestones' lists of work need; it
+states no other key and no value.
 
 ## D-131 — The rules diff compares the import with the rules as the engine loads them (2026-12-16, M5)
 Context: our rules come from upstream's YAML, ours on top, and the imported values on

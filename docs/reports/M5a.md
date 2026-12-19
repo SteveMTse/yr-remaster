@@ -1,7 +1,8 @@
 # M5a — the rules diff: report
 
-**Branch:** `m5-skirmish-fidelity`, against `m4d-yuri-infantry` · **Claude Code setting:** Opus 5.5,
-high · **Date:** 2026-12-16
+**Branches:** `m5-skirmish-fidelity` (part 1, #39, on `m4d-yuri-infantry`), `m5a-2-every-key` (part 2,
+on part 1) and `m5a-3-fifth-review` (part 3, on part 2), three stacked PRs · **Claude Code setting:**
+Opus 5.5, high; parts 2 and 3, max · **Date:** 2026-12-16; parts 2 and 3, 2026-12-19
 
 ## Summary
 
@@ -9,12 +10,21 @@ M5a is the first of M5's six parts ([part plan](../design/m5-skirmish.md)): the 
 harness's rules diff, PLAN.md's item 5 without the combat checks. It runs beside M4e to M4g as one
 of the parallel tracks (D-087).
 
-`tools/fidelity/fidelity.py rules` runs the importer in memory on the game's rules, compares every
-value it writes with the rules as the engine loads them, and sets every key of the game's
-sections against what the import reads. Every finding comes out as a match, or as explained by a
-reason. The committed [faithfulness report](fidelity.md) tallies the verdicts over the whole
-comparison and names no type, field, key or value (D-130). The listing with names and values,
-and the reasons that pair a type with a key, stay in git-ignored `generated/fidelity/` on this Mac.
+`tools/fidelity/fidelity.py rules` runs the importer in memory on the game's rules and asks three
+things:
+
+- whether each value it writes is the one in the rules as the engine loads them;
+- whether the import used each key of the sections it answers for, by the importer's own record;
+- where such a section leaves out a key that the import's rows read, whether our rules say what the
+  original reads there.
+
+The sections are those of our infantry, vehicles, aircraft and buildings, of their support powers, of
+our weapons and of those weapons' warheads. The design note lists
+[what it doesn't cover](../design/fidelity-harness.md#what-it-doesnt-cover). Every finding comes out
+as a match, or as explained by a reason. The committed [faithfulness report](fidelity.md) tallies the
+verdicts over the whole comparison and names no type, field, key or value (D-130). The listing with
+names and values, and the reasons that pair a type with a key, stay in git-ignored
+`generated/fidelity/` on this Mac.
 
 What the diff found and M5a fixed:
 
@@ -23,13 +33,15 @@ What the diff found and M5a fixed:
   can disguise shows its own name on its disguise's tooltip; the shape yaw is written as the
   engine stores it.
 - **in the harness itself:** footprints, conditions, sets and negative lengths compare as the
-  engine reads them; a mapped key counts as unapplied only when the actor has the trait of none
-  of the key's rows; keys the importer reads by name count as mapped.
+  engine reads them; the importer records each key it uses, so one whose trait or warhead our rules
+  lack can't pass unseen; a key that a section leaves out is compared too, in the rules as they load,
+  so a value or a removal that a type gets from its counterpart's import shows (D-135).
 
-What it leaves to the parts that own the types goes into the part plan for M5c: civilian
-garrisons and FEATURES.md's `check` rows, values our actors lack the trait for, weapons our
-armaments fire under upstream's names, and keys a trait of ours could take but no row reads yet
-(jumpjet flight, the numbers our abilities take by hand).
+What it leaves to the parts that own the types goes into the part plan for M5c: what each type is and
+can do, which no row of the mapping reads and nothing compares yet; values our actors lack the trait
+for; weapons our armaments fire under upstream's names; values that ours keep where a section leaves
+the key out; numbers that a trait of ours could take but no row reads yet (jumpjet flight, projectiles'
+speeds, the blasts, what our abilities take by hand); civilian garrisons and FEATURES.md's `check` rows.
 
 ## Acceptance
 
@@ -37,7 +49,7 @@ PLAN.md's M5 acceptance, as far as M5a reaches:
 
 | Criterion | State |
 | --- | --- |
-| The rules diff has no unexplained mismatches; explained ones are documented | Met. The report, as the tool writes it: 0 findings needing a fix or an explanation. Each explanation is documented: the committed key families in `tools/fidelity/explained.toml`, the per-type reasons privately (D-130) |
+| The rules diff has no unexplained mismatches; explained ones are documented | Met for what it compares: the values that the mapping's rows read, in the sections it answers for. The report, as the tool writes it: 0 findings needing a fix or an explanation. Each explanation is documented: the committed key families in `tools/fidelity/explained.toml`, the per-type reasons privately (D-130). Not met yet for the keys that no row reads: a family's reason says what stands for them in our rules, not that the two agree, and M5c compares them ("Known gaps") |
 | `docs/reports/fidelity.md` is generated | Met for the rules diff; M5b adds the combat checks |
 | At least 40 combat checks pass within ±10 % | M5b |
 | A 4-player FFA with mixed sides runs to completion | M5f |
@@ -55,37 +67,52 @@ PLAN.md's M5 acceptance, as far as M5a reaches:
   - `normalize` puts values in one canonical form;
   - `findings` holds the verdicts, with a public view that is the verdicts alone;
   - `effective` reads the JSON;
-  - `rules_diff` sorts findings into match, overridden, lost, unapplied, unmatched (types and
-    weapons), unconverted and unmapped;
-  - `explanations` matches findings by subjects, paths, keys and key patterns, and reports a
-    stale name;
+  - `compare` sets each value the import writes against ours: match, overridden or lost;
+  - `unused` finds the keys the import didn't use (unapplied, unmapped);
+  - `left_out` compares ours with what the original reads for a key its section leaves out, and with
+    the abilities a section leaves its type;
+  - `rules_diff` runs the import and the three comparisons, and adds the types and weapons without one
+    of ours (unmatched) and what the importer couldn't convert;
+  - `explanations` matches findings by subjects, paths, keys and key patterns, refuses an entry that
+    names nothing or every key, and reports a stale name;
   - `report` renders the committed tallies and the private listing;
   - `fidelity` is the CLI. It exits 0 when everything is a match or explained, 1 while a
     finding is unexplained, and 2 on an input, engine or write error.
+- **In the importer:** `ImportSummary.use` records each key where the import takes it into account, and
+  a mapping row says what a key left out means: a `default`, or the `lists` whose types have the
+  ability (D-135). It also reports a weapon whose warhead has no section. What it writes didn't change.
+- **`--rules-json --with-imported`**: the merged rules with the imported values, which show the diff
+  what our rules set; without the option, as before, the hand-written rules that the import builds on.
 - **Explanations, in two files:**
-  - committed, `tools/fidelity/explained.toml`: 11 families of the INI format's keys, written as
-    patterns from its public documentation, with reasons;
+  - committed, `tools/fidelity/explained.toml`: 21 families of the INI format's keys, written as
+    names and patterns from its public documentation, each with what in our rules stands for them and,
+    where they are to be compared or imported, the part that does it;
   - private, `generated/fidelity/explained.toml`: the reasons that name the game's types.
 - **One utility runner** in `extract_game_files.py`, which extraction, the importer's index and
   the harness now share.
 
 ## Verification
 
-- **Python:** 2,432 tests pass in the full suite. `ruff check`, `ruff format --check` and
+- **Python:** 2,586 tests pass and one is skipped. Ten of them test the dev app, which needs a Mac
+  with the engine built, so CI's Linux runner skips those too. `ruff check`, `ruff format --check` and
   `mypy --strict` are clean on `tools/` and `tests/`. Line coverage:
 
   | Module | Coverage |
   | --- | --- |
-  | `effective` | 93 % |
-  | `explanations` | 96 % |
+  | `compare` | 100 % |
+  | `effective` | 100 % |
+  | `explanations` | 100 % |
   | `fidelity` | 99 % |
   | `findings` | 100 % |
+  | `left_out` | 100 % |
   | `normalize` | 100 % |
   | `report` | 100 % |
-  | `rules_diff` | 98 % |
+  | `rules_diff` | 100 % |
+  | `unused` | 100 % |
   | `extract_game_files` | 99 % |
-  | `rules_from_ini` | 86 % |
-- **C#:** 422 NUnit tests pass, among them the command's 14, and the build has 0 warnings.
+  | `rules_from_ini` | 99 % |
+  | all of `tools/` | 99 % |
+- **C#:** 426 NUnit tests pass, among them 26 on the two commands, and the build has 0 warnings.
 - **Privacy:** a test feeds the public renderer findings whose names and values are sentinels,
   and checks none appears. A private check over every line this branch adds found no type of the
   game's rules named beside a key; the only hits were English words and kinds of unit. The
@@ -95,12 +122,17 @@ PLAN.md's M5 acceptance, as far as M5a reaches:
   committed tallies and the private listing.
 - **Test maps:** the four maps with aircraft (spy plane, paradrop, chrono, countries) pass with
   the new turn rates, one run each under the lock.
-- **Every commit:** CI's checks were run at each of the branch's twelve commits, the merge
-  included. All pass:
-  - the build, YAML and interface checks, and NUnit where C# changed (`everycommit.sh`);
-  - ruff, mypy and pytest where Python changed, plus the data check;
-  - pytest in a checkout cleaned of every ignored file, as CI runs it (`cleanpytest.sh`): 2404
-    passed and 1 skipped at the tip.
+- **Every commit:** each was checked by itself in a checkout of its own. Part 1's fifteen, its two
+  merges included, passed the build, the YAML and interface checks, NUnit where C# changed, ruff, mypy
+  and pytest where Python changed, and the check for game data. Each of part 2's and part 3's passed ruff,
+  its format check, mypy, the data check and all of pytest in a checkout cleaned of every ignored file;
+  the one that changes C# passed the build, the YAML and interface checks and NUnit too.
+- **The breaks:** the five breaks that the fourth review made, which the old tests let pass, fail the
+  new ones, and so do twenty smaller ones that each undo a part of them. A script then made 971 small
+  changes to the harness's code, one at a time: the 72 that the tests let pass change the words of a
+  message or of the help text, or nothing that a run can show. Such a script changes one operator, name
+  or value; the fifth review broke more by hand, in the command line and the importer, and the tests now
+  catch each of those as well.
 
 ## Independent review
 
@@ -122,8 +154,8 @@ The first review found two blocking issues and ten others, and all were fixed:
   - the CLI's write errors and a missing explicit `--explained` file were unhandled;
   - prose in a kept entry was taken as a key.
 
-The blocking privacy finding went to the integrating session, which settled rule 12's reach:
-no committed text names one of the game's types with a key or field, and the report gives
+The blocking privacy finding went to the integrating session, which settled what may be committed
+(D-130): no committed text names one of the game's types with a key or field, and the report gives
 whole-comparison tallies.
 
 The second review confirmed those fixes and found one more blocking issue: the committed report
@@ -156,15 +188,58 @@ fixed:
 - the weapon slots' family no longer takes every `Elite` key;
 - the design note says how keys match and go stale.
 
-Two points it judged acceptable as documented:
+It judged the gap of the inheritances that the import adds acceptable as documented: M5c's immunity
+pass covers those flags (D-131). It also noted two errors that don't name what they concern: the
+duplicate-trait error, which doesn't name its actor, and the new weapon-name rethrow, which has no
+test. Both are left for M5b, which touches the command again.
 
-- **The flag-inherit gap:** an inheritance the import adds isn't compared, and M5c's immunity
-  pass covers those flags (D-131).
-- **The by-name keys test:** it checks both sets together.
+The fourth review, three days later and by a reviewer who hadn't seen the others, asked for changes
+again. It found the comparison itself sound: no two different values count as a match. What it found
+wrong lay around it, and all of it is fixed:
 
-It also noted two errors that don't name what they concern: the duplicate-trait error, which
-doesn't name its actor, and the new weapon-name rethrow, which has no test. Both are left for
-M5b, which touches the command again.
+- **Blocking: a key the import didn't use could vanish.** The diff asked whether any row names a key,
+  not whether the import used it: a unit's primary weapon, a projectile's speed or the damage of a
+  weapon without exactly one damage warhead differed without a finding. The importer now records each
+  key it uses, and every other key of the sections the diff answers for is a finding.
+- **Blocking: the part plan said the diff finds what it couldn't.** A key that a type's section leaves
+  out, so that ours keeps its counterpart's value (D-083), gave no finding. `left-out` is a verdict of
+  its own now, for the keys the mapping's rows read. How many soldiers a destroyed building leaves has
+  no row, so M5c compares it.
+- **Blocking: the report claimed every section.** Its header, the design note and "Known gaps" name
+  the sections it answers for and those it doesn't.
+- **Blocking: five breaks of the tool, made together, passed its tests.** The tests now assert each
+  kind of mapping row, each step of the whole diff, the weapon sections, a path that mustn't match, the
+  default inputs and explanations, and the text of both reports ("The breaks", above).
+- **Blocking: explanations covered more than they said.** An entry that names nothing is refused, the
+  committed families name their keys, and a test holds them apart from each other and from the
+  mapping. Build time has an entry and an owner.
+- **Blocking: D-132 had the next part commit pairs of types.** It says tallies by outcome (D-130).
+- **The others:** unreadable input exits 2; the four new mapping rows have tests, a jumpjet that keeps
+  its turn rate among them; the importer's note and the list of work left to M5 are complete; committed
+  text states the rules it follows rather than naming files that aren't in the repository; FEATURES.md's
+  civilians that only the original's maps place belong to M7. FEATURES.md keeps its column of owner
+  sides, which an earlier milestone took from the game's rules, and D-130 now says why.
+
+The fifth review, by another fresh reader, asked for changes once more. It found the committed report to
+be the tool's output byte for byte and no private fact in the text. Of its eleven findings two blocked:
+
+- **Blocking: a key could still vanish through the inheritance.** A removal that the import writes for a
+  type reached the types that inherit it without a finding where their own flag keeps the ability, and
+  neither did a value that the import gave the inherited type. The diff now checks the first against
+  each flag and the second against the rules as they load. Neither happens in today's rules.
+- **Blocking: committed reasons that weren't true of their keys.** Some families held what a type is and
+  can do, which nothing compares, under reasons that sounded settled. Each reason now says what stands
+  for its keys and, where they are to be compared, that M5c does it; M5c's plan, the design note and
+  "Known gaps" say so too.
+- **Tests:** one runs the command itself, with a stand-in for the engine; others cover what the review
+  broke by hand: the command's inputs swapped, an unreadable string table, an explained finding without
+  its reason, an ability's finding without its type, a stale entry without its names, a missing verdict,
+  and two keys the importer must not record as used.
+- **The importer** reports a weapon whose warhead has no section.
+- **A key of `*` alone** is refused: its reason would cover every key.
+- **The part plan and the design note** list what the diff doesn't see, each with the part that owns it.
+- **This report's slips** are corrected: which module finds the unmatched types, why ten tests are
+  skipped on CI, what M5b's branch stands on.
 
 ## Delegation
 
@@ -183,13 +258,16 @@ M5b, which touches the command again.
 | 5011 | effective tests | qwen 35B | 1 | accepted; made-up names |
 | 5012 | CLI tests | qwen 35B | 1 | accepted; tests added |
 
-**Share of lines.** About two thirds of the branch's new code and test lines started as local
-drafts, counted by file, below the 70 % target. Three things were mine:
+**Share of lines.** Counted line by line against the drafts (`tools/llm/delegation_share.py`), 29 % of
+both parts' code lines and 14 % of their test lines are a draft's, far below the 70 % target; part 1 by
+itself has 57 % and 30 %. An earlier version of this report said two thirds, counted by file. These
+were mine:
 
 - the importer's changes;
 - `findings.py` and `explained.toml`;
-- the fixes from the two reviews, including the privacy rework, which changes what may be
-  committed and which I wrote myself rather than delegate.
+- the fixes from the five reviews: the privacy rework, which changes what may be committed, and the
+  fourth's and the fifth's, which decide what the diff can miss. `compare.py` holds lines moved out of
+  `rules_diff.py`, which the count gives to the commit that moved them.
 
 **Top failure patterns:**
 - drafts compared representations instead of values (footprints, conditions);
@@ -200,34 +278,53 @@ drafts, counted by file, below the 70 % target. Three things were mine:
 
 Seven unpushed commits held pairs of the game's types and keys: an `explained.toml` with them,
 test fixtures with real type names, and example values in the design note. They were replaced
-(`git reset --soft` to the last pushed commit, then new commits through `commit.sh`) before
-anything was pushed, so no pushed commit holds them.
+(`git reset --soft` to the last pushed commit, then new commits) before anything was pushed, so no
+pushed commit holds them.
 
-M4d's latest commits are merged in, twice, as M4d moved on (merge commits). Its importer now sizes buildings from their
-art, so the rules diff passes the art list on. The report was rerun on the merged rules and still
-has nothing needing a fix or an explanation.
+M4d's latest commits are merged in, twice, as M4d moved on (merge commits). Its importer now sizes
+buildings from their art, so the rules diff passes the art list on. The report was rerun on the merged
+rules and still has nothing needing a fix or an explanation.
+
+## Pull requests
+
+The fourth review's fixes took the branch past the 3,000 changed lines at which CLAUDE.md splits a PR,
+and the fifth's would have taken the second past them too, so they go up as three, each stacked on the
+one before. The counts are changed lines, added plus removed, from `git diff --numstat`.
+
+| PR | Branch → base | Commits | Code, tests and tables | Docs |
+| --- | --- | --- | --- | --- |
+| #39, part 1 | `m5-skirmish-fidelity` → `m4d-yuri-infantry` | 15, `bca741f` to `d7589fa` | 2,996: Python 1,287, Python tests 1,080, C# 287, C# tests 200, TOML 142 | 929 |
+| part 2 | `m5a-2-every-key` → `m5-skirmish-fidelity` | 7, `6692ba5` to `fdd5998` | 2,844: Python tests 1,591, Python 1,150, TOML 103 | 516 |
+| part 3 | `m5a-3-fifth-review` → `m5a-2-every-key` | from `f3dee32` to this report's last | 1,137: Python tests 745, Python 228, TOML 137, C# 18, C# tests 9 | 123, and this report |
+
+Part 1 holds the diff as the third review approved it, part 2 what the fourth asked for, and part 3 the
+tests that a run of small changes showed missing and what the fifth asked for. The three are to be
+merged together, in order: each of the first two alone has the faults that the next review found.
 
 ## Known gaps
 
+- **What a type is and can do isn't compared**: whether it can be captured, crushed, bombed or
+  promoted, how it moves, and what its hits do beside their damage. No row of the mapping reads those
+  keys, and many of ours may differ; the committed families say so. M5c pairs each key with the trait it
+  stands for and compares them type by type.
+- The diff answers for the sections of our types, their support powers, our weapons and those weapons'
+  warheads. It doesn't answer for projectiles, countries, `[General]`, `[CombatDamage]` and the art; for
+  which weapon a unit fires and what builds what; for an actor or weapon of ours that no section
+  describes; nor for a key left out of a few kinds of row. The design note lists each with its owner.
 - An inheritance the import adds (`[[flag_inherit]]`) isn't compared; M5c's immunity pass reads
   those flags (D-131).
 - Two errors of the C# command don't name what they concern well enough: the duplicate-trait
   error names no actor, and the rethrow naming the weapon has no test. M5b touches the command and
   fixes both.
 - The private reasons are as good as the classification behind them. Each family's reason is
-  the mod's general rule for that kind of key. M5c revisits the families that point at it.
-- `rules_from_ini.py` is at 86 % line coverage. Its untested lines are older error paths.
+  the mod's general rule for that kind of key. M5c takes up every family that points at it and every
+  value ours keeps where a section leaves the key out.
 
 ## Next: M5b plan
 
-The combat checks are drafted and reviewed:
-
-- the combat map (`cases.lua`, `combat.lua`);
-- `tools/fidelity/combat.py` and its 37 tests;
-- the `combat` subcommand.
-
-M5b commits them on `m5b-combat-checks` (stacked on this branch), plays the map under the lock,
-aims at 40 or more passing duels, and shows breaks that the cases catch. Its committed report
-gives tallies by outcome only (D-130).
+The combat checks are written on `m5b-combat-checks`, stacked on part 1: the combat map and its cases,
+`tools/fidelity/combat.py` with its tests, and the `combat` subcommand. M5b merges part 3 in, plays the
+map, where 40 duels or more must pass, and breaks the rules three ways to show that the checks catch it.
+Its committed report gives tallies by outcome only (D-130).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
