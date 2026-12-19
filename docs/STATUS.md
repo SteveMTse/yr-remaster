@@ -13,9 +13,9 @@ _Claude Code updates this file at the end of every session and every milestone._
 - **Branch:** `m4d-yuri-infantry`, on `main`.
 - **In parallel (D-087):** M4e, M4f and M4g are finished and up for merge too, with M5's first
   part, as one stack of PRs: M4d (#40), M5a (#39, #41, #42), M4e (#43 to #45), M4f (#46 to
-  #50), then M4g's three. They merge in that order. M5 and M6 go on, each on a branch of its
-  own in worktrees under the main checkout's git-ignored `build/worktrees/`; M6's batch waits
-  for Wenbo's pick of upscaler.
+  #50) and M4g (#51 to #53), then M6a's three. They merge in that order. M5 and M7 go on, each
+  on a branch of its own in worktrees under the main checkout's git-ignored
+  `build/worktrees/`; M6's batch waits for Wenbo's pick of the art style.
 - **The pause of 16 to 18 December:** Wenbo paused all work to save the plan's allowance, and
   started it again on the evening of 18 December. In between, the local models worked through
   a queue of their own, on drafts for M4e to M11 and reviews of committed code. None of it
@@ -40,7 +40,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
 | M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
 | M5 | Skirmish complete + fidelity | 🟡 in progress, beside M4 (D-087) | |
-| M6 | HD art | 🟡 in progress, beside M4 (D-087); waits for your pick of upscaler | |
+| M6 | HD art | 🟡 M6a up for merge (D-087); M6b waits for your pick of the art style | [M6a](reports/M6a.md) |
 | M7 | Campaign framework + YR Allied | ⬜ | |
 | M8 | YR Soviet campaign | ⬜ | |
 | M9 | RA2 Allied campaign | ⬜ | |
@@ -174,6 +174,35 @@ PRs on M4f's, to be merged in order: `m4g-1-berserk-gas`, `m4g-2-virus-cloud` an
 - [x] Screenshots; five independent reviews and their fixes; report
 - [ ] The three PRs merged in order, after M4f's; `make import` after each
 
+## M6 tasks
+
+M6, the HD art pipeline, runs beside M4 (D-087), in two parts with Wenbo's pick of the art
+style between them ([design](design/hd-art.md)).
+
+M6a, the pipeline and the pick ([report](reports/M6a.md)), goes up as three stacked PRs on
+M4g's: `m6a-1-formats`, `m6a-2-palette-way` and `m6a-3-batch-memory`.
+
+- [x] Design note `design/hd-art.md` and the format spec `design/classic-art-formats.md`
+- [x] Decoders (PAL, SHP, TMP), Scale2x, colour maths, scenes, sheet, upscaler adapters and the
+      prototype driver, with tests on synthetic sprites
+- [x] Real-ESRGAN's ncnn build in `build/upscalers/`; MetalFX tool `yr-metalfx-upscale`
+- [x] First sheet, 16 December; the first review found its frames misplaced, its edges coarse
+      and its batch able to keep old art, so **it is not to be judged by**
+- [x] The review's fixes; HD art stays in the game's palettes and formats (D-160); estimate of
+      the texture memory at x1, x2 and x4
+- [x] The second review's fixes; the new sheet of 19 December, with a walk cycle, and beside it
+      the same pictures in the models' own colours
+- [x] The third and fourth reviews and their fixes; report
+- [ ] The three PRs merged in order, after M4g's
+- [ ] **Stop: Wenbo picks the art style** from the new sheet, which he has
+
+M6b, the batch and the run time, after the pick:
+
+- [ ] Batch and its list of files; the world's render scale (engine patch 0060); HD sprites and
+      terrain (0061); the setting
+- [ ] Player colour and edges in HD (screenshots); texture memory measured at x2 and x4
+- [ ] Reviews, report, PR
+
 ## Left for later
 
 - **The dominator and a submarine under water** (open question 8 of the design note): no map
@@ -256,4 +285,5 @@ Checked 2026-12-11 on the MacBook Pro (Apple M5 Max, 64 GB).
 | ShellCheck / Luacheck / Lua | 0.12.0 / 1.2.0 / 5.5.1 (`luac -p` for `make check-scripts`) | |
 | LM Studio / `lms` | 0.4.30+2, server on `localhost:1234` | |
 | Model | `qwen4-35b-a3b-uncensored`, loaded with 128k context, 1 slot (D-010) | reasoning model; ~37 GiB resident |
+| HD upscalers (M6) | `realesrgan-ncnn-vulkan` 20220424 (Real-ESRGAN v0.2.5.0, universal), in a worktree's `build/upscalers/`; MetalFX through `yr-metalfx-upscale` (Swift package, macOS 15 API) | checked 2026-12-16; D-161 |
 | Other delegation machines | MacBook Pro (2) at `MacBook-Pro-2.local:12345` (Qwen 35B, 8K, 4 slots); Mac mini at `wenbo-mac-mini-2024.local:1234` (Gemma 26B, 8K, 4 slots) | all three LM Studios are linked, so any server reaches any loaded model; see `docs/LOCAL_LLM.md`; checked 2026-12-12 with `lms ps` |
