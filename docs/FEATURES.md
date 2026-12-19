@@ -70,7 +70,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `GGI` | GDI | N | deploys to switch weapons | M3 | done; test map `guardian` |
 | `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | partial: done, test map `yuri-infantry`; its voice and its blast's sound in M5 |
 | `BORIS` | Nod | N | hero: flare marks a target for an air strike; immune to mind control | M3 | done; test maps `boris`, `boris-fog`, `fortress` |
-| `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | done, test maps `brute` and `genetic-mutation` |
+| `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | partial: done, test maps `brute` and `genetic-mutation`; its voice in M5 |
 | `VIRUS` | ThirdSide | N | sniper whose kills leave a poison cloud | M4 | missing |
 | `CLNT` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
 | `ARND` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
