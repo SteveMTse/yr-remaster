@@ -90,8 +90,9 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   with it.
 - **The buildings' beam.** The Magnetron's second armament fires its second weapon at buildings
   only, as a wave that harms.
-- **The beams' look.** Both weapons fire `RadBeam`, the desolator's wave, in colours of our
-  choosing, which M5's look at the art may change.
+- **The beams' look.** Both weapons fire `RadBeam`, the desolator's wave, in a colour and a size
+  of our choosing, thick enough for a player to see what holds a vehicle, until M5 looks at the
+  original's.
 - **The beams' damage.** A wave lands on its target's centre, not on the actor, and a warhead
   that harms only the actor it lands on harms nothing there. So each weapon's damage spreads
   from that centre, as upstream's chrono legionnaire's wave does, too short a way to reach any
