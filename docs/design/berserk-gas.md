@@ -144,7 +144,8 @@ here, and which types his files make immune or safe from berserk units is the im
 | A temporal beam holds a berserk unit | It stops attacking; its time runs on | Attacks and `Berserkable` pause while frozen | `frozen-berserk-pauses` |
 | A transport with passengers is gassed | The transport goes berserk; its passengers are untouched | Passengers aren't in the world | `passengers-untouched` |
 | A berserk transport | Refuses to unload | Every order refused | none: a script can't give an order |
-| An aircraft or a rocketeer flies over the gas | Unaffected | `^Berserkable` is for ground units and ships, and the rocketeer never lands | none |
+| An aircraft or a rocketeer flies over the gas, or a helicopter stands in it | Unaffected | Vehicles, soldiers and ships inherit `^Berserkable`; an aircraft doesn't, landed or not, and the rocketeer, which never lands, gives it up | none |
+| A dolphin or a giant squid is in the gas | Unaffected | Upstream's rules build each as an actor of its own, not as a ship, so neither inherits `^Berserkable` | none |
 | The drone deploys | It releases the gas at once | `GrantTimedConditionOnDeploy` | `deploy-releases-gas`, through `OrderTimedDeploy` |
 
 ## Alternatives
@@ -208,10 +209,10 @@ here, and which types his files make immune or safe from berserk units is the im
 - **Rules:** `^Berserkable` (`rules/defaults.yaml`): `ExternalCondition@berserk`,
   `Berserkable` with `InvalidTargets: BerserkFriendly` and `PauseOnCondition:
   chronodisable`, `RejectsOrders@berserk`, `WithColoredOverlay@berserk` with a red of
-  our own, and `Targetable@berserkable`, which a frozen unit, one under its parachute and a
-  submerged one drop. `^Vehicle`, `^Infantry` and `^Ship` inherit it; the GI's and the guardian GI's
-  `RejectsOrders@deployment` also need `!berserk`. `^BerserkFriendly` adds a
-  `Targetable@BerserkFriendly` that a frozen actor drops.
+  our own, and `Targetable@berserkable`, which a frozen unit, one under its parachute, one that
+  a tractor beam holds in the air and a submerged one drop. `^Vehicle`, `^Infantry` and `^Ship`
+  inherit it; the GI's and the guardian GI's `RejectsOrders@deployment` also need `!berserk`.
+  `^BerserkFriendly` adds a `Targetable@BerserkFriendly` that a frozen actor drops.
 - **`caos`** (`rules/yuri-vehicles.yaml`) and its weapon `ChaosAttack`, the name the
   importer matches (`weapons/psychic.yaml`): `AreaFire`, a `Berserk` warhead and the gas's
   `CreateEffect`; the deploy as above, both in `rules/frozen.yaml` where the freeze lint
@@ -242,3 +243,5 @@ depends on it; each case is shown to fail under a break of the rules.
    player's, as upstream's units never retaliate against their own side.
 4. Does the original's drone fire at enemies on its own, as well as when deployed? Ours
    does both.
+5. Does the original's gas reach a helicopter that stands in it, a dolphin or a giant squid?
+   Ours spares all three.
