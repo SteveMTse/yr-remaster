@@ -358,7 +358,7 @@ disk:
 		Prerequisites: ~yaweap, yatech
 		Description: actor-disk.description
 	Selectable:
-		Bounds: 1448, 1448, 0, -482
+		Bounds: 2413, 2896, 0, -482
 	Aircraft:
 		CruiseAltitude: 2048
 		TurnSpeed: 20
@@ -393,6 +393,9 @@ disk:
 	RenderSprites:
 	RenderVoxels:
 	WithVoxelBody:
+	# A whole turn in 32 ticks (docs/design/disc-drain.md, "How it looks").
+	WithSpinningVoxel:
+		TurnSpeed: 32
 	Hovers:
 		BobDistance: -10
 	# Each drain that takes grants this for its hold's window, so the drain shows only while the disc drains.

@@ -8,9 +8,10 @@ This note fixes the approach, the interfaces and the tests before any of it is b
 
 Sources: the engine's code, read in its source; ModEnc's public pages on `DrainWeapon`,
 `Drainable`, `DrainMoneyAmount`, `DrainMoneyFrameDelay`, `DrainAnimationType`,
-`BalloonHover`, `Vertical`, `Powered` and `ElectricAssault`; upstream's Kirov; Wenbo's files,
-through the importer, for every number and for which buildings can be drained. None of these
-is typed here.
+`BalloonHover`, `Vertical`, `Powered`, `ElectricAssault`, `TurretSpins` and `DiskLaser`;
+upstream's Kirov; `UnitClass::Rotation_AI` in EA's published source of the first Red Alert;
+Wenbo's files, through the importer, for every number and for which buildings can be drained.
+None of these is typed here.
 
 ## What the original does (ModEnc)
 
@@ -91,6 +92,18 @@ is typed here.
   its files give it: money for a refinery, its owner's power for one whose power isn't
   negative, and the building's own power for one that is neither.
 
+## How it looks
+
+- The disc is two voxels: its rim, which is the body (`idle`), and the dome in its middle,
+  its turret. `WithSpinningVoxel` draws the dome and turns it all the time, as the original
+  turns the turret of a type with `TurretSpins`. It is drawing only: ours fires its laser in
+  any direction (`FacingTolerance`), so no shot waits for the dome.
+- How fast the original turns it isn't documented. Ours takes the speed at which EA's first
+  Red Alert turns a radar dish, 8 of its 256 facings a frame, which is 32 of OpenRA's 1,024.
+- The original's laser draws a ring of light around the disc while it charges, and its beam
+  leaves from that ring (`DiskLaser`). Ours draws the beam alone, from the disc's middle;
+  M5 draws the ring, with the other beams' looks.
+
 ## Edge cases
 
 | Edge | What happens | Why | Case |
@@ -132,11 +145,18 @@ is typed here.
 - **`GrantConditionOnAttack`** for the drain animation: it shows the animation whenever the
   drain fires, also beside a building, and its delay would be a number of ours to keep
   longer than the import's reload.
+- **A `Turreted` disc with `WithVoxelTurret`** for the dome: the engine's turret turns to a
+  target or back to the front, and has no way to keep turning; it would also be state of the
+  simulation, which nothing but the drawing reads.
 - **A vehicle with a hover locomotor:** OpenRA's ground locomotors can't hover over a
   building; upstream's Kirov already shows how a hovering craft attacks (D-127).
 
 ## Interfaces
 
+- **`WithSpinningVoxel`** (`OpenRA.Mods.YR/Traits/Render/WithSpinningVoxel.cs`):
+  `ConditionalTrait`; draws the voxel sequence `Sequence` of the actor's `RenderVoxels`, turned
+  by `TurnSpeed` for every tick of the world, so every disc's dome turns in step and a paused
+  game stops them. In a preview it stands still.
 - **`DrainWarhead`** (`OpenRA.Mods.YR/Warheads/DrainWarhead.cs`): `Warhead`; like
   `TemporalWarhead`, acts on the actor the weapon was aimed at, needs a firer, and needs
   the weapon's `ReloadDelay` to be at least one. Calls `Drainable.Drain(self, firer,
