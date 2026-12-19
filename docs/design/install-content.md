@@ -116,7 +116,7 @@ When the source is an identified release, each file comes from that release's ow
 `Copy` entries, as the engine's `CopySourceAction` reads them, and from its `CopyWhole`
 entries, our action that copies the same way ([mac-app.md](mac-app.md)):
 `<source>/<action's folder>/<entry value>`, resolved case-insensitively segment by
-segment (Wenbo's copy has `THEME.MIX`; Origin's entry says `theme.mix`). So a
+segment, since the names in a copy may differ in case from a release's entries. So a
 renamed copy (cnc's Covert Ops installs `scores-covertops.mix` from `SCORES.MIX`)
 or one from a subfolder (d2k's `Copy: Dune 2000/data`) is found where the engine
 finds it.
