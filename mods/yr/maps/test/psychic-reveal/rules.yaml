@@ -55,8 +55,9 @@ gunner:
 	Armament@elite:
 		Weapon: TestGun
 
-# A gunner that fires at will, at what comes within its reach.
+# A gunner that fires at will, at what comes within its reach. Enemy is no one's to play, so its units take the stance
+# for a computer's.
 hunter:
 	Inherits: gunner
 	AutoTarget:
-		InitialStance: AttackAnything
+		InitialStanceAI: AttackAnything

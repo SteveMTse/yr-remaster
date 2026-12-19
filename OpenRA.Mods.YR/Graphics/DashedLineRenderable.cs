@@ -57,8 +57,11 @@ namespace OpenRA.Mods.YR.Graphics
 			var a = wr.Viewport.WorldToViewPx(wr.Screen3DPosition(Pos));
 			var b = wr.Viewport.WorldToViewPx(wr.Screen3DPosition(to));
 
+			// A line may cross the whole map, and only the dashes on the screen, or reaching onto it, need drawing.
+			var screen = wr.Viewport.WorldToViewPx(wr.Viewport.BottomRight);
+			var bounds = Rectangle.FromLTRB(-width, -width, screen.X + width, screen.Y + width);
 			DashBuffer.Clear();
-			Dashes.Along(a, b, dashLength, dashLength, DashBuffer);
+			Dashes.Along(a, b, dashLength, dashLength, DashBuffer, bounds);
 
 			foreach (var (start, end) in DashBuffer)
 				Game.Renderer.RgbaColorRenderer.DrawLine(start, end, width, color);

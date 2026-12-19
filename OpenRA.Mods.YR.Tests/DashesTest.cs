@@ -13,11 +13,12 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Graphics;
+using OpenRA.Primitives;
 
 namespace OpenRA.Mods.YR.Tests
 {
 	// The psychic sensor's lines are dashed (D-094): each dash starts a dash and a gap after the last, from the
-	// line's start, and the last is cut at its end.
+	// line's start, and the last is cut at its end. Within bounds, only the dashes that touch them are kept, each whole.
 	[TestFixture]
 	public class DashesTest
 	{
@@ -147,6 +148,93 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			var error = Assert.Throws<ArgumentNullException>(() => Dashes.Along(new float2(0, 0), new float2(10, 0), 6, 6, null));
 			Assert.That(error.ParamName, Is.EqualTo("dashes"));
+		}
+
+		static List<(float2 Start, float2 End)> AlongWithin(Rectangle bounds, float2 from, float2 to, float dash, float gap)
+		{
+			var dashes = new List<(float2 Start, float2 End)>();
+			Dashes.Along(from, to, dash, gap, dashes, bounds);
+			return dashes;
+		}
+
+		[Test]
+		public void ALineWithinTheBoundsKeepsEveryDash()
+		{
+			AssertDashes(AlongWithin(Rectangle.FromLTRB(-8, -8, 40, 8), new float2(0, 0), new float2(32, 0), 4, 4),
+				(0, 0, 4, 0), (8, 0, 12, 0), (16, 0, 20, 0), (24, 0, 28, 0));
+		}
+
+		[Test]
+		public void ALineWhollyOutsideTheBoundsHasNoDashes()
+		{
+			AssertDashes(AlongWithin(Rectangle.FromLTRB(64, 64, 128, 128), new float2(0, 0), new float2(32, 0), 4, 4));
+		}
+
+		[Test]
+		public void OnlyTheDashesBeforeTheRightEdgeAreKept()
+		{
+			AssertDashes(AlongWithin(Rectangle.FromLTRB(-8, -8, 14, 8), new float2(0, 0), new float2(32, 0), 4, 4),
+				(0, 0, 4, 0), (8, 0, 12, 0));
+		}
+
+		[Test]
+		public void OnlyTheDashesAfterTheLeftEdgeAreKept()
+		{
+			AssertDashes(AlongWithin(Rectangle.FromLTRB(14, -8, 64, 8), new float2(0, 0), new float2(32, 0), 4, 4),
+				(16, 0, 20, 0), (24, 0, 28, 0));
+		}
+
+		[Test]
+		public void ADashAcrossAnEdgeIsKeptWhole()
+		{
+			AssertDashes(AlongWithin(Rectangle.FromLTRB(10, -8, 64, 8), new float2(0, 0), new float2(32, 0), 4, 4),
+				(8, 0, 12, 0), (16, 0, 20, 0), (24, 0, 28, 0));
+		}
+
+		[Test]
+		public void ADashThatEndsOnAnEdgeIsKept()
+		{
+			AssertDashes(AlongWithin(Rectangle.FromLTRB(12, -8, 64, 8), new float2(0, 0), new float2(32, 0), 4, 4),
+				(8, 0, 12, 0), (16, 0, 20, 0), (24, 0, 28, 0));
+		}
+
+		[Test]
+		public void AGapThatSpansTheBoundsLeavesNoDash()
+		{
+			AssertDashes(AlongWithin(Rectangle.FromLTRB(5, -8, 7, 8), new float2(0, 0), new float2(32, 0), 4, 4));
+		}
+
+		[Test]
+		public void AVerticalLineBesideTheBoundsHasNone()
+		{
+			AssertDashes(AlongWithin(Rectangle.FromLTRB(0, 0, 32, 64), new float2(40, 0), new float2(40, 32), 4, 4));
+		}
+
+		[Test]
+		public void AVerticalLineThroughTheBoundsKeepsOnlyTheDashesInThem()
+		{
+			AssertDashes(AlongWithin(Rectangle.FromLTRB(0, 14, 16, 22), new float2(8, 0), new float2(8, 32), 4, 4),
+				(8, 16, 8, 20));
+		}
+
+		[Test]
+		public void ADiagonalLineThatPassesACornerHasNone()
+		{
+			AssertDashes(AlongWithin(Rectangle.FromLTRB(0, 0, 8, 8), new float2(0, 32), new float2(32, 0), 4, 4));
+		}
+
+		[Test]
+		public void ADiagonalLineKeepsItsDashesUpToWhereItLeavesTheBounds()
+		{
+			AssertDashes(AlongWithin(Rectangle.FromLTRB(0, 0, 13, 100), new float2(0, 0), new float2(24, 32), 5, 5),
+				(0, 0, 3, 4), (6, 8, 9, 12), (12, 16, 15, 20));
+		}
+
+		[Test]
+		public void ALineRunningBackwardsKeepsItsDashesFromItsStart()
+		{
+			AssertDashes(AlongWithin(Rectangle.FromLTRB(-8, -8, 14, 8), new float2(32, 0), new float2(0, 0), 4, 4),
+				(16, 0, 12, 0), (8, 0, 4, 0));
 		}
 	}
 }

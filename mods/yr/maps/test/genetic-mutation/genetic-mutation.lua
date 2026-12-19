@@ -27,6 +27,8 @@
      brute-mutates            an enemy brute the blast kills rises as Tester's;
      cell-taken               a tank that takes the dead conscript's cell before the animation ends leaves the brute
                               to stand beside it;
+     sub-cell-taken           a soldier that takes the dead conscript's place on its cell leaves the brute to rise on
+                              another place of the same cell;
      other-death-stays        a conscript killed by bullets dies as it does, while one killed by the mutation's death
                               type rises;
      paused-without-power     the mutator's charge holds while Tester has no plant and ends once a new one stands;
@@ -135,7 +137,7 @@ WhenBrutesOn = function(case, player, cell, count, onCount)
 			local brutes = #BrutesOn(player, cell)
 			if brutes ~= count then
 				TestMap.Report(case, false, brutes .. " of " .. player.InternalName .. "'s brutes stood on the cell, "
-					.. "where " .. count .. " were expected")
+					.. "where the case expected " .. count)
 				return
 			end
 
