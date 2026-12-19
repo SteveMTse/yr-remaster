@@ -10,7 +10,6 @@
 #endregion
 
 using OpenRA.Mods.YR.Traits;
-using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Missions
 {
@@ -60,7 +59,7 @@ namespace OpenRA.Mods.YR.Missions
 
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{
-			return !moment.SourceOwner.IsAlliedWith(moment.Carrier.Owner);
+			return !moment.SourceOwner.IsAlliedWith(moment.CarrierOwner);
 		}
 	}
 
@@ -82,8 +81,7 @@ namespace OpenRA.Mods.YR.Missions
 
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{
-			var health = moment.Carrier.TraitOrDefault<IHealth>();
-			return health != null && health.HP <= health.MaxHP / 4;
+			return moment.CarrierHP <= moment.CarrierMaxHP / 4;
 		}
 	}
 
@@ -105,7 +103,7 @@ namespace OpenRA.Mods.YR.Missions
 
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{
-			return moment.SourceOwner != null && !moment.SourceOwner.IsAlliedWith(moment.Carrier.Owner);
+			return moment.SourceOwner != null && !moment.SourceOwner.IsAlliedWith(moment.CarrierOwner);
 		}
 	}
 
@@ -116,7 +114,7 @@ namespace OpenRA.Mods.YR.Missions
 
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{
-			return !moment.Carrier.Trait<MissionActor>().WasInfiltrated;
+			return !moment.WasInfiltrated;
 		}
 	}
 

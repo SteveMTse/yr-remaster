@@ -93,6 +93,10 @@ house; an event with a house of its own speaks of that one, and -1 there is `Any
 **The countdown** runs from the moment its time is set. The timer's own actions stop it and have it run on; it runs out
 once.
 
+**As it was then.** By the time that a trigger looks at an occurrence, the carrier may be dead, and have neither health
+nor owner. So whoever raises one says with it whose the carrier was, what health it had and whether a spy or an engineer
+had got in.
+
 ## The events
 
 Each is a class `<Name>Event` in `OpenRA.Mods.YR/Missions/Events/`, named as `trigger_types.toml` names its number, and
@@ -354,13 +358,13 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 - `MissionGoals`: `End(isWon)`. `MissionGoalBook` is its logic apart from the world: `Note(trigger)`, `Win()`,
   `FirstOpen`.
 - `MissionMoment`, a read-only structure: `Occurrence`, `Carrier` (the actor, or null for a cell), `Source` (who did it,
-  or null), `SourceOwner` (kept apart, as the source may be dead or have changed hands). The tick's look is
-  `Occurrence.None`.
+  or null), and what each of them was then: `SourceOwner`, `CarrierOwner`, `CarrierHP`, `CarrierMaxHP`,
+  `WasInfiltrated`. The tick's look is `Occurrence.None`.
 - `MissionEvent`: `ListensTo`, `IsCondition` (a variable check), `StartClock(state)`, `IsMet(trigger, in moment)`.
 - `MissionAction`: `Run(trigger, in moment)`.
 - `MissionTrigger`: `Info`, `Tag`, `State`, `Mission` (the trait), `Enable()`, `Disable()`, `Destroy()`, `Run(in
   moment)`.
-- `MissionTag`: `Info`, its triggers, its carriers; `Attach(actor)`, `Detach(actor)`.
+- `MissionTag`: `Info`, its triggers, its carriers; `Attach(actor)`, `Detach(actor)`, `Force(trigger, in moment)`.
 - `MissionTriggers`: `State`, `Census`, `Human` (the player's house), `House(name)`, `Means(name, player)`,
   `Waypoint(number)`; the traits beside it, `Teams`, `Houses`, `Goals` and `View`, for the actions.
 - `MissionView`: `JumpTo(cell)`, `GlideTo(cell, speed)`, `LockInput()`, `UnlockInput()`, `BlackOutRadar(ticks)`,
@@ -642,7 +646,8 @@ importer, as its own comment asks, and ours a subclass of that.
 | Case | What happens | Checked by |
 | --- | --- | --- |
 | A carrier dies and something waits for "destroyed" and a variable | the death is remembered only if the variable was already set | unit test |
-| A carrier changes hands | it keeps its tag; `Destroyed` doesn't count it | unit test, test map |
+| A carrier changes hands | it keeps its tag; `Destroyed` doesn't count it | test map |
+| A carrier dies in the tick in which it is hit | the events are met by what it was as it was hit | unit test |
 | A trigger destroys the tag it belongs to | its actions run to the end | unit test |
 | A trigger forces itself, or two force each other | the second spring is left out | unit test |
 | A trigger or an action names something the mission hasn't got | the import leaves it out and says so; `CheckMissionTriggers`, a lint, refuses a name that nothing has | unit test |
