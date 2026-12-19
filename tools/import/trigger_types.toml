@@ -1,0 +1,432 @@
+# What the numbers in a mission map's triggers and team scripts mean (docs/design/mission-triggers.md).
+# The meanings come from public modding documentation, in our own words: ModEnc's pages on events, actions,
+# script actions and AI triggers, and the tables of FinalAlert 2, which EA published under the GPL
+# (docs/CREDITS.md).
+#
+# Each line of [events], [actions] and [script-actions] is a number and what it stands for: a name, then the kind
+# of each value it takes. An event takes one value, and the name of a type after it where its code says so; an
+# action takes one value, then its last field, which is a waypoint for most actions that use it; a script action
+# takes one. "-" stands for a value that nothing reads, whatever it holds. A kind that `triggers_dump.py` knows,
+# such as a house or a building, becomes the name of the thing; one of the tables under [values] becomes a word of
+# that table; any other kind is a plain number.
+
+# The sections the game itself gives a map. What is left, but for the sections that one of these names, is rules
+# the map changes for itself.
+[map]
+sections = [
+    "Actions", "AITriggerTypes", "AITriggerTypesEnable", "Aircraft", "Basic", "CellTags", "Digest", "Events",
+    "Header", "Houses", "Infantry", "IsoMapPack5", "Lighting", "Map", "OverlayDataPack", "OverlayPack", "Preview",
+    "PreviewPack", "Ranking", "ScriptTypes", "Smudge", "SpecialFlags", "Structures", "Tags", "TaskForces",
+    "TeamTypes", "Terrain", "Triggers", "Tubes", "Units", "VariableNames", "Waypoints",
+]
+
+[events]
+0 = ["never"]
+1 = ["entered-by", "house"]
+2 = ["spied-on"]
+3 = ["thieved-by", "house"]
+4 = ["discovered-by-player"]
+5 = ["house-discovered", "house"]
+6 = ["attacked-by-anyone"]
+7 = ["destroyed-by-anyone"]
+8 = ["at-once"]
+9 = ["all-units-destroyed", "house"]
+10 = ["all-buildings-destroyed", "house"]
+11 = ["all-destroyed", "house"]
+12 = ["credits-exceed", "credits"]
+13 = ["time-elapsed", "seconds"]
+14 = ["mission-timer-expired"]
+15 = ["buildings-destroyed", "count"]
+16 = ["units-destroyed", "count"]
+17 = ["no-factories-left"]
+18 = ["civilians-evacuated"]
+19 = ["building-built", "building"]
+20 = ["unit-built", "unit"]
+21 = ["infantry-trained", "infantry"]
+22 = ["aircraft-built", "aircraft"]
+23 = ["team-leaves-map", "team"]
+24 = ["zone-entered-by", "house"]
+25 = ["crosses-horizontal-line", "house"]
+26 = ["crosses-vertical-line", "house"]
+27 = ["global-set", "global"]
+28 = ["global-clear", "global"]
+29 = ["destroyed-not-infiltrated"]
+30 = ["low-power", "house"]
+31 = ["bridge-destroyed"]
+32 = ["building-exists", "building"]
+33 = ["selected-by-player"]
+34 = ["comes-near", "waypoint"]
+35 = ["enemy-in-spotlight"]
+36 = ["local-set", "local"]
+37 = ["local-clear", "local"]
+38 = ["first-damaged-in-combat"]
+39 = ["half-health-in-combat"]
+40 = ["quarter-health-in-combat"]
+41 = ["first-damaged"]
+42 = ["half-health"]
+43 = ["quarter-health"]
+44 = ["attacked-by", "house"]
+45 = ["ambient-light-at-most", "percent"]
+46 = ["ambient-light-at-least", "percent"]
+47 = ["mission-time-elapsed", "seconds"]
+48 = ["destroyed"]
+49 = ["picked-up-crate"]
+50 = ["any-crate-picked-up"]
+51 = ["random-delay", "frames"]
+52 = ["credits-below", "credits"]
+53 = ["spied-by-spy-of", "house"]
+54 = ["spied-by-spy-disguised-as", "infantry"]
+55 = ["all-naval-units-destroyed", "house"]
+56 = ["all-land-units-destroyed", "house"]
+57 = ["building-gone", "building"]
+58 = ["full-power", "house"]
+59 = ["entered-or-overflown-by", "house"]
+60 = ["type-exists", "count", "type"]
+61 = ["type-gone", "-", "type"]
+
+[actions]
+0 = ["nothing"]
+1 = ["win", "house"]
+2 = ["lose", "house"]
+3 = ["production-begins", "house"]
+4 = ["create-team", "team"]
+5 = ["destroy-team", "team"]
+6 = ["all-hunt", "house"]
+7 = ["reinforce", "team"]
+8 = ["drop-zone-flare", "-", "waypoint"]
+9 = ["fire-sale", "house"]
+10 = ["play-movie", "movie"]
+11 = ["show-text", "text"]
+12 = ["destroy-trigger", "trigger"]
+13 = ["autocreate-begins", "house"]
+14 = ["change-house", "house"]
+15 = ["allow-win"]
+16 = ["reveal-map"]
+17 = ["reveal-around", "-", "waypoint"]
+18 = ["reveal-zone-of", "-", "waypoint"]
+19 = ["play-sound", "sound"]
+20 = ["play-music", "theme"]
+21 = ["play-speech", "speech"]
+22 = ["force-trigger", "trigger"]
+23 = ["start-timer"]
+24 = ["stop-timer"]
+25 = ["extend-timer", "seconds"]
+26 = ["shorten-timer", "seconds"]
+27 = ["set-timer", "seconds"]
+28 = ["set-global", "global"]
+29 = ["clear-global", "global"]
+30 = ["auto-base-building", "enabled"]
+31 = ["grow-shroud"]
+32 = ["destroy-attached"]
+33 = ["give-superweapon-once", "superweapon"]
+34 = ["give-superweapon", "superweapon"]
+35 = ["prefer-target", "target"]
+36 = ["all-change-house", "house"]
+37 = ["make-ally", "house"]
+38 = ["make-enemy", "house"]
+39 = ["set-radar-zoom", "zoom"]
+40 = ["resize-view", "rectangle"]
+41 = ["play-animation", "animation", "waypoint"]
+42 = ["explosion", "weapon", "waypoint"]
+43 = ["voxel-animation", "voxel", "waypoint"]
+44 = ["start-storm", "frames"]
+45 = ["stop-storm"]
+46 = ["lock-input"]
+47 = ["unlock-input"]
+48 = ["move-camera", "speed", "waypoint"]
+49 = ["zoom-in"]
+50 = ["zoom-out"]
+51 = ["reshroud-map"]
+52 = ["change-spotlight", "behavior"]
+53 = ["enable-trigger", "trigger"]
+54 = ["disable-trigger", "trigger"]
+55 = ["radar-event", "radar-event", "waypoint"]
+56 = ["set-local", "local"]
+57 = ["clear-local", "local"]
+58 = ["meteor-shower", "size", "waypoint"]
+59 = ["reduce-ore", "-", "waypoint"]
+60 = ["sell-building"]
+61 = ["turn-off-building"]
+62 = ["turn-on-building"]
+63 = ["damage-100", "-", "waypoint"]
+64 = ["small-flash", "-", "waypoint"]
+65 = ["medium-flash", "-", "waypoint"]
+66 = ["large-flash", "-", "waypoint"]
+67 = ["announce-win"]
+68 = ["announce-lose"]
+69 = ["force-end"]
+70 = ["destroy-tag", "tag"]
+71 = ["set-ambient-step", "value"]
+72 = ["set-ambient-rate", "value"]
+73 = ["set-ambient-light", "percent"]
+74 = ["ai-triggers-begin", "house"]
+75 = ["ai-triggers-stop", "house"]
+76 = ["ai-team-ratio", "percent"]
+77 = ["aircraft-ratio", "percent"]
+78 = ["infantry-ratio", "percent"]
+79 = ["unit-ratio", "percent"]
+80 = ["reinforce-at", "team", "waypoint"]
+81 = ["wake-self"]
+82 = ["wake-all-sleepers"]
+83 = ["wake-all-harmless"]
+84 = ["wake-group", "group"]
+85 = ["vein-growth", "enabled"]
+86 = ["ore-growth", "enabled"]
+87 = ["ice-growth", "enabled"]
+88 = ["play-particles", "particles", "waypoint"]
+89 = ["remove-particles", "-", "waypoint"]
+90 = ["lightning-strike", "-", "waypoint"]
+91 = ["go-berserk"]
+92 = ["firestorm-on"]
+93 = ["firestorm-off"]
+94 = ["ion-cannon-strike", "-", "waypoint"]
+95 = ["nuke-strike", "-", "waypoint"]
+96 = ["chemical-missile-strike", "-", "waypoint"]
+97 = ["toggle-train-cargo"]
+98 = ["play-sound-somewhere", "sound"]
+99 = ["play-sound-at", "sound", "waypoint"]
+100 = ["play-movie-in-game", "movie"]
+101 = ["reshroud-around", "-", "waypoint"]
+102 = ["lightning-storm", "-", "waypoint"]
+103 = ["timer-text", "text"]
+104 = ["flash-team", "team", "frames"]
+105 = ["talk-bubble", "team", "bubble"]
+106 = ["set-tech-level-of", "type", "tech-level"]
+107 = ["reinforce-by-chronosphere", "team", "waypoint"]
+108 = ["create-crate", "crate", "waypoint"]
+109 = ["iron-curtain", "-", "waypoint"]
+110 = ["pause-game", "seconds"]
+111 = ["evict-occupiers"]
+112 = ["jump-camera", "-", "waypoint"]
+113 = ["cheer", "house"]
+114 = ["open-sidebar-tab", "tab"]
+115 = ["flash-cameo", "type", "frames"]
+116 = ["stop-sounds-at", "-", "waypoint"]
+117 = ["play-movie-paused", "movie"]
+118 = ["clear-smudges"]
+119 = ["destroy-all-of", "house"]
+120 = ["destroy-buildings-of", "house"]
+121 = ["destroy-land-units-of", "house"]
+122 = ["destroy-naval-units-of", "house"]
+123 = ["mind-control-base-of", "house"]
+124 = ["free-mind-controlled-base-of", "house"]
+125 = ["create-building", "type", "waypoint"]
+126 = ["restore-starting-units-of", "house"]
+127 = ["chrono-screen", "frames"]
+128 = ["teleport-all", "-", "waypoint"]
+129 = ["set-superweapon-charge", "superweapon", "percent"]
+130 = ["restore-starting-buildings-of", "house"]
+131 = ["flash-buildings", "type", "frames"]
+132 = ["set-superweapon-recharge", "superweapon", "frames"]
+133 = ["reset-superweapon-recharge", "superweapon"]
+134 = ["reset-superweapon", "superweapon"]
+135 = ["set-preferred-target", "-", "waypoint"]
+136 = ["clear-preferred-target"]
+137 = ["set-base-center", "-", "waypoint"]
+138 = ["clear-base-center"]
+139 = ["blackout-radar", "frames"]
+140 = ["set-defensive-target", "-", "waypoint"]
+141 = ["clear-defensive-target"]
+142 = ["tint-red", "percent"]
+143 = ["tint-green", "percent"]
+144 = ["tint-blue", "percent"]
+145 = ["camera-home"]
+
+# What a script tells its team to do next.
+[script-actions]
+0 = ["attack", "target"]
+1 = ["attack-at", "waypoint"]
+2 = ["go-berserk"]
+3 = ["move-to", "waypoint"]
+4 = ["move-to-cell", "cell"]
+5 = ["guard", "time"]
+6 = ["jump-to-line", "line"]
+7 = ["win"]
+8 = ["unload", "unload"]
+9 = ["deploy"]
+10 = ["follow-friendlies"]
+11 = ["mission", "mission"]
+12 = ["set-global", "global"]
+13 = ["idle-animation", "animation-number"]
+14 = ["load-onto-transport"]
+15 = ["spy-at", "waypoint"]
+16 = ["patrol-to", "waypoint"]
+17 = ["change-script", "script-number"]
+18 = ["change-team", "team-number"]
+19 = ["panic"]
+20 = ["change-house", "house"]
+21 = ["scatter"]
+22 = ["run-to-shroud"]
+23 = ["lose"]
+24 = ["play-speech", "speech-number"]
+25 = ["play-sound", "sound-number"]
+26 = ["play-movie", "movie"]
+27 = ["play-music", "theme-number"]
+28 = ["reduce-ore"]
+29 = ["production-begins"]
+30 = ["fire-sale"]
+31 = ["self-destruct"]
+32 = ["start-storm", "seconds"]
+33 = ["stop-storm"]
+34 = ["center-camera-on-team", "speed"]
+35 = ["reshroud-map", "frames"]
+36 = ["reveal-map", "frames"]
+37 = ["delete-team"]
+38 = ["clear-global", "global"]
+39 = ["set-local", "local"]
+40 = ["clear-local", "local"]
+41 = ["calm-down"]
+42 = ["face", "facing"]
+43 = ["wait-until-loaded"]
+44 = ["unload-truck"]
+45 = ["load-truck"]
+46 = ["attack-building", "wanted-building"]
+47 = ["move-to-building", "wanted-building"]
+48 = ["scout"]
+49 = ["register-success"]
+50 = ["flash", "frames"]
+51 = ["play-animation", "animation"]
+52 = ["talk-bubble", "bubble"]
+53 = ["gather-at-enemy-base"]
+54 = ["regroup-at-own-base"]
+55 = ["iron-curtain-on-team"]
+56 = ["chronoshift-to-building", "wanted-building"]
+57 = ["chronoshift-to-target", "target"]
+58 = ["move-to-own-building", "wanted-building"]
+59 = ["attack-building-at", "waypoint"]
+60 = ["enter-grinder"]
+61 = ["occupy-tank-bunker"]
+62 = ["enter-bio-reactor"]
+63 = ["occupy-battle-bunker"]
+64 = ["garrison-building"]
+
+# The values of the kinds that stand for one of a few fixed things.
+
+[values.target]
+0 = "none"
+1 = "anything"
+2 = "buildings"
+3 = "harvesters-and-refineries"
+4 = "infantry"
+5 = "vehicles"
+6 = "factories"
+7 = "base-defenses"
+8 = "base-threats"
+9 = "power-plants"
+10 = "occupiable-buildings"
+11 = "tech-buildings"
+
+# ModEnc numbers these from 1; the game counts from 0.
+[values.radar-event]
+0 = "combat"
+1 = "other"
+2 = "drop-zone"
+3 = "base-under-attack"
+4 = "miner-under-attack"
+5 = "enemy-sensed"
+6 = "unit-ready"
+7 = "unit-lost"
+8 = "unit-repaired"
+9 = "building-infiltrated"
+10 = "building-captured"
+11 = "beacon-placed"
+12 = "superweapon-detected"
+13 = "superweapon-used"
+14 = "bridge-repaired"
+15 = "garrison-abandoned"
+16 = "ally-under-attack"
+
+[values.unload]
+0 = "keep-all"
+1 = "keep-transports"
+2 = "keep-passengers"
+3 = "keep-none"
+
+[values.mission]
+0 = "sleep"
+1 = "attack"
+2 = "move"
+3 = "queued-move"
+4 = "retreat"
+5 = "guard"
+6 = "sticky"
+7 = "enter"
+8 = "capture"
+9 = "eaten"
+10 = "harvest"
+11 = "area-guard"
+12 = "return"
+13 = "stop"
+14 = "ambush"
+15 = "hunt"
+16 = "unload"
+17 = "sabotage"
+18 = "construction"
+19 = "selling"
+20 = "repair"
+21 = "rescue"
+22 = "missile"
+23 = "harmless"
+24 = "open"
+25 = "patrol"
+26 = "paradrop-approach"
+27 = "paradrop-overfly"
+28 = "wait"
+29 = "attack-again"
+30 = "spy-plane-approach"
+31 = "spy-plane-overfly"
+
+[values.facing]
+0 = "north"
+1 = "north-east"
+2 = "east"
+3 = "south-east"
+4 = "south"
+5 = "south-west"
+6 = "west"
+7 = "north-west"
+
+[values.bubble]
+1 = "generic"
+2 = "question"
+3 = "alert"
+
+# How often a tag's trigger acts: once, once all that carries the tag has met its events, or every time they happen.
+[values.repeat]
+0 = "once"
+1 = "once-all"
+2 = "always"
+
+# The side an AI trigger is for.
+[values.side]
+0 = "any"
+1 = "allied"
+2 = "soviet"
+3 = "yuri"
+
+# Which building of the kind a script sends its team to: the number's multiples of 65536.
+[values.which]
+0 = "least-threat"
+1 = "most-threat"
+2 = "nearest"
+3 = "farthest"
+
+# What an AI trigger waits for, and how it compares what its condition counts.
+[values.condition]
+-1 = "always"
+0 = "enemy-owns"
+1 = "owner-owns"
+2 = "enemy-power-low"
+3 = "enemy-power-out"
+4 = "enemy-credits"
+5 = "iron-curtain-ready"
+6 = "chronosphere-ready"
+7 = "neutral-owns"
+
+[values.comparison]
+0 = "<"
+1 = "<="
+2 = "="
+3 = ">="
+4 = ">"
+5 = "!="
