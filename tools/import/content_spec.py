@@ -20,6 +20,8 @@ _DOTNET_WHITESPACE = (
 )
 # The installer actions InstallFromSourceLogic runs: the Actions of these Install children.
 _ACTION_GROUPS = ("BeforeInstall", "ContentPackage", "AfterInstall")
+# The actions that only copy files: the engine's, and ours that names a file once it is whole (D-241).
+COPY_ACTIONS = frozenset({"Copy", "CopyWhole"})
 
 
 class ContentSpecError(ValueError):
@@ -58,10 +60,10 @@ class IdFile:
 
 @dataclass(frozen=True)
 class CopyEntry:
-    """One file a release's Copy action installs."""
+    """One file that a release installs by copying it."""
 
     destination: str  # name under ^SupportDir|Content/<mod>/
-    source: str  # path inside the release folder: the Copy folder joined with the entry's value
+    source: str  # path inside the release folder: the action's folder joined with the entry's value
 
 
 @dataclass(frozen=True)
@@ -72,7 +74,7 @@ class Release:
     title: str | None  # its value
     id_files: tuple[IdFile, ...]  # empty when it has no IDFiles
     actions: tuple[str, ...] = ()  # the install actions the engine would run, e.g. ("Copy", "Copy")
-    copies: tuple[CopyEntry, ...] = ()  # what its Copy actions install under Content/<mod>/
+    copies: tuple[CopyEntry, ...] = ()  # what its COPY_ACTIONS install under Content/<mod>/
 
 
 @dataclass(frozen=True)
@@ -221,7 +223,7 @@ def read_releases(mods_dir: pathlib.Path, mod_id: str) -> list[Release]:
 
     Raises ContentSpecError if an installer file can't be read or holds a malformed
     Sources reference, IDFiles entry, Offset or Length, a key the engine would merge,
-    inherit or remove, or a Copy action whose entries are unsafe or name no source.
+    inherit or remove, or a copying action whose entries are unsafe or name no source.
     """
     content = _content_mod(mods_dir, mod_id)
     prefix = SUPPORT_CONTENT_PREFIX + mod_id + "/"
@@ -276,10 +278,10 @@ def _release_actions(release: YamlNode) -> tuple[str, ...]:
 
 
 def _release_copies(release: YamlNode, prefix: str, path: pathlib.Path) -> tuple[CopyEntry, ...]:
-    """What this release's Copy actions install under ^SupportDir|Content/<mod>/."""
+    """What this release's COPY_ACTIONS install under ^SupportDir|Content/<mod>/."""
     copies: dict[str, CopyEntry] = {}
     for node in _action_nodes(release):
-        if _action_key(node.key) != "Copy":
+        if _action_key(node.key) not in COPY_ACTIONS:
             continue  # any other action installs nothing this tool can copy
         folder = node.value or ""
         for child in node.children:

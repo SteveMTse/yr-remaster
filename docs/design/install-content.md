@@ -66,7 +66,7 @@ the nested archives are there.
    mount are errors, as is a path that is absolute or has a `..` segment.
 2. In every installer file, any node anywhere whose key starts with
    `^SupportDir|Content/<mod-id>/` names a destination file. That covers `Copy`,
-   `ExtractMscab` and `extract-iscab`/`Extract` actions alike; scanning the whole
+   `CopyWhole`, `ExtractMscab` and `extract-iscab`/`Extract` actions alike; scanning the whole
    file finds a superset of what the engine would run, which is the safe side for
    an installer. If such a node lies below a node keyed `ContentPackage` or
    `ContentPackage@<anything>`, that node's `Name` child is the package
@@ -113,8 +113,9 @@ the same line, in every case. The unit tests pin the quirks.
 ## Finding the source file
 
 When the source is an identified release, each file comes from that release's own
-`Copy` entries, as the engine's `CopySourceAction` reads them:
-`<source>/<Copy folder>/<entry value>`, resolved case-insensitively segment by
+`Copy` entries, as the engine's `CopySourceAction` reads them, and from its `CopyWhole`
+entries, our action that copies the same way ([mac-app.md](mac-app.md)):
+`<source>/<action's folder>/<entry value>`, resolved case-insensitively segment by
 segment (Wenbo's copy has `THEME.MIX`; Origin's entry says `theme.mix`). So a
 renamed copy (cnc's Covert Ops installs `scores-covertops.mix` from `SCORES.MIX`)
 or one from a subfolder (d2k's `Copy: Dune 2000/data`) is found where the engine
@@ -172,7 +173,7 @@ nothing and are skipped. If some release has `IDFiles` and none matches, the run
 stops with exit 1 before anything is copied.
 
 The tool only copies, so the identified release must install by copying: every
-action it would run must be `Copy`. Its actions are the children of `Actions`
+action it would run must be `Copy` or `CopyWhole`. Its actions are the children of `Actions`
 under the release's `Install` → `ContentPackage` (or `ContentPackage@…`),
 `BeforeInstall` and `AfterInstall`, the only ones `InstallFromSourceLogic` runs;
 an action key's `@suffix` is dropped first, as the engine does (`Copy@1` is a
