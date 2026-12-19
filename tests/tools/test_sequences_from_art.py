@@ -304,6 +304,31 @@ SEQUENCE = '[[building.sequence]]\nname = "{name}"\nkey = "{key}"\nfile = "tbmk.
             "list: building row 1 sequence 2: name make repeats sequence 1",
             id="name twice",
         ),
+        pytest.param(
+            building(sequences=SEQUENCE.format(name="dish", key="ActiveAnim") + "whole = false\n"),
+            "list: building row 1 sequence 1: whole: not true",
+            id="whole false",
+        ),
+        pytest.param(
+            building(sequences=SEQUENCE.format(name="make", key="Buildup") + "whole = true\n"),
+            "list: building row 1 sequence 1: whole: Buildup is no animation with a loop",
+            id="whole build-up",
+        ),
+        pytest.param(
+            building(sequences=SEQUENCE.format(name="idle", key="Body") + "whole = true\n"),
+            "list: building row 1 sequence 1: whole: Body is no animation with a loop",
+            id="whole body",
+        ),
+        pytest.param(
+            building(sequences=SEQUENCE.format(name="idle", key="Body") + "depth = 0\n"),
+            "list: building row 1 sequence 1: depth: not a whole number above 0",
+            id="depth zero",
+        ),
+        pytest.param(
+            building(sequences=SEQUENCE.format(name="idle", key="Body") + "depth = true\n"),
+            "list: building row 1 sequence 1: depth: not a whole number above 0",
+            id="depth true",
+        ),
     ],
 )
 def test_a_bad_building_row_is_refused(text: str, message: str) -> None:
@@ -318,6 +343,26 @@ def test_sequence_names_differing_in_case_are_two_sequences() -> None:
     )
     loaded = s.load_list(building(sequences=sequences))
     assert [sequence.name for sequence in loaded.buildings[0].sequences] == ["make", "Make"]
+
+
+def test_a_sequence_is_whole_only_when_its_row_says_so() -> None:
+    sequences = (
+        SEQUENCE.format(name="walls", key="SpecialAnim")
+        + "whole = true\n\n"
+        + SEQUENCE.format(name="dish", key="ActiveAnim")
+    )
+    loaded = s.load_list(building(sequences=sequences))
+    assert [sequence.whole for sequence in loaded.buildings[0].sequences] == [True, False]
+
+
+def test_a_sequence_has_a_depth_of_its_own_only_when_its_row_says_so() -> None:
+    sequences = (
+        SEQUENCE.format(name="idle", key="Body")
+        + "depth = 2\n\n"
+        + SEQUENCE.format(name="dish", key="ActiveAnim")
+    )
+    loaded = s.load_list(building(sequences=sequences))
+    assert [sequence.depth for sequence in loaded.buildings[0].sequences] == [2, None]
 
 
 def test_listed_soldiers_get_their_art_sequences_and_speeds() -> None:
