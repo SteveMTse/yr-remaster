@@ -1370,13 +1370,15 @@ def _import_general(
     """Import each `[[general]]` row's key from its section into the actors that have its trait (D-059).
 
     A row that names `with_trait` sets only the actors whose node also has that trait, and one that names an
-    `actor` sets only that actor (D-096).
+    `actor` sets only that actor (D-096). Where the files lack the section or the key, the field keeps its
+    hand-written value, and the import says so.
     """
     for row in mapping.general_rows:
         section = rules.section(row.section)
-        if section is None:
+        if section is None or section.get(row.ini) is None:
+            missing = f"[{row.section}]" if section is None else f"[{row.section}] {row.ini}"
             whom = f"every {row.trait}" if row.actor is None else f"{row.actor}'s {row.trait}"
-            summary.kept.append(f"[{row.section}]: missing, so {whom} keeps its hand-written {row.field}")
+            summary.kept.append(f"{missing}: missing, so {whom} keeps its hand-written {row.field}")
             continue
         text = _read(section, row.ini, row.conversion, summary)
         if text is None:
@@ -1761,13 +1763,15 @@ def _import_verses(
     """Import the INI warhead's Verses into the Versus below `path` in `tree`.
 
     The Versus says what share of one damage type each armour type takes; an INI warhead with no section or no
-    Verses leaves the hand-written Versus alone.
+    Verses leaves the hand-written Versus alone, and the import says so.
     """
     warhead_section = rules.section(warhead_name)
     if warhead_section is None:
+        summary.kept.append(f"[{warhead_name}]: missing, so {path[0]} keeps its hand-written Versus")
         return
     verses = warhead_section.get("Verses")
     if verses is None:
+        summary.kept.append(f"[{warhead_name}] Verses: missing, so {path[0]} keeps its hand-written Versus")
         return
     verses_by_armor = _converted(verses.text, versus, warhead_section.name, "Verses", summary)
     if verses_by_armor is None:
@@ -1790,11 +1794,13 @@ def _import_spread(
 
     The damage falls off from the whole at the centre to `PercentAtMax` of it, the whole if the warhead names
     none, at `CellSpread` cells. A warhead with no section or no spread keeps the hand-written Range and
-    Falloff, as does one whose spread or share can't be read.
+    Falloff, as does one whose spread or share can't be read, and the import says so.
     """
     section = rules.section(warhead_name)
     spread = None if section is None else section.get("CellSpread")
     if section is None or spread is None:
+        missing = f"[{warhead_name}]" if section is None else f"[{warhead_name}] CellSpread"
+        summary.kept.append(f"{missing}: missing, so {path[0]} keeps its hand-written Range and Falloff")
         return
     cells = _converted(spread.text, CONVERSIONS["cells"], section.name, "CellSpread", summary)
     if cells is None:
@@ -1962,8 +1968,8 @@ def _import_general_warhead(
     that warhead's Versus from the Verses of the INI warhead `warhead_name`, and with `spread` its spread too.
 
     A weapon without exactly one damage warhead keeps its hand-written damage, and one whose INI warhead
-    has no name keeps its hand-written Versus and spread. An override that sets fields of a warhead must
-    repeat its type.
+    has no name keeps its hand-written Versus and spread, and the import says so. An override that sets
+    fields of a warhead must repeat its type.
     """
     damage_key = _one_damage_warhead(node, mapping, summary)
     if damage_key is None:
@@ -1980,8 +1986,10 @@ def _import_general_warhead(
             string_keys=string_keys,
         )
 
-    # Without a named warhead, the hand-written Versus stands.
-    if warhead_name is not None:
+    if warhead_name is None:
+        fields = "Versus, Range and Falloff" if spread else "Versus"
+        summary.kept.append(f"{weapon_key}: the files name no warhead, so it keeps its hand-written {fields}")
+    else:
         _import_verses(
             rules,
             warhead_name,
