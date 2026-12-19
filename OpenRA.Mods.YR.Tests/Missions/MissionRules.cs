@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -59,6 +60,30 @@ namespace OpenRA.Mods.YR.Tests
 		public static MissionState Play(MissionTriggersInfo info, string difficulty = "normal", int seed = 1)
 		{
 			return new MissionState(info, difficulty, new MersenneTwister(seed), null);
+		}
+
+		/// <summary>A script whose steps are each given as their name and then their fields, such as "Guard Tenths=1".</summary>
+		public static MissionScriptInfo Script(string steps)
+		{
+			return MissionYaml.Load(new MissionScriptInfo("script"), Node("script", "", Parts("Steps", steps)));
+		}
+
+		/// <summary>A script with steps that no rules can name.</summary>
+		public static MissionScriptInfo Script(params MissionStep[] steps)
+		{
+			var script = new MissionScriptInfo("script");
+			typeof(MissionScriptInfo).GetField(nameof(MissionScriptInfo.Steps)).SetValue(script, steps);
+			return script;
+		}
+
+		/// <summary>A type of team with these members, and one field more if <paramref name="field"/> names one.</summary>
+		public static MissionTeamInfo TeamType(string members, string field = null, string value = "true")
+		{
+			var nodes = new List<MiniYamlNode> { Node("House", "Blue"), Node("Script", "script"), Node("Members", members) };
+			if (field != null)
+				nodes.Add(Node(field, value));
+
+			return MissionYaml.Load(new MissionTeamInfo("type"), Node("type", "", nodes.ToArray()));
 		}
 
 		public static void Tick(this MissionState mission, int ticks)
