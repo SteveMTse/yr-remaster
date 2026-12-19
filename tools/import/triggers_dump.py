@@ -37,7 +37,7 @@ from typing import TypeAlias
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from ini import IniError, IniFile, read_ini
+from ini import IniError, IniFile, IniSection, read_ini
 from output_paths import OutputPathError, check_output_path, write_atomically
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -75,6 +75,10 @@ REFERENCES = frozenset(("tag", "team", "trigger"))
 NAMES = frozenset(("sound", "speech", "text", "theme", "type"))
 
 NUMBER_AND_TYPE = "2"  # the code of an event whose value the name of a type follows
+
+SKILL = "IQ"  # the rules' section that says from which skill on a house does each thing by itself
+HIGHEST_SKILL = "maxiqlevels"  # and its one key that names no such thing, in lower case
+NO_GROUP = -1  # the group of a team that is of its task force's, and of a task force that is of none
 
 NUMBER = re.compile(r"-?[0-9]+")
 WAYPOINT = re.compile(r"[A-Z]+")
@@ -170,7 +174,8 @@ def _all_text(words: Sequence[object]) -> bool:
 
 
 class NumberedNames:
-    """The names that the numbers in one map stand for: the rules' lists in order, then what the map adds."""
+    """What the numbers in one map stand for: the names in the rules' lists, then those the map adds to them;
+    and what a house of a given skill does by itself."""
 
     def __init__(self, rules: IniFile, art: IniFile, mission: IniFile) -> None:
         self._names: dict[str, list[str]] = {}
@@ -179,6 +184,8 @@ class NumberedNames:
             known = {name.casefold() for name in names}
             names += [name for name in mission.type_list(section) if name.casefold() not in known]
             self._names[kind] = names
+        skill = rules.section(SKILL)
+        self._automatic = [] if skill is None else _skills(skill)
 
     def name(self, kind: str, number: int) -> str:
         """The name of thing `number` of a kind in `LISTS`; ValueError where its list has no such number."""
@@ -186,6 +193,16 @@ class NumberedNames:
         if not 0 <= number < len(names):
             raise ValueError(f"no {kind} {number}")
         return names[number]
+
+    def automatic(self, skill: int) -> list[str]:
+        """What a house of this skill does without being told, by the rules' names, in their order."""
+        return [name for name, least in self._automatic if skill >= least]
+
+
+def _skills(section: IniSection) -> list[tuple[str, int]]:
+    """Each thing the section names, with the least skill at which a house does it."""
+    keys = section.keys()
+    return [(key, _number(section.require(key).text)) for key in keys if key.casefold() != HIGHEST_SKILL]
 
 
 class MissionReader:
@@ -287,8 +304,14 @@ class MissionReader:
         team: dict[str, Json] = {
             word: self._value(name, key, readers.get(key, _number)) for key, word in TEAM_KEYS.items()
         }
+        if team["group"] in (None, NO_GROUP):
+            team["group"] = self._group_of(self._value(name, "TaskForce"))
         others = [key for key, _ in self._lines(name) if key not in TEAM_KEYS]
         return {**team, "flags": [key for key in others if self._value(name, key, _yes)]}
+
+    def _group_of(self, task_force: Json) -> Json:
+        group = self._value(task_force, "Group", _number) if isinstance(task_force, str) else None
+        return NO_GROUP if group is None else group
 
     def tags(self) -> dict[str, Json]:
         """Every tag by its ID, each with the cells, objects and teams that carry it."""
@@ -384,13 +407,15 @@ class MissionReader:
             with self._reading(name, key) as text:
                 kind, x, y = _fields(text, 3)
                 base.append([kind, _number(x), _number(y)])
+        skill = self._value(name, "IQ", _number)
         return {
             "country": self._value(name, "Country"),
             "player": self._value(name, "PlayerControl", _yes),
             "allies": self._value(name, "Allies", lambda text: [*text.split(",")]),
             "credits": self._value(name, "Credits", _number),
             "tech-level": self._value(name, "TechLevel", _number),
-            "iq": self._value(name, "IQ", _number),
+            "iq": skill,
+            "automatic": [*self._names.automatic(skill)] if isinstance(skill, int) else [],
             "edge": self._value(name, "Edge"),
             "color": self._value(name, "Color"),
             "percent-built": self._value(name, "PercentBuilt", _number),

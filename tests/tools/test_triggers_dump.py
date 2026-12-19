@@ -36,6 +36,10 @@ RULES = """\
 0=TBOOM
 [VoxelAnims]
 0=TDebris
+[IQ]
+MaxIQLevels=5
+TProduction=5
+TGuardArea=2
 """
 
 ART = "[Movies]\n0=tintro\n1=toutro\n"
@@ -159,6 +163,7 @@ GRAPH: dict[str, t.Json] = {
             "credits": 50,
             "tech-level": 10,
             "iq": 0,
+            "automatic": [],
             "edge": "South",
             "color": "TBlue",
             "percent-built": 0,
@@ -171,6 +176,7 @@ GRAPH: dict[str, t.Json] = {
             "credits": 0,
             "tech-level": 9,
             "iq": 5,
+            "automatic": ["TProduction", "TGuardArea"],
             "edge": "North",
             "color": "TRed",
             "percent-built": 100,
@@ -460,6 +466,49 @@ def test_a_team_may_leave_out_its_script_and_where_it_comes_in() -> None:
     mission = _changed("Script=01000020\n", "").replace("Waypoint=AB\n", "")
     team = _reader(mission).team("01000010")
     assert (team["script"], team["waypoint"]) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("team", "task_force", "group"),
+    [
+        pytest.param("Group=3\n", "Group=4\n", 3, id="its-own"),
+        pytest.param("Group=-2\n", "Group=4\n", -2, id="any"),
+        pytest.param("Group=-1\n", "Group=4\n", 4, id="its-task-force-s"),
+        pytest.param("", "Group=4\n", 4, id="its-task-force-s-where-it-says-nothing"),
+        pytest.param("Group=-1\n", "Group=-1\n", -1, id="none"),
+        pytest.param("Group=-1\n", "", -1, id="none-where-neither-says"),
+    ],
+)
+def test_a_team_s_group_is_its_own_or_its_task_force_s(team: str, task_force: str, group: int) -> None:
+    mission = _changed("Priority=4\nGroup=-1\n", f"Priority=4\n{team}").replace(
+        "1=4,TSOLDIER\nGroup=-1\n", f"1=4,TSOLDIER\n{task_force}"
+    )
+    assert _reader(mission).team("01000010")["group"] == group
+
+
+def test_a_team_without_its_task_force_is_of_no_group_by_itself() -> None:
+    assert _reader(_changed("TaskForce=01000030\n", "")).team("01000010")["group"] == -1
+
+
+@pytest.mark.parametrize(
+    ("skill", "automatic"),
+    [
+        pytest.param("IQ=1\n", [], id="below-the-least"),
+        pytest.param("IQ=2\n", ["TGuardArea"], id="one-s-least"),
+        pytest.param("IQ=4\n", ["TGuardArea"], id="between-two"),
+        pytest.param("", [], id="none-given"),
+    ],
+)
+def test_a_house_does_by_itself_what_its_skill_allows(skill: str, automatic: list[t.Json]) -> None:
+    houses = _reader(_changed("IQ=5\n", skill)).graph()["houses"]
+    assert isinstance(houses, dict)
+    house = houses["Red Base"]
+    assert isinstance(house, dict)
+    assert house["automatic"] == automatic
+
+
+def test_a_house_does_nothing_by_itself_where_the_rules_say_nothing_of_it() -> None:
+    assert t.NumberedNames(parse_ini(""), parse_ini(""), parse_ini("")).automatic(5) == []
 
 
 @pytest.mark.parametrize(

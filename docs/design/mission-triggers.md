@@ -23,12 +23,12 @@ name follow the rules' entries, but for those the rules list already.
 | `map` | the map's name in lower case, without `.map` |
 | `size` | `[width, height]`, which say where the engine's map has a cell |
 | `basic` | every key of `[Basic]` with its text as written: the player's house, the next mission, the movies |
-| `houses` | by name: `country`, `player` (whether a person may play it), `allies`, `credits`, `tech-level`, `iq`, `edge`, `color`, `percent-built`, and `base`, the buildings it means to have as `[type, x, y]` in order |
+| `houses` | by name: `country`, `player` (whether a person may play it), `allies`, `credits`, `tech-level`, `iq`, `automatic` (what it does without being told, by the keys of the rules' `[IQ]`), `edge`, `color`, `percent-built`, and `base`, the buildings it means to have as `[type, x, y]` in order |
 | `variables` | by number: `name`, and `set`, whether it starts set |
 | `waypoints` | by number: `[x, y]` |
 | `triggers` | by ID: `name`, `house` (a country), `linked` (the ID of the trigger that starts with it, or null), `disabled`, `difficulties` (those of `easy`, `medium` and `hard` it exists in), `events` and `actions` |
 | `tags` | by ID: `name`, `trigger`, `repeat`, and what carries it: `cells` as `[x, y]`, `objects`, and `teams` by ID |
-| `teams` | by ID: `name`, `house` (a country), `script`, `members` as `[type, count]`, `waypoint`, `transport-waypoint`, `tag`, `max`, `priority`, `group`, `tech-level`, `veterancy`, `mind-control-decision`, and `flags`, the keys the map sets to yes |
+| `teams` | by ID: `name`, `house` (a country), `script`, `members` as `[type, count]`, `waypoint`, `transport-waypoint`, `tag`, `max`, `priority`, `group` (its task force's where it has none of its own), `tech-level`, `veterancy`, `mind-control-decision`, and `flags`, the keys the map sets to yes |
 | `scripts` | by ID: `name` and `steps` |
 | `ai-triggers` | by ID: `name`, `enabled`, `teams` (one or two IDs), `house`, `tech-level`, `condition`, `object`, `comparison`, `amount`, `weights` (at the start, least, most), `skirmish`, `side`, `base-defense`, `difficulties` |
 | `missing` | by kind (`teams`, `scripts`, `triggers`, `tags`, `task-forces`): the IDs the map refers to and doesn't hold, sorted |
@@ -38,6 +38,10 @@ A field that names nothing is null: the map writes `<none>` or `None`, or leaves
 house is `"anyone"`. An object is
 `{"name", "type", "house", "cell"}`, and its name is the one the map importer gives its actor: `Structure`, `Unit`,
 `Infantry` or `Aircraft` and its key in the map.
+
+Each key of the rules' `[IQ]` but `MaxIQLevels` names something a computer's house may do without being told, and its
+number is the least `iq` a house needs for it: building units, guarding the area around a unit, selling what is about
+to be lost. An `[IQ]` of a map's own would be a change of rules, so it is named under `own-rules` and not read here.
 
 ## Events, actions and steps
 
@@ -96,8 +100,8 @@ Three take what they need from it, and none goes back to the map for it:
 
 ## Rejected
 
-- *One tool that writes the mission's rules at once.* Three readers want different parts of it, and a wrong number is far
-  easier to see in the dump than in what plays it.
+- *One tool that writes the mission's rules at once.* Three readers want different parts of it, and a wrong number is
+  far easier to see in the dump than in what plays it.
 - *Keeping the numbers and a table beside them.* Every reader would have to look them up, and a number counted in the
   wrong list gives a wrong name without an error; here that happens in one place, with tests.
 - *Reading the editor's own data file at run time.* It isn't part of the game's installation, and its names are
