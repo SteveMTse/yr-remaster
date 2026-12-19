@@ -180,6 +180,12 @@ def test_parse_log_ignores_lines_that_are_not_combat_reports() -> None:
     assert parse_log("COMBAT done\nTEST combat started\nLua says hi\n") == {}
 
 
+@pytest.mark.parametrize("text", ["", "COMBAT a_vs_b hits=3 first=100 dead=160\nFatal Lua Error: tired\n"])
+def test_parse_log_refuses_a_game_that_was_cut_short(text: str) -> None:
+    with pytest.raises(CombatError, match=r"no line says COMBAT done"):
+        parse_log(text)
+
+
 @pytest.mark.parametrize(
     "line",
     [
@@ -191,12 +197,17 @@ def test_parse_log_ignores_lines_that_are_not_combat_reports() -> None:
 )
 def test_parse_log_rejects_a_malformed_combat_line(line: str) -> None:
     with pytest.raises(CombatError, match=r"not a combat line"):
-        parse_log(line + "\n")
+        parse_log(f"{line}\nCOMBAT done\n")
 
 
 def test_parse_log_rejects_a_name_logged_twice() -> None:
+    lines = (
+        "COMBAT a_vs_b hits=3 first=100 dead=160",
+        "COMBAT a_vs_b hits=4 first=90 dead=150",
+        "COMBAT done",
+    )
     with pytest.raises(CombatError, match=r"logged twice"):
-        parse_log("COMBAT a_vs_b hits=3 first=100 dead=160\nCOMBAT a_vs_b hits=4 first=90 dead=150\n")
+        parse_log("\n".join(lines))
 
 
 def test_expected_rifle_on_rifleman_needs_nine_shots_over_160_ticks() -> None:

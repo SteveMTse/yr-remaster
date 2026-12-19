@@ -12,6 +12,7 @@ private listing and, with --report, a committed report of tallies; it exits 1 wh
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import pathlib
 import re
@@ -67,9 +68,12 @@ value, are in the private listing under `generated/fidelity/`, which is never co
 
 """
 
-KEPT_LOG = re.compile(r"combat-(?P<stamp>[0-9T]+)-run(?P<run>[0-9]+)\.lua\.log")
+COMBAT_MAP = "combat"
+KEPT_LOG = re.compile(r"(?P<map>[\w-]+)-(?P<stamp>[0-9]{8}T[0-9]{6})-run(?P<run>[0-9]+)\.lua\.log")
+"""The name the test-map runner keeps a game's log under, which gives the time the game started."""
+
 KEPT_STAMP = "%Y%m%dT%H%M%S"
-"""The stamp's form, in local time, as the test-map runner writes it."""
+"""The stamp's form, in local time."""
 
 PLAYED = (
     "engine/bin/OpenRA.*.dll",
@@ -83,7 +87,8 @@ PLAYED = (
     "mods/yr/scripts/test-map.lua",
     "mods/yr/maps/test/combat/*",
 )
-"""What the game reads to play the combat map: a log older than any of these judges rules that are gone."""
+"""What the game reads to play the combat map: a log older than any of these judges rules that are gone. Each
+has to match a file, or a folder that moved would no longer be looked at."""
 
 COMBAT_REPORT_HEADER = """\
 # Combat checks
@@ -193,7 +198,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--log",
         type=pathlib.Path,
         default=None,
-        help="the combat map's lua.log (default: the newest kept one in build/logs/)",
+        help="a log the test-map runner kept of the combat map (default: the newest in build/logs/)",
     )
     combat.set_defaults(handler=run_combat)
     return parser
@@ -265,12 +270,12 @@ def _write(outputs: list[tuple[pathlib.Path, str]], *, dry_run: bool) -> bool:
 
 
 def newest_log(keep_dir: pathlib.Path) -> pathlib.Path:
-    """The newest kept log of the combat map, by the runner's `combat-<stamp>-run<n>.lua.log` names: the
-    latest stamp, then the highest run, counted as a number so that run 10 comes after run 9."""
+    """The newest kept log of the combat map, by the runner's names: the latest stamp, then the highest run,
+    counted as a number so that run 10 comes after run 9."""
     logs: list[tuple[str, int, pathlib.Path]] = []
-    for path in keep_dir.glob("combat-*.lua.log"):
+    for path in keep_dir.iterdir() if keep_dir.is_dir() else ():
         match = KEPT_LOG.fullmatch(path.name)
-        if match is not None:
+        if match is not None and match["map"] == COMBAT_MAP:
             logs.append((match["stamp"], int(match["run"]), path))
     if not logs:
         raise CombatError(
@@ -280,21 +285,32 @@ def newest_log(keep_dir: pathlib.Path) -> pathlib.Path:
 
 
 def played_at(log: pathlib.Path) -> float:
-    """When the game that wrote `log` started, as a file's time: the stamp in the name the runner keeps a log
-    under, or for a log of another name, the file's own time."""
+    """When the game that wrote `log` started, as a file's time, by the name the runner kept the log under.
+    The file's own time is the end of the game, and the rules may have changed while it ran."""
     match = KEPT_LOG.fullmatch(log.name)
-    if match is None:
-        return log.stat().st_mtime
-    return time.mktime(time.strptime(match["stamp"], KEPT_STAMP))
+    if match is not None:
+        with contextlib.suppress(ValueError):  # Digits that are no date.
+            return time.mktime(time.strptime(match["stamp"], KEPT_STAMP))
+    raise CombatError(f"{log.name} doesn't say when its game started: give a log the test-map runner kept")
+
+
+def changed_at(path: pathlib.Path) -> float:
+    """When a file got the content it has, or later. A copy may keep the time its original last changed, and
+    then only the time of its own entry in the folder shows that it is new here."""
+    status = path.stat()
+    return max(status.st_mtime, status.st_ctime)
 
 
 def check_fresh(log: pathlib.Path, root: pathlib.Path) -> None:
     """Refuse a log of a game that started before the newest of the files it read (`PLAYED`) last changed."""
-    files = [path for pattern in PLAYED for path in root.glob(pattern) if path.is_file()]
-    if not files:
-        return
-    newest = max(files, key=lambda path: path.stat().st_mtime)
-    if played_at(log) < newest.stat().st_mtime:
+    files: list[pathlib.Path] = []
+    for pattern in PLAYED:
+        found = [path for path in root.glob(pattern) if path.is_file()]
+        if not found:
+            raise CombatError(f"no file is {pattern}: build and import first, or tell PLAYED where it went")
+        files += found
+    newest = max(files, key=changed_at)
+    if played_at(log) < changed_at(newest):
         raise CombatError(
             f"{log.name} was played before {newest.relative_to(root)} last changed: "
             "play the map again with tools/testmaps/run_test_map.py combat"
@@ -302,10 +318,15 @@ def check_fresh(log: pathlib.Path, root: pathlib.Path) -> None:
 
 
 def judge_log(args: argparse.Namespace, log_path: pathlib.Path) -> list[Duel]:
-    """Every case of the table, judged against the game's formula and the log."""
+    """Every case of the table, judged against the game's formula and the log, which must be a game of the
+    rules and the table of today."""
+    check_fresh(log_path, REPO_ROOT)
     rules = read_ini(args.rules)
     cases = parse_cases(args.cases.read_text(encoding="utf-8"))
     measured = parse_log(log_path.read_text(encoding="utf-8"))
+    if unknown := sorted(measured.keys() - {case.name for case in cases}):
+        raise CombatError(f"{log_path.name} has a duel the case table lacks: {unknown[0]}")
+
     effective = load_effective(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
     return [_judge_case(case, rules, effective, measured) for case in cases]
 
@@ -325,7 +346,6 @@ def run_combat(args: argparse.Namespace) -> int:
         log_path: pathlib.Path = (
             args.log if args.log is not None else newest_log(REPO_ROOT / "build" / "logs")
         )
-        check_fresh(log_path, REPO_ROOT)
         duels = judge_log(args, log_path)
     except (CombatError, EffectiveRulesError, IniError, OutputPathError, OSError) as error:
         print(f"fidelity: {error}", file=sys.stderr)

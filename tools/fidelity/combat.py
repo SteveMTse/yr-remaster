@@ -136,10 +136,14 @@ def parse_cases(text: str) -> list[Case]:
 
 
 def parse_log(text: str) -> dict[str, Measured]:
-    """Read the `COMBAT` lines of a lua.log by case name; other lines are skipped."""
+    """Read the `COMBAT` lines of a lua.log by case name; other lines are skipped. A log without the line that
+    ends them is of a game that was cut short, and refused."""
     results: dict[str, Measured] = {}
-    for line in text.splitlines():
-        stripped = line.strip()
+    lines = [line.strip() for line in text.splitlines()]
+    if COMBAT_DONE not in lines:
+        raise CombatError(f"lua.log: no line says {COMBAT_DONE}: the game ended before its duels did")
+
+    for stripped in lines:
         if not stripped.startswith(COMBAT_PREFIX) or stripped == COMBAT_DONE:
             continue
         name, measured = _combat_line(stripped)
