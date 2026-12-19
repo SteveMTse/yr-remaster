@@ -22,6 +22,14 @@ e2:
 		Weapon: VirusCloudWindy
 		EmptyWeapon: VirusCloudWindy
 
+# The soldier immune to poison, in immune-spared.
+flakt:
+	Inherits@immune: ^PoisonImmune
+	Health:
+		HP: 1000
+	Armor:
+		Type: None
+
 # The vehicles that drive into a cloud outlive it.
 htnk:
 	Health:

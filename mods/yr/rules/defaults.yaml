@@ -60,6 +60,12 @@
 	Targetable@BerserkFriendly:
 		TargetTypes: BerserkFriendly
 
+# A unit that the virus's poison cloud doesn't hurt (docs/design/virus-cloud.md). The rules import gives it to the types
+# whose rules make them immune to poison.
+^PoisonImmune:
+	Targetable@PoisonImmunity:
+		TargetTypes: PoisonImmune
+
 # A carrier's passengers as pips by its selection box, each in the colour its passenger asks for: upstream's carriers'
 # block, which each of them repeats.
 ^CargoPips:

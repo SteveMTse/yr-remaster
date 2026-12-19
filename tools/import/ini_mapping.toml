@@ -833,3 +833,20 @@ animation = "[General] InfantryVirus"
 link = 2
 weapon = "VirusCloudLate"
 pulse = "VirusPuffLate"
+
+# A type immune to poison takes the template that keeps the cloud's puffs off it.
+[[flag_inherit]]
+ini = "ImmuneToPoison"
+list = "InfantryTypes"
+inherits_if = true
+default = false
+key = "Inherits@PoisonImmune"
+template = "^PoisonImmune"
+
+[[flag_inherit]]
+ini = "ImmuneToPoison"
+list = "VehicleTypes"
+inherits_if = true
+default = false
+key = "Inherits@PoisonImmune"
+template = "^PoisonImmune"

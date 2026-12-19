@@ -87,6 +87,10 @@
 	Targetable@erasable:
 		RequiresCondition: !parachute
 
+^PoisonImmune:
+	Targetable@PoisonImmunity:
+		RequiresCondition: !chronodisable
+
 ^Ship:
 	Targetable:
 		RequiresCondition: !chronodisable

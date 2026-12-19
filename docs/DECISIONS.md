@@ -2087,7 +2087,8 @@ Consequences: no player gets the kills the gas makes, and its damage counts in n
 ## D-123 — The gas hurts its own cell, through a warhead of ours (2026-12-16, M4)
 Context: the original's gas hurts each object in the particle's cell, without spread.
 Decision: `CellDamageWarhead` hurts every actor in the impact's cell, each by the full
-damage scaled by `Versus`.
+damage scaled by `Versus`, but those immune to poison, whose template's target type is
+among its `InvalidTargets`.
 Rejected: a spread warhead, which reaches by distance across cell edges and scales by it.
 Consequences: a soldier at the edge of a puff's cell is hurt, and one just outside isn't.
 

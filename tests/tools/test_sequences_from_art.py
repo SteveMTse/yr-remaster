@@ -11,6 +11,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 import content_spec
 import ini
 import miniyaml
+import rules_from_ini as r
 import sequences_from_art as s
 import shp
 from building_sequences import Building, BuildingSequence
@@ -488,6 +489,27 @@ def test_each_listed_soldier_has_committed_sequences() -> None:
     committed = _committed_files()
     for image, _ in s.load_list(s.LIST.read_text(encoding="utf-8")).images:
         assert committed.get(image), image
+
+
+def _images_shown(weapon: content_spec.YamlNode, warhead_type: str) -> list[str | None]:
+    """The images that a weapon's warheads of one type show."""
+    warheads = [node for node in weapon.children if node.value == warhead_type]
+    return [field.value for warhead in warheads for field in warhead.children if field.key == "Image"]
+
+
+def test_each_gas_weapon_shows_the_particle_whose_keys_it_takes() -> None:
+    """A puff lives and pulses by its [[gas]] row's particle and looks like its image's [[effect]] row: were
+    the two to name different links of the chain, a puff would last another particle's time."""
+    mapping = r.load_mapping(s.LIST.with_name("ini_mapping.toml").read_text(encoding="utf-8"))
+    effects = {effect.image: effect for effect in s.load_list(s.LIST.read_text(encoding="utf-8")).effects}
+    path = s.REPO_ROOT / "mods" / "yr" / "weapons" / "virus.yaml"
+    weapons = {
+        node.key: node for node in content_spec.parse_miniyaml(path.read_text(encoding="utf-8"), str(path))
+    }
+    for row in mapping.gas_rows:
+        [image] = _images_shown(weapons[row.weapon], "SpawnGas")
+        assert image is not None
+        assert effects[image] == Effect(image, row.animation, row.link)
 
 
 EFFECTS = """

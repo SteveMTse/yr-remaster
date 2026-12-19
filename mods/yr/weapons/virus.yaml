@@ -9,10 +9,10 @@ VirusGunE:
 	Inherits: VirusGun
 
 # The cloud a soldier the poison kills leaves where it fell: the virus's death animation, then puffs of gas that drift
-# with the wind and hurt whatever stands in their cell, whoever owns it (D-122, D-123). When the puffs end, each leaves
-# a late puff that does the same. The counts, lifetimes, pulses, wind and the late puffs' end come from the importer,
-# as do the puffs' damage and Versus (D-128); the drift is the original's two leptons, and the animations' images are
-# ours, which the art import fills (D-126).
+# with the wind and hurt whatever stands in their cell, whoever owns it, unless it is immune to poison (D-122, D-123).
+# When the puffs end, each leaves a late puff that does the same. The counts, lifetimes, pulses, wind and the late
+# puffs' end come from the importer, as do the puffs' damage and Versus (D-128); the drift is the original's two
+# leptons, and the animations' images are ours, which the art import fills (D-126).
 VirusCloud:
 	Warhead@1Eff: CreateEffect
 		Image: virusdeath
@@ -38,6 +38,7 @@ VirusCloudLate:
 VirusPuff:
 	Warhead@1Dam: CellDamage
 		Damage: 10
+		InvalidTargets: PoisonImmune
 		DamageTypes: VirusDeath
 
 VirusPuffLate:
