@@ -502,6 +502,49 @@ art = "NATBNK"
 name = "make"
 key = "Buildup"
 file = "ngtbnkmk.shp"
+
+# The bunker's ground plate, which stands for its body, and the walls that rise round a vehicle inside.
+# docs/design/tank-bunker.md, "How it is drawn", says what each depth is chosen for.
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "ngtbnkbb.shp"
+depth = 2
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "ngtbnkbb.shp"
+depth = 2
+
+[[building.sequence]]
+name = "walls-back"
+key = "SpecialAnimTwo"
+file = "ngtbnk_b.shp"
+whole = true
+depth = 8
+
+[[building.sequence]]
+name = "damaged-walls-back"
+key = "SpecialAnimTwoDamaged"
+file = "ngtbnk_b.shp"
+whole = true
+depth = 8
+
+[[building.sequence]]
+name = "walls-front"
+key = "SpecialAnim"
+file = "ngtbnk_a.shp"
+whole = true
+depth = 48
+
+[[building.sequence]]
+name = "damaged-walls-front"
+key = "SpecialAnimDamaged"
+file = "ngtbnk_a.shp"
+whole = true
+depth = 48
+
 # The virus's poison cloud (D-126): the animation a soldier it kills plays, the gas particles that animation
 # spawns, and those they leave behind. Their files and frames come from the game's art and rules.
 [[effect]]

@@ -20,6 +20,10 @@ cookgreen/Yuris-Revenge's bunker traits (GPL-3.0, `master`, read, not copied).
   times as often, and reach `BunkerWeaponRangeBonus` cells farther, all from `[CombatDamage]`.
 - Sounds play as the walls go up and down (`BunkerWallsUpSound`, `BunkerWallsDownSound`).
 
+- Its art rules name the parts it is drawn from: `BibShape` the plate it stands on, `SpecialAnim` the
+  walls that rise before the vehicle, `SpecialAnimTwo` those behind it, each with a `Damaged` twin, and
+  `SpecialAnimThree` and `SpecialAnimFour` the same walls sinking.
+
 ModEnc documents no armour for a vehicle inside. Whether the original gives it any, and how a
 player gets it out, is M5's to compare in play (open questions 1 and 2).
 
@@ -80,6 +84,30 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
   percentage in the engine, so a `[[range_bonus]]` row turns it into each vehicle's percentage of
   its first weapon's reach: exact for that weapon, close for a second of similar reach.
 
+## How it is drawn
+
+An empty bunker is a plate in the ground, which vehicles drive onto; its walls stand only round a
+vehicle inside, one behind it and one before it.
+
+- **The plate** is the building's body (`idle`, `damaged-idle`).
+- **The walls** are two overlays, `WithRaisedOverlay`, on the bunker's `OccupiedCondition`: they rise
+  as the vehicle is taken in, stay up while it is there, and sink once it has gone, from whatever
+  height they have reached. The walls that sink are the rising ones played backwards, so
+  `SpecialAnimThree` and `SpecialAnimFour` stay unused.
+- **Depth.** The engine draws by depth as well as by order, and each part has a depth of its own.
+  - The plate follows the ground's (`ZRamp: 1`), so whatever drives onto it is drawn over it.
+  - The back wall stands at one depth, just before the bunker's centre: under the vehicle inside, and
+    over what stands behind the bunker.
+  - The front wall falls back from its corner towards both ends, by the depth sprite that upstream's
+    buildings have, and stands nearer than a building of this size would: over the vehicle's lower
+    part, and under whoever stands before the bunker or at its ends. At one depth it can't do both,
+    since a soldier at an end stands hardly nearer the viewer than the vehicle is drawn.
+- **Their speed and their sounds** come with M5's work on the rates and sounds of every building's
+  animations; until then they move at the engine's default rate.
+
+No map can see any of this. The report's screenshots show it, with a vehicle inside and soldiers on
+every side.
+
 ## Edge cases
 
 | Edge | What happens | Why | Case |
@@ -124,6 +152,8 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
   after `Bunkerable` sees the order, as traits resolve orders in the order of their rules, and
   an attack-move's or a guard's moves are made later. The wrapper decides as its move starts,
   after every trait has resolved the order, and drives the vehicle back to its cell first.
+- **The walls as the engine's `WithIdleOverlay`,** with the rising walls as its `StartSequence`. It
+  plays that sequence once, as the building is created, and has no way back down. Rejected.
 - **An engine patch for an additive range bonus.** Rejected for now: the importer's percentage is
   exact for a vehicle's first weapon, and the engine's range modifiers are percentages throughout.
 
@@ -152,6 +182,9 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
   no building or other immovable actor holds and that the vehicle may stay in, and drives there.
   The engine's own search for a cell to move to keeps a vehicle on its own cell even when a
   building holds it, so a vehicle sent out that way would stay in the bunker's cells.
+- **`WithRaisedOverlay`** (`OpenRA.Mods.YR/Traits/Render/WithRaisedOverlay.cs`), on the building: an
+  overlay whose `Sequence` plays forwards while the trait is enabled, holds its last frame, and plays
+  backwards once it is disabled. `NextStep` decides which way it goes, and is unit-tested.
 - **Scripts:** `EnterBunker(bunker)` (the player's order), `LeaveBunker()` and `Bunker` on a
   bunkerable actor, `Occupant` on a bunker. Test maps give the player's orders with
   `ClickOn(actor, queued)` and `ClickAt(cell, queued)` (`ClickOrderProperties`), which resolve the
@@ -163,6 +196,8 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
   (the trait and the three multipliers), the vehicles' `Inherits@bunker` and `natbnk`;
   `frozen.yaml` holds the freeze rule. The bunker's sequences, its art row and its description
   sit with the other buildings'.
+- **Art importer:** the plate, the walls and their depths, through the list's `whole` and `depth`
+  (`docs/design/m3a-rules.md`, "Building animations from the art rules").
 - **Importer:** `[[general]]` rows that read `[CombatDamage]` (D-096) and the `reciprocal_percent`
   conversion for the damage and rate bonuses; the `[[range_bonus]]` row, which reads a vehicle's
   first weapon of `Primary` and `Weapon1`; a `[[removal]]` row for `Bunkerable`, which takes the
@@ -177,3 +212,5 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
 1. Whether a vehicle in the original's bunker takes less damage, and whether enemies can hit the
    bunker itself while it is occupied.
 2. How a player gets a vehicle out in the original: a move order, as here, or another command.
+3. ModEnc says that a vehicle with a parasite inside, such as a terror drone, can't enter a bunker.
+   Ours takes one, and the drone goes on harming it there.
