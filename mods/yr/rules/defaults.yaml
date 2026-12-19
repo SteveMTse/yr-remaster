@@ -83,6 +83,12 @@
 	GrantCondition@human:
 		RequiresCondition: false
 
+# A soldier that the game's files say vehicles can't crush, which the rules import makes inherit this (D-092). The trait
+# is switched off rather than taken away, so that a soldier and the soldier it inherits may both inherit this.
+^Uncrushable:
+	Crushable:
+		RequiresCondition: false
+
 # The rocketeer flies as an aircraft does, so it goes into no grinder.
 jumpjet:
 	-Grindable:
