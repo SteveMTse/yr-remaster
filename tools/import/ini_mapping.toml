@@ -4,11 +4,15 @@
 #
 # [[actor]] rows apply to the sections named in the actor lists. A row sets `field` of
 # `trait` only when the actor's resolved rules already have exactly that trait key.
-# An optional `lists` limits a row to the types found first in those lists.
+# An optional `lists` limits a row to the types found first in those lists. An optional `default`,
+# which [[weapon]] and [[damage_warhead]] rows take too, is what the original reads where a section
+# leaves the key out, as the format's public documentation gives it: the import writes nothing for such
+# a section, and the faithfulness harness compares the default with what our rules say there.
 # [[actor_weapon]] rows do the same with a key of the weapon an actor names with `weapon`,
 # read from that weapon's own section.
 # [[removal]] rows take `traits` away from an actor whose section sets the flag `ini` to
-# `removes_if`, false unless the row gives it.
+# `removes_if`, false unless the row gives it. The first trait is the ability itself, and `lists` the
+# lists whose types have it unless the flag takes it away, which the harness checks our actors for.
 # [[weapon]] rows set fields of the weapon itself, for sections that have a Warhead key.
 # [[damage_warhead]] rows set fields of the weapon's one damage warhead; the importer also
 # sets that warhead's Versus from the Verses of the INI warhead the weapon names, unless that
@@ -55,12 +59,14 @@ ini = "Cost"
 trait = "Valued"
 field = "Cost"
 conversion = "integer"
+default = "0"
 
 [[actor]]
 ini = "Sight"
 trait = "RevealsShroud"
 field = "Range"
 conversion = "cells"
+default = "1"
 
 [[actor]]
 ini = "Speed"
@@ -89,6 +95,15 @@ trait = "Turreted"
 field = "TurnSpeed"
 conversion = "facing_rate"
 
+# An aircraft turns at its ROT too (D-134). A jumpjet's turn rate is a key of its own, so the row
+# leaves the vehicles and infantry that fly out.
+[[actor]]
+ini = "ROT"
+trait = "Aircraft"
+field = "TurnSpeed"
+conversion = "facing_rate"
+lists = ["AircraftTypes"]
+
 [[actor]]
 ini = "Armor"
 trait = "Armor"
@@ -100,6 +115,7 @@ ini = "Power"
 trait = "Power"
 field = "Amount"
 conversion = "integer"
+default = "0"
 
 # How much a harvester or a slave carries: Storage counts the bales of a load, as Capacity does.
 [[actor]]
@@ -107,6 +123,7 @@ ini = "Storage"
 trait = "StoresResources"
 field = "Capacity"
 conversion = "integer"
+default = "0"
 
 [[actor]]
 ini = "BuildLimit"
@@ -121,6 +138,7 @@ trait = "RequiresBuildableArea"
 field = "Adjacent"
 conversion = "integer"
 lists = ["BuildingTypes"]
+default = "3"
 
 # The name an actor shows: UIName names a label of the original's string table, and the
 # string import writes that label under this Fluent key. Upstream's names give way to the
@@ -132,6 +150,13 @@ trait = "Tooltip"
 field = "Name"
 conversion = "csf_key"
 
+# An actor that can disguise shows its own name to its owner on its disguise's tooltip.
+[[actor]]
+ini = "UIName"
+trait = "DisguiseTooltip"
+field = "Name"
+conversion = "csf_key"
+
 # A passenger has one cargo type: garrisons take only the one infantry that may occupy buildings board with,
 # and transports take it and every other infantry's.
 [[actor]]
@@ -140,6 +165,7 @@ trait = "Passenger"
 field = "CargoType"
 conversion = "occupier_cargo"
 lists = ["InfantryTypes"]
+default = "no"
 
 # An omni-crusher crushes the vehicles in the class omnicrushable; a resistant vehicle stays only in vehicle.
 [[actor]]
@@ -148,6 +174,7 @@ trait = "Crushable"
 field = "CrushClasses"
 conversion = "omni_crush_classes"
 lists = ["VehicleTypes"]
+default = "no"
 
 # A transport's capacity and a passenger's size are both counted in seats, as the original counts them. A
 # garrison's capacity counts soldiers; the engine's counts weights, so the import reports a heavier occupier.
@@ -164,17 +191,26 @@ trait = "Cargo"
 field = "MaxWeight"
 conversion = "integer"
 lists = ["BuildingTypes"]
+default = "0"
 
 [[actor]]
 ini = "Size"
 trait = "Passenger"
 field = "Weight"
 conversion = "integer"
+default = "1"
 
-# A launcher rebuilds each missile it has launched in this many frames, and so in as many ticks.
+# A launcher rebuilds each missile it has launched in this many frames, and so in as many ticks; a
+# carrier (CarrierParent) each aircraft it has lost.
 [[actor]]
 ini = "SpawnRegenRate"
 trait = "MissileSpawnerParent"
+field = "RespawnTicks"
+conversion = "frames"
+
+[[actor]]
+ini = "SpawnRegenRate"
+trait = "CarrierParent"
 field = "RespawnTicks"
 conversion = "frames"
 
@@ -249,11 +285,13 @@ conversion = "leptons"
 [[removal]]
 ini = "Parasiteable"
 traits = ["Infestable", "Targetable@infestable"]
+lists = ["VehicleTypes"]
 
 # A unit the temporal beams can't erase is no target for them, and nothing freezes it.
 [[removal]]
 ini = "Warpable"
 traits = ["Erasable", "Targetable@erasable", "DamageMultiplier@frozen", "WithTranslucency@frozen"]
+lists = ["InfantryTypes", "VehicleTypes", "BuildingTypes"]
 
 # A unit immune to psionics can't be taken under control, by a controller or by the dominator, so
 # it bears neither's mark. It keeps the arc, with which a controller draws its own arcs.
@@ -267,12 +305,14 @@ traits = [
     "ExternalCondition@dominated",
     "WithIdleOverlay@dominated",
 ]
+lists = ["InfantryTypes", "VehicleTypes"]
 
 # A building that doesn't count as part of its owner's base gives no build area: no other building may be placed
 # near it for its sake.
 [[removal]]
 ini = "BaseNormal"
 traits = ["GivesBuildableArea"]
+lists = ["BuildingTypes"]
 
 # A controller holds as many units as its control weapon's damage, or any number if the weapon has
 # InfiniteMindControl (D-056). One whose rules name no condition to count its units with takes
@@ -349,17 +389,20 @@ conversion = "cells"
 ini = "Burst"
 field = "Burst"
 conversion = "integer"
+default = "1"
 
 # A weapon can't fire at a target closer than this.
 [[weapon]]
 ini = "MinimumRange"
 field = "MinRange"
 conversion = "cells"
+default = "0"
 
 [[damage_warhead]]
 ini = "Damage"
 field = "Damage"
 conversion = "integer"
+default = "0"
 
 # A temporal beam's damage is what it adds towards erasing its target each tick (D-048).
 [[warhead_field]]
@@ -385,6 +428,9 @@ traits = [
     "WeatherControlSupportPower",
     "AirstrikePower",
     "PsychicDominatorPower",
+    # M4e: the genetic mutator's and the psychic reveal's.
+    "DetonateWeaponPower",
+    "SpawnActorPower",
 ]
 
 # The name a support power shows: its section's UIName names a label of the string table, as an
@@ -403,6 +449,9 @@ traits = [
     "WeatherControlSupportPower",
     "AirstrikePower",
     "PsychicDominatorPower",
+    # M4e: the genetic mutator's and the psychic reveal's.
+    "DetonateWeaponPower",
+    "SpawnActorPower",
 ]
 
 # A factory plant discounts the types of one list by UnitsCostBonus. Every plant must name the same
@@ -419,6 +468,11 @@ conversion = "percent"
 # place aboard.
 [[spawner]]
 trait = "MissileSpawnerParent"
+field = "Actors"
+
+# A carrier's section names the aircraft it carries and how many in the same keys.
+[[spawner]]
+trait = "CarrierParent"
 field = "Actors"
 
 # The V3's rocket and the dreadnought's missile. The prefix of a missile's warheads in [CombatDamage]
@@ -550,3 +604,70 @@ launcher_weapon = "CruiseLauncher"
 weapon = "CMisl"
 elite_weapon = "CMislE"
 
+# M4e: genetic mutation, the brute and the psychic sensor (docs/design/genetic-mutation.md,
+# docs/design/brute.md, docs/design/psychic-reveal.md).
+
+# A soldier whose section calls it NotHuman neither mutates when the genetic mutator's blast kills it
+# nor dies by the brute's own animation when the brute's blow does (D-091, D-092).
+[[flag_inherit]]
+ini = "NotHuman"
+list = "InfantryTypes"
+inherits_if = true
+default = false
+key = "Inherits@nothuman"
+template = "^NotHuman"
+
+# A soldier whose section says vehicles can't crush it isn't crushed (D-092). As for NotHuman, the
+# flag gives a template, which a soldier and the soldier it inherits in our rules may both take,
+# where a removal written for both would stop the rules loading (D-083).
+[[flag_inherit]]
+ini = "Crushable"
+list = "InfantryTypes"
+inherits_if = false
+default = true
+key = "Inherits@uncrushable"
+template = "^Uncrushable"
+
+# The genetic mutator's blast in its explosion mode, the only one built: [SpecialWeapons] names its
+# warhead, whose spread, falloff and Verses it takes. Files that choose the cell mode, or no mode,
+# keep the hand-written blast, and the import says so (D-090, D-096).
+[[general_weapon]]
+section = "SpecialWeapons"
+prefix = "MutateExplosion"
+weapon = "MutateExplosion"
+spread = true
+requires_flag = "MutateExplosion"
+
+# The psychic reveal's camera sees as far as [CombatDamage] says (D-095, D-096).
+[[general]]
+section = "CombatDamage"
+ini = "PsychicRevealRadius"
+actor = "camera.psychicreveal"
+trait = "RevealsShroud"
+field = "Range"
+conversion = "cells"
+
+# How many cells off a unit looks for an enemy to fire at or to go for (D-092). A type whose section
+# names none looks as far as its weapon reaches, as ours does without a ScanRadius.
+[[actor]]
+ini = "GuardRange"
+trait = "AutoTarget"
+field = "ScanRadius"
+conversion = "integer"
+
+# The psychic sensor shows the attack orders of the enemy units within its radius (D-094), and sees
+# cloaked units as far as its sensors reach (D-093). The sensors' row reads buildings only: a unit's
+# sensors need a flag of their own, which no row reads yet, so the units that detect cloaked ones
+# keep their hand-written reach.
+[[actor]]
+ini = "PsychicDetectionRadius"
+trait = "RevealsAttackOrders"
+field = "Range"
+conversion = "cells"
+
+[[actor]]
+ini = "SensorsSight"
+trait = "DetectCloaked"
+field = "Range"
+conversion = "cells"
+lists = ["BuildingTypes"]

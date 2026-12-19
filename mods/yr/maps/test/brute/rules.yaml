@@ -1,0 +1,41 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, brute.lua
+	MissionData:
+		Briefing: Regression test for the brute. Runs by itself and writes its results to lua.log.
+
+# Training takes a fifth of its usual time, so the brute Tester trains comes in seconds.
+Player:
+	ClassicProductionQueue@Infantry:
+		BuildDurationModifier: 20
+
+# The brute looks six cells far for an enemy to go for, a value of the map's own.
+brute:
+	AutoTarget:
+		ScanRadius: 6
+
+# The soldier the brute punches: the conscript's kind, in armor of the map's own, which the brute's Versus doesn't name
+# and so hits in full. Killed by the brute's death type, it leaves a marker where it fell, so a case can tell how it
+# died.
+victim:
+	Inherits: e2
+	RenderSprites:
+		Image: e2
+	Armor:
+		Type: TestTarget
+	SpawnActorOnDeath@brutedeath:
+		Actor: brutemarker
+		DeathType: BruteDeath
+
+# The tank and the power plants the brute punches wear that armor too.
+htnk:
+	Armor:
+		Type: TestTarget
+
+napowr:
+	Armor:
+		Type: TestTarget
+
+# The marker: an actor of the map's own that nothing can hit.
+brutemarker:
+	Inherits: CAMERA

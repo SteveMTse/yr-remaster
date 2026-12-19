@@ -1,0 +1,9 @@
+# The gunners' gun: a shot a second that reaches two cells. It strikes the unit it is aimed at, not the ground under
+# it, which is all a warhead that damages only its target can hurt.
+TestGun:
+	ReloadDelay: 25
+	Range: 2c0
+	TargetActorCenter: true
+	Projectile: InstantHit
+	Warhead@1Dam: TargetDamage
+		Damage: 100
