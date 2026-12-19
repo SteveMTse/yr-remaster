@@ -172,7 +172,7 @@ def test_a_malformed_explanations_file_is_named(
 ) -> None:
     options = fake_inputs(monkeypatch, tmp_path, [])
     (tmp_path / "explained.toml").write_text(
-        '[[explained]]\nverdict = "nonsense"\nreason = "r"\n', encoding="utf-8"
+        '[[explained]]\nverdict = "nonsense"\nreason = "r"\nkey = "K"\n', encoding="utf-8"
     )
     assert fidelity.main(["rules", *options]) == 2
     assert (

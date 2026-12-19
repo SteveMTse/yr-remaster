@@ -40,12 +40,31 @@ def test_load_rejects_missing_reason() -> None:
 
 def test_load_rejects_match_verdict() -> None:
     with pytest.raises(ExplanationError, match="verdict match cannot be explained"):
-        load_explained('[[explained]]\nverdict = "match"\nreason = "r"\n')
+        load_explained('[[explained]]\nverdict = "match"\nreason = "r"\nsubject = "tsoldier"\n')
+
+
+def test_load_rejects_an_entry_that_names_nothing() -> None:
+    """A reason for a whole verdict would also cover findings nobody has looked at."""
+    with pytest.raises(ExplanationError, match="entry 1: it names no subject, path, key, subjects, keys"):
+        load_explained('[[explained]]\nverdict = "lost"\nreason = "r"\n')
+
+
+@pytest.mark.parametrize("name", ["subject", "path", "key"])
+def test_load_rejects_an_empty_name(name: str) -> None:
+    with pytest.raises(ExplanationError, match=f"entry 1: {name} is empty"):
+        load_explained(f'[[explained]]\nverdict = "lost"\nreason = "r"\n{name} = " "\n')
 
 
 def test_load_rejects_bad_toml() -> None:
     with pytest.raises(ExplanationError, match=r"explained\.toml"):
         load_explained("[[explained")
+
+
+def test_matches_only_its_own_path() -> None:
+    e = Explanation(Verdict.OVERRIDDEN, "r", subject="tsoldier", path="Health.HP")
+    assert e.matches(Finding(Verdict.OVERRIDDEN, subject="tsoldier", path="Health.HP"))
+    assert not e.matches(Finding(Verdict.OVERRIDDEN, subject="tsoldier", path="Health.HP.Extra"))
+    assert not e.matches(Finding(Verdict.OVERRIDDEN, subject="tsoldier", path="Mobile.Speed"))
 
 
 def test_matches_by_wildcard_path() -> None:
@@ -108,6 +127,22 @@ def test_each_name_of_a_list_that_explains_nothing_is_stale_on_its_own() -> None
     ]
 
 
+@pytest.mark.parametrize("subject", ["", "a"])
+def test_each_unused_key_of_a_reason_about_a_type_is_stale(subject: str) -> None:
+    """Whether the entry names one type or any: only an `unmapped` entry's keys are a family."""
+    entry = Explanation(Verdict.UNAPPLIED, "r", subject=subject, keys=("K", "L"))
+    findings = [Finding(Verdict.UNAPPLIED, subject="a", key="K")]
+    assert apply(findings, [entry]) == [
+        findings[0].explained("r"),
+        Finding(Verdict.STALE, subject=subject, key="L", reason="explains no unapplied finding"),
+    ]
+
+
+def test_an_entry_of_lists_that_explains_nothing_is_stale_once() -> None:
+    entry = Explanation(Verdict.UNAPPLIED, "r", subjects=("a", "b"), keys=("K", "L"))
+    assert [f.verdict for f in apply([], [entry])] == [Verdict.STALE]
+
+
 def test_a_used_list_entry_is_not_stale() -> None:
     entry = Explanation(Verdict.UNMATCHED, "r", subjects=("a", "b"))
     findings = [Finding(Verdict.UNMATCHED, subject="a"), Finding(Verdict.UNMATCHED, subject="b")]
@@ -118,8 +153,10 @@ def test_a_used_list_entry_is_not_stale() -> None:
     ("body", "message"),
     [
         ('subjects = ["a"]\nsubject = "a"\n', r"subjects and subject together"),
-        ("subjects = []\n", r"subjects must be a non-empty list"),
-        ('keys = ["K", 1]\n', r"keys must be a non-empty list"),
+        ("subjects = []\n", r"subjects must be a list of non-empty strings"),
+        ('keys = ["K", 1]\n', r"keys must be a list of non-empty strings"),
+        ('keys = ["K", ""]\n', r"keys must be a list of non-empty strings"),
+        ('keys = "K"\n', r"keys must be a list of non-empty strings"),
     ],
 )
 def test_a_malformed_list_of_names_is_refused(body: str, message: str) -> None:
