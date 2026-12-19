@@ -1,0 +1,185 @@
+"""Makes the game's sprites and terrain templates larger, in the palette and the file formats that they
+have.
+
+The engine's own loaders read an enlarged file. Each frame of it lies where the classic one does, only
+that much farther from everything, and its tiles meet as the classic ones do. See docs/design/hd-art.md
+("The pipeline")."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+
+from layers import bleed, nearest_opaque, scale_nearest
+from shp_ts import ShpFrame, drawn_from
+from tmp_ts import Spans, TmpTemplate, TmpTile, diamond_spans
+
+
+@dataclass(frozen=True)
+class Picture:
+    """A frame's palette entries, `width * height`, row by row from the top."""
+
+    entries: bytes
+    width: int
+    height: int
+
+
+# Makes each picture so many times as large each way: the entries of the larger ones, in the same order.
+Upscaler = Callable[[Sequence[Picture], int], list[bytes]]
+
+
+def enlarge_sprite(
+    frames: Sequence[ShpFrame], scale: int, upscale: Upscaler, *, hard_edges: bool = False
+) -> list[ShpFrame]:
+    """The sprite at `scale` times its size. With `hard_edges` it keeps its outline, pixel for pixel, as a
+    wall or a bridge must, which joins its neighbours edge to edge."""
+    rims = [_Rim.of(f) for f in frames]
+    pictures = [rim.put_on(f) for rim, f in zip(rims, frames, strict=True)]
+    if hard_edges:
+        pictures = [replace(p, entries=bleed(p.entries, p.width, p.height)) for p in pictures]
+    upscaled = upscale(pictures, scale)
+    enlarged = [rim.taken_off(e, f, scale) for rim, e, f in zip(rims, upscaled, frames, strict=True)]
+    if hard_edges:
+        outlines = [scale_nearest(f.pixels, f.width, f.height, 1, scale) for f in frames]
+        enlarged = [_cut(entries, outline) for entries, outline in zip(enlarged, outlines, strict=True)]
+    return [_enlarged_frame(f, scale, entries) for f, entries in zip(frames, enlarged, strict=True)]
+
+
+@dataclass(frozen=True)
+class _Rim:
+    """How many empty pixels an upscaler sees on each side of a frame's data: one where the canvas goes on
+    there, and none where it ends. An upscaler can only guess what lies past the edge of a picture, so
+    without them the same drawing would get another outline each time that it is cropped in another way."""
+
+    left: int
+    top: int
+    right: int
+    bottom: int
+
+    @classmethod
+    def of(cls, frame: ShpFrame) -> _Rim:
+        if not frame.pixels:
+            return cls(0, 0, 0, 0)
+        return cls(
+            int(frame.x > 0),
+            int(frame.y > 0),
+            int(frame.x + frame.width < frame.canvas_width),
+            int(frame.y + frame.height < frame.canvas_height),
+        )
+
+    def put_on(self, frame: ShpFrame) -> Picture:
+        """The frame's data with the rim around it."""
+        width = self.left + frame.width + self.right
+        rows = [frame.pixels[y * frame.width : (y + 1) * frame.width] for y in range(frame.height)]
+        around = b"".join(bytes(self.left) + row + bytes(self.right) for row in rows)
+        entries = bytes(width * self.top) + around + bytes(width * self.bottom)
+        return Picture(entries, width, self.top + frame.height + self.bottom)
+
+    def taken_off(self, entries: bytes, frame: ShpFrame, scale: int) -> bytes:
+        """What an upscaler made of the frame's data, out of what it made of them with the rim."""
+        width = (self.left + frame.width + self.right) * scale
+        rows = range(self.top * scale, (self.top + frame.height) * scale)
+        starts = [y * width + self.left * scale for y in rows]
+        return b"".join(entries[start : start + frame.width * scale] for start in starts)
+
+
+def _enlarged_frame(frame: ShpFrame, scale: int, entries: bytes) -> ShpFrame:
+    """The frame with its upscaled `entries`. An odd width or height first grows by an empty classic pixel,
+    as the engine's loader lets it: the engine draws a frame from half its size away, in whole pixels."""
+    canvas_width, x = _enlarged_axis(frame.canvas_width, frame.x, frame.width, scale)
+    canvas_height, y = _enlarged_axis(frame.canvas_height, frame.y, frame.height, scale)
+    width = (frame.width + frame.width % 2) * scale
+    height = (frame.height + frame.height % 2) * scale
+    drawn = frame.width * scale
+    rows = b"".join(entries[i : i + drawn].ljust(width, b"\0") for i in range(0, len(entries), drawn or 1))
+    return ShpFrame(canvas_width, canvas_height, x, y, width, height, rows.ljust(width * height, b"\0"))
+
+
+def _enlarged_axis(canvas: int, start: int, size: int, scale: int) -> tuple[int, int]:
+    """The enlarged canvas along one axis, and where the enlarged data starts on it, so that the engine
+    places the data `scale` times as far from the middle as the classic one's. The canvas first grows by a
+    pixel at both ends, for the padding of a frame at its edge, and an odd one by one more, since the
+    engine has no halves of pixels."""
+    middle = (canvas + canvas % 2) // 2 + 1
+    return 2 * middle * scale, (middle + drawn_from(canvas, start, size)) * scale
+
+
+def enlarge_template(template: TmpTemplate, scale: int, upscale: Upscaler) -> TmpTemplate:
+    """The template at `scale` times its size, with the depths that the classic one has."""
+    tiles = [cell for cell in template.cells if cell is not None]
+    enlarged = upscale([Picture(bleed(t.pixels, t.width, t.height), t.width, t.height) for t in tiles], scale)
+    tile_size = (template.tile_width, template.tile_height)
+    larger = iter([_enlarged_tile(t, tile_size, scale, e) for t, e in zip(tiles, enlarged, strict=True)])
+    return TmpTemplate(
+        template.columns,
+        template.rows,
+        template.tile_width * scale,
+        template.tile_height * scale,
+        tuple(None if cell is None else next(larger) for cell in template.cells),
+    )
+
+
+def _enlarged_tile(tile: TmpTile, tile_size: tuple[int, int], scale: int, entries: bytes) -> TmpTile:
+    """The tile with `entries`, upscaled from its bled picture, cut to its outline.
+
+    The steps of a larger diamond's edge are as fine as the classic one's, not `scale` times as coarse, so
+    its edge runs inside the classic pixels there. Inside it, a pixel past the classic edge goes on with
+    what its nearest one of the classic diamond has, hole or not. Outside it lies the extra image, with
+    the ground's own pixels that it stands on, so that the two stay joined: elsewhere the neighbour's own
+    diamond fills the step."""
+    width, height = tile.width, tile.height
+    bounds = (tile.left, tile.top, width, height)
+    diamond = _filled(bytes(width * height), b"\x01" * (width * height), diamond_spans(tile_size, bounds))
+    nearest = nearest_opaque(diamond, width, height)
+    extra = bytes(bool(entry and not within) for entry, within in zip(tile.pixels, diamond, strict=True))
+
+    inside = bytes(bool(entry or tile.pixels[near]) for entry, near in zip(tile.pixels, nearest, strict=True))
+    outside = bytes(
+        bool(entry and (extra[p] or _is_beside(extra, p, width))) for p, entry in enumerate(tile.pixels)
+    )
+    depth_inside = bytes(
+        tile.depth[p if entry else near]
+        for p, (entry, near) in enumerate(zip(tile.pixels, nearest, strict=True))
+    )
+    spans = diamond_spans(
+        (tile_size[0] * scale, tile_size[1] * scale),
+        (tile.left * scale, tile.top * scale, width * scale, height * scale),
+    )
+
+    def enlarged(around: bytes, within: bytes) -> bytes:
+        larger = scale_nearest(around, width, height, 1, scale)
+        return _filled(larger, scale_nearest(within, width, height, 1, scale), spans)
+
+    return replace(
+        tile,
+        left=tile.left * scale,
+        top=tile.top * scale,
+        width=width * scale,
+        height=height * scale,
+        pixels=_cut(entries, enlarged(outside, inside)),
+        depth=enlarged(_cut(tile.depth, outside), depth_inside),
+    )
+
+
+def _is_beside(mask: bytes, p: int, width: int) -> bool:
+    """Whether the pixel left of pixel `p`, right of it, above or below it is set in `mask`."""
+    x = p % width
+    return bool(
+        (x > 0 and mask[p - 1])
+        or (x + 1 < width and mask[p + 1])
+        or (p >= width and mask[p - width])
+        or (p + width < len(mask) and mask[p + width])
+    )
+
+
+def _filled(plane: bytes, other: bytes, spans: Spans) -> bytes:
+    """`plane` with what `other` has in the spans."""
+    out = bytearray(plane)
+    for start, length in spans:
+        out[start : start + length] = other[start : start + length]
+    return bytes(out)
+
+
+def _cut(plane: bytes, outline: bytes) -> bytes:
+    """`plane` with 0 wherever `outline` has it."""
+    return bytes(value if inside else 0 for value, inside in zip(plane, outline, strict=True))

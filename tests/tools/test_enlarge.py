@@ -1,0 +1,388 @@
+"""Tests of the larger sprites and templates: where the engine draws them, and how their outlines meet."""
+
+from __future__ import annotations
+
+import math
+import pathlib
+import sys
+from collections import Counter
+from collections.abc import Sequence
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "art"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
+
+from enlarge import Picture, enlarge_sprite, enlarge_template
+from hd_methods import scale2x
+from layers import scale_nearest
+from shp_ts import ShpFrame, read_shp, write_shp
+from tmp_ts import TmpTemplate, TmpTile, read_tmp, write_tmp
+
+
+def art(*rows: str) -> bytes:
+    """Rows of palette entries, a digit each, with a dot for nothing."""
+    return bytes(0 if entry == "." else int(entry) for row in rows for entry in row)
+
+
+def repeated(pictures: Sequence[Picture], scale: int) -> list[bytes]:
+    """Stands in for an upscaler: repeats each pixel."""
+    return [scale_nearest(p.entries, p.width, p.height, 1, scale) for p in pictures]
+
+
+class Painter:
+    """Stands in for an upscaler that leaves no pixel empty: fills each picture with 9, and keeps what it
+    got."""
+
+    def __init__(self) -> None:
+        self.got: list[Picture] = []
+
+    def __call__(self, pictures: Sequence[Picture], scale: int) -> list[bytes]:
+        self.got.extend(pictures)
+        return [bytes([9]) * (p.width * p.height * scale**2) for p in pictures]
+
+
+# Sprites ---------------------------------------------------------------------
+
+
+def loaded(canvas: int, start: int, size: int) -> tuple[int, int]:
+    """The size and the offset that the engine's loader gives a frame along one axis (ShpTSLoader.cs): an odd
+    size grows by an empty pixel, and the offset is how far the frame's middle lies from the canvas's, cut to
+    a whole pixel."""
+    even = size + size % 2
+    return even, start + math.trunc((even - canvas) / 2)
+
+
+@pytest.mark.parametrize("scale", [2, 3, 4])
+@pytest.mark.parametrize("canvas", [6, 7])
+def test_a_larger_frame_covers_what_the_classic_one_does(canvas: int, scale: int) -> None:
+    """The engine loads every larger frame with `scale` times the classic one's size and offset, so that it
+    draws both over the same pixels of the world. This tries every place and size of a frame, on an even and
+    an odd canvas."""
+    for size in range(1, canvas + 1):
+        for start in range(canvas - size + 1):
+            [frame] = enlarge_sprite(
+                [ShpFrame(canvas, canvas + 1, start, start, size, size, bytes([5]) * size**2)],
+                scale,
+                repeated,
+            )
+            across = loaded(frame.canvas_width, frame.x, frame.width)
+            down = loaded(frame.canvas_height, frame.y, frame.height)
+            assert across == tuple(scale * n for n in loaded(canvas, start, size))
+            assert down == tuple(scale * n for n in loaded(canvas + 1, start, size))
+            assert 0 <= frame.x <= frame.canvas_width - frame.width
+            assert 0 <= frame.y <= frame.canvas_height - frame.height
+            assert read_shp(write_shp([frame])) == [frame]
+
+
+def test_a_sprites_frames_keep_their_order_and_one_canvas() -> None:
+    """An empty frame stays an empty one, in its place, and an odd size grows by an empty classic pixel. The
+    canvas of 5 by 4 grows to 8 by 6 before it is made larger, and the engine draws the first frame from a
+    pixel left of the middle of both."""
+    frames = [
+        ShpFrame(5, 4, 1, 0, 2, 1, art("12")),
+        ShpFrame(5, 4, 0, 0, 0, 0, b""),
+        ShpFrame(5, 4, 0, 3, 1, 1, art("3")),
+    ]
+    assert enlarge_sprite(frames, 2, repeated) == [
+        ShpFrame(16, 12, 6, 2, 4, 4, art("1122", "1122", "....", "....")),
+        ShpFrame(16, 12, 4, 2, 0, 0, b""),
+        ShpFrame(16, 12, 4, 8, 4, 4, art("33..", "33..", "....", "....")),
+    ]
+
+
+def test_a_sprites_outline_is_the_upscalers() -> None:
+    """The upscaler sees a sprite's frame as it is, and draws its outline."""
+    painter = Painter()
+    [frame] = enlarge_sprite([ShpFrame(4, 2, 0, 0, 4, 2, art("5.65", "5.65"))], 2, painter)
+    assert painter.got == [Picture(art("5.65", "5.65"), 4, 2)]
+    assert frame.pixels == art("99999999") * 4
+
+
+def test_the_upscaler_sees_the_empty_canvas_beside_a_frame() -> None:
+    """A row or a column of it on each side of the data where the canvas goes on. What the upscaler paints
+    there is cut off again."""
+    painter = Painter()
+    frames = [
+        ShpFrame(6, 4, 1, 0, 2, 1, art("12")),
+        ShpFrame(6, 4, 4, 2, 2, 2, art("34", "56")),
+        ShpFrame(6, 4, 0, 0, 0, 0, b""),
+        ShpFrame(6, 4, 2, 1, 2, 2, art("78", "87")),
+    ]
+    larger = enlarge_sprite(frames, 2, painter)
+    assert painter.got == [
+        Picture(art(".12.", "...."), 4, 2),
+        Picture(art("...", ".34", ".56"), 3, 3),
+        Picture(b"", 0, 0),
+        Picture(art("....", ".78.", ".87.", "...."), 4, 4),
+    ]
+    assert [(frame.width, frame.height) for frame in larger] == [(4, 4), (4, 4), (0, 0), (4, 4)]
+    painted = art("9999") * 4
+    assert [frame.pixels for frame in larger] == [art("9999") * 2 + bytes(8), painted, b"", painted]
+
+
+# A round head on a canvas of 8 by 6, which touches no edge of it.
+HEAD = ("........", "..5555..", ".555555.", ".555555.", "..5555..", "........")
+
+
+def cropped(rows: Sequence[str], left: int, top: int, right: int, bottom: int) -> ShpFrame:
+    """The frame of these rows of a canvas whose data leaves out so many of them on each side."""
+    width, height = len(rows[0]), len(rows)
+    data = [row[left : width - right] for row in rows[top : height - bottom]]
+    return ShpFrame(width, height, left, top, width - left - right, height - top - bottom, art(*data))
+
+
+def drawn(frame: ShpFrame) -> set[tuple[int, int]]:
+    """The pixels of its canvas that a frame draws."""
+    width = frame.width
+    return {(frame.x + p % width, frame.y + p // width) for p, entry in enumerate(frame.pixels) if entry}
+
+
+@pytest.mark.parametrize("scale", [2, 4])
+def test_a_sprites_outline_is_the_same_however_it_is_cropped(scale: int) -> None:
+    """Two frames of one animation may have the same head and yet other data around it, so Scale2x has to
+    round it as it would on the whole canvas."""
+    [whole] = enlarge_sprite([cropped(HEAD, 0, 0, 0, 0)], scale, scale2x)
+    crops = [
+        cropped(HEAD, left, top, right, bottom)
+        for left in (0, 1)
+        for top in (0, 1)
+        for right in (0, 1)
+        for bottom in (0, 1)
+    ]
+    assert len(drawn(whole)) < 20 * scale**2, "Scale2x takes the head's corners off"
+    assert [drawn(frame) for frame in enlarge_sprite(crops, scale, scale2x)] == [drawn(whole)] * 16
+
+
+def test_a_picture_that_fills_its_canvas_keeps_its_corners() -> None:
+    """Nothing lies beside a cameo, so there is nothing to round it with."""
+    [cameo] = enlarge_sprite([ShpFrame(6, 4, 0, 0, 6, 4, bytes([7]) * 24)], 4, scale2x)
+    assert 0 not in cameo.pixels
+
+
+def test_a_wall_keeps_its_outline() -> None:
+    """With hard edges the outline is the classic one, pixel for pixel, and the upscaler sees no hole in
+    what it gets: a pixel of nothing has its nearest pixel's entry."""
+    painter = Painter()
+    wall = ShpFrame(4, 2, 0, 0, 4, 2, art("5.65", "5.65"))
+    [frame] = enlarge_sprite([wall], 2, painter, hard_edges=True)
+    assert painter.got == [Picture(art("5565", "5565"), 4, 2)]
+    assert frame.pixels == art("99..9999") * 4
+
+
+def test_a_wall_keeps_its_corners_inside_its_canvas() -> None:
+    """The empty canvas beside it is filled as its holes are. Otherwise an upscaler would round the corners
+    off, and leave a gap to the next wall."""
+    wall = ShpFrame(6, 6, 2, 2, 2, 2, art("55", "55"))
+    [frame] = enlarge_sprite([wall], 2, scale2x, hard_edges=True)
+    assert frame.pixels == art("5555") * 4
+
+
+# Templates -------------------------------------------------------------------
+
+# A cell of 8 by 4 pixels, whose diamond has rows of 4, 8, 4 and 0.
+FLAT = ("..1111..", "22222222", "..3333..", "........")
+DEPTHS = ("..4444..", "55555555", "..6666..", "........")
+
+
+def tile(rows: Sequence[str], depths: Sequence[str], top: int = 0) -> TmpTile:
+    """A tile that begins `top` rows from its cell's corner, with a height, a kind of ground and a ramp."""
+    return TmpTile(0, top, len(rows[0]), len(rows), art(*rows), art(*depths), 1, 2, 3)
+
+
+def enlarged(classic: TmpTile) -> TmpTile:
+    """The tile at twice its size, painted with 9s, once it has been through a file."""
+    larger = enlarge_template(TmpTemplate(1, 1, 8, 4, (classic,)), 2, Painter())
+    assert (larger.columns, larger.rows, larger.tile_width, larger.tile_height) == (1, 1, 16, 8)
+    assert read_tmp(write_tmp(larger)) == larger
+    [cell] = larger.cells
+    assert cell is not None
+    assert (cell.height_level, cell.terrain_type, cell.ramp_type) == (1, 2, 3)
+    return cell
+
+
+def test_a_larger_tile_has_a_finer_edge() -> None:
+    """The edge of the larger diamond runs in steps of a pixel down, where the classic one's would take two. A
+    pixel past the classic edge has the depth of its nearest one of the classic diamond."""
+    larger = enlarged(tile(FLAT, DEPTHS))
+    assert (larger.left, larger.top, larger.width, larger.height) == (0, 0, 16, 8)
+    assert larger.pixels == art(
+        "......9999......",
+        "....99999999....",
+        "..999999999999..",
+        "9999999999999999",
+        "..999999999999..",
+        "....99999999....",
+        "......9999......",
+        "................",
+    )
+    assert larger.depth == art(
+        "......4444......",
+        "....44444444....",
+        "..555555555555..",
+        "5555555555555555",
+        "..556666666655..",
+        "....66666666....",
+        "......6666......",
+        "................",
+    )
+
+
+def test_a_hole_in_a_tile_stays_one() -> None:
+    """A hole is as large as the tile, and goes on past the classic edge as the pixels around it do. It
+    keeps its depths."""
+    larger = enlarged(tile(("..1111..", "2.222222", "..3..3..", "........"), DEPTHS))
+    assert larger.pixels == art(
+        "......9999......",
+        "....99999999....",
+        "....9999999999..",
+        "99..999999999999",
+        "....99....9999..",
+        "....99....99....",
+        "................",
+        "................",
+    )
+    assert larger.depth == enlarged(tile(FLAT, DEPTHS)).depth
+
+
+def test_what_sticks_out_of_a_tile_stays_joined_to_it() -> None:
+    """An extra image keeps its classic outline outside the larger diamond. A depth where nothing is drawn
+    there is dropped, as it would hide what another tile draws."""
+    rows = ("...77...", "..1771..", "22222222", "..3333..", "........")
+    depths = ("8..33...", "..4334..", "55555555", "..6666..", "........")
+    larger = enlarged(tile(rows, depths, top=-1))
+    assert (larger.left, larger.top, larger.width, larger.height) == (0, -2, 16, 10)
+    assert larger.pixels == art(
+        "......9999......",
+        "......9999......",
+        "......9999......",
+        "....99999999....",
+        "..999999999999..",
+        "9999999999999999",
+        "..999999999999..",
+        "....99999999....",
+        "......9999......",
+        "................",
+    )
+    assert larger.depth == art(
+        "......3333......",
+        "......3333......",
+        "......3333......",
+        "....44333344....",
+        "..555555555555..",
+        "5555555555555555",
+        "..556666666655..",
+        "....66666666....",
+        "......6666......",
+        "................",
+    )
+
+
+def test_a_tile_keeps_the_ground_that_an_extra_image_stands_on() -> None:
+    """A cliff's face begins under the steps of the diamond's edge, so the step above it stays, and no gap
+    opens between the two. The same step on the other side goes, where the next tile fills it."""
+    rows = ("..1111..", "22222222", "773333..", "..77....")
+    depths = ("..4444..", "55555555", "886666..", "..99....")
+    larger = enlarged(tile(rows, depths))
+    assert larger.pixels == art(
+        "......9999......",
+        "....99999999....",
+        "99999999999999..",
+        "9999999999999999",
+        "99999999999999..",
+        "999999999999....",
+        "....999999......",
+        "....9999........",
+    )
+    assert larger.depth == art(
+        "......4444......",
+        "....44444444....",
+        "55555555555555..",
+        "5555555555555555",
+        "88886666666655..",
+        "888866666666....",
+        "....999966......",
+        "....9999........",
+    )
+
+
+# Where the larger diamond leaves out half of a pixel at the classic diamond's edge.
+STEPS = ((4, 0), (11, 0), (0, 2), (15, 2))
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "step"),
+    [(1, 0, (4, 0)), (6, 0, (11, 0)), (0, 0, (0, 2)), (7, 0, (15, 2)), (0, 2, (0, 2)), (7, 2, (15, 2))],
+)
+def test_only_the_ground_beside_an_extra_image_stays(x: int, y: int, step: tuple[int, int]) -> None:
+    """One pixel of an extra image keeps the ground that it touches, on whatever side of it that lies, but not
+    the first of the next row."""
+    rows = [list(row) for row in FLAT]
+    rows[y][x] = "7"
+    larger = enlarged(tile(["".join(row) for row in rows], DEPTHS))
+    assert [(x, y) for x, y in STEPS if larger.pixels[y * larger.width + x]] == [step]
+
+
+def test_an_extra_image_at_the_edge_is_its_own_beside_a_hole() -> None:
+    """The larger diamond covers half of a pixel past the classic edge. One of an extra image is drawn there,
+    at its own depth, even if the ground beside it is a hole."""
+    rows = ("..1111..", "2.222222", ".73333..", "........")
+    depths = ("..4444..", "55555555", ".86666..", "........")
+    larger = enlarged(tile(rows, depths))
+    assert larger.pixels == art(
+        "......9999......",
+        "....99999999....",
+        "....9999999999..",
+        "99..999999999999",
+        "..999999999999..",
+        "..9999999999....",
+        "......9999......",
+        "................",
+    )
+    assert larger.depth == art(
+        "......4444......",
+        "....44444444....",
+        "..555555555555..",
+        "5555555555555555",
+        "..886666666655..",
+        "..8866666666....",
+        "......6666......",
+        "................",
+    )
+
+
+def test_the_upscaler_sees_no_hole_in_a_tile() -> None:
+    """A pixel of nothing has its nearest pixel's entry, so that no edge is mixed with it."""
+    painter = Painter()
+    template = TmpTemplate(1, 1, 8, 4, (tile(("..1111..", "2222.222", "..3333..", "........"), DEPTHS),))
+    enlarge_template(template, 2, painter)
+    [picture] = painter.got
+    assert (picture.width, picture.height) == (8, 4)
+    assert 0 not in picture.entries
+
+
+def test_an_empty_cell_keeps_its_place() -> None:
+    """The tiles go to the upscaler in order, and come back to their own cells."""
+    other = ("..4444..", "44444444", "..4444..", "........")
+    cells = (None, tile(FLAT, DEPTHS), None, tile(other, DEPTHS))
+    larger = enlarge_template(TmpTemplate(2, 2, 8, 4, cells), 2, repeated)
+    assert [None if cell is None else cell.pixels[8] for cell in larger.cells] == [None, 1, None, 4]
+
+
+@pytest.mark.parametrize("scale", [2, 4])
+def test_larger_tiles_meet_without_gaps_or_overlaps(scale: int) -> None:
+    """The cells of a square of four by four draw every pixel around the middle of it once, and none twice."""
+    larger = enlarge_template(TmpTemplate(1, 1, 8, 4, (tile(FLAT, DEPTHS),)), scale, Painter())
+    [cell] = larger.cells
+    assert cell is not None
+    width, height = larger.tile_width, larger.tile_height
+    drawn = Counter(
+        ((u - v) * width // 2 + p % width, (u + v) * height // 2 + p // width)
+        for u in range(4)
+        for v in range(4)
+        for p, entry in enumerate(cell.pixels)
+        if entry
+    )
+    assert set(drawn.values()) == {1}
+    middle = [(x, y) for x in range(width) for y in range(3 * height // 2, 5 * height // 2)]
+    assert all(pixel in drawn for pixel in middle)
