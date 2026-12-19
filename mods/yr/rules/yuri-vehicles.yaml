@@ -389,8 +389,6 @@ disk:
 	AttackFrontal:
 		Voice: Attack
 		FacingTolerance: 512
-	AutoTarget:
-		ScanRadius: 6
 	RenderSprites:
 	RenderVoxels:
 	WithVoxelBody:
