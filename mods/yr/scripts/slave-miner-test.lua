@@ -230,6 +230,32 @@ WhenTransformed = function(case, miner, cell, onTransformed, into)
 	end)
 end
 
+-- Orders the smin to the cell, from which no slave can reach ore, and passes the case once it stands there with every
+-- one of its slaves aboard.
+TakesSlavesAlong = function(case, miner, cell, passed, onDone)
+	local slaves = miner.Slaves
+	miner.Move(cell)
+
+	TestMap.WaitFor(case, function()
+		if miner.Location ~= cell then
+			return false
+		end
+
+		for _, slave in ipairs(slaves) do
+			if not IsInside(slave) or not Contains(miner.Slaves, slave) then
+				return false
+			end
+		end
+
+		return SameActors(slaves, miner.Slaves)
+	end, WorkTimeout, function()
+		TestMap.Report(case, true, passed)
+		Clear(slaves)
+		Clear({ miner })
+		onDone()
+	end, "the slaves never all followed the smin in")
+end
+
 -- What is wrong with slaves freed as ordinary infantry: nil when every one of them is out, the owner's, without
 -- a miner and without a load, and takes orders again. The first problem in the order checked is reported, so a
 -- case says what it saw.
