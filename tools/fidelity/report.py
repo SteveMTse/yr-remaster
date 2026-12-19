@@ -7,14 +7,10 @@ so no name or value from the game's files can reach `docs/reports/` (D-130).
 
 from __future__ import annotations
 
-from combat import Duel, Outcome
+from combat import TIMED_DUELS, Duel, Outcome
 from findings import NEEDS_NOTHING, Finding, PublicFinding, Verdict
 
 _DASH = "—"
-
-TIMED_DUELS = 40
-"""The duels that have to pass, by PLAN.md's bar for M5. One that says nothing of its weapon's reload isn't
-timed by the game's formula, so it doesn't count."""
 
 
 def _cell(text: str) -> str:
@@ -91,7 +87,7 @@ def render_combat_public(outcomes: list[Outcome], *, timed: int, log: str) -> st
     passing = outcomes.count(Outcome.PASS)
     bar = "At least" if timed >= TIMED_DUELS else "Fewer than"
     lines = ["## Outcomes", "", f"Played: `{log}`.", f"Passing: {passing} of {len(outcomes)} duels."]
-    lines += [f"{bar} {TIMED_DUELS} of those that pass time their weapon's reload.", ""]
+    lines += [f"{bar} {TIMED_DUELS} passing duels take at least one reload.", ""]
     lines += ["| Outcome | Duels |", "| --- | --- |"]
     lines += [
         f"| {outcome.value} | {outcomes.count(outcome)} |" for outcome in Outcome if outcome in outcomes

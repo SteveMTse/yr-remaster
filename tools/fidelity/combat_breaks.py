@@ -24,14 +24,14 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "import"))
+
+from combat import Case, CombatError, Duel, Outcome
+from effective import EffectiveRulesError
+from fidelity import COMBAT_MAP, build_parser, judge_log, newest_log
+from ini import IniError
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "tools" / "import"))
-
-from combat import Case, CombatError, Duel, Outcome  # noqa: E402
-from effective import EffectiveRulesError  # noqa: E402
-from fidelity import COMBAT_MAP, build_parser, judge_log, newest_log  # noqa: E402
-from ini import IniError  # noqa: E402
-
 MAPS = REPO_ROOT / "mods" / "yr" / "maps" / "test"
 LOGS = REPO_ROOT / "build" / "logs"
 RUNNER = REPO_ROOT / "tools" / "testmaps" / "run_test_map.py"
@@ -40,9 +40,6 @@ COPY = f"{COMBAT_MAP}-mutant"
 
 START = f'TestMap.Start("{COMBAT_MAP}",'
 """How the map's script opens its report: the test-map runner reads only the lines under the folder's name."""
-
-SHOTS = frozenset({Outcome.HITS, Outcome.TIMEOUT})
-"""How a duel fails that takes another number of shots: so many more, perhaps, that its target outlives it."""
 
 
 class BreakError(Exception):
@@ -72,7 +69,7 @@ BREAKS = {
         " Magnetron, which inherit it",
         "htnk:\n\tFirepowerMultiplier@break:\n\t\tModifier: 150\n",
         actors=frozenset({"htnk", "ltnk", "tele", "ytnk"}),
-        fails_as=SHOTS,
+        fails_as=frozenset({Outcome.HITS}),
     ),
     "reload": Break(
         "the medium tank reloads in half the time",
@@ -84,7 +81,8 @@ BREAKS = {
         "the medium tank wears concrete",
         "mtnk:\n\tArmor:\n\t\tType: Concrete\n",
         actors=frozenset({"mtnk"}),
-        fails_as=SHOTS,
+        # Against a weapon that is weak on concrete the tank may outlive the duel.
+        fails_as=frozenset({Outcome.HITS, Outcome.TIMEOUT}),
         on_target=True,
     ),
 }
@@ -179,7 +177,7 @@ def main(argv: list[str] | None = None) -> int:
             duels = judge_game(play_copy(LOGS, _run))
         finally:
             shutil.rmtree(MAPS / COPY, ignore_errors=True)
-    except (BreakError, CombatError, EffectiveRulesError, IniError, OSError) as error:
+    except (BreakError, CombatError, EffectiveRulesError, IniError, UnicodeDecodeError, OSError) as error:
         print(f"combat_breaks: {error}", file=sys.stderr)
         return 2
 

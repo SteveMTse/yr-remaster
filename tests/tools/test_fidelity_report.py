@@ -158,8 +158,8 @@ def test_combat_public_tallies_outcomes_only() -> None:
 @pytest.mark.parametrize(
     ("timed", "line"),
     [
-        (39, "Fewer than 40 of those that pass time their weapon's reload."),
-        (40, "At least 40 of those that pass time their weapon's reload."),
+        (39, "Fewer than 40 passing duels take at least one reload."),
+        (40, "At least 40 passing duels take at least one reload."),
     ],
 )
 def test_combat_public_says_whether_enough_duels_time_a_reload_but_not_how_many(

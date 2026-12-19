@@ -6,7 +6,8 @@ and with --report, the committed report, which states no value (D-130). It exits
 neither a match nor explained.
 
 `fidelity.py combat` judges the duels the combat test map played against the game's formula, writes the
-private listing and, with --report, a committed report of their outcomes; it exits 1 while any duel fails.
+private listing and, with --report, a committed report of their outcomes; it exits 1 while any duel fails,
+or while fewer of them time a reload than PLAN.md asks for.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "import"))
 import csf_to_fluent
 import sequences_from_art
 from combat import (
+    TIMED_DUELS,
     Case,
     CombatError,
     Duel,
@@ -309,6 +311,13 @@ def newest_log(keep_dir: pathlib.Path) -> pathlib.Path:
     return max(logs)[2]
 
 
+def check_map(log: pathlib.Path) -> None:
+    """Refuse the kept log of another map, such as the copy that combat_breaks.py plays with a broken rule."""
+    match = KEPT_LOG.fullmatch(log.name)
+    if match is not None and match["map"] != COMBAT_MAP:
+        raise CombatError(f"{log.name} is a game of {match['map']}, not of {COMBAT_MAP}")
+
+
 def played_at(log: pathlib.Path) -> float:
     """When the game that wrote `log` started, as a file's time, by the name the runner kept the log under.
     The file's own time is the end of the game, and the rules may have changed while it ran."""
@@ -365,12 +374,14 @@ def _judge_case(case: Case, rules: IniFile, effective: EffectiveRules, measured:
 
 
 def run_combat(args: argparse.Namespace) -> int:
-    """The `combat` subcommand; its exit code: 0 when every duel passes, 1 while any doesn't."""
+    """The `combat` subcommand; its exit code: 0 when every duel passes and enough of them time a reload, 1
+    when not, 2 when there is no game to judge."""
     try:
         check_output_path(args.private_dir / "combat.md", REPO_ROOT)
         log_path: pathlib.Path = (
             args.log if args.log is not None else newest_log(REPO_ROOT / "build" / "logs")
         )
+        check_map(log_path)
         duels = judge_log(args, log_path)
     except (
         CombatError,
@@ -389,7 +400,7 @@ def run_combat(args: argparse.Namespace) -> int:
     for outcome in Outcome:
         if outcome in outcomes:
             print(f"{outcome.value}: {outcomes.count(outcome)}")
-    print(f"pass and time a reload: {timed}")
+    print(f"pass and time a reload: {timed} ({TIMED_DUELS} needed)")
 
     outputs = [(args.private_dir / "combat.md", render_combat_private(duels))]
     if args.report is not None:
@@ -397,7 +408,7 @@ def run_combat(args: argparse.Namespace) -> int:
         outputs.append((args.report, COMBAT_REPORT_HEADER + public))
     if not _write(outputs, dry_run=args.dry_run):
         return 2
-    return 0 if all(outcome is Outcome.PASS for outcome in outcomes) else 1
+    return 0 if timed >= TIMED_DUELS and all(outcome is Outcome.PASS for outcome in outcomes) else 1
 
 
 def _explanations(given: list[pathlib.Path] | None) -> list[Explanation]:

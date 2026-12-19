@@ -14,19 +14,19 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 
 import combat_breaks
 from combat import Case, CombatError, Duel, Expected, Outcome, parse_cases
-from combat_breaks import BREAKS, COPY, SHOTS, Break, BreakError, is_caught, play_copy, summary, write_copy
+from combat_breaks import BREAKS, COPY, Break, BreakError, is_caught, play_copy, summary, write_copy
 
 STRONGER = Break(
     "the test tank and its heir hit harder",
     "ttank:\n\tFirepowerMultiplier:\n",
     actors=frozenset({"ttank", "their"}),
-    fails_as=SHOTS,
+    fails_as=frozenset({Outcome.HITS}),
 )
 WALL = Break(
     "the test wall is of concrete",
     "twall:\n\tArmor:\n",
     actors=frozenset({"twall"}),
-    fails_as=SHOTS,
+    fails_as=frozenset({Outcome.HITS, Outcome.TIMEOUT}),
     on_target=True,
 )
 FASTER = Break(
@@ -101,7 +101,7 @@ def test_a_game_that_kept_no_log_is_an_error(tmp_path: pathlib.Path) -> None:
     ("broken", "tank", "other", "caught"),
     [
         pytest.param(STRONGER, Outcome.HITS, Outcome.PASS, True, id="a-touched-duel-takes-other-shots"),
-        pytest.param(STRONGER, Outcome.TIMEOUT, Outcome.PASS, True, id="so-many-that-its-target-outlives-it"),
+        pytest.param(STRONGER, Outcome.TIMEOUT, Outcome.PASS, False, id="no-target-outlives-more-damage"),
         pytest.param(STRONGER, Outcome.TIME, Outcome.PASS, False, id="damage-changes-no-time-alone"),
         pytest.param(FASTER, Outcome.TIME, Outcome.PASS, True, id="a-touched-duel-takes-another-time"),
         pytest.param(FASTER, Outcome.HITS, Outcome.PASS, False, id="a-reload-changes-no-shots"),
@@ -109,6 +109,7 @@ def test_a_game_that_kept_no_log_is_an_error(tmp_path: pathlib.Path) -> None:
         pytest.param(STRONGER, Outcome.HITS, Outcome.HITS, False, id="an-untouched-duel-fails-too"),
         pytest.param(STRONGER, Outcome.PASS, Outcome.HITS, False, id="only-an-untouched-duel-fails"),
         pytest.param(WALL, Outcome.PASS, Outcome.HITS, True, id="the-target-s-side"),
+        pytest.param(WALL, Outcome.PASS, Outcome.TIMEOUT, True, id="a-target-that-outlives-the-game"),
     ],
 )
 def test_a_break_is_caught_by_the_duels_it_touches_alone_in_its_own_way(
@@ -187,7 +188,7 @@ def _play_with(
     tmp_path: pathlib.Path,
     *,
     unbroken: list[Duel],
-    broken: list[Duel] | CombatError,
+    broken: list[Duel] | ValueError,
 ) -> list[str]:
     """Points the tool at a small map and its kept log, whose duels came out as `unbroken`; a game of the copy
     keeps a log too, judged as `broken` or refused with it. Returns the list the games played are added to."""
@@ -203,7 +204,7 @@ def _play_with(
     def judge_log(_args: object, log: pathlib.Path) -> list[Duel]:
         if log.name == UNBROKEN:
             return unbroken
-        if isinstance(broken, CombatError):
+        if isinstance(broken, ValueError):
             raise broken
         return broken
 
@@ -214,7 +215,10 @@ def _play_with(
     return played
 
 
-@pytest.mark.parametrize(("outcome", "code"), [(Outcome.HITS, 0), (Outcome.TIME, 1), (Outcome.PASS, 1)])
+@pytest.mark.parametrize(
+    ("outcome", "code"),
+    [(Outcome.HITS, 0), (Outcome.TIME, 1), (Outcome.TIMEOUT, 1), (Outcome.PASS, 1)],
+)
 def test_the_exit_code_says_whether_the_break_was_caught(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: pathlib.Path,
@@ -235,6 +239,11 @@ def test_the_exit_code_says_whether_the_break_was_caught(
     [
         pytest.param(CombatError("the log has no end"), "the log has no end", id="refused"),
         pytest.param(
+            UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"),
+            "invalid start byte",
+            id="damaged",
+        ),
+        pytest.param(
             [_duel("htnk", "tgun", Outcome.HITS), _duel("tgun", "htnk", Outcome.UNPLAYED)],
             "lacks 1 duels of the case table, tgun_vs_htnk first",
             id="a-duel-was-not-played",
@@ -245,7 +254,7 @@ def test_a_game_that_cant_be_judged_leaves_no_copy_behind(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: pathlib.Path,
     capsys: pytest.CaptureFixture[str],
-    broken: list[Duel] | CombatError,
+    broken: list[Duel] | ValueError,
     complaint: str,
 ) -> None:
     _play_with(monkeypatch, tmp_path, unbroken=PASSING, broken=broken)

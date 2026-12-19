@@ -32,6 +32,10 @@ PERCENT = 100
 TOLERANCE_PERCENT = 10
 """How far the measured time may stray from the expected one (PLAN.md, M5)."""
 
+TIMED_DUELS = 40
+"""The duels that have to pass, by PLAN.md's bar for M5. One that says nothing of its weapon's reload isn't
+timed by the game's formula, so it doesn't count."""
+
 MIN_TOLERANCE_TICKS = 1
 """One tick either way always passes: ten percent of an expectation under ten ticks rounds down to none,
 and a tick is the measure's own grain."""

@@ -302,7 +302,8 @@ CombatCases = {
 
 def combat_inputs(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, log: str) -> list[str]:
     """Fake the rules and the engine for the combat check: every duel expects 2 shots a reload of 10 ticks
-    apart, in a game that has played them all since the rules last changed."""
+    apart, in a game that has played them all since the rules last changed. One duel that times its reload
+    is enough."""
     cases = tmp_path / "cases.lua"
     cases.write_text(COMBAT_TABLE, encoding="utf-8")
     log_path = tmp_path / KEPT_LOG
@@ -314,6 +315,7 @@ def combat_inputs(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, log: 
     monkeypatch.setattr(fidelity, "burst_delays", lambda _effective, _weapon: [])
     monkeypatch.setattr(fidelity, "expected", lambda _rules, _case, _delays: Expected(2, 10, reloads=1))
     monkeypatch.setattr(fidelity, "check_fired", lambda _effective, _case, _weapon: None)
+    monkeypatch.setattr(fidelity, "TIMED_DUELS", 1)
     return [
         "--rules",
         str(tmp_path / "rulesmd.ini"),
@@ -387,6 +389,38 @@ def test_combat_refuses_a_duel_the_table_lacks(
     assert "has a duel the case table lacks: tgun_vs_tbus" in capsys.readouterr().err
 
 
+def test_combat_refuses_a_private_dir_inside_the_repository(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    options = combat_inputs(monkeypatch, tmp_path, "COMBAT tgun_vs_twall hits=2 first=100 dead=110\n")
+    options[options.index("--private-dir") + 1] = str(fidelity.REPO_ROOT / "docs")
+    assert fidelity.main(["combat", *options, "--dry-run"]) == 2
+    assert "docs" in capsys.readouterr().err
+
+
+def test_combat_refuses_a_log_of_another_map(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A broken copy's game would pass for the map's own."""
+    options = combat_inputs(monkeypatch, tmp_path, "COMBAT tgun_vs_twall hits=2 first=100 dead=110\n")
+    log = pathlib.Path(options[options.index("--log") + 1])
+    other = log.rename(log.with_name(KEPT_LOG.replace("combat", "combat-mutant")))
+    options[options.index("--log") + 1] = str(other)
+    assert fidelity.main(["combat", *options]) == 2
+    assert f"{other.name} is a game of combat-mutant" in capsys.readouterr().err
+
+
+def test_combat_exits_one_while_too_few_duels_time_a_reload(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Every duel passes, and yet the checks fall short of what PLAN.md asks."""
+    log = "COMBAT tgun_vs_twall hits=2 first=100 dead=110\nCOMBAT tgun_vs_tpet hits=2 first=50 dead=60\n"
+    options = combat_inputs(monkeypatch, tmp_path, log)
+    monkeypatch.setattr(fidelity, "TIMED_DUELS", 3)
+    assert fidelity.main(["combat", *options]) == 1
+    assert "pass and time a reload: 2 (3 needed)\n" in capsys.readouterr().out
+
+
 def test_combat_counts_the_duels_that_pass_and_time_a_reload(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -396,12 +430,12 @@ def test_combat_counts_the_duels_that_pass_and_time_a_reload(
     options = combat_inputs(monkeypatch, tmp_path, f"COMBAT tgun_vs_twall hits=2 first=1 dead=11\n{passing}")
     monkeypatch.setattr(fidelity, "expected", lambda _rules, case, _delays: within[case.target])
     assert fidelity.main(["combat", *options]) == 0
-    assert "pass and time a reload: 1\n" in capsys.readouterr().out
+    assert "pass and time a reload: 1 (1 needed)\n" in capsys.readouterr().out
 
     options = combat_inputs(monkeypatch, tmp_path, f"COMBAT tgun_vs_twall hits=3 first=1 dead=11\n{passing}")
     monkeypatch.setattr(fidelity, "expected", lambda _rules, case, _delays: within[case.target])
     assert fidelity.main(["combat", *options]) == 1
-    assert "pass and time a reload: 0\n" in capsys.readouterr().out
+    assert "pass and time a reload: 0 (1 needed)\n" in capsys.readouterr().out
 
 
 def test_newest_log_takes_the_latest_kept_run(tmp_path: pathlib.Path) -> None:
@@ -435,7 +469,7 @@ def test_combat_says_which_log_it_judged(
     assert f"judged {KEPT_LOG}" in capsys.readouterr().out
     public = report.read_text(encoding="utf-8")
     assert f"Played: `{KEPT_LOG}`." in public
-    assert "Fewer than 40 of those that pass time their weapon's reload." in public
+    assert "Fewer than 40 passing duels take at least one reload." in public
 
 
 @pytest.mark.parametrize(

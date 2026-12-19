@@ -206,10 +206,17 @@ tools/fidelity/
                     effective) -> list[Finding]
   explanations.py   load_explained(text) -> list[Explanation]; apply(findings, explanations)
                     -> list[Finding] (with `stale` findings appended)
-  report.py         render_public(findings) -> str; render_private(findings) -> str
-                    (M5b adds the combat checks' renderers)
-  fidelity.py       the CLI: `rules` and (M5b) `combat`; --explained, --report, --private-dir,
-                    --dry-run
+  combat.py         parse_cases(text) -> list[Case]; parse_log(text) -> dict[str, Measured];
+                    weapon_of(rules, case) -> str; check_fired(effective, case, weapon);
+                    burst_delays(effective, weapon) -> list[int];
+                    expected(rules, case, delays) -> Expected;
+                    judge(case, expectation, measured) -> Duel; TIMED_DUELS, PLAN.md's bar
+  report.py         render_public(findings) -> str; render_private(findings) -> str;
+                    render_combat_public(outcomes, *, timed, log) -> str;
+                    render_combat_private(duels) -> str
+  fidelity.py       the CLI: `rules` and `combat`, each with --report, --private-dir and
+                    --dry-run; --explained for `rules`, --cases and --log for `combat`
+  combat_breaks.py  the combat map with one rule broken: `damage`, `reload` or `armour`; --dry-run
   explained.toml
 ```
 
@@ -247,16 +254,16 @@ INI's formulas give, within ±10 %; at least forty pass.
   import; this map exists to measure the imported rules, so it pins no value.
 - **Wrong rules are caught.** `combat_breaks.py` plays a copy of the map with one rule broken and
   shows that a change of damage, of reload or of armour fails a duel it touches and no other, and
-  fails it as such a change does: damage and armour by the number of shots, a reload by the time. It
-  asks first for a game of the map itself in which every duel passed, because one that fails without
-  the break would count as caught.
+  fails it as such a change does: damage by the number of shots, armour by that or by a target that
+  outlives the duel, a reload by the time. It asks first for a game of the map itself in which every
+  duel passed, because one that fails without the break would count as caught.
 - **Coarse by design.** A duel counts whole shots and passes within a tenth of its time, so a small
   error of damage may leave it as it was, and a target that falls within the attacker's first burst
   says nothing of the reload. PLAN.md's forty duels are therefore those that pass and take at least
-  one reload. The committed report says whether there are that many, not how many there are, which
-  follows from the game's numbers alone. Exact values are the rules diff's job. The expectation
-  converts armour, versus and frames with the importer's own functions, so an error in one of those
-  is on both sides, where no duel can show it.
+  one reload: with fewer, `combat` exits 1 even if every duel passes. The committed report says
+  whether there are that many, not how many there are, which follows from the game's numbers alone.
+  Exact values are the rules diff's job. The expectation converts armour, versus and frames with the
+  importer's own functions, so an error in one of those is on both sides, where no duel can show it.
 - Veterancy, prone damage and crates stay out of a duel: infantry still go prone, but the map's
   rules make `TakeCover` cost them no damage, since the formula leaves prone damage out (removing
   the trait would break the infantry that remove it themselves), and no crate spawns. A case where
@@ -264,9 +271,9 @@ INI's formulas give, within ±10 %; at least forty pass.
 - **Its own report.** `fidelity.py combat` reads the case table, the newest kept log and the game's
   files, writes the private listing `generated/fidelity/combat.md` and, with `--report`, the public
   `docs/reports/fidelity-combat.md` beside the rules diff's report. It refuses to judge what would
-  mislead: a log that was cut short or has a duel the table lacks; a game that started before one of
-  the files it read last changed or was copied in; and an attacker that, as it is made, fires another
-  weapon than the one the game gives it.
+  mislead: another map's log, and one that was cut short or has a duel the table lacks; a game that
+  started before one of the files it read last changed or was copied in; and an attacker that, as it
+  is made, fires another weapon than the one the game gives it.
 
 ### The combat map in detail
 
@@ -307,7 +314,8 @@ INI's formulas give, within ±10 %; at least forty pass.
 ## Tests
 
 - NUnit: the trait key of a named and unnamed info; a dictionary written as an object; warheads
-  paired with their keys, and a count mismatch refused.
+  paired with their keys, and a count mismatch refused; whether a trait is on as its actor is made
+  (`$enabled`); and a refusal that names its actor or weapon.
 - pytest: `canonical` on each form; every verdict, and every check `diff_rules` runs, from small
   fixture trees and INI text written for the test (never the game's); the keys the importer records as
   used, for each kind of row; explanations matching by each name and the stale check; the committed
