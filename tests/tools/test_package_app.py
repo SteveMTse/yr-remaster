@@ -26,6 +26,8 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = "platform/macos/package-app.sh"
 START_SCRIPT = "platform/macos/start-game.sh"
 ENGINE_SOURCES = "engine/packaging"
+# Not where mod.config has it, so that a path which the script doesn't take from there leads nowhere.
+ENGINE = "another-engine"
 RENDERER_BUILD = "platform/apple/metal/build.sh"
 APP = pathlib.Path("build/YR Remaster.app")
 STAGING = pathlib.Path("build/package-app")
@@ -94,9 +96,9 @@ def make_checkout(root: pathlib.Path) -> pathlib.Path:
     for name in [SCRIPT, START_SCRIPT, "tools/macos/check_app.py", "Makefile", "mod.config"]:
         (checkout / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / name, checkout / name)
-    for name in ["packaging/artwork", ENGINE_SOURCES]:
-        shutil.copytree(REPO / name, checkout / name)
-    write(checkout / "user.config", f'PACKAGING_FAQ_URL="{FAQ_URL}"\n')
+    shutil.copytree(REPO / "packaging" / "artwork", checkout / "packaging" / "artwork")
+    settings = f'ENGINE_DIRECTORY="./{ENGINE}"\nPACKAGING_FAQ_URL="{FAQ_URL}"\n'
+    write(checkout / "user.config", settings)
     write(checkout / "game.sln")
     # The Makefile wants all of them to be there. The engine is, so the first has nothing to fetch.
     for name in ["fetch-engine.sh", "launch-game.sh", "launch-dedicated.sh", "utility.sh"]:
@@ -104,7 +106,8 @@ def make_checkout(root: pathlib.Path) -> pathlib.Path:
     write(checkout / RENDERER_BUILD, RENDERER, executable=True)
     write(root / "bin" / "dotnet", DOTNET, executable=True)
 
-    engine = checkout / "engine"
+    engine = checkout / ENGINE
+    shutil.copytree(REPO / ENGINE_SOURCES, engine / "packaging")
     write(engine / "Makefile", "all:\n\tdotnet build\n")
     write(engine / "fetch-geoip.sh", "#!/bin/sh\n", executable=True)
     for name in [
@@ -157,6 +160,8 @@ def checkout(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path:
     checkout = make_checkout(tmp_path_factory.mktemp("package-app"))
     write(checkout / APP / "Contents" / "earlier")
     write(checkout / STAGING / APP.name / "Contents" / "Resources" / "cut-off")
+    # The earlier app gives up its place by its name alone: a run cut off while it deletes one breaks it.
+    stand_in(checkout, "rm", f"*'{APP}'*", "exit 1", otherwise='exec /bin/rm "$@"\n')
     result = package(checkout)
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.endswith(f"built: {checkout / APP}\n")
@@ -260,11 +265,11 @@ def test_the_checkout_is_built_and_then_published_with_its_runtime(checkout: pat
     """The engine comes before our solution, and what is published goes into the app."""
     lines = (checkout.parent / "bin" / "dotnet.log").read_text(encoding="utf-8").splitlines()
     engine_built, built, *published = lines
-    assert engine_built == f"{checkout / 'engine'}: build"
+    assert engine_built == f"{checkout / ENGINE}: build"
     assert built == f"{checkout}: build -c Release -p:TargetPlatform=osx-arm64 ./game.sln"
 
     folder = checkout / STAGING / APP.name / "Contents" / "MacOS" / "arm64"
-    assert [line.split(": ")[0] for line in published] == [str(checkout / "engine"), str(checkout)]
+    assert [line.split(": ")[0] for line in published] == [str(checkout / ENGINE), str(checkout)]
     for line in published:
         assert "publish -c Release -p:TargetPlatform=osx-arm64 " in line
         assert f" -r osx-arm64 -p:PublishDir={folder} --self-contained true" in line
@@ -355,7 +360,7 @@ def break_publish(checkout: pathlib.Path, folder: pathlib.Path) -> None:
 
 def break_engine_publish(checkout: pathlib.Path) -> None:
     """The engine's, which its own packaging function runs."""
-    break_publish(checkout, checkout / "engine")
+    break_publish(checkout, checkout / ENGINE)
 
 
 def break_mod_publish(checkout: pathlib.Path) -> None:
@@ -379,9 +384,22 @@ def break_signing(checkout: pathlib.Path) -> None:
     stand_in(checkout, "codesign", "--force*", "echo 'not signed' >&2; exit 1")
 
 
-def break_signature(checkout: pathlib.Path) -> None:
-    """Have the signature not hold."""
-    stand_in(checkout, "codesign", "--verify*", "echo 'not valid' >&2; exit 1")
+def break_engine_data(checkout: pathlib.Path) -> None:
+    """Have a link of the engine's lead out of the app. It is signed, and only the strict check refuses it."""
+    (checkout / ENGINE / "mods" / "ts" / "outside").symlink_to("/etc/hosts")
+
+
+def break_signed_library(checkout: pathlib.Path) -> None:
+    """Have a library change once it is signed, which only the check of all that is inside the app finds."""
+    library = STAGING / APP.name / "Contents" / "MacOS" / "arm64" / "SDL2.dylib"
+    change = f"printf x | dd bs=1 seek=8000 conv=notrunc of='{library}'"
+    stand_in(
+        checkout,
+        "codesign",
+        "--force*",
+        f'/usr/bin/codesign "$@" && {change}; exit',
+        otherwise='exec /usr/bin/codesign "$@"\n',
+    )
 
 
 def interfere_with_swap(checkout: pathlib.Path, action: str) -> None:
@@ -406,7 +424,8 @@ def break_swap(checkout: pathlib.Path) -> None:
         (break_renderer, "libyrmetal.dylib is missing"),
         (break_mods, "trial.mix is one of the original game's archives"),
         (break_signing, "not signed"),
-        (break_signature, "not valid"),
+        (break_engine_data, "invalid destination for symbolic link in bundle"),
+        (break_signed_library, "invalid signature (code or signature have been modified)"),
         (break_swap, "not moved"),
     ],
 )
@@ -466,6 +485,12 @@ def test_an_earlier_app_that_cant_be_deleted_is_named(tmp_path: pathlib.Path) ->
     for run in [result, next_result]:
         assert run.returncode == 1
         assert f"package-app: couldn't delete {checkout / STAGING}." in run.stderr
+
+
+def test_the_launcher_offers_a_page_with_answers() -> None:
+    """After a crash its prompt has a button for the page, whatever its address is."""
+    config = (REPO / "mod.config").read_text(encoding="utf-8")
+    assert re.search(r'^PACKAGING_FAQ_URL="https://\S+"$', config, re.MULTILINE)
 
 
 def test_the_app_gets_every_folder_of_the_engines_that_our_mods_mount() -> None:

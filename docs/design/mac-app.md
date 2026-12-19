@@ -64,8 +64,8 @@ The files in `Contents/MacOS` that aren't programs, our script among them, keep 
 signatures in their extended attributes. Finder, `cp -R` and `ditto` copy those. After
 `cp -RX` the app no longer verifies.
 
-`codesign` refuses a library that was cut off, and a link that leads out of the app, so
-`check_app.py` looks for neither.
+Signing fails for a library that was cut off, and the strict check of the signature for a
+link that leads out of the app, so `check_app.py` looks for neither.
 
 ## How it starts
 
