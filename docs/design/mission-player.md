@@ -209,6 +209,10 @@ keeping its viewer from anything.
 - **The countdown** stands where the engine shows a mission's text, and beside it the text that `TimerText` named. So a
   mission's own script leaves that text alone.
 - **The chronosphere's screen** is the engine's own effect, which our world has for nothing else.
+- **Speeches** are spoken one after the other, as two at once would drown each other. **Sounds** play at once. One that
+  the original loops goes on at its place, a file of its list after another with a pause in between, until `StopSoundsAt`
+  names that place. `MissionSounds` knows both by the original's names, and the files, the loudness and the pauses of
+  each come from the player's own lists.
 
 ## Teams
 
@@ -630,3 +634,5 @@ Each is checked in play against the original, with what we do until then:
 4. Does a team whose type ignores attacks fire while it stands? Ours fires at what is in its range.
 5. How fast are the camera's speeds? They count from 0, and no source gives their unit. Each of ours is faster than the
    one before by an eighth of a cell a tick, and 0 is that fast itself.
+6. What does a looped sound's pause do? ModEnc gives it a meaning only before a sound that plays once. Ours pauses so
+   long between two files of the loop.

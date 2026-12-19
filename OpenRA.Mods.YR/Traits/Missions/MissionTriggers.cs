@@ -22,8 +22,8 @@ namespace OpenRA.Mods.YR.Traits
 {
 	[TraitLocation(SystemActors.World)]
 	[Desc("Plays a mission's triggers: each waits for events, and once they are met runs its actions. The original's maps",
-		"give the data (docs/design/mission-player.md). Needs MissionTeams, MissionHouses, MissionGoals and MissionView beside",
-		"it, MissionActor on every unit and building, and a map that one person plays.")]
+		"give the data (docs/design/mission-player.md). Needs MissionTeams, MissionHouses, MissionGoals, MissionView and",
+		"MissionSounds beside it, MissionActor on every unit and building, and a map that one person plays.")]
 	public class MissionTriggersInfo : TraitInfo, Requires<SpawnMapActorsInfo>
 	{
 		[Desc("The lobby option that says which difficulty the mission is played at.")]
@@ -87,6 +87,7 @@ namespace OpenRA.Mods.YR.Traits
 		public MissionHouses Houses { get; private set; }
 		public MissionGoals Goals { get; private set; }
 		public MissionView View { get; private set; }
+		public MissionSounds Sounds { get; private set; }
 
 		[Sync]
 		public int Springs => State.Springs;
@@ -107,6 +108,7 @@ namespace OpenRA.Mods.YR.Traits
 			Houses = w.WorldActor.Trait<MissionHouses>();
 			Goals = w.WorldActor.Trait<MissionGoals>();
 			View = w.WorldActor.Trait<MissionView>();
+			Sounds = w.WorldActor.Trait<MissionSounds>();
 
 			var placed = w.WorldActor.Trait<SpawnMapActors>().Actors;
 			foreach (var tag in State.Tags)
