@@ -180,8 +180,9 @@ does; the units, gunners of the map's own whose guns reach two cells, hold their
 take their orders as a player's clicks give them, through the new scripting method `ClickOn`
 (D-097), since a script's `Attack` draws no order line, while the map's hunter, a gunner
 too, fires at will, an enemy war miner harvests a patch of ore the map lays within the
-sensor's reach, and an enemy SEAL sets out to plant a charge on Tester's yard. For `reveals-unseen` a second sensor stands far from Tester's base, and an
-enemy gunner within the sensor's reach but beyond its sight attacks a neutral one: the
+sensor's reach, and an enemy SEAL sets out to plant a charge on Tester's yard. For
+`reveals-unseen` a second sensor stands far from Tester's base, and an enemy gunner within
+the sensor's reach but beyond its sight attacks a neutral one: the
 script checks that the sensor shows the attack and that Tester never discovers the gunner.
 Its rules pin the sensor's range, sight and power, the reveal's charge and radius, and the
 plants' power, values that differ from the import's, and keep the slaves of Tester's

@@ -94,8 +94,8 @@ original's `InfDeath` number, in the effect palette, while the condition `human`
 `^Animal` gains the sequence `die10`, which names the file of the original's animation. A
 human soldier killed by the brute plays it in place of its own death. One the game's files
 call not human (D-091) plays its first death animation instead, through
-`WithDeathAnimation@nothuman`, as the original's do; a vehicle or a building dies as it
-always does.
+`WithDeathAnimation@nothuman`, as the original's do; a vehicle dies as it always does, and a
+building does but for its crew, who don't come out ("Edge cases").
 
 ## Edge cases
 
@@ -103,7 +103,7 @@ always does.
 |------|--------------|-----|------|
 | It is ordered to attack a soldier | It walks up to it and punches it to death | `AttackFrontal` with a melee weapon | `punches-soldier` |
 | An enemy comes within its `GuardRange`, with no order given | It walks up to it and punches it; one farther off it leaves alone | The stance `AttackAnything`; the importer's `ScanRadius` | `seeks-enemies` |
-| It idles near a building without a weapon | It leaves it alone; told to move and attack, it punches it | `AutoTargetPriority@ATTACKANYTHING`, whose condition asks for such a move | `punches-building`, for the idle half; the other is upstream's assault move |
+| It idles near a building without a weapon | It leaves it alone; told to move and attack, it punches it | `AutoTargetPriority@ATTACKANYTHING`, whose condition asks for such a move | `punches-building` while it idles, `punches-on-the-way` as it moves |
 | Its victim dies | The victim plays the brute's death animation, not its own | `WithDeathAnimation@brute` | `punches-soldier`, for the death type; a script can't see which animation plays: the lint `CheckDeathAnimations` checks the image has it, and the screenshots show it |
 | Its victim swims | The victim plays its swim death, not the brute's | `^WithSwimSuit`'s `!swimming` (D-099) | none: a script can't see which animation plays; the lint checks the swimmer's image has it |
 | Its victim isn't human | It plays its first death animation | `WithDeathAnimation@nothuman` | none: a script can't see which animation plays; the lint checks the image has it |
@@ -125,8 +125,9 @@ always does.
 - **Writing the brute out on the shared templates**, as upstream writes its soldiers. It
   would miss what our rules add to the conscript for every soldier, or copy it.
   Rejected.
-- **The conscript's stance, with a longer reach to look.** The brute would turn to an enemy
-  it can't reach and drop it again, since that stance lets no idle unit move. Rejected.
+- **The conscript's stance, with a longer reach to look.** It would change nothing: that
+  stance lets no idle unit move, so its search leaves out whatever the fists can't reach from
+  where the brute stands. Rejected.
 - **The brute's victims' animation as a weapon fired on death** (`FireWarheadsOnDeath` with
   an effect weapon). It needs a weapon to play a sprite, where upstream's own special
   deaths are one line and one sequence. Rejected.

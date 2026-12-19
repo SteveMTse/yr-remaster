@@ -1733,9 +1733,9 @@ Consequences: the dominator's blast could take its warhead's spread the same way
 rules diff decides.
 
 ## D-097 — A test map may give a unit the order of a player's click (2026-12-16, M4)
-Context: a script's `Attack` queues the attack with no order line (README's lessons: a
-script gives no orders), and the psychic sensor shows only attack orders, not a soldier's
-order to plant a charge, which the scripting API has no function for.
+Context: a script's `Attack` and `Demolish` queue their activity with no order line (README's
+lessons: a script gives no orders), and the psychic sensor shows by those lines an attack
+order, and not a soldier's order to plant a charge.
 Decision: a scripting method, `ClickOn`, picks the order that a player's plain click on an
 actor would give, as `ClickOrderFor` names it, and resolves it through the traits'
 `ResolveOrder`, as the engine does with an order it has validated, so that it carries its
