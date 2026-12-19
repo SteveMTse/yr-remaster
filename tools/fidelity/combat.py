@@ -23,8 +23,9 @@ from ini import IniFile
 _T = TypeVar("_T")
 
 WEAPON_KEY = "Primary"
-"""The key of the attacker's section that names the weapon it fires in a duel: an attack order lets the
-engine pick the armament, which for every case of the table is its first (D-132)."""
+"""The key of the attacker's section that names the weapon it fires in a duel. An attack order fires every
+armament that can hit the target, so a case belongs in the table only when the first alone can; the hits
+of another would make it fail as `hits` (D-132)."""
 
 PERCENT = 100
 TOLERANCE_PERCENT = 10
@@ -87,6 +88,11 @@ class Expected:
 
     shots: int
     ticks: int
+
+    @property
+    def timed(self) -> bool:
+        """Whether the duel takes any time: one that the first shot ends takes none, whatever the reload."""
+        return self.ticks > 0
 
 
 @dataclass(frozen=True)
@@ -200,6 +206,25 @@ def burst_delays(effective: EffectiveRules, weapon: str) -> list[int]:
         return [int(part) for part in text.split(",")]
     except ValueError as error:
         raise CombatError(f"weapon {weapon}: BurstDelays is not a list of ticks: {text}") from error
+
+
+def check_fired(effective: EffectiveRules, case: Case, weapon: str) -> None:
+    """Refuse a case whose attacker doesn't fire `weapon` in our rules: the game's numbers for it would say
+    nothing of what ours fires instead."""
+    traits = effective.actors.get(case.attacker.lower())
+    if traits is None:
+        raise CombatError(f"{case.name}: our rules have no actor {case.attacker}")
+
+    # A plain armament and an elite one may both be named primary, each under its own condition.
+    fired = []
+    for key, fields in traits.items():
+        name, armed_with = fields.get("Name"), fields.get("Weapon")
+        if key.split("@")[0] == "Armament" and name == "primary" and isinstance(armed_with, str):
+            fired.append(armed_with.lower())
+
+    if weapon.lower() not in fired:
+        others = ", ".join(sorted(fired)) or "nothing"
+        raise CombatError(f"{case.name}: {case.attacker} fires {others}, not {weapon}")
 
 
 def _per_shot(rules: IniFile, case: Case, weapon: str) -> int:

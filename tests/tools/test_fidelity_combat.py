@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 
 import pytest
@@ -17,12 +18,13 @@ from combat import (
     Measured,
     Outcome,
     burst_delays,
+    check_fired,
     expected,
     judge,
     parse_cases,
     parse_log,
 )
-from effective import EffectiveRules, EffectiveWeapon
+from effective import EffectiveRules, EffectiveWeapon, FieldValue
 from ini import parse_ini
 
 RULES = """
@@ -267,6 +269,53 @@ def test_expected_rejects_a_bad_armor_name() -> None:
         expected(parse_ini(rules), case, [5])
 
 
+def test_expected_counts_a_shot_that_rounds_to_no_harm_as_one_point() -> None:
+    rules = (
+        RULES
+        + """
+[TPeaShooter]
+Primary=TPea
+
+[TPea]
+Damage=1
+ROF=20
+Warhead=TBullets
+
+[TMidge]
+Strength=5
+Armor=heavy
+"""
+    )
+    case = Case(name="pea_vs_midge", attacker="TPeaShooter", target="TMidge", distance=1)
+    assert expected(parse_ini(rules), case, [5]) == Expected(shots=5, ticks=80)
+
+
+def test_expected_counts_a_reload_of_zero_as_one_tick() -> None:
+    rules = (
+        RULES
+        + """
+[TSpammer]
+Primary=TSpam
+
+[TSpam]
+Damage=100
+ROF=0
+Warhead=TBullets
+
+[TWall]
+Strength=300
+Armor=none
+"""
+    )
+    case = Case(name="spammer_vs_wall", attacker="TSpammer", target="TWall", distance=1)
+    assert expected(parse_ini(rules), case, [5]) == Expected(shots=3, ticks=2)
+
+
+def test_only_a_duel_of_more_than_one_shot_is_timed() -> None:
+    assert Expected(shots=1, ticks=0).timed is False
+    assert Expected(shots=2, ticks=1).timed is True
+
+
 def test_judge_reports_unplayed_when_nothing_was_measured() -> None:
     duel = judge(RIFLE_ON_TANK, Expected(shots=400, ticks=7980), None)
     assert duel.outcome is Outcome.UNPLAYED
@@ -290,6 +339,16 @@ def test_judge_passes_at_exactly_ten_percent_past_the_expected_time() -> None:
 
 def test_judge_reports_time_just_past_the_tolerance() -> None:
     duel = judge(RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160), Measured(hits=9, first=100, dead=277))
+    assert duel.outcome is Outcome.TIME
+
+
+def test_judge_passes_at_exactly_ten_percent_short_of_the_expected_time() -> None:
+    duel = judge(RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160), Measured(hits=9, first=100, dead=244))
+    assert duel.outcome is Outcome.PASS
+
+
+def test_judge_reports_time_for_a_duel_that_ends_too_early() -> None:
+    duel = judge(RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160), Measured(hits=9, first=100, dead=243))
     assert duel.outcome is Outcome.TIME
 
 
@@ -321,3 +380,60 @@ def test_burst_delays_must_be_ticks() -> None:
     )
     with pytest.raises(CombatError, match=r"not a list of ticks"):
         burst_delays(rules, "TBurster")
+
+
+def rifleman_with(traits: dict[str, dict[str, FieldValue]]) -> EffectiveRules:
+    """Our rules with RIFLE_ON_RIFLEMAN's attacker alone, and these traits on it."""
+    return EffectiveRules(actors={"trifleman": traits}, weapons={})
+
+
+def test_an_attacker_that_fires_the_games_weapon_passes_whatever_the_letters_case() -> None:
+    rules = rifleman_with({"Armament@primary": {"Name": "primary", "Weapon": "TRIFLE"}})
+    check_fired(rules, RIFLE_ON_RIFLEMAN, "TRifle")
+
+
+def test_either_of_two_primary_armaments_may_fire_the_games_weapon() -> None:
+    rules = rifleman_with(
+        {
+            "Armament": {"Name": "primary", "Weapon": "TOther"},
+            "Armament@elite": {"Name": "primary", "Weapon": "TRifle"},
+        }
+    )
+    check_fired(rules, RIFLE_ON_RIFLEMAN, "TRifle")
+
+
+def test_an_attacker_that_fires_another_weapon_is_refused() -> None:
+    rules = rifleman_with({"Armament@primary": {"Name": "primary", "Weapon": "TOther"}})
+    with pytest.raises(CombatError, match="TRifleman fires tother, not TRifle"):
+        check_fired(rules, RIFLE_ON_RIFLEMAN, "TRifle")
+
+
+@pytest.mark.parametrize(
+    ("trait", "name"), [("Armament@garrison", "garrison"), ("AmbientSound@primary", "primary")]
+)
+def test_only_a_primary_armament_counts(trait: str, name: str) -> None:
+    rules = rifleman_with({trait: {"Name": name, "Weapon": "TRifle"}})
+    with pytest.raises(CombatError, match="TRifleman fires nothing, not TRifle"):
+        check_fired(rules, RIFLE_ON_RIFLEMAN, "TRifle")
+
+
+def test_an_attacker_our_rules_lack_is_refused() -> None:
+    with pytest.raises(CombatError, match="our rules have no actor TRifleman"):
+        check_fired(EffectiveRules(actors={}, weapons={}), RIFLE_ON_RIFLEMAN, "TRifle")
+
+
+COMBAT_MAP = pathlib.Path(__file__).resolve().parents[2] / "mods" / "yr" / "maps" / "test" / "combat"
+
+
+def test_the_committed_table_fits_the_maps_arenas() -> None:
+    cases = parse_cases((COMBAT_MAP / "cases.lua").read_text(encoding="utf-8"))
+    script = (COMBAT_MAP / "combat.lua").read_text(encoding="utf-8")
+    columns, rows = (
+        int(number) for number in re.findall(r"^Arena(?:Columns|Rows) = ([0-9]+)", script, re.MULTILINE)
+    )
+    assert 40 <= len(cases) <= columns * rows
+
+
+def test_every_committed_case_is_named_after_its_pair() -> None:
+    for case in parse_cases((COMBAT_MAP / "cases.lua").read_text(encoding="utf-8")):
+        assert case.name == f"{case.attacker}_vs_{case.target}"

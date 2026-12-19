@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import os
 import pathlib
+import re
 import sys
+import time
 
 import pytest
 
@@ -200,6 +203,7 @@ def combat_inputs(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, log: 
     monkeypatch.setattr(fidelity, "weapon_of", lambda _rules, _case: "TCannon")
     monkeypatch.setattr(fidelity, "burst_delays", lambda _effective, _weapon: [])
     monkeypatch.setattr(fidelity, "expected", lambda _rules, _case, _delays: Expected(2, 10))
+    monkeypatch.setattr(fidelity, "check_fired", lambda _effective, _case, _weapon: None)
     return [
         "--rules",
         str(tmp_path / "rulesmd.ini"),
@@ -272,3 +276,102 @@ def test_newest_log_takes_the_latest_kept_run(tmp_path: pathlib.Path) -> None:
 def test_newest_log_says_how_to_make_one(tmp_path: pathlib.Path) -> None:
     with pytest.raises(CombatError, match=r"run_test_map\.py combat"):
         fidelity.newest_log(tmp_path)
+
+
+def test_combat_says_which_log_it_judged(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    log = "COMBAT tgun_vs_twall hits=2 first=100 dead=110\nCOMBAT tgun_vs_tpet hits=2 first=50 dead=60\n"
+    report = tmp_path / "combat.md"
+    options = combat_inputs(monkeypatch, tmp_path, log)
+    assert fidelity.main(["combat", *options, "--report", str(report)]) == 0
+    out = capsys.readouterr().out
+    assert "judged combat.lua.log" in out
+    assert "timed: 2" in out
+    public = report.read_text(encoding="utf-8")
+    assert "Played: `combat.lua.log`." in public
+    assert "Timed: 2 of 2" in public
+
+
+@pytest.mark.parametrize(
+    ("check", "complaint"),
+    [("check_fresh", "was played too early"), ("check_fired", "fires another weapon")],
+)
+def test_combat_stops_at_what_a_check_refuses(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+    check: str,
+    complaint: str,
+) -> None:
+    def refuse(*_args: object) -> None:
+        raise CombatError(complaint)
+
+    options = combat_inputs(monkeypatch, tmp_path, "COMBAT tgun_vs_twall hits=2 first=100 dead=110\n")
+    monkeypatch.setattr(fidelity, check, refuse)
+    assert fidelity.main(["combat", *options]) == 2
+    assert complaint in capsys.readouterr().err
+    assert not (tmp_path / "private").exists()
+
+
+def touched(path: pathlib.Path, at: float) -> pathlib.Path:
+    """An empty file that last changed at this time, as a file's time."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch()
+    os.utime(path, (at, at))
+    return path
+
+
+GAME_START = time.mktime((2026, 12, 16, 10, 0, 0, 0, 0, -1))
+KEPT_LOG = "combat-20261216T100000-run1.lua.log"
+"""The name the runner keeps the log of a game under that started at `GAME_START`."""
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "engine/bin/OpenRA.Mods.YR.dll",
+        "mods/ra2/rules/a.yaml",
+        "mods/yr/rules/a.yaml",
+        "mods/yr/rules/imported/values.yaml",
+        "mods/yr/weapons/a.yaml",
+        "mods/yr/maps/test/combat/cases.lua",
+    ],
+)
+def test_a_game_older_than_a_file_it_read_is_refused(tmp_path: pathlib.Path, name: str) -> None:
+    repo = tmp_path / "repo"
+    log = touched(tmp_path / KEPT_LOG, GAME_START)
+    touched(repo / name, GAME_START)
+    fidelity.check_fresh(log, repo)
+
+    touched(repo / name, GAME_START + 1)
+    with pytest.raises(CombatError, match=f"^{re.escape(log.name)} was played before {re.escape(name)} last"):
+        fidelity.check_fresh(log, repo)
+
+
+def test_the_newest_of_the_files_is_the_one_named(tmp_path: pathlib.Path) -> None:
+    repo = tmp_path / "repo"
+    for minutes, name in enumerate(("a", "c", "b"), start=1):
+        touched(repo / f"mods/yr/rules/{name}.yaml", GAME_START + 60 * minutes)
+    with pytest.raises(CombatError, match=r"before mods/yr/rules/b\.yaml last changed"):
+        fidelity.check_fresh(touched(tmp_path / KEPT_LOG, GAME_START), repo)
+
+
+def test_a_kept_log_counts_from_the_start_of_its_game(tmp_path: pathlib.Path) -> None:
+    # The rules changed while the game ran, which had already read the old ones.
+    repo = tmp_path / "repo"
+    touched(repo / "mods/yr/rules/a.yaml", GAME_START + 300)
+    with pytest.raises(CombatError):
+        fidelity.check_fresh(touched(tmp_path / KEPT_LOG, GAME_START + 600), repo)
+
+
+def test_a_log_of_another_name_counts_from_its_own_time(tmp_path: pathlib.Path) -> None:
+    repo = tmp_path / "repo"
+    touched(repo / "mods/yr/rules/a.yaml", GAME_START)
+    fidelity.check_fresh(touched(tmp_path / "mine.lua.log", GAME_START), repo)
+    with pytest.raises(CombatError):
+        fidelity.check_fresh(touched(tmp_path / "mine.lua.log", GAME_START - 1), repo)
+
+
+def test_a_repo_without_the_files_judges_any_log(tmp_path: pathlib.Path) -> None:
+    fidelity.check_fresh(touched(tmp_path / KEPT_LOG, GAME_START), tmp_path / "repo")

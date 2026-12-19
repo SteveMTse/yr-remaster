@@ -6,6 +6,7 @@ import pathlib
 import sys
 from dataclasses import replace
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "fidelity"))
 
 from combat import Case, Duel, Expected, Measured, Outcome
@@ -81,8 +82,10 @@ def test_private_listing_counts_the_sections_of_an_unmapped_key() -> None:
 
 
 def test_combat_public_tallies_outcomes_only() -> None:
-    text = render_combat_public([Outcome.PASS, Outcome.PASS, Outcome.TIME])
+    text = render_combat_public([Outcome.PASS, Outcome.PASS, Outcome.TIME], timed=2, log="combat-x.lua.log")
+    assert "Played: `combat-x.lua.log`." in text
     assert "Passing: 2 of 3 duels." in text
+    assert "Timed: 2 of 3; the others end at the first hit, whatever the reload." in text
     assert "| pass | 2 |" in text
     assert "| time | 1 |" in text
     assert "| hits |" not in text

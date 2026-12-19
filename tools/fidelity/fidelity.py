@@ -16,6 +16,7 @@ import os
 import pathlib
 import re
 import sys
+import time
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools" / "import"))
@@ -29,10 +30,13 @@ DEFAULT_EXPLAINED = (
 import csf_to_fluent  # noqa: E402
 import sequences_from_art  # noqa: E402
 from combat import (  # noqa: E402
+    Case,
     CombatError,
     Duel,
+    Measured,
     Outcome,
     burst_delays,
+    check_fired,
     expected,
     judge,
     parse_cases,
@@ -40,10 +44,10 @@ from combat import (  # noqa: E402
     weapon_of,
 )
 from csf import CsfError, parse_csf  # noqa: E402
-from effective import EffectiveRulesError, load_effective  # noqa: E402
+from effective import EffectiveRules, EffectiveRulesError, load_effective  # noqa: E402
 from explanations import Explanation, ExplanationError, apply, load_explained  # noqa: E402
 from findings import Verdict, unexplained  # noqa: E402
-from ini import IniError, read_ini  # noqa: E402
+from ini import IniError, IniFile, read_ini  # noqa: E402
 from miniyaml import MiniYamlError  # noqa: E402
 from output_paths import OutputPathError, check_output_path, write_atomically  # noqa: E402
 from report import render_combat_private, render_combat_public, render_private, render_public  # noqa: E402
@@ -64,6 +68,22 @@ value, are in the private listing under `generated/fidelity/`, which is never co
 """
 
 KEPT_LOG = re.compile(r"combat-(?P<stamp>[0-9T]+)-run(?P<run>[0-9]+)\.lua\.log")
+KEPT_STAMP = "%Y%m%dT%H%M%S"
+"""The stamp's form, in local time, as the test-map runner writes it."""
+
+PLAYED = (
+    "engine/bin/OpenRA.*.dll",
+    "mods/ra2/rules/*.yaml",
+    "mods/ra2/weapons/*.yaml",
+    "mods/yr/mod.yaml",
+    "mods/yr/rules/*.yaml",
+    "mods/yr/rules/imported/*.yaml",
+    "mods/yr/weapons/*.yaml",
+    "mods/yr/weapons/imported/*.yaml",
+    "mods/yr/scripts/test-map.lua",
+    "mods/yr/maps/test/combat/*",
+)
+"""What the game reads to play the combat map: a log older than any of these judges rules that are gone."""
 
 COMBAT_REPORT_HEADER = """\
 # Combat checks
@@ -259,40 +279,70 @@ def newest_log(keep_dir: pathlib.Path) -> pathlib.Path:
     return max(logs)[2]
 
 
-def _judge_all(args: argparse.Namespace) -> list[Duel]:
+def played_at(log: pathlib.Path) -> float:
+    """When the game that wrote `log` started, as a file's time: the stamp in the name the runner keeps a log
+    under, or for a log of another name, the file's own time."""
+    match = KEPT_LOG.fullmatch(log.name)
+    if match is None:
+        return log.stat().st_mtime
+    return time.mktime(time.strptime(match["stamp"], KEPT_STAMP))
+
+
+def check_fresh(log: pathlib.Path, root: pathlib.Path) -> None:
+    """Refuse a log of a game that started before the newest of the files it read (`PLAYED`) last changed."""
+    files = [path for pattern in PLAYED for path in root.glob(pattern) if path.is_file()]
+    if not files:
+        return
+    newest = max(files, key=lambda path: path.stat().st_mtime)
+    if played_at(log) < newest.stat().st_mtime:
+        raise CombatError(
+            f"{log.name} was played before {newest.relative_to(root)} last changed: "
+            "play the map again with tools/testmaps/run_test_map.py combat"
+        )
+
+
+def judge_log(args: argparse.Namespace, log_path: pathlib.Path) -> list[Duel]:
     """Every case of the table, judged against the game's formula and the log."""
     rules = read_ini(args.rules)
     cases = parse_cases(args.cases.read_text(encoding="utf-8"))
-    log_path: pathlib.Path = args.log if args.log is not None else newest_log(REPO_ROOT / "build" / "logs")
     measured = parse_log(log_path.read_text(encoding="utf-8"))
     effective = load_effective(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
-    return [
-        judge(
-            case,
-            expected(rules, case, burst_delays(effective, weapon_of(rules, case))),
-            measured.get(case.name),
-        )
-        for case in cases
-    ]
+    return [_judge_case(case, rules, effective, measured) for case in cases]
+
+
+def _judge_case(case: Case, rules: IniFile, effective: EffectiveRules, measured: dict[str, Measured]) -> Duel:
+    """One case judged, once our attacker is known to fire the weapon the game gives it."""
+    weapon = weapon_of(rules, case)
+    check_fired(effective, case, weapon)
+    expectation = expected(rules, case, burst_delays(effective, weapon))
+    return judge(case, expectation, measured.get(case.name))
 
 
 def run_combat(args: argparse.Namespace) -> int:
     """The `combat` subcommand; its exit code: 0 when every duel passes, 1 while any doesn't."""
     try:
         check_output_path(args.private_dir / "combat.md", REPO_ROOT)
-        duels = _judge_all(args)
+        log_path: pathlib.Path = (
+            args.log if args.log is not None else newest_log(REPO_ROOT / "build" / "logs")
+        )
+        check_fresh(log_path, REPO_ROOT)
+        duels = judge_log(args, log_path)
     except (CombatError, EffectiveRulesError, IniError, OutputPathError, OSError) as error:
         print(f"fidelity: {error}", file=sys.stderr)
         return 2
 
     outcomes = [duel.outcome for duel in duels]
+    timed = sum(duel.expected.timed for duel in duels)
+    print(f"judged {log_path.name}")
     for outcome in Outcome:
         if outcome in outcomes:
             print(f"{outcome.value}: {outcomes.count(outcome)}")
+    print(f"timed: {timed}")
 
     outputs = [(args.private_dir / "combat.md", render_combat_private(duels))]
     if args.report is not None:
-        outputs.append((args.report, COMBAT_REPORT_HEADER + render_combat_public(outcomes)))
+        public = render_combat_public(outcomes, timed=timed, log=log_path.name)
+        outputs.append((args.report, COMBAT_REPORT_HEADER + public))
     if not _write(outputs, dry_run=args.dry_run):
         return 2
     return 0 if all(outcome is Outcome.PASS for outcome in outcomes) else 1

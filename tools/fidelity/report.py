@@ -79,10 +79,11 @@ def render_private(findings: list[Finding]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def render_combat_public(outcomes: list[Outcome]) -> str:
-    """The committed combat report's section, in Markdown: how many duels came out each way."""
+def render_combat_public(outcomes: list[Outcome], *, timed: int, log: str) -> str:
+    """The committed combat report's section, in Markdown: which game it judges and how its duels came out."""
     passing = outcomes.count(Outcome.PASS)
-    lines = ["## Combat checks", "", f"Passing: {passing} of {len(outcomes)} duels.", ""]
+    lines = ["## Outcomes", "", f"Played: `{log}`.", f"Passing: {passing} of {len(outcomes)} duels."]
+    lines += [f"Timed: {timed} of {len(outcomes)}; the others end at the first hit, whatever the reload.", ""]
     lines += ["| Outcome | Duels |", "| --- | --- |"]
     lines += [
         f"| {outcome.value} | {outcomes.count(outcome)} |" for outcome in Outcome if outcome in outcomes
