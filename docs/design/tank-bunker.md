@@ -20,10 +20,6 @@ cookgreen/Yuris-Revenge's bunker traits (GPL-3.0, `master`, read, not copied).
   times as often, and reach `BunkerWeaponRangeBonus` cells farther, all from `[CombatDamage]`.
 - Sounds play as the walls go up and down (`BunkerWallsUpSound`, `BunkerWallsDownSound`).
 
-- Its art rules name the parts it is drawn from: `BibShape` the plate it stands on, `SpecialAnim` the
-  walls that rise before the vehicle, `SpecialAnimTwo` those behind it, each with a `Damaged` twin, and
-  `SpecialAnimThree` and `SpecialAnimFour` the same walls sinking.
-
 ModEnc documents no armour for a vehicle inside. Whether the original gives it any, and how a
 player gets it out, is M5's to compare in play (open questions 1 and 2).
 
@@ -88,7 +84,10 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
 ## How it is drawn
 
 An empty bunker is a plate in the ground, which vehicles drive onto; its walls stand only round a
-vehicle inside, one behind it and one before it.
+vehicle inside, one behind it and one before it. The building's art rules name the parts, which the
+art list (`tools/import/art_sequences.toml`) reads: `BibShape` the plate, `SpecialAnim` the wall that
+rises before the vehicle and `SpecialAnimTwo` the one behind it, each with a `Damaged` twin, and
+`SpecialAnimThree` and `SpecialAnimFour` the same walls sinking.
 
 - **The plate** is the building's body (`idle`, `damaged-idle`).
 - **The walls** are two overlays, `WithRaisedOverlay`, on the bunker's `OccupiedCondition`: they rise
@@ -96,7 +95,8 @@ vehicle inside, one behind it and one before it.
   height they have reached. The walls that sink are the rising ones played backwards, so
   `SpecialAnimThree` and `SpecialAnimFour` stay unused.
 - **Depth.** The engine draws by depth as well as by order, and each part has a depth of its own.
-  - The plate follows the ground's (`ZRamp: 1`), so whatever drives onto it is drawn over it.
+  - The plate follows the ground's (`ZRamp: 1`), so whatever drives onto it is drawn over it. So does the
+    build-up, which a sale plays backwards: at a building's depth it would hide the vehicle that drives out.
   - The back wall stands at one depth, just before the bunker's centre: under the vehicle inside, and
     over what stands behind the bunker.
   - The front wall falls back from its corner towards both ends, by the depth sprite that upstream's
@@ -134,6 +134,8 @@ every side.
 | Chronoshifted away | It leaves the bunker, which takes another | `INotifyCenterPositionChanged`, as a script's `Move` | — |
 | A move queued after the order into the bunker | It leaves once in | The order of `LeaveOrders` came last | `queued-move-leaves` |
 | A transport carrying it off | Can't happen: an order into a transport takes it out first | `LeaveOrders` | — |
+| The bunker damaged or repaired while its walls are up | They change to their other set where they stand, and go on from there | `WithRaisedOverlay` keeps the frame | the screenshots |
+| The bunker sold or taken while its walls are up | Its vehicle drives out, and the walls sink behind it | `occupied` ends as the vehicle goes | the screenshots |
 
 ## Alternatives
 

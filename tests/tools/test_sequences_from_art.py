@@ -514,10 +514,11 @@ def test_each_listed_building_sequence_plays_the_listed_file() -> None:
             assert played == sequence.file, f"{building.image} {sequence.name} plays {played}"
 
 
-@pytest.mark.parametrize("name", ["idle", "damaged-idle"])
+@pytest.mark.parametrize("name", ["idle", "damaged-idle", "make"])
 def test_the_bunkers_plate_follows_the_grounds_depth(name: str) -> None:
     """A plate in the ground is drawn under whatever drives onto it only if its depth is the ground's from its
-    top to its bottom: with a `ZRamp` of 1 and without the depth sprite that upstream's structures inherit."""
+    top to its bottom: with a `ZRamp` of 1 and without the depth sprite that upstream's structures inherit.
+    The build-up needs the same, as a sale plays it backwards while the vehicle inside drives out."""
     plate = _committed_sequences()["natbnk"][name]
     assert plate.get("ZRamp") == "1"
     assert plate.get("DepthSprite", "inherited") is None
