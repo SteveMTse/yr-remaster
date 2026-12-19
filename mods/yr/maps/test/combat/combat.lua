@@ -2,6 +2,7 @@
    The combat map plays every duel of cases.lua at once and logs, for each, how many times its target
    took harm, and the ticks of the first hit and of its death; tools/fidelity/combat.py judges the log
    against the game's formula (docs/design/fidelity-harness.md, "The combat map in detail").
+   It plays itself. Run tools/testmaps/run_test_map.py combat, then tools/fidelity/fidelity.py combat.
 ]]
 
 -- The arenas are laid out in map positions (u across, v down), which the isometric grid turns into
@@ -55,9 +56,7 @@ end
 local function HoldAllFire(players)
 	for _, player in ipairs(players) do
 		for _, actor in ipairs(player.GetActors()) do
-			if actor.HasProperty("Stance") then
-				actor.Stance = "HoldFire"
-			end
+			actor.Stance = "HoldFire"
 		end
 	end
 	Trigger.AfterDelay(DateTime.Seconds(1), function() HoldAllFire(players) end)
@@ -89,6 +88,7 @@ function WorldLoaded()
 		local duel = { Attacker = attacker, Target = target, Hits = 0, Done = false }
 		Duels[case.Name] = duel
 
+		-- They join the world at the end of this tick, so HoldAllFire finds them a second later only.
 		attacker.Stance = "HoldFire"
 		target.Stance = "HoldFire"
 

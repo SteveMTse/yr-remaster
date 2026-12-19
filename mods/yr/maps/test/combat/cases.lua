@@ -1,7 +1,7 @@
 --[[
    The combat map's duels, one per line, in the one form tools/fidelity/combat.py reads: a case gives
    its Name (<attacker>_vs_<target>), Attacker and Target types and Distance in cells, in that order.
-   The attacker's `Primary` is the one weapon of its that can hit the target. Case i plays in arena i
+   The attacker's `Primary` is its only weapon that can hit the target. Case i plays in arena i
    (combat.lua), so a case added at the end leaves every other arena where it was.
    Only direct fire whose damage lands on the target alone: the harness's formula models nothing else
    (docs/design/fidelity-harness.md).

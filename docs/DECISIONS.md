@@ -1699,12 +1699,14 @@ imported values: a duel's time is a function of them.
 Decision: the combat map pins no value. Its script logs, for each duel, the tick of the
 first hit and of the death; `tools/fidelity` computes the time the INI's formulas give,
 privately, and compares; the committed report tallies the outcomes over all the duels
-(D-130), and each duel's pair and numbers stay in the private listing.
+and says whether forty of them pass and take at least one reload, not how many do, which
+the game's numbers alone decide (D-130); each duel's pair and numbers stay in the private
+listing.
 Rejected: pinning values and checking the formula's arithmetic only, which would not
 show that the imported numbers reach the game.
 Consequences: the combat map's expectations exist only on a Mac with the import. A rules
 break (`combat_breaks.py`) shows that a change of damage, of reload or of armour is
-caught.
+caught, once a game of the map itself has passed every duel.
 
 ## D-133 — Skirmishes use upstream's maps until M7 imports the original's (2026-12-16, M5)
 Context: PLAN.md's M5 asks for a four-player game with every side, and earlier notes

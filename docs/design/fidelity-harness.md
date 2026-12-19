@@ -72,6 +72,9 @@ Output, one JSON object:
   a JSON array of its members sorted ordinally, compared as a set: the engine prints a bit set in
   the order its members were first allocated anywhere in the rules, which says nothing about the
   field.
+- A trait that can have a condition (`ConditionalTraitInfo`) also has `$enabled`: `True` if it is on
+  while nothing grants one, as the engine's own `EnabledByDefault` says. The combat checks ask it which
+  armaments a unit has when it is made.
 - A weapon's warheads pair, in order, the `Warhead*` keys of the weapon's merged YAML with the
   `WeaponInfo.Warheads` list the engine built from them; a count that differs is an error, not a
   guess.
@@ -156,8 +159,8 @@ INI's formulas give, within ±10 %; at least forty pass.
   that no weapon reaches the next. Its script reads a case table (`cases.lua`, committed: case
   name, attacker type, target type, the distance in cells), puts each case's pair in its arena
   owned by two enemy players, orders the attack, and logs how often the target took harm and the
-  ticks of its first hit and of its death, or a timeout (below). All duels run in one game, which takes the Mac's lock once (README
-  rule 3).
+  ticks of its first hit and of its death, or a timeout (below). All duels run in one game, since
+  this Mac plays one game at a time.
 - **Timed from the first hit.** Measuring from the first damage to the death leaves out the
   approach, the turn and the projectile's flight, which the formula doesn't model; a target one
   shot kills measures zero, as the formula says, since its first hit and its death come in the
@@ -165,29 +168,38 @@ INI's formulas give, within ±10 %; at least forty pass.
 - **The expectation, privately (D-132).** `combat.py` reads the INI: the target's `Strength` and
   `Armor`, the weapon's `Damage`, `ROF`, `Burst` and warhead `Verses`, and computes the shots to
   kill, `ceil(Strength / max(1, floor(Damage × Verses)))`, and the ticks between the first and the
-  last, with the importer's frames-to-ticks conversion and OpenRA's burst timing: the shots of a
-  burst are our weapon's `BurstDelays` apart, and the next burst comes the reload after the last
-  shot of one. The measured time passes within ±10 %, and never needs to be closer than a tick.
-  Known gaps: the gaps within a burst come from our own rules, which the game's files lack, so
-  only the reload and the shot count check them; and whether the original counts its reload from
-  a burst's last shot, as OpenRA does, is not checked. Expected and measured go to
-  the private listing; the committed report gives tallies by outcome over all the duels (D-130).
-- **Nothing pinned.** Unlike the feature maps (README rule 14), these maps exist to measure the
-  imported rules, so they pin no value. `combat_breaks.py` plays a copy of the map with one rule
-  broken and shows that a change of damage, of reload or of armour fails a duel it touches and no
-  other.
+  last, with the importer's frames-to-ticks conversion and the pauses of OpenRA's `Armament`: the
+  shots of a burst are our weapon's `BurstDelays` apart, and the next burst comes the reload after
+  the last shot of one. A gap as long as the reload loads the whole burst again, so a weapon with
+  such a gap never gets to its reload. The measured time passes within ±10 %, and never needs to be
+  closer than a tick. Known gaps: the game's files don't give the gaps within a burst, so the
+  expectation takes our own and nothing checks them; and whether the original counts its reload
+  from a burst's last shot, as OpenRA does, is not checked. Expected and measured go to the private
+  listing; the committed report gives the outcomes over all the duels (D-130).
+- **Nothing pinned.** A feature map pins every value its cases count on, so that none depends on the
+  import; this map exists to measure the imported rules, so it pins no value.
+- **Wrong rules are caught.** `combat_breaks.py` plays a copy of the map with one rule broken and
+  shows that a change of damage, of reload or of armour fails a duel it touches and no other, and
+  fails it as such a change does: damage and armour by the number of shots, a reload by the time. It
+  asks first for a game of the map itself in which every duel passed, because one that fails without
+  the break would count as caught.
 - **Coarse by design.** A duel counts whole shots and passes within a tenth of its time, so a small
-  error of damage may leave it as it was, and a target that the first shot kills says nothing of
-  the reload; the harness counts the duels that take time, and PLAN.md's forty are of those. Exact
-  values are the rules diff's job. The expectation converts armour, versus and frames with the
-  importer's own functions, so an error in one of those is on both sides, where no duel can show it.
+  error of damage may leave it as it was, and a target that falls within the attacker's first burst
+  says nothing of the reload. PLAN.md's forty duels are therefore those that pass and take at least
+  one reload. The committed report says whether there are that many, not how many there are, which
+  follows from the game's numbers alone. Exact values are the rules diff's job. The expectation
+  converts armour, versus and frames with the importer's own functions, so an error in one of those
+  is on both sides, where no duel can show it.
 - Veterancy, prone damage and crates stay out of a duel: infantry still go prone, but the map's
   rules make `TakeCover` cost them no damage, since the formula leaves prone damage out (removing
   the trait would break the infantry that remove it themselves), and no crate spawns. A case where
   the original's formula and OpenRA's differ by design is an explained finding.
 - **Its own report.** `fidelity.py combat` reads the case table, the newest kept log and the game's
   files, writes the private listing `generated/fidelity/combat.md` and, with `--report`, the public
-  `docs/reports/fidelity-combat.md` beside the rules diff's report.
+  `docs/reports/fidelity-combat.md` beside the rules diff's report. It refuses to judge what would
+  mislead: a log that was cut short or has a duel the table lacks; a game that started before one of
+  the files it read last changed or was copied in; and an attacker that, as it is made, fires another
+  weapon than the one the game gives it.
 
 ### The combat map in detail
 
@@ -214,16 +226,16 @@ INI's formulas give, within ±10 %; at least forty pass.
   keeps its log in `build/logs/`, where `combat.py` reads it.
 - **The case table** (`cases.lua`, committed): `{ Name, Attacker, Target, Distance }`. The attack
   order fires every armament that can hit the target, and the harness reads the attacker's
-  `Primary` alone, so a case pairs an attacker with a target that no other weapon of its can hit;
+  `Primary` alone, so a case pairs an attacker with a target that its other weapons can't hit;
   the hits of another would fail it as `hits`. The harness
   parses the table with a small reader of that one form, not a Lua interpreter. It names pairs of
   our actors and nothing else, and cases join or leave it without a reason that concerns one of
   the game's types (D-130).
-- **Which pairs.** Direct-fire weapons whose damage lands on the target alone: rifles, machine
-  guns, cannons and the defences that fire them, against infantry, vehicles and buildings of
-  each side. Weapons whose damage spreads, bounces or depends on the path (the prism's chain, the
-  tesla's arc, artillery, missiles with splash, aircraft) wait for a second set, since the
-  formula above doesn't model them.
+- **Which pairs.** Weapons whose damage lands on the target alone: rifles, machine guns, cannons, the
+  tesla tank's bolt, a dog's bite and the defences that fire such weapons, against infantry, vehicles
+  and buildings of each side. Those whose damage spreads, bounces, charges up or depends on the path
+  (the prism's chain, the tesla coil, artillery, missiles with splash, aircraft) wait for a second
+  set, since the formula above doesn't model them.
 
 ## Tests
 
