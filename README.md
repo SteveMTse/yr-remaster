@@ -73,7 +73,12 @@ tools/import/install_content.py --verify
 
 Started without its archives, `yr` can install them itself: put your copy at
 `~/Games/RA2` or `/Users/Shared/Games/RA2`, then choose "Advanced Install" and "Detect Disc
-or Installation", and tick "Game Music" to install that too.
+or Installation", and tick "Game Music" to install that too. Files keep their permissions
+when they are copied, so open the shared copy to the Mac's other accounts:
+
+```bash
+chmod -R a+rX /Users/Shared/Games/RA2
+```
 
 ## Documentation
 

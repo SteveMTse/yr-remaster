@@ -89,10 +89,10 @@ empty lists, and the older files stay where they are.
 
 When the original archives are missing from the content folder ([yr-mod.md](yr-mod.md)), the
 engine opens `yr-content`, its content installer. The prompt asks for the game's folder at
-`~/Games/RA2` or at `/Users/Shared/Games/RA2`, which every account of the Mac can read.
-"Advanced Install" and then "Detect Disc or Installation" copy the archives from there. Only
-those that the game needs are ticked, so the prompt says to tick the music. The main menu's
-"Manage Content" opens the same installer later.
+`~/Games/RA2` or, for every account of the Mac, at `/Users/Shared/Games/RA2`. "Advanced
+Install" and then "Detect Disc or Installation" copy the archives from there. Only those that
+the game needs are ticked, so the prompt says to tick the music. The main menu's "Manage
+Content" opens the same installer later.
 
 Two classes in `OpenRA.Mods.YR` adapt the engine's installer (D-241), which finds them by the
 keys in `mods/yr-content/installer/origin.yaml`.
@@ -127,6 +127,7 @@ there for a whole one, so a file that isn't must not have its name.
 | The renderer can't start | The engine writes the reason to `graphics.log` and draws with OpenGL. |
 | The game restarts itself from its settings | It draws with Metal, also when the player had started it with OpenGL: the engine doesn't pass the player's arguments on. |
 | The game's folder is in neither place, or holds another release | The installer names the release it looks for, and can look again. |
+| The folder is there, but its files are closed to this account | The same. Files keep their permissions when they are copied, so the account that shares a folder has to open it to the others: `chmod -R a+rX /Users/Shared/Games/RA2`. |
 | An installation is cut off | The file that it was copying has no name yet. The next installation starts that file over. |
 | An installation fails, on a full disk for example | The engine deletes what that installation had copied, and offers to try again. |
 | The game stops with an error | It closes without a word, and the reason is in `exception-….log` in the account's `OpenRA/Logs`. The launcher would offer the logs, but the engine's host doesn't pass the game's exit code on to it. |
