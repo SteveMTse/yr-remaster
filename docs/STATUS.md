@@ -13,9 +13,10 @@ _Claude Code updates this file at the end of every session and every milestone._
 - **Branch:** `m4d-yuri-infantry`, on `main`.
 - **In parallel (D-087):** M4e, M4f and M4g are finished and up for merge too, with M5's first
   part, as one stack of PRs: M4d (#40), M5a (#39, #41, #42), M4e (#43 to #45), M4f (#46 to
-  #50) and M4g (#51 to #53), then M6a's three. They merge in that order. M5 and M7 go on, each
-  on a branch of its own in worktrees under the main checkout's git-ignored
-  `build/worktrees/`; M6's batch waits for Wenbo's pick of the art style.
+  #50) and M4g (#51 to #53), then M6a's three (#54 to #56) and M5's second part. They merge in
+  that order. M5 and M7 go on, each on a branch of its own in worktrees under the main
+  checkout's git-ignored `build/worktrees/`; M6's batch waits for Wenbo's pick of the art
+  style.
 - **The pause of 16 to 18 December:** Wenbo paused all work to save the plan's allowance, and
   started it again on the evening of 18 December. In between, the local models worked through
   a queue of their own, on drafts for M4e to M11 and reviews of committed code. None of it
@@ -39,7 +40,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M2b | Metal renderer in Swift (D-013, D-014) | ✅ merged (#6–#14) | [M2b](reports/M2b.md) |
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
 | M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
-| M5 | Skirmish complete + fidelity | 🟡 in progress, beside M4 (D-087) | |
+| M5 | Skirmish complete + fidelity | 🟡 M5a (#39, #41, #42) and M5b up for merge, beside M4 (D-087) | [M5a](reports/M5a.md), [M5b](reports/M5b.md) |
 | M6 | HD art | 🟡 M6a up for merge (D-087); M6b waits for your pick of the art style | [M6a](reports/M6a.md) |
 | M7 | Campaign framework + YR Allied | ⬜ | |
 | M8 | YR Soviet campaign | ⬜ | |
@@ -92,8 +93,9 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
 - [ ] M5a: three stacked PRs, to be merged together and in order once M4d is on `main`: #39, then
       the later reviews' fixes on `m5a-2-every-key` and `m5a-3-fifth-review`
 - [x] M5b, on `m5b-combat-checks`: the combat map (`cases.lua`, `combat.lua`), `tools/fidelity/combat.py`,
-      the report's renderers and the `combat` subcommand; three reviews and their fixes
-- [ ] M5b: the map and its three breaks on the stack's last build, the last look of the review, report, PR
+      the report's renderers and the `combat` subcommand; four reviews and their fixes
+- [x] M5b: the map and its three breaks on the stack's last build; [report](reports/M5b.md); PR on
+      `m6a-3-batch-memory`
 - [ ] M5c to M5f
 
 ## M4e tasks
