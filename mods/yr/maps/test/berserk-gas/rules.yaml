@@ -19,23 +19,9 @@ bus:
 	Armor:
 		Type: Heavy
 
-# The harvester the gas sends berserk, given what ^Berserkable gives whatever the import makes it, trait by trait:
-# the engine refuses a second Inherits of a template that a type's own templates inherit.
+# The harvester the gas sends berserk, whatever the import makes of it.
 cmin:
-	ExternalCondition@berserk:
-		Condition: berserk
-	Berserkable:
-		RequiresCondition: berserk
-		InvalidTargets: BerserkFriendly
-		PauseOnCondition: chronodisable
-	RejectsOrders@berserk:
-		RequiresCondition: berserk
-	WithColoredOverlay@berserk:
-		Color: E0202070
-		RequiresCondition: berserk
-	Targetable@berserkable:
-		TargetTypes: Berserkable
-		RequiresCondition: !parachute && !chronodisable
+	Inherits@again: ^Berserkable
 	Armor:
 		Type: Heavy
 

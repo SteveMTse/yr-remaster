@@ -132,6 +132,7 @@ here, and which types his files make immune or safe from berserk units is the im
 | A second, shorter hit lands | The first's time stands | Same | `shorter-hit-keeps-time` |
 | A `BerserkFriendly` unit stands nearer than any other | Never attacked by a berserk unit | `InvalidTargets` | `berserk-friendly-spared` |
 | Nothing it can hit is in reach | It stands, refusing orders | No target | `unarmed-stands` |
+| An enslaved slave is berserk, or a slave miner that looks for ore | The slave goes on with its miner's work, and the miner goes on looking; it comes to its senses as it deploys | Neither waits for an order, so neither is idle, and a building can't go berserk | none |
 | The drone dies after gassing | The berserk lasts its time | The tokens outlive their source | `drone-death-keeps-berserk` |
 | A berserk unit dies | Nothing more | The actor is gone | none |
 | A berserk unit is taken by mind control | It stays berserk, now attacking its new owner's units too | The condition is the actor's | `controlled-stays-berserk` |
