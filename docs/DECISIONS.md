@@ -1617,10 +1617,10 @@ No engine power just detonates a weapon: upstream's ion cannon needs an effect a
 target, where the original shows only the soldiers' own animations.
 Decision: a new `DetonateWeaponPower` detonates its weapon at the target as the power is
 used, fired by the owner's player actor as the dominator's blast is (D-059). The mutator's
-weapon is the explosion mode's, whose spread, falloff and Verses the importer reads from
-the warhead `[SpecialWeapons]` names (D-096). The import reports a set of files that
-selects the cell mode, which isn't built, or that chooses no mode, and keeps the
-hand-written blast (docs/design/genetic-mutation.md).
+weapon is the explosion mode's, whose spread, falloff and Verses the importer reads from the
+warhead `[SpecialWeapons]` names (D-096). For a set of files that selects the cell mode,
+which isn't built, or that chooses no mode, the import keeps the hand-written blast and says
+so (docs/design/genetic-mutation.md).
 Rejected: `IonCannonPower` with an empty effect; building the cell mode too, which needs a
 warhead for a square of cells, no engine warhead has one, and ModEnc describes the mode
 only loosely.
@@ -1680,16 +1680,16 @@ no radar, so it could build no battle lab (M4c's report).
 Decision: `napsis` moves from our Soviet rules to the Yuri side's: the Building queue,
 prerequisites hand-written after upstream radar's pattern and checked privately (D-080),
 which replace upstream's Soviet ones, and `naradr`'s radar traits: it grants `radar`, gives
-the radar map while powered, and a spy resets its owner's map. Its cloak detection's reach
-comes from a new import row on `SensorsSight`, which reads buildings only: a unit's
-sensors need a flag of their own, which no row reads yet.
+the radar map while powered, and a spy who enters it resets its owner's map. Its cloak
+detection's reach comes from a new import row on `SensorsSight`, which reads buildings only:
+a unit's sensors need a flag of their own, which no row reads yet.
 Consequences: a Soviet player builds no psychic sensor; the AI's Yuri base builds one.
 
 ## D-094 — The psychic sensor shows enemy units' attack orders as dashed lines (2026-12-16, M4)
 Context: the original's sensor shows its owner, within `PsychicDetectionRadius`, each enemy
 unit about to attack, by a dashed line to its target. The engine draws a unit's order lines
-only for its owner and allies, solid, and its frontal attackers expose their target only
-through the order line, which a target a unit takes up on its own doesn't get.
+only for its owner and allies, solid, and a unit that attacks frontally shows its target
+only through its order line, and draws none for a target it takes up on its own.
 Decision: a new `RevealsAttackOrders` trait draws, for its owner, the owner's allies and
 observers, and while the sensor has power, a dashed line from each enemy unit within range
 to each target of its attack orders: the order lines in the colour of one of its attack
@@ -1715,14 +1715,14 @@ Context: the reveal's radius lives in `[CombatDamage]`, the mutator's warhead in
 `[SpecialWeapons]`, and the reveal's camera is an actor of ours that no INI section maps.
 `[[general]]` rows read only `[General]` and set every mapped actor with a trait, and
 `[[general_weapon]]` rows read only `[General]`'s damage and warhead keys.
-Decision: both kinds take an optional `section`, `General` unless given; `[[general]]`
-takes an optional `actor`, which sets only that actor of ours, mapped or not; and
+Decision: both kinds take an optional `section`, `General` unless given; `[[general]]` takes
+an optional `actor`, which sets only that actor of ours, mapped or not; and
 `[[general_weapon]]` takes an optional `spread`, which also imports the named warhead's
 `CellSpread` and `PercentAtMax` into the weapon's `Range: 0, <spread>` and
-`Falloff: 100, <percent>`, and an optional `requires_flag`, a `[General]` key that must
-read true, choosing the weapon's mode: where it is false, missing or not a boolean, the
-row imports nothing and says so, which is how the import reports the mutator's cell mode
-and files that choose no mode (D-090).
+`Falloff: 100, <percent>`, and an optional `requires_flag`, a `[General]` key that must read
+true, choosing the weapon's mode: where the key is false, missing or not a boolean, the row
+imports nothing and says so, which is how the import reports the mutator's cell mode and
+files that choose no mode (D-090).
 Rejected: new row kinds for each section.
 Consequences: the dominator's blast could take its warhead's spread the same way; M5's
 rules diff decides.
