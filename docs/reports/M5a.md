@@ -80,7 +80,8 @@ PLAN.md's M5 acceptance, as far as M5a reaches:
     finding is unexplained, and 2 on an input, engine or write error.
 - **In the importer:** `ImportSummary.use` records each key where the import takes it into account, and
   a mapping row says what a key left out means: a `default`, or the `lists` whose types have the
-  ability (D-135). It also reports a weapon whose warhead has no section. What it writes didn't change.
+  ability (D-135). It also says where the files lack a warhead's section, or a `[General]` key that a row
+  reads. What it writes didn't change.
 - **`--rules-json --with-imported`**: the merged rules with the imported values, which show the diff
   what our rules set; without the option, as before, the hand-written rules that the import builds on.
 - **Explanations, in two files:**
@@ -93,7 +94,7 @@ PLAN.md's M5 acceptance, as far as M5a reaches:
 
 ## Verification
 
-- **Python:** 2,586 tests pass and one is skipped. Ten of them test the dev app, which needs a Mac
+- **Python:** 2,592 tests pass and one is skipped. Ten of them test the dev app, which needs a Mac
   with the engine built, so CI's Linux runner skips those too. `ruff check`, `ruff format --check` and
   `mypy --strict` are clean on `tools/` and `tests/`. Line coverage:
 
@@ -129,10 +130,11 @@ PLAN.md's M5 acceptance, as far as M5a reaches:
   the one that changes C# passed the build, the YAML and interface checks and NUnit too.
 - **The breaks:** the five breaks that the fourth review made, which the old tests let pass, fail the
   new ones, and so do twenty smaller ones that each undo a part of them. A script then made 971 small
-  changes to the harness's code, one at a time: the 72 that the tests let pass change the words of a
-  message or of the help text, or nothing that a run can show. Such a script changes one operator, name
-  or value; the fifth review broke more by hand, in the command line and the importer, and the tests now
-  catch each of those as well.
+  changes to the harness's code, one at a time: of the 72 that the tests let pass, two emptied cells of
+  the private listing, which a test now checks, and the rest change the words of a message or of the help
+  text, or nothing that a run can show. Such a script changes one operator, name or value; the fifth and
+  the sixth review broke more by hand, in the command line and the importer, and the tests now catch each
+  of those as well.
 
 ## Independent review
 
@@ -220,7 +222,7 @@ wrong lay around it, and all of it is fixed:
   civilians that only the original's maps place belong to M7. FEATURES.md keeps its column of owner
   sides, which an earlier milestone took from the game's rules, and D-130 now says why.
 
-The fifth review, by another fresh reader, asked for changes once more. It found the committed report to
+The fifth review, by the fourth's reviewer, asked for changes once more. It found the committed report to
 be the tool's output byte for byte and no private fact in the text. Of its eleven findings two blocked:
 
 - **Blocking: a key could still vanish through the inheritance.** A removal that the import writes for a
@@ -241,6 +243,20 @@ be the tool's output byte for byte and no private fact in the text. Of its eleve
 - **This report's slips** are corrected: which module finds the unmatched types, why ten tests are
   skipped on CI, what M5b's branch stands on.
 
+The sixth review, by the same reviewer, approved the three parts for merging together and in order, with
+nothing blocking. It made 1,215 small changes of its own and repeated every break of the rounds before. Its
+seven smaller findings are fixed too:
+
+- **Tests** for what it could still break: a flag that takes an ability away, the listing's empty cells, the
+  `[[flag_inherit]]` flag's record, and the command's `--art` and `--mod`.
+- **The importer** now says when a warhead that a shared section names has no section, and when `[General]`
+  lacks a key that a row reads; it did so for a weapon's own warhead only.
+- **A path of `.*` alone** is refused, as a key of `*` is.
+- **The documents:** the header of the committed explanations names the three keys that the import does read
+  for a few types, the support powers' family names its owner, the importer's note agrees with D-083, and
+  this report no longer calls the fifth reviewer a fresh one, nor gives part 2's share of drafted lines for
+  all three parts'.
+
 ## Delegation
 
 | Task | What | Model | Rounds | Outcome |
@@ -258,15 +274,15 @@ be the tool's output byte for byte and no private fact in the text. Of its eleve
 | 5011 | effective tests | qwen 35B | 1 | accepted; made-up names |
 | 5012 | CLI tests | qwen 35B | 1 | accepted; tests added |
 
-**Share of lines.** Counted line by line against the drafts (`tools/llm/delegation_share.py`), 29 % of
-both parts' code lines and 14 % of their test lines are a draft's, far below the 70 % target; part 1 by
-itself has 57 % and 30 %. An earlier version of this report said two thirds, counted by file. These
-were mine:
+**Share of lines.** Counted line by line against the drafts (`tools/llm/delegation_share.py`), 27 % of
+the three parts' code lines and 12 % of their test lines are a draft's, far below the 70 % target; part
+1 by itself has 57 % and 30 %. An earlier version of this report said two thirds, counted by file.
+These were mine:
 
 - the importer's changes;
 - `findings.py` and `explained.toml`;
-- the fixes from the five reviews: the privacy rework, which changes what may be committed, and the
-  fourth's and the fifth's, which decide what the diff can miss. `compare.py` holds lines moved out of
+- the fixes from the six reviews: the privacy rework, which changes what may be committed, and the
+  fourth's to the sixth's, which decide what the diff can miss. `compare.py` holds lines moved out of
   `rules_diff.py`, which the count gives to the commit that moved them.
 
 **Top failure patterns:**
@@ -295,11 +311,12 @@ one before. The counts are changed lines, added plus removed, from `git diff --n
 | --- | --- | --- | --- | --- |
 | #39, part 1 | `m5-skirmish-fidelity` → `m4d-yuri-infantry` | 15, `bca741f` to `d7589fa` | 2,996: Python 1,287, Python tests 1,080, C# 287, C# tests 200, TOML 142 | 929 |
 | part 2 | `m5a-2-every-key` → `m5-skirmish-fidelity` | 7, `6692ba5` to `fdd5998` | 2,844: Python tests 1,591, Python 1,150, TOML 103 | 516 |
-| part 3 | `m5a-3-fifth-review` → `m5a-2-every-key` | from `f3dee32` to this report's last | 1,137: Python tests 745, Python 228, TOML 137, C# 18, C# tests 9 | 123, and this report |
+| part 3 | `m5a-3-fifth-review` → `m5a-2-every-key` | from `f3dee32` to this report's last | 1,225: Python tests 817, Python 241, TOML 140, C# 18, C# tests 9 | 129, and this report |
 
 Part 1 holds the diff as the third review approved it, part 2 what the fourth asked for, and part 3 the
-tests that a run of small changes showed missing and what the fifth asked for. The three are to be
-merged together, in order: each of the first two alone has the faults that the next review found.
+tests that a run of small changes showed missing and what the fifth and the sixth asked for. The three
+are to be merged together, in order: each of the first two alone has the faults that the next review
+found.
 
 ## Known gaps
 

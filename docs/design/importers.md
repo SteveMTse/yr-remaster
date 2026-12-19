@@ -144,7 +144,7 @@ the key's default. The Guardian GI inherits the GI, and each side's dog and engi
 upstream's. Ten new weapons inherit too: the robot tank's and the siege chopper's guns, the
 dogs' jaws and the garrison weapons inherit upstream's, and the Guardian GI's missiles
 inherit upstream's and each other. None of their sections leaves out a key its parent's
-sets today; one that did would need the importer to write the original's default for it.
+sets today; one that did would name the value in our own rules, by hand (D-083).
 
 The importer reads YR's `rulesmd.ini` only. It is a complete rule set that
 replaces RA2's `rules.ini` when the game runs in YR mode, and no M2 field comes
