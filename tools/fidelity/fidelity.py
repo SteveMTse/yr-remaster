@@ -22,7 +22,6 @@ from effective import EffectiveRulesError, load_effective
 from explanations import Explanation, ExplanationError, apply, load_explained
 from findings import Verdict, unexplained
 from ini import IniError, read_ini
-from miniyaml import MiniYamlError
 from output_paths import OutputPathError, check_output_path, write_atomically
 from report import render_private, render_public
 from rules_diff import diff_rules
@@ -172,7 +171,6 @@ def run_rules(args: argparse.Namespace) -> int:
         ExplanationError,
         IniError,
         CsfError,
-        MiniYamlError,
         OutputPathError,
         SequenceImportError,
         UnicodeDecodeError,

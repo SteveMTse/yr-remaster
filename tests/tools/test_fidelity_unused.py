@@ -410,6 +410,11 @@ def test_a_key_whose_row_passes_its_type_over_is_unapplied(rows: str, entry: str
 
 def test_a_type_the_plants_discount_without_its_trait_is_unapplied() -> None:
     mapping = mapping_of(DISCOUNT)
-    assert [(f.verdict, f.subject, f.path) for f in undiscounted(mapping, ["ttank"])] == [
-        (Verdict.UNAPPLIED, "ttank", "ProductionCostMultiplier@plant.Multiplier")
+    assert [(f.verdict, f.subject, f.path, f.source) for f in undiscounted(mapping, ["ttank"])] == [
+        (
+            Verdict.UNAPPLIED,
+            "ttank",
+            "ProductionCostMultiplier@plant.Multiplier",
+            "the factory plants' discount",
+        )
     ]
