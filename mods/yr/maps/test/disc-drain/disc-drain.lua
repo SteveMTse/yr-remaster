@@ -73,11 +73,12 @@ StartCash = 5000
 -- it places them.
 SettleDelay = DateTime.Seconds(1)
 
--- A disc flies the few cells over its building and drains it within a few seconds.
+-- A disc takes off, flies the few cells over its building and drains it within this time, so a drain that hasn't come
+-- by then isn't coming.
 DrainTimeout = DateTime.Seconds(10)
 
--- Long enough for a drain that would take money or power to have taken it several times over, and for a coil with power
--- to have struck.
+-- With the disc in place: long enough for a drain that would take money or power to have taken it several times over,
+-- and for a coil with power to have struck.
 HoldDelay = DateTime.Seconds(4)
 
 -- Every outage has ended by then: a drain's a window after its last shot, a spy's when its time runs out.
@@ -536,7 +537,7 @@ RunFrozenPlantNotDrained = function(onDone)
 		-- Held as a temporal beam holds it: the order below finds no target, and the game's log says so.
 		local hold = plant.GrantCondition("chronodisable")
 		disc.Attack(plant, true, false)
-		Trigger.AfterDelay(HoldDelay, function()
+		Trigger.AfterDelay(DrainTimeout, function()
 			if IsOut(Enemy) then
 				TestMap.Report(case, false, "the drain took the power of a plant a temporal beam held")
 				return
@@ -566,7 +567,7 @@ RunAllyPlantLeftAlone = function(onDone)
 		end
 
 		disc.Attack(plant, true, false)
-		Trigger.AfterDelay(HoldDelay, function()
+		Trigger.AfterDelay(DrainTimeout, function()
 			if IsOut(Friend) then
 				TestMap.Report(case, false, "the disc drained an ally's plant unforced")
 				return
