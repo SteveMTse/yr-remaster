@@ -28,6 +28,7 @@
      frozen-unaffected               a tank a temporal beam holds takes no gas;
      frozen-berserk-pauses           a berserk tank that a beam holds fires on nothing while held, and its time runs on;
      passengers-untouched            a bus goes berserk, and the soldiers aboard it take no gas;
+     deploy-releases-gas             the drone's deploy sends the tank Near it berserk, as its attack does;
      harvester-back-to-work          a harvester goes back to work once it comes to its senses.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched, and a case that passes takes its actors off
@@ -63,6 +64,7 @@ ControlledByFirerUnaffectedLane = CPos.New(76, 22)
 FrozenUnaffectedLane = CPos.New(96, 22)
 FrozenBerserkPausesLane = CPos.New(44, 30)
 PassengersUntouchedLane = CPos.New(64, 30)
+DeployReleasesGasLane = CPos.New(84, 30)
 HarvesterBackToWorkLane = CPos.New(104, 30)
 
 -- Where a lane's units stand, from its drone. The map's gas reaches two cells: a unit Near the drone, or Beside it,
@@ -670,6 +672,25 @@ RunPassengersUntouched = function(onDone)
 	end)
 end
 
+-- The drone's deploy bursts the gas its attack does: the tank Near it goes berserk, though nothing ordered the drone
+-- to fire.
+RunDeployReleasesGas = function(onDone)
+	local case = "deploy-releases-gas"
+	TestMap.Look(DeployReleasesGasLane)
+
+	local drone = CreateHoldingFire("caos", Tester, DeployReleasesGasLane)
+	local tank = CreateHoldingFire("htnk", Enemy, DeployReleasesGasLane + Near)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		drone.OrderTimedDeploy()
+		TestMap.Poll(1, GasTimeout, function() return IsBerserk(tank) end, function()
+			Pass(case, "the drone's deploy sent the tank Near it berserk", { drone, tank }, onDone)
+		end, function()
+			TestMap.Report(case, false, "the drone deployed, but the tank Near it never went berserk")
+		end)
+	end)
+end
+
 -- The gas cancels a harvester's harvest, and once it comes to its senses it goes back to work, as it does when made.
 -- The map has no ore, so a harvester at work goes on looking for some, and is never idle.
 RunHarvesterBackToWork = function(onDone)
@@ -708,10 +729,12 @@ WorldLoaded = function()
 	TestMap.Start("berserk-gas", { "turns-on-own-side", "own-units-unaffected", "ally-affected", "immune-unaffected",
 		"building-unaffected", "berserk-ends", "longer-hit-extends", "shorter-hit-keeps-time", "berserk-friendly-spared",
 		"unarmed-stands", "drone-death-keeps-berserk", "controlled-stays-berserk", "controlled-by-firer-unaffected",
-		"frozen-unaffected", "frozen-berserk-pauses", "passengers-untouched", "harvester-back-to-work" })
+		"frozen-unaffected", "frozen-berserk-pauses", "passengers-untouched", "deploy-releases-gas",
+		"harvester-back-to-work" })
 
 	TestMap.RunInTurn({ RunTurnsOnOwnSide, RunOwnUnitsUnaffected, RunAllyAffected, RunImmuneUnaffected,
 		RunBuildingUnaffected, RunBerserkEnds, RunLongerHitExtends, RunShorterHitKeepsTime, RunBerserkFriendlySpared,
 		RunUnarmedStands, RunDroneDeathKeepsBerserk, RunControlledStaysBerserk, RunControlledByFirerUnaffected,
-		RunFrozenUnaffected, RunFrozenBerserkPauses, RunPassengersUntouched, RunHarvesterBackToWork })
+		RunFrozenUnaffected, RunFrozenBerserkPauses, RunPassengersUntouched, RunDeployReleasesGas,
+		RunHarvesterBackToWork })
 end

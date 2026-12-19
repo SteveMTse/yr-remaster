@@ -95,7 +95,11 @@ here, and which types his files make immune or safe from berserk units is the im
 - Deploying fires the same gas at once, as upstream's `yuri` fires its wave: a
   `GrantTimedConditionOnDeploy` for one tick and a `PeriodicExplosion` that needs it. The
   deploy's cooldown is the gas's reload, which the importer copies, so that deploying
-  bursts it no more often than attacking does.
+  bursts it no more often than attacking does. The two keep their own time, though: a
+  drone that has just attacked can deploy at once, and the second burst lengthens what it
+  reaches only to the longer of its two times, as a second drone's would. The deploy
+  bursts at the drone's centre, the attack's `AreaFire` at the centre of its cell: the
+  same point while the drone stands, as it does once it has turned to deploy.
 - The gas's animation plays where it detonates (`CreateEffect`). That warhead is valid
   against no actor (`ValidRelationships: None`, `ImpactActors: false`): a weapon is valid
   against whatever one of its warheads is, and the effect would otherwise make buildings
@@ -127,7 +131,7 @@ here, and which types his files make immune or safe from berserk units is the im
 | A transport with passengers is gassed | The transport goes berserk; its passengers are untouched | Passengers aren't in the world | `passengers-untouched` |
 | A berserk transport | Refuses to unload | Every order refused | none: a script can't give an order |
 | An aircraft or a rocketeer flies over the gas | Unaffected | `^Berserkable` is for ground units and ships, and the rocketeer never lands | none |
-| The drone deploys | It releases the gas at once | `GrantTimedConditionOnDeploy` | none: a script can't deploy it; the test map's own trigger |
+| The drone deploys | It releases the gas at once | `GrantTimedConditionOnDeploy` | `deploy-releases-gas`, through `OrderTimedDeploy` |
 
 ## Alternatives
 
@@ -179,6 +183,9 @@ here, and which types his files make immune or safe from berserk units is the im
   `RejectsOrders` with a list fails while it is (`ConditionImplication`); and each
   `BerserkWarhead` grants at least one tick. NUnit tests.
 - **`CheckFrozenActors`**: `Berserkable` must pause while frozen.
+- **`TimedDeployProperties`** (`OpenRA.Mods.YR/Scripting/`): the scripting method
+  `OrderTimedDeploy()`, which orders an actor's `GrantTimedConditionOnDeploy` deploys as a
+  player's queued order does, so that the test map deploys the drone.
 - **Rules:** `^Berserkable` (`rules/defaults.yaml`): `ExternalCondition@berserk`,
   `Berserkable` with `InvalidTargets: BerserkFriendly` and `PauseOnCondition:
   chronodisable`, `RejectsOrders@berserk` and `WithColoredOverlay@berserk` with a red of
