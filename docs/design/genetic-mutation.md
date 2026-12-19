@@ -121,6 +121,7 @@ where none of its victims stood.
 | Edge | What happens | Why | Case |
 |------|--------------|-----|------|
 | An enemy soldier in the blast | It dies, and a brute of the firer's stands in its cell once the animation ends | `MutatesOnDeath` | `mutates-enemy` |
+| The brute's place | It stands on its soldier's own place of the cell and faces as the soldier did | The effect keeps both | `rises-in-place` |
 | The firer's own soldier, an ally's, a neutral's | Each mutates into the firer's brute | The warhead hits every relationship, as the original's does | `mutates-any-owner` |
 | A soldier that can't mutate | It dies by its first death animation, and no brute appears | `^NotHuman` | `not-human-dies` |
 | A vehicle or a building in the blast | Only the Versus the importer gives harms it | `SpreadDamage`'s Versus | `versus-spares-vehicle` |
@@ -133,9 +134,11 @@ where none of its victims stood.
 | The brute's moment | It appears only after the animation, not as the soldier dies | The animation's end creates it | `brute-after-animation` |
 | The victim's sub-cell taken | The brute takes another sub-cell of the cell | `FreeSubCell` | `sub-cell-taken` |
 | A vehicle comes onto the cell during the animation | The brute stands on the nearest free cell | The search | `cell-taken` |
+| Every cell within the search's reach is taken by then | No brute | The search | `no-room` |
 | A soldier swimming in the blast | It dies by its swim death, and no brute appears | `^WithSwimSuit`'s `!swimming` (D-099) | `swimmer-unmutated` |
-| The firer loses during the animation | No brute | Defeated players get no new units | none: a test map can't end a player's game mid-case and go on |
+| The firer loses during the animation | No brute | Defeated players get no new units | `firer-lost` |
 | The mutator has low power | Its charge holds until power returns | `PauseOnCondition: lowpower` | `paused-without-power` |
+| A spy enters the mutator | Its charge is gone and builds up again | `InfiltrateForSupportPowerReset` | `spy-resets-charge` |
 | The mutator is captured or changes owner | Its power leaves the old owner and charges anew for the new one | `SupportPowerManager` | `captured-power-moves` |
 | The mutator dies while its blast is in flight | Nothing is in flight: the blast lands as the power is used | The power detonates at once | none |
 | A soldier killed by another weapon | Its own death, no mutation | `DeathTypes` | `other-death-stays` |
@@ -246,11 +249,13 @@ blast of the map's own: the blast's spread, falloff and Versus are pinned, value
 differ from the import's. The map's soldiers are human by its rules, whatever the import
 makes them, but for one of its own that inherits `^NotHuman`. A patch of open water, which
 `tools/testmaps/flood_map.py` floods into upstream's blank map, holds the swimmer. Each case
-aims the power at a cell of its own and checks what it finds when the animation has played,
-with a case per row of the table above, and `breaks_m4e.py` shows each case failing under a
-break of the rule it guards, but `sub-cell-taken`, which only the engine's code decides.
-Under a break, every case before the break's own must still pass, so the brute's moment runs
-first: its break, a brute that rises at once, upsets other cases too.
+aims the power at a cell of its own, or kills its soldiers there by the mutation's death
+type, and checks what it finds when the animation has played, with a case per row of the
+table above. Each case was shown to fail under a break of the rule it guards, or of the code
+where no rule decides, which M4e's report lists, but `sub-cell-taken`, which only the
+engine's code decides. Under a break, every case before the break's own must still pass, so
+the brute's moment runs first: its break, a brute that rises at once, upsets other cases
+too.
 
 ## Open questions
 

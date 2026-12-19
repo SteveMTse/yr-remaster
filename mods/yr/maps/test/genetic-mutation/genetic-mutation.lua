@@ -6,9 +6,10 @@
    which starts the game on this map and prints the "TEST genetic-mutation" lines of the lua log.
    Tester owns the mutator and a power plant, which the map places, as a building a script creates plays its build-up
    first, and uses the mutator as a player does, through its charge (OrderSupportPower). Enemy owns a plant and the
-   bunker of passenger-spared; Friend is Tester's ally, Creeps is neutral, and Rival owns the controller of
-   controlled-mutates-free. Each case aims the blast at a cell of its own, where it places its soldiers. A patch
-   of open water at the map's east holds swimmer-unmutated's swimmer.
+   bunker of passenger-spared; Friend is Tester's ally, Creeps is neutral, Rival owns the controller of
+   controlled-mutates-free, and Doomed loses the game in firer-lost. Each case aims the blast at a cell of its own,
+   where it places its soldiers, or kills them there by the mutation's death type, which makes each its own killer. A
+   patch of open water at the map's east holds swimmer-unmutated's swimmer.
 
    The map's rules pin what the cases count on, whatever the import gives: the mutator charges in ten seconds and draws
    less power than a plant gives; the blast kills every soldier within two cells of the cell it is aimed at and spares
@@ -16,6 +17,8 @@
    The cases, in the order they run:
      brute-after-animation    the brute that rises from a conscript comes only once the animation has played, not as
                               the conscript dies;
+     rises-in-place           the brute stands on its conscript's own place, the last of the cell's three, and faces as
+                              the conscript did;
      mutates-enemy            three Enemy conscripts on one cell rise as three of Tester's brutes on that cell;
      mutates-any-owner        Tester's own, Friend's and a neutral conscript each rise as Tester's brute;
      not-human-dies           the soldier that isn't human dies without rising, while the conscript beside it rises;
@@ -27,14 +30,19 @@
                               whose one slot it filled, takes another;
      brute-mutates            an enemy brute the blast kills rises as Tester's;
      cell-taken               a tank that takes the dead conscript's cell before the animation ends leaves the brute
-                              to stand beside it;
+                              to stand on one of the four cells next to it;
      sub-cell-taken           a soldier that takes the dead conscript's place on its cell leaves the brute to rise on
                               another place of the same cell;
+     no-room                  a conscript that dies with tanks on every cell within two, its own among them, leaves no
+                              brute, while one that dies with it in the open does;
      swimmer-unmutated        a soldier swimming off the shore dies without rising, while the conscript on the
                               shore beside it rises;
      other-death-stays        a conscript killed by bullets dies as it does, while one killed by the mutation's death
                               type rises;
+     firer-lost               a player who loses the game while the animation plays gets no brute, while one who
+                              hasn't does;
      paused-without-power     the mutator's charge holds while Tester has no plant and ends once a new one stands;
+     spy-resets-charge        a spy of Enemy's who enters the mutator takes its charge, which then builds up again;
      captured-power-moves     the mutator taken by Enemy takes its power from Tester, charges anew for Enemy and
                               turns Tester's conscript into Enemy's brute.
    Each case starts when the one before it has passed, so a failed case ends the run, and a break of the rules a case
@@ -45,6 +53,7 @@
 Tester = Player.GetPlayer("Tester")
 Enemy = Player.GetPlayer("Enemy")
 Rival = Player.GetPlayer("Rival")
+Doomed = Player.GetPlayer("Doomed")
 Friend = Player.GetPlayer("Friend")
 Creeps = Player.GetPlayer("Creeps")
 
@@ -65,6 +74,9 @@ StayDelay = DateTime.Seconds(3)
 
 -- Longer than the mutator's ten-second charge, which without power holds where it is.
 NoPowerDelay = DateTime.Seconds(15)
+
+-- A spy walks the two cells to the mutator and enters it well within this.
+SpyTimeout = DateTime.Seconds(20)
 
 -- A parachutist created this high falls 26 a tick, so five ticks later it is still well above the ground, and within
 -- the blast's two cells of the cell below it.
@@ -88,6 +100,10 @@ OtherDeathCell = CPos.New(70, -12)
 EmptyCell = CPos.New(90, -12)
 CapturedCell = CPos.New(110, -12)
 SubCellTakenCell = CPos.New(50, -12)
+InPlaceCell = CPos.New(50, 48)
+FirerLostCell = CPos.New(70, -32)
+NoRoomCell = CPos.New(90, -32)
+InTheOpenCell = CPos.New(110, -32)
 
 -- swimmer-unmutated's swimmer, in the map's open water, which covers (130, -14) to (134, -10), and the conscript on
 -- the shore west of it.
@@ -96,6 +112,9 @@ ShoreCell = CPos.New(129, -12)
 
 -- Where the map's plant stands, on which paused-without-power places a new one.
 TesterPlantCell = CPos.New(6, 2)
+
+-- Where spy-resets-charge's spy starts: two cells east of the map's mutator.
+SpyCell = CPos.New(17, 3)
 
 -- A soldier of the type for the owner on one of the cell's three places, facing east.
 CreateSoldier = function(type, owner, cell, subCell)
@@ -185,6 +204,37 @@ RunBruteAfterAnimation = function(onDone)
 					.. "died")
 				onDone()
 			end)
+		end)
+	end)
+end
+
+-- The brute rises on its soldier's own place and faces as the soldier did: a conscript dies alone on the last of its
+-- cell's three places, where neither the cell's default place nor the first free one is, facing east.
+RunRisesInPlace = function(onDone)
+	local case = "rises-in-place"
+	local cell = InPlaceCell
+	TestMap.Look(cell)
+	local conscript = CreateSoldier("e2", Enemy, cell, 3)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		local place = conscript.CenterPosition
+		conscript.Kill("MutationDeath")
+		WhenBrutesOn(case, Enemy, cell, 1, function()
+			local brute = BrutesOn(Enemy, cell)[1]
+			if brute.CenterPosition ~= place then
+				TestMap.Report(case, false, "the brute rose on another place of the cell than its conscript's")
+				return
+			end
+
+			if brute.Facing ~= Angle.East then
+				TestMap.Report(case, false, "the brute faced " .. tostring(brute.Facing) .. ", not east as its conscript "
+					.. "did")
+				return
+			end
+
+			TestMap.Report(case, true, "the brute stood on its conscript's own place, the last of the cell's three, "
+				.. "and faced east as the conscript did")
+			onDone()
 		end)
 	end)
 end
@@ -457,7 +507,7 @@ RunBruteMutates = function(onDone)
 end
 
 -- When a vehicle takes the dead soldier's cell before the animation ends, the brute rises on the nearest free cell
--- within two instead: a tank of Tester's comes onto the cell the moment the conscript dies.
+-- within two instead, one of the four next to it: a tank of Tester's comes onto the cell the moment the conscript dies.
 RunCellTaken = function(onDone)
 	local case = "cell-taken"
 	local cell = CellTakenCell
@@ -471,14 +521,15 @@ RunCellTaken = function(onDone)
 	Trigger.AfterDelay(SettleDelay, function()
 		Mutate(case, Tester, cell, function()
 			TestMap.Poll(1, MutateTimeout, function() return #BrutesNear(Tester, cell, 2) > 0 end, function()
-				local brute = BrutesNear(Tester, cell, 2)[1]
-				if brute.Location == cell then
-					TestMap.Report(case, false, "the brute stood on the cell the tank had taken")
+				local offset = BrutesNear(Tester, cell, 2)[1].Location - cell
+				if math.abs(offset.X) + math.abs(offset.Y) ~= 1 then
+					TestMap.Report(case, false, "the brute stood " .. offset.X .. "," .. offset.Y
+						.. " from the cell the tank had taken, not on one of the four next to it")
 					return
 				end
 
-				TestMap.Report(case, true, "the brute stood at " .. brute.Location.X .. "," .. brute.Location.Y
-					.. ", beside the tank that had taken the conscript's cell")
+				TestMap.Report(case, true, "the brute stood " .. offset.X .. "," .. offset.Y
+					.. " from the conscript's cell, next to the tank that had taken it")
 				onDone()
 			end, function()
 				TestMap.Report(case, false, "no brute of Tester's rose within two cells of the cell")
@@ -519,6 +570,42 @@ RunSubCellTaken = function(onDone)
 					.. "whose own the soldier had taken")
 				onDone()
 			end)
+		end)
+	end)
+end
+
+-- A brute that finds no free cell within two of its soldier's never rises: Enemy's tanks hold every cell that near, the
+-- soldier's own from the moment it dies, while the conscript that dies with it in the open rises.
+RunNoRoom = function(onDone)
+	local case = "no-room"
+	local cell = NoRoomCell
+	TestMap.Look(cell)
+	local crowded = CreateSoldier("e2", Enemy, cell, 2)
+	local open = CreateSoldier("e2", Enemy, InTheOpenCell, 2)
+	for x = -2, 2 do
+		for y = -2, 2 do
+			if x ~= 0 or y ~= 0 then
+				CreateHoldingFire("htnk", Enemy, cell + CVec.New(x, y))
+			end
+		end
+	end
+
+	Trigger.OnKilled(crowded, function()
+		CreateHoldingFire("htnk", Enemy, cell)
+	end)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		crowded.Kill("MutationDeath")
+		open.Kill("MutationDeath")
+		WhenBrutesOn(case, Enemy, InTheOpenCell, 1, function()
+			if #BrutesNear(Enemy, cell, 4) > 0 then
+				TestMap.Report(case, false, "a brute rose beyond the tanks on every cell within two of its soldier's")
+				return
+			end
+
+			TestMap.Report(case, true, "the conscript with tanks on every cell within two of it left no brute, "
+				.. "while the one that died in the open did")
+			onDone()
 		end)
 	end)
 end
@@ -574,6 +661,36 @@ RunOtherDeathStays = function(onDone)
 	end)
 end
 
+-- A player who has lost the game gets no brute from an animation still playing: a conscript of Doomed's and one of
+-- Enemy's on one cell die by the mutation's death type, each its own killer, and Doomed loses in the same tick.
+RunFirerLost = function(onDone)
+	local case = "firer-lost"
+	local cell = FirerLostCell
+	TestMap.Look(cell)
+	local lost = CreateSoldier("e2", Doomed, cell, 1)
+	local other = CreateSoldier("e2", Enemy, cell, 2)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		lost.Kill("MutationDeath")
+		other.Kill("MutationDeath")
+
+		-- The engine ends the game once every side has lost, won or has no objectives, and pauses the world, so
+		-- Tester gets one before Doomed loses.
+		Tester.AddSecondaryObjective("Finish the mutator's test.")
+		Doomed.MarkFailedObjective(Doomed.AddPrimaryObjective("Survive the mutator's test."))
+		WhenBrutesOn(case, Enemy, cell, 1, function()
+			if #BrutesNear(Doomed, cell, 2) > 0 then
+				TestMap.Report(case, false, "Doomed got a brute after it had lost the game")
+				return
+			end
+
+			TestMap.Report(case, true, "Doomed, who lost the game while the animation played, got no brute, while "
+				.. "Enemy got one")
+			onDone()
+		end)
+	end)
+end
+
 -- Without power the mutator's charge holds: used on an empty cell, so that its charge starts afresh, and then left
 -- without Tester's only plant, it must not charge in the time a charge takes, and must once a new plant stands.
 RunPausedWithoutPower = function(onDone)
@@ -601,6 +718,26 @@ RunPausedWithoutPower = function(onDone)
 					onDone()
 				end)
 			end)
+		end)
+	end)
+end
+
+-- A spy who enters the mutator takes its charge: a power that was ready no longer is, and charges again.
+RunSpyResetsCharge = function(onDone)
+	local case = "spy-resets-charge"
+	TestMap.Look(SpyCell)
+	local spy = Actor.Create("spy", true, { Owner = Enemy, Location = SpyCell })
+
+	Trigger.AfterDelay(SettleDelay, function()
+		TestMap.WhenPowerReady(Tester, MutatorOrder, case, function()
+			spy.Infiltrate(Mutator)
+			TestMap.WaitFor(case, function() return not Tester.IsSupportPowerReady(MutatorOrder) end, SpyTimeout, function()
+				TestMap.WhenPowerReady(Tester, MutatorOrder, case, function()
+					TestMap.Report(case, true, "the spy who entered the mutator took its full charge, which then built "
+						.. "up again")
+					onDone()
+				end)
+			end, "the mutator's power was still ready long after the spy had set out for it")
 		end)
 	end)
 end
@@ -638,6 +775,7 @@ end
 WorldLoaded = function()
 	TestMap.Start("genetic-mutation", {
 		"brute-after-animation",
+		"rises-in-place",
 		"mutates-enemy",
 		"mutates-any-owner",
 		"not-human-dies",
@@ -649,14 +787,18 @@ WorldLoaded = function()
 		"brute-mutates",
 		"cell-taken",
 		"sub-cell-taken",
+		"no-room",
 		"swimmer-unmutated",
 		"other-death-stays",
+		"firer-lost",
 		"paused-without-power",
+		"spy-resets-charge",
 		"captured-power-moves"
 	})
 
 	TestMap.RunInTurn({
 		RunBruteAfterAnimation,
+		RunRisesInPlace,
 		RunMutatesEnemy,
 		RunMutatesAnyOwner,
 		RunNotHumanDies,
@@ -668,9 +810,12 @@ WorldLoaded = function()
 		RunBruteMutates,
 		RunCellTaken,
 		RunSubCellTaken,
+		RunNoRoom,
 		RunSwimmerUnmutated,
 		RunOtherDeathStays,
+		RunFirerLost,
 		RunPausedWithoutPower,
+		RunSpyResetsCharge,
 		RunCapturedPowerMoves
 	})
 end
