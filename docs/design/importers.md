@@ -26,6 +26,13 @@ The sequences step is described in `m3a-rules.md`.
 prints each step's time. Every output path is git-ignored and blocked by the
 pre-commit hook.
 
+Its last step imports nothing. It asks our utility command `--list-blank-sequences` which
+sequences of the images in the mod's own files show nothing in any frame, in any tileset,
+and fails with their names. The tank bunker's main picture is such a one in the original's
+art, which shows the building through its animations: ours stood on the map unseen while
+every test passed. It can't be a lint, since the lint runs without the game's files. Upstream's own
+blank sequences don't count, nor do shadows, and voxels aren't looked at.
+
 ### Extraction goes through the engine
 
 The INI and CSF files live inside MIX archives whose headers are Blowfish-encrypted

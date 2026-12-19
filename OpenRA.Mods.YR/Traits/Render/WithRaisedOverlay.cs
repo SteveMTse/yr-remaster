@@ -22,7 +22,8 @@ namespace OpenRA.Mods.YR.Traits.Render
 	{
 		[FieldLoader.Require]
 		[SequenceReference]
-		[Desc("The overlay on its way up. Its last frame is held while it is up, and it plays backwards on its way down.")]
+		[Desc("The overlay on its way up. Its last frame is held while it is up, and it plays backwards on its way down.",
+			"The sequence that a damage state puts in its place must have as many frames.")]
 		public readonly string Sequence = null;
 
 		public override object Create(ActorInitializer init) { return new WithRaisedOverlay(init.Self, this); }
