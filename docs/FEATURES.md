@@ -68,7 +68,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `JOSH` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `YENGINEER` | ThirdSide | N | Yuri engineer, as the Soviet one | M4 | done, test maps `yuri-units` and `yuri-only` |
 | `GGI` | GDI | N | deploys to switch weapons | M3 | done; test map `guardian` |
-| `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | done, test map `yuri-infantry` |
+| `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | partial: done, test map `yuri-infantry`; its voice and its blast's sound in M5 |
 | `BORIS` | Nod | N | hero: flare marks a target for an air strike; immune to mind control | M3 | done; test maps `boris`, `boris-fog`, `fortress` |
 | `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | missing |
 | `VIRUS` | ThirdSide | N | sniper whose kills leave a poison cloud | M4 | missing |
