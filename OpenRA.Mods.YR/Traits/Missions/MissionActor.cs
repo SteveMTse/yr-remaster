@@ -223,7 +223,7 @@ namespace OpenRA.Mods.YR.Traits
 		void INotifySelected.Selected(Actor self)
 		{
 			var world = self.World;
-			if (Hears(Occurrence.Selected) && world.LocalPlayer == mission.Human)
+			if (Hears(Occurrence.Selected) && !mission.IsLoading && world.LocalPlayer == mission.Human)
 				world.IssueOrder(new Order(MissionTriggers.SelectedOrder, world.WorldActor, Target.FromActor(self), false));
 		}
 
@@ -237,15 +237,19 @@ namespace OpenRA.Mods.YR.Traits
 			if (successor == null)
 				return;
 
-			if (Tag != null)
-				successor.Carry(Tag);
-
-			if (Team == null)
-				return;
-
-			Team.Replace(self, toActor);
-			successor.TakeUpIn(Team);
+			var (tag, team) = (Tag, Team);
+			team?.Replace(self, toActor);
 			Team = null;
+
+			// The engine selects the successor of a selected unit only now, which is no doing of the player's.
+			self.World.AddFrameEndTask(_ =>
+			{
+				if (tag != null)
+					successor.Carry(tag);
+
+				if (team != null)
+					successor.TakeUpIn(team);
+			});
 		}
 
 		void TakeUpIn(MissionTeam team)

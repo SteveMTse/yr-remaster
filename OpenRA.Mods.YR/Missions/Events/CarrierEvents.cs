@@ -40,10 +40,27 @@ namespace OpenRA.Mods.YR.Missions
 		public override Occurrence ListensTo => Occurrence.Entered | Occurrence.Overflown;
 	}
 
+	[Desc("A unit of the house came onto the row of cells that the tagged one lies in.")]
+	public sealed class CrossesHorizontalLineEvent : ByHouseEvent
+	{
+		public override Occurrence ListensTo => Occurrence.RowCrossed;
+	}
+
 	[Desc("A unit of the house came onto the column of cells that the tagged one lies in.")]
 	public sealed class CrossesVerticalLineEvent : ByHouseEvent
 	{
 		public override Occurrence ListensTo => Occurrence.ColumnCrossed;
+	}
+
+	[Desc("A spy got into a carrier.")]
+	public sealed class SpiedOnEvent : MissionEvent
+	{
+		public override Occurrence ListensTo => Occurrence.SpiedOn;
+
+		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		{
+			return true;
+		}
 	}
 
 	[Desc("The house hit a carrier.")]

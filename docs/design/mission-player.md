@@ -115,7 +115,8 @@ its fields are its values in `triggers.yaml`. M7 plays these; each later campaig
 | `MissionTimerExpired` | occurrence | the countdown reached zero |
 | `LocalSet`, `LocalClear`, `GlobalSet`, `GlobalClear` | variable check | `Variable` is set; isn't |
 | `EnteredBy`, `EnteredOrOverflownBy` | occurrence | a unit of `House` enters a cell with the tag, or a building with it: as passenger, captor, spy or occupant. The second counts aircraft over the cell |
-| `CrossesVerticalLine` | occurrence | a unit of `House` enters a cell on the column of the tagged one |
+| `CrossesVerticalLine`, `CrossesHorizontalLine` | occurrence | a unit of `House` enters a cell on the column of the tagged one; on its row |
+| `SpiedOn` | occurrence | a spy gets into a carrier |
 | `DiscoveredByPlayer` | occurrence | the player sees a carrier for the first time |
 | `SelectedByPlayer` | occurrence | the player selects a carrier. The selection is local, so it travels as an order |
 | `AttackedBy`, `AttackedByAnyone` | occurrence | `House` hits a carrier; someone who is no friend of its owner's does |
@@ -134,7 +135,8 @@ An event that passes in a moment says in `ListensTo` what it is told of, and onl
 watched, and no actor awaited, that no trigger asks about.
 
 A bridge falls part by part, and what happens at its other end is nothing to the tag. The engine's high bridges belong
-to the terrain, so nothing can bring one down, and a trigger that waits for it never springs.
+to the terrain, so nothing can bring one down, and a trigger that waits for it never springs. A
+cell beneath one counts as entered by what drives over the bridge, too.
 
 ## The actions
 
@@ -354,7 +356,8 @@ What the plan leaves unsaid or the original does otherwise:
 The engine saves a mission by playing its orders again, so all of this must give the same result twice: whole numbers
 only, `World.SharedRandom`, and lists in the file's order. What a person does outside orders (selecting, moving the
 camera) is never read by a trigger except as an order. `MissionTriggers` adds the number of springs, the variables and
-the countdown to the sync hash.
+the countdown to the sync hash. What the engine selects by itself, as it loads a game or as a unit turns into another, is
+no selection of the player's, and no order goes out for it.
 
 ## Interfaces
 

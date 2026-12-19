@@ -76,6 +76,13 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void ALineAcrossTheMapIsARowAndOneDownItAColumn()
+		{
+			Assert.That(new CrossesHorizontalLineEvent().ListensTo, Is.EqualTo(Occurrence.RowCrossed));
+			Assert.That(new CrossesVerticalLineEvent().ListensTo, Is.EqualTo(Occurrence.ColumnCrossed));
+		}
+
+		[Test]
 		public void AFieldForAHouseMeansThatHouseOrAnyThatThereIs()
 		{
 			Assert.That(MissionTriggers.Means("Blue", Blue), Is.True);
