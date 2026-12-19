@@ -193,6 +193,28 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(written.GetProperty("RequiresCondition").GetString(), Is.EqualTo("a && !b"));
 		}
 
+		[TestCase(null, "True")]
+		[TestCase("!a", "True")]
+		[TestCase("a", "False")]
+		[TestCase("!a || b", "True")]
+		public void ATraitWithAConditionSaysWhetherItIsOnWhileNothingGrantsOne(string condition, string enabled)
+		{
+			var info = condition == null ? new ArmorInfo() : TraitYaml.Load<ArmorInfo>(("RequiresCondition", condition));
+			info.RulesetLoaded(null, null);
+
+			var written = Written(w => EffectiveRulesJsonCommand.WriteFields(info, w));
+
+			Assert.That(written.GetProperty("$enabled").GetString(), Is.EqualTo(enabled));
+		}
+
+		[Test]
+		public void ATraitWithoutAConditionSaysNothingOfOne()
+		{
+			var written = Written(w => EffectiveRulesJsonCommand.WriteFields(new HealthInfo(), w));
+
+			Assert.That(written.TryGetProperty("$enabled", out _), Is.False);
+		}
+
 		[Test]
 		public void ASetIsWrittenAsItsMembersSorted()
 		{

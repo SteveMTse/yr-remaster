@@ -25,7 +25,8 @@ namespace OpenRA.Mods.YR.UtilityCommands
 	/// <summary>
 	/// Prints the rules as the game loads them, imported values included, for the faithfulness harness
 	/// (tools/fidelity, docs/design/fidelity-harness.md): every actor's traits with every field the engine loaded,
-	/// defaults included, and every weapon with its warheads under the keys its YAML gave them.
+	/// defaults included, and whether each trait with a condition is on while nothing grants one; and every weapon
+	/// with its warheads under the keys its YAML gave them.
 	/// </summary>
 	public sealed class EffectiveRulesJsonCommand : IUtilityCommand
 	{
@@ -258,6 +259,11 @@ namespace OpenRA.Mods.YR.UtilityCommands
 			var isWeapon = loaded is WeaponInfo;
 
 			writer.WriteStartObject();
+
+			// The `$` keeps the answer apart from the fields. The engine's own, so that no reader needs a parser of conditions.
+			if (loaded is ConditionalTraitInfo conditional)
+				writer.WriteString("$enabled", conditional.EnabledByDefault ? "True" : "False");
+
 			foreach (var info in FieldLoader.GetTypeLoadInfo(loaded.GetType()))
 			{
 				// A weapon's warheads are written by WriteWeapon, under the keys their YAML gave them.
