@@ -63,10 +63,7 @@ namespace OpenRA.Mods.YR.UtilityCommands
 				writer.WritePropertyName("actors");
 				writer.WriteStartObject();
 				foreach (var name in actors)
-				{
-					writer.WritePropertyName(name);
-					WriteActor(ruleset.Actors[name].TraitsInConstructOrder(), writer);
-				}
+					WriteNamed("actor", name, writer, () => WriteActor(ruleset.Actors[name].TraitsInConstructOrder(), writer));
 
 				writer.WriteEndObject();
 
@@ -77,21 +74,27 @@ namespace OpenRA.Mods.YR.UtilityCommands
 					if (!warheadKeys.TryGetValue(name, out var keys))
 						keys = Array.Empty<string>();
 
-					writer.WritePropertyName(name);
-					try
-					{
-						WriteWeapon(ruleset.Weapons[name], keys, writer);
-					}
-					catch (InvalidOperationException e)
-					{
-						throw new InvalidOperationException($"weapon {name}: {e.Message}", e);
-					}
+					WriteNamed("weapon", name, writer, () => WriteWeapon(ruleset.Weapons[name], keys, writer));
 				}
 
 				writer.WriteEndObject();
 
 				writer.WriteEndObject();
 				writer.Flush();
+			}
+		}
+
+		/// <summary>Writes one actor or weapon under its name, which the error gives when the rules of it are refused.</summary>
+		public static void WriteNamed(string kind, string name, Utf8JsonWriter writer, Action write)
+		{
+			writer.WritePropertyName(name);
+			try
+			{
+				write();
+			}
+			catch (InvalidOperationException e)
+			{
+				throw new InvalidOperationException($"{kind} {name}: {e.Message}", e);
 			}
 		}
 
@@ -226,7 +229,7 @@ namespace OpenRA.Mods.YR.UtilityCommands
 		/// A set's members, as an array sorted ordinally: the engine prints a bit set in the order its
 		/// members were first allocated anywhere in the rules, which says nothing about this field.
 		/// </summary>
-		public static void WriteUnordered(IEnumerable members, Utf8JsonWriter writer)
+		static void WriteUnordered(IEnumerable members, Utf8JsonWriter writer)
 		{
 			var texts = new List<string>();
 			foreach (var member in members)
