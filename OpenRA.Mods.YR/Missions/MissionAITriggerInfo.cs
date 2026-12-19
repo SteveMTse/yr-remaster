@@ -106,5 +106,19 @@ namespace OpenRA.Mods.YR.Missions
 		{
 			Id = id;
 		}
+
+		/// <summary>Whether what was counted compares with the amount as the trigger asks.</summary>
+		public bool IsMetBy(int count)
+		{
+			return Comparison switch
+			{
+				AIComparison.Less => count < Amount,
+				AIComparison.AtMost => count <= Amount,
+				AIComparison.Exactly => count == Amount,
+				AIComparison.AtLeast => count >= Amount,
+				AIComparison.More => count > Amount,
+				_ => count != Amount
+			};
+		}
 	}
 }

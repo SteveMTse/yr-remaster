@@ -127,11 +127,12 @@ namespace OpenRA.Mods.YR.Lint
 			foreach (var type in teams.Types)
 				check.References($"Team {type.Id}", type);
 
+			check.References("MissionHouses", houses);
 			foreach (var house in houses.Houses)
 				check.House(house);
 
 			foreach (var trigger in houses.AITriggers)
-				check.References($"AI trigger {trigger.Id}", trigger);
+				check.AITrigger(trigger, houses.Sides);
 
 			foreach (var goal in goals.Goals)
 				check.References($"Goal {goal.Id}", goal);
@@ -240,6 +241,14 @@ namespace OpenRA.Mods.YR.Lint
 
 				for (var i = 0; i < house.Base.Count; i++)
 					References($"House {house.Id}'s planned building {i}", house.Base[i]);
+			}
+
+			public void AITrigger(MissionAITriggerInfo trigger, IReadOnlyDictionary<AISide, string> sides)
+			{
+				var place = $"AI trigger {trigger.Id}";
+				References(place, trigger);
+				if (trigger.Side != AISide.Any && !sides.ContainsKey(trigger.Side))
+					emitError($"{place} is for the side {trigger.Side}, which Sides doesn't name.");
 			}
 
 			/// <summary>Looks at an event, an action or a step, which the rules name by its class without the suffix.</summary>

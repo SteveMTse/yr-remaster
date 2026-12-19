@@ -96,6 +96,12 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>The teams there are, the oldest first.</summary>
 		public IReadOnlyList<MissionTeam> Teams => teams;
 
+		/// <summary>What the rules say of a type of team.</summary>
+		public MissionTeamInfo Type(string id)
+		{
+			return types[id];
+		}
+
 		/// <summary>Has a house, or without one the type's own, make a team of a type, of the units that it has first.</summary>
 		public MissionTeam Create(string type, Player owner = null)
 		{

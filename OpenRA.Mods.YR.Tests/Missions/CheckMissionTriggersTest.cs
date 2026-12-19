@@ -66,6 +66,9 @@ Types:
 		const string Houses = @"
 Superweapons:
 	Storm: StormPowerInfoOrder
+FiredSuperweapons: Storm
+Sides:
+	Soviet: Reds
 Houses:
 	Red:
 		Base:
@@ -77,6 +80,7 @@ AITriggers:
 		Teams: G
 		Condition: EnemyOwns
 		Type: plant
+		Side: Soviet
 ";
 
 		const string Goals = @"
@@ -170,6 +174,8 @@ Speeches:
 		[TestCase("Tag: T1", "Tag: T9", "Team G names the tag T9 in Tag, which the mission doesn't have.")]
 		[TestCase("tank, tank", "tank, tree", "Team G names the unit tree in Members, which the mission doesn't have.")]
 		[TestCase("tank, tank", "plant, plant", "Team G names the unit plant in Members, which the mission doesn't have.")]
+		[TestCase("FiredSuperweapons: Storm", "FiredSuperweapons: Storm, Quake",
+			"MissionHouses names the superweapon Quake in FiredSuperweapons, which the mission doesn't have.")]
 		[TestCase("0: plant", "0: tank",
 			"House Red's planned building 0 names the building tank in Type, which the mission doesn't have.")]
 		[TestCase("Type: plant", "Type: tree", "AI trigger W names the actor tree in Type, which the mission doesn't have.")]
@@ -232,6 +238,14 @@ Speeches:
 			{
 				$"Script S's step 0, {step}, names the building {unknown} in Type, which the mission doesn't have."
 			}));
+		}
+
+		[Test]
+		public void ASideOfTheAITriggersNeedsOneOfTheFactions()
+		{
+			Assert.That(ErrorsWith("Side: Soviet", "Side: Yuri"),
+				Is.EqualTo(new[] { "AI trigger W is for the side Yuri, which Sides doesn't name." }));
+			Assert.That(ErrorsWith("Side: Soviet", "Side: Any"), Is.Empty);
 		}
 
 		[Test]

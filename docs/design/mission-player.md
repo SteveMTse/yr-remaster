@@ -234,8 +234,8 @@ A **team type** is a list of members, a script and a few wishes; a **team** is o
 - **At the end of its script** a team breaks up. Its members stay where they are, on guard, and may join another.
 - **Its tag**, if the type has one, is carried by every member.
 
-**How many.** A type names how many of its teams may stand at one time. Only a house that makes its teams by itself
-asks; what an action makes or brings in is made.
+**How many.** A type names how many of its teams there may be at one time, whichever houses made them. Only a house
+that makes teams by itself asks; what an action makes or brings in is made.
 
 **On the way** a team goes by its type's two wishes:
 
@@ -299,20 +299,43 @@ gives each placed unit one, a script's `TakePosture` step sets it, and a change 
 ## Houses
 
 Every house of the map is a player, named as in the map; `MissionHouses` holds their plans. The one that a person plays
-is marked, and nothing here acts for it. The others see the whole map, as the original's computer does.
+is marked, and nothing here acts for it. The others see the whole map, as the original's computer does, and look about
+once a second, each in a tick of its own.
 
 - **Units.** Once its production begins, a house builds what its teams lack, the team that has waited longest first: one
-  unit at a time for each kind of factory, at the type's cost and in the time that a skirmish would take. It needs the
-  factory, and not what the type asks for beside it: the original's computer can build what it needs.
-- **Base.** The plan lists buildings with their places, in order. While its production is on and it has a construction
-  yard, a house puts up the first that is missing, at its cost and in its time.
+  unit at a time for each kind of factory, at the type's cost and in the time that a skirmish would take. Before that it
+  builds a miner for each refinery that came with one and has none any more, if it replaces them (`ReplacesMiners`). It
+  needs the factory, and not what the type asks for beside it: the original's computer can build what it needs. What
+  nobody is to build (`~disabled` in our rules, a `TechLevel` of -1 in the original's) it doesn't build either.
+- **Base.** The plan lists buildings with their places, in order. One is there while a building of its type stands in
+  its place, whoever has it. While its production is on and it has a construction yard, a house puts up the first that
+  is missing, at its cost and in its time, whatever the type asks for beside it. The house's own units step aside for
+  the building. If something else is in its place, or they stay, it goes up at the nearest cell with room, as the
+  original's does; without one within ten cells, the house goes on with the next of its plan.
+- **Repairs and sales.** A house that repairs (`RepairsBuildings`) does so to each damaged building as long as it has
+  money. One that sells (`SellsBuildings`) sells a building with less than a quarter of its health that it doesn't
+  repair, but not its construction yard, nor one with a tag. The map says of each building whether either may happen to
+  it. A trigger that sells (`FireSale`, `SellBuilding`) doesn't ask.
 - **AI triggers** make teams once `AITriggersBegin` names the house: at each look, so many ticks apart, one whose
   condition holds is drawn by its weight, which rises when its team registers a success and falls when the team ends
-  without one.
-- **Superweapons** are fired as they are ready, at the preferred target if there is one, and else at the enemy's
-  costliest group of buildings, as a skirmish bot's are.
+  without one. It has to be for the house and its side, and for no more technology than the house has. The rules say for
+  each difficulty how long it is between two looks, how many teams of this kind a house has at one time, and how many
+  that are there to defend its base.
+- **Superweapons** are fired as they are ready, at the preferred target if a trigger has set one, and else at the
+  dearest of the enemy's buildings.
 - **Money** comes from the plan's credits and from its own miners, as a skirmish house's does.
 - **The enemy** of a house is the player's house if they are enemies, and else the first in the map's order that is.
+
+What the plan leaves unsaid or the original does otherwise:
+
+- The dump's `percent-built` says how much of the base stands as the mission begins. The map places those buildings by
+  itself, so nothing reads the number. No source says whether a house whose base stood whole puts up again what it lost
+  (ModEnc: such a house typically doesn't build from its plan); ours does, as Red Alert's source does.
+- Slave miners come with no refinery, so a house of Yuri's doesn't replace those that it lost. The original counts them
+  apart (`AISlaveMinerNumber`).
+- The original also sells what draws power while its house is short of it (`PowerEmergency`), and sells by chance, where
+  ours does so at the next look.
+- A team's own `tech-level` and an AI trigger's `skirmish` are read by nothing.
 
 ## Saved games and replays
 
@@ -553,8 +576,9 @@ A team's flags, and the things that a house does by itself, each give a yes-or-n
 | `Harvester` | `ReplacesMiners` |
 | `Production` | `Produces` |
 | `RepairSell` | `RepairsBuildings` |
+| `SellBack` | `SellsBuildings` |
 | `SuperWeapons` | `FiresSuperweapons` |
-| `Aircraft`, `AutoCrush`, `ContentScan`, `Scatter`, `SellBack` | nothing |
+| `Aircraft`, `AutoCrush`, `ContentScan`, `Scatter` | nothing |
 
 **What can't play is left out**, and the tool prints what and why, a line for each:
 

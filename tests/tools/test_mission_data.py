@@ -615,6 +615,7 @@ def test_a_house_s_habits_are_fields_of_their_own() -> None:
         "ReplacesMiners: true",
         "Produces: true",
         "RepairsBuildings: true",
+        "SellsBuildings: true",
         "FiresSuperweapons: true",
     ]
 

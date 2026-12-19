@@ -82,8 +82,9 @@ HABITS = {
     "Harvester": "ReplacesMiners",
     "Production": "Produces",
     "RepairSell": "RepairsBuildings",
+    "SellBack": "SellsBuildings",
     "SuperWeapons": "FiresSuperweapons",
-    **dict.fromkeys(("Aircraft", "AutoCrush", "ContentScan", "Scatter", "SellBack")),
+    **dict.fromkeys(("Aircraft", "AutoCrush", "ContentScan", "Scatter")),
 }
 
 PLAYED_CLASS = re.compile(r"^\s*public (?:sealed )?class (\w+(?:Action|Event|Step))\b", re.MULTILINE)

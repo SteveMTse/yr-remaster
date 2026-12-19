@@ -65,8 +65,11 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("Whether the house builds units and buildings.")]
 		public readonly bool Produces = false;
 
-		[Desc("Whether the house repairs its buildings, and sells those that are nearly lost.")]
+		[Desc("Whether the house repairs its buildings, as long as it has money.")]
 		public readonly bool RepairsBuildings = false;
+
+		[Desc("Whether the house sells a building that is nearly lost and that it doesn't repair.")]
+		public readonly bool SellsBuildings = false;
 
 		[Desc("Whether the house fires its superweapons.")]
 		public readonly bool FiresSuperweapons = false;
