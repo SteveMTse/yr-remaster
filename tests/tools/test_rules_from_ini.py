@@ -167,11 +167,13 @@ def test_the_committed_mapping_loads() -> None:
     assert r.Row("Strength", "HP", "integer", "Health") in MAPPING.actor_rows
     assert r.Row("Speed", "Speed", "speed", "Aircraft", ("AircraftTypes",)) in MAPPING.actor_rows
     assert (
-        r.Row("Occupier", "CargoType", "occupier_cargo", "Passenger", ("InfantryTypes",))
+        r.Row("Occupier", "CargoType", "occupier_cargo", "Passenger", ("InfantryTypes",), "no")
         in MAPPING.actor_rows
     )
     assert (
-        r.Row("OmniCrushResistant", "CrushClasses", "omni_crush_classes", "Crushable", ("VehicleTypes",))
+        r.Row(
+            "OmniCrushResistant", "CrushClasses", "omni_crush_classes", "Crushable", ("VehicleTypes",), "no"
+        )
         in MAPPING.actor_rows
     )
     assert (
@@ -179,18 +181,22 @@ def test_the_committed_mapping_loads() -> None:
         in MAPPING.actor_rows
     )
     assert (
-        r.Row("MaxNumberOccupants", "MaxWeight", "integer", "Cargo", ("BuildingTypes",)) in MAPPING.actor_rows
+        r.Row("MaxNumberOccupants", "MaxWeight", "integer", "Cargo", ("BuildingTypes",), "0")
+        in MAPPING.actor_rows
     )
-    assert r.Row("Size", "Weight", "integer", "Passenger") in MAPPING.actor_rows
+    assert r.Row("Size", "Weight", "integer", "Passenger", default="1") in MAPPING.actor_rows
     assert (
-        r.Row("Adjacent", "Adjacent", "integer", "RequiresBuildableArea", ("BuildingTypes",))
+        r.Row("Adjacent", "Adjacent", "integer", "RequiresBuildableArea", ("BuildingTypes",), "3")
         in MAPPING.actor_rows
     )
     assert MAPPING.weapon_rows[0] == r.Row("ROF", "ReloadDelay", "frames")
-    assert r.Row("Burst", "Burst", "integer") in MAPPING.weapon_rows
-    assert MAPPING.damage_warhead_rows == (r.Row("Damage", "Damage", "integer"),)
+    assert r.Row("Burst", "Burst", "integer", default="1") in MAPPING.weapon_rows
+    assert MAPPING.damage_warhead_rows == (r.Row("Damage", "Damage", "integer", default="0"),)
     assert r.ActorWeaponRow("Speed", "Primary", "AttackLeap", "Speed", "leptons") in MAPPING.actor_weapon_rows
-    assert r.RemovalRow("Parasiteable", ("Infestable", "Targetable@infestable")) in MAPPING.removal_rows
+    assert (
+        r.RemovalRow("Parasiteable", ("Infestable", "Targetable@infestable"), ("VehicleTypes",))
+        in MAPPING.removal_rows
+    )
     assert r.WarheadFieldRow("Damage", "Temporal", "ErasePerTick", "integer") in MAPPING.warhead_field_rows
     powers = (
         "NukePower",
@@ -215,6 +221,24 @@ def test_the_committed_mapping_loads() -> None:
             "percent",
         ),
     )
+
+
+def test_the_committed_mapping_reads_aircraft_disguises_and_carriers() -> None:
+    """The rows that the faithfulness harness found missing."""
+    assert r.Row("ROT", "TurnSpeed", "facing_rate", "Aircraft", ("AircraftTypes",)) in MAPPING.actor_rows
+    assert r.Row("UIName", "Name", "csf_key", "DisguiseTooltip") in MAPPING.actor_rows
+    assert r.Row("SpawnRegenRate", "RespawnTicks", "frames", "CarrierParent") in MAPPING.actor_rows
+    assert r.SpawnerRow("CarrierParent", "Actors") in MAPPING.spawner_rows
+
+
+def test_the_committed_removals_name_the_lists_that_have_each_ability() -> None:
+    """No infantryman's section says that a drone can't get inside it, and no tank's that it is no base."""
+    assert {row.ini: row.lists for row in MAPPING.removal_rows} == {
+        "Parasiteable": ("VehicleTypes",),
+        "Warpable": ("InfantryTypes", "VehicleTypes", "BuildingTypes"),
+        "ImmuneToPsionics": ("InfantryTypes", "VehicleTypes"),
+        "BaseNormal": ("BuildingTypes",),
+    }
 
 
 _GOOD_ROW = 'ini = "A"\nfield = "B"\nconversion = "integer"\n'
@@ -271,10 +295,30 @@ _LISTS = 'actor_lists = ["InfantryTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
             + 'weapon = "W"\ntrait = "T"\nlists = ["InfantryTypes"]\n',
             r"^mapping: actor_weapon row 1: unknown lists$",
         ),
-        (_LISTS + '[[removal]]\nini = "A"\n', r"^mapping: removal row 1: missing traits$"),
+        (_LISTS + '[[removal]]\nini = "A"\n', r"^mapping: removal row 1: missing lists, traits$"),
         (
-            _LISTS + '[[removal]]\nini = "A"\ntraits = []\n',
+            _LISTS + '[[removal]]\nini = "A"\ntraits = []\nlists = ["InfantryTypes"]\n',
             r"^mapping: removal row 1: traits must be a non-empty",
+        ),
+        (
+            _LISTS + '[[removal]]\nini = "A"\ntraits = ["T"]\nlists = []\n',
+            r"^mapping: removal row 1: lists must be a non-empty",
+        ),
+        (
+            _LISTS + '[[removal]]\nini = "A"\ntraits = ["T"]\nlists = ["VehicleTypes"]\n',
+            r"^mapping: removal row 1: list 'VehicleTypes' is not in actor_lists$",
+        ),
+        (
+            _LISTS + "[[actor]]\n" + _GOOD_ROW + 'trait = "T"\ndefault = 3\n',
+            r"^mapping: actor row 1: default must be a non-empty string$",
+        ),
+        (
+            _LISTS + "[[weapon]]\n" + _GOOD_ROW + 'default = "x"\n',
+            r"^mapping: weapon row 1: default: not an integer: 'x'$",
+        ),
+        (
+            _LISTS + "[[actor_weapon]]\n" + _GOOD_ROW + 'weapon = "W"\ntrait = "T"\ndefault = "1"\n',
+            r"^mapping: actor_weapon row 1: unknown default$",
         ),
         (_LISTS + "[[warhead_field]]\n" + _GOOD_ROW, r"^mapping: warhead_field row 1: missing warhead$"),
         (
@@ -2343,8 +2387,13 @@ FIELD_INDEX = json.dumps(
 _LEAP_ROW = (
     'ini = "Speed"\nweapon = "Primary"\ntrait = "AttackLeap"\nfield = "Speed"\nconversion = "leptons"\n'
 )
-_INFEST_ROW = '[[removal]]\nini = "Parasiteable"\ntraits = ["Infestable", "Targetable@infestable"]\n'
-_WARP_ROW = '[[removal]]\nini = "Warpable"\ntraits = ["Erasable", "Targetable@erasable"]\n'
+_INFEST_ROW = (
+    '[[removal]]\nini = "Parasiteable"\ntraits = ["Infestable", "Targetable@infestable"]\n'
+    'lists = ["UnitTypes"]\n'
+)
+_WARP_ROW = (
+    '[[removal]]\nini = "Warpable"\ntraits = ["Erasable", "Targetable@erasable"]\nlists = ["UnitTypes"]\n'
+)
 _BEAM_ROW = (
     '[[warhead_field]]\nini = "Damage"\nwarhead = "Temporal"\n'
     'field = "ErasePerTick"\nconversion = "integer"\n'
@@ -2368,6 +2417,33 @@ def test_a_cleared_flag_removes_the_traits_of_its_row_the_actor_has() -> None:
         "twarped": {"-Erasable": None, "-Targetable@erasable": None},
     }
     assert (summary.values, summary.changed) == (3, 3)
+
+
+def test_a_removal_is_not_limited_to_its_lists() -> None:
+    """The lists say whose types have the ability by default; a flag takes it from a type of any list."""
+    lists = FIELD_LISTS.replace('["UnitTypes"]', '["UnitTypes", "OtherTypes"]', 1)
+    row = _INFEST_ROW.replace('["UnitTypes"]', '["OtherTypes"]')
+    actor_tree, _, _ = _import_with(lists + row, FIELD_RULES, FIELD_INDEX)
+    assert actor_tree == {"tdroneproof": {"-Infestable": None}}
+
+
+@pytest.mark.parametrize(
+    ("text", "removes_if", "removes"),
+    [
+        pytest.param("no", False, True, id="cleared-ability"),
+        pytest.param("yes", False, False, id="kept-ability"),
+        pytest.param(None, False, False, id="ability-left-out"),
+        pytest.param("maybe", False, False, id="unreadable-ability"),
+        pytest.param("yes", True, True, id="set-immunity"),
+        pytest.param("no", True, False, id="cleared-immunity"),
+        pytest.param(None, True, False, id="immunity-left-out"),
+    ],
+)
+def test_a_flag_removes_what_its_row_says(text: str | None, removes_if: bool, removes: bool) -> None:
+    """A flag left out, or that isn't a boolean, leaves the ability as the type has it."""
+    row = r.RemovalRow("Flag", ("Ability",), ("UnitTypes",), removes_if)
+    flag = None if text is None else ini.IniValue(text, 1)
+    assert row.removes(flag) is removes
 
 
 def test_a_removal_is_written_as_the_engine_reads_one() -> None:

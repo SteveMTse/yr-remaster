@@ -26,7 +26,7 @@ import sequences_from_art
 from conversions import CONVERSIONS, OCCUPIER_CARGO_TYPE, ConversionError, csf_key, ini_bool, versus
 from csf import CsfError, parse_csf
 from extract_game_files import Runner, UtilityError, utility_stdout
-from ini import IniError, IniFile, IniSection, read_ini
+from ini import IniError, IniFile, IniSection, IniValue, read_ini
 from miniyaml import MiniYamlError, Node, Tree
 from output_paths import OutputPathError, check_output_path, write_atomically
 
@@ -42,11 +42,12 @@ ACTOR_KEYS_READ_BY_NAME = frozenset({"Image", "SuperWeapon", "SuperWeapon2", "Fa
 WEAPON_KEYS_READ_BY_NAME = frozenset({"Warhead", "Damage", "InfiniteMindControl"})
 
 _ACTOR_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
-_OPTIONAL_ACTOR_ROW_KEYS = frozenset({"lists"})
+_OPTIONAL_ACTOR_ROW_KEYS = frozenset({"lists", "default"})
 _ACTOR_WEAPON_ROW_KEYS = frozenset({"ini", "weapon", "trait", "field", "conversion"})
-_REMOVAL_ROW_KEYS = frozenset({"ini", "traits"})
+_REMOVAL_ROW_KEYS = frozenset({"ini", "traits", "lists"})
 _OPTIONAL_REMOVAL_ROW_KEYS = frozenset({"removes_if"})
 _ROW_KEYS = frozenset({"ini", "field", "conversion"})
+_OPTIONAL_WEAPON_ROW_KEYS = frozenset({"default"})
 _WARHEAD_FIELD_ROW_KEYS = frozenset({"ini", "warhead", "field", "conversion"})
 _POWER_ROW_KEYS = frozenset({"ini", "field", "conversion", "list", "traits"})
 _BONUS_ROW_KEYS = frozenset({"ini", "list", "trait", "field", "conversion"})
@@ -80,7 +81,9 @@ class Row:
 
     It names an INI key, the OpenRA field it overrides and the conversion between them; actor rows also
     name the trait that owns the field and optionally the type lists they apply to. An empty `lists`
-    means every list.
+    means every list. `default` is the INI text the original reads where a section leaves the key out, or
+    None where the mapping doesn't say: the import writes nothing for such a section, and the faithfulness
+    harness compares what our rules give it with the default.
     """
 
     ini: str
@@ -88,6 +91,7 @@ class Row:
     conversion: str
     trait: str = ""
     lists: tuple[str, ...] = ()
+    default: str | None = None
 
 
 @dataclass(frozen=True)
@@ -111,12 +115,20 @@ class RemovalRow:
 
     That value is `removes_if`. Most such flags read as true unless a section says otherwise, and only a false
     one removes the `traits` an actor has, so `removes_if` is false unless the row says otherwise; a flag that
-    marks a unit apart, such as immunity to psionics, removes them when true.
+    marks a unit apart, such as immunity to psionics, removes them when true. The first of `traits` is the
+    ability itself, the others what comes with it. `lists` are the lists whose types have the ability unless
+    the flag takes it away; the import removes it from a type of any list.
     """
 
     ini: str
     traits: tuple[str, ...]
+    lists: tuple[str, ...]
     removes_if: bool = False
+
+    def removes(self, flag: IniValue | None) -> bool:
+        """Whether a section that gives the flag this value, or none, takes the ability away."""
+        default = not self.removes_if
+        return (default if flag is None else ini_bool(flag.text, default=default)) == self.removes_if
 
 
 @dataclass(frozen=True)
@@ -423,6 +435,18 @@ def _conversion(entry: dict[str, object], where: str) -> str:
     return conversion
 
 
+def _default(entry: dict[str, object], where: str) -> str | None:
+    """The row's default, which must be a value its conversion reads, or None when it gives none."""
+    if "default" not in entry:
+        return None
+    default = _text(entry, "default", where)
+    try:
+        CONVERSIONS[_conversion(entry, where)](default)
+    except ConversionError as error:
+        raise RulesImportError(f"{where}: default: {error}") from error
+    return default
+
+
 def _known_list(name: str, known_lists: set[str], where: str) -> str:
     """A type list a row names, which must be one of the mapping's actor lists."""
     if name not in known_lists:
@@ -450,6 +474,7 @@ def _rows(
                 conversion=_conversion(entry, where),
                 trait=_text(entry, "trait", where) if "trait" in keys else "",
                 lists=lists,
+                default=_default(entry, where),
             )
         )
     return tuple(result)
@@ -469,12 +494,13 @@ def _actor_weapon_rows(data: dict[str, object]) -> tuple[ActorWeaponRow, ...]:
     )
 
 
-def _removal_rows(data: dict[str, object]) -> tuple[RemovalRow, ...]:
+def _removal_rows(data: dict[str, object], known_lists: set[str]) -> tuple[RemovalRow, ...]:
     """Read the [[removal]] table out of the mapping table."""
     return tuple(
         RemovalRow(
             ini=_text(entry, "ini", where),
             traits=_name_list(entry, "traits", where),
+            lists=tuple(_known_list(name, known_lists, where) for name in _name_list(entry, "lists", where)),
             removes_if="removes_if" in entry and _boolean(entry, "removes_if", where),
         )
         for where, entry in _entries(data, "removal", _REMOVAL_ROW_KEYS, _OPTIONAL_REMOVAL_ROW_KEYS)
@@ -666,10 +692,12 @@ def load_mapping(text: str) -> Mapping:
         actor_lists=actor_lists,
         damage_warheads=damage_warheads,
         actor_rows=_rows(parsed, "actor", _ACTOR_ROW_KEYS, known_lists, optional=_OPTIONAL_ACTOR_ROW_KEYS),
-        weapon_rows=_rows(parsed, "weapon", _ROW_KEYS, known_lists),
-        damage_warhead_rows=_rows(parsed, "damage_warhead", _ROW_KEYS, known_lists),
+        weapon_rows=_rows(parsed, "weapon", _ROW_KEYS, known_lists, optional=_OPTIONAL_WEAPON_ROW_KEYS),
+        damage_warhead_rows=_rows(
+            parsed, "damage_warhead", _ROW_KEYS, known_lists, optional=_OPTIONAL_WEAPON_ROW_KEYS
+        ),
         actor_weapon_rows=_actor_weapon_rows(parsed),
-        removal_rows=_removal_rows(parsed),
+        removal_rows=_removal_rows(parsed, known_lists),
         warhead_field_rows=_warhead_field_rows(parsed),
         power_rows=_power_rows(parsed, known_lists),
         bonus_rows=_bonus_rows(parsed, known_lists),
@@ -973,8 +1001,7 @@ def _import_removals(
     """
     for actor_key, section, node in _mapped_actors(rules, mapping, actors):
         for row in mapping.removal_rows:
-            flag = section.get(row.ini)
-            if flag is None or ini_bool(flag.text, default=not row.removes_if) != row.removes_if:
+            if not row.removes(section.get(row.ini)):
                 continue
             for trait in row.traits:
                 if trait in node.nodes:

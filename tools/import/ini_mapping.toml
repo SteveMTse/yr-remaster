@@ -4,11 +4,15 @@
 #
 # [[actor]] rows apply to the sections named in the actor lists. A row sets `field` of
 # `trait` only when the actor's resolved rules already have exactly that trait key.
-# An optional `lists` limits a row to the types found first in those lists.
+# An optional `lists` limits a row to the types found first in those lists. An optional `default`,
+# which [[weapon]] and [[damage_warhead]] rows take too, is what the original reads where a section
+# leaves the key out, as the format's public documentation gives it: the import writes nothing for such
+# a section, and the faithfulness harness compares the default with what our rules say there.
 # [[actor_weapon]] rows do the same with a key of the weapon an actor names with `weapon`,
 # read from that weapon's own section.
 # [[removal]] rows take `traits` away from an actor whose section sets the flag `ini` to
-# `removes_if`, false unless the row gives it.
+# `removes_if`, false unless the row gives it. The first trait is the ability itself, and `lists` the
+# lists whose types have it unless the flag takes it away, which the harness checks our actors for.
 # [[weapon]] rows set fields of the weapon itself, for sections that have a Warhead key.
 # [[damage_warhead]] rows set fields of the weapon's one damage warhead; the importer also
 # sets that warhead's Versus from the Verses of the INI warhead the weapon names, unless that
@@ -55,12 +59,14 @@ ini = "Cost"
 trait = "Valued"
 field = "Cost"
 conversion = "integer"
+default = "0"
 
 [[actor]]
 ini = "Sight"
 trait = "RevealsShroud"
 field = "Range"
 conversion = "cells"
+default = "1"
 
 [[actor]]
 ini = "Speed"
@@ -109,6 +115,7 @@ ini = "Power"
 trait = "Power"
 field = "Amount"
 conversion = "integer"
+default = "0"
 
 # How much a harvester or a slave carries: Storage counts the bales of a load, as Capacity does.
 [[actor]]
@@ -116,6 +123,7 @@ ini = "Storage"
 trait = "StoresResources"
 field = "Capacity"
 conversion = "integer"
+default = "0"
 
 [[actor]]
 ini = "BuildLimit"
@@ -130,6 +138,7 @@ trait = "RequiresBuildableArea"
 field = "Adjacent"
 conversion = "integer"
 lists = ["BuildingTypes"]
+default = "3"
 
 # The name an actor shows: UIName names a label of the original's string table, and the
 # string import writes that label under this Fluent key. Upstream's names give way to the
@@ -156,6 +165,7 @@ trait = "Passenger"
 field = "CargoType"
 conversion = "occupier_cargo"
 lists = ["InfantryTypes"]
+default = "no"
 
 # An omni-crusher crushes the vehicles in the class omnicrushable; a resistant vehicle stays only in vehicle.
 [[actor]]
@@ -164,6 +174,7 @@ trait = "Crushable"
 field = "CrushClasses"
 conversion = "omni_crush_classes"
 lists = ["VehicleTypes"]
+default = "no"
 
 # A transport's capacity and a passenger's size are both counted in seats, as the original counts them. A
 # garrison's capacity counts soldiers; the engine's counts weights, so the import reports a heavier occupier.
@@ -180,12 +191,14 @@ trait = "Cargo"
 field = "MaxWeight"
 conversion = "integer"
 lists = ["BuildingTypes"]
+default = "0"
 
 [[actor]]
 ini = "Size"
 trait = "Passenger"
 field = "Weight"
 conversion = "integer"
+default = "1"
 
 # A launcher rebuilds each missile it has launched in this many frames, and so in as many ticks; a
 # carrier (CarrierParent) each aircraft it has lost.
@@ -272,11 +285,13 @@ conversion = "leptons"
 [[removal]]
 ini = "Parasiteable"
 traits = ["Infestable", "Targetable@infestable"]
+lists = ["VehicleTypes"]
 
 # A unit the temporal beams can't erase is no target for them, and nothing freezes it.
 [[removal]]
 ini = "Warpable"
 traits = ["Erasable", "Targetable@erasable", "DamageMultiplier@frozen", "WithTranslucency@frozen"]
+lists = ["InfantryTypes", "VehicleTypes", "BuildingTypes"]
 
 # A unit immune to psionics can't be taken under control, by a controller or by the dominator, so
 # it bears neither's mark. It keeps the arc, with which a controller draws its own arcs.
@@ -290,12 +305,14 @@ traits = [
     "ExternalCondition@dominated",
     "WithIdleOverlay@dominated",
 ]
+lists = ["InfantryTypes", "VehicleTypes"]
 
 # A building that doesn't count as part of its owner's base gives no build area: no other building may be placed
 # near it for its sake.
 [[removal]]
 ini = "BaseNormal"
 traits = ["GivesBuildableArea"]
+lists = ["BuildingTypes"]
 
 # A controller holds as many units as its control weapon's damage, or any number if the weapon has
 # InfiniteMindControl (D-056). One whose rules name no condition to count its units with takes
@@ -372,17 +389,20 @@ conversion = "cells"
 ini = "Burst"
 field = "Burst"
 conversion = "integer"
+default = "1"
 
 # A weapon can't fire at a target closer than this.
 [[weapon]]
 ini = "MinimumRange"
 field = "MinRange"
 conversion = "cells"
+default = "0"
 
 [[damage_warhead]]
 ini = "Damage"
 field = "Damage"
 conversion = "integer"
+default = "0"
 
 # A temporal beam's damage is what it adds towards erasing its target each tick (D-048).
 [[warhead_field]]
