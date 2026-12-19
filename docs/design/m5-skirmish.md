@@ -14,7 +14,7 @@ before it, on `m4d-yuri-infantry` until M4d merges and on `main` after.
 |---|---|---|---|
 | M5a | `m5-skirmish-fidelity` | The rules diff: the engine's effective rules as JSON, the comparison with the import, the committed report without values ([fidelity-harness.md](fidelity-harness.md)) | — |
 | M5b | `m5b-combat-checks` | The combat checks: a Lua duel framework, one map of at least forty duels, the expected times computed privately, verdicts in the report | M5a |
-| M5c | `m5c-countries-tech` | Every country's units and powers checked against its rules, the prerequisites' diff (D-080), and the tech buildings: oil derrick, hospital, machine shop, airport, outpost, power plant, secret lab | M5a |
+| M5c | `m5c-values`, then `m5c-countries-tech` | Two PRs. The first takes up what the rules diff leaves: what each type is and can do, the armaments, the numbers no row reads, the values kept where a section leaves the key out. The second checks every country's units and powers against its rules, diffs the prerequisites (D-080), and adds the tech buildings: oil derrick, hospital, machine shop, airport, outpost, power plant, secret lab | M5a |
 | M5d | `m5d-superweapon-warnings` | The superweapons' timers, warnings and EVA notifications by string ID; the sound import the earlier parts left (mind control, the dominator, the slaves) | — |
 | M5e | `m5e-bots` | Bots for the Allied and Soviet sides: difficulties, the support powers they fire, their tech buildings and country units | M5c |
 | M5f | `m5f-yuri-bot-ffa` | The Yuri side's bot (the grinder, mind-control targets, the slave miners' count of D-072), the four-player game with every side, Wenbo's two skirmishes | M4e–M4g on `main` |
@@ -30,7 +30,16 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   original reads where a section leaves a key out (D-135). So it finds a key a Yuri type keeps from
   its counterpart and a removal that reaches through the inheritance (D-083), for the keys the
   mapping's rows read. Fixes to what it finds land in the part that owns the type: M5a for the
-  importer's own bugs, M5c for the values.
+  importer's own bugs, M5c for the values. Each value that ours keeps where the section leaves the key
+  out has a private reason: M5c changes the value or confirms the reason.
+- What a type is and can do: whether it can be captured, crushed, bombed or promoted, how it moves,
+  what its hits do beside their damage. No row reads those keys and nothing compares them, as their
+  families in `tools/fidelity/explained.toml` say. M5c pairs each key with the trait or warhead it
+  stands for, and the harness compares the pairs type by type; promotion, for which upstream has one
+  template, is among them.
+- The rows for which the diff doesn't read a missing key: a spawner's, a controller's, a support
+  power's, a factory plant's, the reactor's, a leap's, the immunity flags and a warhead's `Verses`
+  ([fidelity-harness.md](fidelity-harness.md), "What it doesn't cover"). M5c gives each its default.
 - The crews' pattern (D-086) has no row to compare: how many soldiers a building leaves, sold or
   destroyed, M5c works out for the three sides from the game's rules, and imports. Upstream's
   buildings free theirs only where an explosion or a bullet destroyed them; ModEnc names no such
@@ -66,10 +75,13 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   listing names them (D-130).
 - The weapons our types fire under upstream's names where the game's rules use others: the import
   matches weapons by name (`importers.md`), so such a weapon keeps upstream's values. M5c checks
-  each armament against the game's and points it at a weapon of the game's name.
-- Keys no mapping row reads yet that a trait of ours has a field for: a jumpjet's flight values
-  (left out by D-134) and the numbers our abilities take by hand (deploy and cloak times,
-  detection and gap radii, harvest and cash rates). M5c maps each, or gives its family in
+  each armament against the game's, points it at a weapon of the game's name, and lists privately the
+  actors and weapons of ours that no section describes.
+- Numbers no mapping row reads yet that a trait, projectile or warhead of ours has a field for: a
+  jumpjet's flight values (left out by D-134); those our abilities take by hand (deploy and cloak
+  times, detection and gap radii, harvest and cash rates, the largest passenger a transport takes); a
+  factory plant's other discounts; how fast a shot flies; how far a blast reaches and how it falls
+  off; the harm a shot does on its way or leaves behind. M5c maps each, or gives its family in
   `tools/fidelity/explained.toml` the reason it stays hand-written.
 
 ## Decisions

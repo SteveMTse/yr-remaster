@@ -135,8 +135,14 @@ reason. An entry names its `verdict` and at least one of `subject` (an actor, we
 `.*` takes every path below it) and `key` (an INI key name); `subjects` and `keys` list several names
 one reason covers. An entry that names only its verdict is refused, since it would also cover findings
 nobody has looked at. A key may be a pattern, `*` standing for any text, and matches ignoring case, as
-the diff counts keys. A pattern of the committed families takes no key that the import reads, nor one
-that another family names, which a test checks: were the key's row to go, the family would hide it.
+the diff counts keys. A key of `*` alone is refused too, as it names every key. The committed families
+take no key that a row of the mapping reads, nor two of them the same one, which tests check: were the
+row to go, the family would hide it. Three keys that the import reads for a few types only (`Image`,
+`Primary` and a weapon's `Speed`) have a family for the rest, whose reason says what it reads them for.
+
+A committed reason says what in our rules stands for a family's keys, not that the two agree: nothing
+compares a key that no row reads. Where they are to be compared or imported, it names the part of M5
+that does it.
 
 An entry that explains nothing is itself reported (`stale`), and so is each name of an entry's lists
 that matches nothing. Only the `keys` of an `unmapped` entry may go unmatched, since such a list is a
@@ -165,10 +171,14 @@ The diff answers for four kinds of section of the game's rules:
   `[AudioVisual]` and the rest, and the art rules, but for what the import itself reads of them (a
   missile's flight, a controller's overload, a building's size). M5c compares the countries and the
   projectiles' speeds; `[General]`'s and `[CombatDamage]`'s values land with the mechanic each belongs to;
-- **which weapon a unit fires, what builds what and who may**: relations between names, which M5c
-  compares (D-080); the families of `explained.toml` say so key by key;
-- **a key left out of the rows that aren't named above**: a spawner's, a controller's, a support
-  power's, the reactor's and a leap's, and a warhead that leaves its `Verses` out;
+- **what no row of the mapping reads**, whose reasons are the families of `explained.toml`. What a type is
+  and can do (can it be captured, crushed, bombed, promoted) is most of it, and which weapon a unit fires,
+  what builds what and who may. M5c compares both, the second as relations between names (D-080);
+- **an actor or a weapon of ours that no section describes**: a name of upstream's or a helper of the
+  engine's. Nothing lists them; M5c does, with the armaments;
+- **a key left out of the rows that "Left out" doesn't name**: a spawner's, a controller's, a support
+  power's, a factory plant's, the reactor's, a leap's and the `[[flag_inherit]]` flags, and a warhead that
+  leaves its `Verses` out. M5c gives each row its default;
 - **an inheritance the import adds** (`[[flag_inherit]]`): its key counts as used, but the engine's
   output has no inheritance to compare (D-131). M5c's immunity pass reads those flags.
 

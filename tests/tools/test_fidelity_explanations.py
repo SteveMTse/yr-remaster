@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pathlib
 import sys
+from dataclasses import replace
 
 import pytest
 
@@ -51,6 +52,12 @@ def test_load_rejects_a_missing_or_blank_reason(reason: str) -> None:
         load_explained(f'[[explained]]\nverdict = "lost"\n{reason}')
 
 
+@pytest.mark.parametrize("verdict", ["", 'verdict = " "\n'])
+def test_load_rejects_a_missing_or_blank_verdict(verdict: str) -> None:
+    with pytest.raises(ExplanationError, match="entry 1: verdict is required"):
+        load_explained(f'[[explained]]\nreason = "r"\nkey = "K"\n{verdict}')
+
+
 @pytest.mark.parametrize("name", ["verdict", "reason", "subject", "path", "key"])
 def test_load_rejects_a_name_that_is_not_text(name: str) -> None:
     """Dropped instead, the name would leave an entry that explains more than it says."""
@@ -89,6 +96,13 @@ def test_load_rejects_an_entry_that_names_nothing() -> None:
         load_explained('[[explained]]\nverdict = "lost"\nreason = "r"\n')
 
 
+@pytest.mark.parametrize("keys", ['key = "*"', 'key = "**"', 'keys = ["K", "*"]'])
+def test_load_rejects_a_key_that_names_every_key(keys: str) -> None:
+    """As with no name at all, its reason would cover keys nobody has looked at."""
+    with pytest.raises(ExplanationError, match=r"entry 1: key \*+ names every key"):
+        load_explained(f'[[explained]]\nverdict = "unmapped"\nreason = "r"\n{keys}\n')
+
+
 @pytest.mark.parametrize("name", ["subject", "path", "key"])
 def test_load_rejects_an_empty_name(name: str) -> None:
     with pytest.raises(ExplanationError, match=f"entry 1: {name} is empty"):
@@ -119,6 +133,19 @@ def test_matches_needs_same_verdict() -> None:
     assert not Explanation(Verdict.LOST, "r").matches(Finding(Verdict.OVERRIDDEN))
 
 
+def test_a_stale_entry_keeps_every_name_it_gave() -> None:
+    entry = Explanation(Verdict.LOST, "r", subject="tsoldier", path="Health.HP", key="Strength")
+    assert apply([], [entry]) == [
+        Finding(
+            Verdict.STALE,
+            subject="tsoldier",
+            path="Health.HP",
+            key="Strength",
+            reason="explains no lost finding",
+        )
+    ]
+
+
 def test_apply_explains_first_match() -> None:
     f = Finding(Verdict.LOST, subject="tsoldier", path="Health.HP")
     explanations = [
@@ -127,6 +154,15 @@ def test_apply_explains_first_match() -> None:
     ]
     expected = [f.explained("first"), Finding(Verdict.STALE, reason="explains no lost finding")]
     assert apply([f], explanations) == expected
+
+
+def test_an_explained_finding_keeps_all_it_said_and_gains_the_reason() -> None:
+    finding = Finding(
+        Verdict.LOST, subject="tsoldier", path="Health.HP", key="Strength", count=2, ours="1", source="s"
+    )
+    assert apply([finding], [Explanation(Verdict.LOST, "why", subject="tsoldier")]) == [
+        replace(finding, verdict=Verdict.EXPLAINED, explained_as=Verdict.LOST, reason="why")
+    ]
 
 
 def test_apply_never_explains_match() -> None:
@@ -194,6 +230,7 @@ def test_a_used_list_entry_is_not_stale() -> None:
     ("body", "message"),
     [
         ('subjects = ["a"]\nsubject = "a"\n', r"subjects and subject together"),
+        ('keys = ["K"]\nkey = "K"\n', r"keys and key together"),
         ("subjects = []\n", r"subjects must be a list of non-empty strings"),
         ('keys = ["K", 1]\n', r"keys must be a list of non-empty strings"),
         ('keys = ["K", " "]\n', r"keys must be a list of non-empty strings"),
@@ -266,14 +303,27 @@ def mapped_keys(mapping: Mapping) -> dict[str, set[str]]:
     }
 
 
+def committed_reasons(kind: str, key: str) -> list[str]:
+    """The reason of each committed family that covers `key` in a section of `kind`."""
+    finding = Finding(Verdict.UNMAPPED, subject=kind, key=key)
+    return [entry.reason for entry in committed_explanations() if entry.matches(finding)]
+
+
 def test_no_committed_family_covers_a_key_the_import_reads() -> None:
     """Else the family would explain the key away on the day its mapping row went."""
     mapping = load_mapping((TOOLS / "import" / "ini_mapping.toml").read_text(encoding="utf-8"))
     for kind, keys in mapped_keys(mapping).items():
         for key in keys:
-            finding = Finding(Verdict.UNMAPPED, subject=kind, key=key)
-            covering = [entry.reason for entry in committed_explanations() if entry.matches(finding)]
-            assert covering == [], f"{kind} {key}"
+            assert committed_reasons(kind, key) == [], f"{kind} {key}"
+
+
+@pytest.mark.parametrize(
+    "kind, key", [(ACTOR_SECTIONS, "Image"), (ACTOR_SECTIONS, "Primary"), (WEAPON_SECTIONS, "Speed")]
+)
+def test_a_family_with_a_key_the_import_reads_for_some_types_says_for_which(kind: str, key: str) -> None:
+    """Three keys have a family though the import reads them, each for one purpose that few types have."""
+    (reason,) = committed_reasons(kind, key)
+    assert "The import reads" in reason
 
 
 def test_no_two_committed_families_cover_the_same_key() -> None:
