@@ -34,6 +34,7 @@ skirmish traits away.
 | `MissionTeams` | the world | holds the team types and scripts; makes teams, moves them through their scripts and breaks them up |
 | `MissionHouses` | the world | holds every house's plan: its base, whether it produces, its AI triggers; builds and replaces what the plan asks for |
 | `MissionActor` | every unit and building | says what the actor counts as, keeps its tag and its team, and tells both what happens to it |
+| `MissionBridge` | every bridge that can fall | tells the tags on the cells beneath it as it does |
 | `MissionPosture` | every unit that moves | what the unit does while nobody orders it about |
 | `MissionGoals` | the world | gives the player the mission's goals, notes those that are reached, and ends the mission |
 | `MissionView` | the world | does with the player's screen what the mission asks: moves the camera, takes no input, darkens the radar, says what the countdown counts to |
@@ -127,10 +128,13 @@ its fields are its values in `triggers.yaml`. M7 plays these; each later campaig
 | `BuildingBuilt` | occurrence | the trigger's house finished a building of `Type` |
 | `BuildingExists`, `BuildingGone` | state | the trigger's house has one of `Type`; has none |
 | `TypeExists`, `TypeGone` | state | at least `Count` of `Type` are in the world, whoever's; none is |
-| `BridgeDestroyed` | occurrence | the bridge over a cell with the tag falls |
+| `BridgeDestroyed` | occurrence | the part of a bridge that lies over a cell with the tag falls |
 
 An event that passes in a moment says in `ListensTo` what it is told of, and only then is the world asked: no cell is
 watched, and no actor awaited, that no trigger asks about.
+
+A bridge falls part by part, and what happens at its other end is nothing to the tag. The engine's high bridges belong
+to the terrain, so nothing can bring one down, and a trigger that waits for it never springs.
 
 ## The actions
 
@@ -357,8 +361,9 @@ the countdown to the sync hash.
 Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 
 - `MissionState`: the mission apart from the world. `Now`, `Random`, `Locals`, `Globals`, `Countdown`, `Tag(id)`,
-  `Trigger(id)` (null where the difficulty lacks it), `Raise(tag, moment)`, `RaiseWithAll(moment)`, `Tick()`; `Sprung`,
-  an event raised before a trigger's actions run; `End()`, `IsOver`.
+  `Trigger(id)` (null where the difficulty lacks it), `Raise(tag, moment)`, `RaiseAt(cells, moment)` with the tags on
+  those cells, `RaiseWithAll(moment)`, `Tick()`; `Sprung`, an event raised before a trigger's actions run; `End()`,
+  `IsOver`.
 - `MissionGoals`: `End(isWon)`. `MissionGoalBook` is its logic apart from the world: `Note(trigger)`, `Win()`,
   `FirstOpen`.
 - `MissionMoment`, a read-only structure: `Occurrence`, `Carrier` (the actor, or null for a cell), `Source` (who did it,

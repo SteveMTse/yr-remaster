@@ -52,6 +52,41 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void SomethingThatHappensOnCellsIsForTheTagsThatLieThere()
+		{
+			var mission = Play(
+				Tag("on", "Once", Trigger("a", "BridgeDestroyed", "Nothing")).With("Cells", "3,4, 8,9"),
+				Tag("off", "Once", Trigger("b", "BridgeDestroyed", "Nothing")).With("Cells", "3,5"),
+				Tag("deaf", "Once", Trigger("c", "EnteredBy House=Anyone", "Nothing")).With("Cells", "8,9"));
+
+			mission.RaiseAt(new[] { new CPos(8, 8), new CPos(8, 9) }, new MissionMoment(Occurrence.BridgeDestroyed));
+			mission.Tick();
+			Assert.That(mission.Trigger("a").IsGone, Is.True);
+			Assert.That(mission.Trigger("b").IsGone, Is.False);
+			Assert.That(mission.Springs, Is.EqualTo(1));
+		}
+
+		[Test]
+		public void WhatATriggerBringsAboutIsLookedAtOnTheNextTick()
+		{
+			var mission = Play(
+				Tag("t", "Once", Trigger("a", "Destroyed", "Nothing")),
+				Tag("u", "Once", Trigger("b", "FirstDamaged", "Nothing")));
+			mission.Sprung += trigger =>
+			{
+				if (trigger.Info.Id == "a")
+					mission.Raise(mission.Tag("u"), new MissionMoment(Occurrence.Attacked));
+			};
+
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
+
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(2));
+		}
+
+		[Test]
 		public void TheCountdownRunsOutOnce()
 		{
 			var mission = Play(

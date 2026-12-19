@@ -43,6 +43,12 @@ namespace OpenRA.Mods.YR.Tests
 			return new MiniYamlNode(key, new MiniYaml(value, nodes));
 		}
 
+		/// <summary>The same node with one field more.</summary>
+		public static MiniYamlNode With(this MiniYamlNode node, string key, string value)
+		{
+			return Node(node.Key, node.Value.Value, node.Value.Nodes.Append(Node(key, value)).ToArray());
+		}
+
 		/// <summary>The mission's data with these tags.</summary>
 		public static MissionTriggersInfo Info(params MiniYamlNode[] tags)
 		{
