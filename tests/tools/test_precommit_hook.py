@@ -21,6 +21,45 @@ ALLOWED_SHP = "mods/ra2/bits/ammopips.shp"
 GIT = shutil.which("git") or "/usr/bin/git"
 # The developer's own git config (a global core.hooksPath, say) must not change results.
 ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+# What the game's files end up in, wherever it lies: .gitignore keeps `git add .` from picking it up, and the
+# hook stops what was added all the same.
+DATA_ANYWHERE = [
+    "mods/yr/rules/imported/values.yaml",
+    "mods/yr/fluent/imported/game.ftl",
+    "mods/yr/rules/Imported/values.yaml",
+    "staging/mods/yr/imported/values.yaml",
+    "staging/mods/yr/rules/imported/values.yaml",
+    "imported/values.yaml",
+    "backup/yr/rules/imported/values.yaml",
+    "mods/yr copy/uibits/imported/flags.png",
+    "other-mods/yr/rules/imported/values.yaml",
+    "YR Remaster.app/Contents/Info.plist",
+    "packaging/macos/build/YR Remaster.App/Contents/Resources/VERSION",
+    "packaging/macos/YR Remaster.dmg",
+    "YR Remaster.app.zip",
+    "backup/mods.ZIP",
+    "packaging/macos/YR Remaster.pkg",
+    "packaging/windows/YRRemaster-x64.Exe",
+    "packaging/linux/YRRemaster-x86_64.AppImage",
+    "backup/mods.tar",
+    "backup/mods.tar.gz",
+    "backup/mods.TGZ",
+]
+# Names that look like those, and that neither may stop.
+LOOKALIKES = [
+    "mods/yr/maps/test/mind-control/map.yaml",
+    "mods/ra2/maps/imported-looking-name/map.yaml",
+    "docs/mixing-notes.md",
+    "tools/import/mix_reader.py",
+    "mods/yr/imported_rules_notes.md",
+    "docs/reimported/notes.md",
+    "staging/mods/yr/maps/test/mind-control/map.yaml",
+    "other-mods/yr/maps/arena/map.yaml",
+    "platform/macos/package-app.sh",
+    "docs/mac.app.md",
+    "docs/zip.md",
+    "docs/imported.md",
+]
 
 
 def _git(repo: pathlib.Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -131,16 +170,15 @@ def test_game_data_extensions_are_blocked(repo: pathlib.Path, rel: str) -> None:
         "generated/art/hd/gi.png",
         "build/screens/menu.png",
         ".delegation/log.jsonl",
-        "mods/yr/rules/imported/values.yaml",
-        "mods/yr/fluent/imported/game.ftl",
         "mods/yr/maps/campaign/all01/map.yaml",
         "GENERATED/art.png",
         "Engine/bin/x.txt",
-        "mods/yr/rules/Imported/values.yaml",
         "mods/YR/maps/campaign/a.yaml",
+        "staging/mods/yr/maps/campaign/all01/map.yaml",
+        *DATA_ANYWHERE,
     ],
 )
-def test_data_folders_are_blocked(repo: pathlib.Path, rel: str) -> None:
+def test_data_folders_and_packages_are_blocked(repo: pathlib.Path, rel: str) -> None:
     _write(repo, rel)
     _git(repo, "add", "-f", rel)
     result = _run_hook(repo)
@@ -148,21 +186,23 @@ def test_data_folders_are_blocked(repo: pathlib.Path, rel: str) -> None:
     assert rel in result.stderr
 
 
-@pytest.mark.parametrize(
-    "rel",
-    [
-        "mods/yr/maps/test/mind-control/map.yaml",
-        "mods/ra2/maps/imported-looking-name/map.yaml",
-        "docs/mixing-notes.md",
-        "tools/import/mix_reader.py",
-        "mods/yr/imported_rules_notes.md",
-    ],
-)
+@pytest.mark.parametrize("rel", LOOKALIKES)
 def test_lookalike_paths_pass(repo: pathlib.Path, rel: str) -> None:
     _write(repo, rel)
     _git(repo, "add", "-f", rel)
     result = _run_hook(repo)
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("rel", "ignored"), [*((rel, True) for rel in DATA_ANYWHERE), *((rel, False) for rel in LOOKALIKES)]
+)
+def test_git_ignores_data_wherever_it_lies(repo: pathlib.Path, rel: str, ignored: bool) -> None:
+    """The hook is the second line of defence: a plain `git add .` doesn't pick these up either."""
+    shutil.copy2(REPO_ROOT / ".gitignore", repo)
+    # Git itself ignores case on a Mac, but not in CI or in a clone made elsewhere, so the patterns must.
+    _git(repo, "config", "core.ignoreCase", "false")
+    assert _git_status(repo, "check-ignore", "--quiet", rel).returncode == (0 if ignored else 1)
 
 
 def test_allowlisted_upstream_file_may_change(repo: pathlib.Path) -> None:
@@ -279,7 +319,9 @@ def test_git_failure_fails_closed(repo: pathlib.Path, args: tuple[str, ...]) -> 
     assert _run_hook(repo, *args).returncode != 0
 
 
-@pytest.mark.parametrize("name", ["engine", "generated", "build"])
+@pytest.mark.parametrize(
+    "name", ["engine", "generated", "build", "mods/yr/rules/imported", "YR Remaster.app"]
+)
 def test_data_folder_name_itself_is_blocked(repo: pathlib.Path, name: str) -> None:
     """A gitlink or symlink called exactly like a data folder is as bad as the folder."""
     head = _git(repo, "rev-parse", "HEAD").stdout.strip()

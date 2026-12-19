@@ -90,27 +90,30 @@ classify() {
 			return 0
 			;;
 	esac
-	# Importers write values generated from the original game files into imported/
-	# folders. A directory component named exactly imported is blocked; a file
-	# merely named imported_something is not. The leading slash lets
-	# mods/yr/imported/x match, the trailing one stops a final component from being
-	# mistaken for a directory.
+	# A packaged app holds the values built from the game's files, wherever it lies, and so
+	# does an installer or an archive made of it. We commit no archive of our own.
 	case "$lower" in
-		mods/yr/*)
-			case "/${lower#mods/yr/}" in
-				*/imported/*)
-					printf '%s\n' "data folder"
-					return 0
-					;;
-			esac
-			# Hand-written test maps are ours; the campaign maps are not.
-			case "$lower" in
-				mods/yr/maps/test/*) : ;;
-				mods/yr/maps/*)
-					printf '%s\n' "data folder"
-					return 0
-					;;
-			esac
+		*.app|*.app/*|*.dmg|*.pkg|*.exe|*.appimage|*.zip|*.tar|*.tar.gz|*.tgz)
+			printf '%s\n' "packaged app or archive"
+			return 0
+			;;
+	esac
+	# Importers write values generated from the original game files into imported/
+	# folders, and a copy of one holds them too, whatever mod or backup it lies in. The
+	# slashes keep a longer name, such as imported_notes.md, from matching.
+	case "/$lower/" in
+		*/imported/*)
+			printf '%s\n' "data folder"
+			return 0
+			;;
+	esac
+	# Hand-written test maps are ours; the campaign maps are not. A copy of the mod, such
+	# as a packaging script's, is held to the same rule.
+	case "/$lower" in
+		*/mods/yr/maps/test/*) : ;;
+		*/mods/yr/maps/*)
+			printf '%s\n' "data folder"
+			return 0
 			;;
 	esac
 }

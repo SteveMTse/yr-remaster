@@ -51,14 +51,25 @@ make hooks    # runs tools/git/install-hooks.sh
 
 The path is compared in lower case (macOS file systems ignore case, so
 `GENERATED/` is `generated/`). A path is **blocked** unless it is listed in the
-allowlist (compared exactly, case and all), when either:
+allowlist (compared exactly, case and all), when:
 
 1. its extension is one of
    `mix shp vxl hva tmp pal csf aud bag idx bik wav map mpr yrm ini mmx yro`; or
 2. it is, or lies under, a data folder: `engine`, `engine_temp`, `generated`,
-   `build`, `.delegation`; or it lies under `mods/yr/` with a directory component
-   named exactly `imported`; or it lies under `mods/yr/maps/` but not
-   `mods/yr/maps/test/`.
+   `build`, `.delegation`; or
+3. it is, or lies under, something named exactly `imported`, at any depth: the importers
+   write what they take from the game's files into folders of that name, and a backup or
+   another mod may hold a copy of one; or
+4. it lies under `mods/yr/maps/` but not `mods/yr/maps/test/`. This holds for a copy of
+   the mod in any folder, such as a packaging script's, as long as it keeps the name
+   `mods/yr`; or
+5. it is, or lies under, a packaged app (`*.app`), which holds the imported values
+   ([mac-app.md](mac-app.md)), or it is what such an app is packed into: an installer, a
+   disk image or an archive (`dmg pkg exe appimage zip tar tar.gz tgz`). We commit no
+   archive of our own, so none needs an exception.
+
+`.gitignore` has rules 1, 3 and 5 too, so that `git add .` doesn't pick such files up in
+the first place. Of rules 2 and 4 it has this checkout's own folders.
 
 `ini`, `mmx` and `yro` go beyond the plan's list: the original rules come as INI
 files and YR ships its maps as `.mmx`/`.yro` archives. Nothing upstream tracks
