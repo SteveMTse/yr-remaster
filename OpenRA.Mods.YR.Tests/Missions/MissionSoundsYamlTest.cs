@@ -25,6 +25,7 @@ Sounds:
 		Volume: 60
 		IsLooped: true
 		Pause: 25, 100
+		IsHeardEverywhere: true
 	Horn:
 		Files: horn.wav
 Speeches:
@@ -40,6 +41,7 @@ Speeches:
 			Assert.That(bell.Volume, Is.EqualTo(60));
 			Assert.That(bell.IsLooped, Is.True);
 			Assert.That(bell.Pause, Is.EqualTo(new[] { 25, 100 }));
+			Assert.That(bell.IsHeardEverywhere, Is.True);
 		}
 
 		[Test]
@@ -48,6 +50,7 @@ Speeches:
 			var horn = Load<MissionSoundsInfo>(Sounds).Sounds[1];
 			Assert.That(horn.Volume, Is.EqualTo(100));
 			Assert.That(horn.IsLooped, Is.False);
+			Assert.That(horn.IsHeardEverywhere, Is.False);
 		}
 
 		[Test]

@@ -212,9 +212,10 @@ keeping its viewer from anything.
 - **The radar points out** the place of a radar event with the ring that the engine has for such things. The original
   has a kind for each event and a look for each kind; ours all look alike, so the import drops the kind.
 - **Speeches** are spoken one after the other, as two at once would drown each other. **Sounds** play at once. One that
-  the original loops goes on at its place, a file of its list after another with a pause in between, until `StopSoundsAt`
-  names that place. `MissionSounds` knows both by the original's names, and the files, the loudness and the pauses of
-  each come from the player's own lists.
+  the original loops goes on at its place, a file of its list after another with a pause in between, until
+  `StopSoundsAt` names that place. One whose `Type` is `global` is as loud wherever the player looks, at a place or not.
+  `MissionSounds` knows both by the original's names, and what the player's own lists say of each comes with the
+  mission's rules.
 
 ## Teams
 
@@ -360,9 +361,10 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 
 ## From the dump to `triggers.yaml`
 
-`mission_data.py DUMP OUTPUT` turns a mission's `triggers.json` (`mission-triggers.md`) into the rules that the traits
-load. Everything stands in the dump's order, in which tags and AI triggers are looked at, and a thing's fields in the
-order of the table below. The classes refuse a key that they don't know, so a misspelled one fails the lint. A whole
+`mission_data.py --side SIDE DUMP OUTPUT` turns a mission's `triggers.json` (`mission-triggers.md`) into the rules that
+the traits load, with the sounds and the speeches that it names from the player's own lists, which `make import`
+extracts. Everything stands in the dump's order, in which tags and AI triggers are looked at, and a thing's fields in
+the order of the table below. The classes refuse a key that they don't know, so a misspelled one fails the lint. A whole
 file, made up:
 
 ```yaml
@@ -393,6 +395,11 @@ World:
 							1: ReinforceAt
 								Team: 01000010
 								Waypoint: 7
+							2: PlaySoundAt
+								Sound: THorn
+								Waypoint: 7
+							3: PlaySpeech
+								Speech: TReady
 	MissionTeams:
 		Scripts:
 			01000020:
@@ -441,6 +448,13 @@ World:
 				Weight: 50
 				LeastWeight: 20
 				MostWeight: 70
+	MissionSounds:
+		Sounds:
+			THorn:
+				Files: thorna.wav, thornb.wav
+				Volume: 70
+		Speeches:
+			TReady: tall01.wav
 ```
 
 **Names.** The name of an event, action or step becomes its class's by joining its words, each with a capital:
@@ -508,6 +522,15 @@ list; a wish that isn't there. `true` is the only value of a yes-or-no field but
 | | `Weight`, `LeastWeight`, `MostWeight` | its weights, which must be whole |
 | | `Side` | the word; without it, `Any` |
 | | `DefendsBase`, `Difficulties` | as a team's flag; as a trigger's |
+| a sound | `Files` | its `Sounds`, each in lower case and with the ending `.wav`, without the `$` that may stand before it |
+| | `Volume` | its own, or that of the list's `[Defaults]`; without it, 100 |
+| | `IsLooped` | whether `loop` is a word of its `Control` |
+| | `Pause` | of one that loops: its `Delay` in ticks of 40 ms, one number, or two to draw between |
+| | `IsHeardEverywhere` | whether `global` is a word of its `Type`, its own or the list's |
+| a speech | | the file of the mission's side, as a sound's |
+
+The rest of what the list says of a sound has no counterpart in the engine: how far it carries, how often it may sound
+at once, which goes first, its changes of pitch and loudness, and a silence before it.
 
 A team's flags, and the things that a house does by itself, each give a yes-or-no field or nothing:
 
@@ -539,6 +562,7 @@ A team's flags, and the things that a house does by itself, each give a yes-or-n
 - a tag without a trigger, also as the `Tag` of a team;
 - an action that names a trigger, tag, team or waypoint which the map doesn't hold or which was left out. A team without
   members counts as one that the map doesn't hold;
+- an action that names a sound or a speech which the player's lists don't hold or have no file for;
 - an AI trigger that has no team, or whose condition asks who owns a type and names none.
 
 A trigger that waits for something and does nothing stays, since its springing ends the tag and what else that holds. A
