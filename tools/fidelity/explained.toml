@@ -19,8 +19,8 @@ keys = [
 	"Image", "AltImage", "AlphaImage", "SidebarImage", "AlternateArcticArt", "Bib", "Barrel*", "TurretAnim*",
 	"TurretRecoil", "TurretTravel", "NoShadow", "Pip*", "OccupyPip", "Light*", "*Smoke*", "*ParticleSystem*",
 	"Debris*", "MaxDebris", "MinDebris", "DestroyAnim", "Explosion", "*Anim", "ZFudge*",
-	"PixelSelectionBracketDelta", "Bright", "Is*Color", "IsLaser", "IsElectricBolt", "IsRad*", "IsSonic",
-	"Laser*", "UseSparkParticles", "IsLine", "*RadialIndicator", "ChargedAnimTime", "NoSpawnAlt",
+	"PixelSelectionBracketDelta", "Bright", "Is*Color", "IsLaser", "IsElectricBolt", "IsMagBeam", "IsRad*",
+	"IsSonic", "Laser*", "UseSparkParticles", "IsLine", "*RadialIndicator", "ChargedAnimTime", "NoSpawnAlt",
 	"UnloadingClass",
 ]
 reason = "How a unit or a shot is drawn: our sequences and render traits, written by hand from the art and upstream's. The import reads Image only to find a building's art."
@@ -103,8 +103,8 @@ reason = "Whether a type is promoted, and what that brings: upstream's one templ
 verdict = "unmapped"
 subject = "(actor sections)"
 keys = [
-	"Agent", "Bombable", "BridgeRepairHut", "C4", "CanC4", "CanBeOccupied", "CanOccupyFire",
-	"CanDisguise", "Capturable", "Cloning", "Crusher", "OmniCrusher", "AutoCrush", "DeployedCrushable",
+	"Agent", "Bombable", "BridgeRepairHut", "Bunker", "C4", "CanC4", "CanBeOccupied",
+	"CanOccupyFire", "CanDisguise", "Capturable", "Cloning", "Crusher", "OmniCrusher", "AutoCrush", "DeployedCrushable",
 	"GapGenerator", "Helipad", "LegalTarget", "NukeSilo", "Radar", "RadarInvisible", "RadarVisible",
 	"Refinery", "RevealToAll", "SpySat", "Teleporter", "Turret", "CarriesCrate", "Civilian",
 	"ClickRepairable", "Cloakable", "Crewed", "DamageSelf", "DeployFire", "Deployer", "DeploysInto",

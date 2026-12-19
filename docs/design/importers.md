@@ -363,8 +363,9 @@ parser, and our tools stay dependency-free.
   original adds `BunkerWeaponRangeBonus`, in cells, to a weapon's reach, where the engine only
   multiplies it, so the `[[range_bonus]]` row gives each vehicle the percentage that does the same
   for its first weapon, the one that `Primary` or else `Weapon1` names. A vehicle whose section
-  clears `Bunkerable` loses the trait and the three bonuses. A row whose section or key is missing,
-  or whose trait no actor of ours has, is reported.
+  clears `Bunkerable` loses the trait and the three bonuses, and neither it nor a vehicle that
+  inherits its rules takes a value for them, which would give them back, always on. A row whose
+  section or key is missing, or whose trait no actor of ours has, is reported.
 - **A weapon under a name of ours** (`[[unit_weapon]]`): where one weapon of ours stands for another
   of the original's, named for what it does, the row names the `actor` and the key (`ini`) with which
   its section names the original's, and the `[[weapon]]` and `[[damage_warhead]]` rows fill ours from
