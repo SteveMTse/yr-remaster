@@ -77,8 +77,12 @@ and a half times its value.
 | Repeat | What happens when a trigger of the tag springs |
 | --- | --- |
 | `Once` | its actions run, and the tag is gone with every trigger it holds, once those of them that are due in the same look have run theirs |
-| `OnceAll` | the carrier that met it lets go of the tag; the actions run, and the tag is gone, once none is left. Without a carrier it acts like `Once` |
+| `OnceAll` | as `Once`, but what happens to a carrier counts only once it has happened to each of those that still carry the tag |
 | `Always` | its actions run, and it forgets its events and starts over; the tag's other triggers go on as they were |
+
+In Red Alert's source a carrier lets go of such a tag as it meets the event, and the actions run once none is left. Ours
+keeps the carriers until the actions have run, since some of those are for them: to change hands, to be sold. Whoever is
+gone without having met the event isn't waited for, but springs nothing by that either.
 
 **Enabled.** A trigger that is disabled looks at nothing and remembers nothing. Enabling one that is enabled already
 changes nothing, and one that is gone can't be enabled. One that is forced runs its actions at once, whatever its events

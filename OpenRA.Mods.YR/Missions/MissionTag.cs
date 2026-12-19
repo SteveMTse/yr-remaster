@@ -74,12 +74,6 @@ namespace OpenRA.Mods.YR.Missions
 				if (!trigger.Look(moment))
 					continue;
 
-				if (Info.Repeat == MissionRepeat.OnceAll && IsCarriedOnAfter(moment.Carrier))
-				{
-					trigger.StartOver();
-					continue;
-				}
-
 				sprang = true;
 				Spring(trigger, moment);
 			}
@@ -110,16 +104,6 @@ namespace OpenRA.Mods.YR.Missions
 			state.ReportSprung(trigger);
 			trigger.Run(moment);
 			trigger.StartOver();
-		}
-
-		// The carrier that met the events has had its turn, and lets go of the tag.
-		bool IsCarriedOnAfter(Actor carrier)
-		{
-			if (carrier == null)
-				return false;
-
-			carriers.Remove(carrier);
-			return carriers.Count > 0;
 		}
 	}
 }

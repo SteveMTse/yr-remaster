@@ -10,6 +10,7 @@
 #endregion
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.YR.Traits;
 
@@ -33,6 +34,9 @@ namespace OpenRA.Mods.YR.Missions
 		readonly MissionEvent[] conditions;
 		readonly MissionEvent[] events;
 		readonly bool[] remembered;
+
+		// The carriers that had each of the events happen to them, where the tag is for all of its carriers.
+		readonly HashSet<Actor>[] met;
 		int enabledAt;
 		bool isHeld;
 
@@ -47,6 +51,7 @@ namespace OpenRA.Mods.YR.Missions
 			conditions = copies.Where(e => e.IsCondition).ToArray();
 			events = copies.Where(e => !e.IsCondition).ToArray();
 			remembered = new bool[events.Length];
+			met = events.Select(_ => new HashSet<Actor>()).ToArray();
 
 			ListensTo = events.Aggregate(Occurrence.None, (all, e) => all | e.ListensTo);
 			if (info.Enabled)
@@ -97,6 +102,9 @@ namespace OpenRA.Mods.YR.Missions
 		{
 			isHeld = false;
 			Array.Clear(remembered, 0, remembered.Length);
+			foreach (var carriers in met)
+				carriers.Clear();
+
 			foreach (var e in events)
 				e.StartClock(State);
 		}
@@ -127,17 +135,7 @@ namespace OpenRA.Mods.YR.Missions
 
 			var isMet = true;
 			for (var i = 0; i < events.Length; i++)
-			{
-				if (remembered[i])
-					continue;
-
-				var listensTo = events[i].ListensTo;
-				var isDue = listensTo == Occurrence.None || (listensTo & moment.Occurrence) != Occurrence.None;
-				if (isDue && events[i].IsMet(this, moment))
-					remembered[i] = listensTo != Occurrence.None;
-				else
-					isMet = false;
-			}
+				isMet &= remembered[i] || IsMetNow(i, moment);
 
 			return isMet;
 		}
@@ -150,6 +148,28 @@ namespace OpenRA.Mods.YR.Missions
 				action.Run(this, moment);
 
 			IsRunning = false;
+		}
+
+		bool IsMetNow(int number, in MissionMoment moment)
+		{
+			var e = events[number];
+			if (e.ListensTo == Occurrence.None)
+				return e.IsMet(this, moment);
+
+			remembered[number] = (e.ListensTo & moment.Occurrence) != Occurrence.None && e.IsMet(this, moment)
+				&& IsMetForAll(met[number], moment.Carrier);
+
+			return remembered[number];
+		}
+
+		// A tag for all of its carriers waits until each of those that still carry it has had the event happen to it.
+		bool IsMetForAll(HashSet<Actor> carriers, Actor carrier)
+		{
+			if (carrier == null || Tag.Info.Repeat != MissionRepeat.OnceAll)
+				return true;
+
+			carriers.Add(carrier);
+			return Tag.Carriers.All(carriers.Contains);
 		}
 	}
 }

@@ -19,6 +19,8 @@ namespace OpenRA.Mods.YR.Tests
 	public class MissionTagTest
 	{
 		static readonly MiniYamlNode Off = Node("Enabled", "false");
+		static readonly Actor First = Carrier(1);
+		static readonly Actor Second = Carrier(2);
 
 		[Test]
 		public void OnceSpringsOnlyOnce()
@@ -87,7 +89,79 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
-		public void OnceAllWithoutACarrierSpringsLikeOnce()
+		public void OnceAllWaitsForEveryCarrierWhateverElseItWaitsFor()
+		{
+			var mission = Play(
+				Tag("t", "OnceAll", Trigger("a", "Destroyed, TimeElapsed Seconds=1", "SetLocal Variable=1")));
+			for (var id = 1u; id <= 3; id++)
+				mission.Tags[0].Attach(Carrier(id));
+
+			mission.Raise(Occurrence.Destroyed, mission.Tags[0].Carriers[0]);
+			mission.Tick(2 * MissionTime.TicksPerSecond);
+			Assert.That(mission.Springs, Is.Zero, "two of them still stand");
+
+			mission.Raise(Occurrence.Destroyed, mission.Tags[0].Carriers[0]);
+			mission.Raise(Occurrence.Destroyed, mission.Tags[0].Carriers[1]);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
+		}
+
+		[Test]
+		public void OnceAllDoesNotWaitForOneThatIsGone()
+		{
+			var mission = Play(Tag("t", "OnceAll", Trigger("a", "FirstDamaged", "SetLocal Variable=1")));
+			mission.Tags[0].Attach(First);
+			mission.Tags[0].Attach(Second);
+			mission.Raise(Occurrence.Attacked, First);
+			mission.Raise(Occurrence.Destroyed, Second);
+			mission.Tick(2);
+			Assert.That(mission.Springs, Is.Zero, "nothing of what it waits for happened to the second");
+
+			mission.Raise(Occurrence.Attacked, First);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
+		}
+
+		[Test]
+		public void OnceAllStillHasItsCarriersAsItsActionsRun()
+		{
+			var mission = Play(
+				Tag("t", "OnceAll", Trigger("a", "FirstDamaged", "ForceTrigger Trigger=b")),
+				Tag("u", "Once", Trigger("b", "Never", "Nothing")));
+			mission.Tags[0].Attach(First);
+			mission.Tags[0].Attach(Second);
+			var carriers = 0;
+			mission.Sprung += _ => carriers = mission.Tags[0].Carriers.Count;
+			mission.Raise(Occurrence.Attacked, First);
+			mission.Raise(Occurrence.Attacked, Second);
+			mission.Tick();
+			Assert.That(mission.Trigger("b").IsGone, Is.True);
+			Assert.That(carriers, Is.EqualTo(2), "as many as there were when the first's action ran");
+		}
+
+		[Test]
+		public void OnceAllForgetsWhoMetItAsItIsEnabledAgain()
+		{
+			var mission = Play(Tag("t", "OnceAll", Trigger("a", "FirstDamaged", "SetLocal Variable=1")));
+			mission.Tags[0].Attach(First);
+			mission.Tags[0].Attach(Second);
+			mission.Raise(Occurrence.Attacked, First);
+			mission.Tick();
+			mission.Trigger("a").Disable();
+			mission.Trigger("a").Enable();
+			mission.Tick();
+
+			mission.Raise(Occurrence.Attacked, Second);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.Zero, "the first has to meet it once more");
+
+			mission.Raise(Occurrence.Attacked, First);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
+		}
+
+		[Test]
+		public void OnceAllSpringsLikeOnceForWhatNoCarrierBringsAbout()
 		{
 			var mission = Play(Tag("t", "OnceAll", Trigger("a", "TimeElapsed Seconds=1", "SetLocal Variable=1")));
 			mission.Tags[0].Attach(Carrier(1));
