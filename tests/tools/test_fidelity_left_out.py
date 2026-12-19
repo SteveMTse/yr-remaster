@@ -74,21 +74,27 @@ def node(value: str | None = None, /, **children: Node) -> Node:
     return Node(value, dict(children))
 
 
-def left_out_of_a_tank(section: str, ours: Traits, *, set_by_hand: dict[str, Node]) -> list[Finding]:
-    """The findings for a vehicle whose section reads `section`; its flag leaves no finding on its ability."""
-    rules = parse_ini(f"[VehicleTypes]\n1=TTANK\n\n[TTANK]\nWarpable=yes\n{section}", "rulesmd.ini")
+def left_out_of_a_tank(
+    section: str, ours: Traits, *, loaded: dict[str, Node], by_hand: dict[str, Node] | None = None
+) -> list[Finding]:
+    """The findings for a vehicle whose section reads `section`; its flag takes its ability away, so that
+    leaves none. `loaded` is what our rules set with the import merged in, and `by_hand` without it, the same
+    unless given."""
+    rules = parse_ini(f"[VehicleTypes]\n1=TTANK\n\n[TTANK]\nWarpable=no\n{section}", "rulesmd.ini")
     return left_out_keys(
         rules,
         MAPPING,
-        actors={"TTank": node(**set_by_hand)},
+        actors={"TTank": node(**(loaded if by_hand is None else by_hand))},
         weapons={},
+        loaded_actors={"TTank": node(**loaded)},
+        loaded_weapons={},
         effective=EffectiveRules(actors={"ttank": ours}, weapons={}),
     )
 
 
 def test_a_value_where_the_section_says_nothing_compares_with_the_default() -> None:
     ours: Traits = {"RevealsShroud": {"Range": "6c0"}}
-    assert left_out_of_a_tank("", ours, set_by_hand={"RevealsShroud": node(Range=node("6c0"))}) == [
+    assert left_out_of_a_tank("", ours, loaded={"RevealsShroud": node(Range=node("6c0"))}) == [
         Finding(
             Verdict.LEFT_OUT,
             subject="TTank",
@@ -103,28 +109,28 @@ def test_a_value_where_the_section_says_nothing_compares_with_the_default() -> N
 
 def test_the_default_matches_whoever_set_it() -> None:
     ours: Traits = {"RevealsShroud": {"Range": "1024"}}
-    for by_hand in (node(), node(Range=node("1024"))):
-        findings = left_out_of_a_tank("", ours, set_by_hand={"RevealsShroud": by_hand})
+    for trait in (node(), node(Range=node("1024"))):
+        findings = left_out_of_a_tank("", ours, loaded={"RevealsShroud": trait})
         assert [(f.verdict, f.path) for f in findings] == [(Verdict.MATCH, "RevealsShroud.Range")]
 
 
 def test_the_engines_own_default_is_compared_too() -> None:
     """A field that neither side sets still differs when the engine's default is not the original's."""
     ours: Traits = {"RevealsShroud": {"Range": "0"}}
-    findings = left_out_of_a_tank("", ours, set_by_hand={"RevealsShroud": node()})
+    findings = left_out_of_a_tank("", ours, loaded={"RevealsShroud": node()})
     assert [f.verdict for f in findings] == [Verdict.LEFT_OUT]
 
 
 def test_a_default_that_names_a_set_compares_its_members() -> None:
     ours: Traits = {"Crushable": {"CrushClasses": Members(frozenset({"omnicrushable", "vehicle"}))}}
-    findings = left_out_of_a_tank("", ours, set_by_hand={"Crushable": node()})
+    findings = left_out_of_a_tank("", ours, loaded={"Crushable": node()})
     assert [f.verdict for f in findings] == [Verdict.MATCH]
 
 
-def test_without_a_default_only_a_value_set_by_hand_is_a_finding() -> None:
+def test_without_a_default_only_a_value_that_our_rules_set_is_a_finding() -> None:
     ours: Traits = {"StoresResources": {"Capacity": "9"}}
-    assert left_out_of_a_tank("", ours, set_by_hand={"StoresResources": node()}) == []
-    findings = left_out_of_a_tank("", ours, set_by_hand={"StoresResources": node(Capacity=node("9"))})
+    assert left_out_of_a_tank("", ours, loaded={"StoresResources": node()}) == []
+    findings = left_out_of_a_tank("", ours, loaded={"StoresResources": node(Capacity=node("9"))})
     assert findings == [
         Finding(
             Verdict.LEFT_OUT,
@@ -137,23 +143,37 @@ def test_without_a_default_only_a_value_set_by_hand_is_a_finding() -> None:
     ]
 
 
+def test_a_value_that_the_import_gave_the_inherited_type_is_a_finding() -> None:
+    """Our hand-written rules set none of it, so only the rules with the import merged in show it (D-083)."""
+    findings = left_out_of_a_tank(
+        "",
+        {"StoresResources": {"Capacity": "9"}},
+        loaded={"StoresResources": node(Capacity=node("9"))},
+        by_hand={"StoresResources": node()},
+    )
+    assert [(f.verdict, f.key, f.ours) for f in findings] == [(Verdict.LEFT_OUT, "Storage", "9")]
+
+
 def test_a_key_the_section_has_is_the_imports() -> None:
     ours: Traits = {"RevealsShroud": {"Range": "6c0"}, "StoresResources": {"Capacity": "9"}}
-    by_hand = {"RevealsShroud": node(Range=node("6c0")), "StoresResources": node(Capacity=node("9"))}
-    assert left_out_of_a_tank("sight=3\nStorage=4\n", ours, set_by_hand=by_hand) == []
+    loaded = {"RevealsShroud": node(Range=node("6c0")), "StoresResources": node(Capacity=node("9"))}
+    assert left_out_of_a_tank("sight=3\nStorage=4\n", ours, loaded=loaded) == []
 
 
 def test_a_trait_the_actor_lacks_has_nothing_to_compare() -> None:
-    assert left_out_of_a_tank("", {}, set_by_hand={}) == []
+    assert left_out_of_a_tank("", {}, loaded={}) == []
 
 
 def test_a_row_is_compared_for_its_own_lists_alone() -> None:
     rules = parse_ini("[BuildingTypes]\n1=THALL\n\n[THALL]\nArmor=none\n", "rulesmd.ini")
+    actors = {"thall": node(StoresResources=node(Capacity=node("9")))}
     findings = left_out_keys(
         rules,
         MAPPING,
-        actors={"thall": node(StoresResources=node(Capacity=node("9")))},
+        actors=actors,
         weapons={},
+        loaded_actors=actors,
+        loaded_weapons={},
         effective=EffectiveRules(actors={"thall": {"StoresResources": {"Capacity": "9"}}}, weapons={}),
     )
     assert findings == []
@@ -184,10 +204,44 @@ def test_a_missing_flag_leaves_a_type_its_ability(
         MAPPING,
         actors={"ttank": node()},
         weapons={},
+        loaded_actors={"ttank": node()},
+        loaded_weapons={},
         effective=EffectiveRules(actors={"ttank": ours}, weapons={}),
     )
     assert [(f.verdict, f.key, f.ours) for f in findings] == expected
-    assert all((f.path, f.original) == ("Erasable", "present") for f in findings)
+    assert all((f.subject, f.path, f.original) == ("ttank", "Erasable", "present") for f in findings)
+
+
+@pytest.mark.parametrize(
+    "by_hand, ours, expected",
+    [
+        pytest.param({"Erasable": node()}, {"Erasable": {}}, [(Verdict.MATCH, "", "")], id="has-it"),
+        pytest.param(
+            {"Erasable": node()},
+            {},
+            [(Verdict.LOST, "Warpable", "[TTANK] Warpable=yes")],
+            id="loses-it-with-the-type-it-inherits",
+        ),
+        pytest.param({}, {}, [], id="never-had-it-so-the-flag-is-unused"),
+    ],
+)
+def test_a_flag_that_keeps_an_ability_is_compared_too(
+    by_hand: dict[str, Node], ours: Traits, expected: list[tuple[Verdict, str, str]]
+) -> None:
+    """A removal that the import writes for a type reaches the types that inherit it, whatever their own
+    sections say (D-083)."""
+    rules = parse_ini("[VehicleTypes]\n1=TTANK\n\n[TTANK]\nWarpable=yes\n", "rulesmd.ini")
+    findings = left_out_keys(
+        rules,
+        MAPPING,
+        actors={"ttank": node(**by_hand)},
+        weapons={},
+        loaded_actors={"ttank": node()},
+        loaded_weapons={},
+        effective=EffectiveRules(actors={"ttank": ours}, weapons={}),
+    )
+    assert [(f.verdict, f.key, f.source) for f in findings] == expected
+    assert all((f.subject, f.path, f.original) == ("ttank", "Erasable", "present") for f in findings)
 
 
 def test_an_actor_or_weapon_the_engine_lacks_is_the_comparisons_to_report() -> None:
@@ -195,8 +249,16 @@ def test_an_actor_or_weapon_the_engine_lacks_is_the_comparisons_to_report() -> N
         "[VehicleTypes]\n1=TTANK\n\n[TTANK]\nArmor=none\n\n[TGUN]\nWarhead=TAP\n", "rulesmd.ini"
     )
     actors, weapons = {"ttank": node(RevealsShroud=node())}, {"tgun": node()}
-    nothing = EffectiveRules(actors={}, weapons={})
-    assert left_out_keys(rules, MAPPING, actors=actors, weapons=weapons, effective=nothing) == []
+    findings = left_out_keys(
+        rules,
+        MAPPING,
+        actors=actors,
+        weapons=weapons,
+        loaded_actors=actors,
+        loaded_weapons=weapons,
+        effective=EffectiveRules(actors={}, weapons={}),
+    )
+    assert findings == []
 
 
 def test_a_weapons_fields_and_its_one_damage_warheads_compare() -> None:
@@ -204,12 +266,14 @@ def test_a_weapons_fields_and_its_one_damage_warheads_compare() -> None:
     ours = EffectiveWeapon(
         fields={"Burst": "2"}, warheads={"Warhead@1Dam": LoadedObject("SpreadDamage", {"Damage": "5"})}
     )
-    weapon = node(**{"Warhead@1Dam": node("SpreadDamage", Damage=node("5"))})
+    weapons = {"TGun": node(**{"Warhead@1Dam": node("SpreadDamage", Damage=node("5"))})}
     findings = left_out_keys(
         rules,
         MAPPING,
         actors={},
-        weapons={"TGun": weapon},
+        weapons=weapons,
+        loaded_actors={},
+        loaded_weapons=weapons,
         effective=EffectiveRules(actors={}, weapons={"tgun": ours}),
     )
     assert [(f.verdict, f.subject, f.path, f.key) for f in findings] == [
@@ -218,21 +282,22 @@ def test_a_weapons_fields_and_its_one_damage_warheads_compare() -> None:
     ]
 
 
-@pytest.mark.parametrize("set_by_hand", [True, False])
-def test_a_weapons_field_without_a_default_is_a_finding_only_when_set_by_hand(set_by_hand: bool) -> None:
+@pytest.mark.parametrize("is_set", [True, False])
+def test_a_weapons_field_without_a_default_is_a_finding_only_when_our_rules_set_it(is_set: bool) -> None:
+    """Whether by hand or, as here, in the import alone, which gave it to the weapon this one inherits."""
     rules = parse_ini("[TGUN]\nBurst=1\nWarhead=TAP\n", "rulesmd.ini")
     findings = left_out_keys(
         rules,
         MAPPING,
         actors={},
-        weapons={"tgun": node(ReloadDelay=node("9")) if set_by_hand else node()},
+        weapons={"tgun": node()},
+        loaded_actors={},
+        loaded_weapons={"tgun": node(ReloadDelay=node("9")) if is_set else node()},
         effective=EffectiveRules(
             actors={}, weapons={"tgun": EffectiveWeapon(fields={"ReloadDelay": "9"}, warheads={})}
         ),
     )
-    assert [(f.path, f.key, f.ours) for f in findings] == (
-        [("ReloadDelay", "ROF", "9")] if set_by_hand else []
-    )
+    assert [(f.path, f.key, f.ours) for f in findings] == ([("ReloadDelay", "ROF", "9")] if is_set else [])
 
 
 def test_the_damage_of_a_weapon_with_two_damage_warheads_is_not_compared() -> None:
@@ -242,8 +307,14 @@ def test_the_damage_of_a_weapon_with_two_damage_warheads_is_not_compared() -> No
         "Warhead@1Dam": LoadedObject("SpreadDamage", {"Damage": "5"}),
         "Warhead@2Dam": LoadedObject("TargetDamage", {"Damage": "0"}),
     }
-    effective = EffectiveRules(actors={}, weapons={"tgun": EffectiveWeapon(fields={}, warheads=loaded)})
-    assert (
-        left_out_keys(rules, MAPPING, actors={}, weapons={"tgun": node(**warheads)}, effective=effective)
-        == []
+    weapons = {"tgun": node(**warheads)}
+    findings = left_out_keys(
+        rules,
+        MAPPING,
+        actors={},
+        weapons=weapons,
+        loaded_actors={},
+        loaded_weapons=weapons,
+        effective=EffectiveRules(actors={}, weapons={"tgun": EffectiveWeapon(fields={}, warheads=loaded)}),
     )
+    assert findings == []

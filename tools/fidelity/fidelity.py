@@ -149,6 +149,9 @@ def run_rules(args: argparse.Namespace) -> int:
         string_keys = csf_to_fluent.message_keys(parse_csf(args.csf.read_bytes()))
         mapping = load_mapping(args.mapping.read_text(encoding="utf-8"))
         actors, weapons = load_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
+        loaded_actors, loaded_weapons = load_index(
+            REPO_ROOT, mod=args.mod, dotnet=args.dotnet, with_imported=True
+        )
         effective = load_effective(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
         findings = diff_rules(
             rules,
@@ -156,6 +159,8 @@ def run_rules(args: argparse.Namespace) -> int:
             mapping,
             actors=actors,
             weapons=weapons,
+            loaded_actors=loaded_actors,
+            loaded_weapons=loaded_weapons,
             effective=effective,
             string_keys=string_keys,
             drawn_from_art=buildings_drawn_from_art(args.art_list.read_text(encoding="utf-8")),

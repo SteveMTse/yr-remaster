@@ -776,11 +776,14 @@ def load_index(
     *,
     mod: str,
     dotnet: str,
+    with_imported: bool = False,
     run: Runner | None = None,
 ) -> tuple[dict[str, Node], dict[str, Node]]:
-    """Ask the engine for its resolved rules and parse them."""
+    """The actors and weapons of the mod's merged rules, from the engine: the hand-written ones alone, which
+    the import builds on, or with the values of the last import as well."""
+    command = ["--rules-json", *(["--with-imported"] if with_imported else [])]
     try:
-        stdout = utility_stdout(repo_root, mod, ["--rules-json"], dotnet=dotnet, run=run)
+        stdout = utility_stdout(repo_root, mod, command, dotnet=dotnet, run=run)
     except UtilityError as error:
         raise RulesImportError(f"index: {error}") from error
     return index_from_json(stdout)

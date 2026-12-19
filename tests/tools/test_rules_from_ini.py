@@ -399,10 +399,17 @@ def test_load_index_runs_the_utility() -> None:
     assert set(weapons) == {"TGUN", "TMend", "TPair"}
     ((command, kwargs),) = run.calls
     assert command[0] == "dn"
-    assert command[-2:] == ["yr", "--rules-json"]
+    assert command[-2:] == ["yr", "--rules-json"], "the hand-written rules alone"
     assert kwargs["capture_output"] is True
     assert kwargs["text"] is True
     assert "MOD_SEARCH_PATHS" in kwargs["env"]
+
+
+def test_load_index_asks_for_the_imported_values_too_when_told() -> None:
+    run = FakeRun(subprocess.CompletedProcess([], 0, _index(), ""))
+    r.load_index(ROOT, mod="yr", dotnet="dn", with_imported=True, run=run)
+    ((command, _kwargs),) = run.calls
+    assert command[-2:] == ["--rules-json", "--with-imported"]
 
 
 def test_load_index_reports_a_failed_run() -> None:
