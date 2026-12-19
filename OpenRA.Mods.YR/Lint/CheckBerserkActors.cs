@@ -25,7 +25,8 @@ namespace OpenRA.Mods.YR.Lint
 	/// <c>Berserkable</c> must need one condition, a <c>RejectsOrders</c> that refuses every order must hold while that
 	/// condition is granted, and every other <c>RejectsOrders</c> of the actor that refuses or excepts orders by name must
 	/// fail while it is: the engine lets an order pass that one enabled instance excepts, or that no enabled instance
-	/// refuses by name while one has a list. A <c>BerserkWarhead</c> must grant at least one tick.
+	/// refuses by name while one has a list. A <c>BerserkWarhead</c> must grant at least one tick, and a condition that
+	/// some actor's <c>Berserkable</c> needs: any other sends nothing berserk.
 	/// </summary>
 	public class CheckBerserkActors : ILintRulesPass
 	{
@@ -38,21 +39,34 @@ namespace OpenRA.Mods.YR.Lint
 		}
 
 		/// <summary>Reports each berserk actor of <paramref name="actors"/> that could take an order while berserk, and
-		/// each berserk warhead of <paramref name="weapons"/>, by the weapons' names, that grants no time.</summary>
+		/// each berserk warhead of <paramref name="weapons"/>, by the weapons' names, that grants no time or a condition
+		/// that no actor's <c>Berserkable</c> needs.</summary>
 		public static void Check(Action<string> emitError, IEnumerable<ActorInfo> actors,
 			IReadOnlyDictionary<string, WeaponInfo> weapons)
 		{
+			var conditions = new HashSet<string>();
 			foreach (var actor in actors)
 				foreach (var berserkable in actor.TraitInfos<BerserkableInfo>())
-					CheckRefusals(emitError, actor, berserkable);
+				{
+					var condition = CheckRefusals(emitError, actor, berserkable);
+					if (condition != null)
+						conditions.Add(condition);
+				}
 
 			foreach (var (name, weapon) in weapons)
 				foreach (var warhead in weapon.Warheads.OfType<BerserkWarhead>())
+				{
 					if (warhead.Damage < 1)
 						emitError($"{name}: a BerserkWarhead grants no time, as its Damage is {warhead.Damage}.");
+
+					if (!conditions.Contains(warhead.Condition))
+						emitError($"{name}: a BerserkWarhead grants '{warhead.Condition}', which no actor's Berserkable "
+							+ "needs, so it sends nothing berserk.");
+				}
 		}
 
-		static void CheckRefusals(Action<string> emitError, ActorInfo actor, BerserkableInfo berserkable)
+		// Returns the one condition the Berserkable needs, or null when its gate is what it reports.
+		static string CheckRefusals(Action<string> emitError, ActorInfo actor, BerserkableInfo berserkable)
 		{
 			var gate = berserkable.RequiresCondition;
 			var named = gate?.Variables.Distinct().ToList();
@@ -60,7 +74,7 @@ namespace OpenRA.Mods.YR.Lint
 			{
 				emitError($"{actor.Name}: {LintText.TraitKey(berserkable)} must need one condition, the one its berserk "
 					+ $"warhead grants, but its RequiresCondition is {LintText.ExpressionText(gate)}.");
-				return;
+				return null;
 			}
 
 			var condition = named[0];
@@ -86,6 +100,8 @@ namespace OpenRA.Mods.YR.Lint
 			if (!refusesEveryOrder)
 				emitError($"{actor.Name}: nothing refuses every order while '{condition}' is granted; it needs a "
 					+ "RejectsOrders without Reject or Except that is enabled then.");
+
+			return condition;
 		}
 	}
 }

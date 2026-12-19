@@ -120,17 +120,61 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("250")]
 		public void AWarheadThatGrantsTimeIsLeftAlone(string damage)
 		{
-			Assert.That(Check(Weapons(("ChaosGas", Gas(damage)))), Is.Empty);
+			var unit = Actor(Berserkable("berserk"), Rejects("berserk"));
+
+			Assert.That(Check(Weapons(("ChaosGas", Gas(damage))), unit), Is.Empty);
 		}
 
 		[TestCase("0")]
 		[TestCase("-40")]
 		public void AWarheadThatGrantsNoTimeIsReportedByItsWeapon(string damage)
 		{
-			var errors = Check(Weapons(("ChaosGas", Gas("100")), ("FaultyGas", Gas(damage))));
+			var unit = Actor(Berserkable("berserk"), Rejects("berserk"));
+			var errors = Check(Weapons(("ChaosGas", Gas("100")), ("FaultyGas", Gas(damage))), unit);
 
 			Assert.That(errors, Has.Count.EqualTo(1));
 			Assert.That(errors[0], Does.Contain("FaultyGas").And.Contain("Damage"));
+		}
+
+		// A typo in a warhead's condition leaves it valid against nothing, which nothing else would show.
+		[Test]
+		public void AWarheadThatGrantsAConditionNoBerserkableNeedsIsReportedByItsWeapon()
+		{
+			var unit = Actor(Berserkable("berserk"), Rejects("berserk"));
+			var errors = Check(Weapons(("ChaosGas", Gas("100", "bersek"))), unit);
+
+			Assert.That(errors, Has.Count.EqualTo(1));
+			Assert.That(errors[0], Does.Contain("ChaosGas").And.Contain("'bersek'"));
+		}
+
+		[Test]
+		public void AWarheadWithNoBerserkActorAtAllIsReported()
+		{
+			var errors = Check(Weapons(("ChaosGas", Gas("100"))));
+
+			Assert.That(errors, Has.Count.EqualTo(1));
+			Assert.That(errors[0], Does.Contain("ChaosGas"));
+		}
+
+		[Test]
+		public void EachWarheadIsCheckedAgainstEveryActorsCondition()
+		{
+			var errors = Check(Weapons(("ChaosGas", Gas("100")), ("FrenzyGas", Gas("100", "frenzy"))),
+				Actor(Berserkable("berserk"), Rejects("berserk")),
+				new ActorInfo("tank", new TraitInfo[] { Berserkable("frenzy"), Rejects("frenzy") }));
+
+			Assert.That(errors, Is.Empty);
+		}
+
+		[Test]
+		public void AConditionNamedOnlyByAGateTheLintReportsDoesNotCount()
+		{
+			var unit = Actor(Berserkable("berserk && !chronodisable"), Rejects("berserk"));
+			var errors = Check(Weapons(("ChaosGas", Gas("100"))), unit);
+
+			Assert.That(errors, Has.Count.EqualTo(2));
+			Assert.That(errors[0], Does.Contain("Berserkable"));
+			Assert.That(errors[1], Does.Contain("ChaosGas"));
 		}
 
 		[Test]
@@ -222,9 +266,9 @@ namespace OpenRA.Mods.YR.Tests
 			return named;
 		}
 
-		static BerserkWarhead Gas(string damage)
+		static BerserkWarhead Gas(string damage, string condition = "berserk")
 		{
-			return TraitYaml.Load<BerserkWarhead>(("Condition", "berserk"), ("Damage", damage));
+			return TraitYaml.Load<BerserkWarhead>(("Condition", condition), ("Damage", damage));
 		}
 	}
 }

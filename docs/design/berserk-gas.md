@@ -169,8 +169,9 @@ here, and which types his files make immune or safe from berserk units is the im
   Versus)` scaled again by the victim's and its owner's `IDamageModifier`s, as `Health`
   scales damage, and does nothing for a time of nothing, which the falloff's last steps
   and the iron curtain give and which would grant the condition for good. A `Damage`
-  below one fails `CheckBerserkActors`: `SpreadDamageWarhead` implements the weapon's
-  rules check itself, and a subclass that did too would hide it.
+  below one fails `CheckBerserkActors`, as does a `Condition` that no actor's
+  `Berserkable` needs, which would send nothing berserk: `SpreadDamageWarhead` implements
+  the weapon's rules check itself, and a subclass that did too would hide it.
 - **`Berserkable`** (`OpenRA.Mods.YR/Traits/Berserkable.cs`):
   `PausableConditionalTrait`, `INotifyIdle`, `ITick`, `IOverrideAutoTarget`; its
   `RequiresCondition` is the berserk condition and must be set. Fields:
