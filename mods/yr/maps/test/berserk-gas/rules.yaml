@@ -32,6 +32,11 @@ bus:
 	Armor:
 		Type: Heavy
 
+# The sentry guns in the gas are armoured like the tanks, so that it is what a building lacks that keeps the gas off.
+nalasr:
+	Armor:
+		Type: Heavy
+
 # The harvester the gas sends berserk, whatever the import makes of it.
 cmin:
 	Inherits@again: ^Berserkable
