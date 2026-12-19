@@ -2597,3 +2597,26 @@ Rejected: leaving the slave miner out of the list, since the engine then takes a
 at all and stops its units; a base builder of our own, a thousand lines for one count.
 Consequences: a bot may have no miner deployed for a while and still build on. The test map `yuri-bot`
 plays it.
+
+## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
+Context: a mission of the original is a map whose triggers, teams, scripts and houses say
+what happens, nearly all of it in numbers. PLAN's step 5 of M7 has a local model translate
+each mission's triggers into a Lua script for review, and M8 to M10 repeat that for the
+other campaigns.
+Decision: the mod plays the triggers as they are. `OpenRA.Mods.YR/Missions/` has a class for
+each kind of event, action and script step, named as `tools/import/trigger_types.toml` names
+its number, and three world traits that play a mission's triggers, its teams and its houses
+(`docs/design/mission-player.md`). The import writes each mission's data as rules of its
+map, under git-ignored paths. A mission's folder in git, `mods/yr/missions/<id>/`, names its
+objectives and the triggers that complete them, by ID, and what must differ from the
+original.
+Rejected: PLAN's Lua translation, whose every line would hold a number, a place or a team of
+the original's, so that the scripts couldn't be in git (hard rules 1 and 3), and whose
+mistakes would each have to be found by playing that mission; an interpreter written in Lua,
+which no unit test here can run and which reaches neither the selection nor the sidebar; and
+the engine's bots for the houses, which know no base plan, no team's script and no trigger.
+Consequences: an event, an action or a step is written and tested once, and every mission
+that uses it has it. The YAML lint refuses a mission that asks for one that nothing plays.
+M8 to M10 add the kinds that their maps use beyond M7's, their rules overlays and their
+play-tests, not scripts. Where the original's rules for a trigger aren't documented, one
+reading of ours decides for all missions at once; the note lists those as open questions.
