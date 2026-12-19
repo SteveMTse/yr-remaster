@@ -5,11 +5,13 @@ genetic mutator out of the soldiers it kills (`docs/design/genetic-mutation.md`)
 up to what it attacks and punches it. This note covers the brute itself and how the
 soldiers it kills die.
 
-Sources: ModEnc's `InfDeath` page, on how the original's soldiers die; upstream's rules,
-read in the mod's files; Wenbo's files, through the importers, for every number, for which
-traits the brute keeps, and for its art. Which barracks trains it and which side does are
-checked against his rules before commit (D-080). No number, name or prerequisite from his
-files is typed here.
+Sources: ModEnc's pages on `InfDeath`, `GuardRange` and `DefaultToGuardArea`, on how the
+original's soldiers die and look for enemies; the source of the original Red
+Alert that EA published, read and not copied, on what an idle unit attacks; upstream's
+rules, read in the mod's files; Wenbo's files, through the importers, for every number, for
+which traits the brute keeps, and for its art. Which barracks trains it and which side does
+are checked against his rules before commit (D-080). No number, name or prerequisite from
+his files is typed here.
 
 ## What the original does (ModEnc)
 
@@ -17,6 +19,12 @@ files is typed here.
   `[General] InfantryBrute` names, owned by the neutral player, in place of its own death.
 - A type's own flags say whether vehicles crush it, whether psionics take it, whether it
   may garrison a building and how much room it takes in a transport.
+- `GuardRange` says how many cells off a type looks for an enemy; without it, a type looks
+  as far as its weapons reach. An idle unit fires at an enemy it can reach, and one whose
+  type guards the area it stands in (`DefaultToGuardArea`) walks up to one it can't.
+- In the first Red Alert a player's unit leaves a building without a weapon alone unless it
+  is ordered to attack it, and a computer's doesn't (EA's published source). We take the
+  later game to do the same.
 
 ## What upstream does
 
@@ -28,7 +36,9 @@ files is typed here.
   every soldier of the mod needs: weapons fired from a garrison and from an open-topped
   carrier, and a pause while a temporal beam holds it.
 - **Melee.** Upstream's dogs bite with an `InstantHit` weapon whose `TargetDamage` warhead
-  hits only the actor aimed at (`mods/ra2/weapons/melee.yaml`).
+  hits only the actor aimed at (`mods/ra2/weapons/melee.yaml`). They start on the stance
+  `AttackAnything`, where other soldiers of a player's start on `Defend`, which holds an
+  idle unit where it stands (`AutoTarget.cs`).
 - **Special deaths.** `^Infantry`'s `WithDeathAnimation@effect` plays, for each death type
   it lists, the sequence `die` plus that type's suffix, in the effect palette; the
   sequences `die4` to `die6` of `^BasicInfantry`, which every soldier's image inherits
@@ -49,6 +59,13 @@ give a soldier, and overrides what is its own (D-092):
   it has no garrison weapons, so a garrison that took it would add no fire;
 - its name, cost, health, speed and sight come from the importer, and its sequences from
   the art importer, with its own file and icon;
+- it starts on the stance of upstream's dogs, `AttackAnything`, which walks it up to an
+  enemy within the cells its section's `GuardRange` gives (a new importer row, for every
+  type with an `AutoTarget`): on the conscript's stance, fists that reach a cell would leave
+  an idle brute standing beside the enemies of its owner. The stance also turns an idle unit
+  on buildings that bear no weapon, which a player's unit of the original leaves alone, so a
+  brute goes for those only under an order to move and attack, by which a computer's squads
+  move too;
 - whether vehicles crush it comes from the importer: a new `[[flag_inherit]]` row gives
   every soldier whose section says it can't be crushed a template, `^Uncrushable`, that
   switches its `Crushable` off (D-092), as `^NotHuman` switches off what makes a soldier
@@ -78,11 +95,14 @@ always does.
 
 | Edge | What happens | Why | Case |
 |------|--------------|-----|------|
-| An enemy soldier in sight | The brute walks up to it and punches it to death | `AttackFrontal` with a melee weapon; auto-target | `punches-soldier` |
+| It is ordered to attack a soldier | It walks up to it and punches it to death | `AttackFrontal` with a melee weapon | `punches-soldier` |
+| An enemy comes within its `GuardRange`, with no order given | It walks up to it and punches it; one farther off it leaves alone | The stance `AttackAnything`; the importer's `ScanRadius` | `seeks-enemies` |
+| It idles near a building without a weapon | It leaves it alone; told to move and attack, it punches it | `AutoTargetPriority@ATTACKANYTHING`, whose condition asks for such a move | `punches-building`, for the idle half; the other is upstream's assault move |
 | Its victim dies | The victim plays the brute's death animation, not its own | `WithDeathAnimation@brute` | `punches-soldier`, for the death type; a script can't see which animation plays: the lint `CheckDeathAnimations` checks the image has it, and the screenshots show it |
 | Its victim swims | The victim plays its swim death, not the brute's | `^WithSwimSuit`'s `!swimming` (D-099) | none: a script can't see which animation plays; the lint checks the swimmer's image has it |
 | Its victim isn't human | It plays its first death animation | `WithDeathAnimation@nothuman` | none: a script can't see which animation plays; the lint checks the image has it |
-| A vehicle or a building | The brute punches it too, by the weapon's Versus | `ValidTargets` | `punches-vehicle`, `punches-building` |
+| It is ordered to attack a vehicle or a building | It punches it too, by the weapon's Versus | `ValidTargets` | `punches-vehicle`, `punches-building` |
+| A building it punches dies | No crew comes out, where an explosion or a bullet frees one | Upstream's buildings answer only those two death types | none: M5's work on crews looks at every death type |
 | The target moves off | The brute follows, as any soldier does | `AttackFrontal` | `punches-soldier` (the victim starts away) |
 | It rides in an open-topped carrier | It punches what comes within its reach from aboard | `Armament@opentopped` | `punches-from-fortress` |
 | Trained | A Yuri player with a Yuri barracks may train it; a Soviet player may not | Prerequisites | `trains-at-yuri-barracks` |
@@ -99,6 +119,8 @@ always does.
 - **Writing the brute out on the shared templates**, as upstream writes its soldiers. It
   would miss what our rules add to the conscript for every soldier, or copy it.
   Rejected.
+- **The conscript's stance, with a longer reach to look.** The brute would turn to an enemy
+  it can't reach and drop it again, since that stance lets no idle unit move. Rejected.
 - **The brute's victims' animation as a weapon fired on death** (`FireWarheadsOnDeath` with
   an effect weapon). It needs a weapon to play a sprite, where upstream's own special
   deaths are one line and one sequence. Rejected.
@@ -113,8 +135,9 @@ The brute itself needs no new code. Rules: `brute` in `rules/yuri-infantry.yaml`
 `^WithSwimSuit`, in `rules/defaults.yaml`; `Punch` and `PunchE` in `weapons/melee.yaml`;
 `brute`'s sequences in `sequences/infantry.yaml` and `die10` on `^Animal` there; the AI's
 lists. Importer rows, in blocks of M4e's: the `[[flag_inherit]]` row on `Crushable`, with
-its template `^Uncrushable` in `rules/defaults.yaml`, and the brute's `[[infantry]]` art
-row.
+its template `^Uncrushable` in `rules/defaults.yaml`; an `[[actor]]` row from `GuardRange`
+to `AutoTarget.ScanRadius`, whose missing key leaves the weapon's range to decide, as the
+original does; and the brute's `[[infantry]]` art row.
 
 A lint, `OpenRA.Mods.YR/Lint/CheckDeathAnimations.cs`, run by `--check-yaml`, reports each
 death animation that an actor may play and that one of its images lacks, naming the actor,
@@ -130,10 +153,11 @@ unit-tested.
 
 `brute`: the map's brutes punch with fists of the map's own, values that differ from the
 import's, which kill a soldier with one blow and reach a cell and a half, as far as a
-passenger of the battle fortress needs. What they punch wears armor of the map's own, which
-the blow hits in full, and its soldiers carry a pinned `SpawnActorOnDeath` for
-`BruteDeath`, whose marker shows a case how they died. A case per row of the table above
-that has one, each shown to fail under a break of its rule by `breaks_m4e.py`.
+passenger of the battle fortress needs, and look for an enemy as many cells off as the map
+says. What they punch wears armor of the map's own, which the blow hits in full, and its
+soldiers carry a pinned `SpawnActorOnDeath` for `BruteDeath`, whose marker shows a case how
+they died. A case per row of the table above that has one, each shown to fail under a break
+of its rule, which M4e's report lists.
 
 ## Open questions
 

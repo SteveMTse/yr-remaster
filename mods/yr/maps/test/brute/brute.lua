@@ -12,7 +12,10 @@
      punches-soldier          a brute ordered to attack a soldier four cells off walks up to it and kills it with the
                               brute's death type;
      punches-vehicle          it harms a tank it is ordered to attack;
-     punches-building         it harms a power plant it is ordered to attack;
+     seeks-enemies            with no order, it walks up to a soldier four cells off and kills it, and leaves one ten
+                              cells off alone, beyond the six the map's rules have it look;
+     punches-building         with no order, it leaves a power plant two cells off alone; ordered to attack it, it
+                              harms it;
      punches-from-fortress    aboard a battle fortress told to fire at will, it kills a soldier beside the fortress;
      dies-with-transport      a brute aboard a flak track dies with it;
      trains-at-yuri-barracks  Enemy's Soviet barracks can't train a brute, and Tester's Yuri barracks trains one.
@@ -35,6 +38,9 @@ SettleDelay = DateTime.Seconds(1)
 -- A brute walks four cells and lands its first blow well within this; a target it hasn't hurt by then, it never will.
 PunchTimeout = DateTime.Seconds(30)
 
+-- An idle brute looks around several times a second, so one that hasn't set out by now has seen nothing it goes for.
+IdleDelay = DateTime.Seconds(5)
+
 -- Each case's cell, twenty cells from every other, far beyond any weapon's reach. A cell (x, y) is on this isometric
 -- map where x is at least y + 2 and x + y lies between 1 and 144. The map's power plant stands two cells east of the
 -- building case's cell.
@@ -43,6 +49,7 @@ PunchesVehicleCell = CPos.New(50, 8)
 PunchesBuildingCell = CPos.New(70, 8)
 FortressCell = CPos.New(90, 8)
 TransportCell = CPos.New(110, 8)
+SeeksEnemiesCell = CPos.New(50, -12)
 
 -- True once the actor is dead or has lost health.
 Hurt = function(actor)
@@ -113,17 +120,47 @@ RunPunchesVehicle = function(onDone)
 	end)
 end
 
--- A brute ordered to attack a building walks up to it and punches it. The plant is the map's, since a building a
--- script creates builds up first.
+-- Given no order, a brute on the stance it is trained with goes for an enemy near it: its fists would reach none that
+-- stays where it stands. A second soldier, beyond the distance the map's rules have it look, stays whole.
+RunSeeksEnemies = function(onDone)
+	local case = "seeks-enemies"
+	TestMap.Look(SeeksEnemiesCell)
+	local far = CreateHoldingFire("victim", Enemy, SeeksEnemiesCell + CVec.New(-10, 0))
+	local near = CreateHoldingFire("victim", Enemy, SeeksEnemiesCell + CVec.New(4, 0))
+	local brute = Actor.Create("brute", true, { Owner = Tester, Location = SeeksEnemiesCell })
+
+	WhenHurt(case, near, function()
+		Trigger.AfterDelay(IdleDelay, function()
+			if Hurt(far) or brute.IsDead or (brute.Location - far.Location).Length < 10 then
+				TestMap.Report(case, false, "the brute went for the soldier ten cells off")
+				return
+			end
+
+			TestMap.Report(case, true, "with no order, the brute walked up to the soldier four cells off and hit it, "
+				.. "and left the one ten cells off alone")
+			onDone()
+		end)
+	end, "with no order, the brute never hurt the soldier four cells off")
+end
+
+-- A brute goes for no building that bears no weapon unless it is told to, even on the stance it is trained with; told
+-- to attack one, it walks up to it and punches it. The plant is the map's, since a building a script creates builds up
+-- first.
 RunPunchesBuilding = function(onDone)
 	local case = "punches-building"
 	TestMap.Look(PunchesBuildingCell)
-	local brute = CreateHoldingFire("brute", Tester, PunchesBuildingCell)
+	local brute = Actor.Create("brute", true, { Owner = Tester, Location = PunchesBuildingCell })
 
-	Trigger.AfterDelay(SettleDelay, function()
+	Trigger.AfterDelay(SettleDelay + IdleDelay, function()
+		if Hurt(PunchedPlant) or brute.Location ~= PunchesBuildingCell then
+			TestMap.Report(case, false, "with no order, the brute went for the power plant")
+			return
+		end
+
 		brute.Attack(PunchedPlant)
 		WhenHurt(case, PunchedPlant, function()
-			TestMap.Report(case, true, "the brute punched a power plant")
+			TestMap.Report(case, true, "with no order, the brute left the power plant alone; told to attack it, it "
+				.. "punched it")
 			onDone()
 		end, "the brute never hurt the power plant")
 	end)
@@ -208,6 +245,7 @@ WorldLoaded = function()
 	TestMap.Start("brute", {
 		"punches-soldier",
 		"punches-vehicle",
+		"seeks-enemies",
 		"punches-building",
 		"punches-from-fortress",
 		"dies-with-transport",
@@ -217,6 +255,7 @@ WorldLoaded = function()
 	TestMap.RunInTurn({
 		RunPunchesSoldier,
 		RunPunchesVehicle,
+		RunSeeksEnemies,
 		RunPunchesBuilding,
 		RunPunchesFromFortress,
 		RunDiesWithTransport,

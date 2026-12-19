@@ -109,8 +109,11 @@ yadog:
 
 # Brute: the Yuri side's strong soldier, who walks up to what it attacks and punches it (docs/design/brute.md). It
 # inherits the conscript, as the initiate does (D-092), and trains at the Yuri barracks; it punches in the open and from
-# an open-topped carrier, and has no weapon for a garrison. Its name, cost, health, speed and sight come from the
-# importer, as does whether vehicles crush it; it speaks as the conscript until M5 maps the original's sounds.
+# an open-topped carrier, and has no weapon for a garrison. Its fists reach no enemy that stays where it stands, so it
+# starts on the stance of upstream's dogs, which walks it up to an enemy near it; a building that bears no weapon it
+# leaves alone until told to attack it or to move and attack. Its name, cost, health, speed, sight and how far it looks
+# for an enemy come from the importer, as does whether vehicles crush it; it speaks as the conscript until M5 maps the
+# original's sounds.
 brute:
 	Inherits: e2
 	Buildable:
@@ -123,3 +126,12 @@ brute:
 		Weapon: PunchE
 	-Armament@garrison:
 	-Armament@elite-garrison:
+	AttackMove:
+		AttackMoveCondition: attack-move
+	AutoTarget:
+		InitialStance: AttackAnything
+		ScanRadius: 5
+	AutoTargetPriority@DEFAULT:
+		RequiresCondition: !(stance-attackanything && attack-move) && !assault-move
+	AutoTargetPriority@ATTACKANYTHING:
+		RequiresCondition: (stance-attackanything && attack-move) || assault-move

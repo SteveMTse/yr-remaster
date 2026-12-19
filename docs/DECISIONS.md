@@ -1657,8 +1657,13 @@ soldier the original's brute kills plays `[General] InfantryBrute`'s animation i
 its own death (`InfDeath` 10, ModEnc), unless `NotHuman` marks it, which forces its first.
 Whether vehicles crush a soldier is a flag of its section, which no import row reads yet.
 Decision: `brute` inherits `e2`, as the initiate does (D-083), and overrides its
-prerequisites, its weapons (`Punch`, `PunchE`, also from open-topped carriers) and its
-art, and drops the garrison weapons. The fists' warhead deals `BruteDeath`: a new
+prerequisites, its weapons (`Punch`, `PunchE`, also from open-topped carriers), its art
+and its stance, and drops the garrison weapons. It starts on `AttackAnything`, as
+upstream's dogs do, since the conscript's stance holds an idle unit where it stands, out of
+its fists' reach; but a building without a weapon it goes for only on an order to move and
+attack, as a player's units do in the first Red Alert, whose source EA published. An
+`[[actor]]` row gives every type the cells within which it looks for an enemy,
+`GuardRange`, as `AutoTarget`'s `ScanRadius`. The fists' warhead deals `BruteDeath`: a new
 `WithDeathAnimation@brute` on `^Infantry` plays `die10` for it while the condition `human`
 holds (D-091), `WithDeathAnimation@nothuman` the first death animation otherwise, and
 `^Animal`'s sequences gain `die10`. A new `[[flag_inherit]]` row on `InfantryTypes` gives
