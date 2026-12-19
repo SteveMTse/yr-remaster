@@ -10,7 +10,6 @@
 #endregion
 
 using System.Linq;
-using OpenRA.Activities;
 using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Primitives;
@@ -128,15 +127,13 @@ namespace OpenRA.Mods.YR.Traits
 		[Sync]
 		int hangDistance;
 
-		// What the beam has stopped but the vehicle has yet to end, and the cell it was last on its way to, as it still
-		// moves by itself until then.
-		Activity stopped;
-
+		// The cell the vehicle was last on its way to while it ends what the beam has stopped, as it still moves by itself
+		// until then.
 		[Sync]
 		CPos stoppingAt;
 
-		// Whether the beam ended a harvest, which goes on once the beam has let go, as nothing else starts it again and
-		// its owner may never have ordered it.
+		// Whether the beam ended a harvest, or one that waited its turn, which goes on once the beam has let go, as nothing
+		// else starts it again and its owner may never have ordered it.
 		[Sync]
 		bool resumesHarvest;
 
@@ -200,7 +197,6 @@ namespace OpenRA.Mods.YR.Traits
 			{
 				stoppingToken = self.GrantCondition(Info.StoppingCondition);
 				stoppingAt = mobile.ToCell;
-				resumesHarvest = self.CurrentActivity is FindAndDeliverResources;
 				Stop(self);
 			}
 		}
@@ -260,8 +256,9 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 			}
 
-			// Something other than an order may have given it more to do, which the beam stops too.
-			if (self.CurrentActivity != stopped)
+			// What the beam has stopped may give the vehicle more to do as it ends, as a repair sends it to the depot's rally
+			// point, and so may something else, such as a nudge: the beam stops that too.
+			if (!self.IsIdle)
 				Stop(self);
 
 			if (!self.IsIdle || IsUnderLiftedVehicle(self, mobile.ToCell))
@@ -274,8 +271,12 @@ namespace OpenRA.Mods.YR.Traits
 
 		void Stop(Actor self)
 		{
+			// A harvest waits behind a new harvester's drive out of its factory, and the engine queues one behind an unloading
+			// that ends, cancelled or not.
+			for (var activity = self.CurrentActivity; activity != null; activity = activity.NextActivity)
+				resumesHarvest |= activity is FindAndDeliverResources;
+
 			self.CancelActivity();
-			stopped = self.CurrentActivity;
 		}
 
 		void TickLifted(Actor self)
@@ -390,7 +391,6 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			LetGo();
 			lastHolder = null;
-			stopped = null;
 
 			if (stoppingToken != Actor.InvalidConditionToken)
 				stoppingToken = self.RevokeCondition(stoppingToken);

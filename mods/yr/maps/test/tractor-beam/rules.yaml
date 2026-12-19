@@ -69,13 +69,18 @@ beamairgun:
 	Armament@test:
 		Weapon: BeamAirGun
 
-# transport-lifted's IFV outlasts its case, as miner-goes-back's miner does.
+# transport-lifted's IFV outlasts its case, as the miners do.
 fv:
 	Inherits@testlift: ^TestLift
 	Health:
 		HP: 100000
 
 harv:
+	Inherits@testlift: ^TestLift
+	Health:
+		HP: 100000
+
+smin:
 	Inherits@testlift: ^TestLift
 	Health:
 		HP: 100000
@@ -116,3 +121,24 @@ napowr:
 	Building:
 		Dimensions: 2,2
 		Footprint: xx xx
+
+# new-miner-goes-out's factory and lifted-off-depot's depot are as our rules size them before the import, whatever size
+# it gives them, and each sends what leaves it on to a rally point twelve cells away: the miner is taken well before it
+# gets there, and the tank would drive out of the beam's reach. A repair step is short, as the beam lifts the tank only
+# once the step it interrupts is over.
+naweap:
+	Building:
+		Dimensions: 5,3
+		Footprint: xxxx= xxxx= xxxx=
+	RallyPoint:
+		Path: 17,1
+
+nadept:
+	Building:
+		Dimensions: 4,3
+		Footprint: x=== x=== x===
+	RallyPoint:
+		Path: 2,13
+	RepairsUnits:
+		Interval: 30
+		HpPerStep: 70

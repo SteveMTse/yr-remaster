@@ -1830,19 +1830,25 @@ Context: the engine lets nothing cut short a step between two cells, nor the dri
 factory, a transport or a bunker. The first hold cancelled what the vehicle was doing and
 paused its `Mobile` at once, so such a drive stayed pending through the lift and went on
 once the vehicle had landed elsewhere: it jumped back to where the beam had taken it.
-Decision: the first hold cancels the vehicle's activities and grants `stopping`, on which
-it takes no order, and `Tractable` lifts it, granting `lifted`, on the first tick it is
-idle. Whatever else gives it an activity before that, such as a nudge, is cancelled too.
-Two vehicles never hang over one cell, where they would come down on each other: a beam
-waits to lift one while another hangs above it, and draws none to where another hangs. A
-harvester taken from its harvest goes back to it once let go, unless its owner told it to
-stop or attack while it hung, as nothing else starts a harvest again (D-053).
+Decision: the first hold grants `stopping`, on which the vehicle takes no order, and until
+it is idle `Tractable` cancels on every tick whatever it finds it doing: what the beam
+interrupted, what that queues as it ends, such as a repair's drive to the depot's rally
+point, and whatever else gives it an activity, such as a nudge. On the first tick it is
+idle it is lifted, which grants `lifted`. Two vehicles never hang over one cell, where they
+would come down on each other: a beam waits to lift one while another hangs above it, and
+draws none to where another hangs. A harvester taken from its harvest, or from what stands
+before one, such as its drive out of the factory, goes out to harvest once let go, unless
+its owner told it to stop or attack while it hung, as nothing else starts a harvest again
+(D-053).
 Rejected: an activity of our own that waits behind the drive and lifts the vehicle, which
 an order or a nudge would cancel; pausing `Mobile` without cancelling, which leaves the
 drive pending just the same; landing the vehicle at the drive's end, against what the
 player sees.
 Consequences: a beam takes a vehicle a moment later, up to a second on a slow one that has
-just begun a step, and a frozen, sold or killed vehicle ends the wait as it ends a lift.
+just begun a step. One under repair first waits out the repair's step and leaves the depot,
+where the engine lets no vehicle stay. A frozen, sold or killed vehicle ends the wait as it
+ends a lift, and a robot tank that loses its control centre in the middle of a step is held
+on the ground, since its step can't end.
 
 ## D-111 — A lifted vehicle hangs where the beam can still fire (2026-12-19, M4)
 Context: a beam holds a vehicle only while its weapon goes on hitting it, and the engine

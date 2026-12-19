@@ -47,12 +47,13 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   while the first still holds it, and take it once the first lets go, but only once it is no
   higher than `MaxTakeHeight`, 128 leptons: no beam takes a vehicle that is still falling from
   higher up, as the original's has no effect on a unit already in the air (D-107).
-- **Stopped.** The first hold cancels what the vehicle was doing and grants `stopping`, on which
-  it takes no order, since each would give it more to do. The engine lets nothing cut short a step
+- **Stopped.** The first hold grants `stopping`, on which the vehicle takes no order, since each
+  would give it more to do, and cancels what it is doing. The engine lets nothing cut short a step
   between two cells, nor the drive out of a factory or a transport or back out of a bunker, so the
   vehicle ends that first. Lifted before, it would go on with the drive once it has landed, and
-  jump back to where the beam took it. Whatever else gives it an activity meanwhile, such as a
-  nudge from a unit it blocks, is cancelled as well (D-110).
+  jump back to where the beam took it. What it does is cancelled again on every tick until it is
+  idle: a cancelled repair would send it on to the depot's rally point, and a unit it blocks may
+  nudge it (D-110).
 - **Rising and drawn.** On the first tick it is idle, the vehicle rises at its climb speed to its
   lift height, then is drawn towards the beam's firer at its drag speed, until its centre is
   `HangDistance` from the firer's, where it hangs, or just outside the beam's minimum range where
@@ -78,12 +79,15 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   lands where it can't stand, and the beam that let it go gets the kill.
 - **Back to work.** A harvester taken from its harvest goes back to it once the beam has let go and
   it is on the ground, as a harvest is the one thing a vehicle does that its owner didn't order and
-  nothing else starts again. An order it takes while it hangs, to stop or to attack, or a new owner
-  ends that. Every other vehicle stays where it lands, without the order it had.
+  nothing else starts again. So does one whose harvest was still to come: a new one on its way out
+  of the factory, or one that unloads. An order it takes while it hangs, to stop or to attack, or a
+  new owner ends that. Every other vehicle stays where it lands, without the order it had.
 - **Moved by anything else**, such as a chronoshift or a script's teleport, the vehicle is let go
   where it now is, and falls from there if it is in the air.
 - **Passengers** of a lifted transport stay inside through the lift and the landing; killed in the
-  air, the engine kills them with it, as it does an aircraft's.
+  air, the engine kills them with it, as it does an aircraft's. A slave miner's slaves go free, as
+  they do when it is lost on the ground, but out at sea, with no shore beside it, they are lost
+  with it.
 - **The buildings' beam.** The Magnetron's second armament fires its second weapon at buildings
   only, as a wave that harms.
 - **The beams' look.** Both weapons fire `RadBeam`, the desolator's wave, in colours of our
@@ -151,6 +155,7 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
 | The Magnetron killed | The tank falls where it hangs and lands unharmed | The firer's target turns invalid | `falls-unharmed` |
 | The Magnetron stops firing | The tank falls once the window ends | The window | `stop-lets-go` |
 | Let go over water | It is killed as it lands | `CanEnterCell` | `dropped-in-water` |
+| A slave miner let go over water | It is killed as it lands; its slaves come out on a shore beside it, and out at sea are lost with it | `SlaveMinerParent` puts none where it couldn't stand | `slaves-drown`, out at sea |
 | Let go over a building | It is killed as it lands | `CanEnterCell` | `dropped-on-building` |
 | The tank taken under control | It falls, and serves its new owner | `INotifyOwnerChanged` | `vehicle-controlled` |
 | The Magnetron taken under control | Its beam lets go | The firer's target turns invalid | `magnetron-controlled` |
@@ -162,17 +167,21 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
 | A building | Harmed by the second beam | Its armament | `building-harmed` |
 | Teleported while lifted | Let go at once; it stands where it was sent | The position it was left at | `teleported-let-go` |
 | Hit while it drives | It finishes its step, then rises from the centre of the cell it ends on | `Tractable` waits until it is idle | `lifted-while-driving` |
-| Hit while it drives into a bunker, out of one or out of a factory | It ends the drive, then rises, and stays where it lands | `Tractable` waits until it is idle | `lifted-while-entering` |
+| Hit while it drives into a bunker, out of one or out of a factory | It ends the drive, then rises, and stays where it lands | `Tractable` waits until it is idle | `lifted-while-entering` into a bunker, `new-miner-goes-out` out of a factory |
+| Hit while a depot repairs it | The repair's step ends, it leaves the depot's cells and rises there, instead of driving on to the rally point | `Tractable` cancels what the repair queues as it ends | `lifted-off-depot` |
+| A robot tank that loses its control centre in the middle of a step | It is held on the ground, not lifted, until the beam lets go | Its `Mobile` pauses, so its step never ends | — |
 | Ordered while it ends its drive | No order is taken | `RejectsOrders@stopping` | `lifted-while-driving` |
 | Let go before it has ended its drive | It stands where the drive ends, never lifted, and takes orders again | `Release` before `lifted` | `let-go-early` |
-| A soldier ordered into a lifted transport | They wait until it has landed | `Cargo` off on `lifted` | `boarding-refused` |
+| A soldier ordered into a lifted transport | The order comes to nothing; once it has landed, another has them board | `Cargo` off on `lifted` | `boarding-refused` |
 | A slave miner lifted with slaves in or out | No slave goes in or out until it has landed | `SlaveMinerParent` and `SlaveDock` off on `lifted` | the lint |
 | A miner taken from its harvest | It goes back to it once let go, unless told to stop while it hung | `Tractable` queues the harvest again | `miner-goes-back` |
+| A new miner taken on its way out of its factory | It goes out to harvest once let go | Its first harvest waits behind the drive, where `Tractable` finds it | `new-miner-goes-out` |
+| A miner taken while it unloads | The same | The engine queues the next harvest as an unloading ends, cancelled or not | — |
 | Two beams draw two tanks to one place | They hang over cells of their own, and both land unharmed | One vehicle over a cell | `apart-in-the-air` |
 | A beam holds a tank under one that hangs | It stays on the ground until the other has gone | One vehicle over a cell | `none-from-below` |
 | Let go over a vehicle it can't crush | It is killed as it lands | `CanEnterCell` | `none-from-below` |
 | The Magnetron dies as its beam lands | The beam holds nothing, and the vehicle goes on | `Hold` asks whether the firer is in the world | — |
-| Killed while lifted | It dies in the air, with its passengers; our vehicles leave no husk | The engine | — |
+| Killed while lifted | It dies in the air, with its passengers, and a slave miner's slaves go free under it; our vehicles leave no husk | The engine, `SlaveMinerParent` | — |
 | Frozen by a temporal beam | No target for the beam, nor a lifted one for the temporal beam | D-052 | freeze check |
 
 ## Alternatives

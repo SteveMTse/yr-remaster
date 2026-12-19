@@ -66,6 +66,12 @@ Actors:
 	ApproachedBunker: natbnk
 		Owner: Enemy
 		Location: 90,-62
+	MinerFactory: naweap
+		Owner: Enemy
+		Location: 139,-51
+	Depot: nadept
+		Owner: Enemy
+		Location: 125,-67
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 
