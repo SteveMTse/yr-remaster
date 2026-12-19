@@ -21,14 +21,17 @@ namespace OpenRA.Mods.YR.Tests
 	[TestFixture]
 	public class TractableInfoTest
 	{
-		// Checks an actor named "tank" whose Tractable has the fields given, and the lifted condition "lifted" unless they
-		// give one.
+		static readonly (string Key, string Value)[] Conditions =
+		{
+			("StoppingCondition", "stopping"), ("LiftedCondition", "lifted")
+		};
+
+		// Checks an actor named "tank" whose Tractable has the fields given, and the two conditions it needs unless the
+		// fields name them.
 		static void Check(params (string Key, string Value)[] fields)
 		{
-			if (!fields.Any(f => f.Key == "LiftedCondition"))
-				fields = fields.Prepend(("LiftedCondition", "lifted")).ToArray();
-
-			var info = TraitYaml.Load<TractableInfo>(fields);
+			var conditions = Conditions.Where(c => fields.All(f => f.Key != c.Key));
+			var info = TraitYaml.Load<TractableInfo>(conditions.Concat(fields).ToArray());
 			var mobile = TraitYaml.Load<MobileInfo>(("Locomotor", "tracked"));
 			info.RulesetLoaded(null, new ActorInfo("tank", mobile, info));
 		}
@@ -59,16 +62,19 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.DoesNotThrow(() => Check(("AirborneHeight", "4c0"), ("LiftHeight", "2c0")));
 		}
 
-		[Test]
-		public void AnEmptyLiftedConditionIsRefused()
+		[TestCase("StoppingCondition")]
+		[TestCase("LiftedCondition")]
+		public void AnEmptyConditionIsRefused(string field)
 		{
-			AssertRefused("LiftedCondition", "");
+			AssertRefused(field, "");
 		}
 
-		[Test]
-		public void ALiftedConditionIsRequired()
+		[TestCase("StoppingCondition")]
+		[TestCase("LiftedCondition")]
+		public void BothConditionsAreRequired(string missing)
 		{
-			Assert.Catch<YamlException>(() => TraitYaml.Load<TractableInfo>());
+			var other = Conditions.Single(c => c.Key != missing);
+			Assert.Catch<YamlException>(() => TraitYaml.Load<TractableInfo>(other));
 		}
 
 		[TestCase("LiftHeight", "0")]

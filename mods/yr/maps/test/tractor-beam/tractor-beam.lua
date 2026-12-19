@@ -5,8 +5,8 @@
    It plays itself. Run
      tools/testmaps/run_test_map.py tractor-beam
    which starts the game on this map and prints the "TEST tractor-beam" lines of the lua log.
-   Tester owns the Magnetrons and the guns; Enemy owns the vehicles they lift, the infantry, the bunker and the other
-   buildings. Every case has a lane of its own, but for the six that go on in an earlier case's lane:
+   Tester owns the Magnetrons and the guns; Enemy owns the vehicles they lift, the infantry, the bunkers and the other
+   buildings. Every case has a lane of its own, but for the seven that use an earlier case's:
      built-at-factory       the Yuri war factory trains a Magnetron for Tester;
      lifts                  a Magnetron's beam takes a tank up to its lift height;
      air-target             lifted, the tank is a target for an anti-air gun and none for a ground gun;
@@ -27,7 +27,17 @@
      infantry-not-lifted    a Magnetron can't aim at a soldier, and can at a tank;
      building-harmed        its second beam harms a building;
      teleported-let-go      a lifted tank the script teleports is let go at once and stands where it was sent;
-     lifted-while-driving   a tank the beam hits as it drives finishes its step, and rises from the cell it ends on.
+     lifted-while-driving   a tank the beam hits as it drives finishes its step, taking no order, and rises from the
+                            cell it ends on;
+     let-go-early           let go before it has finished that step, the tank isn't lifted, and takes orders again;
+     miner-goes-back        a miner the beam takes from its harvest goes back to it once let go, but not when told to
+                            stop while it hung;
+     apart-in-the-air       two tanks drawn to the same place by two Magnetrons hang over cells of their own, and both
+                            land unharmed;
+     none-from-below        a tank under one that hangs stays on the ground while a second beam holds it, and rises once
+                            the first is gone;
+     lifted-while-entering  a tank the beam hits as it drives into a bunker, drawn away and let go, stays on the centre
+                            of the cell it lands on.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each lane as its case begins, so a run can also be watched.
    The map's rules fix every number a case counts on: the test tank's lift, its gun and its strength, the beams'
@@ -35,8 +45,8 @@
 ]]
 
 -- The Yuri war factory, with the radar and power it needs, and Enemy's buildings: the power plant a tank is dropped
--- on, the bunker that holds a tank, and the building the second beam harms.
--- luacheck: read globals Factory Obstacle EnemyBunker HarmedBuilding
+-- on, the bunker that holds a tank, the one a tank is hit on its way into, and the building the second beam harms.
+-- luacheck: read globals Factory Obstacle EnemyBunker ApproachedBunker HarmedBuilding
 
 Tester = Player.GetPlayer("Tester")
 Enemy = Player.GetPlayer("Enemy")
@@ -74,9 +84,22 @@ HarmingMagnetronCell = CPos.New(95, -3)  -- building-harmed: four cells east of 
 TeleportTankCell = CPos.New(95, 5)
 TeleportMagnetronCell = CPos.New(100, 0)
 TeleportCell = CPos.New(115, -15)        -- fifteen cells east of the Magnetron, beyond its beam's reach
-DrivingTankCell = CPos.New(90, 18)       -- lifted-while-driving: fourteen cells west of its Magnetron, out of reach,
-DrivingGoalCell = CPos.New(102, 6)       -- drives east to two cells short of it
+DrivingTankCell = CPos.New(90, 18)       -- lifted-while-driving and let-go-early: fourteen cells west of its Magnetron,
+DrivingGoalCell = CPos.New(102, 6)       -- out of reach, the tank drives east to two cells short of it
 DrivingMagnetronCell = CPos.New(104, 4)
+MinerCell = CPos.New(101, -49)           -- miner-goes-back
+MinerMagnetronCell = CPos.New(106, -54)
+WestTankCell = CPos.New(104, -41)        -- apart-in-the-air: one tank is drawn from the west, the other from the north,
+WestMagnetronCell = CPos.New(109, -46)   -- each to a point over SharedCell, a cell short of its Magnetron
+NorthTankCell = CPos.New(105, -48)
+NorthMagnetronCell = CPos.New(109, -44)
+SharedCell = CPos.New(108, -45)
+UpperTankCell = CPos.New(112, -38)       -- none-from-below: the first Magnetron draws its tank over the second's, which
+UpperMagnetronCell = CPos.New(117, -43)  -- stands one cell west of it
+LowerTankCell = CPos.New(116, -42)
+LowerMagnetronCell = CPos.New(121, -47)
+EnteringTankCell = CPos.New(89, -61)     -- lifted-while-entering: one cell west of ApproachedBunker
+EnteringMagnetronCell = CPos.New(94, -66)
 WaterTankCell = CPos.New(49, 9)          -- dropped-in-water: six cells apart, the sea's from x 50 to 54 between them
 WaterMagnetronCell = CPos.New(55, 3)
 SeaCell = CPos.New(52, 6)
@@ -162,8 +185,27 @@ end
 -- the lift height; fails the case after LiftTimeout.
 Lift = function(case, magnetron, vehicle, onLifted)
 	magnetron.Attack(vehicle, false)
+	WhenHighUp(case, vehicle, magnetron, onLifted)
+end
+
+-- Calls onHighUp() once the Magnetron's beam holds the vehicle at the lift height; fails the case after LiftTimeout.
+WhenHighUp = function(case, vehicle, magnetron, onHighUp)
 	TestMap.Poll(1, LiftTimeout, function() return IsHeldBy(vehicle, magnetron) and Height(vehicle) >= LiftHeight end,
-		onLifted, function() TestMap.Report(case, false, "the beam never lifted the vehicle to its lift height") end)
+		onHighUp, function() TestMap.Report(case, false, "the beam never lifted the vehicle to its lift height") end)
+end
+
+-- Calls onHeld() once the Magnetron's beam holds the vehicle, lifted or not; fails the case after HitTimeout.
+WhenHeldBy = function(case, vehicle, magnetron, onHeld)
+	TestMap.Poll(1, HitTimeout, function() return IsHeldBy(vehicle, magnetron) end, onHeld,
+		function() TestMap.Report(case, false, "the beam never held the vehicle") end)
+end
+
+-- Waits until the beam has drawn the vehicle in to the hang distance, and calls onDrawn(); fails the case after
+-- DrawTimeout.
+WhenDrawnIn = function(case, vehicle, magnetron, onDrawn)
+	local near = HangDistance + DragSpeed
+	TestMap.Poll(1, DrawTimeout, function() return GroundDistanceSquared(vehicle, magnetron) <= near * near end,
+		onDrawn, function() TestMap.Report(case, false, "the beam never drew the vehicle in") end)
 end
 
 -- Calls onLetGo() once no beam holds the vehicle, looking every tick; fails the case with failure after ticks.
@@ -708,10 +750,9 @@ RunBuildingHarmed = function(onDone)
 	end)
 end
 
--- A tank the beam first hits as it drives finishes the step it is in, and only then rises, from the centre of the
--- cell it ends on.
-RunLiftedWhileDriving = function(onDone)
-	local case = "lifted-while-driving"
+-- Has a tank drive towards a Magnetron, and calls onHit(tank, magnetron) on the tick the beam first holds it, between
+-- two cells.
+WhenHitWhileDriving = function(case, onHit)
 	TestMap.Look(DrivingTankCell)
 	local tank = CreateHoldingFire("beamtest", Enemy, DrivingTankCell, Angle.East)
 	local magnetron = CreateHoldingFire("tele", Tester, DrivingMagnetronCell, Angle.West)
@@ -721,37 +762,262 @@ RunLiftedWhileDriving = function(onDone)
 		tank.Move(DrivingGoalCell)
 		TestMap.Poll(1, MoveTimeout, inReach, function()
 			magnetron.Attack(tank, false)
-			TestMap.Poll(1, HitTimeout, function() return tank.IsLifted end, function()
-				local hit = tank.CenterPosition
+			WhenHeldBy(case, tank, magnetron, function()
 				if IsOnCellCentre(tank) then
 					TestMap.Report(case, false, "the beam took the tank as it stood on a cell's centre, which shows "
 						.. "nothing: the lane needs moving")
+				else
+					onHit(tank, magnetron)
+				end
+			end)
+		end, function() TestMap.Report(case, false, "the tank never came into the beam's reach") end)
+	end)
+end
+
+-- A tank the beam first hits as it drives finishes the step it is in, taking no order, and only then rises, from the
+-- centre of the cell it ends on.
+RunLiftedWhileDriving = function(onDone)
+	local case = "lifted-while-driving"
+	WhenHitWhileDriving(case, function(tank, magnetron)
+		local hit = tank.CenterPosition
+		if tank.AcceptsOrder("Attack") or tank.AcceptsOrder("Stop") then
+			TestMap.Report(case, false, "held but not lifted yet, the tank takes an order")
+			return
+		end
+
+		TestMap.Poll(1, LiftTimeout, function() return Height(tank) > 0 end, function()
+			local rise = tank.CenterPosition
+			if not IsOnCellCentre(tank) then
+				TestMap.Report(case, false, "it rose between cells, at " .. tostring(rise))
+				return
+			end
+
+			local offset = rise - hit
+			if offset.X * offset.X + offset.Y * offset.Y > CellStep * CellStep then
+				TestMap.Report(case, false, "it drove on past the end of its step, to " .. tostring(tank.Location))
+				return
+			end
+
+			TestMap.Report(case, true, "hit between cells at " .. tostring(hit) .. ", it finished its step and rose "
+				.. "from the centre of " .. tostring(tank.Location))
+
+			-- The beam would hold the tank for good.
+			magnetron.Destroy()
+			tank.Destroy()
+			onDone()
+		end, function() TestMap.Report(case, false, "the tank never rose") end)
+	end)
+end
+
+-- Let go between two cells, a tank is never lifted: it finishes its step and takes orders again.
+RunLetGoEarly = function(onDone)
+	local case = "let-go-early"
+	WhenHitWhileDriving(case, function(tank, magnetron)
+		magnetron.Kill()
+
+		-- A step takes about a second, and the beam lifts a vehicle as its step ends.
+		TestMap.Poll(1, HoldWatch, function() return tank.IsLifted end,
+			function() TestMap.Report(case, false, "let go before it had stopped, the tank was lifted") end,
+			function()
+				if not IsOnCellCentre(tank) then
+					TestMap.Report(case, false, "let go, the tank stands between cells, at "
+						.. tostring(tank.CenterPosition))
+				elseif not tank.AcceptsOrder("Move") then
+					TestMap.Report(case, false, "let go, the tank takes no orders")
+				else
+					TestMap.Report(case, true, "let go between two cells, the tank finished its step, and takes orders "
+						.. "again")
+					tank.Destroy()
+					onDone()
+				end
+			end)
+	end)
+end
+
+-- A miner harvests from the moment it is made, here in vain, as the map has no ore. Nothing but the beam that ended its
+-- harvest can start it again, and a stop from its owner while it hangs ends it for good.
+RunMinerGoesBack = function(onDone)
+	local case = "miner-goes-back"
+	TestMap.Look(MinerCell)
+	local miner = CreateHoldingFire("harv", Enemy, MinerCell, Angle.East)
+	local magnetron = CreateHoldingFire("tele", Tester, MinerMagnetronCell, Angle.West)
+
+	-- Lifts the miner, does whileLifted() to it, has the Magnetron stop, and calls onLanded() once the miner is down.
+	local liftAndDrop = function(whileLifted, onLanded)
+		Lift(case, magnetron, miner, function()
+			if not miner.IsIdle then
+				TestMap.Report(case, false, "the miner went on harvesting in the air")
+				return
+			end
+
+			whileLifted()
+			magnetron.PressStop()
+			WhenLetGo(case, miner, BeamWindow + LetGoTicks, function()
+				WhenLanded(case, miner, onLanded, "let go, the miner never landed")
+			end, "stopped, the Magnetron never let the miner go")
+		end)
+	end
+
+	Trigger.AfterDelay(SettleDelay, function()
+		if miner.IsIdle then
+			TestMap.Report(case, false, "the miner wasn't harvesting before the beam took it, which shows nothing")
+			return
+		end
+
+		liftAndDrop(function() end, function()
+			-- It lands, and the harvest starts, in the trait's tick, which comes after its activities'.
+			if miner.IsIdle then
+				TestMap.Report(case, false, "let go, the miner stayed idle")
+				return
+			end
+
+			liftAndDrop(function() miner.PressStop() end, function()
+				if not miner.IsIdle then
+					TestMap.Report(case, false, "told to stop while it hung, the miner went back to its harvest")
 					return
 				end
 
-				TestMap.Poll(1, LiftTimeout, function() return Height(tank) > 0 end, function()
-					local rise = tank.CenterPosition
-					if not IsOnCellCentre(tank) then
-						TestMap.Report(case, false, "it rose between cells, at " .. tostring(rise))
-						return
-					end
+				TestMap.Report(case, true, "let go, the miner went back to its harvest, and told to stop while it hung "
+					.. "it stayed idle")
+				onDone()
+			end)
+		end)
+	end)
+end
 
-					local offset = rise - hit
-					if offset.X * offset.X + offset.Y * offset.Y > CellStep * CellStep then
-						TestMap.Report(case, false, "it drove on past the end of its step, to " .. tostring(tank.Location))
-						return
-					end
+-- Two Magnetrons each draw a tank to a point over SharedCell. One gets there, the other stops over the cell before, and
+-- both land unharmed, where over one cell the first to come down would be killed by the other above it.
+RunApartInTheAir = function(onDone)
+	local case = "apart-in-the-air"
+	TestMap.Look(SharedCell)
+	local westTank = CreateHoldingFire("beamtest", Enemy, WestTankCell, Angle.East)
+	local northTank = CreateHoldingFire("beamtest", Enemy, NorthTankCell, Angle.East)
+	local westMagnetron = CreateHoldingFire("tele", Tester, WestMagnetronCell, Angle.West)
+	local northMagnetron = CreateHoldingFire("tele", Tester, NorthMagnetronCell, Angle.West)
 
-					TestMap.Report(case, true, "hit between cells at " .. tostring(hit) .. ", it finished its step and "
-						.. "rose from the centre of " .. tostring(tank.Location))
+	Trigger.AfterDelay(SettleDelay, function()
+		Lift(case, westMagnetron, westTank, function()
+			WhenDrawnIn(case, westTank, westMagnetron, function()
+				if westTank.Location ~= SharedCell then
+					TestMap.Report(case, false, "the first tank hangs over " .. tostring(westTank.Location)
+						.. ", not the cell the second is drawn to, which shows nothing")
+					return
+				end
 
-					-- The beam would hold the tank for good.
-					magnetron.Destroy()
-					tank.Destroy()
-					onDone()
-				end, function() TestMap.Report(case, false, "the tank never rose") end)
-			end, function() TestMap.Report(case, false, "the beam never took the driving tank") end)
-		end, function() TestMap.Report(case, false, "the tank never came into the beam's reach") end)
+				Lift(case, northMagnetron, northTank, function()
+					-- The second tank would be over the same cell well before this ends.
+					local sharing = function() return northTank.Location == westTank.Location end
+					TestMap.Poll(1, HoldWatch + StayWatch, sharing,
+						function() TestMap.Report(case, false, "both tanks hang over " .. tostring(SharedCell)) end,
+						function()
+							local over = northTank.Location
+							if not (IsHeldBy(westTank, westMagnetron) and IsHeldBy(northTank, northMagnetron)) then
+								TestMap.Report(case, false, "a beam let its tank go")
+								return
+							end
+
+							westMagnetron.Kill()
+							northMagnetron.Kill()
+							WhenLanded(case, westTank, function()
+								WhenLanded(case, northTank, function()
+									TestMap.Report(case, true, "the tanks hung over " .. tostring(SharedCell) .. " and "
+										.. tostring(over) .. ", and both landed unharmed")
+									onDone()
+								end, "let go, the second tank never landed")
+							end, "let go, the first tank never landed")
+						end)
+				end)
+			end)
+		end)
+	end)
+end
+
+-- The second beam holds the tank under the one that hangs, but lifts it only once the cell above is clear. The tank
+-- that hung there comes down on it when its Magnetron dies, and is killed, as it can't crush the one below.
+RunNoneFromBelow = function(onDone)
+	local case = "none-from-below"
+	TestMap.Look(LowerTankCell)
+	local upper = CreateHoldingFire("beamtest", Enemy, UpperTankCell, Angle.East)
+	local lower = CreateHoldingFire("beamtest", Enemy, LowerTankCell, Angle.East)
+	local upperMagnetron = CreateHoldingFire("tele", Tester, UpperMagnetronCell, Angle.West)
+	local lowerMagnetron = CreateHoldingFire("tele", Tester, LowerMagnetronCell, Angle.West)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		Lift(case, upperMagnetron, upper, function()
+			WhenDrawnIn(case, upper, upperMagnetron, function()
+				if upper.Location ~= lower.Location then
+					TestMap.Report(case, false, "the first tank hangs over " .. tostring(upper.Location)
+						.. ", not over the second, which shows nothing")
+					return
+				end
+
+				lowerMagnetron.Attack(lower, false)
+				WhenHeldBy(case, lower, lowerMagnetron, function()
+					TestMap.Poll(1, StayWatch, function() return lower.IsLifted end,
+						function() TestMap.Report(case, false, "the tank below was lifted into the one above") end,
+						function()
+							if not IsHeldBy(lower, lowerMagnetron) then
+								TestMap.Report(case, false, "the second beam let go of the tank below")
+								return
+							end
+
+							upperMagnetron.Kill()
+							WhenDead(case, upper, function()
+								WhenHighUp(case, lower, lowerMagnetron, function()
+									TestMap.Report(case, true, "held on the ground while another hung above it, the "
+										.. "tank below rose once that one had come down on it and died")
+
+									-- The beam would hold the tank for good.
+									lowerMagnetron.Destroy()
+									lower.Destroy()
+									onDone()
+								end)
+							end, "let go over the tank below, the tank above wasn't killed")
+						end)
+				end)
+			end)
+		end)
+	end)
+end
+
+-- Driving into a bunker, a tank is between two cells, and the beam that hits it there sends it back to its own. A drive
+-- back that outlasted the lift would carry the tank off again after its landing, so the case waits until it is idle.
+RunLiftedWhileEntering = function(onDone)
+	local case = "lifted-while-entering"
+	TestMap.Look(EnteringTankCell)
+	local tank = CreateHoldingFire("beamtest", Enemy, EnteringTankCell, Angle.East)
+	local magnetron = CreateHoldingFire("tele", Tester, EnteringMagnetronCell, Angle.West)
+
+	local checkStaysWhereItLands = function()
+		local landed = tank.Location
+		if landed == EnteringTankCell then
+			TestMap.Report(case, false, "the beam never drew the tank off its cell, which shows nothing")
+			return
+		end
+
+		TestMap.Poll(1, MoveTimeout, function() return tank.IsIdle end, function()
+			if tank.Location ~= landed or not IsOnCellCentre(tank) then
+				TestMap.Report(case, false, "landed on " .. tostring(landed) .. ", the tank came to rest at "
+					.. tostring(tank.CenterPosition) .. ", in " .. tostring(tank.Location))
+				return
+			end
+
+			TestMap.Report(case, true, "hit on its way into the bunker and drawn away, the tank stayed on the centre "
+				.. "of " .. tostring(landed) .. ", where it landed")
+			onDone()
+		end, function() TestMap.Report(case, false, "landed, the tank never came to rest") end)
+	end
+
+	Trigger.AfterDelay(SettleDelay, function()
+		tank.EnterBunker(ApproachedBunker)
+		TestMap.Poll(1, MoveTimeout, function() return not IsOnCellCentre(tank) end, function()
+			Lift(case, magnetron, tank, function()
+				WhenDrawnIn(case, tank, magnetron, function()
+					magnetron.Kill()
+					WhenLanded(case, tank, checkStaysWhereItLands, "let go, the tank never landed")
+				end)
+			end)
+		end, function() TestMap.Report(case, false, "the tank never started into the bunker") end)
 	end)
 end
 
@@ -761,9 +1027,11 @@ WorldLoaded = function()
 	TestMap.Start("tractor-beam", { "built-at-factory", "lifts", "air-target", "drawn-in", "move-refused",
 		"fires-while-lifted", "falls-unharmed", "stop-lets-go", "dropped-in-water", "dropped-on-building",
 		"vehicle-controlled", "magnetron-controlled", "first-beam-holds", "falling-not-taken", "bunkered-stays",
-		"transport-lifted", "infantry-not-lifted", "building-harmed", "teleported-let-go", "lifted-while-driving" })
+		"transport-lifted", "infantry-not-lifted", "building-harmed", "teleported-let-go", "lifted-while-driving",
+		"let-go-early", "miner-goes-back", "apart-in-the-air", "none-from-below", "lifted-while-entering" })
 	TestMap.RunInTurn({ RunBuiltAtFactory, RunLifts, RunAirTarget, RunDrawnIn, RunMoveRefused, RunFiresWhileLifted,
 		RunFallsUnharmed, RunStopLetsGo, RunDroppedInWater, RunDroppedOnBuilding, RunVehicleControlled,
 		RunMagnetronControlled, RunFirstBeamHolds, RunFallingNotTaken, RunBunkeredStays, RunTransportLifted,
-		RunInfantryNotLifted, RunBuildingHarmed, RunTeleportedLetGo, RunLiftedWhileDriving })
+		RunInfantryNotLifted, RunBuildingHarmed, RunTeleportedLetGo, RunLiftedWhileDriving, RunLetGoEarly,
+		RunMinerGoesBack, RunApartInTheAir, RunNoneFromBelow, RunLiftedWhileEntering })
 end

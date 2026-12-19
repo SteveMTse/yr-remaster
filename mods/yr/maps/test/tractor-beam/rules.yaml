@@ -9,11 +9,23 @@ Player:
 	ClassicProductionQueue@Vehicle:
 		BuildDurationModifier: 5
 
-# The test tank: a Rhino with a gun of the test's own, which a beam lifts to a height of one and a half cells, a
-# thirty-second of a cell a tick, draws in a sixteenth of a cell a tick to one and a half cells from its Magnetron, and
-# lets fall twice as fast as it rose. It is an air target from 832 up, and no beam takes it above half a cell.
+# The lift of every vehicle the cases time: to a height of one and a half cells, a thirty-second of a cell a tick, then
+# in to one and a half cells from its Magnetron, a sixteenth of a cell a tick, and down twice as fast as it rose. It is
+# an air target from 832 up, and no beam takes it above half a cell.
+^TestLift:
+	Tractable:
+		LiftHeight: 1536
+		ClimbSpeed: 32
+		CrashSpeed: 32
+		DragSpeed: 64
+		HangDistance: 1536
+		AirborneHeight: 832
+		MaxTakeHeight: 512
+
+# The test tank: a Rhino with a gun of the test's own.
 beamtest:
 	Inherits: htnk
+	Inherits@testlift: ^TestLift
 	-Armament@primary:
 	-Armament@elite:
 	-WithVoxelBarrel:
@@ -26,14 +38,6 @@ beamtest:
 		LocalOffset: 768,0,512
 	Health:
 		HP: 100000
-	Tractable:
-		LiftHeight: 1536
-		ClimbSpeed: 32
-		CrashSpeed: 32
-		DragSpeed: 64
-		HangDistance: 1536
-		AirborneHeight: 832
-		MaxTakeHeight: 512
 
 # falling-not-taken's tank falls no faster than it rises, so that the second Magnetron's beam hits it at least once
 # while it is still above the height a beam takes a vehicle from.
@@ -65,18 +69,16 @@ beamairgun:
 	Armament@test:
 		Weapon: BeamAirGun
 
-# transport-lifted's IFV rises and falls as the test tank does, and outlasts its case.
+# transport-lifted's IFV outlasts its case, as miner-goes-back's miner does.
 fv:
+	Inherits@testlift: ^TestLift
 	Health:
 		HP: 100000
-	Tractable:
-		LiftHeight: 1536
-		ClimbSpeed: 32
-		CrashSpeed: 32
-		DragSpeed: 64
-		HangDistance: 1536
-		AirborneHeight: 832
-		MaxTakeHeight: 512
+
+harv:
+	Inherits@testlift: ^TestLift
+	Health:
+		HP: 100000
 
 # The Magnetrons and the Rhinos outlast every case.
 tele:

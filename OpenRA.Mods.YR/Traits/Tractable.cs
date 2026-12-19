@@ -10,6 +10,8 @@
 #endregion
 
 using System.Linq;
+using OpenRA.Activities;
+using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Primitives;
 using OpenRA.Traits;
@@ -26,17 +28,24 @@ namespace OpenRA.Mods.YR.Traits
 	[Desc("Lets the beams of TractorBeamWarhead weapons lift the vehicle, draw it towards their firer and let it fall",
 		"(docs/design/tractor-beam.md). The first beam that hits it holds it; no beam takes it while it is higher",
 		"than MaxTakeHeight, as when it falls from a beam, nor while a trait such as Bunkerable keeps it on the",
-		"ground. Once it stands still on one cell it rises at ClimbSpeed to LiftHeight, then is drawn at DragSpeed",
-		"towards the beam's firer until it is HangDistance from it. A beam lets go once its hits stop, or at once",
-		"when its firer dies, leaves the world or changes hands, or the vehicle changes hands or is moved by",
-		"anything else; the vehicle then falls at ClimbSpeed plus CrashSpeed to the centre of the cell under it. It",
-		"lands unharmed where it could drive onto that cell, and is killed anywhere else. Its Mobile must pause on",
+		"ground. The beam stops what the vehicle is doing, and lifts it once that has ended: it rises at ClimbSpeed",
+		"to LiftHeight, then is drawn at DragSpeed towards the beam's firer until it is HangDistance from it. No two",
+		"vehicles are lifted over one cell. A beam lets go once its hits stop, or at once when its firer dies, leaves",
+		"the world or changes hands, or the vehicle changes hands or is moved by anything else; the vehicle then falls",
+		"at ClimbSpeed plus CrashSpeed to the centre of the cell under it. It lands unharmed where it could drive onto",
+		"that cell, and is killed anywhere else. A harvester goes back to its harvest. The vehicle must take no orders",
+		"on StoppingCondition, as each would give it more to do before it is lifted, and its Mobile must pause on",
 		"LiftedCondition, which the CheckTractableActors lint checks.")]
 	public class TractableInfo : ConditionalTraitInfo, Requires<MobileInfo>
 	{
 		[FieldLoader.Require]
 		[GrantedConditionReference]
-		[Desc("The condition to grant from the first hold until the vehicle is back on the ground.")]
+		[Desc("The condition to grant from the first hold until what the vehicle was doing has ended.")]
+		public readonly string StoppingCondition = null;
+
+		[FieldLoader.Require]
+		[GrantedConditionReference]
+		[Desc("The condition to grant from when the vehicle is lifted until it is back on the ground.")]
 		public readonly string LiftedCondition = null;
 
 		[GrantedConditionReference]
@@ -72,10 +81,8 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			base.RulesetLoaded(rules, ai);
 
-			if (string.IsNullOrEmpty(LiftedCondition))
-				throw new YamlException($"Actor type `{ai.Name}`: {nameof(Tractable)}'s {nameof(LiftedCondition)} "
-					+ "must be a condition's name, but was empty.");
-
+			CheckNamed(ai, nameof(StoppingCondition), StoppingCondition);
+			CheckNamed(ai, nameof(LiftedCondition), LiftedCondition);
 			CheckAtLeast(ai, nameof(LiftHeight), LiftHeight.Length, 1);
 			CheckAtLeast(ai, nameof(ClimbSpeed), ClimbSpeed, 1);
 			CheckAtLeast(ai, nameof(AirborneHeight), AirborneHeight.Length, 1);
@@ -87,6 +94,13 @@ namespace OpenRA.Mods.YR.Traits
 
 		public override object Create(ActorInitializer init) { return new Tractable(this); }
 
+		static void CheckNamed(ActorInfo ai, string field, string condition)
+		{
+			if (string.IsNullOrEmpty(condition))
+				throw new YamlException($"Actor type `{ai.Name}`: {nameof(Tractable)}'s {field} "
+					+ "must be a condition's name, but was empty.");
+		}
+
 		static void CheckAtLeast(ActorInfo ai, string field, int value, int least)
 		{
 			if (value < least)
@@ -95,7 +109,7 @@ namespace OpenRA.Mods.YR.Traits
 		}
 	}
 
-	public class Tractable : ConditionalTrait<TractableInfo>, ITick, ISync, INotifyOwnerChanged
+	public class Tractable : ConditionalTrait<TractableInfo>, ITick, ISync, IResolveOrder, INotifyOwnerChanged
 	{
 		Mobile mobile;
 		IPreventsLift[] preventsLift;
@@ -109,24 +123,34 @@ namespace OpenRA.Mods.YR.Traits
 		[Sync]
 		int holdUntil;
 
-		// The cell the step the vehicle was in when first held ends on, where it waits to be lifted.
-		[Sync]
-		CPos stepEnd;
+		// What the beam has stopped but the vehicle has yet to end, and the cell it was last on its way to, as it still
+		// moves by itself until then.
+		Activity stopped;
 
-		// Whether the trait, not Mobile, places the vehicle, and where it last placed it.
 		[Sync]
-		bool moving;
+		CPos stoppingAt;
 
+		// Whether the beam ended a harvest, which goes on once the beam has let go, as nothing else starts it again and
+		// its owner may never have ordered it.
+		[Sync]
+		bool resumesHarvest;
+
+		// Where the trait last placed the lifted vehicle.
 		[Sync]
 		WPos placed;
 
+		int stoppingToken = Actor.InvalidConditionToken;
 		int liftedToken = Actor.InvalidConditionToken;
 		int airborneToken = Actor.InvalidConditionToken;
 
 		public Tractable(TractableInfo info)
 			: base(info) { }
 
-		/// <summary>Whether the vehicle is lifted: from the first hold until it is back on the ground.</summary>
+		/// <summary>Whether a beam has stopped the vehicle, which has yet to end what it was doing.</summary>
+		[Sync]
+		public bool IsStopping => stoppingToken != Actor.InvalidConditionToken;
+
+		/// <summary>Whether the vehicle is lifted, from when it has stopped until it is back on the ground.</summary>
 		[Sync]
 		public bool IsLifted => liftedToken != Actor.InvalidConditionToken;
 
@@ -136,11 +160,17 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>
 		/// Holds <paramref name="self"/> with <paramref name="firer"/>'s beam for the next <paramref name="window"/>
 		/// ticks, unless another beam holds it, or no beam does and it can't be taken. The first hold stops what the
-		/// vehicle was doing and grants LiftedCondition. A hit from the beam that holds it renews the window.
+		/// vehicle is doing, and the vehicle is lifted once that has ended. Another hit from the same beam renews the
+		/// window.
 		/// </summary>
 		public void Hold(Actor self, Actor firer, int window)
 		{
-			if (IsTraitDisabled || self.IsDead || !self.IsInWorld || firer == null)
+			if (IsTraitDisabled || self.IsDead || !self.IsInWorld)
+				return;
+
+			// A firer that has died or left the world since it fired holds nothing.
+			var beam = Target.FromActor(firer);
+			if (beam.Type != TargetType.Actor)
 				return;
 
 			// Another beam holds it.
@@ -154,17 +184,18 @@ namespace OpenRA.Mods.YR.Traits
 					return;
 
 				holder = firer;
-				holderTarget = Target.FromActor(firer);
+				holderTarget = beam;
 			}
 
 			lastHolder = firer;
 			holdUntil = self.World.WorldTick + window;
 
-			if (!IsLifted)
+			if (!IsStopping && !IsLifted)
 			{
-				self.CancelActivity();
-				stepEnd = mobile.ToCell;
-				liftedToken = self.GrantCondition(Info.LiftedCondition);
+				stoppingToken = self.GrantCondition(Info.StoppingCondition);
+				stoppingAt = mobile.ToCell;
+				resumesHarvest = self.CurrentActivity is FindAndDeliverResources;
+				Stop(self);
 			}
 		}
 
@@ -191,36 +222,60 @@ namespace OpenRA.Mods.YR.Traits
 
 		void ITick.Tick(Actor self)
 		{
-			if (!IsLifted || !self.IsInWorld || self.IsDead)
+			if (!(IsStopping || IsLifted) || !self.IsInWorld || self.IsDead)
 				return;
 
 			// A beam lets go once its hits stop, or at once when its firer dies, leaves the world or changes hands.
 			if (holder != null && (holderTarget.Type != TargetType.Actor || self.World.WorldTick >= holdUntil))
 				LetGo();
 
-			if (!moving)
+			if (IsStopping)
+				TickStopping(self);
+
+			if (IsLifted)
+				TickLifted(self);
+		}
+
+		// The beam lifts the vehicle only once what it was doing has ended. The engine lets nothing cut short a step
+		// between two cells, nor the drive out of a factory or back out of a bunker: lifted before its end, such a drive
+		// would go on once the vehicle is back on the ground, and put it back where the beam took it.
+		void TickStopping(Actor self)
+		{
+			// A vehicle drives from cell to cell, so something else moved it: a chronoshift or a script's teleport.
+			if ((mobile.ToCell - stoppingAt).LengthSquared > 2)
+				LetGo();
+
+			stoppingAt = mobile.ToCell;
+
+			// Let go before it was lifted, so there is nothing to bring down.
+			if (Holder == null)
 			{
-				// Something else moved it while it finished its step: a paused Mobile ends the step on its cell.
-				if (mobile.ToCell != stepEnd)
-					LetGo();
-
-				// Let go before it was ever lifted, so there is nothing to bring down.
-				if (Holder == null)
-				{
-					Release(self);
-					return;
-				}
-
-				// It finishes the step it is in, which nothing can cancel.
-				if (mobile.IsMovingBetweenCells || mobile.CurrentMovementTypes != MovementType.None)
-					return;
-
-				moving = true;
-				placed = self.CenterPosition;
+				Release(self);
+				return;
 			}
 
+			// Something other than an order may have given it more to do, which the beam stops too.
+			if (self.CurrentActivity != stopped)
+				Stop(self);
+
+			if (!self.IsIdle || IsUnderLiftedVehicle(self, mobile.ToCell))
+				return;
+
+			stoppingToken = self.RevokeCondition(stoppingToken);
+			liftedToken = self.GrantCondition(Info.LiftedCondition);
+			placed = self.CenterPosition;
+		}
+
+		void Stop(Actor self)
+		{
+			self.CancelActivity();
+			stopped = self.CurrentActivity;
+		}
+
+		void TickLifted(Actor self)
+		{
 			// Something else moved it, a chronoshift or a script's teleport.
-			if (moving && self.CenterPosition != placed)
+			if (self.CenterPosition != placed)
 				LetGo();
 
 			var map = self.World.Map;
@@ -243,14 +298,17 @@ namespace OpenRA.Mods.YR.Traits
 			}
 
 			var across = pos + step;
+			var cell = map.CellContaining(across);
+			if (cell != mobile.ToCell)
+			{
+				if (map.Contains(cell) && !IsUnderLiftedVehicle(self, cell))
+					mobile.SetLocation(cell, mobile.FromSubCell, cell, mobile.FromSubCell);
+				else
+					across = pos;
+			}
 
 			// The same height above the ground under its new place.
 			var next = new WPos(across.X, across.Y, across.Z - map.DistanceAboveTerrain(across).Length + newHeight);
-
-			var cell = map.CellContaining(next);
-			if (cell != mobile.ToCell && map.Contains(cell))
-				mobile.SetLocation(cell, mobile.FromSubCell, cell, mobile.FromSubCell);
-
 			mobile.SetCenterPosition(self, next);
 			placed = next;
 
@@ -270,10 +328,29 @@ namespace OpenRA.Mods.YR.Traits
 				Land(self);
 		}
 
+		// Two vehicles over one cell would come down on each other, so a beam neither lifts nor draws one to where
+		// another hangs.
+		static bool IsUnderLiftedVehicle(Actor self, CPos cell)
+		{
+			foreach (var other in self.World.ActorMap.GetActorsAt(cell))
+				if (other != self && other.TraitOrDefault<Tractable>() is { IsLifted: true })
+					return true;
+
+			return false;
+		}
+
+		void IResolveOrder.ResolveOrder(Actor self, Order order)
+		{
+			// Its owner has something else in mind for a harvester they order to stop or to attack while it hangs.
+			if (IsLifted)
+				resumesHarvest = false;
+		}
+
 		void INotifyOwnerChanged.OnOwnerChanged(Actor self, Player oldOwner, Player newOwner)
 		{
 			// The beam lets go of a vehicle that changes hands, as the temporal beam does.
 			LetGo();
+			resumesHarvest = false;
 		}
 
 		protected override void TraitDisabled(Actor self)
@@ -307,13 +384,21 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			LetGo();
 			lastHolder = null;
-			moving = false;
+			stopped = null;
+
+			if (stoppingToken != Actor.InvalidConditionToken)
+				stoppingToken = self.RevokeCondition(stoppingToken);
 
 			if (liftedToken != Actor.InvalidConditionToken)
 				liftedToken = self.RevokeCondition(liftedToken);
 
 			if (airborneToken != Actor.InvalidConditionToken)
 				airborneToken = self.RevokeCondition(airborneToken);
+
+			if (resumesHarvest)
+				self.QueueActivity(new FindAndDeliverResources(self));
+
+			resumesHarvest = false;
 		}
 	}
 }

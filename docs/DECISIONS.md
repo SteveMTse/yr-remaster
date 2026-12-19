@@ -1768,7 +1768,7 @@ reach it, as they reach a unit in the air.
 Decision: `lift.yaml`, loaded after `frozen.yaml`, restates the ground targetables'
 conditions with `!airborne`, which `Tractable` grants from `AirborneHeight` up, and adds
 `Targetable@lifted` with `Air, Lifted` from then on; the beam's weapons aim at `Vehicle,
-Lifted`. Being erased, infested and crushed end at `lifted`, from the first hold.
+Lifted`. Being erased, infested and crushed end at `lifted`, once it has stopped (D-110).
 Rejected: switching one targetable's types with a condition, which the engine can't do;
 lifted vehicles that nothing can target, against the original, where they are shot down.
 Consequences: a vehicle whose own rules pause `Mobile` on more than `chronodisable` must
@@ -1790,3 +1790,22 @@ Rejected: `[[general]]` rows from `[JumpjetControls]`, which would run after the
 own rows and overwrite them, for a section ModEnc says the game ignores.
 Consequences: should M5's comparison find `JumpjetSpeed` in another unit, only its row's
 conversion changes.
+
+## D-110 — A beam lifts a vehicle only once it has stopped (2026-12-19, M4)
+Context: the engine lets nothing cut short a step between two cells, nor the drive out of a
+factory, a transport or a bunker. The first hold cancelled what the vehicle was doing and
+paused its `Mobile` at once, so such a drive stayed pending through the lift and went on
+once the vehicle had landed elsewhere: it jumped back to where the beam had taken it.
+Decision: the first hold cancels the vehicle's activities and grants `stopping`, on which
+it takes no order, and `Tractable` lifts it, granting `lifted`, on the first tick it is
+idle. Whatever else gives it an activity before that, such as a nudge, is cancelled too.
+Two vehicles never hang over one cell, where they would come down on each other: a beam
+waits to lift one while another hangs above it, and draws none to where another hangs. A
+harvester taken from its harvest goes back to it once let go, unless its owner told it to
+stop or attack while it hung, as nothing else starts a harvest again (D-053).
+Rejected: an activity of our own that waits behind the drive and lifts the vehicle, which
+an order or a nudge would cancel; pausing `Mobile` without cancelling, which leaves the
+drive pending just the same; landing the vehicle at the drive's end, against what the
+player sees.
+Consequences: a beam takes a vehicle a moment later, up to a second on a slow one that has
+just begun a step, and a frozen, sold or killed vehicle ends the wait as it ends a lift.

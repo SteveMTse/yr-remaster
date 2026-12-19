@@ -47,18 +47,26 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   while the first still holds it, and take it once the first lets go, but only once it is no
   higher than `MaxTakeHeight`, 128 leptons: no beam takes a vehicle that is still falling from
   higher up, as the original's has no effect on a unit already in the air (D-107).
-- **Rising and drawn.** The first hold stops what the vehicle was doing. It finishes the step it
-  is in, which the engine lets nothing cancel, and once it stands still on one cell it rises at
-  its climb speed to its lift height, then is drawn towards the beam's firer at its drag speed,
-  until its centre is `HangDistance` from the firer's, where it hangs. It doesn't turn.
-  `Tractable` places it itself, at the same height above the ground under it as it crosses, and
-  the cell it occupies follows the cell under it, so that no unit drives under it.
-- **While lifted** (from the first hold until it is back on the ground) the vehicle has
-  `lifted`: its `Mobile` pauses, and it takes no order but to attack or to stop, so its weapons
-  still fire at what they reach from where it hangs. From 208 leptons up it also has `airborne`:
-  it stops being a ground target, for weapons and for repairs, and becomes an air target, `Air`,
-  which the beam's weapon can still aim at as `Lifted`. Mind control still reaches it, as it
-  reaches aircraft.
+- **Stopped.** The first hold cancels what the vehicle was doing and grants `stopping`, on which
+  it takes no order, since each would give it more to do. The engine lets nothing cut short a step
+  between two cells, nor the drive out of a factory or a transport or back out of a bunker, so the
+  vehicle ends that first. Lifted before, it would go on with the drive once it has landed, and
+  jump back to where the beam took it. Whatever else gives it an activity meanwhile, such as a
+  nudge from a unit it blocks, is cancelled as well (D-110).
+- **Rising and drawn.** On the first tick it is idle, the vehicle rises at its climb speed to its
+  lift height, then is drawn towards the beam's firer at its drag speed, until its centre is
+  `HangDistance` from the firer's, where it hangs. It doesn't turn. `Tractable` places it itself,
+  at the same height above the ground under it as it crosses, and the cell it occupies follows the
+  cell under it, so that no unit drives under it.
+- **One vehicle over a cell.** Two that hang over one cell would come down on each other, so a beam
+  draws none to a cell another hangs over: it hangs short of it. A vehicle on the ground under one
+  that hangs, though held, waits there until the other has gone (D-110).
+- **While lifted** (from when it rises until it is back on the ground) the vehicle has `lifted`:
+  its `Mobile` pauses, and it takes no order but to attack or to stop, so its weapons still fire
+  at what they reach from where it hangs. From 208 leptons up it also has `airborne`: it stops
+  being a ground target, for weapons and for repairs, and becomes an air target, `Air`, which the
+  beam's weapon can still aim at as `Lifted`. Mind control still reaches it, as it reaches
+  aircraft.
 - **Let go.** The beam lets go once its window ends (its firer stopped firing, or the vehicle left
   its reach), at once when its firer dies, leaves the world or changes hands, and at once when
   the vehicle changes hands. The vehicle then falls at its climb plus crash speed, moving across
@@ -67,6 +75,10 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   would crush driving there, and fights on, unharmed by the fall. Otherwise, over water, a cliff,
   a building or a unit it can't crush, it is killed, as the engine kills a paradropped unit that
   lands where it can't stand, and the beam that let it go gets the kill.
+- **Back to work.** A harvester taken from its harvest goes back to it once the beam has let go and
+  it is on the ground, as a harvest is the one thing a vehicle does that its owner didn't order and
+  nothing else starts again. An order it takes while it hangs, to stop or to attack, or a new owner
+  ends that. Every other vehicle stays where it lands, without the order it had.
 - **Moved by anything else**, such as a chronoshift or a script's teleport, the vehicle is let go
   where it now is, and falls from there if it is in the air.
 - **Passengers** of a lifted transport stay inside through the lift and the landing; killed in the
@@ -82,16 +94,16 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
 
 ## Interfaces
 
-- `TractableInfo : ConditionalTraitInfo, Requires<MobileInfo>`: `LiftedCondition` (required),
-  `AirborneCondition`, `AirborneHeight` (832), `LiftHeight` (1c976), `ClimbSpeed` (20),
-  `CrashSpeed` (20), `DragSpeed` (56), `HangDistance` (1c512), `MaxTakeHeight` (512) and
-  `DeathTypes` for a fatal landing. The numbers are ModEnc's in our units: four per lepton, and
-  one tick a frame.
+- `TractableInfo : ConditionalTraitInfo, Requires<MobileInfo>`: `StoppingCondition` and
+  `LiftedCondition` (both required), `AirborneCondition`, `AirborneHeight` (832), `LiftHeight`
+  (1c976), `ClimbSpeed` (20), `CrashSpeed` (20), `DragSpeed` (56), `HangDistance` (1c512),
+  `MaxTakeHeight` (512) and `DeathTypes` for a fatal landing. The numbers are ModEnc's in our
+  units: four per lepton, and one tick a frame.
 - `IPreventsLift`: `PreventsLift(self)`, true while a trait keeps its actor from being taken by a
   beam; `Bunkerable` implements it.
-- `Tractable : ConditionalTrait<TractableInfo>, ITick, ISync, INotifyOwnerChanged`: `IsLifted`,
-  `Holder` (the firer of the beam that holds it, or null) and `Hold(self, firer, window)`, which
-  the warhead calls.
+- `Tractable : ConditionalTrait<TractableInfo>, ITick, ISync, IResolveOrder, INotifyOwnerChanged`:
+  `IsStopping`, `IsLifted`, `Holder` (the firer of the beam that holds it, or null) and
+  `Hold(self, firer, window)`, which the warhead calls.
 - `LiftMotion`, pure integer arithmetic the trait steps with, unit-tested: `Rise`, `Fall` and
   `Drag`, the step across that stops `HangDistance` short of the firer.
 - `BeamHold`, shared with the temporal beam's warhead: the actor a beam's weapon was aimed at, and
@@ -104,10 +116,10 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
 ## Rules and import
 
 - `mods/yr/rules/lift.yaml`, loaded after `frozen.yaml`: `^Tractable` (the trait, the orders a
-  lifted vehicle refuses and the air target that starts at `airborne`), inherited by `^Vehicle`,
-  whose `Mobile` pauses on `chronodisable || lifted`. The ground targetables' conditions are
-  restated there with `airborne` or `lifted`, after `frozen.yaml`'s, as they keep its
-  `chronodisable`. The five vehicles whose own rules pause `Mobile` on more add `lifted` there,
+  stopping and a lifted vehicle refuse and the air target that starts at `airborne`), inherited by
+  `^Vehicle`, whose `Mobile` pauses on `chronodisable || lifted`. The ground targetables'
+  conditions are restated there with `airborne` or `lifted`, after `frozen.yaml`'s, as they keep
+  its `chronodisable`. The five vehicles whose own rules pause `Mobile` on more add `lifted` there,
   which the lint checks (D-108).
 - `tele`, the Magnetron, on the Yuri side, built at its war factory, with its two armaments, its
   weapons with the other beams', its art and its place in the AI's vehicle lists.
@@ -145,7 +157,15 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
 | Infantry | No target for the beam | No `Tractable`, no target type | `infantry-not-lifted` |
 | A building | Harmed by the second beam | Its armament | `building-harmed` |
 | Teleported while lifted | Let go at once; it stands where it was sent | The position it was left at | `teleported-let-go` |
-| Hit while it drives | It finishes its step, then rises from the centre of the cell it ends on | `Tractable` waits for `Mobile`'s step | `lifted-while-driving` |
+| Hit while it drives | It finishes its step, then rises from the centre of the cell it ends on | `Tractable` waits until it is idle | `lifted-while-driving` |
+| Hit while it drives into a bunker, out of one or out of a factory | It ends the drive, then rises, and stays where it lands | `Tractable` waits until it is idle | `lifted-while-entering` |
+| Ordered while it ends its drive | No order is taken | `RejectsOrders@stopping` | `lifted-while-driving` |
+| Let go before it has ended its drive | It stands where the drive ends, never lifted, and takes orders again | `Release` before `lifted` | `let-go-early` |
+| A miner taken from its harvest | It goes back to it once let go, unless told to stop while it hung | `Tractable` queues the harvest again | `miner-goes-back` |
+| Two beams draw two tanks to one place | They hang over cells of their own, and both land unharmed | One vehicle over a cell | `apart-in-the-air` |
+| A beam holds a tank under one that hangs | It stays on the ground until the other has gone | One vehicle over a cell | `none-from-below` |
+| Let go over a vehicle it can't crush | It is killed as it lands | `CanEnterCell` | `none-from-below` |
+| The Magnetron dies as its beam lands | The beam holds nothing, and the vehicle goes on | `Hold` asks whether the firer is in the world | — |
 | Killed while lifted | It dies in the air, with its passengers; our vehicles leave no husk | The engine | — |
 | Frozen by a temporal beam | No target for the beam, nor a lifted one for the temporal beam | D-052 | freeze check |
 
@@ -176,3 +196,5 @@ imported warheads' versus would make a hit's damage depend on the original's arm
 3. What a fall does to a vehicle that lands on open ground, and where exactly it comes down.
 4. Whether the original's Magnetron lifts ships, which are vehicle types there.
 5. The unit of `JumpjetSpeed`: read here as leptons a frame, like `JumpjetClimb`.
+6. Whether the original's miner goes back to its harvest once let go, as ours does.
+7. How close two lifted vehicles come to each other in the original.

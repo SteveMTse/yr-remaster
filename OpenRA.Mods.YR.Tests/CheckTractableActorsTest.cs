@@ -28,7 +28,8 @@ namespace OpenRA.Mods.YR.Tests
 
 		static ActorInfo Tank(string pauseOnCondition, string liftedCondition = "lifted", string name = "tank")
 		{
-			var tractable = TraitYaml.Load<TractableInfo>(("LiftedCondition", liftedCondition));
+			var tractable = TraitYaml.Load<TractableInfo>(
+				("StoppingCondition", "stopping"), ("LiftedCondition", liftedCondition));
 			var mobile = pauseOnCondition != null
 				? TraitYaml.Load<MobileInfo>(("Locomotor", "tracked"), ("PauseOnCondition", pauseOnCondition))
 				: TraitYaml.Load<MobileInfo>(("Locomotor", "tracked"));

@@ -63,6 +63,9 @@ Actors:
 	HarmedBuilding: napsis
 		Owner: Enemy
 		Location: 91,1
+	ApproachedBunker: natbnk
+		Owner: Enemy
+		Location: 90,-62
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 
