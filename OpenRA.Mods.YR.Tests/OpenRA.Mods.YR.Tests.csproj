@@ -38,6 +38,9 @@
 		<None Include="../mods/yr-content/fluent/chrome.ftl" Link="fixtures/yr-content/chrome.ftl">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
+		<None Include="$(EngineRootPath)/mods/common-content/fluent/chrome.ftl" Link="fixtures/common-content/chrome.ftl">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
 	</ItemGroup>
 
 </Project>

@@ -20,9 +20,14 @@ namespace OpenRA.Mods.YR.Tests
 	[TestFixture]
 	public class ContentModSourceTest
 	{
-		static string ContentModFile(string name)
+		static string ContentModFile(string name, string mod = "yr-content")
 		{
-			return Path.Combine(TestContext.CurrentContext.TestDirectory, "fixtures", "yr-content", name);
+			return Path.Combine(TestContext.CurrentContext.TestDirectory, "fixtures", mod, name);
+		}
+
+		static FluentBundle Texts(string mod)
+		{
+			return new FluentBundle("en", File.ReadAllText(ContentModFile("chrome.ftl", mod)), error => Assert.Fail(error.Message));
 		}
 
 		static ModContent.ModSource Source()
@@ -55,10 +60,19 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(prompt, Does.Contain(" Games/RA2 in your home folder").And.Contain(" /Users/Shared/Games/RA2"));
 		}
 
+		[TestCase("button-content-prompt-panel-advanced")]
+		[TestCase("button-content-panel-check-source")]
+		public void ThePromptNamesTheButtonsOfTheEnginesInstaller(string button)
+		{
+			Assert.That(
+				Texts("yr-content").GetMessage("modcontent-installprompt"),
+				Does.Contain($" {Texts("common-content").GetMessage(button)}"));
+		}
+
 		[Test]
 		public void ThePromptNamesThePackagesThatTheInstallerDoesNotTick()
 		{
-			var texts = new FluentBundle("en", File.ReadAllText(ContentModFile("chrome.ftl")), error => Assert.Fail(error.Message));
+			var texts = Texts("yr-content");
 			var content = MiniYaml.FromFile(ContentModFile("mod.yaml")).Single(n => n.Key == nameof(ModContent)).Value;
 			foreach (var package in FieldLoader.Load<ModContent>(content).Packages.Values.Where(p => !p.Required))
 				Assert.That(texts.GetMessage("modcontent-installprompt"), Does.Contain($" Tick {texts.GetMessage(package.Title)} "));

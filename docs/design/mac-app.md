@@ -154,7 +154,7 @@ there for a whole one, so a file that isn't must not have its name.
   that load each other in every way, inside the app and outside it.
 - `GameFolderSourceResolverTest` covers the folders and their order, `CopyWholeSourceActionTest`
   the copying, and `ContentModSourceTest` that the content mod's keys, assembly and prompt
-  agree with the two classes.
+  agree with the two classes, and the prompt with the engine's buttons.
 - `tests/tools/test_precommit_hook.py` covers that neither an app nor an archive of one is
   added or committed.
 
