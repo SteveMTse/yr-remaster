@@ -1,0 +1,282 @@
+# Design: the faithfulness harness (`tools/fidelity/`)
+
+PLAN.md's M5 asks for a harness that shows our skirmish's numbers are the original's: a rules
+diff over every actor and weapon, combat checks that time duels against the original's formulas,
+and a report, `docs/reports/fidelity.md`. Part of the M5 plan in [m5-skirmish.md](m5-skirmish.md):
+M5a builds the rules diff and the report, M5b the combat checks.
+
+## The trap: a report about Wenbo's numbers that states none (D-130)
+
+The diff compares our values with the ones the importer reads from Wenbo's files, so any listing
+of mismatches with values in it is a listing of his values, which CLAUDE.md §1 keeps out of git
+and D-130 out of commit messages, PRs and chat too. A listing without values still says what
+his files hold: a row naming one of his types with a key says his section has the key, and a
+`match` on a field our rules write by hand gives its value away. So the harness writes two outputs:
+
+- **The committed report**, `docs/reports/fidelity.md`: the method, and tallies over the whole
+  comparison, per verdict and per verdict an explanation replaced. No type, field, key or value.
+- **The private output**, under `generated/fidelity/` (git-ignored, refused by the pre-commit hook): the
+  listing of every finding with its names, values and the INI section and key each came from;
+  the explanations that pair one of his types with a key or field (`explained.toml` there); and
+  the combat checks' measured and expected times.
+
+A finding is one object whose public view is its verdicts alone (`Finding.public()`); the
+committed report's renderer takes only that view, and a unit test feeds it findings whose names and
+values are sentinels and checks none appears. The committed `tools/fidelity/explained.toml` holds
+only families of the format's keys, as names and patterns written from its public documentation,
+never a list of what his files hold; a reason never states a value either ("the bot's YAML gives
+the AI its own build time", not the time).
+
+Rejected: a committed per-type listing without values (it says which keys his sections hold); one
+report with values, kept git-ignored (the PLAN asks for a committed report, and a reviewer needs
+it in the PR); rounding or banding the values (still his numbers); hashing them (a hash of a small
+integer is a lookup away from the integer).
+
+## The rules diff (M5a)
+
+### Three views of a type
+
+1. **The original's**, through the importer: `rules_from_ini.import_rules` run in-process on the
+   extracted `rulesmd.ini` with the mapping table gives the actor and weapon trees the import
+   writes, so the diff compares exactly what the mapping says each key becomes, with the
+   importer's tested conversions (D-131).
+2. **Ours, as the engine sees it**: `./utility.sh yr --effective-rules-json` (a new command in
+   `OpenRA.Mods.YR`) loads the mod's rules the way the game does, imported values included, and
+   prints every actor's traits with every field as the engine parsed it, defaults included, and
+   every weapon with its warheads. A value set in YAML and then overridden, removed through an
+   inheritance (D-083), or dropped because the trait key differs shows up here and nowhere else.
+3. **The game's sections, key by key**: every key of the sections the diff answers for ("What it
+   covers"), set against the importer's own record of the keys it used ("Unused keys"), and every key
+   of the import's rows that those sections leave out ("Left out").
+
+### `--effective-rules-json`
+
+Output, one JSON object:
+
+```json
+{
+  "actors": {"tsoldier": {"Health": {"HP": "1234", ...}, "Armament@primary": {...}, ...}, ...},
+  "weapons": {"tgun": {"fields": {"ReloadDelay": "37", ...},
+                      "warheads": {"Warhead@1Dam": {"$type": "SpreadDamage", "$fields": {...}}}}}
+}
+```
+
+- An actor's trait key is its trait's name (the info class's name without `Info`) and, for a
+  named instance, `@` and the instance name: the key the YAML gave it.
+- A field is every field `FieldLoader` loads for that info (`FieldLoader.GetTypeLoadInfo`), named
+  as in YAML. A value is `FieldSaver.FormatValue`'s text, except that a dictionary is a JSON
+  object of formatted keys and values, so `Versus` compares armour by armour; and an object the
+  engine loads from a node of its own, a hit shape or a projectile, is written as a warhead is,
+  `{"$type": …, "$fields": {…}}`, so its fields compare one by one. The `$` keeps such an object
+  apart from a dictionary, whose keys are names of the rules. A set (`BitSet<>`, `HashSet<>`) is
+  a JSON array of its members sorted ordinally, compared as a set: the engine prints a bit set in
+  the order its members were first allocated anywhere in the rules, which says nothing about the
+  field.
+- A weapon's warheads pair, in order, the `Warhead*` keys of the weapon's merged YAML with the
+  `WeaponInfo.Warheads` list the engine built from them; a count that differs is an error, not a
+  guess.
+- Abstract actors (`^…`) are not in the ruleset, so not in the output.
+
+Rejected: merging the YAML in Python (the engine's inheritance, removals and defaults are the
+point); `FieldSaver.Save` whole (its dictionaries are lines of text meant for documentation).
+
+### Verdicts
+
+| Verdict | Meaning |
+|---|---|
+| `match` | our value is the original's: the one the import writes, or the one the original reads where a section leaves the key out |
+| `overridden` | our value isn't the one the import writes: something after the import changes it |
+| `lost` | our rules have no such trait, warhead or field for a value the import writes, or for an ability that a flag leaves the type |
+| `left-out` | a section leaves a key out, and our rules say something else there than the original reads |
+| `unapplied` | a section has a key that a row of the mapping reads, but our actor or weapon lacks the place it goes to, so the import didn't use it |
+| `unmapped` | a section has a key that no row reads in a section of its kind; one finding for each kind and key, with the number of sections |
+| `unmatched` | a type of the game's lists with no actor of ours, or a weapon section (one with a `Warhead` key) with no weapon of ours |
+| `unconverted` | a value the importer kept (its summary's `kept`): it didn't convert, or has no place |
+
+The first three come from each leaf the import writes: an actor's trait field, a weapon's field, a
+warhead's field, one armour of a `Versus`. A weapon's `-Warhead…` key is a `match` when the warhead is
+gone and `overridden` when it remains; a removed field can't be seen, since it loads at its default.
+
+### Unused keys
+
+The importer records a key (`ImportSummary.use`) where it takes it into account: it wrote what the key
+says, found that our rules say it already, or reported why it couldn't. Each other key of a section the
+diff answers for is a finding: `unapplied` where a row of the mapping reads it in that kind of section,
+since our rules then lack the trait or the warhead it goes to, and `unmapped` where none does.
+
+Rejected: a list of the keys the importer reads, kept beside its code, which was tried first. It called
+a key read whatever became of it, so a type's power, a removal's flag or a weapon's whole warhead could
+go unread without a finding.
+
+### Left out
+
+A key that a section leaves out is read by what the mapping says of it, for the `[[actor]]`,
+`[[removal]]`, `[[weapon]]` and `[[damage_warhead]]` rows. The import writes nothing for it, so our
+rules keep what a template, a hand-written block or a counterpart of another side gave them, whether by
+hand or by the import of the counterpart's own section (D-083).
+
+- A row with a `default`, what the original reads for a missing key by the format's public
+  documentation, compares our value with it: a `match`, or `left-out`.
+- A row without one, whose documentation gives none or whose default depends on other keys, is
+  `left-out` wherever our rules, and not only the engine's default, set the field. The rules asked are
+  those with the import merged in (`--rules-json --with-imported`), since the hand-written ones alone
+  don't show a value that a type keeps from an imported counterpart.
+- A removal row names the `lists` whose types have its ability. A type of theirs has it in the original
+  where its section leaves the flag out, and where the flag says so: ours has it too (`match`), or it is
+  `left-out` or `lost`. A flag alone doesn't settle it, because a removal that the import writes for a
+  counterpart reaches the types that inherit it, whatever their own sections say.
+
+### Explanations
+
+`match` is the only verdict that needs nothing. Every other finding is either fixed or matched by an
+entry of the explanations, committed or private, which turns it into `explained` with the entry's
+reason. An entry names its `verdict` and at least one of `subject` (an actor, weapon or type; for
+`unmapped`, the kind of section), `path` (`Trait.Field`, dotted further for a dictionary; a trailing
+`.*` takes every path below it) and `key` (an INI key name); `subjects` and `keys` list several names
+one reason covers. An entry that names only its verdict is refused, since it would also cover findings
+nobody has looked at. A key may be a pattern, `*` standing for any text, and matches ignoring case, as
+the diff counts keys. A key of `*` or a path of `.*` alone is refused too, as it names every one. The
+committed families take no key that a row of the mapping reads, nor two of them the same one, which
+tests check: were the row to go, the family would hide it. Three keys that the import reads for a few
+types only (`Image`, `Primary` and a weapon's `Speed`) have a family for the rest, whose reason says
+what it reads them for.
+
+A committed reason says what in our rules stands for a family's keys, not that the two agree: nothing
+compares a key that no row reads. Where they are to be compared or imported, it names the part of M5
+that does it.
+
+An entry that explains nothing is itself reported (`stale`), and so is each name of an entry's lists
+that matches nothing. Only the `keys` of an `unmapped` entry may go unmatched, since such a list is a
+family written from the format's documentation (D-130): it goes stale as a whole. So the files can't
+rot. The command exits 1 while any finding is unexplained, and 2 when an input can't be read, the
+engine fails, an explanations file given doesn't exist, or a write fails.
+
+Values compare after normalising both texts (`normalize.py`): whitespace trimmed; `XcY` lengths
+to world units (`-1c512` is -1536: the sign covers the whole length); integers by value;
+`true`/`false` in any case; comma lists item by item, in order, except against a set's members;
+anything else as text.
+
+### What it covers
+
+The diff answers for four kinds of section of the game's rules:
+
+- the section of each type in `InfantryTypes`, `VehicleTypes`, `AircraftTypes` and `BuildingTypes`
+  that has an actor of ours;
+- the section of each support power such a building names;
+- the section of each weapon of ours;
+- the section of the warhead such a weapon names.
+
+### What it doesn't cover
+
+- **the other sections**: projectiles, countries and sides, `[General]`, `[CombatDamage]`,
+  `[AudioVisual]` and the rest, and the art rules, but for what the import itself reads of them (a
+  missile's flight, a controller's overload, a building's size). M5c compares the countries and the
+  projectiles' speeds; `[General]`'s and `[CombatDamage]`'s values land with the mechanic each belongs to;
+- **what no row of the mapping reads**, whose reasons are the families of `explained.toml`. What a type is
+  and can do (can it be captured, crushed, bombed, promoted) is most of it, and which weapon a unit fires,
+  what builds what and who may. M5c compares both, the second as relations between names (D-080);
+- **an actor or a weapon of ours that no section describes**: a name of upstream's or a helper of the
+  engine's. Nothing lists them; M5c does, with the armaments;
+- **a key left out of the rows that "Left out" doesn't name**: a spawner's, a controller's, a support
+  power's, a factory plant's, the reactor's, a leap's and the `[[flag_inherit]]` flags, a warhead that
+  leaves its `Verses` out, and what `[General]` or `[CombatDamage]` leaves out of a missile's or a blast's
+  flight, damage and warhead. The import keeps our value there without a word, where for a `[[general]]`
+  row it says so. M5c gives each row its default;
+- **an inheritance the import adds** (`[[flag_inherit]]`): its key counts as used, but the engine's
+  output has no inheritance to compare (D-131). M5c's immunity pass reads those flags.
+
+### Interfaces
+
+```
+tools/fidelity/
+  effective.py      load_effective(repo_root, *, mod, dotnet, run=None) -> EffectiveRules
+                    effective_from_json(text) -> EffectiveRules
+  normalize.py      canonical(text) -> Canonical; same_value(a, b) -> bool;
+                    same_members(members, text) -> bool
+  findings.py       Verdict (enum), Finding (dataclass: public and private fields), Finding.public()
+  rules_diff.py     diff_rules(rules, art, mapping, *, actors, weapons, loaded_actors, loaded_weapons,
+                    effective, string_keys, drawn_from_art) -> list[Finding]
+  compare.py        diff_actor_tree(tree, effective), diff_weapon_tree(tree, effective) -> list[Finding]
+  unused.py         unused_keys(rules, mapping, *, actors, weapons, used) -> list[Finding]
+  left_out.py       left_out_keys(rules, mapping, *, actors, weapons, loaded_actors, loaded_weapons,
+                    effective) -> list[Finding]
+  explanations.py   load_explained(text) -> list[Explanation]; apply(findings, explanations)
+                    -> list[Finding] (with `stale` findings appended)
+  report.py         render_public(findings) -> str; render_private(findings) -> str
+                    (M5b adds the combat checks' renderers)
+  fidelity.py       the CLI: `rules` and (M5b) `combat`; --explained, --report, --private-dir,
+                    --dry-run
+  explained.toml
+```
+
+`fidelity.py rules` writes the committed report only with `--report docs/reports/fidelity.md`,
+and always writes the private listing to `generated/fidelity/rules.md` through
+`output_paths.check_output_path`.
+
+## The combat checks (M5b)
+
+PLAN.md: duels of unit against unit and building against unit, timed, compared with the time the
+INI's formulas give, within ±10 %; at least forty pass.
+
+- **One map, many arenas.** `mods/yr/maps/test/combat/` holds a grid of arenas far enough apart
+  that no weapon reaches the next. Its script reads a case table (`cases.lua`, committed: case
+  name, attacker type, target type, the attacker's weapon slot, the distance in cells), puts each
+  case's pair in its arena owned by two enemy players, orders the attack, and logs
+  `COMBAT <case> first=<tick> dead=<tick>` when the target first takes damage and when it dies,
+  or `COMBAT <case> timeout`. All duels run in one game, since this Mac plays one game at a time.
+- **Timed from the first hit.** Measuring from the first damage to the death leaves out the
+  approach, the turn and the projectile's flight, which the formula doesn't model; a target one
+  shot kills measures zero, as the formula says.
+- **The expectation, privately (D-132).** `combat.py` reads the INI: the target's `Strength` and
+  `Armor`, the weapon's `Damage`, `ROF`, `Burst` and warhead `Verses`, and computes the shots to
+  kill, `ceil(Strength / max(1, floor(Damage × Verses)))`, and the ticks between the first and the
+  last, with the importer's frames-to-ticks conversion and OpenRA's burst timing. The measured
+  time passes within ±10 %, or one tick when the expectation is zero. Expected and measured go to
+  the private listing; the committed report gives tallies by outcome over all the duels (D-130).
+- **Nothing pinned.** A feature map pins every value its cases count on, so that none depends on the
+  import; this map exists to measure the imported rules, so it pins no value. A rules break shows that a
+  case catches a change of damage, of reload and of armour.
+- Veterancy, prone infantry and crates stay out of a duel: the targets don't go prone (the case
+  table's targets are given `TakeCover` off by the map's rules) and no crate spawns. A case where
+  the original's formula and OpenRA's differ by design is an explained finding.
+- **Its own report.** `fidelity.py combat` reads the case table, the newest kept log and the game's
+  files, writes the private listing `generated/fidelity/combat.md` and, with `--report`, the public
+  `docs/reports/fidelity-combat.md` beside the rules diff's report.
+
+### The combat map in detail
+
+- **Players.** `Attackers` and `Targets`, enemies, neither with a bot; every unit of both on
+  `HoldFire` once placed, so that a target never shoots back and an attacker, its target dead,
+  never turns on the next arena. An explicit attack order fires through `HoldFire`.
+- **Arenas.** Case *i* (from 1) has its origin at column `(i - 1) % 8`, row `(i - 1) // 8`, sixteen
+  cells apart from cell (8, 8), so the blank map of 128 by 144 cells holds 72 arenas. The target stands
+  at the origin facing west, the attacker the case's distance to the west of it facing east. The
+  script creates both, buildings too, and orders the attacks five seconds later, once every
+  building's build-up has played: placing buildings through `map.yaml` would tie the map's actors to
+  the order of the case table.
+- **The log.** For each case, one line once its target dies or its time runs out:
+  `COMBAT <case> hits=<n> first=<tick> dead=<tick>` or `COMBAT <case> timeout hits=<n>`, and
+  `COMBAT done` after the last. `hits` counts the damage events that did harm, which the harness
+  compares with the shots the formula needs. The ticks are `DateTime.GameTime`. An attacker that
+  dies first makes its case a timeout at once. The map reports one test case, `duels`, through
+  `TestMap`, passing when every target died, so the test-map runner plays it like any other map and
+  keeps its log in `build/logs/`, where `combat.py` reads it.
+- **The case table** (`cases.lua`, committed): `{ Name, Attacker, Target, Distance }`, with an
+  optional `Weapon` naming the attacker's armament when it has several, which the harness reads
+  to pick the INI weapon (`Primary` or `Secondary`). The harness parses the table with a small
+  reader of that one form, not a Lua interpreter.
+- **Which pairs.** Direct-fire weapons whose damage lands on the target alone: rifles, machine
+  guns, cannons and the defences that fire them, against infantry, vehicles and buildings of
+  each side. Weapons whose damage spreads, bounces or depends on the path (the prism's chain, the
+  tesla's arc, artillery, missiles with splash, aircraft) wait for a second set, since the
+  formula above doesn't model them.
+
+## Tests
+
+- NUnit: the trait key of a named and unnamed info; a dictionary written as an object; warheads
+  paired with their keys, and a count mismatch refused.
+- pytest: `canonical` on each form; every verdict, and every check `diff_rules` runs, from small
+  fixture trees and INI text written for the test (never the game's); the keys the importer records as
+  used, for each kind of row; explanations matching by each name and the stale check; the committed
+  families overlapping neither each other nor the mapping; the public renderer never printing a private
+  field; the CLI's exit codes and output paths.

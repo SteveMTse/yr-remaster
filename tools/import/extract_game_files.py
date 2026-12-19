@@ -64,16 +64,21 @@ def utility_environment(repo_root: pathlib.Path) -> dict[str, str]:
     }
 
 
-def run_utility(
+class UtilityError(RuntimeError):
+    """The engine utility could not be run, or failed."""
+
+
+def utility_stdout(
     repo_root: pathlib.Path,
     mod: str,
     arguments: Sequence[str],
-    cwd: pathlib.Path,
     *,
     dotnet: str = "dotnet",
+    cwd: pathlib.Path | None = None,
     run: Runner | None = None,
-) -> None:
-    """Run the engine utility command `arguments` on `mod` in `cwd`; raise ExtractError if it fails."""
+) -> str:
+    """What the engine utility command `arguments` on `mod` prints; UtilityError, naming the last line it
+    printed, if it fails."""
     runner = subprocess.run if run is None else run
     try:
         completed = runner(
@@ -85,12 +90,29 @@ def run_utility(
             check=False,
         )
     except FileNotFoundError as error:
-        raise ExtractError(f"{dotnet} not found") from error
+        raise UtilityError(f"{dotnet} not found") from error
     if completed.returncode != 0:
-        raise ExtractError(
+        raise UtilityError(
             f"the engine utility failed (exit {completed.returncode}): "
             f"{_last_line(completed.stderr, completed.stdout)}"
         )
+    return completed.stdout
+
+
+def run_utility(
+    repo_root: pathlib.Path,
+    mod: str,
+    arguments: Sequence[str],
+    cwd: pathlib.Path,
+    *,
+    dotnet: str = "dotnet",
+    run: Runner | None = None,
+) -> None:
+    """Run the engine utility command `arguments` on `mod` in `cwd`; raise ExtractError if it fails."""
+    try:
+        utility_stdout(repo_root, mod, arguments, dotnet=dotnet, cwd=cwd, run=run)
+    except UtilityError as error:
+        raise ExtractError(str(error)) from error
 
 
 def _last_line(*streams: str) -> str:

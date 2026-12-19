@@ -16,6 +16,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ini
 import miniyaml
 import rules_from_ini as r
+import sequences_from_art
 from test_csf import Entry, _table
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -166,11 +167,13 @@ def test_the_committed_mapping_loads() -> None:
     assert r.Row("Strength", "HP", "integer", "Health") in MAPPING.actor_rows
     assert r.Row("Speed", "Speed", "speed", "Aircraft", ("AircraftTypes",)) in MAPPING.actor_rows
     assert (
-        r.Row("Occupier", "CargoType", "occupier_cargo", "Passenger", ("InfantryTypes",))
+        r.Row("Occupier", "CargoType", "occupier_cargo", "Passenger", ("InfantryTypes",), "no")
         in MAPPING.actor_rows
     )
     assert (
-        r.Row("OmniCrushResistant", "CrushClasses", "omni_crush_classes", "Crushable", ("VehicleTypes",))
+        r.Row(
+            "OmniCrushResistant", "CrushClasses", "omni_crush_classes", "Crushable", ("VehicleTypes",), "no"
+        )
         in MAPPING.actor_rows
     )
     assert (
@@ -178,18 +181,22 @@ def test_the_committed_mapping_loads() -> None:
         in MAPPING.actor_rows
     )
     assert (
-        r.Row("MaxNumberOccupants", "MaxWeight", "integer", "Cargo", ("BuildingTypes",)) in MAPPING.actor_rows
+        r.Row("MaxNumberOccupants", "MaxWeight", "integer", "Cargo", ("BuildingTypes",), "0")
+        in MAPPING.actor_rows
     )
-    assert r.Row("Size", "Weight", "integer", "Passenger") in MAPPING.actor_rows
+    assert r.Row("Size", "Weight", "integer", "Passenger", default="1") in MAPPING.actor_rows
     assert (
-        r.Row("Adjacent", "Adjacent", "integer", "RequiresBuildableArea", ("BuildingTypes",))
+        r.Row("Adjacent", "Adjacent", "integer", "RequiresBuildableArea", ("BuildingTypes",), "3")
         in MAPPING.actor_rows
     )
     assert MAPPING.weapon_rows[0] == r.Row("ROF", "ReloadDelay", "frames")
-    assert r.Row("Burst", "Burst", "integer") in MAPPING.weapon_rows
-    assert MAPPING.damage_warhead_rows == (r.Row("Damage", "Damage", "integer"),)
+    assert r.Row("Burst", "Burst", "integer", default="1") in MAPPING.weapon_rows
+    assert MAPPING.damage_warhead_rows == (r.Row("Damage", "Damage", "integer", default="0"),)
     assert r.ActorWeaponRow("Speed", "Primary", "AttackLeap", "Speed", "leptons") in MAPPING.actor_weapon_rows
-    assert r.RemovalRow("Parasiteable", ("Infestable", "Targetable@infestable")) in MAPPING.removal_rows
+    assert (
+        r.RemovalRow("Parasiteable", ("Infestable", "Targetable@infestable"), ("VehicleTypes",))
+        in MAPPING.removal_rows
+    )
     assert r.WarheadFieldRow("Damage", "Temporal", "ErasePerTick", "integer") in MAPPING.warhead_field_rows
     powers = (
         "NukePower",
@@ -216,6 +223,24 @@ def test_the_committed_mapping_loads() -> None:
             "percent",
         ),
     )
+
+
+def test_the_committed_mapping_reads_aircraft_disguises_and_carriers() -> None:
+    """The rows that the faithfulness harness found missing."""
+    assert r.Row("ROT", "TurnSpeed", "facing_rate", "Aircraft", ("AircraftTypes",)) in MAPPING.actor_rows
+    assert r.Row("UIName", "Name", "csf_key", "DisguiseTooltip") in MAPPING.actor_rows
+    assert r.Row("SpawnRegenRate", "RespawnTicks", "frames", "CarrierParent") in MAPPING.actor_rows
+    assert r.SpawnerRow("CarrierParent", "Actors") in MAPPING.spawner_rows
+
+
+def test_the_committed_removals_name_the_lists_that_have_each_ability() -> None:
+    """No infantryman's section says that a drone can't get inside it, and no tank's that it is no base."""
+    assert {row.ini: row.lists for row in MAPPING.removal_rows} == {
+        "Parasiteable": ("VehicleTypes",),
+        "Warpable": ("InfantryTypes", "VehicleTypes", "BuildingTypes"),
+        "ImmuneToPsionics": ("InfantryTypes", "VehicleTypes"),
+        "BaseNormal": ("BuildingTypes",),
+    }
 
 
 _GOOD_ROW = 'ini = "A"\nfield = "B"\nconversion = "integer"\n'
@@ -272,10 +297,30 @@ _LISTS = 'actor_lists = ["InfantryTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
             + 'weapon = "W"\ntrait = "T"\nlists = ["InfantryTypes"]\n',
             r"^mapping: actor_weapon row 1: unknown lists$",
         ),
-        (_LISTS + '[[removal]]\nini = "A"\n', r"^mapping: removal row 1: missing traits$"),
+        (_LISTS + '[[removal]]\nini = "A"\n', r"^mapping: removal row 1: missing lists, traits$"),
         (
-            _LISTS + '[[removal]]\nini = "A"\ntraits = []\n',
+            _LISTS + '[[removal]]\nini = "A"\ntraits = []\nlists = ["InfantryTypes"]\n',
             r"^mapping: removal row 1: traits must be a non-empty",
+        ),
+        (
+            _LISTS + '[[removal]]\nini = "A"\ntraits = ["T"]\nlists = []\n',
+            r"^mapping: removal row 1: lists must be a non-empty",
+        ),
+        (
+            _LISTS + '[[removal]]\nini = "A"\ntraits = ["T"]\nlists = ["VehicleTypes"]\n',
+            r"^mapping: removal row 1: list 'VehicleTypes' is not in actor_lists$",
+        ),
+        (
+            _LISTS + "[[actor]]\n" + _GOOD_ROW + 'trait = "T"\ndefault = 3\n',
+            r"^mapping: actor row 1: default must be a non-empty string$",
+        ),
+        (
+            _LISTS + "[[weapon]]\n" + _GOOD_ROW + 'default = "x"\n',
+            r"^mapping: weapon row 1: default: not an integer: 'x'$",
+        ),
+        (
+            _LISTS + "[[actor_weapon]]\n" + _GOOD_ROW + 'weapon = "W"\ntrait = "T"\ndefault = "1"\n',
+            r"^mapping: actor_weapon row 1: unknown default$",
         ),
         (_LISTS + "[[warhead_field]]\n" + _GOOD_ROW, r"^mapping: warhead_field row 1: missing warhead$"),
         (
@@ -356,10 +401,17 @@ def test_load_index_runs_the_utility() -> None:
     assert set(weapons) == {"TGUN", "TMend", "TPair"}
     ((command, kwargs),) = run.calls
     assert command[0] == "dn"
-    assert command[-2:] == ["yr", "--rules-json"]
+    assert command[-2:] == ["yr", "--rules-json"], "the hand-written rules alone"
     assert kwargs["capture_output"] is True
     assert kwargs["text"] is True
     assert "MOD_SEARCH_PATHS" in kwargs["env"]
+
+
+def test_load_index_asks_for_the_imported_values_too_when_told() -> None:
+    run = FakeRun(subprocess.CompletedProcess([], 0, _index(), ""))
+    r.load_index(ROOT, mod="yr", dotnet="dn", with_imported=True, run=run)
+    ((command, _kwargs),) = run.calls
+    assert command[-2:] == ["--rules-json", "--with-imported"]
 
 
 def test_load_index_reports_a_failed_run() -> None:
@@ -372,7 +424,7 @@ def test_load_index_reports_a_failed_run() -> None:
 
 
 def test_load_index_reports_a_missing_dotnet() -> None:
-    with pytest.raises(r.RulesImportError, match="cannot run dn"):
+    with pytest.raises(r.RulesImportError, match="index: dn not found"):
         r.load_index(ROOT, mod="yr", dotnet="dn", run=FakeRun(FileNotFoundError("dn")))
 
 
@@ -482,6 +534,42 @@ def _csf_file(tmp_path: pathlib.Path, entries: list[Entry] | None = None) -> pat
     return csf
 
 
+# The art-drawn soldiers and buildings most tests list: two buildings, tplant and tyard, and one soldier.
+_ART_LIST = """\
+[ticks]
+stand = 80
+
+[[infantry]]
+image = "tman"
+art = "TMANART"
+
+[[building]]
+image = "tplant"
+art = "TPLANTART"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "tplantmk.shp"
+
+[[building]]
+image = "tyard"
+art = "TYARDART"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "tyardmk.shp"
+"""
+
+
+def _art_list_file(tmp_path: pathlib.Path, text: str = _ART_LIST) -> pathlib.Path:
+    """The art list for a command line: the test's own, never the committed one that milestones edit."""
+    art_list = tmp_path / "art_sequences.toml"
+    art_list.write_text(text, encoding="utf-8")
+    return art_list
+
+
 def _run_main(tmp_path: pathlib.Path, *extra: str) -> tuple[int, pathlib.Path, pathlib.Path]:
     rules = tmp_path / "rulesmd.ini"
     rules.write_bytes(RULES.encode("cp1252"))
@@ -492,6 +580,7 @@ def _run_main(tmp_path: pathlib.Path, *extra: str) -> tuple[int, pathlib.Path, p
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(rules_out), "--weapons-output", str(weapons_out), *extra,
         ]
@@ -593,6 +682,7 @@ def test_main_runs_the_engine_for_the_index(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--mod", "m", "--dotnet", "dn", "--dry-run",
             "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
         ]
@@ -1037,13 +1127,21 @@ def test_a_plant_whose_bonus_fails_to_convert_is_kept() -> None:
 _ART = "[TPLANTART]\nFoundation=3x2\n"
 
 
-def _footprints(rules: str, art: str, actors: dict[str, Any]) -> tuple[dict[str, Any], r.ImportSummary]:
-    """What importing the sizes of the buildings of `rules` from `art`, given `actors`, writes and reports."""
+def _footprints(
+    rules: str, art: str, actors: dict[str, Any], drawn: dict[str, str] | None = None
+) -> tuple[dict[str, Any], r.ImportSummary]:
+    """What importing the sizes of the buildings of `rules` from `art`, given `actors`, writes and reports;
+    `drawn` holds the images the sequence import draws from their art, each with its art section."""
     index, _ = r.index_from_json(_index(actors=actors))
     tree: miniyaml.Tree = {}
     summary = r.ImportSummary()
     r.import_footprints(
-        ini.parse_ini(rules, "rulesmd.ini"), ini.parse_ini(art, "artmd.ini"), index, tree, summary
+        ini.parse_ini(rules, "rulesmd.ini"),
+        ini.parse_ini(art, "artmd.ini"),
+        index,
+        tree,
+        summary,
+        drawn_from_art={} if drawn is None else drawn,
     )
     return _plain(tree), summary
 
@@ -1100,9 +1198,7 @@ def test_a_building_whose_rules_give_a_size_keeps_it() -> None:
 
 def _rectangle(top_left: str, bottom_right: str) -> Any:
     """A hit shape's rectangle, turned as upstream's shape templates turn theirs."""
-    return _node(
-        "Rectangle", LocalYaw=_node("-128"), TopLeft=_node(top_left), BottomRight=_node(bottom_right)
-    )
+    return _node("Rectangle", LocalYaw=_node("896"), TopLeft=_node(top_left), BottomRight=_node(bottom_right))
 
 
 def test_a_sized_buildings_one_cell_rectangle_grows_to_its_size() -> None:
@@ -1113,7 +1209,7 @@ def test_a_sized_buildings_one_cell_rectangle_grows_to_its_size() -> None:
         "[TSHAPE]\nFoundation=3x2\n",
         {"tshape": _node(Building=_node(), HitShape=shape)},
     )
-    rectangle = ("Rectangle", {"LocalYaw": "-128", "TopLeft": "-1536, -1024", "BottomRight": "1536, 1024"})
+    rectangle = ("Rectangle", {"LocalYaw": "896", "TopLeft": "-1536, -1024", "BottomRight": "1536, 1024"})
     assert tree == {
         "tshape": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}, "HitShape": {"Type": rectangle}}
     }
@@ -1130,7 +1226,7 @@ def test_a_sized_buildings_shape_without_a_type_becomes_its_rectangle() -> None:
     tree, summary = _footprints(
         "[BuildingTypes]\n1=TBARE\n2=TEMPTY\n", "[TBARE]\nFoundation=1x3\n[TEMPTY]\nFoundation=1x3\n", actors
     )
-    rectangle = ("Rectangle", {"LocalYaw": "-128", "TopLeft": "-512, -1536", "BottomRight": "512, 1536"})
+    rectangle = ("Rectangle", {"LocalYaw": "896", "TopLeft": "-512, -1536", "BottomRight": "512, 1536"})
     sized = {"Building": {"Footprint": "x x x", "Dimensions": "1,3"}, "HitShape": {"Type": rectangle}}
     assert tree == {"tbare": sized, "tempty": sized}
     assert (summary.values, summary.changed) == (12, 12)
@@ -1158,7 +1254,7 @@ def test_a_sized_buildings_shape_of_another_kind_is_reported_and_kept() -> None:
     tree, summary = _footprints("[BuildingTypes]\n1=TDOME\n", "[TDOME]\nFoundation=2x2\n", actors)
     assert tree == {"tdome": {"Building": {"Footprint": "xx xx", "Dimensions": "2,2"}}}
     assert (summary.footprints, summary.values) == (1, 2)
-    assert summary.kept == ["tdome HitShape: a Circle, so it stays hand-written"]
+    assert summary.kept == ["tdome: its HitShape is a Circle, so it stays hand-written"]
 
 
 def test_a_building_with_its_own_size_keeps_its_shape() -> None:
@@ -1212,6 +1308,194 @@ def test_each_building_is_sized_once_and_only_when_the_mod_has_it() -> None:
     assert tree == {"tdup": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
     assert (summary.footprints, summary.values) == (1, 2)
     assert summary.kept == []
+
+
+# A building inherits another's size, two cells square, while its art may give it another.
+_TWO_BY_TWO = _node(Footprint=_node("xx xx"), Dimensions=_node("2,2"))
+
+# The rules of the tests of art-drawn buildings: one building, TPLANT, whose image _ART founds on 3x2.
+_PLANT = "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n"
+
+
+def test_a_building_drawn_from_its_art_takes_its_arts_size_over_the_one_it_inherits() -> None:
+    """The sequence import places its images over its art's foundation, so it must stand on those cells."""
+    shape = _node(UseTargetableCellsOffsets=_node("true"), Type=_rectangle("-1024, -1024", "1024, 1024"))
+    tree, summary = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(Building=_TWO_BY_TWO, HitShape=shape)},
+        {"tplant": "TPLANTART"},
+    )
+    rectangle = ("Rectangle", {"LocalYaw": "896", "TopLeft": "-1536, -1024", "BottomRight": "1536, 1024"})
+    assert tree == {
+        "tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}, "HitShape": {"Type": rectangle}}
+    }
+    assert (summary.footprints, summary.kept) == (1, [])
+
+
+def test_a_building_drawn_from_its_art_is_sized_by_the_section_the_list_names() -> None:
+    """That section places its images, whatever section its Image key names."""
+    tree, _ = _footprints(
+        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=OTHERART\n",
+        "[OTHERART]\nFoundation=2x2\n[TPLANTART]\nFoundation=3x2\n",
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+
+
+def test_a_building_drawn_from_one_cell_of_art_stands_on_one_cell() -> None:
+    """Unlike a building sized only because its rules leave it one cell, it is written at one cell too."""
+    tree, _ = _footprints(
+        _PLANT,
+        "[TPLANTART]\nFoundation=1x1\n",
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "x", "Dimensions": "1,1"}}}
+
+
+@pytest.mark.parametrize(("footprint", "dimensions"), [("xx= xx=", "3,2"), ("xxx xxx", "3, 2")])
+def test_a_building_drawn_from_its_art_that_has_its_size_already_keeps_its_footprint(
+    footprint: str, dimensions: str
+) -> None:
+    """Its rules' footprint already fits its art, and may leave a door to pass, as a factory's does."""
+    shape = _node(Type=_rectangle("-1024, -1024", "1024, 1024"))
+    building = _node(Footprint=_node(footprint), Dimensions=_node(dimensions))
+    tree, summary = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(Building=building, HitShape=shape)},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {}
+    assert (summary.footprints, summary.values, summary.kept) == (0, 0, [])
+
+
+def test_a_building_drawn_from_its_art_whose_size_changes_stands_on_every_cell_of_it() -> None:
+    """A door's cells at one size can't say where it goes at another, so the new one is solid (D-088)."""
+    tree, _ = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(Building=_node(Footprint=_node("x= x="), Dimensions=_node("2,2")))},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+
+
+@pytest.mark.parametrize("cell", ["0,0", "2,1", "1, 0"])
+def test_a_building_is_not_sized_over_one_of_its_exits(cell: str) -> None:
+    """The units it made would stand inside it, so it keeps the size its exits were placed beside."""
+    exits = {"Exit@door": _node(ExitCell=_node(cell))}
+    tree, summary = _footprints(
+        _PLANT, _ART, {"tplant": _node(Building=_TWO_BY_TWO, **exits)}, {"tplant": "TPLANTART"}
+    )
+    assert tree == {}
+    assert summary.kept == [
+        "tplant: its Exit@door would lie on its art's foundation, so its size stays hand-written"
+    ]
+
+
+def test_exits_beside_the_arts_foundation_or_without_a_cell_let_a_building_be_sized() -> None:
+    """Units leave by a cell beside the building; an exit with no cell serves aircraft, which need none."""
+    exits = {
+        "Exit": _node(ExitCell=_node("3, 1")),
+        "Exit@below": _node(ExitCell=_node("2,2")),
+        "Exit@left": _node(ExitCell=_node("-1,0")),
+        "Exit@above": _node(ExitCell=_node("0,-1")),
+        "Exit@pad": _node(SpawnOffset=_node("0,0,0")),
+    }
+    tree, summary = _footprints(
+        _PLANT, _ART, {"tplant": _node(Building=_TWO_BY_TWO, **exits)}, {"tplant": "TPLANTART"}
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+    assert summary.kept == []
+
+
+def test_a_building_of_one_cell_is_not_sized_over_one_of_its_exits() -> None:
+    """A building its rules leave at one cell is sized by the same rule as one drawn from its art."""
+    tree, summary = _footprints(
+        _PLANT, _ART, {"tplant": _node(Building=_node(), Exit=_node(ExitCell=_node("1,1")))}
+    )
+    assert tree == {}
+    assert summary.kept == [
+        "tplant: its Exit would lie on its art's foundation, so its size stays hand-written"
+    ]
+
+
+@pytest.mark.parametrize("cell", ["2", "2,1,0", "two,1"])
+def test_an_exit_cell_that_is_no_offset_is_an_error(cell: str) -> None:
+    """The engine's index never holds one, so one would mean the index is broken, not a building to skip."""
+    exits = {"Exit@door": _node(ExitCell=_node(cell))}
+    with pytest.raises(r.RulesImportError, match=r"^tplant: Exit@door: ExitCell '.*' is no cell offset$"):
+        _footprints(_PLANT, _ART, {"tplant": _node(Building=_TWO_BY_TWO, **exits)}, {"tplant": "TPLANTART"})
+
+
+def test_a_building_not_drawn_from_its_art_keeps_the_size_its_rules_give() -> None:
+    """Upstream's buildings draw their own images, placed for the sizes their rules give them."""
+    rules = "[BuildingTypes]\n1=TPLANT\n2=TPOST\n[TPLANT]\nImage=TPLANTART\n[TPOST]\nImage=TPOSTART\n"
+    actors = {"tplant": _node(Building=_TWO_BY_TWO), "tpost": _node(Building=_TWO_BY_TWO)}
+    tree, summary = _footprints(rules, _ART + "[TPOSTART]\nFoundation=3x3\n", actors, {"tplant": "TPLANTART"})
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+    assert summary.kept == []
+
+
+def test_an_image_drawn_from_art_that_no_building_type_names_is_reported() -> None:
+    """Its images would be placed over a foundation that no building stands on."""
+    tree, summary = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"TGhost": "TGHOSTART"},
+    )
+    assert tree == {}
+    assert summary.kept == [
+        "TGhost: drawn from its art's foundation, but no building of BuildingTypes, so nothing sizes it"
+    ]
+
+
+def test_an_actor_drawn_from_its_art_that_is_no_building_is_reported_and_left_alone() -> None:
+    """A size written for it would give it a Building trait of the import's making."""
+    tree, summary = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(HitShape=_node())},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {}
+    assert summary.kept == ["tplant: drawn from its art's foundation, but it is no building"]
+
+
+def test_a_building_drawn_from_an_art_section_the_art_lacks_keeps_its_size_and_says_so() -> None:
+    tree, summary = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"tplant": "TGONEART"},
+    )
+    assert tree == {}
+    assert summary.kept == ["[TPLANT] art section TGONEART: missing, so its size stays hand-written"]
+
+
+def test_an_image_drawn_from_art_finds_its_actor_whatever_the_case() -> None:
+    """Every name the import matches, it matches without regard to case, as its sources spell them apart."""
+    tree, _ = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"TPlant": "TPLANTART"},
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+
+
+def test_the_art_list_gives_each_building_its_art_section() -> None:
+    assert r.buildings_drawn_from_art(_ART_LIST) == {"tplant": "TPLANTART", "tyard": "TYARDART"}
+
+
+def test_an_art_list_that_isnt_toml_is_refused() -> None:
+    """A list the importer can't read is an error rather than a list of no buildings."""
+    with pytest.raises(sequences_from_art.SequenceImportError, match=r"^list: "):
+        r.buildings_drawn_from_art("[[building]\n")
 
 
 # The support power and cost bonus tables of the mapping
@@ -1315,6 +1599,7 @@ def test_main_reports_powers_and_discounts(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index), "--mapping", str(mapping),
             "--rules-output", str(rules_out), "--weapons-output", str(weapons_out),
         ]
@@ -1337,6 +1622,7 @@ def test_main_reports_the_buildings_it_sized(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path, _ART)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(rules_out), "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
         ]
@@ -1345,6 +1631,63 @@ def test_main_reports_the_buildings_it_sized(
     written = rules_out.read_text(encoding="utf-8")
     assert "\ntplant:\n\tBuilding:\n\t\tFootprint: xxx xxx\n\t\tDimensions: 3,2\n" in written
     assert capsys.readouterr().out.splitlines()[1].endswith(" and 1 buildings' sizes")
+
+
+def _size_with_art_list(tmp_path: pathlib.Path, art_list: pathlib.Path) -> tuple[int, pathlib.Path]:
+    """The command line's exit code and rules output for one building, given `art_list`.
+
+    tplant inherits two cells square, its Image names a 4x2 section, and _ART_LIST names TPLANTART,
+    3x2, for it: the size written says which section the command line took, and no size that it took none.
+    """
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(b"[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=OTHERART\n")
+    index = tmp_path / "index.json"
+    index.write_text(_index(actors={"tplant": _node(Building=_TWO_BY_TWO)}), encoding="utf-8")
+    art = _art_file(tmp_path, "[OTHERART]\nFoundation=4x2\n" + _ART)
+    rules_out = tmp_path / "out" / "rules.yaml"
+    code = r.main(
+        [
+            "--rules", str(rules), "--art", str(art), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(art_list),
+            "--index", str(index),
+            "--rules-output", str(rules_out), "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
+        ]
+    )  # fmt: skip
+    return code, rules_out
+
+
+def test_main_sizes_a_listed_building_from_the_section_its_art_list_names(tmp_path: pathlib.Path) -> None:
+    """The list, not the building's Image, names the foundation that the sequence import draws it over."""
+    code, rules_out = _size_with_art_list(tmp_path, _art_list_file(tmp_path))
+    assert code == 0
+    written = rules_out.read_text(encoding="utf-8")
+    assert "\ntplant:\n\tBuilding:\n\t\tFootprint: xxx xxx\n\t\tDimensions: 3,2\n" in written
+
+
+def test_main_leaves_a_building_its_art_list_doesnt_name_at_its_size(tmp_path: pathlib.Path) -> None:
+    """A building whose images upstream draws keeps the size they were placed for, whatever its art says."""
+    other = _ART_LIST.replace('image = "tplant"', 'image = "tother"')
+    code, rules_out = _size_with_art_list(tmp_path, _art_list_file(tmp_path, other))
+    assert code == 0
+    assert "\ntplant:\n" not in rules_out.read_text(encoding="utf-8")
+
+
+def test_main_refuses_an_art_list_that_isnt_toml(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without the list it can't tell which buildings to size, so it writes nothing rather than guess."""
+    code, rules_out = _size_with_art_list(tmp_path, _art_list_file(tmp_path, "[[building]\n"))
+    assert code == 1
+    assert capsys.readouterr().err.startswith("rules_from_ini: list: ")
+    assert not rules_out.exists()
+
+
+def test_main_reports_a_missing_art_list(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The list is read as the rules are, so a missing file is an error that names it."""
+    code, rules_out = _size_with_art_list(tmp_path, tmp_path / "none.toml")
+    assert code == 1
+    assert "none.toml" in capsys.readouterr().err
+    assert not rules_out.exists()
 
 
 def test_main_reports_a_missing_art_file(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -1410,6 +1753,7 @@ def test_main_names_actors_from_the_string_tables_messages(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(csf),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(rules_out), "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
         ]
@@ -1514,6 +1858,7 @@ def test_main_reports_a_heavy_occupier(tmp_path: pathlib.Path, capsys: pytest.Ca
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
         ]
@@ -1964,6 +2309,7 @@ def test_main_reports_the_spawners_and_missiles_it_loaded(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(tmp_path / "out" / "rules.yaml"),
             "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
@@ -2051,8 +2397,13 @@ FIELD_INDEX = json.dumps(
 _LEAP_ROW = (
     'ini = "Speed"\nweapon = "Primary"\ntrait = "AttackLeap"\nfield = "Speed"\nconversion = "leptons"\n'
 )
-_INFEST_ROW = '[[removal]]\nini = "Parasiteable"\ntraits = ["Infestable", "Targetable@infestable"]\n'
-_WARP_ROW = '[[removal]]\nini = "Warpable"\ntraits = ["Erasable", "Targetable@erasable"]\n'
+_INFEST_ROW = (
+    '[[removal]]\nini = "Parasiteable"\ntraits = ["Infestable", "Targetable@infestable"]\n'
+    'lists = ["UnitTypes"]\n'
+)
+_WARP_ROW = (
+    '[[removal]]\nini = "Warpable"\ntraits = ["Erasable", "Targetable@erasable"]\nlists = ["UnitTypes"]\n'
+)
 _BEAM_ROW = (
     '[[warhead_field]]\nini = "Damage"\nwarhead = "Temporal"\n'
     'field = "ErasePerTick"\nconversion = "integer"\n'
@@ -2076,6 +2427,33 @@ def test_a_cleared_flag_removes_the_traits_of_its_row_the_actor_has() -> None:
         "twarped": {"-Erasable": None, "-Targetable@erasable": None},
     }
     assert (summary.values, summary.changed) == (3, 3)
+
+
+def test_a_removal_is_not_limited_to_its_lists() -> None:
+    """The lists say whose types have the ability by default; a flag takes it from a type of any list."""
+    lists = FIELD_LISTS.replace('["UnitTypes"]', '["UnitTypes", "OtherTypes"]', 1)
+    row = _INFEST_ROW.replace('["UnitTypes"]', '["OtherTypes"]')
+    actor_tree, _, _ = _import_with(lists + row, FIELD_RULES, FIELD_INDEX)
+    assert actor_tree == {"tdroneproof": {"-Infestable": None}}
+
+
+@pytest.mark.parametrize(
+    ("text", "removes_if", "removes"),
+    [
+        pytest.param("no", False, True, id="cleared-ability"),
+        pytest.param("yes", False, False, id="kept-ability"),
+        pytest.param(None, False, False, id="ability-left-out"),
+        pytest.param("maybe", False, False, id="unreadable-ability"),
+        pytest.param("yes", True, True, id="set-immunity"),
+        pytest.param("no", True, False, id="cleared-immunity"),
+        pytest.param(None, True, False, id="immunity-left-out"),
+    ],
+)
+def test_a_flag_removes_what_its_row_says(text: str | None, removes_if: bool, removes: bool) -> None:
+    """A flag left out, or that isn't a boolean, leaves the ability as the type has it."""
+    row = r.RemovalRow("Flag", ("Ability",), ("UnitTypes",), removes_if)
+    flag = None if text is None else ini.IniValue(text, 1)
+    assert row.removes(flag) is removes
 
 
 def test_a_removal_is_written_as_the_engine_reads_one() -> None:
@@ -2103,3 +2481,98 @@ def test_a_temporal_warhead_takes_the_weapons_damage_as_its_erase_rate() -> None
     _, weapon_tree, summary = _import_with(FIELD_LISTS + _BEAM_ROW, FIELD_RULES, FIELD_INDEX)
     assert weapon_tree == {"TBEAM": {"Warhead@1Beam": ("Temporal", {"ErasePerTick": "5"})}}
     assert (summary.values, summary.without_one_damage_warhead) == (1, 0)
+
+
+# Which keys the import used: what the faithfulness harness sets against the sections (m5-skirmish.md)
+
+
+def _used(summary: r.ImportSummary, section: str) -> set[str]:
+    """The keys of one section that the import took into account."""
+    return {key for name, key in summary.used if name == section.casefold()}
+
+
+def test_a_row_uses_a_key_only_where_our_rules_have_its_trait() -> None:
+    """TCRAWLER has no RevealsShroud, so its Sight goes unread. TPET's Speed is reported, so it is used."""
+    rules = RULES.replace("[TCRAWLER]\n", "[TCRAWLER]\nSight=5\n")
+    _, _, summary = _import(rules)
+    assert _used(summary, "TINFANTRY") == {"strength", "cost", "sight", "speed", "armor"}
+    assert _used(summary, "TPET") == {"strength", "speed"}
+    assert _used(summary, "TCRAWLER") == {"strength", "speed", "rot", "armor"}
+
+
+def test_a_section_that_is_no_actor_of_ours_is_not_used() -> None:
+    _, _, summary = _import(RULES + "\n[TGONE]\nStrength=5\n")
+    assert _used(summary, "TGONE") == set()
+
+
+def test_a_weapon_uses_its_warhead_only_with_one_damage_warhead_of_ours() -> None:
+    """TPair has two, so its damage and its warhead stay ours, and nothing of either is used."""
+    _, _, summary = _import()
+    assert {"damage", "rof", "range", "warhead"} <= _used(summary, "TGUN")
+    assert "verses" in _used(summary, "TWARHEAD")
+    assert _used(summary, "TPair").isdisjoint({"damage", "warhead"})
+
+
+def test_a_warhead_without_a_section_is_used_and_reported() -> None:
+    """Its weapon's damage is imported all the same, against every armour alike."""
+    _, weapon_tree, summary = _import()
+    assert weapon_tree["TMend"]["Warhead"] == ("TargetDamage", {"Damage": "-40"})
+    assert "warhead" in _used(summary, "TMend")
+    assert "[Nowhere]: missing, so TMend keeps its hand-written Versus" in summary.kept
+    assert not any("so TGUN keeps" in entry for entry in summary.kept)
+
+
+def test_a_removal_flag_is_used_where_it_changes_or_confirms_what_our_actor_has() -> None:
+    """TWARPED's section keeps an ability that our actor lacks, which the import can't give it."""
+    _, _, summary = _import_with(FIELD_LISTS + _INFEST_ROW + _WARP_ROW, FIELD_RULES, FIELD_INDEX)
+    assert _used(summary, "TDRONEPROOF") == {"parasiteable"}
+    assert _used(summary, "TFLAGTRUE") == {"parasiteable"}
+    assert _used(summary, "TWARPED") == {"warpable"}
+
+
+def test_a_building_uses_its_power_only_with_a_trait_for_it() -> None:
+    """TBEACON has no trait of the row's types; two powers, or one without a section, are reported."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    assert _used(summary, "TSILO") == {"superweapon"}
+    assert _used(summary, "TRechargePower") == {"rechargetime"}
+    assert _used(summary, "TBEACON") == set()
+    assert _used(summary, "TSECOND") == {"superweapon", "superweapon2"}
+    assert _used(summary, "TMISSING") == {"superweapon"}
+
+
+def test_a_second_power_without_a_first_is_not_used() -> None:
+    """The import finds a building's power by its first key, so it never reads a second one alone."""
+    rules = TABLE_RULES.replace("[TSILO]\nSuperWeapon=", "[TSILO]\nSuperWeapon2=")
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW, rules)
+    assert _used(summary, "TSILO") == set()
+
+
+def test_a_factory_plants_flag_and_discount_are_used() -> None:
+    """A type that says it is no plant is taken at its word, and its discount is left alone."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
+    assert _used(summary, "TPLANT") == {"factoryplant", "unitscostbonus"}
+    assert _used(summary, "TREFINERY") == {"factoryplant"}
+
+
+def test_a_spawner_uses_both_its_keys_or_neither() -> None:
+    """One of the two keys alone says nothing, and neither does anything to an actor that spawns nothing."""
+    keys = {"spawns", "spawnsnumber"}
+    _, _, both = _import_missile_rules()
+    assert keys <= _used(both, "TLAUNCHER")
+    _, _, one = _import_missile_rules(MISSILE_RULES.replace("SpawnsNumber=4\n", ""))
+    assert _used(one, "TLAUNCHER").isdisjoint(keys)
+    index = _missile_index(actors={**MISSILE_ACTORS, "tlauncher": _node(Health=_node())})
+    _, _, no_trait = _import_missile_rules(MISSILE_RULES, index)
+    assert _used(no_trait, "TLAUNCHER").isdisjoint(keys)
+
+
+def test_an_aircraft_turns_at_its_rot_and_a_jumpjet_keeps_its_rate() -> None:
+    """A jumpjet's turn rate is a key of its own, so its ROT says nothing of how it flies (D-134)."""
+    rules = "[InfantryTypes]\n1=THOPPER\n[AircraftTypes]\n1=TPLANE\n[THOPPER]\nROT=4\n[TPLANE]\nROT=3\n"
+    actors = {
+        "thopper": _node(Aircraft=_node(TurnSpeed=_node("20"))),
+        "tplane": _node(Aircraft=_node(TurnSpeed=_node("20"))),
+    }
+    actor_tree, _, summary = _import(rules, _index(actors=actors))
+    assert actor_tree == {"tplane": {"Aircraft": {"TurnSpeed": "12"}}}
+    assert _used(summary, "THOPPER") == set()

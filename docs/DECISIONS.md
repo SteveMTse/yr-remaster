@@ -1531,9 +1531,12 @@ for the counterpart reaches the Yuri type through the inheritance whether the ty
 section leaves the flag out or gives it the value that keeps the trait, and where both
 sections give it the value that removes the trait, each gets the removal, so the engine,
 finding nothing left to remove from the Yuri type, refuses the rules as it loads them.
-M5's rules diff compares each type's effective values with the original's, defaults
-included, and so finds any such key or flag; making the removals follow the inheritance
-comes with it.
+M5's rules diff finds the first two (D-135): a value kept where the section leaves the key
+out, and an ability that the section leaves the type but ours has lost. The importer can't
+follow the inheritance, which the merged rules it reads no longer show, so the remedy for
+all three is by hand: the Yuri type names the value or the trait in its own rules, after
+what it inherits, and a removal written for it then finds something to remove. So far no
+type has needed that for a trait.
 
 ## D-084 — The bio reactor's occupants each switch on a power trait of their own (2026-12-16, M4)
 Context: the bio reactor gives more power for each soldier aboard. The engine's `Power`
@@ -1554,6 +1557,9 @@ falls with the plant's as it is damaged, since `ScalePowerWithHealth` scales eve
 `Power` of its actor; whether the original's does is open question 2 of the design note.
 A reactor created with passengers aboard would count them as one, since `Cargo` grants
 one token for all of them at creation; ours has no `InitialUnits` and never transforms.
+Our rules write the first place's trait themselves, without an amount, which states
+nothing of the capacity: where the import hasn't run, as in CI, it is the cargo's
+condition's only reader, and the engine's lint refuses a condition that nothing reads.
 
 ## D-085 — The bio reactor's occupants die with it (2026-12-16, M4)
 Context: the wiki says nothing of what happens to the soldiers aboard a bio reactor that
@@ -1573,7 +1579,9 @@ Yuri side, and M4c's Yuri buildings leave no survivors.
 Decision: `^Building` gets a block for the Yuri country, whose soldiers are the
 initiate, and the yards' blocks add a Yuri engineer, as M3's add a Soviet one. Each Yuri
 building leaves as many initiates as the Soviet building of its role, the yard's
-engineer a Yuri engineer; the dominator leaves the superweapons' number.
+engineer a Yuri engineer; the dominator leaves the superweapons' number. The naval yards
+drop the Yuri block, as upstream's drop every side's, and the wall's kind, upstream's
+`^Wall`, has none, so neither a naval yard nor a wall leaves a crew when sold.
 Rejected for now: an importer row that counts each building's crews from Wenbo's files.
 It is the faithful end state, but the same row would change every Allied and Soviet
 building's crews, upstream's among them, which belongs with M5's rules diff, as D-080
@@ -1607,6 +1615,35 @@ that merges later resolves them in its merge of `main`. M4's acceptance is check
 its last part is on `main`, and M5's work for the Yuri side, its AI and the
 four-player game with every side, waits for M4's parts. M6 stops for Wenbo to pick an
 upscaler before its batch, as PLAN.md asks.
+
+## D-088 — A building drawn from its art takes its size from the same foundation (2026-12-16, M4)
+Context: D-041 has the sequence import place each listed building's images over its art's
+foundation, and the rules import size a building from that foundation only when its rules
+leave it one cell. The Yuri buildings of M4c and the bio reactor inherit a Soviet
+building, and with it a size, so their images followed one foundation while their cells
+followed another: the importer sized none of them, as D-083 and their comments assumed
+it did. A building whose images and cells disagree is drawn off its cells, and is
+selected, hit and walked around where it isn't drawn.
+Decision: the rules import reads the art sequences' list (`tools/import/art_sequences.toml`,
+through `sequences_from_art`) and gives each listed building the size of the art section
+the list names, whatever size its rules give it, standing on every cell of it; one whose
+rules give it that size already keeps their footprint, with any cell it leaves passable,
+such as a factory's door. A building of one cell takes its art's size as before, and any
+other keeps its rules' size. Either way a building keeps its rules' size, and the import
+says so, when the new one would cover the cell of one of its exits, where the units it
+makes would be shut in. A listed image that no building of `BuildingTypes` matches, or
+whose actor is no building, is reported and left alone.
+Rejected: sizing every building from its art, which would change upstream's buildings,
+whose images upstream places for the sizes its rules give them, and belongs with M5's
+rules diff; resetting each listed building's size to one cell in our rules so that the
+old test catches it, which would write a size only to have it overwritten; a second
+list in the mapping, which would have to follow the art list by hand; and moving a
+parent's passable cells onto the new size, which would guess where the art's door is.
+Consequences: an inherited building's other fields sized for its parent stay
+placeholders, as D-083 says of the Yuri barracks' exits, and a building sized anew has no
+passable cell until its rules give it a footprint of that size. A building added to the art list
+takes its size from the import with its images, so no test map may lay out a case around
+an inherited size; a map that needs a size of its own pins it.
 
 ## D-090 — The genetic mutator detonates its weapon at once, in the explosion mode only (2026-12-16, M4)
 Context: ModEnc describes two modes for the original's genetic mutator, which
@@ -1730,3 +1767,115 @@ the attack carries its order line.
 Rejected: showing a script's attacks too, which the original doesn't.
 Consequences: the order's client-side checks, which a targeting cursor makes, are skipped,
 as for every order a script gives.
+
+## D-130 — The committed faithfulness report gives tallies only (2026-12-16, M5)
+Context: PLAN.md's M5 asks for a rules diff and combat checks that compare our rules
+with the values the importer reads from Wenbo's files, and for a committed
+`docs/reports/fidelity.md`. A listing of mismatches with their values would be a
+listing of his values, which CLAUDE.md §1 keeps out of git. A listing without values
+still says what his files hold: a row naming one of his types with a key or field says
+his section has that key, and a `match` on a field our rules write by hand gives the
+value away. The same goes for commit messages, pull requests and chat.
+Decision: the committed report describes the method and gives tallies over the whole
+comparison (per verdict, and per verdict an explanation replaced); it names no type,
+field or key and states no value. A finding's public view is its verdicts alone
+(`Finding.public()`), and a test feeds the renderer findings whose names and values are
+sentinels that must not appear. Everything else goes to git-ignored
+`generated/fidelity/`: the listing with names, values and sources, and the explanations
+that pair a type with a key or field. The committed `tools/fidelity/explained.toml`
+holds only families of the format's keys, written as patterns from its public
+documentation, with reasons. Commit messages and docs describe a fix by what our rules
+or importer now do for every type, never by which of his types needed it.
+Rejected: a committed per-type listing without values (it states which keys his
+sections hold); one report with values kept git-ignored (the PR's reviewer needs the
+committed one); rounding, banding or hashing the values, which still give his numbers
+away.
+Consequences: a reviewer of the PR sees that every finding is matched or explained,
+not which; anyone checking a verdict reads the private listing on this Mac. FEATURES.md,
+the inventory of every type that PLAN.md asks for, was generated from the rules before this
+decision and keeps its column of owner sides, which the milestones' lists of work need; it
+states no other key and no value.
+
+## D-131 — The rules diff compares the import with the rules as the engine loads them (2026-12-16, M5)
+Context: our rules come from upstream's YAML, ours on top, and the imported values on
+top of both, through the engine's inheritance, removals and defaults. A value the import
+writes can be lost on the way: a trait key that differs, a removal that reaches through
+an inheritance (D-083), a later file that overrides it.
+Decision: a utility command of ours, `--effective-rules-json`, loads the ruleset the way
+the game does and prints every actor's traits with every field the engine loaded,
+defaults included, and every weapon with its warheads under their YAML keys. The diff
+runs the importer in-process on the extracted rules and compares each value it writes
+with the effective one, after normalising both texts; it also reports the INI types and
+weapons without one of ours, the values that didn't convert, and the keys that the
+import didn't use or that a section leaves out (D-135). An inheritance the import adds
+(`[[flag_inherit]]`) isn't compared: the engine's output has no inheritance, and M5c's
+immunity pass reads those flags.
+Rejected: merging the YAML in Python, which would have to repeat the engine's
+inheritance and defaults and so could agree with itself where the game doesn't;
+comparing with the git-ignored `values.yaml` alone, which can't see what the import
+skipped.
+Consequences: a finding names our actor and our trait's field, so a fix is found where
+it is made; the names stay in the private listing (D-130). The command loads the imported
+files, so its output is private like them.
+
+## D-132 — The combat checks measure the imported rules and pin nothing (2026-12-16, M5)
+Context: the feature maps pin every value their cases count on, each different from the
+imported one, so that no case depends on the import. The combat checks exist to measure
+the imported values: a duel's time is a function of them.
+Decision: the combat map pins no value. Its script logs, for each duel, the tick of the
+first hit and of the death; `tools/fidelity` computes the time the INI's formulas give,
+privately, and compares; the committed report gives tallies by outcome (D-130).
+Rejected: pinning values and checking the formula's arithmetic only, which would not
+show that the imported numbers reach the game.
+Consequences: the combat map's expectations exist only on a Mac with the import. A rules
+break (the break runner) shows each kind of case catches a change of damage, reload or
+armour.
+
+## D-133 — Skirmishes use upstream's maps until M7 imports the original's (2026-12-16, M5)
+Context: PLAN.md's M5 asks for a four-player game with every side, and earlier notes
+expect "our own" skirmish maps in M5. Importing the original's maps needs a map importer
+(terrain, overlays, the civilian buildings FEATURES.md lists as missing), which M7 builds
+for the campaign's maps.
+Decision: M5's skirmishes, the four-player game among them, play on upstream's maps,
+which are GPL and made for OpenRA, and have water for the dominator against a submarine.
+The civilian buildings that only the original's maps place stay for M7.
+Rejected: a map importer in M5, which would roughly double the milestone for maps the
+campaign importer brings anyway.
+Consequences: FEATURES.md's civilian structures stay `missing`, their status naming M7
+and this decision, and Wenbo's two skirmishes are on upstream's maps.
+
+## D-134 — Aircraft take their turn rate from the game's rules (2026-12-16, M5)
+Context: the importer set the INI's ROT on `Mobile` and `Turreted` only. Upstream's aircraft
+turn with `Aircraft.TurnSpeed`, so every aircraft kept upstream's hand-tuned turn rate, and
+M5's rules diff listed their ROT as unapplied.
+Decision: a mapping row sets `Aircraft.TurnSpeed` from ROT with the same conversion, for the
+types of AircraftTypes only. Jumpjet infantry and vehicles also fly with an `Aircraft` trait,
+but the game gives them a turn rate of their own under another key, so the row leaves them out.
+Rejected: keeping upstream's rates, which the faithfulness harness exists to replace; and
+applying ROT to every actor with `Aircraft`, which would give a jumpjet its ground turn rate in
+the air.
+Consequences: aircraft turn as the game's files say. Every test map with aircraft is played
+again for this change.
+
+## D-135 — The importer records the keys it uses, and the mapping says what a missing one means (2026-12-19, M5)
+Context: the rules diff must account for every key of the game's sections. It first asked
+whether a key was one that the mapping names or that the importer reads by name, from a
+list kept beside the code. A key on that list counted as read whatever became of it, so
+one the importer skipped for want of a trait or a warhead passed without a finding. And a
+key that a section leaves out was never compared at all, though our rules may hold a value
+there: a template's, or the counterpart's that a Yuri type inherits (D-083).
+Decision: the importer records each section and key where it takes it into account
+(`ImportSummary.use`), and the diff reports every key of the sections it answers for that
+isn't in the record. A mapping row may give a `default`, what the original reads for a
+missing key by the format's public documentation, and a `[[removal]]` row names the lists
+whose types have its ability unless the flag takes it away; the diff compares our rules
+with both, the import merged in, since a type can keep what the import wrote for the one
+it inherits. The import itself still writes nothing for a missing key.
+Rejected: a test that the list names every key the code reads, which can't say what became
+of one; writing the defaults in the import, which would change hundreds of values of
+upstream's civilian buildings and helpers at once, where most differences are ours to
+choose: M5c decides each with the listing at hand; the defaults in the harness, apart from
+the row that converts them.
+Consequences: a new kind of row calls `summary.use` where it reads a key, or the diff
+reports the key on every type that has it. A row without a default says only that our
+rules set something where the game's say nothing.
