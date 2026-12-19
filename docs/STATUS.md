@@ -171,7 +171,7 @@ Branch `m4g-effects`, built in parallel with M4d's last steps (D-087).
 Branch `m11-mac-app`: the steps of the packaged app that depend on no other milestone. The
 rest waits for the campaigns and for M6's art.
 
-- [x] Design note `design/mac-app.md`; D-240 to D-242
+- [x] Design note `design/mac-app.md`; D-240 to D-243
 - [x] The app, archives of it and copies of the imported files kept out of git
 - [x] The category and the oldest macOS of both apps
 - [x] `platform/macos/package-app.sh`, `platform/macos/start-game.sh` and
@@ -181,12 +181,12 @@ rest waits for the campaigns and for M6's art.
 - [x] Rehearsed offline, with the installed .NET runtime in place of the published one: the app
       runs without its checkout, draws with Metal, also after it restarts itself, and installs
       stand-ins for the archives, also after an installation that was cut off
+- [x] After a fatal error the launcher offers the logs (engine patch 0110), tried with the
+      rehearsal's app
 - [ ] The first real build, which downloads the .NET runtime
 - [ ] On a screen, with the real archives: the content prompt and the installation, the icon in
       the Dock, Retina and full screen (the settings' "legacy" mode switches high resolution
       off), Game Mode, a restart from the settings
-- [ ] The app closes without a word when the game stops with an error: the engine's host
-      doesn't pass the exit code on to the launcher
 - [ ] The app's own icon; the switch between classic and HD art, with M6; a game controller,
       if Wenbo wants one
 - [ ] The acceptance in a second account; report; PR
