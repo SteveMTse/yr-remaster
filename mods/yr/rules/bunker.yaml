@@ -61,3 +61,11 @@ natbnk:
 	Power:
 		Amount: -10
 	TankBunker:
+		OccupiedCondition: occupied
+	# Its walls stand only round a vehicle inside, one behind it and one before it.
+	WithRaisedOverlay@walls-back:
+		Sequence: walls-back
+		RequiresCondition: occupied
+	WithRaisedOverlay@walls-front:
+		Sequence: walls-front
+		RequiresCondition: occupied

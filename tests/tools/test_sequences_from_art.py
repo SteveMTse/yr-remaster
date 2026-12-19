@@ -485,22 +485,21 @@ def test_main_reports_a_missing_buildings_file(
 COMMITTED_SEQUENCES = s.REPO_ROOT / "mods" / "yr" / "sequences"
 
 
-def _filename(fields: list[content_spec.YamlNode]) -> str | None:
-    """The file a sequence's fields name, if they name one."""
-    return next((node.value for node in fields if node.key == "Filename"), None)
+def _fields(node: content_spec.YamlNode) -> dict[str, str | None]:
+    """A sequence's fields."""
+    return {field.key: field.value for field in node.children}
 
 
-def _committed_files() -> dict[str, dict[str, str | None]]:
-    """The file each committed sequence plays, by image and sequence: its own, else its image's default."""
-    images: dict[str, dict[str, str | None]] = {}
+def _committed_sequences() -> dict[str, dict[str, dict[str, str | None]]]:
+    """Each committed sequence's fields over its image's defaults, by image and sequence."""
+    images: dict[str, dict[str, dict[str, str | None]]] = {}
     for path in sorted(COMMITTED_SEQUENCES.glob("*.yaml")):
         for image in content_spec.parse_miniyaml(path.read_text(encoding="utf-8"), str(path)):
-            defaults = next((node for node in image.children if node.key == "Defaults"), None)
-            default_file = _filename(defaults.children) if defaults is not None else None
+            defaults = next((_fields(node) for node in image.children if node.key == "Defaults"), {})
             sequences = images.setdefault(image.key, {})
             for node in image.children:
                 if node.key != "Defaults" and not node.key.startswith(("Inherits", "-")):
-                    sequences[node.key] = _filename(node.children) or default_file
+                    sequences[node.key] = defaults | _fields(node)
 
     return images
 
@@ -508,15 +507,24 @@ def _committed_files() -> dict[str, dict[str, str | None]]:
 def test_each_listed_building_sequence_plays_the_listed_file() -> None:
     """The importer counts the listed file's frames; were the committed sequence to play another, its frame
     numbers would fit the wrong file."""
-    committed = _committed_files()
+    committed = _committed_sequences()
     for building in s.load_list(s.LIST.read_text(encoding="utf-8")).buildings:
         for sequence in building.sequences:
-            played = committed.get(building.image, {}).get(sequence.name)
+            played = committed.get(building.image, {}).get(sequence.name, {}).get("Filename")
             assert played == sequence.file, f"{building.image} {sequence.name} plays {played}"
+
+
+@pytest.mark.parametrize("name", ["idle", "damaged-idle"])
+def test_the_bunkers_plate_follows_the_grounds_depth(name: str) -> None:
+    """A plate in the ground is drawn under whatever drives onto it only if its depth is the ground's from its
+    top to its bottom: with a `ZRamp` of 1 and without the depth sprite that upstream's structures inherit."""
+    plate = _committed_sequences()["natbnk"][name]
+    assert plate.get("ZRamp") == "1"
+    assert plate.get("DepthSprite", "inherited") is None
 
 
 def test_each_listed_soldier_has_committed_sequences() -> None:
     """The importer's frames complete the committed sequences; on their own they name no file."""
-    committed = _committed_files()
+    committed = _committed_sequences()
     for image, _ in s.load_list(s.LIST.read_text(encoding="utf-8")).images:
         assert committed.get(image), image
