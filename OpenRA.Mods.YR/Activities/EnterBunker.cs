@@ -88,6 +88,10 @@ namespace OpenRA.Mods.YR.Activities
 			if (IsCanceling || tankBunker == null || bunkerable.Bunker == bunker)
 				return true;
 
+			// A bunker that changed hands is another target, even once it is back with the owner it had.
+			if (target.Type != TargetType.Actor)
+				return true;
+
 			if (bunkerable.Bunker != null)
 			{
 				QueueChild(new LeaveBunker(self, bunkerable, true));

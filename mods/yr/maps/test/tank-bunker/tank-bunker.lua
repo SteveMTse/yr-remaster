@@ -28,7 +28,10 @@
      gattling-inside        a gattling tank's gattling rises as it fires from inside;
      not-bunkerable         a click on a bunker doesn't order a V3 launcher into it, and the bunker stays empty;
      enemy-refused          a click on Enemy's bunker wouldn't order Tester's tank into it, and the order into it
-                            leaves the tank out.
+                            leaves the tank out;
+     wide-bunker            a tank drives into a bunker of two cells by two, and out again, without a jump;
+     changed-hands-twice    a tank on its way to a bunker that goes to Enemy and comes back drops its order, and a
+                            new one takes it in.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each lane as its case begins, so a run can also be watched.
    The map's rules fix every number a case counts on: the test tank's gun and its three bonuses inside a bunker, the
@@ -38,9 +41,9 @@
 
 -- The bunkers, one for each lane, and the yard that builds built-at-yard's.
 -- luacheck: read globals Yard EntryBunker BonusBunker HoldBunker QueuedBunker ScriptBunker DestroyedBunker SoldBunker
--- luacheck: read globals ControlledBunker HeldBunker GattlingBunker LauncherBunker EnemyBunker
--- bunker-taken hands TakenBunker to Enemy.
--- luacheck: globals TakenBunker
+-- luacheck: read globals ControlledBunker HeldBunker GattlingBunker LauncherBunker EnemyBunker WideBunker
+-- bunker-taken hands TakenBunker to Enemy, and changed-hands-twice SwappedBunker, which it takes back.
+-- luacheck: globals TakenBunker SwappedBunker
 
 -- Tester owns the bunkers but one and the vehicles that enter them; Enemy owns the tanks they fire at, the
 -- legionnaire, the controller and the bunker Tester's tank is refused.
@@ -72,6 +75,10 @@ ControllerOffset = CVec.New(0, -4)
 -- centre of any cell around it, at least 1024 away.
 OutsideDistance = 768
 
+-- Farther than a vehicle drives in a tick, and nearer than the centre of wide-bunker's bunker, the corner its four
+-- cells share, is to the centres of those cells, 724 away: a tank put from the one to the other has jumped.
+JumpLimit = 512
+
 -- What each hit of the test gun deals from inside a bunker and the ticks between its hits there: three times the
 -- damage in half the ticks.
 BunkeredDamage = 30
@@ -96,13 +103,14 @@ MoveTimeout = DateTime.Seconds(30)
 StayWatch = DateTime.Seconds(5)
 BuildTimeout = DateTime.Seconds(60)
 
--- More times in ticks: thirty for a hit to land and for a gattling to rise, twenty for the controller, which takes a
--- tank within seconds of its order, and three, long enough for the beam to hold a bunker and far shorter than
--- erasing it takes.
+-- More times in ticks: thirty seconds for a hit to land and for a gattling to rise, twenty for the controller, which
+-- takes a tank within seconds of its order, and three, long enough for the beam to hold a bunker and far shorter than
+-- erasing it takes. Five ticks go by before each change of changed-hands-twice: the tank drives for seconds.
 HitTimeout = DateTime.Seconds(30)
 ControlTimeout = DateTime.Seconds(20)
 HoldDelay = DateTime.Seconds(3)
 RiseTimeout = DateTime.Seconds(30)
+SwapDelay = 5
 
 -- Shared between cases, nil until a case sets them: the entering and full-refused tanks (the latter goes on with
 -- vehicle-killed), reaches-farther's tank, target and hits (which fires-harder and fires-faster go on with), and the
@@ -714,15 +722,124 @@ RunEnemyRefused = function(onDone)
 	end)
 end
 
+-- A tank drives from a cell's centre to the centre of a bunker of two cells by two, which is no cell's, and back out.
+RunWideBunker = function(onDone)
+	local case = "wide-bunker"
+	TestMap.Look(WideBunker.Location)
+
+	local tank = CreateHoldingFire("bunkertest", Tester, WideBunker.Location + FirstOffset)
+	local cell = WideBunker.Location + AwayOffset
+	local last = nil
+	local jump = nil
+
+	-- Calls onThere() once isThere() holds; fails the case if the tank jumps on its way, or with failure after
+	-- MoveTimeout.
+	local whenDriven = function(isThere, onThere, failure)
+		TestMap.Poll(1, MoveTimeout, function()
+			local pos = tank.CenterPosition
+			local step = pos - last
+			if step.X * step.X + step.Y * step.Y > JumpLimit * JumpLimit then
+				jump = "from " .. tostring(last) .. " to " .. tostring(pos)
+			end
+
+			last = pos
+			return jump ~= nil or isThere()
+		end, function()
+			if jump ~= nil then
+				TestMap.Report(case, false, "the tank jumped " .. jump)
+				return
+			end
+
+			onThere()
+		end, function() TestMap.Report(case, false, failure) end)
+	end
+
+	Trigger.AfterDelay(SettleDelay, function()
+		last = tank.CenterPosition
+		local entry = tank.ClickOn(WideBunker)
+		if entry ~= "EnterBunker" then
+			TestMap.Report(case, false, "a click on the bunker gave " .. tostring(entry))
+			return
+		end
+
+		whenDriven(function() return IsBunkered(tank, WideBunker) end, function()
+			local move = tank.ClickAt(cell)
+			if move ~= "Move" then
+				TestMap.Report(case, false, "a click on a cell gave " .. tostring(move))
+				return
+			end
+
+			whenDriven(function() return tank.Location == cell and tank.IsIdle end, function()
+				if tank.Bunker ~= nil or WideBunker.Occupant ~= nil then
+					TestMap.Report(case, false, "it reached the cell still named as the bunker's occupant")
+					return
+				end
+
+				if tank.CenterPosition ~= Map.CenterOfCell(cell) then
+					TestMap.Report(case, false, "it came to rest off the centre of its cell, at "
+						.. tostring(tank.CenterPosition))
+					return
+				end
+
+				TestMap.Report(case, true, "a tank drove into a two by two bunker and out again without a jump")
+				onDone()
+			end, "a click on a cell never took it there")
+		end, "a click on the bunker never took the tank inside")
+	end)
+end
+
+-- The bunker goes to Enemy and back to Tester while a tank drives to it. The tank arrives at a bunker that would take
+-- it, but not the one it was ordered into, as far as the engine is concerned: it stops, and a new click takes it in.
+RunChangedHandsTwice = function(onDone)
+	local case = "changed-hands-twice"
+	TestMap.Look(SwappedBunker.Location)
+
+	local tank = CreateHoldingFire("bunkertest", Tester, SwappedBunker.Location + FirstOffset)
+	local enterAnew = function()
+		if tank.Bunker ~= nil then
+			TestMap.Report(case, false, "the order into the bunker outlived its changes of hands")
+			return
+		end
+
+		Enter(case, tank, SwappedBunker, function()
+			TestMap.Report(case, true, "its bunker handed to Enemy and back, the tank dropped its order, and a new one "
+				.. "took it in")
+			onDone()
+		end)
+	end
+
+	Trigger.AfterDelay(SettleDelay, function()
+		local order = tank.ClickOn(SwappedBunker)
+		if order ~= "EnterBunker" then
+			TestMap.Report(case, false, "a click on the bunker gave " .. tostring(order))
+			return
+		end
+
+		Trigger.AfterDelay(SwapDelay, function()
+			SwappedBunker.Owner = Enemy
+			Trigger.AfterDelay(SwapDelay, function()
+				if tank.IsIdle then
+					TestMap.Report(case, false, "the tank stopped before the bunker came back, which shows nothing")
+					return
+				end
+
+				SwappedBunker.Owner = Tester
+				TestMap.Poll(1, MoveTimeout, function() return tank.IsIdle or tank.Bunker ~= nil end, enterAnew,
+					function() TestMap.Report(case, false, "the tank never came to rest") end)
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	Tester.Cash = StartingCash
 
 	TestMap.Start("tank-bunker", { "built-at-yard", "enters", "full-refused", "vehicle-killed", "reaches-farther",
 		"fires-harder", "fires-faster", "holds-on-attack", "leaves-on-move", "queued-move-leaves", "script-leaves",
 		"script-move-leaves", "bunker-destroyed", "bunker-sold", "bunker-taken", "vehicle-controlled", "held-refuses",
-		"gattling-inside", "not-bunkerable", "enemy-refused" })
+		"gattling-inside", "not-bunkerable", "enemy-refused", "wide-bunker", "changed-hands-twice" })
 	TestMap.RunInTurn({ RunBuiltAtYard, RunEnters, RunFullRefused, RunVehicleKilled, RunReachesFarther, RunFiresHarder,
 		RunFiresFaster, RunHoldsOnAttack, RunLeavesOnMove, RunQueuedMoveLeaves, RunScriptLeaves, RunScriptMoveLeaves,
 		RunBunkerDestroyed, RunBunkerSold, RunBunkerTaken, RunVehicleControlled, RunHeldRefuses, RunGattlingInside,
-		RunNotBunkerable, RunEnemyRefused })
+		RunNotBunkerable, RunEnemyRefused, RunWideBunker, RunChangedHandsTwice })
 end

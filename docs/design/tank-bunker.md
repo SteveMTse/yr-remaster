@@ -97,6 +97,8 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
 | The vehicle killed inside | The bunker takes another | `INotifyKilled` on the vehicle | `vehicle-killed` |
 | The vehicle taken under control | It leaves and serves its new owner; the bunker is free | `INotifyOwnerChanged` | `vehicle-controlled` |
 | The bunker taken by an enemy | Its vehicle drives clear of it and keeps its owner | `INotifyOwnerChanged` on the bunker | `bunker-taken` |
+| The bunker taken by an enemy and back before the vehicle gets there | The vehicle drops the order and stops; a new one takes it in | `EnterBunker` asks whether its target still stands: one that changed hands doesn't, though an ally has it again | `changed-hands-twice` |
+| A bunker of two cells by two, whose centre is no cell's | The vehicle drives to the corner the four cells share, and back to a cell's centre as it leaves | `MoveIntoTarget`, `ReturnToCell` | `wide-bunker` |
 | A gattling tank inside | It spins up as outside | Its own attack aims | `gattling-inside` |
 | The bunker held by a temporal beam | It takes no vehicle in, and takes one once the beam lets go | `PauseOnCondition: chronodisable` | `held-refuses` |
 | Chronoshifted away | It leaves the bunker, which takes another | `INotifyCenterPositionChanged`, as a script's `Move` | — |
