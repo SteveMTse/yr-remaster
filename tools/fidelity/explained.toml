@@ -22,7 +22,7 @@ keys = [
 	"Debris*", "MaxDebris", "MinDebris", "DestroyAnim", "Explosion", "*Anim", "ZFudge*",
 	"PixelSelectionBracketDelta", "Bright", "Is*Color", "IsLaser", "IsElectricBolt", "IsMagBeam", "IsRad*",
 	"IsSonic", "Laser*", "UseSparkParticles", "IsLine", "*RadialIndicator", "ChargedAnimTime", "NoSpawnAlt",
-	"UnloadingClass",
+	"UnloadingClass", "DiskLaser", "TurretSpins",
 ]
 reason = "How a unit or a shot is drawn: our sequences and render traits, written by hand from the art and upstream's. The import reads Image only to find a building's art."
 
@@ -75,7 +75,7 @@ keys = [
 	"Naval", "WaterBound", "Underwater", "TooBigToFitUnderBridge", "Pitch*", "IsTilter", "WalkRate",
 	"IdleRate", "Crashable", "ConsideredAircraft", "Fighter", "MoveToShroud", "Height", "Weight",
 	"PhysicalSize", "DeployToLand", "LandTargeting", "NavalTargeting", "TargetCoordOffset",
-	"CanApproachTarget", "PreventAttackMove", "FireAngle", "OmniFire", "Lobber",
+	"CanApproachTarget", "PreventAttackMove", "FireAngle", "OmniFire", "Lobber", "TiltCrashJumpjet",
 ]
 reason = "How a unit moves and aims: upstream's locomotors and Aircraft, Mobile and attack traits, chosen per kind of unit by hand; M5c checks the choice for each type."
 
@@ -135,6 +135,7 @@ subject = "(weapon sections)"
 keys = [
 	"AreaFire", "CellRangefinding", "DecloakToFire", "Disguise*", "FireInTransport", "FireOnce",
 	"LimboLaunch", "PenetratesBunker", "Projectile", "RevealOnFire", "Suicide", "TurboBoost", "Spawner",
+	"DrainWeapon", "FireWhileMoving",
 ]
 reason = "A weapon's behaviour beyond the timing and damage the rows import: our projectiles, warheads and armaments' conditions, hand-written per weapon; M5c checks them with the armaments."
 
