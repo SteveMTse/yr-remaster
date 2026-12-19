@@ -76,7 +76,8 @@ placeholders and the Versus is the default, as the dominator's blast's are.
 
 Only the explosion mode is built. The cell mode needs a warhead of its own for a square of
 cells, which no engine warhead has, for a mode the ModEnc pages describe only loosely; the
-importer reports a set of files that selects it rather than playing it wrong (D-090).
+importer reports a set of files that selects the cell mode, or that chooses no mode, and
+keeps the hand-written blast rather than playing it wrong or guessing (D-090).
 
 ### Mutation (`MutatesOnDeath`)
 
@@ -220,9 +221,9 @@ DeathTypes: MutationDeath, Image: mutation, RequiresCondition: human`), its
 Importer rows, each in a block of M4e's: the `[[flag_inherit]]` row on `NotHuman`; a
 `[[general_weapon]]` row for `MutateExplosion`, with the three new keys D-096 adds:
 `section`, the INI section that names the warhead; `spread`, which imports the warhead's
-spread and falloff; and `requires_flag`, which reports files that choose the cell mode;
-`DetonateWeaponPower` in the `[[support_power]]` rows' lists; `yagntc`'s `[[building]]` art
-row.
+spread and falloff; and `requires_flag`, which reports files that choose the cell mode or no
+mode; `DetonateWeaponPower` in the `[[support_power]]` rows' lists; `yagntc`'s
+`[[building]]` art row.
 
 ## Test maps
 

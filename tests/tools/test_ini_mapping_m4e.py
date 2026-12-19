@@ -56,7 +56,7 @@ def test_the_reveals_camera_sees_as_far_as_the_combat_damage_section_says() -> N
 
 def test_the_sensor_takes_its_reach_from_its_section() -> None:
     assert r.Row("PsychicDetectionRadius", "Range", "cells", "RevealsAttackOrders") in MAPPING.actor_rows
-    assert r.Row("SensorsSight", "Range", "cells", "DetectCloaked") in MAPPING.actor_rows
+    assert r.Row("SensorsSight", "Range", "cells", "DetectCloaked", ("BuildingTypes",)) in MAPPING.actor_rows
 
 
 def test_the_mutators_and_the_reveals_powers_take_their_charge_and_name() -> None:

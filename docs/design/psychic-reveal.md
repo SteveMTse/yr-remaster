@@ -158,10 +158,11 @@ Rules: `napsis` and `camera.psychicreveal` in `rules/yuri-structures.yaml`, the 
 of `rules/soviet-structures.yaml`; the reveal's icon in `sequences/misc.yaml`.
 
 Importer rows, in blocks of M4e's: `[[actor]]` rows from `PsychicDetectionRadius` to
-`RevealsAttackOrders.Range` and from `SensorsSight` to `DetectCloaked.Range`; a `[[general]]`
-row from `[CombatDamage] PsychicRevealRadius` to the camera's sight, with the two keys D-096
-adds to the kind: `section` and `actor`; `SpawnActorPower` in the `[[support_power]]` rows'
-lists.
+`RevealsAttackOrders.Range` and, for buildings only, from `SensorsSight` to
+`DetectCloaked.Range`, as a unit's sensors need a flag of their own that no row reads yet; a
+`[[general]]` row from `[CombatDamage] PsychicRevealRadius` to the camera's sight, with the
+two keys D-096 adds to the kind: `section` and `actor`; `SpawnActorPower` in the
+`[[support_power]]` rows' lists.
 
 ## Test maps
 

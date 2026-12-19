@@ -23,7 +23,15 @@ import csf_to_fluent
 import footprints
 import mind_control
 import miniyaml
-from conversions import CONVERSIONS, OCCUPIER_CARGO_TYPE, ConversionError, csf_key, ini_bool, versus
+from conversions import (
+    CONVERSIONS,
+    OCCUPIER_CARGO_TYPE,
+    ConversionError,
+    csf_key,
+    ini_bool,
+    is_ini_bool,
+    versus,
+)
 from csf import CsfError, parse_csf
 from extract_game_files import Runner, utility_command, utility_environment
 from ini import IniError, IniFile, IniSection, read_ini
@@ -2119,18 +2127,32 @@ def _import_general_weapons(
 ) -> None:
     """Import the damage and Versus of each `[[general_weapon]]` row's weapon from its section (D-059, D-096).
 
-    A row whose `requires_flag` the files set false keeps its weapon's hand-written values, and says so.
+    A row with a `requires_flag` imports only where the files set the flag true: where it reads false, is
+    missing or isn't a boolean, its weapon keeps the hand-written values, and the import says so.
     """
     folded_weapons = _by_folded_name(weapons, "weapon")
     general = rules.section("General")
     for row in mapping.general_weapon_rows:
-        flag = None if general is None or row.requires_flag is None else general.get(row.requires_flag)
-        if flag is not None and not ini_bool(flag.text, default=True):
-            summary.kept.append(
-                f"[General] {row.requires_flag}={flag.text}: the files choose a mode that {row.weapon} "
-                "doesn't play, so it keeps its hand-written values"
-            )
-            continue
+        if row.requires_flag is not None:
+            flag = None if general is None else general.get(row.requires_flag)
+            if flag is None:
+                summary.kept.append(
+                    f"[General] {row.requires_flag}: missing, so the files choose no mode and "
+                    f"{row.weapon} keeps its hand-written values"
+                )
+                continue
+            if not is_ini_bool(flag.text):
+                summary.kept.append(
+                    f"[General] {row.requires_flag}={flag.text}: not a boolean, so the files choose no mode "
+                    f"and {row.weapon} keeps its hand-written values"
+                )
+                continue
+            if not ini_bool(flag.text):
+                summary.kept.append(
+                    f"[General] {row.requires_flag}={flag.text}: the files choose a mode that {row.weapon} "
+                    "doesn't play, so it keeps its hand-written values"
+                )
+                continue
         section = rules.section(row.section)
         if section is None:
             summary.kept.append(

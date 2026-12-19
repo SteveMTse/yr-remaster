@@ -236,10 +236,49 @@ def test_a_flag_that_chooses_another_mode_keeps_the_weapon_and_says_so() -> None
     ]
 
 
-def test_a_missing_flag_imports_the_weapon() -> None:
+def test_a_missing_flag_keeps_the_weapon_and_says_so() -> None:
     rules = _without(MUTATION, "TMutateBlasts=yes")
-    _, weapon_tree, _ = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
+    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
+    assert weapon_tree == {}
+    assert summary.kept == [
+        "[General] TMutateBlasts: missing, so the files choose no mode and "
+        "TMutateBlast keeps its hand-written values"
+    ]
+
+
+def test_rules_without_a_general_section_keep_the_weapon_and_say_so() -> None:
+    rules = _without(_without(MUTATION, "TMutateBlasts=yes"), "[General]")
+    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
+    assert weapon_tree == {}
+    assert summary.kept == [
+        "[General] TMutateBlasts: missing, so the files choose no mode and "
+        "TMutateBlast keeps its hand-written values"
+    ]
+
+
+def test_a_flag_that_is_not_a_boolean_keeps_the_weapon_and_says_so() -> None:
+    rules = MUTATION.replace("TMutateBlasts=yes", "TMutateBlasts=maybe")
+    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
+    assert weapon_tree == {}
+    assert summary.kept == [
+        "[General] TMutateBlasts=maybe: not a boolean, so the files choose no mode and "
+        "TMutateBlast keeps its hand-written values"
+    ]
+
+
+def test_a_flag_whose_value_has_a_space_and_a_capital_imports_the_weapon() -> None:
+    rules = MUTATION.replace("TMutateBlasts=yes", "TMutateBlasts= Yes")
+    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
     assert _mutator_warhead(weapon_tree)["Range"] == "0, 2c512"
+    assert summary.kept == []
+
+
+def test_a_row_without_a_requires_flag_imports_whatever_general_holds() -> None:
+    rules = MUTATION.replace("TMutateBlasts=yes", "TMutateBlasts=no")
+    row = _without(MUTATOR, 'requires_flag = "TMutateBlasts"')
+    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + row, rules, _mutator_index())
+    assert _mutator_warhead(weapon_tree)["Range"] == "0, 2c512"
+    assert summary.kept == []
 
 
 def test_a_missing_section_keeps_the_weapon_and_says_so() -> None:
@@ -262,3 +301,32 @@ def test_a_general_weapon_row_that_cant_be_read_is_refused(key: str, value: str,
     )
     with pytest.raises(r.RulesImportError, match=message):
         r.load_mapping(mapping)
+
+
+# The committed table
+
+COMMITTED = (pathlib.Path(__file__).resolve().parents[2] / "tools" / "import" / "ini_mapping.toml").read_text(
+    encoding="utf-8"
+)
+
+SENSORS = """\
+[BuildingTypes]
+1=TSENSOR
+
+[VehicleTypes]
+1=TSUB
+
+[TSENSOR]
+SensorsSight=9
+
+[TSUB]
+SensorsSight=9
+"""
+
+
+def test_the_committed_table_gives_only_buildings_their_sensors_range() -> None:
+    sensors = _node(DetectCloaked=_node(Range=_node("5c0")))
+    index = json.dumps({"actors": {"tsensor": sensors, "tsub": sensors}, "weapons": {}})
+    actor_tree, _, _ = _import_with(COMMITTED, SENSORS, index)
+    assert actor_tree["tsensor"] == {"DetectCloaked": {"Range": "9c0"}}
+    assert "tsub" not in actor_tree

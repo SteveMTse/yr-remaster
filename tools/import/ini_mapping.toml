@@ -553,8 +553,8 @@ key = "Inherits@uncrushable"
 template = "^Uncrushable"
 
 # The genetic mutator's blast in its explosion mode, the only one built: [SpecialWeapons] names its
-# warhead, whose spread, falloff and Verses it takes. Files that choose the cell mode keep the
-# hand-written blast, and the import says so (D-090, D-096).
+# warhead, whose spread, falloff and Verses it takes. Files that choose the cell mode, or no mode,
+# keep the hand-written blast, and the import says so (D-090, D-096).
 [[general_weapon]]
 section = "SpecialWeapons"
 prefix = "MutateExplosion"
@@ -572,7 +572,9 @@ field = "Range"
 conversion = "cells"
 
 # The psychic sensor shows the attack orders of the enemy units within its radius (D-094), and sees
-# cloaked units as far as its sensors reach (D-093).
+# cloaked units as far as its sensors reach (D-093). The sensors' row reads buildings only: a unit's
+# sensors need a flag of their own, which no row reads yet, so the units that detect cloaked ones
+# keep their hand-written reach.
 [[actor]]
 ini = "PsychicDetectionRadius"
 trait = "RevealsAttackOrders"
@@ -584,3 +586,4 @@ ini = "SensorsSight"
 trait = "DetectCloaked"
 field = "Range"
 conversion = "cells"
+lists = ["BuildingTypes"]
