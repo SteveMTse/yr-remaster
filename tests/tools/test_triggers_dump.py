@@ -46,6 +46,9 @@ MISSION = f"""\
 [Basic]
 Player=Blue
 NextScenario=NEXT.MAP
+[Map]
+Size=0,0,40,60
+Theater=TEMPERATE
 [Houses]
 0=Blue
 1=Red Base
@@ -146,6 +149,7 @@ Strength=1
 
 GRAPH: dict[str, t.Json] = {
     "map": "tmission",
+    "size": [40, 60],
     "basic": {"Player": "Blue", "NextScenario": "NEXT.MAP"},
     "houses": {
         "Blue": {
@@ -408,6 +412,8 @@ def test_a_step_names_what_the_team_does(line: str, step: t.Json) -> None:
         pytest.param("Tags", "G1=3,The gate,T1", id="an-unknown-repeat"),
         pytest.param("TeamTypes", "0=M1", id="a-team-without-its-section"),
         pytest.param("Waypoints", "0=here", id="a-waypoint-nowhere"),
+        pytest.param("Map", "Size=0,0,40", id="a-size-cut-short"),
+        pytest.param("Map", "Size=2,0,40,60", id="a-map-that-starts-elsewhere"),
         pytest.param("VariableNames", "0=Gate open", id="a-variable-without-its-start"),
         pytest.param("Units", "0=Blue,TTANK,256,30,31,0,Guard", id="an-object-cut-short"),
         pytest.param(
@@ -416,7 +422,13 @@ def test_a_step_names_what_the_team_does(line: str, step: t.Json) -> None:
     ],
 )
 def test_a_line_the_game_wouldnt_write_is_refused_by_its_place(section: str, line: str) -> None:
-    lines = {"Triggers": "T1=Blueland,<none>,A,0,1,1,1,0", "Events": "T1=0", "Actions": "T1=0", section: line}
+    lines = {
+        "Map": "Size=0,0,40,60",
+        "Triggers": "T1=Blueland,<none>,A,0,1,1,1,0",
+        "Events": "T1=0",
+        "Actions": "T1=0",
+        section: line,
+    }
     mission = "".join(f"[{name}]\n{text}\n" for name, text in lines.items())
     place = f"tmission: [{'Events' if line.startswith('T2') else section}] {line.partition('=')[0]}: "
     with pytest.raises(t.TriggerError, match=f"^{re.escape(place)}"):

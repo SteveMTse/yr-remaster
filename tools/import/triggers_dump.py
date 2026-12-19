@@ -209,6 +209,7 @@ class MissionReader:
         self._missing = {}
         return {
             "map": self._source,
+            "size": self._size(),
             "basic": dict(self._lines("Basic")),
             "houses": {name: self._house(name) for name in self._listed("Houses")},
             "variables": self._each("VariableNames", _variable),
@@ -221,6 +222,14 @@ class MissionReader:
             "missing": {kind: [*sorted(ids)] for kind, ids in sorted(self._missing.items())},
             "own-rules": self._own_rules(),
         }
+
+    def _size(self) -> list[Json]:
+        """How many cells wide and high the map is."""
+        with self._reading("Map", "Size") as text:
+            left, top, width, height = _fields(text, 4)
+            if (_number(left), _number(top)) != (0, 0):
+                raise ValueError("the map doesn't start at 0,0")
+            return [_number(width), _number(height)]
 
     def events(self, trigger: str) -> list[Json]:
         """What trigger `trigger` waits for: every event of its line in ``[Events]``, in order."""

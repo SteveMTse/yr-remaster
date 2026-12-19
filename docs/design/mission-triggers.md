@@ -21,6 +21,7 @@ name follow the rules' entries, but for those the rules list already.
 | Key | Holds |
 | --- | --- |
 | `map` | the map's name in lower case, without `.map` |
+| `size` | `[width, height]`, which say where the engine's map has a cell |
 | `basic` | every key of `[Basic]` with its text as written: the player's house, the next mission, the movies |
 | `houses` | by name: `country`, `player` (whether a person may play it), `allies`, `credits`, `tech-level`, `iq`, `edge`, `color`, `percent-built`, and `base`, the buildings it means to have as `[type, x, y]` in order |
 | `variables` | by number: `name`, and `set`, whether it starts set |
