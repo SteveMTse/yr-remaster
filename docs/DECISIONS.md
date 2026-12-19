@@ -2272,3 +2272,53 @@ the row that converts them.
 Consequences: a new kind of row calls `summary.use` where it reads a key, or the diff
 reports the key on every type that has it. A row without a default says only that our
 rules set something where the game's say nothing.
+
+## D-240 — A script of ours has the packaged game draw with Metal (2026-12-19, M11)
+Context: the engine picks its renderer before it loads a mod, and draws with OpenGL unless
+`Game.Platform=Metal` is among its arguments (D-025). The dev app's launcher is a script of
+ours and adds that. The packaged app starts through the engine's launcher, which passes the
+mod and the player's arguments only: the game would draw with OpenGL, and nothing would say so.
+Decision: the launcher starts the game's host by the name `apphost-arm64`. In the app that is
+`platform/macos/start-game.sh`, which adds the argument and then becomes the host, named
+`game-host` there. Its argument goes before the launcher's. The game keeps the last value of a
+key, so the player can still ask for OpenGL.
+Rejected: an engine patch that has the launcher pass arguments named in `Info.plist`, since the
+script needs no change to the engine. A script as the app's main program, as the dev app has:
+the game restarts itself from its settings through the launcher's own path, which is past such
+a script. A launcher of our own would repeat the engine's, crash prompt and all; another
+default in the engine's settings isn't upstreamable (D-025).
+Consequences: a restart from the settings is a new start, so it draws with Metal again after a
+start that asked for OpenGL. An engine update that renames the host breaks the start; the tests
+start the script through the engine's launcher.
+
+## D-241 — The content installer looks in folders and installs files whole (2026-12-19, M11)
+Context: the plan has the first start point to `install_content.py` or open a folder picker.
+The tool lies in this checkout, which the app must do without. The engine has an installer of
+its own, but it looks in the Windows registry, at Steam's and GOG's records, and on discs, and
+none of them lead to Wenbo's copy. It also takes every file that is there for installed and
+gives a file its name before its contents, so a power cut in the middle of an archive would
+leave one that no later start repairs.
+Decision: `yr-content` names two classes of `OpenRA.Mods.YR` that the engine's installer looks
+up by their keys. `GameFolderSourceResolver` gives it folders to look in, the first from an
+environment variable: `~/Games/RA2`, where our tools look as well, and `/Users/Shared/Games/RA2`
+for a second account. The prompt names both. `CopyWholeSourceAction` lets the engine's own
+action copy each file into a folder beside its place and then moves it there. The engine's
+installer does the rest: it tells the release by its files' hashes, and shows the progress.
+Rejected: a picker, which needs a native panel and a button in screens that belong to the
+engine, for a folder that is chosen once; the registry source that `yr-content` had, which
+finds nothing on a Mac; telling the player to delete a broken archive by hand.
+Consequences: `yr-content` loads our assembly. `install_content.py` reads the same file, so it
+counts `CopyWhole` as copying. It doesn't read where a source says to look.
+
+## D-242 — A script of our own packages the macOS app (2026-12-19, M11)
+Context: the plan has the Mod SDK's `packaging/macos/buildpackage.sh` build the app. It builds
+for Intel and for Mono as well, which takes `msbuild`, and puts the app in a disk image that
+the Finder lays out. Given credentials it makes a keychain and calls `sudo`. It carries on when
+our solution fails to build, and it doesn't know the Metal renderer.
+Decision: `platform/macos/package-app.sh` builds the one app we need, for Apple silicon. It
+uses the engine's packaging functions, `Info.plist` template, launcher and host, and the values
+in `mod.config`. The SDK's script stays as upstream has it.
+Rejected: changing the SDK's script, most of which we would switch off, and which every merge
+from upstream would bring back.
+Consequences: what upstream changes in its script doesn't reach us. A change to the engine's
+functions or launcher does, with the engine.

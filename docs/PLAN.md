@@ -439,13 +439,15 @@ Lua heavily. Review and play-test every mission yourself before marking it done.
 
 1. Build a self-contained `YR Remaster.app` (arm64) with the Mod SDK's macOS
    packaging scripts, ad-hoc signed (`codesign --force --deep -s -`). It's for
-   Wenbo's own Mac only, so there's no notarization.
+   Wenbo's own Mac only, so there's no notarization. (Superseded: a script of our
+   own packages it, see D-242.)
 2. Retina-correct rendering through the Metal renderer (M2b), full-screen and
    windowed modes, the macOS Game Mode category (`LSApplicationCategoryType`
    `public.app-category-strategy-games` in Info.plist), Game Controller framework
    support (optional), and a settings screen for classic/HD art.
 3. A first-run content check that points to `install_content.py` (or an in-app
-   folder picker, sharing logic with iOS).
+   folder picker, sharing logic with iOS). (Superseded: the engine's installer
+   looks in folders, see D-241.)
 
 **Acceptance:** the .app runs from `/Applications` on a clean user account after
 the content install; no dependency on the repo checkout.
