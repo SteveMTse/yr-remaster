@@ -15,13 +15,15 @@ CoilBolt:
 	Warhead@1Dam: SpreadDamage
 		Damage: 25
 		Versus:
-			Heavy: 100
+			Heavy: 80
 
 OPCoilBolt:
 	ReloadDelay: 3
 	Range: 6c0
 	Warhead@1Dam: SpreadDamage
 		Damage: 35
+		Versus:
+			Heavy: 80
 
 # A drain shot holds the building for twice the drain's reload: the script's Window.
 DiskDrainAbove:

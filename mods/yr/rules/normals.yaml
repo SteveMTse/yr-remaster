@@ -1,5 +1,5 @@
-# The engine's copy of Red Alert 2's table of normals lacks its last one, so the voxels that use it would draw black
-# (D-061).
+# The engine's copy of Red Alert 2's table of normals lacks its last one, so the voxels that use it would have the
+# ambient light alone (D-061).
 ^Palettes:
 	CompletesNormalsPalette:
 		Palette: normals
