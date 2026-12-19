@@ -1,0 +1,211 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using OpenRA.Mods.YR.Lint;
+using OpenRA.Mods.YR.Traits;
+using static OpenRA.Mods.YR.Tests.MissionRules;
+
+namespace OpenRA.Mods.YR.Tests
+{
+	[TestFixture]
+	public class CheckMissionTriggersTest
+	{
+		const string Triggers = @"
+Waypoints:
+	4: 10,12
+	5: 20,14
+	6: 30,16
+Tags:
+	T1:
+		Cells: 10,12
+		Actors: Unit0
+		Triggers:
+			A:
+				House: Blue
+				Events:
+					0: EnteredBy
+						House: Red
+				Actions:
+					0: EnableTrigger
+						Trigger: A
+";
+
+		const string Teams = @"
+StrayDistance: 2c0
+Scripts:
+	S:
+		Steps:
+			0: MoveTo
+				Waypoint: 4
+			1: JumpToLine
+				Line: 1
+Types:
+	G:
+		House: Gold
+		Members: tank, tank
+		Script: S
+		Waypoint: 5
+		TransportWaypoint: 6
+		Tag: T1
+";
+
+		const string Houses = @"
+Houses:
+	Red:
+		Base:
+			0: plant
+				Cell: 3,4
+AITriggers:
+	W:
+		House: Grey
+		Teams: G
+";
+
+		static readonly string[] Players = { "Blue", "Red", "Gold", "Grey" };
+
+		/// <summary>What the lint says of the mission on a map of 100 by 100 cells.</summary>
+		static string[] Errors(string triggers, string teams, string houses, params string[] players)
+		{
+			var map = new MissionMap
+			{
+				Players = players,
+				Actors = new Dictionary<string, (string Type, CPos Cell)>
+				{
+					{ "Unit0", ("tank", new CPos(10, 12)) },
+					{ "Tree0", ("tree", new CPos(11, 12)) },
+					{ "Waypoint4", ("waypoint", new CPos(10, 12)) }
+				},
+				Contains = cell => cell.X < 100 && cell.Y < 100,
+				IsMissionActor = type => type == "tank" || type == "plant"
+			};
+
+			var errors = new List<string>();
+			CheckMissionTriggers.Check(errors.Add, map, Load<MissionTriggersInfo>(triggers), Load<MissionTeamsInfo>(teams),
+				Load<MissionHousesInfo>(houses));
+			return errors.ToArray();
+		}
+
+		/// <summary>What it says once the one place in the mission's data that holds <paramref name="old"/> is changed.</summary>
+		static string[] ErrorsWith(string old, string changed)
+		{
+			var places = new[] { Triggers, Teams, Houses }.Sum(text => text.Split(old).Length - 1);
+			Assert.That(places, Is.EqualTo(1));
+			return Errors(Triggers.Replace(old, changed), Teams.Replace(old, changed), Houses.Replace(old, changed), Players);
+		}
+
+		[Test]
+		public void NothingIsSaidOfAMissionThatHasWhatItNames()
+		{
+			Assert.That(Errors(Triggers, Teams, Houses, Players), Is.Empty);
+		}
+
+		[TestCase("Cells: 10,12", "Cells: 10,12, 150,3", "Tag T1 is carried by the cell 150,3, which lies outside the map.")]
+		[TestCase("Actors: Unit0", "Actors: Unit0, Unit7", "Tag T1 is carried by the actor Unit7, which the map doesn't have.")]
+		[TestCase("Actors: Unit0", "Actors: Unit0, Tree0",
+			"Tag T1 is carried by the actor Tree0, a tree, which has no MissionActor.")]
+		[TestCase("4: 10,12", "4: 11,12", "Waypoint 4 lies at 11,12, but the map's actor Waypoint4 stands at 10,12.")]
+		[TestCase("tank, tank", "tank, tree", "Team G has the member tree, which the rules don't have with MissionActor.")]
+		[TestCase("Red:", "Green:", "The house Green isn't a player of the map.")]
+		[TestCase("0: plant", "0: tree", "House Red plans the building tree, which the rules don't have with MissionActor.")]
+		public void WhatTheMapDoesNotHaveIsReported(string old, string changed, string error)
+		{
+			Assert.That(ErrorsWith(old, changed), Is.EqualTo(new[] { error }));
+		}
+
+		[TestCase("House: Blue", "House: Green", "Trigger A names the house Green in House, which the mission doesn't have.")]
+		[TestCase("House: Red", "House: Green",
+			"Trigger A's event 0, EnteredBy, names the house Green in House, which the mission doesn't have.")]
+		[TestCase("Trigger: A", "Trigger: B",
+			"Trigger A's action 0, EnableTrigger, names the trigger B in Trigger, which the mission doesn't have.")]
+		[TestCase("Waypoint: 4", "Waypoint: 9",
+			"Script S's step 0, MoveTo, names the waypoint 9 in Waypoint, which the mission doesn't have.")]
+		[TestCase("House: Gold", "House: Green", "Team G names the house Green in House, which the mission doesn't have.")]
+		[TestCase("Script: S", "Script: X", "Team G names the script X in Script, which the mission doesn't have.")]
+		[TestCase("Waypoint: 5", "Waypoint: 9", "Team G names the waypoint 9 in Waypoint, which the mission doesn't have.")]
+		[TestCase("Waypoint: 6", "Waypoint: 9",
+			"Team G names the waypoint 9 in TransportWaypoint, which the mission doesn't have.")]
+		[TestCase("Tag: T1", "Tag: T9", "Team G names the tag T9 in Tag, which the mission doesn't have.")]
+		[TestCase("House: Grey", "House: Green", "AI trigger W names the house Green in House, which the mission doesn't have.")]
+		[TestCase("Teams: G", "Teams: G, X", "AI trigger W names the team X in Teams, which the mission doesn't have.")]
+		public void APartThatTheMissionDoesNotHaveIsReported(string old, string changed, string error)
+		{
+			Assert.That(ErrorsWith(old, changed), Is.EqualTo(new[] { error }));
+		}
+
+		[TestCase("\t\t\t\tHouse: Blue\n", "")]
+		[TestCase("\t\tScript: S\n", "")]
+		[TestCase("\t\tTransportWaypoint: 6\n", "")]
+		public void AFieldMayNameNothing(string old, string changed)
+		{
+			Assert.That(ErrorsWith(old, changed), Is.Empty);
+		}
+
+		[Test]
+		public void AnyHouseMayBringAnEventAbout()
+		{
+			Assert.That(ErrorsWith("House: Red", "House: Anyone"), Is.Empty);
+		}
+
+		[TestCase("House: Blue", "Trigger A names the house Anyone in House, which the mission doesn't have.")]
+		[TestCase("House: Gold", "Team G names the house Anyone in House, which the mission doesn't have.")]
+		public void ATriggerOrATeamIsOfOneHouse(string old, string error)
+		{
+			Assert.That(ErrorsWith(old, "House: Anyone"), Is.EqualTo(new[] { error }));
+		}
+
+		[Test]
+		public void ATriggerBelongsToOneTag()
+		{
+			const string AgainInAnotherTag = "Trigger: A\n\tT2:\n\t\tTriggers:\n\t\t\tA:\n\t\t\t\tEvents:\n\t\t\t\tActions:";
+			Assert.That(ErrorsWith("Trigger: A", AgainInAnotherTag),
+				Is.EqualTo(new[] { "Trigger A belongs to two tags, T1 and T2." }));
+		}
+
+		[TestCase(0)]
+		[TestCase(4)]
+		public void AJumpOutOfTheScriptIsReported(int line)
+		{
+			Assert.That(ErrorsWith("Line: 1", $"Line: {line}"),
+				Is.EqualTo(new[] { $"Script S's step 1, JumpToLine, goes to line {line}, where 1 to 3 are possible." }));
+		}
+
+		[Test]
+		public void AJumpToTheLineAfterTheLastEndsTheScript()
+		{
+			Assert.That(ErrorsWith("Line: 1", "Line: 3"), Is.Empty);
+		}
+
+		[TestCase("EnteredBy\n\t\t\t\t\t\tHouse: Red", "NotPlayed\n\t\t\t\t\t\tName: Something",
+			"Trigger A's event 0 stands for Something, which nothing plays yet.")]
+		[TestCase("EnableTrigger\n\t\t\t\t\t\tTrigger: A", "NotPlayed\n\t\t\t\t\t\tName: Something",
+			"Trigger A's action 0 stands for Something, which nothing plays yet.")]
+		[TestCase("MoveTo\n\t\t\t\tWaypoint: 4", "NotPlayed\n\t\t\t\tName: Something",
+			"Script S's step 0 stands for Something, which nothing plays yet.")]
+		public void WhatNothingPlaysYetIsReported(string old, string changed, string error)
+		{
+			Assert.That(ErrorsWith(old, changed), Is.EqualTo(new[] { error }));
+		}
+
+		[Test]
+		public void ErrorsComeInTheOrderOfTheRules()
+		{
+			Assert.That(Errors(Triggers, Teams, Houses, "Blue", "Gold"), Is.EqualTo(new[]
+			{
+				"Trigger A's event 0, EnteredBy, names the house Red in House, which the mission doesn't have.",
+				"The house Red isn't a player of the map.",
+				"AI trigger W names the house Grey in House, which the mission doesn't have."
+			}));
+		}
+	}
+}

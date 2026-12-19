@@ -535,7 +535,7 @@ importer, as its own comment asks, and ours a subclass of that.
 | A carrier changes hands | it keeps its tag; `Destroyed` doesn't count it | unit test, test map |
 | A trigger destroys the tag it belongs to | its actions run to the end | unit test |
 | A trigger forces itself, or two force each other | the second spring is left out | unit test |
-| A trigger or an action names something the mission hasn't got | the import leaves it out and says so; the lint refuses a name that nothing has | unit test |
+| A trigger or an action names something the mission hasn't got | the import leaves it out and says so; `CheckMissionTriggers`, a lint, refuses a name that nothing has | unit test |
 | A team's last member dies while a step begins | the team is gone in the same tick | unit test, test map |
 | A member dies, is captured or is mind-controlled on the way | the team goes on without it | test map |
 | A member turns into something else | that takes its place, with its tag | test map |
