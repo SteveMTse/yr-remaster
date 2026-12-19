@@ -18,6 +18,8 @@ Player:
 			init: 90
 			ydog: 1
 			yadog: 1
+			# M4e: the brute, the Yuri side's strong soldier.
+			brute: 20
 		UnitLimits:
 			adog: 4
 			ydog: 4
@@ -49,6 +51,8 @@ Player:
 			yayard: 1
 			yatech: 1
 			yagrnd: 1
+			# M4e: one psychic sensor, the Yuri side's radar, as upstream keeps one Soviet radar tower.
+			napsis: 1
 		BuildingFractions:
 			naindp: 1
 			garobo: 1
@@ -60,6 +64,9 @@ Player:
 			yatech: 1
 			yagrnd: 1
 			yapsyt: 4
+			# M4e: the psychic sensor as often as the Soviet radar tower; the genetic mutator stays out, as the
+			# dominator does.
+			napsis: 1
 	SquadManagerBotModule@test:
 		ConstructionYardTypes: gacnst, nacnst, yacnst
 		NavalProductionTypes: nayard, gayard, yayard
@@ -68,7 +75,7 @@ Player:
 		# Missiles and strike planes are the AI's own actors too, but they act on their own and take no orders, and the
 		# slave miner and its slaves gather ore on their own, as the harvesters do.
 		ExcludeFromSquadsTypes: cmin, harv, amcv, smcv, v3rocket, dmisl, bpln, pcv, smin, slav
-		ProtectionTypes: gacnst, gapowr, gapile, garefn, gaairc, amradr, gaweap, gayard, gadept, gatech, gapill, nasam, gtgcan, gaorep, gaspysat, gagap, gaweat, gacsph, atesla, nacnst, napowr, nahand, narefn, naradr, naweap, nayard, nadept, nanrct, natech, naclon, napsis, nairon, namisl, naflak, tesla, nalasr, amcv, cmin, smcv, harv, nabnkr, naindp, garobo, smin, yarefn, yacnst, yapowr, yabrck, yaweap, yayard, yatech, yagrnd, yapsyt, yappet, pcv
+		ProtectionTypes: gacnst, gapowr, gapile, garefn, gaairc, amradr, gaweap, gayard, gadept, gatech, gapill, nasam, gtgcan, gaorep, gaspysat, gagap, gaweat, gacsph, atesla, nacnst, napowr, nahand, narefn, naradr, naweap, nayard, nadept, nanrct, natech, naclon, napsis, nairon, namisl, naflak, tesla, nalasr, amcv, cmin, smcv, harv, nabnkr, naindp, garobo, smin, yarefn, yacnst, yapowr, yabrck, yaweap, yayard, yatech, yagrnd, yapsyt, yappet, yagntc, pcv
 	McvManagerBotModule@test:
 		McvTypes: amcv, smcv, pcv
 		ConstructionYardTypes: gacnst, nacnst, yacnst

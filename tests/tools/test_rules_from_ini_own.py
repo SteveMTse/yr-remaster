@@ -16,7 +16,7 @@ import ini
 import rules_from_ini as r
 
 LISTS = 'actor_lists = ["BuildingTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
-ROW = '[[removal]]\nini = "BaseNormal"\ntraits = ["GivesBuildableArea"]\n'
+ROW = '[[removal]]\nini = "BaseNormal"\ntraits = ["GivesBuildableArea"]\nlists = ["BuildingTypes"]\n'
 
 RULES = """[BuildingTypes]
 1=TPARENT

@@ -55,6 +55,20 @@ def _import(
 # How a controller holds units
 
 
+@pytest.mark.parametrize(
+    "weapon",
+    [
+        pytest.param("Damage=3", id="counted"),
+        pytest.param(INFINITE, id="infinite"),
+        pytest.param("InfiniteMindControl=yes", id="without-damage"),
+    ],
+)
+def test_the_import_uses_both_keys_that_say_how_many_units_a_weapon_holds(weapon: str) -> None:
+    """One without a Damage is reported, so its keys were taken into account too."""
+    _, summary = _import(weapon)
+    assert {("tcontrol", "damage"), ("tcontrol", "infinitemindcontrol")} <= summary.used
+
+
 def test_a_controller_holds_as_many_units_as_its_weapons_damage_and_fires_only_with_room() -> None:
     actor_tree, summary = _import("Damage=3")
     assert actor_tree == {
@@ -105,7 +119,7 @@ def test_an_actor_without_the_trait_is_left_alone() -> None:
         LISTS + CONTROLLER, rules, json.dumps({"actors": actors, "weapons": {}})
     )
     assert actor_tree == {}
-    assert (summary.controllers, summary.kept) == (0, [])
+    assert (summary.controllers, summary.kept, summary.used) == (0, [], set())
 
 
 @pytest.mark.parametrize(
@@ -166,6 +180,15 @@ def test_a_controller_row_with_a_key_of_another_kind_is_refused() -> None:
 
 
 # The overload
+
+
+def test_an_overload_row_whose_trait_names_no_instance_is_refused() -> None:
+    """Its levels are numbered after the trait, and `ChangesHealth2` would name no trait the engine knows."""
+    overload = OVERLOAD.replace('"ChangesHealth@OVERLOAD"', '"ChangesHealth"')
+    with pytest.raises(
+        r.RulesImportError, match=r"^mapping: overload row 1: trait must name a trait instance"
+    ):
+        r.load_mapping(LISTS + CONTROLLER + overload)
 
 
 def test_an_infinite_controller_takes_a_trait_for_each_overload_level_that_harms() -> None:

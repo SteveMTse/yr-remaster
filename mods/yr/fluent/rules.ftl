@@ -52,6 +52,16 @@ actor-naradr-spyplane =
     Sends a spy plane over the target to reveal
     the area around it for a moment.
 
+## The psychic sensor's message is upstream's, which a message here would replace whole.
+actor-napsis-radar =
+    .description =
+    Provides radar, and shows what enemy units
+    near it have been ordered to attack.
+
+actor-napsis-psychicreveal =
+    .description =
+    Lifts the shroud from an area for a while.
+
 support-power-forceshield =
     .description =
     Makes the buildings in a small area invulnerable
@@ -86,6 +96,21 @@ actor-yappet =
     Blasts an area, then takes for good every enemy
     unit left in it that is on the ground and can be
     mind-controlled.
+
+actor-yagntc =
+    .description =
+    Superweapon whose blast turns the soldiers it
+    kills into brutes of your own.
+    .power-description =
+    Blasts an area: each soldier it kills rises as
+    a brute on your side.
+
+actor-brute =
+    .description =
+    Strong soldier who walks up to its target and
+    punches it.
+      Strong vs Infantry, Vehicles
+      Weak vs Aircraft
 
 actor-ltnk =
     .description =
@@ -123,3 +148,15 @@ actor-mind =
     but takes harm while it holds too many.
       Strong vs Infantry, Vehicles
       Weak vs Aircraft, Buildings
+
+actor-init =
+    .description =
+    Cheap infantry whose psychic blast sets what
+    it hits alight.
+      Strong vs Infantry
+      Weak vs Vehicles, Aircraft
+
+actor-yapowr =
+    .description =
+    Provides power for other structures, and more
+    for each soldier inside it.
