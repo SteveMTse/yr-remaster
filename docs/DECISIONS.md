@@ -1727,15 +1727,19 @@ Rejected: new row kinds for each section.
 Consequences: the dominator's blast could take its warhead's spread the same way; M5's
 rules diff decides.
 
-## D-097 — A test map may give an attack order as a player does (2026-12-16, M4)
+## D-097 — A test map may give a unit the order of a player's click (2026-12-16, M4)
 Context: a script's `Attack` queues the attack with no order line (README's lessons: a
-script gives no orders), and the psychic sensor shows only attack orders.
-Decision: a scripting method, `OrderAttack`, resolves a player's attack order on the actor
-through its traits' `ResolveOrder`, as the engine does with an order it has validated, so
-the attack carries its order line.
-Rejected: showing a script's attacks too, which the original doesn't.
-Consequences: the order's client-side checks, which a targeting cursor makes, are skipped,
-as for every order a script gives.
+script gives no orders), and the psychic sensor shows only attack orders, not a soldier's
+order to plant a charge, which the scripting API has no function for.
+Decision: a scripting method, `ClickOn`, picks the order that a player's plain click on an
+actor would give, as `ClickOrderFor` names it, and resolves it through the traits'
+`ResolveOrder`, as the engine does with an order it has validated, so that it carries its
+order line.
+Rejected: showing a script's attacks too, which the original doesn't; a method for attacks
+alone, which leaves the charge untested; one that gives any order by its name, which could
+give what no click can.
+Consequences: every client's script gives the order at the same tick, so it never crosses
+the network.
 
 ## D-098 — Animals die by their first animation to a psychic death (2026-12-16, M4)
 Context: upstream's animals inherit `^Infantry`, whose `WithDeathAnimation@effect` plays a

@@ -86,12 +86,12 @@ mod's sonar pulse: the engine asks each such power for an effect.
 | An enemy unit ordered to attack, in range | Its order is shown | `TargetLineNodes` | `reveals-orders` |
 | One out of range, or an ally's, or the owner's own | Not shown | Range; relationship | `reveals-orders` |
 | An enemy unit that takes up a target on its own | Not shown | No order line | `ignores-own-targets` |
-| An enemy unit ordered to capture its target or plant a charge on it | Not shown, though its line may share an attack's colour | `Enter` activities skipped | none: a script's capture or charge draws no order line, so only a player's order meets the case |
+| An enemy unit ordered to capture its target or plant a charge on it | Not shown, though its line may share an attack's colour | `Enter` activities skipped | `ignores-charges`, for a charge |
 | An enemy harvester gathering ore in range, armed as the war miner is | Not shown, though its line shares an attack's colour | Its harvest skipped (`FindAndDeliverResources`) | `ignores-harvesting` |
 | An enemy unit in range that the sensor's owner can't see, under the shroud or the fog, or cloaked beyond the sensor's detection | Its order is shown, its line starting where the unit stands | The lines are drawn with the annotations, after the shroud: the sensor sees past its owner's sight | `reveals-unseen`, for the shroud |
 | An enemy unit dies, or leaves range | Its line goes | Gathered afresh each tick | `reveals-orders`, for a death; a unit that leaves range is one out of it at the next look |
 | The sensor is captured | Its new owner gets the radar, the lines for its own enemies and the power | Owner read as the orders are gathered, each tick; `SupportPowerManager` | `captured-sensor` |
-| A spy enters it | Its owner's map resets | `InfiltrateForExploration` | none: M3's spy cases cover the trait |
+| A spy enters it | Its owner's map resets, and the spy's owner sees what it showed | `InfiltrateForExploration` | `spy-resets-map` |
 | The reveal is used under the shroud | The area appears for its owner, then is shrouded or fogged again as the map's settings say | The camera | `reveal-lifts-shroud` |
 | The sensor dies while the camera stands | The camera stays its time | It is an actor of its own | `reveal-outlives-sensor` |
 | An enemy nuclear missile aimed near it | No warning yet | M5's superweapon warnings | none |
@@ -154,8 +154,11 @@ public static class Dashes
 // OpenRA.Mods.YR/Scripting/RevealsAttackOrdersProperties.cs
 // RevealedAttackers: the enemy units whose attack orders the sensor shows its owner, for the test map.
 
-// OpenRA.Mods.YR/Scripting/AttackOrderProperties.cs
-// OrderAttack(target): a player's attack order, resolved by the actor's traits, with its order line (D-097).
+// OpenRA.Mods.YR/Scripting/ClickOrderProperties.cs
+// ClickOn(target): gives the actor the order of a player's click on the target, with its order line (D-097).
+
+// OpenRA.Mods.YR/Scripting/ExplorationProperties.cs
+// HasExplored(cell): whether the player has explored the cell, for the test map.
 ```
 
 Rules: `napsis` and `camera.psychicreveal` in `rules/yuri-structures.yaml`, the first out
@@ -173,21 +176,21 @@ two keys D-096 adds to the kind: `section` and `actor`; `SpawnActorPower` in the
 `psychic-reveal`: keeps the fog and the shroud, as the spy plane's map does, so the script
 can tell what Tester sees. Tester, a Yuri player, builds and places a sensor as a player
 does; the units, gunners of the map's own whose guns reach two cells, hold their fire and
-take attack orders as a player gives them, through the new scripting method `OrderAttack`
+take their orders as a player's clicks give them, through the new scripting method `ClickOn`
 (D-097), since a script's `Attack` draws no order line, while the map's hunter, a gunner
-too, fires at will, and an enemy war miner harvests a patch of ore the map lays within the
-sensor's reach. For `reveals-unseen` a second sensor stands far from Tester's base, and an
+too, fires at will, an enemy war miner harvests a patch of ore the map lays within the
+sensor's reach, and an enemy SEAL sets out to plant a charge on Tester's yard. For `reveals-unseen` a second sensor stands far from Tester's base, and an
 enemy gunner within the sensor's reach but beyond its sight attacks a neutral one: the
 script checks that the sensor shows the attack and that Tester never discovers the gunner.
 Its rules pin the sensor's range, sight and power, the reveal's charge and radius, and the
 plants' power, values that differ from the import's, and keep the slaves of Tester's
 refinery to gems, which the map has none of, so that they leave the miner's ore alone. A
-case per row of the table above that has one, each shown to fail under a break of its rule
-by `breaks_m4e.py` but where only the engine's code decides, as for allies' and the owner's
-own units, a dead unit's line, a target a unit takes up itself and a harvester's rounds,
-which the report names; the reveal's two cases come last, the one that needs the reveal's
-camera only to stand, before the one that needs the camera to see, so that a break of either
-fails its own case first.
+case per row of the table above that has one, each shown to fail under a break of its rule,
+or of the trait's code where no rule decides, as for a charge and a harvester's rounds; M4e's
+report lists them, with the few that only the engine's code decides. The reveal's two cases
+come after the sensor's own, the one that needs the reveal's camera only to stand before the
+one that needs the camera to see, so that a break of either fails its own case first, and
+the spy's comes last, since it needs ground the reveal has shown.
 
 ## Open questions
 
