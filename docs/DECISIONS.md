@@ -2279,3 +2279,33 @@ the row that converts them.
 Consequences: a new kind of row calls `summary.use` where it reads a key, or the diff
 reports the key on every type that has it. A row without a default says only that our
 rules set something where the game's say nothing.
+
+## D-160 — HD art stays in the game's palettes and file formats (2026-12-19, M6)
+Context: PLAN.md asks M6 to copy how the engine already loads HD art: RGBA PNG sheets
+(`PngSheetLoader`), with `PlayerColorShift` turning every pixel of a hue band to the player's
+hue. M6's first version did. Decision: an HD file is its classic file made larger, in the same
+format and the same palette. An upscaler that works in colour has each of its pixels brought
+back to the nearest entry that stands for the same as the classic pixel's: nothing, shadow,
+the player's colour, a colour that changes with the theatre, or a plain one. Why: the engine's
+own loaders read such a file and draw it with all that they have for classic art (player
+colours, shadows, cloaks, palette effects); one file serves every theatre, whose palettes
+differ; and it takes about a quarter of the texture memory for sprites, one byte a pixel instead
+of four, and about half for terrain, whose pixels have a byte of depth either way. Rejected:
+full colour, which keeps every colour that an upscaler makes, but takes no part in cloaks and
+palette effects, needs a file for each theatre's palette and, for the player's colour, a hue
+band that no other pixel may use, and takes 1,984 MiB for the sprites at x2 and 7,936 at x4, by
+the estimate of M6's first version; a mask texture for the player's colour and shaders of our
+own. Consequences: an upscaler's new colours fall back on the palette's. Whether that shows is
+for Wenbo to judge, who sees the same pictures both ways beside the comparison sheet.
+
+## D-161 — Upscalers on this Mac: Real-ESRGAN's ncnn build, Scale2x and MetalFX (2026-12-16, M6)
+Context: PLAN.md names `realesrgan-ncnn-vulkan` and PyTorch on MPS as candidates, and MetalFX
+spatial upscaling at run time. Decision: the prototype compares Real-ESRGAN's ncnn build with
+two of its bundled models (`realesrgan-x4plus-anime`, `realesr-animevideov3`), an in-house
+Scale2x on palette indices (exact, no new colours, the "crisp pixel art" style), and MetalFX
+spatial upscaling of the composed classic frame through `YRMetalFX` and the tool
+`yr-metalfx-upscale`, the code the run time would use. The ncnn build is a universal binary
+that runs on the GPU through MoltenVK, in the worktree's `build/upscalers/`; nothing needs
+`sudo`, and Gatekeeper is left alone. Rejected: PyTorch on MPS, which runs the same networks
+for a far larger install and no gain in quality. Consequences: CREDITS lists the tools;
+STATUS's Toolchain their versions.
