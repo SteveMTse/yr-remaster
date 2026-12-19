@@ -2,9 +2,10 @@
 # ticks within nine cells, so a hit holds it for 36, and the second beam hits a building every 25 ticks within six
 # cells. Each beam's own damage is nothing, and a warhead of the test's adds its damage whatever the target's armour: 3
 # a hit to a vehicle, 40 to a building. A wave lands on its target's centre, not on the actor, so the test's warhead
-# spreads its damage from there, as the beams' own warheads do.
+# spreads its damage from there, as the beams' own warheads do. No beam but hangs-in-reach's has a minimum range.
 TractorBeam:
 	Range: 9c0
+	MinRange: 0c0
 	ReloadDelay: 18
 	Warhead@1Dam: SpreadDamage
 		Damage: 0
@@ -15,9 +16,15 @@ TractorBeam:
 
 TractorBeamE:
 	Range: 9c0
+	MinRange: 0c0
 	ReloadDelay: 18
 	Warhead@1Dam: SpreadDamage
 		Damage: 0
+
+# It can't fire at a tank within two and a half cells, a cell farther out than the tank would hang.
+FarTractorBeam:
+	Inherits: TractorBeam
+	MinRange: 2c512
 
 MagneticWave:
 	Range: 6c0

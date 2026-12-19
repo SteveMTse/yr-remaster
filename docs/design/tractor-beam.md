@@ -55,9 +55,10 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   nudge from a unit it blocks, is cancelled as well (D-110).
 - **Rising and drawn.** On the first tick it is idle, the vehicle rises at its climb speed to its
   lift height, then is drawn towards the beam's firer at its drag speed, until its centre is
-  `HangDistance` from the firer's, where it hangs. It doesn't turn. `Tractable` places it itself,
-  at the same height above the ground under it as it crosses, and the cell it occupies follows the
-  cell under it, so that no unit drives under it.
+  `HangDistance` from the firer's, where it hangs, or just outside the beam's minimum range where
+  that is farther, as a beam that can't fire lets go (D-111). It doesn't turn. `Tractable` places
+  it itself, at the same height above the ground under it as it crosses, and the cell it occupies
+  follows the cell under it, so that no unit drives under it.
 - **One vehicle over a cell.** Two that hang over one cell would come down on each other, so a beam
   draws none to a cell another hangs over: it hangs short of it. A vehicle on the ground under one
   that hangs, though held, waits there until the other has gone (D-110).
@@ -103,9 +104,10 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   beam; `Bunkerable` implements it.
 - `Tractable : ConditionalTrait<TractableInfo>, ITick, ISync, IResolveOrder, INotifyOwnerChanged`:
   `IsStopping`, `IsLifted`, `Holder` (the firer of the beam that holds it, or null) and
-  `Hold(self, firer, window)`, which the warhead calls.
-- `LiftMotion`, pure integer arithmetic the trait steps with, unit-tested: `Rise`, `Fall` and
-  `Drag`, the step across that stops `HangDistance` short of the firer.
+  `Hold(self, firer, minRange, window)`, which the warhead calls with its weapon's minimum range.
+- `LiftMotion`, pure integer arithmetic the trait steps with, unit-tested: `Rise`, `Fall`,
+  `HangDistance`, how far from the firer the vehicle hangs, and `Drag`, the step across that stops
+  there.
 - `BeamHold`, shared with the temporal beam's warhead: the actor a beam's weapon was aimed at, and
   the window a hit holds it for.
 - `TractorBeamWarhead : Warhead`: no fields of its own; it needs a weapon with a reload.
@@ -142,6 +144,7 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
 | The Magnetron ordered from a war factory | The Yuri war factory builds it | Its rules | `built-at-factory` |
 | A beam hits a tank | It stops, rises to its lift height and is an air target from 208 leptons | `Hold`, `LiftMotion.Rise` | `lifts` |
 | Held at its height | It is drawn to the Magnetron and hangs `HangDistance` from it | `LiftMotion.Drag` | `drawn-in` |
+| The beam's minimum range is longer than `HangDistance` | It hangs just outside that range, and the beam holds it | `LiftMotion.HangDistance` | `hangs-in-reach` |
 | A click on a cell while lifted | No order; it stays held | `RejectsOrders@lifted` | `move-refused` |
 | Lifted, aimed at | A ground gun can't aim at it; an anti-air gun can | `airborne` | `air-target` |
 | A click on the Magnetron while lifted | The tank attacks it, and its gun hits | `RejectsOrders@lifted` lets attacks through | `fires-while-lifted` |

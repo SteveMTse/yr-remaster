@@ -32,7 +32,8 @@ namespace OpenRA.Mods.YR.Warheads
 			if (!BeamHold.TryGetHeld(target, args, out var firer, out var held) || !IsValidAgainst(held, firer))
 				return;
 
-			held.TraitOrDefault<Tractable>()?.Hold(held, firer, BeamHold.Window(firer, args.Weapon));
+			var window = BeamHold.Window(firer, args.Weapon);
+			held.TraitOrDefault<Tractable>()?.Hold(held, firer, args.Weapon.MinRange, window);
 		}
 	}
 }

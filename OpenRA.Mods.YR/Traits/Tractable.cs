@@ -29,13 +29,14 @@ namespace OpenRA.Mods.YR.Traits
 		"(docs/design/tractor-beam.md). The first beam that hits it holds it; no beam takes it while it is higher",
 		"than MaxTakeHeight, as when it falls from a beam, nor while a trait such as Bunkerable keeps it on the",
 		"ground. The beam stops what the vehicle is doing, and lifts it once that has ended: it rises at ClimbSpeed",
-		"to LiftHeight, then is drawn at DragSpeed towards the beam's firer until it is HangDistance from it. No two",
-		"vehicles are lifted over one cell. A beam lets go once its hits stop, or at once when its firer dies, leaves",
-		"the world or changes hands, or the vehicle changes hands or is moved by anything else; the vehicle then falls",
-		"at ClimbSpeed plus CrashSpeed to the centre of the cell under it. It lands unharmed where it could drive onto",
-		"that cell, and is killed anywhere else. A harvester goes back to its harvest. The vehicle must take no orders",
-		"on StoppingCondition, as each would give it more to do before it is lifted, and its Mobile must pause on",
-		"LiftedCondition, which the CheckTractableActors lint checks.")]
+		"to LiftHeight, then is drawn at DragSpeed towards the beam's firer until it is HangDistance from it, or just",
+		"outside the beam's minimum range where that is farther. No two vehicles are lifted over one cell. A beam",
+		"lets go once its hits stop, or at once when its firer dies, leaves the world or changes hands, or the vehicle",
+		"changes hands or is moved by anything else; the vehicle then falls at ClimbSpeed plus CrashSpeed to the",
+		"centre of the cell under it. It lands unharmed where it could drive onto that cell, and is killed anywhere",
+		"else. A harvester goes back to its harvest. The vehicle must take no orders on StoppingCondition, as each",
+		"would give it more to do before it is lifted, and its Mobile must pause on LiftedCondition, which the",
+		"CheckTractableActors lint checks.")]
 	public class TractableInfo : ConditionalTraitInfo, Requires<MobileInfo>
 	{
 		[FieldLoader.Require]
@@ -68,7 +69,7 @@ namespace OpenRA.Mods.YR.Traits
 			"vehicle moves across to the centre of the cell under it.")]
 		public readonly int DragSpeed = 56;
 
-		[Desc("How far from the beam's firer the vehicle stops being drawn.")]
+		[Desc("How far from the beam's firer the vehicle stops being drawn, unless the beam's minimum range is longer.")]
 		public readonly WDist HangDistance = new(1536);
 
 		[Desc("How high above the ground the vehicle may be for a beam to take it while no beam holds it.")]
@@ -123,6 +124,10 @@ namespace OpenRA.Mods.YR.Traits
 		[Sync]
 		int holdUntil;
 
+		// How far from its firer the beam that holds the vehicle draws it in, or last did.
+		[Sync]
+		int hangDistance;
+
 		// What the beam has stopped but the vehicle has yet to end, and the cell it was last on its way to, as it still
 		// moves by itself until then.
 		Activity stopped;
@@ -158,12 +163,12 @@ namespace OpenRA.Mods.YR.Traits
 		public Actor Holder => holderTarget.Type == TargetType.Actor ? holder : null;
 
 		/// <summary>
-		/// Holds <paramref name="self"/> with <paramref name="firer"/>'s beam for the next <paramref name="window"/>
-		/// ticks, unless another beam holds it, or no beam does and it can't be taken. The first hold stops what the
-		/// vehicle is doing, and the vehicle is lifted once that has ended. Another hit from the same beam renews the
-		/// window.
+		/// Holds <paramref name="self"/> with <paramref name="firer"/>'s beam, which can't fire at anything within
+		/// <paramref name="minRange"/>, for the next <paramref name="window"/> ticks, unless another beam holds it, or
+		/// no beam does and it can't be taken. The first hold stops what the vehicle is doing, and the vehicle is
+		/// lifted once that has ended. Another hit from the same beam renews the window.
 		/// </summary>
-		public void Hold(Actor self, Actor firer, int window)
+		public void Hold(Actor self, Actor firer, WDist minRange, int window)
 		{
 			if (IsTraitDisabled || self.IsDead || !self.IsInWorld)
 				return;
@@ -189,6 +194,7 @@ namespace OpenRA.Mods.YR.Traits
 
 			lastHolder = firer;
 			holdUntil = self.World.WorldTick + window;
+			hangDistance = LiftMotion.HangDistance(Info.HangDistance.Length, minRange.Length);
 
 			if (!IsStopping && !IsLifted)
 			{
@@ -288,7 +294,7 @@ namespace OpenRA.Mods.YR.Traits
 			{
 				newHeight = LiftMotion.Rise(height, Info.LiftHeight.Length, Info.ClimbSpeed);
 				step = height >= Info.LiftHeight.Length
-					? LiftMotion.Drag(holder.CenterPosition - pos, Info.DragSpeed, Info.HangDistance.Length)
+					? LiftMotion.Drag(holder.CenterPosition - pos, Info.DragSpeed, hangDistance)
 					: WVec.Zero;
 			}
 			else

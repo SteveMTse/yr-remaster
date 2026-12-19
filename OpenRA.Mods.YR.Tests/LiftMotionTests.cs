@@ -40,6 +40,16 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(LiftMotion.Fall(height, fallSpeed), Is.EqualTo(after));
 		}
 
+		[TestCase(1536, 0, 1536)]
+		[TestCase(0, 0, 0)]
+		[TestCase(1536, 1535, 1536)]
+		[TestCase(1536, 1536, 1537)]
+		[TestCase(1536, 2560, 2561)]
+		public void AVehicleHangsWhereTheBeamCanStillFireAtIt(int hangDistance, int minRange, int drawnTo)
+		{
+			Assert.That(LiftMotion.HangDistance(hangDistance, minRange), Is.EqualTo(drawnTo));
+		}
+
 		[Test]
 		public void AFarVehicleIsDrawnAFullStepStraightTowardsTheFirer()
 		{

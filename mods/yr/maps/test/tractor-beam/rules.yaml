@@ -89,6 +89,16 @@ htnk:
 	Health:
 		HP: 100000
 
+# hangs-in-reach's Magnetron.
+farbeam:
+	Inherits: tele
+	RenderSprites:
+		Image: tele
+	RenderVoxels:
+		Image: tele
+	Armament@primary:
+		Weapon: FarTractorBeam
+
 # The building the second beam harms takes many of its hits.
 napsis:
 	Health:

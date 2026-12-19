@@ -1809,3 +1809,17 @@ drive pending just the same; landing the vehicle at the drive's end, against wha
 player sees.
 Consequences: a beam takes a vehicle a moment later, up to a second on a slow one that has
 just begun a step, and a frozen, sold or killed vehicle ends the wait as it ends a lift.
+
+## D-111 — A lifted vehicle hangs where the beam can still fire (2026-12-19, M4)
+Context: a beam holds a vehicle only while its weapon goes on hitting it, and the engine
+fires no weapon at a target within its minimum range, which the rules import fills in.
+Where that is longer than the hang distance, the beam drew a vehicle in to where it
+couldn't hit it, let it fall, and the Magnetron backed off to lift it again. The test map
+didn't fix the beams' minimum range, so only a run on the import showed it.
+Decision: each hit tells `Tractable` its weapon's minimum range, and the vehicle hangs at
+`HangDistance` or one world unit outside that range, whichever is farther.
+Rejected: a longer default `HangDistance`, which would have to follow a number the import
+may change; leaving the beam's minimum range out of the import, which would let a
+Magnetron lift a vehicle that stands beside it.
+Consequences: how near a vehicle hangs depends on the beam that holds it as well as on the
+vehicle, and M5's comparison of the hang distance looks at both.

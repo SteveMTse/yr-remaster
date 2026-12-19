@@ -38,7 +38,9 @@
                             the first is gone;
      lifted-while-entering  a tank the beam hits as it drives into a bunker, drawn away and let go, stays on the centre
                             of the cell it lands on;
-     boarding-refused       a soldier can't board an IFV that hangs in the air, and boards it once it has landed.
+     boarding-refused       a soldier can't board an IFV that hangs in the air, and boards it once it has landed;
+     hangs-in-reach         a beam that can't fire as close as a tank hangs draws its tank in only as far as it can,
+                            and holds it there.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each lane as its case begins, so a run can also be watched.
    The map's rules fix every number a case counts on: the test tank's lift, its gun and its strength, the beams'
@@ -104,6 +106,8 @@ EnteringMagnetronCell = CPos.New(94, -66)
 BoardingCell = CPos.New(93, -57)         -- boarding-refused: the IFV, and the soldier beside the cell it is drawn over
 BoardingSoldierCell = CPos.New(98, -60)
 BoardingMagnetronCell = CPos.New(98, -62)
+FarTankCell = CPos.New(110, -20)         -- hangs-in-reach
+FarMagnetronCell = CPos.New(115, -25)
 WaterTankCell = CPos.New(49, 9)          -- dropped-in-water: six cells apart, the sea's from x 50 to 54 between them
 WaterMagnetronCell = CPos.New(55, 3)
 SeaCell = CPos.New(52, 6)
@@ -114,7 +118,8 @@ CellStep = 1448
 -- The test tank's lift, from the map's rules: the beam takes it up to LiftHeight, ClimbSpeed a tick; it falls twice
 -- as fast, and the slow tank of falling-not-taken as fast; it is an air target from AirborneHeight up; it hangs
 -- HangDistance from its Magnetron, drawn DragSpeed a tick; no beam takes it while it is higher than MaxTakeHeight and
--- no beam holds it. Each hit of the beam holds it for BeamWindow ticks, twice the beam's reload.
+-- no beam holds it. Each hit of the beam holds it for BeamWindow ticks, twice the beam's reload. The beam of
+-- hangs-in-reach can't fire at anything within FarMinRange.
 LiftHeight = 1536
 ClimbSpeed = 32
 AirborneHeight = 832
@@ -122,6 +127,7 @@ HangDistance = 1536
 DragSpeed = 64
 MaxTakeHeight = 512
 BeamWindow = 36
+FarMinRange = 2560
 
 -- An owner change takes hold at the end of its tick and the trait lets go on its next, so a case that looks every tick
 -- allows this many.
@@ -212,6 +218,25 @@ WhenDrawnIn = function(case, vehicle, magnetron, onDrawn)
 		onDrawn, function() TestMap.Report(case, false, "the beam never drew the vehicle in") end)
 end
 
+-- Waits until the beam has drawn the vehicle in to the distance, and watches that it hangs there for longer than the
+-- beam's last hit would hold it; then calls onHangs() with how far from the Magnetron it hangs.
+WhenHangsAt = function(case, vehicle, magnetron, distance, onHangs)
+	local near = distance + DragSpeed
+	local close = distance - DragSpeed
+	local isTooClose = function() return GroundDistanceSquared(vehicle, magnetron) < close * close end
+
+	TestMap.Poll(1, DrawTimeout, function() return GroundDistanceSquared(vehicle, magnetron) <= near * near end,
+		function()
+			TestMap.Poll(1, HoldWatch, function() return isTooClose() or not IsHeldBy(vehicle, magnetron) end,
+				function()
+					TestMap.Report(case, false, isTooClose() and "the beam drew the vehicle in closer than "
+						.. tostring(distance) or "the beam let go of the vehicle while it hung")
+				end,
+				function() onHangs(math.floor(math.sqrt(GroundDistanceSquared(vehicle, magnetron)))) end)
+		end,
+		function() TestMap.Report(case, false, "the beam never drew the vehicle in") end)
+end
+
 -- Calls onLetGo() once no beam holds the vehicle, looking every tick; fails the case with failure after ticks.
 WhenLetGo = function(case, vehicle, ticks, onLetGo, failure)
 	TestMap.Poll(1, ticks, function() return vehicle.IsDead or vehicle.LiftedBy == nil end, onLetGo,
@@ -286,30 +311,11 @@ end
 RunDrawnIn = function(onDone)
 	local case = "drawn-in"
 	TestMap.Look(LiftMagnetronCell)
-	local near = HangDistance + DragSpeed
-	local close = HangDistance - DragSpeed
-
-	local watch = function()
-		return GroundDistanceSquared(LiftTank, LiftMagnetron) < close * close or not IsHeldBy(LiftTank, LiftMagnetron)
-	end
-	TestMap.Poll(1, DrawTimeout, function() return GroundDistanceSquared(LiftTank, LiftMagnetron) <= near * near end,
-		function()
-			TestMap.Poll(1, HoldWatch, watch,
-				function()
-					if GroundDistanceSquared(LiftTank, LiftMagnetron) < close * close then
-						TestMap.Report(case, false, "drawn closer than the hang distance")
-					else
-						TestMap.Report(case, false, "the beam let go of the tank while it hung")
-					end
-				end,
-				function()
-					local distance = math.floor(math.sqrt(GroundDistanceSquared(LiftTank, LiftMagnetron)))
-					TestMap.Report(case, true, "the tank hangs " .. tostring(distance) .. " from the Magnetron, of a "
-						.. "hang distance of " .. tostring(HangDistance))
-					onDone()
-				end)
-		end,
-		function() TestMap.Report(case, false, "the beam never drew the tank in") end)
+	WhenHangsAt(case, LiftTank, LiftMagnetron, HangDistance, function(distance)
+		TestMap.Report(case, true, "the tank hangs " .. tostring(distance) .. " from the Magnetron, of a hang distance "
+			.. "of " .. tostring(HangDistance))
+		onDone()
+	end)
 end
 
 -- A click on a cell gives the lifted tank no order, and it stays held where it hangs.
@@ -1061,6 +1067,24 @@ RunBoardingRefused = function(onDone)
 	end)
 end
 
+-- A beam holds a tank only while it hits it, so one drawn in to where the beam can't fire would be let go.
+RunHangsInReach = function(onDone)
+	local case = "hangs-in-reach"
+	TestMap.Look(FarMagnetronCell)
+	local tank = CreateHoldingFire("beamtest", Enemy, FarTankCell, Angle.East)
+	local magnetron = CreateHoldingFire("farbeam", Tester, FarMagnetronCell, Angle.West)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		Lift(case, magnetron, tank, function()
+			WhenHangsAt(case, tank, magnetron, FarMinRange, function(distance)
+				TestMap.Report(case, true, "the tank hangs " .. tostring(distance) .. " from a Magnetron whose beam "
+					.. "can't fire at it within " .. tostring(FarMinRange))
+				onDone()
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	Tester.Cash = StartingCash
 
@@ -1069,10 +1093,11 @@ WorldLoaded = function()
 		"vehicle-controlled", "magnetron-controlled", "first-beam-holds", "falling-not-taken", "bunkered-stays",
 		"transport-lifted", "infantry-not-lifted", "building-harmed", "teleported-let-go", "lifted-while-driving",
 		"let-go-early", "miner-goes-back", "apart-in-the-air", "none-from-below", "lifted-while-entering",
-		"boarding-refused" })
+		"boarding-refused", "hangs-in-reach" })
 	TestMap.RunInTurn({ RunBuiltAtFactory, RunLifts, RunAirTarget, RunDrawnIn, RunMoveRefused, RunFiresWhileLifted,
 		RunFallsUnharmed, RunStopLetsGo, RunDroppedInWater, RunDroppedOnBuilding, RunVehicleControlled,
 		RunMagnetronControlled, RunFirstBeamHolds, RunFallingNotTaken, RunBunkeredStays, RunTransportLifted,
 		RunInfantryNotLifted, RunBuildingHarmed, RunTeleportedLetGo, RunLiftedWhileDriving, RunLetGoEarly,
-		RunMinerGoesBack, RunApartInTheAir, RunNoneFromBelow, RunLiftedWhileEntering, RunBoardingRefused })
+		RunMinerGoesBack, RunApartInTheAir, RunNoneFromBelow, RunLiftedWhileEntering, RunBoardingRefused,
+		RunHangsInReach })
 end

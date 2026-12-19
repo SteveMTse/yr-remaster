@@ -45,6 +45,17 @@ namespace OpenRA.Mods.YR
 		}
 
 		/// <summary>
+		/// How far from its firer a beam draws the vehicle in: to <paramref name="hangDistance"/>, or where that is
+		/// closer than the beam can fire, to just outside its minimum range, as a beam that stops firing lets go.
+		/// </summary>
+		/// <param name="hangDistance">How far from the firer the vehicle hangs: at least 0.</param>
+		/// <param name="minRange">The beam's minimum range, or 0 for none.</param>
+		public static int HangDistance(int hangDistance, int minRange)
+		{
+			return minRange > 0 ? Math.Max(hangDistance, minRange + 1) : hangDistance;
+		}
+
+		/// <summary>
 		/// The step across, towards the firer, in a tick: along <paramref name="toFirer"/>'s direction, at most
 		/// <paramref name="dragSpeed"/> long, and no farther than leaves <paramref name="hangDistance"/> between the
 		/// two; nothing once they are that close. Only the horizontal part of the offset counts, and the step has no
