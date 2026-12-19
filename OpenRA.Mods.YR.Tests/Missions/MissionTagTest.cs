@@ -1,0 +1,194 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using NUnit.Framework;
+using OpenRA.Mods.YR.Missions;
+using static OpenRA.Mods.YR.Tests.MissionRules;
+
+namespace OpenRA.Mods.YR.Tests
+{
+	[TestFixture]
+	public class MissionTagTest
+	{
+		static readonly MiniYamlNode Off = Node("Enabled", "false");
+
+		[Test]
+		public void OnceSpringsOnlyOnce()
+		{
+			var mission = Play(Tag("t", "Once", Trigger("a", "Destroyed", "SetLocal Variable=1")));
+			mission.Raise(Occurrence.Destroyed);
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
+			Assert.That(mission.Trigger("a").IsGone, Is.True);
+		}
+
+		[Test]
+		public void AlwaysSpringsForEachTimeItsEventsAreMet()
+		{
+			var mission = Play(Tag("t", "Always", Trigger("a", "Destroyed", "SetLocal Variable=1")));
+			mission.Raise(Occurrence.Destroyed);
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick(5);
+			Assert.That(mission.Springs, Is.EqualTo(2));
+		}
+
+		[Test]
+		public void AlwaysStartsItsClockOverWithEachSpring()
+		{
+			var mission = Play(Tag("t", "Always", Trigger("a", "TimeElapsed Seconds=1", "SetLocal Variable=1")));
+			mission.Tick(3 * MissionTime.TicksPerSecond - 1);
+			Assert.That(mission.Springs, Is.EqualTo(2));
+
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(3));
+		}
+
+		[Test]
+		public void OnceAllRunsWhenTheLastCarrierHasMetIt()
+		{
+			var mission = Play(Tag("t", "OnceAll", Trigger("a", "Destroyed", "SetLocal Variable=1")));
+			for (var id = 1u; id <= 3; id++)
+				mission.Tags[0].Attach(Carrier(id));
+
+			mission.Raise(Occurrence.Destroyed, Carrier(2));
+			mission.Raise(Occurrence.Destroyed, Carrier(1));
+			mission.Tick();
+			Assert.That(mission.Springs, Is.Zero);
+
+			mission.Raise(Occurrence.Destroyed, Carrier(3));
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
+			Assert.That(mission.Trigger("a").IsGone, Is.True);
+		}
+
+		[Test]
+		public void OnceAllCountsACarrierOnlyOnce()
+		{
+			var mission = Play(Tag("t", "OnceAll", Trigger("a", "FirstDamaged", "SetLocal Variable=1")));
+			mission.Tags[0].Attach(Carrier(1));
+			mission.Tags[0].Attach(Carrier(2));
+			mission.Raise(Occurrence.Attacked, Carrier(1));
+			mission.Raise(Occurrence.Attacked, Carrier(1));
+			mission.Tick();
+			Assert.That(mission.Springs, Is.Zero);
+
+			mission.Raise(Occurrence.Attacked, Carrier(2));
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
+		}
+
+		[Test]
+		public void OnceAllWithoutACarrierSpringsLikeOnce()
+		{
+			var mission = Play(Tag("t", "OnceAll", Trigger("a", "TimeElapsed Seconds=1", "SetLocal Variable=1")));
+			mission.Tags[0].Attach(Carrier(1));
+			mission.Tick(3 * MissionTime.TicksPerSecond);
+			Assert.That(mission.Springs, Is.EqualTo(1));
+		}
+
+		[Test]
+		public void ACarrierThatIsGoneNoLongerCarriesTheTag()
+		{
+			var mission = Play(Tag("t", "Always", Trigger("a", "Destroyed, LocalSet Variable=2", "SetLocal Variable=1")));
+			mission.Tags[0].Attach(Carrier(1));
+			mission.Tags[0].Attach(Carrier(2));
+			mission.Raise(Occurrence.Destroyed, Carrier(1));
+			mission.Tick();
+			Assert.That(mission.Tags[0].Carriers, Is.EqualTo(new[] { Carrier(2) }));
+		}
+
+		[Test]
+		public void EveryTriggerOfTheTagThatIsDueSpringsBeforeItGoes()
+		{
+			var mission = Play(
+				Tag("t", "Once",
+					Trigger("a", "Destroyed", "SetLocal Variable=1"),
+					Trigger("b", "Destroyed", "SetLocal Variable=2"),
+					Trigger("c", "Destroyed, TimeElapsed Seconds=1", "SetLocal Variable=3")));
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick(MissionTime.TicksPerSecond);
+			Assert.That(mission.Locals[1], Is.True);
+			Assert.That(mission.Locals[2], Is.True);
+			Assert.That(mission.Locals[3], Is.False, "the tag went before this one was due");
+		}
+
+		[Test]
+		public void AlwaysTriggersOfOneTagGoOneByOne()
+		{
+			var mission = Play(
+				Tag("t", "Always",
+					Trigger("a", "TimeElapsed Seconds=1", "SetLocal Variable=1"),
+					Trigger("b", "TimeElapsed Seconds=2", "SetLocal Variable=2")));
+			mission.Tick(2 * MissionTime.TicksPerSecond);
+			Assert.That(mission.Locals[2], Is.True, "the first's spring left the second's clock alone");
+			Assert.That(mission.Springs, Is.EqualTo(3));
+		}
+
+		[Test]
+		public void OneThatIsEnabledHasNotSeenWhatHappenedBefore()
+		{
+			var mission = Play(
+				Tag("t", "Always",
+					Trigger("a", "Destroyed", "DisableTrigger Trigger=a, EnableTrigger Trigger=b, SetLocal Variable=1"),
+					Trigger("b", "Destroyed", "DisableTrigger Trigger=b, SetLocal Variable=2", Off)));
+			mission.Raise(Occurrence.Destroyed);
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick(2);
+			Assert.That(mission.Locals[1], Is.True);
+			Assert.That(mission.Locals[2], Is.False);
+
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick();
+			Assert.That(mission.Locals[2], Is.True);
+		}
+
+		[Test]
+		public void OneThatDoesNotListenIsNotAskedAboutWhatHappened()
+		{
+			var mission = Play(
+				Tag("t", "Always",
+					Trigger("a", "Destroyed", "SetLocal Variable=1"),
+					Trigger("b", "MissionTimeElapsed Seconds=0", "SetLocal Variable=2")));
+			mission.Raise(Occurrence.Destroyed);
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(3), "the first for each loss, and the second once");
+		}
+
+		[Test]
+		public void ForcingSpringsEvenADisabledOneAndThenTheTagGoesItsWay()
+		{
+			var mission = Play(
+				Tag("t", "Once", Trigger("a", "Destroyed", "SetLocal Variable=1", Off)),
+				Tag("u", "Once", Trigger("b", "MissionTimeElapsed Seconds=0", "ForceTrigger Trigger=a")));
+			mission.Tick();
+			Assert.That(mission.Locals[1], Is.True);
+			Assert.That(mission.Trigger("a").IsGone, Is.True);
+
+			mission.Tags[0].Force(mission.Trigger("a"), default);
+			Assert.That(mission.Springs, Is.EqualTo(2));
+		}
+
+		[Test]
+		public void TwoThatForceEachOtherSpringOnceEach()
+		{
+			var mission = Play(
+				Tag("t", "Always",
+					Trigger("a", "Destroyed", "ForceTrigger Trigger=b, ForceTrigger Trigger=a"),
+					Trigger("b", "Never", "ForceTrigger Trigger=a, SetLocal Variable=2")));
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(2));
+			Assert.That(mission.Locals[2], Is.True);
+		}
+	}
+}

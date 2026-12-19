@@ -1,0 +1,152 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using System.Linq;
+using OpenRA.Mods.YR.Traits;
+
+namespace OpenRA.Mods.YR.Missions
+{
+	/// <summary>
+	/// One trigger as a game plays it. It looks at its events while it is enabled, and remembers those that passed in a
+	/// moment until it starts over. While a variable it asks for isn't as it wants, nothing counts and its clock waits.
+	/// </summary>
+	public sealed class MissionTrigger
+	{
+		public readonly MissionTriggerInfo Info;
+		public readonly MissionTag Tag;
+
+		/// <summary>The mission's time, variables and other triggers.</summary>
+		public readonly MissionState State;
+
+		/// <summary>The world that the mission is played in, with its houses; null in a unit test.</summary>
+		public readonly MissionTriggers Mission;
+
+		readonly MissionEvent[] conditions;
+		readonly MissionEvent[] events;
+		readonly bool[] remembered;
+		int enabledAt;
+		bool isHeld;
+
+		public MissionTrigger(MissionTriggerInfo info, MissionTag tag, MissionState state, MissionTriggers mission)
+		{
+			Info = info;
+			Tag = tag;
+			State = state;
+			Mission = mission;
+
+			var copies = info.Events.Select(e => e.Copy()).ToArray();
+			conditions = copies.Where(e => e.IsCondition).ToArray();
+			events = copies.Where(e => !e.IsCondition).ToArray();
+			remembered = new bool[events.Length];
+
+			ListensTo = events.Aggregate(Occurrence.None, (all, e) => all | e.ListensTo);
+			if (info.Enabled)
+				Enable();
+		}
+
+		/// <summary>Everything that one of its events listens for.</summary>
+		public Occurrence ListensTo { get; }
+
+		public bool IsEnabled { get; private set; }
+
+		/// <summary>Whether the trigger is out of the game, so that nothing can enable it again.</summary>
+		public bool IsGone { get; private set; }
+
+		/// <summary>Whether its actions are running.</summary>
+		public bool IsRunning { get; private set; }
+
+		/// <summary>
+		/// Has the trigger look at its events from the next tick on, as everything that this one looks at happened before;
+		/// nothing if it is enabled already.
+		/// </summary>
+		public void Enable()
+		{
+			if (IsEnabled || IsGone)
+				return;
+
+			IsEnabled = true;
+			enabledAt = State.Now;
+			StartOver();
+		}
+
+		public void Disable()
+		{
+			IsEnabled = false;
+		}
+
+		public void Destroy()
+		{
+			IsEnabled = false;
+			IsGone = true;
+		}
+
+		/// <summary>Forgets what happened so far and starts the clock again.</summary>
+		public void StartOver()
+		{
+			isHeld = false;
+			Array.Clear(remembered, 0, remembered.Length);
+			foreach (var e in events)
+				e.StartClock(State);
+		}
+
+		/// <summary>
+		/// Looks at each event that isn't remembered, and returns whether the trigger springs. Something that happened is
+		/// only for a trigger that listens for it.
+		/// </summary>
+		public bool Look(in MissionMoment moment)
+		{
+			if (!IsEnabled || enabledAt == State.Now)
+				return false;
+
+			if (moment.Occurrence != Occurrence.None && (ListensTo & moment.Occurrence) == Occurrence.None)
+				return false;
+
+			foreach (var condition in conditions)
+			{
+				if (condition.IsMet(this, moment))
+					continue;
+
+				isHeld = true;
+				return false;
+			}
+
+			if (isHeld)
+				StartOver();
+
+			var isMet = true;
+			for (var i = 0; i < events.Length; i++)
+			{
+				if (remembered[i])
+					continue;
+
+				var listensTo = events[i].ListensTo;
+				var isDue = listensTo == Occurrence.None || (listensTo & moment.Occurrence) != Occurrence.None;
+				if (isDue && events[i].IsMet(this, moment))
+					remembered[i] = listensTo != Occurrence.None;
+				else
+					isMet = false;
+			}
+
+			return isMet;
+		}
+
+		/// <summary>Runs the actions in their order.</summary>
+		public void Run(in MissionMoment moment)
+		{
+			IsRunning = true;
+			foreach (var action in Info.Actions)
+				action.Run(this, moment);
+
+			IsRunning = false;
+		}
+	}
+}

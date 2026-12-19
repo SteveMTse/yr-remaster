@@ -1,0 +1,199 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using OpenRA.Graphics;
+using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.YR.Missions;
+using OpenRA.Primitives;
+using OpenRA.Traits;
+
+namespace OpenRA.Mods.YR.Traits
+{
+	[TraitLocation(SystemActors.World)]
+	[Desc("Plays a mission's triggers: each waits for events, and once they are met runs its actions. The original's maps",
+		"give the data (docs/design/mission-player.md). Needs MissionActor on every unit and building, and a map that one",
+		"person plays.")]
+	public class MissionTriggersInfo : TraitInfo, Requires<SpawnMapActorsInfo>
+	{
+		[Desc("The lobby option that says which difficulty the mission is played at.")]
+		public readonly string DifficultyOption = "difficulty";
+
+		[Desc("The numbers of the mission's own variables that are on as it starts.")]
+		public readonly int[] Locals = Array.Empty<int>();
+
+		[Desc("The numbers of the campaign's variables that are on as the mission starts.")]
+		public readonly int[] Globals = Array.Empty<int>();
+
+		[Desc("The cell of each of the map's waypoints, by its number.")]
+		public readonly Dictionary<int, CPos> Waypoints = new();
+
+		[FieldLoader.LoadUsing(nameof(LoadTags))]
+		[Desc("The mission's tags, by ID, in the order in which they are looked at: how often each repeats, what carries it",
+			"and the triggers that share it.")]
+		public readonly IReadOnlyList<MissionTagInfo> Tags = Array.Empty<MissionTagInfo>();
+
+		public override object Create(ActorInitializer init) { return new MissionTriggers(init.Self, this); }
+
+		static object LoadTags(MiniYaml yaml)
+		{
+			return MissionYaml.LoadNamed(yaml, nameof(Tags), id => new MissionTagInfo(id));
+		}
+	}
+
+	public class MissionTriggers : IWorldLoaded, ITick, IResolveOrder, INotifyOtherProduction, ISync
+	{
+		/// <summary>The order by which a selection, which only its own client sees, reaches every one.</summary>
+		public const string SelectedOrder = "MissionActorSelected";
+
+		/// <summary>What a field for a house holds where any will do.</summary>
+		public const string Anyone = "Anyone";
+
+		// From a cell's middle to its corners, so that no aircraft can slip through a row of cells.
+		static readonly WDist OverflightRange = new(724);
+
+		public readonly MissionTriggersInfo Info;
+		public readonly World World;
+		public readonly MissionState State;
+		public readonly MissionCensus<Player> Census = new();
+
+		readonly Dictionary<string, Player> houses = new();
+		readonly List<MissionActor> undiscovered = new();
+
+		public MissionTriggers(Actor self, MissionTriggersInfo info)
+		{
+			Info = info;
+			World = self.World;
+
+			var difficulty = World.LobbyInfo.GlobalSettings.OptionOrDefault(info.DifficultyOption, "");
+			State = new MissionState(info, difficulty, World.SharedRandom, this);
+		}
+
+		/// <summary>The house that a person plays.</summary>
+		public Player Human { get; private set; }
+
+		[Sync]
+		public int Springs => State.Springs;
+
+		[Sync]
+		public int VariableHistory => State.Locals.History * 31 + State.Globals.History;
+
+		[Sync]
+		public int CountdownTicksLeft => State.Countdown.TicksLeft;
+
+		void IWorldLoaded.WorldLoaded(World w, WorldRenderer wr)
+		{
+			foreach (var player in w.Players)
+				houses.Add(player.InternalName, player);
+
+			Human = w.Players.Single(p => p.Playable);
+
+			var placed = w.WorldActor.Trait<SpawnMapActors>().Actors;
+			foreach (var tag in State.Tags)
+			{
+				foreach (var name in tag.Info.Actors)
+					placed[name].Trait<MissionActor>().Carry(tag);
+
+				WatchCells(tag);
+			}
+		}
+
+		/// <summary>The house with this name in the map.</summary>
+		public Player House(string name)
+		{
+			return houses[name];
+		}
+
+		/// <summary>Whether a field for a house that holds <paramref name="house"/> means this player.</summary>
+		public static bool Means(string house, Player player)
+		{
+			return player != null && (house == Anyone || house == player.InternalName);
+		}
+
+		public CPos Waypoint(int number)
+		{
+			return Info.Waypoints[number];
+		}
+
+		/// <summary>Tells the triggers that a house finished building or training something.</summary>
+		public void ReportBuilt(Actor built)
+		{
+			State.RaiseWithAll(new MissionMoment(Occurrence.Built, source: built, sourceOwner: built.Owner));
+		}
+
+		/// <summary>Looks out for the moment when the player first sees what carries a tag.</summary>
+		public void AwaitDiscovery(MissionActor carrier)
+		{
+			undiscovered.Add(carrier);
+		}
+
+		void INotifyOtherProduction.UnitProducedByOther(
+			Actor self, Actor producer, Actor produced, string productionType, TypeDictionary init)
+		{
+			ReportBuilt(produced);
+		}
+
+		void IResolveOrder.ResolveOrder(Actor self, Order order)
+		{
+			if (order.OrderString == SelectedOrder && order.Target.Type == TargetType.Actor)
+				order.Target.Actor.TraitOrDefault<MissionActor>()?.Raise(Occurrence.Selected, null, Human);
+		}
+
+		void ITick.Tick(Actor self)
+		{
+			for (var i = undiscovered.Count - 1; i >= 0; i--)
+				if (undiscovered[i].TryDiscover(Human))
+					undiscovered.RemoveAt(i);
+
+			State.Tick();
+		}
+
+		void WatchCells(MissionTag tag)
+		{
+			const MissionForces Walkers = MissionForces.Infantry | MissionForces.Vehicles | MissionForces.Ships;
+			var cells = tag.Info.Cells;
+
+			if ((tag.ListensTo & Occurrence.Entered) != Occurrence.None)
+				foreach (var cell in cells)
+					WatchCell(tag, cell, Walkers, Occurrence.Entered);
+
+			if ((tag.ListensTo & Occurrence.RowCrossed) != Occurrence.None)
+				foreach (var cell in World.Map.AllCells.Where(c => cells.Any(t => t.Y == c.Y)))
+					WatchCell(tag, cell, Walkers, Occurrence.RowCrossed);
+
+			if ((tag.ListensTo & Occurrence.ColumnCrossed) != Occurrence.None)
+				foreach (var cell in World.Map.AllCells.Where(c => cells.Any(t => t.X == c.X)))
+					WatchCell(tag, cell, Walkers, Occurrence.ColumnCrossed);
+
+			if ((tag.ListensTo & Occurrence.Overflown) != Occurrence.None)
+				foreach (var cell in cells)
+					World.ActorMap.AddProximityTrigger(World.Map.CenterOfCell(cell), OverflightRange, WDist.Zero,
+						a => RaiseIfUnit(tag, a, MissionForces.Aircraft, Occurrence.Overflown), null);
+		}
+
+		// Each cell is watched by itself, so that a unit that stood on one as a trigger was enabled is still noticed on
+		// the next.
+		void WatchCell(MissionTag tag, CPos cell, MissionForces forces, Occurrence occurrence)
+		{
+			World.ActorMap.AddCellTrigger(new[] { cell }, a => RaiseIfUnit(tag, a, forces, occurrence), null);
+		}
+
+		void RaiseIfUnit(MissionTag tag, Actor unit, MissionForces forces, Occurrence occurrence)
+		{
+			// On the first tick the actor map reports everyone who stood there as the mission began, and nobody came.
+			var info = unit.Info.TraitInfoOrDefault<MissionActorInfo>();
+			if (World.WorldTick > 1 && info != null && (info.Force & forces) != MissionForces.None)
+				State.Raise(tag, new MissionMoment(occurrence, source: unit, sourceOwner: unit.Owner));
+		}
+	}
+}
