@@ -13,6 +13,25 @@ using System;
 
 namespace OpenRA.Mods.YR.Missions
 {
+	/// <summary>What a computer's house does with the units that one of its teams takes over by mind control.</summary>
+	public enum ControlledUnits
+	{
+		/// <summary>It leaves them to who controls them.</summary>
+		Keep,
+
+		/// <summary>They join the team.</summary>
+		Recruit,
+
+		/// <summary>It sends them into a grinder.</summary>
+		Grind,
+
+		/// <summary>It sends them into a bio reactor.</summary>
+		BioReactor,
+
+		/// <summary>They look for enemies.</summary>
+		Hunt
+	}
+
 	/// <summary>One kind of team, as the mission's rules give it: who is in it, and what it does.</summary>
 	public sealed class MissionTeamInfo
 	{
@@ -31,14 +50,18 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("The types of the members, one for each of them.")]
 		public readonly string[] Members = Array.Empty<string>();
 
-		[FieldLoader.Require]
 		[MissionReference(MissionPart.Script)]
-		[Desc("The script that its teams follow.")]
+		[Desc("The script that its teams follow. Without one a team is over as soon as it is full, or has arrived.")]
 		public readonly string Script = null;
 
 		[MissionReference(MissionPart.Waypoint)]
 		[Desc("Where its teams gather, or arrive as reinforcements.")]
 		public readonly int? Waypoint = null;
+
+		[MissionReference(MissionPart.Waypoint)]
+		[Desc("Where the transports set out from that bring its reinforcements. Without one they come from their house's edge of",
+			"the map.")]
+		public readonly int? TransportWaypoint = null;
 
 		[MissionReference(MissionPart.Tag)]
 		[Desc("The tag that every member carries.")]
@@ -71,8 +94,20 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("Whether reinforcements arrive aboard those of the members that can carry them.")]
 		public readonly bool ArrivesLoaded = false;
 
+		[Desc("Whether reinforcements jump from a plane.")]
+		public readonly bool ArrivesByPlane = false;
+
+		[Desc("Whether the transports that bring reinforcements leave the map once they are empty.")]
+		public readonly bool TransportsReturn = false;
+
+		[Desc("Whether its teams are there to defend their house's base.")]
+		public readonly bool DefendsBase = false;
+
 		[Desc("The levels of experience that reinforcements arrive with.")]
 		public readonly int Level = 0;
+
+		[Desc("What becomes of the units that its teams take over by mind control.")]
+		public readonly ControlledUnits MindControlled = ControlledUnits.Keep;
 
 		public MissionTeamInfo(string id)
 		{

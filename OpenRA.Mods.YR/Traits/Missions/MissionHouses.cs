@@ -25,11 +25,21 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The houses, each by the name of its player in the map.")]
 		public readonly IReadOnlyList<MissionHouseInfo> Houses = new List<MissionHouseInfo>();
 
+		[FieldLoader.LoadUsing(nameof(LoadAITriggers))]
+		[Desc("What the houses' computers may make teams for of their own accord, by ID, in the order in which they are looked",
+			"at.")]
+		public readonly IReadOnlyList<MissionAITriggerInfo> AITriggers = new List<MissionAITriggerInfo>();
+
 		public override object Create(ActorInitializer init) { return new MissionHouses(this); }
 
 		static object LoadHouses(MiniYaml yaml)
 		{
 			return MissionYaml.LoadNamed(yaml, nameof(Houses), id => new MissionHouseInfo(id));
+		}
+
+		static object LoadAITriggers(MiniYaml yaml)
+		{
+			return MissionYaml.LoadNamed(yaml, nameof(AITriggers), id => new MissionAITriggerInfo(id));
 		}
 	}
 

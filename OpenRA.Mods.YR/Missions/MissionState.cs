@@ -36,6 +36,7 @@ namespace OpenRA.Mods.YR.Missions
 		readonly MissionTag[] tags;
 		readonly Dictionary<string, MissionTag> tagsById;
 		readonly Dictionary<string, MissionTrigger> triggersById;
+		readonly List<string> notPlayed = new();
 
 		List<(MissionTag Tag, MissionMoment Moment)> raised = new();
 		List<(MissionTag Tag, MissionMoment Moment)> looking = new();
@@ -63,6 +64,9 @@ namespace OpenRA.Mods.YR.Missions
 		public int Springs { get; private set; }
 
 		public IReadOnlyList<MissionTag> Tags => tags;
+
+		/// <summary>The events, actions and steps that came up so far and that nothing plays, each once.</summary>
+		public IReadOnlyList<string> NotPlayed => notPlayed;
 
 		public MissionTag Tag(string id)
 		{
@@ -111,6 +115,13 @@ namespace OpenRA.Mods.YR.Missions
 			looking.Clear();
 			foreach (var tag in tags)
 				tag.Look(default);
+		}
+
+		/// <summary>Notes that an event, action or step came up that nothing plays.</summary>
+		public void ReportNotPlayed(string name)
+		{
+			if (!notPlayed.Contains(name))
+				notPlayed.Add(name);
 		}
 
 		/// <summary>Counts a trigger that springs.</summary>

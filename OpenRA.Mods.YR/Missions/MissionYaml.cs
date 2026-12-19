@@ -34,18 +34,27 @@ namespace OpenRA.Mods.YR.Missions
 		/// </summary>
 		public static IReadOnlyList<T> LoadList<T>(MiniYaml yaml, string key, string suffix)
 		{
+			return LoadNumbered(yaml, key, node =>
+			{
+				var name = typeof(T).Namespace + "." + node.Value.Value + suffix;
+				var type = Assembly.GetExecutingAssembly().GetType(name);
+				if (type == null || type.IsAbstract || !typeof(T).IsAssignableFrom(type))
+					throw new YamlException($"{node.Location}: nothing plays {node.Value.Value}: there is no class {name}.");
+
+				return (T)Activator.CreateInstance(type);
+			});
+		}
+
+		/// <summary>The things listed under <paramref name="key"/>, numbered from 0, each made from its node and then loaded.</summary>
+		public static IReadOnlyList<T> LoadNumbered<T>(MiniYaml yaml, string key, Func<MiniYamlNode, T> make)
+		{
 			var things = new List<T>();
 			foreach (var node in Nodes(yaml, key))
 			{
 				if (node.Key != things.Count.ToStringInvariant())
 					throw new YamlException($"{node.Location}: {key} has {node.Key} where {things.Count} comes next.");
 
-				var name = typeof(T).Namespace + "." + node.Value.Value + suffix;
-				var type = Assembly.GetExecutingAssembly().GetType(name);
-				if (type == null || type.IsAbstract || !typeof(T).IsAssignableFrom(type))
-					throw new YamlException($"{node.Location}: nothing plays {node.Value.Value}: there is no class {name}.");
-
-				things.Add(Load((T)Activator.CreateInstance(type), node));
+				things.Add(Load(make(node), node));
 			}
 
 			return things;

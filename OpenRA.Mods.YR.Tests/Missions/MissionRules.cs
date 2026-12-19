@@ -51,6 +51,15 @@ namespace OpenRA.Mods.YR.Tests
 			return info;
 		}
 
+		/// <summary>One of the mission's traits with the data that a map's rules hold for it.</summary>
+		public static T Load<T>(string text)
+			where T : new()
+		{
+			var info = new T();
+			FieldLoader.Load(info, new MiniYaml("", MiniYaml.FromString(text, "triggers.yaml")));
+			return info;
+		}
+
 		/// <summary>The mission with these tags, at its start.</summary>
 		public static MissionState Play(params MiniYamlNode[] tags)
 		{

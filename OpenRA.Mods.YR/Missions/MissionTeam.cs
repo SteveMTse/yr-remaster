@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using OpenRA.Mods.YR.Traits;
 
@@ -47,7 +48,7 @@ namespace OpenRA.Mods.YR.Missions
 			State = state;
 			Owner = owner;
 			Teams = teams;
-			steps = script.Steps;
+			steps = script?.Steps ?? Array.Empty<MissionStep>();
 			lacking = new List<string>(info.Members);
 		}
 

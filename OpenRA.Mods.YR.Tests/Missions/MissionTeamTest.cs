@@ -124,6 +124,18 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void ItIsOverOnceItIsFullIfItHasNoScript()
+		{
+			var team = Team((MissionScriptInfo)null);
+			team.Join(First, "e1");
+			Tick(team, 2);
+			Assert.That(team.IsOver, Is.False);
+			team.Join(Second, "dog");
+			Tick(team, 1);
+			Assert.That(team.IsOver, Is.True);
+		}
+
+		[Test]
 		public void ItTakesOneStepATickWhenItsScriptGoesInCircles()
 		{
 			var team = Started(Team("SetLocal Variable=1, ClearLocal Variable=1, JumpToLine Line=1"));

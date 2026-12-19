@@ -69,6 +69,7 @@ namespace OpenRA.Mods.YR.Traits
 
 		readonly Dictionary<string, Player> houses = new();
 		readonly List<MissionActor> undiscovered = new();
+		int notPlayedShown;
 
 		public MissionTriggers(Actor self, MissionTriggersInfo info)
 		{
@@ -156,6 +157,8 @@ namespace OpenRA.Mods.YR.Traits
 					undiscovered.RemoveAt(i);
 
 			State.Tick();
+			for (; notPlayedShown < State.NotPlayed.Count; notPlayedShown++)
+				TextNotificationsManager.Debug("Nothing plays {0} yet.", State.NotPlayed[notPlayedShown]);
 		}
 
 		void WatchCells(MissionTag tag)

@@ -22,9 +22,8 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("What the map calls the trigger, for reports.")]
 		public readonly string Name = null;
 
-		[FieldLoader.Require]
 		[MissionReference(MissionPart.House)]
-		[Desc("The house that the trigger acts for.")]
+		[Desc("The house that the trigger acts for. Without one it acts for nobody.")]
 		public readonly string House = null;
 
 		[Desc("Whether the trigger looks at its events from the start, or waits until an action enables it.")]
