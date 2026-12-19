@@ -186,8 +186,10 @@ ytnk:
 		BuildPaletteOrder: 30
 		Prerequisites: ~yaweap
 		Description: actor-ytnk.description
+	# In any stage: this reads the gattling's condition where the import hasn't run, as the gattling cannon's does.
 	Armament@primary:
 		Weapon: GattlingGun
+		RequiresCondition: !rank-elite && gattling >= 0
 	Armament@elite:
 		Weapon: GattlingGun
 		MuzzleSequence: muzzle

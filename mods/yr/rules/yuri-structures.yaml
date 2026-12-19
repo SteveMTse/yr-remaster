@@ -144,10 +144,13 @@ yaggun:
 		Prerequisites: barracks, ~structures.yuri
 		Description: actor-yaggun.description
 	-Armament:
+	# In any stage: this reads the gattling's condition where the import hasn't run, as in CI, whose lint refuses a
+	# condition that nothing reads.
 	Armament@primary:
 		Weapon: GattlingGun
 		LocalOffset: 640,0,1536
 		MuzzleSequence: muzzle
+		RequiresCondition: gattling >= 0
 	Armament@antiair:
 		Weapon: GattlingGunAA
 		LocalOffset: 640,0,1536
