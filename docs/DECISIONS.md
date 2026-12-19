@@ -1644,10 +1644,10 @@ an inherited size; a map that needs a size of its own pins it.
 Context: PLAN.md's M5 asks for a rules diff and combat checks that compare our rules
 with the values the importer reads from Wenbo's files, and for a committed
 `docs/reports/fidelity.md`. A listing of mismatches with their values would be a
-listing of his values, which CLAUDE.md §1 and the parallel README's rule 12 keep out
-of git, commits, PRs and chat. A listing without values still says what his files
-hold: a row naming one of his types with a key or field says his section has that key,
-and a `match` on a field our rules write by hand gives the value away.
+listing of his values, which CLAUDE.md §1 keeps out of git. A listing without values
+still says what his files hold: a row naming one of his types with a key or field says
+his section has that key, and a `match` on a field our rules write by hand gives the
+value away. The same goes for commit messages, pull requests and chat.
 Decision: the committed report describes the method and gives tallies over the whole
 comparison (per verdict, and per verdict an explanation replaced); it names no type,
 field or key and states no value. A finding's public view is its verdicts alone
@@ -1674,13 +1674,11 @@ Decision: a utility command of ours, `--effective-rules-json`, loads the ruleset
 the game does and prints every actor's traits with every field the engine loaded,
 defaults included, and every weapon with its warheads under their YAML keys. The diff
 runs the importer in-process on the extracted rules and compares each value it writes
-with the effective one, after normalising both texts; it also reports the keys of a
-type's section that rows selected by the type's keys (`[[actor]]` and `[[spawner]]`)
-map but the importer skipped because the actor lacks the trait, the INI types and
-weapons without one of ours, the values that didn't convert, and the INI keys no row
-reads. Rows that select actors by a trait of ours apply only where it is, and an
-inheritance the import adds (`[[flag_inherit]]`) isn't compared: the engine's output
-has no inheritance, and M5c's immunity pass reads those flags.
+with the effective one, after normalising both texts; it also reports the INI types and
+weapons without one of ours, the values that didn't convert, and the keys that the
+import didn't use or that a section leaves out (D-135). An inheritance the import adds
+(`[[flag_inherit]]`) isn't compared: the engine's output has no inheritance, and M5c's
+immunity pass reads those flags.
 Rejected: merging the YAML in Python, which would have to repeat the engine's
 inheritance and defaults and so could agree with itself where the game doesn't;
 comparing with the git-ignored `values.yaml` alone, which can't see what the import
@@ -1690,12 +1688,12 @@ it is made; the names stay in the private listing (D-130). The command loads the
 files, so its output is private like them.
 
 ## D-132 — The combat checks measure the imported rules and pin nothing (2026-12-16, M5)
-Context: the feature maps pin every value their cases count on, so that no case depends
-on the import (the parallel README's rule 14). The combat checks exist to measure the
-imported values: a duel's time is a function of them.
+Context: the feature maps pin every value their cases count on, each different from the
+imported one, so that no case depends on the import. The combat checks exist to measure
+the imported values: a duel's time is a function of them.
 Decision: the combat map pins no value. Its script logs, for each duel, the tick of the
 first hit and of the death; `tools/fidelity` computes the time the INI's formulas give,
-privately, and compares; the committed report gives the case, the pair and the verdict.
+privately, and compares; the committed report gives tallies by outcome (D-130).
 Rejected: pinning values and checking the formula's arithmetic only, which would not
 show that the imported numbers reach the game.
 Consequences: the combat map's expectations exist only on a Mac with the import. A rules
@@ -1727,3 +1725,25 @@ applying ROT to every actor with `Aircraft`, which would give a jumpjet its grou
 the air.
 Consequences: aircraft turn as the game's files say. Every test map with aircraft is played
 again for this change.
+
+## D-135 — The importer records the keys it uses, and the mapping says what a missing one means (2026-12-19, M5)
+Context: the rules diff must account for every key of the game's sections. It first asked
+whether a key was one that the mapping names or that the importer reads by name, from a
+list kept beside the code. A key on that list counted as read whatever became of it, so
+one the importer skipped for want of a trait or a warhead passed without a finding. And a
+key that a section leaves out was never compared at all, though our rules may hold a value
+there: a template's, or the counterpart's that a Yuri type inherits (D-083).
+Decision: the importer records each section and key where it takes it into account
+(`ImportSummary.use`), and the diff reports every key of the sections it answers for that
+isn't in the record. A mapping row may give a `default`, what the original reads for a
+missing key by the format's public documentation, and a `[[removal]]` row names the lists
+whose types have its ability unless the flag takes it away; the diff compares our rules
+with both. The import itself still writes nothing for a missing key.
+Rejected: a test that the list names every key the code reads, which can't say what became
+of one; writing the defaults in the import, which would change hundreds of values of
+upstream's civilian buildings and helpers at once, where most differences are ours to
+choose: M5c decides each with the listing at hand; the defaults in the harness, apart from
+the row that converts them.
+Consequences: a new kind of row calls `summary.use` where it reads a key, or the diff
+reports the key on every type that has it. A row without a default says only that our
+rules set something where the game's say nothing.
