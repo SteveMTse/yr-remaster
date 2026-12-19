@@ -470,6 +470,38 @@ name = "idle-overlay"
 key = "IdleAnim"
 file = "ygrefn_a.shp"
 
+# M4e: the brute and the genetic mutator.
+[[infantry]]
+image = "brute"
+art = "BRUTE"
+
+[[building]]
+image = "yagntc"
+art = "YAGNTC"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "yggntcmk.shp"
+
+# M4f's buildings.
+[[building]]
+image = "yaggun"
+art = "YAGGUN"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygggunmk.shp"
+
+[[building]]
+image = "natbnk"
+art = "NATBNK"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ngtbnkmk.shp"
 # The virus's poison cloud (D-126): the animation a soldier it kills plays, the gas particles that animation
 # spawns, and those they leave behind. Their files and frames come from the game's art and rules.
 [[effect]]

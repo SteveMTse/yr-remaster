@@ -9,10 +9,7 @@
  */
 #endregion
 
-using System.Linq;
 using OpenRA.GameRules;
-using OpenRA.Mods.Common;
-using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Warheads;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Traits;
@@ -35,31 +32,15 @@ namespace OpenRA.Mods.YR.Warheads
 			if (ErasePerTick < 1)
 				throw new YamlException($"{nameof(TemporalWarhead)}: {nameof(ErasePerTick)} must be at least 1, but was {ErasePerTick}.");
 
-			if (info.ReloadDelay < 1)
-				throw new YamlException($"{nameof(TemporalWarhead)}: the weapon's {nameof(WeaponInfo.ReloadDelay)} must be at least 1, "
-					+ $"since each hit holds the target for twice that, but was {info.ReloadDelay}.");
+			BeamHold.CheckReloadDelay(nameof(TemporalWarhead), info);
 		}
 
 		public override void DoImpact(in Target target, WarheadArgs args)
 		{
-			// A beam such as RadBeam reports the point it reached, so what it holds is the actor the weapon was aimed at:
-			// a target that stays valid only while that actor is alive and in the world, and hasn't changed hands.
-			var aimedAt = target.Type == TargetType.Actor ? target : args.WeaponTarget;
-			var firer = args.SourceActor;
-			if (firer == null || aimedAt.Type != TargetType.Actor)
+			if (!BeamHold.TryGetHeld(target, args, out var firer, out var victim) || !IsValidAgainst(victim, firer))
 				return;
 
-			var victim = aimedAt.Actor;
-			if (!IsValidAgainst(victim, firer))
-				return;
-
-			var erasable = victim.TraitOrDefault<Erasable>();
-			if (erasable == null)
-				return;
-
-			var reloadModifiers = firer.TraitsImplementing<IReloadModifier>().Select(m => m.GetReloadModifier());
-			var window = 2 * Util.ApplyPercentageModifiers(args.Weapon.ReloadDelay, reloadModifiers);
-			erasable.Hold(victim, firer, ErasePerTick, window);
+			victim.TraitOrDefault<Erasable>()?.Hold(victim, firer, ErasePerTick, BeamHold.Window(firer, args.Weapon));
 		}
 	}
 }

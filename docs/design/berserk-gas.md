@@ -132,10 +132,14 @@ here, and which types his files make immune or safe from berserk units is the im
 | A second, shorter hit lands | The first's time stands | Same | `shorter-hit-keeps-time` |
 | A `BerserkFriendly` unit stands nearer than any other | Never attacked by a berserk unit | `InvalidTargets` | `berserk-friendly-spared` |
 | Nothing it can hit is in reach | It stands, refusing orders | No target | `unarmed-stands` |
+| An enslaved slave is berserk, or a slave miner that looks for ore | The slave goes on with its miner's work, and the miner goes on looking; it comes to its senses as it deploys | Neither waits for an order, so neither is idle, and a building can't go berserk | none |
 | The drone dies after gassing | The berserk lasts its time | The tokens outlive their source | `drone-death-keeps-berserk` |
 | A berserk unit dies | Nothing more | The actor is gone | none |
 | A berserk unit is taken by mind control | It stays berserk, now attacking its new owner's units too | The condition is the actor's | `controlled-stays-berserk` |
 | A mind-controlled unit of the drone's player is in the gas | Unaffected | Its owner is the firer's player | `controlled-by-firer-unaffected` |
+| A tractor beam holds a tank in the air beside the drone | Not aimed at, and unaffected | From `airborne` up it drops `Targetable@berserkable` with its other ground target types, and the gas's warhead takes none of the types it has there (D-108) | `lifted-spared` |
+| A tractor beam lifts a berserk vehicle, or the gas reaches one as it rises | It fires from the air at what it reaches, and takes no order, not even those to attack and to stop that a lifted vehicle takes | `RejectsOrders@lifted` needs `!berserk` | `lifted-stays-berserk` |
+| A miner that a tractor beam took from its harvest goes berserk | It goes back to its harvest once the beam lets go, berserk or not | `Tractable` queues it again | none |
 | A temporal beam holds a unit in the gas | Unaffected | A held unit is targetable only by temporal weapons (D-052) | `frozen-unaffected` |
 | A temporal beam holds a berserk unit | It stops attacking; its time runs on | Attacks and `Berserkable` pause while frozen | `frozen-berserk-pauses` |
 | A transport with passengers is gassed | The transport goes berserk; its passengers are untouched | Passengers aren't in the world | `passengers-untouched` |

@@ -33,12 +33,7 @@ namespace OpenRA.Mods.YR.Scripting
 			"rearming, or when it is an aircraft, which the engine's aircraft functions send instead.")]
 		public void OrderRepair(Actor building)
 		{
-			// A player can order an actor only to an allied building, which the order's targeter checks rather
-			// than the repairable's handling of the order.
-			if (!Self.Owner.IsAlliedWith(building.Owner))
-				return;
-
-			repairable.ResolveOrder(Self, new Order("Repair", Self, Target.FromActor(building), true));
+			RepairOrders.Issue(Self, repairable, "Repair", building);
 		}
 	}
 }

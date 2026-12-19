@@ -24,6 +24,8 @@ TICKS_PER_MINUTE = 1500
 HUNDRED_PERCENT = 100
 # WAngle steps in a right angle: the original's pitches are fractions of one.
 QUARTER_TURN = 256
+# The lowest jumpjet height, in leptons, that ModEnc doesn't call void.
+JUMPJET_HEIGHT_FLOOR = 208
 # Each frame a gas particle moves by its wind direction's offset times its WindEffect, in leptons along the
 # map's cell axes, North first and then clockwise (ModEnc, "Particles and ParticleSystems").
 GAS_WIND_OFFSETS: tuple[tuple[int, int], ...] = (
@@ -177,6 +179,38 @@ def whole_percent(text: str) -> int:
     return value
 
 
+def reciprocal_percent(text: str) -> int:
+    """Read a multiplier of how often something happens as the percentage of its delay, ``2`` as ``50``.
+
+    The result is rounded half up. A multiplier so large that the delay would round to nothing is refused,
+    since OpenRA reads a delay percentage of 0 as no delay at all.
+    """
+    value = _decimal(text, "a multiplier")
+    if value == 0:
+        raise ConversionError(f"not a multiplier above zero: {text!r}")
+    result = _round_half_up(Fraction(HUNDRED_PERCENT) / value)
+    if result < 1:
+        raise ConversionError(f"a multiplier too large for a delay percentage: {text!r}")
+    return result
+
+
+def reach_bonus(text: str) -> Fraction:
+    """Read a number of cells the original adds to a weapon's reach, exactly."""
+    return _decimal(text, "a reach bonus in cells")
+
+
+def range_bonus_percent(reach: str, bonus: Fraction) -> int:
+    """Write the percentage of a reach of `reach` cells that adds `bonus` cells to it, rounded half up.
+
+    The original adds the bonus to a weapon's reach, while the engine multiplies a unit's reach by a
+    percentage.
+    """
+    cells = _decimal(reach, "a reach in cells")
+    if cells == 0:
+        raise ConversionError(f"not a reach above zero: {reach!r}")
+    return _round_half_up((cells + bonus) * HUNDRED_PERCENT / cells)
+
+
 def frames_to_ticks(text: str) -> int:
     """Read a frame count as ticks; one RA2 frame is one OpenRA tick."""
     value = integer(text)
@@ -262,6 +296,34 @@ def acceleration(text: str) -> int:
     return value
 
 
+def lepton_rate(text: str) -> int:
+    """Read a rate in leptons a frame, which the original reads as a decimal, as WDist a tick.
+
+    Four WDist make a lepton and a frame is a tick; the result is rounded half up, so a rate too small to
+    move rounds to zero.
+    """
+    return _round_half_up(_decimal(text, "a rate in leptons a frame") * WDIST_PER_LEPTON)
+
+
+def climb_rate(text: str) -> int:
+    """Read a climb in leptons a frame as `lepton_rate` does; one too slow to rise at all is refused."""
+    value = lepton_rate(text)
+    if value == 0:
+        raise ConversionError(f"a climb too slow to rise: {text!r}")
+    return value
+
+
+def jumpjet_height(text: str) -> int:
+    """Read a jumpjet height in leptons as WDist, as `leptons` does.
+
+    ModEnc calls a height under 208 leptons void, so one is refused and the trait keeps its own.
+    """
+    value = leptons(text)
+    if value < JUMPJET_HEIGHT_FLOOR * WDIST_PER_LEPTON:
+        raise ConversionError(f"a jumpjet height under {JUMPJET_HEIGHT_FLOOR} leptons: {text!r}")
+    return value
+
+
 def armor(text: str) -> str:
     """Read an INI armor type name and write the OpenRA one."""
     openra_name = ARMOR_NAMES.get(text.strip().lower())
@@ -309,6 +371,11 @@ def ini_bool(text: str, *, default: bool = False) -> bool:
     if initial in _FALSE_INITIALS:
         return False
     return default
+
+
+def is_ini_bool(text: str) -> bool:
+    """Whether the original reads a boolean from `text`; where it can't, the key keeps its default there."""
+    return text.strip()[:1] in _TRUE_INITIALS | _FALSE_INITIALS
 
 
 def occupier_cargo(text: str) -> str:
@@ -401,6 +468,10 @@ def _whole_percent_yaml(text: str) -> str:
     return str(whole_percent(text))
 
 
+def _reciprocal_percent_yaml(text: str) -> str:
+    return str(reciprocal_percent(text))
+
+
 def _pitch_yaml(text: str) -> str:
     return str(pitch(text))
 
@@ -411,6 +482,18 @@ def _launch_pitch_yaml(text: str) -> str:
 
 def _acceleration_yaml(text: str) -> str:
     return str(acceleration(text))
+
+
+def _lepton_rate_yaml(text: str) -> str:
+    return str(lepton_rate(text))
+
+
+def _climb_rate_yaml(text: str) -> str:
+    return str(climb_rate(text))
+
+
+def _jumpjet_height_yaml(text: str) -> str:
+    return str(jumpjet_height(text))
 
 
 CONVERSIONS: dict[str, Callable[[str], str]] = {
@@ -424,12 +507,16 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "armor": armor,
     "minutes": _minutes_yaml,
     "percent": _percent_yaml,
+    "reciprocal_percent": _reciprocal_percent_yaml,
     "whole_percent": _whole_percent_yaml,
     "csf_key": csf_key,
     "actor_name": actor_name,
     "pitch": _pitch_yaml,
     "launch_pitch": _launch_pitch_yaml,
     "acceleration": _acceleration_yaml,
+    "lepton_rate": _lepton_rate_yaml,
+    "climb_rate": _climb_rate_yaml,
+    "jumpjet_height": _jumpjet_height_yaml,
     "occupier_cargo": occupier_cargo,
     "omni_crush_classes": omni_crush_classes,
 }

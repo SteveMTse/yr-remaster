@@ -13,6 +13,15 @@ ChaosAttack:
 			Heavy: 80
 			Gasproof: 0
 
+# The Magnetron's beam takes a tank beside it and does it no harm. It hits the tank every 18 ticks, so that a hit holds
+# it for 36.
+TractorBeam:
+	Range: 4c0
+	MinRange: 0c0
+	ReloadDelay: 18
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
 # Yuri takes a tank under his control at once, from beyond the four cells between them, whatever the rules import
 # gives his weapon.
 MindControl:

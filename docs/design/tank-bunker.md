@@ -1,0 +1,179 @@
+# M4f — the tank bunker
+
+One row of `docs/FEATURES.md`: `NATBNK`, a building a single vehicle drives into, where it gains
+the bonuses of firing from cover. This note fixes the approach, the interfaces and the tests
+before any of it is built.
+
+Sources: the engine's `Enter`, `Cargo`, `Passenger`, `RideTransport`, `UnloadCargo`, `Mobile` and
+`Attack` activity, read in its source; ModEnc's pages on the original's `Bunker`, `Bunkerable`,
+`BunkerDamageMultiplier`, `BunkerROFMultiplier` and `BunkerWeaponRangeBonus` keys (2026-12-16);
+cookgreen/Yuris-Revenge's bunker traits (GPL-3.0, `master`, read, not copied).
+
+## How the original's bunker works (ModEnc)
+
+- A building with `Bunker=yes` takes one vehicle whose `Bunkerable` holds; the original admits only
+  a vehicle with a turret that doesn't hover. The vehicle stops at the building's centre, its
+  body turned south.
+- The vehicle stays in the world: it is drawn there, it fires its own weapons, and enemies can
+  attack it, except with a weapon of less than a cell and a half of reach.
+- Inside, its weapons deal `BunkerDamageMultiplier` times their damage, fire `BunkerROFMultiplier`
+  times as often, and reach `BunkerWeaponRangeBonus` cells farther, all from `[CombatDamage]`.
+- Sounds play as the walls go up and down (`BunkerWallsUpSound`, `BunkerWallsDownSound`).
+
+ModEnc documents no armour for a vehicle inside. Whether the original gives it any, and how a
+player gets it out, is M5's to compare in play (open questions 1 and 2).
+
+## Behaviour
+
+- **The bunker** (`natbnk`) is a building that holds at most one vehicle, built once its owner has
+  a Yuri construction yard, as our rules' `~structures.yuri` asks. Its size is one cell in our
+  rules until the importer writes the original's, as for every building.
+- **Entering.** A vehicle that can be bunkered takes an order to enter an empty allied bunker, with
+  the enter cursor. It drives next to the bunker, then into it, to the bunker's centre, and
+  turns its body to the bunker's facing. One vehicle on its way reserves the bunker, so a second
+  is refused.
+- **Inside**, the vehicle's own traits grant `bunkered` while it is in, which its three bonuses ask
+  for. Its turret turns and its own attacks fire. It stays a target and takes damage as it would
+  outside. A gattling inside spins up from its own attack's aim, as outside
+  (`docs/design/gattling.md`).
+- **Staying put.** Every move a vehicle that can be bunkered makes through its `Mobile` goes
+  through `Bunkerable`'s move wrapper (the engine's `IWrapMove`, as a deployed unit undeploys
+  before it moves). Inside, a move is dropped together with the activity it serves, unless the
+  vehicle may leave: an attack on a target out of reach ends, so that the vehicle's
+  auto-targeting can pick one in reach, rather than waiting on a move that never comes.
+- **Leaving.** The vehicle may leave once an order of `LeaveOrders` (move, attack-move, scatter,
+  guard, enter a transport, repair, the grinder) comes after its latest order of `StayOrders`
+  (attack, force-attack, stop) or into a bunker; an order in neither list, such as a change of
+  stance, changes nothing. Its next move then leaves: the vehicle loses `bunkered`, drives from
+  the bunker's centre to its own cell's centre, and the move takes it out of the building's cells.
+  The engine paths out of a blocked cell next to an open one, which the cell under the centre of a
+  bunker no more than two cells across one way or the other always is, and `TankBunker` refuses a
+  bigger building as the rules load. An order into another bunker leaves this one first. A
+  script's `EnterBunker(bunker)` gives the player's order, and its `LeaveBunker()` leaves and
+  drives out to the nearest free cell. A script's `Move` builds the engine's move activity itself,
+  which no wrapper sees, so it takes the vehicle off the bunker's centre and out, as a chronoshift
+  does.
+- **Queued orders.** Orders are read as they come, so the latest decides: a move queued after an
+  order into a bunker leaves once the vehicle is in, but one queued between orders into two
+  bunkers is dropped in the first. A refused order into a bunker, such as a click on a full one,
+  decides nothing.
+- **The bunker gone.** Destroyed or removed, the bunker lets its vehicle go where it stands: the
+  vehicle stops, loses its bonuses and drives back to its cell's centre. Sold or disabled, the
+  bunker sends it out to the nearest free cell, as the building stays a while.
+- **Owner changes.** A vehicle taken under control, or whose bunker is taken, so that the two are
+  no longer allies, leaves the bunker and drives to a free cell beside it.
+- **The vehicle gone.** A vehicle killed or removed inside leaves the bunker empty; so does one
+  moved away from the bunker's centre by anything else, such as a chronoshift.
+- **Held by a temporal beam**, a bunker takes no vehicle in; the vehicle inside keeps its place
+  and its bonuses (D-052). A held vehicle inside neither fires nor leaves, as anywhere.
+- **Which vehicles.** Our rules give the bunkerable template to the vehicles whose rules give them
+  a turret and a turreted attack: the Rhino, the Grizzly, the Apocalypse, the Tesla tank, the flak
+  track, the IFV, the prism tank, and with the Rhino's rules the Lasher, the gattling tank and the
+  Magnetron. The robot tank hovers in our rules, and ModEnc says the original takes no hovering
+  vehicle in; the miners are left out because a miner inside would stop harvesting. The importer
+  takes the template's trait away from a vehicle whose section sets `Bunkerable=no`.
+- **The bot** builds no bunker, as it has no way to send a vehicle into one; it defends one it
+  owns as it does its other buildings, through its `ProtectionTypes`.
+- **The import.** `[[general]]` rows read two keys from `[CombatDamage]` into the
+  template's multipliers: the damage multiplier as a percentage, the rate-of-fire multiplier as
+  the reciprocal percentage of the reload. The range bonus is additive in the original and a
+  percentage in the engine, so a `[[range_bonus]]` row turns it into each vehicle's percentage of
+  its first weapon's reach: exact for that weapon, close for a second of similar reach.
+
+## Edge cases
+
+| Edge | What happens | Why | Case |
+|------|--------------|-----|------|
+| The bunker ordered from a yard | Built and placed as any building of the side | Its rules | `built-at-yard` |
+| A tank ordered into an empty allied bunker | It drives in and sits at the bunker's centre | `EnterBunker` | `enters` |
+| A second tank ordered into it | Refused while the first is in or on its way | The bunker's reservation | `full-refused` |
+| A vehicle that can't be bunkered, or an enemy's bunker | Refused | The rules; the order's targeter | `not-bunkerable`, `enemy-refused` |
+| Inside, firing at a tank | More damage a hit, hits closer together, and reach beyond its own | The three multipliers on `bunkered` | `reaches-farther`, `fires-harder`, `fires-faster` |
+| Ordered to attack beyond its reach | It stays in, and the attack ends | The move wrapper drops the chase with its attack | `holds-on-attack` |
+| Ordered to move | It leaves, loses the bonuses and moves | `LeaveOrders` | `leaves-on-move` |
+| A script's `LeaveBunker()` | It drives clear of the bunker, which is empty again | `DriveOut` | `script-leaves` |
+| A script's `Move` | It leaves and goes on to the cell; the bunker is empty again | Moved off the bunker's centre | `script-move-leaves` |
+| The bunker destroyed, or sold | The vehicle, unharmed by the release, stays on its cell, or drives out | `INotifyKilled`, `INotifySold` | `bunker-destroyed`, `bunker-sold` |
+| The vehicle killed inside | The bunker takes another | `INotifyKilled` on the vehicle | `vehicle-killed` |
+| The vehicle taken under control | It leaves and serves its new owner; the bunker is free | `INotifyOwnerChanged` | `vehicle-controlled` |
+| The bunker taken by an enemy | Its vehicle drives clear of it and keeps its owner | `INotifyOwnerChanged` on the bunker | `bunker-taken` |
+| The bunker taken by an enemy and back before the vehicle gets there | The vehicle drops the order and stops; a new one takes it in | `EnterBunker` asks whether its target still stands: one that changed hands doesn't, though an ally has it again | `changed-hands-twice` |
+| A bunker of two cells by two, whose centre is no cell's | The vehicle drives to the corner the four cells share, and back to a cell's centre as it leaves | `MoveIntoTarget`, `ReturnToCell` | `wide-bunker` |
+| A gattling tank inside | It spins up as outside | Its own attack aims | `gattling-inside` |
+| The bunker held by a temporal beam | It takes no vehicle in, and takes one once the beam lets go | `PauseOnCondition: chronodisable` | `held-refuses` |
+| Chronoshifted away | It leaves the bunker, which takes another | `INotifyCenterPositionChanged`, as a script's `Move` | — |
+| A move queued after the order into the bunker | It leaves once in | The order of `LeaveOrders` came last | `queued-move-leaves` |
+| A transport carrying it off | Can't happen: an order into a transport takes it out first | `LeaveOrders` | — |
+
+## Alternatives
+
+- **The vehicle as cargo** (the engine's `Cargo`, as the bio reactor, with the bunker firing the
+  vehicle's armaments through a port, as garrisons do; cookgreen's approach). Rejected: the vehicle
+  leaves the world, so it isn't drawn and its turret doesn't turn, and enemies hit the bunker,
+  not the vehicle, where the original keeps the vehicle in the world.
+- **The vehicle on a cell the building leaves open**, as a service depot does. Rejected: the
+  original's bunker covers its centre, and units passing through would stop on it.
+- **`Mobile` paused while bunkered**, with the leave orders unpausing it. Rejected: a paused chase
+  keeps its attack locked on a target out of reach, so the tank would neither fire at another
+  nor leave; the order's move starts at the centre of the vehicle's cell, half a cell from an
+  even-sized bunker's centre, so the vehicle would jump; and which of `Mobile` and `Bunkerable`
+  resolves an order first depends on the order of their rules.
+- **Moves that wait in the wrapper** until an order lets them go. Rejected for the same lock: a
+  waiting chase keeps its attack on the target that drove away.
+- **Deciding at the order** whether its moves leave. Rejected: a wrapper may be made before or
+  after `Bunkerable` sees the order, as traits resolve orders in the order of their rules, and
+  an attack-move's or a guard's moves are made later. The wrapper decides as its move starts,
+  after every trait has resolved the order, and drives the vehicle back to its cell first.
+- **An engine patch for an additive range bonus.** Rejected for now: the importer's percentage is
+  exact for a vehicle's first weapon, and the engine's range modifiers are percentages throughout.
+
+## Interfaces
+
+- **`TankBunker`** (`OpenRA.Mods.YR/Traits/TankBunker.cs`), on the building, a pausable
+  conditional trait: `Facing` (the vehicle's body inside), `OccupiedCondition`. `Occupant`;
+  `CanTake`, `Reserve`, `Unreserve`, `TakeIn`, `Release`. It lets its vehicle go when it is
+  killed, sold, removed or disabled, and sends it out when the two are no longer allies. It needs
+  a `Building`, no more than two cells across one way or the other. Any vehicle that can be
+  bunkered fits any bunker, as in the original, so there are no kinds.
+- **`Bunkerable`** (`OpenRA.Mods.YR/Traits/Bunkerable.cs`), on the vehicle, a conditional trait:
+  `Condition`, `LeaveOrders`, `StayOrders`, `Voice`, the cursors and the target line's colour.
+  The enter order and its targeter, the move wrapper; `Bunker`, `LeaveRequested`; `CanEnter`,
+  `TakeIn`, `Leave`, `LetGo`, `DriveOut`. It leaves when it dies, is removed or is moved off the
+  bunker's centre, and drives out when it is disabled or its owner changes to one its bunker's
+  owner isn't allied with. An actor with it may not have `GrantConditionOnDeploy`, the engine's
+  other move wrapper, as `Mobile` uses only the first.
+- **`EnterBunker`** (`OpenRA.Mods.YR/Activities/EnterBunker.cs`): next to the bunker, a
+  reservation, a drive to the centre, a turn, the take-in; on the way in it backs out to its cell
+  when the bunker can no longer take it or it is canceled. Not the engine's `Enter`, whose last
+  step sends the unit back to its cell.
+- **`LeaveBunker`** (`OpenRA.Mods.YR/Activities/LeaveBunker.cs`): the move wrapper's activity.
+- **`DriveClear`** (`OpenRA.Mods.YR/Activities/DriveClear.cs`): the drive out of a bunker that
+  sends its vehicle away. As it starts, it picks the nearest cell, the vehicle's own first, that
+  no building or other immovable actor holds and that the vehicle may stay in, and drives there.
+  The engine's own search for a cell to move to keeps a vehicle on its own cell even when a
+  building holds it, so a vehicle sent out that way would stay in the bunker's cells.
+- **Scripts:** `EnterBunker(bunker)` (the player's order), `LeaveBunker()` and `Bunker` on a
+  bunkerable actor, `Occupant` on a bunker. Test maps give the player's orders with
+  `ClickOn(actor, queued)` and `ClickAt(cell, queued)` (`ClickOrderProperties`), which resolve the
+  order a click would give as the world resolves a player's; a queued click waits for the orders
+  before it, as one made with the queue key held does. `PressStop()` gives the stop key's order,
+  after which a turreted attack drops its target, where the script's `Stop` leaves it firing.
+- **Freeze check:** `CheckFrozenActors` requires a `TankBunker` to pause on the frozen condition.
+- **Rules:** `mods/yr/rules/bunker.yaml`, loaded after the vehicles' files, holds `^Bunkerable`
+  (the trait and the three multipliers), the vehicles' `Inherits@bunker` and `natbnk`;
+  `frozen.yaml` holds the freeze rule. The bunker's sequences, its art row and its description
+  sit with the other buildings'.
+- **Importer:** `[[general]]` rows that read `[CombatDamage]` (D-096) and the `reciprocal_percent`
+  conversion for the damage and rate bonuses; the `[[range_bonus]]` row, which reads a vehicle's
+  first weapon of `Primary` and `Weapon1`; a `[[removal]]` row for `Bunkerable`, which takes the
+  three multipliers away with it, as nothing would grant their condition.
+- **Test map** `tank-bunker`, with the cases above. Its rules fix every number a case counts on:
+  the three bonuses, the weapons' damage, reach and reload, the tanks' and the bunker's strength,
+  the bunker's size of one cell, the gattling's stages, and the beam's and the controller's
+  weapons.
+
+## Open questions
+
+1. Whether a vehicle in the original's bunker takes less damage, and whether enemies can hit the
+   bunker itself while it is occupied.
+2. How a player gets a vehicle out in the original: a move order, as here, or another command.

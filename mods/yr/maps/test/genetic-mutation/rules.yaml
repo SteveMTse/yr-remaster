@@ -1,0 +1,80 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/mind-control-test.lua, genetic-mutation.lua
+	MissionData:
+		Briefing: Regression test for the genetic mutator. Runs by itself and writes its results to lua.log.
+
+# The map loads the mind-control map's rules first, for its controllers and for the template of units that hold their
+# fire whoever owns them. The mutator charges in ten seconds and draws less power than either side's power plant
+# gives, all three values of the test's own.
+yagntc:
+	Power:
+		Amount: -50
+	DetonateWeaponPower:
+		ChargeInterval: 250
+
+gapowr:
+	Power:
+		Amount: 100
+
+napowr:
+	Power:
+		Amount: 100
+
+# The map's soldiers hold their fire whoever owns them, so that no unit that changes hands fights another case's, and
+# wear armor of the map's own, which the blast's Versus doesn't name and so hits in full. They are human whatever the
+# import makes of the conscript and the brute: their grant of the condition stays on.
+e2:
+	Inherits@HOLD: ^HoldsFire
+	Armor:
+		Type: TestSoldier
+	GrantCondition@human:
+		RequiresCondition: true
+
+brute:
+	Inherits@HOLD: ^HoldsFire
+	Armor:
+		Type: TestSoldier
+	GrantCondition@human:
+		RequiresCondition: true
+
+# The map's swimmer, which upstream's swim suit lets into the water, holds its fire, wears the map's armor and is
+# human, as the map's other soldiers do.
+ghost:
+	Inherits@HOLD: ^HoldsFire
+	Armor:
+		Type: TestSoldier
+	GrantCondition@human:
+		RequiresCondition: true
+
+# The map's soldier that isn't human, as the import makes one that the game's files call so.
+nothuman:
+	Inherits: e2
+	Inherits@nothuman: ^NotHuman
+	RenderSprites:
+		Image: e2
+
+# The vehicles and the bunker wear armor of the map's own, which the blast's Versus names at nothing: the blast spares
+# them, and with them the soldiers they carry.
+htnk:
+	Inherits@HOLD: ^HoldsFire
+	Armor:
+		Type: TestVehicle
+
+htk:
+	Inherits@HOLD: ^HoldsFire
+	Armor:
+		Type: TestVehicle
+
+nabnkr:
+	Armor:
+		Type: TestVehicle
+
+# A controller that holds one unit and takes no other while it holds it, so it takes another only once its slot is
+# free again.
+mind.single:
+	Inherits: mind.pair
+	MindController:
+		Capacity: 1
+	Armament@primary:
+		RequiresCondition: controlling < 1

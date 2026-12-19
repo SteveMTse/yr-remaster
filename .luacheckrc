@@ -33,10 +33,14 @@ local airstrike = {
 files["mods/yr/maps/test/boris"] = { read_globals = airstrike }
 files["mods/yr/maps/test/boris-fog"] = { read_globals = airstrike }
 
--- The same for the helper the drone's, the legionnaire's and the effects' maps share.
+-- The same for the helper the maps of the drone, the legionnaire, the gattlings, the tank bunker and the tractor
+-- beam share.
 files["mods/yr/scripts/drone-test.lua"] = { read_globals = { "TestMap" } }
 local drone = { "LeapTimeout", "CreateHoldingFire", "Remove", "IsInside", "RecordHits", "WhenInside", "WhenLeaping" }
 files["mods/yr/maps/test/drone"] = { read_globals = drone }
+files["mods/yr/maps/test/gattling"] = { read_globals = drone }
+files["mods/yr/maps/test/tank-bunker"] = { read_globals = drone }
+files["mods/yr/maps/test/tractor-beam"] = { read_globals = drone }
 files["mods/yr/maps/test/berserk-gas"] = { read_globals = drone }
 files["mods/yr/maps/test/virus-cloud"] = { read_globals = drone }
 
@@ -52,9 +56,12 @@ files["mods/yr/maps/test/chrono-hold"] = { read_globals = chrono }
 
 -- And for the one the mind-control maps share; the maps also read the legionnaire's helper and the drone's.
 files["mods/yr/scripts/mind-control-test.lua"] = { read_globals = { "TestMap" } }
-local control = { "TakeTimeout", "RefuseDelay", "Whereabouts", "WhenOwnedBy", "WhileOwnedBy", "TakeThen" }
-for _, name in ipairs(chrono) do
-	control[#control + 1] = name
+local mindControl = { "TakeTimeout", "RefuseDelay", "Whereabouts", "WhenOwnedBy", "WhileOwnedBy", "TakeThen" }
+local control = { }
+for _, list in ipairs({ mindControl, chrono }) do
+	for _, name in ipairs(list) do
+		control[#control + 1] = name
+	end
 end
 files["mods/yr/maps/test/mind-control"] = { read_globals = control }
 files["mods/yr/maps/test/psychic-dominator"] = { read_globals = control }
@@ -81,3 +88,19 @@ for _, name in ipairs(slaveMiner) do
 	slaveMinerHands[#slaveMinerHands + 1] = name
 end
 files["mods/yr/maps/test/slave-miner-hands"] = { read_globals = slaveMinerHands }
+
+-- The genetic mutator's map reads the mind-control helper's waits and the drone's helper, but not the legionnaire's,
+-- and so names its players and delays itself.
+local mutation = { }
+for _, list in ipairs({ mindControl, drone }) do
+	for _, name in ipairs(list) do
+		mutation[#mutation + 1] = name
+	end
+end
+-- Its mutator, an actor the map places, changes hands in one case.
+mutation.Mutator = { fields = { Owner = { read_only = false } } }
+files["mods/yr/maps/test/genetic-mutation"] = { read_globals = mutation }
+
+-- The brute's map and the psychic sensor's read the drone's helper alone.
+files["mods/yr/maps/test/brute"] = { read_globals = drone }
+files["mods/yr/maps/test/psychic-reveal"] = { read_globals = drone }
