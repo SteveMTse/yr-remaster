@@ -173,8 +173,14 @@ INI's formulas give, within ±10 %; at least forty pass.
   a burst's last shot, as OpenRA does, is not checked. Expected and measured go to
   the private listing; the committed report gives tallies by outcome over all the duels (D-130).
 - **Nothing pinned.** Unlike the feature maps (README rule 14), these maps exist to measure the
-  imported rules, so they pin no value. A rules break (the break runner of the feature maps) shows
-  that a case catches a change of damage, of reload and of armour.
+  imported rules, so they pin no value. `combat_breaks.py` plays a copy of the map with one rule
+  broken and shows that a change of damage, of reload or of armour fails a duel it touches and no
+  other.
+- **Coarse by design.** A duel counts whole shots and passes within a tenth of its time, so a small
+  error of damage may leave it as it was, and a target that the first shot kills says nothing of
+  the reload; the harness counts the duels that take time, and PLAN.md's forty are of those. Exact
+  values are the rules diff's job. The expectation converts armour, versus and frames with the
+  importer's own functions, so an error in one of those is on both sides, where no duel can show it.
 - Veterancy, prone damage and crates stay out of a duel: infantry still go prone, but the map's
   rules make `TakeCover` cost them no damage, since the formula leaves prone damage out (removing
   the trait would break the infantry that remove it themselves), and no crate spawns. A case where

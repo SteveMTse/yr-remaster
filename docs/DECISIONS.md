@@ -1703,8 +1703,8 @@ privately, and compares; the committed report tallies the outcomes over all the 
 Rejected: pinning values and checking the formula's arithmetic only, which would not
 show that the imported numbers reach the game.
 Consequences: the combat map's expectations exist only on a Mac with the import. A rules
-break (the break runner) shows each kind of case catches a change of damage, reload or
-armour.
+break (`combat_breaks.py`) shows that a change of damage, of reload or of armour is
+caught.
 
 ## D-133 — Skirmishes use upstream's maps until M7 imports the original's (2026-12-16, M5)
 Context: PLAN.md's M5 asks for a four-player game with every side, and earlier notes
