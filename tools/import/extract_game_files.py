@@ -151,7 +151,8 @@ def extract(
     dotnet: str = "dotnet",
     run: Runner | None = None,
 ) -> None:
-    """Extract `names` into `output_dir`; on any failure, `output_dir` is left unchanged."""
+    """Extract `names` into `output_dir`. They move there only once the utility has written them all, so a
+    file that it can't write leaves the folder as it was."""
     names = _check_names(names)
     output_dir.parent.mkdir(parents=True, exist_ok=True)
     scratch = pathlib.Path(tempfile.mkdtemp(dir=output_dir.parent, prefix=".extract-"))
