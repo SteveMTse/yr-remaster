@@ -140,7 +140,7 @@ sections = [
 52 = ["change-spotlight", "behavior"]
 53 = ["enable-trigger", "trigger"]
 54 = ["disable-trigger", "trigger"]
-55 = ["radar-event", "radar-event", "waypoint"]
+55 = ["radar-event", "-", "waypoint"]
 56 = ["set-local", "local"]
 57 = ["clear-local", "local"]
 58 = ["meteor-shower", "size", "waypoint"]
@@ -316,25 +316,27 @@ sections = [
 10 = "occupiable-buildings"
 11 = "tech-buildings"
 
-# ModEnc numbers these from 1; the game counts from 0.
-[values.radar-event]
-0 = "combat"
-1 = "other"
-2 = "drop-zone"
-3 = "base-under-attack"
-4 = "miner-under-attack"
-5 = "enemy-sensed"
-6 = "unit-ready"
-7 = "unit-lost"
-8 = "unit-repaired"
-9 = "building-infiltrated"
-10 = "building-captured"
-11 = "beacon-placed"
-12 = "superweapon-detected"
-13 = "superweapon-used"
-14 = "bridge-repaired"
-15 = "garrison-abandoned"
-16 = "ally-under-attack"
+# What a trigger can put into a crate.
+[values.crate]
+0 = "money"
+1 = "unit"
+2 = "heal-base"
+3 = "cloak"
+4 = "explosion"
+5 = "napalm"
+6 = "squad"
+7 = "darkness"
+8 = "reveal"
+9 = "armor"
+10 = "speed"
+11 = "firepower"
+12 = "nuke"
+13 = "invulnerability"
+14 = "veteran"
+15 = "ion-storm"
+16 = "gas"
+17 = "ore"
+18 = "pod"
 
 # Whom a team still holds once its transports are empty; it lets the others go.
 [values.keep]

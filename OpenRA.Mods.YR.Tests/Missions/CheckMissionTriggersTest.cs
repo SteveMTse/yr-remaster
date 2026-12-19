@@ -22,6 +22,8 @@ namespace OpenRA.Mods.YR.Tests
 	public class CheckMissionTriggersTest
 	{
 		const string Triggers = @"
+Crates:
+	Money: crate
 Waypoints:
 	4: 10,12
 	5: 20,14
@@ -85,6 +87,14 @@ Goals:
 		ReachedBy: A
 ";
 
+		const string Sounds = @"
+Sounds:
+	Bell:
+		Files: bell.wav
+Speeches:
+	Hello: hello.wav
+";
+
 		static readonly string[] Players = { "Blue", "Red", "Gold", "Grey" };
 
 		/// <summary>What the lint says of the mission on a map of 100 by 100 cells.</summary>
@@ -106,7 +116,7 @@ Goals:
 
 			var errors = new List<string>();
 			CheckMissionTriggers.Check(errors.Add, map, Load<MissionTriggersInfo>(triggers), Load<MissionTeamsInfo>(teams),
-				Load<MissionHousesInfo>(houses), Load<MissionGoalsInfo>(goals));
+				Load<MissionHousesInfo>(houses), Load<MissionGoalsInfo>(goals), Load<MissionSoundsInfo>(Sounds));
 			return errors.ToArray();
 		}
 
@@ -164,6 +174,9 @@ Goals:
 		}
 
 		[TestCase("SetSuperweaponCharge", "Power: Storm", "Power: Quake", "Percent: 5", "superweapon Quake in Power")]
+		[TestCase("CreateCrate", "Crate: Money", "Crate: Gold", "Waypoint: 4", "crate Gold in Crate")]
+		[TestCase("PlaySoundAt", "Sound: Bell", "Sound: Gong", "Waypoint: 4", "sound Gong in Sound")]
+		[TestCase("PlaySpeech", "Speech: Hello", "Speech: Bye", null, "speech Bye in Speech")]
 		public void WhatAnActionNamesMustBeThere(string action, string known, string unknown, string more, string named)
 		{
 			const string Place = "EnableTrigger\n\t\t\t\t\t\tTrigger: A";

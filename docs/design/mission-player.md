@@ -155,7 +155,7 @@ trigger's.
 | `CarrierActions.cs` | `ChangeHouse` (`House`), `DestroyAttached`, `SellBuilding`, `EvictOccupiers`, `WakeSelf` | done to every carrier of the trigger's tag |
 | `ViewActions.cs` | `RevealMap`, `ReshroudMap`, `RevealAround`, `RevealZoneOf` (`Waypoint`) | of the player's shroud |
 | | `MoveCamera` (`Speed`, `Waypoint`), `JumpCamera` (`Waypoint`), `LockInput`, `UnlockInput`, `ResizeView` (`Bounds`) | what the player sees and may do |
-| | `FlashBuildings`, `FlashCameo` (`Type`, `Ticks`), `OpenSidebarTab` (`Tab`), `RadarEvent` (`Kind`, `Waypoint`), `BlackoutRadar` (`Ticks`), `ChronoScreen` (`Ticks`) | to the player alone |
+| | `FlashBuildings`, `FlashCameo` (`Type`, `Ticks`), `OpenSidebarTab` (`Tab`), `RadarEvent` (`Waypoint`), `BlackoutRadar` (`Ticks`), `ChronoScreen` (`Ticks`) | to the player alone |
 | `MediaActions.cs` | `ShowText` (`Text`), `PlaySpeech` (`Speech`), `PlaySound` (`Sound`), `PlaySoundAt` (`Sound`, `Waypoint`), `StopSoundsAt` (`Waypoint`) | to the player alone |
 | | `PlayMovie`, `PlayMovieInGame`, `PlayMoviePaused` (`Movie`) | nothing until M14 decides about movies |
 | `EffectActions.cs` | `PlayAnimation` (`Animation`, `Waypoint`), `Explosion` (`Weapon`, `Waypoint`), `Damage100` (`Waypoint`), `CreateCrate` (`Crate`, `Waypoint`), `ClearSmudges` | in the world |
@@ -209,6 +209,8 @@ keeping its viewer from anything.
 - **The countdown** stands where the engine shows a mission's text, and beside it the text that `TimerText` named. So a
   mission's own script leaves that text alone.
 - **The chronosphere's screen** is the engine's own effect, which our world has for nothing else.
+- **The radar points out** the place of a radar event with the ring that the engine has for such things. The original
+  has a kind for each event and a look for each kind; ours all look alike, so the import drops the kind.
 - **Speeches** are spoken one after the other, as two at once would drown each other. **Sounds** play at once. One that
   the original loops goes on at its place, a file of its list after another with a pause in between, until `StopSoundsAt`
   names that place. `MissionSounds` knows both by the original's names, and the files, the loudness and the pauses of
@@ -459,7 +461,6 @@ their names or in what they hold:
 | `frames` | `Ticks` | the number |
 | `time` | `Tenths` | the number |
 | `tech-level` | `Level` | the number |
-| `radar-event` | `Kind` | the word |
 | `mission` | `Posture` | the word |
 | `facing` | `Facing` | the angle: 896 for `north`, and 128 less for each step from there by way of `east` |
 | `cell` | `Cell` | the cell, converted |

@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenRA.GameRules;
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Missions;
@@ -24,7 +25,7 @@ namespace OpenRA.Mods.YR.Traits
 	[Desc("Plays a mission's triggers: each waits for events, and once they are met runs its actions. The original's maps",
 		"give the data (docs/design/mission-player.md). Needs MissionTeams, MissionHouses, MissionGoals, MissionView and",
 		"MissionSounds beside it, MissionActor on every unit and building, and a map that one person plays.")]
-	public class MissionTriggersInfo : TraitInfo, Requires<SpawnMapActorsInfo>
+	public class MissionTriggersInfo : TraitInfo, Requires<SpawnMapActorsInfo>, IRulesetLoaded
 	{
 		[Desc("The lobby option that says which difficulty the mission is played at.")]
 		public readonly string DifficultyOption = "difficulty";
@@ -38,12 +39,40 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The cell of each of the map's waypoints, by its number.")]
 		public readonly Dictionary<int, CPos> Waypoints = new();
 
+		[Desc("How far around a waypoint a trigger shows the player the map.")]
+		public readonly WDist RevealRadius = WDist.FromCells(8);
+
+		[LocomotorReference]
+		[Desc("The locomotor that says what one zone of the map is: the cells between which its units can go.")]
+		public readonly string ZoneLocomotor = "foot";
+
+		[ActorReference(dictionaryReference: LintDictionaryReference.Values)]
+		[Desc("The crate that holds each thing that a trigger can put into one, by the thing's name.")]
+		public readonly Dictionary<string, string> Crates = new();
+
+		[WeaponReference]
+		[Desc("The weapon of the blast that a trigger hurts with what is at a waypoint.")]
+		public readonly string BlastWeapon = null;
+
+		[PaletteReference]
+		[Desc("The palette of the animations that triggers play.")]
+		public readonly string AnimationPalette = "effect";
+
 		[FieldLoader.LoadUsing(nameof(LoadTags))]
 		[Desc("The mission's tags, by ID, in the order in which they are looked at: how often each repeats, what carries it",
 			"and the triggers that share it.")]
 		public readonly IReadOnlyList<MissionTagInfo> Tags = Array.Empty<MissionTagInfo>();
 
+		/// <summary>The blast's weapon, or null in a mission without one.</summary>
+		public WeaponInfo Blast { get; private set; }
+
 		public override object Create(ActorInitializer init) { return new MissionTriggers(init.Self, this); }
+
+		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo info)
+		{
+			if (BlastWeapon != null)
+				Blast = rules.Weapons[BlastWeapon.ToLowerInvariant()];
+		}
 
 		static object LoadTags(MiniYaml yaml)
 		{

@@ -11,6 +11,7 @@
 
 using OpenRA.Graphics;
 using OpenRA.Mods.Common.Effects;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Primitives;
 using OpenRA.Traits;
@@ -25,6 +26,12 @@ namespace OpenRA.Mods.YR.Traits
 	{
 		[Desc("How far the camera glides in a tick at speed 0. Each speed is faster by as much again.")]
 		public readonly WDist CameraSpeed = new(128);
+
+		[Desc("The colour in which the radar shows the place that a trigger points out.")]
+		public readonly Color RadarEventColor = Color.White;
+
+		[Desc("For how many ticks it does.")]
+		public readonly int RadarEventTicks = 125;
 
 		public override object Create(ActorInitializer init) { return new MissionView(init.Self, this); }
 	}
@@ -80,6 +87,13 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			const int Interval = 2;
 			world.AddFrameEndTask(w => w.Add(new FlashTarget(actor, Color.White, count: ticks / Interval, interval: Interval)));
+		}
+
+		/// <summary>Shows the player a place on the radar.</summary>
+		public void PointOut(CPos cell)
+		{
+			world.WorldActor.TraitOrDefault<RadarPings>()
+				?.Add(() => true, world.Map.CenterOfCell(cell), info.RadarEventColor, info.RadarEventTicks);
 		}
 
 		public void LockInput()

@@ -275,8 +275,8 @@ def test_an_event_is_its_class_with_a_field_for_each_value(event: dict[str, Any]
             id="a-tech-level",
         ),
         pytest.param(
-            {"action": "radar-event", "radar-event": "drop-zone", "waypoint": 7},
-            ["0: RadarEvent", "Kind: DropZone", "Waypoint: 7"],
+            {"action": "create-crate", "crate": "heal-base", "waypoint": 7},
+            ["0: CreateCrate", "Crate: HealBase", "Waypoint: 7"],
             id="a-word",
         ),
         pytest.param(

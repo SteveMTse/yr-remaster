@@ -75,7 +75,7 @@ namespace OpenRA.Mods.YR.Lint
 			};
 
 			Check(emitError, missionMap, triggers, InfoOrEmpty<MissionTeamsInfo>(world),
-				InfoOrEmpty<MissionHousesInfo>(world), InfoOrEmpty<MissionGoalsInfo>(world));
+				InfoOrEmpty<MissionHousesInfo>(world), InfoOrEmpty<MissionGoalsInfo>(world), InfoOrEmpty<MissionSoundsInfo>(world));
 		}
 
 		static string[] TextFiles(Map map)
@@ -96,7 +96,7 @@ namespace OpenRA.Mods.YR.Lint
 		/// a part which the mission doesn't have, and whatever nothing plays yet.
 		/// </summary>
 		public static void Check(Action<string> emitError, MissionMap map, MissionTriggersInfo triggers,
-			MissionTeamsInfo teams, MissionHousesInfo houses, MissionGoalsInfo goals)
+			MissionTeamsInfo teams, MissionHousesInfo houses, MissionGoalsInfo goals, MissionSoundsInfo sounds)
 		{
 			var has = new Dictionary<MissionPart, Func<string, bool>>
 			{
@@ -107,6 +107,9 @@ namespace OpenRA.Mods.YR.Lint
 				{ MissionPart.Script, teams.Scripts.Select(s => s.Id).ToHashSet().Contains },
 				{ MissionPart.Waypoint, triggers.Waypoints.Keys.Select(n => n.ToStringInvariant()).ToHashSet().Contains },
 				{ MissionPart.Superweapon, houses.Superweapons.ContainsKey },
+				{ MissionPart.Crate, triggers.Crates.ContainsKey },
+				{ MissionPart.Sound, sounds.Sounds.Select(s => s.Id).ToHashSet().Contains },
+				{ MissionPart.Speech, sounds.Speeches.ContainsKey },
 				{ MissionPart.Text, map.HasText }
 			};
 
