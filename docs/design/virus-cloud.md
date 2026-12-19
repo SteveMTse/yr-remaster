@@ -98,9 +98,10 @@ every image. No number from his files is typed here.
 ## Interfaces
 
 - **`SpawnGasWarhead`** (`OpenRA.Mods.YR/Warheads/SpawnGasWarhead.cs`): `Count`, `Image`,
-  `Sequence`, `Palette`, `Lifetime`, `PulseInterval`, `PulseWeapon`, `ExpireWeapon`,
-  `Wind` (a `WVec` per tick), `Drift` (a `WDist` per tick). Releases `Count` puffs at the
-  impact's ground position.
+  `Sequence`, `Palette`, `Lifetime`, `MaxLifetime` (the most a puff lives, random bonus and
+  all; none when 0), `PulseInterval`, `PulseWeapon`, `ExpireWeapon`, `Wind` (a `WVec` per
+  tick), `Drift` (a `WDist` per tick). Releases `Count` puffs at the impact's ground
+  position.
 - **`GasPuff`** (`OpenRA.Mods.YR/Effects/GasPuff.cs`): `IEffect`; its movement and pulses
   are the pure `GasPuffMotion` (`OpenRA.Mods.YR/GasPuffMotion.cs`: position, ticks left,
   ticks to the next pulse), with NUnit tests.
@@ -114,8 +115,9 @@ every image. No number from his files is typed here.
   that follows `[General] InfantryVirus` to its animation, its particle and that
   particle's next, and writes the counts, lifetimes, pulse intervals, wind steps and the
   pulse weapons' damage and `Versus` into the four weapons
-  (`tools/import/rules_from_ini.py`); the virus's own weapons through the usual weapon
-  rows; the images of the death animation and the two particles through effect rows in
+  (`tools/import/rules_from_ini.py`), and is reported where our rules lack one of them;
+  the virus's own weapons through the usual weapon rows; the images of the death
+  animation and the two particles through effect rows in
   `tools/import/art_sequences.toml` (D-126). Tests in `tests/tools/`.
 - **AI:** the bot trains `virus` among its Yuri soldiers.
 

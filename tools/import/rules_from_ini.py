@@ -2636,14 +2636,15 @@ def import_gas(
 ) -> None:
     """Write into `tree` each `[[gas]]` row's particle: its life, pulses, wind and count into the gas
     weapon's SpawnGas warhead, and its damage and its warhead's Verses into the damage warhead of the weapon
-    its puffs pulse (D-128)."""
+    its puffs pulse (D-128). A row that names a weapon our rules lack fills neither and is reported."""
     folded = by_folded_name(weapons, "weapon")
     general = rules.section("General")
     for row in mapping.gas_rows:
         weapon_key = folded.get(row.weapon.casefold())
         pulse_key = folded.get(row.pulse.casefold())
         if weapon_key is None or pulse_key is None:
-            summary.unmatched_weapons += 1
+            missing = row.weapon if weapon_key is None else row.pulse
+            summary.kept.append(f"[[gas]] {row.weapon}: our rules have no weapon {missing}")
             continue
         node = weapons[weapon_key]
         try:

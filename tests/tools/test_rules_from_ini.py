@@ -604,10 +604,11 @@ def test_main_writes_both_files(tmp_path: pathlib.Path, capsys: pytest.CaptureFi
     assert out[5] == "0 gases' particles"
     assert out[6] == f"wrote {rules_out} and {weapons_out}"
     assert "kept hand-written: [TPET] Speed=x: not an integer: 'x'" in out
-    # The committed table's two gas rows name weapons this small index lacks, so each counts once (D-128).
+    # The committed table's gas rows name weapons this small index lacks (D-128).
+    assert "kept hand-written: [[gas]] VirusCloud: our rules have no weapon VirusCloud" in out
     assert out[-3:] == [
         "2 INI types have no actor in the mod yet",
-        "3 INI weapons have no weapon in the mod yet",
+        "1 INI weapons have no weapon in the mod yet",
         "1 weapons have no single damage warhead; their damage stays hand-written",
     ]
 
