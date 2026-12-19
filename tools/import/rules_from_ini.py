@@ -24,7 +24,17 @@ import footprints
 import inheritance
 import mind_control
 import miniyaml
-from conversions import CONVERSIONS, OCCUPIER_CARGO_TYPE, ConversionError, csf_key, ini_bool, versus
+import particles
+from conversions import (
+    CONVERSIONS,
+    OCCUPIER_CARGO_TYPE,
+    ConversionError,
+    csf_key,
+    gas_wind,
+    ini_bool,
+    versus,
+    wind_direction,
+)
 from csf import CsfError, parse_csf
 from extract_game_files import Runner, utility_command, utility_environment
 from inheritance import InheritanceError, Shape
@@ -65,6 +75,7 @@ _GENERAL_ROW_OPTIONAL = frozenset({"with_trait"})
 
 
 _GENERAL_WEAPON_ROW_KEYS = frozenset({"prefix", "weapon"})
+_GAS_ROW_KEYS = frozenset({"animation", "link", "weapon", "pulse"})
 
 
 class RulesImportError(ValueError):
@@ -284,6 +295,17 @@ class GeneralWeaponRow:
 
 
 @dataclass(frozen=True)
+class GasRow:
+    """One gas weapon of ours, the weapon its puffs pulse, and the particle of an animation of the game's art
+    whose keys they take (D-128). A key of the game's rules names the animation."""
+
+    animation: particles.AnimationKey
+    link: int
+    weapon: str
+    pulse: str
+
+
+@dataclass(frozen=True)
 class Mapping:
     """The whole mapping table: what to import and how each row converts."""
 
@@ -306,6 +328,7 @@ class Mapping:
     flag_inherit_rows: tuple[FlagInheritRow, ...] = ()
     general_rows: tuple[GeneralRow, ...] = ()
     general_weapon_rows: tuple[GeneralWeaponRow, ...] = ()
+    gas_rows: tuple[GasRow, ...] = ()
     harmless_warhead_flags: tuple[str, ...] = ()
 
 
@@ -330,6 +353,7 @@ class ImportSummary:
     # Occupiers that weigh more than one soldier, each with its weight.
     heavy_occupiers: list[tuple[str, str]] = field(default_factory=list)
     footprints: int = 0
+    gases: int = 0
     unmatched_types: int = 0
     unmatched_weapons: int = 0
     without_one_damage_warhead: int = 0
@@ -612,6 +636,40 @@ def _general_weapon_rows(data: dict[str, object]) -> tuple[GeneralWeaponRow, ...
     )
 
 
+def _link(entry: dict[str, object], where: str) -> int:
+    """A gas row's link of its animation's chain of particles."""
+    value = entry["link"]
+    # TOML's true and false are Python bools, which are ints.
+    if (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and value in (particles.SPAWNED, particles.LEFT_BEHIND)
+    ):
+        return value
+    raise RulesImportError(f"{where}: link must be {particles.SPAWNED} or {particles.LEFT_BEHIND}")
+
+
+def _animation_key(entry: dict[str, object], where: str) -> particles.AnimationKey:
+    """The rules key a gas row names its animation by, as `[Section] Key`."""
+    try:
+        return particles.animation_key(_text(entry, "animation", where))
+    except particles.ParticleError as error:
+        raise RulesImportError(f"{where}: animation: {error}") from error
+
+
+def _gas_rows(data: dict[str, object]) -> tuple[GasRow, ...]:
+    """Read the [[gas]] table out of the mapping table."""
+    return tuple(
+        GasRow(
+            animation=_animation_key(entry, where),
+            link=_link(entry, where),
+            weapon=_text(entry, "weapon", where),
+            pulse=_text(entry, "pulse", where),
+        )
+        for where, entry in _entries(data, "gas", _GAS_ROW_KEYS)
+    )
+
+
 def load_mapping(text: str) -> Mapping:
     """Read the TOML mapping table; every problem becomes a RulesImportError."""
     try:
@@ -638,6 +696,7 @@ def load_mapping(text: str) -> Mapping:
         "flag_inherit",
         "general",
         "general_weapon",
+        "gas",
         "harmless_warhead_flags",
     }
     unknown = sorted(set(parsed) - required - optional)
@@ -667,6 +726,7 @@ def load_mapping(text: str) -> Mapping:
         flag_inherit_rows=_flag_inherit_rows(parsed, known_lists),
         general_rows=_general_rows(parsed),
         general_weapon_rows=_general_weapon_rows(parsed),
+        gas_rows=_gas_rows(parsed),
         harmless_warhead_flags=(
             _names(parsed, "harmless_warhead_flags") if "harmless_warhead_flags" in parsed else ()
         ),
@@ -1675,6 +1735,189 @@ def import_footprints(
         _store_hit_shape(tree, actor_key, node, corners, summary)
 
 
+# A gas particle's keys that its puffs take: how long it lives and how often it hurts what is under it, both
+# in frames (D-128).
+_GAS_PARTICLE_ROWS = (Row("MaxEC", "Lifetime", "frames"), Row("MaxDC", "PulseInterval", "frames"))
+
+
+def import_gas(
+    rules: IniFile,
+    art: IniFile,
+    mapping: Mapping,
+    weapons: dict[str, Node],
+    *,
+    tree: Tree,
+    summary: ImportSummary,
+    string_keys: frozenset[str],
+) -> None:
+    """Write into `tree` each `[[gas]]` row's particle: its life, pulses, wind and count into the gas
+    weapon's SpawnGas warhead, and its damage and its warhead's Verses into the damage warhead of the weapon
+    its puffs pulse (D-128)."""
+    folded = _by_folded_name(weapons, "weapon")
+    general = rules.section("General")
+    for row in mapping.gas_rows:
+        weapon_key = folded.get(row.weapon.casefold())
+        pulse_key = folded.get(row.pulse.casefold())
+        if weapon_key is None or pulse_key is None:
+            summary.unmatched_weapons += 1
+            continue
+        node = weapons[weapon_key]
+        try:
+            animation = particles.animation_name(rules, row.animation)
+            section = particles.particle_section(art, rules, animation, row.link)
+            frames = particles.gas_frames(section)
+            count = particles.spawned_count(art, animation) if row.link == particles.SPAWNED else None
+        except particles.ParticleError as error:
+            raise RulesImportError(f"gas {row.weapon}: {error}") from error
+
+        _import_gas_warhead(
+            general,
+            section,
+            frames,
+            count,
+            weapon_key=weapon_key,
+            node=node,
+            tree=tree,
+            summary=summary,
+            string_keys=string_keys,
+        )
+        _import_gas_pulse(
+            rules,
+            mapping,
+            section,
+            pulse_key=pulse_key,
+            node=weapons[pulse_key],
+            tree=tree,
+            summary=summary,
+            string_keys=string_keys,
+        )
+        summary.gases += 1
+        summary.weapons += 2
+
+
+def _import_gas_life_row(
+    section: IniSection,
+    row: Row,
+    *,
+    node: Node,
+    path: tuple[str, ...],
+    tree: Tree,
+    summary: ImportSummary,
+    string_keys: frozenset[str],
+    weapon_key: str,
+) -> None:
+    """`_import_row` for a puff's life or pulse: the gas takes neither below a tick, so such a value is left
+    out and reported, and the weapon keeps its own."""
+    text = _read_known(section, row.ini, row.conversion, summary, string_keys)
+    if text is None:
+        return
+    if int(text) < 1:
+        summary.kept.append(
+            f"[{section.name}] {row.ini}={text}: the gas takes no {row.field} below 1, "
+            f"so {weapon_key} keeps its own"
+        )
+        return
+    _store(tree, (*path, row.field), text, _current(node, row.field), summary)
+
+
+def _import_gas_warhead(
+    general: IniSection | None,
+    section: IniSection,
+    frames: particles.GasFrames,
+    count: int | None,
+    *,
+    weapon_key: str,
+    node: Node,
+    tree: Tree,
+    summary: ImportSummary,
+    string_keys: frozenset[str],
+) -> None:
+    """Import a particle into the one SpawnGas warhead of our gas weapon."""
+    keys = _warheads_of_type(node, "SpawnGas")
+    if len(keys) != 1:
+        raise RulesImportError(f"gas {weapon_key}: expected one SpawnGas warhead, found {len(keys)}")
+    key = keys[0]
+    warhead = node.nodes[key]
+    path = (weapon_key, key)
+    for row in _GAS_PARTICLE_ROWS:
+        _import_gas_life_row(
+            section,
+            row,
+            node=warhead,
+            path=path,
+            tree=tree,
+            summary=summary,
+            string_keys=string_keys,
+            weapon_key=weapon_key,
+        )
+
+    fields = [("MaxLifetime", str(frames.max_lifetime))]
+    if count is not None:
+        fields.append(("Count", str(count)))
+    for name, text in fields:
+        _store(tree, (*path, name), text, _current(warhead, name), summary)
+
+    wind = _gas_wind(general, section, summary)
+    if wind is not None:
+        _store(tree, (*path, "Wind"), wind, _current(warhead, "Wind"), summary)
+    _keep_warhead_type(tree, weapon_key, key, warhead)
+
+
+def _gas_wind(general: IniSection | None, section: IniSection, summary: ImportSummary) -> str | None:
+    """The step the wind moves a puff on each tick, from `[General]`'s WindDirection and the particle's
+    WindEffect; without either, None, and the gas keeps its hand-written wind."""
+    direction = None if general is None else general.get("WindDirection")
+    effect = section.get("WindEffect")
+    if direction is None or effect is None:
+        summary.kept.append(
+            f"[{section.name}]: no WindDirection or WindEffect, so its gas keeps its hand-written Wind"
+        )
+        return None
+    try:
+        wind_direction(direction.text)
+    except ConversionError as error:
+        raise RulesImportError(f"[General] WindDirection: {error}") from error
+    try:
+        return gas_wind(direction.text, effect.text)
+    except ConversionError as error:
+        raise RulesImportError(f"[{section.name}] WindEffect: {error}") from error
+
+
+def _import_gas_pulse(
+    rules: IniFile,
+    mapping: Mapping,
+    section: IniSection,
+    *,
+    pulse_key: str,
+    node: Node,
+    tree: Tree,
+    summary: ImportSummary,
+    string_keys: frozenset[str],
+) -> None:
+    """Import a particle's damage, and its warhead's Verses, into the one damage warhead of the weapon its
+    puffs pulse."""
+    damage_key = _one_damage_warhead(node, mapping, summary)
+    if damage_key is None:
+        return
+    warhead = node.nodes[damage_key]
+    path = (pulse_key, damage_key)
+    for row in mapping.damage_warhead_rows:
+        _import_row(
+            section,
+            row,
+            node=warhead,
+            path=path,
+            tree=tree,
+            summary=summary,
+            string_keys=string_keys,
+        )
+
+    name = section.get("Warhead")
+    if name is not None:
+        _import_verses(rules, name.text, warhead_node=warhead, path=path, tree=tree, summary=summary)
+    _keep_warhead_type(tree, pulse_key, damage_key, warhead)
+
+
 def _damage_warhead_keys(node: Node, damage_warheads: tuple[str, ...]) -> list[str]:
     """The weapon's warhead children whose value names a damage warhead."""
     return [
@@ -2257,6 +2500,7 @@ def main(argv: list[str] | None = None) -> int:
             rules, mapping, actors, weapons, string_keys, shapes=shapes_from_json(index_text)
         )
         import_footprints(rules, art, actors, actor_tree, summary)
+        import_gas(rules, art, mapping, weapons, tree=weapon_tree, summary=summary, string_keys=string_keys)
         rules_text = render(actor_tree)
         weapons_text = render(weapon_tree)
         if not args.dry_run:
@@ -2281,6 +2525,7 @@ def main(argv: list[str] | None = None) -> int:
         f"and {summary.inherited} templates that flags give"
     )
     print(f"{summary.occupant_powers} carriers' power for each occupant")
+    print(f"{summary.gases} gases' particles")
     print(f"{verb} {args.rules_output} and {args.weapons_output}")
     for entry in summary.kept:
         print(f"kept hand-written: {entry}")

@@ -24,6 +24,22 @@ TICKS_PER_MINUTE = 1500
 HUNDRED_PERCENT = 100
 # WAngle steps in a right angle: the original's pitches are fractions of one.
 QUARTER_TURN = 256
+# Each frame a gas particle moves by its wind direction's offset times its WindEffect, in leptons along the
+# map's cell axes, North first and then clockwise (ModEnc, "Particles and ParticleSystems").
+GAS_WIND_OFFSETS: tuple[tuple[int, int], ...] = (
+    (0, -2),
+    (2, -2),
+    (2, 0),
+    (2, 2),
+    (0, 2),
+    (-2, 2),
+    (-2, 0),
+    (-2, -2),
+)
+MAX_WIND_EFFECT = 10
+# A step of a cell along either axis of an isometric map adds 724 to both world coordinates
+# (Map.CenterOfCell).
+ISOMETRIC_STEP = 724
 
 # The original stores the whole part of a fixed point number in 16 bits.
 _MAX_WHOLE = 0xFFFF
@@ -315,6 +331,38 @@ def versus(text: str) -> dict[str, int]:
     if len(parts) != len(ARMOR_ORDER):
         raise ConversionError(f"not {len(ARMOR_ORDER)} armor types: {text!r}")
     return {ARMOR_NAMES[name]: percent(part) for name, part in zip(ARMOR_ORDER, parts, strict=True)}
+
+
+def wind_direction(direction_text: str) -> int:
+    """Read ``[General] WindDirection``: the way the wind blows, as an index into ``GAS_WIND_OFFSETS``."""
+    direction = integer(direction_text)
+    if not 0 <= direction < len(GAS_WIND_OFFSETS):
+        raise ConversionError(
+            f"not a wind direction from 0 to {len(GAS_WIND_OFFSETS) - 1}: {direction_text!r}"
+        )
+    return direction
+
+
+def gas_wind(direction_text: str, effect_text: str) -> str:
+    """The step a gas puff moves each tick in the wind, as OpenRA WVec text.
+
+    It comes from ``[General] WindDirection`` and a particle's ``WindEffect``; one frame is one tick.
+    """
+    direction = wind_direction(direction_text)
+    effect = integer(effect_text)
+    if not 0 <= effect <= MAX_WIND_EFFECT:
+        raise ConversionError(f"not a wind effect from 0 to {MAX_WIND_EFFECT}: {effect_text!r}")
+    dx, dy = GAS_WIND_OFFSETS[direction]
+    x = Fraction((dx - dy) * effect * ISOMETRIC_STEP, LEPTONS_PER_CELL)
+    y = Fraction((dx + dy) * effect * ISOMETRIC_STEP, LEPTONS_PER_CELL)
+    return f"{_round_half_away(x)}, {_round_half_away(y)}, 0"
+
+
+def _round_half_away(value: Fraction) -> int:
+    """Round a fraction to the nearest integer, ties away from zero, so that opposite winds stay opposite."""
+    if value >= 0:
+        return math.floor(value + Fraction(1, 2))
+    return -math.floor(-value + Fraction(1, 2))
 
 
 def _integer_yaml(text: str) -> str:

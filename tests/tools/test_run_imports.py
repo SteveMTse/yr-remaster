@@ -74,6 +74,7 @@ def test_placeholders_are_valid_and_never_overwrite(tmp_path: pathlib.Path) -> N
         imported / "weapons" / "imported" / "values.yaml",
         sequences,
         structures,
+        imported / "sequences" / "imported" / "effects.yaml",
         imported / "uibits" / "imported" / "flags.png",
         imported / "uibits" / "imported" / "radar-yuri.png",
     ]
@@ -159,7 +160,8 @@ def test_a_broken_list_of_soldiers_is_reported(
     assert run_imports.main(["--placeholders"]) == 1
     assert (
         capsys.readouterr().err
-        == "run_imports: list: expected the tables building, infantry and ticks, found ticks\n"
+        == "run_imports: list: expected the tables building, infantry and ticks, and maybe effect, "
+        "found ticks\n"
     )
     assert not (tmp_path / "mods").exists()
 
