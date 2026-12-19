@@ -242,7 +242,7 @@ sections = [
 5 = ["guard", "time"]
 6 = ["jump-to-line", "line"]
 7 = ["win"]
-8 = ["unload", "unload"]
+8 = ["unload", "keep"]
 9 = ["deploy"]
 10 = ["follow-friendlies"]
 11 = ["mission", "mission"]
@@ -336,11 +336,12 @@ sections = [
 15 = "garrison-abandoned"
 16 = "ally-under-attack"
 
-[values.unload]
-0 = "keep-all"
-1 = "keep-transports"
-2 = "keep-passengers"
-3 = "keep-none"
+# Whom a team still holds once its transports are empty; it lets the others go.
+[values.keep]
+0 = "all"
+1 = "transports"
+2 = "passengers"
+3 = "none"
 
 [values.mission]
 0 = "sleep"
