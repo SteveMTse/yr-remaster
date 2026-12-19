@@ -32,6 +32,14 @@ make
 signed launcher for this checkout that gives the game a bundle id and window
 macOS tools can address.
 
+`platform/macos/package-app.sh 1.0` packages the whole game with its .NET runtime as
+`build/YR Remaster.app`, to run from `/Applications` without this checkout. The app holds the
+files that `make import` writes from your copy of the game, so keep it on your own Macs. The
+script downloads the .NET runtime from NuGet, and the engine's country database from GitHub
+when that one is older than 30 days. It hasn't run for real yet, only in tests and in a
+rehearsal with stand-ins for the downloads. The design is in
+[docs/design/mac-app.md](docs/design/mac-app.md).
+
 ## Installing the game content
 
 The game needs the original archives in OpenRA's content folder

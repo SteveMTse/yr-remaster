@@ -101,7 +101,8 @@ never from the game's maps. They use `Visibility: MissionSelector` and the categ
 
 ## Interfaces
 
-- `mod.config`: `MOD_ID="yr"`. Packaging values stay until M11 (the `.app`).
+- `mod.config`: `MOD_ID="yr"`, and the values that the macOS app is packaged with
+  ([mac-app.md](mac-app.md)).
 - `./launch-game.sh` starts `yr`; `Mod=ra2 ./utility.sh …` and
   `./launch-game.sh Game.Mod=ra2` still reach the reference mod.
 - `OpenRA.Mods.YR.UtilityCommands.ListPackageCommand : IUtilityCommand`, name
