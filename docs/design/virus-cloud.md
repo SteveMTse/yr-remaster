@@ -6,9 +6,9 @@ whoever owns it, and a soldier it kills leaves a cloud of its own. This note fix
 approach, the interfaces and the tests before any of it is built.
 
 Sources: the engine's code, read in its source; ModEnc's public pages on `InfDeath`,
-`InfantryVirus`, `SpawnsParticle`, `NumParticles`, particles and their `MaxEC`, `MaxDC`
-and `WindEffect`; Wenbo's files, through the importer, for every number, every count and
-every image. No number from his files is typed here.
+`InfantryVirus`, `SpawnsParticle`, `NumParticles`, `Poison`, `ImmuneToPoison`, particles and
+their `MaxEC`, `MaxDC` and `WindEffect`; Wenbo's files, through the importer, for every number,
+every count and every image. No number from his files is typed here.
 
 ## What the original does (ModEnc)
 
@@ -20,6 +20,7 @@ every image. No number from his files is typed here.
   times its `WindEffect`, starts with a small random push of its own, and every `MaxDC`
   frames hurts each object in its cell with its warhead, without spread. The system has no
   owner. A particle that ends spawns its `NextParticle`, if it names one.
+- A warhead marked `Poison` neither damages nor affects a type marked `ImmuneToPoison`.
 
 ## What upstream does
 
@@ -55,6 +56,8 @@ every image. No number from his files is typed here.
   actor in that cell, each by its full damage scaled by `Versus`, and no other: the gas
   hurts soldiers and, as the import's `Versus` says, anything else, the virus's own side
   included. Its damage type is `VirusDeath`, so a soldier it kills leaves a cloud too.
+  It leaves a type immune to poison alone: the import gives each such soldier and vehicle
+  `^PoisonImmune`, whose target type the pulse weapons don't hit.
 - A puff that ends impacts its `ExpireWeapon`, if it has one, where it ends: the late
   cloud, `VirusCloudLate`, whose `SpawnGas` releases the next particle's puffs, which have
   none. A puff that drifts off the map ends without one.
@@ -67,6 +70,7 @@ every image. No number from his files is typed here.
 | The virus kills a soldier | A cloud forms where it fell and hurts a soldier beside it | `FireWarheadsOnDeath@virus` | `kill-leaves-cloud` |
 | Another weapon kills a soldier | No cloud | The death type differs | `other-death-no-cloud` |
 | The virus's own soldier stands in the cloud | Hurt | The gas has no owner | `cloud-hurts-own-side` |
+| A soldier immune to poison stands in the cloud | Not hurt | `^PoisonImmune`'s target type is among the puffs' `InvalidTargets` | `immune-spared` |
 | The cloud kills a soldier | Its own cloud forms | The gas's damage is `VirusDeath` | `cloud-chains` |
 | The virus kills a vehicle | No cloud | Only `^Infantry` has the death weapon | `vehicle-no-cloud` |
 | A vehicle stands in the cloud | Hurt only as `Versus` says | `CellDamage` scales by armour | `vehicle-takes-versus` |
@@ -108,7 +112,8 @@ every image. No number from his files is typed here.
 - **`CellDamageWarhead`** (`OpenRA.Mods.YR/Warheads/CellDamageWarhead.cs`):
   `DamageWarhead` that hurts the actors in the impact's cell (`ActorMap.GetActorsAt`),
   each at the hit shape nearest the impact.
-- **Rules:** `^Infantry`'s `FireWarheadsOnDeath@virus` (`rules/defaults.yaml`); `virus`
+- **Rules:** `^Infantry`'s `FireWarheadsOnDeath@virus` and `^PoisonImmune`
+  (`rules/defaults.yaml`), whose target type a frozen actor drops as its others; `virus`
   (`rules/yuri-infantry.yaml`), which inherits upstream's sniper with its own rifles and
   no cash to deliver, and so its red transport pip and its fire out of an open-topped
   transport (`rules/open-topped.yaml`, with the virus's rifles); its weapons with
@@ -122,7 +127,8 @@ every image. No number from his files is typed here.
   particle's next, and writes the counts, lifetimes, pulse intervals, wind steps and the
   pulse weapons' damage and `Versus` into the four weapons
   (`tools/import/rules_from_ini.py`), and is reported where our rules lack one of them;
-  the virus's own weapons through the usual weapon rows; the images of the death
+  `[[flag_inherit]]` rows that give the infantry and vehicles marked `ImmuneToPoison` the
+  template; the virus's own weapons through the usual weapon rows; the images of the death
   animation and the two particles through effect rows in
   `tools/import/art_sequences.toml` (D-126). Tests in `tests/tools/`.
 - **AI:** the bot trains `virus` among its Yuri soldiers.

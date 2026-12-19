@@ -837,6 +837,23 @@ link = 2
 weapon = "VirusCloudLate"
 pulse = "VirusPuffLate"
 
+# A type immune to poison takes the template that keeps the cloud's puffs off it.
+[[flag_inherit]]
+ini = "ImmuneToPoison"
+list = "InfantryTypes"
+inherits_if = true
+default = false
+key = "Inherits@PoisonImmune"
+template = "^PoisonImmune"
+
+[[flag_inherit]]
+ini = "ImmuneToPoison"
+list = "VehicleTypes"
+inherits_if = true
+default = false
+key = "Inherits@PoisonImmune"
+template = "^PoisonImmune"
+
 # A building the game's rules call drainable takes the template the disc's drain targets, and what the drain
 # does: it takes money from a refinery's owner, at [CombatDamage]'s rate, and power from the owner of one whose
 # power isn't negative; any other goes without power itself, which is the condition the row names

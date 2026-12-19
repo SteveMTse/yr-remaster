@@ -21,7 +21,8 @@
      neighbour-cell-spared the cloud spares the soldier in the next cell;
      drifts-downwind       a cloud the wind blows reaches a soldier downwind, and never the one upwind;
      cloud-runs-out        the late puffs take over when the cloud's puffs end, and once they end, nothing is hurt;
-     passengers-untouched  a bus in the cloud is hurt, and the soldiers aboard it are not.
+     passengers-untouched  a bus in the cloud is hurt, and the soldiers aboard it are not;
+     immune-spared         the cloud hurts a soldier, and spares the one beside him who is immune to poison.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
 
@@ -45,6 +46,7 @@ NeighbourCellSparedLane = CPos.New(52, 14)
 DriftsDownwindLane = CPos.New(72, 14)
 CloudRunsOutLane = CPos.New(92, 14)
 PassengersUntouchedLane = CPos.New(112, 14)
+ImmuneSparedLane = CPos.New(40, 22)
 
 -- Where a lane's virus stands, four cells west of its lane's cell, within his reach.
 VirusOffset = CVec.New(-4, 0)
@@ -81,11 +83,13 @@ DriftTimeout = DateTime.Seconds(4)
 -- Long enough for a cloud that would hurt a unit to have hurt it several times over.
 HoldDelay = DateTime.Seconds(4)
 
--- A soldier that holds his fire, on the spot of the cell given: a script that places soldiers in one cell without one
--- stands them all on its default spot, where a shot at one hits them all, while soldiers that walk into a cell each
--- take a spot of their own. The spots a case gives are the cell's corners, 1, 2, 4 and 5.
-CreateSoldier = function(owner, cell, spot)
-	local soldier = Actor.Create("e1", true, { Owner = owner, Location = cell, SubCell = spot, Facing = Angle.East })
+-- A soldier that holds his fire, an e1 if no type is given, on the spot of the cell given: a script that places
+-- soldiers in one cell without one stands them all on its default spot, where a shot at one hits them all, while
+-- soldiers that walk into a cell each take a spot of their own. The spots a case gives are the cell's corners, 1, 2,
+-- 4 and 5.
+CreateSoldier = function(owner, cell, spot, type)
+	local soldier = Actor.Create(type or "e1", true,
+		{ Owner = owner, Location = cell, SubCell = spot, Facing = Angle.East })
 	soldier.Stance = "HoldFire"
 
 	return soldier
@@ -479,12 +483,41 @@ RunPassengersUntouched = function(onDone)
 	end)
 end
 
+-- The gas leaves a soldier immune to poison alone, as it hurts the one beside him in the same cell.
+RunImmuneSpared = function(onDone)
+	local case = "immune-spared"
+	TestMap.Look(ImmuneSparedLane)
+
+	local virus = CreateHoldingFire("virus", Tester, ImmuneSparedLane + VirusOffset)
+	local victim = CreateSoldier(Enemy, ImmuneSparedLane, 1)
+	local beside = CreateSoldier(Enemy, ImmuneSparedLane, 2)
+	local immune = CreateSoldier(Enemy, ImmuneSparedLane, 4, "flakt")
+	local besideGas = RecordGas(beside, virus)
+	local immuneGas = RecordGas(immune, virus)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		Snipe(case, virus, victim, function()
+			TestMap.WaitFor(case, function() return #besideGas > 0 end, CloudTimeout, function()
+				Trigger.AfterDelay(HoldDelay, function()
+					if #immuneGas > 0 then
+						TestMap.Report(case, false, "the cloud hurt the soldier immune to poison")
+						return
+					end
+
+					TestMap.Report(case, true, "the cloud hurt one soldier, and spared the one beside him immune to poison")
+					onDone()
+				end)
+			end, "the cloud never hurt the soldier beside the one the virus killed")
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("virus-cloud", { "kill-leaves-cloud", "other-death-no-cloud", "cloud-hurts-own-side", "cloud-chains",
 		"vehicle-no-cloud", "vehicle-takes-versus", "neighbour-cell-spared", "drifts-downwind", "cloud-runs-out",
-		"passengers-untouched" })
+		"passengers-untouched", "immune-spared" })
 
 	TestMap.RunInTurn({ RunKillLeavesCloud, RunOtherDeathNoCloud, RunCloudHurtsOwnSide, RunCloudChains,
 		RunVehicleNoCloud, RunVehicleTakesVersus, RunNeighbourCellSpared, RunDriftsDownwind, RunCloudRunsOut,
-		RunPassengersUntouched })
+		RunPassengersUntouched, RunImmuneSpared })
 end

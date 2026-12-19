@@ -60,6 +60,12 @@
 	Targetable@BerserkFriendly:
 		TargetTypes: BerserkFriendly
 
+# A unit that the virus's poison cloud doesn't hurt (docs/design/virus-cloud.md). The rules import gives it to the types
+# whose rules make them immune to poison.
+^PoisonImmune:
+	Targetable@PoisonImmunity:
+		TargetTypes: PoisonImmune
+
 # A building the floating disc's drain takes power or money from (docs/design/disc-drain.md, D-124). The rules import
 # gives it to the buildings the game's rules mark drainable, with what the drain takes from each.
 ^Drainable:

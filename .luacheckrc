@@ -33,8 +33,7 @@ local airstrike = {
 files["mods/yr/maps/test/boris"] = { read_globals = airstrike }
 files["mods/yr/maps/test/boris-fog"] = { read_globals = airstrike }
 
--- The same for the helper the maps of the drone, the legionnaire, the gattlings, the tank bunker and the tractor
--- beam share.
+-- The same for the helper written for the terror drone's map, which the maps named below share.
 files["mods/yr/scripts/drone-test.lua"] = { read_globals = { "TestMap" } }
 local drone = { "LeapTimeout", "CreateHoldingFire", "Remove", "IsInside", "RecordHits", "WhenInside", "WhenLeaping" }
 files["mods/yr/maps/test/drone"] = { read_globals = drone }
