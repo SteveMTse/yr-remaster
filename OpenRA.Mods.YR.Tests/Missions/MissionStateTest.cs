@@ -146,6 +146,22 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(mission.Locals[2], Is.True);
 		}
 
+		[TestCase("GlobalSet", true)]
+		[TestCase("GlobalClear", false)]
+		public void AnEventAsksForTheGlobalVariableOfItsNumber(string name, bool isOn)
+		{
+			var mission = Play(Tag("t", "Once", Trigger("a", $"{name} Variable=1", "Nothing")));
+			mission.Globals[1] = !isOn;
+			mission.Locals[1] = isOn;
+			mission.Tick();
+			Assert.That(mission.Springs, Is.Zero);
+
+			mission.Globals[1] = isOn;
+			mission.Locals[1] = !isOn;
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
+		}
+
 		[Test]
 		public void TheVariablesOfItsDataAreOnAtTheStart()
 		{

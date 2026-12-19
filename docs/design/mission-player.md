@@ -38,6 +38,7 @@ skirmish traits away.
 | `MissionPosture` | every unit that moves | what the unit does while nobody orders it about |
 | `MissionGoals` | the world | gives the player the mission's goals, notes those that are reached, and ends the mission |
 | `MissionView` | the world | does with the player's screen what the mission asks: moves the camera, takes no input, darkens the radar, says what the countdown counts to |
+| `MissionSounds` | the world | holds the sounds and speeches that the mission names, and plays them |
 | `ChronoScreen` | the world | takes the colour out of the player's view and lets it come back |
 | `MissionObjectives`, `LuaScript` | the engine's | the player's objectives, and the mission's own script |
 
@@ -95,8 +96,8 @@ house; an event with a house of its own speaks of that one, and -1 there is `Any
 
 **Difficulty.** A trigger that the mission's difficulty leaves out isn't there at all, and an action on it does nothing.
 
-**The countdown** runs from the moment its time is set. The timer's own actions stop it and have it run on; it runs out
-once.
+**The countdown** runs from the moment its time is set. The timer's own actions stop it and have it run on. It runs out
+once, and then stands, whatever starts it, until it is set again.
 
 **As it was then.** By the time that a trigger looks at an occurrence, the carrier may be dead, and have neither health
 nor owner. So whoever raises one says with it whose the carrier was, what health it had and whether a spy or an engineer
@@ -225,7 +226,8 @@ keeping its viewer from anything.
 - **The chronosphere's screen** is the engine's own effect, which our world has for nothing else.
 - **The radar points out** the place of a radar event with the ring that the engine has for such things. The original
   has a kind for each event and a look for each kind; ours all look alike, so the import drops the kind.
-- **Speeches** are spoken one after the other, as two at once would drown each other. **Sounds** play at once. One that
+- **Speeches** are spoken one after the other, as two at once would drown each other. One that waits already, or is just
+  being spoken, isn't taken again, as in Red Alert's source. **Sounds** play at once. One that
   the original loops goes on at its place, a file of its list after another with a pause in between, until
   `StopSoundsAt` names that place. One whose `Type` is `global` is as loud wherever the player looks, at a place or not.
   `MissionSounds` knows both by the original's names, and what the player's own lists say of each comes with the
@@ -377,10 +379,12 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 - `MissionTrigger`: `Info`, `Tag`, `State`, `Mission` (the trait), `Enable()`, `Disable()`, `Destroy()`, `Run()`.
 - `MissionTag`: `Info`, its triggers, its carriers; `Attach(actor)`, `Detach(actor)`, `Force(trigger)`.
 - `MissionTriggers`: `State`, `Census`, `Human` (the player's house), `House(name)`, `Means(name, player)`,
-  `Waypoint(number)`; the traits beside it, `Teams`, `Houses`, `Goals` and `View`, for the actions.
+  `Waypoint(number)`; the traits beside it, `Teams`, `Houses`, `Goals`, `View` and `Sounds`, for the actions.
 - `MissionView`: `JumpTo(cell)`, `GlideTo(cell, speed)`, `LockInput()`, `UnlockInput()`, `BlackOutRadar(ticks)`,
   `CountdownText`. `CameraGlide` is a move of the camera apart from the world: `Tick()`, `PositionAfter(part)`,
   `IsOver`. `ChronoScreen`: `Play(ticks)`.
+- `MissionSounds`: `Say(speech)`, `Play(sound)`, `PlayAt(sound, cell)`, `StopAt(cell)`. `SpeechQueue` is the order of the
+  speeches apart from the world: `Add(speech)`, `Next()`.
 - `MissionHouses`: `Of(player)`, `BaseCenter(player)` (null without a base), `Enemy(player)` (null without one).
 - `MissionHouse`, what `Of` gives: `Player`, `Info`, and what the triggers change: `Produces`, `MakesTeams`,
   `BaseCenter`, `PreferredTarget`.

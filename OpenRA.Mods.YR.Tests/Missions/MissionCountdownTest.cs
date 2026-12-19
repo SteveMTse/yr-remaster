@@ -55,6 +55,24 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void StartedAgainAfterItRanOutItStands()
+		{
+			var countdown = new MissionCountdown();
+			countdown.Set(1);
+			for (var i = 0; i < MissionTime.TicksPerSecond; i++)
+				countdown.Tick();
+
+			countdown.Start();
+			Assert.That(countdown.IsRunning, Is.False);
+			Assert.That(countdown.Tick(), Is.False);
+
+			countdown.Set(1);
+			countdown.Stop();
+			countdown.Start();
+			Assert.That(countdown.IsRunning, Is.True, "it has a time again");
+		}
+
+		[Test]
 		public void StartedWithoutATimeItRunsOutAtOnce()
 		{
 			var countdown = new MissionCountdown();

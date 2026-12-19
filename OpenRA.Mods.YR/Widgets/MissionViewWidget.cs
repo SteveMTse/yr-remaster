@@ -100,7 +100,9 @@ namespace OpenRA.Mods.YR.Widgets
 				shownSince = Game.RunTime;
 			}
 
-			var partOfTick = Math.Min(1, (Game.RunTime - shownSince) / (float)world.Timestep);
+			// A replay may run at another speed than the game did, or stand still, with a tick that takes no time.
+			var tick = Math.Max(1, world.IsReplay ? world.ReplayTimestep : world.Timestep);
+			var partOfTick = Math.Min(1, (Game.RunTime - shownSince) / (float)tick);
 			worldRenderer.Viewport.Center(view.Glide.PositionAfter(partOfTick));
 		}
 	}
