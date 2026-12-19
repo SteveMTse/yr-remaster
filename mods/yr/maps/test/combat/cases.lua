@@ -1,12 +1,10 @@
 --[[
    The combat map's duels, one per line, in the one form tools/fidelity/combat.py reads: a case gives
    its Name (<attacker>_vs_<target>), Attacker and Target types and Distance in cells, in that order.
-   The attacker fires its first weapon. Case i plays in arena i (combat.lua), so a case added at the
-   end leaves every other arena where it was.
+   The attacker's `Primary` is the one weapon of its that can hit the target. Case i plays in arena i
+   (combat.lua), so a case added at the end leaves every other arena where it was.
    Only direct fire whose damage lands on the target alone: the harness's formula models nothing else
    (docs/design/fidelity-harness.md).
-   The robot tank waits for a second set: it fires only while a powered control centre of its owner
-   stands.
 ]]
 
 CombatCases = {
@@ -56,4 +54,12 @@ CombatCases = {
 	{ Name = "gapill_vs_e1", Attacker = "gapill", Target = "e1", Distance = 3 },
 	{ Name = "nalasr_vs_e1", Attacker = "nalasr", Target = "e1", Distance = 3 },
 	{ Name = "nalasr_vs_e2", Attacker = "nalasr", Target = "e2", Distance = 3 },
+	{ Name = "ltnk_vs_htnk", Attacker = "ltnk", Target = "htnk", Distance = 3 },
+	{ Name = "tnkd_vs_ltnk", Attacker = "tnkd", Target = "ltnk", Distance = 3 },
+	{ Name = "apoc_vs_ltnk", Attacker = "apoc", Target = "ltnk", Distance = 3 },
+	{ Name = "mgtk_vs_mtnk", Attacker = "mgtk", Target = "mtnk", Distance = 3 },
+	{ Name = "ttnk_vs_htnk", Attacker = "ttnk", Target = "htnk", Distance = 3 },
+	{ Name = "ltnk_vs_yapowr", Attacker = "ltnk", Target = "yapowr", Distance = 3 },
+	{ Name = "gapill_vs_init", Attacker = "gapill", Target = "init", Distance = 3 },
+	{ Name = "nalasr_vs_init", Attacker = "nalasr", Target = "init", Distance = 3 },
 }

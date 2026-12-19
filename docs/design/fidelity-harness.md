@@ -207,8 +207,9 @@ INI's formulas give, within ±10 %; at least forty pass.
   `TestMap`, passing when every target died, so the test-map runner plays it like any other map and
   keeps its log in `build/logs/`, where `combat.py` reads it.
 - **The case table** (`cases.lua`, committed): `{ Name, Attacker, Target, Distance }`. The attack
-  order lets the engine pick the armament, which is the attacker's first, so the harness reads its
-  section's `Primary`; a case for another armament waits until the map can force it. The harness
+  order fires every armament that can hit the target, and the harness reads the attacker's
+  `Primary` alone, so a case pairs an attacker with a target that no other weapon of its can hit;
+  the hits of another would fail it as `hits`. The harness
   parses the table with a small reader of that one form, not a Lua interpreter. It names pairs of
   our actors and nothing else, and cases join or leave it without a reason that concerns one of
   the game's types (D-130).
