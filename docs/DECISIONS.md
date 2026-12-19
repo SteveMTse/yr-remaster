@@ -1702,4 +1702,6 @@ is still there, and refuses a removal that would reach a child that keeps the tr
 Rejected: immunity as a template or a condition, which children inherit the same way; a
 MiniYaml reader in Python, a second parser to keep in step with the engine's.
 Consequences: a future removal row that reaches such a child fails the import, naming the
-child; giving the child its trait back, from the index, is not built.
+child; giving the child its trait back, from the index, is not built. A template that a
+`[[flag_inherit]]` row gives an actor reaches its children the same way, so the import
+refuses one that would reach a child whose own flag asks for none.

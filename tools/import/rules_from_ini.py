@@ -1349,26 +1349,36 @@ def _import_flag_inherits(
     actors: dict[str, Node],
     tree: Tree,
     summary: ImportSummary,
+    *,
+    shapes: dict[str, Shape],
 ) -> None:
     """Give each actor of a `[[flag_inherit]]` row's list whose flag reads as the row says the row's template.
 
     A building that its rules leave open to psionics, for instance, inherits our controllable building's
-    template, beside what it inherits already.
+    template, beside what it inherits already. The template reaches every actor that inherits the one it is
+    given to, so one that would reach an actor whose own flag reads otherwise is refused (D-129).
     """
     folded = _by_folded_name(actors, "actor")
     for row in mapping.flag_inherit_rows:
+        reads: dict[str, bool] = {}
         for _, type_name in _listed_types(rules, (row.list,)):
             actor_key = folded.get(type_name.casefold())
             section = rules.section(type_name)
-            if actor_key is None or section is None:
-                continue
-            node = actors[actor_key]
-            flag = section.get(row.ini)
-            reads = row.default if flag is None else ini_bool(flag.text, default=row.default)
-            if reads != row.inherits_if:
-                continue
-            _store(tree, (actor_key, row.key), row.template, _current(node, row.key), summary)
-            summary.inherited += 1
+            if actor_key is not None and section is not None:
+                flag = section.get(row.ini)
+                reads[actor_key] = row.default if flag is None else ini_bool(flag.text, default=row.default)
+
+        given = {actor_key for actor_key, flag in reads.items() if flag == row.inherits_if}
+        for actor_key in reads:
+            if actor_key in given:
+                current = _current(actors[actor_key], row.key)
+                _store(tree, (actor_key, row.key), row.template, current, summary)
+                summary.inherited += 1
+            elif parents := given & inheritance.ancestors(shapes, actor_key):
+                raise RulesImportError(
+                    f"{row.template}: {actor_key} would take it from {', '.join(sorted(parents))}, "
+                    f"but its own {row.ini} asks for none"
+                )
 
 
 def _import_general(
@@ -2143,7 +2153,7 @@ def import_rules(
     _import_removals(rules, mapping, actors, actor_tree, summary, shapes=shapes or {})
     controllers = _import_controllers(rules, mapping, actors, actor_tree, summary)
     _import_overloads(rules, mapping, actors, actor_tree, summary, controllers=controllers)
-    _import_flag_inherits(rules, mapping, actors, actor_tree, summary)
+    _import_flag_inherits(rules, mapping, actors, actor_tree, summary, shapes=shapes or {})
     _import_general(rules, mapping, actors, actor_tree, summary)
     _import_general_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
     _import_spawners(rules, mapping, actors, actor_tree, summary)

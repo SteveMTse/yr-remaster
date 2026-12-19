@@ -68,6 +68,29 @@ def test_malformed_shapes_are_refused(data: object, message: str) -> None:
     assert str(error.value) == message
 
 
+# Whom an actor inherits
+
+
+def test_ancestors_are_those_inherited_straight_and_through_others() -> None:
+    shapes: dict[str, Shape] = {
+        "c": (("Inherits", "p"), ("T", None), ("Inherits@q", "^Q")),
+        "p": (("Inherits", "g"),),
+        "g": (("Inherits", "^Q"),),
+        "^Q": (),
+        "other": (("Inherits", "c"),),
+    }
+    assert inheritance.ancestors(shapes, "c") == {"p", "g", "^Q"}
+
+
+def test_a_parent_that_a_later_inherits_replaces_is_no_ancestor() -> None:
+    shapes: dict[str, Shape] = {"c": (("Inherits", "p"), ("Inherits", "q"))}
+    assert inheritance.ancestors(shapes, "c") == {"q"}
+
+
+def test_an_actor_without_a_shape_inherits_no_one() -> None:
+    assert inheritance.ancestors({}, "c") == frozenset()
+
+
 # Writing removals
 
 

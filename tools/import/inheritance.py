@@ -1,4 +1,4 @@
-"""Which traits reach an actor through its parents once the rules import's removals are made (D-129).
+"""What reaches an actor through its parents once the rules import has changed them (D-129).
 
 The import writes `-Trait:` overrides into a file the engine loads after the hand-written rules. An actor
 inherits its parents' overrides as it inherits their traits, so the engine refuses a child's removal of a
@@ -6,7 +6,8 @@ trait its parent's removal already took, and a parent's removal takes the trait 
 flags keep it. The engine's rules index gives each actor's and template's own children in the order of the
 rules' files, its shape; this module follows the shapes as the engine resolves Inherits, to write each
 removal only where the trait is still there, and to refuse a removal that would reach a child that keeps
-the trait.
+the trait. A template that the import gives an actor reaches its children the same way, so the module also
+tells whom an actor inherits.
 """
 
 from __future__ import annotations
@@ -85,6 +86,18 @@ def _merged(shape: Shape) -> list[tuple[str, str | None]]:
             places[key] = len(merged)
             merged.append((key, parent))
     return merged
+
+
+def ancestors(shapes: Mapping[str, Shape], name: str) -> frozenset[str]:
+    """Every actor and template that `name` inherits, straight or through others."""
+    found: set[str] = set()
+    waiting = [name]
+    while waiting:
+        for _, parent in _merged(shapes.get(waiting.pop(), ())):
+            if parent is not None and parent not in found:
+                found.add(parent)
+                waiting.append(parent)
+    return frozenset(found)
 
 
 class _Resolver:

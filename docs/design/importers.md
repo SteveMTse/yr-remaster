@@ -315,7 +315,8 @@ parser, and our tools stay dependency-free.
   to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
   section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under
   `Inherits@MC`, which lets Yuri Prime's weapon take it. A missing or unreadable flag reads
-  as true.
+  as true. A template that such a row gives an actor reaches whatever inherits that actor,
+  so one that would reach an actor whose own flag asks for none is refused (D-129).
 - **The psychic dominator** (`[[general]]`, `[[general_weapon]]`, D-059): its keys live in
   `[General]`, which no actor's section names. `DominatorCaptureRange` and
   `DominatorFireAtPercentage` go to the `CaptureRange` and `FirePercentage` of every

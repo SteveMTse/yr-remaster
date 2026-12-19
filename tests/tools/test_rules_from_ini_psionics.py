@@ -229,6 +229,27 @@ def test_a_type_of_another_list_takes_no_template() -> None:
     assert actor_tree == {"topenman": {"Inherits@MC": "^MindControllableBuilding"}}
 
 
+def _heir_index(heir: str) -> str:
+    """The index of the buildings, in which `heir` inherits the open one."""
+    index = json.loads(_buildings_index())
+    health = ["Health", None]
+    return json.dumps({**index, "shapes": {"topen": [health], heir: [["Inherits", "topen"], health]}})
+
+
+def test_a_template_that_would_reach_a_type_that_refuses_it_is_refused() -> None:
+    with pytest.raises(r.RulesImportError) as error:
+        _import_with(LISTS + OPEN_BUILDINGS, BUILDINGS, _heir_index("tshut"))
+    assert str(error.value) == (
+        "^MindControllableBuilding: tshut would take it from topen, "
+        "but its own ImmuneToPsionics asks for none"
+    )
+
+
+def test_a_type_without_a_section_takes_the_template_of_the_one_it_inherits() -> None:
+    actor_tree, _, _ = _import_with(LISTS + OPEN_BUILDINGS, BUILDINGS, _heir_index("tghost"))
+    assert actor_tree == _import_with(LISTS + OPEN_BUILDINGS, BUILDINGS, _buildings_index())[0]
+
+
 def test_the_template_is_written_as_the_engine_reads_an_inherit() -> None:
     actors, weapons = r.index_from_json(_buildings_index())
     rules = ini.parse_ini(BUILDINGS, "rulesmd.ini")
