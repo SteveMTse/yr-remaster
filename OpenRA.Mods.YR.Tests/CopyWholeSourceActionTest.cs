@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -89,6 +90,12 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 			return Directory.GetFileSystemEntries(content).OrderBy(path => path, StringComparer.Ordinal).ToArray();
 		}
 
+		// The one file under the content folder, wherever it lies there.
+		string CopyInProgress()
+		{
+			return Directory.GetFiles(content, "*", SearchOption.AllDirectories).Single();
+		}
+
 		[Test]
 		public void AFileGetsItsNameOnceItIsWhole()
 		{
@@ -108,6 +115,23 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 			Assert.That(File.ReadAllText(Target("game.mix")), Is.EqualTo("the game"));
 			Assert.That(Installed(), Is.EqualTo(new[] { Target("game.mix") }));
 			Assert.That(extracted, Is.EqualTo(new[] { Target("game.mix") }));
+		}
+
+		[Test]
+		public void TheCopiedFileItselfGetsTheName()
+		{
+			// A second copy would have its name before it is whole. A hard link stays with the file and not with a copy of it.
+			File.WriteAllText(Source("game.mix"), "the game");
+			var link = Path.Combine(root, "link");
+			void LinkToTheCopy(string message)
+			{
+				using (var ln = Process.Start("ln", new[] { CopyInProgress(), link }))
+					ln.WaitForExit();
+			}
+
+			Install(LinkToTheCopy, new List<string>(), "game.mix");
+			File.AppendAllText(link, ", and what was written to the link");
+			Assert.That(File.ReadAllText(Target("game.mix")), Is.EqualTo("the game, and what was written to the link"));
 		}
 
 		[Test]
@@ -132,7 +156,7 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 		{
 			File.WriteAllText(Source("game.mix"), "the game");
 			string partial = null;
-			Install(_ => partial = Directory.GetFiles(content, "*", SearchOption.AllDirectories).Single(), new List<string>(), "game.mix");
+			Install(_ => partial = CopyInProgress(), new List<string>(), "game.mix");
 
 			// What a power cut leaves behind, and more of it than the file has.
 			File.Delete(Target("game.mix"));
@@ -165,6 +189,34 @@ label-copying-filename-progress = Copying { $filename }, { $progress } %
 			// The installer deletes what the list names, so it must name the whole file and nothing that isn't there.
 			Assert.That(Installed(), Is.EqualTo(new[] { Target("first.mix") }));
 			Assert.That(extracted, Is.EqualTo(new[] { Target("first.mix") }));
+		}
+
+		[Test]
+		public void AFileThatCannotBeFlushedGetsNoName()
+		{
+			// The copy is opened once more to put it on the disk. That fails when it has become read-only.
+			File.WriteAllText(Source("game.mix"), "the game");
+
+			var extracted = new List<string>();
+			Assert.That(
+				() => Install(_ => File.SetAttributes(CopyInProgress(), FileAttributes.ReadOnly), extracted, "game.mix"),
+				Throws.InstanceOf<UnauthorizedAccessException>());
+
+			Assert.That(Installed(), Is.Empty);
+			Assert.That(extracted, Is.Empty);
+		}
+
+		[Test]
+		public void AFileThatCannotGetItsNameIsNotListed()
+		{
+			// The installer deletes what the list names, and deleting a folder as a file would stop it for good.
+			File.WriteAllText(Source("game.mix"), "the game");
+			Directory.CreateDirectory(Target("game.mix"));
+
+			var extracted = new List<string>();
+			Assert.That(() => Install(_ => { }, extracted, "game.mix"), Throws.InstanceOf<IOException>());
+			Assert.That(Installed(), Is.EqualTo(new[] { Target("game.mix") }));
+			Assert.That(extracted, Is.Empty);
 		}
 
 		[Test]
