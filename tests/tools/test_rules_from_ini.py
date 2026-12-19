@@ -2471,3 +2471,82 @@ def test_a_temporal_warhead_takes_the_weapons_damage_as_its_erase_rate() -> None
     _, weapon_tree, summary = _import_with(FIELD_LISTS + _BEAM_ROW, FIELD_RULES, FIELD_INDEX)
     assert weapon_tree == {"TBEAM": {"Warhead@1Beam": ("Temporal", {"ErasePerTick": "5"})}}
     assert (summary.values, summary.without_one_damage_warhead) == (1, 0)
+
+
+# Which keys the import used: what the faithfulness harness sets against the sections (m5-skirmish.md)
+
+
+def _used(summary: r.ImportSummary, section: str) -> set[str]:
+    """The keys of one section that the import took into account."""
+    return {key for name, key in summary.used if name == section.casefold()}
+
+
+def test_a_row_uses_a_key_only_where_our_rules_have_its_trait() -> None:
+    """TCRAWLER has no RevealsShroud, so its Sight goes unread. TPET's Speed is reported, so it is used."""
+    rules = RULES.replace("[TCRAWLER]\n", "[TCRAWLER]\nSight=5\n")
+    _, _, summary = _import(rules)
+    assert _used(summary, "TINFANTRY") == {"strength", "cost", "sight", "speed", "armor"}
+    assert _used(summary, "TPET") == {"strength", "speed"}
+    assert _used(summary, "TCRAWLER") == {"strength", "speed", "rot", "armor"}
+
+
+def test_a_section_that_is_no_actor_of_ours_is_not_used() -> None:
+    _, _, summary = _import(RULES + "\n[TGONE]\nStrength=5\n")
+    assert _used(summary, "TGONE") == set()
+
+
+def test_a_weapon_uses_its_warhead_only_with_one_damage_warhead_of_ours() -> None:
+    """TPair has two, so its damage and its warhead stay ours, and nothing of either is used."""
+    _, _, summary = _import()
+    assert {"damage", "rof", "range", "warhead"} <= _used(summary, "TGUN")
+    assert "verses" in _used(summary, "TWARHEAD")
+    assert _used(summary, "TPair").isdisjoint({"damage", "warhead"})
+
+
+def test_a_removal_flag_is_used_where_it_changes_or_confirms_what_our_actor_has() -> None:
+    """TWARPED's section keeps an ability that our actor lacks, which the import can't give it."""
+    _, _, summary = _import_with(FIELD_LISTS + _INFEST_ROW + _WARP_ROW, FIELD_RULES, FIELD_INDEX)
+    assert _used(summary, "TDRONEPROOF") == {"parasiteable"}
+    assert _used(summary, "TFLAGTRUE") == {"parasiteable"}
+    assert _used(summary, "TWARPED") == {"warpable"}
+
+
+def test_a_building_uses_its_power_only_with_a_trait_for_it() -> None:
+    """TBEACON has no trait of the row's types; two powers, or one without a section, are reported."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW)
+    assert _used(summary, "TSILO") == {"superweapon"}
+    assert _used(summary, "TRechargePower") == {"rechargetime"}
+    assert _used(summary, "TBEACON") == set()
+    assert _used(summary, "TSECOND") == {"superweapon", "superweapon2"}
+    assert _used(summary, "TMISSING") == {"superweapon"}
+
+
+def test_a_factory_plants_flag_and_discount_are_used() -> None:
+    """A type that says it is no plant is taken at its word, and its discount is left alone."""
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
+    assert _used(summary, "TPLANT") == {"factoryplant", "unitscostbonus"}
+    assert _used(summary, "TREFINERY") == {"factoryplant"}
+
+
+def test_a_spawner_uses_both_its_keys_or_neither() -> None:
+    """One of the two keys alone says nothing, and neither does anything to an actor that spawns nothing."""
+    keys = {"spawns", "spawnsnumber"}
+    _, _, both = _import_missile_rules()
+    assert keys <= _used(both, "TLAUNCHER")
+    _, _, one = _import_missile_rules(MISSILE_RULES.replace("SpawnsNumber=4\n", ""))
+    assert _used(one, "TLAUNCHER").isdisjoint(keys)
+    index = _missile_index(actors={**MISSILE_ACTORS, "tlauncher": _node(Health=_node())})
+    _, _, no_trait = _import_missile_rules(MISSILE_RULES, index)
+    assert _used(no_trait, "TLAUNCHER").isdisjoint(keys)
+
+
+def test_an_aircraft_turns_at_its_rot_and_a_jumpjet_keeps_its_rate() -> None:
+    """A jumpjet's turn rate is a key of its own, so its ROT says nothing of how it flies (D-134)."""
+    rules = "[InfantryTypes]\n1=THOPPER\n[AircraftTypes]\n1=TPLANE\n[THOPPER]\nROT=4\n[TPLANE]\nROT=3\n"
+    actors = {
+        "thopper": _node(Aircraft=_node(TurnSpeed=_node("20"))),
+        "tplane": _node(Aircraft=_node(TurnSpeed=_node("20"))),
+    }
+    actor_tree, _, summary = _import(rules, _index(actors=actors))
+    assert actor_tree == {"tplane": {"Aircraft": {"TurnSpeed": "12"}}}
+    assert _used(summary, "THOPPER") == set()

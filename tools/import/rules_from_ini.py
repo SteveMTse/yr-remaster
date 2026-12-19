@@ -349,6 +349,17 @@ class ImportSummary:
     unmatched_weapons: int = 0
     without_one_damage_warhead: int = 0
     kept: list[str] = field(default_factory=list)
+    # Each section and key of the rules, casefolded, that the import took into account (`use`).
+    used: set[tuple[str, str]] = field(default_factory=set)
+
+    def use(self, section: IniSection, *keys: str) -> None:
+        """Record that the import took these keys of `section` into account: it wrote what they say, or found
+        that our rules say it already, or reported in `kept` why it couldn't.
+
+        A key that a row names but whose trait or warhead our rules lack isn't used, so that the faithfulness
+        harness finds it (docs/design/fidelity-harness.md).
+        """
+        self.used.update((section.name.casefold(), key.casefold()) for key in keys)
 
 
 def _names(data: dict[str, object], key: str) -> tuple[str, ...]:
@@ -855,10 +866,14 @@ def _current(node: Node, *keys: str) -> str | None:
 
 
 def _read(section: IniSection, key: str, conversion: str, summary: ImportSummary) -> str | None:
-    """The section's `key` converted, or None when it lacks the key or the value doesn't convert."""
+    """The section's `key` converted, or None when it lacks the key or the value doesn't convert.
+
+    Only a key with a place in our rules is read, since this counts it as used.
+    """
     value = section.get(key)
     if value is None:
         return None
+    summary.use(section, key)
     return _converted(value.text, CONVERSIONS[conversion], section.name, key, summary)
 
 
@@ -997,11 +1012,16 @@ def _import_removals(
     `removes_if`.
 
     A section that lacks the flag, or gives it a value that isn't a boolean, leaves the actor as it is. The
-    removal is a `-Trait:` override, written only for a trait the actor's resolved rules have.
+    removal is a `-Trait:` override, written only for a trait the actor's resolved rules have. A flag that
+    lets an actor keep an ability our rules don't give it is left unused.
     """
     for actor_key, section, node in _mapped_actors(rules, mapping, actors):
         for row in mapping.removal_rows:
-            if not row.removes(section.get(row.ini)):
+            flag = section.get(row.ini)
+            removes = row.removes(flag)
+            if flag is not None and (removes or row.traits[0] in node.nodes):
+                summary.use(section, row.ini)
+            if not removes:
                 continue
             for trait in row.traits:
                 if trait in node.nodes:
@@ -1046,6 +1066,7 @@ def _weapon_control(
 
     None, reported as kept, if its Damage is missing, doesn't convert, or could hold no unit.
     """
+    summary.use(weapon, "Damage", "InfiniteMindControl")
     damage = weapon.get("Damage")
     if damage is None:
         summary.kept.append(
@@ -1347,6 +1368,7 @@ def _import_flag_inherits(
                 continue
             node = actors[actor_key]
             flag = section.get(row.ini)
+            summary.use(section, row.ini)
             reads = row.default if flag is None else ini_bool(flag.text, default=row.default)
             if reads != row.inherits_if:
                 continue
@@ -1416,6 +1438,7 @@ def _import_spawners(
             number = section.get(row.count_key)
             if spawns is None or number is None:
                 continue
+            summary.use(section, row.type_key, row.count_key)
             spawned_key = folded.get(spawns.text.casefold())
             if spawned_key is None:
                 summary.kept.append(f"[{section.name}] {row.type_key}={spawns.text}: no actor of that name")
@@ -1443,18 +1466,27 @@ def _power_traits(node: Node, traits: tuple[str, ...]) -> list[str]:
     return [key for key in node.nodes if key.partition("@")[0] in traits]
 
 
+@dataclass(frozen=True)
+class _BuildingPower:
+    """A building of ours whose section names one support power: its actor key, its section, the power's."""
+
+    actor_key: str
+    building: IniSection
+    power: IniSection
+
+
 def _building_powers(
     rules: IniFile,
     lists: Iterable[str],
     actors: dict[str, Node],
     summary: ImportSummary,
-) -> dict[str, tuple[str, IniSection]]:
-    """Each mapped building of `lists` with one power, by folded type: its actor key and the power's section.
+) -> dict[str, _BuildingPower]:
+    """Each mapped building of `lists` with one power, by folded type.
 
     A building with two powers, or whose power has no section, is reported once and left out.
     """
     folded = by_folded_name(actors, "actor")
-    result: dict[str, tuple[str, IniSection]] = {}
+    result: dict[str, _BuildingPower] = {}
     for _, type_name in listed_types(rules, lists):
         actor_key = folded.get(type_name.casefold())
         section = rules.section(type_name)
@@ -1462,15 +1494,17 @@ def _building_powers(
             continue
         second = section.get("SuperWeapon2")
         if second is not None:
+            summary.use(section, "SuperWeapon", "SuperWeapon2")
             summary.kept.append(
                 f"[{section.name}] SuperWeapon2={second.text}: two powers on one building can't be told apart"
             )
             continue
         power_section = rules.section(power.text)
         if power_section is None:
+            summary.use(section, "SuperWeapon")
             summary.kept.append(f"[{section.name}] SuperWeapon={power.text}: no such section")
             continue
-        result[type_name.casefold()] = (actor_key, power_section)
+        result[type_name.casefold()] = _BuildingPower(actor_key, section, power_section)
     return result
 
 
@@ -1493,31 +1527,40 @@ def _import_powers(
             found = powers.get(type_name.casefold())
             if found is None:
                 continue
-            actor_key, power = found
+            node = actors[found.actor_key]
+            traits = _power_traits(node, row.traits)
+            if not traits:
+                continue
+            summary.use(found.building, "SuperWeapon")
+            power = found.power
             if power.name not in values:
                 values[power.name] = _read_known(power, row.ini, row.conversion, summary, string_keys)
             text = values[power.name]
             if text is None:
                 continue
-            node = actors[actor_key]
-            for trait_key in _power_traits(node, row.traits):
+            for trait_key in traits:
                 _store(
                     tree,
-                    (actor_key, trait_key, row.field),
+                    (found.actor_key, trait_key, row.field),
                     text,
                     _current(node, trait_key, row.field),
                     summary,
                 )
-                imported.add(actor_key)
+            imported.add(found.actor_key)
     summary.powers += len(imported)
 
 
-def _factory_plants(rules: IniFile, lists: tuple[str, ...]) -> list[tuple[str, IniSection]]:
+def _factory_plants(
+    rules: IniFile, lists: tuple[str, ...], summary: ImportSummary
+) -> list[tuple[str, IniSection]]:
     """The types whose section sets a true FactoryPlant, in the order the lists name them."""
     plants: list[tuple[str, IniSection]] = []
     for _, type_name in listed_types(rules, lists):
         section = rules.section(type_name)
-        if section is not None and (flag := section.get("FactoryPlant")) is not None and ini_bool(flag.text):
+        if section is None or (flag := section.get("FactoryPlant")) is None:
+            continue
+        summary.use(section, "FactoryPlant")
+        if ini_bool(flag.text):
             plants.append((type_name, section))
     return plants
 
@@ -1531,7 +1574,7 @@ def _import_bonus(
 ) -> None:
     """Import the factory plants' one discount into the traits of one list."""
     folded = by_folded_name(actors, "actor")
-    plants = _factory_plants(rules, mapping.actor_lists)
+    plants = _factory_plants(rules, mapping.actor_lists, summary)
     for row in mapping.bonus_rows:
         values: list[str] = []
         for _, section in plants:
@@ -1760,12 +1803,13 @@ def _one_damage_warhead(node: Node, mapping: Mapping, summary: ImportSummary) ->
     return None
 
 
-def _is_harmless(rules: IniFile, warhead_name: str, flags: tuple[str, ...]) -> bool:
+def _is_harmless(rules: IniFile, warhead_name: str, flags: tuple[str, ...], summary: ImportSummary) -> bool:
     """Whether the INI warhead sets one of `flags`, which make its weapon's Damage mean something other than
     harm, as a control weapon's is how many units it holds (D-056)."""
     section = rules.section(warhead_name)
     if section is None:
         return False
+    summary.use(section, *flags)
     return any((entry := section.get(flag)) is not None and ini_bool(entry.text) for flag in flags)
 
 
@@ -1820,6 +1864,7 @@ def _import_verses(
     verses = warhead_section.get("Verses")
     if verses is None:
         return
+    summary.use(warhead_section, "Verses")
     verses_by_armor = _converted(verses.text, versus, warhead_section.name, "Verses", summary)
     if verses_by_armor is None:
         return
@@ -1883,11 +1928,13 @@ def _import_weapons(
             string_keys=string_keys,
         )
 
-        if _is_harmless(rules, warhead.text, mapping.harmless_warhead_flags):
+        if _is_harmless(rules, warhead.text, mapping.harmless_warhead_flags, summary):
+            summary.use(section, "Warhead")
             continue
         warhead_key = _one_damage_warhead(node, mapping, summary)
         if warhead_key is None:
             continue
+        summary.use(section, "Warhead")
         warhead_node = node.nodes[warhead_key]
         for row in mapping.damage_warhead_rows:
             _import_row(
