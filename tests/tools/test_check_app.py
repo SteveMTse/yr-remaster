@@ -60,6 +60,8 @@ def parts(tmp_path: pathlib.Path) -> pathlib.Path:
     for part in PARTS:
         (app / part).parent.mkdir(parents=True, exist_ok=True)
         (app / part).write_bytes(b"MZ")
+    for program in ["Launcher", "game-host"]:
+        (app / "Contents" / "MacOS" / program).chmod(0o755)
     shutil.copy2(REPO / "platform" / "macos" / "start-game.sh", app / START_SCRIPT)
     describe(app)
     return app
@@ -82,7 +84,7 @@ def library(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path:
 def app(parts: pathlib.Path, library: pathlib.Path) -> pathlib.Path:
     """An app with nothing wrong."""
     for part in CODE:
-        shutil.copy2(library, parts / part)
+        shutil.copyfile(library, parts / part)
     return parts
 
 
@@ -94,8 +96,10 @@ def check(app: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, l
 
 @NEEDS_COMPILER
 def test_an_app_with_every_part_is_right(app: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Beside its programs it holds assemblies, shaders and texts, which aren't read as code."""
+    """Assemblies and texts lie beside its programs and aren't read as code. Nobody needs to write to them."""
     (app / "Contents" / "MacOS" / "arm64" / "OpenRA.runtimeconfig.json").write_text("{}", encoding="utf-8")
+    (app / MOD).chmod(0o444)
+    (app / START_SCRIPT).chmod(0o555)
     assert check(app, capsys) == (0, [])
 
 
@@ -133,6 +137,37 @@ def test_a_start_script_that_isnt_ours_is_reported(
     """The engine's host has this name in its own apps, and would start the game with OpenGL."""
     shutil.copyfile(parts / "Contents" / "MacOS" / "game-host", parts / START_SCRIPT)
     assert check(parts, capsys) == (1, [f"check_app: {START_SCRIPT} isn't platform/macos/start-game.sh"])
+
+
+@pytest.mark.parametrize(
+    ("part", "mode", "can"),
+    [
+        (MOD, 0o640, "read"),
+        (MOD, 0o604, "read"),
+        ("Contents/Resources", 0o750, "read"),
+        ("Contents/Resources", 0o744, "read"),
+        (".", 0o705, "read"),
+        ("Contents/MacOS/Launcher", 0o644, "run"),
+        ("Contents/MacOS/game-host", 0o754, "run"),
+        (START_SCRIPT, 0o705, "run"),
+    ],
+)
+def test_what_is_closed_to_another_account_is_reported(
+    parts: pathlib.Path, capsys: pytest.CaptureFixture[str], part: str, mode: int, can: str
+) -> None:
+    """The accounts of a Mac share a group, so both the group and the others need the permission."""
+    (parts / part).chmod(mode)
+    assert check(parts, capsys) == (
+        1,
+        [f"check_app: {part} can't be {can} by every account of the Mac"],
+    )
+
+
+@NEEDS_COMPILER
+def test_links_are_left_to_the_signing(app: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """It refuses one that leads out of the app, or nowhere."""
+    (app / "Contents" / "Resources" / "outside").symlink_to("/nowhere")
+    assert check(app, capsys) == (0, [])
 
 
 def test_the_mod_is_the_one_that_the_launcher_starts(

@@ -37,10 +37,12 @@ The engine's other content mods stay out: they offer downloads of game files.
 2. The app is put together in `build/package-app/`. Our mods take VERSION in place of
    `{DEV_VERSION}`. The test maps stay behind, as the player would find them among the
    missions; their folder doesn't, as the mod mounts it.
-3. `tools/macos/check_app.py` looks for what a trial run on this Mac would hide or not
-   explain: a part that is missing or empty, a start script that isn't ours, an archive of
-   the original game, and code that isn't for Apple silicon, needs a newer macOS than the
-   app names, or loads a library that the app lacks.
+3. Its files are opened to every account of the Mac, since the importers write theirs for
+   one account alone. `tools/macos/check_app.py` then looks for what a trial run on this Mac
+   would hide or not explain: a part that is missing or empty, a start script that isn't
+   ours, a file that another account can't use, an archive of the original game, and code
+   that isn't for Apple silicon, needs a newer macOS than the app names, or loads a library
+   that the app lacks.
 4. The app is signed and its signature checked.
 5. Two renames put it in the place of the earlier one, which is deleted last. When any step
    fails, the earlier app is still there, and `build/package-app/` shows how far the new one
@@ -147,13 +149,13 @@ there for a whole one, so a file that isn't must not have its name.
 
 - `tests/tools/test_package_app.py` runs the script in a small checkout. The engine's
   build, the publishing and the renderer's build are stand-ins; the Makefile, the engine's
-  packaging functions, the compiler and `codesign` are real. Each way to fail must leave the
-  earlier app.
+  packaging functions, the compiler and `codesign` are real. The new app must be open to every
+  account, and each way to fail must leave the earlier one.
 - `tests/tools/test_start_game.py` starts the script by itself, and through the engine's
   launcher.
-- `tests/tools/test_check_app.py` takes each part away and empties it, adds archives, and
-  builds libraries for Intel, for a newer macOS, and ones that load each other in every way,
-  inside the app and outside it.
+- `tests/tools/test_check_app.py` takes each part away and empties it, closes files and
+  folders to other accounts, adds archives, and builds libraries for Intel, for a newer macOS,
+  and ones that load each other in every way, inside the app and outside it.
 - `GameFolderSourceResolverTest` covers the folders and their order, `CopyWholeSourceActionTest`
   the copying, and `ContentModSourceTest` that the content mod's keys, assembly and prompt
   agree with the two classes, and the prompt with the engine's buttons.

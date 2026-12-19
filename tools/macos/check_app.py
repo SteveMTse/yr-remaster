@@ -2,13 +2,15 @@
 
     python3 tools/macos/check_app.py "build/YR Remaster.app"
 
-There a library that the app lacks is found where the build left it, and code for Intel runs under Rosetta.
-Without its renderer the game draws with OpenGL and says nothing. The faults:
+There a library that the app lacks is found where the build left it, code for Intel runs under Rosetta, and
+every file is the player's own. Without its renderer the game draws with OpenGL and says nothing. The faults:
 
 - One of these is missing or empty: Info.plist, the launcher, the start script, the game's host, the .NET host
   library, the engine's native libraries, the assemblies of the game and those that our mods name, the Metal
   renderer with its library and shaders, the manifest of the mod that the app starts.
 - The start script isn't platform/macos/start-game.sh, which asks for the Metal renderer.
+- Not every account of the Mac can read the files, open the folders, and run the launcher, the script and the
+  host.
 - The app holds an archive of the original game, which each player installs.
 - A program or library has no code for Apple silicon, needs a newer macOS than Info.plist names, or loads a
   library that neither the app nor macOS holds. These are looked for once the app has no other fault.
@@ -59,6 +61,9 @@ PARTS = (
     ASSEMBLIES / "OpenRA.Platforms.Metal.dll",
     ASSEMBLIES / "yrmetal" / "common.metal",
 )
+# What chmod a+r and a+rx give. The group's permissions count as well: a Mac's accounts share a group.
+READABLE = 0o444
+RUNNABLE = 0o555
 ORIGINAL_ARCHIVES = {".mix", ".mmx", ".yro", ".bag", ".idx", ".bik", ".csf"}
 SYSTEM_FOLDERS = ("/usr/lib/", "/System/Library/")
 # How a file of 64-bit code starts, and the two kinds that hold code for several processors.
@@ -82,6 +87,18 @@ def part_faults(app: pathlib.Path) -> Iterator[str]:
             yield f"{part} is empty"
         elif part == START_SCRIPT and path.read_bytes() != START_SCRIPT_SOURCE.read_bytes():
             yield f"{part} isn't platform/macos/start-game.sh"
+
+
+def access_faults(app: pathlib.Path) -> Iterator[str]:
+    """What is closed to accounts other than the one that built the app. A copy keeps its permissions."""
+    for path in [app, *sorted(app.rglob("*"))]:
+        if path.is_symlink():
+            continue
+        part = path.relative_to(app)
+        runs = part in (LAUNCHER, START_SCRIPT, HOST)
+        needed = RUNNABLE if runs or path.is_dir() else READABLE
+        if path.stat().st_mode & needed != needed:
+            yield f"{part} can't be {'run' if runs else 'read'} by every account of the Mac"
 
 
 def archive_faults(app: pathlib.Path) -> Iterator[str]:
@@ -146,7 +163,7 @@ def code_faults(app: pathlib.Path, binary: pathlib.Path, promised: str) -> Itera
 
 def faults(app: pathlib.Path) -> list[str]:
     """Everything that is wrong with the app, a line each."""
-    found = [*part_faults(app), *archive_faults(app)]
+    found = [*part_faults(app), *access_faults(app), *archive_faults(app)]
     if not found:
         promised = plistlib.loads((app / INFO).read_bytes())["LSMinimumSystemVersion"]
         for binary in code_files(app):

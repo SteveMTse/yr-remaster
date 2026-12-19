@@ -18,6 +18,10 @@ from collections.abc import Callable
 
 import pytest
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
+
+from output_paths import write_atomically
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = "platform/macos/package-app.sh"
 START_SCRIPT = "platform/macos/start-game.sh"
@@ -126,7 +130,7 @@ def make_checkout(root: pathlib.Path) -> pathlib.Path:
     # Finder can give a file such a second part, and codesign refuses an app that holds one.
     (mission / "..namedfork" / "rsrc").write_bytes(b"x")
     for name in imported_files():
-        write(checkout / name, "from the game\n")
+        write_atomically(checkout / name, "from the game\n")
     write(root / "shared.yaml", "shared\n")
     (mods / "yr" / "linked.yaml").symlink_to(root / "shared.yaml")
     return checkout
@@ -135,10 +139,15 @@ def make_checkout(root: pathlib.Path) -> pathlib.Path:
 def package(checkout: pathlib.Path, **settings: str) -> subprocess.CompletedProcess[str]:
     """Run the script in a checkout, with the stand-in for dotnet first on PATH."""
     path = f"{checkout.parent / 'bin'}:{os.environ['PATH']}"
-    command = [str(checkout / SCRIPT), "1.2"]
-    environment = {**os.environ, "PATH": path, **settings}
     return subprocess.run(
-        command, cwd=checkout.parent, env=environment, check=False, capture_output=True, text=True
+        [str(checkout / SCRIPT), "1.2"],
+        cwd=checkout.parent,
+        env={**os.environ, "PATH": path, **settings},
+        # The account keeps what it writes to itself, as some do.
+        umask=0o077,
+        check=False,
+        capture_output=True,
+        text=True,
     )
 
 
@@ -221,6 +230,15 @@ def test_the_app_holds_the_launcher_the_runtime_and_the_renderer(checkout: pathl
         "soft_oal.dylib",
         "yrmetal",
     }
+
+
+@NEEDS_MAC
+def test_every_account_can_run_the_app(checkout: pathlib.Path) -> None:
+    """The importers close their files to other accounts, and this account's umask closes what it builds."""
+    programs = checkout / APP / "Contents" / "MacOS"
+    for path in [checkout / APP, *(checkout / APP).rglob("*")]:
+        needed = 0o555 if path.is_dir() or path.parent == programs else 0o444
+        assert path.stat().st_mode & needed == needed, path
 
 
 @NEEDS_MAC

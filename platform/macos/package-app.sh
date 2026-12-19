@@ -119,6 +119,8 @@ copy_data() {
 }
 
 sign() {
+	# The app is for every account, and codesign adds a file to it with the permissions that the umask leaves.
+	umask 022
 	codesign --force --deep --sign - "$staged"
 	codesign --verify --deep --strict "$staged"
 }
@@ -148,6 +150,8 @@ build_launcher
 build_icon
 build_assemblies
 copy_data
+# The importers write their files for this account alone, and a copy keeps that.
+chmod -R a+rX "$staged"
 python3 tools/macos/check_app.py "$staged"
 sign
 replace_app
