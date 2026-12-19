@@ -260,9 +260,13 @@ namespace OpenRA.Mods.YR.UtilityCommands
 
 			writer.WriteStartObject();
 
-			// The `$` keeps the answer apart from the fields. The engine's own, so that no reader needs a parser of conditions.
+			// The `$` keeps the answer apart from the fields, and giving one spares every reader a parser of conditions.
+			// The engine's own, EnabledByDefault, stays false in a trait that hides the engine's check of its rules.
 			if (loaded is ConditionalTraitInfo conditional)
-				writer.WriteString("$enabled", conditional.EnabledByDefault ? "True" : "False");
+			{
+				var isEnabled = conditional.RequiresCondition?.Evaluate(VariableExpression.NoVariables) ?? true;
+				writer.WriteString("$enabled", isEnabled ? "True" : "False");
+			}
 
 			foreach (var info in FieldLoader.GetTypeLoadInfo(loaded.GetType()))
 			{

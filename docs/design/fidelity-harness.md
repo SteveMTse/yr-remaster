@@ -73,8 +73,9 @@ Output, one JSON object:
   the order its members were first allocated anywhere in the rules, which says nothing about the
   field.
 - A trait that can have a condition (`ConditionalTraitInfo`) also has `$enabled`: `True` if it is on
-  while nothing grants one, as the engine's own `EnabledByDefault` says. The combat checks ask it which
-  armaments a unit has when it is made.
+  while nothing grants one. The command asks the condition itself: the engine's own answer,
+  `EnabledByDefault`, stays false in a trait that hides the engine's check of the rules by one of its
+  own. The combat checks ask `$enabled` which armaments a unit has when it is made.
 - A weapon's warheads pair, in order, the `Warhead*` keys of the weapon's merged YAML with the
   `WeaponInfo.Warheads` list the engine built from them; a count that differs is an error, not a
   guess.

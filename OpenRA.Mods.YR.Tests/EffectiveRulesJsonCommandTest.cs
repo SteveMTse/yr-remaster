@@ -200,11 +200,22 @@ namespace OpenRA.Mods.YR.Tests
 		public void ATraitWithAConditionSaysWhetherItIsOnWhileNothingGrantsOne(string condition, string enabled)
 		{
 			var info = condition == null ? new ArmorInfo() : TraitYaml.Load<ArmorInfo>(("RequiresCondition", condition));
-			info.RulesetLoaded(null, null);
 
 			var written = Written(w => EffectiveRulesJsonCommand.WriteFields(info, w));
 
 			Assert.That(written.GetProperty("$enabled").GetString(), Is.EqualTo(enabled));
+		}
+
+		[Test]
+		public void ATraitThatHidesTheEnginesAnswerSaysItToo()
+		{
+			// CashTrickler checks its rules by a method of its own, so the engine's, which works the answer out, never runs.
+			var info = TraitYaml.Load<CashTricklerInfo>(("ShowTicks", "false"));
+			((IRulesetLoaded<ActorInfo>)info).RulesetLoaded(null, null);
+
+			var written = Written(w => EffectiveRulesJsonCommand.WriteFields(info, w));
+
+			Assert.That(written.GetProperty("$enabled").GetString(), Is.EqualTo("True"));
 		}
 
 		[Test]
