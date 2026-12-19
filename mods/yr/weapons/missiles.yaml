@@ -43,3 +43,19 @@ DMisl:
 
 DMislE:
 	Inherits: DMisl
+
+# The Boomer's cruise missile, launched the same way. It refuses targets on water, which the Boomer's torpedoes reach
+# (docs/design/boomer.md), and its report is the V3's until M5's sounds.
+CMisl:
+	Inherits: V3Rocket
+	InvalidTargets: Water, Underwater
+
+CMislE:
+	Inherits: CMisl
+
+# The Boomer's torpedoes: the submarine's, until the importer gives them the original's numbers.
+BoomerTorpedo:
+	Inherits: SubTorpedo
+
+BoomerTorpedoE:
+	Inherits: SubTorpedoE

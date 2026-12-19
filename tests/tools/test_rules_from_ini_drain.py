@@ -111,12 +111,23 @@ def test_summary_counts_the_drainable_buildings() -> None:
     assert SUMMARY.drains == 5
 
 
+def test_what_a_drain_reads_of_a_building_counts_as_used() -> None:
+    """The faithfulness harness finds a key that no row read: what tells a drained refinery from a power plant
+    is read of the drainable buildings that give it, and of no other."""
+    keys = {(section, key) for section, key in SUMMARY.used if key in ("resourcedestination", "power")}
+    assert ("trefinery", "resourcedestination") in keys
+    assert ("tplant", "power") in keys
+    assert not {"tplain", "tmine", "trover"} & {section for section, _ in keys}
+    assert ("tplant", "resourcedestination") not in keys
+
+
 def test_without_combat_damage_the_refinery_takes_no_money() -> None:
     old = "[CombatDamage]\nDrainMoneyAmount=7\nDrainMoneyFrameDelay=45\n"
     assert old in RULES
     actors, _, summary = _import_with(COMMITTED, RULES.replace(old, ""), INDEX)
     assert "Drainable" not in actors["trefinery"]
-    assert sum(1 for note in summary.kept if note.startswith("[CombatDamage]")) == 1
+    reported = "[CombatDamage]: missing, so trefinery's Drainable drains no money"
+    assert [note for note in summary.kept if "trefinery" in note] == [reported]
 
 
 def test_money_amount_that_is_not_a_whole_number_is_left_out() -> None:

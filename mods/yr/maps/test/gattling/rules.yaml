@@ -1,0 +1,107 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, gattling.lua
+	MissionData:
+		Briefing: Regression test for the gattlings. Runs by itself and writes its results to lua.log.
+
+# The map's own gattling, on the heavy tank: four stages ending at 30, 60, 90 and 120, or at 15, 30, 45 and 60 once
+# elite, and a rate that rises by 2 in a tick of aim and falls by 3 in a tick without. Each stage fires a weapon of its
+# own at ground and one at air, whose hits tell the stages apart. Its armaments name no rank, so that promotion changes
+# only its stage ends. It drives slowly, so that out-of-range's gattling takes far longer to close in on its target than
+# its rate takes to fall.
+gattest:
+	Inherits: htnk
+	Inherits@AUTOTARGET: ^AutoTargetAllAssaultMove
+	-Armament@primary:
+	-Armament@elite:
+	-WithVoxelBarrel:
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk
+	Health:
+		HP: 100000
+	Mobile:
+		Speed: 40
+	Gattling:
+		Condition: gattling
+		Stages: 30, 60, 90, 120
+		EliteStages: 15, 30, 45, 60
+		RateUp: 2
+		RateDown: 3
+		EliteCondition: rank-elite
+		PauseOnCondition: chronodisable
+	Armament@ground1:
+		Weapon: GatTestGround1
+		LocalOffset: 768,0,512
+		RequiresCondition: gattling == 0
+	Armament@ground2:
+		Weapon: GatTestGround2
+		LocalOffset: 768,0,512
+		RequiresCondition: gattling == 1
+	Armament@ground3:
+		Weapon: GatTestGround3
+		LocalOffset: 768,0,512
+		RequiresCondition: gattling == 2
+	Armament@ground4:
+		Weapon: GatTestGround4
+		LocalOffset: 768,0,512
+		RequiresCondition: gattling == 3
+	Armament@air1:
+		Weapon: GatTestAir1
+		LocalOffset: 768,0,512
+		RequiresCondition: gattling == 0
+	Armament@air2:
+		Weapon: GatTestAir2
+		LocalOffset: 768,0,512
+		RequiresCondition: gattling == 1
+	Armament@air3:
+		Weapon: GatTestAir3
+		LocalOffset: 768,0,512
+		RequiresCondition: gattling == 2
+	Armament@air4:
+		Weapon: GatTestAir4
+		LocalOffset: 768,0,512
+		RequiresCondition: gattling == 3
+
+# The gattling tank's and the cannon's two stages, ending at 20 and 40, or at 10 and 20 for an elite tank, with the
+# map's gattling's rates: their cases count stages alone, whatever stages and weapons the rules import gives them.
+ytnk:
+	Gattling:
+		Stages: 20, 40
+		EliteStages: 10, 20
+		RateUp: 2
+		RateDown: 3
+
+yaggun:
+	Gattling:
+		Stages: 20, 40
+		RateUp: 2
+		RateDown: 3
+	Power:
+		Amount: -40
+
+# The plant powers both the cannon and the war factory, so the cannon's power falls low only once the plant is gone.
+yapowr:
+	Power:
+		Amount: 300
+
+yaweap:
+	Power:
+		Amount: -60
+
+# The controller of controlled-mid-fire, built on the Mastermind's template, to which the rules import writes nothing:
+# it holds one unit.
+gattling.controller:
+	Inherits: ^Mastermind
+	MindController:
+		Capacity: 1
+
+# The targets outlast every case here.
+htnk:
+	Health:
+		HP: 100000
+
+zep:
+	Health:
+		HP: 100000

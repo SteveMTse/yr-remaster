@@ -18,29 +18,41 @@ namespace OpenRA.Mods.YR.UtilityCommands
 {
 	public sealed class RulesJsonCommand : IUtilityCommand
 	{
+		const string WithImported = "--with-imported";
+
 		string IUtilityCommand.Name => "--rules-json";
 
 		bool IUtilityCommand.ValidateArguments(string[] args)
 		{
-			return args.Length == 1;
+			return args.Length == 1 || (args.Length == 2 && args[1] == WithImported);
 		}
 
-		[Desc("Print the merged hand-written rules and weapons (not the imported values), and the rules' shapes, " +
-			"as JSON, for tools/import/rules_from_ini.py.")]
+		[Desc("[" + WithImported + "]", "Print the merged rules and weapons, and each rules node's own keys in merge " +
+			"order, as JSON, for tools/import and tools/fidelity: the hand-written ones alone, or with the option, the " +
+			"imported values as well.")]
 		void IUtilityCommand.Run(Utility utility, string[] args)
 		{
-			var modData = utility.ModData;
-			var fileSystem = modData.DefaultFileSystem;
+			var manifest = utility.ModData.Manifest;
+			var fileSystem = utility.ModData.DefaultFileSystem;
+			var isWithImported = args.Length > 1;
 
-			var ruleFiles = HandWrittenFiles(modData.Manifest.Rules).ToList();
+			var ruleFiles = (isWithImported ? manifest.Rules : HandWrittenFiles(manifest.Rules)).ToList();
 			var rules = MiniYaml.Load(fileSystem, ruleFiles, null);
-			var weapons = MiniYaml.Load(fileSystem, HandWrittenFiles(modData.Manifest.Weapons), null);
-			var shapes = ruleFiles.Select(file => MiniYaml.FromStream(fileSystem.Open(file), file));
+			var weapons = MiniYaml.Load(fileSystem, isWithImported ? manifest.Weapons : HandWrittenFiles(manifest.Weapons), null);
+
+			var sources = new List<IReadOnlyCollection<MiniYamlNode>>();
+			foreach (var file in ruleFiles)
+			{
+				using (var stream = fileSystem.Open(file))
+					sources.Add(MiniYaml.FromStream(stream, file));
+			}
+
+			var own = OwnKeys(sources);
 
 			using (var output = Console.OpenStandardOutput())
 			using (var writer = new Utf8JsonWriter(output))
 			{
-				WriteJson(rules, weapons, shapes, writer);
+				WriteJson(rules, weapons, own, writer);
 				writer.Flush();
 			}
 		}
@@ -68,11 +80,32 @@ namespace OpenRA.Mods.YR.UtilityCommands
 			}
 		}
 
+		// Each node's own keys in the order the engine merges the files, each with the parent its value names if it is
+		// an Inherits key, else null. The importer's index is resolved and so has lost them (D-103).
+		public static IReadOnlyList<KeyValuePair<string, KeyValuePair<string, string>[]>> OwnKeys(
+			IEnumerable<IReadOnlyCollection<MiniYamlNode>> sources)
+		{
+			var nodes = new List<KeyValuePair<string, List<KeyValuePair<string, string>>>>();
+			foreach (var source in sources)
+				nodes = MergeKeys(nodes, SourceNodes(source),
+					(existing, overrides) => MergeKeys(existing, overrides, (e, o) => o ?? e));
+
+			var result = new List<KeyValuePair<string, KeyValuePair<string, string>[]>>(nodes.Count);
+			foreach (var node in nodes)
+			{
+				// A top-level removal isn't a node: the node it removes stays in the tree, and others still inherit it.
+				if (node.Key.StartsWith('-'))
+					continue;
+
+				result.Add(new KeyValuePair<string, KeyValuePair<string, string>[]>(node.Key, node.Value.ToArray()));
+			}
+
+			return result;
+		}
+
 		public static void WriteJson(
-			IEnumerable<MiniYamlNode> rules,
-			IEnumerable<MiniYamlNode> weapons,
-			IEnumerable<IReadOnlyCollection<MiniYamlNode>> ruleFiles,
-			Utf8JsonWriter writer)
+			IEnumerable<MiniYamlNode> rules, IEnumerable<MiniYamlNode> weapons,
+			IReadOnlyList<KeyValuePair<string, KeyValuePair<string, string>[]>> own, Utf8JsonWriter writer)
 		{
 			writer.WriteStartObject();
 
@@ -82,54 +115,33 @@ namespace OpenRA.Mods.YR.UtilityCommands
 			writer.WritePropertyName("weapons");
 			WriteNodes(weapons, writer, true);
 
-			writer.WritePropertyName("shapes");
-			WriteShapes(ruleFiles, writer);
+			var names = new HashSet<string>(StringComparer.Ordinal);
 
-			writer.WriteEndObject();
-		}
-
-		// The importer's removals reach the actors that inherit them, so it needs to know where an actor's traits
-		// come from: for each top-level block of the rules files, templates too, its children's keys in the
-		// order the files give them, as [key, parent] pairs whose parent is the one an Inherits names (D-129).
-		static void WriteShapes(IEnumerable<IReadOnlyCollection<MiniYamlNode>> files, Utf8JsonWriter writer)
-		{
-			var shapes = new Dictionary<string, List<MiniYamlNode>>(StringComparer.Ordinal);
-			var order = new List<string>();
-			foreach (var file in files)
-			{
-				foreach (var block in file)
-				{
-					// A top-level removal takes a block out of the rules, but not out of what others inherit.
-					if (block.Key.StartsWith('-'))
-						continue;
-
-					if (!shapes.TryGetValue(block.Key, out var children))
-					{
-						children = new List<MiniYamlNode>();
-						shapes.Add(block.Key, children);
-						order.Add(block.Key);
-					}
-
-					children.AddRange(block.Value.Nodes);
-				}
-			}
-
+			writer.WritePropertyName("own");
 			writer.WriteStartObject();
-			foreach (var key in order)
+			foreach (var entry in own)
 			{
-				writer.WritePropertyName(key);
+				if (!names.Add(entry.Key))
+					throw new InvalidOperationException($"duplicate node {entry.Key}");
+
+				writer.WritePropertyName(entry.Key);
 				writer.WriteStartArray();
-				foreach (var child in shapes[key])
+				foreach (var key in entry.Value)
 				{
-					var inherits = child.Key == "Inherits" || child.Key.StartsWith("Inherits@", StringComparison.Ordinal);
 					writer.WriteStartArray();
-					writer.WriteStringValue(child.Key);
-					writer.WriteStringValue(inherits ? child.Value.Value : null);
+					writer.WriteStringValue(key.Key);
+					if (key.Value == null)
+						writer.WriteNullValue();
+					else
+						writer.WriteStringValue(key.Value);
+
 					writer.WriteEndArray();
 				}
 
 				writer.WriteEndArray();
 			}
+
+			writer.WriteEndObject();
 
 			writer.WriteEndObject();
 		}
@@ -164,6 +176,84 @@ namespace OpenRA.Mods.YR.UtilityCommands
 			}
 
 			writer.WriteEndObject();
+		}
+
+		// MiniYaml.MergeSelfPartial on the top-level nodes of one file, which is private too: a later node with a key
+		// already seen in that file merges its children into the first one, in place.
+		static List<KeyValuePair<string, List<KeyValuePair<string, string>>>> SourceNodes(
+			IReadOnlyCollection<MiniYamlNode> source)
+		{
+			var ret = new List<KeyValuePair<string, List<KeyValuePair<string, string>>>>();
+			foreach (var node in source)
+			{
+				var children = ChildKeys(node);
+
+				var index = ret.FindIndex(n => n.Key == node.Key);
+				if (index < 0)
+					ret.Add(new KeyValuePair<string, List<KeyValuePair<string, string>>>(node.Key, children));
+				else
+					ret[index] = new KeyValuePair<string, List<KeyValuePair<string, string>>>(
+						node.Key, MergeKeys(ret[index].Value, children, (e, o) => o ?? e));
+			}
+
+			return ret;
+		}
+
+		static List<KeyValuePair<string, string>> ChildKeys(MiniYamlNode node)
+		{
+			var ret = new List<KeyValuePair<string, string>>(node.Value.Nodes.Length);
+			foreach (var child in node.Value.Nodes)
+			{
+				var parent = IsInheritsKey(child.Key) ? child.Value.Value : null;
+				ret.Add(new KeyValuePair<string, string>(child.Key, parent));
+			}
+
+			return ret;
+		}
+
+		static bool IsInheritsKey(string key)
+		{
+			return key == "Inherits" || key.StartsWith("Inherits@", StringComparison.Ordinal);
+		}
+
+		// One level of the engine's MiniYaml.MergePartial, which is private, on keys and the values the importer needs.
+		static List<KeyValuePair<string, T>> MergeKeys<T>(
+			List<KeyValuePair<string, T>> existing, List<KeyValuePair<string, T>> overrides, Func<T, T, T> mergeValues)
+		{
+			if (existing.Count == 0)
+				return overrides;
+
+			if (overrides.Count == 0)
+				return existing;
+
+			var ret = new List<KeyValuePair<string, T>>(existing.Count + overrides.Count);
+			foreach (var node in existing)
+				MergeKey(node);
+
+			foreach (var node in overrides)
+				MergeKey(node);
+
+			return ret;
+
+			void MergeKey(KeyValuePair<string, T> node)
+			{
+				// A removal is appended, and so is a key seen for the first time.
+				var previous = node.Key.StartsWith('-') ? -1 : ret.FindLastIndex(n => n.Key == node.Key);
+				if (previous < 0)
+				{
+					ret.Add(node);
+					return;
+				}
+
+				// A key removed since it was last seen is appended too, so that it comes back after its removal.
+				if (ret.FindLastIndex(n => n.Key == "-" + node.Key) > previous)
+				{
+					ret.Add(node);
+					return;
+				}
+
+				ret[previous] = new KeyValuePair<string, T>(node.Key, mergeValues(ret[previous].Value, node.Value));
+			}
 		}
 	}
 }

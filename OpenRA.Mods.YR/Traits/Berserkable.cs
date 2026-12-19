@@ -30,7 +30,7 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("Fewest ticks between two looks for a target.")]
 		public readonly int MinimumScanTimeInterval = 3;
 
-		[Desc("Most ticks between two looks for a target: at least MinimumScanTimeInterval.")]
+		[Desc("Ticks between two looks for a target stay below this, or at MinimumScanTimeInterval if this is as low.")]
 		public readonly int MaximumScanTimeInterval = 8;
 
 		public override void RulesetLoaded(Ruleset rules, ActorInfo ai)

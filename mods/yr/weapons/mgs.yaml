@@ -23,3 +23,21 @@ AKME:
 	Inherits: M1CarbineE
 	Report: iboratta.wav, iborattb.wav
 	InvalidTargets: Structure
+
+# The gattlings' stand-ins (docs/design/gattling.md): the rules import writes a weapon for each of a gattling's stages,
+# which inherits one of these (D-101). Until then the gattling tank and cannon fire these at every stage.
+GattlingGun:
+	Inherits: ^MG
+	ReloadDelay: 10
+	Range: 5c0
+	ValidTargets: Ground, Water
+
+GattlingGunAA:
+	Inherits: ^MG
+	ReloadDelay: 10
+	Range: 6c0
+	ValidTargets: Air
+	Warhead@1Dam: SpreadDamage
+		ValidTargets: Air
+	Warhead@2Eff: CreateEffect
+		ValidTargets: Air

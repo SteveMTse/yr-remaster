@@ -1,0 +1,102 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Tank bunker
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: yuri
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Enemies: Enemy
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: russia
+		Color: FE1100
+		Enemies: Tester
+
+Actors:
+	Yard: yacnst
+		Owner: Tester
+		Location: 60,-40
+	Plant: yapowr
+		Owner: Tester
+		Location: 60,-33
+	EntryBunker: natbnk
+		Owner: Tester
+		Location: 84,-40
+	BonusBunker: natbnk
+		Owner: Tester
+		Location: 108,-40
+	HoldBunker: natbnk
+		Owner: Tester
+		Location: 132,-40
+	QueuedBunker: natbnk
+		Owner: Tester
+		Location: 156,-40
+	ScriptBunker: natbnk
+		Owner: Tester
+		Location: 40,-20
+	DestroyedBunker: natbnk
+		Owner: Tester
+		Location: 64,-20
+	SoldBunker: natbnk
+		Owner: Tester
+		Location: 88,-20
+	TakenBunker: natbnk
+		Owner: Tester
+		Location: 112,-20
+	ControlledBunker: natbnk
+		Owner: Tester
+		Location: 136,-20
+	HeldBunker: natbnk
+		Owner: Tester
+		Location: 24,0
+	GattlingBunker: natbnk
+		Owner: Tester
+		Location: 48,0
+	LauncherBunker: natbnk
+		Owner: Tester
+		Location: 72,0
+	EnemyBunker: natbnk
+		Owner: Enemy
+		Location: 96,0
+	WideBunker: bunker.wide
+		Owner: Tester
+		Location: 120,0
+	SwappedBunker: natbnk
+		Owner: Tester
+		Location: 64,20
+
+Rules: yr|rules/test-map.yaml, rules.yaml
+
+Weapons: weapons.yaml

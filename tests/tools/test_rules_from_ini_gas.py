@@ -176,12 +176,16 @@ def test_names_are_matched_ignoring_case() -> None:
     assert "TCloud" not in tree
 
 
-def test_a_row_whose_weapon_is_missing_is_skipped_and_counted() -> None:
-    weapons = {key: value for key, value in WEAPONS.items() if key != "TCloudLate"}
+@pytest.mark.parametrize(("missing", "row"), [("TCloudLate", "TCloudLate"), ("TPuff", "TCloud")])
+def test_a_row_whose_weapon_is_missing_is_reported(missing: str, row: str) -> None:
+    """Both weapons of a row are ours. With one missing the row fills neither, and the import says so, since
+    the gas would otherwise keep its hand-written numbers and nobody would hear of it."""
+    weapons = {key: value for key, value in WEAPONS.items() if key != missing}
     tree, summary = _import(weapons=weapons)
-    assert "TCloudLate" not in tree
-    assert "TPuffLate" not in tree
-    assert summary.unmatched_weapons == 1
+    assert set(tree) == {"TCloud", "TPuff", "TCloudLate", "TPuffLate"} - {row, row.replace("Cloud", "Puff")}
+    reported = [entry for entry in summary.kept if entry.startswith("[[gas]]")]
+    assert reported == [f"[[gas]] {row}: our rules have no weapon {missing}"]
+    assert summary.unmatched_weapons == 0
     assert (summary.gases, summary.weapons) == (1, 2)
 
 
@@ -202,15 +206,6 @@ def test_a_row_whose_link_is_neither_particle_is_refused(link: str) -> None:
     mapping = MAPPING.replace("link = 1", f"link = {link}", 1)
     with pytest.raises(r.RulesImportError, match=r"^mapping: gas row 1: link must be 1 or 2$"):
         r.load_mapping(mapping)
-
-
-def test_gas_row_with_missing_pulse_is_skipped() -> None:
-    weapons = {**WEAPONS}
-    del weapons["TPuff"]
-    tree, summary = _import(weapons=weapons)
-    assert "TCloud" not in tree
-    assert summary.unmatched_weapons == 1
-    assert (summary.gases, summary.weapons) == (1, 2)
 
 
 def test_gas_weapon_with_two_spawn_gas_warheads_is_refused() -> None:

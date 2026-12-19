@@ -65,6 +65,89 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 M3c's report outlines M4e to M4g, which D-087 builds beside M5 and M6.
 
+## M5 tasks
+
+M5, skirmish complete and the faithfulness harness, runs beside M4e to M4g (D-087) on
+`m5-skirmish-fidelity` in `build/worktrees/m5`, in six parts
+([plan](design/m5-skirmish.md)): M5a the rules diff, M5b the combat checks, M5c the
+countries and tech buildings, M5d the superweapons' warnings and sounds, M5e the Allied
+and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
+
+- [x] Part plan and design notes `design/m5-skirmish.md`, `design/fidelity-harness.md`;
+      D-130 to D-133
+- [x] M5a: `--effective-rules-json`, `tools/fidelity/` (normalize, findings,
+      explanations, report, effective, rules_diff, the CLI), their tests
+- [x] M5a: the first run; fixes and explanations until nothing is unexplained;
+      `docs/reports/fidelity.md`. The importer's rows for aircraft turn rate (D-134),
+      carriers' aircraft and a disguise's own name; the harness's own fixes; key families
+      committed, per-type reasons private (D-130). The four test maps with aircraft pass
+      with the new turn rates
+- [x] M5a: three review rounds (the last approves), M4d merged in, every commit checked,
+      `docs/reports/M5a.md`; PR open against `m4d-yuri-infantry`
+- [x] M5a: a fourth and a fifth review asked for changes: the diff accounts for every key of the
+      sections it answers for, by the importer's own record, and for the keys they leave out
+      (D-135), in the rules as they load; each committed reason says what it doesn't compare.
+      The sixth approves the three parts, and its smaller findings are fixed
+- [ ] M5a: three stacked PRs, to be merged together and in order once M4d is on `main`: #39, then
+      the later reviews' fixes on `m5a-2-every-key` and `m5a-3-fifth-review`
+- [ ] M5b, on `m5b-combat-checks` (it stacks on #39): the combat map (`cases.lua`, `combat.lua`),
+      `tools/fidelity/combat.py`, the report's renderers and the `combat` subcommand. All 54 duels
+      pass; its second review's fixes to commit, then part 3 of M5a to merge in, its report, its PR
+- [ ] M5c to M5f
+
+## M4e tasks
+
+M4e, mutation, brute and reveal, runs beside M4d on `m4e-mutation-reveal` (D-087).
+
+ - [x] Design notes: `docs/design/genetic-mutation.md`, `brute.md`, `psychic-reveal.md`;
+       D-090 to D-097
+ - [x] Interfaces as compiling stubs, then core tests: `DetonateWeaponPower`,
+       `MutatesOnDeath` and its effect, `RevealsAttackOrders`, the dashed line, the
+       scripting properties
+ - [x] Implementations delegated to the local models and reviewed
+ - [x] Importer rows (NotHuman, Crushable, the mutator's weapon, the sensor's two
+       ranges, the reveal's radius, the powers) with their tests; art rows
+ - [x] Rules: `brute`, `yagntc`, `napsis` on the Yuri side, `camera.psychicreveal`,
+       weapons, sequences; the AI's lists
+ - [x] Test maps `genetic-mutation` (15 cases), `brute` (6) and `psychic-reveal` (8),
+       each case shown to fail under a break, or named in the report where only the
+       engine's code decides it
+ - [ ] Every commit checked; every test map on the last commit
+ - [ ] Screenshots; the independent reviews and their fixes; report; PR
+
+## M4f tasks
+
+M4f, the Yuri side's vehicles and ships, runs beside M4d on `m4f-vehicles-ships` (D-087):
+the gattlings, the tractor beam, the tank bunker, the submarine and its missile, and ships'
+repair at a naval yard. It goes up as parts if it passes ~3,000 changed lines.
+
+- [x] Gattlings (`YTNK`, `YAGGUN`): design note `design/gattling.md`, D-100 and D-101; the
+      trait and its rate, their tests; the importer's `[[gattling]]` row; the rules, art and
+      the AI's lists; test map `gattling`, each case shown to fail when what it checks is
+      broken
+- [x] The submarine and its missile (`BSUB`, `CMISL`), test map `boomer`; ships' repair beside
+      a naval yard (D-102), test map `ship-repair`
+- [ ] The tank bunker (`NATBNK`): design note `design/tank-bunker.md`, D-104 and D-105; the
+      bunker's and the vehicle's traits, the move wrapper and the click properties for test
+      maps; the importer's bonus and removal rows; test map `tank-bunker` and its breaks
+- [ ] The tractor beam (`TELE`): design note `design/tractor-beam.md`, D-106 to D-109; the
+      lift's trait and motion, the beam's warhead, the lint and their tests; the importer's
+      `[[unit_weapon]]` rows, the jumpjet rows and their three conversions; test map
+      `tractor-beam` and its breaks
+- [ ] Every commit built and tested on its own, `pytest` in a clean tree as CI runs it;
+      every test map on the last commit
+- [ ] Screenshots; the independent reviews and their fixes; report; PRs, as four stacked
+      parts of under 3,000 lines each: the gattling's code and ships' repair, the gattlings'
+      and the Boomer's rules and maps, the bunker, the tractor beam
+
+**Paused on 16 December** with the other tracks, to save the plan's allowance:
+`build/HANDOFF.md` in the main checkout gives the order of work, and
+`build/handoff/m4f/HANDOFF.md` this track's state. All of M4f's code, rules and test maps are
+committed, through `38e619b`. The bunker's and the beam's maps passed every case in their last
+full runs, and every break run so far was caught; the rest of the breaks, the per-commit
+checks after part 1's, the screenshots, the third review, the report (a draft in the worktree)
+and the four PRs are left.
+
 ## M4g tasks
 
 Branch `m4g-effects`, built in parallel with M4d's last steps (D-087).

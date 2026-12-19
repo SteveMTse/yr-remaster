@@ -295,6 +295,8 @@ Each of these is a test-map case below, checked against a break of what it tests
   harvesting.
 - The miner killed with slaves inside: they are put out at the wreck before disposal.
 - The miner killed by nothing a player owns: its slaves go to the neutral player.
+- The miner dropped out at sea by a tractor beam, with no shore beside it: its slaves are lost
+  with it (`tractor-beam.md`).
 - A transform with slaves out, in, or on their way back: each state must survive it.
 - Miners side by side: each slave delivers only to its own, never to the other's dock.
 - The miner moving away while a slave walks back: the entry must not fail and strand it.

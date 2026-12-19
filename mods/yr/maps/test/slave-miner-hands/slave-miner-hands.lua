@@ -18,7 +18,7 @@
      chrono-hold          a yarefn held from the start lets no slave out; let go, and held again while its
                           slaves work, it takes no load and makes no slave; let go, it works again;
      held-unloading       a yarefn held while a slave unloads at it takes no more of that load, and the rest once
-                          let go;
+                          let go, and that slave still answers the call of the smin it then undeploys into;
      held-lacking         an smin held while its slaves come to find no ore takes none of them in, and takes
                           them all in once let go;
      miner-sold           a sold smin frees its slaves to Tester, put out first if they were inside;
@@ -42,6 +42,9 @@ ChronoHoldLane = CPos.New(88, 8)
 MinerSoldLane = CPos.New(112, 8)
 YarefnSoldLane = CPos.New(40, 32)
 HeldUnloadingLane = CPos.New(64, 32)
+
+-- Where held-unloading sends its smin at the end, past every ore on the map, so that no slave can reach any from there.
+HeldUnloadingDestination = CPos.New(76, 52)
 HeldLackingLane = CPos.New(100, 40)
 
 -- Where miner-ground's grinder stands: west of the lane it shares with miner-sold, away from that lane's ore.
@@ -293,11 +296,12 @@ RunHeldUnloading = function(onDone)
 				end
 
 				TestMap.WaitFor("held-unloading", Unloaded, WorkTimeout, function()
-					TestMap.Report("held-unloading", true, "held while a slave unloaded, it took no more of that load;"
-						.. " let go, it took the rest")
-					Clear(miner.Slaves)
-					Clear({ miner })
-					onDone()
+					miner.Deploy()
+					WhenTransformed("held-unloading", miner, HeldUnloadingLane, function(smin)
+						TakesSlavesAlong("held-unloading", smin, HeldUnloadingDestination, "held while a slave"
+							.. " unloaded, it took no more of that load; let go, it took the rest, and that slave"
+							.. " followed in the smin it undeployed into", onDone)
+					end)
 				end, "the slave the hold stopped never unloaded once the yarefn was let go")
 			end)
 		end, function()

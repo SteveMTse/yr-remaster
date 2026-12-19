@@ -45,7 +45,14 @@ namespace OpenRA.Mods.YR.Activities
 			if (IsCanceling || miner == null)
 			{
 				ChildActivity?.Cancel(self);
-				return TickChild(self);
+				var done = TickChild(self);
+
+				// The engine's dock sequence, cancelled as the slave unloads, ends by queueing the engine's own search for ore,
+				// which never ends, so the slave would never be idle and back at this activity. A freed slave's ends at once.
+				if (done && miner != null && NextActivity is FindAndDeliverResources)
+					Cancel(self);
+
+				return done;
 			}
 
 			if (miner.IsCallingSlavesIn && harvesting != null)

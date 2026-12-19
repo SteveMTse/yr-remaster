@@ -98,6 +98,36 @@ def test_whole_percent(text: str, value: int) -> None:
     assert c.whole_percent(text) == value
 
 
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("1", 100),
+        ("2", 50),
+        ("4", 25),
+        ("0.5", 200),
+        (".25", 400),
+        ("1.25", 80),
+        ("1.5", 67),
+        ("3", 33),
+        ("8", 13),
+        (" 2 ", 50),
+        ("200", 1),
+    ],
+)
+def test_reciprocal_percent(text: str, value: int) -> None:
+    assert c.reciprocal_percent(text) == value
+
+
+@pytest.mark.parametrize("text", ["0", "0.0", "-2", "", "x", "50%", "201"])
+def test_reciprocal_percent_rejects(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.reciprocal_percent(text)
+
+
+def test_reciprocal_percent_is_a_mapping_conversion() -> None:
+    assert c.CONVERSIONS["reciprocal_percent"]("2") == "50"
+
+
 @pytest.mark.parametrize("text", ["101", "-1", "0.5", ".5", "150%", "-5%", "", "x"])
 def test_whole_percent_rejects(text: str) -> None:
     with pytest.raises(c.ConversionError):
@@ -210,12 +240,16 @@ def test_conversions_by_name() -> None:
         "armor",
         "minutes",
         "percent",
+        "reciprocal_percent",
         "whole_percent",
         "csf_key",
         "actor_name",
         "pitch",
         "launch_pitch",
         "acceleration",
+        "lepton_rate",
+        "climb_rate",
+        "jumpjet_height",
         "occupier_cargo",
         "omni_crush_classes",
     }
@@ -325,6 +359,58 @@ def test_acceleration_rejects(text: str) -> None:
         c.acceleration(text)
 
 
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        ("5", 20),
+        ("14", 56),
+        ("0", 0),
+        ("1.5", 6),
+        ("2.625", 11),
+        ("0.125", 1),
+        ("0.1", 0),
+        (" 7 ", 28),
+        (".5", 2),
+    ],
+)
+def test_lepton_rate(text: str, value: int) -> None:
+    """A rate in leptons a frame is four WDist a lepton a tick, rounded half up."""
+    assert c.lepton_rate(text) == value
+
+
+@pytest.mark.parametrize("text", ["-1", "1e3", "", "x", "1,5"])
+def test_lepton_rate_rejects(text: str) -> None:
+    """A rate has to be a plain decimal, not below zero."""
+    with pytest.raises(c.ConversionError):
+        c.lepton_rate(text)
+
+
+@pytest.mark.parametrize(("text", "value"), [("5", 20), ("0.125", 1), ("2.625", 11)])
+def test_climb_rate(text: str, value: int) -> None:
+    """A climb is a rate in leptons a frame like any other."""
+    assert c.climb_rate(text) == value
+
+
+@pytest.mark.parametrize("text", ["0", "0.1", "-1", "x"])
+def test_climb_rate_rejects(text: str) -> None:
+    """A climb that rounds to nothing would never lift its vehicle."""
+    with pytest.raises(c.ConversionError):
+        c.climb_rate(text)
+
+
+@pytest.mark.parametrize(("text", "value"), [("208", 832), ("500", 2000), (" 1024 ", 4096)])
+def test_jumpjet_height(text: str, value: int) -> None:
+    """A jumpjet height is four WDist a lepton, from the lowest one that isn't void."""
+    assert c.jumpjet_height(text) == value
+
+
+@pytest.mark.parametrize("text", ["207", "0", "-500", "2.5", "x"])
+def test_jumpjet_height_rejects(text: str) -> None:
+    """A height under 208 leptons is void, and a height is a whole number of leptons."""
+    with pytest.raises(c.ConversionError):
+        c.jumpjet_height(text)
+
+
 @pytest.mark.parametrize("text", ["y", "Y", "t", "T", "1", "yes", "True", " y"])
 def test_ini_bool_is_true(text: str) -> None:
     """The original reads a flag from its first letter, so any spelling of yes or true counts."""
@@ -343,6 +429,18 @@ def test_ini_bool_is_false(text: str) -> None:
 def test_ini_bool_keeps_its_default_for_text_it_cant_read(text: str, expected: bool) -> None:
     """A flag that defaults to true reads as false only from a letter that says so."""
     assert c.ini_bool(text, default=True) is expected
+
+
+@pytest.mark.parametrize("text", ["yes", "True", "1", " y", "no", "false", "0", " N"])
+def test_is_ini_bool_accepts_what_the_original_reads(text: str) -> None:
+    """Text whose first letter says yes or no is a boolean, whatever follows it."""
+    assert c.is_ini_bool(text) is True
+
+
+@pytest.mark.parametrize("text", ["", " ", "maybe", "2", "-1"])
+def test_is_ini_bool_refuses_anything_else(text: str) -> None:
+    """Text the original can't read is no boolean, an empty value among it."""
+    assert c.is_ini_bool(text) is False
 
 
 @pytest.mark.parametrize(
@@ -401,6 +499,9 @@ def test_omni_crush_resistance_keeps_the_vehicle_class(text: str, classes: str) 
         ("actor_name", "BPLN", "bpln"),
         ("pitch", "0.25", "64"),
         ("acceleration", "0.6", "9"),
+        ("lepton_rate", "2.5", "10"),
+        ("climb_rate", "5", "20"),
+        ("jumpjet_height", "500", "2000"),
     ],
 )
 def test_conversions_table(name: str, text: str, expected: str) -> None:

@@ -133,18 +133,43 @@ yapsyt:
 		Sequence: idle-active
 		RequiresCondition: !lowpower && !build-incomplete
 
-# Psychic dominator: its power, charged and powered, blasts the cell it is aimed at, then takes for good every enemy
-# unit left near it (D-059). Its name, cost, health, armor, sight, power and charge time are nairon's, and its size one
-# cell, until the importer replaces them with the original's, as it does the blast's damage, the reach of the take and
-# when the blast fires. One may stand at a time, and only where the lobby allows superweapons, as upstream's.
-yappet:
+# Gattling cannon: the Soviet flak cannon's kind, for the Yuri side, a defence whose gattling gun fires at ground and
+# air while powered and spins up while it fires (docs/design/gattling.md). Its two armaments, ground and air, and its
+# gattling's one stage stand in for the stages the rules import writes (D-101). Its name, cost, health, armor, sight
+# and power are the flak cannon's, and its turret's place, until the importer replaces them with the original's.
+yaggun:
+	Inherits: naflak
+	Inherits@AUTOTARGET: ^AutoTargetAll
+	Buildable:
+		Prerequisites: barracks, ~structures.yuri
+		Description: actor-yaggun.description
+	-Armament:
+	# In any stage: this reads the gattling's condition where the import hasn't run, as in CI, whose lint refuses a
+	# condition that nothing reads.
+	Armament@primary:
+		Weapon: GattlingGun
+		LocalOffset: 640,0,1536
+		MuzzleSequence: muzzle
+		RequiresCondition: gattling >= 0
+	Armament@antiair:
+		Weapon: GattlingGunAA
+		LocalOffset: 640,0,1536
+		MuzzleSequence: muzzle
+	Gattling:
+		Condition: gattling
+		Stages: 100
+	-WithRangeCircle:
+
+# A Yuri superweapon's building: one may stand at a time, and only where the lobby allows superweapons, as upstream's;
+# its power's charge holds while its owner's power is low, and a spy who enters it resets the charge. Its name, cost,
+# health, armor, sight and power are nairon's, and its size one cell, until the importer replaces them with the
+# original's.
+^YuriSuperweapon:
 	Inherits: ^BaseBuilding
 	Buildable:
 		Queue: Support
-		BuildPaletteOrder: 80
 		BuildLimit: 1
 		Prerequisites: yatech, ~structures.yuri, ~techlevel.unrestricted
-		Description: actor-yappet.description
 	Valued:
 		Cost: 2500
 	Tooltip:
@@ -159,6 +184,26 @@ yappet:
 		Range: 4c0
 	Power:
 		Amount: -200
+	SupportPowerChargeBar:
+	InfiltrateForSupportPowerReset:
+		Types: SpyInfiltrate
+	Targetable:
+		TargetTypes: Ground, C4, DetonateAttack, Structure, SpyInfiltrate
+	GrantConditionOnPowerState@LOWPOWER:
+		Condition: lowpower
+		ValidPowerStates: Low, Critical
+	SpawnSurvivors:
+		DeathTypes: ExplosionDeath, BulletDeath
+		Actors: init, init, init, init, init, init, init
+
+# Psychic dominator: its power, charged and powered, blasts the cell it is aimed at, then takes for good every enemy
+# unit left near it (D-059). Its power's charge time is nairon's until the importer replaces it with the original's, as
+# it does the blast's damage, the reach of the take and when the blast fires.
+yappet:
+	Inherits: ^YuriSuperweapon
+	Buildable:
+		BuildPaletteOrder: 80
+		Description: actor-yappet.description
 	PsychicDominatorPower:
 		Icon: psychicdominator
 		ChargeInterval: 7500
@@ -174,20 +219,9 @@ yappet:
 		FirstEffectSequence: first
 		SecondEffectSequence: second
 		TakenCondition: dominated
-	SupportPowerChargeBar:
-	InfiltrateForSupportPowerReset:
-		Types: SpyInfiltrate
-	Targetable:
-		TargetTypes: Ground, C4, DetonateAttack, Structure, SpyInfiltrate
-	GrantConditionOnPowerState@LOWPOWER:
-		Condition: lowpower
-		ValidPowerStates: Low, Critical
 	WithIdleOverlay@active:
 		Sequence: idle-active
 		RequiresCondition: !lowpower && !build-incomplete
-	SpawnSurvivors:
-		DeathTypes: ExplosionDeath, BulletDeath
-		Actors: init, init, init, init, init, init, init
 
 # Grinder: its owner's infantry and vehicles go into it, each paid for and removed (docs/design/grinder.md). Its name,
 # cost, health, armor, sight and power are narefn's, its size one cell, and the share of a unit's cost it pays a human
@@ -331,3 +365,69 @@ naclon:
 		Prerequisites: yatech, ~structures.yuri
 	SpawnSurvivors:
 		Actors: init, init, init, init
+
+# The genetic mutator: its power, charged and powered, detonates its blast where it is aimed, and the soldiers the blast
+# kills rise as brutes for its owner (D-090, D-091; docs/design/genetic-mutation.md). Its power's charge time is the
+# dominator's placeholder until the importer replaces it with the original's.
+yagntc:
+	Inherits: ^YuriSuperweapon
+	Buildable:
+		BuildPaletteOrder: 81
+		Description: actor-yagntc.description
+	DetonateWeaponPower:
+		OrderName: GeneticMutation
+		Icon: geneticmutator
+		ChargeInterval: 7500
+		Name: actor-nairon.grantexternalconditionpower-ironcurtain-name
+		Description: actor-yagntc.power-description
+		DisplayTimerRelationships: Ally, Neutral, Enemy
+		DisplayRadarPing: True
+		PauseOnCondition: lowpower
+		Weapon: MutateExplosion
+
+# Psychic sensor: the Yuri side's radar (D-093, docs/design/psychic-reveal.md), whose hand-written prerequisites
+# replace the base mod's Soviet ones. It grants radar and its own name, gives the radar map while powered, and a spy
+# who enters it resets its owner's map, as the Soviet radar tower does. While powered it shows its owner the attack
+# orders of enemy units near it (D-094). Its power, the psychic reveal, lifts the shroud from an area for a while
+# (D-095), and charges with power or without, as the spy plane does; the ring of a move order flashes where it is aimed,
+# as at the target of the RA mod's sonar pulse. Its sight, power, cost, health and armor, the reach of its detection of
+# cloaked units and of the orders it shows, and the reveal's charge time, name and radius come from the importer, the
+# reveal's charge time and name the spy plane's until then; its crew are initiates.
+napsis:
+	Buildable:
+		Queue: Building
+		BuildPaletteOrder: 60
+		Prerequisites: refinery, ~structures.yuri
+		Description: actor-napsis-radar.description
+	ProvidesPrerequisite@radar:
+		Prerequisite: radar
+	ProvidesPrerequisite@default:
+	ProvidesRadar:
+		RequiresCondition: !lowpower
+	Targetable:
+		TargetTypes: Ground, C4, DetonateAttack, Structure, SpyInfiltrate
+	InfiltrateForExploration:
+		Types: SpyInfiltrate
+		InfiltrationNotification: BuildingInfiltratedRadarSabotaged
+		InfiltratedNotification: RadarSabotaged
+	RevealsAttackOrders:
+		RequiresCondition: !lowpower
+	SpawnActorPower@psychicreveal:
+		OrderName: PsychicReveal
+		Icon: psychicreveal
+		ChargeInterval: 3750
+		Name: csf-name-spyp
+		Description: actor-napsis-psychicreveal.description
+		Actor: camera.psychicreveal
+		LifeTime: 150
+		EffectImage: moveflsh
+		EffectSequence: idle
+		EffectPalette: moveflash
+	SupportPowerChargeBar:
+	SpawnSurvivors:
+		Actors: init, init, init
+
+# The psychic reveal's camera, which sees the area within its range for the reveal's owner while it stands,
+# as long as the spy plane's camera (D-095); its range comes from the importer.
+camera.psychicreveal:
+	Inherits: CAMERA

@@ -66,8 +66,8 @@ def test_the_rules_importer_reads_what_each_actor_inherits(tmp_path: pathlib.Pat
     rules.write_text(PSIONIC_RULES, encoding="utf-8")
     index = tmp_path / "index.json"
     actors = {name: _node(Berserkable=_node()) for name in ("tsire", "tscion")}
-    shapes = {"tsire": [["Berserkable", None]], "tscion": [["Inherits", "tsire"]]}
-    index.write_text(json.dumps({"actors": actors, "weapons": {}, "shapes": shapes}), encoding="utf-8")
+    own = {"tsire": [["Berserkable", None]], "tscion": [["Inherits", "tsire"]]}
+    index.write_text(json.dumps({"actors": actors, "weapons": {}, "own": own}), encoding="utf-8")
     output = tmp_path / "out" / "rules.yaml"
 
     code = r.main(

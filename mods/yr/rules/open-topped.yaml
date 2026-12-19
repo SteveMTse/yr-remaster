@@ -123,6 +123,13 @@ boris:
 		Weapon: AKME
 		RequiresCondition: rank-elite
 
+# The brute punches out of an open-topped carrier at what is within its fists' reach.
+brute:
+	Armament@opentopped:
+		Weapon: Punch
+	Armament@elite-opentopped:
+		Weapon: PunchE
+
 # The virus fires its own guns through the sniper's armaments, which it inherits.
 virus:
 	Armament@opentopped:

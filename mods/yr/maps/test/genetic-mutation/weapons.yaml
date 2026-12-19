@@ -1,0 +1,9 @@
+# The blast's spread and falloff are the test's own, whatever the import gives it: everything within two cells of the
+# cell it is used on takes at least nine tenths of its damage, which kills any soldier, and nothing beyond takes any.
+# Its Versus spares the map's vehicle armor.
+MutateExplosion:
+	Warhead@1Dam: SpreadDamage
+		Range: 0, 2c0
+		Falloff: 100, 90
+		Versus:
+			TestVehicle: 0
