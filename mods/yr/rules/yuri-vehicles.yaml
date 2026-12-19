@@ -359,8 +359,9 @@ disk:
 		Description: actor-disk.description
 	Selectable:
 		Bounds: 2413, 2896, 0, -482
+	# As high as upstream's Kirov: lower, a building that it drains would hide it.
 	Aircraft:
-		CruiseAltitude: 2048
+		CruiseAltitude: 5600
 		TurnSpeed: 20
 		Speed: 60
 		Voice: Move

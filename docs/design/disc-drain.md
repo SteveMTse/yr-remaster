@@ -98,6 +98,9 @@ None of these is typed here.
   its turret. `WithSpinningVoxel` draws the dome and turns it all the time, as the original
   turns the turret of a type with `TurretSpins`. It is drawing only: ours fires its laser in
   any direction (`FacingTolerance`), so no shot waits for the dome.
+- It flies as high as upstream's Kirov. The engine hides what is behind a building, and a disc
+  that flies lower counts as behind the one that it drains. M5c takes its height, as every
+  jumpjet's, from the game's files (D-134).
 - How fast the original turns it isn't documented. Ours takes the speed at which EA's first
   Red Alert turns a radar dish, 8 of its 256 facings a frame, which is 32 of OpenRA's 1,024.
 - The original's laser draws a ring of light around the disc while it charges, and its beam
