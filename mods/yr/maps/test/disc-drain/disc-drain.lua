@@ -1,7 +1,8 @@
 --[[
    Regression test for the floating disc's drain (disk, docs/design/disc-drain.md): a disc ordered to attack a
-   drainable building hovers over it and drains it, putting its owner out of power or taking his money for the disc's
-   owner, and lets go when the disc dies or changes hands, or the building does.
+   drainable building hovers over it and drains it, putting its owner out of power, taking his money for the disc's
+   owner or leaving the building itself without power, and lets go when the disc dies or changes hands, or the building
+   does.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py disc-drain
@@ -27,18 +28,21 @@
      frozen-plant-not-drained    a plant a temporal beam holds can't be drained;
      ally-plant-left-alone       a disc drains an ally's plant only when forced to;
      money-and-power             a building drained for both gives both;
-     frozen-mid-drain-lets-go    a refinery a temporal beam takes hold of mid-drain pays nothing more.
+     frozen-mid-drain-lets-go    a refinery a temporal beam takes hold of mid-drain pays nothing more;
+     defence-goes-dark           a drained Tesla coil stops striking, and strikes again once the disc lets it go;
+     charged-coil-strikes-on     a Tesla coil that its troopers charge strikes on while a disc drains it.
    Each case runs after the last, and its verdict starts the next once every outage has ended, so a failed case stops
    the later ones. The camera looks at each case's building as it starts, so a run can also be watched.
 
    The map's rules and weapons fix the numbers the cases count on: what a building pays and how often, the drain's
-   reload, which gives its window, the laser's reach and damage, and the health and armour of what it burns.
+   reload, which gives its window, the laser's reach and damage, the health and armour of what it burns, and the coil's
+   reach, damage and the time it takes to charge.
 ]]
 
 -- luacheck: read globals DrainsPowerPlant DrainsMoneyRefinery LaserSparesRefinery BesideRefinery
 -- luacheck: read globals TwoDiscsRefinery PoorRefinery DiscDeathRefinery ControlledRefinery CapturedRefinery
 -- luacheck: read globals SpyOutageRefinery OutageEndsPlant FrozenPlant AllyPlant MoneyAndPowerBarracks
--- luacheck: read globals FrozenRefinery YardDepot
+-- luacheck: read globals FrozenRefinery YardDepot DarkCoil
 
 Tester = Player.GetPlayer("Tester")
 Friend = Player.GetPlayer("Friend")
@@ -46,6 +50,9 @@ Enemy = Player.GetPlayer("Enemy")
 
 -- Where a lane's disc starts: three cells west of its building's corner cell, beyond the drain's reach.
 DiscOffset = CVec.New(-3, 0)
+
+-- Where the coil's cases create their tank, in the coil's reach and out of the disc's way.
+TankOffset = CVec.New(2, 1)
 
 -- Where laser-hits-others creates its gun, which the map can't place holding its fire.
 LaserLane = CPos.New(80, 8)
@@ -69,7 +76,8 @@ SettleDelay = DateTime.Seconds(1)
 -- A disc flies the few cells over its building and drains it within a few seconds.
 DrainTimeout = DateTime.Seconds(10)
 
--- Long enough for a drain that would take money or power to have taken it several times over.
+-- Long enough for a drain that would take money or power to have taken it several times over, and for a coil with power
+-- to have struck.
 HoldDelay = DateTime.Seconds(4)
 
 -- Every outage has ended by then: a drain's a window after its last shot, a spy's when its time runs out.
@@ -627,14 +635,87 @@ RunFrozenMidDrainLetsGo = function(onDone)
 	end)
 end
 
+-- Orders the disc to drain the coil, and calls onDrained once it has held the coil for a window: the first hit of a
+-- drain comes within its reload of the disc's reaching its building. Fails the case if the disc never reaches it.
+WhenCoilDrained = function(case, disc, coil, onDrained)
+	disc.Attack(coil, true, false)
+	TestMap.Poll(1, DrainTimeout, function() return disc.Location == coil.Location end, function()
+		Trigger.AfterDelay(Window, onDrained)
+	end, function()
+		TestMap.Report(case, false, "the disc never reached the coil")
+	end)
+end
+
+-- True once the coil has struck the tank since it was last whole.
+IsStruck = function(tank)
+	return tank.Health < tank.MaxHealth
+end
+
+-- A drained building that gives neither money nor power goes without power itself: the coil, which strikes the tank
+-- beside it until the disc comes, stops for as long as the disc drains it, and strikes again once the disc lets go.
+RunDefenceGoesDark = function(onDone)
+	local case = "defence-goes-dark"
+	local coil = DarkCoil
+	TestMap.Look(coil.Location)
+
+	local disc = CreateDisc(coil)
+	local tank = CreateHoldingFire("htnk", Tester, coil.Location + TankOffset)
+	TestMap.Poll(1, DrainTimeout, function() return IsStruck(tank) end, function()
+		WhenCoilDrained(case, disc, coil, function()
+			tank.Health = tank.MaxHealth
+			Trigger.AfterDelay(HoldDelay, function()
+				if IsStruck(tank) then
+					TestMap.Report(case, false, "the coil struck the tank while the disc drained it")
+					return
+				end
+
+				disc.Stop()
+				TestMap.Poll(1, DrainTimeout, function() return IsStruck(tank) end, function()
+					Pass(case, "drained, the coil stopped striking, and struck again once the disc let it go", { disc, tank },
+						onDone)
+				end, function()
+					TestMap.Report(case, false, "the coil never struck again after the drain")
+				end)
+			end)
+		end)
+	end, function()
+		TestMap.Report(case, false, "the coil never struck the tank")
+	end)
+end
+
+-- Tesla troopers keep a coil working without power, its base's or its own: charged, the coil strikes on while the
+-- disc drains it.
+RunChargedCoilStrikesOn = function(onDone)
+	local case = "charged-coil-strikes-on"
+	local coil = DarkCoil
+	TestMap.Look(coil.Location)
+
+	local disc = CreateDisc(coil)
+	local tank = CreateHoldingFire("htnk", Tester, coil.Location + TankOffset)
+	Trigger.AfterDelay(SettleDelay, function()
+		-- Charged as a Tesla trooper's charge does it.
+		local charge = coil.GrantCondition("charged")
+		WhenCoilDrained(case, disc, coil, function()
+			tank.Health = tank.MaxHealth
+			TestMap.Poll(1, HoldDelay, function() return IsStruck(tank) end, function()
+				coil.RevokeCondition(charge)
+				Pass(case, "charged, the coil struck the tank while the disc drained it", { disc, tank }, onDone)
+			end, function()
+				TestMap.Report(case, false, "the drain stopped a coil its troopers charge")
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("disc-drain", { "drains-power", "drains-money", "laser-spares-drainable", "laser-hits-others",
 		"beside-drains-nothing", "yard-drains", "two-discs-two-drains", "poor-owner-pays-what-it-has",
 		"outage-ends-after-drain", "disc-death-stops-drain", "controlled-disc-lets-go", "captured-building-lets-go",
 		"spy-outage-kept", "frozen-plant-not-drained", "ally-plant-left-alone", "money-and-power",
-		"frozen-mid-drain-lets-go" })
+		"frozen-mid-drain-lets-go", "defence-goes-dark", "charged-coil-strikes-on" })
 	TestMap.RunInTurn({ RunDrainsPower, RunDrainsMoney, RunLaserSparesDrainable, RunLaserHitsOthers,
 		RunBesideDrainsNothing, RunYardDrains, RunTwoDiscsTwoDrains, RunPoorOwnerPaysWhatItHas,
 		RunOutageEndsAfterDrain, RunDiscDeathStopsDrain, RunControlledDiscLetsGo, RunCapturedBuildingLetsGo,
-		RunSpyOutageKept, RunFrozenPlantNotDrained, RunAllyPlantLeftAlone, RunMoneyAndPower, RunFrozenMidDrainLetsGo })
+		RunSpyOutageKept, RunFrozenPlantNotDrained, RunAllyPlantLeftAlone, RunMoneyAndPower, RunFrozenMidDrainLetsGo,
+		RunDefenceGoesDark, RunChargedCoilStrikesOn })
 end

@@ -80,7 +80,9 @@ _GENERAL_ROW_OPTIONAL = frozenset({"with_trait", "section", "actor"})
 
 _GENERAL_WEAPON_ROW_KEYS = frozenset({"prefix", "weapon"})
 _GAS_ROW_KEYS = frozenset({"animation", "link", "weapon", "pulse"})
-_DRAIN_ROW_KEYS = frozenset({"ini", "list", "trait", "refinery", "power", "section", "amount", "interval"})
+_DRAIN_ROW_KEYS = frozenset(
+    {"ini", "list", "trait", "refinery", "power", "section", "amount", "interval", "condition"}
+)
 _GENERAL_WEAPON_ROW_OPTIONAL = frozenset({"section", "spread", "requires_flag"})
 _RANGE_BONUS_ROW_KEYS = frozenset({"section", "ini", "weapon_keys", "trait", "field"})
 
@@ -401,12 +403,13 @@ class GattlingRow:
 
 @dataclass(frozen=True)
 class DrainRow:
-    """What the disc's drain takes from the owner of a building its rules call drainable
+    """What the disc's drain does to a building its rules call drainable, and to its owner
     (docs/design/disc-drain.md).
 
     A building of `list` whose section's `ini` flag is true, and so has `trait` from a `[[flag_inherit]]` row,
-    pays money when its `refinery` flag is true: `section`'s `amount` every `interval` frames. It goes out of
-    power when its `power` isn't negative, a missing one reading as 0.
+    pays money when its `refinery` flag is true: `section`'s `amount` every `interval` frames. Its owner goes
+    out of power when its `power` isn't negative, a missing one reading as 0. A building that gives neither
+    has `condition` while it is drained, which puts it alone out of power.
     """
 
     ini: str
@@ -417,6 +420,7 @@ class DrainRow:
     section: str
     amount: str
     interval: str
+    condition: str
 
 
 @dataclass(frozen=True)
@@ -2139,7 +2143,8 @@ def _import_drains(
     tree: Tree,
     summary: ImportSummary,
 ) -> None:
-    """Write what the disc's drain takes from each drainable building's owner into the building's drain trait.
+    """Write what the disc's drain does to each drainable building, and takes from its owner, into the
+    building's drain trait.
 
     It runs after the `[[flag_inherit]]` rows, so that the template that brings the trait comes first in the
     building's node, and the template's hand-written fields don't override the imported ones.
@@ -2162,14 +2167,19 @@ def _import_drains(
 def _drain_fields(
     row: DrainRow, section: IniSection, damage: IniSection | None, actor_key: str, summary: ImportSummary
 ) -> dict[str, str]:
-    """The drain trait's fields for one drainable building: the money a refinery pays, and the outage of one
-    whose power isn't negative."""
+    """The drain trait's fields for one drainable building: the money a refinery pays, the outage of one whose
+    power isn't negative, and the condition of one that is neither."""
     if row.refinery in section:
         summary.use(section, row.refinery)
-    fields = _drain_money(row, damage, actor_key, summary) if _is_set(section, row.refinery) else {}
+    refinery = _is_set(section, row.refinery)
+    fields = _drain_money(row, damage, actor_key, summary) if refinery else {}
     power = _read(section, row.power, "integer", summary) if row.power in section else "0"
-    if power is not None and int(power) >= 0:
+    if power is None:
+        return fields
+    if int(power) >= 0:
         fields["PowerOutage"] = "true"
+    elif not refinery:
+        fields["Condition"] = row.condition
     return fields
 
 

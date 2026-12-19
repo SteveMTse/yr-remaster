@@ -7,6 +7,19 @@ DiskLaser:
 		Versus:
 			Heavy: 100
 
+# The coil's bolts, its own and a charged coil's, hurt a heavy target, and reach six cells, no farther than its lane.
+CoilBolt:
+	Range: 6c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 25
+		Versus:
+			Heavy: 100
+
+OPCoilBolt:
+	Range: 6c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 35
+
 # A drain shot holds the building for twice the drain's reload: the script's Window.
 DiskDrainAbove:
 	ReloadDelay: 20

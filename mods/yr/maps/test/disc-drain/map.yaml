@@ -110,6 +110,9 @@ Actors:
 	YardDepot: nadept
 		Owner: Enemy
 		Location: 78,44
+	DarkCoil: tesla
+		Owner: Enemy
+		Location: 94,44
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 

@@ -17,9 +17,10 @@ namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("Lets a DrainWarhead drain the building. Every CashInterval ticks that a drain holds it, the building's owner pays",
 		"the drainer's owner CashAmount, or what it has if less, from its cash and stored resources. With PowerOutage, each",
-		"drain puts the building's owner out of power for its window, unless an outage with longer left is running. A",
-		"drainer that dies, leaves the world or changes hands lets go at once, and every drainer lets go when the building",
-		"changes hands or the trait is disabled.")]
+		"drain puts the building's owner out of power for its window, unless an outage with longer left is running. With",
+		"Condition, the building has the condition for as long as any drain holds it. A drainer that dies, leaves the world",
+		"or changes hands lets go at once, and every drainer lets go when the building changes hands or the trait is",
+		"disabled.")]
 	public class DrainableInfo : ConditionalTraitInfo, Requires<BuildingInfo>
 	{
 		[Desc("Money the building's owner pays each drainer's owner every CashInterval ticks.")]
@@ -30,6 +31,10 @@ namespace OpenRA.Mods.YR.Traits
 
 		[Desc("Put the building's owner out of power while it is drained.")]
 		public readonly bool PowerOutage = false;
+
+		[GrantedConditionReference]
+		[Desc("Condition granted to the building while it is drained. None if empty.")]
+		public readonly string Condition = null;
 
 		public override void RulesetLoaded(Ruleset rules, ActorInfo ai)
 		{
@@ -59,6 +64,7 @@ namespace OpenRA.Mods.YR.Traits
 		PlayerResources ownerResources;
 		PowerManager ownerPower;
 		Action<Target> pay;
+		int conditionToken = Actor.InvalidConditionToken;
 
 		public Drainable(DrainableInfo info)
 			: base(info)
@@ -83,7 +89,8 @@ namespace OpenRA.Mods.YR.Traits
 
 		/// <summary>
 		/// Holds the building with <paramref name="drainer"/>'s drain for <paramref name="window"/> ticks, as each of its
-		/// hits does, and puts its owner out of power for as long if the trait says so and no longer outage is running.
+		/// hits does, gives the building the condition it has while drained, and puts its owner out of power for as long if
+		/// the trait says so and no longer outage is running.
 		/// </summary>
 		public void Drain(Actor self, Actor drainer, int window)
 		{
@@ -92,6 +99,7 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			holds.Hold(drain, self.World.WorldTick + window, CanHold);
+			UpdateCondition(self);
 
 			// A longer outage keeps its own time left, so a spy's is never cut short by a shorter one.
 			if (Info.PowerOutage && ownerPower != null && ownerPower.PowerOutageRemainingTicks < window)
@@ -104,19 +112,35 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			holds.Tick(self.World.WorldTick, CanHold, pay);
+			UpdateCondition(self);
 		}
 
 		void INotifyOwnerChanged.OnOwnerChanged(Actor self, Player oldOwner, Player newOwner)
 		{
 			// A building that changes hands goes free: the new owner owes nothing for the old one's drains, and a disc
 			// still over it holds it again with its next hit.
-			holds.LetGo();
+			LetGo(self);
 			CacheOwner(self);
 		}
 
 		protected override void TraitDisabled(Actor self)
 		{
+			LetGo(self);
+		}
+
+		void LetGo(Actor self)
+		{
 			holds.LetGo();
+			UpdateCondition(self);
+		}
+
+		void UpdateCondition(Actor self)
+		{
+			var isGranted = conditionToken != Actor.InvalidConditionToken;
+			if (string.IsNullOrEmpty(Info.Condition) || holds.IsHeld == isGranted)
+				return;
+
+			conditionToken = isGranted ? self.RevokeCondition(conditionToken) : self.GrantCondition(Info.Condition);
 		}
 
 		void CacheOwner(Actor self)

@@ -1,6 +1,6 @@
 """Tests for the rows of tools/import/rules_from_ini.py that mark the buildings the floating disc's
-drain targets and what it takes from their owners (M4g), through the committed table on small rules
-of ours."""
+drain targets, and what it does to them and takes from their owners (M4g), through the committed table on
+small rules of ours."""
 
 from __future__ import annotations
 
@@ -94,8 +94,10 @@ def test_drainable_building_with_power_not_negative_goes_out_of_power(name: str)
     assert ACTORS[name] == {"Inherits@drainable": "^Drainable", "Drainable": {"PowerOutage": "true"}}
 
 
-def test_drainable_building_with_negative_power_takes_only_the_template() -> None:
-    assert ACTORS["tbunker"] == {"Inherits@drainable": "^Drainable"}
+def test_drainable_building_that_is_neither_goes_without_power_itself() -> None:
+    """A building that uses power and is no refinery gives its owner's enemy neither: while it is drained it
+    has the condition of a base low on power, alone."""
+    assert ACTORS["tbunker"] == {"Inherits@drainable": "^Drainable", "Drainable": {"Condition": "lowpower"}}
 
 
 @pytest.mark.parametrize("name", ["tplain", "tmine"])
@@ -122,6 +124,7 @@ def test_what_a_drain_reads_of_a_building_counts_as_used() -> None:
 
 
 def test_without_combat_damage_the_refinery_takes_no_money() -> None:
+    """Nor does it go without power in its place: it is still a refinery."""
     old = "[CombatDamage]\nDrainMoneyAmount=7\nDrainMoneyFrameDelay=45\n"
     assert old in RULES
     actors, _, summary = _import_with(COMMITTED, RULES.replace(old, ""), INDEX)
@@ -175,7 +178,9 @@ def test_money_the_trait_takes_is_written(money: str, drainable: dict[str, str])
     assert not any(note.startswith("[CombatDamage] DrainMoneyAmount") for note in summary.kept)
 
 
-def test_power_that_is_not_a_whole_number_gives_no_power_outage() -> None:
+def test_power_that_is_not_a_whole_number_gives_no_mode() -> None:
+    """Whether the building gives its power or goes without it can't be told, so the drain does nothing to it,
+    and the summary says why."""
     old = "Power=150"
     assert old in RULES
     actors, _, summary = _import_with(COMMITTED, RULES.replace(old, "Power=much"), INDEX)

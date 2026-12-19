@@ -5,8 +5,8 @@ World:
 		Briefing: Regression test for the floating disc's drain. Runs by itself and writes its results to lua.log.
 
 # The map's drainable buildings, whatever the import makes them: the plants put their owner out of power, the Soviet
-# refinery and service depot take the script's CashAmount from their owner every CashInterval ticks, and the Allied
-# refinery and the Soviet barracks do both.
+# refinery and service depot take the script's CashAmount from their owner every CashInterval ticks, the Allied
+# refinery and the Soviet barracks do both, and the Tesla coil goes without power itself.
 napowr:
 	Inherits@drainable: ^Drainable
 	Drainable:
@@ -57,6 +57,18 @@ nadept:
 		CashAmount: 35
 		CashInterval: 15
 		PowerOutage: false
+
+# The coil's power is the drain's to take alone, whatever Enemy's plants give, and it charges again a second after its
+# last bolt, so that it strikes the tank beside it well within the script's HoldDelay.
+tesla:
+	Inherits@drainable: ^Drainable
+	Drainable:
+		CashAmount: 0
+		PowerOutage: false
+		Condition: lowpower
+	-GrantConditionOnPowerState@LOWPOWER:
+	AttackTesla:
+		ReloadDelay: 25
 
 # A building no drain takes anything from, whatever the import makes it: its drainable target type is one no weapon
 # names. The laser burns it, and the tank beside it, by its damage a shot.

@@ -394,10 +394,12 @@ parser, and our tools stay dependency-free.
   tick is left out and reported; a chain that can't be followed stops the import.
 - **The disc's drain** (`[[drain]]`, `[[flag_inherit]]`, D-124, D-125): a building of
   `BuildingTypes` whose section sets `Drainable` inherits `^Drainable`, and the row then
-  writes what the drain takes from its owner: for a refinery `[CombatDamage]`'s
-  `DrainMoneyAmount` every `DrainMoneyFrameDelay`, and for a building whose `Power` isn't
-  negative its power. A pair the trait refuses, an amount below 0 or one without an
-  interval of a tick or more, is left out and reported, and the refinery pays nothing.
+  writes what the drain does: from a refinery's owner it takes `[CombatDamage]`'s
+  `DrainMoneyAmount` every `DrainMoneyFrameDelay`, and from the owner of a building whose
+  `Power` isn't negative its power; a building that is neither has the row's `condition`,
+  low power of its own, while it is drained. A pair the trait refuses, an amount below 0 or
+  one without an interval of a tick or more, is left out and reported, and the refinery pays
+  nothing.
 - **Effect animations** (`[[effect]]` of `art_sequences.toml`, D-126): an effect's image
   takes the animation that a rules key names, or a particle of that animation's chain, as
   its one sequence (`effect_sequences.py`). The virus's death, its two puffs and the drain

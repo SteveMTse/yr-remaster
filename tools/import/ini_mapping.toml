@@ -838,8 +838,9 @@ weapon = "VirusCloudLate"
 pulse = "VirusPuffLate"
 
 # A building the game's rules call drainable takes the template the disc's drain targets, and what the drain
-# takes from its owner: money from a refinery, at [CombatDamage]'s rate, and power from one whose power isn't
-# negative (docs/design/disc-drain.md). The drain row runs after the template's.
+# does: it takes money from a refinery's owner, at [CombatDamage]'s rate, and power from the owner of one whose
+# power isn't negative; any other goes without power itself, which is the condition the row names
+# (docs/design/disc-drain.md). The drain row runs after the template's.
 [[flag_inherit]]
 ini = "Drainable"
 list = "BuildingTypes"
@@ -857,3 +858,4 @@ power = "Power"
 section = "CombatDamage"
 amount = "DrainMoneyAmount"
 interval = "DrainMoneyFrameDelay"
+condition = "lowpower"

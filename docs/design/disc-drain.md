@@ -2,13 +2,15 @@
 
 The Yuri side's floating disc (`disk`) is a hovering craft with a laser for units and
 aircraft. Over an enemy's power plant it drains the power, putting the enemy's base out of
-power as a spy does; over an enemy's refinery it drains money into its owner's account.
+power as a spy does; over an enemy's refinery it drains money into its owner's account; any
+other building it can drain, such as a defence that needs power, it puts out of power alone.
 This note fixes the approach, the interfaces and the tests before any of it is built.
 
 Sources: the engine's code, read in its source; ModEnc's public pages on `DrainWeapon`,
 `Drainable`, `DrainMoneyAmount`, `DrainMoneyFrameDelay`, `DrainAnimationType`,
-`BalloonHover` and `Vertical`; upstream's Kirov; Wenbo's files, through the importer, for
-every number and for which buildings can be drained. None of these is typed here.
+`BalloonHover`, `Vertical`, `Powered` and `ElectricAssault`; upstream's Kirov; Wenbo's files,
+through the importer, for every number and for which buildings can be drained. None of these
+is typed here.
 
 ## What the original does (ModEnc)
 
@@ -21,6 +23,8 @@ every number and for which buildings can be drained. None of these is typed here
   owner to the firer's. Against one whose `Power` isn't negative, it puts the building's
   owner out of power for as long as it keeps at it, as a spy in a power plant does.
   Against any other drainable building, it puts the building itself into low power.
+- A building that needs power doesn't fire its weapons while its power is low, unless two
+  units with an `ElectricAssault` warhead, such as Tesla troopers at a coil, charge it.
 - While it drains, the firer shows `[CombatDamage] DrainAnimationType`.
 
 ## What upstream does
@@ -39,6 +43,10 @@ every number and for which buildings can be drained. None of these is typed here
   (`PowerManager.cs:190`). Nothing else can end it early, and the time left can be read
   (`PowerOutageRemainingTicks`). Upstream's spy calls it for its `Duration`
   (`InfiltrateForPowerOutage`).
+- **Low power.** Each building that needs power has the condition `lowpower` while its
+  owner's power is low (`GrantConditionOnPowerState`), and what stops then, such as a
+  defence's attack, pauses on it. The Tesla coil doesn't take the condition while a trooper's
+  charge holds it (`charged`).
 - **Money.** A player's cash and stored ore together pay; `InfiltrateForCash` takes a share
   of both from the victim (`TakeCash`) and gives it to the spy's owner (`GiveCash`).
 - **Held targets.** M3c's temporal beam holds its target for twice its reload from each
@@ -72,12 +80,16 @@ every number and for which buildings can be drained. None of these is typed here
   - **Power:** each drain shot puts the building's owner out of power for the hold's
     window, unless an outage with longer left is running (D-125), so a spy's outage is
     never cut short. The outage ends a window after the last shot.
+  - **The building's own power:** for as long as any disc holds it, the building has the
+    condition `lowpower`, as if its base were low on power, and so stops what its rules stop
+    then; its owner's other buildings keep their power. A Tesla coil that its troopers charge
+    goes on working, as it does in a base that is low on power.
 - While it drains, the disc shows the drain animation: each drain that takes grants the
   disc its `ExternalCondition@draining` for the hold's window, and `WithIdleOverlay@drain`
   needs it, so the animation shows only over a building it drains.
-- The import marks the buildings the game's files call drainable, and gives each the
-  money or the power mode its files give it. A drainable building that is neither isn't
-  drained, where the original puts the building itself into low power (open question 2).
+- The import marks the buildings the game's files call drainable, and gives each the modes
+  its files give it: money for a refinery, its owner's power for one whose power isn't
+  negative, and the building's own power for one that is neither.
 
 ## Edge cases
 
@@ -102,6 +114,8 @@ every number and for which buildings can be drained. None of these is typed here
 | The building is sold or destroyed while drained | The drain ends with it | The trait goes with the actor | none |
 | An iron curtain covers the drained building | The drain goes on | The curtain stops damage, and the drain does none; whether the original's stops its drain isn't known | none |
 | A building drainable for money and power | Both | Each mode on its own | `money-and-power` |
+| A disc attacks a defence that gives neither | It stops firing, and fires again once the disc lets go | It has `lowpower` while a disc holds it | `defence-goes-dark` |
+| Tesla troopers charge the coil a disc drains | It fires on | Its attack pauses on `lowpower` only while it isn't `charged` | `charged-coil-strikes-on` |
 
 ## Alternatives
 
@@ -112,8 +126,9 @@ every number and for which buildings can be drained. None of these is typed here
   reload, where the original's is its own frame delay.
 - **`TriggerPowerOutage` every shot, unconditionally**: it would cut a spy's longer
   outage short (D-125).
-- **Low power for the building itself** (the original's default mode): it waits for a
-  building that needs it (open question 2).
+- **An outage of the building's own for the third mode**, a low-power state kept by a trait
+  of ours: the rules already say what each building stops when its power is low, by one
+  condition, so the drain only has to give it.
 - **`GrantConditionOnAttack`** for the drain animation: it shows the animation whenever the
   drain fires, also beside a building, and its delay would be a number of ours to keep
   longer than the import's reload.
@@ -125,22 +140,26 @@ every number and for which buildings can be drained. None of these is typed here
 - **`DrainWarhead`** (`OpenRA.Mods.YR/Warheads/DrainWarhead.cs`): `Warhead`; like
   `TemporalWarhead`, acts on the actor the weapon was aimed at, needs a firer, and needs
   the weapon's `ReloadDelay` to be at least one. Calls `Drainable.Drain(self, firer,
-  window)` when the firer's cell is one the building occupies, and then grants the firer
-  its `FirerCondition`, if the warhead names one, for the window.
+  window)` when the firer is over a cell of the building's footprint, passable or not, and
+  then grants the firer its `FirerCondition`, if the warhead names one, for the window.
 - **`Drainable`** (`OpenRA.Mods.YR/Traits/Drainable.cs`): `ConditionalTrait`, `ITick`,
-  `INotifyOwnerChanged`; fields `CashAmount`, `CashInterval`, `PowerOutage`. Its holds are
-  the pure `DrainHolds<TFirer>` (`OpenRA.Mods.YR/DrainHolds.cs`: each firer's window end
-  and ticks to its next payment), with NUnit tests.
+  `ISync` (how many drains hold it), `INotifyOwnerChanged`; fields `CashAmount`,
+  `CashInterval`, `PowerOutage`, `Condition` (granted to the building while any drain holds
+  it). Its holds are the pure `DrainHolds<TFirer>` (`OpenRA.Mods.YR/DrainHolds.cs`: each
+  firer's window end and ticks to its next payment), with NUnit tests.
 - **Rules:** `^Drainable` (`rules/defaults.yaml`): `Drainable` and `Targetable@drainable`
   (`TargetTypes: Drainable`), both of which a frozen building drops (`rules/frozen.yaml`,
   where `CheckFrozenActors` asks for them); `disk`
   (`rules/yuri-vehicles.yaml`), its weapons `DiskLaser`, `DiskLaserE`, `DiskDrain` and
   `DiskDrainAbove` (`weapons/zaps.yaml`), its `ExternalCondition@draining` and the drain
-  animation's overlay; the bot's Yuri vehicles.
+  animation's overlay; the Tesla coil's attack (`rules/frozen.yaml`) and powered overlay
+  (`rules/soviet-structures.yaml`), which go on at `lowpower` while it is `charged`; the bot's
+  Yuri vehicles.
 - **Importer** (`tools/import/ini_mapping.toml`, a block of M4g's): a `[[flag_inherit]]`
   row gives a building marked `Drainable` `^Drainable`, and a `[[drain]]` row after it
-  writes its `CashAmount` and `CashInterval` from `[CombatDamage]` when it is a refinery
-  and `PowerOutage` when its power isn't negative (`import_drains`). The disc's weapons
+  writes its `CashAmount` and `CashInterval` from `[CombatDamage]` when it is a refinery,
+  `PowerOutage` when its power isn't negative, and the row's `Condition` when it is neither
+  (`_import_drains`). The disc's weapons
   come through the usual weapon rows; the disc fires `DiskDrainAbove`, which inherits
   `DiskDrain`'s imported reload and keeps a reach of ours (D-124). The drain animation's
   image comes through an effect row that follows `[CombatDamage] DrainAnimationType`
@@ -157,7 +176,8 @@ case is shown to fail under a break of the rules.
 
 1. Does the original's outage end the moment the disc stops? Ours runs out within a
    window, two of the drain's reloads.
-2. The original puts a drainable building that is neither a refinery nor a power source
-   into low power itself; ours doesn't drain it.
+2. How many Tesla troopers keep a coil working without power? ModEnc says two, and a third
+   for the stronger bolt; upstream's coil does both for one. This is the coil's matter, not
+   the drain's.
 3. Does the original let a disc drain an ally's building when forced? Ours does, as any
    forced attack does.

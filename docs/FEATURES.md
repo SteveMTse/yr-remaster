@@ -161,7 +161,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `SCHP` | Nod | N | helicopter that deploys into ground artillery | M3 | done; test map `chopper` |
 | `JEEP` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `MIND` | ThirdSide | N | mind-controls several units; overload damages itself | M4 | done, test maps `mind-control`, `yuri-units` and `yuri-only` |
-| `DISK` | ThirdSide | N | hover craft that drains power and money | M4 | done, test map `disc-drain` |
+| `DISK` | ThirdSide | N | hover craft that drains power and money | M4 | partial: done, test map `disc-drain`; its voice and its sounds in M5 |
 | `UTNK` | Nod | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `ROBO` | GDI | N | unmanned tank, disabled without its powered control center | M3 | done; test map `robot` |
 | `YDUM` | — | N | listed without rules; nothing to build | — | skip |
