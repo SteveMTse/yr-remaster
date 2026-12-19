@@ -16,6 +16,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ini
 import miniyaml
 import rules_from_ini as r
+import sequences_from_art
 from test_csf import Entry, _table
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -496,6 +497,42 @@ def _csf_file(tmp_path: pathlib.Path, entries: list[Entry] | None = None) -> pat
     return csf
 
 
+# The art-drawn soldiers and buildings most tests list: two buildings, tplant and tyard, and one soldier.
+_ART_LIST = """\
+[ticks]
+stand = 80
+
+[[infantry]]
+image = "tman"
+art = "TMANART"
+
+[[building]]
+image = "tplant"
+art = "TPLANTART"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "tplantmk.shp"
+
+[[building]]
+image = "tyard"
+art = "TYARDART"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "tyardmk.shp"
+"""
+
+
+def _art_list_file(tmp_path: pathlib.Path, text: str = _ART_LIST) -> pathlib.Path:
+    """The art list for a command line: the test's own, never the committed one that milestones edit."""
+    art_list = tmp_path / "art_sequences.toml"
+    art_list.write_text(text, encoding="utf-8")
+    return art_list
+
+
 def _run_main(tmp_path: pathlib.Path, *extra: str) -> tuple[int, pathlib.Path, pathlib.Path]:
     rules = tmp_path / "rulesmd.ini"
     rules.write_bytes(RULES.encode("cp1252"))
@@ -506,6 +543,7 @@ def _run_main(tmp_path: pathlib.Path, *extra: str) -> tuple[int, pathlib.Path, p
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(rules_out), "--weapons-output", str(weapons_out), *extra,
         ]
@@ -607,6 +645,7 @@ def test_main_runs_the_engine_for_the_index(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--mod", "m", "--dotnet", "dn", "--dry-run",
             "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
         ]
@@ -1056,13 +1095,21 @@ def test_a_plant_whose_bonus_fails_to_convert_is_kept() -> None:
 _ART = "[TPLANTART]\nFoundation=3x2\n"
 
 
-def _footprints(rules: str, art: str, actors: dict[str, Any]) -> tuple[dict[str, Any], r.ImportSummary]:
-    """What importing the sizes of the buildings of `rules` from `art`, given `actors`, writes and reports."""
+def _footprints(
+    rules: str, art: str, actors: dict[str, Any], drawn: dict[str, str] | None = None
+) -> tuple[dict[str, Any], r.ImportSummary]:
+    """What importing the sizes of the buildings of `rules` from `art`, given `actors`, writes and reports;
+    `drawn` holds the images the sequence import draws from their art, each with its art section."""
     index, _ = r.index_from_json(_index(actors=actors))
     tree: miniyaml.Tree = {}
     summary = r.ImportSummary()
     r.import_footprints(
-        ini.parse_ini(rules, "rulesmd.ini"), ini.parse_ini(art, "artmd.ini"), index, tree, summary
+        ini.parse_ini(rules, "rulesmd.ini"),
+        ini.parse_ini(art, "artmd.ini"),
+        index,
+        tree,
+        summary,
+        drawn_from_art={} if drawn is None else drawn,
     )
     return _plain(tree), summary
 
@@ -1233,6 +1280,194 @@ def test_each_building_is_sized_once_and_only_when_the_mod_has_it() -> None:
     assert summary.kept == []
 
 
+# A building inherits another's size, two cells square, while its art may give it another.
+_TWO_BY_TWO = _node(Footprint=_node("xx xx"), Dimensions=_node("2,2"))
+
+# The rules of the tests of art-drawn buildings: one building, TPLANT, whose image _ART founds on 3x2.
+_PLANT = "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n"
+
+
+def test_a_building_drawn_from_its_art_takes_its_arts_size_over_the_one_it_inherits() -> None:
+    """The sequence import places its images over its art's foundation, so it must stand on those cells."""
+    shape = _node(UseTargetableCellsOffsets=_node("true"), Type=_rectangle("-1024, -1024", "1024, 1024"))
+    tree, summary = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(Building=_TWO_BY_TWO, HitShape=shape)},
+        {"tplant": "TPLANTART"},
+    )
+    rectangle = ("Rectangle", {"LocalYaw": "-128", "TopLeft": "-1536, -1024", "BottomRight": "1536, 1024"})
+    assert tree == {
+        "tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}, "HitShape": {"Type": rectangle}}
+    }
+    assert (summary.footprints, summary.kept) == (1, [])
+
+
+def test_a_building_drawn_from_its_art_is_sized_by_the_section_the_list_names() -> None:
+    """That section places its images, whatever section its Image key names."""
+    tree, _ = _footprints(
+        "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=OTHERART\n",
+        "[OTHERART]\nFoundation=2x2\n[TPLANTART]\nFoundation=3x2\n",
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+
+
+def test_a_building_drawn_from_one_cell_of_art_stands_on_one_cell() -> None:
+    """Unlike a building sized only because its rules leave it one cell, it is written at one cell too."""
+    tree, _ = _footprints(
+        _PLANT,
+        "[TPLANTART]\nFoundation=1x1\n",
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "x", "Dimensions": "1,1"}}}
+
+
+@pytest.mark.parametrize(("footprint", "dimensions"), [("xx= xx=", "3,2"), ("xxx xxx", "3, 2")])
+def test_a_building_drawn_from_its_art_that_has_its_size_already_keeps_its_footprint(
+    footprint: str, dimensions: str
+) -> None:
+    """Its rules' footprint already fits its art, and may leave a door to pass, as a factory's does."""
+    shape = _node(Type=_rectangle("-1024, -1024", "1024, 1024"))
+    building = _node(Footprint=_node(footprint), Dimensions=_node(dimensions))
+    tree, summary = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(Building=building, HitShape=shape)},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {}
+    assert (summary.footprints, summary.values, summary.kept) == (0, 0, [])
+
+
+def test_a_building_drawn_from_its_art_whose_size_changes_stands_on_every_cell_of_it() -> None:
+    """A door's cells at one size can't say where it goes at another, so the new one is solid (D-088)."""
+    tree, _ = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(Building=_node(Footprint=_node("x= x="), Dimensions=_node("2,2")))},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+
+
+@pytest.mark.parametrize("cell", ["0,0", "2,1", "1, 0"])
+def test_a_building_is_not_sized_over_one_of_its_exits(cell: str) -> None:
+    """The units it made would stand inside it, so it keeps the size its exits were placed beside."""
+    exits = {"Exit@door": _node(ExitCell=_node(cell))}
+    tree, summary = _footprints(
+        _PLANT, _ART, {"tplant": _node(Building=_TWO_BY_TWO, **exits)}, {"tplant": "TPLANTART"}
+    )
+    assert tree == {}
+    assert summary.kept == [
+        "tplant: its Exit@door would lie on its art's foundation, so its size stays hand-written"
+    ]
+
+
+def test_exits_beside_the_arts_foundation_or_without_a_cell_let_a_building_be_sized() -> None:
+    """Units leave by a cell beside the building; an exit with no cell serves aircraft, which need none."""
+    exits = {
+        "Exit": _node(ExitCell=_node("3, 1")),
+        "Exit@below": _node(ExitCell=_node("2,2")),
+        "Exit@left": _node(ExitCell=_node("-1,0")),
+        "Exit@above": _node(ExitCell=_node("0,-1")),
+        "Exit@pad": _node(SpawnOffset=_node("0,0,0")),
+    }
+    tree, summary = _footprints(
+        _PLANT, _ART, {"tplant": _node(Building=_TWO_BY_TWO, **exits)}, {"tplant": "TPLANTART"}
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+    assert summary.kept == []
+
+
+def test_a_building_of_one_cell_is_not_sized_over_one_of_its_exits() -> None:
+    """A building its rules leave at one cell is sized by the same rule as one drawn from its art."""
+    tree, summary = _footprints(
+        _PLANT, _ART, {"tplant": _node(Building=_node(), Exit=_node(ExitCell=_node("1,1")))}
+    )
+    assert tree == {}
+    assert summary.kept == [
+        "tplant: its Exit would lie on its art's foundation, so its size stays hand-written"
+    ]
+
+
+@pytest.mark.parametrize("cell", ["2", "2,1,0", "two,1"])
+def test_an_exit_cell_that_is_no_offset_is_an_error(cell: str) -> None:
+    """The engine's index never holds one, so one would mean the index is broken, not a building to skip."""
+    exits = {"Exit@door": _node(ExitCell=_node(cell))}
+    with pytest.raises(r.RulesImportError, match=r"^tplant: Exit@door: ExitCell '.*' is no cell offset$"):
+        _footprints(_PLANT, _ART, {"tplant": _node(Building=_TWO_BY_TWO, **exits)}, {"tplant": "TPLANTART"})
+
+
+def test_a_building_not_drawn_from_its_art_keeps_the_size_its_rules_give() -> None:
+    """Upstream's buildings draw their own images, placed for the sizes their rules give them."""
+    rules = "[BuildingTypes]\n1=TPLANT\n2=TPOST\n[TPLANT]\nImage=TPLANTART\n[TPOST]\nImage=TPOSTART\n"
+    actors = {"tplant": _node(Building=_TWO_BY_TWO), "tpost": _node(Building=_TWO_BY_TWO)}
+    tree, summary = _footprints(rules, _ART + "[TPOSTART]\nFoundation=3x3\n", actors, {"tplant": "TPLANTART"})
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+    assert summary.kept == []
+
+
+def test_an_image_drawn_from_art_that_no_building_type_names_is_reported() -> None:
+    """Its images would be placed over a foundation that no building stands on."""
+    tree, summary = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"TGhost": "TGHOSTART"},
+    )
+    assert tree == {}
+    assert summary.kept == [
+        "TGhost: drawn from its art's foundation, but no building of BuildingTypes, so nothing sizes it"
+    ]
+
+
+def test_an_actor_drawn_from_its_art_that_is_no_building_is_reported_and_left_alone() -> None:
+    """A size written for it would give it a Building trait of the import's making."""
+    tree, summary = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(HitShape=_node())},
+        {"tplant": "TPLANTART"},
+    )
+    assert tree == {}
+    assert summary.kept == ["tplant: drawn from its art's foundation, but it is no building"]
+
+
+def test_a_building_drawn_from_an_art_section_the_art_lacks_keeps_its_size_and_says_so() -> None:
+    tree, summary = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"tplant": "TGONEART"},
+    )
+    assert tree == {}
+    assert summary.kept == ["[TPLANT] art section TGONEART: missing, so its size stays hand-written"]
+
+
+def test_an_image_drawn_from_art_finds_its_actor_whatever_the_case() -> None:
+    """Every name the import matches, it matches without regard to case, as its sources spell them apart."""
+    tree, _ = _footprints(
+        _PLANT,
+        _ART,
+        {"tplant": _node(Building=_TWO_BY_TWO)},
+        {"TPlant": "TPLANTART"},
+    )
+    assert tree == {"tplant": {"Building": {"Footprint": "xxx xxx", "Dimensions": "3,2"}}}
+
+
+def test_the_art_list_gives_each_building_its_art_section() -> None:
+    assert r.buildings_drawn_from_art(_ART_LIST) == {"tplant": "TPLANTART", "tyard": "TYARDART"}
+
+
+def test_an_art_list_that_isnt_toml_is_refused() -> None:
+    """A list the importer can't read is an error rather than a list of no buildings."""
+    with pytest.raises(sequences_from_art.SequenceImportError, match=r"^list: "):
+        r.buildings_drawn_from_art("[[building]\n")
+
+
 # The support power and cost bonus tables of the mapping
 
 
@@ -1334,6 +1569,7 @@ def test_main_reports_powers_and_discounts(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index), "--mapping", str(mapping),
             "--rules-output", str(rules_out), "--weapons-output", str(weapons_out),
         ]
@@ -1356,6 +1592,7 @@ def test_main_reports_the_buildings_it_sized(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path, _ART)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(rules_out), "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
         ]
@@ -1364,6 +1601,63 @@ def test_main_reports_the_buildings_it_sized(
     written = rules_out.read_text(encoding="utf-8")
     assert "\ntplant:\n\tBuilding:\n\t\tFootprint: xxx xxx\n\t\tDimensions: 3,2\n" in written
     assert capsys.readouterr().out.splitlines()[1].endswith(" and 1 buildings' sizes")
+
+
+def _size_with_art_list(tmp_path: pathlib.Path, art_list: pathlib.Path) -> tuple[int, pathlib.Path]:
+    """The command line's exit code and rules output for one building, given `art_list`.
+
+    tplant inherits two cells square, its Image names a 4x2 section, and _ART_LIST names TPLANTART,
+    3x2, for it: the size written says which section the command line took, and no size that it took none.
+    """
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(b"[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=OTHERART\n")
+    index = tmp_path / "index.json"
+    index.write_text(_index(actors={"tplant": _node(Building=_TWO_BY_TWO)}), encoding="utf-8")
+    art = _art_file(tmp_path, "[OTHERART]\nFoundation=4x2\n" + _ART)
+    rules_out = tmp_path / "out" / "rules.yaml"
+    code = r.main(
+        [
+            "--rules", str(rules), "--art", str(art), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(art_list),
+            "--index", str(index),
+            "--rules-output", str(rules_out), "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
+        ]
+    )  # fmt: skip
+    return code, rules_out
+
+
+def test_main_sizes_a_listed_building_from_the_section_its_art_list_names(tmp_path: pathlib.Path) -> None:
+    """The list, not the building's Image, names the foundation that the sequence import draws it over."""
+    code, rules_out = _size_with_art_list(tmp_path, _art_list_file(tmp_path))
+    assert code == 0
+    written = rules_out.read_text(encoding="utf-8")
+    assert "\ntplant:\n\tBuilding:\n\t\tFootprint: xxx xxx\n\t\tDimensions: 3,2\n" in written
+
+
+def test_main_leaves_a_building_its_art_list_doesnt_name_at_its_size(tmp_path: pathlib.Path) -> None:
+    """A building whose images upstream draws keeps the size they were placed for, whatever its art says."""
+    other = _ART_LIST.replace('image = "tplant"', 'image = "tother"')
+    code, rules_out = _size_with_art_list(tmp_path, _art_list_file(tmp_path, other))
+    assert code == 0
+    assert "\ntplant:\n" not in rules_out.read_text(encoding="utf-8")
+
+
+def test_main_refuses_an_art_list_that_isnt_toml(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without the list it can't tell which buildings to size, so it writes nothing rather than guess."""
+    code, rules_out = _size_with_art_list(tmp_path, _art_list_file(tmp_path, "[[building]\n"))
+    assert code == 1
+    assert capsys.readouterr().err.startswith("rules_from_ini: list: ")
+    assert not rules_out.exists()
+
+
+def test_main_reports_a_missing_art_list(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The list is read as the rules are, so a missing file is an error that names it."""
+    code, rules_out = _size_with_art_list(tmp_path, tmp_path / "none.toml")
+    assert code == 1
+    assert "none.toml" in capsys.readouterr().err
+    assert not rules_out.exists()
 
 
 def test_main_reports_a_missing_art_file(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -1429,6 +1723,7 @@ def test_main_names_actors_from_the_string_tables_messages(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(csf),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(rules_out), "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),
         ]
@@ -1533,6 +1828,7 @@ def test_main_reports_a_heavy_occupier(tmp_path: pathlib.Path, capsys: pytest.Ca
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
         ]
@@ -1982,6 +2278,7 @@ def test_main_reports_the_spawners_and_missiles_it_loaded(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(tmp_path / "out" / "rules.yaml"),
             "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),

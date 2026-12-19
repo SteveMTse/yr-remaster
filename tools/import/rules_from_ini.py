@@ -25,6 +25,7 @@ import inheritance
 import mind_control
 import miniyaml
 import particles
+import sequences_from_art
 from conversions import (
     CONVERSIONS,
     OCCUPIER_CARGO_TYPE,
@@ -431,6 +432,18 @@ def _text(entry: dict[str, object], key: str, where: str) -> str:
     return value
 
 
+def _numbered_trait(entry: dict[str, object], key: str, where: str) -> str:
+    """A row's trait whose copies the import numbers, which must name an instance, `Trait@name`.
+
+    The import writes each copy as the trait with a number after it, and the engine would read a name with no
+    `@` as the name of a trait, which no trait has.
+    """
+    trait = _text(entry, key, where)
+    if "@" not in trait:
+        raise RulesImportError(f"{where}: {key} must name a trait instance, Trait@name, to number its copies")
+    return trait
+
+
 def _name_list(entry: dict[str, object], key: str, where: str) -> tuple[str, ...]:
     """One key of a row that must be a non-empty list of names."""
     names = entry[key]
@@ -602,7 +615,7 @@ def _overload_rows(data: dict[str, object]) -> tuple[OverloadRow, ...]:
             counts=_text(entry, "counts", where),
             damages=_text(entry, "damages", where),
             frames=_text(entry, "frames", where),
-            trait=_text(entry, "trait", where),
+            trait=_numbered_trait(entry, "trait", where),
             damage_types=_text(entry, "damage_types", where),
         )
         for where, entry in _entries(data, "overload", _OVERLOAD_ROW_KEYS)
@@ -615,7 +628,7 @@ def _occupant_power_rows(data: dict[str, object], known_lists: set[str]) -> tupl
         OccupantPowerRow(
             count=_text(entry, "count", where),
             amount=_text(entry, "amount", where),
-            trait=_text(entry, "trait", where),
+            trait=_numbered_trait(entry, "trait", where),
             lists=tuple(_known_list(name, known_lists, where) for name in _name_list(entry, "lists", where)),
         )
         for where, entry in _entries(data, "occupant_power", _OCCUPANT_POWER_ROW_KEYS)
@@ -1757,8 +1770,12 @@ def _stands_on_one_cell(node: Node) -> bool:
     if "Building" not in node.nodes:
         return False
     footprint = "".join((_current(node, "Building", "Footprint") or "x").split())
-    dimensions = "".join((_current(node, "Building", "Dimensions") or "1,1").split())
-    return footprint == "x" and dimensions == "1,1"
+    return footprint == "x" and _current_dimensions(node) == "1,1"
+
+
+def _current_dimensions(node: Node) -> str:
+    """The building's Dimensions without spaces, or the engine's one cell when its rules give none."""
+    return "".join((_current(node, "Building", "Dimensions") or "1,1").split())
 
 
 def _store_hit_shape(
@@ -1788,12 +1805,16 @@ def _store_hit_shape(
 
 
 def _foundation(
-    rules: IniFile, art: IniFile, type_name: str, summary: ImportSummary
+    rules: IniFile, art: IniFile, type_name: str, summary: ImportSummary, art_name: str | None = None
 ) -> tuple[int, int] | None:
-    """The building's size from its art section, or None, recorded as kept, when it has none to read."""
-    section = rules.section(type_name)
-    image = None if section is None else section.get("Image")
-    art_name = type_name if image is None else image.text
+    """The building's size from its art section, or None, recorded as kept, when it has none to read.
+
+    The art section is `art_name` when given, else the one the building's Image names, else its own name's.
+    """
+    if art_name is None:
+        section = rules.section(type_name)
+        image = None if section is None else section.get("Image")
+        art_name = type_name if image is None else image.text
     art_section = art.section(art_name)
     if art_section is None:
         summary.kept.append(f"[{type_name}] art section {art_name}: missing, so its size stays hand-written")
@@ -1812,32 +1833,101 @@ def _foundation(
 
 
 def import_footprints(
-    rules: IniFile, art: IniFile, actors: dict[str, Node], tree: Tree, summary: ImportSummary
+    rules: IniFile,
+    art: IniFile,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+    *,
+    drawn_from_art: dict[str, str],
 ) -> None:
-    """Write into `tree` the size of each one-cell building whose art's Foundation is bigger.
+    """Write into `tree` the size of each building that takes it from its art's Foundation.
 
-    A building's size is its Building trait's Footprint and Dimensions and the rectangle of its HitShape. One
-    cell is what a building's rules leave it when they give no size; a building whose rules give another
-    keeps everything as it stands.
+    A building's size is its Building trait's Footprint and Dimensions and the rectangle of its HitShape. A
+    building takes its art's size when its rules leave it one cell, which is what they leave a building that
+    they give no size. It takes it too, whatever size it inherits, when the sequence import places its images
+    over its art's foundation (D-041), so that it stands on the cells its images cover (D-088):
+    `drawn_from_art` maps each such building's image, its actor's name, to the art section the list names.
+    One whose rules give it that size already keeps their footprint, whose passable cells, such as a factory's
+    door, a solid one would close. Any other building keeps the size its rules give it, and so does one whose
+    new size would cover the cell of one of its exits, where the units it makes would be shut in.
     """
     folded = _by_folded_name(actors, "actor")
+    drawn = {image.casefold(): (image, art_name) for image, art_name in drawn_from_art.items()}
     for _, type_name in _listed_types(rules, ("BuildingTypes",)):
         actor_key = folded.get(type_name.casefold())
         if actor_key is None:
             continue
         node = actors[actor_key]
-        if not _stands_on_one_cell(node):
+        listed = drawn.pop(actor_key.casefold(), None)
+        if listed is None:
+            if not _stands_on_one_cell(node):
+                continue
+            size = _foundation(rules, art, type_name, summary)
+            if size is None or size == (1, 1):
+                continue
+        else:
+            if "Building" not in node.nodes:
+                summary.kept.append(f"{actor_key}: drawn from its art's foundation, but it is no building")
+                continue
+            size = _foundation(rules, art, type_name, summary, listed[1])
+            if size is None or _current_dimensions(node) == footprints.dimensions(*size):
+                continue
+        covered = _exits_covered(node, size, actor_key)
+        if covered:
+            summary.kept.append(
+                f"{actor_key}: its {', '.join(covered)} would lie on its art's foundation, so its size stays"
+                " hand-written"
+            )
             continue
-        size = _foundation(rules, art, type_name, summary)
-        if size is None or size == (1, 1):
+        _store_size(tree, actor_key, node, size, summary)
+    for image, _ in sorted(drawn.values()):
+        summary.kept.append(
+            f"{image}: drawn from its art's foundation, but no building of BuildingTypes, so nothing sizes it"
+        )
+
+
+def _exits_covered(node: Node, size: tuple[int, int], actor_key: str) -> list[str]:
+    """The building's exits whose cell a footprint of `size` covers, by trait name.
+
+    An exit's cell counts from the footprint's top-left cell. An exit that gives no cell has that top-left
+    cell, which every footprint covers, so counting it would keep each such building at its rules' size. It
+    is left out: production checks an exit's cell only for units with `Mobile`, which move on the ground or
+    water (`Production.CanUseExit`), and an exit without a cell serves aircraft, as an airfield's pads do.
+    """
+    width, height = size
+    covered = []
+    for key, child in node.nodes.items():
+        if key != "Exit" and not key.startswith("Exit@"):
             continue
-        fields = {"Footprint": footprints.footprint(*size), "Dimensions": footprints.dimensions(*size)}
-        for name, text in fields.items():
-            _store(tree, (actor_key, "Building", name), text, _current(node, "Building", name), summary)
-        summary.footprints += 1
-        top_left, bottom_right = footprints.hit_shape_corners(*size)
-        corners = {"LocalYaw": _SHAPE_YAW, "TopLeft": top_left, "BottomRight": bottom_right}
-        _store_hit_shape(tree, actor_key, node, corners, summary)
+        cell = _current(child, "ExitCell")
+        if cell is None:
+            continue
+        try:
+            x, y = (int(part) for part in cell.split(","))
+        except ValueError:
+            raise RulesImportError(f"{actor_key}: {key}: ExitCell {cell!r} is no cell offset") from None
+        if 0 <= x < width and 0 <= y < height:
+            covered.append(key)
+    return covered
+
+
+def buildings_drawn_from_art(list_text: str) -> dict[str, str]:
+    """Each building of the art sequences' list, by image, with the art section the list names for it."""
+    return {building.image: building.art for building in sequences_from_art.load_list(list_text).buildings}
+
+
+def _store_size(
+    tree: Tree, actor_key: str, node: Node, size: tuple[int, int], summary: ImportSummary
+) -> None:
+    """Write the building's Footprint, Dimensions and HitShape for a foundation of `size`."""
+    fields = {"Footprint": footprints.footprint(*size), "Dimensions": footprints.dimensions(*size)}
+    for name, text in fields.items():
+        _store(tree, (actor_key, "Building", name), text, _current(node, "Building", name), summary)
+    summary.footprints += 1
+    top_left, bottom_right = footprints.hit_shape_corners(*size)
+    corners = {"LocalYaw": _SHAPE_YAW, "TopLeft": top_left, "BottomRight": bottom_right}
+    _store_hit_shape(tree, actor_key, node, corners, summary)
 
 
 # A gas particle's keys that its puffs take: how long it lives and how often it hurts what is under it, both
@@ -2538,6 +2628,16 @@ def _build_parser() -> argparse.ArgumentParser:
         help="the game's art rules (default: generated/extract/artmd.ini, written by extract_game_files.py)",
     )
     parser.add_argument(
+        "--art-list",
+        type=pathlib.Path,
+        default=sequences_from_art.LIST,
+        help=(
+            "the soldiers and buildings whose sequences come from the art rules; each listed building takes"
+            " its size from the art section its images are drawn from"
+            " (default: tools/import/art_sequences.toml)"
+        ),
+    )
+    parser.add_argument(
         "--csf",
         type=pathlib.Path,
         default=REPO_ROOT / "generated" / "extract" / "ra2md.csf",
@@ -2605,14 +2705,23 @@ def main(argv: list[str] | None = None) -> int:
         actor_tree, weapon_tree, summary = import_rules(
             rules, mapping, actors, weapons, string_keys, shapes=shapes_from_json(index_text)
         )
-        import_footprints(rules, art, actors, actor_tree, summary)
+        drawn = buildings_drawn_from_art(args.art_list.read_text(encoding="utf-8"))
+        import_footprints(rules, art, actors, actor_tree, summary, drawn_from_art=drawn)
         import_gas(rules, art, mapping, weapons, tree=weapon_tree, summary=summary, string_keys=string_keys)
         rules_text = render(actor_tree)
         weapons_text = render(weapon_tree)
         if not args.dry_run:
             write_atomically(args.rules_output, rules_text)
             write_atomically(args.weapons_output, weapons_text)
-    except (RulesImportError, IniError, CsfError, MiniYamlError, OutputPathError, OSError) as error:
+    except (
+        RulesImportError,
+        IniError,
+        CsfError,
+        MiniYamlError,
+        OutputPathError,
+        sequences_from_art.SequenceImportError,
+        OSError,
+    ) as error:
         print(f"rules_from_ini: {error}", file=sys.stderr)
         return 1
 

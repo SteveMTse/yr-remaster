@@ -19,7 +19,8 @@
      outage-stops-occupants    an outage stops the reactor's own power and its occupants', and its end brings both
                                back;
      damage-scales-occupants   at half health, its own power and its occupant's are each halved;
-     occupants-hold-fire       two initiates aboard hold their fire on an enemy conscript beside the reactor;
+     occupants-hold-fire       the reactor has no attack of its own, so two initiates aboard can't fire out of it,
+                               and an enemy conscript beside it takes no harm;
      held-occupant-freed       a conscript under Tester's control boards and adds its power to Tester; when its
                                controller dies, it is Enemy's again, aboard and once out, and its power stays Tester's.
    The cases run one after another, each on its own lane, and each clears what it created, so no player has power but
@@ -46,9 +47,6 @@ HalfHealthPower = 77
 -- An actor the script creates joins the world, and a change of power reaches its owner, within this.
 SettleDelay = DateTime.Seconds(1)
 
--- A building's make animation, during which it can't be sold, is over well within this.
-MakeDelay = DateTime.Seconds(3)
-
 -- Each far longer than the boarding, the unloading, the sale or the capture takes; a case that never sees it done
 -- fails after it.
 BoardTimeout = DateTime.Seconds(30)
@@ -60,7 +58,7 @@ ControlTimeout = DateTime.Seconds(30)
 -- Long enough for an order to board to be tried and refused, the soldier standing where it was.
 RefuseWait = DateTime.Seconds(10)
 
--- Long enough for initiates aboard a reactor to fire at an enemy beside them if they meant to.
+-- Long enough for initiates aboard a reactor to fire at an enemy within their reach if they could.
 HoldFireWait = DateTime.Seconds(8)
 
 -- One cell per case, in case order, so no actor of one case stands in another's way; each case creates its reactor
@@ -100,6 +98,18 @@ ExpectPower = function(case, player, expected, what)
 	end
 
 	return true
+end
+
+-- Offers the building's sale every second until it is sold. A building can't be sold during its build-up, whose length
+-- comes from the import, and an offer it can't take does nothing; once the sale has begun, its build-up played
+-- backwards refuses every later offer until the building is gone.
+OfferSale = function(building)
+	if building.IsDead then
+		return
+	end
+
+	building.Sell()
+	Trigger.AfterDelay(DateTime.Seconds(1), function() OfferSale(building) end)
 end
 
 -- Destroys every actor of the list that is still standing, so the next case starts with no power for any player.
@@ -241,22 +251,20 @@ RunSaleEjectsAlive = function(onDone)
 	local reactor = CreateReactor(Lanes[4])
 	local engineers = LoadEngineers(reactor, 2)
 
-	Trigger.AfterDelay(MakeDelay, function()
-		reactor.Sell()
+	OfferSale(reactor)
 
-		TestMap.WaitFor(case, function() return reactor.IsDead end, SellTimeout, function()
-			for _, engineer in ipairs(engineers) do
-				if not engineer.IsInWorld or engineer.IsDead then
-					TestMap.Report(case, false, "the sold reactor did not put both engineers out alive")
-					return
-				end
+	TestMap.WaitFor(case, function() return reactor.IsDead end, SellTimeout, function()
+		for _, engineer in ipairs(engineers) do
+			if not engineer.IsInWorld or engineer.IsDead then
+				TestMap.Report(case, false, "the sold reactor did not put both engineers out alive")
+				return
 			end
+		end
 
-			TestMap.Report(case, true, "the sold reactor died and put both engineers out alive")
-			Clear({ reactor, engineers[1], engineers[2] })
-			onDone()
-		end, "a sold reactor never died")
-	end)
+		TestMap.Report(case, true, "the sold reactor died and put both engineers out alive")
+		Clear({ reactor, engineers[1], engineers[2] })
+		onDone()
+	end, "a sold reactor never died")
 end
 
 -- A killed reactor takes its two engineers down with it.
@@ -436,13 +444,20 @@ RunDamageScalesOccupants = function(onDone)
 	end)
 end
 
--- Two initiates aboard hold their fire on an enemy conscript beside the reactor.
+-- Two initiates aboard hold their fire on an enemy conscript beside the reactor. Soldiers aboard fire out of a
+-- building only through an attack of the building's own, as a garrison's, and the reactor has none. That is the
+-- check that counts: the reactor's size comes from the import, so the conscript may stand beyond their reach.
 RunOccupantsHoldFire = function(onDone)
 	local case = "occupants-hold-fire"
 
 	TestMap.Look(Lanes[10])
 
 	local reactor = CreateReactor(Lanes[10])
+	if reactor.HasProperty("Attack") then
+		TestMap.Report(case, false, "the reactor has an attack, through which its occupants could fire")
+		return
+	end
+
 	local initiates = {}
 
 	for i = 1, 2 do
@@ -466,7 +481,8 @@ RunOccupantsHoldFire = function(onDone)
 			return
 		end
 
-		TestMap.Report(case, true, "two initiates aboard held their fire on the conscript beside them")
+		TestMap.Report(case, true, "the reactor has no attack, and the conscript beside it took no harm from the "
+			.. "initiates aboard")
 		Clear({ reactor, initiates[1], initiates[2], conscript })
 		onDone()
 	end)
@@ -500,7 +516,14 @@ RunHeldOccupantFreed = function(onDone)
 				yuri.Kill("ExplosionDeath")
 
 				Trigger.AfterDelay(SettleDelay, function()
-					if reactor.Passengers[1].Owner ~= Enemy then
+					local freed = reactor.Passengers[1]
+
+					if freed == nil then
+						TestMap.Report(case, false, "the occupant was out of the reactor once its controller died")
+						return
+					end
+
+					if freed.Owner ~= Enemy then
 						TestMap.Report(case, false, "the freed occupant was still Tester's after its controller died")
 						return
 					end

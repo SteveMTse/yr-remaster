@@ -88,6 +88,7 @@ init:
 	Inherits: e2
 	Buildable:
 		Prerequisites: ~yabrck, ~player.yuri
+		Description: actor-init.description
 	Armament@primary:
 		Weapon: PsychicJab
 	Armament@elite:

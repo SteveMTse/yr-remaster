@@ -124,6 +124,18 @@ actor-mind =
       Strong vs Infantry, Vehicles
       Weak vs Aircraft, Buildings
 
+actor-init =
+    .description =
+    Cheap infantry whose psychic blast sets what
+    it hits alight.
+      Strong vs Infantry
+      Weak vs Vehicles, Aircraft
+
+actor-yapowr =
+    .description =
+    Provides power for other structures, and more
+    for each soldier inside it.
+
 actor-caos =
     .description =
     Drone whose gas sends the units around it
