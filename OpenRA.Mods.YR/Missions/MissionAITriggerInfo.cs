@@ -80,6 +80,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("How the count, or the credits, has to compare with the amount.")]
 		public readonly AIComparison Comparison = AIComparison.Less;
 
+		[Desc("The amount.")]
 		public readonly int Amount = 0;
 
 		[Desc("How likely a house is to draw it among those whose conditions hold, as the mission starts.")]

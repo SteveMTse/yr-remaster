@@ -8,6 +8,7 @@
  * information, see COPYING.
  */
 #endregion
+
 using System;
 
 namespace OpenRA.Mods.YR.Missions

@@ -8,6 +8,7 @@
  * information, see COPYING.
  */
 #endregion
+
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Mods.YR.Traits;

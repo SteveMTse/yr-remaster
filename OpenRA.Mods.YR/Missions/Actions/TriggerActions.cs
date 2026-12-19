@@ -18,6 +18,7 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		[FieldLoader.Require]
 		[MissionReference(MissionPart.Trigger)]
+		[Desc("The trigger.")]
 		public readonly string Trigger = null;
 
 		public override void Run(MissionTrigger trigger, in MissionMoment moment)

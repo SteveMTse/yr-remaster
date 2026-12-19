@@ -8,6 +8,7 @@
  * information, see COPYING.
  */
 #endregion
+
 using NUnit.Framework;
 using OpenRA.Mods.YR.Missions;
 

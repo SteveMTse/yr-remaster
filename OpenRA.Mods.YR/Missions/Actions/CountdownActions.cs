@@ -15,6 +15,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class SetTimerAction : MissionAction
 	{
 		[FieldLoader.Require]
+		[Desc("How many seconds it counts down.")]
 		public readonly int Seconds = 0;
 
 		public override void Run(MissionTrigger trigger, in MissionMoment moment)

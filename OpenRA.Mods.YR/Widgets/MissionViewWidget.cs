@@ -8,6 +8,7 @@
  * information, see COPYING.
  */
 #endregion
+
 using System;
 using System.Linq;
 using OpenRA.Graphics;

@@ -8,6 +8,7 @@
  * information, see COPYING.
  */
 #endregion
+
 namespace OpenRA.Mods.YR.Missions
 {
 	/// <summary>One of a mission's houses: what the map plans for it, and what the triggers have made of that since.</summary>
