@@ -132,7 +132,8 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   weapons with the other beams', its art and its place in the AI's vehicle lists.
 - The importer writes a vehicle's own `JumpjetHeight`, `JumpjetClimb`, `JumpjetCrash` and
   `JumpjetSpeed` into its `Tractable` with `[[actor]]` rows; a vehicle that sets none keeps
-  ModEnc's defaults, the trait's own. Three new conversions read them: `jumpjet_height`, in whole
+  ModEnc's defaults, the trait's own, which M5's rules diff compares with the rows'
+  (D-135). Three new conversions read them: `jumpjet_height`, in whole
   leptons, which refuses a void height under 208; `lepton_rate`, leptons a frame with a fraction,
   rounded half up to world units a tick; and `climb_rate`, which refuses a climb that rounds to
   nothing, as it would never lift its vehicle. A refused value keeps the trait's and is reported

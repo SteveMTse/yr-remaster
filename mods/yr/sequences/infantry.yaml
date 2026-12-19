@@ -58,3 +58,21 @@ yengineer:
 	Inherits: engineer
 	icon:
 		Filename: yengicon.shp
+
+# The brute's file and icon; the art import writes its animations.
+brute:
+	Inherits: ^ImportedInfantry
+	Inherits@MC: ^MindControllable
+	Defaults:
+		Filename: brute.shp
+	icon:
+		Filename: bruticon.shp
+
+# A soldier the brute kills plays the brute's death animation, from a file of its own as the other special deaths are
+# (D-092); every soldier's and animal's image inherits this template but the rocketeer's, whose rules drop the
+# animation (rules/defaults.yaml).
+^Animal:
+	die10:
+		Filename: brutdie.shp
+		Length: *
+		Tick: 80

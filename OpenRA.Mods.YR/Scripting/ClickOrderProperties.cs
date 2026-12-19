@@ -30,9 +30,10 @@ namespace OpenRA.Mods.YR.Scripting
 			return Pick(Target.FromActor(target), TargetModifiers.None, out _)?.OrderID;
 		}
 
-		// A test map can't give the orders a player gives, so a trait's answer to one, such as Bunkerable's to a move,
-		// would go untested: these give one here, resolved as the world resolves a player's. Every client's script
-		// gives the same order at the same tick, so the order never needs to cross the network.
+		// A test map can't give the orders a player gives. A trait's answer to one, such as Bunkerable's to a move,
+		// would go untested, and so would what goes by an order's line, which a script's own order doesn't draw: the
+		// psychic sensor does (D-097). These give one here, resolved as the world resolves a player's. Every client's
+		// script gives the same order at the same tick, so the order never needs to cross the network.
 		[Desc("Gives this actor the order that a player's click on the given actor would give it, resolved as the world",
 			"resolves a player's order, and returns the order's name; nil, giving nothing, when no order can target the",
 			"actor or the actor refuses the order a player or a bot would give. A queued click, made with the key that",

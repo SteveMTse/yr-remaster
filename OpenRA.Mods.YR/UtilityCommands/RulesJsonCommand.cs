@@ -18,23 +18,27 @@ namespace OpenRA.Mods.YR.UtilityCommands
 {
 	public sealed class RulesJsonCommand : IUtilityCommand
 	{
+		const string WithImported = "--with-imported";
+
 		string IUtilityCommand.Name => "--rules-json";
 
 		bool IUtilityCommand.ValidateArguments(string[] args)
 		{
-			return args.Length == 1;
+			return args.Length == 1 || (args.Length == 2 && args[1] == WithImported);
 		}
 
-		[Desc("Print the merged hand-written rules and weapons (not the imported values), and each rules node's own " +
-			"keys in merge order, as JSON, for tools/import/rules_from_ini.py.")]
+		[Desc("[" + WithImported + "]", "Print the merged rules and weapons, and each rules node's own keys in merge " +
+			"order, as JSON, for tools/import and tools/fidelity: the hand-written ones alone, or with the option, the " +
+			"imported values as well.")]
 		void IUtilityCommand.Run(Utility utility, string[] args)
 		{
-			var modData = utility.ModData;
-			var fileSystem = modData.DefaultFileSystem;
+			var manifest = utility.ModData.Manifest;
+			var fileSystem = utility.ModData.DefaultFileSystem;
+			var isWithImported = args.Length > 1;
 
-			var ruleFiles = HandWrittenFiles(modData.Manifest.Rules).ToList();
+			var ruleFiles = (isWithImported ? manifest.Rules : HandWrittenFiles(manifest.Rules)).ToList();
 			var rules = MiniYaml.Load(fileSystem, ruleFiles, null);
-			var weapons = MiniYaml.Load(fileSystem, HandWrittenFiles(modData.Manifest.Weapons), null);
+			var weapons = MiniYaml.Load(fileSystem, isWithImported ? manifest.Weapons : HandWrittenFiles(manifest.Weapons), null);
 
 			var sources = new List<IReadOnlyCollection<MiniYamlNode>>();
 			foreach (var file in ruleFiles)

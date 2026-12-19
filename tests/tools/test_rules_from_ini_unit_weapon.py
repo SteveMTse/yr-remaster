@@ -113,7 +113,12 @@ def test_each_row_fills_its_weapon() -> None:
     assert weapons["ShakeWave"] == SHAKEN
     assert "ShakeWaveE" not in weapons
     assert summary.unmatched_weapons == 0
-    assert summary.kept == ["[TMAGNET] EliteSecondary: missing, so ShakeWaveE keeps its values"]
+    assert summary.unit_weapons == {"tpull": ("PullBeam",), "tshake": ("ShakeWave",)}
+    assert summary.kept == [
+        "[TMAGNET] EliteSecondary: missing, so ShakeWaveE keeps its values",
+        "[TPULLWH] Verses: missing, so PullBeam keeps its hand-written Versus",
+        "[TSHAKEWH] Verses: missing, so ShakeWave keeps its hand-written Versus",
+    ]
 
 
 def test_without_rows_nothing_is_filled() -> None:

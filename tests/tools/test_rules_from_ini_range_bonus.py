@@ -103,13 +103,28 @@ def test_missing_section_keeps_the_hand_written_modifier() -> None:
     ]
 
 
-def test_missing_bonus_key_writes_nothing() -> None:
-    """A section without the bonus key sets nothing and reports nothing."""
+def test_missing_bonus_key_is_reported() -> None:
+    """A section without the bonus key sets nothing, and the import says so."""
     rules = RULES.replace("BunkerWeaponRangeBonus=2\n", "")
     assert rules != RULES
     actors, _, summary = _import_with(LISTS + ROW, rules, _index())
     assert actors == {}
-    assert summary.kept == []
+    assert summary.kept == [
+        "[CombatDamage] BunkerWeaponRangeBonus: missing, so every RangeMultiplier@bunkered"
+        " keeps its hand-written Modifier"
+    ]
+
+
+def test_a_bonus_whose_trait_no_actor_has_is_reported() -> None:
+    """A row whose trait no actor has, as when our rules rename it, sets nothing, and the import says so."""
+    row = ROW.replace("RangeMultiplier@bunkered", "RangeMultiplier@inside")
+    assert row != ROW
+    actors, _, summary = _import_with(LISTS + row, RULES, _index())
+    assert actors == {}
+    assert summary.kept == [
+        "[CombatDamage] BunkerWeaponRangeBonus: no mapped actor has RangeMultiplier@inside,"
+        " so it sets nothing"
+    ]
 
 
 def test_bonus_that_is_not_a_reach() -> None:

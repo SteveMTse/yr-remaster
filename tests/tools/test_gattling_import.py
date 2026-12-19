@@ -324,10 +324,14 @@ def test_a_gattling_our_rules_never_promote_takes_no_elite_stages() -> None:
     assert not any(entry.startswith("[TGUN]") for entry in summary.kept)
 
 
-def test_rates_it_lacks_stay_ours() -> None:
+def test_rates_it_lacks_stay_ours_and_the_import_says_so() -> None:
     rules = RULES.replace("RateUp=2\nRateDown=3\n", "", 1)
-    actor_tree, _, _ = _import_with(LISTS + ROW, rules, _index())
+    actor_tree, _, summary = _import_with(LISTS + ROW, rules, _index())
     assert actor_tree["tgat"]["Gattling"] == {"Stages": "10, 20", "EliteStages": "8, 16"}
+    assert [entry for entry in summary.kept if entry.startswith("[TGAT]")] == [
+        "[TGAT] RateUp: missing, so its gattling keeps the hand-written rate",
+        "[TGAT] RateDown: missing, so its gattling keeps the hand-written rate",
+    ]
 
 
 def test_the_mapping_reads_the_row() -> None:

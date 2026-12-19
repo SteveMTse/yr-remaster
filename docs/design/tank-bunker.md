@@ -163,10 +163,10 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
   (the trait and the three multipliers), the vehicles' `Inherits@bunker` and `natbnk`;
   `frozen.yaml` holds the freeze rule. The bunker's sequences, its art row and its description
   sit with the other buildings'.
-- **Importer:** the `section` of `[[general]]` rows and the `reciprocal_percent` conversion for
-  the damage and rate bonuses; the `[[range_bonus]]` row, which reads a vehicle's first weapon of
-  `Primary` and `Weapon1`; a `[[removal]]` row for `Bunkerable`, which takes the three
-  multipliers away with it, as nothing would grant their condition.
+- **Importer:** `[[general]]` rows that read `[CombatDamage]` (D-096) and the `reciprocal_percent`
+  conversion for the damage and rate bonuses; the `[[range_bonus]]` row, which reads a vehicle's
+  first weapon of `Primary` and `Weapon1`; a `[[removal]]` row for `Bunkerable`, which takes the
+  three multipliers away with it, as nothing would grant their condition.
 - **Test map** `tank-bunker`, with the cases above. Its rules fix every number a case counts on:
   the three bonuses, the weapons' damage, reach and reload, the tanks' and the bunker's strength,
   the bunker's size of one cell, the gattling's stages, and the beam's and the controller's

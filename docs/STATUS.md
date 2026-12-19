@@ -65,6 +65,56 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 M3c's report outlines M4e to M4g, which D-087 builds beside M5 and M6.
 
+## M5 tasks
+
+M5, skirmish complete and the faithfulness harness, runs beside M4e to M4g (D-087) on
+`m5-skirmish-fidelity` in `build/worktrees/m5`, in six parts
+([plan](design/m5-skirmish.md)): M5a the rules diff, M5b the combat checks, M5c the
+countries and tech buildings, M5d the superweapons' warnings and sounds, M5e the Allied
+and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
+
+- [x] Part plan and design notes `design/m5-skirmish.md`, `design/fidelity-harness.md`;
+      D-130 to D-133
+- [x] M5a: `--effective-rules-json`, `tools/fidelity/` (normalize, findings,
+      explanations, report, effective, rules_diff, the CLI), their tests
+- [x] M5a: the first run; fixes and explanations until nothing is unexplained;
+      `docs/reports/fidelity.md`. The importer's rows for aircraft turn rate (D-134),
+      carriers' aircraft and a disguise's own name; the harness's own fixes; key families
+      committed, per-type reasons private (D-130). The four test maps with aircraft pass
+      with the new turn rates
+- [x] M5a: three review rounds (the last approves), M4d merged in, every commit checked,
+      `docs/reports/M5a.md`; PR open against `m4d-yuri-infantry`
+- [x] M5a: a fourth and a fifth review asked for changes: the diff accounts for every key of the
+      sections it answers for, by the importer's own record, and for the keys they leave out
+      (D-135), in the rules as they load; each committed reason says what it doesn't compare.
+      The sixth approves the three parts, and its smaller findings are fixed
+- [ ] M5a: three stacked PRs, to be merged together and in order once M4d is on `main`: #39, then
+      the later reviews' fixes on `m5a-2-every-key` and `m5a-3-fifth-review`
+- [ ] M5b, on `m5b-combat-checks` (it stacks on #39): the combat map (`cases.lua`, `combat.lua`),
+      `tools/fidelity/combat.py`, the report's renderers and the `combat` subcommand. All 54 duels
+      pass; its second review's fixes to commit, then part 3 of M5a to merge in, its report, its PR
+- [ ] M5c to M5f
+
+## M4e tasks
+
+M4e, mutation, brute and reveal, runs beside M4d on `m4e-mutation-reveal` (D-087).
+
+ - [x] Design notes: `docs/design/genetic-mutation.md`, `brute.md`, `psychic-reveal.md`;
+       D-090 to D-097
+ - [x] Interfaces as compiling stubs, then core tests: `DetonateWeaponPower`,
+       `MutatesOnDeath` and its effect, `RevealsAttackOrders`, the dashed line, the
+       scripting properties
+ - [x] Implementations delegated to the local models and reviewed
+ - [x] Importer rows (NotHuman, Crushable, the mutator's weapon, the sensor's two
+       ranges, the reveal's radius, the powers) with their tests; art rows
+ - [x] Rules: `brute`, `yagntc`, `napsis` on the Yuri side, `camera.psychicreveal`,
+       weapons, sequences; the AI's lists
+ - [x] Test maps `genetic-mutation` (15 cases), `brute` (6) and `psychic-reveal` (8),
+       each case shown to fail under a break, or named in the report where only the
+       engine's code decides it
+ - [ ] Every commit checked; every test map on the last commit
+ - [ ] Screenshots; the independent reviews and their fixes; report; PR
+
 ## M4f tasks
 
 M4f, the Yuri side's vehicles and ships, runs beside M4d on `m4f-vehicles-ships` (D-087):
