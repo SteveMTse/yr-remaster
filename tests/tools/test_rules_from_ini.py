@@ -1395,7 +1395,7 @@ def test_a_building_is_not_sized_over_one_of_its_exits(cell: str) -> None:
 
 
 def test_exits_beside_the_arts_foundation_or_without_a_cell_let_a_building_be_sized() -> None:
-    """Units leave by a cell beside the building, or, without one, where they are made, as at an airfield."""
+    """Units leave by a cell beside the building; an exit with no cell serves aircraft, which need none."""
     exits = {
         "Exit": _node(ExitCell=_node("3, 1")),
         "Exit@below": _node(ExitCell=_node("2,2")),

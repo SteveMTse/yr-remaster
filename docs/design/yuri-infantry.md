@@ -47,9 +47,10 @@ before commit (D-080). No number, name or prerequisite from his files is typed h
 - **Crews.** `^Building` has a `SpawnActorsOnSell` block for the Allied countries and one
   for the Soviet ones. The block that serves is fixed when the building is made, by its
   owner's country then; it spends a share of the building's cost, scaled by its health and
-  nothing below `MinHpPercent`, on soldiers of its `ActorTypes` at their own costs, one to a
-  cell of the footprint (`SpawnActorsOnSell.cs`). A destroyed building gives the soldiers of
-  its `SpawnSurvivors` list to its owner, whoever that is, if the damage is of the kinds the
+  nothing below `MinHpPercent`, on soldiers of its `ActorTypes` at their own costs, one to
+  a cell of the footprint, each drawn at random from the entries the rest of the share can
+  still pay for (`SpawnActorsOnSell.cs`). A destroyed building gives the soldiers of its
+  `SpawnSurvivors` list to its owner, whoever that is, if the damage is of the kinds the
   list names, or of any kind if it names none (`OpenRA.Mods.RA2/Traits/SpawnSurvivors.cs`).
   M3 put a Soviet engineer among the crews that the Soviet and Allied yards give a Soviet
   seller; M4c took the survivors away from the four Yuri buildings that inherited Soviet
@@ -128,15 +129,18 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 - **Sold.** `^Building` gets a third block, `SpawnActorsOnSell@yuri`, for the Yuri country,
   whose `ActorTypes` is the initiate and which budgets as the other two do. The two yards'
   Yuri blocks, which the Yuri yard inherits, add a Yuri engineer to their `ActorTypes`, as
-  M3's Soviet blocks add a Soviet one.
+  M3's Soviet blocks add a Soviet one. The Allied and Soviet naval yards drop the Yuri
+  block, as upstream's drop every side's, and the Yuri naval yard inherits the Soviet one's,
+  so no naval yard leaves a crew; nor does the wall, whose kind, upstream's `^Wall`, has no
+  block.
 - **Destroyed.** Each Yuri building gets as many initiates as the Soviet building of its
   role leaves, the yard's engineer a Yuri engineer: the yard, the barracks, the factory, the
   tech centre, the reactor and the vats their counterparts' numbers; the slave miner's
   deployed form the refinery's; the grinder, which units drive into as they drive into a
   service depot, the depot's; the dominator the two superweapons'. A list that a Yuri
   building inherits keeps its counterpart's kinds of damage, and a new one names the same
-  kinds. The naval yard and the psychic tower leave none, as upstream's naval yard and
-  defences don't.
+  kinds. The naval yard, the psychic tower and the wall leave none, as upstream's naval
+  yard, defences and walls don't.
 
 ## Edge cases
 
@@ -168,8 +172,10 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 | An initiate rides in an IFV | The IFV keeps its own weapon | The IFV's passenger conditions don't name the initiate | none: M5 compares the IFV's weapons with his rules |
 | A soldier walks into the vats | It is turned into cash | Upstream's `AcceptsDeliveredCash` | none: upstream's, until M5 compares the vats with his rules |
 | A Yuri player captures a Soviet or Allied barracks | It trains that side's dog for the Yuri side | The dogs' prerequisites | `dogs-from-captured-barracks` |
-| A Yuri building is sold, or one that leaves survivors is destroyed | Initiates come out; from a yard, a Yuri engineer too | D-086 | `crew-on-sale`, `crew-on-death`, `yard-crew-on-death` |
-| The dominator is destroyed | Initiates come out | D-086 | `dominator-survivors` |
+| A Yuri building is sold | Initiates come out, as many as its share pays for; a yard's list adds a Yuri engineer, so any engineer it leaves is a Yuri one | D-086 | `crew-on-sale` |
+| A Yuri player sells an Allied or a Soviet yard made for it | Any engineer it leaves is a Yuri one | The yards' Yuri blocks (D-086) | `crew-on-sale` |
+| A Yuri player sells a naval yard of any side, or a wall | No one comes out | The naval yards drop the Yuri block, as upstream's drop every side's, and the wall's kind, upstream's `^Wall`, has none (D-086) | `crew-on-sale` |
+| A Yuri building is destroyed, the dominator among them | Its initiates come out, and a yard's Yuri engineer; the naval yard, the psychic tower and the wall leave none | D-086 | `crew-on-death`, every Yuri building in turn |
 | A building a Yuri player captured is sold | Its builder's crew comes out | The block is fixed when the building is made | `captured-building-crew` |
 
 ## Alternatives
@@ -189,14 +195,15 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 
 ## Interfaces
 
-- **`yapowr`** (`rules/yuri-structures.yaml`): inherits `napowr`; `Cargo` with `Types:
-  Infantry, Occupier` and `LoadedCondition: reactor-occupants`, and no `MaxWeight` of ours,
-  so without the import no one boards it; `^CargoPips`, the template of the carriers'
-  passenger pips; three animations of its own from the art rules
-  (`tools/import/art_sequences.toml`) in place of the plant's lights, and the size of the
-  foundation they are placed over, which the importer writes (D-088); and, in
-  `rules/frozen.yaml`, a `Cargo` that a temporal beam's hold disables, as the freeze lint
-  asks (D-052).
+- **`yapowr`** (`rules/yuri-structures.yaml`): inherits `napowr`; `Cargo` with
+  `Types: Infantry, Occupier` and `LoadedCondition: reactor-occupants`, and no `MaxWeight`
+  of ours, so without the import no one boards it; `Power@occupant1`, the first place's
+  power trait with its condition and no amount, which reads the cargo's condition where the
+  import hasn't run (D-084); `^CargoPips`, the template of the carriers' passenger pips;
+  three animations of its own from the art rules (`tools/import/art_sequences.toml`) in
+  place of the plant's lights, and the size of the foundation they are placed over, which
+  the importer writes (D-088); and, in `rules/frozen.yaml`, a `Cargo` that a temporal
+  beam's hold disables, as the freeze lint asks (D-052).
 - **`[[occupant_power]]` rows** (`tools/import/ini_mapping.toml`, read by
   `tools/import/rules_from_ini.py`): for each section of the row's `lists` whose `amount`
   key is positive, whose actor's resolved rules have `Cargo` with a `LoadedCondition` and a
