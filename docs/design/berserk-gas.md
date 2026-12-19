@@ -125,6 +125,7 @@ here, and which types his files make immune or safe from berserk units is the im
 | A berserk GI is deployed | It refuses every order, even those its deployment allows | `RejectsOrders@deployment` needs `!berserk` | none: the lint |
 | The time runs out | It stops its attack and obeys again | `Berserkable` stops it on disable | `berserk-ends` |
 | A harvester's time runs out | It goes back to work, as when it is made | The gas cancelled its harvest, and `Harvester` has no idle hook to resume it, so `Berserkable` queues the search on disable | `harvester-back-to-work` |
+| An enslaved slave's time runs out | It goes back to its miner's work, and comes in when the miner calls | `SlaveChild` gives an idle slave its work; with `SearchOnCreation: false` its `Harvester` gets no search of its own, which would never end | `berserk-slave`, in `slave-miner` |
 | The gas gives a unit's armour no share | Unaffected, neither for no time nor for good | A time of nothing grants nothing | `no-time-no-berserk` |
 | A unit under the iron curtain is in the gas | Unaffected | The curtain's damage modifier of 0 scales its time to nothing | `iron-curtain-no-berserk` |
 | A second, longer hit lands | It stays berserk until the longer ends | Timed tokens, no caps | `longer-hit-extends` |

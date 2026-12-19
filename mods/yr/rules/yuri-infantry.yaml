@@ -50,6 +50,9 @@ slav:
 		SearchFromProcRadius: 24
 		SearchFromHarvesterRadius: 12
 		HarvestVoice: Move
+		# Its miner's work sends it out, whenever it is idle. The engine's own search, which a harvester starts as it is
+		# made and again as its berserk ends, would never end, nor answer the miner's call.
+		SearchOnCreation: false
 		RequiresCondition: enslaved
 	StoresResources:
 		Capacity: 40

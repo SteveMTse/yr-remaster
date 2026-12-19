@@ -10,11 +10,21 @@ World:
 		InitialStance: HoldFire
 		InitialStanceAI: HoldFire
 
-# A slave looks for ore within ten cells of its miner, which keeps it to its own lane's ore.
+# A slave looks for ore within ten cells of its miner, which keeps it to its own lane's ore. A case sends one berserk,
+# whatever the import makes of the slave, so it is given what that takes of ^Berserkable trait by trait: the engine
+# refuses a second Inherits of a template that a type's own templates inherit.
 slav:
 	Inherits@HOLD: ^HoldsFire
 	Harvester:
 		SearchFromProcRadius: 10
+	ExternalCondition@berserk:
+		Condition: berserk
+	Berserkable:
+		RequiresCondition: berserk
+		InvalidTargets: BerserkFriendly
+		PauseOnCondition: chronodisable
+	RejectsOrders@berserk:
+		RequiresCondition: berserk
 
 # A miner makes a new slave four seconds after it lost one and a slave that has unloaded waits under a second, so that
 # the cases are quick, and no miner seeks ore by itself: each stays where its case puts it unless the case moves it.
