@@ -1,0 +1,60 @@
+# The conscript's carbine does no harm here, so a conscript loses health only to a weapon of the initiate's own: an
+# initiate armament that fell back to the carbine it inherits from the conscript would leave its target unharmed.
+M1Carbine:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+M1CarbineE:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+UCM1Carbine:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+UCEliteM1Carbine:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+# The initiate's four blasts reach every conscript the cases place, whatever size the import gives the building, and
+# each harms only the armor of the conscripts its own cases shoot (rules.yaml), at a share of the test's own: an
+# armament that named another of the four would leave its target unharmed, and no case depends on the values imported.
+PsychicJab:
+	Range: 8c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 27
+		Versus:
+			OpenBlast: 85
+			EliteOpenBlast: 0
+			GarrisonBlast: 0
+			EliteGarrisonBlast: 0
+
+PsychicJabE:
+	Range: 8c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 27
+		Versus:
+			OpenBlast: 0
+			EliteOpenBlast: 85
+			GarrisonBlast: 0
+			EliteGarrisonBlast: 0
+
+UCPsychicJab:
+	Range: 8c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 27
+		Versus:
+			OpenBlast: 0
+			EliteOpenBlast: 0
+			GarrisonBlast: 85
+			EliteGarrisonBlast: 0
+
+UCElitePsychicJab:
+	Range: 8c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 27
+		Versus:
+			OpenBlast: 0
+			EliteOpenBlast: 0
+			GarrisonBlast: 0
+			EliteGarrisonBlast: 85

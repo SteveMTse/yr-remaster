@@ -41,7 +41,8 @@ INDEX = json.dumps(
 
 def test_the_committed_table_has_the_build_area_row() -> None:
     """BaseNormal reads as true unless a section clears it, so the row removes on false, the default."""
-    assert r.RemovalRow("BaseNormal", ("GivesBuildableArea",)) in MAPPING.removal_rows
+    row = r.RemovalRow("BaseNormal", ("GivesBuildableArea",), ("BuildingTypes",))
+    assert row in MAPPING.removal_rows
 
 
 def test_a_building_that_clears_base_normal_gives_no_build_area() -> None:
