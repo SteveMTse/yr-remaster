@@ -135,10 +135,11 @@ reason. An entry names its `verdict` and at least one of `subject` (an actor, we
 `.*` takes every path below it) and `key` (an INI key name); `subjects` and `keys` list several names
 one reason covers. An entry that names only its verdict is refused, since it would also cover findings
 nobody has looked at. A key may be a pattern, `*` standing for any text, and matches ignoring case, as
-the diff counts keys. A key of `*` alone is refused too, as it names every key. The committed families
-take no key that a row of the mapping reads, nor two of them the same one, which tests check: were the
-row to go, the family would hide it. Three keys that the import reads for a few types only (`Image`,
-`Primary` and a weapon's `Speed`) have a family for the rest, whose reason says what it reads them for.
+the diff counts keys. A key of `*` or a path of `.*` alone is refused too, as it names every one. The
+committed families take no key that a row of the mapping reads, nor two of them the same one, which
+tests check: were the row to go, the family would hide it. Three keys that the import reads for a few
+types only (`Image`, `Primary` and a weapon's `Speed`) have a family for the rest, whose reason says
+what it reads them for.
 
 A committed reason says what in our rules stands for a family's keys, not that the two agree: nothing
 compares a key that no row reads. Where they are to be compared or imported, it names the part of M5
@@ -177,8 +178,10 @@ The diff answers for four kinds of section of the game's rules:
 - **an actor or a weapon of ours that no section describes**: a name of upstream's or a helper of the
   engine's. Nothing lists them; M5c does, with the armaments;
 - **a key left out of the rows that "Left out" doesn't name**: a spawner's, a controller's, a support
-  power's, a factory plant's, the reactor's, a leap's and the `[[flag_inherit]]` flags, and a warhead that
-  leaves its `Verses` out. M5c gives each row its default;
+  power's, a factory plant's, the reactor's, a leap's and the `[[flag_inherit]]` flags, a warhead that
+  leaves its `Verses` out, and what `[General]` or `[CombatDamage]` leaves out of a missile's or a blast's
+  flight, damage and warhead. The import keeps our value there without a word, where for a `[[general]]`
+  row it says so. M5c gives each row its default;
 - **an inheritance the import adds** (`[[flag_inherit]]`): its key counts as used, but the engine's
   output has no inheritance to compare (D-131). M5c's immunity pass reads those flags.
 

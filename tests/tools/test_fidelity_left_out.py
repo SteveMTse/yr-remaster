@@ -212,6 +212,21 @@ def test_a_missing_flag_leaves_a_type_its_ability(
     assert all((f.subject, f.path, f.original) == ("ttank", "Erasable", "present") for f in findings)
 
 
+def test_a_flag_that_takes_an_ability_away_asks_nothing_of_the_actor_without_it() -> None:
+    """The comparison of what the import writes judges the removal itself."""
+    rules = parse_ini("[VehicleTypes]\n1=TTANK\n\n[TTANK]\nWarpable=no\n", "rulesmd.ini")
+    findings = left_out_keys(
+        rules,
+        MAPPING,
+        actors={"ttank": node(Erasable=node())},
+        weapons={},
+        loaded_actors={"ttank": node()},
+        loaded_weapons={},
+        effective=EffectiveRules(actors={"ttank": {}}, weapons={}),
+    )
+    assert findings == []
+
+
 @pytest.mark.parametrize(
     "by_hand, ours, expected",
     [

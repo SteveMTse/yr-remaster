@@ -65,9 +65,9 @@ def load_explained(text: str) -> list[Explanation]:
     Each table has `verdict` (a Verdict's value other than match, explained and stale) and `reason`
     (non-empty), and at least one of `subject`, `path` and `key` (non-empty strings) or, in place of `subject`
     and `key`, `subjects` and `keys` (non-empty lists of such strings). Any other key, both forms of one name,
-    no name at all or a key of `*` alone, a missing or empty required key, a value of the wrong type or an
-    unknown verdict raises ExplanationError naming the entry's position (1-based) and the problem. TOML syntax
-    errors raise ExplanationError too.
+    no name at all, a key or a path that names every one, a missing or empty required key, a value of the
+    wrong type or an unknown verdict raises ExplanationError naming the entry's position (1-based) and the
+    problem. TOML syntax errors raise ExplanationError too.
     """
     try:
         parsed = tomllib.loads(text)
@@ -121,20 +121,26 @@ def _entry(number: int, table: dict[str, object]) -> Explanation:
             f"explained.toml entry {number}: verdict {values['verdict']} cannot be explained"
         )
 
-    key, keys = values.get("key", ""), _names(number, table, "keys")
-    for name in (key, *keys):
-        if name and not name.strip("* "):
-            raise ExplanationError(f"explained.toml entry {number}: key {name} names every key")
-
-    return Explanation(
+    entry = Explanation(
         verdict=verdict,
         reason=values["reason"],
         subject=values.get("subject", ""),
         path=values.get("path", ""),
-        key=key,
+        key=values.get("key", ""),
         subjects=_names(number, table, "subjects"),
-        keys=keys,
+        keys=_names(number, table, "keys"),
     )
+    _refuse_catch_all(number, entry)
+    return entry
+
+
+def _refuse_catch_all(number: int, entry: Explanation) -> None:
+    """Raises ExplanationError for an entry whose path or one of whose keys names every one there is."""
+    if entry.path == ".*":
+        raise ExplanationError(f"explained.toml entry {number}: path .* names every path")
+    for name in (entry.key, *entry.keys):
+        if name and not name.strip("* "):
+            raise ExplanationError(f"explained.toml entry {number}: key {name} names every key")
 
 
 _LISTS = {"subjects": "subject", "keys": "key"}

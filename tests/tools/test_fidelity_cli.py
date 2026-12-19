@@ -77,6 +77,29 @@ def test_a_command_line_without_a_command_says_so(capsys: pytest.CaptureFixture[
     assert "required: command" in capsys.readouterr().err
 
 
+def test_the_files_and_the_mod_given_are_the_ones_compared(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    options = fake_inputs(monkeypatch, tmp_path, [])
+    mods: list[str] = []
+    inputs: list[object] = []
+
+    def index(_root: pathlib.Path, *, mod: str, **_options: object) -> tuple[dict[str, str], dict[str, str]]:
+        mods.append(mod)
+        return {}, {}
+
+    def diff(rules: object, art: object, *_args: object, **_options: object) -> list[Finding]:
+        inputs.extend((rules, art))
+        return []
+
+    monkeypatch.setattr(fidelity, "load_index", index)
+    monkeypatch.setattr(fidelity, "load_effective", lambda _root, *, mod, **_options: mods.append(mod))
+    monkeypatch.setattr(fidelity, "diff_rules", diff)
+    assert fidelity.main(["rules", *options, "--mod", "tmod"]) == 0
+    assert mods == ["tmod", "tmod", "tmod"]
+    assert inputs == [tmp_path / "rulesmd.ini", tmp_path / "artmd.ini"]
+
+
 def test_all_matching_exits_zero(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
     finding = Finding(Verdict.MATCH, subject="tsoldier", ours=SENTINEL, original=SENTINEL)
     options = fake_inputs(monkeypatch, tmp_path, [finding])

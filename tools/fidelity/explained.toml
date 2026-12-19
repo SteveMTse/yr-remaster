@@ -4,8 +4,9 @@
 # Families are written from the INI format's public documentation, never from what the game's files hold, so
 # an entry names keys, or patterns of them (`*` stands for any text), and never one of the game's types. No
 # entry takes a key that another one names, nor one that a row of the mapping reads: were the row to go, the
-# entry would hide the loss. A `subject` limits an entry to one kind of section. The reasons that pair a type
-# with a key or field are private, in generated/fidelity/explained.toml.
+# entry would hide the loss. The exceptions are Image, Primary and a weapon's Speed, which the import reads for
+# a few types only: their reasons say for which. A `subject` limits an entry to one kind of section. The
+# reasons that pair a type with a key or field are private, in generated/fidelity/explained.toml.
 
 [[explained]]
 verdict = "unmapped"
@@ -177,7 +178,7 @@ reason = "What a hit does beside its damage, and whether it harms walls, trees a
 verdict = "unmapped"
 subject = "(power sections)"
 keys = ["Type", "Action", "IsPowered", "DisableableFromShell", "PreClick", "PostClick", "PreDependent", "AuxBuilding", "WeaponType"]
-reason = "What a support power is and when it may fire: our power traits, chosen by hand per building."
+reason = "What a support power is and when it may fire: our power traits, chosen by hand per building; M5c checks them with every country's powers."
 
 [[explained]]
 verdict = "unmapped"

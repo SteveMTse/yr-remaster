@@ -115,6 +115,12 @@ def test_private_listing_gives_a_finding_a_row_of_its_parts() -> None:
     )
 
 
+def test_private_listing_dashes_every_part_that_a_finding_has_none_of() -> None:
+    assert render_private([Finding(Verdict.UNMATCHED, subject="TGONE")]).endswith(
+        "\n| unmatched | TGONE | — | — | — | — | — | — | — |\n"
+    )
+
+
 def test_private_listing_has_the_values() -> None:
     text = render_private(_findings())
     assert text.startswith("# Rules diff, with values (private: never commit)\n")

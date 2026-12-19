@@ -103,6 +103,12 @@ def test_load_rejects_a_key_that_names_every_key(keys: str) -> None:
         load_explained(f'[[explained]]\nverdict = "unmapped"\nreason = "r"\n{keys}\n')
 
 
+def test_load_rejects_a_path_that_names_every_path() -> None:
+    """It would cover every finding without a path as well."""
+    with pytest.raises(ExplanationError, match=r"entry 1: path \.\* names every path"):
+        load_explained('[[explained]]\nverdict = "lost"\nreason = "r"\npath = ".*"\n')
+
+
 @pytest.mark.parametrize("name", ["subject", "path", "key"])
 def test_load_rejects_an_empty_name(name: str) -> None:
     with pytest.raises(ExplanationError, match=f"entry 1: {name} is empty"):
