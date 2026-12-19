@@ -1049,6 +1049,13 @@ and the fix, converting one kind's normals to the other's as the voxels load, is
 follow-up. Checking only our own actors: upstream's actors draw wrongly in our game too.
 Consequences: the lint needs the content, so CI, which has none, runs it on nothing. An
 upstream candidate, with the five palettes.
+Amended on 19 December 2026 (M4g): the floating disc's dome showed black specks. The
+engine's copy of Red Alert 2's table has 244 normals and ends with the same one four times,
+as ModEnc's does; a voxel renderer on GitHub (thomassneddon/vxl-renderer, read for this
+alone) has it a fifth time. A voxel may use that one, at index 244, and the engine, which
+has nothing there, gives it no light. `CompletesNormalsPalette` puts the table's last
+normal into every entry after it. Rejected: a patch that adds the missing row to the
+engine's table. It is the better fix for upstream, but the mod can do without it.
 
 ## D-062 — A controller without a limit shows a pip per unit it holds (2026-12-14, M4)
 Context: upstream's `WithMindControllerPipsDecoration` draws one pip for each unit a
