@@ -2620,3 +2620,18 @@ that uses it has it. The YAML lint refuses a mission that asks for one that noth
 M8 to M10 add the kinds that their maps use beyond M7's, their rules overlays and their
 play-tests, not scripts. Where the original's rules for a trigger aren't documented, one
 reading of ours decides for all missions at once; the note lists those as open questions.
+
+## D-191 — A mission sets what its superweapons still have to charge (2026-12-19, M7)
+Context: triggers of the original hand a house a superweapon that is nearly charged, and
+change how long one takes to charge. The engine's `SupportPowerInstance` holds both numbers
+for itself: how long a charge takes is read-only, and what is left of one can only be
+counted down, a tick at a time, by the power's own `Tick`.
+Decision: patch 0070 gives both a setter. `HouseSuperweapons` sets them for the house that a
+trigger names, and again for a weapon that the house gets later. A power that was ready and
+has to charge again tells its player once more when it is.
+Rejected: calling the power's `Tick` until enough has gone by, which does nothing while the
+power is off and can't make a charge longer; a support power of ours for each superweapon,
+with a timer of its own beside the one that the sidebar shows and the bots ask; and writing
+the private field by reflection, which breaks in silence when the engine renames it.
+Consequences: the patch changes no rule of the engine's: nobody but the mission player calls
+the setters. Upstream could take it as it is, for map scripts that want the same.

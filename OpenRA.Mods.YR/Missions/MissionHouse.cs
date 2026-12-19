@@ -9,6 +9,9 @@
  */
 #endregion
 
+using System.Collections.Generic;
+using OpenRA.Mods.YR.Traits;
+
 namespace OpenRA.Mods.YR.Missions
 {
 	/// <summary>One of a mission's houses: what the map plans for it, and what the triggers have made of that since.</summary>
@@ -16,11 +19,16 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		public readonly Player Player;
 		public readonly MissionHouseInfo Info;
+		public readonly HouseBuildings Buildings;
+		public readonly HouseSuperweapons Superweapons;
 
-		public MissionHouse(Player player, MissionHouseInfo info)
+		public MissionHouse(
+			Player player, MissionHouseInfo info, IReadOnlyDictionary<string, string> superweapons, MissionTeams teams)
 		{
 			Player = player;
 			Info = info;
+			Buildings = new HouseBuildings(player, teams);
+			Superweapons = new HouseSuperweapons(player, superweapons);
 			Produces = info.Produces;
 		}
 

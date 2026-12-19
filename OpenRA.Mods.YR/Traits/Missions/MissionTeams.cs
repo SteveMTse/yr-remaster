@@ -12,6 +12,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common;
+using OpenRA.Mods.Common.Effects;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Primitives;
@@ -33,6 +34,20 @@ namespace OpenRA.Mods.YR.Traits
 
 		[Desc("How many cells around its waypoint a team is brought in at.")]
 		public readonly int ArrivalRange = 10;
+
+		[Desc("The image of the flash in which a unit that comes by chronosphere appears.")]
+		public readonly string ChronosphereImage = "chrono";
+
+		[SequenceReference(nameof(ChronosphereImage))]
+		[Desc("The sequence of that flash.")]
+		public readonly string ChronosphereSequence = "warpout";
+
+		[PaletteReference]
+		[Desc("The palette of that flash.")]
+		public readonly string ChronospherePalette = "effect";
+
+		[Desc("The sound that goes with it.")]
+		public readonly string ChronosphereSound = "schrmov.wav";
 
 		[FieldLoader.LoadUsing(nameof(LoadScripts))]
 		[Desc("What teams do, step by step, by ID.")]
@@ -78,19 +93,23 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>The teams there are, the oldest first.</summary>
 		public IReadOnlyList<MissionTeam> Teams => teams;
 
-		/// <summary>Has a house make a team of a type, of the units that it has first.</summary>
-		public MissionTeam Create(string type, Player owner)
+		/// <summary>Has a house, or without one the type's own, make a team of a type, of the units that it has first.</summary>
+		public MissionTeam Create(string type, Player owner = null)
 		{
 			var team = Add(type, owner);
 			Recruit(team);
 			return team;
 		}
 
-		/// <summary>Brings a whole team in, at the free cells nearest to one, and has it begin its script.</summary>
-		public MissionTeam Reinforce(string type, Player owner, CPos cell)
+		/// <summary>
+		/// Brings a whole team in, at the free cells nearest to one, and has it begin its script. Without a house it is its
+		/// type's own, and without a cell it comes to its type's waypoint.
+		/// </summary>
+		public MissionTeam Reinforce(string type, Player owner = null, CPos? at = null, bool byChronosphere = false)
 		{
 			var team = Add(type, owner);
-			var arrivals = team.Info.Members.Select(m => CreateMember(m, owner, cell, team.Info.Level)).ToList();
+			var cell = at ?? Mission.Waypoint(team.Info.Waypoint.Value);
+			var arrivals = team.Info.Members.Select(m => CreateMember(m, team.Owner, cell, team.Info.Level)).ToList();
 			foreach (var arrival in arrivals)
 				arrival.Trait<MissionActor>().Join(team, arrival.Info.Name);
 
@@ -102,8 +121,12 @@ namespace OpenRA.Mods.YR.Traits
 
 				foreach (var arrival in arrivals)
 				{
-					Place(arrival, cell);
+					if (!arrival.Info.HasTraitInfo<AircraftInfo>())
+						SetDown(arrival, cell);
+
 					w.Add(arrival);
+					if (byChronosphere)
+						ShowChronosphere(arrival.CenterPosition);
 				}
 
 				team.Start();
@@ -118,6 +141,21 @@ namespace OpenRA.Mods.YR.Traits
 			foreach (var team in teams)
 				if (team.Info.Id == type)
 					team.End();
+		}
+
+		/// <summary>Puts a unit that goes by ground on the free cell nearest to one; it stays where it is if none is near.</summary>
+		public void SetDown(Actor unit, CPos cell)
+		{
+			var position = unit.Trait<IPositionable>();
+			foreach (var near in World.Map.FindTilesInCircle(cell, Info.ArrivalRange))
+			{
+				var subCell = position.GetAvailableSubCell(near);
+				if (subCell == SubCell.Invalid)
+					continue;
+
+				position.SetPosition(unit, near, subCell);
+				return;
+			}
 		}
 
 		/// <summary>Whether an actor is as near a cell as a team needs its members to come.</summary>
@@ -167,11 +205,19 @@ namespace OpenRA.Mods.YR.Traits
 				produced.TraitOrDefault<MissionActor>()?.Join(team, type);
 		}
 
+		void ShowChronosphere(WPos position)
+		{
+			World.Add(new SpriteEffect(
+				position, World, Info.ChronosphereImage, Info.ChronosphereSequence, Info.ChronospherePalette));
+
+			Game.Sound.Play(SoundType.World, Info.ChronosphereSound, position);
+		}
+
 		MissionTeam Add(string type, Player owner)
 		{
 			var info = types[type];
 			var script = info.Script == null ? null : scripts[info.Script];
-			var team = new MissionTeam(info, script, Mission.State, owner, this);
+			var team = new MissionTeam(info, script, Mission.State, owner ?? Mission.House(info.House), this);
 			teams.Add(team);
 			return team;
 		}
@@ -218,23 +264,6 @@ namespace OpenRA.Mods.YR.Traits
 
 				cargo.Load(carrier, passenger);
 				arrivals.Remove(passenger);
-			}
-		}
-
-		void Place(Actor arrival, CPos cell)
-		{
-			if (arrival.Info.HasTraitInfo<AircraftInfo>())
-				return;
-
-			var position = arrival.Trait<IPositionable>();
-			foreach (var near in World.Map.FindTilesInCircle(cell, Info.ArrivalRange))
-			{
-				var subCell = position.GetAvailableSubCell(near);
-				if (subCell == SubCell.Invalid)
-					continue;
-
-				position.SetPosition(arrival, near, subCell);
-				return;
 			}
 		}
 	}
