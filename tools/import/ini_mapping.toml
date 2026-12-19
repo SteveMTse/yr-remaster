@@ -35,10 +35,14 @@
 # `with_trait` limits it to the actors that also have that trait.
 # [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's Verses, come
 # from [General]'s keys under `prefix`.
+# [[gas]] rows name a gas particle by the rules key of the animation that spawns it and its `link` of that animation's
+# chain, 1 for the one the animation spawns and 2 for the one that leaves behind, and our two weapons for it: `weapon`,
+# whose SpawnGas warhead releases the puffs, and `pulse`, which each puff fires.
 
 actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"]
-# A berserk warhead's damage is how long it sends a unit berserk, scaled as damage is (D-120).
-damage_warheads = ["SpreadDamage", "TargetDamage", "Berserk"]
+# A berserk warhead's damage is how long it sends a unit berserk, scaled as damage is (D-120); a cell's
+# damage is a gas puff's on the cell it is over (D-123).
+damage_warheads = ["SpreadDamage", "TargetDamage", "Berserk", "CellDamage"]
 
 # A warhead that sets one of these flags does no harm with its weapon's Damage, which means
 # something else: a control weapon's is how many units it holds (D-056). Such a weapon's damage
@@ -570,3 +574,18 @@ weapon = "Primary"
 trait = "GrantTimedConditionOnDeploy@gas"
 field = "CooldownTicks"
 conversion = "frames"
+
+# The virus's poison cloud: the gas particles its death animation spawns, then those they leave behind.
+# Each puff takes its particle's life, damage delay and wind, and the first its count; the weapon each
+# puff pulses takes the particle's damage and its warhead's Verses (D-128).
+[[gas]]
+animation = "[General] InfantryVirus"
+link = 1
+weapon = "VirusCloud"
+pulse = "VirusPuff"
+
+[[gas]]
+animation = "[General] InfantryVirus"
+link = 2
+weapon = "VirusCloudLate"
+pulse = "VirusPuffLate"

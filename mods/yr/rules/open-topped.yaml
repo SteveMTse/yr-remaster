@@ -115,3 +115,10 @@ boris:
 		Name: opentopped
 		Weapon: AKME
 		RequiresCondition: rank-elite
+
+# The virus fires its own guns through the sniper's armaments, which it inherits.
+virus:
+	Armament@opentopped:
+		Weapon: VirusGun
+	Armament@elite-opentopped:
+		Weapon: VirusGunE

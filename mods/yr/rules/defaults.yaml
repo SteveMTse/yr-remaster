@@ -78,6 +78,12 @@
 	Inherits@berserk: ^Berserkable
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
+	# The virus's poison leaves a cloud where it kills a soldier, and no body, since no death animation plays for it
+	# (docs/design/virus-cloud.md). A soldier whose weapon is still reloading as it dies fires the empty weapon.
+	FireWarheadsOnDeath@virus:
+		Weapon: VirusCloud
+		EmptyWeapon: VirusCloud
+		DeathTypes: VirusDeath
 
 # The rocketeer flies as an aircraft does, so it goes into no grinder, and no gas on the ground reaches it.
 jumpjet:

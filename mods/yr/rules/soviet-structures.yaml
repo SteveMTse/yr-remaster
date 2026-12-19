@@ -99,9 +99,12 @@ naradr:
 natech:
 	Inherits@forceshield: ^ForceShield
 
-# The psychic sensor grants its own name, which the Yuri side's types that need one ask for.
+# The psychic sensor grants its own name, which the Yuri side's types that need one ask for, and is a radar, as
+# upstream's radars are, for the types that need any.
 napsis:
 	ProvidesPrerequisite@default:
+	ProvidesPrerequisite@radar:
+		Prerequisite: radar
 
 # A naval yard gives up no crew when sold, as upstream's give up none to the other sides.
 nayard:

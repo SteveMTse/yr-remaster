@@ -1,0 +1,44 @@
+# The virus's rifles: upstream's sniper rifle, killing with the poison that leaves a cloud where a soldier falls
+# (docs/design/virus-cloud.md). Their damage, reload, range and Versus come from the importer.
+VirusGun:
+	Inherits: awp
+	Warhead@1Dam: SpreadDamage
+		DamageTypes: VirusDeath
+
+VirusGunE:
+	Inherits: VirusGun
+
+# The cloud a soldier the poison kills leaves where it fell: the virus's death animation, then puffs of gas that drift
+# with the wind and hurt whatever stands in their cell, whoever owns it (D-122, D-123). When the puffs end, each leaves
+# a late puff that does the same. The counts, lifetimes, pulses, wind and the late puffs' end come from the importer,
+# as do the puffs' damage and Versus (D-128); the drift is the original's two leptons, and the animations' images are
+# ours, which the art import fills (D-126).
+VirusCloud:
+	Warhead@1Eff: CreateEffect
+		Image: virusdeath
+		Explosions: idle
+		ImpactActors: false
+	Warhead@2Gas: SpawnGas
+		Count: 4
+		Image: viruspuff
+		Lifetime: 80
+		PulseInterval: 10
+		PulseWeapon: VirusPuff
+		ExpireWeapon: VirusCloudLate
+		Drift: 0c8
+
+VirusCloudLate:
+	Warhead@1Gas: SpawnGas
+		Image: viruspufflate
+		Lifetime: 40
+		PulseInterval: 10
+		PulseWeapon: VirusPuffLate
+		Drift: 0c8
+
+VirusPuff:
+	Warhead@1Dam: CellDamage
+		Damage: 10
+		DamageTypes: VirusDeath
+
+VirusPuffLate:
+	Inherits: VirusPuff
