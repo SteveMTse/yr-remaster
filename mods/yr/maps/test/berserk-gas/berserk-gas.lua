@@ -37,7 +37,8 @@
      spares-what-gas-spares          a drone left to itself bursts its gas beside neither a tank immune to it nor a
                                      sentry gun, but at once for a tank farther off that the gas can send berserk;
      lifted-spared                   a drone left to itself bursts no gas under a tank that a tractor beam holds in the
-                                     air, but at once when the tank comes down;
+                                     air, but at once when the tank comes down, and the gas another drone bursts
+                                     there for a tank on the ground spares the one in the air;
      lifted-stays-berserk            a berserk tank that a beam lifts fires on the Magnetron from the air and takes no
                                      order, not even one to attack, which it takes there once it comes to its senses.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
@@ -86,11 +87,13 @@ LiftedStaysBerserkLane = CPos.New(80, 46)
 
 -- Where a lane's units stand, from its drone. The map's gas reaches two cells: a unit Near the drone, or Beside it,
 -- one cell south, takes its whole time, and one Far from it half. One Aside, three rows south of Near, is beyond the
--- gas but within a berserk tank's reach.
+-- gas but within a berserk tank's reach. A second drone BesideNear, one cell from both, reaches a unit Beside the first
+-- and one Near it, even one a tractor beam holds in the air there.
 Near = CVec.New(1, 0)
 Far = CVec.New(2, 0)
 Beside = CVec.New(0, 1)
 Aside = CVec.New(1, 3)
+BesideNear = CVec.New(1, 1)
 
 -- What the map's gas gives a heavy tank Near the drone, in ticks: its damage at the heavy armour's share. A tank Far
 -- from it takes half as long.
@@ -841,17 +844,28 @@ RunSparesWhatGasSpares = function(onDone)
 	end)
 end
 
--- A tank that a tractor beam holds in the air is out of the gas's reach, and the drone, which aims only at what its gas
--- can send berserk, holds its gas under it, which the ally's tank Beside it shows. Once the beam lets go and the tank
--- comes down, the drone bursts its gas for it.
+-- The drone, which aims only at what its gas can send berserk, holds its gas under a tank that a tractor beam holds in
+-- the air, which the ally's tank Beside it shows. The gas of another drone, ordered to burst it for the ally's tank,
+-- spares the tank above. Once the beam lets go and the tank comes down, the first drone bursts its gas for it.
 RunLiftedSpared = function(onDone)
 	local case = "lifted-spared"
 	TestMap.Look(LiftedSparedLane)
 
 	local drone = CreateHoldingFire("caos", Tester, LiftedSparedLane)
+	local orderedDrone = CreateHoldingFire("caos", Tester, LiftedSparedLane + BesideNear)
 	local tank = CreateHoldingFire("htnk", Enemy, LiftedSparedLane + Near)
 	local magnetron = CreateHoldingFire("tele", Tester, LiftedSparedLane + Far)
 	local ally = CreateHoldingFire("htnk", Friend, LiftedSparedLane + Beside)
+
+	local takesGasOnceDown = function()
+		magnetron.PressStop()
+		TestMap.Poll(1, GasTimeout, function() return IsBerserk(tank) end, function()
+			Pass(case, "the drone held its gas under a tank in the air, which another's gas spared, and burst it as the "
+				.. "tank came down", { drone, orderedDrone, tank, magnetron, ally }, onDone)
+		end, function()
+			TestMap.Report(case, false, "the drone never burst its gas for the tank that came down")
+		end)
+	end
 
 	Trigger.AfterDelay(SettleDelay, function()
 		LiftIntoAir(case, magnetron, tank, function()
@@ -859,17 +873,14 @@ RunLiftedSpared = function(onDone)
 			TestMap.Poll(1, HoldDelay, function() return IsBerserk(ally) end, function()
 				TestMap.Report(case, false, "the drone burst its gas under a tank in the air")
 			end, function()
-				if tank.LiftedBy ~= magnetron then
-					TestMap.Report(case, false, "the beam let go of the tank, so the case shows nothing")
-					return
-				end
-
-				magnetron.PressStop()
-				TestMap.Poll(1, GasTimeout, function() return IsBerserk(tank) end, function()
-					Pass(case, "the drone held its gas under a tank in the air, and burst it as the tank came down",
-						{ drone, tank, magnetron, ally }, onDone)
-				end, function()
-					TestMap.Report(case, false, "the drone never burst its gas for the tank that came down")
+				Gas(case, orderedDrone, ally, ally, function()
+					if IsBerserk(tank) then
+						TestMap.Report(case, false, "the gas sent the tank in the air berserk")
+					elseif tank.LiftedBy ~= magnetron then
+						TestMap.Report(case, false, "the beam let go of the tank, so the case shows nothing")
+					else
+						takesGasOnceDown()
+					end
 				end)
 			end)
 		end)

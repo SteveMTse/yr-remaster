@@ -25,6 +25,7 @@
      bunker-taken           the bunker handed to Enemy, Tester's tank drives clear of it, still Tester's;
      vehicle-controlled     taken by Enemy's controller, a tank drives clear of Tester's bunker;
      held-refuses           a bunker a beam holds takes no tank in, and takes one once the beam lets go;
+     unfinished-refuses     a bunker still being built takes no tank in, and takes one once it stands;
      gattling-inside        a gattling tank's gattling rises as it fires from inside;
      not-bunkerable         a click on a bunker doesn't order a V3 launcher into it, and the bunker stays empty;
      enemy-refused          a click on Enemy's bunker wouldn't order Tester's tank into it, and the order into it
@@ -51,13 +52,19 @@ Tester = Player.GetPlayer("Tester")
 Enemy = Player.GetPlayer("Enemy")
 
 -- Where built-at-yard places the bunker it builds: east of Tester's yard, close enough for a building to go there.
+-- And where unfinished-refuses' bunker comes up, in a lane of its own.
 BuiltBunkerCell = CPos.New(66, -40)
+UnfinishedBunkerCell = CPos.New(88, 20)
 
 -- Cells west of a bunker's top-left cell, so outside it whatever its size: where each lane's vehicles start and where
 -- one that leaves is sent to wait clear of the bunker.
 FirstOffset = CVec.New(-4, 0)
 SecondOffset = CVec.New(-4, 3)
 AwayOffset = CVec.New(-8, 0)
+
+-- The cell beside a bunker's top-left cell, from which a tank is inside long before a bunker that has only just been
+-- placed is finished.
+BesideOffset = CVec.New(-1, 0)
 
 -- North of a bunker's top-left cell, well inside the six cells the beam reaches from it.
 LegionnaireOffset = CVec.New(0, -3)
@@ -643,6 +650,31 @@ RunHeldRefuses = function(onDone)
 	end)
 end
 
+-- A bunker that is still being built refuses the tank beside it, and takes it in once it stands.
+RunUnfinishedRefuses = function(onDone)
+	local case = "unfinished-refuses"
+	TestMap.Look(UnfinishedBunkerCell)
+
+	local tank = CreateHoldingFire("bunkertest", Tester, UnfinishedBunkerCell + BesideOffset)
+	Trigger.AfterDelay(SettleDelay, function()
+		local bunker = Actor.Create("natbnk", true, { Owner = Tester, Location = UnfinishedBunkerCell })
+		Trigger.OnAddedToWorld(bunker, function()
+			local order = tank.ClickOn(bunker)
+			if order ~= "EnterBunker" then
+				TestMap.Report(case, false, "a click on the unfinished bunker gave " .. tostring(order))
+				return
+			end
+
+			StaysOut(case, tank, bunker, function()
+				Enter(case, tank, bunker, function()
+					TestMap.Report(case, true, "the bunker still being built left the tank out, and took it in once it stood")
+					onDone()
+				end)
+			end, "the unfinished bunker took the tank in, or the tank moved")
+		end)
+	end)
+end
+
 -- A gattling tank's gattling rises as it fires from inside a bunker.
 RunGattlingInside = function(onDone)
 	local case = "gattling-inside"
@@ -837,9 +869,10 @@ WorldLoaded = function()
 	TestMap.Start("tank-bunker", { "built-at-yard", "enters", "full-refused", "vehicle-killed", "reaches-farther",
 		"fires-harder", "fires-faster", "holds-on-attack", "leaves-on-move", "queued-move-leaves", "script-leaves",
 		"script-move-leaves", "bunker-destroyed", "bunker-sold", "bunker-taken", "vehicle-controlled", "held-refuses",
-		"gattling-inside", "not-bunkerable", "enemy-refused", "wide-bunker", "changed-hands-twice" })
+		"unfinished-refuses", "gattling-inside", "not-bunkerable", "enemy-refused", "wide-bunker",
+		"changed-hands-twice" })
 	TestMap.RunInTurn({ RunBuiltAtYard, RunEnters, RunFullRefused, RunVehicleKilled, RunReachesFarther, RunFiresHarder,
 		RunFiresFaster, RunHoldsOnAttack, RunLeavesOnMove, RunQueuedMoveLeaves, RunScriptLeaves, RunScriptMoveLeaves,
-		RunBunkerDestroyed, RunBunkerSold, RunBunkerTaken, RunVehicleControlled, RunHeldRefuses, RunGattlingInside,
-		RunNotBunkerable, RunEnemyRefused, RunWideBunker, RunChangedHandsTwice })
+		RunBunkerDestroyed, RunBunkerSold, RunBunkerTaken, RunVehicleControlled, RunHeldRefuses, RunUnfinishedRefuses,
+		RunGattlingInside, RunNotBunkerable, RunEnemyRefused, RunWideBunker, RunChangedHandsTwice })
 end

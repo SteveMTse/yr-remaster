@@ -45,14 +45,16 @@ The code of ours, all in `OpenRA.Mods.YR`:
 - the freeze lint's checks of `Gattling` and `TankBunker`;
 - `ClickOn` and `ClickAt`, through which a test map gives an actor the order a player's click
   would, and `PressStop`, the order of the stop key (D-105);
-- `RulesJsonCommand`'s own keys of each rules node, for the import's inherited removals (D-103).
+- `RulesJsonCommand`'s own keys of each rules node, for the import's inherited removals (D-103);
+- `ListBlankSequencesCommand`, which names each sequence of our own images that shows nothing.
 
 And in `tools/import`: the `[[gattling]]`, `[[range_bonus]]` and `[[unit_weapon]]` rows, the
 bunker's `[[general]]` and removal rows, the jumpjet rows, four new conversions and the range
-bonus's arithmetic; and, for the art, animations that play through once and parts with a depth of their own.
+bonus's arithmetic; for the art, animations that play through once and parts with a depth of their own;
+and a last step of `make import`, which fails if a sequence of ours shows nothing.
 
-Five test maps play 85 cases, and 59 of the 61 breaks made for them are caught ("Breaks" says why the
-other two can't be). It comes to about 11,900 changed lines of code, tests, rules and test maps, so
+Five test maps play 92 cases, and 62 of the 64 breaks made for them are caught ("Breaks" says why the
+other two can't be). It comes to about 12,500 changed lines of code, tests, rules and test maps, so
 it goes up as five stacked PRs ("Pull requests").
 
 ## What was built
@@ -216,7 +218,7 @@ way, on the water or the shore. Scripts keep `OrderRepair(building)`, which gain
 
 ### The test maps
 
-Five new self-checking maps play 85 cases. Each map's header lists its cases; each case has a
+Five new self-checking maps play 92 cases. Each map's header lists its cases; each case has a
 lane of its own or goes on in an earlier case's, and its verdict starts the next, so a failed
 case stops the later ones. Every map pins the numbers its cases count on, each one different
 from Wenbo's (checked privately before the commit), so that no case depends on the
@@ -236,18 +238,19 @@ import.
   each step; the giant squid and the hover transport too; a ship whose owner has no money waiting
   for it; repairs that stop when the ship is sent away or its yard is destroyed, sold or taken;
   a whole ship that stays put.
-- **`tank-bunker`, 22 cases:** the bunker built at the construction yard; a tank driving in, and a
+- **`tank-bunker`, 23 cases:** the bunker built at the construction yard; a tank driving in, and a
   second refused while it is full; the first killed inside, after which the bunker takes the
   second; inside, the tank's greater reach, harder hits and faster fire; an attack on a tank
   beyond even its reach inside, which it drops and stays; a move order taking it out, and a move
   queued after the order into the bunker, which takes it in and then out; a script's leave and
   move; the bunker destroyed, sold and taken with a tank inside; the tank taken under control
-  inside; a bunker a beam holds refusing a tank until the beam lets go; the gattling tank
+  inside; a bunker a beam holds refusing a tank until the beam lets go, and one that is still being
+  built refusing it until it stands; the gattling tank
   spinning up inside; the V3 launcher, which the bunker doesn't take; an enemy's bunker, which
   doesn't take a tank either; a bunker of two cells by two, into and out of which a tank drives
   without a jump; and a bunker that goes to the enemy and comes back while a tank drives to it,
   which drops the order and takes a new one.
-- **`tractor-beam`, 30 cases:** the Magnetron built at the Yuri war factory; a tank lifted to its
+- **`tractor-beam`, 36 cases:** the Magnetron built at the Yuri war factory; a tank lifted to its
   height, an air target and no ground target once up, and drawn in to hang at its distance from the
   Magnetron; a lifted tank refusing its owner's move and firing when ordered; a tank falling
   unharmed when its Magnetron is killed; the Magnetron's stop order letting go once the last hit's
@@ -263,17 +266,21 @@ import.
   which goes out to harvest once let go; a tank taken from its repair, which rises there instead of
   driving off to the depot's rally point; two tanks drawn to one place, which hang over cells of
   their own and both land; a tank under one that hangs, which rises only once the other has gone; a
-  tank hit on its way into a bunker, which stays where it lands; a soldier who can't board an IFV
-  in the air and can once it is down; and a tank that hangs where its Magnetron's beam, with a long
-  minimum range, can still hit it.
+  tank hit on its way into a bunker, or out of one, which stays where it lands; a robot tank that has
+  stopped on its way for want of its control centre, which is lifted like any other; a tank hit by the
+  beam of a Magnetron that dies as the beam lands, which drives on; an IFV shot down as it hangs, lost
+  with the soldier aboard, and a slave miner, whose slaves come down free; a soldier who can't board an
+  IFV in the air and can once it is down; a tank that hangs where its Magnetron's beam, with a long
+  minimum range, can still hit it; and a miner taken as it unloads, which goes back and unloads the rest.
 
 ### Breaks
 
 `build/breaks_m4f.py`, after M4d's runner, plays a copy of a map once for each break: rules
 appended to the map's own that break what one case checks. The case must fail with a reason of
-its own, not as one that never ran, and the cases before it must still pass. 61 breaks, 59 of
+its own, not as one that never ran, and the cases before it must still pass. 64 breaks, 62 of
 them caught. The report's first draft claimed 56 of 58 before twelve of them had been played; all
-61 have been now, those of the two maps that the third review's fixes touch on the fixed code:
+64 have been now, those of the two maps that the third review's fixes touch on the fixed code, and
+the last three with their own case alone:
 
 - **`gattling`, 14 of 14 caught:** the war factory unable to build the tank; the tank never
   reaching its second stage, or without a weapon against aircraft; the map's gattling spinning
@@ -286,25 +293,27 @@ them caught. The report's first draft claimed 56 of 58 before twelve of them had
   Boomer is killed or changes hands, only the engine's spawner code decides: the breaks that
   tried rules for them (missiles dying with their Boomer, or with its change of owner) changed
   nothing, as no rule reaches that code.
-- **`tank-bunker`, 11 of 11 caught:** the bunker unbuildable, or without its trait; each of the
+- **`tank-bunker`, 12 of 12 caught:** the bunker unbuildable, or without its trait; each of the
   three bonuses inside set to nothing; an attack order among the orders that leave, or a move
-  order not among them; the bunker not pausing under a beam's hold; the gattling pausing inside;
-  the V3 launcher made bunkerable; the tank made immune to control. The other eleven cases only
-  the engine's code and ours decide, with no rule to break: the full bunker's refusal, the
-  queued move, the script's leave and move, the bunker destroyed, sold and taken, the tank
-  killed inside, the enemy's bunker refused, the wide bunker and the bunker that changes hands
-  twice, which the code before its fix fails (below).
-- **`tractor-beam`, 17 of 17 caught:** the Magnetron unbuildable; the test tank's lift off; its
+  order not among them; the bunker not pausing under a beam's hold, or open while it is being built;
+  the gattling pausing inside; the V3 launcher made bunkerable; the tank made immune to control. The
+  other eleven cases only the engine's code and ours decide, with no rule to break: the full bunker's
+  refusal, the queued move, the script's leave and move, the bunker destroyed, sold and taken, the tank
+  killed inside, the enemy's bunker refused, the wide bunker and the bunker that changes hands twice,
+  which the code before its fix fails (below).
+- **`tractor-beam`, 19 of 19 caught:** the Magnetron unbuildable; the test tank's lift off; its
   airborne height above its lift height; its hang distance doubled; a lifted tank taking a move,
   or refusing an attack; a naval locomotor, on which the tank can't stand where it lands; a
   beam's hold ten times as long; a hover locomotor, on which it can stand on water; the power
   plant's cells passable; a falling tank taken at any height; the IFV's lift off; a soldier made
   a vehicle target; the Magnetron without its second beam; a tank that still takes orders while
-  the beam stops it; the IFV open to soldiers in the air; the far Magnetron with the plain beam.
-  The other thirteen cases only the code decides: the tank and the Magnetron changing hands, the
-  first beam's hold, the bunkered tank, the teleported one, the one let go early, the miner at its
-  harvest and the one leaving its factory, the tank on a depot, the slave miner out at sea, the two
-  tanks drawn to one place, the tank under another and the one hit on its way into a bunker.
+  the beam stops it; the IFV open to soldiers in the air; the far Magnetron with the plain beam; a
+  robot tank that drives on without its control centre; a lifted IFV that no weapon against aircraft
+  can aim at. The other seventeen cases only the code decides: the tank and the Magnetron changing
+  hands, the first beam's hold, the bunkered tank, the teleported one, the one let go early, the miner
+  at its harvest, at its refinery and leaving its factory, the tank on a depot, the slave miner out at
+  sea and the one shot down, the two tanks drawn to one place, the tank under another, those hit on
+  their way into a bunker and out of one, and the one whose Magnetron dies.
 
 **The old code.** The nine cases that came with the third round's fixes were also played on the code
 before them (`9b26ab4`), each in a game of its own, and each fails there for its own reason. A tank
@@ -315,7 +324,10 @@ go before it has stopped is lifted all the same, a soldier boards an IFV in the 
 held but not lifted yet takes an order, and the beam draws a tank in closer than its weapon reaches.
 The fourth round's three cases fail on the code before its fixes (`a2251f4`) in the same way: the
 miner let go of on its way out stands idle, the tank on the depot drives off and never rises, and the
-slaves let go at sea stand on the water.
+slaves let go at sea stand on the water. Three of the fifth round's cases, which no rule can break, were
+played on code broken on purpose: a beam that holds for a Magnetron already dead stops the tank, one
+that lifts a vehicle before its drive has ended never gets the tank from the bunker up to its height, and
+one that forgets the harvest leaves the miner at the refinery idle.
 
 Two games crashed under load before their scripts started (exit 139), the
 gattling's third break's and the Boomer's third's, and were played again and caught. The
@@ -327,12 +339,12 @@ wasn't there, and its second was caught.
 **At the last commit:**
 
 - CI's own targets with the placeholder import, warnings as errors: `make check` and `make test`
-  are clean, and 620 C# unit tests of the mod, 125 of the Metal renderer and 223 in Swift
+  are clean, and 645 C# unit tests of the mod, 125 of the Metal renderer and 223 in Swift
   pass. The same targets pass at the tip of each of the five parts;
 - the YAML check on the real import: clean;
-- `pytest`: 2,832 passed and 1 skipped in a checkout cleaned of every ignored file; the ten tests of
+- `pytest`: 2,838 passed and 1 skipped in a checkout cleaned of every ignored file; the ten tests of
   the macOS dev app, which need a built engine and which CI's Linux skips, pass here too. Line
-  coverage is 99% on `tools/` (8,203 statements, 24 missed) and on `tools/import/` (4,105, 8 missed);
+  coverage is 99% on `tools/` (8,217 statements, 24 missed) and on `tools/import/` (4,119, 8 missed);
 - `ruff check`, `ruff format --check` and `mypy --strict`: clean;
 - `luacheck` on every map and script: no warning;
 - M5a's rules diff on the real import, which M4f's types pass through for the first time: nothing is
@@ -361,8 +373,9 @@ result.
 
 ## Screenshots
 
-The game's own frames, saved by `CaptureFrames` from a replay of each map played back under Metal, on
-the final code and the import made with it. They hold the original game's art, so they stay in
+The game's own frames, saved by `CaptureFrames` from a replay of each map played back under Metal. The
+gattlings' and the ships' were taken on the day's earlier import, before the bunker's walls came in, and
+nothing that they show has changed since. They hold the original game's art, so they stay in
 `build/screens/m4f/` and are never committed. I looked at every one. Each capture looks where its map
 looks:
 
@@ -386,6 +399,10 @@ looks:
   `tick-124.png`, the walls that rise round a Rhino, an Apocalypse, a Tesla tank, a gattling tank and
   an IFV; `tick-300.png`, soldiers on every side of the risen walls, each before or behind them as he
   stands; `tick-403.png` to `tick-412.png`, the walls going down; `tick-466.png`, the vehicles outside;
+- `bunker-look/states/`, the same seven, all but one with a change while the walls stand or rise: one left
+  by its vehicle as they begin to rise and one damaged meanwhile (`tick-92.png` to `tick-112.png`); one
+  damaged with its walls up and repaired (`tick-152.png`, `tick-182.png`); one sold and one taken, whose
+  vehicles turn and drive out (`tick-152.png` to `tick-170.png`); one destroyed, whose vehicle stays;
 - `beam/tick-65.png`, `tick-100.png` and `tick-160.png`: the beam from the Magnetron to the tank it has
   lifted, whose shadow stays on the ground (`lifts`); `tick-180.png` to `tick-320.png`: the tank
   hanging beside the Magnetron (`drawn-in`); `tick-500.png` to `tick-540.png`: a tank held over water.
@@ -469,10 +486,10 @@ proofread that I used went into a commit of mine, and the counts above give them
 descriptions went into the PRs.
 
 **Share of lines.** By `tools/llm/delegation_share.py`, which counts a line of the code as drafted
-when the commit that last changed it names a task whose draft holds the same line: 2,885 of the 6,481
-lines of code and rules (45%) and 803 of the 2,088 lines of unit tests (38%) started as local-model
-drafts. By kind: 1,440 of 2,632 lines of Lua (55%), 867 of 1,383 of C# (63%), 556 of 1,126 of Python
-and TOML (49%), 22 of 495 of the mod's YAML and Fluent (4%), and none of the 845 of the test maps'
+when the commit that last changed it names a task whose draft holds the same line: 2,877 of the 6,846
+lines of code and rules (42%) and 803 of the 2,239 lines of unit tests (36%) started as local-model
+drafts. By kind: 1,432 of 2,865 lines of Lua (50%), 867 of 1,441 of C# (60%), 556 of 1,153 of Python
+and TOML (48%), 22 of 499 of the mod's YAML and Fluent (4%), and none of the 888 of the test maps'
 YAML. That is short of the 70% target. The rest is of four kinds:
 
 - **the core tests,** which CLAUDE.md §8 has me write: the gattling's rate, the lift's motion, the
@@ -482,7 +499,7 @@ YAML. That is short of the 70% target. The rest is of four kinds:
   of all;
 - **rules, the maps' rules and the import rows,** whose pins, prerequisites and rows I checked
   privately against Wenbo's files, which no local model may see;
-- **the fixes of the last two reviews, and what the rules diff and the frames showed:** sixteen small
+- **the fixes of the last three reviews, and what the rules diff and the frames showed:** twenty-one small
   commits, four of them with drafts, each of which needed the whole history of its finding.
 
 **Failure patterns**, most frequent first:
@@ -635,7 +652,8 @@ The rest is done too:
 4. **Slaves let go out at sea** stood on the water. With no shore beside their miner they are lost with
    it.
 5. **Importer rows that wrote nothing and said nothing.** A `[[general]]` or `[[range_bonus]]` row
-   whose key or trait is missing, and a gattling without one of its rates, are now reported (`e59d443`).
+   whose key or trait is missing, and a gattling without one of its rates, are now reported: the
+   gattling's in `e59d443`, the others in part 3's first merge (`2d4f07b`).
 6. **Documents**: the beam note's rows for a soldier ordered aboard and for a slave miner's slaves,
    STATUS.md, the rows that `importers.md` lacked, and this report's account of the checks.
 
@@ -644,15 +662,38 @@ one (`51ab42b`). The first frames of the beam map showed a beam one pixel thick 
 see, so the waves are thicker and stronger now. And the first frames of the bunker's map showed no bunker:
 our sequences drew none of the parts that show it, so a player could neither see it nor easily click on it,
 though every case and every break of its map had passed, as none of them can tell what is drawn. Its plate
-and its walls come from the art import now ("The tank bunker" above). I then checked every image that our own
-sequences name: no other type goes undrawn.
+and its walls come from the art import now ("The tank bunker" above).
+
+**Fifth round: approved**, by a fifth reviewer, at `7809b5f`, with nothing blocking and eleven smaller
+findings, all done since:
+
+- **The bunker took a vehicle in while it was still being built.** It waits until it stands now
+  (`unfinished-refuses`).
+- **Nothing would have caught another building that isn't drawn.** `make import` now ends with a look at
+  every sequence of the images in our own files, in each theatre, and fails with the names of those in
+  which no frame shows anything. None does today; run on the rules as they were, it names the bunker.
+- **Rows of the beam's note without a case.** It has six more cases. One of them disproved its row: a robot
+  tank that loses its control centre between two cells isn't held there. The engine pauses a drive only
+  between steps, so the tank ends its step, stands, and is lifted as any other; the note and D-110 say so
+  now.
+- **An importer row that needs a trait its actor lacks** wrote nothing and said nothing; it is reported
+  now. No row of ours is one.
+- **The documents:** the bunker's note had a paragraph in the wrong place and no row for a bunker damaged,
+  sold or taken while its walls stand, FEATURES.md called the bunker done while M5 still sets its walls'
+  speed and sounds, and this report claimed more about the last map runs and frames than the logs showed,
+  credited one commit with another's work, and left out what the first merges into parts 1 and 3 hold.
+- **A bunker being sold hid its vehicle** for half a second, which those new rows had me film: its
+  build-up, played backwards, was drawn over it. It lies under the vehicle now, as the plate does.
+- **`fidelity.md`** still gives M5a's tallies. M4g's last part renews it, for the whole of M4.
 
 ## Pull requests
 
-M4f goes up as five stacked PRs on M4e's third part, since its code came to almost four times the
+M4f goes up as five stacked PRs on M4e's third part, since its code came to more than four times the
 3,000 lines at which CLAUDE.md splits a PR. The counts are changed lines, added plus removed, against
 the part below, from `git diff --numstat`; the test maps' generated `map.bin` files are left out. Each
-part also holds the merge of the part below it.
+part also holds the merges of the part below it. The first one into part 1 (`019e100`) and into part 3
+(`2d4f07b`) hold code and tests of their own, told below the table, which reading commit by commit would
+miss.
 
 | PR | Branch → base | Commits | Code, tests, test maps and rules | Docs |
 |----|---------------|---------|----------------------------------|------|
@@ -660,25 +701,38 @@ part also holds the merge of the part below it.
 | 2 | `m4f-2-gattling-boomer` → part 1 | 7: `26999d0` to `10ae5e6`, `7d537d0`, `ddd45d5` | 2,159: Lua 1,416, YAML 693, Fluent 24, TOML 18, Python tests 5, luacheck's list 3 | 86 |
 | 3 | `m4f-3-tank-bunker` → part 2 | 5: `48a23ea` to `a3b8d4e` | 3,157: C# 849 and its tests 74, Python 429 and its tests 744, Lua 728, YAML 272, TOML 53, Fluent 5, luacheck's list 3 | 291 |
 | 4 | `m4f-4-magnetron` → part 3 | 15: `d399967` to `d519f25` | 3,683: C# 753 and its tests 462, Lua 1,364, Python 102 and its tests 435, YAML 476, TOML 79, Fluent 8, luacheck's list 4 | 380 |
-| 5 | `m4f-vehicles-ships` → part 4 | 4: `ded211c`, `b5920eb`, `cf034ca` and this report's | 480: Python 110 and its tests 164, YAML 64, C# 62 and its tests 38, TOML 42 | 91, and this report |
+| 5 | `m4f-vehicles-ships` → part 4 | 10: `ded211c`, `b5920eb`, `cf034ca`, `c59e5ad` to `23c9954` and this report's two | 1,263: Lua 355, Python 154 and its tests 237, C# 152 and its tests 197, YAML 125, TOML 43 | 120, and this report |
 
 Parts 3 and 4 are over the 3,000 lines. Part 3 would pass only by leaving its map, which is what shows
 that the bunker works, to a part of its own. Part 4 is one mechanic, the beam, with its map, and the
-fixes of two reviews, which belong to the beam almost whole. Part 5 is small because it came last: what
-the frames showed.
+fixes of two reviews, which belong to the beam almost whole. Part 5 is what the frames and the fifth
+review showed.
 
 Part 1 holds the gattling's rate, trait and import, ships' repair beside a naval yard (D-102)
-and the inherited removals' fix (D-103). Part 2 holds the gattlings' and the Boomer's rules and
-art, and the test maps of the gattlings, the Boomer and ships' repair. Part 3 holds the importer
-rows the later parts use (the bunker's bonuses and who may enter, and the row that fills a
-weapon of ours a unit names), the tank bunker, its click properties for test maps (D-105) and
-its map. Part 4 holds the Magnetron, the lift's numbers from the jumpjet keys, its map, and the
-tests of the gattling import's refusals. Part 5 holds the look of the beams and of the bunker, and
-this report. The third review's fixes sit at the end
-of part 4, those to the bunker of part 3 and to the gattling's note included, since the branch was
-already pushed. So part 3 on its own still has the third round's second blocking finding, a game that
-ends when a bunker changes hands twice: part 4 is to be merged right after it. Each part's base is the
-one before it, and the five are merged in order, after M4e's.
+and the inherited removals' fix (D-103). In its first merge the import of the gattlings meets M5a's
+rules diff: the diff counts the gattling rows' keys as used, finds the ones that our actor has no
+`Gattling` for at its fields, and takes a weapon that the import makes for a stage as ours; and the
+engine's index gives each rules node's own keys beside the option that adds the imported values.
+
+Part 2 holds the gattlings' and the Boomer's rules and art, and the test maps of the gattlings, the
+Boomer and ships' repair.
+
+Part 3 holds the importer rows the later parts use (the bunker's bonuses and who may enter, and the row
+that fills a weapon of ours a unit names), the tank bunker, its click properties for test maps (D-105) and
+its map. In its first merge the bunker's bonuses take the `section` that M4e gave a `[[general]]` row,
+the removal of `Bunkerable` names its list, a `[[general]]` or `[[range_bonus]]` row whose key is missing
+or whose trait no actor of ours has says so, with a test that ties the bunker's rows to our
+`^Bunkerable`'s traits, the import tells the rules diff which of the game's weapons fill ours, and the
+click orders for test maps keep this part's superset of M4e's.
+
+Part 4 holds the Magnetron, the lift's numbers from the jumpjet keys, its map, and the tests of the
+gattling import's refusals. The third review's fixes sit at its end, those to the bunker of part 3 and to
+the gattling's note included, since the branch was already pushed. So part 3 on its own still has the
+third round's second blocking finding, a game that ends when a bunker changes hands twice: part 4 is to be
+merged right after it.
+
+Part 5 holds the look of the beams and of the bunker, the fifth review's fixes, and this report. Each
+part's base is the one before it, and the five are merged in order, after M4e's.
 
 ## What comes next
 

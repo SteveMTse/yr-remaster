@@ -48,9 +48,9 @@ nabnkr:
 		Filename: bnkricon.shp
 
 # Tank bunker, which is a plate in the ground until a vehicle drives in and its walls rise (docs/design/tank-bunker.md,
-# "How it is drawn"). The plate follows the ground's depth, the back wall stands at one depth, and the front wall falls
-# back towards its ends as upstream's buildings do. The importer writes the frames of each and their offsets
-# (sequences/imported, D-041); the walls move at the engine's default rate until M5 reads the art rules' rates.
+# "How it is drawn"). The plate and the build-up follow the ground's depth, the back wall stands at one depth, and the
+# front wall falls back towards its ends as upstream's buildings do. The importer writes the frames of each and their
+# offsets (sequences/imported, D-041); the walls move at the engine's default rate until M5 reads the art rules' rates.
 natbnk:
 	Inherits: ^Structure
 	Defaults:
@@ -93,5 +93,8 @@ natbnk:
 		Filename: ngtbnkmk.shp
 		TilesetFilenames:
 			SNOW: natbnkmk.shp
+		ZOffset: -1024
+		ZRamp: 1
+		DepthSprite:
 	icon:
 		Filename: tbnkicon.shp
