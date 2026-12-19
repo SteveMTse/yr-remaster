@@ -2099,7 +2099,10 @@ def _shared_section(
 
 def _sets_nothing(row: GeneralRow | RangeBonusRow) -> str:
     """The report of a row whose value no actor of ours takes, as when our rules rename its trait."""
-    return f"[{row.section}] {row.ini}: no mapped actor has {row.trait}, so it sets nothing"
+    needed = row.trait
+    if isinstance(row, GeneralRow) and row.with_trait is not None:
+        needed += f" and {row.with_trait}"
+    return f"[{row.section}] {row.ini}: no mapped actor has {needed}, so it sets nothing"
 
 
 def _import_general_actor(
@@ -2115,15 +2118,15 @@ def _import_general_actor(
     """Store a `[[general]]` row's value in the one actor it names, which no list need map."""
     node = actors.get(actor)
     if node is None:
-        summary.kept.append(f"{actor}: no such actor, so [{row.section}] {row.ini} sets nothing")
+        missing = "such actor"
+    elif row.with_trait is not None and row.with_trait not in node.nodes:
+        missing = row.with_trait
+    elif (trait_node := traits.left(actor, node, row.trait)) is None:
+        missing = row.trait
+    else:
+        _store(tree, (actor, row.trait, row.field), text, _current(trait_node, row.field), summary)
         return
-    if row.with_trait is not None and row.with_trait not in node.nodes:
-        return
-    trait_node = traits.left(actor, node, row.trait)
-    if trait_node is None:
-        summary.kept.append(f"{actor}: no {row.trait}, so [{row.section}] {row.ini} sets nothing")
-        return
-    _store(tree, (actor, row.trait, row.field), text, _current(trait_node, row.field), summary)
+    summary.kept.append(f"{actor}: no {missing}, so [{row.section}] {row.ini} sets nothing")
 
 
 def _first_value(section: IniSection, keys: tuple[str, ...]) -> IniValue | None:

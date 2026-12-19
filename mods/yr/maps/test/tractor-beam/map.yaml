@@ -72,6 +72,15 @@ Actors:
 	Depot: nadept
 		Owner: Enemy
 		Location: 125,-67
+	LeftBunker: beam.widebunker
+		Owner: Enemy
+		Location: 80,36
+	ControlCentre: garobo
+		Owner: Enemy
+		Location: 70,54
+	Refinery: narefn
+		Owner: Enemy
+		Location: 68,58
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 

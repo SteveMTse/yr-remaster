@@ -112,10 +112,19 @@ def test_a_row_without_an_actor_sets_every_mapped_actor_with_the_trait_from_its_
     assert actor_tree == {"tsensor": {"RevealsShroud": {"Range": "7c512"}}}
 
 
-def test_a_row_with_an_actor_and_a_trait_it_needs_sets_the_actor_only_if_it_has_both() -> None:
+def test_a_row_with_an_actor_and_a_trait_it_needs_sets_an_actor_that_has_both() -> None:
+    mapping = LISTS + REVEAL.replace('actor = "tcamera"', 'actor = "tlens"') + 'with_trait = "Lens"\n'
+    lens = _node(RevealsShroud=_node(Range=_node("10c0")), Lens=_node())
+    actor_tree, _, summary = _import_with(mapping, SENSOR, _sensor_index(tlens=lens))
+    assert actor_tree == {"tlens": {"RevealsShroud": {"Range": "7c512"}}}
+    assert (summary.values, summary.changed, summary.kept) == (1, 1, [])
+
+
+def test_a_row_with_an_actor_that_lacks_the_trait_it_needs_sets_nothing_and_says_so() -> None:
     mapping = LISTS + REVEAL + 'with_trait = "Lens"\n'
     actor_tree, _, summary = _import_with(mapping, SENSOR, _sensor_index())
-    assert (actor_tree, summary.kept) == ({}, [])
+    assert actor_tree == {}
+    assert summary.kept == ["tcamera: no Lens, so [CombatDamage] TRevealRadius sets nothing"]
 
 
 def test_a_missing_section_keeps_the_actor_hand_written_and_says_so() -> None:

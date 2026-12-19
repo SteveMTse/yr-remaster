@@ -88,7 +88,7 @@ def test_a_general_row_whose_trait_to_have_no_actor_has_sets_nothing() -> None:
     actor_tree, _, summary = _import_with(LISTS + row, RULES, _index())
     assert actor_tree == {}
     assert summary.kept == [
-        "[General] SlaveMinerSlaveScan: no mapped actor has Harvester, so it sets nothing"
+        "[General] SlaveMinerSlaveScan: no mapped actor has Harvester and Grindable, so it sets nothing"
     ]
 
 

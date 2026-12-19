@@ -40,7 +40,8 @@ beamtest:
 		HP: 100000
 
 # falling-not-taken's tank falls no faster than it rises, so that the second Magnetron's beam hits it at least once
-# while it is still above the height a beam takes a vehicle from.
+# while it is still above the height a beam takes a vehicle from. It drives slowly too, so that lifted-while-leaving's
+# beam hits it on the 724 from its bunker's centre to its cell's.
 beamslow:
 	Inherits: beamtest
 	RenderSprites:
@@ -49,8 +50,11 @@ beamslow:
 		Image: htnk
 	Tractable:
 		CrashSpeed: 0
+	Mobile:
+		Speed: 20
 
-# air-target's guns: one aims only at ground targets, the other only at air targets.
+# air-target's guns: one aims only at ground targets, the other only at air targets. The latter shoots down the vehicles
+# that hang in transport-shot-down and miner-shot-down.
 beamgroundgun:
 	Inherits: beamtest
 	RenderSprites:
@@ -69,21 +73,37 @@ beamairgun:
 	Armament@test:
 		Weapon: BeamAirGun
 
-# transport-lifted's IFV outlasts its case, as the miners do.
+# transport-lifted's IFV outlasts its case.
 fv:
 	Inherits@testlift: ^TestLift
 	Health:
 		HP: 100000
 
+# The miners, like the IFV, outlast their cases. One that finds ore takes long enough to unload for the beam to hit it
+# at its refinery.
 harv:
 	Inherits@testlift: ^TestLift
 	Health:
 		HP: 100000
+	StoresResources:
+		Capacity: 10
+	Harvester:
+		BaleUnloadDelay: 25
 
 smin:
 	Inherits@testlift: ^TestLift
 	Health:
 		HP: 100000
+
+# robot-lifted's robot tank outlasts its case, and its control centre makes power enough for whatever else Enemy has.
+robo:
+	Inherits@testlift: ^TestLift
+	Health:
+		HP: 100000
+
+garobo:
+	Power:
+		Amount: 10000
 
 # The Magnetrons and the Rhinos outlast every case.
 tele:
@@ -114,6 +134,22 @@ natbnk:
 	Building:
 		Dimensions: 1,1
 		Footprint: x
+
+# lifted-while-leaving's bunker covers two cells by two, so its centre is the corner they share, not a cell's centre.
+beam.widebunker:
+	Inherits: natbnk
+	RenderSprites:
+		Image: natbnk
+	Building:
+		Dimensions: 2,2
+		Footprint: xx xx
+
+# unloading-miner's refinery is as our rules size it before the import, and comes without the miner it would give.
+narefn:
+	-FreeActor:
+	Building:
+		Dimensions: 4,3
+		Footprint: xxx= xxx= xxx=
 
 # dropped-on-building's power plant covers two cells by two, whatever size the rules import gives it, and with them the
 # two cells the lane's tank crosses (ObstacleCells).
