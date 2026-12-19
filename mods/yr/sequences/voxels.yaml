@@ -55,3 +55,7 @@ smin:
 # The chaos drone.
 caos:
 	idle: caos
+
+# The floating disc.
+disk:
+	idle: disk

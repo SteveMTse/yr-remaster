@@ -76,6 +76,7 @@ _GENERAL_ROW_OPTIONAL = frozenset({"with_trait"})
 
 _GENERAL_WEAPON_ROW_KEYS = frozenset({"prefix", "weapon"})
 _GAS_ROW_KEYS = frozenset({"animation", "link", "weapon", "pulse"})
+_DRAIN_ROW_KEYS = frozenset({"ini", "list", "trait", "refinery", "power", "section", "amount", "interval"})
 
 
 class RulesImportError(ValueError):
@@ -295,6 +296,26 @@ class GeneralWeaponRow:
 
 
 @dataclass(frozen=True)
+class DrainRow:
+    """What the disc's drain takes from the owner of a building its rules call drainable
+    (docs/design/disc-drain.md).
+
+    A building of `list` whose section's `ini` flag is true, and so has `trait` from a `[[flag_inherit]]` row,
+    pays money when its `refinery` flag is true: `section`'s `amount` every `interval` frames. It goes out of
+    power when its `power` isn't negative, a missing one reading as 0.
+    """
+
+    ini: str
+    list: str
+    trait: str
+    refinery: str
+    power: str
+    section: str
+    amount: str
+    interval: str
+
+
+@dataclass(frozen=True)
 class GasRow:
     """One gas weapon of ours, the weapon its puffs pulse, and the particle of an animation of the game's art
     whose keys they take (D-128). A key of the game's rules names the animation."""
@@ -329,6 +350,7 @@ class Mapping:
     general_rows: tuple[GeneralRow, ...] = ()
     general_weapon_rows: tuple[GeneralWeaponRow, ...] = ()
     gas_rows: tuple[GasRow, ...] = ()
+    drain_rows: tuple[DrainRow, ...] = ()
     harmless_warhead_flags: tuple[str, ...] = ()
 
 
@@ -354,6 +376,7 @@ class ImportSummary:
     heavy_occupiers: list[tuple[str, str]] = field(default_factory=list)
     footprints: int = 0
     gases: int = 0
+    drains: int = 0
     unmatched_types: int = 0
     unmatched_weapons: int = 0
     without_one_damage_warhead: int = 0
@@ -649,6 +672,16 @@ def _link(entry: dict[str, object], where: str) -> int:
     raise RulesImportError(f"{where}: link must be {particles.SPAWNED} or {particles.LEFT_BEHIND}")
 
 
+def _drain_rows(data: dict[str, object], known_lists: set[str]) -> tuple[DrainRow, ...]:
+    """Read the [[drain]] table out of the mapping table."""
+    rows: list[DrainRow] = []
+    for where, entry in _entries(data, "drain", _DRAIN_ROW_KEYS):
+        texts = {key: _text(entry, key, where) for key in sorted(_DRAIN_ROW_KEYS)}
+        texts["list"] = _known_list(texts["list"], known_lists, where)
+        rows.append(DrainRow(**texts))
+    return tuple(rows)
+
+
 def _animation_key(entry: dict[str, object], where: str) -> particles.AnimationKey:
     """The rules key a gas row names its animation by, as `[Section] Key`."""
     try:
@@ -697,6 +730,7 @@ def load_mapping(text: str) -> Mapping:
         "general",
         "general_weapon",
         "gas",
+        "drain",
         "harmless_warhead_flags",
     }
     unknown = sorted(set(parsed) - required - optional)
@@ -727,6 +761,7 @@ def load_mapping(text: str) -> Mapping:
         general_rows=_general_rows(parsed),
         general_weapon_rows=_general_weapon_rows(parsed),
         gas_rows=_gas_rows(parsed),
+        drain_rows=_drain_rows(parsed, known_lists),
         harmless_warhead_flags=(
             _names(parsed, "harmless_warhead_flags") if "harmless_warhead_flags" in parsed else ()
         ),
@@ -1429,6 +1464,76 @@ def _import_flag_inherits(
                 continue
             _store(tree, (actor_key, row.key), row.template, _current(node, row.key), summary)
             summary.inherited += 1
+
+
+def _import_drains(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Write what the disc's drain takes from each drainable building's owner into the building's drain trait.
+
+    It runs after the `[[flag_inherit]]` rows, so that the template that brings the trait comes first in the
+    building's node, and the template's hand-written fields don't override the imported ones.
+    """
+    folded = _by_folded_name(actors, "actor")
+    for row in mapping.drain_rows:
+        damage = rules.section(row.section)
+        for _, type_name in _listed_types(rules, (row.list,)):
+            actor_key = folded.get(type_name.casefold())
+            section = rules.section(type_name)
+            if actor_key is None or section is None or not _is_set(section, row.ini):
+                continue
+            trait = actors[actor_key].nodes.get(row.trait)
+            for name, text in _drain_fields(row, section, damage, actor_key, summary).items():
+                current = None if trait is None else _current(trait, name)
+                _store(tree, (actor_key, row.trait, name), text, current, summary)
+            summary.drains += 1
+
+
+def _drain_fields(
+    row: DrainRow, section: IniSection, damage: IniSection | None, actor_key: str, summary: ImportSummary
+) -> dict[str, str]:
+    """The drain trait's fields for one drainable building: the money a refinery pays, and the outage of one
+    whose power isn't negative."""
+    fields = _drain_money(row, damage, actor_key, summary) if _is_set(section, row.refinery) else {}
+    power = _read(section, row.power, "integer", summary) if row.power in section else "0"
+    if power is not None and int(power) >= 0:
+        fields["PowerOutage"] = "true"
+    return fields
+
+
+def _drain_money(
+    row: DrainRow, damage: IniSection | None, actor_key: str, summary: ImportSummary
+) -> dict[str, str]:
+    """What a drained refinery pays, and every how many ticks. The trait refuses an amount below 0, and one
+    above 0 without an interval of a tick or more, so such an amount is left out and reported: the refinery
+    pays nothing."""
+    if damage is None:
+        summary.kept.append(f"[{row.section}]: missing, so {actor_key}'s {row.trait} drains no money")
+        return {}
+
+    amount = _read(damage, row.amount, "integer", summary)
+    interval = _read(damage, row.interval, "frames", summary)
+    money: dict[str, str] = {}
+    if amount is not None and (int(amount) < 0 or (int(amount) > 0 and int(interval or "0") < 1)):
+        summary.kept.append(
+            f"[{row.section}] {row.amount}={amount} and {row.interval}={interval or 'none'}: {row.trait} "
+            f"refuses the pair, so {actor_key} drains no money"
+        )
+    elif amount is not None:
+        money["CashAmount"] = amount
+    if interval is not None:
+        money["CashInterval"] = interval
+    return money
+
+
+def _is_set(section: IniSection, flag: str) -> bool:
+    """Whether the section's flag reads as true; a missing one reads as false."""
+    entry = section.get(flag)
+    return entry is not None and ini_bool(entry.text)
 
 
 def _import_general(
@@ -2387,6 +2492,7 @@ def import_rules(
     controllers = _import_controllers(rules, mapping, actors, actor_tree, summary)
     _import_overloads(rules, mapping, actors, actor_tree, summary, controllers=controllers)
     _import_flag_inherits(rules, mapping, actors, actor_tree, summary)
+    _import_drains(rules, mapping, actors, actor_tree, summary)
     _import_general(rules, mapping, actors, actor_tree, summary)
     _import_general_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
     _import_spawners(rules, mapping, actors, actor_tree, summary)
@@ -2525,7 +2631,7 @@ def main(argv: list[str] | None = None) -> int:
         f"and {summary.inherited} templates that flags give"
     )
     print(f"{summary.occupant_powers} carriers' power for each occupant")
-    print(f"{summary.gases} gases' particles")
+    print(f"{summary.gases} gases' particles and {summary.drains} drainable buildings")
     print(f"{verb} {args.rules_output} and {args.weapons_output}")
     for entry in summary.kept:
         print(f"kept hand-written: {entry}")

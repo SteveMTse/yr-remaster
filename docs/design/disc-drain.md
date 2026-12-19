@@ -43,7 +43,9 @@ every number and for which buildings can be drained. None of these is typed here
   of both from the victim (`TakeCash`) and gives it to the spy's owner (`GiveCash`).
 - **Held targets.** M3c's temporal beam holds its target for twice its reload from each
   hit and lets go at once when its firer dies, leaves the world or changes hands
-  (`TemporalWarhead`, `ErasureProgress`); the drain holds the same way.
+  (`TemporalWarhead`, `ErasureProgress`); the drain holds the same way, through the same
+  two pieces: `BeamHold`, which says what a hit holds and for how long, and `TimedHolds`,
+  the list of the holds on one target.
 - **Attack conditions.** `GrantConditionOnAttack` grants a condition when the armaments it
   names fire, whatever the shot does, and revokes it when they have not fired for its
   `RevokeDelay`, a number of its own. `ExternalCondition` grants one for as long as each
@@ -60,7 +62,8 @@ every number and for which buildings can be drained. None of these is typed here
   the footprint before it fires, as the original's hovering does (D-124). Each shot's
   `DrainWarhead` drains the building it was aimed at for twice the drain's reload, with
   the disc's reload modifiers, and only while the disc is over one of the building's
-  cells, so a disc that keeps attacking drains without a break.
+  cells, those that units drive over among them, so a disc that keeps attacking drains
+  without a break.
 - A drainable building (`Drainable`) keeps the discs that drain it, each until its window
   ends; a disc that dies, leaves the world or changes hands lets go at once, and a
   building that changes hands or is disabled lets every disc go.
@@ -85,16 +88,19 @@ every number and for which buildings can be drained. None of these is typed here
 | A disc attacks a drainable building | The building takes no damage | The laser's `InvalidTargets` | `laser-spares-drainable` |
 | A disc attacks a building that isn't drainable, or a unit | The laser damages it | Its `ValidTargets` | `laser-hits-others` |
 | The disc's drain reaches from beside the building | Nothing is drained | `DrainWarhead` needs the disc over a cell | `beside-drains-nothing` |
+| The disc comes to rest over the part of the building that units drive over | It drains all the same | `DrainWarhead` asks for a cell of the footprint, passable or not (`BuildingInfo.Tiles`) | `yard-drains` |
 | Two discs drain one refinery | Each moves its own money | One hold each | `two-discs-two-drains` |
 | The refinery's owner has less than the amount | It pays what it has | `TakeCash` of what is left | `poor-owner-pays-what-it-has` |
 | The disc dies while draining | The money stops at once; the outage runs out within a window | The hold lets go | `disc-death-stops-drain` |
 | The disc is taken by mind control | Its hold lets go | It changed hands | `controlled-disc-lets-go` |
-| An engineer captures the refinery | Every hold lets go | The building changed hands | `captured-building-lets-go` |
+| An engineer captures the refinery | Every hold lets go, and its next drain is its new owner's to pay | The building changed hands, and the trait reads its owner anew | `captured-building-lets-go` |
 | A spy's longer outage is running | It runs its course | The drain never shortens one | `spy-outage-kept` |
 | The drain stops | The outage ends within a window | Each shot holds for one window | `outage-ends-after-drain` |
 | A temporal beam holds the plant | It can't be drained | Its `Targetable@drainable` drops while frozen (D-052) | `frozen-plant-not-drained` |
+| A temporal beam takes hold of a refinery mid-drain | It pays nothing more | `Drainable` is disabled while frozen, which lets every hold go; the freeze lint asks it of every drainable building | `frozen-mid-drain-lets-go` |
 | An ally's power plant is in reach | Not drained unless forced | The drain's `TargetRelationships` | `ally-plant-left-alone` |
 | The building is sold or destroyed while drained | The drain ends with it | The trait goes with the actor | none |
+| An iron curtain covers the drained building | The drain goes on | The curtain stops damage, and the drain does none; whether the original's stops its drain isn't known | none |
 | A building drainable for money and power | Both | Each mode on its own | `money-and-power` |
 
 ## Alternatives
@@ -126,16 +132,19 @@ every number and for which buildings can be drained. None of these is typed here
   the pure `DrainHolds<TFirer>` (`OpenRA.Mods.YR/DrainHolds.cs`: each firer's window end
   and ticks to its next payment), with NUnit tests.
 - **Rules:** `^Drainable` (`rules/defaults.yaml`): `Drainable` and `Targetable@drainable`
-  (`TargetTypes: Drainable`), which a frozen building drops; `disk`
-  (`rules/yuri-vehicles.yaml`), its weapons `DiscLaser`, `DiscLaserE` and `DiscDrain`
-  (`weapons/zaps.yaml`), its `ExternalCondition@draining` and the drain animation's
-  overlay; the bot's Yuri vehicles.
-- **Importer** (`tools/import/ini_mapping.toml`, a block of M4g's): a `[[drain]]` row:
-  a building marked `Drainable` inherits `^Drainable`, with `CashAmount` and
-  `CashInterval` from `[CombatDamage]` when it is a refinery and `PowerOutage` when its
-  power isn't negative; the disc's weapons through the usual weapon rows, the drain's
-  range excepted (D-124); the drain animation's image through an effect row (D-126).
-  Tests in `tests/tools/`.
+  (`TargetTypes: Drainable`), both of which a frozen building drops (`rules/frozen.yaml`,
+  where `CheckFrozenActors` asks for them); `disk`
+  (`rules/yuri-vehicles.yaml`), its weapons `DiskLaser`, `DiskLaserE`, `DiskDrain` and
+  `DiskDrainAbove` (`weapons/zaps.yaml`), its `ExternalCondition@draining` and the drain
+  animation's overlay; the bot's Yuri vehicles.
+- **Importer** (`tools/import/ini_mapping.toml`, a block of M4g's): a `[[flag_inherit]]`
+  row gives a building marked `Drainable` `^Drainable`, and a `[[drain]]` row after it
+  writes its `CashAmount` and `CashInterval` from `[CombatDamage]` when it is a refinery
+  and `PowerOutage` when its power isn't negative (`import_drains`). The disc's weapons
+  come through the usual weapon rows; the disc fires `DiskDrainAbove`, which inherits
+  `DiskDrain`'s imported reload and keeps a reach of ours (D-124). The drain animation's
+  image comes through an effect row that follows `[CombatDamage] DrainAnimationType`
+  (D-126). Tests in `tests/tools/`.
 
 ## Test maps
 

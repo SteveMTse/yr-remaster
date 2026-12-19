@@ -38,6 +38,9 @@
 # [[gas]] rows name a gas particle by the rules key of the animation that spawns it and its `link` of that animation's
 # chain, 1 for the one the animation spawns and 2 for the one that leaves behind, and our two weapons for it: `weapon`,
 # whose SpawnGas warhead releases the puffs, and `pulse`, which each puff fires.
+# [[drain]] rows set what a disc's drain takes from the owner of each building of `list` whose section sets the flag
+# `ini`, on its `trait`: money from one that sets the flag `refinery`, at the rate of [`section`]'s `amount` and
+# `interval`, and its power if its `power` isn't negative.
 
 actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"]
 # A berserk warhead's damage is how long it sends a unit berserk, scaled as damage is (D-120); a cell's
@@ -589,3 +592,24 @@ animation = "[General] InfantryVirus"
 link = 2
 weapon = "VirusCloudLate"
 pulse = "VirusPuffLate"
+
+# A building the game's rules call drainable takes the template the disc's drain targets, and what the drain
+# takes from its owner: money from a refinery, at [CombatDamage]'s rate, and power from one whose power isn't
+# negative (docs/design/disc-drain.md). The drain row runs after the template's.
+[[flag_inherit]]
+ini = "Drainable"
+list = "BuildingTypes"
+inherits_if = true
+default = false
+key = "Inherits@drainable"
+template = "^Drainable"
+
+[[drain]]
+ini = "Drainable"
+list = "BuildingTypes"
+trait = "Drainable"
+refinery = "ResourceDestination"
+power = "Power"
+section = "CombatDamage"
+amount = "DrainMoneyAmount"
+interval = "DrainMoneyFrameDelay"

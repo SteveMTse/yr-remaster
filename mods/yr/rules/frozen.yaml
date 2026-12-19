@@ -39,6 +39,12 @@
 	AttackFrontal:
 		PauseOnCondition: chronodisable
 
+^Drainable:
+	Drainable:
+		RequiresCondition: !chronodisable
+	Targetable@drainable:
+		RequiresCondition: !chronodisable
+
 ^Infantry:
 	TakeCover:
 		PauseOnCondition: chronodisable
@@ -201,6 +207,13 @@ deso:
 dest:
 	AttackFrontal@Spawner:
 		PauseOnCondition: chronodisable
+
+# The floating disc, an aircraft, isn't erasable either: its mind control keeps upstream's conditions, as schp's does.
+disk:
+	Targetable@MC:
+		RequiresCondition: !controlled
+	MindControllable:
+		-PauseOnCondition:
 
 dog:
 	AttackLeap:
@@ -374,7 +387,7 @@ sapc:
 	Cargo:
 		RequiresCondition: !chronodisable
 
-# The two aircraft that can be mind-controlled aren't erasable, so no beam holds them and their mind control keeps
+# The aircraft that can be mind-controlled aren't erasable, so no beam holds them and their mind control keeps
 # upstream's conditions.
 schp:
 	Targetable@MC:

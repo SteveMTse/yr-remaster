@@ -17,3 +17,41 @@ NeutronRifleE:
 # An IFV carrying a legionnaire fires this, and it erases as the legionnaire's beam does.
 CRNeutronRifle:
 	-Warhead@Disable:
+
+# The floating disc's laser. The rules import fills in the original's numbers, whose names it matches. A building the
+# disc can drain is no target for it, so an attack on one drains it instead (docs/design/disc-drain.md).
+DiskLaser:
+	ReloadDelay: 60
+	Range: 5c0
+	ValidTargets: Ground, Water, Air
+	InvalidTargets: Drainable
+	Projectile: LaserZap
+		Width: 40
+		UsePlayerColor: true
+		ZOffset: 2047
+	Warhead@1Dam: SpreadDamage
+		Spread: 42
+		Damage: 50
+		ValidTargets: Ground, Water, Air
+		InvalidTargets: Drainable
+		DamageTypes: Prone50Percent, TriggerProne, ElectroDeath
+
+DiskLaserE:
+	Inherits: DiskLaser
+
+# The disc's drain does no harm: each shot holds the building it was aimed at for twice the reload, while the disc is
+# over it (D-124). The rules import fills in its reload and range; the disc fires DiskDrainAbove, which keeps the
+# reload and not the range.
+DiskDrain:
+	ReloadDelay: 30
+	Range: 1c0
+	ValidTargets: Drainable
+	Projectile: InstantHit
+	Warhead@1Drain: Drain
+		FirerCondition: draining
+		ValidTargets: Drainable
+
+# The drain as the disc fires it, reaching less than half a cell whatever the original's range (D-124).
+DiskDrainAbove:
+	Inherits: DiskDrain
+	Range: 0c400
