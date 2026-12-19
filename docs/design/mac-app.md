@@ -75,6 +75,9 @@ them and becomes the engine's host, `game-host` (D-240). The game restarts itsel
 launcher, so every start goes this way. It keeps the last value of a key, so
 `open "YR Remaster.app" --args Game.Platform=Default` draws with OpenGL.
 
+The host ends with the game's exit code, for which the engine needs a patch (D-243). After an
+error the launcher says so and offers to open the logs.
+
 The host lies beside the launcher, not with the assemblies, because macOS counts a program's
 windows to the app only when it lies in `Contents/MacOS` itself. `lsappinfo` shows the running
 game as the app, with its name and bundle, and the launcher as a program in the background.
@@ -132,7 +135,7 @@ there for a whole one, so a file that isn't must not have its name.
 | The folder is there, but its files are closed to this account | The same. Files keep their permissions when they are copied, so the account that shares a folder has to open it to the others: `chmod -R a+rX /Users/Shared/Games/RA2`. |
 | An installation is cut off | The file that it was copying has no name yet. The next installation starts that file over. |
 | An installation fails, on a full disk for example | The engine deletes what that installation had copied, and offers to try again. |
-| The game stops with an error | It closes without a word, and the reason is in `exception-….log` in the account's `OpenRA/Logs`. The launcher would offer the logs, but the engine's host doesn't pass the game's exit code on to it. |
+| The game stops with an error | The launcher offers the account's `OpenRA/Logs`, where `exception-….log` has the reason. |
 | The development build runs beside the app | The engine tells them apart by their versions. |
 
 ## Alternatives rejected
@@ -154,8 +157,8 @@ there for a whole one, so a file that isn't must not have its name.
   build, the publishing and the renderer's build are stand-ins; the Makefile, the engine's
   packaging functions, the compiler and `codesign` are real. The new app must be open to every
   account, and each way to fail before it has its place must leave the earlier one there.
-- `tests/tools/test_start_game.py` starts the script by itself, and through the engine's
-  launcher.
+- `tests/tools/test_start_game.py` starts the script by itself, through the engine's launcher,
+  and with the engine's host, whose exit code must come through.
 - `tests/tools/test_check_app.py` takes each part away and empties it, closes files and
   folders to other accounts, adds archives, and builds libraries for Intel, for a newer macOS,
   and ones that load each other in every way, inside the app and outside it.
@@ -167,8 +170,8 @@ there for a whole one, so a file that isn't must not have its name.
 
 CI runs on Linux, which has neither the compiler for a Mac nor `codesign`. There
 `test_package_app.py` runs only its checks of the arguments and of `mod.config`,
-`test_start_game.py` skips the launcher, and `test_check_app.py` every case that reads a
-library. So CI covers neither the packaging, nor the app that comes out of it, nor the
+`test_start_game.py` skips the engine's programs, and `test_check_app.py` every case that
+reads a library. So CI covers neither the packaging, nor the app that comes out of it, nor the
 reading of libraries: after a change to one of them, `pytest tests/tools` on a Mac is what
 tells.
 

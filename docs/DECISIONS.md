@@ -2322,3 +2322,18 @@ Rejected: changing the SDK's script, most of which we would switch off, and whic
 from upstream would bring back.
 Consequences: what upstream changes in its script doesn't reach us. A change to the engine's
 functions or launcher does, with the engine.
+
+## D-243 — The macOS host returns the game's exit code (2026-12-19, M11)
+Context: after a fatal error the game writes a log and ends with a code other than 0. The
+engine's launcher for the Mac then tells the player and offers to open the logs, as the one for
+Windows does. But the host between the two, `apphost.c`, drops what `hostfxr_run_app` returns,
+which is the game's code, and ends with the result of `hostfxr_close`, which is 0. So the app
+closed without a word.
+Decision: engine patch 0110 has the host keep the game's code and return it. The packaging
+script compiles the engine's source, so the app gets it with the next build.
+Rejected: putting it right in our start script (D-240). It becomes the host, and if it waited
+for the host instead, it would get the same 0. It could only guess from new files in the log
+folder, which the development build shares. A host of our own would repeat the engine's for the
+sake of two lines.
+Consequences: the patch can go once upstream's host returns the code. Upstream's `utility.m`
+drops it in the same way, but our app doesn't hold that program.
