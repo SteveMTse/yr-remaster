@@ -27,7 +27,7 @@ victim:
 		Actor: brutemarker
 		DeathType: BruteDeath
 
-# The tank and the power plant the brute punches wear that armor too.
+# The tank and the power plants the brute punches wear that armor too.
 htnk:
 	Armor:
 		Type: TestTarget

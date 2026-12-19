@@ -4,11 +4,11 @@
    It plays itself. Run
      tools/testmaps/run_test_map.py brute
    which starts the game on this map and prints the "TEST brute" lines of the lua log.
-   Tester, of the Yuri side, has a Yuri barracks; Enemy, Soviet, has a Soviet barracks and the power plant the brute
-   punches, which the map places, as a building a script creates plays its build-up first. The map's rules give the
-   brute fists of its own, which kill a soldier with one blow, and dress what it punches in armor of the map's own,
-   which the blow hits in full. The soldier it punches is the map's own conscript, which leaves a marker where it
-   falls when the brute's death type kills it:
+   Tester, of the Yuri side, has a Yuri barracks; Enemy, Soviet, has a Soviet barracks and the two power plants the
+   brute punches, which the map places, as a building a script creates plays its build-up first. The map's rules
+   give the brute fists of its own, which kill a soldier with one blow, and dress what it punches in armor of the
+   map's own, which the blow hits in full. The soldier it punches is the map's own conscript, which leaves a marker
+   where it falls when the brute's death type kills it:
      punches-soldier          a brute ordered to attack a soldier four cells off walks up to it and kills it with the
                               brute's death type;
      punches-vehicle          it harms a tank it is ordered to attack;
@@ -16,6 +16,7 @@
                               cells off alone, beyond the six the map's rules have it look;
      punches-building         with no order, it leaves a power plant two cells off alone; ordered to attack it, it
                               harms it;
+     punches-on-the-way       ordered to move and attack past another power plant, it stops to harm that;
      punches-from-fortress    aboard a battle fortress told to fire at will, it kills a soldier beside the fortress;
      dies-with-transport      a brute aboard a flak track dies with it;
      trains-at-yuri-barracks  Enemy's Soviet barracks can't train a brute, and Tester's Yuri barracks trains one.
@@ -26,8 +27,9 @@
 Tester = Player.GetPlayer("Tester")
 Enemy = Player.GetPlayer("Enemy")
 
--- The power plant punches-building punches and the barracks trains-at-yuri-barracks trains at: see above.
--- luacheck: read globals PunchedPlant TesterBarracks
+-- The power plants that punches-building and punches-on-the-way punch, and the barracks that trains-at-yuri-barracks
+-- trains at: see above.
+-- luacheck: read globals PunchedPlant PassedPlant TesterBarracks
 
 -- Enough for the brute Tester trains.
 StartingCash = 50000
@@ -42,14 +44,15 @@ PunchTimeout = DateTime.Seconds(30)
 IdleDelay = DateTime.Seconds(5)
 
 -- Each case's cell, twenty cells from every other, far beyond any weapon's reach. A cell (x, y) is on this isometric
--- map where x is at least y + 2 and x + y lies between 1 and 144. The map's power plant stands two cells east of the
--- building case's cell.
+-- map where x is at least y + 2 and x + y lies between 1 and 144. Each of the map's power plants stands two cells east
+-- of its case's cell.
 PunchesSoldierCell = CPos.New(30, 8)
 PunchesVehicleCell = CPos.New(50, 8)
 PunchesBuildingCell = CPos.New(70, 8)
 FortressCell = CPos.New(90, 8)
 TransportCell = CPos.New(110, 8)
 SeeksEnemiesCell = CPos.New(50, -12)
+OnTheWayCell = CPos.New(70, -12)
 
 -- True once the actor is dead or has lost health.
 Hurt = function(actor)
@@ -166,6 +169,22 @@ RunPunchesBuilding = function(onDone)
 	end)
 end
 
+-- Told to move and attack, a brute goes for the buildings on its way too, which it leaves alone while it is idle: a
+-- computer's squads move so, and walk past an unarmed base otherwise.
+RunPunchesOnTheWay = function(onDone)
+	local case = "punches-on-the-way"
+	TestMap.Look(OnTheWayCell)
+	local brute = Actor.Create("brute", true, { Owner = Tester, Location = OnTheWayCell })
+
+	Trigger.AfterDelay(SettleDelay, function()
+		brute.AttackMove(OnTheWayCell + CVec.New(10, 0))
+		WhenHurt(case, PassedPlant, function()
+			TestMap.Report(case, true, "told to move and attack past a power plant, the brute stopped to punch it")
+			onDone()
+		end, "told to move and attack, the brute never hurt the power plant on its way")
+	end)
+end
+
 -- A battle fortress fires its passengers' weapons, so a brute aboard punches what stands beside it. The fortress holds
 -- its fire until the brute is aboard, and how the soldier died shows in the marker it leaves.
 RunPunchesFromFortress = function(onDone)
@@ -247,6 +266,7 @@ WorldLoaded = function()
 		"punches-vehicle",
 		"seeks-enemies",
 		"punches-building",
+		"punches-on-the-way",
 		"punches-from-fortress",
 		"dies-with-transport",
 		"trains-at-yuri-barracks"
@@ -257,6 +277,7 @@ WorldLoaded = function()
 		RunPunchesVehicle,
 		RunSeeksEnemies,
 		RunPunchesBuilding,
+		RunPunchesOnTheWay,
 		RunPunchesFromFortress,
 		RunDiesWithTransport,
 		RunTrainsAtYuriBarracks

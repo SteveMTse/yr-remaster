@@ -69,11 +69,11 @@ TesterAlliedBarracksCell = CPos.New(72, 26)
 -- Every type of the Yuri side but Yuri and Yuri Prime, whom the Soviet player's first two cases refuse on their
 -- own, in the order of their queues: buildings, defences, vehicles, ships and infantry.
 YuriTypes = {
-	"yabrck", "yarefn", "yaweap", "yagrnd", "napsis", "yatech", "yayard",
+	"yapowr", "yabrck", "yarefn", "yaweap", "yagrnd", "napsis", "yatech", "naclon", "yayard",
 	"gafwll", "yapsyt", "yappet", "yagntc",
 	"pcv", "ltnk", "mind", "smin",
 	"yhvr",
-	"yengineer", "brute"
+	"init", "ydog", "yadog", "yengineer", "brute"
 }
 
 -- The types of YuriTypes that a captured Yuri war factory and tech centre give their captor, since they ask for no
