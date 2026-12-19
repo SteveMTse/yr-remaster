@@ -268,8 +268,10 @@ A spec file absent from the manifest but present in the folder is a `mismatch`
 
 - **A hard-coded file list.** The plan warns against it, and the yr mod would
   need its own copy. Reading the mod's content definitions keeps one truth.
-- **Letting OpenRA's in-game installer do it.** It expects a disc or a Windows
-  registry entry, neither of which exists on this Mac.
+- **Letting OpenRA's in-game installer do it.** It keeps no record to verify the
+  content by later. For `ra2` it expects a disc or a Windows registry entry, neither
+  of which exists on this Mac; for `yr`, which the packaged app must install without
+  this tool, it looks in folders ([mac-app.md](mac-app.md)).
 - **Symlinking the archives instead of copying.** Cheaper, but then the content
   folder depends on the game folder staying in place, and the iOS port (M13) needs
   real copies anyway.

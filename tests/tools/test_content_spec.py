@@ -1084,7 +1084,7 @@ def test_real_yr_release_copies_every_file() -> None:
 
     assert origin.key == "origin"
     assert [id_file.path for id_file in origin.id_files] == ["ra2md.mix"]
-    assert set(origin.actions) == {"Copy"}
+    assert set(origin.actions) == {"CopyWhole"}
     names = [file.name for file in content_spec.read_content_spec(REPO_ROOT / "mods", "yr")]
     assert sorted(copy.destination for copy in origin.copies) == names
     assert all(copy.source == copy.destination for copy in origin.copies)

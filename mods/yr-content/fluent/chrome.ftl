@@ -1,7 +1,7 @@
 modcontent-installprompt =
-    YR Remaster requires the archives of your own installed copy of Red Alert 2 and Yuri's Revenge.
+    YR Remaster plays with the files of your own copy of Red Alert 2 and Yuri's Revenge.
 
-    Install them with tools/import/install_content.py --mod yr from the repository.
+    Copy its folder to Games/RA2 in your home folder, or to /Users/Shared/Games/RA2. Then choose Advanced Install and, on the next screen, Detect Disc or Installation. Tick Game Music to install that too.
 modcontent-header =
     Game content is copied from your own digital install of Red Alert 2 and Yuri's Revenge.
 modcontent-package-basefiles = Base Game Files

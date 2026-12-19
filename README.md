@@ -63,6 +63,10 @@ tools/import/install_content.py --verify
   `--help` lists every option. The design is in
   [docs/design/install-content.md](docs/design/install-content.md).
 
+Started without its archives, `yr` can install them itself: put your copy at
+`~/Games/RA2` or `/Users/Shared/Games/RA2`, then choose "Advanced Install" and "Detect Disc
+or Installation", and tick "Game Music" to install that too.
+
 ## Documentation
 
 - [docs/PLAN.md](docs/PLAN.md): milestones and acceptance criteria

@@ -29,6 +29,15 @@
 		<None Include="../tests/fixtures/imported-values.yaml" Link="fixtures/imported-values.yaml">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>
+		<None Include="../mods/yr-content/mod.yaml" Link="fixtures/yr-content/mod.yaml">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+		<None Include="../mods/yr-content/installer/origin.yaml" Link="fixtures/yr-content/origin.yaml">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+		<None Include="../mods/yr-content/fluent/chrome.ftl" Link="fixtures/yr-content/chrome.ftl">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
 	</ItemGroup>
 
 </Project>
