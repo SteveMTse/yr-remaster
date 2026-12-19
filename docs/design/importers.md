@@ -127,8 +127,9 @@ rules, resolved by the engine, already have that trait or warhead:
 
 1. `./utility.sh yr --rules-json` (our command in `OpenRA.Mods.YR`) prints the
    merged, inheritance-resolved rules and weapons as JSON, without the abstract
-   `^` templates. It runs once per import; the engine's own `--resolved-rules`
-   takes one actor per run, which would cost minutes.
+   `^` templates, and beside them each rules node's own keys (`own`), templates
+   included. It runs once per import; the engine's own `--resolved-rules` takes one
+   actor per run, which would cost minutes.
 2. `rules_from_ini.py` matches INI sections to those actors and weapons by name,
    ignoring case (upstream names them after the INI IDs), and writes only fields
    of traits and warheads the index lists.
@@ -329,12 +330,24 @@ parser, and our tools stay dependency-free.
   flag keeps it. Upstream's naval yards have no build area already, and the row writes no
   removal for a trait an actor lacks (M4c, `design/yuri-side.md`). A removal written for a
   type reaches the types that inherit it, as each Yuri type inherits its counterpart; D-083
-  says what that leaves to M5.
+  says what that leaves to M5. The engine refuses to remove a trait that such a removal has
+  already taken away, so the import follows each actor's own keys in the order in which the
+  engine merged them, which its index gives (`own`), and writes a removal only where the actor
+  still has the trait (D-103).
 - **Buildings open to control** (`[[flag_inherit]]`): the original makes a building immune
   to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
   section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under
   `Inherits@MC`, which lets Yuri Prime's weapon take it. A missing or unreadable flag reads
   as true.
+- **A gattling** (`[[gattling]]`, D-101, `design/gattling.md`): a unit whose section sets `IsGattling`
+  and whose rules give it a `Gattling` trait takes the trait's rates and stage ends, and a copy of
+  each stand-in armament of ours for each stage, which fires the weapon that the section names for
+  the stage (`Weapon1` at the ground, `Weapon2` at the air, and so on; `EliteWeapon1` once it is
+  elite) while the trait's condition counts that stage. The stand-ins go. A stage's weapon that our
+  rules lack is written as one that inherits its stand-in's weapon, and the `[[weapon]]` rows fill it
+  as they fill one of ours. A count, a stage's end or a weapon that is missing or can't be read keeps
+  the stand-ins, whole, since half a gattling would be worse; a rate, or an elite unit's stage ends,
+  keeps our hand-written value alone. Each is reported.
 - **The psychic dominator** (`[[general]]`, `[[general_weapon]]`, D-059): its keys live in
   `[General]`, which no actor's section names. `DominatorCaptureRange` and
   `DominatorFireAtPercentage` go to the `CaptureRange` and `FirePercentage` of every

@@ -1656,9 +1656,10 @@ def _gattling_ends(
 
 
 def _gattling_rate(section: IniSection, key: str, summary: ImportSummary) -> str | None:
-    """One of the trait's rates read from the section, or None when it lacks the key or reads badly."""
+    """One of the trait's rates, or None after reporting that the section lacks it or why it can't be read."""
     value = section.get(key)
     if value is None:
+        summary.kept.append(f"[{section.name}] {key}: missing, so its gattling keeps the hand-written rate")
         return None
     text = _read(section, key, "integer", summary)
     if text is None:
