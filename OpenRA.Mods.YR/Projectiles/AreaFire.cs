@@ -17,8 +17,8 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Projectiles
 {
-	[Desc("Detonates its weapon at the centre of the cell its firer stands in when it fires, whatever the weapon was aimed",
-		"at, on the next tick. Draws nothing.")]
+	[Desc("Detonates its weapon at once at the centre of the cell its firer stands in when it fires, whatever the weapon was",
+		"aimed at. Draws nothing.")]
 	public class AreaFireInfo : IProjectileInfo
 	{
 		public IProjectile Create(ProjectileArgs args) { return new AreaFire(args); }
