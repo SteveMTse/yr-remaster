@@ -151,13 +151,13 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `SMIN` | ThirdSide | N | slave miner: deploys into a refinery, owns and respawns slaves | M4 | partial: done, test maps `slave-miner`, `slave-miner-hands`, `slave-miner-seek`, `yuri-units` and `yuri-only`; the AI's count in M5 |
 | `SMON` | ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `YCAB` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | done; test map `gattling` |
+| `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | partial: done, test map `gattling`; its voice in M5 |
 | `BFRT` | GDI | N | open-topped transport whose passengers fire out | M3 | done; test map `fortress` |
-| `TELE` | ThirdSide | N | tractor beam lifts and drags vehicles | M4 | done; test map `tractor-beam`; how close it draws a vehicle, whether a held one fires and what a fall does are M5's to compare (`design/tractor-beam.md`) |
+| `TELE` | ThirdSide | N | tractor beam lifts and drags vehicles | M4 | partial: done, test map `tractor-beam`; its voice and its beams' look in M5, which also compares how close it draws a vehicle, whether a held one fires and what a fall does (`design/tractor-beam.md`) |
 | `CAOS` | ThirdSide | N | deploys a gas that makes units attack anything | M4 | missing |
 | `DDBX` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `BCAB` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | done; test map `boomer` |
+| `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | partial: done, test map `boomer`; its voice in M5 |
 | `SCHP` | Nod | N | helicopter that deploys into ground artillery | M3 | done; test map `chopper` |
 | `JEEP` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `MIND` | ThirdSide | N | mind-controls several units; overload damages itself | M4 | done, test maps `mind-control`, `yuri-units` and `yuri-only` |

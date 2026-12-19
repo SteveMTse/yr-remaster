@@ -123,9 +123,11 @@ later reviews' fixes and the [report](reports/M4e.md)).
 
 ## M4f tasks
 
-M4f, the Yuri side's vehicles and ships, runs beside M4d on `m4f-vehicles-ships` (D-087):
-the gattlings, the tractor beam, the tank bunker, the submarine and its missile, and ships'
-repair at a naval yard. It goes up as parts if it passes ~3,000 changed lines.
+M4f, the Yuri side's vehicles and ships (D-087): the gattlings, the tractor beam, the tank
+bunker, the submarine and its missile, and ships' repair at a naval yard. It is finished
+([report](reports/M4f.md)) and goes up as five stacked PRs on M4e's, to be merged in order:
+`m4f-1-gattling-ship-repair`, `m4f-2-gattling-boomer`, `m4f-3-tank-bunker`,
+`m4f-4-magnetron` and `m4f-vehicles-ships`.
 
 - [x] Gattlings (`YTNK`, `YAGGUN`): design note `design/gattling.md`, D-100 and D-101; the
       trait and its rate, their tests; the importer's `[[gattling]]` row; the rules, art and
@@ -133,26 +135,18 @@ repair at a naval yard. It goes up as parts if it passes ~3,000 changed lines.
       broken
 - [x] The submarine and its missile (`BSUB`, `CMISL`), test map `boomer`; ships' repair beside
       a naval yard (D-102), test map `ship-repair`
-- [ ] The tank bunker (`NATBNK`): design note `design/tank-bunker.md`, D-104 and D-105; the
+- [x] The tank bunker (`NATBNK`): design note `design/tank-bunker.md`, D-104 and D-105; the
       bunker's and the vehicle's traits, the move wrapper and the click properties for test
       maps; the importer's bonus and removal rows; test map `tank-bunker` and its breaks
-- [ ] The tractor beam (`TELE`): design note `design/tractor-beam.md`, D-106 to D-109; the
+- [x] The tractor beam (`TELE`): design note `design/tractor-beam.md`, D-106 to D-111; the
       lift's trait and motion, the beam's warhead, the lint and their tests; the importer's
       `[[unit_weapon]]` rows, the jumpjet rows and their three conversions; test map
       `tractor-beam` and its breaks
-- [ ] Every commit built and tested on its own, `pytest` in a clean tree as CI runs it;
-      every test map on the last commit
-- [ ] Screenshots; the independent reviews and their fixes; report; PRs, as four stacked
-      parts of under 3,000 lines each: the gattling's code and ships' repair, the gattlings'
-      and the Boomer's rules and maps, the bunker, the tractor beam
-
-**Paused on 16 December** with the other tracks, to save the plan's allowance:
-`build/HANDOFF.md` in the main checkout gives the order of work, and
-`build/handoff/m4f/HANDOFF.md` this track's state. All of M4f's code, rules and test maps are
-committed, through `38e619b`. The bunker's and the beam's maps passed every case in their last
-full runs, and every break run so far was caught; the rest of the breaks, the per-commit
-checks after part 1's, the screenshots, the third review, the report (a draft in the worktree)
-and the four PRs are left.
+- [x] Every commit built and tested on its own, `pytest` in a clean tree as CI runs it, CI's
+      own targets at each part's tip; M4f's five maps on its last part. Every map of the mod is
+      played once more on the tip of M4's stack, in M4g
+- [x] Screenshots; four independent reviews and their fixes; report
+- [ ] The five PRs merged in order, after M4e's
 
 ## Left for later
 
@@ -177,10 +171,6 @@ and the four PRs are left.
   original's.
 - **Which transports take the slave miner** (D-077), whether the AI grinds, and M4b's
   choices that ModEnc doesn't settle: M5's faithfulness pass.
-- **Ships' repair at a naval yard:** no ship reaches a naval yard's dock, of any side,
-  upstream's included, so none is repaired there; the Yuri yard takes the orders. M4f, with
-  the ships, weighing the engine's `RepairableNear`, which repairs a ship within reach of
-  the yard as the RA mod's ships are.
 - **The M4d note's open questions** (the reactor's occupants on its death and under damage,
   who may board it, whether the vats copy every soldier), the vats' cash for a soldier who
   walks in, an initiate aboard an IFV, every side's crews (D-085, D-086), and the initiate's
