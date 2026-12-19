@@ -44,9 +44,10 @@ The engine's other content mods stay out: they offer downloads of game files.
    that isn't for Apple silicon, needs a newer macOS than the app names, or loads a library
    that the app lacks.
 4. The app is signed and its signature checked.
-5. Two renames put it in the place of the earlier one, which is deleted last. When any step
-   fails, the earlier app is still there, and `build/package-app/` shows how far the new one
-   came.
+5. Two renames put it in the place of the earlier one. When a step up to here fails, the
+   earlier app keeps its place, and `build/package-app/` shows how far the new one came.
+6. The earlier app is deleted. When that fails, the new one is in place all the same, and the
+   script names the folder that is left to delete.
 
 The build needs the network for what this Mac doesn't have yet: the .NET runtime that goes
 into the app, from NuGet, and the engine's country database, from GitHub, each time that one
@@ -122,6 +123,7 @@ there for a whole one, so a file that isn't must not have its name.
 | A build, the check, the signing or a rename fails | The script stops, and the earlier app stays. |
 | A download is due and there is no network | The same. |
 | The script is cut off between the two renames | The next run puts the earlier app back first. |
+| A file of the earlier app is locked | The new app takes its place. The script then names the folder that it couldn't delete, and the next run stops until that is gone. |
 | A link lies among the mods | The app gets the file that it points to. |
 | Finder left information on a file of the mods | It stays behind, since `codesign` refuses it. |
 | The renderer can't start | The engine writes the reason to `graphics.log` and draws with OpenGL. |
@@ -151,7 +153,7 @@ there for a whole one, so a file that isn't must not have its name.
 - `tests/tools/test_package_app.py` runs the script in a small checkout. The engine's
   build, the publishing and the renderer's build are stand-ins; the Makefile, the engine's
   packaging functions, the compiler and `codesign` are real. The new app must be open to every
-  account, and each way to fail must leave the earlier one.
+  account, and each way to fail before it has its place must leave the earlier one there.
 - `tests/tools/test_start_game.py` starts the script by itself, and through the engine's
   launcher.
 - `tests/tools/test_check_app.py` takes each part away and empties it, closes files and

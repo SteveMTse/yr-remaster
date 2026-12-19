@@ -54,6 +54,15 @@ restore_earlier_app() {
 	fi
 }
 
+# Deletes what an earlier run left and, at the end of this one, the earlier app. A file that is locked in the
+# Finder stops it.
+clear_staging() {
+	if ! rm -rf "$staging"; then
+		echo "package-app: couldn't delete $PWD/$staging. Nothing in it is needed: delete it by hand." >&2
+		return 1
+	fi
+}
+
 write_info_plist() {
 	local plist="$staged/Contents/Info.plist"
 	cp -X "$ENGINE_DIRECTORY/packaging/macos/Info.plist.in" "$plist"
@@ -125,7 +134,7 @@ sign() {
 	codesign --verify --deep --strict "$staged"
 }
 
-# Only renames stand between the earlier app and the new one, and the earlier one is deleted last.
+# Only renames stand between the earlier app and the new one. The earlier one is deleted after them.
 replace_app() {
 	if [[ -e $app ]]; then
 		mv "$app" "$earlier"
@@ -134,16 +143,15 @@ replace_app() {
 		restore_earlier_app
 		return 1
 	fi
-	rm -rf "$staging"
 }
 
 restore_earlier_app
+clear_staging
 # This fetches the engine when it lacks one of this checkout's patches, and checks the imported files last.
 # Given here, the setting overrides one from the environment, which could let placeholders into the app.
 make ALLOW_IMPORT_PLACEHOLDERS=0
 # shellcheck source=/dev/null
 . "$ENGINE_DIRECTORY/packaging/functions.sh"
-rm -rf "$staging"
 mkdir -p "$assemblies" "$resources"
 write_info_plist
 build_launcher
@@ -156,3 +164,4 @@ python3 tools/macos/check_app.py "$staged"
 sign
 replace_app
 echo "built: $PWD/$app"
+clear_staging

@@ -448,6 +448,26 @@ def test_a_run_that_was_cut_off_while_it_swaps_the_apps_is_made_good(
     assert {path.name for path in (checkout / APP / "Contents").iterdir()} == left
 
 
+@NEEDS_MAC
+def test_an_earlier_app_that_cant_be_deleted_is_named(tmp_path: pathlib.Path) -> None:
+    """The new app is in its place by then. The next run says the same before it builds anything."""
+    checkout = make_checkout(tmp_path)
+    write(checkout / APP / "Contents" / "earlier")
+    subprocess.run(["/usr/bin/chflags", "uchg", checkout / APP / "Contents" / "earlier"], check=True)
+    try:
+        result = package(checkout)
+        break_engine(checkout)
+        next_result = package(checkout)
+    finally:
+        subprocess.run(["/usr/bin/chflags", "-R", "nouchg", checkout], check=True)
+    assert result.stdout.endswith(f"built: {checkout / APP}\n")
+    assert (checkout / APP / "Contents" / "Info.plist").is_file()
+    assert "a patch does not apply" not in next_result.stderr
+    for run in [result, next_result]:
+        assert run.returncode == 1
+        assert f"package-app: couldn't delete {checkout / STAGING}." in run.stderr
+
+
 def test_the_app_gets_every_folder_of_the_engines_that_our_mods_mount() -> None:
     """The SDK copies common by itself, and mod.config names the others."""
     config = (REPO / "mod.config").read_text(encoding="utf-8")
