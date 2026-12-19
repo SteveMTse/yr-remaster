@@ -6,7 +6,7 @@ and with --report, the committed report, which states no value (D-130). It exits
 neither a match nor explained.
 
 `fidelity.py combat` judges the duels the combat test map played against the game's formula, writes the
-private listing and, with --report, a committed report of tallies; it exits 1 while any duel fails.
+private listing and, with --report, a committed report of their outcomes; it exits 1 while any duel fails.
 """
 
 from __future__ import annotations
@@ -95,9 +95,9 @@ COMBAT_REPORT_HEADER = """\
 
 Written by `tools/fidelity/fidelity.py combat` ([design](../design/fidelity-harness.md)) from the combat
 map's kept log. Each duel of the map's case table is timed from the target's first hit to its death and
-judged against the time the game's own formula gives, within 10 % (D-132). This report tallies the
-outcomes over all the duels only; each duel's pair and numbers are in the private listing under
-`generated/fidelity/`, which is never committed (D-130).
+judged against the time the game's own formula gives, within 10 % (D-132). This report gives only the
+outcomes over all the duels and whether enough of them time a reload; each duel's pair and numbers are in
+the private listing under `generated/fidelity/`, which is never committed (D-130).
 
 """
 
@@ -352,12 +352,12 @@ def run_combat(args: argparse.Namespace) -> int:
         return 2
 
     outcomes = [duel.outcome for duel in duels]
-    timed = sum(duel.expected.timed for duel in duels)
+    timed = sum(duel.outcome is Outcome.PASS and duel.expected.timed for duel in duels)
     print(f"judged {log_path.name}")
     for outcome in Outcome:
         if outcome in outcomes:
             print(f"{outcome.value}: {outcomes.count(outcome)}")
-    print(f"timed: {timed}")
+    print(f"pass and time a reload: {timed}")
 
     outputs = [(args.private_dir / "combat.md", render_combat_private(duels))]
     if args.report is not None:

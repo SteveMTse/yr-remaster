@@ -98,6 +98,15 @@ Primary=TBroken
 [TBroken]
 ROF=10
 Warhead=TBullets
+
+[TArcer]
+Primary=TArc
+
+[TArc]
+Damage=20
+ROF=50
+Burst=2
+Warhead=TSoft
 """
 
 TABLE = """
@@ -126,6 +135,7 @@ CANNON_ON_WEAKLING = Case(name="cannon_vs_weakling", attacker="TTank", target="W
 GUNNER_ON_RIFLEMAN = Case(name="gunner_vs_rifleman", attacker="TGunner", target="TRifleman", distance=1)
 DUDDY_ON_RIFLEMAN = Case(name="duddy_vs_rifleman", attacker="TDuddy", target="TRifleman", distance=1)
 BREAKER_ON_RIFLEMAN = Case(name="breaker_vs_rifleman", attacker="TBreaker", target="TRifleman", distance=1)
+ARCER_ON_SCOUT = Case(name="arcer_vs_scout", attacker="TArcer", target="TScout", distance=1)
 
 
 def test_parse_cases_reads_two_cases_in_order() -> None:
@@ -211,38 +221,70 @@ def test_parse_log_rejects_a_name_logged_twice() -> None:
 
 
 def test_expected_rifle_on_rifleman_needs_nine_shots_over_160_ticks() -> None:
-    assert expected(parse_ini(RULES), RIFLE_ON_RIFLEMAN, [5]) == Expected(shots=9, ticks=160)
+    assert expected(parse_ini(RULES), RIFLE_ON_RIFLEMAN, [5]) == Expected(shots=9, ticks=160, reloads=8)
 
 
 def test_expected_rifle_on_tank_needs_400_shots_over_7980_ticks() -> None:
-    assert expected(parse_ini(RULES), RIFLE_ON_TANK, [5]) == Expected(shots=400, ticks=7980)
+    assert expected(parse_ini(RULES), RIFLE_ON_TANK, [5]) == Expected(shots=400, ticks=7980, reloads=399)
 
 
 def test_expected_cannon_on_rifleman_needs_five_shots_over_200_ticks() -> None:
-    assert expected(parse_ini(RULES), CANNON_ON_RIFLEMAN, [5]) == Expected(shots=5, ticks=200)
+    assert expected(parse_ini(RULES), CANNON_ON_RIFLEMAN, [5]) == Expected(shots=5, ticks=200, reloads=4)
 
 
 def test_expected_burster_on_rifleman_with_one_burst_delay() -> None:
-    assert expected(parse_ini(RULES), BURSTER_ON_RIFLEMAN, [5]) == Expected(shots=13, ticks=160)
+    assert expected(parse_ini(RULES), BURSTER_ON_RIFLEMAN, [5]) == Expected(shots=13, ticks=160, reloads=4)
 
 
 def test_expected_burster_on_rifleman_with_two_burst_delays() -> None:
-    assert expected(parse_ini(RULES), BURSTER_ON_RIFLEMAN, [2, 7]) == Expected(shots=13, ticks=156)
+    assert expected(parse_ini(RULES), BURSTER_ON_RIFLEMAN, [2, 7]) == Expected(13, ticks=156, reloads=4)
 
 
 def test_expected_a_burst_cut_short_counts_the_delays_of_its_shots_in_order() -> None:
     # 110 / 10 = 11 shots: three whole bursts of 3 (each 2 + 7 within, then 30 to reload) and one shot
     # into the fourth, which comes the first delay, 2, after the burst's first shot.
-    assert expected(parse_ini(RULES), BURSTER_ON_SCOUT, [2, 7]) == Expected(shots=11, ticks=3 * 39 + 2)
+    assert expected(parse_ini(RULES), BURSTER_ON_SCOUT, [2, 7]) == Expected(11, ticks=3 * 39 + 2, reloads=3)
 
 
 def test_expected_a_burst_cut_short_with_one_delay_for_every_shot() -> None:
-    assert expected(parse_ini(RULES), BURSTER_ON_SCOUT, [5]) == Expected(shots=11, ticks=3 * 40 + 5)
+    assert expected(parse_ini(RULES), BURSTER_ON_SCOUT, [5]) == Expected(11, ticks=3 * 40 + 5, reloads=3)
+
+
+def test_expected_a_burst_without_gaps_takes_its_reloads_alone() -> None:
+    assert expected(parse_ini(RULES), BURSTER_ON_SCOUT, [0]) == Expected(shots=11, ticks=3 * 30, reloads=3)
+
+
+# The arc's six shots on the scout (110 / 20), two to a burst: five pauses between them.
+@pytest.mark.parametrize("reload", [75, 60, 50, 1])
+def test_expected_a_gap_as_long_as_the_reload_starts_the_burst_again(reload: int) -> None:
+    """The engine loads the whole burst once a reload's time has passed since the last shot, so the weapon
+    fires a gap apart for ever, and its reload shows nowhere."""
+    rules = parse_ini(
+        (RULES + EXTRA).replace("[TArc]\nDamage=20\nROF=50", f"[TArc]\nDamage=20\nROF={reload}")
+    )
+    assert expected(rules, ARCER_ON_SCOUT, [75]) == Expected(shots=6, ticks=5 * 75, reloads=0)
+
+
+def test_expected_a_gap_a_tick_short_of_the_reload_leaves_the_burst_to_end() -> None:
+    assert expected(parse_ini(RULES + EXTRA), ARCER_ON_SCOUT, [49]) == Expected(
+        shots=6, ticks=3 * 49 + 2 * 50, reloads=2
+    )
+
+
+@pytest.mark.parametrize(
+    ("delays", "ticks"),
+    [
+        pytest.param([2, 30], 5 * 2 + 5 * 30, id="after-the-second-shot"),
+        pytest.param([30, 2], 10 * 30, id="after-the-first-so-that-the-second-delay-never-comes"),
+    ],
+)
+def test_expected_a_burst_starts_again_where_the_long_gap_is(delays: list[int], ticks: int) -> None:
+    assert expected(parse_ini(RULES), BURSTER_ON_SCOUT, delays) == Expected(shots=11, ticks=ticks, reloads=0)
 
 
 def test_expected_a_one_shot_kill_expects_zero_ticks() -> None:
     rules = RULES + "\n[Weakling]\nStrength=20\nArmor=none\nPrimary=TCannon\n"
-    assert expected(parse_ini(rules), CANNON_ON_WEAKLING, [5]) == Expected(shots=1, ticks=0)
+    assert expected(parse_ini(rules), CANNON_ON_WEAKLING, [5]) == Expected(shots=1, ticks=0, reloads=0)
 
 
 @pytest.mark.parametrize("delays", [[], [1, 2, 3]])
@@ -252,7 +294,7 @@ def test_expected_rejects_a_wrong_number_of_burst_delays(delays: list[int]) -> N
 
 
 def test_expected_reads_a_warhead_without_verses_as_all_100_percent() -> None:
-    assert expected(parse_ini(RULES + EXTRA), GUNNER_ON_RIFLEMAN, [5]) == Expected(shots=2, ticks=50)
+    assert expected(parse_ini(RULES + EXTRA), GUNNER_ON_RIFLEMAN, [5]) == Expected(2, ticks=50, reloads=1)
 
 
 def test_expected_rejects_a_percentage_that_does_no_harm() -> None:
@@ -298,7 +340,7 @@ Armor=heavy
 """
     )
     case = Case(name="pea_vs_midge", attacker="TPeaShooter", target="TMidge", distance=1)
-    assert expected(parse_ini(rules), case, [5]) == Expected(shots=5, ticks=80)
+    assert expected(parse_ini(rules), case, [5]) == Expected(shots=5, ticks=80, reloads=4)
 
 
 def test_expected_counts_a_reload_of_zero_as_one_tick() -> None:
@@ -319,57 +361,74 @@ Armor=none
 """
     )
     case = Case(name="spammer_vs_wall", attacker="TSpammer", target="TWall", distance=1)
-    assert expected(parse_ini(rules), case, [5]) == Expected(shots=3, ticks=2)
+    assert expected(parse_ini(rules), case, [5]) == Expected(shots=3, ticks=2, reloads=2)
 
 
-def test_only_a_duel_of_more_than_one_shot_is_timed() -> None:
-    assert Expected(shots=1, ticks=0).timed is False
-    assert Expected(shots=2, ticks=1).timed is True
+def test_only_a_duel_that_outlasts_a_reload_is_timed() -> None:
+    assert Expected(shots=1, ticks=0, reloads=0).timed is False
+    assert Expected(shots=2, ticks=5, reloads=0).timed is False
+    assert Expected(shots=2, ticks=50, reloads=1).timed is True
 
 
 def test_judge_reports_unplayed_when_nothing_was_measured() -> None:
-    duel = judge(RIFLE_ON_TANK, Expected(shots=400, ticks=7980), None)
+    duel = judge(RIFLE_ON_TANK, Expected(shots=400, ticks=7980, reloads=399), None)
     assert duel.outcome is Outcome.UNPLAYED
 
 
 def test_judge_reports_timeout_when_the_target_survived() -> None:
-    duel = judge(RIFLE_ON_TANK, Expected(shots=400, ticks=7980), Measured(hits=399, first=100, dead=None))
+    duel = judge(
+        RIFLE_ON_TANK, Expected(shots=400, ticks=7980, reloads=399), Measured(hits=399, first=100, dead=None)
+    )
     assert duel.outcome is Outcome.TIMEOUT
 
 
 @pytest.mark.parametrize("hits", [0, 399, 401])
 def test_judge_reports_hits_when_the_shot_count_is_wrong(hits: int) -> None:
-    duel = judge(RIFLE_ON_TANK, Expected(shots=400, ticks=7980), Measured(hits=hits, first=100, dead=9000))
+    duel = judge(
+        RIFLE_ON_TANK, Expected(shots=400, ticks=7980, reloads=399), Measured(hits=hits, first=100, dead=9000)
+    )
     assert duel.outcome is Outcome.HITS
 
 
 def test_judge_passes_at_exactly_ten_percent_past_the_expected_time() -> None:
-    duel = judge(RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160), Measured(hits=9, first=100, dead=276))
+    duel = judge(
+        RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160, reloads=8), Measured(hits=9, first=100, dead=276)
+    )
     assert duel.outcome is Outcome.PASS
 
 
 def test_judge_reports_time_just_past_the_tolerance() -> None:
-    duel = judge(RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160), Measured(hits=9, first=100, dead=277))
+    duel = judge(
+        RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160, reloads=8), Measured(hits=9, first=100, dead=277)
+    )
     assert duel.outcome is Outcome.TIME
 
 
 def test_judge_passes_at_exactly_ten_percent_short_of_the_expected_time() -> None:
-    duel = judge(RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160), Measured(hits=9, first=100, dead=244))
+    duel = judge(
+        RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160, reloads=8), Measured(hits=9, first=100, dead=244)
+    )
     assert duel.outcome is Outcome.PASS
 
 
 def test_judge_reports_time_for_a_duel_that_ends_too_early() -> None:
-    duel = judge(RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160), Measured(hits=9, first=100, dead=243))
+    duel = judge(
+        RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160, reloads=8), Measured(hits=9, first=100, dead=243)
+    )
     assert duel.outcome is Outcome.TIME
 
 
 def test_judge_passes_one_tick_late_on_a_zero_tick_expectation() -> None:
-    duel = judge(CANNON_ON_WEAKLING, Expected(shots=1, ticks=0), Measured(hits=1, first=50, dead=51))
+    duel = judge(
+        CANNON_ON_WEAKLING, Expected(shots=1, ticks=0, reloads=0), Measured(hits=1, first=50, dead=51)
+    )
     assert duel.outcome is Outcome.PASS
 
 
 def test_judge_reports_time_two_ticks_late_on_a_zero_tick_expectation() -> None:
-    duel = judge(CANNON_ON_WEAKLING, Expected(shots=1, ticks=0), Measured(hits=1, first=50, dead=52))
+    duel = judge(
+        CANNON_ON_WEAKLING, Expected(shots=1, ticks=0, reloads=0), Measured(hits=1, first=50, dead=52)
+    )
     assert duel.outcome is Outcome.TIME
 
 
@@ -398,32 +457,36 @@ def rifleman_with(traits: dict[str, dict[str, FieldValue]]) -> EffectiveRules:
     return EffectiveRules(actors={"trifleman": traits}, weapons={})
 
 
+def armament(weapon: str, *, name: str = "primary", enabled: bool = True) -> dict[str, FieldValue]:
+    """An armament's fields as the engine's utility prints them, on or off while no condition is granted."""
+    return {"$enabled": str(enabled), "Name": name, "Weapon": weapon}
+
+
 def test_an_attacker_that_fires_the_games_weapon_passes_whatever_the_letters_case() -> None:
-    rules = rifleman_with({"Armament@primary": {"Name": "primary", "Weapon": "TRIFLE"}})
-    check_fired(rules, RIFLE_ON_RIFLEMAN, "TRifle")
+    check_fired(rifleman_with({"Armament@primary": armament("TRIFLE")}), RIFLE_ON_RIFLEMAN, "TRifle")
 
 
-def test_either_of_two_primary_armaments_may_fire_the_games_weapon() -> None:
-    rules = rifleman_with(
-        {
-            "Armament": {"Name": "primary", "Weapon": "TOther"},
-            "Armament@elite": {"Name": "primary", "Weapon": "TRifle"},
-        }
-    )
-    check_fired(rules, RIFLE_ON_RIFLEMAN, "TRifle")
+def test_a_unit_as_it_is_made_fires_the_weapon_that_counts() -> None:
+    plain, elite = armament("TRifle"), armament("TOther", enabled=False)
+    check_fired(rifleman_with({"Armament": plain, "Armament@elite": elite}), RIFLE_ON_RIFLEMAN, "TRifle")
+
+
+def test_the_weapon_of_an_elite_unit_alone_is_refused() -> None:
+    plain, elite = armament("TOther"), armament("TRifle", enabled=False)
+    with pytest.raises(CombatError, match="TRifleman fires tother, not TRifle"):
+        check_fired(rifleman_with({"Armament": plain, "Armament@elite": elite}), RIFLE_ON_RIFLEMAN, "TRifle")
 
 
 def test_an_attacker_that_fires_another_weapon_is_refused() -> None:
-    rules = rifleman_with({"Armament@primary": {"Name": "primary", "Weapon": "TOther"}})
     with pytest.raises(CombatError, match="TRifleman fires tother, not TRifle"):
-        check_fired(rules, RIFLE_ON_RIFLEMAN, "TRifle")
+        check_fired(rifleman_with({"Armament@primary": armament("TOther")}), RIFLE_ON_RIFLEMAN, "TRifle")
 
 
 @pytest.mark.parametrize(
     ("trait", "name"), [("Armament@garrison", "garrison"), ("AmbientSound@primary", "primary")]
 )
 def test_only_a_primary_armament_counts(trait: str, name: str) -> None:
-    rules = rifleman_with({trait: {"Name": name, "Weapon": "TRifle"}})
+    rules = rifleman_with({trait: armament("TRifle", name=name)})
     with pytest.raises(CombatError, match="TRifleman fires nothing, not TRifle"):
         check_fired(rules, RIFLE_ON_RIFLEMAN, "TRifle")
 

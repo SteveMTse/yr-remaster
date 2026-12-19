@@ -1,7 +1,8 @@
 """The faithfulness reports: the committed ones, which tally verdicts and outcomes, and the private ones.
 
 `render_public` takes only `Finding.public()` views, the verdicts alone, and `render_combat_public` only
-the duels' outcomes, so no name or value from the game's files can reach `docs/reports/` (D-130).
+the duels' outcomes and how many time a reload, of which it says no more than whether they are enough:
+so no name or value from the game's files can reach `docs/reports/` (D-130).
 """
 
 from __future__ import annotations
@@ -10,6 +11,10 @@ from combat import Duel, Outcome
 from findings import NEEDS_NOTHING, Finding, PublicFinding, Verdict
 
 _DASH = "—"
+
+TIMED_DUELS = 40
+"""The duels that have to pass, by PLAN.md's bar for M5. One that says nothing of its weapon's reload isn't
+timed by the game's formula, so it doesn't count."""
 
 
 def _cell(text: str) -> str:
@@ -80,10 +85,13 @@ def render_private(findings: list[Finding]) -> str:
 
 
 def render_combat_public(outcomes: list[Outcome], *, timed: int, log: str) -> str:
-    """The committed combat report's section, in Markdown: which game it judges and how its duels came out."""
+    """The committed combat report's section, in Markdown: which game it judges, how its duels came out, and
+    whether the `timed` ones, which pass and time a reload, are enough. How many they are follows from the
+    game's numbers alone, so it isn't said (D-130)."""
     passing = outcomes.count(Outcome.PASS)
+    bar = "At least" if timed >= TIMED_DUELS else "Fewer than"
     lines = ["## Outcomes", "", f"Played: `{log}`.", f"Passing: {passing} of {len(outcomes)} duels."]
-    lines += [f"Timed: {timed} of {len(outcomes)}; the others end at the first hit, whatever the reload.", ""]
+    lines += [f"{bar} {TIMED_DUELS} of those that pass time their weapon's reload.", ""]
     lines += ["| Outcome | Duels |", "| --- | --- |"]
     lines += [
         f"| {outcome.value} | {outcomes.count(outcome)} |" for outcome in Outcome if outcome in outcomes
@@ -96,8 +104,8 @@ def render_combat_private(duels: list[Duel]) -> str:
     lines = [
         "# Combat checks, with numbers (private: never commit)",
         "",
-        "| Case | Attacker | Target | Outcome | Shots | Hits | Expected ticks | Measured ticks |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Case | Attacker | Target | Outcome | Shots | Hits | Reloads | Expected ticks | Measured ticks |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for duel in sorted(duels, key=lambda duel: duel.case.name):
         case, measured = duel.case, duel.measured
@@ -107,6 +115,7 @@ def render_combat_private(duels: list[Duel]) -> str:
             ticks = str(measured.dead - measured.first)
         lines.append(
             f"| {_cell(case.name)} | {_cell(case.attacker)} | {_cell(case.target)} "
-            f"| {duel.outcome.value} | {duel.expected.shots} | {hits} | {duel.expected.ticks} | {ticks} |"
+            f"| {duel.outcome.value} | {duel.expected.shots} | {hits} | {duel.expected.reloads} "
+            f"| {duel.expected.ticks} | {ticks} |"
         )
     return "\n".join(lines) + "\n"

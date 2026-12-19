@@ -197,8 +197,8 @@ CombatCases = {
 
 
 def combat_inputs(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, log: str) -> list[str]:
-    """Fake the rules and the engine for the combat check: every duel expects 2 shots over 10 ticks, in a game
-    that has played them all since the rules last changed."""
+    """Fake the rules and the engine for the combat check: every duel expects 2 shots a reload of 10 ticks
+    apart, in a game that has played them all since the rules last changed."""
     cases = tmp_path / "cases.lua"
     cases.write_text(COMBAT_TABLE, encoding="utf-8")
     log_path = tmp_path / KEPT_LOG
@@ -208,7 +208,7 @@ def combat_inputs(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, log: 
     monkeypatch.setattr(fidelity, "load_effective", lambda _root, **_options: None)
     monkeypatch.setattr(fidelity, "weapon_of", lambda _rules, _case: "TCannon")
     monkeypatch.setattr(fidelity, "burst_delays", lambda _effective, _weapon: [])
-    monkeypatch.setattr(fidelity, "expected", lambda _rules, _case, _delays: Expected(2, 10))
+    monkeypatch.setattr(fidelity, "expected", lambda _rules, _case, _delays: Expected(2, 10, reloads=1))
     monkeypatch.setattr(fidelity, "check_fired", lambda _effective, _case, _weapon: None)
     return [
         "--rules",
@@ -273,6 +273,23 @@ def test_combat_refuses_a_duel_the_table_lacks(
     assert "has a duel the case table lacks: tgun_vs_tbus" in capsys.readouterr().err
 
 
+def test_combat_counts_the_duels_that_pass_and_time_a_reload(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One of the two passes within its first burst, then the other takes a shot too many."""
+    within = {"twall": Expected(2, 10, reloads=1), "tpet": Expected(2, 5, reloads=0)}
+    passing = "COMBAT tgun_vs_tpet hits=2 first=50 dead=55\n"
+    options = combat_inputs(monkeypatch, tmp_path, f"COMBAT tgun_vs_twall hits=2 first=1 dead=11\n{passing}")
+    monkeypatch.setattr(fidelity, "expected", lambda _rules, case, _delays: within[case.target])
+    assert fidelity.main(["combat", *options]) == 0
+    assert "pass and time a reload: 1\n" in capsys.readouterr().out
+
+    options = combat_inputs(monkeypatch, tmp_path, f"COMBAT tgun_vs_twall hits=3 first=1 dead=11\n{passing}")
+    monkeypatch.setattr(fidelity, "expected", lambda _rules, case, _delays: within[case.target])
+    assert fidelity.main(["combat", *options]) == 1
+    assert "pass and time a reload: 0\n" in capsys.readouterr().out
+
+
 def test_newest_log_takes_the_latest_kept_run(tmp_path: pathlib.Path) -> None:
     names = (
         "combat-mutant-20261216T110000-run1.lua.log",
@@ -304,7 +321,7 @@ def test_combat_says_which_log_it_judged(
     assert f"judged {KEPT_LOG}" in capsys.readouterr().out
     public = report.read_text(encoding="utf-8")
     assert f"Played: `{KEPT_LOG}`." in public
-    assert "Timed: 2 of 2" in public
+    assert "Fewer than 40 of those that pass time their weapon's reload." in public
 
 
 @pytest.mark.parametrize(

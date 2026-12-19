@@ -5,7 +5,8 @@ hit and the ticks of the first hit and of its death. This module reads both, wor
 files how many shots each target takes and how long they take from the first to the last, and judges
 every case (docs/design/fidelity-harness.md, "The combat checks", D-132). The expected and measured
 numbers come from the game's files and each case names a pair of its types, so every duel goes to the
-private listing only; the committed report tallies the outcomes (D-130).
+private listing only; the committed report tallies the outcomes and says whether enough duels time a
+reload (D-130).
 """
 
 from __future__ import annotations
@@ -84,21 +85,23 @@ class Measured:
 
 @dataclass(frozen=True)
 class Expected:
-    """The formula's shots to kill and ticks from the first shot to the last."""
+    """The formula's shots to kill, the ticks from the first shot to the last, and how many of the pauses
+    between them are the weapon's reload; the others are our own gaps between the shots of a burst."""
 
     shots: int
     ticks: int
+    reloads: int
 
     @property
     def timed(self) -> bool:
-        """Whether the duel takes any time: one that the first shot ends takes none, whatever the reload."""
-        return self.ticks > 0
+        """Whether the duel times the weapon's reload: one that its first burst ends says nothing of it."""
+        return self.reloads > 0
 
 
 @dataclass(frozen=True)
 class Duel:
     """A judged case. All of it is private: the case names a pair of the game's types, and `expected` and
-    `measured` hold its numbers; only tallies of the outcomes are committed (D-130)."""
+    `measured` hold its numbers (D-130)."""
 
     case: Case
     outcome: Outcome
@@ -214,16 +217,20 @@ def burst_delays(effective: EffectiveRules, weapon: str) -> list[int]:
 
 def check_fired(effective: EffectiveRules, case: Case, weapon: str) -> None:
     """Refuse a case whose attacker doesn't fire `weapon` in our rules: the game's numbers for it would say
-    nothing of what ours fires instead."""
+    nothing of what ours fires instead.
+
+    The armaments of an elite unit, or of one that has deployed, are named primary too. A duel's attacker
+    has just been made, so only those count that are on while no condition is granted.
+    """
     traits = effective.actors.get(case.attacker.lower())
     if traits is None:
         raise CombatError(f"{case.name}: our rules have no actor {case.attacker}")
 
-    # A plain armament and an elite one may both be named primary, each under its own condition.
     fired = []
     for key, fields in traits.items():
-        name, armed_with = fields.get("Name"), fields.get("Weapon")
-        if key.split("@")[0] == "Armament" and name == "primary" and isinstance(armed_with, str):
+        in_use = fields.get("Name") == "primary" and fields.get("$enabled") == "True"
+        armed_with = fields.get("Weapon")
+        if key.split("@")[0] == "Armament" and in_use and isinstance(armed_with, str):
             fired.append(armed_with.lower())
 
     if weapon.lower() not in fired:
@@ -245,18 +252,26 @@ def _per_shot(rules: IniFile, case: Case, weapon: str) -> int:
     return max(1, damage * percentage // PERCENT)
 
 
-def _delay(burst_delays: Sequence[int], shot: int) -> int:
-    """The ticks after the burst's `shot`-th shot (from 1) before its next, OpenRA's way."""
-    return burst_delays[0] if len(burst_delays) == 1 else burst_delays[shot - 1]
+def _pauses(shots: int, burst: int, rof: int, burst_delays: Sequence[int]) -> tuple[int, int]:
+    """The ticks from the first of `shots` shots to the last, and how many of the pauses between them are
+    the reload, as the engine's Armament fires them: the shots of a burst are its delays apart, and the
+    next burst comes the reload after the last of them. A gap as long as the reload reloads the weapon as
+    well, so the burst starts again after it and the weapon never gets to its reload."""
+    reload = max(1, rof)
+    ticks, reloads, left = 0, 0, burst
+    for _ in range(shots - 1):
+        left -= 1
+        if left == 0:
+            ticks += reload
+            reloads += 1
+            left = burst
+            continue
 
-
-def _ticks_to_shot(index: int, burst: int, rof: int, burst_delays: Sequence[int]) -> int:
-    """The ticks from the first shot to the shot `index` (from 0): bursts start `rof` after the last one's
-    last shot, and a burst's shots are its delays apart."""
-    within = sum(_delay(burst_delays, shot) for shot in range(1, burst))
-    cycle = within + max(1, rof)
-    offset = sum(_delay(burst_delays, shot) for shot in range(1, index % burst + 1))
-    return index // burst * cycle + offset
+        gap = burst_delays[0] if len(burst_delays) == 1 else burst_delays[burst - left - 1]
+        ticks += gap
+        if gap >= reload:
+            left = burst
+    return ticks, reloads
 
 
 def expected(rules: IniFile, case: Case, burst_delays: Sequence[int]) -> Expected:
@@ -269,7 +284,8 @@ def expected(rules: IniFile, case: Case, burst_delays: Sequence[int]) -> Expecte
     strength = _converted(case.target, "Strength", _value(rules, case.target, "Strength"), integer)
     rof = _converted(weapon, "ROF", _value(rules, weapon, "ROF"), frames_to_ticks)
     shots = -(-strength // _per_shot(rules, case, weapon))
-    return Expected(shots, _ticks_to_shot(shots - 1, max(1, burst), rof, burst_delays))
+    ticks, reloads = _pauses(shots, max(1, burst), rof, burst_delays)
+    return Expected(shots, ticks, reloads)
 
 
 def judge(case: Case, expectation: Expected, measured: Measured | None) -> Duel:

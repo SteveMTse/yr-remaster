@@ -28,7 +28,7 @@ WALL = Break(
 
 def _duel(attacker: str, target: str, outcome: Outcome) -> Duel:
     case = Case(name=f"{attacker}_vs_{target}", attacker=attacker, target=target, distance=3)
-    return Duel(case, outcome, Expected(shots=2, ticks=10), None)
+    return Duel(case, outcome, Expected(shots=2, ticks=10, reloads=1), None)
 
 
 def _combat_map(maps: pathlib.Path, script: str = 'TestMap.Start("combat", { "duels" })\n') -> None:
