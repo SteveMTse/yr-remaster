@@ -443,7 +443,7 @@ Lua heavily. Review and play-test every mission yourself before marking it done.
    own packages it, see D-242.)
 2. Retina-correct rendering through the Metal renderer (M2b), full-screen and
    windowed modes, the macOS Game Mode category (`LSApplicationCategoryType`
-   `public.app-category-strategy-games` in Info.plist), Game Controller framework
+   `public.app-category.strategy-games` in Info.plist), Game Controller framework
    support (optional), and a settings screen for classic/HD art.
 3. A first-run content check that points to `install_content.py` (or an in-app
    folder picker, sharing logic with iOS). (Superseded: the engine's installer
