@@ -127,8 +127,9 @@ rules, resolved by the engine, already have that trait or warhead:
 
 1. `./utility.sh yr --rules-json` (our command in `OpenRA.Mods.YR`) prints the
    merged, inheritance-resolved rules and weapons as JSON, without the abstract
-   `^` templates. It runs once per import; the engine's own `--resolved-rules`
-   takes one actor per run, which would cost minutes.
+   `^` templates, and beside them each rules node's own keys (`own`), templates
+   included. It runs once per import; the engine's own `--resolved-rules` takes one
+   actor per run, which would cost minutes.
 2. `rules_from_ini.py` matches INI sections to those actors and weapons by name,
    ignoring case (upstream names them after the INI IDs), and writes only fields
    of traits and warheads the index lists.
@@ -144,7 +145,7 @@ the key's default. The Guardian GI inherits the GI, and each side's dog and engi
 upstream's. Ten new weapons inherit too: the robot tank's and the siege chopper's guns, the
 dogs' jaws and the garrison weapons inherit upstream's, and the Guardian GI's missiles
 inherit upstream's and each other. None of their sections leaves out a key its parent's
-sets today; one that did would need the importer to write the original's default for it.
+sets today; one that did would name the value in our own rules, by hand (D-083).
 
 The importer reads YR's `rulesmd.ini` only. It is a complete rule set that
 replaces RA2's `rules.ini` when the game runs in YR mode, and no M2 field comes
@@ -161,14 +162,18 @@ parser, and our tools stay dependency-free.
 - **Actors** (sections in `InfantryTypes`, `VehicleTypes`, `AircraftTypes`,
   `BuildingTypes`): `Strength` → `Health.HP`, `Cost` → `Valued.Cost`, `Sight` →
   `RevealsShroud.Range`, `Speed` → `Mobile.Speed` and `Aircraft.Speed`, `ROT` →
-  `Mobile.TurnSpeed` and `Turreted.TurnSpeed`, `Armor` → `Armor.Type`, `Power` →
-  `Power.Amount`, `Adjacent` → `RequiresBuildableArea.Adjacent`, `BuildLimit` →
-  `Buildable.BuildLimit`. A build limit converts only
-  when positive: the original reads a negative one as how many may ever be built, which
-  `Buildable` can't express, and `Buildable` reads 0 as no limit, so both are reported
-  and kept. Aircraft turn rates stay hand-written: upstream tunes them by
-  hand because OpenRA's flight model turns differently.
-- **Names**: `UIName` → `Tooltip.Name`. `UIName` names a label of the string table, and
+  `Mobile.TurnSpeed`, `Turreted.TurnSpeed` and `Aircraft.TurnSpeed`, `Armor` →
+  `Armor.Type`, `Power` → `Power.Amount`, `Storage` → `StoresResources.Capacity`,
+  `Adjacent` → `RequiresBuildableArea.Adjacent`, `BuildLimit` → `Buildable.BuildLimit`. A
+  build limit converts only when positive: the original reads a negative one as how many
+  may ever be built, which `Buildable` can't express, and `Buildable` reads 0 as no limit,
+  so both are reported and kept.
+- **What a missing key means**: a row may give a `default`, what the original reads where a
+  section leaves the key out, as the format's public documentation (ModEnc) has it. The
+  import writes nothing for such a section; the faithfulness harness compares the default
+  with what our rules say there (D-135).
+- **Names**: `UIName` → `Tooltip.Name` and, on an actor that can disguise, the
+  `DisguiseTooltip.Name` its owner sees. `UIName` names a label of the string table, and
   the row writes the Fluent key the string import gives that label (`csf_key`), so
   upstream's names give way to the ones in the player's own table. The rules import reads
   the table too, and a label it has no message for keeps the hand-written name, since the
@@ -185,10 +190,11 @@ parser, and our tools stay dependency-free.
   in `omnicrushable`, which only its locomotor crushes; a resistant vehicle keeps
   `vehicle` because the engine reads an empty value as a missing one, which a crush class
   list refuses.
-- A row may name the type lists it applies to (`lists`). `Aircraft.Speed` is
-  limited to `AircraftTypes`: jumpjet infantry and vehicles have an `Aircraft`
-  trait too, but their flight speed is a separate INI key and `Speed` is their
-  ground speed, so their flight speed stays hand-written until that key is mapped.
+- A row may name the type lists it applies to (`lists`). `Aircraft.Speed` and
+  `Aircraft.TurnSpeed` (D-134) are limited to `AircraftTypes`: jumpjet infantry and
+  vehicles have an `Aircraft` trait too, but their flight speed and turn rate are INI keys
+  of their own, and `Speed` and `ROT` are how they move on the ground, so how they fly
+  stays hand-written until those keys are mapped.
 - **Weapons** (sections with a `Warhead` key): `ROF` → `ReloadDelay`, `Range` →
   `Range`, `Burst` → `Burst`, `Damage` → the `Damage` of the weapon's one damage warhead
   (`SpreadDamage` or `TargetDamage`), and the INI warhead's `Verses` → that
@@ -203,7 +209,8 @@ parser, and our tools stay dependency-free.
   with `Elite` in front → the same fields of `AirstrikeOnAttack@elite`.
 - **Spawned missiles** (`[[spawner]]`, `[[missile]]`, `[[missile_flight]]`): a launcher's
   `Spawns` and `SpawnsNumber` → `MissileSpawnerParent.Actors`, the missile named once
-  for each place aboard, and its `SpawnRegenRate` → `RespawnTicks`. A missile has no
+  for each place aboard, and its `SpawnRegenRate` → `RespawnTicks`; a carrier's the same
+  fields of `CarrierParent`, for the aircraft it carries. A missile has no
   section for its flight: `[General]` names its actor with `<prefix>Type` and gives its
   flight under the same prefix (`PauseFrames`, `TiltFrames`, `PitchInitial`,
   `PitchFinal`, `Acceleration` → `BallisticMissile`'s `RestTicks`, `TiltTicks`,
@@ -238,20 +245,31 @@ parser, and our tools stay dependency-free.
   the key, or with a bonus of 1, discounts nothing, and nothing is written. Two plants
   whose bonuses for one list differ are an error, since one prerequisite can't tell
   them apart.
-- **Building sizes** (`--art`): a building of `BuildingTypes` whose rules give no size
-  stands on one cell, which the engine and upstream's `^Building` give it, and which the
-  resolved rules can't tell from a building written as one cell. Upstream's buildings give
-  their sizes; ours leave them to the art rules. A building still at one plain cell
-  (`Footprint: x`, `Dimensions: 1,1`) takes the art's size where that is bigger; one without
-  `Building` is no building to size, since an override would add the trait. The size is the
-  `Foundation=WxH` of the art section its rules name with `Image=`, or else of the one named
-  like the building. The stage writes `Footprint` (H rows of W `x`s) and `Dimensions`, and
-  makes the building's `HitShape`, the one-cell rectangle upstream's `^Building` gives every
-  building, upstream's rectangle for that size (`LocalYaw: -128`, corners at ±512·W and
-  ±512·H); a `HitShape` without a type becomes it too. A `HitShape` of another kind is
-  reported and kept, named shapes stay as they are, and a building that gives its own size
-  keeps it and its shapes. `Foundation=Custom`, a size it can't read, or a missing art section
-  or `Foundation` is reported, and the building keeps what its rules give.
+- **Building sizes** (`--art`, `--art-list`): a building of `BuildingTypes` takes its size
+  from the art rules in two cases. One whose rules give no size stands on one cell, which
+  the engine and upstream's `^Building` give it, and which the resolved rules can't tell
+  from a building written as one cell. Upstream's buildings give their sizes; ours leave
+  them to the art rules. So a building still at one plain cell (`Footprint: x`,
+  `Dimensions: 1,1`) takes the art's size where that is bigger: the `Foundation=WxH` of the
+  art section its rules name with `Image=`, or else of the one named like the building. And
+  a building whose images the sequence import draws from its art, which the list
+  `--art-list` names (`tools/import/art_sequences.toml` by default), takes the size of the
+  art section the list names, whatever size it inherits, so that it stands on the cells its
+  images cover (D-088). One whose rules give it that size already keeps the footprint they
+  give, with any cell it leaves passable, such as a factory's door. Either way a building
+  keeps its rules' size, and says so, when the new one would cover the cell of one of its
+  exits, where the units it makes would be shut in; one without `Building` is no building
+  to size, since an override would add the trait. A listed image that no building of
+  `BuildingTypes` matches, or whose actor is no building, is reported and left alone. The
+  stage writes `Footprint` (H rows of W `x`s) and `Dimensions`, and makes the building's
+  `HitShape`, the one-cell rectangle upstream's `^Building` gives every building,
+  upstream's rectangle for that size (`LocalYaw: 896`, which is upstream's -128 as the
+  engine stores an angle, corners at ±512·W and ±512·H); a `HitShape` without a type
+  becomes it too. A `HitShape` of another kind is reported and kept, and named shapes stay
+  as they are. An unlisted building that gives a size of its own keeps it and its shapes,
+  as does a listed one whose rules give its art's size already. `Foundation=Custom`, a size
+  it can't read, or a missing art section or `Foundation` is reported, and the building
+  keeps what its rules give.
 - **A leap's speed** (`[[actor_weapon]]`): a dog or a terror drone leaps as its own
   weapon's projectile, so its `AttackLeap` takes `Speed` from the section of the weapon it
   names with `Primary`. As with an `[[actor]]` row, only an actor whose resolved rules have
@@ -262,7 +280,9 @@ parser, and our tools stay dependency-free.
   terror drone or the temporal beams. Our templates give every vehicle the drone's traits
   and every erasable unit the beams', so a cleared flag writes a removal (`-Trait:`) of
   each of its row's traits the actor has. A value the original can't read keeps the
-  default, true.
+  default, true. A removal row names the `lists` whose types have the ability unless the
+  flag takes it away, which the faithfulness harness checks our actors for (D-135); the
+  import writes the removal for a type of any list.
 - **The erase rate** (`[[warhead_field]]`): a temporal beam's `Damage` is what it adds
   towards erasing its target each tick (D-048), so it sets `ErasePerTick` of each
   `Temporal` warhead the weapon carries. Such a weapon has no damage warhead, so the damage
@@ -310,12 +330,24 @@ parser, and our tools stay dependency-free.
   flag keeps it. Upstream's naval yards have no build area already, and the row writes no
   removal for a trait an actor lacks (M4c, `design/yuri-side.md`). A removal written for a
   type reaches the types that inherit it, as each Yuri type inherits its counterpart; D-083
-  says what that leaves to M5.
+  says what that leaves to M5. The engine refuses to remove a trait that such a removal has
+  already taken away, so the import follows each actor's own keys in the order in which the
+  engine merged them, which its index gives (`own`), and writes a removal only where the actor
+  still has the trait (D-103).
 - **Buildings open to control** (`[[flag_inherit]]`): the original makes a building immune
   to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
   section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under
   `Inherits@MC`, which lets Yuri Prime's weapon take it. A missing or unreadable flag reads
   as true.
+- **A gattling** (`[[gattling]]`, D-101, `design/gattling.md`): a unit whose section sets `IsGattling`
+  and whose rules give it a `Gattling` trait takes the trait's rates and stage ends, and a copy of
+  each stand-in armament of ours for each stage, which fires the weapon that the section names for
+  the stage (`Weapon1` at the ground, `Weapon2` at the air, and so on; `EliteWeapon1` once it is
+  elite) while the trait's condition counts that stage. The stand-ins go. A stage's weapon that our
+  rules lack is written as one that inherits its stand-in's weapon, and the `[[weapon]]` rows fill it
+  as they fill one of ours. A count, a stage's end or a weapon that is missing or can't be read keeps
+  the stand-ins, whole, since half a gattling would be worse; a rate, or an elite unit's stage ends,
+  keeps our hand-written value alone. Each is reported.
 - **The psychic dominator** (`[[general]]`, `[[general_weapon]]`, D-059): its keys live in
   `[General]`, which no actor's section names. `DominatorCaptureRange` and
   `DominatorFireAtPercentage` go to the `CaptureRange` and `FirePercentage` of every
@@ -323,6 +355,21 @@ parser, and our tools stay dependency-free.
   `DominatorBlast` takes its damage from `DominatorDamage` and its `Versus` from the
   warhead `DominatorWarhead` names, as a missile's weapons do. Its charge time and its name
   come from its power's section, as any support power's do.
+- **A vehicle's bonuses in a tank bunker** (`[[general]]`, `[[range_bonus]]`, `[[removal]]`, D-104,
+  `design/tank-bunker.md`): `[CombatDamage]` gives every vehicle the same three. A `[[general]]` row
+  may name such a `section` (D-096): `BunkerDamageMultiplier` goes to the `Modifier` of each
+  vehicle's `FirepowerMultiplier@bunkered` as a percentage, and `BunkerROFMultiplier` to that of its
+  `ReloadDelayMultiplier@bunkered` as the percentage of the delay that fires so much faster. The
+  original adds `BunkerWeaponRangeBonus`, in cells, to a weapon's reach, where the engine only
+  multiplies it, so the `[[range_bonus]]` row gives each vehicle the percentage that does the same
+  for its first weapon, the one that `Primary` or else `Weapon1` names. A vehicle whose section
+  clears `Bunkerable` loses the trait and the three bonuses. A row whose section or key is missing,
+  or whose trait no actor of ours has, is reported.
+- **A weapon under a name of ours** (`[[unit_weapon]]`): where one weapon of ours stands for another
+  of the original's, named for what it does, the row names the `actor` and the key (`ini`) with which
+  its section names the original's, and the `[[weapon]]` and `[[damage_warhead]]` rows fill ours from
+  that section, as they fill one of the same name. A missing unit, key or weapon is reported, as is
+  a weapon of ours that shares its name with one of the game's, which fills it by name instead.
 
 Prerequisites, tech levels and owners are relations between names, not numbers.
 They need the faction and prerequisite naming that M4 designs, so they come

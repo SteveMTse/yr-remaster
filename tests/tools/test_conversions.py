@@ -376,6 +376,18 @@ def test_ini_bool_keeps_its_default_for_text_it_cant_read(text: str, expected: b
     assert c.ini_bool(text, default=True) is expected
 
 
+@pytest.mark.parametrize("text", ["yes", "True", "1", " y", "no", "false", "0", " N"])
+def test_is_ini_bool_accepts_what_the_original_reads(text: str) -> None:
+    """Text whose first letter says yes or no is a boolean, whatever follows it."""
+    assert c.is_ini_bool(text) is True
+
+
+@pytest.mark.parametrize("text", ["", " ", "maybe", "2", "-1"])
+def test_is_ini_bool_refuses_anything_else(text: str) -> None:
+    """Text the original can't read is no boolean, an empty value among it."""
+    assert c.is_ini_bool(text) is False
+
+
 @pytest.mark.parametrize(
     ("text", "cargo"),
     [

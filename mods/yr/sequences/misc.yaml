@@ -1,4 +1,5 @@
-# The spy plane's, the force shield's and the psychic dominator's sidebar icons.
+# The sidebar icons of the spy plane, the force shield, the psychic dominator, the genetic mutator and the psychic
+# reveal.
 icon:
 	spyplane:
 		Filename: spypicon.shp
@@ -6,6 +7,17 @@ icon:
 		Filename: forcicon.shp
 	psychicdominator:
 		Filename: pdomicon.shp
+	geneticmutator:
+		Filename: muteicon.shp
+	psychicreveal:
+		Filename: psyricon.shp
+
+# A soldier's mutation into a brute, played where it died in the colours of its killer's owner (D-091).
+mutation:
+	idle:
+		Filename: gendeath.shp
+		Length: *
+		Tick: 80
 
 # The psychic dominator's two effects at its target: the first plays from the power's start, the second from the take.
 # Drawn at their cell's depth, the terrain in front of the cell hid their lower halves. The first stands nearer the

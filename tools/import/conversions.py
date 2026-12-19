@@ -327,6 +327,11 @@ def ini_bool(text: str, *, default: bool = False) -> bool:
     return default
 
 
+def is_ini_bool(text: str) -> bool:
+    """Whether the original reads a boolean from `text`; where it can't, the key keeps its default there."""
+    return text.strip()[:1] in _TRUE_INITIALS | _FALSE_INITIALS
+
+
 def occupier_cargo(text: str) -> str:
     """Read the original's Occupier flag and write the cargo type an infantry type boards with."""
     return OCCUPIER_CARGO_TYPE if ini_bool(text) else INFANTRY_CARGO_TYPE
