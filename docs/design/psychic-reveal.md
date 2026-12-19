@@ -1,11 +1,11 @@
 # M4e — the psychic sensor and the psychic reveal
 
-The psychic sensor (`napsis`) is the Yuri side's radar: while powered it gives its owner the
-radar map and the `radar` prerequisite, which the side's battle lab asks for, so until now
-no Yuri player could build one (M4c's report). It also shows its owner what enemy units near
-it have been ordered to attack. Its power, the psychic reveal, lifts the shroud from an area
-for a while. This note fixes the approach, the interfaces and the tests before any of it is
-built.
+The psychic sensor (`napsis`) is the Yuri side's radar: it gives its owner the `radar`
+prerequisite, which the side's battle lab asks for, so until now no Yuri player could build
+one (M4c's report), and while powered the radar map. It also shows its owner what enemy
+units near it have been ordered to attack. Its power, the psychic reveal, lifts the shroud
+from an area for a while. This note fixes the approach, the interfaces and the tests before
+any of it is built.
 
 Sources: ModEnc's pages on `PsychicDetectionRadius`, `SensorArray`, `SensorsSight` and
 `PsychicRevealRadius`, which describe the original engine; upstream's rules and the
@@ -81,8 +81,8 @@ mod's sonar pulse: the engine asks each such power for an effect.
 |------|--------------|-----|------|
 | A Yuri player builds the sensor | It may, and then the battle lab | Prerequisites; `radar` | `sensor-unlocks-lab` |
 | A Soviet player | May build it no more | Upstream's prerequisites replaced | `soviet-refused` |
-| The sensor has power | Radar map, and attack orders shown | `ProvidesRadar`, `RevealsAttackOrders` | `reveals-orders` |
-| It loses power | Neither, until power returns | `RequiresCondition: !lowpower` | `needs-power` |
+| The sensor has power | Radar map, and attack orders shown | `ProvidesRadar`, `RevealsAttackOrders` | `reveals-orders`, for the orders; no script can ask whether a player has the radar map, which the screenshots show |
+| It loses power | Neither, until power returns; the battle lab stays open to its owner, as with every radar of the mod | `RequiresCondition: !lowpower`; the `radar` prerequisite has no such condition | `needs-power`, for the orders |
 | An enemy unit ordered to attack, in range | Its order is shown | `TargetLineNodes` | `reveals-orders` |
 | One out of range, or an ally's, or the owner's own | Not shown | Range; relationship | `reveals-orders` |
 | An enemy unit that takes up a target on its own | Not shown | No order line | `ignores-own-targets` |
@@ -90,6 +90,7 @@ mod's sonar pulse: the engine asks each such power for an effect.
 | An enemy harvester gathering ore in range, armed as the war miner is | Not shown, though its line shares an attack's colour | Its harvest skipped (`FindAndDeliverResources`) | `ignores-harvesting` |
 | An enemy unit in range that the sensor's owner can't see, under the shroud or the fog, or cloaked beyond the sensor's detection | Its order is shown, its line starting where the unit stands | The lines are drawn with the annotations, after the shroud: the sensor sees past its owner's sight | `reveals-unseen`, for the shroud |
 | An enemy unit dies, or leaves range | Its line goes | Gathered afresh each tick | `reveals-orders`, for a death; a unit that leaves range is one out of it at the next look |
+| The game is paused, and an order it still carries out, such as a support power's, kills an attacker or its target | That line goes at once; the others stay | A paused game draws without ticking, so each line asks again whether both units live | none: a paused game runs no script; tried by hand |
 | The sensor is captured | Its new owner gets the radar, the lines for its own enemies and the power | Owner read as the orders are gathered, each tick; `SupportPowerManager` | `captured-sensor` |
 | A spy enters it | Its owner's map resets, and the spy's owner sees what it showed | `InfiltrateForExploration` | `spy-resets-map` |
 | The reveal is used under the shroud | The area appears for its owner, then is shrouded or fogged again as the map's settings say | The camera | `reveal-lifts-shroud` |

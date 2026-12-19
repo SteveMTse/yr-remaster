@@ -211,7 +211,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `NAREFN` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `NAWALL` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CAHSE07` | — | Y | — | M5 | upstream; values imported |
-| `NAPSIS` | GDI, Nod, ThirdSide | Y | psychic sensor reveals attack orders | M4 | done, test map `psychic-reveal` |
+| `NAPSIS` | GDI, Nod, ThirdSide | Y | psychic sensor reveals attack orders | M4 | partial: done, test map `psychic-reveal`; the warning of an enemy nuclear missile with M5's superweapon warnings |
 | `CASYDN01` | — | N | civilian or map structure | M5 | missing |
 | `NALASR` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `NASAM` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
