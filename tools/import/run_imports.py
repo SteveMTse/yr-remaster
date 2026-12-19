@@ -10,6 +10,8 @@ without the game's files (CI), pass ``--placeholders`` to write empty but valid
 outputs instead, and images of the right sizes with nothing where the game's art
 goes: that is enough for the mod to load.
 
+The last step imports nothing: it fails if a sequence of the mod's own images shows nothing.
+
 See docs/design/importers.md for what each importer does and where it writes.
 
 Examples:
@@ -62,12 +64,33 @@ def _extract(argv: list[str]) -> int:
     return extract_game_files.main([*argv, *names])
 
 
+def _refuse_blank_sequences(argv: list[str]) -> int:
+    """The last step: a sequence of the mod's own images in which no frame shows anything is a mistake, and
+    one that neither the lint nor a test map can tell."""
+    # A dry run writes no sequences to look at.
+    if "--dry-run" in argv:
+        return 0
+
+    try:
+        blank = extract_game_files.utility_stdout(REPO_ROOT, "yr", ["--list-blank-sequences"]).splitlines()
+    except extract_game_files.UtilityError as error:
+        print(f"run_imports: {error}", file=sys.stderr)
+        return 1
+
+    if not blank:
+        return 0
+
+    print("\n  ".join(["run_imports: no frame of these sequences shows anything:", *blank]), file=sys.stderr)
+    return 1
+
+
 STEPS = (
     Step("extract", _extract),
     Step("strings", csf_to_fluent.main),
     Step("rules", rules_from_ini.main),
     Step("sequences", sequences_from_art.main),
     Step("ui art", ui_art.main),
+    Step("blank sequences", _refuse_blank_sequences),
 )
 
 PLACEHOLDER_NOTE = (
