@@ -34,7 +34,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CIV1` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CIV2` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CIV3` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
-| `CTECH` | GDI, Nod, ThirdSide | N | civilian infantry | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CTECH` | GDI, Nod, ThirdSide | N | civilian infantry | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `WEEDGUY` | GDI | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `CLEG` | GDI | Y | YR: temporal erase; upstream only damages and freezes | M3 | done; test maps `chrono`, `chrono-hold` |
 | `SPY` | GDI | Y | — | M5 | upstream; values imported |
@@ -68,10 +68,10 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `JOSH` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `YENGINEER` | ThirdSide | N | Yuri engineer, as the Soviet one | M4 | done, test maps `yuri-units` and `yuri-only` |
 | `GGI` | GDI | N | deploys to switch weapons | M3 | done; test map `guardian` |
-| `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | done, test map `yuri-infantry` |
+| `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | partial: done, test map `yuri-infantry`; its voice and its blast's sound in M5 |
 | `BORIS` | Nod | N | hero: flare marks a target for an air strike; immune to mind control | M3 | done; test maps `boris`, `boris-fog`, `fortress` |
-| `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | missing |
-| `VIRUS` | ThirdSide | N | sniper whose kills leave a poison cloud | M4 | missing |
+| `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | partial: done, test maps `brute` and `genetic-mutation`; its voice in M5 |
+| `VIRUS` | ThirdSide | N | sniper whose kills leave a poison cloud | M4 | partial: done, test map `virus-cloud`; its sounds in M5 |
 | `CLNT` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
 | `ARND` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
 | `STLN` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
@@ -150,27 +150,27 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `PCV` | ThirdSide | N | Yuri MCV: deploys into the Yuri construction yard | M4 | done, test maps `yuri-base`, `yuri-units` and `yuri-only` |
 | `SMIN` | ThirdSide | N | slave miner: deploys into a refinery, owns and respawns slaves | M4 | partial: done, test maps `slave-miner`, `slave-miner-hands`, `slave-miner-seek`, `yuri-units` and `yuri-only`; the AI's count in M5 |
 | `SMON` | ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
-| `YCAB` | Nod, ThirdSide | N | civilian vehicle | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | missing |
+| `YCAB` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | partial: done, test map `gattling`; its voice in M5 |
 | `BFRT` | GDI | N | open-topped transport whose passengers fire out | M3 | done; test map `fortress` |
-| `TELE` | ThirdSide | N | tractor beam lifts and drags vehicles | M4 | missing |
-| `CAOS` | ThirdSide | N | deploys a gas that makes units attack anything | M4 | missing |
-| `DDBX` | Nod, ThirdSide | N | civilian vehicle | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `BCAB` | Nod, ThirdSide | N | civilian vehicle | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | missing |
+| `TELE` | ThirdSide | N | tractor beam lifts and drags vehicles | M4 | partial: done, test map `tractor-beam`; its voice and its beams' look in M5, which also compares how close it draws a vehicle, whether a held one fires and what a fall does (`design/tractor-beam.md`) |
+| `CAOS` | ThirdSide | N | deploys a gas that makes units attack anything | M4 | partial: done, test map `berserk-gas`; its voice in M5 |
+| `DDBX` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `BCAB` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | partial: done, test map `boomer`; its voice in M5 |
 | `SCHP` | Nod | N | helicopter that deploys into ground artillery | M3 | done; test map `chopper` |
-| `JEEP` | Nod, ThirdSide | N | civilian vehicle | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `JEEP` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `MIND` | ThirdSide | N | mind-controls several units; overload damages itself | M4 | done, test maps `mind-control`, `yuri-units` and `yuri-only` |
-| `DISK` | ThirdSide | N | hover craft that drains power and money | M4 | missing |
+| `DISK` | ThirdSide | N | hover craft that drains power and money | M4 | partial: done, test map `disc-drain`; its voice, its sounds, its flight's own numbers and its laser's ring of light in M5 |
 | `UTNK` | Nod | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `ROBO` | GDI | N | unmanned tank, disabled without its powered control center | M3 | done; test map `robot` |
 | `YDUM` | — | N | listed without rules; nothing to build | — | skip |
 | `SCHD` | Nod | N | deployed state of the deployable helicopter | M3 | done; test map `chopper` (`schp`'s landed form, D-035) |
-| `DOLY` | Nod, ThirdSide | N | civilian vehicle | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CBLC` | Nod, ThirdSide | N | civilian vehicle | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `FTRK` | Nod, ThirdSide | N | civilian vehicle | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `AMBU` | Nod, ThirdSide | N | civilian vehicle | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CIVP` | Nod, ThirdSide | N | civilian vehicle | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `DOLY` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CBLC` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `FTRK` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `AMBU` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CIVP` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 
 ## Aircraft (12 types)
 
@@ -187,7 +187,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CARGOPLANE` | GDI, Nod, ThirdSide | N | transport plane of the paradrop powers | M5 | missing |
 | `BPLN` | GDI, Nod, ThirdSide | N | strike plane called by the hero's flare | M3 | done; test maps `boris`, `boris-fog` |
 | `SPYP` | GDI, Nod, ThirdSide | N | plane of the reveal power | M3 | done; test map `spyplane` |
-| `CMISL` | ThirdSide | N | missile actor launched by the submarine | M4 | missing |
+| `CMISL` | ThirdSide | N | missile actor launched by the submarine | M4 | done; test map `boomer` |
 
 ## Buildings (402 types)
 
@@ -211,11 +211,11 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `NAREFN` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `NAWALL` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CAHSE07` | — | Y | — | M5 | upstream; values imported |
-| `NAPSIS` | GDI, Nod, ThirdSide | Y | psychic sensor reveals attack orders | M4 | check |
-| `CASYDN01` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `NAPSIS` | GDI, Nod, ThirdSide | Y | psychic sensor reveals attack orders | M4 | partial: done, test map `psychic-reveal`; the warning of an enemy nuclear missile with M5's superweapon warnings |
+| `CASYDN01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `NALASR` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `NASAM` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
-| `CASYDN02` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASYDN02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `GAYARD` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `NAIRON` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `NACNST` | Nod | Y | — | M5 | upstream; values imported |
@@ -225,33 +225,33 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `GAWEAT` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CABHUT` | — | Y | — | M5 | upstream; values imported |
 | `GALITE` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
-| `REDLAMP` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `GRENLAMP` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `BLUELAMP` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `YELWLAMP` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `PURPLAMP` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `REDLAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `GRENLAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `BLUELAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `YELWLAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `PURPLAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `INORANLAMP` | — | Y | — | M5 | upstream; values imported |
 | `INGRNLMP` | — | Y | — | M5 | upstream; values imported |
 | `INREDLMP` | — | Y | — | M5 | upstream; values imported |
 | `INBLULMP` | — | Y | — | M5 | upstream; values imported |
-| `CITY01` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CITY02` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CITY03` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CITY04` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CITY01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CITY02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CITY03` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CITY04` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CITY05` | — | Y | — | M5 | upstream; values imported |
-| `CITY06` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CITY06` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CAHOSP` | — | Y | — | M5 | upstream; values imported |
 | `INGALITE` | — | Y | — | M5 | upstream; values imported |
 | `INYELWLAMP` | — | Y | — | M5 | upstream; values imported |
 | `INPURPLAMP` | — | Y | — | M5 | upstream; values imported |
 | `NEGLAMP` | — | Y | — | M5 | upstream; values imported |
-| `NEGRED` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `NEGRED` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `TESLA` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `NAMISL` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `ATESLA` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CAMACH` | — | N | tech building: repairs the owner's vehicles | M5 | missing |
-| `TSTLAMP` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASYDN03` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `TSTLAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASYDN03` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `AMMOCRAT` | — | Y | — | M5 | upstream; values imported |
 | `GAGREEN` | GDI, Nod, ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `NAYARD` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
@@ -281,22 +281,22 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CAWASH01` | — | Y | — | M5 | upstream; values imported |
 | `CAFARM01` | — | Y | — | M5 | upstream; values imported |
 | `CAFARM02` | — | Y | — | M5 | upstream; values imported |
-| `CALIT01E` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALIT01N` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALIT01S` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALIT01W` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALIT01E` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALIT01N` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALIT01S` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALIT01W` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CAMISC01` | — | Y | — | M5 | upstream; values imported |
 | `CAMISC02` | — | Y | — | M5 | upstream; values imported |
 | `CAMISC03` | — | Y | — | M5 | upstream; values imported |
 | `CAMISC04` | — | Y | — | M5 | upstream; values imported |
-| `CAPOL01E` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAPOL01N` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAPOL01S` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAPOL01W` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASIN01E` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASIN01N` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASIN01S` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASIN01W` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAPOL01E` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAPOL01N` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAPOL01S` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAPOL01W` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASIN01E` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASIN01N` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASIN01S` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASIN01W` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CAPARS01` | — | Y | — | M5 | upstream; values imported |
 | `GAAIRC` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CAFRMA` | — | Y | — | M5 | upstream; values imported |
@@ -314,12 +314,12 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CAARMY01` | — | Y | — | M5 | upstream; values imported |
 | `CAUSFGL` | — | Y | — | M5 | upstream; values imported |
 | `CAWASH08` | — | Y | — | M5 | upstream; values imported |
-| `CALIT03E` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALIT03N` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALIT03S` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALIT03W` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALIT02L` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALIT02R` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALIT03E` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALIT03N` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALIT03S` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALIT03W` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALIT02L` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALIT02R` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CAHSE01` | — | Y | — | M5 | upstream; values imported |
 | `CAWT01` | — | Y | — | M5 | upstream; values imported |
 | `CATS01` | — | Y | — | M5 | upstream; values imported |
@@ -333,10 +333,10 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CAGARD01` | — | Y | — | M5 | upstream; values imported |
 | `CARUS01` | — | Y | — | M5 | upstream; values imported |
 | `CAMIAM01` | — | Y | — | M5 | upstream; values imported |
-| `CATRAN01` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CATRAN01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CAMIAM02` | — | Y | — | M5 | upstream; values imported |
 | `CANWY05` | — | Y | — | M5 | upstream; values imported |
-| `MAYAN` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `MAYAN` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CAEUR1` | — | Y | — | M5 | upstream; values imported |
 | `CAEUR2` | — | Y | — | M5 | upstream; values imported |
 | `CAEUR04` | — | Y | — | M5 | upstream; values imported |
@@ -450,18 +450,18 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CAARMY02` | — | Y | — | M5 | upstream; values imported |
 | `CAARMY03` | — | Y | — | M5 | upstream; values imported |
 | `CAARMY04` | — | Y | — | M5 | upstream; values imported |
-| `TEMMORLAMP` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `TEMDAYLAMP` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `TEMDUSLAMP` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `TEMNITLAMP` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `SNOMORLAMP` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `SNODAYLAMP` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `SNODUSLAMP` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `SNONITLAMP` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `TEMMORLAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `TEMDAYLAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `TEMDUSLAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `TEMNITLAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `SNOMORLAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `SNODAYLAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `SNODUSLAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `SNONITLAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CAKRMW` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CARUFGL` | — | Y | — | M5 | upstream; values imported |
 | `CAFRFGL` | — | Y | — | M5 | upstream; values imported |
-| `CATRAN02` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CATRAN02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CACUFGL` | — | Y | — | M5 | upstream; values imported |
 | `CASKFGL` | — | Y | — | M5 | upstream; values imported |
 | `CALBFGL` | — | Y | — | M5 | upstream; values imported |
@@ -484,7 +484,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CAMSC12` | — | Y | — | M5 | upstream; values imported |
 | `CAMSC13` | — | Y | — | M5 | upstream; values imported |
 | `CAPOFGL` | — | Y | — | M5 | upstream; values imported |
-| `CAMSC12A` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAMSC12A` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CAMOV01` | — | Y | — | M5 | upstream; values imported |
 | `CAMOV02` | — | Y | — | M5 | upstream; values imported |
 | `CABUNK01` | — | Y | — | M5 | upstream; values imported |
@@ -497,104 +497,104 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YAPOWR` | GDI, Nod, ThirdSide | N | power plant that takes infantry for extra power | M4 | done, test map `yuri-reactor` |
 | `YABRCK` | GDI, Nod, ThirdSide | N | Yuri barracks | M4 | done, test maps `yuri-base` and `yuri-only` |
 | `YAWEAP` | GDI, Nod, ThirdSide | N | Yuri factory | M4 | done, test maps `yuri-base`, `yuri-units` and `yuri-only` |
-| `YAYARD` | GDI, Nod, ThirdSide | N | Yuri naval yard | M4 | partial: done, test maps `yuri-base`, `yuri-units` and `yuri-only`; ships' repair, which no naval yard gives yet, with M4f's ships |
+| `YAYARD` | GDI, Nod, ThirdSide | N | Yuri naval yard | M4 | done; test maps `yuri-base`, `yuri-units`, `yuri-only` and `ship-repair` |
 | `YADEPT` | GDI, Nod, ThirdSide | N | repair depot; never buildable | — | skip |
 | `YATECH` | GDI, Nod, ThirdSide | N | Yuri tech center; carries the shield power | M4 | partial: done, test maps `yuri-base` and `yuri-only`; the stolen technology its spy gives, in M5 |
 | `GAFWLL` | GDI, Nod, ThirdSide | N | Yuri wall | M4 | done, test maps `yuri-base` and `yuri-only` |
-| `YAGGUN` | GDI, Nod, ThirdSide | N | gattling defence: fire rate rises while firing | M4 | missing |
+| `YAGGUN` | GDI, Nod, ThirdSide | N | gattling defence: fire rate rises while firing | M4 | done; test map `gattling` |
 | `YAPSYT` | GDI, Nod, ThirdSide | N | defence that mind-controls attackers | M4 | done, test maps `mind-control`, `yuri-base` and `yuri-only` |
 | `NAINDP` | GDI, Nod, ThirdSide | N | Soviet plant that lowers vehicle costs | M3 | done; test map `plant` |
 | `YAGRND` | GDI, Nod, ThirdSide | N | recycles units into money | M4 | done, test maps `grinder`, `grinder-orders`, `yuri-base` and `yuri-only` |
-| `YAGNTC` | GDI, Nod, ThirdSide | N | power: turns infantry in an area into melee units | M4 | missing |
+| `YAGNTC` | GDI, Nod, ThirdSide | N | power: turns infantry in an area into melee units | M4 | partial: done, test map `genetic-mutation`; the AI's use in M5 |
 | `CASLAB` | — | N | tech building: unlocks a random unit for the owner | M5 | missing |
-| `CATIME` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CATIME` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `YAPPET` | GDI, Nod, ThirdSide | N | power: mind-controls everything in an area | M4 | partial: done, test maps `psychic-dominator`, `yuri-base` and `yuri-only`; the AI's use in M5 |
-| `CALOND04` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALOND05` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALOND06` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAMOON01` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CATRAN03` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALOND04` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALOND05` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALOND06` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAMOON01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CATRAN03` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CAEAST01` | — | N | capturable powered monument with a weapon (mission use) | M7–M10 | missing |
-| `CAEGYP01` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAEGYP02` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAEGYP03` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALA01` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALA02` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALA03` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALA04` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALA05` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALOND01` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALOND02` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALOND03` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAMORR01` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAMORR02` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAMORR03` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF01` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF02` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF03` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF04` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF05` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASEAT01` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `NATBNK` | GDI, Nod, ThirdSide | N | tank bunker: a vehicle enters, gets armour and fires out | M4 | missing |
+| `CAEGYP01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAEGYP02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAEGYP03` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA03` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA04` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA05` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALOND01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALOND02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALOND03` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAMORR01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAMORR02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAMORR03` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF03` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF04` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF05` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASEAT01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `NATBNK` | GDI, Nod, ThirdSide | N | tank bunker: a vehicle enters, gets armour and fires out | M4 | partial: done, test map `tank-bunker`; its walls' speed and sounds in M5, which also compares the armour inside (`design/tank-bunker.md`) |
 | `GAGATE_A` | GDI | Y | — | M5 | upstream; values imported |
-| `CASANF09` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF10` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF11` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF12` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF13` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF14` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF06` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF07` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF08` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASEAT02` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF09` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF10` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF11` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF12` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF13` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF14` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF06` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF07` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF08` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASEAT02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `YACOMD` | GDI, Nod, ThirdSide | N | mission building, not buildable | M7–M10 | missing |
 | `YAPPPT` | — | N | garrisonable mission structure | M7–M10 | missing |
 | `GAROBO` | GDI, Nod, ThirdSide | N | control center the robot tanks need | M3 | done; test map `robot` |
 | `YAREFN` | GDI, Nod, ThirdSide | N | deployed slave miner: refinery that owns slaves | M4 | done, test maps `slave-miner`, `slave-miner-hands`, `slave-miner-seek`, `yuri-base` and `yuri-only` |
 | `YAROCK` | GDI, Nod, ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `NABNKR` | GDI, Nod, ThirdSide | N | garrisonable bunker | M3 | done; test map `bunker` |
-| `CASANF15` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF16` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF17` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASANF18` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASIN03E` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CASIN03S` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAURB01` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAURB02` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAURB03` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF15` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF16` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF17` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASANF18` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASIN03E` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CASIN03S` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAURB01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAURB02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAURB03` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CAPOWR` | — | N | tech building: gives the owner power | M5 | missing |
-| `CALA07` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAEGYP06` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALA08` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAEAST02` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CABARR01` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CABARR02` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAMORR04` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAMORR05` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALA09` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAEGYP04` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAEGYP05` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALA06` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAMORR06` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAMORR07` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAMORR08` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAMORR09` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAMORR10` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CATIME01` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CATIME02` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALA10` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALA11` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALA12` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALA13` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAPARK04` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAPARK05` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAPARK06` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALA14` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALA15` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CABUNK03` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CABUNK04` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALUNR01` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CALUNR02` | — | N | civilian or map structure | M5 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA07` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAEGYP06` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA08` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAEAST02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CABARR01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CABARR02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAMORR04` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAMORR05` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA09` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAEGYP04` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAEGYP05` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA06` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAMORR06` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAMORR07` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAMORR08` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAMORR09` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAMORR10` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CATIME01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CATIME02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA10` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA11` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA12` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA13` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAPARK04` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAPARK05` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CAPARK06` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA14` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALA15` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CABUNK03` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CABUNK04` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALUNR01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CALUNR02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 
 ## Super weapons (12 types)
 
@@ -609,9 +609,9 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `AmericanParaDropSpecial` | — | N | country bonus paratroopers | M3 | done; test map `paradrop` |
 | `PsychicDominatorSpecial` | — | N | area mind control power | M4 | partial: done, test map `psychic-dominator`; its warnings and sounds in M5 |
 | `SpyPlaneSpecial` | — | N | reveal power flown by a plane | M3 | done; test map `spyplane` |
-| `GeneticConverterSpecial` | — | N | area infantry conversion power | M4 | missing |
+| `GeneticConverterSpecial` | — | N | area infantry conversion power | M4 | partial: done, test map `genetic-mutation`, in the explosion mode (D-090); the AI's use in M5 |
 | `ForceShieldSpecial` | — | N | short invulnerability for buildings in an area | M3 | done; test map `forceshield` |
-| `PsychicRevealSpecial` | — | N | area reveal power | M4 | missing |
+| `PsychicRevealSpecial` | — | N | area reveal power | M4 | partial: done, test map `psychic-reveal`; the AI's use in M5 |
 
 ## Countries (14 types)
 

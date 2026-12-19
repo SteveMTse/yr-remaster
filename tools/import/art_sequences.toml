@@ -26,6 +26,11 @@ art = "SLAV"
 image = "init"
 art = "INIT"
 
+# M4g: effects left behind.
+[[infantry]]
+image = "virus"
+art = "VIRUS"
+
 # Buildings whose build-up and loops come from the art rules: their image and art section, and for each
 # imported sequence the art key that drives it and the file it plays, which the committed sequence names.
 [[building]]
@@ -464,3 +469,101 @@ file = "ygrefnmk.shp"
 name = "idle-overlay"
 key = "IdleAnim"
 file = "ygrefn_a.shp"
+
+# M4e: the brute and the genetic mutator.
+[[infantry]]
+image = "brute"
+art = "BRUTE"
+
+[[building]]
+image = "yagntc"
+art = "YAGNTC"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "yggntcmk.shp"
+
+# M4f's buildings.
+[[building]]
+image = "yaggun"
+art = "YAGGUN"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygggunmk.shp"
+
+[[building]]
+image = "natbnk"
+art = "NATBNK"
+
+# The bunker's build-up, its ground plate, which stands for its body, and the walls that rise round a vehicle
+# inside. docs/design/tank-bunker.md, "How it is drawn", says what each depth is chosen for.
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ngtbnkmk.shp"
+depth = 2
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "ngtbnkbb.shp"
+depth = 2
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "ngtbnkbb.shp"
+depth = 2
+
+[[building.sequence]]
+name = "walls-back"
+key = "SpecialAnimTwo"
+file = "ngtbnk_b.shp"
+whole = true
+depth = 8
+
+[[building.sequence]]
+name = "damaged-walls-back"
+key = "SpecialAnimTwoDamaged"
+file = "ngtbnk_b.shp"
+whole = true
+depth = 8
+
+[[building.sequence]]
+name = "walls-front"
+key = "SpecialAnim"
+file = "ngtbnk_a.shp"
+whole = true
+depth = 48
+
+[[building.sequence]]
+name = "damaged-walls-front"
+key = "SpecialAnimDamaged"
+file = "ngtbnk_a.shp"
+whole = true
+depth = 48
+
+# The virus's poison cloud (D-126): the animation a soldier it kills plays, the gas particles that animation
+# spawns, and those they leave behind. Their files and frames come from the game's art and rules.
+[[effect]]
+image = "virusdeath"
+animation = "[General] InfantryVirus"
+
+[[effect]]
+image = "viruspuff"
+animation = "[General] InfantryVirus"
+link = 1
+
+[[effect]]
+image = "viruspufflate"
+animation = "[General] InfantryVirus"
+link = 2
+
+# The floating disc's drain (D-126): the animation it shows over a building it drains, for as long as it
+# drains.
+[[effect]]
+image = "diskdrain"
+animation = "[CombatDamage] DrainAnimationType"

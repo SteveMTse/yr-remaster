@@ -10,9 +10,11 @@ World:
 		InitialStance: HoldFire
 		InitialStanceAI: HoldFire
 
-# A slave looks for ore within ten cells of its miner, which keeps it to its own lane's ore.
+# A slave looks for ore within ten cells of its miner, which keeps it to its own lane's ore. Two cases send one
+# berserk, whatever the import makes of the slave.
 slav:
 	Inherits@HOLD: ^HoldsFire
+	Inherits@again: ^Berserkable
 	Harvester:
 		SearchFromProcRadius: 10
 

@@ -139,8 +139,10 @@ Rules:
 	yr|rules/yuri-vehicles.yaml
 	yr|rules/aircraft.yaml
 	yr|rules/cargo.yaml
+	yr|rules/bunker.yaml
 	yr|rules/open-topped.yaml
 	yr|rules/frozen.yaml
+	yr|rules/lift.yaml
 	yr|rules/normals.yaml
 	# make import writes the game's own values here (git-ignored); loaded last to override.
 	yr|rules/imported/values.yaml
@@ -171,6 +173,7 @@ Sequences:
 	# make import writes the frames of the game's own animations here (git-ignored); loaded last to complete them.
 	yr|sequences/imported/infantry.yaml
 	yr|sequences/imported/structures.yaml
+	yr|sequences/imported/effects.yaml
 
 ModelSequences:
 	ra2|sequences/voxels.yaml
@@ -256,6 +259,7 @@ Weapons:
 	yr|weapons/missiles.yaml
 	yr|weapons/zaps.yaml
 	yr|weapons/psychic.yaml
+	yr|weapons/virus.yaml
 	yr|weapons/imported/values.yaml
 
 Voices:

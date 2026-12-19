@@ -295,6 +295,8 @@ Each of these is a test-map case below, checked against a break of what it tests
   harvesting.
 - The miner killed with slaves inside: they are put out at the wreck before disposal.
 - The miner killed by nothing a player owns: its slaves go to the neutral player.
+- The miner dropped out at sea by a tractor beam, with no shore beside it: its slaves are lost
+  with it (`tractor-beam.md`).
 - A transform with slaves out, in, or on their way back: each state must survive it.
 - Miners side by side: each slave delivers only to its own, never to the other's dock.
 - The miner moving away while a slave walks back: the entry must not fail and strand it.
@@ -487,7 +489,10 @@ on slaves freed, also ask whether each takes an order: none while enslaved, all 
 - Slave taken over alone — it leaves for good; the miner replaces it after the delay.
 - Chrono hold — held from the start, the miner lets no slave out; held while they work,
   none unloads and none is made.
-- Held while a slave unloads — the miner takes no more of that load until it is let go.
+- Held while a slave unloads — the miner takes no more of that load until it is let go. The
+  slave then unloads the rest and goes back to its miner's work.
+- Berserk until it unloads — a slave that comes to its senses with a part of its load still
+  on its back goes back to its miner's work.
 - Held where its slaves find no ore — the undeployed miner takes none of them in.
 - Miner sold — its slaves are freed to its owner as ordinary infantry.
 - `YAREFN` sold — its slaves are freed to its owner as ordinary infantry.

@@ -1,0 +1,247 @@
+"""Tests of the upscaler adapters, with fake programs in place of Real-ESRGAN and MetalFX."""
+
+from __future__ import annotations
+
+import pathlib
+import subprocess
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "art"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
+
+from ui_art import Image, read_png, write_png
+from upscale import TIME_LIMIT, Runner, UpscaleError, box_downscale, metalfx, realesrgan
+
+BINARY = pathlib.Path("/opt/esrgan/realesrgan-ncnn-vulkan")
+TOOL = pathlib.Path("/opt/mfx/yr-metalfx-upscale")
+
+
+def solid(width: int, height: int, rgba: tuple[int, int, int, int]) -> Image:
+    """An image of one colour."""
+    return Image(width, height, bytes(rgba) * (width * height))
+
+
+class FakeEsrgan:
+    """Stands in for the ncnn binary: records its arguments and writes each input, upscaled by
+    `-s` with nearest-neighbour, to the output folder; `factor` overrides the size it writes."""
+
+    def __init__(self, returncode: int = 0, stderr: str = "", factor: int | None = None) -> None:
+        self.calls: list[list[str]] = []
+        self.returncode = returncode
+        self.stderr = stderr
+        self.factor = factor
+
+    def __call__(self, args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        self.calls.append(args)
+        if self.returncode == 0:
+            src = pathlib.Path(args[args.index("-i") + 1])
+            dst = pathlib.Path(args[args.index("-o") + 1])
+            k = self.factor or int(args[args.index("-s") + 1])
+            for path in sorted(src.glob("*.png")):
+                image = read_png(path.read_bytes())
+                stride = image.width * 4
+                rows = [image.pixels[y * stride : (y + 1) * stride] for y in range(image.height)]
+                wide = [b"".join(row[x * 4 : x * 4 + 4] * k for x in range(image.width)) for row in rows]
+                big = b"".join(row * k for row in wide)
+                (dst / path.name).write_bytes(write_png(Image(image.width * k, image.height * k, big)))
+        return subprocess.CompletedProcess(args, self.returncode, "", self.stderr)
+
+
+def run_esrgan(
+    fake: FakeEsrgan, images: list[Image], workdir: pathlib.Path, *, model: str, scale: int
+) -> list[Image]:
+    return realesrgan(images, model=model, scale=scale, binary=BINARY, workdir=workdir, run=fake)
+
+
+def flag(args: list[str], name: str) -> str:
+    return args[args.index(name) + 1]
+
+
+def test_box_downscale_rounds_the_mean() -> None:
+    """Each pixel is its block's mean, rounded half up."""
+    image = Image(2, 2, bytes([0, 0, 0, 0]) + bytes([1, 1, 1, 1]) * 3)
+    assert box_downscale(image, 2) == Image(1, 1, bytes([1, 1, 1, 1]))
+
+
+def test_box_downscale_keeps_channels_apart() -> None:
+    """Each channel averages only itself across the block."""
+    pixels = bytes([0, 100, 0, 255, 100, 0, 0, 255, 0, 0, 100, 255, 0, 0, 0, 255])
+    assert box_downscale(Image(2, 2, pixels), 2) == Image(1, 1, bytes([25, 25, 25, 255]))
+
+
+def test_box_downscale_one_is_identity() -> None:
+    """A factor of 1 changes nothing."""
+    image = Image(3, 2, bytes(range(24)))
+    assert box_downscale(image, 1) == image
+
+
+@pytest.mark.parametrize(("factor", "width"), [(0, 2), (2, 3)])
+def test_box_downscale_refuses(factor: int, width: int) -> None:
+    """A factor below 1, or one that doesn't divide a side, is refused."""
+    with pytest.raises(ValueError):
+        box_downscale(solid(width, 2, (0, 0, 0, 255)), factor)
+
+
+def test_realesrgan_native_scale(tmp_path: pathlib.Path) -> None:
+    """A model run at its own scale returns each image upscaled, in order, in one run."""
+    fake = FakeEsrgan()
+    red, blue = solid(3, 2, (255, 0, 0, 255)), solid(3, 2, (0, 0, 255, 255))
+    out = run_esrgan(fake, [red, blue], tmp_path, model="realesr-animevideov3", scale=2)
+    assert out == [solid(6, 4, (255, 0, 0, 255)), solid(6, 4, (0, 0, 255, 255))]
+    assert len(fake.calls) == 1
+    assert flag(fake.calls[0], "-s") == "2"
+    assert flag(fake.calls[0], "-n") == "realesr-animevideov3"
+
+
+def test_realesrgan_arguments(tmp_path: pathlib.Path) -> None:
+    """The binary gets its folders, model, scale, models folder and format."""
+    fake = FakeEsrgan()
+    run_esrgan(fake, [solid(1, 1, (1, 2, 3, 255))], tmp_path, model="realesr-animevideov3", scale=4)
+    assert fake.calls == [
+        [
+            str(BINARY),
+            "-i",
+            str(tmp_path / "in"),
+            "-o",
+            str(tmp_path / "out"),
+            "-n",
+            "realesr-animevideov3",
+            "-s",
+            "4",
+            "-m",
+            str(BINARY.parent / "models"),
+            "-f",
+            "png",
+        ]
+    ]
+
+
+def test_realesrgan_x4_model_asked_for_x2(tmp_path: pathlib.Path) -> None:
+    """An x4-only model runs at x4 and is box-filtered down to x2."""
+    fake = FakeEsrgan()
+    out = run_esrgan(fake, [solid(3, 2, (7, 8, 9, 255))], tmp_path, model="realesrgan-x4plus-anime", scale=2)
+    assert flag(fake.calls[0], "-s") == "4"
+    assert out == [solid(6, 4, (7, 8, 9, 255))]
+
+
+def test_realesrgan_clears_old_inputs(tmp_path: pathlib.Path) -> None:
+    """Images left from an earlier run are not upscaled again."""
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "stale.png").write_bytes(write_png(solid(1, 1, (0, 0, 0, 255))))
+    run_esrgan(FakeEsrgan(), [solid(1, 1, (1, 1, 1, 255))], tmp_path, model="realesr-animevideov3", scale=2)
+    assert not (tmp_path / "out" / "stale.png").exists()
+
+
+def test_realesrgan_failure(tmp_path: pathlib.Path) -> None:
+    """A failed run is reported with the last thing the binary said."""
+    fake = FakeEsrgan(returncode=1, stderr="first\nvkCreateInstance failed\n")
+    with pytest.raises(UpscaleError, match="vkCreateInstance failed"):
+        run_esrgan(fake, [solid(1, 1, (0, 0, 0, 255))], tmp_path, model="realesr-animevideov3", scale=2)
+
+
+def test_realesrgan_wrong_size(tmp_path: pathlib.Path) -> None:
+    """An output of the wrong size is refused."""
+    with pytest.raises(UpscaleError, match="realesr-animevideov3 gave 3x3, expected 2x2"):
+        run_esrgan(
+            FakeEsrgan(factor=3),
+            [solid(1, 1, (0, 0, 0, 255))],
+            tmp_path,
+            model="realesr-animevideov3",
+            scale=2,
+        )
+
+
+def test_realesrgan_unknown_model(tmp_path: pathlib.Path) -> None:
+    """An unknown model is refused before anything runs."""
+    fake = FakeEsrgan()
+    with pytest.raises(UpscaleError):
+        run_esrgan(fake, [solid(1, 1, (0, 0, 0, 255))], tmp_path, model="nearest", scale=2)
+    assert fake.calls == []
+
+
+def test_realesrgan_refuses_scale_3(tmp_path: pathlib.Path) -> None:
+    """Only x2 and x4 are asked for."""
+    with pytest.raises(ValueError):
+        run_esrgan(
+            FakeEsrgan(), [solid(1, 1, (0, 0, 0, 255))], tmp_path, model="realesr-animevideov3", scale=3
+        )
+
+
+def test_metalfx(tmp_path: pathlib.Path) -> None:
+    """The tool gets the input, output and scale, and its output is returned."""
+    calls: list[list[str]] = []
+
+    def fake(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        calls.append(args)
+        assert read_png(pathlib.Path(args[1]).read_bytes()) == solid(2, 1, (1, 2, 3, 255))
+        pathlib.Path(args[2]).write_bytes(write_png(solid(4, 2, (9, 8, 7, 255))))
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    out = metalfx(solid(2, 1, (1, 2, 3, 255)), scale=2, tool=TOOL, workdir=tmp_path, run=fake)
+    assert out == solid(4, 2, (9, 8, 7, 255))
+    assert calls[0][0] == str(TOOL)
+    assert calls[0][3] == "2"
+
+
+def test_metalfx_failure(tmp_path: pathlib.Path) -> None:
+    """A failed run is reported with what the tool said."""
+
+    def fake(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args, 3, "", "no device")
+
+    with pytest.raises(UpscaleError, match="no device"):
+        metalfx(solid(1, 1, (0, 0, 0, 255)), scale=2, tool=TOOL, workdir=tmp_path, run=fake)
+
+
+def test_metalfx_wrong_size(tmp_path: pathlib.Path) -> None:
+    """An output of the wrong size is refused."""
+
+    def fake(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        pathlib.Path(args[2]).write_bytes(write_png(solid(3, 2, (0, 0, 0, 255))))
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    with pytest.raises(UpscaleError, match="yr-metalfx-upscale gave 3x2, expected 4x2"):
+        metalfx(solid(2, 1, (0, 0, 0, 255)), scale=2, tool=TOOL, workdir=tmp_path, run=fake)
+
+
+# Both ------------------------------------------------------------------------
+
+
+def upscale_one(program: str, workdir: pathlib.Path, run: Runner) -> Image:
+    """An image of one pixel, made twice as large by the program that `run` stands in for."""
+    image = solid(1, 1, (0, 0, 0, 255))
+    if program == TOOL.name:
+        return metalfx(image, scale=2, tool=TOOL, workdir=workdir, run=run)
+    return realesrgan([image], model=program, scale=2, binary=BINARY, workdir=workdir, run=run)[0]
+
+
+@pytest.mark.parametrize(
+    ("program", "picture"),
+    [("realesr-animevideov3", "out/00000.png"), (TOOL.name, "metalfx-out.png")],
+)
+def test_the_picture_of_an_earlier_run_is_never_taken(
+    tmp_path: pathlib.Path, program: str, picture: str
+) -> None:
+    """A program that says all is well and writes nothing has failed, even if an older picture lies there."""
+    old = tmp_path / picture
+    old.parent.mkdir(exist_ok=True)
+    old.write_bytes(write_png(solid(2, 2, (0, 0, 0, 255))))
+
+    def silent(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    with pytest.raises(UpscaleError, match=f"^{program} did not write {old.name}$"):
+        upscale_one(program, tmp_path, silent)
+
+
+@pytest.mark.parametrize("program", ["realesr-animevideov3", TOOL.name])
+def test_a_program_that_hangs_is_stopped(tmp_path: pathlib.Path, program: str) -> None:
+    """subprocess.run stops a program at its time limit."""
+
+    def hanging(args: list[str], *, timeout: float, **_: object) -> subprocess.CompletedProcess[str]:
+        raise subprocess.TimeoutExpired(args, timeout)
+
+    with pytest.raises(UpscaleError, match=f"^{program} still ran after {TIME_LIMIT} seconds$"):
+        upscale_one(program, tmp_path, hanging)

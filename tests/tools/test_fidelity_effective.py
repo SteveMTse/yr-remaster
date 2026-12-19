@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -94,16 +95,52 @@ def test_rejects_text_that_is_not_json() -> None:
 
 
 def test_rejects_a_missing_section() -> None:
-    with pytest.raises(EffectiveRulesError, match="actors and weapons"):
+    with pytest.raises(EffectiveRulesError, match=r"^weapons: expected an object$"):
         effective_from_json('{"actors": {}}')
 
 
-def test_rejects_an_unexpected_value() -> None:
-    with pytest.raises(
-        EffectiveRulesError,
-        match="actors/tsoldier/Health/HP: unexpected value",
-    ):
-        effective_from_json(json.dumps({"actors": {"tsoldier": {"Health": {"HP": 5}}}, "weapons": {}}))
+@pytest.mark.parametrize(
+    "rules, where",
+    [
+        pytest.param([], "the rules", id="the-rules"),
+        pytest.param({"actors": [], "weapons": {}}, "actors", id="actors"),
+        pytest.param({"actors": {}, "weapons": []}, "weapons", id="weapons"),
+        pytest.param({"actors": {"tcat": "x"}, "weapons": {}}, "actors/tcat", id="an-actor"),
+        pytest.param({"actors": {"tcat": {"Paw": "x"}}, "weapons": {}}, "actors/tcat/Paw", id="a-trait"),
+        pytest.param(
+            {"actors": {"tcat": {"Paw": {"Pad": {"$type": "Round", "$fields": "x"}}}}, "weapons": {}},
+            "actors/tcat/Paw/Pad",
+            id="a-loaded-objects-fields",
+        ),
+        pytest.param({"actors": {}, "weapons": {"tgun": "x"}}, "weapons/tgun", id="a-weapon"),
+        pytest.param(
+            {"actors": {}, "weapons": {"tgun": {"warheads": {}}}},
+            "weapons/tgun/fields",
+            id="a-weapon-without-fields",
+        ),
+        pytest.param(
+            {"actors": {}, "weapons": {"tgun": {"fields": {}}}},
+            "weapons/tgun/warheads",
+            id="a-weapon-without-warheads",
+        ),
+    ],
+)
+def test_rejects_anything_else_where_an_object_belongs(rules: object, where: str) -> None:
+    with pytest.raises(EffectiveRulesError, match=f"^{re.escape(where)}: expected an object$"):
+        effective_from_json(json.dumps(rules))
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(5, id="a-number"),
+        pytest.param({"heavy": 5}, id="a-dictionary-with-a-number"),
+        pytest.param({"$type": 5}, id="an-object-whose-type-is-a-number"),
+    ],
+)
+def test_rejects_an_unexpected_value(value: object) -> None:
+    with pytest.raises(EffectiveRulesError, match=r"^actors/tsoldier/Health/HP: unexpected value$"):
+        effective_from_json(json.dumps({"actors": {"tsoldier": {"Health": {"HP": value}}}, "weapons": {}}))
 
 
 def test_rejects_a_warhead_without_type() -> None:

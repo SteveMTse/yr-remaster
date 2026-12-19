@@ -37,6 +37,42 @@
 	WithTranslucency@frozen:
 		RequiresCondition: chronodisable
 
+# A unit the chaos drone's gas can send berserk (docs/design/berserk-gas.md, D-120): for as long as the gas grants, it
+# refuses every order, attacks whatever is nearest whoever owns it, and is tinted red. A second gassing keeps the longer
+# time (D-121). The drone aims at its target type alone. The rules import takes all of it from the types immune to
+# psionics.
+^Berserkable:
+	ExternalCondition@berserk:
+		Condition: berserk
+	Berserkable:
+		RequiresCondition: berserk
+		InvalidTargets: BerserkFriendly
+	RejectsOrders@berserk:
+		RequiresCondition: berserk
+	WithColoredOverlay@berserk:
+		Color: E0202070
+		RequiresCondition: berserk
+	Targetable@berserkable:
+		TargetTypes: Berserkable
+
+# A unit that no berserk unit picks as its target. The rules import gives it to the types whose rules ask for it.
+^BerserkFriendly:
+	Targetable@BerserkFriendly:
+		TargetTypes: BerserkFriendly
+
+# A unit that the virus's poison cloud doesn't hurt (docs/design/virus-cloud.md). The rules import gives it to the types
+# whose rules make them immune to poison.
+^PoisonImmune:
+	Targetable@PoisonImmunity:
+		TargetTypes: PoisonImmune
+
+# A building the floating disc's drain takes power or money from (docs/design/disc-drain.md, D-124). The rules import
+# gives it to the buildings the game's rules mark drainable, with what the drain takes from each.
+^Drainable:
+	Drainable:
+	Targetable@drainable:
+		TargetTypes: Drainable
+
 # A carrier's passengers as pips by its selection box, each in the colour its passenger asks for: upstream's carriers'
 # block, which each of them repeats.
 ^CargoPips:
@@ -52,18 +88,110 @@
 
 ^Infantry:
 	Inherits@erasable: ^Erasable
+	Inherits@berserk: ^Berserkable
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
+	# The virus's poison leaves a cloud where it kills a soldier, and no body, since no death animation plays for it
+	# (docs/design/virus-cloud.md). A soldier whose weapon is still reloading as it dies fires the empty weapon.
+	FireWarheadsOnDeath@virus:
+		Weapon: VirusCloud
+		EmptyWeapon: VirusCloud
+		DeathTypes: VirusDeath
+	# A soldier is human unless the game's files say otherwise (D-091), and the genetic mutator's blast turns a human
+	# soldier it kills into a brute for the blast's owner.
+	GrantCondition@human:
+		Condition: human
+	MutatesOnDeath:
+		Actor: brute
+		DeathTypes: MutationDeath
+		Image: mutation
+		RequiresCondition: human
+	# A human soldier the brute kills plays the brute's death animation in place of its own (D-092); one that isn't
+	# dies by its first death animation, for the brute's blow and for the mutator's blast alike.
+	WithDeathAnimation@brute:
+		DeathSequencePalette: effect
+		DeathPaletteIsPlayerPalette: False
+		DeathTypes:
+			BruteDeath: 10
+		RequiresCondition: human
+	WithDeathAnimation@nothuman:
+		DeathTypes:
+			BruteDeath: 1
+			MutationDeath: 1
+		RequiresCondition: !human
+	# A soldier cries out as it dies by either, as it does by explosions and bullets (ModEnc, VoiceDie).
+	DeathSounds@normal:
+		DeathTypes: ExplosionDeath, BulletDeath, BruteDeath, MutationDeath
 
-# The rocketeer flies as an aircraft does, so it goes into no grinder.
+# A soldier that the game's files call not human, which the rules import makes inherit this: the genetic mutator's blast
+# and the brute's blow kill it by its first death animation, and no brute rises from it (D-091, D-092). It names the
+# condition as well as switching the grant off, so that a soldier without the grant, as the rocketeer, loads with it.
+^NotHuman:
+	GrantCondition@human:
+		Condition: human
+		RequiresCondition: false
+
+# A soldier that the game's files say vehicles can't crush, which the rules import makes inherit this (D-092). The trait
+# is switched off rather than taken away, so that a soldier and the soldier it inherits may both inherit this.
+^Uncrushable:
+	Crushable:
+		RequiresCondition: false
+
+# The rocketeer flies as an aircraft does, so it goes into no grinder. Upstream's rules take away a soldier's death
+# animations from it, which its image lacks, and ours take away the brute's and the mutation's too: nothing that
+# punches or mutates reaches it in the air, and its image has no animation for either. Nothing left on it reads the
+# condition `human`, so it isn't granted. No gas on the ground reaches it either.
 jumpjet:
 	-Grindable:
+	-Berserkable:
+	-ExternalCondition@berserk:
+	-RejectsOrders@berserk:
+	-WithColoredOverlay@berserk:
+	-Targetable@berserkable:
+	-GrantCondition@human:
+	-MutatesOnDeath:
+	-WithDeathAnimation@brute:
+	-WithDeathAnimation@nothuman:
+
+# Upstream's animals die by their own animations to a soldier's radiation and electric deaths, but merge their death
+# types into the soldier's and so keep its psychic death, whose animation their images lack: a psychic wave that killed
+# one would crash the game. They die by their first to it, as to radiation (D-098).
+^Animal:
+	WithDeathAnimation@effect:
+		DeathTypes:
+			PsychicDeath: 1
+
+# Upstream's swimmers turn their land death animations off in the water and play a swim death there. The brute's blow
+# and the genetic mutator's blast reach a swimmer too: it dies by its swim death to both, to the blow as to bullets and
+# to the blast as to explosions, and no brute rises from it (D-099).
+^WithSwimSuit:
+	MutatesOnDeath:
+		RequiresCondition: human && !swimming
+	WithDeathAnimation@brute:
+		RequiresCondition: human && !swimming
+	WithDeathAnimation@nothuman:
+		RequiresCondition: !human && !swimming
+	WithDeathAnimation@Water:
+		DeathTypes:
+			BruteDeath: 2
+			MutationDeath: 1
+
+# Upstream's ccomand inherits the swimmer ghost and takes its swim suit off, and ptroop inherits ccomand: nothing
+# grants either the condition `swimming`, so they die and mutate as soldiers on land do (D-099).
+ccomand:
+	MutatesOnDeath:
+		RequiresCondition: human
+	WithDeathAnimation@brute:
+		RequiresCondition: human
+	WithDeathAnimation@nothuman:
+		RequiresCondition: !human
 
 # Our rules load after upstream's, so these merge into its templates. Civilian cars inherit ^Vehicle too, harmlessly:
 # nobody builds them.
 ^Vehicle:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
+	Inherits@berserk: ^Berserkable
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
 	# Every vehicle is in the crush class omnicrushable, which only the battle fortress's locomotor crushes; the
@@ -82,11 +210,15 @@ jumpjet:
 		TargetTypes: Infestable
 		RequiresCondition: !infested && !parachute && !chronodisable
 
+# A ship is repaired beside a naval yard, any of the three sides', since it can't reach the yard's centre, where
+# upstream's Repairable would take it (D-102).
 ^Ship:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
-	# The Yuri naval yard repairs ships as the other two do; upstream's list names only those two.
-	Repairable:
+	Inherits@berserk: ^Berserkable
+	-Repairable:
+	RepairableNear:
+		Voice: Move
 		RepairActors: gayard, nayard, yayard
 
 # The original counts these among its vehicles too, so its plant discounts them, though upstream builds the Kirov and
@@ -100,13 +232,17 @@ shad:
 
 dlph:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
-	# The dolphin and the giant squid name the yards that repair them themselves.
-	Repairable:
+	# The dolphin and the giant squid name the yards that repair them themselves, and are repaired as ships are.
+	-Repairable:
+	RepairableNear:
+		Voice: Move
 		RepairActors: gayard, nayard, yayard
 
 sqd:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
-	Repairable:
+	-Repairable:
+	RepairableNear:
+		Voice: Move
 		RepairActors: gayard, nayard, yayard
 
 # A force shield leaves the buildings under it unharmed for a while and tints them blue. Only buildings can take it,

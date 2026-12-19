@@ -16,6 +16,16 @@
 	Sellable:
 		RequiresCondition: !build-incomplete && !chronodisable
 
+^Berserkable:
+	Berserkable:
+		PauseOnCondition: chronodisable
+	Targetable@berserkable:
+		RequiresCondition: !chronodisable
+
+^BerserkFriendly:
+	Targetable@BerserkFriendly:
+		RequiresCondition: !chronodisable
+
 ^Building:
 	Targetable:
 		RequiresCondition: !chronodisable
@@ -28,6 +38,12 @@
 ^CivilianInfantry:
 	AttackFrontal:
 		PauseOnCondition: chronodisable
+
+^Drainable:
+	Drainable:
+		RequiresCondition: !chronodisable
+	Targetable@drainable:
+		RequiresCondition: !chronodisable
 
 ^Infantry:
 	TakeCover:
@@ -58,11 +74,14 @@
 	MindControllable:
 		PauseOnCondition: chronodisable
 
+# The gas on the ground doesn't reach a unit under its parachute, so the drone doesn't aim at one.
 ^Parachutable:
 	Targetable:
 		RequiresCondition: !parachute && !chronodisable
 	Targetable@airborne:
 		RequiresCondition: parachute && !chronodisable
+	Targetable@berserkable:
+		RequiresCondition: !parachute && !chronodisable
 	Targetable@erasable:
 		RequiresCondition: !parachute
 
@@ -73,6 +92,10 @@
 		RequiresCondition: parachute && !chronodisable
 	Targetable@erasable:
 		RequiresCondition: !parachute
+
+^PoisonImmune:
+	Targetable@PoisonImmunity:
+		RequiresCondition: !chronodisable
 
 ^Ship:
 	Targetable:
@@ -85,6 +108,9 @@
 ^Vehicle:
 	Targetable@REPAIR:
 		RequiresCondition: damaged && !chronodisable
+	# Here rather than in ^ParachutableVehicle, which ^Vehicle inherits before ^Berserkable.
+	Targetable@berserkable:
+		RequiresCondition: !parachute && !chronodisable
 	Crushable:
 		RequiresCondition: !chronodisable
 	ChronoshiftableWithSpriteEffect:
@@ -122,9 +148,21 @@ boris:
 	AttackFrontal:
 		PauseOnCondition: chronodisable
 
+bsub:
+	AttackFrontal@missile:
+		PauseOnCondition: chronodisable
+
 bus:
 	Cargo:
 		RequiresCondition: !chronodisable
+
+caos:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+	GrantTimedConditionOnDeploy@gas:
+		PauseOnCondition: chronodisable
+	PeriodicExplosion@gas:
+		RequiresCondition: gassing && !chronodisable
 
 caoutp:
 	AttackTurreted:
@@ -177,6 +215,13 @@ deso:
 dest:
 	AttackFrontal@Spawner:
 		PauseOnCondition: chronodisable
+
+# The floating disc, an aircraft, isn't erasable either: its mind control keeps upstream's conditions, as schp's does.
+disk:
+	Targetable@MC:
+		RequiresCondition: !controlled
+	MindControllable:
+		-PauseOnCondition:
 
 dog:
 	AttackLeap:
@@ -336,6 +381,10 @@ nasam:
 	Turreted:
 		PauseOnCondition: chronodisable
 
+natbnk:
+	TankBunker:
+		PauseOnCondition: chronodisable
+
 ptroop:
 	MindController:
 		PauseOnCondition: chronodisable
@@ -350,7 +399,7 @@ sapc:
 	Cargo:
 		RequiresCondition: !chronodisable
 
-# The two aircraft that can be mind-controlled aren't erasable, so no beam holds them and their mind control keeps
+# The aircraft that can be mind-controlled aren't erasable, so no beam holds them and their mind control keeps
 # upstream's conditions.
 schp:
 	Targetable@MC:
@@ -408,6 +457,8 @@ sub:
 		PauseOnCondition: chronodisable
 	Targetable:
 		RequiresCondition: !underwater && !chronodisable
+	Targetable@berserkable:
+		RequiresCondition: !underwater && !chronodisable
 	Targetable@erasable:
 		RequiresCondition: !underwater
 	Targetable@UNDERWATER:
@@ -425,7 +476,7 @@ terror:
 
 tesla:
 	AttackTesla:
-		PauseOnCondition: lowpower || chronodisable
+		PauseOnCondition: (lowpower && !charged) || chronodisable
 
 tnkd:
 	AttackFrontal:
@@ -439,6 +490,10 @@ ttnk:
 
 v3:
 	AttackFrontal:
+		PauseOnCondition: chronodisable
+
+yaggun:
+	Gattling:
 		PauseOnCondition: chronodisable
 
 yagrnd:
@@ -471,4 +526,8 @@ yuri:
 	PeriodicExplosion:
 		RequiresCondition: deployed && !chronodisable
 	GrantTimedConditionOnDeploy:
+		PauseOnCondition: chronodisable
+
+ytnk:
+	Gattling:
 		PauseOnCondition: chronodisable

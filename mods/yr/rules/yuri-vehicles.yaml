@@ -174,3 +174,241 @@ yhvr:
 		Prerequisites: ~yayard
 	Mobile:
 		Locomotor: hover
+
+# Gattling tank: the Rhino tank's kind, for the Yuri side, whose gattling gun fires at ground and air from its turret
+# and spins up while it fires (docs/design/gattling.md). Its four armaments, ground and air for each rank, and its
+# gattling's one stage stand in for the stages the rules import writes (D-101). Its name, cost, health, armor, speeds
+# and sight are the Rhino's until the import replaces them with the original's, and its voice until M5.
+ytnk:
+	Inherits: htnk
+	Inherits@AUTOTARGET: ^AutoTargetAllAssaultMove
+	Buildable:
+		BuildPaletteOrder: 30
+		Prerequisites: ~yaweap
+		Description: actor-ytnk.description
+	# In any stage: this reads the gattling's condition where the import hasn't run, as the gattling cannon's does.
+	Armament@primary:
+		Weapon: GattlingGun
+		RequiresCondition: !rank-elite && gattling >= 0
+	Armament@elite:
+		Weapon: GattlingGun
+		MuzzleSequence: muzzle
+	Armament@antiair:
+		Weapon: GattlingGunAA
+		LocalOffset: 768,0,512
+		MuzzleSequence: muzzle
+		RequiresCondition: !rank-elite
+	Armament@antiair-elite:
+		Weapon: GattlingGunAA
+		LocalOffset: 768,0,512
+		MuzzleSequence: muzzle
+		RequiresCondition: rank-elite
+	Gattling:
+		Condition: gattling
+		Stages: 100
+		EliteCondition: rank-elite
+	-WithVoxelBarrel:
+	# The Rhino's voxels need the other normals palette; the gattling tank's own take the default (D-061).
+	RenderVoxels:
+		NormalsPalette: normals
+
+# Magnetron: the Rhino tank's kind, for the Yuri side, whose tractor beam lifts an enemy vehicle off the ground and
+# draws it in, and whose wave harms buildings (docs/design/tractor-beam.md). Its name, cost, health, armor, speeds
+# and sight are the Rhino's, and its weapons' numbers placeholders, until the rules import replaces them with the
+# original's; its voice stays the Rhino's until M5.
+tele:
+	Inherits: htnk
+	Buildable:
+		BuildPaletteOrder: 60
+		Prerequisites: ~yaweap, napsis
+		Description: actor-tele.description
+	Armament@primary:
+		Weapon: TractorBeam
+		-MuzzleSequence:
+	Armament@elite:
+		Weapon: TractorBeamE
+		-MuzzleSequence:
+	Armament@secondary:
+		Weapon: MagneticWave
+		LocalOffset: 768,0,512
+		RequiresCondition: !rank-elite
+	Armament@secondary-elite:
+		Weapon: MagneticWaveE
+		LocalOffset: 768,0,512
+		RequiresCondition: rank-elite
+	-WithMuzzleOverlay:
+	-WithVoxelBarrel:
+	RenderVoxels:
+		NormalsPalette: normals
+
+# Boomer: the Yuri side's submarine, upstream's attack submarine's kind, which also launches cruise missiles at targets
+# on land, actors of their own as the dreadnought's are (docs/design/boomer.md). Its torpedoes keep the submarine's
+# attack, which turns the hull to its target; its missiles have an attack of their own, which fires whatever way the
+# hull faces. Its name, cost, health, armor, speed and sight are the submarine's, and its missile load and rebuild the
+# dreadnought's, until the import replaces them with the original's.
+bsub:
+	Inherits: sub
+	Buildable:
+		BuildPaletteOrder: 40
+		Prerequisites: napsis, ~yayard
+		Description: actor-bsub.description
+	Armament:
+		Weapon: BoomerTorpedo
+	Armament@Elite:
+		Weapon: BoomerTorpedoE
+	# A paused armament keeps an attack order going until the next missile is aboard; a disabled one would end it.
+	Armament@missile:
+		Name: missile
+		Weapon: CMisl
+		RequiresCondition: !rank-elite
+		PauseOnCondition: !loaded
+	Armament@missile-elite:
+		Name: missile
+		Weapon: CMislE
+		RequiresCondition: rank-elite
+		PauseOnCondition: !loaded
+	AttackFrontal@missile:
+		Voice: Attack
+		Armaments: missile
+		FacingTolerance: 512
+	MissileSpawnerParent:
+		Actors: cmisl
+		ArmamentNames: missile
+		LaunchOffsets: 0,0,256
+		LoadedCondition: loaded
+		LaunchingCondition: launching
+		# A missile aboard is removed with its submarine.
+		ChildDisposalOnKill: DoNothing
+	Mobile:
+		PauseOnCondition: chronodisable || launching
+
+# The Boomer's cruise missile.
+cmisl:
+	Inherits: ^BallisticMissile
+# The chaos drone: a drone whose gas sends the units around it berserk (docs/design/berserk-gas.md). It bursts its gas
+# at its own cell when an enemy comes within its reach, and at once when deployed, as often as the gas reloads. Its
+# name, cost, health, armor, speeds and sight are the terror drone's until the rules import replaces them with the
+# original's, and so is its voice until M5 maps the original's sounds.
+caos:
+	Inherits: ^Vehicle
+	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
+	Inherits@MC: ^MindControllable
+	Buildable:
+		Queue: Vehicle
+		BuildPaletteOrder: 45
+		Prerequisites: ~yaweap
+		Description: actor-caos.description
+	Valued:
+		Cost: 500
+	UpdatesPlayerStatistics:
+		AddToArmyValue: true
+	Tooltip:
+		Name: actor-dron.name
+	Mobile:
+		Speed: 150
+		TurnSpeed: 60
+	Health:
+		HP: 100
+	Armor:
+		Type: Drone
+	RevealsShroud:
+		Range: 4c0
+	Armament@primary:
+		Weapon: ChaosAttack
+	AttackFrontal:
+		Voice: Attack
+	# Deploying bursts the gas for one tick, and the rules import makes the drone wait for the gas to reload before the
+	# next.
+	GrantTimedConditionOnDeploy@gas:
+		DeployedCondition: gassing
+		DeployedTicks: 1
+		CooldownTicks: 100
+		StartsFullyCharged: true
+		ShowSelectionBar: false
+		Voice: Attack
+	PeriodicExplosion@gas:
+		Weapon: ChaosAttack
+		RequiresCondition: gassing
+	RenderSprites:
+	WithVoxelBody:
+	Voiced:
+		VoiceSet: TerrorDroneVoice
+	HitShape:
+
+# Floating disc: a hovering craft that the war factory builds, as upstream's Kirov is (D-127). Its laser hits units,
+# aircraft and buildings it can't drain; over a building the rules import marks drainable, its drain takes power or
+# money from the building's owner (docs/design/disc-drain.md). Its name is the Kirov's and its numbers ours until the
+# rules import replaces them with the original's; its voice is the Soviet vehicles' until M5 maps the original's
+# sounds.
+disk:
+	Inherits: ^Aircraft
+	Inherits@AUTOTARGET: ^AutoTargetAllAssaultMove
+	Inherits@MC: ^MindControllable
+	# Built by the war factory, it takes the vehicles' discount at the industrial plant.
+	Inherits@industrialplant: ^IndustrialPlantDiscount
+	Valued:
+		Cost: 1000
+	UpdatesPlayerStatistics:
+		AddToArmyValue: true
+	Tooltip:
+		Name: actor-zep-name
+	Buildable:
+		Queue: Vehicle
+		BuildPaletteOrder: 95
+		Prerequisites: ~yaweap, yatech
+		Description: actor-disk.description
+	Selectable:
+		Bounds: 2413, 2896, 0, -482
+	# As high as upstream's Kirov: lower, a building that it drains would hide it.
+	Aircraft:
+		CruiseAltitude: 5600
+		TurnSpeed: 20
+		Speed: 60
+		Voice: Move
+		AirborneCondition: airborne
+		CanHover: True
+		TakeOffOnResupply: true
+		VTOL: true
+		CanSlide: True
+	Health:
+		HP: 400
+	Armor:
+		Type: Light
+	RevealsShroud:
+		Range: 8c0
+		Type: CenterPosition
+	Armament@primary:
+		Weapon: DiskLaser
+		RequiresCondition: !rank-elite
+	Armament@elite:
+		Weapon: DiskLaserE
+		RequiresCondition: rank-elite
+	# The drain reaches less than half a cell, so an attack on a drainable building moves the disc over it (D-124).
+	Armament@drain:
+		Weapon: DiskDrainAbove
+	AttackFrontal:
+		Voice: Attack
+		FacingTolerance: 512
+	RenderSprites:
+	RenderVoxels:
+	WithVoxelBody:
+	# A whole turn in 32 ticks (docs/design/disc-drain.md, "How it looks").
+	WithSpinningVoxel:
+		TurnSpeed: 32
+	Hovers:
+		BobDistance: -10
+	# Each drain that takes grants this for its hold's window, so the drain shows only while the disc drains.
+	ExternalCondition@draining:
+		Condition: draining
+	WithIdleOverlay@drain:
+		Image: diskdrain
+		Sequence: idle
+		Palette: effect
+		RequiresCondition: draining
+	FireWarheadsOnDeath:
+		Weapon: UnitExplode
+	Voiced:
+		VoiceSet: SovietVehicleVoice
+	# The vehicles' voice has no death cry, which aircraft have; M5 gives the disc its own voice.
+	-DeathSounds:
+	HitShape:

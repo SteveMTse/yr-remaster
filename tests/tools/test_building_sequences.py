@@ -21,16 +21,23 @@ NO_LISTED_KEY = "[TBLDG]\nRate=500\n"
 NO_ANIMATION_SECTION = "[TBLDG]\nActiveAnim=TBLDG_B\n"
 
 
-def frames(text: str, key: str = b.BUILDUP_KEY, count: int = 20) -> dict[str, int]:
+def frames(text: str, key: str = b.BUILDUP_KEY, count: int = 20, *, whole: bool = False) -> dict[str, int]:
     """The frame fields of the listed building's one sequence over `text`'s art rules."""
-    sequence = b.BuildingSequence(name="dish", key=key, file="tbldg_a.shp")
+    sequence = b.BuildingSequence(name="dish", key=key, file="tbldg_a.shp", whole=whole)
     building = b.Building(image="tbldg", art="TBLDG", sequences=(sequence,))
     return b.sequence_frames(ini.parse_ini(text, "artmd.ini"), building, sequence, count)
 
 
-def anim(loop_start: str | None = "3", loop_end: str | None = "9", shadow: str | None = None) -> str:
-    """Art rules whose `[TBLDG_A]` loops over the given bounds, with a `Shadow` key when set."""
+def anim(
+    loop_start: str | None = "3",
+    loop_end: str | None = "9",
+    shadow: str | None = None,
+    start: str | None = None,
+) -> str:
+    """Art rules whose `[TBLDG_A]` loops over the given bounds, with a `Shadow` and a `Start` key when set."""
     lines = ["[TBLDG]", "ActiveAnim=TBLDG_A", "", "[TBLDG_A]"]
+    if start is not None:
+        lines.append(f"Start={start}")
     if loop_start is not None:
         lines.append(f"LoopStart={loop_start}")
     if loop_end is not None:
@@ -139,6 +146,55 @@ def test_spaced_and_signed_bounds_read_as_integers(start: str, end: str) -> None
     assert frames(text, key="ActiveAnim", count=10) == {"Start": 2, "Length": 5}
 
 
+@pytest.mark.parametrize(
+    ("start", "shadow", "expected"),
+    [
+        pytest.param(None, None, {"Start": 0, "Length": 8}, id="no-start-key"),
+        pytest.param("2", None, {"Start": 2, "Length": 6}, id="start-key"),
+        pytest.param("2", "yes", {"Start": 2, "Length": 6, "ShadowStart": 12}, id="with-shadows"),
+    ],
+)
+def test_a_whole_animation_plays_the_frames_before_its_loop_too(
+    start: str | None, shadow: str | None, expected: dict[str, int]
+) -> None:
+    text = anim(loop_start="7", loop_end="8", shadow=shadow, start=start)
+    assert frames(text, key="ActiveAnim", count=20, whole=True) == expected
+
+
+def test_a_whole_animation_needs_no_loop_start() -> None:
+    text = anim(loop_start=None, loop_end="8")
+    assert frames(text, key="ActiveAnim", count=20, whole=True) == {"Start": 0, "Length": 8}
+
+
+def test_an_animation_that_isnt_whole_plays_its_loop_wherever_it_starts() -> None:
+    text = anim(loop_start="7", loop_end="8", start="2")
+    assert frames(text, key="ActiveAnim", count=20) == {"Start": 7, "Length": 1}
+
+
+@pytest.mark.parametrize(
+    ("text", "count", "message"),
+    [
+        pytest.param(
+            anim(start="-1"), 20, r"\[TBLDG_A\] Start -1 is before the first frame", id="negative-start"
+        ),
+        pytest.param(
+            anim(start="9"), 20, r"\[TBLDG_A\] plays from 9 to 9: no frames", id="starts-at-its-end"
+        ),
+        pytest.param(
+            anim(start="2", shadow="yes"),
+            16,
+            r"\[TBLDG_A\] plays from 2 to 9, but tbldg_a\.shp has 8 frames before their shadows",
+            id="past-the-first-half",
+        ),
+        pytest.param(anim(start="x"), 20, r"\[TBLDG_A\] Start: ", id="start-text"),
+        pytest.param(anim(loop_end=None), 20, r"\[TBLDG_A\] has no LoopEnd", id="no-loop-end"),
+    ],
+)
+def test_a_whole_animation_that_cant_be_played_is_refused(text: str, count: int, message: str) -> None:
+    with pytest.raises(b.BuildingSequenceError, match=ERROR + message):
+        frames(text, key="ActiveAnim", count=count, whole=True)
+
+
 # Whole buildings
 
 TWO_BUILDINGS = (
@@ -204,6 +260,25 @@ def test_import_writes_each_buildings_sequences_in_list_order() -> None:
                 "make": miniyaml.Node(None, {"Length": leaf(6), "ShadowStart": leaf(6)}),
             },
         ),
+    }
+
+
+def test_a_part_with_a_depth_of_its_own_has_the_buildings_offset_at_that_depth() -> None:
+    plate = b.BuildingSequence("idle", "Body", "tbbb.shp", depth=3)
+    building = b.Building("tb", "TB", (b.BuildingSequence("make", b.BUILDUP_KEY, "tbmk.shp"), plate))
+    art = ini.parse_ini(TWO_BUILDINGS_ART, "artmd.ini")
+    assert b.import_buildings(art, (building,), {"tbmk.shp": 30, "tbbb.shp": 6}) == {
+        "tb": miniyaml.Node(
+            None,
+            {
+                "Defaults": offset("15, -37, 37"),
+                "make": miniyaml.Node(None, {"Length": leaf(15), "ShadowStart": leaf(15)}),
+                "idle": miniyaml.Node(
+                    None,
+                    {"Start": leaf(0), "ShadowStart": leaf(3), "Offset": miniyaml.Node("15, -37, 3", {})},
+                ),
+            },
+        )
     }
 
 

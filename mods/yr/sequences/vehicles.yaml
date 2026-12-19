@@ -48,3 +48,35 @@ smin:
 	Inherits@Muzzle: ^WithFlakMuzzle
 	icon:
 		Filename: sminicon.shp
+
+# The gattling tank's body and turret are voxel models; its sprites are its gun's flash, a held unit's overlay and its
+# icon.
+ytnk:
+	Inherits@MC: ^MindControllable
+	Inherits@Muzzle: ^WithMachineGunMuzzle
+	icon:
+		Filename: ytnkicon.shp
+
+# The Magnetron's body and turret are voxel models; its sprites are a held unit's overlay and its icon.
+tele:
+	Inherits@MC: ^MindControllable
+	icon:
+		Filename: teleicon.shp
+
+# The Boomer's body is a voxel model; its sprites are a held unit's overlay and its icon.
+bsub:
+	Inherits@MC: ^MindControllable
+	icon:
+		Filename: bsubicon.shp
+# The chaos drone's body is a voxel model; its sprites are a held unit's overlay and its icon.
+caos:
+	Inherits@MC: ^MindControllable
+	icon:
+		Filename: caosicon.shp
+
+# The floating disc's body is a voxel model; its sprites are a held unit's overlay and its icon. The image its drain
+# shows is an effect of the art import's (D-126).
+disk:
+	Inherits@MC: ^MindControllable
+	icon:
+		Filename: diskicon.shp

@@ -13,7 +13,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import rules_from_ini as r
-from test_rules_from_ini import MAPPING, _art_file, _art_list_file, _csf_file, _import_with, _node
+from test_rules_from_ini import MAPPING, _art_file, _art_list_file, _csf_file, _import_with, _node, _used
 
 LISTS = 'actor_lists = ["BuildingTypes", "VehicleTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
 
@@ -90,6 +90,15 @@ def test_one_place_gives_one_trait() -> None:
     assert actor_tree["treactor"] == _places("!sabotaged && aboard >= {k}", count=1)
 
 
+def test_a_place_our_rules_already_name_still_gets_its_amount() -> None:
+    """Our rules give the reactor's first place its condition and no amount, so that the cargo's condition
+    has a reader where the import hasn't run (D-084); the import still writes that place whole."""
+    carrier = _carrier()
+    carrier["nodes"]["Power@occupant1"] = _node(RequiresCondition=_node("!sabotaged && aboard >= 1"))
+    actor_tree, _, _ = _import_with(LISTS + ROW, RULES, _index(treactor=carrier))
+    assert actor_tree["treactor"] == _places("!sabotaged && aboard >= {k}")
+
+
 def test_the_row_reads_only_its_lists() -> None:
     """The bus has both keys and a cargo that counts, but only the buildings' list is the row's."""
     every_list = ROW.replace('lists = ["BuildingTypes"]', 'lists = ["BuildingTypes", "VehicleTypes"]')
@@ -105,11 +114,13 @@ def test_the_row_reads_only_its_lists() -> None:
 
 @pytest.mark.parametrize("key", ["Passengers=4\n", "ExtraPower=35\n"])
 def test_a_section_without_both_keys_writes_nothing(key: str) -> None:
-    """Neither key alone says how much power the soldiers add, so nothing is written and nothing reported."""
+    """Neither key alone says how much power the soldiers add, so nothing is written and nothing reported;
+    and the one that is there counts as unused, which the faithfulness harness then finds."""
     actor_tree, _, summary = _import_with(LISTS + ROW, RULES.replace(key, "", 1), _index())
     assert "treactor" not in actor_tree
     assert summary.occupant_powers == 0
     assert not any("TREACTOR" in entry for entry in summary.kept)
+    assert _used(summary, "TREACTOR") == set()
 
 
 @pytest.mark.parametrize(

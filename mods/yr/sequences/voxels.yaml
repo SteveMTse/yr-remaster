@@ -51,3 +51,31 @@ yhvr:
 smin:
 	idle: smin
 	turret: smintur
+
+# The gattling tank, and the gattling cannon's turret.
+ytnk:
+	idle: ytnk
+	turret: ytnktur
+
+yaggun:
+	turret: yaggun
+
+# The Magnetron.
+tele:
+	idle: tele
+	turret: teletur
+
+# The Boomer, and the cruise missile it launches.
+bsub:
+	idle: bsub
+
+cmisl:
+	idle: bsubmisl
+# The chaos drone.
+caos:
+	idle: caos
+
+# The floating disc: its rim, and the dome in its middle, which spins.
+disk:
+	idle: disk
+	turret: disktur

@@ -1,0 +1,83 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, psychic-reveal.lua
+	MissionData:
+		Briefing: Regression test for the psychic sensor and the psychic reveal. Runs by itself and writes its results to lua.log.
+
+# The reveal shows Tester what it can't see, so like the spy plane's map this one keeps the fog and the shroud.
+Player:
+	Shroud:
+		FogCheckboxEnabled: True
+		ExploredMapCheckboxEnabled: False
+	# Lets the script hear when Tester first sees an enemy actor that announces itself.
+	EnemyWatcher:
+	# Tester builds its sensor in seconds.
+	ClassicProductionQueue@Building:
+		BuildDurationModifier: 5
+
+# One plant powers a whole base, two sensors included. The plant Tester must discover through the reveal announces
+# itself when seen.
+napowr:
+	AnnounceOnSeen:
+	Power:
+		Amount: 1000
+
+yapowr:
+	Power:
+		Amount: 1000
+
+# The sensor's values are the test's own, whatever the import gives it: it shows attack orders within seven cells and
+# sees within two, so that a unit within its reach may stand beyond Tester's sight, and its reveal charges in ten
+# seconds and lifts the shroud within four cells of where it is aimed.
+napsis:
+	RevealsShroud:
+		Range: 2c0
+	Power:
+		Amount: -40
+	RevealsAttackOrders:
+		Range: 7c0
+	SpawnActorPower@psychicreveal:
+		ChargeInterval: 250
+
+camera.psychicreveal:
+	RevealsShroud:
+		Range: 4c0
+
+# The units that attack and are attacked: a tank's body that no case's fire wears down, with a gun of the map's own
+# that reaches two cells, so a unit that takes up a target on its own takes only one beside it.
+gunner:
+	Inherits: htnk
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk
+	Health:
+		HP: 100000
+	Armament@primary:
+		Weapon: TestGun
+	Armament@elite:
+		Weapon: TestGun
+
+# A gunner that makes the engine report when Tester first sees it, so that reveals-unseen can tell it never did. It
+# attacks a neutral one, which gives Tester no sight of it, and which a gun fires on without being forced only where
+# its rules say so.
+unseen.gunner:
+	Inherits: gunner
+	AnnounceOnSeen:
+	Armament@primary:
+		TargetRelationships: Enemy, Neutral
+	Armament@elite:
+		TargetRelationships: Enemy, Neutral
+
+# A gunner that fires at will, at what comes within its reach. Enemy is no one's to play, so its units take the stance
+# for a computer's.
+hunter:
+	Inherits: gunner
+	AutoTarget:
+		InitialStanceAI: AttackAnything
+
+# Tester's refinery sends out slaves, which would gather the ore that ignores-harvesting's war miner harvests beside the
+# sensor: on this map they gather only gems, and there are none.
+slav:
+	Harvester:
+		Resources: Gems

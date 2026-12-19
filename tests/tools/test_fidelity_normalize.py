@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "fidelity"))
 
-from normalize import canonical, same_value
+from normalize import canonical, same_members, same_value
 
 
 @pytest.mark.parametrize(
@@ -46,3 +46,9 @@ def test_same_value() -> None:
     assert same_value("1024", "1c0")
     assert same_value("a,b", "a, b")
     assert not same_value("1", "true")
+    assert not same_value("a,1", "a,true")
+
+
+def test_the_blank_items_of_a_list_name_no_member() -> None:
+    assert same_members(frozenset({"a", "b"}), "b, ,a,")
+    assert not same_members(frozenset({"a"}), "b")

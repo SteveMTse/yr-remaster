@@ -1049,6 +1049,13 @@ and the fix, converting one kind's normals to the other's as the voxels load, is
 follow-up. Checking only our own actors: upstream's actors draw wrongly in our game too.
 Consequences: the lint needs the content, so CI, which has none, runs it on nothing. An
 upstream candidate, with the five palettes.
+Amended on 19 December 2026 (M4g): the floating disc's dome showed black specks. The
+engine's copy of Red Alert 2's table has 244 normals and ends with the same one four times,
+as ModEnc's does; a voxel renderer on GitHub (thomassneddon/vxl-renderer, read for this
+alone) has it a fifth time. A voxel may use that one, at index 244, and the engine, which
+has nothing there, gives it the ambient light alone. `CompletesNormalsPalette` puts the
+table's last normal into every entry after it. Rejected: a patch that adds the missing row
+to the engine's table. It is the better fix for upstream, but the mod can do without it.
 
 ## D-062 — A controller without a limit shows a pip per unit it holds (2026-12-14, M4)
 Context: upstream's `WithMindControllerPipsDecoration` draws one pip for each unit a
@@ -1531,9 +1538,12 @@ for the counterpart reaches the Yuri type through the inheritance whether the ty
 section leaves the flag out or gives it the value that keeps the trait, and where both
 sections give it the value that removes the trait, each gets the removal, so the engine,
 finding nothing left to remove from the Yuri type, refuses the rules as it loads them.
-M5's rules diff compares each type's effective values with the original's, defaults
-included, and so finds any such key or flag; making the removals follow the inheritance
-comes with it.
+M5's rules diff finds the first two (D-135): a value kept where the section leaves the key
+out, and an ability that the section leaves the type but ours has lost. The importer can't
+follow the inheritance, which the merged rules it reads no longer show, so the remedy for
+all three is by hand: the Yuri type names the value or the trait in its own rules, after
+what it inherits, and a removal written for it then finds something to remove. So far no
+type has needed that for a trait.
 
 ## D-084 — The bio reactor's occupants each switch on a power trait of their own (2026-12-16, M4)
 Context: the bio reactor gives more power for each soldier aboard. The engine's `Power`
@@ -1576,7 +1586,9 @@ Yuri side, and M4c's Yuri buildings leave no survivors.
 Decision: `^Building` gets a block for the Yuri country, whose soldiers are the
 initiate, and the yards' blocks add a Yuri engineer, as M3's add a Soviet one. Each Yuri
 building leaves as many initiates as the Soviet building of its role, the yard's
-engineer a Yuri engineer; the dominator leaves the superweapons' number.
+engineer a Yuri engineer; the dominator leaves the superweapons' number. The naval yards
+drop the Yuri block, as upstream's drop every side's, and the wall's kind, upstream's
+`^Wall`, has none, so neither a naval yard nor a wall leaves a crew when sold.
 Rejected for now: an importer row that counts each building's crews from Wenbo's files.
 It is the faithful end state, but the same row would change every Allied and Soviet
 building's crews, upstream's among them, which belongs with M5's rules diff, as D-080
@@ -1640,14 +1652,530 @@ passable cell until its rules give it a footprint of that size. A building added
 takes its size from the import with its images, so no test map may lay out a case around
 an inherited size; a map that needs a size of its own pins it.
 
+## D-090 — The genetic mutator detonates its weapon at once, in the explosion mode only (2026-12-16, M4)
+Context: ModEnc describes two modes for the original's genetic mutator, which
+`[General] MutateExplosion` chooses between: a blast by `[SpecialWeapons]
+MutateExplosionWarhead` with 10,000 damage, shaped by the warhead's spread, falloff and
+Verses; or a lethal blow by `MutateWarhead` to each soldier in a fixed 3×3 block of cells.
+No engine power just detonates a weapon: upstream's ion cannon needs an effect at the
+target, where the original shows only the soldiers' own animations.
+Decision: a new `DetonateWeaponPower` detonates its weapon at the target as the power is
+used, fired by the owner's player actor as the dominator's blast is (D-059). The mutator's
+weapon is the explosion mode's, whose spread, falloff and Verses the importer reads from the
+warhead `[SpecialWeapons]` names (D-096). For a set of files that selects the cell mode,
+which isn't built, or that chooses no mode, the import keeps the hand-written blast and says
+so (docs/design/genetic-mutation.md).
+Rejected: `IonCannonPower` with an empty effect; building the cell mode too, which needs a
+warhead for a square of cells, no engine warhead has one, and ModEnc describes the mode
+only loosely.
+Consequences: the animations the original plays on a superweapon's building as its power
+charges and fires wait for M5's superweapon presentation.
+
+## D-091 — A soldier mutates on its death, into a brute made when its animation ends (2026-12-16, M4)
+Context: in the original, a soldier killed by a warhead of the mutation's death type plays
+`[General] InfantryMutate`'s animation, owned by its killer and in the killer's colours,
+and the animation's end makes a brute for that player. A type that `NotHuman` marks dies by
+its first death animation instead.
+Decision: a new `MutatesOnDeath` trait, on every soldier through `^Infantry`, plays its
+animation where the soldier died, in the killer's owner's player palette, and when it ends
+creates its actor for that owner: on the victim's sub-cell if free, else another free one of
+the cell, else the nearest cell within two where the new soldier may stand; none if the
+killer's owner has lost by then, or there was no killer. `^Infantry` grants `human`, which
+the trait requires, and without which its new `WithDeathAnimation@nothuman` plays the
+first death animation for `MutationDeath` (and `BruteDeath`, D-092). A `[[flag_inherit]]`
+row gives each soldier whose section sets `NotHuman` a template, `^NotHuman`, that switches
+the grant off: the original's soldiers are human unless it says otherwise.
+Rejected: `SpawnActorOnDeath`, which makes the brute at once, over the animation and with
+no sub-cell of its own; a temporary actor that plays the animation, whose life would have to
+match the art's length in typed ticks; `WithDeathAnimation`, which draws in the victim's
+owner's palette; a template of the human traits that each soldier the flag doesn't mark
+inherits, which would make a soldier that the import never reaches inhuman, against the
+original's default, and change every imported soldier's rules; a `[[removal]]` row, which
+the engine refuses where a soldier and the soldier it inherits are both marked (D-083).
+
+## D-092 — The brute inherits the conscript, and its victims die by an animation of their own (2026-12-16, M4)
+Context: the brute is a Yuri soldier with no Soviet counterpart, which punches what it
+attacks. Our rules give the conscript what every soldier of the mod needs: weapons fired
+from garrisons and open-topped carriers, and a pause while a temporal beam holds it. A
+soldier the original's brute kills plays `[General] InfantryBrute`'s animation in place of
+its own death (`InfDeath` 10, ModEnc), unless `NotHuman` marks it, which forces its first.
+Whether vehicles crush a soldier is a flag of its section, which no import row reads yet.
+Decision: `brute` inherits `e2`, as the initiate does (D-083), and overrides its
+prerequisites, its weapons (`Punch`, `PunchE`, also from open-topped carriers), its art
+and its stance, and drops the garrison weapons. It starts on `AttackAnything`, as
+upstream's dogs do, since the conscript's stance holds an idle unit where it stands, out of
+its fists' reach; but a building without a weapon it goes for only on an order to move and
+attack, as a player's units do in the first Red Alert, whose source EA published. An
+`[[actor]]` row gives every type the cells within which it looks for an enemy,
+`GuardRange`, as `AutoTarget`'s `ScanRadius`. The fists' warhead deals `BruteDeath`: a new
+`WithDeathAnimation@brute` on `^Infantry` plays `die10` for it while the condition `human`
+holds (D-091), `WithDeathAnimation@nothuman` the first death animation otherwise, and
+`^Animal`'s sequences gain `die10`. A new `[[flag_inherit]]` row on `InfantryTypes` gives
+every soldier whose section says it can't be crushed a template, `^Uncrushable`, that
+switches its `Crushable` off, as `^NotHuman` does the grant of `human` (D-091).
+Rejected: writing the brute out on the shared templates, which would miss or copy what
+our rules add to the conscript; playing the victims' animation with a weapon fired on
+death; hand-writing `-Crushable:` on the brute alone; a `[[removal]]` row, which the engine
+refuses where a soldier and the soldier it inherits are both marked (D-083), as the brute
+and the conscript it inherits may be.
+Consequences: the import makes every soldier the game's files call uncrushable so, not the
+brute alone. The importer's tests cover the row; no map case does, since a map can't know
+whether the import gave a soldier the template.
+
+## D-093 — The psychic sensor becomes the Yuri side's radar (2026-12-16, M4)
+Context: upstream's `napsis` is a Soviet building of the Support queue that sees cloaked
+units. In Yuri's Revenge it is the Yuri side's radar building, and until M4e the side had
+no radar, so it could build no battle lab (M4c's report).
+Decision: `napsis` moves from our Soviet rules to the Yuri side's: the Building queue,
+prerequisites hand-written after upstream radar's pattern and checked privately (D-080),
+which replace upstream's Soviet ones, and `naradr`'s radar traits: it grants `radar`, gives
+the radar map while powered, and a spy who enters it resets its owner's map. Its cloak
+detection's reach comes from a new import row on `SensorsSight`, which reads buildings only:
+a unit's sensors need a flag of their own, which no row reads yet.
+Consequences: a Soviet player builds no psychic sensor; the AI's Yuri base builds one.
+
+## D-094 — The psychic sensor shows enemy units' attack orders as dashed lines (2026-12-16, M4)
+Context: the original's sensor shows its owner, within `PsychicDetectionRadius`, each enemy
+unit about to attack, by a dashed line to its target. The engine draws a unit's order lines
+only for its owner and allies, solid, and a unit that attacks frontally shows its target
+only through its order line, and draws none for a target it takes up on its own.
+Decision: a new `RevealsAttackOrders` trait draws, for its owner, the owner's allies and
+observers, and while the sensor has power, a dashed line from each enemy unit within range
+to each target of its attack orders: the order lines in the colour of one of its attack
+traits. An order to enter the target, to capture it or plant a charge on it, shows no line,
+though its order line may take an attack's colour, and neither does a harvester gathering
+ore, whose order line takes that colour too. A line takes the colour of the unit's owner. A
+new `DashedLineRenderable` draws it.
+Rejected: showing every order line (moves too), more than the original shows; showing
+every target a unit aims at, which needs an engine patch.
+Consequences: a unit firing on its own at what comes near shows no line. A scripting
+property lists the attackers a sensor reveals, for the test map.
+
+## D-095 — The psychic reveal is upstream's actor-spawning power with a camera (2026-12-16, M4)
+Context: the original's psychic reveal lifts the shroud within `[CombatDamage]
+PsychicRevealRadius` cells of its target. Upstream's `SpawnActorPower` creates an actor at
+the target for the power's owner for a set time, and may be aimed under the shroud.
+Decision: the sensor's `SpawnActorPower` places `camera.psychicreveal`, upstream's
+`CAMERA` with the import's radius, for 150 ticks, as long as the spy plane's camera stays.
+Rejected: a power of our own.
+
+## D-096 — Import rows may read keys of other sections than [General] (2026-12-16, M4)
+Context: the reveal's radius lives in `[CombatDamage]`, the mutator's warhead in
+`[SpecialWeapons]`, and the reveal's camera is an actor of ours that no INI section maps.
+`[[general]]` rows read only `[General]` and set every mapped actor with a trait, and
+`[[general_weapon]]` rows read only `[General]`'s damage and warhead keys.
+Decision: both kinds take an optional `section`, `General` unless given; `[[general]]` takes
+an optional `actor`, which sets only that actor of ours, mapped or not; and
+`[[general_weapon]]` takes an optional `spread`, which also imports the named warhead's
+`CellSpread` and `PercentAtMax` into the weapon's `Range: 0, <spread>` and
+`Falloff: 100, <percent>`, and an optional `requires_flag`, a `[General]` key that must read
+true, choosing the weapon's mode: where the key is false, missing or not a boolean, the row
+imports nothing and says so, which is how the import reports the mutator's cell mode and
+files that choose no mode (D-090).
+Rejected: new row kinds for each section.
+Consequences: the dominator's blast could take its warhead's spread the same way; M5's
+rules diff decides.
+
+## D-097 — A test map may give a unit the order of a player's click (2026-12-16, M4)
+Context: a script's `Attack` and `Demolish` queue their activity with no order line (README's
+lessons: a script gives no orders), and the psychic sensor shows by those lines an attack
+order, and not a soldier's order to plant a charge.
+Decision: a scripting method, `ClickOn`, picks the order that a player's plain click on an
+actor would give, as `ClickOrderFor` names it, and resolves it through the traits'
+`ResolveOrder`, as the engine does with an order it has validated, so that it carries its
+order line.
+Rejected: showing a script's attacks too, which the original doesn't; a method for attacks
+alone, which leaves the charge untested; one that gives any order by its name, which could
+give what no click can.
+Consequences: every client's script gives the order at the same tick, so it never crosses
+the network.
+
+## D-098 — Animals die by their first animation to a psychic death (2026-12-16, M4)
+Context: upstream's animals inherit `^Infantry`, whose `WithDeathAnimation@effect` plays a
+soldier's radiation, psychic and electric deaths, `die4` to `die6`, which soldiers' images
+have. `^Animal` maps the radiation and electric deaths to the animals' own first and
+second animations, but its death types merge into the soldier's, so the psychic death's
+`die5` stays, and only the chimpanzee's image has it. A psychic wave (`PsiWave`), which hits
+infantry, that killed a cow, an alligator or a polar bear would throw as the game looked up
+the animation. The engine's sequence check reads the animation's name only as a prefix and
+lets it pass; the death-animation lint that M4e adds (docs/design/brute.md) finds it.
+Decision: our `^Animal` maps the psychic death to the first animation too, as upstream maps
+radiation, and as `^NotHuman` makes a soldier die by its first to the brute's blow and the
+mutation (D-091, D-092).
+Rejected: dropping the psychic death from the animals, which would leave no body; giving
+their images the soldiers' `die5`, drawn for a soldier's body; editing upstream's files,
+which we keep as upstream has them.
+Consequences: the chimpanzee, whose rules name its own effect deaths, keeps them.
+
+## D-099 — A soldier in the water dies by its swim death and doesn't mutate (2026-12-16, M4)
+Context: upstream's swimmers, `ghost` and `tany`, inherit `^WithSwimSuit`: they turn their
+land death animations off while `swimming` and play `swim-die` for the death types upstream
+names. The brute's blow and the mutator's blast reach a swimmer, which keeps its `Ground`
+target type, but their death types weren't among those, and the death animations and the
+mutation that M4e adds to `^Infantry` didn't look at `swimming`: a swimmer the brute killed
+played the brute's animation over the water, and one the mutator killed raised a brute on
+the nearest land within the search's reach.
+Decision: our rules add to `^WithSwimSuit` `!swimming` on `MutatesOnDeath` and on the
+brute's and the not-human death animations, and give `WithDeathAnimation@Water` the brute's
+death type, for the second animation, which bullets play, and the mutation's, for the
+first, which explosions play. So a swimmer dies by its swim death to the brute's blow and to
+the mutator's blast alike, and no brute rises from it. `ccomand` inherits `ghost` but takes
+its swim suit off, and `ptroop` inherits `ccomand`: nothing grants them `swimming`, so our
+rules give them back the conditions of a soldier on land.
+Rejected: a brute on the nearest land, which hands the firer a brute where none of its
+victims stood; a brute on the water, where no soldier's locomotor lets it stand.
+Consequences: the mutation map's `swimmer-unmutated` checks it, on a patch of open water
+that `tools/testmaps/flood_map.py` floods into the map.
+
+## D-100 — A gattling's spin-up is a trait of its own, driven by its aim (2026-12-16, M4)
+Context: the original's gattlings keep a rate that rises in each frame in which the unit
+fires and falls in each frame in which it doesn't; the stage ends it reaches pick the
+weapons it fires, and an elite unit has stage ends of its own. The engine's nearest trait,
+`GrantConditionOnAttack`, counts shots and takes a level back after a delay.
+Decision: a `Gattling` trait keeps the rate in a pure class, `GattlingRate`, rises in each
+tick in which one of the unit's attacks aims at a target, neither paused nor disabled,
+and falls in any other tick; a gattling tank in a tank bunker aims with its own attacks
+there. It grants its condition once for each stage past the first, and each stage's
+armaments require their count. Promotion swaps the stage ends and keeps the rate; a
+pause holds it; a disabled trait drops it to zero.
+Rejected: `GrantConditionOnAttack`, whose times would follow the weapons' rates of fire
+rather than the original's frames; one armament with a `ReloadDelayMultiplier` for each
+stage, since a stage changes the whole weapon; two traits, one for each rank, which would
+start a promoted unit's rate from zero.
+Consequences: one frame is one tick, as in every other time the importer converts. Aim is
+the engine's: a target out of range, or out of the turret's arc, isn't aimed at, so the
+rate falls while the unit closes in (open question 1 of the design note).
+
+## D-101 — The importer writes a gattling's stages, armaments and weapons (2026-12-16, M4)
+Context: how many stages a gattling has, where they end, how fast its rate moves and which
+weapon each stage fires are all in Wenbo's files, which committed rules may not state.
+The stage armaments' number would state the stages' number.
+Decision: the committed rules give each gattling a ground and an air stand-in armament for
+each rank it can reach, firing two stand-in weapons of ours, and a `Gattling` trait with
+one stage. A `[[gattling]]` row of the mapping sets the trait's rates and stage ends from the
+unit's section, copies the stand-ins once for each stage with the stage's weapon and the
+stage's condition joined to theirs, and removes the stand-ins. A stage weapon that our
+rules don't define is written into the imported weapons as a weapon inheriting the
+stand-in it replaces, and the weapon rows give it the original's numbers.
+Rejected: stage armaments and weapons written by hand, which would state his numbers and
+names.
+Consequences: a checkout without the import loads, and each gattling fires its stand-ins
+there at one stage. Each gattling's first stand-in asks for that condition in a test that
+holds in any stage: where the import hasn't run, as in CI, it is the condition's only reader,
+and the engine's lint refuses a condition that nothing reads. The importer's tests build their
+own small INI and rules.
+
+## D-102 — Ships are repaired beside a naval yard (2026-12-16, M4)
+Context: upstream's ships and sea creatures name the naval yards in `Repairable`, which
+moves a unit onto its repair building's centre cell. A naval yard covers that cell, so a
+ship ordered there stops beside it and is never repaired, at any of the three yards
+(M4c's report).
+Decision: `^Ship`, the dolphin and the giant squid trade `Repairable` for the engine's
+`RepairableNear`, naming the three yards: a damaged ship waits within four cells of an
+allied yard while the yard repairs it at its owner's cost. A scripting property gives
+scripts the same `OrderRepair` for such units as for the others.
+Rejected: a dock in the yard, a centre cell ships may enter, which would change three
+buildings' footprints and let one ship in at a time; a trait of our own, since the
+engine's does the work, as it does for the engine's RA mod.
+Consequences: several ships can be repaired at one yard at once. Whether the original
+docks them one at a time is left for M5's comparison with it.
+
+## D-103 — A removal an actor inherits isn't imported twice (2026-12-16, M4)
+Context: the rules import writes a `-Trait:` override for each mapped actor whose section
+asks for the trait's removal and whose hand-written rules have the trait. Its index of
+those rules is resolved, so it can't tell that one mapped actor inherits another: when
+both ask for the same removal, the parent's override already takes the trait from the
+child, and the engine refuses the child's own override for a trait it no longer has, so
+the game doesn't load.
+Decision: the index command also writes each rules node's own keys, in the order in which
+the engine merges the mod's files, with the parent each Inherits key names. The import
+resolves a trait as the engine's `ResolveInherits` does, key by key: an Inherits key adds
+it if the parent still has it once the parent's own removal is merged, the trait's key
+adds it, its removal takes it. It writes a removal only for a trait the actor still has,
+and reports an actor whose section keeps a trait that an inherited removal takes, since
+an override can't give it back.
+Rejected: the parents alone, skipping a removal that an ancestor makes, which is wrong when
+the child's own key, even one that changes a field, brings the trait back; reading the
+files in Python, which would have to repeat how the engine finds them; leaving the trait in
+the parent, which would lose the original's value; writing the actor's rules without the
+actor it inherits, which would copy them.
+Consequences: the index's JSON has a third object, `own`, and the index command repeats,
+on keys, the engine's private merge of the files (tested against its cases). An index
+without it reads as before: the actor's resolved rules say whether it has the trait.
+
+## D-104 — A bunkered vehicle stays in the world, its moves wrapped (2026-12-16, M4)
+Context: the tank bunker (`NATBNK`) takes one vehicle, which fires from it with three
+bonuses from `[CombatDamage]`. The original keeps the vehicle in the world at the
+bunker's centre, drawn, turning its turret and open to attack (ModEnc). The engine's
+`Cargo`, which the bio reactor and garrisons use, takes its passengers out of the world.
+Decision: `TankBunker` on the building and `Bunkerable` on the vehicle. The vehicle drives
+to the bunker's centre and turns there; it keeps its own traits, and `Bunkerable` grants a
+condition that its rules' firepower, reload and range multipliers ask for. Every move of
+the vehicle goes through `Bunkerable`'s move wrapper, the engine's `IWrapMove` that a
+deployed unit uses to undeploy first. Inside, a move is dropped with the activity it
+serves, such as an attack on a target out of reach, unless an order of `LeaveOrders` came
+after the vehicle's latest order of `StayOrders` or into a bunker, or a script lets it go;
+then the vehicle drives from the bunker's centre to its own cell's before it moves on. The
+wrapper decides as its move starts, after every trait has resolved the order. The importer
+turns the rate-of-fire multiplier into the reload's reciprocal percentage and the additive
+range bonus into each vehicle's percentage of its first weapon's reach
+(`docs/design/tank-bunker.md`).
+Rejected: the vehicle as cargo firing through ports (cookgreen/Yuris-Revenge's approach),
+which hides it and turns its turret away from its targets; `Mobile` paused while inside,
+whose paused chase keeps its attack locked on a target out of reach, whose order's move
+would start half a cell from an even-sized bunker's centre, and which depends on which
+trait resolves the order first; moves that wait in the wrapper, which lock the attack the
+same way; an engine patch for an additive range bonus, while a percentage is exact for the
+first weapon.
+Consequences: a script's move, which the engine builds without the wrapper, takes its
+vehicle off the bunker's centre and so out, as a chronoshift does. With queued orders the
+latest decides, so a move queued between orders into two bunkers is dropped in the first.
+A second weapon of a different reach gets a slightly different bonus from the original's.
+Whether the original gives a bunkered vehicle armour, and how a player gets it out, are
+open until M5's comparison.
+
+## D-105 — Test maps give a player's queued clicks, clicks on cells and stop key too (2026-12-16, M4)
+Context: scripts give orders through functions of their own (`Move`, `Attack`), which
+queue activities and skip the traits' answers to the orders a player gives. A trait that
+acts on an order, such as `Bunkerable` letting its vehicle leave on a move order, can be
+tested only with a player's order, and D-097's `ClickOn` gives just a plain click on an
+actor.
+Decision: `ClickOn` takes a second argument, `queued`, that picks and gives the order with
+the modifier that queues orders, and `ClickAt(cell, queued)` does the same for a click on a
+cell. `PressStop()` gives the stop key's order, checked and resolved as theirs are: the
+script's `Stop` only cancels activities, after which a turreted attack keeps firing at its
+target.
+Rejected: issuing the order through the order manager, as bots do, which in a game of
+several players would send it once from each client; testing the order handling in unit
+tests, which would need a world of actors.
+Consequences: the world's order validators, which check the player who sent an order,
+aren't asked; a test map uses these properties for the order a case is about and the
+scripting API for the rest.
+
+## D-106 — Our rules name a unit's weapons, which the import fills (2026-12-16, M4)
+Context: the Magnetron's two weapons, and their veterans', need names in our rules. The
+importer fills a weapon only from the INI section of the same name, and naming ours after
+the original's sections would put names from Wenbo's files into committed text.
+Decision: `[[unit_weapon]]` rows name an actor of ours, a key of its section (`Primary`,
+`ElitePrimary`, `Secondary`, `EliteSecondary`) and a weapon of our rules; the importer
+fills that weapon from the section the key names, with the same weapon and warhead rows as
+a namesake. A weapon with a namesake in the INI file is filled from the namesake, and a
+row naming a weapon an earlier row fills is refused, so each weapon is filled once.
+Rejected: renaming our weapons after the original's at import time, which would change the
+names our rules and maps use with each import; hand-written weapon values, against the
+rule that the original's numbers come through the importer.
+Consequences: a veteran's weapon the original doesn't name keeps its rookie's values
+through inheritance, and the import reports a key whose weapon is missing.
+
+## D-107 — No beam takes a bunkered vehicle or one in the air (2026-12-16, M4)
+Context: ModEnc says the original's tractor beam has no effect on a vehicle inside a tank
+bunker, nor on a unit already more than 128 leptons up; a beam that took a vehicle falling
+from another would catch it in mid-air.
+Decision: `Tractable.Hold` refuses a vehicle no beam holds while it is higher than
+`MaxTakeHeight` (512, 128 leptons) or while a trait implementing `IPreventsLift` says so,
+as `Bunkerable` does while its vehicle is inside. A beam that already holds a vehicle
+keeps it at any height.
+Rejected: a `bunkered` condition pausing `Tractable`, which the condition lint would
+refuse on the vehicles that never enter a bunker; letting the beam lift a vehicle out of
+its bunker, which the bunker allows for any move off its centre, against the original.
+Consequences: a vehicle falling from one beam can be taken by another only in the last
+half cell of its fall. Whether a bunker keeps its vehicle down is decided by code, so the
+test map's case has no rules break that catches it.
+
+## D-108 — A lifted vehicle is an air target (2026-12-16, M4)
+Context: a vehicle held in the air shouldn't be hit by ground weapons or repaired from the
+ground, but the beam that holds it must keep aiming at it, and anti-air weapons should
+reach it, as they reach a unit in the air.
+Decision: `lift.yaml`, loaded after `frozen.yaml`, restates the ground targetables'
+conditions with `!airborne`, which `Tractable` grants from `AirborneHeight` up, and adds
+`Targetable@lifted` with `Air, Lifted` from then on; the beam's weapons aim at `Vehicle,
+Lifted`. Being erased, infested and crushed end at `lifted`, once it has stopped (D-110).
+Rejected: switching one targetable's types with a condition, which the engine can't do;
+lifted vehicles that nothing can target, against the original, where they are shot down.
+Consequences: a vehicle whose own rules pause `Mobile` on more than `chronodisable` must
+add `lifted` there, which `CheckTractableActors` checks; a template that restates these
+targetables must keep the lift's conditions.
+
+## D-109 — The lift's numbers come from each vehicle's jumpjet keys (2026-12-16, M4)
+Context: ModEnc says the beam lifts a vehicle with the vehicle's own `JumpjetHeight`,
+`JumpjetClimb`, `JumpjetCrash` and `JumpjetSpeed`, and gives their built-in defaults; the
+three speeds have fractions. `[JumpjetControls]` would set other defaults, but ModEnc
+believes the section obsolete in Yuri's Revenge.
+Decision: `[[actor]]` rows read the four keys of each vehicle into its `Tractable`,
+through three new conversions: `jumpjet_height`, whole leptons, refusing a height under
+208, which ModEnc calls void; `lepton_rate`, leptons a frame rounded half up to world
+units a tick; and `climb_rate`, the same, refusing a climb that rounds to nothing. The
+trait's defaults are ModEnc's built-in values, and `[JumpjetControls]` isn't read.
+`JumpjetSpeed` is read as leptons a frame, as the climb is.
+Rejected: `[[general]]` rows from `[JumpjetControls]`, which would run after the vehicles'
+own rows and overwrite them, for a section ModEnc says the game ignores.
+Consequences: should M5's comparison find `JumpjetSpeed` in another unit, only its row's
+conversion changes.
+
+## D-110 — A beam lifts a vehicle only once it has stopped (2026-12-19, M4)
+Context: the engine lets nothing cut short a step between two cells, nor the drive out of a
+factory, a transport or a bunker. The first hold cancelled what the vehicle was doing and
+paused its `Mobile` at once, so such a drive stayed pending through the lift and went on
+once the vehicle had landed elsewhere: it jumped back to where the beam had taken it.
+Decision: the first hold grants `stopping`, on which the vehicle takes no order, and until
+it is idle `Tractable` cancels on every tick whatever it finds it doing: what the beam
+interrupted, what that queues as it ends, such as a repair's drive to the depot's rally
+point, and whatever else gives it an activity, such as a nudge. On the first tick it is
+idle it is lifted, which grants `lifted`. Two vehicles never hang over one cell, where they
+would come down on each other: a beam waits to lift one while another hangs above it, and
+draws none to where another hangs. A harvester taken from its harvest, or from what stands
+before one, such as its drive out of the factory, goes out to harvest once let go, unless
+its owner told it to stop or attack while it hung, as nothing else starts a harvest again
+(D-053).
+Rejected: an activity of our own that waits behind the drive and lifts the vehicle, which
+an order or a nudge would cancel; pausing `Mobile` without cancelling, which leaves the
+drive pending just the same; landing the vehicle at the drive's end, against what the
+player sees.
+Consequences: a beam takes a vehicle a moment later, up to a second on a slow one that has
+just begun a step. One under repair first waits out the repair's step and leaves the depot,
+where the engine lets no vehicle stay. A frozen, sold or killed vehicle ends the wait as it
+ends a lift. A robot tank without its control centre is lifted too: the engine pauses a drive
+only between two steps, and a paused one still ends once it is cancelled.
+
+## D-111 — A lifted vehicle hangs where the beam can still fire (2026-12-19, M4)
+Context: a beam holds a vehicle only while its weapon goes on hitting it, and the engine
+fires no weapon at a target within its minimum range, which the rules import fills in.
+Where that is longer than the hang distance, the beam drew a vehicle in to where it
+couldn't hit it, let it fall, and the Magnetron backed off to lift it again. The test map
+didn't fix the beams' minimum range, so its cases hung on the import's.
+Decision: each hit tells `Tractable` its weapon's minimum range, and the vehicle hangs at
+`HangDistance` or one world unit outside that range, whichever is farther.
+Rejected: a longer default `HangDistance`, which would have to follow a number the import
+may change; leaving the beam's minimum range out of the import, which would let a
+Magnetron lift a vehicle that stands beside it.
+Consequences: how near a vehicle hangs depends on the beam that holds it as well as on the
+vehicle, and M5's comparison of the hang distance looks at both.
+
+## D-120 — Berserk is a condition the gas grants, read by a trait of the unit (2026-12-16, M4)
+Context: the chaos drone's gas sends units berserk for a time its damage and the armour
+decide: they take no orders and attack what is near them, their own side included.
+Upstream has nothing of the kind; `OpenRA.Mods.AS`'s `Berserkable` attacks a random actor
+and drops its targets by taking its actor out of the world and back.
+Decision: `BerserkWarhead`, a spread warhead whose damage is a time, grants each unit it
+reaches an `ExternalCondition@berserk` for that time, scaled like damage. `Berserkable`,
+enabled by the condition, overrides the unit's auto-targeting and picks, by the unit's own
+target priorities but at every relationship, a target to attack as a forced attack.
+The gas's weapon is valid against one target type, which the same template gives, since the
+engine fires at what a weapon's own types take and never asks its warheads.
+`RejectsOrders@berserk` refuses every order while it holds, and a lint keeps every other
+`RejectsOrders` of a berserk-able actor that refuses or excepts orders by name off while
+it does, since such an instance lets every other order through (`RejectsOrders.cs:50`):
+the GI's and the guardian GI's deployment ones now also need `!berserk`.
+Rejected: a timer of our own, which only the original's negative damage would need and no
+weapon has; a world order validator, which leaves the cursor offering orders; an engine
+patch to the order check, avoidable; copies of every armament that fire at every
+relationship.
+Consequences: a frozen berserk unit's time runs on, as `ExternalCondition`'s timers do;
+only its attacks and its search for a target pause.
+
+## D-121 — A second gassing keeps the longer time (2026-12-16, M4)
+Context: ModEnc doesn't say what a second gassing does to a berserk unit's time.
+Decision: the time left becomes the longer of the two, as `ExternalCondition` without caps
+gives, each grant keeping its own timer.
+Rejected: adding the times, which would let one drone keep a unit berserk long after it
+stopped; replacing them, which would let a weak hit at the cloud's edge shorten a strong one.
+Consequences: M5's comparison with the original may change it.
+
+## D-122 — Poison gas is a world effect with no owner (2026-12-16, M4)
+Context: the virus's cloud drifts with the wind and hurts what it passes over for a long
+time after the kill, the virus dead or not.
+Decision: each puff is an `IEffect`, as projectiles are, that moves and pulses its weapon
+by the shared random only, with the world actor as the firer, as upstream's radiation
+hurts actors.
+Rejected: an actor per puff, which would add actors to the actor map and every actor query
+and still need movement of its own; crediting the dying soldier's owner or the virus's.
+Consequences: no player gets the kills the gas makes, and its damage counts in no score.
+
+## D-123 — The gas hurts its own cell, through a warhead of ours (2026-12-16, M4)
+Context: the original's gas hurts each object in the particle's cell, without spread.
+Decision: `CellDamageWarhead` hurts every actor in the impact's cell, each by the full
+damage scaled by `Versus`, but those immune to poison, whose template's target type is
+among its `InvalidTargets`.
+Rejected: a spread warhead, which reaches by distance across cell edges and scales by it.
+Consequences: a soldier at the edge of a puff's cell is hurt, and one just outside isn't.
+
+## D-124 — The disc drains from over the building, with a reach of half a cell (2026-12-16, M4)
+Context: the original's drain works only while the disc is over the building's foundation,
+and its hovering moves it there whatever the weapon's range.
+Decision: the drain weapon reaches less than half a cell, a number of ours, so the
+engine's attack moves the disc over a footprint cell before it fires; `DrainWarhead`
+checks that it is over one, the cells that units may cross included. The import leaves
+the drain's range alone.
+Rejected: the original's range with an attack activity of our own.
+Consequences: a drain's reach is the only weapon number of the disc not imported.
+
+## D-125 — A drain never cuts an outage short (2026-12-16, M4)
+Context: `TriggerPowerOutage` sets the time left, shorter or longer, and the drain must
+keep the base out of power while it lasts.
+Decision: each drain puts its owner out of power for its hold's window only if the outage
+running has less left.
+Rejected: triggering it every shot, which would cut a spy's longer outage short.
+Consequences: the outage ends up to one window, two of the drain's reloads, after the last
+drain.
+
+## D-126 — Effect images come through the art import (2026-12-16, M4)
+Context: the gas, the virus's death and the drain each play an animation the game's rules
+name, and its file and frames are facts of his files.
+Decision: effect rows in `tools/import/art_sequences.toml` follow the rules' keys, written
+`[Section] Key`, to each animation and write its sequence, under an image name of ours,
+into the git-ignored `sequences/imported/effects.yaml`; CI gets placeholders, as for the
+other imports. An animation that loops for as long as it lasts gives its loop's frames,
+from `LoopStart` up to `LoopEnd`, and each frame shows for `900 // Rate` ticks (ModEnc's
+`Rate`); a key that changes the frames in another way is refused.
+Rejected: typing the files in committed sequences; playing a looping animation's frames
+before its loop, which an overlay shown for as long as the drain lasts can't repeat.
+Consequences: without the import the three animations are placeholders.
+
+## D-127 — The floating disc is a hovering aircraft (2026-12-16, M4)
+Context: the original's disc hovers over its target; OpenRA's ground locomotors can't
+cross a building.
+Decision: `disk` is an `^Aircraft` with `CanHover`, `VTOL` and `CanSlide` that attacks
+with `AttackFrontal`, as upstream's Kirov does, built by the war factory.
+Rejected: a ground unit with a hover locomotor.
+Consequences: anti-air weapons hit it and anti-ground ones don't, as they do the Kirov.
+
+## D-128 — Gas puffs live, pulse and drift as the original's particles do (2026-12-16, M4)
+Context: the virus's cloud is gas particles that its death animation spawns, each leaving
+another when it ends; the game's rules give their life, damage delay, wind and frames,
+which ModEnc documents.
+Decision: a `[[gas]]` mapping row imports one particle into a `SpawnGas` warhead: MaxEC is
+its lifetime, which each puff lengthens by a random bonus of up to as much again; MaxDC is
+its pulse interval; `[General]`'s wind direction and the particle's WindEffect give the
+step the wind moves it every tick; and a particle that is deleted on its last state lives
+no longer than its frames take (`MaxLifetime`). The weapon each puff pulses takes the
+particle's damage and its warhead's Verses. Its frames run from StartFrame up to
+EndStateAI, the limit of its states, which it never shows, as a range's end; each lasts
+StateAIAdvance ticks. The two-lepton random drift is a fixed field of ours.
+Rejected: one value of ours per field, as the hand-written weapons had them.
+Consequences: a particle whose life outlasts its frames shows its last frame until it
+ends, as the original's does.
+
+## D-129 — A template that reaches an heir is reported, as a removal is (2026-12-16, M4)
+Context: a `[[flag_inherit]]` row gives an actor a template, which reaches whatever
+inherits that actor in our rules too, even a type whose own section asks for none. The
+import's removals reach heirs the same way, for which the index's own keys stand (D-103).
+Decision: the import follows the own keys to whom an actor inherits, straight or through
+others, and reports each actor that takes a row's template from one although its own flag
+asks for none. It writes the template all the same.
+Rejected: stopping the import, which would leave every type without its values over one;
+M5's rules diff makes each report a finding that needs an explanation, so none is missed.
+M4g's own resolver of the rules' blocks, which refused such a removal or template: M4f
+solved the removals at the same time with D-103, and one mechanism is enough.
+Consequences: a type that a report names gets its own hand-written rules (D-083).
+
 ## D-130 — The committed faithfulness report gives tallies only (2026-12-16, M5)
 Context: PLAN.md's M5 asks for a rules diff and combat checks that compare our rules
 with the values the importer reads from Wenbo's files, and for a committed
 `docs/reports/fidelity.md`. A listing of mismatches with their values would be a
-listing of his values, which CLAUDE.md §1 and the parallel README's rule 12 keep out
-of git, commits, PRs and chat. A listing without values still says what his files
-hold: a row naming one of his types with a key or field says his section has that key,
-and a `match` on a field our rules write by hand gives the value away.
+listing of his values, which CLAUDE.md §1 keeps out of git. A listing without values
+still says what his files hold: a row naming one of his types with a key or field says
+his section has that key, and a `match` on a field our rules write by hand gives the
+value away. The same goes for commit messages, pull requests and chat.
 Decision: the committed report describes the method and gives tallies over the whole
 comparison (per verdict, and per verdict an explanation replaced); it names no type,
 field or key and states no value. A finding's public view is its verdicts alone
@@ -1666,7 +2194,10 @@ sections hold); one report with values kept git-ignored (the PR's reviewer needs
 committed one); rounding, banding or hashing the values, which still give his numbers
 away.
 Consequences: a reviewer of the PR sees that every finding is matched or explained,
-not which; anyone checking a verdict reads the private listing on this Mac.
+not which; anyone checking a verdict reads the private listing on this Mac. FEATURES.md,
+the inventory of every type that PLAN.md asks for, was generated from the rules before this
+decision and keeps its column of owner sides, which the milestones' lists of work need; it
+states no other key and no value.
 
 ## D-131 — The rules diff compares the import with the rules as the engine loads them (2026-12-16, M5)
 Context: our rules come from upstream's YAML, ours on top, and the imported values on
@@ -1677,13 +2208,11 @@ Decision: a utility command of ours, `--effective-rules-json`, loads the ruleset
 the game does and prints every actor's traits with every field the engine loaded,
 defaults included, and every weapon with its warheads under their YAML keys. The diff
 runs the importer in-process on the extracted rules and compares each value it writes
-with the effective one, after normalising both texts; it also reports the keys of a
-type's section that rows selected by the type's keys (`[[actor]]` and `[[spawner]]`)
-map but the importer skipped because the actor lacks the trait, the INI types and
-weapons without one of ours, the values that didn't convert, and the INI keys no row
-reads. Rows that select actors by a trait of ours apply only where it is, and an
-inheritance the import adds (`[[flag_inherit]]`) isn't compared: the engine's output
-has no inheritance, and M5c's immunity pass reads those flags.
+with the effective one, after normalising both texts; it also reports the INI types and
+weapons without one of ours, the values that didn't convert, and the keys that the
+import didn't use or that a section leaves out (D-135). An inheritance the import adds
+(`[[flag_inherit]]`) isn't compared: the engine's output has no inheritance, and M5c's
+immunity pass reads those flags.
 Rejected: merging the YAML in Python, which would have to repeat the engine's
 inheritance and defaults and so could agree with itself where the game doesn't;
 comparing with the git-ignored `values.yaml` alone, which can't see what the import
@@ -1693,9 +2222,9 @@ it is made; the names stay in the private listing (D-130). The command loads the
 files, so its output is private like them.
 
 ## D-132 — The combat checks measure the imported rules and pin nothing (2026-12-16, M5)
-Context: the feature maps pin every value their cases count on, so that no case depends
-on the import (the parallel README's rule 14). The combat checks exist to measure the
-imported values: a duel's time is a function of them.
+Context: the feature maps pin every value their cases count on, each different from the
+imported one, so that no case depends on the import. The combat checks exist to measure
+the imported values: a duel's time is a function of them.
 Decision: the combat map pins no value. Its script logs, for each duel, the tick of the
 first hit and of the death; `tools/fidelity` computes the time the INI's formulas give,
 privately, and compares; the committed report tallies the outcomes over all the duels
@@ -1733,3 +2262,56 @@ applying ROT to every actor with `Aircraft`, which would give a jumpjet its grou
 the air.
 Consequences: aircraft turn as the game's files say. Every test map with aircraft is played
 again for this change.
+
+## D-135 — The importer records the keys it uses, and the mapping says what a missing one means (2026-12-19, M5)
+Context: the rules diff must account for every key of the game's sections. It first asked
+whether a key was one that the mapping names or that the importer reads by name, from a
+list kept beside the code. A key on that list counted as read whatever became of it, so
+one the importer skipped for want of a trait or a warhead passed without a finding. And a
+key that a section leaves out was never compared at all, though our rules may hold a value
+there: a template's, or the counterpart's that a Yuri type inherits (D-083).
+Decision: the importer records each section and key where it takes it into account
+(`ImportSummary.use`), and the diff reports every key of the sections it answers for that
+isn't in the record. A mapping row may give a `default`, what the original reads for a
+missing key by the format's public documentation, and a `[[removal]]` row names the lists
+whose types have its ability unless the flag takes it away; the diff compares our rules
+with both, the import merged in, since a type can keep what the import wrote for the one
+it inherits. The import itself still writes nothing for a missing key.
+Rejected: a test that the list names every key the code reads, which can't say what became
+of one; writing the defaults in the import, which would change hundreds of values of
+upstream's civilian buildings and helpers at once, where most differences are ours to
+choose: M5c decides each with the listing at hand; the defaults in the harness, apart from
+the row that converts them.
+Consequences: a new kind of row calls `summary.use` where it reads a key, or the diff
+reports the key on every type that has it. A row without a default says only that our
+rules set something where the game's say nothing.
+
+## D-160 — HD art stays in the game's palettes and file formats (2026-12-19, M6)
+Context: PLAN.md asks M6 to copy how the engine already loads HD art: RGBA PNG sheets
+(`PngSheetLoader`), with `PlayerColorShift` turning every pixel of a hue band to the player's
+hue. M6's first version did. Decision: an HD file is its classic file made larger, in the same
+format and the same palette. An upscaler that works in colour has each of its pixels brought
+back to the nearest entry that stands for the same as the classic pixel's: nothing, shadow,
+the player's colour, a colour that changes with the theatre, or a plain one. Why: the engine's
+own loaders read such a file and draw it with all that they have for classic art (player
+colours, shadows, cloaks, palette effects); one file serves every theatre, whose palettes
+differ; and it takes about a quarter of the texture memory for sprites, one byte a pixel instead
+of four, and about half for terrain, whose pixels have a byte of depth either way. Rejected:
+full colour, which keeps every colour that an upscaler makes, but takes no part in cloaks and
+palette effects, needs a file for each theatre's palette and, for the player's colour, a hue
+band that no other pixel may use, and takes 1,984 MiB for the sprites at x2 and 7,936 at x4, by
+the estimate of M6's first version; a mask texture for the player's colour and shaders of our
+own. Consequences: an upscaler's new colours fall back on the palette's. Whether that shows is
+for Wenbo to judge, who sees the same pictures both ways beside the comparison sheet.
+
+## D-161 — Upscalers on this Mac: Real-ESRGAN's ncnn build, Scale2x and MetalFX (2026-12-16, M6)
+Context: PLAN.md names `realesrgan-ncnn-vulkan` and PyTorch on MPS as candidates, and MetalFX
+spatial upscaling at run time. Decision: the prototype compares Real-ESRGAN's ncnn build with
+two of its bundled models (`realesrgan-x4plus-anime`, `realesr-animevideov3`), an in-house
+Scale2x on palette indices (exact, no new colours, the "crisp pixel art" style), and MetalFX
+spatial upscaling of the composed classic frame through `YRMetalFX` and the tool
+`yr-metalfx-upscale`, the code the run time would use. The ncnn build is a universal binary
+that runs on the GPU through MoltenVK, in the worktree's `build/upscalers/`; nothing needs
+`sudo`, and Gatekeeper is left alone. Rejected: PyTorch on MPS, which runs the same networks
+for a far larger install and no gain in quality. Consequences: CREDITS lists the tools;
+STATUS's Toolchain their versions.

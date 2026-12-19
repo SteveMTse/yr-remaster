@@ -1,0 +1,29 @@
+# The gas sends a tank one cell from the drone berserk for the script's NearTime and one two cells away for half as
+# long: its damage, a time in ticks, at the heavy armour's share, in full or in half, and the gasproof armour's share is
+# nothing. It reaches no further than two cells, and the drone fires it at a target up to two and a half cells away,
+# once per order: it reloads more slowly than any case lasts.
+ChaosAttack:
+	ReloadDelay: 500
+	Range: 2c512
+	Warhead@1Dam: Berserk
+		Damage: 200
+		Range: 0, 1c0, 1c512, 2c0
+		Falloff: 100, 100, 50, 50
+		Versus:
+			Heavy: 80
+			Gasproof: 0
+
+# The Magnetron's beam takes a tank beside it and does it no harm. It hits the tank every 18 ticks, so that a hit holds
+# it for 36.
+TractorBeam:
+	Range: 4c0
+	MinRange: 0c0
+	ReloadDelay: 18
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+# Yuri takes a tank under his control at once, from beyond the four cells between them, whatever the rules import
+# gives his weapon.
+MindControl:
+	ReloadDelay: 25
+	Range: 6c0

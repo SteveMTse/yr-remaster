@@ -52,6 +52,16 @@ actor-naradr-spyplane =
     Sends a spy plane over the target to reveal
     the area around it for a moment.
 
+## The psychic sensor's message is upstream's, which a message here would replace whole.
+actor-napsis-radar =
+    .description =
+    Provides radar, and shows what enemy units
+    near it have been ordered to attack.
+
+actor-napsis-psychicreveal =
+    .description =
+    Lifts the shroud from an area for a while.
+
 support-power-forceshield =
     .description =
     Makes the buildings in a small area invulnerable
@@ -86,6 +96,21 @@ actor-yappet =
     Blasts an area, then takes for good every enemy
     unit left in it that is on the ground and can be
     mind-controlled.
+
+actor-yagntc =
+    .description =
+    Superweapon whose blast turns the soldiers it
+    kills into brutes of your own.
+    .power-description =
+    Blasts an area: each soldier it kills rises as
+    a brute on your side.
+
+actor-brute =
+    .description =
+    Strong soldier who walks up to its target and
+    punches it.
+      Strong vs Infantry, Vehicles
+      Weak vs Aircraft
 
 actor-ltnk =
     .description =
@@ -135,3 +160,63 @@ actor-yapowr =
     .description =
     Provides power for other structures, and more
     for each soldier inside it.
+
+## M4f's vehicles, ships and defences
+
+actor-ytnk =
+    .description =
+    Tank whose gattling gun fires faster the longer
+    it fires, at ground and air alike.
+      Strong vs Infantry, Aircraft
+      Weak vs Vehicles, Buildings
+
+actor-tele =
+    .description =
+    Tank whose beam lifts an enemy vehicle off the
+    ground and draws it in, and whose wave harms
+    buildings.
+      Strong vs Vehicles, Buildings
+      Weak vs Infantry, Aircraft
+
+actor-yaggun =
+    .description =
+    Defence whose gattling gun fires faster the
+    longer it fires, at ground and air, while powered.
+      Strong vs Infantry, Aircraft
+      Weak vs Vehicles
+
+actor-natbnk =
+    .description =
+    Bunker a vehicle with a turret drives into, to
+    fire with more damage, faster and farther.
+
+actor-bsub =
+    .description =
+    Submarine that hides underwater, fires torpedoes
+    at ships and launches cruise missiles at targets
+    on land.
+      Strong vs Ships, Buildings
+      Weak vs Aircraft
+
+actor-caos =
+    .description =
+    Drone whose gas sends the units around it
+    berserk for a while. Deploy to release it at once.
+      Strong vs Infantry, Vehicles
+      Weak vs Aircraft, Buildings
+
+actor-virus =
+    .description =
+    Sniper whose kills leave a cloud of poison gas
+    that drifts with the wind and hurts every soldier
+    it passes over, whoever owns it.
+      Strong vs Infantry
+      Weak vs Vehicles, Aircraft, Buildings
+
+actor-disk =
+    .description =
+    Hovering disc whose laser hits units and aircraft.
+    Over a power plant it cuts its owner's power;
+    over a refinery it takes its owner's money.
+      Strong vs Infantry, Vehicles, Aircraft
+      Weak vs Buildings

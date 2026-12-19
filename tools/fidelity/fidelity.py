@@ -19,18 +19,11 @@ import re
 import sys
 import time
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "tools" / "import"))
-# The committed explanations give families of the format's keys a reason; the private ones pair the game's
-# types with keys and fields, which only git-ignored files may do (D-130).
-DEFAULT_EXPLAINED = (
-    REPO_ROOT / "tools" / "fidelity" / "explained.toml",
-    REPO_ROOT / "generated" / "fidelity" / "explained.toml",
-)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "import"))
 
-import csf_to_fluent  # noqa: E402
-import sequences_from_art  # noqa: E402
-from combat import (  # noqa: E402
+import csf_to_fluent
+import sequences_from_art
+from combat import (
     Case,
     CombatError,
     Duel,
@@ -44,27 +37,50 @@ from combat import (  # noqa: E402
     parse_log,
     weapon_of,
 )
-from csf import CsfError, parse_csf  # noqa: E402
-from effective import EffectiveRules, EffectiveRulesError, load_effective  # noqa: E402
-from explanations import Explanation, ExplanationError, apply, load_explained  # noqa: E402
-from findings import Verdict, unexplained  # noqa: E402
-from ini import IniError, IniFile, read_ini  # noqa: E402
-from miniyaml import MiniYamlError  # noqa: E402
-from output_paths import OutputPathError, check_output_path, write_atomically  # noqa: E402
-from report import render_combat_private, render_combat_public, render_private, render_public  # noqa: E402
-from rules_diff import diff_rules  # noqa: E402
-from rules_from_ini import RulesImportError, buildings_drawn_from_art, load_index, load_mapping  # noqa: E402
+from csf import CsfError, parse_csf
+from effective import EffectiveRules, EffectiveRulesError, load_effective
+from explanations import Explanation, ExplanationError, apply, load_explained
+from findings import Verdict, unexplained
+from ini import IniError, IniFile, read_ini
+from output_paths import OutputPathError, check_output_path, write_atomically
+from report import render_combat_private, render_combat_public, render_private, render_public
+from rules_diff import diff_rules
+from rules_from_ini import (
+    RulesImportError,
+    buildings_drawn_from_art,
+    index_from_json,
+    load_index,
+    load_mapping,
+    own_keys_from_json,
+    run_index,
+)
+from sequences_from_art import SequenceImportError
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+# The committed explanations give families of the format's keys a reason; the private ones pair the game's
+# types with keys and fields, which only git-ignored files may do (D-130).
+DEFAULT_EXPLAINED = (
+    REPO_ROOT / "tools" / "fidelity" / "explained.toml",
+    REPO_ROOT / "generated" / "fidelity" / "explained.toml",
+)
 
 REPORT_HEADER = """\
 # Faithfulness report
 
 Written by `tools/fidelity/fidelity.py` ([design](../design/fidelity-harness.md)). The rules diff runs
-the importer on the game's rules and compares what it writes with the rules as the engine loads them,
-then sets every key of the game's sections against what the import reads. Each finding is to be a
-match or explained: by a family of the format's keys in `tools/fidelity/explained.toml`, or by a
-reason in the private explanations; the last line counts those that are neither. This report gives
-tallies over the whole comparison only; which type, field or key each finding concerns, and every
-value, are in the private listing under `generated/fidelity/`, which is never committed (D-130).
+the importer on the game's rules and compares what it writes with the rules as the engine loads them.
+It then accounts for every key of the sections of our infantry, vehicles, aircraft and buildings, of
+their support powers, of our weapons and of those weapons' warheads: each is one the import used, or a
+finding. Where a section leaves out a key that the import's rows read, it compares what our rules say
+with what the original reads there. It doesn't answer for the other sections, such as projectiles,
+countries, `[General]` and the art's: the design note's "What it doesn't cover" lists them.
+
+Each finding is to be a match or explained: by a family of the format's keys in
+`tools/fidelity/explained.toml`, or by a reason in the private explanations; the last line counts those
+that are neither. This report gives tallies over the whole comparison only; which type, field or key each
+finding concerns, and every value, are in the private listing under `generated/fidelity/`, which is never
+committed (D-130).
 
 """
 
@@ -206,13 +222,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 def run_rules(args: argparse.Namespace) -> int:
     """The `rules` subcommand; its exit code."""
+    private_path: pathlib.Path = args.private_dir / "rules.md"
     try:
-        check_output_path(args.private_dir / "rules.md", REPO_ROOT)
+        check_output_path(private_path, REPO_ROOT)
         rules = read_ini(args.rules)
         art = read_ini(args.art)
         string_keys = csf_to_fluent.message_keys(parse_csf(args.csf.read_bytes()))
         mapping = load_mapping(args.mapping.read_text(encoding="utf-8"))
-        actors, weapons = load_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
+        index_text = run_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
+        actors, weapons = index_from_json(index_text)
+        loaded_actors, loaded_weapons = load_index(
+            REPO_ROOT, mod=args.mod, dotnet=args.dotnet, with_imported=True
+        )
         effective = load_effective(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
         findings = diff_rules(
             rules,
@@ -220,9 +241,12 @@ def run_rules(args: argparse.Namespace) -> int:
             mapping,
             actors=actors,
             weapons=weapons,
+            loaded_actors=loaded_actors,
+            loaded_weapons=loaded_weapons,
             effective=effective,
             string_keys=string_keys,
             drawn_from_art=buildings_drawn_from_art(args.art_list.read_text(encoding="utf-8")),
+            own=own_keys_from_json(index_text),
         )
         findings = apply(findings, _explanations(args.explained))
     except (
@@ -231,8 +255,9 @@ def run_rules(args: argparse.Namespace) -> int:
         ExplanationError,
         IniError,
         CsfError,
-        MiniYamlError,
         OutputPathError,
+        SequenceImportError,
+        UnicodeDecodeError,
         OSError,
     ) as error:
         print(f"fidelity: {error}", file=sys.stderr)
@@ -246,7 +271,7 @@ def run_rules(args: argparse.Namespace) -> int:
         if count > 0:
             print(f"{verdict.value}: {count}")
 
-    outputs = [(args.private_dir / "rules.md", render_private(findings))]
+    outputs = [(private_path, render_private(findings))]
     if args.report is not None:
         outputs.append((args.report, REPORT_HEADER + render_public(findings)))
     if not _write(outputs, dry_run=args.dry_run):
@@ -347,7 +372,14 @@ def run_combat(args: argparse.Namespace) -> int:
             args.log if args.log is not None else newest_log(REPO_ROOT / "build" / "logs")
         )
         duels = judge_log(args, log_path)
-    except (CombatError, EffectiveRulesError, IniError, OutputPathError, OSError) as error:
+    except (
+        CombatError,
+        EffectiveRulesError,
+        IniError,
+        OutputPathError,
+        UnicodeDecodeError,
+        OSError,
+    ) as error:
         print(f"fidelity: {error}", file=sys.stderr)
         return 2
 

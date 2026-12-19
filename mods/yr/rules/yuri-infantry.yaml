@@ -50,6 +50,9 @@ slav:
 		SearchFromProcRadius: 24
 		SearchFromHarvesterRadius: 12
 		HarvestVoice: Move
+		# Its miner's work sends it out, whenever it is idle. The engine's own search, which a harvester starts as it is
+		# made and again as its berserk ends, would never end, nor answer the miner's call.
+		SearchOnCreation: false
 		RequiresCondition: enslaved
 	StoresResources:
 		Capacity: 40
@@ -107,3 +110,48 @@ yadog:
 	Inherits: adog
 	Buildable:
 		Prerequisites: ~gapile, ~player.yuri
+
+# Brute: the Yuri side's strong soldier, who walks up to what it attacks and punches it (docs/design/brute.md). It
+# inherits the conscript, as the initiate does (D-092), and trains at the Yuri barracks; it punches in the open and from
+# an open-topped carrier, and occupies no building (cargo.yaml). Its fists reach no enemy that stays where it stands, so
+# it starts on the stance of upstream's dogs, which walks it up to an enemy near it; a building that bears no weapon it
+# leaves alone until told to attack it or to move and attack. Its name, cost, health, speed, sight and how far it looks
+# for an enemy come from the importer, as does whether vehicles crush it; it speaks as the conscript until M5 maps the
+# original's sounds.
+brute:
+	Inherits: e2
+	Buildable:
+		BuildPaletteOrder: 25
+		Prerequisites: ~yabrck, ~player.yuri
+		Description: actor-brute.description
+	Armament@primary:
+		Weapon: Punch
+	Armament@elite:
+		Weapon: PunchE
+	-Armament@garrison:
+	-Armament@elite-garrison:
+	Passenger:
+		CargoType: Infantry
+	AttackMove:
+		AttackMoveCondition: attack-move
+	AutoTarget:
+		InitialStance: AttackAnything
+		ScanRadius: 5
+	AutoTargetPriority@DEFAULT:
+		RequiresCondition: !(stance-attackanything && attack-move) && !assault-move
+	AutoTargetPriority@ATTACKANYTHING:
+		RequiresCondition: (stance-attackanything && attack-move) || assault-move
+
+# Virus: the Yuri side's sniper, whose kills leave a poison cloud where the soldier fell (docs/design/virus-cloud.md):
+# upstream's sniper with its own rifles and no cash to deliver. Its name, cost, health, speed and sight and its rifles'
+# numbers come from the importer; it is otherwise upstream's sniper until M5 maps the original's sounds.
+virus:
+	Inherits: snipe
+	-DeliversCash:
+	Buildable:
+		Prerequisites: radar, ~yabrck, ~player.yuri
+		Description: actor-virus.description
+	Armament@primary:
+		Weapon: VirusGun
+	Armament@elite:
+		Weapon: VirusGunE

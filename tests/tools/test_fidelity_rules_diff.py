@@ -1,9 +1,9 @@
-"""Tests for tools/fidelity/rules_diff.py, on trees, rules and INI text written for the tests."""
+"""Tests for tools/fidelity/rules_diff.py: the whole diff on rules written for the tests, and the types, the
+weapons and the values that nothing could be compared for."""
 
 from __future__ import annotations
 
 import pathlib
-import re
 import sys
 
 import pytest
@@ -11,12 +11,13 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "fidelity"))
 
-import rules_diff as d
-from effective import EffectiveRules, EffectiveWeapon, FieldValue, LoadedObject, Members
+from effective import EffectiveRules, EffectiveWeapon, LoadedObject
 from findings import Finding, Verdict
 from ini import parse_ini
-from miniyaml import Node, Tree
-from rules_from_ini import ACTOR_KEYS_READ_BY_NAME, WEAPON_KEYS_READ_BY_NAME, load_mapping
+from miniyaml import Node
+from rules_diff import diff_rules, unconverted, unmatched_types, unmatched_weapons
+from rules_from_ini import load_mapping
+from unused import ACTOR_SECTIONS
 
 MAPPING = load_mapping(
     """\
@@ -36,44 +37,30 @@ field = "Speed"
 conversion = "speed"
 lists = ["InfantryTypes"]
 
+[[actor]]
+ini = "Sight"
+trait = "RevealsShroud"
+field = "Range"
+conversion = "cells"
+default = "1"
+
+[[cost_bonus]]
+ini = "TBonus"
+list = "InfantryTypes"
+trait = "TDiscount"
+field = "Multiplier"
+conversion = "percent"
+
 [[weapon]]
 ini = "ROF"
 field = "ReloadDelay"
 conversion = "frames"
+
+[[weapon]]
+ini = "Range"
+field = "Range"
+conversion = "cells"
 """
-)
-
-RULES = parse_ini(
-    """\
-[InfantryTypes]
-1=TSOLDIER
-2=TGHOST
-
-[BuildingTypes]
-1=TWALL
-
-[TSOLDIER]
-Strength=100
-Speed=4
-Image=TSOLDIER
-Explodes=no
-
-[TWALL]
-Strength=200
-Speed=1
-image=TWALL
-
-[TGUN]
-ROF=20
-Damage=5
-Warhead=TAP
-Projectile=Invisible
-
-[TSTONE]
-ROF=30
-Projectile=Invisible
-""",
-    "rulesmd.ini",
 )
 
 
@@ -81,370 +68,208 @@ def leaf(value: str) -> Node:
     return Node(value, {})
 
 
-def tree(**actors: Node) -> Tree:
-    return dict(actors)
-
-
 def branch(value: str | None = None, /, **children: Node) -> Node:
     return Node(value, dict(children))
 
 
-def rules(**actors: dict[str, dict[str, FieldValue]]) -> EffectiveRules:
-    return EffectiveRules(actors=actors, weapons={})
-
-
-def verdicts(findings: list[Finding]) -> list[tuple[Verdict, str, str]]:
-    return [(f.verdict, f.subject, f.path) for f in findings]
-
-
-def test_equal_values_match_and_keep_both_values_private() -> None:
-    findings = d.diff_actor_tree(
-        tree(tsoldier=branch(Health=branch(HP=leaf("100")))), rules(tsoldier={"Health": {"HP": "100"}})
-    )
-    assert findings == [
-        Finding(Verdict.MATCH, subject="tsoldier", path="Health.HP", ours="100", original="100")
-    ]
-
-
-def test_values_compare_in_canonical_form() -> None:
-    findings = d.diff_actor_tree(
-        tree(tsoldier=branch(RevealsShroud=branch(Range=leaf("1024")))),
-        rules(tsoldier={"RevealsShroud": {"Range": "1c0"}}),
-    )
-    assert verdicts(findings) == [(Verdict.MATCH, "tsoldier", "RevealsShroud.Range")]
-
-
-def test_a_changed_value_is_overridden() -> None:
-    findings = d.diff_actor_tree(
-        tree(tsoldier=branch(Health=branch(HP=leaf("100")))), rules(tsoldier={"Health": {"HP": "90"}})
-    )
-    assert findings == [
-        Finding(Verdict.OVERRIDDEN, subject="tsoldier", path="Health.HP", ours="90", original="100")
-    ]
-
-
-def test_actor_names_compare_lowercased() -> None:
-    findings = d.diff_actor_tree(
-        tree(TSOLDIER=branch(Health=branch(HP=leaf("1")))), rules(tsoldier={"Health": {"HP": "1"}})
-    )
-    assert verdicts(findings) == [(Verdict.MATCH, "TSOLDIER", "Health.HP")]
-
-
-def test_a_missing_actor_trait_or_field_is_lost() -> None:
-    imported = tree(
-        gone=branch(Health=branch(HP=leaf("1"))),
-        tsoldier=branch(Mobile=branch(Speed=leaf("5")), Health=branch(HP=leaf("1"), Shield=leaf("2"))),
-    )
-    findings = d.diff_actor_tree(imported, rules(tsoldier={"Health": {"HP": "1"}}))
-    assert verdicts(findings) == [
-        (Verdict.LOST, "gone", ""),
-        (Verdict.LOST, "tsoldier", "Mobile"),
-        (Verdict.MATCH, "tsoldier", "Health.HP"),
-        (Verdict.LOST, "tsoldier", "Health.Shield"),
-    ]
-
-
-def test_a_removal_matches_only_when_the_trait_is_gone() -> None:
-    imported = tree(tsoldier=branch(**{"-Crushable": branch(), "-Targetable@ground": branch()}))
-    findings = d.diff_actor_tree(imported, rules(tsoldier={"Crushable": {}}))
-    assert verdicts(findings) == [
-        (Verdict.OVERRIDDEN, "tsoldier", "-Crushable"),
-        (Verdict.MATCH, "tsoldier", "-Targetable@ground"),
-    ]
-    assert (findings[0].ours, findings[0].original) == ("present", "removed")
-
-
-def test_inheritances_are_not_compared() -> None:
-    imported = tree(tsoldier=branch(**{"Inherits@crew": leaf("^Crew")}))
-    assert d.diff_actor_tree(imported, rules(tsoldier={})) == []
-
-
-def test_a_dictionary_compares_entry_by_entry() -> None:
-    imported = tree(
-        tsoldier=branch(Thing=branch(Versus=branch(Heavy=leaf("50"), Wood=leaf("25"), Steel=leaf("5"))))
-    )
-    findings = d.diff_actor_tree(
-        imported, rules(tsoldier={"Thing": {"Versus": {"Heavy": "50", "Wood": "30"}}})
-    )
-    assert verdicts(findings) == [
-        (Verdict.MATCH, "tsoldier", "Thing.Versus.Heavy"),
-        (Verdict.OVERRIDDEN, "tsoldier", "Thing.Versus.Wood"),
-        (Verdict.LOST, "tsoldier", "Thing.Versus.Steel"),
-    ]
-
-
-def test_a_loaded_object_compares_its_type_and_fields() -> None:
-    shape = LoadedObject("Rectangle", {"TopLeft": "-512,-512"})
-    imported = tree(tsoldier=branch(HitShape=branch(Type=branch("Rectangle", TopLeft=leaf("-512, -512")))))
-    findings = d.diff_actor_tree(imported, rules(tsoldier={"HitShape": {"Type": shape}}))
-    assert verdicts(findings) == [
-        (Verdict.MATCH, "tsoldier", "HitShape.Type"),
-        (Verdict.MATCH, "tsoldier", "HitShape.Type.TopLeft"),
-    ]
-
-
-@pytest.mark.parametrize(
-    "imported, verdict",
-    [
-        pytest.param("wheel, infantry", Verdict.MATCH, id="any-order"),
-        pytest.param("infantry", Verdict.OVERRIDDEN, id="a-member-missing"),
-        pytest.param("infantry, wheel, tank", Verdict.OVERRIDDEN, id="a-member-more"),
-    ],
-)
-def test_a_set_compares_its_members_in_any_order(imported: str, verdict: Verdict) -> None:
-    findings = d.diff_actor_tree(
-        tree(tsoldier=branch(Crushable=branch(CrushClasses=leaf(imported)))),
-        rules(tsoldier={"Crushable": {"CrushClasses": Members(frozenset({"infantry", "wheel"}))}}),
-    )
-    assert verdicts(findings) == [(verdict, "tsoldier", "Crushable.CrushClasses")]
-
-
-def test_an_empty_set_matches_an_empty_list() -> None:
-    findings = d.diff_actor_tree(
-        tree(tsoldier=branch(Crushable=branch(CrushClasses=leaf("")))),
-        rules(tsoldier={"Crushable": {"CrushClasses": Members(frozenset())}}),
-    )
-    assert verdicts(findings) == [(Verdict.MATCH, "tsoldier", "Crushable.CrushClasses")]
-
-
-def test_a_dictionary_where_the_import_writes_text_is_overridden() -> None:
-    findings = d.diff_actor_tree(
-        tree(tsoldier=branch(Thing=branch(Versus=leaf("50")))),
-        rules(tsoldier={"Thing": {"Versus": {"Heavy": "50"}}}),
-    )
-    assert [(f.verdict, f.path, f.ours) for f in findings] == [
-        (Verdict.OVERRIDDEN, "Thing.Versus", "{dictionary}")
-    ]
-
-
-def test_a_weapon_field_the_engine_lacks_is_lost() -> None:
-    effective = EffectiveRules(actors={}, weapons={"tgun": EffectiveWeapon(fields={}, warheads={})})
-    findings = d.diff_weapon_tree(tree(TGun=branch(ReloadDelay=leaf("20"))), effective)
-    assert verdicts(findings) == [(Verdict.LOST, "TGun", "ReloadDelay")]
-
-
-def test_children_of_a_plain_value_are_lost() -> None:
-    imported = tree(tsoldier=branch(Health=branch(HP=branch("1", Extra=leaf("2")))))
-    findings = d.diff_actor_tree(imported, rules(tsoldier={"Health": {"HP": "1"}}))
-    assert verdicts(findings) == [
-        (Verdict.MATCH, "tsoldier", "Health.HP"),
-        (Verdict.LOST, "tsoldier", "Health.HP.Extra"),
-    ]
-
-
-def test_weapons_compare_fields_warheads_and_removals() -> None:
-    effective = EffectiveRules(
-        actors={},
-        weapons={
-            "tgun": EffectiveWeapon(
-                fields={"ReloadDelay": "20", "Burst": "1"},
-                warheads={"Warhead@1Dam": LoadedObject("SpreadDamage", {"Damage": "5"})},
-            )
-        },
-    )
-    imported = tree(
-        TGun=branch(
-            ReloadDelay=leaf("20"),
-            Burst=leaf("2"),
-            **{
-                "Warhead@1Dam": branch("SpreadDamage", Damage=leaf("5")),
-                "Warhead@2Eff": branch("CreateEffect"),
-                "-Warhead@1Dam": branch(),
-                "-Warhead@3Old": branch(),
-            },
-        )
-    )
-    findings = d.diff_weapon_tree(imported, effective)
-    assert verdicts(findings) == [
-        (Verdict.MATCH, "TGun", "ReloadDelay"),
-        (Verdict.OVERRIDDEN, "TGun", "Burst"),
-        (Verdict.MATCH, "TGun", "Warhead@1Dam"),
-        (Verdict.MATCH, "TGun", "Warhead@1Dam.Damage"),
-        (Verdict.LOST, "TGun", "Warhead@2Eff"),
-        (Verdict.OVERRIDDEN, "TGun", "-Warhead@1Dam"),
-        (Verdict.MATCH, "TGun", "-Warhead@3Old"),
-    ]
-
-
-def test_a_row_whose_trait_the_actor_lacks_is_unapplied() -> None:
-    actors = {"tsoldier": branch(Health=branch(HP=leaf("1"))), "twall": branch()}
-    findings = d.unapplied_rows(RULES, MAPPING, actors)
-    assert findings == [
-        Finding(
-            Verdict.UNAPPLIED,
-            subject="tsoldier",
-            path="Mobile.Speed",
-            key="Speed",
-            original="4",
-            source="[TSOLDIER] Speed",
-        ),
-        Finding(
-            Verdict.UNAPPLIED,
-            subject="twall",
-            path="Health.HP",
-            key="Strength",
-            original="200",
-            source="[TWALL] Strength",
-        ),
-    ]
-
-
-def test_a_key_is_unapplied_only_when_the_actor_has_the_trait_of_none_of_its_rows() -> None:
-    mapping = load_mapping(
-        """\
-actor_lists = ["InfantryTypes"]
-damage_warheads = ["SpreadDamage"]
-
-[[actor]]
-ini = "Speed"
-trait = "Mobile"
-field = "Speed"
-conversion = "speed"
-
-[[actor]]
-ini = "Speed"
-trait = "BallisticMissile"
-field = "Speed"
-conversion = "integer"
-"""
-    )
-    rules = parse_ini("[InfantryTypes]\n1=WALKER\n2=STATUE\n\n[WALKER]\nSpeed=4\n\n[STATUE]\nSpeed=4\n")
-    actors = {"walker": branch(Mobile=branch()), "statue": branch()}
-    findings = d.unapplied_rows(rules, mapping, actors)
-    assert [(finding.subject, finding.path, finding.key) for finding in findings] == [
-        ("statue", "Mobile.Speed or BallisticMissile.Speed", "Speed")
-    ]
-
-
 def test_a_type_without_an_actor_is_unmatched() -> None:
-    findings = d.unmatched_types(RULES, MAPPING, {"tsoldier": branch(), "TWALL": branch()})
-    assert verdicts(findings) == [(Verdict.UNMATCHED, "TGHOST", "")]
+    rules = parse_ini("[InfantryTypes]\n1=TSOLDIER\n2=TGHOST\n\n[BuildingTypes]\n1=TWALL\n")
+    findings = unmatched_types(rules, MAPPING, {"tsoldier": branch(), "TWALL": branch()})
+    assert findings == [Finding(Verdict.UNMATCHED, subject="TGHOST")]
 
 
 def test_a_weapon_without_a_weapon_of_ours_is_unmatched() -> None:
     rules = parse_ini("[TGUN]\nWarhead=AP\n\n[AP]\nVerses=100%\n\n[TSOLDIER]\nStrength=1\n")
-    assert [(f.verdict, f.subject, f.key) for f in d.unmatched_weapons(rules, {})] == [
+    assert [(f.verdict, f.subject, f.key) for f in unmatched_weapons(rules, {}, {})] == [
         (Verdict.UNMATCHED, "TGUN", "Warhead")
     ]
-    assert d.unmatched_weapons(rules, {"tgun": branch()}) == []
+    assert unmatched_weapons(rules, {"tgun": branch()}, {}) == []
 
 
-def test_kept_entries_are_unconverted_with_their_text_private() -> None:
-    findings = d.unconverted(
-        [
-            "[TPET] Speed=x: not a number",
-            "[General]: missing, so ...",
-            "tsoldier HitShape: a Circle",
-            "[TPET] art section TART: missing, so ...",
-        ]
-    )
-    assert [(f.verdict, f.subject, f.key, f.source) for f in findings] == [
-        (Verdict.UNCONVERTED, "TPET", "Speed", "[TPET] Speed=x: not a number"),
-        (Verdict.UNCONVERTED, "General", "", "[General]: missing, so ..."),
-        (Verdict.UNCONVERTED, "", "", "tsoldier HitShape: a Circle"),
-        (Verdict.UNCONVERTED, "TPET", "", "[TPET] art section TART: missing, so ..."),
-    ]
+def test_a_weapon_that_fills_one_of_ours_under_another_name_is_matched() -> None:
+    rules = parse_ini("[TSHAKE]\nWarhead=AP\n\n[TPULL]\nWarhead=AP\n\n[AP]\nVerses=100%\n")
+    findings = unmatched_weapons(rules, {"ShakeWave": branch()}, {"tshake": ("ShakeWave",)})
+    assert [f.subject for f in findings] == ["TPULL"]
 
 
-def test_mapped_keys_come_from_every_kind_of_row() -> None:
-    assert {"strength", "speed"} <= d.mapped_actor_keys(MAPPING)
-    assert "rof" in d.mapped_weapon_keys(MAPPING)
-    assert "strength" not in d.mapped_weapon_keys(MAPPING)
-
-
-def test_every_key_the_importer_reads_by_name_counts_as_mapped() -> None:
-    source = (
-        pathlib.Path(__file__).resolve().parents[2] / "tools" / "import" / "rules_from_ini.py"
-    ).read_text()
-    read = set(re.findall(r'\b(?:section|weapon)\.get\("([A-Za-z0-9]+)"\)', source))
-    assert read
-    assert read <= ACTOR_KEYS_READ_BY_NAME | WEAPON_KEYS_READ_BY_NAME
-
-
-def test_unmapped_keys_are_counted_across_matched_sections() -> None:
-    # TSTONE has no Warhead key, so it is no weapon section, though a weapon of ours has its name.
-    actors = {"tsoldier": branch(), "twall": branch()}
-    findings = d.unmapped_keys(RULES, MAPPING, actors, {"tgun": branch(), "tstone": branch()})
-    assert [(f.subject, f.key, f.count) for f in findings] == [
-        (d.ACTOR_SECTIONS, "Explodes", 1),
-        (d.WEAPON_SECTIONS, "Projectile", 1),
-    ]
-    assert all(f.verdict is Verdict.UNMAPPED for f in findings)
+@pytest.mark.parametrize(
+    "entry, subject, key",
+    [
+        pytest.param("[TPET] Speed=x: not a number", "TPET", "Speed", id="a-key-with-its-value"),
+        pytest.param("[TPET] Foundation: missing, so ...", "TPET", "Foundation", id="a-key-left-out"),
+        pytest.param("[General]: missing, so ...", "General", "", id="a-section-left-out"),
+        pytest.param("[TPET] art section TART: missing, so ...", "TPET", "", id="prose-after-a-section"),
+        pytest.param("thall: its Exit@1 would lie on ...", "thall", "", id="an-actor-of-ours"),
+        pytest.param("prose alone", "", "", id="prose-that-names-nothing"),
+    ],
+)
+def test_a_kept_entry_is_unconverted_with_its_text_private(entry: str, subject: str, key: str) -> None:
+    assert unconverted([entry]) == [Finding(Verdict.UNCONVERTED, subject=subject, key=key, source=entry)]
 
 
 def test_diff_rules_runs_the_import_and_every_check() -> None:
+    """One finding at least of every check the diff makes, so that none can be left out."""
     game_rules = parse_ini(
-        "[InfantryTypes]\n1=TSOLDIER\n2=TGHOST\n\n[BuildingTypes]\n1=TWALL\n\n"
-        "[TSOLDIER]\nStrength=100\nSpeed=4\nImage=TSOLDIER\nExplodes=no\n\n[TWALL]\nStrength=200\n\n"
+        "[InfantryTypes]\n1=TSOLDIER\n2=TGHOST\n\n[BuildingTypes]\n1=TWALL\n2=TPLANT\n3=THALL\n\n"
+        "[TSOLDIER]\nStrength=100\nSpeed=4\nExplodes=no\nSight=3\n\n"
+        "[TWALL]\nStrength=200\n\n[TPLANT]\nStrength=x\nSpeed=2\nFactoryPlant=yes\nTBonus=.5\n\n"
+        "[THALL]\nImage=THALLART\n\n"
         "[TGUN]\nROF=20\nWarhead=TAP\n\n[TAP]\nVerses=100%\n\n[TCANNON]\nROF=30\nWarhead=TAP\n",
         "rulesmd.ini",
     )
     actors = {
-        "tsoldier": branch(Health=branch(HP=leaf("1")), Mobile=branch(Speed=leaf("1"))),
-        "twall": branch(Health=branch(HP=leaf("1"))),
+        "tsoldier": branch(Health=branch(), Mobile=branch(), RevealsShroud=branch()),
+        "twall": branch(Health=branch(), RevealsShroud=branch()),
+        "tplant": branch(Health=branch()),
+        "thall": branch(Building=branch(), Health=branch()),
     }
     effective = EffectiveRules(
         actors={
-            "tsoldier": {"Health": {"HP": "100"}, "Mobile": {"Speed": "1"}},
-            "twall": {"Health": {"HP": "150"}},
+            "tsoldier": {
+                "Health": {"HP": "100"},
+                "Mobile": {"Speed": "1"},
+                "RevealsShroud": {"Range": "3c0"},
+            },
+            "twall": {"Health": {"HP": "150"}, "RevealsShroud": {"Range": "5c0"}},
+            "tplant": {"Health": {"HP": "1"}},
+            "thall": {"Building": {"Dimensions": "2,2", "Footprint": "x"}, "Health": {"HP": "300"}},
         },
-        weapons={"tgun": EffectiveWeapon(fields={"ReloadDelay": "20"}, warheads={})},
+        weapons={
+            "tgun": EffectiveWeapon(
+                fields={"ReloadDelay": "20", "Range": "6c0"},
+                warheads={"Warhead@1Eff": LoadedObject("CreateEffect", {})},
+            )
+        },
     )
-    findings = d.diff_rules(
+    # With the import merged in, two of them keep a value that it gave to what they inherit.
+    inherited_health = {**actors, "thall": branch(Building=branch(), Health=branch(HP=leaf("300")))}
+    inherited_range = branch(Range=leaf("6c0"), **{"Warhead@1Eff": branch("CreateEffect")})
+    findings = diff_rules(
         game_rules,
-        parse_ini("", "artmd.ini"),
+        parse_ini("[THALLART]\nFoundation=2x2\n", "artmd.ini"),
         MAPPING,
         actors=actors,
-        weapons={"tgun": branch(ReloadDelay=leaf("1"))},
+        weapons={"tgun": branch(**{"Warhead@1Eff": branch("CreateEffect")})},
+        loaded_actors=inherited_health,
+        loaded_weapons={"tgun": inherited_range},
         effective=effective,
         string_keys=frozenset(),
         drawn_from_art={},
+        own={},
     )
     assert [(f.verdict, f.subject, f.path, f.key) for f in findings] == [
         (Verdict.MATCH, "tsoldier", "Health.HP", ""),
         (Verdict.OVERRIDDEN, "tsoldier", "Mobile.Speed", ""),
+        (Verdict.MATCH, "tsoldier", "RevealsShroud.Range", ""),
         (Verdict.OVERRIDDEN, "twall", "Health.HP", ""),
+        (Verdict.OVERRIDDEN, "thall", "Building.Footprint", ""),
+        (Verdict.MATCH, "thall", "Building.Dimensions", ""),
         (Verdict.MATCH, "tgun", "ReloadDelay", ""),
+        (Verdict.LEFT_OUT, "twall", "RevealsShroud.Range", "Sight"),
+        (Verdict.LEFT_OUT, "thall", "Health.HP", "Strength"),
+        (Verdict.LEFT_OUT, "tgun", "Range", "Range"),
+        (Verdict.UNAPPLIED, "tplant", "Mobile.Speed", "Speed"),
+        (Verdict.UNAPPLIED, "tgun", "SpreadDamage.Versus", "Warhead"),
+        (Verdict.UNAPPLIED, "tgun", "SpreadDamage.Versus", "Verses"),
+        (Verdict.UNMAPPED, ACTOR_SECTIONS, "", "Explodes"),
+        (Verdict.UNMAPPED, ACTOR_SECTIONS, "", "Image"),
+        (Verdict.UNAPPLIED, "tsoldier", "TDiscount.Multiplier", ""),
         (Verdict.UNMATCHED, "TGHOST", "", ""),
         (Verdict.UNMATCHED, "TCANNON", "", "Warhead"),
-        (Verdict.UNMAPPED, d.ACTOR_SECTIONS, "", "Explodes"),
+        (Verdict.UNCONVERTED, "TPLANT", "", "Strength"),
     ]
 
 
-def test_a_spawner_key_whose_actor_has_no_spawner_trait_is_unapplied() -> None:
-    mapping = load_mapping(
-        'actor_lists = ["VehicleTypes"]\ndamage_warheads = ["SpreadDamage"]\n\n'
-        '[[spawner]]\ntrait = "TLauncherParent"\nfield = "Actors"\n\n'
-        '[[spawner]]\ntrait = "TCarrierParent"\nfield = "Actors"\n'
-    )
+GATTLING_ROWS = """\
+actor_lists = ["InfantryTypes"]
+damage_warheads = ["SpreadDamage"]
+
+[[weapon]]
+ini = "ROF"
+field = "ReloadDelay"
+conversion = "integer"
+
+[[weapon]]
+ini = "Range"
+field = "Range"
+conversion = "cells"
+
+[[gattling]]
+flag = "IsGattling"
+stages = "WeaponStages"
+rate_up = "RateUp"
+rate_down = "RateDown"
+stage_end = "Stage"
+elite_stage_end = "EliteStage"
+weapon = "Weapon"
+elite_weapon = "EliteWeapon"
+trait = "Gattling"
+ground = "Armament@primary"
+air = "Armament@antiair"
+elite_ground = "Armament@elite"
+elite_air = "Armament@antiair-elite"
+"""
+
+
+def test_a_weapon_the_import_makes_counts_as_ours() -> None:
+    """A gattling's stage weapon that our rules lack inherits its stand-in's: it isn't unmatched, and the
+    range it keeps from the stand-in, which its section leaves out, is found."""
     game_rules = parse_ini(
-        "[VehicleTypes]\n1=TBOAT\n2=TSHIP\n\n[TBOAT]\nSpawns=TDRONE\nSpawnsNumber=3\n\n"
-        "[TSHIP]\nSpawns=TDRONE\nSpawnsNumber=2\n",
+        "[InfantryTypes]\n1=TSPIN\n\n[TSPIN]\nIsGattling=yes\nWeaponStages=1\nStage1=10\nWeapon1=TSTAGE\n\n"
+        "[TSTAGE]\nROF=20\nWarhead=TAP\n\n[TOTHER]\nROF=30\nWarhead=TAP\n\n[TAP]\n",
         "rulesmd.ini",
     )
-    actors = {"tboat": branch(), "tship": branch(TCarrierParent=branch())}
-    findings = d.unapplied_rows(game_rules, mapping, actors)
-    path = "TLauncherParent.Actors or TCarrierParent.Actors"
-    assert [(f.subject, f.path, f.key) for f in findings] == [
-        ("tboat", path, "Spawns"),
-        ("tboat", path, "SpawnsNumber"),
-    ]
-
-
-def test_a_weapon_field_removal_is_not_compared() -> None:
+    trait = branch(Condition=leaf("spin"), Stages=leaf("100"), RateUp=leaf("1"), RateDown=leaf("1"))
+    stand_in = {"Armament@primary": branch(Weapon=leaf("tstandin"))}
+    actors = {"tspin": branch(Gattling=trait, **stand_in)}
+    weapons = {"tstandin": branch(Range=leaf("6c0"))}
+    stage_armament = {"Weapon": "tstage", "RequiresCondition": "spin == 0"}
     effective = EffectiveRules(
-        actors={}, weapons={"tgun": EffectiveWeapon(fields={"Burst": "1"}, warheads={})}
+        actors={"tspin": {"Gattling": {"Stages": "10"}, "Armament@primary-1": dict(stage_armament)}},
+        weapons={"tstage": EffectiveWeapon(fields={"ReloadDelay": "20", "Range": "6c0"}, warheads={})},
     )
-    assert d.diff_weapon_tree(tree(TGun=branch(**{"-Burst": branch()})), effective) == []
-
-
-def test_a_weapon_the_engine_lacks_is_lost() -> None:
-    effective = EffectiveRules(actors={}, weapons={})
-    assert verdicts(d.diff_weapon_tree(tree(TGun=branch(ReloadDelay=leaf("20"))), effective)) == [
-        (Verdict.LOST, "TGun", "")
+    findings = diff_rules(
+        game_rules,
+        parse_ini("", "artmd.ini"),
+        load_mapping(GATTLING_ROWS),
+        actors=actors,
+        weapons=weapons,
+        loaded_actors=actors,
+        loaded_weapons={**weapons, "TSTAGE": branch(Range=leaf("6c0"), ReloadDelay=leaf("20"))},
+        effective=effective,
+        string_keys=frozenset(),
+        drawn_from_art={},
+        own={},
+    )
+    of_weapons = [f for f in findings if f.subject in ("TSTAGE", "TOTHER")]
+    assert [(f.verdict, f.subject, f.path, f.key) for f in of_weapons] == [
+        (Verdict.MATCH, "TSTAGE", "ReloadDelay", ""),
+        (Verdict.LEFT_OUT, "TSTAGE", "Range", "Range"),
+        (Verdict.UNAPPLIED, "TSTAGE", "SpreadDamage.Versus", "Warhead"),
+        (Verdict.UNMATCHED, "TOTHER", "", "Warhead"),
     ]
 
 
-def test_a_weapon_inheritance_is_not_compared() -> None:
-    effective = EffectiveRules(actors={}, weapons={"tgun": EffectiveWeapon(fields={}, warheads={})})
-    assert d.diff_weapon_tree(tree(TGun=branch(Inherits=leaf("^TBase"))), effective) == []
+def test_a_removal_our_actor_inherits_is_compared_where_the_import_writes_it() -> None:
+    """The import writes no removal for a trait that the actor has lost already (D-103)."""
+    mapping = load_mapping(
+        'actor_lists = ["BuildingTypes"]\ndamage_warheads = ["SpreadDamage"]\n\n'
+        '[[removal]]\nini = "BaseNormal"\ntraits = ["GivesArea"]\nlists = ["BuildingTypes"]\n'
+    )
+    actors = {name: branch(GivesArea=branch()) for name in ("tbase", "tyard")}
+    findings = diff_rules(
+        parse_ini("[BuildingTypes]\n1=TBASE\n2=TYARD\n\n[TBASE]\nBaseNormal=no\n\n[TYARD]\nBaseNormal=no\n"),
+        parse_ini("", "artmd.ini"),
+        mapping,
+        actors=actors,
+        weapons={},
+        loaded_actors={name: branch() for name in actors},
+        loaded_weapons={},
+        effective=EffectiveRules(actors={name: {} for name in actors}, weapons={}),
+        string_keys=frozenset(),
+        drawn_from_art={},
+        own={"tbase": (("GivesArea", None),), "tyard": (("Inherits", "tbase"),)},
+    )
+    assert findings == [
+        Finding(Verdict.MATCH, subject="tbase", path="-GivesArea", ours="absent", original="removed")
+    ]

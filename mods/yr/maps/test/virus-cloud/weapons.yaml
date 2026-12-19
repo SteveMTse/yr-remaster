@@ -1,0 +1,53 @@
+# The virus kills a soldier with one shot, from beyond the four cells between them.
+VirusGun:
+	ReloadDelay: 50
+	Range: 6c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 5000
+		Versus:
+			None: 150
+
+# A cloud of the script's Puffs, which stay where they start: no wind and no drift. A puff lives 100 ticks and a bonus
+# of up to as many again, pulses every PulseInterval ticks, and leaves a late puff that lives 60 ticks and a bonus of
+# up to as many again, so that nothing of the cloud is left CloudLife ticks after it forms. The early puffs' cap is
+# beyond their longest life, so it changes nothing.
+VirusCloud:
+	Warhead@2Gas: SpawnGas
+		Count: 2
+		Lifetime: 100
+		MaxLifetime: 250
+		PulseInterval: 10
+		Wind: 0,0,0
+		Drift: 0c0
+
+VirusCloudLate:
+	Warhead@1Gas: SpawnGas
+		Count: 1
+		Lifetime: 60
+		MaxLifetime: 0
+		PulseInterval: 10
+		Wind: 0,0,0
+		Drift: 0c0
+
+# The cloud of drifts-downwind's soldier, blown along a row of cells, from a lower x to a higher, a cell in some
+# twenty-three ticks.
+VirusCloudWindy:
+	Inherits: VirusCloud
+	Warhead@2Gas: SpawnGas
+		Wind: 32,32,0
+
+# A puff's pulse hurts a soldier by the script's SoldierPuffHit and a tank by its TankPuffHit, its damage at the
+# armours' shares; a late puff's hurts a soldier by SoldierLateHit.
+VirusPuff:
+	Warhead@1Dam: CellDamage
+		Damage: 10
+		Versus:
+			None: 90
+			Heavy: 40
+
+VirusPuffLate:
+	Warhead@1Dam: CellDamage
+		Damage: 6
+		Versus:
+			None: 90
+			Heavy: 40

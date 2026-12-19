@@ -87,7 +87,9 @@ def test_a_general_row_whose_trait_to_have_no_actor_has_sets_nothing() -> None:
     row = SLAVE_SCAN.replace('with_trait = "SlaveChild"', 'with_trait = "Grindable"')
     actor_tree, _, summary = _import_with(LISTS + row, RULES, _index())
     assert actor_tree == {}
-    assert summary.kept == []
+    assert summary.kept == [
+        "[General] SlaveMinerSlaveScan: no mapped actor has Harvester and Grindable, so it sets nothing"
+    ]
 
 
 NOT_A_NAME = r"^mapping: general row 1: with_trait must be a non-empty string$"

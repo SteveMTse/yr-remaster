@@ -62,6 +62,69 @@ def test_public_report_says_none_when_nothing_is_explained() -> None:
     assert "Findings needing a fix or an explanation: 0.\n" in res
 
 
+def test_public_report_leaves_out_the_verdicts_without_findings() -> None:
+    assert render_public([Finding(Verdict.MATCH), Finding(Verdict.LOST).explained("r")]) == (
+        "## Rules diff\n\n"
+        "| Verdict | Findings |\n"
+        "| --- | --- |\n"
+        "| match | 1 |\n"
+        "| explained | 1 |\n\n"
+        "### Explained, by the verdict each replaced\n\n"
+        "| Was | Findings |\n"
+        "| --- | --- |\n"
+        "| lost | 1 |\n\n"
+        "Findings needing a fix or an explanation: 0.\n"
+    )
+
+
+def test_private_listing_says_none_when_every_value_matches() -> None:
+    assert render_private([Finding(Verdict.MATCH)]).endswith("\n\nMatching values: 1\n\nNone.\n")
+
+
+def test_private_listing_is_a_table_in_the_verdicts_order_then_by_name() -> None:
+    findings = [
+        Finding(Verdict.LOST, subject="tb"),
+        Finding(Verdict.LOST, subject="ta", path="Mobile"),
+        Finding(Verdict.LOST, subject="ta", path="Health"),
+        Finding(Verdict.OVERRIDDEN, subject="tz"),
+    ]
+    lines = render_private(findings).splitlines()
+    table = [line.split(" | ")[:3] for line in lines if line.startswith("| ")]
+    assert table == [
+        ["| Verdict", "Actor or weapon", "Field"],
+        ["| ---", "---", "---"],
+        ["| overridden", "tz", "—"],
+        ["| lost", "ta", "Health"],
+        ["| lost", "ta", "Mobile"],
+        ["| lost", "tb", "—"],
+    ]
+
+
+def test_private_listing_gives_a_finding_a_row_of_its_parts() -> None:
+    finding = Finding(
+        Verdict.OVERRIDDEN,
+        subject="tsoldier",
+        path="Valued.Cost",
+        key="Cost",
+        reason="why",
+        ours="1",
+        original="2",
+        source="[TSOLDIER] Cost",
+    )
+    assert render_private([finding]).endswith(
+        "\n\nMatching values: 0\n\n"
+        "| Verdict | Actor or weapon | Field | INI key | Sections | Ours | Original | Source | Reason |\n"
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+        "| overridden | tsoldier | Valued.Cost | Cost | — | 1 | 2 | [TSOLDIER] Cost | why |\n"
+    )
+
+
+def test_private_listing_dashes_every_part_that_a_finding_has_none_of() -> None:
+    assert render_private([Finding(Verdict.UNMATCHED, subject="TGONE")]).endswith(
+        "\n| unmatched | TGONE | — | — | — | — | — | — | — |\n"
+    )
+
+
 def test_private_listing_has_the_values() -> None:
     text = render_private(_findings())
     assert text.startswith("# Rules diff, with values (private: never commit)\n")

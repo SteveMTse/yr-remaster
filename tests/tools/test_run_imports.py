@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import collections.abc
 import pathlib
 import re
 import sys
@@ -74,6 +75,7 @@ def test_placeholders_are_valid_and_never_overwrite(tmp_path: pathlib.Path) -> N
         imported / "weapons" / "imported" / "values.yaml",
         sequences,
         structures,
+        imported / "sequences" / "imported" / "effects.yaml",
         imported / "uibits" / "imported" / "flags.png",
         imported / "uibits" / "imported" / "radar-yuri.png",
     ]
@@ -159,7 +161,8 @@ def test_a_broken_list_of_soldiers_is_reported(
     assert run_imports.main(["--placeholders"]) == 1
     assert (
         capsys.readouterr().err
-        == "run_imports: list: expected the tables building, infantry and ticks, found ticks\n"
+        == "run_imports: list: expected the tables building, infantry and ticks, and maybe effect, "
+        "found ticks\n"
     )
     assert not (tmp_path / "mods").exists()
 
@@ -192,6 +195,62 @@ def test_the_extract_step_reports_a_broken_list(
 
     assert run_imports.STEPS[0].run(["--dry-run"]) == 1
     assert capsys.readouterr().err.startswith("run_imports: list: expected the tables")
+
+
+def _have_the_engine_list(monkeypatch: pytest.MonkeyPatch, blank: str) -> list[list[str]]:
+    """Have the engine's utility print `blank`; returns the commands that it is given."""
+    commands: list[list[str]] = []
+
+    def utility_stdout(repo_root: pathlib.Path, mod: str, arguments: collections.abc.Sequence[str]) -> str:
+        assert (repo_root, mod) == (run_imports.REPO_ROOT, "yr")
+        commands.append(list(arguments))
+        return blank
+
+    monkeypatch.setattr(extract_game_files, "utility_stdout", utility_stdout)
+    return commands
+
+
+def test_the_last_step_passes_when_every_sequence_shows_something(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    commands = _have_the_engine_list(monkeypatch, "")
+
+    assert run_imports.STEPS[-1].name == "blank sequences"
+    assert run_imports.STEPS[-1].run([]) == 0
+    assert commands == [["--list-blank-sequences"]]
+    assert capsys.readouterr().err == ""
+
+
+def test_the_last_step_names_the_sequences_that_show_nothing(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _have_the_engine_list(monkeypatch, "SNOW: bunker.idle\nURBAN: bunker.make\n")
+
+    assert run_imports.STEPS[-1].run([]) == 1
+    assert capsys.readouterr().err == (
+        "run_imports: no frame of these sequences shows anything:\n"
+        "  SNOW: bunker.idle\n"
+        "  URBAN: bunker.make\n"
+    )
+
+
+def test_the_last_step_reports_an_engine_that_fails(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def utility_stdout(*_arguments: object) -> str:
+        raise extract_game_files.UtilityError("dotnet not found")
+
+    monkeypatch.setattr(extract_game_files, "utility_stdout", utility_stdout)
+
+    assert run_imports.STEPS[-1].run([]) == 1
+    assert capsys.readouterr().err == "run_imports: dotnet not found\n"
+
+
+def test_the_last_step_has_nothing_to_look_at_in_a_dry_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    commands = _have_the_engine_list(monkeypatch, "SNOW: bunker.idle\n")
+
+    assert run_imports.STEPS[-1].run(["--dry-run"]) == 0
+    assert commands == []
 
 
 def test_main_runs_the_steps(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:

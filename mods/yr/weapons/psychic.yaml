@@ -21,6 +21,19 @@ DominatorBlast:
 		ValidTargets: Ground, Water
 		DamageTypes: ExplosionDeath
 
+# The genetic mutator's blast (D-090), which its power sets off at the target, and whose death type makes the soldiers
+# it kills mutate (D-091); its damage is the original engine's; the rules import gives it the spread, falloff and
+# Versus of the warhead the game's files name; until then the spread and falloff are placeholders and the Versus the
+# default, as the dominator's blast's are.
+MutateExplosion:
+	ValidTargets: Ground, Water
+	Warhead@1Dam: SpreadDamage
+		Range: 0, 1c512
+		Falloff: 100, 50
+		Damage: 10000
+		ValidTargets: Ground, Water
+		DamageTypes: MutationDeath
+
 # The initiate's psychic blast, which sets what it hits alight. Its damage, reload, range and Versus come from the
 # importer, and it is silent until M5 maps the original's sounds. The elite blast and the two fired from a building
 # inherit it, as the conscript's do its carbine.
@@ -40,3 +53,22 @@ UCPsychicJab:
 
 UCElitePsychicJab:
 	Inherits: PsychicJabE
+
+# The chaos drone's gas (docs/design/berserk-gas.md): it bursts at the drone's own cell and sends the units around it
+# berserk for as many ticks as its damage, scaled by falloff and Versus as damage would be. Its damage, reload, range
+# and Versus come from the importer; its spread and falloff are placeholders until M5, and its burst is upstream's
+# psychic wave until the art import brings the original's (D-126). Its target type, which ^Berserkable gives, keeps the
+# drone from bursting it at what it can't send berserk, which it would then never leave: the gas kills nothing.
+ChaosAttack:
+	ReloadDelay: 100
+	Range: 3c0
+	ValidTargets: Berserkable
+	Projectile: AreaFire
+	Warhead@1Dam: Berserk
+		Condition: berserk
+		Damage: 200
+		Spread: 1c0
+		Falloff: 100, 100, 100, 50, 0
+	Warhead@2Eff: CreateEffect
+		Explosions: psi_wave
+		ImpactActors: false

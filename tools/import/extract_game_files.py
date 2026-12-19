@@ -41,15 +41,14 @@ from output_paths import OutputPathError, check_output_path
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 GAME_FILES = ("rulesmd.ini", "artmd.ini", "rules.ini", "art.ini", "ra2md.csf")
 
-UNHANDLED = "Unhandled exception. "
-"""How .NET opens the line that names the exception which ended a program."""
-
 
 class ExtractError(RuntimeError):
     """The engine could not extract the files."""
 
 
 Runner = Callable[..., subprocess.CompletedProcess[str]]  # subprocess.run's shape
+# What .NET prints before the exception that ended a program, on the same line.
+_UNHANDLED = "Unhandled exception. "
 
 
 def utility_command(repo_root: pathlib.Path, mod: str, arguments: Sequence[str], dotnet: str) -> list[str]:
@@ -97,7 +96,7 @@ def utility_stdout(
     if completed.returncode != 0:
         raise UtilityError(
             f"the engine utility failed (exit {completed.returncode}): "
-            f"{_complaint(completed.stderr, completed.stdout)}"
+            f"{_reason(completed.stderr, completed.stdout)}"
         )
     return completed.stdout
 
@@ -118,14 +117,14 @@ def run_utility(
         raise ExtractError(str(error)) from error
 
 
-def _complaint(*streams: str) -> str:
-    """The line that says what went wrong: .NET's on the exception that ended the utility, which a stack trace
-    follows, or else the last non-blank line of the first stream that has one, or "no output"."""
+def _reason(*streams: str) -> str:
+    """Why a run failed, by the first stream that isn't blank: the exception that ended it, which a stack
+    trace follows, else the stream's last line. "no output" if every stream is blank."""
     for stream in streams:
         lines = [line.strip() for line in stream.splitlines() if line.strip()]
         for line in lines:
-            if line.startswith(UNHANDLED):
-                return line.removeprefix(UNHANDLED)
+            if line.startswith(_UNHANDLED):
+                return line.removeprefix(_UNHANDLED)
         if lines:
             return lines[-1]
     return "no output"

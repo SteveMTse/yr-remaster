@@ -1,0 +1,75 @@
+# The Magnetron's beams, a veteran's too, with numbers of the test's own. The tractor beam hits a vehicle every 18
+# ticks within nine cells, so a hit holds it for 36, and the second beam hits a building every 25 ticks within six
+# cells. Each beam's own damage is nothing, and a warhead of the test's adds its damage whatever the target's armour: 3
+# a hit to a vehicle, 40 to a building. A wave lands on its target's centre, not on the actor, so the test's warhead
+# spreads its damage from there, as the beams' own warheads do. No beam but hangs-in-reach's has a minimum range.
+TractorBeam:
+	Range: 9c0
+	MinRange: 0c0
+	ReloadDelay: 18
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+	Warhead@test: SpreadDamage
+		Spread: 64
+		Damage: 3
+		ValidTargets: Vehicle, Lifted
+
+TractorBeamE:
+	Range: 9c0
+	MinRange: 0c0
+	ReloadDelay: 18
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+# It can't fire at a tank within two and a half cells, a cell farther out than the tank would hang.
+FarTractorBeam:
+	Inherits: TractorBeam
+	MinRange: 2c512
+
+MagneticWave:
+	Range: 6c0
+	ReloadDelay: 25
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+	Warhead@test: SpreadDamage
+		Spread: 64
+		Damage: 40
+		ValidTargets: Structure
+
+MagneticWaveE:
+	Range: 6c0
+	ReloadDelay: 25
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+# The test tank's gun hits a ground target at once, for 10 every 20 ticks, within four cells.
+BeamTestGun:
+	ValidTargets: Ground, Water
+	Range: 4c0
+	ReloadDelay: 20
+	TargetActorCenter: true
+	Projectile: InstantHit
+	Warhead@1Dam: TargetDamage
+		Damage: 10
+		ValidTargets: Ground, Water
+
+# air-target's guns, of which the case asks only what each may aim at. The air gun fires in transport-shot-down and
+# miner-shot-down, where one hit kills what hangs.
+BeamGroundGun:
+	ValidTargets: Ground
+	Range: 12c0
+	ReloadDelay: 20
+	Projectile: InstantHit
+	Warhead@1Dam: TargetDamage
+		Damage: 1
+		ValidTargets: Ground
+
+BeamAirGun:
+	ValidTargets: Air
+	Range: 12c0
+	ReloadDelay: 20
+	TargetActorCenter: true
+	Projectile: InstantHit
+	Warhead@1Dam: TargetDamage
+		Damage: 1000
+		ValidTargets: Air

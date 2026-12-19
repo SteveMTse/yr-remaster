@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Writes soldiers' and buildings' animations from the game's art rules into two git-ignored sequences files.
+"""Writes soldiers', buildings' and effects' animations from the game's art rules into three git-ignored
+sequences files.
 
-The soldiers and buildings are those in tools/import/art_sequences.toml, which also gives the soldiers'
-animation speeds: the art rules don't. A building's build-up and loops come from its art rules and the frame
-counts of the SHP files they play. Both outputs hold frame numbers from the game's files, so neither is
-committed: mods/yr/mod.yaml loads them after the committed sequences, which name each image's files. Without
-the game's files, run_imports.py writes placeholders in their place. See docs/design/m3a-rules.md.
+The soldiers, buildings and effects are those in tools/import/art_sequences.toml, which also gives the
+soldiers' animation speeds: the art rules don't. A building's build-up and loops come from its art rules and
+the frame counts of the SHP files they play; an effect's animation, or a gas particle it spawns, from the art
+rules and the rules (D-126). The outputs hold frame numbers and file names from the game's files, so none is
+committed: mods/yr/mod.yaml loads them after the committed sequences, which name the soldiers' and buildings'
+files. Without the game's files, run_imports.py writes placeholders in their place. See
+docs/design/m3a-rules.md.
 """
 
 from __future__ import annotations
@@ -20,13 +23,17 @@ from typing import Any
 
 import art_sequences
 import building_sequences
+import effect_sequences
 import miniyaml
+import particles
 import shp
 from art_sequences import ArtSequenceError
 from building_sequences import Building, BuildingSequence, BuildingSequenceError
+from effect_sequences import Effect, EffectSequenceError
 from ini import IniError, IniFile, read_ini
 from miniyaml import MiniYamlError
 from output_paths import OutputPathError, check_output_path, write_atomically
+from particles import AnimationKey, ParticleError
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 LIST = REPO_ROOT / "tools" / "import" / "art_sequences.toml"
@@ -43,11 +50,12 @@ class SequenceImportError(ValueError):
 
 @dataclass(frozen=True)
 class ArtList:
-    """The committed list: each sequence's milliseconds a frame, the soldiers, and the buildings."""
+    """The committed list: each sequence's milliseconds a frame, the soldiers, buildings and effects."""
 
     ticks: dict[str, int]
     images: tuple[tuple[str, str], ...]
     buildings: tuple[Building, ...]
+    effects: tuple[Effect, ...] = ()
 
 
 def load_list(text: str) -> ArtList:
@@ -59,6 +67,7 @@ def load_list(text: str) -> ArtList:
         ticks=ticks,
         images=_load_images(_rows(document["infantry"], "list: infantry")),
         buildings=_load_buildings(_rows(document["building"], "list: building")),
+        effects=_load_effects(_rows(document["effect"], "list: effect")) if "effect" in document else (),
     )
 
 
@@ -76,10 +85,11 @@ def _names(keys: Iterable[str]) -> str:
 
 
 def _require_tables(document: dict[str, Any]) -> None:
-    """Refuse a list whose tables aren't exactly building, infantry and ticks."""
-    if sorted(document) != ["building", "infantry", "ticks"]:
+    """Refuse a list whose tables aren't building, infantry and ticks, and maybe effect."""
+    if sorted(document.keys() - {"effect"}) != ["building", "infantry", "ticks"]:
         raise SequenceImportError(
-            f"list: expected the tables building, infantry and ticks, found {_names(document)}"
+            "list: expected the tables building, infantry and ticks, and maybe effect, "
+            f"found {_names(document)}"
         )
 
 
@@ -93,13 +103,18 @@ def _load_ticks(table: object) -> dict[str, int]:
         if name not in SEQUENCE_NAMES:
             raise SequenceImportError(f"list: ticks: {name}: not a sequence name")
 
-        # TOML's true and false are Python bools, which are ints.
-        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-            raise SequenceImportError(f"list: ticks: {name}: not a whole number above 0")
-
-        ticks[name] = value
+        ticks[name] = _positive(value, f"list: ticks: {name}")
 
     return ticks
+
+
+def _positive(value: object, where: str) -> int:
+    """The whole number above 0 that `where` names."""
+    # TOML's true and false are Python bools, which are ints.
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise SequenceImportError(f"{where}: not a whole number above 0")
+
+    return value
 
 
 def _rows(value: object, where: str) -> list[dict[str, Any]]:
@@ -176,20 +191,73 @@ def _load_building_sequences(value: object, where: str) -> tuple[BuildingSequenc
     sequences: list[BuildingSequence] = []
     for number, entry in enumerate(_rows(value, f"{where}: sequence"), start=1):
         at = f"{where} sequence {number}"
-        if sorted(entry) != ["file", "key", "name"]:
+        if sorted(entry.keys() - {"whole", "depth"}) != ["file", "key", "name"]:
             raise SequenceImportError(f"{at}: expected the keys file, key and name, found {_names(entry)}")
 
         name = _text(entry, "name", at)
         key = _text(entry, "key", at)
         file_name = _text(entry, "file", at)
+        whole = _whole(entry, key, at)
+        depth = _positive(entry["depth"], f"{at}: depth") if "depth" in entry else None
         # A repeated name would replace the earlier sequence in the output.
         earlier = first_sequence.setdefault(name, number)
         if earlier != number:
             raise SequenceImportError(f"{at}: name {name} repeats sequence {earlier}")
 
-        sequences.append(BuildingSequence(name=name, key=key, file=file_name))
+        sequences.append(BuildingSequence(name=name, key=key, file=file_name, whole=whole, depth=depth))
 
     return tuple(sequences)
+
+
+def _whole(entry: dict[str, Any], key: str, where: str) -> bool:
+    """Whether the row plays its animation's frames before the loop too: `whole`, which is true or absent."""
+    if "whole" not in entry:
+        return False
+
+    if entry["whole"] is not True:
+        raise SequenceImportError(f"{where}: whole: not true")
+
+    if key == building_sequences.BUILDUP_KEY or key in building_sequences.BODY_FRAMES:
+        raise SequenceImportError(f"{where}: whole: {key} is no animation with a loop")
+
+    return True
+
+
+def _load_effects(rows: list[dict[str, Any]]) -> tuple[Effect, ...]:
+    """Each row's image, animation and link of the animation's chain, in file order."""
+    first_row: dict[str, int] = {}
+    effects: list[Effect] = []
+    for number, row in enumerate(rows, start=1):
+        where = f"list: effect row {number}"
+        if not {"animation", "image"} <= row.keys() <= {"animation", "image", "link"}:
+            raise SequenceImportError(
+                f"{where}: expected the keys animation and image, and maybe link, found {_names(row)}"
+            )
+
+        image = _text(row, "image", where)
+        _note_image(first_row, image, number, where)
+        effects.append(Effect(image=image, animation=_animation_key(row, where), link=_link(row, where)))
+
+    return tuple(effects)
+
+
+def _animation_key(row: dict[str, Any], where: str) -> AnimationKey:
+    """The rules key a row names its animation by, as `[Section] Key`."""
+    try:
+        return particles.animation_key(_text(row, "animation", where))
+    except ParticleError as error:
+        raise SequenceImportError(f"{where}: animation: {error}") from error
+
+
+def _link(row: dict[str, Any], where: str) -> int:
+    """An effect row's link of its animation's chain: the animation itself without one."""
+    links = (effect_sequences.ANIMATION, particles.SPAWNED, particles.LEFT_BEHIND)
+    link = row.get("link", effect_sequences.ANIMATION)
+    # TOML's true and false are Python bools, which are ints.
+    if isinstance(link, bool) or link not in links:
+        raise SequenceImportError(f"{where}: link: not one of {', '.join(map(str, links))}")
+
+    return int(link)
 
 
 def import_sequences(art: IniFile, listed: ArtList) -> miniyaml.Tree:
@@ -277,6 +345,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="the game's art rules (default: generated/extract/artmd.ini, written by extract_game_files.py)",
     )
     parser.add_argument(
+        "--rules",
+        type=pathlib.Path,
+        default=REPO_ROOT / "generated" / "extract" / "rulesmd.ini",
+        help="the game's rules, for the gas particles (default: generated/extract/rulesmd.ini)",
+    )
+    parser.add_argument(
         "--list",
         type=pathlib.Path,
         default=LIST,
@@ -303,31 +377,42 @@ def _build_parser() -> argparse.ArgumentParser:
         default=REPO_ROOT / "mods" / "yr" / "sequences" / "imported" / "structures.yaml",
         help="the buildings' sequences file to write (default: mods/yr/sequences/imported/structures.yaml)",
     )
+    parser.add_argument(
+        "--effects-output",
+        type=pathlib.Path,
+        default=REPO_ROOT / "mods" / "yr" / "sequences" / "imported" / "effects.yaml",
+        help="the effects' sequences file to write (default: mods/yr/sequences/imported/effects.yaml)",
+    )
     parser.add_argument("--dry-run", action="store_true", help="import and report, but write nothing")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Import the listed soldiers' and buildings' animations and write both sequences files."""
+    """Import the listed soldiers', buildings' and effects' animations and write the three sequences files."""
     args = _build_parser().parse_args(argv)
 
     try:
-        check_output_path(args.output, REPO_ROOT)
-        check_output_path(args.buildings_output, REPO_ROOT)
+        for output in (args.output, args.buildings_output, args.effects_output):
+            check_output_path(output, REPO_ROOT)
         listed = load_list(args.list.read_text(encoding="utf-8"))
         art = read_ini(args.art)
         tree = import_sequences(art, listed)
         counts = _frame_counts(args.files, building_sequences.files(listed.buildings))
         building_tree = building_sequences.import_buildings(art, listed.buildings, counts)
-        text = miniyaml.render(tree, HEADER)
-        building_text = miniyaml.render(building_tree, HEADER)
+        effect_tree = effect_sequences.import_effects(art, read_ini(args.rules), listed.effects)
+        texts = {
+            args.output: miniyaml.render(tree, HEADER),
+            args.buildings_output: miniyaml.render(building_tree, HEADER),
+            args.effects_output: miniyaml.render(effect_tree, HEADER),
+        }
         if not args.dry_run:
-            write_atomically(args.output, text)
-            write_atomically(args.buildings_output, building_text)
+            for path, text in texts.items():
+                write_atomically(path, text)
     except (
         SequenceImportError,
         ArtSequenceError,
         BuildingSequenceError,
+        EffectSequenceError,
         IniError,
         MiniYamlError,
         OutputPathError,
@@ -339,7 +424,8 @@ def main(argv: list[str] | None = None) -> int:
     verb = "would write" if args.dry_run else "wrote"
     print(f"{len(tree)} images, {_sequence_count(tree)} sequences")
     print(f"{len(building_tree)} buildings, {_sequence_count(building_tree)} sequences")
-    print(f"{verb} {args.output} and {args.buildings_output}")
+    print(f"{len(effect_tree)} effects")
+    print(f"{verb} {args.output}, {args.buildings_output} and {args.effects_output}")
     return 0
 
 

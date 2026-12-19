@@ -5,20 +5,29 @@ _Claude Code updates this file at the end of every session and every milestone._
 ## Current
 
 - **Milestone:** M4 (the Yuri faction) is under way. M4a, mind control, is merged into
-  `main` (#25, #26), and so is M4b, the economy (the grinder, and the slave miner with its
+  `main` (#25, #26), and so are M4b, the economy (the grinder, and the slave miner with its
   slaves and its deployed form), as four PRs (#33 to #36, [report](reports/M4b.md)), and
   M4c, the Yuri side itself, as two (#37, #38, [report](reports/M4c.md)). M4d, the side's
-  infantry, is under way. M0 to M3 are merged into `main` (PRs #3 to #24).
+  infantry and its power, is finished and up for merge ([report](reports/M4d.md)). M0 to M3
+  are merged into `main` (PRs #3 to #24).
 - **Branch:** `m4d-yuri-infantry`, on `main`.
-- **Next action:** M4d's test maps `yuri-reactor`, `yuri-vats` and `yuri-infantry`
-  ([design](design/yuri-infantry.md)): play each, then its breaks; then the screenshots,
-  the reviews and the report.
+- **In parallel (D-087):** M4e, M4f and M4g are finished and up for merge too, with M5's first
+  part, as one stack of PRs: M4d (#40), M5a (#39, #41, #42), M4e (#43 to #45), M4f (#46 to
+  #50) and M4g (#51 to #53), then M6a's three. They merge in that order. M5 and M7 go on, each
+  on a branch of its own in worktrees under the main checkout's git-ignored
+  `build/worktrees/`; M6's batch waits for Wenbo's pick of the art style.
+- **The pause of 16 to 18 December:** Wenbo paused all work to save the plan's allowance, and
+  started it again on the evening of 18 December. In between, the local models worked through
+  a queue of their own, on drafts for M4e to M11 and reviews of committed code. None of it
+  is in the tree, and none goes in before Claude has reviewed, built and tested it. The
+  direction for whoever continues is in the main checkout's git-ignored `build/HANDOFF.md`.
 - **The local-model runner** (`tools/llm/continuation.py`) is merged into `main` as six PRs
   (#27 to #32), and runs the delegations.
 - **Sizes:** M3 went past double PLAN.md's estimate: M3a came to about 10,400 changed lines,
   M3b to about 5,970 and M3c to about 7,650. M4a came to 5,901 changed lines of code and
   tests, M4b to 8,411 and M4c to 5,107, past the ~3,000 lines at which a PR is split
-  (CLAUDE.md §7a), so M4a went up as two PRs, M4b as four and M4c as two.
+  (CLAUDE.md §7a), so M4a went up as two PRs, M4b as four and M4c as two. M4d came to
+  2,950 changed lines of code and tests, one PR.
 
 ## Milestones
 
@@ -29,9 +38,9 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M2 | Engine, yr skeleton, importers | ✅ merged (#5) | [M2](reports/M2.md) |
 | M2b | Metal renderer in Swift (D-013, D-014) | ✅ merged (#6–#14) | [M2b](reports/M2b.md) |
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
-| M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d in progress | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md) |
-| M5 | Skirmish complete + fidelity | ⬜ | |
-| M6 | HD art | ⬜ | |
+| M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
+| M5 | Skirmish complete + fidelity | 🟡 in progress, beside M4 (D-087) | |
+| M6 | HD art | 🟡 M6a up for merge (D-087); M6b waits for your pick of the art style | [M6a](reports/M6a.md) |
 | M7 | Campaign framework + YR Allied | ⬜ | |
 | M8 | YR Soviet campaign | ⬜ | |
 | M9 | RA2 Allied campaign | ⬜ | |
@@ -44,17 +53,18 @@ _Claude Code updates this file at the end of every session and every milestone._
 ## Current milestone tasks (M4d)
 
 - [x] Design note `design/yuri-infantry.md`, each edge case with its test-map case;
-      D-084 to D-086
-- [x] Importer: the bio reactor's power for each occupant
+      D-084 to D-086, and D-088 after the review; D-087 builds M4e to M6 beside it
+- [x] Importer: the bio reactor's power for each occupant, and a building drawn from its
+      art sized from the same foundation (D-088)
 - [x] The bio reactor, the cloning vats on the Yuri side, the initiate and the two dogs;
       the crews and the dominator's survivors
-- [ ] Test maps for the reactor, the vats and the infantry, each case shown to fail when
-      what it checks is broken
-- [ ] Every commit built and tested on its own, `pytest` in a clean tree as CI runs it;
+- [x] Test maps for the reactor, the vats and the infantry, 28 cases, each but the three
+      that only the engine's code decides shown to fail when what it checks is broken
+- [x] Every commit built and tested on its own, `pytest` in a clean tree as CI runs it;
       every test map on the last commit
-- [ ] Screenshots; the independent reviews and their fixes; report; PRs
+- [x] Screenshots; the independent reviews and their fixes; report; PR
 
-M4c's report plans M4d; M3c's report outlines M4e to M4g.
+M3c's report outlines M4e to M4g, which D-087 builds beside M5 and M6.
 
 ## M5 tasks
 
@@ -75,12 +85,123 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
       with the new turn rates
 - [x] M5a: three review rounds (the last approves), M4d merged in, every commit checked,
       `docs/reports/M5a.md`; PR open against `m4d-yuri-infantry`
-- [x] M5b: committed on `m5b-combat-checks` (stacked on M5a): `combat.py` and its tests, the
-      `combat` subcommand with a committed report of tallies only (D-130), the combat map
-- [ ] M5b: the map plays all its duels (arenas laid out for the isometric grid; infantry take
-      full damage while prone); at least 40 duels pass; breaks of damage, reload and armour
-      shown caught; reviews, report, PR
+- [x] M5a: a fourth and a fifth review asked for changes: the diff accounts for every key of the
+      sections it answers for, by the importer's own record, and for the keys they leave out
+      (D-135), in the rules as they load; each committed reason says what it doesn't compare.
+      The sixth approves the three parts, and its smaller findings are fixed
+- [ ] M5a: three stacked PRs, to be merged together and in order once M4d is on `main`: #39, then
+      the later reviews' fixes on `m5a-2-every-key` and `m5a-3-fifth-review`
+- [x] M5b, on `m5b-combat-checks`: the combat map (`cases.lua`, `combat.lua`), `tools/fidelity/combat.py`,
+      the report's renderers and the `combat` subcommand; three reviews and their fixes
+- [ ] M5b: the map and its three breaks on the stack's last build, the last look of the review, report, PR
 - [ ] M5c to M5f
+
+## M4e tasks
+
+M4e, mutation, brute and reveal, ran beside M4d (D-087). It goes up as three stacked PRs, to be
+merged in order after M4d and M5a: `m4e-1-mutation-mechanics` (the design and the code),
+`m4e-2-test-maps` (the test maps and the first review's fixes) and `m4e-mutation-reveal` (the
+later reviews' fixes and the [report](reports/M4e.md)).
+
+ - [x] Design notes: `docs/design/genetic-mutation.md`, `brute.md`, `psychic-reveal.md`;
+       D-090 to D-099
+ - [x] Interfaces as compiling stubs, then core tests: `DetonateWeaponPower`,
+       `MutatesOnDeath` and its effect, `RevealsAttackOrders`, the dashed line, the
+       scripting properties
+ - [x] Implementations delegated to the local models and reviewed
+ - [x] Importer rows (NotHuman, Crushable, GuardRange, the mutator's weapon and its mode, the
+       sensor's two ranges, the reveal's radius, the powers) with their tests; art rows
+ - [x] Rules: `brute`, `yagntc`, `napsis` on the Yuri side, `camera.psychicreveal`,
+       weapons, sequences; the AI's lists; two lints, for death animations and the
+       mutation's search range
+ - [x] Test maps `genetic-mutation` (20 cases), `brute` (9) and `psychic-reveal` (12),
+       each case shown to fail under a break, or named in the report where none can show it;
+       the mutator and the sensor added to `yuri-infantry`'s crew check
+ - [x] Every commit checked; screenshots; four independent reviews and their fixes; report
+ - [x] Every test map once on the whole stack, at M4g's tip ([M4g's report](reports/M4g.md))
+ - [ ] PRs merged in order once M4d and M5a are on `main`, CI is green and every test map has passed
+       at M4g's tip; `make import` after part 1 and again after part 3
+
+## M4f tasks
+
+M4f, the Yuri side's vehicles and ships (D-087): the gattlings, the tractor beam, the tank
+bunker, the submarine and its missile, and ships' repair at a naval yard. It is finished
+([report](reports/M4f.md)) and goes up as five stacked PRs on M4e's, to be merged in order:
+`m4f-1-gattling-ship-repair`, `m4f-2-gattling-boomer`, `m4f-3-tank-bunker`,
+`m4f-4-magnetron` and `m4f-vehicles-ships`.
+
+- [x] Gattlings (`YTNK`, `YAGGUN`): design note `design/gattling.md`, D-100 and D-101; the
+      trait and its rate, their tests; the importer's `[[gattling]]` row; the rules, art and
+      the AI's lists; test map `gattling`, each case shown to fail when what it checks is
+      broken
+- [x] The submarine and its missile (`BSUB`, `CMISL`), test map `boomer`; ships' repair beside
+      a naval yard (D-102), test map `ship-repair`
+- [x] The tank bunker (`NATBNK`): design note `design/tank-bunker.md`, D-104 and D-105; the
+      bunker's and the vehicle's traits, the move wrapper and the click properties for test
+      maps; the importer's bonus and removal rows; test map `tank-bunker` and its breaks
+- [x] The tractor beam (`TELE`): design note `design/tractor-beam.md`, D-106 to D-111; the
+      lift's trait and motion, the beam's warhead, the lint and their tests; the importer's
+      `[[unit_weapon]]` rows, the jumpjet rows and their three conversions; test map
+      `tractor-beam` and its breaks
+- [x] Every commit built and tested on its own, `pytest` in a clean tree as CI runs it, CI's
+      own targets at each part's tip; M4f's five maps on its last part. Every map of the mod is
+      played once more on the tip of M4's stack, in M4g
+- [x] Screenshots; four independent reviews and their fixes; report
+- [ ] The five PRs merged in order, after M4e's
+
+## M4g tasks
+
+M4g, the effects left behind (D-087): the chaos drone's gas, the virus's poison cloud and the
+floating disc's drain. It is finished ([report](reports/M4g.md)) and goes up as three stacked
+PRs on M4f's, to be merged in order: `m4g-1-berserk-gas`, `m4g-2-virus-cloud` and
+`m4g-effects`.
+
+- [x] The berserk gas (`CAOS`): design note `design/berserk-gas.md`, D-120 and D-121; the gas's
+      warhead, the berserk unit, the area fire, the lint and their tests; the importer's rows for
+      its time and its immunities; the drone and the AI's lists; test map `berserk-gas`
+- [x] The poison cloud (`VIRUS`): design note `design/virus-cloud.md`, D-122 and D-123; the gas
+      puffs, their motion and their cell's damage, their tests; the importer's `[[gas]]` and
+      `[[effect]]` rows, D-126 and D-128; test map `virus-cloud`
+- [x] The drain (`DISK`): design note `design/disc-drain.md`, D-124, D-125 and D-127; the drain's
+      warhead and the drainable buildings, their tests; the importer's `[[drain]]` row; the disc,
+      its dome and the AI's lists; test map `disc-drain`
+- [x] A template's heirs that don't want it are reported (D-129); the slaves that a beam or the gas
+      interrupts as they unload go back to work, two more cases of `slave-miner`
+- [x] Each case that a break of the rules can fail fails under its break, 42 of them; the rest are
+      named in the report
+- [x] Every commit built and tested on its own; CI's own targets at each part's tip; every
+      self-checking map of the mod once on M4's whole stack, 49 maps
+- [x] Screenshots; five independent reviews and their fixes; report
+- [ ] The three PRs merged in order, after M4f's; `make import` after each
+
+## M6 tasks
+
+M6, the HD art pipeline, runs beside M4 (D-087), in two parts with Wenbo's pick of the art
+style between them ([design](design/hd-art.md)).
+
+M6a, the pipeline and the pick ([report](reports/M6a.md)), goes up as three stacked PRs on
+M4g's: `m6a-1-formats`, `m6a-2-palette-way` and `m6a-3-batch-memory`.
+
+- [x] Design note `design/hd-art.md` and the format spec `design/classic-art-formats.md`
+- [x] Decoders (PAL, SHP, TMP), Scale2x, colour maths, scenes, sheet, upscaler adapters and the
+      prototype driver, with tests on synthetic sprites
+- [x] Real-ESRGAN's ncnn build in `build/upscalers/`; MetalFX tool `yr-metalfx-upscale`
+- [x] First sheet, 16 December; the first review found its frames misplaced, its edges coarse
+      and its batch able to keep old art, so **it is not to be judged by**
+- [x] The review's fixes; HD art stays in the game's palettes and formats (D-160); estimate of
+      the texture memory at x1, x2 and x4
+- [x] The second review's fixes; the new sheet of 19 December, with a walk cycle, and beside it
+      the same pictures in the models' own colours
+- [x] The third and fourth reviews and their fixes; report
+- [ ] The three PRs merged in order, after M4g's
+- [ ] **Stop: Wenbo picks the art style** from the new sheet, which he has
+
+M6b, the batch and the run time, after the pick:
+
+- [ ] Batch and its list of files; the world's render scale (engine patch 0060); HD sprites and
+      terrain (0061); the setting
+- [ ] Player colour and edges in HD (screenshots); texture memory measured at x2 and x4
+- [ ] Reviews, report, PR
 
 ## Left for later
 
@@ -105,16 +226,25 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
   original's.
 - **Which transports take the slave miner** (D-077), whether the AI grinds, and M4b's
   choices that ModEnc doesn't settle: M5's faithfulness pass.
-- **Ships' repair at a naval yard:** no ship reaches a naval yard's dock, of any side,
-  upstream's included, so none is repaired there; the Yuri yard takes the orders. M4f, with
-  the ships, weighing the engine's `RepairableNear`, which repairs a ship within reach of
-  the yard as the RA mod's ships are.
+- **The M4d note's open questions** (the reactor's occupants on its death and under damage,
+  who may board it, whether the vats copy every soldier), the vats' cash for a soldier who
+  walks in, an initiate aboard an IFV, every side's crews (D-085, D-086), and the initiate's
+  voice and its blast's sound and the dogs' own voices: M5's faithfulness pass.
+- **Test maps play on the OpenGL fallback**, whose Apple layer sometimes kills a game
+  before its script starts (exit 139: 18 of the 2,120 runs whose logs remain, from 12 to
+  16 December, ten of them on the 16th, when six sessions and the local models shared the
+  Mac's memory); the parallel tracks play such a game again (`build/parallel/README.md`).
+- **`yuri-base` waits a fixed three seconds** before it packs the Yuri yard up, for the
+  yard's build-up, whose length the import gives; offering the pack-up until it takes, as
+  `sale-ejects-alive` now offers its sale, would end that dependence.
 - **CI's Python tools aren't pinned** (M4c's report): `requirements-dev.txt` gives only the
   lowest versions, so a new release of `ruff` or `mypy` can fail a PR on code it didn't
   change; pinning them, and raising them on purpose, is a change of its own.
 
 ## Blockers / waiting on Wenbo
 
+- **M6's upscaler and style:** its batch waits for your pick, as PLAN.md asks. The comparison
+  sheet of 16 December placed some images wrongly, so pick from the new one that M6 sends.
 - **`make import` after pulling `main`:** since M4c, `make` requires the lobby's flags
   image, which the import writes from your files.
 - **The Yuri flag's layout (D-082),** a visual choice: the original's icon keeps its emblem
@@ -155,4 +285,5 @@ Checked 2026-12-11 on the MacBook Pro (Apple M5 Max, 64 GB).
 | ShellCheck / Luacheck / Lua | 0.12.0 / 1.2.0 / 5.5.1 (`luac -p` for `make check-scripts`) | |
 | LM Studio / `lms` | 0.4.30+2, server on `localhost:1234` | |
 | Model | `qwen4-35b-a3b-uncensored`, loaded with 128k context, 1 slot (D-010) | reasoning model; ~37 GiB resident |
+| HD upscalers (M6) | `realesrgan-ncnn-vulkan` 20220424 (Real-ESRGAN v0.2.5.0, universal), in a worktree's `build/upscalers/`; MetalFX through `yr-metalfx-upscale` (Swift package, macOS 15 API) | checked 2026-12-16; D-161 |
 | Other delegation machines | MacBook Pro (2) at `MacBook-Pro-2.local:12345` (Qwen 35B, 8K, 4 slots); Mac mini at `wenbo-mac-mini-2024.local:1234` (Gemma 26B, 8K, 4 slots) | all three LM Studios are linked, so any server reaches any loaded model; see `docs/LOCAL_LLM.md`; checked 2026-12-12 with `lms ps` |

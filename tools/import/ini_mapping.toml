@@ -4,11 +4,15 @@
 #
 # [[actor]] rows apply to the sections named in the actor lists. A row sets `field` of
 # `trait` only when the actor's resolved rules already have exactly that trait key.
-# An optional `lists` limits a row to the types found first in those lists.
+# An optional `lists` limits a row to the types found first in those lists. An optional `default`,
+# which [[weapon]] and [[damage_warhead]] rows take too, is what the original reads where a section
+# leaves the key out, as the format's public documentation gives it: the import writes nothing for such
+# a section, and the faithfulness harness compares the default with what our rules say there.
 # [[actor_weapon]] rows do the same with a key of the weapon an actor names with `weapon`,
 # read from that weapon's own section.
 # [[removal]] rows take `traits` away from an actor whose section sets the flag `ini` to
-# `removes_if`, false unless the row gives it.
+# `removes_if`, false unless the row gives it. The first trait is the ability itself, and `lists` the
+# lists whose types have it unless the flag takes it away, which the harness checks our actors for.
 # [[weapon]] rows set fields of the weapon itself, for sections that have a Warhead key.
 # [[damage_warhead]] rows set fields of the weapon's one damage warhead; the importer also
 # sets that warhead's Versus from the Verses of the INI warhead the weapon names, unless that
@@ -31,13 +35,25 @@
 # and the carrier's own power is on (D-084).
 # [[flag_inherit]] rows make each actor of `list` whose section's `ini` reads as `inherits_if`,
 # a missing flag reading as `default`, inherit `template` under `key`.
-# [[general]] rows set `field` of every actor's `trait` from a key of [General]; a row's
-# `with_trait` limits it to the actors that also have that trait.
+# [[general]] rows set `field` of every actor's `trait` from a key of [General], or of the
+# section a row names with `section`; a row's `with_trait` limits it to the actors that also
+# have that trait.
 # [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's Verses, come
 # from [General]'s keys under `prefix`.
+# [[unit_weapon]] rows fill `weapon`, a weapon of ours named for what it does, with the values
+# of the weapon the section of `actor` names with the key `ini`, as the [[weapon]] and
+# [[damage_warhead]] rows fill a weapon of ours named as the original's.
+# [[gas]] rows name a gas particle by the rules key of the animation that spawns it and its `link` of that animation's
+# chain, 1 for the one the animation spawns and 2 for the one that leaves behind, and our two weapons for it: `weapon`,
+# whose SpawnGas warhead releases the puffs, and `pulse`, which each puff fires.
+# [[drain]] rows set what a disc's drain takes from the owner of each building of `list` whose section sets the flag
+# `ini`, on its `trait`: money from one that sets the flag `refinery`, at the rate of [`section`]'s `amount` and
+# `interval`, and its power if its `power` isn't negative.
 
 actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"]
-damage_warheads = ["SpreadDamage", "TargetDamage"]
+# A berserk warhead's damage is how long it sends a unit berserk, scaled as damage is (D-120); a cell's
+# damage is a gas puff's on the cell it is over (D-123).
+damage_warheads = ["SpreadDamage", "TargetDamage", "Berserk", "CellDamage"]
 
 # A warhead that sets one of these flags does no harm with its weapon's Damage, which means
 # something else: a control weapon's is how many units it holds (D-056). Such a weapon's damage
@@ -55,12 +71,14 @@ ini = "Cost"
 trait = "Valued"
 field = "Cost"
 conversion = "integer"
+default = "0"
 
 [[actor]]
 ini = "Sight"
 trait = "RevealsShroud"
 field = "Range"
 conversion = "cells"
+default = "1"
 
 [[actor]]
 ini = "Speed"
@@ -109,6 +127,7 @@ ini = "Power"
 trait = "Power"
 field = "Amount"
 conversion = "integer"
+default = "0"
 
 # How much a harvester or a slave carries: Storage counts the bales of a load, as Capacity does.
 [[actor]]
@@ -116,6 +135,7 @@ ini = "Storage"
 trait = "StoresResources"
 field = "Capacity"
 conversion = "integer"
+default = "0"
 
 [[actor]]
 ini = "BuildLimit"
@@ -130,6 +150,7 @@ trait = "RequiresBuildableArea"
 field = "Adjacent"
 conversion = "integer"
 lists = ["BuildingTypes"]
+default = "3"
 
 # The name an actor shows: UIName names a label of the original's string table, and the
 # string import writes that label under this Fluent key. Upstream's names give way to the
@@ -156,6 +177,7 @@ trait = "Passenger"
 field = "CargoType"
 conversion = "occupier_cargo"
 lists = ["InfantryTypes"]
+default = "no"
 
 # An omni-crusher crushes the vehicles in the class omnicrushable; a resistant vehicle stays only in vehicle.
 [[actor]]
@@ -164,6 +186,7 @@ trait = "Crushable"
 field = "CrushClasses"
 conversion = "omni_crush_classes"
 lists = ["VehicleTypes"]
+default = "no"
 
 # A transport's capacity and a passenger's size are both counted in seats, as the original counts them. A
 # garrison's capacity counts soldiers; the engine's counts weights, so the import reports a heavier occupier.
@@ -180,12 +203,14 @@ trait = "Cargo"
 field = "MaxWeight"
 conversion = "integer"
 lists = ["BuildingTypes"]
+default = "0"
 
 [[actor]]
 ini = "Size"
 trait = "Passenger"
 field = "Weight"
 conversion = "integer"
+default = "1"
 
 # A launcher rebuilds each missile it has launched in this many frames, and so in as many ticks; a
 # carrier (CarrierParent) each aircraft it has lost.
@@ -272,11 +297,13 @@ conversion = "leptons"
 [[removal]]
 ini = "Parasiteable"
 traits = ["Infestable", "Targetable@infestable"]
+lists = ["VehicleTypes"]
 
 # A unit the temporal beams can't erase is no target for them, and nothing freezes it.
 [[removal]]
 ini = "Warpable"
 traits = ["Erasable", "Targetable@erasable", "DamageMultiplier@frozen", "WithTranslucency@frozen"]
+lists = ["InfantryTypes", "VehicleTypes", "BuildingTypes"]
 
 # A unit immune to psionics can't be taken under control, by a controller or by the dominator, so
 # it bears neither's mark. It keeps the arc, with which a controller draws its own arcs.
@@ -290,12 +317,14 @@ traits = [
     "ExternalCondition@dominated",
     "WithIdleOverlay@dominated",
 ]
+lists = ["InfantryTypes", "VehicleTypes"]
 
 # A building that doesn't count as part of its owner's base gives no build area: no other building may be placed
 # near it for its sake.
 [[removal]]
 ini = "BaseNormal"
 traits = ["GivesBuildableArea"]
+lists = ["BuildingTypes"]
 
 # A controller holds as many units as its control weapon's damage, or any number if the weapon has
 # InfiniteMindControl (D-056). One whose rules name no condition to count its units with takes
@@ -372,17 +401,20 @@ conversion = "cells"
 ini = "Burst"
 field = "Burst"
 conversion = "integer"
+default = "1"
 
 # A weapon can't fire at a target closer than this.
 [[weapon]]
 ini = "MinimumRange"
 field = "MinRange"
 conversion = "cells"
+default = "0"
 
 [[damage_warhead]]
 ini = "Damage"
 field = "Damage"
 conversion = "integer"
+default = "0"
 
 # A temporal beam's damage is what it adds towards erasing its target each tick (D-048).
 [[warhead_field]]
@@ -408,6 +440,9 @@ traits = [
     "WeatherControlSupportPower",
     "AirstrikePower",
     "PsychicDominatorPower",
+    # M4e: the genetic mutator's and the psychic reveal's.
+    "DetonateWeaponPower",
+    "SpawnActorPower",
 ]
 
 # The name a support power shows: its section's UIName names a label of the string table, as an
@@ -426,6 +461,9 @@ traits = [
     "WeatherControlSupportPower",
     "AirstrikePower",
     "PsychicDominatorPower",
+    # M4e: the genetic mutator's and the psychic reveal's.
+    "DetonateWeaponPower",
+    "SpawnActorPower",
 ]
 
 # A factory plant discounts the types of one list by UnitsCostBonus. Every plant must name the same
@@ -549,3 +587,292 @@ trait = "Harvester"
 field = "SearchFromProcRadius"
 conversion = "integer"
 with_trait = "SlaveChild"
+
+# M4f: a gattling's stages (D-101, docs/design/gattling.md). A unit whose section sets the flag gets the trait's
+# rates and stage ends, and for each stage a copy of each stand-in armament our rules give it, firing that stage's
+# weapon: Weapon(2N - 1) at the ground and Weapon(2N) at the air for stage N, the elite stand-ins the elite weapons.
+# A copy's condition joins the stand-in's with the stage's, and the stand-ins go. A stage weapon our rules lack is
+# written as one that inherits its stand-in's weapon, which the [[weapon]] rows then give the original's numbers.
+[[gattling]]
+flag = "IsGattling"
+stages = "WeaponStages"
+rate_up = "RateUp"
+rate_down = "RateDown"
+stage_end = "Stage"
+elite_stage_end = "EliteStage"
+weapon = "Weapon"
+elite_weapon = "EliteWeapon"
+trait = "Gattling"
+ground = "Armament@primary"
+air = "Armament@antiair"
+elite_ground = "Armament@elite"
+elite_air = "Armament@antiair-elite"
+
+# M4f: the Boomer's cruise missile, launched as the dreadnought's is (docs/design/boomer.md).
+[[missile]]
+prefix = "CMisl"
+warhead_prefix = "CMisl"
+launcher_weapon = "CruiseLauncher"
+weapon = "CMisl"
+elite_weapon = "CMislE"
+
+# M4e: genetic mutation, the brute and the psychic sensor (docs/design/genetic-mutation.md,
+# docs/design/brute.md, docs/design/psychic-reveal.md).
+
+# A soldier whose section calls it NotHuman neither mutates when the genetic mutator's blast kills it
+# nor dies by the brute's own animation when the brute's blow does (D-091, D-092).
+[[flag_inherit]]
+ini = "NotHuman"
+list = "InfantryTypes"
+inherits_if = true
+default = false
+key = "Inherits@nothuman"
+template = "^NotHuman"
+
+# A soldier whose section says vehicles can't crush it isn't crushed (D-092). As for NotHuman, the
+# flag gives a template, which a soldier and the soldier it inherits in our rules may both take,
+# where a removal written for both would stop the rules loading (D-083).
+[[flag_inherit]]
+ini = "Crushable"
+list = "InfantryTypes"
+inherits_if = false
+default = true
+key = "Inherits@uncrushable"
+template = "^Uncrushable"
+
+# The genetic mutator's blast in its explosion mode, the only one built: [SpecialWeapons] names its
+# warhead, whose spread, falloff and Verses it takes. Files that choose the cell mode, or no mode,
+# keep the hand-written blast, and the import says so (D-090, D-096).
+[[general_weapon]]
+section = "SpecialWeapons"
+prefix = "MutateExplosion"
+weapon = "MutateExplosion"
+spread = true
+requires_flag = "MutateExplosion"
+
+# The psychic reveal's camera sees as far as [CombatDamage] says (D-095, D-096).
+[[general]]
+section = "CombatDamage"
+ini = "PsychicRevealRadius"
+actor = "camera.psychicreveal"
+trait = "RevealsShroud"
+field = "Range"
+conversion = "cells"
+
+# How many cells off a unit looks for an enemy to fire at or to go for (D-092). A type whose section
+# names none looks as far as its weapon reaches, as ours does without a ScanRadius.
+[[actor]]
+ini = "GuardRange"
+trait = "AutoTarget"
+field = "ScanRadius"
+conversion = "integer"
+
+# The psychic sensor shows the attack orders of the enemy units within its radius (D-094), and sees
+# cloaked units as far as its sensors reach (D-093). The sensors' row reads buildings only: a unit's
+# sensors need a flag of their own, which no row reads yet, so the units that detect cloaked ones
+# keep their hand-written reach.
+[[actor]]
+ini = "PsychicDetectionRadius"
+trait = "RevealsAttackOrders"
+field = "Range"
+conversion = "cells"
+
+[[actor]]
+ini = "SensorsSight"
+trait = "DetectCloaked"
+field = "Range"
+conversion = "cells"
+lists = ["BuildingTypes"]
+
+# M4f: a vehicle's bonuses inside a tank bunker, which [CombatDamage] gives every vehicle alike
+# (docs/design/tank-bunker.md): its weapons' damage as a percentage, and how often they fire as the percentage of
+# their reload delay.
+[[general]]
+section = "CombatDamage"
+ini = "BunkerDamageMultiplier"
+trait = "FirepowerMultiplier@bunkered"
+field = "Modifier"
+conversion = "percent"
+
+[[general]]
+section = "CombatDamage"
+ini = "BunkerROFMultiplier"
+trait = "ReloadDelayMultiplier@bunkered"
+field = "Modifier"
+conversion = "reciprocal_percent"
+
+# M4f: a vehicle's extra reach inside a tank bunker, cells the original adds to its weapons' reach, as the
+# percentage of its first weapon's reach that adds them (docs/design/tank-bunker.md).
+[[range_bonus]]
+section = "CombatDamage"
+ini = "BunkerWeaponRangeBonus"
+weapon_keys = ["Primary", "Weapon1"]
+trait = "RangeMultiplier@bunkered"
+field = "Modifier"
+
+# M4f: a vehicle the original keeps out of tank bunkers takes neither the trait nor the bonuses it grants.
+[[removal]]
+ini = "Bunkerable"
+traits = ["Bunkerable", "FirepowerMultiplier@bunkered", "ReloadDelayMultiplier@bunkered", "RangeMultiplier@bunkered"]
+lists = ["VehicleTypes"]
+
+# M4f: the Magnetron's weapons, which our rules name for what they do (docs/design/tractor-beam.md): its tractor beam
+# and the wave it fires at buildings, each with a veteran's. A veteran's weapon our rules inherit from the rookie's,
+# so one the original doesn't name keeps the rookie's values.
+[[unit_weapon]]
+actor = "tele"
+ini = "Primary"
+weapon = "TractorBeam"
+
+[[unit_weapon]]
+actor = "tele"
+ini = "ElitePrimary"
+weapon = "TractorBeamE"
+
+[[unit_weapon]]
+actor = "tele"
+ini = "Secondary"
+weapon = "MagneticWave"
+
+[[unit_weapon]]
+actor = "tele"
+ini = "EliteSecondary"
+weapon = "MagneticWaveE"
+
+# M4f: how a tractor beam lifts a vehicle, from the vehicle's own jumpjet keys, which the original's beam moves it
+# with (docs/design/tractor-beam.md); one that doesn't set a key keeps the trait's default, which is to be ModEnc's
+# built-in value.
+[[actor]]
+ini = "JumpjetHeight"
+trait = "Tractable"
+field = "LiftHeight"
+conversion = "jumpjet_height"
+lists = ["VehicleTypes"]
+default = "500"
+
+[[actor]]
+ini = "JumpjetClimb"
+trait = "Tractable"
+field = "ClimbSpeed"
+conversion = "climb_rate"
+lists = ["VehicleTypes"]
+default = "5"
+
+[[actor]]
+ini = "JumpjetCrash"
+trait = "Tractable"
+field = "CrashSpeed"
+conversion = "lepton_rate"
+lists = ["VehicleTypes"]
+default = "5"
+
+[[actor]]
+ini = "JumpjetSpeed"
+trait = "Tractable"
+field = "DragSpeed"
+conversion = "lepton_rate"
+lists = ["VehicleTypes"]
+default = "14"
+# M4g: effects left behind.
+
+# A unit immune to psionics can't be sent berserk either: no gas reaches it, the drone doesn't aim
+# at it, and it bears neither the berserk refusal nor the tint.
+[[removal]]
+ini = "ImmuneToPsionics"
+removes_if = true
+traits = [
+    "Berserkable",
+    "ExternalCondition@berserk",
+    "RejectsOrders@berserk",
+    "WithColoredOverlay@berserk",
+    "Targetable@berserkable",
+]
+lists = ["InfantryTypes", "VehicleTypes"]
+
+# A type whose rules ask berserk units to spare it takes the template that hides it from them.
+[[flag_inherit]]
+ini = "BerserkFriendly"
+list = "InfantryTypes"
+inherits_if = true
+default = false
+key = "Inherits@BerserkFriendly"
+template = "^BerserkFriendly"
+
+[[flag_inherit]]
+ini = "BerserkFriendly"
+list = "VehicleTypes"
+inherits_if = true
+default = false
+key = "Inherits@BerserkFriendly"
+template = "^BerserkFriendly"
+
+[[flag_inherit]]
+ini = "BerserkFriendly"
+list = "AircraftTypes"
+inherits_if = true
+default = false
+key = "Inherits@BerserkFriendly"
+template = "^BerserkFriendly"
+
+# A unit that bursts its gas when deployed waits for the gas to reload before it may deploy again.
+[[actor_weapon]]
+ini = "ROF"
+weapon = "Primary"
+trait = "GrantTimedConditionOnDeploy@gas"
+field = "CooldownTicks"
+conversion = "frames"
+
+# The virus's poison cloud: the gas particles its death animation spawns, then those they leave behind.
+# Each puff takes its particle's life, damage delay and wind, and the first its count; the weapon each
+# puff pulses takes the particle's damage and its warhead's Verses (D-128).
+[[gas]]
+animation = "[General] InfantryVirus"
+link = 1
+weapon = "VirusCloud"
+pulse = "VirusPuff"
+
+[[gas]]
+animation = "[General] InfantryVirus"
+link = 2
+weapon = "VirusCloudLate"
+pulse = "VirusPuffLate"
+
+# A type immune to poison takes the template that keeps the cloud's puffs off it.
+[[flag_inherit]]
+ini = "ImmuneToPoison"
+list = "InfantryTypes"
+inherits_if = true
+default = false
+key = "Inherits@PoisonImmune"
+template = "^PoisonImmune"
+
+[[flag_inherit]]
+ini = "ImmuneToPoison"
+list = "VehicleTypes"
+inherits_if = true
+default = false
+key = "Inherits@PoisonImmune"
+template = "^PoisonImmune"
+
+# A building the game's rules call drainable takes the template the disc's drain targets, and what the drain
+# does: it takes money from a refinery's owner, at [CombatDamage]'s rate, and power from the owner of one whose
+# power isn't negative; any other goes without power itself, which is the condition the row names
+# (docs/design/disc-drain.md). The drain row runs after the template's.
+[[flag_inherit]]
+ini = "Drainable"
+list = "BuildingTypes"
+inherits_if = true
+default = false
+key = "Inherits@drainable"
+template = "^Drainable"
+
+[[drain]]
+ini = "Drainable"
+list = "BuildingTypes"
+trait = "Drainable"
+refinery = "ResourceDestination"
+power = "Power"
+section = "CombatDamage"
+amount = "DrainMoneyAmount"
+interval = "DrainMoneyFrameDelay"
+condition = "lowpower"

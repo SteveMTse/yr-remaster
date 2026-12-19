@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import fnmatch
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from findings import Finding, Verdict
 
@@ -17,10 +17,11 @@ class ExplanationError(ValueError):
 class Explanation:
     """One `[[explained]]` entry: the verdict it explains, the names it is limited to, and why.
 
-    An empty `subject`, `path` or `key` matches any. A `path` ending in `.*` matches that path and
-    every path below it. `subjects` and `keys`, when not empty, list the names one reason covers. A key
-    may be a pattern, `*` standing for any text (`Voice*`), so that a family of the format's keys
-    shares one reason; keys compare ignoring case, as the diff counts them.
+    An empty `subject`, `path` or `key` matches any, but an entry names at least one of them, since a reason
+    for a whole verdict would also cover findings nobody has looked at. A `path` ending in `.*` matches that
+    path and every path below it. `subjects` and `keys`, when not empty, list the names one reason covers. A
+    key may be a pattern, `*` standing for any text (`Voice*`), so that a family of the format's keys shares
+    one reason; keys compare ignoring case, as the diff counts them.
     """
 
     verdict: Verdict
@@ -62,10 +63,11 @@ def load_explained(text: str) -> list[Explanation]:
     """The entries of an `explained.toml` text: a list of `[[explained]]` tables.
 
     Each table has `verdict` (a Verdict's value other than match, explained and stale) and `reason`
-    (non-empty), and may have `subject`, `path` and `key` (strings) or, in place of `subject` and `key`,
-    `subjects` and `keys` (non-empty lists of strings). Any other key, both forms of one name, a missing or
-    empty required key, a value of the wrong type or an unknown verdict raises ExplanationError naming
-    the entry's position (1-based) and the problem. TOML syntax errors raise ExplanationError too.
+    (non-empty), and at least one of `subject`, `path` and `key` (non-empty strings) or, in place of `subject`
+    and `key`, `subjects` and `keys` (non-empty lists of such strings). Any other key, both forms of one name,
+    no name at all, a key or a path that names every one, a missing or empty required key, a value of the
+    wrong type or an unknown verdict raises ExplanationError naming the entry's position (1-based) and the
+    problem. TOML syntax errors raise ExplanationError too.
     """
     try:
         parsed = tomllib.loads(text)
@@ -107,6 +109,11 @@ def _entry(number: int, table: dict[str, object]) -> Explanation:
     for name in ("verdict", "reason"):
         if not values.get(name, "").strip():
             raise ExplanationError(f"explained.toml entry {number}: {name} is required")
+    if not any(name in table for name in _NAMES):
+        raise ExplanationError(f"explained.toml entry {number}: it names no {', '.join(_NAMES)}")
+    for name in ("subject", "path", "key"):
+        if name in values and not values[name].strip():
+            raise ExplanationError(f"explained.toml entry {number}: {name} is empty")
 
     verdict = _verdict(number, values["verdict"])
     if verdict in (Verdict.MATCH, Verdict.EXPLAINED, Verdict.STALE):
@@ -114,7 +121,7 @@ def _entry(number: int, table: dict[str, object]) -> Explanation:
             f"explained.toml entry {number}: verdict {values['verdict']} cannot be explained"
         )
 
-    return Explanation(
+    entry = Explanation(
         verdict=verdict,
         reason=values["reason"],
         subject=values.get("subject", ""),
@@ -123,10 +130,23 @@ def _entry(number: int, table: dict[str, object]) -> Explanation:
         subjects=_names(number, table, "subjects"),
         keys=_names(number, table, "keys"),
     )
+    _refuse_catch_all(number, entry)
+    return entry
+
+
+def _refuse_catch_all(number: int, entry: Explanation) -> None:
+    """Raises ExplanationError for an entry whose path or one of whose keys names every one there is."""
+    if entry.path == ".*":
+        raise ExplanationError(f"explained.toml entry {number}: path .* names every path")
+    for name in (entry.key, *entry.keys):
+        if name and not name.strip("* "):
+            raise ExplanationError(f"explained.toml entry {number}: key {name} names every key")
 
 
 _LISTS = {"subjects": "subject", "keys": "key"}
 """The list forms of an entry's names, each with the single form it stands in for."""
+_NAMES = ("subject", "path", "key", *_LISTS)
+"""What an entry can name its findings by; each narrows it."""
 
 
 def _names(number: int, table: dict[str, object], name: str) -> tuple[str, ...]:
@@ -136,9 +156,10 @@ def _names(number: int, table: dict[str, object], name: str) -> tuple[str, ...]:
     if _LISTS[name] in table:
         raise ExplanationError(f"explained.toml entry {number}: {name} and {_LISTS[name]} together")
     value = table[name]
-    if not isinstance(value, list) or not value or not all(isinstance(item, str) for item in value):
-        raise ExplanationError(f"explained.toml entry {number}: {name} must be a non-empty list of strings")
-    return tuple(item for item in value if isinstance(item, str))
+    names = [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+    if not names or names != value or not all(item.strip() for item in names):
+        raise ExplanationError(f"explained.toml entry {number}: {name} must be a list of non-empty strings")
+    return tuple(names)
 
 
 def _verdict(number: int, value: str) -> Verdict:
@@ -151,20 +172,17 @@ def _verdict(number: int, value: str) -> Verdict:
 
 def apply(findings: list[Finding], explanations: list[Explanation]) -> list[Finding]:
     """`findings`, each one the first matching explanation explains turned into an explained one,
-    in order, followed by a `stale` finding for each explanation, or each name of an explanation's
-    `subjects`, that matched nothing (`_stale`).
+    in order, followed by a `stale` finding for each explanation, or each name of its lists, that matched
+    nothing (`_stale`).
 
-    `match` findings are never explained. A stale finding's subject, path and key are the entry's, with
-    the unused name of its `subjects` or `keys` in its place, and its reason is
-    `explains no <verdict> finding`.
+    `match` findings are never explained, since no entry can name that verdict. A stale finding's subject,
+    path and key are the entry's, with the unused name of its `subjects` or `keys` in its place, and its
+    reason is `explains no <verdict> finding`.
     """
     used_subjects: list[set[str]] = [set() for _ in explanations]
     used_keys: list[set[str]] = [set() for _ in explanations]
     explained: list[Finding] = []
     for finding in findings:
-        if finding.verdict == Verdict.MATCH:
-            explained.append(finding)
-            continue
         for index, entry in enumerate(explanations):
             if not entry.matches(finding):
                 continue
@@ -181,25 +199,21 @@ def apply(findings: list[Finding], explanations: list[Explanation]) -> list[Find
 
 
 def _stale(entry: Explanation, used_subjects: set[str], used_keys: set[str]) -> list[Finding]:
-    """The stale findings of one entry: one per name of its `subjects` that matched nothing, or one for
-    the whole entry when it has no `subjects` and matched nothing. An entry with `subjects` is a
-    private reason about the game's types, so each of its `keys` that matched nothing is stale too;
-    any other `keys` list is a family of the format's keys, written from its documentation, which
-    need not each be found in the game's files (D-130), and goes stale only as a whole."""
+    """The stale findings of one entry: one for the whole entry when it matched nothing, else one for each
+    name of its `subjects` and `keys` that matched nothing.
+
+    The `keys` of an `unmapped` entry are a family of the format's keys, written from its documentation, which
+    need not each be found in the game's files (D-130), so such an entry goes stale only as a whole.
+    """
     reason = f"explains no {entry.verdict.value} finding"
-    stale = [
-        Finding(Verdict.STALE, subject=name, path=entry.path, key=entry.key, reason=reason)
-        for name in entry.subjects
-        if name not in used_subjects
-    ]
-    if entry.subjects:
+    whole = Finding(Verdict.STALE, subject=entry.subject, path=entry.path, key=entry.key, reason=reason)
+    if not used_subjects:
+        return [whole]
+    stale = [replace(whole, subject=name) for name in entry.subjects if name not in used_subjects]
+    if entry.verdict is not Verdict.UNMAPPED:
         stale += [
-            Finding(Verdict.STALE, subject=entry.subject, path=entry.path, key=name, reason=reason)
+            replace(whole, key=name)
             for name in entry.keys
             if not any(_key_matches(key, name) for key in used_keys)
         ]
-    elif not used_subjects:
-        stale.append(
-            Finding(Verdict.STALE, subject=entry.subject, path=entry.path, key=entry.key, reason=reason)
-        )
     return stale

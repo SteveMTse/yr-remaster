@@ -1,0 +1,44 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, virus-cloud.lua
+	MissionData:
+		Briefing: Regression test for the virus's poison cloud. Runs by itself and writes its results to lua.log.
+
+# A soldier outlives everything but the virus's shot: a whole cloud's puffs, early and late, hurt one by far less than
+# his health.
+e1:
+	Health:
+		HP: 1000
+	Armor:
+		Type: None
+
+# The soldier whose death sends his cloud downwind, in drifts-downwind.
+e2:
+	Health:
+		HP: 1000
+	Armor:
+		Type: None
+	FireWarheadsOnDeath@virus:
+		Weapon: VirusCloudWindy
+		EmptyWeapon: VirusCloudWindy
+
+# The soldier immune to poison, in immune-spared.
+flakt:
+	Inherits@immune: ^PoisonImmune
+	Health:
+		HP: 1000
+	Armor:
+		Type: None
+
+# The vehicles that drive into a cloud outlive it.
+htnk:
+	Health:
+		HP: 3000
+	Armor:
+		Type: Heavy
+
+bus:
+	Health:
+		HP: 3000
+	Armor:
+		Type: Heavy

@@ -1,0 +1,34 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, boomer.lua
+	MissionData:
+		Briefing: Regression test for the Boomer and its cruise missiles. Runs by itself and writes its results to lua.log.
+
+# One missile aboard, so that a second launch needs the rebuild, which takes five seconds: well inside the script's
+# ReloadTimeout.
+bsub:
+	MissileSpawnerParent:
+		Actors: cmisl
+		RespawnTicks: 125
+
+# A flight of about five seconds from launch to impact: two seconds on the hull, then the arc.
+cmisl:
+	BallisticMissile:
+		RestTicks: 25
+		TiltTicks: 25
+		Speed: 140
+		Acceleration: 20
+
+# No missile or torpedo kills a target here, and each takes a hit's damage in full, since the cases count the hits and
+# what each dealt.
+htnk:
+	Health:
+		HP: 10000
+	Armor:
+		Type: Heavy
+
+dest:
+	Health:
+		HP: 10000
+	Armor:
+		Type: Heavy

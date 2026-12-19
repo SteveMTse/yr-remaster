@@ -1,0 +1,180 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, tractor-beam.lua
+	MissionData:
+		Briefing: Regression test for the Magnetron's tractor beam. Runs by itself and writes its results to lua.log.
+
+# built-at-factory's Magnetron comes in seconds.
+Player:
+	ClassicProductionQueue@Vehicle:
+		BuildDurationModifier: 5
+
+# The lift of every vehicle the cases time: to a height of one and a half cells, a thirty-second of a cell a tick, then
+# in to one and a half cells from its Magnetron, a sixteenth of a cell a tick, and down twice as fast as it rose. It is
+# an air target from 832 up, and no beam takes it above half a cell.
+^TestLift:
+	Tractable:
+		LiftHeight: 1536
+		ClimbSpeed: 32
+		CrashSpeed: 32
+		DragSpeed: 64
+		HangDistance: 1536
+		AirborneHeight: 832
+		MaxTakeHeight: 512
+
+# The test tank: a Rhino with a gun of the test's own.
+beamtest:
+	Inherits: htnk
+	Inherits@testlift: ^TestLift
+	-Armament@primary:
+	-Armament@elite:
+	-WithVoxelBarrel:
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk
+	Armament@test:
+		Weapon: BeamTestGun
+		LocalOffset: 768,0,512
+	Health:
+		HP: 100000
+
+# falling-not-taken's tank falls no faster than it rises, so that the second Magnetron's beam hits it at least once
+# while it is still above the height a beam takes a vehicle from. It drives slowly too, so that lifted-while-leaving's
+# beam hits it on the 724 from its bunker's centre to its cell's.
+beamslow:
+	Inherits: beamtest
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk
+	Tractable:
+		CrashSpeed: 0
+	Mobile:
+		Speed: 20
+
+# air-target's guns: one aims only at ground targets, the other only at air targets. The latter shoots down the vehicles
+# that hang in transport-shot-down and miner-shot-down.
+beamgroundgun:
+	Inherits: beamtest
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk
+	Armament@test:
+		Weapon: BeamGroundGun
+
+beamairgun:
+	Inherits: beamtest
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk
+	Armament@test:
+		Weapon: BeamAirGun
+
+# transport-lifted's IFV outlasts its case.
+fv:
+	Inherits@testlift: ^TestLift
+	Health:
+		HP: 100000
+
+# The miners, like the IFV, outlast their cases. One that finds ore takes long enough to unload for the beam to hit it
+# at its refinery.
+harv:
+	Inherits@testlift: ^TestLift
+	Health:
+		HP: 100000
+	StoresResources:
+		Capacity: 10
+	Harvester:
+		BaleUnloadDelay: 25
+
+smin:
+	Inherits@testlift: ^TestLift
+	Health:
+		HP: 100000
+
+# robot-lifted's robot tank outlasts its case, and its control centre makes power enough for whatever else Enemy has.
+robo:
+	Inherits@testlift: ^TestLift
+	Health:
+		HP: 100000
+
+garobo:
+	Power:
+		Amount: 10000
+
+# The Magnetrons and the Rhinos outlast every case.
+tele:
+	Health:
+		HP: 100000
+
+htnk:
+	Health:
+		HP: 100000
+
+# hangs-in-reach's Magnetron.
+farbeam:
+	Inherits: tele
+	RenderSprites:
+		Image: tele
+	RenderVoxels:
+		Image: tele
+	Armament@primary:
+		Weapon: FarTractorBeam
+
+# The building the second beam harms takes many of its hits.
+napsis:
+	Health:
+		HP: 20000
+
+# bunkered-stays' bunker is one cell, as in our rules before the import, whatever size the rules import gives it.
+natbnk:
+	Building:
+		Dimensions: 1,1
+		Footprint: x
+
+# lifted-while-leaving's bunker covers two cells by two, so its centre is the corner they share, not a cell's centre.
+beam.widebunker:
+	Inherits: natbnk
+	RenderSprites:
+		Image: natbnk
+	Building:
+		Dimensions: 2,2
+		Footprint: xx xx
+
+# unloading-miner's refinery is as our rules size it before the import, and comes without the miner it would give.
+narefn:
+	-FreeActor:
+	Building:
+		Dimensions: 4,3
+		Footprint: xxx= xxx= xxx=
+
+# dropped-on-building's power plant covers two cells by two, whatever size the rules import gives it, and with them the
+# two cells the lane's tank crosses (ObstacleCells).
+napowr:
+	Building:
+		Dimensions: 2,2
+		Footprint: xx xx
+
+# new-miner-goes-out's factory and lifted-off-depot's depot are as our rules size them before the import, whatever size
+# it gives them, and each sends what leaves it on to a rally point twelve cells away: the miner is taken well before it
+# gets there, and the tank would drive out of the beam's reach. A repair step is short, as the beam lifts the tank only
+# once the step it interrupts is over.
+naweap:
+	Building:
+		Dimensions: 5,3
+		Footprint: xxxx= xxxx= xxxx=
+	RallyPoint:
+		Path: 17,1
+
+nadept:
+	Building:
+		Dimensions: 4,3
+		Footprint: x=== x=== x===
+	RallyPoint:
+		Path: 2,13
+	RepairsUnits:
+		Interval: 30
+		HpPerStep: 70

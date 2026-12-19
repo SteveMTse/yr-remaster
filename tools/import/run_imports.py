@@ -10,6 +10,8 @@ without the game's files (CI), pass ``--placeholders`` to write empty but valid
 outputs instead, and images of the right sizes with nothing where the game's art
 goes: that is enough for the mod to load.
 
+The last step imports nothing: it fails if a sequence of the mod's own images shows nothing.
+
 See docs/design/importers.md for what each importer does and where it writes.
 
 Examples:
@@ -31,6 +33,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import building_sequences
 import csf_to_fluent
+import effect_sequences
 import extract_game_files
 import miniyaml
 import rules_from_ini
@@ -62,12 +65,33 @@ def _extract(argv: list[str]) -> int:
     return extract_game_files.main([*argv, *names])
 
 
+def _refuse_blank_sequences(argv: list[str]) -> int:
+    """The last step: a sequence of the mod's own images in which no frame shows anything is a mistake, and
+    one that neither the lint nor a test map can tell."""
+    # A dry run writes no sequences to look at.
+    if "--dry-run" in argv:
+        return 0
+
+    try:
+        blank = extract_game_files.utility_stdout(REPO_ROOT, "yr", ["--list-blank-sequences"]).splitlines()
+    except extract_game_files.UtilityError as error:
+        print(f"run_imports: {error}", file=sys.stderr)
+        return 1
+
+    if not blank:
+        return 0
+
+    print("\n  ".join(["run_imports: no frame of these sequences shows anything:", *blank]), file=sys.stderr)
+    return 1
+
+
 STEPS = (
     Step("extract", _extract),
     Step("strings", csf_to_fluent.main),
     Step("rules", rules_from_ini.main),
     Step("sequences", sequences_from_art.main),
     Step("ui art", ui_art.main),
+    Step("blank sequences", _refuse_blank_sequences),
 )
 
 PLACEHOLDER_NOTE = (
@@ -101,8 +125,8 @@ def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, bytes]:
         ui_art.UPSTREAM_CHROME.read_text(encoding="utf-8"), ui_art.UPSTREAM_BUTTONS.read_bytes()
     )
     # Fluent and YAML both read "#" lines as comments, so the header alone is valid; but the YAML lint
-    # needs every string key the mod's own rules name, and every sequence the soldiers' and buildings'
-    # traits name, even without text or frames.
+    # needs every string key the mod's own rules name, and every sequence the soldiers', buildings' and
+    # effects' rules name, even without text or frames.
     strings = "".join(f"{key} = {key}\n" for key in referenced_string_keys(repo_root))
     texts = {
         repo_root / "mods/yr/fluent/imported/game.ftl": PLACEHOLDER_HEADER + strings,
@@ -113,6 +137,9 @@ def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, bytes]:
         ),
         repo_root / "mods/yr/sequences/imported/structures.yaml": miniyaml.render(
             building_sequences.placeholder_tree(listed.buildings), PLACEHOLDER_HEADER
+        ),
+        repo_root / "mods/yr/sequences/imported/effects.yaml": miniyaml.render(
+            effect_sequences.placeholder_tree(listed.effects), PLACEHOLDER_HEADER
         ),
     }
     outputs = {path: text.encode("utf-8") for path, text in texts.items()}
