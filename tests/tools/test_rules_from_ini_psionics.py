@@ -222,6 +222,14 @@ def test_a_building_its_rules_leave_open_inherits_the_controllable_template() ->
     assert (summary.inherited, summary.values, summary.changed) == (1, 1, 1)
 
 
+def test_a_flag_inherit_row_uses_its_flag_whatever_it_says() -> None:
+    """Else the rules diff would call the flag of each such building unread."""
+    _, _, summary = _import_with(LISTS + OPEN_BUILDINGS, BUILDINGS, _buildings_index())
+    flags = {section for section, key in summary.used if key == "immunetopsionics"}
+    assert {"topen", "tshut", "toddhut"} <= flags
+    assert "tnoactor" not in flags
+
+
 def test_a_flag_read_as_the_default_gives_the_template_when_the_default_is_the_rows_value() -> None:
     row = OPEN_BUILDINGS.replace("default = true", "default = false")
     actor_tree, _, summary = _import_with(LISTS + row, BUILDINGS, _buildings_index())
@@ -290,11 +298,14 @@ def test_a_fire_percentage_that_is_no_whole_percentage_is_kept_and_reported(fire
     assert summary.kept[0].startswith(f"[General] DominatorFireAtPercentage={fire_at}: ")
 
 
-def test_a_missing_general_key_leaves_its_field_hand_written() -> None:
+def test_a_missing_general_key_leaves_its_field_hand_written_and_says_so() -> None:
     rules = _without(DOMINATOR, "DominatorCaptureRange=4.5")
     actor_tree, _, summary = _import_with(LISTS + GENERAL, rules, _dominator_index())
     assert actor_tree == {"tdominator": {"PsychicDominatorPower": {"FirePercentage": "25"}}}
-    assert summary.kept == []
+    assert summary.kept == [
+        "[General] DominatorCaptureRange: missing, so every PsychicDominatorPower keeps its hand-written "
+        "CaptureRange"
+    ]
 
 
 def test_an_unreadable_general_key_is_kept_and_reported() -> None:
@@ -331,6 +342,13 @@ def test_a_blast_whose_warhead_general_doesnt_name_keeps_its_versus() -> None:
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + BLAST, rules, _dominator_index())
     assert weapon_tree == {"DominatorBlast": {"Warhead@1Dam": ("SpreadDamage", {"Damage": "320"})}}
     assert summary.kept == []
+
+
+def test_a_blast_whose_warhead_has_no_section_keeps_its_versus_and_says_so() -> None:
+    rules = DOMINATOR.replace("DominatorWarhead=TDOMWH", "DominatorWarhead=TNOWHERE")
+    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + BLAST, rules, _dominator_index())
+    assert weapon_tree == {"DominatorBlast": {"Warhead@1Dam": ("SpreadDamage", {"Damage": "320"})}}
+    assert summary.kept == ["[TNOWHERE]: missing, so DominatorBlast keeps its hand-written Versus"]
 
 
 def test_a_blast_weapon_the_mod_lacks_is_counted_unmatched() -> None:

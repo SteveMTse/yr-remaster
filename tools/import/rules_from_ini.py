@@ -1383,13 +1383,15 @@ def _import_general(
 ) -> None:
     """Import each `[[general]]` row's key from `[General]` into the actors that have its trait (D-059).
 
-    A row that names `with_trait` sets only the actors whose node also has that trait.
+    A row that names `with_trait` sets only the actors whose node also has that trait. Where the files lack
+    the section or the key, the field keeps its hand-written value, and the import says so.
     """
     general = rules.section("General")
     for row in mapping.general_rows:
-        if general is None:
+        if general is None or general.get(row.ini) is None:
+            missing = "[General]" if general is None else f"[General] {row.ini}"
             summary.kept.append(
-                f"[General]: missing, so every {row.trait} keeps its hand-written {row.field}"
+                f"{missing}: missing, so every {row.trait} keeps its hand-written {row.field}"
             )
             continue
         text = _read(general, row.ini, row.conversion, summary)
@@ -1854,10 +1856,11 @@ def _import_verses(
     """Import the INI warhead's Verses into the Versus below `path` in `tree`.
 
     The Versus says what share of one damage type each armour type takes; an INI warhead with no section or no
-    Verses leaves the hand-written Versus alone.
+    Verses leaves the hand-written Versus alone, and the import says so for one without a section.
     """
     warhead_section = rules.section(warhead_name)
     if warhead_section is None:
+        summary.kept.append(f"[{warhead_name}]: missing, so {path[0]} keeps its hand-written Versus")
         return
     verses = warhead_section.get("Verses")
     if verses is None:
@@ -1933,8 +1936,6 @@ def _import_weapons(
         if warhead_key is None:
             continue
         summary.use(section, "Warhead")
-        if rules.section(warhead.text) is None:
-            summary.kept.append(f"[{section.name}] Warhead={warhead.text}: no such section")
         warhead_node = node.nodes[warhead_key]
         for row in mapping.damage_warhead_rows:
             _import_row(

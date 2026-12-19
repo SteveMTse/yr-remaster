@@ -2515,8 +2515,8 @@ def test_a_warhead_without_a_section_is_used_and_reported() -> None:
     _, weapon_tree, summary = _import()
     assert weapon_tree["TMend"]["Warhead"] == ("TargetDamage", {"Damage": "-40"})
     assert "warhead" in _used(summary, "TMend")
-    assert "[TMend] Warhead=Nowhere: no such section" in summary.kept
-    assert not any(entry.startswith("[TGUN] Warhead") for entry in summary.kept)
+    assert "[Nowhere]: missing, so TMend keeps its hand-written Versus" in summary.kept
+    assert not any("so TGUN keeps" in entry for entry in summary.kept)
 
 
 def test_a_removal_flag_is_used_where_it_changes_or_confirms_what_our_actor_has() -> None:
