@@ -31,7 +31,6 @@ namespace OpenRA.Mods.YR.Traits
 		INotifyOwnerChanged, INotifyCapture, INotifyInfiltrated, INotifyPassengerEntered, INotifySelected, INotifyTransform
 	{
 		readonly Actor self;
-		readonly MissionForces forces;
 		readonly MissionTriggers mission;
 		readonly bool wasPlaced;
 		readonly MissionUnitInit placed;
@@ -41,14 +40,17 @@ namespace OpenRA.Mods.YR.Traits
 		public MissionActor(ActorInitializer init, MissionActorInfo info)
 		{
 			self = init.Self;
-			forces = info.Force;
-			if (forces == MissionForces.Buildings && self.Info.HasTraitInfo<ProductionInfo>())
-				forces |= MissionForces.Factories;
+			Forces = info.Force;
+			if (Forces == MissionForces.Buildings && self.Info.HasTraitInfo<ProductionInfo>())
+				Forces |= MissionForces.Factories;
 
 			mission = self.World.WorldActor.TraitOrDefault<MissionTriggers>();
 			wasPlaced = init.Contains<PlaceBuildingInit>(info);
 			placed = init.GetOrDefault<MissionUnitInit>() ?? new MissionUnitInit();
 		}
+
+		/// <summary>What the actor counts as.</summary>
+		public MissionForces Forces { get; }
 
 		/// <summary>The tag that the actor carries, or null.</summary>
 		public MissionTag Tag { get; private set; }
@@ -138,7 +140,7 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			isCounted = true;
-			mission.Census.Add(self.Owner, forces, self.Info.Name);
+			mission.Census.Add(self.Owner, Forces, self.Info.Name);
 			if (wasPlaced)
 				mission.ReportBuilt(self);
 		}
@@ -148,8 +150,8 @@ namespace OpenRA.Mods.YR.Traits
 			if (!isCounted)
 				return;
 
-			mission.Census.Remove(oldOwner, forces, self.Info.Name);
-			mission.Census.Add(newOwner, forces, self.Info.Name);
+			mission.Census.Remove(oldOwner, Forces, self.Info.Name);
+			mission.Census.Add(newOwner, Forces, self.Info.Name);
 			LeaveTeam();
 		}
 
@@ -169,7 +171,7 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			if (e.Attacker.Owner != self.Owner)
-				mission.Census.Lose(self.Owner, forces);
+				mission.Census.Lose(self.Owner, Forces);
 
 			BeGone(e.Attacker, e.Attacker.Owner);
 		}
@@ -275,7 +277,7 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			isCounted = false;
-			mission.Census.Remove(self.Owner, forces, self.Info.Name);
+			mission.Census.Remove(self.Owner, Forces, self.Info.Name);
 		}
 	}
 }

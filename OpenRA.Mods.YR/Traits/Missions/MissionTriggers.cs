@@ -22,8 +22,8 @@ namespace OpenRA.Mods.YR.Traits
 {
 	[TraitLocation(SystemActors.World)]
 	[Desc("Plays a mission's triggers: each waits for events, and once they are met runs its actions. The original's maps",
-		"give the data (docs/design/mission-player.md). Needs MissionActor on every unit and building, and a map that one",
-		"person plays.")]
+		"give the data (docs/design/mission-player.md). Needs MissionTeams, MissionHouses, MissionGoals and MissionView beside",
+		"it, MissionActor on every unit and building, and a map that one person plays.")]
 	public class MissionTriggersInfo : TraitInfo, Requires<SpawnMapActorsInfo>
 	{
 		[Desc("The lobby option that says which difficulty the mission is played at.")]
@@ -83,6 +83,11 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>The house that a person plays.</summary>
 		public Player Human { get; private set; }
 
+		public MissionTeams Teams { get; private set; }
+		public MissionHouses Houses { get; private set; }
+		public MissionGoals Goals { get; private set; }
+		public MissionView View { get; private set; }
+
 		[Sync]
 		public int Springs => State.Springs;
 
@@ -98,6 +103,10 @@ namespace OpenRA.Mods.YR.Traits
 				houses.Add(player.InternalName, player);
 
 			Human = w.Players.Single(p => p.Playable);
+			Teams = w.WorldActor.Trait<MissionTeams>();
+			Houses = w.WorldActor.Trait<MissionHouses>();
+			Goals = w.WorldActor.Trait<MissionGoals>();
+			View = w.WorldActor.Trait<MissionView>();
 
 			var placed = w.WorldActor.Trait<SpawnMapActors>().Actors;
 			foreach (var tag in State.Tags)

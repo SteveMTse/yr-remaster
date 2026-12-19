@@ -332,10 +332,13 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
   moment)`.
 - `MissionTag`: `Info`, its triggers, its carriers; `Attach(actor)`, `Detach(actor)`.
 - `MissionTriggers`: `State`, `Census`, `Human` (the player's house), `House(name)`, `Means(name, player)`,
-  `Waypoint(number)`.
+  `Waypoint(number)`; the traits beside it, `Teams`, `Houses`, `Goals` and `View`, for the actions.
 - `MissionView`: `JumpTo(cell)`, `GlideTo(cell, speed)`, `LockInput()`, `UnlockInput()`, `BlackOutRadar(ticks)`,
   `CountdownText`. `CameraGlide` is a move of the camera apart from the world: `Tick()`, `PositionAfter(part)`,
   `IsOver`. `ChronoScreen`: `Play(ticks)`.
+- `MissionHouses`: `Of(player)`, `BaseCenter(player)` (null without a base), `Enemy(player)` (null without one).
+- `MissionHouse`, what `Of` gives: `Player`, `Info`, and what the triggers change: `Produces`, `MakesTeams`,
+  `BaseCenter`, `PreferredTarget`.
 - `MissionStep`: `Begin(team)`, `IsDone(team)`, `OnJoined(team, member)`, `OnAttacked(team, member, attacker)`.
   `MemberStep` gives each member a part, in `Act(team, member)`, and is done once nobody is at one any more.
 - `MissionTeam`: `Info`, `Owner`, `State`, `Teams` (the trait), `Members`, `Lacking`, `JumpTo(line)`, `Succeed()`,

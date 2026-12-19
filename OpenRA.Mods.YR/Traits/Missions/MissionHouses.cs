@@ -30,7 +30,7 @@ namespace OpenRA.Mods.YR.Traits
 			"at.")]
 		public readonly IReadOnlyList<MissionAITriggerInfo> AITriggers = new List<MissionAITriggerInfo>();
 
-		public override object Create(ActorInitializer init) { return new MissionHouses(this); }
+		public override object Create(ActorInitializer init) { return new MissionHouses(init.Self, this); }
 
 		static object LoadHouses(MiniYaml yaml)
 		{
@@ -45,17 +45,53 @@ namespace OpenRA.Mods.YR.Traits
 
 	public class MissionHouses
 	{
-		readonly HashSet<string> guardingArea;
+		readonly World world;
+		readonly MissionHousesInfo info;
+		readonly Dictionary<Player, MissionHouse> houses = new();
 
-		public MissionHouses(MissionHousesInfo info)
+		public MissionHouses(Actor self, MissionHousesInfo info)
 		{
-			guardingArea = info.Houses.Where(h => h.GuardsArea).Select(h => h.Id).ToHashSet();
+			world = self.World;
+			this.info = info;
 		}
 
-		/// <summary>Whether the units of a house, while nobody orders them about, go for enemies near them.</summary>
-		public bool GuardsArea(Player player)
+		/// <summary>
+		/// The house that a player of the map is. Units ask for theirs as they are placed, which is before the world is
+		/// loaded, so each is made when it is first asked for.
+		/// </summary>
+		public MissionHouse Of(Player player)
 		{
-			return guardingArea.Contains(player.InternalName);
+			if (!houses.TryGetValue(player, out var house))
+			{
+				var plan = info.Houses.FirstOrDefault(h => h.Id == player.InternalName) ?? new MissionHouseInfo(player.InternalName);
+				houses.Add(player, house = new MissionHouse(player, plan));
+			}
+
+			return house;
+		}
+
+		/// <summary>The middle of a house's base, or null if it has none.</summary>
+		public CPos? BaseCenter(Player player)
+		{
+			var house = Of(player);
+			if (house.BaseCenter != null)
+				return house.BaseCenter;
+
+			var buildings = world.ActorsWithTrait<MissionActor>()
+				.Where(a => a.Actor.Owner == player && a.Trait.Forces.HasFlag(MissionForces.Buildings))
+				.Select(a => a.Actor.CenterPosition)
+				.ToList();
+
+			return buildings.Count > 0 ? world.Map.CellContaining(buildings.Average()) : null;
+		}
+
+		/// <summary>The house that another fights before all others, or null: the person's, if the two are enemies.</summary>
+		public Player Enemy(Player player)
+		{
+			return world.Players
+				.Where(p => !p.NonCombatant && player.RelationshipWith(p) == PlayerRelationship.Enemy)
+				.OrderByDescending(p => p.Playable)
+				.FirstOrDefault();
 		}
 	}
 }

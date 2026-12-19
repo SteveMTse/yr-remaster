@@ -81,7 +81,7 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>Has the actor take up the posture of its house's units that nobody orders about.</summary>
 		public void TakeDefault()
 		{
-			Take(houses.GuardsArea(self.Owner) ? Posture.AreaGuard : Posture.Guard);
+			Take(houses.Of(self.Owner).Info.GuardsArea ? Posture.AreaGuard : Posture.Guard);
 		}
 
 		void INotifyCreated.Created(Actor self)

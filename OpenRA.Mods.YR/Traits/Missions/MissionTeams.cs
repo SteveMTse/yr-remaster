@@ -133,12 +133,13 @@ namespace OpenRA.Mods.YR.Traits
 			if (recruits)
 				recruitTicks = Info.RecruitInterval;
 
-			foreach (var team in teams)
+			// What a team does may spring a trigger that makes another.
+			for (var i = 0; i < teams.Count; i++)
 			{
 				if (recruits)
-					Recruit(team);
+					Recruit(teams[i]);
 
-				team.Tick();
+				teams[i].Tick();
 			}
 
 			for (var i = teams.Count - 1; i >= 0; i--)
