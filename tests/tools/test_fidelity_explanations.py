@@ -12,7 +12,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 
 from explanations import Explanation, ExplanationError, apply, load_explained
 from findings import Finding, Verdict
-from rules_diff import ACTOR_SECTIONS, WEAPON_SECTIONS
+from rules_from_ini import Mapping, load_mapping
+from unused import ACTOR_SECTIONS, POWER_SECTIONS, WARHEAD_SECTIONS, WEAPON_SECTIONS
+
+TOOLS = pathlib.Path(__file__).resolve().parents[2] / "tools"
 
 
 def test_load_reads_entries() -> None:
@@ -151,14 +154,55 @@ def test_a_key_list_goes_stale_only_as_a_whole() -> None:
     assert [f.verdict for f in apply([], [entry])] == [Verdict.STALE]
 
 
+def committed_explanations() -> list[Explanation]:
+    return load_explained((TOOLS / "fidelity" / "explained.toml").read_text(encoding="utf-8"))
+
+
 def test_the_committed_explanations_are_families_of_keys_only() -> None:
     # D-130: the committed file may name families of the format's keys, never one of the game's types.
-    committed = pathlib.Path(__file__).resolve().parents[2] / "tools" / "fidelity" / "explained.toml"
-    entries = load_explained(committed.read_text(encoding="utf-8"))
+    entries = committed_explanations()
     assert entries
     for entry in entries:
         assert entry.verdict is Verdict.UNMAPPED
         assert entry.key or entry.keys
         assert not entry.path
         assert not entry.subjects
-        assert entry.subject in ("", ACTOR_SECTIONS, WEAPON_SECTIONS)
+        assert entry.subject in ("", ACTOR_SECTIONS, POWER_SECTIONS, WEAPON_SECTIONS, WARHEAD_SECTIONS)
+
+
+def mapped_keys(mapping: Mapping) -> dict[str, set[str]]:
+    """The keys of each kind of section that a row of the mapping imports."""
+    actors = {row.ini for row in mapping.actor_rows} | {row.ini for row in mapping.bonus_rows}
+    actors |= {row.ini for row in mapping.removal_rows} | {row.ini for row in mapping.flag_inherit_rows}
+    actors |= {key for row in mapping.spawner_rows for key in (row.type_key, row.count_key)}
+    actors |= {key for row in mapping.occupant_power_rows for key in (row.count, row.amount)}
+    weapons = {row.ini for row in (*mapping.weapon_rows, *mapping.damage_warhead_rows)}
+    return {
+        ACTOR_SECTIONS: actors | {"SuperWeapon", "SuperWeapon2", "FactoryPlant"},
+        POWER_SECTIONS: {row.ini for row in mapping.power_rows},
+        WEAPON_SECTIONS: weapons | {"Warhead", "InfiniteMindControl"},
+        WARHEAD_SECTIONS: {"Verses", *mapping.harmless_warhead_flags},
+    }
+
+
+def test_no_committed_family_covers_a_key_the_import_reads() -> None:
+    """Else the family would explain the key away on the day its mapping row went."""
+    mapping = load_mapping((TOOLS / "import" / "ini_mapping.toml").read_text(encoding="utf-8"))
+    for kind, keys in mapped_keys(mapping).items():
+        for key in keys:
+            finding = Finding(Verdict.UNMAPPED, subject=kind, key=key)
+            covering = [entry.reason for entry in committed_explanations() if entry.matches(finding)]
+            assert covering == [], f"{kind} {key}"
+
+
+def test_no_two_committed_families_cover_the_same_key() -> None:
+    """Else the second reason would never be given, and could go wrong unseen."""
+    entries = committed_explanations()
+    for entry in entries:
+        for key in (entry.key, *entry.keys):
+            if not key or "*" in key:
+                continue
+            for kind in (ACTOR_SECTIONS, POWER_SECTIONS, WEAPON_SECTIONS, WARHEAD_SECTIONS):
+                if entry.subject in ("", kind):
+                    finding = Finding(Verdict.UNMAPPED, subject=kind, key=key)
+                    assert sum(other.matches(finding) for other in entries) == 1, f"{kind} {key}"

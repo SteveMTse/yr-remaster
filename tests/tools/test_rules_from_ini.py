@@ -1245,7 +1245,7 @@ def test_a_sized_buildings_shape_of_another_kind_is_reported_and_kept() -> None:
     tree, summary = _footprints("[BuildingTypes]\n1=TDOME\n", "[TDOME]\nFoundation=2x2\n", actors)
     assert tree == {"tdome": {"Building": {"Footprint": "xx xx", "Dimensions": "2,2"}}}
     assert (summary.footprints, summary.values) == (1, 2)
-    assert summary.kept == ["tdome HitShape: a Circle, so it stays hand-written"]
+    assert summary.kept == ["tdome: its HitShape is a Circle, so it stays hand-written"]
 
 
 def test_a_building_with_its_own_size_keeps_its_shape() -> None:
