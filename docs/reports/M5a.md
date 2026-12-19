@@ -94,7 +94,7 @@ PLAN.md's M5 acceptance, as far as M5a reaches:
 
 ## Verification
 
-- **Python:** 2,592 tests pass and one is skipped. Ten of them test the dev app, which needs a Mac
+- **Python:** 2,593 tests pass and one is skipped. Ten of them test the dev app, which needs a Mac
   with the engine built, so CI's Linux runner skips those too. `ruff check`, `ruff format --check` and
   `mypy --strict` are clean on `tools/` and `tests/`. Line coverage:
 
@@ -123,11 +123,13 @@ PLAN.md's M5 acceptance, as far as M5a reaches:
   committed tallies and the private listing.
 - **Test maps:** the four maps with aircraft (spy plane, paradrop, chrono, countries) pass with
   the new turn rates, one run each under the lock.
-- **Every commit:** each was checked by itself in a checkout of its own. Part 1's fifteen, its two
-  merges included, passed the build, the YAML and interface checks, NUnit where C# changed, ruff, mypy
-  and pytest where Python changed, and the check for game data. Each of part 2's and part 3's passed ruff,
-  its format check, mypy, the data check and all of pytest in a checkout cleaned of every ignored file;
-  the one that changes C# passed the build, the YAML and interface checks and NUnit too.
+- **Every commit:** each was checked by itself in a checkout of its own. Part 1's first fifteen, two
+  merges among them, passed the build, the YAML and interface checks, NUnit where C# changed, ruff, mypy
+  and pytest where Python changed, and the check for game data. Each of part 2's and part 3's, and the
+  merge that brought M4d's last commits into each part, passed ruff, its format check, mypy, the data
+  check and all of pytest in a checkout cleaned of every ignored file; those merges and the one commit
+  that changes C# passed the build and NUnit too, and that one the YAML and interface checks. CI runs all
+  of it on each part's last commit.
 - **The breaks:** the five breaks that the fourth review made, which the old tests let pass, fail the
   new ones, and so do twenty smaller ones that each undo a part of them. A script then made 971 small
   changes to the harness's code, one at a time: of the 72 that the tests let pass, two emptied cells of
@@ -297,7 +299,7 @@ test fixtures with real type names, and example values in the design note. They 
 (`git reset --soft` to the last pushed commit, then new commits) before anything was pushed, so no
 pushed commit holds them.
 
-M4d's latest commits are merged in, twice, as M4d moved on (merge commits). Its importer now sizes
+M4d's latest commits are merged in, three times, as M4d moved on (merge commits). Its importer now sizes
 buildings from their art, so the rules diff passes the art list on. The report was rerun on the merged
 rules and still has nothing needing a fix or an explanation.
 
@@ -309,8 +311,8 @@ one before. The counts are changed lines, added plus removed, from `git diff --n
 
 | PR | Branch → base | Commits | Code, tests and tables | Docs |
 | --- | --- | --- | --- | --- |
-| #39, part 1 | `m5-skirmish-fidelity` → `m4d-yuri-infantry` | 15, `bca741f` to `d7589fa` | 2,996: Python 1,287, Python tests 1,080, C# 287, C# tests 200, TOML 142 | 929 |
-| part 2 | `m5a-2-every-key` → `m5-skirmish-fidelity` | 7, `6692ba5` to `fdd5998` | 2,844: Python tests 1,591, Python 1,150, TOML 103 | 516 |
+| #39, part 1 | `m5-skirmish-fidelity` → `m4d-yuri-infantry` | 16, `bca741f` to `217b04b` | 2,996: Python 1,287, Python tests 1,080, C# 287, C# tests 200, TOML 142 | 929 |
+| part 2 | `m5a-2-every-key` → `m5-skirmish-fidelity` | 8, `6692ba5` to `51faafa` | 2,844: Python tests 1,591, Python 1,150, TOML 103 | 525 |
 | part 3 | `m5a-3-fifth-review` → `m5a-2-every-key` | from `f3dee32` to this report's last | 1,225: Python tests 817, Python 241, TOML 140, C# 18, C# tests 9 | 129, and this report |
 
 Part 1 holds the diff as the third review approved it, part 2 what the fourth asked for, and part 3 the
