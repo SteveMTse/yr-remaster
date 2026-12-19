@@ -22,6 +22,10 @@ BUILDUP_KEY = "Buildup"
 # and frame 1 its damage. The image itself is such a part, and so are a bib and a factory's doors.
 BODY_FRAMES: dict[str, int] = {"Body": 0, "DamagedBody": 1}
 
+# The key of an animation's art section for the first frame it plays, 0 if it has none. Its loop may start
+# later.
+START_KEY = "Start"
+
 # The art key that gives a building's size, from which the import places its image.
 FOUNDATION_KEY = "Foundation"
 
@@ -35,11 +39,18 @@ class BuildingSequenceError(ValueError):
 
 @dataclass(frozen=True)
 class BuildingSequence:
-    """One imported sequence: its name, the art key that drives it, and the file whose frames it plays."""
+    """One imported sequence: its name, the art key that drives it, and the file whose frames it plays.
+
+    An animation plays its loop, or, when it is `whole`, the frames before its loop too. A part whose building
+    isn't drawn as one block, such as a wall with a vehicle behind it, names its own `depth`: how many pixels
+    nearer the viewer than the foundation's centre it is drawn.
+    """
 
     name: str
     key: str
     file: str
+    whole: bool = False
+    depth: int | None = None
 
 
 @dataclass(frozen=True)
@@ -62,13 +73,13 @@ def sequence_frames(
     """The sequence's frame fields, from the art rules and the frame count of the file it plays.
 
     A build-up's file holds its frames, then as many shadows: `Length` and `ShadowStart` are half of `frames`.
-    Any other key names an animation's art section: `Start` is its `LoopStart` and `Length` is `LoopEnd` minus
-    `LoopStart`. When the section's `Shadow` is true, shadows follow all of the file's frames, so
-    `ShadowStart` is half of `frames` plus `LoopStart`, and the loop must fit in the first half. A
-    `BODY_FRAMES` key plays that frame of a still part: `Start` is the frame and `ShadowStart` half of
-    `frames` past it.
-    A missing art section or key, a loop key that isn't an integer, a loop that is empty, starts below 0 or
-    doesn't fit, a body frame among the shadows, or an odd frame count where shadows follow is a
+    Any other key names an animation's art section: `Start` is its `LoopStart`, or, when the sequence is
+    `whole`, the section's own `Start`, 0 if it has none, and `Length` is the frames from there to `LoopEnd`.
+    When the section's `Shadow` is true, shadows follow all of the file's frames, so `ShadowStart` is half of
+    `frames` past `Start`, and the frames must fit in the first half. A `BODY_FRAMES` key plays that frame of
+    a still part: `Start` is the frame and `ShadowStart` half of `frames` past it.
+    A missing art section or key, a bound that isn't an integer, frames that are none, start below 0 or don't
+    fit, a body frame among the shadows, or an odd frame count where shadows follow is a
     `BuildingSequenceError` naming the building and the sequence.
     """
     where = f"{building.image} {sequence.name}: "
@@ -90,22 +101,23 @@ def sequence_frames(
         return {"Length": half, "ShadowStart": half}
 
     animation = _section(art, value.text.strip(), where)
-    start = _loop_bound(animation, "LoopStart", where)
-    end = _loop_bound(animation, "LoopEnd", where)
+    start_key = START_KEY if sequence.whole else "LoopStart"
+    start = _bound(animation, start_key, where)
+    end = _bound(animation, "LoopEnd", where)
     if start < 0:
-        raise BuildingSequenceError(f"{where}[{animation.name}] LoopStart {start} is before the first frame")
+        raise BuildingSequenceError(
+            f"{where}[{animation.name}] {start_key} {start} is before the first frame"
+        )
 
+    plays = f"{where}[{animation.name}] {'plays' if sequence.whole else 'loops'} from {start} to {end}"
     if end <= start:
-        raise BuildingSequenceError(f"{where}[{animation.name}] loops from {start} to {end}: no frames")
+        raise BuildingSequenceError(f"{plays}: no frames")
 
     shadows = _has_shadows(animation)
     available = _half(frames, where) if shadows else frames
     if end > available:
         before = " before their shadows" if shadows else ""
-        raise BuildingSequenceError(
-            f"{where}[{animation.name}] loops from {start} to {end}, but {sequence.file} has {available} "
-            f"frames{before}"
-        )
+        raise BuildingSequenceError(f"{plays}, but {sequence.file} has {available} frames{before}")
 
     fields = {"Start": start, "Length": end - start}
     if shadows:
@@ -114,9 +126,10 @@ def sequence_frames(
     return fields
 
 
-def building_offset(art: IniFile, building: Building) -> str:
+def building_offset(art: IniFile, building: Building, depth: int | None = None) -> str:
     """The sequences' `Offset` for the building's image, from its art section's `Foundation`.
 
+    Its depth is as much as the image rises over the foundation, or the `depth` named.
     A missing art section or `Foundation`, or one `footprints` can't read, is a `BuildingSequenceError` naming
     the building.
     """
@@ -131,7 +144,7 @@ def building_offset(art: IniFile, building: Building) -> str:
     except footprints.FootprintError as error:
         raise BuildingSequenceError(str(error)) from error
 
-    return footprints.sprite_offset(*size)
+    return footprints.sprite_offset(*size, depth)
 
 
 def import_buildings(
@@ -139,6 +152,7 @@ def import_buildings(
 ) -> miniyaml.Tree:
     """Each listed building's offset and sequences, with their frame fields, by image and in list order.
 
+    A part with a depth of its own has an offset of its own, which differs from the building's in that depth.
     `frame_counts` holds the frame count of every file the list names; a file missing from it is a
     `BuildingSequenceError`, and so is a building whose foundation `building_offset` can't read.
     """
@@ -154,10 +168,14 @@ def import_buildings(
                     f"{building.image} {sequence.name}: no frame count for {sequence.file}"
                 )
 
-            fields = sequence_frames(art, building, sequence, frames)
-            sequences[sequence.name] = miniyaml.Node(
-                None, {name: miniyaml.Node(str(number), {}) for name, number in fields.items()}
-            )
+            fields = {
+                name: miniyaml.Node(str(number), {})
+                for name, number in sequence_frames(art, building, sequence, frames).items()
+            }
+            if sequence.depth is not None:
+                fields["Offset"] = miniyaml.Node(building_offset(art, building, sequence.depth), {})
+
+            sequences[sequence.name] = miniyaml.Node(None, fields)
 
         tree[building.image] = miniyaml.Node(None, sequences)
 
@@ -186,10 +204,13 @@ def _section(art: IniFile, name: str, where: str) -> IniSection:
     return section
 
 
-def _loop_bound(animation: IniSection, key: str, where: str) -> int:
-    """`LoopStart` or `LoopEnd`; the end is the first frame after the loop."""
+def _bound(animation: IniSection, key: str, where: str) -> int:
+    """`Start`, `LoopStart` or `LoopEnd`; the end is the first frame after the loop."""
     value = animation.get(key)
     if value is None:
+        if key == START_KEY:
+            return 0
+
         raise BuildingSequenceError(f"{where}[{animation.name}] has no {key}")
 
     try:

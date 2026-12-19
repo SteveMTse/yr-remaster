@@ -119,6 +119,9 @@ the two. `tools/import/building_sequences.py` holds the rules:
   `Start` is `LoopStart` and `Length` their difference. With `Shadow=yes` its shadows
   follow all of its file's frames, so `ShadowStart` is half the frame count plus
   `LoopStart`.
+- an animation that plays through once rather than looping, as the tank bunker's walls
+  rise: with `whole = true` in the list, its sequence holds the frames from the art
+  section's `Start`, 0 where it has none, to `LoopEnd`.
 - a still part, from our own keys `Body` and `DamagedBody`: frames 0 and 1 of a file
   laid out as the building's image is, as upstream's structure template has them, with
   their shadows half the frame count later. The image itself, which `idle` and
@@ -130,6 +133,10 @@ the two. `tools/import/building_sequences.py` holds the rules:
   places the original's image over the foundation. Upstream's buildings of one
   foundation share one, which follows from the cell's shape (`footprints.sprite_offset`,
   D-041), so the committed sequences tie no new building to a size.
+- a part of a building that isn't drawn as one block, as the tank bunker's plate and walls
+  aren't, gets an `Offset` of its own from `depth = <n>` in the list: the building's, but n
+  pixels nearer the viewer than the foundation's centre instead of as near as the building
+  is high.
 
 The extract step also takes each listed file out of the game's packages, and
 `tools/import/shp.py` reads its frame count from the header. Playback speeds (`Tick`)

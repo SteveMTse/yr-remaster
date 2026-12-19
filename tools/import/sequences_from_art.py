@@ -93,13 +93,18 @@ def _load_ticks(table: object) -> dict[str, int]:
         if name not in SEQUENCE_NAMES:
             raise SequenceImportError(f"list: ticks: {name}: not a sequence name")
 
-        # TOML's true and false are Python bools, which are ints.
-        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-            raise SequenceImportError(f"list: ticks: {name}: not a whole number above 0")
-
-        ticks[name] = value
+        ticks[name] = _positive(value, f"list: ticks: {name}")
 
     return ticks
+
+
+def _positive(value: object, where: str) -> int:
+    """The whole number above 0 that `where` names."""
+    # TOML's true and false are Python bools, which are ints.
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise SequenceImportError(f"{where}: not a whole number above 0")
+
+    return value
 
 
 def _rows(value: object, where: str) -> list[dict[str, Any]]:
@@ -176,20 +181,36 @@ def _load_building_sequences(value: object, where: str) -> tuple[BuildingSequenc
     sequences: list[BuildingSequence] = []
     for number, entry in enumerate(_rows(value, f"{where}: sequence"), start=1):
         at = f"{where} sequence {number}"
-        if sorted(entry) != ["file", "key", "name"]:
+        if sorted(entry.keys() - {"whole", "depth"}) != ["file", "key", "name"]:
             raise SequenceImportError(f"{at}: expected the keys file, key and name, found {_names(entry)}")
 
         name = _text(entry, "name", at)
         key = _text(entry, "key", at)
         file_name = _text(entry, "file", at)
+        whole = _whole(entry, key, at)
+        depth = _positive(entry["depth"], f"{at}: depth") if "depth" in entry else None
         # A repeated name would replace the earlier sequence in the output.
         earlier = first_sequence.setdefault(name, number)
         if earlier != number:
             raise SequenceImportError(f"{at}: name {name} repeats sequence {earlier}")
 
-        sequences.append(BuildingSequence(name=name, key=key, file=file_name))
+        sequences.append(BuildingSequence(name=name, key=key, file=file_name, whole=whole, depth=depth))
 
     return tuple(sequences)
+
+
+def _whole(entry: dict[str, Any], key: str, where: str) -> bool:
+    """Whether the row plays its animation's frames before the loop too: `whole`, which is true or absent."""
+    if "whole" not in entry:
+        return False
+
+    if entry["whole"] is not True:
+        raise SequenceImportError(f"{where}: whole: not true")
+
+    if key == building_sequences.BUILDUP_KEY or key in building_sequences.BODY_FRAMES:
+        raise SequenceImportError(f"{where}: whole: {key} is no animation with a loop")
+
+    return True
 
 
 def import_sequences(art: IniFile, listed: ArtList) -> miniyaml.Tree:

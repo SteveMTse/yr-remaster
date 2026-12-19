@@ -126,3 +126,7 @@ def test_hit_shape_corners_cover_the_footprint_around_its_centre(
 def test_sprite_offset_is_upstreams_for_the_foundation(width: int, height: int, offset: str) -> None:
     """The values are upstream's for buildings of these foundations (mods/ra2/sequences)."""
     assert footprints.sprite_offset(width, height) == offset
+
+
+def test_a_sprite_offset_takes_the_depth_named() -> None:
+    assert footprints.sprite_offset(2, 3, depth=4) == "15, -37, 4"
