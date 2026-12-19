@@ -26,7 +26,9 @@ namespace OpenRA.Mods.YR.Lint
 	/// condition is granted, and every other <c>RejectsOrders</c> of the actor that refuses or excepts orders by name must
 	/// fail while it is: the engine lets an order pass that one enabled instance excepts, or that no enabled instance
 	/// refuses by name while one has a list. A <c>BerserkWarhead</c> must grant at least one tick, and a condition that
-	/// some actor's <c>Berserkable</c> needs: any other sends nothing berserk.
+	/// some actor's <c>Berserkable</c> needs: any other sends nothing berserk. Its weapon must aim at no actor without a
+	/// <c>Berserkable</c>: the engine asks only the weapon's own target types before it fires, not its warheads, and what
+	/// fires a gas that kills nothing would stay on such a target for good.
 	/// </summary>
 	public class CheckBerserkActors : ILintRulesPass
 	{
@@ -40,7 +42,7 @@ namespace OpenRA.Mods.YR.Lint
 
 		/// <summary>Reports each berserk actor of <paramref name="actors"/> that could take an order while berserk, and
 		/// each berserk warhead of <paramref name="weapons"/>, by the weapons' names, that grants no time or a condition
-		/// that no actor's <c>Berserkable</c> needs.</summary>
+		/// that no actor's <c>Berserkable</c> needs, or whose weapon aims at what can't go berserk.</summary>
 		public static void Check(Action<string> emitError, IEnumerable<ActorInfo> actors,
 			IReadOnlyDictionary<string, WeaponInfo> weapons)
 		{
@@ -54,7 +56,9 @@ namespace OpenRA.Mods.YR.Lint
 				}
 
 			foreach (var (name, weapon) in weapons)
-				foreach (var warhead in weapon.Warheads.OfType<BerserkWarhead>())
+			{
+				var warheads = weapon.Warheads.OfType<BerserkWarhead>().ToList();
+				foreach (var warhead in warheads)
 				{
 					if (warhead.Damage < 1)
 						emitError($"{name}: a BerserkWarhead grants no time, as its Damage is {warhead.Damage}.");
@@ -63,6 +67,24 @@ namespace OpenRA.Mods.YR.Lint
 						emitError($"{name}: a BerserkWarhead grants '{warhead.Condition}', which no actor's Berserkable "
 							+ "needs, so it sends nothing berserk.");
 				}
+
+				if (warheads.Count > 0)
+					CheckTargets(emitError, actors, name, weapon);
+			}
+		}
+
+		// A weapon that names no target types aims at almost everything, so one error names an actor and counts the rest.
+		static void CheckTargets(Action<string> emitError, IEnumerable<ActorInfo> actors, string name, WeaponInfo weapon)
+		{
+			var wrong = actors
+				.Where(a => !a.HasTraitInfo<BerserkableInfo>()
+					&& a.TraitInfos<TargetableInfo>().Any(t => weapon.IsValidTarget(t.TargetTypes)))
+				.Select(a => a.Name)
+				.ToList();
+
+			if (wrong.Count > 0)
+				emitError($"{name}: it aims at {wrong[0]}, which has no Berserkable, and at {wrong.Count - 1} more such "
+					+ "actors; a weapon with a BerserkWarhead must aim only at what it can send berserk.");
 		}
 
 		// Returns the one condition the Berserkable needs, or null when its gate is what it reports.

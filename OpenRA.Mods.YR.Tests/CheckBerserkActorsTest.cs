@@ -167,6 +167,41 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void AGasThatAimsOnlyAtWhatCanGoBerserkIsLeftAlone()
+		{
+			var errors = Check(Weapons(("ChaosGas", Gas("100"))),
+				Actor(Berserkable("berserk"), Rejects("berserk"), Targetable("Ground")),
+				new ActorInfo("bunker", Targetable("Building")));
+
+			Assert.That(errors, Is.Empty);
+		}
+
+		// The engine fires a weapon at whatever its target types take, whether or not one of its warheads does anything there.
+		[Test]
+		public void AGasThatAimsAtWhatCantGoBerserkIsReportedOnce()
+		{
+			var errors = Check(Weapons(("ChaosGas", Gas("100"))),
+				Actor(Berserkable("berserk"), Rejects("berserk"), Targetable("Ground")),
+				new ActorInfo("bunker", Targetable("Building"), Targetable("Ground")),
+				new ActorInfo("turret", Targetable("Ground")),
+				new ActorInfo("cloud", Targetable("Air")));
+
+			Assert.That(errors, Is.EqualTo(new[]
+			{
+				"ChaosGas: it aims at bunker, which has no Berserkable, and at 1 more such actors; a weapon with a "
+					+ "BerserkWarhead must aim only at what it can send berserk."
+			}));
+		}
+
+		[Test]
+		public void AnOrdinaryWeaponMayAimAtWhatCantGoBerserk()
+		{
+			var weapons = new Dictionary<string, WeaponInfo> { ["Shell"] = TraitYaml.Weapon(null) };
+
+			Assert.That(Check(weapons, new ActorInfo("bunker", Targetable("Ground"))), Is.Empty);
+		}
+
+		[Test]
 		public void AConditionNamedOnlyByAGateTheLintReportsDoesNotCount()
 		{
 			var unit = Actor(Berserkable("berserk && !chronodisable"), Rejects("berserk"));
@@ -253,6 +288,12 @@ namespace OpenRA.Mods.YR.Tests
 			return TraitYaml.Load<RejectsOrdersInfo>(fields.ToArray());
 		}
 
+		static TargetableInfo Targetable(string targetTypes)
+		{
+			return TraitYaml.Load<TargetableInfo>(("TargetTypes", targetTypes));
+		}
+
+		// Weapons that aim at the ground, as the engine's do unless their rules say otherwise.
 		static Dictionary<string, WeaponInfo> Weapons(params (string Name, BerserkWarhead Warhead)[] weapons)
 		{
 			var named = new Dictionary<string, WeaponInfo>();

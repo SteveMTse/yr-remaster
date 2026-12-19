@@ -1617,6 +1617,8 @@ Decision: `BerserkWarhead`, a spread warhead whose damage is a time, grants each
 reaches an `ExternalCondition@berserk` for that time, scaled like damage. `Berserkable`,
 enabled by the condition, overrides the unit's auto-targeting and picks, by the unit's own
 target priorities but at every relationship, a target to attack as a forced attack.
+The gas's weapon is valid against one target type, which the same template gives, since the
+engine fires at what a weapon's own types take and never asks its warheads.
 `RejectsOrders@berserk` refuses every order while it holds, and a lint keeps every other
 `RejectsOrders` of a berserk-able actor that refuses or excepts orders by name off while
 it does, since such an instance lets every other order through (`RejectsOrders.cs:50`):

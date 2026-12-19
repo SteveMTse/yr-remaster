@@ -55,6 +55,9 @@ Actors:
 	BuildingUnaffectedGun: nalasr
 		Owner: Enemy
 		Location: 100,7
+	SparesWhatGasSparesGun: nalasr
+		Owner: Enemy
+		Location: 92,37
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 

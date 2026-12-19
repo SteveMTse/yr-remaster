@@ -67,9 +67,7 @@ here, and which types his files make immune or safe from berserk units is the im
   would be, so that what keeps damage off a unit, the iron curtain, keeps the gas off.
   It never touches an actor of the firer's player, nor one without an
   `ExternalCondition` for its condition that takes the firer's grant: an immune actor, a
-  building. Since a weapon is valid only against what one of its warheads is, the drone
-  never aims at them either. Its `ValidRelationships` and target types do the rest, as
-  any warhead's do.
+  building. Its `ValidRelationships` and target types do the rest, as any warhead's do.
 - A second hit while berserk sets the time left to the longer of the two
   (`ExternalCondition` without caps, D-121). A hit of no time, or less, does nothing.
 - While `berserk` holds:
@@ -94,6 +92,13 @@ here, and which types his files make immune or safe from berserk units is the im
 
 - `caos` attacks the enemies that come within its weapon's range as any armed unit does;
   its weapon's `AreaFire` projectile detonates the gas at the drone's own cell.
+- It aims only at what the gas can send berserk. The engine fires a weapon at whatever the
+  weapon's own target types take and never asks its warheads, so `ChaosAttack` is valid
+  against one type alone, `Berserkable`, which `^Berserkable` gives and which goes wherever
+  the rest of that template does. With the ordinary types the drone would burst its gas
+  beside a sentry gun or an immune tank and stay there, since the gas never kills. The
+  ground has no such type, so a player can't order the drone to fire at a bare spot; its
+  deploy bursts the gas anywhere.
 - Deploying fires the same gas at once, as upstream's `yuri` fires its wave: a
   `GrantTimedConditionOnDeploy` for one tick and a `PeriodicExplosion` that needs it. The
   deploy's cooldown is the gas's reload, which the importer copies, so that deploying
@@ -102,10 +107,8 @@ here, and which types his files make immune or safe from berserk units is the im
   reaches only to the longer of its two times, as a second drone's would. The deploy
   bursts at the drone's centre, the attack's `AreaFire` at the centre of its cell: the
   same point while the drone stands, as it does once it has turned to deploy.
-- The gas's animation plays where it detonates (`CreateEffect`). That warhead is valid
-  against no actor (`ValidRelationships: None`, `ImpactActors: false`): a weapon is valid
-  against whatever one of its warheads is, and the effect would otherwise make buildings
-  and immune units targets for the drone.
+- The gas's animation plays where it detonates (`CreateEffect`), whatever stands there
+  (`ImpactActors: false`).
 
 ## Edge cases
 
@@ -116,6 +119,8 @@ here, and which types his files make immune or safe from berserk units is the im
 | An ally's unit is in the gas | It goes berserk | `ValidRelationships` includes allies | `ally-affected` |
 | A unit immune to psionics is in the gas | Unaffected | It has no `Berserkable` (the import's removal row) | `immune-unaffected` |
 | A building is in the gas | Unaffected | No `Berserkable` | `building-unaffected` |
+| A drone left to itself stands by a building and an immune unit | It holds its gas until there is an enemy it can send berserk, however much farther off | `ChaosAttack` is valid against `Berserkable` alone | `spares-what-gas-spares` |
+| A submarine under water, or a unit under its parachute, is near the drone | Not aimed at, and unaffected | It drops `Targetable@berserkable`, and the gas's warhead takes neither's target types | none |
 | A berserk unit's owner orders it | Refused | `RejectsOrders@berserk` | none: a script can't give an order; the lint |
 | A berserk GI is deployed | It refuses every order, even those its deployment allows | `RejectsOrders@deployment` needs `!berserk` | none: the lint |
 | The time runs out | It stops its attack and obeys again | `Berserkable` stops it on disable | `berserk-ends` |
@@ -186,16 +191,18 @@ here, and which types his files make immune or safe from berserk units is the im
 - **`CheckBerserkActors`** (`OpenRA.Mods.YR/Lint/`): each actor with a `Berserkable`
   names one condition in its `RequiresCondition`, has a `RejectsOrders` with no `Reject`
   or `Except` list that holds while that condition is granted, and every other
-  `RejectsOrders` with a list fails while it is (`ConditionImplication`); and each
-  `BerserkWarhead` grants at least one tick. NUnit tests.
+  `RejectsOrders` with a list fails while it is (`ConditionImplication`); each
+  `BerserkWarhead` grants at least one tick, of a condition some `Berserkable` needs; and
+  its weapon aims at no actor without a `Berserkable`. NUnit tests.
 - **`CheckFrozenActors`**: `Berserkable` must pause while frozen.
 - **`TimedDeployProperties`** (`OpenRA.Mods.YR/Scripting/`): the scripting method
   `OrderTimedDeploy()`, which orders an actor's `GrantTimedConditionOnDeploy` deploys as a
   player's queued order does, so that the test map deploys the drone.
 - **Rules:** `^Berserkable` (`rules/defaults.yaml`): `ExternalCondition@berserk`,
   `Berserkable` with `InvalidTargets: BerserkFriendly` and `PauseOnCondition:
-  chronodisable`, `RejectsOrders@berserk` and `WithColoredOverlay@berserk` with a red of
-  our own. `^Vehicle`, `^Infantry` and `^Ship` inherit it; the GI's and the guardian GI's
+  chronodisable`, `RejectsOrders@berserk`, `WithColoredOverlay@berserk` with a red of
+  our own, and `Targetable@berserkable`, which a frozen unit, one under its parachute and a
+  submerged one drop. `^Vehicle`, `^Infantry` and `^Ship` inherit it; the GI's and the guardian GI's
   `RejectsOrders@deployment` also need `!berserk`. `^BerserkFriendly` adds a
   `Targetable@BerserkFriendly` that a frozen actor drops.
 - **`caos`** (`rules/yuri-vehicles.yaml`) and its weapon `ChaosAttack`, the name the
@@ -205,7 +212,7 @@ here, and which types his files make immune or safe from berserk units is the im
 - **Importer** (`tools/import/ini_mapping.toml`, a block of M4g's): `Berserk` joins the
   damage warheads, so that the gas takes its weapon's damage as its time and its
   warhead's Verses; a second `ImmuneToPsionics` removal takes `Berserkable`, its
-  condition, refusal and tint; `[[flag_inherit]]` rows give the infantry and vehicles
+  condition, refusal, tint and target type; `[[flag_inherit]]` rows give the infantry and vehicles
   marked `BerserkFriendly` `^BerserkFriendly`; an `[[actor_weapon]]` row copies the gas's
   reload into the deploy's cooldown. The warhead's relationships are ours: the importer
   reads no `AffectsAllies`. The gas's animation through the effect rows of

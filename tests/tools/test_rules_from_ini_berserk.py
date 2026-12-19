@@ -24,6 +24,7 @@ BERSERKABLE = {
     "ExternalCondition@berserk": _node(Condition=_node("berserk")),
     "RejectsOrders@berserk": _node(RequiresCondition=_node("berserk")),
     "WithColoredOverlay@berserk": _node(Color=_node("E0202070")),
+    "Targetable@berserkable": _node(TargetTypes=_node("Berserkable")),
 }
 
 RULES = """\
@@ -110,6 +111,7 @@ def test_a_unit_immune_to_psionics_loses_all_that_makes_it_go_berserk() -> None:
         "-ExternalCondition@berserk": None,
         "-RejectsOrders@berserk": None,
         "-WithColoredOverlay@berserk": None,
+        "-Targetable@berserkable": None,
     }
 
 

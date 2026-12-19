@@ -39,7 +39,8 @@
 
 # A unit the chaos drone's gas can send berserk (docs/design/berserk-gas.md, D-120): for as long as the gas grants, it
 # refuses every order, attacks whatever is nearest whoever owns it, and is tinted red. A second gassing keeps the longer
-# time (D-121). The rules import takes it from the types immune to psionics.
+# time (D-121). The drone aims at its target type alone. The rules import takes all of it from the types immune to
+# psionics.
 ^Berserkable:
 	ExternalCondition@berserk:
 		Condition: berserk
@@ -51,6 +52,8 @@
 	WithColoredOverlay@berserk:
 		Color: E0202070
 		RequiresCondition: berserk
+	Targetable@berserkable:
+		TargetTypes: Berserkable
 
 # A unit that no berserk unit picks as its target. The rules import gives it to the types whose rules ask for it.
 ^BerserkFriendly:
@@ -83,6 +86,7 @@ jumpjet:
 	-ExternalCondition@berserk:
 	-RejectsOrders@berserk:
 	-WithColoredOverlay@berserk:
+	-Targetable@berserkable:
 
 # Our rules load after upstream's, so these merge into its templates. Civilian cars inherit ^Vehicle too, harmlessly:
 # nobody builds them.

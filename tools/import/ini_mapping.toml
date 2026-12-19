@@ -525,12 +525,18 @@ with_trait = "SlaveChild"
 
 # M4g: effects left behind.
 
-# A unit immune to psionics can't be sent berserk either: no gas reaches it, and it bears neither
-# the berserk refusal nor the tint.
+# A unit immune to psionics can't be sent berserk either: no gas reaches it, the drone doesn't aim
+# at it, and it bears neither the berserk refusal nor the tint.
 [[removal]]
 ini = "ImmuneToPsionics"
 removes_if = true
-traits = ["Berserkable", "ExternalCondition@berserk", "RejectsOrders@berserk", "WithColoredOverlay@berserk"]
+traits = [
+    "Berserkable",
+    "ExternalCondition@berserk",
+    "RejectsOrders@berserk",
+    "WithColoredOverlay@berserk",
+    "Targetable@berserkable",
+]
 
 # A type whose rules ask berserk units to spare it takes the template that hides it from them.
 [[flag_inherit]]
