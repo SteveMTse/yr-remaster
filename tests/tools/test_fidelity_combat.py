@@ -29,7 +29,7 @@ from ini import parse_ini
 
 RULES = """
 [TRifleman]
-Strength=125
+Strength=129
 Armor=none
 Primary=TRifle
 Secondary=TBurster
@@ -42,13 +42,13 @@ Strength=110
 Armor=none
 
 [TTank]
-Strength=400
+Strength=410
 Armor=heavy
 Primary=TCannon
 
 [TRifle]
-Damage=15
-ROF=20
+Damage=13
+ROF=17
 Warhead=TBullets
 
 [TCannon]
@@ -58,7 +58,7 @@ Warhead=TPierce
 
 [TBurster]
 Damage=10
-ROF=30
+ROF=31
 Burst=3
 Warhead=TBullets
 
@@ -220,12 +220,12 @@ def test_parse_log_rejects_a_name_logged_twice() -> None:
         parse_log("\n".join(lines))
 
 
-def test_expected_rifle_on_rifleman_needs_nine_shots_over_160_ticks() -> None:
-    assert expected(parse_ini(RULES), RIFLE_ON_RIFLEMAN, [5]) == Expected(shots=9, ticks=160, reloads=8)
+def test_expected_rifle_on_rifleman_needs_ten_shots_over_153_ticks() -> None:
+    assert expected(parse_ini(RULES), RIFLE_ON_RIFLEMAN, [5]) == Expected(shots=10, ticks=153, reloads=9)
 
 
-def test_expected_rifle_on_tank_needs_400_shots_over_7980_ticks() -> None:
-    assert expected(parse_ini(RULES), RIFLE_ON_TANK, [5]) == Expected(shots=400, ticks=7980, reloads=399)
+def test_expected_rifle_on_tank_needs_410_shots_over_6953_ticks() -> None:
+    assert expected(parse_ini(RULES), RIFLE_ON_TANK, [5]) == Expected(shots=410, ticks=6953, reloads=409)
 
 
 def test_expected_cannon_on_rifleman_needs_five_shots_over_200_ticks() -> None:
@@ -233,25 +233,25 @@ def test_expected_cannon_on_rifleman_needs_five_shots_over_200_ticks() -> None:
 
 
 def test_expected_burster_on_rifleman_with_one_burst_delay() -> None:
-    assert expected(parse_ini(RULES), BURSTER_ON_RIFLEMAN, [5]) == Expected(shots=13, ticks=160, reloads=4)
+    assert expected(parse_ini(RULES), BURSTER_ON_RIFLEMAN, [5]) == Expected(shots=13, ticks=164, reloads=4)
 
 
 def test_expected_burster_on_rifleman_with_two_burst_delays() -> None:
-    assert expected(parse_ini(RULES), BURSTER_ON_RIFLEMAN, [2, 7]) == Expected(13, ticks=156, reloads=4)
+    assert expected(parse_ini(RULES), BURSTER_ON_RIFLEMAN, [2, 7]) == Expected(13, ticks=160, reloads=4)
 
 
 def test_expected_a_burst_cut_short_counts_the_delays_of_its_shots_in_order() -> None:
-    # 110 / 10 = 11 shots: three whole bursts of 3 (each 2 + 7 within, then 30 to reload) and one shot
+    # 110 / 10 = 11 shots: three whole bursts of 3 (each 2 + 7 within, then 31 to reload) and one shot
     # into the fourth, which comes the first delay, 2, after the burst's first shot.
-    assert expected(parse_ini(RULES), BURSTER_ON_SCOUT, [2, 7]) == Expected(11, ticks=3 * 39 + 2, reloads=3)
+    assert expected(parse_ini(RULES), BURSTER_ON_SCOUT, [2, 7]) == Expected(11, ticks=3 * 40 + 2, reloads=3)
 
 
 def test_expected_a_burst_cut_short_with_one_delay_for_every_shot() -> None:
-    assert expected(parse_ini(RULES), BURSTER_ON_SCOUT, [5]) == Expected(11, ticks=3 * 40 + 5, reloads=3)
+    assert expected(parse_ini(RULES), BURSTER_ON_SCOUT, [5]) == Expected(11, ticks=3 * 41 + 5, reloads=3)
 
 
 def test_expected_a_burst_without_gaps_takes_its_reloads_alone() -> None:
-    assert expected(parse_ini(RULES), BURSTER_ON_SCOUT, [0]) == Expected(shots=11, ticks=3 * 30, reloads=3)
+    assert expected(parse_ini(RULES), BURSTER_ON_SCOUT, [0]) == Expected(shots=11, ticks=3 * 31, reloads=3)
 
 
 # The arc's six shots on the scout (110 / 20), two to a burst: five pauses between them.
@@ -274,8 +274,8 @@ def test_expected_a_gap_a_tick_short_of_the_reload_leaves_the_burst_to_end() -> 
 @pytest.mark.parametrize(
     ("delays", "ticks"),
     [
-        pytest.param([2, 30], 5 * 2 + 5 * 30, id="after-the-second-shot"),
-        pytest.param([30, 2], 10 * 30, id="after-the-first-so-that-the-second-delay-never-comes"),
+        pytest.param([2, 31], 5 * 2 + 5 * 31, id="after-the-second-shot"),
+        pytest.param([31, 2], 10 * 31, id="after-the-first-so-that-the-second-delay-never-comes"),
     ],
 )
 def test_expected_a_burst_starts_again_where_the_long_gap_is(delays: list[int], ticks: int) -> None:
@@ -331,7 +331,7 @@ Primary=TPea
 
 [TPea]
 Damage=1
-ROF=20
+ROF=21
 Warhead=TBullets
 
 [TMidge]
@@ -340,7 +340,7 @@ Armor=heavy
 """
     )
     case = Case(name="pea_vs_midge", attacker="TPeaShooter", target="TMidge", distance=1)
-    assert expected(parse_ini(rules), case, [5]) == Expected(shots=5, ticks=80, reloads=4)
+    assert expected(parse_ini(rules), case, [5]) == Expected(shots=5, ticks=84, reloads=4)
 
 
 def test_expected_counts_a_reload_of_zero_as_one_tick() -> None:
@@ -371,49 +371,49 @@ def test_only_a_duel_that_outlasts_a_reload_is_timed() -> None:
 
 
 def test_judge_reports_unplayed_when_nothing_was_measured() -> None:
-    duel = judge(RIFLE_ON_TANK, Expected(shots=400, ticks=7980, reloads=399), None)
+    duel = judge(RIFLE_ON_TANK, Expected(shots=410, ticks=6953, reloads=409), None)
     assert duel.outcome is Outcome.UNPLAYED
 
 
 def test_judge_reports_timeout_when_the_target_survived() -> None:
     duel = judge(
-        RIFLE_ON_TANK, Expected(shots=400, ticks=7980, reloads=399), Measured(hits=399, first=100, dead=None)
+        RIFLE_ON_TANK, Expected(shots=410, ticks=6953, reloads=409), Measured(hits=409, first=100, dead=None)
     )
     assert duel.outcome is Outcome.TIMEOUT
 
 
-@pytest.mark.parametrize("hits", [0, 399, 401])
+@pytest.mark.parametrize("hits", [0, 409, 411])
 def test_judge_reports_hits_when_the_shot_count_is_wrong(hits: int) -> None:
     duel = judge(
-        RIFLE_ON_TANK, Expected(shots=400, ticks=7980, reloads=399), Measured(hits=hits, first=100, dead=9000)
+        RIFLE_ON_TANK, Expected(shots=410, ticks=6953, reloads=409), Measured(hits=hits, first=100, dead=7053)
     )
     assert duel.outcome is Outcome.HITS
 
 
 def test_judge_passes_at_exactly_ten_percent_past_the_expected_time() -> None:
     duel = judge(
-        RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160, reloads=8), Measured(hits=9, first=100, dead=276)
+        RIFLE_ON_RIFLEMAN, Expected(shots=5, ticks=200, reloads=4), Measured(hits=5, first=100, dead=320)
     )
     assert duel.outcome is Outcome.PASS
 
 
 def test_judge_reports_time_just_past_the_tolerance() -> None:
     duel = judge(
-        RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160, reloads=8), Measured(hits=9, first=100, dead=277)
+        RIFLE_ON_RIFLEMAN, Expected(shots=5, ticks=200, reloads=4), Measured(hits=5, first=100, dead=321)
     )
     assert duel.outcome is Outcome.TIME
 
 
 def test_judge_passes_at_exactly_ten_percent_short_of_the_expected_time() -> None:
     duel = judge(
-        RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160, reloads=8), Measured(hits=9, first=100, dead=244)
+        RIFLE_ON_RIFLEMAN, Expected(shots=5, ticks=200, reloads=4), Measured(hits=5, first=100, dead=280)
     )
     assert duel.outcome is Outcome.PASS
 
 
 def test_judge_reports_time_for_a_duel_that_ends_too_early() -> None:
     duel = judge(
-        RIFLE_ON_RIFLEMAN, Expected(shots=9, ticks=160, reloads=8), Measured(hits=9, first=100, dead=243)
+        RIFLE_ON_RIFLEMAN, Expected(shots=5, ticks=200, reloads=4), Measured(hits=5, first=100, dead=279)
     )
     assert duel.outcome is Outcome.TIME
 
