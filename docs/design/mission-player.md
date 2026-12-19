@@ -36,6 +36,8 @@ skirmish traits away.
 | `MissionActor` | every unit and building | says what the actor counts as, keeps its tag and its team, and tells both what happens to it |
 | `MissionPosture` | every unit that moves | what the unit does while nobody orders it about |
 | `MissionGoals` | the world | gives the player the mission's goals, notes those that are reached, and ends the mission |
+| `MissionView` | the world | does with the player's screen what the mission asks: moves the camera, takes no input, darkens the radar, says what the countdown counts to |
+| `ChronoScreen` | the world | takes the colour out of the player's view and lets it come back |
 | `MissionObjectives`, `LuaScript` | the engine's | the player's objectives, and the mission's own script |
 
 The plans are on the world and not on each player because a map's rules change every player alike. `MissionTriggers`
@@ -192,6 +194,22 @@ World:
 - Then nothing springs any more, and no time goes by for the mission. The action's trigger still runs the rest of its
   actions, which may show a last text. The engine plays on for a moment and shows the outcome, as after any game.
 
+## The player's screen
+
+What a mission does with the screen is the player's own: it never reaches the simulation, and a replay shows it without
+keeping its viewer from anything.
+
+- **The camera** jumps to a waypoint, or glides there in a straight line at a steady speed. It moves with every frame
+  and not only with every tick, or it would stutter.
+- **Locked input** leaves the player to watch. A widget in front of the world's controllers and the sidebar
+  (`MissionViewWidget`) takes the mouse and the keys before they do. It leaves the menu's key, so that nobody is shut
+  in, and the keys of the music, the sound and the screenshots. What the mouse holds already, such as a frame that is
+  being drawn around units, may finish. A mission that is over locks no one out.
+- **The radar** stays dark for so many ticks, as it does without power.
+- **The countdown** stands where the engine shows a mission's text, and beside it the text that `TimerText` named. So a
+  mission's own script leaves that text alone.
+- **The chronosphere's screen** is the engine's own effect, which our world has for nothing else.
+
 ## Teams
 
 A **team type** is a list of members, a script and a few wishes; a **team** is one made from it, and belongs to a house.
@@ -315,6 +333,9 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 - `MissionTag`: `Info`, its triggers, its carriers; `Attach(actor)`, `Detach(actor)`.
 - `MissionTriggers`: `State`, `Census`, `Human` (the player's house), `House(name)`, `Means(name, player)`,
   `Waypoint(number)`.
+- `MissionView`: `JumpTo(cell)`, `GlideTo(cell, speed)`, `LockInput()`, `UnlockInput()`, `BlackOutRadar(ticks)`,
+  `CountdownText`. `CameraGlide` is a move of the camera apart from the world: `Tick()`, `PositionAfter(part)`,
+  `IsOver`. `ChronoScreen`: `Play(ticks)`.
 - `MissionStep`: `Begin(team)`, `IsDone(team)`, `OnJoined(team, member)`, `OnAttacked(team, member, attacker)`.
   `MemberStep` gives each member a part, in `Act(team, member)`, and is done once nobody is at one any more.
 - `MissionTeam`: `Info`, `Owner`, `State`, `Teams` (the trait), `Members`, `Lacking`, `JumpTo(line)`, `Succeed()`,
@@ -585,6 +606,9 @@ importer, as its own comment asks, and ours a subclass of that.
 | The last required goal is reached before the win | it stays open until the win, or until another is given | unit test |
 | A trigger wins a mission that the player has just given up, or that is lost | nothing: a mission ends once | test map |
 | A saved game is loaded | the same triggers have sprung at the same tick | test map |
+| The input is locked while the player draws a frame, holds a key or has an order's cursor | the frame may finish; the key counts as let go of; the cursor is put away | by hand |
+| The mission ends with the input locked | the player has it back | by hand |
+| The camera is sent on while it still glides | it goes on from where it is | by hand |
 
 ## Tests
 
@@ -601,3 +625,5 @@ Each is checked in play against the original, with what we do until then:
 2. Does enabling an enabled trigger start its clock again? Ours doesn't.
 3. Where exactly does a reinforcement without a transport enter? Ours stands at its waypoint at once.
 4. Does a team whose type ignores attacks fire while it stands? Ours fires at what is in its range.
+5. How fast are the camera's speeds? They count from 0, and no source gives their unit. Each of ours is faster than the
+   one before by an eighth of a cell a tick, and 0 is that fast itself.
