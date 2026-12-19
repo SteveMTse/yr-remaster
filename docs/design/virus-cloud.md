@@ -108,8 +108,14 @@ every image. No number from his files is typed here.
   `DamageWarhead` that hurts the actors in the impact's cell (`ActorMap.GetActorsAt`),
   each at the hit shape nearest the impact.
 - **Rules:** `^Infantry`'s `FireWarheadsOnDeath@virus` (`rules/defaults.yaml`); `virus`
-  (`rules/yuri-infantry.yaml`), its weapons with `DamageTypes: VirusDeath`, and
-  `VirusCloud`, `VirusCloudLate` and the two pulse weapons (`weapons/virus.yaml`).
+  (`rules/yuri-infantry.yaml`), which inherits upstream's sniper with its own rifles and
+  no cash to deliver, and so its red transport pip and its fire out of an open-topped
+  transport (`rules/open-topped.yaml`, with the virus's rifles); its weapons with
+  `DamageTypes: VirusDeath`, and `VirusCloud`, `VirusCloudLate` and the two pulse weapons
+  (`weapons/virus.yaml`). The virus asks for a radar, so the psychic sensor provides
+  `radar` (`rules/soviet-structures.yaml`), as upstream's radars do. That reaches beyond
+  the virus: every type that asks for a radar, the Yuri tech centre among them, can be
+  built with the sensor, where no Yuri building gave a radar before.
 - **Importer** (`tools/import/ini_mapping.toml`, a block of M4g's): a `[[gas]]` row
   that follows `[General] InfantryVirus` to its animation, its particle and that
   particle's next, and writes the counts, lifetimes, pulse intervals, wind steps and the
@@ -133,3 +139,6 @@ case is shown to fail under a break of the rules.
 2. The original's puffs appear as the death animation ends; ours as it starts.
 3. How many puffs does an ending particle make of its next? Ours makes one, where
    ModEnc's note on smoke systems says each successor comes twice.
+4. A soldier the virus or its cloud kills falls without a cry: none of `^Infantry`'s
+   `DeathSounds` names `VirusDeath`. Which sound the original plays, if any, is left to M5,
+   with the other sounds.

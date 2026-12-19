@@ -262,7 +262,10 @@ parser, and our tools stay dependency-free.
   terror drone or the temporal beams. Our templates give every vehicle the drone's traits
   and every erasable unit the beams', so a cleared flag writes a removal (`-Trait:`) of
   each of its row's traits the actor has. A value the original can't read keeps the
-  default, true.
+  default, true. An actor's children inherit its removal, which the engine refuses to
+  repeat, so the importer reads each rules block's children from the rules index and writes
+  a removal only where the trait is still there; one that would reach a child that keeps
+  the trait is an error naming that child (`inheritance.py`, D-129).
 - **The erase rate** (`[[warhead_field]]`): a temporal beam's `Damage` is what it adds
   towards erasing its target each tick (D-048), so it sets `ErasePerTick` of each
   `Temporal` warhead the weapon carries. Such a weapon has no damage warhead, so the damage
@@ -303,7 +306,10 @@ parser, and our tools stay dependency-free.
   sets `ImmuneToPsionics` loses `MindControllable`, its control target type and its control
   overlay, and the dominator's mark, a condition and its overlay, so no controller can aim
   at it and the dominator passes over it. It keeps the arc, with which a controller draws
-  its own arcs. A missing or unreadable flag reads as false, as the original reads it.
+  its own arcs. A missing or unreadable flag reads as false, as the original reads it. A
+  second row for the same flag takes what the chaos drone's gas needs of a unit, its
+  `Berserkable`, the condition, the order refusal and the tint that go with it and the target
+  type the drone aims at (`design/berserk-gas.md`).
 - **Build area** (`[[removal]]`): the original lets a building count as part of its owner's
   base, where other buildings may be placed near it, unless its section clears `BaseNormal`
   (ModEnc). A building that clears it loses `GivesBuildableArea`; a missing or unreadable
@@ -323,6 +329,28 @@ parser, and our tools stay dependency-free.
   `DominatorBlast` takes its damage from `DominatorDamage` and its `Versus` from the
   warhead `DominatorWarhead` names, as a missile's weapons do. Its charge time and its name
   come from its power's section, as any support power's do.
+- **Units that berserk ones spare** (`[[flag_inherit]]`): an infantry, vehicle or aircraft
+  type whose section sets `BerserkFriendly` inherits `^BerserkFriendly`, a target type no
+  berserk unit picks. A missing or unreadable flag reads as false.
+- **Gas** (`[[gas]]`, D-126, D-128): the virus's poison cloud is named nowhere as a weapon.
+  `[General] InfantryVirus` names the animation its kill plays, whose art section names the
+  gas particle it spawns and how many, and that particle's section the one it leaves behind
+  (`particles.py`). A row names the rules key, never the animation, whose name is a fact of
+  the game's files. The particle's `MaxEC` is a puff's `Lifetime`, its `MaxDC` the
+  `PulseInterval`, the run of its frames the `MaxLifetime` of one that ends with them, and
+  `WindDirection` with its `WindEffect` the step it drifts on each tick; its `Damage` and
+  its warhead's `Verses` go to the weapon its puffs pulse. A life or an interval below a
+  tick is left out and reported; a chain that can't be followed stops the import.
+- **The disc's drain** (`[[drain]]`, `[[flag_inherit]]`, D-124, D-125): a building of
+  `BuildingTypes` whose section sets `Drainable` inherits `^Drainable`, and the row then
+  writes what the drain takes from its owner: for a refinery `[CombatDamage]`'s
+  `DrainMoneyAmount` every `DrainMoneyFrameDelay`, and for a building whose `Power` isn't
+  negative its power. A pair the trait refuses, an amount below 0 or one without an
+  interval of a tick or more, is left out and reported, and the refinery pays nothing.
+- **Effect animations** (`[[effect]]` of `art_sequences.toml`, D-126): an effect's image
+  takes the animation that a rules key names, or a particle of that animation's chain, as
+  its one sequence (`effect_sequences.py`). The virus's death, its two puffs and the drain
+  come so, each written as `[Section] Key`.
 
 Prerequisites, tech levels and owners are relations between names, not numbers.
 They need the faction and prerequisite naming that M4 designs, so they come
