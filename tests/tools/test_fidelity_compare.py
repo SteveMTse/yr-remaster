@@ -90,7 +90,7 @@ def test_a_removal_matches_only_when_the_trait_is_gone() -> None:
         (Verdict.OVERRIDDEN, "tsoldier", "-Crushable"),
         (Verdict.MATCH, "tsoldier", "-Targetable@ground"),
     ]
-    assert (findings[0].ours, findings[0].original) == ("present", "removed")
+    assert [(f.ours, f.original) for f in findings] == [("present", "removed"), ("absent", "removed")]
 
 
 def test_inheritances_are_not_compared() -> None:
@@ -136,6 +136,7 @@ def test_a_set_compares_its_members_in_any_order(imported: str, verdict: Verdict
         rules(tsoldier={"Crushable": {"CrushClasses": Members(frozenset({"infantry", "wheel"}))}}),
     )
     assert verdicts(findings) == [(verdict, "tsoldier", "Crushable.CrushClasses")]
+    assert [f.ours for f in findings] == ["infantry, wheel"]
 
 
 def test_an_empty_set_matches_an_empty_list() -> None:
@@ -202,6 +203,17 @@ def test_weapons_compare_fields_warheads_and_removals() -> None:
         (Verdict.LOST, "TGun", "Warhead@2Eff"),
         (Verdict.OVERRIDDEN, "TGun", "-Warhead@1Dam"),
         (Verdict.MATCH, "TGun", "-Warhead@3Old"),
+    ]
+
+
+def test_a_warhead_the_import_gives_no_type_compares_its_fields_alone() -> None:
+    warhead = LoadedObject("SpreadDamage", {"Damage": "5"})
+    effective = EffectiveRules(
+        actors={}, weapons={"tgun": EffectiveWeapon(fields={}, warheads={"Warhead@1Dam": warhead})}
+    )
+    imported = tree(TGun=branch(**{"Warhead@1Dam": branch(Damage=leaf("5"))}))
+    assert verdicts(compare.diff_weapon_tree(imported, effective)) == [
+        (Verdict.MATCH, "TGun", "Warhead@1Dam.Damage")
     ]
 
 

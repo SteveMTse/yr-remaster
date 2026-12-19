@@ -55,6 +55,11 @@ field = "Burst"
 conversion = "integer"
 default = "1"
 
+[[weapon]]
+ini = "ROF"
+field = "ReloadDelay"
+conversion = "frames"
+
 [[damage_warhead]]
 ini = "Damage"
 field = "Damage"
@@ -157,19 +162,21 @@ def test_a_row_is_compared_for_its_own_lists_alone() -> None:
 @pytest.mark.parametrize(
     "type_list, ours, expected",
     [
-        pytest.param("VehicleTypes", {"Erasable": {}}, [(Verdict.MATCH, "")], id="has-the-ability"),
-        pytest.param("VehicleTypes", {}, [(Verdict.LEFT_OUT, "Warpable")], id="lacks-it"),
+        pytest.param(
+            "VehicleTypes", {"Erasable": {}}, [(Verdict.MATCH, "", "present")], id="has-the-ability"
+        ),
+        pytest.param("VehicleTypes", {}, [(Verdict.LEFT_OUT, "Warpable", "absent")], id="lacks-it"),
         pytest.param(
             "VehicleTypes",
             {"Targetable@erasable": {}},
-            [(Verdict.LEFT_OUT, "Warpable")],
+            [(Verdict.LEFT_OUT, "Warpable", "absent")],
             id="has-only-what-comes-with-it",
         ),
         pytest.param("BuildingTypes", {}, [], id="a-list-without-the-ability"),
     ],
 )
 def test_a_missing_flag_leaves_a_type_its_ability(
-    type_list: str, ours: Traits, expected: list[tuple[Verdict, str]]
+    type_list: str, ours: Traits, expected: list[tuple[Verdict, str, str]]
 ) -> None:
     rules = parse_ini(f"[{type_list}]\n1=TTANK\n\n[TTANK]\nArmor=none\n", "rulesmd.ini")
     findings = left_out_keys(
@@ -179,8 +186,8 @@ def test_a_missing_flag_leaves_a_type_its_ability(
         weapons={},
         effective=EffectiveRules(actors={"ttank": ours}, weapons={}),
     )
-    assert [(f.verdict, f.key) for f in findings] == expected
-    assert all(f.path == "Erasable" for f in findings)
+    assert [(f.verdict, f.key, f.ours) for f in findings] == expected
+    assert all((f.path, f.original) == ("Erasable", "present") for f in findings)
 
 
 def test_an_actor_or_weapon_the_engine_lacks_is_the_comparisons_to_report() -> None:
@@ -209,6 +216,23 @@ def test_a_weapons_fields_and_its_one_damage_warheads_compare() -> None:
         (Verdict.LEFT_OUT, "TGun", "Burst", "Burst"),
         (Verdict.LEFT_OUT, "TGun", "Warhead@1Dam.Damage", "Damage"),
     ]
+
+
+@pytest.mark.parametrize("set_by_hand", [True, False])
+def test_a_weapons_field_without_a_default_is_a_finding_only_when_set_by_hand(set_by_hand: bool) -> None:
+    rules = parse_ini("[TGUN]\nBurst=1\nWarhead=TAP\n", "rulesmd.ini")
+    findings = left_out_keys(
+        rules,
+        MAPPING,
+        actors={},
+        weapons={"tgun": node(ReloadDelay=node("9")) if set_by_hand else node()},
+        effective=EffectiveRules(
+            actors={}, weapons={"tgun": EffectiveWeapon(fields={"ReloadDelay": "9"}, warheads={})}
+        ),
+    )
+    assert [(f.path, f.key, f.ours) for f in findings] == (
+        [("ReloadDelay", "ROF", "9")] if set_by_hand else []
+    )
 
 
 def test_the_damage_of_a_weapon_with_two_damage_warheads_is_not_compared() -> None:

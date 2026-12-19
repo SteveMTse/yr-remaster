@@ -89,6 +89,7 @@ def test_a_weapon_without_a_weapon_of_ours_is_unmatched() -> None:
         pytest.param("[General]: missing, so ...", "General", "", id="a-section-left-out"),
         pytest.param("[TPET] art section TART: missing, so ...", "TPET", "", id="prose-after-a-section"),
         pytest.param("thall: its Exit@1 would lie on ...", "thall", "", id="an-actor-of-ours"),
+        pytest.param("prose alone", "", "", id="prose-that-names-nothing"),
     ],
 )
 def test_a_kept_entry_is_unconverted_with_its_text_private(entry: str, subject: str, key: str) -> None:

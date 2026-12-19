@@ -12,6 +12,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 
 from explanations import Explanation, ExplanationError, apply, load_explained
 from findings import Finding, Verdict
+from report import render_private
 from rules_from_ini import Mapping, load_mapping
 from unused import ACTOR_SECTIONS, POWER_SECTIONS, WARHEAD_SECTIONS, WEAPON_SECTIONS
 
@@ -33,14 +34,53 @@ def test_load_rejects_unknown_key() -> None:
         load_explained('[[explained]]\nverdict = "lost"\nreason = "r"\ncolour = "x"\n')
 
 
-def test_load_rejects_missing_reason() -> None:
+def test_load_rejects_another_table() -> None:
+    with pytest.raises(ExplanationError, match="unknown key explaind"):
+        load_explained('[[explaind]]\nverdict = "lost"\nreason = "r"\nkey = "K"\n')
+
+
+@pytest.mark.parametrize("entries", ["1", "[1]", '"K"'])
+def test_load_rejects_anything_but_a_list_of_tables(entries: str) -> None:
+    with pytest.raises(ExplanationError, match="explained must be a list of tables"):
+        load_explained(f"explained = {entries}\n")
+
+
+@pytest.mark.parametrize("reason", ["", 'reason = " "\n'])
+def test_load_rejects_a_missing_or_blank_reason(reason: str) -> None:
     with pytest.raises(ExplanationError, match="entry 1: reason is required"):
-        load_explained('[[explained]]\nverdict = "lost"\n')
+        load_explained(f'[[explained]]\nverdict = "lost"\n{reason}')
 
 
-def test_load_rejects_match_verdict() -> None:
-    with pytest.raises(ExplanationError, match="verdict match cannot be explained"):
-        load_explained('[[explained]]\nverdict = "match"\nreason = "r"\nsubject = "tsoldier"\n')
+@pytest.mark.parametrize("name", ["verdict", "reason", "subject", "path", "key"])
+def test_load_rejects_a_name_that_is_not_text(name: str) -> None:
+    """Dropped instead, the name would leave an entry that explains more than it says."""
+    entry = {"verdict": '"lost"', "reason": '"r"', "subject": '"t"', "path": '"P"', "key": '"K"', name: "3"}
+    lines = "".join(f"{key} = {value}\n" for key, value in entry.items())
+    with pytest.raises(ExplanationError, match=f"entry 1: {name} must be a string"):
+        load_explained(f"[[explained]]\n{lines}")
+
+
+VERDICTS_WITH_REASONS = (
+    "overridden",
+    "lost",
+    "left-out",
+    "unapplied",
+    "unmatched",
+    "unconverted",
+    "unmapped",
+)
+
+
+@pytest.mark.parametrize("name", VERDICTS_WITH_REASONS)
+def test_load_takes_each_verdict_by_the_name_the_listing_prints(name: str) -> None:
+    (entry,) = load_explained(f'[[explained]]\nverdict = "{name}"\nreason = "r"\nkey = "K"\n')
+    assert f"| {name} |" in render_private([Finding(entry.verdict)])
+
+
+@pytest.mark.parametrize("name", ["match", "explained", "stale"])
+def test_load_rejects_a_verdict_that_needs_no_reason(name: str) -> None:
+    with pytest.raises(ExplanationError, match=f"entry 1: verdict {name} cannot be explained"):
+        load_explained(f'[[explained]]\nverdict = "{name}"\nreason = "r"\nsubject = "tsoldier"\n')
 
 
 def test_load_rejects_an_entry_that_names_nothing() -> None:
@@ -65,6 +105,7 @@ def test_matches_only_its_own_path() -> None:
     assert e.matches(Finding(Verdict.OVERRIDDEN, subject="tsoldier", path="Health.HP"))
     assert not e.matches(Finding(Verdict.OVERRIDDEN, subject="tsoldier", path="Health.HP.Extra"))
     assert not e.matches(Finding(Verdict.OVERRIDDEN, subject="tsoldier", path="Mobile.Speed"))
+    assert not Explanation(Verdict.LOST, "r", path="Versus12").matches(Finding(Verdict.LOST, path="Versus"))
 
 
 def test_matches_by_wildcard_path() -> None:
@@ -155,8 +196,9 @@ def test_a_used_list_entry_is_not_stale() -> None:
         ('subjects = ["a"]\nsubject = "a"\n', r"subjects and subject together"),
         ("subjects = []\n", r"subjects must be a list of non-empty strings"),
         ('keys = ["K", 1]\n', r"keys must be a list of non-empty strings"),
-        ('keys = ["K", ""]\n', r"keys must be a list of non-empty strings"),
+        ('keys = ["K", " "]\n', r"keys must be a list of non-empty strings"),
         ('keys = "K"\n', r"keys must be a list of non-empty strings"),
+        ("keys = 1\n", r"keys must be a list of non-empty strings"),
     ],
 )
 def test_a_malformed_list_of_names_is_refused(body: str, message: str) -> None:
@@ -171,8 +213,10 @@ def test_a_malformed_list_of_names_is_refused(body: str, message: str) -> None:
         pytest.param("*Sound", "DieSound", True, id="suffix"),
         pytest.param("Voice*", "voiceSelect", True, id="any-case"),
         pytest.param("Voice*", "Voice", True, id="empty-rest"),
-        pytest.param("Cameo[1]", "Cameo1", False, id="brackets-are-literal"),
-        pytest.param("Cameo?", "Cameo1", False, id="question-mark-is-literal"),
+        pytest.param("Cameo[1]", "Cameo1", False, id="brackets-name-no-set"),
+        pytest.param("Cameo[1]", "Cameo[1]", True, id="brackets-are-literal"),
+        pytest.param("Cameo?", "Cameo1", False, id="question-mark-is-no-wildcard"),
+        pytest.param("Cameo?", "Cameo?", True, id="question-mark-is-literal"),
     ],
 )
 def test_a_key_may_be_a_pattern(pattern: str, key: str, matched: bool) -> None:

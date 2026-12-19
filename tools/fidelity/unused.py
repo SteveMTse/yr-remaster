@@ -150,14 +150,14 @@ def _kinds(
     types: dict[str, tuple[str, IniSection]] = {}
     powers: dict[str, tuple[str, IniSection]] = {}
     for _, actor_key, section in listed_sections(rules, mapping.actor_lists, actors):
-        types.setdefault(section.name.casefold(), (actor_key, section))
+        types.setdefault(section.name, (actor_key, section))
         for key in _POWER_KEYS:
             _add_named(powers, rules, section, key, actor_key)
 
     ours: dict[str, tuple[str, IniSection]] = {}
     warheads: dict[str, tuple[str, IniSection]] = {}
     for weapon_key, section in weapon_sections(rules, weapons):
-        ours.setdefault(section.name.casefold(), (weapon_key, section))
+        ours.setdefault(section.name, (weapon_key, section))
         _add_named(warheads, rules, section, WARHEAD_KEY, weapon_key)
 
     return [
@@ -175,7 +175,7 @@ def _add_named(
     name = holder.get(key)
     section = None if name is None else rules.section(name.text)
     if section is not None:
-        sections.setdefault(section.name.casefold(), (subject, section))
+        sections.setdefault(section.name, (subject, section))
 
 
 def _actor_targets(mapping: Mapping) -> _Targets:

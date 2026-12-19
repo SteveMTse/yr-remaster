@@ -164,17 +164,14 @@ def apply(findings: list[Finding], explanations: list[Explanation]) -> list[Find
     in order, followed by a `stale` finding for each explanation, or each name of its lists, that matched
     nothing (`_stale`).
 
-    `match` findings are never explained. A stale finding's subject, path and key are the entry's, with
-    the unused name of its `subjects` or `keys` in its place, and its reason is
-    `explains no <verdict> finding`.
+    `match` findings are never explained, since no entry can name that verdict. A stale finding's subject,
+    path and key are the entry's, with the unused name of its `subjects` or `keys` in its place, and its
+    reason is `explains no <verdict> finding`.
     """
     used_subjects: list[set[str]] = [set() for _ in explanations]
     used_keys: list[set[str]] = [set() for _ in explanations]
     explained: list[Finding] = []
     for finding in findings:
-        if finding.verdict == Verdict.MATCH:
-            explained.append(finding)
-            continue
         for index, entry in enumerate(explanations):
             if not entry.matches(finding):
                 continue

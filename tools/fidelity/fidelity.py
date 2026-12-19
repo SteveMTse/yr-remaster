@@ -141,8 +141,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def run_rules(args: argparse.Namespace) -> int:
     """The `rules` subcommand; its exit code."""
+    private_path: pathlib.Path = args.private_dir / "rules.md"
     try:
-        check_output_path(args.private_dir / "rules.md", REPO_ROOT)
+        check_output_path(private_path, REPO_ROOT)
         rules = read_ini(args.rules)
         art = read_ini(args.art)
         string_keys = csf_to_fluent.message_keys(parse_csf(args.csf.read_bytes()))
@@ -183,7 +184,6 @@ def run_rules(args: argparse.Namespace) -> int:
         if count > 0:
             print(f"{verdict.value}: {count}")
 
-    private_path: pathlib.Path = args.private_dir / "rules.md"
     if args.dry_run:
         print(f"would write {private_path}")
         if args.report is not None:

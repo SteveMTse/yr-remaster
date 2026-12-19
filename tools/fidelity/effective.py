@@ -55,72 +55,51 @@ class EffectiveRulesError(ValueError):
     """The engine's output can't be read, or the engine failed."""
 
 
+def _object(value: object, where: str) -> dict[str, object]:
+    """`value` as a JSON object."""
+    if not isinstance(value, dict):
+        raise EffectiveRulesError(f"{where}: expected an object")
+    return value
+
+
 def _field(value: object, where: str) -> FieldValue:
     """One field's value: text, a dictionary of text, a set's members, or an object the engine loads from a
     nested node."""
     if isinstance(value, str):
         return value
-    if isinstance(value, list):
-        if not all(isinstance(member, str) for member in value):
-            raise EffectiveRulesError(f"{where}: unexpected value")
+    if isinstance(value, list) and all(isinstance(member, str) for member in value):
         return Members(frozenset(value))
     if isinstance(value, dict):
         if "$type" in value:
-            kind = value["$type"]
-            fields = value.get("$fields", {})
-            if not isinstance(kind, str) or not isinstance(fields, dict):
-                raise EffectiveRulesError(f"{where}: unexpected value")
-            parsed: dict[str, FieldValue] = {}
-            for key, entry in fields.items():
-                parsed[key] = _field(entry, f"{where}/{key}")
-            return LoadedObject(type=kind, fields=parsed)
-        entries: dict[str, str] = {}
-        for key, entry in value.items():
-            if not isinstance(entry, str):
-                raise EffectiveRulesError(f"{where}: unexpected value")
-            entries[key] = entry
-        return entries
+            return _loaded(value, where)
+        if all(isinstance(entry, str) for entry in value.values()):
+            return value
     raise EffectiveRulesError(f"{where}: unexpected value")
 
 
-def _actors(raw: dict[str, object]) -> dict[str, dict[str, dict[str, FieldValue]]]:
-    """Each actor's traits by key, each trait's fields by name."""
-    actors: dict[str, dict[str, dict[str, FieldValue]]] = {}
-    for name, traits in raw.items():
-        if not isinstance(name, str) or not isinstance(traits, dict):
-            raise EffectiveRulesError(f"actors/{name}: expected an object")
-        parsed_traits: dict[str, dict[str, FieldValue]] = {}
-        for trait, fields in traits.items():
-            if not isinstance(trait, str) or not isinstance(fields, dict):
-                raise EffectiveRulesError(f"actors/{name}/{trait}: expected an object")
-            parsed_traits[trait] = {
-                key: _field(value, f"actors/{name}/{trait}/{key}") for key, value in fields.items()
-            }
-        actors[name.lower()] = parsed_traits
-    return actors
+def _loaded(value: dict[str, object], where: str) -> LoadedObject:
+    """An object the engine loads from a nested node, by the type the node gives."""
+    kind = value["$type"]
+    if not isinstance(kind, str):
+        raise EffectiveRulesError(f"{where}: unexpected value")
+    return LoadedObject(type=kind, fields=_fields(value.get("$fields", {}), where))
 
 
-def _weapons(raw: dict[str, object]) -> dict[str, EffectiveWeapon]:
-    """Every weapon's own fields, and its warheads by their YAML keys."""
-    weapons: dict[str, EffectiveWeapon] = {}
-    for name, data in raw.items():
-        if not isinstance(name, str) or not isinstance(data, dict):
-            raise EffectiveRulesError(f"weapons/{name}: expected fields and warheads")
-        raw_fields = data.get("fields")
-        raw_warheads = data.get("warheads")
-        if not isinstance(raw_fields, dict) or not isinstance(raw_warheads, dict):
-            raise EffectiveRulesError(f"weapons/{name}: expected fields and warheads")
-        weapon_fields: dict[str, FieldValue] = {}
-        for key, value in raw_fields.items():
-            weapon_fields[key] = _field(value, f"weapons/{name}/{key}")
-        warheads: dict[str, LoadedObject] = {}
-        for key, value in raw_warheads.items():
-            warhead = _field(value, f"weapons/{name}/{key}")
-            if not isinstance(warhead, LoadedObject):
-                raise EffectiveRulesError(f"weapons/{name}/{key}: expected a warhead")
-            warheads[key] = warhead
-        weapons[name.lower()] = EffectiveWeapon(fields=weapon_fields, warheads=warheads)
-    return weapons
+def _fields(value: object, where: str) -> dict[str, FieldValue]:
+    """The fields of one trait, weapon or loaded object, by name."""
+    return {key: _field(entry, f"{where}/{key}") for key, entry in _object(value, where).items()}
+
+
+def _weapon(value: object, where: str) -> EffectiveWeapon:
+    """One weapon's own fields, and its warheads by their YAML keys."""
+    weapon = _object(value, where)
+    warheads: dict[str, LoadedObject] = {}
+    for key, entry in _object(weapon.get("warheads"), f"{where}/warheads").items():
+        warhead = _field(entry, f"{where}/{key}")
+        if not isinstance(warhead, LoadedObject):
+            raise EffectiveRulesError(f"{where}/{key}: expected a warhead")
+        warheads[key] = warhead
+    return EffectiveWeapon(fields=_fields(weapon.get("fields"), f"{where}/fields"), warheads=warheads)
 
 
 def effective_from_json(text: str) -> EffectiveRules:
@@ -130,15 +109,19 @@ def effective_from_json(text: str) -> EffectiveRules:
     except json.JSONDecodeError as error:
         raise EffectiveRulesError(f"not JSON: {error}") from error
 
-    if not isinstance(parsed, dict):
-        raise EffectiveRulesError("expected an object with actors and weapons")
-
-    actors_raw = parsed.get("actors")
-    weapons_raw = parsed.get("weapons")
-    if not isinstance(actors_raw, dict) or not isinstance(weapons_raw, dict):
-        raise EffectiveRulesError("expected an object with actors and weapons")
-
-    return EffectiveRules(actors=_actors(actors_raw), weapons=_weapons(weapons_raw))
+    rules = _object(parsed, "the rules")
+    actors = {
+        name.lower(): {
+            trait: _fields(fields, f"actors/{name}/{trait}")
+            for trait, fields in _object(traits, f"actors/{name}").items()
+        }
+        for name, traits in _object(rules.get("actors"), "actors").items()
+    }
+    weapons = {
+        name.lower(): _weapon(weapon, f"weapons/{name}")
+        for name, weapon in _object(rules.get("weapons"), "weapons").items()
+    }
+    return EffectiveRules(actors=actors, weapons=weapons)
 
 
 def load_effective(

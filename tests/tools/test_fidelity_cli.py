@@ -12,7 +12,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 
 import csf_to_fluent
 import fidelity
+import rules_from_ini
 from findings import Finding, Verdict
+from output_paths import check_output_path
 from rules_from_ini import RulesImportError
 
 SENTINEL = "SENTINEL-VALUE-7731"
@@ -50,6 +52,29 @@ def fake_inputs(
         "--private-dir",
         str(tmp_path / "private"),
     ]
+
+
+def test_the_default_inputs_are_the_ones_the_importer_reads() -> None:
+    """Else the harness would judge the import by rules it wasn't made from."""
+    ours = vars(fidelity.build_parser().parse_args(["rules"]))
+    importers = vars(rules_from_ini._build_parser().parse_args([]))
+    inputs = ("rules", "art", "art_list", "csf", "mapping", "mod", "dotnet")
+    assert {name: ours[name] for name in inputs} == {name: importers[name] for name in inputs}
+
+
+def test_the_default_explanations_are_the_committed_file_and_one_beside_the_private_listing() -> None:
+    committed, private = fidelity.DEFAULT_EXPLAINED
+    assert committed == pathlib.Path(fidelity.__file__).with_name("explained.toml")
+    assert committed.is_file()
+    args = fidelity.build_parser().parse_args(["rules"])
+    assert private == args.private_dir / "explained.toml"
+    check_output_path(private, fidelity.REPO_ROOT)
+
+
+def test_a_command_line_without_a_command_says_so(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        fidelity.main([])
+    assert "required: command" in capsys.readouterr().err
 
 
 def test_all_matching_exits_zero(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
@@ -92,11 +117,19 @@ def test_dry_run_writes_nothing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     options = fake_inputs(monkeypatch, tmp_path, [Finding(Verdict.MATCH)])
-    report = tmp_path / "fidelity.md"
+    report, private = tmp_path / "fidelity.md", tmp_path / "private" / "rules.md"
     assert fidelity.main(["rules", *options, "--report", str(report), "--dry-run"]) == 0
-    assert not (tmp_path / "private").exists()
+    assert not private.parent.exists()
     assert not report.exists()
-    assert f"would write {report}" in capsys.readouterr().out
+    assert capsys.readouterr().out == f"match: 1\nwould write {private}\nwould write {report}\n"
+
+
+def test_a_dry_run_says_whether_all_is_explained(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    options = fake_inputs(monkeypatch, tmp_path, [Finding(Verdict.LOST, subject="tsoldier")])
+    assert fidelity.main(["rules", *options, "--dry-run"]) == 1
+    assert capsys.readouterr().out == f"lost: 1\nwould write {tmp_path / 'private' / 'rules.md'}\n"
 
 
 def test_a_missing_explanations_file_that_was_given_exits_two(
@@ -123,12 +156,16 @@ def test_a_failed_write_exits_two(
 def test_counts_are_printed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    findings = [Finding(Verdict.MATCH), Finding(Verdict.MATCH), Finding(Verdict.LOST)]
+    findings = [Finding(Verdict.LOST), Finding(Verdict.MATCH), Finding(Verdict.MATCH)]
     options = fake_inputs(monkeypatch, tmp_path, findings)
-    fidelity.main(["rules", *options])
-    out = capsys.readouterr().out
-    assert "match: 2" in out
-    assert "lost: 1" in out
+    report = tmp_path / "fidelity.md"
+    fidelity.main(["rules", *options, "--report", str(report)])
+    assert capsys.readouterr().out.splitlines() == [
+        "match: 2",
+        "lost: 1",
+        f"wrote {tmp_path / 'private' / 'rules.md'}",
+        f"wrote {report}",
+    ]
 
 
 def test_a_failing_loader_exits_two(
