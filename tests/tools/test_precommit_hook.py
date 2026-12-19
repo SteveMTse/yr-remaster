@@ -10,8 +10,16 @@ import os
 import pathlib
 import shutil
 import subprocess
+import sys
 
 import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
+
+import csf_to_fluent
+import rules_from_ini
+import sequences_from_art
+from csf import CsfTable
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 GIT_TOOLS = REPO_ROOT / "tools" / "git"
@@ -33,6 +41,10 @@ DATA_ANYWHERE = [
     "backup/yr/rules/imported/values.yaml",
     "mods/yr copy/uibits/imported/flags.png",
     "other-mods/yr/rules/imported/values.yaml",
+    "mods/yr/rules/imported",
+    "mods/yr/rules/imported copy/values.yaml",
+    "backup/yr/uibits/Imported 2/flags.png",
+    "mods/yr/rules/imported.bak/values.yaml",
     "YR Remaster.app/Contents/Info.plist",
     "packaging/macos/build/YR Remaster.App/Contents/Resources/VERSION",
     "packaging/macos/YR Remaster.dmg",
@@ -44,6 +56,12 @@ DATA_ANYWHERE = [
     "backup/mods.tar",
     "backup/mods.tar.gz",
     "backup/mods.TGZ",
+    "backup/mods.tar.bz2",
+    "backup/mods.tar.XZ",
+    "backup/mods.7Z",
+    "backup/mods.rar",
+    "backup/discs.iso",
+    "platform/ios/YR Remaster.ipa",
 ]
 # Names that look like those, and that neither may stop.
 LOOKALIKES = [
@@ -59,6 +77,13 @@ LOOKALIKES = [
     "docs/mac.app.md",
     "docs/zip.md",
     "docs/imported.md",
+    "docs/imported values.md",
+]
+# What the importers begin their text files with.
+IMPORTED_TEXTS = [
+    csf_to_fluent.to_fluent(CsfTable(3, 0, ()))[0],
+    rules_from_ini.HEADER,
+    sequences_from_art.HEADER,
 ]
 
 
@@ -205,6 +230,40 @@ def test_git_ignores_data_wherever_it_lies(repo: pathlib.Path, rel: str, ignored
     assert _git_status(repo, "check-ignore", "--quiet", rel).returncode == (0 if ignored else 1)
 
 
+@pytest.mark.parametrize("text", IMPORTED_TEXTS, ids=["texts", "values", "sequences"])
+@pytest.mark.parametrize("rel", ["mods/yr/rules/imported-old/values.yaml", "notes\n1/values.txt"])
+def test_an_importers_text_is_blocked_by_any_name(repo: pathlib.Path, text: str, rel: str) -> None:
+    """Its first line says what wrote it, in what is staged: the file may have changed since."""
+    _write(repo, rel, text.encode() + b"MTNK:\n\tValued:\n")
+    _write(repo, "notes.md", b"nothing imported\n")
+    _git(repo, "add", rel, "notes.md")
+    _write(repo, rel, b"nothing imported\n")
+    result = _run_hook(repo)
+    assert result.returncode == 1
+    assert f"{rel}  (written by an importer)" in result.stderr
+    assert "notes.md" not in result.stderr
+
+
+def test_a_file_that_quotes_an_importers_first_line_passes(repo: pathlib.Path) -> None:
+    """Within its own first line, or further down."""
+    quoted = rules_from_ini.HEADER.encode()
+    _write(repo, "docs/importers.md", b"The values begin with " + quoted + quoted)
+    _git(repo, "add", "docs/importers.md")
+    result = _run_hook(repo)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [("color.grep", "always"), ("grep.patternType", "fixed"), ("grep.column", "true")],
+)
+def test_the_users_own_search_settings_hide_nothing(repo: pathlib.Path, setting: str, value: str) -> None:
+    _git(repo, "config", setting, value)
+    _write(repo, "values.yaml", rules_from_ini.HEADER.encode())
+    _git(repo, "add", "values.yaml")
+    assert _run_hook(repo).returncode == 1
+
+
 def test_allowlisted_upstream_file_may_change(repo: pathlib.Path) -> None:
     _write(repo, ALLOWED_SHP, b"changed")
     _git(repo, "add", ALLOWED_SHP)
@@ -273,6 +332,16 @@ def test_all_mode_checks_tracked_files(repo: pathlib.Path) -> None:
     assert "tracked.mix" in result.stderr
 
 
+def test_all_mode_looks_into_tracked_files(repo: pathlib.Path) -> None:
+    _write(repo, "values.yaml", rules_from_ini.HEADER.encode())
+    _git(repo, "add", "values.yaml")
+    _git(repo, "commit", "-q", "--no-verify", "-m", "slipped in")
+    assert _run_hook(repo).returncode == 0
+    result = _run_hook(repo, "--all")
+    assert result.returncode == 1
+    assert "values.yaml" in result.stderr
+
+
 def test_all_mode_includes_staged_additions(repo: pathlib.Path) -> None:
     """--all audits the index, so a staged but uncommitted addition counts too."""
     _write(repo, "staged.mix")
@@ -317,6 +386,16 @@ def test_git_failure_fails_closed(repo: pathlib.Path, args: tuple[str, ...]) -> 
     """If git can't list the paths, the hook must block rather than wave the commit through."""
     (repo / ".git" / "index").write_bytes(b"not an index")
     assert _run_hook(repo, *args).returncode != 0
+
+
+def test_search_failure_fails_closed(repo: pathlib.Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    """The same when git lists the paths and can't look into the files."""
+    tools = tmp_path_factory.mktemp("tools")
+    _write(tools, "git", f'#!/bin/sh\n[ "$1" != grep ] || exit 128\nexec "{GIT}" "$@"\n'.encode())
+    (tools / "git").chmod(0o755)
+    hook = [str(repo / "tools" / "git" / "pre-commit")]
+    env = {**ENV, "PATH": f"{tools}{os.pathsep}{ENV['PATH']}"}
+    assert subprocess.run(hook, cwd=repo, env=env, check=False, capture_output=True).returncode == 2
 
 
 @pytest.mark.parametrize(
