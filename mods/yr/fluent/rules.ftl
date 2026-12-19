@@ -176,3 +176,11 @@ actor-yaggun =
     longer it fires, at ground and air, while powered.
       Strong vs Infantry, Aircraft
       Weak vs Vehicles
+
+actor-bsub =
+    .description =
+    Submarine that hides underwater, fires torpedoes
+    at ships and launches cruise missiles at targets
+    on land.
+      Strong vs Ships, Buildings
+      Weak vs Aircraft
