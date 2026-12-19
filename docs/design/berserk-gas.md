@@ -118,6 +118,7 @@ here, and which types his files make immune or safe from berserk units is the im
 | A berserk GI is deployed | It refuses every order, even those its deployment allows | `RejectsOrders@deployment` needs `!berserk` | none: the lint |
 | The time runs out | It stops its attack and obeys again | `Berserkable` stops it on disable | `berserk-ends` |
 | A harvester's time runs out | It goes back to work, as when it is made | The gas cancelled its harvest, and `Harvester` has no idle hook to resume it, so `Berserkable` queues the search on disable | `harvester-back-to-work` |
+| The gas gives a unit's armour no share | Unaffected, neither for no time nor for good | A time of nothing grants nothing | `no-time-no-berserk` |
 | A second, longer hit lands | It stays berserk until the longer ends | Timed tokens, no caps | `longer-hit-extends` |
 | A second, shorter hit lands | The first's time stands | Same | `shorter-hit-keeps-time` |
 | A `BerserkFriendly` unit stands nearer than any other | Never attacked by a berserk unit | `InvalidTargets` | `berserk-friendly-spared` |

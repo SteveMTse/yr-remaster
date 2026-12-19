@@ -10,6 +10,7 @@
 #endregion
 
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using OpenRA.GameRules;
 using OpenRA.Mods.Common.Traits;
@@ -143,6 +144,25 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(errors[0], Does.Contain("tank"));
 		}
 
+		// The lint tries every combination of a gate's other conditions, so it checks a gate that names sixteen of them at
+		// most and reports one that names more.
+		[Test]
+		public void AGateWithSixteenOtherConditionsIsChecked()
+		{
+			var errors = Check(Actor(Berserkable("berserk"), Rejects("berserk"), Rejects(Gate(16), reject: "Move")));
+
+			Assert.That(errors, Is.Empty);
+		}
+
+		[Test]
+		public void AGateWithMoreThanSixteenOtherConditionsIsReported()
+		{
+			var errors = Check(Actor(Berserkable("berserk"), Rejects("berserk"), Rejects(Gate(17), reject: "Move")));
+
+			Assert.That(errors, Has.Count.EqualTo(1));
+			Assert.That(errors[0], Does.Contain("too many conditions"));
+		}
+
 		static List<string> Check(params ActorInfo[] actors)
 		{
 			return Check(NoWeapons, actors);
@@ -165,6 +185,12 @@ namespace OpenRA.Mods.YR.Tests
 			return requiresCondition == null
 				? TraitYaml.Load<BerserkableInfo>()
 				: TraitYaml.Load<BerserkableInfo>(("RequiresCondition", requiresCondition));
+		}
+
+		// A gate that is off while berserk and names `others` conditions besides.
+		static string Gate(int others)
+		{
+			return "!berserk" + string.Concat(Enumerable.Range(1, others).Select(i => $" && c{i}"));
 		}
 
 		// A RejectsOrders that needs the gate, or none if it is null, and names the orders given, if any.

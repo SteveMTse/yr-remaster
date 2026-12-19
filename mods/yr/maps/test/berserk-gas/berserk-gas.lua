@@ -29,14 +29,16 @@
      frozen-berserk-pauses           a berserk tank that a beam holds fires on nothing while held, and its time runs on;
      passengers-untouched            a bus goes berserk, and the soldiers aboard it take no gas;
      deploy-releases-gas             the drone's deploy sends the tank Near it berserk, as its attack does;
-     harvester-back-to-work          a harvester goes back to work once it comes to its senses.
+     harvester-back-to-work          a harvester goes back to work once it comes to its senses;
+     no-time-no-berserk              a tank whose armour the gas gives no time obeys on.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched, and a case that passes takes its actors off
    the map, so that no berserk unit lingers.
 
    The map's rules and weapons fix the numbers the cases check: the gas's time, reach and falloff, the armour of the
    units it reaches, and their health, which outlasts every shot here. They also mark a tank immune to the gas and one
-   that berserk units spare, as the rules import marks the types the game's rules name.
+   that berserk units spare, as the rules import marks the types the game's rules name, and give the Apocalypse tank
+   an armour that the gas gives no time.
 ]]
 
 -- The sentry gun the map places: see above.
@@ -66,6 +68,7 @@ FrozenBerserkPausesLane = CPos.New(44, 30)
 PassengersUntouchedLane = CPos.New(64, 30)
 DeployReleasesGasLane = CPos.New(84, 30)
 HarvesterBackToWorkLane = CPos.New(104, 30)
+NoTimeNoBerserkLane = CPos.New(52, 38)
 
 -- Where a lane's units stand, from its drone. The map's gas reaches two cells: a unit Near the drone, or Beside it,
 -- one cell south, takes its whole time, and one Far from it half. One Aside, three rows south of Near, is beyond the
@@ -725,16 +728,40 @@ RunHarvesterBackToWork = function(onDone)
 	end)
 end
 
+-- A gassing that gives a unit no time sends it berserk neither for no time nor for good: the tank whose armour the gas
+-- gives no time obeys on, as the tank beside it goes berserk. The gas reaches both on one tick, so the case looks at
+-- once.
+RunNoTimeNoBerserk = function(onDone)
+	local case = "no-time-no-berserk"
+	TestMap.Look(NoTimeNoBerserkLane)
+
+	local drone = CreateHoldingFire("caos", Tester, NoTimeNoBerserkLane)
+	local tank = CreateHoldingFire("htnk", Enemy, NoTimeNoBerserkLane + Near)
+	local apoc = CreateHoldingFire("apoc", Enemy, NoTimeNoBerserkLane + Beside)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		Gas(case, drone, tank, tank, function()
+			if IsBerserk(apoc) then
+				TestMap.Report(case, false, "the tank the gas gives no time went berserk")
+				return
+			end
+
+			Pass(case, "the tank whose armour the gas gives no time obeyed on, as the tank beside it went berserk",
+				{ drone, tank, apoc }, onDone)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("berserk-gas", { "turns-on-own-side", "own-units-unaffected", "ally-affected", "immune-unaffected",
 		"building-unaffected", "berserk-ends", "longer-hit-extends", "shorter-hit-keeps-time", "berserk-friendly-spared",
 		"unarmed-stands", "drone-death-keeps-berserk", "controlled-stays-berserk", "controlled-by-firer-unaffected",
 		"frozen-unaffected", "frozen-berserk-pauses", "passengers-untouched", "deploy-releases-gas",
-		"harvester-back-to-work" })
+		"harvester-back-to-work", "no-time-no-berserk" })
 
 	TestMap.RunInTurn({ RunTurnsOnOwnSide, RunOwnUnitsUnaffected, RunAllyAffected, RunImmuneUnaffected,
 		RunBuildingUnaffected, RunBerserkEnds, RunLongerHitExtends, RunShorterHitKeepsTime, RunBerserkFriendlySpared,
 		RunUnarmedStands, RunDroneDeathKeepsBerserk, RunControlledStaysBerserk, RunControlledByFirerUnaffected,
 		RunFrozenUnaffected, RunFrozenBerserkPauses, RunPassengersUntouched, RunDeployReleasesGas,
-		RunHarvesterBackToWork })
+		RunHarvesterBackToWork, RunNoTimeNoBerserk })
 end

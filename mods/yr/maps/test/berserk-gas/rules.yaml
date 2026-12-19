@@ -58,3 +58,8 @@ ttnk:
 		HP: 3000
 	Armor:
 		Type: Heavy
+
+# The tank whose armour the gas gives no time, so that gassing it comes to nothing.
+apoc:
+	Armor:
+		Type: Gasproof
