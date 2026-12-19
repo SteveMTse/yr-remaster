@@ -8,12 +8,27 @@ let package = Package(
 	platforms: [.macOS(.v15), .iOS(.v18)],
 	products: [
 		.library(name: "yrmetal", type: .dynamic, targets: ["YRMetal"]),
+		.executable(name: "yr-metalfx-upscale", targets: ["yr-metalfx-upscale"]),
 	],
 	targets: [
 		.target(name: "CYRMetal"),
 		.target(
 			name: "YRMetal",
 			dependencies: ["CYRMetal"],
+			swiftSettings: [.unsafeFlags(["-warnings-as-errors"])]
+		),
+		.target(
+			name: "YRMetalFX",
+			swiftSettings: [.unsafeFlags(["-warnings-as-errors"])]
+		),
+		.executableTarget(
+			name: "yr-metalfx-upscale",
+			dependencies: ["YRMetalFX"],
+			swiftSettings: [.unsafeFlags(["-warnings-as-errors"])]
+		),
+		.testTarget(
+			name: "YRMetalFXTests",
+			dependencies: ["YRMetalFX"],
 			swiftSettings: [.unsafeFlags(["-warnings-as-errors"])]
 		),
 		.testTarget(
