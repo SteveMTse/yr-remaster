@@ -62,12 +62,14 @@ here, and which types his files make immune or safe from berserk units is the im
 ### Going berserk
 
 - The gas's warhead, `BerserkWarhead`, is a spread warhead whose damage is a time: each
-  actor in its range gets its `ExternalCondition@berserk` for the damage in ticks, scaled
-  by falloff and `Versus` exactly as damage would be. It never touches an actor of the
-  firer's player, nor one without an `ExternalCondition` for its condition that takes the
-  firer's grant: an immune actor, a building. Since a weapon is valid only against what one
-  of its warheads is, the drone never aims at them either. Its `ValidRelationships` and
-  target types do the rest, as any warhead's do.
+  actor in its range gets its `ExternalCondition@berserk` for the damage in ticks,
+  scaled by falloff, `Versus` and the actor's own damage modifiers exactly as damage
+  would be, so that what keeps damage off a unit, the iron curtain, keeps the gas off.
+  It never touches an actor of the firer's player, nor one without an
+  `ExternalCondition` for its condition that takes the firer's grant: an immune actor, a
+  building. Since a weapon is valid only against what one of its warheads is, the drone
+  never aims at them either. Its `ValidRelationships` and target types do the rest, as
+  any warhead's do.
 - A second hit while berserk sets the time left to the longer of the two
   (`ExternalCondition` without caps, D-121). A hit of no time, or less, does nothing.
 - While `berserk` holds:
@@ -119,6 +121,7 @@ here, and which types his files make immune or safe from berserk units is the im
 | The time runs out | It stops its attack and obeys again | `Berserkable` stops it on disable | `berserk-ends` |
 | A harvester's time runs out | It goes back to work, as when it is made | The gas cancelled its harvest, and `Harvester` has no idle hook to resume it, so `Berserkable` queues the search on disable | `harvester-back-to-work` |
 | The gas gives a unit's armour no share | Unaffected, neither for no time nor for good | A time of nothing grants nothing | `no-time-no-berserk` |
+| A unit under the iron curtain is in the gas | Unaffected | The curtain's damage modifier of 0 scales its time to nothing | `iron-curtain-no-berserk` |
 | A second, longer hit lands | It stays berserk until the longer ends | Timed tokens, no caps | `longer-hit-extends` |
 | A second, shorter hit lands | The first's time stands | Same | `shorter-hit-keeps-time` |
 | A `BerserkFriendly` unit stands nearer than any other | Never attacked by a berserk unit | `InvalidTargets` | `berserk-friendly-spared` |
@@ -161,12 +164,13 @@ here, and which types his files make immune or safe from berserk units is the im
   `ExternalCondition` it grants; `Damage` is the time in ticks. `IsValidAgainst` adds:
   the victim isn't the firer's player's and has an `ExternalCondition` for `Condition`
   that can take the firer's grant (a `Berserkable` is disabled until the condition comes,
-  so it can't be the test). `InflictDamage` grants the condition for the scaled time, which
-  is the damage pipeline's `Util.ApplyPercentageModifiers(Damage, modifiers + Versus)`,
-  and does nothing for a time of nothing, which the falloff's last steps give and which
-  would grant the condition for good. A `Damage` below one fails `CheckBerserkActors`:
-  `SpreadDamageWarhead` implements the weapon's rules check itself, and a subclass that
-  did too would hide it.
+  so it can't be the test). `InflictDamage` grants the condition for the scaled time,
+  which is the damage pipeline's `Util.ApplyPercentageModifiers(Damage, modifiers +
+  Versus)` scaled again by the victim's and its owner's `IDamageModifier`s, as `Health`
+  scales damage, and does nothing for a time of nothing, which the falloff's last steps
+  and the iron curtain give and which would grant the condition for good. A `Damage`
+  below one fails `CheckBerserkActors`: `SpreadDamageWarhead` implements the weapon's
+  rules check itself, and a subclass that did too would hide it.
 - **`Berserkable`** (`OpenRA.Mods.YR/Traits/Berserkable.cs`):
   `PausableConditionalTrait`, `INotifyIdle`, `ITick`, `IOverrideAutoTarget`; its
   `RequiresCondition` is the berserk condition and must be set. Fields:

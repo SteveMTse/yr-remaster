@@ -30,7 +30,8 @@
      passengers-untouched            a bus goes berserk, and the soldiers aboard it take no gas;
      deploy-releases-gas             the drone's deploy sends the tank Near it berserk, as its attack does;
      harvester-back-to-work          a harvester goes back to work once it comes to its senses;
-     no-time-no-berserk              a tank whose armour the gas gives no time obeys on.
+     no-time-no-berserk              a tank whose armour the gas gives no time obeys on;
+     iron-curtain-no-berserk         a tank under the iron curtain obeys on, as the tank beside it goes berserk.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched, and a case that passes takes its actors off
    the map, so that no berserk unit lingers.
@@ -69,6 +70,7 @@ PassengersUntouchedLane = CPos.New(64, 30)
 DeployReleasesGasLane = CPos.New(84, 30)
 HarvesterBackToWorkLane = CPos.New(104, 30)
 NoTimeNoBerserkLane = CPos.New(52, 38)
+IronCurtainNoBerserkLane = CPos.New(72, 38)
 
 -- Where a lane's units stand, from its drone. The map's gas reaches two cells: a unit Near the drone, or Beside it,
 -- one cell south, takes its whole time, and one Far from it half. One Aside, three rows south of Near, is beyond the
@@ -752,16 +754,41 @@ RunNoTimeNoBerserk = function(onDone)
 	end)
 end
 
+-- The iron curtain keeps the gas off as it keeps damage off.
+RunIronCurtainNoBerserk = function(onDone)
+	local case = "iron-curtain-no-berserk"
+	TestMap.Look(IronCurtainNoBerserkLane)
+
+	local drone = CreateHoldingFire("caos", Tester, IronCurtainNoBerserkLane)
+	local tank = CreateHoldingFire("htnk", Enemy, IronCurtainNoBerserkLane + Near)
+	local curtained = CreateHoldingFire("htnk", Enemy, IronCurtainNoBerserkLane + Beside)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		-- Covered as the iron curtain covers it, until the case ends.
+		local curtain = curtained.GrantCondition("invulnerability")
+		Gas(case, drone, tank, tank, function()
+			if IsBerserk(curtained) then
+				TestMap.Report(case, false, "the tank under the iron curtain went berserk")
+				return
+			end
+
+			curtained.RevokeCondition(curtain)
+			Pass(case, "the tank under the iron curtain obeyed on, as the tank beside it went berserk",
+				{ drone, tank, curtained }, onDone)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("berserk-gas", { "turns-on-own-side", "own-units-unaffected", "ally-affected", "immune-unaffected",
 		"building-unaffected", "berserk-ends", "longer-hit-extends", "shorter-hit-keeps-time", "berserk-friendly-spared",
 		"unarmed-stands", "drone-death-keeps-berserk", "controlled-stays-berserk", "controlled-by-firer-unaffected",
 		"frozen-unaffected", "frozen-berserk-pauses", "passengers-untouched", "deploy-releases-gas",
-		"harvester-back-to-work", "no-time-no-berserk" })
+		"harvester-back-to-work", "no-time-no-berserk", "iron-curtain-no-berserk" })
 
 	TestMap.RunInTurn({ RunTurnsOnOwnSide, RunOwnUnitsUnaffected, RunAllyAffected, RunImmuneUnaffected,
 		RunBuildingUnaffected, RunBerserkEnds, RunLongerHitExtends, RunShorterHitKeepsTime, RunBerserkFriendlySpared,
 		RunUnarmedStands, RunDroneDeathKeepsBerserk, RunControlledStaysBerserk, RunControlledByFirerUnaffected,
 		RunFrozenUnaffected, RunFrozenBerserkPauses, RunPassengersUntouched, RunDeployReleasesGas,
-		RunHarvesterBackToWork, RunNoTimeNoBerserk })
+		RunHarvesterBackToWork, RunNoTimeNoBerserk, RunIronCurtainNoBerserk })
 end
