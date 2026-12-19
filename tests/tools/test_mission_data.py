@@ -305,6 +305,11 @@ def test_an_event_is_its_class_with_a_field_for_each_value(event: dict[str, Any]
             ["0: PlaySoundAt", "Sound: THorn", "Waypoint: 7"],
             id="a-sound",
         ),
+        pytest.param(
+            {"action": "play-animation", "animation": "TBOOM", "waypoint": 7},
+            ["0: PlayAnimation", "Animation: tboom", "Waypoint: 7"],
+            id="an-image",
+        ),
     ],
 )
 def test_an_action_is_its_class_with_a_field_for_each_value(action: dict[str, Any], lines: list[str]) -> None:

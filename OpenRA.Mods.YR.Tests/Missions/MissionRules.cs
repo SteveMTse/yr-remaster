@@ -72,7 +72,7 @@ namespace OpenRA.Mods.YR.Tests
 			return Play(Info(tags));
 		}
 
-		public static MissionState Play(MissionTriggersInfo info, string difficulty = "normal", int seed = 1)
+		public static MissionState Play(MissionTriggersInfo info, string difficulty = "medium", int seed = 1)
 		{
 			return new MissionState(info, difficulty, new MersenneTwister(seed), null);
 		}

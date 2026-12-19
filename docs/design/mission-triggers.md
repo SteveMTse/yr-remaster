@@ -72,7 +72,8 @@ isn't there.
 Two take what they need from it, and neither goes back to the map for it:
 
 - `mission_data.py` writes the mission's `triggers.yaml`, the rules that the mission player loads (`mission-player.md`,
-  D-190). Each name of `trigger_types.toml` names a class of the mission player's: `LocalSetEvent` plays `local-set`.
+  D-190). A name of `trigger_types.toml` is that of the class that plays it, where there is one yet: `LocalSetEvent`
+  plays `local-set`.
 - Whoever writes a mission's own part, `mods/yr/missions/<id>/`, finds in it which trigger completes which objective. A
   local model may read it for that, as it stays on the player's Macs.
 

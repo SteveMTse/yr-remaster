@@ -469,7 +469,7 @@ def _plain(kind: str, value: Any) -> str:
         return fluent_key(value)
     if kind == "rectangle":
         return ", ".join(str(side) for side in value)
-    in_lower_case = isinstance(value, bool) or FIELDS.get(kind) == "Type"
+    in_lower_case = isinstance(value, bool) or kind == "animation" or FIELDS.get(kind) == "Type"
     return str(value).lower() if in_lower_case else str(value)
 
 

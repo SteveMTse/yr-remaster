@@ -99,6 +99,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("Whether its teams are there to defend their house's base.")]
 		public readonly bool DefendsBase = false;
 
+		[MissionReference(MissionPart.Difficulty)]
 		[Desc("The difficulties that it exists in. Empty for all.")]
 		public readonly HashSet<string> Difficulties = new();
 

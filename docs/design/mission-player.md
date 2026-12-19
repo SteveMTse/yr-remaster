@@ -92,7 +92,8 @@ say and whether it is enabled or not, and then its tag goes the way of its repea
 can't spring again inside them.
 
 **Whose.** Every trigger has a house. "Its credits", "no factory left" and the counts of what was lost speak of that
-house; an event with a house of its own speaks of that one, and -1 there is `Anyone`.
+house; an event with a house of its own speaks of that one. Where a house has to bring the event about, as in
+`EnteredBy`, -1 is `Anyone`; one that looks at a house, as `AllDestroyed` does, needs its name.
 
 **Difficulty.** A trigger that the mission's difficulty leaves out isn't there at all, and an action on it does nothing.
 
@@ -136,7 +137,7 @@ An event that passes in a moment says in `ListensTo` what it is told of, and onl
 watched, and no actor awaited, that no trigger asks about.
 
 A bridge falls part by part, and what happens at its other end is nothing to the tag. The engine's high bridges belong
-to the terrain, so nothing can bring one down, and a trigger that waits for it never springs. A
+to the terrain, so nothing can bring one down, and a trigger that waits for it never springs; the lint warns of it. A
 cell beneath one counts as entered by what drives over the bridge, too.
 
 ## The actions
@@ -174,6 +175,9 @@ trigger's.
 | `MediaActions.cs` | `ShowText` (`Text`), `PlaySpeech` (`Speech`), `PlaySound` (`Sound`), `PlaySoundAt` (`Sound`, `Waypoint`), `StopSoundsAt` (`Waypoint`) | to the player alone |
 | | `PlayMovie`, `PlayMovieInGame`, `PlayMoviePaused` (`Movie`) | nothing until M14 decides about movies |
 | `EffectActions.cs` | `PlayAnimation` (`Animation`, `Waypoint`), `Explosion` (`Weapon`, `Waypoint`), `Damage100` (`Waypoint`), `CreateCrate` (`Crate`, `Waypoint`), `ClearSmudges` | in the world |
+
+`SetTechLevelOf`, `ResizeView`, `FlashCameo`, `OpenSidebarTab`, `Explosion` and `ClearSmudges` have no class yet, and
+neither has the step `OccupyTankBunker`: a mission that asks for one isn't done (see "Not played yet").
 
 **Who may do what.** An action that changes the world runs the same on every machine. One that only the player notices
 (a sound, the camera, a flash) may look at the local player, and then may not touch the world or `SharedRandom`.
@@ -513,6 +517,7 @@ their names or in what they hold:
 | `building`, `unit`, `infantry`, `aircraft`, `type` | `Type` | the type in lower case, as our rules name it; a number as it is |
 | `local`, `global` | `Variable` | the number |
 | `superweapon` | `Power` | the name as it is |
+| `animation` | `Animation` | the name in lower case, as our sequences name it |
 | `text` | `Text` | the key of the player's text, `csf_to_fluent.fluent_key` |
 | `frames` | `Ticks` | the number |
 | `time` | `Tenths` | the number |
@@ -627,6 +632,22 @@ and one that is empty then is left out.
 while no class plays one. With `--allow-missing` it looks up in our sources which classes there are and writes any other
 as `NotPlayed`, with the class's name as its `Name`; the player prints each the first time it comes up. That list is the
 mission's remaining work.
+
+## The lint
+
+`CheckMissionTriggers` runs with the other checks of a map, for each whose world has `MissionTriggers`. An error is
+
+- a name that the mission doesn't have, in any field marked `[MissionReference]`: a house, trigger, tag, team, script,
+  waypoint, type, animation, sound, speech, text, superweapon, crate or difficulty;
+- a tag on a cell that the map doesn't have, or on an actor without `MissionActor`; a trigger of two tags;
+- a waypoint that lies elsewhere than the map's own, since two importers convert it;
+- a team without a waypoint that arrives at its own, and a jump to a line that the script doesn't have;
+- a blast without a `BlastWeapon`, the chronosphere's screen without `ChronoScreen`, and an AI trigger for a side that
+  `Sides` doesn't name;
+- whatever is `NotPlayed`.
+
+What can't come about but stops nothing is a warning: a tag on a cell in the map's border, and one that waits for a
+bridge to fall where none can.
 
 ## Importing a map
 

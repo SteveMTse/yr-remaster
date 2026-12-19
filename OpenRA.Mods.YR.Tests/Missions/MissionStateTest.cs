@@ -118,15 +118,15 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			var info = Info(
 				Tag("t", "Always",
-					Trigger("a", "Destroyed", "SetLocal Variable=1", Node("Difficulties", "easy, normal")),
+					Trigger("a", "Destroyed", "SetLocal Variable=1", Node("Difficulties", "easy, medium")),
 					Trigger("b", "Destroyed", "SetLocal Variable=2", Node("Difficulties", "hard")),
 					Trigger("c", "Destroyed", "ForceTrigger Trigger=b, SetLocal Variable=3")));
 
-			var normal = Play(info, "normal");
-			normal.Raise(Occurrence.Destroyed);
-			normal.Tick();
-			Assert.That(normal.Trigger("b"), Is.Null);
-			Assert.That(new[] { normal.Locals[1], normal.Locals[2], normal.Locals[3] }, Is.EqualTo(new[] { true, false, true }));
+			var medium = Play(info, "medium");
+			medium.Raise(Occurrence.Destroyed);
+			medium.Tick();
+			Assert.That(medium.Trigger("b"), Is.Null);
+			Assert.That(new[] { medium.Locals[1], medium.Locals[2], medium.Locals[3] }, Is.EqualTo(new[] { true, false, true }));
 
 			var hard = Play(info, "hard");
 			hard.Raise(Occurrence.Destroyed);

@@ -19,15 +19,19 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("Plays one of the original's animations once at a waypoint.")]
 	public sealed class PlayAnimationAction : PlaceAction
 	{
+		/// <summary>The name of an animation's one sequence.</summary>
+		public const string Sequence = "idle";
+
 		[FieldLoader.Require]
-		[Desc("The animation. The mission's sequences hold it as an image of this name, in lower case.")]
+		[MissionReference(MissionPart.Animation)]
+		[Desc("The animation: an image of the mission's sequences.")]
 		public readonly string Animation = null;
 
 		protected override void Act(CPos cell, MissionTriggers mission)
 		{
 			var world = mission.World;
 			world.AddFrameEndTask(w => w.Add(new SpriteEffect(
-				w.Map.CenterOfCell(cell), w, Animation.ToLowerInvariant(), "idle", mission.Info.AnimationPalette)));
+				w.Map.CenterOfCell(cell), w, Animation, Sequence, mission.Info.AnimationPalette)));
 		}
 	}
 
