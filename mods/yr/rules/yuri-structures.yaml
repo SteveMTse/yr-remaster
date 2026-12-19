@@ -23,9 +23,14 @@ yapowr:
 	Inherits@pips: ^CargoPips
 	Buildable:
 		Prerequisites: ~structures.yuri
+		Description: actor-yapowr.description
 	Cargo:
 		Types: Infantry, Occupier
 		LoadedCondition: reactor-occupants
+	# The first place's power, which the importer gives its amount with every other place's. Written here, it reads
+	# the cargo's condition where the import hasn't run, as in CI, whose lint refuses a condition that nothing reads.
+	Power@occupant1:
+		RequiresCondition: !power-outage && reactor-occupants >= 1
 	-WithIdleOverlay@lights:
 	WithIdleOverlay@active:
 		Sequence: idle-active
@@ -343,7 +348,8 @@ yatech:
 		RequiresCondition: !lowpower && !build-incomplete
 
 # Cloning vats: upstream's, for the Yuri side, each copying every soldier that a barracks of its owner trains
-# (docs/design/yuri-infantry.md). Its name, cost, health, armor, sight, power and size come from the importer.
+# (docs/design/yuri-infantry.md). Its name, cost, health, armor, sight and power come from the importer; its size and
+# images stay upstream's.
 naclon:
 	Buildable:
 		Prerequisites: yatech, ~structures.yuri

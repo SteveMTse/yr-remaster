@@ -1554,6 +1554,9 @@ falls with the plant's as it is damaged, since `ScalePowerWithHealth` scales eve
 `Power` of its actor; whether the original's does is open question 2 of the design note.
 A reactor created with passengers aboard would count them as one, since `Cargo` grants
 one token for all of them at creation; ours has no `InitialUnits` and never transforms.
+Our rules write the first place's trait themselves, without an amount, which states
+nothing of the capacity: where the import hasn't run, as in CI, it is the cargo's
+condition's only reader, and the engine's lint refuses a condition that nothing reads.
 
 ## D-085 — The bio reactor's occupants die with it (2026-12-16, M4)
 Context: the wiki says nothing of what happens to the soldiers aboard a bio reactor that
@@ -1573,7 +1576,9 @@ Yuri side, and M4c's Yuri buildings leave no survivors.
 Decision: `^Building` gets a block for the Yuri country, whose soldiers are the
 initiate, and the yards' blocks add a Yuri engineer, as M3's add a Soviet one. Each Yuri
 building leaves as many initiates as the Soviet building of its role, the yard's
-engineer a Yuri engineer; the dominator leaves the superweapons' number.
+engineer a Yuri engineer; the dominator leaves the superweapons' number. The naval yards
+drop the Yuri block, as upstream's drop every side's, and the wall's kind, upstream's
+`^Wall`, has none, so neither a naval yard nor a wall leaves a crew when sold.
 Rejected for now: an importer row that counts each building's crews from Wenbo's files.
 It is the faithful end state, but the same row would change every Allied and Soviet
 building's crews, upstream's among them, which belongs with M5's rules diff, as D-080
@@ -1607,6 +1612,35 @@ that merges later resolves them in its merge of `main`. M4's acceptance is check
 its last part is on `main`, and M5's work for the Yuri side, its AI and the
 four-player game with every side, waits for M4's parts. M6 stops for Wenbo to pick an
 upscaler before its batch, as PLAN.md asks.
+
+## D-088 — A building drawn from its art takes its size from the same foundation (2026-12-16, M4)
+Context: D-041 has the sequence import place each listed building's images over its art's
+foundation, and the rules import size a building from that foundation only when its rules
+leave it one cell. The Yuri buildings of M4c and the bio reactor inherit a Soviet
+building, and with it a size, so their images followed one foundation while their cells
+followed another: the importer sized none of them, as D-083 and their comments assumed
+it did. A building whose images and cells disagree is drawn off its cells, and is
+selected, hit and walked around where it isn't drawn.
+Decision: the rules import reads the art sequences' list (`tools/import/art_sequences.toml`,
+through `sequences_from_art`) and gives each listed building the size of the art section
+the list names, whatever size its rules give it, standing on every cell of it; one whose
+rules give it that size already keeps their footprint, with any cell it leaves passable,
+such as a factory's door. A building of one cell takes its art's size as before, and any
+other keeps its rules' size. Either way a building keeps its rules' size, and the import
+says so, when the new one would cover the cell of one of its exits, where the units it
+makes would be shut in. A listed image that no building of `BuildingTypes` matches, or
+whose actor is no building, is reported and left alone.
+Rejected: sizing every building from its art, which would change upstream's buildings,
+whose images upstream places for the sizes its rules give them, and belongs with M5's
+rules diff; resetting each listed building's size to one cell in our rules so that the
+old test catches it, which would write a size only to have it overwritten; a second
+list in the mapping, which would have to follow the art list by hand; and moving a
+parent's passable cells onto the new size, which would guess where the art's door is.
+Consequences: an inherited building's other fields sized for its parent stay
+placeholders, as D-083 says of the Yuri barracks' exits, and a building sized anew has no
+passable cell until its rules give it a footprint of that size. A building added to the art list
+takes its size from the import with its images, so no test map may lay out a case around
+an inherited size; a map that needs a size of its own pins it.
 
 ## D-100 — A gattling's spin-up is a trait of its own, driven by its aim (2026-12-16, M4)
 Context: the original's gattlings keep a rate that rises in each frame in which the unit

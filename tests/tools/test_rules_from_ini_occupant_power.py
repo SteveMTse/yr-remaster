@@ -13,7 +13,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import rules_from_ini as r
-from test_rules_from_ini import MAPPING, _art_file, _csf_file, _import_with, _node
+from test_rules_from_ini import MAPPING, _art_file, _art_list_file, _csf_file, _import_with, _node
 
 LISTS = 'actor_lists = ["BuildingTypes", "VehicleTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
 
@@ -90,6 +90,15 @@ def test_one_place_gives_one_trait() -> None:
     assert actor_tree["treactor"] == _places("!sabotaged && aboard >= {k}", count=1)
 
 
+def test_a_place_our_rules_already_name_still_gets_its_amount() -> None:
+    """Our rules give the reactor's first place its condition and no amount, so that the cargo's condition
+    has a reader where the import hasn't run (D-084); the import still writes that place whole."""
+    carrier = _carrier()
+    carrier["nodes"]["Power@occupant1"] = _node(RequiresCondition=_node("!sabotaged && aboard >= 1"))
+    actor_tree, _, _ = _import_with(LISTS + ROW, RULES, _index(treactor=carrier))
+    assert actor_tree["treactor"] == _places("!sabotaged && aboard >= {k}")
+
+
 def test_the_row_reads_only_its_lists() -> None:
     """The bus has both keys and a cargo that counts, but only the buildings' list is the row's."""
     every_list = ROW.replace('lists = ["BuildingTypes"]', 'lists = ["BuildingTypes", "VehicleTypes"]')
@@ -132,7 +141,7 @@ def test_a_key_that_reads_badly_writes_nothing_and_says_why(old: str, new: str, 
     actor_tree, _, summary = _import_with(LISTS + ROW, RULES.replace(old, new, 1), _index())
     assert "treactor" not in actor_tree
     assert summary.occupant_powers == 0
-    assert kept in summary.kept
+    assert [entry for entry in summary.kept if "TREACTOR" in entry] == [kept], "said once, and only that"
 
 
 @pytest.mark.parametrize(
@@ -168,6 +177,10 @@ def test_the_committed_mapping_gives_the_reactor_its_row() -> None:
         (ROW.replace('trait = "Power@occupant"\n', ""), "mapping: occupant_power row 1: missing trait"),
         (ROW + 'field = "Amount"\n', "mapping: occupant_power row 1: unknown field"),
         (
+            ROW.replace('"Power@occupant"', '"Power"'),
+            "mapping: occupant_power row 1: trait must name a trait instance",
+        ),
+        (
             ROW.replace('"BuildingTypes"]', '"Nope"]'),
             "mapping: occupant_power row 1: list 'Nope' is not in actor_lists",
         ),
@@ -193,6 +206,7 @@ def test_main_reports_the_carriers_it_powered(
     code = r.main(
         [
             "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)),
             "--index", str(index),
             "--rules-output", str(tmp_path / "out" / "rules.yaml"),
             "--weapons-output", str(tmp_path / "out" / "weapons.yaml"),

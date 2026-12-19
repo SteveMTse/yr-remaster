@@ -67,6 +67,13 @@ e2:
 		Weapon: M1CarbineE
 		RequiresCondition: rank-elite
 
+# The initiate inherits the conscript's open-topped armaments; its primary is its psychic blast.
+init:
+	Armament@opentopped:
+		Weapon: PsychicJab
+	Armament@elite-opentopped:
+		Weapon: PsychicJabE
+
 # The flak trooper fires at ground and air alike, with a gun for each.
 flakt:
 	Armament@opentopped:
