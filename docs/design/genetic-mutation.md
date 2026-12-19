@@ -97,7 +97,8 @@ owner:
 
 The animation stands nearer the viewer than its cell, by more than its specks fall below
 that (`Offset`), as upstream's explosions do: at the cell's depth, the terrain in front
-would hide them.
+would hide them. That is more than an explosion of upstream's takes, so behind a low building
+or a cliff somewhat more of a mutation shows than of an explosion.
 
 The victim plays no death animation of its own. Its other death traits work as for any
 death: its controller's slot is freed, its experience counts for the killer.

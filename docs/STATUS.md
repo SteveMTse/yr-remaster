@@ -11,10 +11,11 @@ _Claude Code updates this file at the end of every session and every milestone._
   infantry and its power, is finished and up for merge ([report](reports/M4d.md)). M0 to M3
   are merged into `main` (PRs #3 to #24).
 - **Branch:** `m4d-yuri-infantry`, on `main`.
-- **In parallel (D-087):** M4e, M4f, M4g, M5 and M6 are under way, each on a branch of its
-  own from M4d's, in worktrees under the main checkout's git-ignored `build/worktrees/`. They
-  merge in the order M4d, M5's first part (#39), M4e, M4f, M4g, then the rest of M5; M6's
-  batch waits for Wenbo's pick of upscaler.
+- **In parallel (D-087):** M4e, M4f and M4g are finished and up for merge too, with M5's first
+  part, as one stack of PRs: M4d (#40), M5a (#39, #41, #42), M4e (#43 to #45), M4f (#46 to
+  #50), then M4g's three. They merge in that order. M5 and M6 go on, each on a branch of its
+  own in worktrees under the main checkout's git-ignored `build/worktrees/`; M6's batch waits
+  for Wenbo's pick of upscaler.
 - **The pause of 16 to 18 December:** Wenbo paused all work to save the plan's allowance, and
   started it again on the evening of 18 December. In between, the local models worked through
   a queue of their own, on drafts for M4e to M11 and reviews of committed code. None of it
@@ -37,7 +38,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M2 | Engine, yr skeleton, importers | ✅ merged (#5) | [M2](reports/M2.md) |
 | M2b | Metal renderer in Swift (D-013, D-014) | ✅ merged (#6–#14) | [M2b](reports/M2b.md) |
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
-| M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d up for merge; M4e to M4g in progress, in parallel (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md) |
+| M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
 | M5 | Skirmish complete + fidelity | 🟡 in progress, beside M4 (D-087) | |
 | M6 | HD art | 🟡 in progress, beside M4 (D-087); waits for your pick of upscaler | |
 | M7 | Campaign framework + YR Allied | ⬜ | |
@@ -117,7 +118,7 @@ later reviews' fixes and the [report](reports/M4e.md)).
        each case shown to fail under a break, or named in the report where none can show it;
        the mutator and the sensor added to `yuri-infantry`'s crew check
  - [x] Every commit checked; screenshots; four independent reviews and their fixes; report
- - [ ] Every test map once on the whole stack, at M4g's tip
+ - [x] Every test map once on the whole stack, at M4g's tip ([M4g's report](reports/M4g.md))
  - [ ] PRs merged in order once M4d and M5a are on `main`, CI is green and every test map has passed
        at M4g's tip; `make import` after part 1 and again after part 3
 
@@ -150,21 +151,28 @@ bunker, the submarine and its missile, and ships' repair at a naval yard. It is 
 
 ## M4g tasks
 
-Branch `m4g-effects`, built in parallel with M4d's last steps (D-087).
+M4g, the effects left behind (D-087): the chaos drone's gas, the virus's poison cloud and the
+floating disc's drain. It is finished ([report](reports/M4g.md)) and goes up as three stacked
+PRs on M4f's, to be merged in order: `m4g-1-berserk-gas`, `m4g-2-virus-cloud` and
+`m4g-effects`.
 
-- [x] Design notes `design/berserk-gas.md`, `design/virus-cloud.md` and
-      `design/disc-drain.md`, each edge case with its test-map case; D-120 to D-127
-- [ ] Interfaces as compiling stubs; the core tests
-- [ ] The berserk gas: its warhead, the berserk unit, the area fire, the lint; the
-      chaos drone
-- [ ] The poison cloud: the gas, its warheads; the virus
-- [ ] The drain: its warhead, the drainable buildings; the floating disc
-- [ ] Importer rows: the gas's time, the poison cloud, the drainable buildings, the
-      effect images
-- [ ] Test maps `berserk-gas`, `virus-cloud` and `disc-drain`, each case shown to fail
-      when what it checks is broken
-- [ ] Every commit built and tested on its own; every test map on the last commit
-- [ ] Screenshots; the independent reviews and their fixes; report; PR
+- [x] The berserk gas (`CAOS`): design note `design/berserk-gas.md`, D-120 and D-121; the gas's
+      warhead, the berserk unit, the area fire, the lint and their tests; the importer's rows for
+      its time and its immunities; the drone and the AI's lists; test map `berserk-gas`
+- [x] The poison cloud (`VIRUS`): design note `design/virus-cloud.md`, D-122 and D-123; the gas
+      puffs, their motion and their cell's damage, their tests; the importer's `[[gas]]` and
+      `[[effect]]` rows, D-126 and D-128; test map `virus-cloud`
+- [x] The drain (`DISK`): design note `design/disc-drain.md`, D-124, D-125 and D-127; the drain's
+      warhead and the drainable buildings, their tests; the importer's `[[drain]]` row; the disc,
+      its dome and the AI's lists; test map `disc-drain`
+- [x] A template's heirs that don't want it are reported (D-129); the slaves that a beam or the gas
+      interrupts as they unload go back to work, two more cases of `slave-miner`
+- [x] Each case that a break of the rules can fail fails under its break, 42 of them; the rest are
+      named in the report
+- [x] Every commit built and tested on its own; CI's own targets at each part's tip; every
+      self-checking map of the mod once on M4's whole stack, 49 maps
+- [x] Screenshots; five independent reviews and their fixes; report
+- [ ] The three PRs merged in order, after M4f's; `make import` after each
 
 ## Left for later
 

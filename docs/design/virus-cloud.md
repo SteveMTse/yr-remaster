@@ -63,8 +63,10 @@ every count and every image. No number from his files is typed here.
   none. A puff that drifts off the map ends without one.
 - A puff is drawn, looping its animation, only where its viewer sees through the fog. It
   lies on the ground (`ZRamp: 1`), around the legs of whoever stands in it. The soldier's
-  burst stands up, nearer the viewer than its cell (`Offset`), as upstream's explosions do.
-  At their cell's depth, the terrain in front would hide the lower half of both.
+  burst stands up, nearer the viewer than its cell (`Offset`) by as much as upstream's
+  explosions. At their cell's depth, the terrain in front would hide the lower half of both.
+  The price is upstream's explosions' too: where a building or a cliff stands just in front of
+  the cell, what rises high enough in the burst shows over it.
 
 ## Edge cases
 
@@ -139,9 +141,10 @@ every count and every image. No number from his files is typed here.
 ## Test maps
 
 `virus-cloud`, with the cases above. The map's weapons have its own numbers — count,
-lifetimes, pulses, wind, damage — each different from the import, and it measures what a
+lifetimes, pulses, wind, damage — so no case depends on the import, and it measures what a
 cloud does by the health of the soldiers it places, since a script can't see effects. Each
-case is shown to fail under a break of the rules.
+case is shown to fail under a break of the rules, but for those that only the game's code
+decides, which M4g's report names.
 
 ## Open questions
 

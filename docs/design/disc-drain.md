@@ -98,9 +98,10 @@ None of these is typed here.
   its turret. `WithSpinningVoxel` draws the dome and turns it all the time, as the original
   turns the turret of a type with `TurretSpins`. It is drawing only: ours fires its laser in
   any direction (`FacingTolerance`), so no shot waits for the dome.
-- It flies as high as upstream's Kirov. The engine hides what is behind a building, and a disc
-  that flies lower counts as behind the one that it drains. M5c takes its height, as every
-  jumpjet's, from the game's files (D-134).
+- It flies as high as upstream's Kirov. The engine hides what is behind a building, however
+  high it flies, and a disc over a building's middle is behind its front walls. From higher up
+  it is drawn clear above most buildings; one that rises higher still hides a part of it. M5c
+  takes its height, as every jumpjet's, from the game's files (D-134).
 - How fast the original turns it isn't documented. Ours takes the speed at which EA's first
   Red Alert turns a radar dish, 8 of its 256 facings a frame, which is 32 of OpenRA's 1,024.
 - The original's laser draws a ring of light around the disc while it charges, and its beam
@@ -191,9 +192,10 @@ None of these is typed here.
 ## Test maps
 
 `disc-drain`, with the cases above. The map's buildings, discs and weapons have their own
-numbers — the amounts, intervals, reloads, the spy's outage — each different from the
+numbers — the amounts, intervals, reloads, the spy's outage — so no case depends on the
 import, and it reads money from the players' cash and power from their power state. Each
-case is shown to fail under a break of the rules.
+case is shown to fail under a break of the rules, but for those that only the game's code
+decides, which M4g's report names.
 
 ## Open questions
 
