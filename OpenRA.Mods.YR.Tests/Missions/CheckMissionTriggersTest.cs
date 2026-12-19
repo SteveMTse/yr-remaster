@@ -72,10 +72,21 @@ AITriggers:
 		Teams: G
 ";
 
+		const string Goals = @"
+Goals:
+	Win:
+		Text: goal-win
+	Help:
+		Text: goal-help
+		IsRequired: false
+		GivenBy: A
+		ReachedBy: A
+";
+
 		static readonly string[] Players = { "Blue", "Red", "Gold", "Grey" };
 
 		/// <summary>What the lint says of the mission on a map of 100 by 100 cells.</summary>
-		static string[] Errors(string triggers, string teams, string houses, params string[] players)
+		static string[] Errors(string triggers, string teams, string houses, string goals, params string[] players)
 		{
 			var map = new MissionMap
 			{
@@ -87,27 +98,30 @@ AITriggers:
 					{ "Waypoint4", ("waypoint", new CPos(10, 12)) }
 				},
 				Contains = cell => cell.X < 100 && cell.Y < 100,
-				IsMissionActor = type => type == "tank" || type == "plant"
+				IsMissionActor = type => type == "tank" || type == "plant",
+				HasText = key => key == "goal-win" || key == "goal-help"
 			};
 
 			var errors = new List<string>();
 			CheckMissionTriggers.Check(errors.Add, map, Load<MissionTriggersInfo>(triggers), Load<MissionTeamsInfo>(teams),
-				Load<MissionHousesInfo>(houses));
+				Load<MissionHousesInfo>(houses), Load<MissionGoalsInfo>(goals));
 			return errors.ToArray();
 		}
 
 		/// <summary>What it says once the one place in the mission's data that holds <paramref name="old"/> is changed.</summary>
 		static string[] ErrorsWith(string old, string changed)
 		{
-			var places = new[] { Triggers, Teams, Houses }.Sum(text => text.Split(old).Length - 1);
-			Assert.That(places, Is.EqualTo(1));
-			return Errors(Triggers.Replace(old, changed), Teams.Replace(old, changed), Houses.Replace(old, changed), Players);
+			var texts = new[] { Triggers, Teams, Houses, Goals };
+			Assert.That(texts.Sum(text => text.Split(old).Length - 1), Is.EqualTo(1));
+
+			var changedTexts = texts.Select(text => text.Replace(old, changed)).ToArray();
+			return Errors(changedTexts[0], changedTexts[1], changedTexts[2], changedTexts[3], Players);
 		}
 
 		[Test]
 		public void NothingIsSaidOfAMissionThatHasWhatItNames()
 		{
-			Assert.That(Errors(Triggers, Teams, Houses, Players), Is.Empty);
+			Assert.That(Errors(Triggers, Teams, Houses, Goals, Players), Is.Empty);
 		}
 
 		[TestCase("Cells: 10,12", "Cells: 10,12, 150,3", "Tag T1 is carried by the cell 150,3, which lies outside the map.")]
@@ -138,6 +152,10 @@ AITriggers:
 		[TestCase("Tag: T1", "Tag: T9", "Team G names the tag T9 in Tag, which the mission doesn't have.")]
 		[TestCase("House: Grey", "House: Green", "AI trigger W names the house Green in House, which the mission doesn't have.")]
 		[TestCase("Teams: G", "Teams: G, X", "AI trigger W names the team X in Teams, which the mission doesn't have.")]
+		[TestCase("Text: goal-win", "Text: goal-x", "Goal Win names the text goal-x in Text, which the mission doesn't have.")]
+		[TestCase("GivenBy: A", "GivenBy: A, B", "Goal Help names the trigger B in GivenBy, which the mission doesn't have.")]
+		[TestCase("ReachedBy: A", "ReachedBy: B",
+			"Goal Help names the trigger B in ReachedBy, which the mission doesn't have.")]
 		public void APartThatTheMissionDoesNotHaveIsReported(string old, string changed, string error)
 		{
 			Assert.That(ErrorsWith(old, changed), Is.EqualTo(new[] { error }));
@@ -200,11 +218,13 @@ AITriggers:
 		[Test]
 		public void ErrorsComeInTheOrderOfTheRules()
 		{
-			Assert.That(Errors(Triggers, Teams, Houses, "Blue", "Gold"), Is.EqualTo(new[]
+			var goals = Goals.Replace("goal-win", "goal-x");
+			Assert.That(Errors(Triggers, Teams, Houses, goals, "Blue", "Gold"), Is.EqualTo(new[]
 			{
 				"Trigger A's event 0, EnteredBy, names the house Red in House, which the mission doesn't have.",
 				"The house Red isn't a player of the map.",
-				"AI trigger W names the house Grey in House, which the mission doesn't have."
+				"AI trigger W names the house Grey in House, which the mission doesn't have.",
+				"Goal Win names the text goal-x in Text, which the mission doesn't have."
 			}));
 		}
 	}

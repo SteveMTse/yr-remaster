@@ -17,7 +17,7 @@ sense, checked in private.
 | `map.yaml`, `map.bin` | the terrain, the players, every placed object under its own name | `--import-mission` |
 | `triggers.yaml` | waypoints, variables, tags, triggers, teams, scripts, AI triggers and the houses' plans | `mission_data.py` |
 | `rules.yaml` | what the map changes of the rules for itself | `rules_from_ini.py`, given the map |
-| `mission.yaml`, `<id>.lua` | our part: objectives by string ID, and what must differ from the original | copied from `mods/yr/missions/<id>/` |
+| `mission.yaml`, `<id>.lua` | our part: the goals, by string ID, and what must differ from the original | copied from `mods/yr/missions/<id>/` |
 
 Only the last row is in git. It names strings, triggers and objects by ID and holds no number of the original's. The
 texts that a mission shows need no file: the mod loads the player's whole string table.
@@ -35,7 +35,8 @@ skirmish traits away.
 | `MissionHouses` | the world | holds every house's plan: its base, whether it produces, its AI triggers; builds and replaces what the plan asks for |
 | `MissionActor` | every unit and building | says what the actor counts as, keeps its tag and its team, and tells both what happens to it |
 | `MissionPosture` | every unit that moves | what the unit does while nobody orders it about |
-| `MissionObjectives`, `LuaScript` | the engine's | objectives, and the mission's own script |
+| `MissionGoals` | the world | gives the player the mission's goals, notes those that are reached, and ends the mission |
+| `MissionObjectives`, `LuaScript` | the engine's | the player's objectives, and the mission's own script |
 
 The plans are on the world and not on each player because a map's rules change every player alike. `MissionTriggers`
 ticks before `MissionTeams`, and that before `MissionHouses`, so what a trigger starts begins in the same tick.
@@ -160,7 +161,36 @@ trigger's.
 **Who may do what.** An action that changes the world runs the same on every machine. One that only the player notices
 (a sound, the camera, a flash) may look at the local player, and then may not touch the world or `SharedRandom`.
 
-**Winning** completes every objective of the player's that is still open, and **losing** fails the first required one.
+## The goals and the end
+
+The original's maps hold no objectives: a mission tells the player what to do by the texts that it shows, and its win
+and its loss are actions. The engine's list of objectives, which the menu shows, needs them all the same, and the
+engine ends a game by them. So each mission gets a list of ours, the **goals**, in `mission.yaml`:
+
+```yaml
+World:
+	MissionGoals:
+		Goals:
+			base:
+				Text: MISSION-Something
+				ReachedBy: 01000005
+			rescue:
+				Text: yr-goal-something
+				IsRequired: false
+				GivenBy: 01000011
+				ReachedBy: 01000012, 01000013
+```
+
+- `Text` is the key of a text: the player's own, or one of ours where the original has none.
+- A goal comes with the first of the triggers in `GivenBy` that springs, and without any at the start. One that is
+  required must be there from the start, or the engine would know nothing by which to lose the mission.
+- It is reached with the first in `ReachedBy`, and without any with the win.
+- **The last required goal that is open is never closed before the win**, as the engine would end the game there and
+  then. It is looked at again whenever a trigger springs, since the next goal may have come by then.
+- **Winning** closes every goal that the player has, but for an optional one that no trigger showed to be reached.
+  **Losing** fails the first required one that is open, which is enough for the engine.
+- Then nothing springs any more, and no time goes by for the mission. The action's trigger still runs the rest of its
+  actions, which may show a last text. The engine plays on for a moment and shows the outcome, as after any game.
 
 ## Teams
 
@@ -271,7 +301,10 @@ the countdown to the sync hash.
 Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 
 - `MissionState`: the mission apart from the world. `Now`, `Random`, `Locals`, `Globals`, `Countdown`, `Tag(id)`,
-  `Trigger(id)` (null where the difficulty lacks it), `Raise(tag, moment)`, `RaiseWithAll(moment)`, `Tick()`.
+  `Trigger(id)` (null where the difficulty lacks it), `Raise(tag, moment)`, `RaiseWithAll(moment)`, `Tick()`; `Sprung`,
+  an event raised before a trigger's actions run; `End()`, `IsOver`.
+- `MissionGoals`: `End(isWon)`. `MissionGoalBook` is its logic apart from the world: `Note(trigger)`, `Win()`,
+  `FirstOpen`.
 - `MissionMoment`, a read-only structure: `Occurrence`, `Carrier` (the actor, or null for a cell), `Source` (who did it,
   or null), `SourceOwner` (kept apart, as the source may be dead or have changed hands). The tick's look is
   `Occurrence.None`.
@@ -293,7 +326,7 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 - `ClickOrders.Give(actor, target)`: the order that a player's click would give.
 - `MissionUnit`, an actor's init in the map: its first `Posture`, its `Group` and whether it `IsRecruited`.
 - For scripts, a global `Mission`: `OnSprung(trigger, func)`, `Force(trigger)`, `Enable`, `Disable`, `Local(n)`,
-  `SetLocal(n, value)`, `Waypoint(n)`, `Goal(string ID, trigger)`.
+  `SetLocal(n, value)`, `Waypoint(n)`.
 
 ## From the dump to `triggers.yaml`
 
@@ -548,15 +581,17 @@ importer, as its own comment asks, and ours a subclass of that.
 | An action breaks up a team in the tick that brought it in | its members arrive all the same, in no team | test map |
 | The house of a team is defeated | its teams play on | — |
 | A waypoint lies outside the map | its units arrive on the nearest cell inside | test map |
-| The mission ends while a trigger runs | the rest of its actions still run; nothing springs after | unit test |
+| The mission ends while a trigger runs | the rest of its actions still run; nothing springs after, and the clock and the countdown stand still | unit test |
+| The last required goal is reached before the win | it stays open until the win, or until another is given | unit test |
+| A trigger wins a mission that the player has just given up, or that is lost | nothing: a mission ends once | test map |
 | A saved game is loaded | the same triggers have sprung at the same tick | test map |
 
 ## Tests
 
 The logic that asks the engine for nothing (the order of events, what is remembered, repeats, clocks, the countdown, the
-choice of an AI trigger, a script's lines) has unit tests with made-up events and actions. Three test maps with made-up
-data play the rest, `mission-triggers`, `mission-teams` and `mission-houses`, each with breaks that its cases must
-catch. Then every mission is played to a win and to a loss.
+goals, the choice of an AI trigger, a script's lines) has unit tests with made-up events and actions. Three test maps
+with made-up data play the rest, `mission-triggers`, `mission-teams` and `mission-houses`, each with breaks that its
+cases must catch. Then every mission is played to a win and to a loss.
 
 ## Open questions
 

@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.YR.Traits;
@@ -57,8 +58,14 @@ namespace OpenRA.Mods.YR.Missions
 			triggersById = tags.SelectMany(t => t.Triggers).ToDictionary(t => t.Info.Id);
 		}
 
+		/// <summary>Raised as a trigger springs, before its actions run.</summary>
+		public event Action<MissionTrigger> Sprung = _ => { };
+
 		/// <summary>The ticks that the mission has lasted.</summary>
 		public int Now { get; private set; }
+
+		/// <summary>Whether the mission is won or lost. Nothing springs from then on.</summary>
+		public bool IsOver { get; private set; }
 
 		/// <summary>How many times one of the triggers sprang.</summary>
 		public int Springs { get; private set; }
@@ -93,12 +100,21 @@ namespace OpenRA.Mods.YR.Missions
 					Raise(tag, moment);
 		}
 
+		/// <summary>Ends the mission. The trigger whose actions run meanwhile still goes through the rest of them.</summary>
+		public void End()
+		{
+			IsOver = true;
+		}
+
 		/// <summary>
 		/// Lets a tick go by. The triggers look at each thing that happened since the last one, in its order, and then at how
 		/// things stand.
 		/// </summary>
 		public void Tick()
 		{
+			if (IsOver)
+				return;
+
 			Now++;
 			if (Countdown.Tick())
 				RaiseWithAll(new MissionMoment(Occurrence.CountdownOver));
@@ -124,10 +140,11 @@ namespace OpenRA.Mods.YR.Missions
 				notPlayed.Add(name);
 		}
 
-		/// <summary>Counts a trigger that springs.</summary>
-		public void CountSpring()
+		/// <summary>Counts a trigger that springs, and tells whoever waits for it.</summary>
+		public void ReportSprung(MissionTrigger trigger)
 		{
 			Springs++;
+			Sprung(trigger);
 		}
 	}
 }

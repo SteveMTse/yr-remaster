@@ -104,7 +104,10 @@ namespace OpenRA.Mods.YR.Missions
 
 		void Spring(MissionTrigger trigger, in MissionMoment moment)
 		{
-			state.CountSpring();
+			if (state.IsOver)
+				return;
+
+			state.ReportSprung(trigger);
 			trigger.Run(moment);
 			trigger.StartOver();
 		}

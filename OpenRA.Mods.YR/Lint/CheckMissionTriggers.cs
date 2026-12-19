@@ -16,6 +16,7 @@ using System.Reflection;
 using OpenRA.Mods.Common.Lint;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Mods.YR.Traits;
+using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Lint
 {
@@ -33,6 +34,9 @@ namespace OpenRA.Mods.YR.Lint
 
 		/// <summary>Whether the rules have an actor of this type with MissionActor.</summary>
 		public Func<string, bool> IsMissionActor { get; init; }
+
+		/// <summary>Whether the mod or the map has a text with this key.</summary>
+		public Func<string, bool> HasText { get; init; }
 	}
 
 	/// <summary>
@@ -56,18 +60,34 @@ namespace OpenRA.Mods.YR.Lint
 				actors.Add(kv.Key, (actor.Type, actor.GetOrDefault<LocationInit>()?.Value ?? CPos.Zero));
 			}
 
+			var culture = modData.Manifest.FluentCulture;
+			var modTexts = new FluentBundle(culture, modData.Manifest.FluentMessages, modData.DefaultFileSystem, _ => { });
+			var mapTexts = new FluentBundle(culture, TextFiles(map), map, _ => { });
+
 			var missionMap = new MissionMap
 			{
 				Players = new MapPlayers(map.PlayerDefinitions).Players.Keys,
 				Actors = actors,
 				Contains = map.Contains,
 				IsMissionActor = type => map.Rules.Actors.TryGetValue(type.ToLowerInvariant(), out var info)
-					&& info.HasTraitInfo<MissionActorInfo>()
+					&& info.HasTraitInfo<MissionActorInfo>(),
+				HasText = key => modTexts.HasMessage(key) || mapTexts.HasMessage(key)
 			};
 
-			var teams = world.TraitInfoOrDefault<MissionTeamsInfo>() ?? new MissionTeamsInfo();
-			var houses = world.TraitInfoOrDefault<MissionHousesInfo>() ?? new MissionHousesInfo();
-			Check(emitError, missionMap, triggers, teams, houses);
+			Check(emitError, missionMap, triggers, InfoOrEmpty<MissionTeamsInfo>(world),
+				InfoOrEmpty<MissionHousesInfo>(world), InfoOrEmpty<MissionGoalsInfo>(world));
+		}
+
+		static string[] TextFiles(Map map)
+		{
+			var files = map.FluentMessageDefinitions?.Value;
+			return files != null ? FieldLoader.GetValue<string[]>("value", files) : Array.Empty<string>();
+		}
+
+		static T InfoOrEmpty<T>(ActorInfo world)
+			where T : TraitInfo, new()
+		{
+			return world.TraitInfoOrDefault<T>() ?? new T();
 		}
 
 		/// <summary>
@@ -76,19 +96,20 @@ namespace OpenRA.Mods.YR.Lint
 		/// a part which the mission doesn't have, and whatever nothing plays yet.
 		/// </summary>
 		public static void Check(Action<string> emitError, MissionMap map, MissionTriggersInfo triggers,
-			MissionTeamsInfo teams, MissionHousesInfo houses)
+			MissionTeamsInfo teams, MissionHousesInfo houses, MissionGoalsInfo goals)
 		{
-			var names = new Dictionary<MissionPart, HashSet<string>>
+			var has = new Dictionary<MissionPart, Func<string, bool>>
 			{
-				{ MissionPart.House, map.Players.ToHashSet() },
-				{ MissionPart.Trigger, triggers.Tags.SelectMany(t => t.Triggers).Select(t => t.Id).ToHashSet() },
-				{ MissionPart.Tag, triggers.Tags.Select(t => t.Id).ToHashSet() },
-				{ MissionPart.Team, teams.Types.Select(t => t.Id).ToHashSet() },
-				{ MissionPart.Script, teams.Scripts.Select(s => s.Id).ToHashSet() },
-				{ MissionPart.Waypoint, triggers.Waypoints.Keys.Select(n => n.ToStringInvariant()).ToHashSet() }
+				{ MissionPart.House, map.Players.ToHashSet().Contains },
+				{ MissionPart.Trigger, triggers.Tags.SelectMany(t => t.Triggers).Select(t => t.Id).ToHashSet().Contains },
+				{ MissionPart.Tag, triggers.Tags.Select(t => t.Id).ToHashSet().Contains },
+				{ MissionPart.Team, teams.Types.Select(t => t.Id).ToHashSet().Contains },
+				{ MissionPart.Script, teams.Scripts.Select(s => s.Id).ToHashSet().Contains },
+				{ MissionPart.Waypoint, triggers.Waypoints.Keys.Select(n => n.ToStringInvariant()).ToHashSet().Contains },
+				{ MissionPart.Text, map.HasText }
 			};
 
-			var check = new MissionCheck(emitError, map, names);
+			var check = new MissionCheck(emitError, map, has);
 			check.Tags(triggers.Tags);
 			check.Waypoints(triggers.Waypoints);
 			foreach (var script in teams.Scripts)
@@ -102,6 +123,9 @@ namespace OpenRA.Mods.YR.Lint
 
 			foreach (var trigger in houses.AITriggers)
 				check.References($"AI trigger {trigger.Id}", trigger);
+
+			foreach (var goal in goals.Goals)
+				check.References($"Goal {goal.Id}", goal);
 		}
 
 		/// <summary>Looks at one mission's data part by part.</summary>
@@ -109,13 +133,13 @@ namespace OpenRA.Mods.YR.Lint
 		{
 			readonly Action<string> emitError;
 			readonly MissionMap map;
-			readonly Dictionary<MissionPart, HashSet<string>> names;
+			readonly Dictionary<MissionPart, Func<string, bool>> has;
 
-			public MissionCheck(Action<string> emitError, MissionMap map, Dictionary<MissionPart, HashSet<string>> names)
+			public MissionCheck(Action<string> emitError, MissionMap map, Dictionary<MissionPart, Func<string, bool>> has)
 			{
 				this.emitError = emitError;
 				this.map = map;
-				this.names = names;
+				this.has = has;
 			}
 
 			public void Tags(IEnumerable<MissionTagInfo> tags)
@@ -232,7 +256,7 @@ namespace OpenRA.Mods.YR.Lint
 
 					foreach (var name in NamesIn(field.GetValue(holder)))
 					{
-						if (names[reference.To].Contains(name) || (name == MissionTriggers.Anyone && holder is ByHouseEvent))
+						if (has[reference.To](name) || (name == MissionTriggers.Anyone && holder is ByHouseEvent))
 							continue;
 
 						var part = reference.To.ToString().ToLowerInvariant();
