@@ -139,8 +139,8 @@ nobody has looked at. A key may be a pattern, `*` standing for any text, and mat
 the diff counts keys. A key of `*` or a path of `.*` alone is refused too, as it names every one. The
 committed families take no key that a row of the mapping reads, nor two of them the same one, which
 tests check: were the row to go, the family would hide it. The keys that the import reads for a few
-types only (`Image`, `Primary`, the numbered weapons of a gattling's stages and a weapon's `Speed`) have a
-family for the rest, whose reason says what it reads them for.
+types only (`Image`, a weapon's `Speed` and the keys that name a unit's weapons, for a gattling's stages
+and a few others) have a family for the rest, whose reason says what it reads them for.
 
 A committed reason says what in our rules stands for a family's keys, not that the two agree: nothing
 compares a key that no row reads. Where they are to be compared or imported, it names the part of M5
