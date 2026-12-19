@@ -365,10 +365,9 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
   or null), and what each of them was then: `SourceOwner`, `CarrierOwner`, `CarrierHP`, `CarrierMaxHP`,
   `WasInfiltrated`. The tick's look is `Occurrence.None`.
 - `MissionEvent`: `ListensTo`, `IsCondition` (a variable check), `StartClock(state)`, `IsMet(trigger, in moment)`.
-- `MissionAction`: `Run(trigger, in moment)`.
-- `MissionTrigger`: `Info`, `Tag`, `State`, `Mission` (the trait), `Enable()`, `Disable()`, `Destroy()`, `Run(in
-  moment)`.
-- `MissionTag`: `Info`, its triggers, its carriers; `Attach(actor)`, `Detach(actor)`, `Force(trigger, in moment)`.
+- `MissionAction`: `Run(trigger)`.
+- `MissionTrigger`: `Info`, `Tag`, `State`, `Mission` (the trait), `Enable()`, `Disable()`, `Destroy()`, `Run()`.
+- `MissionTag`: `Info`, its triggers, its carriers; `Attach(actor)`, `Detach(actor)`, `Force(trigger)`.
 - `MissionTriggers`: `State`, `Census`, `Human` (the player's house), `House(name)`, `Means(name, player)`,
   `Waypoint(number)`; the traits beside it, `Teams`, `Houses`, `Goals` and `View`, for the actions.
 - `MissionView`: `JumpTo(cell)`, `GlideTo(cell, speed)`, `LockInput()`, `UnlockInput()`, `BlackOutRadar(ticks)`,
@@ -678,8 +677,8 @@ importer, as its own comment asks, and ours a subclass of that.
 ## Tests
 
 The logic that asks the engine for nothing (the order of events, what is remembered, repeats, clocks, the countdown, the
-goals, the choice of an AI trigger, a script's lines) has unit tests with made-up events and actions. Three test maps
-with made-up data play the rest, `mission-triggers`, `mission-teams` and `mission-houses`, each with breaks that its
+goals, the choice of an AI trigger, a script's lines) has unit tests on made-up missions. Three test maps with made-up
+data play the rest, `mission-triggers`, `mission-teams` and `mission-houses`, each with breaks that its
 cases must catch. Then every mission is played to a win and to a loss.
 
 ## Open questions

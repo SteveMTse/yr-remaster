@@ -14,7 +14,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("Does nothing.")]
 	public sealed class NothingAction : MissionAction
 	{
-		public override void Run(MissionTrigger trigger, in MissionMoment moment) { }
+		public override void Run(MissionTrigger trigger) { }
 	}
 
 	/// <summary>
@@ -27,20 +27,20 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("The trigger.")]
 		public readonly string Trigger = null;
 
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			var target = trigger.State.Trigger(Trigger);
 			if (target != null)
-				Change(target, moment);
+				Change(target);
 		}
 
-		protected abstract void Change(MissionTrigger target, in MissionMoment moment);
+		protected abstract void Change(MissionTrigger target);
 	}
 
 	[Desc("Has a trigger look at its events from now on, with nothing met yet and its clock at zero.")]
 	public sealed class EnableTriggerAction : TriggerAction
 	{
-		protected override void Change(MissionTrigger target, in MissionMoment moment)
+		protected override void Change(MissionTrigger target)
 		{
 			target.Enable();
 		}
@@ -49,7 +49,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("Has a trigger look at nothing until it is enabled again.")]
 	public sealed class DisableTriggerAction : TriggerAction
 	{
-		protected override void Change(MissionTrigger target, in MissionMoment moment)
+		protected override void Change(MissionTrigger target)
 		{
 			target.Disable();
 		}
@@ -58,7 +58,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("Takes a trigger out of the game.")]
 	public sealed class DestroyTriggerAction : TriggerAction
 	{
-		protected override void Change(MissionTrigger target, in MissionMoment moment)
+		protected override void Change(MissionTrigger target)
 		{
 			target.Destroy();
 		}
@@ -67,9 +67,9 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("Springs a trigger at once, whatever its events say and even if it is disabled.")]
 	public sealed class ForceTriggerAction : TriggerAction
 	{
-		protected override void Change(MissionTrigger target, in MissionMoment moment)
+		protected override void Change(MissionTrigger target)
 		{
-			target.Tag.Force(target, moment);
+			target.Tag.Force(target);
 		}
 	}
 }

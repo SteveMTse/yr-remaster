@@ -19,7 +19,7 @@ namespace OpenRA.Mods.YR.Missions
 	/// <summary>An action on each unit and building that carries the trigger's tag.</summary>
 	public abstract class CarrierAction : MissionAction
 	{
-		public sealed override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public sealed override void Run(MissionTrigger trigger)
 		{
 			// What is done to one may take the tag from it.
 			foreach (var carrier in trigger.Tag.Carriers.ToArray())

@@ -141,11 +141,11 @@ namespace OpenRA.Mods.YR.Missions
 		}
 
 		/// <summary>Runs the actions in their order.</summary>
-		public void Run(in MissionMoment moment)
+		public void Run()
 		{
 			IsRunning = true;
 			foreach (var action in Info.Actions)
-				action.Run(this, moment);
+				action.Run(this);
 
 			IsRunning = false;
 		}

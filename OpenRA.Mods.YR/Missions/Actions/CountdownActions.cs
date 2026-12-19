@@ -18,7 +18,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("How many seconds it counts down.")]
 		public readonly int Seconds = 0;
 
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.State.Countdown.Set(Seconds);
 		}
@@ -27,7 +27,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("Has the countdown run on.")]
 	public sealed class StartTimerAction : MissionAction
 	{
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.State.Countdown.Start();
 		}
@@ -36,7 +36,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("Stops the countdown where it is.")]
 	public sealed class StopTimerAction : MissionAction
 	{
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.State.Countdown.Stop();
 		}
@@ -50,7 +50,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("Its key.")]
 		public readonly string Text = null;
 
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.Mission.View.CountdownText = Text;
 		}

@@ -248,8 +248,44 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(mission.Locals[1], Is.True);
 			Assert.That(mission.Trigger("a").IsGone, Is.True);
 
-			mission.Tags[0].Force(mission.Trigger("a"), default);
+			mission.Tags[0].Force(mission.Trigger("a"));
 			Assert.That(mission.Springs, Is.EqualTo(2));
+		}
+
+		[TestCase("Always", false, 2)]
+		[TestCase("Once", true, 1)]
+		[TestCase("OnceAll", true, 1)]
+		public void ForcingIsASpringLikeAnyOther(string repeat, bool isGone, int springs)
+		{
+			var mission = Play(Tag("t", repeat, Trigger("a", "Never", "SetLocal Variable=1"), Trigger("b", "Never", "Nothing")));
+			mission.Tags[0].Attach(First);
+			mission.Tags[0].Attach(Second);
+			mission.Tags[0].Force(mission.Trigger("a"));
+			Assert.That(mission.Trigger("a").IsGone, Is.EqualTo(isGone));
+			Assert.That(mission.Trigger("b").IsGone, Is.EqualTo(isGone));
+
+			mission.Tags[0].Force(mission.Trigger("a"));
+			Assert.That(mission.Springs, Is.EqualTo(springs));
+		}
+
+		[Test]
+		public void DestroyingATriggerLeavesTheOthersOfItsTag()
+		{
+			var mission = Play(
+				Tag("t", "Always",
+					Trigger("a", "Destroyed", "SetLocal Variable=1"),
+					Trigger("b", "MissionTimeElapsed Seconds=0", "DestroyTrigger Trigger=a")));
+			mission.Tick();
+			Assert.That(mission.Trigger("a").IsGone, Is.True);
+			Assert.That(mission.Trigger("b").IsGone, Is.False);
+		}
+
+		[Test]
+		public void ATagListensForWhatAnyOfItsTriggersWaitsFor()
+		{
+			var mission = Play(
+				Tag("t", "Once", Trigger("a", "Destroyed", "Nothing"), Trigger("b", "Never, FirstDamaged", "Nothing")));
+			Assert.That(mission.Tags[0].ListensTo, Is.EqualTo(Occurrence.Destroyed | Occurrence.Attacked));
 		}
 
 		[Test]

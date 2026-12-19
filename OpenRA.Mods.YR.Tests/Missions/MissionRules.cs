@@ -85,6 +85,12 @@ namespace OpenRA.Mods.YR.Tests
 			return script;
 		}
 
+		/// <summary>Has a trigger wait for events that no rules can name.</summary>
+		public static void SetEvents(MissionTriggerInfo trigger, params MissionEvent[] events)
+		{
+			typeof(MissionTriggerInfo).GetField(nameof(MissionTriggerInfo.Events)).SetValue(trigger, events);
+		}
+
 		/// <summary>A type of team with these members, and one field more if <paramref name="field"/> names one.</summary>
 		public static MissionTeamInfo TeamType(string members, string field = null, string value = "true")
 		{

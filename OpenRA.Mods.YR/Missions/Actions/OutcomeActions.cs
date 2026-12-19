@@ -22,7 +22,7 @@ namespace OpenRA.Mods.YR.Missions
 		/// <summary>Whether the house wins.</summary>
 		protected abstract bool IsWon { get; }
 
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			// What another house wins, the player loses.
 			var isPlayers = trigger.Mission.House(House) == trigger.Mission.Human;
@@ -45,7 +45,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("Ends the mission: the player has lost it.")]
 	public sealed class AnnounceLoseAction : MissionAction
 	{
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.Mission.Goals.End(false);
 		}

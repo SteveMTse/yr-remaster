@@ -21,7 +21,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("Its key.")]
 		public readonly string Text = null;
 
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			TextNotificationsManager.AddMissionLine(null, FluentProvider.GetMessage(Text));
 		}
@@ -35,7 +35,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("The speech.")]
 		public readonly string Speech = null;
 
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.Mission.Sounds.Say(Speech);
 		}
@@ -49,7 +49,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("The sound.")]
 		public readonly string Sound = null;
 
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.Mission.Sounds.Play(Sound);
 		}
@@ -85,7 +85,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("The film.")]
 		public readonly string Movie = null;
 
-		public override void Run(MissionTrigger trigger, in MissionMoment moment) { }
+		public override void Run(MissionTrigger trigger) { }
 	}
 
 	[Desc("Stands for a film that fills the screen.")]

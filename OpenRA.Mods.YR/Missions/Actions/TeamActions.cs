@@ -23,7 +23,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("The trigger's house makes a team, of the units that it has first.")]
 	public sealed class CreateTeamAction : TeamAction
 	{
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.Mission.Teams.Create(Team, trigger.House);
 		}
@@ -32,7 +32,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("Every team of the type breaks up. Its members stay.")]
 	public sealed class DestroyTeamAction : TeamAction
 	{
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.Mission.Teams.Destroy(Team);
 		}
@@ -41,7 +41,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("A whole team arrives for its own house, at its own waypoint.")]
 	public sealed class ReinforceAction : TeamAction
 	{
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.Mission.Teams.Reinforce(Team);
 		}
@@ -58,7 +58,7 @@ namespace OpenRA.Mods.YR.Missions
 		/// <summary>Whether the team comes by chronosphere.</summary>
 		protected abstract bool ByChronosphere { get; }
 
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			var mission = trigger.Mission;
 			mission.Teams.Reinforce(Team, trigger.House, mission.Waypoint(Waypoint), ByChronosphere);
@@ -84,7 +84,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("For how many ticks.")]
 		public readonly int Ticks = 0;
 
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			foreach (var team in trigger.Mission.Teams.Teams)
 				if (team.Info.Id == Team)

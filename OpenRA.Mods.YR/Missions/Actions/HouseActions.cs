@@ -23,7 +23,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("The house.")]
 		public readonly string House = null;
 
-		public sealed override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public sealed override void Run(MissionTrigger trigger)
 		{
 			Act(trigger.Mission.House(House), trigger.Mission);
 		}
@@ -34,7 +34,7 @@ namespace OpenRA.Mods.YR.Missions
 	/// <summary>An action of the trigger's own house. It does nothing for a trigger that acts for nobody.</summary>
 	public abstract class OwnHouseAction : MissionAction
 	{
-		public sealed override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public sealed override void Run(MissionTrigger trigger)
 		{
 			if (trigger.House != null)
 				Act(trigger.House, trigger.Mission);

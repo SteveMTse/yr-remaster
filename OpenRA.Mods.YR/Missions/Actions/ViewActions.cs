@@ -19,7 +19,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("The player sees the whole map.")]
 	public sealed class RevealMapAction : MissionAction
 	{
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.Mission.Human.Shroud.ExploreAll();
 		}
@@ -28,7 +28,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("The player sees no more of the map than what their units and buildings see.")]
 	public sealed class ReshroudMapAction : MissionAction
 	{
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.Mission.Human.Shroud.ResetExploration();
 		}
@@ -42,7 +42,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("The place.")]
 		public readonly int Waypoint = 0;
 
-		public sealed override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public sealed override void Run(MissionTrigger trigger)
 		{
 			Act(trigger.Mission.Waypoint(Waypoint), trigger.Mission);
 		}
@@ -100,7 +100,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("The player can only watch from now on.")]
 	public sealed class LockInputAction : MissionAction
 	{
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.Mission.View.LockInput();
 		}
@@ -109,7 +109,7 @@ namespace OpenRA.Mods.YR.Missions
 	[Desc("The player can play again.")]
 	public sealed class UnlockInputAction : MissionAction
 	{
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.Mission.View.UnlockInput();
 		}
@@ -127,7 +127,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("For how many ticks.")]
 		public readonly int Ticks = 0;
 
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			foreach (var building in trigger.Mission.World.ActorsHavingTrait<MissionActor>())
 				if (building.Info.Name == Type && building.IsInWorld)
@@ -151,7 +151,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("For how many ticks.")]
 		public readonly int Ticks = 0;
 
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.Mission.View.BlackOutRadar(Ticks);
 		}
@@ -164,7 +164,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("After how many ticks it has it back.")]
 		public readonly int Ticks = 0;
 
-		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		public override void Run(MissionTrigger trigger)
 		{
 			trigger.Mission.World.WorldActor.Trait<ChronoScreen>().Play(Ticks);
 		}
