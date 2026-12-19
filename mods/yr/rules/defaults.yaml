@@ -76,6 +76,9 @@
 			BruteDeath: 1
 			MutationDeath: 1
 		RequiresCondition: !human
+	# A soldier cries out as it dies by either, as it does by explosions and bullets (ModEnc, VoiceDie).
+	DeathSounds@normal:
+		DeathTypes: ExplosionDeath, BulletDeath, BruteDeath, MutationDeath
 
 # A soldier that the game's files call not human, which the rules import makes inherit this: the genetic mutator's blast
 # and the brute's blow kill it by its first death animation, and no brute rises from it (D-091, D-092). It names the

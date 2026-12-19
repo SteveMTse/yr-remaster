@@ -5,8 +5,8 @@ genetic mutator out of the soldiers it kills (`docs/design/genetic-mutation.md`)
 up to what it attacks and punches it. This note covers the brute itself and how the
 soldiers it kills die.
 
-Sources: ModEnc's pages on `InfDeath`, `GuardRange` and `DefaultToGuardArea`, on how the
-original's soldiers die and look for enemies; the source of the original Red
+Sources: ModEnc's pages on `InfDeath`, `VoiceDie`, `GuardRange` and `DefaultToGuardArea`,
+on how the original's soldiers die and look for enemies; the source of the original Red
 Alert that EA published, read and not copied, on what an idle unit attacks; upstream's
 rules, read in the mod's files; Wenbo's files, through the importers, for every number, for
 which traits the brute keeps, and for its art. Which barracks trains it and which side does
@@ -25,6 +25,7 @@ his files is typed here.
 - In the first Red Alert a player's unit leaves a building without a weapon alone unless it
   is ordered to attack it, and a computer's doesn't (EA's published source). We take the
   later game to do the same.
+- A soldier plays its `VoiceDie` whatever kills it, but a temporal weapon.
 
 ## What upstream does
 
@@ -39,6 +40,8 @@ his files is typed here.
   hits only the actor aimed at (`mods/ra2/weapons/melee.yaml`). They start on the stance
   `AttackAnything`, where other soldiers of a player's start on `Defend`, which holds an
   idle unit where it stands (`AutoTarget.cs`).
+- **Death voices.** `^Infantry`'s `DeathSounds@normal` plays a soldier's voice for the death
+  types it lists, explosions and bullets.
 - **Special deaths.** `^Infantry`'s `WithDeathAnimation@effect` plays, for each death type
   it lists, the sequence `die` plus that type's suffix, in the effect palette; the
   sequences `die4` to `die6` of `^BasicInfantry`, which every soldier's image inherits
@@ -82,6 +85,9 @@ reload, damage and Versus. Until it does, the numbers are placeholders: the brut
 a cell's reach and hits hard. The warhead's death type is `BruteDeath`.
 
 ### The death of its victims
+
+`^Infantry`'s `DeathSounds@normal` plays the victim's voice for `BruteDeath` and the
+mutation's `MutationDeath` too, as the original does for any death but a temporal weapon's.
 
 A new `WithDeathAnimation@brute` on `^Infantry` plays `die10` for `BruteDeath`, after the
 original's `InfDeath` number, in the effect palette, while the condition `human` holds;
