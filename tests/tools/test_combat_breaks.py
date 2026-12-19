@@ -14,15 +14,26 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 
 import combat_breaks
 from combat import Case, CombatError, Duel, Expected, Outcome, parse_cases
-from combat_breaks import BREAKS, COPY, Break, BreakError, is_caught, play_copy, write_copy
+from combat_breaks import BREAKS, COPY, SHOTS, Break, BreakError, is_caught, play_copy, summary, write_copy
 
 STRONGER = Break(
     "the test tank and its heir hit harder",
     "ttank:\n\tFirepowerMultiplier:\n",
     actors=frozenset({"ttank", "their"}),
+    fails_as=SHOTS,
 )
 WALL = Break(
-    "the test wall is of concrete", "twall:\n\tArmor:\n", actors=frozenset({"twall"}), on_target=True
+    "the test wall is of concrete",
+    "twall:\n\tArmor:\n",
+    actors=frozenset({"twall"}),
+    fails_as=SHOTS,
+    on_target=True,
+)
+FASTER = Break(
+    "the test tank reloads faster",
+    "ttank:\n\tReloadDelayMultiplier:\n",
+    actors=frozenset({"ttank"}),
+    fails_as=frozenset({Outcome.TIME}),
 )
 
 
@@ -87,29 +98,54 @@ def test_a_game_that_kept_no_log_is_an_error(tmp_path: pathlib.Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("broken", "stronger", "other", "caught"),
+    ("broken", "tank", "other", "caught"),
     [
-        pytest.param(STRONGER, Outcome.HITS, Outcome.PASS, True, id="a-touched-duel-fails"),
+        pytest.param(STRONGER, Outcome.HITS, Outcome.PASS, True, id="a-touched-duel-takes-other-shots"),
+        pytest.param(STRONGER, Outcome.TIMEOUT, Outcome.PASS, True, id="so-many-that-its-target-outlives-it"),
+        pytest.param(STRONGER, Outcome.TIME, Outcome.PASS, False, id="damage-changes-no-time-alone"),
+        pytest.param(FASTER, Outcome.TIME, Outcome.PASS, True, id="a-touched-duel-takes-another-time"),
+        pytest.param(FASTER, Outcome.HITS, Outcome.PASS, False, id="a-reload-changes-no-shots"),
         pytest.param(STRONGER, Outcome.PASS, Outcome.PASS, False, id="nothing-fails"),
-        pytest.param(STRONGER, Outcome.HITS, Outcome.TIME, False, id="an-untouched-duel-fails-too"),
-        pytest.param(STRONGER, Outcome.PASS, Outcome.TIME, False, id="only-an-untouched-duel-fails"),
-        pytest.param(WALL, Outcome.PASS, Outcome.TIME, True, id="the-target-s-side"),
+        pytest.param(STRONGER, Outcome.HITS, Outcome.HITS, False, id="an-untouched-duel-fails-too"),
+        pytest.param(STRONGER, Outcome.PASS, Outcome.HITS, False, id="only-an-untouched-duel-fails"),
+        pytest.param(WALL, Outcome.PASS, Outcome.HITS, True, id="the-target-s-side"),
     ],
 )
-def test_a_break_is_caught_by_the_duels_it_touches_alone(
-    broken: Break, stronger: Outcome, other: Outcome, caught: bool
+def test_a_break_is_caught_by_the_duels_it_touches_alone_in_its_own_way(
+    broken: Break, tank: Outcome, other: Outcome, caught: bool
 ) -> None:
     duels = [
         _duel("ttank", "tgun", Outcome.PASS),
-        _duel("ttank", "tgun", stronger),
+        _duel("ttank", "tgun", tank),
         _duel("tgun", "twall", other),
         _duel("tgun", "ttank", Outcome.PASS),
     ]
     assert is_caught(broken, duels) is caught
 
 
+def test_a_touched_duel_that_fails_another_way_spoils_the_catch() -> None:
+    duels = [_duel("ttank", "tgun", Outcome.HITS), _duel("ttank", "twall", Outcome.TIME)]
+    assert is_caught(STRONGER, duels) is False
+
+
 def test_a_break_reaches_the_types_that_inherit_the_one_it_names() -> None:
     assert is_caught(STRONGER, [_duel("their", "tgun", Outcome.HITS), _duel("tgun", "their", Outcome.PASS)])
+
+
+def test_the_summary_tells_the_touched_duels_from_the_others() -> None:
+    duels = [
+        _duel("ttank", "tgun", Outcome.PASS),
+        _duel("ttank", "twall", Outcome.HITS),
+        _duel("their", "twall", Outcome.HITS),
+        _duel("tgun", "ttank", Outcome.PASS),
+    ]
+    does = "the test tank and its heir hit harder"
+    assert summary(STRONGER, duels) == f"{does}: its duels hits 2, pass 1; the others pass 1"
+    assert summary(STRONGER, duels[:1]) == f"{does}: its duels pass 1; the others none"
+
+
+def test_the_runner_may_fail_a_broken_map() -> None:
+    combat_breaks._run([sys.executable, "-c", "raise SystemExit(1)"])
 
 
 def _with_heirs(actor: str) -> frozenset[str]:
@@ -142,38 +178,112 @@ def test_every_break_touches_a_duel_of_the_committed_table(name: str) -> None:
     assert any(BREAKS[name].touches(case) for case in parse_cases(table))
 
 
-def _played(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, duels: list[Duel] | None) -> None:
-    """Point the tool at a small map, with a game that keeps a log, judged as `duels` or refused for None."""
-    _combat_map(tmp_path / "maps")
-    monkeypatch.setattr(combat_breaks, "MAPS", tmp_path / "maps")
-    monkeypatch.setattr(combat_breaks, "LOGS", tmp_path)
+UNBROKEN = "combat-20261219T090000-run1.lua.log"
+PASSING = [_duel("htnk", "tgun", Outcome.PASS), _duel("tgun", "htnk", Outcome.PASS)]
 
-    def run(_command: Sequence[str]) -> None:
+
+def _play_with(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    *,
+    unbroken: list[Duel],
+    broken: list[Duel] | CombatError,
+) -> list[str]:
+    """Points the tool at a small map and its kept log, whose duels came out as `unbroken`; a game of the copy
+    keeps a log too, judged as `broken` or refused with it. Returns the list the games played are added to."""
+    _combat_map(tmp_path / "maps")
+    (tmp_path / UNBROKEN).write_text("", encoding="utf-8")
+    played: list[str] = []
+
+    def run(command: Sequence[str]) -> None:
         assert (tmp_path / "maps" / COPY / "rules.yaml").exists()
+        played.append(command[-1])
         (tmp_path / f"{COPY}-20261219T100000-run1.lua.log").write_text("", encoding="utf-8")
 
-    def judge_log(_args: object, _log: pathlib.Path) -> list[Duel]:
-        if duels is None:
-            raise CombatError("the log has no end")
-        return duels
+    def judge_log(_args: object, log: pathlib.Path) -> list[Duel]:
+        if log.name == UNBROKEN:
+            return unbroken
+        if isinstance(broken, CombatError):
+            raise broken
+        return broken
 
+    monkeypatch.setattr(combat_breaks, "MAPS", tmp_path / "maps")
+    monkeypatch.setattr(combat_breaks, "LOGS", tmp_path)
     monkeypatch.setattr(combat_breaks, "_run", run)
     monkeypatch.setattr(combat_breaks, "judge_log", judge_log)
+    return played
 
 
-@pytest.mark.parametrize(("outcome", "code"), [(Outcome.HITS, 0), (Outcome.PASS, 1)])
+@pytest.mark.parametrize(("outcome", "code"), [(Outcome.HITS, 0), (Outcome.TIME, 1), (Outcome.PASS, 1)])
 def test_the_exit_code_says_whether_the_break_was_caught(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, outcome: Outcome, code: int
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+    outcome: Outcome,
+    code: int,
 ) -> None:
-    _played(monkeypatch, tmp_path, [_duel("htnk", "tgun", outcome), _duel("tgun", "htnk", Outcome.PASS)])
+    broken = [_duel("htnk", "tgun", outcome), _duel("tgun", "htnk", Outcome.PASS)]
+    played = _play_with(monkeypatch, tmp_path, unbroken=PASSING, broken=broken)
     assert combat_breaks.main(["damage"]) == code
+    assert played == [COPY]
+    assert f"its duels {outcome.value} 1; the others pass 1" in capsys.readouterr().out
     assert not (tmp_path / "maps" / COPY).exists()
 
 
+@pytest.mark.parametrize(
+    ("broken", "complaint"),
+    [
+        pytest.param(CombatError("the log has no end"), "the log has no end", id="refused"),
+        pytest.param(
+            [_duel("htnk", "tgun", Outcome.HITS), _duel("tgun", "htnk", Outcome.UNPLAYED)],
+            "lacks 1 duels of the case table, tgun_vs_htnk first",
+            id="a-duel-was-not-played",
+        ),
+    ],
+)
 def test_a_game_that_cant_be_judged_leaves_no_copy_behind(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+    broken: list[Duel] | CombatError,
+    complaint: str,
+) -> None:
+    _play_with(monkeypatch, tmp_path, unbroken=PASSING, broken=broken)
+    assert combat_breaks.main(["damage"]) == 2
+    assert complaint in capsys.readouterr().err
+    assert not (tmp_path / "maps" / COPY).exists()
+
+
+@pytest.mark.parametrize("outcome", [Outcome.HITS, Outcome.UNPLAYED])
+def test_a_map_that_fails_without_a_break_is_not_broken(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+    outcome: Outcome,
+) -> None:
+    """The duel that fails already would count as caught by whatever rule is broken next."""
+    unbroken = [_duel("htnk", "tgun", outcome), _duel("tgun", "htnk", Outcome.PASS)]
+    played = _play_with(monkeypatch, tmp_path, unbroken=unbroken, broken=unbroken)
+    assert combat_breaks.main(["damage"]) == 2
+    assert "htnk_vs_tgun first" in capsys.readouterr().err
+    assert played == []
+
+
+def test_a_map_that_was_never_played_is_not_broken(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _played(monkeypatch, tmp_path, None)
-    assert combat_breaks.main(["reload"]) == 2
-    assert "combat_breaks: the log has no end" in capsys.readouterr().err
+    played = _play_with(monkeypatch, tmp_path, unbroken=PASSING, broken=PASSING)
+    (tmp_path / UNBROKEN).unlink()
+    assert combat_breaks.main(["damage"]) == 2
+    assert "play the map with tools/testmaps/run_test_map.py combat" in capsys.readouterr().err
+    assert played == []
+
+
+def test_a_dry_run_says_the_rules_and_plays_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    played = _play_with(monkeypatch, tmp_path, unbroken=PASSING, broken=PASSING)
+    assert combat_breaks.main(["reload", "--dry-run"]) == 0
+    assert BREAKS["reload"].rules in capsys.readouterr().out
+    assert played == []
     assert not (tmp_path / "maps" / COPY).exists()
