@@ -1930,6 +1930,8 @@ def _import_weapons(
         if warhead_key is None:
             continue
         summary.use(section, "Warhead")
+        if rules.section(warhead.text) is None:
+            summary.kept.append(f"[{section.name}] Warhead={warhead.text}: no such section")
         warhead_node = node.nodes[warhead_key]
         for row in mapping.damage_warhead_rows:
             _import_row(
