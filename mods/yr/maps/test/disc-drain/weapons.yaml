@@ -7,8 +7,10 @@ DiskLaser:
 		Versus:
 			Heavy: 100
 
-# The coil's bolts, its own and a charged coil's, hurt a heavy target, and reach six cells, no farther than its lane.
+# The coil's bolts, its own and a charged coil's, hurt a heavy target, reach six cells, no farther than its lane, and
+# are ready again before the coil has charged for the next.
 CoilBolt:
+	ReloadDelay: 3
 	Range: 6c0
 	Warhead@1Dam: SpreadDamage
 		Damage: 25
@@ -16,6 +18,7 @@ CoilBolt:
 			Heavy: 100
 
 OPCoilBolt:
+	ReloadDelay: 3
 	Range: 6c0
 	Warhead@1Dam: SpreadDamage
 		Damage: 35
