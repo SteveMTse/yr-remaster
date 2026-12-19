@@ -1694,8 +1694,9 @@ Decision: a new `RevealsAttackOrders` trait draws, for its owner, the owner's al
 observers, and while the sensor has power, a dashed line from each enemy unit within range
 to each target of its attack orders: the order lines in the colour of one of its attack
 traits. An order to enter the target, to capture it or plant a charge on it, shows no line,
-though it may share an attack's colour. A line takes the colour of the unit's owner. A new
-`DashedLineRenderable` draws it.
+though its order line may take an attack's colour, and neither does a harvester gathering
+ore, whose order line takes that colour too. A line takes the colour of the unit's owner. A
+new `DashedLineRenderable` draws it.
 Rejected: showing every order line (moves too), more than the original shows; showing
 every target a unit aims at, which needs an engine patch.
 Consequences: a unit firing on its own at what comes near shows no line. A scripting

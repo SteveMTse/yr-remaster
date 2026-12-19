@@ -15,7 +15,11 @@ using OpenRA.Primitives;
 
 namespace OpenRA.Mods.YR.Graphics
 {
-	/// <summary>A dashed line between two points of the world, drawn on top as a decoration, with a mark at its end (D-094).</summary>
+	/// <summary>
+	/// A dashed line between two points of the world, with a mark at its end (D-094). It is drawn in the
+	/// screen's pixels, as the engine's order lines are, so it is an annotation: the world's pass draws in the
+	/// world's pixels.
+	/// </summary>
 	public sealed class DashedLineRenderable : IRenderable, IFinalizedRenderable
 	{
 		// Only the main thread renders, so one buffer serves every line.

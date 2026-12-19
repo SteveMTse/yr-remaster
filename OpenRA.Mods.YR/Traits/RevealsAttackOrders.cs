@@ -57,7 +57,7 @@ namespace OpenRA.Mods.YR.Traits
 		}
 	}
 
-	public sealed class RevealsAttackOrders : ConditionalTrait<RevealsAttackOrdersInfo>, IRenderAboveShroud
+	public sealed class RevealsAttackOrders : ConditionalTrait<RevealsAttackOrdersInfo>, IRenderAnnotations
 	{
 		// Only drawing reads these, so they need not agree between computers.
 		readonly List<(Actor Attacker, Target Target)> shownOrders = new();
@@ -87,9 +87,9 @@ namespace OpenRA.Mods.YR.Traits
 				// The activities a unit carries out and has queued, as the engine walks them to draw a selected unit's lines.
 				for (var activity = unit.CurrentActivity; activity != null; activity = activity.NextActivity)
 				{
-					// A unit that enters its target, to take it or to plant a charge on it, may draw its line in an attack's
-					// colour, but carries out no attack.
-					if (activity.IsCanceling || activity is Enter)
+					// A unit that enters its target, to take it or to plant a charge on it, and a harvester gathering resources
+					// may draw their lines in an attack's colour, but carry out no attack.
+					if (activity.IsCanceling || activity is Enter or FindAndDeliverResources)
 						continue;
 
 					foreach (var node in activity.TargetLineNodes(unit))
@@ -99,7 +99,9 @@ namespace OpenRA.Mods.YR.Traits
 			}
 		}
 
-		IEnumerable<IRenderable> IRenderAboveShroud.RenderAboveShroud(Actor self, WorldRenderer wr)
+		// Drawn with the annotations, as the engine draws a selected unit's order lines: that pass comes after the shroud
+		// and draws in the screen's pixels, which the lines are measured in; the world's pass draws in the world's.
+		IEnumerable<IRenderable> IRenderAnnotations.RenderAnnotations(Actor self, WorldRenderer wr)
 		{
 			if (IsTraitDisabled || !self.Owner.IsAlliedWith(self.World.LocalPlayer))
 				yield break;
@@ -113,8 +115,15 @@ namespace OpenRA.Mods.YR.Traits
 			}
 
 			foreach (var (attacker, target) in shownOrders)
+			{
+				// A paused game draws without ticking but still carries out orders, so either unit may have died since the
+				// orders were gathered.
+				if (attacker.IsDead || target.Type == TargetType.Invalid)
+					continue;
+
 				yield return new DashedLineRenderable(attacker.CenterPosition, target.CenterPosition, attacker.Owner.Color,
 					Info.LineWidth, Info.MarkerWidth, Info.DashLength);
+			}
 		}
 
 		Color[] AttackColors(Actor unit)
@@ -139,6 +148,6 @@ namespace OpenRA.Mods.YR.Traits
 			return false;
 		}
 
-		bool IRenderAboveShroud.SpatiallyPartitionable => false;
+		bool IRenderAnnotations.SpatiallyPartitionable => false;
 	}
 }
