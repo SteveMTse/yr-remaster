@@ -12,12 +12,15 @@ icon:
 	psychicreveal:
 		Filename: psyricon.shp
 
-# A soldier's mutation into a brute, played where it died in the colours of its killer's owner (D-091).
+# A soldier's mutation into a brute, played where it died in the colours of its killer's owner (D-091). It stands nearer
+# the viewer by more than its specks fall below the cell, as upstream's explosions do: the terrain in front hid whatever
+# did.
 mutation:
 	idle:
 		Filename: gendeath.shp
 		Length: *
 		Tick: 80
+		Offset: 0, 0, 48
 
 # The psychic dominator's two effects at its target: the first plays from the power's start, the second from the take.
 # Drawn at their cell's depth, the terrain in front of the cell hid their lower halves. The first stands nearer the
@@ -40,8 +43,26 @@ dominated:
 		Filename: mindanimr.shp
 		Length: *
 
+# The burst of a soldier whom the virus killed and the poison cloud that it leaves (docs/design/virus-cloud.md); the art
+# import names their files. The burst stands nearer the viewer, as the mutation does, and the cloud lies on the ground,
+# around the legs of whoever stands in it.
+virusdeath:
+	Defaults:
+		Offset: 0, 0, 30
+viruspuff:
+	Defaults:
+		ZRamp: 1
+		Offset: 0, 0, 2
+viruspufflate:
+	Defaults:
+		ZRamp: 1
+		Offset: 0, 0, 2
+
 # The fire of the initiate's blast on what it hits: the image its art names, at the engine's default rate until M5
-# reads the art rules' rates.
+# reads the art rules' rates. And upstream's psychic wave, laid on the ground as its ring of the ion storm is, which is
+# the same file: the terrain in front hid its lower half.
 explosion:
 	initfire:
 		Filename: fire01.shp
+	psi_wave:
+		ZRamp: 1

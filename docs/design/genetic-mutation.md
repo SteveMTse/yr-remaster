@@ -95,6 +95,10 @@ owner:
 - nowhere, if no such cell exists, or if the killer's owner has lost the game by then, or
   if the death had no killer.
 
+The animation stands nearer the viewer than its cell, by more than its specks fall below
+that (`Offset`), as upstream's explosions do: at the cell's depth, the terrain in front
+would hide them.
+
 The victim plays no death animation of its own. Its other death traits work as for any
 death: its controller's slot is freed, its experience counts for the killer.
 

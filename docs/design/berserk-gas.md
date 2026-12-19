@@ -108,7 +108,9 @@ here, and which types his files make immune or safe from berserk units is the im
   bursts at the drone's centre, the attack's `AreaFire` at the centre of its cell: the
   same point while the drone stands, as it does once it has turned to deploy.
 - The gas's animation plays where it detonates (`CreateEffect`), whatever stands there
-  (`ImpactActors: false`).
+  (`ImpactActors: false`). It lies on the ground (`ZRamp: 1`), as upstream's ring of the ion
+  storm does, which is the same file: at its cell's depth, the terrain in front would hide
+  its lower half.
 
 ## Edge cases
 

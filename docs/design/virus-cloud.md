@@ -61,7 +61,10 @@ every count and every image. No number from his files is typed here.
 - A puff that ends impacts its `ExpireWeapon`, if it has one, where it ends: the late
   cloud, `VirusCloudLate`, whose `SpawnGas` releases the next particle's puffs, which have
   none. A puff that drifts off the map ends without one.
-- A puff is drawn, looping its animation, only where its viewer sees through the fog.
+- A puff is drawn, looping its animation, only where its viewer sees through the fog. It
+  lies on the ground (`ZRamp: 1`), around the legs of whoever stands in it. The soldier's
+  burst stands up, nearer the viewer than its cell (`Offset`), as upstream's explosions do.
+  At their cell's depth, the terrain in front would hide the lower half of both.
 
 ## Edge cases
 
