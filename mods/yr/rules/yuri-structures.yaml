@@ -342,6 +342,7 @@ yagntc:
 		BuildPaletteOrder: 81
 		Description: actor-yagntc.description
 	DetonateWeaponPower:
+		OrderName: GeneticMutation
 		Icon: geneticmutator
 		ChargeInterval: 7500
 		Name: actor-nairon.grantexternalconditionpower-ironcurtain-name
@@ -364,6 +365,7 @@ napsis:
 		Queue: Building
 		BuildPaletteOrder: 60
 		Prerequisites: refinery, ~structures.yuri
+		Description: actor-napsis-radar.description
 	ProvidesPrerequisite@radar:
 		Prerequisite: radar
 	ProvidesPrerequisite@default:

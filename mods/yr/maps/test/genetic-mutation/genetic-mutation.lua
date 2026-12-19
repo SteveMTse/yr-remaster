@@ -52,7 +52,7 @@ Creeps = Player.GetPlayer("Creeps")
 -- since captured-power-moves hands it to Enemy.
 -- luacheck: read globals TesterPlant Bunker
 
-MutatorOrder = "DetonateWeaponPowerInfoOrder"
+MutatorOrder = "GeneticMutation"
 
 -- Actors a script creates join the world at the end of the tick, so a case waits this long before it acts on them.
 SettleDelay = DateTime.Seconds(1)
