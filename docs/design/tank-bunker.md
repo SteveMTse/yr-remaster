@@ -31,7 +31,8 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
 
 - **The bunker** (`natbnk`) is a building that holds at most one vehicle, built once its owner has
   a Yuri construction yard, as our rules' `~structures.yuri` asks. Its size is one cell in our
-  rules until the importer writes the original's, as for every building.
+  rules until the importer writes the original's, as for every building. It takes no vehicle until
+  it stands, nor once it is sold (`build-incomplete`).
 - **Entering.** A vehicle that can be bunkered takes an order to enter an empty allied bunker, with
   the enter cursor. It drives next to the bunker, then into it, to the bunker's centre, and
   turns its body to the bunker's facing. One vehicle on its way reserves the bunker, so a second
@@ -129,6 +130,7 @@ every side.
 | A bunker of two cells by two, whose centre is no cell's | The vehicle drives to the corner the four cells share, and back to a cell's centre as it leaves | `MoveIntoTarget`, `ReturnToCell` | `wide-bunker` |
 | A gattling tank inside | It spins up as outside | Its own attack aims | `gattling-inside` |
 | The bunker held by a temporal beam | It takes no vehicle in, and takes one once the beam lets go | `PauseOnCondition: chronodisable` | `held-refuses` |
+| The bunker still being built | It takes no vehicle in, and takes one once it stands | `RequiresCondition: !build-incomplete` | `unfinished-refuses` |
 | Chronoshifted away | It leaves the bunker, which takes another | `INotifyCenterPositionChanged`, as a script's `Move` | — |
 | A move queued after the order into the bunker | It leaves once in | The order of `LeaveOrders` came last | `queued-move-leaves` |
 | A transport carrying it off | Can't happen: an order into a transport takes it out first | `LeaveOrders` | — |
