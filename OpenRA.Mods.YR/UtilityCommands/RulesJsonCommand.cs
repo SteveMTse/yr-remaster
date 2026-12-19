@@ -43,7 +43,7 @@ namespace OpenRA.Mods.YR.UtilityCommands
 					sources.Add(MiniYaml.FromStream(stream, file));
 			}
 
-			var own = RulesJsonCommand.OwnKeys(sources);
+			var own = OwnKeys(sources);
 
 			using (var output = Console.OpenStandardOutput())
 			using (var writer = new Utf8JsonWriter(output))
