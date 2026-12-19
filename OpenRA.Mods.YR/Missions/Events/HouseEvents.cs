@@ -167,6 +167,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class BuildingExistsEvent : OwnHouseEvent
 	{
 		[FieldLoader.Require]
+		[MissionReference(MissionPart.Building)]
 		[Desc("The building's type.")]
 		public readonly string Type = null;
 
@@ -180,6 +181,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class BuildingGoneEvent : OwnHouseEvent
 	{
 		[FieldLoader.Require]
+		[MissionReference(MissionPart.Building)]
 		[Desc("The building's type.")]
 		public readonly string Type = null;
 
@@ -193,6 +195,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class BuildingBuiltEvent : OwnHouseEvent
 	{
 		[FieldLoader.Require]
+		[MissionReference(MissionPart.Building)]
 		[Desc("The building's type.")]
 		public readonly string Type = null;
 
@@ -208,6 +211,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class TypeExistsEvent : MissionEvent
 	{
 		[FieldLoader.Require]
+		[MissionReference(MissionPart.Actor)]
 		[Desc("The type.")]
 		public readonly string Type = null;
 
@@ -224,6 +228,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class TypeGoneEvent : MissionEvent
 	{
 		[FieldLoader.Require]
+		[MissionReference(MissionPart.Actor)]
 		[Desc("The type.")]
 		public readonly string Type = null;
 

@@ -74,6 +74,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("What has to hold.")]
 		public readonly AICondition Condition = AICondition.Always;
 
+		[MissionReference(MissionPart.Actor)]
 		[Desc("What is counted, if the condition asks who owns a type.")]
 		public readonly string Type = null;
 

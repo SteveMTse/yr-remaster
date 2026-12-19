@@ -162,6 +162,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class CreateBuildingAction : OwnHouseAction
 	{
 		[FieldLoader.Require]
+		[MissionReference(MissionPart.Building)]
 		[Desc("The building's type.")]
 		public readonly string Type = null;
 

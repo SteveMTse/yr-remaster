@@ -191,6 +191,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class AttackBuildingStep : AssaultStep
 	{
 		[FieldLoader.Require]
+		[MissionReference(MissionPart.Building)]
 		[Desc("The type.")]
 		public readonly string Type = null;
 

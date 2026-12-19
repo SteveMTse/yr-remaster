@@ -75,6 +75,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class MoveToOwnBuildingStep : TravelStep
 	{
 		[FieldLoader.Require]
+		[MissionReference(MissionPart.Building)]
 		[Desc("The building's type.")]
 		public readonly string Type = null;
 
