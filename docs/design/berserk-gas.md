@@ -179,10 +179,12 @@ here, and which types his files make immune or safe from berserk units is the im
   `Berserkable` needs, which would send nothing berserk: `SpreadDamageWarhead` implements
   the weapon's rules check itself, and a subclass that did too would hide it.
 - **`Berserkable`** (`OpenRA.Mods.YR/Traits/Berserkable.cs`):
-  `PausableConditionalTrait`, `INotifyIdle`, `ITick`, `IOverrideAutoTarget`; its
+  `PausableConditionalTrait`, `INotifyIdle`, `IOverrideAutoTarget`, `ISync`; its
   `RequiresCondition` is the berserk condition and must be set. Fields:
   `InvalidTargets` (target types never picked), `MinimumScanTimeInterval`,
-  `MaximumScanTimeInterval`. The choice follows `AutoTarget.ChooseTarget` inline, with
+  `MaximumScanTimeInterval`. The next look is a deadline of the world's tick, synced as
+  `AutoTarget` syncs its own count, so that the trait, which every unit has, needs no tick
+  of its own. The choice follows `AutoTarget.ChooseTarget` inline, with
   every relationship, forced armaments and the actor id as the last tie-break; the test
   map's cases check it, as nothing in it is worth a pure function of its own. When the
   berserk ends, a harvester's search for ore is queued again, as `Harvester` queues it

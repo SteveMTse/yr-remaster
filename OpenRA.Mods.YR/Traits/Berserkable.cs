@@ -45,7 +45,7 @@ namespace OpenRA.Mods.YR.Traits
 		public override object Create(ActorInitializer init) { return new Berserkable(this); }
 	}
 
-	public class Berserkable : PausableConditionalTrait<BerserkableInfo>, INotifyIdle, IOverrideAutoTarget
+	public class Berserkable : PausableConditionalTrait<BerserkableInfo>, INotifyIdle, IOverrideAutoTarget, ISync
 	{
 		AttackBase[] attackBases;
 		AutoTargetPriority[] priorities;
@@ -55,6 +55,7 @@ namespace OpenRA.Mods.YR.Traits
 
 		// The world's tick from which the actor may look for a target again: a deadline, so that the trait, which every
 		// unit has, needs no tick of its own.
+		[Sync]
 		int nextScanTick;
 
 		public Berserkable(BerserkableInfo info)
