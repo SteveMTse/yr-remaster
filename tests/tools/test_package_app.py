@@ -449,8 +449,9 @@ def test_a_build_that_fails_leaves_the_earlier_app(
     [
         ("kill -KILL $PPID; exit 1", {"earlier"}),
         ('/bin/mv "$@"; kill -KILL $PPID; exit 1', {"Info.plist", "MacOS", "Resources", "_CodeSignature"}),
+        (f"mkdir -p '{APP}/Contents/other'; kill -KILL $PPID; exit 1", {"other"}),
     ],
-    ids=["before the new app is in its place", "after it is"],
+    ids=["before the new app is in its place", "after it is", "before it is, with one put there by hand"],
 )
 def test_a_run_that_was_cut_off_while_it_swaps_the_apps_is_made_good(
     tmp_path: pathlib.Path, cut_off: str, left: set[str]
@@ -468,22 +469,50 @@ def test_a_run_that_was_cut_off_while_it_swaps_the_apps_is_made_good(
 
 
 @NEEDS_MAC
+def test_a_first_build_that_failed_does_not_stop_the_next(tmp_path: pathlib.Path) -> None:
+    """The new app is left as far as it came, and there is no earlier one to put back."""
+    checkout = make_checkout(tmp_path)
+    break_signing(checkout)
+    assert package(checkout).returncode != 0
+    (tmp_path / "bin" / "codesign").unlink()
+    result = package(checkout)
+    assert result.returncode == 0, result.stderr
+
+
+@NEEDS_MAC
+def test_what_is_left_of_an_earlier_app_is_not_put_back(tmp_path: pathlib.Path) -> None:
+    """Its deletion was cut off, and the new app has been moved to the Applications folder since."""
+    checkout = make_checkout(tmp_path)
+    write(checkout / APP / "Contents" / "earlier")
+    interfere_with_swap(checkout, '/bin/mv "$@"; kill -KILL $PPID; exit 1')
+    assert package(checkout).returncode == -signal.SIGKILL
+    shutil.move(checkout / APP, tmp_path)
+
+    break_engine(checkout)
+    assert package(checkout).returncode != 0
+    assert list((checkout / "build").iterdir()) == []
+
+
+@NEEDS_MAC
 def test_an_earlier_app_that_cant_be_deleted_is_named(tmp_path: pathlib.Path) -> None:
-    """The new app is in its place by then. The next run says the same before it builds anything."""
+    """The new app is in its place by then. Wherever it goes, each later run says so before it builds."""
     checkout = make_checkout(tmp_path)
     write(checkout / APP / "Contents" / "earlier")
     subprocess.run(["/usr/bin/chflags", "uchg", checkout / APP / "Contents" / "earlier"], check=True)
     try:
-        result = package(checkout)
+        runs = [package(checkout)]
         break_engine(checkout)
-        next_result = package(checkout)
+        runs.append(package(checkout))
+        shutil.move(checkout / APP, tmp_path)
+        runs.append(package(checkout))
     finally:
         subprocess.run(["/usr/bin/chflags", "-R", "nouchg", checkout], check=True)
-    assert result.stdout.endswith(f"built: {checkout / APP}\n")
-    assert (checkout / APP / "Contents" / "Info.plist").is_file()
-    assert "a patch does not apply" not in next_result.stderr
-    for run in [result, next_result]:
+    assert runs[0].stdout.endswith(f"built: {checkout / APP}\n")
+    assert (tmp_path / APP.name / "Contents" / "Info.plist").is_file()
+    assert not (checkout / APP).exists()
+    for run in runs:
         assert run.returncode == 1
+        assert "a patch does not apply" not in run.stderr
         assert f"package-app: couldn't delete {checkout / STAGING}." in run.stderr
 
 

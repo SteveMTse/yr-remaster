@@ -47,9 +47,10 @@ assemblies="$PWD/$programs/arm64"
 resources="$staged/Contents/Resources"
 
 # Puts the earlier app back when replace_app took it away and no new one came: the second rename failed, or
-# the run was cut off before it.
+# the run was cut off before it. The new one still lies in the staging folder then. When it doesn't, the
+# earlier one was about to be deleted and may be half gone, even if the new one has left its place since.
 restore_earlier_app() {
-	if [[ -e $earlier && ! -e $app ]]; then
+	if [[ -e $earlier && -e $staged && ! -e $app ]]; then
 		mv "$earlier" "$app"
 	fi
 }
