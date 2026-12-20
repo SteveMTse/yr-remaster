@@ -39,7 +39,7 @@ app="build/$PACKAGING_DISPLAY_NAME.app"
 # The app is put together here, so that an earlier one stays until the new one is complete. A build
 # that fails leaves the folder to be looked at, and the next one starts it afresh.
 staging=build/package-app
-staged="$staging/$PACKAGING_DISPLAY_NAME.app"
+staged="$staging/new.app"
 earlier="$staging/earlier.app"
 programs="$staged/Contents/MacOS"
 # An absolute path: each .NET project reads a relative one from its own folder.

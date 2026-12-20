@@ -31,6 +31,7 @@ ENGINE = "another-engine"
 RENDERER_BUILD = "platform/apple/metal/build.sh"
 APP = pathlib.Path("build/YR Remaster.app")
 STAGING = pathlib.Path("build/package-app")
+STAGED = STAGING / "new.app"
 FAQ_URL = "https://example.invalid/faq?a=1&b=2"
 NEEDS_MAC = pytest.mark.skipif(
     sys.platform != "darwin" or not (REPO / ENGINE_SOURCES).is_dir(),
@@ -159,7 +160,7 @@ def checkout(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path:
     """A checkout in which the app was built, over files of an earlier one and of a build that was cut off."""
     checkout = make_checkout(tmp_path_factory.mktemp("package-app"))
     write(checkout / APP / "Contents" / "earlier")
-    write(checkout / STAGING / APP.name / "Contents" / "Resources" / "cut-off")
+    write(checkout / STAGED / "Contents" / "Resources" / "cut-off")
     # The earlier app gives up its place by its name alone: a run cut off while it deletes one breaks it.
     stand_in(checkout, "rm", f"*'{APP}'*", "exit 1", otherwise='exec /bin/rm "$@"\n')
     result = package(checkout)
@@ -270,7 +271,7 @@ def test_the_checkout_is_built_and_then_published_with_its_runtime(checkout: pat
     assert engine_built == f"{checkout / ENGINE}: build"
     assert built == f"{checkout}: build -c Release -p:TargetPlatform=osx-arm64 ./game.sln"
 
-    folder = checkout / STAGING / APP.name / "Contents" / "MacOS" / "arm64"
+    folder = checkout / STAGED / "Contents" / "MacOS" / "arm64"
     assert [line.split(": ")[0] for line in published] == [str(checkout / ENGINE), str(checkout)]
     for line in published:
         assert "publish -c Release -p:TargetPlatform=osx-arm64 " in line
@@ -393,7 +394,7 @@ def break_engine_data(checkout: pathlib.Path) -> None:
 
 def break_signed_library(checkout: pathlib.Path) -> None:
     """Have a library change once it is signed, which only the check of all that is inside the app finds."""
-    library = STAGING / APP.name / "Contents" / "MacOS" / "arm64" / "SDL2.dylib"
+    library = STAGED / "Contents" / "MacOS" / "arm64" / "SDL2.dylib"
     change = f"printf x | dd bs=1 seek=8000 conv=notrunc of='{library}'"
     stand_in(
         checkout,
@@ -406,7 +407,7 @@ def break_signed_library(checkout: pathlib.Path) -> None:
 
 def interfere_with_swap(checkout: pathlib.Path, action: str) -> None:
     """Have something happen when the new app should go where the earlier one was."""
-    stand_in(checkout, "mv", f"'{STAGING / APP.name} '*", action, otherwise='exec /bin/mv "$@"\n')
+    stand_in(checkout, "mv", f"'{STAGED} '*", action, otherwise='exec /bin/mv "$@"\n')
 
 
 def break_swap(checkout: pathlib.Path) -> None:
