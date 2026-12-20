@@ -244,6 +244,18 @@ def test_an_importers_text_is_blocked_by_any_name(repo: pathlib.Path, text: str,
     assert "notes.md" not in result.stderr
 
 
+def test_an_importers_text_is_found_in_what_git_takes_for_binary(repo: pathlib.Path) -> None:
+    """A NUL is enough for that. Nor may it hide the file that git names next."""
+    header = rules_from_ini.HEADER.encode()
+    _write(repo, "a.yaml", header.replace(b"\n", b"\0\n"))
+    _write(repo, "b.yaml", header)
+    _git(repo, "add", "a.yaml", "b.yaml")
+    result = _run_hook(repo)
+    assert result.returncode == 1
+    for rel in ("a.yaml", "b.yaml"):
+        assert f"{rel}  (written by an importer)" in result.stderr
+
+
 def test_a_file_that_quotes_an_importers_first_line_passes(repo: pathlib.Path) -> None:
     """Within its own first line, or further down."""
     quoted = rules_from_ini.HEADER.encode()
