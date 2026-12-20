@@ -61,11 +61,12 @@ is_allowed() {
 }
 
 # Whether the file begins with the importers' own line, which a copy keeps under any name. $headers holds
-# git's answer: each path with such a line, a NUL, the line's number and the line.
+# git's answer: for each such line the path, a NUL, the line's number, a NUL and the line. A read must name
+# the NUL that ends its value: macOS's bash 3.2 ends the value there in any case, but later versions skip it.
 is_from_importer() {
-	local path line
-	while IFS= read -r -d '' path && IFS= read -r line; do
-		if [ "$path" = "$1" ] && [ "${line%%:*}" = 1 ]; then
+	local path number
+	while IFS= read -r -d '' path && IFS= read -r -d '' number && IFS= read -r _; do
+		if [ "$path" = "$1" ] && [ "$number" = 1 ]; then
 			return 0
 		fi
 	done < "$headers"
