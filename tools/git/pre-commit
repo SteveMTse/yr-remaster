@@ -90,7 +90,8 @@ classify() {
 		*.*) ext="${base##*.}" ;;
 	esac
 	case "$ext" in
-		mix|shp|vxl|hva|tmp|pal|csf|aud|bag|idx|bik|wav|map|mpr|yrm|ini|mmx|yro)
+		mix|shp|vxl|hva|tmp|pal|csf|aud|bag|idx|bik|wav|map|mpr|yrm|ini|mmx|yro| \
+		tem|sno|urb|ubn|des|lun)
 			printf '%s\n' "game-data extension .$ext"
 			return 0
 			;;

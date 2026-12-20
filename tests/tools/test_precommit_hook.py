@@ -29,8 +29,36 @@ ALLOWED_SHP = "mods/ra2/bits/ammopips.shp"
 GIT = shutil.which("git") or "/usr/bin/git"
 # The developer's own git config (a global core.hooksPath, say) must not change results.
 ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
-# What the game's files end up in, wherever it lies: .gitignore keeps `git add .` from picking it up, and the
-# hook stops what was added all the same.
+# The original game's kinds of files. .gitignore keeps `git add .` from picking them up, and the hook stops
+# what was added all the same.
+GAME_FILES = [
+    "test.mix",
+    "TEST.MIX",
+    "deep/dir/Unit.Shp",
+    "a.vxl",
+    "a.hva",
+    "a.tmp",
+    "a.pal",
+    "a.csf",
+    "a.aud",
+    "a.bag",
+    "a.idx",
+    "a.bik",
+    "a.wav",
+    "a.map",
+    "a.mpr",
+    "a.yrm",
+    "rulesmd.ini",
+    "a.mmx",
+    "a.yro",
+    "a.tem",
+    "a.sno",
+    "a.urb",
+    "a.ubn",
+    "a.des",
+    "a.lun",
+]
+# What the game's files end up in, wherever it lies, which both hold back in the same way.
 DATA_ANYWHERE = [
     "mods/yr/rules/imported/values.yaml",
     "mods/yr/fluent/imported/game.ftl",
@@ -155,30 +183,7 @@ def test_nothing_staged_passes(repo: pathlib.Path) -> None:
     assert _run_hook(repo).returncode == 0
 
 
-@pytest.mark.parametrize(
-    "rel",
-    [
-        "test.mix",
-        "TEST.MIX",
-        "deep/dir/Unit.Shp",
-        "a.vxl",
-        "a.hva",
-        "a.tmp",
-        "a.pal",
-        "a.csf",
-        "a.aud",
-        "a.bag",
-        "a.idx",
-        "a.bik",
-        "a.wav",
-        "a.map",
-        "a.mpr",
-        "a.yrm",
-        "rulesmd.ini",
-        "a.mmx",
-        "a.yro",
-    ],
-)
+@pytest.mark.parametrize("rel", GAME_FILES)
 def test_game_data_extensions_are_blocked(repo: pathlib.Path, rel: str) -> None:
     _write(repo, rel)
     _git(repo, "add", "-f", rel)
@@ -220,7 +225,8 @@ def test_lookalike_paths_pass(repo: pathlib.Path, rel: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("rel", "ignored"), [*((rel, True) for rel in DATA_ANYWHERE), *((rel, False) for rel in LOOKALIKES)]
+    ("rel", "ignored"),
+    [*((rel, True) for rel in [*GAME_FILES, *DATA_ANYWHERE]), *((rel, False) for rel in LOOKALIKES)],
 )
 def test_git_ignores_data_wherever_it_lies(repo: pathlib.Path, rel: str, ignored: bool) -> None:
     """The hook is the second line of defence: a plain `git add .` doesn't pick these up either."""

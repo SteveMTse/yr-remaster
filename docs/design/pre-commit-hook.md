@@ -54,7 +54,8 @@ so `GENERATED/` is `generated/`). A path is **blocked** unless it is listed in t
 allowlist (compared exactly, case and all), when:
 
 1. its extension is one of
-   `mix shp vxl hva tmp pal csf aud bag idx bik wav map mpr yrm ini mmx yro`; or
+   `mix shp vxl hva tmp pal csf aud bag idx bik wav map mpr yrm ini mmx yro tem sno urb ubn
+   des lun`; or
 2. it is, or lies under, a data folder: `engine`, `engine_temp`, `generated`,
    `build`, `.delegation`; or
 3. it is, or lies under, something named exactly `imported`, at any depth: the importers
@@ -77,9 +78,9 @@ allowlist (compared exactly, case and all), when:
 `.gitignore` has rules 1, 3 and 5 too, so that `git add .` doesn't pick such files up in
 the first place. Of rules 2 and 4 it has this checkout's own folders.
 
-`ini`, `mmx` and `yro` go beyond the plan's list: the original rules come as INI
-files and YR ships its maps as `.mmx`/`.yro` archives. Nothing upstream tracks
-them, and OpenRA mods don't use INI files.
+`ini`, `mmx`, `yro` and the last six go beyond the plan's list: the original rules come as INI
+files, YR ships its maps as `.mmx`/`.yro` archives, and a terrain tile's file is named after
+its theater. Nothing upstream tracks them, and OpenRA mods don't use INI files.
 
 Hook mode checks every staged path except deletions
 (`git diff --cached --name-only --diff-filter=d -z`), so removing a mistake is

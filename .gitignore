@@ -67,6 +67,13 @@ _ReSharper.*/
 *.[mM][aA][pP]
 *.[mM][pP][rR]
 *.[yY][rR][mM]
+# Terrain tiles, whose files are named after their theater
+*.[tT][eE][mM]
+*.[sS][nN][oO]
+*.[uU][rR][bB]
+*.[uU][bB][nN]
+*.[dD][eE][sS]
+*.[lL][uU][nN]
 # Original rules (INI) and YR map archives
 *.[iI][nN][iI]
 *.[mM][mM][xX]
