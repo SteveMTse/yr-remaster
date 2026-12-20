@@ -159,8 +159,9 @@ build_launcher
 build_icon
 build_assemblies
 copy_data
-# The importers write their files for this account alone, and a copy keeps that.
-chmod -R a+rX "$staged"
+# The importers write their files for this account alone, and a copy keeps that. An account whose umask lets others
+# write would let them change the app.
+chmod -R a+rX,go-w "$staged"
 python3 tools/macos/check_app.py "$staged"
 sign
 replace_app

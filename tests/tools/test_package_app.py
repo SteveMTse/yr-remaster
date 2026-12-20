@@ -140,15 +140,17 @@ def make_checkout(root: pathlib.Path) -> pathlib.Path:
     return checkout
 
 
-def package(checkout: pathlib.Path, **settings: str) -> subprocess.CompletedProcess[str]:
-    """Run the script in a checkout, with the stand-in for dotnet first on PATH."""
+def package(
+    checkout: pathlib.Path, *, umask: int = 0o077, **settings: str
+) -> subprocess.CompletedProcess[str]:
+    """Run the script in a checkout, with the stand-in for dotnet first on PATH. The account keeps what it
+    writes to itself, as some do, unless the caller gives it another umask."""
     path = f"{checkout.parent / 'bin'}:{os.environ['PATH']}"
     return subprocess.run(
         [str(checkout / SCRIPT), "1.2"],
         cwd=checkout.parent,
         env={**os.environ, "PATH": path, **settings},
-        # The account keeps what it writes to itself, as some do.
-        umask=0o077,
+        umask=umask,
         check=False,
         capture_output=True,
         text=True,
@@ -238,15 +240,28 @@ def test_the_app_holds_the_launcher_the_runtime_and_the_renderer(checkout: pathl
     }
 
 
-@NEEDS_MAC
-def test_every_account_can_run_the_app_but_not_change_it(checkout: pathlib.Path) -> None:
-    """The importers close their files to other accounts, and this account's umask closes what it builds."""
-    programs = checkout / APP / "Contents" / "MacOS"
-    for path in [checkout / APP, *(checkout / APP).rglob("*")]:
+def assert_open_to_read_only(app: pathlib.Path) -> None:
+    """Every account can run the app, and only its owner can change it."""
+    programs = app / "Contents" / "MacOS"
+    for path in [app, *app.rglob("*")]:
         needed = 0o555 if path.is_dir() or path.parent == programs else 0o444
         mode = path.stat().st_mode
         assert mode & needed == needed, path
         assert not mode & 0o022, path
+
+
+@NEEDS_MAC
+def test_every_account_can_run_the_app_but_not_change_it(checkout: pathlib.Path) -> None:
+    """The importers close their files to other accounts, and this account's umask closes what it builds."""
+    assert_open_to_read_only(checkout / APP)
+
+
+@NEEDS_MAC
+def test_an_account_that_lets_others_write_keeps_them_from_changing_the_app(tmp_path: pathlib.Path) -> None:
+    checkout = make_checkout(tmp_path)
+    result = package(checkout, umask=0)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert_open_to_read_only(checkout / APP)
 
 
 @NEEDS_MAC
