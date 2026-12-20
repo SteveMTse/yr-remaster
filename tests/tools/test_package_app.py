@@ -238,12 +238,14 @@ def test_the_app_holds_the_launcher_the_runtime_and_the_renderer(checkout: pathl
 
 
 @NEEDS_MAC
-def test_every_account_can_run_the_app(checkout: pathlib.Path) -> None:
+def test_every_account_can_run_the_app_but_not_change_it(checkout: pathlib.Path) -> None:
     """The importers close their files to other accounts, and this account's umask closes what it builds."""
     programs = checkout / APP / "Contents" / "MacOS"
     for path in [checkout / APP, *(checkout / APP).rglob("*")]:
         needed = 0o555 if path.is_dir() or path.parent == programs else 0o444
-        assert path.stat().st_mode & needed == needed, path
+        mode = path.stat().st_mode
+        assert mode & needed == needed, path
+        assert not mode & 0o022, path
 
 
 @NEEDS_MAC
