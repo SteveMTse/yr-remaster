@@ -432,14 +432,16 @@ def break_swap(checkout: pathlib.Path) -> None:
 def test_a_build_that_fails_leaves_the_earlier_app(
     tmp_path: pathlib.Path, break_it: Callable[[pathlib.Path], None], reason: str
 ) -> None:
-    """Whatever goes wrong, the app that worked stays."""
+    """Whatever goes wrong, the app that worked stays: itself and no copy, which could be cut off halfway."""
     checkout = make_checkout(tmp_path)
     write(checkout / APP / "Contents" / "earlier")
+    inode = (checkout / APP).stat().st_ino
     break_it(checkout)
     result = package(checkout, ALLOW_IMPORT_PLACEHOLDERS="1")
     assert result.returncode != 0
     assert reason in result.stdout + result.stderr
     assert "built:" not in result.stdout
+    assert (checkout / APP).stat().st_ino == inode
     assert [path.name for path in (checkout / APP / "Contents").iterdir()] == ["earlier"]
 
 
@@ -477,6 +479,25 @@ def test_a_first_build_that_failed_does_not_stop_the_next(tmp_path: pathlib.Path
     (tmp_path / "bin" / "codesign").unlink()
     result = package(checkout)
     assert result.returncode == 0, result.stderr
+
+
+@NEEDS_MAC
+def test_an_earlier_app_that_cant_be_put_back_is_kept(tmp_path: pathlib.Path) -> None:
+    """It is the only one that works, and the next run would clear the folder that it lies in."""
+    checkout = make_checkout(tmp_path)
+    write(checkout / APP / "Contents" / "earlier")
+    stand_in(
+        checkout, "mv", f"'{STAGING}/'*", "echo 'not moved' >&2; exit 1", otherwise='exec /bin/mv "$@"\n'
+    )
+    for _ in range(2):
+        result = package(checkout)
+        assert result.returncode != 0
+        assert result.stderr.endswith("not moved\n")
+    (tmp_path / "bin" / "mv").unlink()
+
+    break_engine(checkout)
+    assert package(checkout).returncode != 0
+    assert [path.name for path in (checkout / APP / "Contents").iterdir()] == ["earlier"]
 
 
 @NEEDS_MAC

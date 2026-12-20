@@ -125,7 +125,7 @@ there for a whole one, so a file that isn't must not have its name.
 | The engine lacks one of our patches | `make` fetches and patches it anew, or the script stops. |
 | A build, the check, the signing or a rename fails | The script stops, and the earlier app stays. |
 | A download is due and there is no network | The same. |
-| The script is cut off between the two renames | The next run puts the earlier app back first. |
+| The script is cut off between the two renames, or can't undo the first when the second fails | The earlier app lies in `build/package-app/`. The next run puts it back first, and stops when it can't. |
 | The script is cut off while it deletes the earlier app | The new app is in place. The next run deletes what is left, also when the new app has been moved to `/Applications` since. |
 | A file of the earlier app is locked | The new app takes its place. The script then names the folder that it couldn't delete, and the next run stops until that is gone. |
 | A link lies among the mods | The app gets the file that it points to. |
