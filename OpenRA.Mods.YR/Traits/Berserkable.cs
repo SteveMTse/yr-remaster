@@ -76,26 +76,16 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			// The gas takes the unit over at once, whatever it was doing, and it looks for a target on its next idle tick.
 			nextScanTick = self.World.WorldTick;
-			Stop(self);
+			self.StopActing();
 		}
 
 		protected override void TraitDisabled(Actor self)
 		{
 			// A unit coming to its senses stops attacking whatever the gas made it attack, and a harvester that can move
 			// goes back to work as it does when made: the gas took its harvest, and nothing else would send it out again.
-			Stop(self);
+			self.StopActing();
 			if (harvester != null && mobile != null && !harvester.IsTraitDisabled && harvester.Info.SearchOnCreation)
 				self.QueueActivity(new FindAndDeliverResources(self));
-		}
-
-		void Stop(Actor self)
-		{
-			// A cancelled attack leaves a turret firing on its target, still forced, for as long as it stays in range,
-			// which a stop order clears, as Turreted's does when the turret is disabled.
-			foreach (var ab in attackBases)
-				ab.OnStopOrder(self);
-
-			self.CancelActivity();
 		}
 
 		bool IOverrideAutoTarget.TryGetAutoTargetOverride(Actor self, out Target target)

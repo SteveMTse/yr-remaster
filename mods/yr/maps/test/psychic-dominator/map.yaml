@@ -72,6 +72,9 @@ Actors:
 	NewlyHeldPlant: gapowr
 		Owner: Enemy
 		Location: 76,30
+	Depot: nadept
+		Owner: Enemy
+		Location: 48,-15
 
 Rules: yr|rules/test-map.yaml, yr|maps/test/mind-control/rules.yaml, rules.yaml
 
