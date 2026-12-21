@@ -31,6 +31,9 @@ game has them and as the map changes them, and write **the difference of the two
 whatever the import knows, with no second list of what that is, and a value that it repeats unchanged writes nothing.
 
 - What only the plain import wrote goes back to what our own rules say, or is removed.
+- A type that no longer takes a template of ours, such as a house that a map closes to soldiers, loses the traits that
+  the template brought. The engine can remove what a type inherits, but not that it inherits it. Where our type has the
+  trait by itself as well, it stays as the template has it, and that is printed.
 - A type of the map's own is a **twin**: it inherits the actor of ours that its `Image` names and looks like it, but its
   own section says what it needs before it is built. One whose image we lack is left out, and named in the output. If
   we have an actor of the type's own name, it is that one.
