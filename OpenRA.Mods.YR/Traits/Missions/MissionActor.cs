@@ -46,7 +46,9 @@ namespace OpenRA.Mods.YR.Traits
 		// Whether it was so when an enemy's mind control took it from the player, to whom it goes back in the end.
 		bool wasLeftToPerson;
 		bool wasInfiltrated;
-		bool isCounted;
+
+		// Whose the census has it as, or null before it is counted and once it no longer is.
+		Player countedFor;
 
 		public MissionActor(ActorInitializer init, MissionActorInfo info)
 		{
@@ -194,19 +196,20 @@ namespace OpenRA.Mods.YR.Traits
 			if (rank > 0)
 				self.TraitOrDefault<GainsExperience>()?.GiveLevels(rank, true);
 
-			isCounted = true;
-			mission.Census.Add(self.Owner, Forces, self.Info.Name);
+			Count(self.Owner);
 			if (wasPlaced)
 				mission.ReportBuilt(self);
 		}
 
 		void INotifyOwnerChanged.OnOwnerChanged(Actor self, Player oldOwner, Player newOwner)
 		{
-			if (!isCounted)
+			if (countedFor == null)
 				return;
 
-			mission.Census.Remove(oldOwner, Forces, self.Info.Name);
-			mission.Census.Add(newOwner, Forces, self.Info.Name);
+			// Soldiers who hold a house in the street don't make it a building of their side's, which has to fall with the
+			// rest before the side has none left.
+			Uncount();
+			Count(self.TraitOrDefault<Garrisonable>()?.TakenFrom ?? newOwner);
 			LeaveTeam();
 
 			// Whom the player's own units take over from another is theirs to order about, but not whom a trigger gives them.
@@ -238,11 +241,11 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifyKilled.Killed(Actor self, AttackInfo e)
 		{
-			if (!isCounted)
+			if (countedFor == null)
 				return;
 
 			if (e.Attacker.Owner != self.Owner)
-				mission.Census.Lose(self.Owner, Forces);
+				mission.Census.Lose(countedFor, Forces);
 
 			BeGone(e.Attacker, e.Attacker.Owner);
 		}
@@ -381,13 +384,19 @@ namespace OpenRA.Mods.YR.Traits
 			Tag = null;
 		}
 
+		void Count(Player owner)
+		{
+			countedFor = owner;
+			mission.Census.Add(owner, Forces, self.Info.Name);
+		}
+
 		void Uncount()
 		{
-			if (!isCounted)
+			if (countedFor == null)
 				return;
 
-			isCounted = false;
-			mission.Census.Remove(self.Owner, Forces, self.Info.Name);
+			mission.Census.Remove(countedFor, Forces, self.Info.Name);
+			countedFor = null;
 		}
 	}
 }

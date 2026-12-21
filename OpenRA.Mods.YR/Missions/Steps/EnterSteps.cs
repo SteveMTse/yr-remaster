@@ -74,22 +74,33 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
-	[Desc("The soldiers garrison the nearest building that is nobody's.")]
-	public sealed class GarrisonBuildingStep : OccupyStep
+	/// <summary>A step in which the soldiers go into buildings that they fire from.</summary>
+	public abstract class GarrisonStep : EnterStep
 	{
-		protected override bool IsOfKind(Player owner, Actor building)
+		protected override bool HasRoomFor(Actor building, Actor member, int weight)
 		{
-			return building.Owner.NonCombatant && building.Info.HasTraitInfo<AttackGarrisonedInfo>();
+			var passenger = member.Info.TraitInfoOrDefault<PassengerInfo>();
+			return passenger != null && building.Trait<Garrisonable>().CanTake(building, member)
+				&& building.Trait<Cargo>().HasSpace(weight + passenger.Weight);
 		}
 	}
 
-	[Desc("The soldiers go into the nearest of their side's battle bunkers.")]
-	public sealed class OccupyBattleBunkerStep : OccupyStep
+	[Desc("The soldiers garrison the nearest building that is nobody's.")]
+	public sealed class GarrisonBuildingStep : GarrisonStep
 	{
 		protected override bool IsOfKind(Player owner, Actor building)
 		{
-			// A vehicle can carry soldiers who fire out of it as well, and a house that they hold isn't one that was built.
-			return owner.IsAlliedWith(building.Owner) && building.Info.HasTraitInfo<AttackGarrisonedInfo>()
+			return building.Owner.NonCombatant && building.Info.HasTraitInfo<GarrisonableInfo>();
+		}
+	}
+
+	[Desc("The soldiers go into the nearest of their house's battle bunkers.")]
+	public sealed class OccupyBattleBunkerStep : GarrisonStep
+	{
+		protected override bool IsOfKind(Player owner, Actor building)
+		{
+			// A house in the street that its soldiers hold isn't one that was built.
+			return owner == building.Owner && building.Info.HasTraitInfo<GarrisonableInfo>()
 				&& building.Info.HasTraitInfo<RequiresBuildableAreaInfo>();
 		}
 	}

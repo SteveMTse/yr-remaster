@@ -56,7 +56,7 @@ namespace OpenRA.Mods.YR.Missions
 
 			// Those that are nobody's yet are there for soldiers and engineers to take. A tank's click leaves them alone.
 			if (kind == AttackTarget.OccupiableBuildings)
-				return isBuilding && actor.Info.HasTraitInfo<AttackGarrisonedInfo>();
+				return actor.Info.HasTraitInfo<GarrisonableInfo>();
 
 			if (kind == AttackTarget.TechBuildings)
 				return actor.Info.HasTraitInfo<CapturableInfo>() && !actor.Info.HasTraitInfo<RequiresBuildableAreaInfo>();
