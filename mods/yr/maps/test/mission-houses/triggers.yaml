@@ -537,6 +537,18 @@ World:
 						Cell: 78,-52
 					2: napowr
 						Cell: 70,-46
+			Waller:
+				Cash: 5000
+				Produces: true
+				Base:
+					0: nawall
+						Cell: 170,-59
+					1: nawall
+						Cell: 163,-58
+					2: nawall
+						Cell: 173,-59
+					3: nawall
+						Cell: 174,-59
 			Mender:
 				Cash: 5000
 				RepairsBuildings: true

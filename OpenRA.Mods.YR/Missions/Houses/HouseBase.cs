@@ -10,6 +10,7 @@
 #endregion
 
 using System.Collections.Generic;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
 
 namespace OpenRA.Mods.YR.Missions
@@ -26,6 +27,9 @@ namespace OpenRA.Mods.YR.Missions
 
 		// What the house put up, not always where its plan has it. It may be gone since.
 		readonly Dictionary<PlannedBuilding, Actor> built = new();
+
+		// What found no place once it was finished, since the rest of the plan last had its turn.
+		readonly HashSet<PlannedBuilding> givenUp = new();
 
 		// Both or neither.
 		PlannedBuilding next;
@@ -66,7 +70,10 @@ namespace OpenRA.Mods.YR.Missions
 			foreach (var planned in house.Info.Base)
 			{
 				var type = house.Player.World.Map.Rules.Actors[planned.Type];
-				var queue = Stands(planned) || PlaceFor(planned) == null ? null : factories.QueueFor(type);
+				if (givenUp.Contains(planned) || Stands(planned) || PlaceFor(planned) == null)
+					continue;
+
+				var queue = factories.QueueFor(type);
 				if (queue == null)
 					continue;
 
@@ -74,6 +81,8 @@ namespace OpenRA.Mods.YR.Missions
 				project = new HouseProject(type, queue);
 				return;
 			}
+
+			givenUp.Clear();
 		}
 
 		void PutUp()
@@ -81,6 +90,7 @@ namespace OpenRA.Mods.YR.Missions
 			var place = PlaceFor(next);
 			if (place == null)
 			{
+				givenUp.Add(next);
 				Drop();
 				return;
 			}
@@ -115,13 +125,15 @@ namespace OpenRA.Mods.YR.Missions
 
 		/// <summary>
 		/// The cell at which a planned building goes up: its own, or the nearest with room if something stands in its place
-		/// and stays there. Null if there is none near.
+		/// and stays there. Null if there is none near, and for a wall, which is of no use elsewhere.
 		/// </summary>
 		CPos? PlaceFor(PlannedBuilding planned)
 		{
-			return looksWaited < Patience && house.Buildings.MayClear(planned.Type, planned.Cell)
-				? planned.Cell
-				: house.Buildings.NearestPlace(planned.Type, planned.Cell);
+			if (looksWaited < Patience && house.Buildings.MayClear(planned.Type, planned.Cell))
+				return planned.Cell;
+
+			var isWall = house.Player.World.Map.Rules.Actors[planned.Type].HasTraitInfo<LineBuildInfo>();
+			return isWall ? null : house.Buildings.NearestPlace(planned.Type, planned.Cell);
 		}
 	}
 }

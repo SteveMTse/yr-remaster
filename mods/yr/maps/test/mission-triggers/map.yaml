@@ -335,6 +335,9 @@ Actors:
 	DoomedB: taxi
 		Owner: Blue
 		Location: 98,-22
+	DoomedLamp: ingalite
+		Owner: Blue
+		Location: 97,-24
 	Witness: taxi
 		Owner: Blue
 		Location: 95,-21

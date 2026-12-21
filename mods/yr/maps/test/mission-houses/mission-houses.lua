@@ -18,6 +18,10 @@
      builds-nearby             it puts up the second near its place, where another's building stands,
      builds-all                then the third, and pays for just these three;
      rebuilds                  it puts up again what it lost;
+     builds-walls              a house puts up its plan's walls in their places and pays for just those, although one
+                               before them has no place: a soldier of its own is there and won't step aside, or a
+                               building;
+     rebuilds-wall             it puts up again one that it lost, and the first once the soldier is gone;
      repairs                   a house that repairs does so, also with a building that isn't to be sold;
      sells-unrepaired          it sells one that is nearly lost and that it isn't to repair;
      sells-lost                a house that only sells does so with a building that is nearly lost,
@@ -57,7 +61,8 @@
 ]]
 
 -- The actors that the map places: see each case.
--- luacheck: read globals DiggersMine Loiterer Squatter MendedPlant UnmendedPlant UnsoldPlant LostPlant KeptPlant
+-- luacheck: read globals DiggersMine Loiterer Squatter Sentry MendedPlant UnmendedPlant UnsoldPlant LostPlant
+-- luacheck: read globals KeptPlant
 -- luacheck: read globals TaggedPlant SoundPlant SellersYard CheapPlant DearWorks Silo QuittersPlant QuittersHand
 -- luacheck: read globals WaitingSoldier QuittersTank
 -- luacheck: read globals HuntedPlant QuarryPlant ShootersPlant FriendsTank FriendsEngineer FellowsSoldier FellowsPlant
@@ -169,6 +174,30 @@ ReplacesMiner = function()
 			end)
 		end, "no miner came")
 	end, "the miner brought nothing home")
+end
+
+BuildsWalls = function()
+	local funds = Funds("Waller")
+	local first, last = CPos.New(170, -59), CPos.New(174, -59)
+
+	-- Who is busy isn't asked to step aside.
+	Sentry.Wait(DateTime.Minutes(10))
+	Await("builds-walls", function() return BuildingAt("Waller", "nawall", last) ~= nil end, function()
+		local spent = funds - Funds("Waller")
+		TestMap.Report("builds-walls", #OwnedBy("Waller", "nawall") == 2 and BuildingAt("Waller", "nawall", first) == nil
+			and spent == CostOf("nawall", "nawall"), #OwnedBy("Waller", "nawall") .. " walls for " .. spent .. " credits")
+
+		BuildingAt("Waller", "nawall", last).Kill()
+		Sentry.Stop()
+		Sentry.Move(first + CVec.New(0, 6))
+		Trigger.AfterDelay(1, function()
+			Await("rebuilds-wall", function()
+				return BuildingAt("Waller", "nawall", last) ~= nil and BuildingAt("Waller", "nawall", first) ~= nil
+			end, function()
+				TestMap.Report("rebuilds-wall", #OwnedBy("Waller", "nawall") == 3, "both in their places")
+			end, "one of the two was never put up")
+		end)
+	end, "the last was never put up")
 end
 
 BuildsBase = function()
@@ -524,7 +553,8 @@ end
 WorldLoaded = function()
 	TestMap.Start("mission-houses", {
 		"waits-for-production", "builds-for-team", "keeps-harvesting", "replaces-miner", "leaves-miner-lost",
-		"builds-in-order", "builds-nearby", "builds-all", "rebuilds", "repairs", "sells-unrepaired", "sells-lost",
+		"builds-in-order", "builds-nearby", "builds-all", "rebuilds", "builds-walls", "rebuilds-wall", "repairs",
+		"sells-unrepaired", "sells-lost",
 		"spares", "draws-when-told", "keeps-few-defenders", "waits-for-condition", "keeps-to-most",
 		"leaves-others-triggers", "stops-drawing", "draws-again", "gives-up-unfilled", "fires-at-target",
 		"fires-at-dearest", "goes-on-uncurtained", "waits-for-curtain", "shifts-team", "sells-out", "crews-hunt",
@@ -538,9 +568,9 @@ WorldLoaded = function()
 	-- The mission begins in the tick after the one that loads the script.
 	Trigger.AfterDelay(1, function()
 		Utils.Do({
-			BuildsForTeam, ReplacesMiner, BuildsBase, Mends, Sells, DrawsTeams, GivesUpUnfilled, FiresSuperweapon,
-			CurtainsTeam, ShiftsTeam, SellsOut, DropsGround, MakesEnemies, GivesAndTakes, Destroys, LosesMember,
-			LeavesPersonsPower
+			BuildsForTeam, ReplacesMiner, BuildsBase, BuildsWalls, Mends, Sells, DrawsTeams, GivesUpUnfilled,
+			FiresSuperweapon, CurtainsTeam, ShiftsTeam, SellsOut, DropsGround, MakesEnemies, GivesAndTakes, Destroys,
+			LosesMember, LeavesPersonsPower
 		}, function(scene) scene() end)
 	end)
 end

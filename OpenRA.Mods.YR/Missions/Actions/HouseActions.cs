@@ -133,7 +133,7 @@ namespace OpenRA.Mods.YR.Missions
 			// What is aboard a transport or in a building shares that one's fate, and so lives on if that isn't destroyed.
 			foreach (var force in mission.Houses.Forces(house, Forces).ToArray())
 				if (force.Actor.IsInWorld)
-					force.Actor.Kill(force.Actor, mission.Info.DeathTypes);
+					force.Trait.Destroy();
 		}
 	}
 
