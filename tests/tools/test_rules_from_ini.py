@@ -479,6 +479,7 @@ def test_weapons() -> None:
     assert weapon_tree["TGUN"] == {
         "ReloadDelay": "17",
         "Range": "3c256",
+        "InvalidTargets": "Armor.Unnamed",
         "Warhead@1Dam": (
             "SpreadDamage",
             {
@@ -502,10 +503,10 @@ def test_values_and_changes_are_counted() -> None:
     _, _, summary = _import()
     # tinfantry: 5 values, only HP (100 -> 123) changes. tpet: HP, unchanged. tcrawler: HP, Mobile Speed and
     # TurnSpeed, Turreted TurnSpeed, Armor; only Mobile's TurnSpeed (24) is already there.
-    # TGUN: ReloadDelay (unchanged), Range, Damage, 11 Versus (Heavy unchanged).
+    # TGUN: ReloadDelay (unchanged), Range, Damage, 11 Versus (Heavy unchanged) and InvalidTargets.
     # TMend: ReloadDelay and Damage. TPair: ReloadDelay.
-    assert summary.values == 5 + 1 + 5 + 14 + 2 + 1
-    assert summary.changed == 1 + 0 + 4 + 12 + 2 + 1
+    assert summary.values == 5 + 1 + 5 + 15 + 2 + 1
+    assert summary.changed == 1 + 0 + 4 + 13 + 2 + 1
 
 
 def test_a_bad_verses_line_keeps_the_versus() -> None:
@@ -605,7 +606,7 @@ def test_main_writes_both_files(tmp_path: pathlib.Path, capsys: pytest.CaptureFi
     assert "\tReloadDelay: 17\n" in weapons_text
     assert "\tWarhead@1Dam: SpreadDamage\n\t\tDamage: 27\n" in weapons_text
     out = capsys.readouterr().out.splitlines()
-    assert out[0] == "3 actors and 3 weapons: 28 values, 20 differ from the hand-written rules"
+    assert out[0] == "3 actors and 3 weapons: 29 values, 21 differ from the hand-written rules"
     assert out[2] == "0 spawners' loads, 0 missiles' flights and 0 gattlings' stages"
     assert out[3] == "0 controllers' holds, 0 controllers' overloads and 0 templates that flags give"
     assert out[4] == "0 carriers' power for each occupant"
@@ -674,7 +675,7 @@ def test_a_type_in_two_lists_is_imported_once() -> None:
     rules = RULES.replace("[VehicleTypes]\n1=TCRAWLER\n", "[VehicleTypes]\n1=TCRAWLER\n3=TINFANTRY\n")
     _, _, summary = _import(rules)
     assert summary.actors == 3
-    assert summary.values == 28
+    assert summary.values == 29
 
 
 def test_main_runs_the_engine_for_the_index(

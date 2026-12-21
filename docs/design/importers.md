@@ -236,6 +236,10 @@ parser, and our tools stay dependency-free.
   special names were checked against upstream's weapons, and they agree on every
   one. Upstream spells 14 actors' armor in lower case, which its versus tables
   never match; the import writes the capitalized names.
+- **What a weapon can't harm** (D-140): each armor at 0 % in the `Verses` above goes to the
+  weapon's `InvalidTargets` too, as `Armor.<name>`, after the types our rules refuse by
+  hand. A weapon that harms every armor gets `Armor.Unnamed`, which no actor bears, so
+  that it doesn't inherit another's refusals: the engine reads an empty value as none.
 
 - **Support powers** (`[[support_power]]`): a power's `RechargeTime` lives in a section of
   its own, which the building that holds the power names with `SuperWeapon`. For each

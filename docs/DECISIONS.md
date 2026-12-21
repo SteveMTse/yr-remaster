@@ -2493,3 +2493,17 @@ buildings take soldiers, so upstream's own civilian garrison gives way to it. An
 building is a target of the type `Defense`, so that units fire at it by themselves. Rejected:
 patches to the engine's `Cargo` and `Enter`, which every transport uses. Consequences: a
 mission script puts soldiers into such a building with `Garrison`, never `EnterTransport`.
+
+## D-140 — A weapon refuses the armors that it can't harm (2026-12-20, M5)
+Context: the original aims no weapon at an armor to which its warhead's `Verses` gives 0 %,
+and the unit takes its second weapon there. The engine picks weapons by target types alone,
+so ours fired for nothing, and the brute, who has two blows, punched what only his smash
+harms.
+Decision: a trait of ours, `TargetableByArmor`, adds a target type named after each actor's
+armor, and the import writes the armors at 0 % into each weapon's `InvalidTargets`
+(`design/weapons-by-armor.md`). The brute gets his second blow, and no longer fights from
+inside an open-topped carrier, as in the original (this changes D-092). Rejected: an engine
+patch that asks the warheads whenever a weapon is aimed; target types by hand, which would
+copy the game's files into ours. Consequences: a map or a mod rule that changes a weapon's
+`Versus` must see to its `InvalidTargets` as well, and every actor with armor needs the
+trait, which a lint checks.

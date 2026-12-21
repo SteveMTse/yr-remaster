@@ -87,9 +87,10 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   `tools/fidelity/explained.toml` the reason it stays hand-written.
 - Which weapon a type uses against what. The original never uses a weapon against an armour that the
   weapon's warhead can't hurt, and takes the type's second weapon there (ModEnc, `Verses`,
-  `Secondary`); ours fires at whatever its weapon's target types allow, and harms nothing. M5c's first
-  piece brings the rule over for every type at once, with the second and the elite weapons that our
-  types lack, and what a type fires from inside a carrier (`FireInTransport`, `OpenTransportWeapon`).
+  `Secondary`); ours fired at whatever its weapon's target types allow. Done in M5c for every type at
+  once, with the brute's second blow (`weapons-by-armor.md`, D-140). The second and the elite weapons
+  that our other types lack, and what each fires from inside a carrier (`FireInTransport`,
+  `OpenTransportWeapon`), M5c compares with the armaments below.
 - Where a turret and its muzzles sit. Ours are set by eye; the game's files say it (`TurretAnimX` and
   its like, the `FLH` keys). M5c imports them.
 - What the pull requests' reviews of M4 found open, for M5c: how far a type without a `GuardRange` looks
@@ -124,6 +125,7 @@ Searched in `docs/` for "M5". Each item lands in the part named.
 - D-134: aircraft take their turn rate from the game's rules.
 - D-135: the importer records the keys it uses, and the mapping says what a missing one means.
 - D-139: a garrisoned building lets its soldiers in itself, with traits of ours on the engine's `Cargo`.
+- D-140: a weapon refuses the armors that it can't harm.
 
 ## Acceptance (PLAN.md)
 

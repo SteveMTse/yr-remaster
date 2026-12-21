@@ -130,6 +130,12 @@ brute:
 		Weapon: Punch
 	Armament@elite:
 		Weapon: PunchE
+	Armament@secondary:
+		Weapon: Smash
+		RequiresCondition: !rank-elite
+	Armament@secondary-elite:
+		Weapon: SmashE
+		RequiresCondition: rank-elite
 	-Armament@garrison:
 	-Armament@elite-garrison:
 	Passenger:

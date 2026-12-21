@@ -1,7 +1,17 @@
-# The brute's fists are the test's own, whatever the import gives them: a blow every second that reaches a cell and a
-# half, as far as a passenger of the battle fortress needs to hit a soldier beside it, and kills any soldier at once.
+# The brute's blows are the test's own, whatever the import gives them, each a second after the last. A punch reaches a
+# cell and a half and kills any soldier at once, but refuses the armor of the map's tank, as the import has a weapon
+# refuse whatever it can't harm. A smash refuses the armor of everything else here, and reaches less far. Both refuse
+# the shell tank's.
 Punch:
 	ReloadDelay: 25
 	Range: 1c512
+	InvalidTargets: Armor.TestTank, Armor.TestShell
 	Warhead@1Dam: TargetDamage
 		Damage: 5000
+
+Smash:
+	ReloadDelay: 25
+	Range: 1c128
+	InvalidTargets: Armor.TestTarget, Armor.TestShell
+	Warhead@1Dam: TargetDamage
+		Damage: 50

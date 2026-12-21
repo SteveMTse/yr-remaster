@@ -33,10 +33,10 @@ DroneBite:
 	Projectile: InstantHit
 	-Warhead@1Dam:
 
-# The brute's fists: a blow that hits only what it is aimed at, soldiers, vehicles and buildings alike, and kills a
-# soldier with the brute's death animation (D-092). The rules import fills in the original's range, reload, damage and
-# Versus for both, whose names it matches; until it runs, the numbers are placeholders of ours: the brute closes to a
-# cell's reach and hits hard.
+# The brute's fists: a punch and a smash, each a blow that hits only what it is aimed at and kills a soldier with the
+# brute's death animation (D-092). The rules import fills in the original's range, reload, damage and Versus for all
+# four, whose names it matches, and what each refuses to hit, so that he takes the blow that harms what he attacks
+# (D-140). Until it runs, the numbers are placeholders of ours, and he strikes with both at once.
 Punch:
 	ReloadDelay: 30
 	Range: 1c128
@@ -50,5 +50,13 @@ Punch:
 
 PunchE:
 	Inherits: Punch
+	Warhead@1Dam: TargetDamage
+		Damage: 90
+
+Smash:
+	Inherits: Punch
+
+SmashE:
+	Inherits: Smash
 	Warhead@1Dam: TargetDamage
 		Damage: 90

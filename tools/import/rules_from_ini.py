@@ -3144,8 +3144,8 @@ def _import_verses(
     path: tuple[str, ...],
     tree: Tree,
     summary: ImportSummary,
-) -> None:
-    """Import the INI warhead's Verses into the Versus below `path` in `tree`.
+) -> dict[str, int] | None:
+    """Import the INI warhead's Verses into the Versus below `path` in `tree`, and return them.
 
     The Versus says what share of one damage type each armour type takes; an INI warhead with no section or no
     Verses leaves the hand-written Versus alone, and the import says so.
@@ -3153,18 +3153,39 @@ def _import_verses(
     warhead_section = rules.section(warhead_name)
     if warhead_section is None:
         summary.kept.append(f"[{warhead_name}]: missing, so {path[0]} keeps its hand-written Versus")
-        return
+        return None
     verses = warhead_section.get("Verses")
     if verses is None:
         summary.kept.append(f"[{warhead_name}] Verses: missing, so {path[0]} keeps its hand-written Versus")
-        return
+        return None
     summary.use(warhead_section, "Verses")
     verses_by_armor = _converted(verses.text, versus, warhead_section.name, "Verses", summary)
     if verses_by_armor is None:
-        return
+        return None
     for armor, percent in verses_by_armor.items():
         current = _current(warhead_node, "Versus", armor)
         _store(tree, (*path, "Versus", armor), str(percent), current, summary)
+    return verses_by_armor
+
+
+# What the target type that the trait TargetableByArmor gives an actor puts before its armour's name.
+_ARMOR_TARGET_PREFIX = "Armor."
+
+
+def _refuse_unharmed_armors(
+    weapon_key: str, node: Node, verses: dict[str, int], *, tree: Tree, summary: ImportSummary
+) -> None:
+    """Add the armours that `verses` leaves unharmed to the weapon's InvalidTargets, as the original aims no
+    weapon at them.
+
+    A weapon that harms them all has a type written that no actor bears: it may inherit a weapon that refuses
+    some, and the engine takes an empty value for a missing one, which leaves the inherited value in place.
+    """
+    current = _current(node, "InvalidTargets")
+    refused = [name.strip() for name in (current or "").split(",") if name.strip()]
+    refused += [_ARMOR_TARGET_PREFIX + armor for armor, percent in verses.items() if percent == 0]
+    text = ", ".join(refused or [f"{_ARMOR_TARGET_PREFIX}Unnamed"])
+    _store(tree, (weapon_key, "InvalidTargets"), text, current, summary)
 
 
 def _import_spread(
@@ -3385,7 +3406,7 @@ def _import_weapon(
             string_keys=string_keys,
         )
 
-    _import_verses(
+    verses = _import_verses(
         rules,
         warhead_name,
         warhead_node=warhead_node,
@@ -3393,6 +3414,8 @@ def _import_weapon(
         tree=tree,
         summary=summary,
     )
+    if verses is not None:
+        _refuse_unharmed_armors(weapon_key, node, verses, tree=tree, summary=summary)
     _keep_warhead_type(tree, weapon_key, warhead_key, warhead_node)
 
 
