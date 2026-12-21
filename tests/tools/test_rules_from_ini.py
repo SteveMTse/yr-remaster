@@ -2151,6 +2151,28 @@ def test_a_missile_takes_its_flight_values() -> None:
         },
     }  # fmt: skip
     assert summary.missiles == 1
+    assert [line for line in summary.kept if "trocket" in line] == []
+
+
+@pytest.mark.parametrize(
+    ("key", "field"),
+    [
+        ("V3RocketPauseFrames", "RestTicks"),
+        ("V3RocketTiltFrames", "TiltTicks"),
+        ("V3RocketPitchInitial", "InitialPitch"),
+        ("V3RocketPitchFinal", "LaunchPitch"),
+        ("V3RocketAcceleration", "Acceleration"),
+    ],
+)
+def test_a_missile_without_one_of_its_flight_keys_keeps_our_value(key: str, field: str) -> None:
+    """The import says so, as of every key of [General] that a row reads."""
+    without = "".join(line for line in MISSILE_RULES.splitlines(True) if not line.startswith(f"{key}="))
+    actor_tree, _, summary = _import_missile_rules(without)
+    assert len(actor_tree["trocket"]["BallisticMissile"]) == 5
+    assert field not in actor_tree["trocket"]["BallisticMissile"]
+    assert [line for line in summary.kept if "trocket" in line] == [
+        f"[General] {key}: missing, so trocket keeps its hand-written {field}"
+    ]
 
 
 def test_a_missile_whose_type_is_missing_is_reported() -> None:
@@ -2221,13 +2243,18 @@ def test_a_missile_whose_launcher_section_is_missing_keeps_range_and_reload() ->
 
 
 def test_a_missile_without_combat_damage_keeps_the_versus() -> None:
-    """The Verses come from the warhead [CombatDamage] names; without it, the hand-written Versus stays."""
+    """The Verses come from the warhead [CombatDamage] names. Without it the hand-written Versus stays, and
+    the import says so."""
     rules = _without_section(MISSILE_RULES, "CombatDamage")
     _, weapon_tree, summary = _import_missile_rules(rules)
     assert weapon_tree["V3Rocket"]["Warhead@1Dam"][1] == {"Damage": "260"}
     assert weapon_tree["V3RocketE"]["Warhead@1Dam"][1] == {"Damage": "330"}
+    assert [entry for entry in summary.kept if "V3" in entry] == [
+        "V3Rocket: the files name no warhead, so it keeps its hand-written Versus",
+        "V3RocketE: the files name no warhead, so it keeps its hand-written Versus",
+    ]
     # The reveal's camera and the tank bunker's bonuses read [CombatDamage] too, and report its absence for
-    # their own traits; the missiles' weapons say nothing.
+    # their own traits.
     combat_damage = [entry for entry in summary.kept if "CombatDamage" in entry]
     missing = "[CombatDamage]: missing, so "
     assert combat_damage == [
@@ -2236,7 +2263,6 @@ def test_a_missile_without_combat_damage_keeps_the_versus() -> None:
         missing + "every ReloadDelayMultiplier@bunkered keeps its hand-written Modifier",
         missing + "every RangeMultiplier@bunkered keeps its hand-written Modifier",
     ]
-    assert not any("Warhead" in entry for entry in summary.kept)
 
 
 def test_a_missile_weapon_with_two_damage_warheads_takes_no_damage() -> None:

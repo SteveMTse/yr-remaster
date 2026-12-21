@@ -230,6 +230,7 @@ parser, and our tools stay dependency-free.
   from the launcher's INI weapon, which sets the pace of its launches, their damage from
   `<prefix>Damage` and `<prefix>EliteDamage`, and their `Versus` from the warheads
   `[CombatDamage]` names for each rank, under a prefix that needn't be the flight's.
+  Where one of these keys is missing, our value stays, and the import says so.
 - **Armor names**: the 11 `Verses` entries are, in order, none, flak, plate,
   light, medium, heavy, wood, steel, concrete, special_1 and special_2. Upstream
   calls them `None` … `Concrete`, `Drone` and `Rocket`; both the order and the two

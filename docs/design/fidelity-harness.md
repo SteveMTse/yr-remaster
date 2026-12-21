@@ -183,11 +183,10 @@ The diff answers for four kinds of section of the game's rules:
   what builds what and who may. M5c compares both, the second as relations between names (D-080);
 - **an actor or a weapon of ours that no section describes**: a name of upstream's or a helper of the
   engine's. Nothing lists them; M5c does, with the armaments;
-- **a key left out of the rows that "Left out" doesn't name**: a spawner's, a controller's, a support
-  power's, a factory plant's, the reactor's, a leap's and the `[[flag_inherit]]` flags, a warhead that
-  leaves its `Verses` out, and what `[General]` or `[CombatDamage]` leaves out of a missile's or a blast's
-  flight, damage and warhead. The import keeps our value there without a word, where for a `[[general]]`
-  row it says so. M5c gives each row its default;
+- **a key left out of the rows that "Left out" doesn't name**: a spawner's, a support power's, a factory
+  plant's, the reactor's, a leap's and the `[[flag_inherit]]` flags. The import keeps our value there without
+  a word. It says so of a controller's weapon, of a warhead's `Verses`, and of each key that a row reads in
+  `[General]` or `[CombatDamage]`, a missile's and a blast's among them. M5c gives each row its default;
 - **an inheritance the import adds** (`[[flag_inherit]]`): its key counts as used, but the engine's
   output has no inheritance to compare (D-131). M5c's immunity pass reads those flags.
 

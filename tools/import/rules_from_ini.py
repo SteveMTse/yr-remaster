@@ -84,7 +84,7 @@ _GAS_ROW_KEYS = frozenset({"animation", "link", "weapon", "pulse"})
 _DRAIN_ROW_KEYS = frozenset(
     {"ini", "list", "trait", "refinery", "power", "section", "amount", "interval", "condition"}
 )
-_GENERAL_WEAPON_ROW_OPTIONAL = frozenset({"section", "spread", "requires_flag"})
+_GENERAL_WEAPON_ROW_OPTIONAL = frozenset({"section", "fixed_damage", "spread", "requires_flag"})
 _RANGE_BONUS_ROW_KEYS = frozenset({"section", "ini", "weapon_keys", "trait", "field"})
 
 
@@ -366,13 +366,15 @@ class GeneralWeaponRow:
 
     A section, `[General]` unless the row names another, holds its damage as `<prefix>Damage` and names its
     INI warhead with `<prefix>Warhead`, and our `weapon` takes the damage and the warhead's Verses as a
-    missile's two weapons do; with `spread`, also the warhead's spread and falloff. A row may name
+    missile's two weapons do; with `spread`, also the warhead's spread and falloff. With `fixed_damage` the
+    original's engine fixes the damage, so no key holds it and ours is hand-written. A row may name
     `requires_flag`, a `[General]` key whose false value chooses a mode the weapon doesn't play (D-096).
     """
 
     prefix: str
     weapon: str
     section: str = "General"
+    fixed_damage: bool = False
     spread: bool = False
     requires_flag: str | None = None
 
@@ -850,6 +852,7 @@ def _general_weapon_rows(data: dict[str, object]) -> tuple[GeneralWeaponRow, ...
             prefix=_text(entry, "prefix", where),
             weapon=_text(entry, "weapon", where),
             section=_text(entry, "section", where) if "section" in entry else "General",
+            fixed_damage=_boolean(entry, "fixed_damage", where) if "fixed_damage" in entry else False,
             spread=_boolean(entry, "spread", where) if "spread" in entry else False,
             requires_flag=_text(entry, "requires_flag", where) if "requires_flag" in entry else None,
         )
@@ -2194,6 +2197,9 @@ def _drain_money(
         summary.kept.append(f"[{row.section}]: missing, so {actor_key}'s {row.trait} drains no money")
         return {}
 
+    if damage.get(row.amount) is None:
+        missing = f"[{row.section}] {row.amount}: missing"
+        summary.kept.append(f"{missing}, so {actor_key}'s {row.trait} drains no money")
     amount = _read(damage, row.amount, "integer", summary)
     interval = _read(damage, row.interval, "frames", summary)
     money: dict[str, str] = {}
@@ -3278,19 +3284,28 @@ def _import_missile_flight(
     summary.missiles += 1
 
     missile_actor = actors[actor_key]
-    for row in mapping.missile_flight_rows:
-        trait_node = missile_actor.nodes.get(row.trait)
+    for flight_row in mapping.missile_flight_rows:
+        trait_node = missile_actor.nodes.get(flight_row.trait)
         if trait_node is None:
             continue
+        row = replace(flight_row, ini=prefix + flight_row.ini)
+        _report_missing(general, row, actor_key, summary)
         _import_row(
             general,
-            replace(row, ini=prefix + row.ini),
+            row,
             node=trait_node,
             path=(actor_key, row.trait),
             tree=actor_tree,
             summary=summary,
             string_keys=string_keys,
         )
+
+
+def _report_missing(section: IniSection, row: Row, whom: str, summary: ImportSummary) -> None:
+    """Say so where the section lacks the row's key, so that `whom` keeps its hand-written field."""
+    if section.get(row.ini) is None:
+        missing = f"[{section.name}] {row.ini}: missing"
+        summary.kept.append(f"{missing}, so {whom} keeps its hand-written {row.field}")
 
 
 def _import_general_warhead(
@@ -3303,25 +3318,31 @@ def _import_general_warhead(
     tree: Tree,
     summary: ImportSummary,
     string_keys: frozenset[str],
-    damage_prefix: str,
+    damage_prefix: str | None,
     warhead_name: str | None,
     spread: bool = False,
 ) -> None:
     """Import a weapon's damage from `section`'s keys under `damage_prefix` into its one damage warhead, and
     that warhead's Versus from the Verses of the INI warhead `warhead_name`, and with `spread` its spread too.
 
-    A weapon without exactly one damage warhead keeps its hand-written damage, and one whose INI warhead
-    has no name keeps its hand-written Versus and spread, and the import says so. An override that sets
-    fields of a warhead must repeat its type.
+    A weapon without exactly one damage warhead, or whose key for the damage is missing, keeps its
+    hand-written damage, and one whose INI warhead has no name keeps its hand-written Versus and spread, and
+    the import says so. Without a `damage_prefix` no key holds the damage, and nothing is said of it. An
+    override that sets fields of a warhead must repeat its type.
     """
     damage_key = _one_damage_warhead(node, mapping, summary)
     if damage_key is None:
         return
     warhead_node = node.nodes[damage_key]
-    for row in mapping.damage_warhead_rows:
+    if damage_prefix is None:
+        damage_rows = []
+    else:
+        damage_rows = [replace(row, ini=damage_prefix + row.ini) for row in mapping.damage_warhead_rows]
+    for row in damage_rows:
+        _report_missing(section, row, weapon_key, summary)
         _import_row(
             section,
-            replace(row, ini=damage_prefix + row.ini),
+            row,
             node=warhead_node,
             path=(weapon_key, damage_key),
             tree=tree,
@@ -3526,7 +3547,7 @@ def _import_general_weapons(
             tree=tree,
             summary=summary,
             string_keys=string_keys,
-            damage_prefix=row.prefix,
+            damage_prefix=None if row.fixed_damage else row.prefix,
             warhead_name=None if warhead is None else warhead.text,
             spread=row.spread,
         )

@@ -40,6 +40,7 @@ def test_the_mutators_blast_takes_its_spread_in_explosion_mode_only() -> None:
         "MutateExplosion",
         "MutateExplosion",
         section="SpecialWeapons",
+        fixed_damage=True,
         spread=True,
         requires_flag="MutateExplosion",
     )

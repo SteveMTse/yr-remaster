@@ -1772,6 +1772,9 @@ an optional `actor`, which sets only that actor of ours, mapped or not; and
 true, choosing the weapon's mode: where the key is false, missing or not a boolean, the row
 imports nothing and says so, which is how the import reports the mutator's cell mode and
 files that choose no mode (D-090).
+Amended on 20 December 2026 (M5): an optional `fixed_damage` says that the original's engine
+fixes a blast's damage, as it does the mutator's. The import reports a blast whose damage it
+doesn't find, and would report this one with every set of files.
 Rejected: new row kinds for each section.
 Consequences: the dominator's blast could take its warhead's spread the same way; M5's
 rules diff decides.

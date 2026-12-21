@@ -49,6 +49,7 @@ TMutateBlasts=yes
 
 [SpecialWeapons]
 TMutateWarhead=TMUTWH
+TMutateDamage=777
 
 [TMUTWH]
 CellSpread=2.5
@@ -181,12 +182,13 @@ def test_a_section_or_actor_that_isnt_text_is_refused(key: str) -> None:
         r.load_mapping(mapping)
 
 
-# [[general_weapon]]: section, spread and requires_flag
+# [[general_weapon]]: section, fixed_damage, spread and requires_flag
 
 
 def test_the_weapon_takes_its_warheads_spread_falloff_and_verses_from_the_section_named() -> None:
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, MUTATION, _mutator_index())
     assert _mutator_warhead(weapon_tree) == {
+        "Damage": "777",
         "Range": "0, 2c512",
         "Falloff": "100, 25",
         "Versus": TMUTWH_VERSES,
@@ -194,36 +196,55 @@ def test_the_weapon_takes_its_warheads_spread_falloff_and_verses_from_the_sectio
     assert (summary.weapons, summary.kept) == (1, [])
 
 
-def test_a_weapon_takes_its_damage_from_the_section_named_when_it_has_one() -> None:
-    rules = MUTATION.replace("TMutateWarhead=TMUTWH", "TMutateWarhead=TMUTWH\nTMutateDamage=777")
-    _, weapon_tree, _ = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
-    assert _mutator_warhead(weapon_tree)["Damage"] == "777"
+def test_a_section_without_the_weapons_damage_keeps_it_and_says_so() -> None:
+    rules = _without(MUTATION, "TMutateDamage=777")
+    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
+    assert _mutator_warhead(weapon_tree) == {
+        "Range": "0, 2c512",
+        "Falloff": "100, 25",
+        "Versus": TMUTWH_VERSES,
+    }
+    assert summary.kept == [
+        "[SpecialWeapons] TMutateDamage: missing, so TMutateBlast keeps its hand-written Damage"
+    ]
+
+
+def test_a_damage_that_the_engine_fixes_is_neither_read_nor_missed() -> None:
+    mapping = LISTS + DAMAGE + MUTATOR + "fixed_damage = true\n"
+    for rules in (MUTATION, _without(MUTATION, "TMutateDamage=777")):
+        _, weapon_tree, summary = _import_with(mapping, rules, _mutator_index())
+        assert _mutator_warhead(weapon_tree) == {
+            "Range": "0, 2c512",
+            "Falloff": "100, 25",
+            "Versus": TMUTWH_VERSES,
+        }
+        assert summary.kept == []
 
 
 def test_a_row_without_spread_takes_only_the_verses() -> None:
     mapping = LISTS + DAMAGE + MUTATOR.replace("spread = true\n", "")
     _, weapon_tree, _ = _import_with(mapping, MUTATION, _mutator_index())
-    assert _mutator_warhead(weapon_tree) == {"Versus": TMUTWH_VERSES}
+    assert _mutator_warhead(weapon_tree) == {"Damage": "777", "Versus": TMUTWH_VERSES}
 
 
 def test_a_warhead_without_a_spread_keeps_its_range_and_falloff_and_says_so() -> None:
     rules = _without(MUTATION, "CellSpread=2.5")
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
-    assert _mutator_warhead(weapon_tree) == {"Versus": TMUTWH_VERSES}
+    assert _mutator_warhead(weapon_tree) == {"Damage": "777", "Versus": TMUTWH_VERSES}
     assert summary.kept == [f"[TMUTWH] CellSpread: missing, so {KEPT_MUTATOR}"]
 
 
 def test_a_warhead_without_verses_keeps_its_versus_and_says_so() -> None:
     rules = _without(MUTATION, "Verses=10%,20%,30%,40%,50%,60%,70%,80%,90%,100%,5%")
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
-    assert _mutator_warhead(weapon_tree) == {"Range": "0, 2c512", "Falloff": "100, 25"}
+    assert _mutator_warhead(weapon_tree) == {"Damage": "777", "Range": "0, 2c512", "Falloff": "100, 25"}
     assert summary.kept == ["[TMUTWH] Verses: missing, so TMutateBlast keeps its hand-written Versus"]
 
 
-def test_a_warhead_without_a_section_keeps_everything_and_says_so() -> None:
+def test_a_warhead_without_a_section_keeps_what_it_would_give_and_says_so() -> None:
     rules = MUTATION[: MUTATION.index("[TMUTWH]")]
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
-    assert weapon_tree == {}
+    assert _mutator_warhead(weapon_tree) == {"Damage": "777"}
     assert summary.kept == [
         "[TMUTWH]: missing, so TMutateBlast keeps its hand-written Versus",
         f"[TMUTWH]: missing, so {KEPT_MUTATOR}",
@@ -237,7 +258,7 @@ def test_a_warhead_without_a_section_keeps_everything_and_says_so() -> None:
 def test_a_weapon_whose_warhead_has_no_name_keeps_it_hand_written_and_says_so(row: str, fields: str) -> None:
     rules = MUTATION.replace("TMutateWarhead=TMUTWH", "TOtherWarhead=TMUTWH")
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + row, rules, _mutator_index())
-    assert weapon_tree == {}
+    assert _mutator_warhead(weapon_tree) == {"Damage": "777"}
     assert summary.kept == [f"TMutateBlast: the files name no warhead, so it keeps its hand-written {fields}"]
 
 
@@ -256,7 +277,7 @@ def test_a_share_written_as_a_percentage_is_read_as_one() -> None:
 def test_a_spread_of_no_cells_is_kept_and_reported() -> None:
     rules = MUTATION.replace("CellSpread=2.5", "CellSpread=0")
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
-    assert _mutator_warhead(weapon_tree) == {"Versus": TMUTWH_VERSES}
+    assert _mutator_warhead(weapon_tree) == {"Damage": "777", "Versus": TMUTWH_VERSES}
     assert summary.kept == [f"[TMUTWH] CellSpread=0: no spread, so {KEPT_MUTATOR}"]
 
 
@@ -267,7 +288,7 @@ def test_an_unreadable_spread_or_share_keeps_both_and_is_reported(line: str, bad
     _, weapon_tree, summary = _import_with(
         LISTS + DAMAGE + MUTATOR, MUTATION.replace(line, bad), _mutator_index()
     )
-    assert _mutator_warhead(weapon_tree) == {"Versus": TMUTWH_VERSES}
+    assert _mutator_warhead(weapon_tree) == {"Damage": "777", "Versus": TMUTWH_VERSES}
     assert len(summary.kept) == 1
     assert summary.kept[0].startswith(f"[TMUTWH] {bad}: ")
 
@@ -328,7 +349,7 @@ def test_a_row_without_a_requires_flag_imports_whatever_general_holds() -> None:
 
 
 def test_a_missing_section_keeps_the_weapon_and_says_so() -> None:
-    rules = MUTATION.replace("[SpecialWeapons]\nTMutateWarhead=TMUTWH\n", "")
+    rules = MUTATION.replace("[SpecialWeapons]\nTMutateWarhead=TMUTWH\nTMutateDamage=777\n", "")
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
     assert weapon_tree == {}
     assert summary.kept == [
@@ -338,6 +359,7 @@ def test_a_missing_section_keeps_the_weapon_and_says_so() -> None:
 
 @pytest.mark.parametrize(("key", "value", "message"), [
     ("spread", '"yes"', "spread must be true or false"),
+    ("fixed_damage", "1", "fixed_damage must be true or false"),
     ("requires_flag", "1", "requires_flag must be a non-empty string"),
     ("section", '""', "section must be a non-empty string"),
 ])  # fmt: skip
