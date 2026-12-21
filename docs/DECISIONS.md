@@ -1046,14 +1046,14 @@ Rejected: reporting an image whose voxels mix both kinds, as a warning or an err
 palette lights all of an actor's voxels, so no rule can mend such an image, and a report
 that nothing can answer breaks our zero-warnings bar for good; the lint passes it over,
 and the fix, converting one kind's normals to the other's as the voxels load, is a
-follow-up. Checking only our own actors: upstream's actors draw wrongly in our game too.
+follow-up (D-137). Checking only our own actors: upstream's actors draw wrongly in our game too.
 Consequences: the lint needs the content, so CI, which has none, runs it on nothing. An
 upstream candidate, with the five palettes.
-Amended on 19 December 2026 (M4g): the floating disc's dome showed black specks. The
-engine's copy of Red Alert 2's table has 244 normals and ends with the same one four times,
-as ModEnc's does; a voxel renderer on GitHub (thomassneddon/vxl-renderer, read for this
-alone) has it a fifth time. A voxel may use that one, at index 244, and the engine, which
-has nothing there, gives it the ambient light alone. `CompletesNormalsPalette` puts the
+Amended on 19 December 2026 (M4g): the engine's copy of Red Alert 2's table has 244 normals
+and ends with the same one four times, as ModEnc's does; a voxel renderer on GitHub
+(thomassneddon/vxl-renderer, read for this alone) has it a fifth time. A voxel that uses that
+one, at index 244, shows as a black speck: the engine, which has nothing there, gives it the
+ambient light alone. `CompletesNormalsPalette` puts the
 table's last normal into every entry after it. Rejected: a patch that adds the missing row
 to the engine's table. It is the better fix for upstream, but the mod can do without it.
 
@@ -2336,6 +2336,42 @@ has them crush there. Only ground cells are anyone's neighbours for the engine, 
 a deck still leaves the bridge to board a transport on it, from beneath, and a transport does
 to let its passengers out, which `docs/design/m5-skirmish.md` lists.
 The patch is fit for upstream as it is.
+
+## D-137 — An image's voxels are loaded with one kind of normals (2026-12-20, M5)
+Context: a voxel stores each normal as an index into one of two games' tables, and each of its
+sections names its own. The engine lights all the voxels of an actor by one normals palette.
+So a tank whose turret has one kind and whose barrel the other drew one of them black or wrongly
+lit, whichever palette its rules named. D-061's lint passed such images over, as no rule could
+mend them.
+Decision: `UniformVoxelCache`, a world trait of ours, loads the voxels in place of the
+engine's `VoxelCache`. Where an image has both kinds, it turns Tiberian Sun's normals into the
+nearest of Red Alert 2's, whose table is the finer one (244 directions to 36): none turns by as
+much as eight degrees. An image of one kind keeps it. The lint knows the rule, and asks for Red
+Alert 2's palette where an image has both.
+Rejected: one palette with both tables, as it has 256 entries and they need 280. Turning every
+voxel's normals into Red Alert 2's, so that the mod needs one palette: it would change the light
+of voxels that have it right. A palette for each voxel: the engine takes one for all that
+`RenderVoxels` draws, so each trait that adds a voxel to it would need a copy of ours. An engine
+patch: the mod can do without one, since the engine's renderer takes any `IModelCache`.
+Consequences: the engine's class is sealed, so ours repeats what it does, and an engine upgrade
+has to compare the two.
+
+## D-138 — A voxel's bounds say how large it is drawn (2026-12-20, M5)
+Context: each section of a voxel names a scale and its bounds. In the original the bounds decide
+how large it is drawn ([ModEnc](https://modenc.renegadeprojects.com/Voxel_bounds): the voxel is
+resized to fit their box), and the scale is only what the shifts of its animation are multiplied
+by. The engine draws each voxel as large as the scale says, and multiplies the shifts by it once
+more. Both come to the same at the usual scale of 1/12; a section of any other was drawn too
+large or too small, beside a build-up and a pedestal of the right size.
+Decision: `UniformVoxelCache` gives every section the usual scale as it loads it, and multiplies
+the shifts of its animation by its own scale over the usual one (`VoxelScale`), so its parts
+stay where they belong.
+Rejected: `RenderVoxels`' own `Scale` in the rules of each such actor: it is one for all the
+voxels of the actor, and nobody would notice the next one that needs it. A patch of the engine,
+where the mod can do without one.
+Consequences: a section is still drawn as large as its number of voxels, not exactly as its
+box. The two differ by less than a voxel where the bounds were made from the model, as the tools
+do.
 
 ## D-160 — HD art stays in the game's palettes and file formats (2026-12-19, M6)
 Context: PLAN.md asks M6 to copy how the engine already loads HD art: RGBA PNG sheets

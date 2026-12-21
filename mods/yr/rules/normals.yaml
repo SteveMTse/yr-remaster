@@ -4,6 +4,12 @@
 	CompletesNormalsPalette:
 		Palette: normals
 
+# An actor lights all its voxels by one normals palette, so those of an image are loaded with normals of one kind
+# (D-137), and all of them at one scale, whatever scale their sections name (D-138).
+^BaseWorld:
+	-VoxelCache:
+	UniformVoxelCache:
+
 # Upstream's rules light these actors' voxels with a normals palette of a different kind from their normals', which
 # lights them wrongly (D-061). CheckVoxelNormals reads each voxel's kind and reports such an actor.
 beag:
@@ -17,6 +23,10 @@ beaghusk:
 hornet:
 	RenderVoxels:
 		NormalsPalette: ts-normals
+
+htnk:
+	RenderVoxels:
+		NormalsPalette: normals
 
 limo:
 	RenderVoxels:

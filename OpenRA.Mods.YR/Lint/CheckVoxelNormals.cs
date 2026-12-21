@@ -16,6 +16,7 @@ using OpenRA.Mods.Cnc.FileFormats;
 using OpenRA.Mods.Cnc.Traits;
 using OpenRA.Mods.Cnc.Traits.Render;
 using OpenRA.Mods.Common.Lint;
+using OpenRA.Mods.YR.Traits;
 
 namespace OpenRA.Mods.YR.Lint
 {
@@ -49,16 +50,15 @@ namespace OpenRA.Mods.YR.Lint
 		}
 
 		/// <summary>
-		/// Reports each actor among <paramref name="actors"/> with a <c>RenderVoxels</c> whose image's voxels all have
-		/// normals of a different kind from the palette its <c>NormalsPalette</c> names, once for each, naming the
+		/// Reports each actor among <paramref name="actors"/> with a <c>RenderVoxels</c> whose image's voxels are loaded
+		/// with normals of a different kind from the palette its <c>NormalsPalette</c> names, once for each, naming the
 		/// actor, those voxels, the palette and both kinds.
 		/// <list type="bullet">
 		/// <item>The image is the <c>RenderVoxels</c>' <c>Image</c>, or the actor's name if it gives none, and its voxels
-		/// are those its sequences in <paramref name="modelSequences"/> draw: a sequence draws the voxel that the first
-		/// comma-separated field of its value names, trimmed, the rest naming its animation, or the image's own if it
-		/// has no value, as the engine's voxel cache reads it.</item>
-		/// <item>An image whose voxels have normals of both kinds is passed over: <c>RenderVoxels</c> lights all of an
-		/// actor's voxels with one palette, so none fits such an image, and no rule can mend it.</item>
+		/// are those its sequences in <paramref name="modelSequences"/> draw, by
+		/// <see cref="UniformVoxelCache.FilesOf"/>.</item>
+		/// <item>An image whose voxels have normals of both kinds gets those of one (<see cref="VoxelNormals.SharedKind"/>)
+		/// as <see cref="UniformVoxelCache"/> loads it, so that kind's palette is the right one.</item>
 		/// <item><paramref name="normalsOf"/> gives a voxel's kinds, section by section, and is asked once for each voxel
 		/// an image draws; a voxel it gives null for is passed over, and so are an image that
 		/// <paramref name="modelSequences"/> doesn't list and a palette that <paramref name="palettes"/> doesn't name,
@@ -74,7 +74,8 @@ namespace OpenRA.Mods.YR.Lint
 				foreach (var voxels in actor.TraitInfos<RenderVoxelsInfo>())
 				{
 					var image = voxels.Image ?? actor.Name;
-					if (!palettes.TryGetValue(voxels.NormalsPalette, out var paletteKind) || !modelSequences.TryGetValue(image, out var sequences))
+					if (!palettes.TryGetValue(voxels.NormalsPalette, out var paletteKind)
+							|| !modelSequences.TryGetValue(image, out var sequences))
 						continue;
 
 					var files = new HashSet<string>();
@@ -82,8 +83,7 @@ namespace OpenRA.Mods.YR.Lint
 					var kinds = new HashSet<NormalType>();
 					foreach (var sequence in sequences.Value.Nodes)
 					{
-						var fields = sequence.Value.Value?.Split(',', StringSplitOptions.RemoveEmptyEntries);
-						var file = fields?.Length > 0 ? fields[0].Trim() : image;
+						var file = UniformVoxelCache.FilesOf(image, sequence.Value).Vxl;
 						if (!files.Add(file) || normalsOf(file) is not NormalType[] fileKinds)
 							continue;
 
@@ -91,12 +91,16 @@ namespace OpenRA.Mods.YR.Lint
 						kinds.UnionWith(fileKinds);
 					}
 
-					if (kinds.Count != 1 || kinds.Contains(paletteKind))
+					if (kinds.Count == 0)
+						continue;
+
+					var kind = VoxelNormals.SharedKind(kinds);
+					if (kind == paletteKind)
 						continue;
 
 					var named = drawn.Count == 1 ? "voxel " + drawn[0] : "voxels " + string.Join(", ", drawn);
-					emitError($"{actor.Name}: {LintText.TraitKey(voxels)} draws the {named}, whose normals are {kinds.First()}'s, "
-						+ $"with the normals palette {voxels.NormalsPalette}, which is {paletteKind}'s.");
+					emitError($"{actor.Name}: {LintText.TraitKey(voxels)} draws the {named}, whose normals are loaded as "
+						+ $"{kind}'s, with the normals palette {voxels.NormalsPalette}, which is {paletteKind}'s.");
 				}
 			}
 		}

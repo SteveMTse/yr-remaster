@@ -492,6 +492,7 @@ importer's rows 57%.
 - **Voxel images that mix both kinds of normals** light wrong in part, since one palette
   lights a whole image; in our build the Rhino tank's barrel draws black. Converting one
   kind's normals to the other's as the voxels load would mend them, a follow-up (D-061).
+  Mended since, in the answers to the reviews (D-137).
 - **Units that upstream leaves without `MindControllable`** stay so: the importer takes the
   trait off a unit its rules make immune, but never adds it. M5's faithfulness pass compares
   every unit's immunity with its rules.
