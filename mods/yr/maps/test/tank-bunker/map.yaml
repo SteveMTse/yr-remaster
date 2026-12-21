@@ -96,6 +96,30 @@ Actors:
 	SwappedBunker: natbnk
 		Owner: Tester
 		Location: 64,20
+	GuardBunker: natbnk
+		Owner: Tester
+		Location: 80,-60
+	CutOffBunker: natbnk
+		Owner: Tester
+		Location: 104,-60
+	StoppedBunker: bunker.wide
+		Owner: Tester
+		Location: 128,-60
+	FrozenBunker: natbnk
+		Owner: Tester
+		Location: 152,-60
+	HemmedBunker: natbnk
+		Owner: Tester
+		Location: 40,20
+	WalledBunker: natbnk
+		Owner: Tester
+		Location: 72,40
+	CliffBunker: natbnk
+		Owner: Tester
+		Location: 176,-60
+	SharedBunker: natbnk
+		Owner: Tester
+		Location: 112,20
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 

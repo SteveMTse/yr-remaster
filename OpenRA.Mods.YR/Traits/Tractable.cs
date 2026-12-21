@@ -239,8 +239,9 @@ namespace OpenRA.Mods.YR.Traits
 		}
 
 		// The beam lifts the vehicle only once what it was doing has ended. The engine lets nothing cut short a step
-		// between two cells, nor the drive out of a factory or back out of a bunker: lifted before its end, such a drive
-		// would go on once the vehicle is back on the ground, and put it back where the beam took it.
+		// between two cells, nor the drive out of a factory, and a vehicle drives clear of a bunker before anything else:
+		// lifted before its end, such a drive would go on once the vehicle is back on the ground, and put it back where
+		// the beam took it.
 		void TickStopping(Actor self)
 		{
 			// A vehicle drives from cell to cell, so something else moved it: a chronoshift or a script's teleport.

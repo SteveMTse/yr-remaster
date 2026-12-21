@@ -21,7 +21,7 @@
      script-leaves          the script's order takes a tank in, and LeaveBunker takes it clear of the bunker;
      script-move-leaves     a script's move, which no move wrapper sees, takes a tank out of its bunker and there;
      bunker-destroyed       the bunker destroyed, its tank stays on its cell and drives off when ordered;
-     bunker-sold            the bunker sold, its tank drives clear of it;
+     bunker-sold            the bunker sold, its tank drives clear of it, though told to stop at once;
      bunker-taken           the bunker handed to Enemy, Tester's tank drives clear of it, still Tester's;
      vehicle-controlled     taken by Enemy's controller, a tank drives clear of Tester's bunker;
      held-refuses           a bunker a beam holds takes no tank in, and takes one once the beam lets go;
@@ -32,7 +32,23 @@
                             leaves the tank out;
      wide-bunker            a tank drives into a bunker of two cells by two, and out again, without a jump;
      changed-hands-twice    a tank on its way to a bunker that goes to Enemy and comes back drops its order, and a
-                            new one takes it in.
+                            new one takes it in;
+     guard-leaves           told to guard a tank beside its bunker, a tank drives clear of it;
+     cut-off-cell           a click on a cell that water cuts off takes a tank clear of its bunker all the same;
+     stopped-on-its-way     told to stop as it drives out of a bunker, a tank still comes to rest clear of it;
+     held-inside            a tank that a beam holds inside keeps its place when told to move, and leaves once the
+                            beam lets go;
+     hemmed-in              ringed in by tanks that make no way, first its own side's, then Enemy's, a tank told to
+                            move fires on from its bunker with its bonuses, and comes out once they have gone;
+     friends-make-way       ringed in by idle tanks of its own side, a tank told to move has them make way;
+     ringed-in-taken        ringed in while Enemy takes its bunker, a tank waits on its cell until the tanks around
+                            it make way;
+     held-in-the-ruins      held by a beam while it waits there, with the bunker destroyed and the way free, a tank
+                            stays on its cell once the beam lets go;
+     walled-in              with another bunker on every side of its own, a tank told to move gives the move up,
+                            and a click takes it back in;
+     beside-a-cliff         told to go where a cliff rises beside its bunker, a tank drives round it, not up it;
+     next-waits             a bunker that a tank is leaving takes the next one only once the first is on its way.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each lane as its case begins, so a run can also be watched.
    The map's rules fix every number a case counts on: the test tank's gun and its three bonuses inside a bunker, the
@@ -43,8 +59,11 @@
 -- The bunkers, one for each lane, and the yard that builds built-at-yard's.
 -- luacheck: read globals Yard EntryBunker BonusBunker HoldBunker QueuedBunker ScriptBunker DestroyedBunker SoldBunker
 -- luacheck: read globals ControlledBunker HeldBunker GattlingBunker LauncherBunker EnemyBunker WideBunker
--- bunker-taken hands TakenBunker to Enemy, and changed-hands-twice SwappedBunker, which it takes back.
--- luacheck: globals TakenBunker SwappedBunker
+-- luacheck: read globals GuardBunker CutOffBunker StoppedBunker FrozenBunker WalledBunker CliffBunker
+-- luacheck: read globals SharedBunker
+-- bunker-taken hands TakenBunker to Enemy, ringed-in-taken HemmedBunker, which held-in-the-ruins hands back and
+-- once more to Enemy, and changed-hands-twice SwappedBunker, which it takes back.
+-- luacheck: globals TakenBunker HemmedBunker SwappedBunker
 
 -- Tester owns the bunkers but one and the vehicles that enter them; Enemy owns the tanks they fire at, the
 -- legionnaire, the controller and the bunker Tester's tank is refused.
@@ -82,6 +101,10 @@ ControllerOffset = CVec.New(0, -4)
 -- centre of any cell around it, at least 1024 away.
 OutsideDistance = 768
 
+-- Nearer than this, half a cell, two tanks stand in one another: a tank on its way out of a bunker is farther than
+-- that from the bunker's centre by the time it counts as on the next cell.
+OverlapDistance = 512
+
 -- Farther than a vehicle drives in a tick, and nearer than the centre of wide-bunker's bunker, the corner its four
 -- cells share, is to the centres of those cells, 724 away: a tank put from the one to the other has jumped.
 JumpLimit = 512
@@ -118,6 +141,11 @@ ControlTimeout = DateTime.Seconds(20)
 HoldDelay = DateTime.Seconds(3)
 RiseTimeout = DateTime.Seconds(30)
 SwapDelay = 5
+
+-- How long each of hemmed-in's rings stands, in ticks: far longer than the engine's move waits for others to make way
+-- before it gives up, about two seconds. So is half of it, after which ringed-in-taken looks at its tank. Idle tanks
+-- have moved out of the way long before it is over.
+RingDelay = DateTime.Seconds(10)
 
 -- Shared between cases, nil until a case sets them: the entering and full-refused tanks (the latter goes on with
 -- vehicle-killed), reaches-farther's tank, target and hits (which fires-harder and fires-faster go on with), and the
@@ -190,6 +218,17 @@ end
 StaysEmpty = function(case, bunker, onStayed, failure)
 	TestMap.Poll(1, StayWatch, function() return bunker.Occupant ~= nil end,
 		function() TestMap.Report(case, false, failure) end, onStayed)
+end
+
+-- Calls place(at) with each of the eight cells around the cell.
+Around = function(cell, place)
+	for x = -1, 1 do
+		for y = -1, 1 do
+			if x ~= 0 or y ~= 0 then
+				place(cell + CVec.New(x, y))
+			end
+		end
+	end
 end
 
 -- Tester's yard builds a tank bunker, which stands where the case places it.
@@ -539,7 +578,7 @@ RunBunkerDestroyed = function(onDone)
 	end)
 end
 
--- A tank whose bunker is sold drives clear of it.
+-- A tank whose bunker is sold drives clear of it, and an order to stop that comes first doesn't keep it there.
 RunBunkerSold = function(onDone)
 	local case = "bunker-sold"
 	TestMap.Look(SoldBunker.Location)
@@ -549,8 +588,9 @@ RunBunkerSold = function(onDone)
 		Enter(case, tank, SoldBunker, function()
 			local centre = SoldBunker.CenterPosition
 			SoldBunker.Sell()
+			tank.PressStop()
 			WhenOutside(case, tank, centre, function()
-				TestMap.Report(case, true, "the bunker sold, the tank drove clear of it")
+				TestMap.Report(case, true, "the bunker sold, the tank drove clear of it, though told to stop")
 				onDone()
 			end, "the bunker sold, the tank never drove clear of it")
 		end)
@@ -863,6 +903,408 @@ RunChangedHandsTwice = function(onDone)
 	end)
 end
 
+-- Told to guard a tank beside its bunker, a tank need not move to be near it. It drives clear of the bunker all the
+-- same and leaves it to others.
+RunGuardLeaves = function(onDone)
+	local case = "guard-leaves"
+	TestMap.Look(GuardBunker.Location)
+
+	local tank = CreateHoldingFire("bunkertest", Tester, GuardBunker.Location + FirstOffset)
+	Trigger.AfterDelay(SettleDelay, function()
+		Enter(case, tank, GuardBunker, function()
+			local charge = CreateHoldingFire("bunkertest", Tester, GuardBunker.Location + BesideOffset)
+			Trigger.AfterDelay(SettleDelay, function()
+				if not tank.OrderGuard(charge) then
+					TestMap.Report(case, false, "the tank takes no order to guard another")
+					return
+				end
+
+				WhenOutside(case, tank, GuardBunker.CenterPosition, function()
+					if GuardBunker.Occupant ~= nil then
+						TestMap.Report(case, false, "the bunker still named an occupant once the tank was clear of it")
+						return
+					end
+
+					TestMap.Report(case, true, "told to guard a tank beside its bunker, it drove clear of the bunker")
+					onDone()
+				end, "told to guard a tank beside its bunker, it never drove clear of the bunker")
+			end)
+		end)
+	end)
+end
+
+-- The map has water all round the cell west of this bunker, so no way leads there, and the move ends where it begins.
+RunCutOffCell = function(onDone)
+	local case = "cut-off-cell"
+	TestMap.Look(CutOffBunker.Location)
+
+	local tank = CreateHoldingFire("bunkertest", Tester, CutOffBunker.Location + FirstOffset)
+	Trigger.AfterDelay(SettleDelay, function()
+		Enter(case, tank, CutOffBunker, function()
+			local cell = CutOffBunker.Location + AwayOffset
+			local order = tank.ClickAt(cell)
+			if order ~= "Move" then
+				TestMap.Report(case, false, "a click on the cut off cell gave " .. tostring(order))
+				return
+			end
+
+			WhenOutside(case, tank, CutOffBunker.CenterPosition, function()
+				TestMap.Report(case, true, "a click on a cell that water cuts off took it clear of the bunker")
+				onDone()
+			end, "a click on a cell that water cuts off never took it clear of the bunker")
+		end)
+	end)
+end
+
+-- Told to stop in the tick in which it leaves a bunker of two cells by two, a tank comes to rest clear of it, and not
+-- on one of the bunker's cells.
+RunStoppedOnItsWay = function(onDone)
+	local case = "stopped-on-its-way"
+	TestMap.Look(StoppedBunker.Location)
+
+	local tank = CreateHoldingFire("bunkertest", Tester, StoppedBunker.Location + FirstOffset)
+	Trigger.AfterDelay(SettleDelay, function()
+		Enter(case, tank, StoppedBunker, function()
+			local order = tank.ClickAt(StoppedBunker.Location + AwayOffset)
+			if order ~= "Move" then
+				TestMap.Report(case, false, "a click on a cell gave " .. tostring(order))
+				return
+			end
+
+			TestMap.Poll(1, MoveTimeout, function() return tank.Bunker == nil end, function()
+				if IsOutside(tank, StoppedBunker.CenterPosition) then
+					TestMap.Report(case, false, "the tank was clear of the bunker before the stop, which shows nothing")
+					return
+				end
+
+				tank.PressStop()
+				TestMap.Poll(1, MoveTimeout, function() return tank.IsIdle end, function()
+					if not IsOutside(tank, StoppedBunker.CenterPosition) then
+						TestMap.Report(case, false, "told to stop on its way out, the tank came to rest in the bunker, at "
+							.. tostring(tank.Location))
+						return
+					end
+
+					TestMap.Report(case, true, "told to stop on its way out, the tank came to rest clear of the bunker, at "
+						.. tostring(tank.Location))
+					onDone()
+				end, function() TestMap.Report(case, false, "told to stop, the tank never came to rest") end)
+			end, function() TestMap.Report(case, false, "a click on a cell never took it out of the bunker") end)
+		end)
+	end)
+end
+
+-- A tank that a beam holds inside its bunker can't leave: told to move, it stays the bunker's, and drives off once the
+-- beam lets go.
+RunHeldInside = function(onDone)
+	local case = "held-inside"
+	TestMap.Look(FrozenBunker.Location)
+
+	local tank = CreateHoldingFire("bunkertest", Tester, FrozenBunker.Location + FirstOffset)
+	local cell = FrozenBunker.Location + AwayOffset
+	Trigger.AfterDelay(SettleDelay, function()
+		Enter(case, tank, FrozenBunker, function()
+			local hold = tank.GrantCondition("chronodisable")
+			local order = tank.ClickAt(cell)
+			if order ~= "Move" then
+				TestMap.Report(case, false, "a click on a cell gave the held tank " .. tostring(order))
+				return
+			end
+
+			StaysBunkered(case, tank, FrozenBunker, function()
+				tank.RevokeCondition(hold)
+				WhenAt(case, tank, cell, function()
+					TestMap.Report(case, true, "told to move while a beam held it, it stayed the bunker's, and drove off "
+						.. "once the beam let go")
+					onDone()
+				end, "let go, the tank never drove to the cell")
+			end, "held by a beam, the tank still left the bunker where it stood")
+		end)
+	end)
+end
+
+-- Puts a tank of owner's on each cell around the bunker, and returns them. Each is busy for the given ticks with a wait
+-- of its own, and so deaf to a tank that wants past, or idle if none are given.
+RingOf = function(bunker, owner, ticks)
+	local ring = { }
+	Around(bunker.Location, function(cell)
+		local tank = CreateHoldingFire("bunkertest", owner, cell)
+		if ticks ~= nil then
+			tank.Wait(ticks)
+		end
+
+		ring[#ring + 1] = tank
+	end)
+
+	return ring
+end
+
+-- Eight tanks around the bunker keep the one inside from its way out for longer than a move tries: first its own
+-- side's, all busy, then Enemy's, which make way for nobody. Meanwhile it is still the bunker's, and fires on with the
+-- bonuses, but comes out once they have gone.
+RunHemmedIn = function(onDone)
+	local case = "hemmed-in"
+	TestMap.Look(HemmedBunker.Location)
+
+	local tank = CreateHoldingFire("bunkertest", Tester, HemmedBunker.Location + FirstOffset)
+
+	local whenHeld = function(whose, onHeld)
+		Trigger.AfterDelay(RingDelay, function()
+			if not IsBunkered(tank, HemmedBunker) then
+				TestMap.Report(case, false, whose .. " ring around it, the tank gave its bunker up")
+				return
+			end
+
+			onHeld()
+		end)
+	end
+
+	Trigger.AfterDelay(SettleDelay, function()
+		Enter(case, tank, HemmedBunker, function()
+			local own = RingOf(HemmedBunker, Tester, 2 * RingDelay)
+			local target = CreateHoldingFire("htnk", Enemy, HemmedBunker.Location + TargetOffset)
+			Trigger.AfterDelay(OrderDelay, function()
+				local order = tank.ClickAt(HemmedBunker.Location + AwayOffset)
+				if order ~= "Move" then
+					TestMap.Report(case, false, "a click on a cell gave " .. tostring(order))
+					return
+				end
+
+				local hits = RecordHits(target, tank)
+				tank.Stance = "AttackAnything"
+				whenHeld("its own side's", function()
+					if #hits < BonusHitCount or Utils.Any(hits, function(hit) return hit.Damage ~= BunkeredDamage end) then
+						TestMap.Report(case, false, "waiting to get out, the tank didn't fire on with its bonuses: "
+							.. #hits .. " hits")
+						return
+					end
+
+					-- The second ring stands before the first has gone, so there is no tick without one.
+					tank.Stance = "HoldFire"
+					Remove(target)
+					local enemies = RingOf(HemmedBunker, Enemy)
+					Utils.Do(own, Remove)
+
+					whenHeld("Enemy's", function()
+						Utils.Do(enemies, Remove)
+						WhenOutside(case, tank, HemmedBunker.CenterPosition, function()
+							Remove(tank)
+							TestMap.Report(case, true, "the tank fired on from the bunker with its bonuses, " .. #hits
+								.. " hits, and came out once the rings around it had gone")
+							onDone()
+						end, "the rings gone, the tank still stood on the bunker's cell")
+					end)
+				end)
+			end)
+		end)
+	end)
+end
+
+-- Idle tanks of its own side all around, which make way when a tank asks them to. The bunker is hemmed-in's.
+RunFriendsMakeWay = function(onDone)
+	local case = "friends-make-way"
+	TestMap.Look(HemmedBunker.Location)
+
+	local tank = CreateHoldingFire("bunkertest", Tester, HemmedBunker.Location + FirstOffset)
+	Trigger.AfterDelay(SettleDelay, function()
+		Enter(case, tank, HemmedBunker, function()
+			local friends = RingOf(HemmedBunker, Tester)
+			Trigger.AfterDelay(OrderDelay, function()
+				local order = tank.ClickAt(HemmedBunker.Location + AwayOffset)
+				if order ~= "Move" then
+					TestMap.Report(case, false, "a click on a cell gave " .. tostring(order))
+					return
+				end
+
+				TestMap.Poll(1, RingDelay, function() return IsOutside(tank, HemmedBunker.CenterPosition) end, function()
+					Utils.Do(friends, Remove)
+					Remove(tank)
+					TestMap.Report(case, true, "a tank of its own side made way, and the tank came out")
+					onDone()
+				end, function() TestMap.Report(case, false, "no tank of its own side made way") end)
+			end)
+		end)
+	end)
+end
+
+-- A tank whose bunker Enemy takes has no bunker to wait in, and yet no way out while busy tanks stand all around. It
+-- waits on its cell, and has them make way once they are idle. The bunker is hemmed-in's.
+RunRingedInTaken = function(onDone)
+	local case = "ringed-in-taken"
+	TestMap.Look(HemmedBunker.Location)
+
+	local tank = CreateHoldingFire("bunkertest", Tester, HemmedBunker.Location + FirstOffset)
+	Trigger.AfterDelay(SettleDelay, function()
+		Enter(case, tank, HemmedBunker, function()
+			local friends = RingOf(HemmedBunker, Tester, RingDelay)
+			Trigger.AfterDelay(OrderDelay, function()
+				HemmedBunker.Owner = Enemy
+				Trigger.AfterDelay(RingDelay / 2, function()
+					if tank.Bunker ~= nil or tank.Location ~= HemmedBunker.Location then
+						TestMap.Report(case, false, "the ring didn't keep the tank on the cell of Enemy's bunker, which "
+							.. "shows nothing")
+						return
+					end
+
+					WhenOutside(case, tank, HemmedBunker.CenterPosition, function()
+						Utils.Do(friends, Remove)
+						Remove(tank)
+						TestMap.Report(case, true, "its bunker taken, the tank waited on its cell and came out once the "
+							.. "tanks around it made way")
+						onDone()
+					end, "its bunker taken, the tank never got away from its cell")
+				end)
+			end)
+		end)
+	end)
+end
+
+-- A tank that waits for a way out of a bunker that isn't its side's any more has its cell to itself once that is
+-- destroyed, so it needn't leave it, not even when a beam holds it meanwhile. The bunker is hemmed-in's.
+RunHeldInTheRuins = function(onDone)
+	local case = "held-in-the-ruins"
+	TestMap.Look(HemmedBunker.Location)
+
+	HemmedBunker.Owner = Tester
+	local tank = CreateHoldingFire("bunkertest", Tester, HemmedBunker.Location + FirstOffset)
+	Trigger.AfterDelay(SettleDelay, function()
+		Enter(case, tank, HemmedBunker, function()
+			local cell = tank.Location
+			local friends = RingOf(HemmedBunker, Tester, RingDelay)
+			Trigger.AfterDelay(OrderDelay, function()
+				HemmedBunker.Owner = Enemy
+
+				-- The tank waits for its way out by then, and only looks at its cell again.
+				Trigger.AfterDelay(SettleDelay, function()
+					local hold = tank.GrantCondition("chronodisable")
+					HemmedBunker.Kill()
+					Utils.Do(friends, Remove)
+					Trigger.AfterDelay(HoldDelay, function()
+						tank.RevokeCondition(hold)
+						TestMap.Poll(1, StayWatch, function() return tank.Location ~= cell end, function()
+							TestMap.Report(case, false, "let go by the beam, the tank left the cell that it has to itself")
+						end, function()
+							if not tank.IsIdle then
+								TestMap.Report(case, false, "let go by the beam, the tank still waited")
+								return
+							end
+
+							TestMap.Report(case, true, "let go by the beam, the tank stayed where its bunker had stood")
+							onDone()
+						end)
+					end)
+				end)
+			end)
+		end)
+	end)
+end
+
+-- No way leads out between the bunkers around this one. The tank doesn't try for good, as it does when only vehicles
+-- are in its way: it comes to rest on its cell and takes the next order, which the one back into its bunker shows.
+RunWalledIn = function(onDone)
+	local case = "walled-in"
+	TestMap.Look(WalledBunker.Location)
+
+	local tank = CreateHoldingFire("bunkertest", Tester, WalledBunker.Location + FirstOffset)
+	Trigger.AfterDelay(SettleDelay, function()
+		Enter(case, tank, WalledBunker, function()
+			Around(WalledBunker.Location, function(cell)
+				Actor.Create("natbnk", true, { Owner = Tester, Location = cell })
+			end)
+
+			Trigger.AfterDelay(OrderDelay, function()
+				local order = tank.ClickAt(WalledBunker.Location + AwayOffset)
+				if order ~= "Move" then
+					TestMap.Report(case, false, "a click on a cell gave " .. tostring(order))
+					return
+				end
+
+				TestMap.Poll(1, MoveTimeout, function() return tank.Bunker == nil and tank.IsIdle end, function()
+					if tank.Location ~= WalledBunker.Location then
+						TestMap.Report(case, false, "the tank found a way out, which shows nothing")
+						return
+					end
+
+					Enter(case, tank, WalledBunker, function()
+						TestMap.Report(case, true, "with no way out, the tank gave its move up, and a click took it back in")
+						onDone()
+					end)
+				end, function() TestMap.Report(case, false, "with no way out, the tank never gave its move up") end)
+			end)
+		end)
+	end)
+end
+
+-- The ground rises beside the bunker, steeper than anything drives, between it and the cell that the tank is told to go
+-- to. The cells up there are free, and the nearest to where it goes, but once up it would never get down again.
+RunBesideACliff = function(onDone)
+	local case = "beside-a-cliff"
+	TestMap.Look(CliffBunker.Location)
+
+	local tank = CreateHoldingFire("bunkertest", Tester, CliffBunker.Location + FirstOffset)
+	local cell = CliffBunker.Location + AwayOffset
+	Trigger.AfterDelay(SettleDelay, function()
+		Enter(case, tank, CliffBunker, function()
+			local order = tank.ClickAt(cell)
+			if order ~= "Move" then
+				TestMap.Report(case, false, "a click on a cell gave " .. tostring(order))
+				return
+			end
+
+			local isUpTheCliff = function() return tank.CenterPosition.Z > 0 end
+			TestMap.Poll(1, MoveTimeout, function()
+				return isUpTheCliff() or (tank.Location == cell and tank.IsIdle)
+			end, function()
+				if isUpTheCliff() then
+					TestMap.Report(case, false, "the tank drove up the cliff beside its bunker")
+					return
+				end
+
+				TestMap.Report(case, true, "the tank drove round the cliff beside its bunker to the cell beyond")
+				onDone()
+			end, function() TestMap.Report(case, false, "the tank never came to the cell beyond the cliff") end)
+		end)
+	end)
+end
+
+-- A slow tank turns about in its bunker before it drives off. A second, waiting at the bunker and ordered in over and
+-- over, stays off until the first is on its way, so that the two never stand in one another.
+RunNextWaits = function(onDone)
+	local case = "next-waits"
+	TestMap.Look(SharedBunker.Location)
+
+	local first = CreateHoldingFire("bunkertest.slow", Tester, SharedBunker.Location + FirstOffset)
+	Trigger.AfterDelay(SettleDelay, function()
+		Enter(case, first, SharedBunker, function()
+			local second = CreateHoldingFire("bunkertest", Tester, SharedBunker.Location - BesideOffset,
+				Angle.NorthWest)
+			Trigger.AfterDelay(SettleDelay, function()
+				first.ClickAt(SharedBunker.Location + AwayOffset)
+
+				local isTooNear = function()
+					local gap = second.CenterPosition - first.CenterPosition
+					return gap.X * gap.X + gap.Y * gap.Y < OverlapDistance * OverlapDistance
+				end
+				TestMap.Poll(1, MoveTimeout, function()
+					if second.IsIdle and second.Bunker == nil then
+						second.ClickOn(SharedBunker)
+					end
+
+					return isTooNear() or IsBunkered(second, SharedBunker)
+				end, function()
+					if isTooNear() then
+						TestMap.Report(case, false, "the second tank drove into the first, still in the bunker")
+						return
+					end
+
+					TestMap.Report(case, true, "the second tank went in only once the first was on its way out")
+					onDone()
+				end, function() TestMap.Report(case, false, "the bunker never took the second tank in") end)
+			end)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	Tester.Cash = StartingCash
 
@@ -870,9 +1312,12 @@ WorldLoaded = function()
 		"fires-harder", "fires-faster", "holds-on-attack", "leaves-on-move", "queued-move-leaves", "script-leaves",
 		"script-move-leaves", "bunker-destroyed", "bunker-sold", "bunker-taken", "vehicle-controlled", "held-refuses",
 		"unfinished-refuses", "gattling-inside", "not-bunkerable", "enemy-refused", "wide-bunker",
-		"changed-hands-twice" })
+		"changed-hands-twice", "guard-leaves", "cut-off-cell", "stopped-on-its-way", "held-inside", "hemmed-in",
+		"friends-make-way", "ringed-in-taken", "held-in-the-ruins", "walled-in", "beside-a-cliff", "next-waits" })
 	TestMap.RunInTurn({ RunBuiltAtYard, RunEnters, RunFullRefused, RunVehicleKilled, RunReachesFarther, RunFiresHarder,
 		RunFiresFaster, RunHoldsOnAttack, RunLeavesOnMove, RunQueuedMoveLeaves, RunScriptLeaves, RunScriptMoveLeaves,
 		RunBunkerDestroyed, RunBunkerSold, RunBunkerTaken, RunVehicleControlled, RunHeldRefuses, RunUnfinishedRefuses,
-		RunGattlingInside, RunNotBunkerable, RunEnemyRefused, RunWideBunker, RunChangedHandsTwice })
+		RunGattlingInside, RunNotBunkerable, RunEnemyRefused, RunWideBunker, RunChangedHandsTwice, RunGuardLeaves,
+		RunCutOffCell, RunStoppedOnItsWay, RunHeldInside, RunHemmedIn, RunFriendsMakeWay,
+		RunRingedInTaken, RunHeldInTheRuins, RunWalledIn, RunBesideACliff, RunNextWaits })
 end

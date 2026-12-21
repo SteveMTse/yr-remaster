@@ -51,11 +51,12 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   higher up, as the original's has no effect on a unit already in the air (D-107).
 - **Stopped.** The first hold grants `stopping`, on which the vehicle takes no order, since each
   would give it more to do, and cancels what it is doing. The engine lets nothing cut short a step
-  between two cells, nor the drive out of a factory or a transport or back out of a bunker, so the
-  vehicle ends that first. Lifted before, it would go on with the drive once it has landed, and
-  jump back to where the beam took it. What it does is cancelled again on every tick until it is
-  idle: a cancelled repair would send it on to the depot's rally point, and a unit it blocks may
-  nudge it (D-110).
+  between two cells, nor the drive out of a factory or a transport, and a vehicle drives clear of
+  a bunker before anything else, so the vehicle ends that first. Lifted before, it would go on
+  with the drive once it has landed, and jump back to where the beam took it. What it does is
+  cancelled again on every tick until it is idle: a cancelled repair would send it on to the
+  depot's rally point, and a unit it blocks may nudge it (D-110). Only a chronoshift that waits
+  for such a step to end is left to happen, as it would at any other moment.
 - **Rising and drawn.** On the first tick it is idle, the vehicle rises at its climb speed to its
   lift height, then is drawn towards the beam's firer at its drag speed, until its centre is
   `HangDistance` from the firer's, where it hangs, or just outside the beam's minimum range where
