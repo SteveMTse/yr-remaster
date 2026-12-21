@@ -48,7 +48,7 @@
 # whose SpawnGas warhead releases the puffs, and `pulse`, which each puff fires.
 # [[drain]] rows set what a disc's drain takes from the owner of each building of `list` whose section sets the flag
 # `ini`, on its `trait`: money from one that sets the flag `refinery`, at the rate of [`section`]'s `amount` and
-# `interval`, and its power if its `power` isn't negative.
+# `interval`, and its power if its `power` isn't negative. A building that gives neither has `condition` meanwhile.
 
 actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"]
 # A berserk warhead's damage is how long it sends a unit berserk, scaled as damage is (D-120); a cell's

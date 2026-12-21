@@ -359,9 +359,11 @@ disk:
 		Description: actor-disk.description
 	Selectable:
 		Bounds: 2413, 2896, 0, -482
-	# As high as upstream's Kirov: lower, a building that it drains would hide it.
+	# As high as upstream's Kirov: lower, a building that it drains would hide it. Discs keep only a quarter of a cell
+	# between them, so that a group fits over one small building, whose middle the drain of each has to reach.
 	Aircraft:
 		CruiseAltitude: 5600
+		IdealSeparation: 0c256
 		TurnSpeed: 20
 		Speed: 60
 		Voice: Move
@@ -397,7 +399,7 @@ disk:
 		TurnSpeed: 32
 	Hovers:
 		BobDistance: -10
-	# Each drain that takes grants this for its hold's window, so the drain shows only while the disc drains.
+	# Each drain that takes grants this for its hold's window, so the animation ends a moment after the drain does.
 	ExternalCondition@draining:
 		Condition: draining
 	WithIdleOverlay@drain:

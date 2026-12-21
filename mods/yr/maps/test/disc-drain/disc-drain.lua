@@ -30,6 +30,7 @@
      money-and-power             a building drained for both gives both;
      frozen-mid-drain-lets-go    a refinery a temporal beam takes hold of mid-drain pays nothing more;
      defence-goes-dark           a drained Tesla coil stops striking, and strikes again once the disc lets it go;
+     group-keeps-coil-dark       five discs over a coil of one cell all stay over it, and it never strikes;
      charged-coil-strikes-on     a Tesla coil that its troopers charge strikes on while a disc drains it.
    Each case runs after the last, and its verdict starts the next once every outage has ended, so a failed case stops
    the later ones. The camera looks at each case's building as it starts, so a run can also be watched.
@@ -684,6 +685,46 @@ RunDefenceGoesDark = function(onDone)
 	end)
 end
 
+-- Aircraft push each other apart, yet the discs of a group that drains the smallest of buildings all stay over it.
+RunGroupKeepsCoilDark = function(onDone)
+	local case = "group-keeps-coil-dark"
+	local coil = DarkCoil
+	TestMap.Look(coil.Location)
+
+	local discs = { }
+	for row = -2, 2 do
+		discs[#discs + 1] = CreateHoldingFire("disk", Tester, coil.Location + CVec.New(-3, row))
+	end
+
+	local function CountOver()
+		return #Utils.Where(discs, function(disc) return disc.Location == coil.Location end)
+	end
+
+	local tank = CreateHoldingFire("htnk", Tester, coil.Location + TankOffset)
+	Trigger.AfterDelay(SettleDelay, function()
+		Utils.Do(discs, function(disc) disc.Attack(coil, true, false) end)
+		local most = 0
+		TestMap.Poll(1, DrainTimeout, function()
+			most = math.max(most, CountOver())
+			return most == #discs
+		end, function()
+			-- Until each has fired its first shot.
+			Trigger.AfterDelay(Window, function()
+				tank.Health = tank.MaxHealth
+				TestMap.Poll(1, HoldDelay, function() return IsStruck(tank) or CountOver() < #discs end, function()
+					TestMap.Report(case, false, IsStruck(tank) and "the coil struck the tank while the discs drained it"
+						or "only " .. CountOver() .. " of the " .. #discs .. " discs stayed over the coil")
+				end, function()
+					discs[#discs + 1] = tank
+					Pass(case, "five discs stayed over the coil, and it never struck", discs, onDone)
+				end)
+			end)
+		end, function()
+			TestMap.Report(case, false, "of " .. #discs .. " discs, at most " .. most .. " were over the coil at a time")
+		end)
+	end)
+end
+
 -- Tesla troopers keep a coil working without power, its base's or its own: charged, the coil strikes on while the
 -- disc drains it.
 RunChargedCoilStrikesOn = function(onDone)
@@ -713,10 +754,10 @@ WorldLoaded = function()
 		"beside-drains-nothing", "yard-drains", "two-discs-two-drains", "poor-owner-pays-what-it-has",
 		"outage-ends-after-drain", "disc-death-stops-drain", "controlled-disc-lets-go", "captured-building-lets-go",
 		"spy-outage-kept", "frozen-plant-not-drained", "ally-plant-left-alone", "money-and-power",
-		"frozen-mid-drain-lets-go", "defence-goes-dark", "charged-coil-strikes-on" })
+		"frozen-mid-drain-lets-go", "defence-goes-dark", "group-keeps-coil-dark", "charged-coil-strikes-on" })
 	TestMap.RunInTurn({ RunDrainsPower, RunDrainsMoney, RunLaserSparesDrainable, RunLaserHitsOthers,
 		RunBesideDrainsNothing, RunYardDrains, RunTwoDiscsTwoDrains, RunPoorOwnerPaysWhatItHas,
 		RunOutageEndsAfterDrain, RunDiscDeathStopsDrain, RunControlledDiscLetsGo, RunCapturedBuildingLetsGo,
 		RunSpyOutageKept, RunFrozenPlantNotDrained, RunAllyPlantLeftAlone, RunMoneyAndPower, RunFrozenMidDrainLetsGo,
-		RunDefenceGoesDark, RunChargedCoilStrikesOn })
+		RunDefenceGoesDark, RunGroupKeepsCoilDark, RunChargedCoilStrikesOn })
 end
