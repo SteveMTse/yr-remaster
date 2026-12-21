@@ -238,10 +238,11 @@ parser, and our tools stay dependency-free.
   `Count` of the thrower's `Shrapnel` warhead. An earlier row may fill the thrower. A count
   below one, for which the original has rules of its own, is kept and reported.
 - **Promotion** (`[[promotion]]`, `[[rank_bonus]]`, D-151, `design/promotion.md`): `Cost`
-  times `VeteranRatio` → `GainsExperience.ExperienceModifier`, with the ranks at 100 and 200.
+  times `VeteranRatio`, rounded up → `GainsExperience.ExperienceModifier`, with the ranks at 100
+  and 200.
   `VeteranAbilities` and `EliteAbilities` choose, for each rank, which of the `[General]`
   bonuses its multipliers take, the elite's adding the veteran's; sight is capped at ten
-  cells. The rank that `SELF_HEAL` names heals, every `RepairRate` minutes. `Trainable=no` →
+  cells; a share that leaves nothing is refused. The rank that `SELF_HEAL` names heals, every `RepairRate` minutes. `Trainable=no` →
   no experience gained. A missing `[General]` key keeps the template and is reported.
 - **Ammunition**: `Ammo` → `AmmoPool.Ammo`, for every actor with the key: Boris's strike
   plane, and the aircraft whose `AmmoPool` upstream wrote by hand, which give way to the

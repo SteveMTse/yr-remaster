@@ -10,9 +10,10 @@
      veteran-at-its-worth   a rifleman who has destroyed all but one of his rank's worth is no veteran; with the
                             last one he is;
      elite-at-twice         at twice that worth he is elite;
-     untrainable-stays      a conscript, whom the original doesn't train, gains no rank by what he destroys, but
-                            keeps the ranks that a mission gives;
+     untrainable-stays      a conscript, here a type whose section says Trainable=no, gains no rank by what he
+                            destroys, but keeps the ranks that a mission gives;
      elite-not-stacked      an elite rifleman's shot takes the elite rank's bonus alone, not the veteran's too;
+     sight-grows            a rifleman sees further at each rank, and an elite one by the elite rank's share alone;
      heals-from-veteran     a hurt rookie doesn't heal, and a veteran whose abilities say so does.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The map's
    rules and weapons fix every worth, bonus and damage that the cases check.
@@ -25,6 +26,7 @@ VeteranCell = CPos.New(40, 6)
 UntrainableCell = CPos.New(60, 6)
 NotStackedCell = CPos.New(80, 6)
 HealsCell = CPos.New(100, 6)
+SightCell = CPos.New(90, 20)
 FiresFrom = CVec.New(-3, 0)
 
 -- A shot's damage before the rank's bonus.
@@ -37,6 +39,15 @@ SettleDelay = DateTime.Seconds(1)
 
 -- What fires turns to its target and kills it within this.
 KillTimeout = DateTime.Seconds(10)
+
+-- The rifleman sees four cells, six as a veteran and eight as an elite; twelve were the bonuses added. Each cell
+-- is a whole cell beyond the one reach and within the next.
+SeenByAVeteran = CVec.New(5, 0)
+SeenByAnElite = CVec.New(7, 0)
+SeenByNone = CVec.New(9, 0)
+
+-- A sight that has grown shows the ground within a tick or two.
+LookWait = DateTime.Seconds(1)
 
 -- The rifleman heals a point every ten ticks once he is a veteran: well within this.
 HealWait = DateTime.Seconds(4)
@@ -179,6 +190,47 @@ RunEliteNotStacked = function(onDone)
 	end)
 end
 
+-- Reports which of the cells Tester has seen, as a word for each.
+Seen = function(cells)
+	local words = { }
+	for _, cell in ipairs(cells) do
+		words[#words + 1] = Tester.HasExplored(cell) and "seen" or "unseen"
+	end
+
+	return table.concat(words, ", ")
+end
+
+RunSightGrows = function(onDone)
+	local case = "sight-grows"
+	local cells = { SightCell + SeenByAVeteran, SightCell + SeenByAnElite, SightCell + SeenByNone }
+	local rifleman = Place("e1", Tester, SightCell)
+	TestMap.Look(SightCell)
+	local AtRank = function(level, expected, onRank)
+		Trigger.AfterDelay(LookWait, function()
+			local seen = Seen(cells)
+			if seen ~= expected then
+				TestMap.Report(case, false, "at level " .. level .. " Tester had " .. seen .. ", not " .. expected)
+				return
+			end
+
+			if level < 2 then
+				rifleman.GiveLevels(1, true)
+			end
+
+			onRank()
+		end)
+	end
+
+	AtRank(0, "unseen, unseen, unseen", function()
+		AtRank(1, "seen, unseen, unseen", function()
+			AtRank(2, "seen, seen, unseen", function()
+				TestMap.Report(case, true, "the rifleman saw further at each rank, by the elite share alone at the last")
+				onDone()
+			end)
+		end)
+	end)
+end
+
 RunHealsFromVeteran = function(onDone)
 	local case = "heals-from-veteran"
 	local rookie = Place("e1", Tester, HealsCell)
@@ -204,9 +256,10 @@ end
 
 WorldLoaded = function()
 	TestMap.Start("promotion", {
-		"veteran-at-its-worth", "elite-at-twice", "untrainable-stays", "elite-not-stacked", "heals-from-veteran"
+		"veteran-at-its-worth", "elite-at-twice", "untrainable-stays", "elite-not-stacked", "sight-grows",
+		"heals-from-veteran"
 	})
 	TestMap.RunInTurn({
-		RunVeteranAtItsWorth, RunEliteAtTwice, RunUntrainableStays, RunEliteNotStacked, RunHealsFromVeteran
+		RunVeteranAtItsWorth, RunEliteAtTwice, RunUntrainableStays, RunEliteNotStacked, RunSightGrows, RunHealsFromVeteran
 	})
 end

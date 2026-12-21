@@ -2638,8 +2638,10 @@ lists. A type that the original doesn't train gains no experience, but keeps its
 or a spy to give. Upstream's better aim for the elite is gone.
 Rejected: removing the ranks from what isn't trained, which would also take away what a mission gives;
 a template for each set of abilities, which would still need each type's sight.
-Consequences: our template's numbers are placeholders. Abilities that nothing of ours does are
-reported by the import (`design/promotion.md`).
+Consequences: our template's numbers are placeholders. A share that would leave a rank's speed,
+damage, pause between shots or sight at nothing is refused and the rank gains nothing by it, since
+a veteran can't be meant to stand still or go blind. Abilities that nothing of ours does are reported
+by the import (`design/promotion.md`).
 
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say

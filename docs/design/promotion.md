@@ -31,19 +31,24 @@ Every type of a `[[rank_bonus]]` row's trait takes what its two lists say, once 
 
 - `<trait>@VETERAN` and `<trait>@ELITE` take the key's share as their `Modifier`, or 100 where the rank doesn't have
   the ability. An elite unit has what a veteran has.
-- Sight stops at ten cells: a type's modifier is the percentage of its own `Sight` that leads there, if the key's
-  would lead beyond.
+- A share that would leave nothing, a speed, damage, pause between shots or sight of nought or less, is refused and
+  reported, and the template's 100 stays. ModEnc calls the keys multipliers, but a veteran who stood still or saw
+  nothing would be no better a unit, so the original can't mean that by them.
+- Sight stops at ten cells: a type's modifier is the percentage of its own `Sight` that leads there, rounded down, if
+  the key's would lead beyond.
 - A rank that heals is the `RequiresCondition` of `ChangesHealth@ELITE`, `false` where neither does. It heals a
   point each `RepairRate` minutes, from `[General]`, at once after a hit.
 
-`ExperienceModifier` is the type's cost times `VeteranRatio`, and our template's ranks stand at 100 and 200 percent of
-it, so that what has to be destroyed is exact for a ratio that isn't whole.
+`ExperienceModifier` is the type's cost times `VeteranRatio`, rounded up, and our template's ranks stand at 100 and 200
+percent of it. The engine gives a killer a hundred times its victim's cost, so a rank comes with victims worth once
+and twice that. What a unit destroys is worth whole credits, so rounding up promotes it where the original does. The
+worths that upstream wrote by hand for two planes give way to the import's like any other.
 
 A type with `Trainable=no` takes no experience from what it destroys (`GainsExperienceMultiplier@trainable` of 0) but
 keeps its ranks for a mission or a spy to give.
 
 `^GainsExperience` loses upstream's better aim for the elite, which the original doesn't have. The trait stays at 100,
-since upstream's dog removes it and would fail to load without it. Our robot tank, which upstream's rules left without
+since upstream's dog removes it and would fail to load without it. Our robot tank, which our own rules had left without
 ranks by hand, has them again, and the import decides whether it gains experience.
 
 `[[rank_bonus]]` rows name an ability, its key of `[General]`, our trait and the conversion; the one for sight names
@@ -59,7 +64,9 @@ ability that heals and its trait, and the abilities left out without a word.
 
 `tests/tools/test_rules_from_ini_promotion.py` has the import's rules, defaults and reports. The test map `promotion`
 plays the template: a rank at exactly its worth, elite at twice it, a type that isn't trained, an elite bonus that
-doesn't add the veteran's, and healing from the rank that brings it.
+doesn't add the veteran's, sight that grows with each rank by the template's conditions, and healing from the rank
+that brings it. The map's rules set the multipliers' values and leave their conditions to the template. That a type
+isn't trained is the map's own multiplier of nothing, so the case shows what the engine makes of it.
 
 ## Left out
 
@@ -69,5 +76,8 @@ doesn't add the veteran's, and healing from the rank that brings it.
 - A type that costs nothing: its worth is nothing, so its first kill makes it elite, as under upstream's template.
   The import reports it and writes nothing for it.
 - Whether a type with `SelfHealing=yes` heals as the original's does at every rank isn't compared yet.
+- Whether what a carrier's or a submarine's planes destroy promotes the planes or what launched them isn't compared.
+- A unit that turns into another type keeps the experience it had, and the other type's worth may give it another
+  rank. This was so under upstream's template too.
 - `SCATTER`, `EXPLODES`, `SENSORS`, `GUARD_AREA`, `CRUSHER`, `CLOAK` and the abilities that ModEnc calls void. A type
   that has one is reported.

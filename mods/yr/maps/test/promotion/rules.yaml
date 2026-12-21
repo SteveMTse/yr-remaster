@@ -4,8 +4,14 @@ World:
 	MissionData:
 		Briefing: Regression test for promotion. Runs by itself and writes its results to lua.log.
 
+# The sight case measures what Tester has seen, so the map isn't revealed at the start.
+Player:
+	Shroud:
+		ExploredMapCheckboxEnabled: False
+
 # The rifleman is trained: each rank stands at once and twice the worth he has to destroy. The ranks' bonuses to
-# firepower differ, and he heals from the first rank, as a type whose abilities say so.
+# firepower and to sight differ, and he heals from the first rank, as a type whose abilities say so. Which rank's
+# multipliers apply is the template's.
 e1:
 	GainsExperience:
 		ExperienceModifier: 300
@@ -14,6 +20,12 @@ e1:
 	FirepowerMultiplier@VETERAN:
 		Modifier: 150
 	FirepowerMultiplier@ELITE:
+		Modifier: 200
+	RevealsShroud:
+		Range: 4c0
+	RevealsShroudMultiplier@VETERAN:
+		Modifier: 150
+	RevealsShroudMultiplier@ELITE:
 		Modifier: 200
 	ChangesHealth@ELITE:
 		RequiresCondition: rank-veteran
