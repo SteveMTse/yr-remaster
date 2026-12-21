@@ -94,7 +94,9 @@ criterion stands like this:
   whose section says vehicles can't crush it; the template switches the soldier's `Crushable`
   off, as `^NotHuman` switches off the grant of `human` (D-092). The first try, a removal row,
   would stop the rules loading where a soldier and the soldier it inherits are both marked
-  (D-083).
+  (D-083). The battle fortress crushes such a soldier all the same: each has a second
+  `Crushable` for it, which another row, `^OmniCrushResistant`, switches off where his section
+  says that nothing crushes him (added after the review of the pull request).
 - **The rocketeer,** an aircraft in upstream's rules whose image has no soldier's death
   animations, drops the brute's and the mutation's, as upstream drops a soldier's: a brute
   punching one as the rocketeer took off would have crashed the game. A new lint,

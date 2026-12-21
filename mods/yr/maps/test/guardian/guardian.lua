@@ -1,6 +1,6 @@
 --[[
    Regression test for the Guardian GI (ggi): undeployed it fires its rifle at ground targets only and a tank can
-   crush it; deployed, its missiles hit vehicles and aircraft and nothing crushes it.
+   crush it; deployed, its missiles hit vehicles and aircraft and no tank crushes it.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py guardian
@@ -160,7 +160,7 @@ local function DriveTankThrough(guardian, from, to)
 	return tank
 end
 
--- Nothing crushes the deployed guardian: a tank driven through its cell leaves it standing.
+-- No tank crushes the deployed guardian: one driven through its cell leaves it standing.
 local function RunDeployedNotCrushed(onDone)
 	local tank = DriveTankThrough(MissileGuardian, MissileCrushStartCell, MissileTargetCell)
 

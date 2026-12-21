@@ -19,6 +19,8 @@ his files is typed here.
   `[General] InfantryBrute` names, owned by the neutral player, in place of its own death.
 - A type's own flags say whether vehicles crush it, whether psionics take it, whether it
   may garrison a building and how much room it takes in a transport.
+- An `OmniCrusher`, as the battle fortress, crushes whatever isn't `OmniCrushResistant`, and
+  so also a soldier whose own section says that other vehicles can't (`Crushable`).
 - `GuardRange` says how many cells off a type looks for an enemy, 16 at most, even where its
   weapon reaches farther (https://modenc.renegadeprojects.com/GuardRange); without it, a type
   looks as far as its weapons reach. An idle unit fires at an enemy it can reach, and one
@@ -60,9 +62,8 @@ give a soldier, and overrides what is its own (D-092):
 - it is trained in the Infantry queue, its prerequisites written by hand after upstream's
   pattern and checked privately (D-080);
 - its fists are its rookie's and elite's weapons, also fired from an open-topped carrier;
-- it occupies no building, as the original's can't either, so it drops the conscript's
-  garrison weapons and names its own cargo type, `Infantry`, over the one that the import
-  gives the conscript (D-083);
+- it occupies no building, so it drops the conscript's garrison weapons and names its own
+  cargo type, `Infantry`, over the one that the import gives the conscript (D-083);
 - its name, cost, health, speed and sight come from the importer, and its sequences from
   the art importer, with its own file and icon;
 - it starts on the stance of upstream's dogs, `AttackAnything`, which walks it up to an
@@ -75,7 +76,10 @@ give a soldier, and overrides what is its own (D-092):
 - whether vehicles crush it comes from the importer: a new `[[flag_inherit]]` row gives
   every soldier whose section says it can't be crushed a template, `^Uncrushable`, that
   switches its `Crushable` off (D-092), as `^NotHuman` switches off what makes a soldier
-  human (D-091). As with every key the importer writes (D-083), the brute takes the
+  human (D-091). The battle fortress crushes such a soldier all the same: every soldier is
+  also in the crush class that only its locomotor names, by a trait of its own, which the
+  template `^OmniCrushResistant` switches off for a soldier whose section says that he
+  resists it too. As with every key the importer writes (D-083), the brute takes the
   conscript's template whatever its own section says; M5's rules diff finds any soldier
   whose own section says otherwise;
 - it speaks as the conscript, as the initiate does, until M5 maps the original's sounds.
@@ -115,7 +119,7 @@ building does but for its crew, who don't come out ("Edge cases").
 | The target moves off | The brute follows, as any soldier does | `AttackFrontal` | `punches-soldier` (the victim starts away) |
 | It rides in an open-topped carrier | It punches what comes within its reach from aboard | `Armament@opentopped` | `punches-from-fortress` |
 | Trained | A Yuri player with a Yuri barracks may train it; a Soviet player may not | Prerequisites | `trains-at-yuri-barracks` |
-| A vehicle drives over it | Crushed or not as the game's files say | The `Crushable` row's template, `^Uncrushable` | none: the import writes it, and the importer's tests cover the row |
+| A vehicle drives over it | Crushed or not as the game's files say; by the battle fortress, crushed unless they say that it resists that too | The templates of the `Crushable` and `OmniCrushResistant` rows | none here: the import writes them, and the importer's tests cover the rows; `crushes-any-soldier` on the fortress's map shows what the templates do |
 | A controller or the dominator aims at it | Taken or not as the game's files say | The `ImmuneToPsionics` row | none, as above |
 | It boards a transport, which dies | It dies with the transport, as every passenger does | `Cargo` | `dies-with-transport` |
 | It is clicked onto a building that soldiers occupy | It takes no order to go in | Its cargo type, `Infantry` | `occupies-no-building` |
@@ -145,11 +149,12 @@ The brute itself needs no new code. Rules: `brute` in `rules/yuri-infantry.yaml`
 `^Infantry`'s `WithDeathAnimation@brute` and `@nothuman`, and our additions to upstream's
 `^WithSwimSuit`, in `rules/defaults.yaml`; `Punch` and `PunchE` in `weapons/melee.yaml`;
 `brute`'s sequences in `sequences/infantry.yaml` and `die10` on `^Animal` there; the AI's
-lists. Importer rows, in blocks of M4e's: the `[[flag_inherit]]` row on `Crushable`, with
-its template `^Uncrushable` in `rules/defaults.yaml`; an `[[actor]]` row from `GuardRange`
-to `AutoTarget.ScanRadius`, by the conversion `guard_range`, which ends at the original's
-16 cells, and whose missing key leaves the weapon's range to decide, as the original does;
-and the brute's `[[infantry]]` art row.
+lists. Importer rows, in blocks of M4e's: the `[[flag_inherit]]` rows on `Crushable` and
+`OmniCrushResistant`, with their templates `^Uncrushable` and `^OmniCrushResistant` in
+`rules/defaults.yaml`; an `[[actor]]` row from `GuardRange` to `AutoTarget.ScanRadius`, by
+the conversion `guard_range`, which ends at the original's 16 cells, and whose missing key
+leaves the weapon's range to decide, as the original does; and the brute's `[[infantry]]`
+art row.
 
 A lint, `OpenRA.Mods.YR/Lint/CheckDeathAnimations.cs`, run by `--check-yaml`, reports each
 death animation that an actor may play and that one of its images lacks, naming the actor,

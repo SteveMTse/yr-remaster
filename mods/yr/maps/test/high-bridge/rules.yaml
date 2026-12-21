@@ -15,6 +15,8 @@ World:
 e1:
 	Crushable:
 		WarnProbability: -1
+	Crushable@omni:
+		WarnProbability: -1
 
 # The dog's first bite kills.
 e2:

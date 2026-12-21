@@ -185,9 +185,9 @@ where the importer already reads the art rules.
   by hand in `open-topped.yaml`, with the weapon the original fires from transports (its
   primary, or its secondary where `OpenTransportWeapon` says so); it has no gun of its own
   in M3 (D-034). It crushes
-  vehicles through a locomotor of its own (`omnicrusher`) that crushes the class
-  `omnicrushable`, which every vehicle has and which the rules import takes from the
-  vehicles the original makes resistant (`OmniCrushResistant`).
+  vehicles and soldiers through a locomotor of its own (`omnicrusher`) that crushes the class
+  `omnicrushable`, which every vehicle and every soldier has (D-092) and which the rules import
+  takes from those the original makes resistant (`OmniCrushResistant`).
 - **Battle bunker.** `nabnkr` is a garrison like upstream's civilian buildings, with
   `Armament@garrison` on the infantry for the weapons the original uses in garrisons.
   It fires through upstream's ports for its civilian garrison until M5 reads the

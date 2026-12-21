@@ -640,6 +640,15 @@ default = true
 key = "Inherits@uncrushable"
 template = "^Uncrushable"
 
+# The battle fortress crushes even such a soldier, unless his section says that he resists it too.
+[[flag_inherit]]
+ini = "OmniCrushResistant"
+list = "InfantryTypes"
+inherits_if = true
+default = false
+key = "Inherits@omnicrushresistant"
+template = "^OmniCrushResistant"
+
 # The genetic mutator's blast in its explosion mode, the only one built: [SpecialWeapons] names its
 # warhead, whose spread, falloff and Verses it takes, while the original's engine fixes its damage.
 # Files that choose the cell mode, or no mode, keep the hand-written blast, and the import says so

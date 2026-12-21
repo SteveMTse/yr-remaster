@@ -52,6 +52,8 @@
 		RequiresCondition: !chronodisable
 	Crushable:
 		RequiresCondition: !chronodisable
+	Crushable@omni:
+		RequiresCondition: !chronodisable
 	ChronoshiftableWithSpriteEffect:
 		RequiresCondition: !chronodisable
 

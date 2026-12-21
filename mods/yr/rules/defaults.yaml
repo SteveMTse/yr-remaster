@@ -91,6 +91,11 @@
 	Inherits@berserk: ^Berserkable
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
+	# The battle fortress crushes any soldier, also one whom no other vehicle can crush, so every soldier is in the crush
+	# class that only its locomotor names, by a trait of its own: upstream takes the other away from many (D-092).
+	Crushable@omni:
+		CrushClasses: omnicrushable
+		CrushSound: igensqua.wav
 	# The virus's poison leaves a cloud where it kills a soldier, and no body, since no death animation plays for it
 	# (docs/design/virus-cloud.md). A soldier whose weapon is still reloading as it dies fires the empty weapon.
 	FireWarheadsOnDeath@virus:
@@ -131,17 +136,24 @@
 		Condition: human
 		RequiresCondition: false
 
-# A soldier that the game's files say vehicles can't crush, which the rules import makes inherit this (D-092). The trait
-# is switched off rather than taken away, so that a soldier and the soldier it inherits may both inherit this.
+# A soldier that the game's files say vehicles can't crush, which the rules import makes inherit this (D-092); the
+# battle fortress crushes him all the same. The trait is switched off rather than taken away, so that a soldier and
+# the soldier it inherits may both inherit this.
 ^Uncrushable:
 	Crushable:
 		RequiresCondition: false
 
-# The rocketeer flies as an aircraft does, so it goes into no grinder. Upstream's rules take away a soldier's death
-# animations from it, which its image lacks, and ours take away the brute's and the mutation's too: nothing that
-# punches or mutates reaches it in the air, and its image has no animation for either. Nothing left on it reads the
-# condition `human`, so it isn't granted. No gas on the ground reaches it either.
+# A soldier that the game's files say not even the battle fortress can crush, which the rules import makes inherit this.
+^OmniCrushResistant:
+	Crushable@omni:
+		RequiresCondition: false
+
+# The rocketeer flies as an aircraft does, so it goes into no grinder, and no vehicle crushes it. Upstream's rules take
+# away a soldier's death animations from it, which its image lacks, and ours take away the brute's and the mutation's
+# too: nothing that punches or mutates reaches it in the air, and its image has no animation for either. Nothing left
+# on it reads the condition `human`, so it isn't granted. No gas on the ground reaches it either.
 jumpjet:
+	-Crushable@omni:
 	-Grindable:
 	-Berserkable:
 	-ExternalCondition@berserk:

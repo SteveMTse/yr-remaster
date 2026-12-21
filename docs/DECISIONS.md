@@ -1724,6 +1724,12 @@ whether the import gave a soldier the template.
 
 Amended on 19 December 2026 (M5): `GuardRange` now ends at 16 cells, as far as the original
 looks at most (ModEnc).
+A soldier whom vehicles can't crush was proof against the battle fortress too, where the
+original's crushes whatever isn't `OmniCrushResistant` (ModEnc). Every soldier now has a
+second `Crushable`, in the crush class that only the fortress's locomotor names, and a
+second `[[flag_inherit]]` row switches that off by the template `^OmniCrushResistant`. The
+locomotor no longer names the class `infantry`: the engine would tell a soldier in two of
+its classes twice that it comes.
 
 ## D-093 — The psychic sensor becomes the Yuri side's radar (2026-12-16, M4)
 Context: upstream's `napsis` is a Soviet building of the Support queue that sees cloaked
