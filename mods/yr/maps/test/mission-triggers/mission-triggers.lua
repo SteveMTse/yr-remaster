@@ -50,7 +50,9 @@
                             but not from its own;
      rides-away             one who vanishes with the car that he has got into isn't lost;
      springs-for-all        a tag for all of its carriers waits for each that is left, and then acts on all, once;
-     springs-once           a tag that springs once has sprung for good;
+     springs-once           a tag that springs once has sprung for good,
+     springs-once-more      unless a team comes that is to carry it: then it does once more, also for who comes onto a
+                            cell of the tag's;
      goes-with-the-form     a vehicle that becomes a building isn't destroyed, and the building carries its tag;
      one-after-the-other    a soldier who comes springs one trigger of a chain, and none that this one enables;
      acts-on-triggers       one that is taken out of the game can't be enabled, one that is disabled can be sprung, and
@@ -103,7 +105,7 @@
 -- luacheck: read globals ForSale Shelter SleepersTarget PeacefulTarget Secured SecuredsCaptor
 -- luacheck: read globals Controlled Controller Decoy TakersPlant TakersTower TaxisController Rider Ride
 -- luacheck: read globals YardsCaptor TakenRider TakenCar TakenCarsController GivenRider GivenCar GivenRidersController
--- luacheck: read globals Raided
+-- luacheck: read globals Raided RutWalker
 -- luacheck: read globals Dominated RedsPuppet RedsPuppeteer DominantsPuppet DominantsPuppeteer
 
 Tester = Player.GetPlayer("Tester")
@@ -770,6 +772,33 @@ SpringsOnce = function()
 			Act = function() Hurt(Single) end,
 			Sprang = { ["single-hurt"] = 1 }
 		}
+	})
+end
+
+Watch("rutted")
+SpringsOnceMore = function()
+	local start, cell = RutWalker.Location, RutWalker.Location + CVec.New(3, 0)
+	local function Comes(after, times)
+		return {
+			After = after,
+			Act = function()
+				RutWalker.Move(cell)
+				RutWalker.Move(start)
+			end,
+			Until = function() return HasCome(RutWalker, start) end,
+			Sprang = { ["rutted"] = times }
+		}
+	end
+
+	PlaySteps("springs-once-more", {
+		Comes("a soldier had come over the cell", 1),
+		Comes("he had come again", 1),
+		{
+			After = "a team had come that carries the tag",
+			Act = function() Mission.Force("ruts-come") end,
+			Sprang = { ["rutted"] = 1 }
+		},
+		Comes("he had come once more", 2)
 	})
 end
 
@@ -1522,7 +1551,7 @@ WorldLoaded = function()
 		"captor-enters", "captor-comes-first", "spy-enters", "occupant-enters", "tells-hits-apart",
 		"judged-as-it-was", "tells-ends-apart", "controlled", "given-as-taken", "taken-as-it-deploys",
 		"controlled-in-team", "captured-in-team", "taken-with-rider", "given-with-rider", "vanishes-on-the-way",
-		"dominated", "rides-away", "springs-for-all", "springs-once", "goes-with-the-form",
+		"dominated", "rides-away", "springs-for-all", "springs-once", "springs-once-more", "goes-with-the-form",
 		"one-after-the-other", "acts-on-triggers", "low-power", "credits", "factories", "losses", "none-left", "types",
 		"built", "bridge-falls", "crate", "blast", "gives-carriers", "destroys-carriers", "sells-carrier",
 		"empties-carrier", "wakes-carriers", "discovery", "camera", "shows-all", "countdown", "clocks", "tech-level",
@@ -1534,7 +1563,7 @@ WorldLoaded = function()
 			EntersCell, StandsThereAlready, FliesOver, DrivesOver, Selected, CrossesLines, CaptorEnters,
 			CaptorComesFirst, SpyEnters, OccupantEnters, TellsHitsApart, JudgedAsItWas, TellsEndsApart, IsControlled,
 			GivenAsTaken, TakenAsItDeploys, IsControlledInTeam, IsCapturedInTeam, IsTakenWithRider, IsGivenWithRider,
-			VanishesOnTheWay, IsDominated, RidesAway, SpringsForAll, SpringsOnce, GoesWithTheForm,
+			VanishesOnTheWay, IsDominated, RidesAway, SpringsForAll, SpringsOnce, SpringsOnceMore, GoesWithTheForm,
 			OneAfterTheOther, ActsOnTriggers, LowPower, Credits, Factories, Losses, NoneLeft, Types, Built, BridgeFalls,
 			Crate, Blast, GivesCarriers, DestroysCarriers, SellsCarrier, EmptiesCarrier, WakesCarriers, Discovery,
 			MovesCamera, ShowsAll, Countdown, Clocks, TechLevel, Difficulty, Variables, WaitsForVariable, PlayerWins

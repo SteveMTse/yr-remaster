@@ -2959,3 +2959,21 @@ Rejected: to spare the units that have an order just then. That source doesn't, 
 soldier who is on his way would wait until he has arrived.
 Consequences: a script may call away a unit that the player is just using. Most have it flash or go
 on as it is.
+
+## D-218 — A team that comes again has its spent tag anew (2026-12-21, M8)
+Context: some of the original's missions have a team come again each time that it is lost, by a
+trigger that springs once, and end that by another. Ours had such a trigger spring for the first
+loss alone. In the source of the first Red Alert each team is given a trigger of its own as it is
+made. In the community's headers of Yuri's Revenge (YRpp, `TagClass::GetInstance`) a tag is found by
+its type, or made if there is none.
+Decision: a team gets its type's tag as it is, or made anew if it has sprung for the last time or is
+just doing so. What actions have done to a trigger before that holds for the one made in its place:
+one that is disabled or destroyed stays so, and one that is enabled does too.
+Rejected: a tag of its own for every team, as in the first game's source. One of the missions
+enables a trigger before the team comes that carries it, which would leave a trigger made with the
+team as the map has it, disabled. And what waits for a time would spring once for each team.
+Triggers made anew as the map has them: a mission that ends the coming of a team may do so in the
+moment in which none is there, and the next would bring the trigger back.
+Consequences: teams that are there at once share a tag. If it springs once, it does so for the first
+of them, and if it springs once for all of its carriers, it waits for the members of each. A trigger
+that brings back its own team has to be disabled, destroyed or left without that action to end it.

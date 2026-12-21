@@ -35,6 +35,10 @@
      stops-drawing             told to stop, it makes no team for those that it lost,
      draws-again               until it is told to begin again;
      gives-up-unfilled         a team that lacks somebody whom the house can't get lets the others go after a while;
+     gives-teams-away          one that its script gives to another house no longer counts among those that the first
+                               may have at once,
+     learns-from-given         and the success that it has there makes the first house draw the same trigger again,
+     counts-given-to-limit     but it still counts among those of its type, of which there may be no more;
      fires-at-target           a superweapon that a trigger charges is fired at once, where a trigger has it aim;
      fires-at-dearest          with neither, it is fired as soon as the time is over that a trigger gave it, at the
                                dearest of the enemy's buildings;
@@ -329,6 +333,35 @@ GivesUpUnfilled = function()
 	end)
 end
 
+-- Each team takes one of the four, and the house may have two of the kind, three in all and four of the type. Once it
+-- has a dog as well, keeps holds too, which is by far the likelier trigger as long as no team has had a success.
+GivesTeamsAway = function()
+	local giver = Player.GetPlayer("Giver")
+	Mission.Force("giver-begins")
+	Await("gives-teams-away", function() return #OwnedBy("Giver", "e2") == 0 end, function()
+		local given = OwnedBy("Bystander", "e2")
+		TestMap.Report("gives-teams-away", #given == 4, "all of its soldiers are the other house's")
+
+		-- With its only member, the team is over.
+		given[1].Kill()
+		Trigger.AfterDelay(DateTime.Seconds(1), function()
+			Actor.Create("adog", true, { Owner = giver, Location = CPos.New(156, -41) })
+			local last = Actor.Create("e2", true, { Owner = giver, Location = CPos.New(160, -41) })
+			Await("learns-from-given", function() return last.Owner ~= giver or Mission.Local(43) end, function()
+				TestMap.Report("learns-from-given", not Mission.Local(43),
+					"the team that keeps its soldier came first: " .. tostring(Mission.Local(43)))
+
+				-- Four teams of the type are there again, all the other house's, so gives-away can't make a fifth, though
+				-- its success has made it the likelier trigger.
+				local kept = Actor.Create("e2", true, { Owner = giver, Location = CPos.New(160, -41) })
+				Await("counts-given-to-limit", function() return kept.Owner ~= giver or Mission.Local(43) end, function()
+					TestMap.Report("counts-given-to-limit", kept.Owner == giver, "the soldier was given away")
+				end, "no team has taken the soldier")
+			end, "no team has taken the last soldier")
+		end)
+	end, "it has kept some of its soldiers")
+end
+
 FiresSuperweapon = function()
 	Mission.Force("aim")
 	Mission.Force("charge")
@@ -569,8 +602,8 @@ WorldLoaded = function()
 		"builds-in-order", "builds-nearby", "builds-all", "rebuilds", "builds-walls", "rebuilds-wall", "repairs",
 		"sells-unrepaired", "sells-lost",
 		"spares", "draws-when-told", "keeps-few-defenders", "waits-for-condition", "keeps-to-most",
-		"leaves-others-triggers", "stops-drawing", "draws-again", "gives-up-unfilled",
-		"fires-at-target", "fires-at-dearest", "goes-on-uncurtained",
+		"leaves-others-triggers", "stops-drawing", "draws-again", "gives-up-unfilled", "gives-teams-away",
+		"learns-from-given", "counts-given-to-limit", "fires-at-target", "fires-at-dearest", "goes-on-uncurtained",
 		"waits-for-curtain", "shifts-team", "sells-out", "crews-hunt", "drops-ground", "makes-enemies",
 		"captures-from-former", "creates-building", "restores-buildings", "changes-hands", "frees-captives",
 		"destroys-ships", "destroys-land-units", "destroys-buildings", "destroys-everything", "loses-member",
@@ -583,8 +616,8 @@ WorldLoaded = function()
 	Trigger.AfterDelay(1, function()
 		Utils.Do({
 			BuildsForTeam, ReplacesMiner, BuildsBase, BuildsWalls, Mends, Sells, DrawsTeams, GivesUpUnfilled,
-			FiresSuperweapon, CurtainsTeam, ShiftsTeam, SellsOut, DropsGround, MakesEnemies, GivesAndTakes, FreesCaptives,
-			Destroys, LosesMember, LeavesPersonsPower
+			GivesTeamsAway, FiresSuperweapon, CurtainsTeam, ShiftsTeam, SellsOut, DropsGround, MakesEnemies, GivesAndTakes,
+			FreesCaptives, Destroys, LosesMember, LeavesPersonsPower
 		}, function(scene) scene() end)
 	end)
 end

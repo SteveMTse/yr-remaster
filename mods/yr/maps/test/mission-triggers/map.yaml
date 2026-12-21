@@ -453,6 +453,11 @@ Actors:
 	Raided: gapowr
 		Owner: Blue
 		Location: 136,-88
+	RutWalker: e2
+		Owner: Red
+		Location: 78,-6
+		MissionUnit:
+			Posture: Sleep
 	Dominator: yappet
 		Owner: Dominant
 		Location: 20,4

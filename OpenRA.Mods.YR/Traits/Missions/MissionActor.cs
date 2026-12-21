@@ -266,7 +266,8 @@ namespace OpenRA.Mods.YR.Traits
 			if (isTaken)
 				BeTaken(oldOwner, master);
 
-			var left = Team;
+			// One stays in a team that goes over to the new house as a whole.
+			var left = Team != null && Team.Owner != newOwner ? Team : null;
 			var joined = isTaken ? master.TraitOrDefault<MissionActor>()?.Team : null;
 			if (left == null && joined == null)
 				return;
@@ -390,7 +391,7 @@ namespace OpenRA.Mods.YR.Traits
 			if (Team == null)
 				return;
 
-			if (Tag != null && Tag == TagOf(Team) && !mission.Houses.IsPersons(Team.Owner))
+			if (Tag != null && Tag == Team.Tag && !mission.Houses.IsPersons(Team.Owner))
 				Carry(null);
 
 			Team.Leave(self);
@@ -400,16 +401,10 @@ namespace OpenRA.Mods.YR.Traits
 		void TakeUpIn(MissionTeam team)
 		{
 			Team = team;
-			var tag = TagOf(team);
-			if (tag != null)
-				Carry(tag);
+			if (team.Tag != null)
+				Carry(team.Tag);
 
 			posture?.Take(team.Info.IgnoresAttacks ? Posture.Guard : Posture.AreaGuard);
-		}
-
-		MissionTag TagOf(MissionTeam team)
-		{
-			return team.Info.Tag != null ? mission.State.Tag(team.Info.Tag) : null;
 		}
 
 		MissionMoment MomentOf(Occurrence occurrence, Actor source, Player sourceOwner, Player carrierOwner)

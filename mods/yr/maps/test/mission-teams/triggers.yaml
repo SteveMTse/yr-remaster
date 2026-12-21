@@ -51,7 +51,9 @@ World:
 			185: 50,22
 			190: 64,20
 			191: 71,20
-			195: 78,20
+			195: 92,-37
+			196: 99,-37
+			197: 106,-37
 			210: 88,22
 			220: 100,20
 			221: 108,20
@@ -418,6 +420,16 @@ World:
 						Actions:
 							0: Reinforce
 								Team: defect
+			defector-gone:
+				Repeat: Always
+				Triggers:
+					defector-gone:
+						House: Red
+						Events:
+							0: Destroyed
+						Actions:
+							0: SetLocal
+								Variable: 198
 			settle:
 				Repeat: Always
 				Triggers:
@@ -965,7 +977,18 @@ World:
 					0: Guard
 						Tenths: 1
 					1: ChangeHouse
-						House: Blue
+						House: Haven
+					2: MoveTo
+						Waypoint: 196
+					3: Unload
+					4: SetLocal
+						Variable: 196
+					5: Guard
+						Tenths: 1
+					6: MoveTo
+						Waypoint: 197
+					7: SetLocal
+						Variable: 197
 			settle:
 				Steps:
 					0: Deploy
@@ -1366,9 +1389,13 @@ World:
 				Waypoint: 190
 			defect:
 				House: Red
-				Members: e2, htk
+				Members: flakt, htk
 				Script: defect
 				Waypoint: 195
+				Tag: defector-gone
+				ArrivesLoaded: true
+				IgnoresAttacks: true
+				ReplacesLosses: true
 			settle:
 				House: Red
 				Members: amcv

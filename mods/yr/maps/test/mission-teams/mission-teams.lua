@@ -60,7 +60,9 @@
                                their counting among its buildings; an engineer stays outside;
      enters-grinder            a soldier and a vehicle go into its grinder, which pays the house;
      goes-round                a script that jumps back to its first line has the team go round;
-     changes-house             a team becomes another house's;
+     changes-house             a team becomes another house's, whoever rides with it too, and goes on as that one's:
+                               its members stand and carry its tag as before, and a loss is made good from the new
+                               house's units;
      settles-and-vanishes      a construction vehicle deploys into its yard, which is then the member that vanishes;
      breaks-up                 a team that is broken up as it comes stands where it came;
      goes-on-off-map           a waypoint off the map keeps nobody;
@@ -105,11 +107,13 @@
 -- luacheck: read globals HarmlessSoldier FirstPrize NobodysPlant SecondPrize NearSleeper FarSleeper OrderedSoldier
 -- luacheck: read globals SpareSoldier OwnBarracks OwnYuri TakenSoldier Fortress StandingYard MainlandPrey ThirdSleeper
 -- luacheck: read globals FreedSoldier EnemyYuri OwnMover SpareMover NearFortress FarBunker EscortsPrey
+-- luacheck: read globals RedsOwn HavensOwn
 
 Neutral = Player.GetPlayer("Neutral")
 Red = Player.GetPlayer("Red")
 Blue = Player.GetPlayer("Blue")
 Green = Player.GetPlayer("Green")
+Haven = Player.GetPlayer("Haven")
 Hunter = Player.GetPlayer("Hunter")
 Stalker = Player.GetPlayer("Stalker")
 Runner = Player.GetPlayer("Runner")
@@ -808,13 +812,25 @@ GoesRound = function()
 	end)
 end
 
+-- The car comes with the soldier aboard. The one that Red has of his kind stands nearer to the team than Haven's.
 ChangesHouse = function()
+	local case = "changes-house"
 	Bring("defect", 195, function(team)
-		TestMap.WaitFor("changes-house", function()
-			return Utils.All(team, function(a) return a.Owner == Blue end)
-		end, SceneTimeout, function()
-			TestMap.Report("changes-house", #team == 2, #team .. " units became the other house's")
-		end, "not all of them changed sides")
+		local car = team[1]
+		WhenSet(case, 196, function()
+			local others = Utils.Where(Haven.GetActorsByType("flakt"), function(a) return a ~= HavensOwn end)
+			local changed = #team == 1 and #others == 1 and car.Owner == Haven and IsNear(car, 196)
+			local stand = Utils.All({ car, others[1] }, function(a) return a.Stance == "Defend" end)
+			local lost = Mission.Local(198)
+			Utils.Do(others, function(a) a.Kill() end)
+			WhenSet(case, 197, function()
+				local came = AreNear({ car, HavensOwn }, 197) and not IsNear(RedsOwn, 197)
+				TestMap.Report(case, changed and stand and not lost and Mission.Local(198) and came,
+					"both changed sides: " .. tostring(changed) .. ", stand as before: " .. tostring(stand) ..
+					", counted as lost by that: " .. tostring(lost) .. ", by his death: " .. tostring(Mission.Local(198)) ..
+					", and the new house's soldier came for him: " .. tostring(came))
+			end)
+		end)
 	end)
 end
 

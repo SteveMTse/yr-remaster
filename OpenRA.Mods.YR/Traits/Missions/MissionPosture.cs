@@ -121,7 +121,13 @@ namespace OpenRA.Mods.YR.Traits
 		void INotifyOwnerChanged.OnOwnerChanged(Actor self, Player oldOwner, Player newOwner)
 		{
 			chosen = null;
-			if (houses != null)
+			if (houses == null)
+				return;
+
+			// The engine has it stand as a unit of its new owner's does, also one whose whole team went over with it.
+			if (member.Team != null)
+				Take(Posture);
+			else
 				TakeDefault();
 		}
 

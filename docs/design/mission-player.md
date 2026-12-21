@@ -91,9 +91,12 @@ keeps the carriers until the actions have run, since some of those are for them:
 gone without having met the event isn't waited for, but springs nothing by that either.
 
 **Enabled.** A trigger that is disabled looks at nothing and remembers nothing. Enabling one that is enabled already
-changes nothing, and one that is gone can't be enabled. One that is forced runs its actions at once, whatever its events
-say and whether it is enabled or not, and then its tag goes the way of its repeat. One without events never springs by
-itself, but waits for another to force it. A trigger that is running its actions can't spring again inside them.
+changes nothing. The community's headers of Yuri's Revenge (YRpp, `TriggerClass::Enable`) have that start its clock
+again, but then one of the original's own missions couldn't be won as it means to be: a trigger that repeats would start
+the clock of the one that wins it over and over. One that is gone can't be enabled. One that is forced runs its actions
+at once, whatever its events say and whether it is enabled or not, and then its tag goes the way of its repeat. One
+without events never springs by itself, but waits for another to force it. A trigger that is running its actions can't
+spring again inside them.
 
 **Whose.** Every trigger has a house. "Its credits", "no factory left" and the counts of what was lost speak of that
 house; an event with a house of its own speaks of that one. Where a house has to bring the event about, as in
@@ -304,10 +307,17 @@ reports an action for which there is neither.
   with the first order that has it do something, as in Red Alert's source; how to stand is no such order. One that
   becomes something else, as a vehicle that deploys into a building does, stays in it as that. A team that replaces its
   losses recruits again; a team without members is gone.
+- **A team that changes its house** (`ChangeHouse`) goes over with all its members, and on with its script as the new
+  house's. The original's own missions show that it does: some of their scripts give a team to another house first, and
+  then send it on, or set the variable that the mission waits for. It no longer counts among those that its first house
+  may have at once.
 - **At the end of its script** a team breaks up. Its members stay where they are, in their house's posture, and may
   join another team.
-- **Its tag**, if the type has one, is carried by every member. Who leaves gives it back, unless the player commands
-  the team's house, as in Red Alert's source.
+- **Its tag**, if the type has one, is carried by every member. Who leaves gives it back, unless the player commands the
+  team's house, as in Red Alert's source. A tag that has sprung for the last time, or is just doing so, is made anew for
+  a team that is made then: some of the original's missions have a team come again each time that it is lost, until a
+  trigger ends that. Its clocks start again, and a trigger that an action has enabled, disabled or taken out of the game
+  is so in the new one too. Who carried the old one keeps it, and nothing springs for them any more (D-218).
 
 **How many.** A type names how many of its teams there may be at one time, whichever houses made them. Only a house
 that makes teams by itself asks; what an action makes or brings in is made.
@@ -348,7 +358,7 @@ it doesn't search in every tick.
 | | `JumpToLine` (`Line`) | — | at once; the next is that line, of which the first is 1 |
 | | `SetLocal`, `ClearLocal` (`Variable`), `RegisterSuccess` | — | at once |
 | | `DeleteTeam` | vanish | at once |
-| | `ChangeHouse` (`House`) | change hands | at once; the team is over |
+| | `ChangeHouse` (`House`) | change hands, and their team with them | at once |
 | | `ChangeScript` (`Script`) | — | at once; the next is the first of the other script, and what follows in this one is never taken |
 | `TransportSteps.cs` | `LoadOntoTransport` | board those of the members that can carry them | nobody is on the way aboard |
 | | `WaitUntilLoaded` | — | at once, since `LoadOntoTransport` has waited already |
@@ -467,7 +477,8 @@ is no selection of the player's, and no order goes out for it.
 Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 
 - `MissionState`: the mission apart from the world. `Now`, `Random`, `Locals`, `Globals`, `Countdown`, `Tag(id)`,
-  `Trigger(id)` (null where the difficulty lacks it), `Raise(tag, moment)`, `RaiseAt(cells, moment)` with the tags on
+  `TagForTeam(id)` (for a team that is made now, anew where the tag is spent), `Trigger(id)` (null where the difficulty
+  lacks it), `Raise(tag, moment)`, `RaiseAt(cells, moment)` with the tags on
   those cells, `RaiseWithAll(moment)`, `Tick()`; `Sprung`, an event raised before a trigger's actions run; `End()`,
   `IsOver`.
 - `MissionGoals`: `End(isWon)`. `MissionGoalBook` is its logic apart from the world: `Note(trigger)`, `Win()`,
@@ -478,7 +489,9 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 - `MissionEvent`: `ListensTo`, `IsCondition` (a variable check), `StartClock(state)`, `IsMet(trigger, in moment)`.
 - `MissionAction`: `Run(trigger)`.
 - `MissionTrigger`: `Info`, `Tag`, `State`, `Mission` (the trait), `Enable()`, `Disable()`, `Destroy()`, `Run()`.
-- `MissionTag`: `Info`, its triggers, its carriers; `Attach(actor)`, `Detach(actor)`, `Force(trigger)`.
+- `MissionTag`: `Info`, its triggers, its carriers; `Attach(actor)`, `Detach(actor)`, `Force(trigger)`; `IsSpent` once
+  it springs for the last time, and `IsOver` once that is through. The ID stands for the tag that was made last, so
+  whoever watches a cell asks for the tag as something happens there.
 - `MissionTriggers`: `State`, `Census`, `Human` (the player's house), `House(name)`, `Means(name, player)`,
   `Waypoint(number)`, `ChangeExplored(change)` (what an action does to the player's shroud); the traits beside it,
   `Teams`, `Houses`, `Goals`, `View` and `Sounds`, for the actions.
@@ -501,9 +514,9 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
   `MemberStep` gives each member a part, in `Act(team, member)`, and is done once nobody is at one any more. Its parts
   say whether a member has to move for one (`HasToMove`), is near enough (`IsCloseEnough`), did it (`IsThrough`) and
   waits as long as it takes (`IsPatient`). `Standstill` counts the looks in which a unit got nowhere.
-- `MissionTeam`: `Info`, `Owner`, `State`, `Teams` (the trait), `Members`, `Lacking`, `JumpTo(line)`, `Follow(script)`,
-  `Succeed()`, `End()`, `IsCommanding` (whether an order that a member gets now is the team's), `SetToWork(member)`
-  (has a member begin its part of the step anew).
+- `MissionTeam`: `Info`, `Owner`, `Tag` (what its members carry), `State`, `Teams` (the trait), `Members`, `Lacking`,
+  `JumpTo(line)`, `Follow(script)`, `GoOverTo(house)`, `Succeed()`, `End()`, `IsCommanding` (whether an order that a
+  member gets now is the team's), `SetToWork(member)` (has a member begin its part of the step anew).
 - `MissionTeams`: `Type(id)`, `Script(id)`, `Create(type, owner)`, `Reinforce(type, owner, cell, byChronosphere)`,
   `Destroy(type)`, `Teams`, `IsNear(actor, cell)`, `SetDown(unit, cell)` (false without a free cell near),
   `ShowChronosphere(position)`.
@@ -816,7 +829,7 @@ How a mission's map, its rules, its players and its ground come from the player'
 | Another side takes a house in the street that soldiers hold | they are lost, and the house isn't, for theirs or for whose it was | test map |
 | A vehicle becomes a building in the tick in which a controller takes it over | it isn't lost, and the building is its house's. The dominator's take, a tick after its blast, counts it as lost in that tick, though the building stays its house's | test map, for a controller |
 | A trigger or a script gives a carrier to another house, or it is freed from control | it isn't lost, and keeps its tag, but for a team's | test map |
-| It gives away one whose mind somebody controls, or a transport with such a one aboard | that one stays under control, isn't lost once more, and goes back to its first owner once it is free | test map |
+| It gives away one whose mind somebody controls, or a transport with such a one aboard | that one stays under control, isn't lost once more, and goes back to its first owner once it is free | test maps |
 | It gives away all that a house has, its controllers among it | those free whom they control, who go back to their first owners (D-058) | test map |
 | A carrier goes into a building for good | only `Destroyed` counts it as lost, once | unit test, test map |
 | A carrier vanishes by a script, though it is about to go into a building, or with the transport that it is in, its team being the player's own or not | it isn't lost, and carries the tag no more | test map |
@@ -846,6 +859,8 @@ How a mission's map, its rules, its players and its ground come from the player'
 | They send off a unit of a second house that they command | the same as with their own: it leaves its team, which doesn't take it back, and keeps the team's tag | test map `mission-second-house` |
 | They select a unit of a friend's whom they don't command, and click | nothing | the same |
 | A member's transport dies with it aboard | it dies too, as everywhere | test map |
+| A script gives its team to another house, some of it aboard a transport | everybody stays in the team, with its tag and as it has them stand; it isn't lost; what it lacks it takes from the new house, unless the player commands that | unit test, test map |
+| A house of the computer's gives away a team that it made by itself | it may make another in its place, unless there are as many of the type by then as there may be, whosever they are; how the team ends counts for the trigger that had it made | test map |
 | A team's target changes hands or dies | the step looks for another, or is done | test map |
 | `TeleportAll` moves a team on its way | its members go on from there to where the script sent them, once all of them are there | test map |
 | It moves a unit that guards the area around its post, or a miner | the unit's post is where it stands then; the miner looks for ore around that, not around its refinery | test map |
@@ -863,6 +878,9 @@ How a mission's map, its rules, its players and its ground come from the player'
 | A script hands its team to another in its last step, or two hand it to each other | the team isn't over; it comes to the other's first step a tick later | unit test, test map |
 | The view or the chronosphere is to come to a team of which nobody is on the map, as all ride in a transport that isn't one of them | neither does, and the superweapon keeps its charge | test map |
 | Two teams ask for the same unit | the one with the higher priority gets it, if the other's type lets it go | test map |
+| A trigger that springs once has its own team made again | the new team has its tag anew, and is lost to it as the first was | unit test, test map |
+| Two teams that are there at once have a tag that springs once | it springs for the first that something happens to, and for a team that is made after that; one that springs once for all of its carriers waits for the members of both | unit test |
+| A trigger enables, disables or destroys a trigger of a team's tag, or destroys the tag, be it before the tag springs, once it has, or as it does | that holds for whatever team is made later | unit test |
 | An action breaks up a team in the tick that brought it in | its members arrive all the same, in no team | test map |
 | The house of a team is defeated | its teams play on | — |
 | Something stands for long where a house's plan has a wall | the house pays for no wall there, goes on with the rest of the plan, and puts that one up once there is room | test map |

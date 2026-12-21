@@ -23,9 +23,6 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		public readonly MissionTeamInfo Info;
 
-		/// <summary>The house that the team belongs to; null in a unit test.</summary>
-		public readonly Player Owner;
-
 		/// <summary>The mission's time and variables.</summary>
 		public readonly MissionState State;
 
@@ -34,6 +31,9 @@ namespace OpenRA.Mods.YR.Missions
 
 		/// <summary>The mission's tick in which the team was made.</summary>
 		public readonly int MadeAt;
+
+		/// <summary>The tag that the members carry, or null.</summary>
+		public readonly MissionTag Tag;
 
 		readonly bool startsWhenFull;
 		readonly List<Actor> members = new();
@@ -58,10 +58,14 @@ namespace OpenRA.Mods.YR.Missions
 			Owner = owner;
 			Teams = teams;
 			MadeAt = state.Now;
+			Tag = info.Tag != null ? state.TagForTeam(info.Tag) : null;
 			this.startsWhenFull = startsWhenFull;
 			steps = script?.Steps ?? Array.Empty<MissionStep>();
 			lacking = new List<string>(info.Members);
 		}
+
+		/// <summary>The house that the team belongs to; null in a unit test.</summary>
+		public Player Owner { get; private set; }
 
 		/// <summary>The members, in the order in which they joined.</summary>
 		public IReadOnlyList<Actor> Members => members;
@@ -140,6 +144,14 @@ namespace OpenRA.Mods.YR.Missions
 		{
 			steps = script.Steps;
 			next = 0;
+		}
+
+		/// <summary>Has the team go over to another house with all its members, and on with its script as that house's.</summary>
+		public void GoOverTo(Player house)
+		{
+			Owner = house;
+			foreach (var member in members)
+				member.Trait<MissionActor>().GiveTo(house);
 		}
 
 		/// <summary>Counts what the team does as a success, for the AI trigger that had it made.</summary>

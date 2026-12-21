@@ -1,10 +1,12 @@
 # The triggers of this map, written as the importer writes a mission's (docs/design/mission-player.md). The script of the
-# map springs each of them, but for those that wait for the loss of a walker.
+# map springs each of them, but for those that wait for the loss of a walker or of the guest.
 World:
 	MissionTriggers:
 		Waypoints:
 			1: 60,-40
 			2: 72,-52
+			3: 104,-64
+			4: 90,-50
 			5: 64,-24
 			6: 54,-14
 		Tags:
@@ -24,6 +26,17 @@ World:
 						Events:
 							0: Destroyed
 						Actions:
+			called-up:
+				Repeat: Always
+				Triggers:
+					called-up:
+						House: Second
+						Events:
+						Actions:
+							0: ClearLocal
+								Variable: 3
+							1: CreateTeam
+								Team: called-up
 			called-elsewhere:
 				Triggers:
 					called-elsewhere:
@@ -32,6 +45,15 @@ World:
 						Actions:
 							0: CreateTeam
 								Team: called-elsewhere
+			guest:
+				Triggers:
+					guest-taken:
+						House: Second
+						Events:
+							0: Destroyed
+						Actions:
+							0: CreateTeam
+								Team: handed-over
 			controllers:
 				Triggers:
 					controllers:
@@ -60,10 +82,20 @@ World:
 						Waypoint: 2
 					3: SetLocal
 						Variable: 2
+			called-up:
+				Steps:
+					0: MoveTo
+						Waypoint: 4
+					1: SetLocal
+						Variable: 3
 			called-elsewhere:
 				Steps:
 					0: MoveTo
 						Waypoint: 5
+			handed-over:
+				Steps:
+					0: ChangeHouse
+						House: Friend
 			controllers:
 				Steps:
 					0: Attack
@@ -80,11 +112,21 @@ World:
 				Waypoint: 1
 				ReplacesLosses: true
 				Tag: walker-dies
+			called-up:
+				House: Second
+				Members: e1
+				Script: called-up
+				Waypoint: 3
+				Tag: guest
 			called-elsewhere:
 				House: Second
 				Members: e1
 				Script: called-elsewhere
 				Group: 6
+			handed-over:
+				House: Foe
+				Members: e1
+				Script: handed-over
 			controllers:
 				House: Second
 				Members: yuri

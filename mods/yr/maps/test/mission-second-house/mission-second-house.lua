@@ -18,6 +18,10 @@
      leaves-its-team       a tank of Second's whose team waits goes where the player sends it, while its mate goes on
                            with the script; it keeps the tag that the team gave it, and the team doesn't take it back,
                            though its type replaces who is lost;
+     comes-home            a team of Second's calls up a soldier whom the player has sent somewhere. A controller of
+                           Foe's takes him, a script gives him to Friend, and he is Second's again once the controller
+                           is dead. Called up once more, he is lost to the team's tag as before, though that springs
+                           only once: the new team has it anew;
      trains-for-nobody     whom the player trains in Second's barracks isn't meant for its team of another group that
                            lacks one;
      leaves-taken-over     whom a member of a team of Second's takes over doesn't join it, though its type wants that;
@@ -25,9 +29,10 @@
 ]]
 
 -- The actors that the map places.
--- luacheck: read globals OwnTank SecondsTank FriendsTank OwnFlyer SpareSoldier CalledTank SecondsBarracks
+-- luacheck: read globals OwnTank SecondsTank FriendsTank OwnFlyer Guest SpareSoldier FirstYuri SecondYuri CalledTank
+-- luacheck: read globals SecondsBarracks
 
-local Tester, Second = Player.GetPlayer("Tester"), Player.GetPlayer("Second")
+local Tester, Second, Friend = Player.GetPlayer("Tester"), Player.GetPlayer("Second"), Player.GetPlayer("Friend")
 
 -- Who was sent to a cell stands within so many of it in the end, others being there too.
 local Beside = 3
@@ -167,6 +172,52 @@ LeavesItsTeam = function()
 	})
 end
 
+Watch("guest-taken")
+ComesHome = function()
+	local place = CPos.New(102, -70)
+	local spot = SpareSoldier.Location
+	local isPicked
+	local function CallUp(after)
+		return {
+			After = after,
+			Act = function() Mission.Force("called-up") end,
+			Until = function() return Mission.Local(3) end,
+			Holds = function() return IsAt(Guest, Mission.Waypoint(4)) and SpareSoldier.Location == spot end
+		}
+	end
+
+	local function TakeAway(after, controller, times)
+		return {
+			After = after,
+			Act = function() controller.Attack(Guest, true, true) end,
+			Until = function() return Guest.Owner == Friend end,
+			Sprang = { ["guest-taken"] = times }
+		}
+	end
+
+	PlaySteps("comes-home", {
+		{
+			After = "the player had clicked on a soldier to send him off",
+			Act = function()
+				isPicked = Pick(Guest)
+				Controls.Click(place)
+			end,
+			Until = function() return IsAt(Guest, place) end,
+			Holds = function() return isPicked end
+		},
+		CallUp("a team had called him up"),
+		TakeAway("a controller had taken him, and a script had given him to a third house", FirstYuri, 1),
+		{
+			After = "the controller had died",
+			Act = function() FirstYuri.Kill() end,
+			Until = function() return Guest.Owner == Second end,
+			Sprang = { ["guest-taken"] = 1 }
+		},
+		CallUp("a team had called him up again"),
+		TakeAway("another controller had taken him", SecondYuri, 2)
+	})
+end
+
 TrainsForNobody = function()
 	local isOver
 	PlaySteps("trains-for-nobody", {
@@ -215,7 +266,7 @@ end
 WorldLoaded = function()
 	TestMap.Start("mission-second-house", {
 		"box-takes-both", "both-obey", "friend-stays", "group-holds-both", "click-selects-other", "leaves-its-team",
-		"trains-for-nobody", "leaves-taken-over", "builds-nothing"
+		"comes-home", "trains-for-nobody", "leaves-taken-over", "builds-nothing"
 	})
 
 	TestMap.Look(CPos.New(70, -34))
@@ -223,7 +274,8 @@ WorldLoaded = function()
 	-- The mission begins in the tick after the one that loads the script.
 	Trigger.AfterDelay(1, function()
 		Utils.Do({
-			BoxTakesBoth, GroupHoldsBoth, ClickSelectsOther, LeavesItsTeam, TrainsForNobody, LeavesTakenOver, BuildsNothing
+			BoxTakesBoth, GroupHoldsBoth, ClickSelectsOther, LeavesItsTeam, ComesHome, TrainsForNobody, LeavesTakenOver,
+			BuildsNothing
 		}, function(scene) scene() end)
 	end)
 end

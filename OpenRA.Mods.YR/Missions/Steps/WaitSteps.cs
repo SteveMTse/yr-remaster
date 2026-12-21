@@ -62,7 +62,7 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
-	[Desc("The members become another house's, and the team is over.")]
+	[Desc("The team goes over to another house with all its members, and goes on as that house's.")]
 	public sealed class ChangeHouseStep : MissionStep
 	{
 		[FieldLoader.Require]
@@ -72,10 +72,7 @@ namespace OpenRA.Mods.YR.Missions
 
 		public override void Begin(MissionTeam team)
 		{
-			foreach (var member in team.Members)
-				member.Trait<MissionActor>().GiveTo(team.Teams.Mission.House(House));
-
-			team.End();
+			team.GoOverTo(team.Teams.Mission.House(House));
 		}
 	}
 

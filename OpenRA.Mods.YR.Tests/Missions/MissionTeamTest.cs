@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Missions;
 
@@ -239,11 +240,13 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
-		public void ItIsOverOnceItIsAnotherHousesEvenWithoutMembers()
+		public void ItIsNotOverOnceItIsAnotherHouses()
 		{
+			var house = (Player)RuntimeHelpers.GetUninitializedObject(typeof(Player));
 			var team = Team("Guard Tenths=1");
-			MissionRules.Script("ChangeHouse House=Red").Steps[0].Begin(team);
-			Assert.That(team.IsOver, Is.True);
+			team.GoOverTo(house);
+			Assert.That(team.Owner, Is.SameAs(house));
+			Assert.That(team.IsOver, Is.False);
 		}
 
 		[Test]
@@ -308,6 +311,22 @@ namespace OpenRA.Mods.YR.Tests
 			var team = Started(Team("Guard Tenths=10", flag: flag));
 			team.Leave(Second);
 			Assert.That(team.Lacking, Is.EqualTo(replaces ? new[] { "dog" } : Array.Empty<string>()));
+		}
+
+		[Test]
+		public void ItKeepsTheTagThatItWasMadeWith()
+		{
+			mission = MissionRules.Play(MissionRules.Tag("t", "Once", MissionRules.Trigger("a", "Destroyed", "Nothing")));
+			var type = MissionRules.TeamType("e1", "Tag", "t");
+			var first = new MissionTeam(type, null, mission, null, null);
+			Assert.That(first.Tag, Is.SameAs(mission.Tags[0]));
+
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick();
+			var second = new MissionTeam(type, null, mission, null, null);
+			Assert.That(second.Tag, Is.SameAs(mission.Tags[0]));
+			Assert.That(first.Tag, Is.Not.SameAs(second.Tag));
+			Assert.That(Team("Guard Tenths=1").Tag, Is.Null);
 		}
 
 		[Test]

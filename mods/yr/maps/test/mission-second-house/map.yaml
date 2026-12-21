@@ -69,9 +69,22 @@ Actors:
 	OwnFlyer: shad
 		Owner: Tester
 		Location: 73,57
+	Guest: e1
+		Owner: Second
+		Location: 104,-66
 	SpareSoldier: e1
 		Owner: Second
 		Location: 124,-84
+	FirstYuri: yuri
+		Owner: Foe
+		Location: 90,-44
+		MissionUnit:
+			Posture: Sleep
+	SecondYuri: yuri
+		Owner: Foe
+		Location: 96,-50
+		MissionUnit:
+			Posture: Sleep
 	CalledTank: mtnk
 		Owner: Foe
 		Location: 66,-22

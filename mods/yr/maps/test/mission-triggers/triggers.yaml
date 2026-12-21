@@ -17,6 +17,7 @@ World:
 			37: 156,-68
 			38: 136,-97
 			39: 136,-88
+			40: 85,-3
 		Tags:
 			gate:
 				Repeat: Always
@@ -247,6 +248,21 @@ World:
 						Actions:
 							0: Reinforce
 								Team: taxis
+			ruts:
+				Cells: 81,-6
+				Triggers:
+					rutted:
+						Events:
+							0: EnteredBy
+								House: Red
+						Actions:
+			ruts-come:
+				Triggers:
+					ruts-come:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: ruts
 			yard:
 				Repeat: Always
 				Triggers:
@@ -1155,6 +1171,12 @@ World:
 				Script: stays
 				Waypoint: 36
 				Tag: taxis
+			ruts:
+				House: Strider
+				Members: taxi
+				Script: stays
+				Waypoint: 40
+				Tag: ruts
 			settlers:
 				House: Strider
 				Members: amcv

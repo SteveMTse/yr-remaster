@@ -241,29 +241,29 @@ namespace OpenRA.Mods.YR.Traits
 
 		void WatchCells(MissionTag tag)
 		{
-			var cells = tag.Info.Cells;
+			var (id, cells) = (tag.Info.Id, tag.Info.Cells);
 
 			if ((tag.ListensTo & Occurrence.Entered) != Occurrence.None)
 				foreach (var cell in cells)
-					WatchCell(tag, cell, Occurrence.Entered);
+					WatchCell(id, cell, Occurrence.Entered);
 
 			if ((tag.ListensTo & Occurrence.RowCrossed) != Occurrence.None)
 				foreach (var cell in World.Map.AllCells.Where(c => cells.Any(t => t.Y == c.Y)))
-					WatchCell(tag, cell, Occurrence.RowCrossed);
+					WatchCell(id, cell, Occurrence.RowCrossed);
 
 			if ((tag.ListensTo & Occurrence.ColumnCrossed) != Occurrence.None)
 				foreach (var cell in World.Map.AllCells.Where(c => cells.Any(t => t.X == c.X)))
-					WatchCell(tag, cell, Occurrence.ColumnCrossed);
+					WatchCell(id, cell, Occurrence.ColumnCrossed);
 
 			if ((tag.ListensTo & Occurrence.Overflown) != Occurrence.None)
 				foreach (var cell in cells)
 					World.ActorMap.AddProximityTrigger(World.Map.CenterOfCell(cell), OverflightRange, WDist.Zero,
-						a => RaiseIfUnit(tag, a, true, Occurrence.Overflown), null);
+						a => RaiseIfUnit(id, a, true, Occurrence.Overflown), null);
 		}
 
 		// Each cell is watched by itself, so that a unit that stood on one as a trigger was enabled is still noticed on
 		// the next. What drives over a high bridge is on the bridge's own layer above the cell.
-		void WatchCell(MissionTag tag, CPos cell, Occurrence occurrence)
+		void WatchCell(string tag, CPos cell, Occurrence occurrence)
 		{
 			var cells = World.GetCustomMovementLayers().ElementAtOrDefault(CustomMovementLayerType.ElevatedBridge) == null
 				? new[] { cell }
@@ -272,13 +272,13 @@ namespace OpenRA.Mods.YR.Traits
 			World.ActorMap.AddCellTrigger(cells, a => RaiseIfUnit(tag, a, false, occurrence), null);
 		}
 
-		void RaiseIfUnit(MissionTag tag, Actor unit, bool flies, Occurrence occurrence)
+		void RaiseIfUnit(string tag, Actor unit, bool flies, Occurrence occurrence)
 		{
 			// On the first tick the actor map reports everyone who stood there as the mission began, and nobody came.
 			var force = unit.Info.TraitInfoOrDefault<MissionActorInfo>()?.Force ?? MissionForces.None;
 			if (World.WorldTick > 1 && (force & MissionForces.Units) != MissionForces.None
 				&& unit.OccupiesSpace is Aircraft == flies)
-				State.Raise(tag, new MissionMoment(occurrence, source: unit, sourceOwner: unit.Owner));
+				State.Raise(State.Tag(tag), new MissionMoment(occurrence, source: unit, sourceOwner: unit.Owner));
 		}
 	}
 }
