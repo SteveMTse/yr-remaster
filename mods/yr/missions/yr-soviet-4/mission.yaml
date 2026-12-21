@@ -1,0 +1,19 @@
+# Romanov: found, his way cleared, freed again if Yuri takes him, and off by plane.
+World:
+	MissionGoals:
+		Goals:
+			search:
+				Text: csf-mission-findromanov
+				ReachedBy: 0C9E79EC
+			base:
+				Text: csf-mission-destroyyuri04s
+				GivenBy: 0438410C
+				ReachedBy: 0682762C
+			rescue:
+				Text: csf-mission-recoverromanov
+				IsRequired: false
+				GivenBy: 09135C9C
+				ReachedBy: 091357DC
+			airport:
+				Text: csf-mission-takeromanov
+				GivenBy: 09965F3C

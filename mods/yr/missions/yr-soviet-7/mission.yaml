@@ -1,0 +1,6 @@
+# Yuri's fortress.
+World:
+	MissionGoals:
+		Goals:
+			fortress:
+				Text: csf-mission-sov07obj01
