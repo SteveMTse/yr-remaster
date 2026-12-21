@@ -1,6 +1,6 @@
 World:
 	LuaScript:
-		Scripts: yr|scripts/test-map.lua, mission-triggers.lua
+		Scripts: yr|scripts/test-map.lua, yr|scripts/trigger-test.lua, mission-triggers.lua
 	MissionData:
 		Briefing: Regression test for a mission's triggers. Runs by itself and writes its results to lua.log.
 	MissionView:
