@@ -203,7 +203,8 @@ def _named(triggers: Things, kind: str) -> list[str]:
 
 
 def select_triggers(dump: Thing, left_out: list[str]) -> tuple[Things, dict[str, list[str]]]:
-    """The triggers that play, and the tags that lead to one."""
+    """The triggers that play, and the tags that lead to one. Nobody ever has a building that no rules
+    describe, so a trigger that waits for one plays only if another forces it."""
     chains = _chains(dump["tags"], dump["triggers"], left_out)
     led_to = {trigger for chain in chains.values() for trigger in chain}
     forced = {
@@ -212,14 +213,19 @@ def select_triggers(dump: Thing, left_out: list[str]) -> tuple[Things, dict[str,
         for action in trigger["actions"]
         if action["action"] == "force-trigger"
     }
+    undescribed = dump["missing"].get("buildings", [])
     triggers: Things = {}
     for name, trigger in dump["triggers"].items():
+        never = _awaited_buildings(trigger).intersection(undescribed)
+        events = [] if never else trigger["events"]
         if name not in led_to:
             left_out.append(f"trigger {name}: no tag leads to it")
         elif not trigger["difficulties"]:
             left_out.append(f"trigger {name}: it exists in no difficulty")
-        elif trigger["events"] or name in forced:
-            triggers[name] = trigger
+        elif events or name in forced:
+            triggers[name] = {**trigger, "events": events}
+        elif never:
+            left_out.append(f"trigger {name}: it waits for {min(never)}, which no rules describe")
         elif trigger["actions"]:
             raise MissionDataError(f"trigger {name}: it waits for nothing, so nothing would set it off")
         else:
@@ -228,6 +234,15 @@ def select_triggers(dump: Thing, left_out: list[str]) -> tuple[Things, dict[str,
     tags = {tag: [trigger for trigger in chain if trigger in triggers] for tag, chain in chains.items()}
     left_out.extend(f"tag {tag}: it has no trigger" for tag, chain in tags.items() if not chain)
     return triggers, {tag: chain for tag, chain in tags.items() if chain}
+
+
+def _awaited_buildings(trigger: Thing) -> set[str]:
+    """The kinds of building of which a house must have one before the trigger springs."""
+    return {
+        event["building"]
+        for event in trigger["events"]
+        if event["event"] in ("building-built", "building-exists")
+    }
 
 
 def _chains(tags: Things, triggers: Things, left_out: list[str]) -> dict[str, list[str]]:

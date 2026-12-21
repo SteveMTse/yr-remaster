@@ -206,6 +206,10 @@ class NumberedNames:
             raise ValueError(f"no {kind} {number}")
         return names[number]
 
+    def is_described(self, name: str) -> bool:
+        """Whether the map's own rules or the game's say anything of a type, and don't only list it."""
+        return any(rules.section(name) is not None for rules in (self._mission, self._rules))
+
     def automatic(self, skill: int) -> list[str]:
         """What a house of this skill does without being told, by the rules' names, in their order."""
         return [name for name, least in self._automatic if skill >= least]
@@ -501,7 +505,7 @@ class MissionReader:
         for kind, value in zip(meaning.kinds, values, strict=False):
             if kind == "wanted-building":
                 which, building = divmod(_number(value), WANTED)
-                meant["building"] = self._names.name("building", building)
+                meant["building"] = self._position("building", building)
                 meant["which"] = self._word("which", which)
             elif kind != "-":
                 meant[kind] = self._named_value(kind, value)
@@ -522,7 +526,14 @@ class MissionReader:
         return {"cell": _cell_of, "enabled": _flag}.get(kind, _number)(value)
 
     def _position(self, kind: str, number: int) -> str:
-        return ANYONE if kind == "house" and number == EVERY_HOUSE else self._names.name(kind, number)
+        """The name of the thing at a place in its list, noted as missing where it is a building that no rules
+        describe."""
+        if kind == "house" and number == EVERY_HOUSE:
+            return ANYONE
+        name = self._names.name(kind, number)
+        if kind == "building" and not self._names.is_described(name):
+            self._missing.setdefault("buildings", set()).add(name)
+        return name
 
     def _script_at(self, number: int) -> str:
         """The ID of the script that a number means. It counts the game's own, then the map's."""

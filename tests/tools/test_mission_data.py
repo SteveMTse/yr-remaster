@@ -432,6 +432,32 @@ def test_a_trigger_that_s_left_out_doesn_t_take_the_next_with_it() -> None:
     assert _trigger(text, "01000002")[0] == "Name: Then"
 
 
+@pytest.mark.parametrize(
+    ("event", "why"),
+    [
+        ("building-exists", ["trigger 01000002: it waits for TWELL, which no rules describe"]),
+        ("building-built", ["trigger 01000002: it waits for TWELL, which no rules describe"]),
+        ("building-gone", []),
+    ],
+)
+def test_a_trigger_that_waits_for_a_building_which_nobody_can_have_is_left_out(
+    event: str, why: list[str]
+) -> None:
+    dump = _chain(events=[{"event": event, "building": "TWELL"}])
+    assert _converted(dump)[1] == []
+    dump["missing"] = {"buildings": ["TWELL"]}
+    assert _converted(dump)[1] == why
+
+
+def test_a_trigger_that_waits_for_what_nobody_can_have_may_wait_to_be_forced() -> None:
+    dump = _chain(events=[{"event": "building-exists", "building": "TWELL"}])
+    dump["triggers"][TRIGGER]["actions"] = [{"action": "force-trigger", "trigger": "01000002"}]
+    dump["missing"] = {"buildings": ["TWELL"]}
+    text, left_out = _converted(dump)
+    assert left_out == []
+    assert _trigger(text, "01000002")[:4] == ["Name: Then", "House: Blue", "Events:", "Actions:"]
+
+
 def test_a_tag_repeats_once_unless_it_says_otherwise() -> None:
     once, _ = _converted(_dump(tags={TAG: {"repeat": "once"}}))
     assert _block(once, "World", "MissionTriggers", "Tags", TAG)[0] == "Cells: 41,50, 41,51"

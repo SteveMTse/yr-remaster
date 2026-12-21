@@ -698,8 +698,8 @@ A team's flags, and the things that a house does by itself, each give a yes-or-n
 
 **What can't play is left out**, and the tool prints what and why, a line for each:
 
-- a trigger that no tag leads to, one that exists in no difficulty, and one that waits for nothing and does nothing,
-  unless another forces it;
+- a trigger that no tag leads to, one that exists in no difficulty, and, unless another forces it, one that waits for
+  nothing and does nothing or for a house to have a building which only the game's list names: nobody ever has one;
 - a tag without a trigger, also as the `Tag` of a team;
 - an action that names a trigger, tag, team or waypoint which the map doesn't hold or which was left out. A team without
   members counts as one that the map doesn't hold;
