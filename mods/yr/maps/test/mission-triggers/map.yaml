@@ -1,0 +1,383 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Mission triggers
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+	PlayerReference@Red:
+		Name: Red
+		Faction: russia
+		Color: FE1100
+		Enemies: Blue, Losing
+	PlayerReference@Blue:
+		Name: Blue
+		Faction: america
+		Color: 2040C0
+		Allies: Friend
+		Enemies: Red
+	PlayerReference@Friend:
+		Name: Friend
+		Faction: america
+		Color: 40C0C0
+		Allies: Blue
+		Enemies: Red
+	PlayerReference@Ally:
+		Name: Ally
+		Faction: america
+		Color: 80A0FF
+		Allies: Tester
+	PlayerReference@Strider:
+		Name: Strider
+		Faction: america
+		Color: E08020
+	PlayerReference@Dim:
+		Name: Dim
+		Faction: america
+		Color: 903090
+	PlayerReference@Poor:
+		Name: Poor
+		Faction: america
+		Color: 804020
+	PlayerReference@Idle:
+		Name: Idle
+		Faction: america
+		Color: E0E060
+	PlayerReference@Losing:
+		Name: Losing
+		Faction: america
+		Color: 20A030
+		Enemies: Red
+	PlayerReference@Fading:
+		Name: Fading
+		Faction: america
+		Color: C0C0C0
+	PlayerReference@Builder:
+		Name: Builder
+		Faction: america
+		Color: E07040
+
+Actors:
+	GateRunner: e2
+		Owner: Red
+		Location: 60,-52
+	Squatter: e2
+		Owner: Red
+		Location: 76,-52
+	Nighthawk: shad
+		Owner: Red
+		Location: 86,-52
+	SkyWalker: e2
+		Owner: Red
+		Location: 96,-55
+	Walker: e2
+		Owner: Strider
+		Location: 106,-55
+	Prize: gapowr
+		Owner: Blue
+		Location: 124,-56
+	Captor: engineer
+		Owner: Red
+		Location: 124,-51
+	SeizedYard: gacnst
+		Owner: Neutral
+		Location: 110,10
+	YardsCaptor: engineer
+		Owner: Red
+		Location: 110,17
+	Vault: gapowr
+		Owner: Blue
+		Location: 131,-56
+	Thief: spy
+		Owner: Red
+		Location: 131,-51
+	Nest: nabnkr
+		Owner: Red
+		Location: 141,-57
+	Lodger: e2
+		Owner: Red
+		Location: 141,-51
+	Struck: taxi
+		Owner: Blue
+		Location: 152,-52
+	FriendsShooter: e1
+		Owner: Friend
+		Location: 149,-52
+		MissionUnit:
+			Posture: Sleep
+	RedShooter: e2
+		Owner: Red
+		Location: 155,-52
+		MissionUnit:
+			Posture: Sleep
+	Turncoat: taxi
+		Owner: Blue
+		Location: 166,-52
+	RedMarksman: e2
+		Owner: Red
+		Location: 163,-52
+		MissionUnit:
+			Posture: Sleep
+	BlueMarksman: e1
+		Owner: Blue
+		Location: 169,-52
+		MissionUnit:
+			Posture: Sleep
+	Slain: e2
+		Owner: Blue
+		Location: 178,-56
+		MissionUnit:
+			Posture: Sleep
+	Slayer: e2
+		Owner: Red
+		Location: 178,-53
+		MissionUnit:
+			Posture: Sleep
+	Suicide: e2
+		Owner: Blue
+		Location: 182,-56
+		MissionUnit:
+			Posture: Sleep
+	Sold: gapowr
+		Owner: Blue
+		Location: 185,-56
+	Vanished: e2
+		Owner: Blue
+		Location: 189,-56
+		MissionUnit:
+			Posture: Sleep
+	GuardA: e2
+		Owner: Blue
+		Location: 47,-38
+		MissionUnit:
+			Posture: Sleep
+	GuardB: e2
+		Owner: Blue
+		Location: 50,-38
+		MissionUnit:
+			Posture: Sleep
+	GuardC: e2
+		Owner: Blue
+		Location: 53,-38
+		MissionUnit:
+			Posture: Sleep
+	PairA: taxi
+		Owner: Blue
+		Location: 47,-33
+	PairB: taxi
+		Owner: Blue
+		Location: 51,-33
+	Single: taxi
+		Owner: Blue
+		Location: 56,-33
+	Mover: amcv
+		Owner: Blue
+		Location: 68,-37
+	ChainRunner: e2
+		Owner: Red
+		Location: 79,-37
+	DimPlant: gapowr
+		Owner: Dim
+		Location: 93,-40
+	DimBarracks: gapile
+		Owner: Dim
+		Location: 97,-40
+	PoorDepot: gadept
+		Owner: Poor
+		Location: 108,-39
+	IdleBarracks: gapile
+		Owner: Idle
+		Location: 120,-40
+	IdlePlant: gapowr
+		Owner: Idle
+		Location: 125,-40
+	OwnSoldier: e2
+		Owner: Losing
+		Location: 134,-42
+		MissionUnit:
+			Posture: Sleep
+	OwnPlant: gapowr
+		Owner: Losing
+		Location: 136,-42
+	GivenTaxi: taxi
+		Owner: Losing
+		Location: 140,-42
+	GivenPlant: gapowr
+		Owner: Losing
+		Location: 142,-42
+	FirstSoldier: e2
+		Owner: Losing
+		Location: 134,-38
+		MissionUnit:
+			Posture: Sleep
+	SoldiersFirstFoe: e2
+		Owner: Red
+		Location: 134,-35
+		MissionUnit:
+			Posture: Sleep
+	SecondSoldier: e2
+		Owner: Losing
+		Location: 137,-38
+		MissionUnit:
+			Posture: Sleep
+	SoldiersSecondFoe: e2
+		Owner: Red
+		Location: 137,-35
+		MissionUnit:
+			Posture: Sleep
+	FirstPlant: gapowr
+		Owner: Losing
+		Location: 140,-38
+	PlantsFirstFoe: e2
+		Owner: Red
+		Location: 140,-34
+		MissionUnit:
+			Posture: Sleep
+	SecondPlant: gapowr
+		Owner: Losing
+		Location: 144,-38
+	PlantsSecondFoe: e2
+		Owner: Red
+		Location: 144,-34
+		MissionUnit:
+			Posture: Sleep
+	LastSoldier: e2
+		Owner: Fading
+		Location: 153,-42
+		MissionUnit:
+			Posture: Sleep
+	LastTaxi: taxi
+		Owner: Fading
+		Location: 156,-42
+	LastPlant: gapowr
+		Owner: Fading
+		Location: 153,-37
+	LastShip: dest
+		Owner: Fading
+		Location: 162,-35
+		MissionUnit:
+			Posture: Sleep
+	LastPlane: orca
+		Owner: Fading
+		Location: 160,-42
+	RedsLab: gatech
+		Owner: Red
+		Location: 171,-42
+	RedsLimousine: limo
+		Owner: Red
+		Location: 176,-42
+	OnlyTruck: ptruck
+		Owner: Red
+		Location: 176,-38
+	BuildersYard: gacnst
+		Owner: Builder
+		Location: 33,-25
+	BridgeOne: lobrdb_a
+		Owner: Neutral
+		Location: 50,-22
+	BridgeTwo: lobrdb_a
+		Owner: Neutral
+		Location: 58,-22
+	Finder: e2
+		Owner: Red
+		Location: 69,-22
+	InTheBlast: taxi
+		Owner: Blue
+		Location: 84,-22
+	BesideTheBlast: taxi
+		Owner: Blue
+		Location: 86,-22
+	GiftA: taxi
+		Owner: Blue
+		Location: 95,-26
+	GiftB: e2
+		Owner: Blue
+		Location: 98,-26
+		MissionUnit:
+			Posture: Sleep
+	DoomedA: e2
+		Owner: Blue
+		Location: 95,-22
+		MissionUnit:
+			Posture: Sleep
+	DoomedB: taxi
+		Owner: Blue
+		Location: 98,-22
+	Witness: taxi
+		Owner: Blue
+		Location: 95,-21
+	ForSale: gapowr
+		Owner: Blue
+		Location: 95,-19
+	Shelter: nabnkr
+		Owner: Red
+		Location: 111,-24
+	Sleeper: e2
+		Owner: Red
+		Location: 123,-24
+		MissionUnit:
+			Posture: Sleep
+	SleepersTarget: taxi
+		Owner: Blue
+		Location: 126,-24
+	Peaceful: e2
+		Owner: Red
+		Location: 123,-18
+		MissionUnit:
+			Posture: Harmless
+	PeacefulTarget: taxi
+		Owner: Blue
+		Location: 126,-18
+	NearSecret: gapowr
+		Owner: Blue
+		Location: 45,20
+	FarSecret: gapowr
+		Owner: Blue
+		Location: 70,22
+	IslandSecret: gapowr
+		Owner: Blue
+		Location: 95,22
+	BridgeCar: taxi
+		Owner: Red
+		Location: 97,1
+	Chosen: amcv
+		Owner: Ally
+		Location: 125,8
+
+Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
+
+Weapons: weapons.yaml
+
+FluentMessages: yr|fluent/campaign.ftl, mission.ftl
