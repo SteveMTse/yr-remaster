@@ -33,11 +33,11 @@ from content_spec import ContentSpecError, parse_miniyaml
 from extract_game_files import ExtractError, extract, run_utility
 from sheet_memory import BYTES_PER_TEXEL, sheets_for_planes, sheets_needed
 from text_files import read_utf8
-from tmp_ts import read_tmp
+from tmp_ts import TmpError, read_tmp
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCALES = (1, 2, 4)
-# The width and height of a sheet of sprites, for a mod that names none (DefaultSpriteSequence.cs).
+# The width and height of a sheet of sprites in a mod that doesn't set them (DefaultSpriteSequence.cs).
 SPRITE_SHEET = 2048
 # What the engine draws for a tile that a tileset lacks, the last on its sheets (DefaultTileCache.cs).
 MISSING_TILE = (1, 1)
@@ -66,6 +66,16 @@ def read_tileset(text: str, filename: str) -> Tileset:
     return Tileset(uses[0].tileset, int(sheet), tuple(use.file for use in uses))
 
 
+def sprite_sheet(text: str, filename: str) -> int:
+    """The width and height of a sheet of sprites, in a mod whose `mod.yaml` this is."""
+    nodes = parse_miniyaml(text, filename)
+    settings = next((node.children for node in nodes if node.key == "SpriteSequenceFormat"), [])
+    size = next((node.value for node in settings if node.key == "IndexedSheetSize"), str(SPRITE_SHEET))
+    if size is None or not size.isdecimal():
+        raise ContentSpecError(f"{filename}: IndexedSheetSize is not a number of texels")
+    return int(size)
+
+
 def sprite_planes(folder: pathlib.Path) -> int:
     """How many planes the classic sprites fill, by the files that `--dump-sequence-sheets` wrote: one for
     each plane, `<sheet>.<channel>.png`, and `<sheet>.png` for a sheet in full colour, which no classic sprite
@@ -73,10 +83,10 @@ def sprite_planes(folder: pathlib.Path) -> int:
     return sum(1 for _ in folder.glob("*.*.png"))
 
 
-def sprite_memory(planes: int, scale: int) -> int:
-    """The bytes of texture that the sprites which fill so many planes take at the scale, on sheets as much
-    larger as they are, where they fit as before."""
-    return sheets_for_planes(planes) * (SPRITE_SHEET * scale) ** 2 * BYTES_PER_TEXEL
+def sprite_memory(planes: int, scale: int, sheet: int) -> int:
+    """The bytes of texture that sprites which fill so many planes of sheets of `sheet` by `sheet` texels take
+    at the scale, on sheets as much larger as they are, where they fit as before."""
+    return sheets_for_planes(planes) * (sheet * scale) ** 2 * BYTES_PER_TEXEL
 
 
 def tile_sizes(data: bytes) -> list[Size]:
@@ -91,11 +101,11 @@ def terrain_memory(sizes: Sequence[Size], scale: int, sheet: int) -> int:
     return sheets_needed([*packed, MISSING_TILE], sheet) * sheet**2 * BYTES_PER_TEXEL
 
 
-def table_rows(tileset: Tileset, planes: int, sizes: Sequence[Size]) -> list[str]:
-    """The Markdown table's rows for a tileset, whose sprites fill so many planes and whose tiles have these
-    sizes."""
+def table_rows(tileset: Tileset, planes: int, sprite_sheet: int, sizes: Sequence[Size]) -> list[str]:
+    """The Markdown table's rows for a tileset, whose sprites fill so many planes of sheets of that size and
+    whose tiles have these sizes."""
     taken = {
-        "sprites": [sprite_memory(planes, scale) for scale in SCALES],
+        "sprites": [sprite_memory(planes, scale, sprite_sheet) for scale in SCALES],
         "terrain": [terrain_memory(sizes, scale, tileset.sheet) for scale in SCALES],
     }
     return [
@@ -107,6 +117,8 @@ def table_rows(tileset: Tileset, planes: int, sizes: Sequence[Size]) -> list[str
 def count(mod: str, tilesets: Sequence[Tileset], scratch: pathlib.Path, dotnet: str) -> list[str]:
     """The rows of every tileset. `scratch` is an empty folder that git ignores, as it is to hold the game's
     art."""
+    description = REPO_ROOT / "mods" / mod / "mod.yaml"
+    sheet = sprite_sheet(read_utf8(description), str(description))
     files = dict.fromkeys(file for tileset in tilesets for file in tileset.files)
     extract(REPO_ROOT, mod, list(files), scratch / "terrain", dotnet=dotnet)
     palette = scratch / "blank.pal"  # The command draws the sheets with it; only their number matters here.
@@ -118,10 +130,13 @@ def count(mod: str, tilesets: Sequence[Tileset], scratch: pathlib.Path, dotnet: 
         sheets.mkdir()
         arguments = ["--dump-sequence-sheets", str(palette), tileset.name]
         run_utility(REPO_ROOT, mod, arguments, sheets, dotnet=dotnet)
-        sizes = [
-            size for file in tileset.files for size in tile_sizes((scratch / "terrain" / file).read_bytes())
-        ]
-        rows.extend(table_rows(tileset, sprite_planes(sheets), sizes))
+        sizes: list[Size] = []
+        for file in tileset.files:
+            try:
+                sizes += tile_sizes((scratch / "terrain" / file).read_bytes())
+            except TmpError as error:
+                raise ValueError(f"{file}: {error}") from error
+        rows.extend(table_rows(tileset, sprite_planes(sheets), sheet, sizes))
     return rows
 
 

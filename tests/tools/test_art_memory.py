@@ -20,6 +20,7 @@ from art_memory import (
     read_tileset,
     sprite_memory,
     sprite_planes,
+    sprite_sheet,
     table_rows,
     terrain_memory,
     tile_sizes,
@@ -79,7 +80,30 @@ def test_planes_are_counted_without_the_sheet_for_full_colour(tmp_path: pathlib.
 )
 def test_sprites_fill_as_many_sheets_at_every_scale(planes: int, scale: int, mebibytes: int) -> None:
     """Four planes share a sheet, which grows with the sprites."""
-    assert sprite_memory(planes, scale) == mebibytes * MEBIBYTE
+    assert sprite_memory(planes, scale, 2048) == mebibytes * MEBIBYTE
+
+
+def test_smaller_sheets_of_sprites_take_less() -> None:
+    assert sprite_memory(5, 2, 1024) == 2 * 16 * MEBIBYTE
+
+
+@pytest.mark.parametrize(
+    ("settings", "sheet"),
+    [
+        ("", 2048),
+        ("SpriteSequenceFormat: Ours\n\tTilesetExtensions:\n\t\tSNOW: .sno\n", 2048),
+        ("SpriteSequenceFormat: Ours\n\tBgraSheetSize: 512\n\tIndexedSheetSize: 4096\n", 4096),
+    ],
+)
+def test_the_mod_says_how_large_its_sheets_are(settings: str, sheet: int) -> None:
+    """As the engine reads it, which takes 2,048 for a mod that doesn't."""
+    assert sprite_sheet(f"Metadata:\n\tVersion: 1\n{settings}", "mod.yaml") == sheet
+
+
+@pytest.mark.parametrize("size", ["", "large", "-2048"])
+def test_a_sheet_size_that_is_no_number_is_refused(size: str) -> None:
+    with pytest.raises(ContentSpecError, match=r"mod\.yaml: IndexedSheetSize is not a number of texels"):
+        sprite_sheet(f"SpriteSequenceFormat: Ours\n\tIndexedSheetSize: {size}\n", "mod.yaml")
 
 
 def test_a_templates_tiles_have_the_size_of_all_they_draw_and_its_gaps_none() -> None:
@@ -111,7 +135,7 @@ def test_tiles_are_packed_in_their_own_order() -> None:
 
 
 def test_a_tileset_has_a_row_for_its_sprites_and_one_for_its_terrain() -> None:
-    assert table_rows(Tileset("SNOW", 1024, ("a.sno",)), 5, [(250, 250)] * 10) == [
+    assert table_rows(Tileset("SNOW", 1024, ("a.sno",)), 5, 2048, [(250, 250)] * 10) == [
         "| SNOW | sprites | 32 MiB | 128 MiB | 512 MiB |",
         "| SNOW | terrain | 4 MiB | 8 MiB | 20 MiB |",
     ]
@@ -151,7 +175,8 @@ def repo(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Pat
     files = dict.fromkeys(("clear.sno", "cleara.sno", "clear.urb"), tile)
     monkeypatch.setattr(subprocess, "run", Utility(files, {"SNOW": 5, "URBAN": 4}))
     texts = {
-        "mod.yaml": "TileSets:\n\tours|snow.yaml\n\tours|urban.yaml\n",
+        "mod.yaml": "TileSets:\n\tours|snow.yaml\n\tours|urban.yaml\n"
+        "SpriteSequenceFormat: Ours\n\tIndexedSheetSize: 1024\n",
         "snow.yaml": TILESET,
         "urban.yaml": TILESET.replace("SNOW", "URBAN").replace("clear.sno, cleara.sno", "clear.urb"),
     }
@@ -171,9 +196,9 @@ def test_the_command_prints_a_table_and_leaves_no_art_behind(
     assert capsys.readouterr().out.splitlines() == [
         "| Tileset | Art | x1 | x2 | x4 |",
         "|---|---|---:|---:|---:|",
-        "| SNOW | sprites | 32 MiB | 128 MiB | 512 MiB |",
+        "| SNOW | sprites | 8 MiB | 32 MiB | 128 MiB |",
         "| SNOW | terrain | 1 MiB | 1 MiB | 1 MiB |",
-        "| URBAN | sprites | 16 MiB | 64 MiB | 256 MiB |",
+        "| URBAN | sprites | 4 MiB | 16 MiB | 64 MiB |",
         "| URBAN | terrain | 1 MiB | 1 MiB | 1 MiB |",
     ]
     assert list((repo / "generated").iterdir()) == []
@@ -218,7 +243,7 @@ def test_terrain_in_another_format_is_an_error(
     with pytest.raises(TmpError) as refused:
         tile_sizes(files["clear.sno"])
     assert art_memory.main(["--mod", "ours"]) == 1
-    assert capsys.readouterr().err == f"art_memory: {refused.value}\n"
+    assert capsys.readouterr().err == f"art_memory: clear.sno: {refused.value}\n"
 
 
 def test_the_engine_must_be_built(repo: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
