@@ -110,6 +110,11 @@ Speeches:
 		/// <summary>A map of 100 by 100 cells with a border around it, up to its cell 199,199.</summary>
 		static MissionMap MapOf(bool hasChronoScreen, params string[] players)
 		{
+			return MapOf(hasChronoScreen, null, players);
+		}
+
+		static MissionMap MapOf(bool hasChronoScreen, int? homeWaypoint, params string[] players)
+		{
 			return new MissionMap
 			{
 				Players = players,
@@ -136,7 +141,8 @@ Speeches:
 				Difficulties = new[] { "easy", "hard" },
 				TechLevels = new[] { "tank" },
 				HasChronoScreen = hasChronoScreen,
-				Area = new Rectangle(0, 0, 200, 200)
+				Area = new Rectangle(0, 0, 200, 200),
+				HomeWaypoint = homeWaypoint
 			};
 		}
 
@@ -164,6 +170,16 @@ Speeches:
 		public void NothingIsSaidOfAMissionThatHasWhatItNames()
 		{
 			Assert.That(Errors(Map, Triggers, Teams, Houses, Goals), Is.Empty);
+		}
+
+		[Test]
+		public void TheViewStartsAtAWaypointOfTheMission()
+		{
+			static string[] At(int waypoint) => Errors(
+				MapOf(false, waypoint, "Blue", "Red", "Gold", "Grey"), Triggers, Teams, Houses, Goals);
+
+			Assert.That(At(4), Is.Empty);
+			Assert.That(At(9), Is.EqualTo(new[] { "The view starts at waypoint 9, which the mission doesn't have." }));
 		}
 
 		[TestCase("Cells: 10,12", "Cells: 10,12, 250,3", "Tag T1 is carried by the cell 250,3, which lies outside the map.")]
@@ -330,6 +346,10 @@ Speeches:
 			Assert.That(ErrorsWith(Place, With(unknown)), Is.EqualTo(new[]
 			{
 				$"Script S's step 0, {step}, names the building {unknown} in Type, which the mission doesn't have."
+			}));
+			Assert.That(ErrorsWith(Place, With("ghost")), Is.EqualTo(new[]
+			{
+				$"Warning: Script S's step 0, {step}, finds nothing, since there is no ghost."
 			}));
 		}
 

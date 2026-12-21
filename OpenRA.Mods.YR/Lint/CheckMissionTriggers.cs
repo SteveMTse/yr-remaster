@@ -66,6 +66,9 @@ namespace OpenRA.Mods.YR.Lint
 
 		/// <summary>The whole map with its border, by which the parts are measured that a mission shows.</summary>
 		public Rectangle Area { get; init; }
+
+		/// <summary>The waypoint at which the view starts, if the mission sets one.</summary>
+		public int? HomeWaypoint { get; init; }
 	}
 
 	/// <summary>
@@ -120,11 +123,9 @@ namespace OpenRA.Mods.YR.Lint
 				TechLevels = map.Rules.Actors[SystemActors.Player].TraitInfoOrDefault<MissionTechLevelsInfo>()?.Levels.Keys.ToArray()
 					?? Array.Empty<string>(),
 				HasChronoScreen = world.HasTraitInfo<ChronoScreenInfo>(),
-				Area = new Rectangle(0, 0, map.MapSize.X, map.MapSize.Y)
+				Area = new Rectangle(0, 0, map.MapSize.X, map.MapSize.Y),
+				HomeWaypoint = world.TraitInfoOrDefault<MissionViewInfo>()?.HomeWaypoint
 			};
-
-			if (world.TraitInfoOrDefault<MissionViewInfo>()?.HomeWaypoint is int home && !triggers.Waypoints.ContainsKey(home))
-				emitError($"The view starts at waypoint {home}, which the mission doesn't have.");
 
 			Check(emitError, emitWarning, missionMap, triggers, InfoOrEmpty<MissionTeamsInfo>(world),
 				InfoOrEmpty<MissionHousesInfo>(world), InfoOrEmpty<MissionGoalsInfo>(world), InfoOrEmpty<MissionSoundsInfo>(world));
@@ -176,6 +177,9 @@ namespace OpenRA.Mods.YR.Lint
 			var check = new MissionCheck(emitError, emitWarning, map, has, teams, triggers);
 			check.Tags(triggers.Tags);
 			check.Waypoints(triggers.Waypoints);
+			if (map.HomeWaypoint is int home && !triggers.Waypoints.ContainsKey(home))
+				emitError($"The view starts at waypoint {home}, which the mission doesn't have.");
+
 			foreach (var script in teams.Scripts)
 				check.Script(script);
 
@@ -384,6 +388,13 @@ namespace OpenRA.Mods.YR.Lint
 							&& !ofTriggers.Contains(team.Id))
 						{
 							emitWarning($"{place} is never full, since no house builds its member {name}.");
+							continue;
+						}
+
+						// The original's missions also send teams to a kind of building that no rules describe.
+						if (holder is MissionStep && reference.To == MissionPart.Building && !map.HasType(name))
+						{
+							emitWarning($"{place} finds nothing, since there is no {name}.");
 							continue;
 						}
 
