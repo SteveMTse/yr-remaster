@@ -2896,6 +2896,27 @@ everybody a building whose rules of ours lack the trait. And ours shows a superw
 the moment that it stands, also one that a map places, where ModEnc speaks only of one that is built
 or captured.
 
+## D-216 — The player commands a second house by an engine patch (2026-12-21, M8)
+Context: the original lets a map put further houses under the player's orders (`PlayerControl`).
+Their units obey like the player's own and stay their house's all the same: with its friends, in its
+colour, and counted for it by the triggers. A mission that hands the player somebody else's units
+can't be won without that. The engine asks for the owner itself wherever a player selects a unit or
+orders it about, and drops an order that doesn't come from the owner's client.
+Decision: engine patch 0081 lets a player of the map name its `Commander`, and has the selection,
+the control groups, the command bar, the order generators and, for the mouse style that selects and
+orders with one button, the units' own orders ask who commands a unit in place of who owns it. The
+importer names the player's own house as the commander of each house that the map marks so. In the
+mission player what holds for a person's units holds for those too, and no computer acts for such a
+house. Everything else stays with the player's own house, as it does in the source of the first Red
+Alert: the sidebar with its money and power, the radar and the sales.
+Rejected: giving those units to the player's own house, since the two may have different friends and
+the triggers count them apart. Handing each unit over for as long as the player has it selected,
+since a change of owner ends what the unit does, and springs triggers. Copies in the mod of the
+engine's classes that ask for the owner, since there are more than a dozen of them, each to be kept
+in step with the engine for the sake of a line.
+Consequences: the patch touches eighteen files. The player sees what such a house's units see only
+if the two houses are allies, which that source has so as well.
+
 ## D-217 — A mission's teams take the player's units as any house's (2026-12-21, M8)
 Context: our teams left alone whatever the player had built, ordered about or taken over by mind
 control, so that no script would take a unit out of their hands. Nothing said that the original does

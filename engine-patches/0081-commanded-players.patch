@@ -1,0 +1,308 @@
+Lets a map have a player command another player's units (D-216).
+
+The missions of the original give the player a second house: its units obey them like
+their own, though they keep their house's allies, colors and technology, and the
+triggers tell the two apart. The engine asks for the owner itself wherever a player
+selects units or gives them orders, in its widgets, its order generators, the traits
+of the world and those that move a unit, so that a mod would have to bring its own
+copy of each. A player's reference in the map now names its Commander, and those
+places ask who commands the owner instead.
+
+The production, the power, the money and the radar of such a player stay its own, and
+its buildings can't be sold: these belong to the sidebar, which shows one player's.
+
+diff -ruN a/OpenRA.Game/Map/PlayerReference.cs b/OpenRA.Game/Map/PlayerReference.cs
+--- a/OpenRA.Game/Map/PlayerReference.cs
++++ b/OpenRA.Game/Map/PlayerReference.cs
+@@ -54,6 +54,9 @@
+ 		public bool LockHandicap = false;
+ 		public int Handicap = 0;
+ 
++		/// <summary>The player of the map whose client also commands the units of this one, such as a second side in a mission.</summary>
++		public string Commander = null;
++
+ 		public string[] Allies = Array.Empty<string>();
+ 		public string[] Enemies = Array.Empty<string>();
+ 
+diff -ruN a/OpenRA.Game/Player.cs b/OpenRA.Game/Player.cs
+--- a/OpenRA.Game/Player.cs
++++ b/OpenRA.Game/Player.cs
+@@ -180,7 +180,9 @@
+ 			else
+ 			{
+ 				// Map player
+-				ClientIndex = world.LobbyInfo.Clients.FirstOrDefault(c => c.IsAdmin)?.Index ?? 0; // Owned by the host (TODO: fix this)
++				var commander = pr.Commander != null ? world.LobbyInfo.ClientInSlot(pr.Commander) : null;
++				commander ??= world.LobbyInfo.Clients.FirstOrDefault(c => c.IsAdmin); // Owned by the host (TODO: fix this)
++				ClientIndex = commander?.Index ?? 0;
+ 				color = pr.Color;
+ 				Color = pr.Color;
+ 				PlayerName = pr.Name;
+@@ -268,6 +270,12 @@
+ 		public bool IsAlliedWith(Player p)
+ 		{
+ 			return RelationshipWith(p) == PlayerRelationship.Ally;
++		}
++
++		/// <summary>Returns true if the units of this player obey <paramref name="p"/>, false if p is null.</summary>
++		public bool IsCommandedBy(Player p)
++		{
++			return p != null && (p == this || p.InternalName == PlayerReference.Commander);
+ 		}
+ 
+ 		/// <summary>Returns <see cref="color"/>, ignoring player relationship colors.</summary>
+diff -ruN a/OpenRA.Game/SelectableExts.cs b/OpenRA.Game/SelectableExts.cs
+--- a/OpenRA.Game/SelectableExts.cs
++++ b/OpenRA.Game/SelectableExts.cs
+@@ -33,7 +33,7 @@
+ 
+ 			var viewer = (a.World.LocalPlayer == null || a.World.LocalPlayer.Spectating) ? a.World.RenderPlayer : a.World.LocalPlayer;
+ 
+-			if (a.Owner == viewer || viewer == null)
++			if (viewer == null || a.Owner.IsCommandedBy(viewer))
+ 				return basePriority;
+ 
+ 			switch (viewer.RelationshipWith(a.Owner))
+diff -ruN a/OpenRA.Mods.Cnc/Traits/PortableChrono.cs b/OpenRA.Mods.Cnc/Traits/PortableChrono.cs
+--- a/OpenRA.Mods.Cnc/Traits/PortableChrono.cs
++++ b/OpenRA.Mods.Cnc/Traits/PortableChrono.cs
+@@ -259,7 +259,7 @@
+ 
+ 		protected override IEnumerable<IRenderable> RenderAnnotations(WorldRenderer wr, World world)
+ 		{
+-			if (!self.IsInWorld || self.Owner != self.World.LocalPlayer)
++			if (!self.IsInWorld || !self.Owner.IsCommandedBy(self.World.LocalPlayer))
+ 				yield break;
+ 
+ 			if (!info.HasDistanceLimit)
+diff -ruN a/OpenRA.Mods.Common/Lint/CheckPlayers.cs b/OpenRA.Mods.Common/Lint/CheckPlayers.cs
+--- a/OpenRA.Mods.Common/Lint/CheckPlayers.cs
++++ b/OpenRA.Mods.Common/Lint/CheckPlayers.cs
+@@ -57,6 +57,15 @@
+ 					if (!playerNames.Contains(enemy))
+ 						emitError($"The player `{player.Name}` enemy list contains an invalid player `{enemy}`.");
+ 
++				if (player.Commander != null)
++				{
++					if (!players.Players.Values.Any(p => p.Playable && p.Name == player.Commander))
++						emitError($"The player `{player.Name}` is commanded by `{player.Commander}`, which is not a playable player.");
++
++					if (player.Playable)
++						emitError($"The player `{player.Name}` is commanded by another and can't be playable.");
++				}
++
+ 				if (player.Playable)
+ 					playablePlayerFound = true;
+ 
+diff -ruN a/OpenRA.Mods.Common/Orders/RepairOrderGenerator.cs b/OpenRA.Mods.Common/Orders/RepairOrderGenerator.cs
+--- a/OpenRA.Mods.Common/Orders/RepairOrderGenerator.cs
++++ b/OpenRA.Mods.Common/Orders/RepairOrderGenerator.cs
+@@ -47,7 +47,7 @@
+ 				yield return new Order("RepairBuilding", world.LocalPlayer.PlayerActor, Target.FromActor(underCursor), false);
+ 
+ 			// Don't command allied units
+-			if (underCursor.Owner != world.LocalPlayer)
++			if (!underCursor.Owner.IsCommandedBy(world.LocalPlayer))
+ 				yield break;
+ 
+ 			Actor repairBuilding = null;
+diff -ruN a/OpenRA.Mods.Common/Orders/UnitOrderGenerator.cs b/OpenRA.Mods.Common/Orders/UnitOrderGenerator.cs
+--- a/OpenRA.Mods.Common/Orders/UnitOrderGenerator.cs
++++ b/OpenRA.Mods.Common/Orders/UnitOrderGenerator.cs
+@@ -142,7 +142,7 @@
+ 			if (mi.Button != Game.Settings.Game.MouseButtonPreference.Action)
+ 				return null;
+ 
+-			if (self.Owner != self.World.LocalPlayer)
++			if (!self.Owner.IsCommandedBy(self.World.LocalPlayer))
+ 				return null;
+ 
+ 			if (self.World.IsGameOver)
+diff -ruN a/OpenRA.Mods.Common/Traits/Air/Aircraft.cs b/OpenRA.Mods.Common/Traits/Air/Aircraft.cs
+--- a/OpenRA.Mods.Common/Traits/Air/Aircraft.cs
++++ b/OpenRA.Mods.Common/Traits/Air/Aircraft.cs
+@@ -1371,7 +1371,8 @@
+ 			public bool TargetOverridesSelection(Actor self, in Target target, List<Actor> actorsAt, CPos xy, TargetModifiers modifiers)
+ 			{
+ 				// Always prioritise orders over selecting other peoples actors or own actors that are already selected
+-				if (target.Type == TargetType.Actor && (target.Actor.Owner != self.Owner || self.World.Selection.Contains(target.Actor)))
++				if (target.Type == TargetType.Actor &&
++					(!target.Actor.Owner.IsCommandedBy(self.World.LocalPlayer) || self.World.Selection.Contains(target.Actor)))
+ 					return true;
+ 
+ 				return modifiers.HasModifier(TargetModifiers.ForceMove);
+diff -ruN a/OpenRA.Mods.Common/Traits/Buildings/TransformsIntoAircraft.cs b/OpenRA.Mods.Common/Traits/Buildings/TransformsIntoAircraft.cs
+--- a/OpenRA.Mods.Common/Traits/Buildings/TransformsIntoAircraft.cs
++++ b/OpenRA.Mods.Common/Traits/Buildings/TransformsIntoAircraft.cs
+@@ -188,7 +188,8 @@
+ 			public bool TargetOverridesSelection(Actor self, in Target target, List<Actor> actorsAt, CPos xy, TargetModifiers modifiers)
+ 			{
+ 				// Always prioritise orders over selecting other peoples actors or own actors that are already selected
+-				if (target.Type == TargetType.Actor && (target.Actor.Owner != self.Owner || self.World.Selection.Contains(target.Actor)))
++				if (target.Type == TargetType.Actor &&
++					(!target.Actor.Owner.IsCommandedBy(self.World.LocalPlayer) || self.World.Selection.Contains(target.Actor)))
+ 					return true;
+ 
+ 				return modifiers.HasModifier(TargetModifiers.ForceMove);
+diff -ruN a/OpenRA.Mods.Common/Traits/Buildings/TransformsIntoMobile.cs b/OpenRA.Mods.Common/Traits/Buildings/TransformsIntoMobile.cs
+--- a/OpenRA.Mods.Common/Traits/Buildings/TransformsIntoMobile.cs
++++ b/OpenRA.Mods.Common/Traits/Buildings/TransformsIntoMobile.cs
+@@ -178,7 +178,8 @@
+ 			public bool TargetOverridesSelection(Actor self, in Target target, List<Actor> actorsAt, CPos xy, TargetModifiers modifiers)
+ 			{
+ 				// Always prioritise orders over selecting other peoples actors or own actors that are already selected
+-				if (target.Type == TargetType.Actor && (target.Actor.Owner != self.Owner || self.World.Selection.Contains(target.Actor)))
++				if (target.Type == TargetType.Actor &&
++					(!target.Actor.Owner.IsCommandedBy(self.World.LocalPlayer) || self.World.Selection.Contains(target.Actor)))
+ 					return true;
+ 
+ 				return modifiers.HasModifier(TargetModifiers.ForceMove);
+diff -ruN a/OpenRA.Mods.Common/Traits/Mobile.cs b/OpenRA.Mods.Common/Traits/Mobile.cs
+--- a/OpenRA.Mods.Common/Traits/Mobile.cs
++++ b/OpenRA.Mods.Common/Traits/Mobile.cs
+@@ -1030,7 +1030,8 @@
+ 			public bool TargetOverridesSelection(Actor self, in Target target, List<Actor> actorsAt, CPos xy, TargetModifiers modifiers)
+ 			{
+ 				// Always prioritise orders over selecting other peoples actors or own actors that are already selected
+-				if (target.Type == TargetType.Actor && (target.Actor.Owner != self.Owner || self.World.Selection.Contains(target.Actor)))
++				if (target.Type == TargetType.Actor &&
++					(!target.Actor.Owner.IsCommandedBy(self.World.LocalPlayer) || self.World.Selection.Contains(target.Actor)))
+ 					return true;
+ 
+ 				return modifiers.HasModifier(TargetModifiers.ForceMove);
+diff -ruN a/OpenRA.Mods.Common/Traits/Render/DrawLineToTarget.cs b/OpenRA.Mods.Common/Traits/Render/DrawLineToTarget.cs
+--- a/OpenRA.Mods.Common/Traits/Render/DrawLineToTarget.cs
++++ b/OpenRA.Mods.Common/Traits/Render/DrawLineToTarget.cs
+@@ -69,9 +69,13 @@
+ 
+ 		bool ShouldRender(Actor self)
+ 		{
+-			if (!self.Owner.IsAlliedWith(self.World.LocalPlayer) || Game.Settings.Game.TargetLines == TargetLinesType.Disabled)
++			var viewer = self.World.LocalPlayer;
++			if (!self.Owner.IsAlliedWith(viewer) && !self.Owner.IsCommandedBy(viewer))
+ 				return false;
+ 
++			if (Game.Settings.Game.TargetLines == TargetLinesType.Disabled)
++				return false;
++
+ 			// Players want to see the lines when in waypoint mode.
+ 			var force = Game.GetModifierKeys().HasModifier(Modifiers.Shift) || self.World.OrderGenerator is ForceModifiersOrderGenerator;
+ 
+@@ -141,9 +145,9 @@
+ 	{
+ 		public static void ShowTargetLines(this Actor self)
+ 		{
+-			// Target lines are only automatically shown for the owning player
++			// Target lines are only automatically shown for the owning player, or the one who commands its units
+ 			// Spectators and allies must use the force-display modifier
+-			if (self.Owner != self.World.LocalPlayer)
++			if (!self.Owner.IsCommandedBy(self.World.LocalPlayer))
+ 				return;
+ 
+ 			// Draw after frame end so that all the queueing of activities are done before drawing.
+diff -ruN a/OpenRA.Mods.Common/Traits/World/ControlGroups.cs b/OpenRA.Mods.Common/Traits/World/ControlGroups.cs
+--- a/OpenRA.Mods.Common/Traits/World/ControlGroups.cs
++++ b/OpenRA.Mods.Common/Traits/World/ControlGroups.cs
+@@ -54,7 +54,7 @@
+ 
+ 			RemoveActorsFromAllControlGroups(world.Selection.Actors);
+ 
+-			controlGroups[group].AddRange(world.Selection.Actors.Where(a => a.Owner == world.LocalPlayer));
++			controlGroups[group].AddRange(world.Selection.Actors.Where(a => a.Owner.IsCommandedBy(world.LocalPlayer)));
+ 		}
+ 
+ 		public void AddSelectionToControlGroup(int group)
+@@ -64,7 +64,7 @@
+ 
+ 			RemoveActorsFromAllControlGroups(world.Selection.Actors);
+ 
+-			controlGroups[group].AddRange(world.Selection.Actors.Where(a => a.Owner == world.LocalPlayer));
++			controlGroups[group].AddRange(world.Selection.Actors.Where(a => a.Owner.IsCommandedBy(world.LocalPlayer)));
+ 		}
+ 
+ 		public void CombineSelectionWithControlGroup(int group)
+@@ -110,7 +110,7 @@
+ 			foreach (var cg in controlGroups)
+ 			{
+ 				// note: NOT `!a.IsInWorld`, since that would remove things that are in transports.
+-				cg.RemoveAll(a => a.Disposed || a.Owner != world.LocalPlayer);
++				cg.RemoveAll(a => a.Disposed || !a.Owner.IsCommandedBy(world.LocalPlayer));
+ 			}
+ 		}
+ 
+diff -ruN a/OpenRA.Mods.Common/Traits/World/Selection.cs b/OpenRA.Mods.Common/Traits/World/Selection.cs
+--- a/OpenRA.Mods.Common/Traits/World/Selection.cs
++++ b/OpenRA.Mods.Common/Traits/World/Selection.cs
+@@ -77,7 +77,7 @@
+ 
+ 			// Remove the actor from the original owners selection
+ 			// Call UpdateHash directly for everyone else so watchers can account for the owner change if needed
+-			if (oldOwner == world.LocalPlayer)
++			if (oldOwner.IsCommandedBy(world.LocalPlayer))
+ 				Remove(a);
+ 			else
+ 				UpdateHash();
+@@ -133,7 +133,7 @@
+ 			// TODO: This probably should only be considering the newly selected actors
+ 			foreach (var actor in actors)
+ 			{
+-				if (actor.Owner != world.LocalPlayer || !actor.IsInWorld)
++				if (!actor.Owner.IsCommandedBy(world.LocalPlayer) || !actor.IsInWorld)
+ 					continue;
+ 
+ 				var selectable = actor.Info.TraitInfoOrDefault<ISelectableInfo>();
+diff -ruN a/OpenRA.Mods.Common/Widgets/Logic/Ingame/CommandBarLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/CommandBarLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/CommandBarLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/CommandBarLogic.cs
+@@ -285,7 +285,7 @@
+ 				return;
+ 
+ 			selectedActors = world.Selection.Actors
+-				.Where(a => a.Owner == world.LocalPlayer && a.IsInWorld && !a.IsDead)
++				.Where(a => a.Owner.IsCommandedBy(world.LocalPlayer) && a.IsInWorld && !a.IsDead)
+ 				.ToArray();
+ 
+ 			attackMoveDisabled = !selectedActors.Any(a => a.Info.HasTraitInfo<AttackMoveInfo>() && a.Info.HasTraitInfo<AutoTargetInfo>());
+diff -ruN a/OpenRA.Mods.Common/Widgets/Logic/Ingame/Hotkeys/RemoveFromControlGroupHotkeyLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/Hotkeys/RemoveFromControlGroupHotkeyLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/Hotkeys/RemoveFromControlGroupHotkeyLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/Hotkeys/RemoveFromControlGroupHotkeyLogic.cs
+@@ -34,7 +34,7 @@
+ 		protected override bool OnHotkeyActivated(KeyInput e)
+ 		{
+ 			var selectedActors = selection.Actors
+-				.Where(a => a.Owner == world.LocalPlayer && a.IsInWorld && !a.IsDead)
++				.Where(a => a.Owner.IsCommandedBy(world.LocalPlayer) && a.IsInWorld && !a.IsDead)
+ 				.ToArray();
+ 
+ 			foreach (var a in selectedActors)
+diff -ruN a/OpenRA.Mods.Common/Widgets/Logic/Ingame/StanceSelectorLogic.cs b/OpenRA.Mods.Common/Widgets/Logic/Ingame/StanceSelectorLogic.cs
+--- a/OpenRA.Mods.Common/Widgets/Logic/Ingame/StanceSelectorLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Ingame/StanceSelectorLogic.cs
+@@ -61,7 +61,7 @@
+ 				return;
+ 
+ 			actorStances = world.Selection.Actors
+-				.Where(a => a.Owner == world.LocalPlayer && a.IsInWorld)
++				.Where(a => a.Owner.IsCommandedBy(world.LocalPlayer) && a.IsInWorld)
+ 				.SelectMany(a => a.TraitsImplementing<AutoTarget>()
+ 					.Where(at => at.Info.EnableStances)
+ 					.Select(at => new TraitPair<AutoTarget>(a, at)))
+diff -ruN a/OpenRA.Mods.Common/Widgets/SelectionUtils.cs b/OpenRA.Mods.Common/Widgets/SelectionUtils.cs
+--- a/OpenRA.Mods.Common/Widgets/SelectionUtils.cs
++++ b/OpenRA.Mods.Common/Widgets/SelectionUtils.cs
+@@ -75,12 +75,13 @@
+ 
+ 		public static Player[] GetPlayersToIncludeInSelection(World world)
+ 		{
+-			// Players to be included in the selection (the viewer or all players in "Disable shroud" / "All players" mode)
++			// Players to be included in the selection
++			// (those whose units the viewer commands or all players in "Disable shroud" / "All players" mode)
+ 			var viewer = world.RenderPlayer ?? world.LocalPlayer;
+ 			var isShroudDisabled = viewer == null || (world.RenderPlayer == null && world.LocalPlayer.Spectating);
+ 			var isEveryone = viewer != null && viewer.NonCombatant && viewer.Spectating;
+ 
+-			return isShroudDisabled || isEveryone ? world.Players : new[] { viewer };
++			return isShroudDisabled || isEveryone ? world.Players : world.Players.Where(p => p.IsCommandedBy(viewer)).ToArray();
+ 		}
+ 	}
+ }
