@@ -6,6 +6,7 @@
 		InternalName: yuri
 		Side: Yuri
 		Description: faction-yuri.description
+	RendersWorldArtwork:
 
 World:
 	# Each side starts with its own dog and engineer.
