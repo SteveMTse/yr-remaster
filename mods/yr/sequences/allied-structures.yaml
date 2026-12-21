@@ -1,6 +1,5 @@
 # Robot control center. The importer writes the frames of its build-up and its dish, and the offset its foundation
-# gives it (sequences/imported, D-041); the rest is upstream's structure template. Its dish turns at the spy
-# satellite uplink's dish speed until M5 reads the art rules' rates.
+# gives it (sequences/imported, D-041); the rest is upstream's structure template.
 garobo:
 	Inherits: ^Structure
 	Defaults:
@@ -16,7 +15,6 @@ garobo:
 		Filename: ggrobo_a.shp
 		TilesetFilenames:
 			SNOW: garobo_a.shp
-		Tick: 180
 	make:
 		Filename: ggrobomk.shp
 		TilesetFilenames:

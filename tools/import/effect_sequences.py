@@ -88,8 +88,7 @@ def _animation_fields(art: IniFile, animation: str) -> dict[str, str]:
     name = value.text.strip() if value is not None else ""
     if not name:
         name = section.name
-    ticks = _frame_ticks(section)
-    return {"Filename": f"{name.lower()}.shp", **_frames(section), "Tick": str(ticks * TICK_MILLISECONDS)}
+    return {"Filename": f"{name.lower()}.shp", **_frames(section), "Tick": str(frame_milliseconds(section))}
 
 
 def _frames(section: IniSection) -> dict[str, str]:
@@ -117,15 +116,15 @@ def _frames(section: IniSection) -> dict[str, str]:
     return frames | {"Length": str(end - start)}
 
 
-def _frame_ticks(section: IniSection) -> int:
-    """How many of the game's frames, each a tick, the animation shows each of its frames for."""
+def frame_milliseconds(section: IniSection) -> int:
+    """How long the animation shows each of its frames: some of the game's frames, each a tick."""
     rate = particles.whole_number(section, "Rate", default=FULL_RATE)
     if not 1 <= rate <= FULL_RATE:
         raise ParticleError(
             f"{section.name}: Rate {rate}: expected 1 to {FULL_RATE}, since a frame shows for"
             f" {FULL_RATE} // Rate of the game's frames"
         )
-    return FULL_RATE // rate
+    return FULL_RATE // rate * TICK_MILLISECONDS
 
 
 def _particle_fields(frames: GasFrames) -> dict[str, str]:
