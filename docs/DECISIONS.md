@@ -2575,3 +2575,14 @@ game of four bots found it.
 Decision: a cast in `OpenRA.Mods.RA2/FileSystem/BagFile.cs`, worth offering upstream, with a test of ours.
 Rejected: leaving such sounds out of the import, which would silence a few weapons.
 Consequences: every sound of the archive can be played, the briefings' and maps' too.
+
+## D-148 — A bot counts slave miners on the drive as refineries (2026-12-21, M5)
+Context: the engine's base builder orders a refinery before anything else while its bot has too few, and
+counted only buildings of `RefineryTypes`. A slave miner is a building only while it is deployed. On a
+map with little ore the Yuri side's bot spent all its money on twenty slave miners and never built a war
+factory; the four-sided game showed it.
+Decision: engine patch 0052 counts every actor of those types, and our bots list both forms.
+Rejected: leaving the slave miner out of the list, since the engine then takes a bot to have no refinery
+at all and stops its units; a base builder of our own, a thousand lines for one count.
+Consequences: a bot may have no miner deployed for a while and still build on. The test map `yuri-bot`
+plays it.

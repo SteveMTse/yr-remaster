@@ -24,6 +24,7 @@ alternatives didn't work.
 | `0016-harvester-target-enterable.patch` | Keeps a harvester's search from taking a cell it can't enter as its target, such as one under a building that stands on resources, which the harvester would otherwise try to reach for good | D-078 |
 | `0050-rest-on-movement-layer.patch` | Keeps a unit on a movement layer above the ground, such as the deck of a high bridge, at that layer's height when it comes to rest or is created there, where upstream drops it to the ground beneath, and has the engine take it for a unit on the ground, so that it crushes and is crushed | D-136 |
 | `0051-support-power-fine-scan.patch` | Has a bot look for a support power's target in the square of the map where it has found one, where it looked at another part of an isometric map | D-146 |
+| `0052-bot-counts-mobile-refineries.patch` | Lets a bot count a refinery that isn't a building, such as a slave miner on the drive, instead of ordering one after the other | D-148 |
 | `0110-macos-host-exit-code.patch` | Has the macOS host return the game's exit code, so that the launcher offers the logs after a fatal error | D-243 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
