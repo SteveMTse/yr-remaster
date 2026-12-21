@@ -2292,6 +2292,34 @@ Consequences: a new kind of row calls `summary.use` where it reads a key, or the
 reports the key on every type that has it. A row without a default says only that our
 rules set something where the game's say nothing.
 
+## D-136 — An engine patch keeps units on a high bridge's deck (2026-12-19, M5)
+Context: a high bridge is a movement layer of its own above the ground (the engine's
+`ElevatedBridgeLayer`). Since an upstream fix for subcells on slopes (81bcff0, July 2024)
+`Mobile.SetPosition`, with which every move ends, takes the place of a subcell from the
+ground, whatever layer the cell is on. So a unit crossed a bridge at the deck's height and
+dropped to the ground beneath as it stopped: it was drawn under the bridge, and gas or the
+psychic dominator's wave on the deck, which reach by height, passed it by. The end of a
+leap did the same, and so did a unit that a map or a script sets on the deck. And once units
+stand at the deck's height, nothing there would crush or be crushed any more, as the engine's
+`IsAtGroundLevel` measures from the ground too.
+Upstream's development branch still has the fault (December 2026).
+Decision: patch 0050 gives the engine's `Util` a `CenterOfSubCell` that asks the cell's
+layer, as `BetweenCells` beside it has done all along, and uses it wherever a unit comes to
+rest or is created. `IsAtGroundLevel` takes a layer on which units may rest for the ground.
+And the two layers whose cells a map's rules lay out lay them as they are made, no longer as
+the world loads, when the map's units may come first. What of ours works by area asks
+`Surface` how high a place lies.
+Rejected: a mend in the mod. `SetPosition` isn't virtual, and `Mobile` is every unit's; a
+trait of ours that lifted units back would do so a tick late and fight the next move. Our
+effects alone could tell the deck by the cell's layer, but the unit would still be drawn
+under the bridge. Also that a map's units wait until the layers are laid: they would then
+come after the resources in our mod's world, which would lie under the map's buildings.
+Consequences: the test map `high-bridge` brings units onto a deck in each of these ways and
+has them crush there. Only ground cells are anyone's neighbours for the engine, so a unit on
+a deck still leaves the bridge to board a transport on it, from beneath, and a transport does
+to let its passengers out, which `docs/design/m5-skirmish.md` lists.
+The patch is fit for upstream as it is.
+
 ## D-160 — HD art stays in the game's palettes and file formats (2026-12-19, M6)
 Context: PLAN.md asks M6 to copy how the engine already loads HD art: RGBA PNG sheets
 (`PngSheetLoader`), with `PlayerColorShift` turning every pixel of a hue band to the player's

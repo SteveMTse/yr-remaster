@@ -22,6 +22,7 @@ alternatives didn't work.
 | `0014-refinery-without-sprite-body.patch` | Lets a refinery stand on an actor that has no sprite body, such as a vehicle drawn as a voxel model that takes deliveries | D-070 |
 | `0015-resource-claim-recorded.patch` | Records a harvester's claim on the cell it goes to harvest, which upstream stopped doing in 2024, so that allied harvesters, a slave miner's slaves among them, go for different cells | D-075 |
 | `0016-harvester-target-enterable.patch` | Keeps a harvester's search from taking a cell it can't enter as its target, such as one under a building that stands on resources, which the harvester would otherwise try to reach for good | D-078 |
+| `0050-rest-on-movement-layer.patch` | Keeps a unit on a movement layer above the ground, such as the deck of a high bridge, at that layer's height when it comes to rest or is created there, where upstream drops it to the ground beneath, and has the engine take it for a unit on the ground, so that it crushes and is crushed | D-136 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
 the engine. It then writes their names and checksums to `engine/PATCHES`. When a patch
