@@ -48,21 +48,41 @@ namespace OpenRA.Mods.YR.Activities
 			this.targetLineColor = targetLineColor;
 			building = target.Actor ?? target.FrozenActor?.Actor;
 			moveCooldownHelper = new MoveCooldownHelper(self.World, move as Mobile) { RetryIfDestinationBlocked = true };
+
+			// He looks at the building on every step of the way.
+			ChildHasPriority = false;
 		}
 
 		public override bool Tick(Actor self)
 		{
+			if (state == EnterState.Approaching)
+				return Approach(self);
+
+			if (!TickChild(self))
+				return false;
+
 			switch (state)
 			{
-				case EnterState.Approaching:
-					return Approach(self);
-
 				case EnterState.Entering:
 					// He may have been stopped, or the building taken or lost, while he walked in.
-					state = EnterState.Leaving;
 					if (!IsCanceling && garrisoner.CanGarrison(self, Target.FromActor(building)))
-						self.World.AddFrameEndTask(_ => building.Trait<Garrisonable>().TakeIn(building, self));
+					{
+						// A building that a comrade takes is another target to the engine, which stops him halfway.
+						var inside = Target.FromActor(building);
+						if (self.CenterPosition != inside.Positions.ClosestToIgnoringPath(self.CenterPosition))
+						{
+							QueueChild(move.MoveIntoTarget(self, inside));
+							return false;
+						}
 
+						self.World.AddFrameEndTask(_ =>
+						{
+							if (!building.IsDead)
+								building.Trait<Garrisonable>().TakeIn(building, self);
+						});
+					}
+
+					state = EnterState.Leaving;
 					return false;
 
 				case EnterState.Leaving:
@@ -78,12 +98,19 @@ namespace OpenRA.Mods.YR.Activities
 
 		bool Approach(Actor self)
 		{
+			// Cancelling the order has cancelled the walk as well.
 			if (IsCanceling)
-				return true;
+				return TickChild(self);
 
 			UpdateTarget(self);
 			if (!garrisoner.CanGarrison(self, target))
-				return true;
+			{
+				ChildActivity?.Cancel(self);
+				return TickChild(self);
+			}
+
+			if (!TickChild(self))
+				return false;
 
 			var result = moveCooldownHelper.Tick(false);
 			if (result != null)

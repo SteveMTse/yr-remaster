@@ -70,6 +70,9 @@ nabnkr:
 		Type: Steel
 	RevealsShroud:
 		Range: 7c0
+	# No one goes in while it is being built or sold.
+	Cargo:
+		RequiresCondition: !chronodisable && !build-incomplete
 	Garrisonable:
 		EvictsWhenClosed: false
 	AttackFromGarrison:

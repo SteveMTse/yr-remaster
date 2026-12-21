@@ -69,8 +69,14 @@ of the Ares project on garrisons (GPL-3.0, read, not copied), all on 2026-12-20.
 - **`AttackGarrisoned`** fires every passenger at once, from a random port, each with his own
   weapon's range. It keeps the battle fortress, whose passengers do fire so. Its ports and lists are
   private, so ours is a trait beside it on the same base, `AttackFollow`.
+- **The muzzle flash at its port's own depth.** A building's image has one depth, that of its
+  footprint's front corner, so it hid every flash on its walls; a few have up to a cell more.
+  `AttackFromGarrison` draws the flash a cell nearer the viewer than that corner, moved up by as much,
+  which leaves its place on the screen as it was. It moves the picture's position, since the engine
+  ignores the depth of an offset. The shot itself starts at the port.
 - **A percentage of the weapon's range in the rules**, as the tank bunker's bonus is, can't say a
-  reach that depends on the building. `Garrisoner` works it out as he goes in.
+  reach that depends on the building. `Garrisoner` works it out from the weapon he has at the time,
+  as a promotion inside gives him another.
 
 ## Behaviour
 
@@ -94,20 +100,25 @@ of the Ares project on garrisons (GPL-3.0, read, not copied), all on 2026-12-20.
 | The last one leaves | The building is neutral again | `gives-back` |
 | No room left | He stops beside it | `full` |
 | An enemy took it unseen | He walks up, sees it, and stays outside | `beaten`, `refuses-enemy` |
+| An enemy takes it in his player's sight | He gives up where he is | `beaten-in-sight` |
 | An ally's garrison | He can't go in | `refuses-ally` |
 | A dog, an engineer, a deployed GI | No such order | `refuses-others`; `bunker` |
-| Told to stop on the way or in the doorway | He stays outside | `stopped` |
+| Told to stop on the way or in the doorway | He stays outside | `stopped`, `stopped-inside` |
 | It turns red | The garrison comes out unhurt; no one goes in until it is repaired | `evicts`, `closed`, `reopens` |
 | A player's bunker turns red | It keeps its garrison and takes no more | `post-keeps` |
 | Destroyed or sold | The garrison comes out unhurt | `hut-destroyed`, `post-destroyed`, `sold` |
-| No free cell round it | Whoever has no room dies, by the hand of whoever caused it | the code: as the engine's own ejection |
+| A bunker is being built or sold | No one goes in | `bunker`: `closes-for-sale` |
+| No free cell round it | Whoever has no room dies, by the hand of whoever caused it | `no-room` |
 | A soldier under control goes in | The building is his controller's | `freed` |
 | His controller dies | He leaves, his own player's again | `freed` |
-| The building is captured or taken under control | Its garrison goes with it, as `Cargo` has it; empty, a building taken from the civilians goes back to them | the code |
-| Its holder is defeated | His soldiers die, inside too, and the building is neutral again | the code: `OwnerLostAction` kills them |
-| Held by a temporal beam | It neither fires nor takes anyone in or lets anyone out; erased, it takes its garrison with it | `CheckFrozenActors` |
+| The building is captured or taken under control | Its garrison goes with it, as `Cargo` has it; empty, a building taken from the civilians goes back to them | `captured` |
+| Its holder is defeated | His soldiers die, inside too, and the building is neutral again | `defeated` |
+| Held by a temporal beam | It neither fires nor takes anyone in, and no order lets anyone out. One whose controller dies still leaves | `CheckFrozenActors`; the code |
+| Erased by it | Its garrison goes with it | `erased` |
+| A soldier's port is on the side away from the target | He reaches as far as the building does, whose centre decides | `far-port` |
+| A soldier is promoted inside, and his elite weapon has another range | He reaches as far as before | `promoted` |
 | A garrison of one who is slower to reload than the rest | Passed over until he is ready | `GarrisonTurnsTests` |
-| A target that some can't hurt | The next one who can fires | the code |
+| A target that some can't hurt | The next one who can fires | `passes-over` |
 
 ## What it leaves
 

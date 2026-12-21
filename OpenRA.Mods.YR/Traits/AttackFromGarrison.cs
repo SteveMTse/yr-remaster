@@ -22,7 +22,7 @@ namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("The soldiers inside this building fire their Armaments from it, one after another",
 		"(docs/design/civilian-garrisons.md). The engine's AttackGarrisoned fires them all at once.")]
-	public class AttackFromGarrisonInfo : AttackFollowInfo, Requires<CargoInfo>
+	public class AttackFromGarrisonInfo : AttackFollowInfo, Requires<CargoInfo>, Requires<BuildingInfo>, Requires<BodyOrientationInfo>
 	{
 		[Desc("Where the soldiers fire from, in local coordinates, each from the offset of his place in the garrison.",
 			"The places beyond the last offset start again with the first.")]
@@ -43,7 +43,7 @@ namespace OpenRA.Mods.YR.Traits
 			public readonly Armament[] Armaments;
 			public readonly IFacing Facing;
 			public readonly IPositionable Positionable;
-			public readonly GarrisonerInfo Garrisoner;
+			public readonly Garrisoner Garrisoner;
 
 			public Shooter(Actor actor, string[] armaments)
 			{
@@ -51,7 +51,7 @@ namespace OpenRA.Mods.YR.Traits
 				Armaments = actor.TraitsImplementing<Armament>().Where(a => armaments.Contains(a.Info.Name)).ToArray();
 				Facing = actor.Trait<IFacing>();
 				Positionable = actor.Trait<IPositionable>();
-				Garrisoner = actor.Info.TraitInfo<GarrisonerInfo>();
+				Garrisoner = actor.Trait<Garrisoner>();
 			}
 		}
 
@@ -61,6 +61,10 @@ namespace OpenRA.Mods.YR.Traits
 		readonly List<Armament> armaments = new();
 		readonly List<AnimationWithOffset> muzzles = new();
 		BodyOrientation orientation;
+
+		// What brings a flash in front of the building's image, all of which has the depth of its footprint's front corner,
+		// or up to a cell more. Moved as far toward the viewer as up, the flash stays where it is on the screen.
+		WVec beforeImage;
 
 		/// <summary>Whose turn it is, which the sync check compares across players.</summary>
 		[Sync]
@@ -79,6 +83,9 @@ namespace OpenRA.Mods.YR.Traits
 		protected override void Created(Actor self)
 		{
 			orientation = self.Trait<BodyOrientation>();
+			var dimensions = self.Info.TraitInfo<BuildingInfo>().Dimensions;
+			var nearer = (dimensions.X + dimensions.Y + 4) * self.World.Map.Grid.TileScale / 4;
+			beforeImage = new WVec(0, nearer, nearer);
 			base.Created(self);
 		}
 
@@ -97,6 +104,11 @@ namespace OpenRA.Mods.YR.Traits
 		void INotifyPassengerExited.OnPassengerExited(Actor self, Actor passenger)
 		{
 			var place = shooters.FindIndex(shooter => shooter.Actor == passenger);
+
+			// The engine tells of those a building is made with only at the end of the frame, and they may leave before.
+			if (place < 0)
+				return;
+
 			foreach (var armament in shooters[place].Armaments)
 				armaments.Remove(armament);
 
@@ -128,13 +140,20 @@ namespace OpenRA.Mods.YR.Traits
 
 			foreach (var armament in shooter.Armaments)
 			{
-				if (!armament.CheckFire(shooter.Actor, facing, target))
+				// The building aims at whatever is in reach of its centre, which may be farther from his port.
+				if (!target.IsInRange(self.CenterPosition, armament.MaxRange()))
+					continue;
+
+				shooter.Garrisoner.PortDistance = new WDist(offset.HorizontalLength);
+				var fired = armament.CheckFire(shooter.Actor, facing, target);
+				shooter.Garrisoner.PortDistance = WDist.Zero;
+				if (!fired)
 					continue;
 
 				// A burst that has ended is full again.
 				turns.Fired(place, shooters.Count, armament.FireDelay, armament.Burst == armament.Weapon.Burst);
-				if (shooter.Garrisoner.MuzzleImage != null)
-					ShowMuzzleFlash(self, shooter.Garrisoner, offset);
+				if (shooter.Garrisoner.Info.MuzzleImage != null)
+					ShowMuzzleFlash(self, shooter.Garrisoner.Info, offset);
 
 				return true;
 			}
@@ -160,7 +179,7 @@ namespace OpenRA.Mods.YR.Traits
 			var palette = wr.Palette(info.MuzzlePalette);
 			foreach (var muzzle in muzzles)
 				foreach (var renderable in muzzle.Render(self, palette))
-					yield return renderable;
+					yield return renderable.OffsetBy(beforeImage);
 		}
 
 		IEnumerable<Rectangle> IRender.ScreenBounds(Actor self, WorldRenderer wr)

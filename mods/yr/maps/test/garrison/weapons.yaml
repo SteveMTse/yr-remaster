@@ -8,6 +8,16 @@ TestRifle:
 		Damage: 10
 		ValidTargets: Vehicle
 
+TestLongRifle:
+	Inherits: TestRifle
+	Range: 4c0
+
+TestFlak:
+	Inherits: TestRifle
+	ValidTargets: Air
+	Warhead@1Dam: TargetDamage
+		ValidTargets: Air
+
 TestCannon:
 	ReloadDelay: 25
 	Range: 6c0

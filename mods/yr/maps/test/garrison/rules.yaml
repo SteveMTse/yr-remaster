@@ -4,11 +4,17 @@ World:
 	MissionData:
 		Briefing: Regression test for soldiers who garrison neutral buildings. Runs by itself and writes its results to lua.log.
 
-# With the fog, a player learns of a building that has changed hands only once a soldier sees it.
+# With the fog, a player learns of a building that has changed hands only once a soldier sees it. The victory
+# conditions, which test maps leave out, are what deals with a defeated player's things; no player here has a building
+# that keeps him in the game, so his own actor does.
 Player:
 	Shroud:
 		FogCheckboxEnabled: True
 		FogCheckboxLocked: True
+	ConquestVictoryConditions:
+		SuppressNotifications: True
+	MustBeDestroyed:
+		RequiredForShortGame: True
 
 # The buildings and soldiers here are this map's own, whose numbers the rules import doesn't write. A building stands
 # two cells across either way, so its walls are one cell from its centre.
@@ -24,7 +30,7 @@ Player:
 	RevealsShroud:
 		Range: 7c0
 	RenderSprites:
-		Image: canewy05
+		Image: canewy16
 	Cargo:
 		MaxWeight: 3
 	AutoTarget:
@@ -44,6 +50,12 @@ hut.armed:
 	Inherits: hut
 	AutoTarget:
 		InitialStance: Defend
+
+# Its soldier fires from a port a cell and a half from its centre, on the side away from the target.
+hut.port:
+	Inherits: hut.armed
+	AttackFromGarrison:
+		PortOffsets: 1086,-1086,0
 
 # As the battle bunker: its owner built it, and it keeps its garrison when it is badly damaged.
 post:
@@ -85,6 +97,13 @@ rifle:
 	Armament@garrison:
 		Name: garrison
 		Weapon: TestRifle
+		RequiresCondition: !promoted
+	Armament@promoted-garrison:
+		Name: garrison
+		Weapon: TestLongRifle
+		RequiresCondition: promoted
+	ExternalCondition@promoted:
+		Condition: promoted
 	Garrisoner:
 		Reach: 4c0
 		MuzzleImage: garrisonflashe2
@@ -92,6 +111,12 @@ rifle:
 		Modifier: 200
 	ReloadDelayMultiplier@garrisoned:
 		Modifier: 50
+
+# His gun can't hurt what the others fire at.
+rifle.useless:
+	Inherits: rifle
+	Armament@garrison:
+		Weapon: TestFlak
 
 # Not one who may occupy buildings.
 civilian:

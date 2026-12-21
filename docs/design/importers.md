@@ -425,8 +425,10 @@ parser, and our tools stay dependency-free.
   `CanBeOccupied` inherits `^Garrisonable`, and the garrison row then writes how many soldiers
   it takes in, `MaxNumberOccupants`, none where the section leaves it out. Its art's
   `MuzzleFlash0` and on are where they fire from, one for each place it has, as far as the art
-  gives them without a gap: pixels from the top corner of the foundation, which the row turns
-  into an offset from the building's centre (`footprints.py`). `[CombatDamage]`'s
+  gives them without a gap; the import says nothing of places left without one. The art counts
+  their pixels from the top corner of the foundation. The row puts each on the front wall, as
+  high up as it is drawn, in an offset from the building's centre (`footprints.py`), so that a
+  shot leaves from the wall itself. `[CombatDamage]`'s
   `OccupyDamageMultiplier`, `OccupyROFMultiplier` and `OccupyWeaponRange` go to every
   soldier's bonuses and reach. A building whose section clears `ClickRepairable` loses its
   repairs.

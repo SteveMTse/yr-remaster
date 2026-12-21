@@ -134,14 +134,14 @@ def test_a_building_takes_the_template_then_its_room_and_ports() -> None:
     house = TREE["thouse"]
     assert house["Inherits@garrison"] == "^Garrisonable"
     assert house["Cargo"] == {"MaxWeight": "2"}
-    assert house["AttackFromGarrison"] == {"PortOffsets": "0,0,1448, -724,724,0"}
+    assert house["AttackFromGarrison"] == {"PortOffsets": "-1448,0,2896, -724,724,0"}
     keys = list(house)
     assert keys.index("Inherits@garrison") < keys.index("Cargo") < keys.index("AttackFromGarrison")
 
 
 def test_a_building_with_fewer_ports_than_places_takes_those() -> None:
     assert TREE["tbunker"]["Cargo"] == {"MaxWeight": "4"}
-    assert TREE["tbunker"]["AttackFromGarrison"] == {"PortOffsets": "0,0,0"}
+    assert TREE["tbunker"]["AttackFromGarrison"] == {"PortOffsets": "-1448,0,1448"}
 
 
 def test_a_building_that_can_not_be_occupied_is_left_alone() -> None:
@@ -159,7 +159,7 @@ def test_a_port_that_is_no_position_is_reported() -> None:
     assert "AttackFromGarrison" not in TREE["todd"]
     reported = (
         "[TODD] MuzzleFlash0: expected a position such as -12,30, got 'left', so TODD's garrison fires from"
-        " its first 0 places"
+        " our own places"
     )
     assert reported in SUMMARY.kept
 
@@ -170,9 +170,16 @@ def test_ports_stop_at_the_first_gap() -> None:
 
 
 def test_a_building_without_art_still_takes_soldiers_in() -> None:
-    tree, _ = _import(art="[OTHER]\nFoundation=1x1\n")
+    tree, summary = _import(art="[OTHER]\nFoundation=1x1\n")
     assert tree["thouse"]["Cargo"] == {"MaxWeight": "2"}
     assert "AttackFromGarrison" not in tree["thouse"]
+    assert "[THOUSE]: no size or art to place its ports by, so ours stay" in summary.kept
+
+
+def test_a_building_with_less_than_no_room_keeps_ours() -> None:
+    tree, summary = _import(rules=RULES.replace("MaxNumberOccupants=2", "MaxNumberOccupants=-1", 1))
+    assert "Cargo" not in tree["thouse"]
+    assert "[THOUSE] MaxNumberOccupants=-1: no room, so ours stays" in summary.kept
 
 
 def test_the_summary_counts_the_garrisons() -> None:

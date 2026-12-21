@@ -21,7 +21,7 @@ namespace OpenRA.Mods.YR.Traits
 		"their owner's, and into one of a player who takes no part in the fight, which the first of them takes for his",
 		"owner. The last to leave gives it back to the player who had it empty. Its Cargo says how many fit in, and names",
 		"no Types of its own, or passengers could board it as they board a transport.")]
-	public class GarrisonableInfo : TraitInfo, IRulesetLoaded, Requires<CargoInfo>
+	public class GarrisonableInfo : TraitInfo, IRulesetLoaded, Requires<CargoInfo>, Requires<BuildingInfo>
 	{
 		[FieldLoader.Require]
 		[Desc("`Passenger.CargoType`s of the soldiers that may go in.")]
@@ -146,6 +146,10 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifyDamageStateChanged.DamageStateChanged(Actor self, AttackInfo e)
 		{
+			// One erased from the world by a temporal beam takes its garrison with it, which its Cargo sees to.
+			if (!self.IsInWorld)
+				return;
+
 			// A destroyed building's Cargo would put all its passengers on one cell, or kill them, once this is over.
 			if (e.DamageState == DamageState.Dead || (info.EvictsWhenClosed && e.DamageState >= info.ClosesAt))
 				TurnOut(self, e.Attacker);
@@ -192,7 +196,7 @@ namespace OpenRA.Mods.YR.Traits
 					positionable.SetPosition(soldier, cell, subCell);
 					world.Add(soldier);
 
-					// Clears the cell for whoever comes out next.
+					// Moves whoever stands there aside, as the engine does for one who leaves a wreck.
 					soldier.Trait<Passenger>().OnEjectedFromKilledCargo(soldier);
 					return;
 				}

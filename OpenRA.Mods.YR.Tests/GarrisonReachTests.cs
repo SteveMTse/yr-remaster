@@ -43,5 +43,14 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			Assert.That(GarrisonReach.PercentOf(WDist.Zero, WDist.FromCells(2), new CVec(2, 2)), Is.EqualTo(100));
 		}
+
+		[TestCase(1000, 500, 50)]
+		[TestCase(1000, 501, 51, Description = "Rounded up")]
+		[TestCase(1000, 0, 0)]
+		[TestCase(0, 500, 0, Description = "A weapon without a range")]
+		public void APortAddsItsDistanceToTheReach(int weaponRange, int distance, int percent)
+		{
+			Assert.That(GarrisonReach.PercentToAdd(weaponRange, new WDist(distance)), Is.EqualTo(percent));
+		}
 	}
 }

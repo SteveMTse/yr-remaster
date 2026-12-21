@@ -50,6 +50,11 @@ Players:
 		Faction: russia
 		Color: FE1100
 		Enemies: Tester, Friend
+	PlayerReference@Doomed:
+		Name: Doomed
+		Faction: america
+		Color: 8080FF
+		Enemies: Tester, Friend
 
 Actors:
 	TakenHut: hut
@@ -97,6 +102,33 @@ Actors:
 	StoppedHut: hut
 		Owner: Neutral
 		Location: 96,-8
+	DoorHut: hut
+		Owner: Neutral
+		Location: 114,-8
+	PortHut: hut.port
+		Owner: Neutral
+		Location: 60,6
+	ErasedHut: hut
+		Owner: Neutral
+		Location: 78,6
+	WatchedHut: hut
+		Owner: Neutral
+		Location: 96,6
+	CapturedHut: hut
+		Owner: Neutral
+		Location: 114,6
+	WalledHut: hut
+		Owner: Neutral
+		Location: 60,20
+	DoomedHut: hut
+		Owner: Neutral
+		Location: 78,20
+	MixedHut: hut.armed
+		Owner: Neutral
+		Location: 96,20
+	PromotedHut: hut.armed
+		Owner: Neutral
+		Location: 112,20
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 

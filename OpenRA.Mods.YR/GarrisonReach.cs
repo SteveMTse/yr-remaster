@@ -25,7 +25,13 @@ namespace OpenRA.Mods.YR
 				return 100;
 
 			var fromCentre = reach.Length + (dimensions.X + dimensions.Y) * WDist.FromCells(1).Length / 4;
-			return (100 * fromCentre + weaponRange.Length - 1) / weaponRange.Length;
+			return PercentToAdd(weaponRange.Length, new WDist(fromCentre));
+		}
+
+		/// <summary>The percentage of a weapon's own range that is at least this distance.</summary>
+		public static int PercentToAdd(int weaponRange, WDist distance)
+		{
+			return weaponRange <= 0 ? 0 : (100 * distance.Length + weaponRange - 1) / weaponRange;
 		}
 	}
 }

@@ -2725,6 +2725,9 @@ def import_garrisons(
             capacity = _read(section, row.capacity, "integer", summary) if row.capacity in section else "0"
             if capacity is None:
                 continue
+            if int(capacity) < 0:
+                summary.kept.append(f"[{type_name}] {row.capacity}={capacity}: no room, so ours stays")
+                continue
             _store(
                 tree,
                 (actor_key, row.cargo, "MaxWeight"),
@@ -2743,10 +2746,11 @@ def _garrison_ports(
     rules: IniFile, art: IniFile, type_name: str, key: str, capacity: int, *, summary: ImportSummary
 ) -> list[str]:
     """Where each soldier of a garrison fires from, by place, as far as the building's art says without a gap.
-    The places it leaves out fire from the first ones again; without any, all of them fire from the centre."""
+    The places it leaves out fire from the first ones again; without any, the building keeps our places."""
     size = _foundation(rules, art, type_name, summary)
     art_section = art.section(_art_name(rules, type_name))
     if size is None or art_section is None:
+        summary.kept.append(f"[{type_name}]: no size or art to place its ports by, so ours stay")
         return []
     ports: list[str] = []
     for place in range(capacity):
@@ -2757,7 +2761,8 @@ def _garrison_ports(
             where = f"[{art_section.name}] {key}{place}"
             ports.append(footprints.local_offset(*size, footprints.parse_point(point.text, where)))
         except footprints.FootprintError as error:
-            summary.kept.append(f"{error}, so {type_name}'s garrison fires from its first {place} places")
+            where = f"its first {place} places" if place else "our own places"
+            summary.kept.append(f"{error}, so {type_name}'s garrison fires from {where}")
             break
     return ports
 

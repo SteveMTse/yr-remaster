@@ -41,6 +41,7 @@ namespace OpenRA.Mods.YR.Traits
 		public readonly string MuzzleSequence = "idle";
 
 		[VoiceReference]
+		[Desc("Voice phrase when told to go into a building.")]
 		public readonly string Voice = "Action";
 
 		[Desc("Color to use for the target line.")]
@@ -58,22 +59,34 @@ namespace OpenRA.Mods.YR.Traits
 	}
 
 	public class Garrisoner : IIssueOrder, IResolveOrder, IOrderVoice, IRangeModifier,
-		INotifyEnteredCargo, INotifyExitedCargo, INotifyOwnerChanged
+		INotifyCreated, INotifyEnteredCargo, INotifyExitedCargo, INotifyOwnerChanged
 	{
 		public const string GarrisonOrder = "Garrison";
 
-		readonly GarrisonerInfo info;
+		public readonly GarrisonerInfo Info;
 		readonly string cargoType;
 		int conditionToken = Actor.InvalidConditionToken;
 
 		// The building he is in.
 		Actor garrison;
-		int rangePercent = 100;
+		Armament[] garrisonArmaments;
+		CVec dimensions;
+
+		/// <summary>
+		/// How far his port is from the building's centre, set while he fires from it. It adds to his reach, which is the
+		/// building's.
+		/// </summary>
+		public WDist PortDistance { private get; set; }
 
 		public Garrisoner(Actor self, GarrisonerInfo info)
 		{
-			this.info = info;
+			Info = info;
 			cargoType = self.Info.TraitInfo<PassengerInfo>().CargoType;
+		}
+
+		void INotifyCreated.Created(Actor self)
+		{
+			garrisonArmaments = self.TraitsImplementing<Armament>().Where(a => a.Info.Name == Info.Armament).ToArray();
 		}
 
 		IEnumerable<IOrderTargeter> IIssueOrder.Orders
@@ -91,13 +104,14 @@ namespace OpenRA.Mods.YR.Traits
 			if (order.OrderString != GarrisonOrder || !CanGarrison(self, order.Target))
 				return;
 
-			self.QueueActivity(order.Queued, new EnterGarrison(self, order.Target, info.TargetLineColor));
+			self.QueueActivity(order.Queued, new EnterGarrison(self, order.Target, Info.TargetLineColor));
 			self.ShowTargetLines();
 		}
 
 		string IOrderVoice.VoicePhraseForOrder(Actor self, Order order)
 		{
-			return order.OrderString == GarrisonOrder && CanGarrison(self, order.Target) ? info.Voice : null;
+			return order.OrderString == GarrisonOrder && CanGarrison(self, order.Target) && self.AcceptsOrder(GarrisonOrder)
+				? Info.Voice : null;
 		}
 
 		void INotifyEnteredCargo.OnEnteredCargo(Actor self, Actor cargo)
@@ -106,12 +120,8 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			garrison = cargo;
-			conditionToken = self.GrantCondition(info.Condition);
-
-			var building = cargo.Info.TraitInfoOrDefault<BuildingInfo>();
-			var weapon = self.TraitsImplementing<Armament>().FirstOrDefault(a => a.Info.Name == info.Armament && !a.IsTraitDisabled);
-			if (building != null && weapon != null)
-				rangePercent = GarrisonReach.PercentOf(weapon.Weapon.Range, info.Reach, building.Dimensions);
+			conditionToken = self.GrantCondition(Info.Condition);
+			dimensions = cargo.Info.TraitInfo<BuildingInfo>().Dimensions;
 		}
 
 		void INotifyExitedCargo.OnExitedCargo(Actor self, Actor cargo)
@@ -120,12 +130,23 @@ namespace OpenRA.Mods.YR.Traits
 				return;
 
 			garrison = null;
-			rangePercent = 100;
 			if (conditionToken != Actor.InvalidConditionToken)
 				conditionToken = self.RevokeCondition(conditionToken);
 		}
 
-		int IRangeModifier.GetRangeModifier() { return rangePercent; }
+		int IRangeModifier.GetRangeModifier()
+		{
+			if (garrison == null)
+				return 100;
+
+			// Worked out each time, since a promotion inside gives him another weapon.
+			foreach (var armament in garrisonArmaments)
+				if (!armament.IsTraitDisabled)
+					return GarrisonReach.PercentOf(armament.Weapon.Range, Info.Reach, dimensions)
+						+ GarrisonReach.PercentToAdd(armament.Weapon.Range.Length, PortDistance);
+
+			return 100;
+		}
 
 		void INotifyOwnerChanged.OnOwnerChanged(Actor self, Player oldOwner, Player newOwner)
 		{
@@ -173,7 +194,7 @@ namespace OpenRA.Mods.YR.Traits
 			readonly Garrisoner garrisoner;
 
 			public GarrisonOrderTargeter(Garrisoner garrisoner)
-				: base(GarrisonOrder, 5, garrisoner.info.EnterCursor, true, true)
+				: base(GarrisonOrder, 5, garrisoner.Info.EnterCursor, true, true)
 			{
 				this.garrisoner = garrisoner;
 				ForceAttack = false;
@@ -197,9 +218,11 @@ namespace OpenRA.Mods.YR.Traits
 					return false;
 
 				if (!garrisoner.CanGarrison(self, target))
-					cursor = garrisoner.info.EnterBlockedCursor;
+					cursor = garrisoner.Info.EnterBlockedCursor;
 
-				return true;
+				// The world turns the order away from one who rejects it, as a deployed GI does, so the cursor mustn't offer
+				// it. Asked last, since the engine's check allocates.
+				return self.AcceptsOrder(GarrisonOrder);
 			}
 		}
 	}

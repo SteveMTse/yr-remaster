@@ -152,20 +152,28 @@ def test_parse_point_refuses_anything_else(text: str) -> None:
     [
         # A building's centre lies a quarter of a cell's height below the foundation's top corner for each
         # cell of width and height, and a quarter of its width to the right for each of width beyond height.
-        (1, 1, (0, 15), "0,0,0"),
-        (2, 2, (0, 30), "0,0,0"),
-        (4, 2, (30, 45), "0,0,0"),
-        (2, 4, (-30, 45), "0,0,0"),
         # A cell is 60 pixels wide and 30 high, and its diagonal is 1448 units.
-        (2, 2, (30, 30), "0,724,0"),
-        (2, 2, (-60, 30), "0,-1448,0"),
-        (2, 2, (0, 0), "0,0,1448"),
-        (2, 2, (0, 45), "-724,0,0"),
-        (1, 2, (0, 0), "0,362,1086"),
+        # On the front corner's foot, then above it: the corner stays where it is.
+        (1, 1, (0, 30), "-724,0,0"),
+        (1, 1, (0, 15), "-724,0,724"),
+        (2, 2, (0, 0), "-1448,0,2896"),
+        # On the walls beside it, which lie farther back the farther they are to the side.
+        (2, 2, (-30, -60), "-724,-724,5068"),
+        (2, 2, (30, 30), "-724,724,724"),
+        (1, 2, (0, 0), "-362,362,1448"),
+        (2, 1, (0, 0), "-362,-362,1448"),
+        (4, 2, (30, 45), "-1448,0,1448"),
+        # At a side corner, and past it.
+        (1, 1, (30, 15), "0,724,0"),
+        (1, 1, (60, 0), "0,1448,724"),
+        # Below the walls' feet it lies on the ground.
+        (1, 1, (0, 45), "-1448,0,0"),
+        # A pixel across is 24.13 units, and one down 48.27.
+        (1, 1, (1, 7), "-700,24,1086"),
     ],
 )
-def test_local_offset_counts_from_the_centre(
+def test_local_offset_stands_on_the_front_walls(
     width: int, height: int, point: tuple[int, int], offset: str
 ) -> None:
-    """Above the centre a point is that high over it; below, it lies on the ground in front of it."""
+    """A point is as high up the wall as it is drawn over the wall's foot."""
     assert footprints.local_offset(width, height, point) == offset

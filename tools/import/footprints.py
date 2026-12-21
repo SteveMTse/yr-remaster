@@ -41,9 +41,9 @@ def parse_foundation(text: str, where: str) -> tuple[int, int]:
     return width, height
 
 
-def footprint(width: int, height: int) -> str:
-    """Render OpenRA's ``Building.Footprint`` for a whole rectangle."""
-    return " ".join("x" * width for _ in range(height))
+def footprint(width: int, height: int, cell: str = "x") -> str:
+    """Render OpenRA's ``Building.Footprint`` for a whole rectangle of ``cell``, by default solid ones."""
+    return " ".join(cell * width for _ in range(height))
 
 
 def dimensions(width: int, height: int) -> str:
@@ -82,11 +82,15 @@ def parse_point(text: str, where: str) -> tuple[int, int]:
 def local_offset(width: int, height: int, point: tuple[int, int]) -> str:
     """Render a point on a building's image as a local offset, forward, right and up, from its centre.
 
-    The original counts the point's pixels from the top corner of the foundation (see ``sprite_offset``). A
-    point drawn above the centre is that high over it, as a window is; one below lies on the ground in front.
+    The original counts the point's pixels from the top corner of the foundation (see ``sprite_offset``). The
+    point lies on the wall that faces the viewer, which stands on the foundation's two front edges, as high
+    up as it is drawn, so a shot leaves from the wall itself. One drawn below the edge lies on the ground
+    there. Forward leads away from the viewer, so whatever is nearer than the centre has a negative one.
     """
-    right = 4 * point[0] - _CELL_WIDTH_PIXELS * (width - height)
-    down = 8 * point[1] - _CELL_WIDTH_PIXELS * (width + height)
-    across = round(Fraction(right * _CELL_DIAGONAL_UNITS, 4 * _CELL_WIDTH_PIXELS))
-    rise = round(Fraction(-down * _CELL_DIAGONAL_UNITS, 4 * _CELL_WIDTH_PIXELS))
-    return f"{min(rise, 0)},{across},{max(rise, 0)}"
+    half_cell = Fraction(_CELL_DIAGONAL_UNITS, 4)
+    right = Fraction(point[0] * _CELL_DIAGONAL_UNITS, _CELL_WIDTH_PIXELS) - half_cell * (width - height)
+    down = Fraction(point[1] * _CELL_DIAGONAL_UNITS * 2, _CELL_WIDTH_PIXELS) - half_cell * (width + height)
+    # The edges fall away from the front corner to either side corner, as far back as they go sideways.
+    corner = half_cell * (width + height)
+    edge = corner - abs(max(-corner, min(corner, right)) - half_cell * (width - height))
+    return f"{round(-max(edge, down))},{round(right)},{round(max(edge - down, Fraction(0)))}"
