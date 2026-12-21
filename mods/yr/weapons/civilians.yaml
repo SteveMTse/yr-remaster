@@ -1,0 +1,36 @@
+# What the missions' armed civilians and animals attack with; the import of the rules sets the numbers.
+TermiGun:
+	Inherits: ^MG
+	Report: iarnatta.wav, iarnattb.wav
+
+StalGun:
+	Inherits: ^MG
+	Report: islyat1a.wav, islyat1b.wav
+
+StalGren:
+	Inherits: ^LargeBullet
+	Report: islyat2a.wav
+	Warhead@1Dam: SpreadDamage
+
+ClintGun:
+	Inherits: ^MG
+	Report: icliatta.wav, icliattb.wav, icliattc.wav
+
+Pistola:
+	Inherits: ^MG
+	Report: icivatta.wav, icivattb.wav
+
+Mummypunch:
+	Inherits: AlligatorBite
+	-Report:
+
+Mummysmash:
+	Inherits: Mummypunch
+
+TRexBite:
+	Inherits: AlligatorBite
+	Report: grexatta.wav, grexattb.wav, grexattc.wav
+
+TRexInfBite:
+	Inherits: TRexBite
+	ValidTargets: Infantry

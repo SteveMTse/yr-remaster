@@ -11,14 +11,19 @@ into git-ignored OpenRA data that the `yr` mod loads.
 
 ```
 Content/yr/*.mix ──(engine utility --extract)──▶ generated/extract/{rulesmd,artmd,rules,art}.ini, ra2md.csf,
-                                                   {soundmd,evamd}.ini for the missions (mission-player.md),
+                                                   {aimd,ai,soundmd,evamd}.ini for the missions (mission-player.md),
+                                                   the theaters' *.ini for the tilesets,
                                                    and the SHP files of the listed buildings' animations
 generated/extract/ra2md.csf ──csf_to_fluent.py──▶ mods/yr/fluent/imported/game.ftl
 generated/extract/rulesmd.ini ──rules_from_ini.py + ini_mapping.toml──▶ mods/yr/{rules,weapons}/imported/values.yaml
 generated/extract/{rulesmd,soundmd}.ini ──sounds_from_ini.py + sounds.toml──▶
                                                    mods/yr/{audio/imported/voices,{rules,weapons}/imported/sounds}.yaml
+Content/yr/*.mix ──tilesets.py (engine utility --extract, --tileset-import)──▶
+                                                   mods/yr/tilesets/imported/*.yaml
+generated/extract/{rulesmd,artmd}.ini + *.shp ──civilian_buildings.py + civilian_buildings.toml──▶
+                                                   mods/yr/{rules,sequences}/imported/civilians.yaml
 generated/extract/artmd.ini + *.shp ──sequences_from_art.py + art_sequences.toml──▶
-                                                   mods/yr/sequences/imported/{infantry,structures}.yaml
+                                                   mods/yr/sequences/imported/{infantry,structures,effects}.yaml
 Content/yr/*.mix ──ui_art.py + ui_art.toml (engine utility --extract, --png)──▶
                                                    mods/yr/uibits/imported/{flags,radar-<suffix>}.png
 ```
@@ -28,6 +33,9 @@ The sequences step is described in `m3a-rules.md`, the sounds step under "Sounds
 The files of ours that the steps read (the mapping, the art list, the engine's index) are UTF-8, and
 one that isn't is named with the first byte at fault (`text_files.py`).
 
+The theaters' tilesets and the missions' civilian buildings are described in
+`mission-maps.md`.
+
 `tools/import/run_imports.py` (behind `make import`) runs the steps in order and
 prints each step's time. Every output path is git-ignored and blocked by the
 pre-commit hook.
@@ -35,10 +43,12 @@ pre-commit hook.
 Its last step imports nothing. It asks our utility command `--list-blank-sequences` which of
 the mod's own sequences show nothing in any frame, in any tileset, and fails with their names.
 A building whose art shows it only through its animations, with nothing in its main picture,
-would otherwise stand on the map unseen while every test passes. It can't be a lint, since the
-lint runs without the game's files. Upstream's own blank sequences don't count, nor do shadows,
-and voxels aren't looked at. In an image that upstream has too, ours are the sequences that our
-files name, or all of them once our files give the image `Defaults`.
+would otherwise stand on the map unseen while every test passes. Where we want no sequence of
+what the art rules list for a soldier, its row in `art_sequences.toml` says so (`unused`), and
+none is written. It can't be a lint, since the lint runs without the game's files. Upstream's
+own blank sequences don't count, nor do shadows, and voxels aren't looked at. In an image that
+upstream has too, ours are the sequences that our files name, or all of them once our files
+give the image `Defaults`.
 
 ### Extraction goes through the engine
 
@@ -389,6 +399,10 @@ parser, and our tools stay dependency-free.
   `IvanWarhead` names. A section with the name of a `[[general_weapon]]` row's weapon fills its reload and range,
   not that warhead. The damage in the section of his weapon is his death's, so a `[[unit_weapon]]` row gives it to
   our `IvanDeath`, which would else inherit the bomb's.
+- **A weapon of the engine's own** (`[[engine_weapon]]`, D-192, `design/mission-player.md`): the files
+  say nothing of the blast with which a mission's trigger hurts what is at a place, but have the
+  warhead that the engine fires it with. A row names our weapon and that warhead, whose Verses,
+  `CellSpread` and `PercentAtMax` our weapon takes; its damage is the engine's and hand-written.
 - **A vehicle's bonuses in a tank bunker** (`[[general]]`, `[[range_bonus]]`, `[[removal]]`, D-104,
   `design/tank-bunker.md`): `[CombatDamage]` gives every vehicle the same three. A `[[general]]` row
   may name such a `section` (D-096): `BunkerDamageMultiplier` goes to the `Modifier` of each
@@ -453,7 +467,8 @@ parser, and our tools stay dependency-free.
 - **Effect animations** (`[[effect]]` of `art_sequences.toml`, D-126): an effect's image
   takes the animation that a rules key names, or a particle of that animation's chain, as
   its one sequence (`effect_sequences.py`). The virus's death, its two puffs and the drain
-  come so, each written as `[Section] Key`.
+  come so, each written as `[Section] Key`. A row with an image alone is for what a mission's trigger shows,
+  which names the animation itself. An animation that counts its loops gives its frames that many times.
 
 Prerequisites, tech levels and owners are relations between names, not numbers.
 They need the faction and prerequisite naming that M4 designs, so they come
@@ -463,7 +478,8 @@ then.
 
 | RA2 | OpenRA | Conversion | Basis |
 |-----|--------|------------|-------|
-| distance in cells (`Range`, `Sight`) | `WDist` | to leptons as the original does, × 4 | the original reads cells as 16.16 fixed point (the fraction's digits truncated to 1/65536) and rounds the product with 256 half up to whole leptons (EA's `CCINI.CPP` `Get_Lepton`, `FIXED.CPP`). A cell is 256 leptons there and 1024 units (`1c0`) in OpenRA |
+| distance in cells (`Range`) | `WDist` | to leptons as the original does, × 4 | the original reads cells as 16.16 fixed point (the fraction's digits truncated to 1/65536) and rounds the product with 256 half up to whole leptons (EA's `CCINI.CPP` `Get_Lepton`, `FIXED.CPP`). A cell is 256 leptons there and 1024 units (`1c0`) in OpenRA |
+| `Sight` | `WDist` | as `Range`, but no more than ten cells | [D-204](../DECISIONS.md) |
 | facing rate (`ROT`) | `WAngle` per tick | × 4 | RA2 facings run 0–255, `WAngle` 0–1023; upstream uses the same factor for 21 of 25 ground units and 5 of 8 turrets |
 | time in frames (`ROF`) | ticks | × 1 | one RA2 frame is one OpenRA tick, as upstream balances it; game speed is the mod's `Timestep` |
 | `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream uses for 30 of 31 ground units and most aircraft. The original's movement formula couldn't be confirmed from a primary source; check it in M5's fidelity pass |

@@ -85,3 +85,34 @@ disk:
 	Inherits@MC: ^MindControllable
 	icon:
 		Filename: diskicon.shp
+
+# The missions' civilian vehicles are voxel models; their sprites are a held unit's overlay.
+ambu:
+	Inherits@MC: ^MindControllable
+
+bcab:
+	Inherits@MC: ^MindControllable
+
+cblc:
+	Inherits@MC: ^MindControllable
+
+civp:
+	Inherits@MC: ^MindControllable
+
+ddbx:
+	Inherits@MC: ^MindControllable
+
+doly:
+	Inherits@MC: ^MindControllable
+
+ftrk:
+	Inherits@MC: ^MindControllable
+
+horv:
+	Inherits@MC: ^MindControllable
+
+jeep:
+	Inherits@MC: ^MindControllable
+
+ycab:
+	Inherits@MC: ^MindControllable

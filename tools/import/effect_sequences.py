@@ -1,10 +1,11 @@
 """Convert the game's effect animations, and the gas particles they spawn, into sprite sequences (D-126).
 
 An effect row of tools/import/art_sequences.toml gives one of our images the animation a key of the game's
-rules names, or a particle of that animation's chain (particles.py). Each image gets one sequence, `idle`,
+rules names, or a particle of that animation's chain (particles.py). A row without a key is for an animation
+that a mission's trigger names itself, and so the image has its name. Each image gets one sequence, `idle`,
 which an explosion plays once and an overlay or a puff of gas loops. An animation that loops for as long as it
-lasts gives its loop's frames, without the frames it shows once before the loop starts. sequences_from_art.py
-reads the INI files and writes the YAML.
+lasts gives its loop's frames, without the frames it shows once before the loop starts; one that loops so many
+times gives its frames as often. sequences_from_art.py reads the INI files and writes the YAML.
 """
 
 from __future__ import annotations
@@ -39,10 +40,11 @@ class EffectSequenceError(ValueError):
 
 @dataclass(frozen=True)
 class Effect:
-    """One of our images, and the animation, or the link of its chain of particles, that it shows."""
+    """One of our images, and the animation, or the link of its chain of particles, that it shows; without a
+    key, the animation of the image's own name."""
 
     image: str
-    animation: AnimationKey
+    animation: AnimationKey | None
     link: int
 
 
@@ -51,7 +53,8 @@ def import_effects(art: IniFile, rules: IniFile, effects: tuple[Effect, ...]) ->
     tree: miniyaml.Tree = {}
     for effect in effects:
         try:
-            animation = particles.animation_name(rules, effect.animation)
+            key = effect.animation
+            animation = effect.image if key is None else particles.animation_name(rules, key)
             if effect.link == ANIMATION:
                 fields = _animation_fields(art, animation)
             else:
@@ -93,13 +96,11 @@ def _animation_fields(art: IniFile, animation: str) -> dict[str, str]:
 
 def _frames(section: IniSection) -> dict[str, str]:
     """The frames an animation's sequence plays: its loop's, from `LoopStart` up to `LoopEnd`, if it loops
-    for as long as it lasts, else every frame."""
+    for as long as it lasts; those up to `LoopEnd` so many times if it counts its loops; else every frame."""
     value = section.get("LoopCount")
     count = value.text.strip() if value is not None else ONCE
     if count not in (ENDLESS, ONCE):
-        raise ParticleError(
-            f"{section.name}: LoopCount {count}: a sequence loops for as long as it shows, or plays once"
-        )
+        return _counted_frames(section)
     if count == ONCE:
         for key in LOOP_KEYS:
             if key in section:
@@ -114,6 +115,22 @@ def _frames(section: IniSection) -> dict[str, str]:
     if end <= start:
         raise ParticleError(f"{section.name}: LoopEnd {end} doesn't come after LoopStart {start}")
     return frames | {"Length": str(end - start)}
+
+
+def _counted_frames(section: IniSection) -> dict[str, str]:
+    """The frames of an animation that loops so many times and then ends, one loop after the other."""
+    if "LoopStart" in section:
+        raise ParticleError(
+            f"{section.name}: sets LoopStart and counts its loops, which aren't read together"
+        )
+    count = particles.whole_number(section, "LoopCount", default=None)
+    end = particles.whole_number(section, "LoopEnd", default=None)
+    if not count or not end:
+        raise ParticleError(
+            f"{section.name}: LoopCount {count} and LoopEnd {end}: expected at least 1 of each"
+        )
+    frames = [str(frame) for _ in range(count) for frame in range(end)]
+    return {"Frames": ", ".join(frames), "Length": str(len(frames))}
 
 
 def frame_milliseconds(section: IniSection) -> int:
