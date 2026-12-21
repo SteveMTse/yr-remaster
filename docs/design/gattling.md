@@ -113,6 +113,7 @@ weapon rows then give it the original's numbers, as they give every weapon.
 | A temporal beam holds it while it fires | The rate and stage stay until the hold ends | Paused on the frozen condition | `held-keeps-rate` |
 | The cannon's power falls low | It stops firing, and its rate falls | Its attack pauses on low power | `cannon-low-power` |
 | It fires from a tank bunker | It spins up as in the open | The bunker leaves it in the world to fire with its own attack (D-104) | `gattling-inside`, on the bunker's map |
+| A transport takes it aboard while it fires | Its rate falls, though its attack goes on aiming at a target in range | Out of the world nothing fires, so it doesn't count as aiming | `spins-down-aboard` |
 | It dies, or is sold | Nothing of the rate outlives it | The trait goes with the actor | none |
 | Its rules give stage ends that don't rise, or no stages | The rules don't load | `Gattling` checks them | unit tests |
 
