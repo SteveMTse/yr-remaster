@@ -224,7 +224,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `GADUMY` | GDI | N | hidden helper that carries the warp power | M5 | missing |
 | `GAWEAT` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CABHUT` | — | Y | — | M5 | upstream; values imported |
-| `GALITE` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
+| `GALITE` | GDI, Nod, ThirdSide | Y | — | M5 | upstream, its light ours; values imported |
 | `REDLAMP` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
 | `GRENLAMP` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
 | `BLUELAMP` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
@@ -450,14 +450,14 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CAARMY02` | — | Y | — | M5 | upstream; values imported |
 | `CAARMY03` | — | Y | — | M5 | upstream; values imported |
 | `CAARMY04` | — | Y | — | M5 | upstream; values imported |
-| `TEMMORLAMP` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
-| `TEMDAYLAMP` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
-| `TEMDUSLAMP` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
-| `TEMNITLAMP` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
-| `SNOMORLAMP` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
-| `SNODAYLAMP` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
-| `SNODUSLAMP` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
-| `SNONITLAMP` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
+| `TEMMORLAMP` | — | N | lamp of a mission's map, which a trigger may put out | M8 | done; `rules/civilians.yaml`, its light imported |
+| `TEMDAYLAMP` | — | N | lamp of a mission's map, which a trigger may put out | M8 | done; `rules/civilians.yaml`, its light imported |
+| `TEMDUSLAMP` | — | N | lamp of a mission's map, which a trigger may put out | M8 | done; `rules/civilians.yaml`, its light imported |
+| `TEMNITLAMP` | — | N | lamp of a mission's map, which a trigger may put out | M8 | done; `rules/civilians.yaml`, its light imported |
+| `SNOMORLAMP` | — | N | lamp of a mission's map, which a trigger may put out | M8 | done; `rules/civilians.yaml`, its light imported |
+| `SNODAYLAMP` | — | N | lamp of a mission's map, which a trigger may put out | M8 | done; `rules/civilians.yaml`, its light imported |
+| `SNODUSLAMP` | — | N | lamp of a mission's map, which a trigger may put out | M8 | done; `rules/civilians.yaml`, its light imported |
+| `SNONITLAMP` | — | N | lamp of a mission's map, which a trigger may put out | M8 | done; `rules/civilians.yaml`, its light imported |
 | `CAKRMW` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CARUFGL` | — | Y | — | M5 | upstream; values imported |
 | `CAFRFGL` | — | Y | — | M5 | upstream; values imported |

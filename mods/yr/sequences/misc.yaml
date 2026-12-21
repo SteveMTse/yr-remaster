@@ -71,6 +71,8 @@ explosion:
 arrwse:
 	Defaults:
 		Offset: 0, 0, 30
+arrwnw:
+	Inherits: arrwse
 wake2:
 	Defaults:
 		ZRamp: 1

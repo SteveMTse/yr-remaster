@@ -249,6 +249,21 @@ def test_versus_rejects(text: str) -> None:
         c.versus(text)
 
 
+@pytest.mark.parametrize(
+    ("text", "written"),
+    [("0.35", "0.35"), ("-0.15", "-0.15"), ("0,075", "0.075"), (" 2 ", "2"), (".5", "0.5"), ("-0", "0")],
+)
+def test_light(text: str, written: str) -> None:
+    """A lamp may take light away, and a comma counts as a point."""
+    assert c.CONVERSIONS["light"](text) == written
+
+
+@pytest.mark.parametrize("text", ["", "-", "--1", "1.2.3", "bright"])
+def test_light_rejects(text: str) -> None:
+    with pytest.raises(c.ConversionError, match="an amount of light"):
+        c.light(text)
+
+
 def test_conversions_by_name() -> None:
     """The mapping table may name exactly these conversions."""
     assert set(c.CONVERSIONS) == {
@@ -259,6 +274,7 @@ def test_conversions_by_name() -> None:
         "build_limit",
         "guard_range",
         "leptons",
+        "light",
         "speed",
         "facing_rate",
         "armor",

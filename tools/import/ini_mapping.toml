@@ -139,6 +139,37 @@ field = "Amount"
 conversion = "integer"
 default = "0"
 
+# A lamp, which nobody sees by day or night: only the light that it casts on the ground around it.
+[[actor]]
+ini = "LightVisibility"
+trait = "TerrainLightSource"
+field = "Range"
+conversion = "leptons"
+
+[[actor]]
+ini = "LightIntensity"
+trait = "TerrainLightSource"
+field = "Intensity"
+conversion = "light"
+
+[[actor]]
+ini = "LightRedTint"
+trait = "TerrainLightSource"
+field = "RedTint"
+conversion = "light"
+
+[[actor]]
+ini = "LightGreenTint"
+trait = "TerrainLightSource"
+field = "GreenTint"
+conversion = "light"
+
+[[actor]]
+ini = "LightBlueTint"
+trait = "TerrainLightSource"
+field = "BlueTint"
+conversion = "light"
+
 # How much a harvester or a slave carries: Storage counts the bales of a load, as Capacity does.
 [[actor]]
 ini = "Storage"

@@ -234,3 +234,9 @@ actor-disk =
     over a refinery it takes its owner's money.
       Strong vs Infantry, Vehicles, Aircraft
       Weak vs Buildings
+
+actor-lunr =
+    .description =
+    Cosmonaut with a jet pack and a laser.
+      Strong vs Infantry, Aircraft
+      Weak vs Vehicles
