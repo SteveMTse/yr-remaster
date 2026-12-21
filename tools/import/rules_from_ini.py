@@ -89,7 +89,7 @@ _FLAG_INHERIT_ROW_KEYS = frozenset({"ini", "list", "inherits_if", "default", "ke
 _GENERAL_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 _GENERAL_ROW_OPTIONAL = frozenset({"with_trait", "section", "actor"})
 _GENERAL_TYPES_ROW_KEYS = frozenset({"keys", "trait", "field"})
-_GENERAL_TYPES_ROW_OPTIONAL = frozenset({"counts", "having"})
+_GENERAL_TYPES_ROW_OPTIONAL = frozenset({"counts", "having", "section", "actor"})
 # How a `[[general]]` row that names an actor asks for every instance of a trait.
 _EVERY_INSTANCE = "@*"
 _LAND_SPEED_ROW_KEYS = frozenset({"key", "locomotors"})
@@ -364,12 +364,12 @@ class GeneralRow:
 
 @dataclass(frozen=True)
 class GeneralTypesRow:
-    """An actor field that names actors, read from keys of `[General]` that list types (D-141).
+    """An actor field that names actors, read from keys of `[General]` or `section` that list types (D-141).
 
-    Every mapped actor with exactly `trait` takes our actors for the types that `keys` list, one key after
-    another, as `field`: whom a paradrop drops, what a secret lab may hold. `counts` names a key that gives a
-    number for each type in turn, how many times the field names it. A type we have no actor for, or whose
-    actor lacks the trait `having`, is left out and reported.
+    Every mapped actor with exactly `trait`, or `actor` alone, takes our actors for the types that `keys`
+    list, one key after another, as `field`: whom a paradrop drops, what a secret lab may hold. `counts`
+    names a key that gives a number for each type in turn, how many times the field names it. A type we have
+    no actor for, or whose actor lacks the trait `having`, is left out and reported.
     """
 
     keys: tuple[str, ...]
@@ -377,6 +377,8 @@ class GeneralTypesRow:
     field: str
     counts: str | None = None
     having: str | None = None
+    section: str = "General"
+    actor: str | None = None
 
 
 @dataclass(frozen=True)
@@ -948,6 +950,8 @@ def _general_types_rows(data: dict[str, object]) -> tuple[GeneralTypesRow, ...]:
                 field=_text(entry, "field", where),
                 counts=counts,
                 having=_text(entry, "having", where) if "having" in entry else None,
+                section=_text(entry, "section", where) if "section" in entry else "General",
+                actor=_text(entry, "actor", where) if "actor" in entry else None,
             )
         )
     return tuple(rows)
@@ -2517,34 +2521,42 @@ def _import_general_types(
     *,
     traits: _ResolvedTraits,
 ) -> None:
-    """Write each `[[general_types]]` row's list of our actors into the actors that have its trait.
+    """Write each `[[general_types]]` row's list of our actors into the actors that have its trait, or into
+    the one that the row names.
 
     A row whose keys list none of our actors, or whose trait no actor has, sets nothing, which the import
     says.
     """
-    general = rules.section("General")
-    if general is None:
-        if mapping.general_types_rows:
-            summary.kept.append("[General]: missing, so the lists of types that it gives stay hand-written")
-        return
+    sections = {row.section: rules.section(row.section) for row in mapping.general_types_rows}
+    for name, section in sections.items():
+        if section is None:
+            summary.kept.append(f"[{name}]: missing, so the lists of types that it gives stay hand-written")
     for row in mapping.general_types_rows:
-        names = _general_types(general, row, actors, summary)
+        section = sections[row.section]
+        if section is None:
+            continue
+        names = _general_types(section, row, actors, summary)
         if not names:
             summary.kept.append(
-                f"[General] {', '.join(row.keys)}: gives none of our actors, so {row.trait} keeps its"
+                f"[{row.section}] {', '.join(row.keys)}: gives none of our actors, so {row.trait} keeps its"
                 f" {row.field}"
             )
             continue
+        if row.actor is None:
+            takers = [(actor_key, node) for actor_key, _, node in _mapped_actors(rules, mapping, actors)]
+        else:
+            takers = [(row.actor, actors[row.actor])] if row.actor in actors else []
         sets_one = False
-        for actor_key, _, node in _mapped_actors(rules, mapping, actors):
+        for actor_key, node in takers:
             trait_node = traits.left(actor_key, node, row.trait)
             if trait_node is not None:
                 sets_one = True
                 current = _current(trait_node, row.field)
                 _store(tree, (actor_key, row.trait, row.field), ", ".join(names), current, summary)
         if not sets_one:
+            whom = "no mapped actor has" if row.actor is None else f"{row.actor} has no"
             summary.kept.append(
-                f"[General] {', '.join(row.keys)}: no mapped actor has {row.trait}, so it sets nothing"
+                f"[{row.section}] {', '.join(row.keys)}: {whom} {row.trait}, so it sets nothing"
             )
 
 
@@ -2600,28 +2612,28 @@ def _import_land_speeds(
 def _general_types(
     general: IniSection, row: GeneralTypesRow, actors: dict[str, Node], summary: ImportSummary
 ) -> list[str]:
-    """The names of our actors for the types a `[[general_types]]` row's keys list, each as often as its count
-    says."""
+    """The names of our actors for the types a `[[general_types]]` row's keys list, each as often as its
+    count says. The original's word for no type at all is `none`."""
     folded = by_folded_name(actors, "actor")
     counts = _general_counts(general, row, summary)
     names: list[str] = []
     for key in row.keys:
         value = general.get(key)
         if value is None:
-            summary.kept.append(f"[General] {key}: missing, so it adds nothing to {row.trait}")
+            summary.kept.append(f"[{row.section}] {key}: missing, so it adds nothing to {row.trait}")
             continue
         summary.use(general, key)
-        types = _list(value)
+        types = [name for name in _list(value) if name.casefold() != "none"]
         if counts and len(counts) != len(types):
             summary.kept.append(
-                f"[General] {row.counts}: {len(counts)} numbers for the {len(types)} types of {key}, so a"
-                " type without one counts once"
+                f"[{row.section}] {row.counts}: {len(counts)} numbers for the {len(types)} types of {key}, so"
+                " a type without one counts once"
             )
         for place, type_name in enumerate(types):
             actor_key = folded.get(type_name.casefold())
             if actor_key is None or (row.having is not None and row.having not in actors[actor_key].nodes):
                 lacks = "no actor of ours" if actor_key is None else f"its actor has no {row.having}"
-                summary.kept.append(f"[General] {key}: {type_name} left out of {row.trait}, {lacks}")
+                summary.kept.append(f"[{row.section}] {key}: {type_name} left out of {row.trait}, {lacks}")
                 continue
             names += [actor_key] * (counts[place] if place < len(counts) else 1)
     return names
@@ -2639,13 +2651,13 @@ def _general_counts(general: IniSection, row: GeneralTypesRow, summary: ImportSu
         return []
     value = general.get(row.counts)
     if value is None:
-        summary.kept.append(f"[General] {row.counts}: missing, so each type counts once")
+        summary.kept.append(f"[{row.section}] {row.counts}: missing, so each type counts once")
         return []
     summary.use(general, row.counts)
     parts = _list(value)
     if not parts or not all(part.isdecimal() for part in parts):
         summary.kept.append(
-            f"[General] {row.counts}={value.text}: not whole numbers, so each type counts once"
+            f"[{row.section}] {row.counts}={value.text}: not whole numbers, so each type counts once"
         )
         return []
     return [int(part) for part in parts]

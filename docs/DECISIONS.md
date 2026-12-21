@@ -2856,3 +2856,14 @@ one of the game's own that has nothing to do with the mission. What the original
 don't know; Wenbo can compare the two as he plays.
 Consequences: the seven is a number of ours that no file tells, so a mission that somebody else
 made for the game as it came out would need another.
+
+## D-213 — A crate gives the unit that the map names (2026-12-21, M8)
+Context: a trigger of the later campaigns puts down a crate with a unit. The original gives the
+type that the rules name for that (`UnitCrateType`), and draws one of those marked as fit for a
+crate where they name none.
+Decision: the importer reads the type that the rules name, which a mission's map may change, and a
+crate gives that. Where they name none, ours gives the one that our own rules have.
+Rejected: drawing one as well. That takes a list of the marked types, which the import would have
+to write, and a trait of our own to draw from it, and no mission needs either as long as its map
+names a type.
+Consequences: a mission whose map names none gives the same unit each time.

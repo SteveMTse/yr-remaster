@@ -39,7 +39,8 @@
 # section a row names with `section`; a row's `with_trait` limits it to the actors that also
 # have that trait. A `trait` that ends in `@*` stands for every instance of it that the row's `actor` has.
 # [[general_types]] rows write the actors of ours for the types that [General]'s `keys` list into `field` of every
-# actor's `trait`, each as often as the key `counts` says at its place, and only those that have the trait `having`.
+# actor's `trait`, each as often as the key `counts` says at its place, and only those that have the trait `having`. As
+# with [[general]] rows, `section` may name another section, and `actor` the only one that takes the list.
 # [[land_speed]] rows give the percentages that the land types' sections hold under `key` to the terrain types that each
 # of the `locomotors` lists.
 # [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's Verses, come
@@ -749,6 +750,15 @@ actor = "crate.money"
 trait = "GiveCashCrateAction"
 field = "Amount"
 conversion = "integer"
+
+# What a crate with a unit gives in a mission. Where the rules name none, the original draws one, and ours gives the
+# one that our own rules have.
+[[general_types]]
+section = "CrateRules"
+keys = ["UnitCrateType"]
+actor = "crate.unit"
+trait = "GiveUnitCrateAction"
+field = "Units"
 
 # The blast with which a mission's trigger hurts what is at a waypoint (docs/design/mission-player.md).
 [[engine_weapon]]

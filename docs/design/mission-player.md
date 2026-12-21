@@ -183,7 +183,7 @@ trigger's.
 | `MediaActions.cs` | `ShowText` (`Text`), `PlaySpeech` (`Speech`), `PlaySound` (`Sound`), `PlaySoundAt` (`Sound`, `Waypoint`), `StopSoundsAt` (`Waypoint`) | to the player alone |
 | | `PlayMusic` (`Music`) | the music track plays, if installed |
 | | `PlayMovie`, `PlayMovieInGame`, `PlayMoviePaused` (`Movie`) | nothing until M14 decides about movies |
-| `EffectActions.cs` | `PlayAnimation` (`Animation`, `Waypoint`), `Explosion` (`Waypoint`), `Damage100` (`Waypoint`), `CreateCrate` (`Crate`, `Waypoint`), `ClearSmudges` | in the world. The blast is our weapon `MissionBlast`, the explosion `MissionExplosion`, the crate with money our `crate.money` (D-192) |
+| `EffectActions.cs` | `PlayAnimation` (`Animation`, `Waypoint`), `Explosion` (`Waypoint`), `Damage100` (`Waypoint`), `CreateCrate` (`Crate`, `Waypoint`), `ClearSmudges` | in the world. The blast is our weapon `MissionBlast`, the explosion `MissionExplosion`, the crate with money our `crate.money` (D-192), the one with a unit our `crate.unit` (D-213) |
 
 **A type's level.** The engine asks for prerequisites and has no levels of technology. A type whose level a trigger
 changes asks for `~mission.<type>` in the map's rules, and the trait `MissionTechLevels` of each player gives that name
@@ -826,6 +826,7 @@ How a mission's map, its rules, its players and its ground come from the player'
 | Something stands for long where a house's plan has a wall | the house pays for no wall there, goes on with the rest of the plan, and puts that one up once there is room | test map |
 | A trigger destroys a lamp | it is gone, with its light, and what waits for its end springs | test map |
 | A waypoint lies outside the map | its units arrive on the nearest cell inside | test map |
+| The unit of a crate fits on no cell around it | the crate gives nothing, and is gone, as the engine's own | — |
 | The mission ends while a trigger runs | the rest of its actions still run; nothing springs after, and the clock and the countdown stand still | unit test |
 | The last required goal is reached before the win | it stays open until the win, or until another is given | unit test |
 | A trigger wins a mission that the player has just given up, or that is lost | nothing: a mission ends once | test map |

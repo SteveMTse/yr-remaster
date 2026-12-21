@@ -66,6 +66,7 @@ World:
 		DeathTypes: ExplosionDeath
 		Crates:
 			Money: crate.money
+			Unit: crate.unit
 	MissionTeams:
 		Plane: pdplane
 	MissionHouses:

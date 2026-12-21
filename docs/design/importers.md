@@ -463,7 +463,9 @@ parser, and our tools stay dependency-free.
   `[[general]]` row reads how much a mended actor gets back and how often. A `[[general_types]]` row
   turns `[General]`'s lists of types into a trait's list of our actors: whom a paradrop drops, each as
   often as a second key counts, and what a secret lab may hold. A type we have no actor for is left
-  out and reported.
+  out and reported. A row may name another `section` and the one `actor` that takes the list, as
+  `[CrateRules] UnitCrateType` is what a mission's `crate.unit` gives (D-213). Where that says `none`,
+  the original draws a unit, and ours gives the one of our own rules.
 - **Speeds over land** (`[[land_speed]]`, D-145): each land type's section gives a percentage for every
   kind of movement, and a row gives one kind's to our locomotors, for the terrain types they list. One
   that the original closes, with 0, keeps our speed.

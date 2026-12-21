@@ -115,3 +115,7 @@ gadept:
 crate.money:
 	GiveCashCrateAction:
 		Amount: 700
+
+crate.unit:
+	GiveUnitCrateAction:
+		Units: sref

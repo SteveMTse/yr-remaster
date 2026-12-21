@@ -501,6 +501,14 @@ World:
 							0: CreateCrate
 								Crate: Money
 								Waypoint: 30
+			unit-crate:
+				Triggers:
+					unit-crate-comes:
+						Events:
+						Actions:
+							0: CreateCrate
+								Crate: Unit
+								Waypoint: 30
 			blast:
 				Repeat: Always
 				Triggers:
