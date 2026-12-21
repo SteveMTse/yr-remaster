@@ -2480,3 +2480,16 @@ folder, which the development build shares. A host of our own would repeat the e
 sake of two lines.
 Consequences: the patch can go once upstream's host returns the code. Upstream's `utility.m`
 drops it in the same way, but our app doesn't hold that program.
+
+## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
+Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
+them in turn, and leave them neutral again. The engine boards passengers only into allied
+transports, loses its target when a building changes hands, gives passengers to a transport's
+new owner, puts them all on one cell when it is destroyed, and fires them all at once.
+Decision: traits of ours (`Garrisonable`, `Garrisoner`, `AttackFromGarrison`,
+`design/civilian-garrisons.md`) on the engine's `Cargo`, for civilian buildings and the battle
+bunker alike, which this frees from upstream's guessed ports. The rules import decides which
+buildings take soldiers, so upstream's own civilian garrison gives way to it. An occupied
+building is a target of the type `Defense`, so that units fire at it by themselves. Rejected:
+patches to the engine's `Cargo` and `Enter`, which every transport uses. Consequences: a
+mission script puts soldiers into such a building with `Garrison`, never `EnterTransport`.

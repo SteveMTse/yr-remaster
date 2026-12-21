@@ -567,3 +567,17 @@ link = 2
 [[effect]]
 image = "diskdrain"
 animation = "[CombatDamage] DrainAnimationType"
+
+# M5c: the flash on a building where a soldier fires from inside it (docs/design/civilian-garrisons.md): the
+# GI's, the conscript's and the initiate's.
+[[effect]]
+image = "garrisonflashe1"
+animation = "[UCPara] OccupantAnim"
+
+[[effect]]
+image = "garrisonflashe2"
+animation = "[UCM1Carbine] OccupantAnim"
+
+[[effect]]
+image = "garrisonflashinit"
+animation = "[UCPsychicJab] OccupantAnim"

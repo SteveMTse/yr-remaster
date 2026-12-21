@@ -104,11 +104,10 @@ reason = "Whether a type is promoted, and what that brings: upstream's one templ
 verdict = "unmapped"
 subject = "(actor sections)"
 keys = [
-	"Agent", "Bombable", "BridgeRepairHut", "Bunker", "C4", "CanC4", "CanBeOccupied",
-	"CanOccupyFire", "CanDisguise", "Capturable", "Cloning", "Crusher", "OmniCrusher", "AutoCrush", "DeployedCrushable",
+	"Agent", "Bombable", "BridgeRepairHut", "Bunker", "C4", "CanC4", "CanOccupyFire", "CanDisguise", "Capturable", "Cloning", "Crusher", "OmniCrusher", "AutoCrush", "DeployedCrushable",
 	"GapGenerator", "Helipad", "LegalTarget", "NukeSilo", "Radar", "RadarInvisible", "RadarVisible",
 	"Refinery", "RevealToAll", "SpySat", "Teleporter", "Turret", "CarriesCrate", "Civilian",
-	"ClickRepairable", "Cloakable", "Crewed", "DamageSelf", "DeployFire", "Deployer", "DeploysInto",
+	"Cloakable", "Crewed", "DamageSelf", "DeployFire", "Deployer", "DeploysInto",
 	"UndeploysInto", "IsSimpleDeployer", "DetectDisguise", "DisguiseWhenStill", "PermaDisguise", "Dock",
 	"DockUnload", "Engineer", "Explodes", "Fearless", "FreeUnit", "Gate", "Grinding",
 	"Harvester", "ResourceDestination", "ResourceGatherer", "OrePurifier", "Immune", "ImmuneToPsionicWeapons",

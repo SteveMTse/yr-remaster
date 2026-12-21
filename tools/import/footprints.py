@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import re
+from fractions import Fraction
 
 _UNITS_PER_HALF_CELL = 512
 # No building is this many cells across: a bigger foundation is a typo, not a size.
 _MAX_DIMENSION = 16
-# A cell is a diamond this many pixels wide and half as high.
+# A cell is a diamond this many pixels wide and half as high; from corner to corner it measures as many
+# world units either way.
 _CELL_WIDTH_PIXELS = 60
+_CELL_DIAGONAL_UNITS = 1448
 
 _SIZE = re.compile(r"([0-9]+)[xX]([0-9]+)")
+_POINT = re.compile(r"([+-]?[0-9]+)[ \t]*,[ \t]*([+-]?[0-9]+)")
 
 
 class FootprintError(ValueError):
@@ -65,3 +69,24 @@ def sprite_offset(width: int, height: int, depth: int | None = None) -> str:
     across = _CELL_WIDTH_PIXELS * (height - width) // 4
     rise = _CELL_WIDTH_PIXELS * (width + height) // 8
     return f"{across}, {-rise}, {rise if depth is None else depth}"
+
+
+def parse_point(text: str, where: str) -> tuple[int, int]:
+    """Read an art-rules ``X,Y`` position in pixels."""
+    match = _POINT.fullmatch(text.strip(" \t"))
+    if match is None:
+        raise FootprintError(f"{where}: expected a position such as -12,30, got {text!r}")
+    return int(match.group(1)), int(match.group(2))
+
+
+def local_offset(width: int, height: int, point: tuple[int, int]) -> str:
+    """Render a point on a building's image as a local offset, forward, right and up, from its centre.
+
+    The original counts the point's pixels from the top corner of the foundation (see ``sprite_offset``). A
+    point drawn above the centre is that high over it, as a window is; one below lies on the ground in front.
+    """
+    right = 4 * point[0] - _CELL_WIDTH_PIXELS * (width - height)
+    down = 8 * point[1] - _CELL_WIDTH_PIXELS * (width + height)
+    across = round(Fraction(right * _CELL_DIAGONAL_UNITS, 4 * _CELL_WIDTH_PIXELS))
+    rise = round(Fraction(-down * _CELL_DIAGONAL_UNITS, 4 * _CELL_WIDTH_PIXELS))
+    return f"{min(rise, 0)},{across},{max(rise, 0)}"

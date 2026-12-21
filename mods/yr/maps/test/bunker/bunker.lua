@@ -16,8 +16,8 @@
    Each case follows from where the last left the bunker, so they run one after another and a failed case stops
    the later ones. The camera looks at the bunker, so a run can also be watched.
 
-   Every soldier is ordered in as a player orders it (OrderEnterTransport), so the bunker turns away whoever a
-   player's order couldn't bring in, an enemy's soldier included; the engine's EnterTransport would let anyone in.
+   Every soldier is ordered in as a player orders it (Garrison), so the bunker turns away whoever a player's order
+   couldn't bring in, an enemy's soldier included; the engine's EnterTransport would let anyone in.
    The conscripts may garrison only once the rules import has given them the cargo type Occupier from the
    original's rules; without it the garrison case fails.
 ]]
@@ -51,7 +51,7 @@ FireDelay = DateTime.Seconds(15)
 -- import has not given it to them. A case with no onDone is the last one; its verdict ends the run.
 RunGarrison = function(bunker, conscripts, onDone)
 	for _, conscript in ipairs(conscripts) do
-		conscript.OrderEnterTransport(bunker)
+		conscript.Garrison(bunker)
 	end
 
 	Trigger.AfterDelay(EnterDelay, function()
@@ -70,7 +70,13 @@ end
 -- afterwards, so only the garrison can shoot in the later cases.
 RunTurnedAway = function(case, type, owner, cell, bunker, garrisoned, onDone)
 	local unit = Actor.Create(type, true, { Owner = owner, Location = cell })
-	unit.OrderEnterTransport(bunker)
+	-- A dog isn't even a soldier who could be told to go in, so a player's click on the bunker is all it gets.
+	if unit.HasProperty("Garrison") then
+		unit.Garrison(bunker)
+	else
+		unit.ClickOn(bunker)
+	end
+
 
 	Trigger.AfterDelay(EnterDelay, function()
 		local count = bunker.PassengerCount

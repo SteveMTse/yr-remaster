@@ -280,12 +280,12 @@ RunOccupiesNoBuilding = function(onDone)
 	local initiate = CreateHoldingFire("init", Tester, OccupiesCell + CVec.New(-1, 0))
 
 	Trigger.AfterDelay(SettleDelay, function()
-		if initiate.ClickOrderFor(TesterBunker) ~= "EnterTransport" then
+		if initiate.ClickOrderFor(TesterBunker) ~= "Garrison" then
 			TestMap.Report(case, false, "a click on the bunker wouldn't send the initiate in, which shows nothing")
 			return
 		end
 
-		if brute.ClickOrderFor(TesterBunker) == "EnterTransport" then
+		if brute.ClickOrderFor(TesterBunker) == "Garrison" then
 			TestMap.Report(case, false, "a click on the bunker would send the brute in")
 			return
 		end

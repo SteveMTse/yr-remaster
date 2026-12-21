@@ -140,6 +140,7 @@ Rules:
 	yr|rules/aircraft.yaml
 	yr|rules/cargo.yaml
 	yr|rules/bunker.yaml
+	yr|rules/garrison.yaml
 	yr|rules/open-topped.yaml
 	yr|rules/frozen.yaml
 	yr|rules/lift.yaml

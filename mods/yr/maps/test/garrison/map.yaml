@@ -1,0 +1,103 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Garrisons in neutral buildings
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: yuri
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Allies: Friend
+		Enemies: Enemy
+	PlayerReference@Friend:
+		Name: Friend
+		Faction: america
+		Color: E0C030
+		Allies: Tester
+		Enemies: Enemy
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: russia
+		Color: FE1100
+		Enemies: Tester, Friend
+
+Actors:
+	TakenHut: hut
+		Owner: Neutral
+		Location: 60,-50
+	SmallHut: hut.small
+		Owner: Neutral
+		Location: 78,-50
+	BeatenHut: hut
+		Owner: Neutral
+		Location: 96,-50
+	SingleHut: hut.armed
+		Owner: Neutral
+		Location: 114,-50
+	TripleHut: hut.armed
+		Owner: Neutral
+		Location: 60,-36
+	ReachHut: hut.armed
+		Owner: Neutral
+		Location: 78,-36
+	DamagedHut: hut
+		Owner: Neutral
+		Location: 96,-36
+	Post: post
+		Owner: Tester
+		Location: 114,-36
+	DestroyedHut: hut
+		Owner: Neutral
+		Location: 60,-22
+	SoldPost: post
+		Owner: Tester
+		Location: 78,-22
+	FriendHut: hut
+		Owner: Neutral
+		Location: 96,-22
+	RefusingHut: hut
+		Owner: Neutral
+		Location: 114,-22
+	FreedHut: hut
+		Owner: Neutral
+		Location: 60,-8
+	AttackedHut: hut
+		Owner: Neutral
+		Location: 78,-8
+	StoppedHut: hut
+		Owner: Neutral
+		Location: 96,-8
+
+Rules: yr|rules/test-map.yaml, rules.yaml
+
+Weapons: weapons.yaml

@@ -187,8 +187,8 @@ parser, and our tools stay dependency-free.
   upstream's names give way to the ones in the player's own table. The rules import reads
   the table too, and a label it has no message for keeps the hand-written name, since the
   engine would show the bare key; the import reports each one.
-- **Cargo and crushing**: `Occupier` → `Passenger.CargoType`, `Passengers` and
-  `MaxNumberOccupants` → `Cargo.MaxWeight`, `Size` → `Passenger.Weight`,
+- **Cargo and crushing**: `Occupier` → `Passenger.CargoType`, `Passengers` →
+  `Cargo.MaxWeight`, `Size` → `Passenger.Weight`,
   `OmniCrushResistant` → `Crushable.CrushClasses`. A passenger has one cargo type, so the
   infantry the original lets occupy buildings board with `Occupier`, which garrisons take
   alone, and every other infantry with `Infantry`; transports take both. Capacities and
@@ -416,6 +416,16 @@ parser, and our tools stay dependency-free.
   low power of its own, while it is drained. A pair the trait refuses, an amount below 0 or
   one without an interval of a tick or more, is left out and reported, and the refinery pays
   nothing.
+- **Garrisons** (`[[flag_inherit]]`, `[[garrison]]`, `[[general]]`, `[[removal]]`, D-139,
+  `design/civilian-garrisons.md`): a building of `BuildingTypes` whose section sets
+  `CanBeOccupied` inherits `^Garrisonable`, and the garrison row then writes how many soldiers
+  it takes in, `MaxNumberOccupants`, none where the section leaves it out. Its art's
+  `MuzzleFlash0` and on are where they fire from, one for each place it has, as far as the art
+  gives them without a gap: pixels from the top corner of the foundation, which the row turns
+  into an offset from the building's centre (`footprints.py`). `[CombatDamage]`'s
+  `OccupyDamageMultiplier`, `OccupyROFMultiplier` and `OccupyWeaponRange` go to every
+  soldier's bonuses and reach. A building whose section clears `ClickRepairable` loses its
+  repairs.
 - **Effect animations** (`[[effect]]` of `art_sequences.toml`, D-126): an effect's image
   takes the animation that a rules key names, or a particle of that animation's chain, as
   its one sequence (`effect_sequences.py`). The virus's death, its two puffs and the drain

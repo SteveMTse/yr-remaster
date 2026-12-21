@@ -55,7 +55,7 @@ Searched in `docs/` for "M5". Each item lands in the part named.
 - The land types' speeds, which the hovering units wait for: they move at upstream's hovercraft's
   (`m3a-rules.md`). M5c imports them, with the robot tank's switch and marker when it is offline.
 - The ports through which the battle bunker's garrison fires, and whether its occupants die with it
-  (`m3a-rules.md`): M5c, with the civilian garrisons.
+  (`m3a-rules.md`): done in M5c, with the civilian garrisons (`civilian-garrisons.md`, D-139).
 - `MindControllable` on the units upstream leaves without it, and the eight open questions of
   `mind-control.md`: M5c's prerequisites pass reads the immunity flags with the rest; the open
   questions on how the game behaves are answered by play, in M5f.
@@ -67,8 +67,8 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   (`m3a-rules.md`), the flights side by side (`m3b-spawned-actors.md`): play in M5f, each answer
   recorded as a decision.
 - The dominator against a submarine under water: M5f's skirmish maps have water.
-- FEATURES.md's other M5 rows: civilian garrisons (`CAWSH12`: soldiers enter a neutral building,
-  which becomes theirs and fires their garrison weapons) and the ten types marked `check`, whose
+- FEATURES.md's other M5 rows: civilian garrisons, done in M5c (`civilian-garrisons.md`), and the
+  ten types marked `check`, whose
   use by maps or missions is to be found: M5c. Its civilian structures, vehicles and people stay
   for M7 (D-133), their status naming it.
 - What M5a's rules diff leaves to the parts that own the types: values the import can't apply
@@ -123,6 +123,7 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   the map importer M7 builds for the campaign.
 - D-134: aircraft take their turn rate from the game's rules.
 - D-135: the importer records the keys it uses, and the mapping says what a missing one means.
+- D-139: a garrisoned building lets its soldiers in itself, with traits of ours on the engine's `Cargo`.
 
 ## Acceptance (PLAN.md)
 

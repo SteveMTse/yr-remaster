@@ -1,0 +1,150 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, garrison.lua
+	MissionData:
+		Briefing: Regression test for soldiers who garrison neutral buildings. Runs by itself and writes its results to lua.log.
+
+# With the fog, a player learns of a building that has changed hands only once a soldier sees it.
+Player:
+	Shroud:
+		FogCheckboxEnabled: True
+		FogCheckboxLocked: True
+
+# The buildings and soldiers here are this map's own, whose numbers the rules import doesn't write. A building stands
+# two cells across either way, so its walls are one cell from its centre.
+^TestGarrison:
+	Inherits@shape: ^2x2Shape
+	Building:
+		Dimensions: 2,2
+		Footprint: xx xx
+	Health:
+		HP: 1000
+	Armor:
+		Type: Wood
+	RevealsShroud:
+		Range: 7c0
+	RenderSprites:
+		Image: canewy05
+	Cargo:
+		MaxWeight: 3
+	AutoTarget:
+		InitialStance: HoldFire
+
+hut:
+	Inherits: ^CivBuilding
+	Inherits@garrison: ^Garrisonable
+	Inherits@test: ^TestGarrison
+
+hut.small:
+	Inherits: hut
+	Cargo:
+		MaxWeight: 1
+
+hut.armed:
+	Inherits: hut
+	AutoTarget:
+		InitialStance: Defend
+
+# As the battle bunker: its owner built it, and it keeps its garrison when it is badly damaged.
+post:
+	Inherits: ^SupportBuilding
+	Inherits@garrison: ^Garrisonable
+	Inherits@test: ^TestGarrison
+	Tooltip:
+		Name: actor-gapill.name
+	# The civilian house it looks like has no build-up.
+	-WithMakeAnimation:
+	Sellable:
+		RequiresCondition: !chronodisable
+	Garrisonable:
+		EvictsWhenClosed: false
+
+# Outside he is unarmed. Inside, his gun hurts for 20 every 60 ticks, and reaches four cells from the walls, though it
+# has a range of two.
+rifle:
+	Inherits: ^Infantry
+	Inherits@MC: ^MindControllable
+	Tooltip:
+		Name: actor-e2.name
+	Health:
+		HP: 100
+	Mobile:
+		Speed: 60
+	RevealsShroud:
+		Range: 3c0
+	RenderSprites:
+		Image: e2
+	Voiced:
+		VoiceSet: ConscriptVoice
+	Passenger:
+		CargoType: Occupier
+	AttackFrontal:
+		Voice: Attack
+		FacingTolerance: 0
+		PauseOnCondition: chronodisable
+	Armament@garrison:
+		Name: garrison
+		Weapon: TestRifle
+	Garrisoner:
+		Reach: 4c0
+		MuzzleImage: garrisonflashe2
+	FirepowerMultiplier@garrisoned:
+		Modifier: 200
+	ReloadDelayMultiplier@garrisoned:
+		Modifier: 50
+
+# Not one who may occupy buildings.
+civilian:
+	Inherits: rifle
+	Passenger:
+		CargoType: Infantry
+
+# Deploys as the GI does, whose refusals it keeps.
+e1:
+	Passenger:
+		CargoType: Occupier
+
+dummy:
+	Inherits: trucka
+	RenderSprites:
+		Image: trucka
+	RenderVoxels:
+		Image: trucka
+	Health:
+		HP: 100000
+	Armor:
+		Type: None
+
+# Fires by itself at an armed building, and can hurt nothing else.
+gunner:
+	Inherits: ^Infantry
+	Inherits@AUTOTARGET: ^AutoTargetGround
+	Tooltip:
+		Name: actor-e2.name
+	Health:
+		HP: 100
+	RevealsShroud:
+		Range: 7c0
+	RenderSprites:
+		Image: e2
+	Voiced:
+		VoiceSet: ConscriptVoice
+	Armament@primary:
+		Weapon: TestCannon
+	AttackFrontal:
+		Voice: Attack
+		FacingTolerance: 0
+		PauseOnCondition: chronodisable
+	AutoTarget:
+		InitialStance: Defend
+		InitialStanceAI: Defend
+
+controller:
+	Inherits: ^Mastermind
+	Armament@primary:
+		Weapon: TestControl
+	MindController:
+		Capacity: 1
+	AutoTarget:
+		InitialStance: HoldFire
+		InitialStanceAI: HoldFire

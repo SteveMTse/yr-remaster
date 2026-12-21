@@ -130,3 +130,42 @@ def test_sprite_offset_is_upstreams_for_the_foundation(width: int, height: int, 
 
 def test_a_sprite_offset_takes_the_depth_named() -> None:
     assert footprints.sprite_offset(2, 3, depth=4) == "15, -37, 4"
+
+
+@pytest.mark.parametrize(
+    ("text", "point"),
+    [("-12,30", (-12, 30)), ("5,-6", (5, -6)), (" +7 ,\t8 ", (7, 8)), ("0,0", (0, 0))],
+)
+def test_parse_point_reads_a_position_in_pixels(text: str, point: tuple[int, int]) -> None:
+    assert footprints.parse_point(text, "[TART] Key0") == point
+
+
+@pytest.mark.parametrize("text", ["", "12", "1,2,3", "1.5,2", "a,b", "1 2", "- 1,2", "\u0661,2"])
+def test_parse_point_refuses_anything_else(text: str) -> None:
+    with pytest.raises(footprints.FootprintError) as caught:
+        footprints.parse_point(text, "[TART] Key0")
+    assert str(caught.value).startswith("[TART] Key0: expected a position")
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "point", "offset"),
+    [
+        # A building's centre lies a quarter of a cell's height below the foundation's top corner for each
+        # cell of width and height, and a quarter of its width to the right for each of width beyond height.
+        (1, 1, (0, 15), "0,0,0"),
+        (2, 2, (0, 30), "0,0,0"),
+        (4, 2, (30, 45), "0,0,0"),
+        (2, 4, (-30, 45), "0,0,0"),
+        # A cell is 60 pixels wide and 30 high, and its diagonal is 1448 units.
+        (2, 2, (30, 30), "0,724,0"),
+        (2, 2, (-60, 30), "0,-1448,0"),
+        (2, 2, (0, 0), "0,0,1448"),
+        (2, 2, (0, 45), "-724,0,0"),
+        (1, 2, (0, 0), "0,362,1086"),
+    ],
+)
+def test_local_offset_counts_from_the_centre(
+    width: int, height: int, point: tuple[int, int], offset: str
+) -> None:
+    """Above the centre a point is that high over it; below, it lies on the ground in front of it."""
+    assert footprints.local_offset(width, height, point) == offset
