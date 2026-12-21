@@ -18,6 +18,11 @@ NeutronRifleE:
 CRNeutronRifle:
 	-Warhead@Disable:
 
+# A soldier whom the storm kills dies as by any other electricity; upstream names no death for it, so he just vanished.
+LightningStorm:
+	Warhead@2Dam: SpreadDamage
+		DamageTypes: Prone100Percent, ElectroDeath
+
 # The Magnetron's beam lifts the vehicle it hits and draws it in (docs/design/tractor-beam.md), and its wave harms
 # buildings. Our rules name them for what they do, and the rules import fills in the numbers of the weapons the
 # Magnetron's rules name, its veteran's weapons inheriting the rookie's where it names none. Each is a wave like the

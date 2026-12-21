@@ -6,6 +6,11 @@ dog:
 	RenderSprites:
 		Image: dog
 		-FactionImages:
+	# Upstream takes the burning soldier away from its dog and gives it no death of its own by fire in its place, so one
+	# that burned left nothing. The other sides' dogs inherit this one.
+	WithDeathAnimation@normal:
+		DeathTypes:
+			FlameDeath: 1
 
 # The Soviet engineer has no art of its own in the original.
 sengineer:
