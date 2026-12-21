@@ -13,6 +13,7 @@ import os
 import pathlib
 import subprocess
 import tempfile
+import time
 from collections.abc import Callable, Iterator, Sequence
 
 from ui_art import Image, UiArtError, read_png, write_png
@@ -27,20 +28,27 @@ MODEL_SCALES = {
 
 # Real-ESRGAN takes a picture apart into tiles of this many pixels, one at a time. Its own choice goes by the
 # Mac's memory, so another Mac would make other files, and it leaves little of that to anything else.
+# Another number makes other files too: make_hd_art.py's VERSION goes up with it.
 TILE = 100
 
-# A program that works on one file's frames for longer than this many seconds hangs.
+# A program that works on one file's frames for longer than this many seconds hangs, and so does one that
+# lets nobody else have its turn for that long.
 TIME_LIMIT = 3600
+
+# How often one that waits for its turn asks for it, in seconds.
+TURN_INTERVAL = 0.02
 
 
 class UpscaleError(RuntimeError):
     """An upscaler that failed or hung, or an image it didn't write."""
 
 
-def _run_tool(run: Runner, name: str, args: list[str]) -> None:
-    """Run the program `name` to its end; UpscaleError if it fails or hangs."""
+def _run_tool(run: Runner, name: str, args: list[str], *, keeps: Sequence[int] = ()) -> None:
+    """Run the program `name` to its end; UpscaleError if it fails or hangs. It `keeps` these open files."""
     try:
-        result = run(args, check=False, capture_output=True, text=True, timeout=TIME_LIMIT)
+        result = run(
+            args, check=False, capture_output=True, text=True, timeout=TIME_LIMIT, pass_fds=tuple(keeps)
+        )
     except subprocess.TimeoutExpired as error:
         raise UpscaleError(f"{name} still ran after {TIME_LIMIT} seconds") from error
     if result.returncode:
@@ -59,12 +67,22 @@ def _new_folder(workdir: pathlib.Path) -> Iterator[pathlib.Path]:
 
 
 @contextlib.contextmanager
-def _turn(workdir: pathlib.Path) -> Iterator[None]:
-    """Wait until no other process is in here with this `workdir`. The system lets go for one that dies."""
+def _turn(workdir: pathlib.Path) -> Iterator[int]:
+    """Wait until nobody else has the turn in `workdir`, and take it; UpscaleError if that never comes. The
+    turn ends once all have closed the file that this gives, so a program that keeps it open has the turn for
+    as long as it runs, even if the process that started it is killed."""
     folder = os.open(workdir, os.O_RDONLY)
     try:
-        fcntl.flock(folder, fcntl.LOCK_EX)
-        yield
+        deadline = time.monotonic() + TIME_LIMIT
+        while True:
+            try:
+                fcntl.flock(folder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError as error:
+                if time.monotonic() > deadline:
+                    raise UpscaleError(f"another upscaler had the GPU for {TIME_LIMIT} seconds") from error
+                time.sleep(TURN_INTERVAL)
+        yield folder
     finally:
         os.close(folder)
 
@@ -149,8 +167,8 @@ def realesrgan(
             "-f",
             "png",
         ]
-        with _turn(workdir):
-            _run_tool(run, model, args)
+        with _turn(workdir) as turn:
+            _run_tool(run, model, args, keeps=[turn])
         upscaled = [
             _read_upscaled(model, out_dir / f"{i:05d}.png", image, native) for i, image in enumerate(images)
         ]

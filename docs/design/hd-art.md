@@ -158,8 +158,9 @@ farther.
 With several workers, one run makes as many files at once, each in a process of its own, while the
 one that started them alone writes the files and the notes. Several runs that share the files would
 each need notes of its own, and a file that moved from one to another would be made again.
-However many work, only one of them has the upscaler at a time, and that takes a picture apart into tiles
-of 100 pixels: so it never holds more than about 1.4 GiB of the GPU's memory. Most of a file's time goes
+However many work, only one upscaler runs at a time for one `--out` folder, also while the program of a
+killed worker still ends its file, and it takes a picture apart into tiles of 100 pixels: so it held at
+most 1.4 GiB in a sample of 40 files (natural 0.2 GiB, crisp 1.4 GiB; ×2, 21 December). Most of a file's time goes
 into finding each pixel's palette entry again, on the CPU, so the others are seldom kept waiting.
 
 A file that is cut short while it is written leaves the old one whole, and a file counts as made only
@@ -313,7 +314,8 @@ tool refuses such art.
 | Several workers, one of which fails | the same files as with one; what ends a run ends them all | `test_batch.py` |
 | A worker that is killed | ends the run and the other workers; the run names the files that were at work or waiting for it | `test_batch.py` |
 | A run that is killed | its workers end with it | `test_batch.py` |
-| An upscaler's program whose worker is killed | ends with its file; the folder with its pictures stays in `work/` | none |
+| An upscaler's program whose worker is killed | ends with its file, and the next upscaler waits for that; the folder with its pictures stays in `work/` | `test_upscale.py` |
+| An upscaler that hangs after its worker was killed | the files that wait for it fail after an hour, and three of them end the batch | `test_upscale.py` |
 | A file that changed since it was made | made again by the next run; not installed before | `test_make_hd_art.py`, `test_batch.py` |
 | A second run while one is at work | refused; the first goes on | `test_batch.py` |
 | A frame larger than a sheet | refused | `test_sheet_memory.py` |
