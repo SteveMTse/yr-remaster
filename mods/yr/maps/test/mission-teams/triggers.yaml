@@ -1,0 +1,1486 @@
+# The scenes of this map, written as the importer writes a mission's triggers (docs/design/mission-player.md). Each has
+# one name for its trigger, its tag, its team type and its script, and the script of the map springs it, or sets the
+# variable that it waits for. A script of a team's says how far it came by the mission's variables.
+World:
+	MissionTriggers:
+		Waypoints:
+			10: 36,-22
+			11: 36,-17
+			12: 36,-26
+			20: 46,-22
+			21: 55,-22
+			22: 52,-18
+			30: 61,-22
+			31: 69,-22
+			35: 74,-22
+			36: 77,-23
+			37: 83,-23
+			40: 87,-22
+			41: 93,-22
+			50: 104,-22
+			51: 110,-22
+			60: 117,-22
+			61: 125,-23
+			70: 31,-7
+			75: 60,-5
+			80: 89,-11
+			81: 89,-8
+			82: 89,-5
+			83: 89,-2
+			90: 105,-7
+			100: 117,-7
+			101: 126,-7
+			110: 22,8
+			111: 22,13
+			112: 28,13
+			113: 38,9
+			114: 42,13
+			120: 48,8
+			123: 54,12
+			130: 61,8
+			131: 63,12
+			132: 71,12
+			140: 76,8
+			141: 81,8
+			142: 84,13
+			150: 89,8
+			151: 98,8
+			152: 98,13
+			170: 66,60
+			180: 36,20
+			185: 50,22
+			190: 64,20
+			191: 71,20
+			195: 78,20
+			210: 88,22
+			220: 100,20
+			221: 108,20
+			230: 98,28
+			231: 10,60
+			240: 48,38
+			250: 112,24
+			260: 64,-33
+			265: 64,-46
+			270: 120,12
+			271: 130,4
+			280: 30,20
+			300: 130,-26
+			301: 152,-26
+			310: 136,-20
+			311: 154,-20
+			320: 132,-14
+			321: 150,-14
+			330: 82,-52
+			331: 90,-52
+			340: 104,-52
+			341: 110,-52
+			350: 140,-52
+			360: 98,-66
+			361: 105,-62
+			370: 120,-66
+			375: 144,-66
+			380: 74,-66
+			381: 81,-66
+			382: 76,-60
+			385: 166,-66
+			390: 84,-78
+			391: 100,-78
+			395: 134,-72
+			396: 152,-76
+			400: 112,-79
+			405: 130,-88
+			406: 134,-88
+			410: 120,-38
+		Tags:
+			arrive:
+				Repeat: Always
+				Triggers:
+					arrive:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: arrive
+			veterans:
+				Repeat: Always
+				Triggers:
+					veterans:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: veterans
+			elite:
+				Repeat: Always
+				Triggers:
+					elite:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: elite
+			travel:
+				Triggers:
+					travel:
+						House: Red
+						Events:
+							0: LocalSet
+								Variable: 20
+						Actions:
+							0: Reinforce
+								Team: travel
+			deploy:
+				Repeat: Always
+				Triggers:
+					deploy:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: deploy
+			ambush:
+				Repeat: Always
+				Triggers:
+					ambush:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: ambush
+			cutoff:
+				Repeat: Always
+				Triggers:
+					cutoff:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: cutoff
+			salvo:
+				Repeat: Always
+				Triggers:
+					salvo:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: salvo
+			fenced:
+				Repeat: Always
+				Triggers:
+					fenced:
+						House: Hound
+						Events:
+						Actions:
+							0: Reinforce
+								Team: fenced
+			provoked:
+				Repeat: Always
+				Triggers:
+					provoked:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: provoked
+			unmoved:
+				Repeat: Always
+				Triggers:
+					unmoved:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: unmoved
+			aggressive:
+				Repeat: Always
+				Triggers:
+					aggressive:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: aggressive
+			quarry:
+				Repeat: Always
+				Triggers:
+					quarry:
+						House: Hunter
+						Events:
+						Actions:
+							0: Reinforce
+								Team: quarry
+			stealth:
+				Repeat: Always
+				Triggers:
+					stealth:
+						House: Stalker
+						Events:
+						Actions:
+							0: Reinforce
+								Team: stealth
+			unload-all:
+				Repeat: Always
+				Triggers:
+					unload-all:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: unload-all
+			unload-transports:
+				Repeat: Always
+				Triggers:
+					unload-transports:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: unload-transports
+			unload-passengers:
+				Repeat: Always
+				Triggers:
+					unload-passengers:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: unload-passengers
+			unload-none:
+				Repeat: Always
+				Triggers:
+					unload-none:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: unload-none
+			landing:
+				Repeat: Always
+				Triggers:
+					landing:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: landing
+			ride:
+				Repeat: Always
+				Triggers:
+					ride:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: ride
+			recruit:
+				Repeat: Always
+				Triggers:
+					recruit:
+						House: Green
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: recruit
+			fifth:
+				Repeat: Always
+				Triggers:
+					fifth:
+						House: Green
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: fifth
+			any-group:
+				Repeat: Always
+				Triggers:
+					any-group:
+						House: Green
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: any-group
+			lower:
+				Repeat: Always
+				Triggers:
+					lower:
+						House: Green
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: lower
+			equal:
+				Repeat: Always
+				Triggers:
+					equal:
+						House: Green
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: equal
+			higher:
+				Repeat: Always
+				Triggers:
+					higher:
+						House: Green
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: higher
+			highest:
+				Repeat: Always
+				Triggers:
+					highest:
+						House: Green
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: highest
+			replace:
+				Repeat: Always
+				Triggers:
+					replace:
+						House: Green
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: replace
+			tagged:
+				Repeat: Always
+				Triggers:
+					tagged:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: tagged
+			poach:
+				Repeat: Always
+				Triggers:
+					poach:
+						House: Tester
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: poach
+			guests:
+				Repeat: Always
+				Triggers:
+					guests:
+						House: Tester
+						Events:
+						Actions:
+							0: ReinforceAt
+								Team: guests
+								Waypoint: 150
+			doomed:
+				Repeat: Always
+				Triggers:
+					doomed:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: doomed
+			reactor:
+				Repeat: Always
+				Triggers:
+					reactor:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: reactor
+			grinder:
+				Repeat: Always
+				Triggers:
+					grinder:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: grinder
+			loop:
+				Repeat: Always
+				Triggers:
+					loop:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: loop
+			defect:
+				Repeat: Always
+				Triggers:
+					defect:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: defect
+			settle:
+				Repeat: Always
+				Triggers:
+					settle:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: settle
+			stillborn:
+				Repeat: Always
+				Triggers:
+					stillborn:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: stillborn
+			break-up:
+				Repeat: Always
+				Triggers:
+					break-up:
+						House: Red
+						Events:
+						Actions:
+							0: DestroyTeam
+								Team: stillborn
+			break-up-salvo:
+				Repeat: Always
+				Triggers:
+					break-up-salvo:
+						House: Red
+						Events:
+						Actions:
+							0: DestroyTeam
+								Team: salvo
+			off-map:
+				Repeat: Always
+				Triggers:
+					off-map:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: off-map
+			antics:
+				Repeat: Always
+				Triggers:
+					antics:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: antics
+			flash-in:
+				Repeat: Always
+				Triggers:
+					flash-in:
+						House: Tester
+						Events:
+						Actions:
+							0: ReinforceByChronosphere
+								Team: flash-in
+								Waypoint: 280
+			assault:
+				Repeat: Always
+				Triggers:
+					assault:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: assault
+			hunt:
+				Repeat: Always
+				Triggers:
+					hunt:
+						House: Hound
+						Events:
+						Actions:
+							0: Reinforce
+								Team: hunt
+			recall:
+				Repeat: Always
+				Triggers:
+					recall:
+						House: Hound
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: recall
+			bases:
+				Repeat: Always
+				Triggers:
+					bases:
+						House: Scout
+						Events:
+						Actions:
+							0: Reinforce
+								Team: bases
+			move-base:
+				Repeat: Always
+				Triggers:
+					move-base:
+						House: Scout
+						Events:
+						Actions:
+							0: SetBaseCenter
+								Waypoint: 265
+			regroups:
+				Repeat: Always
+				Triggers:
+					regroups:
+						House: Scout
+						Events:
+						Actions:
+							0: Reinforce
+								Team: regroups
+			crowded:
+				Repeat: Always
+				Triggers:
+					crowded:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: crowded
+			captors:
+				Repeat: Always
+				Triggers:
+					captors:
+						House: Raider
+						Events:
+						Actions:
+							0: Reinforce
+								Team: captors
+			dug-in:
+				Repeat: Always
+				Triggers:
+					dug-in:
+						House: Raider
+						Events:
+						Actions:
+							0: Reinforce
+								Team: dug-in
+			called-up:
+				Repeat: Always
+				Triggers:
+					called-up:
+						House: Tester
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: called-up
+			send-hunting:
+				Repeat: Always
+				Triggers:
+					send-hunting:
+						House: Tester
+						Events:
+						Actions:
+							0: AllHunt
+								House: Tester
+			called-again:
+				Repeat: Always
+				Triggers:
+					called-again:
+						House: Tester
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: called-again
+			patrol:
+				Repeat: Always
+				Triggers:
+					patrol:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: patrol
+			moving-house:
+				Repeat: Always
+				Triggers:
+					moving-house:
+						House: Tester
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: moving-house
+			breach:
+				Repeat: Always
+				Triggers:
+					breach:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: breach
+			spent:
+				Repeat: Always
+				Triggers:
+					spent:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: spent
+			escort:
+				Repeat: Always
+				Triggers:
+					escort:
+						House: Wing
+						Events:
+						Actions:
+							0: Reinforce
+								Team: escort
+			split:
+				Repeat: Always
+				Triggers:
+					split:
+						House: Raider
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: split
+			manning:
+				Repeat: Always
+				Triggers:
+					manning:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: manning
+			quartering:
+				Repeat: Always
+				Triggers:
+					quartering:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: quartering
+			visiting:
+				Repeat: Always
+				Triggers:
+					visiting:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: visiting
+			struck:
+				Repeat: Always
+				Triggers:
+					struck:
+						House: Red
+						Events:
+							0: Destroyed
+						Actions:
+							0: SetLocal
+								Variable: 142
+			has-house:
+				Triggers:
+					has-house:
+						House: Red
+						Events:
+							0: BuildingExists
+								Type: house
+						Actions:
+							0: SetLocal
+								Variable: 411
+	MissionTeams:
+		Scripts:
+			arrive:
+				Steps:
+					0: Guard
+						Tenths: 2
+			veterans:
+				Steps:
+					0: Guard
+						Tenths: 2
+			elite:
+				Steps:
+					0: Guard
+						Tenths: 2
+			travel:
+				Steps:
+					0: MoveTo
+						Waypoint: 21
+					1: SetLocal
+						Variable: 21
+					2: MoveTo
+						Waypoint: 22
+					3: SetLocal
+						Variable: 22
+			deploy:
+				Steps:
+					0: Deploy
+					1: Deploy
+					2: SetLocal
+						Variable: 30
+					3: Face
+						Facing: 256
+					4: Guard
+						Tenths: 1
+					5: SetLocal
+						Variable: 31
+					6: MoveTo
+						Waypoint: 31
+					7: SetLocal
+						Variable: 32
+			ambush:
+				Steps:
+					0: Deploy
+					1: AttackAt
+						Waypoint: 36
+					2: SetLocal
+						Variable: 36
+					3: AttackAt
+						Waypoint: 37
+					4: SetLocal
+						Variable: 37
+			cutoff:
+				Steps:
+					0: AttackAt
+						Waypoint: 41
+					1: SetLocal
+						Variable: 41
+			salvo:
+				Steps:
+					0: AttackAt
+						Waypoint: 51
+					1: SetLocal
+						Variable: 51
+			fenced:
+				Steps:
+					0: AttackAt
+						Waypoint: 61
+					1: SetLocal
+						Variable: 61
+					2: Attack
+						Target: Buildings
+					3: SetLocal
+						Variable: 62
+					4: TakePosture
+						Posture: Sleep
+			provoked:
+				Steps:
+					0: MoveTo
+						Waypoint: 301
+					1: SetLocal
+						Variable: 301
+			unmoved:
+				Steps:
+					0: MoveTo
+						Waypoint: 311
+					1: SetLocal
+						Variable: 311
+			aggressive:
+				Steps:
+					0: MoveTo
+						Waypoint: 321
+					1: SetLocal
+						Variable: 321
+			quarry:
+				Steps:
+					0: Attack
+						Target: Buildings
+					1: SetLocal
+						Variable: 70
+			stealth:
+				Steps:
+					0: Attack
+						Target: Infantry
+					1: SetLocal
+						Variable: 75
+					2: Attack
+						Target: Vehicles
+					3: SetLocal
+						Variable: 76
+			unload-all:
+				Steps:
+					0: Unload
+						Keep: All
+					1: SetLocal
+						Variable: 80
+					2: DeleteTeam
+			unload-transports:
+				Steps:
+					0: Unload
+						Keep: Transports
+					1: SetLocal
+						Variable: 81
+					2: DeleteTeam
+			unload-passengers:
+				Steps:
+					0: Unload
+						Keep: Passengers
+					1: SetLocal
+						Variable: 82
+					2: DeleteTeam
+			unload-none:
+				Steps:
+					0: Unload
+						Keep: None
+					1: SetLocal
+						Variable: 83
+					2: DeleteTeam
+			landing:
+				Steps:
+					0: Unload
+						Keep: All
+					1: SetLocal
+						Variable: 90
+			ride:
+				Steps:
+					0: LoadOntoTransport
+					1: WaitUntilLoaded
+					2: SetLocal
+						Variable: 100
+					3: MoveTo
+						Waypoint: 101
+					4: SetLocal
+						Variable: 101
+					5: Unload
+					6: SetLocal
+						Variable: 102
+			recruit:
+				Steps:
+					0: MoveTo
+						Waypoint: 111
+					1: SetLocal
+						Variable: 111
+			fifth:
+				Steps:
+					0: MoveTo
+						Waypoint: 112
+					1: SetLocal
+						Variable: 112
+			any-group:
+				Steps:
+					0: MoveTo
+						Waypoint: 114
+					1: SetLocal
+						Variable: 114
+			lower:
+				Steps:
+					0: SetLocal
+						Variable: 120
+					1: Guard
+						Tenths: 50
+			equal:
+				Steps:
+					0: SetLocal
+						Variable: 121
+					1: Guard
+						Tenths: 50
+			higher:
+				Steps:
+					0: SetLocal
+						Variable: 122
+					1: MoveTo
+						Waypoint: 123
+					2: SetLocal
+						Variable: 123
+					3: Guard
+						Tenths: 50
+			highest:
+				Steps:
+					0: SetLocal
+						Variable: 124
+					1: Guard
+						Tenths: 50
+			replace:
+				Steps:
+					0: MoveTo
+						Waypoint: 131
+					1: SetLocal
+						Variable: 131
+					2: MoveTo
+						Waypoint: 132
+					3: SetLocal
+						Variable: 132
+			tagged:
+				Steps:
+					0: SetLocal
+						Variable: 140
+					1: Guard
+						Tenths: 50
+			poach:
+				Steps:
+					0: MoveTo
+						Waypoint: 142
+					1: SetLocal
+						Variable: 143
+					2: Guard
+						Tenths: 50
+			guests:
+				Steps:
+					0: MoveTo
+						Waypoint: 151
+					1: SetLocal
+						Variable: 151
+					2: MoveTo
+						Waypoint: 152
+					3: SetLocal
+						Variable: 152
+			doomed:
+				Steps:
+					0: MoveTo
+						Waypoint: 271
+					1: SetLocal
+						Variable: 271
+			reactor:
+				Steps:
+					0: EnterBioReactor
+					1: SetLocal
+						Variable: 180
+			grinder:
+				Steps:
+					0: EnterGrinder
+					1: SetLocal
+						Variable: 185
+			loop:
+				Steps:
+					0: MoveTo
+						Waypoint: 190
+					1: MoveTo
+						Waypoint: 191
+					2: JumpToLine
+						Line: 1
+			defect:
+				Steps:
+					0: Guard
+						Tenths: 1
+					1: ChangeHouse
+						House: Blue
+			settle:
+				Steps:
+					0: Deploy
+					1: SetLocal
+						Variable: 210
+					2: Guard
+						Tenths: 1
+					3: DeleteTeam
+			stillborn:
+				Steps:
+					0: MoveTo
+						Waypoint: 221
+					1: SetLocal
+						Variable: 221
+			off-map:
+				Steps:
+					0: MoveTo
+						Waypoint: 231
+					1: SetLocal
+						Variable: 231
+					2: AttackAt
+						Waypoint: 231
+					3: SetLocal
+						Variable: 232
+			antics:
+				Steps:
+					0: Face
+						Facing: 512
+					1: SetLocal
+						Variable: 250
+					2: Flash
+						Ticks: 20
+					3: Guard
+						Tenths: 1
+					4: SetLocal
+						Variable: 252
+					5: Scatter
+					6: SetLocal
+						Variable: 253
+					7: Panic
+					8: SetLocal
+						Variable: 254
+			flash-in:
+				Steps:
+					0: Guard
+						Tenths: 1
+			assault:
+				Steps:
+					0: AttackBuilding
+						Type: nahand
+						Which: Nearest
+					1: SetLocal
+						Variable: 241
+					2: AttackBuilding
+						Type: nahand
+						Which: Farthest
+					3: SetLocal
+						Variable: 242
+					4: AttackBuilding
+						Type: nahand
+						Which: MostThreat
+					5: SetLocal
+						Variable: 243
+					6: AttackBuilding
+						Type: nahand
+						Which: LeastThreat
+					7: SetLocal
+						Variable: 244
+			hunt:
+				Steps:
+					0: Deploy
+					1: TakePosture
+						Posture: Hunt
+			recall:
+				Steps:
+					0: TakePosture
+						Posture: Guard
+					1: SetLocal
+						Variable: 170
+			bases:
+				Steps:
+					0: GatherAtEnemyBase
+					1: SetLocal
+						Variable: 260
+					2: RegroupAtOwnBase
+					3: SetLocal
+						Variable: 261
+					4: MoveToOwnBuilding
+						Type: gapile
+						Which: Nearest
+					5: SetLocal
+						Variable: 262
+			regroups:
+				Steps:
+					0: RegroupAtOwnBase
+					1: SetLocal
+						Variable: 265
+			crowded:
+				Steps:
+					0: MoveTo
+						Waypoint: 331
+					1: SetLocal
+						Variable: 331
+					2: Unload
+					3: SetLocal
+						Variable: 332
+			captors:
+				Steps:
+					0: AttackBuildingAt
+						Waypoint: 341
+					1: SetLocal
+						Variable: 341
+					2: Attack
+						Target: Buildings
+			dug-in:
+				Steps:
+					0: Deploy
+					1: Attack
+						Target: Infantry
+					2: SetLocal
+						Variable: 350
+			called-up:
+				Steps:
+					0: MoveTo
+						Waypoint: 361
+					1: SetLocal
+						Variable: 361
+			called-again:
+				Steps:
+					0: MoveTo
+						Waypoint: 360
+					1: SetLocal
+						Variable: 362
+			patrol:
+				Steps:
+					0: PatrolTo
+						Waypoint: 391
+					1: SetLocal
+						Variable: 391
+			moving-house:
+				Steps:
+					0: MoveTo
+						Waypoint: 396
+					1: SetLocal
+						Variable: 396
+			breach:
+				Steps:
+					0: Attack
+						Target: OccupiableBuildings
+					1: SetLocal
+						Variable: 400
+			spent:
+				Steps:
+					0: AttackAt
+						Waypoint: 381
+					1: Attack
+						Target: Buildings
+					2: MoveTo
+						Waypoint: 382
+					3: SetLocal
+						Variable: 380
+			escort:
+				Steps:
+					0: AttackAt
+						Waypoint: 406
+					1: AttackAt
+						Waypoint: 406
+					2: AttackAt
+						Waypoint: 406
+					3: Attack
+						Target: Infantry
+					4: SetLocal
+						Variable: 405
+			split:
+				Steps:
+					0: Attack
+						Target: Vehicles
+					1: SetLocal
+						Variable: 385
+			manning:
+				Steps:
+					0: OccupyBattleBunker
+					1: SetLocal
+						Variable: 370
+			quartering:
+				Steps:
+					0: GarrisonBuilding
+					1: SetLocal
+						Variable: 410
+			visiting:
+				Steps:
+					0: MoveToBuilding
+						Type: napowr
+						Which: Nearest
+					1: SetLocal
+						Variable: 375
+		Types:
+			arrive:
+				House: Red
+				Members: e1, e1, e1, htnk
+				Script: arrive
+				Waypoint: 10
+			veterans:
+				House: Red
+				Members: e1, e1
+				Script: veterans
+				Waypoint: 11
+				Level: 1
+			elite:
+				House: Red
+				Members: e1
+				Script: elite
+				Waypoint: 12
+				Level: 2
+			travel:
+				House: Red
+				Members: e1, htk
+				Script: travel
+				Waypoint: 20
+			deploy:
+				House: Red
+				Members: e1
+				Script: deploy
+				Waypoint: 30
+			ambush:
+				House: Red
+				Members: e1
+				Script: ambush
+				Waypoint: 35
+			cutoff:
+				House: Red
+				Members: mtnk
+				Script: cutoff
+				Waypoint: 40
+			salvo:
+				House: Red
+				Members: mtnk, mtnk
+				Script: salvo
+				Waypoint: 50
+			fenced:
+				House: Hound
+				Members: htk
+				Script: fenced
+				Waypoint: 60
+			provoked:
+				House: Red
+				Members: e2
+				Script: provoked
+				Waypoint: 300
+			unmoved:
+				House: Red
+				Members: e2
+				Script: unmoved
+				Waypoint: 310
+				IgnoresAttacks: true
+			aggressive:
+				House: Red
+				Members: e2
+				Script: aggressive
+				Waypoint: 320
+				IsAggressive: true
+			quarry:
+				House: Hunter
+				Members: mtnk, mtnk
+				Script: quarry
+				Waypoint: 70
+			stealth:
+				House: Stalker
+				Members: e2, mtnk
+				Script: stealth
+				Waypoint: 75
+			unload-all:
+				House: Red
+				Members: htk, e2, e2
+				Script: unload-all
+				Waypoint: 80
+				ArrivesLoaded: true
+			unload-transports:
+				House: Red
+				Members: htk, e2, e2
+				Script: unload-transports
+				Waypoint: 81
+				ArrivesLoaded: true
+			unload-passengers:
+				House: Red
+				Members: htk, e2, e2
+				Script: unload-passengers
+				Waypoint: 82
+				ArrivesLoaded: true
+			unload-none:
+				House: Red
+				Members: htk, e2, e2
+				Script: unload-none
+				Waypoint: 83
+				ArrivesLoaded: true
+			landing:
+				House: Red
+				Members: lcrf, mtnk, mtnk
+				Script: landing
+				Waypoint: 90
+				ArrivesLoaded: true
+			ride:
+				House: Red
+				Members: htk, e2, e2, e2
+				Script: ride
+				Waypoint: 100
+			recruit:
+				House: Green
+				Members: e2, e2
+				Script: recruit
+				Waypoint: 110
+			fifth:
+				House: Green
+				Members: e2
+				Script: fifth
+				Waypoint: 110
+				Group: 5
+			any-group:
+				House: Green
+				Members: e2
+				Script: any-group
+				Waypoint: 113
+				TakesAnyGroup: true
+			lower:
+				House: Green
+				Members: e2
+				Script: lower
+				Waypoint: 120
+				Group: 8
+				Priority: 3
+				LetsMembersGo: true
+			equal:
+				House: Green
+				Members: e2
+				Script: equal
+				Waypoint: 120
+				Group: 8
+				Priority: 3
+			higher:
+				House: Green
+				Members: e2
+				Script: higher
+				Waypoint: 120
+				Group: 8
+				Priority: 5
+			highest:
+				House: Green
+				Members: e2
+				Script: highest
+				Waypoint: 120
+				Group: 8
+				Priority: 9
+			replace:
+				House: Green
+				Members: e2, e2
+				Script: replace
+				Waypoint: 130
+				Group: 7
+				ReplacesLosses: true
+			tagged:
+				House: Red
+				Members: e2, e2
+				Script: tagged
+				Waypoint: 140
+				Tag: struck
+				LetsMembersGo: true
+				Priority: 1
+			poach:
+				House: Red
+				Members: e2
+				Script: poach
+				Waypoint: 141
+				Priority: 5
+			guests:
+				Members: e2, e2
+				Script: guests
+				Waypoint: 150
+			doomed:
+				House: Red
+				Members: htk, e2, e2
+				Script: doomed
+				Waypoint: 270
+				ArrivesLoaded: true
+			reactor:
+				House: Red
+				Members: e2, e2, e2
+				Script: reactor
+				Waypoint: 180
+			grinder:
+				House: Red
+				Members: e2, htk
+				Script: grinder
+				Waypoint: 185
+			loop:
+				House: Red
+				Members: htk
+				Script: loop
+				Waypoint: 190
+			defect:
+				House: Red
+				Members: e2, htk
+				Script: defect
+				Waypoint: 195
+			settle:
+				House: Red
+				Members: amcv
+				Script: settle
+				Waypoint: 210
+			stillborn:
+				House: Red
+				Members: e1, e1
+				Script: stillborn
+				Waypoint: 220
+			off-map:
+				House: Red
+				Members: mtnk
+				Script: off-map
+				Waypoint: 230
+			antics:
+				House: Red
+				Members: e2, htk
+				Script: antics
+				Waypoint: 250
+			flash-in:
+				House: Red
+				Members: e1, htk
+				Script: flash-in
+				Waypoint: 280
+			assault:
+				House: Red
+				Members: mtnk, mtnk
+				Script: assault
+				Waypoint: 240
+			hunt:
+				House: Hound
+				Members: e1
+				Script: hunt
+				Waypoint: 170
+				LetsMembersGo: true
+				Priority: 1
+			recall:
+				House: Hound
+				Members: e1
+				Script: recall
+				Waypoint: 170
+				Priority: 5
+			bases:
+				House: Scout
+				Members: e2
+				Script: bases
+				Waypoint: 260
+			regroups:
+				House: Scout
+				Members: e2
+				Script: regroups
+				Waypoint: 260
+			crowded:
+				House: Red
+				Members: htk, e2, e2
+				Script: crowded
+				Waypoint: 330
+				ArrivesLoaded: true
+			captors:
+				House: Raider
+				Members: engineer, engineer
+				Script: captors
+				Waypoint: 340
+			dug-in:
+				House: Raider
+				Members: e1
+				Script: dug-in
+				Waypoint: 350
+			called-up:
+				House: Tester
+				Members: e2
+				Script: called-up
+				Waypoint: 360
+			called-again:
+				House: Tester
+				Members: e2
+				Script: called-again
+				Waypoint: 360
+			patrol:
+				House: Red
+				Members: e2
+				Script: patrol
+				Waypoint: 390
+			moving-house:
+				House: Tester
+				Members: amcv
+				Script: moving-house
+				Waypoint: 395
+			breach:
+				House: Red
+				Members: mtnk, mtnk
+				Script: breach
+				Waypoint: 400
+			spent:
+				House: Red
+				Members: orca
+				Script: spent
+				Waypoint: 380
+			escort:
+				House: Wing
+				Members: mtnk, orca
+				Script: escort
+				Waypoint: 405
+			split:
+				House: Raider
+				Members: mtnk, mtnk
+				Script: split
+				Waypoint: 385
+			manning:
+				House: Red
+				Members: e2, htk
+				Script: manning
+				Waypoint: 370
+			quartering:
+				House: Red
+				Members: e2, e2, e2, engineer
+				Script: quartering
+				Waypoint: 410
+			visiting:
+				House: Red
+				Members: htk
+				Script: visiting
+				Waypoint: 375
