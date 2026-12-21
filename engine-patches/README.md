@@ -24,6 +24,7 @@ alternatives didn't work.
 | `0016-harvester-target-enterable.patch` | Keeps a harvester's search from taking a cell it can't enter as its target, such as one under a building that stands on resources, which the harvester would otherwise try to reach for good | D-078 |
 | `0050-rest-on-movement-layer.patch` | Keeps a unit on a movement layer above the ground, such as the deck of a high bridge, at that layer's height when it comes to rest or is created there, where upstream drops it to the ground beneath, and has the engine take it for a unit on the ground, so that it crushes and is crushed | D-136 |
 | `0060-world-render-scale.patch` | Lets a mod have the world, and voxel models with it, drawn with a power of two of texels for each pixel of the world, so that artwork above the classic resolution keeps its detail, and adds the setting for which artwork a player wants | D-163 |
+| `0061-artwork-of-higher-resolution.patch` | Lets a sequence or terrain class say how many texels its files have for each pixel of the world, and keeps a sprite's own scale where one sprite is made from another | D-164 |
 | `0110-macos-host-exit-code.patch` | Has the macOS host return the game's exit code, so that the launcher offers the logs after a fatal error | D-243 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
