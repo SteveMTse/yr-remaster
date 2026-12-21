@@ -248,8 +248,9 @@ INI's formulas give, within ±10 %; at least forty pass.
   same call.
 - **The expectation, privately (D-132).** `combat.py` reads the INI: the target's `Strength` and
   `Armor`, the weapon's `Damage`, `ROF`, `Burst` and warhead `Verses`, and computes the shots to
-  kill, `ceil(Strength / max(1, floor(Damage × Verses)))`, and the ticks between the first and the
-  last, with the importer's frames-to-ticks conversion and the pauses of OpenRA's `Armament`: the
+  kill, `ceil(Strength / max(1, floor(Damage × Verses)))`, or one where a `Parasite` warhead hits a
+  soldier, which the original kills at once (ModEnc). Then it computes the ticks between the first and
+  the last, with the importer's frames-to-ticks conversion and the pauses of OpenRA's `Armament`: the
   shots of a burst are our weapon's `BurstDelays` apart, and the next burst comes the reload after
   the last shot of one. A gap as long as the reload loads the whole burst again, so a weapon with
   such a gap never gets to its reload. The measured time passes within ±10 %, and never needs to be
@@ -274,7 +275,8 @@ INI's formulas give, within ±10 %; at least forty pass.
 - Veterancy, prone damage and crates stay out of a duel: infantry still go prone, but the map's
   rules make `TakeCover` cost them no damage, since the formula leaves prone damage out (removing
   the trait would break the infantry that remove it themselves), and no crate spawns. A case where
-  the original's formula and OpenRA's differ by design is an explained finding.
+  the original's formula and OpenRA's differ by design has no place in the table: a duel has no
+  explanations, so it would fail for good.
 - **Its own report.** `fidelity.py combat` reads the case table, the newest kept log and the game's
   files, writes the private listing `generated/fidelity/combat.md` and, with `--report`, the public
   `docs/reports/fidelity-combat.md` beside the rules diff's report. It refuses to judge what would
@@ -313,10 +315,14 @@ INI's formulas give, within ±10 %; at least forty pass.
   our actors and nothing else, and cases join or leave it without a reason that concerns one of
   the game's types (D-130).
 - **Which pairs.** Weapons whose damage lands on the target alone: rifles, machine guns, cannons, the
-  tesla tank's bolt, a dog's bite and the defences that fire such weapons, against infantry, vehicles
-  and buildings of each side. Those whose damage spreads, bounces, charges up or depends on the path
-  (the prism's chain, the tesla coil, artillery, missiles with splash, aircraft) wait for a second
-  set, since the formula above doesn't model them.
+  bolts of tesla troopers and tanks, radiation and psychic attacks, a fist, a bite, and the defences
+  that fire such weapons, against infantry, vehicles and buildings of each side. Those whose damage
+  spreads, bounces, charges up or depends on the path (the prism's chain, the tesla coil, artillery,
+  missiles with splash, aircraft) wait for a second set, since the formula above doesn't model them.
+  Five more kinds have no duel although their damage does land on the target alone: the robot tank,
+  which does nothing without its control centre; the gattlings, whose rate rises as they fire; what
+  flies; a parasite, whose bite goes on from inside its victim; and the types whose weapons M5c still
+  compares with the game's (`m5-skirmish.md`).
 
 ## Tests
 

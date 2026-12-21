@@ -109,6 +109,22 @@ Burst=2
 Warhead=TSoft
 """
 
+PARASITE = """
+[InfantryTypes]
+1=trifleman
+
+[THound]
+Primary=TFangs
+
+[TFangs]
+Damage=60
+ROF=25
+Warhead=TGrip
+
+[TGrip]
+Parasite=yes
+"""
+
 TABLE = """
 CombatCases = {
     -- a note
@@ -136,6 +152,8 @@ GUNNER_ON_RIFLEMAN = Case(name="gunner_vs_rifleman", attacker="TGunner", target=
 DUDDY_ON_RIFLEMAN = Case(name="duddy_vs_rifleman", attacker="TDuddy", target="TRifleman", distance=1)
 BREAKER_ON_RIFLEMAN = Case(name="breaker_vs_rifleman", attacker="TBreaker", target="TRifleman", distance=1)
 ARCER_ON_SCOUT = Case(name="arcer_vs_scout", attacker="TArcer", target="TScout", distance=1)
+HOUND_ON_RIFLEMAN = Case(name="hound_vs_rifleman", attacker="THound", target="TRifleman", distance=1)
+HOUND_ON_TANK = Case(name="hound_vs_tank", attacker="THound", target="TTank", distance=1)
 
 
 def test_parse_cases_reads_two_cases_in_order() -> None:
@@ -285,6 +303,43 @@ def test_expected_a_burst_starts_again_where_the_long_gap_is(delays: list[int], 
 def test_expected_a_one_shot_kill_expects_zero_ticks() -> None:
     rules = RULES + "\n[Weakling]\nStrength=20\nArmor=none\nPrimary=TCannon\n"
     assert expected(parse_ini(rules), CANNON_ON_WEAKLING, [5]) == Expected(shots=1, ticks=0, reloads=0)
+
+
+def test_expected_a_parasite_kills_a_soldier_with_its_first_bite() -> None:
+    assert expected(parse_ini(RULES + PARASITE), HOUND_ON_RIFLEMAN, [5]) == Expected(1, ticks=0, reloads=0)
+
+
+def test_expected_a_parasite_bites_anything_else_as_often_as_its_damage_takes() -> None:
+    assert expected(parse_ini(RULES + PARASITE), HOUND_ON_TANK, [5]) == Expected(7, ticks=150, reloads=6)
+
+
+def test_expected_a_soldier_falls_at_once_to_nothing_but_a_parasite() -> None:
+    rules = RULES + PARASITE.replace("Parasite=yes", "Parasite=no")
+    assert expected(parse_ini(rules), HOUND_ON_RIFLEMAN, [5]) == Expected(3, ticks=50, reloads=2)
+
+
+@pytest.mark.parametrize("list_name", ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"])
+@pytest.mark.parametrize(("attacker", "target"), [("toxin", "TScout"), ("TRifleman", "toxin")])
+def test_expected_tells_a_type_from_a_warhead_that_only_its_case_tells_apart(
+    list_name: str, attacker: str, target: str
+) -> None:
+    rules = (
+        RULES
+        + f"""
+[{list_name}]
+1=TOXIN
+
+[TOXIN]
+Strength=110
+Armor=none
+Primary=TRifle
+
+[Toxin]
+Verses=1%,1%,1%,1%,1%,1%,1%,1%,1%,1%,1%
+"""
+    )
+    case = Case(name=f"{attacker}_vs_{target}", attacker=attacker, target=target, distance=1)
+    assert expected(parse_ini(rules), case, [5]) == Expected(shots=9, ticks=136, reloads=8)
 
 
 @pytest.mark.parametrize("delays", [[], [1, 2, 3]])

@@ -2246,6 +2246,9 @@ show that the imported numbers reach the game.
 Consequences: the combat map's expectations exist only on a Mac with the import. A rules
 break (`combat_breaks.py`) shows that a change of damage, of reload or of armour is
 caught, once a game of the map itself has passed every duel.
+Amended on 20 December 2026 (M5): the formula expects one hit where the weapon's warhead is
+a `Parasite` and the target a soldier, since the original kills that one at once, whatever
+the damage (ModEnc).
 
 ## D-133 — Skirmishes use upstream's maps until M7 imports the original's (2026-12-16, M5)
 Context: PLAN.md's M5 asks for a four-player game with every side, and earlier notes

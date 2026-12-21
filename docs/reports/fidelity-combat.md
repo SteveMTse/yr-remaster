@@ -8,7 +8,7 @@ the private listing under `generated/fidelity/`, which is never committed (D-130
 
 ## Outcomes
 
-Played: `combat-20261219T172311-run1.lua.log`.
+Played: `combat-20261220T030616-run1.lua.log`.
 Passing: 54 of 54 duels.
 At least 40 passing duels take at least one reload.
 
