@@ -293,7 +293,7 @@ batch.forget_failures(state_dir)
 
 ## Delegation
 
-The local models draft the decoders (from `classic-art-formats.md`), the in-house scaler, the
+The local models draft the decoders (from `classic-art-formats.md`), the Scale2x scaler, the
 upscaler adapters, the sheet generator, the batch, the list of files, the estimate and their tests,
 with synthetic sprites (`tests/tools/art_builders.py`). Claude writes this note, the palette's kinds
 and the enlarging, the builders, the engine patches, the Swift MetalFX code and the reviews.

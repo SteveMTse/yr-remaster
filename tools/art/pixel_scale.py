@@ -1,4 +1,5 @@
-"""Scale2x, the in-house pixel-art scaler of the HD prototype.
+"""Andrea Mazzoleni's Scale2x, the pixel-art scaler of the HD prototype, written from its published rule
+(docs/CREDITS.md).
 
 It works on palette indices, so it adds no colour the palette lacks and keeps remap and
 transparency exact; x4 is Scale2x applied twice. See docs/design/hd-art.md.
