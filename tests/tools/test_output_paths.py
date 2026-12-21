@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import os
 import pathlib
 import sys
@@ -10,6 +11,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 
+import output_paths
 from output_paths import OutputPathError, check_output_path, write_atomically, write_bytes_atomically
 
 
@@ -89,10 +91,26 @@ def test_the_data_is_on_the_disk_before_the_file_takes_its_name(
     target = tmp_path / "file"
     target.write_bytes(b"old")
     seen: list[tuple[bytes, int]] = []
-    monkeypatch.setattr(os, "fsync", lambda fd: seen.append((target.read_bytes(), os.fstat(fd).st_size)))
+
+    def wait(descriptor: int) -> None:
+        seen.append((target.read_bytes(), os.fstat(descriptor).st_size))
+
+    monkeypatch.setattr(output_paths, "_wait_for_the_disk", wait)
     write_bytes_atomically(target, b"longer")
     assert seen == [(b"old", 6)]
     assert target.read_bytes() == b"longer"
+
+
+def test_the_disk_itself_has_the_data(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """On a Mac `fsync` only hands it to the disk, whose cache a power cut empties."""
+    calls: list[object] = []
+    monkeypatch.setattr(os, "fsync", lambda _descriptor: calls.append("fsync"))
+    monkeypatch.setattr(fcntl, "fcntl", lambda _descriptor, command: calls.append(command))
+    write_bytes_atomically(tmp_path / "file", b"new")
+    if sys.platform == "darwin":
+        assert calls == [fcntl.F_FULLFSYNC]
+    else:
+        assert calls == ["fsync"]
 
 
 def test_a_write_that_fails_leaves_the_old_file(
@@ -105,7 +123,7 @@ def test_a_write_that_fails_leaves_the_old_file(
 
     target = tmp_path / "file"
     target.write_bytes(b"old")
-    monkeypatch.setattr(os, "fsync", full)
+    monkeypatch.setattr(output_paths, "_wait_for_the_disk", full)
     with pytest.raises(OSError, match="No space left"):
         write_bytes_atomically(target, b"new")
     assert target.read_bytes() == b"old"

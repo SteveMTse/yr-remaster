@@ -11,7 +11,11 @@ from __future__ import annotations
 
 import os
 import pathlib
+import sys
 import tempfile
+
+if sys.platform == "darwin":
+    import fcntl
 
 
 class OutputPathError(ValueError):
@@ -52,9 +56,8 @@ def write_atomically(path: pathlib.Path, text: str) -> None:
 
 
 def write_bytes_atomically(path: pathlib.Path, data: bytes) -> None:
-    """Write `data` by filling a temporary file next to `path` and renaming it into place once the system has
-    handed it to the disk, so a failed or interrupted import never leaves a half-written file the mod would
-    load."""
+    """Write `data` by filling a temporary file next to `path` and renaming it into place once it is on the
+    disk, so a failed or interrupted import never leaves a half-written file the mod would load."""
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.stem}.", suffix=".tmp")
     temporary = pathlib.Path(name)
@@ -62,8 +65,17 @@ def write_bytes_atomically(path: pathlib.Path, data: bytes) -> None:
         with os.fdopen(descriptor, "wb") as file:
             file.write(data)
             file.flush()
-            os.fsync(file.fileno())
+            _wait_for_the_disk(file.fileno())
         temporary.replace(path)
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise
+
+
+def _wait_for_the_disk(descriptor: int) -> None:
+    """Return once the file's data would outlast a power cut."""
+    if sys.platform == "darwin":
+        # There `fsync` ends when the disk has the data in its cache, which a power cut empties.
+        fcntl.fcntl(descriptor, fcntl.F_FULLFSYNC)
+    else:
+        os.fsync(descriptor)

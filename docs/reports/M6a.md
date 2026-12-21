@@ -62,8 +62,8 @@ to copy the engine's own way for HD art, full-colour sheets; D-160 says why we d
 
 Two helpers of `tools/import` changed with them. When the engine's utility crashes, the message gives its
 exception, such as the name of the file that the archives lack, and no longer the last line of its stack
-trace. And a file that is renamed into place is handed to the disk first, so that a power cut can't leave an
-empty one under the right name.
+trace. And a file is on the disk before it is renamed into place, so that a power cut can't leave an empty
+one under the right name.
 
 ## What Wenbo picks from
 
