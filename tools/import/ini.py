@@ -108,6 +108,11 @@ class IniSection:
             raise IniError(f"{self.source}: [{self.name}] has no {key}")
         return value
 
+    def names(self, key: str) -> list[str]:
+        """The names that *key* lists between commas, without the empty ones; none where it is missing."""
+        value = self.get(key)
+        return [] if value is None else split_names(value.text)
+
     def _resolve(self, name: str) -> str | None:
         """The stored spelling of *name*, or None when the section lacks it."""
         found = _spelling(self._entries, self._by_fold, name)
@@ -259,6 +264,12 @@ def parse_ini(text: str, source: str = "<ini>") -> IniFile:
 def decode_ini(data: bytes) -> str:
     """Decode raw INI bytes as cp1252, replacing undecodable bytes."""
     return data.decode("cp1252", errors="replace")
+
+
+def split_names(text: str) -> list[str]:
+    """The names that a value lists between commas, without the blanks around them. The original skips the
+    empty ones."""
+    return [name for name in (part.strip() for part in text.split(",")) if name]
 
 
 def read_ini(path: pathlib.Path) -> IniFile:
