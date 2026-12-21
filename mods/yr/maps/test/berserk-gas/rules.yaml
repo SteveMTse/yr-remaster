@@ -28,6 +28,19 @@ htnk:
 		HangDistance: 1536
 		AirborneHeight: 832
 
+# A tank that never picks a target by itself, as units are whose rules say so.
+htnk.passive:
+	Inherits: htnk
+	-AutoTarget:
+	-AutoTargetPriority@DEFAULT:
+	-AutoTargetPriority@ATTACKANYTHING:
+	AttackMove:
+		-AssaultMoveCondition:
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk
+
 # A berserk tank fires at the Magnetron that holds it.
 tele:
 	Health:

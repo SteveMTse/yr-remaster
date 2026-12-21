@@ -78,10 +78,11 @@ here, and which types his files make immune or safe from berserk units is the im
     armaments' longest range without one, that its player can see, that one of its
     enabled armaments can hit when forced, that is neither itself nor of a type in its
     `InvalidTargets` (`BerserkFriendly`), and that one of its enabled `AutoTargetPriority`
-    traits takes by target type, whatever their relationships. It takes the highest
-    priority, then the nearest, then the lowest actor id (so that no order of the actor
-    map decides), and attacks it as a forced attack
-    that may move.
+    traits takes by target type, whatever their relationships. An actor that never picks a
+    target by itself, as the demolition truck, has no such trait: it takes the types that
+    `DefaultTargets` names, those that upstream's armed units take. It takes the highest
+    priority, then the nearest, then the lowest actor id (so that no order of the actor map
+    decides), and attacks it as a forced attack that may move.
   - `WithColoredOverlay@berserk` tints it.
 - When `berserk` runs out, `Berserkable` stops the actor as a stop order does, since a
   cancelled attack leaves a turret firing on its target while it stays in range, and the
@@ -137,8 +138,9 @@ here, and which types his files make immune or safe from berserk units is the im
 | A second, shorter hit lands | The first's time stands | Same | `shorter-hit-keeps-time` |
 | A `BerserkFriendly` unit stands nearer than any other | Never attacked by a berserk unit | `InvalidTargets` | `berserk-friendly-spared` |
 | Nothing it can hit is in reach | It stands, refusing orders | No target | `unarmed-stands` |
+| A unit that never picks a target by itself goes berserk | It attacks the nearest unit or defence | `DefaultTargets` | `picks-without-priorities` |
 | A drone gasses units on the deck of a high bridge | Whoever is on the deck beside it goes berserk, and nobody under the bridge | `AreaFire` bursts on the surface its firer stands on | `on-high-bridge` |
-| An enslaved slave is berserk, or a slave miner that looks for ore | The slave goes on with its miner's work, and the miner goes on looking; it comes to its senses as it deploys | Neither waits for an order, so neither is idle, and a building can't go berserk | none |
+| An enslaved slave is berserk, or a slave miner that looks for ore | The gas stops either. The slave goes back to its miner's work as soon as it has nothing to attack, and the miner looks for ore again once it has had nothing to do for its kick's delay, berserk or not; it comes to its senses as it deploys | Both go to work without an order, and a building can't go berserk | none |
 | The drone dies after gassing | The berserk lasts its time | The tokens outlive their source | `drone-death-keeps-berserk` |
 | A berserk unit dies | Nothing more | The actor is gone | none |
 | A berserk unit is taken by mind control | It stays berserk, now attacking its new owner's units too | The condition is the actor's | `controlled-stays-berserk` |
@@ -150,7 +152,7 @@ here, and which types his files make immune or safe from berserk units is the im
 | A temporal beam holds a berserk unit | It stops attacking; its time runs on | Attacks and `Berserkable` pause while frozen | `frozen-berserk-pauses` |
 | A transport with passengers is gassed | The transport goes berserk; its passengers are untouched | Passengers aren't in the world | `passengers-untouched` |
 | A berserk transport | Refuses to unload | Every order refused | none: a script can't give an order |
-| An aircraft or a rocketeer flies over the gas, or a helicopter stands in it | Unaffected | Vehicles, soldiers and ships inherit `^Berserkable`; an aircraft doesn't, landed or not, and the rocketeer, which never lands, gives it up | none |
+| An aircraft or a rocketeer flies over the gas, or a helicopter stands in it | Unaffected | Vehicles, soldiers and ships inherit `^Berserkable`; an aircraft doesn't, landed or not, and the rocketeer, which flies as they do, gives it up | none |
 | A dolphin or a giant squid is in the gas | Unaffected | Upstream's rules build each as an actor of its own, not as a ship, so neither inherits `^Berserkable` | none |
 | The drone deploys | It releases the gas at once | `GrantTimedConditionOnDeploy` | `deploy-releases-gas`, through `OrderTimedDeploy` |
 
@@ -161,8 +163,8 @@ here, and which types his files make immune or safe from berserk units is the im
   actor out of the world and back, which notifies every trait that watches the world.
 - **A berserk timer of our own** in `Berserkable` (D-120): `ExternalCondition` already keeps
   timed grants, the longer one winning, and shows them to the condition-timer bars; a
-  timer of our own would only add the original's negative damage, which shortens the
-  time, and no weapon of the original's has it.
+  timer of our own would only add the original's negative damage, by which a hit shortens
+  the time.
 - **Swapping armaments** for berserk copies that fire at every relationship unforced, so
   that `AutoTarget` does the choosing: every armed unit would need a second set of
   armaments, and `AutoTargetPriority`'s relationships would still exclude allies.

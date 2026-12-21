@@ -44,9 +44,11 @@
 ^Berserkable:
 	ExternalCondition@berserk:
 		Condition: berserk
+	# One that never picks a target by itself, as a demolition truck, goes for what others go for while it is berserk.
 	Berserkable:
 		RequiresCondition: berserk
 		InvalidTargets: BerserkFriendly
+		DefaultTargets: Infantry, Vehicle, Water, Underwater, Defense
 	RejectsOrders@berserk:
 		RequiresCondition: berserk
 	WithColoredOverlay@berserk:

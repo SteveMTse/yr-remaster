@@ -2080,10 +2080,10 @@ engine fires at what a weapon's own types take and never asks its warheads.
 `RejectsOrders` of a berserk-able actor that refuses or excepts orders by name off while
 it does, since such an instance lets every other order through (`RejectsOrders.cs:50`):
 the GI's and the guardian GI's deployment ones now also need `!berserk`.
-Rejected: a timer of our own, which only the original's negative damage would need and no
-weapon has; a world order validator, which leaves the cursor offering orders; an engine
-patch to the order check, avoidable; copies of every armament that fire at every
-relationship.
+Rejected: a timer of our own, which only the original's negative damage, by which a hit
+shortens the time, would need; a world order validator, which leaves the cursor offering
+orders; an engine patch to the order check, avoidable; copies of every armament that fire
+at every relationship.
 Consequences: a frozen berserk unit's time runs on, as `ExternalCondition`'s timers do;
 only its attacks and its search for a target pause.
 
