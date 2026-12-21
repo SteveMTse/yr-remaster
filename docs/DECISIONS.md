@@ -2522,6 +2522,19 @@ which hurt soldiers walk, gives way. Rejected: a second actor for each item a la
 which would list the game's own choice in our rules and split what the item is known by.
 Consequences: upstream's order that sends a soldier to a hospital is gone.
 
+## D-142 — Voices and sounds come from an import of their own (2026-12-21, M5)
+Context: upstream's units speak with voice sets written by hand, and those that Yuri's Revenge
+added borrowed another unit's. The game's rules name each type's sounds, its sound list names
+each sound's files, and the announcer's files differ by side in their first letters.
+Decision: `sounds_from_ini.py` writes a voice set for every type whose actor speaks, each
+weapon's report, and the sounds that the rules name once for all, from a table that lists which
+key goes to which phrase or trait (`tools/import/sounds.toml`). The announcements are written by
+hand, as they are a relation between our traits and the game's events
+([announcements.md](design/announcements.md)). The Yuri side's announcer is a prefix.
+Rejected: more tables in the rules import, whose index and outputs are others.
+Consequences: a sound's volume, range and priority stay the engine's, which has no fields for
+them in a voice set.
+
 ## D-144 — Build times come from the game's rules (2026-12-21, M5)
 Context: upstream sets one pace for everything by hand, thirds it in a shortage of power and
 speeds it up for further factories by a list of its own. The original's rules say each of these.

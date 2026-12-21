@@ -164,6 +164,7 @@ endif
 # The yr mod loads files that make import writes from the game's own files. The flags image replaces upstream's for
 # every country, so the lobby stops at the first flag it draws without it.
 IMPORTED_FILES = mods/yr/fluent/imported/game.ftl mods/yr/rules/imported/values.yaml mods/yr/weapons/imported/values.yaml \
+	mods/yr/audio/imported/voices.yaml mods/yr/rules/imported/sounds.yaml mods/yr/weapons/imported/sounds.yaml \
 	mods/yr/sequences/imported/infantry.yaml mods/yr/sequences/imported/structures.yaml \
 	mods/yr/sequences/imported/effects.yaml mods/yr/uibits/imported/flags.png mods/yr/uibits/imported/radar-yuri.png
 

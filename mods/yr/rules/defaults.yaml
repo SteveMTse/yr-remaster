@@ -319,6 +319,10 @@ sqd:
 		ChargeInterval: 7500
 		Name: csf-name-forceshield
 		Description: support-power-forceshield.description
+		EndChargeSpeechNotification: ForceShieldReady
+		SelectTargetSpeechNotification: SelectTarget
+		LaunchSpeechNotification: ForceShieldActivated
+		IncomingSpeechNotification: ForceShieldActivated
 		Condition: forceshield
 		Duration: 500
 		Dimensions: 3, 3

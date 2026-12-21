@@ -148,8 +148,10 @@ Rules:
 	yr|rules/frozen.yaml
 	yr|rules/lift.yaml
 	yr|rules/normals.yaml
+	yr|rules/announcements.yaml
 	# make import writes the game's own values here (git-ignored); loaded last to override.
 	yr|rules/imported/values.yaml
+	yr|rules/imported/sounds.yaml
 
 Sequences:
 	ra2|sequences/aircraft.yaml
@@ -268,10 +270,12 @@ Weapons:
 	yr|weapons/virus.yaml
 	yr|weapons/armaments.yaml
 	yr|weapons/imported/values.yaml
+	yr|weapons/imported/sounds.yaml
 
 Voices:
 	ra2|audio/voices.yaml
 	yr|audio/voices.yaml
+	yr|audio/imported/voices.yaml
 
 Notifications:
 	ra2|audio/notifications.yaml

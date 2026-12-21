@@ -133,8 +133,9 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase(true, "--rules-json")]
 		[TestCase(true, "--rules-json", "--with-imported")]
 		[TestCase(false, "--rules-json", "--imported")]
-		[TestCase(false, "--rules-json", "--with-imported", "more")]
-		public void OnlyItsOneOptionIsTaken(bool isValid, params string[] args)
+		[TestCase(true, "--rules-json", "--with-imported", "yr|rules/imported/a.yaml")]
+		[TestCase(false, "--rules-json", "yr|rules/imported/a.yaml")]
+		public void OnlyItsOptionIsTakenWithItsEntries(bool isValid, params string[] args)
 		{
 			Assert.That(((IUtilityCommand)new RulesJsonCommand()).ValidateArguments(args), Is.EqualTo(isValid));
 		}

@@ -1,0 +1,44 @@
+# What the announcer says of upstream's superweapons and support powers (docs/design/announcements.md, D-142). A
+# superweapon is announced to every player but its builder when it is built, to its owner when it is ready, and to
+# everyone when it is used, but for the psychic dominator, whose blast has a sound alone.
+amradr:
+	ParatroopersPower@paratroopers:
+		EndChargeSpeechNotification: ParatroopersReady
+		SelectTargetSpeechNotification: SelectTarget
+
+caairp:
+	ParatroopersPower@Allies:
+		EndChargeSpeechNotification: ParatroopersReady
+		SelectTargetSpeechNotification: SelectTarget
+	ParatroopersPower@Soviets:
+		EndChargeSpeechNotification: ParatroopersReady
+		SelectTargetSpeechNotification: SelectTarget
+	ParatroopersPower@Yuri:
+		EndChargeSpeechNotification: YuriParatroopersReady
+		SelectTargetSpeechNotification: SelectTarget
+
+gacsph:
+	ChronoshiftPower@chronoshift:
+		DetectedSpeechNotification: ChronosphereDetected
+		SelectTargetSpeechNotification: SelectTarget
+		LaunchSpeechNotification: ChronosphereActivated
+		IncomingSpeechNotification: ChronosphereActivated
+
+gaweat:
+	WeatherControlSupportPower@LightningStorm:
+		DetectedSpeechNotification: WeathercontrolDeviceDetected
+		IncomingSpeechNotification: LightningStormCreated
+		IncomingSound: sweaintr.wav
+
+nairon:
+	GrantExternalConditionPower@IRONCURTAIN:
+		DetectedSpeechNotification: IronCurtainDetected
+		SelectTargetSpeechNotification: SelectTarget
+		LaunchSpeechNotification: IronCurtainActivated
+		IncomingSpeechNotification: IronCurtainActivated
+
+namisl:
+	NukePower:
+		DetectedSpeechNotification: NuclearSiloDetected
+		IncomingSpeechNotification: AtomBombLaunchDetected
+		IncomingSound: snuklaun.wav

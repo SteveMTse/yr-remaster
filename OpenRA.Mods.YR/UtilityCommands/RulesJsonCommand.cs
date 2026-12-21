@@ -24,21 +24,28 @@ namespace OpenRA.Mods.YR.UtilityCommands
 
 		bool IUtilityCommand.ValidateArguments(string[] args)
 		{
-			return args.Length == 1 || (args.Length == 2 && args[1] == WithImported);
+			return args.Length == 1 || args[1] == WithImported;
 		}
 
-		[Desc("[" + WithImported + "]", "Print the merged rules and weapons, and each rules node's own keys in merge " +
+		[Desc("[" + WithImported + " [ENTRY...]]", "Print the merged rules and weapons, and each rules node's own keys in merge " +
 			"order, as JSON, for tools/import and tools/fidelity: the hand-written ones alone, or with the option, the " +
-			"imported values as well.")]
+			"imported values as well, less those of the manifest's entries named after it.")]
 		void IUtilityCommand.Run(Utility utility, string[] args)
 		{
 			var manifest = utility.ModData.Manifest;
 			var fileSystem = utility.ModData.DefaultFileSystem;
 			var isWithImported = args.Length > 1;
+			var leftOut = args.Skip(2).ToArray();
+			foreach (var entry in leftOut)
+				if (!manifest.Rules.Contains(entry) && !manifest.Weapons.Contains(entry))
+					throw new InvalidOperationException($"{entry}: the manifest lists no such rules or weapons, so none are left out");
 
-			var ruleFiles = (isWithImported ? manifest.Rules : HandWrittenFiles(manifest.Rules)).ToList();
+			IEnumerable<string> Chosen(IEnumerable<string> files) =>
+				isWithImported ? files.Except(leftOut) : HandWrittenFiles(files);
+
+			var ruleFiles = Chosen(manifest.Rules).ToList();
 			var rules = MiniYaml.Load(fileSystem, ruleFiles, null);
-			var weapons = MiniYaml.Load(fileSystem, isWithImported ? manifest.Weapons : HandWrittenFiles(manifest.Weapons), null);
+			var weapons = MiniYaml.Load(fileSystem, Chosen(manifest.Weapons), null);
 
 			var sources = new List<IReadOnlyCollection<MiniYamlNode>>();
 			foreach (var file in ruleFiles)

@@ -35,8 +35,8 @@ MutateExplosion:
 		DamageTypes: MutationDeath
 
 # The initiate's psychic blast, which sets what it hits alight. Its damage, reload, range and Versus come from the
-# importer, and it is silent until M5 maps the original's sounds. The elite blast and the two fired from a building
-# inherit it, as the conscript's do its carbine.
+# importer, and its report from the sound import, without which it is silent. The elite blast and the two fired from
+# a building inherit it, as the conscript's do its carbine.
 PsychicJab:
 	Inherits: ^MG
 	-Report:

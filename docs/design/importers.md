@@ -14,13 +14,15 @@ Content/yr/*.mix ──(engine utility --extract)──▶ generated/extract/{ru
                                                    and the SHP files of the listed buildings' animations
 generated/extract/ra2md.csf ──csf_to_fluent.py──▶ mods/yr/fluent/imported/game.ftl
 generated/extract/rulesmd.ini ──rules_from_ini.py + ini_mapping.toml──▶ mods/yr/{rules,weapons}/imported/values.yaml
+generated/extract/{rulesmd,soundmd}.ini ──sounds_from_ini.py + sounds.toml──▶
+                                                   mods/yr/{audio/imported/voices,{rules,weapons}/imported/sounds}.yaml
 generated/extract/artmd.ini + *.shp ──sequences_from_art.py + art_sequences.toml──▶
                                                    mods/yr/sequences/imported/{infantry,structures}.yaml
 Content/yr/*.mix ──ui_art.py + ui_art.toml (engine utility --extract, --png)──▶
                                                    mods/yr/uibits/imported/{flags,radar-<suffix>}.png
 ```
 
-The sequences step is described in `m3a-rules.md`.
+The sequences step is described in `m3a-rules.md`, the sounds step under "Sounds" below.
 
 The files of ours that the steps read (the mapping, the art list, the engine's index) are UTF-8, and
 one that isn't is named with the first byte at fault (`text_files.py`).
@@ -487,6 +489,26 @@ then.
 
 Negative distances are special values in the original (four support weapons
 use `Range=-2`), so the importer leaves them alone.
+
+## Sounds: `sounds_from_ini.py`
+
+What it gives is in `announcements.md`; these are its rules.
+
+- A type's section names a sound, and the section of that name in `soundmd.ini` lists files. A
+  leading `$`, which marks a file of the sound list's own bank, is dropped, and `.wav` added. The
+  sound plays one of them each time, as the engine does with a list.
+- A sound whose `Control` names an attack or a decay sets its first or last files apart, as many as
+  the key of that name says, one without it. Only the files between play.
+- A `[[voice]]` row of `sounds.toml` gives a phrase, and the keys that may name its sound, of which
+  the first with files counts. A type that lacks a phrase not marked `optional` keeps our voice, as
+  the engine stops a game over a phrase that a set lacks.
+- Only a type with an actor of ours that is `Voiced` gets a set, `Imported.<actor>`.
+- A weapon of the game's fills ours by name, or by the rows of the rules import's mapping that give
+  one of ours another's numbers, so both imports agree on which is which.
+- A `[[shared]]` row gives every actor with a trait the sound that one key of the rules names.
+
+What the game's files lack is reported and stays as we wrote it; a count or a table it can't read
+stops the import.
 
 ## UI art: `ui_art.py`
 
