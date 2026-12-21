@@ -1,0 +1,43 @@
+Scans the chunk that the bot's coarse scan has found, for its support powers (D-146).
+
+A bot looks for a support power's target in two steps: it weighs the actors in each chunk of
+the map, then the positions within the best one. The chunks are squares in map coordinates,
+and the second step walked a square of the same size in cell coordinates from the chunk's
+corner. On an isometric grid that is another part of the map, turned by 45 degrees, so that a
+power with a small radius wasn't fired at most of the groups its first step had found. Both
+now walk the same square. On a rectangular grid nothing changes.
+
+diff -ruN a/OpenRA.Mods.Common/Traits/BotModules/SupportPowerBotModule.cs b/OpenRA.Mods.Common/Traits/BotModules/SupportPowerBotModule.cs
+--- a/OpenRA.Mods.Common/Traits/BotModules/SupportPowerBotModule.cs
++++ b/OpenRA.Mods.Common/Traits/BotModules/SupportPowerBotModule.cs
+@@ -187,14 +187,18 @@
+ 
+ 			var checkRadius = powerDecision.CoarseScanRadius;
+ 			var fineCheck = powerDecision.FineScanRadius;
++
++			// The coarse scan's chunks are squares in map coordinates, which are other cells than a square of CPos
++			// from the same corner on an isometric grid.
++			var topLeft = checkPos.ToMPos(world.Map);
+ 			for (var i = 0 - extendedRange; i <= checkRadius + extendedRange; i += fineCheck)
+ 			{
+-				var x = checkPos.X + i;
++				var u = topLeft.U + i;
+ 
+ 				for (var j = 0 - extendedRange; j <= checkRadius + extendedRange; j += fineCheck)
+ 				{
+-					var y = checkPos.Y + j;
+-					var pos = world.Map.CenterOfCell(new CPos(x, y));
++					var cell = new MPos(u, topLeft.V + j).ToCPos(world.Map);
++					var pos = world.Map.CenterOfCell(cell);
+ 					var consideredAttractiveness = 0;
+ 					consideredAttractiveness += powerDecision.GetAttractiveness(pos, player);
+ 
+@@ -202,7 +206,7 @@
+ 						continue;
+ 
+ 					bestAttractiveness = consideredAttractiveness;
+-					bestLocation = new CPos(x, y);
++					bestLocation = cell;
+ 				}
+ 			}
+ 

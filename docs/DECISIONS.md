@@ -2556,6 +2556,17 @@ adds none, and where the original has 0 it leaves our speed.
 Rejected: a locomotor for each unit's own `SpeedType`, as upstream already has one for each that matters.
 Consequences: hovering units are slower on land than on water, as in the original.
 
+## D-146 — A bot aims its support powers where it has found something (2026-12-21, M5)
+Context: the engine's bot weighs the actors in each square of the map, then each position in the
+best square. The squares are in map coordinates, and the second step took one of cell coordinates
+from the same corner, which on an isometric grid is another part of the map. A power with a small
+radius, such as the iron curtain, was never fired at most of what the first step had found.
+Decision: engine patch 0051 has the second step walk the first one's square. On a rectangular grid
+nothing changes.
+Rejected: a copy of the module in our mod, 200 lines for a mistake of four; and wider radiuses, which
+would have the bot fire where the power reaches nothing.
+Consequences: the test map `bots` keeps its tanks in a part of the map that the old scan left out.
+
 ## D-147 — Upstream's archive loader is corrected in place (2026-12-21, M5)
 Context: the loader of the game's sound archive writes a WAV header before each sound. For an
 uncompressed one it wrote the byte rate as eight bytes, not four, so the engine found no sound data and
