@@ -14,9 +14,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 import map_cells as m
 
 
-def _header(fmt: int = 2, width: int = 4, height: int = 6, tiles: int = 17, resources: int = 0) -> bytes:
-    """The 17 bytes of a map.bin header with the given fields and no heights layer."""
-    return struct.pack("<BHHIII", fmt, width, height, tiles, 0, resources)
+def _header(fmt: int = 2, tiles: int = 17, heights: int = 0, resources: int = 0) -> bytes:
+    """The 17 bytes of the header of a 4 by 6 map.bin, with the given fields."""
+    return struct.pack("<BHHIII", fmt, 4, 6, tiles, heights, resources)
 
 
 def _exactly(message: str) -> str:
@@ -24,9 +24,10 @@ def _exactly(message: str) -> str:
     return r"\A" + re.escape(message) + r"\Z"
 
 
-def test_read_header_reads_the_size_and_the_resources_offset() -> None:
+def test_read_header_reads_the_size_and_where_the_layers_start() -> None:
     """A whole map.bin follows its header, so the header is read from the start of longer data."""
-    assert m.read_header(_header(width=4, height=6, resources=10) + b"the layers") == m.MapHeader(4, 6, 10)
+    data = _header(heights=8, resources=10) + b"the layers"
+    assert m.read_header(data) == m.MapHeader(width=4, height=6, heights_offset=8, resources_offset=10)
 
 
 @pytest.mark.parametrize("length", [0, 16])
@@ -102,7 +103,7 @@ def test_cells_count_says_cell_for_one_alone(count: int, words: str) -> None:
 
 def test_map_index_counts_each_column_in_turn() -> None:
     """The layers store each map column u in turn, so cell (3, 1), at (1, 4), follows a whole column of 6."""
-    header = m.MapHeader(4, 6, 17)
+    header = m.MapHeader(4, 6, 0, 17)
     assert m.map_index(header, 0, 0) == 0
     assert m.map_index(header, 3, 1) == 1 * 6 + 4
 
@@ -110,7 +111,7 @@ def test_map_index_counts_each_column_in_turn() -> None:
 @pytest.mark.parametrize(
     ("x", "y", "position"),
     [
-        pytest.param(0, 2, "(-1, 2)", id="u-below-0"),
+        pytest.param(2, -3, "(2, -1)", id="v-below-0"),
         pytest.param(3, 3, "(0, 6)", id="v-at-height"),
         pytest.param(4, -4, "(4, 0)", id="u-at-width"),
     ],
@@ -119,7 +120,15 @@ def test_map_index_refuses_a_cell_off_the_map(x: int, y: int, position: str) -> 
     """A cell off the map would land in another column or past the layer, so it is refused, named."""
     message = f"cell ({x}, {y}) is map position {position}, outside the 4x6 map"
     with pytest.raises(m.MapBinError, match=_exactly(message)):
-        m.map_index(m.MapHeader(4, 6, 17), x, y)
+        m.map_index(m.MapHeader(4, 6, 0, 17), x, y)
+
+
+@pytest.mark.parametrize(("x", "y"), [(0, 1), (0, 2), (-1, 0)])
+def test_map_index_refuses_a_cell_left_of_the_map(x: int, y: int) -> None:
+    """(0, 1) has the position of (1, 0), which a tool would change in its place without a word."""
+    message = f"cell ({x}, {y}) lies left of the map, where no x is less than its y"
+    with pytest.raises(m.MapBinError, match=_exactly(message)):
+        m.map_index(m.MapHeader(4, 6, 0, 17), x, y)
 
 
 def test_a_map_bin_error_is_a_value_error() -> None:
