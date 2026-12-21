@@ -62,7 +62,7 @@ UNITS = """\
 ImmuneToPsionics=yes
 
 [TGRUNT]
-Strength=100
+Strength=143
 
 [TSTUBBORN]
 ImmuneToPsionics=no
@@ -183,7 +183,7 @@ def test_a_unit_immune_to_psionics_loses_what_lets_it_be_controlled_and_keeps_it
 
 
 def test_immunity_removes_only_the_traits_an_actor_has() -> None:
-    rules = UNITS.replace("[TGRUNT]\nStrength=100", "[TGRUNT]\nImmuneToPsionics=yes")
+    rules = UNITS.replace("[TGRUNT]\nStrength=143", "[TGRUNT]\nImmuneToPsionics=yes")
     actor_tree, _, _ = _import_with(LISTS + IMMUNITY, rules, _units_index())
     assert actor_tree["tgrunt"] == {"-MindControllable": None, "-Targetable@MC": None}
 
@@ -365,6 +365,15 @@ def test_a_blast_whose_warhead_general_doesnt_name_keeps_its_versus_and_says_so(
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + BLAST, rules, _dominator_index())
     assert weapon_tree == {"DominatorBlast": {"Warhead@1Dam": ("SpreadDamage", {"Damage": "320"})}}
     assert summary.kept == ["DominatorBlast: the files name no warhead, so it keeps its hand-written Versus"]
+
+
+def test_a_blast_whose_damage_general_lacks_keeps_its_damage_and_says_so() -> None:
+    rules = _without(DOMINATOR, "DominatorDamage=320")
+    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + BLAST, rules, _dominator_index())
+    assert weapon_tree == {"DominatorBlast": {"Warhead@1Dam": ("SpreadDamage", {"Versus": TDOMWH_VERSES})}}
+    assert summary.kept == [
+        "[General] DominatorDamage: missing, so DominatorBlast keeps its hand-written Damage"
+    ]
 
 
 def test_a_blast_whose_warhead_has_no_section_keeps_its_versus_and_says_so() -> None:

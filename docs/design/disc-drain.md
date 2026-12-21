@@ -8,9 +8,10 @@ This note fixes the approach, the interfaces and the tests before any of it is b
 
 Sources: the engine's code, read in its source; ModEnc's public pages on `DrainWeapon`,
 `Drainable`, `DrainMoneyAmount`, `DrainMoneyFrameDelay`, `DrainAnimationType`,
-`BalloonHover`, `Vertical`, `Powered` and `ElectricAssault`; upstream's Kirov; Wenbo's files,
-through the importer, for every number and for which buildings can be drained. None of these
-is typed here.
+`BalloonHover`, `Vertical`, `Powered`, `ElectricAssault`, `TurretSpins` and `DiskLaser`;
+upstream's Kirov; `UnitClass::Rotation_AI` in EA's published source of the first Red Alert;
+Wenbo's files, through the importer, for every number and for which buildings can be drained.
+None of these is typed here.
 
 ## What the original does (ModEnc)
 
@@ -86,10 +87,26 @@ is typed here.
     goes on working, as it does in a base that is low on power.
 - While it drains, the disc shows the drain animation: each drain that takes grants the
   disc its `ExternalCondition@draining` for the hold's window, and `WithIdleOverlay@drain`
-  needs it, so the animation shows only over a building it drains.
+  needs it. So it shows only once a building is drained, and goes on until the window of the
+  last drain ends, also where the disc has flown off in the meantime.
 - The import marks the buildings the game's files call drainable, and gives each the modes
   its files give it: money for a refinery, its owner's power for one whose power isn't
   negative, and the building's own power for one that is neither.
+
+## How it looks
+
+- The dome is the disc's turret. `WithSpinningVoxel` draws it and turns it all the time, as the
+  original turns the turret of a type with `TurretSpins`. It is drawing only: ours fires its
+  laser in any direction (`FacingTolerance`), so no shot waits for the dome.
+- It flies as high as upstream's Kirov. The engine hides what is behind a building, however
+  high it flies, and a disc over a building's middle is behind its front walls. From higher up
+  it is drawn clear above most buildings; one that rises higher still hides a part of it. M5c
+  takes its height, as every jumpjet's, from the game's files (D-134).
+- How fast the original turns it isn't documented. Ours takes the speed at which EA's first
+  Red Alert turns a radar dish, 8 of its 256 facings a frame, which is 32 of OpenRA's 1,024.
+- The original's laser draws a ring of light around the disc while it charges, and its beam
+  leaves from that ring (`DiskLaser`). Ours draws the beam alone, from the disc's middle;
+  M5 draws the ring, with the other beams' looks.
 
 ## Edge cases
 
@@ -114,6 +131,7 @@ is typed here.
 | The building is sold or destroyed while drained | The drain ends with it | The trait goes with the actor | none |
 | An iron curtain covers the drained building | The drain goes on | The curtain stops damage, and the drain does none; whether the original's stops its drain isn't known | none |
 | A building drainable for money and power | Both | Each mode on its own | `money-and-power` |
+| A disc told to move and attack meets a drainable building | It drains it, and goes no farther by itself | Such an order attacks what it meets until that is gone, and a drain never destroys a building. It is meant: the disc does what it was told, and the player sends it on | none |
 | A disc attacks a defence that gives neither | It stops firing, and fires again once the disc lets go | It has `lowpower` while a disc holds it | `defence-goes-dark` |
 | Tesla troopers charge the coil a disc drains | It fires on | Its attack pauses on `lowpower` only while it isn't `charged` | `charged-coil-strikes-on` |
 
@@ -132,11 +150,18 @@ is typed here.
 - **`GrantConditionOnAttack`** for the drain animation: it shows the animation whenever the
   drain fires, also beside a building, and its delay would be a number of ours to keep
   longer than the import's reload.
+- **A `Turreted` disc with `WithVoxelTurret`** for the dome: the engine's turret turns to a
+  target or back to the front, and has no way to keep turning; it would also be state of the
+  simulation, which nothing but the drawing reads.
 - **A vehicle with a hover locomotor:** OpenRA's ground locomotors can't hover over a
   building; upstream's Kirov already shows how a hovering craft attacks (D-127).
 
 ## Interfaces
 
+- **`WithSpinningVoxel`** (`OpenRA.Mods.YR/Traits/Render/WithSpinningVoxel.cs`):
+  `ConditionalTrait`; draws the voxel sequence `Sequence` of the actor's `RenderVoxels`, turned
+  by `TurnSpeed` for every tick of the world, so every disc's dome turns in step and a paused
+  game stops them. In a preview it stands still.
 - **`DrainWarhead`** (`OpenRA.Mods.YR/Warheads/DrainWarhead.cs`): `Warhead`; like
   `TemporalWarhead`, acts on the actor the weapon was aimed at, needs a firer, and needs
   the weapon's `ReloadDelay` to be at least one. Calls `Drainable.Drain(self, firer,
@@ -168,9 +193,10 @@ is typed here.
 ## Test maps
 
 `disc-drain`, with the cases above. The map's buildings, discs and weapons have their own
-numbers — the amounts, intervals, reloads, the spy's outage — each different from the
+numbers — the amounts, intervals, reloads, the spy's outage — so no case depends on the
 import, and it reads money from the players' cash and power from their power state. Each
-case is shown to fail under a break of the rules.
+case is shown to fail under a break of the rules, but for those that only the game's code
+decides, which M4g's report names.
 
 ## Open questions
 

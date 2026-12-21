@@ -22,7 +22,7 @@ keys = [
 	"Debris*", "MaxDebris", "MinDebris", "DestroyAnim", "Explosion", "*Anim", "ZFudge*",
 	"PixelSelectionBracketDelta", "Bright", "Is*Color", "IsLaser", "IsElectricBolt", "IsMagBeam", "IsRad*",
 	"IsSonic", "Laser*", "UseSparkParticles", "IsLine", "*RadialIndicator", "ChargedAnimTime", "NoSpawnAlt",
-	"UnloadingClass",
+	"UnloadingClass", "DiskLaser", "TurretSpins",
 ]
 reason = "How a unit or a shot is drawn: our sequences and render traits, written by hand from the art and upstream's. The import reads Image only to find a building's art."
 
@@ -62,7 +62,7 @@ verdict = "unmapped"
 keys = [
 	"Primary", "Secondary", "ElitePrimary", "EliteSecondary", "EliteWeapon*", "EliteOccupyWeapon", "Weapon1*",
 	"Weapon2", "Weapon3", "Weapon4", "Weapon5", "Weapon6", "Weapon7", "Weapon8", "Weapon9", "WeaponCount",
-	"TurretCount", "*TurretIndex", "*TurretWeapon", "OccupyWeapon", "OpenTransportWeapon", "DeathWeapon*",
+	"TurretCount", "*TurretIndex", "*TurretWeapon", "OccupyWeapon", "OpenTransportWeapon", "DeathWeapon",
 	"IFVMode", "Gunner", "IsChargeTurret",
 ]
 reason = "Which weapon a unit fires is our armaments', hand-written; the weapons' own values are imported by name, and M5c checks the armaments against the game's. The import reads Primary only for a leaper's and a controller's weapon, Primary or Weapon1 for how far a vehicle in a tank bunker reaches, the numbered ones for a gattling's stages, and the four of a unit whose weapons our rules name for what they do."
@@ -75,7 +75,7 @@ keys = [
 	"Naval", "WaterBound", "Underwater", "TooBigToFitUnderBridge", "Pitch*", "IsTilter", "WalkRate",
 	"IdleRate", "Crashable", "ConsideredAircraft", "Fighter", "MoveToShroud", "Height", "Weight",
 	"PhysicalSize", "DeployToLand", "LandTargeting", "NavalTargeting", "TargetCoordOffset",
-	"CanApproachTarget", "PreventAttackMove", "FireAngle", "OmniFire", "Lobber",
+	"CanApproachTarget", "PreventAttackMove", "FireAngle", "OmniFire", "Lobber", "TiltCrashJumpjet",
 ]
 reason = "How a unit moves and aims: upstream's locomotors and Aircraft, Mobile and attack traits, chosen per kind of unit by hand; M5c checks the choice for each type."
 
@@ -87,8 +87,8 @@ reason = "What makes a type a jumpjet, and the flight values that no row reads: 
 [[explained]]
 verdict = "unmapped"
 keys = [
-	"CloakingSpeed", "DeployTime", "UndeployDelay", "DetectDisguiseRange", "*GapRadiusInCells",
-	"HarvestRate", "GateCloseDelay", "ProduceCash*", "SpawnReloadRate", "AirRangeBonus",
+	"CloakingSpeed", "DeathWeaponDamageModifier", "DeployTime", "UndeployDelay", "DetectDisguiseRange",
+	"*GapRadiusInCells", "HarvestRate", "GateCloseDelay", "ProduceCash*", "SpawnReloadRate", "AirRangeBonus",
 	"RadialFireSegments", "DeployFacing", "ExitCoord", "NumberImpassableRows", "NumberOfDocks", "SizeLimit",
 	"BombSight",
 ]
@@ -135,6 +135,7 @@ subject = "(weapon sections)"
 keys = [
 	"AreaFire", "CellRangefinding", "DecloakToFire", "Disguise*", "FireInTransport", "FireOnce",
 	"LimboLaunch", "PenetratesBunker", "Projectile", "RevealOnFire", "Suicide", "TurboBoost", "Spawner",
+	"DrainWeapon", "FireWhileMoving",
 ]
 reason = "A weapon's behaviour beyond the timing and damage the rows import: our projectiles, warheads and armaments' conditions, hand-written per weapon; M5c checks them with the armaments."
 

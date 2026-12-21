@@ -274,6 +274,16 @@ def test_a_unit_without_the_flag_is_left_alone() -> None:
     assert summary.gattlings == 1
 
 
+def test_a_gattling_that_inherits_another_is_refused() -> None:
+    """It would keep the other's later stages, and the engine refuses to remove its stand-ins twice."""
+    index = json.loads(_index())
+    index["own"] = {"tgat": [["Inherits", "^T"]], "^T": [["Inherits", "tgun"]], "tgun": [["Gattling", None]]}
+    with pytest.raises(
+        r.RulesImportError, match="tgat inherits tgun, and the import gives both their stages"
+    ):
+        _import_with(LISTS + ROW, RULES, json.dumps(index))
+
+
 def test_a_gattling_whose_rules_lack_the_trait_is_reported() -> None:
     tank = _tank()
     del tank["nodes"]["Gattling"]

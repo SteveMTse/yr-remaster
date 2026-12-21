@@ -76,6 +76,9 @@ INFANTRY_CARGO_TYPE = "Infantry"
 VEHICLE_CRUSH_CLASS = "vehicle"
 OMNI_CRUSH_CLASS = "omnicrushable"
 
+# The original looks no farther than this for a target, whatever a section asks for (ModEnc, GuardRange).
+MAX_GUARD_RANGE_CELLS = 16
+
 _INTEGER_PATTERN = re.compile(r"[+-]?[0-9]+")
 _PERCENT_PATTERN = re.compile(r"([0-9]+)%")
 _DECIMAL_PATTERN = re.compile(r"(?P<whole>[0-9]*)(?:\.(?P<fraction>[0-9]*))?")
@@ -229,6 +232,11 @@ def build_limit(text: str) -> int:
     if value <= 0:
         raise ConversionError(f"not a limit on how many a player has at once: {text!r}")
     return value
+
+
+def guard_range(text: str) -> int:
+    """Read how many cells off a unit looks for a target, as far as the original looks at most."""
+    return min(integer(text), MAX_GUARD_RANGE_CELLS)
 
 
 def speed(text: str) -> int:
@@ -488,6 +496,10 @@ def _lepton_rate_yaml(text: str) -> str:
     return str(lepton_rate(text))
 
 
+def _guard_range_yaml(text: str) -> str:
+    return str(guard_range(text))
+
+
 def _climb_rate_yaml(text: str) -> str:
     return str(climb_rate(text))
 
@@ -501,6 +513,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "cells": cells_to_wdist,
     "frames": _frames_yaml,
     "build_limit": _build_limit_yaml,
+    "guard_range": _guard_range_yaml,
     "leptons": _leptons_yaml,
     "speed": _speed_yaml,
     "facing_rate": _facing_rate_yaml,

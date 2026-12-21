@@ -41,6 +41,7 @@ import sequences_from_art
 import ui_art
 from output_paths import check_output_path
 from sequences_from_art import SequenceImportError
+from text_files import TextFileError, read_utf8
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -56,8 +57,8 @@ class Step:
 def _extract(argv: list[str]) -> int:
     """The extract step: the game's rules and strings, and the files the listed buildings' animations play."""
     try:
-        listed = sequences_from_art.load_list(sequences_from_art.LIST.read_text(encoding="utf-8"))
-    except (SequenceImportError, OSError) as error:
+        listed = sequences_from_art.load_list(read_utf8(sequences_from_art.LIST))
+    except (SequenceImportError, TextFileError, OSError) as error:
         print(f"run_imports: {error}", file=sys.stderr)
         return 1
 
@@ -112,18 +113,16 @@ def referenced_string_keys(repo_root: pathlib.Path) -> list[str]:
         # The imported folders hold the importers' outputs, whose keys the real string table declares.
         if "imported" in path.relative_to(mod).parts:
             continue
-        keys.update(STRING_KEY.findall(path.read_text(encoding="utf-8")))
+        keys.update(STRING_KEY.findall(read_utf8(path)))
     return sorted(keys)
 
 
 def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, bytes]:
     """Each imported file the mod loads, with placeholder content that is valid for its format."""
     # The soldiers, buildings, flags and insignias are the tools' own lists, wherever the outputs go.
-    listed = sequences_from_art.load_list(sequences_from_art.LIST.read_text(encoding="utf-8"))
-    art = ui_art.load_list(ui_art.LIST.read_text(encoding="utf-8"))
-    upstream = ui_art.load_upstream(
-        ui_art.UPSTREAM_CHROME.read_text(encoding="utf-8"), ui_art.UPSTREAM_BUTTONS.read_bytes()
-    )
+    listed = sequences_from_art.load_list(read_utf8(sequences_from_art.LIST))
+    art = ui_art.load_list(read_utf8(ui_art.LIST))
+    upstream = ui_art.load_upstream(read_utf8(ui_art.UPSTREAM_CHROME), ui_art.UPSTREAM_BUTTONS.read_bytes())
     # Fluent and YAML both read "#" lines as comments, so the header alone is valid; but the YAML lint
     # needs every string key the mod's own rules name, and every sequence the soldiers', buildings' and
     # effects' rules name, even without text or frames.
@@ -199,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     # writes the placeholders too.
     try:
         written = write_placeholders(REPO_ROOT) if args.placeholders or not args.dry_run else []
-    except (SequenceImportError, ui_art.UiArtError, OSError) as error:
+    except (SequenceImportError, ui_art.UiArtError, TextFileError, OSError) as error:
         print(f"run_imports: {error}", file=sys.stderr)
         return 1
 

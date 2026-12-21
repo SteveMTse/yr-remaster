@@ -191,6 +191,19 @@ def test_a_failed_extraction_is_reported(
     assert "no archive" in capsys.readouterr().err
 
 
+def test_a_list_in_another_encoding_is_named(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The list and upstream's chrome are UTF-8 files: one that isn't is a message with its name, not a
+    traceback."""
+    broken = tmp_path / "broken"
+    broken.write_bytes(b"# \xfc\n")
+    assert ui_art.main(["--list", str(broken), "--output", str(tmp_path / "out")]) == 1
+    monkeypatch.setattr(ui_art, "UPSTREAM_CHROME", broken)
+    assert ui_art.main(["--list", str(_list(tmp_path)), "--output", str(tmp_path / "out")]) == 1
+    assert capsys.readouterr().err == f"ui_art: {broken}: not UTF-8 text, at byte 2\n" * 2
+
+
 def test_an_output_where_git_tracks_files_is_refused(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

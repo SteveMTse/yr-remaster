@@ -94,10 +94,12 @@ criterion stands like this:
   whose section says vehicles can't crush it; the template switches the soldier's `Crushable`
   off, as `^NotHuman` switches off the grant of `human` (D-092). The first try, a removal row,
   would stop the rules loading where a soldier and the soldier it inherits are both marked
-  (D-083).
-- **The rocketeer,** an aircraft in upstream's rules whose image has no soldier's death
-  animations, drops the brute's and the mutation's, as upstream drops a soldier's: a brute
-  punching one as the rocketeer took off would have crashed the game. A new lint,
+  (D-083). The battle fortress crushes such a soldier all the same: each has a second
+  `Crushable` for it, which another row, `^OmniCrushResistant`, switches off where his section
+  says that nothing crushes him (added after the review of the pull request).
+- **The rocketeer,** an aircraft in upstream's rules that plays none of a soldier's death
+  animations, drops the brute's and the mutation's too: its image lacks the brute's, and a brute
+  punching one on the ground would have crashed the game. A new lint,
   `CheckDeathAnimations`, refuses any image that lacks a death animation its actor may play,
   since the engine's own check reads the animation's name only as a prefix.
 - **The animals:** run on the mod's rules, the lint found a crash of upstream's own. Upstream's
@@ -148,8 +150,10 @@ criterion stands like this:
   mutator's weapon, the sensor's reach for attack orders and for cloaked units (the second read
   for buildings only), and the reveal's radius; the two new powers join the support power rows.
   `art_sequences.toml` maps the brute's and the mutator's art.
-- **No row is silent any more:** where the files lack a section or a key that one of these rows
-  reads, the import says which, and which hand-written fields stay.
+- **What the files lack, the import says:** where a section or a key is missing that a row for
+  `[General]`, a power or a weapon of ours reads, it names it, and the hand-written fields that
+  stay. An `[[actor]]` or `[[flag_inherit]]` row says nothing where a type's section lacks its
+  key, since the type then takes the game's default.
 
 ### The AI
 
@@ -434,7 +438,7 @@ be done before merging, and three small ones beside them.
 
 | # | Finding | Answer |
 |---|---------|--------|
-| 1 | The `GuardRange` row changes how far every type with that key looks for an enemy, and only five maps had been played with it | every map is played on the whole stack, at M4g's tip; the three whose units wait for an enemy to come near, `guardian`, `bunker` and `boris`, pass on part 3 already |
+| 1 | The `GuardRange` row changes how far every type with that key looks for an enemy, and only five maps had been played with it | every map is played on the whole stack, at M4g's tip. The three that the review and this report first named, `guardian`, `bunker` and `boris`, pass on part 3 already, but they don't test the row |
 | 2 | No case checked that a brute told to move and attack goes for the buildings on its way | `punches-on-the-way` (`c899b2c`) |
 | 3–5 | A wrong reason in D-097, two sentences of the brute's note, and a list of the side's types in `yuri-only` that left some out | corrected (`246bd68`, `c899b2c`) |
 
@@ -462,6 +466,23 @@ corrections to it, all of which have been made.
 > now has a case that fails without its rule, and the three maps I named as most at risk from the
 > new `GuardRange` row pass. Nothing in the code blocks the three pull requests, on the condition
 > that every self-checking map passes once on the whole stack before any of them is merged.
+
+### The pull requests' reviews
+
+On 18 and 19 December 2026 each of the three pull requests was read once more by a reviewer of its
+own. Part 2's was approved; parts 1 and 3 needed changes. The branches were pushed by then, so the
+answers go up with those to the rest of the stack, in pull requests of their own on top of it.
+
+| Part | Finding | Answer |
+|------|---------|--------|
+| 1 | A soldier whom vehicles can't crush was proof against the battle fortress too, though ModEnc has that one crush all but what resists it by a flag of its own | Every soldier is in the fortress's crush class as well, and a row of the import takes out who has that flag; `crushes-any-soldier` on the fortress's map (D-092) |
+| 2 | The notes said that a rocketeer never stands on the ground and that its image has no death animation | Both corrected: a hospital's landing pad takes it down, and it leaves its husk as after any other blow |
+| 2 | A test of the missiles' import no longer looked at what the import says of them | It names the two lines |
+| 2 | The notes cited a script that isn't in git | They point to this report's tables |
+| 2 | `paused-without-power` couldn't tell a charge that waits for power from one that ran on | It also checks that the power isn't ready as soon as a new plant works |
+| 3 | `GuardRange` makes a type look less far than its weapon reaches where the number is the smaller one | Kept: so it is in the original (ModEnc), whose limit of 16 cells the import now has too |
+| 3 | A brute that guards a unit, or walks to a rally point, goes for buildings as one told to move and attack does, since the engine moves both by the same activity | Said in the rules, the note and D-092; `punches-on-guard` |
+| 3 | This report claimed that three maps tested that row, and that no row of the import stays silent | Both corrected |
 
 ## Delegation
 
@@ -569,9 +590,9 @@ review of each draft did.
 - **Not in a map:** the brute crushed or taken by a controller as the game's files say (the
   import writes both, a map can't know whether it did, and the importer's tests cover the rows);
   a brute under mind control (M4b's controller cases cover every soldier); a brute that dies
-  mid-punch, whose blow lands at once; a rocketeer that the blast or a brute catches in the one
-  tick it stands on the ground as it takes off, whose rules drop both deaths and the mutation (the
-  death-animation lint refuses an image that lacks one its actor may play); the mutator destroyed
+  mid-punch, whose blow lands at once; a rocketeer that the blast or a brute catches on the
+  ground, as it takes off or while a hospital heals it, whose rules drop both deaths and the
+  mutation (the death-animation lint refuses an image that lacks one its actor may play); the mutator destroyed
   as its power fires, when nothing is in flight, since the blast lands as the power is used; the
   sensor finding a cloaked unit (upstream's trait, only its reach imported).
 - **A building that a brute punches down** frees no crew, where one that an explosion or a bullet

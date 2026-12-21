@@ -17,6 +17,11 @@ dred:
 	icon:
 		Filename: dredicon.shp
 
+# Upstream gives the mirage tank's gun a flash of its own, so it takes none of the templates' depth (defaults.yaml).
+mgtk:
+	muzzle:
+		Offset: 0, 0, 56
+
 # The Yuri MCV's body is a voxel model; its sprites are a held unit's overlay and its icon.
 pcv:
 	Inherits@MC: ^MindControllable

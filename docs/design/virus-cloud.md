@@ -61,7 +61,12 @@ every count and every image. No number from his files is typed here.
 - A puff that ends impacts its `ExpireWeapon`, if it has one, where it ends: the late
   cloud, `VirusCloudLate`, whose `SpawnGas` releases the next particle's puffs, which have
   none. A puff that drifts off the map ends without one.
-- A puff is drawn, looping its animation, only where its viewer sees through the fog.
+- A puff is drawn, looping its animation, only where its viewer sees through the fog. It
+  lies on the ground (`ZRamp: 1`), around the legs of whoever stands in it. The soldier's
+  burst stands up, nearer the viewer than its cell (`Offset`) by as much as upstream's
+  explosions. At their cell's depth, the terrain in front would hide the lower half of both.
+  The price is upstream's explosions' too: where a building or a cliff stands just in front of
+  the cell, what rises high enough in the burst shows over it.
 
 ## Edge cases
 
@@ -77,6 +82,8 @@ every count and every image. No number from his files is typed here.
 | A soldier stands next to the puff's cell | Not hurt by it | Only the puff's cell | `neighbour-cell-spared` |
 | The wind blows | The cloud drifts downwind, reaching a soldier there, never one upwind | The wind's step | `drifts-downwind` |
 | The cloud's time runs out | The late puffs take over, then nothing is hurt | `ExpireWeapon`, then none | `cloud-runs-out` |
+| The virus kills a soldier on the deck of a high bridge | The cloud lies on the deck: it hurts a soldier there, and none under the bridge | `Surface` | `on-high-bridge` |
+| The wind blows a cloud off the side or the end of a bridge | It goes on over the ground there, and hurts whoever stands on it | The puffs follow the nearest surface | `off-high-bridge`, off the end |
 | A soldier inside a transport in the cloud | Not hurt | Not in the world | `passengers-untouched` |
 | A soldier dies inside a transport | No cloud | `FireWarheadsOnDeath` needs the world | none: only a transport's death kills its passengers, by its killer's damage |
 | The virus dies of its own cloud | Its own cloud forms | It is a soldier | none: the chain case covers it |
@@ -104,14 +111,19 @@ every count and every image. No number from his files is typed here.
 - **`SpawnGasWarhead`** (`OpenRA.Mods.YR/Warheads/SpawnGasWarhead.cs`): `Count`, `Image`,
   `Sequence`, `Palette`, `Lifetime`, `MaxLifetime` (the most a puff lives, random bonus and
   all; none when 0), `PulseInterval`, `PulseWeapon`, `ExpireWeapon`, `Wind` (a `WVec` per
-  tick), `Drift` (a `WDist` per tick). Releases `Count` puffs at the impact's ground
-  position.
+  tick), `Drift` (a `WDist` per tick). Releases `Count` puffs on the surface nearest to the
+  impact.
 - **`GasPuff`** (`OpenRA.Mods.YR/Effects/GasPuff.cs`): `IEffect`; its movement and pulses
-  are the pure `GasPuffMotion` (`OpenRA.Mods.YR/GasPuffMotion.cs`: position, ticks left,
-  ticks to the next pulse), with NUnit tests.
+  are the pure `GasPuffMotion` (`OpenRA.Mods.YR/GasPuffMotion.cs`: position, age, lifetime
+  and the ticks between pulses), with NUnit tests.
 - **`CellDamageWarhead`** (`OpenRA.Mods.YR/Warheads/CellDamageWarhead.cs`):
-  `DamageWarhead` that hurts the actors in the impact's cell (`ActorMap.GetActorsAt`),
-  each at the hit shape nearest the impact.
+  `DamageWarhead` that hurts the actors in the impact's cell, on the surface nearest to the
+  impact, each at the hit shape nearest to it.
+- **`Surface`** (`OpenRA.Mods.YR/Surface.cs`): the ground, or the deck of a high bridge over
+  it, whichever is nearer to a place: where on it the place lies, and who stands on it in
+  that cell. The engine measures heights from the ground alone and lists a cell's actors by
+  its movement layer, so whatever lies on the ground, as the gas and the chaos drone's
+  burst do, asks here.
 - **Rules:** `^Infantry`'s `FireWarheadsOnDeath@virus` and `^PoisonImmune`
   (`rules/defaults.yaml`), whose target type a frozen actor drops as its others; `virus`
   (`rules/yuri-infantry.yaml`), which inherits upstream's sniper with its own rifles and
@@ -136,9 +148,10 @@ every count and every image. No number from his files is typed here.
 ## Test maps
 
 `virus-cloud`, with the cases above. The map's weapons have its own numbers — count,
-lifetimes, pulses, wind, damage — each different from the import, and it measures what a
+lifetimes, pulses, wind, damage — so no case depends on the import, and it measures what a
 cloud does by the health of the soldiers it places, since a script can't see effects. Each
-case is shown to fail under a break of the rules.
+case is shown to fail under a break of the rules, but for those that only the game's code
+decides, which M4g's report names.
 
 ## Open questions
 

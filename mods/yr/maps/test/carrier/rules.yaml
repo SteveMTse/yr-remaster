@@ -1,0 +1,43 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, carrier.lua
+	MissionData:
+		Briefing: Regression test for the aircraft that the carrier and the destroyer carry. Runs by itself and writes its results to lua.log.
+
+# Two aircraft, the fewest that can show one lost while the other flies. One that comes home flies again two seconds
+# later, and a lost one is replaced after twelve, long enough to tell the one from the other.
+carrier:
+	CarrierParent:
+		Actors: hornet, hornet
+		RearmTicks: 50
+		RespawnTicks: 300
+
+# Two bombs, so that it soon has to come home for more.
+hornet:
+	AmmoPool:
+		Ammo: 2
+	Aircraft:
+		Speed: 240
+
+# No bomb kills or sinks a target here. Their armour is one that no weapon names, so each bomb deals its damage in full.
+htnk:
+	Health:
+		HP: 10000
+	Armor:
+		Type: TestVehicle
+
+# One plane, which the destroyer sends only after what hides below the water. It sees a submarine as far as it can send it.
+dest:
+	CarrierParent:
+		Actors: asw
+	DetectCloaked:
+		Range: 12c0
+
+# Dives within a second, and stays down until it is hit.
+sub:
+	Health:
+		HP: 10000
+	Armor:
+		Type: TestVehicle
+	Cloak:
+		InitialDelay: 25

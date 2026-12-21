@@ -136,24 +136,28 @@ yapsyt:
 # Gattling cannon: the Soviet flak cannon's kind, for the Yuri side, a defence whose gattling gun fires at ground and
 # air while powered and spins up while it fires (docs/design/gattling.md). Its two armaments, ground and air, and its
 # gattling's one stage stand in for the stages the rules import writes (D-101). Its name, cost, health, armor, sight
-# and power are the flak cannon's, and its turret's place, until the importer replaces them with the original's.
+# and power are the flak cannon's until the importer replaces them with the original's.
 yaggun:
 	Inherits: naflak
 	Inherits@AUTOTARGET: ^AutoTargetAll
 	Buildable:
 		Prerequisites: barracks, ~structures.yuri
 		Description: actor-yaggun.description
+	# Set by eye, where the last pictures of its build-up have the gun: its dome covers the pedestal's top, whichever way
+	# it faces.
+	Turreted:
+		Offset: 0,0,0
 	-Armament:
 	# In any stage: this reads the gattling's condition where the import hasn't run, as in CI, whose lint refuses a
 	# condition that nothing reads.
 	Armament@primary:
 		Weapon: GattlingGun
-		LocalOffset: 640,0,1536
+		LocalOffset: 640,220,1104, 640,-220,1104
 		MuzzleSequence: muzzle
 		RequiresCondition: gattling >= 0
 	Armament@antiair:
 		Weapon: GattlingGunAA
-		LocalOffset: 640,0,1536
+		LocalOffset: 640,220,1104, 640,-220,1104
 		MuzzleSequence: muzzle
 	Gattling:
 		Condition: gattling

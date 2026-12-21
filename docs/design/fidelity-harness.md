@@ -36,10 +36,11 @@ integer is a lookup away from the integer).
 
 ### Three views of a type
 
-1. **The original's**, through the importer: `rules_from_ini.import_rules` run in-process on the
-   extracted `rulesmd.ini` with the mapping table gives the actor and weapon trees the import
-   writes, so the diff compares exactly what the mapping says each key becomes, with the
-   importer's tested conversions (D-131).
+1. **The original's**, through the importer: `rules_from_ini.import_with_art`, which the importer's own
+   command runs too, gives the actor and weapon trees the import writes from the extracted
+   `rulesmd.ini` and `artmd.ini` with the mapping table. So the diff compares exactly what the mapping
+   says each key becomes, with the importer's tested conversions, and no step of the import can be
+   left out of the comparison (D-131).
 2. **Ours, as the engine sees it**: `./utility.sh yr --effective-rules-json` (a new command in
    `OpenRA.Mods.YR`) loads the mod's rules the way the game does, imported values included, and
    prints every actor's traits with every field as the engine parsed it, defaults included, and
@@ -72,6 +73,10 @@ Output, one JSON object:
   a JSON array of its members sorted ordinally, compared as a set: the engine prints a bit set in
   the order its members were first allocated anywhere in the rules, which says nothing about the
   field.
+- A trait that can have a condition (`ConditionalTraitInfo`) also has `$enabled`: `True` if it is on
+  while nothing grants one. The command asks the condition itself: the engine's own answer,
+  `EnabledByDefault`, stays false in a trait that hides the engine's check of the rules by one of its
+  own. The combat checks ask `$enabled` which armaments a unit has when it is made.
 - A weapon's warheads pair, in order, the `Warhead*` keys of the weapon's merged YAML with the
   `WeaponInfo.Warheads` list the engine built from them; a count that differs is an error, not a
   guess.
@@ -88,9 +93,9 @@ point); `FieldSaver.Save` whole (its dictionaries are lines of text meant for do
 | `overridden` | our value isn't the one the import writes: something after the import changes it |
 | `lost` | our rules have no such trait, warhead or field for a value the import writes, or for an ability that a flag leaves the type |
 | `left-out` | a section leaves a key out, and our rules say something else there than the original reads |
-| `unapplied` | a section has a key that a row of the mapping reads, but our actor or weapon lacks the place it goes to, so the import didn't use it |
+| `unapplied` | a section has a key that a row of the mapping reads, but the import didn't use it: our actor or weapon lacks the place it goes to, or the row isn't for types of that section's list |
 | `unmapped` | a section has a key that no row reads in a section of its kind; one finding for each kind and key, with the number of sections |
-| `unmatched` | a type of the game's lists with no actor of ours, or a weapon section (one with a `Warhead` key) with no weapon of ours |
+| `unmatched` | a type of the game's lists with no actor of ours, or a weapon section (one with a `Warhead` key) that fills no weapon of ours |
 | `unconverted` | a value the importer kept (its summary's `kept`): it didn't convert, or has no place |
 
 The first three come from each leaf the import writes: an actor's trait field, a weapon's field, a
@@ -122,10 +127,12 @@ hand or by the import of the counterpart's own section (D-083).
   `left-out` wherever our rules, and not only the engine's default, set the field. The rules asked are
   those with the import merged in (`--rules-json --with-imported`), since the hand-written ones alone
   don't show a value that a type keeps from an imported counterpart.
-- A removal row names the `lists` whose types have its ability. A type of theirs has it in the original
-  where its section leaves the flag out, and where the flag says so: ours has it too (`match`), or it is
-  `left-out` or `lost`. A flag alone doesn't settle it, because a removal that the import writes for a
-  counterpart reaches the types that inherit it, whatever their own sections say.
+- Neither kind asks about a field that the import wrote from another key of the same section, as two rows
+  may fill one field: the comparison of what the import writes answers for it.
+- A removal row names the `lists` whose types have its ability where their sections leave the flag out;
+  where a section has the flag, its word counts for a type of any list. Ours has the ability too
+  (`match`), or it is `left-out` or `lost`. A flag alone doesn't settle it, because a removal that the
+  import writes for a counterpart reaches the types that inherit it, whatever their own sections say.
 
 ### Explanations
 
@@ -135,8 +142,10 @@ reason. An entry names its `verdict` and at least one of `subject` (an actor, we
 `unmapped`, the kind of section), `path` (`Trait.Field`, dotted further for a dictionary; a trailing
 `.*` takes every path below it) and `key` (an INI key name); `subjects` and `keys` list several names
 one reason covers. An entry that names only its verdict is refused, since it would also cover findings
-nobody has looked at. A key may be a pattern, `*` standing for any text, and matches ignoring case, as
-the diff counts keys. A key of `*` or a path of `.*` alone is refused too, as it names every one. The
+nobody has looked at. So is one that names only what all its verdict's findings share: the kind of
+section for `unmapped`, which must name a key, and the `Warhead` key for `unmatched`, which must name a
+subject. A key may be a pattern, `*` standing for any text, and matches ignoring case, as the diff
+counts keys. A key of `*` or a path of `.*` alone is refused too, as it names every one. The
 committed families take no key that a row of the mapping reads, nor two of them the same one, which
 tests check: were the row to go, the family would hide it. The keys that the import reads for a few
 types only (`Image`, a weapon's `Speed` and the keys that name a unit's weapons, for a gattling's stages
@@ -165,7 +174,8 @@ The diff answers for four kinds of section of the game's rules:
   that has an actor of ours;
 - the section of each support power such a building names;
 - the section of each weapon of ours, the ones that the import makes for a gattling's stages included;
-- the section of the warhead such a weapon names.
+- the section of the warhead such a weapon names. A warhead may share its section with a country or a type
+  of the same name; that one's keys then count with the warhead's.
 
 ### What it doesn't cover
 
@@ -178,11 +188,10 @@ The diff answers for four kinds of section of the game's rules:
   what builds what and who may. M5c compares both, the second as relations between names (D-080);
 - **an actor or a weapon of ours that no section describes**: a name of upstream's or a helper of the
   engine's. Nothing lists them; M5c does, with the armaments;
-- **a key left out of the rows that "Left out" doesn't name**: a spawner's, a controller's, a support
-  power's, a factory plant's, the reactor's, a leap's and the `[[flag_inherit]]` flags, a warhead that
-  leaves its `Verses` out, and what `[General]` or `[CombatDamage]` leaves out of a missile's or a blast's
-  flight, damage and warhead. The import keeps our value there without a word, where for a `[[general]]`
-  row it says so. M5c gives each row its default;
+- **a key left out of the rows that "Left out" doesn't name**: a spawner's, a support power's, a factory
+  plant's, the reactor's, a leap's and the `[[flag_inherit]]` flags. The import keeps our value there without
+  a word. It says so of a controller's weapon, of a warhead's `Verses`, and of each key that a row reads in
+  `[General]` or `[CombatDamage]`, a missile's and a blast's among them. M5c gives each row its default;
 - **an inheritance the import adds** (`[[flag_inherit]]`): its key counts as used, but the engine's
   output has no inheritance to compare (D-131). M5c's immunity pass reads those flags.
 
@@ -198,15 +207,23 @@ tools/fidelity/
   rules_diff.py     diff_rules(rules, art, mapping, *, actors, weapons, loaded_actors, loaded_weapons,
                     effective, string_keys, drawn_from_art, own) -> list[Finding]
   compare.py        diff_actor_tree(tree, effective), diff_weapon_tree(tree, effective) -> list[Finding]
-  unused.py         unused_keys(rules, mapping, *, actors, weapons, used) -> list[Finding]
-  left_out.py       left_out_keys(rules, mapping, *, actors, weapons, loaded_actors, loaded_weapons,
-                    effective) -> list[Finding]
+  unused.py         unused_keys(rules, mapping, *, actors, weapons, unit_weapons, used)
+                    -> list[Finding]; weapon_sections(rules, weapons, unit_weapons)
+  left_out.py       left_out_keys(rules, mapping, *, actors, weapons, unit_weapons, imported_actors,
+                    imported_weapons, loaded_actors, loaded_weapons, effective) -> list[Finding]
   explanations.py   load_explained(text) -> list[Explanation]; apply(findings, explanations)
                     -> list[Finding] (with `stale` findings appended)
-  report.py         render_public(findings) -> str; render_private(findings) -> str
-                    (M5b adds the combat checks' renderers)
-  fidelity.py       the CLI: `rules` and (M5b) `combat`; --explained, --report, --private-dir,
-                    --dry-run
+  combat.py         parse_cases(text) -> list[Case]; parse_log(text) -> dict[str, Measured];
+                    weapon_of(rules, case) -> str; check_fired(effective, case, weapon);
+                    burst_delays(effective, weapon) -> list[int];
+                    expected(rules, case, delays) -> Expected;
+                    judge(case, expectation, measured) -> Duel; TIMED_DUELS, PLAN.md's bar
+  report.py         render_public(findings) -> str; render_private(findings) -> str;
+                    render_combat_public(outcomes, *, timed, log) -> str;
+                    render_combat_private(duels) -> str
+  fidelity.py       the CLI: `rules` and `combat`, each with --report, --private-dir and
+                    --dry-run; --explained for `rules`, --cases and --log for `combat`
+  combat_breaks.py  the combat map with one rule broken: `damage`, `reload` or `armour`; --dry-run
   explained.toml
 ```
 
@@ -221,38 +238,66 @@ INI's formulas give, within ±10 %; at least forty pass.
 
 - **One map, many arenas.** `mods/yr/maps/test/combat/` holds a grid of arenas far enough apart
   that no weapon reaches the next. Its script reads a case table (`cases.lua`, committed: case
-  name, attacker type, target type, the attacker's weapon slot, the distance in cells), puts each
-  case's pair in its arena owned by two enemy players, orders the attack, and logs
-  `COMBAT <case> first=<tick> dead=<tick>` when the target first takes damage and when it dies,
-  or `COMBAT <case> timeout`. All duels run in one game, since this Mac plays one game at a time.
+  name, attacker type, target type, the distance in cells), puts each case's pair in its arena
+  owned by two enemy players, orders the attack, and logs how often the target took harm and the
+  ticks of its first hit and of its death, or a timeout (below). All duels run in one game, since
+  this Mac plays one game at a time.
 - **Timed from the first hit.** Measuring from the first damage to the death leaves out the
   approach, the turn and the projectile's flight, which the formula doesn't model; a target one
-  shot kills measures zero, as the formula says.
+  shot kills measures zero, as the formula says, since its first hit and its death come in the
+  same call.
 - **The expectation, privately (D-132).** `combat.py` reads the INI: the target's `Strength` and
   `Armor`, the weapon's `Damage`, `ROF`, `Burst` and warhead `Verses`, and computes the shots to
-  kill, `ceil(Strength / max(1, floor(Damage × Verses)))`, and the ticks between the first and the
-  last, with the importer's frames-to-ticks conversion and OpenRA's burst timing. The measured
-  time passes within ±10 %, or one tick when the expectation is zero. Expected and measured go to
-  the private listing; the committed report gives tallies by outcome over all the duels (D-130).
+  kill, `ceil(Strength / max(1, floor(Damage × Verses)))`, or one where a `Parasite` warhead hits a
+  soldier, which the original kills at once (ModEnc). Then it computes the ticks between the first and
+  the last, with the importer's frames-to-ticks conversion and the pauses of OpenRA's `Armament`: the
+  shots of a burst are our weapon's `BurstDelays` apart, and the next burst comes the reload after
+  the last shot of one. A gap as long as the reload loads the whole burst again, so a weapon with
+  such a gap never gets to its reload. The measured time passes within ±10 %, and never needs to be
+  closer than a tick. Known gaps: the game's files don't give the gaps within a burst, so the
+  expectation takes our own and nothing checks them; and whether the original counts its reload
+  from a burst's last shot, as OpenRA does, is not checked. Expected and measured go to the private
+  listing; the committed report gives the outcomes over all the duels (D-130).
 - **Nothing pinned.** A feature map pins every value its cases count on, so that none depends on the
-  import; this map exists to measure the imported rules, so it pins no value. A rules break shows that a
-  case catches a change of damage, of reload and of armour.
-- Veterancy, prone infantry and crates stay out of a duel: the targets don't go prone (the case
-  table's targets are given `TakeCover` off by the map's rules) and no crate spawns. A case where
-  the original's formula and OpenRA's differ by design is an explained finding.
+  import; this map exists to measure the imported rules, so it pins no value.
+- **Wrong rules are caught.** `combat_breaks.py` plays a copy of the map with one rule broken and
+  shows that a change of damage, of reload or of armour fails a duel it touches and no other, and
+  fails it as such a change does: damage by the number of shots, armour by that or by a target that
+  outlives the duel, a reload by the time. It asks first for a game of the map itself in which every
+  duel passed, because one that fails without the break would count as caught.
+- **Coarse by design.** A duel counts whole shots and passes within a tenth of its time, so a small
+  error of damage may leave it as it was, and a target that falls within the attacker's first burst
+  says nothing of the reload. PLAN.md's forty duels are therefore those that pass and take at least
+  one reload: with fewer, `combat` exits 1 even if every duel passes. The committed report says
+  whether there are that many, not how many there are, which follows from the game's numbers alone.
+  Exact values are the rules diff's job. The expectation converts armour, versus and frames with the
+  importer's own functions, so an error in one of those is on both sides, where no duel can show it.
+- Veterancy, prone damage and crates stay out of a duel: infantry still go prone, but the map's
+  rules make `TakeCover` cost them no damage, since the formula leaves prone damage out (removing
+  the trait would break the infantry that remove it themselves), and no crate spawns. A case where
+  the original's formula and OpenRA's differ by design has no place in the table: a duel has no
+  explanations, so it would fail for good.
 - **Its own report.** `fidelity.py combat` reads the case table, the newest kept log and the game's
   files, writes the private listing `generated/fidelity/combat.md` and, with `--report`, the public
-  `docs/reports/fidelity-combat.md` beside the rules diff's report.
+  `docs/reports/fidelity-combat.md` beside the rules diff's report. It refuses to judge what would
+  mislead: another map's log, and one that was cut short or has a duel the table lacks; a game that
+  started before one of the files it read last changed or was copied in; and an attacker that, as it
+  is made, fires another weapon than the one the game gives it.
 
 ### The combat map in detail
 
 - **Players.** `Attackers` and `Targets`, enemies, neither with a bot; every unit of both on
-  `HoldFire` once placed, so that a target never shoots back and an attacker, its target dead,
-  never turns on the next arena. An explicit attack order fires through `HoldFire`.
-- **Arenas.** Case *i* (from 1) has its origin at column `(i - 1) % 8`, row `(i - 1) // 8`, sixteen
-  cells apart from cell (8, 8), so the blank map of 128 by 144 cells holds 72 arenas. The target stands
-  at the origin facing west, the attacker the case's distance to the west of it facing east. The
-  script creates both, buildings too, and orders the attacks five seconds later, once every
+  `HoldFire`, those that join them during the game too (a wreck's crew, a miner's slaves), which
+  a sweep every second catches: a target never shoots back and an attacker, its target dead, never
+  turns on the next arena. An explicit attack order fires through `HoldFire`.
+- **Arenas.** The map's grid is isometric, so the arenas are laid out in map positions and turned
+  into cells as the engine's `MPos.ToCPos` does. Case *i* (from 1) has its origin at map column `6 +
+  13 × ((i - 1) % 9)` and row `8 + 24 × ((i - 1) // 9)`, so the blank map of 128 by 144 holds 54
+  arenas, and the script fails its case when the table has more. An arena's units are about 15
+  cells or more from any other arena's, past every case's weapon range. The target stands at the
+  origin facing west, the attacker the case's distance away in cells (`CVec(-d, 0)`) facing east;
+  either turns as it needs to.
+  The script creates both, buildings too, and orders the attacks five seconds later, once every
   building's build-up has played: placing buildings through `map.yaml` would tie the map's actors to
   the order of the case table.
 - **The log.** For each case, one line once its target dies or its time runs out:
@@ -262,22 +307,33 @@ INI's formulas give, within ±10 %; at least forty pass.
   dies first makes its case a timeout at once. The map reports one test case, `duels`, through
   `TestMap`, passing when every target died, so the test-map runner plays it like any other map and
   keeps its log in `build/logs/`, where `combat.py` reads it.
-- **The case table** (`cases.lua`, committed): `{ Name, Attacker, Target, Distance }`, with an
-  optional `Weapon` naming the attacker's armament when it has several, which the harness reads
-  to pick the INI weapon (`Primary` or `Secondary`). The harness parses the table with a small
-  reader of that one form, not a Lua interpreter.
-- **Which pairs.** Direct-fire weapons whose damage lands on the target alone: rifles, machine
-  guns, cannons and the defences that fire them, against infantry, vehicles and buildings of
-  each side. Weapons whose damage spreads, bounces or depends on the path (the prism's chain, the
-  tesla's arc, artillery, missiles with splash, aircraft) wait for a second set, since the
-  formula above doesn't model them.
+- **The case table** (`cases.lua`, committed): `{ Name, Attacker, Target, Distance }`. The attack
+  order fires every armament that can hit the target, and the harness reads the attacker's
+  `Primary` alone, so a case pairs an attacker with a target that its other weapons can't hit;
+  the hits of another would fail it as `hits`. The harness
+  parses the table with a small reader of that one form, not a Lua interpreter. It names pairs of
+  our actors and nothing else, and cases join or leave it without a reason that concerns one of
+  the game's types (D-130).
+- **Which pairs.** Weapons whose damage lands on the target alone: rifles, machine guns, cannons, the
+  bolts of tesla troopers and tanks, radiation and psychic attacks, a fist, a bite, and the defences
+  that fire such weapons, against infantry, vehicles and buildings of each side. Those whose damage
+  spreads, bounces, charges up or depends on the path (the prism's chain, the tesla coil, artillery,
+  missiles with splash, aircraft) wait for a second set, since the formula above doesn't model them.
+  Five more kinds have no duel although their damage does land on the target alone: the robot tank,
+  which does nothing without its control centre; the gattlings, whose rate rises as they fire; what
+  flies; a parasite, whose bite goes on from inside its victim; and the types whose weapons M5c still
+  compares with the game's (`m5-skirmish.md`).
 
 ## Tests
 
 - NUnit: the trait key of a named and unnamed info; a dictionary written as an object; warheads
-  paired with their keys, and a count mismatch refused.
+  paired with their keys, and a count mismatch refused; whether a trait is on as its actor is made
+  (`$enabled`); and a refusal that names its actor or weapon.
 - pytest: `canonical` on each form; every verdict, and every check `diff_rules` runs, from small
   fixture trees and INI text written for the test (never the game's); the keys the importer records as
   used, for each kind of row; explanations matching by each name and the stale check; the committed
   families overlapping neither each other nor the mapping; the public renderer never printing a private
-  field; the CLI's exit codes and output paths.
+  field; the CLI's exit codes and output paths. For the combat checks: the case table's one form and the
+  log's lines; shots, armour and burst timing, bursts cut short and their delays in order, by hand-worked
+  numbers for made-up weapons; the verdicts; the newest kept log; and that the committed report names no
+  duel.

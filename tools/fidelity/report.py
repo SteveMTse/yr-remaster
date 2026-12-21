@@ -1,11 +1,13 @@
-"""The faithfulness report: the committed one, which tallies verdicts, and the private one.
+"""The faithfulness reports: the committed ones, which tally verdicts and outcomes, and the private ones.
 
-`render_public` takes only `Finding.public()` views, the verdicts alone, so no name or value from the
-game's files can reach `docs/reports/fidelity.md` (D-130).
+`render_public` takes only `Finding.public()` views, the verdicts alone, and `render_combat_public` only
+the duels' outcomes and how many time a reload, of which it says no more than whether they are enough:
+so no name or value from the game's files can reach `docs/reports/` (D-130).
 """
 
 from __future__ import annotations
 
+from combat import TIMED_DUELS, Duel, Outcome
 from findings import NEEDS_NOTHING, Finding, PublicFinding, Verdict
 
 _DASH = "—"
@@ -75,4 +77,41 @@ def render_private(findings: list[Finding]) -> str:
                 f"| {_cell(finding.key)} | {_sections(finding)} | {_cell(finding.ours)} "
                 f"| {_cell(finding.original)} | {_cell(finding.source)} | {_cell(finding.reason)} |"
             )
+    return "\n".join(lines) + "\n"
+
+
+def render_combat_public(outcomes: list[Outcome], *, timed: int, log: str) -> str:
+    """The committed combat report's section, in Markdown: which game it judges, how its duels came out, and
+    whether the `timed` ones, which pass and time a reload, are enough. How many they are follows from the
+    game's numbers alone, so it isn't said (D-130)."""
+    passing = outcomes.count(Outcome.PASS)
+    bar = "At least" if timed >= TIMED_DUELS else "Fewer than"
+    lines = ["## Outcomes", "", f"Played: `{log}`.", f"Passing: {passing} of {len(outcomes)} duels."]
+    lines += [f"{bar} {TIMED_DUELS} passing duels take at least one reload.", ""]
+    lines += ["| Outcome | Duels |", "| --- | --- |"]
+    lines += [
+        f"| {outcome.value} | {outcomes.count(outcome)} |" for outcome in Outcome if outcome in outcomes
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def render_combat_private(duels: list[Duel]) -> str:
+    """The private combat listing, in Markdown: each duel's pair and its expected and measured numbers."""
+    lines = [
+        "# Combat checks, with numbers (private: never commit)",
+        "",
+        "| Case | Attacker | Target | Outcome | Shots | Hits | Reloads | Expected ticks | Measured ticks |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for duel in sorted(duels, key=lambda duel: duel.case.name):
+        case, measured = duel.case, duel.measured
+        hits = _DASH if measured is None else str(measured.hits)
+        ticks = _DASH
+        if measured is not None and measured.dead is not None and measured.first is not None:
+            ticks = str(measured.dead - measured.first)
+        lines.append(
+            f"| {_cell(case.name)} | {_cell(case.attacker)} | {_cell(case.target)} "
+            f"| {duel.outcome.value} | {duel.expected.shots} | {hits} | {duel.expected.reloads} "
+            f"| {duel.expected.ticks} | {ticks} |"
+        )
     return "\n".join(lines) + "\n"

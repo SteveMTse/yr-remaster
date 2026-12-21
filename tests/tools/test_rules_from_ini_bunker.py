@@ -208,7 +208,7 @@ Range=4
 [CombatDamage]
 BunkerDamageMultiplier=1.5
 BunkerROFMultiplier=2
-BunkerWeaponRangeBonus=2
+BunkerWeaponRangeBonus=3
 """
 
 
@@ -242,7 +242,7 @@ def test_a_vehicle_kept_out_of_bunkers_gets_no_bonus_back() -> None:
         "ttank": {
             "FirepowerMultiplier@bunkered": {"Modifier": "150"},
             "ReloadDelayMultiplier@bunkered": {"Modifier": "50"},
-            "RangeMultiplier@bunkered": {"Modifier": "150"},
+            "RangeMultiplier@bunkered": {"Modifier": "175"},
         },
     }
     assert summary.kept == []

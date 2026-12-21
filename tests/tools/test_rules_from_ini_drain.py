@@ -133,6 +133,15 @@ def test_without_combat_damage_the_refinery_takes_no_money() -> None:
     assert [note for note in summary.kept if "trefinery" in note] == [reported]
 
 
+def test_a_missing_amount_of_money_is_reported() -> None:
+    old = "DrainMoneyAmount=7\n"
+    assert old in RULES
+    actors, _, summary = _import_with(COMMITTED, RULES.replace(old, ""), INDEX)
+    assert actors["trefinery"]["Drainable"] == {"CashInterval": "45"}
+    reported = "[CombatDamage] DrainMoneyAmount: missing, so trefinery's Drainable drains no money"
+    assert [note for note in summary.kept if "trefinery" in note] == [reported]
+
+
 def test_money_amount_that_is_not_a_whole_number_is_left_out() -> None:
     old = "DrainMoneyAmount=7"
     assert old in RULES

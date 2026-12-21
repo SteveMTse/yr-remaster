@@ -45,3 +45,12 @@ gatech:
 # A naval yard gives up no crew when sold, as upstream's give up none to the other sides.
 gayard:
 	-SpawnActorsOnSell@yuri:
+
+# The two defences whose turret is a voxel, brought in front of their pedestals as the Soviet ones' are.
+nasam:
+	BringsVoxelsForward:
+		Distance: 0c768
+
+gtgcan:
+	BringsVoxelsForward:
+		Distance: 1c512

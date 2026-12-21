@@ -95,6 +95,11 @@ owner:
 - nowhere, if no such cell exists, or if the killer's owner has lost the game by then, or
   if the death had no killer.
 
+The animation stands nearer the viewer than its cell, by more than its specks fall below
+that (`Offset`), as upstream's explosions do: at the cell's depth, the terrain in front
+would hide them. That is more than an explosion of upstream's takes, so behind a low building
+or a cliff somewhat more of a mutation shows than of an explosion.
+
 The victim plays no death animation of its own. Its other death traits work as for any
 death: its controller's slot is freed, its experience counts for the killer.
 
@@ -128,7 +133,7 @@ where none of its victims stood.
 | A soldier beyond the spread | Untouched | `Range`'s last step | `outside-spread` |
 | A soldier in a transport or a garrison | Untouched; the carrier takes the blast by its own Versus | Passengers aren't in the world | `passenger-spared` |
 | A soldier parachuting down | Untouched | Targetable only as `Air` while falling | `parachutist-spared` |
-| A rocketeer | Untouched in the air; one the blast catches as it leaves its barracks dies without mutating | Targetable only as `Air` once airborne; the rocketeer drops `MutatesOnDeath` | none: it stands on the ground only for the tick it takes off |
+| A rocketeer | Untouched in the air; one the blast catches on the ground, as it leaves its barracks or a hospital heals it, leaves its husk and doesn't mutate | Targetable only as `Air` once airborne; the rocketeer drops `MutatesOnDeath` | none: its rules hold nothing that could mutate it |
 | A soldier under someone's mind control | Mutates into a free brute of the firer's; the controller's slot frees | A new actor; `MindControllable` frees on death | `controlled-mutates-free` |
 | An enemy brute in the blast | It mutates into the firer's brute | The brute can mutate | `brute-mutates` |
 | The brute's moment | It appears only after the animation, not as the soldier dies | The animation's end creates it | `brute-after-animation` |
@@ -236,10 +241,11 @@ our additions to upstream's `^WithSwimSuit`; `yagntc` in `rules/yuri-structures.
 `sequences/misc.yaml`; `yagntc`'s sequences in `sequences/yuri-structures.yaml`.
 
 Importer rows, each in a block of M4e's: the `[[flag_inherit]]` row on `NotHuman`; a
-`[[general_weapon]]` row for `MutateExplosion`, with the three new keys D-096 adds:
-`section`, the INI section that names the warhead; `spread`, which imports the warhead's
-spread and falloff; and `requires_flag`, which reports files that choose the cell mode or no
-mode; `DetonateWeaponPower` in the `[[support_power]]` rows' lists; `yagntc`'s
+`[[general_weapon]]` row for `MutateExplosion`, with the new keys D-096 adds:
+`section`, the INI section that names the warhead; `fixed_damage`, since the original's
+engine fixes the blast's damage; `spread`, which imports the warhead's spread and falloff;
+and `requires_flag`, which reports files that choose the cell mode or no mode;
+`DetonateWeaponPower` in the `[[support_power]]` rows' lists; `yagntc`'s
 `[[building]]` art row.
 
 ## Test maps

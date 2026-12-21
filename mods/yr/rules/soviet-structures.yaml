@@ -108,3 +108,13 @@ natech:
 # A naval yard gives up no crew when sold, as upstream's give up none to the other sides.
 nayard:
 	-SpawnActorsOnSell@yuri:
+
+# The two defences whose turret is a voxel: each turret is as near as its pedestal's front corner, whose depth the whole
+# pedestal has, so it stands in front of the pedestal instead of behind it (docs/design/gattling.md, "Its look").
+naflak:
+	BringsVoxelsForward:
+		Distance: 0c768
+
+nalasr:
+	BringsVoxelsForward:
+		Distance: 1c0

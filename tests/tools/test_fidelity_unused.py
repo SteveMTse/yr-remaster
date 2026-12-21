@@ -376,6 +376,13 @@ def test_a_weapons_own_key_is_unapplied_when_the_record_lacks_it() -> None:
     assert unapplied(findings) == [("tgun", "ReloadDelay", "ROF")]
 
 
+def test_a_weapon_section_that_only_its_case_tells_from_another_is_not_answered_for() -> None:
+    """The first of the two fills our weapon, and the import says that it doesn't read the other."""
+    ini = "[TGun]\nROF=9\nWarhead=TAP\n\n[TGUN]\nAreaFire=yes\nWarhead=TAP\n\n[TAP]\nWall=yes\n"
+    findings = unused(ini, mapping_of(WEAPON_ROWS), {}, {"tgun": weapon(Dam="SpreadDamage")})
+    assert unmapped(findings) == [(WARHEAD_SECTIONS, "Wall", 1)]
+
+
 UNIT_WEAPON = """\
 [[unit_weapon]]
 actor = "tmagnet"
@@ -495,7 +502,7 @@ INHERITANCE = (
     [
         pytest.param(
             DISCOUNT,
-            "UnitsCostBonus=.75",
+            "UnitsCostBonus=.6",
             "ProductionCostMultiplier@plant.Multiplier",
             id="a-discount-of-a-building-that-is-no-factory-plant",
         ),

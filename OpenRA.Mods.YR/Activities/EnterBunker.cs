@@ -94,7 +94,7 @@ namespace OpenRA.Mods.YR.Activities
 
 			if (bunkerable.Bunker != null)
 			{
-				QueueChild(new LeaveBunker(self, bunkerable, true));
+				QueueChild(new LeaveBunker(self, bunkerable, true, target.CenterPosition));
 				return false;
 			}
 

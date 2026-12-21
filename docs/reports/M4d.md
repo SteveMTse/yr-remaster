@@ -43,8 +43,9 @@ The results:
   aboard adds, its room, how its occupants leave it and what an outage, damage or a change of
   owner does to them; `yuri-vats` 7, for what the vats copy and when they don't; and
   `yuri-infantry` 10, for the three ways the initiate fires at each of its two ranks, both dogs
-  and the crews of every Yuri building. Each map sets the numbers its cases count on itself,
-  so no case depends on the import.
+  and the crews of every Yuri building. Each map sets the numbers its cases count on itself, so
+  no case depends on a number from the import. `yuri-reactor` does need the import itself, which
+  writes the conditions of the reactor's second and third place.
 - All 46 breaks of the rules were caught, 10 for `yuri-reactor`, 5 for `yuri-vats` and 31 for
   `yuri-infantry`, each by the case meant to catch it.
 - Each of the 44 commits before this report was built and checked by itself. All pass but for two
@@ -254,8 +255,8 @@ both inherit the template now and look as before (commit `68cc6fb`). No map case
 
 - `yuri-reactor` (11 cases): three engineers boarding one at a time, each adding its power; a
   fourth refused by the full reactor; the owner's order putting the occupants out and the power
-  falling back to the plant's; a sale putting them out alive; a death killing them by the
-  reactor's killer; a capture moving them and their power to the captor; an ally's soldier
+  falling back to the plant's; a sale putting them out alive; a death killing them with
+  it; a capture moving them and their power to the captor; an ally's soldier
   boarding, staying the ally's and powering the reactor's owner; a spy's outage stopping their
   power with the plant's; damage lowering it; two initiates aboard holding their fire on an
   enemy beside it; and a held occupant going back to its creator inside once its controller
@@ -480,6 +481,21 @@ The fourth round's summary:
 
 Both are fixed, as above. The three commits that fix its findings were checked as every commit
 was, and the new sale by its own break, rather than by a fifth round.
+
+### The pull request's review
+
+On 18 and 19 December 2026 every pull request of the stack was read once more, each by a fresh
+reviewer, all at the same time. This one's asked for changes. The branch was pushed by then, and
+pushed commits are never rewritten, so the answers to all of those reviews go up as pull requests
+of their own, on top of the stack.
+
+| # | Finding | Answer |
+|---|---------|--------|
+| 1 | The initiate's blast kills a soldier by fire, and the dogs had no animation for that death: a dog just vanished | A dog that burns dies by its first death animation, as upstream's other animals do. A new lint, `CheckDeathReactions`, refuses a soldier that shows nothing for the damage types that some weapon of the mod kills with. It found one more: whoever a lightning storm killed just vanished, and dies of electricity now |
+| 2 | A building that an initiate burns down frees no crew, since upstream's buildings free one only after an explosion or a bullet | Left to M5c, which settles for every weapon at once which deaths free a crew ([m5-skirmish.md](../design/m5-skirmish.md)) |
+| 3 | `yuri-only` claims to check all that the side builds and left five types out, and `yuri-base`'s head said that each building is built | The list is whole; the head names what the map builds |
+| 4 | This report and the note said that no case depends on the import, and that a case shows who killed the reactor's occupants | Corrected: `yuri-reactor` needs two conditions that the import writes, and its case shows only that the occupants die |
+| 5 | The note on mind control still had the dominator's survivors to do | Corrected |
 
 ## Delegation
 

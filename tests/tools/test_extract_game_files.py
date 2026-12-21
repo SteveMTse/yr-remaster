@@ -78,6 +78,16 @@ def test_a_failed_run_leaves_the_output_unchanged(tmp_path: pathlib.Path) -> Non
     assert sorted(p.name for p in (tmp_path / "generated").iterdir()) == ["extract"]
 
 
+def test_a_crash_is_told_by_its_exception_not_by_its_stack_trace(tmp_path: pathlib.Path) -> None:
+    stderr = (
+        "Unhandled exception. System.IO.IOException: Disk full\n"
+        " ---> System.Exception: the inner one\n"
+        "   at OpenRA.Program.Main(String[] args)\n"
+    )
+    with pytest.raises(egf.ExtractError, match=r"\(exit -6\): System.IO.IOException: Disk full$"):
+        _extract(tmp_path, ["a.ini"], FakeUtility(code=-6, stderr=stderr))
+
+
 def test_failure_without_stderr_reports_stdout_or_nothing(tmp_path: pathlib.Path) -> None:
     run = FakeUtility(code=3)
     with pytest.raises(egf.ExtractError, match=r"exit 3\): no output"):

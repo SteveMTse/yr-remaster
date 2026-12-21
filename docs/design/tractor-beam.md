@@ -37,8 +37,10 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   weapon was aimed at, and holds it for twice its firer's reload (with the firer's reload
   modifiers), so a beam that keeps firing holds it without a break (D-052's window).
 - **Who is lifted.** Every vehicle of `^Vehicle` takes `^Tractable`: our ground vehicles. Ships,
-  aircraft and infantry are not lifted; whether the original lifts ships is open question 4, and
-  ModEnc says it lifts aircraft too, which ours never are. A frozen vehicle is no target for the
+  aircraft and infantry are not lifted, nor is a hover transport, a ship that drives ashore;
+  whether the original lifts ships is open question 4, and ModEnc says it lifts aircraft too,
+  which ours never are. The template gives a target type of its own, `Tractable`, which is all
+  that the beam aims at besides what hangs. A frozen vehicle is no target for the
   beam (D-052), and a lifted one none for the temporal beam or a terror drone, as a unit under its
   parachute isn't. A vehicle inside a tank bunker is hit but not lifted, as in the original: a
   trait that implements `IPreventsLift`, here `Bunkerable` while its vehicle is inside, keeps it
@@ -49,11 +51,12 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   higher up, as the original's has no effect on a unit already in the air (D-107).
 - **Stopped.** The first hold grants `stopping`, on which the vehicle takes no order, since each
   would give it more to do, and cancels what it is doing. The engine lets nothing cut short a step
-  between two cells, nor the drive out of a factory or a transport or back out of a bunker, so the
-  vehicle ends that first. Lifted before, it would go on with the drive once it has landed, and
-  jump back to where the beam took it. What it does is cancelled again on every tick until it is
-  idle: a cancelled repair would send it on to the depot's rally point, and a unit it blocks may
-  nudge it (D-110).
+  between two cells, nor the drive out of a factory or a transport, and a vehicle drives clear of
+  a bunker before anything else, so the vehicle ends that first. Lifted before, it would go on
+  with the drive once it has landed, and jump back to where the beam took it. What it does is
+  cancelled again on every tick until it is idle: a cancelled repair would send it on to the
+  depot's rally point, and a unit it blocks may nudge it (D-110). Only a chronoshift that waits
+  for such a step to end is left to happen, as it would at any other moment.
 - **Rising and drawn.** On the first tick it is idle, the vehicle rises at its climb speed to its
   lift height, then is drawn towards the beam's firer at its drag speed, until its centre is
   `HangDistance` from the firer's, where it hangs, or just outside the beam's minimum range where
@@ -81,7 +84,8 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   it is on the ground, as a harvest is the one thing a vehicle does that its owner didn't order and
   nothing else starts again. So does one whose harvest was still to come: a new one on its way out
   of the factory, or one that unloads. An order it takes while it hangs, to stop or to attack, or a
-  new owner ends that. Every other vehicle stays where it lands, without the order it had.
+  new owner ends that, and so did an order to stop just before the beam took it, though it was
+  still ending a step. Every other vehicle stays where it lands, without the order it had.
 - **Moved by anything else**, such as a chronoshift or a script's teleport, the vehicle is let go
   where it now is, and falls from there if it is in the air.
 - **Passengers** of a lifted transport stay inside through the lift and the landing; killed in the
@@ -118,7 +122,8 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
 - `TractorBeamWarhead : Warhead`: no fields of its own; it needs a weapon with a reload.
 - `TractableProperties` for scripts: `IsLifted` and `LiftedBy`.
 - A lint, `CheckTractableActors`: on its `LiftedCondition`, an actor with `Tractable` has a `Mobile`
-  that pauses, and a `Cargo`, a `SlaveMinerParent` and a `SlaveDock`, if any, that are off.
+  that pauses, and so does an `AttackLeap`, if any, since a leap takes the actor out of the beam,
+  and a `Cargo`, a `SlaveMinerParent` and a `SlaveDock`, if any, are off.
 
 ## Rules and import
 
@@ -127,8 +132,8 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   `^Vehicle`, whose `Mobile` pauses on `chronodisable || lifted`. The ground targetables'
   conditions are restated there with `airborne` or `lifted`, after `frozen.yaml`'s, as they keep
   its `chronodisable`. The five vehicles whose own rules pause `Mobile` on more add `lifted` there,
-  and so do the five with a `Cargo` and the slave miner with its two traits, which the lint checks
-  (D-108).
+  and so do the five with a `Cargo`, the terror drone with its leap and the slave miner with its
+  two traits, which the lint checks (D-108).
 - `tele`, the Magnetron, on the Yuri side, built at its war factory, with its two armaments, its
   weapons with the other beams', its art and its place in the AI's vehicle lists.
 - The importer writes a vehicle's own `JumpjetHeight`, `JumpjetClimb`, `JumpjetCrash` and
@@ -167,10 +172,13 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
 | A tank inside a tank bunker | Hit, but stays inside, on the ground | `Bunkerable`'s `IPreventsLift` | `bunkered-stays` |
 | A transport with a soldier inside | It lands with the soldier still inside | `Cargo` | `transport-lifted` |
 | Infantry | No target for the beam | No `Tractable`, no target type | `infantry-not-lifted` |
+| A hover transport, ashore too | The same | The same | — |
 | A building | Harmed by the second beam | Its armament | `building-harmed` |
 | Teleported while lifted | Let go at once; it stands where it was sent | The position it was left at | `teleported-let-go` |
+| Chronoshifted as the beam hits it between two cells | Shifted once its step is over; it stands free where it was sent | `Tractable` leaves a waiting `Teleport` alone | `shifted-in-its-step` |
+| A terror drone that hangs in the beam, ordered to attack a tank beside it | It leaps at nothing, and hangs on | Its leap pauses on `lifted` | `drone-does-not-leap`, the lint |
 | Hit while it drives | It finishes its step, then rises from the centre of the cell it ends on | `Tractable` waits until it is idle | `lifted-while-driving` |
-| Hit while it drives into a bunker, out of one or out of a factory | It ends the drive, then rises, and stays where it lands | `Tractable` waits until it is idle | `lifted-while-entering` into a bunker, `lifted-while-leaving` out of one, `new-miner-goes-out` out of a factory |
+| Hit while it drives into a bunker, out of one or out of a factory | It ends the drive, then rises, and stays where it lands; one that units hem in beside its bunker rises once it has driven out | `Tractable` waits until it is idle | `lifted-while-entering` into a bunker, `lifted-while-leaving` out of one, `new-miner-goes-out` out of a factory |
 | Hit while a depot repairs it | The repair's step ends, it leaves the depot's cells and rises there, instead of driving on to the rally point | `Tractable` cancels what the repair queues as it ends | `lifted-off-depot` |
 | A robot tank that has lost its control centre on its way | It ends its step and stops; a beam lifts it as any other, and it stays where it lands | The engine pauses a drive only between steps, and a paused one still ends once it is cancelled | `robot-lifted` |
 | Ordered while it ends its drive | No order is taken | `RejectsOrders@stopping` | `lifted-while-driving` |
@@ -178,6 +186,7 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
 | A soldier ordered into a lifted transport | The order comes to nothing; once it has landed, another has them board | `Cargo` off on `lifted` | `boarding-refused` |
 | A slave miner lifted with slaves in or out | No slave goes in or out until it has landed | `SlaveMinerParent` and `SlaveDock` off on `lifted` | the lint |
 | A miner taken from its harvest | It goes back to it once let go, unless told to stop while it hung | `Tractable` queues the harvest again | `miner-goes-back` |
+| A miner told to stop, taken before its step has ended | It stays where it lands | A harvest that is ending already was ended by its owner | `stopped-miner-stays` |
 | A new miner taken on its way out of its factory | It goes out to harvest once let go | Its first harvest waits behind the drive, where `Tractable` finds it | `new-miner-goes-out` |
 | A miner taken while it unloads | The same, and it delivers what it still carries | The engine queues the next harvest as an unloading ends, cancelled or not | `unloading-miner` |
 | Two beams draw two tanks to one place | They hang over cells of their own, and both land unharmed | One vehicle over a cell | `apart-in-the-air` |

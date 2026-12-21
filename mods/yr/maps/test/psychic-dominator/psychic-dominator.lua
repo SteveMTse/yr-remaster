@@ -6,14 +6,16 @@
    which starts the game on this map and prints the "TEST psychic-dominator" lines of the lua log.
    Tester owns the dominator and its power plant, which the map places, and uses the dominator as a player does
    (OrderSupportPower), through its charge, once a case. Each case places its own units around a cell of its own, the
-   one it uses the dominator on, but for the buildings of dominator-takes and dominator-takes-newly-held, which the
-   map places, as a building a script creates plays its build-up first: the first's power plant, and the second's
-   tower and the power plant that powers it. Friend, Tester's ally, owns one GI of dominator-takes.
+   one it uses the dominator on, but for the buildings of dominator-takes, dominator-takes-newly-held and
+   dominator-ends-repair, which the map places, as a building a script creates plays its build-up first: the first's
+   power plant, the second's tower and the power plant that powers it, and the third's depot. Friend, Tester's ally,
+   owns one GI of dominator-takes.
 
    The map loads the mind-control map's rules and weapons, for their controllers, their units that hold their fire
    whoever owns them, and their control weapons' reach and reload. Its own rules charge the dominator in ten seconds,
    and have it take the units within three cells of its cell, with a blast of the map's own that kills a GI on that
-   cell and harms nothing a cell or more from it.
+   cell and harms nothing a cell or more from it. They also set how fast the depot repairs, and lay the deck of a high
+   bridge, which isn't drawn, across the cell of dominator-takes-on-bridge.
 
    The cases, in the order they run:
      dominator-takes        the blast kills the GI on the cell while it is Enemy's, and the take then gives Tester the
@@ -35,13 +37,16 @@
                             it takes a transport for good with the GI and Tanya aboard, and marks only the transport;
      dominator-takes-newly-freed
                             it takes for good a GI of Enemy's that Tester's controller frees on the tick it takes, just
-                            before the take, and leaves a GI of Friend's that Enemy's controller frees then.
+                            before the take, and leaves a GI of Friend's that Enemy's controller frees then;
+     dominator-ends-repair  it takes a tank under repair at Enemy's depot, and the repair, which Enemy pays for, ends;
+     dominator-takes-on-bridge
+                            it takes a tank on the deck of a high bridge as one on the ground.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's cell as it starts, so a run can also be watched.
 ]]
 
 -- The buildings the map places: see above.
--- luacheck: read globals TakesPlant NewlyHeldTower
+-- luacheck: read globals TakesPlant NewlyHeldTower Depot
 
 Rival = Player.GetPlayer("Rival")
 Friend = Player.GetPlayer("Friend")
@@ -62,6 +67,18 @@ DominatorTakesOwnHeldCell = CPos.New(50, 28)
 DominatorTakesNewlyHeldCell = CPos.New(70, 28)
 DominatorTakesTransportCell = CPos.New(90, 28)
 DominatorTakesNewlyFreedCell = CPos.New(110, 28)
+DominatorEndsRepairCell = CPos.New(50, -12)
+DominatorTakesOnBridgeCell = CPos.New(70, -12)
+
+-- The map's depot gives a tank a hundredth of its strength a second: this much of it leaves a minute and a half of
+-- repairs, far more than the dominator takes to charge and take. Enemy can pay for all of them.
+DamagedHealth = 100
+RepairCash = 50000
+
+-- The tank starts beside the depot and is on it within seconds. Once taken, it would be repaired, and Enemy charged,
+-- several times over in this long.
+RepairTimeout = DateTime.Seconds(15)
+RepairWatch = DateTime.Seconds(5)
 
 -- Uses the dominator on the cell once it has charged, and calls onDone once check holds, looking once a second; fails
 -- the case with the text failure returns if check doesn't hold within DominateTimeout.
@@ -445,14 +462,66 @@ RunDominatorTakesNewlyFreed = function(onDone)
 	end)
 end
 
+-- What a unit was doing for its former owner ends as the dominator takes it: a tank on Enemy's depot is repaired no
+-- more, and Enemy pays no more for it.
+RunDominatorEndsRepair = function(onDone)
+	local case = "dominator-ends-repair"
+	local cell = DominatorEndsRepairCell
+	TestMap.Look(cell)
+
+	Enemy.Cash = RepairCash
+	local tank = CreateHoldingFire("htnk", Enemy, cell + CVec.New(3, 0), Angle.West)
+	tank.Health = DamagedHealth
+
+	Trigger.AfterDelay(SettleDelay, function()
+		local order = tank.ClickOn(Depot)
+		if order ~= "Repair" then
+			TestMap.Report(case, false, "a click on the depot gave " .. tostring(order))
+			return
+		end
+
+		TestMap.WaitFor(case, function() return tank.Health > DamagedHealth end, RepairTimeout, function()
+			DominateThen(case, cell, tank, function()
+				local health = tank.Health
+				local cash = Enemy.Cash
+				TestMap.Poll(1, RepairWatch, function() return tank.Health ~= health or Enemy.Cash ~= cash end, function()
+					TestMap.Report(case, false, "Enemy's depot went on repairing the tank the dominator had taken")
+				end, function()
+					TestMap.Report(case, true, "the dominator took the tank off Enemy's depot: it was repaired no more, and "
+						.. "Enemy paid no more")
+					onDone()
+				end)
+			end)
+		end, "Enemy's depot never began to repair the tank")
+	end)
+end
+
+-- The engine measures heights from the ground, so a tank on a high bridge stands as high above it as an aircraft
+-- flies. The dominator takes it all the same.
+RunDominatorTakesOnBridge = function(onDone)
+	local case = "dominator-takes-on-bridge"
+	local cell = DominatorTakesOnBridgeCell
+	TestMap.Look(cell)
+
+	local tank = CreateOnDeck("htnk", Enemy, cell + CVec.New(2, 0))
+	Trigger.AfterDelay(SettleDelay, function()
+		DominateThen(case, cell, tank, function()
+			TestMap.Report(case, true, "the dominator took a tank on a high bridge")
+			onDone()
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("psychic-dominator", {
 		"dominator-takes", "dominator-skips-frozen", "dominator-takes-held", "dominator-then-freed", "dominator-takes-pair",
-		"dominator-takes-own-held", "dominator-takes-newly-held", "dominator-takes-transport", "dominator-takes-newly-freed"
+		"dominator-takes-own-held", "dominator-takes-newly-held", "dominator-takes-transport", "dominator-takes-newly-freed",
+		"dominator-ends-repair", "dominator-takes-on-bridge"
 	})
 
 	TestMap.RunInTurn({
 		RunDominatorTakes, RunDominatorSkipsFrozen, RunDominatorTakesHeld, RunDominatorThenFreed, RunDominatorTakesPair,
-		RunDominatorTakesOwnHeld, RunDominatorTakesNewlyHeld, RunDominatorTakesTransport, RunDominatorTakesNewlyFreed
+		RunDominatorTakesOwnHeld, RunDominatorTakesNewlyHeld, RunDominatorTakesTransport, RunDominatorTakesNewlyFreed,
+		RunDominatorEndsRepair, RunDominatorTakesOnBridge
 	})
 end

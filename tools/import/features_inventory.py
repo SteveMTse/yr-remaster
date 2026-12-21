@@ -16,6 +16,7 @@ import sys
 from ini import IniError, IniFile, IniSection, read_ini
 from output_paths import write_atomically
 from rules_from_ini import RulesImportError, index_from_json, load_index
+from text_files import TextFileError, read_utf8
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
@@ -241,12 +242,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         rules = read_ini(args.rules)
         if args.index is not None:
-            actors, _weapons = index_from_json(args.index.read_text(encoding="utf-8"))
+            actors, _weapons = index_from_json(read_utf8(args.index))
         else:
             actors, _weapons = load_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
 
         actor_names = {name.casefold() for name in actors}
-        notes = read_notes(args.output.read_text(encoding="utf-8")) if args.output.exists() else {}
+        notes = read_notes(read_utf8(args.output)) if args.output.exists() else {}
         document = build(rules, actor_names, notes)
 
         ids = _type_ids(rules)
@@ -257,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
             write_atomically(args.output, document)
         dry = " (dry run)" if args.dry_run else ""
         print(f"{rows} rows, {kept} with notes kept -> {args.output}{dry}")
-    except (InventoryError, IniError, RulesImportError, OSError) as error:
+    except (InventoryError, IniError, RulesImportError, TextFileError, OSError) as error:
         print(f"features_inventory: {error}", file=sys.stderr)
         return 1
     return 0

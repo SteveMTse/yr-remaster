@@ -151,7 +151,7 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 | A vehicle is ordered into the reactor | It stays outside | The order checks its cargo type against the reactor's; a script's boarding checks only room (`Passenger.cs:180`) | none: a script can't give an order |
 | The owner orders the occupants out | They come out; the power falls back to the plant's | `Cargo`'s unload order | `unload-order` |
 | The reactor is sold with occupants | They come out alive | `EjectOnSell` (D-085) | `sale-ejects-alive` |
-| It is destroyed with occupants | They die, killed by its killer | `EjectOnDeath` off (D-085) | `death-kills-occupants` |
+| It is destroyed with occupants | They die, killed by its killer | `EjectOnDeath` off (D-085); who the killer is comes from the engine's `Cargo`, and no case asks | `death-kills-occupants` |
 | It changes owner with occupants, captured or taken by control | The new owner gets them and their power | `Cargo.cs:473` | `capture-moves-occupants` |
 | An ally's soldier boards | It stays the ally's; the reactor's owner gets its power | `Passenger.cs:85` | `ally-soldier-enters` |
 | A spy sabotages the reactor | The occupants' power stops with the plant's | Their condition includes the plant's | `outage-stops-occupants` |
@@ -226,13 +226,15 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
   the starting units checks.
 - **Test maps** `yuri-reactor`, `yuri-vats` and `yuri-infantry`, with their cases above.
   Each map gives the numbers its cases count on values of its own, so that no case depends
-  on the import: the reactor's power, room and health, the room each soldier aboard it
-  takes, the vats' size, the costs that a sale's crew is paid from, and the initiate's
-  weapons, which reach and hurt the conscripts' armor of the map's own while the conscript's
-  carbine does no harm, so a conscript loses health only to a weapon of the initiate's. A
-  building a script creates plays its build-up first, whose length comes from the import
-  and during which it can't be sold, so the buildings the infantry map sells are the map's
-  own, and the reactor map offers its reactor's sale every second until it takes.
+  on a number from the import: the reactor's power, room and health, the room each soldier
+  aboard it takes, the vats' size, the costs that a sale's crew is paid from, and the
+  initiate's weapons, which reach and hurt the conscripts' armor of the map's own while the
+  conscript's carbine does no harm, so a conscript loses health only to a weapon of the
+  initiate's. The reactor's map still needs the conditions that the import writes for its
+  second and third place. A building a script creates plays its build-up first, whose length
+  comes from the import and during which it can't be sold, so the buildings the infantry map
+  sells are the map's own, and the reactor map offers its reactor's sale every second until
+  it takes.
 
 ## Test maps
 

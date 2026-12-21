@@ -2,8 +2,10 @@
    Regression test for the Yuri side's country, MCV and buildings (player.yaml, yuri-structures.yaml and
    yuri-vehicles.yaml): a player of the Yuri country has its side's prerequisite alone; its MCV unfolds into the
    side's construction yard, which packs up into it again, and a yard killed halfway either way leaves nothing
-   behind; and each of the side's buildings is built and placed as a player places it, the naval yard on water but
-   not on land and the wall as a line, the barracks and the refinery giving what the side's other buildings ask for.
+   behind; and the side's buildings listed below are built and placed as a player places them, the naval yard on water
+   but not on land and the wall as a line, the barracks and the refinery giving what the side's other buildings ask
+   for. The reactor, the cloning vats, the gattling cannon, the tank bunker and the genetic mutator have maps of
+   their own.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py yuri-base
@@ -16,7 +18,7 @@
      killed-deploying  a yard killed as it unfolds leaves neither an MCV nor a yard;
      killed-packing    a yard killed as it packs up leaves no MCV.
    Then Tester gets a construction yard, a nuclear reactor, a radar and a psychic sensor, and builds, one after
-   another, each of the side's buildings, placing each through the call a player's click makes, beside what stands:
+   another, these of the side's buildings, placing each through the call a player's click makes, beside what stands:
      refinery          the slave miner's refinery form, built while Tester has no refinery;
      refinery-grant    with it, Tester has the prerequisite refinery;
      barracks          the barracks, built while Tester has no barracks;

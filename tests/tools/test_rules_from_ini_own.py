@@ -135,6 +135,34 @@ def test_parent_keeps_trait() -> None:
     assert "-GivesBuildableArea" in written["tchild"]
 
 
+OWN_REMOVAL: r.OwnKeys = {
+    **PLAIN,
+    "^T": (("Inherits", "tparent"), ("-GivesBuildableArea", None)),
+    "tchild": (("Inherits", "^T"),),
+}
+
+
+@pytest.mark.parametrize(
+    "own",
+    [
+        pytest.param(OWN_REMOVAL, id="that-a-listed-type-inherits"),
+        pytest.param({**OWN_REMOVAL, "tchild": PLAIN["tother"]}, id="that-no-listed-type-inherits"),
+    ],
+)
+def test_a_removal_of_our_own_that_is_left_without_its_trait_is_refused(own: r.OwnKeys) -> None:
+    """The engine refuses it as it loads the rules, wherever it stands: here in a template."""
+    message = r"^\^T removes GivesBuildableArea, which the import has taken off all that it inherits"
+    with pytest.raises(r.RulesImportError, match=message):
+        _removals(RULES, own)
+
+
+def test_a_removal_of_our_own_that_still_has_its_trait_stands() -> None:
+    written, _ = _removals(
+        RULES.replace("[TPARENT]\nBaseNormal=no", "[TPARENT]\nBaseNormal=yes"), OWN_REMOVAL
+    )
+    assert written == {"tother": {"-GivesBuildableArea"}}
+
+
 def test_tchild_inherits_itself() -> None:
     """tchild inherits tparent which inherits tchild."""
     own: r.OwnKeys = {**PLAIN, "tchild": (("Inherits", "tparent"),), "tparent": (("Inherits", "tchild"),)}

@@ -3,8 +3,8 @@
 # to attack or to stop, can't be frozen, infested or crushed, and from its airborne height up it is an air target:
 # ground weapons, the berserk gas and repairers can't aim at it, and the beam that holds it aims at it as Lifted. It
 # takes no passenger aboard and lets no slave in or out while lifted. These keys restate frozen.yaml's conditions with
-# the lift's, so this file loads after it. The CheckTractableActors lint finds a vehicle whose Mobile doesn't pause, or
-# whose Cargo, SlaveMinerParent or SlaveDock isn't off, while it is lifted.
+# the lift's, so this file loads after it. The CheckTractableActors lint finds a vehicle whose Mobile or leap doesn't
+# pause, or whose Cargo, SlaveMinerParent or SlaveDock isn't off, while it is lifted.
 
 ^Tractable:
 	Tractable:
@@ -23,6 +23,10 @@
 	GrantCondition@berserk:
 		Condition: berserk
 		RequiresCondition: false
+	# What the beam aims at: a hover transport ashore is a vehicle to other weapons, but has nothing to be lifted by.
+	Targetable@tractable:
+		TargetTypes: Tractable
+		RequiresCondition: !parachute && !airborne && !chronodisable
 	Targetable@lifted:
 		TargetTypes: Air, Lifted
 		RequiresCondition: airborne && !chronodisable
@@ -70,6 +74,11 @@ bfrt:
 v3:
 	Mobile:
 		PauseOnCondition: chronodisable || launching || lifted
+
+# The terror drone can't turn to a target while it hangs, and leaps from where it stands.
+dron:
+	AttackLeap:
+		PauseOnCondition: attacking || attack-cooldown || chronodisable || lifted
 
 # Nothing goes in or out of a vehicle that hangs in the air.
 bus:

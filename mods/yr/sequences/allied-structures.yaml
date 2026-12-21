@@ -23,3 +23,12 @@ garobo:
 			SNOW: garobomk.shp
 	icon:
 		Filename: rbccicon.shp
+
+# Upstream gives the grand cannon's flash a file and an offset of its own. Its barrel is longer than any other
+# (defaults.yaml). The offset that upstream gives its badly damaged pedestal lacks the depth that its other pictures
+# have, so the ground hid it.
+gtgcan:
+	critical-idle:
+		Offset: 0, -30, 30
+	muzzle:
+		Offset: 0, 0, 72

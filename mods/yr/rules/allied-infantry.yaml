@@ -13,7 +13,7 @@ engineer:
 		Prerequisites: ~barracks, ~player.allies
 
 # Guardian GI: the GI's body and rifle; deployed, it fires missiles at vehicles and aircraft and
-# can't be crushed. It looks for aircraft too, which only its deployed missiles can hit.
+# only the battle fortress crushes it. It looks for aircraft too, which only its deployed missiles can hit.
 ggi:
 	Inherits: e1
 	Inherits@AUTOTARGET: ^AutoTargetAllAssaultMove

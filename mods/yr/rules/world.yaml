@@ -58,11 +58,11 @@ World:
 		SupportActorsFacing: 896
 		InnerSupportRadius: 3
 		OuterSupportRadius: 5
-	# The battle fortress crushes vehicles too, which only a locomotor of its own can say. Until the land types'
-	# speeds are imported (M5) it has upstream's heavy tracked speeds.
+	# The battle fortress crushes vehicles too, and soldiers whom no other vehicle can crush, which only a locomotor of
+	# its own can say. Until the land types' speeds are imported (M5) it has upstream's heavy tracked speeds.
 	Locomotor@OMNICRUSHER:
 		Name: omnicrusher
-		Crushes: wall, crate, infantry, omnicrushable
+		Crushes: wall, crate, omnicrushable
 		TerrainSpeeds:
 			Clear: 100
 			Rough: 100

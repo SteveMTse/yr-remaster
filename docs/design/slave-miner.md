@@ -489,7 +489,10 @@ on slaves freed, also ask whether each takes an order: none while enslaved, all 
 - Slave taken over alone — it leaves for good; the miner replaces it after the delay.
 - Chrono hold — held from the start, the miner lets no slave out; held while they work,
   none unloads and none is made.
-- Held while a slave unloads — the miner takes no more of that load until it is let go.
+- Held while a slave unloads — the miner takes no more of that load until it is let go. The
+  slave then unloads the rest and goes back to its miner's work.
+- Berserk until it unloads — a slave that comes to its senses with a part of its load still
+  on its back goes back to its miner's work.
 - Held where its slaves find no ore — the undeployed miner takes none of them in.
 - Miner sold — its slaves are freed to its owner as ordinary infantry.
 - `YAREFN` sold — its slaves are freed to its owner as ordinary infantry.

@@ -1,8 +1,15 @@
 World:
 	LuaScript:
-		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, virus-cloud.lua
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/bridge-test.lua, virus-cloud.lua
 	MissionData:
 		Briefing: Regression test for the virus's poison cloud. Runs by itself and writes its results to lua.log.
+	# The deck of a high bridge, four steps above the ground, which isn't drawn.
+	ElevatedBridgeLayer:
+	ElevatedBridgePlaceholder:
+		Location: 60,21
+		Orientation: X
+		Length: 8
+		Height: 4
 
 # A soldier outlives everything but the virus's shot: a whole cloud's puffs, early and late, hurt one by far less than
 # his health.
@@ -12,7 +19,7 @@ e1:
 	Armor:
 		Type: None
 
-# The soldier whose death sends his cloud downwind, in drifts-downwind.
+# The soldier whose death sends his cloud downwind, in drifts-downwind and off-high-bridge.
 e2:
 	Health:
 		HP: 1000

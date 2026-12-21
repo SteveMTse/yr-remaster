@@ -285,6 +285,8 @@ rectangle of cells and it acts at once (task 0740).
 | A vehicle a terror drone rides is taken for a third side | The drone stays in and goes on hitting | the vehicle is still an enemy's (D-047) | `drone-host-third-side` |
 | The dominator fires on mixed units | The blast first, then every enemy ground unit left in range is the owner's for good and bears its mark; buildings, immune units, aircraft, an ally's units and the owner's own free units are not taken | D-059 | `dominator-takes` |
 | The dominator fires on a unit a beam holds | It isn't taken, and the hold goes on | its `MindControllable` pauses with the hold | `dominator-skips-frozen` |
+| The dominator takes a unit that is doing something for its old owner, as a vehicle under repair at that owner's depot | It stops, as a unit that a controller takes does; the old owner pays for no more of it | a change of owner leaves what a unit does as it is, so the take stops it first | `dominator-ends-repair` |
+| The dominator fires on a high bridge | It takes the units on the deck, as those on the ground | it takes whatever is at ground level, and for that the engine asks the layer a unit stands on (D-136) | `dominator-takes-on-bridge` |
 | The dominator takes a held unit | Its controller's slot frees, and nothing frees it back | `MindControllable`'s `OnOwnerChanged` and `LinkMaster` | `dominator-takes-held` |
 | A controller takes a unit the dominator took, then lets it go | It goes back to the dominator's owner | `MindControllable`'s `LinkMaster` | `dominator-then-freed` |
 | The dominator takes a controller and the unit it holds | Both are the owner's for good, and the unit is free | D-058, D-059 | `dominator-takes-pair` |
@@ -391,7 +393,6 @@ in the AI's lists.
   the sounds of a take and a release: M5, with the faithfulness pass.
 - The dominator's warnings, EVA notifications and sounds: M5, with the other
   superweapons'.
-- The survivors a destroyed dominator leaves, once the Yuri side's infantry exists (M4c).
 - Units that upstream leaves without `MindControllable`: the importer takes the trait off a
   unit its rules make immune, but never adds it to one upstream's rules leave without it.
   M5's faithfulness pass compares every unit's immunity with its rules.

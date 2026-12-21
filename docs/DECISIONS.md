@@ -1046,9 +1046,16 @@ Rejected: reporting an image whose voxels mix both kinds, as a warning or an err
 palette lights all of an actor's voxels, so no rule can mend such an image, and a report
 that nothing can answer breaks our zero-warnings bar for good; the lint passes it over,
 and the fix, converting one kind's normals to the other's as the voxels load, is a
-follow-up. Checking only our own actors: upstream's actors draw wrongly in our game too.
+follow-up (D-137). Checking only our own actors: upstream's actors draw wrongly in our game too.
 Consequences: the lint needs the content, so CI, which has none, runs it on nothing. An
 upstream candidate, with the five palettes.
+Amended on 19 December 2026 (M4g): the engine's copy of Red Alert 2's table has 244 normals
+and ends with the same one four times, as ModEnc's does; a voxel renderer on GitHub
+(thomassneddon/vxl-renderer, read for this alone) has it a fifth time. A voxel that uses that
+one, at index 244, shows as a black speck: the engine, which has nothing there, gives it the
+ambient light alone. `CompletesNormalsPalette` puts the
+table's last normal into every entry after it. Rejected: a patch that adds the missing row
+to the engine's table. It is the better fix for upstream, but the mod can do without it.
 
 ## D-062 — A controller without a limit shows a pip per unit it holds (2026-12-14, M4)
 Context: upstream's `WithMindControllerPipsDecoration` draws one pip for each unit a
@@ -1715,6 +1722,17 @@ Consequences: the import makes every soldier the game's files call uncrushable s
 brute alone. The importer's tests cover the row; no map case does, since a map can't know
 whether the import gave a soldier the template.
 
+Amended on 19 December 2026 (M5): `GuardRange` now ends at 16 cells, as far as the original
+looks at most (ModEnc).
+A soldier whom vehicles can't crush was proof against the battle fortress too, where the
+original's crushes whatever isn't `OmniCrushResistant` (ModEnc). Every soldier now has a
+second `Crushable`, in the crush class that only the fortress's locomotor names, and a
+second `[[flag_inherit]]` row switches that off by the template `^OmniCrushResistant`. The
+locomotor no longer names the class `infantry`: the engine would tell a soldier in two of
+its classes twice that it comes. An order to move and attack isn't the only one that takes a
+brute to a building without a weapon: the engine guards, and walks to a rally point, by the
+same activity.
+
 ## D-093 — The psychic sensor becomes the Yuri side's radar (2026-12-16, M4)
 Context: upstream's `napsis` is a Soviet building of the Support queue that sees cloaked
 units. In Yuri's Revenge it is the Yuri side's radar building, and until M4e the side had
@@ -1765,6 +1783,9 @@ an optional `actor`, which sets only that actor of ours, mapped or not; and
 true, choosing the weapon's mode: where the key is false, missing or not a boolean, the row
 imports nothing and says so, which is how the import reports the mutator's cell mode and
 files that choose no mode (D-090).
+Amended on 20 December 2026 (M5): an optional `fixed_damage` says that the original's engine
+fixes a blast's damage, as it does the mutator's. The import reports a blast whose damage it
+doesn't find, and would report this one with every set of files.
 Rejected: new row kinds for each section.
 Consequences: the dominator's blast could take its warhead's spread the same way; M5's
 rules diff decides.
@@ -2028,7 +2049,9 @@ Consequences: a beam takes a vehicle a moment later, up to a second on a slow on
 just begun a step. One under repair first waits out the repair's step and leaves the depot,
 where the engine lets no vehicle stay. A frozen, sold or killed vehicle ends the wait as it
 ends a lift. A robot tank without its control centre is lifted too: the engine pauses a drive
-only between two steps, and a paused one still ends once it is cancelled.
+only between two steps, and a paused one still ends once it is cancelled. Only one that loses
+the centre on its way out of the factory is held on the ground and never lifted, since the
+engine pauses that drive where it is; M5 looks at it (`docs/design/m5-skirmish.md`).
 
 ## D-111 — A lifted vehicle hangs where the beam can still fire (2026-12-19, M4)
 Context: a beam holds a vehicle only while its weapon goes on hitting it, and the engine
@@ -2059,10 +2082,10 @@ engine fires at what a weapon's own types take and never asks its warheads.
 `RejectsOrders` of a berserk-able actor that refuses or excepts orders by name off while
 it does, since such an instance lets every other order through (`RejectsOrders.cs:50`):
 the GI's and the guardian GI's deployment ones now also need `!berserk`.
-Rejected: a timer of our own, which only the original's negative damage would need and no
-weapon has; a world order validator, which leaves the cursor offering orders; an engine
-patch to the order check, avoidable; copies of every armament that fire at every
-relationship.
+Rejected: a timer of our own, which only the original's negative damage, by which a hit
+shortens the time, would need; a world order validator, which leaves the cursor offering
+orders; an engine patch to the order check, avoidable; copies of every armament that fire
+at every relationship.
 Consequences: a frozen berserk unit's time runs on, as `ExternalCondition`'s timers do;
 only its attacks and its search for a target pause.
 
@@ -2091,6 +2114,10 @@ damage scaled by `Versus`, but those immune to poison, whose template's target t
 among its `InvalidTargets`.
 Rejected: a spread warhead, which reaches by distance across cell edges and scales by it.
 Consequences: a soldier at the edge of a puff's cell is hurt, and one just outside isn't.
+
+Amended on 19 December 2026 (M5): where a high bridge crosses a cell, the gas hurts only
+whoever is on the surface it lies on, the deck or the ground beneath. The puffs always lay
+on the ground, and a cloud on a bridge hurt whoever stood under it.
 
 ## D-124 — The disc drains from over the building, with a reach of half a cell (2026-12-16, M4)
 Context: the original's drain works only while the disc is over the building's foundation,
@@ -2178,7 +2205,10 @@ sentinels that must not appear. Everything else goes to git-ignored
 that pair a type with a key or field. The committed `tools/fidelity/explained.toml`
 holds only families of the format's keys, written as patterns from its public
 documentation, with reasons. Commit messages and docs describe a fix by what our rules
-or importer now do for every type, never by which of his types needed it.
+or importer now do for every type, never by which of his types needed it. The combat
+map's case table names pairs of our actors and nothing else, so it may be committed; a
+pass states no value. A case is added to it or taken out of it without a reason that
+concerns one of his types, so that the table's history says nothing of his files.
 Rejected: a committed per-type listing without values (it states which keys his
 sections hold); one report with values kept git-ignored (the PR's reviewer needs the
 committed one); rounding, banding or hashing the values, which still give his numbers
@@ -2217,12 +2247,18 @@ imported one, so that no case depends on the import. The combat checks exist to 
 the imported values: a duel's time is a function of them.
 Decision: the combat map pins no value. Its script logs, for each duel, the tick of the
 first hit and of the death; `tools/fidelity` computes the time the INI's formulas give,
-privately, and compares; the committed report gives tallies by outcome (D-130).
+privately, and compares; the committed report tallies the outcomes over all the duels
+and says whether forty of them pass and take at least one reload, not how many do, which
+the game's numbers alone decide (D-130); each duel's pair and numbers stay in the private
+listing.
 Rejected: pinning values and checking the formula's arithmetic only, which would not
 show that the imported numbers reach the game.
 Consequences: the combat map's expectations exist only on a Mac with the import. A rules
-break (the break runner) shows each kind of case catches a change of damage, reload or
-armour.
+break (`combat_breaks.py`) shows that a change of damage, of reload or of armour is
+caught, once a game of the map itself has passed every duel.
+Amended on 20 December 2026 (M5): the formula expects one hit where the weapon's warhead is
+a `Parasite` and the target a soldier, since the original kills that one at once, whatever
+the damage (ModEnc).
 
 ## D-133 — Skirmishes use upstream's maps until M7 imports the original's (2026-12-16, M5)
 Context: PLAN.md's M5 asks for a four-player game with every side, and earlier notes
@@ -2272,6 +2308,113 @@ the row that converts them.
 Consequences: a new kind of row calls `summary.use` where it reads a key, or the diff
 reports the key on every type that has it. A row without a default says only that our
 rules set something where the game's say nothing.
+
+## D-136 — An engine patch keeps units on a high bridge's deck (2026-12-19, M5)
+Context: a high bridge is a movement layer of its own above the ground (the engine's
+`ElevatedBridgeLayer`). Since an upstream fix for subcells on slopes (81bcff0, July 2024)
+`Mobile.SetPosition`, with which every move ends, takes the place of a subcell from the
+ground, whatever layer the cell is on. So a unit crossed a bridge at the deck's height and
+dropped to the ground beneath as it stopped: it was drawn under the bridge, and gas or the
+psychic dominator's wave on the deck, which reach by height, passed it by. The end of a
+leap did the same, and so did a unit that a map or a script sets on the deck. And once units
+stand at the deck's height, nothing there would crush or be crushed any more, as the engine's
+`IsAtGroundLevel` measures from the ground too.
+Upstream's development branch still has the fault (December 2026).
+Decision: patch 0050 gives the engine's `Util` a `CenterOfSubCell` that asks the cell's
+layer, as `BetweenCells` beside it has done all along, and uses it wherever a unit comes to
+rest or is created. `IsAtGroundLevel` takes a layer on which units may rest for the ground.
+And the two layers whose cells a map's rules lay out lay them as they are made, no longer as
+the world loads, when the map's units may come first. What of ours works by area asks
+`Surface` how high a place lies.
+Rejected: a mend in the mod. `SetPosition` isn't virtual, and `Mobile` is every unit's; a
+trait of ours that lifted units back would do so a tick late and fight the next move. Our
+effects alone could tell the deck by the cell's layer, but the unit would still be drawn
+under the bridge. Also that a map's units wait until the layers are laid: they would then
+come after the resources in our mod's world, which would lie under the map's buildings.
+Consequences: the test map `high-bridge` brings units onto a deck in each of these ways and
+has them crush there. Only ground cells are anyone's neighbours for the engine, so a unit on
+a deck still leaves the bridge to board a transport on it, from beneath, and a transport does
+to let its passengers out, which `docs/design/m5-skirmish.md` lists.
+The patch is fit for upstream as it is.
+
+## D-137 — An image's voxels are loaded with one kind of normals (2026-12-20, M5)
+Context: a voxel stores each normal as an index into one of two games' tables, and each of its
+sections names its own. The engine lights all the voxels of an actor by one normals palette.
+So a tank whose turret has one kind and whose barrel the other drew one of them black or wrongly
+lit, whichever palette its rules named. D-061's lint passed such images over, as no rule could
+mend them.
+Decision: `UniformVoxelCache`, a world trait of ours, loads the voxels in place of the
+engine's `VoxelCache`. Where an image has both kinds, it turns Tiberian Sun's normals into the
+nearest of Red Alert 2's, whose table is the finer one (244 directions to 36): none turns by as
+much as eight degrees. An image of one kind keeps it. The lint knows the rule, and asks for Red
+Alert 2's palette where an image has both.
+Rejected: one palette with both tables, as it has 256 entries and they need 280. Turning every
+voxel's normals into Red Alert 2's, so that the mod needs one palette: it would change the light
+of voxels that have it right. A palette for each voxel: the engine takes one for all that
+`RenderVoxels` draws, so each trait that adds a voxel to it would need a copy of ours. An engine
+patch: the mod can do without one, since the engine's renderer takes any `IModelCache`.
+Consequences: the engine's class is sealed, so ours repeats what it does, and an engine upgrade
+has to compare the two.
+
+## D-138 — A voxel's bounds say how large it is drawn (2026-12-20, M5)
+Context: each section of a voxel names a scale and its bounds. In the original the bounds decide
+how large it is drawn ([ModEnc](https://modenc.renegadeprojects.com/Voxel_bounds): the voxel is
+resized to fit their box), and the scale is only what the shifts of its animation are multiplied
+by. The engine draws each voxel as large as the scale says, and multiplies the shifts by it once
+more. Both come to the same at the usual scale of 1/12; a section of any other was drawn too
+large or too small, beside a build-up and a pedestal of the right size.
+Decision: `UniformVoxelCache` gives every section the usual scale as it loads it, and multiplies
+the shifts of its animation by its own scale over the usual one (`VoxelScale`), so its parts
+stay where they belong.
+Rejected: `RenderVoxels`' own `Scale` in the rules of each such actor: it is one for all the
+voxels of the actor, and nobody would notice the next one that needs it. A patch of the engine,
+where the mod can do without one.
+Consequences: a section is still drawn as large as its number of voxels, not exactly as its
+box. The two differ by less than a voxel where the bounds were made from the model, as the tools
+do.
+
+## D-160 — HD art stays in the game's palettes and file formats (2026-12-19, M6)
+Context: PLAN.md asks M6 to copy how the engine already loads HD art: RGBA PNG sheets
+(`PngSheetLoader`), with `PlayerColorShift` turning every pixel of a hue band to the player's
+hue. M6's first version did. Decision: an HD file is its classic file made larger, in the same
+format and the same palette. An upscaler that works in colour has each of its pixels brought
+back to the nearest entry that stands for the same as the classic pixel's: nothing, shadow,
+the player's colour, a colour that changes with the theatre, or a plain one. Why: the engine's
+own loaders read such a file and draw it with all that they have for classic art (player
+colours, shadows, cloaks, palette effects); one file serves every theatre, whose palettes
+differ; and it takes about a quarter of the texture memory for sprites, one byte a pixel instead
+of four, and about half for terrain, whose pixels have a byte of depth either way. Rejected:
+full colour, which keeps every colour that an upscaler makes, but takes no part in cloaks and
+palette effects, needs a file for each theatre's palette and, for the player's colour, a hue
+band that no other pixel may use, and takes 1,984 MiB for the sprites at x2 and 7,936 at x4, by
+the estimate of M6's first version; a mask texture for the player's colour and shaders of our
+own. Consequences: an upscaler's new colours fall back on the palette's. Whether that shows is
+for Wenbo to judge, who sees the same pictures both ways beside the comparison sheet.
+
+## D-161 — Upscalers on this Mac: Real-ESRGAN's ncnn build, Scale2x and MetalFX (2026-12-16, M6)
+Context: PLAN.md names `realesrgan-ncnn-vulkan` and PyTorch on MPS as candidates, and MetalFX
+spatial upscaling at run time. Decision: the prototype compares Real-ESRGAN's ncnn build with
+two of its bundled models (`realesrgan-x4plus-anime`, `realesr-animevideov3`), an in-house
+Scale2x on palette indices (exact, no new colours, the "crisp pixel art" style), and MetalFX
+spatial upscaling of the composed classic frame through `YRMetalFX` and the tool
+`yr-metalfx-upscale`, the code the run time would use. The ncnn build is a universal binary
+that runs on the GPU through MoltenVK, in the worktree's `build/upscalers/`; nothing needs
+`sudo`, and Gatekeeper is left alone. Rejected: PyTorch on MPS, which runs the same networks
+for a far larger install and no gain in quality. Consequences: CREDITS lists the tools;
+STATUS's Toolchain their versions.
+
+## D-162 — HD art comes in two styles, and a setting chooses (2026-12-19, M6)
+Context: the art style is Wenbo's call. He saw the comparison sheet and, beside it, the pairs
+in the palette's and in the models' own colours. Decision, his: both of Real-ESRGAN's models.
+The natural style has everything from `realesr-animevideov3`. The crisp style has units and
+buildings from `realesrgan-x4plus-anime`, on the natural style's ground, since the anime model
+draws grass as cracks. The HD setting so has three values: classic, natural and crisp. What
+belongs to neither unit, building nor ground (effects, cameos) is the natural style's in both,
+so only the crisp style's units and buildings are made a second time. Rejected: MetalFX, which
+is soft, though it needs neither files nor memory for art; Scale2x, which only rounds the steps
+of the classic outline. Consequences: the batch makes about as many files again as there are for
+units and buildings, and takes as much room on the disk for them. In memory there is one
+style at a time, so D-160's figures stand.
 
 ## D-240 — A script of ours has the packaged game draw with Metal (2026-12-19, M11)
 Context: the engine picks its renderer before it loads a mod, and draws with OpenGL unless

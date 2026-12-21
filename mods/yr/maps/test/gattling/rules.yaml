@@ -23,6 +23,8 @@ gattest:
 		HP: 100000
 	Mobile:
 		Speed: 40
+	Passenger:
+		Weight: 3
 	Gattling:
 		Condition: gattling
 		Stages: 30, 60, 90, 120
@@ -96,6 +98,11 @@ gattling.controller:
 	Inherits: ^Mastermind
 	MindController:
 		Capacity: 1
+
+# Room for the gattling.
+lcrf:
+	Cargo:
+		MaxWeight: 12
 
 # The targets outlast every case here.
 htnk:

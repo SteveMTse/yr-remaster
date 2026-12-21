@@ -80,7 +80,7 @@ VERDICTS_WITH_REASONS = (
 
 @pytest.mark.parametrize("name", VERDICTS_WITH_REASONS)
 def test_load_takes_each_verdict_by_the_name_the_listing_prints(name: str) -> None:
-    (entry,) = load_explained(f'[[explained]]\nverdict = "{name}"\nreason = "r"\nkey = "K"\n')
+    (entry,) = load_explained(f'[[explained]]\nverdict = "{name}"\nreason = "r"\nsubject = "t"\nkey = "K"\n')
     assert f"| {name} |" in render_private([Finding(entry.verdict)])
 
 
@@ -101,6 +101,19 @@ def test_load_rejects_a_key_that_names_every_key(keys: str) -> None:
     """As with no name at all, its reason would cover keys nobody has looked at."""
     with pytest.raises(ExplanationError, match=r"entry 1: key \*+ names every key"):
         load_explained(f'[[explained]]\nverdict = "unmapped"\nreason = "r"\n{keys}\n')
+
+
+@pytest.mark.parametrize(
+    "entry, message",
+    [
+        (f'verdict = "unmapped"\nsubject = "{WEAPON_SECTIONS}"', "an unmapped entry must name a key"),
+        ('verdict = "unmatched"\nkey = "Warhead"', "an unmatched entry must name a subject"),
+    ],
+)
+def test_load_rejects_a_name_that_its_whole_verdict_shares(entry: str, message: str) -> None:
+    """Every unused key of a weapon has that kind of section, every weapon that isn't in ours that key."""
+    with pytest.raises(ExplanationError, match=f"entry 1: {message}"):
+        load_explained(f'[[explained]]\nreason = "r"\n{entry}\n')
 
 
 def test_load_rejects_a_path_that_names_every_path() -> None:

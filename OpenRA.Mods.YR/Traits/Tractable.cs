@@ -10,6 +10,7 @@
 #endregion
 
 using System.Linq;
+using OpenRA.Mods.Cnc.Activities;
 using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Primitives;
@@ -239,8 +240,9 @@ namespace OpenRA.Mods.YR.Traits
 		}
 
 		// The beam lifts the vehicle only once what it was doing has ended. The engine lets nothing cut short a step
-		// between two cells, nor the drive out of a factory or back out of a bunker: lifted before its end, such a drive
-		// would go on once the vehicle is back on the ground, and put it back where the beam took it.
+		// between two cells, nor the drive out of a factory, and a vehicle drives clear of a bunker before anything else:
+		// lifted before its end, such a drive would go on once the vehicle is back on the ground, and put it back where
+		// the beam took it.
 		void TickStopping(Actor self)
 		{
 			// A vehicle drives from cell to cell, so something else moved it: a chronoshift or a script's teleport.
@@ -272,9 +274,16 @@ namespace OpenRA.Mods.YR.Traits
 		void Stop(Actor self)
 		{
 			// A harvest waits behind a new harvester's drive out of its factory, and the engine queues one behind an unloading
-			// that ends, cancelled or not.
+			// that ends, cancelled or not. One that is ending already was ended by the vehicle's owner, if not by the beam.
 			for (var activity = self.CurrentActivity; activity != null; activity = activity.NextActivity)
-				resumesHarvest |= activity is FindAndDeliverResources;
+			{
+				// A chronoshift has ended what there was, and waits for the vehicle's step. To cancel that again would drop the
+				// shift with it.
+				if (activity is Teleport)
+					return;
+
+				resumesHarvest |= activity is FindAndDeliverResources && !activity.IsCanceling;
+			}
 
 			self.CancelActivity();
 		}

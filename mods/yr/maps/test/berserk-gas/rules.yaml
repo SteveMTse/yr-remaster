@@ -1,8 +1,15 @@
 World:
 	LuaScript:
-		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, berserk-gas.lua
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/bridge-test.lua, berserk-gas.lua
 	MissionData:
 		Briefing: Regression test for the chaos drone's berserk gas. Runs by itself and writes its results to lua.log.
+	# The deck of a high bridge, four steps above the ground, which isn't drawn.
+	ElevatedBridgeLayer:
+	ElevatedBridgePlaceholder:
+		Location: 58,-3
+		Orientation: X
+		Length: 6
+		Height: 4
 
 # The units the gas sends berserk are tanks, a bus and a harvester, all armoured as the map's gas expects and strong
 # enough to outlive every shot a case sees. The drones are as strong, so that the berserk units beside them can't kill
@@ -21,6 +28,19 @@ htnk:
 		HangDistance: 1536
 		AirborneHeight: 832
 
+# A tank that never picks a target by itself, as units are whose rules say so.
+htnk.passive:
+	Inherits: htnk
+	-AutoTarget:
+	-AutoTargetPriority@DEFAULT:
+	-AutoTargetPriority@ATTACKANYTHING:
+	AttackMove:
+		-AssaultMoveCondition:
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk
+
 # A berserk tank fires at the Magnetron that holds it.
 tele:
 	Health:
@@ -29,6 +49,11 @@ tele:
 bus:
 	Health:
 		HP: 3000
+	Armor:
+		Type: Heavy
+
+# The sentry guns in the gas are armoured like the tanks, so that it is what a building lacks that keeps the gas off.
+nalasr:
 	Armor:
 		Type: Heavy
 

@@ -95,6 +95,37 @@ stand-ins. A stage weapon that our rules don't define is written into the import
 weapon that inherits the stand-in it replaces, so that it has its projectile and warheads, and the
 weapon rows then give it the original's numbers, as they give every weapon.
 
+## Its look
+
+The cannon's pedestal is a sprite and its turret a voxel model, as the flak cannon's, the sentry gun's,
+the patriot launcher's and the grand cannon's are. The engine gives a building's whole sprite the
+depth of its front walls, which suits a house but not a pedestal: the top of each of these pedestals
+was drawn over the turret that stands on it. `BringsVoxelsForward` draws a building's voxels at least
+as near to the viewer as a point in front of its middle: its pedestal's front corner. It adds an
+empty model as far behind the building's middle, since the engine brings an actor's voxels forward by
+as much as the furthest of them reaches back. The turret keeps its place, its shadow and its muzzle.
+
+Rejected: a turret further south or higher up, which moves its muzzle and its shadow too; a pedestal
+with less depth, whose feet the ground then covers; a patch of the engine, where the mod can do
+without one.
+
+A voxel is drawn as large as its bounds say, as in the original, whatever scale its sections name
+(D-138). So the gun has the size that it has in the last picture of its build-up, which shows where it
+stands on its pedestal, too.
+
+The two gattlings' muzzles are set by eye, each gun's at the end of its own barrels, which fire in
+turn. They stand in the stand-ins' `LocalOffset`, so a change shows only after the next import.
+
+A muzzle flash has the depth of its muzzle. So a gun that fired away from the viewer hid half of its
+flash behind the barrel, and one that fired towards the viewer all of it, upstream's tanks included.
+The templates that give a type its flash now draw it nearer the viewer by more than any barrel reaches
+(`sequences/defaults.yaml`).
+
+No map's case can see any of this. The five buildings, both gattlings and the tanks' flashes were looked
+at in frames, in eight facings each, and the buildings as they are built, damaged and sold. That showed the
+grand cannon's pedestal gone once it was badly damaged: upstream's offset of that picture lacks its depth,
+so the ground covered it. Whatever comes later with a voxel turret or a flash has to be looked at so.
+
 ## Edge cases
 
 | Edge | What happens | Why | Case |
@@ -113,6 +144,7 @@ weapon rows then give it the original's numbers, as they give every weapon.
 | A temporal beam holds it while it fires | The rate and stage stay until the hold ends | Paused on the frozen condition | `held-keeps-rate` |
 | The cannon's power falls low | It stops firing, and its rate falls | Its attack pauses on low power | `cannon-low-power` |
 | It fires from a tank bunker | It spins up as in the open | The bunker leaves it in the world to fire with its own attack (D-104) | `gattling-inside`, on the bunker's map |
+| A transport takes it aboard while it fires | Its rate falls, though its attack goes on aiming at a target in range | Out of the world nothing fires, so it doesn't count as aiming | `spins-down-aboard` |
 | It dies, or is sold | Nothing of the rate outlives it | The trait goes with the actor | none |
 | Its rules give stage ends that don't rise, or no stages | The rules don't load | `Gattling` checks them | unit tests |
 
@@ -142,6 +174,8 @@ weapon rows then give it the original's numbers, as they give every weapon.
   rules' loading. In the freeze lint's list, paused by the frozen condition (D-052).
 - **`GattlingProperties`** (`OpenRA.Mods.YR/Scripting/GattlingProperties.cs`): `GattlingStage`, the
   stage counted from one, for test maps and missions.
+- **`BringsVoxelsForward`** (`OpenRA.Mods.YR/Traits/Render/BringsVoxelsForward.cs`): `Distance`, how
+  far in front of the building's middle its voxels are drawn at least. Drawing only.
 - **`[[gattling]]`** (`tools/import/ini_mapping.toml`, `tools/import/rules_from_ini.py`): the row's
   trait, its lists, and the stand-in armaments it copies; tests in
   `tests/tools/test_gattling_import.py`.

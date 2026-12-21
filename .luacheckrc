@@ -18,6 +18,18 @@ read_globals = {
 -- A map script's own functions and tables are top-level globals by the engine's convention.
 allow_defined_top = true
 
+-- One list of the names in all the lists given.
+local function join(...)
+	local names = { }
+	for _, list in ipairs({ ... }) do
+		for _, name in ipairs(list) do
+			names[#names + 1] = name
+		end
+	end
+
+	return names
+end
+
 -- The test maps' shared helper defines TestMap; the test-map scripts only read it.
 files["mods/yr/maps/test"] = { read_globals = { "TestMap" } }
 
@@ -40,31 +52,27 @@ files["mods/yr/maps/test/drone"] = { read_globals = drone }
 files["mods/yr/maps/test/gattling"] = { read_globals = drone }
 files["mods/yr/maps/test/tank-bunker"] = { read_globals = drone }
 files["mods/yr/maps/test/tractor-beam"] = { read_globals = drone }
-files["mods/yr/maps/test/berserk-gas"] = { read_globals = drone }
-files["mods/yr/maps/test/virus-cloud"] = { read_globals = drone }
 files["mods/yr/maps/test/disc-drain"] = { read_globals = drone }
+
+-- And for the one the maps with a high bridge share, which uses the drone's helper.
+files["mods/yr/scripts/bridge-test.lua"] = { read_globals = { "CreateHoldingFire" } }
+local bridge = { "DeckLayer", "OnDeck", "CreateOnDeck" }
+files["mods/yr/maps/test/high-bridge"] = { read_globals = join(drone, bridge) }
+files["mods/yr/maps/test/berserk-gas"] = { read_globals = join(drone, bridge) }
+files["mods/yr/maps/test/virus-cloud"] = { read_globals = join(drone, bridge) }
 
 -- And for the one the legionnaire's two maps share, which uses the drone's helper.
 files["mods/yr/scripts/chrono-test.lua"] = { read_globals = { "TestMap", "CreateHoldingFire" } }
-local chrono = { "Tester", "Enemy", "Neutral", "TargetOffset", "EraseTicks", "HoldWindow", "SettleDelay", "HoldDelay",
-	"OrderDelay", "CreateLegionnaire", "WhenMoved", "WhenReleased" }
-for _, name in ipairs(drone) do
-	chrono[#chrono + 1] = name
-end
+local chrono = join(drone, { "Tester", "Enemy", "Neutral", "TargetOffset", "EraseTicks", "HoldWindow", "SettleDelay",
+	"HoldDelay", "OrderDelay", "CreateLegionnaire", "WhenMoved", "WhenReleased" })
 files["mods/yr/maps/test/chrono"] = { read_globals = chrono }
 files["mods/yr/maps/test/chrono-hold"] = { read_globals = chrono }
 
 -- And for the one the mind-control maps share; the maps also read the legionnaire's helper and the drone's.
 files["mods/yr/scripts/mind-control-test.lua"] = { read_globals = { "TestMap" } }
 local mindControl = { "TakeTimeout", "RefuseDelay", "Whereabouts", "WhenOwnedBy", "WhileOwnedBy", "TakeThen" }
-local control = { }
-for _, list in ipairs({ mindControl, chrono }) do
-	for _, name in ipairs(list) do
-		control[#control + 1] = name
-	end
-end
-files["mods/yr/maps/test/mind-control"] = { read_globals = control }
-files["mods/yr/maps/test/psychic-dominator"] = { read_globals = control }
+files["mods/yr/maps/test/mind-control"] = { read_globals = join(mindControl, chrono) }
+files["mods/yr/maps/test/psychic-dominator"] = { read_globals = join(mindControl, chrono, bridge) }
 
 -- And for the one the grinder's two maps share, which uses the mind-control helper's Whereabouts; the maps also
 -- read that helper's waits for a unit to change hands.
@@ -83,20 +91,11 @@ files["mods/yr/maps/test/slave-miner"] = { read_globals = slaveMiner }
 files["mods/yr/maps/test/slave-miner-seek"] = { read_globals = slaveMiner }
 
 -- The hands map also sends a miner into a grinder with the grinder maps' helper, and waits as long as they do.
-local slaveMinerHands = { "GrindThen", "ReadyTimeout" }
-for _, name in ipairs(slaveMiner) do
-	slaveMinerHands[#slaveMinerHands + 1] = name
-end
-files["mods/yr/maps/test/slave-miner-hands"] = { read_globals = slaveMinerHands }
+files["mods/yr/maps/test/slave-miner-hands"] = { read_globals = join(slaveMiner, { "GrindThen", "ReadyTimeout" }) }
 
 -- The genetic mutator's map reads the mind-control helper's waits and the drone's helper, but not the legionnaire's,
 -- and so names its players and delays itself.
-local mutation = { }
-for _, list in ipairs({ mindControl, drone }) do
-	for _, name in ipairs(list) do
-		mutation[#mutation + 1] = name
-	end
-end
+local mutation = join(mindControl, drone)
 -- Its mutator, an actor the map places, changes hands in one case.
 mutation.Mutator = { fields = { Owner = { read_only = false } } }
 files["mods/yr/maps/test/genetic-mutation"] = { read_globals = mutation }

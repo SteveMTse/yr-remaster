@@ -474,6 +474,17 @@ def test_main_reports_missing_art_rules(tmp_path: pathlib.Path, capsys: pytest.C
     assert capsys.readouterr().err.startswith("sequences_from_art: ")
 
 
+def test_main_names_a_list_in_another_encoding(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    options = write_inputs(tmp_path)
+    broken = tmp_path / "list.toml"
+    broken.write_bytes(b"# \xfc\n")
+    assert s.main(options) == 1
+    assert not output(tmp_path).parent.exists()
+    assert capsys.readouterr().err == f"sequences_from_art: {broken}: not UTF-8 text, at byte 2\n"
+
+
 def test_main_names_a_buildings_file_that_isnt_an_shp(
     tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

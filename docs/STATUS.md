@@ -11,10 +11,12 @@ _Claude Code updates this file at the end of every session and every milestone._
   infantry and its power, is finished and up for merge ([report](reports/M4d.md)). M0 to M3
   are merged into `main` (PRs #3 to #24).
 - **Branch:** `m4d-yuri-infantry`, on `main`.
-- **In parallel (D-087):** M4e, M4f, M4g, M5 and M6 are under way, each on a branch of its
-  own from M4d's, in worktrees under the main checkout's git-ignored `build/worktrees/`. They
-  merge in the order M4d, M5's first part (#39), M4e, M4f, M4g, then the rest of M5; M6's
-  batch waits for Wenbo's pick of upscaler.
+- **In parallel (D-087):** M4e, M4f and M4g are finished and up for merge too, with M5's first
+  part, as one stack of PRs: M4d (#40), M5a (#39, #41, #42), M4e (#43 to #45), M4f (#46 to
+  #50) and M4g (#51 to #53), then M6a's three (#54 to #56) and M5's second part. They merge in
+  that order. M5 and M7 go on, each on a branch of its own in worktrees under the main
+  checkout's git-ignored `build/worktrees/`. Wenbo has picked M6's art styles (D-162), so its
+  batch can follow.
 - **The pause of 16 to 18 December:** Wenbo paused all work to save the plan's allowance, and
   started it again on the evening of 18 December. In between, the local models worked through
   a queue of their own, on drafts for M4e to M11 and reviews of committed code. None of it
@@ -37,9 +39,9 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M2 | Engine, yr skeleton, importers | ✅ merged (#5) | [M2](reports/M2.md) |
 | M2b | Metal renderer in Swift (D-013, D-014) | ✅ merged (#6–#14) | [M2b](reports/M2b.md) |
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
-| M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d up for merge; M4e to M4g in progress, in parallel (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md) |
-| M5 | Skirmish complete + fidelity | 🟡 in progress, beside M4 (D-087) | |
-| M6 | HD art | 🟡 in progress, beside M4 (D-087); waits for your pick of upscaler | |
+| M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
+| M5 | Skirmish complete + fidelity | 🟡 M5a (#39, #41, #42) and M5b up for merge, beside M4 (D-087) | [M5a](reports/M5a.md), [M5b](reports/M5b.md) |
+| M6 | HD art | 🟡 M6a up for merge (D-087); M6b next, in the two styles you picked (D-162) | [M6a](reports/M6a.md) |
 | M7 | Campaign framework + YR Allied | ⬜ | |
 | M8 | YR Soviet campaign | ⬜ | |
 | M9 | RA2 Allied campaign | ⬜ | |
@@ -90,9 +92,10 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
       The sixth approves the three parts, and its smaller findings are fixed
 - [ ] M5a: three stacked PRs, to be merged together and in order once M4d is on `main`: #39, then
       the later reviews' fixes on `m5a-2-every-key` and `m5a-3-fifth-review`
-- [ ] M5b, on `m5b-combat-checks` (it stacks on #39): the combat map (`cases.lua`, `combat.lua`),
-      `tools/fidelity/combat.py`, the report's renderers and the `combat` subcommand. All 54 duels
-      pass; its second review's fixes to commit, then part 3 of M5a to merge in, its report, its PR
+- [x] M5b, on `m5b-combat-checks`: the combat map (`cases.lua`, `combat.lua`), `tools/fidelity/combat.py`,
+      the report's renderers and the `combat` subcommand; four reviews and their fixes
+- [x] M5b: the map and its three breaks on the stack's last build; [report](reports/M5b.md); PR on
+      `m6a-3-batch-memory`
 - [ ] M5c to M5f
 
 ## M4e tasks
@@ -117,7 +120,7 @@ later reviews' fixes and the [report](reports/M4e.md)).
        each case shown to fail under a break, or named in the report where none can show it;
        the mutator and the sensor added to `yuri-infantry`'s crew check
  - [x] Every commit checked; screenshots; four independent reviews and their fixes; report
- - [ ] Every test map once on the whole stack, at M4g's tip
+ - [x] Every test map once on the whole stack, at M4g's tip ([M4g's report](reports/M4g.md))
  - [ ] PRs merged in order once M4d and M5a are on `main`, CI is green and every test map has passed
        at M4g's tip; `make import` after part 1 and again after part 3
 
@@ -150,21 +153,57 @@ bunker, the submarine and its missile, and ships' repair at a naval yard. It is 
 
 ## M4g tasks
 
-Branch `m4g-effects`, built in parallel with M4d's last steps (D-087).
+M4g, the effects left behind (D-087): the chaos drone's gas, the virus's poison cloud and the
+floating disc's drain. It is finished ([report](reports/M4g.md)) and goes up as three stacked
+PRs on M4f's, to be merged in order: `m4g-1-berserk-gas`, `m4g-2-virus-cloud` and
+`m4g-effects`.
 
-- [x] Design notes `design/berserk-gas.md`, `design/virus-cloud.md` and
-      `design/disc-drain.md`, each edge case with its test-map case; D-120 to D-127
-- [ ] Interfaces as compiling stubs; the core tests
-- [ ] The berserk gas: its warhead, the berserk unit, the area fire, the lint; the
-      chaos drone
-- [ ] The poison cloud: the gas, its warheads; the virus
-- [ ] The drain: its warhead, the drainable buildings; the floating disc
-- [ ] Importer rows: the gas's time, the poison cloud, the drainable buildings, the
-      effect images
-- [ ] Test maps `berserk-gas`, `virus-cloud` and `disc-drain`, each case shown to fail
-      when what it checks is broken
-- [ ] Every commit built and tested on its own; every test map on the last commit
-- [ ] Screenshots; the independent reviews and their fixes; report; PR
+- [x] The berserk gas (`CAOS`): design note `design/berserk-gas.md`, D-120 and D-121; the gas's
+      warhead, the berserk unit, the area fire, the lint and their tests; the importer's rows for
+      its time and its immunities; the drone and the AI's lists; test map `berserk-gas`
+- [x] The poison cloud (`VIRUS`): design note `design/virus-cloud.md`, D-122 and D-123; the gas
+      puffs, their motion and their cell's damage, their tests; the importer's `[[gas]]` and
+      `[[effect]]` rows, D-126 and D-128; test map `virus-cloud`
+- [x] The drain (`DISK`): design note `design/disc-drain.md`, D-124, D-125 and D-127; the drain's
+      warhead and the drainable buildings, their tests; the importer's `[[drain]]` row; the disc,
+      its dome and the AI's lists; test map `disc-drain`
+- [x] A template's heirs that don't want it are reported (D-129); the slaves that a beam or the gas
+      interrupts as they unload go back to work, two more cases of `slave-miner`
+- [x] Each case that a break of the rules can fail fails under its break, 42 of them; the rest are
+      named in the report
+- [x] Every commit built and tested on its own; CI's own targets at each part's tip; every
+      self-checking map of the mod once on M4's whole stack, 49 maps
+- [x] Screenshots; five independent reviews and their fixes; report
+- [ ] The three PRs merged in order, after M4f's; `make import` after each
+
+## M6 tasks
+
+M6, the HD art pipeline, runs beside M4 (D-087), in two parts with Wenbo's pick of the art
+style between them ([design](design/hd-art.md)).
+
+M6a, the pipeline and the pick ([report](reports/M6a.md)), goes up as three stacked PRs on
+M4g's: `m6a-1-formats`, `m6a-2-palette-way` and `m6a-3-batch-memory`.
+
+- [x] Design note `design/hd-art.md` and the format spec `design/classic-art-formats.md`
+- [x] Decoders (PAL, SHP, TMP), Scale2x, colour maths, scenes, sheet, upscaler adapters and the
+      prototype driver, with tests on synthetic sprites
+- [x] Real-ESRGAN's ncnn build in `build/upscalers/`; MetalFX tool `yr-metalfx-upscale`
+- [x] First sheet, 16 December; the first review found its frames misplaced, its edges coarse
+      and its batch able to keep old art, so **it is not to be judged by**
+- [x] The review's fixes; HD art stays in the game's palettes and formats (D-160); estimate of
+      the texture memory at x1, x2 and x4
+- [x] The second review's fixes; the new sheet of 19 December, with a walk cycle, and beside it
+      the same pictures in the models' own colours
+- [x] The third and fourth reviews and their fixes; report
+- [ ] The three PRs merged in order, after M4g's
+- [x] **Wenbo's pick, 19 December:** two styles and a setting that chooses (D-162)
+
+M6b, the batch and the run time, for both styles:
+
+- [ ] Batch and its list of files; the world's render scale (engine patch 0060); HD sprites and
+      terrain (0061); the setting with its three values
+- [ ] Player colour and edges in HD (screenshots); texture memory measured at x2 and x4
+- [ ] Reviews, report, PR
 
 ## M11 tasks
 
@@ -195,9 +234,6 @@ rest waits for the campaigns and for M6's art.
 
 - **The dominator and a submarine under water** (open question 8 of the design note): no map
   that carries the power has water yet; M5's skirmish maps will.
-- **Voxels whose normals mix both kinds** (D-061): one palette lights all of an actor's
-  voxels, so part of such an image is lit wrong until the voxels' normals are converted to
-  one kind as they load.
 - **Mind control's sounds**, the dominator's warnings and EVA notifications: M5, with the
   faithfulness pass.
 - **Units that upstream leaves without `MindControllable`**: M5's faithfulness pass compares
@@ -231,8 +267,6 @@ rest waits for the campaigns and for M6's art.
 
 ## Blockers / waiting on Wenbo
 
-- **M6's upscaler and style:** its batch waits for your pick, as PLAN.md asks. The comparison
-  sheet of 16 December placed some images wrongly, so pick from the new one that M6 sends.
 - **`make import` after pulling `main`:** since M4c, `make` requires the lobby's flags
   image, which the import writes from your files.
 - **The Yuri flag's layout (D-082),** a visual choice: the original's icon keeps its emblem
@@ -273,4 +307,5 @@ Checked 2026-12-11 on the MacBook Pro (Apple M5 Max, 64 GB).
 | ShellCheck / Luacheck / Lua | 0.12.0 / 1.2.0 / 5.5.1 (`luac -p` for `make check-scripts`) | |
 | LM Studio / `lms` | 0.4.30+2, server on `localhost:1234` | |
 | Model | `qwen4-35b-a3b-uncensored`, loaded with 128k context, 1 slot (D-010) | reasoning model; ~37 GiB resident |
+| HD upscalers (M6) | `realesrgan-ncnn-vulkan` 20220424 (Real-ESRGAN v0.2.5.0, universal), in a worktree's `build/upscalers/`; MetalFX through `yr-metalfx-upscale` (Swift package, macOS 15 API) | checked 2026-12-16; D-161 |
 | Other delegation machines | MacBook Pro (2) at `MacBook-Pro-2.local:12345` (Qwen 35B, 8K, 4 slots); Mac mini at `wenbo-mac-mini-2024.local:1234` (Gemma 26B, 8K, 4 slots) | all three LM Studios are linked, so any server reaches any loaded model; see `docs/LOCAL_LLM.md`; checked 2026-12-12 with `lms ps` |

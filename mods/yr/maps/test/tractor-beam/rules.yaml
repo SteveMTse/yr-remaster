@@ -90,7 +90,23 @@ harv:
 	Harvester:
 		BaleUnloadDelay: 25
 
+# stopped-miner-stays' miner takes seconds over a step, so that the beam hits it in the one its owner stops it in.
+beamslowminer:
+	Inherits: harv
+	RenderSprites:
+		Image: harv
+	RenderVoxels:
+		Image: harv
+	Mobile:
+		Speed: 20
+
 smin:
+	Inherits@testlift: ^TestLift
+	Health:
+		HP: 100000
+
+# drone-does-not-leap's drone outlasts its case.
+dron:
 	Inherits@testlift: ^TestLift
 	Health:
 		HP: 100000

@@ -11,7 +11,6 @@
 
 using System;
 using OpenRA.Mods.Common.Traits;
-using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Traits
 {
@@ -19,7 +18,7 @@ namespace OpenRA.Mods.YR.Traits
 		"while the building takes no one in for a while, as while it is held: units ordered in wait at its door until it is",
 		"no longer paused. Disable it while the building is built or sold, by its make animation's condition: units ordered",
 		"in then give up.")]
-	public class GrinderInfo : PausableConditionalTraitInfo, IRulesetLoaded
+	public class GrinderInfo : PausableConditionalTraitInfo
 	{
 		[FieldLoader.Require]
 		[Desc("The percentage of its worth a human player is paid for a unit with no value of its own. A computer player is",
@@ -29,8 +28,10 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("Sounds played at the grinder as a unit goes in, one picked at random.")]
 		public readonly string[] Sounds = Array.Empty<string>();
 
-		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo ai)
+		public override void RulesetLoaded(Ruleset rules, ActorInfo ai)
 		{
+			base.RulesetLoaded(rules, ai);
+
 			if (RefundPercent < 0)
 				throw new YamlException($"{ai.Name}: {nameof(RefundPercent)} must be at least 0, but was {RefundPercent}.");
 		}

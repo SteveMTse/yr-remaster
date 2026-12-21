@@ -78,10 +78,11 @@ here, and which types his files make immune or safe from berserk units is the im
     armaments' longest range without one, that its player can see, that one of its
     enabled armaments can hit when forced, that is neither itself nor of a type in its
     `InvalidTargets` (`BerserkFriendly`), and that one of its enabled `AutoTargetPriority`
-    traits takes by target type, whatever their relationships. It takes the highest
-    priority, then the nearest, then the lowest actor id (so that no order of the actor
-    map decides), and attacks it as a forced attack
-    that may move.
+    traits takes by target type, whatever their relationships. An actor that never picks a
+    target by itself, as the demolition truck, has no such trait: it takes the types that
+    `DefaultTargets` names, those that upstream's armed units take. It takes the highest
+    priority, then the nearest, then the lowest actor id (so that no order of the actor map
+    decides), and attacks it as a forced attack that may move.
   - `WithColoredOverlay@berserk` tints it.
 - When `berserk` runs out, `Berserkable` stops the actor as a stop order does, since a
   cancelled attack leaves a turret firing on its target while it stays in range, and the
@@ -105,10 +106,14 @@ here, and which types his files make immune or safe from berserk units is the im
   bursts it no more often than attacking does. The two keep their own time, though: a
   drone that has just attacked can deploy at once, and the second burst lengthens what it
   reaches only to the longer of its two times, as a second drone's would. The deploy
-  bursts at the drone's centre, the attack's `AreaFire` at the centre of its cell: the
-  same point while the drone stands, as it does once it has turned to deploy.
+  bursts at the drone's centre, the attack's `AreaFire` at the centre of its cell, on the
+  ground or on the deck of a high bridge (`Surface`): the same point while the drone stands,
+  as it does once it has turned to deploy.
 - The gas's animation plays where it detonates (`CreateEffect`), whatever stands there
-  (`ImpactActors: false`).
+  (`ImpactActors: false`). It lies on the ground (`ZRamp: 1`), as upstream's ring of the ion
+  storm does, which is the same file: standing up, as upstream's wave did, it loses its lower
+  part to the terrain in front. The wave is upstream's, so Yuri's and Yuri Prime's lies on the
+  ground now too.
 
 ## Edge cases
 
@@ -126,13 +131,16 @@ here, and which types his files make immune or safe from berserk units is the im
 | The time runs out | It stops its attack and obeys again | `Berserkable` stops it on disable | `berserk-ends` |
 | A harvester's time runs out | It goes back to work, as when it is made | The gas cancelled its harvest, and `Harvester` has no idle hook to resume it, so `Berserkable` queues the search on disable | `harvester-back-to-work` |
 | An enslaved slave's time runs out | It goes back to its miner's work, and comes in when the miner calls | `SlaveChild` gives an idle slave its work; with `SearchOnCreation: false` its `Harvester` gets no search of its own, which would never end | `berserk-slave`, in `slave-miner` |
+| A slave's time runs out as it unloads | The same | The end cuts the engine's dock sequence short, which then queues that endless search all the same; `SlaveHarvest` drops it | `berserk-unloading`, in `slave-miner` |
 | The gas gives a unit's armour no share | Unaffected, neither for no time nor for good | A time of nothing grants nothing | `no-time-no-berserk` |
 | A unit under the iron curtain is in the gas | Unaffected | The curtain's damage modifier of 0 scales its time to nothing | `iron-curtain-no-berserk` |
 | A second, longer hit lands | It stays berserk until the longer ends | Timed tokens, no caps | `longer-hit-extends` |
 | A second, shorter hit lands | The first's time stands | Same | `shorter-hit-keeps-time` |
 | A `BerserkFriendly` unit stands nearer than any other | Never attacked by a berserk unit | `InvalidTargets` | `berserk-friendly-spared` |
 | Nothing it can hit is in reach | It stands, refusing orders | No target | `unarmed-stands` |
-| An enslaved slave is berserk, or a slave miner that looks for ore | The slave goes on with its miner's work, and the miner goes on looking; it comes to its senses as it deploys | Neither waits for an order, so neither is idle, and a building can't go berserk | none |
+| A unit that never picks a target by itself goes berserk | It attacks the nearest unit or defence | `DefaultTargets` | `picks-without-priorities` |
+| A drone gasses units on the deck of a high bridge | Whoever is on the deck beside it goes berserk, and nobody under the bridge | `AreaFire` bursts on the surface its firer stands on | `on-high-bridge` |
+| An enslaved slave is berserk, or a slave miner that looks for ore | The gas stops either. The slave goes back to its miner's work as soon as it has nothing to attack, and the miner looks for ore again once it has had nothing to do for its kick's delay, berserk or not; it comes to its senses as it deploys | Both go to work without an order, and a building can't go berserk | none |
 | The drone dies after gassing | The berserk lasts its time | The tokens outlive their source | `drone-death-keeps-berserk` |
 | A berserk unit dies | Nothing more | The actor is gone | none |
 | A berserk unit is taken by mind control | It stays berserk, now attacking its new owner's units too | The condition is the actor's | `controlled-stays-berserk` |
@@ -144,7 +152,7 @@ here, and which types his files make immune or safe from berserk units is the im
 | A temporal beam holds a berserk unit | It stops attacking; its time runs on | Attacks and `Berserkable` pause while frozen | `frozen-berserk-pauses` |
 | A transport with passengers is gassed | The transport goes berserk; its passengers are untouched | Passengers aren't in the world | `passengers-untouched` |
 | A berserk transport | Refuses to unload | Every order refused | none: a script can't give an order |
-| An aircraft or a rocketeer flies over the gas, or a helicopter stands in it | Unaffected | Vehicles, soldiers and ships inherit `^Berserkable`; an aircraft doesn't, landed or not, and the rocketeer, which never lands, gives it up | none |
+| An aircraft or a rocketeer flies over the gas, or a helicopter stands in it | Unaffected | Vehicles, soldiers and ships inherit `^Berserkable`; an aircraft doesn't, landed or not, and the rocketeer, which flies as they do, gives it up | none |
 | A dolphin or a giant squid is in the gas | Unaffected | Upstream's rules build each as an actor of its own, not as a ship, so neither inherits `^Berserkable` | none |
 | The drone deploys | It releases the gas at once | `GrantTimedConditionOnDeploy` | `deploy-releases-gas`, through `OrderTimedDeploy` |
 
@@ -155,8 +163,8 @@ here, and which types his files make immune or safe from berserk units is the im
   actor out of the world and back, which notifies every trait that watches the world.
 - **A berserk timer of our own** in `Berserkable` (D-120): `ExternalCondition` already keeps
   timed grants, the longer one winning, and shows them to the condition-timer bars; a
-  timer of our own would only add the original's negative damage, which shortens the
-  time, and no weapon of the original's has it.
+  timer of our own would only add the original's negative damage, by which a hit shortens
+  the time.
 - **Swapping armaments** for berserk copies that fire at every relationship unforced, so
   that `AutoTarget` does the choosing: every armed unit would need a second set of
   armaments, and `AutoTargetPriority`'s relationships would still exclude allies.
@@ -230,8 +238,9 @@ here, and which types his files make immune or safe from berserk units is the im
 ## Test maps
 
 `berserk-gas`, with the cases above. The map gives its own drone weapon and the gassed
-units its own numbers (time, reach, armour), each different from the import, so no case
-depends on it; each case is shown to fail under a break of the rules.
+units its own numbers (time, reach, armour), so no case depends on the import. Each case is
+shown to fail under a break of the rules, but for those that only the game's code decides,
+which M4g's report names.
 
 ## Open questions
 

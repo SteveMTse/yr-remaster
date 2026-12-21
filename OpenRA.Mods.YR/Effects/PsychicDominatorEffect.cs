@@ -127,7 +127,12 @@ namespace OpenRA.Mods.YR.Effects
 				var side = Side(actor, mindControllable);
 				mindControllable.UnlinkMaster(actor, mindControllable.Master);
 				if (side != owner)
+				{
+					// What the unit was doing for its former owner ends, as it does under a controller: a repair at that
+					// owner's depot would go on, and that owner would go on paying for it.
+					actor.StopActing();
 					actor.ChangeOwner(owner);
+				}
 
 				if (string.IsNullOrEmpty(info.TakenCondition))
 					continue;
@@ -145,7 +150,7 @@ namespace OpenRA.Mods.YR.Effects
 
 		/// <summary>
 		/// Whether the power may take <paramref name="actor"/> for <paramref name="owner"/>: it is alive, isn't a building,
-		/// stands on the ground or the water, has a MindControllable that is neither disabled nor paused, and either is on
+		/// is on the ground, the water or a high bridge, has a MindControllable that isn't disabled or paused, and either is on
 		/// the side of a player <paramref name="owner"/> isn't allied with or is on <paramref name="owner"/>'s only while
 		/// one of its controllers holds it. An ally's unit is left alone, held or not.
 		/// </summary>

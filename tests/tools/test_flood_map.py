@@ -65,7 +65,7 @@ def test_flood_copies_rather_than_mutates() -> None:
             _patch(_map(2, 2), tiles_offset=18), [(0, 0)], map_cells.MapBinError, "offset", id="bad-offset"
         ),
         pytest.param(_map(4, 8)[:100], [(0, 0)], f.FloodError, "short", id="tiles-truncated"),
-        pytest.param(_map(4, 8), [(-1, 3)], map_cells.MapBinError, "outside", id="u-below-zero"),
+        pytest.param(_map(4, 8), [(-1, 3)], map_cells.MapBinError, "left", id="left-of-the-map"),
         pytest.param(_map(4, 8), [(5, 3)], map_cells.MapBinError, "outside", id="v-past-height"),
     ],
 )

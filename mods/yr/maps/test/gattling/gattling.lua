@@ -27,14 +27,16 @@
                              firing, and falls to its first stage;
      held-keeps-rate         held by a chrono legionnaire's beam at the top, it doesn't fire and stays at the top for
                              the whole hold, and fires its top stage's weapon again once let go;
+     spins-down-aboard       gone aboard a transport at the top, its target still in reach of the place, it falls to its
+                             first stage;
      cannon-fires-at-both    the cannon, firing at a tank, reaches its second stage, and fires at an airship too;
      cannon-low-power        its power plant destroyed, it stops firing and falls back to its first stage.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
 
    The map's rules fix every number a case counts on: the map's gattling's stages, rates and weapons, the gattling
-   tank's and the cannon's stages and rates, every target's strength, the power here, and the reach and reload of the
-   legionnaire's beam and of the controller's weapon.
+   tank's and the cannon's stages and rates, every target's strength, the power here, the room aboard the transport, and
+   the reach and reload of the legionnaire's beam and of the controller's weapon.
 ]]
 
 -- The cannon, its power plant and the war factory, which the map places: see above.
@@ -65,6 +67,7 @@ PromotedLane = CPos.New(88, 6)
 ControlledLane = CPos.New(112, 6)
 OutOfRangeLane = CPos.New(30, 24)
 HeldLane = CPos.New(60, 24)
+AboardLane = CPos.New(40, -18)
 TankLane = CPos.New(84, 24)             -- tank-spins-up and tank-fires-at-aircraft share this tank
 
 -- Where a gattling's targets and foes stand, from its lane. The map's gattling's ground weapons reach five cells and
@@ -74,6 +77,7 @@ AirshipOffset = CVec.New(5, 3)          -- an airship beyond them, in reach of t
 FarOffset = CVec.New(12, 0)             -- out-of-range's far tank: beyond every weapon
 ControllerOffset = CVec.New(0, 4)       -- inside the five cells of the controller's weapon
 LegionnaireOffset = CVec.New(-4, 0)     -- west, facing east at the gattling: inside the six cells of its beam
+TransportOffset = CVec.New(2, 2)        -- spins-down-aboard's: beside it the tank at TargetOffset is still in reach
 
 -- The gattling tank's and the cannon's targets, well inside their weapons' reach, whatever the rules import gives them.
 TankTargetOffset = CVec.New(3, 0)
@@ -131,6 +135,9 @@ DriveTimeout = DateTime.Seconds(30)
 
 -- The controller's weapon, four cells from the gattling, takes it within a few seconds of its order.
 TakeTimeout = DateTime.Seconds(10)
+
+-- spins-down-aboard's gattling is a cell from its transport's side, and aboard within a few seconds.
+BoardTimeout = DateTime.Seconds(15)
 
 -- A legionnaire four cells from its target, facing it, fires within a second of its order, and holds it while it goes
 -- on firing. held-keeps-rate watches the held gattling for the next three seconds, and looks for its next hit for two
@@ -614,6 +621,40 @@ RunHeldKeepsRate = function(onDone)
 	end)
 end
 
+-- A gattling that goes on aiming at its tank all the way to its transport is at the top as it goes aboard, and there it
+-- falls to its first stage, though the tank is still in reach of where it left the field.
+RunSpinsDownAboard = function(onDone)
+	local case = "spins-down-aboard"
+	TestMap.Look(AboardLane)
+
+	local gattling = CreateHoldingFire("gattest", Tester, AboardLane)
+	local tank = CreateHoldingFire("htnk", Enemy, AboardLane + TargetOffset)
+	local transport = Actor.Create("lcrf", true, { Owner = Tester, Location = AboardLane + TransportOffset })
+
+	Trigger.AfterDelay(SettleDelay, function()
+		gattling.Attack(tank, false, true)
+		WhenStage(case, gattling, TopStage, RiseTimeout, function()
+			local order = gattling.ClickOn(transport)
+			if order ~= "EnterTransport" then
+				TestMap.Report(case, false, "a click on the transport gave " .. tostring(order))
+				return
+			end
+
+			TestMap.Poll(1, BoardTimeout, function() return not gattling.IsInWorld end, function()
+				if gattling.GattlingStage ~= TopStage then
+					TestMap.Report(case, false, "it fell on its way to the transport, which shows nothing")
+					return
+				end
+
+				WhenStage(case, gattling, 1, FallTimeout, function(changes)
+					TestMap.Report(case, true, "aboard a transport it fell: " .. DescribeStages(changes))
+					onDone()
+				end)
+			end, function() TestMap.Report(case, false, "it never went aboard the transport") end)
+		end)
+	end)
+end
+
 -- The gattling cannon reaches its second stage firing at a vehicle, and hits an airship.
 RunCannonFiresAtBoth = function(onDone)
 	local case = "cannon-fires-at-both"
@@ -676,8 +717,8 @@ WorldLoaded = function()
 
 	TestMap.Start("gattling", { "tank-trained", "tank-spins-up", "tank-fires-at-aircraft", "spins-up",
 		"fires-faster", "spins-down", "switches-targets", "fires-at-aircraft", "out-of-range", "promoted-mid-fire",
-		"controlled-mid-fire", "held-keeps-rate", "cannon-fires-at-both", "cannon-low-power" })
+		"controlled-mid-fire", "held-keeps-rate", "spins-down-aboard", "cannon-fires-at-both", "cannon-low-power" })
 	TestMap.RunInTurn({ RunTankTrained, RunTankSpinsUp, RunTankFiresAtAircraft, RunSpinsUp, RunFiresFaster,
 		RunSpinsDown, RunSwitchesTargets, RunFiresAtAircraft, RunOutOfRange, RunPromotedMidFire, RunControlledMidFire,
-		RunHeldKeepsRate, RunCannonFiresAtBoth, RunCannonLowPower })
+		RunHeldKeepsRate, RunSpinsDownAboard, RunCannonFiresAtBoth, RunCannonLowPower })
 end

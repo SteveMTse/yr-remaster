@@ -163,6 +163,20 @@ def test_build_limit_is_registered() -> None:
     assert c.CONVERSIONS["build_limit"]("4") == "4"
 
 
+@pytest.mark.parametrize(("text", "value"), [("0", 0), (" 5 ", 5), ("16", 16), ("17", 16), ("40", 16)])
+def test_guard_range_ends_where_the_original_looks_no_farther(text: str, value: int) -> None:
+    assert c.guard_range(text) == value
+
+
+def test_guard_range_rejects_what_isnt_a_number_of_cells() -> None:
+    with pytest.raises(c.ConversionError, match="not an integer"):
+        c.guard_range("5.5")
+
+
+def test_guard_range_is_registered() -> None:
+    assert c.CONVERSIONS["guard_range"]("40") == "16"
+
+
 def test_scaled_values() -> None:
     assert c.frames_to_ticks("60") == 60
     assert c.speed("4") == 60
@@ -234,6 +248,7 @@ def test_conversions_by_name() -> None:
         "cells",
         "frames",
         "build_limit",
+        "guard_range",
         "leptons",
         "speed",
         "facing_rate",

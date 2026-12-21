@@ -23,7 +23,7 @@ namespace OpenRA.Mods.YR.Traits
 		"inside, which the vehicle's bonuses ask for (docs/design/tank-bunker.md). Inside, the vehicle stays put: a move",
 		"is dropped, with what it was for, such as an attack on a target out of reach, unless an order of LeaveOrders",
 		"came after the vehicle's latest order of StayOrders or into a bunker, or a script's LeaveBunker lets it leave;",
-		"it then drives from the bunker's centre to its own cell's and moves on. It leaves the bunker when it dies or is",
+		"it then drives clear of the bunker, which nothing cuts short, and moves on. It leaves the bunker when it dies or is",
 		"moved off the bunker's centre by anything that bypasses the wrapper, such as a script's Move or a chronoshift,",
 		"and drives out once the two are no longer allies. Must be the actor's only trait that wraps its moves.")]
 	public class BunkerableInfo : ConditionalTraitInfo, Requires<MobileInfo>
@@ -208,7 +208,7 @@ namespace OpenRA.Mods.YR.Traits
 
 		/// <summary>
 		/// Leaves the bunker, if the vehicle is in one, for a bunker that can no longer hold it: the vehicle stops what
-		/// it was doing and drives back to its cell's centre, and then clear of the bunker's cells if driveOff.
+		/// it was doing and drives clear of the bunker's cells if driveOff, or else only back to its own cell's centre.
 		/// </summary>
 		public void LetGo(Actor self, bool driveOff)
 		{
@@ -217,10 +217,7 @@ namespace OpenRA.Mods.YR.Traits
 
 			Leave(self);
 			self.CancelActivity();
-			self.QueueActivity(mobile.ReturnToCell(self));
-
-			if (driveOff)
-				self.QueueActivity(new DriveClear(self));
+			self.QueueActivity(driveOff ? new DriveClear(self) : mobile.ReturnToCell(self));
 		}
 
 		/// <summary>
@@ -228,9 +225,7 @@ namespace OpenRA.Mods.YR.Traits
 		/// </summary>
 		public Activity DriveOut(Actor self)
 		{
-			var leave = new LeaveBunker(self, this, true);
-			leave.Queue(new DriveClear(self));
-			return leave;
+			return new LeaveBunker(self, this, true);
 		}
 
 		void INotifyCenterPositionChanged.CenterPositionChanged(Actor self, byte oldLayer, byte newLayer)
