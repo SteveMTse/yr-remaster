@@ -44,6 +44,7 @@ import extract_game_files
 from content_spec import ContentSpecError, parse_miniyaml
 from extract_game_files import ExtractError
 from output_paths import OutputPathError, check_output_path, write_bytes_atomically
+from text_files import TextFileError, read_utf8
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 LIST = REPO_ROOT / "tools" / "import" / "ui_art.toml"
@@ -721,8 +722,8 @@ def main(argv: list[str] | None = None) -> int:
     """Extract the listed files through the engine utility, make the images and write them."""
     args = _build_parser().parse_args(argv)
     try:
-        art = load_list(args.list.read_text(encoding="utf-8"))
-        upstream = load_upstream(UPSTREAM_CHROME.read_text(encoding="utf-8"), UPSTREAM_BUTTONS.read_bytes())
+        art = load_list(read_utf8(args.list))
+        upstream = load_upstream(read_utf8(UPSTREAM_CHROME), UPSTREAM_BUTTONS.read_bytes())
         names = [flag.file for flag in art.flags]
         names += [name for insignia in art.insignias for name in (insignia.sprite, insignia.palette)]
 
@@ -745,7 +746,7 @@ def main(argv: list[str] | None = None) -> int:
         for flag, (x, y) in zip(art.flags, corners, strict=True):
             print(f"ui_art: flag {flag.faction} at {x},{y}")
         return 0
-    except (UiArtError, OSError, ExtractError, OutputPathError) as error:
+    except (UiArtError, OSError, ExtractError, OutputPathError, TextFileError) as error:
         print(f"ui_art: {error}", file=sys.stderr)
         return 1
 

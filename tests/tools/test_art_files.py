@@ -199,4 +199,8 @@ def test_the_command_says_what_it_cant_read(
     _write(mod / "s.yaml", SEQUENCES)
     assert art_files.main(["--mod", "ours", "--out", str(out)]) == 1
     assert "t.yaml" in capsys.readouterr().err
+    for file in ("s.yaml", "mod.yaml"):
+        (mod / file).write_bytes(b"\xff")
+        assert art_files.main(["--mod", "ours", "--out", str(out)]) == 1
+        assert capsys.readouterr().err == f"{mod / file}: not UTF-8 text, at byte 0\n"
     assert not out.exists()

@@ -30,6 +30,7 @@ from combat import Case, CombatError, Duel, Outcome
 from effective import EffectiveRulesError
 from fidelity import COMBAT_MAP, build_parser, judge_log, newest_log
 from ini import IniError
+from text_files import TextFileError, read_utf8
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 MAPS = REPO_ROOT / "mods" / "yr" / "maps" / "test"
@@ -95,7 +96,7 @@ def write_copy(maps: pathlib.Path, broken: Break) -> None:
     shutil.copytree(maps / COMBAT_MAP, copy)
 
     script = copy / "combat.lua"
-    text = script.read_text(encoding="utf-8")
+    text = read_utf8(script)
     if text.count(START) != 1:
         raise BreakError(f"{maps / COMBAT_MAP / script.name} doesn't open its report with {START}")
     script.write_text(text.replace(START, START.replace(COMBAT_MAP, COPY)), encoding="utf-8")
@@ -177,7 +178,7 @@ def main(argv: list[str] | None = None) -> int:
             duels = judge_game(play_copy(LOGS, _run))
         finally:
             shutil.rmtree(MAPS / COPY, ignore_errors=True)
-    except (BreakError, CombatError, EffectiveRulesError, IniError, UnicodeDecodeError, OSError) as error:
+    except (BreakError, CombatError, EffectiveRulesError, IniError, TextFileError, OSError) as error:
         print(f"combat_breaks: {error}", file=sys.stderr)
         return 2
 

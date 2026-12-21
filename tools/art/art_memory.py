@@ -32,6 +32,7 @@ from art_files import mod_files, tileset_uses
 from content_spec import ContentSpecError, parse_miniyaml
 from extract_game_files import ExtractError, extract, run_utility
 from sheet_memory import BYTES_PER_TEXEL, sheets_for_planes, sheets_needed
+from text_files import read_utf8
 from tmp_ts import read_tmp
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -141,7 +142,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     generated.mkdir(exist_ok=True)
     try:
         tilesets = [
-            read_tileset(path.read_text(encoding="utf-8"), str(path))
+            read_tileset(read_utf8(path), str(path))
             for path in mod_files(REPO_ROOT / "mods", args.mod, "TileSets")
         ]
         with tempfile.TemporaryDirectory(dir=generated, prefix=".art-memory-") as scratch:

@@ -29,6 +29,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "import"))
 
 from content_spec import ContentSpecError, YamlNode, parse_miniyaml
 from output_paths import OutputPathError, check_output_path, write_bytes_atomically
+from text_files import TextFileError, read_utf8
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 KINDS = ("sprite", "terrain", "depth")
@@ -114,7 +115,7 @@ def _children(nodes: list[YamlNode], key: str) -> list[YamlNode]:
 def mod_files(mods_dir: pathlib.Path, mod_id: str, section: str) -> list[pathlib.Path]:
     """The files that a section of a mod's `mod.yaml`, such as `Sequences`, lists as `<mod>|<path>`."""
     path = mods_dir / mod_id / "mod.yaml"
-    entries = _children(parse_miniyaml(path.read_text(encoding="utf-8"), str(path)), section)
+    entries = _children(parse_miniyaml(read_utf8(path), str(path)), section)
     if not entries:
         raise ContentSpecError(f"{path}: {section} lists no file")
 
@@ -148,7 +149,7 @@ def mod_uses(mod_id: str) -> dict[str, list[ArtUse]]:
     uses: list[ArtUse] = []
     for section, read in (("Sequences", sequence_uses), ("TileSets", tileset_uses)):
         for path in mod_files(REPO_ROOT / "mods", mod_id, section):
-            uses.extend(read(path.read_text(encoding="utf-8"), str(path)))
+            uses.extend(read(read_utf8(path), str(path)))
     return by_file(uses)
 
 
@@ -174,7 +175,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except OutputPathError as error:
         print(error, file=sys.stderr)
         return 2
-    except (ContentSpecError, OSError) as error:
+    except (ContentSpecError, OSError, TextFileError) as error:
         print(error, file=sys.stderr)
         return 1
 

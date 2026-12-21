@@ -199,6 +199,16 @@ def test_art_that_cant_be_counted_is_an_error(
     assert message in captured.err
 
 
+@pytest.mark.parametrize("file", ["mod.yaml", "snow.yaml"])
+def test_a_file_that_is_not_utf8_is_named(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str], file: str
+) -> None:
+    path = repo / "mods" / "ours" / file
+    path.write_bytes(b"\xff")
+    assert art_memory.main(["--mod", "ours"]) == 1
+    assert capsys.readouterr().err == f"art_memory: {path}: not UTF-8 text, at byte 0\n"
+
+
 @pytest.mark.usefixtures("repo")
 def test_terrain_in_another_format_is_an_error(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch

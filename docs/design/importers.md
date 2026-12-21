@@ -22,6 +22,9 @@ Content/yr/*.mix ──ui_art.py + ui_art.toml (engine utility --extract, --png)
 
 The sequences step is described in `m3a-rules.md`.
 
+The files of ours that the steps read (the mapping, the art list, the engine's index) are UTF-8, and
+one that isn't is named with the first byte at fault (`text_files.py`).
+
 `tools/import/run_imports.py` (behind `make import`) runs the steps in order and
 prints each step's time. Every output path is git-ignored and blocked by the
 pre-commit hook.

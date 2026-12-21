@@ -694,6 +694,28 @@ def test_main_runs_the_engine_for_the_index(
     assert capsys.readouterr().out.startswith("3 actors and 3 weapons: ")
 
 
+@pytest.mark.parametrize("option", ["--mapping", "--index", "--art-list"])
+def test_main_names_a_file_that_is_not_utf8(
+    tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str], option: str
+) -> None:
+    rules = tmp_path / "rulesmd.ini"
+    rules.write_bytes(RULES.encode("cp1252"))
+    index = tmp_path / "index.json"
+    index.write_text(_index(), encoding="utf-8")
+    unreadable = tmp_path / "unreadable"
+    unreadable.write_bytes(b"\xff\xfe")
+    code = r.main(
+        [
+            "--rules", str(rules), "--art", str(_art_file(tmp_path)), "--csf", str(_csf_file(tmp_path)),
+            "--art-list", str(_art_list_file(tmp_path)), "--index", str(index), option, str(unreadable),
+            "--rules-output", str(tmp_path / "a.yaml"), "--weapons-output", str(tmp_path / "b.yaml"),
+        ]
+    )  # fmt: skip
+    assert code == 1
+    assert f"rules_from_ini: {unreadable}: not UTF-8 text" in capsys.readouterr().err
+    assert not (tmp_path / "a.yaml").exists()
+
+
 def test_rows_limited_to_lists_skip_types_from_other_lists() -> None:
     rules = "[InfantryTypes]\n1=THOPPER\n[AircraftTypes]\n1=TPLANE\n[THOPPER]\nSpeed=4\n[TPLANE]\nSpeed=9\n"
     index = _index(
