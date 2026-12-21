@@ -87,6 +87,8 @@ def left_out_of_a_tank(
         actors={"TTank": node(**(loaded if by_hand is None else by_hand))},
         weapons={},
         unit_weapons={},
+        imported_actors={},
+        imported_weapons={},
         loaded_actors={"TTank": node(**loaded)},
         loaded_weapons={},
         effective=EffectiveRules(actors={"ttank": ours}, weapons={}),
@@ -161,6 +163,49 @@ def test_a_key_the_section_has_is_the_imports() -> None:
     assert left_out_of_a_tank("sight=3\nStorage=4\n", ours, loaded=loaded) == []
 
 
+def test_a_field_that_the_import_wrote_from_another_key_is_not_compared() -> None:
+    """The comparison of what the import writes answers for it, with a default as without one."""
+    rules = parse_ini(
+        "[VehicleTypes]\n1=TTANK\n\n[TTANK]\nArmor=none\n\n[TGUN]\nWarhead=TAP\n", "rulesmd.ini"
+    )
+    tank = node(RevealsShroud=node(Range=node("6c0")), StoresResources=node(Capacity=node("9")))
+    gun = node(Burst=node("3"), ReloadDelay=node("7"))
+    ours: Traits = {"RevealsShroud": {"Range": "6c0"}, "StoresResources": {"Capacity": "9"}}
+
+    def findings(
+        imported_actors: dict[str, Node], imported_weapons: dict[str, Node]
+    ) -> list[tuple[str, str]]:
+        found = left_out_keys(
+            rules,
+            MAPPING,
+            actors={"ttank": node()},
+            weapons={"tgun": node()},
+            unit_weapons={},
+            imported_actors=imported_actors,
+            imported_weapons=imported_weapons,
+            loaded_actors={"ttank": tank},
+            loaded_weapons={"tgun": gun},
+            effective=EffectiveRules(
+                actors={"ttank": ours},
+                weapons={"tgun": EffectiveWeapon({"Burst": "3", "ReloadDelay": "7"}, {})},
+            ),
+        )
+        return [(f.subject, f.path) for f in found if f.key != "Warpable"]
+
+    assert findings({}, {}) == [
+        ("ttank", "RevealsShroud.Range"),
+        ("ttank", "StoresResources.Capacity"),
+        ("tgun", "Burst"),
+        ("tgun", "ReloadDelay"),
+    ]
+    assert findings({"ttank": tank}, {"tgun": gun}) == []
+    assert findings({"ttank": node(RevealsShroud=node())}, {"tgun": node(Burst=node("3"))}) == [
+        ("ttank", "RevealsShroud.Range"),
+        ("ttank", "StoresResources.Capacity"),
+        ("tgun", "ReloadDelay"),
+    ]
+
+
 def test_a_trait_the_actor_lacks_has_nothing_to_compare() -> None:
     assert left_out_of_a_tank("", {}, loaded={}) == []
 
@@ -174,6 +219,8 @@ def test_a_row_is_compared_for_its_own_lists_alone() -> None:
         actors=actors,
         weapons={},
         unit_weapons={},
+        imported_actors={},
+        imported_weapons={},
         loaded_actors=actors,
         loaded_weapons={},
         effective=EffectiveRules(actors={"thall": {"StoresResources": {"Capacity": "9"}}}, weapons={}),
@@ -207,6 +254,8 @@ def test_a_missing_flag_leaves_a_type_its_ability(
         actors={"ttank": node()},
         weapons={},
         unit_weapons={},
+        imported_actors={},
+        imported_weapons={},
         loaded_actors={"ttank": node()},
         loaded_weapons={},
         effective=EffectiveRules(actors={"ttank": ours}, weapons={}),
@@ -224,6 +273,8 @@ def test_a_flag_that_takes_an_ability_away_asks_nothing_of_the_actor_without_it(
         actors={"ttank": node(Erasable=node())},
         weapons={},
         unit_weapons={},
+        imported_actors={},
+        imported_weapons={},
         loaded_actors={"ttank": node()},
         loaded_weapons={},
         effective=EffectiveRules(actors={"ttank": {}}, weapons={}),
@@ -231,6 +282,7 @@ def test_a_flag_that_takes_an_ability_away_asks_nothing_of_the_actor_without_it(
     assert findings == []
 
 
+@pytest.mark.parametrize("type_list", ["VehicleTypes", "BuildingTypes"])
 @pytest.mark.parametrize(
     "by_hand, ours, expected",
     [
@@ -245,17 +297,19 @@ def test_a_flag_that_takes_an_ability_away_asks_nothing_of_the_actor_without_it(
     ],
 )
 def test_a_flag_that_keeps_an_ability_is_compared_too(
-    by_hand: dict[str, Node], ours: Traits, expected: list[tuple[Verdict, str, str]]
+    type_list: str, by_hand: dict[str, Node], ours: Traits, expected: list[tuple[Verdict, str, str]]
 ) -> None:
     """A removal that the import writes for a type reaches the types that inherit it, whatever their own
-    sections say (D-083)."""
-    rules = parse_ini("[VehicleTypes]\n1=TTANK\n\n[TTANK]\nWarpable=yes\n", "rulesmd.ini")
+    sections say (D-083). The row's lists say nothing here: a section's word counts for a type of any list."""
+    rules = parse_ini(f"[{type_list}]\n1=TTANK\n\n[TTANK]\nWarpable=yes\n", "rulesmd.ini")
     findings = left_out_keys(
         rules,
         MAPPING,
         actors={"ttank": node(**by_hand)},
         weapons={},
         unit_weapons={},
+        imported_actors={},
+        imported_weapons={},
         loaded_actors={"ttank": node()},
         loaded_weapons={},
         effective=EffectiveRules(actors={"ttank": ours}, weapons={}),
@@ -275,6 +329,8 @@ def test_an_actor_or_weapon_the_engine_lacks_is_the_comparisons_to_report() -> N
         actors=actors,
         weapons=weapons,
         unit_weapons={},
+        imported_actors={},
+        imported_weapons={},
         loaded_actors=actors,
         loaded_weapons=weapons,
         effective=EffectiveRules(actors={}, weapons={}),
@@ -294,6 +350,8 @@ def test_a_weapons_fields_and_its_one_damage_warheads_compare() -> None:
         actors={},
         weapons=weapons,
         unit_weapons={},
+        imported_actors={},
+        imported_weapons={},
         loaded_actors={},
         loaded_weapons=weapons,
         effective=EffectiveRules(actors={}, weapons={"tgun": ours}),
@@ -314,6 +372,8 @@ def test_a_weapons_field_without_a_default_is_a_finding_only_when_our_rules_set_
         actors={},
         weapons={"tgun": node()},
         unit_weapons={},
+        imported_actors={},
+        imported_weapons={},
         loaded_actors={},
         loaded_weapons={"tgun": node(ReloadDelay=node("9")) if is_set else node()},
         effective=EffectiveRules(
@@ -337,6 +397,8 @@ def test_the_damage_of_a_weapon_with_two_damage_warheads_is_not_compared() -> No
         actors={},
         weapons=weapons,
         unit_weapons={},
+        imported_actors={},
+        imported_weapons={},
         loaded_actors={},
         loaded_weapons=weapons,
         effective=EffectiveRules(actors={}, weapons={"tgun": EffectiveWeapon(fields={}, warheads=loaded)}),
@@ -355,6 +417,8 @@ def test_a_weapon_filled_under_a_name_of_ours_is_asked_too() -> None:
         actors={},
         weapons=waves,
         unit_weapons={"tshake": ("ShakeWave",)},
+        imported_actors={},
+        imported_weapons={},
         loaded_actors={},
         loaded_weapons=waves,
         effective=EffectiveRules(actors={}, weapons={"shakewave": ours}),

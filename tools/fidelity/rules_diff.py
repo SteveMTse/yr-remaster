@@ -72,6 +72,8 @@ def diff_rules(
         actors=actors,
         weapons=weapons,
         unit_weapons=summary.unit_weapons,
+        imported_actors=actor_tree,
+        imported_weapons=weapon_tree,
         loaded_actors=loaded_actors,
         loaded_weapons=loaded_weapons,
         effective=effective,

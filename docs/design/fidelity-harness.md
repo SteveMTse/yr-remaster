@@ -127,10 +127,12 @@ hand or by the import of the counterpart's own section (D-083).
   `left-out` wherever our rules, and not only the engine's default, set the field. The rules asked are
   those with the import merged in (`--rules-json --with-imported`), since the hand-written ones alone
   don't show a value that a type keeps from an imported counterpart.
-- A removal row names the `lists` whose types have its ability. A type of theirs has it in the original
-  where its section leaves the flag out, and where the flag says so: ours has it too (`match`), or it is
-  `left-out` or `lost`. A flag alone doesn't settle it, because a removal that the import writes for a
-  counterpart reaches the types that inherit it, whatever their own sections say.
+- Neither kind asks about a field that the import wrote from another key of the same section, as two rows
+  may fill one field: the comparison of what the import writes answers for it.
+- A removal row names the `lists` whose types have its ability where their sections leave the flag out;
+  where a section has the flag, its word counts for a type of any list. Ours has the ability too
+  (`match`), or it is `left-out` or `lost`. A flag alone doesn't settle it, because a removal that the
+  import writes for a counterpart reaches the types that inherit it, whatever their own sections say.
 
 ### Explanations
 
@@ -203,9 +205,10 @@ tools/fidelity/
   rules_diff.py     diff_rules(rules, art, mapping, *, actors, weapons, loaded_actors, loaded_weapons,
                     effective, string_keys, drawn_from_art, own) -> list[Finding]
   compare.py        diff_actor_tree(tree, effective), diff_weapon_tree(tree, effective) -> list[Finding]
-  unused.py         unused_keys(rules, mapping, *, actors, weapons, used) -> list[Finding]
-  left_out.py       left_out_keys(rules, mapping, *, actors, weapons, loaded_actors, loaded_weapons,
-                    effective) -> list[Finding]
+  unused.py         unused_keys(rules, mapping, *, actors, weapons, unit_weapons, used)
+                    -> list[Finding]; weapon_sections(rules, weapons, unit_weapons)
+  left_out.py       left_out_keys(rules, mapping, *, actors, weapons, unit_weapons, imported_actors,
+                    imported_weapons, loaded_actors, loaded_weapons, effective) -> list[Finding]
   explanations.py   load_explained(text) -> list[Explanation]; apply(findings, explanations)
                     -> list[Finding] (with `stale` findings appended)
   combat.py         parse_cases(text) -> list[Case]; parse_log(text) -> dict[str, Measured];

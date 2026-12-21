@@ -259,6 +259,41 @@ def test_a_weapon_the_import_makes_counts_as_ours() -> None:
     ]
 
 
+def test_a_field_that_two_keys_fill_is_compared_with_the_one_that_is_there() -> None:
+    """The other key, which the section leaves out, says nothing of it, whatever its default."""
+    mapping = load_mapping(
+        'actor_lists = ["VehicleTypes"]\ndamage_warheads = ["SpreadDamage"]\n\n'
+        '[[actor]]\nini = "TSeats"\ntrait = "Cargo"\nfield = "MaxWeight"\nconversion = "integer"\n\n'
+        '[[actor]]\nini = "TBeds"\ntrait = "Cargo"\nfield = "MaxWeight"\nconversion = "integer"\n'
+        'default = "0"\n\n'
+        '[[weapon]]\nini = "TPause"\nfield = "ReloadDelay"\nconversion = "integer"\n\n'
+        '[[weapon]]\nini = "TWait"\nfield = "ReloadDelay"\nconversion = "integer"\ndefault = "0"\n'
+    )
+    findings = diff_rules(
+        parse_ini(
+            "[VehicleTypes]\n1=TBUS\n\n[TBUS]\nTSeats=4\n\n[TGUN]\nTPause=33\nWarhead=TAP\n\n[TAP]\n",
+            "rulesmd.ini",
+        ),
+        parse_ini("", "artmd.ini"),
+        mapping,
+        actors={"tbus": branch(Cargo=branch())},
+        weapons={"tgun": branch()},
+        loaded_actors={"tbus": branch(Cargo=branch(MaxWeight=leaf("4")))},
+        loaded_weapons={"tgun": branch(ReloadDelay=leaf("33"))},
+        effective=EffectiveRules(
+            actors={"tbus": {"Cargo": {"MaxWeight": "4"}}},
+            weapons={"tgun": EffectiveWeapon(fields={"ReloadDelay": "33"}, warheads={})},
+        ),
+        string_keys=frozenset(),
+        drawn_from_art={},
+        own={},
+    )
+    assert [(f.verdict, f.path) for f in findings if f.path in ("Cargo.MaxWeight", "ReloadDelay")] == [
+        (Verdict.MATCH, "Cargo.MaxWeight"),
+        (Verdict.MATCH, "ReloadDelay"),
+    ]
+
+
 def test_a_removal_our_actor_inherits_is_compared_where_the_import_writes_it() -> None:
     """The import writes no removal for a trait that the actor has lost already (D-103)."""
     mapping = load_mapping(
