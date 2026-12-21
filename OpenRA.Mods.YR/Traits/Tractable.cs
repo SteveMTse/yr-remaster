@@ -10,6 +10,7 @@
 #endregion
 
 using System.Linq;
+using OpenRA.Mods.Cnc.Activities;
 using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Primitives;
@@ -273,9 +274,16 @@ namespace OpenRA.Mods.YR.Traits
 		void Stop(Actor self)
 		{
 			// A harvest waits behind a new harvester's drive out of its factory, and the engine queues one behind an unloading
-			// that ends, cancelled or not.
+			// that ends, cancelled or not. One that is ending already was ended by the vehicle's owner, if not by the beam.
 			for (var activity = self.CurrentActivity; activity != null; activity = activity.NextActivity)
-				resumesHarvest |= activity is FindAndDeliverResources;
+			{
+				// A chronoshift has ended what there was, and waits for the vehicle's step. To cancel that again would drop the
+				// shift with it.
+				if (activity is Teleport)
+					return;
+
+				resumesHarvest |= activity is FindAndDeliverResources && !activity.IsCanceling;
+			}
 
 			self.CancelActivity();
 		}

@@ -2049,7 +2049,9 @@ Consequences: a beam takes a vehicle a moment later, up to a second on a slow on
 just begun a step. One under repair first waits out the repair's step and leaves the depot,
 where the engine lets no vehicle stay. A frozen, sold or killed vehicle ends the wait as it
 ends a lift. A robot tank without its control centre is lifted too: the engine pauses a drive
-only between two steps, and a paused one still ends once it is cancelled.
+only between two steps, and a paused one still ends once it is cancelled. Only one that loses
+the centre on its way out of the factory is held on the ground and never lifted, since the
+engine pauses that drive where it is; M5 looks at it (`docs/design/m5-skirmish.md`).
 
 ## D-111 — A lifted vehicle hangs where the beam can still fire (2026-12-19, M4)
 Context: a beam holds a vehicle only while its weapon goes on hitting it, and the engine
