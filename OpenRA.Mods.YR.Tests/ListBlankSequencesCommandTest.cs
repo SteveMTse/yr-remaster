@@ -73,6 +73,18 @@ namespace OpenRA.Mods.YR.Tests
 			return new Sprite(SheetWithPixel(x, y, TextureChannel.Red), Corner, TextureChannel.Red);
 		}
 
+		[TestCase("tank:\n\tInherits: ^Vehicle", "truck:\n\tidle:", "idle,muzzle", TestName = "an image of the mod's own")]
+		[TestCase("tank:\n\tmuzzle:", "tank:\n\tidle:", "muzzle", TestName = "an image that the mod adds to")]
+		[TestCase("tank:\n\tDefaults:", "tank:\n\tidle:", "idle,muzzle", TestName = "an image that it gives defaults")]
+		[TestCase("truck:\n\tidle:", "tank:\n\tidle:", "", TestName = "an image that it doesn't name")]
+		public void TheModsOwnSequencesAre(string own, string others, string expected)
+		{
+			var sequences = ListBlankSequencesCommand.OwnSequences(
+				"tank", new[] { "idle", "muzzle" }, MiniYaml.FromString(own, "own"), MiniYaml.FromString(others, "others"));
+
+			Assert.That(string.Join(",", sequences), Is.EqualTo(expected));
+		}
+
 		[TestCase(TextureChannel.Red)]
 		[TestCase(TextureChannel.Green)]
 		[TestCase(TextureChannel.Blue)]

@@ -28,34 +28,51 @@ namespace OpenRA.Mods.YR.UtilityCommands
 			return args.Length == 1;
 		}
 
-		[Desc("List the sequences of the images in the mod's own files in which no frame shows anything, for tools/import.")]
+		[Desc("List the mod's own sequences in which no frame shows anything, for tools/import.")]
 		void IUtilityCommand.Run(Utility utility, string[] args)
 		{
 			// The engine's code assumes that Game.ModData is set.
 			var modData = Game.ModData = utility.ModData;
-			var own = OwnImages(modData);
+			var files = modData.Manifest.Sequences
+				.ToLookup(file => file.StartsWith(modData.Manifest.Id + "|", StringComparison.Ordinal));
+
+			var own = files[true].SelectMany(file => Images(modData, file)).ToArray();
+			var others = files[false].SelectMany(file => Images(modData, file)).ToArray();
 
 			foreach (var tileset in modData.DefaultTerrainInfo.Keys.OrderBy(t => t, StringComparer.Ordinal))
 			{
 				using (var sequences = new SequenceSet(modData.DefaultFileSystem, modData, tileset, null))
 				{
 					sequences.LoadSprites();
-					foreach (var image in sequences.Images.Where(own.Contains))
-						foreach (var name in sequences.Sequences(image))
+					foreach (var image in sequences.Images)
+						foreach (var name in OwnSequences(image, sequences.Sequences(image), own, others))
 							if (IsBlank(sequences.GetSequence(image, name)))
 								Console.WriteLine($"{tileset}: {image}.{name}");
 				}
 			}
 		}
 
-		/// <summary>The images that the mod's own files name. What another mod's art leaves blank is its own business.</summary>
-		static HashSet<string> OwnImages(ModData modData)
+		static IEnumerable<MiniYamlNode> Images(ModData modData, string file)
 		{
-			return modData.Manifest.Sequences
-				.Where(file => file.StartsWith(modData.Manifest.Id + "|", StringComparison.Ordinal))
-				.SelectMany(file => MiniYaml.FromStream(modData.DefaultFileSystem.Open(file), file))
-				.Select(image => image.Key)
+			return MiniYaml.FromStream(modData.DefaultFileSystem.Open(file), file);
+		}
+
+		/// <summary>
+		/// Which of an image's sequences are the mod's own, by the images in its own files and in other mods'. In an image
+		/// that other mods name too, they are those that the mod names, since what another mod's art leaves blank is its own
+		/// business, or all of them if the mod gives the image defaults, which reach each one.
+		/// </summary>
+		public static IEnumerable<string> OwnSequences(
+			string image, IEnumerable<string> sequences, IEnumerable<MiniYamlNode> own, IEnumerable<MiniYamlNode> others)
+		{
+			var named = own
+				.Where(node => node.Key == image)
+				.SelectMany(node => node.Value.Nodes)
+				.Select(node => node.Key)
 				.ToHashSet();
+
+			var isWholeImage = named.Contains("Defaults") || others.All(node => node.Key != image);
+			return isWholeImage ? sequences : sequences.Where(named.Contains);
 		}
 
 		/// <summary>Whether no frame of the sequence shows anything, whichever way it faces. Shadows don't count.</summary>
