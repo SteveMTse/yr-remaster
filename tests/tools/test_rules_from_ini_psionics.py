@@ -360,6 +360,36 @@ def test_the_blast_takes_its_damage_and_its_warheads_verses_from_general() -> No
     assert (summary.weapons, summary.unmatched_weapons) == (1, 0)
 
 
+def test_a_section_with_the_blasts_name_fills_its_reload_and_not_its_warhead() -> None:
+    """Crazy Ivan's weapon has such a section, whose damage is his death's and not his bomb's."""
+    reload = '[[weapon]]\nini = "ROF"\nfield = "ReloadDelay"\nconversion = "frames"\n'
+    rules = DOMINATOR + "\n[DominatorBlast]\nROF=45\nDamage=7\nWarhead=TPLACE\n\n[TPLACE]\nVerses=0%\n"
+    index = _dominator_index(DominatorBlast=_node(ReloadDelay=_node("9"), **BLAST_WARHEAD))
+    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + BLAST + reload, rules, index)
+    assert weapon_tree == {
+        "DominatorBlast": {
+            "ReloadDelay": "45",
+            "Warhead@1Dam": ("SpreadDamage", {"Damage": "320", "Versus": TDOMWH_VERSES}),
+        }
+    }
+    assert summary.kept == []
+
+
+def test_ivans_bomb_and_his_death_each_do_their_own_damage() -> None:
+    """By the committed mapping table."""
+    rules = (
+        "[InfantryTypes]\n1=IVAN\n[IVAN]\nPrimary=IvanBomber\n[IvanBomber]\nDamage=22\nWarhead=TPLACE\n"
+        "[TPLACE]\nSpread=1\n[CombatDamage]\nIvanDamage=11\nIvanWarhead=TDOMWH\n" + DOMINATOR
+    )
+    weapons = {name: _node(**BLAST_WARHEAD) for name in ("IvanBomber", "IvanBomberE", "IvanDeath")}
+    mapping = (r.REPO_ROOT / "tools" / "import" / "ini_mapping.toml").read_text(encoding="utf-8")
+    _, weapon_tree, _ = _import_with(mapping, rules, _index({"ivan": _node()}, weapons))
+    bomb = {"Damage": "11", "Versus": TDOMWH_VERSES}
+    for name in ("IvanBomber", "IvanBomberE"):
+        assert weapon_tree[name]["Warhead@1Dam"] == ("SpreadDamage", bomb)
+    assert weapon_tree["IvanDeath"]["Warhead@1Dam"] == ("SpreadDamage", {"Damage": "22"})
+
+
 def test_a_blast_whose_warhead_general_doesnt_name_keeps_its_versus_and_says_so() -> None:
     rules = _without(DOMINATOR, "DominatorWarhead=TDOMWH")
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + BLAST, rules, _dominator_index())

@@ -3319,9 +3319,11 @@ def _import_weapons(
 
     A section that names no weapon of ours but one a gattling's import generated is imported as one of ours,
     with the values of the stand-in weapon it inherits as the ones it replaces. A section that a
-    [[unit_weapon]] row points at also fills each weapon of ours the row names.
+    [[unit_weapon]] row points at also fills each weapon of ours the row names. A weapon that a
+    [[general_weapon]] row fills keeps what that gave its damage warhead, which its own section's isn't.
     """
     folded = by_folded_name(weapons, "weapon")
+    general = {row.weapon.casefold() for row in mapping.general_weapon_rows}
     for section, rival in listed_weapons(rules):
         if rival is not None:
             summary.unmatched_weapons += 1
@@ -3354,6 +3356,7 @@ def _import_weapons(
                 tree=tree,
                 summary=summary,
                 string_keys=string_keys,
+                is_blast_general=weapon_key.casefold() in general,
             )
 
 
@@ -3368,8 +3371,10 @@ def _import_weapon(
     tree: Tree,
     summary: ImportSummary,
     string_keys: frozenset[str],
+    is_blast_general: bool,
 ) -> None:
-    """Import one INI weapon section into our weapon at `weapon_key`, whose resolved rules are `node`."""
+    """Import one INI weapon section into our weapon at `weapon_key`, whose resolved rules are `node`. Its
+    damage warhead is left alone where `is_blast_general`, as a [[general_weapon]] row fills it."""
     summary.weapons += 1
     for row in mapping.weapon_rows:
         _import_row(
@@ -3392,7 +3397,7 @@ def _import_weapon(
         string_keys=string_keys,
     )
 
-    if _is_harmless(rules, warhead_name, mapping.harmless_warhead_flags, summary):
+    if is_blast_general or _is_harmless(rules, warhead_name, mapping.harmless_warhead_flags, summary):
         summary.use(section, "Warhead")
         return
     warhead_key = _one_damage_warhead(node, mapping, summary)

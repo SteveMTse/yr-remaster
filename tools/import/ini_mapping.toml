@@ -39,7 +39,8 @@
 # section a row names with `section`; a row's `with_trait` limits it to the actors that also
 # have that trait.
 # [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's Verses, come
-# from [General]'s keys under `prefix`, or whose damage the original's engine fixes (`fixed_damage`).
+# from the keys under `prefix` of [General] or of the section that `section` names, or whose damage the original's
+# engine fixes (`fixed_damage`). A section of the weapon's own name fills its other fields, not this warhead.
 # [[unit_weapon]] rows fill `weapon`, a weapon of ours named for what it does, with the values
 # of the weapon the section of `actor` names with the key `ini`, as the [[weapon]] and
 # [[damage_warhead]] rows fill a weapon of ours named as the original's.
@@ -930,3 +931,20 @@ conversion = "cells"
 ini = "ClickRepairable"
 traits = ["RepairableBuilding", "WithBuildingRepairDecoration"]
 lists = ["BuildingTypes"]
+
+# What Crazy Ivan's bomb does as it goes off: his weapon only places it.
+[[general_weapon]]
+section = "CombatDamage"
+prefix = "Ivan"
+weapon = "IvanBomber"
+
+[[general_weapon]]
+section = "CombatDamage"
+prefix = "Ivan"
+weapon = "IvanBomberE"
+
+# What he does as he dies, for which the original takes the damage of his weapon's own section.
+[[unit_weapon]]
+actor = "ivan"
+ini = "Primary"
+weapon = "IvanDeath"

@@ -2198,7 +2198,9 @@ def test_a_missile_whose_type_is_missing_is_reported() -> None:
     _, _, summary = _import_missile_rules()
     assert "[General] DMislType: missing" in summary.kept
     assert "[General] CMislType: missing" in summary.kept
-    assert summary.unmatched_weapons == 5, "the later missiles' two weapons each and the dominator's blast"
+    assert summary.unmatched_weapons == 7, (
+        "the later missiles' two weapons each, the dominator's blast and Ivan's two bombs"
+    )
 
 
 def test_a_missile_actor_without_the_flight_trait_still_counts_as_one_missile() -> None:
@@ -2271,8 +2273,8 @@ def test_a_missile_without_combat_damage_keeps_the_versus() -> None:
         "V3Rocket: the files name no warhead, so it keeps its hand-written Versus",
         "V3RocketE: the files name no warhead, so it keeps its hand-written Versus",
     ]
-    # The reveal's camera and the bonuses of the tank bunker and of garrisons read [CombatDamage] too, and
-    # report its absence for their own traits.
+    # The reveal's camera, the bonuses of the tank bunker and of garrisons and Ivan's bomb read [CombatDamage]
+    # too, and report its absence for their own traits.
     combat_damage = [entry for entry in summary.kept if "CombatDamage" in entry]
     missing = "[CombatDamage]: missing, so "
     assert combat_damage == [
@@ -2283,6 +2285,8 @@ def test_a_missile_without_combat_damage_keeps_the_versus() -> None:
         missing + "every ReloadDelayMultiplier@garrisoned keeps its hand-written Modifier",
         missing + "every Garrisoner keeps its hand-written Reach",
         missing + "every RangeMultiplier@bunkered keeps its hand-written Modifier",
+        missing + "IvanBomber keeps its hand-written damage and Versus",
+        missing + "IvanBomberE keeps its hand-written damage and Versus",
     ]
 
 

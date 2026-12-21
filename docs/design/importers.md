@@ -238,7 +238,8 @@ parser, and our tools stay dependency-free.
   never match; the import writes the capitalized names.
 - **What a weapon can't harm** (D-140): each armor at 0 % in the `Verses` above goes to the
   weapon's `InvalidTargets` too, as `Armor.<name>`, after the types our rules refuse by
-  hand. A weapon that harms every armor gets `Armor.Unnamed`, which no actor bears, so
+  hand. The weapons that `[[missile]]` and `[[general_weapon]]` rows fill take no such refusals: a missile, a bomb and
+  a superweapon harm whatever stands where they go off. A weapon that harms every armor gets `Armor.Unnamed`, which no actor bears, so
   that it doesn't inherit another's refusals: the engine reads an empty value as none.
 
 - **Support powers** (`[[support_power]]`): a power's `RechargeTime` lives in a section of
@@ -379,6 +380,11 @@ parser, and our tools stay dependency-free.
   `DominatorBlast` takes its damage from `DominatorDamage` and its `Versus` from the
   warhead `DominatorWarhead` names, as a missile's weapons do. Its charge time and its name
   come from its power's section, as any support power's do.
+- **Crazy Ivan's bomb** (`[[general_weapon]]`): his weapon only places it. What it does as it goes off is
+  `[CombatDamage]`'s, so our `IvanBomber` and `IvanBomberE` take `IvanDamage` and the Verses of the warhead
+  `IvanWarhead` names. A section with the name of a `[[general_weapon]]` row's weapon fills its reload and range,
+  not that warhead. The damage in the section of his weapon is his death's, so a `[[unit_weapon]]` row gives it to
+  our `IvanDeath`, which would else inherit the bomb's.
 - **A vehicle's bonuses in a tank bunker** (`[[general]]`, `[[range_bonus]]`, `[[removal]]`, D-104,
   `design/tank-bunker.md`): `[CombatDamage]` gives every vehicle the same three. A `[[general]]` row
   may name such a `section` (D-096): `BunkerDamageMultiplier` goes to the `Modifier` of each
