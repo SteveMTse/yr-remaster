@@ -2507,3 +2507,24 @@ patch that asks the warheads whenever a weapon is aimed; target types by hand, w
 copy the game's files into ours. Consequences: a map or a mod rule that changes a weapon's
 `Versus` must see to its `InvalidTargets` as well, and every actor with armor needs the
 trait, which a lint checks.
+
+## D-144 — Build times come from the game's rules (2026-12-21, M5)
+Context: upstream sets one pace for everything by hand, thirds it in a shortage of power and
+speeds it up for further factories by a list of its own. The original's rules say each of these.
+Decision: the import writes them into the player's production queues and each type's
+`Buildable`. A minute of production is 900 frames, as for the original's animations, and not the
+1500 ticks of a support power's charge, which follow upstream's calibration (D-017): with a
+frame taken for a tick, a unit's build time then keeps its proportion to its reload and its
+speed.
+Rejected: a production queue of ours that slows down by the size of the shortage. The engine
+knows one slowdown, so ours is the original's worst.
+Consequences: a map that sets a queue's pace, as our test maps do, still has the last word.
+
+## D-145 — The speeds over each kind of land come from the game's rules (2026-12-21, M5)
+Context: the original gives each land type a percentage for every kind of movement. Upstream typed them
+into its locomotors, and our hovering units had its landing craft's.
+Decision: a `[[land_speed]]` row of the rules import names a kind of movement and our locomotors that
+move so, and the import replaces their percentages. Which terrain a locomotor may cross stays ours: it
+adds none, and where the original has 0 it leaves our speed.
+Rejected: a locomotor for each unit's own `SpeedType`, as upstream already has one for each that matters.
+Consequences: hovering units are slower on land than on water, as in the original.

@@ -59,7 +59,7 @@ World:
 		InnerSupportRadius: 3
 		OuterSupportRadius: 5
 	# The battle fortress crushes vehicles too, and soldiers whom no other vehicle can crush, which only a locomotor of
-	# its own can say. Until the land types' speeds are imported (M5) it has upstream's heavy tracked speeds.
+	# its own can say. Its speeds are upstream's heavy tracked ones, until the rules import replaces them.
 	Locomotor@OMNICRUSHER:
 		Name: omnicrusher
 		Crushes: wall, crate, omnicrushable
@@ -74,7 +74,7 @@ World:
 			Ore: 70
 			Gems: 70
 	# The robot tank hovers over land and water, as the amphibious transport does, but crushes infantry, which only a
-	# locomotor of its own can say. Until the land types' speeds are imported (M5) it has lcraft's, bridges as roads.
+	# locomotor of its own can say. Its speeds are lcraft's, bridges as roads, until the rules import replaces them.
 	Locomotor@HOVER:
 		Name: hover
 		Crushes: crate, infantry

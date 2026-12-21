@@ -153,8 +153,8 @@ imported value for any mapped key its own section leaves out, where the original
 the key's default. The Guardian GI inherits the GI, and each side's dog and engineer inherit
 upstream's. Ten new weapons inherit too: the robot tank's and the siege chopper's guns, the
 dogs' jaws and the garrison weapons inherit upstream's, and the Guardian GI's missiles
-inherit upstream's and each other. None of their sections leaves out a key its parent's
-sets today; one that did would name the value in our own rules, by hand (D-083).
+inherit upstream's and each other. Where a section leaves out a key that its parent's sets, our own rules
+name the value, by hand (D-083), as those of two of the Yuri side's vehicles name their build time.
 
 The importer reads YR's `rulesmd.ini` only. It is a complete rule set that
 replaces RA2's `rules.ini` when the game runs in YR mode, and no M2 field comes
@@ -460,6 +460,10 @@ then.
 | whole percentage (`DominatorFireAtPercentage`) | integer percent | `N` or `N%` → N, from 0 to 100; a fraction is refused | the key is written as a whole number, which reading it as a fraction would make a hundred times too large |
 | `Strength`, `Cost`, `Damage`, `Power` | same | × 1 | same units; negative damage heals in both |
 | time in minutes (`RechargeTime`) | ticks | × 1500, rounded half up | **calibrated, not derived**: the factor upstream uses for every power whose RA2 time it kept, one minute at the default 40 ms tick |
+| build speed (`BuildSpeed`) | percentage of the engine's build time | × 150, rounded half up | minutes for 1000 credits (ModEnc), of the 900 frames that the original's animations count a minute by; a frame is a tick, and the engine takes 60 ticks for 100 credits |
+| multiple of the build time (`BuildTimeMultiplier`) | percentage of the cost | × 60, rounded half up | the engine's 60 is a factor of one |
+| build time of further factories (`MultipleFactory`) | percentages | its powers, for one to seven factories | the share compounds (ModEnc), and the engine's queue takes a list |
+| least pace in a shortage of power (`MinLowPowerProductionSpeed`) | percentage of the build time | 100 divided by it | a pace is the inverse of a time |
 | fraction (`UnitsCostBonus`) | integer percent | as percentages above | a plain decimal is a fraction |
 | string-table label (`UIName`) | Fluent key | the string import's key for the label | "Fluent keys" above |
 | boolean (`Occupier`) | cargo type | true → `Occupier`, else `Infantry` | a passenger has one cargo type; garrisons take only `Occupier` |

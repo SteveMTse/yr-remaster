@@ -21,6 +21,14 @@ WDIST_PER_LEPTON = 4
 SPEED_FACTOR = 15
 FACING_RATE_FACTOR = 4
 TICKS_PER_MINUTE = 1500
+# The minute that the original counts its production and its animations by.
+FRAMES_PER_MINUTE = 900
+CREDITS_PER_BUILD_SPEED = 1000
+# The percentage of its cost, in ticks, that a type takes to build unless its rules give another.
+ENGINE_BUILD_DURATION = 60
+# Up to how many factories of a kind we give their own pace, as the engine's own list does; more make nothing
+# faster.
+MAX_FACTORIES = 7
 HUNDRED_PERCENT = 100
 # WAngle steps in a right angle: the original's pitches are fractions of one.
 QUARTER_TURN = 256
@@ -350,6 +358,36 @@ def minutes_to_ticks(text: str) -> int:
     return (fixed(text) * TICKS_PER_MINUTE + FIXED_ONE // 2) // FIXED_ONE
 
 
+def build_pace(text: str) -> int:
+    """Read the minutes that 1000 credits take to build as the percentage of the engine's own build time that
+    this is, rounded half up."""
+    frames_per_credit = _decimal(text, "a build speed") * FRAMES_PER_MINUTE / CREDITS_PER_BUILD_SPEED
+    result = _round_half_up(frames_per_credit * HUNDRED_PERCENT * HUNDRED_PERCENT / ENGINE_BUILD_DURATION)
+    if result < 1:
+        raise ConversionError(f"not a build speed above zero: {text!r}")
+    return result
+
+
+def build_duration(text: str) -> int:
+    """Read a type's multiple of the usual build time as the percentage of its cost, rounded half up."""
+    result = _round_half_up(_decimal(text, "a build time's multiplier") * ENGINE_BUILD_DURATION)
+    if result < 1:
+        raise ConversionError(f"not a multiplier above zero: {text!r}")
+    return result
+
+
+def factory_paces(text: str) -> list[int]:
+    """Read what each further factory multiplies a build time by as the percentages of the time that one, two
+    and more factories take, each rounded half up."""
+    share = _decimal(text, "a build time's multiplier")
+    if share == 0:
+        raise ConversionError(f"not a multiplier above zero: {text!r}")
+    paces = [_round_half_up(share**more * HUNDRED_PERCENT) for more in range(MAX_FACTORIES)]
+    if 0 in paces:
+        raise ConversionError(f"a multiplier so small that {MAX_FACTORIES} factories take no time: {text!r}")
+    return paces
+
+
 def csf_key(text: str) -> str:
     """Read a string-table label and write the Fluent key the string import gives it."""
     label = text.strip()
@@ -480,6 +518,18 @@ def _reciprocal_percent_yaml(text: str) -> str:
     return str(reciprocal_percent(text))
 
 
+def _build_pace_yaml(text: str) -> str:
+    return str(build_pace(text))
+
+
+def _build_duration_yaml(text: str) -> str:
+    return str(build_duration(text))
+
+
+def _factory_paces_yaml(text: str) -> str:
+    return ", ".join(str(share) for share in factory_paces(text))
+
+
 def _pitch_yaml(text: str) -> str:
     return str(pitch(text))
 
@@ -522,6 +572,9 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "percent": _percent_yaml,
     "reciprocal_percent": _reciprocal_percent_yaml,
     "whole_percent": _whole_percent_yaml,
+    "build_pace": _build_pace_yaml,
+    "build_duration": _build_duration_yaml,
+    "factory_paces": _factory_paces_yaml,
     "csf_key": csf_key,
     "actor_name": actor_name,
     "pitch": _pitch_yaml,

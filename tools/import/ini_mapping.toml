@@ -37,7 +37,9 @@
 # a missing flag reading as `default`, inherit `template` under `key`.
 # [[general]] rows set `field` of every actor's `trait` from a key of [General], or of the
 # section a row names with `section`; a row's `with_trait` limits it to the actors that also
-# have that trait.
+# have that trait. A `trait` that ends in `@*` stands for every instance of it that the row's `actor` has.
+# [[land_speed]] rows give the percentages that the land types' sections hold under `key` to the terrain types that each
+# of the `locomotors` lists.
 # [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's Verses, come
 # from the keys under `prefix` of [General] or of the section that `section` names, or whose damage the original's
 # engine fixes (`fixed_damage`). A section of the weapon's own name fills its other fields, not this warhead.
@@ -354,6 +356,37 @@ inherits_if = false
 default = true
 key = "Inherits@MC"
 template = "^MindControllableBuilding"
+
+# How long things take to build (D-144): each credit takes its share of a frame by the game's build speed, a type that
+# says so takes its multiple of that, each further factory of a kind takes a share off, and so slow is the least that a
+# shortage of power leaves of the pace.
+[[actor]]
+ini = "BuildTimeMultiplier"
+trait = "Buildable"
+field = "BuildDurationModifier"
+conversion = "build_duration"
+default = "1.0"
+
+[[general]]
+ini = "BuildSpeed"
+actor = "Player"
+trait = "ClassicProductionQueue@*"
+field = "BuildDurationModifier"
+conversion = "build_pace"
+
+[[general]]
+ini = "MultipleFactory"
+actor = "Player"
+trait = "ClassicProductionQueue@*"
+field = "BuildTimeSpeedReduction"
+conversion = "factory_paces"
+
+[[general]]
+ini = "MinLowPowerProductionSpeed"
+actor = "Player"
+trait = "ClassicProductionQueue@*"
+field = "LowPowerModifier"
+conversion = "reciprocal_percent"
 
 # The share of its worth a human player is paid for a unit ground without a value of its own (D-067).
 [[general]]
@@ -931,6 +964,32 @@ conversion = "cells"
 ini = "ClickRepairable"
 traits = ["RepairableBuilding", "WithBuildingRepairDecoration"]
 lists = ["BuildingTypes"]
+
+# How fast each kind of movement crosses each kind of land (D-145). FLAMEGUY has no row: it is upstream's, for a burning
+# man, whom the original only draws.
+[[land_speed]]
+key = "Foot"
+locomotors = ["FOOT"]
+
+[[land_speed]]
+key = "Wheel"
+locomotors = ["WHEELED"]
+
+[[land_speed]]
+key = "Track"
+locomotors = ["TRACKED", "HEAVYTRACKED", "OMNICRUSHER"]
+
+[[land_speed]]
+key = "Float"
+locomotors = ["NAVAL"]
+
+[[land_speed]]
+key = "Hover"
+locomotors = ["LANDINGCRAFT", "HOVER"]
+
+[[land_speed]]
+key = "Amphibious"
+locomotors = ["SWIMSUIT"]
 
 # What Crazy Ivan's bomb does as it goes off: his weapon only places it.
 [[general_weapon]]

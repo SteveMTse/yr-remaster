@@ -177,8 +177,8 @@ where the importer already reads the art rules.
   has a `GrantConditionOnPrerequisite` for it, and without the condition its movement,
   turret, attack and weapon pause. It doesn't inherit `^MindControllable`, and inherits
   `^UntrainableVehicle`, since the original never promotes it. It hovers and crushes
-  infantry, which needs a locomotor of its own (`hover`); until M5 imports the land types'
-  speeds it moves at upstream's `lcraft` speeds. Upstream has no way to switch a building
+  infantry, which needs a locomotor of its own (`hover`), whose speeds on each kind of land
+  come from the import (D-145). Upstream has no way to switch a building
   off and no offline marker, so neither is in M3; both belong with M5's fidelity work.
 - **Battle fortress.** `bfrt` has `Cargo` for infantry and `AttackGarrisoned` with ports on
   its hull. Each infantry type that may ride in it gets an `Armament@opentopped`, written
