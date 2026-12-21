@@ -46,7 +46,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M8 | YR Soviet campaign | ⬜ | |
 | M9 | RA2 Allied campaign | ⬜ | |
 | M10 | RA2 Soviet campaign | ⬜ | |
-| M11 | macOS .app — Mac version complete | ⬜ | |
+| M11 | macOS .app — Mac version complete | 🟡 M11a, the package and its first start, up for merge (D-087); the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
 | M12 | iOS feasibility spike | ⬜ | |
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
@@ -222,13 +222,14 @@ rest waits for the campaigns and for M6's art.
       stand-ins for the archives, also after an installation that was cut off
 - [x] After a fatal error the launcher offers the logs (engine patch 0110), tried with the
       rehearsal's app
-- [ ] The first real build, which downloads the .NET runtime
+- [x] On top of the stack, after the answers to the reviews; report M11a and its PR
+- [ ] The first real build, which downloads the .NET runtime (Wenbo's word first)
 - [ ] On a screen, with the real archives: the content prompt and the installation, the icon in
       the Dock, Retina and full screen (the settings' "legacy" mode switches high resolution
       off), Game Mode, a restart from the settings
 - [ ] The app's own icon; the switch between classic and HD art, with M6; a game controller,
       if Wenbo wants one
-- [ ] The acceptance in a second account; report; PR
+- [ ] The acceptance in a second account; M11b's report and PR
 
 ## Left for later
 
