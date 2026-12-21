@@ -45,7 +45,7 @@ keys = [
 	"AllowedToStartInMultiplayer", "RequiresStolen*Tech", "Category", "Eligib*ForAllyBuilding", "Upgrades",
 	"*Barracks", "WeaponsFactory", "Factory", "ConstructionYard",
 ]
-reason = "What builds what, and who may: OpenRA prerequisites and production traits, hand-written. Prerequisites and owners were compared privately in M5 (`docs/design/tech-buildings.md`)."
+reason = "What builds what, and who may: OpenRA prerequisites and production traits, hand-written. Prerequisites and owners were compared privately in M5 (`docs/design/tech-buildings.md`); builders.py compares which countries may build each type."
 
 [[explained]]
 verdict = "unmapped"

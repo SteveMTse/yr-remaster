@@ -3008,4 +3008,5 @@ keep for another side or country, such as a special or an engineer. A mission of
 map lets them have. Ours let any building of a kind make a type that asks for that kind, and any factory
 of its kind one whose list names none, while the original asks of the factory a country in common with
 the type; in no mission does that let the player build a type in a factory that the original wouldn't
-let make it.
+let make it. The rules diff compares which countries may build each type by the game's rules and by ours
+(docs/design/fidelity-harness.md, "Who builds a type").
