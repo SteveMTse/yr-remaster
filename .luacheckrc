@@ -110,3 +110,6 @@ files["mods/yr/maps/test/genetic-mutation"] = { read_globals = mutation }
 -- The brute's map and the psychic sensor's read the drone's helper alone.
 files["mods/yr/maps/test/brute"] = { read_globals = drone }
 files["mods/yr/maps/test/psychic-reveal"] = { read_globals = drone }
+
+-- The driver that plays a mission of the campaign to its end, and the plan that play_mission.py writes for it.
+files["mods/yr/scripts/mission-driver.lua"] = { read_globals = { "TestMap", "Plan" } }

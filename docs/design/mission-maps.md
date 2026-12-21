@@ -128,7 +128,24 @@ and their files. The import of the rules then gives them health, armour, names a
 
 The people, animals, vehicles and trees that are missing are few, and written by hand in `rules/civilians.yaml`.
 
+## Playing a mission without a person
+
+`tools/testmaps/play_mission.py <id> [--end loses] [--difficulty hard]` plays a built mission to the end that is asked
+for. It follows the mission's triggers back from the action that wins or loses, over what enables or forces each and
+over the variables they wait for, and writes that chain as a table for `mods/yr/scripts/mission-driver.lua`. While a
+trigger of the chain looks at its events, the driver brings them about: it lands tanks beside what has to go, sends a
+soldier to where one has to come, puts up the building that is waited for. What its tanks can't destroy in time it
+kills, and the verdict counts how often. To win it also keeps enemies off whatever the player loses with: what carries
+the tag of a trigger that waits for its end.
+
+So a run shows that the chain leads to the end, with the mission's own triggers, teams and houses at work and no crash
+or script error on the way. It says nothing of how hard the mission is, which only a person can judge. A copy of the map
+is played, with two rules of its own: the driver's scripts and the difficulty.
+
 ## Rejected
+
+- **A walk-through written by hand for each mission**, of this campaign and of the three to come: each would be a
+  second account of what the triggers say.
 
 - **Extending the import of the rules by a mode for maps.** It would write a map's values over ours, but couldn't take
   back what the game's values wrote and the map's don't.
@@ -141,5 +158,6 @@ The people, animals, vehicles and trees that are missing are few, and written by
 
 - `tests/tools/`: `test_mission_rules.py`, `test_mission_numbers.py`, `test_mission_map.py`, `test_build_missions.py`,
   `test_tilesets.py`, `test_civilian_buildings.py`, and `test_ini.py` for one file's changes to another.
+- `test_play_mission.py`: what leads to a mission's end, and the copy that is played.
 - NUnit: `HighBridgeDecksTest`, `MissionMapFieldsTest`, `TheaterFilesTest`.
 - The missions themselves, each made and played (`docs/reports/M7.md`).
