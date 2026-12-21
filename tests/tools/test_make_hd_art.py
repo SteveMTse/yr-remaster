@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import pathlib
 import sys
+from collections.abc import Sequence
 from typing import Any
 
 import pytest
@@ -16,7 +17,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 import make_hd_art
 from art_builders import ShpFrameSpec, TmpTileSpec, diamond_widths, make_pal, make_shp, make_tmp
 from batch import BatchError, Job
-from entries import Kind
+from enlarge import Picture
+from entries import Colours, Kind
 from hd_methods import scale2x
 from make_hd_art import (
     STYLES,
@@ -41,7 +43,7 @@ def palette(tileset: str | None, file: str, shadow: list[int], player: list[int]
 
 
 def use(file: str, tileset: str, drawn_in: str | None, **others: Any) -> dict[str, Any]:
-    fields = {"Image": "cat", "Sequence": "idle", "IsBody": False, "IsJoined": False}
+    fields = {"Frames": None, "Image": "cat", "Sequence": "idle", "IsBody": False, "IsJoined": False}
     return {"Filename": file, "Tileset": tileset, "Palette": drawn_in, **fields, **others}
 
 
@@ -66,6 +68,35 @@ def test_a_palette_without_a_theatre_serves_them_all() -> None:
     drawn, _ = drawn_files(listing(use("a.shp", "SNOW", "fire"), use("a.shp", "URBAN", "fire")))
 
     assert [[p.file for p in file.palettes] for file in drawn] == [["fire.pal"]]
+
+
+def test_each_palette_goes_with_the_frames_that_are_drawn_in_it() -> None:
+    drawn, _ = drawn_files(
+        listing(
+            use("a.shp", "SNOW", "own", Frames=[0, 1]),
+            use("a.shp", "SNOW", "own", Frames=[4]),
+            use("a.shp", "SNOW", "fire", Frames=[3]),
+            use("b.shp", "SNOW", "own", Frames=[0]),
+            use("b.shp", "SNOW", "fire"),
+            use("c.shp", "SNOW", "own", Frames=[2]),
+            use("c.shp", "SNOW", "fire", Frames=[2]),
+        )
+    )
+
+    a, b, c = drawn
+    assert [[p.file for p in a.palettes_of(frame)] for frame in range(5)] == [
+        ["snow.pal"],
+        ["snow.pal"],
+        ["fire.pal", "snow.pal"],
+        ["fire.pal"],
+        ["snow.pal"],
+    ]
+    assert [[p.file for p in b.palettes_of(frame)] for frame in (0, 1)] == [
+        ["fire.pal", "snow.pal"],
+        ["fire.pal"],
+    ]
+    assert c.frames == ()
+    assert c.palettes_of(0) == c.palettes
 
 
 @pytest.mark.parametrize("unknown", [None, "made-by-a-trait"])
@@ -146,6 +177,32 @@ def test_a_sprite_becomes_twice_as_large(source: pathlib.Path) -> None:
     assert set(frame.pixels) == {0, 1, 7, 9}
 
 
+def test_each_frame_is_upscaled_in_its_own_palettes(
+    source: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pictures of one look go together to the model, and come back to their places."""
+    asked = []
+
+    class Model:
+        def __init__(self, _model: str, colours: Colours, *_: object) -> None:
+            self.palettes = len(colours.palettes)
+
+        def __call__(self, pictures: Sequence[Picture], scale: int) -> list[bytes]:
+            asked.append((self.palettes, len(pictures)))
+            return scale2x(pictures, scale)
+
+    monkeypatch.setattr("make_hd_art.RealEsrgan", Model)
+    sprite = make_shp(4, 4, [ShpFrameSpec(1, 1, 1, 1, (bytes([entry]),)) for entry in (9, 7, 9, 8)])
+    frames = (frozenset({0, 2}), frozenset({1}))
+    file = DrawnFile("cat.shp", (SNOW, CITY), True, False, False, frames)
+    made = Maker({"cat.shp": file}, source, 2, "a-model", source, source)(
+        Job("cat.shp", source, source), sprite
+    )
+
+    assert asked == [(1, 2), (1, 1), (2, 1)]
+    assert [set(frame.pixels) - {0} for frame in read_shp(made)] == [{9}, {7}, {9}, {8}]
+
+
 def test_a_joined_sprite_keeps_its_outline(source: pathlib.Path) -> None:
     corner = make_shp(
         8, 8, [ShpFrameSpec(1, 1, 4, 4, tuple(bytes([9] * n + [0] * (4 - n)) for n in (4, 3, 2, 1)))]
@@ -192,7 +249,7 @@ def test_a_sprite_and_its_shadow_are_joined(source: pathlib.Path) -> None:
 def test_the_colours_are_those_of_every_palette(source: pathlib.Path) -> None:
     file = DrawnFile("cat.shp", (CITY, SNOW), True, False, False)
 
-    kinds = maker(source, file).colours(file).kinds
+    kinds = maker(source, file).colours(file.palettes).kinds
 
     assert [kinds[entry] for entry in (0, 1, 7, 9, 10)] == [
         Kind.NOTHING,
@@ -208,7 +265,7 @@ def test_one_palette_is_enough_to_make_an_entry_shadow_or_the_players(source: pa
     other = DrawnPalette("snow.pal", frozenset(), frozenset({4}))
     for palettes in ((one, other), (other, one)):
         file = DrawnFile("cat.shp", palettes, True, False, False)
-        kinds = maker(source, file).colours(file).kinds
+        kinds = maker(source, file).colours(palettes).kinds
         assert (kinds[3], kinds[4]) == (Kind.SHADOW, Kind.PLAYER)
 
 
@@ -217,6 +274,8 @@ def test_the_recipe_changes_with_all_that_a_file_depends_on(source: pathlib.Path
         DrawnFile("cat.shp", (SNOW,), True, False, False),
         DrawnFile("cat.shp", (CITY,), True, False, False),
         DrawnFile("cat.shp", (CITY, SNOW), True, False, False),
+        DrawnFile("cat.shp", (CITY, SNOW), True, False, False, (frozenset({0}), None)),
+        DrawnFile("cat.shp", (CITY, SNOW), True, False, False, (frozenset({1}), None)),
         DrawnFile("cat.shp", (SNOW,), True, True, False),
         DrawnFile("cat.shp", (SNOW,), True, False, True),
         DrawnFile("cat.shp", (DrawnPalette("snow.pal", frozenset(), frozenset({7})),), True, False, False),

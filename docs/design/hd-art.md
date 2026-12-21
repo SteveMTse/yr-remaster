@@ -97,7 +97,7 @@ content folder.
      player's entries in grey, as the engine reads only their brightness. Each pixel of its picture
      then takes the nearest entry in OkLab (`colour.py`) of the kind that Scale2x gives the pixel.
      A frame with entries of a kind that changes with the theatre goes through the model in the
-     palette of each theatre that draws the file, once for each way that it looks. A pixel then
+     palette of each theatre that draws it, once for each way that it looks. A pixel then
      takes the entry that suits all of them best: the one whose squared distances from their
      pictures add up to the least. By one picture alone, two entries that are alike there but not
      in another theatre would be mixed up.
@@ -181,6 +181,14 @@ else the one called just `Palette`; where that says nothing, the art is in the p
 image. A few fields of the engine's follow no such rule and are listed. So are the smudges, whose layer draws
 every sequence of an image that no mark names. A file that nothing draws in a palette of the game's
 files stays classic, as does one of the engine's own in another format, and the tool names them.
+
+The sequences do say which frames of a file they draw, and each line has them. A building and its
+rubble lie in one file, each for a palette of its own, and in the other's both are noise. So a frame is
+made in the palettes of the lines that have it alone. One that no line has is made in all the file's.
+A sequence that no mark names but whose name ends like another's, as `damaged-idle` does, is played in
+that one's place, and so in its palettes. A trait that names a sequence only to count its facings
+draws nothing, so it is left out. An infantryman's deaths are drawn in two palettes by a trait each, which
+name them by one prefix and tell them apart by the kinds of damage, so those are read too.
 
 The sources and palettes are extracted again for every run, so that a file counts as made only from
 what the game has now. Installing asks the same: it takes the files that the notes call made from
@@ -321,6 +329,7 @@ tool refuses such art.
 | A second run while one is at work | refused; the first goes on | `test_batch.py` |
 | A frame larger than a sheet | refused | `test_sheet_memory.py` |
 | A file without a palette of the game's files | stays classic; the tool counts it | `test_make_hd_art.py` |
+| A building and its rubble in one file, in different palettes | each frame is made in its own | `ArtPalettesTest.cs`, `test_make_hd_art.py` |
 | A tileset that lacks one HD file | all of its tiles stay classic, and the log says so | `LargerTerrainTest.cs` |
 | A larger sprite that is flipped, combined, moved or padded, or that has depths | takes the classic one's place | `LargerSpriteSequenceTest.cs` |
 | A map with a file of its own | drawn as the map has it | `LargerSpriteSequenceTest.cs` |

@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Graphics;
@@ -53,6 +54,27 @@ namespace OpenRA.Mods.YR.Graphics
 		{
 			this.artwork = artwork;
 			map = cache.FileSystem as Map;
+		}
+
+		/// <summary>The frames of its file that a sequence is drawn from, or null for the whole file.</summary>
+		public static int[] FramesOf(MiniYaml data, MiniYaml defaults)
+		{
+			if (LoadField<string>(Length.Key, null, data, defaults) == "*")
+				return null;
+
+			var length = LoadField(Length, data, defaults);
+			var facings = LoadField(Facings, data, defaults);
+			return CalculateFrameIndices(
+				LoadField(Start, data, defaults), length, LoadField(Stride.Key, length, data, defaults), Math.Abs(facings),
+				LoadField(Frames, data, defaults), LoadField(Transpose, data, defaults), facings < 0,
+				LoadField(ShadowStart, data, defaults)).Distinct().OrderBy(frame => frame).ToArray();
+		}
+
+		/// <summary>The same for a part of a combined sequence, which may only choose its frames.</summary>
+		public static int[] FramesOfPart(MiniYaml part)
+		{
+			return LoadField(Frames, part) ?? FramesOf(
+				new MiniYaml("", part.Nodes.Where(field => field.Key == Start.Key || field.Key == Length.Key)), null);
 		}
 
 		protected override IEnumerable<ReservationInfo> ParseFilenames(

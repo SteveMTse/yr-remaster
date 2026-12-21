@@ -31,7 +31,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "import"))
 
 from batch import Job, fingerprint, run, standing
-from enlarge import enlarge_sprite, enlarge_template
+from enlarge import Picture, Upscaler, enlarge_sprite, enlarge_template
 from entries import Colours, file_colours
 from extract_game_files import ExtractError, UtilityError, extract, utility_stdout
 from hd_methods import RealEsrgan, scale2x
@@ -84,13 +84,22 @@ class DrawnPalette:
 @dataclass(frozen=True)
 class DrawnFile:
     """An art file and all that the mod draws it with, wherever it does: its palettes, whether it belongs to a
-    unit or a building, whether it meets its neighbours edge to edge, and whether it is a tileset's."""
+    unit or a building, whether it meets its neighbours edge to edge, and whether it is a tileset's. Where the
+    palettes are for different frames, `frames` has each one's, in their order, or None for all of them."""
 
     name: str
     palettes: tuple[DrawnPalette, ...]
     is_body: bool
     is_joined: bool
     is_terrain: bool
+    frames: tuple[frozenset[int] | None, ...] = ()
+
+    def palettes_of(self, frame: int) -> tuple[DrawnPalette, ...]:
+        """The palettes that a frame is drawn in: all the file's for one that nothing draws."""
+        if not self.frames:
+            return self.palettes
+        its = zip(self.palettes, self.frames, strict=True)
+        return tuple(p for p, frames in its if frames is None or frame in frames) or self.palettes
 
 
 def drawn_files(listing: Mapping[str, Any]) -> tuple[list[DrawnFile], list[str]]:
@@ -111,25 +120,36 @@ def _drawn_files(listing: Mapping[str, Any]) -> tuple[list[DrawnFile], list[str]
     drawn = []
     classic = []
     for name, its in sorted(by_file.items()):
-        shown = dict.fromkeys(
-            DrawnPalette(palette["Filename"], frozenset(palette["Shadow"]), frozenset(palette["PlayerColor"]))
-            for use in its
-            for palette in palettes.get(use["Palette"], ())
-            if palette["Tileset"] in (None, use["Tileset"])
-        )
+        shown: dict[DrawnPalette, list[list[int] | None]] = {}
+        for use in its:
+            for palette in palettes.get(use["Palette"], ()):
+                if palette["Tileset"] in (None, use["Tileset"]):
+                    shadow, player = frozenset(palette["Shadow"]), frozenset(palette["PlayerColor"])
+                    shown.setdefault(DrawnPalette(palette["Filename"], shadow, player), []).append(
+                        use["Frames"]
+                    )
         if shown:
+            in_order = sorted(shown, key=lambda palette: palette.file)
+            frames = tuple(_together(shown[palette]) for palette in in_order)
             drawn.append(
                 DrawnFile(
                     name,
-                    tuple(sorted(shown, key=lambda palette: palette.file)),
+                    tuple(in_order),
                     any(use["IsBody"] for use in its),
                     any(use["IsJoined"] for use in its),
                     any(use["Image"] is None for use in its),
+                    frames if len(set(frames)) > 1 else (),
                 )
             )
         else:
             classic.append(name)
     return drawn, classic
+
+
+def _together(frames: Iterable[list[int] | None]) -> frozenset[int] | None:
+    """All that several uses draw, None being the whole file."""
+    its = list(frames)
+    return None if None in its else frozenset().union(*(some for some in its if some is not None))
 
 
 def larger_name(name: str, ending: str) -> str:
@@ -155,35 +175,50 @@ class Maker:
         palettes = [
             [fingerprint("", self._palette(p)), sorted(p.shadow), sorted(p.player)] for p in file.palettes
         ]
-        return json.dumps([palettes, file.is_joined, file.is_terrain])
+        frames = [None if some is None else sorted(some) for some in file.frames]
+        return json.dumps([palettes, file.is_joined, file.is_terrain, *([frames] if frames else [])])
 
     def __call__(self, job: Job, source: bytes) -> bytes:
         file = self.files[job.name]
-        colours = self.colours(file)
-        upscaler = (
-            scale2x if self.model is None else RealEsrgan(self.model, colours, self.realesrgan, self.work)
-        )
         if file.is_terrain:
-            return write_tmp(enlarge_template(read_tmp(source), self.scale, upscaler))
-        frames = enlarge_sprite(
-            read_shp(source), self.scale, upscaler, hard_edges=file.is_joined, shadow=_shadow(file)
-        )
-        return write_shp(frames)
+            return write_tmp(enlarge_template(read_tmp(source), self.scale, self._upscaler(file.palettes)))
+        frames = read_shp(source)
+        looks = [file.palettes_of(frame) for frame in range(len(frames))]
 
-    def colours(self, file: DrawnFile) -> Colours:
-        """What the file's entries look like, in all the palettes that it is drawn in."""
+        def upscale(pictures: Sequence[Picture], scale: int) -> list[bytes]:
+            larger = [b""] * len(pictures)
+            for look in dict.fromkeys(looks):
+                its = [i for i, other in enumerate(looks) if other == look]
+                upscaled = self._upscaler(look)([pictures[i] for i in its], scale)
+                for i, entries in zip(its, upscaled, strict=True):
+                    larger[i] = entries
+            return larger
+
+        return write_shp(
+            enlarge_sprite(
+                frames, self.scale, upscale, hard_edges=file.is_joined, shadow=_shadow(file.palettes)
+            )
+        )
+
+    def _upscaler(self, palettes: tuple[DrawnPalette, ...]) -> Upscaler:
+        if self.model is None:
+            return scale2x
+        return RealEsrgan(self.model, self.colours(palettes), self.realesrgan, self.work)
+
+    def colours(self, palettes: Sequence[DrawnPalette]) -> Colours:
+        """What the entries of a picture look like that is drawn in each of these palettes."""
         return file_colours(
-            [read_palette(self._palette(palette)) for palette in file.palettes],
-            remap=frozenset().union(*(palette.player for palette in file.palettes)),
-            shadow=_shadow(file),
+            [read_palette(self._palette(palette)) for palette in palettes],
+            remap=frozenset().union(*(palette.player for palette in palettes)),
+            shadow=_shadow(palettes),
         )
 
     def _palette(self, palette: DrawnPalette) -> bytes:
         return (self.source / palette.file).read_bytes()
 
 
-def _shadow(file: DrawnFile) -> frozenset[int]:
-    return frozenset().union(*(palette.shadow for palette in file.palettes))
+def _shadow(palettes: Iterable[DrawnPalette]) -> frozenset[int]:
+    return frozenset().union(*(palette.shadow for palette in palettes))
 
 
 @dataclass(frozen=True)
