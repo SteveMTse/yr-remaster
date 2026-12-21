@@ -49,8 +49,8 @@ his files is typed here.
   it lists, the sequence `die` plus that type's suffix, in the effect palette; the
   sequences `die4` to `die6` of `^BasicInfantry`, which every soldier's image inherits
   but the rocketeer's, name files of their own (`mods/ra2/sequences/defaults.yaml`). The
-  rocketeer, an aircraft in upstream's rules, drops `^Infantry`'s death animations, which
-  its image lacks.
+  rocketeer, an aircraft in upstream's rules, drops `^Infantry`'s death animations: its husk
+  falls from where it was in their place.
 
 ## Behaviour
 
@@ -127,7 +127,7 @@ building does but for its crew, who don't come out ("Edge cases").
 | It is mind-controlled, where its files allow | It punches for its controller | `MindControllable` | none: covered by M4b's controller cases for any soldier |
 | The genetic mutator kills it | It mutates into the firer's brute | `^Infantry`'s `MutatesOnDeath` | `brute-mutates`, in the mutation map |
 | It dies mid-punch | The punch it has thrown lands; no other is thrown | `InstantHit` lands at once | none |
-| It punches a rocketeer as it leaves its barracks | The rocketeer dies by no animation, as it does by any other blow | The rocketeer drops `^Infantry`'s death animations, the brute's too, which its image lacks | none: a rocketeer stands on the ground only for the tick it takes off; the lint `CheckDeathAnimations` refuses an image that lacks an animation its actor may play |
+| It punches a rocketeer on the ground, as that leaves its barracks or a hospital heals it | The rocketeer leaves its husk, as after any other blow | The rocketeer drops `^Infantry`'s death animations, the brute's too | none: its rules hold no such animation; the lint `CheckDeathAnimations` refuses an image that lacks an animation its actor may play |
 
 ## Alternatives
 

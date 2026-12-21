@@ -148,10 +148,10 @@
 	Crushable@omni:
 		RequiresCondition: false
 
-# The rocketeer flies as an aircraft does, so it goes into no grinder, and no vehicle crushes it. Upstream's rules take
-# away a soldier's death animations from it, which its image lacks, and ours take away the brute's and the mutation's
-# too: nothing that punches or mutates reaches it in the air, and its image has no animation for either. Nothing left
-# on it reads the condition `human`, so it isn't granted. No gas on the ground reaches it either.
+# The rocketeer flies as an aircraft does, so it goes into no grinder, and no vehicle crushes it. Whatever kills it, its
+# husk falls from where it was: upstream's rules take away a soldier's death animations from it for that, and ours take
+# away the brute's and the mutation's too, for the blow or the blast that reaches it where a hospital heals it on the
+# ground. Nothing left on it reads the condition `human`, so it isn't granted. Nor does the chaos gas reach it.
 jumpjet:
 	-Crushable@omni:
 	-Grindable:

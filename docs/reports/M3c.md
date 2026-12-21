@@ -232,11 +232,11 @@ mark unwarpable. Aircraft do not inherit it, so none is erasable, not even lande
 upstream's beam does, this one reaches only the ground and the water's surface:
 `Targetable@erasable` requires a paratrooper's or paradropped vehicle's parachute to be gone
 and a submarine to be surfaced, so a unit under its parachute and a submerged submarine cannot
-be aimed at, and a rocketeer, which never lands, is not erasable at all. A vehicle's infest
-target type also needs its parachute gone, so a drone can't leap at a vehicle still in the air
-either. The legionnaire fires its rookie or elite beam as upstream's does. An IFV with a
-legionnaire aboard fires the legionnaire's beam, which holds and erases as the legionnaire's
-own; the chrono map's `ifv-erases` case shows it. Where upstream's has no `AutoTarget` and so
+be aimed at, and a rocketeer, which flies as an aircraft does, is not erasable at all. A
+vehicle's infest target type also needs its parachute gone, so a drone can't leap at a vehicle
+still in the air either. The legionnaire fires its rookie or elite beam as upstream's does. An
+IFV with a legionnaire aboard fires the legionnaire's beam, which holds and erases as the
+legionnaire's own; the chrono map's `ifv-erases` case shows it. Where upstream's has no `AutoTarget` and so
 fires only when ordered, this one inherits the ground units' template, as the original picks
 its own targets.
 

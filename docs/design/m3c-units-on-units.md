@@ -262,8 +262,8 @@ isn't on the ground, where `Cargo` lets them out; so does a drone inside an eras
   pass checks whether the original's beam holds them.
 - Like upstream's, the beam reaches only the ground and the water's surface:
   `Targetable@erasable` requires a paratrooper's or a paradropped vehicle's parachute to be
-  gone and a submarine to be surfaced, and a rocketeer, which never lands, isn't erasable
-  at all.
+  gone and a submarine to be surfaced, and a rocketeer, which flies as an aircraft does,
+  isn't erasable at all.
 - Every erasable actor: its other `Targetable` traits, attack traits, turrets, `Mobile`,
   `Cloak`, `Cargo`, a leaper's armaments, `InfestOnAttack`, deploys, transforms,
   `PeriodicExplosion`, `Sellable`, `Capturable`, `Crushable`, `Chronoshiftable` and

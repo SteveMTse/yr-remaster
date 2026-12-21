@@ -6,7 +6,7 @@
 # doesn't. Upstream's ^ChronoDisable already stops a held unit's movement, and with it a miner's jump and harvest.
 #
 # Like upstream's, the beam reaches only the ground and the water's surface, so a unit under its parachute and a
-# submerged submarine can't be held, and a rocketeer, which never lands, is not erasable at all.
+# submerged submarine can't be held, and a rocketeer, which flies as an aircraft does, is not erasable at all.
 
 ^Animal:
 	AttackFrontal:
