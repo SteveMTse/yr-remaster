@@ -36,6 +36,9 @@ namespace OpenRA.Mods.YR.Missions
 		/// <summary>Whether it makes teams by itself, for the mission's AI triggers.</summary>
 		public bool MakesTeams { get; set; }
 
+		/// <summary>Whether a trigger sold its base, so that all that it has, or gets from then on, hunts for enemies.</summary>
+		public bool IsHunting { get; set; }
+
 		/// <summary>The cell that a trigger made its base's middle, or null for the middle of its buildings.</summary>
 		public CPos? BaseCenter { get; set; }
 

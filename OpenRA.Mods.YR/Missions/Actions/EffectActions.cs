@@ -9,7 +9,9 @@
  */
 #endregion
 
+using System.Linq;
 using OpenRA.Mods.Common.Effects;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Primitives;
 using OpenRA.Traits;
@@ -42,6 +44,31 @@ namespace OpenRA.Mods.YR.Missions
 		{
 			var world = mission.World;
 			mission.Info.Blast.Impact(Target.FromPos(world.Map.CenterOfCell(cell)), world.WorldActor);
+		}
+	}
+
+	[Desc("Something blows up at a waypoint. The original says by which of its weapons, but only as a number in a list that its",
+		"engine makes; ours is the same for all.")]
+	public sealed class ExplosionAction : PlaceAction
+	{
+		protected override void Act(CPos cell, MissionTriggers mission)
+		{
+			var world = mission.World;
+			mission.Info.Explosion.Impact(Target.FromPos(world.Map.CenterOfCell(cell)), world.WorldActor);
+		}
+	}
+
+	[Desc("The burn marks and craters that the player has seen the ground of are gone.")]
+	public sealed class ClearSmudgesAction : MissionAction
+	{
+		public override void Run(MissionTrigger trigger)
+		{
+			// A mark under the shroud is only taken away once it is seen, and until then is looked at for every picture.
+			var mission = trigger.Mission;
+			var seen = mission.World.Map.AllCells.Where(mission.Human.Shroud.IsExplored).ToList();
+			foreach (var layer in mission.World.WorldActor.TraitsImplementing<SmudgeLayer>())
+				foreach (var cell in seen)
+					layer.RemoveSmudge(cell);
 		}
 	}
 

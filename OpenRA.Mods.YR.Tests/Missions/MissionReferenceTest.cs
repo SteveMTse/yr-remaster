@@ -40,7 +40,7 @@ namespace OpenRA.Mods.YR.Tests
 			{ "Text", new[] { MissionPart.Text } },
 			{ "TransportWaypoint", new[] { MissionPart.Waypoint } },
 			{ "Trigger", new[] { MissionPart.Trigger } },
-			{ "Type", new[] { MissionPart.Actor, MissionPart.Building, MissionPart.Unit } },
+			{ "Type", new[] { MissionPart.Actor, MissionPart.Building, MissionPart.Unit, MissionPart.TechLevel } },
 			{ "Waypoint", new[] { MissionPart.Waypoint } }
 		};
 

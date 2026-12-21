@@ -51,7 +51,7 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		protected override void Act(Actor carrier, MissionTriggers mission)
 		{
-			carrier.Kill(carrier);
+			carrier.Kill(carrier, mission.Info.DeathTypes);
 		}
 	}
 

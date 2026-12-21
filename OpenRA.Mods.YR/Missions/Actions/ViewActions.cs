@@ -12,6 +12,7 @@
 using System.Linq;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
+using OpenRA.Primitives;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Missions
@@ -32,22 +33,6 @@ namespace OpenRA.Mods.YR.Missions
 		{
 			trigger.Mission.Human.Shroud.ResetExploration();
 		}
-	}
-
-	/// <summary>An action that has to do with a place on the map.</summary>
-	public abstract class PlaceAction : MissionAction
-	{
-		[FieldLoader.Require]
-		[MissionReference(MissionPart.Waypoint)]
-		[Desc("The place.")]
-		public readonly int Waypoint = 0;
-
-		public sealed override void Run(MissionTrigger trigger)
-		{
-			Act(trigger.Mission.Waypoint(Waypoint), trigger.Mission);
-		}
-
-		protected abstract void Act(CPos cell, MissionTriggers mission);
 	}
 
 	[Desc("The player sees the map around a waypoint.")]
@@ -132,6 +117,50 @@ namespace OpenRA.Mods.YR.Missions
 			foreach (var building in trigger.Mission.World.ActorsHavingTrait<MissionActor>())
 				if (building.Info.Name == Type && building.IsInWorld)
 					trigger.Mission.View.Flash(building, Ticks);
+		}
+	}
+
+	[Desc("The picture of a type flashes in the player's sidebar.")]
+	public sealed class FlashCameoAction : MissionAction
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.Actor)]
+		[Desc("The type.")]
+		public readonly string Type = null;
+
+		[FieldLoader.Require]
+		[Desc("For how many ticks.")]
+		public readonly int Ticks = 0;
+
+		public override void Run(MissionTrigger trigger)
+		{
+			trigger.Mission.Human.PlayerActor.Trait<MissionCameoFlash>().Flash(Type, Ticks);
+		}
+	}
+
+	[Desc("A tab of the player's sidebar opens, if there is something to build in it.")]
+	public sealed class OpenSidebarTabAction : MissionAction
+	{
+		[FieldLoader.Require]
+		[Desc("The tab, by the group of the production queues that it shows.")]
+		public readonly string Tab = null;
+
+		public override void Run(MissionTrigger trigger)
+		{
+			trigger.Mission.View.TabToOpen = Tab;
+		}
+	}
+
+	[Desc("The player can look at another part of the map from now on.")]
+	public sealed class ResizeViewAction : MissionAction
+	{
+		[FieldLoader.Require]
+		[Desc("The part, as a map's Bounds.")]
+		public readonly Rectangle Bounds = Rectangle.Empty;
+
+		public override void Run(MissionTrigger trigger)
+		{
+			trigger.Mission.View.Bounds = Bounds;
 		}
 	}
 

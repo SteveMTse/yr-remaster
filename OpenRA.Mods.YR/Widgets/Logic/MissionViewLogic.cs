@@ -9,6 +9,8 @@
  */
 #endregion
 
+using System.Linq;
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Widgets;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Mods.YR.Traits;
@@ -17,16 +19,23 @@ using OpenRA.Widgets;
 
 namespace OpenRA.Mods.YR.Widgets.Logic
 {
-	/// <summary>Shows a mission's countdown where the engine has the missions' text, and lets the mission darken the radar.</summary>
+	/// <summary>
+	/// Shows a mission's countdown where the engine has the missions' text, and lets the mission darken the radar and open
+	/// the sidebar's tabs.
+	/// </summary>
 	public class MissionViewLogic : ChromeLogic
 	{
 		[FluentReference("text", "time")]
 		const string Countdown = "label-mission-countdown";
 
+		readonly World world;
+		readonly MissionView view;
+
 		[ObjectCreator.UseCtor]
 		public MissionViewLogic(World world)
 		{
-			var view = world.WorldActor.Trait<MissionView>();
+			this.world = world;
+			view = world.WorldActor.Trait<MissionView>();
 			var countdown = world.WorldActor.Trait<MissionTriggers>().State.Countdown;
 
 			var line = new CachedTransform<(string Text, int Seconds), string>(c => CountdownLine(c.Text, c.Seconds));
@@ -41,6 +50,25 @@ namespace OpenRA.Mods.YR.Widgets.Logic
 
 			var isRadarEnabled = radar.IsEnabled;
 			radar.IsEnabled = () => !view.IsRadarBlackedOut && isRadarEnabled();
+		}
+
+		public override void Tick()
+		{
+			var group = view.TabToOpen;
+			if (group == null)
+				return;
+
+			view.TabToOpen = null;
+
+			// A replay's viewer has no sidebar, and a tab in which nothing can be built stays shut.
+			var palette = Ui.Root.GetOrNull<ProductionPaletteWidget>("PRODUCTION_PALETTE");
+			var queue = world.LocalPlayer?.PlayerActor.TraitsImplementing<ProductionQueue>()
+				.FirstOrDefault(q => (q.Info.Group ?? q.Info.Type) == group && q.AnyItemsToBuild());
+			if (palette == null || queue == null)
+				return;
+
+			palette.CurrentQueue = queue;
+			palette.ScrollToTop();
 		}
 
 		static string CountdownLine(string text, int seconds)

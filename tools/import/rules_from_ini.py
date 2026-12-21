@@ -92,6 +92,7 @@ _GAS_ROW_KEYS = frozenset({"animation", "link", "weapon", "pulse"})
 _DRAIN_ROW_KEYS = frozenset(
     {"ini", "list", "trait", "refinery", "power", "section", "amount", "interval", "condition"}
 )
+_ENGINE_WEAPON_ROW_KEYS = frozenset({"weapon", "warhead"})
 _GARRISON_ROW_KEYS = frozenset({"ini", "list", "capacity", "cargo", "ports", "attack"})
 _GENERAL_WEAPON_ROW_OPTIONAL = frozenset({"section", "fixed_damage", "spread", "requires_flag"})
 _RANGE_BONUS_ROW_KEYS = frozenset({"section", "ini", "weapon_keys", "trait", "field"})
@@ -419,6 +420,18 @@ class GeneralWeaponRow:
 
 
 @dataclass(frozen=True)
+class EngineWeaponRow:
+    """One weapon of ours that the original has in its engine and not in its files (D-192).
+
+    The files have only the INI `warhead` that the engine fires it with, and our `weapon` takes that one's
+    Verses, spread and falloff. Its damage is the engine's, so ours is hand-written.
+    """
+
+    weapon: str
+    warhead: str
+
+
+@dataclass(frozen=True)
 class GattlingRow:
     """One gattling unit's mapping row.
 
@@ -519,6 +532,7 @@ class Mapping:
     general_types_rows: tuple[GeneralTypesRow, ...] = ()
     land_speed_rows: tuple[LandSpeedRow, ...] = ()
     general_weapon_rows: tuple[GeneralWeaponRow, ...] = ()
+    engine_weapon_rows: tuple[EngineWeaponRow, ...] = ()
     range_bonus_rows: tuple[RangeBonusRow, ...] = ()
     gattlings: tuple[GattlingRow, ...] = ()
     gas_rows: tuple[GasRow, ...] = ()
@@ -956,6 +970,14 @@ def _general_weapon_rows(data: dict[str, object]) -> tuple[GeneralWeaponRow, ...
     )
 
 
+def _engine_weapon_rows(data: dict[str, object]) -> tuple[EngineWeaponRow, ...]:
+    """Read the [[engine_weapon]] table out of the mapping table."""
+    return tuple(
+        EngineWeaponRow(weapon=_text(entry, "weapon", where), warhead=_text(entry, "warhead", where))
+        for where, entry in _entries(data, "engine_weapon", _ENGINE_WEAPON_ROW_KEYS)
+    )
+
+
 def _range_bonus_rows(data: dict[str, object]) -> tuple[RangeBonusRow, ...]:
     """Read the [[range_bonus]] table out of the mapping table."""
     return tuple(
@@ -1053,6 +1075,7 @@ def load_mapping(text: str) -> Mapping:
         "general_types",
         "land_speed",
         "general_weapon",
+        "engine_weapon",
         "range_bonus",
         "gattling",
         "gas",
@@ -1092,6 +1115,7 @@ def load_mapping(text: str) -> Mapping:
         general_types_rows=_general_types_rows(parsed),
         land_speed_rows=_land_speed_rows(parsed),
         general_weapon_rows=_general_weapon_rows(parsed),
+        engine_weapon_rows=_engine_weapon_rows(parsed),
         range_bonus_rows=_range_bonus_rows(parsed),
         gattlings=_gattling_rows(parsed),
         gas_rows=_gas_rows(parsed),
@@ -3977,6 +4001,34 @@ def _import_general_weapons(
         )
 
 
+def _import_engine_weapons(
+    rules: IniFile, mapping: Mapping, weapons: dict[str, Node], tree: Tree, summary: ImportSummary
+) -> None:
+    """Import the Versus, spread and falloff of each `[[engine_weapon]]` row's weapon from its warhead."""
+    folded_weapons = by_folded_name(weapons, "weapon")
+    for row in mapping.engine_weapon_rows:
+        weapon_key = folded_weapons.get(row.weapon.casefold())
+        if weapon_key is None:
+            summary.kept.append(f"[[engine_weapon]] {row.weapon}: our rules have no weapon {row.weapon}")
+            continue
+        summary.weapons += 1
+        node = weapons[weapon_key]
+        damage_key = _one_damage_warhead(node, mapping, summary)
+        if damage_key is None:
+            continue
+        warhead_node = node.nodes[damage_key]
+        for import_part in (_import_verses, _import_spread):
+            import_part(
+                rules,
+                row.warhead,
+                warhead_node=warhead_node,
+                path=(weapon_key, damage_key),
+                tree=tree,
+                summary=summary,
+            )
+        _keep_warhead_type(tree, weapon_key, damage_key, warhead_node)
+
+
 def _final_value(actors: dict[str, Node], tree: Tree, actor: str, trait: str, field_name: str) -> str | None:
     """The value an import leaves in an actor's trait field: the one it wrote, else the hand-written one."""
     if actor in tree:
@@ -4033,6 +4085,7 @@ def import_rules(
     _import_land_speeds(rules, mapping, actors, actor_tree, summary)
     _import_range_bonuses(rules, mapping, actors, actor_tree, summary, traits=traits)
     _import_general_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
+    _import_engine_weapons(rules, mapping, weapons, weapon_tree, summary)
     _import_spawners(rules, mapping, actors, actor_tree, summary)
     _import_occupant_powers(rules, mapping, actors, actor_tree, summary)
     _import_powers(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)

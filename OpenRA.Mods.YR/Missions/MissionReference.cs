@@ -28,7 +28,10 @@ namespace OpenRA.Mods.YR.Missions
 		Building,
 
 		/// <summary>The type of such an actor that is none.</summary>
-		Unit
+		Unit,
+
+		/// <summary>A type whose level the mission may change, which every player's MissionTechLevels names.</summary>
+		TechLevel
 	}
 
 	/// <summary>

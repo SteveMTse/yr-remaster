@@ -54,6 +54,13 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The weapon of the blast that a trigger hurts with what is at a waypoint.")]
 		public readonly string BlastWeapon = null;
 
+		[WeaponReference]
+		[Desc("The weapon that a trigger blows something up with at a waypoint.")]
+		public readonly string ExplosionWeapon = null;
+
+		[Desc("The damage types of the kill when a trigger destroys an actor.")]
+		public readonly BitSet<DamageType> DeathTypes = default;
+
 		[PaletteReference]
 		[Desc("The palette of the animations that triggers play.")]
 		public readonly string AnimationPalette = "effect";
@@ -66,12 +73,18 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>The blast's weapon, or null in a mission without one.</summary>
 		public WeaponInfo Blast { get; private set; }
 
+		/// <summary>The explosion's weapon, or null in a mission without one.</summary>
+		public WeaponInfo Explosion { get; private set; }
+
 		public override object Create(ActorInitializer init) { return new MissionTriggers(init.Self, this); }
 
 		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo info)
 		{
 			if (BlastWeapon != null)
 				Blast = rules.Weapons[BlastWeapon.ToLowerInvariant()];
+
+			if (ExplosionWeapon != null)
+				Explosion = rules.Weapons[ExplosionWeapon.ToLowerInvariant()];
 		}
 
 		static object LoadTags(MiniYaml yaml)
@@ -210,6 +223,10 @@ namespace OpenRA.Mods.YR.Traits
 			for (var i = undiscovered.Count - 1; i >= 0; i--)
 				if (undiscovered[i].TryDiscover(Human))
 					undiscovered.RemoveAt(i);
+
+			// The player can also give the mission up.
+			if (Human.WinState != WinState.Undefined)
+				State.End();
 
 			State.Tick();
 			for (; notPlayedShown < State.NotPlayed.Count; notPlayedShown++)

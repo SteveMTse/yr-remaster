@@ -12,6 +12,7 @@
 using System.Linq;
 using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.YR.Traits;
 using OpenRA.Primitives;
 
 namespace OpenRA.Mods.YR.Missions
@@ -19,18 +20,21 @@ namespace OpenRA.Mods.YR.Missions
 	/// <summary>Where a computer's house builds: the engine's production queues, each while a factory for it stands.</summary>
 	public sealed class HouseFactories
 	{
-		/// <summary>What the mod's rules ask for where nobody is to build a type.</summary>
+		/// <summary>What the mod's rules ask for where nobody is to build a type. A mission's rules ask for another that only
+		/// begins with this where its player alone isn't to (WITHHELD in tools/import/mission_rules.py).</summary>
 		const string Unbuildable = "~disabled";
 
 		readonly Player player;
 		readonly MissionCensus<Player> census;
 		readonly ProductionQueue[] queues;
+		readonly MissionTechLevels techLevels;
 
 		public HouseFactories(Player player, MissionCensus<Player> census)
 		{
 			this.player = player;
 			this.census = census;
 			queues = player.PlayerActor.TraitsImplementing<ProductionQueue>().ToArray();
+			techLevels = player.PlayerActor.Trait<MissionTechLevels>();
 		}
 
 		/// <summary>
@@ -40,7 +44,8 @@ namespace OpenRA.Mods.YR.Missions
 		public ProductionQueue QueueFor(ActorInfo type)
 		{
 			var buildable = type.TraitInfoOrDefault<BuildableInfo>();
-			if (buildable == null || buildable.Prerequisites.Contains(Unbuildable) || HasAllItMay(type.Name, buildable.BuildLimit))
+			if (buildable == null || buildable.Prerequisites.Contains(Unbuildable) || !techLevels.Allows(type.Name)
+				|| HasAllItMay(type.Name, buildable.BuildLimit))
 				return null;
 
 			return queues.FirstOrDefault(q => q.Enabled && buildable.Queue.Contains(q.Info.Type));
