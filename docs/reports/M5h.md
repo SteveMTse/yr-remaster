@@ -50,7 +50,7 @@ type that the original doesn't train gains no rank by fighting, but keeps one th
 - The abilities that nothing of ours does yet (scatter, exploding, sensors and the like) are left out, and the import
   reports any it doesn't know.
 - A type that costs nothing is elite after its first kill, as under upstream's template: the engine counts its worth
-  as nothing. The import reports each such type and leaves it be; a player builds none of them.
+  as nothing. The import reports such a type and leaves it be.
 - **For Wenbo's play-test:** whether promotion comes as often as he remembers.
 
 What nothing compares yet comes next: how fast shots and jumpjets fly, the plants' other discounts, and the sight of
@@ -66,9 +66,8 @@ come from Wenbo's files, which no local model may see.
 The `code-reviewer` subagent read the change twice. The first round asked for changes; what it found that a player
 would have met:
 
-- The import read the game's share of sight for a promoted unit as a multiplier of nothing, which would have blinded
-  every unit whose ranks bring sight. A share that leaves nothing is now refused, and the rank brings no change by it.
-  The same now holds for speed, firepower and reload.
+- The import took any share that a rank brings, even one that leaves nothing, which would stop, disarm or blind a
+  veteran. Such a share is now refused and reported, and the rank brings no change by it.
 - The worth of a rank was rounded half up, which could promote a unit a credit early. It is rounded up.
 
 It also found untrue words in the note, the map and a comment, and a map that didn't test the template's sight at
