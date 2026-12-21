@@ -39,6 +39,7 @@ import miniyaml
 import rules_from_ini
 import sequences_from_art
 import sounds_from_ini
+import tilesets
 import ui_art
 from output_paths import check_output_path
 from sequences_from_art import SequenceImportError
@@ -63,7 +64,11 @@ def _extract(argv: list[str]) -> int:
         print(f"run_imports: {error}", file=sys.stderr)
         return 1
 
-    names = [*extract_game_files.GAME_FILES, *building_sequences.files(listed.buildings)]
+    names = [
+        *extract_game_files.GAME_FILES,
+        *tilesets.INIS,
+        *building_sequences.files(listed.buildings),
+    ]
     return extract_game_files.main([*argv, *names])
 
 
@@ -90,6 +95,7 @@ def _refuse_blank_sequences(argv: list[str]) -> int:
 STEPS = (
     Step("extract", _extract),
     Step("strings", csf_to_fluent.main),
+    Step("tilesets", tilesets.main),
     Step("rules", rules_from_ini.main),
     Step("sounds", sounds_from_ini.main),
     Step("sequences", sequences_from_art.main),
@@ -146,6 +152,10 @@ def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, bytes]:
             effect_sequences.placeholder_tree(listed.effects), PLACEHOLDER_HEADER
         ),
     }
+    texts.update(
+        (repo_root / path.relative_to(tilesets.REPO_ROOT), PLACEHOLDER_HEADER + text)
+        for path, text in tilesets.placeholders().items()
+    )
     outputs = {path: text.encode("utf-8") for path, text in texts.items()}
     # An image has no comment lines, so it carries the note in a PNG text chunk, where check-imports finds it
     # as it finds the header of a text file.

@@ -16,6 +16,7 @@ import extract_game_files
 import output_paths
 import run_imports
 import sequences_from_art
+import tilesets
 import ui_art
 
 
@@ -79,6 +80,7 @@ def test_placeholders_are_valid_and_never_overwrite(tmp_path: pathlib.Path) -> N
         sequences,
         structures,
         imported / "sequences" / "imported" / "effects.yaml",
+        *(imported / "tilesets" / "imported" / theater.file for theater in tilesets.THEATERS),
         imported / "uibits" / "imported" / "flags.png",
         imported / "uibits" / "imported" / "radar-yuri.png",
     ]
@@ -185,7 +187,7 @@ def test_the_extract_step_takes_out_the_listed_buildings_files(monkeypatch: pyte
     listed = sequences_from_art.load_list(sequences_from_art.LIST.read_text(encoding="utf-8"))
     files = building_sequences.files(listed.buildings)
     assert files, "the committed list names at least one building"
-    assert calls == [["--dry-run", *extract_game_files.GAME_FILES, *files]]
+    assert calls == [["--dry-run", *extract_game_files.GAME_FILES, *tilesets.INIS, *files]]
 
 
 def test_the_extract_step_reports_a_broken_list(

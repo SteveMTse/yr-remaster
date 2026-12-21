@@ -149,6 +149,7 @@ Rules:
 	yr|rules/lift.yaml
 	yr|rules/normals.yaml
 	yr|rules/announcements.yaml
+	yr|rules/theaters.yaml
 	# make import writes the game's own values here (git-ignored); loaded last to override.
 	yr|rules/imported/values.yaml
 	yr|rules/imported/sounds.yaml
@@ -285,8 +286,11 @@ Notifications:
 
 TileSets:
 	ra2|tilesets/temperat.yaml
-	ra2|tilesets/snow.yaml
-	ra2|tilesets/urban.yaml
+	yr|tilesets/imported/snow.yaml
+	yr|tilesets/imported/urban.yaml
+	yr|tilesets/imported/newurban.yaml
+	yr|tilesets/imported/desert.yaml
+	yr|tilesets/imported/lunar.yaml
 
 MapGrid:
 	Type: RectangularIsometric
@@ -388,7 +392,7 @@ VideoFormats: Vqa
 
 TerrainFormat: DefaultTerrain
 
-SpriteSequenceFormat: TilesetSpecificSpriteSequence
+SpriteSequenceFormat: TheaterSpriteSequence
 	TilesetExtensions:
 		TEMPERATE: .tem
 		SNOW: .sno
