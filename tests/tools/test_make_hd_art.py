@@ -432,7 +432,7 @@ def test_the_command_installs(
     assert not content.exists()
     assert main([*command, "--install", "--content", str(content)]) == 0
     assert list(names(content)) == ["cat@2x.shp"]
-    assert "copied 1 files, and take away 0; 1 are still to be made, 0 can't be" in capsys.readouterr().out
+    assert "copied 1 files, and took away 0; 1 are still to be made, 0 can't be" in capsys.readouterr().out
 
 
 def test_a_batch_that_has_begun_anew_leaves_the_installed_files(

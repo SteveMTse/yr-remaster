@@ -324,7 +324,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 dry_run=args.dry_run,
             )
             print(
-                f"{'would copy' if args.dry_run else 'copied'} {copied} files, and take away {removed}; "
+                f"{'would copy' if args.dry_run else 'copied'} {copied} files, "
+                f"and {'take' if args.dry_run else 'took'} away {removed}; "
                 f"{len(now.left)} are still to be made, {len(now.failed)} can't be"
             )
             return 0

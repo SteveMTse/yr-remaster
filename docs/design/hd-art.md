@@ -160,7 +160,7 @@ one that started them alone writes the files and the notes. Several runs that sh
 each need notes of its own, and a file that moved from one to another would be made again.
 However many work, only one upscaler runs at a time for one `--out` folder, also while the program of
 a killed worker still ends its file, and it takes a picture apart into tiles of 100 pixels: so it held
-at most 1.4 GiB in a sample of 40 files (natural 0.2 GiB, crisp 1.4 GiB; ×2, 21 December). Most of a
+at most 2 GiB in the runs over all the art (natural 0.2 GiB, crisp 1.96 GiB; ×2, 21 December). Most of a
 file's time goes into finding each pixel's palette entry again, on the CPU, so the others are seldom
 kept waiting.
 
@@ -245,9 +245,9 @@ A map has the sprites and one tileset's terrain in memory. In full colour, by th
 M6 first made for it, the same sprites would take 1,984 MiB at ×2 and 7,936 at ×4, and the terrain
 256 to 320 MiB at ×2 and 704 to 960 at ×4.
 Metal's own count (`currentAllocatedSize`, the most at the end of a frame) for the whole game on the
-scene of the `render-parity` map, which adds the world's buffers and what the driver keeps, is 658 MiB
-at ×1, 1,593 at ×2 and 5,302 at ×4. ×4 is left out for that: the art of ×2 has as many texels as a window at
-twice the zoom shows.
+scene of the `render-parity` map, which adds the world's buffers and what the driver keeps, is about
+600 MiB at ×1, 1,550 at ×2 and 5,300 at ×4 (M6b's report has the runs). ×4 is left out for that: the
+art of ×2 has as many texels as a window at twice the zoom shows.
 
 The engine doesn't check that a frame fits its sheet and would write outside its texture, so the
 tool refuses such art.
