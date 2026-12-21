@@ -93,30 +93,30 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("Which one, if there are several.")]
 		public readonly WhichBuilding Which = WhichBuilding.Nearest;
 
-		/// <summary>Whether the team goes to a building that a player has.</summary>
-		protected abstract bool GoesTo(MissionTeam team, Player owner);
+		/// <summary>The building, or null if there is none.</summary>
+		protected abstract Actor GoalOf(MissionTeam team);
 
 		protected override CPos? DestinationOf(MissionTeam team)
 		{
-			return TeamOrders.Choose(team, Type, owner => GoesTo(team, owner), Which)?.Location;
+			return GoalOf(team)?.Location;
 		}
 	}
 
 	[Desc("The members go to a building of their own house's.")]
 	public sealed class MoveToOwnBuildingStep : TravelToBuildingStep
 	{
-		protected override bool GoesTo(MissionTeam team, Player owner)
+		protected override Actor GoalOf(MissionTeam team)
 		{
-			return owner == team.Owner;
+			return TeamOrders.Choose(team, Type, owner => owner == team.Owner, Which);
 		}
 	}
 
 	[Desc("The members go to a building that isn't their side's.")]
 	public sealed class MoveToBuildingStep : TravelToBuildingStep
 	{
-		protected override bool GoesTo(MissionTeam team, Player owner)
+		protected override Actor GoalOf(MissionTeam team)
 		{
-			return !team.Owner.IsAlliedWith(owner);
+			return TeamOrders.ChooseOthers(team, Type, Which);
 		}
 	}
 
@@ -182,6 +182,9 @@ namespace OpenRA.Mods.YR.Missions
 			return member.Trait<MissionActor>().Forces == MissionForces.Infantry;
 		}
 	}
+
+	[Desc("Does nothing: Panic, which it is to end, is over once each has run from its cell and stands.")]
+	public sealed class CalmDownStep : MissionStep { }
 
 	[Desc("The members turn.")]
 	public sealed class FaceStep : MemberStep

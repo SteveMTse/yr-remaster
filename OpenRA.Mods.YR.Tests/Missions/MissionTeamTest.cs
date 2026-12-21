@@ -53,6 +53,19 @@ namespace OpenRA.Mods.YR.Tests
 			}
 		}
 
+		// Hands its team to a script. The teams' copies share the list.
+		sealed class HandsOver : MissionStep
+		{
+			public readonly List<string> Log = new();
+			public MissionScriptInfo Script;
+
+			public override void Begin(MissionTeam team)
+			{
+				Log.Add("begin");
+				team.Follow(Script);
+			}
+		}
+
 		static readonly Actor First = MissionRules.Carrier(1);
 		static readonly Actor Second = MissionRules.Carrier(2);
 		static readonly Actor Third = MissionRules.Carrier(3);
@@ -180,6 +193,39 @@ namespace OpenRA.Mods.YR.Tests
 				Tick(team, 2);
 			}
 
+			Assert.That(team.IsOver, Is.False);
+		}
+
+		[Test]
+		public void ItGoesOnWithTheFirstStepOfAnotherScriptAndNotWithItsOwn()
+		{
+			var handsOver = new HandsOver { Script = MissionRules.Script("SetLocal Variable=2, SetLocal Variable=3") };
+			var team = Started(Team(MissionRules.Script(handsOver, MissionRules.Script("SetLocal Variable=1").Steps[0])));
+			Assert.That(mission.Locals[2], Is.False);
+
+			Tick(team, 1);
+			Assert.That(mission.Locals[2], Is.True);
+			Assert.That(mission.Locals[3], Is.False);
+
+			Tick(team, 1);
+			Assert.That(mission.Locals[3], Is.True);
+			Assert.That(team.IsOver, Is.False);
+
+			Tick(team, 1);
+			Assert.That(team.IsOver, Is.True);
+			Assert.That(mission.Locals[1], Is.False);
+		}
+
+		[Test]
+		public void ItTakesOneStepATickWhenAScriptHandsItToItselfInItsLastStep()
+		{
+			var handsOver = new HandsOver();
+			handsOver.Script = MissionRules.Script(handsOver);
+			var team = Started(Team(handsOver.Script));
+			Assert.That(handsOver.Log, Has.Count.EqualTo(1));
+
+			Tick(team, 3);
+			Assert.That(handsOver.Log, Has.Count.EqualTo(4));
 			Assert.That(team.IsOver, Is.False);
 		}
 

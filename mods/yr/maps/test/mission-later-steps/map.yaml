@@ -1,0 +1,99 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Mission scripts of the later campaigns
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+	PlayerReference@Red:
+		Name: Red
+		Faction: russia
+		Color: B04040
+	PlayerReference@Green:
+		Name: Green
+		Faction: russia
+		Color: 40B040
+	PlayerReference@Blue:
+		Name: Blue
+		Faction: america
+		Color: 40B0B0
+	PlayerReference@Teal:
+		Name: Teal
+		Faction: america
+		Color: 30A0A0
+	PlayerReference@Gold:
+		Name: Gold
+		Allies: Silver
+		Faction: russia
+		Color: C0A030
+	PlayerReference@Silver:
+		Name: Silver
+		Allies: Gold
+		Faction: america
+		Color: C0C0C0
+	PlayerReference@White:
+		Name: White
+		Faction: russia
+		Color: E0E0E0
+
+Actors:
+	TealCarrier: htk
+		Owner: Teal
+		Location: 84,-52
+	GoldSphere: gacsph
+		Owner: Gold
+		Location: 128,-96
+	GoldPlant: napowr
+		Owner: Gold
+		Location: 128,-90
+	GoldCarrier: htk
+		Owner: Gold
+		Location: 144,-88
+	OwnHand: nahand
+		Owner: Gold
+		Location: 60,40
+	SilversBarracks: gapile
+		Owner: Silver
+		Location: 104,-20
+	NearHand: nahand
+		Owner: White
+		Location: 122,-62
+	FarHand: nahand
+		Owner: White
+		Location: 105,-45
+
+Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
+
+FluentMessages: yr|fluent/campaign.ftl, mission.ftl

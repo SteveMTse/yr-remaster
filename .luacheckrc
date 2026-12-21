@@ -116,6 +116,7 @@ files["mods/yr/scripts/trigger-test.lua"] = { read_globals = { "TestMap" } }
 local triggers = { "SceneTimeout", "Springs", "Watch", "IsSpringing", "PlaySteps" }
 files["mods/yr/maps/test/mission-triggers"] = { read_globals = triggers }
 files["mods/yr/maps/test/mission-later-triggers"] = { read_globals = triggers }
+files["mods/yr/maps/test/mission-later-steps"] = { read_globals = triggers }
 
 -- The driver that plays a mission of the campaign to its end, and the plan that play_mission.py writes for it.
 files["mods/yr/scripts/mission-driver.lua"] = { read_globals = { "TestMap", "Plan" } }

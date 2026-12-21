@@ -316,8 +316,9 @@ A team with no orders of its own for a moment, and one at the end of its script,
 A **script** is a list of steps. Each is a class `<Name>Step` in `OpenRA.Mods.YR/Missions/Steps/`. A team that comes to
 a step gets a copy of its own, since two teams may follow one script; `Begin` has its members act, and from the next
 tick on the team goes to the following step once `IsDone` says so. It comes to one step in a tick at most, so a script
-may jump in circles. A step that can't be done, such as an attack on a kind of building that nobody has, is done at
-once; only `Attack` takes its next look first, so that a script which jumps back to it doesn't search in every tick.
+may jump in circles, and two may hand a team to each other. A step that can't be done, such as an attack on a kind of
+building that nobody has, is done at once; only `Attack` takes its next look first, so that a script which jumps back to
+it doesn't search in every tick.
 
 | File | Step | What the members do | Done when |
 | --- | --- | --- | --- |
@@ -326,6 +327,7 @@ once; only `Attack` takes its next look first, so that a script which jumps back
 | | `MoveToOwnBuilding`, `MoveToBuilding` (`Type`, `Which`) | go to the building of their house's; to that of a side that isn't theirs | the same |
 | | `RegroupAtOwnBase`, `GatherAtEnemyBase` | go to the middle of their base; to the safe distance from the enemy's | the same |
 | | `Scatter`, `Panic`, `Face` (`Facing`) | leave their cells; the infantry runs apart; turn | each has |
+| | `CalmDown` | — | at once: `Panic`, which it is to end, is over by then |
 | `AttackSteps.cs` | `Attack` (`Target`) | go for the enemy of that kind that is nearest to the team, all for the same, then for the next. Whom they can't make out, or take for a friend, they leave alone | none is left that one of them could hit and get to |
 | | `AttackAt` (`Waypoint`) | each does to the building there what a click of a player's on it would: capture, plant, garrison, fire; without one, fires a salvo at the ground | it is gone or changed hands, or nobody is at it |
 | | `AttackBuildingAt` (`Waypoint`), `AttackBuilding` (`Type`, `Which`) | the same, to the building there; to the one that `Which` picks of those that aren't their side's | the same |
@@ -336,6 +338,7 @@ once; only `Attack` takes its next look first, so that a script which jumps back
 | | `SetLocal`, `ClearLocal` (`Variable`), `RegisterSuccess` | — | at once |
 | | `DeleteTeam` | vanish | at once |
 | | `ChangeHouse` (`House`) | change hands | at once; the team is over |
+| | `ChangeScript` (`Script`) | — | at once; the next is the first of the other script, and what follows in this one is never taken |
 | `TransportSteps.cs` | `LoadOntoTransport` | board those of the members that can carry them | nobody is on the way aboard |
 | | `WaitUntilLoaded` | — | at once, since `LoadOntoTransport` has waited already |
 | | `Unload` (`Keep`) | those that carry others put them down where they are, or at the nearest place within ten cells where they can stop and a passenger get off | nobody is aboard who could get off; then the team lets go whom `Keep` doesn't name |
@@ -343,6 +346,8 @@ once; only `Attack` takes its next look first, so that a script which jumps back
 | `EnterSteps.cs` | `GarrisonBuilding`, `OccupyBattleBunker`, `EnterBioReactor`, `OccupyTankBunker`, `EnterGrinder` | each that can enters the nearest of the kind: a neutral one that takes soldiers; one of their own house's that a house can build; one of their own side's, a tank bunker for each | nobody is on the way in |
 | `SuperweaponSteps.cs` | `IronCurtainOnTeam` | their house makes the first of them that is on the map, and whoever stands beside it, invulnerable. The player's does nothing: they fire for themselves | it has, or its superweapon has less than `NearlyReadyPercent` of its charge |
 | | `ChronoshiftToTarget` (`Target`) | their house puts the same ones beside the nearest enemy of that kind that it can see, where most of them find room | they are there, or the same |
+| | `ChronoshiftToBuilding` (`Type`, `Which`) | their house puts the same ones beside the building that `Which` picks of those that aren't their side's | the same |
+| `ScreenSteps.cs` | `CenterCameraOnTeam` (`Speed`) | the player's view glides to where the first of them stands | at once |
 
 **What a click would do.** An engineer captures, a SEAL plants a charge, a spy slips in and a tank fires: the original
 decides by each unit's abilities, as ours does when a player clicks. So these steps ask the unit's own traits for the
@@ -475,11 +480,12 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
   `MemberStep` gives each member a part, in `Act(team, member)`, and is done once nobody is at one any more. Its parts
   say whether a member has to move for one (`HasToMove`), is near enough (`IsCloseEnough`), did it (`IsThrough`) and
   waits as long as it takes (`IsPatient`). `Standstill` counts the looks in which a unit got nowhere.
-- `MissionTeam`: `Info`, `Owner`, `State`, `Teams` (the trait), `Members`, `Lacking`, `JumpTo(line)`, `Succeed()`,
-  `End()`, `IsCommanding` (whether an order that a member gets now is the team's), `SetToWork(member)` (has a member
-  begin its part of the step anew).
-- `MissionTeams`: `Create(type, owner)`, `Reinforce(type, owner, cell, byChronosphere)`, `Destroy(type)`, `Teams`,
-  `IsNear(actor, cell)`, `SetDown(unit, cell)` (false without a free cell near), `ShowChronosphere(position)`.
+- `MissionTeam`: `Info`, `Owner`, `State`, `Teams` (the trait), `Members`, `Lacking`, `JumpTo(line)`, `Follow(script)`,
+  `Succeed()`, `End()`, `IsCommanding` (whether an order that a member gets now is the team's), `SetToWork(member)`
+  (has a member begin its part of the step anew).
+- `MissionTeams`: `Type(id)`, `Script(id)`, `Create(type, owner)`, `Reinforce(type, owner, cell, byChronosphere)`,
+  `Destroy(type)`, `Teams`, `IsNear(actor, cell)`, `SetDown(unit, cell)` (false without a free cell near),
+  `ShowChronosphere(position)`.
 - `MissionTeleports`, the teams' `Teleports`: `Send(unit, cell)`, `HoldsUp(team)` (whether a member has yet to jump).
 - `MissionActor`: `Tag`, `Carry(tag)`, `Team`, `CanJoin(team)`, `Join(team, type)`, `LeaveTeam()`, `Destroy()`, `Salvos`
   (fired so far).
@@ -821,6 +827,8 @@ How a mission's map, its rules, its players and its ground come from the player'
 | A team's target is hidden, or passes itself off as a friend | the team leaves it alone | test map |
 | A team is sent for bare ground | each who can fires one salvo at it, and its turret lets go | test map |
 | A script jumps in circles without a step that takes time | one step a tick | unit test |
+| A script hands its team to another in its last step, or two hand it to each other | the team isn't over; it comes to the other's first step a tick later | unit test, test map |
+| The view or the chronosphere is to come to a team of which nobody is on the map, as all ride in a transport that isn't one of them | neither does, and the superweapon keeps its charge | test map |
 | Two teams ask for the same unit | the one with the higher priority gets it, if the other's type lets it go | test map |
 | An action breaks up a team in the tick that brought it in | its members arrive all the same, in no team | test map |
 | The house of a team is defeated | its teams play on | — |
@@ -839,12 +847,12 @@ How a mission's map, its rules, its players and its ground come from the player'
 ## Tests
 
 The logic that asks the engine for nothing (the order of events, what is remembered, repeats, clocks, the countdown, the
-goals, the choice of an AI trigger, a script's lines) has unit tests on made-up missions. Five test maps with made-up
-data play the rest, each with breaks that its cases must catch: `mission-triggers`, `mission-later-triggers` (what only
-the later campaigns have), `mission-teams`, `mission-arrivals` (planes, transports that leave, tank bunkers and mind
-control) and `mission-houses`. None has a case for `FlashTeam`, a line that calls what other cases check, nor for
-`AnnounceLose`, which ends one of the missions. What is only seen or heard is sprung there, and looked at in the
-missions. Each of those is played to a win and to a loss.
+goals, the choice of an AI trigger, a script's lines) has unit tests on made-up missions. Six test maps with made-up
+data play the rest, each with breaks that its cases must catch: `mission-triggers`, `mission-teams`,
+`mission-later-triggers` and `mission-later-steps` (what only the later campaigns have of either), `mission-arrivals`
+(planes, transports that leave, tank bunkers and mind control) and `mission-houses`. None has a case for `FlashTeam`, a
+line that calls what other cases check, nor for `AnnounceLose`, which ends one of the missions. What is only seen or
+heard is sprung there, and looked at in the missions. Each of those is played to a win and to a loss.
 
 ## Open questions
 
@@ -871,3 +879,5 @@ Each is checked in play against the original, with what we do until then:
     for the last of them, for one of its type or for its loss? Ours counts it as whose it was before (D-206).
 13. What do those do whom `TeleportAll` moves, and does it move everybody? Ours drop their orders, unless a script or
     the ore calls them; aircraft, deployed slave miners with their slaves, and transports on their way out don't go.
+14. How long does the panic last that a script causes, and what does infantry do in it that isn't easily frightened?
+    By ModEnc the one sort runs about and the other lies down until `CalmDown`; ours each runs from its cell once.

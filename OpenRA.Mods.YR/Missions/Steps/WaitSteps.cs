@@ -90,6 +90,20 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
+	[Desc("The team leaves its script and goes on with another.")]
+	public sealed class ChangeScriptStep : MissionStep
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.Script)]
+		[Desc("The script.")]
+		public readonly string Script = null;
+
+		public override void Begin(MissionTeam team)
+		{
+			team.Follow(team.Teams.Script(Script));
+		}
+	}
+
 	[Desc("Sets one of the mission's own variables.")]
 	public sealed class SetLocalStep : MissionStep
 	{

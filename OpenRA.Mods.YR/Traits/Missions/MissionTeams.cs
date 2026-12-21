@@ -122,6 +122,12 @@ namespace OpenRA.Mods.YR.Traits
 			return types[id];
 		}
 
+		/// <summary>What the rules say of a script.</summary>
+		public MissionScriptInfo Script(string id)
+		{
+			return scripts[id];
+		}
+
 		/// <summary>Has a house make a team of a type, of the units that it has first.</summary>
 		public MissionTeam Create(string type, Player owner)
 		{
@@ -328,7 +334,7 @@ namespace OpenRA.Mods.YR.Traits
 		MissionTeam Add(string type, Player owner, bool startsWhenFull)
 		{
 			var info = types[type];
-			var script = info.Script == null ? null : scripts[info.Script];
+			var script = info.Script == null ? null : Script(info.Script);
 			var team = new MissionTeam(info, script, Mission.State, owner, this, startsWhenFull);
 			teams.Add(team);
 			return team;

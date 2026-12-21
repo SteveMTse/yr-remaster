@@ -201,6 +201,12 @@ namespace OpenRA.Mods.YR.Missions
 			};
 		}
 
+		/// <summary>The same of the buildings that aren't those of the team's side.</summary>
+		public static Actor ChooseOthers(MissionTeam team, string type, WhichBuilding which)
+		{
+			return Choose(team, type, owner => !team.Owner.IsAlliedWith(owner), which);
+		}
+
 		static bool CanClickOn(Actor member, Target target)
 		{
 			return target.Type == TargetType.Actor && ClickOrders.Pick(member, target, TargetModifiers.None, out _) != null;
