@@ -13,4 +13,24 @@
 
 ^WithFlakMuzzle:
 	muzzle:
+		TilesetFilenames:
 		Offset: 0, 0, 56
+
+# An image with other art in the snow says so for all its sequences, and so for those that it has from a template with a
+# file of their own: a SEAL that burned in the snow played its whole file in place of the fire. These are the same in
+# every theatre, as the flak's muzzle flash above is.
+^Animal:
+	die10:
+		TilesetFilenames:
+
+^BasicInfantry:
+	die4:
+		TilesetFilenames:
+	die5:
+		TilesetFilenames:
+	die6:
+		TilesetFilenames:
+
+^MindControllable:
+	mindcontrol:
+		TilesetFilenames:
