@@ -2321,3 +2321,16 @@ that runs on the GPU through MoltenVK, in the worktree's `build/upscalers/`; not
 `sudo`, and Gatekeeper is left alone. Rejected: PyTorch on MPS, which runs the same networks
 for a far larger install and no gain in quality. Consequences: CREDITS lists the tools;
 STATUS's Toolchain their versions.
+
+## D-162 — HD art comes in two styles, and a setting chooses (2026-12-19, M6)
+Context: the art style is Wenbo's call. He saw the comparison sheet and, beside it, the pairs
+in the palette's and in the models' own colours. Decision, his: both of Real-ESRGAN's models.
+The natural style has everything from `realesr-animevideov3`. The crisp style has units and
+buildings from `realesrgan-x4plus-anime`, on the natural style's ground, since the anime model
+draws grass as cracks. The HD setting so has three values: classic, natural and crisp. What
+belongs to neither unit, building nor ground (effects, cameos) is the natural style's in both,
+so only the crisp style's units and buildings are made a second time. Rejected: MetalFX, which
+is soft, though it needs neither files nor memory for art; Scale2x, which only rounds the steps
+of the classic outline. Consequences: the batch makes about as many files again as there are for
+units and buildings, and takes as much room on the disk for them. In memory there is one
+style at a time, so D-160's figures stand.

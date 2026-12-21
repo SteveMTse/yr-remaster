@@ -20,8 +20,10 @@ The art style is Wenbo's call (CLAUDE.md §2), so M6 runs in two parts with a st
 
 1. **M6a, the pipeline and the pick:** one infantry type, one building and one terrain tile set
    through every candidate upscaler, plus MetalFX on the classic frame, on one comparison sheet.
-   Wenbo picks.
-2. **M6b, the batch and the run time** for the pick: every file, the HD setting, screenshots,
+   Wenbo picked two styles (D-162), between which a player chooses: the **natural** one, all of it
+   by Real-ESRGAN's video model, and the **crisp** one, whose units and buildings are by its anime
+   model and whose ground is the natural one's.
+2. **M6b, the batch and the run time** for both styles: every file, the HD setting, screenshots,
    measured memory.
 
 ## What the engine offers (release-20250330)
@@ -159,13 +161,19 @@ M6b writes its list of jobs. `art_files.py` lists the files that the mod's seque
 name. Which palettes a file is drawn with, and whether it must keep its outline, stands in the
 traits that use it and not in the sequences, so a small committed table says it.
 
+The natural style has a job for every file. The crisp one has jobs only for what it draws in its
+own way: the images of units and buildings, with the animations that belong to them. The ground and
+what lies or grows on it (ore, rocks, trees), the effects and the cameos are the natural style's in
+both, so they are made once and look the same.
+
 ## The run time
 
 M6b builds this. Each engine patch gets its own decision then.
 
-- **Files:** an HD file has its classic file's name with its scale, for example `gi@2x.shp`, in a
-  package of its own, which `mod.yaml` mounts if it exists. The two never share a name, so no
-  order of packages decides which one is seen.
+- **Files:** an HD file has its classic file's name with its style and scale, for example
+  `gi@2x.shp` in the natural style and `gi@crisp2x.shp` in the crisp one, in a package of its
+  own, which `mod.yaml` mounts if it exists. No two files share a name, so no order of packages
+  decides which one is seen. A file that the crisp style lacks is taken from the natural one.
 - **The world's render scale** (engine patch 0060): the world buffer gets *S* texels each way for
   a pixel of the world. `SetMaximumViewportSize` makes it *S* times as large, and everything that
   divides by `WorldDownscaleFactor` multiplies by *S*: `BeginWorld`, the scissors and the chrono
@@ -183,16 +191,16 @@ M6b builds this. Each engine patch gets its own decision then.
   engine drops it, and counts a sequence's bounds in pixels of the world. The loader's
   `IndexedSheetSize` grows with *S*, so that every frame fits its sheet as it does today.
 - **Terrain:** `TerrainRenderer` builds its tile cache anew for every map, from the names in the
-  tileset. The same patch lets the cache take the HD files of those names at 1/*S*. A terrain
-  layer takes at most eight sheets; at ×4 the urban tileset fills seven.
-- **The setting** stands beside the engine's graphics settings, whose sections are fixed, so patch
-  0060 adds it. It takes effect at the next map, when the sequences and tiles are built. The log
-  names every file that stays classic.
+  tileset. The same patch lets the cache take the HD files of those names at 1/*S*. It takes them
+  only if every file of the tileset has one: a classic tile among larger ones keeps its coarse
+  steps, which they leave to finer ones, so gaps would open around it. A terrain layer takes at
+  most eight sheets, so *S* can grow no farther than a tileset's memory below allows.
+- **The setting** has three values: classic, natural (the default once the files are there) and
+  crisp. It stands beside the engine's graphics settings, whose sections are fixed, so patch 0060
+  adds it. It takes effect at the next map, when the sequences and tiles are built, so only one
+  style is in memory at a time. The log names every file that stays classic.
 - **Voxels:** `ModelRenderer` draws them at one texel per world pixel. Drawn at *S*, they would
   gain detail without any files, so M6b tries it.
-- **MetalFX,** if it is picked instead of HD files: a patch lets `BeginUI` hand the world buffer to
-  an upscaler, and `OpenRA.Platforms.Metal` implements one with `MTLFXSpatialScaler` (Swift,
-  D-014). It needs no files and no render scale.
 
 ## Memory
 
@@ -250,6 +258,8 @@ tool refuses such art.
   install and no gain in quality.
 - **Upscaling whole screenshots offline:** it can't follow animation, player colour or the camera;
   only MetalFX at run time works on the composed frame.
+- **MetalFX at run time** (`MTLFXSpatialScaler` on the world buffer, in `BeginUI`): it needs no files
+  and no memory for art, but its picture is soft, and Wenbo picked the files' (D-162).
 
 ## Edge cases
 
