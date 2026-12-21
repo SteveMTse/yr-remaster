@@ -309,7 +309,7 @@ namespace OpenRA.Mods.YR.Traits
 			if (Team == null)
 				return;
 
-			if (Tag != null && Tag == TagOf(Team) && Team.Owner != mission.Human)
+			if (Tag != null && Tag == TagOf(Team) && !mission.Houses.IsPersons(Team.Owner))
 				Carry(null);
 
 			Team.Leave(self);

@@ -65,6 +65,10 @@ map; if there is none, a player of that name is added for it. One more player, `
 controls any more and whose former owner has lost, as on every other map. The engine knows both by that spelling alone,
 so a house that differs from one of them only in its capitals stops the import.
 
+A house besides the player's own that the map puts under their orders (`PlayerControl`) names the player's as its
+`Commander`: they select its units and order them about like their own ([mission-player.md](mission-player.md),
+"Houses"; D-216).
+
 Its country says for itself what side it is on and whether it takes part, or else the country that it stems from does.
 Ours have one country both for the side and for what a house builds. A house of the computer's that fights on another
 side than the country it stems from gets one of its side: what it builds is in its teams and its plan, whatever its

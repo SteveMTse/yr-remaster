@@ -195,7 +195,7 @@ namespace OpenRA.Mods.YR.Traits
 		/// </summary>
 		public void TakeOver(MissionTeam team, Actor unit)
 		{
-			if (!unit.IsInWorld || unit.IsDead || unit.Owner != team.Owner || team.Owner == Mission.Human)
+			if (!unit.IsInWorld || unit.IsDead || unit.Owner != team.Owner || Mission.Houses.IsPersons(team.Owner))
 				return;
 
 			var actor = unit.Trait<MissionActor>();
@@ -291,7 +291,7 @@ namespace OpenRA.Mods.YR.Traits
 			Actor self, Actor producer, Actor produced, string productionType, TypeDictionary init)
 		{
 			// What a person builds isn't meant for a team, though one may take it as it does any other unit of theirs.
-			if (produced.Owner == Mission.Human)
+			if (Mission.Houses.IsPersons(produced.Owner))
 				return;
 
 			var type = produced.Info.Name;
@@ -340,8 +340,8 @@ namespace OpenRA.Mods.YR.Traits
 		// The nearest to the team's waypoint come first, or the oldest if it has none.
 		void Recruit(MissionTeam team)
 		{
-			// As in Red Alert's source, one of the player's house takes nobody more once it has begun its script.
-			if (team.Lacking.Count == 0 || (team.HasStarted && team.Owner == Mission.Human))
+			// As in Red Alert's source, one of a person's house takes nobody more once it has begun its script.
+			if (team.Lacking.Count == 0 || (team.HasStarted && Mission.Houses.IsPersons(team.Owner)))
 				return;
 
 			var recruits = World.ActorsWithTrait<MissionActor>()

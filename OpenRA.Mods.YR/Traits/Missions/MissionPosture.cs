@@ -128,7 +128,7 @@ namespace OpenRA.Mods.YR.Traits
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
 		{
 			// The computer's houses order their units about themselves, and so does a team. Any other order is a person's.
-			if (houses == null || !self.Owner.Playable || houses.IsCommanding
+			if (houses == null || !houses.IsPersons(self.Owner) || houses.IsCommanding
 				|| (member.Team != null && member.Team.IsCommanding))
 				return;
 

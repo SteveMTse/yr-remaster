@@ -185,7 +185,6 @@ World:
 				Cash: 2500
 				TechLevel: 10
 				Edge: South
-				IsPlayed: true
 			Red Base:
 				Cash: 5000
 				TechLevel: 9

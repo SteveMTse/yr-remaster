@@ -288,15 +288,15 @@ reports an action for which there is neither.
   once the step `Unload` has emptied them (`LeaveMap`). No other team takes them on their way.
 - **Whom a member takes over by mind control** does what the type says (`MindControlled`): joins the team, beside those
   that the type asks for; goes into the nearest grinder or bio reactor that takes it; looks for enemies; or stays, as it
-  also does where there is no such building. Whom a team of the player's house takes over is left to the player.
+  also does where there is no such building. Whom a team of a house that the player commands takes over is left to them.
 - **Members** leave a team as they die, change hands or are taken by another. One that the player commands leaves it too
   with the first order that has it do something, as in Red Alert's source; how to stand is no such order. One that
   becomes something else, as a vehicle that deploys into a building does, stays in it as that. A team that replaces its
   losses recruits again; a team without members is gone.
 - **At the end of its script** a team breaks up. Its members stay where they are, in their house's posture, and may
   join another team.
-- **Its tag**, if the type has one, is carried by every member. Who leaves gives it back, unless a person plays the
-  team's house, as in Red Alert's source.
+- **Its tag**, if the type has one, is carried by every member. Who leaves gives it back, unless the player commands
+  the team's house, as in Red Alert's source.
 
 **How many.** A type names how many of its teams there may be at one time, whichever houses made them. Only a house
 that makes teams by itself asks; what an action makes or brings in is made.
@@ -385,10 +385,16 @@ player orders about, or has told how to stand, takes `Guard`.
 
 ## Houses
 
-Every house of the map is a player, named as in the map; `MissionHouses` holds their plans. The one that a person plays
-is marked, and nothing here acts for it. The others see the whole map, as the original's computer does, and look about
-once a second, each in a tick of its own.
+Every house of the map is a player, named as in the map; `MissionHouses` holds their plans. Nothing here acts for the
+player's own, nor for another whose units the map puts under their orders. The others see the whole map, as the
+original's computer does, and look about once a second, each in a tick of its own.
 
+- **A second house of the player's.** The map's players name the player's own house as the `Commander` of such a one.
+  The player selects its units and orders them about as their own, a control group may hold both houses', and what the
+  notes above say of the player's units holds for them. Everything else keeps the two apart: the triggers count each for
+  its own house, each has its own friends, and the sidebar, the radar and the goals go by the player's own house alone.
+  Such a house's buildings can't be sold, as in Red Alert's source. What its units see, the player sees too if the two
+  are allies (D-216, engine patch 0081).
 - **Units.** Once its production begins, a house builds what its teams lack, the team that has waited longest first: one
   unit at a time for each kind of factory, at the type's cost and in the time that a skirmish would take. Before that it
   builds a miner for each refinery that came with one and has none any more, if it replaces them (`ReplacesMiners`). It
@@ -433,6 +439,9 @@ What the plan leaves unsaid or the original does otherwise:
 - The original also sells what draws power while its house is short of it (`PowerEmergency`), and sells by chance, where
   ours does so at the next look.
 - A team's own `tech-level` and an AI trigger's `skirmish` are read by nothing, and `mission_data.py` drops them.
+- In Red Alert's source the computer goes on thinking for a house that the player only commands. Ours leaves it alone,
+  so that nothing takes its units out of the player's hands, and `mission_data.py` drops the habits that its `iq` would
+  give it.
 
 ## Saved games and replays
 
@@ -469,7 +478,8 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 - `MissionTechLevels`: `Allows(type)`, `Set(type, level)`. `MissionCameoFlash`: `Flash(type, ticks)`.
 - `MissionSounds`: `Say(speech)`, `Play(sound)`, `PlayAt(sound, cell)`, `StopAt(cell)`. `SpeechQueue` is the order of
   the speeches apart from the world: `Add(speech)`, `Next()`.
-- `MissionHouses`: `Of(player)`, `BaseCenter(player)` (null without a base), `Enemy(player)` (null without one).
+- `MissionHouses`: `Of(player)`, `BaseCenter(player)` (null without a base), `Enemy(player)` (null without one),
+  `IsPersons(player)` (whether the player has the house or commands it).
 - `MissionHouse`, what `Of` gives: `Player`, `Info`, `Superweapons`, and what the triggers change: `Produces`,
   `MakesTeams`, `IsHunting`, `BaseCenter`, `PreferredTarget`.
 - `HouseSuperweapons`: `SetCharge(name, percent)`, `SetRecharge(name, ticks)`, `IsCharged(name, percent)`,
@@ -500,6 +510,9 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
   its constructor.
 - For scripts, a global `Mission`: `OnSprung(trigger, func)`, `Force(trigger)`, `Enable`, `Disable`, `IsEnabled`,
   `Carriers(trigger)`, `Cells(trigger)`, `Local(n)`, `SetLocal(n, value)`, `Waypoint(n)`.
+- For test maps alone, a global `Controls`, which does what the player at this machine does with the mouse and the keys,
+  as far as the engine lets them: `Selected`, `Drag(from, to)`, `Click(cell)`, `WouldSendTo(actor)`, `SelectAll()`,
+  `MakeGroup(n)`, `SelectGroup(n)`. What is selected is no part of the simulation, so no mission's script may go by it.
 
 ## From the dump to `triggers.yaml`
 
@@ -568,7 +581,6 @@ World:
 				Cash: 2500
 				TechLevel: 10
 				Edge: South
-				IsPlayed: true
 			Red Base:
 				Cash: 5000
 				TechLevel: 9
@@ -656,7 +668,6 @@ list; a wish that isn't there. `true` is the only value of a yes-or-no field but
 | a house | `Cash` | its credits times 100 |
 | | `TechLevel`, `Edge` | as in the dump; without the second, `North` |
 | | `Base` | its buildings, numbered from 0: the type in lower case, with its `Cell` |
-| | `IsPlayed` | whether a person may play it |
 | | the fields of its habits | `true`, in the order of their table below |
 | an AI trigger | `Name` | as in the dump |
 | | `House` | its house's name; left out for `anyone` |
@@ -812,6 +823,8 @@ How a mission's map, its rules, its players and its ground come from the player'
 | No way leads a member to its part, or it is blocked for good on its way | it has no part; it is let off its part after 500 ticks | unit test, test map |
 | A carrier is to put its passengers down where none can get off, as on the water | it goes to the nearest place where one can, or keeps them if there is none | test map |
 | The player gives an order to a member of a team of theirs | it leaves the team, but for an order how to stand | test map |
+| They send off a unit of a second house that they command | the same as with their own: it leaves its team, which doesn't take it back, and keeps the team's tag | test map `mission-second-house` |
+| They select a unit of a friend's whom they don't command, and click | nothing | the same |
 | A member's transport dies with it aboard | it dies too, as everywhere | test map |
 | A team's target changes hands or dies | the step looks for another, or is done | test map |
 | `TeleportAll` moves a team on its way | its members go on from there to where the script sent them, once all of them are there | test map |
@@ -847,12 +860,13 @@ How a mission's map, its rules, its players and its ground come from the player'
 ## Tests
 
 The logic that asks the engine for nothing (the order of events, what is remembered, repeats, clocks, the countdown, the
-goals, the choice of an AI trigger, a script's lines) has unit tests on made-up missions. Six test maps with made-up
+goals, the choice of an AI trigger, a script's lines) has unit tests on made-up missions. Seven test maps with made-up
 data play the rest, each with breaks that its cases must catch: `mission-triggers`, `mission-teams`,
 `mission-later-triggers` and `mission-later-steps` (what only the later campaigns have of either), `mission-arrivals`
-(planes, transports that leave, tank bunkers and mind control) and `mission-houses`. None has a case for `FlashTeam`, a
-line that calls what other cases check, nor for `AnnounceLose`, which ends one of the missions. What is only seen or
-heard is sprung there, and looked at in the missions. Each of those is played to a win and to a loss.
+(planes, transports that leave, tank bunkers and mind control), `mission-houses` and `mission-second-house` (one that
+the player commands). None has a case for `FlashTeam`, a line that calls what other cases check, nor for
+`AnnounceLose`, which ends one of the missions. What is only seen or heard is sprung there, and looked at in the
+missions. Each of those is played to a win and to a loss.
 
 ## Open questions
 

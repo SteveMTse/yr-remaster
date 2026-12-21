@@ -1,0 +1,107 @@
+# The triggers of this map, written as the importer writes a mission's (docs/design/mission-player.md). The script of the
+# map springs each of them, but for those that wait for the loss of a walker.
+World:
+	MissionTriggers:
+		Waypoints:
+			1: 60,-40
+			2: 72,-52
+			5: 64,-24
+			6: 54,-14
+		Tags:
+			walkers:
+				Triggers:
+					walkers:
+						House: Second
+						Events:
+						Actions:
+							0: Reinforce
+								Team: walkers
+			walker-dies:
+				Repeat: Always
+				Triggers:
+					walker-dies:
+						House: Second
+						Events:
+							0: Destroyed
+						Actions:
+			called-elsewhere:
+				Triggers:
+					called-elsewhere:
+						House: Second
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: called-elsewhere
+			controllers:
+				Triggers:
+					controllers:
+						House: Second
+						Events:
+						Actions:
+							0: Reinforce
+								Team: controllers
+			begins:
+				Triggers:
+					begins:
+						House: Second
+						Events:
+						Actions:
+							0: ProductionBegins
+								House: Second
+	MissionTeams:
+		Scripts:
+			walkers:
+				Steps:
+					0: SetLocal
+						Variable: 1
+					1: Guard
+						Tenths: 1
+					2: MoveTo
+						Waypoint: 2
+					3: SetLocal
+						Variable: 2
+			called-elsewhere:
+				Steps:
+					0: MoveTo
+						Waypoint: 5
+			controllers:
+				Steps:
+					0: Attack
+						Target: Vehicles
+					1: MoveTo
+						Waypoint: 6
+					2: SetLocal
+						Variable: 4
+		Types:
+			walkers:
+				House: Second
+				Members: mtnk, mtnk
+				Script: walkers
+				Waypoint: 1
+				ReplacesLosses: true
+				Tag: walker-dies
+			called-elsewhere:
+				House: Second
+				Members: e1
+				Script: called-elsewhere
+				Group: 6
+			controllers:
+				House: Second
+				Members: yuri
+				Script: controllers
+				Waypoint: 5
+				MindControlled: Recruit
+	MissionHouses:
+		Houses:
+			Tester:
+				Cash: 1000
+			Second:
+				Cash: 5000
+				TechLevel: 10
+				Base:
+					0: nacnst
+						Cell: 130,-100
+					1: napowr
+						Cell: 136,-100
+				Produces: true
+				ReplacesMiners: true
