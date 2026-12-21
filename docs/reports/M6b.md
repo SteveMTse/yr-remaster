@@ -141,5 +141,5 @@ last mends.
 
 ## Next
 
-M7 and M5c go on beside this. For M6 nothing is left to build. What only the player can judge: which of the
-two styles to keep as the one that a new installation starts with. Today that is natural.
+M7 and M5c go on beside this. For M6 nothing is left to build or to decide: a new installation starts with
+the natural style, as it does today (Wenbo's word, 21 December).
