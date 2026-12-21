@@ -1271,3 +1271,56 @@ thrown = "TeslaLeap"
 [[shrapnel]]
 weapon = "TankBoltE"
 thrown = "TeslaLeap"
+
+# M5h: what promotes a unit, and what each rank brings it (docs/design/promotion.md, D-151). SCATTER has soldiers
+# run from a shot, which ours don't.
+[[promotion]]
+ratio = "VeteranRatio"
+experience = "GainsExperience"
+heals = "SELF_HEAL"
+healing = "ChangesHealth@ELITE"
+left_out = ["SCATTER"]
+
+[[rank_bonus]]
+ability = "FASTER"
+ini = "VeteranSpeed"
+trait = "SpeedMultiplier"
+conversion = "percent"
+
+[[rank_bonus]]
+ability = "STRONGER"
+ini = "VeteranArmor"
+trait = "DamageMultiplier"
+conversion = "reciprocal_percent"
+
+[[rank_bonus]]
+ability = "FIREPOWER"
+ini = "VeteranCombat"
+trait = "FirepowerMultiplier"
+conversion = "percent"
+
+[[rank_bonus]]
+ability = "ROF"
+ini = "VeteranROF"
+trait = "ReloadDelayMultiplier"
+conversion = "percent"
+
+[[rank_bonus]]
+ability = "SIGHT"
+ini = "VeteranSight"
+trait = "RevealsShroudMultiplier"
+conversion = "percent"
+sight = "Sight"
+
+[[general]]
+ini = "RepairRate"
+trait = "ChangesHealth@ELITE"
+field = "Delay"
+conversion = "minutes"
+
+[[actor]]
+ini = "Trainable"
+trait = "GainsExperienceMultiplier@trainable"
+field = "Modifier"
+conversion = "yes_percent"
+default = "yes"

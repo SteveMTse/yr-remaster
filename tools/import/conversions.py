@@ -245,6 +245,36 @@ def reach_bonus(text: str) -> Fraction:
     return _decimal(text, "a reach bonus in cells")
 
 
+def promotion_ratio(text: str) -> Fraction:
+    """Read how many times its own cost a unit has to destroy for each rank, exactly."""
+    ratio = _decimal(text, "a multiple of a unit's cost")
+    if ratio == 0:
+        raise ConversionError(f"not a multiple above zero: {text!r}")
+    return ratio
+
+
+def promotion_worth(cost: str, ratio: Fraction) -> str:
+    """Write the worth of what a unit of this cost has to destroy for each rank, rounded half up."""
+    worth = _round_half_up(integer(cost) * ratio)
+    if worth < 1:
+        raise ConversionError(f"a unit that costs nothing would be promoted by anything: {cost!r}")
+    return str(worth)
+
+
+def sight_percent(cells: str, share: int) -> str:
+    """Write `share`, a percentage of a sight of `cells`, or the one that leads to MOST_SIGHT if that is less,
+    rounded half up."""
+    seen = min(Fraction(fixed(cells), FIXED_ONE), Fraction(MOST_SIGHT))
+    if seen <= 0:
+        return str(share)
+    return str(min(share, _round_half_up(Fraction(MOST_SIGHT * HUNDRED_PERCENT) / seen)))
+
+
+def yes_percent(text: str) -> int:
+    """Read a flag that is set unless it says otherwise as the whole, or as nothing."""
+    return HUNDRED_PERCENT if ini_bool(text, default=True) else 0
+
+
 def range_bonus_percent(reach: str, bonus: Fraction) -> int:
     """Write the percentage of a reach of `reach` cells that adds `bonus` cells to it, rounded half up.
 
@@ -560,6 +590,10 @@ def _minutes_yaml(text: str) -> str:
     return str(minutes_to_ticks(text))
 
 
+def _yes_percent_yaml(text: str) -> str:
+    return str(yes_percent(text))
+
+
 def _percent_yaml(text: str) -> str:
     return str(percent(text))
 
@@ -630,6 +664,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "minutes": _minutes_yaml,
     "percent": _percent_yaml,
     "count": count,
+    "yes_percent": _yes_percent_yaml,
     "prone_type": prone_type,
     "reciprocal_percent": _reciprocal_percent_yaml,
     "whole_percent": _whole_percent_yaml,
