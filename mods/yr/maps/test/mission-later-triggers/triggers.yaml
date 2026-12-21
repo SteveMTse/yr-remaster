@@ -1,0 +1,440 @@
+# The triggers of this map, written as the importer writes a mission's (docs/design/mission-player.md). The script of
+# the map springs those that have no events.
+World:
+	MissionTriggers:
+		Waypoints:
+			10: 72,-52
+			20: 60,-30
+			21: 90,-30
+			22: 76,-18
+			23: 100,-10
+			24: 80,-36
+			30: 44,23
+			31: 53,23
+			32: 72,23
+			33: 60,45
+			34: 60,10
+			35: 49,24
+			36: 62,10
+			37: 100,14
+			38: 116,-4
+			40: 134,-20
+			41: 80,16
+			50: 110,-68
+			51: 95,-75
+			52: 126,-71
+			53: 104,-62
+			54: 78,-66
+		Tags:
+			at-once:
+				Triggers:
+					at-once:
+						Events:
+							0: AtOnce
+						Actions:
+			woken:
+				Triggers:
+					woken:
+						Enabled: false
+						Events:
+							0: AtOnce
+						Actions:
+			also-waits:
+				Triggers:
+					also-waits:
+						Events:
+							0: AtOnce
+							1: LocalSet
+								Variable: 1
+						Actions:
+			doomed:
+				Triggers:
+					doomed-first:
+						Events:
+							0: LocalSet
+								Variable: 2
+						Actions:
+					doomed-second:
+						Events:
+							0: LocalSet
+								Variable: 2
+						Actions:
+			spared:
+				Triggers:
+					spared:
+						Events:
+							0: LocalSet
+								Variable: 2
+						Actions:
+			destroys:
+				Triggers:
+					destroys:
+						Events:
+						Actions:
+							0: DestroyTag
+								Tag: doomed
+			shows-all:
+				Triggers:
+					shows-all:
+						Events:
+						Actions:
+							0: RevealMap
+			darkens:
+				Triggers:
+					darkens:
+						Events:
+						Actions:
+							0: ReshroudAround
+								Waypoint: 30
+							1: ReshroudAround
+								Waypoint: 33
+			shows-again:
+				Triggers:
+					shows-again:
+						Events:
+						Actions:
+							0: RevealAround
+								Waypoint: 30
+							1: ReshroudAround
+								Waypoint: 32
+			visitors-come:
+				Triggers:
+					visitors-come:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: first
+							1: Reinforce
+								Team: second
+							2: Reinforce
+								Team: beside
+							3: Reinforce
+								Team: far
+			first:
+				Triggers:
+					first-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			second:
+				Triggers:
+					second-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			beside:
+				Triggers:
+					beside-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			far:
+				Triggers:
+					far-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			teleports-scouts:
+				Triggers:
+					teleports-scouts:
+						House: Tester
+						Events:
+						Actions:
+							0: TeleportAll
+								Waypoint: 34
+							1: ReshroudMap
+			teleports-deserter:
+				Triggers:
+					teleports-deserter:
+						House: Purple
+						Events:
+						Actions:
+							0: TeleportAll
+								Waypoint: 34
+			scouts-visitors-come:
+				Triggers:
+					scouts-visitors-come:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: behind
+							1: Reinforce
+								Team: ahead
+			deserters-visitor-comes:
+				Triggers:
+					deserters-visitor-comes:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: deserted
+			stragglers-visitor-comes:
+				Triggers:
+					stragglers-visitor-comes:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: left
+			passer-comes:
+				Triggers:
+					passer-comes:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: passed
+			behind:
+				Triggers:
+					behind-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			ahead:
+				Triggers:
+					ahead-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			deserted:
+				Triggers:
+					deserted-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			left:
+				Triggers:
+					left-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			passed:
+				Triggers:
+					passed-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			teleports:
+				Triggers:
+					teleports:
+						House: Red
+						Events:
+						Actions:
+							0: TeleportAll
+								Waypoint: 10
+			walkers-come:
+				Triggers:
+					walkers-come:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: walkers
+			teleports-walkers:
+				Triggers:
+					teleports-walkers:
+						House: Green
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: drivers
+							1: TeleportAll
+								Waypoint: 22
+			teleports-again:
+				Triggers:
+					teleports-again:
+						House: Green
+						Events:
+						Actions:
+							0: TeleportAll
+								Waypoint: 22
+			boards:
+				Triggers:
+					boards:
+						House: Teal
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: boarders
+			teleports-boarders:
+				Triggers:
+					teleports-boarders:
+						House: Teal
+						Events:
+						Actions:
+							0: TeleportAll
+								Waypoint: 24
+			teleports-climbers:
+				Triggers:
+					teleports-climbers:
+						House: Gold
+						Events:
+						Actions:
+							0: TeleportAll
+								Waypoint: 40
+			teleports-into-pond:
+				Triggers:
+					teleports-into-pond:
+						House: Gold
+						Events:
+						Actions:
+							0: TeleportAll
+								Waypoint: 41
+			leavers-come:
+				Triggers:
+					leavers-come:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: leavers
+			teleports-workers-first:
+				Triggers:
+					teleports-workers-first:
+						House: White
+						Events:
+						Actions:
+							0: TeleportAll
+								Waypoint: 53
+			teleports-workers:
+				Triggers:
+					teleports-workers:
+						House: White
+						Events:
+						Actions:
+							0: TeleportAll
+								Waypoint: 50
+			teleports-slavers:
+				Triggers:
+					teleports-slavers:
+						House: Grey
+						Events:
+						Actions:
+							0: TeleportAll
+								Waypoint: 53
+			teleports-deployed:
+				Triggers:
+					teleports-deployed:
+						House: Silver
+						Events:
+						Actions:
+							0: TeleportAll
+								Waypoint: 53
+			plays:
+				Triggers:
+					plays:
+						Events:
+						Actions:
+							0: PlayMusic
+								Music: grinder
+							1: SetLocal
+								Variable: 3
+			after-music:
+				Triggers:
+					after-music:
+						Events:
+							0: LocalSet
+								Variable: 3
+						Actions:
+	MissionHouses:
+		Houses:
+			Red:
+				GuardsArea: true
+	MissionTeams:
+		Scripts:
+			walks:
+				Steps:
+					0: MoveTo
+						Waypoint: 21
+					1: SetLocal
+						Variable: 4
+			drives:
+				Steps:
+					0: MoveTo
+						Waypoint: 23
+					1: SetLocal
+						Variable: 5
+			boards:
+				Steps:
+					0: LoadOntoTransport
+					1: SetLocal
+						Variable: 6
+			unloads:
+				Steps:
+					0: Unload
+					1: Guard
+						Tenths: 9000
+			stays:
+				Steps:
+					0: Guard
+						Tenths: 9000
+		Types:
+			walkers:
+				House: Green
+				Members: e2, e2
+				Script: walks
+				Waypoint: 20
+			drivers:
+				House: Green
+				Members: mtnk
+				Script: drives
+			boarders:
+				House: Teal
+				Members: bfrt, e1, e1
+				Script: boards
+			leavers:
+				House: Grey
+				Members: htk, e2
+				Script: unloads
+				Waypoint: 51
+				ArrivesLoaded: true
+				TransportsReturn: true
+			first:
+				House: Blue
+				Members: e2
+				Script: stays
+				Waypoint: 30
+				Tag: first
+			second:
+				House: Blue
+				Members: e2
+				Script: stays
+				Waypoint: 33
+				Tag: second
+			beside:
+				House: Blue
+				Members: e2
+				Script: stays
+				Waypoint: 31
+				Tag: beside
+			far:
+				House: Blue
+				Members: e2
+				Script: stays
+				Waypoint: 32
+				Tag: far
+			behind:
+				House: Blue
+				Members: e2
+				Script: stays
+				Waypoint: 35
+				Tag: behind
+			ahead:
+				House: Blue
+				Members: e2
+				Script: stays
+				Waypoint: 36
+				Tag: ahead
+			deserted:
+				House: Blue
+				Members: e2
+				Script: stays
+				Waypoint: 37
+				Tag: deserted
+			left:
+				House: Blue
+				Members: e2
+				Script: stays
+				Waypoint: 38
+				Tag: left
+			passed:
+				House: Blue
+				Members: e2
+				Script: stays
+				Waypoint: 34
+				Tag: passed

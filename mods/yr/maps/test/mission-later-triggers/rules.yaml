@@ -1,0 +1,94 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/trigger-test.lua, mission-later-triggers.lua
+	MissionData:
+		Briefing: Regression test for the triggers of the later campaigns. Runs by itself and writes its results to lua.log.
+	# So near the middle of the pond there is no room for whoever goes by ground.
+	MissionTeams:
+		StrayDistance: 2c0
+		ArrivalRange: 3
+		SafeDistance: 12
+		TeleportPatience: 300
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-later-triggers-goal
+	# The scout stands inside of this around its waypoint, and so does who comes beside the scout.
+	MissionTriggers:
+		RevealRadius: 10c0
+
+# As fast and as large as the cases count on, and the scout sees no farther than the one who comes beside it.
+e2:
+	Mobile:
+		Speed: 65
+	Passenger:
+		Weight: 2
+	RevealsShroud:
+		Range: 3c0
+
+e1:
+	Mobile:
+		Speed: 65
+
+mtnk:
+	Mobile:
+		Speed: 145
+
+shad:
+	Aircraft:
+		Speed: 115
+
+htk:
+	Mobile:
+		Speed: 95
+	Cargo:
+		MaxWeight: 4
+
+# One cell takes these longer than any other soldier needs for one, and less than a teleport waits for them.
+bfrt:
+	Mobile:
+		Speed: 10
+
+flakt:
+	Mobile:
+		Speed: 10
+
+# And these longer than a teleport waits.
+htnk:
+	Mobile:
+		Speed: 2
+
+cmin:
+	Mobile:
+		Speed: 2
+
+# The ore around it is out of reach from the field where the miner is teleported to, and the other way round.
+narefn:
+	SeedsResource:
+		Interval: 5
+		MaxRange: 40
+
+harv:
+	Mobile:
+		Speed: 85
+	Harvester:
+		SearchFromProcRadius: 24
+		SearchFromHarvesterRadius: 24
+	StoresResources:
+		Capacity: 2
+
+slav:
+	Mobile:
+		Speed: 65
+	Harvester:
+		SearchFromProcRadius: 14
+
+# Neither goes after ore by itself, so whose slaves are out stay out, and those of the deployed one are out soon.
+smin:
+	SlaveMinerParent:
+		KickDelay: 0
+
+yarefn:
+	SlaveMinerParent:
+		ReloadDelay: 20
+		KickDelay: 0

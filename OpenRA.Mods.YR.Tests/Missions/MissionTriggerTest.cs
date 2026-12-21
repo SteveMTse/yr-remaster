@@ -195,6 +195,42 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void OneThatWaitsForNothingSpringsOnTheTickAfterItIsEnabled()
+		{
+			var off = Node("Enabled", "false");
+			var mission = Play(
+				Tag("t", "Once", Trigger("a", "AtOnce", "EnableTrigger Trigger=b")),
+				Tag("u", "Once", Trigger("b", "AtOnce", "SetLocal Variable=1", off)));
+
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
+			Assert.That(mission.Locals[1], Is.False);
+
+			mission.Tick();
+			Assert.That(mission.Locals[1], Is.True);
+		}
+
+		[Test]
+		public void WhatIsAlwaysMetLeavesTheOtherEventsToWaitFor()
+		{
+			var mission = Play(Tag("t", "Once", Trigger("a", "AtOnce, Destroyed", "SetLocal Variable=1")));
+			mission.Tick(5);
+			Assert.That(mission.Springs, Is.Zero);
+
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
+		}
+
+		[Test]
+		public void OneThatWaitsForNothingSpringsOnEveryTickIfItsTagRepeats()
+		{
+			var mission = Play(Tag("t", "Always", Trigger("a", "AtOnce", "")));
+			mission.Tick(5);
+			Assert.That(mission.Springs, Is.EqualTo(5));
+		}
+
+		[Test]
 		public void EnablingAnEnabledOneChangesNothing()
 		{
 			var mission = Play(Tag("t", "Once", Trigger("a", "TimeElapsed Seconds=1", "SetLocal Variable=1")));

@@ -138,6 +138,7 @@ Speeches:
 				CanJump = type => type == "soldier",
 				HasText = key => key == "goal-win" || key == "goal-help",
 				HasAnimation = name => name == "boom",
+				HasMusic = name => name == "Quiet",
 				Difficulties = new[] { "easy", "hard" },
 				TechLevels = new[] { "tank" },
 				HasChronoScreen = hasChronoScreen,
@@ -234,6 +235,7 @@ Speeches:
 		[TestCase("SetSuperweaponCharge", "Power: Storm", "Power: Quake", "Percent: 5", "superweapon Quake in Power")]
 		[TestCase("CreateCrate", "Crate: Money", "Crate: Gold", "Waypoint: 4", "crate Gold in Crate")]
 		[TestCase("PlaySoundAt", "Sound: Bell", "Sound: Gong", "Waypoint: 4", "sound Gong in Sound")]
+		[TestCase("PlayMusic", "Music: Quiet", "Music: Loud", null, "music Loud in Music")]
 		[TestCase("PlaySpeech", "Speech: Hello", "Speech: Bye", null, "speech Bye in Speech")]
 		[TestCase("CreateBuilding", "Type: plant", "Type: tank", "Waypoint: 4", "building tank in Type")]
 		[TestCase("FlashBuildings", "Type: plant", "Type: tank", "Ticks: 5", "building tank in Type")]

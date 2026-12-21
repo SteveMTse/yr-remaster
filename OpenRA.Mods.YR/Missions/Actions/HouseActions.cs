@@ -11,6 +11,7 @@
 
 using System.Linq;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Mods.YR.Activities;
 using OpenRA.Mods.YR.Traits;
 
 namespace OpenRA.Mods.YR.Missions
@@ -285,6 +286,33 @@ namespace OpenRA.Mods.YR.Missions
 		protected override void Act(Player house, MissionTriggers mission)
 		{
 			mission.Houses.Cheer(house);
+		}
+	}
+
+	[Desc("The house's units that go by ground or water stand at a waypoint at once.")]
+	public sealed class TeleportAllAction : OwnHouseAction
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.Waypoint)]
+		[Desc("Where they stand then.")]
+		public readonly int Waypoint = 0;
+
+		protected override void Act(Player house, MissionTriggers mission)
+		{
+			var cell = mission.Waypoint(Waypoint);
+			foreach (var force in mission.Houses.Forces(house, MissionForces.Units).Where(f => GoesAlong(f.Actor)))
+				mission.Teams.Teleports.Send(force.Actor, cell);
+		}
+
+		/// <summary>
+		/// Whether a unit is one that goes. A helicopter may count as a vehicle, so what matters is how a unit moves. A slave
+		/// goes if its miner does, and a transport that is leaving the map has done its part.
+		/// </summary>
+		static bool GoesAlong(Actor unit)
+		{
+			var slave = unit.TraitOrDefault<SlaveChild>();
+			return unit.Info.HasTraitInfo<MobileInfo>() && !unit.IsBusyWith<LeaveMap>()
+				&& (slave?.Miner == null || GoesAlong(slave.Parent));
 		}
 	}
 }

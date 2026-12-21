@@ -16,7 +16,7 @@ namespace OpenRA.Mods.YR.Missions
 	/// <summary>The things of a mission that its rules refer to by a name, an ID, a number or a key.</summary>
 	public enum MissionPart
 	{
-		House, Trigger, Tag, Team, Script, Waypoint, Superweapon, Crate, Animation, Sound, Speech, Text,
+		House, Trigger, Tag, Team, Script, Waypoint, Superweapon, Crate, Animation, Sound, Speech, Text, Music,
 
 		/// <summary>One of the difficulties that the lobby offers for the mission.</summary>
 		Difficulty,

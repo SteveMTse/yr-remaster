@@ -22,7 +22,7 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		public override void Run(MissionTrigger trigger)
 		{
-			trigger.Mission.Human.Shroud.ExploreAll();
+			trigger.Mission.ChangeExplored(shroud => shroud.ExploreAll());
 		}
 	}
 
@@ -31,7 +31,7 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		public override void Run(MissionTrigger trigger)
 		{
-			trigger.Mission.Human.Shroud.ResetExploration();
+			trigger.Mission.ChangeExplored(shroud => shroud.ResetExploration());
 		}
 	}
 
@@ -40,8 +40,18 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		protected override void Act(CPos cell, MissionTriggers mission)
 		{
-			mission.Human.Shroud.ExploreProjectedCells(
-				Shroud.ProjectedCellsInRange(mission.World.Map, cell, mission.Info.RevealRadius));
+			mission.ChangeExplored(shroud => shroud.ExploreProjectedCells(
+				Shroud.ProjectedCellsInRange(mission.World.Map, cell, mission.Info.RevealRadius)));
+		}
+	}
+
+	[Desc("What the player explored around a waypoint is dark again, but for what their units and buildings see.")]
+	public sealed class ReshroudAroundAction : PlaceAction
+	{
+		protected override void Act(CPos cell, MissionTriggers mission)
+		{
+			mission.ChangeExplored(shroud => shroud.ResetExploration(
+				Shroud.ProjectedCellsInRange(mission.World.Map, cell, mission.Info.RevealRadius)));
 		}
 	}
 
@@ -55,9 +65,9 @@ namespace OpenRA.Mods.YR.Missions
 			var locomotor = mission.World.WorldActor.TraitsImplementing<Locomotor>()
 				.First(l => l.Info.Name == mission.Info.ZoneLocomotor);
 
-			mission.Human.Shroud.ExploreProjectedCells(map.AllCells
+			mission.ChangeExplored(shroud => shroud.ExploreProjectedCells(map.AllCells
 				.Where(c => map.Contains(c) && paths.PathExistsForLocomotor(locomotor, cell, c))
-				.SelectMany(c => map.ProjectedCellsCovering(c.ToMPos(map))));
+				.SelectMany(c => map.ProjectedCellsCovering(c.ToMPos(map)))));
 		}
 	}
 

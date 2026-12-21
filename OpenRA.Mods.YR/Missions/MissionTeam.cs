@@ -90,6 +90,14 @@ namespace OpenRA.Mods.YR.Missions
 			lacking.Remove(type);
 			members.Add(member);
 			types.Add(member, type);
+			SetToWork(member);
+		}
+
+		/// <summary>Has a member begin its part of the step that the team is at, as if it had just come to it.</summary>
+		public void SetToWork(Actor member)
+		{
+			if (IsOver)
+				return;
 
 			IsCommanding = true;
 			step?.OnJoined(this, member);

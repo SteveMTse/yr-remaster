@@ -317,6 +317,26 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void AMemberThatIsSetToWorkBeginsItsPartAgain()
+		{
+			var step = new Told();
+			var team = Started(Team(MissionRules.Script(step)));
+			team.SetToWork(Second);
+			Assert.That(step.Log, Is.EqualTo(new[] { "begin", "joined 2" }));
+			Assert.That(team.Members, Is.EqualTo(new[] { First, Second }));
+		}
+
+		[Test]
+		public void AMemberOfATeamThatIsOverHasNoPartAnyMore()
+		{
+			var step = new Told();
+			var team = Started(Team(MissionRules.Script(step)));
+			team.End();
+			team.SetToWork(Second);
+			Assert.That(step.Log, Is.EqualTo(new[] { "begin" }));
+		}
+
+		[Test]
 		public void ATypeThatIgnoresAttacksKeepsThemFromItsStep()
 		{
 			var step = new Told();
