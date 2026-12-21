@@ -9,9 +9,6 @@
  */
 #endregion
 
-using OpenRA.Mods.Common.Traits;
-using OpenRA.Mods.YR.Traits;
-
 namespace OpenRA.Mods.YR.Missions
 {
 	[Desc("The members stand where they are for a while.")]
@@ -48,17 +45,6 @@ namespace OpenRA.Mods.YR.Missions
 			foreach (var member in team.Members)
 				if (member.IsInWorld)
 					team.Teams.Mission.View.Flash(member, Ticks);
-		}
-	}
-
-	[Desc("The infantry among the members runs apart.")]
-	public sealed class PanicStep : MissionStep
-	{
-		public override void Begin(MissionTeam team)
-		{
-			foreach (var member in team.Members)
-				if (member.IsInWorld && member.Trait<MissionActor>().Forces == MissionForces.Infantry)
-					member.QueueActivity(false, new Nudge(member));
 		}
 	}
 

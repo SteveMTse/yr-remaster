@@ -107,6 +107,36 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void OnceAllWaitsAlsoForWhoComesLater()
+		{
+			var mission = Play(
+				Tag("t", "OnceAll", Trigger("a", "Destroyed, TimeElapsed Seconds=1", "SetLocal Variable=1")));
+			mission.Tags[0].Attach(First);
+			mission.Raise(Occurrence.Destroyed, First);
+			mission.Tick();
+			mission.Tags[0].Attach(Second);
+			mission.Tick(2 * MissionTime.TicksPerSecond);
+			Assert.That(mission.Springs, Is.Zero, "the second still stands");
+
+			mission.Raise(Occurrence.Destroyed, Second);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
+		}
+
+		[Test]
+		public void OnceAllTakesWhatHappenedToNoCarrierForAllOfThem()
+		{
+			var mission = Play(
+				Tag("t", "OnceAll", Trigger("a", "BridgeDestroyed, TimeElapsed Seconds=1", "SetLocal Variable=1")));
+			mission.Tags[0].Attach(First);
+			mission.Tags[0].Attach(Second);
+			mission.Raise(Occurrence.BridgeDestroyed, First);
+			mission.Raise(Occurrence.BridgeDestroyed);
+			mission.Tick(2 * MissionTime.TicksPerSecond);
+			Assert.That(mission.Springs, Is.EqualTo(1), "it happened on a cell of the tag");
+		}
+
+		[Test]
 		public void OnceAllDoesNotWaitForOneThatIsGone()
 		{
 			var mission = Play(Tag("t", "OnceAll", Trigger("a", "FirstDamaged", "SetLocal Variable=1")));

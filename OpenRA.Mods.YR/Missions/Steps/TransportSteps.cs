@@ -9,8 +9,8 @@
  */
 #endregion
 
-using System.Collections.Generic;
 using System.Linq;
+using OpenRA.Mods.Common;
 using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
@@ -19,48 +19,56 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.YR.Missions
 {
 	[Desc("The members board those of them that can carry others.")]
-	public sealed class LoadOntoTransportStep : MemberStep
+	public sealed class LoadOntoTransportStep : BoardingStep
 	{
-		// What is on its way to each carrier: the engine counts a passenger only once it stands before the door.
-		Dictionary<Actor, int> expected;
-
-		public override void Begin(MissionTeam team)
+		protected override bool HasToMove(MissionTeam team, Actor member)
 		{
-			expected = new Dictionary<Actor, int>();
-			base.Begin(team);
+			return CarrierFor(team, member) != null;
 		}
 
-		protected override bool Act(MissionTeam team, Actor member)
+		protected override void Act(MissionTeam team, Actor member)
+		{
+			var carrier = CarrierFor(team, member);
+			if (carrier == null)
+				return;
+
+			Expect(member, carrier);
+			member.ResolveOrder(new Order("EnterTransport", member, Target.FromActor(carrier), false));
+		}
+
+		/// <summary>The first member that has room for another, which can get to it; null if there is none.</summary>
+		Actor CarrierFor(MissionTeam team, Actor member)
 		{
 			var passenger = member.Info.TraitInfoOrDefault<PassengerInfo>();
 			if (passenger == null)
-				return false;
+				return null;
 
 			foreach (var carrier in team.Members)
 			{
 				var cargo = carrier.TraitOrDefault<Cargo>();
-				if (cargo == null || carrier == member || !cargo.Info.Types.Contains(passenger.CargoType))
-					continue;
-
-				var weight = expected.GetValueOrDefault(carrier) + passenger.Weight;
-				if (!cargo.HasSpace(weight))
-					continue;
-
-				expected[carrier] = weight;
-				member.ResolveOrder(new Order("EnterTransport", member, Target.FromActor(carrier), false));
-				return true;
+				if (cargo != null && carrier != member && carrier.IsInWorld && cargo.Info.Types.Contains(passenger.CargoType)
+					&& cargo.HasSpace(WeightOnTheWayTo(carrier) + passenger.Weight)
+					&& TeamOrders.CanComeBeside(member, carrier))
+					return carrier;
 			}
 
-			return false;
+			return null;
 		}
 	}
+
+	[Desc("Nothing more: LoadOntoTransport, after which it comes in a script, is over only once all who can are aboard.")]
+	public sealed class WaitUntilLoadedStep : MissionStep { }
 
 	/// <summary>Whom a team still holds once its transports are empty.</summary>
 	public enum KeptMembers { All, Transports, Passengers, None }
 
-	[Desc("The members that carry others put them down where they are. Then the team lets some of its members go.")]
+	[Desc("The members that carry others put them down where they are, or at the nearest place where they can. Then the team",
+		"lets some of its members go, and its empty carriers leave the map if its type says so.")]
 	public sealed class UnloadStep : MemberStep
 	{
+		// How many cells off a carrier looks for a place where it can put its passengers down.
+		const int SearchRange = 10;
+
 		[Desc("Whom it keeps.")]
 		public readonly KeptMembers Keep = KeptMembers.All;
 
@@ -70,20 +78,59 @@ namespace OpenRA.Mods.YR.Missions
 				return false;
 
 			foreach (var member in team.Members.ToArray())
-				if (Keep != KeptMembers.All && Keep != RoleOf(member))
-					member.Trait<MissionActor>().LeaveTeam();
+			{
+				var actor = member.Trait<MissionActor>();
+				if (team.Info.TransportsReturn && member.IsInWorld && member.TraitOrDefault<Cargo>()?.IsEmpty() == true)
+					actor.LeaveMap();
+				else if (Keep != KeptMembers.All && Keep != RoleOf(member))
+					actor.LeaveTeam();
+			}
 
 			return true;
 		}
 
-		protected override bool Act(MissionTeam team, Actor member)
+		protected override void Act(MissionTeam team, Actor member)
 		{
 			var cargo = member.TraitOrDefault<Cargo>();
-			if (cargo == null || cargo.IsEmpty())
-				return false;
+			if (cargo != null && !cargo.IsEmpty() && PlaceFor(member, cargo) is CPos place)
+				member.QueueActivity(false, new UnloadCargo(member, Target.FromCell(member.World, place), WDist.Zero));
+		}
 
-			member.QueueActivity(false, new UnloadCargo(member, cargo.Info.LoadRange));
-			return true;
+		protected override bool IsThrough(MissionTeam team, Actor member)
+		{
+			return member.Trait<Cargo>().IsEmpty();
+		}
+
+		// The passengers get off once those make room who stand around them.
+		protected override bool IsPatient => true;
+
+		/// <summary>The cell nearest to a carrier at which it can stop and a passenger get off, or null if none is near.</summary>
+		static CPos? PlaceFor(Actor carrier, Cargo cargo)
+		{
+			var map = carrier.World.Map;
+			var terrain = cargo.Info.UnloadTerrainTypes;
+			foreach (var cell in map.FindTilesInCircle(carrier.Location, SearchRange))
+				if ((terrain.Count == 0 || terrain.Contains(map.GetTerrainInfo(cell).Type)) && CanStopAt(carrier, cell)
+					&& Util.ExpandFootprint(cell, true).Any(c => c != cell && CanGetOffTo(cargo, c)))
+					return cell;
+
+			return null;
+		}
+
+		static bool CanStopAt(Actor carrier, CPos cell)
+		{
+			var aircraft = carrier.TraitOrDefault<Aircraft>();
+			if (aircraft != null)
+				return aircraft.CanLand(cell, blockedByMobile: false);
+
+			var mobile = carrier.TraitOrDefault<Mobile>();
+			return cell == carrier.Location || (mobile != null && mobile.CanEnterCell(cell, carrier, BlockedByActor.Stationary)
+				&& TeamOrders.IsWayTo(carrier, cell));
+		}
+
+		static bool CanGetOffTo(Cargo cargo, CPos cell)
+		{
+			return cargo.Passengers.Any(p => p.Trait<IPositionable>().CanEnterCell(cell, null, BlockedByActor.Immovable));
 		}
 
 		static KeptMembers RoleOf(Actor member)
@@ -92,26 +139,24 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
-	[Desc("Each member that can deploy does.")]
+	[Desc("Each member that can deploy does, unless it is deployed already.")]
 	public sealed class DeployStep : MemberStep
 	{
-		protected override bool Act(MissionTeam team, Actor member)
+		protected override void Act(MissionTeam team, Actor member)
 		{
-			var acts = false;
+			// The same order would have it pack up.
+			if (TeamOrders.IsDeployed(member))
+				return;
+
 			foreach (var deploy in member.TraitsImplementing<IIssueDeployOrder>().ToArray())
 			{
 				if (!deploy.CanIssueDeployOrder(member, false))
 					continue;
 
 				var order = deploy.IssueDeployOrder(member, false);
-				if (order == null || !member.AcceptsOrder(order.OrderString))
-					continue;
-
-				member.ResolveOrder(order);
-				acts = true;
+				if (order != null && member.AcceptsOrder(order.OrderString))
+					member.ResolveOrder(order);
 			}
-
-			return acts;
 		}
 	}
 }

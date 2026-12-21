@@ -26,6 +26,7 @@ alternatives didn't work.
 | `0051-support-power-fine-scan.patch` | Has a bot look for a support power's target in the square of the map where it has found one, where it looked at another part of an isometric map | D-146 |
 | `0052-bot-counts-mobile-refineries.patch` | Lets a bot count a refinery that isn't a building, such as a slave miner on the drive, instead of ordering one after the other | D-148 |
 | `0070-support-power-charge.patch` | Lets a mod set what a support power still has to charge and how long it takes, as the triggers of the original's missions do | D-191 |
+| `0071-hunt-waits.patch` | Has a hunter that finds no target wait before it looks again, as it does between two targets: a whole house may hunt in a mission, with nothing left that its units can hit | D-202 |
 | `0110-macos-host-exit-code.patch` | Has the macOS host return the game's exit code, so that the launcher offers the logs after a fatal error | D-243 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts

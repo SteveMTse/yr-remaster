@@ -54,6 +54,9 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("How many of those teams may be there to defend its base, by the mission's difficulty.")]
 		public readonly Dictionary<string, int> MostDefensiveTeams = new();
 
+		[Desc("The ticks after which one of those teams breaks up that isn't full yet. Without a number it waits for ever.")]
+		public readonly int UnfilledTeamTime = int.MaxValue;
+
 		[Desc("What an AI trigger's weight grows by when a team of its did what it was made for.")]
 		public readonly int SuccessWeight = 0;
 
@@ -68,12 +71,6 @@ namespace OpenRA.Mods.YR.Traits
 
 		[Desc("The side of the mod's factions that each side of the AI triggers is.")]
 		public readonly Dictionary<AISide, string> Sides = new();
-
-		[Desc("The external condition under which a soldier cheers.")]
-		public readonly string CheerCondition = "cheering";
-
-		[Desc("For how many ticks a soldier cheers.")]
-		public readonly int CheerTicks = 50;
 
 		public override object Create(ActorInitializer init) { return new MissionHouses(init.Self, this); }
 
@@ -130,32 +127,48 @@ namespace OpenRA.Mods.YR.Traits
 				.Where(a => a.Actor.Owner == player && (a.Trait.Forces & forces) != MissionForces.None);
 		}
 
+		/// <summary>Whether the orders that are given just now are a trigger's to a whole house, and no person's.</summary>
+		public bool IsCommanding { get; private set; }
+
 		/// <summary>Has every unit of a house's leave what it does, its team too, and look for enemies.</summary>
 		public void SendHunting(Player player)
 		{
+			IsCommanding = true;
 			foreach (var unit in Forces(player, MissionForces.Units).ToArray())
 			{
 				unit.Trait.LeaveTeam();
-				unit.Actor.CancelActivity();
+				TeamOrders.Stop(unit.Actor);
 				unit.Actor.TraitOrDefault<MissionPosture>()?.Take(Posture.Hunt);
 			}
+
+			IsCommanding = false;
 		}
 
 		/// <summary>Has those of a house's soldiers cheer who have nothing to do.</summary>
 		public void Cheer(Player player)
 		{
 			foreach (var soldier in Forces(player, MissionForces.Infantry).Select(s => s.Actor))
-				if (soldier.IsInWorld && soldier.IsIdle)
-					soldier.TraitsImplementing<ExternalCondition>()
-						.FirstOrDefault(c => c.Info.Condition == Info.CheerCondition && c.CanGrantCondition(this))
-						?.GrantCondition(soldier, this, Info.CheerTicks);
+				if (soldier.IsInWorld && soldier.IsIdle && !TeamOrders.IsDeployed(soldier))
+					foreach (var cheers in soldier.TraitsImplementing<Cheers>())
+						cheers.Cheer();
 		}
 
 		/// <summary>Has two houses fight each other from now on.</summary>
 		public void MakeEnemies(Player one, Player other)
 		{
+			// What an actor sees or hides it does for its owner's allies, as they are when it comes and as they are when it goes.
+			var sights = world.ActorsWithTrait<AffectsShroud>()
+				.Where(s => s.Actor.IsInWorld && (s.Actor.Owner == one || s.Actor.Owner == other))
+				.ToList();
+
+			foreach (var sight in sights)
+				((INotifyRemovedFromWorld)sight.Trait).RemovedFromWorld(sight.Actor);
+
 			TurnAgainst(one, other);
 			TurnAgainst(other, one);
+
+			foreach (var sight in sights)
+				((INotifyAddedToWorld)sight.Trait).AddedToWorld(sight.Actor);
 		}
 
 		/// <summary>The middle of a house's base, or null if it has none.</summary>

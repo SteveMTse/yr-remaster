@@ -9,53 +9,61 @@
  */
 #endregion
 
+using System.Collections.Generic;
 using System.Linq;
-using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Missions
 {
-	/// <summary>The kinds of thing that a script has a team go for.</summary>
-	public enum AttackTarget
-	{
-		None, Anything, Buildings, HarvestersAndRefineries, Infantry, Vehicles, Factories, BaseDefenses, BaseThreats, PowerPlants,
-		OccupiableBuildings, TechBuildings
-	}
-
 	[Desc("The members go for what is nearest to the team of a kind, all for the same, and then for the next. Who can do nothing",
 		"to it comes along.")]
 	public sealed class AttackStep : MissionStep
 	{
-		// The ticks between two looks for members that have nothing to do.
-		const int LookInterval = 25;
-
-		// Whoever can fire within so many cells of the middle of a base is a threat to it.
-		const int BaseRange = 20;
-
 		[FieldLoader.Require]
 		[Desc("The kind.")]
 		public readonly AttackTarget Target = AttackTarget.None;
 
 		Actor quarry;
+		bool foundNone;
 		int lookTicks;
+
+		// How each member gets on that goes for the quarry, and the quarries that nobody got to.
+		Dictionary<Actor, Standstill> standstills;
+		HashSet<Actor> givenUp;
+
+		public override void Begin(MissionTeam team)
+		{
+			standstills = new Dictionary<Actor, Standstill>();
+			givenUp = new HashSet<Actor>();
+		}
 
 		public override bool IsDone(MissionTeam team)
 		{
-			var isNew = quarry == null || quarry.IsDead || !quarry.IsInWorld || team.Owner.IsAlliedWith(quarry.Owner);
-			if (isNew)
-				quarry = Nearest(team);
-
-			if (quarry == null)
-				return true;
-
-			if (!isNew && --lookTicks > 0)
+			var isGone = quarry != null && (quarry.IsDead || !quarry.IsInWorld || team.Owner.IsAlliedWith(quarry.Owner));
+			if (--lookTicks > 0 && !isGone)
 				return false;
 
-			lookTicks = LookInterval;
+			// Only now is the step done that found nothing: a script that jumps back to it doesn't search in every tick then.
+			if (foundNone)
+				return true;
+
+			lookTicks = TeamOrders.LookInterval;
+			var isNew = quarry == null || isGone || !GetsOn(team);
+			if (isNew)
+			{
+				quarry = Nearest(team);
+				foundNone = quarry == null;
+				standstills.Clear();
+			}
+
 			foreach (var member in team.Members.ToArray())
-				if (isNew || member.IsIdle)
+			{
+				if (foundNone)
+					TeamOrders.Stop(member);
+				else if (isNew || member.IsIdle || !IsAtEase(member))
 					SetOnQuarry(member);
+			}
 
 			return false;
 		}
@@ -68,66 +76,53 @@ namespace OpenRA.Mods.YR.Missions
 
 		void SetOnQuarry(Actor member)
 		{
-			if (member.IsInWorld && ClickOrders.Give(member, OpenRA.Traits.Target.FromActor(quarry)) == null)
+			if (!member.IsInWorld || (!IsAtEase(member) && TeamOrders.PackUp(member)))
+				return;
+
+			// A plane that nothing will arm again flies along with the others.
+			if (TeamOrders.IsSpent(member) || ClickOrders.Give(member, OpenRA.Traits.Target.FromActor(quarry)) == null)
 				TeamOrders.SendTo(member, quarry.Location, true);
+		}
+
+		// Who is deployed stays so while the quarry is in its range.
+		bool IsAtEase(Actor member)
+		{
+			return !TeamOrders.IsDeployed(member) || TeamOrders.IsInRange(member, OpenRA.Traits.Target.FromActor(quarry));
+		}
+
+		/// <summary>Whether one of the members can still do something to the quarry, and they haven't stood there for long.</summary>
+		bool GetsOn(MissionTeam team)
+		{
+			var canHit = false;
+			var isStuck = true;
+			foreach (var member in team.Members)
+			{
+				if (TeamOrders.IsSpent(member) || !TeamOrders.CanClickOn(member, quarry))
+					continue;
+
+				canHit = true;
+				if (!standstills.TryGetValue(member, out var standstill))
+					standstills.Add(member, standstill = new Standstill());
+
+				isStuck &= TeamOrders.IsStuck(member, standstill);
+			}
+
+			if (canHit && isStuck)
+				givenUp.Add(quarry);
+
+			return canHit && !isStuck;
 		}
 
 		Actor Nearest(MissionTeam team)
 		{
-			var leader = team.Members.FirstOrDefault(m => m.IsInWorld);
-			if (leader == null)
-				return null;
+			// What one member can do goes for each of its type that a way leads to from there.
+			var asked = new List<Actor>();
+			foreach (var member in team.Members)
+				if (member.IsInWorld && !TeamOrders.IsSpent(member)
+					&& !asked.Any(a => a.Info.Name == member.Info.Name && TeamOrders.IsWayTo(a, member.Location)))
+					asked.Add(member);
 
-			return team.Teams.World.ActorsWithTrait<MissionActor>()
-				.Where(a => a.Actor.IsInWorld && IsOfKind(team, a) && !IsLeftAlone(a.Actor, leader))
-				.OrderBy(a => (a.Actor.Location - leader.Location).LengthSquared)
-				.Select(a => a.Actor)
-				.FirstOrDefault(a => team.Members.Any(m => TeamOrders.CanGoFor(m, a)));
-		}
-
-		bool IsOfKind(MissionTeam team, TraitPair<MissionActor> candidate)
-		{
-			var actor = candidate.Actor;
-			if (team.Owner.IsAlliedWith(actor.Owner))
-				return false;
-
-			// Those that are nobody's yet are there to be taken, as much as those that an enemy has. No house builds one.
-			if (Target == AttackTarget.OccupiableBuildings)
-				return actor.Info.HasTraitInfo<AttackGarrisonedInfo>();
-
-			if (Target == AttackTarget.TechBuildings)
-				return actor.Info.HasTraitInfo<CapturableInfo>() && !actor.Info.HasTraitInfo<RequiresBuildableAreaInfo>();
-
-			if (actor.Owner.NonCombatant)
-				return false;
-
-			var isBuilding = candidate.Trait.Forces.HasFlag(MissionForces.Buildings);
-			return Target switch
-			{
-				AttackTarget.Anything => true,
-				AttackTarget.Buildings => isBuilding,
-				AttackTarget.HarvestersAndRefineries => actor.Info.HasTraitInfo<HarvesterInfo>()
-					|| actor.Info.HasTraitInfo<RefineryInfo>() || actor.Info.HasTraitInfo<SlaveMinerParentInfo>(),
-				AttackTarget.Infantry => candidate.Trait.Forces.HasFlag(MissionForces.Infantry),
-				AttackTarget.Vehicles => candidate.Trait.Forces.HasFlag(MissionForces.Vehicles),
-				AttackTarget.Factories => candidate.Trait.Forces.HasFlag(MissionForces.Factories),
-				AttackTarget.BaseDefenses => isBuilding && actor.Info.HasTraitInfo<AttackBaseInfo>(),
-				AttackTarget.BaseThreats => actor.Info.HasTraitInfo<AttackBaseInfo>() && IsAtBaseOf(team, actor),
-				AttackTarget.PowerPlants => isBuilding && actor.Info.TraitInfos<PowerInfo>().Any(p => p.Amount > 0),
-				_ => false
-			};
-		}
-
-		static bool IsAtBaseOf(MissionTeam team, Actor actor)
-		{
-			return team.Teams.Mission.Houses.BaseCenter(team.Owner) is CPos center
-				&& (actor.Location - center).LengthSquared <= BaseRange * BaseRange;
-		}
-
-		// As the computer in general, a script leaves alone what nobody fires at unless told to.
-		static bool IsLeftAlone(Actor actor, Actor attacker)
-		{
-			return actor.TraitsImplementing<IDisableEnemyAutoTarget>().Any(d => d.DisableEnemyAutoTarget(actor, attacker));
+			return Quarries.Nearest(team, Target, a => !givenUp.Contains(a) && asked.Any(m => TeamOrders.CanClickOn(m, a)));
 		}
 	}
 
@@ -150,13 +145,29 @@ namespace OpenRA.Mods.YR.Missions
 			return target.Type == TargetType.Invalid || base.IsDone(team);
 		}
 
-		protected override bool Act(MissionTeam team, Actor member)
+		protected override bool HasToMove(MissionTeam team, Actor member)
 		{
-			return target.Type != TargetType.Invalid && TeamOrders.GoFor(member, target);
+			return CanGo(member) && !TeamOrders.IsInRange(member, target);
+		}
+
+		protected override bool HasToGiveUp(Actor member)
+		{
+			return TeamOrders.IsSpent(member);
+		}
+
+		protected override void Act(MissionTeam team, Actor member)
+		{
+			if (CanGo(member))
+				TeamOrders.GoFor(member, target);
+		}
+
+		bool CanGo(Actor member)
+		{
+			return target.Type != TargetType.Invalid && TeamOrders.CanGoFor(member, target);
 		}
 	}
 
-	[Desc("The members go for the building at a waypoint, or fire at the ground there if there is none.")]
+	[Desc("The members go for the building at a waypoint. If there is none, each fires a salvo at the ground there.")]
 	public sealed class AttackAtStep : AssaultStep
 	{
 		[FieldLoader.Require]

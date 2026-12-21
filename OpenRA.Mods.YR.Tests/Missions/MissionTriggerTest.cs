@@ -60,6 +60,17 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void OneWithoutEventsWaitsToBeForced()
+		{
+			var mission = Play(Tag("t", "Always", Trigger("a", "", "SetLocal Variable=1")));
+			mission.Tick(100);
+			Assert.That(mission.Locals[1], Is.False);
+
+			mission.Tags[0].Force(mission.Trigger("a"));
+			Assert.That(mission.Locals[1], Is.True);
+		}
+
+		[Test]
 		public void HowThingsStandHasToHoldAsItSprings()
 		{
 			var isOn = new[] { true };

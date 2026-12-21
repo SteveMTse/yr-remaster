@@ -18,9 +18,14 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("The name of the event, without `Event`.")]
 		public readonly string Name = null;
 
+		bool isReported;
+
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{
-			trigger.State.ReportNotPlayed(Name + "Event");
+			if (!isReported)
+				trigger.State.ReportNotPlayed(Name + "Event");
+
+			isReported = true;
 			return false;
 		}
 	}

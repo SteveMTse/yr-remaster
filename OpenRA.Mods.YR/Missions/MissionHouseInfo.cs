@@ -42,10 +42,10 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("What the house has to spend as the mission starts.")]
 		public readonly int Cash = 0;
 
-		[Desc("How far the house's technology goes: its computer makes no team that asks for more.")]
+		[Desc("How far the house's technology goes. An AI trigger that asks for more makes no team for it.")]
 		public readonly int TechLevel = 0;
 
-		[Desc("The side of the map that its reinforcements come from, unless their team says where.")]
+		[Desc("The side of the map that the planes with its reinforcements come from, unless their team says where.")]
 		public readonly MapEdge Edge = MapEdge.North;
 
 		[FieldLoader.LoadUsing(nameof(LoadBase))]

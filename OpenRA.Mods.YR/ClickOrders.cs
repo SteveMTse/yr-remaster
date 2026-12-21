@@ -36,13 +36,17 @@ namespace OpenRA.Mods.YR
 		}
 
 		/// <summary>
-		/// Of the orders that can target the target, the one of highest priority, or the first of those of equal priority.
+		/// Of the orders that can target the target, the one of highest priority, or the first of those of equal priority. Null
+		/// if there is none, or if the actor can't make the target out.
 		/// </summary>
 		public static IOrderTargeter Pick(
 			Actor self, in Target target, TargetModifiers clickModifiers, out IIssueOrder pickedIssuer)
 		{
 			IOrderTargeter picked = null;
 			pickedIssuer = null;
+			if (!target.IsValidFor(self))
+				return null;
+
 			foreach (var issuer in self.TraitsImplementing<IIssueOrder>())
 			{
 				foreach (var order in issuer.Orders)

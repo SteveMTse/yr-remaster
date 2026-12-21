@@ -9,9 +9,12 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenRA.Activities;
 using OpenRA.Mods.Common;
+using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Effects;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Missions;
@@ -37,6 +40,11 @@ namespace OpenRA.Mods.YR.Traits
 
 		[Desc("How many cells from the middle of an enemy's base a team gathers.")]
 		public readonly int SafeDistance = 12;
+
+		[FieldLoader.Require]
+		[ActorReference(typeof(ParaDropInfo))]
+		[Desc("The plane that reinforcements jump from.")]
+		public readonly string Plane = null;
 
 		[Desc("The image of the flash in which a unit that comes by chronosphere appears.")]
 		public readonly string ChronosphereImage = "chrono";
@@ -82,6 +90,10 @@ namespace OpenRA.Mods.YR.Traits
 		readonly Dictionary<string, MissionTeamInfo> types;
 		readonly Dictionary<string, MissionScriptInfo> scripts;
 		readonly List<MissionTeam> teams = new();
+
+		// The teams that jump from a plane, which begin their script once all of them have landed.
+		readonly List<(MissionTeam Team, Actor[] Jumpers)> jumps = new();
+
 		int recruitTicks;
 
 		public MissionTeams(Actor self, MissionTeamsInfo info)
@@ -102,21 +114,21 @@ namespace OpenRA.Mods.YR.Traits
 			return types[id];
 		}
 
-		/// <summary>Has a house, or without one the type's own, make a team of a type, of the units that it has first.</summary>
-		public MissionTeam Create(string type, Player owner = null)
+		/// <summary>Has a house make a team of a type, of the units that it has first.</summary>
+		public MissionTeam Create(string type, Player owner)
 		{
-			var team = Add(type, owner);
+			var team = Add(type, owner, true);
 			Recruit(team);
 			return team;
 		}
 
 		/// <summary>
-		/// Brings a whole team in, at the free cells nearest to one, and has it begin its script. Without a house it is its
-		/// type's own, and without a cell it comes to its type's waypoint.
+		/// Brings a house a whole team, at the free cells nearest to one or by plane, and has it begin its script. Without a
+		/// cell it comes to its type's waypoint.
 		/// </summary>
-		public MissionTeam Reinforce(string type, Player owner = null, CPos? at = null, bool byChronosphere = false)
+		public MissionTeam Reinforce(string type, Player owner, CPos? at = null, bool byChronosphere = false)
 		{
-			var team = Add(type, owner);
+			var team = Add(type, owner, false);
 			var cell = at ?? Mission.Waypoint(team.Info.Waypoint.Value);
 			var arrivals = team.Info.Members.Select(m => CreateMember(m, team.Owner, cell, team.Info.Level)).ToList();
 			foreach (var arrival in arrivals)
@@ -124,6 +136,14 @@ namespace OpenRA.Mods.YR.Traits
 
 			World.AddFrameEndTask(w =>
 			{
+				var jumpers = Array.Empty<Actor>();
+				if (team.Info.ArrivesByPlane && !byChronosphere)
+				{
+					jumpers = arrivals.Where(a => TeamPlanes.CanJump(a.Info)).ToArray();
+					arrivals.RemoveAll(a => TeamPlanes.CanJump(a.Info));
+					TeamPlanes.Send(team, jumpers, cell);
+				}
+
 				if (team.Info.ArrivesLoaded)
 					foreach (var carrier in arrivals.Where(a => a.Info.HasTraitInfo<CargoInfo>()).ToArray())
 						Fill(carrier, arrivals);
@@ -138,7 +158,10 @@ namespace OpenRA.Mods.YR.Traits
 						ShowChronosphere(arrival.CenterPosition);
 				}
 
-				team.Start();
+				if (jumpers.Length > 0)
+					jumps.Add((team, jumpers));
+				else
+					team.Start();
 			});
 
 			return team;
@@ -150,6 +173,38 @@ namespace OpenRA.Mods.YR.Traits
 			foreach (var team in teams)
 				if (team.Info.Id == type)
 					team.End();
+		}
+
+		/// <summary>
+		/// Does with a unit that a member of a team has just taken over by mind control what the team's type says. One that the
+		/// player takes over is theirs to order about.
+		/// </summary>
+		public void TakeOver(MissionTeam team, Actor unit)
+		{
+			if (!unit.IsInWorld || unit.IsDead || unit.Owner != team.Owner || team.Owner == Mission.Human)
+				return;
+
+			var actor = unit.Trait<MissionActor>();
+			switch (team.Info.MindControlled)
+			{
+				case ControlledUnits.Recruit:
+					if (!team.IsOver)
+						actor.Join(team, null);
+
+					break;
+
+				case ControlledUnits.Grind:
+					Send(unit, new EnterGrinderStep());
+					break;
+
+				case ControlledUnits.BioReactor:
+					Send(unit, new EnterBioReactorStep());
+					break;
+
+				case ControlledUnits.Hunt:
+					unit.TraitOrDefault<MissionPosture>()?.Take(Posture.Hunt);
+					break;
+			}
 		}
 
 		/// <summary>Puts a unit that goes by ground on the free cell nearest to one; it stays where it is if none is near.</summary>
@@ -180,13 +235,22 @@ namespace OpenRA.Mods.YR.Traits
 			if (recruits)
 				recruitTicks = Info.RecruitInterval;
 
-			// What a team does may spring a trigger that makes another.
-			for (var i = 0; i < teams.Count; i++)
+			for (var i = jumps.Count - 1; i >= 0; i--)
+			{
+				var (jumping, jumpers) = jumps[i];
+				if (!jumpers.All(j => HasLanded(j, jumping)))
+					continue;
+
+				jumping.Start();
+				jumps.RemoveAt(i);
+			}
+
+			foreach (var team in teams)
 			{
 				if (recruits)
-					Recruit(teams[i]);
+					Recruit(team);
 
-				teams[i].Tick();
+				team.Tick();
 			}
 
 			for (var i = teams.Count - 1; i >= 0; i--)
@@ -206,12 +270,34 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			// What a person builds is theirs to order about.
 			if (produced.Owner == Mission.Human)
+			{
+				produced.TraitOrDefault<MissionActor>()?.LeaveToPerson();
 				return;
+			}
 
 			var type = produced.Info.Name;
 			var team = teams.FirstOrDefault(t => t.Owner == produced.Owner && t.Lacking.Contains(type));
 			if (team != null)
 				produced.TraitOrDefault<MissionActor>()?.Join(team, type);
+		}
+
+		// Whom the team lost on the way down, or to a person's order since, it doesn't wait for.
+		static bool HasLanded(Actor jumper, MissionTeam team)
+		{
+			return jumper.IsDead || jumper.Trait<MissionActor>().Team != team || (jumper.IsInWorld && jumper.IsAtGroundLevel());
+		}
+
+		static void Send(Actor unit, EnterStep step)
+		{
+			if (!TeamOrders.PackUp(unit))
+			{
+				step.Send(unit);
+				return;
+			}
+
+			// One that is only just deploying doesn't pack up yet, and is asked again in the next tick.
+			unit.QueueActivity(new Wait(1));
+			unit.QueueActivity(new CallFunc(() => Send(unit, step)));
 		}
 
 		void ShowChronosphere(WPos position)
@@ -222,28 +308,34 @@ namespace OpenRA.Mods.YR.Traits
 			Game.Sound.Play(SoundType.World, Info.ChronosphereSound, position);
 		}
 
-		MissionTeam Add(string type, Player owner)
+		MissionTeam Add(string type, Player owner, bool startsWhenFull)
 		{
 			var info = types[type];
 			var script = info.Script == null ? null : scripts[info.Script];
-			var team = new MissionTeam(info, script, Mission.State, owner ?? Mission.House(info.House), this);
+			var team = new MissionTeam(info, script, Mission.State, owner, this, startsWhenFull);
 			teams.Add(team);
 			return team;
 		}
 
+		// The nearest to the team's waypoint come first, or the oldest if it has none.
 		void Recruit(MissionTeam team)
 		{
-			foreach (var type in team.Lacking.ToArray())
+			if (team.Lacking.Count == 0)
+				return;
+
+			var recruits = World.ActorsWithTrait<MissionActor>()
+				.Where(c => c.Actor.Owner == team.Owner && team.Lacking.Contains(c.Actor.Info.Name) && c.Trait.CanJoin(team))
+				.ToList();
+
+			if (team.Info.Waypoint is int waypoint)
 			{
-				var candidates = World.ActorsWithTrait<MissionActor>()
-					.Where(c => c.Actor.Info.Name == type && c.Actor.Owner == team.Owner && c.Trait.CanJoin(team));
-
-				var recruit = team.Info.Waypoint is int waypoint
-					? candidates.MinByOrDefault(c => (c.Actor.Location - Mission.Waypoint(waypoint)).LengthSquared)
-					: candidates.FirstOrDefault();
-
-				recruit.Trait?.Join(team, type);
+				var place = Mission.Waypoint(waypoint);
+				recruits = recruits.OrderBy(c => (c.Actor.Location - place).LengthSquared).ToList();
 			}
+
+			foreach (var recruit in recruits)
+				if (team.Lacking.Contains(recruit.Actor.Info.Name))
+					recruit.Trait.Join(team, recruit.Actor.Info.Name);
 		}
 
 		Actor CreateMember(string type, Player owner, CPos cell, int level)
@@ -254,7 +346,9 @@ namespace OpenRA.Mods.YR.Traits
 				inits.Add(new CenterPositionInit(World.Map.CenterOfCell(cell) + new WVec(0, 0, aircraft.CruiseAltitude.Length)));
 
 			var member = World.CreateActor(false, type, inits);
-			member.TraitOrDefault<GainsExperience>()?.GiveLevels(level, true);
+			if (level > 0)
+				member.TraitOrDefault<GainsExperience>()?.GiveLevels(level, true);
+
 			return member;
 		}
 

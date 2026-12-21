@@ -100,6 +100,10 @@ namespace OpenRA.Mods.YR.Missions
 			// Not as orders, which would end what the units do by themselves.
 			foreach (var order in AIUtils.ClearBlockersOrders(tiles, player).ToArray())
 			{
+				// Who is deployed can't move, and never ends an activity that has it do so.
+				if (TeamOrders.PackUp(order.Subject))
+					continue;
+
 				var aside = player.World.Map.CellContaining(order.Target.CenterPosition);
 				order.Subject.QueueActivity(order.Subject.Trait<IMove>().MoveTo(aside, 0));
 			}

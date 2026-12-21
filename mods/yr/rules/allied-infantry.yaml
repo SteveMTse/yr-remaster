@@ -8,9 +8,14 @@ adog:
 	RenderSprites:
 		Image: adog
 
+# In the original's missions engineers and snipers come by plane too, as does whoever inherits them.
 engineer:
+	Inherits@PARACHUTE: ^Parachutable
 	Buildable:
 		Prerequisites: ~barracks, ~player.allies
+
+snipe:
+	Inherits@PARACHUTE: ^Parachutable
 
 # Guardian GI: the GI's body and rifle; deployed, it fires missiles at vehicles and aircraft and
 # only the battle fortress crushes it. It looks for aircraft too, which only its deployed missiles can hit.

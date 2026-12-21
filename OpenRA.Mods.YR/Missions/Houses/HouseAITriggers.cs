@@ -49,9 +49,17 @@ namespace OpenRA.Mods.YR.Missions
 				info.AITriggers.Where(t => IsFor(t, difficulty)), info.SuccessWeight, info.FailureWeight, info.RecordPercent);
 		}
 
-		/// <summary>Takes note of the teams whose time is over.</summary>
+		/// <summary>
+		/// Takes note of the teams whose time is over, and breaks up those that weren't full in time. One that the house can't
+		/// fill counts as a failure, so that its trigger is drawn less often: it would keep the house from making others.
+		/// </summary>
 		public void Review()
 		{
+			var now = teams.Mission.State.Now;
+			foreach (var (team, _) in made)
+				if (!team.HasStarted && now - team.MadeAt >= houses.Info.UnfilledTeamTime)
+					team.End();
+
 			foreach (var (team, trigger) in made)
 				if (team.IsOver)
 					book.Report(trigger, team.HasSucceeded);

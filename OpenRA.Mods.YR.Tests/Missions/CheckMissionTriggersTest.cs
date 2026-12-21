@@ -9,12 +9,14 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Lint;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Mods.YR.Traits;
+using OpenRA.Primitives;
 using static OpenRA.Mods.YR.Tests.MissionRules;
 
 namespace OpenRA.Mods.YR.Tests
@@ -46,6 +48,7 @@ Tags:
 
 		const string Teams = @"
 StrayDistance: 2c0
+Plane: plane
 Scripts:
 	S:
 		Steps:
@@ -122,13 +125,18 @@ Speeches:
 				ForcesOf = type => type switch
 				{
 					"tank" => MissionForces.Vehicles,
+					"soldier" => MissionForces.Infantry,
 					"plant" => MissionForces.Buildings,
 					_ => MissionForces.None
 				},
+				HasType = type => type is "tank" or "soldier" or "plant" or "tree",
+				CanJump = type => type == "soldier",
 				HasText = key => key == "goal-win" || key == "goal-help",
 				HasAnimation = name => name == "boom",
 				Difficulties = new[] { "easy", "hard" },
-				HasChronoScreen = hasChronoScreen
+				TechLevels = new[] { "tank" },
+				HasChronoScreen = hasChronoScreen,
+				Area = new Rectangle(0, 0, 200, 200)
 			};
 		}
 
@@ -184,8 +192,8 @@ Speeches:
 		[TestCase("Waypoint: 6", "Waypoint: 9",
 			"Team G names the waypoint 9 in TransportWaypoint, which the mission doesn't have.")]
 		[TestCase("Tag: T1", "Tag: T9", "Team G names the tag T9 in Tag, which the mission doesn't have.")]
-		[TestCase("tank, tank", "tank, tree", "Team G names the unit tree in Members, which the mission doesn't have.")]
-		[TestCase("tank, tank", "plant, plant", "Team G names the unit plant in Members, which the mission doesn't have.")]
+		[TestCase("tank, tank", "tank, ghost", "Team G names the unit ghost in Members, which the mission doesn't have.")]
+		[TestCase("tank, tank", "plant, plant", "Warning: Team G is never full, since no house builds its member plant.")]
 		[TestCase("FiredSuperweapons: Storm", "FiredSuperweapons: Storm, Quake",
 			"MissionHouses names the superweapon Quake in FiredSuperweapons, which the mission doesn't have.")]
 		[TestCase("0: plant", "0: tank",
@@ -213,6 +221,8 @@ Speeches:
 		[TestCase("PlaySpeech", "Speech: Hello", "Speech: Bye", null, "speech Bye in Speech")]
 		[TestCase("CreateBuilding", "Type: plant", "Type: tank", "Waypoint: 4", "building tank in Type")]
 		[TestCase("FlashBuildings", "Type: plant", "Type: tank", "Ticks: 5", "building tank in Type")]
+		[TestCase("FlashCameo", "Type: tank", "Type: tree", "Ticks: 5", "actor tree in Type")]
+		[TestCase("SetTechLevelOf", "Type: tank", "Type: plant", "Level: 5", "techlevel plant in Type")]
 		[TestCase("PlayAnimation", "Animation: boom", "Animation: Boom", "Waypoint: 4", "animation Boom in Animation")]
 		public void WhatAnActionNamesMustBeThere(string action, string known, string unknown, string more, string named)
 		{
@@ -226,13 +236,30 @@ Speeches:
 			}));
 		}
 
-		[Test]
-		public void ABlastNeedsItsWeapon()
+		[TestCase("Damage100", "a BlastWeapon")]
+		[TestCase("Explosion", "an ExplosionWeapon")]
+		public void ABlastNeedsItsWeapon(string action, string weapon)
 		{
-			var triggers = Triggers.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A", "Damage100\n\t\t\t\t\t\tWaypoint: 4");
+			var triggers = Triggers.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A", $"{action}\n\t\t\t\t\t\tWaypoint: 4");
 			Assert.That(Errors(Map, triggers, Teams, Houses, Goals),
-				Is.EqualTo(new[] { "Trigger A's action 0, Damage100, needs a BlastWeapon in MissionTriggers." }));
-			Assert.That(Errors(Map, "BlastWeapon: Blast" + triggers, Teams, Houses, Goals), Is.Empty);
+				Is.EqualTo(new[] { $"Trigger A's action 0, {action}, needs {weapon} in MissionTriggers." }));
+			Assert.That(Errors(Map, weapon.Split(' ')[1] + ": Blast" + triggers, Teams, Houses, Goals), Is.Empty);
+		}
+
+		[Test]
+		public void ATeamThatATriggerMakesHasOnlyMembersThatAMissionKnows()
+		{
+			var triggers = Triggers.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A", "CreateTeam\n\t\t\t\t\t\tTeam: G");
+			Assert.That(Errors(Map, triggers, Teams.Replace("tank, tank", "tank, plant"), Houses, Goals),
+				Is.EqualTo(new[] { "Team G names the unit plant in Members, which the mission doesn't have." }));
+		}
+
+		[Test]
+		public void ATeamThatATriggerOnlyBreaksUpMayAskForWhatNoHouseBuilds()
+		{
+			var triggers = Triggers.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A", "DestroyTeam\n\t\t\t\t\t\tTeam: G");
+			Assert.That(Errors(Map, triggers, Teams.Replace("tank, tank", "tank, plant"), Houses, Goals),
+				Is.EqualTo(new[] { "Warning: Team G is never full, since no house builds its member plant." }));
 		}
 
 		[Test]
@@ -244,6 +271,19 @@ Speeches:
 			Assert.That(Errors(MapOf(true, "Blue", "Red", "Gold", "Grey"), triggers, Teams, Houses, Goals), Is.Empty);
 		}
 
+		[TestCase("0, 0, 200, 200", null)]
+		[TestCase("10, 20, 2, 1", null)]
+		[TestCase("10, 20, 1, 30", "10,20,1,30")]
+		[TestCase("10, 20, 30, 0", "10,20,30,0")]
+		[TestCase("190, 20, 11, 30", "190,20,11,30")]
+		public void AViewIsAPartOfTheMapThatCanBeSeen(string bounds, string refused)
+		{
+			var triggers = Triggers.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A", $"ResizeView\n\t\t\t\t\t\tBounds: {bounds}");
+			Assert.That(Errors(Map, triggers, Teams, Houses, Goals), Is.EqualTo(refused == null
+				? Array.Empty<string>()
+				: new[] { $"Trigger A's action 0, ResizeView, shows {refused}, which is no part of the map." }));
+		}
+
 		[Test]
 		public void ATagThatWaitsForABridgeToFallNeedsOneThatCan()
 		{
@@ -251,6 +291,15 @@ Speeches:
 			Assert.That(Errors(Map, triggers, Teams, Houses, Goals), Is.Empty);
 			Assert.That(Errors(Map, triggers.Replace("Cells: 10,12", "Cells: 10,13"), Teams, Houses, Goals),
 				Is.EqualTo(new[] { "Warning: Tag T1 waits for a bridge to fall, and over its cells lies none that can." }));
+		}
+
+		[TestCase("soldier, soldier", null)]
+		[TestCase("soldier, tank, tank", "Warning: Team G arrives by plane, from which its member tank can't jump.")]
+		public void WhoCannotJumpArrivesByNoPlane(string members, string warning)
+		{
+			var expected = warning != null ? new[] { warning } : Array.Empty<string>();
+			Assert.That(ErrorsWith("Members: tank, tank", $"Members: {members}\n\t\tArrivesByPlane: true"), Is.EqualTo(expected));
+			Assert.That(ErrorsWith("Members: tank, tank", $"Members: {members}"), Is.Empty);
 		}
 
 		[TestCase("BuildingExists", "plant", "tank", "building tank")]
@@ -302,6 +351,23 @@ Speeches:
 			Assert.That(Errors(Map, triggers, teams, Houses, Goals),
 				Is.EqualTo(new[] { "Trigger A's action 0, Reinforce, brings in the team G, which has no waypoint." }));
 			Assert.That(Errors(Map, Triggers, teams, Houses, Goals), Is.Empty);
+		}
+
+		[TestCase("CreateTeam", "", true)]
+		[TestCase("CreateTeam", "\t\t\t\tHouse: Blue\n", false)]
+		[TestCase("ReinforceAt\n\t\t\t\t\t\tWaypoint: 4", "", true)]
+		[TestCase("ReinforceAt\n\t\t\t\t\t\tWaypoint: 4", "\t\t\t\tHouse: Blue\n", false)]
+		[TestCase("Reinforce", "", true)]
+		[TestCase("Reinforce", "\t\t\t\tHouse: Blue\n", false)]
+		[TestCase("DestroyTeam", "", false)]
+		public void ATeamIsMadeForTheHouseOfItsTypeOrOfTheTrigger(string action, string house, bool isWrong)
+		{
+			var triggers = Triggers.Replace("\t\t\t\tHouse: Blue\n", house)
+				.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A", action + "\n\t\t\t\t\t\tTeam: G");
+			Assert.That(Errors(Map, triggers, Teams, Houses, Goals), Is.Empty);
+			Assert.That(Errors(Map, triggers, Teams.Replace("\t\tHouse: Gold\n", ""), Houses, Goals), Is.EqualTo(isWrong
+				? new[] { "Trigger A's action 0 makes the team G, and neither of them has a house." }
+				: Array.Empty<string>()));
 		}
 
 		[TestCase("\t\t\t\tHouse: Blue\n", "")]

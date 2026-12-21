@@ -94,9 +94,10 @@ namespace OpenRA.Mods.YR.Missions
 			{
 				built[planned] = building;
 				mission.ReportBuilt(building);
-			});
 
-			project = null;
+				// Until then it is the house's to put up elsewhere: something else may take the ground first.
+				project = null;
+			});
 		}
 
 		void Drop()

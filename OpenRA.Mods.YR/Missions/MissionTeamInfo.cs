@@ -35,15 +35,17 @@ namespace OpenRA.Mods.YR.Missions
 	/// <summary>One kind of team, as the mission's rules give it: who is in it, and what it does.</summary>
 	public sealed class MissionTeamInfo
 	{
+		/// <summary>The group of what is in none.</summary>
+		public const int NoGroup = -1;
+
 		[FieldLoader.Ignore]
 		public readonly string Id;
 
 		[Desc("What the map calls the kind of team, for reports.")]
 		public readonly string Name = null;
 
-		[FieldLoader.Require]
 		[MissionReference(MissionPart.House)]
-		[Desc("The house that its teams belong to.")]
+		[Desc("The house that its teams belong to unless another one makes them. Without one, only a house can make them.")]
 		public readonly string House = null;
 
 		[FieldLoader.Require]
@@ -60,8 +62,8 @@ namespace OpenRA.Mods.YR.Missions
 		public readonly int? Waypoint = null;
 
 		[MissionReference(MissionPart.Waypoint)]
-		[Desc("Where the transports set out from that bring its reinforcements. Without one they come from their house's edge of",
-			"the map.")]
+		[Desc("The place over which the planes come that bring its reinforcements. Without one they come from their house's side",
+			"of the map.")]
 		public readonly int? TransportWaypoint = null;
 
 		[MissionReference(MissionPart.Tag)]
@@ -75,7 +77,7 @@ namespace OpenRA.Mods.YR.Missions
 		public readonly int Priority = 0;
 
 		[Desc("The group that a unit has to be of for a team to take it.")]
-		public readonly int Group = -1;
+		public readonly int Group = NoGroup;
 
 		[Desc("Whether a team takes units of any group.")]
 		public readonly bool TakesAnyGroup = false;
@@ -95,10 +97,10 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("Whether reinforcements arrive aboard those of the members that can carry them.")]
 		public readonly bool ArrivesLoaded = false;
 
-		[Desc("Whether reinforcements jump from a plane.")]
+		[Desc("Whether those of the reinforcements that can jump do so from a plane.")]
 		public readonly bool ArrivesByPlane = false;
 
-		[Desc("Whether the transports that bring reinforcements leave the map once they are empty.")]
+		[Desc("Whether the members that carry others leave the map once they have put them down.")]
 		public readonly bool TransportsReturn = false;
 
 		[Desc("Whether its teams are there to defend their house's base.")]

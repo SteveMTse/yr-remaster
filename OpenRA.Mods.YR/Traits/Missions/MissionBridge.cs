@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Missions;
@@ -18,15 +19,21 @@ namespace OpenRA.Mods.YR.Traits
 {
 	[Desc("Tells a mission's triggers when the actor falls, as a bridge over the cells of its footprint. Does nothing in a",
 		"game without MissionTriggers.")]
-	public class MissionBridgeInfo : TraitInfo<MissionBridge>, Requires<BuildingInfo> { }
+	public class MissionBridgeInfo : TraitInfo<MissionBridge>, Requires<BuildingInfo>
+	{
+		/// <summary>The cells that a bridge at a location lies over, which are those that units cross it on.</summary>
+		public static IEnumerable<CPos> Cells(ActorInfo bridge, CPos location)
+		{
+			return bridge.TraitInfo<BuildingInfo>().PathableTiles(location);
+		}
+	}
 
 	public class MissionBridge : INotifyKilled
 	{
 		void INotifyKilled.Killed(Actor self, AttackInfo e)
 		{
 			var mission = self.World.WorldActor.TraitOrDefault<MissionTriggers>();
-			var cells = self.Info.TraitInfo<BuildingInfo>().Tiles(self.Location).ToArray();
-			mission?.State.RaiseAt(cells, new MissionMoment(
+			mission?.State.RaiseAt(MissionBridgeInfo.Cells(self.Info, self.Location).ToArray(), new MissionMoment(
 				Occurrence.BridgeDestroyed, source: e.Attacker, sourceOwner: e.Attacker.Owner));
 		}
 	}

@@ -17,6 +17,7 @@ using OpenRA.Mods.Common.Lint;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Mods.YR.Traits;
+using OpenRA.Primitives;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Lint
@@ -42,6 +43,12 @@ namespace OpenRA.Mods.YR.Lint
 		/// <summary>What an actor of this type counts as in a mission: None unless the rules give one such MissionActor.</summary>
 		public Func<string, MissionForces> ForcesOf { get; init; }
 
+		/// <summary>Whether the rules have an actor of this type, whatever it counts as.</summary>
+		public Func<string, bool> HasType { get; init; }
+
+		/// <summary>Whether an actor of this type can jump from a plane.</summary>
+		public Func<string, bool> CanJump { get; init; }
+
 		/// <summary>Whether the mod or the map has a text with this key.</summary>
 		public Func<string, bool> HasText { get; init; }
 
@@ -51,8 +58,14 @@ namespace OpenRA.Mods.YR.Lint
 		/// <summary>The difficulties that the lobby offers.</summary>
 		public IReadOnlyCollection<string> Difficulties { get; init; }
 
+		/// <summary>The types whose level a trigger may change.</summary>
+		public IReadOnlyCollection<string> TechLevels { get; init; }
+
 		/// <summary>Whether the world has ChronoScreen.</summary>
 		public bool HasChronoScreen { get; init; }
+
+		/// <summary>The whole map with its border, by which the parts are measured that a mission shows.</summary>
+		public Rectangle Area { get; init; }
 	}
 
 	/// <summary>
@@ -79,7 +92,7 @@ namespace OpenRA.Mods.YR.Lint
 			var bridges = new HashSet<CPos>();
 			foreach (var (type, cell) in actors.Values)
 				if (map.Rules.Actors.TryGetValue(type, out var info) && info.HasTraitInfo<MissionBridgeInfo>())
-					bridges.UnionWith(info.TraitInfo<BuildingInfo>().Tiles(cell));
+					bridges.UnionWith(MissionBridgeInfo.Cells(info, cell));
 
 			var culture = modData.Manifest.FluentCulture;
 			var modTexts = new FluentBundle(culture, modData.Manifest.FluentMessages, modData.DefaultFileSystem, _ => { });
@@ -95,6 +108,8 @@ namespace OpenRA.Mods.YR.Lint
 				ForcesOf = type => map.Rules.Actors.TryGetValue(type, out var info)
 					? info.TraitInfoOrDefault<MissionActorInfo>()?.Force ?? MissionForces.None
 					: MissionForces.None,
+				HasType = map.Rules.Actors.ContainsKey,
+				CanJump = type => map.Rules.Actors.TryGetValue(type, out var info) && TeamPlanes.CanJump(info),
 				HasText = key => modTexts.HasMessage(key) || mapTexts.HasMessage(key),
 				HasAnimation = name => map.Sequences.Images.Contains(name)
 					&& map.Sequences.HasSequence(name, PlayAnimationAction.Sequence),
@@ -102,8 +117,14 @@ namespace OpenRA.Mods.YR.Lint
 					.Where(option => option.ID == triggers.DifficultyOption)
 					.SelectMany(option => option.Values.Keys)
 					.ToArray(),
-				HasChronoScreen = world.HasTraitInfo<ChronoScreenInfo>()
+				TechLevels = map.Rules.Actors[SystemActors.Player].TraitInfoOrDefault<MissionTechLevelsInfo>()?.Levels.Keys.ToArray()
+					?? Array.Empty<string>(),
+				HasChronoScreen = world.HasTraitInfo<ChronoScreenInfo>(),
+				Area = new Rectangle(0, 0, map.MapSize.X, map.MapSize.Y)
 			};
+
+			if (world.TraitInfoOrDefault<MissionViewInfo>()?.HomeWaypoint is int home && !triggers.Waypoints.ContainsKey(home))
+				emitError($"The view starts at waypoint {home}, which the mission doesn't have.");
 
 			Check(emitError, emitWarning, missionMap, triggers, InfoOrEmpty<MissionTeamsInfo>(world),
 				InfoOrEmpty<MissionHousesInfo>(world), InfoOrEmpty<MissionGoalsInfo>(world), InfoOrEmpty<MissionSoundsInfo>(world));
@@ -148,18 +169,18 @@ namespace OpenRA.Mods.YR.Lint
 				{ MissionPart.Difficulty, map.Difficulties.Contains },
 				{ MissionPart.Actor, type => map.ForcesOf(type) != MissionForces.None },
 				{ MissionPart.Building, type => (map.ForcesOf(type) & MissionForces.Buildings) != MissionForces.None },
-				{ MissionPart.Unit, type => (map.ForcesOf(type) & MissionForces.Units) != MissionForces.None }
+				{ MissionPart.Unit, type => (map.ForcesOf(type) & MissionForces.Units) != MissionForces.None },
+				{ MissionPart.TechLevel, map.TechLevels.Contains }
 			};
 
-			var comeNowhere = teams.Types.Where(t => t.Waypoint == null).Select(t => t.Id).ToHashSet();
-			var check = new MissionCheck(emitError, emitWarning, map, has, comeNowhere, triggers.BlastWeapon != null);
+			var check = new MissionCheck(emitError, emitWarning, map, has, teams, triggers);
 			check.Tags(triggers.Tags);
 			check.Waypoints(triggers.Waypoints);
 			foreach (var script in teams.Scripts)
 				check.Script(script);
 
 			foreach (var type in teams.Types)
-				check.References($"Team {type.Id}", type);
+				check.TeamType(type);
 
 			check.References("MissionHouses", houses);
 			foreach (var house in houses.Houses)
@@ -182,17 +203,26 @@ namespace OpenRA.Mods.YR.Lint
 
 			// The types of team without a waypoint of their own.
 			readonly HashSet<string> comeNowhere;
-			readonly bool hasBlast;
+
+			// Those that belong to whichever house makes them.
+			readonly HashSet<string> ofNoHouse;
+
+			// Those that a trigger makes or brings in, and not only a house by itself.
+			readonly HashSet<string> ofTriggers;
+			readonly MissionTriggersInfo triggers;
 
 			public MissionCheck(Action<string> emitError, Action<string> emitWarning, MissionMap map,
-				Dictionary<MissionPart, Func<string, bool>> has, HashSet<string> comeNowhere, bool hasBlast)
+				Dictionary<MissionPart, Func<string, bool>> has, MissionTeamsInfo teams, MissionTriggersInfo triggers)
 			{
 				this.emitError = emitError;
 				this.emitWarning = emitWarning;
 				this.map = map;
 				this.has = has;
-				this.comeNowhere = comeNowhere;
-				this.hasBlast = hasBlast;
+				comeNowhere = teams.Types.Where(t => t.Waypoint == null).Select(t => t.Id).ToHashSet();
+				ofNoHouse = teams.Types.Where(t => t.House == null).Select(t => t.Id).ToHashSet();
+				ofTriggers = triggers.Tags.SelectMany(t => t.Triggers).SelectMany(t => t.Actions).OfType<TeamAction>()
+					.Where(a => MakesTeam(a)).Select(a => a.Team).ToHashSet();
+				this.triggers = triggers;
 			}
 
 			public void Tags(IEnumerable<MissionTagInfo> tags)
@@ -252,12 +282,26 @@ namespace OpenRA.Mods.YR.Lint
 					if (action is ReinforceAction reinforce && comeNowhere.Contains(reinforce.Team))
 						emitError($"{place}'s action {i}, Reinforce, brings in the team {reinforce.Team}, which has no waypoint.");
 
-					if (action is Damage100Action && !hasBlast)
+					if (MakesTeam(action) && action is TeamAction { Team: var team } && trigger.House == null && ofNoHouse.Contains(team))
+						emitError($"{place}'s action {i} makes the team {team}, and neither of them has a house.");
+
+					if (action is Damage100Action && triggers.BlastWeapon == null)
 						emitError($"{place}'s action {i}, Damage100, needs a BlastWeapon in MissionTriggers.");
+
+					if (action is ExplosionAction && triggers.ExplosionWeapon == null)
+						emitError($"{place}'s action {i}, Explosion, needs an ExplosionWeapon in MissionTriggers.");
+
+					if (action is ResizeViewAction { Bounds: var view } && (!map.Area.Contains(view) || view.Width < 2 || view.Height < 1))
+						emitError($"{place}'s action {i}, ResizeView, shows {view}, which is no part of the map.");
 
 					if (action is ChronoScreenAction && !map.HasChronoScreen)
 						emitError($"{place}'s action {i}, ChronoScreen, needs the world to have ChronoScreen.");
 				}
+			}
+
+			static bool MakesTeam(MissionAction action)
+			{
+				return action is CreateTeamAction or ReinforceAction or ReinforceWaypointAction;
 			}
 
 			public void Waypoints(IReadOnlyDictionary<int, CPos> waypoints)
@@ -284,6 +328,14 @@ namespace OpenRA.Mods.YR.Lint
 					if (step is JumpToLineStep jump && (jump.Line < 1 || jump.Line > lines))
 						emitError($"{place}, JumpToLine, goes to line {jump.Line}, where 1 to {lines} are possible.");
 				}
+			}
+
+			public void TeamType(MissionTeamInfo type)
+			{
+				References($"Team {type.Id}", type);
+				if (type.ArrivesByPlane)
+					foreach (var member in type.Members.Distinct().Where(m => !map.CanJump(m)))
+						emitWarning($"Team {type.Id} arrives by plane, from which its member {member} can't jump.");
 			}
 
 			public void House(MissionHouseInfo house)
@@ -325,6 +377,15 @@ namespace OpenRA.Mods.YR.Lint
 					{
 						if (has[reference.To](name) || (name == MissionTriggers.Anyone && holder is ByHouseEvent))
 							continue;
+
+						// The game's own AI triggers have teams that ask for what no factory makes. Such a one is made and
+						// broken up again, as in the original.
+						if (holder is MissionTeamInfo team && field.Name == nameof(team.Members) && map.HasType(name)
+							&& !ofTriggers.Contains(team.Id))
+						{
+							emitWarning($"{place} is never full, since no house builds its member {name}.");
+							continue;
+						}
 
 						var part = reference.To.ToString().ToLowerInvariant();
 						emitError($"{place} names the {part} {name} in {field.Name}, which the mission doesn't have.");

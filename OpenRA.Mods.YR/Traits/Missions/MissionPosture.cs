@@ -11,6 +11,7 @@
 
 using System.Collections.Generic;
 using System.Linq;
+using OpenRA.Activities;
 using OpenRA.Mods.Common.Activities;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Missions;
@@ -23,12 +24,12 @@ namespace OpenRA.Mods.YR.Traits
 	public class MissionPostureInfo : TraitInfo, Requires<IMoveInfo>, NotBefore<AutoTargetInfo>
 	{
 		[Desc("The postures out of which no team takes the actor.")]
-		public readonly HashSet<Posture> Unrecruited = new();
+		public readonly HashSet<Posture> Unrecruited = new() { Posture.Sticky };
 
-		[Desc("How much farther than it looks for enemies an actor that guards an area goes from its post.")]
+		[Desc("How much farther than it looks for enemies an actor that guards an area follows one from its post.")]
 		public readonly WDist Leash = WDist.FromCells(1);
 
-		[Desc("The ticks between two looks at how far from its post the actor is.")]
+		[Desc("The ticks between two looks at how far from its post the actor has followed an enemy.")]
 		public readonly int LeashInterval = 25;
 
 		public override object Create(ActorInitializer init) { return new MissionPosture(init, this); }
@@ -49,7 +50,14 @@ namespace OpenRA.Mods.YR.Traits
 		AutoTarget autoTarget;
 		AttackBase[] attacks;
 		MissionActor member;
-		CPos post;
+
+		// How a person told it to stand, which holds whenever it is left to them.
+		UnitStance? chosen;
+
+		// Where it stands guard. A new actor has none before it has come to rest: it is made inside the door of its factory.
+		CPos? post;
+
+		Hunt hunt;
 		int leashTicks;
 
 		public MissionPosture(ActorInitializer init, MissionPostureInfo info)
@@ -73,15 +81,25 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>Has the actor take up a posture where it stands.</summary>
 		public void Take(Posture posture)
 		{
-			Posture = posture;
+			ChangeTo(posture);
 			post = self.Location;
-			autoTarget?.SetStance(self, StanceFor(posture));
+			autoTarget?.SetStance(self, posture == Posture.Guard && chosen is UnitStance stance ? stance : StanceFor(posture));
 		}
 
 		/// <summary>Has the actor take up the posture of its house's units that nobody orders about.</summary>
 		public void TakeDefault()
 		{
-			Take(houses.Of(self.Owner).Info.GuardsArea ? Posture.AreaGuard : Posture.Guard);
+			var house = houses.Of(self.Owner);
+			Take(DefaultOf(house.IsHunting, house.Info.GuardsArea, chosen != null));
+		}
+
+		/// <summary>What a house's units do by themselves. Whom a person told how to stand doesn't leave its post.</summary>
+		public static Posture DefaultOf(bool isHunting, bool guardsArea, bool isTold)
+		{
+			if (isHunting)
+				return Posture.Hunt;
+
+			return guardsArea && !isTold ? Posture.AreaGuard : Posture.Guard;
 		}
 
 		void INotifyCreated.Created(Actor self)
@@ -96,32 +114,50 @@ namespace OpenRA.Mods.YR.Traits
 				Take(posture);
 			else
 				TakeDefault();
+
+			post = null;
 		}
 
 		void INotifyOwnerChanged.OnOwnerChanged(Actor self, Player oldOwner, Player newOwner)
 		{
+			chosen = null;
 			if (houses != null)
 				TakeDefault();
 		}
 
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
 		{
-			// A team orders its members about itself. Any other order is a person's, whose units only guard.
-			if (houses == null || member.Team != null || Posture == Posture.Guard)
+			// The computer's houses order their units about themselves, and so does a team. Any other order is a person's.
+			if (houses == null || !self.Owner.Playable || houses.IsCommanding || (member.Team != null && member.Team.IsCommanding))
 				return;
 
+			// How to stand is nothing to do, so that a team keeps its member.
 			if (order.OrderString == "SetUnitStance")
-				Posture = Posture.Guard;
-			else
-				Take(Posture.Guard);
+			{
+				chosen = (UnitStance)order.ExtraData;
+				if (member.Team == null)
+					ChangeTo(Posture.Guard);
+
+				return;
+			}
+
+			// As in Red Alert's source, what a person has a unit do takes it out of its team.
+			member.LeaveToPerson();
+			Take(Posture.Guard);
 		}
 
 		void INotifyIdle.TickIdle(Actor self)
 		{
-			if (Posture == Posture.Hunt)
-				self.QueueActivity(new Hunt(self));
-			else if (Posture == Posture.AreaGuard && member.Team == null && (self.Location - post).LengthSquared > HomeRange * HomeRange)
-				self.QueueActivity(move.MoveTo(post, HomeRange));
+			post ??= self.Location;
+			if (Posture == Posture.Hunt && attacks.Length > 0)
+			{
+				TeamOrders.PackUp(self);
+				hunt = new Hunt(self);
+				self.QueueActivity(hunt);
+			}
+			else if (Posture == Posture.AreaGuard && member.Team == null
+				&& (self.Location - post.Value).LengthSquared > HomeRange * HomeRange)
+				self.QueueActivity(move.MoveTo(post.Value, HomeRange));
 		}
 
 		void ITick.Tick(Actor self)
@@ -129,18 +165,37 @@ namespace OpenRA.Mods.YR.Traits
 			if (Posture != Posture.AreaGuard || --leashTicks > 0)
 				return;
 
+			// Only who follows an enemy is called back: a miner goes far from its post as well, and a new unit comes to it.
 			leashTicks = info.LeashInterval;
-			if (member.Team != null || self.IsIdle || !self.IsInWorld)
+			if (member.Team != null || !self.IsInWorld || post is not CPos home || !IsAttacking())
 				return;
 
-			var away = self.CenterPosition - self.World.Map.CenterOfCell(post);
+			var away = self.CenterPosition - self.World.Map.CenterOfCell(home);
 			if (away.HorizontalLengthSquared > (GuardRange() + info.Leash).LengthSquared)
-				self.QueueActivity(false, move.MoveTo(post, HomeRange));
+				self.QueueActivity(false, move.MoveTo(home, HomeRange));
 		}
 
 		bool IDisableEnemyAutoTarget.DisableEnemyAutoTarget(Actor self, Actor attacker)
 		{
 			return Posture == Posture.Harmless;
+		}
+
+		void ChangeTo(Posture posture)
+		{
+			// What the actor was told to do meanwhile stays. A hunt that was called off before it began is done, and to cancel
+			// it once more would have the engine run it.
+			if (hunt != null && hunt.State != ActivityState.Done)
+				hunt.Cancel(self, true);
+
+			hunt = null;
+			Posture = posture;
+		}
+
+		// Every attack of the engine's, and no other activity, has to hear how the actor is to stand.
+		bool IsAttacking()
+		{
+			return self.CurrentActivity != null
+				&& self.CurrentActivity.ActivitiesImplementing<IActivityNotifyStanceChanged>().Any();
 		}
 
 		// As far as the actor looks for enemies by itself.
