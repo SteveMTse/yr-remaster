@@ -6,10 +6,14 @@
    It plays itself. Run
      tools/testmaps/run_test_map.py countries
    which starts the game on this map and prints the "TEST countries" lines of the lua log.
-   Each player is one country, with its side's production buildings; Tester is America. Ten cases:
+   Each player is one country, with its side's production buildings; Tester is America. Thirteen cases:
      america, germany, england, france, korea, cuba, libya, iraq, russia
                        the country's own queue takes its special, and every other country of its side refuses it;
-     korea-no-harrier  Korea refuses the harrier, and the other Allied countries take it.
+     korea-no-harrier  Korea refuses the harrier, and the other Allied countries take it;
+     seal              Germany, whose own special leaves its barracks idle, takes the SEAL, and the Soviets refuse it;
+     any-radar         Cuba, whose radar is an Allied one, takes its special all the same;
+     stolen            France, Tester and Libya each hold the technology of another tech centre, as if a spy had stolen
+                       it, and take its commando; Korea, which holds none, refuses all three.
    A second after the map starts, once orders work, every refusal is ordered, and then every take. A queue takes an
    order or drops it before Build returns, and IsProducing tells whether the queue is busy, not with what, so a
    refusal shows only on an idle queue: hence the refusals first. The verdicts follow at once. The first order that
@@ -52,17 +56,18 @@ Sides = {
 	},
 	{
 		Countries = {
-			{ Name = "cuba", Player = Cuba, Special = "terror", Origin = CPos.New(60, 6) },
+			{ Name = "cuba", Player = Cuba, Special = "terror", Origin = CPos.New(60, 6), Radar = "gaairc" },
 			{ Name = "libya", Player = Libya, Special = "dtruck", Origin = CPos.New(67, 13) },
 			{ Name = "iraq", Player = Iraq, Special = "deso", Origin = CPos.New(74, 20) },
 			{ Name = "russia", Player = Russia, Special = "ttnk", Origin = CPos.New(81, 27) },
 		},
 
-		-- A barracks, war factory and radar: no Soviet special needs a construction yard.
+		-- A barracks, war factory and radar: no Soviet special needs a construction yard. A country with a `Radar` of
+		-- its own has that building in place of its side's.
 		Buildings = {
 			{ Type = "nahand", Offset = CVec.New(0, 0) },
 			{ Type = "naweap", Offset = CVec.New(4, 0) },
-			{ Type = "naradr", Offset = CVec.New(11, 0) },
+			{ Type = "naradr", Offset = CVec.New(11, 0), IsRadar = true },
 		},
 	},
 }
@@ -72,6 +77,18 @@ Allies = Sides[1].Countries
 -- The harrier, and the one Allied country that doesn't build it.
 Harrier = "orca"
 NoHarrier = "korea"
+
+-- The soldier that every Allied country trains, and the country that is asked for one.
+Seal = "ghost"
+SealTrainer = Allies[2]
+
+-- The three commandos, each with the technology it comes of and a country that holds it.
+Stolen = {
+	{ Type = "ccomand", Technology = "allies.tech.infiltrated", Country = Allies[1] },
+	{ Type = "civan", Technology = "soviets.tech.infiltrated", Country = Sides[2].Countries[2] },
+	{ Type = "ptroop", Technology = "yuri.tech.infiltrated", Country = Allies[4] },
+}
+NoSpy = Allies[5]
 
 -- The orders that went wrong, in the order they were given, each with its case. A queue that wrongly takes an order
 -- stays busy, so a later order to it goes wrong as well: only the first tells what broke.
@@ -117,6 +134,14 @@ RunOrders = function()
 		end
 	end
 
+	for _, country in ipairs(Sides[2].Countries) do
+		Order("seal", country, Seal, false)
+	end
+
+	for _, stolen in ipairs(Stolen) do
+		Order("stolen", NoSpy, stolen.Type, false)
+	end
+
 	for _, side in ipairs(Sides) do
 		for _, country in ipairs(side.Countries) do
 			Order(country.Name, country, country.Special, true)
@@ -127,6 +152,12 @@ RunOrders = function()
 		if country.Name ~= NoHarrier then
 			Order("korea-no-harrier", country, Harrier, true)
 		end
+	end
+
+	Order("seal", SealTrainer, Seal, true)
+
+	for _, stolen in ipairs(Stolen) do
+		Order("stolen", stolen.Country, stolen.Type, true)
 	end
 
 	local first = Failures[1]
@@ -144,19 +175,27 @@ RunOrders = function()
 
 	local refused = NoHarrier .. " refused " .. Harrier
 	TestMap.Report("korea-no-harrier", true, refused .. ", and the other Allied countries took it")
+	TestMap.Report("seal", true, SealTrainer.Name .. " took " .. Seal .. ", and the Soviet countries refused it")
+	TestMap.Report("any-radar", true, "cuba took terror with an Allied radar")
+	TestMap.Report("stolen", true, "three countries took a commando each, and " .. NoSpy.Name .. " refused all three")
 end
 
 WorldLoaded = function()
 	TestMap.Start("countries", { "america", "germany", "england", "france", "korea", "cuba", "libya", "iraq", "russia",
-		"korea-no-harrier" })
+		"korea-no-harrier", "seal", "any-radar", "stolen" })
 
 	for _, side in ipairs(Sides) do
 		for _, country in ipairs(side.Countries) do
 			for _, building in ipairs(side.Buildings) do
 				local cell = country.Origin + building.Offset
-				Actor.Create(building.Type, true, { Owner = country.Player, Location = cell })
+				local type = building.IsRadar and country.Radar or building.Type
+				Actor.Create(type, true, { Owner = country.Player, Location = cell })
 			end
 		end
+	end
+
+	for _, stolen in ipairs(Stolen) do
+		Actor.Create(stolen.Technology, true, { Owner = stolen.Country.Player })
 	end
 
 	TestMap.Look(Allies[1].Origin)

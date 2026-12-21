@@ -257,7 +257,7 @@ bsub:
 	Inherits: sub
 	Buildable:
 		BuildPaletteOrder: 40
-		Prerequisites: napsis, ~yayard
+		Prerequisites: radar, ~yayard
 		Description: actor-bsub.description
 	Armament:
 		Weapon: BoomerTorpedo

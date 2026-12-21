@@ -499,6 +499,10 @@ yapsyt:
 		PauseOnCondition: chronodisable
 
 yarefn:
+	AttackTurreted:
+		PauseOnCondition: chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
 	SlaveMinerParent:
 		RequiresCondition: !build-incomplete && !chronodisable
 	SlaveDock:

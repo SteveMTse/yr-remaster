@@ -1,0 +1,88 @@
+# The original gives each of these units another weapon once it is elite, where upstream gives them one for life, and the
+# chrono commando a gun of his own. The weapons are in weapons/armaments.yaml.
+aegis:
+	Armament:
+		RequiresCondition: !rank-elite
+	Armament@elite:
+		Weapon: MedusaE
+		RequiresCondition: rank-elite
+
+beag:
+	Armament@elite:
+		Weapon: Maverick2E
+
+# His open-topped armaments are the SEAL's, which he inherits (open-topped.yaml).
+ccomand:
+	Armament@primary:
+		Weapon: ChronoMP5
+	Armament@elite:
+		Weapon: ChronoMP5E
+	Armament@opentopped:
+		Weapon: ChronoMP5
+	Armament@elite-opentopped:
+		Weapon: ChronoMP5E
+
+dlph:
+	Armament:
+		RequiresCondition: !rank-elite
+	Armament@elite:
+		Weapon: SonicZapE
+		RequiresCondition: rank-elite
+
+htk:
+	Armament@primary:
+		RequiresCondition: !rank-elite
+	Armament@secondary:
+		RequiresCondition: !rank-elite
+	Armament@elite:
+		Weapon: FlakTrackGunE
+		LocalOffset: 256,0,1536
+		MuzzleSequence: muzzle
+		RequiresCondition: rank-elite
+	Armament@elite-secondary:
+		Name: secondary
+		Weapon: FlakTrackAAGunE
+		LocalOffset: 256,0,1536
+		MuzzleSequence: muzzle
+		RequiresCondition: rank-elite
+
+hyd:
+	Armament@primary:
+		RequiresCondition: !rank-elite
+	Armament@secondary:
+		RequiresCondition: !rank-elite
+	Armament@elite:
+		Weapon: FlakTrackGunE
+		LocalOffset: 256,0,1408
+		MuzzleSequence: muzzle
+		RequiresCondition: rank-elite
+	Armament@elite-secondary:
+		Name: secondary
+		Weapon: FlakWeaponE
+		LocalOffset: 256,0,1408
+		MuzzleSequence: muzzle
+		RequiresCondition: rank-elite
+
+orca:
+	Armament:
+		RequiresCondition: !rank-elite
+	Armament@elite:
+		Weapon: MaverickE
+		PauseOnCondition: !ammo
+		RequiresCondition: rank-elite
+
+shad:
+	Armament:
+		RequiresCondition: !rank-elite
+	Armament@elite:
+		Weapon: BlackHawkCannonE
+		LocalOffset: 928,0,128
+		MuzzleSequence: muzzle
+		RequiresCondition: rank-elite
+
+sqd:
+	Armament:
+		RequiresCondition: !rank-elite
+	Armament@elite:
+		Weapon: SquidPunchE
+		RequiresCondition: rank-elite

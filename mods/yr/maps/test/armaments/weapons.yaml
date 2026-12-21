@@ -1,0 +1,125 @@
+# The weapons that these units no longer fire, or never fired, do no harm on this map, so harm shows which weapon it was.
+160mm:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+BlackHawkCannon:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+FlakTrackAAGun:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+FlakTrackGun:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+FlakWeapon:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+HoverMissile:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+HoverMissileE:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+M1Carbine:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+Maverick:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+Maverick2:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+Medusa:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+MP5:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+MP5E:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+SonicZap:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+SquidPunch:
+	Warhead@1Dam: SpreadDamage
+		Damage: 0
+
+# Those they are to fire harm the map's targets.
+160mmE:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+
+BlackHawkCannonE:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+
+ChronoMP5:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+
+ChronoMP5E:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+
+CRMissileLauncher:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+
+CRPsychicJab:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+
+CRVirusGun:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+
+FlakTrackAAGunE:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+
+FlakTrackGunE:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+
+FlakWeaponE:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+
+Maverick2E:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+
+MaverickE:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+
+MedusaE:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+
+Shovel:
+	Warhead@1Dam: TargetDamage
+		Damage: 100
+
+SonicZapE:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100
+
+SquidPunchE:
+	Warhead@1Dam: SpreadDamage
+		Damage: 100

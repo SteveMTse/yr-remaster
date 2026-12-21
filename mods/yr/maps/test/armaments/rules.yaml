@@ -1,0 +1,46 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, armaments.lua
+	MissionData:
+		Briefing: Regression test for the weapons that units fire once they are elite, and that soldiers give their IFV. Runs by itself and writes its results to lua.log.
+
+# What the units shoot at stands still, unarmed, in armor of the map's own, which no weapon refuses.
+^TestTarget:
+	Health:
+		HP: 100000
+	Armor:
+		Type: TestTarget
+
+target:
+	Inherits: trucka
+	Inherits@test: ^TestTarget
+	RenderSprites:
+		Image: trucka
+	RenderVoxels:
+		Image: trucka
+
+# The dolphin and the squid harm only what is in the water. This one counts as that wherever it stands.
+target.sea:
+	Inherits: target
+	Targetable@sea:
+		TargetTypes: Water
+		RequiresCondition: !chronodisable
+
+# For the guns that hit nothing but soldiers.
+target.soldier:
+	Inherits: ^Infantry
+	Inherits@test: ^TestTarget
+	Tooltip:
+		Name: actor-e2.name
+	RenderSprites:
+		Image: e2
+	Voiced:
+		VoiceSet: ConscriptVoice
+
+target.air:
+	Inherits: shad
+	Inherits@test: ^TestTarget
+	RenderSprites:
+		Image: shad
+	RenderVoxels:
+		Image: shad

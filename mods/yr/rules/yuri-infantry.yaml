@@ -20,7 +20,7 @@ yuripr:
 # free as ordinary infantry who may fight (docs/design/slave-miner.md). It rides inside the miner rather than in a
 # transport, so it is no passenger: a slave out of the world is one inside its miner. Its name, cost, health and sight
 # are the conscript's, and its load and search the war miner's, until the rules import replaces them with the
-# original's; its weapons and voice are the conscript's. Nothing builds it: only a slave miner makes slaves.
+# original's. Nothing builds it: only a slave miner makes slaves.
 slav:
 	Inherits: ^Infantry
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
@@ -64,12 +64,9 @@ slav:
 		Voice: Attack
 		FacingTolerance: 0
 		RequiresCondition: !enslaved
-	Armament@primary:
-		Weapon: M1Carbine
-		RequiresCondition: !enslaved && !rank-elite
-	Armament@elite:
-		Weapon: M1CarbineE
-		RequiresCondition: !enslaved && rank-elite
+	Armament:
+		Weapon: Shovel
+		RequiresCondition: !enslaved
 	-WithInfantryBody:
 	WithSlaveBody:
 		IdleSequences: idle1,idle2

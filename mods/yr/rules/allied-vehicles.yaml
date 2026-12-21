@@ -1,10 +1,51 @@
-# The Soviet engineer repairs from inside an IFV as the Allied one does, and Boris arms it with the hero's weapon
-# as Tanya does.
+# Every engineer repairs from inside an IFV as the Allied one does, and every hero arms it as Tanya does. The Guardian
+# GI, the initiate and the virus each give it a weapon of their own. Its own launcher, condition ifv-launcher, serves
+# under every other soldier, Yuri and his Prime among them, whose waves the original gives it.
 fv:
 	Cargo:
 		PassengerConditions:
 			sengineer: ifv-repair
+			yengineer: ifv-repair
 			boris: ifv-hero
+			ccomand: ifv-hero
+			ptroop: ifv-hero
+			civan: ifv-demo
+			ggi: ifv-guardian
+			init: ifv-initiate
+			virus: ifv-virus
+	GrantCondition@launcher:
+		Condition: ifv-launcher
+		RequiresCondition: !(ifv-mg || ifv-repair || ifv-sniper || ifv-flak || ifv-tesla || ifv-deso || ifv-demo || ifv-hero || ifv-chrono || ifv-guardian || ifv-initiate || ifv-virus)
+	Armament@primary:
+		RequiresCondition: ifv-launcher && !rank-elite
+	Armament@elite:
+		RequiresCondition: ifv-launcher && rank-elite
+	Armament@guardian:
+		Weapon: CRMissileLauncher
+		LocalOffset: 188,0,800
+		RequiresCondition: ifv-guardian
+	Armament@initiate:
+		Weapon: CRPsychicJab
+		LocalOffset: 188,0,800
+		RequiresCondition: ifv-initiate
+	Armament@virus:
+		Weapon: CRVirusGun
+		LocalOffset: 188,0,800
+		RequiresCondition: ifv-virus
+	AutoTargetPriority@DEFAULT:
+		RequiresCondition: !stance-attackanything && !assault-move && (ifv-launcher || ifv-guardian)
+	AutoTargetPriority@ATTACKANYTHING:
+		RequiresCondition: (stance-attackanything || assault-move) && (ifv-launcher || ifv-guardian)
+	AutoTargetPriority@DEFAULT_GROUND:
+		RequiresCondition: !stance-attackanything && !assault-move && (ifv-mg || ifv-flak || ifv-tesla || ifv-chrono || ifv-initiate)
+	AutoTargetPriority@ATTACKANYTHING_GROUND:
+		RequiresCondition: (stance-attackanything || assault-move) && (ifv-mg || ifv-flak || ifv-tesla || ifv-chrono || ifv-initiate)
+	AutoTargetPriority@INFONLY:
+		RequiresCondition: ifv-sniper || ifv-hero || ifv-virus
+	WithVoxelTurret@default:
+		RequiresCondition: ifv-launcher
+	WithVoxelTurret@hitech:
+		RequiresCondition: ifv-tesla || ifv-deso || ifv-demo || ifv-chrono || ifv-guardian || ifv-initiate || ifv-virus
 
 # Robot tank: it has no crew, so it can't be mind-controlled or promoted, and it runs only while its owner has a
 # powered robot control center. Its name, cost, health, armor, speeds and sight are mtnk's until the importer

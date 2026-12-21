@@ -324,9 +324,10 @@ yagrnd:
 		Filename: grndicon.shp
 
 # Deployed slave miner, whose frames and offset the importer writes as it does the grinder's. Its idle animation
-# plays over its body.
+# plays over its body, and its gun's flash is the vehicle's.
 yarefn:
 	Inherits: ^Structure
+	Inherits@Muzzle: ^WithFlakMuzzle
 	Defaults:
 		Filename: ygrefn.shp
 	idle:
