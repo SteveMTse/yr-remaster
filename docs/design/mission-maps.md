@@ -129,7 +129,10 @@ to say: `Foundation` gives the size and the offset, `Height` the height, `LeaveR
 Made that way, upstream's own come out as they were written, but for a few. `civilian_buildings.toml` lists the types
 and their files. The import of the rules then gives them health, armour, names and garrisons, as it does all others.
 
-The people, animals, vehicles and trees that are missing are few, and written by hand in `rules/civilians.yaml`.
+The people, animals, vehicles, trees, rocks and lamps that are missing are few, and written by hand in
+`rules/civilians.yaml`. So are the templates of the buildings that are more than a part of the land: those of a side's
+that nobody builds, which can be captured, and a monument whose head, a voxel of its own, turns and fires as long as its
+owner has power for it.
 
 ## Playing a mission without a person
 

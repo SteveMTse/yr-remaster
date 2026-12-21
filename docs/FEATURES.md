@@ -79,9 +79,9 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `EINS` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7 | done; `rules/civilians.yaml` |
 | `MUMY` | GDI, Nod, ThirdSide | N | mission creature, melee | M7 | done; `rules/civilians.yaml` |
 | `RMNV` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7 | done; `rules/civilians.yaml` |
-| `LUNR` | Nod | N | jumpjet infantry; not buildable in skirmish, so missions only | M7–M10 | missing |
+| `LUNR` | Nod | N | jumpjet infantry; not buildable in skirmish, so missions only | M8 | done; `rules/soviet-infantry.yaml`, test map `mission-types` |
 | `DNOA` | Nod, ThirdSide | N | mission creature, melee | M7 | done; `rules/civilians.yaml` |
-| `DNOB` | Nod, ThirdSide | N | mission creature, melee | M7–M10 | missing |
+| `DNOB` | Nod, ThirdSide | N | mission creature that lives in the water, melee | M8 | done; `rules/civilians.yaml`, test map `mission-types` |
 | `SLAV` | ThirdSide | N | slave miner's workers: gather ore, freed when the miner dies | M4 | done, test maps `slave-miner`, `slave-miner-hands` and `slave-miner-seek` |
 | `WWLF` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
 | `YDOG` | ThirdSide | N | dog from a captured Soviet barracks | M4 | done, test map `yuri-infantry` |
@@ -514,7 +514,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CALOND06` | — | N | civilian or map structure | M7 | done; from its own rules and pictures (D-199) |
 | `CAMOON01` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |
 | `CATRAN03` | — | N | civilian or map structure | M7 | done; from its own rules and pictures (D-199) |
-| `CAEAST01` | — | N | capturable powered monument with a weapon (mission use) | M7 | partly: stands as a civilian building (D-199); M8 has it captured and armed |
+| `CAEAST01` | — | N | civilian or map structure; the missions have it only as a part of the land | M7 | done; from its own rules and pictures (D-199) |
 | `CAEGYP01` | — | N | civilian or map structure | M7 | done; from its own rules and pictures (D-199) |
 | `CAEGYP02` | — | N | civilian or map structure | M7 | done; from its own rules and pictures (D-199) |
 | `CAEGYP03` | — | N | civilian or map structure | M7 | done; from its own rules and pictures (D-199) |
@@ -566,7 +566,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CALA07` | — | N | civilian or map structure | M7 | done; from its own rules and pictures (D-199) |
 | `CAEGYP06` | — | N | civilian or map structure | M7 | done; from its own rules and pictures (D-199) |
 | `CALA08` | — | N | civilian or map structure | M7 | done; from its own rules and pictures (D-199) |
-| `CAEAST02` | — | N | civilian or map structure | M7 | done; from its own rules and pictures (D-199) |
+| `CAEAST02` | — | N | monument with a head that fires for its owner, as long as they have the power | M8 | done; `rules/civilians.yaml`, test map `mission-types` |
 | `CABARR01` | — | N | civilian or map structure | M7 | done; from its own rules and pictures (D-199) |
 | `CABARR02` | — | N | civilian or map structure | M7 | done; from its own rules and pictures (D-199) |
 | `CAMORR04` | — | N | civilian or map structure | M8–M11 | missing; comes with the first map of ours that places it (D-199) |

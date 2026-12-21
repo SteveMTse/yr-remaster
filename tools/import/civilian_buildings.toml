@@ -54,8 +54,9 @@ napsya = "napsya_a.shp"
 napsyb = "ngpsyb_a.shp"
 yarock = "ygrock_a.shp"
 
-# Those that belong to a side rather than to the land, and so can be captured.
+# Those that are more than a part of the land: they can be captured, and one kind has a head that turns and fires.
 [templates]
+caeast02 = "^ArmedMonument"
 napsya = "^MissionBuilding"
 napsyb = "^MissionBuilding"
 yacomd = "^MissionBuilding"

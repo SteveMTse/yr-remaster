@@ -10,6 +10,31 @@
 		RequiresCondition: !chronodisable
 	CaptureNotification:
 
+# A monument whose head turns and fires for its owner, as long as they have the power for that.
+^ArmedMonument:
+	Inherits: ^MissionBuilding
+	Inherits@AUTOTARGET: ^AutoTargetGround
+	Inherits@light: ^LitVoxel
+	Armament:
+		Weapon: PrismShot
+		LocalOffset: 512,0,256
+	# The head is a voxel of its own, which stands on the shoulders: set by eye, as the place of its muzzle is.
+	Turreted:
+		InitialFacing: 512
+		Offset: 0,0,3584
+		PauseOnCondition: chronodisable
+	AttackTurreted:
+		PauseOnCondition: lowpower || chronodisable
+	BodyOrientation:
+		QuantizedFacings: 32
+	WithVoxelTurret:
+	# As near as the front corner of its base, whose depth the whole pedestal has.
+	BringsVoxelsForward:
+		Distance: 1c424
+	GrantConditionOnPowerState@LOWPOWER:
+		Condition: lowpower
+		ValidPowerStates: Low, Critical
+
 ^ArmedCivilian:
 	Inherits: ^CivilianInfantry
 	Voiced:

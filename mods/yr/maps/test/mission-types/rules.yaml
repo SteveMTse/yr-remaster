@@ -1,0 +1,30 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, mission-types.lua
+	MissionData:
+		Briefing: Regression test for the types that only the missions have. Runs by itself and writes its results to lua.log.
+
+# A monument that this map gives its size and picture, since the original's gets its own from the player's files.
+statue:
+	Inherits: ^ArmedMonument
+	Inherits@shape: ^2x2Shape
+	Building:
+		Dimensions: 2,2
+		Footprint: xx xx
+	RenderSprites:
+		Image: canewy16
+	RenderVoxels:
+		Image: caeast02
+	Turreted:
+		TurnSpeed: 20
+	Power:
+		Amount: -10
+
+gapowr:
+	Power:
+		Amount: 90
+
+# One hit is enough.
+jumpjet:
+	Health:
+		HP: 1

@@ -7,6 +7,10 @@ robo:
 spyp:
 	idle: spyp
 
+# The head of the monument that fires.
+caeast02:
+	turret: cahead
+
 # The battle fortress has no turret: the packages hold none.
 bfrt:
 	idle: bfrt
