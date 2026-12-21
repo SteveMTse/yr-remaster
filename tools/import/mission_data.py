@@ -46,7 +46,11 @@ FACINGS = ("north", "north-east", "east", "south-east", "south", "south-west", "
 SIGNS = {"<": None, "<=": "AtMost", "=": "Exactly", ">=": "AtLeast", ">": "More", "!=": "Not"}
 MIND_CONTROLLED = {1: "Recruit", 2: "Grind", 3: "BioReactor", 4: "Hunt"}
 OWNERS = frozenset(("enemy-owns", "neutral-owns", "owner-owns"))  # the conditions that ask who owns a type
-POSTURES = frozenset(("area-guard", "guard", "harmless", "hunt", "sleep", "sticky"))  # those that ours have
+# The posture of ours for each that a unit can take up. One that stops or waits does no more than one asleep.
+POSTURES = {
+    **{word: word for word in ("area-guard", "guard", "harmless", "hunt", "sleep", "sticky")},
+    **dict.fromkeys(("stop", "wait"), "sleep"),
+}
 EDGES = ("North", "East", "South", "West")
 TABLES = ("houses", "variables", "waypoints", "triggers", "tags", "teams", "scripts", "ai-triggers")
 ANY_GROUP = -2
@@ -524,6 +528,8 @@ class RulesWriter:
             if value not in range(len(SIDEBAR_TABS)):
                 raise MissionDataError(f"{holder}: the sidebar has no tab {value}")
             return SIDEBAR_TABS[value]
+        if kind == "mission":
+            return _joined(POSTURES[value])
         if kind == "type" and isinstance(value, int):
             raise MissionDataError(f"{holder}: a type is known by its name, not as number {value}")
         return _joined(value) if kind in self._worded else _plain(kind, value)

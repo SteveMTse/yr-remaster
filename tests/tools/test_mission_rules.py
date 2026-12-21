@@ -356,10 +356,38 @@ def test_a_kind_that_the_map_fills_anew_is_asked_for_by_what_is_in_it() -> None:
     assert "cart" not in m.own_rules(book, ini.parse_ini("", "a.map"), _dump()).actors
 
 
-@pytest.mark.parametrize("kind", ["TANK", "TECH", "NAVALYARD"])
+@pytest.mark.parametrize("kind", ["TANK", "TECH"])
 def test_what_nothing_of_ours_provides_is_refused(kind: str) -> None:
     with pytest.raises(m.MissionRulesError, match=rf"\[CART\] needs {kind}, and nothing of ours provides"):
         _own(f"[CART]\nPrerequisite={kind}\n")
+
+
+def test_a_needed_building_that_the_original_doesnt_have_is_left_out() -> None:
+    rules = "[CART]\nPrerequisite=PROC,NAVALYARD\n"
+
+    assert _prerequisites(rules, "cart") == "~vehicles.allies, refinery"
+    assert _own(rules).left_out == ["rules: [CART] Prerequisite=NAVALYARD: no such building"]
+
+
+def test_a_type_that_only_needs_such_a_building_needs_what_ours_say() -> None:
+    book = replace(BOOK, actors={**ACTORS, "tank": _actor("~disabled, ~barracks, ~vehicles.south")})
+    rules = "[TANK]\nTechLevel=1\nOwner=North\nPrerequisite=NAVALYARD\n"
+
+    tank = m.own_rules(book, ini.parse_ini(rules, "a.map"), _dump(rules)).actors["tank"]
+
+    assert tank.nodes["Buildable"].nodes["Prerequisites"].value == "~barracks"
+
+
+def test_a_building_that_nothing_asked_for_yet_counts_by_its_name() -> None:
+    """As every building of the original's does, and beside whatever else the map changes of it."""
+    shed = Node(None, {**_actor().nodes, "Building": _node()})
+    book = replace(BOOK, actors={**ACTORS, "shed": shed})
+    rules = "[BuildingTypes]\n9=SHED\n[SHED]\nStrength=5\n[CART]\nPrerequisite=SHED\n"
+
+    own = m.own_rules(book, ini.parse_ini(rules, "a.map"), _dump(rules)).actors
+
+    assert own["cart"].nodes["Buildable"].nodes["Prerequisites"].value == "~vehicles.allies, shed"
+    assert own["shed"].nodes == {"Health": _node(HP=_node("5")), "ProvidesPrerequisite@mission": _node()}
 
 
 @pytest.mark.parametrize(
@@ -367,7 +395,7 @@ def test_what_nothing_of_ours_provides_is_refused(kind: str) -> None:
     [("TechLevel=-1", "~disabled"), ("TechLevel=4", "~disabled.player"), ("Owner=South", "~disabled.player")],
 )
 def test_nobody_asks_what_a_type_needs_that_the_player_doesnt_build(who: str, expected: str) -> None:
-    assert _prerequisites(f"[CART]\nPrerequisite=NAVALYARD\n{who}\n", "cart") == expected
+    assert _prerequisites(f"[CART]\nPrerequisite=TANK\n{who}\n", "cart") == expected
 
 
 @pytest.mark.parametrize("group", ["aircraft", "infantry", "structures", "vehicles"])
@@ -527,6 +555,48 @@ def test_a_side_is_no_country(side: str) -> None:
     rules = "[TANK]\nTechLevel=1\nOwner=North\n"
 
     assert "tank" not in m.own_rules(book, ini.parse_ini(rules, "a.map"), _dump(rules)).actors
+
+
+def test_a_type_that_only_needs_what_isnt_there_needs_nothing() -> None:
+    """Ours say no more than that nobody builds it, so a building that isn't there would be all it needs. The
+    one that the map makes after it finds nothing to take away, unless each brings that along."""
+    book = replace(BOOK, actors={**ACTORS, "cart": _actor("~disabled")})
+    barrow = "[BARROW]\nImage=CART\nPrerequisite=NAVALYARD\nTechLevel=1\nOwner=North\n"
+    rules = f"[CART]\nPrerequisite=NAVALYARD\n[VehicleTypes]\n9=BARROW\n{barrow}"
+    own = m.own_rules(book, ini.parse_ini(rules, "a.map"), _dump(rules))
+
+    needs_nothing = {"Prerequisites": _node("~disabled"), "-Prerequisites": _node()}
+    for name in ("cart", "barrow"):
+        assert list(own.actors[name].nodes["Buildable"].nodes.items()) == list(needs_nothing.items())
+    assert own.left_out == [
+        "rules: [BARROW] Prerequisite=NAVALYARD: no such building",
+        "rules: [CART] Prerequisite=NAVALYARD: no such building",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("own", "cart"),
+    [
+        pytest.param({"cart": (("Inherits", "tank"),)}, "~vehicles.allies, hall", id="after-it"),
+        pytest.param(
+            {"cart": (("Inherits", "^Wheels"),), "^Wheels": (("Inherits@b", "tank"),)},
+            "~vehicles.allies, hall",
+            id="by-way-of-a-template",
+        ),
+        pytest.param({"cart": (("Inherits", "^Wheels"), ("Health", None))}, None, id="after-none"),
+    ],
+)
+def test_a_type_of_ours_made_after_another_keeps_what_it_needs(
+    own: rules_from_ini.OwnKeys, cart: str | None
+) -> None:
+    """Without a line of its own it would need what the map has the other one need."""
+    book = replace(BOOK, own=own)
+    rules = "[TANK]\nTechLevel=1\nOwner=North\n"
+    actors = m.own_rules(book, ini.parse_ini(rules, "a.map"), _dump(rules)).actors
+
+    assert actors["tank"].nodes["Buildable"].nodes["Prerequisites"].value == "hall"
+    written = actors["cart"].nodes["Buildable"].nodes["Prerequisites"].value if "cart" in actors else None
+    assert written == cart
 
 
 def test_a_type_that_needs_nothing_at_all_is_refused() -> None:

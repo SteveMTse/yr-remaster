@@ -40,9 +40,11 @@ whatever the import knows, with no second list of what that is, and a value that
 - What the map changes and nothing of ours reads, or what ours can't have, is printed: a section with its keys, or the
   value and what is wrong with it.
 - The original's rules name some prerequisites by what a building does (`PROC`, `TECH`). They become the names that our
-  buildings give for the same. A name that nothing of ours gives stops the import. A map may fill the two
-  kinds anew that we have no name for, `FACTORY` and `TECH`: then every type that asks for one asks for what is in it
-  now. A change of the others is printed as something that nothing of ours reads.
+  buildings give for the same. A building of ours that gives none yet, since nothing in a skirmish asks for it, gives
+  its own (`ProvidesPrerequisite@mission`). A name that not even the original's rules have a building for is left out
+  and printed, and the type needs what is left; any other that ours can't provide stops the import. A map may fill the
+  two kinds anew that we have no name for, `FACTORY` and `TECH`: then every type that asks for one asks for what is in
+  it now. A change of the others is printed as something that nothing of ours reads.
 - What the player may build is worked out for the house that the map gives them. The original asks for the house's
   level, for its country and for `Owner`, `RequiredHouses` and `ForbiddenHouses`; ours for prerequisites. So one
   that the house may build loses the prerequisites that stand for a country, and where ours only said that nobody or one
@@ -64,8 +66,9 @@ controls any more and whose former owner has lost, as on every other map. The en
 so a house that differs from one of them only in its capitals stops the import.
 
 Its country says for itself what side it is on and whether it takes part, or else the country that it stems from does.
-Ours have one country both for the side and for what a house builds, so one that fights on another side than the country
-it stems from stops the import.
+Ours have one country both for the side and for what a house builds. A house of the computer's that fights on another
+side than the country it stems from gets one of its side: what it builds is in its teams and its plan, whatever its
+country. The player's own would build what the mission doesn't mean, so theirs stops the import.
 
 Of what `[Basic]` says besides, `HomeCell` is the waypoint that the player's view starts at (`MissionView`),
 `FreeRadar` gives them the radar without a building for it, and `IgnoreGlobalAITriggers` counts for the dump

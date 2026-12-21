@@ -116,7 +116,7 @@ def players(dump: Thing, rules: IniFile) -> Tree:
                 LockSpawn="True",
                 LockTeam="True",
             )
-        node = _player(name, _faction(rules, house["country"], name in passive), **fields)
+        node = _player(name, _faction(rules, house["country"], name in passive, name == played), **fields)
         result[f"PlayerReference@{name}"] = node
     return result
 
@@ -126,17 +126,19 @@ def _player(name: str, faction: str, **fields: str) -> Node:
     return Node(None, {key: Node(value, {}) for key, value in held.items() if value})
 
 
-def _faction(rules: IniFile, country: str, is_civilian: bool) -> str:
-    """Which of our countries a house of the original's has: the same, or the one that it stems from."""
+def _faction(rules: IniFile, country: str, is_civilian: bool, is_played: bool) -> str:
+    """Which of our countries a house of the original's has: the same, or the one that it stems from, or one
+    of its side."""
     if is_civilian:
         return NO_SIDE
     root = built_as(rules, country)
     faction = FACTIONS.get(root.casefold())
-    if faction is not None:
-        if country != root and side_of(rules, country).casefold() != side_of(rules, root).casefold():
-            raise MissionMapError(f"country {country} is on another side than {root}, as which it builds")
-        return faction
     side = side_of(rules, country)
+    if faction is not None:
+        if side.casefold() == side_of(rules, root).casefold():
+            return faction
+        if is_played:
+            raise MissionMapError(f"country {country} is on another side than {root}, as which it builds")
     if side.casefold() not in SIDE_FACTIONS:
         raise MissionMapError(f"country {country}: no country of ours is on the side {side}")
     return SIDE_FACTIONS[side.casefold()]

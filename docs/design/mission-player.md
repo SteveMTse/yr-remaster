@@ -375,7 +375,7 @@ player orders about, or has told how to stand, takes `Guard`.
 | `Sticky` | the same, and no team takes it |
 | `AreaGuard` | goes for enemies that come near where it stands, and walks back once it has followed one too far from there. Who is busy with something else, such as mining, isn't called back |
 | `Hunt` | looks for enemies wherever they are |
-| `Sleep` | does nothing, even under fire, until it is woken |
+| `Sleep` | does nothing, even under fire, until it is woken. One that a script has stop or wait does no more than that either |
 | `Harmless` | the same, and nobody fires at it unless told to |
 
 ## Houses
@@ -612,7 +612,7 @@ their names or in what they hold:
 | `frames` | `Ticks` | the number |
 | `time` | `Tenths` | the number |
 | `tech-level` | `Level` | the number |
-| `mission` | `Posture` | the word, if it is one of our six ("Postures") |
+| `mission` | `Posture` | the word, if it is one of our six ("Postures"), and `Sleep` for `stop` and `wait` |
 | `facing` | `Facing` | the angle: 896 for `north`, and 128 less for each step from there by way of `east`. The original's north is the screen's upper right; the engine's, at 0, its top |
 | `cell` | `Cell` | the cell, converted |
 | `rectangle` | `Bounds` | the part of our map, as its own `Bounds`: with the border of the cells, two rows for each of the file's, and two more at the bottom |
@@ -724,8 +724,8 @@ find it.
 
 **An error**, and no file, is: a trigger that waits for nothing but does something, and that no other forces; one that
 two tags lead to, or that links back to itself; an event that names a type by a number; a country of two houses;
-a team's script, tag or waypoint that the map doesn't hold; a step that asks for a posture other
-than our six; an edge of the map other than the four; a flag or a habit in neither table; a weight that isn't whole;
+a team's script, tag or waypoint that the map doesn't hold; a step that asks for a posture that none of our six stands
+for; an edge of the map other than the four; a flag or a habit in neither table; a weight that isn't whole;
 whatever YAML can't hold. The message names the trigger, team, script or house, and of a script the step. A name loses
 its `#` and its outer blanks, and one that is empty then is left out.
 

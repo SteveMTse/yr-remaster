@@ -342,6 +342,12 @@ def test_an_action_is_its_class_with_a_field_for_each_value(action: dict[str, An
             id="a-posture",
         ),
         pytest.param(
+            {"step": "take-posture", "mission": "stop"}, ["0: TakePosture", "Posture: Sleep"], id="who-stops"
+        ),
+        pytest.param(
+            {"step": "take-posture", "mission": "wait"}, ["0: TakePosture", "Posture: Sleep"], id="who-waits"
+        ),
+        pytest.param(
             {"step": "unload", "keep": "passengers"}, ["0: Unload", "Keep: Passengers"], id="whom-it-keeps"
         ),
         pytest.param(
@@ -1043,7 +1049,7 @@ def test_a_team_of_an_ai_trigger_that_is_on_but_left_out_is_named_too() -> None:
 def test_the_postures_are_those_of_our_sources() -> None:
     source = (m.MISSIONS / "Posture.cs").read_text(encoding="utf-8")
     names = re.findall(r"^\t\t(\w+),?$", source, re.MULTILINE)
-    assert {re.sub(r"(?<=[a-z])(?=[A-Z])", "-", name).lower() for name in names} == m.POSTURES
+    assert {re.sub(r"(?<=[a-z])(?=[A-Z])", "-", name).lower() for name in names} == set(m.POSTURES.values())
 
 
 def test_the_classes_there_are_come_from_our_sources(tmp_path: pathlib.Path) -> None:
