@@ -3010,3 +3010,18 @@ of its kind one whose list names none, while the original asks of the factory a 
 the type; in no mission does that let the player build a type in a factory that the original wouldn't
 let make it. The rules diff compares which countries may build each type by the game's rules and by ours
 (docs/design/fidelity-harness.md, "Who builds a type").
+
+## D-220 — A mission is played goal by goal when nobody plays it (2026-12-21, M8)
+Context: M7's driver brought about at once whatever any trigger on the way to the end was waiting
+for. It won every mission that way, also the Soviet ones, in which units hadn't counted as lost once
+they were taken, a team ended as it changed sides and a second house obeyed nobody. The goals that
+hang on these never came, and no run said so.
+Decision: the way to a win is a list of stages, one for each time that a goal is given or reached,
+and the driver brings about only what the next one needs. A run in which a stage is passed over
+fails, though the mission be won. What the player must lose on the way, as a hero to the enemy's
+mind control, the driver leaves to the enemy.
+Rejected: a walk-through by hand for each mission, as before (docs/design/mission-maps.md); and the
+driver of M7 with a check of the goals at the end, since it destroys at the start what a later goal
+needs.
+Consequences: a goal's triggers have to be named in `mission.yaml` where the game shows the goal. A
+run takes longer, as a mission's own clocks run one after the other.

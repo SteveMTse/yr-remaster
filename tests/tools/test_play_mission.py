@@ -1,4 +1,4 @@
-"""Tests for tools/testmaps/play_mission.py: what leads to a mission's end, and the copy that is played."""
+"""Tests for tools/testmaps/play_mission.py: what leads to a mission's goals and end, and the played copy."""
 
 from __future__ import annotations
 
@@ -19,36 +19,59 @@ import triggers_dump  # noqa: E402
 
 
 def trigger(
-    *actions: dict[str, Any], events: tuple[dict[str, Any], ...] = (), linked: str | None = None
+    *actions: dict[str, Any],
+    events: tuple[dict[str, Any], ...] = (),
+    linked: str | None = None,
+    sleeps: bool = False,
 ) -> dict[str, Any]:
     return {
         "house": "Us",
         "linked": linked,
+        "disabled": sleeps,
         "difficulties": ["easy", "medium", "hard"],
         "events": list(events),
         "actions": list(actions),
     }
 
 
-def tags(*triggers: str) -> dict[str, dict[str, str]]:
-    return {f"T_{name}": {"trigger": name} for name in triggers}
+def tags(*triggers: str, repeat: str = "once") -> dict[str, dict[str, str]]:
+    return {f"T_{name}": {"trigger": name, "repeat": repeat} for name in triggers}
 
 
+def variable(change: str, number: int) -> dict[str, Any]:
+    return {"event": f"local-{change}", "local": number}
+
+
+SOON = {"event": "time-elapsed", "seconds": 9}
+WAKE = {"action": "enable-trigger", "trigger": "ASKED"}
+FORCE = {"action": "force-trigger", "trigger": "ASKED"}
 WIN = {"action": "win", "house": "Us"}
 LOSE = {"action": "lose", "house": "Us"}
 DUMP: dict[str, Any] = {
     "basic": {"Player": "Us"},
-    "houses": {"Us": {"country": "Us"}, "Them There": {"country": "THEM"}},
+    "houses": {
+        "Us": {"country": "Us", "player": True},
+        "Friends": {"country": "Friends", "player": True},
+        "Them There": {"country": "THEM", "player": False},
+    },
+    "variables": {"7": {"name": "is up", "set": True}, "8": {"name": "is down", "set": False}},
     "teams": {"HELP": {"script": "ARRIVES"}, "IDLERS": {"script": None}},
-    "tags": tags("LINKS", "WON", "SETS", "LOST"),
-    "scripts": {"ARRIVES": {"steps": [{"step": "guard"}, {"step": "clear-local", "local": 5}]}},
+    "tags": {**tags("COMES", repeat="always"), **tags("WAKES", "WON", "LOST")},
+    "scripts": {
+        "ARRIVES": {"steps": [{"step": "guard"}, {"step": "change-script", "script": "CLEARS"}]},
+        "CLEARS": {"steps": [{"step": "clear-local", "local": 5}]},
+    },
     "triggers": {
         "SPARE": trigger({"action": "enable-trigger", "trigger": "LOST"}),
-        "LINKS": trigger(linked="ENABLES", events=({"event": "entered-by", "house": "Them"},)),
-        "ENABLES": trigger({"action": "enable-trigger", "trigger": "WON"}),
+        "COMES": trigger(
+            {"action": "enable-trigger", "trigger": "WAKES"},
+            events=({"event": "entered-by", "house": "Them"},),
+            linked="SETS",
+        ),
+        "WAKES": trigger({"action": "enable-trigger", "trigger": "WON"}),
         "WON": trigger(
             WIN,
-            {"action": "force-trigger", "trigger": "ENABLES"},
+            {"action": "force-trigger", "trigger": "WAKES"},
             events=({"event": "local-set", "local": 3},),
         ),
         "SETS": trigger(
@@ -61,10 +84,79 @@ DUMP: dict[str, Any] = {
 }
 
 
-def test_what_leads_to_an_end_is_followed_back_over_links_and_variables() -> None:
-    """Also where triggers lead to each other in a ring."""
-    assert p.leading_to(DUMP, "wins") == ["LINKS", "ENABLES", "WON", "SETS"]
-    assert p.leading_to(DUMP, "loses") == ["SPARE", "LOST"]
+def goals(*lines: str) -> str:
+    """A mission.yaml with a goal for each line, which says what marks it."""
+    marks = "".join(f"\t\t\tgoal-{i}:\n\t\t\t\tText: csf-x\n\t\t\t\t{line}\n" for i, line in enumerate(lines))
+    return f"Player@Us:\n\tX:\n\nWorld:\n\tMissionGoals:\n\t\tGoals:\n{marks}"
+
+
+def test_what_leads_to_a_trigger_is_followed_back_over_what_wakes_it_and_over_variables() -> None:
+    """Also where triggers lead to each other in a ring. A link leads to nothing: it only shares a tag."""
+    assert p.leading_to(DUMP, ["WON"]) == ["COMES", "WAKES", "WON", "SETS"]
+    assert p.leading_to(DUMP, ["LOST"]) == ["SPARE", "LOST"]
+    assert p.leading_to(DUMP, ["SETS"]) == ["SETS"]
+
+
+def test_an_end_is_what_wins_or_loses_by_itself() -> None:
+    assert p.ending(DUMP, "wins") == ["WON"]
+    assert p.ending(DUMP, "loses") == ["LOST"]
+
+
+def test_a_goal_is_marked_by_what_gives_it_and_then_by_what_reaches_it() -> None:
+    text = goals("ReachedBy: A, B", "GivenBy: C\n\t\t\t\tReachedBy: D", "GivenBy: E", "IsRequired: false")
+    assert p.goals_of(text) == [["A", "B"], ["C"], ["D"], ["E"]]
+    assert p.goals_of("World:\n\tX:\n") == []
+
+
+def test_a_win_comes_by_way_of_each_goal_that_the_mission_can_give() -> None:
+    """Not of what plays at another difficulty only or never springs, nor of what is the win itself. A loss
+    has no goals."""
+    dump = {**DUMP, "triggers": {**DUMP["triggers"], "SLEEPS": trigger(sleeps=True)}}
+    marks = [["COMES", "HARDER"], ["HARDER"], ["SLEEPS"], ["WON"], ["SETS", "SLEEPS", "WON"]]
+    assert p.stages(dump, "wins", marks) == [["COMES"], ["SETS"], ["WON"]]
+    assert p.stages(dump, "loses", marks) == [["LOST"]]
+
+
+@pytest.mark.parametrize(
+    ("asked", "others", "springs"),
+    [
+        (trigger(), [], True),
+        (trigger(sleeps=True), [], False),
+        (trigger(sleeps=True), [trigger(WAKE)], True),
+        (trigger(sleeps=True), [trigger(WAKE, sleeps=True)], False),
+        (trigger(sleeps=True), [trigger(WAKE, sleeps=True), trigger(WAKE)], True),
+        (trigger(events=(variable("set", 7),)), [], True),
+        (trigger(events=(variable("clear", 7),)), [], False),
+        (trigger(events=(variable("clear", 7),)), [trigger({"action": "clear-local", "local": 7})], True),
+        (trigger(events=(variable("clear", 8),)), [], True),
+        (trigger(events=(variable("set", 8),)), [], False),
+        (trigger(events=(variable("set", 8),)), [trigger({"action": "reinforce", "team": "HELP"})], False),
+        (trigger(events=(variable("set", 8),)), [trigger({"action": "set-local", "local": 8})], True),
+        (trigger(events=(variable("set", 9),)), [], False),
+        (trigger(events=(SOON, variable("set", 8))), [], False),
+        (trigger(events=(variable("set", 8),), sleeps=True), [trigger(FORCE)], True),
+        (trigger(events=(variable("set", 8),), sleeps=True), [trigger(FORCE, sleeps=True)], False),
+        (trigger(events=({"event": "global-set", "global": 5},)), [], True),
+        (trigger(events=({"event": "mission-timer-expired"},)), [], False),
+        (trigger(events=({"event": "mission-timer-expired"},)), [trigger({"action": "start-timer"})], True),
+    ],
+)
+def test_a_trigger_can_spring_if_others_can_wake_it_and_bring_about_what_it_waits_for(
+    asked: dict[str, Any], others: list[dict[str, Any]], springs: bool
+) -> None:
+    """Only a trigger changes a variable of the mission's, which may also be right from the start."""
+    triggers = {"ASKED": asked, **{f"OTHER{i}": other for i, other in enumerate(others)}}
+    assert ("ASKED" in p.able_to_spring({**DUMP, "triggers": triggers})) == springs
+
+
+def test_triggers_that_only_wake_each_other_never_spring() -> None:
+    ring = {
+        "A": trigger({"action": "enable-trigger", "trigger": "B"}, sleeps=True),
+        "B": trigger({"action": "enable-trigger", "trigger": "A"}, sleeps=True),
+    }
+    assert p.able_to_spring({**DUMP, "triggers": ring}) == set()
+    ring["C"] = trigger({"action": "enable-trigger", "trigger": "A"})
+    assert p.able_to_spring({**DUMP, "triggers": ring}) == {"A", "B", "C"}
 
 
 @pytest.mark.parametrize(
@@ -91,7 +183,7 @@ def test_whatever_brings_about_what_an_end_waits_for_leads_to_it(
         {"action": "create-team", "team": "UNKNOWN"},
     ]
     triggers = {"CAUSE": trigger(cause), "OTHER": trigger(*others), "WON": trigger(WIN, events=(event,))}
-    assert p.leading_to({**DUMP, "triggers": triggers}, "wins") == ["CAUSE", "WON"]
+    assert p.leading_to({**DUMP, "triggers": triggers}, ["WON"]) == ["CAUSE", "WON"]
 
 
 def test_what_another_house_wins_the_player_loses() -> None:
@@ -99,37 +191,83 @@ def test_what_another_house_wins_the_player_loses() -> None:
         "THEY_WIN": trigger({"action": "win", "house": "them"}),
         "THEY_LOSE": trigger({"action": "lose", "house": "Them"}),
     }
-    assert p.leading_to({**DUMP, "triggers": triggers}, "loses") == ["THEY_WIN"]
-    assert p.leading_to({**DUMP, "triggers": triggers}, "wins") == ["THEY_LOSE"]
+    assert p.ending({**DUMP, "triggers": triggers}, "loses") == ["THEY_WIN"]
+    assert p.ending({**DUMP, "triggers": triggers}, "wins") == ["THEY_LOSE"]
 
 
 def test_a_mission_can_also_be_lost_by_what_only_announces_it() -> None:
     triggers = {"WON": trigger(WIN), "LOST": trigger({"action": "announce-lose"})}
-    assert p.leading_to({**DUMP, "triggers": triggers}, "loses") == ["LOST"]
+    assert p.ending({**DUMP, "triggers": triggers}, "loses") == ["LOST"]
+
+
+def planned(dump: dict[str, Any], end: str = "wins", marks: tuple[list[str], ...] = ()) -> str:
+    return p.plan(dump, end, "medium", marks, "x")
 
 
 def test_the_plan_tells_the_driver_what_each_trigger_waits_for() -> None:
     """It names a house as the map does, not the country that a trigger names."""
-    assert p.plan(DUMP, "wins", "harvest-play") == (
+    assert p.plan(DUMP, "wins", "medium", [["SETS"]], "harvest-play") == (
         "Plan = {\n"
         '\tMap = "harvest-play", End = "wins", Player = "Us",\n'
+        '\tCommanded = { "Friends" },\n'
         '\tGuarded = { "LOST" },\n'
-        "\tTasks = {\n"
-        '\t\t{ Trigger = "LINKS", Events = { { Kind = "entered-by", House = "Them There" } } },\n'
-        '\t\t{ Trigger = "ENABLES", Events = {  } },\n'
-        '\t\t{ Trigger = "WON", Events = { { Kind = "local-set", House = "Us" } } },\n'
-        '\t\t{ Trigger = "SETS", Events = { { Kind = "type-gone", House = "Us", Type = "tbarn" } } }\n'
+        "\tNever = {  },\n"
+        "\tStages = {\n"
+        '\t\t{ "SETS" },\n'
+        '\t\t{ "WON" },\n'
+        "\t},\n"
+        "\tTriggers = {\n"
+        '\t\t{ Id = "COMES", Repeats = true, WokenBy = {  },'
+        ' Events = { { Kind = "entered-by", House = "Them There", By = {  } } } },\n'
+        '\t\t{ Id = "WAKES", WokenBy = { "COMES", "WON" }, Events = {  } },\n'
+        '\t\t{ Id = "WON", WokenBy = { "WAKES" },'
+        ' Events = { { Kind = "local-set", House = "Us", Local = 3, By = { "SETS" } } } },\n'
+        '\t\t{ Id = "SETS", Repeats = true, WokenBy = {  },'
+        ' Events = { { Kind = "type-gone", House = "Us", Type = "tbarn", By = {  } } } },\n'
         "\t}\n"
         "}\n"
     )
 
 
+def test_a_trigger_that_wakes_another_twice_is_named_once() -> None:
+    enable = {"action": "enable-trigger", "trigger": "WON"}
+    force = {"action": "force-trigger", "trigger": "WON"}
+    twice = trigger(enable, force, events=(SOON,))
+    dump = {**DUMP, "triggers": {**DUMP["triggers"], "WAKES": twice}}
+    assert '{ Id = "WON", WokenBy = { "WAKES" },' in planned(dump)
+
+
+def test_a_plan_says_which_goals_the_difficulty_never_comes_to() -> None:
+    dump = {**DUMP, "triggers": {**DUMP["triggers"], "SLEEPS": trigger(sleeps=True)}}
+    dump["tags"] = {**DUMP["tags"], **tags("SLEEPS")}
+    marks = (["SLEEPS", "SETS"], ["HARDER"], ["SLEEPS"])
+    assert '\tNever = { "SLEEPS", "HARDER" },\n' in planned(dump, marks=marks)
+    assert "\tNever = {  },\n" in planned(dump, "loses", marks)
+
+
+def test_a_plan_leaves_out_what_plays_at_other_difficulties() -> None:
+    wakes = trigger({"action": "enable-trigger", "trigger": "WON"}, events=(SOON,))
+    easy = {**wakes, "difficulties": ["easy"]}
+    dump = {**DUMP, "triggers": {"EASY": easy, **DUMP["triggers"]}, "tags": {**DUMP["tags"], **tags("EASY")}}
+    assert planned(dump) == planned(DUMP)
+    assert "EASY" not in planned(dump, marks=(["EASY"],)).partition("Stages")[2]
+    assert '\tStages = {\n\t\t{ "EASY" },\n' in p.plan(dump, "wins", "easy", [["EASY"]], "x")
+
+
+def test_a_variable_of_the_whole_campaign_has_no_number_that_the_driver_could_ask_for() -> None:
+    event = {"event": "global-set", "global": 5}
+    causes = trigger({"action": "set-global", "global": 5}, events=(SOON,))
+    dump = {**DUMP, "triggers": {"CAUSE": causes, "WON": trigger(WIN, events=(event,))}}
+    text = planned({**dump, "tags": tags("CAUSE", "WON")})
+    assert 'Events = { { Kind = "global-set", House = "Us", By = { "CAUSE" } } }' in text
+
+
 def test_the_driver_guards_only_what_must_not_be_destroyed_and_only_to_win() -> None:
-    wait = trigger(LOSE, events=({"event": "time-elapsed", "seconds": 9},))
+    wait = trigger(LOSE, events=(SOON,))
     gone = trigger(LOSE, events=({"event": "local-set", "local": 1}, {"event": "destroyed-by-anyone"}))
     dump = {**DUMP, "triggers": {**DUMP["triggers"], "LATE": wait, "GONE": gone}}
     assert p.guarded_by(dump) == ["LOST", "GONE"]
-    assert "\tGuarded = {  },\n" in p.plan(dump, "loses", "x")
+    assert "\tGuarded = {  },\n" in planned(dump, "loses")
 
 
 def test_a_plan_names_no_trigger_that_the_mission_leaves_out() -> None:
@@ -145,18 +283,18 @@ def test_a_plan_names_no_trigger_that_the_mission_leaves_out() -> None:
         "triggers": {**DUMP["triggers"], **spare},
         "tags": {**DUMP["tags"], **tags("NEVER")},
     }
-    assert p.plan(dump, "wins", "x") == p.plan(DUMP, "wins", "x")
+    assert planned(dump) == planned(DUMP)
 
 
 def test_an_event_that_any_house_can_bring_about_names_none() -> None:
     entered = trigger(WIN, events=({"event": "entered-by", "house": "anyone"},))
-    text = p.plan({**DUMP, "triggers": {"WON": entered}}, "wins", "x")
-    assert '{ Trigger = "WON", Events = { { Kind = "entered-by" } } }' in text
+    text = planned({**DUMP, "triggers": {"WON": entered}})
+    assert '{ Id = "WON", WokenBy = {  }, Events = { { Kind = "entered-by", By = {  } } } }' in text
 
 
 def test_a_name_with_quotes_stays_one_string() -> None:
     dump = {**DUMP, "basic": {"Player": 'A "B" \\C'}}
-    assert 'Player = "A \\"B\\" \\\\C",' in p.plan(dump, "wins", "x")
+    assert 'Player = "A \\"B\\" \\\\C",' in planned(dump)
 
 
 def test_the_copy_plays_by_the_runs_rules_last() -> None:
@@ -167,8 +305,12 @@ def test_the_copy_plays_by_the_runs_rules_last() -> None:
         p.with_rules("Title: X\n")
 
 
-def test_a_run_has_its_difficulty() -> None:
-    assert "\t\tDefault: hard\n" in p.rules("hard")
+def test_a_run_has_its_difficulty_and_somebody_who_stays() -> None:
+    """The latter counts for every trigger that waits for the player to have nothing left."""
+    rules = p.rules("hard")
+    assert "\t\tDefault: hard\n" in rules
+    assert "\nplay.witness:\n" in rules
+    assert "\t\tForce: Infantry, Buildings\n" in rules
 
 
 @pytest.fixture
@@ -177,6 +319,7 @@ def built(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Pa
     folder = tmp_path / "yr-allied-1"
     folder.mkdir()
     (folder / "map.yaml").write_text("Title: X\nRules: a.yaml\n", encoding="utf-8")
+    (folder / "mission.yaml").write_text(goals("ReachedBy: SETS"), encoding="utf-8")
     monkeypatch.setattr(build_missions, "CAMPAIGN", tmp_path)
     monkeypatch.setattr(triggers_dump, "dump", lambda *_: DUMP)
     return tmp_path
@@ -201,7 +344,8 @@ def test_a_copy_is_played_and_removed(
             ["yr-allied-1-play", "--timeout", "60.0"],
             {
                 "map.yaml": "Title: X\nRules: a.yaml, play.yaml\n",
-                "plan.lua": p.plan(DUMP, "loses", "yr-allied-1-play"),
+                "mission.yaml": goals("ReachedBy: SETS"),
+                "plan.lua": p.plan(DUMP, "loses", "easy", [], "yr-allied-1-play"),
                 "play.yaml": p.rules("easy"),
             },
         )
@@ -213,7 +357,7 @@ def test_a_dry_run_shows_the_plan_and_plays_nothing(
     built: pathlib.Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert p.main(["yr-allied-1", "--dry-run"]) == 0
-    assert capsys.readouterr().out == p.plan(DUMP, "wins", "yr-allied-1-play")
+    assert capsys.readouterr().out == p.plan(DUMP, "wins", "medium", [["SETS"]], "yr-allied-1-play")
     assert [folder.name for folder in built.iterdir()] == ["yr-allied-1"]
 
 
