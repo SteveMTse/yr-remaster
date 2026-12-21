@@ -35,7 +35,7 @@ private func deviceName(_ context: OpaquePointer, capacity: Int) -> (text: Strin
 @Test func aNewContextHasCountedNothing() throws {
 	try withContext { context in
 		var stats = yrm_stats()
-		yrm_context_stats(context, &stats)
+		yrm_context_stats(context, &stats, Int32(MemoryLayout<yrm_stats>.size))
 		#expect(stats.frames == 0)
 		#expect(stats.draws == 0)
 		#expect(stats.render_passes == 0)
@@ -46,8 +46,22 @@ private func deviceName(_ context: OpaquePointer, capacity: Int) -> (text: Strin
 /// A caller's NULL must be skipped, not written through.
 @Test func statsIntoNoBufferAreSkippedQuietly() throws {
 	try withContext { context in
-		yrm_context_stats(context, nil)
+		yrm_context_stats(context, nil, Int32(MemoryLayout<yrm_stats>.size))
 		#expect(nextMessage(context) == nil)
+	}
+}
+
+/// The game's assembly may be older than the library and have a shorter struct, behind which its own memory goes on.
+@Test(arguments: [0, 8, -1]) func statsFillNoMoreThanTheCallersStruct(size: Int32) throws {
+	try withContext { context in
+		yrm_present(context)
+		var stats = yrm_stats(
+			frames: 77, shown_frames: 77, draws: 77, render_passes: 77, splits: 77, folds: 77, upload_bytes: 77, ring_bytes: 77,
+			gpu_milliseconds: 77, drawable_wait_milliseconds: 77, gpu_wait_milliseconds: 77, peak_allocated_bytes: 77)
+		yrm_context_stats(context, &stats, size)
+		#expect(stats.frames == (size == 8 ? 1 : 77))
+		#expect(stats.shown_frames == 77)
+		#expect(stats.peak_allocated_bytes == 77)
 	}
 }
 
@@ -60,7 +74,7 @@ private func deviceName(_ context: OpaquePointer, capacity: Int) -> (text: Strin
 		yrm_present(context)
 
 		var stats = yrm_stats()
-		yrm_context_stats(context, &stats)
+		yrm_context_stats(context, &stats, Int32(MemoryLayout<yrm_stats>.size))
 		#expect(stats.frames == 2)
 		#expect(nextMessage(context) == nil)
 	}

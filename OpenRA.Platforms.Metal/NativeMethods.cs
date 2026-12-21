@@ -69,6 +69,7 @@ namespace OpenRA.Platforms.Metal
 			public double GpuMilliseconds;
 			public double DrawableWaitMilliseconds;
 			public double GpuWaitMilliseconds;
+			public ulong PeakAllocatedBytes;
 		}
 
 		public enum UniformType
@@ -101,7 +102,13 @@ namespace OpenRA.Platforms.Metal
 		public static extern int ContextDeviceName(IntPtr context, [Out] byte[] buffer, int capacity);
 
 		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_context_stats")]
-		public static extern void ContextStats(IntPtr context, out Stats stats);
+		static extern void ContextStats(IntPtr context, out Stats stats, int size);
+
+		public static Stats ContextStats(IntPtr context)
+		{
+			ContextStats(context, out var stats, Marshal.SizeOf<Stats>());
+			return stats;
+		}
 
 		[DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "yrm_context_next_message")]
 		public static extern int ContextNextMessage(IntPtr context, [Out] byte[] buffer, int capacity);

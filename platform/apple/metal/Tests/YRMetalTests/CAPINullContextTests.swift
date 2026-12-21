@@ -51,7 +51,7 @@ import Testing
 
 	var stats = yrm_stats()
 	stats.frames = 7
-	yrm_context_stats(nil, &stats)
+	yrm_context_stats(nil, &stats, Int32(MemoryLayout<yrm_stats>.size))
 	var width: Int32 = 7
 	var height: Int32 = 7
 	yrm_texture_size(nil, nil, &width, &height)

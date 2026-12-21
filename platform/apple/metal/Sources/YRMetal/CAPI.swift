@@ -52,13 +52,16 @@ private func drained<Result>(_ body: () throws -> Result) rethrows -> Result {
 	}
 }
 
-@c @implementation public func yrm_context_stats(_ context: OpaquePointer?, _ stats: UnsafeMutablePointer<yrm_stats>?) {
+@c @implementation public func yrm_context_stats(_ context: OpaquePointer?, _ stats: UnsafeMutablePointer<yrm_stats>?,
+	_ size: Int32) {
 	drained {
-		guard let context = Handle.object(context, as: Context.self) else {
+		guard let context = Handle.object(context, as: Context.self), let stats, size > 0 else {
 			return
 		}
 
-		stats?.pointee = context.statistics()
+		withUnsafeBytes(of: context.statistics()) {
+			UnsafeMutableRawPointer(stats).copyMemory(from: $0.baseAddress!, byteCount: min(Int(size), $0.count))
+		}
 	}
 }
 
