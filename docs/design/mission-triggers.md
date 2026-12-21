@@ -55,6 +55,7 @@ with one key for each value that something reads. The kind says how the number i
 | --- | --- |
 | one of the rules' lists (`building`, `house`, `superweapon`, …) | the name at that position; a house may be -1, `"anyone"`; a value that is a name already stays as it is |
 | `team`, `trigger`, `tag` | the ID; one that the map doesn't hold is listed in `missing` too |
+| `script` | the ID. The number counts the game's own scripts and then the map's, but as they were when the maps were made: the game's list has gained seven since (D-212) |
 | `sound`, `speech`, `text`, `theme`, `type` | the name as written; a `type` may be a number, which stays one |
 | `waypoint` | its number; an action writes it in letters, A to Z, then AA |
 | `cell` | `[x, y]`; the map writes one number, a thousand times y plus x |

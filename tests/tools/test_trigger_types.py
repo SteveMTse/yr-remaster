@@ -240,7 +240,7 @@ SCRIPT_STEPS = {
     14: ("load-onto-transport",),
     15: ("spy-at", "waypoint"),
     16: ("patrol-to", "waypoint"),
-    17: ("change-script", "script-number"),
+    17: ("change-script", "script"),
     18: ("change-team", "team-number"),
     19: ("panic",),
     20: ("change-house", "house"),

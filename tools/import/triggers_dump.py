@@ -87,6 +87,7 @@ NUMBER_AND_TYPE = "2"  # the code of an event whose value the name of a type fol
 SKILL = "IQ"  # the rules' section that says from which skill on a house does each thing by itself
 HIGHEST_SKILL = "maxiqlevels"  # and its one key that names no such thing, in lower case
 NO_GROUP = -1  # the group of a team that is of its task force's, and of a task force that is of none
+LATER_SCRIPTS = 7  # how many the game's own list of scripts has gained since the maps were made (D-212)
 NEVER_BUILT = -1  # the technology level of what no house builds, which a type has without one
 
 NUMBER = re.compile(r"-?[0-9]+")
@@ -510,6 +511,8 @@ class MissionReader:
         is_number = NUMBER.fullmatch(value) is not None
         if kind in REFERENCES:
             return self._known(f"{kind}s", value)
+        if kind == "script":
+            return self._script_at(_number(value))
         if kind in NAMES:
             return int(value) if kind == "type" and is_number else value
         if kind in LISTS:
@@ -520,6 +523,13 @@ class MissionReader:
 
     def _position(self, kind: str, number: int) -> str:
         return ANYONE if kind == "house" and number == EVERY_HOUSE else self._names.name(kind, number)
+
+    def _script_at(self, number: int) -> str:
+        """The ID of the script that a number means. It counts the game's own, then the map's."""
+        scripts = [*self._listed("ScriptTypes")]
+        if not 0 <= number < len(scripts) - LATER_SCRIPTS:
+            raise ValueError(f"no script {number}")
+        return scripts[number + LATER_SCRIPTS]
 
     def _word(self, kind: str, number: int) -> str:
         word = self._types.values[kind].get(number)
