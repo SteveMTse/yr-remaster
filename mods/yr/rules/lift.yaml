@@ -23,6 +23,10 @@
 	GrantCondition@berserk:
 		Condition: berserk
 		RequiresCondition: false
+	# What the beam aims at: a hover transport ashore is a vehicle to other weapons, but has nothing to be lifted by.
+	Targetable@tractable:
+		TargetTypes: Tractable
+		RequiresCondition: !parachute && !airborne && !chronodisable
 	Targetable@lifted:
 		TargetTypes: Air, Lifted
 		RequiresCondition: airborne && !chronodisable

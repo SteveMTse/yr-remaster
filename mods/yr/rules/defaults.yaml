@@ -235,6 +235,27 @@ ccomand:
 		Voice: Move
 		RepairActors: gayard, nayard, yayard
 
+# A hover transport is a ship on the water and a vehicle ashore to whatever aims at it: torpedoes reach it only afloat,
+# and the Boomer's missiles only ashore (docs/design/boomer.md).
+^HoverTransport:
+	GrantConditionOnTerrain@afloat:
+		Condition: afloat
+		TerrainTypes: Water
+	Targetable:
+		TargetTypes: Ground
+	Targetable@afloat:
+		TargetTypes: Water
+		RequiresCondition: afloat && !chronodisable
+	Targetable@ashore:
+		TargetTypes: Vehicle
+		RequiresCondition: !afloat && !chronodisable
+
+lcrf:
+	Inherits@hovers: ^HoverTransport
+
+sapc:
+	Inherits@hovers: ^HoverTransport
+
 # The original counts these among its vehicles too, so its plant discounts them, though upstream builds the Kirov and
 # the Night Hawk as aircraft and the dolphin and the giant squid as sea creatures of their own. The rules import
 # names any other actor the original discounts that lacks the multiplier.

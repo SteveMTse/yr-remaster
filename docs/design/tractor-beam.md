@@ -37,8 +37,10 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
   weapon was aimed at, and holds it for twice its firer's reload (with the firer's reload
   modifiers), so a beam that keeps firing holds it without a break (D-052's window).
 - **Who is lifted.** Every vehicle of `^Vehicle` takes `^Tractable`: our ground vehicles. Ships,
-  aircraft and infantry are not lifted; whether the original lifts ships is open question 4, and
-  ModEnc says it lifts aircraft too, which ours never are. A frozen vehicle is no target for the
+  aircraft and infantry are not lifted, nor is a hover transport, a ship that drives ashore;
+  whether the original lifts ships is open question 4, and ModEnc says it lifts aircraft too,
+  which ours never are. The template gives a target type of its own, `Tractable`, which is all
+  that the beam aims at besides what hangs. A frozen vehicle is no target for the
   beam (D-052), and a lifted one none for the temporal beam or a terror drone, as a unit under its
   parachute isn't. A vehicle inside a tank bunker is hit but not lifted, as in the original: a
   trait that implements `IPreventsLift`, here `Bunkerable` while its vehicle is inside, keeps it
@@ -167,6 +169,7 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
 | A tank inside a tank bunker | Hit, but stays inside, on the ground | `Bunkerable`'s `IPreventsLift` | `bunkered-stays` |
 | A transport with a soldier inside | It lands with the soldier still inside | `Cargo` | `transport-lifted` |
 | Infantry | No target for the beam | No `Tractable`, no target type | `infantry-not-lifted` |
+| A hover transport, ashore too | The same | The same | — |
 | A building | Harmed by the second beam | Its armament | `building-harmed` |
 | Teleported while lifted | Let go at once; it stands where it was sent | The position it was left at | `teleported-let-go` |
 | Hit while it drives | It finishes its step, then rises from the centre of the cell it ends on | `Tractable` waits until it is idle | `lifted-while-driving` |

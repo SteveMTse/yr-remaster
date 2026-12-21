@@ -32,3 +32,9 @@ dest:
 		HP: 10000
 	Armor:
 		Type: Heavy
+
+lcrf:
+	Health:
+		HP: 10000
+	Armor:
+		Type: Heavy

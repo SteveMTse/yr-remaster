@@ -18,7 +18,11 @@
                             aboard: it neither moves nor turns until the missile has left, then moves;
      killed-mid-flight      a Boomer killed once its missile is away leaves it flying on as Tester's;
      taken-mid-flight       Enemy takes a Boomer once its missile is away, which keeps its owner and hits;
-     elite-missile          an elite Boomer's missile deals the elite weapon's damage, not a rookie's.
+     elite-missile          an elite Boomer's missile deals the elite weapon's damage, not a rookie's;
+     torpedoes-at-hover-transport
+                            a hover transport on the water takes two torpedoes and no missile;
+     missile-at-hover-transport
+                            the same Boomer launches a missile at a hover transport ashore, which hits it.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each lane as its case begins, so a run can also be watched.
 ]]
@@ -35,7 +39,7 @@ Enemy = Player.GetPlayer("Enemy")
 -- one of these lanes has water west of it and land east. Every case has a lane of its own, five rows or more apart:
 -- a missile's blast can still graze the next lane's tank, so each case counts only its own Boomer's hits (RecordHits).
 -- The tanks stand fourteen cells east of their Boomers, inside the missile's reach of eighteen cells and beyond its
--- minimum of three.
+-- minimum of three. The last two cases share a Boomer, and the lane between the yard's and the first torpedoes'.
 TorpedoBoomerCell = CPos.New(54, 14)     -- on the water, six rows below the yard's own lane
 TorpedoShipCell = CPos.New(60, 14)       -- six cells east of its Boomer and still on the water: inside 6c512
 LandBoomerCell = CPos.New(58, 20)        -- missile-on-land and rebuilds share this Boomer and target
@@ -49,9 +53,12 @@ TakenBoomerCell = CPos.New(58, 38)
 TakenTankCell = CPos.New(72, 38)
 EliteBoomerCell = CPos.New(58, 44)
 EliteTankCell = CPos.New(72, 44)
+TransportBoomerCell = CPos.New(57, 10)
+AfloatTransportCell = CPos.New(63, 10)   -- six cells east of its Boomer and still on the water: inside 6c512
+AshoreTransportCell = CPos.New(72, 10)
 
 -- The damage of a rookie's missile on the heavy tank it lands on and of an elite's before its rank's firepower bonus.
--- Every tank here has 10000 hit points, so none dies of one; anything else means the hit was not a missile's at all.
+-- Every target here has 10000 hit points, so none dies of one; anything else means the hit was not a missile's at all.
 MissileDamage = 120
 EliteMissileDamage = 360
 
@@ -96,6 +103,9 @@ MoveTimeout = DateTime.Seconds(10)
 LandBoomer = nil
 LandHits = nil
 
+-- The Boomer that fires torpedoes at the hover transport afloat and then a missile at the one ashore.
+TransportBoomer = nil
+
 -- A Boomer only fires when ordered, and these cases order every one they place.
 CreateBoomer = function(cell, facing)
 	local boomer = Actor.Create("bsub", true, { Owner = Tester, Location = cell, Facing = facing })
@@ -118,6 +128,11 @@ CreateShip = function(cell)
 	ship.Stance = "HoldFire"
 
 	return ship
+end
+
+-- A hover transport, which goes over water and land alike. It has no weapon to hold fire with.
+CreateTransport = function(cell)
+	return Actor.Create("lcrf", true, { Owner = Enemy, Location = cell, Facing = Angle.West })
 end
 
 -- The damage of each hit an actor takes from its own case's Boomer, which isSource tells from any other attacker. A
@@ -188,19 +203,13 @@ RunBuiltAtYard = function(onDone)
 	end)
 end
 
--- Ordered to attack a ship on the water while facing it, so only torpedoes can answer: its missile cannot reach land
--- and this ship stands six cells off, inside the torpedo's range of 6c512. Two hits are waited for before the verdict;
--- a missile found beside the hull instead means the wrong weapon answered.
-RunTorpedoesAtSea = function(onDone)
-	local case = "torpedoes-at-sea"
-	TestMap.Look(TorpedoBoomerCell)
-
-	local boomer = CreateBoomer(TorpedoBoomerCell, Angle.East)
-	local ship = CreateShip(TorpedoShipCell)
-	local hits = RecordHits(ship, FromBoomer(boomer))
+-- Orders the Boomer to attack a vessel on the water, which its torpedoes alone may answer, and calls onHit once two of
+-- them have hit it. A missile found beside the hull instead means the wrong weapon answered.
+WhenTorpedoed = function(case, boomer, vessel, onHit)
+	local hits = RecordHits(vessel, FromBoomer(boomer))
 
 	Trigger.AfterDelay(SettleDelay, function()
-		boomer.Attack(ship, true, true)
+		boomer.Attack(vessel, true, true)
 
 		local launched
 
@@ -210,22 +219,32 @@ RunTorpedoesAtSea = function(onDone)
 			return launched ~= nil or #hits >= TorpedoHits
 		end, function()
 			if launched ~= nil then
-				TestMap.Report(case, false, "a missile was launched at a ship")
+				TestMap.Report(case, false, "a missile was launched at it")
 				return
 			end
 
 			if hits[1] ~= TorpedoDamage then
-				TestMap.Report(case, false, "the ship took " .. hits[1] .. ", not a torpedo's damage")
+				TestMap.Report(case, false, "it took " .. hits[1] .. ", not a torpedo's damage")
 				return
 			end
 
 			boomer.Stop()
-
-			TestMap.Report(case, true, #hits .. " torpedoes hit the ship and no missile was launched")
-			onDone()
+			onHit(#hits)
 		end, function()
-			TestMap.Report(case, false, "only " .. #hits .. " torpedoes hit the ship")
+			TestMap.Report(case, false, "only " .. #hits .. " torpedoes hit it")
 		end)
+	end)
+end
+
+-- The Boomer faces a ship six cells off, inside the torpedo's range of 6c512.
+RunTorpedoesAtSea = function(onDone)
+	local case = "torpedoes-at-sea"
+	TestMap.Look(TorpedoBoomerCell)
+
+	local boomer = CreateBoomer(TorpedoBoomerCell, Angle.East)
+	WhenTorpedoed(case, boomer, CreateShip(TorpedoShipCell), function(count)
+		TestMap.Report(case, true, count .. " torpedoes hit the ship and no missile was launched")
+		onDone()
 	end)
 end
 
@@ -400,9 +419,9 @@ RunTakenMidFlight = function(onDone)
 	end)
 end
 
--- The last case gives its Boomer the two levels that make it elite before ordering the attack, so the missile it
--- launches deals the elite weapon's damage; a rookie's hit would be three times less. It is stopped once the verdict is
--- in, since nothing after it needs its order.
+-- The Boomer gets the two levels that make it elite before its order to attack, so the missile it launches deals the
+-- elite weapon's damage; a rookie's hit would be three times less. It is stopped once the verdict is in, since nothing
+-- after it needs its order.
 RunEliteMissile = function(onDone)
 	local case = "elite-missile"
 	TestMap.Look(EliteBoomerCell)
@@ -429,10 +448,51 @@ RunEliteMissile = function(onDone)
 	end)
 end
 
+-- A hover transport on the water is a ship to the Boomer, as any other there.
+RunTorpedoesAtHoverTransport = function(onDone)
+	local case = "torpedoes-at-hover-transport"
+	TestMap.Look(TransportBoomerCell)
+
+	TransportBoomer = CreateBoomer(TransportBoomerCell, Angle.East)
+	local transport = CreateTransport(AfloatTransportCell)
+	WhenTorpedoed(case, TransportBoomer, transport, function(count)
+		transport.Destroy()
+		TestMap.Report(case, true, count .. " torpedoes hit the hover transport afloat and no missile was launched")
+		onDone()
+	end)
+end
+
+-- Ashore it is a vehicle, which no torpedo reaches and a missile does. The Boomer is the last case's, in the same lane.
+RunMissileAtHoverTransport = function(onDone)
+	local case = "missile-at-hover-transport"
+	TestMap.Look(AshoreTransportCell)
+
+	local transport = CreateTransport(AshoreTransportCell)
+	local hits = RecordHits(transport, FromBoomer(TransportBoomer))
+
+	Trigger.AfterDelay(SettleDelay, function()
+		TransportBoomer.Attack(transport, true, true)
+
+		WhenLaunched(case, TransportBoomer, function()
+			TransportBoomer.Stop()
+			TestMap.WaitFor(case, function() return #hits >= 1 end, HitTimeout, function()
+				if hits[1] ~= MissileDamage then
+					TestMap.Report(case, false, "the transport took " .. hits[1] .. ", not a missile's damage")
+				else
+					TestMap.Report(case, true, "a missile hit the hover transport ashore")
+					onDone()
+				end
+			end, "no missile hit the transport")
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("boomer", { "built-at-yard", "torpedoes-at-sea", "missile-on-land", "rebuilds", "holds-still",
-		"killed-mid-flight", "taken-mid-flight", "elite-missile" })
+		"killed-mid-flight", "taken-mid-flight", "elite-missile", "torpedoes-at-hover-transport",
+		"missile-at-hover-transport" })
 
 	TestMap.RunInTurn({ RunBuiltAtYard, RunTorpedoesAtSea, RunMissileOnLand, RunRebuilds, RunHoldsStill,
-		RunKilledMidFlight, RunTakenMidFlight, RunEliteMissile })
+		RunKilledMidFlight, RunTakenMidFlight, RunEliteMissile, RunTorpedoesAtHoverTransport,
+		RunMissileAtHoverTransport })
 end
