@@ -21,8 +21,9 @@ import argparse
 import dataclasses
 import pathlib
 import sys
-from collections.abc import Sequence, Set
+from collections.abc import Callable, Sequence, Set
 from dataclasses import dataclass
+from typing import TypeVar
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "import"))
@@ -151,6 +152,17 @@ def _player(text: str) -> RGB:
     return int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16)
 
 
+Art = TypeVar("Art")
+
+
+def _read(path: pathlib.Path, decode: Callable[[bytes], Art]) -> Art:
+    """The file's art, or a ValueError that names the file."""
+    try:
+        return decode(path.read_bytes())
+    except ValueError as error:
+        raise ValueError(f"{path.name}: {error}") from error
+
+
 def load_subjects(args: argparse.Namespace) -> Subjects:
     """Extract the files named on the command line into `out / "source"` and decode the subjects."""
     source = args.out / "source"
@@ -158,20 +170,20 @@ def load_subjects(args: argparse.Namespace) -> Subjects:
     extract(REPO_ROOT, args.mod, [args.infantry, args.building, args.tiles, args.cliff, *palettes], source)
 
     def drawn_in(names: Sequence[str], *, remap: Set[int] = frozenset()) -> Colours:
-        theatres = [read_palette((source / name).read_bytes()) for name in names]
+        theatres = [_read(source / name, read_palette) for name in names]
         return file_colours(theatres, remap=remap, shadow=SHADOW)
 
-    infantry = read_shp((source / args.infantry).read_bytes())
+    infantry = _read(source / args.infantry, read_shp)
     for _, last in (args.infantry_frames, args.walk_frames):
         if last >= len(infantry):
             raise ValueError(f"{args.infantry} has {len(infantry)} frames; frame {last} was asked for")
-    building = read_shp((source / args.building).read_bytes())
+    building = _read(source / args.building, read_shp)
     return Subjects(
         infantry[args.infantry_frames[0] : args.infantry_frames[1] + 1],
         infantry[args.walk_frames[0] : args.walk_frames[1] + 1],
         [building[0], building[len(building) // 2]],
-        read_tmp((source / args.tiles).read_bytes()),
-        read_tmp((source / args.cliff).read_bytes()),
+        _read(source / args.tiles, read_tmp),
+        _read(source / args.cliff, read_tmp),
         drawn_in(args.infantry_palettes, remap=REMAP),
         drawn_in(args.building_palettes, remap=REMAP),
         drawn_in([args.terrain_palette]),
