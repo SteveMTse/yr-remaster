@@ -2639,7 +2639,7 @@ or a spy to give. Upstream's better aim for the elite is gone.
 Rejected: removing the ranks from what isn't trained, which would also take away what a mission gives;
 a template for each set of abilities, which would still need each type's sight.
 Consequences: our template's numbers are placeholders. A share that would leave a rank's speed,
-damage, pause between shots or sight at nothing is refused and the rank gains nothing by it, since
+damage, pause between shots or sight at nothing is refused and the rank brings no change by it, since
 a veteran can't be meant to stand still or go blind. Abilities that nothing of ours does are reported
 by the import (`design/promotion.md`).
 

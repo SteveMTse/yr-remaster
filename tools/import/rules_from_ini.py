@@ -3006,6 +3006,9 @@ def _import_promotions(
     shares: list[tuple[RankBonusRow, str]] = []
     for row in mapping.rank_bonus_rows:
         share = _general_value(general, row.ini, CONVERSIONS[row.conversion], summary)
+        if share is None and row.ini in general:
+            # A refused share would leave the rank nothing, which can't be meant: it brings no change.
+            share = "100"
         if share is not None:
             shares.append((row, share))
 

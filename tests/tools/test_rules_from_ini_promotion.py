@@ -190,15 +190,14 @@ def test_a_unit_without_a_cost_keeps_what_it_has_to_destroy() -> None:
         ("VeteranArmor", "DamageMultiplier", "-1"),
     ],
 )
-def test_a_rank_that_would_take_everything_away_brings_nothing(key: str, trait: str, share: str) -> None:
+def test_a_rank_that_would_take_everything_away_brings_no_change(key: str, trait: str, share: str) -> None:
     general = "\n".join(
         f"{key}={share}" if line.startswith(f"{key}=") else line for line in GENERAL.split("\n")
     )
     written, kept = _promote(
         "Cost=100\nSight=4\nVeteranAbilities=FASTER,STRONGER,FIREPOWER,ROF,SIGHT", general
     )
-    assert f"{trait}@VETERAN" not in written
-    assert f"{trait}@ELITE" not in written
+    assert _modifiers(written, trait) == ("100", "100")
     assert any(line.startswith(f"[General] {key}={share}") for line in kept)
 
 

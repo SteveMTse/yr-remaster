@@ -32,7 +32,7 @@ Every type of a `[[rank_bonus]]` row's trait takes what its two lists say, once 
 - `<trait>@VETERAN` and `<trait>@ELITE` take the key's share as their `Modifier`, or 100 where the rank doesn't have
   the ability. An elite unit has what a veteran has.
 - A share that would leave nothing, a speed, damage, pause between shots or sight of nought or less, is refused and
-  reported, and the template's 100 stays. ModEnc calls the keys multipliers, but a veteran who stood still or saw
+  reported, and both ranks' `Modifier` is 100. ModEnc calls the keys multipliers, but a veteran who stood still or saw
   nothing would be no better a unit, so the original can't mean that by them.
 - Sight stops at ten cells: a type's modifier is the percentage of its own `Sight` that leads there, rounded down, if
   the key's would lead beyond.
