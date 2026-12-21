@@ -85,7 +85,7 @@ give a soldier, and overrides what is its own (D-092):
   resists it too. As with every key the importer writes (D-083), the brute takes the
   conscript's template whatever its own section says; M5's rules diff finds any soldier
   whose own section says otherwise;
-- it speaks as the conscript, as the initiate does, until M5 maps the original's sounds.
+- its voice comes from the sound import (`announcements.md`).
 
 ### Its fists (`Punch`, `PunchE`, `Smash`, `SmashE`)
 

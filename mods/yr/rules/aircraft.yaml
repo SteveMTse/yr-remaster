@@ -27,7 +27,7 @@ spyp:
 	AttackBomber:
 		FacingTolerance: 8
 
-# What the spy plane power leaves over the target: upstream's camera, until M5 reads the original's range.
+# What the spy plane power leaves over the target: upstream's camera.
 camera.spyplane:
 	Inherits: CAMERA
 
@@ -35,8 +35,8 @@ camera.spyplane:
 # shells the ground through a turret. It is one actor (D-035): its deploy condition pauses its flight, which lands it
 # where it can land and leaves it in the air where it can't, and swaps its weapon and model for the landed ones that
 # the original keeps in a second type, schd. Its name, cost, health, armor and sight are the Night Hawk's until the
-# rules import replaces them with the original's. It flies at the Night Hawk's speed until M5 calibrates the
-# original's jumpjet speed, as upstream sets its rocketeer's by hand.
+# rules import replaces them with the original's. It flies at the Night Hawk's speed, as upstream sets its rocketeer's
+# by hand: how the original's jumpjet speed compares isn't calibrated.
 schp:
 	Inherits: ^Aircraft
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
@@ -109,7 +109,7 @@ schp:
 		TurnSpeed: 20
 	# The shell leaves the turret's barrel, above the ground: the engine sinks a landed hoverer's muzzle a step below
 	# its body, so a muzzle at the body's height would start the shell in the ground, where it bursts at once. The
-	# offset is a placeholder until M5 reads the original's firing position.
+	# offset is ours, by eye: no importer reads the original's firing positions.
 	Armament@deployed:
 		Name: deployed
 		Weapon: 160mm

@@ -11,7 +11,7 @@ SuperMindControl:
 	ValidTargets: MindControl, MindControlBuilding
 
 # The dominator's blast, fired at its target with no projectile; its damage and its Versus come from the importer,
-# from the original's dominator keys and the warhead they name, and its spread and falloff are placeholders until M5.
+# from the original's dominator keys and the warhead they name, and its spread and falloff are ours, which no importer reads yet.
 DominatorBlast:
 	ValidTargets: Ground, Water
 	Warhead@1Dam: SpreadDamage
@@ -56,7 +56,7 @@ UCElitePsychicJab:
 
 # The chaos drone's gas (docs/design/berserk-gas.md): it bursts at the drone's own cell and sends the units around it
 # berserk for as many ticks as its damage, scaled by falloff and Versus as damage would be. Its damage, reload, range
-# and Versus come from the importer; its spread and falloff are placeholders until M5, and its burst is upstream's
+# and Versus come from the importer; its spread and falloff are ours, which no importer reads yet, and its burst is upstream's
 # psychic wave until the art import brings the original's (D-126). Its target type, which ^Berserkable gives, keeps the
 # drone from bursting it at what it can't send berserk, which it would then never leave: the gas kills nothing.
 ChaosAttack:

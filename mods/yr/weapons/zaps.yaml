@@ -26,7 +26,7 @@ LightningStorm:
 # The Magnetron's beam lifts the vehicle it hits and draws it in (docs/design/tractor-beam.md), and its wave harms
 # buildings. Our rules name them for what they do, and the rules import fills in the numbers of the weapons the
 # Magnetron's rules name, its veteran's weapons inheriting the rookie's where it names none. Each is a wave like the
-# desolator's, in a colour and a size of our own until M5, thick enough to show what holds a vehicle. A wave lands on
+# desolator's, in a colour and a size of our own, thick enough to show what holds a vehicle. A wave lands on
 # its target's centre, not on the actor, and a TargetDamage warhead harms nothing there, so each spreads its damage
 # from that centre, as upstream's chrono legionnaire's wave does, too short a way to reach any actor but its target.
 TractorBeam:

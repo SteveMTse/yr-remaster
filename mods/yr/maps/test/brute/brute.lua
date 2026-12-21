@@ -141,10 +141,13 @@ RunRefusesArmor = function(onDone)
 		brute.Attack(tank)
 		Trigger.AfterDelay(IdleDelay, function()
 			local stayed = brute.Location == RefusesArmorCell
-			TestMap.Report(case, stayed and not Hurt(tank), "told to attack a tank that neither blow harms, the brute "
+			local passed = stayed and not Hurt(tank)
+			TestMap.Report(case, passed, "told to attack a tank that neither blow harms, the brute "
 				.. (stayed and "stayed where it was" or "walked up to it") .. ", and the tank "
 				.. (Hurt(tank) and "was hurt" or "is whole"))
-			onDone()
+			if passed then
+				onDone()
+			end
 		end)
 	end)
 end
@@ -253,9 +256,12 @@ RunIdlesAboardFortress = function(onDone)
 
 		WhenHurt(case, beside[2], function()
 			Trigger.AfterDelay(IdleDelay, function()
-				TestMap.Report(case, not Hurt(beside[1]), "the soldier beside the initiate's fortress was hurt, the one "
-					.. "beside the brute's " .. (Hurt(beside[1]) and "too" or "wasn't"))
-				onDone()
+				local passed = not Hurt(beside[1])
+				TestMap.Report(case, passed, "the soldier beside the initiate's fortress was hurt, the one "
+					.. "beside the brute's " .. (passed and "wasn't" or "too"))
+				if passed then
+					onDone()
+				end
 			end)
 		end, "the fortress never hurt the soldier beside it with an initiate aboard")
 	end)

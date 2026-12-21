@@ -1,8 +1,7 @@
 # V3 launcher: a truck that launches its rocket at what it is ordered to attack, standing still while the rocket rests
 # and tilts on its rail, and launches again once it has rebuilt one. A player's launcher never picks a target by itself;
 # a computer player's does. Its name, cost, health, armor, speeds and sight are upstream's Rhino Heavy Tank's, and its
-# load a placeholder, until the rules import replaces them with the original's. The rocket's place on it is a
-# placeholder until M5 reads the original's firing positions.
+# load a placeholder, until the rules import replaces them with the original's. The rocket's place on it is ours.
 v3:
 	Inherits: ^Vehicle
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
