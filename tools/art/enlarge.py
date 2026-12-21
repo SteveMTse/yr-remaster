@@ -7,10 +7,11 @@ that much farther from everything, and its tiles meet as the classic ones do. Se
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass, replace
 
 from layers import bleed, nearest_opaque, scale_nearest
+from pixel_scale import scale_indices
 from shp_ts import ShpFrame, drawn_from
 from tmp_ts import Spans, TmpTemplate, TmpTile, diamond_spans
 
@@ -24,15 +25,23 @@ class Picture:
     height: int
 
 
+_DRAWN = bytes(1) + b"\1" * 255
+
 # Makes each picture so many times as large each way: the entries of the larger ones, in the same order.
 Upscaler = Callable[[Sequence[Picture], int], list[bytes]]
 
 
 def enlarge_sprite(
-    frames: Sequence[ShpFrame], scale: int, upscale: Upscaler, *, hard_edges: bool = False
+    frames: Sequence[ShpFrame],
+    scale: int,
+    upscale: Upscaler,
+    *,
+    hard_edges: bool = False,
+    shadow: Collection[int] = (),
 ) -> list[ShpFrame]:
     """The sprite at `scale` times its size. With `hard_edges` it keeps its outline, pixel for pixel, as a
-    wall or a bridge must, which joins its neighbours edge to edge."""
+    wall or a bridge must, which joins its neighbours edge to edge. `shadow` has the entries that are
+    drawn as shadow."""
     rims = [_Rim.of(f) for f in frames]
     pictures = [rim.put_on(f) for rim, f in zip(rims, frames, strict=True)]
     if hard_edges:
@@ -42,7 +51,79 @@ def enlarge_sprite(
     if hard_edges:
         outlines = [scale_nearest(f.pixels, f.width, f.height, 1, scale) for f in frames]
         enlarged = [_cut(entries, outline) for entries, outline in zip(enlarged, outlines, strict=True)]
+    for drawn, cast in _shadowed(frames, shadow):
+        pair = [(frames[i], enlarged[i]) for i in (drawn, cast)]
+        enlarged[drawn], enlarged[cast] = _joined(pair, scale)
     return [_enlarged_frame(f, scale, entries) for f, entries in zip(frames, enlarged, strict=True)]
+
+
+def _shadowed(frames: Sequence[ShpFrame], shadow: Collection[int]) -> list[tuple[int, int]]:
+    """Each frame that something is drawn in and the one with its shadow: a sprite that has shadows has them
+    in its second half, in the order of the first."""
+    half = len(frames) // 2
+    of_shadow = {0, *shadow}
+    if len(frames) % 2 or not all(of_shadow.issuperset(f.pixels) for f in frames[half:]):
+        return []
+    return [(i, half + i) for i in range(half) if frames[i].pixels and frames[half + i].pixels]
+
+
+def _joined(pair: Sequence[tuple[ShpFrame, bytes]], scale: int) -> list[bytes]:
+    """A frame's and its shadow's upscaled entries, without the holes between the two.
+
+    The classic shadow ends where the drawing starts. The corners of both are rounded, each without the
+    other, and the ground would show through where they meet. So where neither has a pixel, but the outline
+    of the two together has, the one whose classic pixel lies there keeps it."""
+    left = min(f.x for f, _ in pair) - 1
+    top = min(f.y for f, _ in pair) - 1
+    width = max(f.x + f.width for f, _ in pair) + 1 - left
+    height = max(f.y + f.height for f, _ in pair) + 1 - top
+
+    def mask(frame: ShpFrame, entries: bytes, by: int) -> int:
+        """Where `entries`, the frame's at `by` times its size, draw something on the canvas of the two."""
+        drawn = entries.translate(_DRAWN)
+        across = frame.width * by
+        before = bytes((frame.x - left) * by)
+        after = bytes((left + width - frame.x - frame.width) * by)
+        rows = b"".join(before + drawn[i : i + across] + after for i in range(0, len(drawn), across))
+        above = bytes((frame.y - top) * by * width * by)
+        return int.from_bytes((above + rows).ljust(width * height * by * by, b"\0"), "big")
+
+    classic = [mask(f, f.pixels, 1) for f, _ in pair]
+    together = (classic[0] | classic[1]).to_bytes(width * height, "big")
+    outline = int.from_bytes(scale_indices(together, width, height, scale), "big")
+    holes = outline & ~(mask(*pair[0], scale) | mask(*pair[1], scale))
+
+    kept = []
+    for frame, entries in pair:
+        its = holes & mask(frame, scale_nearest(frame.pixels, frame.width, frame.height, 1, scale), scale)
+        filled = bytearray(entries)
+        for hole in _positions(its.to_bytes(width * height * scale**2, "big")):
+            y, x = divmod(hole, width * scale)
+            x -= (frame.x - left) * scale
+            y -= (frame.y - top) * scale
+            filled[y * frame.width * scale + x] = _beside(entries, frame, x, y, scale)
+        kept.append(bytes(filled))
+    return kept
+
+
+def _positions(mask: bytes) -> Iterator[int]:
+    """Where a mask has a 1."""
+    position = mask.find(1)
+    while position >= 0:
+        yield position
+        position = mask.find(1, position + 1)
+
+
+def _beside(entries: bytes, frame: ShpFrame, x: int, y: int, scale: int) -> int:
+    """The entry of the nearest upscaled pixel towards the middle of the classic one that `x` and `y` lie in,
+    or that one's own where there is none."""
+    inwards_x = x + (1 if x % scale < scale // 2 else -1)
+    inwards_y = y + (1 if y % scale < scale // 2 else -1)
+    across = frame.width * scale
+    for near in (y * across + inwards_x, inwards_y * across + x, inwards_y * across + inwards_x):
+        if entries[near]:
+            return entries[near]
+    return frame.pixels[y // scale * frame.width + x // scale]
 
 
 @dataclass(frozen=True)
