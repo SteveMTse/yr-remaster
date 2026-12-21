@@ -79,6 +79,8 @@ FileSystem: ContentInstallerFileSystem
 		isoubn.mix
 		isoubnmd.mix
 		~thememd.mix
+		# Yuri's Revenge's missions, which make missions reads.
+		~mapsmd03.mix
 		expandmd01.mix
 		# Yuri's Revenge keeps its own sound bank, named as Red Alert 2's, in audiomd.mix. Mounted by its plain name
 		# above, audio.bag is Red Alert 2's: audiomd.mix isn't mounted yet there.
@@ -94,6 +96,7 @@ FileSystem: ContentInstallerFileSystem
 MapFolders:
 	ra2|maps: System
 	yr|maps/test: System
+	yr|maps/campaign: System
 	~^SupportDir|maps/yr/{DEV_VERSION}: User
 
 Rules:
@@ -350,6 +353,10 @@ ServerTraits:
 ChromeMetrics:
 	common|metrics.yaml
 	ra2|metrics.yaml
+
+# The campaigns, whose maps `make missions` builds.
+Missions:
+	yr|missions.yaml
 
 Fonts:
 	Regular:

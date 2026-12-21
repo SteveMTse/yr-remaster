@@ -32,7 +32,7 @@
 #   make check-sdk-scripts
 #   make check-packaging-scripts
 
-.PHONY: check-sdk-scripts check-packaging-scripts check-variables engine all clean version check-scripts check test hooks build check-imports import
+.PHONY: check-sdk-scripts check-packaging-scripts check-variables engine all clean version check-scripts check test hooks build check-imports import missions
 .DEFAULT_GOAL := all
 
 PYTHON = $(shell command -v python3 2> /dev/null)
@@ -189,6 +189,10 @@ check-imports:
 
 import: build
 	@$(PYTHON) tools/import/run_imports.py
+
+# The campaign's missions, made of the player's own files; after make import.
+missions: check-imports
+	@$(PYTHON) tools/import/build_missions.py
 
 clean: engine
 ifneq ("$(MOD_SOLUTION_FILES)","")
