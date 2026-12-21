@@ -7,11 +7,13 @@ git-ignored `generated/hd/`.
 
 from __future__ import annotations
 
+import contextlib
 import pathlib
 import subprocess
-from collections.abc import Callable, Sequence
+import tempfile
+from collections.abc import Callable, Iterator, Sequence
 
-from ui_art import Image, read_png, write_png
+from ui_art import Image, UiArtError, read_png, write_png
 
 Runner = Callable[..., subprocess.CompletedProcess[str]]  # subprocess.run's shape
 
@@ -41,11 +43,23 @@ def _run_tool(run: Runner, name: str, args: list[str]) -> None:
         raise UpscaleError(f"{name} failed code {result.returncode}: {said}")
 
 
+@contextlib.contextmanager
+def _new_folder(workdir: pathlib.Path) -> Iterator[pathlib.Path]:
+    """A folder in `workdir` for one run of a program, gone once that ends. Where a run of ours was cut short,
+    its program may still be at work in the one before."""
+    workdir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=workdir) as folder:
+        yield pathlib.Path(folder)
+
+
 def _read_upscaled(name: str, path: pathlib.Path, image: Image, scale: int) -> Image:
     """The picture that the program `name` wrote to `path`, which is to be `scale` times `image`'s size."""
     if not path.exists():
         raise UpscaleError(f"{name} did not write {path.name}")
-    upscaled = read_png(path.read_bytes())
+    try:
+        upscaled = read_png(path.read_bytes())
+    except UiArtError as error:
+        raise UpscaleError(f"{name} wrote a damaged {path.name}: {error}") from error
     expected = (image.width * scale, image.height * scale)
     if (upscaled.width, upscaled.height) != expected:
         raise UpscaleError(
@@ -88,49 +102,44 @@ def realesrgan(
 ) -> list[Image]:
     """`images` upscaled by `scale` with a Real-ESRGAN model, in one run of the binary over a folder."""
     if model not in MODEL_SCALES:
-        raise UpscaleError(f"unknown model {model}")
+        raise ValueError(f"unknown model {model}")
     if scale not in (2, 4):
         raise ValueError(f"scale {scale} is not one of 2 or 4")
     native = scale if scale in MODEL_SCALES[model] else 4
-    in_dir = workdir / "in"
-    out_dir = workdir / "out"
-    for directory in (in_dir, out_dir):
-        directory.mkdir(parents=True, exist_ok=True)
-        for stale in directory.glob("*.png"):
-            stale.unlink()
-    for i, image in enumerate(images):
-        (in_dir / f"{i:05d}.png").write_bytes(write_png(image))
-    args = [
-        str(binary),
-        "-i",
-        str(in_dir),
-        "-o",
-        str(out_dir),
-        "-n",
-        model,
-        "-s",
-        str(native),
-        "-m",
-        str(binary.parent / "models"),
-        "-f",
-        "png",
-    ]
-    _run_tool(run, model, args)
-    results = []
-    for i, image in enumerate(images):
-        upscaled = _read_upscaled(model, out_dir / f"{i:05d}.png", image, native)
-        results.append(box_downscale(upscaled, native // scale) if native != scale else upscaled)
-    return results
+    with _new_folder(workdir) as folder:
+        in_dir, out_dir = folder / "in", folder / "out"
+        in_dir.mkdir()
+        out_dir.mkdir()
+        for i, image in enumerate(images):
+            (in_dir / f"{i:05d}.png").write_bytes(write_png(image))
+        args = [
+            str(binary),
+            "-i",
+            str(in_dir),
+            "-o",
+            str(out_dir),
+            "-n",
+            model,
+            "-s",
+            str(native),
+            "-m",
+            str(binary.parent / "models"),
+            "-f",
+            "png",
+        ]
+        _run_tool(run, model, args)
+        upscaled = [
+            _read_upscaled(model, out_dir / f"{i:05d}.png", image, native) for i, image in enumerate(images)
+        ]
+    return upscaled if native == scale else [box_downscale(image, native // scale) for image in upscaled]
 
 
 def metalfx(
     image: Image, *, scale: int, tool: pathlib.Path, workdir: pathlib.Path, run: Runner = subprocess.run
 ) -> Image:
     """`image` upscaled by `scale` with MetalFX spatial scaling (`yr-metalfx-upscale`)."""
-    workdir.mkdir(parents=True, exist_ok=True)
-    in_path = workdir / "metalfx-in.png"
-    out_path = workdir / "metalfx-out.png"
-    in_path.write_bytes(write_png(image))
-    out_path.unlink(missing_ok=True)
-    _run_tool(run, tool.name, [str(tool), str(in_path), str(out_path), str(scale)])
-    return _read_upscaled(tool.name, out_path, image, scale)
+    with _new_folder(workdir) as folder:
+        in_path, out_path = folder / "in.png", folder / "out.png"
+        in_path.write_bytes(write_png(image))
+        _run_tool(run, tool.name, [str(tool), str(in_path), str(out_path), str(scale)])
+        return _read_upscaled(tool.name, out_path, image, scale)

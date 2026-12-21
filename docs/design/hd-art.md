@@ -259,7 +259,7 @@ tool refuses such art.
 | A slope beside its neighbours | no gap opens along its raised edges | `test_enlarge.py` (rising each of the four ways) |
 | A tile with a hole, or with an extra image | the hole stays; the image stays joined, with the ground that touches it | `test_enlarge.py` |
 | A tile that its extra image makes larger than a texture | refused, so that a broken file can't take all the memory | `test_tmp_ts.py` |
-| An upscaler that fails or hangs on a file | the file stays classic, the report names it, the batch goes on | `test_batch.py`, `test_upscale.py` |
+| An upscaler that fails or hangs on a file, or writes a damaged picture | the file stays classic, the report names it, the batch goes on | `test_batch.py`, `test_upscale.py` |
 | An upscaler that fails on every file | the batch ends after three, however short its runs, and the others keep their HD files | `test_batch.py` |
 | A missing program, a full disk, a source that can't be read | the run ends, and the next one goes on from there | `test_batch.py` |
 | A batch cut short | resumes; a file made from another source or recipe is made again | `test_batch.py`, `test_output_paths.py` |
