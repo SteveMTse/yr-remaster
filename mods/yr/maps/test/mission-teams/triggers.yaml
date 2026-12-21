@@ -572,6 +572,15 @@ World:
 						Actions:
 							0: CreateTeam
 								Team: called-up
+			called-elsewhere:
+				Repeat: Always
+				Triggers:
+					called-elsewhere:
+						House: Tester
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: called-elsewhere
 			send-hunting:
 				Repeat: Always
 				Triggers:
@@ -1431,9 +1440,15 @@ World:
 				Waypoint: 350
 			called-up:
 				House: Tester
-				Members: e2
+				Members: e2, e2, e2, e1
 				Script: called-up
 				Waypoint: 360
+			called-elsewhere:
+				House: Tester
+				Members: e1
+				Script: called-again
+				Waypoint: 360
+				Group: 6
 			called-again:
 				House: Tester
 				Members: e2

@@ -41,10 +41,6 @@ namespace OpenRA.Mods.YR.Traits
 		bool isRecruited;
 		MissionPosture posture;
 		IHealth health;
-		bool isLeftToPerson;
-
-		// Whether it was so when an enemy's mind control took it from the player, to whom it goes back in the end.
-		bool wasLeftToPerson;
 		bool wasInfiltrated;
 
 		// Whose the census has it as, or null before it is counted and once it no longer is.
@@ -104,7 +100,7 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>Whether a team may take the actor.</summary>
 		public bool CanJoin(MissionTeam team)
 		{
-			if (!self.IsInWorld || self.IsDead || !isRecruited || isLeftToPerson || posture == null || !posture.IsRecruited)
+			if (!self.IsInWorld || self.IsDead || !isRecruited || posture == null || !posture.IsRecruited)
 				return false;
 
 			if (Team != null && (!Team.Info.LetsMembersGo || Team.Info.Priority >= team.Info.Priority))
@@ -133,26 +129,6 @@ namespace OpenRA.Mods.YR.Traits
 			PartFromTeam();
 			if (!self.IsDead)
 				posture?.TakeDefault();
-		}
-
-		/// <summary>
-		/// Has the actor leave its team, if it is in one, and none take it any more: a person has ordered it about, or built
-		/// it. That ends once it is another house's, but for one that an enemy's mind control takes and lets go again.
-		/// </summary>
-		public void LeaveToPerson()
-		{
-			LeaveTeam();
-			isLeftToPerson = true;
-		}
-
-		/// <summary>
-		/// Whether what the player has come to own is theirs to command and no team's: what they control the mind of is, and
-		/// what is freed from another's control is again what it was. What a trigger gives them is not, though somebody else
-		/// may still hold its mind.
-		/// </summary>
-		public static bool IsLeftToPerson(bool isMastered, bool isFreed, bool wasLeft)
-		{
-			return isMastered || (isFreed && wasLeft);
 		}
 
 		/// <summary>Has the actor leave its team and the map, and no other team take it on its way.</summary>
@@ -225,19 +201,8 @@ namespace OpenRA.Mods.YR.Traits
 			Count(self.TraitOrDefault<Garrisonable>()?.TakenFrom ?? newOwner);
 			LeaveTeam();
 
-			// Whom the player's own units take over from another is theirs to order about, but not whom a trigger gives them.
-			// One that is freed, as by a controller of its own owner's, is what it was before.
-			var control = self.TraitOrDefault<MindControllable>();
-			var master = control?.Master;
-			var isFreed = control?.PendingOwner != null;
-			var isMastered = master?.Owner == newOwner;
-			if (oldOwner == mission.Human)
-				wasLeftToPerson = isLeftToPerson;
-
-			isLeftToPerson = newOwner == mission.Human && IsLeftToPerson(isMastered, isFreed, wasLeftToPerson);
-
 			// The actor's other traits have to hear of its new owner first.
-			var team = master?.TraitOrDefault<MissionActor>()?.Team;
+			var team = self.TraitOrDefault<MindControllable>()?.Master?.TraitOrDefault<MissionActor>()?.Team;
 			if (team != null)
 				self.World.AddFrameEndTask(_ => team.Teams.TakeOver(team, self));
 		}
@@ -321,8 +286,6 @@ namespace OpenRA.Mods.YR.Traits
 
 			successor.group = group;
 			successor.isRecruited = isRecruited;
-			successor.isLeftToPerson = isLeftToPerson;
-			successor.wasLeftToPerson = wasLeftToPerson;
 			successor.wasInfiltrated = wasInfiltrated;
 
 			var (tag, team) = (Tag, Team);

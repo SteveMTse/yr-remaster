@@ -77,16 +77,17 @@
      flies-on-spent            a plane that nothing will arm again leaves its target standing, looks for no other,
                                and goes on with its script;
      asks-each-of-a-type       of two tanks one is cut off on an island, and the other gets the enemy's vehicle;
-     leaves-persons-own        a team of the player's house takes neither whom a person has sent somewhere, not even
-                               once an enemy had taken them over for a while, nor whom they have built or taken over,
-                               only who has stood there from the start;
-     leaves-persons-yard       nor a construction vehicle that they have deployed and packed up again;
+     takes-persons-own         a team of the player's house takes the nearest of its house's as any other's does: whom
+                               the player has sent somewhere, trained or taken over, and whom an enemy had taken over
+                               for a while, but not one who has stood farther off from the start. Whom they train
+                               isn't meant for the team of another group that lacks one;
+     takes-persons-yard        and a construction vehicle that they have deployed and packed up again;
      breaches                  a team that goes for buildings that soldiers can hold destroys the enemy's bunker, and
                                leaves a vehicle alone that is nearer and can carry some;
      escorts-spent             a plane that nothing will arm again flies along with a tank that goes for a soldier;
      has-rank                  a soldier has the rank from the start that the map gives it;
-     takes-again-from-hunt     once a trigger has sent the whole house hunting, that one can still be taken;
-     keeps-stance              who was told to hold fire still does after the next order.
+     takes-again-from-hunt     once a trigger has sent the whole house hunting, one of them can still be taken;
+     keeps-stance              who was told to hold fire does so again after the next order, and once his team is over.
 
    The map's rules and weapons fix the numbers that the cases count on: how far each weapon reaches and what it does to
    the armour it meets here, and how strong, fast and heavy the units are.
@@ -995,43 +996,43 @@ AsksEachOfAType = function()
 end
 
 -- Whom the player has sent, built or taken over stand nearer to the team's waypoint than the one that it may take.
-LeavesPersonsOwn = function()
+TakesPersonsOwn = function()
 	TestMap.Report("has-rank", SpareSoldier.Level == 2 and OrderedSoldier.Level == 0, "it is " .. SpareSoldier.Level)
-	local place = CPos.New(98, -67)
-	local wasTaken
+	local spot, wasTold, wasTaken = SpareSoldier.Location, false, false
 	OrderedSoldier.PressStance("HoldFire")
-	OrderedSoldier.ClickAt(place)
+	OrderedSoldier.ClickAt(CPos.New(98, -67))
+	Mission.Force("called-elsewhere")
 	OwnBarracks.Produce("e1")
 	OwnYuri.ClickOn(TakenSoldier)
-	FreedSoldier.PressStance("HoldFire")
-	FreedSoldier.ClickAt(FreedSoldier.Location)
 	EnemyYuri.ClickOn(FreedSoldier)
 	Trigger.AfterDelay(2 * SettleDelay, function()
+		wasTold = OrderedSoldier.Stance == "HoldFire"
 		wasTaken = FreedSoldier.Owner == EnemyYuri.Owner
 		EnemyYuri.Kill()
 	end)
 
 	Trigger.AfterDelay(3 * SettleDelay, function()
 		Mission.Force("called-up")
-		WhenSet("leaves-persons-own", 361, function()
+		WhenSet("takes-persons-own", 361, function()
 			-- Those of another case came to the player far from here.
-			local own = Utils.Where(Player.GetPlayer("Tester").GetActorsByTypes({ "e1", "e2" }), function(a)
-				return a ~= SpareSoldier and a ~= OrderedSoldier and CellsFrom(a, place) < 20
-			end)
+			local trained = Utils.Where(Player.GetPlayer("Tester").GetActorsByType("e1"), function(a) return IsNear(a, 361) end)
+			local come = AreNear({ OrderedSoldier, TakenSoldier, FreedSoldier }, 361)
+			TestMap.Report("takes-persons-own", wasTaken and come and #trained == 1 and SpareSoldier.Location == spot,
+				"one was an enemy's for a while: " .. tostring(wasTaken) .. ", the three have come: " .. tostring(come) ..
+				", and with them " .. #trained .. " of those trained")
 
-			local stay = wasTaken and CellsFrom(OrderedSoldier, place) <= 1 and #own == 3 and
-				Utils.All(own, function(a) return not IsNear(a, 361) end)
-
-			TestMap.Report("leaves-persons-own", stay and IsNear(SpareSoldier, 361), #own + 1 .. " of the player's stay: " ..
-				tostring(stay) .. ", the other is " .. CellsFrom(SpareSoldier, Mission.Waypoint(361)) ..
-				" cells from its waypoint")
-			TestMap.Report("keeps-stance", OrderedSoldier.Stance == "HoldFire", "its stance is " .. OrderedSoldier.Stance)
-			Mission.Force("send-hunting")
-			Trigger.AfterDelay(1, function()
-				Mission.Force("called-again")
-				WhenSet("takes-again-from-hunt", 362, function()
-					TestMap.Report("takes-again-from-hunt", IsNear(SpareSoldier, 360), "it is " ..
-						CellsFrom(SpareSoldier, Mission.Waypoint(360)) .. " cells from where it was called")
+			Trigger.AfterDelay(SettleDelay, function()
+				TestMap.Report("keeps-stance", wasTold and OrderedSoldier.Stance == "HoldFire", "its stance is " ..
+					OrderedSoldier.Stance)
+				Mission.Force("send-hunting")
+				Trigger.AfterDelay(1, function()
+					Mission.Force("called-again")
+					WhenSet("takes-again-from-hunt", 362, function()
+						local called = Utils.Where({ OrderedSoldier, TakenSoldier, FreedSoldier, SpareSoldier }, function(a)
+							return IsNear(a, 360)
+						end)
+						TestMap.Report("takes-again-from-hunt", #called == 1, #called .. " have come")
+					end)
 				end)
 			end)
 		end)
@@ -1039,8 +1040,8 @@ LeavesPersonsOwn = function()
 end
 
 -- The one that has been a yard stands nearer to the team's waypoint.
-LeavesPersonsYard = function()
-	local case = "leaves-persons-yard"
+TakesPersonsYard = function()
+	local case = "takes-persons-yard"
 	local tester = Player.GetPlayer("Tester")
 	OwnMover.ClickOn(OwnMover)
 	local yards = function() return tester.GetActorsByType("gacnst") end
@@ -1052,7 +1053,7 @@ LeavesPersonsYard = function()
 			Mission.Force("moving-house")
 			WhenSet(case, 396, function()
 				local own = Utils.Where(movers(), function(a) return a ~= SpareMover end)[1]
-				TestMap.Report(case, IsNear(SpareMover, 396) and not IsNear(own, 396), "the player's is " ..
+				TestMap.Report(case, IsNear(own, 396) and not IsNear(SpareMover, 396), "the one that was a yard is " ..
 					CellsFrom(own, Mission.Waypoint(396)) .. " cells from the waypoint, the other " ..
 					CellsFrom(SpareMover, Mission.Waypoint(396)))
 			end)
@@ -1095,7 +1096,7 @@ WorldLoaded = function()
 		"chooses-building", "faces-scatters-panics", "visits-bases", "regroups-elsewhere", "visits-enemy", "fights-back",
 		"patrols", "flies-on-spent", "asks-each-of-a-type", "takes-again-from-hunt", "has-rank",
 		"ignores-attacks", "attacks-on-its-way",
-		"leaves-persons-own", "leaves-persons-yard", "breaches", "escorts-spent", "keeps-stance"
+		"takes-persons-own", "takes-persons-yard", "breaches", "escorts-spent", "keeps-stance"
 	})
 
 	TestMap.Look(CPos.New(72, -4))
@@ -1109,8 +1110,8 @@ WorldLoaded = function()
 			Lands, Rides, LosesTransport, RecruitsNearest, RecruitsByGroup, RecruitsByPriority, ReplacesLosses,
 			TagGoesWithTeam, ClickTakesOut, GuardsArea, HuntsUntilRecalled, EntersReactor, MansBunker, GarrisonsHouses,
 			EntersGrinder, GoesRound, ChangesHouse, SettlesAndVanishes, BreaksUp, GoesOnOffMap, ChoosesBuilding,
-			FacesScattersPanics, VisitsBases, VisitsEnemy, FightsBack, IgnoresAttacks, AttacksOnItsWay, LeavesPersonsOwn,
-			LeavesPersonsYard, Breaches, EscortsSpent, Patrols, FliesOnSpent, AsksEachOfAType
+			FacesScattersPanics, VisitsBases, VisitsEnemy, FightsBack, IgnoresAttacks, AttacksOnItsWay, TakesPersonsOwn,
+			TakesPersonsYard, Breaches, EscortsSpent, Patrols, FliesOnSpent, AsksEachOfAType
 		}, function(scene) scene() end)
 	end)
 end

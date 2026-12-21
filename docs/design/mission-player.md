@@ -272,9 +272,9 @@ reports an action for which there is neither.
   for, and that may be recruited at all. A team that still lacks some looks again every second, and takes what its
   house produces meanwhile. It starts its script once it is full. One that a house made by itself and that isn't full
   after `UnfilledTeamTime` is broken up, so that it doesn't keep others from being made.
-- **A person's units** are theirs: no team takes one that the person built, has given an order or has taken over by mind
-  control from another, nor what such a one becomes. One that an enemy's mind control took from them is theirs again once it is
-  freed. The units that the map or a trigger gives their house are taken as any other's.
+- **The player's units** are taken as any other house's, also one that they have built, sent somewhere or taken over by
+  mind control (D-217). Once a team of theirs has begun its script it takes nobody more, as in Red Alert's source, even
+  if its type replaces losses: whom they have ordered away from it stays away.
 - **Brought in** by `Reinforce` and its kin: every member is created on a free cell as near the waypoint as there is
   one, with the rank that the type asks for. Where the type wants it, the members that can carry others arrive with
   those that fit in them aboard. The team starts its script as soon as they are there, whatever it lacks.
@@ -804,7 +804,7 @@ How a mission's map, its rules, its players and its ground come from the player'
 | A house in the street is held by a side's soldiers | the triggers count it as whose it was before: a side is out of buildings although its soldiers still hold houses | test map |
 | A house is taken by another side while a soldier is on his way | he stays outside, and counts as through with his part | test map `garrison`, for one soldier |
 | A member turns into something else | that takes its place, with its tag | test map |
-| A person's unit turns into something else, or is taken over and freed | it stays theirs, and no team takes it | test map, where a yard can pack up |
+| A unit that the player has ordered about turns into something else, or is taken over and freed | a team takes it as any other | test map, where a yard can pack up |
 | A building that was captured or spied on turns into something else | it still counts as that | test map, where a yard can pack up |
 | A member is ordered elsewhere, or its way is cut short | it counts as through with its part | test map |
 | A member rides in another as a step begins | it goes where that goes, and the step doesn't wait for it | test map |

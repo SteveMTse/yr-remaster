@@ -2895,3 +2895,22 @@ import says so, for a building and for a type of the map's own that has its imag
 everybody a building whose rules of ours lack the trait. And ours shows a superweapon's building from
 the moment that it stands, also one that a map places, where ModEnc speaks only of one that is built
 or captured.
+
+## D-217 — A mission's teams take the player's units as any house's (2026-12-21, M8)
+Context: our teams left alone whatever the player had built, ordered about or taken over by mind
+control, so that no script would take a unit out of their hands. Nothing said that the original does
+so, and its missions go against it: they make teams of units that the player has trained or sent
+about, to have them flash while a hint speaks of them, to be told of their loss, or to sail off once
+their part is over. With our rule such a mission stops there. In the source of the first Red Alert,
+whether a unit may join a team hangs on the mission that it has, each of which allows it unless the
+game's rules say otherwise, and on the priority of the team that has it, and not on who commands it.
+An order of the player's takes it out of its team, and a team of the player's house looks for nobody
+more once it has been full.
+Decision: `MissionActor` no longer remembers what is left to the player. A team takes a unit
+whatever it is doing, also an engineer who is about to capture something. Of what a unit may be
+doing, only the postures of `MissionPosture.Unrecruited` keep it out of a team. A team of a house
+that the player commands takes nobody more once it has begun its script, as it does when it is full.
+Rejected: to spare the units that have an order just then. That source doesn't, and a hint for a
+soldier who is on his way would wait until he has arrived.
+Consequences: a script may call away a unit that the player is just using. Most have it flash or go
+on as it is.
