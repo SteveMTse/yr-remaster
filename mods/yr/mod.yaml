@@ -310,6 +310,7 @@ MapGrid:
 
 Music:
 	ra2|audio/music.yaml
+	yr|audio/imported/music.yaml
 
 FluentMessages:
 	common|fluent/common.ftl

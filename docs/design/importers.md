@@ -12,12 +12,14 @@ into git-ignored OpenRA data that the `yr` mod loads.
 ```
 Content/yr/*.mix ──(engine utility --extract)──▶ generated/extract/{rulesmd,artmd,rules,art}.ini, ra2md.csf,
                                                    {aimd,ai,soundmd,evamd}.ini for the missions (mission-player.md),
+                                                   thememd.ini for the music,
                                                    the theaters' *.ini for the tilesets,
                                                    and the SHP files of the listed buildings' animations
 generated/extract/ra2md.csf ──csf_to_fluent.py──▶ mods/yr/fluent/imported/game.ftl
 generated/extract/rulesmd.ini ──rules_from_ini.py + ini_mapping.toml──▶ mods/yr/{rules,weapons}/imported/values.yaml
 generated/extract/{rulesmd,soundmd}.ini ──sounds_from_ini.py + sounds.toml──▶
                                                    mods/yr/{audio/imported/voices,{rules,weapons}/imported/sounds}.yaml
+generated/extract/{thememd.ini,ra2md.csf} ──music_from_ini.py──▶ mods/yr/audio/imported/music.yaml
 Content/yr/*.mix ──tilesets.py (engine utility --extract, --tileset-import)──▶
                                                    mods/yr/tilesets/imported/*.yaml
 generated/extract/{rulesmd,artmd}.ini + *.shp ──civilian_buildings.py + civilian_buildings.toml──▶
@@ -28,7 +30,7 @@ Content/yr/*.mix ──ui_art.py + ui_art.toml (engine utility --extract, --png)
                                                    mods/yr/uibits/imported/{flags,radar-<suffix>}.png
 ```
 
-The sequences step is described in `m3a-rules.md`, the sounds step under "Sounds" below.
+The sequences step is described in `m3a-rules.md`, the sounds and the music steps under "Sounds" and "Music" below.
 
 The files of ours that the steps read (the mapping, the art list, the engine's index) are UTF-8, and
 one that isn't is named with the first byte at fault (`text_files.py`).
@@ -531,6 +533,26 @@ What it gives is in `announcements.md`; these are its rules.
 
 What the game's files lack is reported and stays as we wrote it; a count or a table it can't read
 stops the import.
+
+## Music: `music_from_ini.py`
+
+Upstream's list of music holds the first game's tracks. The expansion lists its own in `thememd.ini`, whose
+`[Themes]` names a section for each, and the engine finds their files in the archives of the game. So the import only
+writes entries for our list, which the music player and the missions' triggers go by:
+
+- An entry's key is the track's `Sound`, its file, in lower case. The two lists share no key now. Where they did, the
+  engine would merge the two entries: ours would give its title and, where it is hidden, take upstream's song out of
+  the music player, while upstream's `Filename`, if it had one, would still say which file plays.
+- Its title is the text of the string table's label that `Name` gives. One without a text has its key for a title.
+- One whose `Normal` is no, or that has no title of its own, is `Hidden`: the music player doesn't show it and never
+  picks it, but a mission can still play it.
+- Two tracks with one file are one entry, of the first that isn't hidden.
+- The entries keep the order of the game's list, since the music player shows them in it.
+
+A track without a section or a `Sound` is left out. The tool names it, and each that is hidden only for want of a
+title. Nothing needs the rest of what the list says: how long a track is (`Length`) the engine sees in the file. That a
+track starts over (`Repeat`), and from which mission on and for which side it is played (`Scenario`, `Side`), it has
+nothing for.
 
 ## UI art: `ui_art.py`
 

@@ -143,3 +143,8 @@ def parse_csf(data: bytes) -> CsfTable:
         raise CsfError(f"header says {string_count} strings, the table has {total}")
 
     return CsfTable(version=version, language=language, labels=tuple(labels))
+
+
+def texts_by_label(table: CsfTable) -> dict[str, str]:
+    """The table's texts by their labels in lower case, as the game looks them up."""
+    return {label.name.casefold(): label.strings[0].value for label in table.labels if label.strings}

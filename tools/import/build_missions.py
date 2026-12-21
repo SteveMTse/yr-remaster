@@ -38,7 +38,7 @@ import mission_rules
 import rules_from_ini
 import triggers_dump
 from conversions import ConversionError, ini_bool
-from csf import CsfError, CsfTable, parse_csf
+from csf import CsfError, parse_csf, texts_by_label
 from csf_to_fluent import message_keys
 from extract_game_files import ExtractError, Runner, UtilityError, extract, utility_stdout
 from ini import IniError, IniFile, read_ini
@@ -115,11 +115,6 @@ def load_list(text: str) -> tuple[str, list[Mission]]:
         if mission.side not in SIDES:
             raise BuildError(f"{mission.id}: no announcer is of the side {mission.side}")
     return names, missions
-
-
-def strings_of(table: CsfTable) -> dict[str, str]:
-    """The table's texts by their labels in lower case, as the game looks them up."""
-    return {label.name.casefold(): label.strings[0].value for label in table.labels if label.strings}
 
 
 def texts_of(mission: Mission, sources: Sources) -> mission_map.Texts:
@@ -282,7 +277,7 @@ def read_sources(names: str, missions: Sequence[Mission], dotnet: str, run: Runn
         sounds=read_ini(extracted / "soundmd.ini"),
         speeches=read_ini(extracted / "evamd.ini"),
         names=read_ini(extracted / names),
-        strings=strings_of(table),
+        strings=texts_by_label(table),
     )
 
 

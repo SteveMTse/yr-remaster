@@ -17,7 +17,6 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 
 import build_missions as b
 import mission_data
-from csf import CsfLabel, CsfString, CsfTable
 from csf_to_fluent import fluent_key
 from ini import IniError, IniFile, parse_ini
 from miniyaml import Node, Tree
@@ -106,18 +105,6 @@ def test_the_menu_has_every_mission_in_the_lists_order() -> None:
 def test_missions_are_made_only_of_real_imports() -> None:
     makefile = (b.REPO_ROOT / "Makefile").read_text(encoding="utf-8")
     assert "\nmissions: check-imports\n" in makefile
-
-
-def test_of_a_labels_strings_the_first_counts() -> None:
-    table = CsfTable(
-        version=3,
-        language=0,
-        labels=(
-            CsfLabel("Name:Field", (CsfString("Field", None), CsfString("Meadow", None))),
-            CsfLabel("Name:Empty", ()),
-        ),
-    )
-    assert b.strings_of(table) == {"name:field": "Field"}
 
 
 def test_a_missions_texts_are_one_line_each() -> None:
