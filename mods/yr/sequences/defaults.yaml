@@ -1,0 +1,16 @@
+# A muzzle flash has its muzzle's depth, so the gun's own barrel hid half of it, and the whole gun hid the flash of a shot
+# towards the viewer. It stands nearer the viewer by more than any gun on a turret of ours reaches, as the mutation does
+# (misc.yaml).
+^WithMachineGunMuzzle:
+	muzzle:
+		Offset: 0, 0, 56
+
+^WithCannonMuzzle:
+	muzzle:
+		Offset: 0, 0, 56
+	muzzle-2:
+		Offset: 0, 0, 56
+
+^WithFlakMuzzle:
+	muzzle:
+		Offset: 0, 0, 56
