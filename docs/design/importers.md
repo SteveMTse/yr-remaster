@@ -69,8 +69,8 @@ first, so the importer uses the first and counts the others in its summary.
 **Fluent keys.** `csf-` + the label lowercased, with every character outside
 `[a-z0-9_-]` replaced by `-` (`Name:E1` → `csf-name-e1`). CSF lookups ignore case,
 so lowercasing loses nothing. The prefix keeps the keys apart from the engine's
-and upstream's Fluent messages. Two labels that map to the same key are an error
-(the real table has none). Committed YAML, chrome and Lua refer to these keys only.
+and upstream's Fluent messages. Two labels that map to the same key are an error.
+Committed YAML, chrome and Lua refer to these keys only.
 
 **Fluent values.** Every value is written on one line, so Fluent's multi-line and
 indentation rules never apply. Characters Fluent would trim or treat as syntax
@@ -96,8 +96,7 @@ grew from:
 
 - Only LF ends a line; every CR is dropped. Each whole line is trimmed of ASCII
   whitespace (C `isspace`) before anything else. At the end of the file
-  `Read_Line` clears its buffer, so a last line that no LF ends is never read
-  (`artmd.ini` ends that way).
+  `Read_Line` clears its buffer, so a last line that no LF ends is never read.
 - Lines before the first header are ignored. A header line starts with `[` and
   contains `]`; the name is the text between, trimmed; the rest is ignored. A `[`
   line without `]` is an ordinary line, so the entries after it stay in the
@@ -108,25 +107,24 @@ grew from:
 - A key that appears twice in a section is added twice to an index that is then
   sorted with `qsort` and searched with `bsearch`, so the original doesn't define
   which one wins. Two equal values are harmless; two different values make the key
-  ambiguous, and reading it is an error naming both lines. (`rulesmd.ini` has no
-  such key.)
+  ambiguous, and reading it is an error naming both lines.
 - Bytes are decoded as Windows-1252, the files' code page.
 
-Three deliberate differences, because Red Alert 2's own files need them:
+Three deliberate differences, as Red Alert 2 may not read as Red Alert does:
 
-- Lines aren't cut at the original's 128 characters. One setting in `rulesmd.ini`
-  is longer, so the later games' limit is evidently larger.
+- Lines aren't cut at the original's 128 characters. What limit the later games have
+  isn't known, and a setting that loses its end would read as another.
 - A repeated section is merged into the first. The original indexes both copies
   the way it does repeated keys, so a key whose copies disagree is ambiguous here
-  too. (`artmd.ini` repeats one section, and its copies don't conflict.)
+  too.
 - Names are looked up by their exact spelling first, then by the one stored name
   that matches ignoring case. Red Alert's `Find_Section` and `Find_Entry` look up
-  a CRC of the exact bytes, but `rulesmd.ini` refers to some sections in another
-  letter case than their headers (seven weapons name their projectile that way,
-  and one general setting its warhead), and the game uses those references. Names
-  that differ only in case stay separate sections: `rulesmd.ini` has an infantry
-  type and a warhead spelled that way. Looking up a name that matches two stored
-  spellings only by case is an error.
+  a CRC of the exact bytes, but the later games' rules may refer to a section in
+  another letter case than its header, and the game uses such a reference. Names
+  that differ only in case stay separate sections. Looking up a name that matches
+  two stored spellings only by case is an error. Our rules know no letter case, so
+  of two weapons that only their case tells apart the first fills ours, and the
+  import reports that it doesn't read the other.
 
 ### What the importer may write
 

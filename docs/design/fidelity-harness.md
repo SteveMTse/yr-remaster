@@ -93,9 +93,9 @@ point); `FieldSaver.Save` whole (its dictionaries are lines of text meant for do
 | `overridden` | our value isn't the one the import writes: something after the import changes it |
 | `lost` | our rules have no such trait, warhead or field for a value the import writes, or for an ability that a flag leaves the type |
 | `left-out` | a section leaves a key out, and our rules say something else there than the original reads |
-| `unapplied` | a section has a key that a row of the mapping reads, but our actor or weapon lacks the place it goes to, so the import didn't use it |
+| `unapplied` | a section has a key that a row of the mapping reads, but the import didn't use it: our actor or weapon lacks the place it goes to, or the row isn't for types of that section's list |
 | `unmapped` | a section has a key that no row reads in a section of its kind; one finding for each kind and key, with the number of sections |
-| `unmatched` | a type of the game's lists with no actor of ours, or a weapon section (one with a `Warhead` key) with no weapon of ours |
+| `unmatched` | a type of the game's lists with no actor of ours, or a weapon section (one with a `Warhead` key) that fills no weapon of ours |
 | `unconverted` | a value the importer kept (its summary's `kept`): it didn't convert, or has no place |
 
 The first three come from each leaf the import writes: an actor's trait field, a weapon's field, a
@@ -170,7 +170,8 @@ The diff answers for four kinds of section of the game's rules:
   that has an actor of ours;
 - the section of each support power such a building names;
 - the section of each weapon of ours, the ones that the import makes for a gattling's stages included;
-- the section of the warhead such a weapon names.
+- the section of the warhead such a weapon names. A warhead may share its section with a country or a type
+  of the same name; that one's keys then count with the warhead's.
 
 ### What it doesn't cover
 

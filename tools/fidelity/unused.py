@@ -3,8 +3,10 @@
 
 The import records every key it uses (`ImportSummary.use`). This module sets the sections the diff answers
 for against that record: the listed types', their support powers', our weapons' and those weapons' warheads'.
-A key the import left unused is `unapplied` when a row of the mapping reads it in that kind of section, since
-our rules then lack the place it goes to, and `unmapped` when none does.
+A key the import left unused is `unapplied` when a row of the mapping reads it in that kind of section, and
+`unmapped` when none does. An `unapplied` one mostly has no place to go to in our rules, or stands in the
+section of a type that the row isn't for. A warhead that shares its section with a country or a type has that
+one's keys counted with its own.
 """
 
 from __future__ import annotations
@@ -16,16 +18,13 @@ from dataclasses import dataclass
 from findings import Finding, Verdict
 from ini import IniFile, IniSection
 from miniyaml import Node
-from rules_from_ini import Mapping, by_folded_name, listed_types
+from rules_from_ini import WARHEAD_KEY, Mapping, by_folded_name, listed_types, listed_weapons
 
 # What an `unmapped` finding calls the sections of each kind, which it counts rather than names.
 ACTOR_SECTIONS = "(actor sections)"
 POWER_SECTIONS = "(power sections)"
 WEAPON_SECTIONS = "(weapon sections)"
 WARHEAD_SECTIONS = "(warhead sections)"
-
-WARHEAD_KEY = "Warhead"
-"""The key that makes a section of the game's rules a weapon, for the importer as for the diff."""
 
 _POWER_KEYS = ("SuperWeapon", "SuperWeapon2")
 
@@ -116,11 +115,11 @@ def undiscounted(mapping: Mapping, actors: Iterable[str]) -> list[Finding]:
 def weapon_sections(
     rules: IniFile, weapons: dict[str, Node], unit_weapons: dict[str, tuple[str, ...]]
 ) -> Iterator[tuple[str, IniSection]]:
-    """Each weapon section of the rules (one with a Warhead key) with each weapon of ours that it fills: the
-    one of its name, then those of names of their own (`ImportSummary.unit_weapons`)."""
+    """Each weapon section of the rules that the import reads (`listed_weapons`) with each weapon of ours that
+    it fills: the one of its name, then those of names of their own (`ImportSummary.unit_weapons`)."""
     folded = by_folded_name(weapons, "weapon")
-    for section in rules.sections():
-        if WARHEAD_KEY not in section:
+    for section, rival in listed_weapons(rules):
+        if rival is not None:
             continue
         low = section.name.casefold()
         if low in folded:

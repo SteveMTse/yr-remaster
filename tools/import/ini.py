@@ -10,15 +10,15 @@ section without entries is not stored; and a key seen twice keeps its first valu
 or becomes ambiguous when the two texts differ, so reading it raises
 :class:`IniError`.
 
-Red Alert 2's own files need three deliberate differences from the original: lines
-are not cut at its 128-character limit; a repeated section is merged into the
+There are three deliberate differences, as Red Alert 2 may not read as Red Alert
+does: lines are not cut at its 128-character limit; a repeated section is merged into the
 first (the original indexes both copies and leaves which one a lookup finds
 undefined, so a key whose copies disagree is ambiguous); and names are looked up by
 their exact spelling first and then by a unique case-insensitive match.  EA's Red
-Alert source looks names up by a CRC of their exact bytes, but Red Alert 2's data
-refers to some sections in a different letter case than their headers (projectile
-names for example) and the game still finds them, while other sections differ only
-in case from each other and stay separate.
+Alert source looks names up by a CRC of their exact bytes, but the later games'
+rules may refer to a section in another letter case than its header, and the game
+uses such a reference.  Sections that differ only in case from each other stay
+separate.
 
 See docs/design/importers.md for the importer design notes.
 """

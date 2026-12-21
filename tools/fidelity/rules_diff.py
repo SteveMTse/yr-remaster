@@ -16,8 +16,8 @@ from findings import Finding, Verdict
 from ini import IniFile
 from left_out import left_out_keys
 from miniyaml import Node
-from rules_from_ini import Mapping, OwnKeys, by_folded_name, import_with_art, listed_types
-from unused import WARHEAD_KEY, undiscounted, unused_keys, weapon_sections
+from rules_from_ini import WARHEAD_KEY, Mapping, OwnKeys, by_folded_name, import_with_art, listed_types
+from unused import undiscounted, unused_keys, weapon_sections
 
 # One entry of the importer's summary: `[[table]] name ...`, a row of the mapping with the actor or weapon of
 # ours it is for; `[Section] Key=...` or `[Section] Key: ...`; `[Section]` followed by prose, whose first word

@@ -716,6 +716,15 @@ def test_main_names_a_file_that_is_not_utf8(
     assert not (tmp_path / "a.yaml").exists()
 
 
+def test_of_two_weapons_that_only_their_case_tells_apart_the_first_is_read() -> None:
+    rules = "[TGun]\nROF=9\nWarhead=TAP\n[TGUN]\nROF=5\nWarhead=TAP\n[TAP]\nWall=yes\n"
+    row = '\n[[weapon]]\nini = "ROF"\nfield = "ReloadDelay"\nconversion = "integer"\n'
+    _, weapon_tree, summary = _import_with(_TABLE_LISTS + row, rules, _index(actors={}))
+    assert weapon_tree["TGUN"]["ReloadDelay"] == "9"
+    assert "[TGUN]: not read, as only its case tells it from [TGun]" in summary.kept
+    assert (summary.weapons, summary.unmatched_weapons) == (1, 1)
+
+
 def test_rows_limited_to_lists_skip_types_from_other_lists() -> None:
     rules = "[InfantryTypes]\n1=THOPPER\n[AircraftTypes]\n1=TPLANE\n[THOPPER]\nSpeed=4\n[TPLANE]\nSpeed=9\n"
     index = _index(
