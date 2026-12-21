@@ -275,7 +275,7 @@ import.
 
 ### Breaks
 
-`build/breaks_m4f.py`, after M4d's runner, plays a copy of a map once for each break: rules
+A scratch script, after M4d's runner, plays a copy of a map once for each break: rules
 appended to the map's own that break what one case checks. The case must fail with a reason of
 its own, not as one that never ran, and the cases before it must still pass. 64 breaks, 62 of
 them caught. The report's first draft claimed 56 of 58 before twelve of them had been played; all
@@ -629,9 +629,9 @@ cannon's stand-ins as they are and tells of each stage's own reload. The bunker'
 wider than a cell. This report no longer claims breaks that had not been played. And one needless
 qualifier is gone.
 
-**Playing the fixed maps on the import found one more**, which no reviewer had: a beam with a
-minimum range longer than the hang distance drew a vehicle in to where it couldn't hit it, let it
-fall and lifted it again, over and over. The vehicle now hangs where the beam can still fire, and
+**One more came up as the fixed maps were played**, which no reviewer had: a beam whose minimum range
+is longer than the hang distance would draw a vehicle in to where it can't hit it, let it fall and lift
+it again, over and over. The vehicle now hangs where the beam can still fire, whatever its ranges, and
 the map pins its beams' minimum range (D-111).
 
 **Fourth round: changes required**, by a fourth reviewer, at `a2251f4`, where M4d's last commits had
@@ -685,6 +685,32 @@ findings, all done since:
 - **A bunker being sold hid its vehicle** for half a second, which those new rows had me film: its
   build-up, played backwards, was drawn over it. It lies under the vehicle now, as the plate does.
 - **`fidelity.md`** still gives M5a's tallies. M4g's last part renews it, for the whole of M4.
+
+### The pull requests' reviews
+
+On 18 and 19 December 2026 each of the five pull requests was read once more by a reviewer of its own. Part 1's
+was approved; the others needed changes. The branches were pushed by then, so the answers go up with those to
+the rest of the stack, in pull requests of their own on top of it.
+
+| Part | Finding | Answer |
+|------|---------|--------|
+| 1 | The dominator took a ship or a vehicle under repair, which then went on being repaired at its former owner's cost | What a unit does ends as the dominator takes it; `dominator-ends-repair` |
+| 1 | A gattling aboard a transport went on aiming at what had been in range where it boarded | Out of the world it doesn't count as aiming; `spins-down-aboard` |
+| 1 | Nothing tested what the gattling's rules refuse | `GattlingInfoTest` |
+| 1 | The dolphin and the squid answered a repair order with another voice than upstream's | Upstream's again |
+| 1 | The import could write a removal that an inherited one has made already, at which the engine stops | Refused as the import runs, with both names; tested |
+| 2 | The gattling cannon's gun floated above and behind its pedestal | Its own offset. A closer look found more ([gattling.md](../design/gattling.md), "Its look"): guns drawn beneath the pedestals that they stand on, muzzle flashes behind their own barrels, voxels drawn at another size than the original's (D-138), and a badly damaged pedestal that the ground covered. All mended, for upstream's buildings and tanks as well |
+| 2 | The Boomer had nothing that could hit a hover transport ashore | Such a transport is a target on water while it floats and a vehicle while it doesn't; two cases of `boomer` |
+| 2 | The note said that a frozen Boomer stays cloaked | Corrected: its cloak drops |
+| 2 | The Boomer fires without surfacing | Open: M5c settles it for every cloaked type |
+| 3 | A vehicle told to leave the bunker with nowhere to go stood in it without its bonus, and another was let in on top of it | It drives clear of the bunker before anything else, and the bunker waits for that; seven cases |
+| 3 | A vehicle that a temporal beam holds inside gave its place up as soon as it was told to move | It keeps its place until the beam lets go; `held-inside` |
+| 3 | ModEnc has a vehicle in a bunker out of reach of the shortest weapons | An open question of the note |
+| 4 | A terror drone could leap out of the beam that holds it | Its leap waits; the lint asks for it; `drone-does-not-leap` |
+| 4 | A chronoshift that waited for a vehicle's last step was lost when the beam took it | It happens; `shifted-in-its-step` |
+| 4 | A miner told to stop just before the beam took it went back to its harvest once it landed | It stays; `stopped-miner-stays` |
+| 4, 5 | Some sentences said more about the game's own files than our notes may (D-130) | Reworded |
+| 5 | The note on the beam promised that no vehicle is held on the ground for good | Narrowed: a robot tank that loses its control centre on its way out of the factory is (D-110) |
 
 ## Pull requests
 

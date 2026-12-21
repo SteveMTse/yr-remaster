@@ -182,6 +182,26 @@ The reviewer's summary of the last round:
 
 The five tests of line 6 and the fix of line 8 are in.
 
+### The pull requests' reviews
+
+On 19 December 2026 each of the three pull requests was read once more by a reviewer of its own, and all three
+needed changes. The branches were pushed by then, so the answers go up with those to the rest of the stack, in
+pull requests of their own on top of it.
+
+| Part | Finding | Answer |
+|------|---------|--------|
+| 1 | CREDITS.md gave half of the upscaler's checksum, and nobody for Scale2x | The whole checksum, and Andrea Mazzoleni |
+| 1 | The terrain files of five theatres aren't among the files that git and the commit hook refuse | With M11's branch, which rewrites that hook |
+| 2 | Larger tiles left gaps along the raised edges of slopes | Mended, and tested with slopes that rise each of the four ways beside their neighbours ([hd-art.md](../design/hd-art.md)). The sheet that Wenbo picked from shows flat ground only |
+| 2 | A tile without HD art among larger ones opens gaps around it | M6b draws a theatre's HD ground only if every file of it is there |
+| 2 | A damaged art file stopped the prototype without naming the file | Named |
+| 2, 3 | The tools could write over the original game's folder, into another checkout's tracked folders, and over a job's own source | All refused before anything is written |
+| 3 | A damaged picture from an upscaler that reported success counted as the art file's own fault | It counts as the upscaler's failure |
+| 3 | Two runs of the batch at once would each lose what the other noted, and a run cut short between a file and its note could take an old file for a new one | The second run is refused, and the old note goes before the new file comes |
+| 3 | With a limit on the files of a run, a run told to try failed files again never got past them | Forgetting the failures is a step of its own |
+| 3 | A power cut could still take a file that was noted as done, since a Mac's `fsync` leaves it in the disk's own cache | `F_FULLFSYNC` |
+| 3 | The memory was worked out for sheets of one size, whatever the mod sets | The mod's own size |
+
 ## Pull requests
 
 M6a comes to 6,468 changed lines of code and tests, more than half of them tests, so it goes up as three
