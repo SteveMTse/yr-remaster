@@ -2535,6 +2535,17 @@ Rejected: more tables in the rules import, whose index and outputs are others.
 Consequences: a sound's volume, range and priority stay the engine's, which has no fields for
 them in a voice set.
 
+## D-143 — One bot in three difficulties, and modules of ours for the Yuri side (2026-12-21, M5)
+Context: upstream has one bot. It knew no tech building, fired two of the powers, and could count
+neither a slave miner, which is two actors in turn, nor use a grinder.
+Decision: three bots share one set of lists. The easy one's production is slower and the brutal
+one's ore worth more. The engine's modules take tech buildings and aim every power that takes one
+cell, a lint checks the names of the powers' orders, and two modules of ours keep the number of
+slave miners and send taken units to the grinder ([bots.md](design/bots.md)).
+Rejected: a set of modules for each difficulty, which would repeat the long lists.
+Consequences: the bot between the easy and the brutal keeps upstream's type, `test`, which maps
+name. The chronosphere and the force shield stay unused by bots.
+
 ## D-144 — Build times come from the game's rules (2026-12-21, M5)
 Context: upstream sets one pace for everything by hand, thirds it in a shortage of power and
 speeds it up for further factories by a list of its own. The original's rules say each of these.

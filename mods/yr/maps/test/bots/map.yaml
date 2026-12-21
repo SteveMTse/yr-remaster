@@ -1,0 +1,146 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: the bots
+
+Author: YR Remaster (the Chrono Miner test map's ground: upstream ra2's Blank map by Matthias Mailänder, with two ore fields added)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Prey:
+		Name: Prey
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 2DB82D
+		LockSpawn: True
+		LockTeam: True
+		Enemies: Allied, Soviet, Yurian
+	PlayerReference@Easy:
+		Name: Easy
+		Bot: easy
+		Faction: america
+		Color: 3D8BFF
+	PlayerReference@Normal:
+		Name: Normal
+		Bot: test
+		Faction: america
+		Color: E0C030
+		Enemies: Prey, Easy, Earner, Brutal, Allied, Soviet, Yurian, Creeps
+	PlayerReference@Earner:
+		Name: Earner
+		Bot: test
+		Faction: america
+		Color: FFA040
+	PlayerReference@Brutal:
+		Name: Brutal
+		Bot: brutal
+		Faction: america
+		Color: FFFFFF
+	PlayerReference@Allied:
+		Name: Allied
+		Bot: test
+		Faction: america
+		Color: 80C0FF
+		Enemies: Prey
+	PlayerReference@Soviet:
+		Name: Soviet
+		Bot: test
+		Faction: russia
+		Color: FE1100
+		Enemies: Prey
+	PlayerReference@Yurian:
+		Name: Yurian
+		Bot: test
+		Faction: yuri
+		Color: 9030C0
+		Enemies: Prey
+
+Actors:
+	EasyFactory: gaweap
+		Owner: Easy
+		Location: 44,-30
+	EasyPower: gapowr
+		Owner: Easy
+		Location: 44,-22
+	NormalFactory: gaweap
+		Owner: Normal
+		Location: 44,-6
+	NormalPower: gapowr
+		Owner: Normal
+		Location: 44,2
+	EarnerRefinery: garefn
+		Owner: Earner
+		Location: 68,-22
+	BrutalRefinery: garefn
+		Owner: Brutal
+		Location: 80,18
+	Derrick: caoild
+		Owner: Neutral
+		Location: 30,6
+	Storm: gaweat
+		Owner: Allied
+		Location: 74,-60
+	AlliedAirport: caairp
+		Owner: Allied
+		Location: 82,-60
+	AlliedRadar: amradr
+		Owner: Allied
+		Location: 98,-60
+	AlliedPower: gapowr
+		Owner: Allied
+		Location: 92,-60
+	Curtain: nairon
+		Owner: Soviet
+		Location: 74,-48
+	SovietAirport: caairp
+		Owner: Soviet
+		Location: 82,-48
+	RadarTower: naradr
+		Owner: Soviet
+		Location: 92,-48
+	SovietPower: napowr
+		Owner: Soviet
+		Location: 98,-48
+	Silo: namisl
+		Owner: Soviet
+		Location: 106,-48
+	Dominator: yappet
+		Owner: Yurian
+		Location: 74,-36
+	Mutator: yagntc
+		Owner: Yurian
+		Location: 82,-36
+	YurianAirport: caairp
+		Owner: Yurian
+		Location: 90,-36
+	Sensor: napsis
+		Owner: Yurian
+		Location: 100,-36
+	YurianPower: yapowr
+		Owner: Yurian
+		Location: 106,-36
+
+Rules: yr|rules/test-map.yaml, rules.yaml

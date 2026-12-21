@@ -36,7 +36,7 @@ keys = [
 	"DefaultToGuardArea", "CloseRange", "CanPassiveAquire", "CanRetaliate", "OpportunityFire",
 	"DistributedFire", "VHPScan",
 ]
-reason = "The game's AI, scoring and idle-targeting hints; our units use OpenRA's targeting and our bots OpenRA's bot modules (M5e, M5f)."
+reason = "The game's AI, scoring and idle-targeting hints; our units use OpenRA's targeting and our bots OpenRA's bot modules and two of ours (`docs/design/bots.md`)."
 
 [[explained]]
 verdict = "unmapped"

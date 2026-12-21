@@ -1,0 +1,70 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, bots.lua
+	MissionData:
+		Briefing: Regression test for the three bots and their support powers. Runs by itself and writes its results to lua.log.
+
+# Each case is to see one thing that a bot does, so they build and attack nothing, and keep what the map gives them.
+# A bot looks for a building to take among the players it has no quarrel with, so map.yaml leaves Normal no such player
+# but the neutral one.
+Player:
+	-BaseBuilderBotModule@test:
+	-UnitBuilderBotModule@test:
+	-SquadManagerBotModule@test:
+	-SlaveMinerBotModule:
+	-GrinderBotModule:
+
+gapowr:
+	Power:
+		Amount: 2000
+
+napowr:
+	Power:
+		Amount: 2000
+
+yapowr:
+	Power:
+		Amount: 2000
+
+# The powers charge one after another, so that each finds its targets still standing. The storm and the missile come
+# first, before a drop puts soldiers of the bot's own beside a base, and the script lets each fire once: of the three
+# bases, two can fall to them. The mutator and the dominator come last, since they take the soldiers.
+gaweat:
+	WeatherControlSupportPower@LightningStorm:
+		ChargeInterval: 250
+
+namisl:
+	NukePower:
+		ChargeInterval: 250
+
+naradr:
+	AirstrikePower@spyplane:
+		ChargeInterval: 1000
+
+napsis:
+	SpawnActorPower@psychicreveal:
+		ChargeInterval: 1000
+
+amradr:
+	ParatroopersPower@paratroopers:
+		ChargeInterval: 1000
+
+nairon:
+	GrantExternalConditionPower@IRONCURTAIN:
+		ChargeInterval: 1000
+
+caairp:
+	ParatroopersPower@Allies:
+		ChargeInterval: 1000
+	ParatroopersPower@Soviets:
+		ChargeInterval: 1000
+	ParatroopersPower@Yuri:
+		ChargeInterval: 1000
+
+yagntc:
+	DetonateWeaponPower:
+		ChargeInterval: 1500
+
+yappet:
+	PsychicDominatorPower:
+		ChargeInterval: 2250

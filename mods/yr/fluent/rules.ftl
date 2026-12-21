@@ -7,6 +7,15 @@ faction-yuri =
     Takes enemies under mind control, mines ore
     with slaves and grinds units into money.
 
+bot-easy =
+    .name = Easy AI
+
+bot-normal =
+    .name = Normal AI
+
+bot-brutal =
+    .name = Brutal AI
+
 # Not an attribute of the base mod's actor-caairp, whose message would replace one of the same name here.
 actor-caairp-yuri-drop =
     A cargo plane drops initiates

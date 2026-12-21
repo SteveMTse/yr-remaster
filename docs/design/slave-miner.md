@@ -115,11 +115,11 @@ slaves out nor holds the miner in place.
 
 ### The AI
 
-The AI's miner count, [General] `AISlaveMinerNumber`, has a value per difficulty, and our
-bots get their difficulties in M5, so the count waits for M5, with a bot module of ours
-that keeps it (a DECISIONS entry). ModEnc says the original doesn't count a deployed miner,
-so its AI keeps adding miners, a quirk that module won't copy. Until then the test bot
-builds `YAREFN` as its refinery, and the miner seeks ore by itself. The engine's harvester
+A bot builds `YAREFN` as its first refinery, and a module of ours keeps the number of its
+miners (`bots.md`, D-143). The number is ours, the same for every difficulty: the original
+has a value for each, [General] `AISlaveMinerNumber`, which no row reads. ModEnc says the
+original doesn't count a deployed miner, so its AI keeps adding miners, a quirk that the
+module doesn't copy. The miner seeks ore by itself. The engine's harvester
 module orders idle harvesters, slaves among them, since they have a `Harvester`, and a
 player may select a slave and order it; an order that never ends, such as a guard, would
 take a slave out of `SlaveHarvest` for good. So an enslaved slave takes no order from a
@@ -130,8 +130,8 @@ it is freed.
 ### Sounds
 
 The freeing sound, `SlavesFreeSound`, and a slave's selection voice while it is enslaved,
-`VoiceSelectEnslaved`, name entries of the original's sound list, which no importer reads
-yet, so they wait for M5's sound import, as the other sounds of the original's own do. The
+`VoiceSelectEnslaved`, name entries of the original's sound list. The sound import (D-142)
+reads the voice, which a freed slave keeps; the freeing sound is still to be made. The
 deploy and undeploy sounds are the actors' own deploy sounds: ModEnc says the [AudioVisual]
 slave-miner deploy keys have no effect.
 
@@ -234,7 +234,7 @@ When the miner is destroyed its slaves are freed (ModEnc). They join the player 
 killed it and become ordinary infantry that may fight. With no player to blame, a death
 that no unit or only a non-combatant caused, they go to the neutral player. Slaves inside
 are put out at the wreck first. A slave carrying ore when it is freed keeps nothing: it no
-longer harvests. The freeing sound waits for M5 (Sounds).
+longer harvests. The freeing sound is still to be made (Sounds).
 
 ### Freed when the miner is sold
 
@@ -439,8 +439,8 @@ Filled in by the importer from Wenbo's rules, on the actors whose rules set the 
 - `Enslaves`: which unit is the miner's slave.
 - `Storage`: how much ore a harvester carries, as its `StoresResources` capacity.
 
-Left for M5: `SlavesFreeSound` and `VoiceSelectEnslaved`, which need the sound import, and
-`AISlaveMinerNumber`, which needs the bots' difficulties.
+Read since M5: `VoiceSelectEnslaved`, by the sound import. Not read: `SlavesFreeSound`, and
+`AISlaveMinerNumber`, for which the bots have a number of ours.
 
 Read by the importer from [General], not set on an actor:
 

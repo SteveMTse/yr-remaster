@@ -1,6 +1,10 @@
 # What an actor's armor is counts among what weapons can refuse to be aimed at (docs/design/weapons-by-armor.md, D-140).
 ^ExistsInWorld:
 	TargetableByArmor:
+	# The easy bot's units and buildings take longer to make (docs/design/bots.md, D-143).
+	ProductionTimeMultiplier@easybot:
+		Multiplier: 150
+		Prerequisites: bot.easy
 
 ^LowBridge:
 	TargetableByArmor:
