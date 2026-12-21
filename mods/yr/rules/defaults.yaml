@@ -247,14 +247,14 @@ dlph:
 	# The dolphin and the giant squid name the yards that repair them themselves, and are repaired as ships are.
 	-Repairable:
 	RepairableNear:
-		Voice: Move
+		Voice: Attack
 		RepairActors: gayard, nayard, yayard
 
 sqd:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	-Repairable:
 	RepairableNear:
-		Voice: Move
+		Voice: Attack
 		RepairActors: gayard, nayard, yayard
 
 # A force shield leaves the buildings under it unharmed for a while and tints them blue. Only buildings can take it,
