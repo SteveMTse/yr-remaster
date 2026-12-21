@@ -5,6 +5,8 @@ from __future__ import annotations
 import pathlib
 import subprocess
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -95,6 +97,33 @@ def test_realesrgan_native_scale(tmp_path: pathlib.Path) -> None:
     assert flag(fake.calls[0], "-n") == "realesr-animevideov3"
 
 
+def test_one_realesrgan_runs_at_a_time(tmp_path: pathlib.Path) -> None:
+    """Each takes a good part of the GPU's memory, however many workers the batch has."""
+    fake = FakeEsrgan()
+    at_work = []
+    most = 0
+
+    def slow(args: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+        nonlocal most
+        at_work.append(args)
+        most = max(most, len(at_work))
+        time.sleep(0.05)
+        at_work.pop()
+        return fake(args, **options)
+
+    def upscale(shade: int) -> list[Image]:
+        image = solid(1, 1, (shade, 0, 0, 255))
+        return realesrgan(
+            [image], model="realesr-animevideov3", scale=2, binary=BINARY, workdir=tmp_path, run=slow
+        )
+
+    with ThreadPoolExecutor(4) as pool:
+        assert [out[0] for out in pool.map(upscale, range(4))] == [
+            solid(2, 2, (shade, 0, 0, 255)) for shade in range(4)
+        ]
+    assert most == 1
+
+
 def test_realesrgan_arguments(tmp_path: pathlib.Path) -> None:
     """The binary gets its folders, model, scale, models folder and format."""
     fake = FakeEsrgan()
@@ -114,6 +143,10 @@ def test_realesrgan_arguments(tmp_path: pathlib.Path) -> None:
             "4",
             "-m",
             str(BINARY.parent / "models"),
+            "-t",
+            "100",
+            "-j",
+            "1:1:1",
             "-f",
             "png",
         ]

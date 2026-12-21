@@ -8,6 +8,8 @@ git-ignored `generated/hd/`.
 from __future__ import annotations
 
 import contextlib
+import fcntl
+import os
 import pathlib
 import subprocess
 import tempfile
@@ -22,6 +24,10 @@ MODEL_SCALES = {
     "realesrgan-x4plus-anime": (4,),
     "realesr-animevideov3": (2, 3, 4),
 }
+
+# Real-ESRGAN takes a picture apart into tiles of this many pixels, one at a time. Its own choice goes by the
+# Mac's memory, so another Mac would make other files, and it leaves little of that to anything else.
+TILE = 100
 
 # A program that works on one file's frames for longer than this many seconds hangs.
 TIME_LIMIT = 3600
@@ -50,6 +56,17 @@ def _new_folder(workdir: pathlib.Path) -> Iterator[pathlib.Path]:
     workdir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=workdir) as folder:
         yield pathlib.Path(folder)
+
+
+@contextlib.contextmanager
+def _turn(workdir: pathlib.Path) -> Iterator[None]:
+    """Wait until no other process is in here with this `workdir`. The system lets go for one that dies."""
+    folder = os.open(workdir, os.O_RDONLY)
+    try:
+        fcntl.flock(folder, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(folder)
 
 
 def _read_upscaled(name: str, path: pathlib.Path, image: Image, scale: int) -> Image:
@@ -100,7 +117,8 @@ def realesrgan(
     workdir: pathlib.Path,
     run: Runner = subprocess.run,
 ) -> list[Image]:
-    """`images` upscaled by `scale` with a Real-ESRGAN model, in one run of the binary over a folder."""
+    """`images` upscaled by `scale` with a Real-ESRGAN model, in one run of the binary over a folder. Of all
+    that share a `workdir`, one binary runs at a time, as each takes a good part of the GPU's memory."""
     if model not in MODEL_SCALES:
         raise ValueError(f"unknown model {model}")
     if scale not in (2, 4):
@@ -124,10 +142,15 @@ def realesrgan(
             str(native),
             "-m",
             str(binary.parent / "models"),
+            "-t",
+            str(TILE),
+            "-j",
+            "1:1:1",
             "-f",
             "png",
         ]
-        _run_tool(run, model, args)
+        with _turn(workdir):
+            _run_tool(run, model, args)
         upscaled = [
             _read_upscaled(model, out_dir / f"{i:05d}.png", image, native) for i, image in enumerate(images)
         ]
