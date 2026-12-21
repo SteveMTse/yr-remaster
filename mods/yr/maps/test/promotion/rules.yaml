@@ -1,0 +1,49 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, promotion.lua
+	MissionData:
+		Briefing: Regression test for promotion. Runs by itself and writes its results to lua.log.
+
+# The rifleman is trained: each rank stands at once and twice the worth he has to destroy. The ranks' bonuses to
+# firepower differ, and he heals from the first rank, as a type whose abilities say so.
+e1:
+	GainsExperience:
+		ExperienceModifier: 300
+	GainsExperienceMultiplier@trainable:
+		Modifier: 100
+	FirepowerMultiplier@VETERAN:
+		Modifier: 150
+	FirepowerMultiplier@ELITE:
+		Modifier: 200
+	ChangesHealth@ELITE:
+		RequiresCondition: rank-veteran
+		Delay: 10
+	Health:
+		HP: 1000
+
+# The conscript isn't trained, as one whose section says Trainable=no.
+e2:
+	GainsExperience:
+		ExperienceModifier: 300
+	GainsExperienceMultiplier@trainable:
+		Modifier: 0
+
+# What they destroy: a civilian is worth all but one of what a rank takes, an engineer the one that is left.
+civ1:
+	Valued:
+		Cost: 299
+	Health:
+		HP: 1
+
+engineer:
+	Valued:
+		Cost: 1
+	Health:
+		HP: 1
+
+# A target that outlives every shot, and takes it whole.
+civ2:
+	Health:
+		HP: 10000
+	Armor:
+		Type: None
