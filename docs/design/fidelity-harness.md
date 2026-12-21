@@ -142,8 +142,10 @@ reason. An entry names its `verdict` and at least one of `subject` (an actor, we
 `unmapped`, the kind of section), `path` (`Trait.Field`, dotted further for a dictionary; a trailing
 `.*` takes every path below it) and `key` (an INI key name); `subjects` and `keys` list several names
 one reason covers. An entry that names only its verdict is refused, since it would also cover findings
-nobody has looked at. A key may be a pattern, `*` standing for any text, and matches ignoring case, as
-the diff counts keys. A key of `*` or a path of `.*` alone is refused too, as it names every one. The
+nobody has looked at. So is one that names only what all its verdict's findings share: the kind of
+section for `unmapped`, which must name a key, and the `Warhead` key for `unmatched`, which must name a
+subject. A key may be a pattern, `*` standing for any text, and matches ignoring case, as the diff
+counts keys. A key of `*` or a path of `.*` alone is refused too, as it names every one. The
 committed families take no key that a row of the mapping reads, nor two of them the same one, which
 tests check: were the row to go, the family would hide it. The keys that the import reads for a few
 types only (`Image`, a weapon's `Speed` and the keys that name a unit's weapons, for a gattling's stages
