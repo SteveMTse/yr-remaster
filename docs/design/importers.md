@@ -345,7 +345,9 @@ parser, and our tools stay dependency-free.
   says what that leaves to M5. The engine refuses to remove a trait that such a removal has
   already taken away, so the import follows each actor's own keys in the order in which the
   engine merged them, which its index gives (`own`), and writes a removal only where the actor
-  still has the trait (D-103).
+  still has the trait (D-103). Where a removal of our own rules is left without its trait that
+  way, be it in a template that no list names, the import stops and names both, as the rules
+  wouldn't load.
 - **Buildings open to control** (`[[flag_inherit]]`): the original makes a building immune
   to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
   section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under
@@ -363,7 +365,8 @@ parser, and our tools stay dependency-free.
   rules lack is written as one that inherits its stand-in's weapon, and the `[[weapon]]` rows fill it
   as they fill one of ours. A count, a stage's end or a weapon that is missing or can't be read keeps
   the stand-ins, whole, since half a gattling would be worse; a rate, or an elite unit's stage ends,
-  keeps our hand-written value alone. Each is reported.
+  keeps our hand-written value alone. Each is reported. A gattling of ours that inherits another one is
+  refused: it would keep the other's later stages, and the stand-ins can't go twice.
 - **The psychic dominator** (`[[general]]`, `[[general_weapon]]`, D-059): its keys live in
   `[General]`, which no actor's section names. `DominatorCaptureRange` and
   `DominatorFireAtPercentage` go to the `CaptureRange` and `FirePercentage` of every

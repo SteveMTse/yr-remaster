@@ -1342,7 +1342,8 @@ def _import_actor_weapons(
 class _ResolvedTraits:
     """Whether a rules node has a trait once the import's removals are merged, found as the engine's
     ResolveInherits finds it: in order, an Inherits key adds the trait if the parent keeps it after its own
-    removal, the trait's key adds it and its removal takes it away (D-103)."""
+    removal, the trait's key adds it and its removal takes it away (D-103). A hand-written removal that the
+    import's leave nothing to take away is an error, as it is to the engine."""
 
     own: OwnKeys
     asked: dict[str, set[str]]
@@ -1368,10 +1369,23 @@ class _ResolvedTraits:
             elif key == trait:
                 present = True
             elif key == f"-{trait}":
+                if not present:
+                    raise RulesImportError(
+                        f"{name} removes {trait}, which the import has taken off all that it inherits:"
+                        " take the removal out of our rules"
+                    )
                 present = False
         self._resolving.discard((name, trait))
         self._found[(name, trait)] = present
         return present
+
+    def check_own_removals(self) -> None:
+        """Raise RulesImportError if the import's removals leave a hand-written one nothing to take away."""
+        taken = {f"-{trait}": trait for traits in self.asked.values() for trait in traits}
+        for name, keys in self.own.items():
+            for key, parent in keys:
+                if parent is None and key in taken:
+                    self.before_removal(name, taken[key])
 
     def after_removal(self, name: str, trait: str) -> bool:
         """Whether the node has the trait once the import's removals are merged. Its own removal comes after
@@ -1419,7 +1433,8 @@ def _import_removals(
     unused.
 
     A removal is written only for a trait the actor still has once the removals of the actors it inherits are
-    merged: the engine refuses an override for a trait the actor no longer has (D-103). Without the index's
+    merged: the engine refuses an override for a trait the actor no longer has (D-103), and so is a
+    hand-written removal refused here that the import's would leave without its trait. Without the index's
     own keys, the actor's resolved hand-written rules say whether it has the trait.
 
     The result tells the rows imported later which traits the removals leave.
@@ -1443,6 +1458,7 @@ def _import_removals(
                     asked.setdefault(actor_key, set()).add(trait)
 
     resolved = _ResolvedTraits(own, asked)
+    resolved.check_own_removals()
     for actor_key, section, node, flag_key, trait, removes in decisions:
         has = resolved.before_removal(actor_key, trait) if actor_key in own else trait in node.nodes
         if removes and has:
@@ -2069,6 +2085,7 @@ def _import_gattlings(
     *,
     actor_tree: Tree,
     weapon_tree: Tree,
+    own: OwnKeys,
 ) -> dict[str, tuple[str, str]]:
     """Import the gattling of each mapped actor whose section gives the row's flag (D-101).
 
@@ -2077,9 +2094,13 @@ def _import_gattlings(
     weapons it generated for stage weapons our rules don't define, by the INI weapon's folded name: the key
     each was written under and the stand-in weapon it inherits, which `_import_weapons` fills from the INI
     weapon as one of ours.
+
+    A gattling that inherits another is refused: it would keep the other's later stages, and the engine
+    refuses to remove stand-ins that the other's import has taken away.
     """
     folded = by_folded_name(weapons, "weapon")
     generated: dict[str, tuple[str, str]] = {}
+    written: set[str] = set()
     for actor_key, section, node in _mapped_actors(rules, mapping, actors):
         for row in mapping.gattlings:
             flag = section.get(row.flag)
@@ -2108,6 +2129,11 @@ def _import_gattlings(
                 generated=generated,
                 summary=summary,
             )
+            written.add(actor_key)
+
+    for actor_key in sorted(written):
+        for other in sorted(_inherited(own, actor_key) & written):
+            raise RulesImportError(f"{actor_key} inherits {other}, and the import gives both their stages")
     return generated
 
 
@@ -3627,7 +3653,14 @@ def import_rules(
     _import_powers(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     _import_bonus(rules, mapping, actors, actor_tree, summary)
     generated = _import_gattlings(
-        rules, mapping, actors, weapons, summary, actor_tree=actor_tree, weapon_tree=weapon_tree
+        rules,
+        mapping,
+        actors,
+        weapons,
+        summary,
+        actor_tree=actor_tree,
+        weapon_tree=weapon_tree,
+        own=own or {},
     )
     summary.unit_weapons = _unit_weapon_aliases(rules, mapping, actors, weapons, summary)
     _import_weapons(
