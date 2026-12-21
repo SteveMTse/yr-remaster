@@ -284,7 +284,8 @@ parser, and our tools stay dependency-free.
   as they are. An unlisted building that gives a size of its own keeps it and its shapes,
   as does a listed one whose rules give its art's size already. `Foundation=Custom`, a size
   it can't read, or a missing art section or `Foundation` is reported, and the building
-  keeps what its rules give.
+  keeps what its rules give. The rubble that a building leaves (`<building>.rubble`) takes the size its
+  building gets from the art, with cells that units may cross, so that its image lies where the building's stood.
 - **A leap's speed** (`[[actor_weapon]]`): a dog or a terror drone leaps as its own
   weapon's projectile, so its `AttackLeap` takes `Speed` from the section of the weapon it
   names with `Primary`. As with an `[[actor]]` row, only an actor whose resolved rules have
@@ -438,6 +439,14 @@ parser, and our tools stay dependency-free.
   `OccupyDamageMultiplier`, `OccupyROFMultiplier` and `OccupyWeaponRange` go to every
   soldier's bonuses and reach. A building whose section clears `ClickRepairable` loses its
   repairs.
+- **Tech buildings** (`[[general]]`, `[[general_types]]`, D-141, `design/tech-buildings.md`): a
+  `[[general]]` row reads how much a mended actor gets back and how often. A `[[general_types]]` row
+  turns `[General]`'s lists of types into a trait's list of our actors: whom a paradrop drops, each as
+  often as a second key counts, and what a secret lab may hold. A type we have no actor for is left
+  out and reported.
+- **Speeds over land** (`[[land_speed]]`, D-145): each land type's section gives a percentage for every
+  kind of movement, and a row gives one kind's to our locomotors, for the terrain types they list. One
+  that the original closes, with 0, keeps our speed.
 - **Effect animations** (`[[effect]]` of `art_sequences.toml`, D-126): an effect's image
   takes the animation that a rules key names, or a particle of that animation's chain, as
   its one sequence (`effect_sequences.py`). The virus's death, its two puffs and the drain
@@ -457,6 +466,7 @@ then.
 | `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream uses for 30 of 31 ground units and most aircraft. The original's movement formula couldn't be confirmed from a primary source; check it in M5's fidelity pass |
 | projectile `Speed` (`AttackLeap.Speed`) | `WDist` per tick | × 4; a negative one is refused | a projectile's speed is in leptons per frame (ModEnc), a lepton is 4 `WDist` as above, and a frame is a tick |
 | percentages (`Verses`) | integer percent | `N%` → N; a plain decimal is a fraction, × 100 and rounded half up to a whole percent | `FIXED.CPP` `Set_ASCII` |
+| announcer's event (`CaptureEvaEvent`) | notification | `EVA_Name` → `Name` | our notifications carry the event's name without its prefix |
 | whole percentage (`DominatorFireAtPercentage`) | integer percent | `N` or `N%` → N, from 0 to 100; a fraction is refused | the key is written as a whole number, which reading it as a fraction would make a hundred times too large |
 | `Strength`, `Cost`, `Damage`, `Power` | same | × 1 | same units; negative damage heals in both |
 | time in minutes (`RechargeTime`) | ticks | × 1500, rounded half up | **calibrated, not derived**: the factor upstream uses for every power whose RA2 time it kept, one minute at the default 40 ms tick |

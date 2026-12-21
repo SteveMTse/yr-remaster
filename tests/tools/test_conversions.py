@@ -261,6 +261,7 @@ def test_conversions_by_name() -> None:
         "build_duration",
         "factory_paces",
         "csf_key",
+        "announcement",
         "actor_name",
         "pitch",
         "launch_pitch",
@@ -307,6 +308,17 @@ def test_factory_paces() -> None:
 def test_factory_paces_rejects(text: str) -> None:
     with pytest.raises(c.ConversionError):
         c.factory_paces(text)
+
+
+def test_announcement() -> None:
+    assert c.announcement(" EVA_UnitLost ") == "UnitLost"
+    assert c.announcement("eva_UnitLost") == "UnitLost"
+
+
+@pytest.mark.parametrize("text", ["", "UnitLost", "EVA_", "EVA_Unit Lost"])
+def test_announcement_rejects(text: str) -> None:
+    with pytest.raises(c.ConversionError, match="announcer's event"):
+        c.announcement(text)
 
 
 @pytest.mark.parametrize(

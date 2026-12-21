@@ -1193,6 +1193,26 @@ def _footprints(
     return _plain(tree), summary
 
 
+def test_the_rubble_of_a_building_drawn_from_its_art_takes_its_size_and_lets_units_pass() -> None:
+    """Rubble of another size would show the building's image beside where the building stood."""
+    rules = "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n"
+    actors = {
+        "tplant": _node(Building=_node(Dimensions=_node("1,1"))),
+        "tplant.rubble": _node(Building=_node(Dimensions=_node("1,1"), Footprint=_node("="))),
+    }
+    size = {"Building": {"Footprint": "=== ===", "Dimensions": "3,2"}}
+    tree, _ = _footprints(rules, _ART, actors, drawn={"tplant": "TPLANTART"})
+    assert tree["tplant.rubble"] == size
+    tree, _ = _footprints(rules, _ART, actors)
+    assert tree["tplant.rubble"] == size, "a building that only grows to its art's size"
+    actors["tplant"] = _node(Building=_node(Dimensions=_node("3,2")))
+    tree, _ = _footprints(rules, _ART, actors, drawn={"tplant": "TPLANTART"})
+    assert tree == {"tplant.rubble": size}, "a building that had its art's size already"
+    actors["tplant.rubble"] = _node(Health=_node())
+    tree, _ = _footprints(rules, _ART, actors, drawn={"tplant": "TPLANTART"})
+    assert tree == {}, "what a building leaves that is no building itself has no size"
+
+
 def test_a_building_without_a_size_takes_it_from_its_images_art() -> None:
     """Without a size the engine would place the building on one cell."""
     rules = "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n"

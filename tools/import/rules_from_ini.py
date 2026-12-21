@@ -80,6 +80,8 @@ _FLAG_INHERIT_ROW_KEYS = frozenset({"ini", "list", "inherits_if", "default", "ke
 
 _GENERAL_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 _GENERAL_ROW_OPTIONAL = frozenset({"with_trait", "section", "actor"})
+_GENERAL_TYPES_ROW_KEYS = frozenset({"keys", "trait", "field"})
+_GENERAL_TYPES_ROW_OPTIONAL = frozenset({"counts", "having"})
 # How a `[[general]]` row that names an actor asks for every instance of a trait.
 _EVERY_INSTANCE = "@*"
 _LAND_SPEED_ROW_KEYS = frozenset({"key", "locomotors"})
@@ -352,6 +354,23 @@ class GeneralRow:
 
 
 @dataclass(frozen=True)
+class GeneralTypesRow:
+    """An actor field that names actors, read from keys of `[General]` that list types (D-141).
+
+    Every mapped actor with exactly `trait` takes our actors for the types that `keys` list, one key after
+    another, as `field`: whom a paradrop drops, what a secret lab may hold. `counts` names a key that gives a
+    number for each type in turn, how many times the field names it. A type we have no actor for, or whose
+    actor lacks the trait `having`, is left out and reported.
+    """
+
+    keys: tuple[str, ...]
+    trait: str
+    field: str
+    counts: str | None = None
+    having: str | None = None
+
+
+@dataclass(frozen=True)
 class LandSpeedRow:
     """How fast a kind of movement goes over each kind of land (D-145).
 
@@ -497,6 +516,7 @@ class Mapping:
     occupant_power_rows: tuple[OccupantPowerRow, ...] = ()
     flag_inherit_rows: tuple[FlagInheritRow, ...] = ()
     general_rows: tuple[GeneralRow, ...] = ()
+    general_types_rows: tuple[GeneralTypesRow, ...] = ()
     land_speed_rows: tuple[LandSpeedRow, ...] = ()
     general_weapon_rows: tuple[GeneralWeaponRow, ...] = ()
     range_bonus_rows: tuple[RangeBonusRow, ...] = ()
@@ -891,6 +911,26 @@ def _general_rows(data: dict[str, object]) -> tuple[GeneralRow, ...]:
     return rows
 
 
+def _general_types_rows(data: dict[str, object]) -> tuple[GeneralTypesRow, ...]:
+    """Read the [[general_types]] table out of the mapping table."""
+    rows: list[GeneralTypesRow] = []
+    for where, entry in _entries(data, "general_types", _GENERAL_TYPES_ROW_KEYS, _GENERAL_TYPES_ROW_OPTIONAL):
+        keys = _names(entry, "keys")
+        counts = _text(entry, "counts", where) if "counts" in entry else None
+        if counts is not None and len(keys) != 1:
+            raise RulesImportError(f"{where}: counts needs exactly one key to count the types of")
+        rows.append(
+            GeneralTypesRow(
+                keys=keys,
+                trait=_text(entry, "trait", where),
+                field=_text(entry, "field", where),
+                counts=counts,
+                having=_text(entry, "having", where) if "having" in entry else None,
+            )
+        )
+    return tuple(rows)
+
+
 def _land_speed_rows(data: dict[str, object]) -> tuple[LandSpeedRow, ...]:
     """Read the [[land_speed]] table out of the mapping table."""
     return tuple(
@@ -1010,6 +1050,7 @@ def load_mapping(text: str) -> Mapping:
         "occupant_power",
         "flag_inherit",
         "general",
+        "general_types",
         "land_speed",
         "general_weapon",
         "range_bonus",
@@ -1048,6 +1089,7 @@ def load_mapping(text: str) -> Mapping:
         occupant_power_rows=_occupant_power_rows(parsed, known_lists),
         flag_inherit_rows=_flag_inherit_rows(parsed, known_lists),
         general_rows=_general_rows(parsed),
+        general_types_rows=_general_types_rows(parsed),
         land_speed_rows=_land_speed_rows(parsed),
         general_weapon_rows=_general_weapon_rows(parsed),
         range_bonus_rows=_range_bonus_rows(parsed),
@@ -2421,6 +2463,46 @@ def _import_general_actor(
     summary.kept.append(f"{actor}: no {missing}, so [{row.section}] {row.ini} sets nothing")
 
 
+def _import_general_types(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+    *,
+    traits: _ResolvedTraits,
+) -> None:
+    """Write each `[[general_types]]` row's list of our actors into the actors that have its trait.
+
+    A row whose keys list none of our actors, or whose trait no actor has, sets nothing, which the import
+    says.
+    """
+    general = rules.section("General")
+    if general is None:
+        if mapping.general_types_rows:
+            summary.kept.append("[General]: missing, so the lists of types that it gives stay hand-written")
+        return
+    for row in mapping.general_types_rows:
+        names = _general_types(general, row, actors, summary)
+        if not names:
+            summary.kept.append(
+                f"[General] {', '.join(row.keys)}: gives none of our actors, so {row.trait} keeps its"
+                f" {row.field}"
+            )
+            continue
+        sets_one = False
+        for actor_key, _, node in _mapped_actors(rules, mapping, actors):
+            trait_node = traits.left(actor_key, node, row.trait)
+            if trait_node is not None:
+                sets_one = True
+                current = _current(trait_node, row.field)
+                _store(tree, (actor_key, row.trait, row.field), ", ".join(names), current, summary)
+        if not sets_one:
+            summary.kept.append(
+                f"[General] {', '.join(row.keys)}: no mapped actor has {row.trait}, so it sets nothing"
+            )
+
+
 # The section of the original's land type for each terrain type of ours. A bridge and a dirt road are roads,
 # and our ore and gems its two resources, the second of which it calls weeds.
 _LAND_TYPES = {
@@ -2468,6 +2550,60 @@ def _import_land_speeds(
                 elif text is not None:
                     path = (_WORLD, trait, "TerrainSpeeds", terrain)
                     _store(tree, path, text, current.value, summary)
+
+
+def _general_types(
+    general: IniSection, row: GeneralTypesRow, actors: dict[str, Node], summary: ImportSummary
+) -> list[str]:
+    """The names of our actors for the types a `[[general_types]]` row's keys list, each as often as its count
+    says."""
+    folded = by_folded_name(actors, "actor")
+    counts = _general_counts(general, row, summary)
+    names: list[str] = []
+    for key in row.keys:
+        value = general.get(key)
+        if value is None:
+            summary.kept.append(f"[General] {key}: missing, so it adds nothing to {row.trait}")
+            continue
+        summary.use(general, key)
+        types = _list(value)
+        if counts and len(counts) != len(types):
+            summary.kept.append(
+                f"[General] {row.counts}: {len(counts)} numbers for the {len(types)} types of {key}, so a"
+                " type without one counts once"
+            )
+        for place, type_name in enumerate(types):
+            actor_key = folded.get(type_name.casefold())
+            if actor_key is None or (row.having is not None and row.having not in actors[actor_key].nodes):
+                lacks = "no actor of ours" if actor_key is None else f"its actor has no {row.having}"
+                summary.kept.append(f"[General] {key}: {type_name} left out of {row.trait}, {lacks}")
+                continue
+            names += [actor_key] * (counts[place] if place < len(counts) else 1)
+    return names
+
+
+def _list(value: IniValue) -> list[str]:
+    """The entries of a comma list. The original skips the empty ones."""
+    return [part for part in (entry.strip() for entry in value.text.split(",")) if part]
+
+
+def _general_counts(general: IniSection, row: GeneralTypesRow, summary: ImportSummary) -> list[int]:
+    """The numbers of a `[[general_types]]` row's `counts` key, or none where the row names no such key. Where
+    the files lack it or one of them isn't a whole number, there are none either, which the import reports."""
+    if row.counts is None:
+        return []
+    value = general.get(row.counts)
+    if value is None:
+        summary.kept.append(f"[General] {row.counts}: missing, so each type counts once")
+        return []
+    summary.use(general, row.counts)
+    parts = _list(value)
+    if not parts or not all(part.isdecimal() for part in parts):
+        summary.kept.append(
+            f"[General] {row.counts}={value.text}: not whole numbers, so each type counts once"
+        )
+        return []
+    return [int(part) for part in parts]
 
 
 def _first_value(section: IniSection, keys: tuple[str, ...]) -> IniValue | None:
@@ -2924,7 +3060,10 @@ def import_footprints(
                 summary.kept.append(f"{actor_key}: drawn from its art's foundation, but it is no building")
                 continue
             size = _foundation(rules, art, type_name, summary, listed[1])
-            if size is None or _current_dimensions(node) == footprints.dimensions(*size):
+            if size is None:
+                continue
+            if _current_dimensions(node) == footprints.dimensions(*size):
+                _store_rubble_size(tree, f"{actor_key}.rubble", actors, size, summary)
                 continue
         covered = _exits_covered(node, size, actor_key)
         if covered:
@@ -2934,6 +3073,7 @@ def import_footprints(
             )
             continue
         _store_size(tree, actor_key, node, size, summary)
+        _store_rubble_size(tree, f"{actor_key}.rubble", actors, size, summary)
     for image, _ in sorted(drawn.values()):
         summary.kept.append(
             f"{image}: drawn from its art's foundation, but no building of BuildingTypes, so nothing sizes it"
@@ -2981,6 +3121,19 @@ def _store_size(
     top_left, bottom_right = footprints.hit_shape_corners(*size)
     corners = {"LocalYaw": _SHAPE_YAW, "TopLeft": top_left, "BottomRight": bottom_right}
     _store_hit_shape(tree, actor_key, node, corners, summary)
+
+
+def _store_rubble_size(
+    tree: Tree, rubble_key: str, actors: dict[str, Node], size: tuple[int, int], summary: ImportSummary
+) -> None:
+    """Give the rubble a building leaves, if it leaves any, the building's size, so that its image lies where
+    the building's stood. Units pass over it."""
+    node = actors.get(rubble_key)
+    if node is None or "Building" not in node.nodes:
+        return
+    fields = {"Footprint": footprints.footprint(*size, "="), "Dimensions": footprints.dimensions(*size)}
+    for name, text in fields.items():
+        _store(tree, (rubble_key, "Building", name), text, _current(node, "Building", name), summary)
 
 
 # A gas particle's keys that its puffs take: how long it lives and how often it hurts what is under it, both
@@ -3871,6 +4024,7 @@ def import_rules(
     _import_flag_inherits(rules, mapping, actors, actor_tree, summary, own=own or {})
     _import_drains(rules, mapping, actors, actor_tree, summary)
     _import_general(rules, mapping, actors, actor_tree, summary, traits=traits)
+    _import_general_types(rules, mapping, actors, actor_tree, summary, traits=traits)
     _import_land_speeds(rules, mapping, actors, actor_tree, summary)
     _import_range_bonuses(rules, mapping, actors, actor_tree, summary, traits=traits)
     _import_general_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)

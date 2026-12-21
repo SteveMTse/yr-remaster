@@ -136,6 +136,7 @@ Rules:
 	yr|rules/allied-structures.yaml
 	yr|rules/soviet-structures.yaml
 	yr|rules/yuri-structures.yaml
+	yr|rules/tech-structures.yaml
 	yr|rules/yuri-vehicles.yaml
 	yr|rules/aircraft.yaml
 	yr|rules/cargo.yaml
@@ -169,6 +170,7 @@ Sequences:
 	yr|sequences/allied-structures.yaml
 	yr|sequences/soviet-structures.yaml
 	yr|sequences/yuri-structures.yaml
+	yr|sequences/tech-structures.yaml
 	yr|sequences/vehicles.yaml
 	yr|sequences/aircraft.yaml
 	yr|sequences/misc.yaml

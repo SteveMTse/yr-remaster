@@ -91,6 +91,7 @@ _INTEGER_PATTERN = re.compile(r"[+-]?[0-9]+")
 _PERCENT_PATTERN = re.compile(r"([0-9]+)%")
 _DECIMAL_PATTERN = re.compile(r"(?P<whole>[0-9]*)(?:\.(?P<fraction>[0-9]*))?")
 _TYPE_NAME_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
+_ANNOUNCEMENT_PATTERN = re.compile(r"EVA_([A-Za-z0-9_]+)", re.IGNORECASE)
 
 # The first letters the original reads as true, and those it reads as false.
 _TRUE_INITIALS = frozenset("yYtT1")
@@ -396,6 +397,15 @@ def csf_key(text: str) -> str:
     return fluent_key(label)
 
 
+def announcement(text: str) -> str:
+    """Read the name of an event the announcer speaks of, such as EVA_UnitLost, and write the notification
+    our audio rules have for it, whose name lacks the announcer's."""
+    event = _ANNOUNCEMENT_PATTERN.fullmatch(text.strip())
+    if event is None:
+        raise ConversionError(f"not an announcer's event: {text!r}")
+    return event[1]
+
+
 def actor_name(text: str) -> str:
     """Read an INI type name and write the actor name the YAML gives that type, the same in lower case.
 
@@ -576,6 +586,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "build_duration": _build_duration_yaml,
     "factory_paces": _factory_paces_yaml,
     "csf_key": csf_key,
+    "announcement": announcement,
     "actor_name": actor_name,
     "pitch": _pitch_yaml,
     "launch_pitch": _launch_pitch_yaml,

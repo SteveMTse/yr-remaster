@@ -581,3 +581,65 @@ animation = "[UCM1Carbine] OccupantAnim"
 [[effect]]
 image = "garrisonflashinit"
 animation = "[UCPsychicJab] OccupantAnim"
+
+[[building]]
+image = "capowr"
+art = "CAPOWR"
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "cgpowr.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "cgpowr.shp"
+
+[[building.sequence]]
+name = "idle-active"
+key = "ActiveAnim"
+file = "cgpowr_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-active"
+key = "ActiveAnimDamaged"
+file = "cgpowr_a.shp"
+
+[[building]]
+image = "camach"
+art = "CAMACH"
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "cgmach.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "cgmach.shp"
+
+[[building.sequence]]
+name = "flag"
+key = "ActiveAnim"
+file = "cgmach_f.shp"
+
+[[building]]
+image = "caslab"
+art = "CASLAB"
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "cgslab.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "cgslab.shp"
+
+[[building.sequence]]
+name = "flag"
+key = "ActiveAnim"
+file = "cgslab_f.shp"

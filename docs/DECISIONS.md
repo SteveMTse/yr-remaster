@@ -2508,6 +2508,20 @@ copy the game's files into ours. Consequences: a map or a mod rule that changes 
 `Versus` must see to its `InvalidTargets` as well, and every actor with armor needs the
 trait, which a lint checks.
 
+## D-141 — Tech buildings mend from afar, and a secret lab lifts one item's requirements (2026-12-21, M5)
+Context: the original's machine shop and hospitals mend their holder's units wherever they are,
+and each building held adds to it. A secret lab holds one item drawn at random when the map
+loads, which its holder may build whatever it otherwise asks for. The engine can grant a
+condition while a prerequisite is there, but not once for each building, and its tech tree
+can't say "or".
+Decision: three traits of ours (`design/tech-buildings.md`). `ProvidesMending` marks the
+buildings, `ReceivesMending` the actors they mend, and `UnlocksSecret` puts its item back into
+its holder's tech tree with nothing to ask for, by the tree's own public methods. The import
+writes the numbers, whom a paradrop drops, and what a lab may hold. Upstream's hospital, to
+which hurt soldiers walk, gives way. Rejected: a second actor for each item a lab may hold,
+which would list the game's own choice in our rules and split what the item is known by.
+Consequences: upstream's order that sends a soldier to a hospital is gone.
+
 ## D-144 — Build times come from the game's rules (2026-12-21, M5)
 Context: upstream sets one pace for everything by hand, thirds it in a shortage of power and
 speeds it up for further factories by a list of its own. The original's rules say each of these.
