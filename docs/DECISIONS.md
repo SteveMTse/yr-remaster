@@ -2542,3 +2542,12 @@ move so, and the import replaces their percentages. Which terrain a locomotor ma
 adds none, and where the original has 0 it leaves our speed.
 Rejected: a locomotor for each unit's own `SpeedType`, as upstream already has one for each that matters.
 Consequences: hovering units are slower on land than on water, as in the original.
+
+## D-147 — Upstream's archive loader is corrected in place (2026-12-21, M5)
+Context: the loader of the game's sound archive writes a WAV header before each sound. For an
+uncompressed one it wrote the byte rate as eight bytes, not four, so the engine found no sound data and
+the game crashed as it played one. Upstream's rules name no uncompressed sound; our import does, and a
+game of four bots found it.
+Decision: a cast in `OpenRA.Mods.RA2/FileSystem/BagFile.cs`, worth offering upstream, with a test of ours.
+Rejected: leaving such sounds out of the import, which would silence a few weapons.
+Consequences: every sound of the archive can be played, the briefings' and maps' too.
