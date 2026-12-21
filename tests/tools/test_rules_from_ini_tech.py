@@ -45,6 +45,7 @@ SecretInfantry=TSCOUT,TGONE
 SecretBuildings=TWARD,TDROP
 
 [TWARD]
+Capturable=yes
 InfantryGainSelfHeal=2
 CaptureEvaEvent=EVA_WardTaken
 

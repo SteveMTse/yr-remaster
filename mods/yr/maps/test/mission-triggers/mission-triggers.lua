@@ -47,7 +47,8 @@
      crate                  a crate pays who takes it, and another gives them a unit;
      blast                  a blast hurts what is at its waypoint and nothing two cells away;
      gives-carriers         every carrier of a tag becomes another house's,
-     destroys-carriers      or dies as by an explosion, which is the end of each, of a lamp too,
+     destroys-carriers      or dies as by an explosion, which is the end of each, of a lamp and of a building too that
+                            no weapon harms,
      sells-carrier          or is sold;
      empties-carrier        those in a bunker are put out of it;
      wakes-carriers         two that keep still among their enemies fire once they are woken;
@@ -75,7 +76,7 @@
 -- luacheck: read globals FirstSoldier SoldiersFirstFoe SecondSoldier SoldiersSecondFoe FirstPlant PlantsFirstFoe
 -- luacheck: read globals SecondPlant PlantsSecondFoe LastSoldier LastTaxi LastPlant LastShip LastPlane
 -- luacheck: read globals OnlyTruck BridgeCar Chosen BridgeOne Finder InTheBlast BesideTheBlast
--- luacheck: read globals GiftA GiftB DoomedA DoomedB DoomedLamp Witness
+-- luacheck: read globals GiftA GiftB DoomedA DoomedB DoomedLamp DoomedPlant Witness
 -- luacheck: read globals ForSale Shelter SleepersTarget PeacefulTarget SeizedYard YardsCaptor
 
 Tester = Player.GetPlayer("Tester")
@@ -848,9 +849,10 @@ DestroysCarriers = function()
 		{
 			After = "the trigger had sprung",
 			Act = function() Mission.Force("doomed-die") end,
-			Sprang = { ["doomed-gone"] = 3 },
+			Sprang = { ["doomed-gone"] = 4 },
 			Holds = function()
-				return DoomedA.IsDead and DoomedB.IsDead and DoomedLamp.IsDead and Witness.Health < Witness.MaxHealth
+				return DoomedA.IsDead and DoomedB.IsDead and DoomedLamp.IsDead and DoomedPlant.IsDead
+					and Witness.Health < Witness.MaxHealth
 			end
 		}
 	})

@@ -144,9 +144,8 @@ Made that way, upstream's own come out as they were written, but for a few. `civ
 and their files. The import of the rules then gives them health, armour, names and garrisons, as it does all others.
 
 The people, animals, vehicles, trees, rocks and lamps that are missing are few, and written by hand in
-`rules/civilians.yaml`. So are the templates of the buildings that are more than a part of the land: those of a side's
-that nobody builds, which can be captured, and a monument whose head, a voxel of its own, turns and fires as long as its
-owner has power for it.
+`rules/civilians.yaml`. So is the template of the one building that is more than a part of the land: a monument whose
+head, a voxel of its own, turns and fires as long as its owner has power for it.
 
 ## Playing a mission without a person
 
@@ -180,5 +179,6 @@ is played, with two rules of its own: the driver's scripts and the difficulty.
   `test_tilesets.py`, `test_civilian_buildings.py`, and `test_ini.py` for one file's changes to another.
 - `test_play_mission.py`: what leads to a mission's end, and the copy that is played.
 - NUnit: `HighBridgeDecksTest`, `MissionMapFieldsTest`, `ImportMissionCommandTest`, `TheaterFilesTest`.
-- The test map `mission-types`, for the armed monument, the animal that swims and the cosmonaut.
+- The test map `mission-types`, for the armed monument, the animal that swims, the cosmonaut and a building that no
+  weapon harms.
 - The missions themselves, each made and played (`docs/reports/M7.md`).

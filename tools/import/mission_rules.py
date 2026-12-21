@@ -105,7 +105,7 @@ def own_rules(book: RuleBook, mission: IniFile, dump: Thing) -> OwnRules:
             plain_actors[twin] = map_actors[model]
 
     tree = difference(plain_actors, map_actors, actors)
-    left_out += _take_templates_back(tree, plain_actors, actors, own)
+    left_out += _take_templates_back(tree, plain_actors, map_actors, actors, own)
     for twin, model in twins.items():
         nodes = tree.get(twin, Node(None, {})).nodes
         tree[twin] = Node(None, {"Inherits": Node(model, {}), **_images(model, book.actors[model]), **nodes})
@@ -220,22 +220,29 @@ def _undone(key: str, plain: Node, hand: Mapping[str, Node]) -> Tree:
     return {} if key.startswith("-") else {f"-{name}": Node(None, {})}
 
 
-def _take_templates_back(tree: Tree, plain: Tree, hand: Mapping[str, Node], own: OwnKeys) -> list[str]:
+def _take_templates_back(
+    tree: Tree, plain: Tree, changed: Tree, hand: Mapping[str, Node], own: OwnKeys
+) -> list[str]:
     """Have each actor of `tree` that no longer takes a template lose the traits that it brought, and
     return a line for each trait that it keeps.
 
     The engine removes what an actor inherits, but not that it inherits it. A trait that our own rules give
-    the actor as well stays, with whatever the template sets of it: the index has a template's keys alone."""
+    the actor as well stays, with whatever the template sets of it (the index has a template's keys alone),
+    unless `changed` takes it away, from the actor or from one that it inherits."""
     kept = []
     for name, actor in tree.items():
         for key in [key for key in actor.nodes if key.startswith("-Inherits")]:
             template = plain[name].nodes[key.removeprefix("-")].value
             del actor.nodes[key]
+            parents = [changed[parent].nodes for parent in _inherited(name, own) if parent in changed]
             for trait in sorted(_traits(template, own)):
-                if trait in hand[name].nodes:
+                removal = f"-{trait}"
+                if removal in actor.nodes:
+                    continue
+                if trait in hand[name].nodes and not any(removal in nodes for nodes in parents):
                     kept.append(f"type {name}: its {trait} stays as {template} has it")
                 else:
-                    actor.nodes[f"-{trait}"] = Node(None, {})
+                    actor.nodes[removal] = Node(None, {})
     return kept
 
 

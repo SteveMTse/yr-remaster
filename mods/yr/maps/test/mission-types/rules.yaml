@@ -8,6 +8,7 @@ World:
 statue:
 	Inherits: ^ArmedMonument
 	Inherits@shape: ^2x2Shape
+	Inherits@capturable: ^CapturableBuilding
 	Building:
 		Dimensions: 2,2
 		Footprint: xx xx
@@ -23,6 +24,15 @@ statue:
 gapowr:
 	Power:
 		Amount: 90
+
+# Weak enough for a chrono legionnaire to erase it in seconds.
+immune.plant:
+	Inherits: gapowr
+	Inherits@immune: ^ImmuneBuilding
+	Health:
+		HP: 100
+	RenderSprites:
+		Image: gapowr
 
 # One hit is enough.
 jumpjet:

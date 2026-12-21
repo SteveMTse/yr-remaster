@@ -7,7 +7,10 @@
      monument            an armed monument fires at nobody while it is nobody's, though there is power for it, nor for
                          Tester, who took it and has none, but does once it goes to a player with a power plant;
      swimmer             the dinosaur that lives in the water swims through it;
-     cosmonaut           a cosmonaut shoots a rocketeer out of the air, and falls out of it himself when he dies there.
+     cosmonaut           a cosmonaut shoots a rocketeer out of the air, and falls out of it himself when he dies there;
+     immune-building     no tank can be made to fire at a building that the rules call immune, and a blast that harms
+                         the one beside it does nothing to it, but a charge brings it down and a chrono legionnaire
+                         erases it.
    Each case starts when the one before it has passed, so a failed case ends the run. The camera looks at each case's
    place as it starts, so a run can also be watched.
 ]]
@@ -26,6 +29,16 @@ FarEndOfThePond = CPos.New(84, 16)
 
 CosmonautsPlace = CPos.New(90, -10)
 
+ImmunePlace = CPos.New(110, -20)
+
+ChargedPlace = CPos.New(110, -40)
+
+ErasedPlace = CPos.New(118, -32)
+
+local function IsHarmed(actor)
+	return actor.IsDead or actor.Health < actor.MaxHealth
+end
+
 RunMonument = function(onDone)
 	local case = "monument"
 	local monument = Monument
@@ -34,7 +47,7 @@ RunMonument = function(onDone)
 	target.Stance = "HoldFire"
 	local WatchTarget = function(whose, onUnharmed)
 		Trigger.AfterDelay(WatchDelay, function()
-			if target.IsDead or target.Health < target.MaxHealth then
+			if IsHarmed(target) then
 				TestMap.Report(case, false, whose .. " fired at a soldier")
 			else
 				onUnharmed()
@@ -88,8 +101,56 @@ RunCosmonaut = function(onDone)
 	end, "the cosmonaut never shot the rocketeer down")
 end
 
-WorldLoaded = function()
-	TestMap.Start("mission-types", { "monument", "swimmer", "cosmonaut" })
+-- The truck leaves its radiation on the ground, so the soldiers with the charge and the eraser have buildings of their
+-- own.
+RunImmuneBuilding = function(onDone)
+	local case = "immune-building"
+	TestMap.Look(ImmunePlace)
+	local immune = Actor.Create("immune.plant", true, { Owner = Enemy, Location = ImmunePlace })
+	local other = Actor.Create("gapowr", true, { Owner = Enemy, Location = ImmunePlace + CVec.New(5, 0) })
+	local tank = Actor.Create("htnk", true, { Owner = Tester, Location = ImmunePlace + CVec.New(0, 5) })
+	local truck = Actor.Create("dtruck", true, { Owner = Tester, Location = ImmunePlace + CVec.New(3, 0) })
+	local charged = Actor.Create("immune.plant", true, { Owner = Enemy, Location = ChargedPlace })
+	local seal = Actor.Create("ghost", true, { Owner = Tester, Location = ChargedPlace + CVec.New(0, 4) })
+	local erased = Actor.Create("immune.plant", true, { Owner = Enemy, Location = ErasedPlace })
+	local legionnaire = Actor.Create("cleg", true, { Owner = Tester, Location = ErasedPlace + CVec.New(0, 4) })
+	seal.Stance = "HoldFire"
+	legionnaire.Stance = "HoldFire"
+	Trigger.AfterDelay(WatchDelay, function()
+		tank.Attack(immune, true, true)
+		Trigger.AfterDelay(WatchDelay, function()
+			if not tank.IsIdle or IsHarmed(immune) then
+				TestMap.Report(case, false, "the tank fired at the immune building")
+				return
+			end
 
-	TestMap.RunInTurn({ RunMonument, RunSwimmer, RunCosmonaut })
+			-- The blast comes in waves.
+			truck.Kill()
+			Trigger.AfterDelay(WatchDelay, function()
+				if IsHarmed(immune) then
+					TestMap.Report(case, false, "the blast harmed the immune building")
+					return
+				end
+
+				if not IsHarmed(other) then
+					TestMap.Report(case, false, "the blast never harmed the building beside the immune one")
+					return
+				end
+
+				seal.Demolish(charged)
+				legionnaire.Attack(erased, true, true)
+				TestMap.WaitFor(case, function() return charged.IsDead and erased.IsDead end, DateTime.Minutes(1), function()
+					TestMap.Report(case, true, "neither a tank nor a blast harmed one; a charge brought another down, and "
+						.. "a chrono legionnaire erased a third")
+					onDone()
+				end, "the charge or the chrono legionnaire never brought an immune building down")
+			end)
+		end)
+	end)
+end
+
+WorldLoaded = function()
+	TestMap.Start("mission-types", { "monument", "swimmer", "cosmonaut", "immune-building" })
+
+	TestMap.RunInTurn({ RunMonument, RunSwimmer, RunCosmonaut, RunImmuneBuilding })
 end

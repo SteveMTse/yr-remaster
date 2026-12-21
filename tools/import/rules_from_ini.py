@@ -66,8 +66,8 @@ _ACTOR_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 _OPTIONAL_ACTOR_ROW_KEYS = frozenset({"lists", "default"})
 _ACTOR_WEAPON_ROW_KEYS = frozenset({"ini", "weapon", "trait", "field", "conversion"})
 _UNIT_WEAPON_ROW_KEYS = frozenset({"actor", "ini", "weapon"})
-_REMOVAL_ROW_KEYS = frozenset({"ini", "traits", "lists"})
-_OPTIONAL_REMOVAL_ROW_KEYS = frozenset({"removes_if"})
+_REMOVAL_ROW_KEYS = frozenset({"ini", "traits"})
+_OPTIONAL_REMOVAL_ROW_KEYS = frozenset({"lists", "removes_if", "default"})
 _ROW_KEYS = frozenset({"ini", "field", "conversion"})
 _OPTIONAL_WEAPON_ROW_KEYS = frozenset({"default"})
 _WARHEAD_FIELD_ROW_KEYS = frozenset({"ini", "warhead", "field", "conversion"})
@@ -92,6 +92,12 @@ _GENERAL_TYPES_ROW_KEYS = frozenset({"keys", "trait", "field"})
 _GENERAL_TYPES_ROW_OPTIONAL = frozenset({"counts", "having", "section", "actor"})
 # How a `[[general]]` row that names an actor asks for every instance of a trait.
 _EVERY_INSTANCE = "@*"
+_CREW_ROW_KEYS = frozenset({"ini", "actors"})
+# The traits of ours that name who leaves a building, as it is sold and as it falls, each with its list.
+_CREW_LISTS = {"SpawnActorsOnSell": "ActorTypes", "SpawnSurvivors": "Actors"}
+# The percentage of its price that a sold building spends on its crew where our rules don't say: the engine's
+# default for SpawnActorsOnSell's ValuePercent.
+_SALE_SHARE = "40"
 _LAND_SPEED_ROW_KEYS = frozenset({"key", "locomotors"})
 
 
@@ -184,17 +190,19 @@ class RemovalRow:
     one removes the `traits` an actor has, so `removes_if` is false unless the row says otherwise; a flag that
     marks a unit apart, such as immunity to psionics, removes them when true. The first of `traits` is the
     ability itself, the others what comes with it. `lists` are the lists whose types have the ability unless
-    the flag takes it away; the import removes it from a type of any list.
+    the flag takes it away; the import removes it from a type of any list. An ability that no type has unless
+    its flag gives it has no `lists`, and a `default`: what the original reads where a section lacks the flag.
     """
 
     ini: str
     traits: tuple[str, ...]
-    lists: tuple[str, ...]
+    lists: tuple[str, ...] = ()
     removes_if: bool = False
+    default: bool | None = None
 
     def removes(self, flag: IniValue | None) -> bool:
         """Whether a section that gives the flag this value, or none, takes the ability away."""
-        default = not self.removes_if
+        default = not self.removes_if if self.default is None else self.default
         return (default if flag is None else ini_bool(flag.text, default=default)) == self.removes_if
 
     def keeps(self, flag: IniValue) -> bool:
@@ -382,6 +390,18 @@ class GeneralTypesRow:
 
 
 @dataclass(frozen=True)
+class CrewRow:
+    """Who leaves a building that is sold or falls, from a key of `[General]` that names one type (D-214).
+
+    Our rules say by hand how many leave each building and of which side. `actors` are those of ours that
+    stand there for the type that `ini` names: where it names another one, that one leaves instead of each.
+    """
+
+    ini: str
+    actors: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class LandSpeedRow:
     """How fast a kind of movement goes over each kind of land (D-145).
 
@@ -540,6 +560,7 @@ class Mapping:
     flag_inherit_rows: tuple[FlagInheritRow, ...] = ()
     general_rows: tuple[GeneralRow, ...] = ()
     general_types_rows: tuple[GeneralTypesRow, ...] = ()
+    crew_rows: tuple[CrewRow, ...] = ()
     land_speed_rows: tuple[LandSpeedRow, ...] = ()
     general_weapon_rows: tuple[GeneralWeaponRow, ...] = ()
     engine_weapon_rows: tuple[EngineWeaponRow, ...] = ()
@@ -756,15 +777,21 @@ def _unit_weapon_rows(data: dict[str, object]) -> tuple[UnitWeaponRow, ...]:
 
 def _removal_rows(data: dict[str, object], known_lists: set[str]) -> tuple[RemovalRow, ...]:
     """Read the [[removal]] table out of the mapping table."""
-    return tuple(
-        RemovalRow(
-            ini=_text(entry, "ini", where),
-            traits=_name_list(entry, "traits", where),
-            lists=tuple(_known_list(name, known_lists, where) for name in _name_list(entry, "lists", where)),
-            removes_if="removes_if" in entry and _boolean(entry, "removes_if", where),
+    rows: list[RemovalRow] = []
+    for where, entry in _entries(data, "removal", _REMOVAL_ROW_KEYS, _OPTIONAL_REMOVAL_ROW_KEYS):
+        if not entry.keys() & {"lists", "default"}:
+            raise RulesImportError(f"{where}: needs lists or a default, to say who has it without the flag")
+        names = _name_list(entry, "lists", where) if "lists" in entry else ()
+        rows.append(
+            RemovalRow(
+                ini=_text(entry, "ini", where),
+                traits=_name_list(entry, "traits", where),
+                lists=tuple(_known_list(name, known_lists, where) for name in names),
+                removes_if="removes_if" in entry and _boolean(entry, "removes_if", where),
+                default=_boolean(entry, "default", where) if "default" in entry else None,
+            )
         )
-        for where, entry in _entries(data, "removal", _REMOVAL_ROW_KEYS, _OPTIONAL_REMOVAL_ROW_KEYS)
-    )
+    return tuple(rows)
 
 
 def _warhead_field_rows(data: dict[str, object]) -> tuple[WarheadFieldRow, ...]:
@@ -957,6 +984,14 @@ def _general_types_rows(data: dict[str, object]) -> tuple[GeneralTypesRow, ...]:
     return tuple(rows)
 
 
+def _crew_rows(data: dict[str, object]) -> tuple[CrewRow, ...]:
+    """Read the [[crew]] table out of the mapping table."""
+    return tuple(
+        CrewRow(ini=_text(entry, "ini", where), actors=_name_list(entry, "actors", where))
+        for where, entry in _entries(data, "crew", _CREW_ROW_KEYS)
+    )
+
+
 def _land_speed_rows(data: dict[str, object]) -> tuple[LandSpeedRow, ...]:
     """Read the [[land_speed]] table out of the mapping table."""
     return tuple(
@@ -1085,6 +1120,7 @@ def load_mapping(text: str) -> Mapping:
         "flag_inherit",
         "general",
         "general_types",
+        "crew",
         "land_speed",
         "general_weapon",
         "engine_weapon",
@@ -1125,6 +1161,7 @@ def load_mapping(text: str) -> Mapping:
         flag_inherit_rows=_flag_inherit_rows(parsed, known_lists),
         general_rows=_general_rows(parsed),
         general_types_rows=_general_types_rows(parsed),
+        crew_rows=_crew_rows(parsed),
         land_speed_rows=_land_speed_rows(parsed),
         general_weapon_rows=_general_weapon_rows(parsed),
         engine_weapon_rows=_engine_weapon_rows(parsed),
@@ -1418,8 +1455,9 @@ def _import_actors(
     summary: ImportSummary,
     *,
     string_keys: frozenset[str],
+    traits: _ResolvedTraits,
 ) -> None:
-    """Import the mapped actor traits of every INI type into `tree`."""
+    """Import the mapped actor traits of every INI type into `tree`, but for those that a flag takes away."""
     folded = by_folded_name(actors, "actor")
     for list_name, type_name in listed_types(rules, mapping.actor_lists):
         actor_key = folded.get(type_name.casefold())
@@ -1434,7 +1472,7 @@ def _import_actors(
         for row in mapping.actor_rows:
             if row.lists and list_name not in row.lists:
                 continue
-            trait_node = node.nodes.get(row.trait)
+            trait_node = traits.left(actor_key, node, row.trait)
             if trait_node is None:
                 continue
             _import_row(
@@ -1505,6 +1543,10 @@ class _ResolvedTraits:
     asked: dict[str, set[str]]
     _found: dict[tuple[str, str], bool] = field(default_factory=dict)
     _resolving: set[tuple[str, str]] = field(default_factory=set)
+    _taken: set[str] = field(init=False)
+
+    def __post_init__(self) -> None:
+        self._taken = {trait for traits in self.asked.values() for trait in traits}
 
     def before_removal(self, name: str, trait: str) -> bool:
         """Whether the node has the trait before the import's own removal of it, if any."""
@@ -1537,7 +1579,7 @@ class _ResolvedTraits:
 
     def check_own_removals(self) -> None:
         """Raise RulesImportError if the import's removals leave a hand-written one nothing to take away."""
-        taken = {f"-{trait}": trait for traits in self.asked.values() for trait in traits}
+        taken = {f"-{trait}": trait for trait in self._taken}
         for name, keys in self.own.items():
             for key, parent in keys:
                 if parent is None and key in taken:
@@ -1552,6 +1594,8 @@ class _ResolvedTraits:
         """The actor's trait in its resolved hand-written rules, or None when it has none, or when a removal
         of its own or of an actor it inherits takes it away: a value for that trait would give it back without
         its other fields. Without the index's own keys only the actor's own removals are known."""
+        if trait not in self._taken:
+            return node.nodes.get(trait)
         kept = (
             self.after_removal(actor_key, trait)
             if actor_key in self.own
@@ -1584,14 +1628,16 @@ def _import_removals(
     """Remove each trait of a `[[removal]]` row from the mapped actors whose section gives its flag the row's
     `removes_if`.
 
-    A section that lacks the flag, or gives it a value that isn't a boolean, leaves the actor as it is. The
-    removal is a `-Trait:` override. A flag that lets an actor keep an ability our rules don't give it is left
-    unused.
+    A section that lacks the flag, or gives it a value that isn't a boolean, leaves the actor as it is, unless
+    the row has a `default`, which it then says. The removal is a `-Trait:` override. A flag that lets an
+    actor keep an ability our rules don't give it is left unused.
 
     A removal is written only for a trait the actor still has once the removals of the actors it inherits are
     merged: the engine refuses an override for a trait the actor no longer has (D-103), and so is a
     hand-written removal refused here that the import's would leave without its trait. Without the index's
-    own keys, the actor's resolved hand-written rules say whether it has the trait.
+    own keys, the actor's resolved hand-written rules say whether it has the trait. An actor whose flag lets
+    it keep a trait that it inherits a removal of has it back from the template of a `[[flag_inherit]]` row
+    for the same flag, if there is one for its list; the summary names it otherwise.
 
     The result tells the rows imported later which traits the removals leave.
     """
@@ -1601,12 +1647,10 @@ def _import_removals(
     for actor_key, section, node in _mapped_actors(rules, mapping, actors):
         for row in mapping.removal_rows:
             flag = section.get(row.ini)
-            if flag is None:
-                continue
             removes = row.removes(flag)
-            if removes or row.traits[0] in node.nodes:
+            if flag is not None and (removes or row.traits[0] in node.nodes):
                 summary.use(section, row.ini)
-            if not (removes or row.keeps(flag)):
+            if not (removes or (flag is not None and row.keeps(flag))):
                 continue
             for trait in row.traits:
                 decisions.append((actor_key, section, node, row.ini, trait, removes))
@@ -1615,13 +1659,21 @@ def _import_removals(
 
     resolved = _ResolvedTraits(own, asked)
     resolved.check_own_removals()
+    given_back = {
+        (name.casefold(), row.ini, key)
+        for row in mapping.flag_inherit_rows
+        for name in rules.type_list(row.list)
+        for key, _ in own.get(row.template, ())
+    }
     for actor_key, section, node, flag_key, trait, removes in decisions:
         has = resolved.before_removal(actor_key, trait) if actor_key in own else trait in node.nodes
         if removes and has:
             _child(tree, actor_key)[f"-{trait}"] = Node(None, {})
             summary.values += 1
             summary.changed += 1
-        elif not removes and trait in node.nodes and not has:
+        elif removes or has or trait not in node.nodes:
+            continue
+        elif (section.name.casefold(), flag_key, trait) not in given_back:
             summary.kept.append(
                 f"[{section.name}] {flag_key}: {actor_key} loses {trait} with a removal it inherits,"
                 " which the import can't undo"
@@ -2328,7 +2380,10 @@ def _import_flag_inherits(
             summary.inherited += 1
             given.add(actor_key)
 
+        brought = {f"-{key}" for key, _ in own.get(row.template, ())}
         for actor_key, section in refusing:
+            if brought and brought <= tree.get(actor_key, Node(None, {})).nodes.keys():
+                continue  # the actor's own flag takes away again whatever the template brings
             if givers := given & _inherited(own, actor_key):
                 summary.kept.append(
                     f"[{section.name}] {row.ini}: {actor_key} takes {row.template} from"
@@ -2558,6 +2613,77 @@ def _import_general_types(
             summary.kept.append(
                 f"[{row.section}] {', '.join(row.keys)}: {whom} {row.trait}, so it sets nothing"
             )
+
+
+def _price(names: Iterable[str], actors: dict[str, Node], tree: Tree) -> int:
+    """What these actors of ours cost together once the import is merged, each without a price nothing."""
+    nothing = Node(None, {})
+    prices = (
+        _current(tree.get(name, nothing), "Valued", "Cost")
+        or _current(actors.get(name, nothing), "Valued", "Cost")
+        for name in names
+    )
+    return sum(int(price or 0) for price in prices)
+
+
+def _other_crews(
+    rules: IniFile, mapping: Mapping, actors: dict[str, Node], tree: Tree, summary: ImportSummary
+) -> dict[str, str]:
+    """Who stands in for each actor of the `[[crew]]` rows whose key names none of the row's own."""
+    general = rules.section("General")
+    if general is None:
+        return {}
+    folded = by_folded_name(actors, "actor")
+    others: dict[str, str] = {}
+    for row in mapping.crew_rows:
+        value = general.get(row.ini)
+        if value is None:
+            continue
+        summary.use(general, row.ini)
+        crew = folded.get(value.text.casefold())
+        if crew is None:
+            summary.kept.append(f"[General] {row.ini}: {value.text} is no actor of ours, so our crews stay")
+        elif crew not in row.actors and _price([crew], actors, tree) == 0:
+            summary.kept.append(
+                f"[General] {row.ini}: {value.text} has no price, so a sold building would leave one on each"
+                " of its cells; our crews stay"
+            )
+        elif crew not in row.actors:
+            others |= dict.fromkeys(row.actors, crew)
+    return others
+
+
+def _import_crews(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+    *,
+    traits: _ResolvedTraits,
+) -> None:
+    """Have the type that each `[[crew]]` row's key names leave our buildings instead of the row's own actors.
+
+    As many leave a building that falls as before. The engine has a sold one buy them with a share of its
+    price, a whole percentage, which grows or shrinks as they cost more or less than ours. So as many leave
+    that, or one more, where they are of one kind, and about as many where an engineer is among them."""
+    others = _other_crews(rules, mapping, actors, tree, summary)
+    for actor_key, _, node in _mapped_actors(rules, mapping, actors) if others else ():
+        for trait in node.nodes:
+            field_name = _CREW_LISTS.get(trait.partition("@")[0])
+            if field_name is None or (trait_node := traits.left(actor_key, node, trait)) is None:
+                continue
+            listed = _current(trait_node, field_name) or ""
+            ours = _split_list(listed)
+            crew = [others.get(name, name) for name in ours]
+            if crew == ours:
+                continue
+            _store(tree, (actor_key, trait, field_name), ", ".join(crew), listed, summary)
+            before, after = _price(ours, actors, tree), _price(crew, actors, tree)
+            if field_name == "ActorTypes" and before not in (0, after):
+                share = _current(trait_node, "ValuePercent")
+                percent = -(-int(share or _SALE_SHARE) * after // before)
+                _store(tree, (actor_key, trait, "ValuePercent"), str(percent), share, summary)
 
 
 # The section of the original's land type for each terrain type of ours. A bridge and a dirt road are roads,
@@ -4101,15 +4227,16 @@ def import_rules(
     actor_tree: Tree = {}
     weapon_tree: Tree = {}
     summary = ImportSummary()
-    _import_actors(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
-    _import_actor_weapons(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     traits = _import_removals(rules, mapping, actors, actor_tree, summary, own=own or {})
+    _import_actors(rules, mapping, actors, actor_tree, summary, string_keys=string_keys, traits=traits)
+    _import_actor_weapons(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     controllers = _import_controllers(rules, mapping, actors, actor_tree, summary)
     _import_overloads(rules, mapping, actors, actor_tree, summary, controllers=controllers)
     _import_flag_inherits(rules, mapping, actors, actor_tree, summary, own=own or {})
     _import_drains(rules, mapping, actors, actor_tree, summary)
     _import_general(rules, mapping, actors, actor_tree, summary, traits=traits)
     _import_general_types(rules, mapping, actors, actor_tree, summary, traits=traits)
+    _import_crews(rules, mapping, actors, actor_tree, summary, traits=traits)
     _import_land_speeds(rules, mapping, actors, actor_tree, summary)
     _import_range_bonuses(rules, mapping, actors, actor_tree, summary, traits=traits)
     _import_general_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)

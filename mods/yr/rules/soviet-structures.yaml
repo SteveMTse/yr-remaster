@@ -39,9 +39,6 @@ naindp:
 		Sequence: idle-assembly
 		PauseOnCondition: lowpower
 		RequiresCondition: !build-incomplete
-	# The original's plant can't be captured.
-	-Capturable:
-	-CaptureNotification:
 
 # A Tesla coil that Tesla troopers charge works without power, whatever took it: its base's shortage, which upstream's
 # rules keep from such a coil, or a floating disc's drain of the coil itself. Its attack says so in frozen.yaml.
@@ -115,3 +112,10 @@ naflak:
 nalasr:
 	BringsVoxelsForward:
 		Distance: 1c0
+
+# Everyone sees where a superweapon stands.
+nairon:
+	Inherits@revealed: ^RevealedToAll
+
+namisl:
+	Inherits@revealed: ^RevealedToAll

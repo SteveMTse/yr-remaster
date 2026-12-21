@@ -316,6 +316,26 @@ sqd:
 		Condition: forceshield
 		Color: 2080FF
 
+# What the flags of a building's section say of it (D-214). An engineer can take this one.
+^CapturableBuilding:
+	Capturable:
+		Types: building
+		RequiresCondition: !chronodisable
+	CaptureNotification:
+
+# Nothing that does damage is aimed at this one or harms it, but a charge still brings it down, as an eraser and a
+# mission's trigger do.
+^ImmuneBuilding:
+	Targetable:
+		TargetTypes: C4
+
+# What this one sees, those see too who are no friends of its owner, unless a gap generator hides it.
+^RevealedToAll:
+	RevealsShroud@all:
+		Range: 4c0
+		ValidRelationships: Neutral, Enemy
+		RevealGeneratedShroud: false
+
 # The battle labs' force shield: it shields the buildings in a small area and blacks out its owner's power (D-038).
 # Its duration and area are upstream's iron curtain's and its blackout a spy's, placeholders until the rules import
 # reads the original's, whose blackout outlasts its shield; the import already replaces its charge time, and its name

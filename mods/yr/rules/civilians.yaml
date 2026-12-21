@@ -1,18 +1,10 @@
 # The people, animals, vehicles, trees, rocks and lamps that the original's missions place and upstream lacks, and the
-# templates of those buildings of theirs that are more than a part of the land. The import of the rules sets the numbers
-# and names; the buildings themselves come whole from tools/import/civilian_buildings.py (docs/design/mission-maps.md).
-
-# A building of a side's own which nobody builds. The missions' triggers say what its fall or capture means.
-^MissionBuilding:
-	Inherits: ^CivBuilding
-	Capturable:
-		Types: building
-		RequiresCondition: !chronodisable
-	CaptureNotification:
+# template of the one building of theirs that fights. The import of the rules sets the numbers and names; the buildings
+# themselves come whole from tools/import/civilian_buildings.py (docs/design/mission-maps.md).
 
 # A monument whose head turns and fires for its owner, as long as they have the power for that.
 ^ArmedMonument:
-	Inherits: ^MissionBuilding
+	Inherits: ^CivBuilding
 	Inherits@AUTOTARGET: ^AutoTargetGround
 	Inherits@light: ^LitVoxel
 	Armament:

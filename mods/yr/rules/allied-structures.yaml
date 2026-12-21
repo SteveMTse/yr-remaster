@@ -54,3 +54,10 @@ nasam:
 gtgcan:
 	BringsVoxelsForward:
 		Distance: 1c512
+
+# Everyone sees where a superweapon stands.
+gacsph:
+	Inherits@revealed: ^RevealedToAll
+
+gaweat:
+	Inherits@revealed: ^RevealedToAll

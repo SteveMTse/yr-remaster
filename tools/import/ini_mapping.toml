@@ -12,7 +12,9 @@
 # read from that weapon's own section.
 # [[removal]] rows take `traits` away from an actor whose section sets the flag `ini` to
 # `removes_if`, false unless the row gives it. The first trait is the ability itself, and `lists` the
-# lists whose types have it unless the flag takes it away, which the harness checks our actors for.
+# lists whose types have it unless the flag takes it away, which the harness checks our actors for. A row
+# for an ability that no type has unless its flag gives it has no `lists` but a `default`, what the original
+# reads where a section leaves the flag out.
 # [[weapon]] rows set fields of the weapon itself, for sections that have a Warhead key.
 # [[damage_warhead]] rows set fields of the weapon's one damage warhead; the importer also
 # sets that warhead's Versus from the Verses of the INI warhead the weapon names, unless that
@@ -41,6 +43,8 @@
 # [[general_types]] rows write the actors of ours for the types that [General]'s `keys` list into `field` of every
 # actor's `trait`, each as often as the key `counts` says at its place, and only those that have the trait `having`. As
 # with [[general]] rows, `section` may name another section, and `actor` the only one that takes the list.
+# A [[crew]] row names a key of [General] that holds one soldier's type, and the `actors` of ours that our crews list
+# for it. Where the key names another type, that one comes out of a building instead of each of them.
 # [[land_speed]] rows give the percentages that the land types' sections hold under `key` to the terrain types that each
 # of the `locomotors` lists.
 # [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's Verses, come
@@ -87,6 +91,14 @@ default = "0"
 [[actor]]
 ini = "Sight"
 trait = "RevealsShroud"
+field = "Range"
+conversion = "sight"
+default = "1"
+
+# What a building shows to those who are no friends of its owner (D-214).
+[[actor]]
+ini = "Sight"
+trait = "RevealsShroud@all"
 field = "Range"
 conversion = "sight"
 default = "1"
@@ -365,6 +377,61 @@ lists = ["InfantryTypes", "VehicleTypes"]
 ini = "BaseNormal"
 traits = ["GivesBuildableArea"]
 lists = ["BuildingTypes"]
+
+# The flags that say what kind of building one is (D-214). A mission's map may set them for a building of its own.
+# An engineer takes only what these flags let him take.
+[[removal]]
+ini = "Capturable"
+traits = ["Capturable", "CaptureNotification"]
+default = false
+
+[[flag_inherit]]
+ini = "Capturable"
+list = "BuildingTypes"
+inherits_if = true
+default = false
+key = "Inherits@capturable"
+template = "^CapturableBuilding"
+
+# Nothing that does damage is aimed at an immune building or harms it. A charge, an eraser and a trigger still
+# bring it down.
+[[flag_inherit]]
+ini = "Immune"
+list = "BuildingTypes"
+inherits_if = true
+default = false
+key = "Inherits@immune"
+template = "^ImmuneBuilding"
+
+# Nobody comes out of a building that has no crew, be it sold or destroyed.
+[[removal]]
+ini = "Crewed"
+traits = [
+	"SpawnActorsOnSell@allies", "SpawnActorsOnSell@soviets", "SpawnActorsOnSell@yuri", "SpawnSurvivors",
+]
+default = false
+
+[[removal]]
+ini = "RevealToAll"
+traits = ["RevealsShroud@all"]
+default = false
+
+# Who comes out of a building. A mission's map may name another for each side, and for the engineer.
+[[crew]]
+ini = "AlliedCrew"
+actors = ["e1"]
+
+[[crew]]
+ini = "SovietCrew"
+actors = ["e2"]
+
+[[crew]]
+ini = "ThirdCrew"
+actors = ["init"]
+
+[[crew]]
+ini = "Engineer"
+actors = ["engineer", "sengineer", "yengineer"]
 
 # A controller holds as many units as its control weapon's damage, or any number if the weapon has
 # InfiniteMindControl (D-056). One whose rules name no condition to count its units with takes

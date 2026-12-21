@@ -99,13 +99,13 @@ reason = "Whether a type is promoted, and what that brings: upstream's one templ
 verdict = "unmapped"
 subject = "(actor sections)"
 keys = [
-	"Agent", "Bombable", "BridgeRepairHut", "Bunker", "C4", "CanC4", "CanOccupyFire", "CanDisguise", "Capturable", "Cloning", "Crusher", "OmniCrusher", "AutoCrush", "DeployedCrushable",
+	"Agent", "Bombable", "BridgeRepairHut", "Bunker", "C4", "CanC4", "CanOccupyFire", "CanDisguise", "Cloning", "Crusher", "OmniCrusher", "AutoCrush", "DeployedCrushable",
 	"GapGenerator", "Helipad", "LegalTarget", "NukeSilo", "Radar", "RadarInvisible", "RadarVisible",
-	"Refinery", "RevealToAll", "SpySat", "Teleporter", "Turret", "CarriesCrate", "Civilian",
-	"Cloakable", "Crewed", "DamageSelf", "DeployFire", "Deployer", "DeploysInto",
+	"Refinery", "SpySat", "Teleporter", "Turret", "CarriesCrate", "Civilian",
+	"Cloakable", "DamageSelf", "DeployFire", "Deployer", "DeploysInto",
 	"UndeploysInto", "IsSimpleDeployer", "DetectDisguise", "DisguiseWhenStill", "PermaDisguise", "Dock",
 	"DockUnload", "Engineer", "Explodes", "Fearless", "FreeUnit", "Gate", "Grinding",
-	"Harvester", "ResourceDestination", "ResourceGatherer", "OrePurifier", "Immune", "ImmuneToPsionicWeapons",
+	"Harvester", "ResourceDestination", "ResourceGatherer", "OrePurifier", "ImmuneToPsionicWeapons",
 	"ImmuneToRadiation", "ImmuneToVeins", "IsImmuneToRadiation", "TypeImmune", "TiberiumProof",
 	"InfantryAbsorb", "UnitAbsorb", "UnitReload", "UnitRepair", "SelfHealing",
 	"Infiltrate", "Spyable", "Ivan", "NeedsEngineer", "OpenTopped", "Organic", "Natural",

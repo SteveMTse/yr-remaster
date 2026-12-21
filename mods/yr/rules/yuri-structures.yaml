@@ -170,6 +170,7 @@ yaggun:
 # original's.
 ^YuriSuperweapon:
 	Inherits: ^BaseBuilding
+	Inherits@revealed: ^RevealedToAll
 	Buildable:
 		Queue: Support
 		BuildLimit: 1
