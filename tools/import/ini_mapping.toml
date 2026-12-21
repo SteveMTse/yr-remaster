@@ -661,13 +661,14 @@ trait = "RevealsShroud"
 field = "Range"
 conversion = "cells"
 
-# How many cells off a unit looks for an enemy to fire at or to go for (D-092). A type whose section
-# names none looks as far as its weapon reaches, as ours does without a ScanRadius.
+# How many cells off a unit looks for an enemy to fire at or to go for (D-092), which may be less than
+# its weapon reaches (https://modenc.renegadeprojects.com/GuardRange). A type whose section names none
+# looks as far as its weapon reaches, as ours does without a ScanRadius.
 [[actor]]
 ini = "GuardRange"
 trait = "AutoTarget"
 field = "ScanRadius"
-conversion = "integer"
+conversion = "guard_range"
 
 # The psychic sensor shows the attack orders of the enemy units within its radius (D-094), and sees
 # cloaked units as far as its sensors reach (D-093). The sensors' row reads buildings only: a unit's

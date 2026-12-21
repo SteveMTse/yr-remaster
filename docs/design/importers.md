@@ -442,6 +442,7 @@ then.
 | boolean (`Occupier`) | cargo type | true → `Occupier`, else `Infantry` | a passenger has one cargo type; garrisons take only `Occupier` |
 | boolean (`OmniCrushResistant`) | crush classes | true → `vehicle`, else `vehicle, omnicrushable` | the engine reads an empty value as missing, which a crush class list refuses |
 | `Passengers`, `MaxNumberOccupants`, `Size`, `Burst` | same | × 1 | seats and shots in both |
+| cells to look for a target in (`GuardRange`) | same | × 1, never more than 16 | the original's own limit (ModEnc, GuardRange) |
 | missile pitch (`PitchInitial`, `PitchFinal`) | `WAngle` | × 256, rounded half up; past straight up is refused, and so is a launch pitch (`PitchFinal`) of straight up, from which no arc reaches a target | the original gives a pitch as a fraction of a right angle, 1.0 straight up; a right angle is 256 `WAngle` steps |
 | missile `Acceleration` | `WDist` per tick per tick | × 15, rounded half up; one that rounds to 0 is refused | **calibrated, not derived**: speed gained each frame, so it takes `Speed`'s factor |
 | type name (`AirstrikeTeamType`) | actor name | lower case; a list or other characters than letters, digits, `_` and `-` are refused | the rules load actor names in lower case |

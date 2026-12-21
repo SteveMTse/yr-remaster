@@ -28,7 +28,7 @@ def test_a_soldier_vehicles_cant_crush_inherits_the_template_that_says_so() -> N
 
 
 def test_a_unit_looks_as_far_for_an_enemy_as_its_guard_range_says() -> None:
-    assert r.Row("GuardRange", "ScanRadius", "integer", "AutoTarget") in MAPPING.actor_rows
+    assert r.Row("GuardRange", "ScanRadius", "guard_range", "AutoTarget") in MAPPING.actor_rows
 
 
 def test_no_removal_row_takes_crushability() -> None:

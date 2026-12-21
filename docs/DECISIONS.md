@@ -1722,6 +1722,9 @@ Consequences: the import makes every soldier the game's files call uncrushable s
 brute alone. The importer's tests cover the row; no map case does, since a map can't know
 whether the import gave a soldier the template.
 
+Amended on 19 December 2026 (M5): `GuardRange` now ends at 16 cells, as far as the original
+looks at most (ModEnc).
+
 ## D-093 — The psychic sensor becomes the Yuri side's radar (2026-12-16, M4)
 Context: upstream's `napsis` is a Soviet building of the Support queue that sees cloaked
 units. In Yuri's Revenge it is the Yuri side's radar building, and until M4e the side had

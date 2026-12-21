@@ -19,9 +19,10 @@ his files is typed here.
   `[General] InfantryBrute` names, owned by the neutral player, in place of its own death.
 - A type's own flags say whether vehicles crush it, whether psionics take it, whether it
   may garrison a building and how much room it takes in a transport.
-- `GuardRange` says how many cells off a type looks for an enemy; without it, a type looks
-  as far as its weapons reach. An idle unit fires at an enemy it can reach, and one whose
-  type guards the area it stands in (`DefaultToGuardArea`) walks up to one it can't.
+- `GuardRange` says how many cells off a type looks for an enemy, 16 at most, even where its
+  weapon reaches farther (https://modenc.renegadeprojects.com/GuardRange); without it, a type
+  looks as far as its weapons reach. An idle unit fires at an enemy it can reach, and one
+  whose type guards the area it stands in (`DefaultToGuardArea`) walks up to one it can't.
 - In the first Red Alert a player's unit leaves a building without a weapon alone unless it
   is ordered to attack it, and a computer's doesn't (EA's published source). We take the
   later game to do the same.
@@ -146,8 +147,9 @@ The brute itself needs no new code. Rules: `brute` in `rules/yuri-infantry.yaml`
 `brute`'s sequences in `sequences/infantry.yaml` and `die10` on `^Animal` there; the AI's
 lists. Importer rows, in blocks of M4e's: the `[[flag_inherit]]` row on `Crushable`, with
 its template `^Uncrushable` in `rules/defaults.yaml`; an `[[actor]]` row from `GuardRange`
-to `AutoTarget.ScanRadius`, whose missing key leaves the weapon's range to decide, as the
-original does; and the brute's `[[infantry]]` art row.
+to `AutoTarget.ScanRadius`, by the conversion `guard_range`, which ends at the original's
+16 cells, and whose missing key leaves the weapon's range to decide, as the original does;
+and the brute's `[[infantry]]` art row.
 
 A lint, `OpenRA.Mods.YR/Lint/CheckDeathAnimations.cs`, run by `--check-yaml`, reports each
 death animation that an actor may play and that one of its images lacks, naming the actor,
