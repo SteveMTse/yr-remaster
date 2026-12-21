@@ -90,7 +90,7 @@ warns of each.
 
 ## The importer
 
-`ImportMissionCommand` derives from upstream's `ImportRA2MapCommand`, whose tables of overlays and lamps it needs. That
+`ImportMissionCommand` derives from upstream's `ImportRA2MapCommand`, whose tables of overlays it needs. That
 command was a copy of the engine's importer for the second generation of the games. It is now a subclass of that
 importer too, which leaves of it only what differs, so that one can derive from it.
 
@@ -98,10 +98,20 @@ importer too, which leaves of it only what differs, so that one can derive from 
   `Waypoint7`.
 - A placed unit's posture, its rank, its group and whether teams may recruit it are in `MissionUnitInit`, and a
   building's flags in `MissionBuildingInit`.
+- What the original lists as infantry has its place in the cell, but for those of ours that fill one, as the animal that
+  swims does.
 - A type that the mod lacks is left out, counted and named. So is what else the map says of a thing and ours don't have,
   such as a building's power that is switched off or its upgrades.
 - Every key of the frame has to be one that the command gives the map, and `build_missions.py` looks whether each is
   there afterwards.
+- The **bounds** end a little higher where a map ends with high ground. That is drawn further up, so nothing fills the
+  lowest rows, and the engine makes no preview of a map without ground right below its bounds.
+- A **lamp** is an actor like any other, with the light that the import of the rules gives it, and that the difference
+  of the two imports changes where the map does. Upstream's importer writes a map's lamps by itself, which ours leaves
+  out.
+- A **wall** is an overlay in the original, whose picture says how damaged it is. It becomes an actor of nobody's with
+  as much health as shows the same picture of ours. The Moon's **rocks** are overlays too. The one that stands for the
+  rubble of a fallen building stays unknown, as a map doesn't say what stood there.
 - The original draws a **high bridge** as overlays, one for each step along its middle. `HighBridgeDecks` finds each
   deck, and the map's rules get the engine's `ElevatedBridgePlaceholder` for it, on which units cross. A deck that
   breaks off, or that runs over the edge of the map, is only seen: it has no bridgehead at one of its ends. Its overlays
@@ -165,5 +175,6 @@ is played, with two rules of its own: the driver's scripts and the difficulty.
 - `tests/tools/`: `test_mission_rules.py`, `test_mission_numbers.py`, `test_mission_map.py`, `test_build_missions.py`,
   `test_tilesets.py`, `test_civilian_buildings.py`, and `test_ini.py` for one file's changes to another.
 - `test_play_mission.py`: what leads to a mission's end, and the copy that is played.
-- NUnit: `HighBridgeDecksTest`, `MissionMapFieldsTest`, `TheaterFilesTest`.
+- NUnit: `HighBridgeDecksTest`, `MissionMapFieldsTest`, `ImportMissionCommandTest`, `TheaterFilesTest`.
+- The test map `mission-types`, for the armed monument, the animal that swims and the cosmonaut.
 - The missions themselves, each made and played (`docs/reports/M7.md`).

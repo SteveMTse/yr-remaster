@@ -21,6 +21,7 @@ using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.RA2.UtilityCommands;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Primitives;
+using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.UtilityCommands
 {
@@ -34,6 +35,9 @@ namespace OpenRA.Mods.YR.UtilityCommands
 		const string Neutral = "Neutral";
 		const int FullHealth = 256;
 
+		// A map tells which picture of a wall it has. Each level of damage has one for every way to have walls beside it.
+		const int PicturesPerLevel = 16;
+
 		// The overlays that the decks of high bridges are made of, one for each step along the middle of the deck.
 		static readonly Dictionary<byte, string> HighBridges = new()
 		{
@@ -43,11 +47,31 @@ namespace OpenRA.Mods.YR.UtilityCommands
 			{ 0xEE, "bridgb2" }
 		};
 
-		// The walls that upstream's importer of maps doesn't know.
+		// The walls. Upstream's importer of maps lacks some of them, and doesn't read how damaged one is.
 		static readonly Dictionary<byte, string> Walls = new()
 		{
+			{ 0x00, "gasand" },
 			{ 0x02, "gawall" },
+			{ 0x1A, "nawall" },
+			{ 0xCB, "cafncb" },
+			{ 0xCC, "cafncw" },
+			{ 0xF0, "cakrmw" },
+			{ 0xF1, "cafncp" },
 			{ 0xF3, "gafwll" }
+		};
+
+		// At how much health, in percent, our walls show the pictures of each level.
+		static readonly int[] HealthByLevel = { 100, 49, 24 };
+
+		// The rocks of the Moon, whose theater upstream doesn't have.
+		static readonly Dictionary<byte, string> Rocks = new()
+		{
+			{ 0xF4, "lunrk1" },
+			{ 0xF5, "lunrk2" },
+			{ 0xF6, "lunrk3" },
+			{ 0xF7, "lunrk4" },
+			{ 0xF8, "lunrk5" },
+			{ 0xF9, "lunrk6" }
 		};
 
 		// What a map.yaml has that comes from the header, beside its bounds, which are set once the ground is there.
@@ -57,6 +81,7 @@ namespace OpenRA.Mods.YR.UtilityCommands
 		};
 
 		readonly Dictionary<CPos, HighBridgeWay> decks = new();
+		readonly List<MiniYamlNode> walls = new();
 		readonly SortedDictionary<string, int> leftOut = new(StringComparer.Ordinal);
 		HashSet<string> types;
 		HashSet<string> houses;
@@ -90,12 +115,13 @@ namespace OpenRA.Mods.YR.UtilityCommands
 			ReadTerrainActors(map, file, size);
 			ReadWaypoints(map, file, size);
 			ReadOverlay(map, file, size);
+			Place(map, walls);
 			ReadLighting(map, file);
-			ReadLamps(map, file);
 			AddDecks(map);
 
 			var bounds = FieldLoader.GetValue<Rectangle>("Bounds", TextOf(header, "Bounds"));
-			map.SetBounds(new PPos(bounds.Left, bounds.Top), new PPos(bounds.Right - 1, bounds.Bottom - 1));
+			var bottom = LastRow(bounds, position => map.Unproject(position).Count > 0);
+			map.SetBounds(new PPos(bounds.Left, bounds.Top), new PPos(bounds.Right - 1, bottom));
 			map.Save(folder);
 
 			foreach (var (what, count) in leftOut)
@@ -105,6 +131,21 @@ namespace OpenRA.Mods.YR.UtilityCommands
 		void LeaveOut(string what, int count = 1)
 		{
 			leftOut[what] = leftOut.GetValueOrDefault(what) + count;
+		}
+
+		/// <summary>
+		/// The last row of a map's bounds, or the last above it with ground in the row beneath. High ground is drawn further up,
+		/// so where a map ends with it nothing fills its lowest rows, and the engine makes no preview of a map without ground
+		/// right below its bounds (Map.GetCellSpaceBounds).
+		/// </summary>
+		public static int LastRow(Rectangle bounds, Func<PPos, bool> hasGround)
+		{
+			for (var row = bounds.Bottom - 1; row > bounds.Top; row--)
+				for (var column = bounds.Left; column < bounds.Right; column++)
+					if (hasGround(new PPos(column, row + 1)))
+						return row;
+
+			return bounds.Top;
 		}
 
 		static string TextOf(MiniYaml header, string key)
@@ -195,13 +236,23 @@ namespace OpenRA.Mods.YR.UtilityCommands
 				else
 					AddMissionParts(actor, new MissionUnitInit(), MissionMapFields.PartsOfUnit(type, fields));
 
-				if (type == "Infantry" && MissionMapFields.SubCellOf(fields) is { } subCell)
+				if (type == "Infantry" && SharesCell(map.Rules.Actors.GetValueOrDefault(actor.Type))
+					&& MissionMapFields.SubCellOf(fields) is { } subCell)
 					actor.Add(new SubCellInit(subCell));
 
 				nodes.Add(new MiniYamlNode(MissionMapFields.NameOf(type) + key, actor.Save()));
 			}
 
 			Place(map, nodes);
+		}
+
+		/// <summary>
+		/// Whether several of a type stand in one cell. The original has a place in its cell for each thing that it lists as
+		/// infantry, be it a giant that ours give the whole cell. Null, a type that only the mission has, is a soldier.
+		/// </summary>
+		public static bool SharesCell(ActorInfo type)
+		{
+			return type == null || type.TraitInfoOrDefault<IOccupySpaceInfo>() is { SharesCell: true };
 		}
 
 		static void AddMissionParts(ActorReference actor, CompositeActorInit init, List<MiniYamlNode> parts)
@@ -262,9 +313,14 @@ namespace OpenRA.Mods.YR.UtilityCommands
 		protected override bool TryHandleOverlayToActorInner(
 			CPos cell, byte[] overlayPack, CellLayer<int> overlayIndex, byte overlayType, out ActorReference actorReference)
 		{
-			if (Walls.TryGetValue(overlayType, out var wall))
+			// Only TryHandleOtherOverlayInner is told how damaged a wall is.
+			actorReference = null;
+			if (Walls.ContainsKey(overlayType))
+				return false;
+
+			if (Rocks.TryGetValue(overlayType, out var rock))
 			{
-				actorReference = NewActor(wall, cell, Neutral);
+				actorReference = NewActor(rock, cell, Neutral);
 				return true;
 			}
 
@@ -274,6 +330,30 @@ namespace OpenRA.Mods.YR.UtilityCommands
 			decks.Add(cell, type.EndsWith('1') ? HighBridgeWay.X : HighBridgeWay.Y);
 			actorReference = NewActor(type, cell, Neutral);
 			return true;
+		}
+
+		protected override bool TryHandleOtherOverlayInner(
+			Map map, CPos cell, byte[] overlayDataPack, CellLayer<int> overlayIndex, byte overlayType)
+		{
+			if (!Walls.TryGetValue(overlayType, out var type))
+				return false;
+
+			var wall = NewActor(type, cell, Neutral);
+			if (wall == null)
+				return true;
+
+			var health = HealthOfWall(overlayDataPack[overlayIndex[cell]]);
+			if (health < HealthByLevel[0])
+				wall.Add(new HealthInit(health));
+
+			walls.Add(new MiniYamlNode($"Wall{walls.Count}", wall.Save()));
+			return true;
+		}
+
+		/// <summary>The health, in percent, of a wall that a map gives this picture.</summary>
+		public static int HealthOfWall(byte picture)
+		{
+			return HealthByLevel[Math.Min(picture / PicturesPerLevel, HealthByLevel.Length - 1)];
 		}
 
 		/// <summary>Tells the world of each high bridge, so that units can cross on its deck.</summary>
