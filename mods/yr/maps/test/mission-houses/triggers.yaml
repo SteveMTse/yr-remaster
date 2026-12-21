@@ -1,0 +1,594 @@
+# The houses of this map, their teams and the triggers that act on them, written as the importer writes a mission's
+# (docs/design/mission-player.md). The script of the map springs the triggers, and a team's script says how far it came
+# by the mission's variables.
+World:
+	MissionTriggers:
+		Waypoints:
+			10: 90,-66
+			30: 46,-28
+			31: 48,-20
+			32: 56,-20
+			33: 64,-28
+			40: 112,-28
+			41: 168,-26
+			50: 66,-6
+			51: 62,-10
+			60: 50,14
+			70: 96,16
+			71: 106,16
+			80: 112,-94
+			81: 112,-84
+			82: 134,-92
+			83: 148,-93
+			84: 132,-10
+		Tags:
+			curtain-slow:
+				Repeat: Always
+				Triggers:
+					curtain-slow:
+						House: Curtain
+						Events:
+						Actions:
+							0: SetSuperweaponRecharge
+								Power: IronCurtainSpecial
+								Ticks: 1000
+			curtain-nearly:
+				Repeat: Always
+				Triggers:
+					curtain-nearly:
+						House: Curtain
+						Events:
+						Actions:
+							0: SetSuperweaponCharge
+								Power: IronCurtainSpecial
+								Percent: 80
+			unshielded:
+				Repeat: Always
+				Triggers:
+					unshielded:
+						House: Curtain
+						Events:
+						Actions:
+							0: Reinforce
+								Team: unshielded
+			shielded:
+				Repeat: Always
+				Triggers:
+					shielded:
+						House: Curtain
+						Events:
+						Actions:
+							0: Reinforce
+								Team: shielded
+			persons:
+				Repeat: Always
+				Triggers:
+					persons:
+						House: Tester
+						Events:
+						Actions:
+							0: SetSuperweaponCharge
+								Power: IronCurtainSpecial
+								Percent: 100
+							1: Reinforce
+								Team: persons
+			sphere-ready:
+				Repeat: Always
+				Triggers:
+					sphere-ready:
+						House: Shifter
+						Events:
+						Actions:
+							0: SetSuperweaponCharge
+								Power: ChronoSphereSpecial
+								Percent: 100
+			shifted:
+				Repeat: Always
+				Triggers:
+					shifted:
+						House: Shifter
+						Events:
+						Actions:
+							0: Reinforce
+								Team: shifted
+			cannot-be-built:
+				Repeat: Always
+				Triggers:
+					cannot-be-built:
+						House: Maker
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: cannot-be-built
+			two-soldiers:
+				Repeat: Always
+				Triggers:
+					two-soldiers:
+						House: Maker
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: two-soldiers
+			maker-builds:
+				Repeat: Always
+				Triggers:
+					maker-builds:
+						House: Maker
+						Events:
+						Actions:
+							0: ProductionBegins
+								House: Maker
+			waits-for-plant:
+				Repeat: Once
+				Actors: TaggedPlant
+				Triggers:
+					waits-for-plant:
+						House: Seller
+						Events:
+							0: Destroyed
+						Actions:
+							0: SetLocal
+								Variable: 20
+			drawer-begins:
+				Repeat: Always
+				Triggers:
+					drawer-begins:
+						House: Drawer
+						Events:
+						Actions:
+							0: AITriggersBegin
+								House: Drawer
+			drawer-stops:
+				Repeat: Always
+				Triggers:
+					drawer-stops:
+						House: Drawer
+						Events:
+						Actions:
+							0: AITriggersStop
+								House: Drawer
+			waiter-begins:
+				Repeat: Always
+				Triggers:
+					waiter-begins:
+						House: Waiter
+						Events:
+						Actions:
+							0: AITriggersBegin
+								House: Waiter
+			waiter-stops:
+				Repeat: Always
+				Triggers:
+					waiter-stops:
+						House: Waiter
+						Events:
+						Actions:
+							0: AITriggersStop
+								House: Waiter
+			takes-freed:
+				Repeat: Always
+				Triggers:
+					takes-freed:
+						House: Waiter
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: takes-freed
+			aim:
+				Repeat: Always
+				Triggers:
+					aim:
+						House: Zapper
+						Events:
+						Actions:
+							0: SetPreferredTarget
+								Waypoint: 40
+			aim-no-more:
+				Repeat: Always
+				Triggers:
+					aim-no-more:
+						House: Zapper
+						Events:
+						Actions:
+							0: ClearPreferredTarget
+			charge:
+				Repeat: Always
+				Triggers:
+					charge:
+						House: Zapper
+						Events:
+						Actions:
+							0: SetSuperweaponCharge
+								Power: NukeSpecial
+								Percent: 100
+			recharge:
+				Repeat: Always
+				Triggers:
+					recharge:
+						House: Zapper
+						Events:
+						Actions:
+							0: SetSuperweaponRecharge
+								Power: NukeSpecial
+								Ticks: 100
+			quit:
+				Repeat: Always
+				Triggers:
+					quit:
+						House: Quitter
+						Events:
+						Actions:
+							0: FireSale
+								House: Quitter
+			shoots-at-ground:
+				Repeat: Always
+				Triggers:
+					shoots-at-ground:
+						House: Shooter
+						Events:
+						Actions:
+							0: Reinforce
+								Team: shoots-at-ground
+			shooter-hunts:
+				Repeat: Always
+				Triggers:
+					shooter-hunts:
+						House: Shooter
+						Events:
+						Actions:
+							0: AllHunt
+								House: Shooter
+			fall-out:
+				Repeat: Always
+				Triggers:
+					fall-out:
+						House: Friend
+						Events:
+						Actions:
+							0: MakeEnemy
+								House: Fellow
+			give-plant:
+				Repeat: Always
+				Triggers:
+					give-plant:
+						House: Owner
+						Events:
+						Actions:
+							0: CreateBuilding
+								Type: napowr
+								Waypoint: 60
+			restore:
+				Repeat: Always
+				Triggers:
+					restore:
+						House: Owner
+						Events:
+						Actions:
+							0: RestoreStartingBuildingsOf
+								House: Owner
+			hand-over:
+				Repeat: Always
+				Triggers:
+					hand-over:
+						House: Owner
+						Events:
+						Actions:
+							0: AllChangeHouse
+								House: Heir
+			destroy-ships:
+				Repeat: Always
+				Triggers:
+					destroy-ships:
+						House: Doomed
+						Events:
+						Actions:
+							0: DestroyNavalUnitsOf
+								House: Doomed
+			destroy-land-units:
+				Repeat: Always
+				Triggers:
+					destroy-land-units:
+						House: Doomed
+						Events:
+						Actions:
+							0: DestroyLandUnitsOf
+								House: Doomed
+			destroy-buildings:
+				Repeat: Always
+				Triggers:
+					destroy-buildings:
+						House: Doomed
+						Events:
+						Actions:
+							0: DestroyBuildingsOf
+								House: Doomed
+			destroy-all:
+				Repeat: Always
+				Triggers:
+					destroy-all:
+						House: Doomed
+						Events:
+						Actions:
+							0: DestroyAllOf
+								House: Doomed
+			loses-one:
+				Repeat: Always
+				Triggers:
+					loses-one:
+						House: Loser
+						Events:
+						Actions:
+							0: Reinforce
+								Team: loses-one
+	MissionTeams:
+		Scripts:
+			unshielded:
+				Steps:
+					0: IronCurtainOnTeam
+					1: SetLocal
+						Variable: 80
+					2: Guard
+						Tenths: 9000
+			shielded:
+				Steps:
+					0: IronCurtainOnTeam
+					1: SetLocal
+						Variable: 81
+					2: Guard
+						Tenths: 9000
+			persons:
+				Steps:
+					0: IronCurtainOnTeam
+					1: SetLocal
+						Variable: 84
+					2: Guard
+						Tenths: 9000
+			shifted:
+				Steps:
+					0: ChronoshiftToTarget
+						Target: Factories
+					1: MoveTo
+						Waypoint: 83
+					2: SetLocal
+						Variable: 82
+					3: Guard
+						Tenths: 9000
+			cannot-be-built:
+				Steps:
+					0: SetLocal
+						Variable: 19
+			two-soldiers:
+				Steps:
+					0: SetLocal
+						Variable: 10
+					1: Guard
+						Tenths: 9000
+			defends:
+				Steps:
+					0: SetLocal
+						Variable: 31
+					1: MoveTo
+						Waypoint: 31
+					2: Guard
+						Tenths: 9000
+			answers:
+				Steps:
+					0: SetLocal
+						Variable: 32
+					1: MoveTo
+						Waypoint: 32
+					2: Guard
+						Tenths: 9000
+			too-advanced:
+				Steps:
+					0: SetLocal
+						Variable: 33
+					1: MoveTo
+						Waypoint: 32
+					2: Guard
+						Tenths: 9000
+			of-another-side:
+				Steps:
+					0: SetLocal
+						Variable: 34
+					1: MoveTo
+						Waypoint: 32
+					2: Guard
+						Tenths: 9000
+			of-another-house:
+				Steps:
+					0: SetLocal
+						Variable: 35
+					1: MoveTo
+						Waypoint: 32
+					2: Guard
+						Tenths: 9000
+			of-another-difficulty:
+				Steps:
+					0: SetLocal
+						Variable: 36
+					1: MoveTo
+						Waypoint: 32
+					2: Guard
+						Tenths: 9000
+			takes-freed:
+				Steps:
+					0: MoveTo
+						Waypoint: 41
+					1: SetLocal
+						Variable: 41
+			shoots-at-ground:
+				Steps:
+					0: SetLocal
+						Variable: 50
+					1: AttackAt
+						Waypoint: 51
+					2: Guard
+						Tenths: 9000
+			loses-one:
+				Steps:
+					0: SetLocal
+						Variable: 70
+					1: MoveTo
+						Waypoint: 71
+					2: SetLocal
+						Variable: 71
+					3: Guard
+						Tenths: 9000
+		Types:
+			unshielded:
+				House: Curtain
+				Members: amcv
+				Waypoint: 80
+				Script: unshielded
+			shielded:
+				House: Curtain
+				Members: amcv
+				Waypoint: 81
+				Script: shielded
+			persons:
+				House: Tester
+				Members: amcv
+				Waypoint: 84
+				Script: persons
+			shifted:
+				House: Shifter
+				Members: amcv, amcv, amcv, amcv, amcv
+				Waypoint: 82
+				Script: shifted
+			cannot-be-built:
+				House: Maker
+				Members: shk
+				Waypoint: 10
+				Script: cannot-be-built
+			two-soldiers:
+				House: Maker
+				Members: e2, e2
+				Waypoint: 10
+				Script: two-soldiers
+			defends:
+				House: Drawer
+				Members: e2
+				Waypoint: 30
+				Script: defends
+			answers:
+				House: Drawer
+				Members: e2
+				Waypoint: 30
+				Script: answers
+			too-advanced:
+				House: Drawer
+				Members: e2
+				Waypoint: 30
+				Script: too-advanced
+			of-another-side:
+				House: Drawer
+				Members: e2
+				Waypoint: 30
+				Script: of-another-side
+			of-another-house:
+				House: Drawer
+				Members: e2
+				Waypoint: 30
+				Script: of-another-house
+			of-another-difficulty:
+				House: Drawer
+				Members: e2
+				Waypoint: 30
+				Script: of-another-difficulty
+			never-full:
+				House: Waiter
+				Members: e2, shk
+				Waypoint: 41
+			takes-freed:
+				House: Waiter
+				Members: e2
+				Waypoint: 41
+				Script: takes-freed
+			shoots-at-ground:
+				House: Shooter
+				Members: mtnk
+				Waypoint: 50
+				Script: shoots-at-ground
+			loses-one:
+				House: Loser
+				Members: e2, e2
+				Waypoint: 70
+				Script: loses-one
+	MissionHouses:
+		Houses:
+			Maker:
+				Cash: 5000
+			Digger:
+				Cash: 5000
+				Produces: true
+				ReplacesMiners: true
+				GuardsArea: true
+			Pauper:
+				Cash: 5000
+				Produces: true
+			Builder:
+				Cash: 5000
+				Produces: true
+				Base:
+					0: napowr
+						Cell: 70,-52
+					1: nahand
+						Cell: 78,-52
+					2: napowr
+						Cell: 70,-46
+			Mender:
+				Cash: 5000
+				RepairsBuildings: true
+				SellsBuildings: true
+			Seller:
+				Cash: 5000
+				SellsBuildings: true
+			Drawer:
+				TechLevel: 4
+			Zapper:
+				FiresSuperweapons: true
+			Waiter:
+			Shifter:
+		AITriggers:
+			defends:
+				Teams: defends
+				House: Drawer
+				Weight: 10
+				MostWeight: 10
+				DefendsBase: true
+			answers:
+				Teams: answers
+				Condition: EnemyOwns
+				Type: gapile
+				Comparison: AtLeast
+				Amount: 1
+				Weight: 5000
+				MostWeight: 5000
+				Side: Soviet
+				TechLevel: 4
+			too-advanced:
+				Teams: too-advanced
+				Weight: 5000
+				MostWeight: 5000
+				TechLevel: 5
+			of-another-side:
+				Teams: of-another-side
+				Weight: 5000
+				MostWeight: 5000
+				Side: Yuri
+			of-another-house:
+				Teams: of-another-house
+				House: Foil
+				Weight: 5000
+				MostWeight: 5000
+			of-another-difficulty:
+				Teams: of-another-difficulty
+				Weight: 5000
+				MostWeight: 5000
+				Difficulties: hard
+			never-full:
+				Teams: never-full
+				House: Waiter
+				Weight: 10
+				MostWeight: 10

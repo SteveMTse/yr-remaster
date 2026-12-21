@@ -1,0 +1,11 @@
+# A missile's blast, no larger than its target's surroundings.
+TestNuke:
+	Warhead@1Dam: SpreadDamage
+		Spread: 1c0
+		Falloff: 100, 100, 100, 100, 0
+		Damage: 50
+		ValidTargets: Ground
+	Warhead@2Eff: CreateEffect
+		Explosions: nuke_ball
+		ExplosionPalette: effect
+		ValidTargets: Ground
