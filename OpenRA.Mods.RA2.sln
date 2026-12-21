@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenRA.Platforms.Metal", "O
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenRA.Platforms.Metal.Tests", "OpenRA.Platforms.Metal.Tests\OpenRA.Platforms.Metal.Tests.csproj", "{46F77E6B-85AE-4DA6-8752-349EA485188D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenRA.Platforms.Null", "OpenRA.Platforms.Null\OpenRA.Platforms.Null.csproj", "{E1F570E9-53B8-44CB-B795-05FCFD23DB9A}"
+EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "OpenRA.Platforms.Default", "engine\OpenRA.Platforms.Default\OpenRA.Platforms.Default.csproj", "{83ECAA0F-C7D9-42F5-829B-4018778D6557}"
 EndProject
 Global
@@ -76,6 +78,12 @@ Global
 		{46F77E6B-85AE-4DA6-8752-349EA485188D}.Release|Any CPU.Build.0 = Release|Any CPU
 		{46F77E6B-85AE-4DA6-8752-349EA485188D}.Release-x86|Any CPU.ActiveCfg = Release|Any CPU
 		{46F77E6B-85AE-4DA6-8752-349EA485188D}.Release-x86|Any CPU.Build.0 = Release|Any CPU
+		{E1F570E9-53B8-44CB-B795-05FCFD23DB9A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E1F570E9-53B8-44CB-B795-05FCFD23DB9A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E1F570E9-53B8-44CB-B795-05FCFD23DB9A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E1F570E9-53B8-44CB-B795-05FCFD23DB9A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E1F570E9-53B8-44CB-B795-05FCFD23DB9A}.Release-x86|Any CPU.ActiveCfg = Release|Any CPU
+		{E1F570E9-53B8-44CB-B795-05FCFD23DB9A}.Release-x86|Any CPU.Build.0 = Release|Any CPU
 		{83ECAA0F-C7D9-42F5-829B-4018778D6557}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{83ECAA0F-C7D9-42F5-829B-4018778D6557}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{83ECAA0F-C7D9-42F5-829B-4018778D6557}.Release|Any CPU.ActiveCfg = Release|Any CPU
