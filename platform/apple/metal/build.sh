@@ -73,6 +73,9 @@ fi
 
 # Replace the shaders rather than add to them: one removed from the package must not linger.
 mkdir -p "$ENGINE_BIN/yrmetal"
+# A new file each time: macOS remembers the signature of the one it loaded, and kills a program that loads
+# other contents from the same file.
+rm -f "$ENGINE_BIN/libyrmetal.dylib"
 cp "$bin/libyrmetal.dylib" "$ENGINE_BIN/"
 rm -f "$ENGINE_BIN"/yrmetal/*.metal
 cp Shaders/*.metal "$ENGINE_BIN/yrmetal/"
