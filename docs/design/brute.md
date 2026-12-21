@@ -71,8 +71,9 @@ give a soldier, and overrides what is its own (D-092):
   type with an `AutoTarget`): on the conscript's stance, fists that reach a cell would leave
   an idle brute standing beside the enemies of its owner. The stance also turns an idle unit
   on buildings that bear no weapon, which a player's unit of the original leaves alone, so a
-  brute goes for those only under an order to move and attack, by which a computer's squads
-  move too;
+  brute goes for those only under an order to move and attack. A computer's squads move by
+  that order, and so does the engine move a unit that guards another and one on its way to
+  the rally point of its barracks: those brutes go for such buildings too;
 - whether vehicles crush it comes from the importer: a new `[[flag_inherit]]` row gives
   every soldier whose section says it can't be crushed a template, `^Uncrushable`, that
   switches its `Crushable` off (D-092), as `^NotHuman` switches off what makes a soldier
@@ -110,7 +111,7 @@ building does but for its crew, who don't come out ("Edge cases").
 |------|--------------|-----|------|
 | It is ordered to attack a soldier | It walks up to it and punches it to death | `AttackFrontal` with a melee weapon | `punches-soldier` |
 | An enemy comes within its `GuardRange`, with no order given | It walks up to it and punches it; one farther off it leaves alone | The stance `AttackAnything`; the importer's `ScanRadius` | `seeks-enemies` |
-| It idles near a building without a weapon | It leaves it alone; told to move and attack, it punches it | `AutoTargetPriority@ATTACKANYTHING`, whose condition asks for such a move | `punches-building` while it idles, `punches-on-the-way` as it moves |
+| It idles near a building without a weapon | It leaves it alone; told to move and attack, or on guard over another unit, it punches it | `AutoTargetPriority@ATTACKANYTHING`, whose condition asks for such a move, as which the engine moves a guard too | `punches-building` while it idles, `punches-on-the-way` as it moves, `punches-on-guard` on guard |
 | Its victim dies | The victim plays the brute's death animation, not its own | `WithDeathAnimation@brute` | `punches-soldier`, for the death type; a script can't see which animation plays: the lint `CheckDeathAnimations` checks the image has it, and the screenshots show it |
 | Its victim swims | The victim plays its swim death, not the brute's | `^WithSwimSuit`'s `!swimming` (D-099) | none: a script can't see which animation plays; the lint checks the swimmer's image has it |
 | Its victim isn't human | It plays its first death animation | `WithDeathAnimation@nothuman` | none: a script can't see which animation plays; the lint checks the image has it |

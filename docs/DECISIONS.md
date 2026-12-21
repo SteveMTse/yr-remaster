@@ -1729,7 +1729,9 @@ original's crushes whatever isn't `OmniCrushResistant` (ModEnc). Every soldier n
 second `Crushable`, in the crush class that only the fortress's locomotor names, and a
 second `[[flag_inherit]]` row switches that off by the template `^OmniCrushResistant`. The
 locomotor no longer names the class `infantry`: the engine would tell a soldier in two of
-its classes twice that it comes.
+its classes twice that it comes. An order to move and attack isn't the only one that takes a
+brute to a building without a weapon: the engine guards, and walks to a rally point, by the
+same activity.
 
 ## D-093 — The psychic sensor becomes the Yuri side's radar (2026-12-16, M4)
 Context: upstream's `napsis` is a Soviet building of the Support queue that sees cloaked

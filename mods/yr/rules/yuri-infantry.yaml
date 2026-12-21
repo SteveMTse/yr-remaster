@@ -115,9 +115,9 @@ yadog:
 # inherits the conscript, as the initiate does (D-092), and trains at the Yuri barracks; it punches in the open and from
 # an open-topped carrier, and occupies no building (cargo.yaml). Its fists reach no enemy that stays where it stands, so
 # it starts on the stance of upstream's dogs, which walks it up to an enemy near it; a building that bears no weapon it
-# leaves alone until told to attack it or to move and attack. Its name, cost, health, speed, sight and how far it looks
-# for an enemy come from the importer, as does whether vehicles crush it; it speaks as the conscript until M5 maps the
-# original's sounds.
+# leaves alone until told to attack it or to move and attack, which is also how a unit goes to a rally point and guards
+# another. Its name, cost, health, speed, sight and how far it looks for an enemy come from the importer, as does
+# whether vehicles crush it; it speaks as the conscript until M5 maps the original's sounds.
 brute:
 	Inherits: e2
 	Buildable:
