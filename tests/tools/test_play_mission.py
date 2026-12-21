@@ -43,6 +43,7 @@ def variable(change: str, number: int) -> dict[str, Any]:
 
 
 SOON = {"event": "time-elapsed", "seconds": 9}
+TIMER = {"event": "mission-timer-expired"}
 WAKE = {"action": "enable-trigger", "trigger": "ASKED"}
 FORCE = {"action": "force-trigger", "trigger": "ASKED"}
 WIN = {"action": "win", "house": "Us"}
@@ -102,29 +103,62 @@ def test_an_end_is_what_wins_or_loses_by_itself() -> None:
     assert p.ending(DUMP, "loses") == ["LOST"]
 
 
+def goal(given: tuple[str, ...] = (), reached: tuple[str, ...] = (), required: bool = True) -> p.Goal:
+    return p.Goal(given, reached, required)
+
+
 def test_a_goal_is_marked_by_what_gives_it_and_then_by_what_reaches_it() -> None:
-    text = goals("ReachedBy: A, B", "GivenBy: C\n\t\t\t\tReachedBy: D", "GivenBy: E", "IsRequired: false")
-    assert p.goals_of(text) == [["A", "B"], ["C"], ["D"], ["E"]]
+    """Each id is trimmed, as the engine trims it."""
+    text = goals(
+        "ReachedBy: A ,B",
+        "GivenBy: C\n\t\t\t\tReachedBy: D",
+        "GivenBy: E\n\t\t\t\tIsRequired: False",
+        "IsRequired: true",
+    )
+    assert p.goals_of(text) == [
+        goal(reached=("A", "B")),
+        goal(("C",), ("D",)),
+        goal(("E",), required=False),
+        goal(),
+    ]
     assert p.goals_of("World:\n\tX:\n") == []
 
 
 def test_a_win_comes_by_way_of_each_goal_that_the_mission_can_give() -> None:
-    """Not of what plays at another difficulty only or never springs, nor of what is the win itself. A loss
-    has no goals."""
-    dump = {**DUMP, "triggers": {**DUMP["triggers"], "SLEEPS": trigger(sleeps=True)}}
-    marks = [["COMES", "HARDER"], ["HARDER"], ["SLEEPS"], ["WON"], ["SETS", "SLEEPS", "WON"]]
-    assert p.stages(dump, "wins", marks) == [["COMES"], ["SETS"], ["WON"]]
-    assert p.stages(dump, "loses", marks) == [["LOST"]]
+    """Not of what can't spring, nor of what is the win itself. A loss has no goals."""
+    able = {"COMES", "SETS", "WON"}
+    marks = [goal(("COMES", "HARDER")), goal(("HARDER",)), goal(reached=("WON",)), goal(("SETS", "WON"))]
+    assert p.stages(DUMP, "wins", marks, able) == [p.Stage(("COMES",)), p.Stage(("SETS",)), p.Stage(("WON",))]
+    assert p.stages(DUMP, "loses", marks, able) == [p.Stage(("LOST",))]
+
+
+def test_a_goal_that_the_player_neednt_reach_holds_up_nothing() -> None:
+    """Where it shows that goal to be reached, it counts only if the goal was given."""
+    able = {"COMES", "SETS", "WAKES", "WON"}
+    marks = [goal(("COMES",), ("SETS",), required=False), goal(reached=("WAKES",), required=False)]
+    assert p.stages(DUMP, "wins", marks, able) == [
+        p.Stage(("COMES",), optional=True),
+        p.Stage(("SETS",), optional=True, given=1),
+        p.Stage(("WAKES",), optional=True),
+        p.Stage(("WON",)),
+    ]
+    assert p.stages(DUMP, "wins", [goal(("COMES",), ("SETS",))], able)[1] == p.Stage(("SETS",))
 
 
 @pytest.mark.parametrize(
     ("asked", "others", "springs"),
     [
-        (trigger(), [], True),
+        (trigger(), [], False),
+        (trigger(), [trigger(FORCE)], True),
+        (trigger(), [trigger(FORCE, sleeps=True)], False),
         (trigger(sleeps=True), [], False),
-        (trigger(sleeps=True), [trigger(WAKE)], True),
-        (trigger(sleeps=True), [trigger(WAKE, sleeps=True)], False),
-        (trigger(sleeps=True), [trigger(WAKE, sleeps=True), trigger(WAKE)], True),
+        (trigger(events=(SOON,), sleeps=True), [trigger(WAKE, events=(SOON,))], True),
+        (trigger(events=(SOON,), sleeps=True), [trigger(WAKE, events=(SOON,), sleeps=True)], False),
+        (
+            trigger(events=(SOON,), sleeps=True),
+            [trigger(WAKE, events=(SOON,), sleeps=True), trigger(WAKE, events=(SOON,))],
+            True,
+        ),
         (trigger(events=(variable("set", 7),)), [], True),
         (trigger(events=(variable("clear", 7),)), [], False),
         (trigger(events=(variable("clear", 7),)), [trigger({"action": "clear-local", "local": 7})], True),
@@ -144,18 +178,20 @@ def test_a_win_comes_by_way_of_each_goal_that_the_mission_can_give() -> None:
 def test_a_trigger_can_spring_if_others_can_wake_it_and_bring_about_what_it_waits_for(
     asked: dict[str, Any], others: list[dict[str, Any]], springs: bool
 ) -> None:
-    """Only a trigger changes a variable of the mission's, which may also be right from the start."""
-    triggers = {"ASKED": asked, **{f"OTHER{i}": other for i, other in enumerate(others)}}
+    """Only a trigger changes a variable of the mission's, which may also be right from the start. One that
+    waits for nothing springs only when another forces it, as the game has it."""
+    awake = [{**other, "events": other["events"] or [SOON]} for other in others]
+    triggers = {"ASKED": asked, **{f"OTHER{i}": other for i, other in enumerate(awake)}}
     assert ("ASKED" in p.able_to_spring({**DUMP, "triggers": triggers})) == springs
 
 
 def test_triggers_that_only_wake_each_other_never_spring() -> None:
     ring = {
-        "A": trigger({"action": "enable-trigger", "trigger": "B"}, sleeps=True),
-        "B": trigger({"action": "enable-trigger", "trigger": "A"}, sleeps=True),
+        "A": trigger({"action": "enable-trigger", "trigger": "B"}, events=(SOON,), sleeps=True),
+        "B": trigger({"action": "enable-trigger", "trigger": "A"}, events=(SOON,), sleeps=True),
     }
     assert p.able_to_spring({**DUMP, "triggers": ring}) == set()
-    ring["C"] = trigger({"action": "enable-trigger", "trigger": "A"})
+    ring["C"] = trigger({"action": "enable-trigger", "trigger": "A"}, events=(SOON,))
     assert p.able_to_spring({**DUMP, "triggers": ring}) == {"A", "B", "C"}
 
 
@@ -200,21 +236,22 @@ def test_a_mission_can_also_be_lost_by_what_only_announces_it() -> None:
     assert p.ending({**DUMP, "triggers": triggers}, "loses") == ["LOST"]
 
 
-def planned(dump: dict[str, Any], end: str = "wins", marks: tuple[list[str], ...] = ()) -> str:
+def planned(dump: dict[str, Any], end: str = "wins", marks: tuple[p.Goal, ...] = ()) -> str:
     return p.plan(dump, end, "medium", marks, "x")
 
 
 def test_the_plan_tells_the_driver_what_each_trigger_waits_for() -> None:
     """It names a house as the map does, not the country that a trigger names."""
-    assert p.plan(DUMP, "wins", "medium", [["SETS"]], "harvest-play") == (
+    assert p.plan(DUMP, "wins", "medium", [goal(reached=("SETS",))], "harvest-play") == (
         "Plan = {\n"
         '\tMap = "harvest-play", End = "wins", Player = "Us",\n'
+        '\tWitness = "play.witness", Patience = 18000,\n'
         '\tCommanded = { "Friends" },\n'
         '\tGuarded = { "LOST" },\n'
-        "\tNever = {  },\n"
+        "\tNever = {  }, Unreachable = {  },\n"
         "\tStages = {\n"
-        '\t\t{ "SETS" },\n'
-        '\t\t{ "WON" },\n'
+        '\t\t{ Ends = { "SETS" } },\n'
+        '\t\t{ Ends = { "WON" } },\n'
         "\t},\n"
         "\tTriggers = {\n"
         '\t\t{ Id = "COMES", Repeats = true, WokenBy = {  },'
@@ -237,21 +274,61 @@ def test_a_trigger_that_wakes_another_twice_is_named_once() -> None:
     assert '{ Id = "WON", WokenBy = { "WAKES" },' in planned(dump)
 
 
-def test_a_plan_says_which_goals_the_difficulty_never_comes_to() -> None:
-    dump = {**DUMP, "triggers": {**DUMP["triggers"], "SLEEPS": trigger(sleeps=True)}}
+def test_a_goal_that_nothing_makes_spring_is_unreachable() -> None:
+    """Also one that the mission leaves out, or doesn't have. A run to lose names none."""
+    dump = {**DUMP, "triggers": {**DUMP["triggers"], "SLEEPS": trigger(events=(SOON,), sleeps=True)}}
     dump["tags"] = {**DUMP["tags"], **tags("SLEEPS")}
-    marks = (["SLEEPS", "SETS"], ["HARDER"], ["SLEEPS"])
-    assert '\tNever = { "SLEEPS", "HARDER" },\n' in planned(dump, marks=marks)
-    assert "\tNever = {  },\n" in planned(dump, "loses", marks)
+    marks = (goal(("SLEEPS",), ("SETS",)), goal(("UNTAGGED", "HARDER")), goal(("SLEEPS",)))
+    dump["triggers"]["UNTAGGED"] = trigger(events=(SOON,))
+    text = planned(dump, marks=marks)
+    assert '\tNever = {  }, Unreachable = { "SLEEPS", "UNTAGGED", "HARDER" },\n' in text
+    assert "\tNever = {  }, Unreachable = {  },\n" in planned(dump, "loses", marks)
 
 
 def test_a_plan_leaves_out_what_plays_at_other_difficulties() -> None:
+    """A goal that only another difficulty makes spring it names, and the run goes on without it."""
     wakes = trigger({"action": "enable-trigger", "trigger": "WON"}, events=(SOON,))
     easy = {**wakes, "difficulties": ["easy"]}
-    dump = {**DUMP, "triggers": {"EASY": easy, **DUMP["triggers"]}, "tags": {**DUMP["tags"], **tags("EASY")}}
+    woken = trigger(events=(SOON,), sleeps=True)
+    later = {"action": "enable-trigger", "trigger": "WOKEN"}
+    waker = {**trigger(later, events=(SOON,)), "difficulties": ["easy"]}
+    triggers = {"EASY": easy, "WOKEN": woken, "WAKER": waker, **DUMP["triggers"]}
+    dump = {**DUMP, "triggers": triggers, "tags": {**DUMP["tags"], **tags("EASY", "WOKEN", "WAKER")}}
     assert planned(dump) == planned(DUMP)
-    assert "EASY" not in planned(dump, marks=(["EASY"],)).partition("Stages")[2]
-    assert '\tStages = {\n\t\t{ "EASY" },\n' in p.plan(dump, "wins", "easy", [["EASY"]], "x")
+    marks = (goal(("EASY",)), goal(("WOKEN",)))
+    assert "EASY" not in planned(dump, marks=marks).partition("Stages")[2]
+    assert '\tNever = { "EASY", "WOKEN" }, Unreachable = {  },\n' in planned(dump, marks=marks)
+    easily = p.plan(dump, "wins", "easy", marks, "x")
+    assert '\tStages = {\n\t\t{ Ends = { "EASY" } },\n\t\t{ Ends = { "WOKEN" } },\n' in easily
+
+
+def test_the_driver_waits_longer_than_any_clock_that_it_plays() -> None:
+    """Or than any countdown that is set; never less than its own patience."""
+    assert "Patience = 18000," in planned(DUMP)
+
+    def patience(sets: dict[str, Any], *waits: dict[str, Any]) -> str:
+        sets_off = trigger(sets, {"action": "start-timer"}, events=(SOON,))
+        triggers = {"SETS": sets_off, "WON": trigger(WIN, events=waits)}
+        return planned({**DUMP, "triggers": triggers, "tags": tags("SETS", "WON")})
+
+    countdown = {"action": "set-timer", "seconds": 1500}
+    late = {"event": "mission-time-elapsed", "seconds": 1300}
+    assert f"Patience = {1500 * 15 + p.MARGIN}," in patience(countdown, late, TIMER)
+    assert f"Patience = {1700 * 15 + p.MARGIN}," in patience(countdown, {**late, "seconds": 1700}, TIMER)
+    assert f"Patience = {30000 + p.MARGIN}," in patience(
+        countdown, {"event": "random-delay", "frames": 20000}
+    )
+    assert f"Patience = {9999 * 15 + p.MARGIN}," in patience(
+        {"action": "extend-timer", "seconds": 9999}, TIMER
+    )
+
+
+def test_the_driver_knows_how_many_of_a_type_are_waited_for() -> None:
+    count = {"event": "type-exists", "count": 3, "type": "HTNK"}
+    built = {"event": "buildings-destroyed", "count": 2}
+    text = planned({**DUMP, "triggers": {"WON": trigger(WIN, events=(count, built))}})
+    assert '{ Kind = "type-exists", House = "Us", Type = "htnk", Count = 3, By = {  } }' in text
+    assert '{ Kind = "buildings-destroyed", House = "Us", By = {  } }' in text
 
 
 def test_a_variable_of_the_whole_campaign_has_no_number_that_the_driver_could_ask_for() -> None:
@@ -357,7 +434,8 @@ def test_a_dry_run_shows_the_plan_and_plays_nothing(
     built: pathlib.Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert p.main(["yr-allied-1", "--dry-run"]) == 0
-    assert capsys.readouterr().out == p.plan(DUMP, "wins", "medium", [["SETS"]], "yr-allied-1-play")
+    marks = [goal(reached=("SETS",))]
+    assert capsys.readouterr().out == p.plan(DUMP, "wins", "medium", marks, "yr-allied-1-play")
     assert [folder.name for folder in built.iterdir()] == ["yr-allied-1"]
 
 
@@ -403,3 +481,13 @@ def test_a_mission_that_the_list_lacks_is_a_usage_error() -> None:
     with pytest.raises(SystemExit) as caught:
         p.main(["harvest"])
     assert caught.value.code == 2
+
+
+def test_a_mission_whose_goals_cant_be_read_is_no_run(
+    built: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (built / "yr-allied-1" / "mission.yaml").write_text("World:\n\t\tX:\n", encoding="utf-8")
+    assert p.main(["yr-allied-1"]) == 2
+    error = capsys.readouterr().err
+    assert error.startswith("play_mission: the mission's goals: ")
+    assert "run make missions" not in error

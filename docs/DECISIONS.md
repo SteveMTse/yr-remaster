@@ -3023,5 +3023,7 @@ mind control, the driver leaves to the enemy.
 Rejected: a walk-through by hand for each mission, as before (docs/design/mission-maps.md); and the
 driver of M7 with a check of the goals at the end, since it destroys at the start what a later goal
 needs.
+A goal that no difficulty lets come fails the run too; one that the player needn't reach holds up
+nothing.
 Consequences: a goal's triggers have to be named in `mission.yaml` where the game shows the goal. A
 run takes longer, as a mission's own clocks run one after the other.

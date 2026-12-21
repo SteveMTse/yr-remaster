@@ -3,17 +3,21 @@
    that this script reads:
      Plan = {
        Map = the name of the run's copy of the mission, End = "wins" or "loses", Player = the player's house,
+       Witness = the type that keeps the player from losing everything, Patience = ticks,
        Commanded = { the other houses that the player commands, ... },
-       Guarded = { ID, ... }, Never = { ID, ... }, Stages = { { ID, ... }, ... },
+       Guarded = { ID, ... }, Never = { ID, ... }, Unreachable = { ID, ... },
+       Stages = { { Ends = { ID, ... }, Optional = true, Given = the number of a stage }, ... },
        Triggers = {
-         { Id = ID, Repeats = true, WokenBy = { ID, ... },
-           Events = { { Kind = "destroyed", House = ..., Type = ..., Local = ..., By = { ID, ... } }, ... } }, ...
+         { Id = ID, Repeats = true, WokenBy = { ID, ... }, Events = { { Kind = "destroyed", House = ..., Type = ...,
+           Local = ..., Count = ..., By = { ID, ... } }, ... } }, ...
        }
      }
    A stage is over as soon as one of its triggers has sprung: each before the last gives the player a goal or shows one
-   to be reached, and the last ends the mission. `Never` are the goals' triggers that nothing has spring at the run's
-   difficulty. `Triggers` are all that lead to a stage's, each with the triggers that wake it (`WokenBy`) or that bring
-   one of its events about (`By`).
+   to be reached, and the last ends the mission. That of a goal which the player needn't reach holds up nothing, and
+   where it shows that goal to be reached it counts only once stage `Given` has given the goal. `Never` are the goals'
+   triggers that only another difficulty makes spring; `Unreachable` those that nothing makes spring, which fails the
+   run. `Triggers` are all that lead to a stage's, each with the triggers that wake it (`WokenBy`) or that bring one of
+   its events about (`By`).
    The driver looks once a second what the stage's triggers need: those that sleep have to be woken, those that wait for
    other triggers need these to spring, and what else they wait for it brings about itself: it lands tanks beside
    whatever has to go, sends a soldier to where somebody has to come, puts up what has to be built, and clicks on whom
@@ -22,13 +26,13 @@
    same reason no enemy comes near what the player mustn't lose: the triggers of `Guarded` wait for its end. In a
    mission that they are to win it touches nothing of theirs, not even where a trigger waits for its loss, which is for
    the enemy to bring about; and they have a thing that nothing can harm, as their army, which nobody leads, may be gone
-   before the end. What they have to lose in the other kind it kills without tanks, which would only be more of theirs.
+   before the end. The verdict says when they had nothing else left. What they have to lose in the other kind it kills
+   without tanks, which would only be more of theirs.
 ]]
 
 local TankType = "apoc"
 local ScoutType = "e1"
 local PlantType = "gapowr"
-local WitnessType = "play.witness"
 local TanksPerStrike = 3
 local StrikesAtOnce = 6
 local StrikeTime = DateTime.Seconds(25)
@@ -37,7 +41,6 @@ local LookInterval = DateTime.Seconds(1)
 local ReportInterval = DateTime.Minutes(1)
 local GuardRange = WDist.FromCells(10)
 local FarthestLand = 60
-local Patience = DateTime.Minutes(12)
 
 local Human
 local Foe
@@ -45,10 +48,14 @@ local Stage = 1
 local LastSprung = 0
 local Triggers = { }
 local Waiting = { }
+local ToBringAbout = { }
 local HasSprung = { }
 local Missed = 0
 local Strikes = { }
 local Scouts = { }
+local Lookouts = { }
+local Made = { }
+local BereftSince = nil
 local Withheld = { }
 local Built = { }
 local Helped = 0
@@ -57,6 +64,13 @@ local Clicks = 0
 
 local function Say(text)
 	print("PLAY " .. DateTime.GameTime .. ": " .. text)
+end
+
+-- Something that the driver makes, which doesn't count as the player's own.
+local function Make(type, owner, location)
+	local actor = Actor.Create(type, true, { Owner = owner, Location = location })
+	Made[#Made + 1] = actor
+	return actor
 end
 
 local function Stands(actor)
@@ -137,7 +151,7 @@ local function Strike(target, by)
 
 	local tanks = { }
 	for _, cell in ipairs(FreeCells(target.Location, 3, 7, TanksPerStrike)) do
-		local tank = Actor.Create(TankType, true, { Owner = Human, Location = cell })
+		local tank = Make(TankType, Human, cell)
 		tank.Attack(target, true, true)
 		tanks[#tanks + 1] = tank
 	end
@@ -205,23 +219,30 @@ local function PutUp(owner, type)
 	end
 
 	Say("puts up " .. owner.InternalName .. " " .. type)
-	return Actor.Create(type, true, { Owner = owner, Location = cells[1] })
+	return Make(type, owner, cells[1])
 end
 
--- Has a house own something of a type, for as long as a trigger waits for it.
-local function Provide(house, type)
+-- Has a house own `count` things of a type, for as long as a trigger waits for them.
+local function Provide(house, type, count)
 	if house == nil then
 		return
 	end
 
 	local key = house .. " " .. type
-	if Built[key] == nil or not Stands(Built[key]) then
-		Built[key] = PutUp(Player.GetPlayer(house), type)
+	local standing = Utils.Where(Built[key] or { }, Stands)
+	if #standing < (count or 1) then
+		standing[#standing + 1] = PutUp(Player.GetPlayer(house), type)
 	end
+
+	Built[key] = standing
 end
 
 -- Gives a house one more plant at each look, until it has the power that it uses.
 local function Power(house)
+	if house == nil then
+		return
+	end
+
 	local owner = Player.GetPlayer(house)
 	if owner.PowerProvided < owner.PowerDrained then
 		PutUp(owner, PlantType)
@@ -275,7 +296,7 @@ local function SendScout(trigger, house)
 	end
 
 	local cell = cells[last.Sent % #cells + 1]
-	local scout = Actor.Create(ScoutType, true, { Owner = owner, Location = FreeCells(cell, 1, 4, 1)[1] or cell })
+	local scout = Make(ScoutType, owner, FreeCells(cell, 1, 4, 1)[1] or cell)
 	scout.Move(cell)
 	Scouts[trigger] = { Actor = scout, Sent = last.Sent + 1, Since = DateTime.GameTime }
 end
@@ -283,7 +304,7 @@ end
 -- Has the player see a carrier: with the eyes of a soldier beside one after the other.
 local function Discover(trigger)
 	local standing = Utils.Where(Mission.Carriers(trigger), Stands)
-	local last = Scouts[trigger] or { Sent = 0 }
+	local last = Lookouts[trigger] or { Sent = 0 }
 	if #standing == 0 or (last.Actor ~= nil and DateTime.GameTime - last.Since < ScoutTime) then
 		return
 	end
@@ -295,10 +316,10 @@ local function Discover(trigger)
 	local cells = FreeCells(standing[last.Sent % #standing + 1].Location, 1, FarthestLand, 1)
 	local scout = nil
 	if #cells > 0 then
-		scout = Actor.Create(ScoutType, true, { Owner = Human, Location = cells[1] })
+		scout = Make(ScoutType, Human, cells[1])
 	end
 
-	Scouts[trigger] = { Actor = scout, Sent = last.Sent + 1, Since = DateTime.GameTime }
+	Lookouts[trigger] = { Actor = scout, Sent = last.Sent + 1, Since = DateTime.GameTime }
 end
 
 -- Clicks on one after the other, and again on the first, as the trigger may have looked away as he was selected.
@@ -327,7 +348,7 @@ local BringAbout = {
 	["selected-by-player"] = SelectCarrier,
 	["discovered-by-player"] = Discover,
 	["building-exists"] = function(_, event) Provide(event.House, event.Type) end,
-	["type-exists"] = function(_, event) Provide(Plan.Player, event.Type) end,
+	["type-exists"] = function(_, event) Provide(Plan.Player, event.Type, event.Count) end,
 	["full-power"] = function(_, event) Power(event.House) end
 }
 
@@ -359,13 +380,23 @@ local function KeepEnemiesOff()
 	end)
 end
 
--- Whether an event is as its trigger wants it, as far as the driver can tell.
-local function IsMet(event)
-	return event.Local ~= nil and Mission.Local(event.Local) == (event.Kind == "local-set")
+-- Whether an event waits for other triggers to bring it about. A variable of the mission's the driver can read, and
+-- what the others do to one of the campaign's or to the countdown it can only wait for once one of them has sprung.
+local function IsAwaited(event)
+	if #event.By == 0 then
+		return false
+	end
+
+	if event.Local ~= nil then
+		return Mission.Local(event.Local) ~= (event.Kind == "local-set")
+	end
+
+	return not Utils.Any(event.By, function(cause) return HasSprung[cause] end)
 end
 
 -- Has a trigger spring. What other triggers bring about comes first, as what the driver does itself may count for
--- nothing until these have set their variables.
+-- nothing until these have set their variables. It only notes what to bring about, so that all that waits is known
+-- before anything is done.
 local function Want(trigger, asked)
 	if asked[trigger] then
 		return
@@ -382,37 +413,48 @@ local function Want(trigger, asked)
 	end
 
 	Waiting[#Waiting + 1] = trigger
-	local isForOthers = false
-	Utils.Do(task.Events, function(event)
-		if #event.By > 0 and not IsMet(event) then
-			isForOthers = true
-			Utils.Do(event.By, function(cause) Want(cause, asked) end)
-		end
-	end)
-
-	if isForOthers then
+	local awaited = Utils.Where(task.Events, IsAwaited)
+	if #awaited > 0 then
+		Utils.Do(awaited, function(event) Utils.Do(event.By, function(cause) Want(cause, asked) end) end)
 		return
 	end
 
-	Utils.Do(task.Events, function(event)
-		local bringAbout = BringAbout[event.Kind]
-		if bringAbout ~= nil then
-			bringAbout(trigger, event)
-		end
+	ToBringAbout[#ToBringAbout + 1] = trigger
+end
+
+local function BringAboutAll()
+	Utils.Do(ToBringAbout, function(trigger)
+		Utils.Do(Triggers[trigger].Events, function(event)
+			local bringAbout = BringAbout[event.Kind]
+			if bringAbout ~= nil then
+				bringAbout(trigger, event)
+			end
+		end)
 	end)
+end
+
+local function IsOver(stage)
+	return Utils.Any(stage.Ends, function(trigger) return HasSprung[trigger] end)
+end
+
+-- Whether a stage shows a goal to be reached that the player never got, and needn't have.
+local function IsMoot(stage)
+	return stage.Given ~= nil and not IsOver(Plan.Stages[stage.Given])
 end
 
 -- Comes to the next stage once this one is over, or if nothing new has sprung for longer than any trigger waits.
 local function GoOn()
 	while Stage < #Plan.Stages do
-		local ends = Plan.Stages[Stage]
-		if not Utils.Any(ends, function(trigger) return HasSprung[trigger] end) then
-			if DateTime.GameTime - LastSprung < Patience then
+		local stage = Plan.Stages[Stage]
+		if not IsOver(stage) and not IsMoot(stage) then
+			if DateTime.GameTime - LastSprung < Plan.Patience then
 				return
 			end
 
-			Say("goes on without " .. table.concat(ends, " or "))
-			Missed = Missed + 1
+			Say("goes on without " .. table.concat(stage.Ends, " or "))
+			if not stage.Optional then
+				Missed = Missed + 1
+			end
 		end
 
 		Stage = Stage + 1
@@ -421,13 +463,33 @@ local function GoOn()
 	end
 end
 
+-- Notes when the player has nothing left but what the driver made, so that the verdict can say so.
+local function LookAfterPlayer()
+	if Plan.End ~= "wins" or BereftSince ~= nil then
+		return
+	end
+
+	local own = Utils.Where(Human.GetActors(), function(actor)
+		return actor.Type ~= Plan.Witness and actor.HasProperty("Health") and Stands(actor)
+	end)
+
+	Made = Utils.Where(Made, Stands)
+	if #own <= #Utils.Where(Made, function(actor) return actor.Owner == Human end) then
+		BereftSince = DateTime.GameTime
+		Say("the player has nothing left of their own")
+	end
+end
+
 local function Look()
 	GoOn()
 	LookAfterStrikes()
 	KeepEnemiesOff()
+	LookAfterPlayer()
 	Waiting = { }
+	ToBringAbout = { }
 	local asked = { }
-	Utils.Do(Plan.Stages[Stage], function(trigger) Want(trigger, asked) end)
+	Utils.Do(Plan.Stages[Stage].Ends, function(trigger) Want(trigger, asked) end)
+	BringAboutAll()
 
 	if not TestMap.HasResult(Plan.End) then
 		Trigger.AfterDelay(LookInterval, Look)
@@ -439,12 +501,30 @@ local function ReportWaiting()
 	Trigger.AfterDelay(ReportInterval, ReportWaiting)
 end
 
+-- The stages that were passed over, also those after the one at hand that the end has left unreached.
+local function CountMissed()
+	local missed = Missed
+	for number = Stage, #Plan.Stages - 1 do
+		local stage = Plan.Stages[number]
+		if not stage.Optional and not IsOver(stage) and not IsMoot(stage) then
+			missed = missed + 1
+		end
+	end
+
+	return missed
+end
+
 local function EndsWith(what)
 	return function()
-		local missed = Missed + #Plan.Stages - Stage
-		TestMap.Report(Plan.End, what == Plan.End and missed == 0, "it " .. what .. ", and " .. missed .. " of " ..
-			#Plan.Stages .. " stages were missed, " .. Helped .. " targets needed help, " .. KeptOff ..
-			" enemies were kept off")
+		local missed = CountMissed()
+		local bereft = ""
+		if BereftSince ~= nil then
+			bereft = ", the player had nothing of their own left from tick " .. BereftSince
+		end
+
+		TestMap.Report(Plan.End, what == Plan.End and missed == 0 and #Plan.Unreachable == 0, "it " .. what .. ", and " ..
+			missed .. " of " .. #Plan.Stages .. " stages were missed, " .. #Plan.Unreachable .. " goals can't be reached, " ..
+			Helped .. " targets needed help, " .. KeptOff .. " enemies were kept off" .. bereft)
 	end
 end
 
@@ -457,9 +537,9 @@ WorldLoaded = function()
 	Trigger.OnObjectiveAdded(Human, function(_, goal) Say("goal " .. goal .. " given") end)
 	Trigger.OnObjectiveCompleted(Human, function(_, goal) Say("goal " .. goal .. " reached") end)
 	if Plan.End == "wins" then
-		-- Not at once, or it were among the buildings that the map gives the player, which a trigger may repair.
+		-- A tick later, as a trigger that repairs the buildings that the map gives the player would count it among them.
 		Trigger.AfterDelay(1, function()
-			Actor.Create(WitnessType, true, { Owner = Human, Location = Map.RandomCell() })
+			Actor.Create(Plan.Witness, true, { Owner = Human, Location = Map.RandomCell() })
 		end)
 	end
 
@@ -474,7 +554,8 @@ WorldLoaded = function()
 		end)
 	end)
 
-	Utils.Do(Plan.Never, function(trigger) Say("nothing has " .. trigger .. " spring at this difficulty") end)
+	Utils.Do(Plan.Never, function(trigger) Say("only another difficulty makes " .. trigger .. " spring") end)
+	Utils.Do(Plan.Unreachable, function(trigger) Say("nothing makes " .. trigger .. " spring at any difficulty") end)
 	Trigger.AfterDelay(DateTime.Seconds(5), function()
 		TestMap.Report("begins", true, #Human.GetActors() .. " actors are the player's")
 	end)

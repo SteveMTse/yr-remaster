@@ -23,7 +23,7 @@ Exit codes: those of run_test_map.py, and 2 if the mission isn't built.
 from __future__ import annotations
 
 import argparse
-import itertools
+import dataclasses
 import pathlib
 import re
 import shutil
@@ -51,45 +51,84 @@ COPY = "-play"
 MAKES_TEAM = ("create-team", "reinforce", "reinforce-at", "reinforce-by-chronosphere")
 DESTROYED = ("destroyed", "destroyed-by-anyone", "destroyed-not-infiltrated")
 SCRIPTS = "yr|scripts/test-map.lua, plan.lua, yr|scripts/mission-driver.lua"
-WITNESS = "play.witness"  # the driver's name for what keeps the player from losing everything
+WITNESS = "play.witness"  # what keeps the player from losing everything
 DEFAULT_TIMEOUT = 1800.0
+PATIENCE = 18_000  # ticks, twelve minutes at the default speed: the least that the driver waits for a stage
+MARGIN = 1_800  # ticks that it waits beyond the longest clock of the triggers that it plays
+TICKS_PER_SECOND = 15  # of a mission's clocks, as MissionTime counts them
+CLOCKS = ("time-elapsed", "mission-time-elapsed")
+COUNTDOWNS = ("set-timer", "extend-timer")
 
 
-def goals_of(mission_yaml: str) -> list[list[str]]:
-    """The triggers of each goal in a mission.yaml, in its order: those that give it to the player, then those
-    that show it to be reached. None for what the start or the win does."""
+@dataclasses.dataclass(frozen=True)
+class Goal:
+    """What marks a goal of a mission.yaml: the triggers that give it to the player, and those that show it to
+    be reached."""
+
+    given_by: tuple[str, ...]
+    reached_by: tuple[str, ...]
+    required: bool = True
+
+
+@dataclasses.dataclass(frozen=True)
+class Stage:
+    """A part of the way to an end, which is over as soon as one of its triggers has sprung. One of a goal
+    that the player needn't reach holds up nothing; where it shows that goal to be reached, it counts only
+    if the stage `given` (counted from 1, as Lua does) has given the goal."""
+
+    ends: tuple[str, ...]
+    optional: bool = False
+    given: int | None = None
+
+
+def goals_of(mission_yaml: str) -> list[Goal]:
+    """The goals of a mission.yaml, in its order."""
     nodes = content_spec.parse_miniyaml(mission_yaml, "mission.yaml")
     for key in ("World", "MissionGoals", "Goals"):
         nodes = [child for node in nodes if node.key == key for child in node.children]
-    marks = [{field.key: field.value for field in goal.children} for goal in nodes]
-    return [
-        re.split(r",\s*", triggers)
-        for goal in marks
-        for key in ("GivenBy", "ReachedBy")
-        if (triggers := goal.get(key))
-    ]
+    goals = []
+    for goal in nodes:
+        fields = {field.key: field.value for field in goal.children}
+        required = (fields.get("IsRequired") or "true").strip().lower() != "false"
+        goals.append(Goal(_ids(fields.get("GivenBy")), _ids(fields.get("ReachedBy")), required))
+    return goals
 
 
-def stages(dump: Thing, end: str, goals: Sequence[Collection[str]]) -> list[list[str]]:
-    """The way to an end: the triggers of which one ends each stage of it. A win comes by way of each of the
-    `goals`, which are the triggers that mark it. One that the difficulty hasn't, or never comes to, is no
-    stage, and neither is what is the win itself."""
+def _ids(listed: str | None) -> tuple[str, ...]:
+    """The ids of a list, each trimmed as the engine's loader trims them."""
+    return tuple(part.strip() for part in (listed or "").split(",") if part.strip())
+
+
+def stages(dump: Thing, end: str, goals: Sequence[Goal], able: Collection[str]) -> list[Stage]:
+    """The way to an end. A win comes by way of each of the `goals`: the triggers that give one are a stage,
+    and those that show it to be reached the next. A trigger that isn't `able` to spring, or that is the win
+    itself, marks no stage."""
     last = ending(dump, end)
-    marks = able_to_spring(dump).difference(last)
-    ways = [[name for name in goal if name in marks] for goal in goals]
-    return [*(names for names in ways if names and end == "wins"), last]
+    way: list[Stage] = []
+    for goal in goals if end == "wins" else ():
+        given = tuple(name for name in goal.given_by if name in able and name not in last)
+        reached = tuple(name for name in goal.reached_by if name in able and name not in last)
+        optional = not goal.required
+        if given:
+            way.append(Stage(given, optional))
+        if reached:
+            way.append(Stage(reached, optional, len(way) if given and optional else None))
+    return [*way, Stage(tuple(last))]
 
 
-def able_to_spring(dump: Thing) -> set[str]:
+def able_to_spring(dump: Thing, causes: Causes | None = None) -> set[str]:
     """The triggers that may ever spring, as far as that hangs on others: one that sleeps needs one to wake
-    it, and one that waits for a variable or the timer needs one to change it."""
-    causes = causes_in(dump)
+    it, one that waits for a variable or the timer needs one to change it, and one that waits for nothing
+    springs only when another forces it."""
+    causes = causes_in(dump) if causes is None else causes
     needs: dict[str, list[Sequence[str]]] = {}
     for name, trigger in dump["triggers"].items():
         awaited = [event for event in trigger["events"] if _is_for_others(dump, event)]
         needs[name] = [causes.get(_awaited(event), ()) for event in awaited]
         if trigger["disabled"]:
             needs[name].append(causes.get(("trigger", name), ()))
+        if not trigger["events"]:
+            needs[name].append(())
 
     able: set[str] = set()
     before = -1
@@ -117,11 +156,11 @@ def ending(dump: Thing, end: str) -> list[str]:
     return [name for name, trigger in triggers if any(_ends(dump, a) == end for a in trigger["actions"])]
 
 
-def leading_to(dump: Thing, targets: Collection[str]) -> list[str]:
+def leading_to(dump: Thing, targets: Collection[str], causes: Causes | None = None) -> list[str]:
     """The triggers `targets`, and all that lead to them: by enabling or forcing one, by the countdown, or by
     a variable that one waits for. In the mission's own order."""
     triggers = dump["triggers"]
-    causes = causes_in(dump)
+    causes = causes_in(dump) if causes is None else causes
     found = set()
     following = list(targets)
     while following:
@@ -167,8 +206,9 @@ def _causes(dump: Thing, trigger: Thing) -> Iterator[Cause]:
         elif kind in ("set-timer", "start-timer"):
             yield "timer", None
         elif kind in MAKES_TEAM:
-            team = {name: team for name, team in dump["teams"].items() if name == action["team"]}
-            for script in mission_data.followed_scripts(team, dump["scripts"]):
+            made = action["team"]
+            teams = {made: dump["teams"][made]} if made in dump["teams"] else {}
+            for script in mission_data.followed_scripts(teams, dump["scripts"]):
                 for step in dump["scripts"][script]["steps"]:
                     yield from _variable(step["step"], step)
         yield from _variable(kind, action)
@@ -188,15 +228,26 @@ def _awaited(event: Thing) -> Cause:
     return kind, event.get("local", event.get("global"))
 
 
-def plan(dump: Thing, end: str, difficulty: str, goals: Sequence[Collection[str]], name: str) -> str:
-    """The Lua table that the driver plays the mission `name` by, of the triggers that play."""
+def plan(dump: Thing, end: str, difficulty: str, goals: Sequence[Goal], name: str) -> str:
+    """The Lua table that the driver plays the mission `name` by, of the triggers that play.
+
+    A goal's trigger that no difficulty lets spring is `Unreachable`, which fails a run to win: a chain that
+    leads to it is broken. One that only another difficulty lets spring is `Never`, which the run names."""
     playing, chains = mission_data.select_triggers(dump, [])
-    playing = {key: trigger for key, trigger in playing.items() if difficulty in trigger["difficulties"]}
-    dump = {**dump, "triggers": playing}
-    way = stages(dump, end, goals)
-    able = able_to_spring(dump)
-    never = [name for name in dict.fromkeys(itertools.chain(*goals)) if name not in able]
-    needed = leading_to(dump, [name for stage in way for name in stage])
+    anywhere = able_to_spring({**dump, "triggers": playing})
+    dump = {
+        **dump,
+        "triggers": {
+            key: trigger for key, trigger in playing.items() if difficulty in trigger["difficulties"]
+        },
+    }
+    causes = causes_in(dump)
+    able = able_to_spring(dump, causes)
+    way = stages(dump, end, goals, able)
+    marks = dict.fromkeys(name for goal in goals for name in (*goal.given_by, *goal.reached_by))
+    unreachable = [mark for mark in marks if mark not in anywhere] if end == "wins" else []
+    never = [mark for mark in marks if mark in anywhere and mark not in able] if end == "wins" else []
+    needed = leading_to(dump, [name for stage in way for name in stage.ends], causes)
     player = dump["basic"]["Player"]
     commanded = [house for house, about in dump["houses"].items() if about["player"] and house != player]
     repeating = {
@@ -204,17 +255,42 @@ def plan(dump: Thing, end: str, difficulty: str, goals: Sequence[Collection[str]
     }
     return (
         f"Plan = {{\n\tMap = {_text(name)}, End = {_text(end)}, Player = {_text(player)},\n"
+        f"\tWitness = {_text(WITNESS)}, Patience = {patience(dump, needed)},\n"
         f"\tCommanded = {_texts(commanded)},\n"
-        f"\tGuarded = {_texts(guarded_by(dump) if end == 'wins' else [])},\n"
-        f"\tNever = {_texts(never if end == 'wins' else [])},\n"
-        f"\tStages = {{\n{_lines(map(_texts, way))}\t}},\n"
-        f"\tTriggers = {{\n{_lines(_triggers(dump, needed, repeating))}\t}}\n}}\n"
+        f"\tGuarded = {_texts(guarded_by(dump, causes) if end == 'wins' else [])},\n"
+        f"\tNever = {_texts(never)}, Unreachable = {_texts(unreachable)},\n"
+        f"\tStages = {{\n{_lines(map(_stage, way))}\t}},\n"
+        f"\tTriggers = {{\n{_lines(_triggers(dump, needed, repeating, causes))}\t}}\n}}\n"
     )
 
 
-def _triggers(dump: Thing, names: Collection[str], repeating: Collection[str]) -> Iterator[str]:
+def patience(dump: Thing, names: Iterable[str]) -> int:
+    """How many ticks the driver waits for a stage while nothing new springs: longer than any of these
+    triggers waits by a clock, and than any countdown that one of them sets."""
+    waits = [0]
+    for name in names:
+        trigger = dump["triggers"][name]
+        for event in trigger["events"]:
+            if event["event"] in CLOCKS:
+                waits.append(int(event["seconds"]) * TICKS_PER_SECOND)
+            elif event["event"] == "random-delay":
+                waits.append(int(event["frames"]) * 3 // 2)
+        for action in trigger["actions"]:
+            if action["action"] in COUNTDOWNS:
+                waits.append(int(action["seconds"]) * TICKS_PER_SECOND)
+    return max(PATIENCE, max(waits) + MARGIN)
+
+
+def _stage(stage: Stage) -> str:
+    optional = ", Optional = true" if stage.optional else ""
+    given = f", Given = {stage.given}" if stage.given is not None else ""
+    return f"{{ Ends = {_texts(stage.ends)}{optional}{given} }}"
+
+
+def _triggers(
+    dump: Thing, names: Collection[str], repeating: Collection[str], causes: Causes
+) -> Iterator[str]:
     """What the driver knows of each of these triggers."""
-    causes = causes_in(dump)
     houses = mission_data.houses_by_country(dump)
     for name in names:
         trigger = dump["triggers"][name]
@@ -224,11 +300,11 @@ def _triggers(dump: Thing, names: Collection[str], repeating: Collection[str]) -
         yield f"{{ Id = {_text(name)},{repeats} WokenBy = {wakers}, Events = {{ {events} }} }}"
 
 
-def guarded_by(dump: Thing) -> list[str]:
+def guarded_by(dump: Thing, causes: Causes | None = None) -> list[str]:
     """The triggers that have the player lose as what carries their tag is destroyed."""
     return [
         name
-        for name in leading_to(dump, ending(dump, "loses"))
+        for name in leading_to(dump, ending(dump, "loses"), causes)
         if any(event["event"] in DESTROYED for event in dump["triggers"][name]["events"])
     ]
 
@@ -243,6 +319,7 @@ def _event(event: Thing, country: str | None, houses: Mapping[str, str], causes:
         "House": house and _text(house),
         "Type": kind and _text(str(kind).lower()),
         "Local": event.get("local"),
+        "Count": event.get("count") if event["event"] == "type-exists" else None,
         "By": _texts(causes.get(_awaited(event), [])),
     }
     return "{ " + ", ".join(f"{key} = {value}" for key, value in fields.items() if value is not None) + " }"
@@ -310,9 +387,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         dump = triggers_dump.dump(generated / "mission-maps" / maps[0], generated / "extract", types)
         map_yaml = with_rules((folder / "map.yaml").read_text(encoding="utf-8"))
-        goals = goals_of((folder / "mission.yaml").read_text(encoding="utf-8"))
     except (*build_missions.FAILURES, ValueError) as error:
         print(f"play_mission: {error}; run make missions", file=sys.stderr)
+        return run_test_map.EXIT_ERROR
+    try:
+        goals = goals_of((folder / "mission.yaml").read_text(encoding="utf-8"))
+    except (OSError, content_spec.ContentSpecError) as error:
+        print(f"play_mission: the mission's goals: {error}", file=sys.stderr)
         return run_test_map.EXIT_ERROR
     copy = folder.with_name(args.id + COPY)
     text = plan(dump, args.end, args.difficulty, goals, copy.name)

@@ -166,15 +166,20 @@ head, a voxel of its own, turns and fires as long as its owner has power for it.
 for. It works out from the mission's triggers which of them lead there. A win comes by way of the mission's goals: for
 each one in the order of `mission.yaml`, the triggers that give it to the player are a stage, those that show it to be
 reached are the next, and what wins is the last (D-220). What leads to a stage is followed back over what enables or
-forces a trigger and over what changes the variables that it waits for, also by the script of a team that one makes. A
-goal that nothing gives at the run's difficulty is no stage, and the run names it.
+forces a trigger and over what changes the variables that it waits for, also by the script of a team that one makes.
+A goal that only another difficulty makes spring is no stage, and the run names it. One that nothing makes spring at
+any difficulty fails the run to win: a chain that leads to it is broken. The stages of a goal that the player needn't
+reach (`IsRequired: false`) hold up nothing, and where one shows that goal to be reached it counts only once the goal
+was given.
 
 `mods/yr/scripts/mission-driver.lua` reads that plan and looks once a second at what the stage still needs. Where a
 trigger sleeps or waits for a variable, others have to spring first. The rest the driver brings about itself: it lands
 tanks beside what has to go, sends a soldier to where one has to come or to see somebody, puts up the building that is
-waited for. What its tanks can't destroy in time it kills, and the verdict counts how often. A stage is over once one of
-its triggers has sprung. If nothing new has sprung for longer than any trigger waits, the driver goes on to the next
-stage, and the run fails in the end even if the mission is won.
+waited for. What its tanks can't destroy in time it kills, and the verdict counts how often. A variable of the campaign
+or the countdown it can't read: it waits for these once a trigger that changes them has sprung. A stage is over once one
+of its triggers has sprung. If nothing new has sprung for longer than any trigger of the plan waits by a clock or sets
+the countdown to, and at least twelve minutes, the driver goes on to the next stage, and the run fails in the end even
+if the mission is won.
 
 To win it harms nothing of the player's, though triggers may wait for such a loss: that is for the enemy to bring about,
 as it is in a mission whose hero is taken and has to be freed. It also keeps enemies off whatever the player loses with,
@@ -184,6 +189,7 @@ So a run shows that the goals come one after the other and lead to the end, with
 houses at work and no crash or script error on the way. It says nothing of how hard the mission is, which only a person
 can judge. A copy of the map is played, with three rules of its own: the driver's scripts, the difficulty, and a thing
 that counts among the player's units and buildings, since their army, which nobody leads, may be gone before the end.
+The verdict says from when the player had nothing else, so that a loss that this thing kept off doesn't go unseen.
 
 ## Rejected
 
