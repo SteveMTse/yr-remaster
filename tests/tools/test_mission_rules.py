@@ -224,6 +224,22 @@ def test_a_removal_the_change_lacks_brings_our_own_node_back() -> None:
     assert m.difference(plain, {"a": Node(None, {})}, hand) == {"a": _node(T=_node(F=_node("7")))}
 
 
+def test_a_node_that_the_change_removes_is_only_removed() -> None:
+    plain: Tree = {"a": _node(T=_node(F=_node("1")))}
+    changed: Tree = {"a": Node(None, {"-T": Node(None, {})})}
+    hand: Tree = {"a": _node(T=_node(F=_node("7")))}
+
+    assert m.difference(plain, changed, hand) == changed
+
+
+def test_a_removed_node_that_the_change_has_comes_back_with_the_rest_of_our_own() -> None:
+    plain: Tree = {"a": Node(None, {"-T": Node(None, {})})}
+    changed: Tree = {"a": _node(T=_node(F=_node("9")))}
+    hand: Tree = {"a": _node(T=_node(F=_node("7"), G=_node("2")))}
+
+    assert m.difference(plain, changed, hand) == {"a": _node(T=_node(F=_node("9"), G=_node("2")))}
+
+
 # --- a map's rules ------------------------------------------------------------
 
 

@@ -188,15 +188,19 @@ def _text(section: IniSection | None, key: str) -> str | None:
 
 def difference(plain: Tree, changed: Tree, hand: Mapping[str, Node]) -> Tree:
     """What has to be written over `plain` to come to `changed`. Both lie over the nodes of `hand`, so what
-    only `plain` has goes back to what those say."""
+    only `plain` has goes back to what those say, and a node that `plain` removes comes back with whatever
+    those say of it besides what `changed` does."""
     result: Tree = {}
     for key in dict.fromkeys((*plain, *changed)):
         before = plain.get(key)
         after = changed.get(key)
+        if after is None and f"-{key}" in changed:
+            continue  # it goes altogether
         if after is None:
             result.update(_undone(key, plain[key], hand))
         elif before is None:
-            result[key] = after
+            ours = result.get(key)
+            result[key] = after if ours is None else Node(after.value, {**ours.nodes, **after.nodes})
         elif before != after:
             below = hand[key].nodes if key in hand else {}
             nodes = difference(before.nodes, after.nodes, below)
