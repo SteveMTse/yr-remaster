@@ -8,6 +8,9 @@
 
 	<PropertyGroup>
 		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<!-- Not .dll.config, which is there by default: OpenRA.Platforms.Default hands its own on as well, and publishing
+			for the Mac app refuses to take the file twice. -->
+		<AllowedReferenceRelatedFileExtensions>.pdb;.xml</AllowedReferenceRelatedFileExtensions>
 	</PropertyGroup>
 
 	<ItemGroup>
