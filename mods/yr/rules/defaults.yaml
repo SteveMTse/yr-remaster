@@ -34,6 +34,10 @@
 		Multiplier: 100
 		Prerequisites: industrialplant
 
+# In the original any building may use or give power, as a mission's map has some do that are else a part of the land.
+^CivBuilding:
+	Power:
+
 # A unit a chrono legionnaire's beam can hold and erase (D-048, D-049, D-052). While a beam holds it, it is frozen:
 # drawn see-through, unharmed by anything, and a target for nothing but the temporal weapon, whose target type it keeps.
 ^Erasable:

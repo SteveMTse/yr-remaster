@@ -147,11 +147,14 @@ actor that has no `Mobile` trait would quietly *add* that trait with defaults an
 break the actor. The importer therefore writes a field only where the mod's own
 rules, resolved by the engine, already have that trait or warhead:
 
-1. `./utility.sh yr --rules-json` (our command in `OpenRA.Mods.YR`) prints the
-   merged, inheritance-resolved rules and weapons as JSON, without the abstract
-   `^` templates, and beside them each rules node's own keys (`own`), templates
-   included. It runs once per import; the engine's own `--resolved-rules` takes one
-   actor per run, which would cost minutes.
+1. `./utility.sh yr --rules-json --with-imported` (our command in `OpenRA.Mods.YR`)
+   prints the merged, inheritance-resolved rules and weapons as JSON, without the
+   abstract `^` templates, and beside them each rules node's own keys (`own`),
+   templates included. It is told to leave out the files that hold the last import's
+   values, or a value, and with it a trait, would outlive the hand-written rule that
+   it was for. The buildings that `civilian_buildings.py` makes whole stay in, and so
+   get their values as the hand-written ones do. It runs once per import; the engine's
+   own `--resolved-rules` takes one actor per run, which would cost minutes.
 2. `rules_from_ini.py` matches INI sections to those actors and weapons by name,
    ignoring case (upstream names them after the INI IDs), and writes only fields
    of traits and warheads the index lists.
