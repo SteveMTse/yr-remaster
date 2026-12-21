@@ -16,12 +16,17 @@ from findings import Finding, Verdict
 from ini import IniFile
 from left_out import left_out_keys
 from miniyaml import Node
-from rules_from_ini import Mapping, OwnKeys, by_folded_name, import_footprints, import_rules, listed_types
+from rules_from_ini import Mapping, OwnKeys, by_folded_name, import_with_art, listed_types
 from unused import WARHEAD_KEY, undiscounted, unused_keys, weapon_sections
 
-# One entry of the importer's summary: `[Section] Key=...` or `[Section] Key: ...`, `[Section]` followed by
-# prose, whose first word is not a key, or `actor: ...`.
-_ENTRY = re.compile(r"\[(?P<section>[^\]]*)\](?: (?P<key>[A-Za-z0-9_]+)(?=[=:]))?|(?P<actor>[^\s:]+): ")
+# One entry of the importer's summary: `[[table]] name ...`, a row of the mapping with the actor or weapon of
+# ours it is for; `[Section] Key=...` or `[Section] Key: ...`; `[Section]` followed by prose, whose first word
+# is not a key; or `actor: ...`.
+_ENTRY = re.compile(
+    r"\[\[[^\]]*\]\] (?P<row>[^\s:]+)"
+    r"|\[(?P<section>[^\]]*)\](?: (?P<key>[A-Za-z0-9_]+)(?=[=:]))?"
+    r"|(?P<actor>[^\s:]+): "
+)
 
 
 def diff_rules(
@@ -40,16 +45,23 @@ def diff_rules(
 ) -> list[Finding]:
     """Every finding of the rules diff.
 
-    The import runs in-process (`import_rules` and `import_footprints`, which takes `drawn_from_art` as the
-    importer's `--art-list` gives it) on our hand-written rules, `actors` and `weapons`, with the order in
-    which the engine merged their keys, `own`, and its trees are compared with `effective`. Then come the
-    keys the sections leave out, looked up in the `loaded` rules, which have the import merged in; the keys
-    the import left unused; the types it found no discount trait on; the types and weapons without one of
-    ours; and the values it couldn't convert. A weapon that the import makes, as it does for a gattling's
-    stage, counts as ours from there on.
+    The import runs in-process (`import_with_art`, which takes `drawn_from_art` as the importer's `--art-list`
+    gives it) on our hand-written rules, `actors` and `weapons`, with the order in which the engine merged
+    their keys, `own`, and its trees are compared with `effective`. Then come the keys the sections leave out,
+    looked up in the `loaded` rules, which have the import merged in; the keys the import left unused; the
+    types it found no discount trait on; the types and weapons without one of ours; and the values it couldn't
+    convert. A weapon that the import makes, as it does for a gattling's stage, counts as ours from there on.
     """
-    actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys, own=own)
-    import_footprints(rules, art, actors, actor_tree, summary, drawn_from_art=drawn_from_art)
+    actor_tree, weapon_tree, summary = import_with_art(
+        rules,
+        art,
+        mapping,
+        actors=actors,
+        weapons=weapons,
+        string_keys=string_keys,
+        own=own,
+        drawn_from_art=drawn_from_art,
+    )
     weapons = {**weapon_tree, **weapons}
 
     findings = diff_actor_tree(actor_tree, effective)
@@ -107,12 +119,12 @@ def unconverted(kept: list[str]) -> list[Finding]:
     """An `unconverted` finding for each entry the importer kept, its whole text private.
 
     An entry starting `[Section] Key` names the section as subject and the key; one starting `[Section]` names
-    only the section, and one starting `actor:` our actor.
+    only the section, and one starting `[[table]] name` or `actor:` our actor or weapon.
     """
     findings: list[Finding] = []
     for entry in kept:
         matched = _ENTRY.match(entry)
         names = {} if matched is None else matched.groupdict(default="")
-        subject = names.get("section", "") or names.get("actor", "")
+        subject = names.get("section", "") or names.get("row", "") or names.get("actor", "")
         findings.append(Finding(Verdict.UNCONVERTED, subject=subject, key=names.get("key", ""), source=entry))
     return findings

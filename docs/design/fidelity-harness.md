@@ -36,10 +36,11 @@ integer is a lookup away from the integer).
 
 ### Three views of a type
 
-1. **The original's**, through the importer: `rules_from_ini.import_rules` run in-process on the
-   extracted `rulesmd.ini` with the mapping table gives the actor and weapon trees the import
-   writes, so the diff compares exactly what the mapping says each key becomes, with the
-   importer's tested conversions (D-131).
+1. **The original's**, through the importer: `rules_from_ini.import_with_art`, which the importer's own
+   command runs too, gives the actor and weapon trees the import writes from the extracted
+   `rulesmd.ini` and `artmd.ini` with the mapping table. So the diff compares exactly what the mapping
+   says each key becomes, with the importer's tested conversions, and no step of the import can be
+   left out of the comparison (D-131).
 2. **Ours, as the engine sees it**: `./utility.sh yr --effective-rules-json` (a new command in
    `OpenRA.Mods.YR`) loads the mod's rules the way the game does, imported values included, and
    prints every actor's traits with every field as the engine parsed it, defaults included, and

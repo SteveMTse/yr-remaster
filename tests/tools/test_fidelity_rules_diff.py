@@ -60,6 +60,12 @@ conversion = "frames"
 ini = "Range"
 field = "Range"
 conversion = "cells"
+
+[[gas]]
+animation = "[General] TGas"
+link = 1
+weapon = "TCloud"
+pulse = "TPuff"
 """
 )
 
@@ -100,6 +106,8 @@ def test_a_weapon_that_fills_one_of_ours_under_another_name_is_matched() -> None
         pytest.param("[General]: missing, so ...", "General", "", id="a-section-left-out"),
         pytest.param("[TPET] art section TART: missing, so ...", "TPET", "", id="prose-after-a-section"),
         pytest.param("thall: its Exit@1 would lie on ...", "thall", "", id="an-actor-of-ours"),
+        pytest.param("[[gas]] TCloud: our rules have no ...", "TCloud", "", id="a-row-for-a-weapon"),
+        pytest.param("[[unit_weapon]] tpet Primary: no ...", "tpet", "", id="a-row-for-an-actors-weapon"),
         pytest.param("prose alone", "", "", id="prose-that-names-nothing"),
     ],
 )
@@ -177,6 +185,7 @@ def test_diff_rules_runs_the_import_and_every_check() -> None:
         (Verdict.UNMATCHED, "TGHOST", "", ""),
         (Verdict.UNMATCHED, "TCANNON", "", "Warhead"),
         (Verdict.UNCONVERTED, "TPLANT", "", "Strength"),
+        (Verdict.UNCONVERTED, "TCloud", "", ""),
     ]
 
 

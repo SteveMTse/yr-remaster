@@ -3618,6 +3618,25 @@ def import_rules(
     return actor_tree, weapon_tree, summary
 
 
+def import_with_art(
+    rules: IniFile,
+    art: IniFile,
+    mapping: Mapping,
+    *,
+    actors: dict[str, Node],
+    weapons: dict[str, Node],
+    string_keys: frozenset[str],
+    own: OwnKeys,
+    drawn_from_art: dict[str, str],
+) -> tuple[Tree, Tree, ImportSummary]:
+    """The whole import, which this command writes and the faithfulness harness compares: `import_rules`, and
+    then what takes the art rules too, the buildings' sizes and the gases."""
+    actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys, own=own)
+    import_footprints(rules, art, actors, actor_tree, summary, drawn_from_art=drawn_from_art)
+    import_gas(rules, art, mapping, weapons, tree=weapon_tree, summary=summary, string_keys=string_keys)
+    return actor_tree, weapon_tree, summary
+
+
 def render(tree: Tree) -> str:
     """Render one imported tree as this importer's MiniYaml file."""
     return miniyaml.render(tree, HEADER)
@@ -3715,12 +3734,17 @@ def main(argv: list[str] | None = None) -> int:
         else:
             index_text = read_utf8(args.index)
         actors, weapons = index_from_json(index_text)
-        own = own_keys_from_json(index_text)
 
-        actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys, own=own)
-        drawn = buildings_drawn_from_art(read_utf8(args.art_list))
-        import_footprints(rules, art, actors, actor_tree, summary, drawn_from_art=drawn)
-        import_gas(rules, art, mapping, weapons, tree=weapon_tree, summary=summary, string_keys=string_keys)
+        actor_tree, weapon_tree, summary = import_with_art(
+            rules,
+            art,
+            mapping,
+            actors=actors,
+            weapons=weapons,
+            string_keys=string_keys,
+            own=own_keys_from_json(index_text),
+            drawn_from_art=buildings_drawn_from_art(read_utf8(args.art_list)),
+        )
         rules_text = render(actor_tree)
         weapons_text = render(weapon_tree)
         if not args.dry_run:
