@@ -9,7 +9,6 @@
  */
 #endregion
 
-using System.Collections.Generic;
 using OpenRA.Mods.YR.Traits;
 
 namespace OpenRA.Mods.YR.Missions
@@ -22,13 +21,12 @@ namespace OpenRA.Mods.YR.Missions
 		public readonly HouseBuildings Buildings;
 		public readonly HouseSuperweapons Superweapons;
 
-		public MissionHouse(
-			Player player, MissionHouseInfo info, IReadOnlyDictionary<string, string> superweapons, MissionTeams teams)
+		public MissionHouse(Player player, MissionHouseInfo info, HouseSuperweapons superweapons, MissionTeams teams)
 		{
 			Player = player;
 			Info = info;
 			Buildings = new HouseBuildings(player, teams);
-			Superweapons = new HouseSuperweapons(player, superweapons);
+			Superweapons = superweapons;
 			Produces = info.Produces;
 		}
 
