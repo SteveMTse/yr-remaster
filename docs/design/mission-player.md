@@ -498,10 +498,10 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 ## From the dump to `triggers.yaml`
 
 `mission_data.py --side SIDE DUMP OUTPUT` turns a mission's `triggers.json` (`mission-triggers.md`) into the rules that
-the traits load, with the sounds and the speeches that it names from the player's own lists, which `make import`
-extracts. Everything stands in the dump's order, in which tags and AI triggers are looked at, and a thing's fields in
-the order of the table below. The classes refuse a key that they don't know, so a misspelled one fails the lint. A whole
-file, made up:
+the traits load, with the sounds, the speeches and the music that it names from the player's own lists, which
+`make import` extracts. Everything stands in the dump's order, in which tags and AI triggers are looked at, and a
+thing's fields in the order of the table below. The classes refuse a key that they don't know, so a misspelled one
+fails the lint. A whole file, made up:
 
 ```yaml
 World:
@@ -608,6 +608,7 @@ their names or in what they hold:
 | `local`, `global` | `Variable` | the number |
 | `superweapon` | `Power` | the name as it is |
 | `animation` | `Animation` | the name in lower case, as our sequences name it |
+| `theme` | `Music` | the track's key in our list of music, `mission_sounds.music_keys` |
 | `text` | `Text` | the key of the player's text, `csf_to_fluent.fluent_key` |
 | `frames` | `Ticks` | the number |
 | `time` | `Tenths` | the number |
@@ -703,8 +704,8 @@ A team's flags, and the things that a house does by itself, each give a yes-or-n
 - a tag without a trigger, also as the `Tag` of a team;
 - an action that names a trigger, tag, team or waypoint which the map doesn't hold or which was left out. A team without
   members counts as one that the map doesn't hold;
-- an action that names a sound or a speech which the player's lists don't hold or have no file for, or a type by a
-  number and not by its name;
+- an action that names a sound, a speech or a track which the player's lists don't hold or have no file for, or a type
+  by a number and not by its name;
 - a team that no action and no AI trigger names, since nothing makes it: ours doesn't make those that the original's
   computer makes by itself (`Autocreate`);
 - an AI trigger that has no team or no house, or whose condition asks who owns a type and names none.
@@ -727,7 +728,7 @@ two tags lead to, or that links back to itself; an event that names a type by a 
 a team's script, tag or waypoint that the map doesn't hold; a step that asks for a posture that none of our six stands
 for; an edge of the map other than the four; a flag or a habit in neither table; a weight that isn't whole;
 whatever YAML can't hold. The message names the trigger, team, script or house, and of a script the step. A name loses
-its `#` and its outer blanks, and one that is empty then is left out.
+its outer blanks, and one that is empty then is left out.
 
 **Not played yet.** Without more, the tool writes every event, action and step under its name, and the rules don't load
 while no class plays one. With `--allow-missing` it looks up in our sources which classes there are and writes any

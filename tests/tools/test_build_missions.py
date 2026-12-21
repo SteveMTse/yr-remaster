@@ -40,7 +40,12 @@ def sources(names: str = NAMES, **strings: str) -> b.Sources:
     unread = cast(Any, None)
     table = {key.replace("_", ":"): text for key, text in strings.items()}
     return b.Sources(
-        book=unread, sounds=unread, speeches=unread, names=parse_ini(names, "names.ini"), strings=table
+        book=unread,
+        sounds=unread,
+        speeches=unread,
+        themes=unread,
+        names=parse_ini(names, "names.ini"),
+        strings=table,
     )
 
 
@@ -159,18 +164,19 @@ def test_a_map_without_a_size_is_refused() -> None:
 
 def test_the_maps_rules_hold_the_briefing_beside_what_it_changes() -> None:
     own = {"World": Node(None, {"Weather": Node(None, {})}), "barn": Node(None, {})}
-    tree = b.map_rules(own, {"MissionTeams": Node(None, {})}, TEXTS, {}, has_radar=False)
+    tree = b.map_rules(own, {"MissionTeams": Node(None, {})}, TEXTS, {}, music=None, has_radar=False)
     assert list(tree) == ["World", "barn"]
     assert list(tree["World"].nodes) == ["Weather", "MissionTeams", "MissionData"]
     assert tree["World"].nodes["MissionData"].nodes["Briefing"].value == "Reap."
     assert list(own["World"].nodes) == ["Weather"], "what the caller holds stays as it was"
 
 
-def test_the_maps_rules_say_what_is_seen_at_first_and_who_has_radar() -> None:
+def test_the_maps_rules_say_what_is_seen_and_heard_at_first_and_who_has_radar() -> None:
     own = {"Player": Node(None, {"MissionTechLevels": Node(None, {})})}
     view: Tree = {"HomeWaypoint": Node("7", {})}
-    tree = b.map_rules(own, {}, TEXTS, view, has_radar=True)
+    tree = b.map_rules(own, {}, TEXTS, view, music="marchgo", has_radar=True)
     assert tree["World"].nodes["MissionView"].nodes == view
+    assert tree["World"].nodes["MusicPlaylist"].nodes == {"StartingMusic": Node("marchgo", {})}
     assert list(tree["Player"].nodes) == ["MissionTechLevels", "ProvidesRadar"]
 
 
@@ -248,6 +254,7 @@ OWN_WEAPONS = """[TGun]
 ROF=30
 Warhead=TShell
 """
+THEMES = "[Themes]\n1=TWaltz\n2=Marching\n[TWaltz]\nSound=TWaltz01\nNormal=no\n[Marching]\nSound=MarchGo\n"
 LEAF: dict[str, Any] = {"value": "", "nodes": {}}
 INDEX = {
     "actors": {"ttank": {"value": "", "nodes": {"Health": LEAF}}},
@@ -305,6 +312,7 @@ def repo(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Pat
         "generated/extract/ai.ini": "",
         "generated/extract/soundmd.ini": "[THorn]\nSounds=horn\n",
         "generated/extract/evamd.ini": "",
+        "generated/extract/thememd.ini": THEMES,
     }
     for name, text in files.items():
         path = tmp_path / name
@@ -381,6 +389,38 @@ def test_a_mission_may_give_its_player_the_radar(
     assert "harvest: the view's start: there is no waypoint 99\n" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(
+    ("line", "music", "told"),
+    [
+        pytest.param("Theme=marching\n", ["\t\tStartingMusic: marchgo"], [], id="a track"),
+        pytest.param("Theme=TWaltz\n", ["\t\tStartingMusic: twaltz01"], [], id="a hidden one"),
+        pytest.param(
+            "Theme=Polka\n",
+            [],
+            ["harvest: the music at the start: thememd.ini has no theme Polka"],
+            id="one that the list doesn't have",
+        ),
+        pytest.param("Theme=No theme\n", [], [], id="the maps' word for none"),
+        pytest.param("", [], [], id="no word"),
+    ],
+)
+def test_a_mission_may_begin_with_a_track(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str], line: str, music: list[str], told: list[str]
+) -> None:
+    game = Game()
+    game.files["field.map"] = str(game.files["field.map"]).replace("[Basic]\n", f"[Basic]\n{line}")
+    assert b.main([], run=game) == 0
+    rules = (repo / "mods/yr/maps/campaign/harvest/rules.yaml").read_text(encoding="utf-8").splitlines()
+    assert [line for line in rules if "Music" in line and "MusicPlaylist" not in line] == music
+    assert [line for line in capsys.readouterr().out.splitlines() if "music" in line] == told
+
+
+def test_a_trigger_plays_a_track_of_the_games_list(repo: pathlib.Path) -> None:
+    assert b.main([], run=Game()) == 0
+    triggers = (repo / "mods/yr/maps/campaign/harvest/triggers.yaml").read_text(encoding="utf-8")
+    assert "\t\t\t\t\t\t\t\tMusic: twaltz01\n" in triggers
+
+
 def test_the_player_sees_a_part_at_first_and_the_map_holds_the_whole(
     repo: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -396,9 +436,9 @@ def test_the_player_sees_a_part_at_first_and_the_map_holds_the_whole(
 def test_the_announcer_is_of_the_missions_side(monkeypatch: pytest.MonkeyPatch) -> None:
     sides = []
 
-    def lists(sounds: IniFile, speeches: IniFile, side: str) -> SoundLists:
+    def lists(sounds: IniFile, speeches: IniFile, themes: IniFile, side: str) -> SoundLists:
         sides.append(side)
-        return SoundLists(sounds, speeches, side)
+        return SoundLists(sounds, speeches, themes, side)
 
     monkeypatch.setattr(b, "SoundLists", lists)
     assert b.main([], run=Game()) == 0

@@ -72,13 +72,14 @@ country. The player's own would build what the mission doesn't mean, so theirs s
 
 Of what `[Basic]` says besides, `HomeCell` is the waypoint that the player's view starts at (`MissionView`),
 `FreeRadar` gives them the radar without a building for it, and `IgnoreGlobalAITriggers` counts for the dump
-([mission-triggers.md](mission-triggers.md)). The rest is dropped on purpose, as are `[SpecialFlags]` and
+([mission-triggers.md](mission-triggers.md)). `Theme` is the track that the mission begins with (`MusicPlaylist`). One
+that `thememd.ini` doesn't have is printed, and so is one that a trigger plays: the first game's maps name the tracks of
+its own list, `theme.ini`, which nothing reads yet. The rest is dropped on purpose, as are `[SpecialFlags]` and
 `[Ranking]`:
 
 | Dropped | Why |
 | --- | --- |
 | `Intro`, `Brief`, `Win`, `Lose`, `Action`, `PreMapSelect`, `PostScore` | the names of films, which M14 decides about |
-| `Theme` | the expansion's music isn't imported yet |
 | `NextScenario`, `AltNextScenario`, `SkipMapSelect`, `SkipScore`, `OneTimeOnly`, `EndOfGame` | our menu has the campaign's order |
 | `CarryOverMoney`, `CarryOverCap`, `Percent`, `TimerInherit`, `StartingDropships` | no mission of ours goes on from another |
 | `[Ranking]` | times for a score screen that ours don't have |
