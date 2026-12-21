@@ -502,7 +502,7 @@ INHERITANCE = (
     [
         pytest.param(
             DISCOUNT,
-            "UnitsCostBonus=.75",
+            "UnitsCostBonus=.6",
             "ProductionCostMultiplier@plant.Multiplier",
             id="a-discount-of-a-building-that-is-no-factory-plant",
         ),

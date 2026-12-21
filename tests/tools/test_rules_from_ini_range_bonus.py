@@ -48,17 +48,17 @@ Strength=400
 Primary=TMG
 
 [TCANNON]
-Range=5.75
+Range=5.25
 
 [TBEAM]
-Range=8
+Range=7.5
 
 [TMG]
 Range=4
 
 [CombatDamage]
 BunkerDamageMultiplier=1.5
-BunkerWeaponRangeBonus=2
+BunkerWeaponRangeBonus=3
 """
 
 
@@ -86,15 +86,15 @@ def _modifier(actors: dict[str, Any], actor_key: str) -> str | None:
 def test_bunkered_weapons_get_the_percentage() -> None:
     """Each vehicle with the trait gets the percentage of its first weapon's reach that adds the bonus."""
     actors, _, summary = _import_with(LISTS + ROW, RULES, _index())
-    assert _modifier(actors, "ttank") == "135"
-    assert _modifier(actors, "tprism") == "125"
+    assert _modifier(actors, "ttank") == "157"
+    assert _modifier(actors, "tprism") == "140"
     assert _modifier(actors, "tjeep") is None
     assert summary.kept == []
 
 
 def test_missing_section_keeps_the_hand_written_modifier() -> None:
     """Without the section every actor with the trait keeps its hand-written Modifier."""
-    rules = RULES.replace("[CombatDamage]\nBunkerDamageMultiplier=1.5\nBunkerWeaponRangeBonus=2\n", "")
+    rules = RULES.replace("[CombatDamage]\nBunkerDamageMultiplier=1.5\nBunkerWeaponRangeBonus=3\n", "")
     assert rules != RULES
     actors, _, summary = _import_with(LISTS + ROW, rules, _index())
     assert actors == {}
@@ -105,7 +105,7 @@ def test_missing_section_keeps_the_hand_written_modifier() -> None:
 
 def test_missing_bonus_key_is_reported() -> None:
     """A section without the bonus key sets nothing, and the import says so."""
-    rules = RULES.replace("BunkerWeaponRangeBonus=2\n", "")
+    rules = RULES.replace("BunkerWeaponRangeBonus=3\n", "")
     assert rules != RULES
     actors, _, summary = _import_with(LISTS + ROW, rules, _index())
     assert actors == {}
@@ -129,7 +129,7 @@ def test_a_bonus_whose_trait_no_actor_has_is_reported() -> None:
 
 def test_bonus_that_is_not_a_reach() -> None:
     """A bonus that isn't a number of cells is reported and keeps the hand-written Modifier."""
-    rules = RULES.replace("BunkerWeaponRangeBonus=2", "BunkerWeaponRangeBonus=x")
+    rules = RULES.replace("BunkerWeaponRangeBonus=3", "BunkerWeaponRangeBonus=x")
     assert rules != RULES
     actors, _, summary = _import_with(LISTS + ROW, rules, _index())
     assert actors == {}
@@ -142,7 +142,7 @@ def test_vehicle_without_any_weapon_key() -> None:
     assert rules != RULES
     actors, _, summary = _import_with(LISTS + ROW, rules, _index())
     assert _modifier(actors, "ttank") is None
-    assert _modifier(actors, "tprism") == "125"
+    assert _modifier(actors, "tprism") == "140"
     assert summary.kept == [
         "[TTANK]: no Primary or Weapon1, so its RangeMultiplier@bunkered keeps its hand-written Modifier"
     ]
@@ -150,7 +150,7 @@ def test_vehicle_without_any_weapon_key() -> None:
 
 def test_weapon_without_a_range() -> None:
     """A weapon without a Range leaves the vehicle's Modifier hand-written."""
-    rules = RULES.replace("[TCANNON]\nRange=5.75\n", "[TCANNON]\n")
+    rules = RULES.replace("[TCANNON]\nRange=5.25\n", "[TCANNON]\n")
     assert rules != RULES
     actors, _, summary = _import_with(LISTS + ROW, rules, _index())
     assert _modifier(actors, "ttank") is None
@@ -161,7 +161,7 @@ def test_weapon_without_a_range() -> None:
 
 def test_weapon_with_no_reach() -> None:
     """A weapon whose reach is zero has no percentage to write."""
-    rules = RULES.replace("Range=5.75", "Range=0")
+    rules = RULES.replace("Range=5.25", "Range=0")
     assert rules != RULES
     actors, _, summary = _import_with(LISTS + ROW, rules, _index())
     assert _modifier(actors, "ttank") is None
@@ -171,12 +171,12 @@ def test_weapon_with_no_reach() -> None:
 @pytest.mark.parametrize(
     ("reach", "bonus", "expected"),
     [
-        ("5.75", "2", 135),
-        ("8", "2", 125),
-        ("4", "2", 150),
+        ("5.25", "3", 157),
+        ("7.5", "3", 140),
+        ("8", "3", 138),
         ("3", "0", 100),
         ("6", "1.5", 125),
-        ("7", "2", 129),
+        ("4", "0.25", 106),
     ],
 )
 def test_range_bonus_percent(reach: str, bonus: str, expected: int) -> None:
@@ -203,5 +203,5 @@ def test_load_mapping_refuses_a_bad_row(old: str, new: str, message: str) -> Non
 def test_committed_mapping_gives_the_bunkered_reach() -> None:
     """The committed mapping carries the row, so both bunkered vehicles get their percentage."""
     actors, _, _ = _import_with(COMMITTED, RULES, _index())
-    assert _modifier(actors, "ttank") == "135"
-    assert _modifier(actors, "tprism") == "125"
+    assert _modifier(actors, "ttank") == "157"
+    assert _modifier(actors, "tprism") == "140"

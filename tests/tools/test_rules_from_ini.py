@@ -813,11 +813,11 @@ SuperWeapon=TTickTime
 
 [TPLANT]
 FactoryPlant=yes
-UnitsCostBonus=0.75
+UnitsCostBonus=0.6
 
 [TDock]
 FactoryPlant=YES
-UnitsCostBonus=0.75
+UnitsCostBonus=0.6
 
 [TREFINERY]
 FactoryPlant=no
@@ -1044,7 +1044,7 @@ def test_power_times_are_counted() -> None:
 def test_a_discount_is_written_to_every_actor_of_the_list_that_has_the_trait() -> None:
     """Every actor of the row's list with the trait key takes the discount; one without it stays."""
     actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
-    assert actor_tree == {"tguard": {"TMultiplier@plant": {"Multiplier": "75"}}}
+    assert actor_tree == {"tguard": {"TMultiplier@plant": {"Multiplier": "60"}}}
     assert summary.discounted == 1
 
 
@@ -1085,7 +1085,7 @@ def test_a_listed_type_the_mod_lacks_is_not_reported_as_undiscounted() -> None:
 
 def test_nothing_is_reported_undiscounted_without_a_discount() -> None:
     """With no discount to give, no actor misses it."""
-    rules = TABLE_RULES.replace("UnitsCostBonus=0.75", "UnitsCostBonus=1")
+    rules = TABLE_RULES.replace("UnitsCostBonus=0.6", "UnitsCostBonus=1")
     _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
     assert summary.undiscounted == []
 
@@ -1100,7 +1100,7 @@ def test_rules_without_a_factory_plant_write_no_discount() -> None:
 
 def test_a_bonus_of_one_writes_nothing() -> None:
     """A plant discounting by a whole factor writes nothing, because 100 is no discount."""
-    rules = TABLE_RULES.replace("UnitsCostBonus=0.75", "UnitsCostBonus=1")
+    rules = TABLE_RULES.replace("UnitsCostBonus=0.6", "UnitsCostBonus=1")
     actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
     assert actor_tree == {}
     assert summary.discounted == 0
@@ -1109,13 +1109,13 @@ def test_a_bonus_of_one_writes_nothing() -> None:
 def test_two_plants_that_agree_write_once() -> None:
     """Two plants with the same bonus write their one value once."""
     _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
-    assert summary.values == 1, "TPLANT and TDock both discount by 0.75"
+    assert summary.values == 1, "TPLANT and TDock both cut the price to 0.6"
 
 
 def test_two_plants_that_disagree_are_an_error() -> None:
-    """A plant without the bonus key is 100, so it disagrees with a plant at 0.75."""
+    """A plant without the bonus key is 100, so it disagrees with a plant at 0.6."""
     rules = TABLE_RULES.replace(
-        "[TDock]\nFactoryPlant=YES\nUnitsCostBonus=0.75", "[TDock]\nFactoryPlant=YES\n"
+        "[TDock]\nFactoryPlant=YES\nUnitsCostBonus=0.6", "[TDock]\nFactoryPlant=YES\n"
     )
     with pytest.raises(
         r.RulesImportError, match=r"factory plants TPLANT, TDock discount UnitTypes differently"
@@ -1126,7 +1126,7 @@ def test_two_plants_that_disagree_are_an_error() -> None:
 def test_the_disagreeing_plants_are_named_in_ini_order() -> None:
     """The error names the plant types in INI order, not in list or index order."""
     rules = TABLE_RULES.replace("1=TPLANT\n2=TDock", "1=TDock\n2=TPLANT").replace(
-        "[TDock]\nFactoryPlant=YES\nUnitsCostBonus=0.75", "[TDock]\nFactoryPlant=YES\n"
+        "[TDock]\nFactoryPlant=YES\nUnitsCostBonus=0.6", "[TDock]\nFactoryPlant=YES\n"
     )
     with pytest.raises(r.RulesImportError, match=r"factory plants TDock, TPLANT discount"):
         _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
@@ -1135,16 +1135,16 @@ def test_the_disagreeing_plants_are_named_in_ini_order() -> None:
 def test_a_plant_with_factoryplant_no_is_not_a_plant() -> None:
     """TREFINERY's FactoryPlant=no keeps its own bonus out of the comparison; =1 makes it a plant."""
     _, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW)
-    assert summary.discounted == 1, "TPLANT and TDock agree on 0.75 although TREFINERY has 0.25"
+    assert summary.discounted == 1, "TPLANT and TDock agree on 0.6 although TREFINERY has 0.25"
     rules = TABLE_RULES.replace("FactoryPlant=no", "FactoryPlant=1")
     with pytest.raises(r.RulesImportError, match=r"factory plants TPLANT, TDock, TREFINERY discount"):
         _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
 
 
 def test_a_plant_whose_bonus_fails_to_convert_counts_as_one_hundred() -> None:
-    """A plant whose bonus does not convert counts as 100 and so disagrees with a plant at 75."""
+    """A plant whose bonus does not convert counts as 100 and so disagrees with a plant at 60."""
     rules = TABLE_RULES.replace(
-        "[TPLANT]\nFactoryPlant=yes\nUnitsCostBonus=0.75", "[TPLANT]\nFactoryPlant=yes\nUnitsCostBonus=x"
+        "[TPLANT]\nFactoryPlant=yes\nUnitsCostBonus=0.6", "[TPLANT]\nFactoryPlant=yes\nUnitsCostBonus=x"
     )
     with pytest.raises(r.RulesImportError, match=r"factory plants TPLANT, TDock discount"):
         _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
@@ -1152,7 +1152,7 @@ def test_a_plant_whose_bonus_fails_to_convert_counts_as_one_hundred() -> None:
 
 def test_a_plant_whose_bonus_fails_to_convert_is_kept() -> None:
     """A plant whose bonus does not convert is kept; two of them agree on 100 and write nothing."""
-    rules = TABLE_RULES.replace("UnitsCostBonus=0.75", "UnitsCostBonus=x")
+    rules = TABLE_RULES.replace("UnitsCostBonus=0.6", "UnitsCostBonus=x")
     actor_tree, _, summary = _import_with(_TABLE_LISTS + _GOOD_BONUS_ROW, rules)
     assert actor_tree == {}
     assert any(entry.startswith("[TPLANT] UnitsCostBonus=x: ") for entry in summary.kept)
@@ -2068,7 +2068,7 @@ Enslaves=TSLAVE
 SlavesNumber=3
 
 [TSLAVE]
-Strength=100
+Strength=137
 """
 
 

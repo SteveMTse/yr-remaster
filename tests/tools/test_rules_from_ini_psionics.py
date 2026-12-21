@@ -62,7 +62,7 @@ UNITS = """\
 ImmuneToPsionics=yes
 
 [TGRUNT]
-Strength=100
+Strength=143
 
 [TSTUBBORN]
 ImmuneToPsionics=no
@@ -183,7 +183,7 @@ def test_a_unit_immune_to_psionics_loses_what_lets_it_be_controlled_and_keeps_it
 
 
 def test_immunity_removes_only_the_traits_an_actor_has() -> None:
-    rules = UNITS.replace("[TGRUNT]\nStrength=100", "[TGRUNT]\nImmuneToPsionics=yes")
+    rules = UNITS.replace("[TGRUNT]\nStrength=143", "[TGRUNT]\nImmuneToPsionics=yes")
     actor_tree, _, _ = _import_with(LISTS + IMMUNITY, rules, _units_index())
     assert actor_tree["tgrunt"] == {"-MindControllable": None, "-Targetable@MC": None}
 
