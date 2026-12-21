@@ -7,6 +7,7 @@ import pathlib
 import sys
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import replace
 
 import pytest
 
@@ -185,9 +186,10 @@ FLAT = ("..1111..", "22222222", "..3333..", "........")
 DEPTHS = ("..4444..", "55555555", "..6666..", "........")
 
 
-def tile(rows: Sequence[str], depths: Sequence[str], top: int = 0) -> TmpTile:
-    """A tile that begins `top` rows from its cell's corner, with a height, a kind of ground and a ramp."""
-    return TmpTile(0, top, len(rows[0]), len(rows), art(*rows), art(*depths), 1, 2, 3)
+def tile(rows: Sequence[str], depths: Sequence[str], top: int = 0, ramp: int = 0) -> TmpTile:
+    """A tile that begins `top` rows from its cell's corner, with a height and a kind of ground; a slope if
+    it has a `ramp`."""
+    return TmpTile(0, top, len(rows[0]), len(rows), art(*rows), art(*depths), 1, 2, ramp)
 
 
 def enlarged(classic: TmpTile) -> TmpTile:
@@ -197,7 +199,7 @@ def enlarged(classic: TmpTile) -> TmpTile:
     assert read_tmp(write_tmp(larger)) == larger
     [cell] = larger.cells
     assert cell is not None
-    assert (cell.height_level, cell.terrain_type, cell.ramp_type) == (1, 2, 3)
+    assert (cell.height_level, cell.terrain_type, cell.ramp_type) == (1, 2, classic.ramp_type)
     return cell
 
 
@@ -349,6 +351,95 @@ def test_an_extra_image_at_the_edge_is_its_own_beside_a_hole() -> None:
         "......6666......",
         "................",
     )
+
+
+# What a slope draws that rises towards one side: the rows of its picture, and how far above its cell's corner
+# they begin. A raised tile stands two pixels higher here, half a diamond.
+RISES_SOUTH_EAST = (("..1111..", "2222....", "........", "........"), 0)
+RISES_SOUTH_WEST = (("..1111..", "....2222", "........", "........"), 0)
+RISES_NORTH_WEST = (("..777...", "777777..", ".111111.", "..222222", "...333..", "........"), -2)
+RISES_NORTH_EAST = (("...777..", "..777777", ".111111.", "222222..", "..333...", "........"), -2)
+
+
+def test_a_slope_fills_the_steps_below_its_raised_edge() -> None:
+    """Its lower right edge is a raised tile's upper left one. The larger raised tile has finer steps there,
+    so the slope goes on below its own classic pixels, at the depth of the pixel above each."""
+    rows, _ = RISES_SOUTH_EAST
+    larger = enlarged(tile(rows, ("..4444..", "5555....", "........", "........"), ramp=1))
+    assert larger.pixels == art(
+        "......9999......",
+        "....99999999....",
+        "..99999999......",
+        "99999999........",
+        "..9999..........",
+        "................",
+        "................",
+        "................",
+    )
+    assert larger.depth == art(
+        "......4444......",
+        "....44444444....",
+        "..55555544......",
+        "55555555........",
+        "..5555..........",
+        "................",
+        "................",
+        "................",
+    )
+
+
+@pytest.mark.parametrize("scale", [2, 4])
+@pytest.mark.parametrize(
+    ("slope", "towards"),
+    [
+        (RISES_SOUTH_EAST, (1, 0)),
+        (RISES_SOUTH_WEST, (0, 1)),
+        (RISES_NORTH_WEST, (-1, 0)),
+        (RISES_NORTH_EAST, (0, -1)),
+    ],
+)
+def test_no_gap_opens_beside_a_slope(
+    slope: tuple[tuple[str, ...], int], towards: tuple[int, int], scale: int
+) -> None:
+    """A row of slopes leads from flat ground up to flat ground. Together they cover every pixel, the classic
+    tiles and the larger ones."""
+    rows, top = slope
+    cells = [(side, along) for side in range(-3, 4) for along in range(-3, 4)]
+
+    def covered(times: int) -> set[tuple[int, int]]:
+        """The pixels around the middle slope's cell that the tiles draw, at so many times their size."""
+        pixels = set()
+        for side, along in cells:
+            classic = tile(FLAT, FLAT) if side else tile(rows, rows, top, ramp=1)
+            template = TmpTemplate(1, 1, 8, 4, (classic,))
+            [cell] = (template if times == 1 else enlarge_template(template, times, Painter())).cells
+            assert cell is not None
+            u, v = side * towards[0] + along * towards[1], side * towards[1] + along * towards[0]
+            left = 4 * (u - v) * times + cell.left
+            above = (2 * (u + v) - 2 * (side > 0)) * times + cell.top
+            pixels |= {
+                (left + p % cell.width, above + p // cell.width)
+                for p, entry in enumerate(cell.pixels)
+                if entry
+            }
+        return pixels & {(x, y) for x in range(-2 * times, 10 * times) for y in range(-4 * times, 6 * times)}
+
+    assert len(covered(1)) == 12 * 10
+    assert len(covered(scale)) == 12 * 10 * scale * scale
+
+
+@pytest.mark.parametrize(("left", "above"), [(2, 0), (0, 2)])
+def test_a_slopes_steps_lie_where_its_pixels_do(left: int, above: int) -> None:
+    """Not where those stand in its picture, which is larger on one side if a rock stands beside the slope."""
+    rows, _ = RISES_SOUTH_EAST
+    alone = enlarged(tile(rows, rows, ramp=1))
+    beside = ["." * (left + 8)] * above + ["." * left + row for row in rows]
+    larger = enlarged(replace(tile(beside, beside, top=-above, ramp=1), left=-left))
+    assert (larger.left, larger.top) == (-2 * left, -2 * above)
+    for of_alone, of_larger in ((alone.pixels, larger.pixels), (alone.depth, larger.depth)):
+        drawn = [of_alone[start : start + alone.width] for start in range(0, len(of_alone), alone.width)]
+        around = bytes(larger.width * 2 * above)
+        assert of_larger == around + b"".join(bytes(2 * left) + row for row in drawn)
 
 
 def test_the_upscaler_sees_no_hole_in_a_tile() -> None:

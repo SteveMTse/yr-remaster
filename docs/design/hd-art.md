@@ -124,7 +124,10 @@ the classic ones do:
   the classic diamond has, a hole included;
 - outside it lies a tile's extra image (a cliff's face), pixel for pixel, and of the ground only
   what touches that image, so that the two stay joined. Elsewhere the neighbour's own diamond fills
-  the step.
+  the step;
+- a slope reaches out of its own diamond, and its raised edges run along the diamonds of tiles a step
+  higher. Wherever it ends at the lower edge of one, it draws the steps that the larger diamond there
+  adds, each with the depth of the classic pixel above it, as the tile below leaves them out.
 
 A tile's depths are enlarged pixel for pixel and never mixed: they say how far a pixel stands out
 from the ground in pixels of the world, which HD art doesn't change. A depth where nothing is drawn
@@ -253,6 +256,7 @@ tool refuses such art.
 | The player's entries beside others | each keeps its place, and no colour runs from one into the other | `test_hd_methods.py`, `test_entries.py` |
 | An entry whose colour changes with the theatre | becomes only such entries, the one that suits every theatre's picture best | `test_entries.py`, `test_hd_methods.py` |
 | Tiles side by side | every pixel of the ground is drawn once | `test_enlarge.py` |
+| A slope beside its neighbours | no gap opens along its raised edges | `test_enlarge.py` (rising each of the four ways) |
 | A tile with a hole, or with an extra image | the hole stays; the image stays joined, with the ground that touches it | `test_enlarge.py` |
 | A tile that its extra image makes larger than a texture | refused, so that a broken file can't take all the memory | `test_tmp_ts.py` |
 | An upscaler that fails or hangs on a file | the file stays classic, the report names it, the batch goes on | `test_batch.py`, `test_upscale.py` |
