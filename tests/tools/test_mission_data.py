@@ -287,8 +287,21 @@ def test_an_event_is_its_class_with_a_field_for_each_value(event: dict[str, Any]
         ),
         pytest.param(
             {"action": "resize-view", "rectangle": [5, 6, 70, 80]},
-            ["0: ResizeView", "Bounds: 5, 6, 70, 80"],
+            ["0: ResizeView", "Bounds: 6, 28, 70, 162"],
             id="a-rectangle",
+        ),
+        *(
+            pytest.param(
+                {"action": "open-sidebar-tab", "tab": tab},
+                ["0: OpenSidebarTab", f"Tab: {group}"],
+                id=f"the-sidebar-s-tab-of-{group}",
+            )
+            for tab, group in enumerate(("Building", "Support", "Infantry", "Vehicle"))
+        ),
+        pytest.param(
+            {"action": "explosion", "weapon": 41, "waypoint": 7},
+            ["0: Explosion", "Waypoint: 7"],
+            id="a-weapon-that-only-the-engine-knows",
         ),
         pytest.param(
             {"action": "auto-base-building", "enabled": False},
@@ -296,9 +309,9 @@ def test_an_event_is_its_class_with_a_field_for_each_value(event: dict[str, Any]
             id="no",
         ),
         pytest.param(
-            {"action": "flash-cameo", "type": 12, "frames": 30},
-            ["0: FlashCameo", "Type: 12", "Ticks: 30"],
-            id="a-type-that-is-a-number",
+            {"action": "flash-cameo", "type": "MTNK", "frames": 30},
+            ["0: FlashCameo", "Type: mtnk", "Ticks: 30"],
+            id="a-type",
         ),
         pytest.param(
             {"action": "play-sound-at", "sound": "THorn", "waypoint": 7},
@@ -391,6 +404,21 @@ def test_a_tag_holds_its_trigger_and_those_linked_to_it_in_turn() -> None:
     assert _trigger(text, "01000002")[:3] == ["Name: Then", "House: Blue", "Events:"]
 
 
+def test_a_tag_ends_at_a_link_to_a_trigger_that_isn_t_there() -> None:
+    text, left_out = _converted(_chain(linked="01000099"))
+    assert left_out == ["trigger 01000002: there is no trigger 01000099, to which it links"]
+    triggers = _block(text, "World", "MissionTriggers", "Tags", TAG, "Triggers")
+    assert [line for line in triggers if not line.startswith("\t")] == ["01000001:", "01000002:"]
+
+
+def test_a_trigger_that_waits_for_nothing_may_wait_to_be_forced() -> None:
+    dump = _chain(events=[])
+    dump["triggers"][TRIGGER]["actions"] = [{"action": "force-trigger", "trigger": "01000002"}]
+    text, left_out = _converted(dump)
+    assert left_out == []
+    assert _trigger(text, "01000002")[:4] == ["Name: Then", "House: Blue", "Events:", "Actions:"]
+
+
 def test_a_trigger_that_s_left_out_doesn_t_take_the_next_with_it() -> None:
     dump = _chain()
     dump["triggers"][TRIGGER]["difficulties"] = []
@@ -477,6 +505,9 @@ def test_a_tag_whose_trigger_the_map_doesn_t_hold_is_left_out() -> None:
         ),
         pytest.param({"action": "play-sound", "sound": "TBell"}, "there is no sound TBell", id="a-sound"),
         pytest.param({"action": "play-speech", "speech": "TGo"}, "there is no speech TGo", id="a-speech"),
+        pytest.param(
+            {"action": "flash-cameo", "type": 12, "frames": 30}, "there is no type 12", id="a-type-by-number"
+        ),
     ],
 )
 def test_an_action_that_names_what_isn_t_there_is_left_out(action: dict[str, Any], why: str) -> None:
@@ -528,14 +559,26 @@ def test_a_step_to_a_waypoint_that_isn_t_there_goes_on_to_the_next_line() -> Non
     ]
 
 
-def test_only_teams_that_something_names_and_their_scripts_are_written() -> None:
+def test_only_teams_that_something_makes_and_their_scripts_are_written() -> None:
     dump = _dump()
     dump["teams"]["01000011"] = {**DUMP["teams"][TEAM], "script": "01000021"}
     dump["scripts"]["01000021"] = copy.deepcopy(DUMP["scripts"][SCRIPT])
     text, left_out = _converted(dump)
+    assert left_out == ["team 01000011: nothing makes it"]
+    assert text == _converted(DUMP)[0]
+
+
+@pytest.mark.parametrize(
+    "parts",
+    [
+        pytest.param({"triggers": {TRIGGER: {"actions": []}}}, id="an-ai-trigger"),
+        pytest.param({"ai_triggers": {AI_TRIGGER: {"enabled": False}}}, id="an-action"),
+    ],
+)
+def test_a_team_needs_only_one_to_make_it(parts: dict[str, dict[str, Any]]) -> None:
+    text, left_out = _converted(_dump(**parts))
     assert left_out == []
-    assert "01000011" not in text
-    assert "01000021" not in text
+    assert _team(text) == _team(_converted(DUMP)[0])
 
 
 # Teams ------------------------------------------------------------------------
@@ -590,6 +633,19 @@ def test_a_team_at_its_defaults_says_little() -> None:
     assert _team(text) == ["House: Blue", "Members: mtnk, mtnk, e1", "Script: 01000020"]
 
 
+def test_the_first_waypoint_is_nought() -> None:
+    dump = _dump(teams={TEAM: {"waypoint": 0, "transport-waypoint": 0, "flags": ["UseTransportOrigin"]}})
+    dump["waypoints"]["0"] = [32, 85]
+    assert {"Waypoint: 0", "TransportWaypoint: 0"} <= set(_team(_converted(dump)[0]))
+
+
+def test_a_team_may_be_of_no_house() -> None:
+    """The teams of the game's own AI triggers belong to whichever house makes them."""
+    text, left_out = _converted(_dump(teams={TEAM: {"house": None}}))
+    assert left_out == []
+    assert [line for line in _team(text) if line.startswith("House")] == []
+
+
 def test_a_team_may_have_no_script() -> None:
     text, left_out = _converted(_dump(teams={TEAM: {"script": None}}))
     assert left_out == []
@@ -625,8 +681,43 @@ def test_a_house_s_habits_are_fields_of_their_own() -> None:
     ]
 
 
-def test_houses_without_a_country_are_no_one_s_owner() -> None:
-    houses = {"Blue": {"country": None}, "Red Base": {"country": None}, "Red": {**DUMP["houses"]["Red Base"]}}
+def test_a_house_builds_its_base_in_the_order_of_its_plan() -> None:
+    base = [["NAPOWR", 52, 77], ["GAPOWR", 50, 77], ["NAPOWR", 52, 79]]
+    text, _ = _converted(_dump(houses={"Red Base": {"base": base}}))
+    assert _block(text, "World", "MissionHouses", "Houses", "Red Base", "Base") == [
+        "0: napowr",
+        "\tCell: 60,44",
+        "1: gapowr",
+        "\tCell: 58,44",
+        "2: napowr",
+        "\tCell: 60,46",
+    ]
+
+
+def test_an_edge_is_one_whatever_the_case_of_its_letters() -> None:
+    text, _ = _converted(_dump(houses={"Blue": {"edge": "SOUTH"}, "Red Base": {"edge": "north"}}))
+    assert "Edge: South" in _block(text, "World", "MissionHouses", "Houses", "Blue")
+    assert "Edge" not in "".join(_block(text, "World", "MissionHouses", "Houses", "Red Base"))
+
+
+def test_a_country_is_its_house_s_whatever_the_case_of_its_letters() -> None:
+    text, _ = _converted(
+        _dump(
+            houses={"Blue": {"country": "blueland"}},
+            triggers={TRIGGER: {"house": "BLUELAND"}},
+            teams={TEAM: {"house": "BlueLand"}},
+        )
+    )
+    assert _trigger(text)[1] == "House: Blue"
+    assert _team(text)[1] == "House: Blue"
+
+
+def test_a_house_of_a_country_that_only_it_has_owns_that_country_s_teams() -> None:
+    houses = {
+        "Blue": {"country": "Blue"},
+        "Red Base": {"country": "Redland"},
+        "Red": {**DUMP["houses"]["Red Base"]},
+    }
     text, left_out = _converted(_dump(houses=houses, teams={TEAM: {"house": "Redling"}}))
     assert left_out == []
     assert _team(text)[1] == "House: Red"
@@ -679,10 +770,36 @@ def test_a_type_that_the_condition_doesn_t_ask_for_isn_t_written() -> None:
     ]
 
 
-def test_an_ai_trigger_that_asks_who_owns_nothing_is_left_out() -> None:
-    text, left_out = _converted(_dump(ai_triggers={AI_TRIGGER: {"object": None}}))
-    assert left_out == ["AI trigger 03000001: it asks who owns a type and names none"]
+@pytest.mark.parametrize(
+    ("condition", "word"),
+    [("enemy-owns", "EnemyOwns"), ("neutral-owns", "NeutralOwns"), ("owner-owns", "OwnerOwns")],
+)
+def test_an_ai_trigger_that_asks_who_owns_a_type_names_it(condition: str, word: str) -> None:
+    text, _ = _converted(_dump(ai_triggers={AI_TRIGGER: {"condition": condition}}))
+    assert _ai_trigger(text)[4:6] == [f"Condition: {word}", "Type: gapowr"]
+
+
+@pytest.mark.parametrize(
+    ("changes", "why"),
+    [
+        pytest.param({"object": None}, "it asks who owns a type and names none", id="of-nothing"),
+        pytest.param({"house": None}, "it has no house", id="of-no-house"),
+        pytest.param(
+            {"house": "Nowhere"}, "no house has the country Nowhere", id="of-a-country-without-a-house"
+        ),
+        pytest.param({"teams": ["01000098"]}, "it has no team", id="without-a-team"),
+    ],
+)
+def test_an_ai_trigger_that_can_t_act_is_left_out(changes: dict[str, Any], why: str) -> None:
+    text, left_out = _converted(_dump(ai_triggers={AI_TRIGGER: changes}))
+    assert left_out == [f"AI trigger 03000001: {why}"]
     assert "AITriggers:" not in text
+
+
+def test_an_ai_trigger_sends_the_team_that_is_there() -> None:
+    text, left_out = _converted(_dump(ai_triggers={AI_TRIGGER: {"teams": ["01000098", TEAM]}}))
+    assert left_out == ["AI trigger 03000001: there is no team 01000098"]
+    assert _ai_trigger(text)[2] == "Teams: 01000010"
 
 
 @pytest.mark.parametrize("changes", [{"enabled": False}, {"enabled": None}, {"difficulties": []}])
@@ -726,14 +843,31 @@ def _two_houses(dump: dict[str, Any]) -> None:
             id="an-event-s-house",
         ),
         pytest.param(
+            lambda dump: dump["triggers"][TRIGGER].update(
+                events=[{"event": "type-exists", "count": 1, "type": 12}]
+            ),
+            "trigger 01000001: a type is known by its name, not as number 12",
+            id="an-event-s-type",
+        ),
+        pytest.param(
+            lambda dump: dump["scripts"][SCRIPT]["steps"].append({"step": "take-posture", "mission": "open"}),
+            "script 01000020, step 3: units have no posture open",
+            id="a-posture",
+        ),
+        pytest.param(
+            lambda dump: dump["houses"]["Blue"].update(edge="Middle"),
+            "house Blue: a map has no edge Middle",
+            id="an-edge",
+        ),
+        pytest.param(
+            lambda dump: dump["triggers"]["01000001"]["actions"].append({"action": "win", "house": None}),
+            "trigger 01000001: it has no house",
+            id="an-action-s-house",
+        ),
+        pytest.param(
             lambda dump: dump["teams"][TEAM].update(house="Nowhere"),
             "team 01000010: no house has the country Nowhere",
             id="a-team-s-house",
-        ),
-        pytest.param(
-            lambda dump: dump["ai-triggers"][AI_TRIGGER].update(house="Nowhere"),
-            "AI trigger 03000001: no house has the country Nowhere",
-            id="an-ai-trigger-s-house",
         ),
         pytest.param(
             lambda dump: dump["teams"][TEAM].update(script="01000029"),
@@ -746,6 +880,13 @@ def _two_houses(dump: dict[str, Any]) -> None:
             id="a-team-s-waypoint",
         ),
         pytest.param(
+            lambda dump: dump["teams"][TEAM].update(
+                {"flags": ["UseTransportOrigin"], "transport-waypoint": 12}
+            ),
+            "team 01000010: there is no waypoint 12",
+            id="where-a-transport-starts",
+        ),
+        pytest.param(
             lambda dump: dump["teams"][TEAM].update(tag="02000009"),
             "team 01000010: there is no tag 02000009",
             id="a-team-s-tag",
@@ -756,6 +897,11 @@ def _two_houses(dump: dict[str, Any]) -> None:
             id="a-flag",
         ),
         pytest.param(
+            lambda dump: dump["triggers"][TRIGGER].update(actions=[{"action": "open-sidebar-tab", "tab": 4}]),
+            "trigger 01000001: the sidebar has no tab 4",
+            id="a-sidebar-s-tab",
+        ),
+        pytest.param(
             lambda dump: dump["houses"]["Blue"].update(automatic=["Sings"]),
             "house Blue: no field stands for Sings",
             id="a-habit",
@@ -764,6 +910,11 @@ def _two_houses(dump: dict[str, Any]) -> None:
             lambda dump: dump["ai-triggers"][AI_TRIGGER].update(weights=[50.5, 20.0, 70.0]),
             "AI trigger 03000001: the weight 50.5 isn't whole",
             id="a-weight",
+        ),
+        pytest.param(
+            lambda dump: dump["ai-triggers"][AI_TRIGGER].update(weights=[50.0, 20.0, float("inf")]),
+            "AI trigger 03000001: the weight inf isn't whole",
+            id="a-weight-without-end",
         ),
     ],
 )
@@ -805,6 +956,45 @@ def test_what_no_class_plays_yet_is_written_by_its_name_if_allowed() -> None:
         "\tName: AttackBuilding",
     ]
     assert TEAM in text, "a team that only an action without a class names is still written"
+
+
+def test_a_posture_that_ours_don_t_have_takes_a_class_of_its_own() -> None:
+    steps = [{"step": "take-posture", "mission": word} for word in ("sleep", "rescue")]
+    text, _ = _converted(_dump(scripts={SCRIPT: {"steps": steps}}), frozenset(("TakePostureStep",)))
+    assert _block(text, "World", "MissionTeams", "Scripts", SCRIPT, "Steps") == [
+        "0: TakePosture",
+        "\tPosture: Sleep",
+        "1: NotPlayed",
+        "\tName: TakePostureRescue",
+    ]
+
+
+@pytest.mark.parametrize("off", [{"enabled": False}, {"difficulties": []}])
+def test_a_team_of_an_ai_trigger_that_is_switched_off_is_left_out_without_a_word(off: dict[str, Any]) -> None:
+    dump = _dump()
+    name, trigger = next(iter(dump["ai-triggers"].items()))
+    dump["teams"]["SPARE"] = dump["teams"]["IDLE"] = next(iter(dump["teams"].values()))
+    dump["ai-triggers"] = {name: {**trigger, **off, "teams": ["SPARE"]}}
+
+    left_out = m.convert(dump, LISTS).left_out
+
+    assert "team IDLE: nothing makes it" in left_out
+    assert "team SPARE: nothing makes it" not in left_out
+
+
+def test_a_team_of_an_ai_trigger_that_is_on_but_left_out_is_named_too() -> None:
+    dump = _dump()
+    name, trigger = next(iter(dump["ai-triggers"].items()))
+    dump["teams"]["SPARE"] = next(iter(dump["teams"].values()))
+    dump["ai-triggers"] = {name: {**trigger, "house": None, "teams": ["SPARE"]}}
+
+    assert "team SPARE: nothing makes it" in m.convert(dump, LISTS).left_out
+
+
+def test_the_postures_are_those_of_our_sources() -> None:
+    source = (m.MISSIONS / "Posture.cs").read_text(encoding="utf-8")
+    names = re.findall(r"^\t\t(\w+),?$", source, re.MULTILINE)
+    assert {re.sub(r"(?<=[a-z])(?=[A-Z])", "-", name).lower() for name in names} == m.POSTURES
 
 
 def test_the_classes_there_are_come_from_our_sources(tmp_path: pathlib.Path) -> None:
@@ -889,6 +1079,8 @@ def test_the_command_allows_what_isn_t_played_yet_only_when_told(
     ("text", "message"),
     [
         pytest.param("{", "triggers.json", id="no-json"),
+        pytest.param("[]", "the dump is no table", id="a-list"),
+        pytest.param(json.dumps({**DUMP, "teams": []}), "the dump's teams are no table", id="a-listed-part"),
         pytest.param(
             json.dumps({key: part for key, part in DUMP.items() if key != "size"}), "size", id="an-older-dump"
         ),
@@ -907,6 +1099,22 @@ def test_a_dump_that_can_t_be_turned_writes_nothing(
     assert _run(repo) == 1
     assert message in capsys.readouterr().err
     assert not (repo / "mods").exists()
+
+
+def test_a_dump_in_another_encoding_is_an_error(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (repo / "triggers.json").write_bytes(b'{"map": "S\xfcd"}')
+    assert _run(repo) == 1
+    assert capsys.readouterr().err.startswith(f"error: {repo / 'triggers.json'}: ")
+
+
+def test_a_file_that_can_t_be_written_is_an_error(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (repo / "mods").write_text("no folder", encoding="utf-8")
+    assert _run(repo) == 1
+    assert capsys.readouterr().err.startswith(f"error: {repo / 'mods/yr/maps/campaign/t/triggers.yaml'}: ")
 
 
 @pytest.mark.parametrize("file", ["triggers.json", "soundmd.ini", "evamd.ini"])
@@ -943,3 +1151,20 @@ def test_nothing_is_written_where_git_would_see_it(
     assert _run(repo, output="mods/yr/missions/t/triggers.yaml") == 2
     assert "importers write only under" in capsys.readouterr().err
     assert not (repo / "mods").exists()
+
+
+def test_a_tag_keeps_the_carriers_that_the_map_has() -> None:
+    whole = m.convert(DUMP, LISTS).tree
+    carriers = "\t\t\t\tActors: "
+    said = render(whole, "").splitlines()
+    lines = [line for line in said if line.startswith(carriers)]
+    names = [name for line in lines for name in line.removeprefix(carriers).split(", ")]
+    assert names
+
+    assert m.without_carriers(whole, names) == (whole, [])
+    bare, told = m.without_carriers(whole, [])
+    assert render(bare, "").splitlines() == [line for line in said if line not in lines]
+    assert [line.rsplit(" ", 1)[1] for line in told] == names
+
+    untagged = m.convert({**DUMP, "tags": {}}, LISTS).tree
+    assert m.without_carriers(untagged, []) == (untagged, [])

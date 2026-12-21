@@ -179,3 +179,9 @@ def test_main_extracts_and_reports(
     out = capsys.readouterr().out
     assert out.startswith(f"extracted 2 files -> {repo / 'generated' / 'extract'} (")
     assert (repo / "generated" / "extract" / "b.ini").read_bytes() == b"data"
+
+
+def test_the_default_files_are_those_that_a_missions_triggers_are_read_with() -> None:
+    assert {f"{file}{game}.ini" for file in ("rules", "art", "ai") for game in ("md", "")} <= set(
+        egf.GAME_FILES
+    )

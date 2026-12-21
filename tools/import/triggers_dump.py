@@ -6,19 +6,21 @@ they send out and the scripts those follow, nearly all of it numbers. This tool 
 from the player's own game files and writes each one's triggers, tags, teams, scripts, AI triggers,
 variables and waypoints to ``generated/missions/<map>/triggers.json`` (git-ignored, since it holds the
 game's data). Numbers become names: an event's or an action's from ``trigger_types.toml``, a house's, a
-building's or a unit's from the rules the map was made for. docs/design/mission-triggers.md describes the
+building's or a unit's from the rules the map was made for. The AI triggers that the game has for every map
+are among them, with their teams, scripts and task forces. docs/design/mission-triggers.md describes the
 file it writes.
 
 A map whose name ends in ``md`` is Yuri's Revenge's, and counts in the lists of ``rulesmd.ini`` and
-``artmd.ini``; any other counts in those of ``rules.ini`` and ``art.ini``.
+``artmd.ini``; any other counts in those of ``rules.ini`` and ``art.ini``. The game's own AI triggers are in
+``aimd.ini`` or ``ai.ini``.
 
 Examples::
 
     python tools/import/triggers_dump.py generated/mission-maps/all01umd.map
     python tools/import/triggers_dump.py generated/mission-maps/*.map --dry-run
 
-Exit codes: 0 ok; 1 a map or the rules can't be read, or hold something this tool doesn't know; 2 usage
-error.
+Exit codes: 0 ok; 1 a map or the rules can't be read or hold something this tool doesn't know, or a file
+can't be written; 2 usage error, such as two maps of one name or an output that git could track.
 """
 
 from __future__ import annotations
@@ -37,7 +39,8 @@ from typing import TypeAlias
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from ini import IniError, IniFile, IniSection, read_ini
+from conversions import ini_bool
+from ini import IniError, IniFile, parse_ini, read_ini
 from output_paths import OutputPathError, check_output_path, write_atomically
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -70,6 +73,11 @@ HOLDERS = {
     "triggers": "Triggers",
 }
 
+# The sections that list what a computer's house makes its teams of, which the game's own AI file has too.
+AI_LISTS = ("TeamTypes", "ScriptTypes", "TaskForces")
+AI_TRIGGERS = "AITriggerTypes"
+AI_SWITCHES = "AITriggerTypesEnable"
+
 # The kinds whose value is the ID of something else in the map, and those whose value is any other name.
 REFERENCES = frozenset(("tag", "team", "trigger"))
 NAMES = frozenset(("sound", "speech", "text", "theme", "type"))
@@ -82,6 +90,7 @@ NO_GROUP = -1  # the group of a team that is of its task force's, and of a task 
 NEVER_BUILT = -1  # the technology level of what no house builds, which a type has without one
 
 NUMBER = re.compile(r"-?[0-9]+")
+DECIMAL = re.compile(r"-?[0-9]+(\.[0-9]+)?")
 WAYPOINT = re.compile(r"[A-Z]+")
 EVERY_HOUSE = -1  # the house number that stands for every house
 EVERY_HOUSE_NAME = "<all>"  # and how an AI trigger writes it
@@ -187,8 +196,7 @@ class NumberedNames:
             known = {name.casefold() for name in names}
             names += [name for name in mission.type_list(section) if name.casefold() not in known]
             self._names[kind] = names
-        skill = rules.section(SKILL)
-        self._automatic = [] if skill is None else _skills(skill)
+        self._automatic = _skills(rules)
 
     def name(self, kind: str, number: int) -> str:
         """The name of thing `number` of a kind in `LISTS`; ValueError where its list has no such number."""
@@ -211,37 +219,49 @@ class NumberedNames:
                 try:
                     return _number(level.text)
                 except ValueError as error:
-                    raise ValueError(f"[{kind}] TechLevel: {error}") from error
+                    raise ValueError(f"{rules.source}: [{kind}] TechLevel: {error}") from error
         return NEVER_BUILT
 
 
-def _skills(section: IniSection) -> list[tuple[str, int]]:
-    """Each thing the section names, with the least skill at which a house does it."""
-    keys = section.keys()
-    return [(key, _number(section.require(key).text)) for key in keys if key.casefold() != HIGHEST_SKILL]
+def _skills(rules: IniFile) -> list[tuple[str, int]]:
+    """Each thing that the rules say a house may do by itself, with the least skill at which it does."""
+    section = rules.section(SKILL)
+    if section is None:
+        return []
+    skills = []
+    for key in filter(lambda key: key.casefold() != HIGHEST_SKILL, section.keys()):
+        least = section.require(key).text
+        try:
+            skills.append((key, _number(least)))
+        except ValueError as error:
+            raise TriggerError(f"{rules.source}: [{SKILL}] {key}: {error}") from error
+    return skills
 
 
 class MissionReader:
     """Reads one mission map into the graph that docs/design/mission-triggers.md describes.
 
-    Every method that reads a part of the map raises TriggerError, as ``<map>: [<section>] <key>: <what>``,
-    where the part isn't written as the game writes it: a field missing, too many or not a number, or a
-    number that no table or list has. The ID of a thing the map doesn't hold is no error: the graph lists it
-    as missing. A section the map lacks holds nothing. The constructor reads nothing of the map.
+    Every method that reads a part of the map raises TriggerError, as ``<file>: [<section>] <key>: <what>``
+    with the name that the merged file goes by, where the part isn't written as the game writes it: a field
+    missing, too many or not a number, or a number that no table or list has. The ID of a thing the map
+    doesn't hold is no error: the graph lists it as missing. One that differs from the thing's own ID only
+    in letter case stands for it, and is written as that. A section the map lacks holds nothing. The
+    constructor reads nothing of the map.
     """
 
     def __init__(self, source: str, mission: IniFile, names: NumberedNames, types: TriggerTypes) -> None:
-        self._source = source
+        self._name = source
         self._mission = mission
         self._names = names
         self._types = types
+        self._held: dict[str, dict[str, str]] = {}  # the map's own IDs of each kind, by their lower case
         self._missing: dict[str, set[str]] = {}
 
     def graph(self) -> dict[str, Json]:
         """The whole mission, as the design note's table of the file describes it."""
         self._missing = {}
         return {
-            "map": self._source,
+            "map": self._name,
             "size": self._size(),
             "basic": dict(self._lines("Basic")),
             "houses": {name: self._house(name) for name in self._listed("Houses")},
@@ -269,7 +289,7 @@ class MissionReader:
         with self._reading("Events", trigger) as text:
             fields = text.split(",")
             events: list[Json] = []
-            for _ in range(_number(*_take(fields, 1))):
+            for _ in range(_count(*_take(fields, 1))):
                 number, code, value = _take(fields, 3)
                 event = self._types.events.get(_number(number))
                 if event is not None and (code == NUMBER_AND_TYPE) != ("type" in event.kinds):
@@ -284,7 +304,7 @@ class MissionReader:
         with self._reading("Actions", trigger) as text:
             fields = text.split(",")
             actions: list[Json] = []
-            for _ in range(_number(*_take(fields, 1))):
+            for _ in range(_count(*_take(fields, 1))):
                 number, _code, value, left, top, width, height, last = _take(fields, 8)
                 action = self._types.actions.get(_number(number))
                 if action is not None and action.kinds == ("rectangle",):
@@ -333,16 +353,16 @@ class MissionReader:
         """Every tag by its ID, each with the cells, objects and teams that carry it."""
         cells: dict[str, list[Json]] = {}
         for key, _ in self._lines("CellTags"):
-            with self._reading("CellTags", key) as tag:
-                cells.setdefault(tag, []).append(cell(_number(key)))
+            with self._reading("CellTags", key) as text:
+                held = self._known("tags", text)
+                if held is not None:
+                    cells.setdefault(held, []).append(cell(_number(key)))
         objects = self._tagged_objects()
         teams: dict[str, list[Json]] = {}
         for team in self._listed("TeamTypes"):
-            carried = self._value(team, "Tag")
+            carried = self._value(team, "Tag", lambda text: self._known("tags", text))
             if isinstance(carried, str):
                 teams.setdefault(carried, []).append(team)
-        for tag in (*cells, *objects):
-            self._known("tags", tag)
         return {
             tag: {
                 **self._tag(tag),
@@ -355,7 +375,7 @@ class MissionReader:
 
     def ai_trigger(self, name: str) -> dict[str, Json]:
         """The AI trigger on line `name` of ``[AITriggerTypes]``."""
-        with self._reading("AITriggerTypes", name) as text:
+        with self._reading(AI_TRIGGERS, name) as text:
             (
                 title, team, house, _level, condition, thing, digits, *weights, skirmish, _unread,
                 side, base_defense, second_team, easy, medium, hard,
@@ -366,15 +386,15 @@ class MissionReader:
             teams = [each for each in (team, second_team) if _named(each)]
             return {
                 "name": title,
-                "enabled": self._value("AITriggerTypesEnable", name, _yes),
+                "enabled": self._value(AI_SWITCHES, name, _yes),
                 "teams": [self._known("teams", each) for each in teams],
-                "house": ANYONE if house.casefold() == EVERY_HOUSE_NAME else house,
+                "house": ANYONE if house.casefold() == EVERY_HOUSE_NAME else _named(house),
                 "tech-level": self._technology_for(teams),
                 "condition": self._word("condition", _number(condition)),
                 "object": _named(thing),
                 "comparison": self._word("comparison", comparison),
                 "amount": amount,
-                "weights": [float(weight) for weight in weights],
+                "weights": [_decimal(weight) for weight in weights],
                 "skirmish": _flag(skirmish),
                 "side": self._word("side", _number(side)),
                 "base-defense": _flag(base_defense),
@@ -396,7 +416,7 @@ class MissionReader:
             house, linked, name, disabled, easy, medium, hard, _unread = _fields(text, 8)
             return {
                 "name": name,
-                "house": house,
+                "house": _named(house),
                 "linked": self._known("triggers", linked),
                 "disabled": _flag(disabled),
                 "difficulties": _difficulties(easy, medium, hard),
@@ -422,7 +442,7 @@ class MissionReader:
                     fields = _fields(text, count)
                     house, kind, _health, x, y = fields[:5]
                     place: list[Json] = [_number(x), _number(y)]
-                    tag = _named(fields[tag_field])
+                    tag = self._known("tags", fields[tag_field])
                     if tag is not None:
                         thing: Json = {"name": f"{actor}{key}", "type": kind, "house": house, "cell": place}
                         objects.setdefault(tag, []).append(thing)
@@ -436,9 +456,9 @@ class MissionReader:
                 base.append([kind, _number(x), _number(y)])
         skill = self._value(name, "IQ", _number)
         return {
-            "country": self._value(name, "Country"),
+            "country": self._value(name, "Country") or name,
             "player": self._value(name, "PlayerControl", _yes),
-            "allies": self._value(name, "Allies", lambda text: [*text.split(",")]),
+            "allies": self._value(name, "Allies", lambda text: [ally.strip() for ally in text.split(",")]),
             "credits": self._value(name, "Credits", _number),
             "tech-level": self._value(name, "TechLevel", _number),
             "iq": skill,
@@ -464,10 +484,10 @@ class MissionReader:
 
     def _own_rules(self) -> list[Json]:
         """The map's sections that are neither the game's own for every map nor named by one of its lists."""
-        known = set(self._types.sections)
+        known = {name.casefold() for name in self._types.sections}
         for section in ("Houses", "TeamTypes", "ScriptTypes", "TaskForces"):
-            known.update(self._listed(section))
-        return [section.name for section in self._mission.sections() if section.name not in known]
+            known.update(name.casefold() for name in self._listed(section))
+        return [section.name for section in self._mission.sections() if section.name.casefold() not in known]
 
     def _meant(
         self, word: str, meanings: Mapping[int, Meaning], number: str, values: Sequence[str]
@@ -508,16 +528,23 @@ class MissionReader:
         return word
 
     def _known(self, kind: str, name: str) -> str | None:
-        """`name`, noted as missing where the map doesn't hold it; None where it names nothing."""
+        """The ID of the thing that `name` stands for, or `name`, noted as missing, where the map doesn't hold
+        it; None where it names nothing."""
         if _named(name) is None:
             return None
-        section = self._mission.section(HOLDERS[kind])
-        held = section is not None and (
-            name in section if kind in ("tags", "triggers") else name in self._mission.type_list(section.name)
-        )
-        if not held:
+        if kind not in self._held:
+            self._held[kind] = {each.casefold(): each for each in self._ids(kind)}
+        held = self._held[kind].get(name.casefold())
+        if held is None:
             self._missing.setdefault(kind, set()).add(name)
-        return name
+        return held or name
+
+    def _ids(self, kind: str) -> list[str]:
+        """The ID of each thing of a kind that the map holds."""
+        section = self._mission.section(HOLDERS[kind])
+        if section is None:
+            return []
+        return section.keys() if kind in ("tags", "triggers") else self._mission.type_list(section.name)
 
     def _lines(self, section: str) -> Iterator[tuple[str, str]]:
         """Each key of a section with its text, in order; none where the map lacks the section."""
@@ -534,12 +561,15 @@ class MissionReader:
         return sorted((key for key, _ in self._lines(section) if NUMBER.fullmatch(key)), key=int)
 
     def _listed(self, section: str) -> Iterator[str]:
-        """The sections that a list of the map names, each of which it must hold."""
+        """The sections that a list of the map names, each once. The map must hold them all."""
+        listed: set[str] = set()
         for key, _ in self._lines(section):
             with self._reading(section, key) as name:
                 if name not in self._mission:
                     raise ValueError(f"the map has no [{name}]")
-            yield name
+            if name.casefold() not in listed:
+                listed.add(name.casefold())
+                yield name
 
     def _value(self, section: str, key: str, read: Callable[[str], Json] = str) -> Json:
         """One key of a section as `read` understands it; None where it is left out or names nothing."""
@@ -560,13 +590,27 @@ class MissionReader:
         except TriggerError:
             raise
         except ValueError as error:
-            raise TriggerError(f"{self._source}: [{section}] {key}: {error}") from error
+            raise TriggerError(f"{self._mission.source}: [{section}] {key}: {error}") from error
 
 
 def _number(text: str) -> int:
     if not NUMBER.fullmatch(text):
         raise ValueError(f"{text!r} is no number")
     return int(text)
+
+
+def _count(text: str) -> int:
+    """How many of something a line goes on to name."""
+    count = _number(text)
+    if count < 0:
+        raise ValueError(f"{text} is no count")
+    return count
+
+
+def _decimal(text: str) -> float:
+    if not DECIMAL.fullmatch(text):
+        raise ValueError(f"{text!r} is no number")
+    return float(text)
 
 
 def _flag(text: str) -> bool:
@@ -643,20 +687,51 @@ def render(value: Json, indent: int = 0, start: str = "") -> str:
         return line
     if isinstance(value, dict):
         opening, closing = "{}"
-        items = [render(item, indent + 1, f"{json.dumps(key)}: ") for key, item in value.items()]
+        items = [
+            render(item, indent + 1, f"{json.dumps(key, ensure_ascii=False)}: ")
+            for key, item in value.items()
+        ]
     else:
         opening, closing = "[]"
         items = [render(item, indent + 1) for item in value]
     return "\n".join((f"{' ' * indent}{start}{opening}", ",\n".join(items), f"{' ' * indent}{closing}"))
 
 
+def with_general(mission: IniFile, general: IniFile) -> IniFile:
+    """The mission with the game's own AI triggers, teams, scripts and task forces, which it holds like its
+    own. A team, script or task force that the mission has too is the mission's alone, whichever
+    file lists it."""
+    listed = {name for file in (mission, general) for kind in AI_LISTS for name in file.type_list(kind)}
+    own = [name for name in listed if mission.section(name) is not None]
+    every = [section.name for section in mission.sections()]
+    merged = general.without([*own, AI_SWITCHES]).changed_by(mission, every, AI_LISTS)
+    return merged.changed_by(_switches(mission, general), [AI_SWITCHES], ()).without((), merged.source)
+
+
+def _switches(mission: IniFile, general: IniFile) -> IniFile:
+    """Which of the game's own AI triggers play: all but those that one of the files switches off, or none
+    where the mission says so. One of the mission's own plays only if the mission switches it on."""
+    basic = mission.section("Basic")
+    flag = None if basic is None else basic.get("IgnoreGlobalAITriggers")
+    is_without = flag is not None and ini_bool(flag.text)
+    theirs, ours = (file.section(AI_TRIGGERS) for file in (general, mission))
+    lines = [f"[{AI_SWITCHES}]\n"]
+    for name in () if theirs is None else theirs.keys():
+        if ours is None or name not in ours:
+            switches = (file.section(AI_SWITCHES) for file in (mission, general))
+            said = [value.text for each in switches if each and (value := each.get(name)) is not None]
+            lines.append(f"{name}={'no' if is_without else next(iter(said), 'yes')}\n")
+    return parse_ini("".join(lines), general.source)
+
+
 def dump(path: pathlib.Path, extract: pathlib.Path, types: TriggerTypes) -> dict[str, Json]:
-    """Read the mission map at `path`, with the rules and art files in `extract` that it was made for."""
+    """Read the mission map at `path`, with the rules, art and AI files in `extract` that it was made for."""
     name = path.stem.lower()
     game = "md" if name.endswith("md") else ""
     mission = read_ini(path)
-    rules, art = (read_ini(extract / f"{file}{game}.ini") for file in ("rules", "art"))
-    return MissionReader(name, mission, NumberedNames(rules, art, mission), types).graph()
+    rules, art, general = (read_ini(extract / f"{file}{game}.ini") for file in ("rules", "art", "ai"))
+    names = NumberedNames(rules, art, mission)
+    return MissionReader(name, with_general(mission, general), names, types).graph()
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -665,32 +740,52 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("maps", nargs="+", type=pathlib.Path, metavar="MAP", help="a mission map")
     parser.add_argument(
-        "--extract", type=pathlib.Path, default=EXTRACT, help="where the game's rules and art files are"
+        "--extract", type=pathlib.Path, default=EXTRACT, help="where the game's rules, art and AI files are"
     )
     parser.add_argument("--output", type=pathlib.Path, default=OUTPUT, help="where to write each mission")
     parser.add_argument("--dry-run", action="store_true", help="read every map, but write nothing")
     return parser
 
 
+def _targets(maps: Sequence[pathlib.Path], output: pathlib.Path) -> dict[pathlib.Path, pathlib.Path]:
+    """Each file to write, with the map it is for; OutputPathError where git could track one or two maps have
+    the same."""
+    targets: dict[pathlib.Path, pathlib.Path] = {}
+    for path in maps:
+        target = output / path.stem.lower() / "triggers.json"
+        check_output_path(target, REPO_ROOT)
+        if target in targets:
+            raise OutputPathError(f"{path}: {target} is already {targets[target]}'s")
+        targets[target] = path
+    return targets
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Dump every map named on the command line; the exit code. Nothing is written unless every map reads."""
     args = _build_parser().parse_args(argv)
+    try:
+        targets = _targets(args.maps, args.output)
+    except OutputPathError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+
     types = load_types(TYPES.read_text(encoding="utf-8"))
     graphs: dict[pathlib.Path, dict[str, Json]] = {}
-    failed = False
-    for path in args.maps:
+    for target, path in targets.items():
         try:
-            target = args.output / path.stem.lower() / "triggers.json"
-            check_output_path(target, REPO_ROOT)
             graphs[target] = dump(path, args.extract, types)
-        except (IniError, OSError, OutputPathError, TriggerError) as error:
+        except (IniError, OSError, TriggerError) as error:
             print(f"error: {error}", file=sys.stderr)
-            failed = True
-    if failed:
+    if len(graphs) < len(targets):
         return 1
+
     for target, graph in graphs.items():
         if not args.dry_run:
-            write_atomically(target, render(graph) + "\n")
+            try:
+                write_atomically(target, render(graph) + "\n")
+            except OSError as error:
+                print(f"error: {target}: {error}", file=sys.stderr)
+                return 1
         print(f"{'would write' if args.dry_run else 'wrote'} {target}")
     return 0
 
