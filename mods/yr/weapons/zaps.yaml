@@ -111,3 +111,56 @@ DiskDrain:
 DiskDrainAbove:
 	Inherits: DiskDrain
 	Range: 0c400
+
+# A prism beam breaks up where it hits and goes on to others, and an elite one's shards break up once more. Upstream
+# has a wide blast in its place (docs/design/blasts.md, D-150). The import gives the shards the original's numbers.
+Comet:
+	Warhead@Shrapnel: Shrapnel
+		Weapon: PrismShard
+		Count: 3
+		Scenery: Tree
+
+SuperComet:
+	Warhead@Shrapnel: Shrapnel
+		Weapon: PrismShardE
+
+PrismShard:
+	Range: 3c0
+	ValidTargets: Ground, Water
+	InvalidTargets: Wall, Bridge
+	Projectile: LaserZap
+		Width: 30
+		Duration: 15
+		UsePlayerColor: true
+		ZOffset: 2047
+	Warhead@1Dam: SpreadDamage
+		Damage: 25
+		DamageTypes: TriggerProne, ElectroDeath
+	Warhead@2Eff: CreateEffect
+		Explosions: small_clsn
+		ValidTargets: Ground, Water, Air
+
+PrismShardE:
+	Inherits: PrismShard
+	Warhead@Shrapnel: Shrapnel
+		Weapon: PrismShard
+		Count: 3
+		Scenery: Tree
+
+# An elite Tesla bolt leaps on from what it hits.
+ElectricBoltE:
+	Warhead@Shrapnel: Shrapnel
+		Weapon: TeslaLeap
+		Count: 3
+		Scenery: Tree
+
+TankBoltE:
+	Warhead@Shrapnel: Shrapnel
+		Weapon: TeslaLeap
+		Count: 3
+		Scenery: Tree
+
+TeslaLeap:
+	Inherits: ^TeslaZap
+	InvalidTargets: Wall, Bridge
+	-Report:

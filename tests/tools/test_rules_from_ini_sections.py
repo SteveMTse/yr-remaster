@@ -14,11 +14,15 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import rules_from_ini as r
-from test_rules_from_ini import _import_with, _node
+from test_rules_from_ini import NO_SPREAD, _import_with, _node
 
 LISTS = (
     'actor_lists = ["InfantryTypes", "BuildingTypes"]\ndamage_warheads = ["SpreadDamage", "TargetDamage"]\n'
+    'spread_warheads = ["SpreadDamage"]\n'
 )
+# Distances are to where a unit stands or to a building's cells.
+MEASURED = {"DamageCalculationType": "ClosestTargetablePosition"}
+
 DAMAGE = '[[damage_warhead]]\nini = "Damage"\nfield = "Damage"\nconversion = "integer"\n'
 
 REVEAL_FIELDS = 'ini = "TRevealRadius"\ntrait = "RevealsShroud"\nfield = "Range"\nconversion = "cells"\n'
@@ -40,7 +44,7 @@ TRevealRadius=3
 
 MUTATOR = (
     '[[general_weapon]]\nsection = "SpecialWeapons"\nprefix = "TMutate"\nweapon = "TMutateBlast"\n'
-    'spread = true\nrequires_flag = "TMutateBlasts"\n'
+    'requires_flag = "TMutateBlasts"\n'
 )
 
 MUTATION = """\
@@ -182,7 +186,7 @@ def test_a_section_or_actor_that_isnt_text_is_refused(key: str) -> None:
         r.load_mapping(mapping)
 
 
-# [[general_weapon]]: section, fixed_damage, spread and requires_flag
+# [[general_weapon]]: section, fixed_damage and requires_flag, and the blast
 
 
 def test_the_weapon_takes_its_warheads_spread_falloff_and_verses_from_the_section_named() -> None:
@@ -192,6 +196,7 @@ def test_the_weapon_takes_its_warheads_spread_falloff_and_verses_from_the_sectio
         "Range": "0, 2c512",
         "Falloff": "100, 25",
         "Versus": TMUTWH_VERSES,
+        **MEASURED,
     }
     assert (summary.weapons, summary.kept) == (1, [])
 
@@ -203,6 +208,7 @@ def test_a_section_without_the_weapons_damage_keeps_it_and_says_so() -> None:
         "Range": "0, 2c512",
         "Falloff": "100, 25",
         "Versus": TMUTWH_VERSES,
+        **MEASURED,
     }
     assert summary.kept == [
         "[SpecialWeapons] TMutateDamage: missing, so TMutateBlast keeps its hand-written Damage"
@@ -217,27 +223,34 @@ def test_a_damage_that_the_engine_fixes_is_neither_read_nor_missed() -> None:
             "Range": "0, 2c512",
             "Falloff": "100, 25",
             "Versus": TMUTWH_VERSES,
+            **MEASURED,
         }
         assert summary.kept == []
 
 
-def test_a_row_without_spread_takes_only_the_verses() -> None:
-    mapping = LISTS + DAMAGE + MUTATOR.replace("spread = true\n", "")
-    _, weapon_tree, _ = _import_with(mapping, MUTATION, _mutator_index())
+def test_a_warhead_of_a_type_that_doesnt_spread_takes_only_the_verses() -> None:
+    mapping = LISTS.replace('spread_warheads = ["SpreadDamage"]', 'spread_warheads = ["TargetDamage"]')
+    _, weapon_tree, _ = _import_with(mapping + DAMAGE + MUTATOR, MUTATION, _mutator_index())
     assert _mutator_warhead(weapon_tree) == {"Damage": "777", "Versus": TMUTWH_VERSES}
 
 
-def test_a_warhead_without_a_spread_keeps_its_range_and_falloff_and_says_so() -> None:
-    rules = _without(MUTATION, "CellSpread=2.5")
+@pytest.mark.parametrize("spread", ["", "CellSpread=0\n", "CellSpread=0.35\n"])
+def test_a_warhead_without_a_spread_does_its_whole_damage_to_what_it_hits_alone(spread: str) -> None:
+    rules = MUTATION.replace("CellSpread=2.5\n", spread)
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
-    assert _mutator_warhead(weapon_tree) == {"Damage": "777", "Versus": TMUTWH_VERSES}
-    assert summary.kept == [f"[TMUTWH] CellSpread: missing, so {KEPT_MUTATOR}"]
+    assert _mutator_warhead(weapon_tree) == {"Damage": "777", "Versus": TMUTWH_VERSES, **NO_SPREAD}
+    assert summary.kept == []
 
 
 def test_a_warhead_without_verses_keeps_its_versus_and_says_so() -> None:
     rules = _without(MUTATION, "Verses=10%,20%,30%,40%,50%,60%,70%,80%,90%,100%,5%")
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
-    assert _mutator_warhead(weapon_tree) == {"Damage": "777", "Range": "0, 2c512", "Falloff": "100, 25"}
+    assert _mutator_warhead(weapon_tree) == {
+        "Damage": "777",
+        "Range": "0, 2c512",
+        "Falloff": "100, 25",
+        **MEASURED,
+    }
     assert summary.kept == ["[TMUTWH] Verses: missing, so TMutateBlast keeps its hand-written Versus"]
 
 
@@ -251,15 +264,11 @@ def test_a_warhead_without_a_section_keeps_what_it_would_give_and_says_so() -> N
     ]
 
 
-@pytest.mark.parametrize(
-    ("row", "fields"),
-    [(MUTATOR, "Versus, Range and Falloff"), (_without(MUTATOR, "spread = true"), "Versus")],
-)
-def test_a_weapon_whose_warhead_has_no_name_keeps_it_hand_written_and_says_so(row: str, fields: str) -> None:
+def test_a_weapon_whose_warhead_has_no_name_keeps_it_hand_written_and_says_so() -> None:
     rules = MUTATION.replace("TMutateWarhead=TMUTWH", "TOtherWarhead=TMUTWH")
-    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + row, rules, _mutator_index())
+    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
     assert _mutator_warhead(weapon_tree) == {"Damage": "777"}
-    assert summary.kept == [f"TMutateBlast: the files name no warhead, so it keeps its hand-written {fields}"]
+    assert summary.kept == ["TMutateBlast: the files name no warhead, so it keeps its hand-written blast"]
 
 
 def test_a_warhead_without_a_share_at_its_edge_does_full_damage_there() -> None:
@@ -272,13 +281,6 @@ def test_a_share_written_as_a_percentage_is_read_as_one() -> None:
     rules = MUTATION.replace("PercentAtMax=0.25", "PercentAtMax=40%")
     _, weapon_tree, _ = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
     assert _mutator_warhead(weapon_tree)["Falloff"] == "100, 40"
-
-
-def test_a_spread_of_no_cells_is_kept_and_reported() -> None:
-    rules = MUTATION.replace("CellSpread=2.5", "CellSpread=0")
-    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + MUTATOR, rules, _mutator_index())
-    assert _mutator_warhead(weapon_tree) == {"Damage": "777", "Versus": TMUTWH_VERSES}
-    assert summary.kept == [f"[TMUTWH] CellSpread=0: no spread, so {KEPT_MUTATOR}"]
 
 
 @pytest.mark.parametrize(
@@ -358,7 +360,6 @@ def test_a_missing_section_keeps_the_weapon_and_says_so() -> None:
 
 
 @pytest.mark.parametrize(("key", "value", "message"), [
-    ("spread", '"yes"', "spread must be true or false"),
     ("fixed_damage", "1", "fixed_damage must be true or false"),
     ("requires_flag", "1", "requires_flag must be a non-empty string"),
     ("section", '""', "section must be a non-empty string"),
@@ -382,6 +383,7 @@ def test_an_engines_weapon_takes_its_warheads_verses_spread_and_falloff_and_keep
         "Range": "0, 2c512",
         "Falloff": "100, 25",
         "Versus": TMUTWH_VERSES,
+        **MEASURED,
     }
     assert (summary.weapons, summary.kept) == (1, [])
 

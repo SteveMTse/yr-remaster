@@ -273,6 +273,7 @@ Weapons:
 	yr|weapons/melee.yaml
 	yr|weapons/mgs.yaml
 	yr|weapons/cannons.yaml
+	yr|weapons/explosions.yaml
 	yr|weapons/missiles.yaml
 	yr|weapons/zaps.yaml
 	yr|weapons/psychic.yaml

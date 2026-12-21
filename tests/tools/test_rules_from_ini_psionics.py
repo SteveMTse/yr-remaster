@@ -15,7 +15,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import ini
 import rules_from_ini as r
-from test_rules_from_ini import _import_with, _node
+from test_rules_from_ini import NO_SPREAD, _import_with, _node
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 COMMITTED = (ROOT / "tools" / "import" / "ini_mapping.toml").read_text(encoding="utf-8")
@@ -384,17 +384,17 @@ def test_ivans_bomb_and_his_death_each_do_their_own_damage() -> None:
     weapons = {name: _node(**BLAST_WARHEAD) for name in ("IvanBomber", "IvanBomberE", "IvanDeath")}
     mapping = (r.REPO_ROOT / "tools" / "import" / "ini_mapping.toml").read_text(encoding="utf-8")
     _, weapon_tree, _ = _import_with(mapping, rules, _index({"ivan": _node()}, weapons))
-    bomb = {"Damage": "11", "Versus": TDOMWH_VERSES}
+    bomb = {"Damage": "11", "Versus": TDOMWH_VERSES, **NO_SPREAD}
     for name in ("IvanBomber", "IvanBomberE"):
         assert weapon_tree[name]["Warhead@1Dam"] == ("SpreadDamage", bomb)
-    assert weapon_tree["IvanDeath"]["Warhead@1Dam"] == ("SpreadDamage", {"Damage": "22"})
+    assert weapon_tree["IvanDeath"]["Warhead@1Dam"] == ("SpreadDamage", {"Damage": "22", **NO_SPREAD})
 
 
 def test_a_blast_whose_warhead_general_doesnt_name_keeps_its_versus_and_says_so() -> None:
     rules = _without(DOMINATOR, "DominatorWarhead=TDOMWH")
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + BLAST, rules, _dominator_index())
     assert weapon_tree == {"DominatorBlast": {"Warhead@1Dam": ("SpreadDamage", {"Damage": "320"})}}
-    assert summary.kept == ["DominatorBlast: the files name no warhead, so it keeps its hand-written Versus"]
+    assert summary.kept == ["DominatorBlast: the files name no warhead, so it keeps its hand-written blast"]
 
 
 def test_a_blast_whose_damage_general_lacks_keeps_its_damage_and_says_so() -> None:
@@ -445,7 +445,7 @@ def test_the_committed_table_imports_the_dominators_power_reach_timing_and_blast
     }
     assert weapon_tree["DominatorBlast"]["Warhead@1Dam"] == (
         "SpreadDamage",
-        {"Damage": "320", "Versus": TDOMWH_VERSES},
+        {"Damage": "320", "Versus": TDOMWH_VERSES, **NO_SPREAD},
     )
 
 

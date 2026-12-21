@@ -1,0 +1,34 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, blasts.lua
+	MissionData:
+		Briefing: Regression test for blasts, prone shares and shrapnel. Runs by itself and writes its results to lua.log.
+
+# Every target outlives what a case does to it, and takes a hit's damage in full, but for what the weapon itself says.
+htnk:
+	Health:
+		HP: 10000
+	Armor:
+		Type: Heavy
+
+e2:
+	Health:
+		HP: 10000
+	Armor:
+		Type: None
+
+nayard:
+	Health:
+		HP: 10000
+	Armor:
+		Type: Heavy
+	Power:
+		Amount: 0
+
+gapowr:
+	Health:
+		HP: 10000
+	Armor:
+		Type: Heavy
+	Power:
+		Amount: 0

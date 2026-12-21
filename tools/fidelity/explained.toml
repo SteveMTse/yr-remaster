@@ -4,9 +4,9 @@
 # Families are written from the INI format's public documentation, never from what the game's files hold, so
 # an entry names keys, or patterns of them (`*` stands for any text), and never one of the game's types. No
 # entry takes a key that another one names, nor one that a row of the mapping reads: were the row to go, the
-# entry would hide the loss. The exceptions are Image, ResourceDestination, a weapon's Speed and the keys that
-# name a unit's weapons, which the import reads for a few types only: their reasons say for which. A `subject`
-# limits an entry to one kind of section. The reasons that pair a type with a key or field are private, in
+# entry would hide the loss. The exceptions are Image, ResourceDestination, a weapon's Speed, a warhead's spread and
+# the keys that name a unit's weapons, which the import reads for some types only: their reasons say for which. A
+# `subject` limits an entry to one kind of section. The reasons that pair a type with a key or field are private, in
 # generated/fidelity/explained.toml.
 
 [[explained]]
@@ -148,8 +148,14 @@ reason = "How fast a shot flies: our projectiles' speeds, hand-written and not c
 [[explained]]
 verdict = "unmapped"
 subject = "(warhead sections)"
-keys = ["CellSpread", "CellInset", "PercentAtMax", "ProneDamage", "AffectsAllies"]
-reason = "How far a blast reaches, how it falls off and whom it spares: our warheads' Spread, Falloff and relationships, hand-written and not compared."
+keys = ["CellInset", "AffectsAllies", "CausesDelayKill", "DelayKillFrames", "DelayKillAtMax"]
+reason = "Where a blast begins, whom it spares and which wrecks it leaves standing for a moment: our warheads and their relationships, hand-written and not compared. How far it reaches and falls off is imported (`docs/design/blasts.md`)."
+
+[[explained]]
+verdict = "unmapped"
+subject = "(warhead sections)"
+keys = ["CellSpread", "PercentAtMax", "ProneDamage"]
+reason = "How far a blast reaches, how it falls off and what lying down saves: imported for every weapon of ours with one warhead that spreads (`spread_warheads`). What is left are bites, blows, mind control and gas, which in ours harm what they are aimed at or whoever stands in the gas, and the dolphin's beam, which has two warheads and keeps upstream's."
 
 [[explained]]
 verdict = "unmapped"

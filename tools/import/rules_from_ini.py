@@ -12,6 +12,7 @@ import argparse
 import json
 import os
 import pathlib
+import re
 import sys
 import tomllib
 from collections.abc import Callable, Iterable, Iterator
@@ -29,6 +30,7 @@ from conversions import (
     CONVERSIONS,
     OCCUPIER_CARGO_TYPE,
     ConversionError,
+    cells_to_wdist,
     csf_key,
     gas_wind,
     ini_bool,
@@ -107,8 +109,9 @@ _DRAIN_ROW_KEYS = frozenset(
     {"ini", "list", "trait", "refinery", "power", "section", "amount", "interval", "condition"}
 )
 _ENGINE_WEAPON_ROW_KEYS = frozenset({"weapon", "warhead"})
+_SHRAPNEL_ROW_KEYS = frozenset({"weapon", "thrown"})
 _GARRISON_ROW_KEYS = frozenset({"ini", "list", "capacity", "cargo", "ports", "attack"})
-_GENERAL_WEAPON_ROW_OPTIONAL = frozenset({"section", "fixed_damage", "spread", "requires_flag"})
+_GENERAL_WEAPON_ROW_OPTIONAL = frozenset({"section", "fixed_damage", "requires_flag"})
 _RANGE_BONUS_ROW_KEYS = frozenset({"section", "ini", "weapon_keys", "trait", "field"})
 
 
@@ -180,6 +183,18 @@ class UnitWeaponRow:
     actor: str
     ini: str
     weapon: str
+
+
+@dataclass(frozen=True)
+class ShrapnelRow:
+    """One weapon of ours whose shots throw another's from where they hit (docs/design/blasts.md).
+
+    The projectile that `weapon`'s section names gives the INI weapon thrown, which fills our weapon `thrown`,
+    and how many are thrown.
+    """
+
+    weapon: str
+    thrown: str
 
 
 @dataclass(frozen=True)
@@ -435,17 +450,16 @@ class GeneralWeaponRow:
     """One weapon of ours with no INI section of its own (D-059).
 
     A section, `[General]` unless the row names another, holds its damage as `<prefix>Damage` and names its
-    INI warhead with `<prefix>Warhead`, and our `weapon` takes the damage and the warhead's Verses as a
-    missile's two weapons do; with `spread`, also the warhead's spread and falloff. With `fixed_damage` the
-    original's engine fixes the damage, so no key holds it and ours is hand-written. A row may name
-    `requires_flag`, a `[General]` key whose false value chooses a mode the weapon doesn't play (D-096).
+    INI warhead with `<prefix>Warhead`, and our `weapon` takes the damage and the warhead's blast as a
+    missile's two weapons do. With `fixed_damage` the original's engine fixes the damage, so no key holds it
+    and ours is hand-written. A row may name `requires_flag`, a `[General]` key whose false value chooses a
+    mode the weapon doesn't play (D-096).
     """
 
     prefix: str
     weapon: str
     section: str = "General"
     fixed_damage: bool = False
-    spread: bool = False
     requires_flag: str | None = None
 
 
@@ -454,7 +468,7 @@ class EngineWeaponRow:
     """One weapon of ours that the original has in its engine and not in its files (D-192).
 
     The files have only the INI `warhead` that the engine fires it with, and our `weapon` takes that one's
-    Verses, spread and falloff. Its damage is the engine's, so ours is hand-written.
+    blast. Its damage is the engine's, so ours is hand-written.
     """
 
     weapon: str
@@ -542,11 +556,13 @@ class Mapping:
 
     actor_lists: tuple[str, ...]
     damage_warheads: tuple[str, ...]
+    spread_warheads: tuple[str, ...]
     actor_rows: tuple[Row, ...]
     weapon_rows: tuple[Row, ...]
     damage_warhead_rows: tuple[Row, ...]
     actor_weapon_rows: tuple[ActorWeaponRow, ...] = ()
     unit_weapon_rows: tuple[UnitWeaponRow, ...] = ()
+    shrapnel_rows: tuple[ShrapnelRow, ...] = ()
     removal_rows: tuple[RemovalRow, ...] = ()
     warhead_field_rows: tuple[WarheadFieldRow, ...] = ()
     power_rows: tuple[PowerRow, ...] = ()
@@ -772,6 +788,19 @@ def _unit_weapon_rows(data: dict[str, object]) -> tuple[UnitWeaponRow, ...]:
             raise RulesImportError(f"{where}: {weapon} is filled by an earlier row")
         seen.add(weapon.casefold())
         rows.append(UnitWeaponRow(actor=actor, ini=ini, weapon=weapon))
+    return tuple(rows)
+
+
+def _shrapnel_rows(data: dict[str, object]) -> tuple[ShrapnelRow, ...]:
+    """Read the [[shrapnel]] table out of the mapping table."""
+    rows: list[ShrapnelRow] = []
+    seen: set[str] = set()
+    for where, entry in _entries(data, "shrapnel", _SHRAPNEL_ROW_KEYS):
+        row = ShrapnelRow(weapon=_text(entry, "weapon", where), thrown=_text(entry, "thrown", where))
+        if row.weapon.casefold() in seen:
+            raise RulesImportError(f"{where}: {row.weapon} has an earlier row")
+        seen.add(row.weapon.casefold())
+        rows.append(row)
     return tuple(rows)
 
 
@@ -1008,7 +1037,6 @@ def _general_weapon_rows(data: dict[str, object]) -> tuple[GeneralWeaponRow, ...
             weapon=_text(entry, "weapon", where),
             section=_text(entry, "section", where) if "section" in entry else "General",
             fixed_damage=_boolean(entry, "fixed_damage", where) if "fixed_damage" in entry else False,
-            spread=_boolean(entry, "spread", where) if "spread" in entry else False,
             requires_flag=_text(entry, "requires_flag", where) if "requires_flag" in entry else None,
         )
         for where, entry in _entries(
@@ -1107,6 +1135,7 @@ def load_mapping(text: str) -> Mapping:
         "damage_warhead",
         "actor_weapon",
         "unit_weapon",
+        "shrapnel",
         "removal",
         "warhead_field",
         "support_power",
@@ -1130,6 +1159,7 @@ def load_mapping(text: str) -> Mapping:
         "drain",
         "garrison",
         "harmless_warhead_flags",
+        "spread_warheads",
     }
     unknown = sorted(set(parsed) - required - optional)
     if unknown:
@@ -1138,9 +1168,14 @@ def load_mapping(text: str) -> Mapping:
     actor_lists = _names(parsed, "actor_lists")
     damage_warheads = _names(parsed, "damage_warheads")
     known_lists = set(actor_lists)
+    spread_warheads = _names(parsed, "spread_warheads") if "spread_warheads" in parsed else ()
+    harmless = sorted(set(spread_warheads) - set(damage_warheads))
+    if harmless:
+        raise RulesImportError(f"mapping: spread_warheads not in damage_warheads: {', '.join(harmless)}")
     return Mapping(
         actor_lists=actor_lists,
         damage_warheads=damage_warheads,
+        spread_warheads=spread_warheads,
         actor_rows=_rows(parsed, "actor", _ACTOR_ROW_KEYS, known_lists, optional=_OPTIONAL_ACTOR_ROW_KEYS),
         weapon_rows=_rows(parsed, "weapon", _ROW_KEYS, known_lists, optional=_OPTIONAL_WEAPON_ROW_KEYS),
         damage_warhead_rows=_rows(
@@ -1148,6 +1183,7 @@ def load_mapping(text: str) -> Mapping:
         ),
         actor_weapon_rows=_actor_weapon_rows(parsed),
         unit_weapon_rows=_unit_weapon_rows(parsed),
+        shrapnel_rows=_shrapnel_rows(parsed),
         removal_rows=_removal_rows(parsed, known_lists),
         warhead_field_rows=_warhead_field_rows(parsed),
         power_rows=_power_rows(parsed, known_lists),
@@ -3621,6 +3657,15 @@ def _refuse_unharmed_armors(
     _store(tree, (weapon_key, "InvalidTargets"), text, current, summary)
 
 
+# Two soldiers who share a cell stand at least this far apart. A blast that reaches less counts as none
+# (docs/design/blasts.md).
+_LEAST_SPREAD = 362
+# How far beyond an outline a shot without a spread may land and still harm what has it, such as a shell just
+# off a hull or a shot stopped at the end of a wall. It is less than the 119 units from a soldier to a
+# building beside his cell.
+_NO_SPREAD = "0c96"
+
+
 def _import_spread(
     rules: IniFile,
     warhead_name: str,
@@ -3630,40 +3675,103 @@ def _import_spread(
     tree: Tree,
     summary: ImportSummary,
 ) -> None:
-    """Import an INI warhead's spread, and its share of damage at the edge, into the SpreadDamage at `path`.
+    """Import an INI warhead's spread, and its share of damage at the edge, into the warhead at `path`.
 
     The damage falls off from the whole at the centre to `PercentAtMax` of it, the whole if the warhead names
-    none, at `CellSpread` cells. A warhead with no section or no spread keeps the hand-written Range and
-    Falloff, as does one whose spread or share can't be read, and the import says so.
+    none, at `CellSpread` cells. Distances are to where a unit stands or to the nearest of a building's cells,
+    as the original measures them (D-149). A shot whose spread is less than _LEAST_SPREAD does its whole
+    damage to what it hits, whose outline says whether it does. A warhead with no section keeps its
+    hand-written reach, as does one whose spread or share can't be read, and the import says so.
     """
     section = rules.section(warhead_name)
-    spread = None if section is None else section.get("CellSpread")
-    if section is None or spread is None:
-        missing = f"[{warhead_name}]" if section is None else f"[{warhead_name}] CellSpread"
-        summary.kept.append(f"{missing}: missing, so {path[0]} keeps its hand-written Range and Falloff")
-        return
-    summary.use(section, "CellSpread")
-    cells = _converted(spread.text, CONVERSIONS["cells"], section.name, "CellSpread", summary)
-    if cells is None:
-        return
-    if cells == "0c0":
+    if section is None:
         summary.kept.append(
-            f"[{section.name}] CellSpread={spread.text}: no spread, "
-            f"so {path[0]} keeps its hand-written Range and Falloff"
+            f"[{warhead_name}]: missing, so {path[0]} keeps its hand-written Range and Falloff"
         )
         return
-    at_max = section.get("PercentAtMax")
-    if at_max is not None:
-        summary.use(section, "PercentAtMax")
-    share = (
-        "100"
-        if at_max is None
-        else _converted(at_max.text, CONVERSIONS["percent"], section.name, "PercentAtMax", summary)
+    summary.use(section, "CellSpread", "PercentAtMax")
+    spread, at_edge = section.get("CellSpread"), section.get("PercentAtMax")
+    cells = _converted(
+        "0" if spread is None else spread.text, cells_to_wdist, section.name, "CellSpread", summary
     )
-    if share is None:
+    share = _converted(
+        "100%" if at_edge is None else at_edge.text,
+        CONVERSIONS["percent"],
+        section.name,
+        "PercentAtMax",
+        summary,
+    )
+    if cells is None or share is None:
         return
-    _store(tree, (*path, "Range"), f"0, {cells}", _current(warhead_node, "Range"), summary)
-    _store(tree, (*path, "Falloff"), f"100, {share}", _current(warhead_node, "Falloff"), summary)
+    whole_cells, rest = cells.split("c")
+    spreads = int(whole_cells) > 0 or int(rest) >= _LEAST_SPREAD
+    for name, value in (
+        ("Range", f"0, {cells if spreads else _NO_SPREAD}"),
+        ("Falloff", f"100, {share if spreads else 100}"),
+        ("DamageCalculationType", "ClosestTargetablePosition" if spreads else "HitShape"),
+    ):
+        _store(tree, (*path, name), value, _current(warhead_node, name), summary)
+
+
+_PRONE_TYPE = re.compile(r"Prone[0-9]+Percent")
+
+
+def _import_prone_share(
+    rules: IniFile,
+    warhead_name: str,
+    *,
+    warhead_node: Node,
+    path: tuple[str, ...],
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Import the share of an INI warhead's damage a soldier takes lying down, the whole if it gives none,
+    as the damage type that ours knows it by. The warhead at `path` keeps its other damage types."""
+    section = rules.section(warhead_name)
+    if section is None:
+        return
+    summary.use(section, "ProneDamage")
+    entry = section.get("ProneDamage")
+    current = _split_list(_current(warhead_node, "DamageTypes") or "")
+    others = [name for name in current if _PRONE_TYPE.fullmatch(name) is None]
+    if entry is None and others == current:
+        return
+    prone_type = _converted(
+        "100%" if entry is None else entry.text,
+        CONVERSIONS["prone_type"],
+        section.name,
+        "ProneDamage",
+        summary,
+    )
+    if prone_type is None:
+        return
+    _store(
+        tree, (*path, "DamageTypes"), ", ".join([prone_type, *others]), ", ".join(current) or None, summary
+    )
+
+
+def _import_blast(
+    rules: IniFile,
+    mapping: Mapping,
+    warhead_name: str,
+    *,
+    warhead_node: Node,
+    path: tuple[str, ...],
+    tree: Tree,
+    summary: ImportSummary,
+) -> dict[str, int] | None:
+    """Import what an INI warhead says of a weapon's harm into our damage warhead at `path`: its Verses, the
+    share that a soldier takes lying down and, for a type that spreads, its reach and falloff.
+
+    Returns the Verses.
+    """
+    verses = _import_verses(
+        rules, warhead_name, warhead_node=warhead_node, path=path, tree=tree, summary=summary
+    )
+    if warhead_node.value in mapping.spread_warheads:
+        _import_spread(rules, warhead_name, warhead_node=warhead_node, path=path, tree=tree, summary=summary)
+    _import_prone_share(rules, warhead_name, warhead_node=warhead_node, path=path, tree=tree, summary=summary)
+    return verses
 
 
 def _keep_warhead_type(tree: Tree, weapon_key: str, warhead_key: str, warhead_node: Node) -> None:
@@ -3729,7 +3837,60 @@ def unit_weapon_aliases(
             )
             continue
         aliases.setdefault(weapon_section.name.casefold(), []).append(weapon_key)
+    _add_shrapnel_aliases(rules, mapping, folded, aliases, summary)
     return {key: tuple(values) for key, values in aliases.items()}
+
+
+def _add_shrapnel_aliases(
+    rules: IniFile,
+    mapping: Mapping,
+    folded: dict[str, str],
+    aliases: dict[str, list[str]],
+    summary: ImportSummary,
+) -> None:
+    """Add to `aliases` the weapon of ours that each `[[shrapnel]]` row's weapon throws, for the INI weapon
+    that its projectile names. A thrower may itself be one that an earlier row fills."""
+    for row in mapping.shrapnel_rows:
+        where = f"[[shrapnel]] {row.weapon}"
+        missing = next((name for name in (row.weapon, row.thrown) if name.casefold() not in folded), None)
+        if missing is not None:
+            summary.kept.append(f"{where}: our rules have no weapon {missing}")
+            continue
+        thrown_key = folded[row.thrown.casefold()]
+        thrower = _filling_section(rules, aliases, folded[row.weapon.casefold()])
+        projectile = None if thrower is None else _named_section(rules, thrower, "Projectile", summary)
+        thrown = None if projectile is None else _named_section(rules, projectile, "ShrapnelWeapon", summary)
+        if thrown is None:
+            summary.kept.append(
+                f"{where}: the files have nothing that it throws, so {thrown_key} keeps its values"
+            )
+            continue
+        filled_by = _filling_section(rules, aliases, thrown_key)
+        if filled_by is None:
+            aliases.setdefault(thrown.name.casefold(), []).append(thrown_key)
+        elif filled_by.name != thrown.name:
+            summary.kept.append(
+                f"{where}: {thrown_key} is filled by [{filled_by.name}], not by [{thrown.name}]"
+            )
+
+
+def _filling_section(rules: IniFile, aliases: dict[str, list[str]], weapon_key: str) -> IniSection | None:
+    """The INI weapon that fills our weapon: the one of its name, or the one that a row gives it."""
+    named = rules.section(weapon_key)
+    if named is not None:
+        return named
+    return next((rules.section(name) for name, filled in aliases.items() if weapon_key in filled), None)
+
+
+def _named_section(
+    rules: IniFile, section: IniSection, key: str, summary: ImportSummary
+) -> IniSection | None:
+    """The section that `section` names under `key`, or None if it names none that the file has."""
+    named = section.get(key)
+    if named is None:
+        return None
+    summary.use(section, key)
+    return rules.section(named.text)
 
 
 def _import_weapons(
@@ -3825,6 +3986,11 @@ def _import_weapon(
         string_keys=string_keys,
     )
 
+    for key in _warheads_of_type(node, "Shrapnel"):
+        _import_shrapnel_count(
+            rules, section, warhead_node=node.nodes[key], path=(weapon_key, key), tree=tree, summary=summary
+        )
+
     if is_blast_general or _is_harmless(rules, warhead_name, mapping.harmless_warhead_flags, summary):
         summary.use(section, "Warhead")
         return
@@ -3844,8 +4010,9 @@ def _import_weapon(
             string_keys=string_keys,
         )
 
-    verses = _import_verses(
+    verses = _import_blast(
         rules,
+        mapping,
         warhead_name,
         warhead_node=warhead_node,
         path=(weapon_key, warhead_key),
@@ -3855,6 +4022,34 @@ def _import_weapon(
     if verses is not None:
         _refuse_unharmed_armors(weapon_key, node, verses, tree=tree, summary=summary)
     _keep_warhead_type(tree, weapon_key, warhead_key, warhead_node)
+
+
+def _import_shrapnel_count(
+    rules: IniFile,
+    section: IniSection,
+    *,
+    warhead_node: Node,
+    path: tuple[str, str],
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Import how many shots a weapon throws from where it hits into its Shrapnel warhead at `path`.
+
+    The original gives a count of nothing, and one below it, rules of their own, which ours doesn't have.
+    """
+    projectile = _named_section(rules, section, "Projectile", summary)
+    entry = None if projectile is None else projectile.get("ShrapnelCount")
+    if projectile is None or entry is None:
+        summary.kept.append(
+            f"[{section.name}]: its projectile says nothing of shrapnel, so {path[0]} keeps its count"
+        )
+        return
+    summary.use(projectile, "ShrapnelCount")
+    count = _converted(entry.text, CONVERSIONS["count"], projectile.name, "ShrapnelCount", summary)
+    if count is None:
+        return
+    _store(tree, (*path, "Count"), count, _current(warhead_node, "Count"), summary)
+    _keep_warhead_type(tree, *path, warhead_node)
 
 
 def _import_missile_flight(
@@ -3922,14 +4117,13 @@ def _import_general_warhead(
     string_keys: frozenset[str],
     damage_prefix: str | None,
     warhead_name: str | None,
-    spread: bool = False,
 ) -> None:
     """Import a weapon's damage from `section`'s keys under `damage_prefix` into its one damage warhead, and
-    that warhead's Versus from the Verses of the INI warhead `warhead_name`, and with `spread` its spread too.
+    the rest of that warhead's harm from the INI warhead `warhead_name`.
 
     A weapon without exactly one damage warhead, or whose key for the damage is missing, keeps its
-    hand-written damage, and one whose INI warhead has no name keeps its hand-written Versus and spread, and
-    the import says so. Without a `damage_prefix` no key holds the damage, and nothing is said of it. An
+    hand-written damage, and one whose INI warhead has no name keeps its hand-written blast, and the import
+    says so. Without a `damage_prefix` no key holds the damage, and nothing is said of it. An
     override that sets fields of a warhead must repeat its type.
     """
     damage_key = _one_damage_warhead(node, mapping, summary)
@@ -3953,26 +4147,17 @@ def _import_general_warhead(
         )
 
     if warhead_name is None:
-        fields = "Versus, Range and Falloff" if spread else "Versus"
-        summary.kept.append(f"{weapon_key}: the files name no warhead, so it keeps its hand-written {fields}")
+        summary.kept.append(f"{weapon_key}: the files name no warhead, so it keeps its hand-written blast")
     else:
-        _import_verses(
+        _import_blast(
             rules,
+            mapping,
             warhead_name,
             warhead_node=warhead_node,
             path=(weapon_key, damage_key),
             tree=tree,
             summary=summary,
         )
-        if spread:
-            _import_spread(
-                rules,
-                warhead_name,
-                warhead_node=warhead_node,
-                path=(weapon_key, damage_key),
-                tree=tree,
-                summary=summary,
-            )
 
     _keep_warhead_type(tree, weapon_key, damage_key, warhead_node)
 
@@ -4151,14 +4336,13 @@ def _import_general_weapons(
             string_keys=string_keys,
             damage_prefix=None if row.fixed_damage else row.prefix,
             warhead_name=None if warhead is None else warhead.text,
-            spread=row.spread,
         )
 
 
 def _import_engine_weapons(
     rules: IniFile, mapping: Mapping, weapons: dict[str, Node], tree: Tree, summary: ImportSummary
 ) -> None:
-    """Import the Versus, spread and falloff of each `[[engine_weapon]]` row's weapon from its warhead."""
+    """Import the blast of each `[[engine_weapon]]` row's weapon from its warhead."""
     folded_weapons = by_folded_name(weapons, "weapon")
     for row in mapping.engine_weapon_rows:
         weapon_key = folded_weapons.get(row.weapon.casefold())
@@ -4171,15 +4355,15 @@ def _import_engine_weapons(
         if damage_key is None:
             continue
         warhead_node = node.nodes[damage_key]
-        for import_part in (_import_verses, _import_spread):
-            import_part(
-                rules,
-                row.warhead,
-                warhead_node=warhead_node,
-                path=(weapon_key, damage_key),
-                tree=tree,
-                summary=summary,
-            )
+        _import_blast(
+            rules,
+            mapping,
+            row.warhead,
+            warhead_node=warhead_node,
+            path=(weapon_key, damage_key),
+            tree=tree,
+            summary=summary,
+        )
         _keep_warhead_type(tree, weapon_key, damage_key, warhead_node)
 
 
