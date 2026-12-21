@@ -53,6 +53,7 @@
      restores-buildings        the buildings that the map gave a house are whole and there again, but for the one that
                                another house took;
      changes-hands             all that a house has becomes another's;
+     frees-captives            if a controller is among it, whom he controls goes back to its first house;
      destroys-ships            a trigger destroys a house's ships only,
      destroys-land-units       its infantry and vehicles only,
      destroys-buildings        its buildings only,
@@ -66,7 +67,7 @@
 -- luacheck: read globals TaggedPlant SoundPlant SellersYard CheapPlant DearWorks Silo QuittersPlant QuittersHand
 -- luacheck: read globals WaitingSoldier QuittersTank
 -- luacheck: read globals HuntedPlant QuarryPlant ShootersPlant FriendsTank FriendsEngineer FellowsSoldier FellowsPlant
--- luacheck: read globals AnchorsWorks
+-- luacheck: read globals AnchorsWorks Jailer Captive
 -- luacheck: globals TakenPlant
 -- luacheck: read globals WornPlant FelledPlant ShutInTank DoomedPlant DoomedTank DoomedSoldier DoomedShip
 
@@ -502,6 +503,18 @@ GivesAndTakes = function()
 	end)
 end
 
+FreesCaptives = function()
+	local case, warden = "frees-captives", Player.GetPlayer("Warden")
+	Jailer.Attack(Captive, true, true)
+	Await(case, function() return Captive.Owner == warden end, function()
+		Mission.Force("warden-gives-all")
+		Trigger.AfterDelay(2, function()
+			TestMap.Report(case, Jailer.Owner == Player.GetPlayer("Heir") and Captive.Owner == Player.GetPlayer("Prey"),
+				"the controller is " .. Jailer.Owner.InternalName .. "'s, and the tank " .. Captive.Owner.InternalName .. "'s")
+		end)
+	end, "the controller didn't take the tank")
+end
+
 Destroys = function()
 	-- Springs a trigger and looks who is left a moment later.
 	local function CheckLeft(case, trigger, left, onDone)
@@ -556,11 +569,12 @@ WorldLoaded = function()
 		"builds-in-order", "builds-nearby", "builds-all", "rebuilds", "builds-walls", "rebuilds-wall", "repairs",
 		"sells-unrepaired", "sells-lost",
 		"spares", "draws-when-told", "keeps-few-defenders", "waits-for-condition", "keeps-to-most",
-		"leaves-others-triggers", "stops-drawing", "draws-again", "gives-up-unfilled", "fires-at-target",
-		"fires-at-dearest", "goes-on-uncurtained", "waits-for-curtain", "shifts-team", "sells-out", "crews-hunt",
-		"drops-ground", "makes-enemies", "captures-from-former", "creates-building", "restores-buildings",
-		"changes-hands", "destroys-ships", "destroys-land-units", "destroys-buildings", "destroys-everything",
-		"loses-member", "leaves-persons-power"
+		"leaves-others-triggers", "stops-drawing", "draws-again", "gives-up-unfilled",
+		"fires-at-target", "fires-at-dearest", "goes-on-uncurtained",
+		"waits-for-curtain", "shifts-team", "sells-out", "crews-hunt", "drops-ground", "makes-enemies",
+		"captures-from-former", "creates-building", "restores-buildings", "changes-hands", "frees-captives",
+		"destroys-ships", "destroys-land-units", "destroys-buildings", "destroys-everything", "loses-member",
+		"leaves-persons-power"
 	})
 
 	TestMap.Look(CPos.New(100, -28))
@@ -569,8 +583,8 @@ WorldLoaded = function()
 	Trigger.AfterDelay(1, function()
 		Utils.Do({
 			BuildsForTeam, ReplacesMiner, BuildsBase, BuildsWalls, Mends, Sells, DrawsTeams, GivesUpUnfilled,
-			FiresSuperweapon, CurtainsTeam, ShiftsTeam, SellsOut, DropsGround, MakesEnemies, GivesAndTakes, Destroys,
-			LosesMember, LeavesPersonsPower
+			FiresSuperweapon, CurtainsTeam, ShiftsTeam, SellsOut, DropsGround, MakesEnemies, GivesAndTakes, FreesCaptives,
+			Destroys, LosesMember, LeavesPersonsPower
 		}, function(scene) scene() end)
 	end)
 end

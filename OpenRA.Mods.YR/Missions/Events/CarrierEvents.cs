@@ -102,10 +102,11 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
-	[Desc("A carrier is gone for good, by whatever it was: a sale counts.")]
+	[Desc("A carrier is lost, however that came about: a sale counts, another side's taking it, and its going into a",
+		"building for good, as an engineer does.")]
 	public sealed class DestroyedEvent : MissionEvent
 	{
-		public override Occurrence ListensTo => Occurrence.Destroyed;
+		public override Occurrence ListensTo => Occurrence.Destroyed | Occurrence.Taken | Occurrence.UsedUp;
 
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{
@@ -124,14 +125,14 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
-	[Desc("A carrier is gone for good, and no spy or engineer ever got into it.")]
+	[Desc("As Destroyed, but a carrier that goes into a building doesn't count.")]
 	public sealed class DestroyedNotInfiltratedEvent : MissionEvent
 	{
-		public override Occurrence ListensTo => Occurrence.Destroyed;
+		public override Occurrence ListensTo => Occurrence.Destroyed | Occurrence.Taken;
 
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{
-			return !moment.WasInfiltrated;
+			return true;
 		}
 	}
 

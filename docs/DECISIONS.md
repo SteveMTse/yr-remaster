@@ -2896,6 +2896,30 @@ everybody a building whose rules of ours lack the trait. And ours shows a superw
 the moment that it stands, also one that a map places, where ModEnc speaks only of one that is built
 or captured.
 
+## D-215 — What another side takes is lost, what a trigger gives away isn't (2026-12-21, M8)
+Context: some of the original's triggers wait for the loss of a unit or a building. ModEnc says that
+a capture counts for two of the three events, and the maps of the missions wait that way for the
+moment in which a person of theirs falls under mind control. In the source of the first Red Alert
+the function that lets a capture happen springs what waits for somebody to come in, then what waits
+for the loss, and then changes the owner. The same maps have triggers give units to another house
+that something waits to be lost, and those missions would be over at once if that counted. In one of
+them a script gives a prisoner to a third house while somebody controls his mind, and once that
+somebody is dead he is to be the player's again.
+Decision: an engineer, mind control and the psychic dominator have the triggers that wait for the
+loss spring, after those that wait for the engineer, and the house counts the loss. Whoever rides in
+a transport that is taken so is taken with it. A change of house by a trigger's action or a script's
+step does neither, and leaves control as it is, also over somebody who rides along: the unit goes
+back to its first owner as that ends. Any other change of hands ends the control, as before (D-063).
+A unit that goes into a building for good, as an engineer or a spy does, is lost to the event that
+asks for any end (48), but not to the one that leaves this out (29), which is what its name says:
+the carrier infiltrated something.
+Rejected: what ours did before. It took no change of hands for a loss and a script's gift for the
+end of the control, and read event 29 as one for a building that no spy or engineer had come into,
+which no map bears out.
+Consequences: a building or a unit can be lost more than once, to each house that has it. A side
+that takes a house in the street that soldiers hold takes them from their side, and the house from
+nobody (D-206).
+
 ## D-216 — The player commands a second house by an engine patch (2026-12-21, M8)
 Context: the original lets a map put further houses under the player's orders (`PlayerControl`).
 Their units obey like the player's own and stay their house's all the same: with its friends, in its

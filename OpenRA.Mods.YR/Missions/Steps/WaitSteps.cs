@@ -9,6 +9,8 @@
  */
 #endregion
 
+using OpenRA.Mods.YR.Traits;
+
 namespace OpenRA.Mods.YR.Missions
 {
 	[Desc("The members stand where they are for a while.")]
@@ -54,7 +56,7 @@ namespace OpenRA.Mods.YR.Missions
 		public override void Begin(MissionTeam team)
 		{
 			foreach (var member in team.Members)
-				member.Dispose();
+				member.Trait<MissionActor>().Vanish();
 
 			team.End();
 		}
@@ -71,7 +73,7 @@ namespace OpenRA.Mods.YR.Missions
 		public override void Begin(MissionTeam team)
 		{
 			foreach (var member in team.Members)
-				member.ChangeOwner(team.Teams.Mission.House(House));
+				member.Trait<MissionActor>().GiveTo(team.Teams.Mission.House(House));
 
 			team.End();
 		}

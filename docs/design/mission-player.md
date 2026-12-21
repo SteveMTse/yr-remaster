@@ -105,8 +105,18 @@ house; an event with a house of its own speaks of that one. Where a house has to
 once, and then stands, whatever starts it, until it is set again.
 
 **As it was then.** By the time that a trigger looks at an occurrence, the carrier may be dead, and have neither health
-nor owner. So whoever raises one says with it whose the carrier was, what health it had and whether a spy or an engineer
-had got in.
+nor owner. So whoever raises one says with it whose the carrier was and what health it had.
+
+**Lost without dying.** A house loses a unit or a building also when another side takes it, by an engineer, by mind
+control or by the psychic dominator: the triggers that wait for its loss spring, those that wait for an engineer to come
+in before them, and it counts among what its house has lost. It keeps its tag, but for a team's. Whoever is aboard a
+transport that is taken is lost with it. What a trigger or a script gives to another house isn't lost, nor is what goes
+back to its owner, nor a house in the street that soldiers move into or lose: those whom another side takes in it are
+lost, and the house isn't, for anybody (D-206). An engineer or a spy who goes into a building for good is lost to some
+of the triggers, though not to his house's count. (D-215)
+
+**Given away under control.** What a trigger or a script gives to another house stays under the control that somebody
+has over its mind, and goes back to its first owner once that ends. So does whoever rides along (D-215).
 
 ## The events
 
@@ -128,7 +138,8 @@ its fields are its values in `triggers.yaml`. M7 plays these; each later campaig
 | `SelectedByPlayer` | occurrence | the player selects a carrier. The selection is local, so it travels as an order |
 | `AttackedBy`, `AttackedByAnyone` | occurrence | `House` hits a carrier; someone who is no friend of its owner's does |
 | `FirstDamaged`, `QuarterHealth` | occurrence | a carrier is damaged, by whatever it was; and has a quarter of its health left or less |
-| `Destroyed`, `DestroyedByAnyone`, `DestroyedNotInfiltrated` | occurrence | a carrier is gone for good, and a sale counts; killed by someone who is no friend of its owner's; without a spy or an engineer ever having got in |
+| `Destroyed`, `DestroyedNotInfiltrated` | occurrence | a carrier is killed, sold or taken by another side; the first counts one that goes into a building for good as well |
+| `DestroyedByAnyone` | occurrence | someone who is no friend of its owner's kills a carrier |
 | `AllDestroyed`, `AllUnitsDestroyed`, `AllLandUnitsDestroyed`, `AllNavalUnitsDestroyed`, `AllBuildingsDestroyed` | state | `House` has none left: of anything; of infantry, vehicles and ships; of infantry and vehicles; of ships; of buildings. Aircraft never count |
 | `BuildingsDestroyed`, `UnitsDestroyed` | state | the trigger's house has lost `Count` to others: buildings; infantry, vehicles and ships |
 | `NoFactoriesLeft`, `CreditsBelow` | state | the trigger's house has no building that produces; has less than `Credits` |
@@ -462,8 +473,8 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 - `MissionGoals`: `End(isWon)`. `MissionGoalBook` is its logic apart from the world: `Note(trigger)`, `Win()`,
   `FirstOpen`.
 - `MissionMoment`, a read-only structure: `Occurrence`, `Carrier` (the actor, or null for a cell), `Source` (who did it,
-  or null), and what each of them was then: `SourceOwner`, `CarrierOwner`, `CarrierHP`, `CarrierMaxHP`,
-  `WasInfiltrated`. The tick's look is `Occurrence.None`.
+  or null), and what each of them was then: `SourceOwner`, `CarrierOwner`, `CarrierHP`, `CarrierMaxHP`. The tick's look
+  is `Occurrence.None`.
 - `MissionEvent`: `ListensTo`, `IsCondition` (a variable check), `StartClock(state)`, `IsMet(trigger, in moment)`.
 - `MissionAction`: `Run(trigger)`.
 - `MissionTrigger`: `Info`, `Tag`, `State`, `Mission` (the trait), `Enable()`, `Disable()`, `Destroy()`, `Run()`.
@@ -497,8 +508,8 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
   `Destroy(type)`, `Teams`, `IsNear(actor, cell)`, `SetDown(unit, cell)` (false without a free cell near),
   `ShowChronosphere(position)`.
 - `MissionTeleports`, the teams' `Teleports`: `Send(unit, cell)`, `HoldsUp(team)` (whether a member has yet to jump).
-- `MissionActor`: `Tag`, `Carry(tag)`, `Team`, `CanJoin(team)`, `Join(team, type)`, `LeaveTeam()`, `Destroy()`, `Salvos`
-  (fired so far).
+- `MissionActor`: `Tag`, `Carry(tag)`, `Team`, `CanJoin(team)`, `Join(team, type)`, `LeaveTeam()`, `GiveTo(house)` (as a
+  trigger does), `BeTaken(from, by)` (as an enemy does), `Destroy()`, `Vanish()`, `Salvos` (fired so far).
 - `MissionPosture`: `Take(posture)`, `TakeDefault()`.
 - `ClickOrders`: `Give(actor, target)` gives the order that a player's click would, `Pick` only says which. Null where
   there is none, or where the actor can't make the target out.
@@ -798,7 +809,17 @@ How a mission's map, its rules, its players and its ground come from the player'
 | Case | What happens | Checked by |
 | --- | --- | --- |
 | A carrier dies and something waits for "destroyed" and a variable | the death is remembered only if the variable was already set | unit test |
-| A carrier changes hands | it keeps its tag; `Destroyed` doesn't count it | test map |
+| Another side takes a carrier, by an engineer, mind control or the dominator | it is lost, and keeps its tag, but for a team's | unit test, test map |
+| Another side takes a transport | whoever is aboard and isn't that side's is lost too | test map, for mind control |
+| What another side takes brings something else along: a refinery the miner at its dock, a miner its slaves, a transport that is freed whom the other side had loaded into it | that changes sides as in any game, and isn't counted as lost | the code of the engine and of upstream's mod |
+| An engineer captures what a member of a team has become | the team's tag is told that he came in and that the building is lost, before that leaves the team; the triggers spring in the next tick, when, unless the player commands the team's house, it no longer carries the tag | test map |
+| Another side takes a house in the street that soldiers hold | they are lost, and the house isn't, for theirs or for whose it was | test map |
+| A vehicle becomes a building in the tick in which a controller takes it over | it isn't lost, and the building is its house's. The dominator's take, a tick after its blast, counts it as lost in that tick, though the building stays its house's | test map, for a controller |
+| A trigger or a script gives a carrier to another house, or it is freed from control | it isn't lost, and keeps its tag, but for a team's | test map |
+| It gives away one whose mind somebody controls, or a transport with such a one aboard | that one stays under control, isn't lost once more, and goes back to its first owner once it is free | test map |
+| It gives away all that a house has, its controllers among it | those free whom they control, who go back to their first owners (D-058) | test map |
+| A carrier goes into a building for good | only `Destroyed` counts it as lost, once | unit test, test map |
+| A carrier vanishes by a script, though it is about to go into a building, or with the transport that it is in, its team being the player's own or not | it isn't lost, and carries the tag no more | test map |
 | A carrier dies in the tick in which it is hit | the events are met by what it was as it was hit | unit test |
 | A trigger destroys the tag it belongs to | its actions run to the end | unit test |
 | A trigger forces itself, or two force each other | the second spring is left out | unit test |
@@ -816,7 +837,6 @@ How a mission's map, its rules, its players and its ground come from the player'
 | A house is taken by another side while a soldier is on his way | he stays outside, and counts as through with his part | test map `garrison`, for one soldier |
 | A member turns into something else | that takes its place, with its tag | test map |
 | A unit that the player has ordered about turns into something else, or is taken over and freed | a team takes it as any other | test map, where a yard can pack up |
-| A building that was captured or spied on turns into something else | it still counts as that | test map, where a yard can pack up |
 | A member is ordered elsewhere, or its way is cut short | it counts as through with its part | test map |
 | A member rides in another as a step begins | it goes where that goes, and the step doesn't wait for it | test map |
 | A member is deployed as a step sends it on | it packs up first, also out of a deployment that has only begun | test map |

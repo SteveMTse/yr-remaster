@@ -50,13 +50,19 @@ namespace OpenRA.Mods.YR.Missions
 		/// <summary>The carrier is gone for good: killed, with who did it as the source, or sold, without one.</summary>
 		Destroyed = 1 << 8,
 
+		/// <summary>Another side took the carrier: by an engineer, by mind control or by a superweapon.</summary>
+		Taken = 1 << 9,
+
+		/// <summary>The carrier went into a building for good, as an engineer or a spy does.</summary>
+		UsedUp = 1 << 10,
+
 		/// <summary>The bridge over a cell with the tag fell.</summary>
-		BridgeDestroyed = 1 << 9,
+		BridgeDestroyed = 1 << 11,
 
 		/// <summary>The source's owner has finished building or training the source.</summary>
-		Built = 1 << 10,
+		Built = 1 << 12,
 
 		/// <summary>The countdown ran out.</summary>
-		CountdownOver = 1 << 11
+		CountdownOver = 1 << 13
 	}
 }

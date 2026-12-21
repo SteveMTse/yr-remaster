@@ -151,6 +151,15 @@ Players:
 		Name: Heir
 		Faction: russia
 		Color: 9060C0
+	PlayerReference@Warden:
+		Name: Warden
+		Faction: russia
+		Color: 708030
+		Enemies: Prey
+	PlayerReference@Prey:
+		Name: Prey
+		Faction: america
+		Color: A0A0E0
 	PlayerReference@Doomed:
 		Name: Doomed
 		Faction: russia
@@ -355,6 +364,16 @@ Actors:
 	DoomedShip: dest
 		Owner: Doomed
 		Location: 80,16
+	Jailer: yuri
+		Owner: Warden
+		Location: 73,50
+		MissionUnit:
+			Posture: Sleep
+	Captive: mtnk
+		Owner: Prey
+		Location: 73,54
+		MissionUnit:
+			Posture: Sleep
 
 Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
 

@@ -137,7 +137,7 @@ namespace OpenRA.Mods.YR.Missions
 			foreach (var (tag, moment) in looking)
 			{
 				tag.Look(moment);
-				if (moment.Occurrence == Occurrence.Destroyed)
+				if (moment.Occurrence is Occurrence.Destroyed or Occurrence.UsedUp)
 					tag.Detach(moment.Carrier);
 			}
 

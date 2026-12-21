@@ -275,6 +275,14 @@ World:
 						Actions:
 							0: AllChangeHouse
 								House: Heir
+			warden-gives-all:
+				Triggers:
+					warden-gives-all:
+						House: Warden
+						Events:
+						Actions:
+							0: AllChangeHouse
+								House: Heir
 			destroy-ships:
 				Repeat: Always
 				Triggers:

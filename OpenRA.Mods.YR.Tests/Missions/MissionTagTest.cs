@@ -199,15 +199,17 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(mission.Springs, Is.EqualTo(1));
 		}
 
-		[Test]
-		public void ACarrierThatIsGoneNoLongerCarriesTheTag()
+		[TestCase(Occurrence.Destroyed, false)]
+		[TestCase(Occurrence.UsedUp, false)]
+		[TestCase(Occurrence.Taken, true)]
+		public void ACarrierThatIsGoneNoLongerCarriesTheTagButOneThatIsTakenDoes(Occurrence loss, bool carries)
 		{
 			var mission = Play(Tag("t", "Always", Trigger("a", "Destroyed, LocalSet Variable=2", "SetLocal Variable=1")));
-			mission.Tags[0].Attach(Carrier(1));
-			mission.Tags[0].Attach(Carrier(2));
-			mission.Raise(Occurrence.Destroyed, Carrier(1));
+			mission.Tags[0].Attach(First);
+			mission.Tags[0].Attach(Second);
+			mission.Raise(loss, First);
 			mission.Tick();
-			Assert.That(mission.Tags[0].Carriers, Is.EqualTo(new[] { Carrier(2) }));
+			Assert.That(mission.Tags[0].Carriers, Is.EqualTo(carries ? new[] { First, Second } : new[] { Second }));
 		}
 
 		[Test]
@@ -341,8 +343,8 @@ namespace OpenRA.Mods.YR.Tests
 		public void ATagListensForWhatAnyOfItsTriggersWaitsFor()
 		{
 			var mission = Play(
-				Tag("t", "Once", Trigger("a", "Destroyed", "Nothing"), Trigger("b", "Never, FirstDamaged", "Nothing")));
-			Assert.That(mission.Tags[0].ListensTo, Is.EqualTo(Occurrence.Destroyed | Occurrence.Attacked));
+				Tag("t", "Once", Trigger("a", "SpiedOn", "Nothing"), Trigger("b", "Never, FirstDamaged", "Nothing")));
+			Assert.That(mission.Tags[0].ListensTo, Is.EqualTo(Occurrence.SpiedOn | Occurrence.Attacked));
 		}
 
 		[Test]
