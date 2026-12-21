@@ -32,8 +32,12 @@ namespace OpenRA.Mods.YR.Projectiles
 		public AreaFire(ProjectileArgs args)
 		{
 			this.args = args;
-			var map = args.SourceActor.World.Map;
-			cellCenter = map.CenterOfCell(map.CellContaining(args.SourceActor.CenterPosition));
+			var world = args.SourceActor.World;
+			var position = args.SourceActor.CenterPosition;
+			var center = world.Map.CenterOfCell(world.Map.CellContaining(position));
+
+			// On a high bridge the firer stands far above the ground of its cell.
+			cellCenter = Surface.Nearest(world, new WPos(center.X, center.Y, position.Z));
 		}
 
 		public void Tick(World world)

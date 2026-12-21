@@ -2105,6 +2105,10 @@ among its `InvalidTargets`.
 Rejected: a spread warhead, which reaches by distance across cell edges and scales by it.
 Consequences: a soldier at the edge of a puff's cell is hurt, and one just outside isn't.
 
+Amended on 19 December 2026 (M5): where a high bridge crosses a cell, the gas hurts only
+whoever is on the surface it lies on, the deck or the ground beneath. The puffs always lay
+on the ground, and a cloud on a bridge hurt whoever stood under it.
+
 ## D-124 — The disc drains from over the building, with a reach of half a cell (2026-12-16, M4)
 Context: the original's drain works only while the disc is over the building's foundation,
 and its hovering moves it there whatever the weapon's range.

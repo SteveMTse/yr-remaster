@@ -22,13 +22,17 @@
      drifts-downwind       a cloud the wind blows reaches a soldier downwind, and never the one upwind;
      cloud-runs-out        the late puffs take over when the cloud's puffs end, and once they end, nothing is hurt;
      passengers-untouched  a bus in the cloud is hurt, and the soldiers aboard it are not;
-     immune-spared         the cloud hurts a soldier, and spares the one beside him who is immune to poison.
+     immune-spared         the cloud hurts a soldier, and spares the one beside him who is immune to poison;
+     on-high-bridge        a soldier killed on a high bridge leaves his cloud on its deck, and one killed under it, on
+                           the ground: each cloud hurts the soldier beside, and neither those at the other height;
+     off-high-bridge       a cloud the wind blows off the end of a high bridge sinks to the ground, where it hurts.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched.
 
    The map's rules and weapons fix the numbers the cases check, since a script sees a cloud only by what it hurts: the
    virus's shot, which kills, the cloud's puffs, their lives, pulses and damage, the armour and health of what they
-   hurt, and the wind, which blows only drifts-downwind's cloud.
+   hurt, and the wind, which blows only the clouds of drifts-downwind and off-high-bridge. They also lay the deck of a
+   high bridge, which isn't drawn, along the lane of the last two cases.
 ]]
 
 Tester = Player.GetPlayer("Tester")
@@ -47,6 +51,13 @@ DriftsDownwindLane = CPos.New(72, 14)
 CloudRunsOutLane = CPos.New(92, 14)
 PassengersUntouchedLane = CPos.New(112, 14)
 ImmuneSparedLane = CPos.New(40, 22)
+
+-- The last two cases share the high bridge, on cells beyond the reach of each other's clouds: two on and under it, and
+-- its deck's last cell, from which the wind blows a cloud to the cell two cells on.
+OnBridgeCell = CPos.New(62, 22)
+UnderBridgeCell = CPos.New(65, 22)
+BridgeEndCell = CPos.New(68, 22)
+BeyondBridgeCell = CPos.New(70, 22)
 
 -- Where a lane's virus stands, four cells west of its lane's cell, within his reach.
 VirusOffset = CVec.New(-4, 0)
@@ -512,12 +523,71 @@ RunImmuneSpared = function(onDone)
 	end)
 end
 
+-- Stands two soldiers on the high bridge's cell above the one given and two under it, kills one of the pair that
+-- `where` names, "on" or "under" the bridge, with the poison, and calls onSpared once his cloud has hurt the soldier
+-- beside him and, long after that, neither of the other pair; fails the case if it does otherwise.
+CloudKeepsTo = function(case, cell, where, onSpared)
+	local soldiers = {
+		on = { CreateOnDeck("e1", Enemy, cell), CreateOnDeck("e1", Enemy, cell) },
+		under = { CreateSoldier(Enemy, cell, 1), CreateSoldier(Enemy, cell, 2) }
+	}
+	local others = where == "on" and soldiers.under or soldiers.on
+	local besideGas = RecordGas(soldiers[where][2], nil)
+	local othersGas = { RecordGas(others[1], nil), RecordGas(others[2], nil) }
+
+	Trigger.AfterDelay(SettleDelay, function()
+		soldiers[where][1].Kill("VirusDeath")
+		TestMap.WaitFor(case, function() return #besideGas > 0 end, CloudTimeout, function()
+			Trigger.AfterDelay(HoldDelay, function()
+				if #othersGas[1] + #othersGas[2] > 0 then
+					TestMap.Report(case, false, "the cloud " .. where .. " the bridge hurt a soldier at the other height")
+					return
+				end
+
+				onSpared()
+			end)
+		end, "the cloud " .. where .. " the bridge never hurt the soldier beside the one killed there")
+	end)
+end
+
+-- The engine measures heights from the ground, so the deck of a high bridge counts as high in the air. A cloud forms on
+-- what its soldier stood on, the deck or the ground under it, and hurts those who stand there too.
+RunOnHighBridge = function(onDone)
+	local case = "on-high-bridge"
+	TestMap.Look(OnBridgeCell)
+
+	CloudKeepsTo(case, OnBridgeCell, "on", function()
+		CloudKeepsTo(case, UnderBridgeCell, "under", function()
+			TestMap.Report(case, true, "a cloud on the bridge hurt no one under it, and one under it no one on it")
+			onDone()
+		end)
+	end)
+end
+
+-- Blown off the end of the deck, where nothing is left to hold it up, a cloud goes on along the ground.
+RunOffHighBridge = function(onDone)
+	local case = "off-high-bridge"
+	TestMap.Look(BridgeEndCell)
+
+	local victim = CreateOnDeck("e2", Enemy, BridgeEndCell)
+	local beyond = CreateHoldingFire("e1", Enemy, BeyondBridgeCell)
+	local gas = RecordGas(beyond, nil)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		victim.Kill("VirusDeath")
+		TestMap.WaitFor(case, function() return #gas > 0 end, DriftTimeout, function()
+			TestMap.Report(case, true, "the wind blew a cloud off the bridge, and it hurt the soldier on the ground there")
+			onDone()
+		end, "the cloud never reached the soldier on the ground beyond the bridge")
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("virus-cloud", { "kill-leaves-cloud", "other-death-no-cloud", "cloud-hurts-own-side", "cloud-chains",
 		"vehicle-no-cloud", "vehicle-takes-versus", "neighbour-cell-spared", "drifts-downwind", "cloud-runs-out",
-		"passengers-untouched", "immune-spared" })
+		"passengers-untouched", "immune-spared", "on-high-bridge", "off-high-bridge" })
 
 	TestMap.RunInTurn({ RunKillLeavesCloud, RunOtherDeathNoCloud, RunCloudHurtsOwnSide, RunCloudChains,
 		RunVehicleNoCloud, RunVehicleTakesVersus, RunNeighbourCellSpared, RunDriftsDownwind, RunCloudRunsOut,
-		RunPassengersUntouched, RunImmuneSpared })
+		RunPassengersUntouched, RunImmuneSpared, RunOnHighBridge, RunOffHighBridge })
 end

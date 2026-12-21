@@ -17,11 +17,11 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Warheads
 {
-	[Desc("Releases puffs of gas on the ground where it lands. Each puff lives Lifetime ticks and a random bonus of one to",
-		"Lifetime more, up to MaxLifetime, moves on each tick by the wind and by a step of its own drawn when it starts,",
-		"impacts its pulse weapon where it is on every PulseInterval-th tick of its life, and its expire weapon where its",
-		"life ends. A puff has no owner: the world actor fires its weapons. One that drifts off the map ends there, without",
-		"its expire weapon.")]
+	[Desc("Releases puffs of gas where it lands, on the ground or on a high bridge's deck, whichever is nearer to the",
+		"impact. Each puff lives Lifetime ticks and a random bonus of one to Lifetime more, up to MaxLifetime, moves on each",
+		"tick by the wind and by a step of its own drawn when it starts, impacts its pulse weapon where it is on every",
+		"PulseInterval-th tick of its life, and its expire weapon where its life ends. A puff has no owner: the world actor",
+		"fires its weapons. One that drifts off the map ends there, without its expire weapon.")]
 	public class SpawnGasWarhead : Warhead, IRulesetLoaded<WeaponInfo>
 	{
 		[Desc("Puffs released: at least 1.")]
@@ -118,8 +118,7 @@ namespace OpenRA.Mods.YR.Warheads
 				return;
 
 			var world = args.SourceActor.World;
-			var position = target.CenterPosition;
-			var ground = position - new WVec(WDist.Zero, WDist.Zero, world.Map.DistanceAboveTerrain(position));
+			var start = Surface.Nearest(world, target.CenterPosition);
 
 			for (var i = 0; i < Count; i++)
 			{
@@ -128,7 +127,7 @@ namespace OpenRA.Mods.YR.Warheads
 				var bonus = world.SharedRandom.Next(1, Lifetime + 1);
 				var step = PuffStep(Wind, length, direction);
 				var life = PuffLife(Lifetime, bonus, MaxLifetime);
-				world.AddFrameEndTask(w => w.Add(new GasPuff(w, this, ground, step, life)));
+				world.AddFrameEndTask(w => w.Add(new GasPuff(w, this, start, step, life)));
 			}
 		}
 	}

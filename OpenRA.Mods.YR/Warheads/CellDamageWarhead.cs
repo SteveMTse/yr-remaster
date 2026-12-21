@@ -17,13 +17,13 @@ namespace OpenRA.Mods.YR.Warheads
 {
 	[Desc("Damages every actor in the cell it lands in, and no other, each by Damage scaled by the damage modifiers and",
 		"by Versus against the armour of its enabled hit shape nearest the impact, so that a puff of gas hurts whatever",
-		"stands in its cell, wherever in the cell.")]
+		"stands in its cell, wherever in the cell. Where a high bridge crosses the cell, it damages those on the deck or",
+		"those under it, whichever the impact is nearer to.")]
 	public class CellDamageWarhead : DamageWarhead
 	{
 		protected override void DoImpact(WPos pos, Actor firedBy, WarheadArgs args)
 		{
-			var cell = firedBy.World.Map.CellContaining(pos);
-			foreach (var victim in firedBy.World.ActorMap.GetActorsAt(cell))
+			foreach (var victim in Surface.ActorsAt(firedBy.World, pos))
 			{
 				if (!IsValidAgainst(victim, firedBy))
 					continue;

@@ -19,8 +19,8 @@ namespace OpenRA.Mods.YR.Effects
 {
 	/// <summary>
 	/// A puff of gas that a <see cref="SpawnGasWarhead"/> released. A <see cref="GasPuffMotion"/> moves it and times its
-	/// pulses; the puff impacts the warhead's weapons with the world actor as their firer, and is drawn on the ground, its
-	/// sequence looping, where its viewer sees through the fog.
+	/// pulses; the puff impacts the warhead's weapons with the world actor as their firer, and is drawn on the ground, or on
+	/// the deck of the high bridge it drifts along, its sequence looping, where its viewer sees through the fog.
 	/// </summary>
 	public class GasPuff : IEffect, ISync, ISpatiallyPartitionable
 	{
@@ -63,7 +63,9 @@ namespace OpenRA.Mods.YR.Effects
 				return;
 			}
 
-			pos = GroundPosition(motion.Position);
+			// The motion keeps the height the puff started at, while the puff hugs the ground over hills and cliffs, or the
+			// deck it is on, until it leaves that at its side and sinks to the ground.
+			pos = Surface.Nearest(world, new WPos(motion.Position.X, motion.Position.Y, pos.Z));
 			world.ScreenMap.Update(this, pos, anim.Image);
 
 			if (pulsed)
@@ -82,12 +84,6 @@ namespace OpenRA.Mods.YR.Effects
 				return SpriteRenderable.None;
 
 			return anim.Render(pos, wr.Palette(info.Palette));
-		}
-
-		// The motion keeps the height the puff started at, while the puff hugs the ground over hills and cliffs.
-		WPos GroundPosition(WPos position)
-		{
-			return position - new WVec(0, 0, world.Map.DistanceAboveTerrain(position).Length);
 		}
 
 		void Remove()

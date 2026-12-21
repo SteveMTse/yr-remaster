@@ -14,7 +14,9 @@ VirusGunE:
 # puffs' end come from the importer, as do the puffs' damage and Versus (D-128); the drift is the original's two
 # leptons, and the animations' images are ours, which the art import fills (D-126).
 VirusCloud:
+	# The deck of a high bridge counts as air, so high above the ground it lies.
 	Warhead@1Eff: CreateEffect
+		ValidTargets: Ground, Water, Air
 		Image: virusdeath
 		Explosions: idle
 		ImpactActors: false

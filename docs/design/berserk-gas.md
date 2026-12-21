@@ -105,8 +105,9 @@ here, and which types his files make immune or safe from berserk units is the im
   bursts it no more often than attacking does. The two keep their own time, though: a
   drone that has just attacked can deploy at once, and the second burst lengthens what it
   reaches only to the longer of its two times, as a second drone's would. The deploy
-  bursts at the drone's centre, the attack's `AreaFire` at the centre of its cell: the
-  same point while the drone stands, as it does once it has turned to deploy.
+  bursts at the drone's centre, the attack's `AreaFire` at the centre of its cell, on the
+  ground or on the deck of a high bridge (`Surface`): the same point while the drone stands,
+  as it does once it has turned to deploy.
 - The gas's animation plays where it detonates (`CreateEffect`), whatever stands there
   (`ImpactActors: false`). It lies on the ground (`ZRamp: 1`), as upstream's ring of the ion
   storm does, which is the same file: standing up, as upstream's wave did, it loses its lower
@@ -136,6 +137,7 @@ here, and which types his files make immune or safe from berserk units is the im
 | A second, shorter hit lands | The first's time stands | Same | `shorter-hit-keeps-time` |
 | A `BerserkFriendly` unit stands nearer than any other | Never attacked by a berserk unit | `InvalidTargets` | `berserk-friendly-spared` |
 | Nothing it can hit is in reach | It stands, refusing orders | No target | `unarmed-stands` |
+| A drone gasses units on the deck of a high bridge | Whoever is on the deck beside it goes berserk, and nobody under the bridge | `AreaFire` bursts on the surface its firer stands on | `on-high-bridge` |
 | An enslaved slave is berserk, or a slave miner that looks for ore | The slave goes on with its miner's work, and the miner goes on looking; it comes to its senses as it deploys | Neither waits for an order, so neither is idle, and a building can't go berserk | none |
 | The drone dies after gassing | The berserk lasts its time | The tokens outlive their source | `drone-death-keeps-berserk` |
 | A berserk unit dies | Nothing more | The actor is gone | none |
