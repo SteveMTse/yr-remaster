@@ -1285,7 +1285,7 @@ left_out = ["SCATTER"]
 ability = "FASTER"
 ini = "VeteranSpeed"
 trait = "SpeedMultiplier"
-conversion = "percent"
+conversion = "rank_percent"
 
 [[rank_bonus]]
 ability = "STRONGER"
@@ -1297,19 +1297,19 @@ conversion = "reciprocal_percent"
 ability = "FIREPOWER"
 ini = "VeteranCombat"
 trait = "FirepowerMultiplier"
-conversion = "percent"
+conversion = "rank_percent"
 
 [[rank_bonus]]
 ability = "ROF"
 ini = "VeteranROF"
 trait = "ReloadDelayMultiplier"
-conversion = "percent"
+conversion = "rank_percent"
 
 [[rank_bonus]]
 ability = "SIGHT"
 ini = "VeteranSight"
 trait = "RevealsShroudMultiplier"
-conversion = "percent"
+conversion = "rank_percent"
 sight = "Sight"
 
 [[general]]

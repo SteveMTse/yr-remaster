@@ -839,12 +839,21 @@ def _rank_bonus_rows(data: dict[str, object]) -> tuple[RankBonusRow, ...]:
             ini=_text(entry, "ini", where),
             trait=_text(entry, "trait", where),
             conversion=_conversion(entry, where),
-            sight=_text(entry, "sight", where) if "sight" in entry else None,
+            sight=_sight_key(entry, where),
         )
         for where, entry in _entries(
             data, "rank_bonus", _RANK_BONUS_ROW_KEYS, optional=_RANK_BONUS_OPTIONAL_KEYS
         )
     )
+
+
+def _sight_key(entry: dict[str, object], where: str) -> str | None:
+    """The key of a type's sight that a [[rank_bonus]] row caps its share by, which needs a percent."""
+    if "sight" not in entry:
+        return None
+    if entry.get("conversion") != "rank_percent":
+        raise RulesImportError(f"mapping: {where}: a row with a sight needs the conversion rank_percent")
+    return _text(entry, "sight", where)
 
 
 def _promotion(data: dict[str, object]) -> Promotion | None:
@@ -3039,7 +3048,9 @@ def _general_value(
     """A key of `[General]` that every type shares, converted, or None, reported, if it's missing or wrong."""
     value = general.get(key)
     if value is None:
-        summary.kept.append(f"[General] {key}: missing, so what it gives a promoted unit stays hand-written")
+        summary.kept.append(
+            f"[General] {key}: missing, so what it stands for in promotion stays hand-written"
+        )
         return None
     summary.use(general, key)
     return _converted(value.text, convert, general.name, key, summary)
@@ -3057,6 +3068,9 @@ def _import_experience(
     """Import the worth of what a type has to destroy for each rank. One without a cost keeps ours."""
     cost = section.get("Cost")
     if cost is None:
+        summary.kept.append(
+            f"[{section.name}] Cost: missing, so what it has to destroy for a rank stays ours"
+        )
         return
     worth = _converted(cost.text, lambda text: promotion_worth(text, ratio), section.name, "Cost", summary)
     if worth is not None:

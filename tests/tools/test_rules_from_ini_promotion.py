@@ -45,7 +45,7 @@ left_out = ["SCATTER"]
 ability = "FASTER"
 ini = "VeteranSpeed"
 trait = "SpeedMultiplier"
-conversion = "percent"
+conversion = "rank_percent"
 
 [[rank_bonus]]
 ability = "STRONGER"
@@ -57,19 +57,19 @@ conversion = "reciprocal_percent"
 ability = "FIREPOWER"
 ini = "VeteranCombat"
 trait = "FirepowerMultiplier"
-conversion = "percent"
+conversion = "rank_percent"
 
 [[rank_bonus]]
 ability = "ROF"
 ini = "VeteranROF"
 trait = "ReloadDelayMultiplier"
-conversion = "percent"
+conversion = "rank_percent"
 
 [[rank_bonus]]
 ability = "SIGHT"
 ini = "VeteranSight"
 trait = "RevealsShroudMultiplier"
-conversion = "percent"
+conversion = "rank_percent"
 sight = "Sight"
 """
 
@@ -130,7 +130,14 @@ def test_a_unit_without_abilities_takes_none() -> None:
 
 @pytest.mark.parametrize(
     ("sight", "expected"),
-    [("Sight=4", "150"), ("Sight=8", "125"), ("Sight=12", "100"), ("Sight=0", "150"), ("", "150")],
+    [
+        ("Sight=4", "150"),
+        ("Sight=8", "125"),
+        ("Sight=7", "142"),
+        ("Sight=12", "100"),
+        ("Sight=0", "150"),
+        ("", "150"),
+    ],
 )
 def test_sight_grows_by_its_share_but_no_further_than_ten_cells(sight: str, expected: str) -> None:
     written, _ = _promote(f"Cost=100\n{sight}\nVeteranAbilities=SIGHT")
@@ -152,7 +159,8 @@ def test_healing_works_from_the_first_rank_that_brings_it(abilities: str, condit
 
 
 @pytest.mark.parametrize(
-    ("cost", "ratio", "worth"), [("700", "1.5", "1050"), ("333", ".5", "167"), ("90", "3", "270")]
+    ("cost", "ratio", "worth"),
+    [("700", "1.5", "1050"), ("333", ".5", "167"), ("333", "1.25", "417"), ("90", "3", "270")],
 )
 def test_a_rank_takes_the_units_own_cost_times_the_ratio(cost: str, ratio: str, worth: str) -> None:
     written, _ = _promote(f"Cost={cost}", GENERAL.replace("VeteranRatio=1.5", f"VeteranRatio={ratio}"))
@@ -160,8 +168,38 @@ def test_a_rank_takes_the_units_own_cost_times_the_ratio(cost: str, ratio: str, 
 
 
 def test_a_unit_without_a_cost_keeps_what_it_has_to_destroy() -> None:
-    written, _ = _promote("VeteranAbilities=FASTER")
+    written, kept = _promote("VeteranAbilities=FASTER")
     assert "ExperienceModifier" not in written.get("GainsExperience", {})
+    assert kept == ["[TINF] Cost: missing, so what it has to destroy for a rank stays ours"]
+
+
+@pytest.mark.parametrize(
+    ("key", "trait", "share"),
+    [
+        *(
+            (key, trait, share)
+            for key, trait in (
+                ("VeteranSpeed", "SpeedMultiplier"),
+                ("VeteranCombat", "FirepowerMultiplier"),
+                ("VeteranROF", "ReloadDelayMultiplier"),
+                ("VeteranSight", "RevealsShroudMultiplier"),
+            )
+            for share in ("0", "-1", "0.004")
+        ),
+        ("VeteranArmor", "DamageMultiplier", "0"),
+        ("VeteranArmor", "DamageMultiplier", "-1"),
+    ],
+)
+def test_a_rank_that_would_take_everything_away_brings_nothing(key: str, trait: str, share: str) -> None:
+    general = "\n".join(
+        f"{key}={share}" if line.startswith(f"{key}=") else line for line in GENERAL.split("\n")
+    )
+    written, kept = _promote(
+        "Cost=100\nSight=4\nVeteranAbilities=FASTER,STRONGER,FIREPOWER,ROF,SIGHT", general
+    )
+    assert f"{trait}@VETERAN" not in written
+    assert f"{trait}@ELITE" not in written
+    assert any(line.startswith(f"[General] {key}={share}") for line in kept)
 
 
 def test_an_ability_nothing_of_ours_does_is_reported_unless_it_is_left_out() -> None:
@@ -178,7 +216,7 @@ def test_a_missing_general_key_leaves_its_bonus_as_it_is() -> None:
     )
     assert "SpeedMultiplier@VETERAN" not in written
     assert _modifiers(written, "ReloadDelayMultiplier") == ("80", "80")
-    assert kept == ["[General] VeteranSpeed: missing, so what it gives a promoted unit stays hand-written"]
+    assert kept == ["[General] VeteranSpeed: missing, so what it stands for in promotion stays hand-written"]
 
 
 def test_without_a_general_section_promotion_stays_as_it_is() -> None:
@@ -202,10 +240,19 @@ def test_an_actor_takes_the_bonuses_of_only_the_ranks_it_has() -> None:
     }
 
 
-def test_a_ratio_of_nothing_is_refused() -> None:
-    written, kept = _promote("Cost=100", GENERAL.replace("VeteranRatio=1.5", "VeteranRatio=0"))
+@pytest.mark.parametrize("ratio", ["0", "-1.5"])
+def test_a_ratio_of_nothing_or_less_is_refused(ratio: str) -> None:
+    written, kept = _promote("Cost=100", GENERAL.replace("VeteranRatio=1.5", f"VeteranRatio={ratio}"))
     assert "ExperienceModifier" not in written.get("GainsExperience", {})
-    assert any(line.startswith("[General] VeteranRatio=0") for line in kept)
+    assert any(line.startswith(f"[General] VeteranRatio={ratio}") for line in kept)
+
+
+def test_a_row_with_a_sight_needs_a_share_in_percent() -> None:
+    wrong = MAPPING.replace(
+        'conversion = "rank_percent"\nsight = "Sight"', 'conversion = "reciprocal_percent"\nsight = "Sight"'
+    )
+    with pytest.raises(r.RulesImportError, match="needs the conversion rank_percent"):
+        r.load_mapping(wrong)
 
 
 def test_the_mapping_has_one_promotion_row() -> None:

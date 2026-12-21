@@ -240,6 +240,18 @@ def reciprocal_percent(text: str) -> int:
     return result
 
 
+def rank_percent(text: str) -> int:
+    """Read a multiplier that a rank brings, as an OpenRA percentage: ``1.2`` as ``120``.
+
+    One that leaves nothing is refused, and with it the rank's bonus: a veteran who stood still, did no harm,
+    fired without pause or saw nothing would be no better a unit, so the original's rules can't mean that.
+    """
+    result = percent(text)
+    if result < 1:
+        raise ConversionError(f"not a multiplier above zero: {text!r}")
+    return result
+
+
 def reach_bonus(text: str) -> Fraction:
     """Read a number of cells the original adds to a weapon's reach, exactly."""
     return _decimal(text, "a reach bonus in cells")
@@ -248,14 +260,18 @@ def reach_bonus(text: str) -> Fraction:
 def promotion_ratio(text: str) -> Fraction:
     """Read how many times its own cost a unit has to destroy for each rank, exactly."""
     ratio = _decimal(text, "a multiple of a unit's cost")
-    if ratio == 0:
+    if ratio <= 0:
         raise ConversionError(f"not a multiple above zero: {text!r}")
     return ratio
 
 
 def promotion_worth(cost: str, ratio: Fraction) -> str:
-    """Write the worth of what a unit of this cost has to destroy for each rank, rounded half up."""
-    worth = _round_half_up(integer(cost) * ratio)
+    """Write the worth of what a unit of this cost has to destroy for each rank.
+
+    It is rounded up: what a unit destroys is worth whole credits, so it reaches the rounded worth exactly
+    when it reaches the original's.
+    """
+    worth = math.ceil(integer(cost) * ratio)
     if worth < 1:
         raise ConversionError(f"a unit that costs nothing would be promoted by anything: {cost!r}")
     return str(worth)
@@ -263,11 +279,11 @@ def promotion_worth(cost: str, ratio: Fraction) -> str:
 
 def sight_percent(cells: str, share: int) -> str:
     """Write `share`, a percentage of a sight of `cells`, or the one that leads to MOST_SIGHT if that is less,
-    rounded half up."""
+    rounded down so as never to see further."""
     seen = min(Fraction(fixed(cells), FIXED_ONE), Fraction(MOST_SIGHT))
     if seen <= 0:
         return str(share)
-    return str(min(share, _round_half_up(Fraction(MOST_SIGHT * HUNDRED_PERCENT) / seen)))
+    return str(min(share, math.floor(Fraction(MOST_SIGHT * HUNDRED_PERCENT) / seen)))
 
 
 def yes_percent(text: str) -> int:
@@ -642,6 +658,10 @@ def _climb_rate_yaml(text: str) -> str:
     return str(climb_rate(text))
 
 
+def _rank_percent_yaml(text: str) -> str:
+    return str(rank_percent(text))
+
+
 def _light_yaml(text: str) -> str:
     return f"{float(light(text)):g}"
 
@@ -667,6 +687,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "yes_percent": _yes_percent_yaml,
     "prone_type": prone_type,
     "reciprocal_percent": _reciprocal_percent_yaml,
+    "rank_percent": _rank_percent_yaml,
     "whole_percent": _whole_percent_yaml,
     "build_pace": _build_pace_yaml,
     "build_duration": _build_duration_yaml,
