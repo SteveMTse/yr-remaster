@@ -200,7 +200,7 @@ def test_a_turn_that_never_comes(tmp_path: pathlib.Path, monkeypatch: pytest.Mon
     folder = os.open(tmp_path, os.O_RDONLY)
     try:
         fcntl.flock(folder, fcntl.LOCK_EX)
-        with pytest.raises(UpscaleError, match=r"another upscaler had the GPU for 0\.1 seconds"):
+        with pytest.raises(UpscaleError, match=r"no turn at the GPU within 0\.1 seconds"):
             run_esrgan(fake, [solid(1, 1, (1, 2, 3, 255))], tmp_path, model="realesr-animevideov3", scale=2)
     finally:
         os.close(folder)

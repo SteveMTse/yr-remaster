@@ -31,8 +31,8 @@ MODEL_SCALES = {
 # Another number makes other files too: make_hd_art.py's VERSION goes up with it.
 TILE = 100
 
-# A program that works on one file's frames for longer than this many seconds hangs, and so does one that
-# lets nobody else have its turn for that long.
+# A program that works on one file's frames for longer than this many seconds hangs. Nobody waits longer than
+# that for a turn at the GPU either.
 TIME_LIMIT = 3600
 
 # How often one that waits for its turn asks for it, in seconds.
@@ -80,7 +80,7 @@ def _turn(workdir: pathlib.Path) -> Iterator[int]:
                 break
             except BlockingIOError as error:
                 if time.monotonic() > deadline:
-                    raise UpscaleError(f"another upscaler had the GPU for {TIME_LIMIT} seconds") from error
+                    raise UpscaleError(f"no turn at the GPU within {TIME_LIMIT} seconds") from error
                 time.sleep(TURN_INTERVAL)
         yield folder
     finally:
