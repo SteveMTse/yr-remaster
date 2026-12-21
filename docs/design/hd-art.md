@@ -140,13 +140,20 @@ format can't hold one there; in a diamond it can.
 file that failed when it was last tried. It makes a file again when its source or the recipe (the
 way, the scale, the palettes) changes. A file whose art can't be made loses its old HD file, stays
 classic and isn't tried again until one of those changes. What would stop every other file too, such
-as a missing program, a full disk or a source that can't be read, ends the run instead, and the next
-run goes on from there. So does an upscaler that fails on three files without making one in between,
-in one run or over several: it is more likely broken than they are, and going on would cost every
-old HD file. Those three stay classic until a run is told to try the failed files again
-(`retry_failed`). A file that is cut short while it is written leaves the old one whole. The batch
-runs in short chunks, because the upscaler loads the GPU that builds, games and the local models
-share.
+as a missing program, a full disk, a source that can't be read or a fault in the tools, ends the run
+instead, and the next run goes on from there. So does an upscaler that fails on three files without
+making one in between, in one run or over several: it is more likely broken than they are, and going
+on would cost every old HD file. Those three have lost theirs, and stay classic until the failures
+are forgotten (`forget_failures`), which makes the next runs try them again. The batch runs in short
+chunks, because the upscaler loads the GPU that builds, games and the local models share. That is why
+no run has an option to try failed files again: every chunk would try the same ones and get no
+farther.
+
+A file that is cut short while it is written leaves the old one whole, and a file counts as made only
+once it has its name. So whatever cuts a run short, no file ever counts as made from another source
+or recipe than its own. Two runs at once would each lose what the other noted, so the second is
+refused, by a lock that Windows doesn't have: the batch runs on the Mac. A job that would write over
+any job's source, or where git could track the HD file, is refused before the first one starts.
 
 M6b writes its list of jobs. `art_files.py` lists the files that the mod's sequences and tilesets
 name. Which palettes a file is drawn with, and whether it must keep its outline, stands in the
@@ -262,8 +269,9 @@ tool refuses such art.
 | An upscaler that fails or hangs on a file, or writes a damaged picture | the file stays classic, the report names it, the batch goes on | `test_batch.py`, `test_upscale.py` |
 | An upscaler that fails on every file | the batch ends after three, however short its runs, and the others keep their HD files | `test_batch.py` |
 | A missing program, a full disk, a source that can't be read | the run ends, and the next one goes on from there | `test_batch.py` |
-| A batch cut short | resumes; a file made from another source or recipe is made again | `test_batch.py`, `test_output_paths.py` |
-| Two jobs that would write one file | refused before the run starts | `test_batch.py` |
+| A batch cut short | resumes; a file made from another source or recipe is made again, also where the cut came between the file and its note | `test_batch.py`, `test_output_paths.py` |
+| Two jobs that would write one file, a job that would write over a source or where git tracks files | refused before the run starts | `test_batch.py` |
+| A second run while one is at work | refused; the first goes on | `test_batch.py` |
 | A frame larger than a sheet | refused | `test_sheet_memory.py` |
 
 ## Interfaces (Python)
@@ -279,7 +287,8 @@ enlarge.Upscaler = Callable[[Sequence[Picture], int], list[bytes]]
 enlarge.enlarge_sprite(frames, scale, upscale, *, hard_edges=False) -> list[ShpFrame]
 enlarge.enlarge_template(template, scale, upscale) -> TmpTemplate
 hd_methods.scale2x                                 hd_methods.RealEsrgan(model, colours, binary, workdir)
-batch.run(jobs, make, state_dir, *, recipe, limit, retry_failed) -> BatchReport
+batch.run(jobs, make, state_dir, *, recipe, limit) -> BatchReport
+batch.forget_failures(state_dir)
 ```
 
 ## Delegation
