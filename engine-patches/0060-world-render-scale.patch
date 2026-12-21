@@ -1,0 +1,351 @@
+Renders the world with several texels for each of its pixels where artwork asks for it (D-163).
+
+The world is drawn into a framebuffer of one texel for each pixel of the world, which is
+then stretched over the window. So a sprite with more texels than it covers pixels loses
+them, however large the window is: artwork above the classic resolution looks no better.
+A mod can now ask the renderer for a power of two of texels for each pixel, in both
+directions. Where the framebuffer would become too large for the graphics hardware, or
+the world doesn't fit it, the world is drawn with half as many, down to one, as before. Voxel models, which are
+drawn into textures of their own first, gain the same detail without any artwork. At one
+texel for each pixel, which is the default, nothing changes.
+
+It also adds the setting that says which artwork a player wants, for mods that offer more
+than one set, as the settings' sections can't be extended by a mod.
+
+--- a/OpenRA.Game/Renderer.cs
++++ b/OpenRA.Game/Renderer.cs
+@@ -24,6 +24,10 @@
+ 	{
+ 		enum RenderType { None, World, UI }
+ 
++		// The graphics contexts don't tell how large a framebuffer can be. Desktop hardware has allowed this much for years,
++		// and a viewport that needs more at a render scale of one is not for this limit to decide.
++		const int MaximumFrameBufferSize = 16384;
++
+ 		public SpriteRenderer WorldSpriteRenderer { get; }
+ 		public RgbaSpriteRenderer WorldRgbaSpriteRenderer { get; }
+ 		public RgbaColorRenderer WorldRgbaColorRenderer { get; }
+@@ -56,12 +60,24 @@
+ 		Sheet worldSheet;
+ 		Sprite worldSprite;
+ 		Size lastMaximumViewportSize;
++		int requestedWorldRenderScale = 1;
++		int worldBufferRenderScale = 1;
++
++		// The scale that was asked for when the framebuffer was made, which may have become less for the lack of room
++		int worldBufferRequestedRenderScale = 1;
+ 		Size lastWorldViewportSize;
+ 
+ 		public Size WorldFrameBufferSize => worldSheet.Size;
+ 		public int WorldDownscaleFactor { get; private set; } = 1;
+ 
+ 		/// <summary>
++		/// The number of texels that the world's framebuffer has for each pixel of the world, in each direction.
++		/// More than one only where artwork asked for it with <see cref="SetWorldRenderScale"/> and the world fits,
++		/// so either this or <see cref="WorldDownscaleFactor"/> is always one.
++		/// </summary>
++		public int WorldRenderScale { get; private set; } = 1;
++
++		/// <summary>
+ 		/// Copies and returns the currently rendered world state as a temporary texture.
+ 		/// </summary>
+ 		public ITexture WorldBufferSnapshot()
+@@ -204,6 +220,20 @@
+ 			}
+ 		}
+ 
++		/// <summary>
++		/// Asks for a world framebuffer with <paramref name="scale"/> texels for each pixel of the world in each direction,
++		/// so that sprites with more texels than they cover pixels keep their detail.
++		/// The world is rendered with half as many, down to one, where the framebuffer would become too large.
++		/// </summary>
++		public void SetWorldRenderScale(int scale)
++		{
++			if (scale < 1 || !Exts.IsPowerOf2(scale))
++				throw new ArgumentOutOfRangeException(nameof(scale), scale, "The world's render scale must be a power of two.");
++
++			// Takes effect with the next framebuffer, as one map may put back what the next one asks for again
++			requestedWorldRenderScale = scale;
++		}
++
+ 		public void SetMaximumViewportSize(Size size)
+ 		{
+ 			// Aim to render the world into a framebuffer at 1:1 scaling which is then up/downscaled using a custom
+@@ -212,16 +242,15 @@
+ 			// reaching the framebuffer size limits (typically 16k). We therefore clamp the maximum framebuffer size to
+ 			// twice the window surface size, which strikes a reasonable balance between rendering quality and performance.
+ 			// Mods that use the depth buffer must instead limit their artwork resolution or maximum zoom-out levels.
+-			Size worldBufferSize;
+-			if (depthMargin == 0)
++			var renderScale = requestedWorldRenderScale;
++			var worldBufferSize = WorldBufferSize(size, renderScale);
++			while (renderScale > 1 && Math.Max(worldBufferSize.Width, worldBufferSize.Height) > MaximumFrameBufferSize)
+ 			{
+-				var surfaceSize = Window.SurfaceSize;
+-				worldBufferSize = new Size(Math.Min(size.Width, 2 * surfaceSize.Width), Math.Min(size.Height, 2 * surfaceSize.Height)).NextPowerOf2();
++				renderScale /= 2;
++				worldBufferSize = WorldBufferSize(size, renderScale);
+ 			}
+-			else
+-				worldBufferSize = size.NextPowerOf2();
+ 
+-			if (worldSprite == null || worldSheet.Size != worldBufferSize)
++			if (worldSprite == null || worldSheet.Size != worldBufferSize || worldBufferRenderScale != renderScale)
+ 			{
+ 				worldBuffer?.Dispose();
+ 
+@@ -235,9 +264,25 @@
+ 				// Invalidate cached state to force a shader update
+ 				lastWorldViewport = Rectangle.Empty;
+ 				worldSprite = null;
++				worldBufferRenderScale = renderScale;
+ 			}
+ 
+ 			lastMaximumViewportSize = size;
++			worldBufferRequestedRenderScale = requestedWorldRenderScale;
++		}
++
++		Size WorldBufferSize(Size viewportSize, int renderScale)
++		{
++			var width = viewportSize.Width * renderScale;
++			var height = viewportSize.Height * renderScale;
++			if (depthMargin == 0)
++			{
++				var surfaceSize = Window.SurfaceSize;
++				width = Math.Min(width, 2 * surfaceSize.Width);
++				height = Math.Min(height, 2 * surfaceSize.Height);
++			}
++
++			return new Size(width, height).NextPowerOf2();
+ 		}
+ 
+ 		public void BeginWorld(Rectangle worldViewport)
+@@ -250,18 +295,26 @@
+ 			if (worldSheet == null)
+ 				throw new InvalidOperationException("BeginWorld called before SetMaximumViewportSize has been set.");
+ 
++			if (worldBufferRequestedRenderScale != requestedWorldRenderScale)
++				SetMaximumViewportSize(lastMaximumViewportSize);
++
+ 			if (worldSprite == null || worldViewport.Size != lastWorldViewportSize)
+ 			{
+-				// Downscale world rendering if needed to fit within the framebuffer
+ 				var vw = worldViewport.Size.Width;
+ 				var vh = worldViewport.Size.Height;
+ 				var bw = worldSheet.Size.Width;
+ 				var bh = worldSheet.Size.Height;
++
++				WorldRenderScale = worldBufferRenderScale;
++				while (WorldRenderScale > 1 && (vw * WorldRenderScale > bw || vh * WorldRenderScale > bh))
++					WorldRenderScale /= 2;
++
++				// Downscale world rendering if needed to fit within the framebuffer
+ 				WorldDownscaleFactor = 1;
+ 				while (vw / WorldDownscaleFactor > bw || vh / WorldDownscaleFactor > bh)
+ 					WorldDownscaleFactor++;
+ 
+-				var s = new Size(vw / WorldDownscaleFactor, vh / WorldDownscaleFactor);
++				var s = new Size(vw * WorldRenderScale / WorldDownscaleFactor, vh * WorldRenderScale / WorldDownscaleFactor);
+ 				worldSprite = new Sprite(worldSheet, new Rectangle(int2.Zero, s), TextureChannel.RGBA);
+ 				lastWorldViewportSize = worldViewport.Size;
+ 			}
+@@ -270,7 +323,8 @@
+ 
+ 			if (lastWorldViewport != worldViewport)
+ 			{
+-				WorldSpriteRenderer.SetViewportParams(worldSheet.Size, WorldDownscaleFactor, depthMargin, worldViewport.Location);
++				var bufferSize = new Size(worldSheet.Size.Width / WorldRenderScale, worldSheet.Size.Height / WorldRenderScale);
++				WorldSpriteRenderer.SetViewportParams(bufferSize, WorldDownscaleFactor, depthMargin, worldViewport.Location);
+ 				lastWorldViewport = worldViewport;
+ 			}
+ 
+@@ -427,14 +481,7 @@
+ 			Flush();
+ 
+ 			if (renderType == RenderType.World)
+-			{
+-				var r = Rectangle.FromLTRB(
+-					rect.Left / WorldDownscaleFactor,
+-					rect.Top / WorldDownscaleFactor,
+-					(rect.Right + WorldDownscaleFactor - 1) / WorldDownscaleFactor,
+-					(rect.Bottom + WorldDownscaleFactor - 1) / WorldDownscaleFactor);
+-				worldBuffer.EnableScissor(r);
+-			}
++				worldBuffer.EnableScissor(WorldBufferBounds(rect));
+ 			else
+ 				Context.EnableScissor(rect.X, rect.Y, rect.Width, rect.Height);
+ 
+@@ -450,15 +497,7 @@
+ 			{
+ 				// Restore previous scissor rect
+ 				if (scissorState.Count > 0)
+-				{
+-					var rect = scissorState.Peek();
+-					var r = Rectangle.FromLTRB(
+-						rect.Left / WorldDownscaleFactor,
+-						rect.Top / WorldDownscaleFactor,
+-						(rect.Right + WorldDownscaleFactor - 1) / WorldDownscaleFactor,
+-						(rect.Bottom + WorldDownscaleFactor - 1) / WorldDownscaleFactor);
+-					worldBuffer.EnableScissor(r);
+-				}
++					worldBuffer.EnableScissor(WorldBufferBounds(scissorState.Peek()));
+ 				else
+ 					worldBuffer.DisableScissor();
+ 			}
+@@ -475,6 +514,15 @@
+ 			}
+ 		}
+ 
++		Rectangle WorldBufferBounds(Rectangle rect)
++		{
++			return Rectangle.FromLTRB(
++				rect.Left * WorldRenderScale / WorldDownscaleFactor,
++				rect.Top * WorldRenderScale / WorldDownscaleFactor,
++				(rect.Right * WorldRenderScale + WorldDownscaleFactor - 1) / WorldDownscaleFactor,
++				(rect.Bottom * WorldRenderScale + WorldDownscaleFactor - 1) / WorldDownscaleFactor);
++		}
++
+ 		public void EnableDepthBuffer()
+ 		{
+ 			Flush();
+--- a/OpenRA.Game/Settings.cs
++++ b/OpenRA.Game/Settings.cs
+@@ -226,6 +226,9 @@
+ 			"Automatic: Use the first supported profile.")]
+ 		public GLProfile GLProfile = GLProfile.Automatic;
+ 
++		[Desc("Which of the mod's sets of artwork to draw the world with, for mods that offer more than one.")]
++		public string WorldArtwork = "";
++
+ 		public int BatchSize = 8192;
+ 		public int SheetSize = 2048;
+ 	}
+--- a/OpenRA.Mods.Cnc/Traits/World/ChronoVortexRenderer.cs
++++ b/OpenRA.Mods.Cnc/Traits/World/ChronoVortexRenderer.cs
+@@ -88,12 +88,13 @@
+ 		{
+ 			var scroll = wr.Viewport.TopLeft;
+ 			var size = renderer.WorldFrameBufferSize;
+-			var width = 2f / (renderer.WorldDownscaleFactor * size.Width);
+-			var height = 2f / (renderer.WorldDownscaleFactor * size.Height);
++			var width = 2f * renderer.WorldRenderScale / (renderer.WorldDownscaleFactor * size.Width);
++			var height = 2f * renderer.WorldRenderScale / (renderer.WorldDownscaleFactor * size.Height);
+ 
+ 			shader.SetVec("Scroll", scroll.X, scroll.Y);
+ 			shader.SetVec("p1", width, height);
+ 			shader.SetVec("p2", -1, -1);
++			shader.SetVec("RenderScale", renderer.WorldRenderScale);
+ 			shader.SetTexture("WorldTexture", Game.Renderer.WorldBufferSnapshot());
+ 			shader.SetTexture("VortexTexture", vortexSheet.GetTexture());
+ 			shader.PrepareRender();
+--- a/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs
++++ b/OpenRA.Mods.Cnc/Traits/World/ModelRenderer.cs
+@@ -49,8 +49,6 @@
+ 		static readonly float2 SpritePadding = new(2, 2);
+ 		static readonly float[] ZeroVector = new float[] { 0, 0, 0, 1 };
+ 		static readonly float[] ZVector = new float[] { 0, 0, 1, 1 };
+-		static readonly float[] FlipMtx = Util.ScaleMatrix(1, -1, 1);
+-		static readonly float[] ShadowScaleFlipMtx = Util.ScaleMatrix(2, -2, 2);
+ 		static readonly float[] GroundNormal = { 0, 0, 1, 1 };
+ 
+ 		readonly Renderer renderer;
+@@ -62,6 +60,9 @@
+ 		readonly List<(Sheet Sheet, Action Func)> doRender = new();
+ 		readonly int sheetSize;
+ 
++		int renderScale, shadowRenderScale;
++		float[] scaleFlipMtx, shadowScaleFlipMtx;
++
+ 		SheetBuilder sheetBuilderForFrame;
+ 		bool isInFrame;
+ 
+@@ -176,13 +177,12 @@
+ 				screenCorners[j] = new float3(corners[j][0], corners[j][1], 0);
+ 			}
+ 
+-			// Shadows are rendered at twice the resolution to reduce artifacts
+-			CalculateSpriteGeometry(tl, br, 1, out var spriteSize, out var spriteOffset);
+-			CalculateSpriteGeometry(stl, sbr, 2, out var shadowSpriteSize, out var shadowSpriteOffset);
++			CalculateSpriteGeometry(tl, br, renderScale, out var spriteSize, out var spriteOffset);
++			CalculateSpriteGeometry(stl, sbr, shadowRenderScale, out var shadowSpriteSize, out var shadowSpriteOffset);
+ 
+ 			sheetBuilderForFrame ??= new SheetBuilder(SheetType.BGRA, AllocateSheet);
+ 
+-			var sprite = sheetBuilderForFrame.Allocate(spriteSize, 0, spriteOffset);
++			var sprite = sheetBuilderForFrame.Allocate(spriteSize, 0, 1f / renderScale * new float2(spriteOffset), 1f / renderScale);
+ 			var shadowSprite = sheetBuilderForFrame.Allocate(shadowSpriteSize, 0, shadowSpriteOffset);
+ 			var sb = sprite.Bounds;
+ 			var ssb = shadowSprite.Bounds;
+@@ -191,8 +191,8 @@
+ 
+ 			var translateMtx = Util.TranslationMatrix(spriteCenter.X - spriteOffset.X, sheetSize - (spriteCenter.Y - spriteOffset.Y), 0);
+ 			var shadowTranslateMtx = Util.TranslationMatrix(shadowCenter.X - shadowSpriteOffset.X, sheetSize - (shadowCenter.Y - shadowSpriteOffset.Y), 0);
+-			var correctionTransform = Util.MatrixMultiply(translateMtx, FlipMtx);
+-			var shadowCorrectionTransform = Util.MatrixMultiply(shadowTranslateMtx, ShadowScaleFlipMtx);
++			var correctionTransform = Util.MatrixMultiply(translateMtx, scaleFlipMtx);
++			var shadowCorrectionTransform = Util.MatrixMultiply(shadowTranslateMtx, shadowScaleFlipMtx);
+ 
+ 			void RenderFunc()
+ 			{
+@@ -302,6 +302,17 @@
+ 
+ 			isInFrame = true;
+ 
++			if (renderScale != renderer.WorldRenderScale)
++			{
++				// Shadows are rendered at twice the resolution to reduce artifacts, as long as they fit into a sheet.
++				// Depths keep the scales that they have without larger artwork, which are known to fit the depth range.
++				// The world's scale changes only after this, so a new one takes effect a frame late: each sprite keeps its own
++				renderScale = renderer.WorldRenderScale;
++				shadowRenderScale = Math.Min(2 * renderScale, 4);
++				scaleFlipMtx = Util.ScaleMatrix(renderScale, -renderScale, 1);
++				shadowScaleFlipMtx = Util.ScaleMatrix(shadowRenderScale, -shadowRenderScale, 2);
++			}
++
+ 			foreach (var kv in mappedBuffers)
+ 				unmappedBuffers.Push(kv);
+ 			mappedBuffers.Clear();
+--- a/OpenRA.Mods.Common/Widgets/Logic/PerfDebugLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/PerfDebugLogic.cs
+@@ -48,10 +48,11 @@
+ 
+ 				var wfbSize = Game.Renderer.WorldFrameBufferSize;
+ 				var viewportSize = worldRenderer.Viewport.Rectangle.Size;
++				var worldScale = Game.Renderer.WorldRenderScale > 1 ? $"* {Game.Renderer.WorldRenderScale}" : $"/ {Game.Renderer.WorldDownscaleFactor}";
+ 				return $"FPS: {fps:0}\nTick {Game.LocalTick} @ {PerfHistory.Items["tick_time"].Average(Game.Settings.Debug.Samples):F1} ms\n" +
+ 					$"Render {Game.RenderFrame} @ {PerfHistory.Items["render"].Average(Game.Settings.Debug.Samples):F1} ms\n" +
+ 					$"Batches: {PerfHistory.Items["batches"].LastValue}\n" +
+-					$"Viewport Size: {viewportSize.Width} x {viewportSize.Height} / {Game.Renderer.WorldDownscaleFactor}\n" +
++					$"Viewport Size: {viewportSize.Width} x {viewportSize.Height} {worldScale}\n" +
+ 					$"WFB Size: {wfbSize.Width} x {wfbSize.Height}";
+ 			};
+ 
+--- a/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs
++++ b/OpenRA.Mods.Common/Widgets/Logic/Settings/DisplaySettingsLogic.cs
+@@ -328,6 +328,7 @@
+ 				ds.VideoDisplay = dds.VideoDisplay;
+ 				ds.WindowedSize = dds.WindowedSize;
+ 				ds.CursorDouble = dds.CursorDouble;
++				ds.WorldArtwork = dds.WorldArtwork;
+ 				ds.ViewportDistance = dds.ViewportDistance;
+ 
+ 				if (ds.UIScale != dds.UIScale)
+--- a/glsl/postprocess_textured_vortex.frag
++++ b/glsl/postprocess_textured_vortex.frag
+@@ -5,6 +5,7 @@
+ 
+ uniform sampler2D VortexTexture;
+ uniform sampler2D WorldTexture;
++uniform float RenderScale;
+ 
+ in vec2 vTexCoord;
+ out vec4 fragColor;
+@@ -13,7 +14,7 @@
+ {
+ 	vec4 vtx = texture(VortexTexture, vTexCoord.xy);
+ 
+-	vec2 delta = (vtx.bg - 0.5) * 256.0;
++	vec2 delta = (vtx.bg - 0.5) * 256.0 * RenderScale;
+ 	float frac = 16.0 * vtx.r + 0.0625;
+ 	if (vtx.r > 0.055)
+ 		discard;
