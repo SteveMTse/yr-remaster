@@ -1,5 +1,5 @@
-# The original forbids some types to a whole side, whatever buildings it captures, and a
-# building's prerequisites keep the faction that built it, so the side comes from the player.
+# The original gives or forbids some types to a side or a country, whatever buildings it captures, and a building's
+# prerequisites keep the faction that built it, so the side and the country come from the player (D-219).
 Player:
 	ProvidesPrerequisite@allies:
 		Prerequisite: player.allies
@@ -10,3 +10,30 @@ Player:
 	ProvidesPrerequisite@yuri:
 		Prerequisite: player.yuri
 		Factions: yuri
+	ProvidesPrerequisite@america:
+		Prerequisite: player.america
+		Factions: america
+	ProvidesPrerequisite@germany:
+		Prerequisite: player.germany
+		Factions: germany
+	ProvidesPrerequisite@england:
+		Prerequisite: player.england
+		Factions: england
+	ProvidesPrerequisite@france:
+		Prerequisite: player.france
+		Factions: france
+	ProvidesPrerequisite@korea:
+		Prerequisite: player.korea
+		Factions: korea
+	ProvidesPrerequisite@cuba:
+		Prerequisite: player.cuba
+		Factions: cuba
+	ProvidesPrerequisite@libya:
+		Prerequisite: player.libya
+		Factions: libya
+	ProvidesPrerequisite@iraq:
+		Prerequisite: player.iraq
+		Factions: iraq
+	ProvidesPrerequisite@russia:
+		Prerequisite: player.russia
+		Factions: russia

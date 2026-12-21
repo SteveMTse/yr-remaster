@@ -53,8 +53,6 @@ yabrck:
 	Inherits: nahand
 	Buildable:
 		Prerequisites: power, ~structures.yuri
-	-ProvidesPrerequisite@cuba:
-	-ProvidesPrerequisite@iraq:
 	-Exit@2_0:
 	-Exit@2_1:
 	-Exit@0_2:
@@ -80,8 +78,6 @@ yaweap:
 	Inherits: naweap
 	Buildable:
 		Prerequisites: refinery, yabrck, ~structures.yuri
-	-ProvidesPrerequisite@libya:
-	-ProvidesPrerequisite@russia:
 	SpawnSurvivors:
 		Actors: init, init, init, init, init, init
 

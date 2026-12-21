@@ -55,14 +55,6 @@ cleg:
 	Buildable:
 		Prerequisites: ~gapile, tech
 
-deso:
-	Buildable:
-		Prerequisites: radar, ~infantry.iraq
-
-dtruck:
-	Buildable:
-		Prerequisites: radar, ~vehicles.libya
-
 ghost:
 	Buildable:
 		Prerequisites: ~gapile, radar
@@ -75,10 +67,48 @@ schp:
 	Buildable:
 		Prerequisites: ~naweap, tech
 
-terror:
+# The countries' own types: the builder's country decides, where upstream asks the building for the one that built it,
+# and any factory that makes the type will do.
+amradr:
 	Buildable:
-		Prerequisites: radar, ~infantry.cuba
+		Prerequisites: garefn, ~structures.allies, ~player.america
+
+gaairc:
+	Buildable:
+		Prerequisites: garefn, ~structures.allies, ~!player.america
+
+gtgcan:
+	Buildable:
+		Prerequisites: radar, ~structures.allies, ~player.france
+
+beag:
+	Buildable:
+		Prerequisites: ~aircraft.allies, ~player.korea
+
+orca:
+	Buildable:
+		Prerequisites: ~aircraft.allies, ~!player.korea
+
+snipe:
+	Buildable:
+		Prerequisites: radar, ~gapile, ~player.england
 
 tnkd:
 	Buildable:
-		Prerequisites: radar, ~vehicles.germany
+		Prerequisites: radar, ~gaweap, ~player.germany
+
+deso:
+	Buildable:
+		Prerequisites: radar, ~nahand, ~player.iraq
+
+terror:
+	Buildable:
+		Prerequisites: radar, ~nahand, ~player.cuba
+
+dtruck:
+	Buildable:
+		Prerequisites: radar, ~naweap, ~player.libya
+
+ttnk:
+	Buildable:
+		Prerequisites: naradr, ~naweap, ~player.russia

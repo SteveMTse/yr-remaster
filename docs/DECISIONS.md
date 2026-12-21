@@ -2977,3 +2977,19 @@ moment in which none is there, and the next would bring the trigger back.
 Consequences: teams that are there at once share a tag. If it springs once, it does so for the first
 of them, and if it springs once for all of its carriers, it waits for the members of each. A trigger
 that brings back its own team has to be disabled, destroyed or left without that action to end it.
+
+## D-219 — Who builds a type goes by their own country and by the factory they have (2026-12-21, M8)
+Context: the original names the countries that may build a type, or that may not (`RequiredHouses`,
+`ForbiddenHouses`). With `Owner` it says which factories make it: each that has a country in common with
+the type ([ModEnc](https://modenc.renegadeprojects.com/Owner)). Ours went by other things. Upstream's
+buildings give the prerequisite of the country that built them, and keep it when somebody takes them, so
+that anyone made a country's special tank in its factory, and that country didn't in another's. M4 kept
+the Yuri side's soldiers from whoever captured their barracks (D-080).
+Decision: the player gives the prerequisites for their side and for their country (`player.germany`). A
+country's own type asks for that and for its factory. The Yuri side's initiate, brute and virus ask for
+their barracks and what else they need, and no longer for the side, which reverses that part of D-080.
+Rejected: `ResetOnOwnerChange` on what the buildings give. A building that is placed from a captured
+yard has the yard's country, and never changes hands, so it would go on giving the prerequisite of a
+country that its owner isn't.
+Consequences: whoever captures a barracks or a factory makes in it what it makes, other than what ours
+keep for another side or country, such as a special or an engineer.
