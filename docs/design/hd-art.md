@@ -182,6 +182,11 @@ image. A few fields of the engine's follow no such rule and are listed. So are t
 every sequence of an image that no mark names. A file that nothing draws in a palette of the game's
 files stays classic, as does one of the engine's own in another format, and the tool names them.
 
+The theaters that M7 added find a file that no sequence names by the original's rule for its name
+(`TheaterSpriteSequence`, D-198). The listing asks the same rule (`TheaterFiles.ForUnnamed`) with the
+mod's files, so the batch makes those files larger too. Before that, it made none for the new urban
+and desert theaters.
+
 The sequences do say which frames of a file they draw, and each line has them. A building and its
 rubble lie in one file, each for a palette of its own, and in the other's both are noise. So a frame is
 made in the palettes of the lines that have it alone. One that no line has is made in all the file's.
@@ -241,7 +246,8 @@ in both, so they are made once and look the same.
 
 `art_memory.py` counts what the art takes before any is made, from the engine's own packing: a
 port of `SheetBuilder.Allocate` (`sheet_memory.py`) and the sheets that the engine's utility writes
-for the classic sprites. For the `yr` mod:
+for the classic sprites. It reads the sequences' YAML alone, so it leaves out the new theaters' files
+that no sequence names. For the `yr` mod:
 
 | Tileset | Art | ×1 | ×2 | ×4 |
 |---|---|---:|---:|---:|
