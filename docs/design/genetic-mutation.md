@@ -76,7 +76,8 @@ placeholders and the Versus is the default, as the dominator's blast's are.
 
 Only the explosion mode is built. The cell mode needs a warhead of its own for a square of
 cells, which no engine warhead has, for a mode the ModEnc pages describe only loosely; the
-importer reports a set of files that selects it rather than playing it wrong (D-090).
+importer reports a set of files that selects the cell mode, or that chooses no mode, and
+keeps the hand-written blast rather than playing it wrong or guessing (D-090).
 
 ### Mutation (`MutatesOnDeath`)
 
@@ -99,18 +100,28 @@ death: its controller's slot is freed, its experience counts for the killer.
 
 Which soldiers mutate is the game's files' to say. Every soldier is human, as in the
 original unless its section says otherwise: `^Infantry` grants the condition `human`, which
-its `MutatesOnDeath` requires, and a `[[flag_inherit]]` row gives each soldier whose section
-sets `NotHuman` the template `^NotHuman`, which switches the grant off. A new
-`WithDeathAnimation@nothuman` on `^Infantry` plays the first death animation for
+the same template's `MutatesOnDeath` requires, and a `[[flag_inherit]]` row gives each
+soldier whose section sets `NotHuman` the template `^NotHuman`, which switches the grant
+off. A new `WithDeathAnimation@nothuman` on `^Infantry` plays the first death animation for
 `MutationDeath` (and for the brute's `BruteDeath`) unless `human` holds, so a soldier that
 can't mutate dies as the original's not-human types do, and one that mutates plays only the
-mutation.
+mutation. As with every key the importer writes (D-083), a soldier that inherits another in
+our rules takes that soldier's template, as the brute takes the conscript's, whatever its
+own section says; M5's rules diff finds any soldier whose own section says otherwise.
+
+A soldier in the water dies by upstream's swim death and doesn't mutate (D-099): upstream's
+`^WithSwimSuit` turns a swimmer's land death animations off and plays its swim death for the
+death types upstream names, and our rules add `!swimming` to `MutatesOnDeath` and to the
+brute's and the not-human death animations there, and the mutation's death type to the swim
+death. No brute rises from a swimmer: one on the nearest land would hand the firer a brute
+where none of its victims stood.
 
 ## Edge cases
 
 | Edge | What happens | Why | Case |
 |------|--------------|-----|------|
 | An enemy soldier in the blast | It dies, and a brute of the firer's stands in its cell once the animation ends | `MutatesOnDeath` | `mutates-enemy` |
+| The brute's place | It stands on its soldier's own place of the cell and faces as the soldier did | The effect keeps both | `rises-in-place` |
 | The firer's own soldier, an ally's, a neutral's | Each mutates into the firer's brute | The warhead hits every relationship, as the original's does | `mutates-any-owner` |
 | A soldier that can't mutate | It dies by its first death animation, and no brute appears | `^NotHuman` | `not-human-dies` |
 | A vehicle or a building in the blast | Only the Versus the importer gives harms it | `SpreadDamage`'s Versus | `versus-spares-vehicle` |
@@ -123,8 +134,11 @@ mutation.
 | The brute's moment | It appears only after the animation, not as the soldier dies | The animation's end creates it | `brute-after-animation` |
 | The victim's sub-cell taken | The brute takes another sub-cell of the cell | `FreeSubCell` | `sub-cell-taken` |
 | A vehicle comes onto the cell during the animation | The brute stands on the nearest free cell | The search | `cell-taken` |
-| The firer loses during the animation | No brute | Defeated players get no new units | none: a test map can't end a player's game mid-case and go on |
+| Every cell within the search's reach is taken by then | No brute | The search | `no-room` |
+| A soldier swimming in the blast | It dies by its swim death, and no brute appears | `^WithSwimSuit`'s `!swimming` (D-099) | `swimmer-unmutated` |
+| The firer loses during the animation | No brute | Defeated players get no new units | `firer-lost` |
 | The mutator has low power | Its charge holds until power returns | `PauseOnCondition: lowpower` | `paused-without-power` |
+| A spy enters the mutator | Its charge is gone and builds up again | `InfiltrateForSupportPowerReset` | `spy-resets-charge` |
 | The mutator is captured or changes owner | Its power leaves the old owner and charges anew for the new one | `SupportPowerManager` | `captured-power-moves` |
 | The mutator dies while its blast is in flight | Nothing is in flight: the blast lands as the power is used | The power detonates at once | none |
 | A soldier killed by another weapon | Its own death, no mutation | `DeathTypes` | `other-death-stays` |
@@ -206,35 +220,42 @@ public sealed class MutationEffect : IEffect, ISpatiallyPartitionable
 
 The place needs no logic of its own: the engine's `ActorMap.FreeSubCell(cell, preferred)`
 already returns the preferred sub-cell if it is free, else the first free one, else none,
-and the brute's `Locomotor` says whether its terrain lets the brute stand on a cell
+and the brute's `Locomotor` says whether a cell's terrain lets the brute stand there
 (`MovementCostForCell`, `CanStayInCell`). `MutatesOnDeathInfo` refuses, as the rules load,
-an actor that isn't mobile or doesn't share cells, and a negative search range.
+an actor that isn't mobile or doesn't share cells, and a negative search range. A search
+past the map grid's limit would load and then throw in the middle of a game, when a soldier
+mutates, and the rules can't see the grid as they load: a lint of the rules,
+`OpenRA.Mods.YR/Lint/CheckMutationSearchRange.cs`, run by `--check-yaml`, refuses a
+`SearchRange` past the grid's `MaximumTileSearchRange`.
 
 Rules: `^Infantry`'s `MutatesOnDeath` in `rules/defaults.yaml` (`Actor: brute,
 DeathTypes: MutationDeath, Image: mutation, RequiresCondition: human`), its
-`GrantCondition@human` and its `WithDeathAnimation@nothuman`, and the template
-`^NotHuman`; `yagntc` in `rules/yuri-structures.yaml`;
+`GrantCondition@human` and its `WithDeathAnimation@nothuman`, the template `^NotHuman`, and
+our additions to upstream's `^WithSwimSuit`; `yagntc` in `rules/yuri-structures.yaml`;
 `MutateExplosion` in `weapons/psychic.yaml`; the `mutation` image and the mutator's icon in
 `sequences/misc.yaml`; `yagntc`'s sequences in `sequences/yuri-structures.yaml`.
 
 Importer rows, each in a block of M4e's: the `[[flag_inherit]]` row on `NotHuman`; a
 `[[general_weapon]]` row for `MutateExplosion`, with the three new keys D-096 adds:
 `section`, the INI section that names the warhead; `spread`, which imports the warhead's
-spread and falloff; and `requires_flag`, which reports files that choose the cell mode;
-`DetonateWeaponPower` in the `[[support_power]]` rows' lists; `yagntc`'s `[[building]]` art
-row.
+spread and falloff; and `requires_flag`, which reports files that choose the cell mode or no
+mode; `DetonateWeaponPower` in the `[[support_power]]` rows' lists; `yagntc`'s
+`[[building]]` art row.
 
 ## Test maps
 
 `genetic-mutation`: Tester owns a mutator, charged in seconds by the map's rules, with a
-blast of the map's own: its spread, falloff and Versus are pinned, values that differ from
-the import's. Its soldiers are human by its rules whatever the import makes them, but for
-one of its own that inherits `^NotHuman`. Each case aims the power at a cell of its own and
-checks what it finds when the animation has played, with a case per row of the table above,
-and `breaks_m4e.py` shows each case failing under a break of the rule it guards, but
-`sub-cell-taken`, which only the engine's code decides. A break must leave the cases before
-its own passing, so the brute's moment, which any brute that rises at once breaks, runs
-first.
+blast of the map's own: the blast's spread, falloff and Versus are pinned, values that
+differ from the import's. The map's soldiers are human by its rules, whatever the import
+makes them, but for one of its own that inherits `^NotHuman`. A patch of open water, which
+`tools/testmaps/flood_map.py` floods into upstream's blank map, holds the swimmer. Each case
+aims the power at a cell of its own, or kills its soldiers there by the mutation's death
+type, and checks what it finds when the animation has played, with a case per row of the
+table above. Each case was shown to fail under a break of the rule it guards, or of the code
+where no rule decides, which M4e's report lists, but `sub-cell-taken`, which only the
+engine's code decides. Under a break, every case before the break's own must still pass, so
+the brute's moment runs first: its break, a brute that rises at once, upsets other cases
+too.
 
 ## Open questions
 

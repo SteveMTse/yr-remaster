@@ -337,11 +337,11 @@ def test_the_blast_takes_its_damage_and_its_warheads_verses_from_general() -> No
     assert (summary.weapons, summary.unmatched_weapons) == (1, 0)
 
 
-def test_a_blast_whose_warhead_general_doesnt_name_keeps_its_versus() -> None:
+def test_a_blast_whose_warhead_general_doesnt_name_keeps_its_versus_and_says_so() -> None:
     rules = _without(DOMINATOR, "DominatorWarhead=TDOMWH")
     _, weapon_tree, summary = _import_with(LISTS + DAMAGE + BLAST, rules, _dominator_index())
     assert weapon_tree == {"DominatorBlast": {"Warhead@1Dam": ("SpreadDamage", {"Damage": "320"})}}
-    assert summary.kept == []
+    assert summary.kept == ["DominatorBlast: the files name no warhead, so it keeps its hand-written Versus"]
 
 
 def test_a_blast_whose_warhead_has_no_section_keeps_its_versus_and_says_so() -> None:

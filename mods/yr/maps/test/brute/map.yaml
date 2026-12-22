@@ -48,12 +48,18 @@ Actors:
 	TesterBarracks: yabrck
 		Owner: Tester
 		Location: 6,2
+	TesterBunker: nabnkr
+		Owner: Tester
+		Location: 92,-12
 	EnemyBarracks: nahand
 		Owner: Enemy
 		Location: 20,2
 	PunchedPlant: napowr
 		Owner: Enemy
 		Location: 72,8
+	PassedPlant: napowr
+		Owner: Enemy
+		Location: 72,-12
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 

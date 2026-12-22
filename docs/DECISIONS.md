@@ -1654,9 +1654,10 @@ No engine power just detonates a weapon: upstream's ion cannon needs an effect a
 target, where the original shows only the soldiers' own animations.
 Decision: a new `DetonateWeaponPower` detonates its weapon at the target as the power is
 used, fired by the owner's player actor as the dominator's blast is (D-059). The mutator's
-weapon is the explosion mode's, whose spread, falloff and Verses the importer reads from
-the warhead `[SpecialWeapons]` names (D-096). The import reports a set of files that
-selects the cell mode, which isn't built (docs/design/genetic-mutation.md).
+weapon is the explosion mode's, whose spread, falloff and Verses the importer reads from the
+warhead `[SpecialWeapons]` names (D-096). For a set of files that selects the cell mode,
+which isn't built, or that chooses no mode, the import keeps the hand-written blast and says
+so (docs/design/genetic-mutation.md).
 Rejected: `IonCannonPower` with an empty effect; building the cell mode too, which needs a
 warhead for a square of cells, no engine warhead has one, and ModEnc describes the mode
 only loosely.
@@ -1693,8 +1694,13 @@ soldier the original's brute kills plays `[General] InfantryBrute`'s animation i
 its own death (`InfDeath` 10, ModEnc), unless `NotHuman` marks it, which forces its first.
 Whether vehicles crush a soldier is a flag of its section, which no import row reads yet.
 Decision: `brute` inherits `e2`, as the initiate does (D-083), and overrides its
-prerequisites, its weapons (`Punch`, `PunchE`, also from open-topped carriers) and its
-art, and drops the garrison weapons. The fists' warhead deals `BruteDeath`: a new
+prerequisites, its weapons (`Punch`, `PunchE`, also from open-topped carriers), its art
+and its stance, and drops the garrison weapons. It starts on `AttackAnything`, as
+upstream's dogs do, since the conscript's stance holds an idle unit where it stands, out of
+its fists' reach; but a building without a weapon it goes for only on an order to move and
+attack, as a player's units do in the first Red Alert, whose source EA published. An
+`[[actor]]` row gives every type the cells within which it looks for an enemy,
+`GuardRange`, as `AutoTarget`'s `ScanRadius`. The fists' warhead deals `BruteDeath`: a new
 `WithDeathAnimation@brute` on `^Infantry` plays `die10` for it while the condition `human`
 holds (D-091), `WithDeathAnimation@nothuman` the first death animation otherwise, and
 `^Animal`'s sequences gain `die10`. A new `[[flag_inherit]]` row on `InfantryTypes` gives
@@ -1716,21 +1722,23 @@ no radar, so it could build no battle lab (M4c's report).
 Decision: `napsis` moves from our Soviet rules to the Yuri side's: the Building queue,
 prerequisites hand-written after upstream radar's pattern and checked privately (D-080),
 which replace upstream's Soviet ones, and `naradr`'s radar traits: it grants `radar`, gives
-the radar map while powered, and a spy resets its owner's map. Its cloak detection's reach
-comes from a new import row on `SensorsSight`.
+the radar map while powered, and a spy who enters it resets its owner's map. Its cloak
+detection's reach comes from a new import row on `SensorsSight`, which reads buildings only:
+a unit's sensors need a flag of their own, which no row reads yet.
 Consequences: a Soviet player builds no psychic sensor; the AI's Yuri base builds one.
 
 ## D-094 — The psychic sensor shows enemy units' attack orders as dashed lines (2026-12-16, M4)
 Context: the original's sensor shows its owner, within `PsychicDetectionRadius`, each enemy
 unit about to attack, by a dashed line to its target. The engine draws a unit's order lines
-only for its owner and allies, solid, and its frontal attackers expose their target only
-through the order line, which a target a unit takes up on its own doesn't get.
+only for its owner and allies, solid, and a unit that attacks frontally shows its target
+only through its order line, and draws none for a target it takes up on its own.
 Decision: a new `RevealsAttackOrders` trait draws, for its owner, the owner's allies and
 observers, and while the sensor has power, a dashed line from each enemy unit within range
 to each target of its attack orders: the order lines in the colour of one of its attack
 traits. An order to enter the target, to capture it or plant a charge on it, shows no line,
-though it may share an attack's colour. A line takes the colour of the unit's owner. A new
-`DashedLineRenderable` draws it.
+though its order line may take an attack's colour, and neither does a harvester gathering
+ore, whose order line takes that colour too. A line takes the colour of the unit's owner. A
+new `DashedLineRenderable` draws it.
 Rejected: showing every order line (moves too), more than the original shows; showing
 every target a unit aims at, which needs an engine patch.
 Consequences: a unit firing on its own at what comes near shows no line. A scripting
@@ -1749,26 +1757,31 @@ Context: the reveal's radius lives in `[CombatDamage]`, the mutator's warhead in
 `[SpecialWeapons]`, and the reveal's camera is an actor of ours that no INI section maps.
 `[[general]]` rows read only `[General]` and set every mapped actor with a trait, and
 `[[general_weapon]]` rows read only `[General]`'s damage and warhead keys.
-Decision: both kinds take an optional `section`, `General` unless given; `[[general]]`
-takes an optional `actor`, which sets only that actor of ours, mapped or not; and
+Decision: both kinds take an optional `section`, `General` unless given; `[[general]]` takes
+an optional `actor`, which sets only that actor of ours, mapped or not; and
 `[[general_weapon]]` takes an optional `spread`, which also imports the named warhead's
 `CellSpread` and `PercentAtMax` into the weapon's `Range: 0, <spread>` and
-`Falloff: 100, <percent>`, and an optional `requires_flag`, a `[General]` key whose false
-value chooses a mode the weapon doesn't play: the row then imports nothing and says so,
-which is how the import reports the mutator's cell mode (D-090).
+`Falloff: 100, <percent>`, and an optional `requires_flag`, a `[General]` key that must read
+true, choosing the weapon's mode: where the key is false, missing or not a boolean, the row
+imports nothing and says so, which is how the import reports the mutator's cell mode and
+files that choose no mode (D-090).
 Rejected: new row kinds for each section.
 Consequences: the dominator's blast could take its warhead's spread the same way; M5's
 rules diff decides.
 
-## D-097 — A test map may give an attack order as a player does (2026-12-16, M4)
-Context: a script's `Attack` queues the attack with no order line (README's lessons: a
-script gives no orders), and the psychic sensor shows only attack orders.
-Decision: a scripting method, `OrderAttack`, resolves a player's attack order on the actor
-through its traits' `ResolveOrder`, as the engine does with an order it has validated, so
-the attack carries its order line.
-Rejected: showing a script's attacks too, which the original doesn't.
-Consequences: the order's client-side checks, which a targeting cursor makes, are skipped,
-as for every order a script gives.
+## D-097 — A test map may give a unit the order of a player's click (2026-12-16, M4)
+Context: a script's `Attack` and `Demolish` queue their activity with no order line (README's
+lessons: a script gives no orders), and the psychic sensor shows by those lines an attack
+order, and not a soldier's order to plant a charge.
+Decision: a scripting method, `ClickOn`, picks the order that a player's plain click on an
+actor would give, as `ClickOrderFor` names it, and resolves it through the traits'
+`ResolveOrder`, as the engine does with an order it has validated, so that it carries its
+order line.
+Rejected: showing a script's attacks too, which the original doesn't; a method for attacks
+alone, which leaves the charge untested; one that gives any order by its name, which could
+give what no click can.
+Consequences: every client's script gives the order at the same tick, so it never crosses
+the network.
 
 ## D-098 — Animals die by their first animation to a psychic death (2026-12-16, M4)
 Context: upstream's animals inherit `^Infantry`, whose `WithDeathAnimation@effect` plays a
@@ -1786,6 +1799,26 @@ Rejected: dropping the psychic death from the animals, which would leave no body
 their images the soldiers' `die5`, drawn for a soldier's body; editing upstream's files,
 which we keep as upstream has them.
 Consequences: the chimpanzee, whose rules name its own effect deaths, keeps them.
+
+## D-099 — A soldier in the water dies by its swim death and doesn't mutate (2026-12-16, M4)
+Context: upstream's swimmers, `ghost` and `tany`, inherit `^WithSwimSuit`: they turn their
+land death animations off while `swimming` and play `swim-die` for the death types upstream
+names. The brute's blow and the mutator's blast reach a swimmer, which keeps its `Ground`
+target type, but their death types weren't among those, and the death animations and the
+mutation that M4e adds to `^Infantry` didn't look at `swimming`: a swimmer the brute killed
+played the brute's animation over the water, and one the mutator killed raised a brute on
+the nearest land within the search's reach.
+Decision: our rules add to `^WithSwimSuit` `!swimming` on `MutatesOnDeath` and on the
+brute's and the not-human death animations, and give `WithDeathAnimation@Water` the brute's
+death type, for the second animation, which bullets play, and the mutation's, for the
+first, which explosions play. So a swimmer dies by its swim death to the brute's blow and to
+the mutator's blast alike, and no brute rises from it. `ccomand` inherits `ghost` but takes
+its swim suit off, and `ptroop` inherits `ccomand`: nothing grants them `swimming`, so our
+rules give them back the conditions of a soldier on land.
+Rejected: a brute on the nearest land, which hands the firer a brute where none of its
+victims stood; a brute on the water, where no soldier's locomotor lets it stand.
+Consequences: the mutation map's `swimmer-unmutated` checks it, on a patch of open water
+that `tools/testmaps/flood_map.py` floods into the map.
 
 ## D-130 — The committed faithfulness report gives tallies only (2026-12-16, M5)
 Context: PLAN.md's M5 asks for a rules diff and combat checks that compare our rules

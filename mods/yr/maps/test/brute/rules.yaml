@@ -9,6 +9,11 @@ Player:
 	ClassicProductionQueue@Infantry:
 		BuildDurationModifier: 20
 
+# The brute looks six cells far for an enemy to go for, a value of the map's own.
+brute:
+	AutoTarget:
+		ScanRadius: 6
+
 # The soldier the brute punches: the conscript's kind, in armor of the map's own, which the brute's Versus doesn't name
 # and so hits in full. Killed by the brute's death type, it leaves a marker where it fell, so a case can tell how it
 # died.
@@ -22,7 +27,7 @@ victim:
 		Actor: brutemarker
 		DeathType: BruteDeath
 
-# The tank and the power plant the brute punches wear that armor too.
+# The tank and the power plants the brute punches wear that armor too.
 htnk:
 	Armor:
 		Type: TestTarget

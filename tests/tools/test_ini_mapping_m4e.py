@@ -27,6 +27,10 @@ def test_a_soldier_vehicles_cant_crush_inherits_the_template_that_says_so() -> N
     assert row in MAPPING.flag_inherit_rows
 
 
+def test_a_unit_looks_as_far_for_an_enemy_as_its_guard_range_says() -> None:
+    assert r.Row("GuardRange", "ScanRadius", "integer", "AutoTarget") in MAPPING.actor_rows
+
+
 def test_no_removal_row_takes_crushability() -> None:
     assert all("Crushable" not in row.traits for row in MAPPING.removal_rows)
 
@@ -56,7 +60,7 @@ def test_the_reveals_camera_sees_as_far_as_the_combat_damage_section_says() -> N
 
 def test_the_sensor_takes_its_reach_from_its_section() -> None:
     assert r.Row("PsychicDetectionRadius", "Range", "cells", "RevealsAttackOrders") in MAPPING.actor_rows
-    assert r.Row("SensorsSight", "Range", "cells", "DetectCloaked") in MAPPING.actor_rows
+    assert r.Row("SensorsSight", "Range", "cells", "DetectCloaked", ("BuildingTypes",)) in MAPPING.actor_rows
 
 
 def test_the_mutators_and_the_reveals_powers_take_their_charge_and_name() -> None:

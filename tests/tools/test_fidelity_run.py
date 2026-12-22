@@ -71,6 +71,11 @@ key = "InfDeath"
 verdict = "unconverted"
 reason = "the art list's buildings aren't among these rules"
 subjects = ["tplant", "tyard"]
+
+[[explained]]
+verdict = "unconverted"
+reason = "a warhead without a share for any armour"
+subject = "TAP"
 """
 
 # The utility's answers by its last argument. With the import merged in, the gun has a range that the import
@@ -142,7 +147,7 @@ def test_the_command_compares_what_the_engine_prints(tmp_path: pathlib.Path, fro
     completed = run(tmp_path, dotnet_from_environment=from_environment)
     listing = tmp_path / "private" / "rules.md"
     assert (completed.returncode, completed.stderr) == (0, "")
-    assert completed.stdout == f"match: 2\nexplained: 4\nwrote {listing}\n"
+    assert completed.stdout == f"match: 2\nexplained: 5\nwrote {listing}\n"
     assert "[TGUN] Range: left out" in listing.read_text(encoding="utf-8")
 
 

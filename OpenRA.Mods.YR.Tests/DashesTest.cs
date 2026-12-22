@@ -199,6 +199,13 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void ADashThatStartsOnAnEdgeIsKept()
+		{
+			AssertDashes(AlongWithin(Rectangle.FromLTRB(-8, -8, 16, 8), new float2(0, 0), new float2(32, 0), 4, 4),
+				(0, 0, 4, 0), (8, 0, 12, 0), (16, 0, 20, 0));
+		}
+
+		[Test]
 		public void AGapThatSpansTheBoundsLeavesNoDash()
 		{
 			AssertDashes(AlongWithin(Rectangle.FromLTRB(5, -8, 7, 8), new float2(0, 0), new float2(32, 0), 4, 4));
@@ -221,6 +228,12 @@ namespace OpenRA.Mods.YR.Tests
 		public void ADiagonalLineThatPassesACornerHasNone()
 		{
 			AssertDashes(AlongWithin(Rectangle.FromLTRB(0, 0, 8, 8), new float2(0, 32), new float2(32, 0), 4, 4));
+		}
+
+		[Test]
+		public void ADiagonalLineThatMissesACornerByLessThanADashHasNone()
+		{
+			AssertDashes(AlongWithin(Rectangle.FromLTRB(0, 0, 15, 16), new float2(0, 32), new float2(32, 0), 8, 8));
 		}
 
 		[Test]

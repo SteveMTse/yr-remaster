@@ -32,7 +32,7 @@ keys = [
 	"ThreatAvoidanceCoefficient", "SpecialThreatValue", "Points", "DontScore", "LeadershipRating", "IsBase",
 	"IsBaseDefense", "ToProtect", "ProtectWithWall", "Assaulter", "StupidHunt", "HasStupidGuardMode",
 	"*IfLimboed", "EligibleForDelayKill", "Insignificant", "Fraidycat", "SuppressionThreshold",
-	"DefaultToGuardArea", "GuardRange", "CanPassiveAquire", "CanRetaliate", "OpportunityFire",
+	"DefaultToGuardArea", "CloseRange", "CanPassiveAquire", "CanRetaliate", "OpportunityFire",
 	"DistributedFire", "VHPScan",
 ]
 reason = "The game's AI, scoring and idle-targeting hints; our units use OpenRA's targeting and our bots OpenRA's bot modules (M5e, M5f)."

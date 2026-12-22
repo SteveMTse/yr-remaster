@@ -49,6 +49,11 @@ Players:
 		Faction: russia
 		Color: 2BD94C
 		Enemies: Tester, Enemy, Friend
+	PlayerReference@Doomed:
+		Name: Doomed
+		Faction: russia
+		Color: 9A9A9A
+		Enemies: Tester
 	PlayerReference@Friend:
 		Name: Friend
 		Faction: america

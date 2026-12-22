@@ -23,7 +23,15 @@ import footprints
 import mind_control
 import miniyaml
 import sequences_from_art
-from conversions import CONVERSIONS, OCCUPIER_CARGO_TYPE, ConversionError, csf_key, ini_bool, versus
+from conversions import (
+    CONVERSIONS,
+    OCCUPIER_CARGO_TYPE,
+    ConversionError,
+    csf_key,
+    ini_bool,
+    is_ini_bool,
+    versus,
+)
 from csf import CsfError, parse_csf
 from extract_game_files import Runner, UtilityError, utility_stdout
 from ini import IniError, IniFile, IniSection, IniValue, read_ini
@@ -1898,7 +1906,7 @@ def _import_verses(
     """Import the INI warhead's Verses into the Versus below `path` in `tree`.
 
     The Versus says what share of one damage type each armour type takes; an INI warhead with no section or no
-    Verses leaves the hand-written Versus alone, and the import says so for one without a section.
+    Verses leaves the hand-written Versus alone, and the import says so.
     """
     warhead_section = rules.section(warhead_name)
     if warhead_section is None:
@@ -1906,6 +1914,7 @@ def _import_verses(
         return
     verses = warhead_section.get("Verses")
     if verses is None:
+        summary.kept.append(f"[{warhead_name}] Verses: missing, so {path[0]} keeps its hand-written Versus")
         return
     summary.use(warhead_section, "Verses")
     verses_by_armor = _converted(verses.text, versus, warhead_section.name, "Verses", summary)
@@ -1929,11 +1938,13 @@ def _import_spread(
 
     The damage falls off from the whole at the centre to `PercentAtMax` of it, the whole if the warhead names
     none, at `CellSpread` cells. A warhead with no section or no spread keeps the hand-written Range and
-    Falloff, as does one whose spread or share can't be read.
+    Falloff, as does one whose spread or share can't be read, and the import says so.
     """
     section = rules.section(warhead_name)
     spread = None if section is None else section.get("CellSpread")
     if section is None or spread is None:
+        missing = f"[{warhead_name}]" if section is None else f"[{warhead_name}] CellSpread"
+        summary.kept.append(f"{missing}: missing, so {path[0]} keeps its hand-written Range and Falloff")
         return
     summary.use(section, "CellSpread")
     cells = _converted(spread.text, CONVERSIONS["cells"], section.name, "CellSpread", summary)
@@ -2106,8 +2117,8 @@ def _import_general_warhead(
     that warhead's Versus from the Verses of the INI warhead `warhead_name`, and with `spread` its spread too.
 
     A weapon without exactly one damage warhead keeps its hand-written damage, and one whose INI warhead
-    has no name keeps its hand-written Versus and spread. An override that sets fields of a warhead must
-    repeat its type.
+    has no name keeps its hand-written Versus and spread, and the import says so. An override that sets
+    fields of a warhead must repeat its type.
     """
     damage_key = _one_damage_warhead(node, mapping, summary)
     if damage_key is None:
@@ -2124,8 +2135,10 @@ def _import_general_warhead(
             string_keys=string_keys,
         )
 
-    # Without a named warhead, the hand-written Versus stands.
-    if warhead_name is not None:
+    if warhead_name is None:
+        fields = "Versus, Range and Falloff" if spread else "Versus"
+        summary.kept.append(f"{weapon_key}: the files name no warhead, so it keeps its hand-written {fields}")
+    else:
         _import_verses(
             rules,
             warhead_name,
@@ -2271,18 +2284,32 @@ def _import_general_weapons(
 ) -> None:
     """Import the damage and Versus of each `[[general_weapon]]` row's weapon from its section (D-059, D-096).
 
-    A row whose `requires_flag` the files set false keeps its weapon's hand-written values, and says so.
+    A row with a `requires_flag` imports only where the files set the flag true: where it reads false, is
+    missing or isn't a boolean, its weapon keeps the hand-written values, and the import says so.
     """
     folded_weapons = by_folded_name(weapons, "weapon")
     general = rules.section("General")
     for row in mapping.general_weapon_rows:
-        flag = None if general is None or row.requires_flag is None else general.get(row.requires_flag)
-        if flag is not None and not ini_bool(flag.text, default=True):
-            summary.kept.append(
-                f"[General] {row.requires_flag}={flag.text}: the files choose a mode that {row.weapon} "
-                "doesn't play, so it keeps its hand-written values"
-            )
-            continue
+        if row.requires_flag is not None:
+            flag = None if general is None else general.get(row.requires_flag)
+            if flag is None:
+                summary.kept.append(
+                    f"[General] {row.requires_flag}: missing, so the files choose no mode and "
+                    f"{row.weapon} keeps its hand-written values"
+                )
+                continue
+            if not is_ini_bool(flag.text):
+                summary.kept.append(
+                    f"[General] {row.requires_flag}={flag.text}: not a boolean, so the files choose no mode "
+                    f"and {row.weapon} keeps its hand-written values"
+                )
+                continue
+            if not ini_bool(flag.text):
+                summary.kept.append(
+                    f"[General] {row.requires_flag}={flag.text}: the files choose a mode that {row.weapon} "
+                    "doesn't play, so it keeps its hand-written values"
+                )
+                continue
         section = rules.section(row.section)
         if section is None:
             summary.kept.append(

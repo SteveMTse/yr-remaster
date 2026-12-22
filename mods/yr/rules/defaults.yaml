@@ -76,6 +76,9 @@
 			BruteDeath: 1
 			MutationDeath: 1
 		RequiresCondition: !human
+	# A soldier cries out as it dies by either, as it does by explosions and bullets (ModEnc, VoiceDie).
+	DeathSounds@normal:
+		DeathTypes: ExplosionDeath, BulletDeath, BruteDeath, MutationDeath
 
 # A soldier that the game's files call not human, which the rules import makes inherit this: the genetic mutator's blast
 # and the brute's blow kill it by its first death animation, and no brute rises from it (D-091, D-092). It names the
@@ -109,6 +112,31 @@ jumpjet:
 	WithDeathAnimation@effect:
 		DeathTypes:
 			PsychicDeath: 1
+
+# Upstream's swimmers turn their land death animations off in the water and play a swim death there. The brute's blow
+# and the genetic mutator's blast reach a swimmer too: it dies by its swim death to both, to the blow as to bullets and
+# to the blast as to explosions, and no brute rises from it (D-099).
+^WithSwimSuit:
+	MutatesOnDeath:
+		RequiresCondition: human && !swimming
+	WithDeathAnimation@brute:
+		RequiresCondition: human && !swimming
+	WithDeathAnimation@nothuman:
+		RequiresCondition: !human && !swimming
+	WithDeathAnimation@Water:
+		DeathTypes:
+			BruteDeath: 2
+			MutationDeath: 1
+
+# Upstream's ccomand inherits the swimmer ghost and takes its swim suit off, and ptroop inherits ccomand: nothing
+# grants either the condition `swimming`, so they die and mutate as soldiers on land do (D-099).
+ccomand:
+	MutatesOnDeath:
+		RequiresCondition: human
+	WithDeathAnimation@brute:
+		RequiresCondition: human
+	WithDeathAnimation@nothuman:
+		RequiresCondition: !human
 
 # Our rules load after upstream's, so these merge into its templates. Civilian cars inherit ^Vehicle too, harmlessly:
 # nobody builds them.

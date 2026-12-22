@@ -53,6 +53,11 @@ actor-naradr-spyplane =
     the area around it for a moment.
 
 ## The psychic sensor's message is upstream's, which a message here would replace whole.
+actor-napsis-radar =
+    .description =
+    Provides radar, and shows what enemy units
+    near it have been ordered to attack.
+
 actor-napsis-psychicreveal =
     .description =
     Lifts the shroud from an area for a while.

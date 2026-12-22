@@ -7,38 +7,51 @@
      tools/testmaps/run_test_map.py psychic-reveal
    which starts the game on this map and prints the "TEST psychic-reveal" lines of the lua log.
    Tester, of the Yuri side, has a construction yard, a refinery, a war factory and a plant; Enemy, Soviet, a
-   construction yard, a refinery and a plant, and another plant far from everyone; Friend is Tester's ally. The units
-   are the map's gunners, tanks no case's fire wears down whose guns reach two cells, which hold their fire unless
-   ordered, and its hunter, a gunner that fires at will:
+   construction yard, a refinery and a plant, and another plant far from everyone; Friend is Tester's ally, and
+   Creeps is neutral. A patch of ore lies west of the sensor, within its reach. The units are the map's gunners,
+   tanks no case's fire wears down whose guns reach two cells, which hold their fire unless ordered, and its hunter,
+   a gunner that fires at will:
      sensor-unlocks-lab      without radar Tester's queue refuses the battle lab; it builds a sensor and places it,
                              which gives it radar, and then the queue takes the lab;
      soviet-refused          Enemy, with a refinery and a construction yard of its own side, may not build a sensor;
      reveals-orders          the sensor shows Tester the attack order of an enemy gunner within its reach, but not one
                              out of it, an ally's or Tester's own, and no more once that enemy gunner is dead;
      ignores-own-targets     an enemy hunter that takes up a target on its own isn't shown, while an ordered gunner is;
+     ignores-harvesting      an enemy war miner harvesting ore beside the sensor isn't shown, while an ordered gunner
+                             is;
+     ignores-charges         an enemy SEAL on its way to plant a charge on Tester's yard isn't shown, while an ordered
+                             gunner is;
+     reveals-unseen          an enemy gunner that Tester can't see, within the reach of a sensor of the case's own,
+                             is shown as it attacks a neutral gunner;
      needs-power             with its plant gone, the sensor shows nothing; with a new plant, it shows again;
      captured-sensor         the sensor taken by Enemy gives Enemy the radar, its reveal charging afresh, and shows it
                              the attack orders of Tester's and Friend's gunners, not of its own;
      reveal-outlives-sensor  a second sensor of Tester's, its only one, killed once its reveal's camera stands, leaves
                              the camera its time;
      reveal-lifts-shroud     the reveal of a third, aimed at Enemy's far plant, lets Tester discover it with the
-                             reveal's camera on its cell, and the camera goes after a while.
+                             reveal's camera on its cell, and the camera goes after a while;
+     spy-resets-map          a spy of Enemy's who enters that sensor takes from Tester the ground it has explored and
+                             doesn't see, and shows it to Enemy.
    Each case starts when the one before it has passed, so a failed case ends the run, and a break of the rules a case
-   tests fails that case first: the reveal's two cases come last, the one that needs the camera only to stand before
-   the one that needs it to see. The camera looks at each case's place as it starts, so a run can also be watched.
+   tests fails that case first: the reveal's two cases come after the sensor's own, the one that needs the camera only
+   to stand before the one that needs it to see, and last the spy's, which needs ground that the reveal has shown. The
+   camera looks at each case's place as it starts, so a run can also be watched.
 
    Unlike most test maps, this one keeps the fog and the shroud, so the script can tell what Tester sees. Its rules
-   shorten the reveal's charge to ten seconds, pin the sensor's reach and the reveal's radius, and make the engine
-   report when Tester first sees the far plant (Trigger.OnDiscovered). The gunners take attack orders as a player gives
-   them (OrderAttack), since the sensor shows only those.
+   shorten the reveal's charge to ten seconds, pin the sensor's reach and sight and the reveal's radius, make the
+   engine report when Tester first sees the far plant or reveals-unseen's gunner (Trigger.OnDiscovered), and keep the
+   slaves of Tester's refinery to gems, which the map has none of, so that they leave the ore to ignores-harvesting's
+   war miner. The units take their orders as a player's clicks give them (ClickOn), since the sensor shows only those.
 ]]
 
 Tester = Player.GetPlayer("Tester")
 Enemy = Player.GetPlayer("Enemy")
 Friend = Player.GetPlayer("Friend")
+Creeps = Player.GetPlayer("Creeps")
 
--- The map's actors: Tester's plant, which needs-power kills, and Enemy's far plant, which the reveal uncovers.
--- luacheck: read globals TesterPlant HiddenPlant
+-- The map's actors: Tester's plant, which needs-power kills, its yard, on which ignores-charges' SEAL would plant its
+-- charge, and Enemy's far plant, which the reveal uncovers.
+-- luacheck: read globals TesterPlant TesterYard HiddenPlant
 
 RevealOrder = "PsychicReveal"
 CameraType = "camera.psychicreveal"
@@ -54,9 +67,8 @@ BuildTimeout = DateTime.Seconds(60)
 GrantTimeout = DateTime.Seconds(10)
 
 -- The sensor looks again each time it is asked, so what it shows changes within a second or two of a change of power,
--- of owner or of a unit's life; a new plant takes longer, as it builds up first.
+-- of owner or of a unit's life.
 LookTimeout = DateTime.Seconds(5)
-PowerTimeout = DateTime.Seconds(30)
 
 -- A gunner shoots within a second of seeing a target. The reveal's camera stands six seconds, and the engine looks for
 -- discoveries once a second.
@@ -64,6 +76,17 @@ FireTimeout = DateTime.Seconds(10)
 RevealTimeout = DateTime.Seconds(10)
 CameraTimeout = DateTime.Seconds(30)
 StayDelay = DateTime.Seconds(2)
+
+-- A war miner two cells from ore holds a tenth of its load within seconds.
+HarvestTimeout = DateTime.Seconds(15)
+HarvestedFullness = 10
+
+-- A gunner fires within seconds of its order: its turret turns to its target first.
+UnseenTimeout = DateTime.Seconds(20)
+
+-- A soldier leaves its cell within a second of an order, and a spy enters the sensor two cells from it within a few.
+SetOutTimeout = DateTime.Seconds(5)
+SpyTimeout = DateTime.Seconds(20)
 
 -- Tester's base stands around (80, 20); the sensor is placed north of its construction yard, within the yard's
 -- building area, and the gunners stand north and east of it, within its reach of seven cells or, for the case
@@ -76,6 +99,21 @@ SecondSensorCell = CPos.New(96, 4)
 ThirdSensorCell = CPos.New(104, 4)
 HiddenCell = CPos.New(110, -40)
 OutlivesCell = CPos.New(64, 48)
+
+-- Where ignores-harvesting's war miner starts: two cells east of the map's ore, which covers (75, 15) to (76, 16).
+MinerCell = CPos.New(78, 16)
+
+-- Where ignores-charges' SEAL starts: within the sensor's reach, three cells from Tester's yard.
+SealCell = CPos.New(86, 21)
+
+-- Where spy-resets-map's spy starts: two cells east of the third sensor.
+SpyCell = CPos.New(107, 5)
+
+-- reveals-unseen's sensor, forty cells from Tester's base and from Enemy's, and its gunners five cells north of it:
+-- within its reach of seven cells, and beyond its sight, which the map's rules pin at two.
+UnseenSensorCell = CPos.New(40, 10)
+UnseenCell = CPos.New(41, 5)
+UnseenTargetCell = CPos.New(42, 5)
 
 -- The sensor Tester builds in the first case, which the later cases watch, and two gunners whose attack orders it
 -- must not show Tester, Tester's own and Friend's, which reveals-orders creates and captured-sensor watches after
@@ -105,10 +143,11 @@ Shows = function(sensor, gunner)
 	return false
 end
 
--- Gives each attacker a player's order to attack its target: each attack is an { attacker, target, ... } table.
+-- Gives each attacker the order of a player's click on its target, to attack it: each attack is an { attacker, target,
+-- ... } table.
 OrderAttacks = function(attacks)
 	for _, attack in ipairs(attacks) do
-		attack[1].OrderAttack(attack[2])
+		attack[1].ClickOn(attack[2])
 	end
 end
 
@@ -299,6 +338,135 @@ RunIgnoresOwnTargets = function(onDone)
 	end)
 end
 
+-- A harvester's order line shares an attack's colour, but it carries out no attack. While an enemy war miner moves
+-- to the ore beside the sensor and gathers a tenth of its load, the sensor never shows the miner but does show the
+-- attack order of an enemy gunner nearby. The miner goes once the case is decided, so that it doesn't drive through
+-- the later cases on its way to its refinery.
+RunIgnoresHarvesting = function(onDone)
+	local case = "ignores-harvesting"
+	TestMap.Look(SensorCell)
+	local miner = CreateHoldingFire("harv", Enemy, MinerCell)
+	local ordered = CreateGunner(Enemy, CPos.New(77, 19))
+	local target = CreateGunner(Tester, CPos.New(76, 19))
+	local shown = false
+
+	Trigger.AfterDelay(SettleDelay, function()
+		OrderAttacks({ { ordered, target } })
+	end)
+
+	TestMap.Poll(1, HarvestTimeout, function()
+		shown = shown or Shows(Sensor, miner)
+		return miner.Fullness >= HarvestedFullness and target.Health < target.MaxHealth
+	end, function()
+		miner.Destroy()
+		if shown then
+			TestMap.Report(case, false, "the sensor showed the war miner as it harvested")
+			return
+		end
+
+		if not Shows(Sensor, ordered) then
+			TestMap.Report(case, false, "the sensor didn't show the ordered gunner's attack order")
+			return
+		end
+
+		TestMap.Report(case, true, "the sensor showed the ordered gunner's attack order, not the war miner as it "
+			.. "harvested")
+		onDone()
+	end, function()
+		if miner.Fullness < HarvestedFullness then
+			TestMap.Report(case, false, "the war miner never held a tenth of its load")
+		else
+			TestMap.Report(case, false, "the ordered gunner never fired")
+		end
+	end)
+end
+
+-- A soldier sent to plant a charge walks up to its target under an order whose line shares an attack's colour, but it
+-- carries out no attack: once an enemy SEAL has set out for Tester's yard, the sensor must not show it, while it shows
+-- the attack order of an enemy gunner nearby. The SEAL goes once the case is decided, before it reaches the yard.
+RunIgnoresCharges = function(onDone)
+	local case = "ignores-charges"
+	TestMap.Look(SensorCell)
+	local seal = CreateHoldingFire("ghost", Enemy, SealCell)
+	local ordered = CreateGunner(Enemy, CPos.New(78, 20))
+	local target = CreateGunner(Tester, CPos.New(78, 21))
+
+	Trigger.AfterDelay(SettleDelay, function()
+		OrderAttacks({ { ordered, target } })
+		local order = seal.ClickOn(TesterYard)
+		if order ~= "C4" then
+			TestMap.Report(case, false, "a click on Tester's yard gave the SEAL the order " .. tostring(order)
+				.. ", not the one to plant its charge")
+			return
+		end
+
+		TestMap.Poll(1, SetOutTimeout, function()
+			return seal.Location ~= SealCell and Shows(Sensor, ordered)
+		end, function()
+			local shown = Shows(Sensor, seal)
+			seal.Kill()
+			if shown then
+				TestMap.Report(case, false, "the sensor showed the SEAL on its way to plant its charge")
+				return
+			end
+
+			TestMap.Report(case, true, "the sensor showed the ordered gunner's attack order, not the SEAL on its way to "
+				.. "plant its charge")
+			onDone()
+		end, function()
+			TestMap.Report(case, false, "the SEAL never set out for the yard while the sensor showed the ordered "
+				.. "gunner's attack order")
+		end)
+	end)
+end
+
+-- The sensor shows the attack orders of the enemy units within its reach, seen or not: a gunner under the shroud,
+-- within the reach of a sensor of the case's own, attacks a neutral gunner beside it, and the sensor shows that order
+-- to Tester, which never sees the attacker. The case's sensor goes once the case is decided, so that the later cases'
+-- sensors are Tester's only ones.
+RunRevealsUnseen = function(onDone)
+	local case = "reveals-unseen"
+	TestMap.Look(UnseenSensorCell)
+	local sensor = Actor.Create("napsis", true, { Owner = Tester, Location = UnseenSensorCell })
+	local attacker = CreateHoldingFire("unseen.gunner", Enemy, UnseenCell)
+	local target = CreateHoldingFire("unseen.gunner", Creeps, UnseenTargetCell)
+	local attackerSeen = false
+	Trigger.OnDiscovered(attacker, function(_, discoverer)
+		if discoverer == Tester then
+			attackerSeen = true
+		end
+	end)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		OrderAttacks({ { attacker, target } })
+		TestMap.Poll(1, UnseenTimeout, function()
+			return Shows(sensor, attacker) and target.Health < target.MaxHealth
+		end, function()
+			-- The engine looks for discoveries once a second: a sight of the attacker has been reported by now.
+			Trigger.AfterDelay(StayDelay, function()
+				sensor.Destroy()
+				attacker.Destroy()
+				target.Destroy()
+				if attackerSeen then
+					TestMap.Report(case, false, "Tester saw the enemy gunner, which the case needs unseen")
+					return
+				end
+
+				TestMap.Report(case, true, "the sensor showed the attack order of an enemy gunner that Tester "
+					.. "couldn't see")
+				onDone()
+			end)
+		end, function()
+			if target.Health == target.MaxHealth then
+				TestMap.Report(case, false, "the enemy gunner never fired")
+				return
+			end
+
+			TestMap.Report(case, false, "the sensor never showed the unseen gunner's attack order")
+		end)
+	end)
+end
+
 -- The sensor shows attack orders only while it has power: the case kills Tester's only plant, then builds a new one.
 RunNeedsPower = function(onDone)
 	local case = "needs-power"
@@ -312,7 +480,7 @@ RunNeedsPower = function(onDone)
 			TesterPlant.Kill()
 			TestMap.WaitFor(case, function() return not Shows(Sensor, attacker) end, LookTimeout, function()
 				Actor.Create("yapowr", true, { Owner = Tester, Location = NewPlantCell })
-				TestMap.WaitFor(case, function() return Shows(Sensor, attacker) end, PowerTimeout, function()
+				TestMap.WaitFor(case, function() return Shows(Sensor, attacker) end, LookTimeout, function()
 					TestMap.Report(case, true, "the sensor showed the attack order with power, not with Tester's plant "
 						.. "gone, and again once a new plant stood")
 					onDone()
@@ -425,16 +593,47 @@ RunRevealLiftsShroud = function(onDone)
 	end)
 end
 
+-- A spy who enters the sensor resets its owner's map, as one who enters the Soviet radar tower does: Tester loses the
+-- ground it has explored but doesn't see, such as where reveal-outlives-sensor's camera stood, and Enemy gains it.
+RunSpyResetsMap = function(onDone)
+	local case = "spy-resets-map"
+	TestMap.Look(ThirdSensorCell)
+	local spy = Actor.Create("spy", true, { Owner = Enemy, Location = SpyCell })
+
+	Trigger.AfterDelay(SettleDelay, function()
+		if not Tester.HasExplored(OutlivesCell) or Enemy.HasExplored(OutlivesCell) then
+			TestMap.Report(case, false, "the ground of the second sensor's reveal isn't explored by Tester alone")
+			return
+		end
+
+		spy.Infiltrate(Tester.GetActorsByType("napsis")[1])
+		TestMap.WaitFor(case, function() return not Tester.HasExplored(OutlivesCell) end, SpyTimeout, function()
+			if not Enemy.HasExplored(OutlivesCell) then
+				TestMap.Report(case, false, "Enemy didn't gain the ground that Tester had explored")
+				return
+			end
+
+			TestMap.Report(case, true, "the spy who entered the sensor took from Tester the ground it had explored "
+				.. "and no longer saw, and showed it to Enemy")
+			onDone()
+		end, "Tester kept the ground it had explored long after the spy had set out for its sensor")
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("psychic-reveal", {
 		"sensor-unlocks-lab",
 		"soviet-refused",
 		"reveals-orders",
 		"ignores-own-targets",
+		"ignores-harvesting",
+		"ignores-charges",
+		"reveals-unseen",
 		"needs-power",
 		"captured-sensor",
 		"reveal-outlives-sensor",
-		"reveal-lifts-shroud"
+		"reveal-lifts-shroud",
+		"spy-resets-map"
 	})
 	WatchForDiscovery()
 
@@ -445,10 +644,14 @@ WorldLoaded = function()
 			RunSovietRefused,
 			RunRevealsOrders,
 			RunIgnoresOwnTargets,
+			RunIgnoresHarvesting,
+			RunIgnoresCharges,
+			RunRevealsUnseen,
 			RunNeedsPower,
 			RunCapturedSensor,
 			RunRevealOutlivesSensor,
-			RunRevealLiftsShroud
+			RunRevealLiftsShroud,
+			RunSpyResetsMap
 		})
 	end)
 end
