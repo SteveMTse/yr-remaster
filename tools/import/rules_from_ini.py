@@ -3078,7 +3078,7 @@ def _abilities(section: IniSection, key: str, known: set[str], summary: ImportSu
     if value is None:
         return frozenset()
     summary.use(section, key)
-    abilities = frozenset(name.upper() for name in _split_list(value.text) if name.casefold() != "none")
+    abilities = frozenset(name.upper() for name in split_names(value.text) if name.casefold() != "none")
     summary.kept += [
         f"[{section.name}] {key}: nothing of ours does {name}" for name in sorted(abilities - known)
     ]
@@ -3939,7 +3939,7 @@ def _import_prone_share(
         return
     summary.use(section, "ProneDamage")
     entry = section.get("ProneDamage")
-    current = _split_list(_current(warhead_node, "DamageTypes") or "")
+    current = split_names(_current(warhead_node, "DamageTypes") or "")
     others = [name for name in current if _PRONE_TYPE.fullmatch(name) is None]
     if entry is None and others == current:
         return
