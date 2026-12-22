@@ -22,7 +22,8 @@
      captured-twice          one taken back by Enemy's engineer still leaves half, not a quarter, and Enemy's;
      given-sale              a building handed to Tester by script, not taken, leaves its whole crew, Tester's;
      neutral-sale            a building of a player who doesn't play leaves nobody;
-     sold-and-killed         a building killed as it is sold leaves its crew once;
+     sold-and-killed         a building killed as it is sold, before the sale reaches its crew, leaves its crew once;
+     killed-after-sale       as does one killed after its sale let the crew out, in the same tick;
      sailor-sale             a building whose side's crew can't stand on its cells, ships on land, leaves nobody;
      sideless-sale           a building of a side with no crew leaves nobody.
    Destroyed, each cell of the foundation letting one out:
@@ -256,10 +257,62 @@ RunErased = function(onDone)
 	end)
 end
 
--- A script kills the building as it is sold, whichever of the two the building hears of first.
+-- A script kills the building as it is sold: the script hears of the sale before the building's crew does, so the
+-- building hears of the kill first.
 KillOnSale = function(building)
 	Trigger.OnSold(building, function() building.Kill() end)
 	Sell(building)
+end
+
+-- Two buildings made in one tick finish their build-up together, so selling both reaches both sales in one tick,
+-- the one made first first. The second's sale kills the first, whose sale has let its crew out but which is still
+-- in the world until the tick ends. Each lets its crew out once: six initiates.
+RunKilledAfterSale = function(onDone)
+	local case = "killed-after-sale"
+	local first = Actor.Create("crewtest", true, { Owner = Tester, Location = NextCell() })
+	local second = Actor.Create("crewtest", true, { Owner = Tester, Location = NextCell() })
+	TestMap.Look(first.Location)
+	local firstSold = false
+	local order = "the second building's sale never came"
+	Trigger.OnSold(first, function() firstSold = true end)
+	Trigger.OnSold(second, function()
+		if firstSold and not first.IsDead then
+			order = nil
+			first.Kill()
+		else
+			order = "the first building was " .. (firstSold and "already dead" or "not yet sold") .. " at the second's sale"
+		end
+	end)
+
+	local before = CountCrew()
+	local function SellBoth()
+		first.Sell()
+		second.Sell()
+		Trigger.AfterDelay(SettleDelay, function()
+			if not first.IsDead or not second.IsDead then
+				SellBoth()
+			end
+		end)
+	end
+
+	Trigger.AfterDelay(SettleDelay, SellBoth)
+	TestMap.WaitFor(case, function() return first.IsDead and second.IsDead end, GoneTimeout, function()
+		Trigger.AfterDelay(SettleDelay, function()
+			if order then
+				TestMap.Report(case, false, order)
+				return
+			end
+
+			local difference = CrewDifference(before, CountCrew(), { ["Tester init"] = 6 })
+			if difference then
+				TestMap.Report(case, false, "the two buildings left " .. difference)
+				return
+			end
+
+			TestMap.Report(case, true, "killed after its sale in the same tick, the building left its crew once")
+			ClearSoldiers(onDone)
+		end)
+	end, "the buildings never went")
 end
 
 RunGivenSale = function(onDone)
@@ -298,6 +351,7 @@ Cases = {
 		"a building of a player who doesn't play left nobody") },
 	{ "sold-and-killed", Case("sold-and-killed", "crewtest", Tester, KillOnSale, { ["Tester init"] = 3 },
 		"killed as it was sold, it left its crew once") },
+	{ "killed-after-sale", RunKilledAfterSale },
 	{ "sailor-sale", Case("sailor-sale", "crewtest", Sailor, Sell, { },
 		"a crew of ships had no cell to stand on, and none came out") },
 	{ "sideless-sale", Case("sideless-sale", "crewtest", Sideless, Sell, { },

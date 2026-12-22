@@ -22,14 +22,16 @@ namespace OpenRA.Mods.YR.Traits
 	public enum CrewMember { Crew, Engineer, Technician }
 
 	[Desc("Lets the building's crew out when it is sold or destroyed, as many as its refund pays for at its owner's",
-		"side's SurvivorDivisor (D-155). A sale lets them all out; a destruction lets out one for each cell that its",
-		"chance spares, until they are spent. A building captured once lets out half as many, and fewer when destroyed.")]
+		"side's SurvivorDivisor (D-155). A sale lets them all out, with one engineer at most; a destruction lets out one",
+		"for each cell that its chance spares, until they are spent. A building captured once lets out half as many,",
+		"and fewer when destroyed.")]
 	public sealed class BuildingCrewInfo : TraitInfo, Requires<BuildingInfo>, IRulesetLoaded
 	{
 		[Desc("The share of the building's value, in percent, that its refund is.")]
 		public readonly int RefundPercent = 50;
 
-		[Desc("The chance, in percent, that a crew member of a building never captured is an engineer.")]
+		[Desc("The chance, in percent, that a crew member of a building never captured is an engineer. A sale lets one",
+			"engineer out at most.")]
 		public readonly int EngineerChance = 0;
 
 		[Desc("The chance, in percent, that a crew member of an armed building is a technician.")]
@@ -79,6 +81,8 @@ namespace OpenRA.Mods.YR.Traits
 
 		bool captured;
 
+		int TechnicianChance => armed ? info.ArmedTechnicianChance : 0;
+
 		// Set once the crew has left, by a sale or by a death, so that a building sold and killed in one tick, in
 		// either order, lets them out once, as Ares marks a sold building crewless.
 		bool crewLeft;
@@ -86,7 +90,8 @@ namespace OpenRA.Mods.YR.Traits
 		public BuildingCrew(Actor self, BuildingCrewInfo info)
 		{
 			this.info = info;
-			roll = () => self.World.SharedRandom.Next(100);
+			var random = self.World.SharedRandom;
+			roll = () => random.Next(100);
 			refund = self.GetSellValue() * info.RefundPercent / 100;
 			armed = self.Info.HasTraitInfo<ArmamentInfo>();
 			cells = self.Info.TraitInfo<BuildingInfo>().Tiles(self.Location).OrderBy(c => c.Y).ThenBy(c => c.X).ToArray();
@@ -103,7 +108,8 @@ namespace OpenRA.Mods.YR.Traits
 
 		/// <summary>
 		/// Which soldier one crew member is. Each chance draws a roll of 0 to 99 only when it can pass, an engineer's
-		/// first, as the original draws them. No engineer comes from a captured building, nor a second from a sale.
+		/// first, as the original draws them. None is an engineer while barred: a captured building's, or a sale's
+		/// after its first.
 		/// </summary>
 		public static CrewMember Choose(bool engineerBarred, int engineerChance, int technicianChance, Func<int> roll)
 		{
@@ -203,19 +209,14 @@ namespace OpenRA.Mods.YR.Traits
 			return null;
 		}
 
-		int TechnicianChance => armed ? info.ArmedTechnicianChance : 0;
-
 		static string TypeOf(SideCrewInfo side, CrewMember kind)
 		{
-			switch (kind)
+			return kind switch
 			{
-				case CrewMember.Engineer:
-					return side.Engineer;
-				case CrewMember.Technician:
-					return side.Technician;
-				default:
-					return side.Crew;
-			}
+				CrewMember.Engineer => side.Engineer,
+				CrewMember.Technician => side.Technician,
+				_ => side.Crew,
+			};
 		}
 
 		static bool CanStand(World world, string actor, CPos cell)

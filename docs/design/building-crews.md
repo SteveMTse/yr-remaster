@@ -76,6 +76,9 @@ All chances are drawn from `world.SharedRandom`, in the simulation, in a fixed o
   the last owner's side's.
 - Sold and killed in one tick, in either order: a sale removes the building only at the frame's end, and a script's
   handler or a shot can kill it first or after; the crew leave once, by whichever came first.
+- Garrisoned: a garrison changes the owner without a capture, so a garrisoned building that keeps its crew lets
+  the garrisoner's side's out, in full. The original's civilian buildings lose `BuildingCrew` by the import's
+  `Crewed` removal; a building of ours with no section in the files keeps it, as `^Building` gives it to all.
 - Mind-controlled (Yuri Prime's hold on a building): not a capture, so the crew is the controller's side's and
   counted in full; what Yuri's Revenge does there is unverified.
 - Erased by a chrono legionnaire: killed out of the world (D-049), so nobody comes out.
@@ -91,10 +94,12 @@ All chances are drawn from `world.SharedRandom`, in the simulation, in a fixed o
 
 ## Tests
 
-- NUnit: the count (clamps, capture, no divisor) and the crew member's choice for given rolls.
+- NUnit, queued with the cluster's agent (task a0026): the count (clamps, capture, no divisor) and the crew
+  member's choice for given rolls.
 - Importer: the divisor rows, a map's own divisor, the crew rows onto `SideCrew`, `EngineerChance` from
   `Factory`, and one refund share for `Sellable` and `BuildingCrew`.
 - Test map `building-crews`: a sale's count and type per side; a captured building's half count and no
-  engineer, captured once or twice; a building given by script; a civilian's, a lost owner's and a crewless
+  engineer, captured once or twice; one engineer at most from a sale; a building killed just before or just after
+  its sale in the same tick; a building given by script; a civilian's, a lost owner's and a crewless
   side's building giving none; a crew that can't stand on the cells; destruction by each odds, on its own
   cells; an erased building giving none. Planted mistakes in the trait show that each case can fail.
