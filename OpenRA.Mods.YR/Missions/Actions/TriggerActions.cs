@@ -72,4 +72,18 @@ namespace OpenRA.Mods.YR.Missions
 			target.Tag.Force(target);
 		}
 	}
+
+	[Desc("Destroys a tag, and every trigger that it carries.")]
+	public sealed class DestroyTagAction : MissionAction
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.Tag)]
+		[Desc("The tag.")]
+		public readonly string Tag = null;
+
+		public override void Run(MissionTrigger trigger)
+		{
+			trigger.State.Tag(Tag).Destroy();
+		}
+	}
 }

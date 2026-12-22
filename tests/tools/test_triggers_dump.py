@@ -44,6 +44,8 @@ TGuardArea=2
 TechLevel=6
 [TSOLDIER]
 TechLevel=4
+[TTOWER]
+Power=-1
 """
 
 ART = "[Movies]\n0=tintro\n1=toutro\n"
@@ -488,6 +490,20 @@ def test_an_id_the_map_doesnt_hold_is_listed_as_missing(
     assert _reader(_changed(old, new)).graph()["missing"] == {**whole, **missing}
 
 
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        pytest.param("01000001=2,11,0,2,", "01000001=2,32,0,0,", id="an-event-s"),
+        pytest.param("1=46,65537", "1=46,65536", id="a-step-s"),
+    ],
+)
+def test_a_building_that_no_rules_describe_is_listed_as_missing(old: str, new: str) -> None:
+    """The game's list names more than its rules describe. The map's own may do that."""
+    mission = _changed(old, new)
+    assert _reader(mission).graph()["missing"] == {"buildings": ["TPOWER"], "triggers": ["01000099"]}
+    assert _reader(f"{mission}[tpower]\nPower=1\n").graph()["missing"] == GRAPH["missing"]
+
+
 def test_an_id_stands_for_the_same_thing_whatever_the_case_of_its_letters() -> None:
     """The game compares them so. What the map calls the thing itself is what the graph calls it."""
     mission = MISSION
@@ -666,7 +682,6 @@ NUMBERS = frozenset(
         "local",
         "percent",
         "particles",
-        "script-number",
         "seconds",
         "size",
         "sound-number",
@@ -692,6 +707,7 @@ def test_every_kind_in_the_committed_table_is_one_the_note_lists() -> None:
         "cell",
         "enabled",
         "rectangle",
+        "script",
         "wanted-building",
         "waypoint",
         *t.LISTS,
@@ -845,6 +861,31 @@ def test_a_team_is_the_file_s_that_has_its_section(lister: str) -> None:
 
     assert (team(listed)["name"], team(listed)["max"]) == ("Raiders", 2)
     assert (team(listed + ours)["name"], team(listed + ours)["max"]) == ("Mine", None)
+
+
+def _script_that_changes_to(number: int) -> Any:
+    """What the mission's script changes to with this number, behind nine of the game's own scripts."""
+    names = [f"0600002{digit}" for digit in range(9)]
+    general = "[ScriptTypes]\n" + "".join(f"{at}={name}\n" for at, name in enumerate(names))
+    general += "".join(f"[{name}]\nName=The game's\n" for name in names)
+    mission = _changed("0=3,27\n", f"0=17,{number}\n").replace("0=01000020\n", "0=01000020\n1=01000021\n")
+    mission += "[01000021]\nName=Second\n"
+    merged = t.with_general(parse_ini(mission, "tmission.map"), parse_ini(general, "ai.ini"))
+    names_of_all = t.NumberedNames(parse_ini(RULES), parse_ini(ART), merged)
+    script: Any = t.MissionReader("tmission", merged, names_of_all, TYPES).script("01000020")
+    return script["steps"][0]
+
+
+@pytest.mark.parametrize(("number", "script"), [(0, "06000027"), (2, "01000020"), (3, "01000021")])
+def test_a_map_counts_the_scripts_as_they_were_when_it_was_made(number: int, script: str) -> None:
+    """The game's own list was seven shorter then, and a map's own scripts come behind it."""
+    assert _script_that_changes_to(number) == {"step": "change-script", "script": script}
+
+
+@pytest.mark.parametrize("number", [-1, 4])
+def test_a_number_that_no_script_has_is_refused(number: int) -> None:
+    with pytest.raises(t.TriggerError, match=rf": \[01000020\] 0: no script {number}$"):
+        _script_that_changes_to(number)
 
 
 def test_a_fault_of_the_game_s_own_file_names_it() -> None:

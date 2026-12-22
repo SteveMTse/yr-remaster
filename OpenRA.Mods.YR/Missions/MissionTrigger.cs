@@ -40,7 +40,24 @@ namespace OpenRA.Mods.YR.Missions
 		int enabledAt;
 		bool isHeld;
 
+		// As the map has it, and then as the last action did that was about it, also once its tag is over.
+		bool isEnabled;
+		bool isDestroyed;
+
 		public MissionTrigger(MissionTriggerInfo info, MissionTag tag, MissionState state, MissionTriggers mission)
+			: this(info, tag, state, mission, info.Enabled) { }
+
+		/// <summary>
+		/// Makes a trigger anew with its tag. What actions did to the one before still holds: a mission ends a row of teams by
+		/// taking away the trigger that brings the next, whether or not one of them is there just then.
+		/// </summary>
+		public MissionTrigger(MissionTrigger before, MissionTag tag)
+			: this(before.Info, tag, before.State, before.Mission, before.isEnabled)
+		{
+			isDestroyed = before.isDestroyed;
+		}
+
+		MissionTrigger(MissionTriggerInfo info, MissionTag tag, MissionState state, MissionTriggers mission, bool startsEnabled)
 		{
 			Info = info;
 			Tag = tag;
@@ -54,7 +71,7 @@ namespace OpenRA.Mods.YR.Missions
 			met = events.Select(_ => new HashSet<Actor>()).ToArray();
 
 			ListensTo = events.Aggregate(Occurrence.None, (all, e) => all | e.ListensTo);
-			if (info.Enabled)
+			if (startsEnabled)
 				Enable();
 		}
 
@@ -64,10 +81,11 @@ namespace OpenRA.Mods.YR.Missions
 		/// <summary>Everything that one of its events listens for.</summary>
 		public Occurrence ListensTo { get; }
 
-		public bool IsEnabled { get; private set; }
+		/// <summary>Whether the trigger looks at its events.</summary>
+		public bool IsEnabled => isEnabled && !IsGone;
 
 		/// <summary>Whether the trigger is out of the game, so that nothing can enable it again.</summary>
-		public bool IsGone { get; private set; }
+		public bool IsGone => isDestroyed || Tag.IsOver;
 
 		/// <summary>Whether its actions are running.</summary>
 		public bool IsRunning { get; private set; }
@@ -78,23 +96,22 @@ namespace OpenRA.Mods.YR.Missions
 		/// </summary>
 		public void Enable()
 		{
-			if (IsEnabled || IsGone)
+			if (isEnabled || isDestroyed)
 				return;
 
-			IsEnabled = true;
+			isEnabled = true;
 			enabledAt = State.Now;
 			StartOver();
 		}
 
 		public void Disable()
 		{
-			IsEnabled = false;
+			isEnabled = false;
 		}
 
 		public void Destroy()
 		{
-			IsEnabled = false;
-			IsGone = true;
+			isDestroyed = true;
 		}
 
 		/// <summary>Forgets what happened so far and starts the clock again.</summary>

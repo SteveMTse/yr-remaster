@@ -275,6 +275,7 @@ Weapons:
 	yr|weapons/melee.yaml
 	yr|weapons/mgs.yaml
 	yr|weapons/cannons.yaml
+	yr|weapons/explosions.yaml
 	yr|weapons/missiles.yaml
 	yr|weapons/zaps.yaml
 	yr|weapons/psychic.yaml
@@ -312,6 +313,7 @@ MapGrid:
 
 Music:
 	ra2|audio/music.yaml
+	yr|audio/imported/music.yaml
 
 FluentMessages:
 	common|fluent/common.ftl

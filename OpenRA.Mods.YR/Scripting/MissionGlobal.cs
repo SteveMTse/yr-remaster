@@ -36,11 +36,11 @@ namespace OpenRA.Mods.YR.Scripting
 			"Never, if the mission's difficulty doesn't have the trigger.")]
 		public void OnSprung(string trigger, [ScriptEmmyTypeOverride("fun()")] LuaFunction func)
 		{
-			var awaited = Find(trigger);
+			CheckExists(trigger);
 			var onSprung = (LuaFunction)func.CopyReference();
 			Mission.State.Sprung += sprung =>
 			{
-				if (sprung != awaited)
+				if (sprung.Info.Id != trigger)
 					return;
 
 				try
@@ -118,10 +118,14 @@ namespace OpenRA.Mods.YR.Scripting
 		// Null if the mission has the trigger, but not at this difficulty.
 		MissionTrigger Find(string trigger)
 		{
+			CheckExists(trigger);
+			return Mission.State.Trigger(trigger);
+		}
+
+		void CheckExists(string trigger)
+		{
 			if (!Mission.Info.Tags.Any(tag => tag.Triggers.Any(t => t.Id == trigger)))
 				throw new LuaException($"The mission has no trigger {trigger}.");
-
-			return Mission.State.Trigger(trigger);
 		}
 	}
 }

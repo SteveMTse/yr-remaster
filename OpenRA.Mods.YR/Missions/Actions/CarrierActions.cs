@@ -42,7 +42,7 @@ namespace OpenRA.Mods.YR.Missions
 		{
 			var house = mission.House(House);
 			if (carrier.Owner != house)
-				carrier.ChangeOwner(house);
+				carrier.Trait<MissionActor>().GiveTo(house);
 		}
 	}
 
@@ -51,7 +51,7 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		protected override void Act(Actor carrier, MissionTriggers mission)
 		{
-			carrier.Kill(carrier, mission.Info.DeathTypes);
+			carrier.Trait<MissionActor>().Destroy();
 		}
 	}
 

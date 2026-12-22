@@ -12,12 +12,14 @@ into git-ignored OpenRA data that the `yr` mod loads.
 ```
 Content/yr/*.mix ──(engine utility --extract)──▶ generated/extract/{rulesmd,artmd,rules,art}.ini, ra2md.csf,
                                                    {aimd,ai,soundmd,evamd}.ini for the missions (mission-player.md),
+                                                   thememd.ini for the music,
                                                    the theaters' *.ini for the tilesets,
                                                    and the SHP files of the listed buildings' animations
 generated/extract/ra2md.csf ──csf_to_fluent.py──▶ mods/yr/fluent/imported/game.ftl
 generated/extract/rulesmd.ini ──rules_from_ini.py + ini_mapping.toml──▶ mods/yr/{rules,weapons}/imported/values.yaml
 generated/extract/{rulesmd,soundmd}.ini ──sounds_from_ini.py + sounds.toml──▶
                                                    mods/yr/{audio/imported/voices,{rules,weapons}/imported/sounds}.yaml
+generated/extract/{thememd.ini,ra2md.csf} ──music_from_ini.py──▶ mods/yr/audio/imported/music.yaml
 Content/yr/*.mix ──tilesets.py (engine utility --extract, --tileset-import)──▶
                                                    mods/yr/tilesets/imported/*.yaml
 generated/extract/{rulesmd,artmd}.ini + *.shp ──civilian_buildings.py + civilian_buildings.toml──▶
@@ -28,7 +30,7 @@ Content/yr/*.mix ──ui_art.py + ui_art.toml (engine utility --extract, --png)
                                                    mods/yr/uibits/imported/{flags,radar-<suffix>}.png
 ```
 
-The sequences step is described in `m3a-rules.md`, the sounds step under "Sounds" below.
+The sequences step is described in `m3a-rules.md`, the sounds and the music steps under "Sounds" and "Music" below.
 
 The files of ours that the steps read (the mapping, the art list, the engine's index) are UTF-8, and
 one that isn't is named with the first byte at fault (`text_files.py`).
@@ -147,11 +149,14 @@ actor that has no `Mobile` trait would quietly *add* that trait with defaults an
 break the actor. The importer therefore writes a field only where the mod's own
 rules, resolved by the engine, already have that trait or warhead:
 
-1. `./utility.sh yr --rules-json` (our command in `OpenRA.Mods.YR`) prints the
-   merged, inheritance-resolved rules and weapons as JSON, without the abstract
-   `^` templates, and beside them each rules node's own keys (`own`), templates
-   included. It runs once per import; the engine's own `--resolved-rules` takes one
-   actor per run, which would cost minutes.
+1. `./utility.sh yr --rules-json --with-imported` (our command in `OpenRA.Mods.YR`)
+   prints the merged, inheritance-resolved rules and weapons as JSON, without the
+   abstract `^` templates, and beside them each rules node's own keys (`own`),
+   templates included. It is told to leave out the files that hold the last import's
+   values, or a value, and with it a trait, would outlive the hand-written rule that
+   it was for. The buildings that `civilian_buildings.py` makes whole stay in, and so
+   get their values as the hand-written ones do. It runs once per import; the engine's
+   own `--resolved-rules` takes one actor per run, which would cost minutes.
 2. `rules_from_ini.py` matches INI sections to those actors and weapons by name,
    ignoring case (upstream names them after the INI IDs), and writes only fields
    of traits and warheads the index lists.
@@ -223,6 +228,22 @@ parser, and our tools stay dependency-free.
   warhead's `Versus`. A weapon with no damage warhead, or more than one, keeps its
   hand-written values. `MinimumRange` → `MinRange` for every weapon with the key, so the
   weapons that have one, the landed siege chopper's shell among them, gain the original's.
+- **Blasts** (D-149, `design/blasts.md`): `CellSpread` and `PercentAtMax` → the `Range` and
+  `Falloff` of a damage warhead of a type that `spread_warheads` lists, and `ProneDamage` → its
+  `Prone<N>Percent` damage type. They go wherever the Verses go: into the weapons with a section
+  of their own, a missile's, the engine's and those of `[[general_weapon]]` rows. A missing key
+  has the original's default: no spread, and the whole damage.
+- **Shrapnel** (`[[shrapnel]]`, D-150): the projectile that a `weapon`'s section names gives in
+  `ShrapnelWeapon` the weapon whose values ours, `thrown`, takes, and in `ShrapnelCount` the
+  `Count` of the thrower's `Shrapnel` warhead. An earlier row may fill the thrower. A count
+  below one, for which the original has rules of its own, is kept and reported.
+- **Promotion** (`[[promotion]]`, `[[rank_bonus]]`, D-151, `design/promotion.md`): `Cost`
+  times `VeteranRatio`, rounded up → `GainsExperience.ExperienceModifier`, with the ranks at 100
+  and 200.
+  `VeteranAbilities` and `EliteAbilities` choose, for each rank, which of the `[General]`
+  bonuses its multipliers take, the elite's adding the veteran's; sight is capped at ten
+  cells; a share that leaves nothing is refused. The rank that `SELF_HEAL` names heals, every `RepairRate` minutes. `Trainable=no` →
+  no experience gained. A missing `[General]` key keeps the template and is reported.
 - **Ammunition**: `Ammo` → `AmmoPool.Ammo`, for every actor with the key: Boris's strike
   plane, and the aircraft whose `AmmoPool` upstream wrote by hand, which give way to the
   original's.
@@ -368,6 +389,23 @@ parser, and our tools stay dependency-free.
   still has the trait (D-103). Where a removal of our own rules is left without its trait that
   way, be it in a template that no list names, the import stops and names both, as the rules
   wouldn't load.
+- **What kind of building one is** (`[[removal]]` with a `default`, `[[flag_inherit]]`,
+  `[[crew]]`, D-214): four flags that the original reads as false where a section leaves them
+  out, which is what a removal's `default` says. A building that sets `Capturable` inherits
+  `^CapturableBuilding`, and one of ours that doesn't loses `Capturable`; `Immune` brings
+  `^ImmuneBuilding`. Without `Crewed` nobody comes out of a building, sold or destroyed, and
+  without `RevealToAll` a superweapon's building keeps to its owner what it sees, which
+  otherwise reaches as far as its `Sight`. How many come out of a building, and of which side,
+  our rules say by hand (D-086). Where `[General]` names another type for a side's soldier or
+  for the engineer than the ones that the `[[crew]]` rows list, that one comes out in their
+  place, and about as many of them. A sold building buys its crew with a share of its price, so
+  one that costs more takes a larger share, and one that has no price is reported and leaves our
+  crews. A mission's map may change each of these for its buildings, but for three things that
+  the import reports: what is immune stays so; only a building of ours with `RevealsShroud@all`
+  can be shown to everybody; and a building of ours that inherits another may go by that one's
+  flag instead of its own. The report names each trait that is gained or lost that way, though
+  not a field that a trait of the building's own had from the other. Vehicles and planes have
+  `Crewed` as well, which nothing reads: nobody climbs out of one of ours.
 - **Buildings open to control** (`[[flag_inherit]]`): the original makes a building immune
   to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
   section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under
@@ -401,8 +439,8 @@ parser, and our tools stay dependency-free.
   our `IvanDeath`, which would else inherit the bomb's.
 - **A weapon of the engine's own** (`[[engine_weapon]]`, D-192, `design/mission-player.md`): the files
   say nothing of the blast with which a mission's trigger hurts what is at a place, but have the
-  warhead that the engine fires it with. A row names our weapon and that warhead, whose Verses,
-  `CellSpread` and `PercentAtMax` our weapon takes; its damage is the engine's and hand-written.
+  warhead that the engine fires it with. A row names our weapon and that warhead, whose Verses
+  and blast our weapon takes; its damage is the engine's and hand-written.
 - **A vehicle's bonuses in a tank bunker** (`[[general]]`, `[[range_bonus]]`, `[[removal]]`, D-104,
   `design/tank-bunker.md`): `[CombatDamage]` gives every vehicle the same three. A `[[general]]` row
   may name such a `section` (D-096): `BunkerDamageMultiplier` goes to the `Modifier` of each
@@ -460,7 +498,9 @@ parser, and our tools stay dependency-free.
   `[[general]]` row reads how much a mended actor gets back and how often. A `[[general_types]]` row
   turns `[General]`'s lists of types into a trait's list of our actors: whom a paradrop drops, each as
   often as a second key counts, and what a secret lab may hold. A type we have no actor for is left
-  out and reported.
+  out and reported. A row may name another `section` and the one `actor` that takes the list, as
+  `[CrateRules] UnitCrateType` is what a mission's `crate.unit` gives (D-213). Where that says `none`,
+  the original draws a unit, and ours gives the one of our own rules.
 - **Speeds over land** (`[[land_speed]]`, D-145): each land type's section gives a percentage for every
   kind of movement, and a row gives one kind's to our locomotors, for the terrain types they list. One
   that the original closes, with 0, keeps our speed.
@@ -526,6 +566,26 @@ What it gives is in `announcements.md`; these are its rules.
 
 What the game's files lack is reported and stays as we wrote it; a count or a table it can't read
 stops the import.
+
+## Music: `music_from_ini.py`
+
+Upstream's list of music holds the first game's tracks. The expansion lists its own in `thememd.ini`, whose
+`[Themes]` names a section for each, and the engine finds their files in the archives of the game. So the import only
+writes entries for our list, which the music player and the missions' triggers go by:
+
+- An entry's key is the track's `Sound`, its file, in lower case. The two lists share no key now. Where they did, the
+  engine would merge the two entries: ours would give its title and, where it is hidden, take upstream's song out of
+  the music player, while upstream's `Filename`, if it had one, would still say which file plays.
+- Its title is the text of the string table's label that `Name` gives. One without a text has its key for a title.
+- One whose `Normal` is no, or that has no title of its own, is `Hidden`: the music player doesn't show it and never
+  picks it, but a mission can still play it.
+- Two tracks with one file are one entry, of the first that isn't hidden.
+- The entries keep the order of the game's list, since the music player shows them in it.
+
+A track without a section or a `Sound` is left out. The tool names it, and each that is hidden only for want of a
+title. Nothing needs the rest of what the list says: how long a track is (`Length`) the engine sees in the file. That a
+track starts over (`Repeat`), and from which mission on and for which side it is played (`Scenario`, `Side`), it has
+nothing for.
 
 ## UI art: `ui_art.py`
 

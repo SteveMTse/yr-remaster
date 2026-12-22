@@ -9,6 +9,7 @@
  */
 #endregion
 
+using OpenRA.Activities;
 using OpenRA.Mods.Common.Traits;
 
 namespace OpenRA.Mods.YR
@@ -25,6 +26,16 @@ namespace OpenRA.Mods.YR
 				attack.OnStopOrder(unit);
 
 			unit.CancelActivity();
+		}
+
+		/// <summary>Whether the unit does something of a kind, or will once what it does now is over.</summary>
+		public static bool IsBusyWith<T>(this Actor unit) where T : Activity
+		{
+			for (var activity = unit.CurrentActivity; activity != null; activity = activity.NextActivity)
+				if (activity is T && !activity.IsCanceling)
+					return true;
+
+			return false;
 		}
 	}
 }

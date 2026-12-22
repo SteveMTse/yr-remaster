@@ -25,7 +25,13 @@ EVERY = ["easy", "medium", "hard"]
 
 SOUNDS = "[THorn]\nSounds=$thorna $thornb\nVolume=70\n"
 SPEECHES = "[TReady]\nAllied=tall01\nRussian=trus01\n"
-LISTS = SoundLists(parse_ini(SOUNDS, "soundmd.ini"), parse_ini(SPEECHES, "evamd.ini"), "Allied")
+THEMES = "[Themes]\n1=TMarch\n[TMarch]\nSound=TMarch01\n"
+LISTS = SoundLists(
+    parse_ini(SOUNDS, "soundmd.ini"),
+    parse_ini(SPEECHES, "evamd.ini"),
+    parse_ini(THEMES, "thememd.ini"),
+    "Allied",
+)
 
 DUMP: dict[str, Any] = {
     "map": "tmission",
@@ -217,7 +223,6 @@ def test_a_mission_with_nothing_in_it_has_only_its_houses() -> None:
         "Cash: 2500",
         "TechLevel: 10",
         "Edge: South",
-        "IsPlayed: true",
     ]
 
 
@@ -342,6 +347,12 @@ def test_an_action_is_its_class_with_a_field_for_each_value(action: dict[str, An
             id="a-posture",
         ),
         pytest.param(
+            {"step": "take-posture", "mission": "stop"}, ["0: TakePosture", "Posture: Sleep"], id="who-stops"
+        ),
+        pytest.param(
+            {"step": "take-posture", "mission": "wait"}, ["0: TakePosture", "Posture: Sleep"], id="who-waits"
+        ),
+        pytest.param(
             {"step": "unload", "keep": "passengers"}, ["0: Unload", "Keep: Passengers"], id="whom-it-keeps"
         ),
         pytest.param(
@@ -354,6 +365,11 @@ def test_an_action_is_its_class_with_a_field_for_each_value(action: dict[str, An
         ),
         pytest.param(
             {"step": "change-house", "house": "Redling"}, ["0: ChangeHouse", "House: Red Base"], id="a-house"
+        ),
+        pytest.param(
+            {"step": "change-script", "script": SCRIPT},
+            ["0: ChangeScript", f"Script: {SCRIPT}"],
+            id="a-script",
         ),
         pytest.param({"step": "face", "facing": "north"}, ["0: Face", "Facing: 896"], id="north"),
         pytest.param({"step": "face", "facing": "north-east"}, ["0: Face", "Facing: 768"], id="north-east"),
@@ -369,13 +385,13 @@ def test_a_step_is_its_class_with_a_field_for_each_value(step: dict[str, Any], l
     assert [line.strip() for line in steps] == lines
 
 
-def test_a_name_loses_what_yaml_can_t_hold() -> None:
+def test_a_name_loses_its_outer_blanks() -> None:
     text, _ = _converted(_dump(triggers={TRIGGER: {"name": " Wave #2 "}}))
-    assert _trigger(text)[0] == "Name: Wave 2"
+    assert _trigger(text)[0] == "Name: Wave \\#2"
 
 
 def test_a_name_with_nothing_left_is_left_out() -> None:
-    text, _ = _converted(_dump(triggers={TRIGGER: {"name": " # "}}))
+    text, _ = _converted(_dump(triggers={TRIGGER: {"name": "  "}}))
     assert _trigger(text)[0] == "House: Blue"
 
 
@@ -425,6 +441,32 @@ def test_a_trigger_that_s_left_out_doesn_t_take_the_next_with_it() -> None:
     text, left_out = _converted(dump)
     assert left_out == ["trigger 01000001: it exists in no difficulty"]
     assert _trigger(text, "01000002")[0] == "Name: Then"
+
+
+@pytest.mark.parametrize(
+    ("event", "why"),
+    [
+        ("building-exists", ["trigger 01000002: it waits for TWELL, which no rules describe"]),
+        ("building-built", ["trigger 01000002: it waits for TWELL, which no rules describe"]),
+        ("building-gone", []),
+    ],
+)
+def test_a_trigger_that_waits_for_a_building_which_nobody_can_have_is_left_out(
+    event: str, why: list[str]
+) -> None:
+    dump = _chain(events=[{"event": event, "building": "TWELL"}])
+    assert _converted(dump)[1] == []
+    dump["missing"] = {"buildings": ["TWELL"]}
+    assert _converted(dump)[1] == why
+
+
+def test_a_trigger_that_waits_for_what_nobody_can_have_may_wait_to_be_forced() -> None:
+    dump = _chain(events=[{"event": "building-exists", "building": "TWELL"}])
+    dump["triggers"][TRIGGER]["actions"] = [{"action": "force-trigger", "trigger": "01000002"}]
+    dump["missing"] = {"buildings": ["TWELL"]}
+    text, left_out = _converted(dump)
+    assert left_out == []
+    assert _trigger(text, "01000002")[:4] == ["Name: Then", "House: Blue", "Events:", "Actions:"]
 
 
 def test_a_tag_repeats_once_unless_it_says_otherwise() -> None:
@@ -505,6 +547,7 @@ def test_a_tag_whose_trigger_the_map_doesn_t_hold_is_left_out() -> None:
         ),
         pytest.param({"action": "play-sound", "sound": "TBell"}, "there is no sound TBell", id="a-sound"),
         pytest.param({"action": "play-speech", "speech": "TGo"}, "there is no speech TGo", id="a-speech"),
+        pytest.param({"action": "play-music", "theme": "TWaltz"}, "there is no theme TWaltz", id="a-track"),
         pytest.param(
             {"action": "flash-cameo", "type": 12, "frames": 30}, "there is no type 12", id="a-type-by-number"
         ),
@@ -515,6 +558,13 @@ def test_an_action_that_names_what_isn_t_there_is_left_out(action: dict[str, Any
     text, left_out = _converted(_dump(triggers={TRIGGER: {"actions": actions}}))
     assert left_out == [f"trigger 01000001, {action['action']}: {why}"]
     assert _trigger(text)[-2:] == ["Actions:", "\t0: Nothing"]
+
+
+def test_a_track_has_the_key_of_our_list() -> None:
+    actions = [{"action": "play-music", "theme": "tmarch"}]
+    text, left_out = _converted(_dump(triggers={TRIGGER: {"actions": actions}}))
+    assert left_out == []
+    assert _trigger(text)[-3:] == ["Actions:", "\t0: PlayMusic", "\t\tMusic: tmarch01"]
 
 
 def test_a_sound_and_a_speech_that_no_action_plays_any_more_aren_t_written() -> None:
@@ -566,6 +616,24 @@ def test_only_teams_that_something_makes_and_their_scripts_are_written() -> None
     text, left_out = _converted(dump)
     assert left_out == ["team 01000011: nothing makes it"]
     assert text == _converted(DUMP)[0]
+
+
+def test_the_scripts_that_a_followed_one_changes_to_are_written_too() -> None:
+    """Those that these change to as well, even in a circle, but none that only one without a team does."""
+    goes_to = {SCRIPT: "01000021", "01000021": "01000022", "01000022": SCRIPT, "01000023": "01000024"}
+    dump = _dump()
+    for name in (*goes_to, "01000024"):
+        dump["scripts"][name] = {"name": "", "steps": []}
+    for name, other in goes_to.items():
+        dump["scripts"][name]["steps"] = [{"step": "change-script", "script": other}]
+    text, left_out = _converted(dump)
+    assert left_out == []
+    scripts = _block(text, "World", "MissionTeams", "Scripts")
+    assert [line for line in scripts if not line.startswith("\t")] == [
+        "01000020:",
+        "01000021:",
+        "01000022:",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -679,6 +747,16 @@ def test_a_house_s_habits_are_fields_of_their_own() -> None:
         "SellsBuildings: true",
         "FiresSuperweapons: true",
     ]
+
+
+@pytest.mark.parametrize(("house", "is_named"), [("Red Base", True), ("Blue", True), ("Blue", False)])
+def test_a_house_that_the_player_commands_does_nothing_by_itself(house: str, is_named: bool) -> None:
+    """Its units stand as the player's own do, whatever the map gives it for a computer. Not every map says
+    of the player's own house that they command it."""
+    changes = {"player": is_named, "automatic": ["Production", "GuardArea"]}
+    text, _ = _converted(_dump(houses={house: changes}))
+    lines = _block(text, "World", "MissionHouses", "Houses", house)
+    assert [line for line in lines if line.endswith(": true")] == []
 
 
 def test_a_house_builds_its_base_in_the_order_of_its_plan() -> None:
@@ -902,8 +980,8 @@ def _two_houses(dump: dict[str, Any]) -> None:
             id="a-sidebar-s-tab",
         ),
         pytest.param(
-            lambda dump: dump["houses"]["Blue"].update(automatic=["Sings"]),
-            "house Blue: no field stands for Sings",
+            lambda dump: dump["houses"]["Red Base"].update(automatic=["Sings"]),
+            "house Red Base: no field stands for Sings",
             id="a-habit",
         ),
         pytest.param(
@@ -994,7 +1072,7 @@ def test_a_team_of_an_ai_trigger_that_is_on_but_left_out_is_named_too() -> None:
 def test_the_postures_are_those_of_our_sources() -> None:
     source = (m.MISSIONS / "Posture.cs").read_text(encoding="utf-8")
     names = re.findall(r"^\t\t(\w+),?$", source, re.MULTILINE)
-    assert {re.sub(r"(?<=[a-z])(?=[A-Z])", "-", name).lower() for name in names} == m.POSTURES
+    assert {re.sub(r"(?<=[a-z])(?=[A-Z])", "-", name).lower() for name in names} == set(m.POSTURES.values())
 
 
 def test_the_classes_there_are_come_from_our_sources(tmp_path: pathlib.Path) -> None:
@@ -1023,6 +1101,7 @@ def repo(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Pat
     (tmp_path / "triggers.json").write_text(json.dumps(DUMP), encoding="utf-8")
     (tmp_path / "soundmd.ini").write_text(SOUNDS, encoding="utf-8")
     (tmp_path / "evamd.ini").write_text(SPEECHES, encoding="utf-8")
+    (tmp_path / "thememd.ini").write_text(THEMES, encoding="utf-8")
     return tmp_path
 
 
@@ -1044,10 +1123,11 @@ def test_the_command_writes_the_file(repo: pathlib.Path, capsys: pytest.CaptureF
 
 
 def test_the_announcer_is_the_side_s_and_the_lists_may_lie_elsewhere(repo: pathlib.Path) -> None:
-    for name in ("soundmd.ini", "evamd.ini"):
+    lists = {"--sounds": "soundmd.ini", "--speeches": "evamd.ini", "--themes": "thememd.ini"}
+    for name in lists.values():
         (repo / name).rename(repo / f"other-{name}")
-    sounds, speeches = str(repo / "other-soundmd.ini"), str(repo / "other-evamd.ini")
-    assert _run(repo, "--sounds", sounds, "--speeches", speeches, side="Russian") == 0
+    elsewhere = [word for option, name in lists.items() for word in (option, str(repo / f"other-{name}"))]
+    assert _run(repo, *elsewhere, side="Russian") == 0
     text = (repo / "mods/yr/maps/campaign/t/triggers.yaml").read_text(encoding="utf-8")
     assert "\t\t\tTReady: trus01.wav\n" in text
 
@@ -1086,6 +1166,9 @@ def test_the_command_allows_what_isn_t_played_yet_only_when_told(
         ),
         pytest.param(json.dumps(_dump(teams={TEAM: {"flags": ["Sings"]}})), "Sings", id="an-unknown-flag"),
         pytest.param(
+            json.dumps({**DUMP, "basic": {}}), "gives its player the house None", id="nobody-s-house"
+        ),
+        pytest.param(
             json.dumps(_dump(houses={"Blue:Two": {**DUMP["houses"]["Blue"], "country": "Two"}})),
             "Blue:Two",
             id="what-yaml-can-t-hold",
@@ -1117,7 +1200,7 @@ def test_a_file_that_can_t_be_written_is_an_error(
     assert capsys.readouterr().err.startswith(f"error: {repo / 'mods/yr/maps/campaign/t/triggers.yaml'}: ")
 
 
-@pytest.mark.parametrize("file", ["triggers.json", "soundmd.ini", "evamd.ini"])
+@pytest.mark.parametrize("file", ["triggers.json", "soundmd.ini", "evamd.ini", "thememd.ini"])
 def test_a_file_that_isn_t_there_is_an_error(
     repo: pathlib.Path, capsys: pytest.CaptureFixture[str], file: str
 ) -> None:

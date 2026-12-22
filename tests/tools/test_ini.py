@@ -140,6 +140,14 @@ def test_missing_keys() -> None:
     assert _parse("[A]\nX=1\n").section("B") is None
 
 
+def test_a_key_lists_names_between_commas() -> None:
+    section = _parse("[A]\nX= one,Two ,, three,\nY=\n").section("A")
+    assert section is not None
+    assert section.names("x") == ["one", "Two", "three"]
+    assert section.names("Y") == []
+    assert section.names("Z") == []
+
+
 def test_type_lists_keep_order_and_drop_repeats() -> None:
     parsed = _parse("[InfantryTypes]\n1=TINFANTRY\n2=TSCOUT\n3=tinfantry\n0=TPET\n")
     assert parsed.type_list("InfantryTypes") == ["TINFANTRY", "TSCOUT", "TPET"]

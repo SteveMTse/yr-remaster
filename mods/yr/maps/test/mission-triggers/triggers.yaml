@@ -13,6 +13,11 @@ World:
 			33: 70,8
 			34: 144,-22
 			35: 44,23
+			36: 168,-34
+			37: 156,-68
+			38: 136,-97
+			39: 136,-88
+			40: 85,-3
 		Tags:
 			gate:
 				Repeat: Always
@@ -118,21 +123,40 @@ World:
 						Events:
 							0: Destroyed
 						Actions:
-					prize-untouched:
+					prize-by-foe:
+						Events:
+							0: DestroyedByAnyone
+						Actions:
+					prize-not-used-up:
 						Events:
 							0: DestroyedNotInfiltrated
 						Actions:
-			seized:
+			captor:
 				Repeat: Always
-				Actors: SeizedYard
+				Actors: Captor
 				Triggers:
-					seized-gone:
+					captor-gone:
 						Events:
 							0: Destroyed
 						Actions:
-					seized-untouched:
+					captor-not-used-up:
 						Events:
 							0: DestroyedNotInfiltrated
+						Actions:
+			secured:
+				Repeat: Always
+				Actors: Secured
+				Triggers:
+					secured-by-red:
+						Events:
+							0: EnteredBy
+								House: Red
+						Actions:
+							0: DisableTrigger
+								Trigger: secured-gone
+					secured-gone:
+						Events:
+							0: Destroyed
 						Actions:
 			vault:
 				Repeat: Always
@@ -156,9 +180,189 @@ World:
 						Events:
 							0: Destroyed
 						Actions:
-					vault-untouched:
+					vault-not-used-up:
 						Events:
 							0: DestroyedNotInfiltrated
+						Actions:
+			thief:
+				Repeat: Always
+				Actors: Thief
+				Triggers:
+					thief-gone:
+						Events:
+							0: Destroyed
+						Actions:
+					thief-not-used-up:
+						Events:
+							0: DestroyedNotInfiltrated
+						Actions:
+			controlled:
+				Repeat: Always
+				Actors: Controlled
+				Triggers:
+					controlled-gone:
+						Events:
+							0: Destroyed
+						Actions:
+					controlled-by-foe:
+						Events:
+							0: DestroyedByAnyone
+						Actions:
+					controlled-not-used-up:
+						Events:
+							0: DestroyedNotInfiltrated
+						Actions:
+					controlled-given:
+						Events:
+						Actions:
+							0: ChangeHouse
+								House: Keeper
+			keeper-gives-all:
+				Triggers:
+					keeper-gives-all:
+						House: Keeper
+						Events:
+						Actions:
+							0: AllChangeHouse
+								House: Red
+			giver-gives-all:
+				Triggers:
+					giver-gives-all:
+						House: Giver
+						Events:
+						Actions:
+							0: AllChangeHouse
+								House: Dim
+			taxis:
+				Repeat: Always
+				Triggers:
+					taxi-gone:
+						Events:
+							0: Destroyed
+						Actions:
+			taxis-come:
+				Repeat: Always
+				Triggers:
+					taxis-come:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: taxis
+			ruts:
+				Cells: 81,-6
+				Triggers:
+					rutted:
+						Events:
+							0: EnteredBy
+								House: Red
+						Actions:
+			ruts-come:
+				Triggers:
+					ruts-come:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: ruts
+			yard:
+				Repeat: Always
+				Triggers:
+					yard-gone:
+						Events:
+							0: Destroyed
+						Actions:
+					yard-by-red:
+						Events:
+							0: EnteredBy
+								House: Red
+						Actions:
+			settlers-come:
+				Repeat: Always
+				Triggers:
+					settlers-come:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: settlers
+			taken-rider:
+				Repeat: Always
+				Actors: TakenRider
+				Triggers:
+					taken-rider-gone:
+						Events:
+							0: Destroyed
+						Actions:
+			given-car:
+				Repeat: Always
+				Actors: GivenCar
+				Triggers:
+					car-given:
+						Events:
+						Actions:
+							0: ChangeHouse
+								House: Keeper
+			raiders:
+				Repeat: Always
+				Triggers:
+					raider-gone:
+						Events:
+							0: Destroyed
+						Actions:
+			raiders-come:
+				Repeat: Always
+				Triggers:
+					raiders-come:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: raiders
+			own-raiders:
+				Repeat: Always
+				Triggers:
+					own-raider-gone:
+						Events:
+							0: Destroyed
+						Actions:
+			own-raiders-come:
+				Repeat: Always
+				Triggers:
+					own-raiders-come:
+						Events:
+						Actions:
+							0: RevealAround
+								Waypoint: 39
+							1: Reinforce
+								Team: own-raiders
+			dominated:
+				Repeat: Always
+				Actors: Dominated
+				Triggers:
+					dominated-gone:
+						Events:
+							0: Destroyed
+						Actions:
+			reds-puppet:
+				Repeat: Always
+				Actors: RedsPuppet
+				Triggers:
+					reds-puppet-gone:
+						Events:
+							0: Destroyed
+						Actions:
+			dominants-puppet:
+				Repeat: Always
+				Actors: DominantsPuppet
+				Triggers:
+					dominants-puppet-gone:
+						Events:
+							0: Destroyed
+						Actions:
+			rider:
+				Repeat: Always
+				Actors: Rider
+				Triggers:
+					rider-gone:
+						Events:
+							0: Destroyed
 						Actions:
 			nest:
 				Repeat: Always
@@ -182,7 +386,7 @@ World:
 						Events:
 							0: Destroyed
 						Actions:
-					nest-untouched:
+					nest-not-used-up:
 						Events:
 							0: DestroyedNotInfiltrated
 						Actions:
@@ -232,7 +436,7 @@ World:
 						Events:
 							0: DestroyedByAnyone
 						Actions:
-					slain-untouched:
+					slain-not-used-up:
 						Events:
 							0: DestroyedNotInfiltrated
 						Actions:
@@ -248,7 +452,7 @@ World:
 						Events:
 							0: DestroyedByAnyone
 						Actions:
-					suicide-untouched:
+					suicide-not-used-up:
 						Events:
 							0: DestroyedNotInfiltrated
 						Actions:
@@ -264,7 +468,7 @@ World:
 						Events:
 							0: DestroyedByAnyone
 						Actions:
-					sold-untouched:
+					sold-not-used-up:
 						Events:
 							0: DestroyedNotInfiltrated
 						Actions:
@@ -280,7 +484,7 @@ World:
 						Events:
 							0: DestroyedByAnyone
 						Actions:
-					vanished-untouched:
+					vanished-not-used-up:
 						Events:
 							0: DestroyedNotInfiltrated
 						Actions:
@@ -314,6 +518,30 @@ World:
 				Actors: Mover
 				Triggers:
 					mover-gone:
+						Events:
+							0: Destroyed
+						Actions:
+			camper:
+				Repeat: Always
+				Actors: Camper
+				Triggers:
+					camper-gone:
+						Events:
+							0: Destroyed
+						Actions:
+			held:
+				Repeat: Always
+				Actors: HeldBunker
+				Triggers:
+					held-gone:
+						Events:
+							0: Destroyed
+						Actions:
+			holder:
+				Repeat: Always
+				Actors: BunkersHolder
+				Triggers:
+					holder-gone:
 						Events:
 							0: Destroyed
 						Actions:
@@ -390,6 +618,12 @@ World:
 						Events:
 							0: BuildingsDestroyed
 								Count: 2
+						Actions:
+					nobodys-buildings:
+						House: Creeps
+						Events:
+							0: BuildingsDestroyed
+								Count: 1
 						Actions:
 			fading:
 				Repeat: Always
@@ -501,6 +735,14 @@ World:
 							0: CreateCrate
 								Crate: Money
 								Waypoint: 30
+			unit-crate:
+				Triggers:
+					unit-crate-comes:
+						Events:
+						Actions:
+							0: CreateCrate
+								Crate: Unit
+								Waypoint: 30
 			blast:
 				Repeat: Always
 				Triggers:
@@ -518,9 +760,13 @@ World:
 						Actions:
 							0: ChangeHouse
 								House: Friend
+					gifts-gone:
+						Events:
+							0: Destroyed
+						Actions:
 			doomed:
 				Repeat: Always
-				Actors: DoomedA, DoomedB
+				Actors: DoomedA, DoomedB, DoomedLamp, DoomedPlant
 				Triggers:
 					doomed-die:
 						Events:
@@ -902,6 +1148,16 @@ World:
 				Steps:
 					0: Guard
 						Tenths: 100
+			settles:
+				Steps:
+					0: Deploy
+					1: Guard
+						Tenths: 100
+			raids:
+				Steps:
+					0: AttackBuildingAt
+						Waypoint: 39
+					1: DeleteTeam
 		Types:
 			late:
 				House: Blue
@@ -909,3 +1165,33 @@ World:
 				Script: stays
 				Waypoint: 35
 				Tag: late
+			taxis:
+				House: Blue
+				Members: taxi, taxi
+				Script: stays
+				Waypoint: 36
+				Tag: taxis
+			ruts:
+				House: Strider
+				Members: taxi
+				Script: stays
+				Waypoint: 40
+				Tag: ruts
+			settlers:
+				House: Strider
+				Members: amcv
+				Script: settles
+				Waypoint: 37
+				Tag: yard
+			raiders:
+				House: Strider
+				Members: engineer, engineer
+				Script: raids
+				Waypoint: 38
+				Tag: raiders
+			own-raiders:
+				House: Tester
+				Members: engineer, engineer
+				Script: raids
+				Waypoint: 38
+				Tag: own-raiders

@@ -6,8 +6,8 @@ Example:
     python3 tools/import/mission_data.py --side Allied generated/missions/tmission/triggers.json \\
         mods/yr/maps/campaign/tmission/triggers.yaml
 
-prints a line for each thing that can't play and is left out, then the file that it wrote. It looks the sounds
-and the speeches up in the lists that `make import` extracted from the player's files.
+prints a line for each thing that can't play and is left out, then the file that it wrote. It looks up the
+sounds, the speeches and the music in the lists that `make import` extracted from the player's files.
 
 Exit codes: 0, the file is written; 1, the dump or a list can't be read or holds what the rules can't, or the
 file can't be written; 2, the command line is wrong, or git could track the output.
@@ -30,7 +30,8 @@ from conversions import ConversionError
 from csf_to_fluent import fluent_key
 from ini import IniError, read_ini
 from miniyaml import MiniYamlError, Node, Tree, render
-from mission_sounds import SIDES, SoundLists, sound_nodes, speech_nodes
+from mission_rules import MissionRulesError, played_house
+from mission_sounds import SIDES, SoundLists, music_keys, sound_nodes, speech_nodes
 from output_paths import OutputPathError, check_output_path, write_atomically
 from triggers_dump import ANYONE, TYPES, load_types
 
@@ -46,7 +47,11 @@ FACINGS = ("north", "north-east", "east", "south-east", "south", "south-west", "
 SIGNS = {"<": None, "<=": "AtMost", "=": "Exactly", ">=": "AtLeast", ">": "More", "!=": "Not"}
 MIND_CONTROLLED = {1: "Recruit", 2: "Grind", 3: "BioReactor", 4: "Hunt"}
 OWNERS = frozenset(("enemy-owns", "neutral-owns", "owner-owns"))  # the conditions that ask who owns a type
-POSTURES = frozenset(("area-guard", "guard", "harmless", "hunt", "sleep", "sticky"))  # those that ours have
+# The posture of ours for each that a unit can take up. One that stops or waits does no more than one asleep.
+POSTURES = {
+    **{word: word for word in ("area-guard", "guard", "harmless", "hunt", "sleep", "sticky")},
+    **dict.fromkeys(("stop", "wait"), "sleep"),
+}
 EDGES = ("North", "East", "South", "West")
 TABLES = ("houses", "variables", "waypoints", "triggers", "tags", "teams", "scripts", "ai-triggers")
 ANY_GROUP = -2
@@ -61,6 +66,7 @@ FIELDS = {
     "rectangle": "Bounds",
     "superweapon": "Power",
     "tech-level": "Level",
+    "theme": "Music",
     "time": "Tenths",
 }
 
@@ -126,11 +132,12 @@ class Parts:
     ai_triggers: Things
     sounds: Tree
     speeches: Tree
+    music: dict[str, str]  # the key in our list of each track that an action names
 
 
 def convert(dump: Thing, lists: SoundLists, played: frozenset[str] | None = None) -> MissionRules:
-    """The rules for a dump, its sounds and speeches from `lists`. With `played`, the names of the classes
-    that there are, an event, action or step without a class becomes a `NotPlayed` that says its name."""
+    """The rules for a dump, its sounds, speeches and music from `lists`. With `played`, the names of the
+    classes that there are, an event, action or step without one becomes a `NotPlayed` that says its name."""
     left_out: list[str] = []
     try:
         for table in TABLES:
@@ -149,6 +156,7 @@ def select_parts(dump: Thing, lists: SoundLists, left_out: list[str]) -> Parts:
     """The parts of a mission that play; what can't is noted in `left_out`."""
     triggers, tags = select_triggers(dump, left_out)
     teams = {name: team for name, team in dump["teams"].items() if team["members"]}
+    music = music_keys(_named(triggers, "theme"), lists.themes)
     known = {
         "trigger": triggers,
         "tag": tags,
@@ -156,6 +164,7 @@ def select_parts(dump: Thing, lists: SoundLists, left_out: list[str]) -> Parts:
         "waypoint": dump["waypoints"],
         "sound": sound_nodes(_named(triggers, "sound"), lists.sounds),
         "speech": speech_nodes(_named(triggers, "speech"), lists.speeches, lists.side),
+        "theme": music,
     }
     triggers = {
         name: {**trigger, "actions": _select_actions(name, trigger["actions"], known, left_out)}
@@ -175,7 +184,7 @@ def select_parts(dump: Thing, lists: SoundLists, left_out: list[str]) -> Parts:
         f"team {name}: nothing makes it" for name in teams if name not in made and name not in switched_off
     )
     teams = {name: team for name, team in teams.items() if name in made}
-    followed = {team["script"] for team in teams.values()}
+    followed = _followed_scripts(teams, dump["scripts"])
     scripts: Things = {
         name: {**script, "steps": _select_steps(name, script["steps"], dump["waypoints"], left_out)}
         for name, script in dump["scripts"].items()
@@ -183,7 +192,18 @@ def select_parts(dump: Thing, lists: SoundLists, left_out: list[str]) -> Parts:
     }
     sounds = sound_nodes(_named(triggers, "sound"), lists.sounds)
     speeches = speech_nodes(_named(triggers, "speech"), lists.speeches, lists.side)
-    return Parts(triggers, tags, teams, scripts, ai_triggers, sounds, speeches)
+    return Parts(triggers, tags, teams, scripts, ai_triggers, sounds, speeches, music)
+
+
+def _followed_scripts(teams: Things, scripts: Things) -> set[str]:
+    """The scripts that teams follow: each team's own, and whichever a step of one of these changes to."""
+    followed: set[str] = set()
+    ahead = {team["script"] for team in teams.values()} & scripts.keys()
+    while ahead:
+        followed |= ahead
+        steps = [step for name in ahead for step in scripts[name]["steps"]]
+        ahead = {step["script"] for step in steps if "script" in step} - followed
+    return followed
 
 
 def _named(triggers: Things, kind: str) -> list[str]:
@@ -192,7 +212,8 @@ def _named(triggers: Things, kind: str) -> list[str]:
 
 
 def select_triggers(dump: Thing, left_out: list[str]) -> tuple[Things, dict[str, list[str]]]:
-    """The triggers that play, and the tags that lead to one."""
+    """The triggers that play, and the tags that lead to one. Nobody ever has a building that no rules
+    describe, so a trigger that waits for one plays only if another forces it."""
     chains = _chains(dump["tags"], dump["triggers"], left_out)
     led_to = {trigger for chain in chains.values() for trigger in chain}
     forced = {
@@ -201,14 +222,19 @@ def select_triggers(dump: Thing, left_out: list[str]) -> tuple[Things, dict[str,
         for action in trigger["actions"]
         if action["action"] == "force-trigger"
     }
+    undescribed = dump["missing"].get("buildings", [])
     triggers: Things = {}
     for name, trigger in dump["triggers"].items():
+        never = _awaited_buildings(trigger).intersection(undescribed)
+        events = [] if never else trigger["events"]
         if name not in led_to:
             left_out.append(f"trigger {name}: no tag leads to it")
         elif not trigger["difficulties"]:
             left_out.append(f"trigger {name}: it exists in no difficulty")
-        elif trigger["events"] or name in forced:
-            triggers[name] = trigger
+        elif events or name in forced:
+            triggers[name] = {**trigger, "events": events}
+        elif never:
+            left_out.append(f"trigger {name}: it waits for {min(never)}, which no rules describe")
         elif trigger["actions"]:
             raise MissionDataError(f"trigger {name}: it waits for nothing, so nothing would set it off")
         else:
@@ -217,6 +243,15 @@ def select_triggers(dump: Thing, left_out: list[str]) -> tuple[Things, dict[str,
     tags = {tag: [trigger for trigger in chain if trigger in triggers] for tag, chain in chains.items()}
     left_out.extend(f"tag {tag}: it has no trigger" for tag, chain in tags.items() if not chain)
     return triggers, {tag: chain for tag, chain in tags.items() if chain}
+
+
+def _awaited_buildings(trigger: Thing) -> set[str]:
+    """The kinds of building of which a house must have one before the trigger springs."""
+    return {
+        event["building"]
+        for event in trigger["events"]
+        if event["event"] in ("building-built", "building-exists")
+    }
 
 
 def _chains(tags: Things, triggers: Things, left_out: list[str]) -> dict[str, list[str]]:
@@ -370,7 +405,7 @@ class RulesWriter:
     def _trigger(self, name: str) -> Node:
         trigger = self._parts.triggers[name]
         node = _node(
-            Name=_writable(trigger["name"]),
+            Name=_trimmed(trigger["name"]),
             House=self._houses.get(folded(trigger["house"])),
             Enabled="false" if trigger["disabled"] else None,
             Difficulties=_difficulties_field(trigger),
@@ -382,7 +417,7 @@ class RulesWriter:
     def _script(self, name: str) -> Node:
         script = self._parts.scripts[name]
         return _node(
-            Name=_writable(script["name"]), Steps=self._acts("step", script["steps"], f"script {name}")
+            Name=_trimmed(script["name"]), Steps=self._acts("step", script["steps"], f"script {name}")
         )
 
     def _team(self, name: str) -> Node:
@@ -394,7 +429,7 @@ class RulesWriter:
         # A team of any group recruits from every group, which is what the flag asks for.
         flags = [*team["flags"], "Recruiter"] if team["group"] == ANY_GROUP else team["flags"]
         return _node(
-            Name=_writable(team["name"]),
+            Name=_trimmed(team["name"]),
             House=None if team["house"] is None else self._house_of(team["house"], holder),
             Members=", ".join(kind.lower() for kind, count in team["members"] for _ in range(count)),
             Script=team["script"],
@@ -424,13 +459,14 @@ class RulesWriter:
             str(number): Node(kind.lower(), {"Cell": Node(self._cell(x, y), {})})
             for number, (kind, x, y) in enumerate(house["base"])
         }
+        # What the player commands does nothing by itself. A map may leave out that they command their own.
+        is_commanded = house["player"] or name == played_house(self._dump)
         return _node(
             Cash=_number_field((house["credits"] or 0) * 100),
             TechLevel=_number_field(house["tech-level"]),
             Edge=None if edge == "North" else edge,
             Base=_tree(base),
-            IsPlayed=_yes_field(house["player"]),
-            **_wishes(HABITS, house["automatic"], f"house {name}"),
+            **_wishes(HABITS, () if is_commanded else house["automatic"], f"house {name}"),
         )
 
     def _ai_trigger(self, name: str) -> Node:
@@ -442,7 +478,7 @@ class RulesWriter:
         weight, least, most = (int(weight) for weight in trigger["weights"])
         asks_who_owns = trigger["condition"] in OWNERS
         return _node(
-            Name=_writable(trigger["name"]),
+            Name=_trimmed(trigger["name"]),
             House=None if trigger["house"] == ANYONE else self._house_of(trigger["house"], holder),
             Teams=", ".join(trigger["teams"]),
             TechLevel=_number_field(trigger["tech-level"]),
@@ -498,9 +534,12 @@ class RulesWriter:
             if value not in range(len(SIDEBAR_TABS)):
                 raise MissionDataError(f"{holder}: the sidebar has no tab {value}")
             return SIDEBAR_TABS[value]
+        if kind == "theme":
+            return self._parts.music[value]
         if kind == "type" and isinstance(value, int):
             raise MissionDataError(f"{holder}: a type is known by its name, not as number {value}")
-        return _joined(value) if kind in self._worded else _plain(kind, value)
+        word = POSTURES[value] if kind == "mission" else value
+        return _joined(word) if kind in self._worded else _plain(kind, value)
 
     def _house_of(self, country: str | None, holder: str) -> str:
         """The house of the country that `holder` names."""
@@ -574,9 +613,9 @@ def _joined(name: str) -> str:
     return "".join("AI" if word == "ai" else word.capitalize() for word in name.split("-"))
 
 
-def _writable(name: str | None) -> str | None:
-    """A thing's name without what YAML can't hold, if something is left of it."""
-    return (name or "").replace("#", "").strip() or None
+def _trimmed(name: str | None) -> str | None:
+    """A thing's name without its outer blanks, which YAML can't hold, if something is left of it."""
+    return (name or "").strip() or None
 
 
 def folded(country: str | None) -> str:
@@ -636,6 +675,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="the list of the speeches (default: generated/extract/evamd.ini)",
     )
     parser.add_argument(
+        "--themes",
+        type=pathlib.Path,
+        metavar="INI",
+        default=EXTRACTED / "thememd.ini",
+        help="the list of the music (default: generated/extract/thememd.ini)",
+    )
+    parser.add_argument(
         "--allow-missing",
         action="store_true",
         help="write an event, action or step that no class plays yet as NotPlayed, with its name",
@@ -650,7 +696,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     try:
-        lists = SoundLists(read_ini(args.sounds), read_ini(args.speeches), args.side)
+        lists = SoundLists(read_ini(args.sounds), read_ini(args.speeches), read_ini(args.themes), args.side)
         dump = json.loads(args.dump.read_text(encoding="utf-8"))
         if not isinstance(dump, dict):
             raise MissionDataError("the dump is no table")
@@ -663,6 +709,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         json.JSONDecodeError,
         MiniYamlError,
         MissionDataError,
+        MissionRulesError,
         OSError,
     ) as error:
         print(f"error: {args.dump}: {error}", file=sys.stderr)

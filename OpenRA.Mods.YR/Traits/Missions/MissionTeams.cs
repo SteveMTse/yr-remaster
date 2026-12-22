@@ -41,6 +41,10 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("How many cells from the middle of an enemy's base a team gathers.")]
 		public readonly int SafeDistance = 12;
 
+		[Desc("For how many ticks a unit that is teleported may take to end what it can't break off. After that it stays",
+			"where it is.")]
+		public readonly int TeleportPatience = 750;
+
 		[FieldLoader.Require]
 		[ActorReference(typeof(ParaDropInfo))]
 		[Desc("The plane that reinforcements jump from.")]
@@ -101,6 +105,7 @@ namespace OpenRA.Mods.YR.Traits
 			Info = info;
 			World = self.World;
 			Mission = self.Trait<MissionTriggers>();
+			Teleports = new MissionTeleports(this);
 			types = info.Types.ToDictionary(t => t.Id);
 			scripts = info.Scripts.ToDictionary(s => s.Id);
 		}
@@ -108,10 +113,19 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>The teams there are, the oldest first.</summary>
 		public IReadOnlyList<MissionTeam> Teams => teams;
 
+		/// <summary>The units that a trigger has stand elsewhere at once.</summary>
+		public MissionTeleports Teleports { get; }
+
 		/// <summary>What the rules say of a type of team.</summary>
 		public MissionTeamInfo Type(string id)
 		{
 			return types[id];
+		}
+
+		/// <summary>What the rules say of a script.</summary>
+		public MissionScriptInfo Script(string id)
+		{
+			return scripts[id];
 		}
 
 		/// <summary>Has a house make a team of a type, of the units that it has first.</summary>
@@ -181,7 +195,7 @@ namespace OpenRA.Mods.YR.Traits
 		/// </summary>
 		public void TakeOver(MissionTeam team, Actor unit)
 		{
-			if (!unit.IsInWorld || unit.IsDead || unit.Owner != team.Owner || team.Owner == Mission.Human)
+			if (!unit.IsInWorld || unit.IsDead || unit.Owner != team.Owner || Mission.Houses.IsPersons(team.Owner))
 				return;
 
 			var actor = unit.Trait<MissionActor>();
@@ -207,8 +221,11 @@ namespace OpenRA.Mods.YR.Traits
 			}
 		}
 
-		/// <summary>Puts a unit that goes by ground on the free cell nearest to one; it stays where it is if none is near.</summary>
-		public void SetDown(Actor unit, CPos cell)
+		/// <summary>
+		/// Puts a unit that goes by ground or water on the free cell nearest to one, and returns whether there is one near: it
+		/// stays where it is if not.
+		/// </summary>
+		public bool SetDown(Actor unit, CPos cell)
 		{
 			var position = unit.Trait<IPositionable>();
 			foreach (var near in World.Map.FindTilesInCircle(cell, Info.ArrivalRange))
@@ -218,8 +235,10 @@ namespace OpenRA.Mods.YR.Traits
 					continue;
 
 				position.SetPosition(unit, near, subCell);
-				return;
+				return true;
 			}
+
+			return false;
 		}
 
 		/// <summary>Whether an actor is as near a cell as a team needs its members to come.</summary>
@@ -231,6 +250,8 @@ namespace OpenRA.Mods.YR.Traits
 
 		void ITick.Tick(Actor self)
 		{
+			Teleports.Tick();
+
 			var recruits = --recruitTicks <= 0;
 			if (recruits)
 				recruitTicks = Info.RecruitInterval;
@@ -250,7 +271,8 @@ namespace OpenRA.Mods.YR.Traits
 				if (recruits)
 					Recruit(team);
 
-				team.Tick();
+				if (!Teleports.HoldsUp(team))
+					team.Tick();
 			}
 
 			for (var i = teams.Count - 1; i >= 0; i--)
@@ -268,12 +290,9 @@ namespace OpenRA.Mods.YR.Traits
 		void INotifyOtherProduction.UnitProducedByOther(
 			Actor self, Actor producer, Actor produced, string productionType, TypeDictionary init)
 		{
-			// What a person builds is theirs to order about.
-			if (produced.Owner == Mission.Human)
-			{
-				produced.TraitOrDefault<MissionActor>()?.LeaveToPerson();
+			// What a person builds isn't meant for a team, though one may take it as it does any other unit of theirs.
+			if (Mission.Houses.IsPersons(produced.Owner))
 				return;
-			}
 
 			var type = produced.Info.Name;
 			var team = teams.FirstOrDefault(t => t.Owner == produced.Owner && t.Lacking.Contains(type));
@@ -300,7 +319,8 @@ namespace OpenRA.Mods.YR.Traits
 			unit.QueueActivity(new CallFunc(() => Send(unit, step)));
 		}
 
-		void ShowChronosphere(WPos position)
+		/// <summary>Shows the chronosphere flash at a position.</summary>
+		public void ShowChronosphere(WPos position)
 		{
 			World.Add(new SpriteEffect(
 				position, World, Info.ChronosphereImage, Info.ChronosphereSequence, Info.ChronospherePalette));
@@ -311,7 +331,7 @@ namespace OpenRA.Mods.YR.Traits
 		MissionTeam Add(string type, Player owner, bool startsWhenFull)
 		{
 			var info = types[type];
-			var script = info.Script == null ? null : scripts[info.Script];
+			var script = info.Script == null ? null : Script(info.Script);
 			var team = new MissionTeam(info, script, Mission.State, owner, this, startsWhenFull);
 			teams.Add(team);
 			return team;
@@ -320,7 +340,8 @@ namespace OpenRA.Mods.YR.Traits
 		// The nearest to the team's waypoint come first, or the oldest if it has none.
 		void Recruit(MissionTeam team)
 		{
-			if (team.Lacking.Count == 0)
+			// As in Red Alert's source, one of a person's house takes nobody more once it has begun its script.
+			if (team.Lacking.Count == 0 || (team.HasStarted && Mission.Houses.IsPersons(team.Owner)))
 				return;
 
 			var recruits = World.ActorsWithTrait<MissionActor>()

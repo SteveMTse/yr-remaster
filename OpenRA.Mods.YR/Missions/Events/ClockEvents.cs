@@ -66,6 +66,15 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
+	[Desc("It is always met.")]
+	public sealed class AtOnceEvent : MissionEvent
+	{
+		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		{
+			return true;
+		}
+	}
+
 	[Desc("The mission has lasted so long.")]
 	public sealed class MissionTimeElapsedEvent : MissionEvent
 	{

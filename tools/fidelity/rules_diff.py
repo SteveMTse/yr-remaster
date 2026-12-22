@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+from builders import builder_findings
 from compare import diff_actor_tree, diff_weapon_tree
 from effective import EffectiveRules
 from findings import Finding, Verdict
@@ -47,10 +48,11 @@ def diff_rules(
 
     The import runs in-process (`import_with_art`, which takes `drawn_from_art` as the importer's `--art-list`
     gives it) on our hand-written rules, `actors` and `weapons`, with the order in which the engine merged
-    their keys, `own`, and its trees are compared with `effective`. Then come the keys the sections leave out,
-    looked up in the `loaded` rules, which have the import merged in; the keys the import left unused; the
-    types it found no discount trait on; the types and weapons without one of ours; and the values it couldn't
-    convert. A weapon that the import makes, as it does for a gattling's stage, counts as ours from there on.
+    their keys, `own`, and its trees are compared with `effective`, as are the countries that may build each
+    type (builders.py). Then come the keys the sections leave out, looked up in the `loaded` rules, which have
+    the import merged in; the keys the import left unused; the types it found no discount trait on; the types
+    and weapons without one of ours; and the values it couldn't convert. A weapon that the import makes, as it
+    does for a gattling's stage, counts as ours from there on.
     """
     actor_tree, weapon_tree, summary = import_with_art(
         rules,
@@ -66,6 +68,7 @@ def diff_rules(
 
     findings = diff_actor_tree(actor_tree, effective)
     findings += diff_weapon_tree(weapon_tree, effective)
+    findings += builder_findings(rules, mapping.actor_lists, actors, effective)
     findings += left_out_keys(
         rules,
         mapping,

@@ -72,7 +72,7 @@ NodeCount=1
 01000002=2,11,0,1,61,2,0,TTANK
 01000003=0
 [Actions]
-01000001=3,56,0,0,0,0,0,0,A,80,1,01000010,0,0,0,0,H,99,7,THorn,0,0,0,0,H
+01000001=4,56,0,0,0,0,0,0,A,80,1,01000010,0,0,0,0,H,99,7,THorn,0,0,0,0,H,20,8,TWaltz,0,0,0,0,A
 01000002=1,1,0,0,0,0,0,0,A
 01000003=0
 [Tags]
@@ -143,6 +143,8 @@ World:
 							2: PlaySoundAt
 								Sound: THorn
 								Waypoint: 7
+							3: PlayMusic
+								Music: twaltz01
 			02000002:
 				Triggers:
 					01000002:
@@ -183,7 +185,6 @@ World:
 				Cash: 2500
 				TechLevel: 10
 				Edge: South
-				IsPlayed: true
 			Red Base:
 				Cash: 5000
 				TechLevel: 9
@@ -211,6 +212,7 @@ def test_a_map_becomes_rules_whose_classes_there_are(
         "ai.ini": "",
         "soundmd.ini": "[THorn]\nSounds=thorna\n",
         "evamd.ini": "",
+        "thememd.ini": "[Themes]\n1=TWaltz\n[TWaltz]\nSound=TWaltz01\n",
     }
     for name, text in files.items():
         (extract / name).write_text(text, encoding="cp1252")
@@ -221,8 +223,9 @@ def test_a_map_becomes_rules_whose_classes_there_are(
     arguments = [str(tmp_path / "tmission.map"), "--extract", str(extract), "--output", str(folder)]
     assert triggers_dump.main(arguments) == 0
 
-    lists = ["--sounds", str(extract / "soundmd.ini"), "--speeches", str(extract / "evamd.ini")]
-    assert mission_data.main([str(dump), str(rules), "--side", "Allied", "--allow-missing", *lists]) == 0
+    lists = {"--sounds": "soundmd.ini", "--speeches": "evamd.ini", "--themes": "thememd.ini"}
+    options = [text for option, name in lists.items() for text in (option, str(extract / name))]
+    assert mission_data.main([str(dump), str(rules), "--side", "Allied", "--allow-missing", *options]) == 0
 
     assert capsys.readouterr().out.splitlines() == [
         f"wrote {dump}",

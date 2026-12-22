@@ -23,9 +23,6 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		public readonly MissionTeamInfo Info;
 
-		/// <summary>The house that the team belongs to; null in a unit test.</summary>
-		public readonly Player Owner;
-
 		/// <summary>The mission's time and variables.</summary>
 		public readonly MissionState State;
 
@@ -35,7 +32,9 @@ namespace OpenRA.Mods.YR.Missions
 		/// <summary>The mission's tick in which the team was made.</summary>
 		public readonly int MadeAt;
 
-		readonly IReadOnlyList<MissionStep> steps;
+		/// <summary>The tag that the members carry, or null.</summary>
+		public readonly MissionTag Tag;
+
 		readonly bool startsWhenFull;
 		readonly List<Actor> members = new();
 		readonly List<string> lacking;
@@ -43,6 +42,7 @@ namespace OpenRA.Mods.YR.Missions
 		// What each member was taken as, null for one beside those that the type asks for. It may be something else by now.
 		readonly Dictionary<Actor, string> types = new();
 
+		IReadOnlyList<MissionStep> steps;
 		MissionStep step;
 		int next;
 
@@ -58,10 +58,14 @@ namespace OpenRA.Mods.YR.Missions
 			Owner = owner;
 			Teams = teams;
 			MadeAt = state.Now;
+			Tag = info.Tag != null ? state.TagForTeam(info.Tag) : null;
 			this.startsWhenFull = startsWhenFull;
 			steps = script?.Steps ?? Array.Empty<MissionStep>();
 			lacking = new List<string>(info.Members);
 		}
+
+		/// <summary>The house that the team belongs to; null in a unit test.</summary>
+		public Player Owner { get; private set; }
 
 		/// <summary>The members, in the order in which they joined.</summary>
 		public IReadOnlyList<Actor> Members => members;
@@ -90,6 +94,14 @@ namespace OpenRA.Mods.YR.Missions
 			lacking.Remove(type);
 			members.Add(member);
 			types.Add(member, type);
+			SetToWork(member);
+		}
+
+		/// <summary>Has a member begin its part of the step that the team is at, as if it had just come to it.</summary>
+		public void SetToWork(Actor member)
+		{
+			if (IsOver)
+				return;
 
 			IsCommanding = true;
 			step?.OnJoined(this, member);
@@ -125,6 +137,21 @@ namespace OpenRA.Mods.YR.Missions
 		public void JumpTo(int line)
 		{
 			next = line;
+		}
+
+		/// <summary>Has the team leave its script and go on with another, with the members that it has.</summary>
+		public void Follow(MissionScriptInfo script)
+		{
+			steps = script.Steps;
+			next = 0;
+		}
+
+		/// <summary>Has the team go over to another house with all its members, and on with its script as that house's.</summary>
+		public void GoOverTo(Player house)
+		{
+			Owner = house;
+			foreach (var member in members)
+				member.Trait<MissionActor>().GiveTo(house);
 		}
 
 		/// <summary>Counts what the team does as a success, for the AI trigger that had it made.</summary>

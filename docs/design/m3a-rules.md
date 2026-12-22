@@ -162,7 +162,8 @@ where the importer already reads the art rules.
   was made by after it is captured (`ProvidesPrerequisite.Factions`), so they can't
   express this. The player actor provides `player.allies` or `player.soviets` from the
   player's own faction, as the engine's D2K mod does for its houses, and the side-only
-  types require it.
+  types require it. Since M8 a country's own types ask for their country the same way
+  (D-219; docs/design/tech-buildings.md, "Countries").
 - **Allied dog, Soviet engineer.** `adog` inherits upstream's `dog` with its own image,
   weapon (`GoodTeeth`) and name; `dog` becomes the Soviet one, with `BadTeeth`.
   `sengineer` inherits `engineer` with its own voices and name, and `engineer` becomes the
@@ -175,8 +176,9 @@ where the importer already reads the art rules.
 - **Industrial plant.** `naindp` provides `industrialplant` while it is powered.
 - **Robot tank.** `garobo` provides `robotcontrol` while its owner's power is normal. `robo`
   has a `GrantConditionOnPrerequisite` for it, and without the condition its movement,
-  turret, attack and weapon pause. It doesn't inherit `^MindControllable`, and inherits
-  `^UntrainableVehicle`, since the original never promotes it. It hovers and crushes
+  turret, attack and weapon pause. It doesn't inherit `^MindControllable`. Whether it gains
+  experience comes from the import (D-151), which replaced the hand-written template
+  that took its ranks away. It hovers and crushes
   infantry, which needs a locomotor of its own (`hover`), whose speeds on each kind of land
   come from the import (D-145). Upstream has no way to switch a building
   off and no offline marker, so neither is in M3; both belong with M5's fidelity work.

@@ -50,7 +50,6 @@ Houses:
 				Cell: 60,44
 			1: nahand
 				Cell: 62,40
-		IsPlayed: true
 		GuardsArea: true
 		ReplacesMiners: true
 		Produces: true
@@ -114,7 +113,6 @@ AITriggers:
 			Assert.That(red.Edge, Is.EqualTo(MapEdge.East));
 			Assert.That(red.Base.Select(b => b.Type), Is.EqualTo(new[] { "gapowr", "nahand" }));
 			Assert.That(red.Base.Select(b => b.Cell), Is.EqualTo(new[] { new CPos(60, 44), new CPos(62, 40) }));
-			Assert.That(red.IsPlayed, Is.True);
 			Assert.That(red.GuardsArea, Is.True);
 			Assert.That(red.ReplacesMiners, Is.True);
 			Assert.That(red.Produces, Is.True);
@@ -135,7 +133,7 @@ AITriggers:
 
 			var habits = new[]
 			{
-				blue.IsPlayed, blue.GuardsArea, blue.ReplacesMiners, blue.Produces, blue.RepairsBuildings, blue.SellsBuildings,
+				blue.GuardsArea, blue.ReplacesMiners, blue.Produces, blue.RepairsBuildings, blue.SellsBuildings,
 				blue.FiresSuperweapons
 			};
 			Assert.That(habits, Is.All.False);
@@ -179,8 +177,8 @@ AITriggers:
 		[TestCase("1: nahand", "2: nahand", 9, "Base has 2 where 1 comes next")]
 		[TestCase("Cell: 62,40", "Place: 62,40", 10, "PlannedBuilding has no field Place")]
 		[TestCase("				Cell: 62,40\n", "", 9, "Cell")]
-		[TestCase("Teams: raiders, scouts", "Priority: 1", 23, "MissionAITriggerInfo has no field Priority")]
-		[TestCase("		Teams: raiders, scouts\n", "", 20, "Teams")]
+		[TestCase("Teams: raiders, scouts", "Priority: 1", 22, "MissionAITriggerInfo has no field Priority")]
+		[TestCase("		Teams: raiders, scouts\n", "", 19, "Teams")]
 		public void WhatIsWrongIsRefusedWithItsLine(string old, string changed, int linesBelowHouses, string reason)
 		{
 			var line = Houses[..Houses.IndexOf("\nHouses:", System.StringComparison.Ordinal)].Split('\n').Length + linesBelowHouses;

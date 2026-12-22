@@ -48,6 +48,15 @@ Side=Nod
 [Confederation]
 Side=Nod
 
+[Arabs]
+Side=Nod
+
+[French]
+Side=GDI
+
+[Germans]
+Side=GDI
+
 [Villagers]
 Side=Civilian
 MultiplayPassive=yes
@@ -59,10 +68,13 @@ def rules(text: str = RULES) -> IniFile:
 
 
 def house(
-    country: str = "Americans", color: str | None = "Crimson", allies: tuple[str, ...] = ()
+    country: str = "Americans",
+    color: str | None = "Crimson",
+    allies: tuple[str, ...] = (),
+    is_commanded: bool | None = None,
 ) -> dict[str, Any]:
     """A house as the dump holds it, as far as the frame looks at it."""
-    return {"country": country, "color": color, "allies": list(allies)}
+    return {"country": country, "color": color, "allies": list(allies), "player": is_commanded}
 
 
 def dump(player: str, **houses: dict[str, Any]) -> dict[str, Any]:
@@ -122,6 +134,20 @@ def test_only_the_players_house_can_be_played_and_nothing_of_it_chosen() -> None
     assert all(hero[key] == "True" for key in ("LockFaction", "LockColor", "LockSpawn", "LockTeam"))
 
 
+def test_a_second_house_under_the_players_orders_names_them_as_its_commander() -> None:
+    """The map says of the player's own house too that they command it, or leaves that out."""
+    tree = players(
+        "Hero",
+        Hero=house(is_commanded=True),
+        Scouts=house(is_commanded=True, allies=("Hero",)),
+        Friend=house(is_commanded=False),
+        Foe=house("Russians"),
+    )
+    commanders = {name: fields(tree, name).get("Commander") for name in ("Hero", "Scouts", "Friend", "Foe")}
+    assert commanders == {"Hero": None, "Scouts": "Hero", "Friend": None, "Foe": None}
+    assert "Playable" not in fields(tree, "Scouts")
+
+
 def test_whoever_is_no_ally_is_an_enemy() -> None:
     """Neither the house itself nor a house that the map lacks is an ally of it."""
     hero = fields(players("Hero", **WAR), "Hero")
@@ -156,11 +182,22 @@ def test_the_passive_fight_nobody_and_nobody_fights_them() -> None:
     assert all("Village" not in str(fields(tree, name).get("Enemies")) for name in WAR)
 
 
-def test_a_country_on_another_side_than_the_one_it_builds_as_is_refused() -> None:
-    """Ours has one country for both."""
-    text = RULES.replace("ParentCountry=Americans\n", "ParentCountry=Americans\nSide=Nod\n")
-    with pytest.raises(m.MissionMapError, match="country Northland is on another side than Americans"):
-        m.players(dump("Hero", Hero=house("Northland")), rules(text))
+# A country that stems from the Americans and fights for the other side.
+TURNCOATS = RULES.replace("ParentCountry=Americans\n", "ParentCountry=Americans\nSide=Nod\n")
+
+
+@pytest.mark.parametrize(
+    ("name", "houses"),
+    [
+        pytest.param("Hero", {"Hero": house("Northland")}, id="the player's"),
+        pytest.param("Foe", {"Hero": house(), "Foe": house("Northland")}, id="the computer's"),
+    ],
+)
+def test_a_house_goes_by_its_side_if_its_country_stems_from_one_of_another(
+    name: str, houses: dict[str, dict[str, Any]]
+) -> None:
+    war = m.players(dump("Hero", **houses), rules(TURNCOATS))
+    assert fields(war, name)["Faction"] == "russia"
 
 
 @pytest.mark.parametrize(

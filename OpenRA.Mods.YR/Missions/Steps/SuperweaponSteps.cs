@@ -70,8 +70,8 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
-	[Desc("The house has its chronosphere put the members beside what is nearest to them of a kind.")]
-	public sealed class ChronoshiftToTargetStep : SuperweaponStep
+	/// <summary>A step in which the house has its chronosphere put the members beside something.</summary>
+	public abstract class ChronoshiftStep : SuperweaponStep
 	{
 		// How many cells off its goal the team looks for a place where it can stand.
 		const int SearchRange = 10;
@@ -79,33 +79,22 @@ namespace OpenRA.Mods.YR.Missions
 		// The chronosphere moves who stands within so many cells of the one at which it is aimed, to the left as well as up.
 		const int Reach = 1;
 
-		[FieldLoader.Require]
-		[Desc("The kind.")]
-		public readonly AttackTarget Target = AttackTarget.None;
-
 		protected override string Superweapon => "ChronoSphereSpecial";
 
 		protected override void Fire(MissionTeam team, HouseSuperweapons superweapons)
 		{
 			var leader = TeamOrders.LeaderOf(team);
-			var goal = Quarries.Nearest(team, Target, a => a.CanBeViewedByPlayer(team.Owner));
-			if (goal != null && PlaceBeside(goal, team, leader.Location) is CPos place)
+			if (GoalOf(team) is Actor goal && PlaceBeside(goal, team, leader.Location) is CPos place)
 				superweapons.Fire(Superweapon, place, leader.Location);
 		}
+
+		/// <summary>What the members are to stand beside; null if there is none, and then they stay.</summary>
+		protected abstract Actor GoalOf(MissionTeam team);
 
 		// The next step would have a member do something else before it has jumped.
 		protected override bool HasWorked(MissionTeam team)
 		{
-			return !team.Members.Any(IsToJump);
-		}
-
-		static bool IsToJump(Actor member)
-		{
-			for (var activity = member.CurrentActivity; activity != null; activity = activity.NextActivity)
-				if (activity is Teleport)
-					return true;
-
-			return false;
+			return !team.Members.Any(m => m.IsBusyWith<Teleport>());
 		}
 
 		/// <summary>
@@ -125,6 +114,37 @@ namespace OpenRA.Mods.YR.Missions
 
 			var place = goal.World.Map.FindTilesInCircle(goal.Location, SearchRange).MaxByOrDefault(Landing);
 			return Landing(place) > 0 ? place : null;
+		}
+	}
+
+	[Desc("The house has its chronosphere put the members beside a building of a kind.")]
+	public sealed class ChronoshiftToBuildingStep : ChronoshiftStep
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.Building)]
+		[Desc("The kind.")]
+		public readonly string Type = null;
+
+		[FieldLoader.Require]
+		[Desc("Which one of several.")]
+		public readonly WhichBuilding Which = WhichBuilding.Nearest;
+
+		protected override Actor GoalOf(MissionTeam team)
+		{
+			return TeamOrders.ChooseOthers(team, Type, Which);
+		}
+	}
+
+	[Desc("The house has its chronosphere put the members beside what is nearest to them of a kind.")]
+	public sealed class ChronoshiftToTargetStep : ChronoshiftStep
+	{
+		[FieldLoader.Require]
+		[Desc("The kind.")]
+		public readonly AttackTarget Target = AttackTarget.None;
+
+		protected override Actor GoalOf(MissionTeam team)
+		{
+			return Quarries.Nearest(team, Target, a => a.CanBeViewedByPlayer(team.Owner));
 		}
 	}
 }

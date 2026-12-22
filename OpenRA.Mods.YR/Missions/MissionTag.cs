@@ -37,6 +37,15 @@ namespace OpenRA.Mods.YR.Missions
 			ListensTo = triggers.Aggregate(Occurrence.None, (all, t) => all | t.ListensTo);
 		}
 
+		/// <summary>Makes a tag anew that has sprung for the last time, with nobody who carries it yet.</summary>
+		public MissionTag(MissionTag spent)
+		{
+			Info = spent.Info;
+			state = spent.state;
+			triggers = spent.triggers.Select(t => new MissionTrigger(t, this)).ToArray();
+			ListensTo = spent.ListensTo;
+		}
+
 		public IReadOnlyList<MissionTrigger> Triggers => triggers;
 
 		/// <summary>Everything that one of its triggers listens for.</summary>
@@ -44,6 +53,12 @@ namespace OpenRA.Mods.YR.Missions
 
 		/// <summary>The actors that carry the tag now, in the order they came to it.</summary>
 		public IReadOnlyList<Actor> Carriers => carriers;
+
+		/// <summary>Whether the tag has sprung for the last time, or is just doing so.</summary>
+		public bool IsSpent { get; private set; }
+
+		/// <summary>Whether the tag has sprung for the last time and is done with it. Its triggers are out of the game then.</summary>
+		public bool IsOver { get; private set; }
 
 		public void Attach(Actor carrier)
 		{
@@ -78,8 +93,8 @@ namespace OpenRA.Mods.YR.Missions
 				Spring(trigger);
 			}
 
-			if (sprang && Info.Repeat != MissionRepeat.Always)
-				Destroy();
+			if (sprang)
+				IsOver = IsSpent;
 		}
 
 		/// <summary>
@@ -92,8 +107,7 @@ namespace OpenRA.Mods.YR.Missions
 				return;
 
 			Spring(trigger);
-			if (Info.Repeat != MissionRepeat.Always)
-				Destroy();
+			IsOver = IsSpent;
 		}
 
 		void Spring(MissionTrigger trigger)
@@ -101,6 +115,8 @@ namespace OpenRA.Mods.YR.Missions
 			if (state.IsOver)
 				return;
 
+			// Before its actions run, one of which may make a team that is to have the tag anew.
+			IsSpent = Info.Repeat != MissionRepeat.Always;
 			state.ReportSprung(trigger);
 			trigger.Run();
 			trigger.StartOver();

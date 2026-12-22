@@ -122,6 +122,7 @@ Speeches:
 				{
 					{ "Unit0", ("tank", new CPos(10, 12)) },
 					{ "Tree0", ("tree", new CPos(11, 12)) },
+					{ "Lamp0", ("lamp", new CPos(13, 12)) },
 					{ "Waypoint4", ("waypoint", new CPos(10, 12)) }
 				},
 				HasCell = cell => cell.X < 200 && cell.Y < 200,
@@ -132,12 +133,15 @@ Speeches:
 					"tank" => MissionForces.Vehicles,
 					"soldier" => MissionForces.Infantry,
 					"plant" => MissionForces.Buildings,
-					_ => MissionForces.None
+					"lamp" => MissionForces.None,
+					_ => null
 				},
-				HasType = type => type is "tank" or "soldier" or "plant" or "tree",
+				IsStructure = type => type is "plant" or "wall" or "tree",
+				HasType = type => type is "tank" or "soldier" or "plant" or "tree" or "lamp" or "wall",
 				CanJump = type => type == "soldier",
 				HasText = key => key == "goal-win" || key == "goal-help",
 				HasAnimation = name => name == "boom",
+				HasMusic = name => name == "Quiet",
 				Difficulties = new[] { "easy", "hard" },
 				TechLevels = new[] { "tank" },
 				HasChronoScreen = hasChronoScreen,
@@ -195,6 +199,13 @@ Speeches:
 			Assert.That(ErrorsWith(old, changed), Is.EqualTo(new[] { error }));
 		}
 
+		[TestCase("Actors: Unit0", "Actors: Unit0, Lamp0")]
+		[TestCase("0: plant", "0: wall")]
+		public void WhatNothingCountsMayCarryATagAndAWallMayBePlanned(string old, string changed)
+		{
+			Assert.That(ErrorsWith(old, changed), Is.Empty);
+		}
+
 		[TestCase("House: Blue", "House: Green", "Trigger A names the house Green in House, which the mission doesn't have.")]
 		[TestCase("House: Red", "House: Green",
 			"Trigger A's event 0, EnteredBy, names the house Green in House, which the mission doesn't have.")]
@@ -213,8 +224,11 @@ Speeches:
 		[TestCase("FiredSuperweapons: Storm", "FiredSuperweapons: Storm, Quake",
 			"MissionHouses names the superweapon Quake in FiredSuperweapons, which the mission doesn't have.")]
 		[TestCase("0: plant", "0: tank",
-			"House Red's planned building 0 names the building tank in Type, which the mission doesn't have.")]
+			"House Red's planned building 0 names the structure tank in Type, which the mission doesn't have.")]
+		[TestCase("0: plant", "0: ghost",
+			"House Red's planned building 0 names the structure ghost in Type, which the mission doesn't have.")]
 		[TestCase("Type: plant", "Type: tree", "AI trigger W names the actor tree in Type, which the mission doesn't have.")]
+		[TestCase("Type: plant", "Type: lamp", "AI trigger W names the actor lamp in Type, which the mission doesn't have.")]
 		[TestCase("Type: plant", "Type: Plant", "AI trigger W names the actor Plant in Type, which the mission doesn't have.")]
 		[TestCase("House: Grey", "House: Green", "AI trigger W names the house Green in House, which the mission doesn't have.")]
 		[TestCase("Teams: G", "Teams: G, X", "AI trigger W names the team X in Teams, which the mission doesn't have.")]
@@ -234,6 +248,7 @@ Speeches:
 		[TestCase("SetSuperweaponCharge", "Power: Storm", "Power: Quake", "Percent: 5", "superweapon Quake in Power")]
 		[TestCase("CreateCrate", "Crate: Money", "Crate: Gold", "Waypoint: 4", "crate Gold in Crate")]
 		[TestCase("PlaySoundAt", "Sound: Bell", "Sound: Gong", "Waypoint: 4", "sound Gong in Sound")]
+		[TestCase("PlayMusic", "Music: Quiet", "Music: Loud", null, "music Loud in Music")]
 		[TestCase("PlaySpeech", "Speech: Hello", "Speech: Bye", null, "speech Bye in Speech")]
 		[TestCase("CreateBuilding", "Type: plant", "Type: tank", "Waypoint: 4", "building tank in Type")]
 		[TestCase("FlashBuildings", "Type: plant", "Type: tank", "Ticks: 5", "building tank in Type")]
@@ -319,6 +334,7 @@ Speeches:
 		}
 
 		[TestCase("BuildingExists", "plant", "tank", "building tank")]
+		[TestCase("BuildingExists", "plant", "ghost", "building ghost")]
 		[TestCase("BuildingGone", "plant", "tank", "building tank")]
 		[TestCase("BuildingBuilt", "plant", "tank", "building tank")]
 		[TestCase("TypeExists", "tank", "tree", "actor tree")]

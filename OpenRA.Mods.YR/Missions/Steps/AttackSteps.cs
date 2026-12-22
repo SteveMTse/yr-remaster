@@ -212,7 +212,7 @@ namespace OpenRA.Mods.YR.Missions
 
 		protected override Target TargetOf(MissionTeam team)
 		{
-			var building = TeamOrders.Choose(team, Type, owner => !team.Owner.IsAlliedWith(owner), Which);
+			var building = TeamOrders.ChooseOthers(team, Type, Which);
 			return building != null ? Target.FromActor(building) : Target.Invalid;
 		}
 	}

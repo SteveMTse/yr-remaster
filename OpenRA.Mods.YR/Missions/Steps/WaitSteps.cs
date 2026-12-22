@@ -9,6 +9,8 @@
  */
 #endregion
 
+using OpenRA.Mods.YR.Traits;
+
 namespace OpenRA.Mods.YR.Missions
 {
 	[Desc("The members stand where they are for a while.")]
@@ -54,13 +56,13 @@ namespace OpenRA.Mods.YR.Missions
 		public override void Begin(MissionTeam team)
 		{
 			foreach (var member in team.Members)
-				member.Dispose();
+				member.Trait<MissionActor>().Vanish();
 
 			team.End();
 		}
 	}
 
-	[Desc("The members become another house's, and the team is over.")]
+	[Desc("The team goes over to another house with all its members, and goes on as that house's.")]
 	public sealed class ChangeHouseStep : MissionStep
 	{
 		[FieldLoader.Require]
@@ -70,10 +72,7 @@ namespace OpenRA.Mods.YR.Missions
 
 		public override void Begin(MissionTeam team)
 		{
-			foreach (var member in team.Members)
-				member.ChangeOwner(team.Teams.Mission.House(House));
-
-			team.End();
+			team.GoOverTo(team.Teams.Mission.House(House));
 		}
 	}
 
@@ -87,6 +86,20 @@ namespace OpenRA.Mods.YR.Missions
 		public override void Begin(MissionTeam team)
 		{
 			team.JumpTo(Line - 1);
+		}
+	}
+
+	[Desc("The team leaves its script and goes on with another.")]
+	public sealed class ChangeScriptStep : MissionStep
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.Script)]
+		[Desc("The script.")]
+		public readonly string Script = null;
+
+		public override void Begin(MissionTeam team)
+		{
+			team.Follow(team.Teams.Script(Script));
 		}
 	}
 

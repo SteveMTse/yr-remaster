@@ -66,6 +66,7 @@ World:
 		DeathTypes: ExplosionDeath
 		Crates:
 			Money: crate.money
+			Unit: crate.unit
 	MissionTeams:
 		Plane: pdplane
 	MissionHouses:
@@ -168,6 +169,12 @@ asw:
 cabhut:
 	MissionActor:
 		Force: Buildings
+
+# A lamp only carries tags, so that a trigger can put it out. A mission's map may give it to any house.
+INGALITE:
+	-RequiresSpecificOwners:
+	MissionActor:
+		Force: None
 
 ^LowBridge:
 	MissionBridge:

@@ -18,6 +18,10 @@
      builds-nearby             it puts up the second near its place, where another's building stands,
      builds-all                then the third, and pays for just these three;
      rebuilds                  it puts up again what it lost;
+     builds-walls              a house puts up its plan's walls in their places and pays for just those, although one
+                               before them has no place: a soldier of its own is there and won't step aside, or a
+                               building;
+     rebuilds-wall             it puts up again one that it lost, and the first once the soldier is gone;
      repairs                   a house that repairs does so, also with a building that isn't to be sold;
      sells-unrepaired          it sells one that is nearly lost and that it isn't to repair;
      sells-lost                a house that only sells does so with a building that is nearly lost,
@@ -31,6 +35,10 @@
      stops-drawing             told to stop, it makes no team for those that it lost,
      draws-again               until it is told to begin again;
      gives-up-unfilled         a team that lacks somebody whom the house can't get lets the others go after a while;
+     gives-teams-away          one that its script gives to another house no longer counts among those that the first
+                               may have at once,
+     learns-from-given         and the success that it has there makes the first house draw the same trigger again,
+     counts-given-to-limit     but it still counts among those of its type, of which there may be no more;
      fires-at-target           a superweapon that a trigger charges is fired at once, where a trigger has it aim;
      fires-at-dearest          with neither, it is fired as soon as the time is over that a trigger gave it, at the
                                dearest of the enemy's buildings;
@@ -49,6 +57,7 @@
      restores-buildings        the buildings that the map gave a house are whole and there again, but for the one that
                                another house took;
      changes-hands             all that a house has becomes another's;
+     frees-captives            if a controller is among it, whom he controls goes back to its first house;
      destroys-ships            a trigger destroys a house's ships only,
      destroys-land-units       its infantry and vehicles only,
      destroys-buildings        its buildings only,
@@ -57,11 +66,12 @@
 ]]
 
 -- The actors that the map places: see each case.
--- luacheck: read globals DiggersMine Loiterer Squatter MendedPlant UnmendedPlant UnsoldPlant LostPlant KeptPlant
+-- luacheck: read globals DiggersMine Loiterer Squatter Sentry MendedPlant UnmendedPlant UnsoldPlant LostPlant
+-- luacheck: read globals KeptPlant
 -- luacheck: read globals TaggedPlant SoundPlant SellersYard CheapPlant DearWorks Silo QuittersPlant QuittersHand
 -- luacheck: read globals WaitingSoldier QuittersTank
 -- luacheck: read globals HuntedPlant QuarryPlant ShootersPlant FriendsTank FriendsEngineer FellowsSoldier FellowsPlant
--- luacheck: read globals AnchorsWorks
+-- luacheck: read globals AnchorsWorks Jailer Captive
 -- luacheck: globals TakenPlant
 -- luacheck: read globals WornPlant FelledPlant ShutInTank DoomedPlant DoomedTank DoomedSoldier DoomedShip
 
@@ -169,6 +179,30 @@ ReplacesMiner = function()
 			end)
 		end, "no miner came")
 	end, "the miner brought nothing home")
+end
+
+BuildsWalls = function()
+	local funds = Funds("Waller")
+	local first, last = CPos.New(170, -59), CPos.New(174, -59)
+
+	-- Who is busy isn't asked to step aside.
+	Sentry.Wait(DateTime.Minutes(10))
+	Await("builds-walls", function() return BuildingAt("Waller", "nawall", last) ~= nil end, function()
+		local spent = funds - Funds("Waller")
+		TestMap.Report("builds-walls", #OwnedBy("Waller", "nawall") == 2 and BuildingAt("Waller", "nawall", first) == nil
+			and spent == CostOf("nawall", "nawall"), #OwnedBy("Waller", "nawall") .. " walls for " .. spent .. " credits")
+
+		BuildingAt("Waller", "nawall", last).Kill()
+		Sentry.Stop()
+		Sentry.Move(first + CVec.New(0, 6))
+		Trigger.AfterDelay(1, function()
+			Await("rebuilds-wall", function()
+				return BuildingAt("Waller", "nawall", last) ~= nil and BuildingAt("Waller", "nawall", first) ~= nil
+			end, function()
+				TestMap.Report("rebuilds-wall", #OwnedBy("Waller", "nawall") == 3, "both in their places")
+			end, "one of the two was never put up")
+		end)
+	end, "the last was never put up")
 end
 
 BuildsBase = function()
@@ -297,6 +331,35 @@ GivesUpUnfilled = function()
 			end)
 		end)
 	end)
+end
+
+-- Each team takes one of the four, and the house may have two of the kind, three in all and four of the type. Once it
+-- has a dog as well, keeps holds too, which is by far the likelier trigger as long as no team has had a success.
+GivesTeamsAway = function()
+	local giver = Player.GetPlayer("Giver")
+	Mission.Force("giver-begins")
+	Await("gives-teams-away", function() return #OwnedBy("Giver", "e2") == 0 end, function()
+		local given = OwnedBy("Bystander", "e2")
+		TestMap.Report("gives-teams-away", #given == 4, "all of its soldiers are the other house's")
+
+		-- With its only member, the team is over.
+		given[1].Kill()
+		Trigger.AfterDelay(DateTime.Seconds(1), function()
+			Actor.Create("adog", true, { Owner = giver, Location = CPos.New(156, -41) })
+			local last = Actor.Create("e2", true, { Owner = giver, Location = CPos.New(160, -41) })
+			Await("learns-from-given", function() return last.Owner ~= giver or Mission.Local(43) end, function()
+				TestMap.Report("learns-from-given", not Mission.Local(43),
+					"the team that keeps its soldier came first: " .. tostring(Mission.Local(43)))
+
+				-- Four teams of the type are there again, all the other house's, so gives-away can't make a fifth, though
+				-- its success has made it the likelier trigger.
+				local kept = Actor.Create("e2", true, { Owner = giver, Location = CPos.New(160, -41) })
+				Await("counts-given-to-limit", function() return kept.Owner ~= giver or Mission.Local(43) end, function()
+					TestMap.Report("counts-given-to-limit", kept.Owner == giver, "the soldier was given away")
+				end, "no team has taken the soldier")
+			end, "no team has taken the last soldier")
+		end)
+	end, "it has kept some of its soldiers")
 end
 
 FiresSuperweapon = function()
@@ -473,6 +536,18 @@ GivesAndTakes = function()
 	end)
 end
 
+FreesCaptives = function()
+	local case, warden = "frees-captives", Player.GetPlayer("Warden")
+	Jailer.Attack(Captive, true, true)
+	Await(case, function() return Captive.Owner == warden end, function()
+		Mission.Force("warden-gives-all")
+		Trigger.AfterDelay(2, function()
+			TestMap.Report(case, Jailer.Owner == Player.GetPlayer("Heir") and Captive.Owner == Player.GetPlayer("Prey"),
+				"the controller is " .. Jailer.Owner.InternalName .. "'s, and the tank " .. Captive.Owner.InternalName .. "'s")
+		end)
+	end, "the controller didn't take the tank")
+end
+
 Destroys = function()
 	-- Springs a trigger and looks who is left a moment later.
 	local function CheckLeft(case, trigger, left, onDone)
@@ -524,13 +599,15 @@ end
 WorldLoaded = function()
 	TestMap.Start("mission-houses", {
 		"waits-for-production", "builds-for-team", "keeps-harvesting", "replaces-miner", "leaves-miner-lost",
-		"builds-in-order", "builds-nearby", "builds-all", "rebuilds", "repairs", "sells-unrepaired", "sells-lost",
+		"builds-in-order", "builds-nearby", "builds-all", "rebuilds", "builds-walls", "rebuilds-wall", "repairs",
+		"sells-unrepaired", "sells-lost",
 		"spares", "draws-when-told", "keeps-few-defenders", "waits-for-condition", "keeps-to-most",
-		"leaves-others-triggers", "stops-drawing", "draws-again", "gives-up-unfilled", "fires-at-target",
-		"fires-at-dearest", "goes-on-uncurtained", "waits-for-curtain", "shifts-team", "sells-out", "crews-hunt",
-		"drops-ground", "makes-enemies", "captures-from-former", "creates-building", "restores-buildings",
-		"changes-hands", "destroys-ships", "destroys-land-units", "destroys-buildings", "destroys-everything",
-		"loses-member", "leaves-persons-power"
+		"leaves-others-triggers", "stops-drawing", "draws-again", "gives-up-unfilled", "gives-teams-away",
+		"learns-from-given", "counts-given-to-limit", "fires-at-target", "fires-at-dearest", "goes-on-uncurtained",
+		"waits-for-curtain", "shifts-team", "sells-out", "crews-hunt", "drops-ground", "makes-enemies",
+		"captures-from-former", "creates-building", "restores-buildings", "changes-hands", "frees-captives",
+		"destroys-ships", "destroys-land-units", "destroys-buildings", "destroys-everything", "loses-member",
+		"leaves-persons-power"
 	})
 
 	TestMap.Look(CPos.New(100, -28))
@@ -538,9 +615,9 @@ WorldLoaded = function()
 	-- The mission begins in the tick after the one that loads the script.
 	Trigger.AfterDelay(1, function()
 		Utils.Do({
-			BuildsForTeam, ReplacesMiner, BuildsBase, Mends, Sells, DrawsTeams, GivesUpUnfilled, FiresSuperweapon,
-			CurtainsTeam, ShiftsTeam, SellsOut, DropsGround, MakesEnemies, GivesAndTakes, Destroys, LosesMember,
-			LeavesPersonsPower
+			BuildsForTeam, ReplacesMiner, BuildsBase, BuildsWalls, Mends, Sells, DrawsTeams, GivesUpUnfilled,
+			GivesTeamsAway, FiresSuperweapon, CurtainsTeam, ShiftsTeam, SellsOut, DropsGround, MakesEnemies, GivesAndTakes,
+			FreesCaptives, Destroys, LosesMember, LeavesPersonsPower
 		}, function(scene) scene() end)
 	end)
 end

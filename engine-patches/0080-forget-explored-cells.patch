@@ -1,0 +1,35 @@
+Has a player forget what they explored of a part of the map (D-210).
+
+Shroud can explore some cells and forget all of them, but not forget some. A mod
+can't make up for that: to explore again what is to stay, it would have to know what
+is explored, and IsExplored tells how things stood when the shroud last ticked. What
+was explored or forgotten since then in the same tick, by other triggers of a mission,
+would be undone.
+
+diff -ruN a/OpenRA.Game/Traits/Player/Shroud.cs b/OpenRA.Game/Traits/Player/Shroud.cs
+--- a/OpenRA.Game/Traits/Player/Shroud.cs
++++ b/OpenRA.Game/Traits/Player/Shroud.cs
+@@ -384,11 +384,19 @@
+ 
+ 		public void ResetExploration()
+ 		{
+-			foreach (var puv in map.ProjectedCells)
++			ResetExploration(map.ProjectedCells);
++		}
++
++		public void ResetExploration(IEnumerable<PPos> cells)
++		{
++			foreach (var puv in cells)
+ 			{
+-				var index = touched.Index(puv);
+-				touched[index] = true;
+-				explored[index] = visibleCount[index] + passiveVisibleCount[index] > 0;
++				if (map.Contains(puv))
++				{
++					var index = touched.Index(puv);
++					touched[index] = true;
++					explored[index] = visibleCount[index] + passiveVisibleCount[index] > 0;
++				}
+ 			}
+ 
+ 			anyCellTouched = true;

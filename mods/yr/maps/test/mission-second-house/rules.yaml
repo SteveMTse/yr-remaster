@@ -1,0 +1,25 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/trigger-test.lua, mission-second-house.lua
+	MissionData:
+		Briefing: Regression test for a second house that the player commands. Runs by itself and writes its results to lua.log.
+	MissionTeams:
+		StrayDistance: 2c0
+		ArrivalRange: 3
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-second-house-goal
+
+# The units are as fast and strong as the cases count on, whatever the import gives them.
+mtnk:
+	Mobile:
+		Speed: 120
+
+e1:
+	Mobile:
+		Speed: 65
+
+yuri:
+	Mobile:
+		Speed: 65

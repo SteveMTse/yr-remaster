@@ -136,3 +136,9 @@ def test_non_ascii_label_name_is_an_error() -> None:
     data = b" FSC" + _u32(3) + _u32(1) + _u32(0) + _u32(0) + _u32(0) + label
     with pytest.raises(csf.CsfError, match=r"not ASCII"):
         csf.parse_csf(data)
+
+
+def test_a_text_is_known_by_its_label_in_lower_case_and_is_the_labels_first() -> None:
+    strings = (csf.CsfString("Field", None), csf.CsfString("Meadow", None))
+    labels = (csf.CsfLabel("Name:Field", strings), csf.CsfLabel("Name:Empty", ()))
+    assert csf.texts_by_label(csf.CsfTable(3, 0, labels)) == {"name:field": "Field"}

@@ -14,6 +14,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 import building_sequences
 import civilian_buildings
 import extract_game_files
+import music_from_ini
 import output_paths
 import run_imports
 import sequences_from_art
@@ -77,6 +78,7 @@ def test_placeholders_are_valid_and_never_overwrite(tmp_path: pathlib.Path) -> N
         imported / "rules" / "imported" / "values.yaml",
         imported / "weapons" / "imported" / "values.yaml",
         imported / "audio" / "imported" / "voices.yaml",
+        imported / "audio" / "imported" / "music.yaml",
         imported / "rules" / "imported" / "sounds.yaml",
         imported / "weapons" / "imported" / "sounds.yaml",
         imported / "sequences" / "imported" / "civilians.yaml",
@@ -87,7 +89,7 @@ def test_placeholders_are_valid_and_never_overwrite(tmp_path: pathlib.Path) -> N
         imported / "uibits" / "imported" / "flags.png",
         imported / "uibits" / "imported" / "radar-yuri.png",
     ]
-    for path in written[:8]:
+    for path in written[:9]:
         # Fluent and MiniYaml both read lines starting with "#" as comments.
         assert all(line.startswith("#") for line in path.read_text(encoding="utf-8").splitlines())
 
@@ -371,11 +373,45 @@ def test_the_steps_write_the_ground_before_what_stands_on_it() -> None:
         "civilian buildings",
         "rules",
         "sounds",
+        "music",
         "sequences",
         "ui art",
         "blank sequences",
     ]
     assert run_imports.STEPS[3].run is tilesets.main
+    assert run_imports.STEPS[7].run is music_from_ini.main
+
+
+def test_the_mod_loads_every_list_that_the_imports_write(tmp_path: pathlib.Path) -> None:
+    """One that mod.yaml doesn't name, or names under another heading, would be written for nothing. Each is
+    behind upstream's, over which it goes. The strings have a package of their own there, and the pictures
+    are named in other files."""
+    mod = (pathlib.Path(__file__).resolve().parents[2] / "mods/yr/mod.yaml").read_text(encoding="utf-8")
+    loaded: dict[str, list[str]] = {}
+    for line in mod.splitlines():
+        if key := re.match(r"\w+(?=:)", line):
+            files = loaded.setdefault(key[0].lower(), [])
+        elif re.fullmatch(r"\t(ra2|yr)\|\S+\.yaml", line):
+            files.append(line.strip())
+
+    written: dict[str, set[str]] = {}
+    for path in run_imports.placeholder_outputs(tmp_path):
+        if path.suffix == ".yaml":
+            folder = path.parents[1].name  # which is called as the heading is, but for the lists of sounds
+            file = path.relative_to(tmp_path / "mods/yr").as_posix()
+            written.setdefault(path.stem if folder == "audio" else folder, set()).add(f"yr|{file}")
+    imported = {
+        heading: [number for number, file in enumerate(files) if "/imported/" in file]
+        for heading, files in loaded.items()
+    }
+    assert {
+        heading: {loaded[heading][number] for number in numbers}
+        for heading, numbers in imported.items()
+        if numbers
+    } == written
+    for heading in written:
+        behind = loaded[heading][imported[heading][0] :]
+        assert not [file for file in behind if file.startswith("ra2|")], heading
 
 
 def test_the_makefile_requires_every_imported_file(tmp_path: pathlib.Path) -> None:

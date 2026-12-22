@@ -63,6 +63,10 @@ art = "CAML"
 image = "dnoa"
 art = "DNOA"
 
+[[infantry]]
+image = "dnob"
+art = "DNOB"
+
 # Buildings whose build-up and loops come from the art rules: their image and art section, and for each
 # imported sequence the art key that drives it and the file it plays, which the committed sequence names.
 [[building]]
@@ -679,6 +683,9 @@ file = "cgslab_f.shp"
 # What the triggers of the original's missions show, which name the animations themselves.
 [[effect]]
 image = "arrwse"
+
+[[effect]]
+image = "arrwnw"
 
 [[effect]]
 image = "wake2"

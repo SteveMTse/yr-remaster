@@ -87,6 +87,7 @@ NUMBER_AND_TYPE = "2"  # the code of an event whose value the name of a type fol
 SKILL = "IQ"  # the rules' section that says from which skill on a house does each thing by itself
 HIGHEST_SKILL = "maxiqlevels"  # and its one key that names no such thing, in lower case
 NO_GROUP = -1  # the group of a team that is of its task force's, and of a task force that is of none
+LATER_SCRIPTS = 7  # how many the game's own list of scripts has gained since the maps were made (D-212)
 NEVER_BUILT = -1  # the technology level of what no house builds, which a type has without one
 
 NUMBER = re.compile(r"-?[0-9]+")
@@ -204,6 +205,10 @@ class NumberedNames:
         if not 0 <= number < len(names):
             raise ValueError(f"no {kind} {number}")
         return names[number]
+
+    def is_described(self, name: str) -> bool:
+        """Whether the map's own rules or the game's say anything of a type, and don't only list it."""
+        return any(rules.section(name) is not None for rules in (self._mission, self._rules))
 
     def automatic(self, skill: int) -> list[str]:
         """What a house of this skill does without being told, by the rules' names, in their order."""
@@ -500,7 +505,7 @@ class MissionReader:
         for kind, value in zip(meaning.kinds, values, strict=False):
             if kind == "wanted-building":
                 which, building = divmod(_number(value), WANTED)
-                meant["building"] = self._names.name("building", building)
+                meant["building"] = self._position("building", building)
                 meant["which"] = self._word("which", which)
             elif kind != "-":
                 meant[kind] = self._named_value(kind, value)
@@ -510,6 +515,8 @@ class MissionReader:
         is_number = NUMBER.fullmatch(value) is not None
         if kind in REFERENCES:
             return self._known(f"{kind}s", value)
+        if kind == "script":
+            return self._script_at(_number(value))
         if kind in NAMES:
             return int(value) if kind == "type" and is_number else value
         if kind in LISTS:
@@ -519,7 +526,21 @@ class MissionReader:
         return {"cell": _cell_of, "enabled": _flag}.get(kind, _number)(value)
 
     def _position(self, kind: str, number: int) -> str:
-        return ANYONE if kind == "house" and number == EVERY_HOUSE else self._names.name(kind, number)
+        """The name of the thing at a place in its list, noted as missing where it is a building that no rules
+        describe."""
+        if kind == "house" and number == EVERY_HOUSE:
+            return ANYONE
+        name = self._names.name(kind, number)
+        if kind == "building" and not self._names.is_described(name):
+            self._missing.setdefault("buildings", set()).add(name)
+        return name
+
+    def _script_at(self, number: int) -> str:
+        """The ID of the script that a number means. It counts the game's own, then the map's."""
+        scripts = [*self._listed("ScriptTypes")]
+        if not 0 <= number < len(scripts) - LATER_SCRIPTS:
+            raise ValueError(f"no script {number}")
+        return scripts[number + LATER_SCRIPTS]
 
     def _word(self, kind: str, number: int) -> str:
         word = self._types.values[kind].get(number)

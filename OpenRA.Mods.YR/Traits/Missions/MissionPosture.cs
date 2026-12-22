@@ -51,7 +51,7 @@ namespace OpenRA.Mods.YR.Traits
 		AttackBase[] attacks;
 		MissionActor member;
 
-		// How a person told it to stand, which holds whenever it is left to them.
+		// How a person told it to stand, which holds whenever no team has it.
 		UnitStance? chosen;
 
 		// Where it stands guard. A new actor has none before it has come to rest: it is made inside the door of its factory.
@@ -121,14 +121,21 @@ namespace OpenRA.Mods.YR.Traits
 		void INotifyOwnerChanged.OnOwnerChanged(Actor self, Player oldOwner, Player newOwner)
 		{
 			chosen = null;
-			if (houses != null)
+			if (houses == null)
+				return;
+
+			// The engine has it stand as a unit of its new owner's does, also one whose whole team went over with it.
+			if (member.Team != null)
+				Take(Posture);
+			else
 				TakeDefault();
 		}
 
 		void IResolveOrder.ResolveOrder(Actor self, Order order)
 		{
 			// The computer's houses order their units about themselves, and so does a team. Any other order is a person's.
-			if (houses == null || !self.Owner.Playable || houses.IsCommanding || (member.Team != null && member.Team.IsCommanding))
+			if (houses == null || !houses.IsPersons(self.Owner) || houses.IsCommanding
+				|| (member.Team != null && member.Team.IsCommanding))
 				return;
 
 			// How to stand is nothing to do, so that a team keeps its member.
@@ -142,7 +149,7 @@ namespace OpenRA.Mods.YR.Traits
 			}
 
 			// As in Red Alert's source, what a person has a unit do takes it out of its team.
-			member.LeaveToPerson();
+			member.LeaveTeam();
 			Take(Posture.Guard);
 		}
 

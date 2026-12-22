@@ -1,0 +1,66 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: What only missions have
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: russia
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Enemies: Enemy, Powered
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: america
+		Color: FE1100
+		Enemies: Tester, Powered
+	PlayerReference@Powered:
+		Name: Powered
+		Faction: america
+		Color: C0A030
+		Enemies: Tester, Enemy
+
+Actors:
+	Monument: statue
+		Owner: Neutral
+		Location: 60,-20
+	Plant: gapowr
+		Owner: Powered
+		Location: 50,-40
+	NeutralPlant: gapowr
+		Owner: Neutral
+		Location: 50,-30
+	Swimmer: dnob
+		Owner: Neutral
+		Location: 76,16
+
+Rules: yr|rules/test-map.yaml, rules.yaml
