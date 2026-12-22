@@ -1,0 +1,144 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using OpenRA.Mods.YR.Traits;
+using OpenRA.Traits;
+
+namespace OpenRA.Mods.YR.Missions
+{
+	/// <summary>An event that something of one house has to bring about, or of any.</summary>
+	public abstract class ByHouseEvent : MissionEvent
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.House)]
+		[Desc("The house, or Anyone.")]
+		public readonly string House = null;
+
+		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		{
+			return MissionTriggers.Means(House, moment.SourceOwner);
+		}
+	}
+
+	[Desc("A unit of the house came onto a cell with the tag, or into a building with it: to garrison it, to capture it or",
+		"as a spy.")]
+	public sealed class EnteredByEvent : ByHouseEvent
+	{
+		public override Occurrence ListensTo => Occurrence.Entered;
+	}
+
+	[Desc("As EnteredBy, but an aircraft over a cell counts as well.")]
+	public sealed class EnteredOrOverflownByEvent : ByHouseEvent
+	{
+		public override Occurrence ListensTo => Occurrence.Entered | Occurrence.Overflown;
+	}
+
+	[Desc("A unit of the house came onto the column of cells that the tagged one lies in.")]
+	public sealed class CrossesVerticalLineEvent : ByHouseEvent
+	{
+		public override Occurrence ListensTo => Occurrence.ColumnCrossed;
+	}
+
+	[Desc("The house hit a carrier.")]
+	public sealed class AttackedByEvent : ByHouseEvent
+	{
+		public override Occurrence ListensTo => Occurrence.Attacked;
+	}
+
+	[Desc("Someone who is no friend of its owner's hit a carrier.")]
+	public sealed class AttackedByAnyoneEvent : MissionEvent
+	{
+		public override Occurrence ListensTo => Occurrence.Attacked;
+
+		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		{
+			return !moment.SourceOwner.IsAlliedWith(moment.Carrier.Owner);
+		}
+	}
+
+	[Desc("A carrier was damaged, by whatever it was.")]
+	public sealed class FirstDamagedEvent : MissionEvent
+	{
+		public override Occurrence ListensTo => Occurrence.Attacked;
+
+		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		{
+			return true;
+		}
+	}
+
+	[Desc("A carrier was damaged, by whatever it was, and has a quarter of its health left or less.")]
+	public sealed class QuarterHealthEvent : MissionEvent
+	{
+		public override Occurrence ListensTo => Occurrence.Attacked;
+
+		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		{
+			var health = moment.Carrier.TraitOrDefault<IHealth>();
+			return health != null && health.HP <= health.MaxHP / 4;
+		}
+	}
+
+	[Desc("A carrier is gone for good, by whatever it was: a sale counts.")]
+	public sealed class DestroyedEvent : MissionEvent
+	{
+		public override Occurrence ListensTo => Occurrence.Destroyed;
+
+		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		{
+			return true;
+		}
+	}
+
+	[Desc("Someone who is no friend of its owner's killed a carrier.")]
+	public sealed class DestroyedByAnyoneEvent : MissionEvent
+	{
+		public override Occurrence ListensTo => Occurrence.Destroyed;
+
+		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		{
+			return moment.SourceOwner != null && !moment.SourceOwner.IsAlliedWith(moment.Carrier.Owner);
+		}
+	}
+
+	[Desc("A carrier is gone for good, and no spy or engineer ever got into it.")]
+	public sealed class DestroyedNotInfiltratedEvent : MissionEvent
+	{
+		public override Occurrence ListensTo => Occurrence.Destroyed;
+
+		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		{
+			return !moment.Carrier.Trait<MissionActor>().WasInfiltrated;
+		}
+	}
+
+	[Desc("The player saw a carrier for the first time.")]
+	public sealed class DiscoveredByPlayerEvent : MissionEvent
+	{
+		public override Occurrence ListensTo => Occurrence.Discovered;
+
+		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		{
+			return true;
+		}
+	}
+
+	[Desc("The player selected a carrier.")]
+	public sealed class SelectedByPlayerEvent : MissionEvent
+	{
+		public override Occurrence ListensTo => Occurrence.Selected;
+
+		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
+		{
+			return true;
+		}
+	}
+}

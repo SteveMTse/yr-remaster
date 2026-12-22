@@ -1,0 +1,68 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+namespace OpenRA.Mods.YR.Missions
+{
+	/// <summary>
+	/// An action on a trigger, its own or another. One that the mission's difficulty doesn't have is let be.
+	/// </summary>
+	public abstract class TriggerAction : MissionAction
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.Trigger)]
+		public readonly string Trigger = null;
+
+		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		{
+			var target = trigger.State.Trigger(Trigger);
+			if (target != null)
+				Change(target, moment);
+		}
+
+		protected abstract void Change(MissionTrigger target, in MissionMoment moment);
+	}
+
+	[Desc("Has a trigger look at its events from now on, with nothing met yet and its clock at zero.")]
+	public sealed class EnableTriggerAction : TriggerAction
+	{
+		protected override void Change(MissionTrigger target, in MissionMoment moment)
+		{
+			target.Enable();
+		}
+	}
+
+	[Desc("Has a trigger look at nothing until it is enabled again.")]
+	public sealed class DisableTriggerAction : TriggerAction
+	{
+		protected override void Change(MissionTrigger target, in MissionMoment moment)
+		{
+			target.Disable();
+		}
+	}
+
+	[Desc("Takes a trigger out of the game.")]
+	public sealed class DestroyTriggerAction : TriggerAction
+	{
+		protected override void Change(MissionTrigger target, in MissionMoment moment)
+		{
+			target.Destroy();
+		}
+	}
+
+	[Desc("Springs a trigger at once, whatever its events say and even if it is disabled.")]
+	public sealed class ForceTriggerAction : TriggerAction
+	{
+		protected override void Change(MissionTrigger target, in MissionMoment moment)
+		{
+			target.Tag.Force(target, moment);
+		}
+	}
+}
