@@ -189,3 +189,53 @@ def test_only_strings_can_be_names() -> None:
     assert section is not None
     assert 1 not in parsed
     assert 1 not in section
+
+
+# --- a map's changes over the game's rules -----------------------------------
+
+LISTS = frozenset({"Units"})
+
+
+def test_changes_go_over_the_entries_of_the_sections_that_are_named() -> None:
+    plain = _parse("[A]\nCost=1\nSpeed=2\n[B]\nCost=3\n")
+    change = ini.parse_ini("[a]\ncost=7\nArmor=x\n[B]\nCost=9\n", "map.ini")
+
+    changed = plain.changed_by(change, ["a"], LISTS)
+
+    section = changed.section("A")
+    assert section is not None
+    assert section.keys() == ["Cost", "Speed", "Armor"], "in the first file's order and spelling"
+    assert [section.require(key).text for key in ("Cost", "Speed", "Armor")] == ["7", "2", "x"]
+    assert changed.section("B").require("Cost").text == "3", "a section that isn't named stays"  # type: ignore[union-attr]
+    assert changed.source == "map.ini over t.ini"
+
+
+def test_changes_leave_the_file_they_start_from_alone() -> None:
+    plain = _parse("[A]\nCost=1\n[Units]\n1=A\n")
+
+    plain.changed_by(_parse("[A]\nCost=7\n[Units]\n1=B\n"), ["A", "Units"], LISTS)
+
+    assert plain.section("A").require("Cost").text == "1"  # type: ignore[union-attr]
+    assert plain.type_list("Units") == ["A"]
+
+
+def test_a_list_grows_by_the_changes_values_whatever_their_numbers() -> None:
+    plain = _parse("[Units]\n1=A\n2=B\n")
+
+    for name in ("Units", "UNITS"):
+        changed = plain.changed_by(_parse(f"[{name}]\n1=C\n7=D\n"), [name], LISTS)
+        assert changed.type_list("Units") == ["A", "B", "C", "D"]
+
+
+def test_a_section_only_the_changes_have_is_added_and_a_missing_one_ignored() -> None:
+    changed = _parse("[A]\nCost=1\n").changed_by(_parse("[New]\nCost=4\n"), ["New", "Nowhere"], LISTS)
+
+    assert [section.name for section in changed.sections()] == ["A", "New"]
+
+
+def test_a_doubled_key_of_the_first_file_gives_way_and_one_of_the_changes_is_refused() -> None:
+    doubled, single = _parse("[A]\nCost=1\nCost=2\n"), _parse("[A]\nCost=4\n")
+
+    assert doubled.changed_by(single, ["A"], LISTS).section("A").require("Cost").text == "4"  # type: ignore[union-attr]
+    with pytest.raises(ini.IniError, match="Cost has different values"):
+        single.changed_by(doubled, ["A"], LISTS)

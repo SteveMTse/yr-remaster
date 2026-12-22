@@ -87,6 +87,7 @@ tb:
 \t\tStart: 2
 \t\tLength: 4
 \t\tShadowStart: 10
+\t\tTick: 40
 """
 
 
@@ -153,7 +154,7 @@ def test_a_good_list_loads() -> None:
     """The list's speeds and its soldiers, in file order, are what the importer works from."""
     loaded = s.load_list(GOOD_LIST)
     assert loaded.ticks == {"stand": 80, "undeploy": 60}
-    assert loaded.images == (("tgi", "TGIART"), ("tdog", "TDOGART"))
+    assert loaded.soldiers == (s.Soldier("tgi", "TGIART"), s.Soldier("tdog", "TDOGART"))
     assert loaded.buildings == (
         Building(
             "tb",
@@ -210,12 +211,13 @@ TABLES = "list: expected the tables building, infantry and ticks, and maybe effe
         ),
         pytest.param(
             TICKS + '[[infantry]]\nimage = "tgi"\n' + BUILDING,
-            "list: infantry row 1: expected the keys art and image, found image",
+            "list: infantry row 1: expected the keys art and image, and maybe unused, found image",
             id="no art",
         ),
         pytest.param(
             TICKS + ROW + 'extra = "x"\n' + BUILDING,
-            "list: infantry row 1: expected the keys art and image, found art, extra, image",
+            "list: infantry row 1: expected the keys art and image, and maybe unused, "
+            "found art, extra, image",
             id="extra key",
         ),
         pytest.param(
@@ -232,6 +234,16 @@ TABLES = "list: expected the tables building, infantry and ticks, and maybe effe
             TICKS + ROW + '\n[[infantry]]\nimage = "TGI"\nart = "TGIART"\n' + BUILDING,
             "list: infantry row 2: image TGI repeats row 1",
             id="image twice",
+        ),
+        pytest.param(
+            TICKS + ROW + 'unused = "deploy"\n' + BUILDING,
+            "list: infantry row 1: unused: not a list of sequence names",
+            id="unused not a list",
+        ),
+        pytest.param(
+            TICKS + ROW + 'unused = ["Deploy"]\n' + BUILDING,
+            "list: infantry row 1: unused: not a list of sequence names",
+            id="unused names no sequence",
         ),
     ],
 )
@@ -389,10 +401,22 @@ def test_art_that_doesnt_lead_to_a_sequence_section_is_refused(
     art_section: str, art_text: str, message: str
 ) -> None:
     """A soldier whose frames can't be found stops the import, instead of a soldier drawn with nothing."""
-    infantry = s.ArtList(ticks={}, images=(("tgi", art_section),), buildings=())
+    infantry = s.ArtList(ticks={}, soldiers=(s.Soldier("tgi", art_section),), buildings=())
     with pytest.raises(s.SequenceImportError) as caught:
         s.import_sequences(art(art_text), infantry)
     assert str(caught.value) == message
+
+
+def test_a_sequence_that_ours_never_show_is_left_out() -> None:
+    """The art rules may list frames on which the image's file shows nothing."""
+    listed = s.load_list(TICKS + ROW + 'unused = ["shoot"]\n' + BUILDING)
+    assert list(s.import_sequences(art(ART), listed)["tgi"].nodes) == ["stand", "run", "deploy", "undeploy"]
+    assert "shoot" not in s.placeholder_tree(listed)["tgi"].nodes
+
+
+def test_an_unused_sequence_may_be_one_that_the_section_lacks() -> None:
+    without, listed = (s.load_list(TICKS + ROW + u + BUILDING) for u in ("", 'unused = ["cheer"]\n'))
+    assert s.import_sequences(art(ART), listed) == s.import_sequences(art(ART), without)
 
 
 def test_placeholders_name_every_sequence_with_no_frames() -> None:
@@ -511,8 +535,12 @@ COMMITTED_SEQUENCES = s.REPO_ROOT / "mods" / "yr" / "sequences"
 
 
 def _fields(node: content_spec.YamlNode) -> dict[str, str | None]:
-    """A sequence's fields."""
-    return {field.key: field.value for field in node.children}
+    """A sequence's fields. Where each ground has a file of its own, the temperate one is the `Filename`."""
+    fields = {field.key: field.value for field in node.children}
+    for field in node.children:
+        if field.key == "TilesetFilenames":
+            fields.update(("Filename", file.value) for file in field.children if file.key == "TEMPERATE")
+    return fields
 
 
 def _committed_sequences() -> dict[str, dict[str, dict[str, str | None]]]:
@@ -552,8 +580,8 @@ def test_the_bunkers_plate_follows_the_grounds_depth(name: str) -> None:
 def test_each_listed_soldier_has_committed_sequences() -> None:
     """The importer's frames complete the committed sequences; on their own they name no file."""
     committed = _committed_sequences()
-    for image, _ in s.load_list(s.LIST.read_text(encoding="utf-8")).images:
-        assert committed.get(image), image
+    for soldier in s.load_list(s.LIST.read_text(encoding="utf-8")).soldiers:
+        assert soldier.image in committed
 
 
 def _images_shown(weapon: content_spec.YamlNode, warhead_type: str) -> list[str | None]:
@@ -602,18 +630,24 @@ def test_effects_rows_become_effects() -> None:
     )
 
 
+def test_an_effect_row_may_name_its_image_alone() -> None:
+    listed = s.load_list(GOOD_LIST + '\n[[effect]]\nimage = "tarrow"\n')
+    assert listed.effects == (Effect("tarrow", None, 0),)
+
+
 @pytest.mark.parametrize(
     ("row", "message"),
     [
         pytest.param(
-            '\n[[effect]]\nimage = "tdeath"\n',
-            "list: effect row 1: expected the keys animation and image, and maybe link, found image",
-            id="missing animation",
+            '\n[[effect]]\nimage = "tdeath"\nlink = 1\n',
+            "list: effect row 1: expected the key image, and maybe animation and then link, "
+            "found image, link",
+            id="link of no animation",
         ),
         pytest.param(
             '\n[[effect]]\nimage = "tdeath"\nanimation = "[General] K"\nspeed = 2\n',
-            "list: effect row 1: expected the keys animation and image, "
-            "and maybe link, found animation, image, speed",
+            "list: effect row 1: expected the key image, and maybe animation and then link, "
+            "found animation, image, speed",
             id="unknown key",
         ),
         pytest.param(

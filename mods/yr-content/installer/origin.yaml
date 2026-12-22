@@ -24,3 +24,8 @@ origin: C&C The Ultimate Collection (Origin version, English)
 				CopyWhole: .
 					^SupportDir|Content/yr/theme.mix: theme.mix
 					^SupportDir|Content/yr/thememd.mix: thememd.mix
+		ContentPackage@missions:
+			Name: missions
+			Actions:
+				CopyWhole: .
+					^SupportDir|Content/yr/mapsmd03.mix: mapsmd03.mix

@@ -1,0 +1,110 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, mission-houses.lua
+	MissionData:
+		Briefing: Regression test for what a mission's houses do by themselves and what triggers do to them. Runs by itself and writes its results to lua.log.
+	MissionTeams:
+		StrayDistance: 2c0
+		ArrivalRange: 10
+		SafeDistance: 12
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-houses-goal
+	MissionHouses:
+		LookInterval: 15
+		UnfilledTeamTime: 200
+		NearlyReadyPercent: 50
+		TeamDelays:
+			medium: 12
+		MostTeams:
+			medium: 3
+		MostDefensiveTeams:
+			medium: 2
+
+# What a house builds comes in seconds. The map isn't explored, as in a mission: the houses see it all the same.
+Player:
+	ClassicProductionQueue@Building:
+		BuildDurationModifier: 5
+	ClassicProductionQueue@Infantry:
+		BuildDurationModifier: 5
+	ClassicProductionQueue@Vehicle:
+		BuildDurationModifier: 5
+
+# The soldiers and the tank are as strong, fast and dear as the cases count on, whatever the import gives them.
+# A computer's house builds what a mission withholds from its player.
+e2:
+	Buildable:
+		Prerequisites: ~disabled.player
+	Valued:
+		Cost: 130
+	Health:
+		HP: 210
+	Armor:
+		Type: None
+	Mobile:
+		Speed: 65
+
+engineer:
+	Mobile:
+		Speed: 85
+
+mtnk:
+	Health:
+		HP: 610
+	Mobile:
+		Speed: 145
+
+# Nobody can build this one.
+shk:
+	Buildable:
+		Prerequisites: ~disabled
+
+# So slow that the chronosphere is far quicker.
+amcv:
+	Mobile:
+		Speed: 45
+
+harv:
+	Valued:
+		Cost: 700
+	Mobile:
+		Speed: 145
+
+# A plant that is shot at stands long enough to be seen hurt. Nobody climbs out of a building that falls, who would
+# count as a unit of its house.
+gapowr:
+	Valued:
+		Cost: 600
+	Health:
+		HP: 9000
+	Power:
+		Amount: 100
+	RepairableBuilding:
+		RepairStep: 500
+	-SpawnSurvivors:
+
+napowr:
+	Valued:
+		Cost: 550
+	Power:
+		Amount: 900
+	-SpawnSurvivors:
+
+nahand:
+	Valued:
+		Cost: 450
+	Power:
+		Amount: -15
+	-SpawnSurvivors:
+
+# The dearest of what the silo's house can aim at.
+naweap:
+	Valued:
+		Cost: 2100
+	Health:
+		HP: 9000
+
+namisl:
+	NukePower:
+		MissileWeapon: TestNuke

@@ -1,0 +1,39 @@
+# The missions that build_missions.py makes, in the order in which a campaign tells them: what we call each
+# one, the file of its map, and the side whose announcer speaks. Its name and briefing are looked up in the
+# player's own files.
+missions = "missionmd.ini"
+
+[[mission]]
+id = "yr-allied-1"
+map = "all01umd.map"
+side = "Allied"
+
+[[mission]]
+id = "yr-allied-2"
+map = "all02umd.map"
+side = "Allied"
+
+[[mission]]
+id = "yr-allied-3"
+map = "all03umd.map"
+side = "Allied"
+
+[[mission]]
+id = "yr-allied-4"
+map = "all04dmd.map"
+side = "Allied"
+
+[[mission]]
+id = "yr-allied-5"
+map = "all05umd.map"
+side = "Allied"
+
+[[mission]]
+id = "yr-allied-6"
+map = "all06umd.map"
+side = "Allied"
+
+[[mission]]
+id = "yr-allied-7"
+map = "all07smd.map"
+side = "Allied"

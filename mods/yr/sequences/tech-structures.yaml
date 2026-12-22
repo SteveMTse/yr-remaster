@@ -1,0 +1,54 @@
+# The tech buildings upstream lacks. The importer writes the frames of their bodies and animations and the offset their
+# foundations give them (sequences/imported, D-041).
+capowr:
+	Inherits: ^TechStructure
+	Defaults:
+		TilesetFilenames:
+			TEMPERATE: cgpowr.shp
+			SNOW: capowr.shp
+			URBAN: cupowr.shp
+	idle:
+	damaged-idle:
+	-flag:
+	idle-active:
+		TilesetFilenames:
+			TEMPERATE: cgpowr_a.shp
+			SNOW: capowr_a.shp
+			URBAN: cgpowr_a.shp
+	damaged-idle-active:
+		TilesetFilenames:
+			TEMPERATE: cgpowr_a.shp
+			SNOW: capowr_a.shp
+			URBAN: cgpowr_a.shp
+
+camach:
+	Inherits: ^TechStructure
+	Defaults:
+		TilesetFilenames:
+			TEMPERATE: cgmach.shp
+			SNOW: camach.shp
+			URBAN: cgmach.shp
+	idle:
+	damaged-idle:
+	flag:
+		TilesetFilenames:
+			TEMPERATE: cgmach_f.shp
+			SNOW: camach_f.shp
+			URBAN: cgmach_f.shp
+		ZOffset: 128
+
+caslab:
+	Inherits: ^TechStructure
+	Defaults:
+		TilesetFilenames:
+			TEMPERATE: cgslab.shp
+			SNOW: caslab.shp
+			URBAN: cgslab.shp
+	idle:
+	damaged-idle:
+	flag:
+		TilesetFilenames:
+			TEMPERATE: cgslab_f.shp
+			SNOW: caslab_f.shp
+			URBAN: cgslab_f.shp
+		ZOffset: 128

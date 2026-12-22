@@ -1,0 +1,567 @@
+"""Tests for tools/import/build_missions.py: its list, a mission's texts, its bounds and its rules, and a
+whole mission made from a game of ours, whose engine only writes down what it is told."""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+from collections.abc import Sequence
+from typing import Any, cast
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
+
+import build_missions as b
+import mission_data
+from csf import CsfLabel, CsfString, CsfTable
+from csf_to_fluent import fluent_key
+from ini import IniError, IniFile, parse_ini
+from miniyaml import Node, Tree
+from mission_map import Texts
+from mission_sounds import SoundLists
+from test_csf import _table
+from test_mission_map_to_rules import MAP, RULES
+
+MISSION = b.Mission(id="harvest", map="field.map", side="Allied")
+NAMES = "[FIELD.MAP]\nUIName=Name:Field\nBriefing=Brief:Field\n"
+
+
+def listed(*missions: tuple[str, str]) -> str:
+    """A list of missions, each an id and a side."""
+    rows = (f'[[mission]]\nid = "{id_}"\nmap = "{id_}.map"\nside = "{side}"\n' for id_, side in missions)
+    return "\n".join(['missions = "names.ini"', *rows])
+
+
+def sources(names: str = NAMES, **strings: str) -> b.Sources:
+    """The sources as far as a mission's texts come out of them."""
+    unread = cast(Any, None)
+    table = {key.replace("_", ":"): text for key, text in strings.items()}
+    return b.Sources(
+        book=unread, sounds=unread, speeches=unread, names=parse_ini(names, "names.ini"), strings=table
+    )
+
+
+def dump(*rectangles: list[int], action: str = "resize-view") -> dict[str, Any]:
+    """A dump with a trigger for each part of the map that one lets the player see."""
+    actions = [[{"action": "win"}, {"action": action, "rectangle": rectangle}] for rectangle in rectangles]
+    return {"triggers": {str(number): {"actions": row} for number, row in enumerate(actions)}}
+
+
+def test_the_list_keeps_its_order() -> None:
+    names, missions = b.load_list(listed(("second", "Yuri"), ("first", "Allied")))
+    assert names == "names.ini"
+    assert missions == [
+        b.Mission("second", "second.map", "Yuri"),
+        b.Mission("first", "first.map", "Allied"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("missions", "message"),
+    [
+        pytest.param([("one", "Allied"), ("one", "Yuri")], "two missions of one id", id="an id twice"),
+        pytest.param([("one", "Purple")], "one: no announcer is of the side Purple", id="no such side"),
+    ],
+)
+def test_a_wrong_list_is_refused(missions: list[tuple[str, str]], message: str) -> None:
+    with pytest.raises(b.BuildError, match=message):
+        b.load_list(listed(*missions))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("missions = ", id="no TOML"),
+        pytest.param('[[mission]]\nid = "one"\n', id="no names"),
+        pytest.param('missions = "names.ini"\n', id="no missions"),
+        pytest.param(listed(("one", "Allied")).replace("side", "sied"), id="a wrong key"),
+    ],
+)
+def test_a_list_that_cant_be_read_is_refused(text: str) -> None:
+    with pytest.raises(b.BuildError, match="the list of missions can't be read"):
+        b.load_list(text)
+
+
+def test_every_mission_of_ours_has_its_own_part() -> None:
+    """The mission's folder in git names its goals, without which the engine would end it at once."""
+    _, missions = b.load_list(b.LIST.read_text(encoding="utf-8"))
+    assert missions
+    for mission in missions:
+        assert mission.map.endswith(".map")
+        assert (b.OURS / mission.id / "mission.yaml").is_file(), mission.id
+
+
+def test_the_menu_has_every_mission_in_the_lists_order() -> None:
+    _, missions = b.load_list(b.LIST.read_text(encoding="utf-8"))
+    menu = (b.REPO_ROOT / "mods/yr/missions.yaml").read_text(encoding="utf-8").splitlines()
+    assert [line.strip("\t:") for line in menu if line.startswith("\t")] == [
+        mission.id for mission in missions
+    ]
+
+
+def test_missions_are_made_only_of_real_imports() -> None:
+    makefile = (b.REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+    assert "\nmissions: check-imports\n" in makefile
+
+
+def test_of_a_labels_strings_the_first_counts() -> None:
+    table = CsfTable(
+        version=3,
+        language=0,
+        labels=(
+            CsfLabel("Name:Field", (CsfString("Field", None), CsfString("Meadow", None))),
+            CsfLabel("Name:Empty", ()),
+        ),
+    )
+    assert b.strings_of(table) == {"name:field": "Field"}
+
+
+def test_a_missions_texts_are_one_line_each() -> None:
+    """A map.yaml has no other lines, and the engine makes new ones of these two characters."""
+    texts = b.texts_of(MISSION, sources(name_field=" Harvest ", brief_field="Reap.\r\nSow.\nRest.\n"))
+    assert texts == Texts("Harvest", "Reap.\\nSow.\\nRest.")
+
+
+def test_a_map_without_texts_is_refused() -> None:
+    with pytest.raises(b.BuildError, match=r"names\.ini has no field\.map"):
+        b.texts_of(MISSION, sources("[OTHER.MAP]\nUIName=Name:Field\n"))
+    with pytest.raises(IniError, match="Briefing"):
+        b.texts_of(MISSION, sources("[FIELD.MAP]\nUIName=Name:Field\n", name_field="Harvest"))
+    with pytest.raises(b.BuildError, match="the string table has no Brief:Field"):
+        b.texts_of(MISSION, sources(name_field="Harvest"))
+
+
+FIRST = [10, 20, 100, 80]
+TEXTS = Texts("Harvest", "Reap.")
+
+
+@pytest.mark.parametrize(
+    ("rectangles", "whole"),
+    [
+        pytest.param([], FIRST, id="none"),
+        pytest.param([[20, 30, 10, 10]], FIRST, id="inside"),
+        pytest.param([[60, 5, 90, 20]], [10, 5, 140, 95], id="over the top and the right"),
+        pytest.param([[0, 30, 20, 20], [50, 90, 10, 60]], [0, 20, 110, 130], id="several"),
+    ],
+)
+def test_the_map_holds_every_part_that_the_player_gets_to_see(
+    rectangles: list[list[int]], whole: list[int]
+) -> None:
+    map_ = parse_ini("[Map]\nLocalSize=10,20,100,80\n", "map")
+    assert b.seen_parts(map_, dump(*rectangles)) == (FIRST, whole)
+
+
+def test_other_actions_have_no_say_in_what_is_seen() -> None:
+    map_ = parse_ini("[Map]\nLocalSize=10,20,100,80\n", "map")
+    assert b.seen_parts(map_, dump([0, 0, 500, 500], action="reveal")) == (FIRST, FIRST)
+
+
+def test_a_size_may_have_blanks_between_its_numbers() -> None:
+    map_ = parse_ini("[Map]\nLocalSize=10, 20 ,100 , 80\n", "map")
+    assert b.seen_parts(map_, dump()) == (FIRST, FIRST)
+
+
+def test_a_map_without_a_size_is_refused() -> None:
+    with pytest.raises(b.BuildError, match=r"no \[Map\]"):
+        b.seen_parts(parse_ini("[Basic]\nPlayer=Hero\n", "map"), dump())
+
+
+def test_the_maps_rules_hold_the_briefing_beside_what_it_changes() -> None:
+    own = {"World": Node(None, {"Weather": Node(None, {})}), "barn": Node(None, {})}
+    tree = b.map_rules(own, {"MissionTeams": Node(None, {})}, TEXTS, {}, has_radar=False)
+    assert list(tree) == ["World", "barn"]
+    assert list(tree["World"].nodes) == ["Weather", "MissionTeams", "MissionData"]
+    assert tree["World"].nodes["MissionData"].nodes["Briefing"].value == "Reap."
+    assert list(own["World"].nodes) == ["Weather"], "what the caller holds stays as it was"
+
+
+def test_the_maps_rules_say_what_is_seen_at_first_and_who_has_radar() -> None:
+    own = {"Player": Node(None, {"MissionTechLevels": Node(None, {})})}
+    view: Tree = {"HomeWaypoint": Node("7", {})}
+    tree = b.map_rules(own, {}, TEXTS, view, has_radar=True)
+    assert tree["World"].nodes["MissionView"].nodes == view
+    assert list(tree["Player"].nodes) == ["MissionTechLevels", "ProvidesRadar"]
+
+
+@pytest.mark.parametrize(
+    ("whole", "home", "view", "told"),
+    [
+        pytest.param(FIRST, None, {}, [], id="nothing"),
+        pytest.param([0, 0, 200, 200], None, {"Bounds": "11, 56, 100, 162"}, [], id="a part"),
+        pytest.param(FIRST, "7", {"HomeWaypoint": "7"}, [], id="a start"),
+        pytest.param(FIRST, "8", {}, ["the view's start: there is no waypoint 8"], id="one the map lacks"),
+    ],
+)
+def test_what_the_player_sees_at_first(
+    whole: list[int], home: str | None, view: dict[str, str], told: list[str]
+) -> None:
+    basic = {} if home is None else {"HomeCell": home}
+    tree, lines = b.view_of({"basic": basic, "waypoints": {"7": [3, 4]}}, FIRST, whole)
+    assert ({field: node.value for field, node in tree.items()}, lines) == (view, told)
+
+
+@pytest.mark.parametrize("size", ["a,b,c,d", "1,2,3", "1,2,3,4,5", "-1,2,3,4"])
+def test_a_map_whose_first_view_is_no_rectangle_is_refused(size: str) -> None:
+    with pytest.raises(b.BuildError, match=f"the map's LocalSize, {size}, isn't"):
+        b.seen_parts(parse_ini(f"[Map]\nLocalSize={size}\n", "field.map"), dump())
+
+
+MAPPING = """
+actor_lists = ["VehicleTypes"]
+damage_warheads = ["SpreadDamage"]
+
+[[actor]]
+ini = "Strength"
+trait = "Health"
+field = "HP"
+conversion = "integer"
+
+[[weapon]]
+ini = "ROF"
+field = "ReloadDelay"
+conversion = "frames"
+"""
+NUMBERS = """[General]
+RevealTriggerRadius=5
+Stray=3
+[AI]
+TeamDelays=30,40,50
+TotalAITeamCap=4,3,2
+MaximumAIDefensiveTeams=2,1,0
+AITriggerSuccessWeightDelta=6
+AITriggerFailureWeightDelta=-7
+AITriggerTrackRecordCoefficient=.5
+AIMinorSuperReadyPercent=.75
+DissolveUnfilledTeamDelay=600
+"""
+LAND = """[Colors]
+TBlue=170,255,255
+TRed=0,255,255
+[Blueland]
+Side=GDI
+[Redland]
+Side=Nod
+[TTANK]
+Strength=50
+Primary=TGun
+[TGun]
+ROF=20
+Warhead=TShell
+[TShell]
+Verses=100%
+"""
+OWN_RULES = """[TTANK]
+Strength=70
+"""
+OWN_WEAPONS = """[TGun]
+ROF=30
+Warhead=TShell
+"""
+LEAF: dict[str, Any] = {"value": "", "nodes": {}}
+INDEX = {
+    "actors": {"ttank": {"value": "", "nodes": {"Health": LEAF}}},
+    "weapons": {"TGun": {"value": "", "nodes": {"ReloadDelay": {"value": "1", "nodes": {}}}}},
+}
+
+
+class Game:
+    """The engine's utility over a game with one mission: it hands out files and notes what it imports."""
+
+    def __init__(self, added: str = "") -> None:
+        self.imported: list[str] = []
+        self.lost = "\0"  # what of its frame the engine drops
+        self.files: dict[str, str | bytes] = {
+            "field.map": MAP.replace("[Map]\n", "[Map]\nLocalSize=2,4,30,40\n") + OWN_RULES + added,
+            "names.ini": NAMES,
+        }
+
+    def __call__(
+        self, command: Sequence[str], *, cwd: pathlib.Path | None = None, **_: object
+    ) -> subprocess.CompletedProcess[str]:
+        said = ""
+        name, *arguments = command[command.index("yr") + 1 :]
+        if name == "--extract":
+            assert cwd is not None
+            for file in arguments:
+                (cwd / file).write_text(str(self.files[file]), encoding="utf-8")
+        elif name == "--rules-json":
+            said = json.dumps(INDEX)
+        else:
+            assert name == "--import-mission"
+            _map, frame, folder = arguments
+            assert (pathlib.Path(folder) / "triggers.yaml").is_file(), "the engine checks the map's rules"
+            # The engine keeps no comments.
+            made = (
+                pathlib.Path(frame).read_text(encoding="utf-8").removeprefix(b.HEADER).replace(self.lost, "")
+            )
+            made += "\nActors:\n\tStructure0: tbarn\n\t\tOwner: Neutral\n"
+            (pathlib.Path(folder) / "map.yaml").write_text(made, encoding="utf-8")
+            self.imported.append(folder)
+            said = "left out 2 TBARN\n"
+        return subprocess.CompletedProcess(command, 0, said, "")
+
+
+@pytest.fixture
+def repo(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Path:
+    """A checkout with a list of one mission, our part of it, and what the import of the rules extracted."""
+    files = {
+        "tools/import/ini_mapping.toml": MAPPING,
+        "tools/import/missions.toml": listed(("harvest", "Allied")).replace("harvest.map", "field.map"),
+        "mods/yr/missions/harvest/mission.yaml": "World:\n",
+        "generated/extract/rulesmd.ini": RULES + LAND + NUMBERS,
+        "generated/extract/rules.ini": RULES + LAND + NUMBERS,
+        "generated/extract/art.ini": "",
+        "generated/extract/ai.ini": "",
+        "generated/extract/soundmd.ini": "[THorn]\nSounds=horn\n",
+        "generated/extract/evamd.ini": "",
+    }
+    for name, text in files.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    table = _table([("Name:Field", [("Harvest", None)]), ("Brief:Field", [("Reap.", None)])])
+    (tmp_path / "generated/extract/ra2md.csf").write_bytes(table)
+    monkeypatch.setattr(b, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(b, "LIST", tmp_path / "tools/import/missions.toml")
+    monkeypatch.setattr(b, "OURS", tmp_path / "mods/yr/missions")
+    monkeypatch.setattr(b, "CAMPAIGN", tmp_path / "mods/yr/maps/campaign")
+    monkeypatch.setattr(b, "GENERATED", tmp_path / "generated")
+    return tmp_path
+
+
+def test_a_mission_is_made_whole_and_put_in_place(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    game = Game()
+    assert b.main([], run=game) == 0, capsys.readouterr().err
+    place = repo / "mods/yr/maps/campaign/harvest"
+    assert sorted(path.name for path in place.iterdir()) == [
+        "map.yaml",
+        "mission.yaml",
+        "rules.yaml",
+        "triggers.yaml",
+    ]
+    assert (place / "map.yaml").read_text(encoding="utf-8").startswith(b.HEADER)
+    rules = (place / "rules.yaml").read_text(encoding="utf-8")
+    assert rules.startswith(b.HEADER)
+    assert "\t\tHP: 70\n" in rules
+    assert "\t\tBriefing: Reap.\n" in rules
+    frame = (repo / "generated/missions/harvest/frame.yaml").read_text(encoding="utf-8")
+    assert "Title: Harvest\n" in frame
+    said = capsys.readouterr().out
+    assert "harvest: left out 2 TBARN\n" in said, "what the engine leaves out"
+    assert "harvest: trigger 01000003" in said, "what the triggers leave out"
+
+
+def test_only_the_missions_that_are_named_are_made(repo: pathlib.Path) -> None:
+    listing = repo / "tools/import/missions.toml"
+    listing.write_text(
+        listing.read_text(encoding="utf-8")
+        + '[[mission]]\nid = "sowing"\nmap = "other.map"\nside = "Yuri"\n',
+        encoding="utf-8",
+    )
+    game = Game()
+    assert b.main(["harvest"], run=game) == 0
+    assert game.imported == [str(repo / "generated/missions/harvest/map")]
+
+
+def test_a_mission_goes_by_the_rules_as_its_map_changes_them(repo: pathlib.Path) -> None:
+    assert b.main([], run=Game("[General]\nStray=9\n[Colors]\nTBlue=0,255,255\n")) == 0
+    rules = (repo / "mods/yr/maps/campaign/harvest/rules.yaml").read_text(encoding="utf-8")
+    assert "\t\tStrayDistance: 9c0\n" in rules
+    frame = (repo / "generated/missions/harvest/frame.yaml").read_text(encoding="utf-8")
+    assert "Color: FF0000\n" in frame
+    assert "Color: 0000FF\n" not in frame
+
+
+@pytest.mark.parametrize(
+    ("line", "has_radar"), [("", False), ("FreeRadar=no\n", False), ("FreeRadar=yes\n", True)]
+)
+def test_a_mission_may_give_its_player_the_radar(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str], line: str, has_radar: bool
+) -> None:
+    game = Game()
+    game.files["field.map"] = str(game.files["field.map"]).replace(
+        "[Basic]\n", f"[Basic]\n{line}HomeCell=99\n"
+    )
+    assert b.main([], run=game) == 0
+    rules = (repo / "mods/yr/maps/campaign/harvest/rules.yaml").read_text(encoding="utf-8")
+    assert ("\tProvidesRadar:\n" in rules) == has_radar
+    assert "harvest: the view's start: there is no waypoint 99\n" in capsys.readouterr().out
+
+
+def test_the_player_sees_a_part_at_first_and_the_map_holds_the_whole(
+    repo: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(b, "seen_parts", lambda *_: ([2, 4, 30, 40], [0, 0, 50, 60]))
+    assert b.main([], run=Game()) == 0
+    rules = (repo / "mods/yr/maps/campaign/harvest/rules.yaml").read_text(encoding="utf-8")
+    assert f"\tMissionView:\n\t\tBounds: {mission_data.map_bounds(2, 4, 30, 40)}\n" in rules
+    frame = (repo / "generated/missions/harvest/frame.yaml").read_text(encoding="utf-8")
+    assert f"Bounds: {mission_data.map_bounds(0, 0, 50, 60)}\n" in frame
+
+
+@pytest.mark.usefixtures("repo")
+def test_the_announcer_is_of_the_missions_side(monkeypatch: pytest.MonkeyPatch) -> None:
+    sides = []
+
+    def lists(sounds: IniFile, speeches: IniFile, side: str) -> SoundLists:
+        sides.append(side)
+        return SoundLists(sounds, speeches, side)
+
+    monkeypatch.setattr(b, "SoundLists", lists)
+    assert b.main([], run=Game()) == 0
+    assert sides == ["Allied"]
+
+
+@pytest.mark.usefixtures("repo")
+def test_the_book_of_rules_holds_our_own_keys_and_the_strings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(INDEX, "own", {"ttank": [["Health", "^Tank"]]})
+    book = b.read_sources("names.ini", [MISSION], "dotnet", Game()).book
+    assert book.own == {"ttank": (("Health", "^Tank"),)}
+    assert book.string_keys == {fluent_key("Name:Field"), fluent_key("Brief:Field")}
+
+
+def test_a_map_that_lost_a_part_of_its_frame_is_refused(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    game = Game()
+    game.lost = "FluentMessages: yr|fluent/campaign.ftl\n"
+    assert b.main([], run=game) == 1
+    assert "error: harvest: the map lacks FluentMessages" in capsys.readouterr().err
+    assert not (repo / "mods/yr/maps/campaign").exists()
+
+
+@pytest.mark.usefixtures("repo")
+def test_what_the_map_changes_and_nothing_of_ours_reads_is_told(capsys: pytest.CaptureFixture[str]) -> None:
+    assert b.main([], run=Game("[TTANK]\nSmell=bad\n")) == 0
+    assert "harvest: rules: [TTANK]: nothing of ours reads Smell\n" in capsys.readouterr().out
+
+
+def test_the_last_mission_comes_back_if_the_new_one_cant_take_its_place(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder, target = tmp_path / "map", tmp_path / "place"
+    for path, text in ((folder, "new"), (target, "old")):
+        path.mkdir()
+        (path / "map.yaml").write_text(text, encoding="utf-8")
+    rename = pathlib.Path.rename
+
+    def refuse(self: pathlib.Path, to: pathlib.Path) -> pathlib.Path:
+        if self.name == "fresh":
+            raise OSError("Directory not empty")
+        return rename(self, to)
+
+    monkeypatch.setattr(pathlib.Path, "rename", refuse)
+    with pytest.raises(OSError, match="not empty"):
+        b.put_in_place(folder, target)
+    assert (target / "map.yaml").read_text(encoding="utf-8") == "old"
+
+
+def test_a_map_that_changes_a_weapon_has_a_file_of_them(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert b.main([], run=Game(OWN_WEAPONS)) == 0, capsys.readouterr().err
+    weapons = (repo / "mods/yr/maps/campaign/harvest/weapons.yaml").read_text(encoding="utf-8")
+    assert "TGun:\n\tReloadDelay: 30\n" in weapons
+    frame = (repo / "generated/missions/harvest/frame.yaml").read_text(encoding="utf-8")
+    assert "Weapons: weapons.yaml\n" in frame
+
+
+def test_a_mission_takes_the_place_of_the_last_one_whole(repo: pathlib.Path) -> None:
+    """Neither what was in place nor what an earlier run left behind stays."""
+    stale = [repo / "mods/yr/maps/campaign/harvest", repo / "generated/missions/harvest/map"]
+    stale += [repo / "generated/missions/harvest" / name for name in ("fresh", "last")]
+    for folder in stale:
+        folder.mkdir(parents=True)
+        (folder / "old.yaml").write_text("old\n", encoding="utf-8")
+    assert b.main([], run=Game()) == 0
+    assert (stale[0] / "map.yaml").is_file()
+    assert not list(repo.rglob("old.yaml"))
+    assert sorted(path.name for path in (repo / "generated/missions/harvest").iterdir()) == [
+        "frame.yaml",
+        "map",
+    ]
+
+
+def test_the_last_mission_stays_while_the_new_one_is_copied(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: object) -> None:
+        raise OSError("No space left on device")
+
+    target = tmp_path / "place"
+    target.mkdir()
+    (target / "old.yaml").write_text("old\n", encoding="utf-8")
+    monkeypatch.setattr(shutil, "copytree", full)
+    with pytest.raises(OSError, match="No space left"):
+        b.put_in_place(tmp_path / "map", target)
+    assert (target / "old.yaml").is_file()
+
+
+def test_a_mission_may_be_made_without_what_nothing_of_ours_plays(
+    repo: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(mission_data, "MISSIONS", repo / "nothing")
+    assert b.main(["--allow-missing"], run=Game()) == 0, capsys.readouterr().err
+    triggers = (repo / "mods/yr/maps/campaign/harvest/triggers.yaml").read_text(encoding="utf-8")
+    assert "NotPlayed" in triggers
+
+
+def test_only_a_mission_made_without_what_is_missing_drops_the_tags_of_what_it_lacks(
+    repo: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Without the switch they stay for the lint to report: a finished mission lacks none."""
+    carried = "\t\t\t\tActors: Unit99, Structure0\n"
+    convert = mission_data.convert
+
+    def convert_with_carriers(*given: Any) -> mission_data.MissionRules:
+        rules = convert(*given)
+        tags = rules.tree["World"].nodes["MissionTriggers"].nodes["Tags"].nodes
+        next(iter(tags.values())).nodes["Actors"] = Node("Unit99, Structure0", {})
+        return rules
+
+    monkeypatch.setattr(mission_data, "convert", convert_with_carriers)
+    triggers = repo / "mods/yr/maps/campaign/harvest/triggers.yaml"
+    assert b.main([], run=Game()) == 0
+    assert carried in triggers.read_text(encoding="utf-8")
+    assert "the map lacks" not in capsys.readouterr().out
+
+    assert b.main(["--allow-missing"], run=Game()) == 0
+    assert carried.replace("Unit99, ", "") in triggers.read_text(encoding="utf-8")
+    assert ": the map lacks its Unit99\n" in capsys.readouterr().out
+
+
+def test_a_list_with_a_mistake_makes_nothing(repo: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (repo / "tools/import/missions.toml").write_text("missions = \n", encoding="utf-8")
+    assert b.main([], run=Game()) == 1
+    assert "error: the list of missions can't be read" in capsys.readouterr().err
+
+
+def test_a_dry_run_puts_nothing_in_place(repo: pathlib.Path) -> None:
+    game = Game()
+    assert b.main(["harvest", "--dry-run"], run=game) == 0
+    assert game.imported == [str(repo / "generated/missions/harvest/map")]
+    assert not (repo / "mods/yr/maps").exists()
+
+
+def test_a_mission_that_cant_be_made_leaves_the_last_good_one(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    place = repo / "mods/yr/maps/campaign/harvest"
+    place.mkdir(parents=True)
+    (repo / "mods/yr/missions/harvest/mission.yaml").unlink()
+    assert b.main([], run=Game()) == 1
+    assert place.is_dir()
+    assert "error: harvest: mods/yr/missions/harvest has no mission.yaml" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("repo")
+def test_a_mission_that_the_list_lacks_is_a_usage_error() -> None:
+    with pytest.raises(SystemExit) as caught:
+        b.main(["sowing"], run=Game())
+    assert caught.value.code == 2

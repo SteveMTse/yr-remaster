@@ -32,6 +32,8 @@ e2:
 		Name: garrison
 		Weapon: UCEliteM1Carbine
 		RequiresCondition: rank-elite
+	Garrisoner:
+		MuzzleImage: garrisonflashe2
 
 # Boris: a hero who fires his rifle at soldiers and vehicles and, at a building, points his designator at it, which
 # calls an air strike by a team of jets; an elite Boris calls a team of his own. Like Tanya, he can't be

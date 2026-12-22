@@ -27,14 +27,25 @@ victim:
 		Actor: brutemarker
 		DeathType: BruteDeath
 
-# The tank and the power plants the brute punches wear that armor too.
-htnk:
-	Armor:
-		Type: TestTarget
-
+# The power plants the brute punches wear that armor too.
 napowr:
 	Armor:
 		Type: TestTarget
+
+# The tank wears the armor that a punch is never aimed at.
+htnk:
+	Armor:
+		Type: TestTank
+
+# This one wears an armor that neither blow is ever aimed at.
+shelltank:
+	Inherits: htnk
+	RenderSprites:
+		Image: htnk
+	RenderVoxels:
+		Image: htnk
+	Armor:
+		Type: TestShell
 
 # The marker: an actor of the map's own that nothing can hit.
 brutemarker:

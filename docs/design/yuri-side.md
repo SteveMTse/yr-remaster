@@ -96,8 +96,8 @@ as M3's buildings do.
   whose rules turn it off loses the build area that upstream gives it.
 - The wall is placed in lines, by `^Wall`.
 - A spy who enters the Yuri tech centre gives its player the Yuri side's stolen technology,
-  a grant of its own beside upstream's two, rather than the Soviet side's. No type asks for
-  it until M5 compares every side's prerequisites with Wenbo's rules.
+  a grant of its own beside upstream's two, rather than the Soviet side's. The psi commando
+  asks for it (`tech-buildings.md`, "Countries").
 - The barracks' soldiers leave by the Soviet barracks' exits that lie before its first row
   or column, which no foundation covers, whatever size the importer gives it: the engine
   would let a soldier out onto a cell under the building itself. Exits of its own wait for
@@ -122,8 +122,7 @@ through the importers.
   it, follow Wenbo's rules, checked as its prerequisites are.
 - Yuri and Yuri Prime keep what M4a built for them; only what builds them changes. Yuri
   Prime becomes the Yuri side's, so the Soviet side's stolen technology, which upstream gave
-  him, gives a Soviet player nothing until M5 compares every side's prerequisites with
-  Wenbo's rules.
+  him, gives the chrono Ivan instead (`tech-buildings.md`, "Countries").
 - Yuri Prime keeps upstream's art and cameo: the original's image for him has another
   layout, with animations for water that the infantry import doesn't read yet.
 
@@ -164,9 +163,8 @@ without Wenbo's files a placeholder of the same size and layout takes its place
 
 The engine plays the announcer, and the engineers' voices, under a prefix for the player's
 country, and upstream's sounds name only its nine countries: for any other it looks for a
-file that doesn't exist, and the player hears nothing. So a Yuri player hears the Soviet
-announcer, and an engineer of a Yuri player speaks as it does for any other player, the Yuri
-engineer as the engineer, until M5 maps the original's sounds. A unit test checks that each
+file that doesn't exist, and the player hears nothing. So each such set names the Yuri
+country too, with a prefix of its own for the announcer (`announcements.md`). A unit test checks that each
 set played by country names every country.
 
 ### The AI
@@ -175,11 +173,8 @@ The bot modules' lists gain the Yuri yard, barracks, factory and naval yard, the
 the side's units, as M3's types joined them, so that an AI can play the side once the side
 can play a whole game. Until then an AI plays the side only if the lobby gives it the
 country. The AI builds the side's buildings as often as their Soviet kinds, and the grinder
-as the service depot. The AI's count of slave miners and these units' sounds wait for M5
-(D-072). Like the other sides' powers but the paratroopers and the nuke, the dominator's
-isn't one the AI fires, so the AI doesn't build it: a superweapon it never fires would only
-cost it money and power. The dominator joins the AI's lists with its decision to fire it, in
-M5, which tunes the bot for each side.
+as the service depot. M5 gave the AI its count of slave miners, the grinder's use and the decisions that fire the
+side's powers ([bots.md](bots.md), D-143), and the units their sounds (D-142).
 
 ## Edge cases
 

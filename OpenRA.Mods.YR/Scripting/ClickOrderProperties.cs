@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Scripting;
 using OpenRA.Traits;
@@ -27,7 +28,7 @@ namespace OpenRA.Mods.YR.Scripting
 			"that can target it, the one of highest priority, or the first of those of equal priority, or nil when none can.")]
 		public string ClickOrderFor(Actor target)
 		{
-			return Pick(Target.FromActor(target), TargetModifiers.None, out _)?.OrderID;
+			return ClickOrders.Pick(Self, Target.FromActor(target), TargetModifiers.None, out _)?.OrderID;
 		}
 
 		// A test map can't give the orders a player gives. A trait's answer to one, such as Bunkerable's to a move,
@@ -40,49 +41,13 @@ namespace OpenRA.Mods.YR.Scripting
 			"queues orders held, waits for the orders before it.")]
 		public string ClickOn(Actor target, bool queued = false)
 		{
-			return Click(Target.FromActor(target), queued);
+			return ClickOrders.Give(Self, Target.FromActor(target), queued);
 		}
 
 		[Desc("Gives this actor the order that a player's click on the given cell would give it, as ClickOn does.")]
 		public string ClickAt(CPos cell, bool queued = false)
 		{
-			return Click(Target.FromCell(Self.World, cell), queued);
-		}
-
-		string Click(in Target target, bool queued)
-		{
-			var targeter = Pick(target, queued ? TargetModifiers.ForceQueue : TargetModifiers.None, out var issuer);
-			var order = targeter != null ? issuer.IssueOrder(Self, targeter, target, queued) : null;
-			if (order == null || !Self.AcceptsOrder(order.OrderString))
-				return null;
-
-			Self.ResolveOrder(order);
-			return order.OrderString;
-		}
-
-		// Of the orders that can target the target, the one of highest priority, or the first of those of equal priority.
-		IOrderTargeter Pick(in Target target, TargetModifiers clickModifiers, out IIssueOrder pickedIssuer)
-		{
-			IOrderTargeter picked = null;
-			pickedIssuer = null;
-			foreach (var issuer in Self.TraitsImplementing<IIssueOrder>())
-			{
-				foreach (var order in issuer.Orders)
-				{
-					if (picked != null && order.OrderPriority <= picked.OrderPriority)
-						continue;
-
-					var modifiers = clickModifiers;
-					string cursor = null;
-					if (order.CanTarget(Self, target, ref modifiers, ref cursor))
-					{
-						picked = order;
-						pickedIssuer = issuer;
-					}
-				}
-			}
-
-			return picked;
+			return ClickOrders.Give(Self, Target.FromCell(Self.World, cell), queued);
 		}
 
 		// The script's Stop only cancels the actor's activities, and a turreted attack goes on firing at its target: a
@@ -94,6 +59,22 @@ namespace OpenRA.Mods.YR.Scripting
 			var order = new Order("Stop", Self, false);
 			if (Self.AcceptsOrder(order.OrderString))
 				Self.ResolveOrder(order);
+		}
+
+		// Setting the script's Stance changes how the actor stands without an order, which is what a mission goes by.
+		[Desc("Gives this actor the order that a player's stance button gives, resolved as the world resolves a player's",
+			"order: how it treats the enemies that it meets.")]
+		public void PressStance(string stance)
+		{
+			var order = new Order("SetUnitStance", Self, false) { ExtraData = (uint)Enum.Parse<UnitStance>(stance) };
+			if (Self.AcceptsOrder(order.OrderString))
+				Self.ResolveOrder(order);
+		}
+
+		[Desc("Selects this actor and nothing else, as a player's click does. Only for the player at this machine.")]
+		public void Select()
+		{
+			Self.World.Selection.Combine(Self.World, new[] { Self }, false, true);
 		}
 
 		// The script's own Guard only has the actor follow and gives no order, to which a trait such as Bunkerable would

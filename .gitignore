@@ -87,6 +87,10 @@ _ReSharper.*/
 # Assembled maps are built from Wenbo's files; our own test maps are committed.
 /mods/yr/maps/*
 !/mods/yr/maps/test/
+# Only this folder's own note, so that the engine always finds it.
+!/mods/yr/maps/campaign/
+/mods/yr/maps/campaign/*
+!/mods/yr/maps/campaign/README.md
 # A packaged app holds the imported values, wherever it lies, and so do an installer and an archive of it.
 *.[aA][pP][pP]
 *.[iI][pP][aA]

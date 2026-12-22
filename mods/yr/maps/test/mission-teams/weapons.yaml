@@ -1,0 +1,49 @@
+# Each weapon reaches as far as the scenes are laid out for, and harms the armour that its targets have on this map. The
+# tank's gun fires two shots a salvo, and the snipers' rifle hardly scratches the soldiers that pass them.
+105mm:
+	Range: 3c0
+	ReloadDelay: 30
+	Burst: 2
+	BurstDelays: 4
+	Warhead@1Dam: SpreadDamage
+		Damage: 55
+		Versus:
+			None: 95
+			Heavy: 95
+			Wood: 95
+
+M60:
+	Range: 4c200
+	ReloadDelay: 12
+	Warhead@1Dam: SpreadDamage
+		Damage: 55
+		Versus:
+			None: 10
+			Flak: 95
+			Wood: 95
+
+para:
+	Range: 5c200
+	ReloadDelay: 12
+	Warhead@1Dam: SpreadDamage
+		Damage: 55
+		Versus:
+			Flak: 95
+			Wood: 95
+
+M1Carbine:
+	Range: 4c200
+	ReloadDelay: 12
+	Warhead@1Dam: SpreadDamage
+		Damage: 55
+		Versus:
+			None: 95
+			Flak: 95
+
+FlakTrackGun:
+	Range: 3c0
+	ReloadDelay: 12
+	Warhead@1Dam: SpreadDamage
+		Damage: 55
+		Versus:
+			Wood: 95

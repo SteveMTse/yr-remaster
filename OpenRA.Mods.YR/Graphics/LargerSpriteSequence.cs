@@ -41,8 +41,9 @@ namespace OpenRA.Mods.YR.Graphics
 		}
 	}
 
-	[Desc("A sprite sequence that is drawn from larger files where the player chose them. It stays as large in the world.")]
-	public class LargerSpriteSequence : TilesetSpecificSpriteSequence
+	[Desc("A sprite sequence that is drawn from larger files where the player chose them. It stays as large in the world.",
+		"Its files are first found for the theater as TheaterSpriteSequence finds them.")]
+	public class LargerSpriteSequence : TheaterSpriteSequence
 	{
 		readonly LargerArtwork artwork;
 		readonly Map map;

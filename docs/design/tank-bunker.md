@@ -107,8 +107,8 @@ in the art list (`tools/import/art_sequences.toml`).
     buildings have, and stands nearer than a building of this size would: over the vehicle's lower
     part, and under whoever stands before the bunker or at its ends. At one depth it can't do both,
     since a soldier at an end stands hardly nearer the viewer than the vehicle is drawn.
-- **Their speed and their sounds** come with M5's work on the rates and sounds of every building's
-  animations; until then they move at the engine's default rate.
+- **Their speed** comes from the art rules, as every building's animations' does (`m3a-rules.md`). Their
+  sounds are still to be made.
 
 No map can see any of this. The report's screenshots show it, with a vehicle inside and soldiers on
 every side.

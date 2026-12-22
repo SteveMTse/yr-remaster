@@ -1,0 +1,31 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using OpenRA.Mods.YR.Traits;
+
+namespace OpenRA.Mods.YR.Missions
+{
+	/// <summary>An action that has to do with a place on the map.</summary>
+	public abstract class PlaceAction : MissionAction
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.Waypoint)]
+		[Desc("The place.")]
+		public readonly int Waypoint = 0;
+
+		public sealed override void Run(MissionTrigger trigger)
+		{
+			Act(trigger.Mission.Waypoint(Waypoint), trigger.Mission);
+		}
+
+		protected abstract void Act(CPos cell, MissionTriggers mission);
+	}
+}

@@ -1,0 +1,106 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using OpenRA.Graphics;
+using OpenRA.Mods.Common.Graphics;
+
+namespace OpenRA.Mods.YR.Graphics
+{
+	public class TheaterSpriteSequenceLoader : DefaultSpriteSequenceLoader
+	{
+		public TheaterSpriteSequenceLoader(ModData modData)
+			: base(modData) { }
+
+		public override ISpriteSequence CreateSequence(
+			ModData modData, string tileset, SpriteCache cache, string image, string sequence, MiniYaml data, MiniYaml defaults)
+		{
+			return new TheaterSpriteSequence(cache, this, image, sequence, data, defaults);
+		}
+	}
+
+	[Desc("A sequence whose files differ by tileset, as TilesetSpecificSpriteSequence. For a theater of Yuri's Revenge that",
+		"TilesetFilenames doesn't name, the file is found by the original's own rule, from the name of the urban one's.")]
+	public class TheaterSpriteSequence : TilesetSpecificSpriteSequence
+	{
+		const string Key = "TilesetFilenames";
+
+		public TheaterSpriteSequence(SpriteCache cache, ISpriteSequenceLoader loader, string image, string sequence, MiniYaml data, MiniYaml defaults)
+			: base(cache, loader, image, sequence, data, defaults) { }
+
+		protected override IEnumerable<ReservationInfo> ParseFilenames(ModData modData, string tileset, int[] frames, MiniYaml data, MiniYaml defaults)
+		{
+			return base.ParseFilenames(modData, tileset, frames, Named(modData, tileset, data), Named(modData, tileset, defaults));
+		}
+
+		protected override IEnumerable<ReservationInfo> ParseCombineFilenames(ModData modData, string tileset, int[] frames, MiniYaml data)
+		{
+			return base.ParseCombineFilenames(modData, tileset, frames, Named(modData, tileset, data));
+		}
+
+		/// <summary>The node with a file for the tileset, if it names files for others.</summary>
+		static MiniYaml Named(ModData modData, string tileset, MiniYaml yaml)
+		{
+			var named = yaml.NodeWithKeyOrDefault(Key);
+			if (named == null || named.Value.NodeWithKeyOrDefault(tileset) != null)
+				return yaml;
+
+			var urban = named.Value.NodeWithKeyOrDefault(TheaterFiles.Urban);
+			var file = urban == null ? null : TheaterFiles.Find(urban.Value.Value, tileset, modData.DefaultFileSystem.Exists);
+			if (file == null)
+				return yaml;
+
+			var files = named.Value.WithNodesAppended(new[] { new MiniYamlNode(tileset, file) });
+			return yaml.WithNodes(yaml.Nodes.Select(node => node == named ? node.WithValue(files) : node));
+		}
+	}
+
+	/// <summary>How the original names the files of its theaters.</summary>
+	public static class TheaterFiles
+	{
+		/// <summary>The theater that those of Yuri's Revenge take after.</summary>
+		public const string Urban = "URBAN";
+
+		const char Generic = 'g';
+
+		// The second letter of a building's file, and the extension of a tree's, in each theater that upstream doesn't have.
+		static readonly Dictionary<string, (char Letter, string Extension)> Theaters = new()
+		{
+			{ "NEWURBAN", ('n', ".ubn") },
+			{ "DESERT", ('d', ".des") },
+			{ "LUNAR", ('l', ".lun") }
+		};
+
+		/// <summary>
+		/// The file that a theater has where the urban one has `urban`: the one with its own letter or extension; else the one
+		/// that serves every theater; else the urban one. Null for a theater that upstream has.
+		/// </summary>
+		public static string Find(string urban, string tileset, Predicate<string> exists)
+		{
+			if (!Theaters.TryGetValue(tileset, out var theater))
+				return null;
+
+			var names = Path.GetExtension(urban) == ".shp"
+				? new[] { WithLetter(urban, theater.Letter), WithLetter(urban, Generic) }
+				: new[] { Path.ChangeExtension(urban, theater.Extension) };
+
+			return Array.Find(names, exists) ?? urban;
+		}
+
+		static string WithLetter(string file, char letter)
+		{
+			return $"{file[0]}{letter}{file[2..]}";
+		}
+	}
+}

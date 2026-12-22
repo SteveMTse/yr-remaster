@@ -176,14 +176,6 @@ carrier:
 	AttackFrontal:
 		PauseOnCondition: chronodisable
 
-cawsh12:
-	AttackGarrisoned:
-		PauseOnCondition: chronodisable
-	Cargo:
-		RequiresCondition: !chronodisable
-	Turreted:
-		PauseOnCondition: chronodisable
-
 ccomand:
 	TakeCover:
 		PauseOnCondition: chronodisable
@@ -355,12 +347,6 @@ mtnk:
 	Turreted:
 		PauseOnCondition: chronodisable
 
-nabnkr:
-	AttackGarrisoned:
-		PauseOnCondition: chronodisable
-	Cargo:
-		RequiresCondition: !chronodisable
-
 nacnst:
 	Transforms:
 		PauseOnCondition: chronodisable
@@ -513,6 +499,10 @@ yapsyt:
 		PauseOnCondition: chronodisable
 
 yarefn:
+	AttackTurreted:
+		PauseOnCondition: chronodisable
+	Turreted:
+		PauseOnCondition: chronodisable
 	SlaveMinerParent:
 		RequiresCondition: !build-incomplete && !chronodisable
 	SlaveDock:

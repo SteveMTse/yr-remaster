@@ -7,8 +7,17 @@ crate:
 		ValidFactions: yuri
 		Units: pcv
 
+# The crate with money that a mission puts down: what it pays comes from the importer, as the original pays another sum
+# in its missions than in its skirmishes. It lies there until somebody takes it.
+crate.money:
+	Inherits: ^Crate
+	RenderSprites:
+		Image: crate
+	GiveCashCrateAction:
+		Amount: 1000
+		UseCashTick: true
+
 # What a spy who enters a Yuri tech centre gives its player, as upstream's proxies do for the other sides' tech centres.
-# No type asks for it until M5 compares every side's prerequisites with the original's.
 yuri.tech.infiltrated:
 	AlwaysVisible:
 	ProvidesPrerequisite:

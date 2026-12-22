@@ -128,3 +128,10 @@ def test_a_write_that_fails_leaves_the_old_file(
         write_bytes_atomically(target, b"new")
     assert target.read_bytes() == b"old"
     assert list(tmp_path.iterdir()) == [target]
+
+
+def test_the_folder_of_the_missions_is_no_file_to_write(tmp_path: pathlib.Path) -> None:
+    campaign = tmp_path / "mods" / "yr" / "maps" / "campaign"
+    check_output_path(campaign / "one", tmp_path)
+    with pytest.raises(OutputPathError, match="importers write only"):
+        check_output_path(campaign, tmp_path)

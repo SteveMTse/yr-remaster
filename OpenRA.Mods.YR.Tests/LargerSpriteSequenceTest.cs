@@ -9,6 +9,8 @@
  */
 #endregion
 
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
 using NUnit.Framework;
@@ -17,6 +19,7 @@ using OpenRA.Graphics;
 using OpenRA.Mods.Common.SpriteLoaders;
 using OpenRA.Mods.YR.Graphics;
 using OpenRA.Primitives;
+using FS = OpenRA.FileSystem.FileSystem;
 
 namespace OpenRA.Mods.YR.Tests
 {
@@ -57,7 +60,8 @@ namespace OpenRA.Mods.YR.Tests
 			return files;
 		}
 
-		static (ISpriteSequence Sequence, Sprite Sprite) Resolve(IReadOnlyFileSystem files, bool isLarger, string yaml)
+		static (ISpriteSequence Sequence, Sprite Sprite) Resolve(
+			IReadOnlyFileSystem files, bool isLarger, string yaml, string tileset = "SNOW")
 		{
 			var artwork = isLarger ? new LargerArtwork(2, Endings, files.Exists, _ => { }) : null;
 			var cache = new SpriteCache(files, new ISpriteLoader[] { new ShpTSLoader() }, SheetSize, SheetSize);
@@ -65,9 +69,13 @@ namespace OpenRA.Mods.YR.Tests
 			var defaults = new MiniYaml("");
 			var sequence = new LargerSpriteSequence(cache, null, artwork, "cat", "idle", data, defaults);
 
-			// The cache asks it only for a loading screen, which this one lacks.
+			// The cache asks it only for a loading screen, which this one lacks; a theater's files are looked for in its files.
 			var modData = (ModData)RuntimeHelpers.GetUninitializedObject(typeof(ModData));
-			sequence.ReserveSprites(modData, "SNOW", cache, data, defaults);
+			modData.ModFiles = new FS("yr", new Dictionary<string, Manifest>(), Array.Empty<IPackageLoader>());
+			if (files is IReadOnlyPackage package)
+				modData.ModFiles.Mount(package);
+
+			sequence.ReserveSprites(modData, tileset, cache, data, defaults);
 			cache.LoadReservations(modData);
 			sequence.ResolveSprites(cache);
 			return (sequence, sequence.GetSprite(0));
@@ -167,6 +175,23 @@ namespace OpenRA.Mods.YR.Tests
 
 			Assert.That(larger.Bounds, Is.EqualTo(classic.Bounds));
 			Assert.That(larger.Scale, Is.EqualTo(1));
+		}
+
+		[Test]
+		public void ATheatersOwnFileIsDrawnLarger()
+		{
+			const string Yaml = "TilesetFilenames:; \tURBAN: cat.shp";
+			var files = Cat();
+			files["cnt.shp"] = Shp(new Size(10, 10), new Rectangle(0, 0, 6, 2));
+			files["cnt@2x.shp"] = Shp(new Size(20, 20), new Rectangle(0, 0, 12, 4));
+
+			var urban = Resolve(files, false, Yaml, "URBAN").Sprite;
+			var classic = Resolve(files, false, Yaml, "NEWURBAN").Sprite;
+			var larger = Resolve(files, true, Yaml, "NEWURBAN").Sprite;
+
+			Assert.That(classic.Bounds.Size, Is.Not.EqualTo(urban.Bounds.Size));
+			Assert.That(larger.Scale, Is.EqualTo(0.5f));
+			Assert.That(larger.Size, Is.EqualTo(classic.Size));
 		}
 
 		[Test]

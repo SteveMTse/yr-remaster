@@ -1,0 +1,41 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yuri-bot.lua
+	MissionData:
+		Briefing: Regression test for a Yuri bot's grinder and slave miners. Runs by itself and writes its results to lua.log.
+
+# A bot of nothing but the two modules and the unit builder that trains what they ask for.
+Player:
+	ModularBot@yurimodules:
+		Name: actor-player-modularbot-testai-name
+		Type: yuri-modules
+	GrantConditionOnBotOwner@yurimodules:
+		Condition: yuri-modules
+		Bots: yuri-modules
+	# The unit builder needs a list of its own; no Yuri player can build this one unit of it.
+	UnitBuilderBotModule@yurimodules:
+		RequiresCondition: yuri-modules
+		UnitsToBuild:
+			amcv: 1
+	SlaveMinerBotModule@yurimodules:
+		RequiresCondition: yuri-modules
+		MinerTypes: smin, yarefn
+		BuildType: smin
+		Count: 2
+		ScanInterval: 25
+	GrinderBotModule@yurimodules:
+		RequiresCondition: yuri-modules
+		CashBelow: 5000
+		MinimumCost: 100
+		ScanInterval: 25
+
+# The controller takes only what its case sends it for.
+yuri:
+	AutoTarget:
+		InitialStance: HoldFire
+		InitialStanceAI: HoldFire
+
+# Without ore to gather it would drive off again, and none would stay deployed to be counted.
+yarefn:
+	SlaveMinerParent:
+		KickDelay: 0

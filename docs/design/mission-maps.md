@@ -1,0 +1,166 @@
+# The missions' maps
+
+`make missions` makes the campaign's missions from the player's own files: each a map folder that the engine loads as
+any other. What a mission does once it runs is in [mission-player.md](mission-player.md). This note tells how its map,
+its rules, its players and its ground come about.
+
+## The steps
+
+`tools/import/build_missions.py` makes each mission that `missions.toml` lists.
+
+1. The engine's utility takes the map out of the archives. `mapsmd03.mix` holds the maps; it is a package of the
+   installer's own, "Campaign Missions", which skirmishes don't need.
+2. `triggers_dump.py` reads the map's triggers, teams and houses, and `mission_data.py` writes `triggers.yaml`.
+3. `mission_rules.py` writes `rules.yaml` and, if the map changes a weapon, `weapons.yaml`.
+4. `mission_map.py` writes a frame: a `map.yaml` without ground and actors, but with the players, the bounds, the title
+   and the list of rules.
+5. `--import-mission MAP FRAME FOLDER` adds the ground and whatever stands on it, and saves the map.
+6. Our own part, `mods/yr/missions/<id>/`, lies in the folder from the start: `mission.yaml` with the goals.
+
+A mission is made whole in `generated/` and only then put in place, so that one that fails leaves the last good one.
+Everything that is written is in folders that git ignores.
+
+The menu lists the missions through the engine's own browser: `mods/yr/missions.yaml` names their folders in the
+campaign's order. It shows a mission's name and briefing, which come from the player's string table, and lets them
+choose how hard it is. A map in it has the visibility `MissionSelector`, so that no skirmish offers it.
+
+## What a map changes of the rules
+
+A map may hold sections of the original's rules, which the game reads over its own. We import the rules twice, as the
+game has them and as the map changes them, and write **the difference of the two imports**. So a map can change
+whatever the import knows, with no second list of what that is, and a value that it repeats unchanged writes nothing.
+
+- What only the plain import wrote goes back to what our own rules say, or is removed.
+- A type that no longer takes a template of ours, such as a house that a map closes to soldiers, loses the traits that
+  the template brought. The engine can remove what a type inherits, but not that it inherits it. Where our type has the
+  trait by itself as well, it stays as the template has it, and that is printed.
+- A type of the map's own is a **twin**: it inherits the actor of ours that its `Image` names and looks like it, but its
+  own section says what it needs before it is built. One whose image we lack is left out, and named in the output. If
+  we have an actor of the type's own name, it is that one.
+- What the map changes and nothing of ours reads, or what ours can't have, is printed: a section with its keys, or the
+  value and what is wrong with it.
+- The original's rules name some prerequisites by what a building does (`PROC`, `TECH`). They become the names that our
+  buildings give for the same. A name that nothing of ours gives stops the import. A map may fill the two
+  kinds anew that we have no name for, `FACTORY` and `TECH`: then every type that asks for one asks for what is in it
+  now. A change of the others is printed as something that nothing of ours reads.
+- What the player may build is worked out for the house that the map gives them. The original asks for the house's
+  level, for its country and for `Owner`, `RequiredHouses` and `ForbiddenHouses`; ours for prerequisites. So one
+  that the house may build loses the prerequisites that stand for a country, and where ours only said that nobody or one
+  country builds it, it needs what the original says. One that it may not build gets `~disabled.player`, which nothing
+  provides: the computer's houses still build it, as they ask for no prerequisite but `~disabled`. That is what a type
+  gets which nobody builds, by a `TechLevel` of -1.
+- A type whose level a trigger changes gets a prerequisite that `MissionTechLevels` provides.
+
+`mission_numbers.py` adds the numbers of the original's rules that every mission goes by, as the map has them: how far
+a member may stray from its team, how often a house looks for a new team, by difficulty, and how many it has at a time.
+
+## Players
+
+Every house of the map becomes a player that nobody can choose, but for the one of `[Basic] Player`. Who is whose ally
+comes from the houses, where the original counts whoever isn't an ally as an enemy; the engine would leave them neutral.
+A house whose country takes no part in the war is no combatant, and nobody's enemy. The one called `Neutral` owns the
+map; if there is none, a player of that name is added for it. One more player, `Creeps`, takes the units that nobody
+controls any more and whose former owner has lost, as on every other map. The engine knows both by that spelling alone,
+so a house that differs from one of them only in its capitals stops the import.
+
+Its country says for itself what side it is on and whether it takes part, or else the country that it stems from does.
+Ours have one country both for the side and for what a house builds, so one that fights on another side than the country
+it stems from stops the import.
+
+Of what `[Basic]` says besides, `HomeCell` is the waypoint that the player's view starts at (`MissionView`),
+`FreeRadar` gives them the radar without a building for it, and `IgnoreGlobalAITriggers` counts for the dump
+([mission-triggers.md](mission-triggers.md)). The rest is dropped on purpose, as are `[SpecialFlags]` and
+`[Ranking]`:
+
+| Dropped | Why |
+| --- | --- |
+| `Intro`, `Brief`, `Win`, `Lose`, `Action`, `PreMapSelect`, `PostScore` | the names of films, which M14 decides about |
+| `Theme` | the expansion's music isn't imported yet |
+| `NextScenario`, `AltNextScenario`, `SkipMapSelect`, `SkipScore`, `OneTimeOnly`, `EndOfGame` | our menu has the campaign's order |
+| `CarryOverMoney`, `CarryOverCap`, `Percent`, `TimerInherit`, `StartingDropships` | no mission of ours goes on from another |
+| `[Ranking]` | times for a score screen that ours don't have |
+| `MCVDeploy` | whether a yard packs up, which none does in a mission of ours |
+| `DestroyableBridges`, `InitialVeteran`, `FixedAlliance`, `HarvesterImmune`, `FogOfWar`, `TrainCrate`, `TruckCrate`, `FillSilos` | our missions share one setting of each |
+| `TiberiumGrows`, `TiberiumSpreads`, `TiberiumGrowthEnabled` | ore grows by our own rules, in every mission alike |
+| the other `Tiberium…`, `Vein…`, `Ice…`, `IonStorms`, `Meteorites`, `Visceroids` | left over from Tiberian Sun |
+| `AltHomeCell`, `InitTime`, `Inert`, `Official`, `NewINIFormat`, `MultiplayerOnly`, `Briefing` | nothing in a mission goes by them |
+
+The high bridges of upstream's mod stand for good, so a trigger that waits for one to fall never springs. The lint
+warns of each.
+
+## The importer
+
+`ImportMissionCommand` derives from upstream's `ImportRA2MapCommand`, whose tables of overlays and lamps it needs. That
+command was a copy of the engine's importer for the second generation of the games. It is now a subclass of that
+importer too, which leaves of it only what differs, so that one can derive from it.
+
+- Each thing has the name by which the triggers know it: `Structure12`, `Unit3`, `Infantry40`, `Aircraft1`,
+  `Waypoint7`.
+- A placed unit's posture, its rank, its group and whether teams may recruit it are in `MissionUnitInit`, and a
+  building's flags in `MissionBuildingInit`.
+- A type that the mod lacks is left out, counted and named. So is what else the map says of a thing and ours don't have,
+  such as a building's power that is switched off or its upgrades.
+- Every key of the frame has to be one that the command gives the map, and `build_missions.py` looks whether each is
+  there afterwards.
+- The original draws a **high bridge** as overlays, one for each step along its middle. `HighBridgeDecks` finds each
+  deck, and the map's rules get the engine's `ElevatedBridgePlaceholder` for it, on which units cross. A deck that
+  breaks off, or that runs over the edge of the map, is only seen: it has no bridgehead at one of its ends. Its overlays
+  are counted in the output.
+
+## Theaters
+
+The missions of Yuri's Revenge lie in six theaters. Upstream has three, as Red Alert 2 had them. `tilesets.py` writes
+the new urban one, the desert and the moon, and the urban and the snowy one anew, since Yuri's Revenge added pieces to
+those. The engine's `--tileset-import` reads each piece's size, height and kind of ground from the game's files. How the
+kinds of ground behave is upstream's, in each theater: its files hold it before the pieces. A piece may have further
+pictures, so that a field of one kind doesn't repeat itself. One that hasn't the size of its piece would stop the engine
+as it loads the theater, and so would a piece without any tile, so both are left out, and named in the output. On a
+machine without the game, a new theater has no pieces and an old one has upstream's.
+
+Upstream's sequences name a file for each of its three theaters. `TheaterSpriteSequence` finds the files of the others
+by the original's own rule, so no list has to name them: a building's file has the theater's letter for its second, or
+`g` where one file serves all; a tree's has the theater's extension.
+
+## Civilian buildings
+
+Upstream wrote the civilian buildings of the skirmish maps by hand, and the missions place others.
+`civilian_buildings.py` makes them whole, an actor and its sequences each, since the original's files say all there is
+to say: `Foundation` gives the size and the offset, `Height` the height, `LeaveRubble` and a fourth picture the rubble.
+Made that way, upstream's own come out as they were written, but for a few. `civilian_buildings.toml` lists the types
+and their files. The import of the rules then gives them health, armour, names and garrisons, as it does all others.
+
+The people, animals, vehicles and trees that are missing are few, and written by hand in `rules/civilians.yaml`.
+
+## Playing a mission without a person
+
+`tools/testmaps/play_mission.py <id> [--end loses] [--difficulty hard]` plays a built mission to the end that is asked
+for. It follows the mission's triggers back from the action that wins or loses, over what enables or forces each and
+over the variables they wait for, and writes that chain as a table for `mods/yr/scripts/mission-driver.lua`. While a
+trigger of the chain looks at its events, the driver brings them about: it lands tanks beside what has to go, sends a
+soldier to where one has to come, puts up the building that is waited for. What its tanks can't destroy in time it
+kills, and the verdict counts how often. To win it also keeps enemies off whatever the player loses with: what carries
+the tag of a trigger that waits for its end.
+
+So a run shows that the chain leads to the end, with the mission's own triggers, teams and houses at work and no crash
+or script error on the way. It says nothing of how hard the mission is, which only a person can judge. A copy of the map
+is played, with two rules of its own: the driver's scripts and the difficulty.
+
+## Rejected
+
+- **A walk-through written by hand for each mission**, of this campaign and of the three to come: each would be a
+  second account of what the triggers say.
+
+- **Extending the import of the rules by a mode for maps.** It would write a map's values over ours, but couldn't take
+  back what the game's values wrote and the map's don't.
+- **Listing the files of the three new theaters in upstream's sequences.** Several hundred lines in upstream's files,
+  all of which one rule gives.
+- **Committing the tilesets**, as upstream does with its three. They are lists of the game's own files.
+- **Actors by hand for the civilian buildings.** Actors whose every number the import would write again.
+
+## Tests
+
+- `tests/tools/`: `test_mission_rules.py`, `test_mission_numbers.py`, `test_mission_map.py`, `test_build_missions.py`,
+  `test_tilesets.py`, `test_civilian_buildings.py`, and `test_ini.py` for one file's changes to another.
+- `test_play_mission.py`: what leads to a mission's end, and the copy that is played.
+- NUnit: `HighBridgeDecksTest`, `MissionMapFieldsTest`, `TheaterFilesTest`.
+- The missions themselves, each made and played (`docs/reports/M7.md`).

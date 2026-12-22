@@ -47,7 +47,7 @@ def test_the_table_is_the_specified_one() -> None:
         "Shovel": "harvest",
         "Carry": "carry",
     }
-    ignored = {"Guard", "Die3", "Die4", "Die5", "DeployedIdle", "Undeploy", "Panic", "FireUpSounds"}
+    ignored = {"Guard", "Die3", "Die4", "Die5", "DeployedIdle", "Undeploy", "Panic"}
     assert set(art_sequences.IGNORED) == ignored
 
 
@@ -98,6 +98,18 @@ def test_the_ignored_names_give_nothing() -> None:
     """The engine draws these deaths with effects, has no guard or panic animation, and no sounds yet."""
     section = dict.fromkeys(art_sequences.IGNORED, "5,2,0")
     assert art_sequences.convert(section, "TestSequence") == {}
+
+
+@pytest.mark.parametrize("key", ["FireUpSounds", "Idle2Sounds", "die3sounds"])
+def test_the_sounds_of_an_animation_give_nothing(key: str) -> None:
+    """Their entries hold names of sounds, which would not parse as frames."""
+    assert convert(**{"Ready": "0,1,1", key: "4,SomeSound"}) == convert(Ready="0,1,1")
+
+
+def test_sounds_of_no_animation_are_an_error() -> None:
+    """A misspelt entry must not vanish just because it ends like one of sounds."""
+    with pytest.raises(art_sequences.ArtSequenceError, match="JumpSounds"):
+        convert(JumpSounds="4,SomeSound")
 
 
 def test_keys_are_read_whatever_their_case() -> None:

@@ -8,9 +8,14 @@ adog:
 	RenderSprites:
 		Image: adog
 
+# In the original's missions engineers and snipers come by plane too, as does whoever inherits them.
 engineer:
+	Inherits@PARACHUTE: ^Parachutable
 	Buildable:
 		Prerequisites: ~barracks, ~player.allies
+
+snipe:
+	Inherits@PARACHUTE: ^Parachutable
 
 # Guardian GI: the GI's body and rifle; deployed, it fires missiles at vehicles and aircraft and
 # only the battle fortress crushes it. It looks for aircraft too, which only its deployed missiles can hit.
@@ -38,6 +43,7 @@ ggi:
 # would let every other order through while it is berserk, so its refusal gives way to the berserk one's (D-120).
 e1:
 	RejectsOrders@deployment:
+		Reject: Move, EnterTransport, EnterTransports, Garrison
 		RequiresCondition: deployed && !berserk
 	Armament@garrison:
 		Name: garrison
@@ -47,6 +53,8 @@ e1:
 		Name: garrison
 		Weapon: UCElitePara
 		RequiresCondition: rank-elite
+	Garrisoner:
+		MuzzleImage: garrisonflashe1
 
 # An elite legionnaire fires the original's elite beam. Upstream's legionnaire picks no targets of its own; ours does,
 # as the original's does, and its beam's target type limits them to what it can erase.

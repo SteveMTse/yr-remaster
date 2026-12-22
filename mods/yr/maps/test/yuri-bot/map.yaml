@@ -1,0 +1,74 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Yuri bot
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Enemies: Grinding, Mining, Building
+	PlayerReference@Grinding:
+		Name: Grinding
+		Bot: yuri-modules
+		Faction: yuri
+		Color: 2DB82D
+		Enemies: Tester, Mining, Building
+	PlayerReference@Mining:
+		Name: Mining
+		Bot: yuri-modules
+		Faction: yuri
+		Color: B02DB8
+		Enemies: Tester, Grinding, Building
+	PlayerReference@Building:
+		Name: Building
+		Bot: test
+		Faction: yuri
+		Color: B8862D
+		Enemies: Tester, Grinding, Mining
+
+Actors:
+	Grinder: yagrnd
+		Owner: Grinding
+		Location: 42,0
+	GrindingPower: yapowr
+		Owner: Grinding
+		Location: 36,-6
+	MiningFactory: yaweap
+		Owner: Mining
+		Location: 80,8
+	MiningPower: yapowr
+		Owner: Mining
+		Location: 78,-2
+
+Rules: yr|rules/test-map.yaml, rules.yaml

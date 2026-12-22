@@ -1,0 +1,19 @@
+# The blast by which a mission's trigger hurts what is at a waypoint (docs/design/mission-player.md). Its damage is the
+# original engine's; the rules import gives it the spread, falloff and Versus of the warhead that the engine uses; until
+# then the spread and falloff are placeholders and the Versus the default.
+MissionBlast:
+	ValidTargets: Ground, Water
+	Warhead@1Dam: SpreadDamage
+		Range: 0, 512
+		Falloff: 100, 100
+		Damage: 100
+		ValidTargets: Ground, Water
+		DamageTypes: ExplosionDeath
+
+# Something that a mission's trigger blows up at a waypoint. The original names one of its weapons by its number in a list
+# that no file holds, so ours is only seen and heard, and hurts nobody (docs/DECISIONS.md, D-194).
+MissionExplosion:
+	ValidTargets: Ground, Water
+	Warhead@1Eff: CreateEffect
+		Explosions: apoc_explosion
+		ImpactSounds: gexpapoa.wav

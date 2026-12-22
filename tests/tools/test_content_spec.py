@@ -1074,7 +1074,8 @@ def test_real_yr_mod_definitions() -> None:
     music = ["theme.mix", "thememd.mix"]
     assert files == sorted(
         [content_spec.ContentFile(name, "base", True, ("origin",)) for name in base]
-        + [content_spec.ContentFile(name, "music", False, ("origin",)) for name in music],
+        + [content_spec.ContentFile(name, "music", False, ("origin",)) for name in music]
+        + [content_spec.ContentFile("mapsmd03.mix", "missions", False, ("origin",))],
         key=lambda file: file.name,
     )
 

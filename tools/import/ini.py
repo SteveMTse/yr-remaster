@@ -26,7 +26,7 @@ See docs/design/importers.md for the importer design notes.
 from __future__ import annotations
 
 import pathlib
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 _WHITESPACE = " \t\n\v\f\r"
@@ -75,7 +75,7 @@ class IniSection:
 
     def __init__(self, name: str, source: str) -> None:
         self.name = name
-        self._source = source
+        self.source = source
         self._entries: dict[str, _Entry] = {}
         self._by_fold: dict[str, list[str]] = {}
 
@@ -96,7 +96,7 @@ class IniSection:
         values = self._entries[name].values
         if len(values) > 1:
             raise IniError(
-                f"{self._source}: [{self.name}] {name} has different "
+                f"{self.source}: [{self.name}] {name} has different "
                 f"values on lines {values[0].line} and {values[1].line}"
             )
         return values[0]
@@ -105,7 +105,7 @@ class IniSection:
         """The value stored for *key*, raising when absent or ambiguous."""
         value = self.get(key)
         if value is None:
-            raise IniError(f"{self._source}: [{self.name}] has no {key}")
+            raise IniError(f"{self.source}: [{self.name}] has no {key}")
         return value
 
     def _resolve(self, name: str) -> str | None:
@@ -114,7 +114,7 @@ class IniSection:
         if isinstance(found, list):
             first, second = found[0], found[1]
             raise IniError(
-                f"{self._source}: [{self.name}] {name} matches {first!r} and {second!r} only by letter case"
+                f"{self.source}: [{self.name}] {name} matches {first!r} and {second!r} only by letter case"
             )
         return found
 
@@ -129,12 +129,28 @@ class IniSection:
                 return
         entry.values.append(value)
 
+    def _copy_to(self, other: IniSection) -> None:
+        """Give an empty section the entries of this one."""
+        for entry in self._entries.values():
+            for value in entry.values:
+                other._add(entry.key, value)
+
+    def _copy_over(self, other: IniSection) -> None:
+        """Put the entries of this section in place of those that another has under the same keys."""
+        for entry in self._entries.values():
+            value = self.require(entry.key)
+            known = other._resolve(entry.key)
+            if known is None:
+                other._add(entry.key, value)
+            else:
+                other._entries[known].values = [value]
+
 
 class IniFile:
     """A parsed INI file, its sections stored under their exact names."""
 
     def __init__(self, source: str) -> None:
-        self._source = source
+        self.source = source
         self._sections: dict[str, IniSection] = {}
         self._by_fold: dict[str, list[str]] = {}
 
@@ -168,19 +184,48 @@ class IniFile:
                 result.append(value.text)
         return result
 
+    def changed_by(self, changes: IniFile, sections: Iterable[str], lists: Iterable[str]) -> IniFile:
+        """A copy with the entries that *sections* of *changes* have in place of its own.
+
+        A section that is one of *lists* adds its values to the list instead, since its keys are only numbers.
+        """
+        numbered = {name.casefold() for name in lists}
+        result = self.without((), f"{changes.source} over {self.source}")
+        for name in sections:
+            change = changes.section(name)
+            if change is None:
+                continue
+            section_name = result._resolve(name)
+            target = result._add_section(name if section_name is None else section_name)
+            if name.casefold() in numbered:
+                for text in changes.type_list(name):
+                    target._add(f"{changes.source}: {text}", IniValue(text, 0))
+            else:
+                change._copy_over(target)
+        return result
+
+    def without(self, sections: Iterable[str], source: str | None = None) -> IniFile:
+        """A copy that lacks *sections*, whatever their case, and goes by *source* if that is given."""
+        left_out = {name.casefold() for name in sections}
+        result = IniFile(self.source if source is None else source)
+        for section in self.sections():
+            if section.name.casefold() not in left_out:
+                section._copy_to(result._add_section(section.name))
+        return result
+
     def _resolve(self, name: str) -> str | None:
         """The stored spelling of *name*, or None when the file lacks it."""
         found = _spelling(self._sections, self._by_fold, name)
         if isinstance(found, list):
             first, second = found[0], found[1]
-            raise IniError(f"{self._source}: [{name}] matches {first!r} and {second!r} only by letter case")
+            raise IniError(f"{self.source}: [{name}] matches {first!r} and {second!r} only by letter case")
         return found
 
     def _add_section(self, name: str) -> IniSection:
         existing = self._sections.get(name)
         if existing is not None:
             return existing
-        section = IniSection(name, self._source)
+        section = IniSection(name, self.source)
         self._sections[name] = section
         self._by_fold.setdefault(name.casefold(), []).append(name)
         return section

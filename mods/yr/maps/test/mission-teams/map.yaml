@@ -1,0 +1,509 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Mission teams
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Enemies: Bait
+	PlayerReference@Bait:
+		Name: Bait
+		Faction: russia
+		Color: A0A0A0
+		Enemies: Tester
+	PlayerReference@Red:
+		Name: Red
+		Faction: russia
+		Color: FE1100
+		Enemies: Blue
+	PlayerReference@Blue:
+		Name: Blue
+		Faction: america
+		Color: 2040C0
+		Enemies: Red
+	PlayerReference@Green:
+		Name: Green
+		Faction: russia
+		Color: 20A030
+	PlayerReference@Hunter:
+		Name: Hunter
+		Faction: russia
+		Color: E08020
+		Enemies: Prey
+	PlayerReference@Prey:
+		Name: Prey
+		Faction: america
+		Color: 40C0C0
+		Enemies: Hunter
+	PlayerReference@Stalker:
+		Name: Stalker
+		Faction: russia
+		Color: 903090
+		Enemies: Ghost
+	PlayerReference@Ghost:
+		Name: Ghost
+		Faction: america
+		Color: C0C0C0
+		Enemies: Stalker
+	PlayerReference@Sentry:
+		Name: Sentry
+		Faction: russia
+		Color: 804020
+		Enemies: Runner
+	PlayerReference@Runner:
+		Name: Runner
+		Faction: america
+		Color: E0E060
+		Enemies: Sentry
+	PlayerReference@Hound:
+		Name: Hound
+		Faction: russia
+		Color: 602060
+		Enemies: Fox
+	PlayerReference@Fox:
+		Name: Fox
+		Faction: america
+		Color: E07040
+		Enemies: Hound
+	PlayerReference@Raider:
+		Name: Raider
+		Faction: russia
+		Color: 702020
+		Enemies: Defender
+	PlayerReference@Defender:
+		Name: Defender
+		Faction: america
+		Color: 60A0A0
+		Enemies: Raider
+	PlayerReference@Scout:
+		Name: Scout
+		Faction: russia
+		Color: 306030
+		Enemies: Fort
+	PlayerReference@Fort:
+		Name: Fort
+		Faction: america
+		Color: 8080E0
+		Enemies: Scout
+	PlayerReference@Wing:
+		Name: Wing
+		Faction: russia
+		Color: 205050
+		Enemies: Mark
+	PlayerReference@Mark:
+		Name: Mark
+		Faction: america
+		Color: D0A0D0
+		Enemies: Wing
+
+Actors:
+	NearTarget: gapowr
+		Owner: Blue
+		Location: 77,-23
+	FarTarget: gapowr
+		Owner: Blue
+		Location: 83,-23
+	CutOffTarget: gapowr
+		Owner: Blue
+		Location: 93,-22
+	Witness: htnk
+		Owner: Neutral
+		Location: 110,-22
+		MissionUnit:
+			Posture: Sleep
+	Wall0: gawall
+		Owner: Neutral
+		Location: 115,-24
+	Wall1: gawall
+		Owner: Neutral
+		Location: 116,-24
+	Wall2: gawall
+		Owner: Neutral
+		Location: 117,-24
+	Wall3: gawall
+		Owner: Neutral
+		Location: 118,-24
+	Wall4: gawall
+		Owner: Neutral
+		Location: 119,-24
+	Wall5: gawall
+		Owner: Neutral
+		Location: 115,-23
+	Wall6: gawall
+		Owner: Neutral
+		Location: 119,-23
+	Wall7: gawall
+		Owner: Neutral
+		Location: 115,-22
+	Wall8: gawall
+		Owner: Neutral
+		Location: 119,-22
+	Wall9: gawall
+		Owner: Neutral
+		Location: 115,-21
+	Wall10: gawall
+		Owner: Neutral
+		Location: 119,-21
+	Wall11: gawall
+		Owner: Neutral
+		Location: 115,-20
+	Wall12: gawall
+		Owner: Neutral
+		Location: 116,-20
+	Wall13: gawall
+		Owner: Neutral
+		Location: 117,-20
+	Wall14: gawall
+		Owner: Neutral
+		Location: 118,-20
+	Wall15: gawall
+		Owner: Neutral
+		Location: 119,-20
+	WalledOffTarget: gapowr
+		Owner: Fox
+		Location: 125,-23
+	FirstSleeper: e1
+		Owner: Blue
+		Location: 136,-25
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	FirstSniper: e1
+		Owner: Blue
+		Location: 145,-25
+		SubCell: 3
+	SecondSniper: e1
+		Owner: Blue
+		Location: 146,-19
+		SubCell: 3
+	SecondSleeper: e1
+		Owner: Blue
+		Location: 141,-13
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	ThirdSleeper: e1
+		Owner: Blue
+		Location: 92,-76
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	LastQuarry: gapowr
+		Owner: Prey
+		Location: 52,-8
+	IslandQuarry: gapowr
+		Owner: Prey
+		Location: 22,-8
+	CapturedQuarry: gapowr
+		Owner: Prey
+		Location: 43,-8
+	HarmlessSoldier: e2
+		Owner: Ghost
+		Location: 64,-6
+		SubCell: 3
+		MissionUnit:
+			Posture: Harmless
+	DisguisedSpy: spy
+		Owner: Ghost
+		Location: 66,-7
+		SubCell: 3
+	PlainSoldier: e2
+		Owner: Ghost
+		Location: 70,-7
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	CloakedTank: mtnk
+		Owner: Ghost
+		Location: 68,-3
+		MissionUnit:
+			Posture: Sleep
+	PlainTank: htnk
+		Owner: Ghost
+		Location: 74,-3
+		MissionUnit:
+			Posture: Sleep
+	FarRecruit: e2
+		Owner: Green
+		Location: 32,8
+		SubCell: 3
+	SecondRecruit: e2
+		Owner: Green
+		Location: 29,8
+		SubCell: 3
+	FirstRecruit: e2
+		Owner: Green
+		Location: 24,8
+		SubCell: 3
+	NeverRecruited: e2
+		Owner: Green
+		Location: 26,9
+		SubCell: 3
+		MissionUnit:
+			IsRecruited: False
+	StickyRecruit: e2
+		Owner: Green
+		Location: 26,7
+		SubCell: 3
+		MissionUnit:
+			Posture: Sticky
+	FifthGroup: e2
+		Owner: Green
+		Location: 27,7
+		SubCell: 3
+		MissionUnit:
+			Group: 5
+	NinthGroup: e2
+		Owner: Green
+		Location: 37,8
+		SubCell: 3
+		MissionUnit:
+			Group: 9
+	ContestedRecruit: e2
+		Owner: Green
+		Location: 48,8
+		SubCell: 3
+		MissionUnit:
+			Group: 8
+	FirstOfSeven: e2
+		Owner: Green
+		Location: 62,8
+		SubCell: 3
+		MissionUnit:
+			Group: 7
+	SecondOfSeven: e2
+		Owner: Green
+		Location: 63,8
+		SubCell: 3
+		MissionUnit:
+			Group: 7
+	SpareOfSeven: e2
+		Owner: Green
+		Location: 68,8
+		SubCell: 3
+		MissionUnit:
+			Group: 7
+	PostedSentry: e2
+		Owner: Sentry
+		Location: 104,8
+		SubCell: 3
+	PassingRunner: engineer
+		Owner: Runner
+		Location: 107,8
+		SubCell: 3
+	Reactor: yapowr
+		Owner: Red
+		Location: 42,20
+	Grinder: yagrnd
+		Owner: Red
+		Location: 56,21
+	NearestBarracks: nahand
+		Owner: Blue
+		Location: 54,37
+	ThreateningBarracks: nahand
+		Owner: Blue
+		Location: 66,37
+	FirstGuard: e2
+		Owner: Blue
+		Location: 66,41
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	SecondGuard: e2
+		Owner: Blue
+		Location: 67,41
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	SparedBarracks: nahand
+		Owner: Blue
+		Location: 79,37
+	LoneGuard: e2
+		Owner: Blue
+		Location: 79,41
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	QuietBarracks: nahand
+		Owner: Blue
+		Location: 70,52
+	FarthestBarracks: nahand
+		Owner: Blue
+		Location: 92,37
+	NearFox: e1
+		Owner: Fox
+		Location: 72,60
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	FarFox: e1
+		Owner: Fox
+		Location: 81,60
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	LastFox: e1
+		Owner: Fox
+		Location: 90,50
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	ScoutPlant: gapowr
+		Owner: Scout
+		Location: 48,-41
+	ScoutBarracks: gapile
+		Owner: Scout
+		Location: 60,-41
+	FortPlant: gapowr
+		Owner: Fort
+		Location: 84,-37
+	FirstPrize: gapowr
+		Owner: Defender
+		Location: 110,-53
+	NobodysPlant: gapowr
+		Owner: Neutral
+		Location: 116,-53
+	SecondPrize: gapowr
+		Owner: Defender
+		Location: 124,-53
+	NearSleeper: e1
+		Owner: Defender
+		Location: 144,-52
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	FarSleeper: e1
+		Owner: Defender
+		Location: 152,-52
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	OrderedSoldier: e2
+		Owner: Tester
+		Location: 95,-67
+		SubCell: 3
+	SpareSoldier: e2
+		Owner: Tester
+		Location: 108,-68
+		SubCell: 3
+		MissionUnit:
+			Rank: 2
+	NearHouse: house
+		Owner: Neutral
+		Location: 124,-38
+	FarHouse: house
+		Owner: Neutral
+		Location: 131,-38
+	BurntHouse: house
+		Owner: Neutral
+		Location: 121,-35
+		Health: 10
+	EmptyBunker: nabnkr
+		Owner: Red
+		Location: 118,-41
+	RedHouse: cottage
+		Owner: Red
+		Location: 123,-64
+	BattleBunker: nabnkr
+		Owner: Red
+		Location: 127,-67
+	Fortress: bfrt
+		Owner: Red
+		Location: 123,-69
+	OwnPlant: napowr
+		Owner: Red
+		Location: 138,-67
+	VisitedPlant: napowr
+		Owner: Blue
+		Location: 156,-67
+	OwnYuri: yuri
+		Owner: Tester
+		Location: 104,-68
+		SubCell: 3
+	TakenSoldier: e2
+		Owner: Bait
+		Location: 101,-66
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	FreedSoldier: e2
+		Owner: Tester
+		Location: 97,-61
+		SubCell: 3
+	EnemyYuri: yuri
+		Owner: Bait
+		Location: 91,-61
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	OwnMover: amcv
+		Owner: Tester
+		Location: 134,-78
+	SpareMover: amcv
+		Owner: Tester
+		Location: 146,-74
+	NearFortress: bfrt
+		Owner: Blue
+		Location: 112,-87
+	FarBunker: nabnkr
+		Owner: Blue
+		Location: 124,-79
+	EscortsPrey: e1
+		Owner: Mark
+		Location: 146,-88
+		SubCell: 3
+		MissionUnit:
+			Posture: Sleep
+	StandingYard: gacnst
+		Owner: Blue
+		Location: 80,-67
+	IslandTank: mtnk
+		Owner: Raider
+		Location: 166,-66
+	MainlandTank: mtnk
+		Owner: Raider
+		Location: 174,-66
+	MainlandPrey: amcv
+		Owner: Defender
+		Location: 162,-56
+	OwnBarracks: gapile
+		Owner: Tester
+		Location: 100,-72
+
+Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
+
+Weapons: weapons.yaml
+
+FluentMessages: yr|fluent/campaign.ftl, mission.ftl

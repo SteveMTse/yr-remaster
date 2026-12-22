@@ -1,0 +1,79 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, tech-buildings.lua
+	MissionData:
+		Briefing: Regression test for the tech buildings. Runs by itself and writes its results to lua.log.
+
+# What a player trains here comes in seconds.
+Player:
+	ClassicProductionQueue@Infantry:
+		BuildDurationModifier: 2
+	ClassicProductionQueue@Vehicle:
+		BuildDurationModifier: 2
+
+# The numbers the script counts on are this map's own.
+caoild:
+	CashTrickler:
+		Interval: 25
+		Amount: 7
+
+capowr:
+	Power:
+		Amount: 90
+
+camach:
+	ProvidesMending@vehicles:
+		Shares: 1
+
+cahosp:
+	ProvidesMending@soldiers:
+		Shares: 1
+
+# On the actors themselves, as the import writes each one's own.
+dest:
+	ReceivesMending@vehicles:
+		Amount: 20
+		Interval: 10
+
+dlph:
+	ReceivesMending@soldiers:
+		Amount: 20
+		Interval: 10
+
+sqd:
+	ReceivesMending@soldiers:
+		Amount: 20
+		Interval: 10
+
+# Hurt ones with room to mend for longer than a case watches them.
+hurt.soldier:
+	Inherits: e1
+	RenderSprites:
+		Image: e1
+	Health:
+		HP: 10000
+	ReceivesMending@soldiers:
+		Amount: 20
+		Interval: 10
+
+hurt.tank:
+	Inherits: mtnk
+	RenderSprites:
+		Image: mtnk
+	RenderVoxels:
+		Image: mtnk
+	Health:
+		HP: 10000
+	ReceivesMending@vehicles:
+		Amount: 20
+		Interval: 10
+
+# Neither is Tester's country's.
+caslab:
+	UnlocksSecret:
+		Items: snipe, tnkd
+
+caairp:
+	ParatroopersPower@Yuri:
+		ChargeInterval: 50
+		DropItems: init, init

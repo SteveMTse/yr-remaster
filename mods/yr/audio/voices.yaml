@@ -1,5 +1,7 @@
+# Our units' voices where the sound import (docs/design/announcements.md) gives them none.
+
 # Each side's engineer speaks with its own voice, whatever barracks built it and whoever owns it. The Yuri engineer
-# speaks as the engineer until M5 maps the original's sounds.
+# speaks as the engineer.
 EngineerVoice:
 	Prefixes:
 		cuba: iena
@@ -70,3 +72,52 @@ V3Voice:
 		Select: vv3lsea, vv3lseb, vv3lsec, vv3lsed, vv3lsee
 		Move: vv3lmob, vv3lmoc, vv3lmod, vv3lmoe
 		Attack: vv3lata, vv3latb, vv3latc, vv3latd, vv3late
+
+# People that only the missions have.
+EinsteinVoice:
+	Inherits@death: ^InfantryDeath
+	DefaultVariant: .wav
+	Voices:
+		Select: ieinsea, ieinseb, ieinsec, ieinsed, ieinsee
+		Move: ieinmoa, ieinmob, ieinmoc, ieinmod, ieinmoe
+		Attack: ieinata, ieinatb, ieinatc, ieinatd, ieinate
+		Feedback: ieinsea, ieinseb, ieinsec, ieinsed, ieinsee
+		Die: ieindia, ieindib, ieindic, ieindid, ieindie
+
+RomanovVoice:
+	Inherits@death: ^InfantryDeath
+	DefaultVariant: .wav
+	Voices:
+		Select: iromsea, iromseb, iromsec, iromsee
+		Move: irommoa, irommob, irommoc, irommod, irommoe
+		Attack: iromata, iromatb, iromatc, iromatd, iromate
+		Feedback: iromsea, iromseb, iromsec, iromsee
+		Die: iromdia, iromdib, iromdic, iromdid, iromdie
+
+MummyVoice:
+	Inherits@death: ^InfantryDeath
+	DefaultVariant: .wav
+	Voices:
+		Select: gmumsela, gmumselb, gmumselc
+		Move: gmummova, gmummovd
+		Attack: gmummova, gmummovd
+		Feedback: gmumsela, gmumselb, gmumselc
+		Die: gmumdiea, gmumdieb, gmumdiec, gmumdied
+
+# Animals that only the missions have.
+CamelVoice:
+	DefaultVariant: .wav
+	Voices:
+		Select: gcamsela, gcamselb, gcamselc
+		Move: gcammova, gcammovb
+		Feedback: gcamsela, gcamselb, gcamselc
+		Die: gcamdiea
+
+TyrannosaurVoice:
+	DefaultVariant: .wav
+	Voices:
+		Select: grexsela, grexselb, grexselc
+		Move: grexmova, grexmovb
+		Attack: grexmova, grexmovb
+		Feedback: grexsela, grexselb, grexselc
+		Die: grexdiea

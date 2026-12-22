@@ -3,7 +3,7 @@
 
 The importers read the game's own files -- extracted archives, CSF string tables --
 and write generated outputs under ``generated/`` and the ``imported/`` folders of
-``mods/yr/fluent``, ``mods/yr/rules``, ``mods/yr/weapons``, ``mods/yr/sequences``
+``mods/yr/fluent``, ``mods/yr/rules``, ``mods/yr/weapons``, ``mods/yr/audio``, ``mods/yr/sequences``
 and ``mods/yr/uibits``.
 Those outputs are git-ignored, so a fresh clone has none of them.  On a machine
 without the game's files (CI), pass ``--placeholders`` to write empty but valid
@@ -32,13 +32,17 @@ import time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import building_sequences
+import civilian_buildings
 import csf_to_fluent
 import effect_sequences
 import extract_game_files
 import miniyaml
 import rules_from_ini
 import sequences_from_art
+import sounds_from_ini
+import tilesets
 import ui_art
+from ini import IniError, read_ini
 from output_paths import check_output_path
 from sequences_from_art import SequenceImportError
 from text_files import TextFileError, read_utf8
@@ -62,8 +66,24 @@ def _extract(argv: list[str]) -> int:
         print(f"run_imports: {error}", file=sys.stderr)
         return 1
 
-    names = [*extract_game_files.GAME_FILES, *building_sequences.files(listed.buildings)]
+    names = [
+        *extract_game_files.GAME_FILES,
+        *tilesets.INIS,
+        *building_sequences.files(listed.buildings),
+    ]
     return extract_game_files.main([*argv, *names])
+
+
+def _extract_civilians(argv: list[str]) -> int:
+    """The step after it: the pictures of the missions' buildings, whose names depend on the rules."""
+    try:
+        rules = read_ini(civilian_buildings.EXTRACTED / "rulesmd.ini")
+        listed = civilian_buildings.load_list(civilian_buildings.LIST.read_text(encoding="utf-8"), rules)
+    except (civilian_buildings.CivilianBuildingError, IniError, OSError) as error:
+        print(f"run_imports: {error}", file=sys.stderr)
+        return 1
+
+    return extract_game_files.main([*argv, *civilian_buildings.files(listed)])
 
 
 def _refuse_blank_sequences(argv: list[str]) -> int:
@@ -88,8 +108,12 @@ def _refuse_blank_sequences(argv: list[str]) -> int:
 
 STEPS = (
     Step("extract", _extract),
+    Step("civilian pictures", _extract_civilians),
     Step("strings", csf_to_fluent.main),
+    Step("tilesets", tilesets.main),
+    Step("civilian buildings", civilian_buildings.main),
     Step("rules", rules_from_ini.main),
+    Step("sounds", sounds_from_ini.main),
     Step("sequences", sequences_from_art.main),
     Step("ui art", ui_art.main),
     Step("blank sequences", _refuse_blank_sequences),
@@ -129,8 +153,13 @@ def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, bytes]:
     strings = "".join(f"{key} = {key}\n" for key in referenced_string_keys(repo_root))
     texts = {
         repo_root / "mods/yr/fluent/imported/game.ftl": PLACEHOLDER_HEADER + strings,
+        repo_root / "mods/yr/rules/imported/civilians.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/rules/imported/values.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/weapons/imported/values.yaml": PLACEHOLDER_HEADER,
+        repo_root / "mods/yr/audio/imported/voices.yaml": PLACEHOLDER_HEADER,
+        repo_root / "mods/yr/rules/imported/sounds.yaml": PLACEHOLDER_HEADER,
+        repo_root / "mods/yr/weapons/imported/sounds.yaml": PLACEHOLDER_HEADER,
+        repo_root / "mods/yr/sequences/imported/civilians.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/sequences/imported/infantry.yaml": miniyaml.render(
             sequences_from_art.placeholder_tree(listed), PLACEHOLDER_HEADER
         ),
@@ -141,6 +170,10 @@ def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, bytes]:
             effect_sequences.placeholder_tree(listed.effects), PLACEHOLDER_HEADER
         ),
     }
+    texts.update(
+        (repo_root / path.relative_to(tilesets.REPO_ROOT), PLACEHOLDER_HEADER + text)
+        for path, text in tilesets.placeholders().items()
+    )
     outputs = {path: text.encode("utf-8") for path, text in texts.items()}
     # An image has no comment lines, so it carries the note in a PNG text chunk, where check-imports finds it
     # as it finds the header of a text file.

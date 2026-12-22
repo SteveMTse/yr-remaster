@@ -42,11 +42,11 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
 | M5 | Skirmish complete + fidelity | 🟡 M5a (#39, #41, #42) and M5b up for merge, beside M4 (D-087) | [M5a](reports/M5a.md), [M5b](reports/M5b.md) |
 | M6 | HD art | 🟡 M6a and M6b up for merge (D-087), in the two styles you picked (D-162) | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
-| M7 | Campaign framework + YR Allied | ⬜ | |
+| M7 | Campaign framework + YR Allied | 🟡 finished, up for merge as fifteen PRs on top of M5c (D-190) | [M7](reports/M7.md) |
 | M8 | YR Soviet campaign | ⬜ | |
 | M9 | RA2 Allied campaign | ⬜ | |
 | M10 | RA2 Soviet campaign | ⬜ | |
-| M11 | macOS .app — Mac version complete | 🟡 M11a, the package and its first start, up for merge (D-087); the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
+| M11 | macOS .app — Mac version complete | 🟡 M11a, the package and its first start, up for merge (D-087), built for real; the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
 | M12 | iOS feasibility spike | ⬜ | |
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
@@ -96,7 +96,23 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
       the report's renderers and the `combat` subcommand; four reviews and their fixes
 - [x] M5b: the map and its three breaks on the stack's last build; [report](reports/M5b.md); PR on
       `m6a-3-batch-memory`
-- [ ] M5c to M5f
+- [x] M5c, on `m5c-1-garrisons`: soldiers garrison neutral buildings and the battle bunker
+      ([design](design/civilian-garrisons.md), D-139); test maps `garrison` and `bunker`
+- [x] M5c: a weapon refuses the armors that it can't harm, and the brute's second blow
+      ([design](design/weapons-by-armor.md), D-140); test map `brute`
+- [x] M5c: tech buildings and secret labs ([design](design/tech-buildings.md), D-141), each type's
+      prerequisites, and the weapons that upstream's units lack; test maps `tech-buildings`, `countries`
+      and `armaments`
+- [x] M5d: the superweapons' announcements, the Yuri side's announcer, and the import of voices and
+      sounds ([design](design/announcements.md), D-142)
+- [x] Build times (D-144) and speeds over land (D-145) from the game's rules, and the buildings'
+      animations at the art rules' rate
+- [x] M5e and M5f: three bots that use every side's units, powers and tech buildings, with modules for
+      the slave miner and the grinder, and engine patches 0051 and 0052, which have them aim powers where
+      they found something and count slave miners on the drive ([design](design/bots.md), D-143, D-146,
+      D-148); test maps `bots`, `yuri-bot` and `four-sides`
+- [x] M5c to M5f: four rounds of review, and the [report](reports/M5.md)
+- [ ] Wenbo's two skirmishes; his notes become issues
 
 ## M4e tasks
 
@@ -116,7 +132,7 @@ later reviews' fixes and the [report](reports/M4e.md)).
  - [x] Rules: `brute`, `yagntc`, `napsis` on the Yuri side, `camera.psychicreveal`,
        weapons, sequences; the AI's lists; two lints, for death animations and the
        mutation's search range
- - [x] Test maps `genetic-mutation` (20 cases), `brute` (9) and `psychic-reveal` (12),
+ - [x] Test maps `genetic-mutation` (20 cases), `brute` (9) and `psychic-reveal` (12, and one since),
        each case shown to fail under a break, or named in the report where none can show it;
        the mutator and the sensor added to `yuri-infantry`'s crew check
  - [x] Every commit checked; screenshots; four independent reviews and their fixes; report
@@ -206,6 +222,30 @@ M6b, the batch and the run time, for both styles:
 - [x] Player colour and edges in HD (screenshots); texture memory measured at x2 and x4
 - [x] Four reviews and their fixes; report; two PRs
 
+## M7 tasks
+
+M7, the campaign framework and the Allied campaign of Yuri's Revenge, is finished and up for merge
+as `m7-01-mission-dump` to `m7-15-report`, on top of M5c's `m5c-3-bots` ([report](reports/M7.md)).
+It plays a mission's own triggers, teams and houses instead of a script written for each mission
+(D-190; [the player](design/mission-player.md), [the triggers](design/mission-triggers.md)).
+
+- [x] Design notes; D-190 to D-192; engine patch 0070
+- [x] The import of a mission's triggers, teams, scripts, houses and strings; its first review's findings
+- [x] The trigger engine, the teams with their script steps, the houses with their bases; their first
+      reviews' findings
+- [x] The campaign's rules: difficulty, crates, blasts, cheering
+- [x] Test maps: `mission-triggers`, `mission-teams`, `mission-arrivals`, `mission-houses`, each with its
+      planted faults
+- [x] Occupying a tank bunker, teams that arrive by plane, what the destroying actions' damage counts as
+- [x] Garrisoning neutral buildings and a house's own battle bunker, on M5c's garrisons
+- [x] Ten rounds of independent review; the last one approved
+- [x] The map importer for missions: theaters, civilian buildings, the map's own rules, the game's own AI
+      triggers (D-196 to D-199, D-201)
+- [x] The seven missions, each played from its start to a win and to a loss on every difficulty
+      (`play_mission.py`, D-200)
+- [x] The campaign menu, briefings and objectives
+- [x] Report, PRs
+
 ## M11 tasks
 
 Branch `m11-mac-app`: the steps of the packaged app that depend on no other milestone. The
@@ -215,7 +255,7 @@ rest waits for the campaigns and for M6's art.
 - [x] The app, archives of it and copies of the imported files kept out of git
 - [x] The category and the oldest macOS of both apps
 - [x] `platform/macos/package-app.sh`, `platform/macos/start-game.sh` and
-      `tools/macos/check_app.py`, tested with stand-ins. The packaging has never run for real
+      `tools/macos/check_app.py`, tested with stand-ins
 - [x] The content installer finds the game's folder, as the app has no checkout to install
       from, and gives no file its name before it is whole
 - [x] Rehearsed offline, with the installed .NET runtime in place of the published one: the app
@@ -224,7 +264,10 @@ rest waits for the campaigns and for M6's art.
 - [x] After a fatal error the launcher offers the logs (engine patch 0110), tried with the
       rehearsal's app
 - [x] On top of the stack, after the answers to the reviews; report M11a and its PR
-- [ ] The first real build, which downloads the .NET runtime (Wenbo's word first)
+- [x] The first real build (21 Dec, his word for the downloads): one fault of the packaging
+      mended; the first click on a button stops the game until #67 is merged
+- [x] The menus clicked through and a skirmish played in the packaged app, with #67's line
+      borrowed (21 Dec)
 - [ ] On a screen, with the real archives: the content prompt and the installation, the icon in
       the Dock, Retina and full screen (the settings' "legacy" mode switches high resolution
       off), Game Mode, a restart from the settings

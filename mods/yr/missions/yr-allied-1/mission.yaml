@@ -1,0 +1,10 @@
+# Power for the time machine, then the end of the dominator on the island.
+World:
+	MissionGoals:
+		Goals:
+			power:
+				Text: csf-mission-getpower
+				ReachedBy: 0691357C
+			island:
+				Text: csf-mission-alcatraz
+				GivenBy: 0AC85F3C

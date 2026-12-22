@@ -215,8 +215,8 @@ in both, so they are made once and look the same.
   large for a buffer of 16,384 texels at *S* falls back to half of it, down to 1, before
   `WorldDownscaleFactor` grows. With classic art *S* is 1 and nothing changes. The world actor's
   `RendersWorldArtwork` sets it and puts it back.
-- **Sprites:** `LargerSpriteSequence`, a subclass of the mod's `TilesetSpecificSpriteSequence`, loads
-  the HD file of every classic file that has one. Patch 0061 (D-164) lets a sequence say how many
+- **Sprites:** `LargerSpriteSequence`, a subclass of M7's `TheaterSpriteSequence`, loads the HD file
+  of every classic file that has one, after the theater's own file is found. Patch 0061 (D-164) lets a sequence say how many
   texels its file has for a pixel of the world. The engine then gives the sprites a scale of 1/*S* and
   1/*S* of their offsets, and counts their depth rectangle and bounds in pixels of the world. That also
   serves the code that ignores a sequence's `Scale`: cameos, bridges, placement previews, parachutes

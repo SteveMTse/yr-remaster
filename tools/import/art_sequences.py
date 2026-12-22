@@ -38,11 +38,14 @@ INFANTRY_SEQUENCES: Final[Mapping[str, str]] = {
 }
 
 # Known entries with no sequence: the engine draws these deaths with effect files and has no guard or
-# panic animation for soldiers, the reversed deploy replaces the art rules' undeploy, and the sounds an
-# animation plays wait for the sound import, as the original's other sounds do.
+# panic animation for soldiers, and the reversed deploy replaces the art rules' undeploy.
 IGNORED: Final[frozenset[str]] = frozenset(
-    {"Guard", "Die3", "Die4", "Die5", "DeployedIdle", "Undeploy", "Panic", "FireUpSounds"}
+    {"Guard", "Die3", "Die4", "Die5", "DeployedIdle", "Undeploy", "Panic"}
 )
+
+# What follows an animation's name in the entry of the sounds that it plays. Those wait for the sound
+# import, as the original's other sounds do.
+_SOUNDS: Final = "sounds"
 
 # Every soldier in the original's art faces eight ways.
 _FACINGS: Final = 8
@@ -52,6 +55,7 @@ _FIELDS: Final = 3
 _FIELDS_WITH_DIRECTION: Final = 4
 _BY_FOLDED_NAME: Final = {name.casefold(): name for name in INFANTRY_SEQUENCES}
 _IGNORED_FOLDED: Final = frozenset(name.casefold() for name in IGNORED)
+_KNOWN_FOLDED: Final = _IGNORED_FOLDED | _BY_FOLDED_NAME.keys()
 
 _Sequence = dict[str, int | list[int]]
 
@@ -101,7 +105,7 @@ def convert(section: Mapping[str, str], where: str) -> dict[str, _Sequence]:
         if folded in spelled:
             raise ArtSequenceError(f"{where}: {key}: the section also has {spelled[folded]}")
         spelled[folded] = key
-        if folded in _IGNORED_FOLDED:
+        if folded in _IGNORED_FOLDED or _is_sounds(folded):
             continue
         name = _BY_FOLDED_NAME.get(folded)
         if name is None:
@@ -118,6 +122,11 @@ def convert(section: Mapping[str, str], where: str) -> dict[str, _Sequence]:
         if name == "Deploy":
             result["undeploy"] = _backwards(start, count, stride)
     return result
+
+
+def _is_sounds(folded: str) -> bool:
+    """Whether a folded key gives the sounds of an animation rather than one's frames."""
+    return folded.endswith(_SOUNDS) and folded.removesuffix(_SOUNDS) in _KNOWN_FOLDED
 
 
 def _backwards(start: int, count: int, stride: int) -> _Sequence:

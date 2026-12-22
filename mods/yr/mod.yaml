@@ -81,6 +81,8 @@ FileSystem: ContentInstallerFileSystem
 		isoubn.mix
 		isoubnmd.mix
 		~thememd.mix
+		# Yuri's Revenge's missions, which make missions reads.
+		~mapsmd03.mix
 		expandmd01.mix
 		# Yuri's Revenge keeps its own sound bank, named as Red Alert 2's, in audiomd.mix. Mounted by its plain name
 		# above, audio.bag is Red Alert 2's: audiomd.mix isn't mounted yet there.
@@ -96,6 +98,7 @@ FileSystem: ContentInstallerFileSystem
 MapFolders:
 	ra2|maps: System
 	yr|maps/test: System
+	yr|maps/campaign: System
 	~^SupportDir|maps/yr/{DEV_VERSION}: User
 
 Rules:
@@ -138,16 +141,25 @@ Rules:
 	yr|rules/allied-structures.yaml
 	yr|rules/soviet-structures.yaml
 	yr|rules/yuri-structures.yaml
+	yr|rules/tech-structures.yaml
+	yr|rules/prerequisites.yaml
 	yr|rules/yuri-vehicles.yaml
 	yr|rules/aircraft.yaml
 	yr|rules/cargo.yaml
 	yr|rules/bunker.yaml
+	yr|rules/garrison.yaml
 	yr|rules/open-topped.yaml
+	yr|rules/armaments.yaml
 	yr|rules/frozen.yaml
 	yr|rules/lift.yaml
 	yr|rules/normals.yaml
+	yr|rules/announcements.yaml
+	yr|rules/theaters.yaml
+	yr|rules/civilians.yaml
 	# make import writes the game's own values here (git-ignored); loaded last to override.
+	yr|rules/imported/civilians.yaml
 	yr|rules/imported/values.yaml
+	yr|rules/imported/sounds.yaml
 
 Sequences:
 	ra2|sequences/aircraft.yaml
@@ -170,10 +182,13 @@ Sequences:
 	yr|sequences/allied-structures.yaml
 	yr|sequences/soviet-structures.yaml
 	yr|sequences/yuri-structures.yaml
+	yr|sequences/tech-structures.yaml
 	yr|sequences/vehicles.yaml
 	yr|sequences/aircraft.yaml
 	yr|sequences/misc.yaml
+	yr|sequences/civilians.yaml
 	# make import writes the frames of the game's own animations here (git-ignored); loaded last to complete them.
+	yr|sequences/imported/civilians.yaml
 	yr|sequences/imported/infantry.yaml
 	yr|sequences/imported/structures.yaml
 	yr|sequences/imported/effects.yaml
@@ -197,7 +212,7 @@ ChromeLayout:
 	common|chrome/mainmenu.yaml
 	common|chrome/mainmenu-prompts.yaml
 	ra2|chrome/mainmenu-prerelease-notification.yaml
-	common|chrome/ingame-infoobjectives.yaml
+	yr|chrome/ingame-infoobjectives.yaml
 	common|chrome/ingame-infostats.yaml
 	common|chrome/musicplayer.yaml
 	common|chrome/tooltips.yaml
@@ -245,6 +260,7 @@ ChromeLayout:
 	common|chrome/gamesave-loading.yaml
 	common|chrome/ingame-debuginfo.yaml
 	common|chrome/text-notifications.yaml
+	yr|chrome/mission.yaml
 
 Weapons:
 	ra2|weapons/bullets.yaml
@@ -263,11 +279,16 @@ Weapons:
 	yr|weapons/zaps.yaml
 	yr|weapons/psychic.yaml
 	yr|weapons/virus.yaml
+	yr|weapons/armaments.yaml
+	yr|weapons/mission.yaml
+	yr|weapons/civilians.yaml
 	yr|weapons/imported/values.yaml
+	yr|weapons/imported/sounds.yaml
 
 Voices:
 	ra2|audio/voices.yaml
 	yr|audio/voices.yaml
+	yr|audio/imported/voices.yaml
 
 Notifications:
 	ra2|audio/notifications.yaml
@@ -275,8 +296,11 @@ Notifications:
 
 TileSets:
 	ra2|tilesets/temperat.yaml
-	ra2|tilesets/snow.yaml
-	ra2|tilesets/urban.yaml
+	yr|tilesets/imported/snow.yaml
+	yr|tilesets/imported/urban.yaml
+	yr|tilesets/imported/newurban.yaml
+	yr|tilesets/imported/desert.yaml
+	yr|tilesets/imported/lunar.yaml
 
 MapGrid:
 	Type: RectangularIsometric
@@ -297,6 +321,7 @@ FluentMessages:
 	ra2|fluent/assetbrowser.ftl
 	ra2|fluent/chrome.ftl
 	ra2|fluent/hotkeys.ftl
+	yr|fluent/chrome.ftl
 	yr|fluent/mod.ftl
 	yr|fluent/rules.ftl
 	imported|game.ftl
@@ -330,6 +355,10 @@ ServerTraits:
 ChromeMetrics:
 	common|metrics.yaml
 	ra2|metrics.yaml
+
+# The campaigns, whose maps `make missions` builds.
+Missions:
+	yr|missions.yaml
 
 Fonts:
 	Regular:

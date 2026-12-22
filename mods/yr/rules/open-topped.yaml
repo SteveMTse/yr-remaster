@@ -1,7 +1,7 @@
 # What a soldier fires from inside an open-topped transport, the battle fortress: its armaments named
 # opentopped, which the transport's AttackGarrisoned fires through its ports. The original picks each soldier's
 # weapon: the GI's and the Guardian GI's deployed one, everyone else's primary. Soldiers whose attack is no gun
-# (dogs, engineers, spies, Crazy Ivans, terrorists) don't fire out, nor yet the chrono legionnaire, whose beam is
+# (dogs, engineers, spies, Crazy Ivans, terrorists, brutes) don't fire out, nor yet the chrono legionnaire, whose beam is
 # an attack of its own kind.
 
 e1:
@@ -31,7 +31,7 @@ ghost:
 		Weapon: MP5E
 		RequiresCondition: rank-elite
 
-# The chrono commando inherits the SEAL's gun, which is its own too. The psi commando inherits it as well,
+# The chrono commando inherits the SEAL's gun, which rules/armaments.yaml replaces. The psi commando inherits it as well,
 # but its attack is mind control, so like the soldiers above it doesn't fire out.
 ptroop:
 	-Armament@opentopped:
@@ -123,12 +123,10 @@ boris:
 		Weapon: AKME
 		RequiresCondition: rank-elite
 
-# The brute punches out of an open-topped carrier at what is within its fists' reach.
+# The brute inherits the conscript's.
 brute:
-	Armament@opentopped:
-		Weapon: Punch
-	Armament@elite-opentopped:
-		Weapon: PunchE
+	-Armament@opentopped:
+	-Armament@elite-opentopped:
 
 # The virus fires its own guns through the sniper's armaments, which it inherits.
 virus:

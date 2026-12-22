@@ -1,0 +1,6 @@
+# The silo.
+World:
+	MissionGoals:
+		Goals:
+			silo:
+				Text: csf-mission-killnuke

@@ -32,7 +32,7 @@
 #   make check-sdk-scripts
 #   make check-packaging-scripts
 
-.PHONY: check-sdk-scripts check-packaging-scripts check-variables engine all clean version check-scripts check test hooks build check-imports import
+.PHONY: check-sdk-scripts check-packaging-scripts check-variables engine all clean version check-scripts check test hooks build check-imports import missions
 .DEFAULT_GOAL := all
 
 PYTHON = $(shell command -v python3 2> /dev/null)
@@ -163,9 +163,13 @@ endif
 
 # The yr mod loads files that make import writes from the game's own files. The flags image replaces upstream's for
 # every country, so the lobby stops at the first flag it draws without it.
-IMPORTED_FILES = mods/yr/fluent/imported/game.ftl mods/yr/rules/imported/values.yaml mods/yr/weapons/imported/values.yaml \
+IMPORTED_FILES = mods/yr/fluent/imported/game.ftl mods/yr/rules/imported/civilians.yaml mods/yr/rules/imported/values.yaml \
+	mods/yr/sequences/imported/civilians.yaml mods/yr/weapons/imported/values.yaml \
+	mods/yr/audio/imported/voices.yaml mods/yr/rules/imported/sounds.yaml mods/yr/weapons/imported/sounds.yaml \
 	mods/yr/sequences/imported/infantry.yaml mods/yr/sequences/imported/structures.yaml \
-	mods/yr/sequences/imported/effects.yaml mods/yr/uibits/imported/flags.png mods/yr/uibits/imported/radar-yuri.png
+	mods/yr/sequences/imported/effects.yaml mods/yr/uibits/imported/flags.png mods/yr/uibits/imported/radar-yuri.png \
+	mods/yr/tilesets/imported/snow.yaml mods/yr/tilesets/imported/urban.yaml mods/yr/tilesets/imported/newurban.yaml \
+	mods/yr/tilesets/imported/desert.yaml mods/yr/tilesets/imported/lunar.yaml
 
 check-imports:
 	@for f in $(IMPORTED_FILES); do \
@@ -185,6 +189,10 @@ check-imports:
 
 import: build
 	@$(PYTHON) tools/import/run_imports.py
+
+# The campaign's missions, made of the player's own files; after make import.
+missions: check-imports
+	@$(PYTHON) tools/import/build_missions.py
 
 clean: engine
 ifneq ("$(MOD_SOLUTION_FILES)","")

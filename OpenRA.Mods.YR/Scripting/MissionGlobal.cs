@@ -1,0 +1,127 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using System.Linq;
+using Eluant;
+using OpenRA.Mods.Common.Scripting;
+using OpenRA.Mods.YR.Missions;
+using OpenRA.Mods.YR.Traits;
+using OpenRA.Scripting;
+
+namespace OpenRA.Mods.YR.Scripting
+{
+	[ScriptGlobal("Mission")]
+	public class MissionGlobal : ScriptGlobal
+	{
+		readonly MissionTriggers mission;
+
+		public MissionGlobal(ScriptContext context)
+			: base(context)
+		{
+			mission = context.World.WorldActor.TraitOrDefault<MissionTriggers>();
+		}
+
+		MissionTriggers Mission => mission ?? throw new LuaException("This map has no MissionTriggers.");
+
+		[Desc("Calls the function each time that the trigger springs, also when something forces it, before its actions run.",
+			"Never, if the mission's difficulty doesn't have the trigger.")]
+		public void OnSprung(string trigger, [ScriptEmmyTypeOverride("fun()")] LuaFunction func)
+		{
+			var awaited = Find(trigger);
+			var onSprung = (LuaFunction)func.CopyReference();
+			Mission.State.Sprung += sprung =>
+			{
+				if (sprung != awaited)
+					return;
+
+				try
+				{
+					onSprung.Call().Dispose();
+				}
+				catch (Exception e)
+				{
+					Context.FatalError(e);
+				}
+			};
+		}
+
+		[Desc("Springs the trigger, whatever its events say and whether it is enabled or not.")]
+		public void Force(string trigger)
+		{
+			var found = Find(trigger);
+			found?.Tag.Force(found);
+		}
+
+		[Desc("Has the trigger look at its events from now on.")]
+		public void Enable(string trigger)
+		{
+			Find(trigger)?.Enable();
+		}
+
+		[Desc("Has the trigger look at nothing any more.")]
+		public void Disable(string trigger)
+		{
+			Find(trigger)?.Disable();
+		}
+
+		[Desc("Whether the trigger looks at its events now.")]
+		public bool IsEnabled(string trigger)
+		{
+			return Find(trigger)?.IsEnabled ?? false;
+		}
+
+		[Desc("The actors that carry the trigger's tag now.")]
+		public Actor[] Carriers(string trigger)
+		{
+			return Find(trigger)?.Tag.Carriers.ToArray() ?? Array.Empty<Actor>();
+		}
+
+		[Desc("The cells that carry the trigger's tag.")]
+		public CPos[] Cells(string trigger)
+		{
+			return Find(trigger)?.Tag.Info.Cells ?? Array.Empty<CPos>();
+		}
+
+		[Desc("Whether the mission's variable of this number is set.")]
+		public bool Local(int number)
+		{
+			return Mission.State.Locals[number];
+		}
+
+		[Desc("Sets or clears the mission's variable of this number.")]
+		public void SetLocal(int number, bool value)
+		{
+			Mission.State.Locals[number] = value;
+		}
+
+		[Desc("The cell of the waypoint of this number.")]
+		public CPos Waypoint(int number)
+		{
+			return Mission.Waypoint(number);
+		}
+
+		[Desc("Destroys an actor as a superweapon of the player's would: what its tag's triggers hear is that they did it.")]
+		public void Kill(Actor target, Player by)
+		{
+			target.Kill(by.PlayerActor, Mission.Info.DeathTypes);
+		}
+
+		// Null if the mission has the trigger, but not at this difficulty.
+		MissionTrigger Find(string trigger)
+		{
+			if (!Mission.Info.Tags.Any(tag => tag.Triggers.Any(t => t.Id == trigger)))
+				throw new LuaException($"The mission has no trigger {trigger}.");
+
+			return Mission.State.Trigger(trigger);
+		}
+	}
+}

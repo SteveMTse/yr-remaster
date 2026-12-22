@@ -1,6 +1,5 @@
 # Yuri engineer: the Soviet engineer's kind, for the Yuri side alone, whatever barracks its player captures. Its
-# name and cost come from the importer. It is drawn as the engineer, with an icon of its own, and speaks as the
-# engineer until M5 maps the original's sounds.
+# name and cost come from the importer. It is drawn as the engineer, with an icon of its own.
 yengineer:
 	Inherits: engineer
 	Buildable:
@@ -20,7 +19,7 @@ yuripr:
 # free as ordinary infantry who may fight (docs/design/slave-miner.md). It rides inside the miner rather than in a
 # transport, so it is no passenger: a slave out of the world is one inside its miner. Its name, cost, health and sight
 # are the conscript's, and its load and search the war miner's, until the rules import replaces them with the
-# original's; its weapons and voice are the conscript's. Nothing builds it: only a slave miner makes slaves.
+# original's. Nothing builds it: only a slave miner makes slaves.
 slav:
 	Inherits: ^Infantry
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
@@ -64,12 +63,9 @@ slav:
 		Voice: Attack
 		FacingTolerance: 0
 		RequiresCondition: !enslaved
-	Armament@primary:
-		Weapon: M1Carbine
-		RequiresCondition: !enslaved && !rank-elite
-	Armament@elite:
-		Weapon: M1CarbineE
-		RequiresCondition: !enslaved && rank-elite
+	Armament:
+		Weapon: Shovel
+		RequiresCondition: !enslaved
 	-WithInfantryBody:
 	WithSlaveBody:
 		IdleSequences: idle1,idle2
@@ -82,8 +78,7 @@ slav:
 
 # Initiate: the Yuri side's basic soldier, the conscript's kind (D-083), who trains at the Yuri barracks (D-080) and
 # burns what it hits with a psychic blast, in the open and from a building it occupies (docs/design/yuri-infantry.md).
-# Its name, cost, health, speed and sight come from the importer; it speaks as the conscript until M5 maps the
-# original's sounds.
+# Its name, cost, health, speed and sight come from the importer.
 init:
 	Inherits: e2
 	Buildable:
@@ -97,6 +92,8 @@ init:
 		Weapon: UCPsychicJab
 	Armament@elite-garrison:
 		Weapon: UCElitePsychicJab
+	Garrisoner:
+		MuzzleImage: garrisonflashinit
 
 # The Yuri side's dogs: the Soviet dog's kind and the Allied dog's, which a Yuri player trains once it holds a
 # barracks of that side, at any barracks of its own, as one queue serves them all (docs/design/yuri-infantry.md). They
@@ -117,7 +114,7 @@ yadog:
 # it starts on the stance of upstream's dogs, which walks it up to an enemy near it; a building that bears no weapon it
 # leaves alone until told to attack it or to move and attack, which is also how a unit goes to a rally point and guards
 # another. Its name, cost, health, speed, sight and how far it looks for an enemy come from the importer, as does
-# whether vehicles crush it; it speaks as the conscript until M5 maps the original's sounds.
+# whether vehicles crush it.
 brute:
 	Inherits: e2
 	Buildable:
@@ -128,6 +125,12 @@ brute:
 		Weapon: Punch
 	Armament@elite:
 		Weapon: PunchE
+	Armament@secondary:
+		Weapon: Smash
+		RequiresCondition: !rank-elite
+	Armament@secondary-elite:
+		Weapon: SmashE
+		RequiresCondition: rank-elite
 	-Armament@garrison:
 	-Armament@elite-garrison:
 	Passenger:
@@ -144,7 +147,7 @@ brute:
 
 # Virus: the Yuri side's sniper, whose kills leave a poison cloud where the soldier fell (docs/design/virus-cloud.md):
 # upstream's sniper with its own rifles and no cash to deliver. Its name, cost, health, speed and sight and its rifles'
-# numbers come from the importer; it is otherwise upstream's sniper until M5 maps the original's sounds.
+# numbers come from the importer; it is otherwise upstream's sniper.
 virus:
 	Inherits: snipe
 	-DeliversCash:

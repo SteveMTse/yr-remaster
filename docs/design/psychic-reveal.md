@@ -86,7 +86,7 @@ mod's sonar pulse: the engine asks each such power for an effect.
 | An enemy unit ordered to attack, in range | Its order is shown | `TargetLineNodes` | `reveals-orders` |
 | One out of range, or an ally's, or the owner's own | Not shown | Range; relationship | `reveals-orders` |
 | An enemy unit that takes up a target on its own | Not shown | No order line | `ignores-own-targets` |
-| An enemy unit ordered to capture its target or plant a charge on it | Not shown, though its line may share an attack's colour | `Enter` activities skipped | `ignores-charges`, for a charge |
+| An enemy unit ordered to capture its target or plant a charge on it | Not shown, though its line may share an attack's colour | `Enter` activities skipped | `ignores-charges`, `ignores-captures` |
 | An enemy harvester gathering ore in range, armed as the war miner is | Not shown, though its line shares an attack's colour | Its harvest skipped (`FindAndDeliverResources`) | `ignores-harvesting` |
 | An enemy unit in range that the sensor's owner can't see, under the shroud or the fog, or cloaked beyond the sensor's detection | Its order is shown, its line starting where the unit stands | The lines are drawn with the annotations, after the shroud: the sensor sees past its owner's sight | `reveals-unseen`, for the shroud |
 | An enemy unit dies, or leaves range | Its line goes | Gathered afresh each tick | `reveals-orders`, for a death; a unit that leaves range is one out of it at the next look |
@@ -95,7 +95,7 @@ mod's sonar pulse: the engine asks each such power for an effect.
 | A spy enters it | Its owner's map resets, and the spy's owner sees what it showed | `InfiltrateForExploration` | `spy-resets-map` |
 | The reveal is used under the shroud | The area appears for its owner, then is shrouded or fogged again as the map's settings say | The camera | `reveal-lifts-shroud` |
 | The sensor dies while the camera stands | The camera stays its time | It is an actor of its own | `reveal-outlives-sensor` |
-| An enemy nuclear missile aimed near it | No warning yet | M5's superweapon warnings | none |
+| An enemy nuclear missile aimed near it | Every player hears that it was launched, sensor or not | `announcements.md` | none |
 
 ## Alternatives
 
@@ -180,7 +180,8 @@ does; the units, gunners of the map's own whose guns reach two cells, hold their
 take their orders as a player's clicks give them, through the new scripting method `ClickOn`
 (D-097), since a script's `Attack` draws no order line, while the map's hunter, a gunner
 too, fires at will, an enemy war miner harvests a patch of ore the map lays within the
-sensor's reach, and an enemy SEAL sets out to plant a charge on Tester's yard. For
+sensor's reach, an enemy SEAL sets out to plant a charge on Tester's yard, and an enemy
+raider, a gunner to which the map gives the traits that capture, sets out to capture it. For
 `reveals-unseen` a second sensor stands far from Tester's base, and an enemy gunner within
 the sensor's reach but beyond its sight attacks a neutral one: the
 script checks that the sensor shows the attack and that Tester never discovers the gunner.
@@ -188,11 +189,11 @@ Its rules pin the sensor's range, sight and power, the reveal's charge and radiu
 plants' power, values that differ from the import's, and keep the slaves of Tester's
 refinery to gems, which the map has none of, so that they leave the miner's ore alone. A
 case per row of the table above that has one, each shown to fail under a break of its rule,
-or of the trait's code where no rule decides, as for a charge and a harvester's rounds; M4e's
-report lists them, with the few that only the engine's code decides. The reveal's two cases
-come after the sensor's own, the one that needs the reveal's camera only to stand before the
-one that needs the camera to see, so that a break of either fails its own case first, and
-the spy's comes last, since it needs ground the reveal has shown.
+or of the trait's code where no rule decides, as for a charge, a capture and a harvester's
+rounds; M4e's report lists them, with the few that only the engine's code decides. The
+reveal's two cases come after the sensor's own, the one that needs the reveal's camera only
+to stand before the one that needs the camera to see, so that a break of either fails its own
+case first, and the spy's comes last, since it needs ground the reveal has shown.
 
 ## Open questions
 

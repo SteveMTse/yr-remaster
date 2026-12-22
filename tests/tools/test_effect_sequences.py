@@ -41,7 +41,8 @@ def imported(
 ) -> miniyaml.Tree:
     """The tree import_effects gives the given art, rules and effects, with the rules keys that name the
     effects' animations."""
-    keys: dict[str, str | int] = {e.animation.key: e.animation.key.removesuffix("Key") for e in effects}
+    names = [e.animation.key for e in effects if e.animation is not None]
+    keys: dict[str, str | int] = {name: name.removesuffix("Key") for name in names}
     art = parse_ini(ini_text(art_sections), "<art>")
     rules = parse_ini(ini_text({KEYS: keys} | rules_sections), "<rules>")
     return es.import_effects(art, rules, effects)
@@ -286,12 +287,37 @@ def test_loop_count_one_plays_every_frame_once(count: dict[str, str | int]) -> N
     assert drain(**count) == {"Filename": "drainanim.shp", "Length": "*", "Tick": "40"}
 
 
-@pytest.mark.parametrize("loop_count", ["0", "2", "-2", "forever"])
-def test_loop_count_other_than_minus_one_is_refused(loop_count: str) -> None:
-    """A LoopCount of anything but 1 or -1 is refused, naming the key."""
-    message = refused(LoopCount=loop_count)
-    assert message.startswith("drain: DrainAnim: ")
-    assert "LoopCount" in message
+def test_an_animation_that_counts_its_loops_gives_its_frames_as_often() -> None:
+    """Up to its LoopEnd, which it doesn't show."""
+    assert drain(LoopCount=2, LoopEnd=3) == {
+        "Filename": "drainanim.shp",
+        "Frames": "0, 1, 2, 0, 1, 2",
+        "Length": "6",
+        "Tick": "40",
+    }
+
+
+@pytest.mark.parametrize(
+    ("keys", "message"),
+    [
+        ({"LoopCount": "-2", "LoopEnd": 3}, "LoopCount: expected a whole number, got '-2'"),
+        ({"LoopCount": "often", "LoopEnd": 3}, "LoopCount: expected a whole number, got 'often'"),
+        ({"LoopCount": 0, "LoopEnd": 3}, "LoopCount 0 and LoopEnd 3: expected at least 1 of each"),
+        ({"LoopCount": 2, "LoopEnd": 0}, "LoopCount 2 and LoopEnd 0: expected at least 1 of each"),
+        ({"LoopCount": 2}, "names no LoopEnd"),
+        (
+            {"LoopCount": 2, "LoopStart": 1, "LoopEnd": 3},
+            "sets LoopStart and counts its loops, which aren't read together",
+        ),
+    ],
+)
+def test_loops_that_cant_be_counted_are_refused(keys: dict[str, str | int], message: str) -> None:
+    assert refused(**keys) == f"drain: DrainAnim: {message}"
+
+
+def test_an_effect_without_a_rules_key_shows_the_animation_of_its_name() -> None:
+    tree = imported({"ARROW": {"Rate": 300}}, {}, (es.Effect("arrow", None, es.ANIMATION),))
+    assert fields(tree, "arrow") == {"Filename": "arrow.shp", "Length": "*", "Tick": "120"}
 
 
 @pytest.mark.parametrize("count", [{}, {"LoopCount": 1}])
@@ -320,7 +346,8 @@ def test_loop_start_and_end_not_numbers_refused(value: str, key: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("rate", "expected"), [(900, "40"), (899, "40"), (450, "80"), (360, "80"), (300, "120"), (1, "36000")]
+    ("rate", "expected"),
+    [(900, "40"), (899, "40"), (450, "80"), (360, "80"), (350, "80"), (300, "120"), (1, "36000")],
 )
 def test_rate_determines_tick_period(rate: int, expected: str) -> None:
     """A Rate makes each frame show for 900 // Rate game frames, at 40 ms each."""

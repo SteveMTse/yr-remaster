@@ -12,10 +12,12 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 
 import building_sequences
+import civilian_buildings
 import extract_game_files
 import output_paths
 import run_imports
 import sequences_from_art
+import tilesets
 import ui_art
 
 
@@ -71,23 +73,32 @@ def test_placeholders_are_valid_and_never_overwrite(tmp_path: pathlib.Path) -> N
     structures = imported / "sequences" / "imported" / "structures.yaml"
     assert written == [
         ftl,
+        imported / "rules" / "imported" / "civilians.yaml",
         imported / "rules" / "imported" / "values.yaml",
         imported / "weapons" / "imported" / "values.yaml",
+        imported / "audio" / "imported" / "voices.yaml",
+        imported / "rules" / "imported" / "sounds.yaml",
+        imported / "weapons" / "imported" / "sounds.yaml",
+        imported / "sequences" / "imported" / "civilians.yaml",
         sequences,
         structures,
         imported / "sequences" / "imported" / "effects.yaml",
+        *(imported / "tilesets" / "imported" / theater.file for theater in tilesets.THEATERS),
         imported / "uibits" / "imported" / "flags.png",
         imported / "uibits" / "imported" / "radar-yuri.png",
     ]
-    for path in written[:3]:
+    for path in written[:8]:
         # Fluent and MiniYaml both read lines starting with "#" as comments.
         assert all(line.startswith("#") for line in path.read_text(encoding="utf-8").splitlines())
 
     listed = sequences_from_art.load_list(sequences_from_art.LIST.read_text(encoding="utf-8"))
     soldiers = [
         line
-        for image in sorted(image for image, _art in listed.images)
-        for line in (f"{image}:", *(f"\t{name}:" for name in sequences_from_art.SEQUENCE_NAMES))
+        for soldier in sorted(listed.soldiers, key=lambda soldier: soldier.image)
+        for line in (
+            f"{soldier.image}:",
+            *(f"\t{name}:" for name in sequences_from_art.SEQUENCE_NAMES if name not in soldier.unused),
+        )
     ]
     buildings = [
         line
@@ -182,7 +193,42 @@ def test_the_extract_step_takes_out_the_listed_buildings_files(monkeypatch: pyte
     listed = sequences_from_art.load_list(sequences_from_art.LIST.read_text(encoding="utf-8"))
     files = building_sequences.files(listed.buildings)
     assert files, "the committed list names at least one building"
-    assert calls == [["--dry-run", *extract_game_files.GAME_FILES, *files]]
+    assert calls == [["--dry-run", *extract_game_files.GAME_FILES, *tilesets.INIS, *files]]
+
+
+@pytest.fixture
+def civilians(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Path:
+    """The folder of the game's files, with a list of one building that has two pictures."""
+    monkeypatch.setattr(civilian_buildings, "EXTRACTED", tmp_path)
+    listed = tmp_path / "list.toml"
+    listed.write_text(
+        'one_picture = []\n[theaters]\ncahut = "ta"\n[animations]\n[templates]\n', encoding="utf-8"
+    )
+    monkeypatch.setattr(civilian_buildings, "LIST", listed)
+    return tmp_path
+
+
+def test_the_second_step_takes_out_the_pictures_that_the_rules_name(
+    civilians: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[list[str]] = []
+
+    def extract(argv: list[str]) -> int:
+        calls.append(argv)
+        return 0
+
+    monkeypatch.setattr(extract_game_files, "main", extract)
+    (civilians / "rulesmd.ini").write_text("[CAHUT]\nImage=CASHED\n", encoding="utf-8")
+
+    assert run_imports.STEPS[1].name == "civilian pictures"
+    assert run_imports.STEPS[1].run(["--dry-run"]) == 0
+    assert calls == [["--dry-run", "ctshed.shp", "cashed.shp"]]
+
+
+@pytest.mark.usefixtures("civilians")
+def test_the_second_step_reports_rules_that_arent_there(capsys: pytest.CaptureFixture[str]) -> None:
+    assert run_imports.STEPS[1].run([]) == 1
+    assert "rulesmd.ini" in capsys.readouterr().err
 
 
 def test_the_extract_step_reports_a_broken_list(
@@ -314,6 +360,22 @@ def test_the_makefile_recognises_a_placeholder() -> None:
     assert marker is not None, "check-imports greps for the placeholder note"
     assert marker.group(1) in run_imports.PLACEHOLDER_HEADER
     assert marker.group(1) in run_imports.PLACEHOLDER_NOTE
+
+
+def test_the_steps_write_the_ground_before_what_stands_on_it() -> None:
+    assert [step.name for step in run_imports.STEPS] == [
+        "extract",
+        "civilian pictures",
+        "strings",
+        "tilesets",
+        "civilian buildings",
+        "rules",
+        "sounds",
+        "sequences",
+        "ui art",
+        "blank sequences",
+    ]
+    assert run_imports.STEPS[3].run is tilesets.main
 
 
 def test_the_makefile_requires_every_imported_file(tmp_path: pathlib.Path) -> None:

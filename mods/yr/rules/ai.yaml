@@ -1,5 +1,29 @@
 # The AI builds only what its lists name, so it needs this mod's new units and buildings too.
 Player:
+	# Three bots play by the same lists (docs/design/bots.md). The easy one's units and buildings take longer to make, and
+	# the brutal one is paid more for its ore. Upstream's bot is the one between them and keeps its type, which maps name.
+	ModularBot@easyai:
+		Name: bot-easy.name
+		Type: easy
+	ModularBot@testai:
+		Name: bot-normal.name
+	ModularBot@brutalai:
+		Name: bot-brutal.name
+		Type: brutal
+	GrantConditionOnBotOwner@test:
+		Bots: test, easy, brutal
+	GrantConditionOnBotOwner@easy:
+		Condition: easy-bot
+		Bots: easy
+	GrantConditionOnBotOwner@brutal:
+		Condition: brutal-bot
+		Bots: brutal
+	ProvidesPrerequisite@easybot:
+		Prerequisite: bot.easy
+		RequiresCondition: easy-bot
+	ResourcePurifier@brutalbot:
+		Modifier: 50
+		RequiresCondition: brutal-bot
 	UnitBuilderBotModule@test:
 		UnitsToBuild:
 			adog: 1
@@ -28,21 +52,43 @@ Player:
 			caos: 10
 			virus: 10
 			disk: 10
+			# Upstream's lists leave these out. The engineers go to neutral buildings (CaptureManagerBotModule below).
+			orca: 10
+			beag: 10
+			zep: 5
+			terror: 3
+			dtruck: 3
+			engineer: 2
+			sengineer: 2
+			yengineer: 2
+			ghost: 3
 		UnitLimits:
 			adog: 4
 			ydog: 4
 			yadog: 4
+			terror: 4
+			dtruck: 2
+			engineer: 2
+			sengineer: 2
+			yengineer: 2
+	SlaveMinerBotModule:
+		RequiresCondition: enable-test-ai
+		MinerTypes: smin, yarefn
+		BuildType: smin
+		Count: 4
+	GrinderBotModule:
+		RequiresCondition: enable-test-ai
 	# A list given again replaces the base mod's whole, so each repeats upstream's before the new types: its yards,
-	# barracks, factories and naval yards before the Yuri side's, its refineries before the deployed slave miner, its
+	# barracks, factories and naval yards before the Yuri side's, its refineries before both forms of the slave miner, its
 	# power plants before the bio reactor, its defences before the psychic tower, its aircraft before the siege chopper
 	# and the floating disc, its ships before the dreadnought, the units it keeps out of squads before the missiles,
 	# strike planes, Yuri MCV, slave miner and slaves, and the buildings and units it defends before the battle bunker,
 	# industrial plant, robot control center, slave miner and the Yuri side's. The Yuri side's buildings come as often as
-	# their Soviet kinds', the grinder as the service depot, but for the psychic dominator: the bot fires none of the
-	# side's powers yet, and a superweapon it never fires would only cost it money and power.
+	# their Soviet kinds', the grinder as the service depot. The slave miner has no share: the builder makes one
+	# when the bot has fewer refineries than the engine asks for, and counts it in both its forms.
 	BaseBuilderBotModule@test:
 		ConstructionYardTypes: gacnst, nacnst, yacnst
-		RefineryTypes: garefn, narefn, yarefn
+		RefineryTypes: garefn, narefn, smin, yarefn
 		PowerTypes: gapowr, napowr, nanrct, yapowr
 		BarracksTypes: gapile, nahand, yabrck
 		VehiclesFactoryTypes: gaweap, naweap, yaweap
@@ -64,7 +110,6 @@ Player:
 		BuildingFractions:
 			naindp: 1
 			garobo: 1
-			yarefn: 30
 			yapowr: 25
 			yabrck: 1
 			yaweap: 1
@@ -72,20 +117,153 @@ Player:
 			yatech: 1
 			yagrnd: 1
 			yapsyt: 4
-			# M4e: the psychic sensor as often as the Soviet radar tower; the genetic mutator stays out, as the
-			# dominator does.
+			# M4e: the psychic sensor as often as the Soviet radar tower.
 			napsis: 1
 			# M4f's defences.
 			yaggun: 4
+			# The superweapons, as often as upstream's missile silo. The chronosphere stays out: its power takes two
+			# cells, and the bot's module gives a power one.
+			gaweat: 1
+			nairon: 1
+			yappet: 1
+			yagntc: 1
 	SquadManagerBotModule@test:
 		ConstructionYardTypes: gacnst, nacnst, yacnst
 		NavalProductionTypes: nayard, gayard, yayard
 		AirUnitsTypes: jumpjet, shad, zep, orca, beag, schp, disk
 		NavalUnitsTypes: dest, aegis, dlph, carrier, sub, hyd, sqd, dred, bsub
-		# Missiles and strike planes are the AI's own actors too, but they act on their own and take no orders, and the
-		# slave miner and its slaves gather ore on their own, as the harvesters do.
-		ExcludeFromSquadsTypes: cmin, harv, amcv, smcv, v3rocket, dmisl, bpln, pcv, smin, slav, cmisl
+		# A squad would walk the engineers into fire. Missiles and strike planes are the AI's own actors too, but they act
+		# on their own and take no orders, and the slave miner and its slaves gather ore on their own, as the harvesters do.
+		ExcludeFromSquadsTypes: cmin, harv, amcv, smcv, v3rocket, dmisl, bpln, pcv, smin, slav, cmisl, engineer, sengineer, yengineer
 		ProtectionTypes: gacnst, gapowr, gapile, garefn, gaairc, amradr, gaweap, gayard, gadept, gatech, gapill, nasam, gtgcan, gaorep, gaspysat, gagap, gaweat, gacsph, atesla, nacnst, napowr, nahand, narefn, naradr, naweap, nayard, nadept, nanrct, natech, naclon, napsis, nairon, namisl, naflak, tesla, nalasr, amcv, cmin, smcv, harv, nabnkr, naindp, garobo, smin, yarefn, yacnst, yapowr, yabrck, yaweap, yayard, yatech, yagrnd, yapsyt, yappet, yagntc, pcv, yaggun, natbnk
+	# The tech buildings lie under the shroud at first, and a bot that asked only about what it sees would never send for
+	# one. It asks about neutral buildings alone, so it learns nothing of an enemy.
+	CaptureManagerBotModule@test:
+		RequiresCondition: enable-test-ai
+		CapturingActorTypes: engineer, sengineer, yengineer
+		CapturableActorTypes: caoild, cahosp, cathosp, caairp, caoutp, camach, capowr, caslab
+		CapturableRelationships: Neutral
+		CheckCaptureTargetsForVisibility: false
+	SupportPowerBotModule@test:
+		Decisions:
+			weatherstorm:
+				OrderName: WeatherControlDevice
+				MinimumAttractiveness: 3000
+				Consideration@1:
+					Against: Enemy
+					Types: Structure
+					Attractiveness: 1
+					TargetMetric: Value
+					CheckRadius: 5c0
+				Consideration@2:
+					Against: Ally
+					Types: Air, Ground, Water
+					Attractiveness: -10
+					TargetMetric: Value
+					CheckRadius: 7c0
+			ironcurtain:
+				OrderName: GrantExternalConditionPowerInfoOrder
+				MinimumAttractiveness: 4
+				Consideration@1:
+					Against: Ally
+					Types: Vehicle
+					Attractiveness: 1
+					TargetMetric: None
+					CheckRadius: 2c0
+			dominator:
+				OrderName: PsychicDominatorPowerInfoOrder
+				MinimumAttractiveness: 4
+				Consideration@1:
+					Against: Enemy
+					Types: Infantry, Vehicle
+					Attractiveness: 1
+					TargetMetric: None
+					CheckRadius: 3c0
+				Consideration@2:
+					Against: Ally
+					Types: Air, Ground, Water
+					Attractiveness: -2
+					TargetMetric: None
+					CheckRadius: 3c0
+			geneticmutator:
+				OrderName: GeneticMutation
+				MinimumAttractiveness: 5
+				Consideration@1:
+					Against: Enemy
+					Types: Infantry
+					Attractiveness: 1
+					TargetMetric: None
+					CheckRadius: 2c0
+				Consideration@2:
+					Against: Ally
+					Types: Infantry
+					Attractiveness: -1
+					TargetMetric: None
+					CheckRadius: 2c0
+			alliedairport:
+				OrderName: AlliedParatroopers
+				MinimumAttractiveness: 5
+				Consideration@1:
+					Against: Enemy
+					Types: Structure
+					Attractiveness: 1
+					TargetMetric: None
+					CheckRadius: 8c0
+				Consideration@2:
+					Against: Enemy
+					Types: Water
+					Attractiveness: -5
+					TargetMetric: None
+					CheckRadius: 8c0
+			sovietairport:
+				OrderName: SovietParatroopers
+				MinimumAttractiveness: 5
+				Consideration@1:
+					Against: Enemy
+					Types: Structure
+					Attractiveness: 1
+					TargetMetric: None
+					CheckRadius: 8c0
+				Consideration@2:
+					Against: Enemy
+					Types: Water
+					Attractiveness: -5
+					TargetMetric: None
+					CheckRadius: 8c0
+			yuriairport:
+				OrderName: YuriParatroopers
+				MinimumAttractiveness: 5
+				Consideration@1:
+					Against: Enemy
+					Types: Structure
+					Attractiveness: 1
+					TargetMetric: None
+					CheckRadius: 8c0
+				Consideration@2:
+					Against: Enemy
+					Types: Water
+					Attractiveness: -5
+					TargetMetric: None
+					CheckRadius: 8c0
+			spyplane:
+				OrderName: SovietSpyPlane
+				MinimumAttractiveness: 1
+				Consideration@1:
+					Against: Enemy
+					Types: Structure
+					Attractiveness: 1
+					TargetMetric: None
+					CheckRadius: 5c0
+			psychicreveal:
+				OrderName: PsychicReveal
+				MinimumAttractiveness: 1
+				Consideration@1:
+					Against: Enemy
+					Types: Structure
+					Attractiveness: 1
+					TargetMetric: None
+					CheckRadius: 5c0
+		# The force shield stays out: it blacks out its owner's base, and a decision can't tell when the base is attacked.
 	McvManagerBotModule@test:
 		McvTypes: amcv, smcv, pcv
 		ConstructionYardTypes: gacnst, nacnst, yacnst

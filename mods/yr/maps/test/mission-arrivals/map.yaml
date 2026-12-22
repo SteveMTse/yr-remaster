@@ -1,0 +1,170 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Mission arrivals
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+	PlayerReference@Red:
+		Name: Red
+		Faction: russia
+		Color: FE1100
+	PlayerReference@Blue:
+		Name: Blue
+		Faction: america
+		Color: 2040C0
+	PlayerReference@Green:
+		Name: Green
+		Faction: russia
+		Color: 20A030
+	PlayerReference@Drowned:
+		Name: Drowned
+		Faction: russia
+		Color: 40C0C0
+	PlayerReference@Downed:
+		Name: Downed
+		Faction: russia
+		Color: E08020
+	PlayerReference@Ferry:
+		Name: Ferry
+		Faction: russia
+		Color: 903090
+	PlayerReference@Islander:
+		Name: Islander
+		Faction: russia
+		Color: 804020
+	PlayerReference@Caller:
+		Name: Caller
+		Faction: russia
+		Color: E0E060
+		Enemies: Called
+	PlayerReference@Called:
+		Name: Called
+		Faction: america
+		Color: C0C0C0
+		Enemies: Caller
+	PlayerReference@Miller:
+		Name: Miller
+		Faction: russia
+		Color: E07040
+		Enemies: Grist
+	PlayerReference@Grist:
+		Name: Grist
+		Faction: america
+		Color: 602060
+		Enemies: Miller
+	PlayerReference@Stoker:
+		Name: Stoker
+		Faction: russia
+		Color: 702020
+		Enemies: Fuel
+	PlayerReference@Fuel:
+		Name: Fuel
+		Faction: america
+		Color: 3080A0
+		Enemies: Stoker
+	PlayerReference@Master:
+		Name: Master
+		Faction: russia
+		Color: A0C040
+		Enemies: Quarry
+	PlayerReference@Quarry:
+		Name: Quarry
+		Faction: america
+		Color: 406040
+		Enemies: Master
+	PlayerReference@Keeper:
+		Name: Keeper
+		Faction: russia
+		Color: 8080E0
+		Enemies: Kept
+	PlayerReference@Kept:
+		Name: Kept
+		Faction: america
+		Color: E080A0
+		Enemies: Keeper
+
+Actors:
+	FirstBunker: natbnk
+		Owner: Red
+		Location: 66,-54
+	SecondBunker: natbnk
+		Owner: Red
+		Location: 66,-49
+	ContestedBunker: natbnk
+		Owner: Green
+		Location: 96,-50
+	QuickTank: mtnk
+		Owner: Green
+		Location: 98,-45
+	CalledSoldier: e2
+		Owner: Called
+		Location: 24,0
+		MissionUnit:
+			Posture: Sleep
+	GristSoldier: e1
+		Owner: Grist
+		Location: 49,0
+		MissionUnit:
+			Posture: Sleep
+	FuelSoldier: e1
+		Owner: Fuel
+		Location: 69,0
+		Facing: 512
+		MissionUnit:
+			Posture: Sleep
+	QuarrySoldier: e2
+		Owner: Quarry
+		Location: 92,0
+		MissionUnit:
+			Posture: Sleep
+	KeptSoldier: e2
+		Owner: Kept
+		Location: 116,0
+		MissionUnit:
+			Posture: Sleep
+	Mill: yagrnd
+		Owner: Miller
+		Location: 50,4
+	Furnace: yapowr
+		Owner: Stoker
+		Location: 71,4
+	QuarryPlant: gapowr
+		Owner: Quarry
+		Location: 100,3
+
+Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
+
+FluentMessages: yr|fluent/campaign.ftl, mission.ftl

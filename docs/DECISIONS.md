@@ -2373,6 +2373,24 @@ Consequences: a section is still drawn as large as its number of voxels, not exa
 box. The two differ by less than a voxel where the bounds were made from the model, as the tools
 do.
 
+## D-159 — Test games can run without a window, a picture or a wait (2026-12-21, M5)
+Context: a test map plays forty milliseconds a tick and draws a frame for each, though nobody
+watches, and the Mac plays one game at a time. The games had become what all work waits for.
+Decision: `run_test_map.py --headless` starts the game on a platform of our own,
+`OpenRA.Platforms.Null`, whose window says it is minimized, so that the engine draws nothing, and
+with ticks of a millisecond, in a copy of the mod's manifest that only that game sees. The
+simulation counts ticks, so it is the same game with the same verdicts. Two facts of the engine
+shape it: a map started from the command line gets the speed called `default`, and Lua turns
+seconds into ticks by the speed that the manifest names as `DefaultSpeed`; so the copy shortens
+the first and names another, as long as before, as the second. The one wait by the clock that
+could change a verdict, 1.5 seconds between a game's last win or loss and its end, is none in the
+test maps' shared rules (`docs/design/headless-tests.md`).
+Rejected: shorter ticks alone, since the loop still draws a frame a tick in a window; a game speed
+in the map's rules, which the start from the command line overrides without a word; an engine
+patch, where the platform interface is enough; the dedicated server, which simulates nothing.
+Consequences: code that draws isn't run, so a map that a change touches is still played once as it
+is before its PR, and whatever measures time or looks at pictures needs the real platforms.
+
 ## D-160 — HD art stays in the game's palettes and file formats (2026-12-19, M6)
 Context: PLAN.md asks M6 to copy how the engine already loads HD art: RGBA PNG sheets
 (`PngSheetLoader`), with `PlayerColorShift` turning every pixel of a hue band to the player's
@@ -2518,3 +2536,340 @@ folder, which the development build shares. A host of our own would repeat the e
 sake of two lines.
 Consequences: the patch can go once upstream's host returns the code. Upstream's `utility.m`
 drops it in the same way, but our app doesn't hold that program.
+
+## D-139 — A garrisoned building lets its soldiers in itself (2026-12-20, M5)
+Context: the original's soldiers walk into civilian buildings, which become theirs, fire from
+them in turn, and leave them neutral again. The engine boards passengers only into allied
+transports, loses its target when a building changes hands, gives passengers to a transport's
+new owner, puts them all on one cell when it is destroyed, and fires them all at once.
+Decision: traits of ours (`Garrisonable`, `Garrisoner`, `AttackFromGarrison`,
+`design/civilian-garrisons.md`) on the engine's `Cargo`, for civilian buildings and the battle
+bunker alike, which this frees from upstream's guessed ports. The rules import decides which
+buildings take soldiers, so upstream's own civilian garrison gives way to it. An occupied
+building is a target of the type `Defense`, so that units fire at it by themselves. Rejected:
+patches to the engine's `Cargo` and `Enter`, which every transport uses. Consequences: a
+mission script puts soldiers into such a building with `Garrison`, never `EnterTransport`.
+
+## D-140 — A weapon refuses the armors that it can't harm (2026-12-20, M5)
+Context: the original aims no weapon at an armor to which its warhead's `Verses` gives 0 %,
+and the unit takes its second weapon there. The engine picks weapons by target types alone,
+so ours fired for nothing, and the brute, who has two blows, punched what only his smash
+harms.
+Decision: a trait of ours, `TargetableByArmor`, adds a target type named after each actor's
+armor, and the import writes the armors at 0 % into each weapon's `InvalidTargets`
+(`design/weapons-by-armor.md`). The brute gets his second blow, and no longer fights from
+inside an open-topped carrier, as in the original (this changes D-092). Rejected: an engine
+patch that asks the warheads whenever a weapon is aimed; target types by hand, which would
+copy the game's files into ours. Consequences: a map or a mod rule that changes a weapon's
+`Versus` must see to its `InvalidTargets` as well, and every actor with armor needs the
+trait, which a lint checks.
+
+## D-141 — Tech buildings mend from afar, and a secret lab lifts one item's requirements (2026-12-21, M5)
+Context: the original's machine shop and hospitals mend their holder's units wherever they are,
+and each building held adds to it. A secret lab holds one item drawn at random when the map
+loads, which its holder may build whatever it otherwise asks for. The engine can grant a
+condition while a prerequisite is there, but not once for each building, and its tech tree
+can't say "or".
+Decision: three traits of ours (`design/tech-buildings.md`). `ProvidesMending` marks the
+buildings, `ReceivesMending` the actors they mend, and `UnlocksSecret` puts its item back into
+its holder's tech tree with nothing to ask for, by the tree's own public methods. The import
+writes the numbers, whom a paradrop drops, and what a lab may hold. Upstream's hospital, to
+which hurt soldiers walk, gives way. Rejected: a second actor for each item a lab may hold,
+which would list the game's own choice in our rules and split what the item is known by.
+Consequences: upstream's order that sends a soldier to a hospital is gone.
+
+## D-142 — Voices and sounds come from an import of their own (2026-12-21, M5)
+Context: upstream's units speak with voice sets written by hand, and those that Yuri's Revenge
+added borrowed another unit's. The game's rules name each type's sounds, its sound list names
+each sound's files, and the announcer's files differ by side in their first letters.
+Decision: `sounds_from_ini.py` writes a voice set for every type whose actor speaks, each
+weapon's report, and the sounds that the rules name once for all, from a table that lists which
+key goes to which phrase or trait (`tools/import/sounds.toml`). The announcements are written by
+hand, as they are a relation between our traits and the game's events
+([announcements.md](design/announcements.md)). The Yuri side's announcer is a prefix.
+Rejected: more tables in the rules import, whose index and outputs are others.
+Consequences: a sound's volume, range and priority stay the engine's, which has no fields for
+them in a voice set.
+
+## D-143 — One bot in three difficulties, and modules of ours for the Yuri side (2026-12-21, M5)
+Context: upstream has one bot. It knew no tech building, fired two of the powers, and could count
+neither a slave miner, which is two actors in turn, nor use a grinder.
+Decision: three bots share one set of lists. The easy one's production is slower and the brutal
+one's ore worth more. The engine's modules take tech buildings and aim every power that takes one
+cell, a lint checks the names of the powers' orders, and two modules of ours keep the number of
+slave miners and send taken units to the grinder ([bots.md](design/bots.md)).
+Rejected: a set of modules for each difficulty, which would repeat the long lists.
+Consequences: the bot between the easy and the brutal keeps upstream's type, `test`, which maps
+name. The chronosphere and the force shield stay unused by bots.
+
+## D-144 — Build times come from the game's rules (2026-12-21, M5)
+Context: upstream sets one pace for everything by hand, thirds it in a shortage of power and
+speeds it up for further factories by a list of its own. The original's rules say each of these.
+Decision: the import writes them into the player's production queues and each type's
+`Buildable`. A minute of production is 900 frames, as for the original's animations, and not the
+1500 ticks of a support power's charge, which follow upstream's calibration (D-017): with a
+frame taken for a tick, a unit's build time then keeps its proportion to its reload and its
+speed.
+Rejected: a production queue of ours that slows down by the size of the shortage. The engine
+knows one slowdown, so ours is the original's worst.
+Consequences: a map that sets a queue's pace, as our test maps do, still has the last word.
+
+## D-145 — The speeds over each kind of land come from the game's rules (2026-12-21, M5)
+Context: the original gives each land type a percentage for every kind of movement. Upstream typed them
+into its locomotors, and our hovering units had its landing craft's.
+Decision: a `[[land_speed]]` row of the rules import names a kind of movement and our locomotors that
+move so, and the import replaces their percentages. Which terrain a locomotor may cross stays ours: it
+adds none, and where the original has 0 it leaves our speed.
+Rejected: a locomotor for each unit's own `SpeedType`, as upstream already has one for each that matters.
+Consequences: hovering units are slower on land than on water, as in the original.
+
+## D-146 — A bot aims its support powers where it has found something (2026-12-21, M5)
+Context: the engine's bot weighs the actors in each square of the map, then each position in the
+best square. The squares are in map coordinates, and the second step took one of cell coordinates
+from the same corner, which on an isometric grid is another part of the map. A power with a small
+radius, such as the iron curtain, was never fired at most of what the first step had found.
+Decision: engine patch 0051 has the second step walk the first one's square. On a rectangular grid
+nothing changes.
+Rejected: a copy of the module in our mod, 200 lines for a mistake of four; and wider radiuses, which
+would have the bot fire where the power reaches nothing.
+Consequences: the test map `bots` keeps its tanks in a part of the map that the old scan left out.
+
+## D-147 — Upstream's archive loader is corrected in place (2026-12-21, M5)
+Context: the loader of the game's sound archive writes a WAV header before each sound. For an
+uncompressed one it wrote the byte rate as eight bytes, not four, so the engine found no sound data and
+the game crashed as it played one. Upstream's rules name no uncompressed sound; our import does, and a
+game of four bots found it.
+Decision: a cast in `OpenRA.Mods.RA2/FileSystem/BagFile.cs`, worth offering upstream, with a test of ours.
+Rejected: leaving such sounds out of the import, which would silence a few weapons.
+Consequences: every sound of the archive can be played, the briefings' and maps' too.
+
+## D-148 — A bot counts slave miners on the drive as refineries (2026-12-21, M5)
+Context: the engine's base builder orders a refinery before anything else while its bot has too few, and
+counted only buildings of `RefineryTypes`. A slave miner is a building only while it is deployed. On a
+map with little ore the Yuri side's bot spent all its money on twenty slave miners and never built a war
+factory; the four-sided game showed it.
+Decision: engine patch 0052 counts every actor of those types, and our bots list both forms.
+Rejected: leaving the slave miner out of the list, since the engine then takes a bot to have no refinery
+at all and stops its units; a base builder of our own, a thousand lines for one count.
+Consequences: a bot may have no miner deployed for a while and still build on. The test map `yuri-bot`
+plays it.
+
+## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
+Context: a mission of the original is a map whose triggers, teams, scripts and houses say
+what happens, nearly all of it in numbers. PLAN's step 5 of M7 has a local model translate
+each mission's triggers into a Lua script for review, and M8 to M10 repeat that for the
+other campaigns.
+Decision: the mod plays the triggers as they are. `OpenRA.Mods.YR/Missions/` has a class for
+each kind of event, action and script step, named as `tools/import/trigger_types.toml` names
+its number, and three world traits that play a mission's triggers, its teams and its houses
+(`docs/design/mission-player.md`). The import writes each mission's data as rules of its
+map, under git-ignored paths. A mission's folder in git, `mods/yr/missions/<id>/`, names its
+objectives and the triggers that complete them, by ID, and what must differ from the
+original.
+Rejected: PLAN's Lua translation, whose every line would hold a number, a place or a team of
+the original's, so that the scripts couldn't be in git (hard rules 1 and 3), and whose
+mistakes would each have to be found by playing that mission; an interpreter written in Lua,
+which no unit test here can run and which reaches neither the selection nor the sidebar; and
+the engine's bots for the houses, which know no base plan, no team's script and no trigger.
+Consequences: an event, an action or a step is written and tested once, and every mission
+that uses it has it. The YAML lint refuses a mission that asks for one that nothing plays.
+M8 to M10 add the kinds that their maps use beyond M7's, their rules overlays and their
+play-tests, not scripts. Where the original's rules for a trigger aren't documented, one
+reading of ours decides for all missions at once; the note lists those as open questions.
+
+## D-191 — A mission sets what its superweapons still have to charge (2026-12-19, M7)
+Context: triggers of the original hand a house a superweapon that is nearly charged, and
+change how long one takes to charge. The engine's `SupportPowerInstance` holds both numbers
+for itself: how long a charge takes is read-only, and what is left of one can only be
+counted down, a tick at a time, by the power's own `Tick`.
+Decision: patch 0070 gives both a setter. What is left of a charge stays between nothing and
+all of it. A power that was ready and has to charge again tells its player so, and once more
+when it is ready. `HouseSuperweapons` sets both for the house that a trigger names. How long
+a charge takes it keeps in mind for a weapon that the house gets later, for the first time or
+again, which has the whole of that charge before it unless its rules have it ready at once.
+A weapon whose building is gone or switched off, or that loses a prerequisite, starts from the
+full charge once it is back, as the engine has it; one without power keeps what is left.
+Rejected: calling the power's `Tick` until enough has gone by, which does nothing while the
+power is off and can't make a charge longer; a support power of ours for each superweapon,
+with a timer of its own beside the one that the sidebar shows and the bots ask; and writing
+the private field by reflection, which breaks in silence when the engine renames it.
+Consequences: the patch changes no rule of the engine's: nobody but the mission player calls
+the setters. Upstream could take it as it is, for map scripts that want the same.
+
+## D-192 — What a mission's crate pays and its blast does comes from the game's files (2026-12-20, M7)
+Context: two actions of the original's need a value that no skirmish uses. One puts down a
+crate with a given content, and one with money pays another sum in a mission than in a
+skirmish: `[CrateRules] SoloCrateMoney` (ModEnc). The other, number 63, does a hundred
+points of damage at a waypoint with the high-explosive warhead (EA's mission editor), which
+has its section in the files, while the blast itself is the engine's.
+Decision: a crate with money of our own, `crate.money`, whose sum a `[[general]]` row
+imports; and a weapon of our own, `MissionBlast`, with the damage that the editor names,
+whose Verses, spread and falloff a new kind of row, `[[engine_weapon]]`, takes from the
+warhead it names. Other contents wait for a mission that puts one down.
+Rejected: upstream's crate, whose sums are a skirmish's; a `[[general_weapon]]` row, which
+reads the damage and the warhead's name from a section, where this blast has none; and the
+warhead's numbers by hand, which hard rule 3 forbids.
+Consequences: whatever else the original's engine fires without a section can be imported
+the same way.
+
+## D-193 — A mission shows a part of its map by bounds of the view, not of the map (2026-12-20, M7)
+Context: an action of the original changes the rectangle that the player sees and plays on.
+The engine reads a map's bounds as it loads the map, and the shroud, the radar, the
+pathfinder and the camera each keep what they worked out of them.
+Decision: a mission's map has the largest of its rectangles as its bounds, and `MissionView`
+keeps the camera to the one that counts now. `MissionTechLevels` and `MissionCameoFlash` are
+likewise traits of the mod that a mission's rules switch on, beside the engine's own.
+Rejected: an engine patch that makes the bounds of a running map changeable, since every part
+that has worked with them would have to start anew.
+Consequences: units may be where the player can't look yet, as in the original, and the radar
+shows the whole map from the start.
+
+## D-194 — An explosion that a trigger sets off is only seen and heard (2026-12-20, M7)
+Context: the action `Explosion` names its weapon by its number in a list that the original's
+engine makes as it reads the rules. No file holds the list, and the order in which that engine
+meets the weapons isn't documented by a source that we trust.
+Decision: the import drops the number. `MissionExplosion`, a weapon of ours, shows a blast and
+hurts nobody.
+Rejected: the order of the rules' sections as a guess, which would hurt the wrong things
+silently wherever it is off by one.
+Consequences: where a mission needs the damage, its own `mission.yaml` can add `Damage100`,
+whose warhead the files do name.
+
+## D-195 — Reinforcements by plane jump with the engine's own drop (2026-12-20, M7)
+Context: many teams of the original's come by a plane that nobody ordered. The engine has the
+plane of a support power, whose activity flies one straight line and drops whom it can.
+Decision: `TeamPlanes` sends as many of the mod's transport planes as a team needs, and the
+activity `DropPassengers` flies them over the place again until all have jumped, at most ten
+times. The engine's `ParaDrop` does the dropping. A team begins its script once the last of
+those who live has landed.
+Rejected: the support power itself, which loads its own list of soldiers and can't be asked
+who has landed; and setting the team down on the ground, which would show the player nothing.
+Consequences: whoever can't jump, such as a vehicle, comes on the ground at the same place.
+
+## D-196 — Upstream's map importer becomes a subclass of the engine's (2026-12-20, M7)
+Context: `ImportRA2MapCommand` of upstream was a copy of the engine's importer for the maps of
+the second generation, with its own tables of overlays and lamps. The missions need those
+tables and a good deal that neither importer has (`docs/design/mission-maps.md`).
+Decision: that command derives from `ImportGen2MapCommand` and keeps what differs, and
+`ImportMissionCommand` derives from it. This is one of the few files of upstream's mod that we
+change. Three maps that the old command and the new one imported have the same actors, lights
+and ground; the new one leaves the wider margin around them that the engine's importer does.
+Rejected: a third copy; and an importer in Python, which would have to repeat the engine's
+reading of tiles, overlays and packed sections.
+Consequences: when upstream changes its copy, the merge conflicts there and has to be done by
+hand.
+
+## D-197 — A mission's rules are the difference between two imports (2026-12-20, M7)
+Context: a mission's map holds sections of the original's rules, which change types, weapons
+and what may be built, for that map alone. Our values come out of an importer that knows some
+hundreds of such keys and what each means for our traits.
+Decision: `mission_rules.py` runs that importer twice, on the game's rules and on those with
+the map's sections over them, and writes what differs as the map's own rules. A type that only
+the map has inherits the actor that its image names.
+Rejected: a list of the keys that maps change, which would have to repeat what the importer
+does with each; and one mode more in the importer, which couldn't take back what only the
+game's values wrote.
+Consequences: what the importer learns later, the missions' rules know as well.
+
+## D-198 — The theaters of Yuri's Revenge are imported tilesets (2026-12-20, M7)
+Context: upstream has three theaters, whose tilesets it committed as lists made from the game's
+files. The missions lie in six, and Yuri's Revenge added pieces to two of the three.
+Decision: `tilesets.py` writes five tilesets, two of them in place of upstream's, from the
+player's own files with the engine's `--tileset-import`, into a folder that git ignores.
+`TheaterSpriteSequence` finds a theater's files by the original's rule for their names, so
+upstream's sequences stay as they are.
+Rejected: committing the five lists (hard rule 1); and adding three more file names to each of
+some hundred sequences of upstream's.
+Consequences: `make import` has to have run before a map in a new theater can be opened. Without
+the game's files these theaters are empty, so that the lint still passes.
+
+## D-199 — The missions' civilian buildings are made from the art rules (2026-12-20, M7)
+Context: the missions place types of building that no skirmish map of upstream's has. Upstream wrote its own civilian buildings by hand.
+Decision: `civilian_buildings.py` writes an actor and its sequences for each type that
+`civilian_buildings.toml` names, by rules which, applied to upstream's own, give what upstream
+wrote. The import of the rules then gives them their values as it does all others.
+Rejected: an actor for each by hand, or as drafts of a local model, each of which would need a look
+at the picture to be checked.
+Consequences: a wrong size shows as a wrong rule, in all of them at once, and not in one.
+
+## D-200 — A driver plays the missions to their end (2026-12-21, M7)
+Context: PLAN asks for each mission to be won and lost in a play-test. A person takes hours for
+one round of the seven, and every change to the player or the importer asks for another.
+Decision: a tool follows a mission's triggers back from its end, and a script on a copy of the
+map brings about what each of them waits for (`play_mission.py`, `mission-driver.lua`).
+Rejected: a list of what to do for each mission, which would need the same care seven times
+and would hide a trigger that never springs, and a bot that plays for the player, which can
+lose for reasons that have nothing to do with the mission.
+Consequences: a run shows that the mission's own data leads to its end without an error. How
+hard a mission is, and whether it is any fun, still takes a person.
+
+## D-201 — A mission holds the game's own AI triggers too (2026-12-21, M7)
+Context: beside its own attacks a mission has those of every skirmish, unless its map says
+otherwise. Their teams, scripts and task forces lie in the game's `aimd.ini` and not in the map.
+Decision: the dump merges that file into the map before it reads it. A team, script or task force
+that both have is the map's alone. A team type may be of no house: its teams belong to the house that makes them, and
+the lint reports an action that would make one for no house. A map with `IgnoreGlobalAITriggers`
+has none of the game's own, whatever its list switches on.
+Rejected: leaving them out, as the first import did, which takes most of their attacks from
+the houses that a mission leaves to themselves; and the skirmish bot in their place, which
+would build and attack against what the mission has set up.
+Consequences: a mission's rules grow by the teams of all sides, most of which its houses never
+have the buildings for. The conditions of each AI trigger keep those back, as in the original.
+
+## D-202 — A hunter without a target waits before it looks again (2026-12-21, M7)
+Context: triggers of the original have all of a house's units hunt. The engine's `Hunt` looks
+for the nearest target on every tick while there is none, and each look goes through all actors
+that can be hunted. A house whose enemy has only planes left would search all the time with
+every tank that it has.
+Decision: engine patch 0071 has the activity wait 25 ticks after a search that found nothing, as
+it does between two targets already. Units without a weapon don't hunt at all.
+Rejected: an activity of our own, which would be a copy of the engine's but for this line; and
+starting the engine's only once there is a target, as finding one is just what costs so much.
+Consequences: a hunter sets out up to a second later for a target that turns up.
+
+## D-203 — What a mission withholds from its player, its other houses still build (2026-12-21, M7)
+Context: a mission's player may build what the house's level and country allow, which our rules
+say by prerequisites, and those are one list for all players. The computer's houses go by their
+teams instead and ask for no prerequisite, only whether anybody may build the type at all.
+Decision: a type that nobody builds has `~disabled`, and one that only the player may not build
+has `~disabled.player`. Nothing provides either, and a house of the computer's heeds the first.
+Rejected: `~disabled` for both, as the first import had it, which stopped the attacks of the
+computer's houses; and a prerequisite of each house's own, which would have to be worked out for
+every type and house and then be ignored for all but one.
+Consequences: a type's prerequisites say in a mission what its player may do, and nothing of the
+others.
+
+## D-204 — Nobody sees farther than ten cells (2026-12-21, M7)
+Context: a mission may give one of its units a sight far beyond the map, and the engine stops at
+a range of more than fifty cells. ModEnc says that the original looks sight up in a table that
+ends at ten cells, and that a larger number does what ten does.
+Decision: the importer writes ten cells for every larger sight, in the missions and elsewhere.
+Rejected: a larger search range for the engine, which would show the player what the original
+hides.
+Consequences: ModEnc has a second note, on Red Alert, by which such a unit sees nothing. The
+question stands on the mission player's list of what to compare with the original.
+
+## D-205 — A team belongs to its type's house, whosever trigger makes it (2026-12-21, M7)
+Context: an action of a trigger that makes a team or brings one in names the team's type, and both
+the trigger and the type have a house. Our first version took the trigger's for all but one of the
+actions, as ModEnc's old list of actions says of two of them. Then a team that was to go on with
+units of another house than the trigger's found none, and the mission stood still.
+Decision: the type's house has the team. Only for a type of no house, as the game's own AI triggers
+have them (D-201), is it the trigger's.
+Rejected: the trigger's house, as in that list, by which a mission that waits for such a team could
+never end; and a rule of its own for the chronosphere's action, for which only that list speaks.
+Consequences: a trigger's house says whom its events and its other actions mean, and nothing of its
+teams. What the chronosphere brings is on the mission player's list of what to compare with the
+original.
+
+## D-206 — A house that soldiers hold stays whose it was, for the triggers (2026-12-21, M7)
+Context: soldiers who go into a house in the street make it their player's (D-139). The computer's
+teams do so too, and then a mission whose trigger waits until a side has no buildings left waited
+for every such house on the map. No source says how the original counts them.
+Decision: what the triggers and the houses count has a held house as whoever's it was before its
+garrison came. The soldiers in it count as their side's units, as everywhere.
+Rejected: counting it for who holds it, which has the player search the streets for the last
+soldier of a side whose base is gone, without the mission saying so.
+Consequences: a side is out of buildings with its last own one. It isn't out of units while a house
+of its soldiers stands. The question is on the mission player's list of what to compare with the
+original.
