@@ -4,19 +4,13 @@ _Claude Code updates this file at the end of every session and every milestone._
 
 ## Current
 
-- **Milestone:** M4 (the Yuri faction) is under way. M4a, mind control, is merged into
-  `main` (#25, #26), and so are M4b, the economy (the grinder, and the slave miner with its
-  slaves and its deployed form), as four PRs (#33 to #36, [report](reports/M4b.md)), and
-  M4c, the Yuri side itself, as two (#37, #38, [report](reports/M4c.md)). M4d, the side's
-  infantry and its power, is finished and up for merge ([report](reports/M4d.md)). M0 to M3
-  are merged into `main` (PRs #3 to #24).
-- **Branch:** `m4d-yuri-infantry`, on `main`.
-- **In parallel (D-087):** M4e, M4f and M4g are finished and up for merge too, with M5's first
-  part, as one stack of PRs: M4d (#40), M5a (#39, #41, #42), M4e (#43 to #45), M4f (#46 to
-  #50) and M4g (#51 to #53), then M6a's three (#54 to #56) and M5's second part. They merge in
-  that order. M5 and M7 go on, each on a branch of its own in worktrees under the main
-  checkout's git-ignored `build/worktrees/`. Wenbo has picked M6's art styles (D-162), so its
-  batch can follow.
+- **Milestone:** M8, the Soviet campaign of Yuri's Revenge, is finished and up for merge ([report](reports/M8.md)).
+  M0 to M3 and M4a to M4c are merged into `main` (#3 to #38). What came after them waits for the merge as one stack,
+  from #39 on, each on the one before.
+- **Branch:** `m8h-soviet-campaign`, on `m8g-own-countries`.
+- **Next:** M9, the Allied campaign of the first Red Alert 2.
+- **In parallel (D-087):** M5's comparison of values with the original's, M6b's batch of HD art and M11's package go
+  on in worktrees of their own under the main checkout's git-ignored `build/worktrees/`.
 - **The pause of 16 to 18 December:** Wenbo paused all work to save the plan's allowance, and
   started it again on the evening of 18 December. In between, the local models worked through
   a queue of their own, on drafts for M4e to M11 and reviews of committed code. None of it
@@ -43,7 +37,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M5 | Skirmish complete + fidelity | 🟡 M5a (#39, #41, #42) and M5b up for merge, beside M4 (D-087) | [M5a](reports/M5a.md), [M5b](reports/M5b.md) |
 | M6 | HD art | 🟡 M6a up for merge (D-087); M6b next, in the two styles you picked (D-162) | [M6a](reports/M6a.md) |
 | M7 | Campaign framework + YR Allied | 🟡 finished, up for merge as fifteen PRs on top of M5c (D-190) | [M7](reports/M7.md) |
-| M8 | YR Soviet campaign | ⬜ | |
+| M8 | YR Soviet campaign | 🟡 finished, up for merge as eight PRs on top of M7 (D-207, D-210 to D-220) | [M8](reports/M8.md) |
 | M9 | RA2 Allied campaign | ⬜ | |
 | M10 | RA2 Soviet campaign | ⬜ | |
 | M11 | macOS .app — Mac version complete | 🟡 M11a, the package and its first start, up for merge (D-087); the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
@@ -244,6 +238,23 @@ It plays a mission's own triggers, teams and houses instead of a script written 
       (`play_mission.py`, D-200)
 - [x] The campaign menu, briefings and objectives
 - [x] Report, PRs
+
+## M8 tasks
+
+M8, the Soviet campaign of Yuri's Revenge, is finished and up for merge as `m8a-mission-kinds` to `m8h-soviet-campaign`,
+on top of M7's `m7-15-report` ([report](reports/M8.md)). Its missions are built and played by M7's tools. Most of the
+work was what those missions showed to be missing in the player ([its note](design/mission-player.md)).
+
+- [x] Events, actions and script steps that M7's missions didn't have; engine patch 0080 (D-210 to D-212)
+- [x] What stands on the maps, and the real values of the missions' buildings, the Allied campaign's too
+- [x] The expansion's own music (D-213)
+- [x] What a building's flags say of it (D-214)
+- [x] Captures and gifts, a second house under the player's orders, teams that change sides or come again; engine
+      patch 0081 (D-215 to D-218)
+- [x] Who may build what, in missions and in skirmishes (D-219)
+- [x] The seven missions, each played goal by goal to a win, and to a loss, on every difficulty (D-220)
+- [x] A house's base plan also puts up what nobody builds otherwise, which the first Allied mission needs (D-207)
+- [x] Test maps, each with its planted mistakes; independent reviews of every part; report, PRs
 
 ## M11 tasks
 
