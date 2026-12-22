@@ -434,7 +434,8 @@ ini = "Overpowerable"
 traits = ["ExternalCondition@CHARGED"]
 default = false
 
-# Who comes out of a building. A mission's map may name another for each side, and for the engineer.
+# Who comes out of a building: each side's soldier, its engineer, and the technician (D-155). A mission's map
+# may name another for each.
 [[crew]]
 ini = "AlliedCrew"
 actors = ["e1"]
@@ -477,7 +478,14 @@ trait = "SideCrew@yuri"
 field = "SurvivorDivisor"
 conversion = "integer"
 
-# The refund that a building's crew is counted from: the share of its worth that selling it pays (D-155).
+# The share of its worth that selling a building pays, and the refund that its crew is counted from,
+# sold or destroyed (D-155): one key for both, so the cash and the crew never disagree.
+[[general]]
+ini = "RefundPercent"
+trait = "Sellable"
+field = "RefundPercent"
+conversion = "percent"
+
 [[general]]
 ini = "RefundPercent"
 trait = "BuildingCrew"

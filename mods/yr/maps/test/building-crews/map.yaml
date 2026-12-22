@@ -48,6 +48,19 @@ Players:
 		Faction: america
 		Color: E0C030
 		Enemies: Tester
+	PlayerReference@Loser:
+		Name: Loser
+		Faction: russia
+		Color: 80FF80
+		Enemies: Tester
+	PlayerReference@Sailor:
+		Name: Sailor
+		Faction: sailors
+		Color: 40E0E0
+	PlayerReference@Sideless:
+		Name: Sideless
+		Faction: sideless
+		Color: C080FF
 
 Actors:
 

@@ -14,9 +14,10 @@ using OpenRA.Traits;
 namespace OpenRA.Mods.YR.Traits
 {
 	[TraitLocation(SystemActors.Player)]
-	[Desc("The crew that a side's buildings let out (D-155): its soldier, engineer and technician, and the share of",
-		"a building's refund that each of them stands for. Put one on the player actor for each side.")]
-	public sealed class SideCrewInfo : TraitInfo<SideCrew>
+	[Desc("The crew that a side's buildings let out (D-155): its soldier, engineer and technician, and how much of a",
+		"building's refund each of them stands for. Put one on the player actor for each side; a side without one lets",
+		"nobody out.")]
+	public sealed class SideCrewInfo : TraitInfo<SideCrew>, IRulesetLoaded
 	{
 		[FieldLoader.Require]
 		[Desc("The side, as the factions' Side names it.")]
@@ -39,6 +40,13 @@ namespace OpenRA.Mods.YR.Traits
 
 		[Desc("How much of a building's refund one crew member stands for. Zero or less gives no crew.")]
 		public readonly int SurvivorDivisor = 0;
+
+		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo ai)
+		{
+			foreach (var other in ai.TraitInfos<SideCrewInfo>())
+				if (other != this && other.Side == Side)
+					throw new YamlException($"{ai.Name}: two SideCrews are for the side {Side}.");
+		}
 	}
 
 	public sealed class SideCrew { }

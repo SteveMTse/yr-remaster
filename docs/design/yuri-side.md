@@ -40,7 +40,8 @@ Upstream gives each side the same few pieces, and M3 added one:
   `@soviets` give infantry when a building is sold, each list for its side's countries, and
   the yards' lists add an engineer. Each list checks the faction once, when the building is
   made, so a sold building gives the infantry of the side that built it, to the player who
-  sells it. `SpawnSurvivors` gives a destroyed building's own list of survivors.
+  sells it. `SpawnSurvivors` gives a destroyed building's own list of survivors. *Superseded by D-155*: every
+  side's crew is now counted as the original counts it ([building crews](building-crews.md)).
 - **Chrome.** `chrome.yaml` keeps 137 collections for each side, named with the side's
   suffix (`sidebar-soviets`, `radar-soviets` and the rest) and cut from one image. A
   country's `FactionSuffix` metric names the suffix, which `AddFactionSuffixLogic` adds to

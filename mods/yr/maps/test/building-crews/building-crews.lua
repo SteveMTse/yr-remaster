@@ -7,7 +7,8 @@
    which starts the game on this map and prints the "TEST building-crews" lines of the lua log.
    The map's rules give each side a divisor and its buildings a refund of their own, and fix every chance at none or
    all, so each count is exact whatever the import gives. Tester is of the Yuri side, Enemy of the Soviet side and
-   Allied of the Allied side. Sold:
+   Allied of the Allied side; Loser is Soviet too, Sailor of a side whose crew is a ship, and Sideless of a side with
+   no crew. Sold:
      yuri-sale               a Yuri player's building leaves its refund over the divisor in initiates;
      soviet-sale             a Soviet player's, as many conscripts;
      allied-sale             an Allied player's, at twice the divisor, fewer GIs;
@@ -17,43 +18,57 @@
      armed-technician        an armed building whose every member may be a technician leaves technicians;
      unarmed-no-technician   an unarmed one with the same chance leaves its side's soldiers;
      captured-sale           a building Tester's engineer takes leaves half as many, Tester's, and no engineer;
+     captured-twice          one taken back by Enemy's engineer still leaves half, not a quarter, and Enemy's;
      given-sale              a building handed to Tester by script, not taken, leaves its whole crew, Tester's;
-     neutral-sale            a building of a player who doesn't play leaves nobody.
+     neutral-sale            a building of a player who doesn't play leaves nobody;
+     sailor-sale             a building whose side's crew can't stand on its cells, ships on land, leaves nobody;
+     sideless-sale           a building of a side with no crew leaves nobody.
    Destroyed, each cell of the foundation letting one out:
      falls                   a building leaves its count;
-     captured-falls          a taken one half of it;
+     captured-falls          a taken one half of it, each cell by the odds for a taken building;
      spared                  one whose cells spare a survivor by a chance of one in a million leaves none;
-     neutral-falls           a building of a player who doesn't play leaves nobody.
+     captured-spared         as does a taken one whose cells spare one so rarely once it is taken;
+     neutral-falls           a building of a player who doesn't play leaves nobody;
+     sailor-falls            nor one whose crew can't stand on its cells;
+     lost-owner              nor one whose owner has just lost the game;
+     erased                  nor one a chrono legionnaire erases, which is killed out of the world (D-049).
    Every case counts each soldier a crew could hold, of every player, so a crew of the wrong kind or side fails as
-   surely as a missing one. The cases run one after another, each on a cell of its own, and each clears the
-   soldiers it made before the next. A failed case ends the run, and every case without a verdict then fails as not
-   run. The camera looks at where the cases build, so a run can also be watched.
+   surely as a missing one, and every crew must stand on its building's cells or beside them. The cases run one after
+   another, each on a cell of its own, and each clears the soldiers it made before the next. A failed case ends the run,
+   and every case without a verdict then fails as not run. The camera looks at where the cases build, so a run can also
+   be watched.
 ]]
 
 Tester = Player.GetPlayer("Tester")
 Enemy = Player.GetPlayer("Enemy")
 Allied = Player.GetPlayer("Allied")
 Creeps = Player.GetPlayer("Creeps")
-Players = { Tester, Enemy, Allied, Creeps }
+Loser = Player.GetPlayer("Loser")
+Sailor = Player.GetPlayer("Sailor")
+Sideless = Player.GetPlayer("Sideless")
+Players = { Tester, Enemy, Allied, Creeps, Loser, Sailor, Sideless }
 
--- Every soldier a crew could hold.
-CrewTypes = { "init", "yengineer", "e2", "sengineer", "e1", "engineer", "ctech" }
+-- Every soldier a crew could hold, and the sailors' ship.
+CrewTypes = { "init", "yengineer", "e2", "sengineer", "e1", "engineer", "ctech", "dest" }
 
 -- A created actor joins the world at the end of its tick, and a crew at the end of the building's last.
 SettleDelay = DateTime.Seconds(1)
 
--- A building plays its build-up before it can be sold, and then its sale.
-SellTimeout = DateTime.Seconds(30)
+-- A building plays its build-up before it can be sold, and then its sale; a legionnaire takes a while to erase one.
+GoneTimeout = DateTime.Seconds(60)
+
+-- A crew stands on its building's two by two cells, or is nudged a cell or two off them.
+CrewReach = { Lowest = -2, Highest = 3 }
 
 -- An engineer walks to the building from two cells away.
 CaptureTimeout = DateTime.Seconds(45)
 
 -- The cell of each case's building, a row of them far from the map's edges: on its isometric grid, a cell's x and y
 -- together must stay within the map's rows.
-NextColumn = 26
+NextColumn = 16
 NextCell = function()
-	NextColumn = NextColumn + 5
-	return CPos.New(NextColumn, 30)
+	NextColumn = NextColumn + 4
+	return CPos.New(NextColumn, 12)
 end
 
 -- How many of each crew soldier each player has.
@@ -71,6 +86,12 @@ end
 -- What came of the crew against what was due: nil when each player has gained exactly the soldiers due, else a
 -- description of the first difference. `due` maps "<player> <soldier>" to a count.
 CrewDifference = function(before, after, due)
+	for key in pairs(due) do
+		if after[key] == nil then
+			return "no count for " .. key .. ", which names no player's crew soldier"
+		end
+	end
+
 	for key, count in pairs(after) do
 		local gained = count - before[key]
 		local expected = due[key] or 0
@@ -102,23 +123,49 @@ Build = function(type, owner, onReady)
 	Trigger.AfterDelay(SettleDelay, function() onReady(building) end)
 end
 
--- Has Tester's engineer take the building, then calls onTaken.
-Capture = function(case, building, onTaken)
-	local engineer = Actor.Create("yengineer", true, { Owner = Tester, Location = building.Location + CVec.New(-2, 0) })
+-- Has the player's engineer take the building, then calls onTaken.
+Capture = function(case, building, engineerType, player, onTaken)
+	local engineer = Actor.Create(engineerType, true, { Owner = player, Location = building.Location + CVec.New(-2, 0) })
 	engineer.Capture(building)
-	TestMap.WaitFor(case, function() return building.Owner == Tester end, CaptureTimeout, onTaken,
-		"the engineer never took the " .. building.Type)
+	TestMap.WaitFor(case, function() return building.Owner == player end, CaptureTimeout, onTaken,
+		player.InternalName .. "'s engineer never took the " .. building.Type)
+end
+
+-- The first crew soldier, of any player, that stands neither on the cells from origin to two cells on nor beside
+-- them; nil when all do. Each case clears the soldiers before the next, so every one there is its building's.
+Stray = function(origin)
+	for _, player in ipairs(Players) do
+		for _, soldier in ipairs(CrewTypes) do
+			for _, unit in ipairs(player.GetActorsByType(soldier)) do
+				local offset = unit.Location - origin
+				if offset.X < CrewReach.Lowest or offset.X > CrewReach.Highest
+					or offset.Y < CrewReach.Lowest or offset.Y > CrewReach.Highest then
+					return unit
+				end
+			end
+		end
+	end
+
+	return nil
 end
 
 -- Ends the case once the crew that `act` lets out of the building, by selling or killing it, is the one due.
 Expect = function(case, building, act, due, detail, onDone)
 	local before = CountCrew()
+	local origin = building.Location
 	act(building)
-	TestMap.WaitFor(case, function() return building.IsDead end, SellTimeout, function()
+	TestMap.WaitFor(case, function() return building.IsDead end, GoneTimeout, function()
 		Trigger.AfterDelay(SettleDelay, function()
 			local difference = CrewDifference(before, CountCrew(), due)
 			if difference then
 				TestMap.Report(case, false, "the " .. building.Type .. " left " .. difference)
+				return
+			end
+
+			local stray = Stray(origin)
+			if stray then
+				TestMap.Report(case, false, "a " .. stray.Type .. " of the crew stood at " .. tostring(stray.Location)
+					.. ", away from the building at " .. tostring(origin))
 				return
 			end
 
@@ -153,16 +200,57 @@ end
 TakenCase = function(case, type, act, due, detail)
 	return function(onDone)
 		Build(type, Enemy, function(building)
-			Capture(case, building, function() Expect(case, building, act, due, detail, onDone) end)
+			Capture(case, building, "yengineer", Tester, function() Expect(case, building, act, due, detail, onDone) end)
 		end)
 	end
+end
+
+RunCapturedTwice = function(onDone)
+	local case = "captured-twice"
+	Build("crewtest.dear", Enemy, function(building)
+		Capture(case, building, "yengineer", Tester, function()
+			Capture(case, building, "sengineer", Enemy, function()
+				Expect(case, building, Sell, { ["Enemy e2"] = 3 },
+					"taken back, the building left half its crew, of its last owner's side", onDone)
+			end)
+		end)
+	end)
+end
+
+-- The loser fails its only objective, and loses the game; then its building falls. The test maps have no conquest
+-- rules, so nothing else kills it, and the game ends once no player has an objective left open: Tester keeps one.
+RunLostOwner = function(onDone)
+	local case = "lost-owner"
+	Tester.AddPrimaryObjective("Finish the crews test.")
+	Build("crewtest", Loser, function(building)
+		Expect(case, building, function()
+			Loser.MarkFailedObjective(Loser.AddPrimaryObjective("Lose the crews test."))
+			Trigger.AfterDelay(SettleDelay, function()
+				if not building.IsDead then
+					building.Kill()
+				end
+			end)
+		end, { }, "the building of a player who has lost left nobody", onDone)
+	end)
+end
+
+RunErased = function(onDone)
+	local case = "erased"
+	Build("crewtest.frail", Enemy, function(building)
+		local legionnaire = Actor.Create("cleg", true, { Owner = Tester, Location = building.Location + CVec.New(-3, 0) })
+		Expect(case, building, function() legionnaire.Attack(building, true, true) end, { },
+			"the erased building left nobody", function()
+				legionnaire.Destroy()
+				onDone()
+			end)
+	end)
 end
 
 RunGivenSale = function(onDone)
 	local case = "given-sale"
 	Build("crewtest", Enemy, function(building)
 		building.Owner = Tester
-		TestMap.WaitFor(case, function() return building.Owner == Tester end, SellTimeout, function()
+		TestMap.WaitFor(case, function() return building.Owner == Tester end, GoneTimeout, function()
 			Expect(case, building, Sell, { ["Tester init"] = 3 },
 				"handed over, not taken, the building left its whole crew, of its new owner's side", onDone)
 		end, "the building never changed hands")
@@ -188,17 +276,28 @@ Cases = {
 		{ ["Tester init"] = 3 }, "an unarmed building left no technician") },
 	{ "captured-sale", TakenCase("captured-sale", "crewtest.engineer", Sell, { ["Tester init"] = 1 },
 		"taken, it left half its crew, Tester's, and no engineer") },
+	{ "captured-twice", RunCapturedTwice },
 	{ "given-sale", RunGivenSale },
 	{ "neutral-sale", Case("neutral-sale", "crewtest", Creeps, Sell, { },
 		"a building of a player who doesn't play left nobody") },
+	{ "sailor-sale", Case("sailor-sale", "crewtest", Sailor, Sell, { },
+		"a crew of ships had no cell to stand on, and none came out") },
+	{ "sideless-sale", Case("sideless-sale", "crewtest", Sideless, Sell, { },
+		"a building of a side with no crew left nobody") },
 	{ "falls", Case("falls", "crewtest", Tester, Kill, { ["Tester init"] = 3 },
 		"destroyed, its cells let out its whole count") },
-	{ "captured-falls", TakenCase("captured-falls", "crewtest", Kill, { ["Tester init"] = 1 },
-		"taken and destroyed, it let out half") },
+	{ "captured-falls", TakenCase("captured-falls", "crewtest.spared", Kill, { ["Tester init"] = 1 },
+		"taken and destroyed, it let out half, by the odds for a taken building") },
 	{ "spared", Case("spared", "crewtest.spared", Tester, Kill, { },
 		"cells that spare a survivor by a chance of one in a million spared none") },
+	{ "captured-spared", TakenCase("captured-spared", "crewtest.flipped", Kill, { },
+		"cells that spare a survivor so rarely once taken spared none") },
 	{ "neutral-falls", Case("neutral-falls", "crewtest", Creeps, Kill, { },
-		"a destroyed building of a player who doesn't play left nobody") }
+		"a destroyed building of a player who doesn't play left nobody") },
+	{ "sailor-falls", Case("sailor-falls", "crewtest", Sailor, Kill, { },
+		"a destroyed building's crew of ships had no cell to stand on") },
+	{ "lost-owner", RunLostOwner },
+	{ "erased", RunErased }
 }
 
 WorldLoaded = function()

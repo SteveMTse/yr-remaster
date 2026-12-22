@@ -24,6 +24,7 @@ World:
 			medium: 2
 
 # What a house builds comes in seconds. The map isn't explored, as in a mission: the houses see it all the same.
+# A sold Soviet building's refund pays for crews by a divisor of the test's own, whatever the import gives (D-155).
 Player:
 	ClassicProductionQueue@Building:
 		BuildDurationModifier: 5
@@ -33,6 +34,8 @@ Player:
 		BuildDurationModifier: 5
 	ClassicProductionQueue@Support:
 		BuildDurationModifier: 5
+	SideCrew@soviets:
+		SurvivorDivisor: 100
 
 # The soldiers and the tank are as strong, fast and dear as the cases count on, whatever the import gives them.
 # A computer's house builds what a mission withholds from its player.

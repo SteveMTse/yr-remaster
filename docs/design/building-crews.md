@@ -6,7 +6,8 @@ Two primary sources, read for facts only (no code copied):
 
 - **EA's Red Alert source** (GPL-3.0, `REDALERT/BUILDING.CPP`): `BuildingClass::How_Many_Survivors` counts a
   building's crew: its cost over a rifleman's, the divisor doubled for a captured building, at least one and at
-  most five. A sold building lets its whole crew out (`Mission_Deconstruction`). A destroyed one gives each cell
+  most five. A sold building lets its whole crew out (`Mission_Deconstruction`), and a member that can't be placed
+  is deleted. A destroyed one gives each cell
   of its foundation one survivor by chance while the count lasts (`Drop_Debris`): one in three, one in two if
   sabotaged, one in nine if it was captured. A building forced out of the world gives none, and neither does one
   whose owner is out of the game.
@@ -14,8 +15,8 @@ Two primary sources, read for facts only (no code copied):
   defaults: `BuildingClass_GetCrewCount` (0x451330) counts the type's refund for its owner over the owner's side's
   `SurvivorDivisor` (`[General]`'s `AlliedSurvivorDivisor`, `SovietSurvivorDivisor`, `ThirdSurvivorDivisor`),
   doubled if captured, clamped to 1..5; a house without a side has no divisor, so no crew. `TechnoClass_GetCrew`
-  (0x707D20) makes each crew member a technician by a 15 % chance if the building is armed ("YR defaults to 15
-  for armed objects"), always for a house without a side, and otherwise the side's crew (`AlliedCrew`,
+  (0x707D20) makes each crew member a technician by a 15 % chance if the building is armed, the game's own default
+  by the hook's account, always for a house without a side, and otherwise the side's crew (`AlliedCrew`,
   `SovietCrew`, `ThirdCrew`). `BuildingClass_GetCrew` (0x44EB10) first makes it an engineer by a 25 % chance if
   the building builds buildings (`Factory=BuildingType`) and was never captured. `BuildingClass_Mi_Selling_Crew`
   marks a sold building crewless once its crew is out, so a sale never lets them out twice. Phobos's notes say
@@ -29,11 +30,15 @@ both. Ours takes RA1's chances per cell with Yuri's Revenge's count (D-155).
 - **`SideCrew`**, on the player actor, one for each side (`Allies`, `Soviets`, `Yuri`, as our factions' `Side`):
   the side's `Crew`, `Engineer` and `Technician`, and its `SurvivorDivisor`. The importer fills them from
   `[General]`: `[[general]]` rows for the divisors, `[[crew]]` rows for the types.
-- **`BuildingCrew`**, on `^Building`, in place of upstream's `SpawnActorsOnSell` lists and `SpawnSurvivors` lists:
+- **`BuildingCrew`**, on `^Building`, in place of upstream's `SpawnActorsOnSell` lists and `SpawnSurvivors` lists.
+  `^Building` keeps upstream's two sale traits switched off (`RequiresCondition: false`), as upstream's naval
+  yards remove them by name, and `crews.yaml` removes upstream's `SpawnSurvivors`:
   - the count: the type's refund (its sell value times `RefundPercent`, which the importer gives it from
-    `[General]`, as the original's refund) over the owner's side's divisor, doubled once captured, 1..5; no
-    crew for an owner whose faction has no side or who doesn't play (`NonCombatant`), or who has lost;
-  - sold (`INotifySold.Sold`): the whole crew, on random cells of the foundation, each nudged off;
+    `[General]`'s `RefundPercent`, the key that also gives `Sellable` the share a sale pays) over the owner's
+    side's divisor, doubled once captured, 1..5; no crew for an owner whose faction's side has no `SideCrew` or
+    who doesn't play (`NonCombatant`), or who has lost;
+  - sold (`INotifySold.Sold`): the whole crew, each on a random cell of the foundation that it can stand on,
+    nudged off;
   - destroyed (`INotifyKilled`): each cell of the foundation, in the footprint's order, gives one by a one in
     `SurvivalOdds` chance (3), or `CapturedSurvivalOdds` (9) once captured, until the count is spent;
   - each member: an engineer by `EngineerChance` % unless captured (the importer gives 25 to a type that builds
@@ -41,7 +46,7 @@ both. Ours takes RA1's chances per cell with Yuri's Revenge's count (D-155).
     else the side's crew;
   - captured (`INotifyCapture`) is remembered for the building's life; a change of owner by script is not
     a capture.
-- The `Crewed` removal row takes `BuildingCrew`; the mod's per-building lists are gone.
+- The `Crewed` removal row takes `BuildingCrew`; the mod's own per-building lists are gone.
 
 All chances are drawn from `world.SharedRandom`, in the simulation, in a fixed order.
 
@@ -51,21 +56,35 @@ All chances are drawn from `world.SharedRandom`, in the simulation, in a fixed o
   original never does, and scales by health, which its refund doesn't.
 - **RA1's single engineer per sale:** no source shows Yuri's Revenge doing it.
 - **Sabotage odds (one in two):** ours has no sabotage that tells itself apart from damage; left out.
+- **Placing a sale's crew off the foundation when none can stand on it** (a naval yard's): RA1 deletes a member
+  it can't place, so ours does too, sold or destroyed.
+- **A lint that every faction's side has a `SideCrew`:** a side without one is allowed, and lets nobody out, as
+  Ares's house without a side has no divisor.
 - **Keeping the side's types on each building:** the side, not the building, owns them in the original; one
   player trait per side keeps the importer to one place.
 
 ## Edge cases
 
-- Captured, then sold: half as many, and never an engineer. Captured twice: still once.
+- Captured, then sold: half as many, and never an engineer. Captured twice: still halved once, and the crew is
+  the last owner's side's.
 - Sold: the crew leave once; the building is gone before it could be killed.
-- The owner has lost, or is a civilian or neutral player: no crew.
+- Erased by a chrono legionnaire: killed out of the world (D-049), so nobody comes out.
+- The owner has lost, or is a civilian or neutral player, or of a side without a `SideCrew`: no crew.
 - A building without an armament never gives a technician but to a house without a side, which gets no crew.
-- A refund below the divisor still gives one; above five times it, five.
-- A cell that a survivor can't stand on: it still appears and isn't nudged, as upstream's survivors.
+  Whether it is armed is its type's, not whether its weapon can fire now, as Yuri's Revenge asks the object.
+- A refund below the divisor still gives one; above five times it, five. A building without a value, or with a
+  share of none, still gives one, as the original's bound does.
+- A cell that a survivor can't stand on: that survivor is lost, sold or destroyed, as RA1 deletes one it can't
+  place; a naval yard on the water lets nobody out.
+- A building replaced by another (`Transforms`, a yard packed up and set down again) starts uncaptured, so a
+  taken yard set down again counts its crew in full: a known gap.
 
 ## Tests
 
 - NUnit: the count (clamps, capture, no divisor) and the crew member's choice for given rolls.
-- Importer: the divisor rows, the crew rows onto `SideCrew`, `EngineerChance` from `Factory`.
+- Importer: the divisor rows, a map's own divisor, the crew rows onto `SideCrew`, `EngineerChance` from
+  `Factory`, and one refund share for `Sellable` and `BuildingCrew`.
 - Test map `building-crews`: a sale's count and type per side; a captured building's half count and no
-  engineer; a civilian's building giving none; destruction giving at most the count, on its own cells.
+  engineer, captured once or twice; a building given by script; a civilian's, a lost owner's and a crewless
+  side's building giving none; a crew that can't stand on the cells; destruction by each odds, on its own
+  cells; an erased building giving none. Planted mistakes in the trait show that each case can fail.

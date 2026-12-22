@@ -16,6 +16,8 @@ yagntc:
 gapowr:
 	Power:
 		Amount: 100
+	# A crew from the plant a case destroys could walk into a later case's blast and be counted as its brute.
+	-BuildingCrew:
 
 napowr:
 	Power:

@@ -57,6 +57,12 @@ namespace OpenRA.Mods.YR.Traits
 
 			if (SurvivalOdds < 1 || CapturedSurvivalOdds < 1)
 				throw new YamlException($"{ai.Name}: BuildingCrew's odds must be at least 1.");
+
+			if (RefundPercent < 0)
+				throw new YamlException($"{ai.Name}: BuildingCrew's RefundPercent must not be negative.");
+
+			if (EngineerChance < 0 || EngineerChance > 100 || ArmedTechnicianChance < 0 || ArmedTechnicianChance > 100)
+				throw new YamlException($"{ai.Name}: BuildingCrew's chances must be percentages, 0 to 100.");
 		}
 	}
 
@@ -75,8 +81,7 @@ namespace OpenRA.Mods.YR.Traits
 		public BuildingCrew(Actor self, BuildingCrewInfo info)
 		{
 			this.info = info;
-			var value = self.Info.TraitInfoOrDefault<CustomSellValueInfo>()?.Value ?? self.Info.TraitInfoOrDefault<ValuedInfo>()?.Cost ?? 0;
-			refund = value * info.RefundPercent / 100;
+			refund = self.GetSellValue() * info.RefundPercent / 100;
 			armed = self.Info.HasTraitInfo<ArmamentInfo>();
 			cells = self.Info.TraitInfo<BuildingInfo>().Tiles(self.Location).OrderBy(c => c.Y).ThenBy(c => c.X).ToArray();
 		}
@@ -117,13 +122,17 @@ namespace OpenRA.Mods.YR.Traits
 			var random = self.World.SharedRandom;
 			var count = Count(refund, side.SurvivorDivisor, captured, info.MinimumCount, info.MaximumCount);
 			var crew = new List<(string, CPos)>(count);
+			var standable = new Dictionary<string, List<CPos>>();
 			for (var i = 0; i < count; i++)
 			{
-				// A member with no cell of the foundation to stand on, as a naval yard's on the water, stays inside.
+				// A member with no cell of the foundation to stand on, as a naval yard's on the water, is lost, as the
+				// original deletes a sold building's survivor that it can't place.
 				var member = Member(side, random);
-				var standable = cells.Where(c => CanStand(self.World, member, c)).ToList();
-				if (standable.Count > 0)
-					crew.Add((member, standable.Random(random)));
+				if (!standable.TryGetValue(member, out var free))
+					standable[member] = free = cells.Where(c => CanStand(self.World, member, c)).ToList();
+
+				if (free.Count > 0)
+					crew.Add((member, free.Random(random)));
 			}
 
 			LetOut(self, crew);
@@ -131,7 +140,8 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifyKilled.Killed(Actor self, AttackInfo e)
 		{
-			if (sold)
+			// An erased building is killed out of the world (D-049), and leaves nobody behind.
+			if (sold || !self.IsInWorld)
 				return;
 
 			var side = SideOf(self.Owner);
@@ -170,8 +180,11 @@ namespace OpenRA.Mods.YR.Traits
 			if (owner.NonCombatant || owner.WinState == WinState.Lost)
 				return null;
 
-			var side = owner.Faction.Side;
-			return owner.PlayerActor.Info.TraitInfos<SideCrewInfo>().FirstOrDefault(s => s.Side == side);
+			foreach (var side in owner.PlayerActor.Info.TraitInfos<SideCrewInfo>())
+				if (side.Side == owner.Faction.Side)
+					return side;
+
+			return null;
 		}
 
 		string Member(SideCrewInfo side, MersenneTwister random)

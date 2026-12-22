@@ -226,6 +226,13 @@ def test_a_building_counts_its_crew_from_the_refund_that_selling_it_pays() -> No
     assert "BuildingCrew" not in tree["thut"]
 
 
+def test_selling_pays_the_share_that_the_crew_is_counted_from() -> None:
+    """One key for both, so the cash and the crew can't disagree."""
+    tree = _imported(RULES.replace(GENERAL, "[General]\nRefundPercent=40%\n"), _building(Sellable=_node()))[0]
+    assert tree["tyard"]["Sellable"] == {"RefundPercent": "40"}
+    assert tree["tyard"]["BuildingCrew"] == {"RefundPercent": "40"}
+
+
 @pytest.mark.parametrize(
     ("factory", "chance"),
     [("BuildingType", "25"), ("buildingtype", "25"), ("UnitType", "0"), ("InfantryType", "0")],
@@ -288,6 +295,13 @@ def test_a_map_names_another_soldier_for_the_crews() -> None:
     own = _changed_by_a_map("[General]\nThirdCrew=TDIVER\n")
     assert own.left_out == []
     assert _tree_of(own.actors["Player"]) == {"SideCrew@yuri": {"nodes": {"Crew": {"value": "tdiver"}}}}
+
+
+def test_a_map_counts_a_sides_crew_by_a_divisor_of_its_own() -> None:
+    own = _changed_by_a_map("[General]\nSovietSurvivorDivisor=321\n")
+    assert own.left_out == []
+    divisor = {"SurvivorDivisor": {"value": "321"}}
+    assert _tree_of(own.actors["Player"]) == {"SideCrew@soviets": {"nodes": divisor}}
 
 
 def test_a_map_that_goes_back_to_our_soldiers_goes_back_to_our_crew() -> None:

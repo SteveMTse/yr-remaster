@@ -213,7 +213,7 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
   A count or amount that is missing or below one writes nothing. The row's `trait` must
   name an instance, `Trait@name`, as the overload row's must. Tests in
   `tests/tools/test_rules_from_ini_occupant_power.py`.
-- **`naclon`**: its `Buildable` for the Yuri side (D-080) and its survivors.
+- **`naclon`**: its `Buildable` for the Yuri side (D-080), and its survivors until D-155.
 - **`init`** (`rules/yuri-infantry.yaml`, its weapons in `weapons/psychic.yaml`): inherits
   `e2`, its armaments naming its weapons, the open-topped ones in `rules/open-topped.yaml`;
   its body from the art rules, and the fire its weapons leave, the image its art names, in
@@ -221,13 +221,13 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 - **`ydog`, `yadog`** (`rules/yuri-infantry.yaml`): inherit `dog` and `adog`, each with a
   `Buildable` for the Yuri player (D-080).
 - **Crews:** `^Building`'s `SpawnActorsOnSell@yuri`, the yards' Yuri blocks, and the Yuri
-  buildings' `SpawnSurvivors`.
+  buildings' `SpawnSurvivors`, all gone since D-155 for `BuildingCrew`.
 - **The starting units:** the Yuri side's classes in `rules/world.yaml`, which M4c's lint of
   the starting units checks.
 - **Test maps** `yuri-reactor`, `yuri-vats` and `yuri-infantry`, with their cases above.
   Each map gives the numbers its cases count on values of its own, so that no case depends
   on a number from the import: the reactor's power, room and health, the room each soldier
-  aboard it takes, the vats' size, the costs that a sale's crew is paid from, and the
+  aboard it takes, the vats' size, and the
   initiate's weapons, which reach and hurt the conscripts' armor of the map's own while the
   conscript's carbine does no harm, so a conscript loses health only to a weapon of the
   initiate's. The reactor's map still needs the conditions that the import writes for its

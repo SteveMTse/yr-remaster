@@ -2722,7 +2722,11 @@ Decision: `BuildingCrew` counts the refund over the owner's side's `SurvivorDivi
 one in nine once captured) until the count is spent. A member is an engineer by `EngineerChance` % if never
 captured, else a technician by 15 % if armed, else the side's crew. 1, 5, 15 %, 3 and 9 are the engines'
 numbers, not the files'; the divisors, the types, the refund share and which buildings build buildings are the
-files' and come through the importer. The player's `SideCrew` traits hold each side's types and divisor.
+files' and come through the importer. The one refund share sets both what a sale pays (`Sellable`) and what a
+crew is counted from. The player's `SideCrew` traits hold each side's types and divisor. `^Building` keeps
+upstream's two sale traits, switched off by `RequiresCondition: false`, since upstream's naval yards remove them
+by name, as the template keeps other upstream traits that its children remove. A survivor that can't stand on a
+cell is lost, sold or destroyed, as RA1 deletes one it can't place; an erased building leaves nobody (D-049).
 Rejected: RA1's one engineer per sale and its sabotage odds, which no source shows for Yuri's Revenge or which
 ours can't tell apart; upstream's price share, which scales with health.
 Consequences: a sale gives a count of soldiers that the building's worth sets, whatever their price; a
