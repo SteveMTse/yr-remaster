@@ -414,6 +414,8 @@ it doesn't search in every tick.
 | | `PatrolTo` (`Waypoint`) | go there, always stopping to fight | the same |
 | | `MoveToOwnBuilding`, `MoveToBuilding` (`Type`, `Which`) | go to the building of their house's; to that of a side that isn't theirs | the same |
 | | `RegroupAtOwnBase`, `GatherAtEnemyBase` | go to the middle of their base; to the safe distance from the enemy's | the same |
+| | `FollowFriendlies` | gather where the first of them on the map stood as the step began; that one isn't sent anywhere | the same |
+| | `Scout` | go one of the eight ways, drawn as the step begins, as far as the first of them on the map could drive straight on: to the map's edge, or up to what it can't cross. If that one can't drive, as an aircraft can't, none of them goes anywhere | the same, or at once if it can't take a step that way |
 | | `Scatter`, `Panic`, `Face` (`Facing`) | leave their cells; the infantry runs apart; turn | each has |
 | | `CalmDown` | — | at once: `Panic`, which it is to end, is over by then |
 | `AttackSteps.cs` | `Attack` (`Target`) | go for the enemy of that kind that is nearest to the team, all for the same, then for the next. Whom they can't make out, or take for a friend, they leave alone | none is left that one of them could hit and get to |
@@ -427,6 +429,8 @@ it doesn't search in every tick.
 | | `DeleteTeam` | vanish | at once |
 | | `ChangeHouse` (`House`) | change hands, and their team with them | at once |
 | | `ChangeScript` (`Script`) | — | at once; the next is the first of the other script, and what follows in this one is never taken |
+| | `IdleAnimation` (`AnimationNumber`) | — | at once: the original has soldiers show one of their idle pictures, and ours show theirs by themselves |
+| | `TakePostureHarvest` | those that can harvest do so, for as long as they are in the team, also where they find no ore that they can reach; the others stand. A slave is never sent: it works for its miner if it has one, and can't harvest if it hasn't. It is `TakePosture` with the posture `Harvest`, which ours hasn't got | never, while one of the miners that it sends is in the team |
 | `TransportSteps.cs` | `LoadOntoTransport` | board those of the members that can carry them | nobody is on the way aboard |
 | | `WaitUntilLoaded` | — | at once, since `LoadOntoTransport` has waited already |
 | | `Unload` (`Keep`) | those that carry others put them down where they are, or at the nearest place within ten cells where they can stop and a passenger get off | nobody is aboard who could get off; then the team lets go whom `Keep` doesn't name |
@@ -724,7 +728,8 @@ World:
 
 **Names.** The name of an event, action or step becomes its class's by joining its words, each with a capital:
 `time-elapsed` is `TimeElapsed`. The same goes for a word of one of the dump's tables, such as `most-threat`, and for
-the field of a value, whose name is its kind, such as `Seconds`. `ai` is written `AI`.
+the field of a value, whose name is its kind, such as `Seconds`. `ai` is written `AI`. A test holds each of our
+classes to the fields that the import writes for it: it loads them all, and needs no other.
 
 **Values.** An event, action or step has a field for each of its values, whatever they are. A list is joined by commas,
 each with a blank after it; a cell's two numbers are joined by a comma alone. These don't follow the rule above, in
@@ -938,6 +943,9 @@ How a mission's map, its rules, its players and its ground come from the player'
 | A team's last member dies while a step begins | the team is gone with its next look, a tick later | unit test |
 | A team is brought in | its script begins once its members are in the world, so that each gets its part in the first step | test map |
 | A member dies, is captured or is mind-controlled on the way | the team goes on without it | test map |
+| The leader of a team that follows it dies or leaves on the way | the others still go where it stood as the step began | test map, for a death |
+| A slave is in a team that harvests | it is never sent: it works for its miner if it has one, and stands if it hasn't | test map |
+| A member of a team that harvests can reach no ore | it waits where it is, and so does the script | test map |
 | A soldier dies as it jumps, or its plane is shot down | the team starts once the others have landed, and is over if there are none | test map |
 | The cells beneath a plane are all taken | it comes back up to ten times, and takes home who couldn't jump | test map |
 | No way leads an empty transport to the map's edge | it stays where it is | test map |
@@ -1041,12 +1049,12 @@ that the record of what the player explores copies, also when a sight looks anew
 bounds, what a darkening forgets, a cell that the edge of the map cuts) have none, as a `Map` needs the mod's data.
 Breaks in `mission-discovery` catch the first two: the bounds are one rule for what the record marks and what it
 answers, either of which alone keeps a cell beyond them unexplored, so a break takes out both. The third needs a raised
-cell at the edge of a map, which no test map has, and is checked by hand against the engine's `Map.Contains`. Nine test
+cell at the edge of a map, which no test map has, and is checked by hand against the engine's `Map.Contains`. Ten test
 maps with made-up data play the rest, each with breaks that its cases must catch: `mission-triggers`, `mission-teams`,
-`mission-later-triggers`, `mission-later-events` and `mission-later-steps` (what only the later campaigns have of
-triggers, events and steps), `mission-arrivals` (planes, transports that leave, tank bunkers and mind control),
-`mission-houses` and `mission-second-house` (one that the player commands), and `mission-discovery` (what the player
-discovers by their own means). None has a case for `FlashTeam`, a line that calls what other cases check, nor for
+`mission-later-triggers`, `mission-later-events`, `mission-later-steps` and `mission-later-errands` (what only the later
+campaigns have of triggers, events and steps), `mission-arrivals` (planes, transports that leave, tank bunkers and mind
+control), `mission-houses` and `mission-second-house` (one that the player commands), and `mission-discovery` (what the
+player discovers by their own means). None has a case for `FlashTeam`, a line that calls what other cases check, nor for
 `AnnounceLose`, which ends one of the missions. What is only seen or heard is sprung there, and looked at in the
 missions. Each of those is played to a win and to a loss.
 
