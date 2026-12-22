@@ -124,6 +124,7 @@ files["mods/yr/maps/test/mission-discovery"] = { read_globals = triggers }
 -- And for the one that lays ore, which those of the mission maps read that need ore as they play.
 local oreDrop = { "LayOre" }
 files["mods/yr/maps/test/mission-later-errands"] = { read_globals = join(triggers, oreDrop) }
+files["mods/yr/maps/test/mission-guarding-miners"] = { read_globals = join(triggers, oreDrop) }
 
 -- The driver that plays a mission of the campaign to its end, and the plan that play_mission.py writes for it.
 files["mods/yr/scripts/mission-driver.lua"] = { read_globals = { "TestMap", "Plan" } }

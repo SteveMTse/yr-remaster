@@ -471,7 +471,7 @@ player orders about, or has told how to stand, takes `Guard`.
 | --- | --- |
 | `Guard` | fires at what comes into its range, and stays |
 | `Sticky` | the same, and no team takes it |
-| `AreaGuard` | goes for enemies that come near where it stands, and walks back once it has followed one too far from there. Who is busy with something else, such as mining, isn't called back |
+| `AreaGuard` | goes for enemies that come near where it stands, and walks back once it has followed one too far from there, or stands idle elsewhere. Who is busy with something else, such as mining, isn't called back. A slave miner works wherever it stops, as it lets its slaves out there, so it stands guard where it last stood idle: it is called back there from an enemy that it follows too far, and not to where it stood before. A slave guards no place while it works for a miner, unarmed, and once freed guards where it is freed |
 | `Hunt` | looks for enemies wherever they are |
 | `Sleep` | does nothing, even under fire, until it is woken. One that a script has stop or wait does no more than that either |
 | `Harmless` | the same, and nobody fires at it unless told to |
@@ -946,6 +946,11 @@ How a mission's map, its rules, its players and its ground come from the player'
 | The leader of a team that follows it dies or leaves on the way | the others still go where it stood as the step began | test map, for a death |
 | A slave is in a team that harvests | it is never sent: it works for its miner if it has one, and stands if it hasn't | test map |
 | A member of a team that harvests can reach no ore | it waits where it is, and so does the script | test map |
+| A slave miner of a house that guards its area goes to other ore | it works there, and neither it nor its slaves, which it lets out there, walk back to where they first stood idle | test map |
+| Such a miner changes hands with its slaves, and back | they work on; a slave takes no post from the change while it works, so once freed it guards where it is freed | test map |
+| An enemy passes such a miner at its work | it follows the enemy no farther from there than any guard would, comes back, and works on | test map |
+| Such a miner is sold, and frees its slaves to its own house | they guard where they are freed: one that a script walks off goes back there | test map |
+| A miner of a house that guards its area harvests far from where it first stood idle | it isn't called back, as it is never idle while it works | test map |
 | A soldier dies as it jumps, or its plane is shot down | the team starts once the others have landed, and is over if there are none | test map |
 | The cells beneath a plane are all taken | it comes back up to ten times, and takes home who couldn't jump | test map |
 | No way leads an empty transport to the map's edge | it stays where it is | test map |
@@ -1049,12 +1054,13 @@ that the record of what the player explores copies, also when a sight looks anew
 bounds, what a darkening forgets, a cell that the edge of the map cuts) have none, as a `Map` needs the mod's data.
 Breaks in `mission-discovery` catch the first two: the bounds are one rule for what the record marks and what it
 answers, either of which alone keeps a cell beyond them unexplored, so a break takes out both. The third needs a raised
-cell at the edge of a map, which no test map has, and is checked by hand against the engine's `Map.Contains`. Ten test
-maps with made-up data play the rest, each with breaks that its cases must catch: `mission-triggers`, `mission-teams`,
-`mission-later-triggers`, `mission-later-events`, `mission-later-steps` and `mission-later-errands` (what only the later
-campaigns have of triggers, events and steps), `mission-arrivals` (planes, transports that leave, tank bunkers and mind
-control), `mission-houses` and `mission-second-house` (one that the player commands), and `mission-discovery` (what the
-player discovers by their own means). None has a case for `FlashTeam`, a line that calls what other cases check, nor for
+cell at the edge of a map, which no test map has, and is checked by hand against the engine's `Map.Contains`. Eleven
+test maps with made-up data play the rest, each with breaks that its cases must catch: `mission-triggers`,
+`mission-teams`, `mission-later-triggers`, `mission-later-events`, `mission-later-steps` and `mission-later-errands`
+(what only the later campaigns have of triggers, events and steps), `mission-arrivals` (planes, transports that leave,
+tank bunkers and mind control), `mission-houses` and `mission-second-house` (one that the player commands),
+`mission-guarding-miners` (the miners of a house that guards its area) and `mission-discovery` (what the player
+discovers by their own means). None has a case for `FlashTeam`, a line that calls what other cases check, nor for
 `AnnounceLose`, which ends one of the missions. What is only seen or heard is sprung there, and looked at in the
 missions. Each of those is played to a win and to a loss.
 
