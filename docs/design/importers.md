@@ -523,7 +523,7 @@ then.
 | `Sight` | `WDist` | as `Range`, but no more than ten cells | [D-204](../DECISIONS.md) |
 | facing rate (`ROT`) | `WAngle` per tick | × 4 | RA2 facings run 0–255, `WAngle` 0–1023; upstream uses the same factor for 21 of 25 ground units and 5 of 8 turrets |
 | time in frames (`ROF`) | ticks | × 1 | one RA2 frame is one OpenRA tick, as upstream balances it; game speed is the mod's `Timestep` |
-| `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream uses for 30 of 31 ground units and most aircraft. The original's movement formula couldn't be confirmed from a primary source; check it in M5's fidelity pass |
+| `Speed` | `WDist` per tick | × 256 / 100 whole leptons a frame, cut below 256, then × 4; a decimal or a negative is refused and reported | as the original reads it (D-153): EA's Red Alert source (`TECHNO.CPP` `_Scale_To_256`, `DRIVE.CPP` `While_Moving`) and Phobos's documented read of Yuri's Revenge's; a frame is a tick (D-017) |
 | projectile `Speed` (`AttackLeap.Speed`) | `WDist` per tick | × 4; a negative one is refused | a projectile's speed is in leptons per frame (ModEnc), a lepton is 4 `WDist` as above, and a frame is a tick |
 | percentages (`Verses`) | integer percent | `N%` → N; a plain decimal is a fraction, × 100 and rounded half up to a whole percent | `FIXED.CPP` `Set_ASCII` |
 | announcer's event (`CaptureEvaEvent`) | notification | `EVA_Name` → `Name` | our notifications carry the event's name without its prefix |
@@ -542,7 +542,7 @@ then.
 | `Passengers`, `MaxNumberOccupants`, `Size`, `Burst` | same | × 1 | seats and shots in both |
 | cells to look for a target in (`GuardRange`) | same | × 1, never more than 16 | the original's own limit (ModEnc, GuardRange) |
 | missile pitch (`PitchInitial`, `PitchFinal`) | `WAngle` | × 256, rounded half up; past straight up is refused, and so is a launch pitch (`PitchFinal`) of straight up, from which no arc reaches a target | the original gives a pitch as a fraction of a right angle, 1.0 straight up; a right angle is 256 `WAngle` steps |
-| missile `Acceleration` | `WDist` per tick per tick | × 15, rounded half up; one that rounds to 0 is refused | **calibrated, not derived**: speed gained each frame, so it takes `Speed`'s factor |
+| missile `Acceleration` | `WDist` per tick per tick | × 256 / 100 × 4, uncut, rounded half up; one that rounds to 0 is refused | **assumed, not derived**: a speed's share gained each frame, so a missile reaches its top speed in as many ticks as frames (D-153) |
 | type name (`AirstrikeTeamType`) | actor name | lower case; a list or other characters than letters, digits, `_` and `-` are refused | the rules load actor names in lower case |
 
 Negative distances are special values in the original (four support weapons

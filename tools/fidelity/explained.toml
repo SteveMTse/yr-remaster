@@ -72,7 +72,7 @@ reason = "How a unit moves and aims: upstream's locomotors and Aircraft, Mobile 
 [[explained]]
 verdict = "unmapped"
 keys = ["JumpJet", "JumpJetAccel", "JumpJetTurn*", "JumpJet*Wobbles", "JumpJetDeviation"]
-reason = "What makes a type a jumpjet, and the flight values that no row reads, which D-134 left out. The other four give a tractor beam's lift."
+reason = "What makes a type a jumpjet, and the flight values that no row reads, which D-134 left out: no primary source gives the unit of a jumpjet's speed (D-153). The other four give a tractor beam's lift."
 
 [[explained]]
 verdict = "unmapped"
@@ -132,7 +132,7 @@ reason = "The harm a shot does on its way and leaves behind, in numbers our warh
 verdict = "unmapped"
 subject = "(weapon sections)"
 key = "Speed"
-reason = "How fast a shot flies: our projectiles' speeds, hand-written and not compared. The import reads it only where a leaping unit is its own weapon's projectile."
+reason = "How fast a shot flies: our projectiles' speeds, hand-written and not compared, since no primary source gives the unit of a shot's speed (D-153). The import reads it only where a leaping unit is its own weapon's projectile."
 
 [[explained]]
 verdict = "unmapped"

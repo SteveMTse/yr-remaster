@@ -36,7 +36,7 @@ camera.spyplane:
 # where it can land and leaves it in the air where it can't, and swaps its weapon and model for the landed ones that
 # the original keeps in a second type, schd. Its name, cost, health, armor and sight are the Night Hawk's until the
 # rules import replaces them with the original's. It flies at the Night Hawk's speed, as upstream sets its rocketeer's
-# by hand: how the original's jumpjet speed compares isn't calibrated.
+# by hand: the import leaves the original's jumpjet speed out, since no primary source gives its unit (D-153).
 schp:
 	Inherits: ^Aircraft
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove

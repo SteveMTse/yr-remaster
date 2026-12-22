@@ -177,7 +177,7 @@ the full table in `docs/design/importers.md`:
 - *Speed*: ×15, **calibrated, not derived**. It is the factor upstream's
   play-tested rules use for 30 of 31 ground units. The original's movement
   formula couldn't be confirmed from a primary source, so M5's fidelity pass must
-  check it.
+  check it. *Superseded by D-153*, which derives it.
 - *Percentages* (`Verses`): `N%` is N; a plain decimal is a fraction (`FIXED.CPP`).
 - *Armor*: the 11 `Verses` entries map to upstream's armor names in the order
   none … concrete, then `special_1` → Drone and `special_2` → Rocket. Both were
@@ -2655,6 +2655,24 @@ Rejected: splitting buildings by our sidebar's queues, which can differ from the
 a trait for each kind.
 Consequences: buildings' discounts are tested by the import's tests only, since a test map can't
 buy one (`design/discounts.md`).
+
+## D-153 — A unit moves as many leptons a tick as the original's frame (2026-12-21, M5)
+Context: D-017 scaled `Speed` by ×15, upstream's calibrated factor, while ranges, leaps and
+missiles' climbs were lepton-true, so a unit covered more ground between two shots, during a
+build or a countdown than in the original.
+Decision: `Speed` is read as the original reads it, a share of 256 leptons a frame, into whole
+leptons below 256; four WDist each, a frame a tick. Sources: EA's GPL Red Alert source
+(`TECHNO.CPP` `_Scale_To_256`; `DRIVE.CPP` `While_Moving`, which moves a unit that many leptons a
+frame; `DISPLAY.H`, leptons and pixels) and Phobos's reimplementation of Yuri's Revenge's read of
+the key (`src/Utilities/INIParser.h` `ReadSpeed`, documented in `Fixed-or-Improved-Logics.md`).
+A missile's `Acceleration` takes the same factor uncut, so it reaches its top speed as soon.
+The game speeds in `mod.yaml` stay as they are: the pace in seconds is Wenbo's to pick.
+Rejected: keeping ×15, which isn't the original's ratio of movement to time; scaling everything
+else by 15 / 10.24 instead, which would put every frame count out of step.
+Consequences: at the same game speed, ground units and aircraft move at about two thirds of
+their old pace, and every timed goal of a mission depends on that. `JumpjetSpeed` and a
+weapon's `Speed` stay unimported, but for a leaping unit's, which ModEnc gives in leptons a frame;
+for the others no source ties a unit to the game's code.
 
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say

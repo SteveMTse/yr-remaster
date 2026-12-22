@@ -200,8 +200,8 @@ where the importer already reads the art rules.
   patches land a paused aircraft where it is (D-036), let an actor have two following
   attacks (D-037), keep cancelled orders from stranding it on the ground or in the air
   (D-039) and let a script's hunt use either attack (D-040). Deployed, it refuses the
-  orders that would move it. Its flight speed is the Night Hawk's until M5 calibrates
-  `JumpjetSpeed`, as upstream sets its rocketeer's by hand. The original counts it among
+  orders that would move it. Its flight speed is the Night Hawk's, as upstream sets its
+  rocketeer's by hand: the import leaves `JumpjetSpeed` out (D-153). The original counts it among
   its vehicles, so the industrial plant discounts it.
 - **Spy plane.** `naradr` gets an `AirstrikePower` that flies `spyp` over the target with a
   camera, as the RA mod's spy plane does; the plane itself sees nothing, as the
