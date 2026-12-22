@@ -9,6 +9,7 @@
  */
 #endregion
 
+using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
 
 namespace OpenRA.Mods.YR.Missions
@@ -96,4 +97,21 @@ namespace OpenRA.Mods.YR.Missions
 
 	[Desc("Stands for a film in the corner of the screen during which the game stands still.")]
 	public sealed class PlayMoviePausedAction : MovieAction { }
+
+	[Desc("The player hears a music track.")]
+	public sealed class PlayMusicAction : MissionAction
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.Music)]
+		[Desc("The music.")]
+		public readonly string Music = null;
+
+		public override void Run(MissionTrigger trigger)
+		{
+			var world = trigger.Mission.World;
+			var music = world.Map.Rules.Music[Music];
+			if (music.Exists)
+				world.WorldActor.Trait<MusicPlaylist>().Play(music);
+		}
+	}
 }

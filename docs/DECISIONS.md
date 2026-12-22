@@ -2835,3 +2835,42 @@ soldier of a side whose base is gone, without the mission saying so.
 Consequences: a side is out of buildings with its last own one. It isn't out of units while a house
 of its soldiers stands. The question is on the mission player's list of what to compare with the
 original.
+
+## D-210 — A trigger can darken a part of the map (2026-12-21, M8)
+Context: an action of the later campaigns has the player forget what they explored around a
+waypoint. The engine's shroud can explore some cells and forget all of them, but not forget some.
+Decision: engine patch 0080 lets `Shroud.ResetExploration` take the cells to forget, as
+`ExploreProjectedCells` takes those to explore.
+Rejected: having the mod forget everything and explore again what is to stay. What is explored can
+only be asked as it was when the shroud last ticked, so what other triggers show or darken in the
+same tick would be undone.
+Consequences: a dozen lines in the engine, and nothing changes for who forgets everything.
+
+## D-211 — A teleported unit first ends what it can't break off (2026-12-21, M8)
+Context: an action of the later campaigns has all of a house's units stand at a waypoint at once.
+Some of what a unit does can't be broken off, such as a step to the next cell or the way from a
+transport's hatch. Each of those sets where the unit is drawn, tick by tick, so that a unit that is
+moved meanwhile shows up at its old place again, after the way from a hatch for good.
+Decision: a unit drops its orders and jumps on the first tick on which it has nothing left to end:
+at once if it stands still, and at the end of its cell if it walks. Until then it takes no new
+orders, and its team's script waits. After half a minute it stays where it is.
+Rejected: moving everybody at once, for that reason; erasing the running step first, as the engine's
+own chronoshift does, which knows how to do so for a plain step only; and queueing the engine's
+`Teleport` behind what a unit does: whatever orders the unit about before that is over, such as its
+team when somebody shoots at it, takes the jump's place.
+Consequences: a house's units may arrive some ticks apart, and the later actions of the same trigger
+come before the jumps. For those that show or darken a part of the map that would matter, as a unit
+goes on lighting up its old place until it jumps, so they are done again once it is gone from there.
+
+## D-212 — A script's number counts the scripts as they were when the maps were made (2026-12-21, M8)
+Context: a step of a script can have its team go on with another script, which it knows by number.
+The number counts the game's own scripts first and then the map's. In the maps of the later
+campaigns every such number means a script seven places on: the game's list gained seven scripts
+after the maps were made, and nobody made up for it in the maps.
+Decision: the importer adds the seven, and writes the ID of the script that the maker of the map
+meant. Its name and the places that it leads to bear that out for each of them.
+Rejected: taking the number as the list is now. It would send those teams to another script, or to
+one of the game's own that has nothing to do with the mission. What the original does there we
+don't know; Wenbo can compare the two as he plays.
+Consequences: the seven is a number of ours that no file tells, so a mission that somebody else
+made for the game as it came out would need another.

@@ -41,6 +41,10 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("How many cells from the middle of an enemy's base a team gathers.")]
 		public readonly int SafeDistance = 12;
 
+		[Desc("For how many ticks a unit that is teleported may take to end what it can't break off. After that it stays",
+			"where it is.")]
+		public readonly int TeleportPatience = 750;
+
 		[FieldLoader.Require]
 		[ActorReference(typeof(ParaDropInfo))]
 		[Desc("The plane that reinforcements jump from.")]
@@ -101,12 +105,16 @@ namespace OpenRA.Mods.YR.Traits
 			Info = info;
 			World = self.World;
 			Mission = self.Trait<MissionTriggers>();
+			Teleports = new MissionTeleports(this);
 			types = info.Types.ToDictionary(t => t.Id);
 			scripts = info.Scripts.ToDictionary(s => s.Id);
 		}
 
 		/// <summary>The teams there are, the oldest first.</summary>
 		public IReadOnlyList<MissionTeam> Teams => teams;
+
+		/// <summary>The units that a trigger has stand elsewhere at once.</summary>
+		public MissionTeleports Teleports { get; }
 
 		/// <summary>What the rules say of a type of team.</summary>
 		public MissionTeamInfo Type(string id)
@@ -207,8 +215,11 @@ namespace OpenRA.Mods.YR.Traits
 			}
 		}
 
-		/// <summary>Puts a unit that goes by ground on the free cell nearest to one; it stays where it is if none is near.</summary>
-		public void SetDown(Actor unit, CPos cell)
+		/// <summary>
+		/// Puts a unit that goes by ground or water on the free cell nearest to one, and returns whether there is one near: it
+		/// stays where it is if not.
+		/// </summary>
+		public bool SetDown(Actor unit, CPos cell)
 		{
 			var position = unit.Trait<IPositionable>();
 			foreach (var near in World.Map.FindTilesInCircle(cell, Info.ArrivalRange))
@@ -218,8 +229,10 @@ namespace OpenRA.Mods.YR.Traits
 					continue;
 
 				position.SetPosition(unit, near, subCell);
-				return;
+				return true;
 			}
+
+			return false;
 		}
 
 		/// <summary>Whether an actor is as near a cell as a team needs its members to come.</summary>
@@ -231,6 +244,8 @@ namespace OpenRA.Mods.YR.Traits
 
 		void ITick.Tick(Actor self)
 		{
+			Teleports.Tick();
+
 			var recruits = --recruitTicks <= 0;
 			if (recruits)
 				recruitTicks = Info.RecruitInterval;
@@ -250,7 +265,8 @@ namespace OpenRA.Mods.YR.Traits
 				if (recruits)
 					Recruit(team);
 
-				team.Tick();
+				if (!Teleports.HoldsUp(team))
+					team.Tick();
 			}
 
 			for (var i = teams.Count - 1; i >= 0; i--)
@@ -300,7 +316,8 @@ namespace OpenRA.Mods.YR.Traits
 			unit.QueueActivity(new CallFunc(() => Send(unit, step)));
 		}
 
-		void ShowChronosphere(WPos position)
+		/// <summary>Shows the chronosphere flash at a position.</summary>
+		public void ShowChronosphere(WPos position)
 		{
 			World.Add(new SpriteEffect(
 				position, World, Info.ChronosphereImage, Info.ChronosphereSequence, Info.ChronospherePalette));

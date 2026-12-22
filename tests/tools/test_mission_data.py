@@ -355,6 +355,11 @@ def test_an_action_is_its_class_with_a_field_for_each_value(action: dict[str, An
         pytest.param(
             {"step": "change-house", "house": "Redling"}, ["0: ChangeHouse", "House: Red Base"], id="a-house"
         ),
+        pytest.param(
+            {"step": "change-script", "script": SCRIPT},
+            ["0: ChangeScript", f"Script: {SCRIPT}"],
+            id="a-script",
+        ),
         pytest.param({"step": "face", "facing": "north"}, ["0: Face", "Facing: 896"], id="north"),
         pytest.param({"step": "face", "facing": "north-east"}, ["0: Face", "Facing: 768"], id="north-east"),
         pytest.param({"step": "face", "facing": "south"}, ["0: Face", "Facing: 384"], id="south"),
@@ -566,6 +571,24 @@ def test_only_teams_that_something_makes_and_their_scripts_are_written() -> None
     text, left_out = _converted(dump)
     assert left_out == ["team 01000011: nothing makes it"]
     assert text == _converted(DUMP)[0]
+
+
+def test_the_scripts_that_a_followed_one_changes_to_are_written_too() -> None:
+    """Those that these change to as well, even in a circle, but none that only one without a team does."""
+    goes_to = {SCRIPT: "01000021", "01000021": "01000022", "01000022": SCRIPT, "01000023": "01000024"}
+    dump = _dump()
+    for name in (*goes_to, "01000024"):
+        dump["scripts"][name] = {"name": "", "steps": []}
+    for name, other in goes_to.items():
+        dump["scripts"][name]["steps"] = [{"step": "change-script", "script": other}]
+    text, left_out = _converted(dump)
+    assert left_out == []
+    scripts = _block(text, "World", "MissionTeams", "Scripts")
+    assert [line for line in scripts if not line.startswith("\t")] == [
+        "01000020:",
+        "01000021:",
+        "01000022:",
+    ]
 
 
 @pytest.mark.parametrize(

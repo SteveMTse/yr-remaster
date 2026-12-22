@@ -1,0 +1,161 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Mission triggers of the later campaigns
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+	PlayerReference@Red:
+		Name: Red
+		Faction: russia
+		Color: B04040
+	PlayerReference@Blue:
+		Name: Blue
+		Allies: Gold
+		Faction: america
+		Color: 40B0B0
+	PlayerReference@Green:
+		Name: Green
+		Faction: russia
+		Color: 40B040
+	PlayerReference@Teal:
+		Name: Teal
+		Faction: russia
+		Color: 30A0A0
+	PlayerReference@Gold:
+		Name: Gold
+		Allies: Blue
+		Faction: russia
+		Color: C0A030
+	PlayerReference@Grey:
+		Name: Grey
+		Faction: russia
+		Color: 909090
+	PlayerReference@Silver:
+		Name: Silver
+		Faction: russia
+		Color: C8C8D8
+	PlayerReference@Purple:
+		Name: Purple
+		Faction: russia
+		Color: 8040A0
+	PlayerReference@White:
+		Name: White
+		Faction: russia
+		Color: E0E0E0
+
+Actors:
+	RedSoldier: e2
+		Owner: Red
+		Location: 96,-52
+	RedTank: mtnk
+		Owner: Red
+		Location: 104,-52
+	RedChopper: shad
+		Owner: Red
+		Location: 112,-52
+	RedPlant: napowr
+		Owner: Red
+		Location: 122,-52
+	RedCarrier: htk
+		Owner: Red
+		Location: 90,-47
+	BlueSoldier: e2
+		Owner: Blue
+		Location: 96,-49
+	Pursuer: e2
+		Owner: Blue
+		Location: 96,-66
+	Watcher: e2
+		Owner: Blue
+		Location: 72,-50
+	GreenTank: mtnk
+		Owner: Green
+		Location: 60,-40
+	TealFortress: bfrt
+		Owner: Teal
+		Location: 60,-46
+		Facing: 128
+	TealBoarder: e1
+		Owner: Teal
+		Location: 72,-46
+	TealOtherBoarder: e1
+		Owner: Teal
+		Location: 72,-44
+	GreenVictim: e2
+		Owner: Blue
+		Location: 76,-18
+	GoldCarrier: htk
+		Owner: Gold
+		Location: 136,-40
+	GoldVictim: e2
+		Owner: Gold
+		Location: 128,-46
+	GoldTurncoat: e2
+		Owner: Gold
+		Location: 128,-44
+	GoldMiner: cmin
+		Owner: Gold
+		Location: 119,-66
+	SilverMiner: yarefn
+		Owner: Silver
+		Location: 125,-79
+	GreyRovingMiner: smin
+		Owner: Grey
+		Location: 84,-64
+	WhiteRefinery: narefn
+		Owner: White
+		Location: 74,-68
+	WhiteMiner: harv
+		Owner: White
+		Location: 80,-70
+	Scout: e2
+		Owner: Tester
+		Location: 51,23
+	Deserter: flakt
+		Owner: Tester
+		Location: 100,14
+	Straggler: htnk
+		Owner: Tester
+		Location: 116,-4
+		Facing: 384
+	Dawdler: htnk
+		Owner: Tester
+		Location: 100,30
+		Facing: 384
+
+Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
+
+FluentMessages: yr|fluent/campaign.ftl, mission.ftl

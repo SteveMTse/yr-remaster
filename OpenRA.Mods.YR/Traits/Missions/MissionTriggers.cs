@@ -39,7 +39,7 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The cell of each of the map's waypoints, by its number.")]
 		public readonly Dictionary<int, CPos> Waypoints = new();
 
-		[Desc("How far around a waypoint a trigger shows the player the map.")]
+		[Desc("How far around a waypoint a trigger shows the player the map, or darkens it again.")]
 		public readonly WDist RevealRadius = WDist.FromCells(8);
 
 		[LocomotorReference]
@@ -191,6 +191,12 @@ namespace OpenRA.Mods.YR.Traits
 		public CPos Waypoint(int number)
 		{
 			return Info.Waypoints[number];
+		}
+
+		/// <summary>Shows the player some of the map, or darkens it.</summary>
+		public void ChangeExplored(Action<Shroud> change)
+		{
+			Teams.Teleports.ChangeExplored(() => change(Human.Shroud));
 		}
 
 		/// <summary>Tells the triggers that a house finished building or training something.</summary>

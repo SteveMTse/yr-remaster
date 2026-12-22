@@ -175,7 +175,7 @@ def select_parts(dump: Thing, lists: SoundLists, left_out: list[str]) -> Parts:
         f"team {name}: nothing makes it" for name in teams if name not in made and name not in switched_off
     )
     teams = {name: team for name, team in teams.items() if name in made}
-    followed = {team["script"] for team in teams.values()}
+    followed = _followed_scripts(teams, dump["scripts"])
     scripts: Things = {
         name: {**script, "steps": _select_steps(name, script["steps"], dump["waypoints"], left_out)}
         for name, script in dump["scripts"].items()
@@ -184,6 +184,17 @@ def select_parts(dump: Thing, lists: SoundLists, left_out: list[str]) -> Parts:
     sounds = sound_nodes(_named(triggers, "sound"), lists.sounds)
     speeches = speech_nodes(_named(triggers, "speech"), lists.speeches, lists.side)
     return Parts(triggers, tags, teams, scripts, ai_triggers, sounds, speeches)
+
+
+def _followed_scripts(teams: Things, scripts: Things) -> set[str]:
+    """The scripts that teams follow: each team's own, and whichever a step of one of these changes to."""
+    followed: set[str] = set()
+    ahead = {team["script"] for team in teams.values()} & scripts.keys()
+    while ahead:
+        followed |= ahead
+        steps = [step for name in ahead for step in scripts[name]["steps"]]
+        ahead = {step["script"] for step in steps if "script" in step} - followed
+    return followed
 
 
 def _named(triggers: Things, kind: str) -> list[str]:

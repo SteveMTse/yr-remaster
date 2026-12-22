@@ -311,6 +311,33 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void OneThatIsDestroyedByItsOwnTriggerLetsThatRunToTheEndAndNoOtherSpring()
+		{
+			var mission = Play(Tag(
+				"t", "Always",
+				Trigger("a", "Destroyed", "DestroyTag Tag=t, SetLocal Variable=1"),
+				Trigger("b", "Destroyed", "SetLocal Variable=2")));
+
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick(2);
+			Assert.That(mission.Locals[1], Is.True);
+			Assert.That(mission.Locals[2], Is.False);
+			Assert.That(mission.Springs, Is.EqualTo(1));
+		}
+
+		[Test]
+		public void DestroyingOneThatIsGoneChangesNothing()
+		{
+			var mission = Play(
+				Tag("t", "Once", Trigger("a", "AtOnce", "")),
+				Tag("u", "Once", Trigger("b", "TimeElapsed Seconds=1", "DestroyTag Tag=t, DestroyTag Tag=t, SetLocal Variable=1")));
+
+			mission.Tick(MissionTime.TicksPerSecond);
+			Assert.That(mission.Locals[1], Is.True);
+			Assert.That(mission.Trigger("a").IsGone, Is.True);
+		}
+
+		[Test]
 		public void ATagListensForWhatAnyOfItsTriggersWaitsFor()
 		{
 			var mission = Play(

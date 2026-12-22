@@ -52,6 +52,9 @@ namespace OpenRA.Mods.YR.Lint
 		/// <summary>Whether the mod or the map has a text with this key.</summary>
 		public Func<string, bool> HasText { get; init; }
 
+		/// <summary>Whether the rules have a music track with this key.</summary>
+		public Func<string, bool> HasMusic { get; init; }
+
 		/// <summary>Whether the map's sequences have the animation.</summary>
 		public Func<string, bool> HasAnimation { get; init; }
 
@@ -114,6 +117,7 @@ namespace OpenRA.Mods.YR.Lint
 				HasType = map.Rules.Actors.ContainsKey,
 				CanJump = type => map.Rules.Actors.TryGetValue(type, out var info) && TeamPlanes.CanJump(info),
 				HasText = key => modTexts.HasMessage(key) || mapTexts.HasMessage(key),
+				HasMusic = map.Rules.Music.ContainsKey,
 				HasAnimation = name => map.Sequences.Images.Contains(name)
 					&& map.Sequences.HasSequence(name, PlayAnimationAction.Sequence),
 				Difficulties = world.TraitInfos<ScriptLobbyDropdownInfo>()
@@ -166,6 +170,7 @@ namespace OpenRA.Mods.YR.Lint
 				{ MissionPart.Animation, map.HasAnimation },
 				{ MissionPart.Sound, sounds.Sounds.Select(s => s.Id).ToHashSet().Contains },
 				{ MissionPart.Speech, sounds.Speeches.ContainsKey },
+				{ MissionPart.Music, map.HasMusic },
 				{ MissionPart.Text, map.HasText },
 				{ MissionPart.Difficulty, map.Difficulties.Contains },
 				{ MissionPart.Actor, type => map.ForcesOf(type) != MissionForces.None },
