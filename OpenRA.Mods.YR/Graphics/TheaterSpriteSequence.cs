@@ -53,11 +53,7 @@ namespace OpenRA.Mods.YR.Graphics
 		static MiniYaml Named(ModData modData, string tileset, MiniYaml yaml)
 		{
 			var named = yaml.NodeWithKeyOrDefault(Key);
-			if (named == null || named.Value.NodeWithKeyOrDefault(tileset) != null)
-				return yaml;
-
-			var urban = named.Value.NodeWithKeyOrDefault(TheaterFiles.Urban);
-			var file = urban == null ? null : TheaterFiles.Find(urban.Value.Value, tileset, modData.DefaultFileSystem.Exists);
+			var file = named == null ? null : TheaterFiles.ForUnnamed(named.Value, tileset, modData.DefaultFileSystem.Exists);
 			if (file == null)
 				return yaml;
 
@@ -81,6 +77,19 @@ namespace OpenRA.Mods.YR.Graphics
 			{ "DESERT", ('d', ".des") },
 			{ "LUNAR", ('l', ".lun") }
 		};
+
+		/// <summary>
+		/// The file that a sequence's TilesetFilenames gives a theater that it doesn't name, from the urban one's. Null where
+		/// it names the theater or no urban file, and for a theater that upstream has.
+		/// </summary>
+		public static string ForUnnamed(MiniYaml tilesetFilenames, string tileset, Predicate<string> exists)
+		{
+			if (tilesetFilenames.NodeWithKeyOrDefault(tileset) != null)
+				return null;
+
+			var urban = tilesetFilenames.NodeWithKeyOrDefault(Urban);
+			return urban == null ? null : Find(urban.Value.Value, tileset, exists);
+		}
 
 		/// <summary>
 		/// The file that a theater has where the urban one has `urban`: the one with its own letter or extension; else the one

@@ -50,7 +50,7 @@ puff:
 		Filename: mouse.shp
 ";
 
-		static readonly string[] Tilesets = { "SNOW", "URBAN" };
+		static readonly ArtTilesets Tilesets = new(new[] { "SNOW", "URBAN" }, _ => false);
 
 		static List<ArtUse> Uses(params TraitInfo[] traits)
 		{
@@ -406,6 +406,19 @@ puff:
 
 			Assert.That(
 				ArtPalettes.FilesBySequence(image, Tilesets)["idle"].Select(Place), Is.EqualTo(new[] { ("SNOW", "den.shp"), ("URBAN", "den.shp") }));
+		}
+
+		[Test]
+		public void ATheaterThatASequenceDoesNotNameHasTheFileTheGameDraws()
+		{
+			var image = new MiniYaml("", MiniYaml.FromString(
+				"idle:\n\tFilename: plain.shp\n\tTilesetFilenames:\n\t\tURBAN: cuden.shp\n\t\tLUNAR: lunar.shp\n", ""));
+			var files = new[] { "cnden.shp", "cgden.shp" };
+			var tilesets = new ArtTilesets(new[] { "NEWURBAN", "DESERT", "LUNAR", "SNOW" }, file => files.Contains(file));
+
+			Assert.That(
+				ArtPalettes.FilesBySequence(image, tilesets)["idle"].Select(Place),
+				Is.EqualTo(new[] { ("NEWURBAN", "cnden.shp"), ("DESERT", "cgden.shp"), ("LUNAR", "lunar.shp"), ("SNOW", "plain.shp") }));
 		}
 
 		[Test]

@@ -30,7 +30,8 @@ namespace OpenRA.Mods.YR.UtilityCommands
 			var modData = Game.ModData = utility.ModData;
 			var rules = modData.DefaultRules;
 			var sequences = MiniYaml.Load(modData.DefaultFileSystem, modData.Manifest.Sequences, null);
-			var uses = ArtPalettes.Uses(rules.Actors.Values.ToList(), rules.Weapons.Values, sequences, modData.DefaultTerrainInfo.Keys.ToList())
+			var uses = ArtPalettes.Uses(rules.Actors.Values.ToList(), rules.Weapons.Values, sequences,
+				new ArtTilesets(modData.DefaultTerrainInfo.Keys.ToList(), modData.DefaultFileSystem.Exists))
 				.Concat(modData.DefaultTerrainInfo.Values.Cast<DefaultTerrain>().SelectMany(ArtPalettes.Uses));
 
 			var world = MiniYaml.Load(modData.DefaultFileSystem, modData.Manifest.Rules, null)
