@@ -96,7 +96,11 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
       the report's renderers and the `combat` subcommand; four reviews and their fixes
 - [x] M5b: the map and its three breaks on the stack's last build; [report](reports/M5b.md); PR on
       `m6a-3-batch-memory`
-- [ ] M5c to M5f
+- [x] M5c, on `m5c-1-garrisons`: soldiers garrison neutral buildings and the battle bunker
+      ([design](design/civilian-garrisons.md), D-139); test maps `garrison` and `bunker`
+- [x] M5c: a weapon refuses the armors that it can't harm, and the brute's second blow
+      ([design](design/weapons-by-armor.md), D-140); test map `brute`
+- [ ] M5c: the rest of the values, countries and tech buildings; M5d to M5f
 
 ## M4e tasks
 

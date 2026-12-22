@@ -97,6 +97,8 @@ init:
 		Weapon: UCPsychicJab
 	Armament@elite-garrison:
 		Weapon: UCElitePsychicJab
+	Garrisoner:
+		MuzzleImage: garrisonflashinit
 
 # The Yuri side's dogs: the Soviet dog's kind and the Allied dog's, which a Yuri player trains once it holds a
 # barracks of that side, at any barracks of its own, as one queue serves them all (docs/design/yuri-infantry.md). They
@@ -128,6 +130,12 @@ brute:
 		Weapon: Punch
 	Armament@elite:
 		Weapon: PunchE
+	Armament@secondary:
+		Weapon: Smash
+		RequiresCondition: !rank-elite
+	Armament@secondary-elite:
+		Weapon: SmashE
+		RequiresCondition: rank-elite
 	-Armament@garrison:
 	-Armament@elite-garrison:
 	Passenger:

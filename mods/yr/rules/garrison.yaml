@@ -1,0 +1,56 @@
+# Buildings that soldiers occupy and fire from (docs/design/civilian-garrisons.md, D-139). The rules import makes every
+# building the original lets them occupy inherit ^Garrisonable, and gives it its room and its ports; the ones here take
+# no one in and fire from the centre.
+^Garrisonable:
+	Inherits@garrisonautotarget: ^AutoTargetGround
+	Inherits@garrisonpips: ^CargoPips
+	Cargo:
+		LoadedCondition: garrisoned
+		RequiresCondition: !chronodisable
+	Garrisonable:
+		Types: Occupier
+		GarrisonedNotification: StructureGarrisoned
+		AbandonedNotification: StructureAbandoned
+	AttackFromGarrison:
+		Armaments: garrison
+		RequiresCondition: garrisoned
+		PauseOnCondition: chronodisable
+	AutoTarget:
+		RequiresCondition: garrisoned
+	# Units fire at an occupied building by themselves, as at any armed one.
+	Targetable@garrisoned:
+		TargetTypes: Defense
+		RequiresCondition: garrisoned && !chronodisable
+
+# What every soldier can do who may occupy buildings, which his cargo type says. The bonuses and the reach are
+# placeholders the rules import replaces with the original's, which it gives every soldier alike.
+^Infantry:
+	Garrisoner:
+		Condition: garrisoned
+		# The soldiers' voice sets have no line for this order, so it speaks as a move does.
+		Voice: Move
+		Reach: 4c0
+	FirepowerMultiplier@garrisoned:
+		Modifier: 100
+		RequiresCondition: garrisoned
+	ReloadDelayMultiplier@garrisoned:
+		Modifier: 100
+		RequiresCondition: garrisoned
+
+# Neither the rocketeer nor a slave rides in anything, so neither has a place inside.
+jumpjet:
+	-Garrisoner:
+	-FirepowerMultiplier@garrisoned:
+	-ReloadDelayMultiplier@garrisoned:
+
+slav:
+	-Garrisoner:
+	-FirepowerMultiplier@garrisoned:
+	-ReloadDelayMultiplier@garrisoned:
+
+# Upstream's garrison of one civilian building, which names a weapon no soldier has, gives way to the import's.
+cawsh12:
+	-Cargo:
+	-AttackGarrisoned:
+	-WithCargoPipsDecoration:
+	-Turreted:

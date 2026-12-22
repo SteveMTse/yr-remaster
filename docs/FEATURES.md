@@ -306,7 +306,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CAWASH03` | — | Y | — | M5 | upstream; values imported |
 | `CAWASH07` | — | Y | — | M5 | upstream; values imported |
 | `CAWASH11` | — | Y | — | M5 | upstream; values imported |
-| `CAWSH12` | — | Y | civilian garrison: soldiers enter a neutral building, which becomes theirs and fires their garrison weapons; upstream's takes no one in and names no weapon they have | M5 | partial; values imported |
+| `CAWSH12` | — | Y | upstream's civilian garrison gives way to the import, which decides which buildings soldiers occupy (`design/civilian-garrisons.md`) | M5 | done; test map `garrison`; values imported |
 | `CAWASH14` | — | Y | — | M5 | upstream; values imported |
 | `CAWASH09` | — | Y | — | M5 | upstream; values imported |
 | `CAWASH10` | — | Y | — | M5 | upstream; values imported |

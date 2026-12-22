@@ -181,8 +181,15 @@ def test_the_committed_mapping_loads() -> None:
         in MAPPING.actor_rows
     )
     assert (
-        r.Row("MaxNumberOccupants", "MaxWeight", "integer", "Cargo", ("BuildingTypes",), "0")
-        in MAPPING.actor_rows
+        r.GarrisonRow(
+            ini="CanBeOccupied",
+            list="BuildingTypes",
+            capacity="MaxNumberOccupants",
+            cargo="Cargo",
+            ports="MuzzleFlash",
+            attack="AttackFromGarrison",
+        )
+        in MAPPING.garrison_rows
     )
     assert r.Row("Size", "Weight", "integer", "Passenger", default="1") in MAPPING.actor_rows
     assert (
@@ -241,6 +248,7 @@ def test_the_committed_removals_name_the_lists_that_have_each_ability() -> None:
         "ImmuneToPsionics": ("InfantryTypes", "VehicleTypes"),
         "BaseNormal": ("BuildingTypes",),
         "Bunkerable": ("VehicleTypes",),
+        "ClickRepairable": ("BuildingTypes",),
     }
 
 
@@ -471,6 +479,7 @@ def test_weapons() -> None:
     assert weapon_tree["TGUN"] == {
         "ReloadDelay": "17",
         "Range": "3c256",
+        "InvalidTargets": "Armor.Unnamed",
         "Warhead@1Dam": (
             "SpreadDamage",
             {
@@ -494,10 +503,10 @@ def test_values_and_changes_are_counted() -> None:
     _, _, summary = _import()
     # tinfantry: 5 values, only HP (100 -> 123) changes. tpet: HP, unchanged. tcrawler: HP, Mobile Speed and
     # TurnSpeed, Turreted TurnSpeed, Armor; only Mobile's TurnSpeed (24) is already there.
-    # TGUN: ReloadDelay (unchanged), Range, Damage, 11 Versus (Heavy unchanged).
+    # TGUN: ReloadDelay (unchanged), Range, Damage, 11 Versus (Heavy unchanged) and InvalidTargets.
     # TMend: ReloadDelay and Damage. TPair: ReloadDelay.
-    assert summary.values == 5 + 1 + 5 + 14 + 2 + 1
-    assert summary.changed == 1 + 0 + 4 + 12 + 2 + 1
+    assert summary.values == 5 + 1 + 5 + 15 + 2 + 1
+    assert summary.changed == 1 + 0 + 4 + 13 + 2 + 1
 
 
 def test_a_bad_verses_line_keeps_the_versus() -> None:
@@ -597,11 +606,11 @@ def test_main_writes_both_files(tmp_path: pathlib.Path, capsys: pytest.CaptureFi
     assert "\tReloadDelay: 17\n" in weapons_text
     assert "\tWarhead@1Dam: SpreadDamage\n\t\tDamage: 27\n" in weapons_text
     out = capsys.readouterr().out.splitlines()
-    assert out[0] == "3 actors and 3 weapons: 28 values, 20 differ from the hand-written rules"
+    assert out[0] == "3 actors and 3 weapons: 29 values, 21 differ from the hand-written rules"
     assert out[2] == "0 spawners' loads, 0 missiles' flights and 0 gattlings' stages"
     assert out[3] == "0 controllers' holds, 0 controllers' overloads and 0 templates that flags give"
     assert out[4] == "0 carriers' power for each occupant"
-    assert out[5] == "0 gases' particles and 0 drainable buildings"
+    assert out[5] == "0 gases' particles, 0 drainable buildings and 0 that soldiers garrison"
     assert out[6] == f"wrote {rules_out} and {weapons_out}"
     assert "kept hand-written: [TPET] Speed=x: not an integer: 'x'" in out
     # The committed table's gas rows name weapons this small index lacks (D-128).
@@ -666,7 +675,7 @@ def test_a_type_in_two_lists_is_imported_once() -> None:
     rules = RULES.replace("[VehicleTypes]\n1=TCRAWLER\n", "[VehicleTypes]\n1=TCRAWLER\n3=TINFANTRY\n")
     _, _, summary = _import(rules)
     assert summary.actors == 3
-    assert summary.values == 28
+    assert summary.values == 29
 
 
 def test_main_runs_the_engine_for_the_index(
@@ -2262,14 +2271,17 @@ def test_a_missile_without_combat_damage_keeps_the_versus() -> None:
         "V3Rocket: the files name no warhead, so it keeps its hand-written Versus",
         "V3RocketE: the files name no warhead, so it keeps its hand-written Versus",
     ]
-    # The reveal's camera and the tank bunker's bonuses read [CombatDamage] too, and report its absence for
-    # their own traits.
+    # The reveal's camera and the bonuses of the tank bunker and of garrisons read [CombatDamage] too, and
+    # report its absence for their own traits.
     combat_damage = [entry for entry in summary.kept if "CombatDamage" in entry]
     missing = "[CombatDamage]: missing, so "
     assert combat_damage == [
         missing + "camera.psychicreveal's RevealsShroud keeps its hand-written Range",
         missing + "every FirepowerMultiplier@bunkered keeps its hand-written Modifier",
         missing + "every ReloadDelayMultiplier@bunkered keeps its hand-written Modifier",
+        missing + "every FirepowerMultiplier@garrisoned keeps its hand-written Modifier",
+        missing + "every ReloadDelayMultiplier@garrisoned keeps its hand-written Modifier",
+        missing + "every Garrisoner keeps its hand-written Reach",
         missing + "every RangeMultiplier@bunkered keeps its hand-written Modifier",
     ]
 

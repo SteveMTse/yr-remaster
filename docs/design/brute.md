@@ -2,7 +2,7 @@
 
 The brute is the Yuri side's melee soldier: trained at the Yuri barracks, and made by the
 genetic mutator out of the soldiers it kills (`docs/design/genetic-mutation.md`). It walks
-up to what it attacks and punches it. This note covers the brute itself and how the
+up to what it attacks and strikes it. This note covers the brute itself and how the
 soldiers it kills die.
 
 Sources: ModEnc's pages on `InfDeath`, `VoiceDie`, `GuardRange` and `DefaultToGuardArea`,
@@ -61,7 +61,9 @@ give a soldier, and overrides what is its own (D-092):
 
 - it is trained in the Infantry queue, its prerequisites written by hand after upstream's
   pattern and checked privately (D-080);
-- its fists are its rookie's and elite's weapons, also fired from an open-topped carrier;
+- its fists are its rookie's and elite's weapons, a punch and a smash for each, of which it
+  uses the one that harms what it attacks (`weapons-by-armor.md`, D-140); from inside an
+  open-topped carrier it uses neither, as in the original;
 - it occupies no building, so it drops the conscript's garrison weapons and names its own
   cargo type, `Infantry`, over the one that the import gives the conscript (D-083);
 - its name, cost, health, speed and sight come from the importer, and its sequences from
@@ -85,12 +87,13 @@ give a soldier, and overrides what is its own (D-092):
   whose own section says otherwise;
 - it speaks as the conscript, as the initiate does, until M5 maps the original's sounds.
 
-### Its fists (`Punch`, `PunchE`)
+### Its fists (`Punch`, `PunchE`, `Smash`, `SmashE`)
 
-An `InstantHit` weapon with a `TargetDamage` warhead that hits soldiers, vehicles and
+`InstantHit` weapons with a `TargetDamage` warhead that hits soldiers, vehicles and
 buildings, named after the original's weapons so the importer fills in their range,
-reload, damage and Versus. Until it does, the numbers are placeholders: the brute closes to
-a cell's reach and hits hard. The warhead's death type is `BruteDeath`.
+reload, damage and Versus, and the armors that each refuses. Until it does, the numbers are
+placeholders: the brute closes to a cell's reach and strikes with both at once. The
+warhead's death type is `BruteDeath`.
 
 ### The death of its victims
 
@@ -115,10 +118,10 @@ building does but for its crew, who don't come out ("Edge cases").
 | Its victim dies | The victim plays the brute's death animation, not its own | `WithDeathAnimation@brute` | `punches-soldier`, for the death type; a script can't see which animation plays: the lint `CheckDeathAnimations` checks the image has it, and the screenshots show it |
 | Its victim swims | The victim plays its swim death, not the brute's | `^WithSwimSuit`'s `!swimming` (D-099) | none: a script can't see which animation plays; the lint checks the swimmer's image has it |
 | Its victim isn't human | It plays its first death animation | `WithDeathAnimation@nothuman` | none: a script can't see which animation plays; the lint checks the image has it |
-| It is ordered to attack a vehicle or a building | It punches it too, by the weapon's Versus | `ValidTargets` | `punches-vehicle`, `punches-building` |
+| It is ordered to attack a vehicle or a building | It strikes it with the blow that harms its armor, from as near as that blow needs | `InvalidTargets`, from the weapons' Versus | `smashes-vehicle`, `punches-building` |
 | A building it punches dies | No crew comes out, where an explosion or a bullet frees one | Upstream's buildings answer only those two death types | none: M5's work on crews looks at every death type |
 | The target moves off | The brute follows, as any soldier does | `AttackFrontal` | `punches-soldier` (the victim starts away) |
-| It rides in an open-topped carrier | It punches what comes within its reach from aboard | `Armament@opentopped` | `punches-from-fortress` |
+| It rides in an open-topped carrier | It strikes nothing | It drops the conscript's `Armament@opentopped` | `idles-aboard-fortress` |
 | Trained | A Yuri player with a Yuri barracks may train it; a Soviet player may not | Prerequisites | `trains-at-yuri-barracks` |
 | A vehicle drives over it | Crushed or not as the game's files say; by the battle fortress, crushed unless they say that it resists that too | The templates of the `Crushable` and `OmniCrushResistant` rows | none here: the import writes them, and the importer's tests cover the rows; `crushes-any-soldier` on the fortress's map shows what the templates do |
 | A controller or the dominator aims at it | Taken or not as the game's files say | The `ImmuneToPsionics` row | none, as above |

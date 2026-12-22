@@ -176,14 +176,6 @@ carrier:
 	AttackFrontal:
 		PauseOnCondition: chronodisable
 
-cawsh12:
-	AttackGarrisoned:
-		PauseOnCondition: chronodisable
-	Cargo:
-		RequiresCondition: !chronodisable
-	Turreted:
-		PauseOnCondition: chronodisable
-
 ccomand:
 	TakeCover:
 		PauseOnCondition: chronodisable
@@ -354,12 +346,6 @@ mtnk:
 		PauseOnCondition: chronodisable
 	Turreted:
 		PauseOnCondition: chronodisable
-
-nabnkr:
-	AttackGarrisoned:
-		PauseOnCondition: chronodisable
-	Cargo:
-		RequiresCondition: !chronodisable
 
 nacnst:
 	Transforms:

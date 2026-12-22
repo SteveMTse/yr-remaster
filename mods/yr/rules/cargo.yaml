@@ -1,6 +1,6 @@
 # Who boards what. A passenger has one cargo type: soldiers the original lets occupy buildings board with
 # Occupier, which the rules importer sets from the original's Occupier, and every other soldier with Infantry.
-# Garrisons take only occupiers; transports take every soldier.
+# Garrisons take only occupiers (garrison.yaml); transports take every soldier.
 
 fv:
 	Cargo:
@@ -29,7 +29,3 @@ bus:
 limo:
 	Cargo:
 		Types: Infantry, Occupier
-
-cawsh12:
-	Cargo:
-		Types: Occupier

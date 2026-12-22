@@ -49,6 +49,9 @@
 # [[drain]] rows set what a disc's drain takes from the owner of each building of `list` whose section sets the flag
 # `ini`, on its `trait`: money from one that sets the flag `refinery`, at the rate of [`section`]'s `amount` and
 # `interval`, and its power if its `power` isn't negative. A building that gives neither has `condition` meanwhile.
+# [[garrison]] rows set how many soldiers each building of `list` whose section sets the flag `ini` takes in, its
+# `capacity`, on its trait `cargo`, and on its trait `attack` where they fire from, which its art says with the keys
+# `ports`0, `ports`1 and so on.
 
 actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"]
 # A berserk warhead's damage is how long it sends a unit berserk, scaled as damage is (D-120); a cell's
@@ -188,22 +191,13 @@ conversion = "omni_crush_classes"
 lists = ["VehicleTypes"]
 default = "no"
 
-# A transport's capacity and a passenger's size are both counted in seats, as the original counts them. A
-# garrison's capacity counts soldiers; the engine's counts weights, so the import reports a heavier occupier.
+# A transport's capacity and a passenger's size are both counted in seats, as the original counts them.
 [[actor]]
 ini = "Passengers"
 trait = "Cargo"
 field = "MaxWeight"
 conversion = "integer"
 lists = ["VehicleTypes", "AircraftTypes"]
-
-[[actor]]
-ini = "MaxNumberOccupants"
-trait = "Cargo"
-field = "MaxWeight"
-conversion = "integer"
-lists = ["BuildingTypes"]
-default = "0"
 
 [[actor]]
 ini = "Size"
@@ -888,3 +882,51 @@ section = "CombatDamage"
 amount = "DrainMoneyAmount"
 interval = "DrainMoneyFrameDelay"
 condition = "lowpower"
+
+# M5c: soldiers occupy a building whose section says so and fire from it (docs/design/civilian-garrisons.md). Its
+# capacity counts soldiers; the engine's counts weights, so the import reports a heavier occupier.
+[[flag_inherit]]
+ini = "CanBeOccupied"
+list = "BuildingTypes"
+inherits_if = true
+default = false
+key = "Inherits@garrison"
+template = "^Garrisonable"
+
+[[garrison]]
+ini = "CanBeOccupied"
+list = "BuildingTypes"
+capacity = "MaxNumberOccupants"
+cargo = "Cargo"
+ports = "MuzzleFlash"
+attack = "AttackFromGarrison"
+
+# M5c: what [CombatDamage] gives every soldier alike who fires from inside a building: his weapon's damage as a
+# percentage, how often it fires as the percentage of its reload delay, and how far beyond the walls it reaches.
+[[general]]
+section = "CombatDamage"
+ini = "OccupyDamageMultiplier"
+trait = "FirepowerMultiplier@garrisoned"
+field = "Modifier"
+conversion = "percent"
+
+[[general]]
+section = "CombatDamage"
+ini = "OccupyROFMultiplier"
+trait = "ReloadDelayMultiplier@garrisoned"
+field = "Modifier"
+conversion = "reciprocal_percent"
+
+[[general]]
+section = "CombatDamage"
+ini = "OccupyWeaponRange"
+trait = "Garrisoner"
+field = "Reach"
+conversion = "cells"
+
+# M5c: a building the original won't let its holder repair, as it won't a civilian one that soldiers have taken,
+# can't be repaired here either; an engineer still repairs it.
+[[removal]]
+ini = "ClickRepairable"
+traits = ["RepairableBuilding", "WithBuildingRepairDecoration"]
+lists = ["BuildingTypes"]
