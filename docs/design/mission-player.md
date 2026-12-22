@@ -17,10 +17,10 @@ sense, checked in private.
 | `map.yaml`, `map.bin` | the terrain, the players, every placed object under its own name | `--import-mission` |
 | `triggers.yaml` | waypoints, variables, tags, triggers, teams, scripts, AI triggers and the houses' plans | `mission_data.py` |
 | `rules.yaml` | what the map changes of the rules for itself | `rules_from_ini.py`, given the map |
-| `mission.ftl` | the texts the mission shows, from the player's string table | `mission_texts.py` |
 | `mission.yaml`, `<id>.lua` | our part: objectives by string ID, and what must differ from the original | copied from `mods/yr/missions/<id>/` |
 
-Only the last row is in git. It names strings, triggers and objects by ID and holds no number of the original's.
+Only the last row is in git. It names strings, triggers and objects by ID and holds no number of the original's. The
+texts that a mission shows need no file: the mod loads the player's whole string table.
 
 The map lists its rules in this order: `yr|rules/campaign.yaml`, `rules.yaml`, `triggers.yaml`, `mission.yaml`.
 `campaign.yaml` is ours and committed: it puts the traits below on the world, the players and the units, and takes the
@@ -298,8 +298,9 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 ## From the dump to `triggers.yaml`
 
 `mission_data.py DUMP OUTPUT` turns a mission's `triggers.json` (`mission-triggers.md`) into the rules that the traits
-load. Everything stands in the dump's order, in which tags and AI triggers are looked at. The classes refuse a key that
-they don't know, so a misspelled one fails the lint. A whole file, made up:
+load. Everything stands in the dump's order, in which tags and AI triggers are looked at, and a thing's fields in the
+order of the table below. The classes refuse a key that they don't know, so a misspelled one fails the lint. A whole
+file, made up:
 
 ```yaml
 World:
@@ -351,6 +352,11 @@ World:
 				IsAggressive: true
 	MissionHouses:
 		Houses:
+			Blue:
+				Cash: 2500
+				TechLevel: 10
+				Edge: South
+				IsPlayed: true
 			Red Base:
 				Cash: 5000
 				TechLevel: 9
@@ -378,8 +384,9 @@ World:
 `time-elapsed` is `TimeElapsed`. The same goes for a word of one of the dump's tables, such as `most-threat`, and for
 the field of a value, whose name is its kind, such as `Seconds`. `ai` is written `AI`.
 
-**Values.** An event, action or step has a field for each of its values, whatever they are. These don't follow the rule
-above, in their names or in what they hold:
+**Values.** An event, action or step has a field for each of its values, whatever they are. A list is joined by commas,
+each with a blank after it; a cell's two numbers are joined by a comma alone. These don't follow the rule above, in
+their names or in what they hold:
 
 | Kind | Field | Holds |
 | --- | --- | --- |
@@ -414,22 +421,28 @@ list; a wish that isn't there. `true` is the only value of a yes-or-no field but
 | | `Difficulties` | `easy`, `medium`, `hard`: those it exists in, unless it exists in all |
 | | `Events`, `Actions` | numbered from 0; always there, even if empty |
 | a script | `Name`, `Steps` | its name; its steps, numbered from 0 |
-| a team | `Name`, `House`, `Script`, `Tag` | as in the dump, the house by its name |
+| a team | `Name`, `House` | as in the dump, the house by its name |
 | | `Members` | one type for each member: a type as often as the dump counts it |
+| | `Script` | as in the dump. One without a script only gathers, or arrives |
 | | `Waypoint`, `TransportWaypoint` | the numbers; the second only if it has the flag `UseTransportOrigin` |
+| | `Tag` | as in the dump |
 | | `Max`, `Priority` | as in the dump; without the first, -1, for any number |
 | | `Group` | its group, without it -1 for none. For -2, which is any, `TakesAnyGroup` instead |
 | | `Level` | its `veterancy` less 1 |
 | | `MindControlled` | what becomes of those it takes over: `Recruit`, `Grind`, `BioReactor`, `Hunt` for 1 to 4; without it they are kept, as for 0 and 5 |
+| | the fields of its flags | `true`, in the order of their table below |
 | a house | `Cash` | its credits times 100 |
 | | `TechLevel`, `Edge` | as in the dump; without the second, `North` |
 | | `Base` | its buildings, numbered from 0: the type in lower case, with its `Cell` |
 | | `IsPlayed` | whether a person may play it |
-| an AI trigger | `Name`, `Teams`, `TechLevel`, `Amount` | as in the dump |
+| | the fields of its habits | `true`, in the order of their table below |
+| an AI trigger | `Name` | as in the dump |
 | | `House` | its house's name; left out for `anyone` |
+| | `Teams`, `TechLevel` | as in the dump |
 | | `Condition` | the word; without it, `Always` |
 | | `Type` | its object in lower case, if the condition asks who owns one |
 | | `Comparison` | `Less`, `AtMost`, `Exactly`, `AtLeast`, `More`, `Not`, for the dump's signs; without it, `Less` |
+| | `Amount` | as in the dump |
 | | `Weight`, `LeastWeight`, `MostWeight` | its weights, which must be whole |
 | | `Side` | the word; without it, `Any` |
 | | `DefendsBase`, `Difficulties` | as a team's flag; as a trigger's |
@@ -522,7 +535,7 @@ importer, as its own comment asks, and ours a subclass of that.
 | A carrier changes hands | it keeps its tag; `Destroyed` doesn't count it | unit test, test map |
 | A trigger destroys the tag it belongs to | its actions run to the end | unit test |
 | A trigger forces itself, or two force each other | the second spring is left out | unit test |
-| A trigger or an action names something the mission hasn't got | the import leaves it out and says so; the lint refuses a name that nothing has | unit test |
+| A trigger or an action names something the mission hasn't got | the import leaves it out and says so; `CheckMissionTriggers`, a lint, refuses a name that nothing has | unit test |
 | A team's last member dies while a step begins | the team is gone in the same tick | unit test, test map |
 | A member dies, is captured or is mind-controlled on the way | the team goes on without it | test map |
 | A member turns into something else | that takes its place, with its tag | test map |

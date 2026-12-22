@@ -54,9 +54,7 @@ Locals: 1, 3
 
 		static MissionTriggersInfo Load(string text)
 		{
-			var info = new MissionTriggersInfo();
-			FieldLoader.Load(info, new MiniYaml("", MiniYaml.FromString(text, "triggers.yaml")));
-			return info;
+			return MissionRules.Load<MissionTriggersInfo>(text);
 		}
 
 		static string Refusal(string text)
@@ -131,10 +129,10 @@ Locals: 1, 3
 		}
 
 		[Test]
-		public void ATriggerWithoutAHouseIsRefused()
+		public void ATriggerMayActForNobody()
 		{
-			var refusal = Refusal(Sound.Replace("				House: Blue\n", ""));
-			Assert.That(refusal, Does.Contain("crossed").And.Contain("House"));
+			var crossed = Load(Sound.Replace("				House: Blue\n", "")).Tags.Single().Triggers[0];
+			Assert.That(crossed.House, Is.Null);
 		}
 	}
 }

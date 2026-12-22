@@ -53,6 +53,9 @@ namespace OpenRA.Mods.YR.Missions
 				Enable();
 		}
 
+		/// <summary>The house that the trigger acts for; null if it acts for nobody.</summary>
+		public Player House => Info.House == null ? null : Mission.House(Info.House);
+
 		/// <summary>Everything that one of its events listens for.</summary>
 		public Occurrence ListensTo { get; }
 

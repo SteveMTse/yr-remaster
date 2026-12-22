@@ -169,7 +169,8 @@ namespace OpenRA.Mods.YR.Traits
 		MissionTeam Add(string type, Player owner)
 		{
 			var info = types[type];
-			var team = new MissionTeam(info, scripts[info.Script], Mission.State, owner, this);
+			var script = info.Script == null ? null : scripts[info.Script];
+			var team = new MissionTeam(info, script, Mission.State, owner, this);
 			teams.Add(team);
 			return team;
 		}

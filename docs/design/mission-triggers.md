@@ -69,11 +69,10 @@ isn't there.
 
 ## What reads the file
 
-Three take what they need from it, and none goes back to the map for it:
+Two take what they need from it, and neither goes back to the map for it:
 
 - `mission_data.py` writes the mission's `triggers.yaml`, the rules that the mission player loads (`mission-player.md`,
   D-190). Each name of `trigger_types.toml` names a class of the mission player's: `LocalSetEvent` plays `local-set`.
-- `mission_texts.py` writes the texts that the mission shows, by the string IDs that its actions name.
 - Whoever writes a mission's own part, `mods/yr/missions/<id>/`, finds in it which trigger completes which objective. A
   local model may read it for that, as it stays on the player's Macs.
 
@@ -100,7 +99,7 @@ Three take what they need from it, and none goes back to the map for it:
 
 ## Rejected
 
-- *One tool that writes the mission's rules at once.* Three readers want different parts of it, and a wrong number is
+- *One tool that writes the mission's rules at once.* Two readers want different parts of it, and a wrong number is
   far easier to see in the dump than in what plays it.
 - *Keeping the numbers and a table beside them.* Every reader would have to look them up, and a number counted in the
   wrong list gives a wrong name without an error; here that happens in one place, with tests.

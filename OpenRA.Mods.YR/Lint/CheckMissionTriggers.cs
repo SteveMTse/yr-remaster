@@ -1,0 +1,256 @@
+#region Copyright & License Information
+/*
+ * Copyright (c) The OpenRA Developers and Contributors
+ * This file is part of OpenRA, which is free software. It is made
+ * available to you under the terms of the GNU General Public License
+ * as published by the Free Software Foundation, either version 3 of
+ * the License, or (at your option) any later version. For more
+ * information, see COPYING.
+ */
+#endregion
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using OpenRA.Mods.Common.Lint;
+using OpenRA.Mods.YR.Missions;
+using OpenRA.Mods.YR.Traits;
+
+namespace OpenRA.Mods.YR.Lint
+{
+	/// <summary>What a mission's map holds that the mission's data may name.</summary>
+	public sealed class MissionMap
+	{
+		/// <summary>The names of the map's players.</summary>
+		public IReadOnlyCollection<string> Players { get; init; }
+
+		/// <summary>The type and the cell of each actor placed on the map, by its name.</summary>
+		public IReadOnlyDictionary<string, (string Type, CPos Cell)> Actors { get; init; }
+
+		/// <summary>Whether a cell lies on the map.</summary>
+		public Func<CPos, bool> Contains { get; init; }
+
+		/// <summary>Whether the rules have an actor of this type with MissionActor.</summary>
+		public Func<string, bool> IsMissionActor { get; init; }
+	}
+
+	/// <summary>
+	/// Checks that a mission's data names nothing that the mission doesn't have. The original's map becomes the mission's
+	/// map and its data by two importers, and a name that only one of them knows would stop the game in the middle of the
+	/// mission.
+	/// </summary>
+	public class CheckMissionTriggers : ILintMapPass
+	{
+		void ILintMapPass.Run(Action<string> emitError, Action<string> emitWarning, ModData modData, Map map)
+		{
+			var world = map.Rules.Actors[SystemActors.World];
+			var triggers = world.TraitInfoOrDefault<MissionTriggersInfo>();
+			if (triggers == null)
+				return;
+
+			var actors = new Dictionary<string, (string Type, CPos Cell)>();
+			foreach (var kv in map.ActorDefinitions)
+			{
+				var actor = new ActorReference(kv.Value.Value, kv.Value.ToDictionary());
+				actors.Add(kv.Key, (actor.Type, actor.GetOrDefault<LocationInit>()?.Value ?? CPos.Zero));
+			}
+
+			var missionMap = new MissionMap
+			{
+				Players = new MapPlayers(map.PlayerDefinitions).Players.Keys,
+				Actors = actors,
+				Contains = map.Contains,
+				IsMissionActor = type => map.Rules.Actors.TryGetValue(type.ToLowerInvariant(), out var info)
+					&& info.HasTraitInfo<MissionActorInfo>()
+			};
+
+			var teams = world.TraitInfoOrDefault<MissionTeamsInfo>() ?? new MissionTeamsInfo();
+			var houses = world.TraitInfoOrDefault<MissionHousesInfo>() ?? new MissionHousesInfo();
+			Check(emitError, missionMap, triggers, teams, houses);
+		}
+
+		/// <summary>
+		/// Reports, in the order of the rules, each cell, actor, type and player that the data of a mission names and
+		/// <paramref name="map"/> doesn't have, each field marked with <see cref="MissionReferenceAttribute"/> that names
+		/// a part which the mission doesn't have, and whatever nothing plays yet.
+		/// </summary>
+		public static void Check(Action<string> emitError, MissionMap map, MissionTriggersInfo triggers,
+			MissionTeamsInfo teams, MissionHousesInfo houses)
+		{
+			var names = new Dictionary<MissionPart, HashSet<string>>
+			{
+				{ MissionPart.House, map.Players.ToHashSet() },
+				{ MissionPart.Trigger, triggers.Tags.SelectMany(t => t.Triggers).Select(t => t.Id).ToHashSet() },
+				{ MissionPart.Tag, triggers.Tags.Select(t => t.Id).ToHashSet() },
+				{ MissionPart.Team, teams.Types.Select(t => t.Id).ToHashSet() },
+				{ MissionPart.Script, teams.Scripts.Select(s => s.Id).ToHashSet() },
+				{ MissionPart.Waypoint, triggers.Waypoints.Keys.Select(n => n.ToStringInvariant()).ToHashSet() }
+			};
+
+			var check = new MissionCheck(emitError, map, names);
+			check.Tags(triggers.Tags);
+			check.Waypoints(triggers.Waypoints);
+			foreach (var script in teams.Scripts)
+				check.Script(script);
+
+			foreach (var type in teams.Types)
+				check.TeamType(type);
+
+			foreach (var house in houses.Houses)
+				check.House(house);
+
+			foreach (var trigger in houses.AITriggers)
+				check.References($"AI trigger {trigger.Id}", trigger);
+		}
+
+		/// <summary>Looks at one mission's data part by part.</summary>
+		sealed class MissionCheck
+		{
+			readonly Action<string> emitError;
+			readonly MissionMap map;
+			readonly Dictionary<MissionPart, HashSet<string>> names;
+
+			public MissionCheck(Action<string> emitError, MissionMap map, Dictionary<MissionPart, HashSet<string>> names)
+			{
+				this.emitError = emitError;
+				this.map = map;
+				this.names = names;
+			}
+
+			public void Tags(IEnumerable<MissionTagInfo> tags)
+			{
+				var tagOf = new Dictionary<string, string>();
+				foreach (var tag in tags)
+				{
+					Carriers(tag);
+					foreach (var trigger in tag.Triggers)
+					{
+						if (!tagOf.TryAdd(trigger.Id, tag.Id))
+							emitError($"Trigger {trigger.Id} belongs to two tags, {tagOf[trigger.Id]} and {tag.Id}.");
+
+						Trigger(trigger);
+					}
+				}
+			}
+
+			void Carriers(MissionTagInfo tag)
+			{
+				foreach (var cell in tag.Cells)
+					if (!map.Contains(cell))
+						emitError($"Tag {tag.Id} is carried by the cell {cell}, which lies outside the map.");
+
+				foreach (var name in tag.Actors)
+				{
+					if (!map.Actors.TryGetValue(name, out var actor))
+						emitError($"Tag {tag.Id} is carried by the actor {name}, which the map doesn't have.");
+					else if (!map.IsMissionActor(actor.Type))
+						emitError($"Tag {tag.Id} is carried by the actor {name}, a {actor.Type}, which has no MissionActor.");
+				}
+			}
+
+			void Trigger(MissionTriggerInfo trigger)
+			{
+				var place = $"Trigger {trigger.Id}";
+				References(place, trigger);
+
+				for (var i = 0; i < trigger.Events.Count; i++)
+				{
+					var e = trigger.Events[i];
+					NamedPart($"{place}'s event {i}", e, "Event", (e as NotPlayedEvent)?.Name);
+				}
+
+				for (var i = 0; i < trigger.Actions.Count; i++)
+				{
+					var action = trigger.Actions[i];
+					NamedPart($"{place}'s action {i}", action, "Action", (action as NotPlayedAction)?.Name);
+				}
+			}
+
+			public void Waypoints(IReadOnlyDictionary<int, CPos> waypoints)
+			{
+				foreach (var (number, cell) in waypoints)
+				{
+					// The actor that marks a waypoint on the map tells whether both importers put it in the same place.
+					var name = $"Waypoint{number}";
+					if (map.Actors.TryGetValue(name, out var actor) && actor.Cell != cell)
+						emitError($"Waypoint {number} lies at {cell}, but the map's actor {name} stands at {actor.Cell}.");
+				}
+			}
+
+			public void Script(MissionScriptInfo script)
+			{
+				for (var i = 0; i < script.Steps.Count; i++)
+				{
+					var step = script.Steps[i];
+					var place = $"Script {script.Id}'s step {i}";
+					NamedPart(place, step, "Step", (step as NotPlayedStep)?.Name);
+
+					// The line after the last one ends the script.
+					var lines = script.Steps.Count + 1;
+					if (step is JumpToLineStep jump && (jump.Line < 1 || jump.Line > lines))
+						emitError($"{place}, JumpToLine, goes to line {jump.Line}, where 1 to {lines} are possible.");
+				}
+			}
+
+			public void TeamType(MissionTeamInfo type)
+			{
+				References($"Team {type.Id}", type);
+				foreach (var member in type.Members)
+					if (!map.IsMissionActor(member))
+						emitError($"Team {type.Id} has the member {member}, which the rules don't have with MissionActor.");
+			}
+
+			public void House(MissionHouseInfo house)
+			{
+				if (!map.Players.Contains(house.Id))
+					emitError($"The house {house.Id} isn't a player of the map.");
+
+				foreach (var building in house.Base)
+					if (!map.IsMissionActor(building.Type))
+						emitError(
+							$"House {house.Id} plans the building {building.Type}, which the rules don't have with MissionActor.");
+			}
+
+			/// <summary>Looks at an event, an action or a step, which the rules name by its class without the suffix.</summary>
+			void NamedPart(string place, object part, string suffix, string notPlayed)
+			{
+				if (notPlayed != null)
+					emitError($"{place} stands for {notPlayed}, which nothing plays yet.");
+
+				References($"{place}, {part.GetType().Name[..^suffix.Length]},", part);
+			}
+
+			/// <summary>Looks at each field of <paramref name="holder"/> that names a part of the mission.</summary>
+			public void References(string place, object holder)
+			{
+				foreach (var field in holder.GetType().GetFields())
+				{
+					var reference = field.GetCustomAttribute<MissionReferenceAttribute>();
+					if (reference == null)
+						continue;
+
+					foreach (var name in NamesIn(field.GetValue(holder)))
+					{
+						if (names[reference.To].Contains(name) || (name == MissionTriggers.Anyone && holder is ByHouseEvent))
+							continue;
+
+						var part = reference.To.ToString().ToLowerInvariant();
+						emitError($"{place} names the {part} {name} in {field.Name}, which the mission doesn't have.");
+					}
+				}
+			}
+
+			static IEnumerable<string> NamesIn(object value)
+			{
+				return value switch
+				{
+					null => Array.Empty<string>(),
+					int number => new[] { number.ToStringInvariant() },
+					string name => new[] { name },
+					_ => (IEnumerable<string>)value
+				};
+			}
+		}
+	}
+}
