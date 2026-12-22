@@ -81,11 +81,11 @@ namespace OpenRA.Mods.YR.Traits
 
 		bool captured;
 
-		int TechnicianChance => armed ? info.ArmedTechnicianChance : 0;
-
 		// Set once the crew has left, by a sale or by a death, so that a building sold and killed in one tick, in
 		// either order, lets them out once, as Ares marks a sold building crewless.
 		bool crewLeft;
+
+		int TechnicianChance => armed ? info.ArmedTechnicianChance : 0;
 
 		public BuildingCrew(Actor self, BuildingCrewInfo info)
 		{

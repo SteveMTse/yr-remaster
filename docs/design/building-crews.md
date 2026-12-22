@@ -77,8 +77,8 @@ All chances are drawn from `world.SharedRandom`, in the simulation, in a fixed o
 - Sold and killed in one tick, in either order: a sale removes the building only at the frame's end, and a script's
   handler or a shot can kill it first or after; the crew leave once, by whichever came first.
 - Garrisoned: a garrison changes the owner without a capture, so a garrisoned building that keeps its crew lets
-  the garrisoner's side's out, in full. The original's civilian buildings lose `BuildingCrew` by the import's
-  `Crewed` removal; a building of ours with no section in the files keeps it, as `^Building` gives it to all.
+  the garrisoner's side's out, in full. A building the import marks uncrewed loses `BuildingCrew` by the `Crewed`
+  removal; a building of ours with no section in the files keeps it, as `^Building` gives it to all.
 - Mind-controlled (Yuri Prime's hold on a building): not a capture, so the crew is the controller's side's and
   counted in full; what Yuri's Revenge does there is unverified.
 - Erased by a chrono legionnaire: killed out of the world (D-049), so nobody comes out.

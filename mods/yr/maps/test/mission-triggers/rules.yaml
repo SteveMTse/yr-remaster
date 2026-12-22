@@ -40,6 +40,13 @@ World:
 
 # The plant that Builder's yard builds comes in seconds. Nobody's level is high enough for the tank at first.
 Player:
+	# No building lets a crew out on this map, whatever the import gives (D-155): no side has a divisor to count by.
+	SideCrew@allies:
+		SurvivorDivisor: 0
+	SideCrew@soviets:
+		SurvivorDivisor: 0
+	SideCrew@yuri:
+		SurvivorDivisor: 0
 	MissionTechLevels:
 		Levels:
 			mtnk: 6
@@ -92,7 +99,6 @@ gapowr:
 		Type: TestTarget
 	Power:
 		Amount: 100
-	-BuildingCrew:
 
 immune.plant:
 	Inherits: gapowr
@@ -103,12 +109,10 @@ immune.plant:
 gapile:
 	Power:
 		Amount: -100
-	-BuildingCrew:
 
 nahand:
 	Power:
 		Amount: -15
-	-BuildingCrew:
 
 # A bunker of nobody's is open to all, as a house in the street is. Here an engineer can take one, and whoever is inside
 # lets him come.

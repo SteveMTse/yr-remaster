@@ -16,8 +16,6 @@ yagntc:
 gapowr:
 	Power:
 		Amount: 100
-	# A crew from the plant a case destroys could walk into a later case's blast and be counted as its brute.
-	-BuildingCrew:
 
 napowr:
 	Power:
@@ -80,3 +78,12 @@ mind.single:
 		Capacity: 1
 	Armament@primary:
 		RequiresCondition: controlling < 1
+
+Player:
+	# No building lets a crew out on this map, whatever the import gives (D-155): no side has a divisor to count by.
+	SideCrew@allies:
+		SurvivorDivisor: 0
+	SideCrew@soviets:
+		SurvivorDivisor: 0
+	SideCrew@yuri:
+		SurvivorDivisor: 0

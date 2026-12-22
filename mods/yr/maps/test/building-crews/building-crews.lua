@@ -22,7 +22,8 @@
      captured-twice          one taken back by Enemy's engineer still leaves half, not a quarter, and Enemy's;
      given-sale              a building handed to Tester by script, not taken, leaves its whole crew, Tester's;
      neutral-sale            a building of a player who doesn't play leaves nobody;
-     sold-and-killed         a building killed as it is sold, before the sale reaches its crew, leaves its crew once;
+     sold-and-killed         a building killed as it is sold, before the sale reaches its crew, leaves only what its
+                             death spares, here nobody, and its sale nobody more;
      killed-after-sale       as does one killed after its sale let the crew out, in the same tick;
      sailor-sale             a building whose side's crew can't stand on its cells, ships on land, leaves nobody;
      sideless-sale           a building of a side with no crew leaves nobody.
@@ -134,15 +135,20 @@ Capture = function(case, building, engineerType, player, onTaken)
 		player.InternalName .. "'s engineer never took the " .. building.Type)
 end
 
--- The first crew soldier, of any player, that stands neither on the foundation of `size` cells across from origin
--- nor on a cell beside it; nil when all do. Each case clears the soldiers before the next, so every one there is
--- its building's. It is asked the tick after the crew come out, when a nudged one may have taken its first step.
-Stray = function(origin, size)
+-- Whether the cell is on the foundation of `size` cells across from origin, or beside it.
+NearFoundation = function(cell, origin, size)
+	local offset = cell - origin
+	return offset.X >= -1 and offset.X <= size and offset.Y >= -1 and offset.Y <= size
+end
+
+-- The first crew soldier, of any player, that stands near none of the foundations, each of `size` cells across from
+-- one of origins; nil when all do. Each case clears the soldiers before the next, so every one there is its
+-- buildings'. It is asked the tick after the crew come out, when a nudged one may have taken its first step.
+Stray = function(origins, size)
 	for _, player in ipairs(Players) do
 		for _, soldier in ipairs(CrewTypes) do
 			for _, unit in ipairs(player.GetActorsByType(soldier)) do
-				local offset = unit.Location - origin
-				if offset.X < -1 or offset.X > size or offset.Y < -1 or offset.Y > size then
+				if not Utils.Any(origins, function(origin) return NearFoundation(unit.Location, origin, size) end) then
 					return unit
 				end
 			end
@@ -160,7 +166,7 @@ Expect = function(case, building, act, due, detail, onDone)
 	local strayAt = nil
 	Trigger.OnRemovedFromWorld(building, function()
 		Trigger.AfterDelay(1, function()
-			stray = Stray(origin, Foundations[building.Type] or 2)
+			stray = Stray({ origin }, Foundations[building.Type] or 2)
 			strayAt = stray and stray.Location
 		end)
 	end)
@@ -258,7 +264,8 @@ RunErased = function(onDone)
 end
 
 -- A script kills the building as it is sold: the script hears of the sale before the building's crew does, so the
--- building hears of the kill first.
+-- building hears of the kill first. Its case's building spares nobody when it falls, so a crew means the sale came
+-- first, or let a second crew out.
 KillOnSale = function(building)
 	Trigger.OnSold(building, function() building.Kill() end)
 	Sell(building)
@@ -284,6 +291,16 @@ RunKilledAfterSale = function(onDone)
 		end
 	end)
 
+	local origins = { first.Location, second.Location }
+	local stray = nil
+	local strayAt = nil
+	Trigger.OnRemovedFromWorld(second, function()
+		Trigger.AfterDelay(1, function()
+			stray = Stray(origins, 2)
+			strayAt = stray and stray.Location
+		end)
+	end)
+
 	local before = CountCrew()
 	local function SellBoth()
 		first.Sell()
@@ -306,6 +323,12 @@ RunKilledAfterSale = function(onDone)
 			local difference = CrewDifference(before, CountCrew(), { ["Tester init"] = 6 })
 			if difference then
 				TestMap.Report(case, false, "the two buildings left " .. difference)
+				return
+			end
+
+			if stray then
+				TestMap.Report(case, false, "a " .. stray.Type .. " of the crews came out at " .. tostring(strayAt)
+					.. ", off both buildings")
 				return
 			end
 
@@ -349,8 +372,8 @@ Cases = {
 	{ "given-sale", RunGivenSale },
 	{ "neutral-sale", Case("neutral-sale", "crewtest", Creeps, Sell, { },
 		"a building of a player who doesn't play left nobody") },
-	{ "sold-and-killed", Case("sold-and-killed", "crewtest", Tester, KillOnSale, { ["Tester init"] = 3 },
-		"killed as it was sold, it left its crew once") },
+	{ "sold-and-killed", Case("sold-and-killed", "crewtest.spared", Tester, KillOnSale, { },
+		"killed as its sale began, it left what its death spared, nobody, and its sale nobody more") },
 	{ "killed-after-sale", RunKilledAfterSale },
 	{ "sailor-sale", Case("sailor-sale", "crewtest", Sailor, Sell, { },
 		"a crew of ships had no cell to stand on, and none came out") },

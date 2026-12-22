@@ -18,6 +18,13 @@ World:
 
 # So that a run can be watched, and that a construction yard can pack up, as none does in a mission.
 Player:
+	# No building lets a crew out on this map, whatever the import gives (D-155): no side has a divisor to count by.
+	SideCrew@allies:
+		SurvivorDivisor: 0
+	SideCrew@soviets:
+		SurvivorDivisor: 0
+	SideCrew@yuri:
+		SurvivorDivisor: 0
 	LobbyPrerequisiteCheckbox@GLOBALFACTUNDEPLOY:
 		Enabled: True
 	Shroud:
@@ -103,7 +110,6 @@ gapowr:
 		HP: 620
 	Armor:
 		Type: Wood
-	-BuildingCrew:
 
 # This one outlives every shot at it.
 gacnst:
@@ -115,7 +121,6 @@ nahand:
 		HP: 620
 	Armor:
 		Type: Wood
-	-BuildingCrew:
 
 nabnkr:
 	Health:

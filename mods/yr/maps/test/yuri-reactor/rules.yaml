@@ -27,7 +27,6 @@ reactortest:
 		Amount: 35
 	ExternalCondition@outage:
 		Condition: power-outage
-	-BuildingCrew:
 
 # Each passenger's weight, so the room it takes doesn't depend on the import.
 yengineer:
@@ -45,3 +44,12 @@ e2:
 init:
 	Passenger:
 		Weight: 1
+
+Player:
+	# No building lets a crew out on this map, whatever the import gives (D-155): no side has a divisor to count by.
+	SideCrew@allies:
+		SurvivorDivisor: 0
+	SideCrew@soviets:
+		SurvivorDivisor: 0
+	SideCrew@yuri:
+		SurvivorDivisor: 0
