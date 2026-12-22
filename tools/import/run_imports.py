@@ -3,7 +3,7 @@
 
 The importers read the game's own files -- extracted archives, CSF string tables --
 and write generated outputs under ``generated/`` and the ``imported/`` folders of
-``mods/yr/fluent``, ``mods/yr/rules``, ``mods/yr/weapons``, ``mods/yr/sequences``
+``mods/yr/fluent``, ``mods/yr/rules``, ``mods/yr/weapons``, ``mods/yr/audio``, ``mods/yr/sequences``
 and ``mods/yr/uibits``.
 Those outputs are git-ignored, so a fresh clone has none of them.  On a machine
 without the game's files (CI), pass ``--placeholders`` to write empty but valid
@@ -38,6 +38,7 @@ import extract_game_files
 import miniyaml
 import rules_from_ini
 import sequences_from_art
+import sounds_from_ini
 import ui_art
 from output_paths import check_output_path
 from sequences_from_art import SequenceImportError
@@ -90,6 +91,7 @@ STEPS = (
     Step("extract", _extract),
     Step("strings", csf_to_fluent.main),
     Step("rules", rules_from_ini.main),
+    Step("sounds", sounds_from_ini.main),
     Step("sequences", sequences_from_art.main),
     Step("ui art", ui_art.main),
     Step("blank sequences", _refuse_blank_sequences),
@@ -131,6 +133,9 @@ def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, bytes]:
         repo_root / "mods/yr/fluent/imported/game.ftl": PLACEHOLDER_HEADER + strings,
         repo_root / "mods/yr/rules/imported/values.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/weapons/imported/values.yaml": PLACEHOLDER_HEADER,
+        repo_root / "mods/yr/audio/imported/voices.yaml": PLACEHOLDER_HEADER,
+        repo_root / "mods/yr/rules/imported/sounds.yaml": PLACEHOLDER_HEADER,
+        repo_root / "mods/yr/weapons/imported/sounds.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/sequences/imported/infantry.yaml": miniyaml.render(
             sequences_from_art.placeholder_tree(listed), PLACEHOLDER_HEADER
         ),

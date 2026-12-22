@@ -1,0 +1,100 @@
+# Which keys of the game's rules name the sounds that our rules play; read by tools/import/sounds_from_ini.py.
+# The reasons are in docs/design/importers.md ("Sounds").
+#
+# [[voice]] rows give the phrases a type speaks under `name` in its voice set: those of the first of `keys`
+# whose sound has files. A row's `optional` phrase is left out where none has, unless the type's actor speaks
+# it; without it then, or without any other, a type keeps our voice.
+# [[shared]] rows set `field` of every actor's `trait` to the sound that [`section`]'s key `ini` names. A
+# `single` field of the engine's holds one file.
+
+[[voice]]
+name = "Select"
+keys = ["VoiceSelectEnslaved", "VoiceSelect"]
+
+[[voice]]
+name = "Move"
+keys = ["VoiceMove", "VoiceSelect"]
+
+[[voice]]
+name = "Attack"
+keys = ["VoiceAttack", "VoiceMove", "VoiceSelect"]
+
+[[voice]]
+name = "SpecialAttack"
+keys = ["VoiceSpecialAttack", "VoiceAttack", "VoiceMove", "VoiceSelect"]
+
+[[voice]]
+name = "Action"
+keys = ["VoiceCapture", "VoiceSpecialAttack", "VoiceAttack", "VoiceMove", "VoiceSelect"]
+
+[[voice]]
+name = "Deploy"
+keys = ["VoiceDeploy", "VoiceMove", "VoiceSelect"]
+
+[[voice]]
+name = "Feedback"
+keys = ["VoiceFeedback"]
+optional = true
+
+[[voice]]
+name = "Build"
+keys = ["CreateSound"]
+optional = true
+
+[[voice]]
+name = "Die"
+keys = ["DieSound", "VoiceCrashing", "CrashingSound"]
+optional = true
+
+[[shared]]
+section = "AudioVisual"
+ini = "YuriMindControlSound"
+trait = "MindController"
+field = "Sounds"
+
+[[shared]]
+section = "AudioVisual"
+ini = "MindClearedSound"
+trait = "MindControllable"
+field = "RevokeControlSounds"
+
+[[shared]]
+section = "AudioVisual"
+ini = "EnterGrinderSound"
+trait = "Grinder"
+field = "Sounds"
+
+[[shared]]
+section = "AudioVisual"
+ini = "PsychicDominatorActivateSound"
+trait = "PsychicDominatorPower"
+field = "LaunchSound"
+single = true
+
+[[shared]]
+section = "AudioVisual"
+ini = "PsychicDominatorActivateSound"
+trait = "PsychicDominatorPower"
+field = "IncomingSound"
+single = true
+
+[[shared]]
+section = "AudioVisual"
+ini = "GeneticMutatorActivateSound"
+trait = "DetonateWeaponPower"
+field = "LaunchSound"
+single = true
+
+[[shared]]
+section = "AudioVisual"
+ini = "GeneticMutatorActivateSound"
+trait = "DetonateWeaponPower"
+field = "IncomingSound"
+single = true
+
+[[shared]]
+section = "AudioVisual"
+ini = "PsychicRevealActivateSound"
+trait = "SpawnActorPower@psychicreveal"
+field = "LaunchSound"
+single = true

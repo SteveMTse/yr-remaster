@@ -213,6 +213,9 @@ yappet:
 		ChargeInterval: 7500
 		Name: actor-nairon.grantexternalconditionpower-ironcurtain-name
 		Description: actor-yappet.power-description
+		DetectedSpeechNotification: PsychicDominatorDetected
+		EndChargeSpeechNotification: PsychicDominatorReady
+		SelectTargetSpeechNotification: SelectTarget
 		DisplayTimerRelationships: Ally, Neutral, Enemy
 		DisplayRadarPing: True
 		PauseOnCondition: lowpower
@@ -409,6 +412,11 @@ yagntc:
 		ChargeInterval: 7500
 		Name: actor-nairon.grantexternalconditionpower-ironcurtain-name
 		Description: actor-yagntc.power-description
+		DetectedSpeechNotification: GeneticMutatorDetected
+		EndChargeSpeechNotification: GeneticMutatorReady
+		SelectTargetSpeechNotification: SelectTarget
+		LaunchSpeechNotification: GeneticMutatorActivated
+		IncomingSpeechNotification: GeneticMutatorActivated
 		DisplayTimerRelationships: Ally, Neutral, Enemy
 		DisplayRadarPing: True
 		PauseOnCondition: lowpower
@@ -447,6 +455,7 @@ napsis:
 		ChargeInterval: 3750
 		Name: csf-name-spyp
 		Description: actor-napsis-psychicreveal.description
+		SelectTargetSpeechNotification: SelectTarget
 		Actor: camera.psychicreveal
 		LifeTime: 150
 		EffectImage: moveflsh

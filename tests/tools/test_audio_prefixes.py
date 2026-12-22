@@ -24,24 +24,24 @@ def _parse(path: pathlib.Path) -> list[YamlNode]:
 
 
 def _files(section: str) -> list[pathlib.Path]:
-    """The files that a list of the mod's manifest names, each `mod|path` as its path in the repository."""
+    """The hand-written files that a list of the mod's manifest names, each `mod|path` as its path in the
+    repository. The imported ones hold the game's values, name no country, and are missing wherever the import
+    hasn't run, as in CI's Python job."""
     (node,) = [node for node in _parse(MANIFEST) if node.key == section]
     mods = {"ra2": REPO_ROOT / "mods" / "ra2", "yr": REPO_ROOT / "mods" / "yr"}
     files = []
     for entry in node.children:
         mod, _, relative = entry.key.partition("|")
-        files.append(mods[mod] / relative)
+        if "imported" not in pathlib.PurePosixPath(relative).parts:
+            files.append(mods[mod] / relative)
     return files
 
 
 def _countries() -> set[str]:
     """The internal names of the countries a player may take: every faction of the rules but those that pick
-    one of the others at random. Only the hand-written rules define factions: the imported ones hold the
-    game's values, and are missing wherever the import hasn't run, as in CI's Python job."""
+    one of the others at random."""
     countries = set()
     for path in _files("Rules"):
-        if "imported" in path.relative_to(REPO_ROOT).parts:
-            continue
         for actor in _parse(path):
             for trait in actor.children:
                 fields = {field.key: field.value for field in trait.children}

@@ -9,8 +9,8 @@ pcv:
 		IntoActor: yacnst
 
 # Yuri light tank: the Rhino tank's kind, for the Yuri side, with a gun of its own. Its name, cost, health, armor,
-# speeds and sight are the Rhino's until the rules import replaces them with the original's; its turret's place and
-# its voice stay the Rhino's until M5.
+# speeds and sight are the Rhino's until the rules import replaces them with the original's; its turret's place
+# stays the Rhino's.
 ltnk:
 	Inherits: htnk
 	Buildable:
@@ -167,7 +167,7 @@ smin:
 # Yuri hover transport: upstream's amphibious transport's kind, for the Yuri side. It carries what that transport
 # carries, over land and water, and crushes infantry in its way, as the robot tank does on the same locomotor. Its
 # name, cost, health, armor, speed and sight are the amphibious transport's until the rules import replaces them with
-# the original's, and its voice until M5.
+# the original's; the sound import gives it its voice.
 yhvr:
 	Inherits: lcrf
 	Buildable:
@@ -178,7 +178,7 @@ yhvr:
 # Gattling tank: the Rhino tank's kind, for the Yuri side, whose gattling gun fires at ground and air from its turret
 # and spins up while it fires (docs/design/gattling.md). Its four armaments, ground and air for each rank, and its
 # gattling's one stage stand in for the stages the rules import writes (D-101). Its name, cost, health, armor, speeds
-# and sight are the Rhino's until the import replaces them with the original's, and its voice until M5.
+# and sight are the Rhino's until the import replaces them with the original's.
 ytnk:
 	Inherits: htnk
 	Inherits@AUTOTARGET: ^AutoTargetAllAssaultMove
@@ -220,7 +220,7 @@ ytnk:
 # Magnetron: the Rhino tank's kind, for the Yuri side, whose tractor beam lifts an enemy vehicle off the ground and
 # draws it in, and whose wave harms buildings (docs/design/tractor-beam.md). Its name, cost, health, armor, speeds
 # and sight are the Rhino's, and its weapons' numbers placeholders, until the rules import replaces them with the
-# original's; its voice stays the Rhino's until M5.
+# original's.
 tele:
 	Inherits: htnk
 	Buildable:
@@ -295,7 +295,7 @@ cmisl:
 # The chaos drone: a drone whose gas sends the units around it berserk (docs/design/berserk-gas.md). It bursts its gas
 # at its own cell when an enemy comes within its reach, and at once when deployed, as often as the gas reloads. Its
 # name, cost, health, armor, speeds and sight are the terror drone's until the rules import replaces them with the
-# original's, and so is its voice until M5 maps the original's sounds.
+# original's.
 caos:
 	Inherits: ^Vehicle
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
@@ -345,8 +345,7 @@ caos:
 # Floating disc: a hovering craft that the war factory builds, as upstream's Kirov is (D-127). Its laser hits units,
 # aircraft and buildings it can't drain; over a building the rules import marks drainable, its drain takes power or
 # money from the building's owner (docs/design/disc-drain.md). Its name is the Kirov's and its numbers ours until the
-# rules import replaces them with the original's; its voice is the Soviet vehicles' until M5 maps the original's
-# sounds.
+# rules import replaces them with the original's.
 disk:
 	Inherits: ^Aircraft
 	Inherits@AUTOTARGET: ^AutoTargetAllAssaultMove
@@ -418,6 +417,6 @@ disk:
 		Weapon: UnitExplode
 	Voiced:
 		VoiceSet: SovietVehicleVoice
-	# The vehicles' voice has no death cry, which aircraft have; M5 gives the disc its own voice.
+	# The vehicles' voice has no death cry, which aircraft have; the sounds import gives the disc a voice of its own.
 	-DeathSounds:
 	HitShape:

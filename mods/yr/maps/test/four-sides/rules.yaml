@@ -1,0 +1,5 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, four-sides.lua
+	MissionData:
+		Briefing: Four bots, among them every side, fight until one is left. Runs by itself and writes its results to lua.log.

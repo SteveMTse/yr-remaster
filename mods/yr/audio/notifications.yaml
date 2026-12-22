@@ -1,5 +1,25 @@
-# A Yuri player hears the Soviet announcer until M5 maps the original's sounds: without a prefix for the player's
-# country, the engine looks for a file that doesn't exist and plays nothing.
+# The Yuri side's announcer, and what Yuri's Revenge announces beside Red Alert 2's events.
 Speech:
 	Prefixes:
-		yuri: csof
+		yuri: cyur
+	Notifications:
+		# Upstream has these two the wrong way round.
+		BuildingOffline: 060
+		BuildingOnline: 061
+		PsychicDominatorDetected: 125
+		PsychicDominatorReady: 127
+		GeneticMutatorDetected: 128
+		GeneticMutatorActivated: 129
+		GeneticMutatorReady: 130
+		ForceShieldReady: 132
+		ForceShieldActivated: 133
+		HospitalCaptured: 134
+		MachineShopCaptured: 135
+		AirfieldCaptured: 136
+		SecretLabCaptured: 137
+		OilRefineryCaptured: 138
+		RepairFacilityCaptured: 139
+		ParatroopersReady: 150
+		# The Yuri announcer's files are one off here.
+		YuriParatroopersReady: 151
+		SpyPlaneReady: 153

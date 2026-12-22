@@ -26,7 +26,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `SHK` | Nod | Y | — | M5 | upstream; values imported |
 | `ENGINEER` | GDI | Y | — | M5 | upstream; values imported |
 | `JUMPJET` | GDI | Y | — | M5 | upstream; values imported |
-| `GHOST` | GDI | Y | — | M5 | upstream; values imported |
+| `GHOST` | GDI | Y | — | M5 | done; test map `countries`; values imported |
 | `YURI` | GDI, Nod, ThirdSide | Y | moves to the Yuri side in YR; mind control exists upstream | M4 | done, test maps `mind-control`, `yuri-units` and `yuri-only` |
 | `IVAN` | Nod | Y | — | M5 | upstream; values imported |
 | `DESO` | Nod | Y | — | M5 | upstream; values imported |
@@ -35,7 +35,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CIV2` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CIV3` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CTECH` | GDI, Nod, ThirdSide | N | civilian infantry; a building's crew may hold one | M5 | missing; M5c brings it with the buildings' crews, and M7's map importer places it (D-133) |
-| `WEEDGUY` | GDI | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
+| `WEEDGUY` | GDI | N | — | M5 | skip; no player builds it, and no map of the campaign places it |
 | `CLEG` | GDI | Y | YR: temporal erase; upstream only damages and freezes | M3 | done; test maps `chrono`, `chrono-hold` |
 | `SPY` | GDI | Y | — | M5 | upstream; values imported |
 | `CCOMAND` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
@@ -68,10 +68,10 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `JOSH` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `YENGINEER` | ThirdSide | N | Yuri engineer, as the Soviet one | M4 | done, test maps `yuri-units` and `yuri-only` |
 | `GGI` | GDI | N | deploys to switch weapons | M3 | done; test map `guardian` |
-| `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | partial: done, test map `yuri-infantry`; its voice and its blast's sound in M5 |
+| `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | done, test map `yuri-infantry` |
 | `BORIS` | Nod | N | hero: flare marks a target for an air strike; immune to mind control | M3 | done; test maps `boris`, `boris-fog`, `fortress` |
-| `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | partial: done, test maps `brute` and `genetic-mutation`; its voice in M5 |
-| `VIRUS` | ThirdSide | N | sniper whose kills leave a poison cloud | M4 | partial: done, test map `virus-cloud`; its sounds in M5 |
+| `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | done, test maps `brute` and `genetic-mutation` |
+| `VIRUS` | ThirdSide | N | sniper whose kills leave a poison cloud | M4 | done, test map `virus-cloud` |
 | `CLNT` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
 | `ARND` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
 | `STLN` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
@@ -82,10 +82,10 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `LUNR` | Nod | N | jumpjet infantry; not buildable in skirmish, so missions only | M7–M10 | missing |
 | `DNOA` | Nod, ThirdSide | N | mission creature, melee | M7–M10 | missing |
 | `DNOB` | Nod, ThirdSide | N | mission creature, melee | M7–M10 | missing |
-| `SLAV` | ThirdSide | N | slave miner's workers: gather ore, freed when the miner dies | M4 | partial: done, test maps `slave-miner`, `slave-miner-hands` and `slave-miner-seek`; its voice in M5 |
+| `SLAV` | ThirdSide | N | slave miner's workers: gather ore, freed when the miner dies | M4 | done, test maps `slave-miner`, `slave-miner-hands` and `slave-miner-seek` |
 | `WWLF` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
-| `YDOG` | ThirdSide | N | dog from a captured Soviet barracks | M4 | partial: done, test map `yuri-infantry`; its own voice and sounds in M5 |
-| `YADOG` | ThirdSide | N | dog from a captured Allied barracks | M4 | partial: done, test map `yuri-infantry`; its own voice and sounds in M5 |
+| `YDOG` | ThirdSide | N | dog from a captured Soviet barracks | M4 | done, test map `yuri-infantry` |
+| `YADOG` | ThirdSide | N | dog from a captured Allied barracks | M4 | done, test map `yuri-infantry` |
 
 ## Vehicles (80 types)
 
@@ -101,35 +101,35 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `WINI` | Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `PICK` | Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `MTNK` | GDI | Y | — | M5 | upstream; values imported |
-| `HORV` | Nod | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
+| `HORV` | Nod | N | — | M5 | skip; no player builds it, and no map of the campaign places it |
 | `TRUCKA` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `TRUCKB` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CARRIER` | GDI | Y | — | M5 | upstream; values imported |
 | `V3` | Nod | N | artillery that launches a missile actor (spawner) | M3 | done; test map `v3` |
 | `ZEP` | Nod | Y | — | M5 | upstream; values imported |
 | `DRON` | Nod | Y | YR: infects vehicles; upstream only leaps like a dog | M3 | done; test map `drone` |
-| `HTK` | Nod | Y | — | M5 | upstream; values imported |
+| `HTK` | Nod | Y | — | M5 | done, with its elite weapon; test map `armaments`; values imported |
 | `DEST` | GDI | Y | — | M5 | upstream; values imported |
 | `SUB` | Nod | Y | — | M5 | upstream; values imported |
-| `AEGIS` | GDI | Y | — | M5 | upstream; values imported |
+| `AEGIS` | GDI | Y | — | M5 | done, with its elite weapon; test map `armaments`; values imported |
 | `LCRF` | GDI | Y | — | M5 | upstream; values imported |
 | `DRED` | Nod | N | ship that launches missile actors (spawner) | M3 | done; test map `dreadnought` |
-| `SHAD` | GDI | Y | — | M5 | upstream; values imported |
-| `SQD` | Nod | Y | — | M5 | upstream; values imported |
-| `DLPH` | GDI | Y | — | M5 | upstream; values imported |
+| `SHAD` | GDI | Y | — | M5 | done, with its elite weapon; test map `armaments`; values imported |
+| `SQD` | Nod | Y | — | M5 | done, with its elite weapon; test map `armaments`; values imported |
+| `DLPH` | GDI | Y | — | M5 | done, with its elite weapon; test map `armaments`; values imported |
 | `SMCV` | Nod | Y | — | M5 | upstream; values imported |
 | `TNKD` | GDI | Y | — | M5 | upstream; values imported |
-| `HOWI` | GDI | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
+| `HOWI` | GDI | N | — | M5 | skip; no player builds it, and no map of the campaign places it |
 | `TTNK` | Nod | Y | — | M5 | upstream; values imported |
-| `HIND` | Nod | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
+| `HIND` | Nod | N | — | M5 | skip; no player builds it, and no map of the campaign places it |
 | `LTNK` | ThirdSide | N | Yuri light tank, no new mechanics | M4 | done, test maps `yuri-units` and `yuri-only` |
-| `CMON` | GDI | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
+| `CMON` | GDI | N | — | M5 | skip; no player builds it, and no map of the campaign places it |
 | `CMIN` | GDI | Y | — | M5 | upstream; values imported |
 | `SREF` | GDI | Y | — | M5 | upstream; values imported |
-| `XCOMET` | GDI | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
-| `HYD` | Nod | Y | — | M5 | upstream; values imported |
+| `XCOMET` | GDI | N | — | M5 | skip; no player builds it, and no map of the campaign places it |
+| `HYD` | Nod | Y | — | M5 | done, with its elite weapon; test map `armaments`; values imported |
 | `MGTK` | GDI | Y | — | M5 | upstream; values imported |
-| `FV` | GDI | Y | — | M5 | upstream; values imported |
+| `FV` | GDI | Y | — | M5 | partial: Yuri and his Prime give it no weapon; test map `armaments`; values imported |
 | `DeathDummy` | — | N | engine helper type, not a unit | — | skip |
 | `VLAD` | Nod, ThirdSide | N | mission variant of the Soviet missile ship | M7–M10 | missing |
 | `DTRUCK` | Nod | Y | — | M5 | upstream; values imported |
@@ -148,21 +148,21 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CDEST` | GDI | Y | — | M5 | upstream; values imported |
 | `YHVR` | ThirdSide | N | Yuri amphibious hover transport | M4 | done, test maps `yuri-units` and `yuri-only` |
 | `PCV` | ThirdSide | N | Yuri MCV: deploys into the Yuri construction yard | M4 | done, test maps `yuri-base`, `yuri-units` and `yuri-only` |
-| `SMIN` | ThirdSide | N | slave miner: deploys into a refinery, owns and respawns slaves | M4 | partial: done, test maps `slave-miner`, `slave-miner-hands`, `slave-miner-seek`, `yuri-units` and `yuri-only`; the AI's count in M5 |
-| `SMON` | ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
+| `SMIN` | ThirdSide | N | slave miner: deploys into a refinery, owns and respawns slaves | M4 | done, test maps `slave-miner`, `slave-miner-hands`, `slave-miner-seek`, `yuri-units` and `yuri-only`; bots, `yuri-bot` |
+| `SMON` | ThirdSide | N | — | M5 | skip; no player builds it, and no map of the campaign places it |
 | `YCAB` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | partial: done, test map `gattling`; its voice in M5 |
+| `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | done, test map `gattling` |
 | `BFRT` | GDI | N | open-topped transport whose passengers fire out | M3 | done; test map `fortress` |
-| `TELE` | ThirdSide | N | tractor beam lifts and drags vehicles | M4 | partial: done, test map `tractor-beam`; its voice and its beams' look in M5, which also compares how close it draws a vehicle, whether a held one fires and what a fall does (`design/tractor-beam.md`) |
-| `CAOS` | ThirdSide | N | deploys a gas that makes units attack anything | M4 | partial: done, test map `berserk-gas`; its voice in M5 |
+| `TELE` | ThirdSide | N | tractor beam lifts and drags vehicles | M4 | partial: done, test map `tractor-beam`; its beams' look is ours; M5's comparison left open how close it draws a vehicle, whether a held one fires and what a fall does (`design/tractor-beam.md`) |
+| `CAOS` | ThirdSide | N | deploys a gas that makes units attack anything | M4 | done, test map `berserk-gas` |
 | `DDBX` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `BCAB` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | partial: done, test map `boomer`; its voice in M5 |
+| `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | done, test map `boomer` |
 | `SCHP` | Nod | N | helicopter that deploys into ground artillery | M3 | done; test map `chopper` |
 | `JEEP` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `MIND` | ThirdSide | N | mind-controls several units; overload damages itself | M4 | done, test maps `mind-control`, `yuri-units` and `yuri-only` |
-| `DISK` | ThirdSide | N | hover craft that drains power and money | M4 | partial: done, test map `disc-drain`; its voice, its sounds, its flight's own numbers and its laser's ring of light in M5 |
-| `UTNK` | Nod | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
+| `DISK` | ThirdSide | N | hover craft that drains power and money | M4 | partial: done, test map `disc-drain`; its flight's own numbers and its laser's ring of light are ours |
+| `UTNK` | Nod | N | — | M5 | skip; no player builds it, and no map of the campaign places it |
 | `ROBO` | GDI | N | unmanned tank, disabled without its powered control center | M3 | done; test map `robot` |
 | `YDUM` | — | N | listed without rules; nothing to build | — | skip |
 | `SCHD` | Nod | N | deployed state of the deployable helicopter | M3 | done; test map `chopper` (`schp`'s landed form, D-035) |
@@ -177,13 +177,13 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | ID | Owner sides | Upstream | Mechanics needed | Milestone | Status |
 | --- | --- | --- | --- | --- | --- |
 | `APACHE` | — | N | listed without rules; nothing to build | — | skip |
-| `ORCA` | GDI | Y | — | M5 | upstream; values imported |
+| `ORCA` | GDI | Y | — | M5 | done, with its elite weapon; test map `armaments`; values imported |
 | `HORNET` | GDI | Y | — | M5 | upstream; values imported |
 | `V3ROCKET` | Nod | N | missile actor launched by the V3 artillery | M3 | done; test map `v3` |
 | `ASW` | GDI | Y | — | M5 | upstream; values imported |
 | `DMISL` | Nod | N | missile actor launched by the missile ship | M3 | done; test map `dreadnought` |
 | `PDPLANE` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
-| `BEAG` | GDI | Y | — | M5 | upstream; values imported |
+| `BEAG` | GDI | Y | — | M5 | done, with its elite weapon; test map `armaments`; values imported |
 | `CARGOPLANE` | GDI, Nod, ThirdSide | N | transport plane of the paradrop powers | M5 | missing |
 | `BPLN` | GDI, Nod, ThirdSide | N | strike plane called by the hero's flare | M3 | done; test maps `boris`, `boris-fog` |
 | `SPYP` | GDI, Nod, ThirdSide | N | plane of the reveal power | M3 | done; test map `spyplane` |
@@ -211,7 +211,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `NAREFN` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `NAWALL` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CAHSE07` | — | Y | — | M5 | upstream; values imported |
-| `NAPSIS` | GDI, Nod, ThirdSide | Y | psychic sensor reveals attack orders | M4 | partial: done, test map `psychic-reveal`; the warning of an enemy nuclear missile with M5's superweapon warnings |
+| `NAPSIS` | GDI, Nod, ThirdSide | Y | psychic sensor reveals attack orders | M4 | done, test map `psychic-reveal`; every player hears of an enemy's missile, sensor or not (`announcements.md`) |
 | `CASYDN01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `NALASR` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `NASAM` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
@@ -240,7 +240,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CITY04` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CITY05` | — | Y | — | M5 | upstream; values imported |
 | `CITY06` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAHOSP` | — | Y | — | M5 | upstream; values imported |
+| `CAHOSP` | — | Y | — | M5 | done; test map `tech-buildings`; values imported |
 | `INGALITE` | — | Y | — | M5 | upstream; values imported |
 | `INYELWLAMP` | — | Y | — | M5 | upstream; values imported |
 | `INPURPLAMP` | — | Y | — | M5 | upstream; values imported |
@@ -249,11 +249,11 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `TESLA` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `NAMISL` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `ATESLA` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
-| `CAMACH` | — | N | tech building: repairs the owner's vehicles | M5 | missing |
+| `CAMACH` | — | N | tech building: repairs the owner's vehicles | M5 | done; test map `tech-buildings` |
 | `TSTLAMP` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CASYDN03` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `AMMOCRAT` | — | Y | — | M5 | upstream; values imported |
-| `GAGREEN` | GDI, Nod, ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
+| `GAGREEN` | GDI, Nod, ThirdSide | N | — | M5 | skip; no player builds it, and no map of the campaign places it |
 | `NAYARD` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `GASPYSAT` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `GAGAP` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
@@ -262,8 +262,8 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `GAPILL` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `NAFLAK` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CAOUTP` | — | Y | — | M5 | upstream; values imported |
-| `CATHOSP` | — | Y | — | M5 | upstream; values imported |
-| `CAAIRP` | — | Y | — | M5 | upstream; values imported |
+| `CATHOSP` | — | Y | — | M5 | done, as `CAHOSP`; values imported |
+| `CAAIRP` | — | Y | — | M5 | done, with the Yuri side's drop; test map `tech-buildings`; values imported |
 | `CAOILD` | — | Y | — | M5 | upstream; values imported |
 | `NACLON` | GDI, Nod, ThirdSide | Y | cloning vats: a copy of each trained infantry | M4 | done, test map `yuri-vats` |
 | `GAOREP` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
@@ -499,16 +499,16 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YAWEAP` | GDI, Nod, ThirdSide | N | Yuri factory | M4 | done, test maps `yuri-base`, `yuri-units` and `yuri-only` |
 | `YAYARD` | GDI, Nod, ThirdSide | N | Yuri naval yard | M4 | done; test maps `yuri-base`, `yuri-units`, `yuri-only` and `ship-repair` |
 | `YADEPT` | GDI, Nod, ThirdSide | N | repair depot; never buildable | — | skip |
-| `YATECH` | GDI, Nod, ThirdSide | N | Yuri tech center; carries the shield power | M4 | partial: done, test maps `yuri-base` and `yuri-only`; the stolen technology its spy gives, in M5 |
+| `YATECH` | GDI, Nod, ThirdSide | N | Yuri tech center; carries the shield power | M4 | done, test maps `yuri-base`, `yuri-only` and, for the stolen technology its spy gives, `countries` |
 | `GAFWLL` | GDI, Nod, ThirdSide | N | Yuri wall | M4 | done, test maps `yuri-base` and `yuri-only` |
 | `YAGGUN` | GDI, Nod, ThirdSide | N | gattling defence: fire rate rises while firing | M4 | done; test map `gattling` |
 | `YAPSYT` | GDI, Nod, ThirdSide | N | defence that mind-controls attackers | M4 | done, test maps `mind-control`, `yuri-base` and `yuri-only` |
 | `NAINDP` | GDI, Nod, ThirdSide | N | Soviet plant that lowers vehicle costs | M3 | done; test map `plant` |
 | `YAGRND` | GDI, Nod, ThirdSide | N | recycles units into money | M4 | done, test maps `grinder`, `grinder-orders`, `yuri-base` and `yuri-only` |
-| `YAGNTC` | GDI, Nod, ThirdSide | N | power: turns infantry in an area into melee units | M4 | partial: done, test map `genetic-mutation`; the AI's use in M5 |
-| `CASLAB` | — | N | tech building: unlocks a random unit for the owner | M5 | missing |
+| `YAGNTC` | GDI, Nod, ThirdSide | N | power: turns infantry in an area into melee units | M4 | done, test map `genetic-mutation` |
+| `CASLAB` | — | N | tech building: unlocks a random unit for the owner | M5 | done; test map `tech-buildings` |
 | `CATIME` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `YAPPET` | GDI, Nod, ThirdSide | N | power: mind-controls everything in an area | M4 | partial: done, test maps `psychic-dominator`, `yuri-base` and `yuri-only`; the AI's use in M5 |
+| `YAPPET` | GDI, Nod, ThirdSide | N | power: mind-controls everything in an area | M4 | done, test maps `psychic-dominator`, `yuri-base` and `yuri-only` |
 | `CALOND04` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CALOND05` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CALOND06` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
@@ -535,7 +535,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CASANF04` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CASANF05` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CASEAT01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `NATBNK` | GDI, Nod, ThirdSide | N | tank bunker: a vehicle enters, gets armour and fires out | M4 | partial: done, test map `tank-bunker`; its walls' speed and sounds in M5, which also compares the armour inside (`design/tank-bunker.md`) |
+| `NATBNK` | GDI, Nod, ThirdSide | N | tank bunker: a vehicle enters, gets armour and fires out | M4 | partial: done, test map `tank-bunker`; the armour inside is not compared (`design/tank-bunker.md`) |
 | `GAGATE_A` | GDI | Y | — | M5 | upstream; values imported |
 | `CASANF09` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CASANF10` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
@@ -551,7 +551,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YAPPPT` | — | N | garrisonable mission structure | M7–M10 | missing |
 | `GAROBO` | GDI, Nod, ThirdSide | N | control center the robot tanks need | M3 | done; test map `robot` |
 | `YAREFN` | GDI, Nod, ThirdSide | N | deployed slave miner: refinery that owns slaves | M4 | done, test maps `slave-miner`, `slave-miner-hands`, `slave-miner-seek`, `yuri-base` and `yuri-only` |
-| `YAROCK` | GDI, Nod, ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
+| `YAROCK` | GDI, Nod, ThirdSide | N | — | M5 | skip; no player builds it, and no map of the campaign places it |
 | `NABNKR` | GDI, Nod, ThirdSide | N | garrisonable bunker | M3 | done; test map `bunker` |
 | `CASANF15` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CASANF16` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
@@ -562,7 +562,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CAURB01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CAURB02` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CAURB03` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `CAPOWR` | — | N | tech building: gives the owner power | M5 | missing |
+| `CAPOWR` | — | N | tech building: gives the owner power | M5 | done; test map `tech-buildings` |
 | `CALA07` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CAEGYP06` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `CALA08` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
@@ -607,11 +607,11 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `ChronoWarpSpecial` | — | N | chronoshift power, second step | M3 | done; test map `chronosphere` |
 | `ParaDropSpecial` | — | N | paratroopers power (engine has one) | M3 | done; test map `paradrop` |
 | `AmericanParaDropSpecial` | — | N | country bonus paratroopers | M3 | done; test map `paradrop` |
-| `PsychicDominatorSpecial` | — | N | area mind control power | M4 | partial: done, test map `psychic-dominator`; its warnings and sounds in M5 |
+| `PsychicDominatorSpecial` | — | N | area mind control power | M4 | done, test map `psychic-dominator` |
 | `SpyPlaneSpecial` | — | N | reveal power flown by a plane | M3 | done; test map `spyplane` |
-| `GeneticConverterSpecial` | — | N | area infantry conversion power | M4 | partial: done, test map `genetic-mutation`, in the explosion mode (D-090); the AI's use in M5 |
+| `GeneticConverterSpecial` | — | N | area infantry conversion power | M4 | done, test map `genetic-mutation`, in the explosion mode (D-090) |
 | `ForceShieldSpecial` | — | N | short invulnerability for buildings in an area | M3 | done; test map `forceshield` |
-| `PsychicRevealSpecial` | — | N | area reveal power | M4 | partial: done, test map `psychic-reveal`; the AI's use in M5 |
+| `PsychicRevealSpecial` | — | N | area reveal power | M4 | done, test map `psychic-reveal` |
 
 ## Countries (14 types)
 

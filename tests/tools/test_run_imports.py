@@ -73,13 +73,16 @@ def test_placeholders_are_valid_and_never_overwrite(tmp_path: pathlib.Path) -> N
         ftl,
         imported / "rules" / "imported" / "values.yaml",
         imported / "weapons" / "imported" / "values.yaml",
+        imported / "audio" / "imported" / "voices.yaml",
+        imported / "rules" / "imported" / "sounds.yaml",
+        imported / "weapons" / "imported" / "sounds.yaml",
         sequences,
         structures,
         imported / "sequences" / "imported" / "effects.yaml",
         imported / "uibits" / "imported" / "flags.png",
         imported / "uibits" / "imported" / "radar-yuri.png",
     ]
-    for path in written[:3]:
+    for path in written[:6]:
         # Fluent and MiniYaml both read lines starting with "#" as comments.
         assert all(line.startswith("#") for line in path.read_text(encoding="utf-8").splitlines())
 

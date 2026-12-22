@@ -12,7 +12,7 @@
 [[explained]]
 verdict = "unmapped"
 keys = ["Voice*", "*Sound*", "Report"]
-reason = "Voices and sounds are our audio rules', hand-written from upstream's; M5d brings the game's warnings and the sounds the part plan names."
+reason = "Voices and sounds come from an import of their own, sounds_from_ini.py, for the keys that sounds.toml names; the others' are upstream's."
 
 [[explained]]
 verdict = "unmapped"
@@ -36,7 +36,7 @@ keys = [
 	"DefaultToGuardArea", "CloseRange", "CanPassiveAquire", "CanRetaliate", "OpportunityFire",
 	"DistributedFire", "VHPScan",
 ]
-reason = "The game's AI, scoring and idle-targeting hints; our units use OpenRA's targeting and our bots OpenRA's bot modules (M5e, M5f)."
+reason = "The game's AI, scoring and idle-targeting hints; our units use OpenRA's targeting and our bots OpenRA's bot modules and two of ours (`docs/design/bots.md`)."
 
 [[explained]]
 verdict = "unmapped"
@@ -180,4 +180,4 @@ reason = "What a support power is and when it may fire: our power traits, chosen
 verdict = "unmapped"
 subject = "(power sections)"
 keys = ["FlashSidebarTabFrames", "Range", "LineMultiplier", "ShowTimer"]
-reason = "How a support power is aimed, timed on screen and announced: M5d brings the timers and the warnings; the cursor and its range are our power traits'."
+reason = "How a support power is aimed, timed on screen and announced: the engine's timers and our announcements (`docs/design/announcements.md`); the cursor and its range are our power traits'."

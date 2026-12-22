@@ -100,7 +100,19 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
       ([design](design/civilian-garrisons.md), D-139); test maps `garrison` and `bunker`
 - [x] M5c: a weapon refuses the armors that it can't harm, and the brute's second blow
       ([design](design/weapons-by-armor.md), D-140); test map `brute`
-- [ ] M5c: the rest of the values, countries and tech buildings; M5d to M5f
+- [x] M5c: tech buildings and secret labs ([design](design/tech-buildings.md), D-141), each type's
+      prerequisites, and the weapons that upstream's units lack; test maps `tech-buildings`, `countries`
+      and `armaments`
+- [x] M5d: the superweapons' announcements, the Yuri side's announcer, and the import of voices and
+      sounds ([design](design/announcements.md), D-142)
+- [x] Build times (D-144) and speeds over land (D-145) from the game's rules, and the buildings'
+      animations at the art rules' rate
+- [x] M5e and M5f: three bots that use every side's units, powers and tech buildings, with modules for
+      the slave miner and the grinder, and engine patches 0051 and 0052, which have them aim powers where
+      they found something and count slave miners on the drive ([design](design/bots.md), D-143, D-146,
+      D-148); test maps `bots`, `yuri-bot` and `four-sides`
+- [x] M5c to M5f: four rounds of review, and the [report](reports/M5.md)
+- [ ] Wenbo's two skirmishes; his notes become issues
 
 ## M4e tasks
 

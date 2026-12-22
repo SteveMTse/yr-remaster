@@ -2,8 +2,7 @@
 # still while they rest and tilt on its deck, and launches again as it rebuilds them. A player's dreadnought never
 # picks a target by itself; a computer player's does.
 # Its name, cost, health, armor, speeds and sight are upstream's Sea Scorpion's, and its load a placeholder, until the
-# rules import replaces them with the original's. The missiles' places on its deck are placeholders until M5 reads the
-# original's firing positions.
+# rules import replaces them with the original's. The missiles' places on its deck are ours.
 dred:
 	Inherits: ^Ship
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove

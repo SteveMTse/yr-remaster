@@ -39,7 +39,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from output_paths import OutputPathError, check_output_path
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-GAME_FILES = ("rulesmd.ini", "artmd.ini", "rules.ini", "art.ini", "ra2md.csf")
+GAME_FILES = ("rulesmd.ini", "artmd.ini", "soundmd.ini", "rules.ini", "art.ini", "ra2md.csf")
 
 
 class ExtractError(RuntimeError):

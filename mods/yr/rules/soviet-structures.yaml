@@ -90,6 +90,8 @@ naradr:
 		ChargeInterval: 3750
 		Name: csf-name-spyp
 		Description: actor-naradr-spyplane.description
+		EndChargeSpeechNotification: SpyPlaneReady
+		SelectTargetSpeechNotification: SelectTarget
 		UnitType: spyp
 		CameraActor: camera.spyplane
 		CameraRemoveDelay: 150

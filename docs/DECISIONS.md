@@ -2540,6 +2540,30 @@ which hurt soldiers walk, gives way. Rejected: a second actor for each item a la
 which would list the game's own choice in our rules and split what the item is known by.
 Consequences: upstream's order that sends a soldier to a hospital is gone.
 
+## D-142 — Voices and sounds come from an import of their own (2026-12-21, M5)
+Context: upstream's units speak with voice sets written by hand, and those that Yuri's Revenge
+added borrowed another unit's. The game's rules name each type's sounds, its sound list names
+each sound's files, and the announcer's files differ by side in their first letters.
+Decision: `sounds_from_ini.py` writes a voice set for every type whose actor speaks, each
+weapon's report, and the sounds that the rules name once for all, from a table that lists which
+key goes to which phrase or trait (`tools/import/sounds.toml`). The announcements are written by
+hand, as they are a relation between our traits and the game's events
+([announcements.md](design/announcements.md)). The Yuri side's announcer is a prefix.
+Rejected: more tables in the rules import, whose index and outputs are others.
+Consequences: a sound's volume, range and priority stay the engine's, which has no fields for
+them in a voice set.
+
+## D-143 — One bot in three difficulties, and modules of ours for the Yuri side (2026-12-21, M5)
+Context: upstream has one bot. It knew no tech building, fired two of the powers, and could count
+neither a slave miner, which is two actors in turn, nor use a grinder.
+Decision: three bots share one set of lists. The easy one's production is slower and the brutal
+one's ore worth more. The engine's modules take tech buildings and aim every power that takes one
+cell, a lint checks the names of the powers' orders, and two modules of ours keep the number of
+slave miners and send taken units to the grinder ([bots.md](design/bots.md)).
+Rejected: a set of modules for each difficulty, which would repeat the long lists.
+Consequences: the bot between the easy and the brutal keeps upstream's type, `test`, which maps
+name. The chronosphere and the force shield stay unused by bots.
+
 ## D-144 — Build times come from the game's rules (2026-12-21, M5)
 Context: upstream sets one pace for everything by hand, thirds it in a shortage of power and
 speeds it up for further factories by a list of its own. The original's rules say each of these.
@@ -2560,3 +2584,34 @@ move so, and the import replaces their percentages. Which terrain a locomotor ma
 adds none, and where the original has 0 it leaves our speed.
 Rejected: a locomotor for each unit's own `SpeedType`, as upstream already has one for each that matters.
 Consequences: hovering units are slower on land than on water, as in the original.
+
+## D-146 — A bot aims its support powers where it has found something (2026-12-21, M5)
+Context: the engine's bot weighs the actors in each square of the map, then each position in the
+best square. The squares are in map coordinates, and the second step took one of cell coordinates
+from the same corner, which on an isometric grid is another part of the map. A power with a small
+radius, such as the iron curtain, was never fired at most of what the first step had found.
+Decision: engine patch 0051 has the second step walk the first one's square. On a rectangular grid
+nothing changes.
+Rejected: a copy of the module in our mod, 200 lines for a mistake of four; and wider radiuses, which
+would have the bot fire where the power reaches nothing.
+Consequences: the test map `bots` keeps its tanks in a part of the map that the old scan left out.
+
+## D-147 — Upstream's archive loader is corrected in place (2026-12-21, M5)
+Context: the loader of the game's sound archive writes a WAV header before each sound. For an
+uncompressed one it wrote the byte rate as eight bytes, not four, so the engine found no sound data and
+the game crashed as it played one. Upstream's rules name no uncompressed sound; our import does, and a
+game of four bots found it.
+Decision: a cast in `OpenRA.Mods.RA2/FileSystem/BagFile.cs`, worth offering upstream, with a test of ours.
+Rejected: leaving such sounds out of the import, which would silence a few weapons.
+Consequences: every sound of the archive can be played, the briefings' and maps' too.
+
+## D-148 — A bot counts slave miners on the drive as refineries (2026-12-21, M5)
+Context: the engine's base builder orders a refinery before anything else while its bot has too few, and
+counted only buildings of `RefineryTypes`. A slave miner is a building only while it is deployed. On a
+map with little ore the Yuri side's bot spent all its money on twenty slave miners and never built a war
+factory; the four-sided game showed it.
+Decision: engine patch 0052 counts every actor of those types, and our bots list both forms.
+Rejected: leaving the slave miner out of the list, since the engine then takes a bot to have no refinery
+at all and stops its units; a base builder of our own, a thousand lines for one count.
+Consequences: a bot may have no miner deployed for a while and still build on. The test map `yuri-bot`
+plays it.

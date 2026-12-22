@@ -132,7 +132,7 @@ bfrt:
 		MaxWeight: 5
 		LoadingCondition: notmobile
 		UnloadVoice: Move
-	# Upstream's ports for its garrisonable civilian building, until M5 reads the original's.
+	# Upstream's ports for its garrisonable civilian building, which no importer replaces.
 	AttackGarrisoned:
 		Voice: Attack
 		Armaments: opentopped

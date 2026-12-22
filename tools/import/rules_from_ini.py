@@ -1201,11 +1201,13 @@ def run_index(
     mod: str,
     dotnet: str,
     with_imported: bool = False,
+    without: tuple[str, ...] = (),
     run: Runner | None = None,
 ) -> str:
     """The engine's index of the mod's merged rules, as JSON: the hand-written ones alone, which the import
-    builds on, or with the values of the last import as well."""
-    command = ["--rules-json", *(["--with-imported"] if with_imported else [])]
+    builds on, or with the values of the last import as well, less those of the manifest's entries that
+    `without` names."""
+    command = ["--rules-json", *(["--with-imported", *without] if with_imported else [])]
     try:
         return utility_stdout(repo_root, mod, command, dotnet=dotnet, run=run)
     except UtilityError as error:
@@ -1218,10 +1220,13 @@ def load_index(
     mod: str,
     dotnet: str,
     with_imported: bool = False,
+    without: tuple[str, ...] = (),
     run: Runner | None = None,
 ) -> tuple[dict[str, Node], dict[str, Node]]:
     """The actors and weapons of the engine's index."""
-    return index_from_json(run_index(repo_root, mod=mod, dotnet=dotnet, with_imported=with_imported, run=run))
+    return index_from_json(
+        run_index(repo_root, mod=mod, dotnet=dotnet, with_imported=with_imported, without=without, run=run)
+    )
 
 
 def by_folded_name(nodes: dict[str, Node], what: str) -> dict[str, str]:
@@ -3494,7 +3499,7 @@ def _keep_warhead_type(tree: Tree, weapon_key: str, warhead_key: str, warhead_no
         _set_value(written.nodes, warhead_key, warhead_node.value)
 
 
-def _unit_weapon_aliases(
+def unit_weapon_aliases(
     rules: IniFile,
     mapping: Mapping,
     actors: dict[str, Node],
@@ -4042,7 +4047,7 @@ def import_rules(
         weapon_tree=weapon_tree,
         own=own or {},
     )
-    summary.unit_weapons = _unit_weapon_aliases(rules, mapping, actors, weapons, summary)
+    summary.unit_weapons = unit_weapon_aliases(rules, mapping, actors, weapons, summary)
     _import_weapons(
         rules,
         mapping,

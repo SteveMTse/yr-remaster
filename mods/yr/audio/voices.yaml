@@ -1,5 +1,7 @@
+# Our units' voices where the sound import (docs/design/announcements.md) gives them none.
+
 # Each side's engineer speaks with its own voice, whatever barracks built it and whoever owns it. The Yuri engineer
-# speaks as the engineer until M5 maps the original's sounds.
+# speaks as the engineer.
 EngineerVoice:
 	Prefixes:
 		cuba: iena

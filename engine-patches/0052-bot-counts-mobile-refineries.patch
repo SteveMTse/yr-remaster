@@ -1,0 +1,55 @@
+Lets a bot count a refinery that isn't a building, such as a slave miner on the drive (D-148).
+
+The base builder orders a refinery first whenever the bot has fewer than it asks for, and
+counted only buildings. A slave miner is a building only while it is deployed, so a bot whose
+miners drove about looking for ore ordered one after the other with all its money and built
+nothing else. It now counts every actor of its RefineryTypes, so the rules can list both forms.
+
+diff -ruN a/OpenRA.Mods.Common/Traits/BotModules/BaseBuilderBotModule.cs b/OpenRA.Mods.Common/Traits/BotModules/BaseBuilderBotModule.cs
+--- a/OpenRA.Mods.Common/Traits/BotModules/BaseBuilderBotModule.cs
++++ b/OpenRA.Mods.Common/Traits/BotModules/BaseBuilderBotModule.cs
+@@ -26,7 +26,7 @@
+ 		[Desc("Tells the AI what building types are considered vehicle production facilities.")]
+ 		public readonly HashSet<string> VehiclesFactoryTypes = new();
+ 
+-		[Desc("Tells the AI what building types are considered refineries.")]
++		[Desc("Tells the AI what building types are considered refineries. A type that isn't a building counts as one, but isn't built.")]
+ 		public readonly HashSet<string> RefineryTypes = new();
+ 
+ 		[Desc("Tells the AI what building types are considered power plants.")]
+@@ -173,7 +173,7 @@
+ 		readonly BaseBuilderQueueManager[] builders;
+ 		int currentBuilderIndex = 0;
+ 
+-		readonly ActorIndex.OwnerAndNamesAndTrait<BuildingInfo> refineryBuildings;
++		readonly ActorIndex.OwnerAndNames refineries;
+ 		readonly ActorIndex.OwnerAndNamesAndTrait<BuildingInfo> powerBuildings;
+ 		readonly ActorIndex.OwnerAndNamesAndTrait<BuildingInfo> constructionYardBuildings;
+ 		readonly ActorIndex.OwnerAndNamesAndTrait<BuildingInfo> barracksBuildings;
+@@ -184,7 +184,7 @@
+ 			world = self.World;
+ 			player = self.Owner;
+ 			builders = new BaseBuilderQueueManager[info.BuildingQueues.Count + info.DefenseQueues.Count];
+-			refineryBuildings = new ActorIndex.OwnerAndNamesAndTrait<BuildingInfo>(world, info.RefineryTypes, player);
++			refineries = new ActorIndex.OwnerAndNames(world, info.RefineryTypes, player);
+ 			powerBuildings = new ActorIndex.OwnerAndNamesAndTrait<BuildingInfo>(world, info.PowerTypes, player);
+ 			constructionYardBuildings = new ActorIndex.OwnerAndNamesAndTrait<BuildingInfo>(world, info.ConstructionYardTypes, player);
+ 			barracksBuildings = new ActorIndex.OwnerAndNamesAndTrait<BuildingInfo>(world, info.BarracksTypes, player);
+@@ -392,7 +392,7 @@
+ 		// Require at least one refinery, unless we can't build it.
+ 		public bool HasAdequateRefineryCount() =>
+ 			Info.RefineryTypes.Count == 0 ||
+-			AIUtils.CountActorByCommonName(refineryBuildings) >= MinimumRefineryCount() ||
++			refineries.Actors.Count(a => !a.IsDead) >= MinimumRefineryCount() ||
+ 			AIUtils.CountActorByCommonName(powerBuildings) == 0 ||
+ 			AIUtils.CountActorByCommonName(constructionYardBuildings) == 0;
+ 
+@@ -429,7 +429,7 @@
+ 
+ 		void INotifyActorDisposing.Disposing(Actor self)
+ 		{
+-			refineryBuildings.Dispose();
++			refineries.Dispose();
+ 			powerBuildings.Dispose();
+ 			constructionYardBuildings.Dispose();
+ 			barracksBuildings.Dispose();

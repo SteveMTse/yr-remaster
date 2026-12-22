@@ -95,7 +95,7 @@ mod's sonar pulse: the engine asks each such power for an effect.
 | A spy enters it | Its owner's map resets, and the spy's owner sees what it showed | `InfiltrateForExploration` | `spy-resets-map` |
 | The reveal is used under the shroud | The area appears for its owner, then is shrouded or fogged again as the map's settings say | The camera | `reveal-lifts-shroud` |
 | The sensor dies while the camera stands | The camera stays its time | It is an actor of its own | `reveal-outlives-sensor` |
-| An enemy nuclear missile aimed near it | No warning yet | M5's superweapon warnings | none |
+| An enemy nuclear missile aimed near it | Every player hears that it was launched, sensor or not | `announcements.md` | none |
 
 ## Alternatives
 

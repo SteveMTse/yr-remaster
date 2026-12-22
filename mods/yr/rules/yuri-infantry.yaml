@@ -1,6 +1,5 @@
 # Yuri engineer: the Soviet engineer's kind, for the Yuri side alone, whatever barracks its player captures. Its
-# name and cost come from the importer. It is drawn as the engineer, with an icon of its own, and speaks as the
-# engineer until M5 maps the original's sounds.
+# name and cost come from the importer. It is drawn as the engineer, with an icon of its own.
 yengineer:
 	Inherits: engineer
 	Buildable:
@@ -79,8 +78,7 @@ slav:
 
 # Initiate: the Yuri side's basic soldier, the conscript's kind (D-083), who trains at the Yuri barracks (D-080) and
 # burns what it hits with a psychic blast, in the open and from a building it occupies (docs/design/yuri-infantry.md).
-# Its name, cost, health, speed and sight come from the importer; it speaks as the conscript until M5 maps the
-# original's sounds.
+# Its name, cost, health, speed and sight come from the importer.
 init:
 	Inherits: e2
 	Buildable:
@@ -116,7 +114,7 @@ yadog:
 # it starts on the stance of upstream's dogs, which walks it up to an enemy near it; a building that bears no weapon it
 # leaves alone until told to attack it or to move and attack, which is also how a unit goes to a rally point and guards
 # another. Its name, cost, health, speed, sight and how far it looks for an enemy come from the importer, as does
-# whether vehicles crush it; it speaks as the conscript until M5 maps the original's sounds.
+# whether vehicles crush it.
 brute:
 	Inherits: e2
 	Buildable:
@@ -149,7 +147,7 @@ brute:
 
 # Virus: the Yuri side's sniper, whose kills leave a poison cloud where the soldier fell (docs/design/virus-cloud.md):
 # upstream's sniper with its own rifles and no cash to deliver. Its name, cost, health, speed and sight and its rifles'
-# numbers come from the importer; it is otherwise upstream's sniper until M5 maps the original's sounds.
+# numbers come from the importer; it is otherwise upstream's sniper.
 virus:
 	Inherits: snipe
 	-DeliversCash:
