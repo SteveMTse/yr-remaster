@@ -62,11 +62,6 @@ mind.overloaded:
 # its towers.
 yapsyt:
 	Inherits@HOLD: ^HoldsFire
-	# Whatever the import says of its crew, the tower a case destroys spares nobody, who could shoot the case's GI,
-	# but by a chance of one in a million.
-	BuildingCrew:
-		SurvivalOdds: 1000000
-		CapturedSurvivalOdds: 1000000
 	Power:
 		Amount: -50
 	MindController:

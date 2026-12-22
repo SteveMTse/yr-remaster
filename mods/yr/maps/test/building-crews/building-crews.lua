@@ -143,7 +143,9 @@ end
 
 -- The first crew soldier, of any player, that stands near none of the foundations, each of `size` cells across from
 -- one of origins; nil when all do. Each case clears the soldiers before the next, so every one there is its
--- buildings'. It is asked the tick after the crew come out, when a nudged one may have taken its first step.
+-- buildings'. It is asked the tick after the crew come out, when a nudged one may have taken its first step. With
+-- two buildings four cells apart the two zones touch, so a crew that comes out by the other building passes: the case
+-- asks only that no crew comes out away from both.
 Stray = function(origins, size)
 	for _, player in ipairs(Players) do
 		for _, soldier in ipairs(CrewTypes) do
@@ -373,7 +375,7 @@ Cases = {
 	{ "neutral-sale", Case("neutral-sale", "crewtest", Creeps, Sell, { },
 		"a building of a player who doesn't play left nobody") },
 	{ "sold-and-killed", Case("sold-and-killed", "crewtest.spared", Tester, KillOnSale, { },
-		"killed as its sale began, it left what its death spared, nobody, and its sale nobody more") },
+		"killed as its sale ended, it left what its death spared, nobody, and its sale nobody more") },
 	{ "killed-after-sale", RunKilledAfterSale },
 	{ "sailor-sale", Case("sailor-sale", "crewtest", Sailor, Sell, { },
 		"a crew of ships had no cell to stand on, and none came out") },

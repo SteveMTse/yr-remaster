@@ -79,6 +79,7 @@ harv:
 
 # A plant that is shot at stands long enough to be seen hurt. Nobody climbs out of a building that falls, who would
 # count as a unit of its house: each cell spares a survivor by a chance of one in a million. A sold one's crew leaves.
+# Each `BuildingCrew` here gives the type its crew back on purpose, should the import ever take it away.
 gapowr:
 	Valued:
 		Cost: 600

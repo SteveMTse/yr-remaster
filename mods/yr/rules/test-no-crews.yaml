@@ -1,0 +1,11 @@
+# For the test maps whose cases want no building to let a crew out, sold or destroyed, which list it in their
+# map.yaml's Rules: no side has a divisor to count a crew by (D-155). It holds whatever the import says of a type's
+# crew, where removing the trait would fail once the import has removed it, and a map's plain `BuildingCrew` would
+# give a type the import left without one its crew back.
+Player:
+	SideCrew@allies:
+		SurvivorDivisor: 0
+	SideCrew@soviets:
+		SurvivorDivisor: 0
+	SideCrew@yuri:
+		SurvivorDivisor: 0

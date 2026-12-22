@@ -2721,19 +2721,20 @@ Decision: `BuildingCrew` counts the refund over the owner's side's `SurvivorDivi
 1..5), lets the whole crew out on a sale, and on destruction one survivor per cell by RA1's chance (one in three,
 one in nine once captured) until the count is spent. A member is an engineer by `EngineerChance` % if never
 captured, else a technician by 15 % if armed, else the side's crew. 1, 5, 15 %, 25 %, 3 and 9 are the engines'
-numbers, not the files' (25 % is the importer's chance for a type that builds buildings); the divisors, the
-types, the refund share and which buildings build buildings are the files' and come through the importer. The one refund share sets both what a sale pays (`Sellable`) and what a
-crew is counted from. The player's `SideCrew` traits hold each side's types and divisor. `^Building` keeps
-upstream's two sale traits, switched off by `RequiresCondition: false`, since upstream's naval yards remove them
-by name, as the template keeps other upstream traits that its children remove. A survivor that can't stand on a
-cell is lost, sold or destroyed, as RA1 deletes one it can't place; an erased building leaves nobody (D-049).
-A sale lets one engineer out at most, as Yuri's Revenge's own sale does (Ares's hook 0x44A5F0 shows its flag),
-and a building sold and killed in one tick lets its crew out once.
+numbers, not the files' (25 % is the importer's chance for a type that builds buildings); the divisors, the types,
+the refund share and which buildings build buildings are the files' and come through the importer. The one refund
+share sets both what a sale pays (`Sellable`) and what a crew is counted from. The player's `SideCrew` traits hold
+each side's types and divisor. `^Building` keeps upstream's two sale traits, switched off by `RequiresCondition:
+false`, since upstream's naval yards remove them by name, as the template keeps other upstream traits that its
+children remove. A survivor that can't stand on a cell is lost, sold or destroyed, as RA1 deletes one it can't
+place; an erased building leaves nobody (D-049). A sale lets one engineer out at most, as Yuri's Revenge's own
+sale does (Ares's hook 0x44A5F0 shows its flag), and a building sold and killed in one tick lets its crew out
+once.
 Rejected: RA1's sabotage odds and its crewless forced damage, which ours can't tell apart from other damage;
 upstream's price share, which scales with health.
-Consequences: a sale gives a count of soldiers that the building's worth sets, whatever their price; a
-destroyed building lets out fewer, by chance; a civilian or neutral owner's building gives none. Yuri's Revenge's
-own loop for destruction isn't public: if a source shows other chances, `SurvivalOdds` changes.
+Consequences: a sale gives a count of soldiers that the building's worth sets, whatever their price; a destroyed
+building lets out fewer, by chance; a civilian or neutral owner's building gives none. Yuri's Revenge's own loop
+for destruction isn't public: if a source shows other chances, `SurvivalOdds` changes.
 
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say

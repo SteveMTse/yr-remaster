@@ -401,12 +401,13 @@ parser, and our tools stay dependency-free.
   chance of an engineer from `Factory`, and each side's divisor to the player's `SideCrew`.
   Where `[General]` names another type for a side's soldier, its engineer or its technician than
   the ones that the `[[crew]]` rows list, the player's side crews name that one instead; one we
-  don't have is reported and leaves ours. A mission's map may change each of these for its buildings,
-  but for three things that the import reports: what is immune stays so; only a building of ours with `RevealsShroud@all`
-  can be shown to everybody; and a building of ours that inherits another may go by that one's
-  flag instead of its own. The report names each trait that is gained or lost that way, though
-  not a field that a trait of the building's own had from the other. Vehicles and planes have
-  `Crewed` as well, which nothing reads: nobody climbs out of one of ours.
+  don't have is reported and leaves ours. A mission's map may change each of these for its
+  buildings, but for three things that the import reports: what is immune stays so; only a
+  building of ours with `RevealsShroud@all` can be shown to everybody; and a building of ours
+  that inherits another may go by that one's flag instead of its own. The report names each
+  trait that is gained or lost that way, though not a field that a trait of the building's own
+  had from the other. Vehicles and planes have `Crewed` as well, which nothing reads: nobody
+  climbs out of one of ours.
 - **Whom Tesla troopers charge** (`[[removal]]` with a `default`, D-154): a building whose
   section doesn't say `Overpowerable` loses `ExternalCondition@CHARGED`, so no trooper's charge
   takes. How many troopers it takes to keep it online or to charge its bolt are the engine's
