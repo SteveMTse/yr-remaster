@@ -4,26 +4,48 @@
 applies the hand-written explanations, writes the private listing with values under generated/fidelity/,
 and with --report, the committed report, which states no value (D-130). It exits 1 while any finding is
 neither a match nor explained.
+
+`fidelity.py combat` judges the duels the combat test map played against the game's formula, writes the
+private listing and, with --report, a committed report of their outcomes; it exits 1 while any duel fails,
+or while fewer of them time a reload than PLAN.md asks for.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import pathlib
+import re
 import sys
+import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "import"))
 
 import csf_to_fluent
 import sequences_from_art
+from combat import (
+    TIMED_DUELS,
+    Case,
+    CombatError,
+    Duel,
+    Measured,
+    Outcome,
+    burst_delays,
+    check_fired,
+    expected,
+    judge,
+    parse_cases,
+    parse_log,
+    weapon_of,
+)
 from csf import CsfError, parse_csf
-from effective import EffectiveRulesError, load_effective
+from effective import EffectiveRules, EffectiveRulesError, load_effective
 from explanations import Explanation, ExplanationError, apply, load_explained
 from findings import Verdict, unexplained
-from ini import IniError, read_ini
+from ini import IniError, IniFile, read_ini
 from output_paths import OutputPathError, check_output_path, write_atomically
-from report import render_private, render_public
+from report import render_combat_private, render_combat_public, render_private, render_public
 from rules_diff import diff_rules
 from rules_from_ini import (
     RulesImportError,
@@ -64,6 +86,76 @@ committed (D-130).
 
 """
 
+COMBAT_MAP = "combat"
+KEPT_LOG = re.compile(r"(?P<map>[\w-]+)-(?P<stamp>[0-9]{8}T[0-9]{6})-run(?P<run>[0-9]+)\.lua\.log")
+"""The name the test-map runner keeps a game's log under, which gives the time the game started."""
+
+KEPT_STAMP = "%Y%m%dT%H%M%S"
+"""The stamp's form, in local time."""
+
+PLAYED = (
+    "engine/bin/OpenRA.*.dll",
+    "mods/ra2/rules/*.yaml",
+    "mods/ra2/weapons/*.yaml",
+    "mods/yr/mod.yaml",
+    "mods/yr/rules/*.yaml",
+    "mods/yr/rules/imported/*.yaml",
+    "mods/yr/weapons/*.yaml",
+    "mods/yr/weapons/imported/*.yaml",
+    "mods/yr/scripts/test-map.lua",
+    "mods/yr/maps/test/combat/*",
+)
+"""What the game reads to play the combat map: a log older than any of these judges rules that are gone. Each
+has to match a file, or a folder that moved would no longer be looked at."""
+
+COMBAT_REPORT_HEADER = """\
+# Combat checks
+
+Written by `tools/fidelity/fidelity.py combat` ([design](../design/fidelity-harness.md)) from the combat
+map's kept log. Each duel of the map's case table is timed from the target's first hit to its death and
+judged against the time the game's own formula gives, within 10 % (D-132). This report gives only the
+outcomes over all the duels and whether enough of them time a reload; each duel's pair and numbers are in
+the private listing under `generated/fidelity/`, which is never committed (D-130).
+
+"""
+
+
+def _add_shared_options(subparser: argparse.ArgumentParser) -> None:
+    """The options every check takes: the game's rules, where to write, and how to run the engine."""
+    subparser.add_argument(
+        "--rules",
+        type=pathlib.Path,
+        default=REPO_ROOT / "generated" / "extract" / "rulesmd.ini",
+        help="the game's rules (default: %(default)s)",
+    )
+    subparser.add_argument(
+        "--private-dir",
+        type=pathlib.Path,
+        default=REPO_ROOT / "generated" / "fidelity",
+        help="where the private listing is written (default: %(default)s)",
+    )
+    subparser.add_argument(
+        "--report",
+        type=pathlib.Path,
+        default=None,
+        help="also write the committed report here, e.g. docs/reports/fidelity.md",
+    )
+    subparser.add_argument(
+        "--mod",
+        default="yr",
+        help="the mod to check (default: %(default)s)",
+    )
+    subparser.add_argument(
+        "--dotnet",
+        default=os.environ.get("DOTNET", "dotnet"),
+        help="the dotnet to run the engine's utility with (default: %(default)s)",
+    )
+    subparser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="check and print the counts, but write nothing",
+    )
+
 
 def build_parser() -> argparse.ArgumentParser:
     """The command line: one subcommand per check."""
@@ -77,12 +169,7 @@ def build_parser() -> argparse.ArgumentParser:
         "rules",
         help="compare the imported rules with the rules the engine loads",
     )
-    rules.add_argument(
-        "--rules",
-        type=pathlib.Path,
-        default=REPO_ROOT / "generated" / "extract" / "rulesmd.ini",
-        help="the rules to compare (default: %(default)s)",
-    )
+    _add_shared_options(rules)
     rules.add_argument(
         "--art",
         type=pathlib.Path,
@@ -115,34 +202,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="an explanations file to apply, which must exist; may be given more than once (default: each of"
         f" {', '.join(str(path) for path in DEFAULT_EXPLAINED)} that exists)",
     )
-    rules.add_argument(
-        "--private-dir",
+    rules.set_defaults(handler=run_rules)
+
+    combat = subparsers.add_parser("combat", help="judge the combat map's duels against the game's formula")
+    _add_shared_options(combat)
+    combat.add_argument(
+        "--cases",
         type=pathlib.Path,
-        default=REPO_ROOT / "generated" / "fidelity",
-        help="where the private listing is written (default: %(default)s)",
+        default=REPO_ROOT / "mods" / "yr" / "maps" / "test" / "combat" / "cases.lua",
+        help="the combat map's case table (default: %(default)s)",
     )
-    rules.add_argument(
-        "--report",
+    combat.add_argument(
+        "--log",
         type=pathlib.Path,
         default=None,
-        help="also write the committed report here, e.g. docs/reports/fidelity.md",
+        help="a log the test-map runner kept of the combat map (default: the newest in build/logs/)",
     )
-    rules.add_argument(
-        "--mod",
-        default="yr",
-        help="the mod to compare (default: %(default)s)",
-    )
-    rules.add_argument(
-        "--dotnet",
-        default=os.environ.get("DOTNET", "dotnet"),
-        help="the dotnet to run the import with (default: %(default)s)",
-    )
-    rules.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="compare and print the counts, but write nothing",
-    )
-    rules.set_defaults(handler=run_rules)
+    combat.set_defaults(handler=run_combat)
     return parser
 
 
@@ -197,23 +273,142 @@ def run_rules(args: argparse.Namespace) -> int:
         if count > 0:
             print(f"{verdict.value}: {count}")
 
-    if args.dry_run:
-        print(f"would write {private_path}")
-        if args.report is not None:
-            print(f"would write {args.report}")
-        return 1 if unexplained(findings) else 0
-
-    try:
-        write_atomically(private_path, render_private(findings))
-        print(f"wrote {private_path}")
-        if args.report is not None:
-            report_path: pathlib.Path = args.report
-            write_atomically(report_path, REPORT_HEADER + render_public(findings))
-            print(f"wrote {report_path}")
-    except OSError as error:
-        print(f"fidelity: {error}", file=sys.stderr)
+    outputs = [(private_path, render_private(findings))]
+    if args.report is not None:
+        outputs.append((args.report, REPORT_HEADER + render_public(findings)))
+    if not _write(outputs, dry_run=args.dry_run):
         return 2
     return 1 if unexplained(findings) else 0
+
+
+def _write(outputs: list[tuple[pathlib.Path, str]], *, dry_run: bool) -> bool:
+    """Write each text to its path, or with `dry_run` only say where; False, said on stderr, if one fails."""
+    for path, text in outputs:
+        if dry_run:
+            print(f"would write {path}")
+            continue
+        try:
+            write_atomically(path, text)
+        except OSError as error:
+            print(f"fidelity: {error}", file=sys.stderr)
+            return False
+        print(f"wrote {path}")
+    return True
+
+
+def newest_log(keep_dir: pathlib.Path) -> pathlib.Path:
+    """The newest kept log of the combat map, by the runner's names: the latest stamp, then the highest run,
+    counted as a number so that run 10 comes after run 9."""
+    logs: list[tuple[str, int, pathlib.Path]] = []
+    for path in keep_dir.iterdir() if keep_dir.is_dir() else ():
+        match = KEPT_LOG.fullmatch(path.name)
+        if match is not None and match["map"] == COMBAT_MAP:
+            logs.append((match["stamp"], int(match["run"]), path))
+    if not logs:
+        raise CombatError(
+            f"no combat log in {keep_dir}: play the map with tools/testmaps/run_test_map.py combat"
+        )
+    return max(logs)[2]
+
+
+def check_map(log: pathlib.Path) -> None:
+    """Refuse the kept log of another map, such as the copy that combat_breaks.py plays with a broken rule."""
+    match = KEPT_LOG.fullmatch(log.name)
+    if match is not None and match["map"] != COMBAT_MAP:
+        raise CombatError(f"{log.name} is a game of {match['map']}, not of {COMBAT_MAP}")
+
+
+def played_at(log: pathlib.Path) -> float:
+    """When the game that wrote `log` started, as a file's time, by the name the runner kept the log under.
+    The file's own time is the end of the game, and the rules may have changed while it ran."""
+    match = KEPT_LOG.fullmatch(log.name)
+    if match is not None:
+        with contextlib.suppress(ValueError):  # Digits that are no date.
+            return time.mktime(time.strptime(match["stamp"], KEPT_STAMP))
+    raise CombatError(f"{log.name} doesn't say when its game started: give a log the test-map runner kept")
+
+
+def changed_at(path: pathlib.Path) -> float:
+    """When a file got the content it has, or later. A copy may keep the time its original last changed, and
+    then only the time of its own entry in the folder shows that it is new here."""
+    status = path.stat()
+    return max(status.st_mtime, status.st_ctime)
+
+
+def check_fresh(log: pathlib.Path, root: pathlib.Path) -> None:
+    """Refuse a log of a game that started before the newest of the files it read (`PLAYED`) last changed."""
+    files: list[pathlib.Path] = []
+    for pattern in PLAYED:
+        found = [path for path in root.glob(pattern) if path.is_file()]
+        if not found:
+            raise CombatError(f"no file is {pattern}: build and import first, or tell PLAYED where it went")
+        files += found
+    newest = max(files, key=changed_at)
+    if played_at(log) < changed_at(newest):
+        raise CombatError(
+            f"{log.name} was played before {newest.relative_to(root)} last changed: "
+            "play the map again with tools/testmaps/run_test_map.py combat"
+        )
+
+
+def judge_log(args: argparse.Namespace, log_path: pathlib.Path) -> list[Duel]:
+    """Every case of the table, judged against the game's formula and the log, which must be a game of the
+    rules and the table of today."""
+    check_fresh(log_path, REPO_ROOT)
+    rules = read_ini(args.rules)
+    cases = parse_cases(args.cases.read_text(encoding="utf-8"))
+    measured = parse_log(log_path.read_text(encoding="utf-8"))
+    if unknown := sorted(measured.keys() - {case.name for case in cases}):
+        raise CombatError(f"{log_path.name} has a duel the case table lacks: {unknown[0]}")
+
+    effective = load_effective(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
+    return [_judge_case(case, rules, effective, measured) for case in cases]
+
+
+def _judge_case(case: Case, rules: IniFile, effective: EffectiveRules, measured: dict[str, Measured]) -> Duel:
+    """One case judged, once our attacker is known to fire the weapon the game gives it."""
+    weapon = weapon_of(rules, case)
+    check_fired(effective, case, weapon)
+    expectation = expected(rules, case, burst_delays(effective, weapon))
+    return judge(case, expectation, measured.get(case.name))
+
+
+def run_combat(args: argparse.Namespace) -> int:
+    """The `combat` subcommand; its exit code: 0 when every duel passes and enough of them time a reload, 1
+    when not, 2 when there is no game to judge."""
+    try:
+        check_output_path(args.private_dir / "combat.md", REPO_ROOT)
+        log_path: pathlib.Path = (
+            args.log if args.log is not None else newest_log(REPO_ROOT / "build" / "logs")
+        )
+        check_map(log_path)
+        duels = judge_log(args, log_path)
+    except (
+        CombatError,
+        EffectiveRulesError,
+        IniError,
+        OutputPathError,
+        UnicodeDecodeError,
+        OSError,
+    ) as error:
+        print(f"fidelity: {error}", file=sys.stderr)
+        return 2
+
+    outcomes = [duel.outcome for duel in duels]
+    timed = sum(duel.outcome is Outcome.PASS and duel.expected.timed for duel in duels)
+    print(f"judged {log_path.name}")
+    for outcome in Outcome:
+        if outcome in outcomes:
+            print(f"{outcome.value}: {outcomes.count(outcome)}")
+    print(f"pass and time a reload: {timed} ({TIMED_DUELS} needed)")
+
+    outputs = [(args.private_dir / "combat.md", render_combat_private(duels))]
+    if args.report is not None:
+        public = render_combat_public(outcomes, timed=timed, log=log_path.name)
+        outputs.append((args.report, COMBAT_REPORT_HEADER + public))
+    if not _write(outputs, dry_run=args.dry_run):
+        return 2
+    return 0 if timed >= TIMED_DUELS and all(outcome is Outcome.PASS for outcome in outcomes) else 1
 
 
 def _explanations(given: list[pathlib.Path] | None) -> list[Explanation]:

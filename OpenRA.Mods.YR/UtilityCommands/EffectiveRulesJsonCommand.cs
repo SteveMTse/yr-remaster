@@ -25,7 +25,8 @@ namespace OpenRA.Mods.YR.UtilityCommands
 	/// <summary>
 	/// Prints the rules as the game loads them, imported values included, for the faithfulness harness
 	/// (tools/fidelity, docs/design/fidelity-harness.md): every actor's traits with every field the engine loaded,
-	/// defaults included, and every weapon with its warheads under the keys its YAML gave them.
+	/// defaults included, and whether each trait with a condition is on while nothing grants one; and every weapon
+	/// with its warheads under the keys its YAML gave them.
 	/// </summary>
 	public sealed class EffectiveRulesJsonCommand : IUtilityCommand
 	{
@@ -63,10 +64,7 @@ namespace OpenRA.Mods.YR.UtilityCommands
 				writer.WritePropertyName("actors");
 				writer.WriteStartObject();
 				foreach (var name in actors)
-				{
-					writer.WritePropertyName(name);
-					WriteActor(ruleset.Actors[name].TraitsInConstructOrder(), writer);
-				}
+					WriteNamed("actor", name, writer, () => WriteActor(ruleset.Actors[name].TraitsInConstructOrder(), writer));
 
 				writer.WriteEndObject();
 
@@ -77,21 +75,27 @@ namespace OpenRA.Mods.YR.UtilityCommands
 					if (!warheadKeys.TryGetValue(name, out var keys))
 						keys = Array.Empty<string>();
 
-					writer.WritePropertyName(name);
-					try
-					{
-						WriteWeapon(ruleset.Weapons[name], keys, writer);
-					}
-					catch (InvalidOperationException e)
-					{
-						throw new InvalidOperationException($"weapon {name}: {e.Message}", e);
-					}
+					WriteNamed("weapon", name, writer, () => WriteWeapon(ruleset.Weapons[name], keys, writer));
 				}
 
 				writer.WriteEndObject();
 
 				writer.WriteEndObject();
 				writer.Flush();
+			}
+		}
+
+		/// <summary>Writes one actor or weapon under its name, which the error gives when the rules of it are refused.</summary>
+		public static void WriteNamed(string kind, string name, Utf8JsonWriter writer, Action write)
+		{
+			writer.WritePropertyName(name);
+			try
+			{
+				write();
+			}
+			catch (InvalidOperationException e)
+			{
+				throw new InvalidOperationException($"{kind} {name}: {e.Message}", e);
 			}
 		}
 
@@ -255,6 +259,15 @@ namespace OpenRA.Mods.YR.UtilityCommands
 			var isWeapon = loaded is WeaponInfo;
 
 			writer.WriteStartObject();
+
+			// The `$` keeps the answer apart from the fields, and giving one spares every reader a parser of conditions.
+			// The engine's own, EnabledByDefault, stays false in a trait that hides the engine's check of its rules.
+			if (loaded is ConditionalTraitInfo conditional)
+			{
+				var isEnabled = conditional.RequiresCondition?.Evaluate(VariableExpression.NoVariables) ?? true;
+				writer.WriteString("$enabled", isEnabled ? "True" : "False");
+			}
+
 			foreach (var info in FieldLoader.GetTypeLoadInfo(loaded.GetType()))
 			{
 				// A weapon's warheads are written by WriteWeapon, under the keys their YAML gave them.

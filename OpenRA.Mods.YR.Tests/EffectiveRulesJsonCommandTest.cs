@@ -36,6 +36,14 @@ namespace OpenRA.Mods.YR.Tests
 			return JsonDocument.Parse(stream.ToArray()).RootElement.Clone();
 		}
 
+		// An object with the one entry, as the command writes each actor and weapon among the others.
+		static void WriteOneNamed(string kind, string name, Utf8JsonWriter writer, Action write)
+		{
+			writer.WriteStartObject();
+			EffectiveRulesJsonCommand.WriteNamed(kind, name, writer, write);
+			writer.WriteEndObject();
+		}
+
 		static T Named<T>(T info, string instanceName) where T : TraitInfo
 		{
 			typeof(TraitInfo).GetField(nameof(TraitInfo.InstanceName)).SetValue(info, instanceName);
@@ -88,6 +96,27 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void AnActorIsWrittenUnderItsName()
+		{
+			var traits = new TraitInfo[] { TraitYaml.Load<HealthInfo>(("HP", "300")) };
+
+			var actors = Written(w => WriteOneNamed("actor", "ttank", w, () => EffectiveRulesJsonCommand.WriteActor(traits, w)));
+
+			Assert.That(actors.GetProperty("ttank").GetProperty("Health").GetProperty("HP").GetString(), Is.EqualTo("300"));
+		}
+
+		[Test]
+		public void ARefusalNamesTheActorItConcerns()
+		{
+			var traits = new TraitInfo[] { Named(new ArmamentInfo(), "primary"), Named(new ArmamentInfo(), "primary") };
+
+			var error = Assert.Throws<InvalidOperationException>(
+				() => Written(w => WriteOneNamed("actor", "ttank", w, () => EffectiveRulesJsonCommand.WriteActor(traits, w))));
+
+			Assert.That(error.Message, Is.EqualTo("actor ttank: two traits have the key Armament@primary"));
+		}
+
+		[Test]
 		public void ADictionaryIsWrittenAsAnObject()
 		{
 			var warhead = Warhead("Damage: 100\nVersus:\n\tnone: 50\n\theavy: 25\n");
@@ -126,6 +155,19 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void ARefusalNamesTheWeaponItConcerns()
+		{
+			var weapon = TraitYaml.Weapon(null);
+			weapon.Warheads.Add(Warhead("Damage: 100\n"));
+
+			var error = Assert.Throws<InvalidOperationException>(
+				() => Written(w => WriteOneNamed(
+					"weapon", "tcannon", w, () => EffectiveRulesJsonCommand.WriteWeapon(weapon, Array.Empty<string>(), w))));
+
+			Assert.That(error.Message, Is.EqualTo("weapon tcannon: 0 warhead keys for 1 warheads"));
+		}
+
+		[Test]
 		public void AFootprintIsWrittenAsItsRowsFromTheTop()
 		{
 			var footprint = new Dictionary<CVec, FootprintCellType>
@@ -149,6 +191,39 @@ namespace OpenRA.Mods.YR.Tests
 			var written = Written(w => EffectiveRulesJsonCommand.WriteFields(info, w));
 
 			Assert.That(written.GetProperty("RequiresCondition").GetString(), Is.EqualTo("a && !b"));
+		}
+
+		[TestCase(null, "True")]
+		[TestCase("!a", "True")]
+		[TestCase("a", "False")]
+		[TestCase("!a || b", "True")]
+		public void ATraitWithAConditionSaysWhetherItIsOnWhileNothingGrantsOne(string condition, string enabled)
+		{
+			var info = condition == null ? new ArmorInfo() : TraitYaml.Load<ArmorInfo>(("RequiresCondition", condition));
+
+			var written = Written(w => EffectiveRulesJsonCommand.WriteFields(info, w));
+
+			Assert.That(written.GetProperty("$enabled").GetString(), Is.EqualTo(enabled));
+		}
+
+		[Test]
+		public void ATraitThatHidesTheEnginesAnswerSaysItToo()
+		{
+			// CashTrickler checks its rules by a method of its own, so the engine's, which works the answer out, never runs.
+			var info = TraitYaml.Load<CashTricklerInfo>(("ShowTicks", "false"));
+			((IRulesetLoaded<ActorInfo>)info).RulesetLoaded(null, null);
+
+			var written = Written(w => EffectiveRulesJsonCommand.WriteFields(info, w));
+
+			Assert.That(written.GetProperty("$enabled").GetString(), Is.EqualTo("True"));
+		}
+
+		[Test]
+		public void ATraitWithoutAConditionSaysNothingOfOne()
+		{
+			var written = Written(w => EffectiveRulesJsonCommand.WriteFields(new HealthInfo(), w));
+
+			Assert.That(written.TryGetProperty("$enabled", out _), Is.False);
 		}
 
 		[Test]

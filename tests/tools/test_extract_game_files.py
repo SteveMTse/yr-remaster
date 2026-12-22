@@ -80,7 +80,9 @@ def test_a_failed_run_leaves_the_output_unchanged(tmp_path: pathlib.Path) -> Non
 
 def test_a_crash_is_told_by_its_exception_not_by_its_stack_trace(tmp_path: pathlib.Path) -> None:
     stderr = (
-        "Unhandled exception. System.IO.IOException: Disk full\n   at OpenRA.Program.Main(String[] args)\n"
+        "Unhandled exception. System.IO.IOException: Disk full\n"
+        " ---> System.Exception: the inner one\n"
+        "   at OpenRA.Program.Main(String[] args)\n"
     )
     with pytest.raises(egf.ExtractError, match=r"\(exit -6\): System.IO.IOException: Disk full$"):
         _extract(tmp_path, ["a.ini"], FakeUtility(code=-6, stderr=stderr))
