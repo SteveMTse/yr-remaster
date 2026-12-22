@@ -78,7 +78,7 @@ reason = "What makes a type a jumpjet, and the flight values that no row reads, 
 verdict = "unmapped"
 keys = [
 	"CloakingSpeed", "DeathWeaponDamageModifier", "DeployTime", "UndeployDelay", "DetectDisguiseRange",
-	"*GapRadiusInCells", "HarvestRate", "GateCloseDelay", "ProduceCash*", "SpawnReloadRate", "AirRangeBonus",
+	"SuperGapRadiusInCells", "HarvestRate", "GateCloseDelay", "SpawnReloadRate", "AirRangeBonus",
 	"RadialFireSegments", "DeployFacing", "ExitCoord", "NumberImpassableRows", "NumberOfDocks", "SizeLimit",
 	"BombSight",
 ]

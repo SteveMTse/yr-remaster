@@ -193,6 +193,22 @@ def test_scaled_values() -> None:
     assert c.leptons(" 7 ") == 28
 
 
+@pytest.mark.parametrize(("text", "expected"), [("1", 0), ("2", 1), ("450", 449)])
+def test_a_trickle_pays_after_the_frames_given(text: str, expected: int) -> None:
+    assert c.trickle_interval(text) == expected
+
+
+@pytest.mark.parametrize("text", ["0", "-1", "x"])
+def test_a_trickle_needs_a_frame_between_payments(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.trickle_interval(text)
+
+
+@pytest.mark.parametrize(("text", "expected"), [("126", 504), ("127", 508), ("128", 508), ("255", 508)])
+def test_a_turn_rate_is_held_to_the_originals_most(text: str, expected: int) -> None:
+    assert c.facing_rate(text) == expected
+
+
 @pytest.mark.parametrize("function", [c.frames_to_ticks, c.speed, c.facing_rate, c.leptons])
 def test_scaled_values_reject_negatives(function: Callable[[str], int]) -> None:
     with pytest.raises(c.ConversionError):
@@ -284,6 +300,7 @@ def test_conversions_by_name() -> None:
         "cells",
         "sight",
         "frames",
+        "trickle_interval",
         "build_limit",
         "guard_range",
         "leptons",
@@ -603,6 +620,7 @@ def test_omni_crush_resistance_keeps_the_vehicle_class(text: str, classes: str) 
         ("cells", "1.5", "1c512"),
         ("sight", "11.5", "10c0"),
         ("frames", "20", "20"),
+        ("trickle_interval", "20", "19"),
         ("speed", "6", "60"),
         ("leptons", "64", "256"),
         ("facing_rate", "5", "20"),

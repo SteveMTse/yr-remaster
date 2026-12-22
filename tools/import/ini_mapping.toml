@@ -1210,6 +1210,45 @@ field = "Shares"
 conversion = "integer"
 lists = ["BuildingTypes"]
 
+# M5j part 3 (D-156): a building that makes money pays its holder every so many frames, and its new holder a
+# sum when it changes hands. Our derrick pays only a holder who plays, which also starts its time anew when a
+# player takes it from a neutral one.
+[[actor]]
+ini = "ProduceCashAmount"
+trait = "CashTrickler"
+field = "Amount"
+conversion = "integer"
+lists = ["BuildingTypes"]
+
+[[actor]]
+ini = "ProduceCashDelay"
+trait = "CashTrickler"
+field = "Interval"
+conversion = "trickle_interval"
+lists = ["BuildingTypes"]
+
+[[actor]]
+ini = "ProduceCashDelay"
+trait = "CashTrickler"
+field = "InitialDelay"
+conversion = "trickle_interval"
+lists = ["BuildingTypes"]
+
+[[actor]]
+ini = "ProduceCashStartup"
+trait = "GivesCashOnCapture"
+field = "Amount"
+conversion = "integer"
+lists = ["BuildingTypes"]
+
+# How far a gap generator hides the map from its holder's enemies, in whole cells (D-156).
+[[actor]]
+ini = "GapRadiusInCells"
+trait = "CreatesShroud"
+field = "Range"
+conversion = "cells"
+lists = ["BuildingTypes"]
+
 [[general]]
 ini = "SelfHealInfantryAmount"
 trait = "ReceivesMending@soldiers"

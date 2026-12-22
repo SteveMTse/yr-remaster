@@ -2736,6 +2736,24 @@ Consequences: a sale gives a count of soldiers that the building's worth sets, w
 building lets out fewer, by chance; a civilian or neutral owner's building gives none. Yuri's Revenge's own loop
 for destruction isn't public: if a source shows other chances, `SurvivalOdds` changes.
 
+## D-156 — Turn rates, a derrick's cash and a gap's reach by the original's reading (2026-12-22, M5)
+Context: the import read `ROT` whole, and wrote nothing for `ProduceCash*` and `GapRadiusInCells`, which
+upstream's derrick and gap generator held by hand. YRpp's `FacingClass::SetROT` holds a turn rate to 127 of
+the 256 facings a frame, for a body and a turret alike. Ares's hooks of the derrick's functions
+(`BuildingClass_Update_ProduceCash`, `BuildingClass_ChangeOwnership_ProduceCash`) show that it pays
+`ProduceCashAmount` each `ProduceCashDelay` frames while powered and held by a house that isn't passive, and
+`ProduceCashStartup` to its new owner, starting its time anew. YRpp gives `GapRadiusInCells` as whole cells.
+Decision: `facing_rate` holds `ROT` to 127. `CashTrickler` takes the amount and the delay, one tick short as
+its `Interval` and `InitialDelay` (the engine pays a tick after its interval runs out), and `GivesCashOnCapture`
+the sum. Our derrick pays only while `GrantConditionOnCombatantOwner` says its holder plays: the neutral
+holder that it has at the start gets nothing, and the time starts anew when a player takes it. `CreatesShroud`
+takes the gap's radius as cells.
+Rejected: a trait of our own for the derrick, which would copy `CashTrickler` to start its time anew on every
+change of owner.
+Consequences: when one player takes a derrick from another, its time runs on, where the original's starts anew:
+the first payment comes at most one delay early. A sum is paid on capture, not on an owner change that a
+mission's script makes.
+
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say
 what happens, nearly all of it in numbers. PLAN's step 5 of M7 has a local model translate

@@ -25,6 +25,9 @@ SPEED_SHARE_WHOLE = 100
 LEPTONS_AT_WHOLE_SPEED = 256
 MOST_SPEED_LEPTONS = 255
 FACING_RATE_FACTOR = 4
+# The original turns a body or a turret by at most this many of its 256 facings a frame, whatever ROT says
+# (YRpp, `FacingClass::SetROT`).
+MOST_FACING_RATE = 127
 TICKS_PER_MINUTE = 1500
 # The minute that the original counts its production and its animations by.
 FRAMES_PER_MINUTE = 900
@@ -325,6 +328,17 @@ def frames_to_ticks(text: str) -> int:
     return value
 
 
+def trickle_interval(text: str) -> int:
+    """Read how many frames lie between a building's payments as the engine's `CashTrickler` interval.
+
+    The engine pays one tick after its interval runs out, so the interval is a tick short of the frames.
+    """
+    value = integer(text)
+    if value < 1:
+        raise ConversionError(f"not a time between payments: {text!r}")
+    return value - 1
+
+
 def build_limit(text: str) -> int:
     """Read how many of a type a player may have at once.
 
@@ -356,11 +370,11 @@ def speed(text: str) -> int:
 
 
 def facing_rate(text: str) -> int:
-    """Read an INI turn rate and scale it from 256 RA2 facings to WAngle."""
+    """Read an INI turn rate, held to the original's most, and scale it from 256 RA2 facings to WAngle."""
     value = integer(text)
     if value < 0:
         raise ConversionError(f"not a facing rate: {text!r}")
-    return value * FACING_RATE_FACTOR
+    return min(value, MOST_FACING_RATE) * FACING_RATE_FACTOR
 
 
 def _decimal(text: str, what: str) -> Fraction:
@@ -606,6 +620,10 @@ def _frames_yaml(text: str) -> str:
     return str(frames_to_ticks(text))
 
 
+def _trickle_interval_yaml(text: str) -> str:
+    return str(trickle_interval(text))
+
+
 def _build_limit_yaml(text: str) -> str:
     return str(build_limit(text))
 
@@ -695,6 +713,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "cells": cells_to_wdist,
     "sight": sight,
     "frames": _frames_yaml,
+    "trickle_interval": _trickle_interval_yaml,
     "build_limit": _build_limit_yaml,
     "guard_range": _guard_range_yaml,
     "leptons": _leptons_yaml,
