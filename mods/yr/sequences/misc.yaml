@@ -66,6 +66,14 @@ explosion:
 	psi_wave:
 		ZRamp: 1
 
+# Where a building or a chronoshift may go, in the theaters that Yuri's Revenge adds. Upstream names these tiles only
+# for its own three, as `build-valid-snow`, with the same frames in all three; the engine draws the bare name in a
+# theater that has none of its own (CheckFootprintSequences).
+overlay:
+	build-valid:
+	target-valid:
+		Start: 2
+
 # What the triggers of the missions show: an arrow, over whatever it points at, and a wake, which lies on the water. The
 # art import names their files.
 arrwse:
