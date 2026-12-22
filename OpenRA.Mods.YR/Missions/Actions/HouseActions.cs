@@ -78,7 +78,7 @@ namespace OpenRA.Mods.YR.Missions
 		protected override void Act(Player house, MissionTriggers mission)
 		{
 			foreach (var force in mission.Houses.Forces(house, MissionForces.All).ToArray())
-				force.Actor.ChangeOwner(mission.House(House));
+				force.Trait.GiveTo(mission.House(House));
 		}
 	}
 

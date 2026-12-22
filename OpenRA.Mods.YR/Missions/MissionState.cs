@@ -84,6 +84,25 @@ namespace OpenRA.Mods.YR.Missions
 			return tagsById[id];
 		}
 
+		/// <summary>
+		/// The tag with this ID for a team that is made now. One that has sprung for the last time is made anew and takes the
+		/// place of the old one, which stays with those who carry it and does nothing any more.
+		/// </summary>
+		public MissionTag TagForTeam(string id)
+		{
+			var tag = tagsById[id];
+			if (!tag.IsSpent)
+				return tag;
+
+			var anew = new MissionTag(tag);
+			tags[Array.IndexOf(tags, tag)] = anew;
+			tagsById[id] = anew;
+			foreach (var trigger in anew.Triggers)
+				triggersById[trigger.Info.Id] = trigger;
+
+			return anew;
+		}
+
 		/// <summary>The trigger with this ID, or null if the mission's difficulty doesn't have it.</summary>
 		public MissionTrigger Trigger(string id)
 		{
@@ -137,7 +156,7 @@ namespace OpenRA.Mods.YR.Missions
 			foreach (var (tag, moment) in looking)
 			{
 				tag.Look(moment);
-				if (moment.Occurrence == Occurrence.Destroyed)
+				if (moment.Occurrence is Occurrence.Destroyed or Occurrence.UsedUp)
 					tag.Detach(moment.Carrier);
 			}
 

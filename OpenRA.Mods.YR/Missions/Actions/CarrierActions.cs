@@ -42,7 +42,7 @@ namespace OpenRA.Mods.YR.Missions
 		{
 			var house = mission.House(House);
 			if (carrier.Owner != house)
-				carrier.ChangeOwner(house);
+				carrier.Trait<MissionActor>().GiveTo(house);
 		}
 	}
 

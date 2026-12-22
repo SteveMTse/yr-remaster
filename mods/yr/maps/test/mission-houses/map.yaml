@@ -99,6 +99,10 @@ Players:
 		Name: Waiter
 		Faction: russia
 		Color: A08060
+	PlayerReference@Giver:
+		Name: Giver
+		Faction: russia
+		Color: 60C0A0
 	PlayerReference@Zapper:
 		Name: Zapper
 		Faction: russia
@@ -151,6 +155,15 @@ Players:
 		Name: Heir
 		Faction: russia
 		Color: 9060C0
+	PlayerReference@Warden:
+		Name: Warden
+		Faction: russia
+		Color: 708030
+		Enemies: Prey
+	PlayerReference@Prey:
+		Name: Prey
+		Faction: america
+		Color: A0A0E0
 	PlayerReference@Doomed:
 		Name: Doomed
 		Faction: russia
@@ -283,6 +296,18 @@ Actors:
 	Recruit4: e2
 		Owner: Drawer
 		Location: 50,-28
+	Gift0: e2
+		Owner: Giver
+		Location: 156,-44
+	Gift1: e2
+		Owner: Giver
+		Location: 158,-44
+	Gift2: e2
+		Owner: Giver
+		Location: 160,-44
+	Gift3: e2
+		Owner: Giver
+		Location: 162,-44
 	WaitingSoldier: e2
 		Owner: Waiter
 		Location: 162,-26
@@ -355,6 +380,16 @@ Actors:
 	DoomedShip: dest
 		Owner: Doomed
 		Location: 80,16
+	Jailer: yuri
+		Owner: Warden
+		Location: 73,50
+		MissionUnit:
+			Posture: Sleep
+	Captive: mtnk
+		Owner: Prey
+		Location: 73,54
+		MissionUnit:
+			Posture: Sleep
 
 Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
 

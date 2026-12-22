@@ -223,7 +223,6 @@ def test_a_mission_with_nothing_in_it_has_only_its_houses() -> None:
         "Cash: 2500",
         "TechLevel: 10",
         "Edge: South",
-        "IsPlayed: true",
     ]
 
 
@@ -750,6 +749,16 @@ def test_a_house_s_habits_are_fields_of_their_own() -> None:
     ]
 
 
+@pytest.mark.parametrize(("house", "is_named"), [("Red Base", True), ("Blue", True), ("Blue", False)])
+def test_a_house_that_the_player_commands_does_nothing_by_itself(house: str, is_named: bool) -> None:
+    """Its units stand as the player's own do, whatever the map gives it for a computer. Not every map says
+    of the player's own house that they command it."""
+    changes = {"player": is_named, "automatic": ["Production", "GuardArea"]}
+    text, _ = _converted(_dump(houses={house: changes}))
+    lines = _block(text, "World", "MissionHouses", "Houses", house)
+    assert [line for line in lines if line.endswith(": true")] == []
+
+
 def test_a_house_builds_its_base_in_the_order_of_its_plan() -> None:
     base = [["NAPOWR", 52, 77], ["GAPOWR", 50, 77], ["NAPOWR", 52, 79]]
     text, _ = _converted(_dump(houses={"Red Base": {"base": base}}))
@@ -971,8 +980,8 @@ def _two_houses(dump: dict[str, Any]) -> None:
             id="a-sidebar-s-tab",
         ),
         pytest.param(
-            lambda dump: dump["houses"]["Blue"].update(automatic=["Sings"]),
-            "house Blue: no field stands for Sings",
+            lambda dump: dump["houses"]["Red Base"].update(automatic=["Sings"]),
+            "house Red Base: no field stands for Sings",
             id="a-habit",
         ),
         pytest.param(
@@ -1156,6 +1165,9 @@ def test_the_command_allows_what_isn_t_played_yet_only_when_told(
             json.dumps({key: part for key, part in DUMP.items() if key != "size"}), "size", id="an-older-dump"
         ),
         pytest.param(json.dumps(_dump(teams={TEAM: {"flags": ["Sings"]}})), "Sings", id="an-unknown-flag"),
+        pytest.param(
+            json.dumps({**DUMP, "basic": {}}), "gives its player the house None", id="nobody-s-house"
+        ),
         pytest.param(
             json.dumps(_dump(houses={"Blue:Two": {**DUMP["houses"]["Blue"], "country": "Two"}})),
             "Blue:Two",

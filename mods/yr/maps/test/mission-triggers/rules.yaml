@@ -40,9 +40,6 @@ World:
 
 # The plant that Builder's yard builds comes in seconds. Nobody's level is high enough for the tank at first.
 Player:
-	# So that a construction yard can pack up, as none does in a mission.
-	LobbyPrerequisiteCheckbox@GLOBALFACTUNDEPLOY:
-		Enabled: True
 	MissionTechLevels:
 		Levels:
 			mtnk: 6
@@ -112,6 +109,40 @@ nahand:
 	Power:
 		Amount: -15
 	-SpawnSurvivors:
+
+# A bunker of nobody's is open to all, as a house in the street is. Here an engineer can take one, and whoever is inside
+# lets him come.
+nabnkr:
+	Inherits@capturable: ^CapturableBuilding
+	AutoTarget:
+		InitialStance: HoldFire
+		InitialStanceAI: HoldFire
+
+# A car that becomes a building at once if it faces the right way.
+camper:
+	Inherits: taxi
+	RenderSprites:
+		Image: taxi
+	RenderVoxels:
+		Image: taxi
+	Transforms:
+		PauseOnCondition: chronodisable
+		IntoActor: gapowr
+		Facing: 384
+
+# One plant is enough for two towers.
+yapsyt:
+	Power:
+		Amount: -50
+
+# The dominator charges in seconds, whatever its house makes of power, and its blast harms only who stands on its cell.
+yappet:
+	Power:
+		Amount: 0
+	PsychicDominatorPower:
+		ChargeInterval: 50
+		CaptureRange: 3c0
+		Weapon: MissionBlast
 
 # No building of the game's stores a house's credits.
 gadept:

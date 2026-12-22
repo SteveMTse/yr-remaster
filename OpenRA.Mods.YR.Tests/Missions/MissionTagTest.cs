@@ -9,6 +9,8 @@
  */
 #endregion
 
+using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Missions;
 using static OpenRA.Mods.YR.Tests.MissionRules;
@@ -199,15 +201,17 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(mission.Springs, Is.EqualTo(1));
 		}
 
-		[Test]
-		public void ACarrierThatIsGoneNoLongerCarriesTheTag()
+		[TestCase(Occurrence.Destroyed, false)]
+		[TestCase(Occurrence.UsedUp, false)]
+		[TestCase(Occurrence.Taken, true)]
+		public void ACarrierThatIsGoneNoLongerCarriesTheTagButOneThatIsTakenDoes(Occurrence loss, bool carries)
 		{
 			var mission = Play(Tag("t", "Always", Trigger("a", "Destroyed, LocalSet Variable=2", "SetLocal Variable=1")));
-			mission.Tags[0].Attach(Carrier(1));
-			mission.Tags[0].Attach(Carrier(2));
-			mission.Raise(Occurrence.Destroyed, Carrier(1));
+			mission.Tags[0].Attach(First);
+			mission.Tags[0].Attach(Second);
+			mission.Raise(loss, First);
 			mission.Tick();
-			Assert.That(mission.Tags[0].Carriers, Is.EqualTo(new[] { Carrier(2) }));
+			Assert.That(mission.Tags[0].Carriers, Is.EqualTo(carries ? new[] { First, Second } : new[] { Second }));
 		}
 
 		[Test]
@@ -337,12 +341,147 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(mission.Trigger("a").IsGone, Is.True);
 		}
 
+		[TestCase("Once", true)]
+		[TestCase("OnceAll", true)]
+		[TestCase("Always", false)]
+		public void ItIsMadeAnewForATeamOnceItHasSprungForTheLastTime(string repeat, bool isAnew)
+		{
+			var mission = Play(Tag("t", repeat, Trigger("a", "Destroyed", "Nothing")));
+			var first = mission.Tags[0];
+			Assert.That(mission.TagForTeam("t"), Is.SameAs(first), "it has yet to spring");
+
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick();
+			var second = mission.TagForTeam("t");
+			Assert.That(second, isAnew ? Is.Not.SameAs(first) : Is.SameAs(first));
+			Assert.That(mission.TagForTeam("t"), Is.SameAs(second), "that one has yet to spring");
+			Assert.That(mission.Tags, Is.EqualTo(new[] { second }));
+			Assert.That(mission.Tag("t"), Is.SameAs(second));
+			Assert.That(mission.Trigger("a"), Is.SameAs(second.Triggers[0]));
+		}
+
+		[Test]
+		public void OneThatIsMadeAnewSpringsForWhoCarriesItAndNoLongerForWhoCarriesTheOldOne()
+		{
+			var mission = Play(Tag("t", "Once", Trigger("a", "Destroyed", "Nothing")));
+			var first = mission.Tags[0];
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick();
+
+			var second = mission.TagForTeam("t");
+			mission.Raise(first, new MissionMoment(Occurrence.Destroyed));
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(1));
+
+			mission.Raise(second, new MissionMoment(Occurrence.Destroyed));
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(2));
+		}
+
+		[Test]
+		public void ATeamThatItsOwnTriggerMakesHasItAnew()
+		{
+			var mission = Play(Tag("t", "Once", Trigger("a", "Destroyed", "Nothing")));
+			var tags = new List<MissionTag> { mission.Tags[0] };
+			mission.Sprung += _ => tags.Add(mission.TagForTeam("t"));
+			for (var i = 0; i < 3; i++)
+			{
+				mission.Raise(Occurrence.Destroyed);
+				mission.Tick();
+			}
+
+			Assert.That(mission.Springs, Is.EqualTo(3));
+			Assert.That(tags, Is.Unique);
+			Assert.That(tags.Select(t => t.Triggers[0].IsGone), Is.EqualTo(new[] { true, true, true, false }));
+		}
+
+		[Test]
+		public void OneThatIsMadeAnewStartsItsClocksAgain()
+		{
+			var mission = Play(
+				Tag("t", "Once", Trigger("a", "TimeElapsed Seconds=1", "Nothing")));
+			mission.Tick(MissionTime.TicksPerSecond + 5);
+			Assert.That(mission.Springs, Is.EqualTo(1));
+
+			mission.TagForTeam("t");
+			mission.Tick(MissionTime.TicksPerSecond - 1);
+			Assert.That(mission.Springs, Is.EqualTo(1));
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(2));
+		}
+
+		// A trigger that brings a team again each time that the last one is lost, and what a mission does to end that or to
+		// begin it: before the tag springs, once it has, and as one of its own actions.
+		[TestCase("DisableTrigger Trigger=a", "", "", false, false)]
+		[TestCase("", "DisableTrigger Trigger=a", "", false, false)]
+		[TestCase("", "", "DisableTrigger Trigger=a", false, false)]
+		[TestCase("DestroyTrigger Trigger=a", "", "", false, true)]
+		[TestCase("", "DestroyTrigger Trigger=a", "", false, true)]
+		[TestCase("", "", "DestroyTrigger Trigger=a", false, true)]
+		[TestCase("DestroyTag Tag=t", "", "", false, true)]
+		[TestCase("", "DestroyTag Tag=t", "", false, true)]
+		[TestCase("", "", "DestroyTag Tag=t", false, true)]
+		[TestCase("", "DestroyTrigger Trigger=a, EnableTrigger Trigger=a", "", false, true)]
+		[TestCase("", "DisableTrigger Trigger=a, EnableTrigger Trigger=a", "", true, false)]
+		[TestCase("", "", "", true, false)]
+		public void WhatIsDoneToATriggerHoldsForTheTeamsThatComeLater(
+			string before, string after, string itself, bool isEnabled, bool isGone)
+		{
+			var mission = Play(
+				Tag("t", "Once", Trigger("a", "Destroyed", itself.Length > 0 ? itself : "Nothing")),
+				Tag("before", "Once", Trigger("b", "Never", before.Length > 0 ? before : "Nothing")),
+				Tag("after", "Once", Trigger("c", "Never", after.Length > 0 ? after : "Nothing")));
+
+			mission.Tick();
+			mission.Tag("before").Force(mission.Trigger("b"));
+			mission.Raise(mission.Tag("t"), new MissionMoment(Occurrence.Destroyed));
+			mission.Tick();
+			mission.Tag("after").Force(mission.Trigger("c"));
+
+			mission.TagForTeam("t");
+			Assert.That(mission.Trigger("a").IsEnabled, Is.EqualTo(isEnabled));
+			Assert.That(mission.Trigger("a").IsGone, Is.EqualTo(isGone));
+		}
+
+		[Test]
+		public void OneThatAMissionHasEnabledIsSoForTheTeamsThatComeLater()
+		{
+			var mission = Play(
+				Tag("t", "Once", Trigger("a", "Destroyed", "Nothing", Off)),
+				Tag("u", "Once", Trigger("b", "AtOnce", "EnableTrigger Trigger=a")));
+			for (var i = 1; i <= 3; i++)
+			{
+				mission.TagForTeam("t");
+				mission.Tick(2);
+				mission.Raise(mission.Tag("t"), new MissionMoment(Occurrence.Destroyed));
+				mission.Tick();
+				Assert.That(mission.Springs, Is.EqualTo(1 + i));
+			}
+		}
+
+		[Test]
+		public void ATriggerThatIsTakenOutStaysOutWhenAnotherOfItsTagSprings()
+		{
+			var mission = Play(
+				Tag("t", "Once", Trigger("a", "Destroyed", "Nothing"), Trigger("b", "FirstDamaged", "Nothing")),
+				Tag("u", "Once", Trigger("c", "AtOnce", "DestroyTrigger Trigger=a")));
+			mission.Tick();
+			mission.Raise(Occurrence.Attacked);
+			mission.Tick();
+			Assert.That(mission.Springs, Is.EqualTo(2));
+
+			mission.TagForTeam("t");
+			Assert.That(mission.Trigger("a").IsGone, Is.True);
+			Assert.That(mission.Trigger("b").IsGone, Is.False);
+			Assert.That(mission.Trigger("b").IsEnabled, Is.True);
+		}
+
 		[Test]
 		public void ATagListensForWhatAnyOfItsTriggersWaitsFor()
 		{
 			var mission = Play(
-				Tag("t", "Once", Trigger("a", "Destroyed", "Nothing"), Trigger("b", "Never, FirstDamaged", "Nothing")));
-			Assert.That(mission.Tags[0].ListensTo, Is.EqualTo(Occurrence.Destroyed | Occurrence.Attacked));
+				Tag("t", "Once", Trigger("a", "SpiedOn", "Nothing"), Trigger("b", "Never, FirstDamaged", "Nothing")));
+			Assert.That(mission.Tags[0].ListensTo, Is.EqualTo(Occurrence.SpiedOn | Occurrence.Attacked));
 		}
 
 		[Test]

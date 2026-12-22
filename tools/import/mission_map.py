@@ -103,6 +103,8 @@ def players(dump: Thing, rules: IniFile) -> Tree:
         }
         if name in passive:
             fields.update(NonCombatant="True", Enemies="")
+        if house["player"] and name != played:
+            fields.update(Commander=played)
         if name == WORLD:
             # The engine wants the world's owner without friends. Nothing of its own ever looks for a target.
             fields.update(OwnsWorld="True", Allies="", Enemies="")

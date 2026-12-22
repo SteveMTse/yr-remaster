@@ -68,10 +68,13 @@ def rules(text: str = RULES) -> IniFile:
 
 
 def house(
-    country: str = "Americans", color: str | None = "Crimson", allies: tuple[str, ...] = ()
+    country: str = "Americans",
+    color: str | None = "Crimson",
+    allies: tuple[str, ...] = (),
+    is_commanded: bool | None = None,
 ) -> dict[str, Any]:
     """A house as the dump holds it, as far as the frame looks at it."""
-    return {"country": country, "color": color, "allies": list(allies)}
+    return {"country": country, "color": color, "allies": list(allies), "player": is_commanded}
 
 
 def dump(player: str, **houses: dict[str, Any]) -> dict[str, Any]:
@@ -129,6 +132,20 @@ def test_only_the_players_house_can_be_played_and_nothing_of_it_chosen() -> None
     hero = fields(tree, "Hero")
     assert (hero["Playable"], hero["Required"], hero["AllowBots"]) == ("True", "True", "False")
     assert all(hero[key] == "True" for key in ("LockFaction", "LockColor", "LockSpawn", "LockTeam"))
+
+
+def test_a_second_house_under_the_players_orders_names_them_as_its_commander() -> None:
+    """The map says of the player's own house too that they command it, or leaves that out."""
+    tree = players(
+        "Hero",
+        Hero=house(is_commanded=True),
+        Scouts=house(is_commanded=True, allies=("Hero",)),
+        Friend=house(is_commanded=False),
+        Foe=house("Russians"),
+    )
+    commanders = {name: fields(tree, name).get("Commander") for name in ("Hero", "Scouts", "Friend", "Foe")}
+    assert commanders == {"Hero": None, "Scouts": "Hero", "Friend": None, "Foe": None}
+    assert "Playable" not in fields(tree, "Scouts")
 
 
 def test_whoever_is_no_ally_is_an_enemy() -> None:

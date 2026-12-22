@@ -93,7 +93,7 @@ namespace OpenRA.Mods.YR.Traits
 		readonly MissionTeams teams;
 		readonly Dictionary<Player, MissionHouse> houses = new();
 
-		// In the order of the rules. A house that a person plays, or may play, has none.
+		// In the order of the rules. A house that the player commands has none.
 		readonly List<HouseComputer> computers = new();
 
 		public MissionHouses(Actor self, MissionHousesInfo info)
@@ -125,6 +125,12 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			return world.ActorsWithTrait<MissionActor>()
 				.Where(a => a.Actor.Owner == player && (a.Trait.Forces & forces) != MissionForces.None);
+		}
+
+		/// <summary>Whether the player orders a house's units about: their own, or another that the map puts under them.</summary>
+		public bool IsPersons(Player player)
+		{
+			return player.IsCommandedBy(teams.Mission.Human);
 		}
 
 		/// <summary>Whether the orders that are given just now are a trigger's to a whole house, and no person's.</summary>
@@ -201,7 +207,7 @@ namespace OpenRA.Mods.YR.Traits
 			{
 				var player = w.Players.First(p => p.InternalName == plan.Id);
 				player.PlayerActor.Trait<PlayerResources>().Cash = plan.Cash;
-				if (plan.IsPlayed || player.Playable)
+				if (IsPersons(player))
 					continue;
 
 				// Its teams go for what their scripts name, wherever that is.
