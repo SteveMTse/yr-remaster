@@ -110,9 +110,9 @@ namespace OpenRA.Mods.YR.Traits
 		public readonly World World;
 		public readonly MissionState State;
 		public readonly MissionCensus<Player> Census = new();
+		public readonly MissionDiscovery Discovery;
 
 		readonly Dictionary<string, Player> houses = new();
-		readonly List<MissionActor> undiscovered = new();
 		int notPlayedShown;
 
 		public MissionTriggers(Actor self, MissionTriggersInfo info)
@@ -122,6 +122,7 @@ namespace OpenRA.Mods.YR.Traits
 
 			var difficulty = World.LobbyInfo.GlobalSettings.OptionOrDefault(info.DifficultyOption, "");
 			State = new MissionState(info, difficulty, World.SharedRandom, this);
+			Discovery = new MissionDiscovery(this);
 		}
 
 		/// <summary>The house that a person plays.</summary>
@@ -196,23 +197,36 @@ namespace OpenRA.Mods.YR.Traits
 			return Info.Waypoints[number];
 		}
 
-		/// <summary>Shows the player some of the map, or darkens it.</summary>
-		public void ChangeExplored(Action<Shroud> change)
+		/// <summary>The cells that a trigger shows or darkens around a waypoint's cell.</summary>
+		public PPos[] CellsAround(CPos cell)
 		{
-			Teams.Teleports.ChangeExplored(() => change(Human.Shroud));
+			return Shroud.ProjectedCellsInRange(World.Map, cell, Info.RevealRadius).ToArray();
+		}
+
+		/// <summary>Shows the player those cells of the map.</summary>
+		public void Show(PPos[] cells)
+		{
+			Teams.Teleports.ChangeExplored(() =>
+			{
+				Human.Shroud.ExploreProjectedCells(cells);
+				Discovery.Show(cells);
+			});
+		}
+
+		/// <summary>Darkens those cells of the map for the player, but for what they and their allies see now.</summary>
+		public void Darken(PPos[] cells)
+		{
+			Teams.Teleports.ChangeExplored(() =>
+			{
+				Human.Shroud.ResetExploration(cells);
+				Discovery.Darken(cells);
+			});
 		}
 
 		/// <summary>Tells the triggers that a house finished building or training something.</summary>
 		public void ReportBuilt(Actor built)
 		{
 			State.RaiseWithAll(new MissionMoment(Occurrence.Built, source: built, sourceOwner: built.Owner));
-		}
-
-		/// <summary>Looks out for the moment when the player first sees what carries a tag.</summary>
-		public void AwaitDiscovery(MissionActor carrier)
-		{
-			if (!undiscovered.Contains(carrier))
-				undiscovered.Add(carrier);
 		}
 
 		void INotifyOtherProduction.UnitProducedByOther(
@@ -233,9 +247,7 @@ namespace OpenRA.Mods.YR.Traits
 
 		void ITick.Tick(Actor self)
 		{
-			for (var i = undiscovered.Count - 1; i >= 0; i--)
-				if (undiscovered[i].TryDiscover(Human))
-					undiscovered.RemoveAt(i);
+			Discovery.Tick();
 
 			// The player can also give the mission up.
 			if (Human.WinState != WinState.Undefined)

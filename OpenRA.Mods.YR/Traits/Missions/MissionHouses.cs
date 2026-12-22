@@ -96,9 +96,6 @@ namespace OpenRA.Mods.YR.Traits
 		// In the order of the rules. A house that the player commands has none.
 		readonly List<HouseComputer> computers = new();
 
-		// The houses that a trigger may ask whether the player has seen anything of, and of which they haven't yet.
-		readonly List<Player> unseen = new();
-
 		public MissionHouses(Actor self, MissionHousesInfo info)
 		{
 			Info = info;
@@ -200,25 +197,6 @@ namespace OpenRA.Mods.YR.Traits
 				.FirstOrDefault();
 		}
 
-		/// <summary>
-		/// Has the houses look out from now on for anything of a house's that the player sees. A trigger that may ask about
-		/// it has this done as the game begins, since one that is enabled later must know what was seen before.
-		/// </summary>
-		public void AwaitDiscovery(Player house)
-		{
-			if (!unseen.Contains(house) && !Of(house).IsDiscovered)
-				unseen.Add(house);
-		}
-
-		/// <summary>
-		/// Whether the player has seen something of a house's on the map since the houses began to look out for it: from the
-		/// start, if a trigger may ask about it.
-		/// </summary>
-		public bool IsDiscovered(Player house)
-		{
-			return Of(house).IsDiscovered;
-		}
-
 		void IWorldLoaded.WorldLoaded(World w, WorldRenderer wr)
 		{
 			foreach (var player in w.Players)
@@ -250,28 +228,6 @@ namespace OpenRA.Mods.YR.Traits
 				// Each in a tick of its own, so that the houses' looks don't add up.
 				if ((world.WorldTick + i) % Info.LookInterval == 0)
 					computers[i].Look();
-			}
-
-			// In every tick, as an actor that the player glimpses for a moment counts as well.
-			if (unseen.Count > 0)
-				LookForDiscoveries();
-		}
-
-		void LookForDiscoveries()
-		{
-			var human = teams.Mission.Human;
-			foreach (var pair in world.ActorsWithTrait<MissionActor>())
-			{
-				// What counts for nothing, such as a lamp, only carries tags: a map gives it to any house, and everyone sees it
-				// from the start. What is the house's as the player sees it counts, however it came to be the house's.
-				var owner = pair.Actor.Owner;
-				if (pair.Trait.Forces == MissionForces.None || !unseen.Contains(owner) || !pair.Trait.IsSeenBy(human))
-					continue;
-
-				Of(owner).IsDiscovered = true;
-				unseen.Remove(owner);
-				if (unseen.Count == 0)
-					return;
 			}
 		}
 

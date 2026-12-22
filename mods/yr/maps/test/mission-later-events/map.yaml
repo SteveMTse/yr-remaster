@@ -99,6 +99,14 @@ Players:
 		Name: Unseen
 		Faction: russia
 		Color: 909090
+	PlayerReference@Crew:
+		Name: Crew
+		Faction: russia
+		Color: A06060
+	PlayerReference@Masked:
+		Name: Masked
+		Faction: america
+		Color: 60A060
 
 Actors:
 	TrainerBarracks: nahand
@@ -167,9 +175,24 @@ Actors:
 		Location: 66,38
 		MissionUnit:
 			Posture: Sleep
+	Stowaway: e1
+		Owner: Crew
+		Location: 64,38
+		MissionUnit:
+			Posture: Sleep
+	StowawayTransport: htk
+		Owner: Crew
+		Location: 63,38
+		MissionUnit:
+			Posture: Harmless
 	PartnerPlant: gapowr
 		Owner: Partner
 		Location: 40,30
+	PartnerSentry: e1
+		Owner: Partner
+		Location: 63,42
+		MissionUnit:
+			Posture: Sleep
 	UnseenCar: taxi
 		Owner: Unseen
 		Location: 130,5
@@ -177,7 +200,7 @@ Actors:
 			Posture: Sleep
 	UnseenLamp: ingalite
 		Owner: Unseen
-		Location: 126,2
+		Location: 99,31
 	Scout: e1
 		Owner: Tester
 		Location: 100,30
@@ -187,6 +210,25 @@ Actors:
 	Ferry: htk
 		Owner: Tester
 		Location: 98,28
+	Depot: gadept
+		Owner: Crew
+		Location: 96,-1
+	DepotWatcher: e1
+		Owner: Tester
+		Location: 100,0
+	MaskedSpy: spy
+		Owner: Masked
+		Location: 104,0
+		MissionUnit:
+			Posture: Harmless
+	Returner: e1
+		Owner: Tester
+		Location: 80,10
+	Visitor: e1
+		Owner: Crew
+		Location: 80,-5
+		MissionUnit:
+			Posture: Harmless
 
 Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
 

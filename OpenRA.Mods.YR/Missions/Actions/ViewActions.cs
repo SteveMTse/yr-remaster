@@ -13,7 +13,6 @@ using System.Linq;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Primitives;
-using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Missions
 {
@@ -22,7 +21,7 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		public override void Run(MissionTrigger trigger)
 		{
-			trigger.Mission.ChangeExplored(shroud => shroud.ExploreAll());
+			trigger.Mission.Show(trigger.Mission.World.Map.ProjectedCells);
 		}
 	}
 
@@ -31,7 +30,7 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		public override void Run(MissionTrigger trigger)
 		{
-			trigger.Mission.ChangeExplored(shroud => shroud.ResetExploration());
+			trigger.Mission.Darken(trigger.Mission.World.Map.ProjectedCells);
 		}
 	}
 
@@ -40,8 +39,7 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		protected override void Act(CPos cell, MissionTriggers mission)
 		{
-			mission.ChangeExplored(shroud => shroud.ExploreProjectedCells(
-				Shroud.ProjectedCellsInRange(mission.World.Map, cell, mission.Info.RevealRadius)));
+			mission.Show(mission.CellsAround(cell));
 		}
 	}
 
@@ -50,8 +48,7 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		protected override void Act(CPos cell, MissionTriggers mission)
 		{
-			mission.ChangeExplored(shroud => shroud.ResetExploration(
-				Shroud.ProjectedCellsInRange(mission.World.Map, cell, mission.Info.RevealRadius)));
+			mission.Darken(mission.CellsAround(cell));
 		}
 	}
 
@@ -65,9 +62,10 @@ namespace OpenRA.Mods.YR.Missions
 			var locomotor = mission.World.WorldActor.TraitsImplementing<Locomotor>()
 				.First(l => l.Info.Name == mission.Info.ZoneLocomotor);
 
-			mission.ChangeExplored(shroud => shroud.ExploreProjectedCells(map.AllCells
+			mission.Show(map.AllCells
 				.Where(c => map.Contains(c) && paths.PathExistsForLocomotor(locomotor, cell, c))
-				.SelectMany(c => map.ProjectedCellsCovering(c.ToMPos(map)))));
+				.SelectMany(c => map.ProjectedCellsCovering(c.ToMPos(map)))
+				.ToArray());
 		}
 	}
 

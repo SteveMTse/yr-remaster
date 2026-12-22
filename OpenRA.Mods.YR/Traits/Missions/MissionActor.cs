@@ -52,6 +52,9 @@ namespace OpenRA.Mods.YR.Traits
 		// Whose the census has it as, or null before it is counted and once it no longer is.
 		Player countedFor;
 
+		// Made once a trigger asks whether the player has discovered the actor.
+		ActorPlace place;
+
 		public MissionActor(ActorInitializer init, MissionActorInfo info)
 		{
 			self = init.Self;
@@ -74,6 +77,12 @@ namespace OpenRA.Mods.YR.Traits
 
 		/// <summary>What the actor counts as.</summary>
 		public MissionForces Forces { get; }
+
+		/// <summary>Whose the actor is.</summary>
+		public Player Owner => self.Owner;
+
+		/// <summary>Where the actor stands for the engine's shroud, for what the player discovers.</summary>
+		public ActorPlace Place => place ??= new ActorPlace(self);
 
 		/// <summary>Whether the computer may repair it, if it is a building of a house that the computer plays.</summary>
 		public bool MayBeRepaired { get; }
@@ -105,7 +114,7 @@ namespace OpenRA.Mods.YR.Traits
 
 			tag.Attach(self);
 			if (Hears(Occurrence.Discovered))
-				mission.AwaitDiscovery(this);
+				mission.Discovery.Await(this);
 		}
 
 		/// <summary>Whether a team may take the actor.</summary>
@@ -216,23 +225,16 @@ namespace OpenRA.Mods.YR.Traits
 				mission.State.Raise(Tag, MomentOf(occurrence, source, sourceOwner, self.Owner));
 		}
 
-		/// <summary>Whether the player sees the actor on the map.</summary>
-		public bool IsSeenBy(Player player)
-		{
-			// One aboard a transport keeps the place where it got in, and so would be seen there.
-			return self.IsInWorld && self.CanBeViewedByPlayer(player);
-		}
-
 		/// <summary>
-		/// Raises the actor's discovery once <paramref name="player"/> sees it, and returns whether there is nothing left to
-		/// look out for.
+		/// Raises the actor's discovery once <paramref name="player"/> sees it where <paramref name="record"/> has the map
+		/// explored, and returns whether there is nothing left to look out for.
 		/// </summary>
-		public bool TryDiscover(Player player)
+		public bool TryDiscover(Player player, ExplorationRecord record)
 		{
 			if (self.Disposed)
 				return true;
 
-			if (!IsSeenBy(player))
+			if (!Place.IsSeenBy(player, record))
 				return false;
 
 			Raise(Occurrence.Discovered, null, player);

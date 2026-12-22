@@ -46,8 +46,8 @@ namespace OpenRA.Mods.YR.Missions
 		public CPos? PreferredTarget { get; set; }
 
 		/// <summary>
-		/// Whether the player has seen something of this house's since the houses began to look out for it, which they do
-		/// from the start for each house that a trigger may ask about, and for no other.
+		/// Whether the player has discovered something of this house's since the mission began. Only a house that a trigger
+		/// may ask about is looked out for.
 		/// </summary>
 		public bool IsDiscovered { get; internal set; }
 	}

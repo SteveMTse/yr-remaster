@@ -221,8 +221,8 @@ namespace OpenRA.Mods.YR.Missions
 		protected override string BuiltType => Type;
 	}
 
-	[Desc("The trigger's house finished a unit of this type.")]
-	public class UnitBuiltEvent : BuiltEvent
+	/// <summary>The trigger's house finished a unit of a type.</summary>
+	public abstract class UnitTypeBuiltEvent : BuiltEvent
 	{
 		[FieldLoader.Require]
 		[MissionReference(MissionPart.Unit)]
@@ -232,11 +232,14 @@ namespace OpenRA.Mods.YR.Missions
 		protected override string BuiltType => Type;
 	}
 
-	[Desc("As UnitBuilt, for a soldier's type.")]
-	public sealed class InfantryTrainedEvent : UnitBuiltEvent { }
+	[Desc("The trigger's house finished a unit of this type.")]
+	public sealed class UnitBuiltEvent : UnitTypeBuiltEvent { }
 
-	[Desc("As UnitBuilt, for an aircraft's type.")]
-	public sealed class AircraftBuiltEvent : UnitBuiltEvent { }
+	[Desc("As UnitBuilt: the original's event that names a soldier's type, which here may name any unit's.")]
+	public sealed class InfantryTrainedEvent : UnitTypeBuiltEvent { }
+
+	[Desc("As UnitBuilt: the original's event that names an aircraft's type, which here may name any unit's.")]
+	public sealed class AircraftBuiltEvent : UnitTypeBuiltEvent { }
 
 	[Desc("This many of a type are in the world, or more, whoever has them.")]
 	public sealed class TypeExistsEvent : MissionEvent
@@ -280,17 +283,18 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
-	[Desc("The player has seen something of the house's on the map, at any time since the mission began.")]
+	[Desc("The player has discovered something of the house's since the mission began, whatever has become of it, as",
+		"DiscoveredByPlayer has a carrier discovered.")]
 	public sealed class HouseDiscoveredEvent : OfHouseEvent
 	{
 		public override void WatchFromStart(MissionTrigger trigger)
 		{
-			trigger.Mission.Houses.AwaitDiscovery(Named(trigger));
+			trigger.Mission.Discovery.Watch(trigger.Mission.Houses.Of(Named(trigger)));
 		}
 
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)
 		{
-			return trigger.Mission.Houses.IsDiscovered(Named(trigger));
+			return trigger.Mission.Houses.Of(Named(trigger)).IsDiscovered;
 		}
 	}
 }
