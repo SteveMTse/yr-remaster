@@ -1,0 +1,10 @@
+# The rescue, then the base: each with the triggers that show it to be reached.
+World:
+	MissionGoals:
+		Goals:
+			rescue:
+				Text: csf-mission-rescueeinstein
+				ReachedBy: 092711DC
+			base:
+				Text: csf-mission-destroyyuri04a
+				GivenBy: 08A2A46C, 09EFDF3C

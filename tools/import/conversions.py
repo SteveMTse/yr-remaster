@@ -16,6 +16,7 @@ from fractions import Fraction
 from csf_to_fluent import fluent_key
 
 FIXED_ONE = 1 << 16
+MOST_SIGHT = 10  # cells
 LEPTONS_PER_CELL = 256
 WDIST_PER_LEPTON = 4
 SPEED_FACTOR = 15
@@ -152,6 +153,16 @@ def cells_to_wdist(text: str) -> str:
     leptons = (fixed(stripped) * LEPTONS_PER_CELL + FIXED_ONE // 2) // FIXED_ONE
     wdist = leptons * WDIST_PER_LEPTON
     return f"{wdist // 1024}c{wdist % 1024}"
+
+
+def sight(text: str) -> str:
+    """Read how far somebody sees, in cells, as OpenRA WDist text.
+
+    The original looks the cells up in a table that ends at MOST_SIGHT, and takes a larger number for that
+    (D-204).
+    """
+    wdist = cells_to_wdist(text)
+    return wdist if fixed(text) <= MOST_SIGHT * FIXED_ONE else f"{MOST_SIGHT}c0"
 
 
 def leptons(text: str) -> int:
@@ -571,6 +582,7 @@ def _jumpjet_height_yaml(text: str) -> str:
 CONVERSIONS: dict[str, Callable[[str], str]] = {
     "integer": _integer_yaml,
     "cells": cells_to_wdist,
+    "sight": sight,
     "frames": _frames_yaml,
     "build_limit": _build_limit_yaml,
     "guard_range": _guard_range_yaml,

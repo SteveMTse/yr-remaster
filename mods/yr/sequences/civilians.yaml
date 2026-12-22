@@ -1,0 +1,71 @@
+# The people and animals that only the original's missions have, whose animations the art import writes, and their
+# trees, which Yuri's Revenge drew for its own three theaters alone. The missions' buildings are in
+# imported/civilians.yaml.
+arnd:
+	Inherits: ^ImportedInfantry
+	Inherits@MC: ^MindControllable
+	Defaults:
+		Filename: arnd.shp
+
+stln:
+	Inherits: ^ImportedInfantry
+	Inherits@MC: ^MindControllable
+	Defaults:
+		Filename: stln.shp
+
+eins:
+	Inherits: ^ImportedInfantry
+	Inherits@MC: ^MindControllable
+	Defaults:
+		Filename: eins.shp
+
+rmnv:
+	Inherits: ^ImportedInfantry
+	Inherits@MC: ^MindControllable
+	Defaults:
+		Filename: rmnv.shp
+
+mumy:
+	Inherits: ^ImportedInfantry
+	Inherits@MC: ^MindControllable
+	Defaults:
+		Filename: mumy.shp
+
+caml:
+	Inherits: ^ImportedInfantry
+	Inherits@MC: ^MindControllable
+	Defaults:
+		Filename: caml.shp
+
+dnoa:
+	Inherits: ^ImportedInfantry
+	Inherits@MC: ^MindControllable
+	Defaults:
+		Filename: dnoa.shp
+
+tree31:
+	Inherits: ^Tree
+	idle:
+		Filename: tree31.ubn
+		TilesetFilenames:
+			NEWURBAN: tree31.ubn
+			DESERT: tree31.des
+			LUNAR: tree31.lun
+
+tree32:
+	Inherits: ^Tree
+	idle:
+		Filename: tree32.ubn
+		TilesetFilenames:
+			NEWURBAN: tree32.ubn
+			DESERT: tree32.des
+			LUNAR: tree32.lun
+
+tree33:
+	Inherits: ^Tree
+	idle:
+		Filename: tree33.ubn
+		TilesetFilenames:
+			NEWURBAN: tree33.ubn
+			DESERT: tree33.des
+			LUNAR: tree33.lun

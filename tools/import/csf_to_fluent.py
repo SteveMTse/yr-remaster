@@ -4,9 +4,8 @@
 Reads a .csf file extracted from the game and writes one Fluent message per label,
 using the first string of each label. Keys are ``csf-`` plus the label lower-cased
 with every character outside [a-z0-9_-] replaced by ``-``, so lookups do not depend
-on how the original table spelled them. The output is git-ignored: it may only live
-under generated/ or in a mods/yr/**/imported/ folder, which tools/import/output_paths.py
-enforces. See docs/design/importers.md.
+on how the original table spelled them. The output may only live where git ignores it,
+which tools/import/output_paths.py enforces. See docs/design/importers.md.
 
 Examples:
     tools/import/csf_to_fluent.py --csf generated/extract/ra2md.csf

@@ -1,0 +1,23 @@
+Has a hunter without a target wait before it looks for one again (D-202).
+
+Hunt looks for the nearest target on every tick for as long as there is none, and
+each look goes through every actor that can be hunted. A mission has whole houses
+hunt, whose units often have nothing left that they can hit, and a hundred of them
+then search all the time. Between two targets the activity waits already; now it
+does so as well when it found none.
+
+diff -ruN a/OpenRA.Mods.Common/Activities/Hunt.cs b/OpenRA.Mods.Common/Activities/Hunt.cs
+--- a/OpenRA.Mods.Common/Activities/Hunt.cs
++++ b/OpenRA.Mods.Common/Activities/Hunt.cs
+@@ -50,7 +50,11 @@
+ 
+ 			var targetActor = targets.ClosestToWithPathFrom(self);
+ 			if (targetActor == null)
++			{
++				// There may be something to hunt later on, but looking for it on every tick costs too much.
++				QueueChild(new Wait(25));
+ 				return false;
++			}
+ 
+ 			// We want to keep 2 cells of distance from the target to prevent the pathfinder from thinking the target position is blocked.
+ 			QueueChild(new AttackMoveActivity(self, () => move.MoveWithinRange(Target.FromCell(self.World, targetActor.Location), WDist.FromCells(2))));

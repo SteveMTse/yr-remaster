@@ -1,0 +1,10 @@
+# The defence until the treaty is signed, then Yuri's own forces.
+World:
+	MissionGoals:
+		Goals:
+			defence:
+				Text: csf-mission-all6obj1
+				ReachedBy: 0CD2E62C
+			yuri:
+				Text: csf-mission-all6obj2
+				GivenBy: 0957813C

@@ -9,7 +9,8 @@ idle1 = 120
 idle2 = 120
 cheer = 120
 
-# Soldiers whose animations come from the art rules: their image and their art section.
+# Soldiers whose animations come from the art rules: their image, their art section and, as `unused`, the
+# sequences that ours never show, whether that section has them or not.
 [[infantry]]
 image = "ggi"
 art = "GGI"
@@ -30,6 +31,37 @@ art = "INIT"
 [[infantry]]
 image = "virus"
 art = "VIRUS"
+
+# M7: the people and animals of the missions.
+[[infantry]]
+image = "arnd"
+art = "ARND"
+unused = ["paradrop"]
+
+[[infantry]]
+image = "stln"
+art = "STLN"
+
+[[infantry]]
+image = "eins"
+art = "EINS"
+
+[[infantry]]
+image = "rmnv"
+art = "RMNV"
+unused = ["cheer"]
+
+[[infantry]]
+image = "mumy"
+art = "MUMY"
+
+[[infantry]]
+image = "caml"
+art = "CAML"
+
+[[infantry]]
+image = "dnoa"
+art = "DNOA"
 
 # Buildings whose build-up and loops come from the art rules: their image and art section, and for each
 # imported sequence the art key that drives it and the file it plays, which the committed sequence names.
@@ -643,3 +675,10 @@ file = "cgslab.shp"
 name = "flag"
 key = "ActiveAnim"
 file = "cgslab_f.shp"
+
+# What the triggers of the original's missions show, which name the animations themselves.
+[[effect]]
+image = "arrwse"
+
+[[effect]]
+image = "wake2"

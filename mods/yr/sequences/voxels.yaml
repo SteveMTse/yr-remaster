@@ -79,3 +79,35 @@ caos:
 disk:
 	idle: disk
 	turret: disktur
+
+# The missions' civilian vehicles.
+ambu:
+	idle: ambu
+
+bcab:
+	idle: bcab
+
+cblc:
+	idle: cblc
+
+civp:
+	idle: civp
+
+ddbx:
+	idle: ddbx
+
+doly:
+	idle: doly
+
+ftrk:
+	idle: ftrk
+
+horv:
+	idle: horv
+
+jeep:
+	idle: jeep
+	turret: jeeptur
+
+ycab:
+	idle: ycab

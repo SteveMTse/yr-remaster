@@ -1,0 +1,58 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, mission-arrivals.lua
+	MissionData:
+		Briefing: Regression test for how a mission's teams come, dig in and go. Runs by itself and writes its results to lua.log.
+	MissionTeams:
+		StrayDistance: 2c0
+		ArrivalRange: 10
+		SafeDistance: 12
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-arrivals-goal
+	MissionHouses:
+		Houses:
+			Blue:
+				Edge: East
+
+# So that a run can be watched.
+Player:
+	Shroud:
+		ExploredMapCheckboxEnabled: True
+
+# How much a plane and a carrier hold and how fast they and the soldiers are, whatever the import gives them.
+pdplane:
+	Aircraft:
+		Speed: 230
+	Cargo:
+		MaxWeight: 18
+
+e1:
+	Passenger:
+		Weight: 2
+
+e2:
+	Health:
+		HP: 210
+	Armor:
+		Type: None
+	Mobile:
+		Speed: 65
+	Passenger:
+		Weight: 2
+
+mtnk:
+	Mobile:
+		Speed: 145
+
+htk:
+	Mobile:
+		Speed: 215
+	Cargo:
+		MaxWeight: 4
+
+# A plant that is shot at stands long enough to be seen hurt.
+gapowr:
+	Health:
+		HP: 9000

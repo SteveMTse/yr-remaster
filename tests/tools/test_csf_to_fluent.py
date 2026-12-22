@@ -142,6 +142,7 @@ def test_a_collision_with_a_skipped_label_is_still_an_error() -> None:
         "mods/yr/fluent/imported/game.ftl",
         "mods/yr/rules/imported/values.yaml",
         "mods/yr/a/Imported/b/c.yaml",
+        "mods/yr/maps/campaign/yr-allied-1/triggers.yaml",
     ],
 )
 def test_allowed_output_paths(tmp_path: pathlib.Path, relative: str) -> None:
@@ -159,6 +160,9 @@ def test_allowed_output_paths(tmp_path: pathlib.Path, relative: str) -> None:
         "tools/import/x.py",
         "x.ftl",
         "generated/../mods/yr/x.ftl",
+        "mods/yr/maps/campaign",
+        "mods/yr/maps/test/triggers/triggers.yaml",
+        "mods/ra2/maps/campaign/x/triggers.yaml",
     ],
 )
 def test_refused_output_paths(tmp_path: pathlib.Path, relative: str) -> None:

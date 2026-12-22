@@ -1,5 +1,5 @@
-"""Tests for the import rows that read other sections than [General] (D-096): the psychic reveal's camera
-and the genetic mutator's blast, on small rules and indexes of ours."""
+"""Tests for the import rows that read other sections than [General] (D-096, D-192): the psychic reveal's
+camera, the genetic mutator's blast and the engine's own weapons, on small rules and indexes of ours."""
 
 from __future__ import annotations
 
@@ -369,6 +369,54 @@ def test_a_general_weapon_row_that_cant_be_read_is_refused(key: str, value: str,
     )
     with pytest.raises(r.RulesImportError, match=message):
         r.load_mapping(mapping)
+
+
+# [[engine_weapon]]
+
+ENGINE_BLAST = '[[engine_weapon]]\nweapon = "TMutateBlast"\nwarhead = "TMUTWH"\n'
+
+
+def test_an_engines_weapon_takes_its_warheads_verses_spread_and_falloff_and_keeps_its_damage() -> None:
+    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + ENGINE_BLAST, MUTATION, _mutator_index())
+    assert _mutator_warhead(weapon_tree) == {
+        "Range": "0, 2c512",
+        "Falloff": "100, 25",
+        "Versus": TMUTWH_VERSES,
+    }
+    assert (summary.weapons, summary.kept) == (1, [])
+
+
+def test_an_engines_weapon_without_its_warheads_section_is_kept_and_said_so() -> None:
+    rules = MUTATION[: MUTATION.index("[TMUTWH]")]
+    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + ENGINE_BLAST, rules, _mutator_index())
+    assert weapon_tree == {}
+    assert summary.kept == [
+        "[TMUTWH]: missing, so TMutateBlast keeps its hand-written Versus",
+        f"[TMUTWH]: missing, so {KEPT_MUTATOR}",
+    ]
+
+
+def test_an_engines_weapon_that_our_rules_lack_is_reported() -> None:
+    mapping = LISTS + DAMAGE + ENGINE_BLAST.replace("TMutateBlast", "TOtherBlast")
+    _, weapon_tree, summary = _import_with(mapping, MUTATION, _mutator_index())
+    assert (weapon_tree, summary.weapons) == ({}, 0)
+    assert summary.kept == ["[[engine_weapon]] TOtherBlast: our rules have no weapon TOtherBlast"]
+
+
+def test_an_engines_weapon_with_two_damage_warheads_keeps_both() -> None:
+    warhead = _node("SpreadDamage", Damage=_node("10000"))
+    blast = _node(**{"Warhead@1Dam": warhead, "Warhead@2Dam": warhead})
+    index = json.dumps({"actors": {}, "weapons": {"TMutateBlast": blast}})
+    _, weapon_tree, summary = _import_with(LISTS + DAMAGE + ENGINE_BLAST, MUTATION, index)
+    assert (weapon_tree, summary.without_one_damage_warhead) == ({}, 1)
+
+
+@pytest.mark.parametrize(
+    ("line", "missing"), [('weapon = "TMutateBlast"', "weapon"), ('warhead = "TMUTWH"', "warhead")]
+)
+def test_an_engine_weapon_row_needs_a_weapon_and_a_warhead(line: str, missing: str) -> None:
+    with pytest.raises(r.RulesImportError, match=f"engine_weapon row 1: missing {missing}$"):
+        r.load_mapping(LISTS + _without(ENGINE_BLAST, line))
 
 
 # The committed table

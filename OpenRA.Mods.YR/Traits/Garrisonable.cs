@@ -63,13 +63,13 @@ namespace OpenRA.Mods.YR.Traits
 		readonly GarrisonableInfo info;
 		Cargo cargo;
 
-		// Who had the building before its garrison took it, or null when the garrison went into its own player's.
-		Player takenFrom;
-
 		public Garrisonable(GarrisonableInfo info)
 		{
 			this.info = info;
 		}
+
+		/// <summary>Who had the building before its garrison took it, or null when the garrison went into its own player's.</summary>
+		public Player TakenFrom { get; private set; }
 
 		void INotifyCreated.Created(Actor self)
 		{
@@ -102,7 +102,7 @@ namespace OpenRA.Mods.YR.Traits
 			// their new owner, and a soldier under someone's control would lose his controller by that (MindControllable).
 			if (self.Owner != soldier.Owner)
 			{
-				takenFrom = self.Owner;
+				TakenFrom = self.Owner;
 				self.ChangeOwnerSync(soldier.Owner);
 			}
 
@@ -134,11 +134,11 @@ namespace OpenRA.Mods.YR.Traits
 					return;
 
 				Announce(self, info.AbandonedNotification, info.AbandonedTextNotification);
-				if (takenFrom == null)
+				if (TakenFrom == null)
 					return;
 
-				var owner = takenFrom;
-				takenFrom = null;
+				var owner = TakenFrom;
+				TakenFrom = null;
 				if (self.Owner != owner)
 					self.ChangeOwnerSync(owner);
 			});

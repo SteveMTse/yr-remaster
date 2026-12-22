@@ -1,0 +1,150 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, mission-teams.lua
+	MissionData:
+		Briefing: Regression test for a mission's teams and their scripts. Runs by itself and writes its results to lua.log.
+	MissionTeams:
+		StrayDistance: 2c0
+		ArrivalRange: 10
+		SafeDistance: 12
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-teams-goal
+	MissionHouses:
+		Houses:
+			Sentry:
+				GuardsArea: true
+
+# So that a run can be watched, and that a construction yard can pack up, as none does in a mission.
+Player:
+	LobbyPrerequisiteCheckbox@GLOBALFACTUNDEPLOY:
+		Enabled: True
+	Shroud:
+		ExploredMapCheckboxEnabled: True
+
+# The soldiers and vehicles are as strong, fast and heavy as the cases count on, whatever the import gives them. A
+# soldier outlives what the snipers fire at it, and a target falls to a dozen shots.
+e1:
+	Health:
+		HP: 210
+	Armor:
+		Type: Flak
+	Mobile:
+		Speed: 75
+
+e2:
+	Health:
+		HP: 210
+	Armor:
+		Type: None
+	Mobile:
+		Speed: 65
+	Passenger:
+		Weight: 2
+
+# The one that runs past a sentry is faster and lives through it.
+engineer:
+	Health:
+		HP: 3100
+	Armor:
+		Type: None
+	Mobile:
+		Speed: 85
+
+spy:
+	Armor:
+		Type: None
+
+# A script cloaks the one that an enemy has begun to attack.
+mtnk:
+	Health:
+		HP: 610
+	Armor:
+		Type: Heavy
+	Mobile:
+		Speed: 145
+	Passenger:
+		Weight: 6
+	ExternalCondition@hidden:
+		Condition: hidden
+	Cloak@hidden:
+		RequiresCondition: hidden
+		PauseOnCondition: chronodisable
+		InitialDelay: 1
+
+htnk:
+	Health:
+		HP: 610
+	Armor:
+		Type: Heavy
+
+htk:
+	Health:
+		HP: 610
+	Mobile:
+		Speed: 115
+	Cargo:
+		MaxWeight: 4
+
+amcv:
+	Mobile:
+		Speed: 95
+
+lcrf:
+	Mobile:
+		Speed: 100
+	Cargo:
+		MaxWeight: 14
+
+# Nobody climbs out of a building that falls, to fire at who felled it.
+gapowr:
+	Health:
+		HP: 620
+	Armor:
+		Type: Wood
+	-SpawnSurvivors:
+
+# This one outlives every shot at it.
+gacnst:
+	Health:
+		HP: 90000
+
+nahand:
+	Health:
+		HP: 620
+	Armor:
+		Type: Wood
+	-SpawnSurvivors:
+
+nabnkr:
+	Health:
+		HP: 620
+	Armor:
+		Type: Wood
+
+# One soldier of a team of three finds no room.
+yapowr:
+	Cargo:
+		MaxWeight: 4
+
+# A house in the street that soldiers may hold, whose room is this map's own.
+house:
+	Inherits: ^CivBuilding
+	Inherits@shape: ^2x2Shape
+	Inherits@garrison: ^Garrisonable
+	Building:
+		Dimensions: 2,2
+		Footprint: xx xx
+	Health:
+		HP: 1000
+	RenderSprites:
+		Image: canewy16
+	Cargo:
+		MaxWeight: 4
+	AutoTarget:
+		InitialStance: HoldFire
+
+# One that is a side's from the start.
+cottage:
+	Inherits: house

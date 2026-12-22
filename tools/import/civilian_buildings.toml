@@ -1,0 +1,63 @@
+# The buildings that the original's missions place, or that their triggers ask after, and upstream lacks: which
+# there are, and which files they are drawn from. civilian_buildings.py makes their actors and sequences.
+
+# Those with one picture for every theater, whose file has a g for its second letter.
+one_picture = [
+    "cabarr01", "cabarr02", "caeast02", "caegyp01", "caegyp02", "caegyp03", "caegyp04", "caegyp05",
+    "caegyp06", "cala03", "cala04", "cala05", "cala06", "cala07", "cala08", "cala09", "cala10",
+    "cala11", "cala12", "cala13", "calond01", "calond03", "calond04", "calond06", "camorr01",
+    "camorr02", "camorr03", "camorr05", "camorr06", "camorr07", "camorr08", "camorr09", "camorr10",
+    "capark04", "capark05", "capark06", "casanf01", "casanf02", "casanf03", "casanf04", "casanf06",
+    "casanf07", "casanf08", "casanf09", "casanf10", "casanf11", "casanf12", "casanf13", "casanf14",
+    "casin03e", "casin03s", "casydn02", "catime01", "catime02", "caurb01", "caurb02",
+    "napsyb", "yacomd", "yarock",
+]
+
+# Those with pictures of their own in some theaters: the second letters of their files, t for temperate, a for
+# snow, u for urban, n for new urban, d for desert and l for lunar. In another theater the first one serves, and so
+# it does where a file turns out to have other frames.
+[theaters]
+caeast01 = "taundl"
+cala14 = "taun"
+cala15 = "taun"
+calit01e = "taundl"
+calit01n = "taundl"
+calit01s = "taundl"
+calit01w = "taundl"
+calond05 = "an"
+cabunk03 = "taund"
+cabunk04 = "taund"
+calunr01 = "al"
+calunr02 = "al"
+capol01w = "taundl"
+casanf05 = "taun"
+casanf15 = "taun"
+casanf16 = "taun"
+casanf17 = "taun"
+casanf18 = "taun"
+caseat01 = "taundl"
+caseat02 = "tan"
+casydn03 = "taundl"
+catran01 = "tan"
+catran02 = "tan"
+catran03 = "tandl"
+mayan = "taundl"
+napsya = "taundl"
+yapppt = "taundl"
+
+# The file of a building's animation, for those that have one.
+[animations]
+cala10 = "cgla10_a.shp"
+caseat02 = "caseat02_a.shp"
+catime01 = "cgtime_a.shp"
+napsya = "napsya_a.shp"
+napsyb = "ngpsyb_a.shp"
+yarock = "ygrock_a.shp"
+
+# Those that belong to a side rather than to the land, and so can be captured.
+[templates]
+napsya = "^MissionBuilding"
+napsyb = "^MissionBuilding"
+yacomd = "^MissionBuilding"
+yapppt = "^MissionBuilding"
+yarock = "^MissionBuilding"

@@ -123,8 +123,8 @@ of the Ares project on garrisons (GPL-3.0, read, not copied), all on 2026-12-20.
 ## What it leaves
 
 - The sound of soldiers going in (`BuildingGarrisonedSound`) comes with the audio pass.
-- Buildings the original's maps place and our rules lack come with M7's map importer (D-133); the
-  import gives them their garrisons as it finds them.
+- Buildings the original's missions place and our rules lack came with M7's map importer (D-133,
+  D-199); the import gives them their garrisons as it finds them.
 - What the original does when an engineer enters an occupied building is open.
 
 ## Tests

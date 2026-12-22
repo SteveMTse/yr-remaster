@@ -27,6 +27,8 @@ alternatives didn't work.
 | `0052-bot-counts-mobile-refineries.patch` | Lets a bot count a refinery that isn't a building, such as a slave miner on the drive, instead of ordering one after the other | D-148 |
 | `0060-world-render-scale.patch` | Lets a mod have the world, and voxel models with it, drawn with a power of two of texels for each pixel of the world, so that artwork above the classic resolution keeps its detail, and adds the setting for which artwork a player wants | D-163 |
 | `0061-artwork-of-higher-resolution.patch` | Lets a sequence or terrain class say how many texels its files have for each pixel of the world, and keeps a sprite's own scale where one sprite is made from another | D-164 |
+| `0070-support-power-charge.patch` | Lets a mod set what a support power still has to charge and how long it takes, as the triggers of the original's missions do | D-191 |
+| `0071-hunt-waits.patch` | Has a hunter that finds no target wait before it looks again, as it does between two targets: a whole house may hunt in a mission, with nothing left that its units can hit | D-202 |
 | `0110-macos-host-exit-code.patch` | Has the macOS host return the game's exit code, so that the launcher offers the logs after a fatal error | D-243 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts
