@@ -186,6 +186,8 @@ ytnk:
 		BuildPaletteOrder: 30
 		Prerequisites: ~yaweap
 		Description: actor-ytnk.description
+		# Its own rules name no factor, and the heavy tank's isn't its.
+		BuildDurationModifier: 60
 	# In any stage: this reads the gattling's condition where the import hasn't run, as the gattling cannon's does. Its
 	# two guns fire in turn.
 	Armament@primary:
@@ -225,6 +227,8 @@ tele:
 		BuildPaletteOrder: 60
 		Prerequisites: ~yaweap, napsis
 		Description: actor-tele.description
+		# As the gattling tank's.
+		BuildDurationModifier: 60
 	Armament@primary:
 		Weapon: TractorBeam
 		-MuzzleSequence:
@@ -253,7 +257,7 @@ bsub:
 	Inherits: sub
 	Buildable:
 		BuildPaletteOrder: 40
-		Prerequisites: napsis, ~yayard
+		Prerequisites: radar, ~yayard
 		Description: actor-bsub.description
 	Armament:
 		Weapon: BoomerTorpedo

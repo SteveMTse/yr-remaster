@@ -37,7 +37,7 @@ DroneBite:
 # brute's death animation (D-092). The rules import fills in the original's range, reload, damage and Versus for all
 # four, whose names it matches, and what each refuses to hit, so that he takes the blow that harms what he attacks
 # (D-140). Until it runs, the numbers are placeholders of ours, and he strikes with both at once.
-Punch:
+^Blow:
 	ReloadDelay: 30
 	Range: 1c128
 	ValidTargets: Ground
@@ -47,6 +47,9 @@ Punch:
 		Damage: 60
 		ValidTargets: Ground
 		DamageTypes: BruteDeath
+
+Punch:
+	Inherits: ^Blow
 
 PunchE:
 	Inherits: Punch
@@ -60,3 +63,11 @@ SmashE:
 	Inherits: Smash
 	Warhead@1Dam: TargetDamage
 		Damage: 90
+
+# What a freed slave fights with. Its damage, reload, reach and Versus come from the importer. It is no kind of the
+# brute's punch, whose report it would take.
+Shovel:
+	Inherits: ^Blow
+	Warhead@1Dam: TargetDamage
+		Damage: 20
+		DamageTypes: BulletDeath

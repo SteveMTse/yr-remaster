@@ -87,6 +87,7 @@ tb:
 \t\tStart: 2
 \t\tLength: 4
 \t\tShadowStart: 10
+\t\tTick: 40
 """
 
 
@@ -511,8 +512,12 @@ COMMITTED_SEQUENCES = s.REPO_ROOT / "mods" / "yr" / "sequences"
 
 
 def _fields(node: content_spec.YamlNode) -> dict[str, str | None]:
-    """A sequence's fields."""
-    return {field.key: field.value for field in node.children}
+    """A sequence's fields. Where each ground has a file of its own, the temperate one is the `Filename`."""
+    fields = {field.key: field.value for field in node.children}
+    for field in node.children:
+        if field.key == "TilesetFilenames":
+            fields.update(("Filename", file.value) for file in field.children if file.key == "TEMPERATE")
+    return fields
 
 
 def _committed_sequences() -> dict[str, dict[str, dict[str, str | None]]]:

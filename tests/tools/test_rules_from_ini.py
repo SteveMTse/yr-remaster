@@ -1193,6 +1193,26 @@ def _footprints(
     return _plain(tree), summary
 
 
+def test_the_rubble_of_a_building_drawn_from_its_art_takes_its_size_and_lets_units_pass() -> None:
+    """Rubble of another size would show the building's image beside where the building stood."""
+    rules = "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n"
+    actors = {
+        "tplant": _node(Building=_node(Dimensions=_node("1,1"))),
+        "tplant.rubble": _node(Building=_node(Dimensions=_node("1,1"), Footprint=_node("="))),
+    }
+    size = {"Building": {"Footprint": "=== ===", "Dimensions": "3,2"}}
+    tree, _ = _footprints(rules, _ART, actors, drawn={"tplant": "TPLANTART"})
+    assert tree["tplant.rubble"] == size
+    tree, _ = _footprints(rules, _ART, actors)
+    assert tree["tplant.rubble"] == size, "a building that only grows to its art's size"
+    actors["tplant"] = _node(Building=_node(Dimensions=_node("3,2")))
+    tree, _ = _footprints(rules, _ART, actors, drawn={"tplant": "TPLANTART"})
+    assert tree == {"tplant.rubble": size}, "a building that had its art's size already"
+    actors["tplant.rubble"] = _node(Health=_node())
+    tree, _ = _footprints(rules, _ART, actors, drawn={"tplant": "TPLANTART"})
+    assert tree == {}, "what a building leaves that is no building itself has no size"
+
+
 def test_a_building_without_a_size_takes_it_from_its_images_art() -> None:
     """Without a size the engine would place the building on one cell."""
     rules = "[BuildingTypes]\n1=TPLANT\n[TPLANT]\nImage=TPLANTART\n"
@@ -2198,7 +2218,9 @@ def test_a_missile_whose_type_is_missing_is_reported() -> None:
     _, _, summary = _import_missile_rules()
     assert "[General] DMislType: missing" in summary.kept
     assert "[General] CMislType: missing" in summary.kept
-    assert summary.unmatched_weapons == 5, "the later missiles' two weapons each and the dominator's blast"
+    assert summary.unmatched_weapons == 7, (
+        "the later missiles' two weapons each, the dominator's blast and Ivan's two bombs"
+    )
 
 
 def test_a_missile_actor_without_the_flight_trait_still_counts_as_one_missile() -> None:
@@ -2271,8 +2293,8 @@ def test_a_missile_without_combat_damage_keeps_the_versus() -> None:
         "V3Rocket: the files name no warhead, so it keeps its hand-written Versus",
         "V3RocketE: the files name no warhead, so it keeps its hand-written Versus",
     ]
-    # The reveal's camera and the bonuses of the tank bunker and of garrisons read [CombatDamage] too, and
-    # report its absence for their own traits.
+    # The reveal's camera, the bonuses of the tank bunker and of garrisons and Ivan's bomb read [CombatDamage]
+    # too, and report its absence for their own traits.
     combat_damage = [entry for entry in summary.kept if "CombatDamage" in entry]
     missing = "[CombatDamage]: missing, so "
     assert combat_damage == [
@@ -2283,6 +2305,8 @@ def test_a_missile_without_combat_damage_keeps_the_versus() -> None:
         missing + "every ReloadDelayMultiplier@garrisoned keeps its hand-written Modifier",
         missing + "every Garrisoner keeps its hand-written Reach",
         missing + "every RangeMultiplier@bunkered keeps its hand-written Modifier",
+        missing + "IvanBomber keeps its hand-written damage and Versus",
+        missing + "IvanBomberE keeps its hand-written damage and Versus",
     ]
 
 

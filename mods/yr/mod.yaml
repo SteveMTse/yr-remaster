@@ -136,12 +136,15 @@ Rules:
 	yr|rules/allied-structures.yaml
 	yr|rules/soviet-structures.yaml
 	yr|rules/yuri-structures.yaml
+	yr|rules/tech-structures.yaml
+	yr|rules/prerequisites.yaml
 	yr|rules/yuri-vehicles.yaml
 	yr|rules/aircraft.yaml
 	yr|rules/cargo.yaml
 	yr|rules/bunker.yaml
 	yr|rules/garrison.yaml
 	yr|rules/open-topped.yaml
+	yr|rules/armaments.yaml
 	yr|rules/frozen.yaml
 	yr|rules/lift.yaml
 	yr|rules/normals.yaml
@@ -169,6 +172,7 @@ Sequences:
 	yr|sequences/allied-structures.yaml
 	yr|sequences/soviet-structures.yaml
 	yr|sequences/yuri-structures.yaml
+	yr|sequences/tech-structures.yaml
 	yr|sequences/vehicles.yaml
 	yr|sequences/aircraft.yaml
 	yr|sequences/misc.yaml
@@ -262,6 +266,7 @@ Weapons:
 	yr|weapons/zaps.yaml
 	yr|weapons/psychic.yaml
 	yr|weapons/virus.yaml
+	yr|weapons/armaments.yaml
 	yr|weapons/imported/values.yaml
 
 Voices:

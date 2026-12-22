@@ -37,9 +37,14 @@
 # a missing flag reading as `default`, inherit `template` under `key`.
 # [[general]] rows set `field` of every actor's `trait` from a key of [General], or of the
 # section a row names with `section`; a row's `with_trait` limits it to the actors that also
-# have that trait.
+# have that trait. A `trait` that ends in `@*` stands for every instance of it that the row's `actor` has.
+# [[general_types]] rows write the actors of ours for the types that [General]'s `keys` list into `field` of every
+# actor's `trait`, each as often as the key `counts` says at its place, and only those that have the trait `having`.
+# [[land_speed]] rows give the percentages that the land types' sections hold under `key` to the terrain types that each
+# of the `locomotors` lists.
 # [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's Verses, come
-# from [General]'s keys under `prefix`, or whose damage the original's engine fixes (`fixed_damage`).
+# from the keys under `prefix` of [General] or of the section that `section` names, or whose damage the original's
+# engine fixes (`fixed_damage`). A section of the weapon's own name fills its other fields, not this warhead.
 # [[unit_weapon]] rows fill `weapon`, a weapon of ours named for what it does, with the values
 # of the weapon the section of `actor` names with the key `ini`, as the [[weapon]] and
 # [[damage_warhead]] rows fill a weapon of ours named as the original's.
@@ -279,6 +284,13 @@ trait = "Grindable"
 field = "Value"
 conversion = "integer"
 
+# What the announcer says to the player whose engineer takes a building of this type.
+[[actor]]
+ini = "CaptureEvaEvent"
+trait = "CaptureNotification"
+field = "Notification"
+conversion = "announcement"
+
 # A leaping unit flies as its own weapon's projectile, so at that weapon's speed.
 [[actor_weapon]]
 ini = "Speed"
@@ -353,6 +365,37 @@ inherits_if = false
 default = true
 key = "Inherits@MC"
 template = "^MindControllableBuilding"
+
+# How long things take to build (D-144): each credit takes its share of a frame by the game's build speed, a type that
+# says so takes its multiple of that, each further factory of a kind takes a share off, and so slow is the least that a
+# shortage of power leaves of the pace.
+[[actor]]
+ini = "BuildTimeMultiplier"
+trait = "Buildable"
+field = "BuildDurationModifier"
+conversion = "build_duration"
+default = "1.0"
+
+[[general]]
+ini = "BuildSpeed"
+actor = "Player"
+trait = "ClassicProductionQueue@*"
+field = "BuildDurationModifier"
+conversion = "build_pace"
+
+[[general]]
+ini = "MultipleFactory"
+actor = "Player"
+trait = "ClassicProductionQueue@*"
+field = "BuildTimeSpeedReduction"
+conversion = "factory_paces"
+
+[[general]]
+ini = "MinLowPowerProductionSpeed"
+actor = "Player"
+trait = "ClassicProductionQueue@*"
+field = "LowPowerModifier"
+conversion = "reciprocal_percent"
 
 # The share of its worth a human player is paid for a unit ground without a value of its own (D-067).
 [[general]]
@@ -930,3 +973,118 @@ conversion = "cells"
 ini = "ClickRepairable"
 traits = ["RepairableBuilding", "WithBuildingRepairDecoration"]
 lists = ["BuildingTypes"]
+
+# M5c: the tech buildings (docs/design/tech-buildings.md, D-141). How many shares of the mending of [General] a held
+# building gives its holder's soldiers or vehicles.
+[[actor]]
+ini = "InfantryGainSelfHeal"
+trait = "ProvidesMending@soldiers"
+field = "Shares"
+conversion = "integer"
+lists = ["BuildingTypes"]
+
+[[actor]]
+ini = "UnitsGainSelfHeal"
+trait = "ProvidesMending@vehicles"
+field = "Shares"
+conversion = "integer"
+lists = ["BuildingTypes"]
+
+[[general]]
+ini = "SelfHealInfantryAmount"
+trait = "ReceivesMending@soldiers"
+field = "Amount"
+conversion = "integer"
+
+[[general]]
+ini = "SelfHealInfantryFrames"
+trait = "ReceivesMending@soldiers"
+field = "Interval"
+conversion = "frames"
+
+[[general]]
+ini = "SelfHealUnitAmount"
+trait = "ReceivesMending@vehicles"
+field = "Amount"
+conversion = "integer"
+
+[[general]]
+ini = "SelfHealUnitFrames"
+trait = "ReceivesMending@vehicles"
+field = "Interval"
+conversion = "frames"
+
+# Whom each side's paradrop drops: the American radar's own power, and the tech airport's for each side.
+[[general_types]]
+keys = ["AmerParaDropInf"]
+counts = "AmerParaDropNum"
+trait = "ParatroopersPower@paratroopers"
+field = "DropItems"
+
+[[general_types]]
+keys = ["AllyParaDropInf"]
+counts = "AllyParaDropNum"
+trait = "ParatroopersPower@Allies"
+field = "DropItems"
+
+[[general_types]]
+keys = ["SovParaDropInf"]
+counts = "SovParaDropNum"
+trait = "ParatroopersPower@Soviets"
+field = "DropItems"
+
+[[general_types]]
+keys = ["YuriParaDropInf"]
+counts = "YuriParaDropNum"
+trait = "ParatroopersPower@Yuri"
+field = "DropItems"
+
+# How fast each kind of movement crosses each kind of land (D-145). FLAMEGUY has no row: it is upstream's, for a burning
+# man, whom the original only draws.
+[[land_speed]]
+key = "Foot"
+locomotors = ["FOOT"]
+
+[[land_speed]]
+key = "Wheel"
+locomotors = ["WHEELED"]
+
+[[land_speed]]
+key = "Track"
+locomotors = ["TRACKED", "HEAVYTRACKED", "OMNICRUSHER"]
+
+[[land_speed]]
+key = "Float"
+locomotors = ["NAVAL"]
+
+[[land_speed]]
+key = "Hover"
+locomotors = ["LANDINGCRAFT", "HOVER"]
+
+[[land_speed]]
+key = "Amphibious"
+locomotors = ["SWIMSUIT"]
+
+# What a secret lab may hold.
+[[general_types]]
+keys = ["SecretInfantry", "SecretUnits", "SecretBuildings"]
+trait = "UnlocksSecret"
+field = "Items"
+having = "Buildable"
+
+# What Crazy Ivan's bomb does as it goes off: his weapon only places it.
+[[general_weapon]]
+section = "CombatDamage"
+prefix = "Ivan"
+weapon = "IvanBomber"
+
+[[general_weapon]]
+section = "CombatDamage"
+prefix = "Ivan"
+weapon = "IvanBomberE"
+
+# What he does as he dies, for which the original takes the damage of his weapon's own section.
+[[unit_weapon]]
+actor = "ivan"
+ini = "Primary"
+weapon = "IvanDeath"

@@ -76,21 +76,28 @@ def test_damaged_body_needs_a_second_frame() -> None:
 @pytest.mark.parametrize("shadow", [None, "no"], ids=["no-shadow-key", "shadow-no"])
 def test_animation_without_shadows(shadow: str | None) -> None:
     text = anim(loop_start="2", loop_end="7", shadow=shadow)
-    assert frames(text, key="ActiveAnim", count=10) == {"Start": 2, "Length": 5}
+    assert frames(text, key="ActiveAnim", count=10) == {"Start": 2, "Length": 5, "Tick": 40}
 
 
 @pytest.mark.parametrize("shadow", ["yes", "true"], ids=["shadow-yes", "shadow-true"])
 def test_animation_with_shadows(shadow: str) -> None:
     text = anim(loop_start="3", loop_end="9", shadow=shadow)
-    assert frames(text, key="ActiveAnim", count=20) == {"Start": 3, "Length": 6, "ShadowStart": 13}
+    assert frames(text, key="ActiveAnim", count=20) == {
+        "Start": 3,
+        "Length": 6,
+        "ShadowStart": 13,
+        "Tick": 40,
+    }
 
 
 @pytest.mark.parametrize(
     ("start", "end", "shadow", "count", "expected"),
     [
-        pytest.param("2", "10", None, 10, {"Start": 2, "Length": 8}, id="last-frame"),
-        pytest.param("3", "10", "yes", 20, {"Start": 3, "Length": 7, "ShadowStart": 13}, id="first-half"),
-        pytest.param("0", "9", None, 9, {"Start": 0, "Length": 9}, id="odd-count"),
+        pytest.param("2", "10", None, 10, {"Start": 2, "Length": 8, "Tick": 40}, id="last-frame"),
+        pytest.param(
+            "3", "10", "yes", 20, {"Start": 3, "Length": 7, "ShadowStart": 13, "Tick": 40}, id="first-half"
+        ),
+        pytest.param("0", "9", None, 9, {"Start": 0, "Length": 9, "Tick": 40}, id="odd-count"),
     ],
 )
 def test_a_loop_that_just_fits(
@@ -143,15 +150,15 @@ def test_bad_loops_are_refused(text: str, count: int) -> None:
 )
 def test_spaced_and_signed_bounds_read_as_integers(start: str, end: str) -> None:
     text = anim(loop_start=start, loop_end=end)
-    assert frames(text, key="ActiveAnim", count=10) == {"Start": 2, "Length": 5}
+    assert frames(text, key="ActiveAnim", count=10) == {"Start": 2, "Length": 5, "Tick": 40}
 
 
 @pytest.mark.parametrize(
     ("start", "shadow", "expected"),
     [
-        pytest.param(None, None, {"Start": 0, "Length": 8}, id="no-start-key"),
-        pytest.param("2", None, {"Start": 2, "Length": 6}, id="start-key"),
-        pytest.param("2", "yes", {"Start": 2, "Length": 6, "ShadowStart": 12}, id="with-shadows"),
+        pytest.param(None, None, {"Start": 0, "Length": 8, "Tick": 40}, id="no-start-key"),
+        pytest.param("2", None, {"Start": 2, "Length": 6, "Tick": 40}, id="start-key"),
+        pytest.param("2", "yes", {"Start": 2, "Length": 6, "ShadowStart": 12, "Tick": 40}, id="with-shadows"),
     ],
 )
 def test_a_whole_animation_plays_the_frames_before_its_loop_too(
@@ -161,14 +168,35 @@ def test_a_whole_animation_plays_the_frames_before_its_loop_too(
     assert frames(text, key="ActiveAnim", count=20, whole=True) == expected
 
 
+@pytest.mark.parametrize(
+    ("rate", "tick"),
+    [("900", 40), ("300", 120), ("400", 80), ("1", 36000)],
+    ids=["full", "third", "cut", "slowest"],
+)
+def test_an_animations_rate_says_how_long_a_frame_shows(rate: str, tick: int) -> None:
+    text = f"{anim()}Rate={rate}\n"
+    assert frames(text, key="ActiveAnim")["Tick"] == tick
+
+
+def test_a_random_rate_is_refused_since_the_engine_has_none() -> None:
+    with pytest.raises(b.BuildingSequenceError, match=ERROR + r"\[TBLDG_A\] RandomRate"):
+        frames(f"{anim()}Rate=300\nRandomRate=200,400\n", key="ActiveAnim")
+
+
+@pytest.mark.parametrize("rate", ["0", "901", "fast"])
+def test_a_rate_that_shows_no_frame_is_refused(rate: str) -> None:
+    with pytest.raises(b.BuildingSequenceError, match=ERROR + r"TBLDG_A: Rate"):
+        frames(f"{anim()}Rate={rate}\n", key="ActiveAnim")
+
+
 def test_a_whole_animation_needs_no_loop_start() -> None:
     text = anim(loop_start=None, loop_end="8")
-    assert frames(text, key="ActiveAnim", count=20, whole=True) == {"Start": 0, "Length": 8}
+    assert frames(text, key="ActiveAnim", count=20, whole=True) == {"Start": 0, "Length": 8, "Tick": 40}
 
 
 def test_an_animation_that_isnt_whole_plays_its_loop_wherever_it_starts() -> None:
     text = anim(loop_start="7", loop_end="8", start="2")
-    assert frames(text, key="ActiveAnim", count=20) == {"Start": 7, "Length": 1}
+    assert frames(text, key="ActiveAnim", count=20) == {"Start": 7, "Length": 1, "Tick": 40}
 
 
 @pytest.mark.parametrize(
@@ -250,7 +278,7 @@ def test_import_writes_each_buildings_sequences_in_list_order() -> None:
             {
                 "Defaults": offset("15, -37, 37"),
                 "make": miniyaml.Node(None, {"Length": leaf(15), "ShadowStart": leaf(15)}),
-                "dish": miniyaml.Node(None, {"Start": leaf(4), "Length": leaf(4)}),
+                "dish": miniyaml.Node(None, {"Start": leaf(4), "Length": leaf(4), "Tick": leaf(40)}),
             },
         ),
         "ta": miniyaml.Node(

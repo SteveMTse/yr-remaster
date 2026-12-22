@@ -1,0 +1,154 @@
+# The tech buildings upstream lacks or leaves unfinished (docs/design/tech-buildings.md, D-141). All of them stand
+# neutral on a map until an engineer takes one for his player, who loses it to the next. The rules import replaces their
+# health, armor, sight, power, size and name, what they mend and drop, and the secret lab's items with the original's;
+# the numbers here are placeholders of ours.
+
+# The tech power plant adds its power to its holder's.
+capowr:
+	Inherits: ^TechBuilding
+	Inherits@shape: ^2x2Shape
+	Building:
+		Footprint: xx xx
+		Dimensions: 2, 2
+	IsometricSelectable:
+		Height: 75
+	Tooltip:
+		Name: actor-caoild-name
+	Power:
+		Amount: 150
+	WithIdleOverlay@active:
+		Sequence: idle-active
+	SpawnActorOnDeath:
+		Actor: capowr.rubble
+
+capowr.rubble:
+	Inherits: ^Rubble
+	Inherits@shape: ^2x2Shape
+	Building:
+		Footprint: == ==
+		Dimensions: 2, 2
+	RenderSprites:
+		Image: capowr
+
+# While a player holds a tech machine shop, his vehicles mend by themselves wherever they are.
+camach:
+	Inherits: ^TechBuilding
+	Inherits@shape: ^2x2Shape
+	Building:
+		Footprint: xx xx
+		Dimensions: 2, 2
+	IsometricSelectable:
+		Height: 75
+	Tooltip:
+		Name: actor-caoild-name
+	ProvidesMending@vehicles:
+		Type: vehicle
+	WithIdleOverlay@flag:
+		Sequence: flag
+	SpawnActorOnDeath:
+		Actor: camach.rubble
+
+camach.rubble:
+	Inherits: ^Rubble
+	Inherits@shape: ^2x2Shape
+	Building:
+		Footprint: == ==
+		Dimensions: 2, 2
+	RenderSprites:
+		Image: camach
+
+# Its holder can build the item the secret lab holds, whatever his country and his other buildings.
+caslab:
+	Inherits: ^TechBuilding
+	Inherits@shape: ^2x2Shape
+	Building:
+		Footprint: xx xx
+		Dimensions: 2, 2
+	IsometricSelectable:
+		Height: 75
+	Tooltip:
+		Name: actor-caoild-name
+	UnlocksSecret:
+	WithIdleOverlay@flag:
+		Sequence: flag
+	SpawnActorOnDeath:
+		Actor: caslab.rubble
+
+caslab.rubble:
+	Inherits: ^Rubble
+	Inherits@shape: ^2x2Shape
+	Building:
+		Footprint: == ==
+		Dimensions: 2, 2
+	RenderSprites:
+		Image: caslab
+
+# Both hospitals mend their holder's soldiers wherever they are, where upstream has the soldiers walk to one.
+cahosp:
+	ProvidesMending@soldiers:
+		Type: soldier
+	-RepairsUnits:
+	-RallyPoint:
+	-CommandBarBlacklist:
+
+^MendedAsSoldiers:
+	ReceivesMending@soldiers:
+		Type: soldier
+		Amount: 5
+		Interval: 50
+		RequiresCondition: !chronodisable
+
+^MendedAsVehicles:
+	ReceivesMending@vehicles:
+		Type: vehicle
+		Amount: 5
+		Interval: 50
+		RequiresCondition: !chronodisable
+
+^Infantry:
+	Inherits@mended: ^MendedAsSoldiers
+	-Repairable:
+
+^Vehicle:
+	Inherits@mended: ^MendedAsVehicles
+
+^Ship:
+	Inherits@mended: ^MendedAsVehicles
+
+# The hospitals mend the sea's animals too, as the original's do. No temporal beam holds one, nor a rocketeer.
+dlph:
+	Inherits@mended: ^MendedAsSoldiers
+	ReceivesMending@soldiers:
+		-RequiresCondition:
+
+sqd:
+	Inherits@mended: ^MendedAsSoldiers
+	ReceivesMending@soldiers:
+		-RequiresCondition:
+
+jumpjet:
+	ReceivesMending@soldiers:
+		-RequiresCondition:
+
+# Upstream's outpost has a gun and nothing that says what it fires at by itself.
+caoutp:
+	Inherits@AUTOTARGET: ^AutoTargetAll
+
+# Upstream's tech airport drops soldiers for an Allied and a Soviet holder; this is the Yuri side's drop.
+caairp:
+	ProvidesPrerequisite@Yuri:
+		Prerequisite: techparadrops.yuri
+		Factions: yuri
+		ResetOnOwnerChange: true
+	ParatroopersPower@Yuri:
+		OrderName: YuriParatroopers
+		Icon: paradrop
+		ChargeInterval: 9000
+		Name: actor-caairp.paratrooperspower-soviets-name
+		Description: actor-caairp-yuri-drop
+		DropItems: init
+		QuantizedFacings: 8
+		UnitType: pdplane
+		CameraActor: camera
+		Prerequisites: ~techparadrops.yuri
+		ArrowSequence: arrow

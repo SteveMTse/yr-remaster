@@ -92,7 +92,12 @@ schp:
 		Weapon: BlackHawkCannon
 		LocalOffset: 928,0,128
 		MuzzleSequence: muzzle
-		RequiresCondition: !deployed
+		RequiresCondition: !deployed && !rank-elite
+	Armament@elite:
+		Weapon: BlackHawkCannonE
+		LocalOffset: 928,0,128
+		MuzzleSequence: muzzle
+		RequiresCondition: !deployed && rank-elite
 	WithMuzzleOverlay:
 	AttackAircraft:
 		Voice: Attack
@@ -110,7 +115,13 @@ schp:
 		Weapon: 160mm
 		Turret: deployed
 		LocalOffset: 640,0,384
-		RequiresCondition: deployed && !airborne
+		RequiresCondition: deployed && !airborne && !rank-elite
+	Armament@deployed-elite:
+		Name: deployed
+		Weapon: 160mmE
+		Turret: deployed
+		LocalOffset: 640,0,384
+		RequiresCondition: deployed && !airborne && rank-elite
 	# Landed, it can't move into range, so like upstream's deployed Tiberian Sun artillery it takes a target beyond its
 	# range only when force-fired, and it stays on its cell all the same (D-039).
 	AttackTurreted@deployed:

@@ -8,7 +8,6 @@ crate:
 		Units: pcv
 
 # What a spy who enters a Yuri tech centre gives its player, as upstream's proxies do for the other sides' tech centres.
-# No type asks for it until M5 compares every side's prerequisites with the original's.
 yuri.tech.infiltrated:
 	AlwaysVisible:
 	ProvidesPrerequisite:
