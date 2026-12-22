@@ -178,6 +178,14 @@ def test_the_crew_that_the_game_names_stands_in_for_ours() -> None:
     assert player == {"SideCrew@allies": {"Crew": "tdiver"}}
 
 
+def test_only_the_side_crews_on_the_player_take_the_crew_that_the_game_names() -> None:
+    """Another trait of the player's with a field of the same name keeps its own."""
+    player = _player()
+    player["nodes"]["PassengerCrew"] = _node(Crew=_node("e1"))
+    tree = _imported(RULES, Player=player)[0]
+    assert tree["Player"] == {"SideCrew@allies": {"Crew": "tdiver"}}
+
+
 def test_one_type_may_crew_every_side_and_stand_for_every_engineer() -> None:
     crews = "AlliedCrew=TDIVER\nSovietCrew=TDIVER\nThirdCrew=TDIVER\nEngineer=TDIVER\nTechnician=TDIVER\n"
     player = _imported(RULES.replace(GENERAL, f"[General]\n{crews}"))[0]["Player"]

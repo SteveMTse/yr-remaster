@@ -96,13 +96,14 @@ crewtest.frail:
 	Health:
 		HP: 100
 
-# An armed building, every member of whose crew is a technician, and whose one cell lets one out when it falls.
+# An armed building with a refund of 330, every member of whose crew is a technician, and whose one cell lets one
+# out when it falls.
 crewtest.armed:
 	Inherits: gapill
 	RenderSprites:
 		Image: gapill
 	Valued:
-		Cost: 500
+		Cost: 550
 	BuildingCrew:
 		RefundPercent: 60
 		EngineerChance: 0

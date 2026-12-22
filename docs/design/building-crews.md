@@ -7,11 +7,11 @@ Two primary sources, read for facts only (no code copied):
 - **EA's Red Alert source** (GPL-3.0, `REDALERT/BUILDING.CPP`): `BuildingClass::How_Many_Survivors` counts a
   building's crew: its cost over a rifleman's, the divisor doubled for a captured building, at least one and at
   most five. A sold building lets its whole crew out (`Mission_Deconstruction`), and a member that can't be placed
-  is deleted. A destroyed one gives each cell
-  of its foundation one survivor by chance while the count lasts (`Drop_Debris`): one in three, one in two if
-  sabotaged, one in nine if it was captured. A building destroyed by forced damage (damage that ignores its
-  immunity, as a demolition charge's) gives none, and neither does one whose owner is out of the game. A sale lets
-  one engineer out at most, drawing again for a member that would be a second; destruction has no such cap.
+  is deleted. A destroyed one gives each cell of its foundation one survivor by chance while the count lasts
+  (`Drop_Debris`): one in three, one in two if sabotaged, one in nine if it was captured. A building destroyed by
+  forced damage (damage that ignores its immunity, as a demolition charge's) gives none, and neither does one
+  whose owner is out of the game. A sale lets one engineer out at most, drawing again for a member that would be a
+  second; destruction has no such cap.
 - **Ares's hooks** (read only; Ares has no license file) replace Yuri's Revenge's crew functions with their
   defaults: `BuildingClass_GetCrewCount` (0x451330) counts the type's refund for its owner over the owner's side's
   `SurvivorDivisor` (`[General]`'s `AlliedSurvivorDivisor`, `SovietSurvivorDivisor`, `ThirdSurvivorDivisor`),
