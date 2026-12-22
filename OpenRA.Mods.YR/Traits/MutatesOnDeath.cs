@@ -94,16 +94,17 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifyKilled.Killed(Actor self, AttackInfo e)
 		{
-			if (IsTraitDisabled || e.Attacker == null || !e.Damage.DamageTypes.Overlaps(Info.DeathTypes))
+			// A passenger killed with its carrier isn't in the world, and no brute rises where it boarded.
+			if (!self.IsInWorld || IsTraitDisabled || e.Attacker == null || !e.Damage.DamageTypes.Overlaps(Info.DeathTypes))
 				return;
 
-			// A moving soldier holds the cell it leaves and the one it enters; it stands in the second, as the engine's
-			// own spawning on death has it, on the sub-cell it holds there.
+			// The soldier's cell is the one it stands in or, moving, the one it enters, as the engine's own spawning on
+			// death has it. An actor that fills its cell holds no sub-cell of it, so the new soldier takes any free one.
 			var cell = self.Location;
 			var subCell = SubCell.Any;
 			foreach (var (occupiedCell, occupiedSubCell) in self.OccupiesSpace.OccupiedCells())
 			{
-				if (occupiedCell == cell)
+				if (occupiedCell == cell && occupiedSubCell != SubCell.FullCell)
 				{
 					subCell = occupiedSubCell;
 					break;

@@ -85,8 +85,9 @@ mod's sonar pulse: the engine asks each such power for an effect.
 | An enemy unit ordered to attack, in range | Its order is shown | `TargetLineNodes` | `reveals-orders` |
 | One out of range, or an ally's, or the owner's own | Not shown | Range; relationship | `reveals-orders` |
 | An enemy unit that takes up a target on its own | Not shown | No order line | `ignores-own-targets` |
-| An enemy unit dies, or leaves range | Its line goes | Looked up each frame | `reveals-orders` |
-| The sensor is captured | Its new owner gets the radar, the lines for its own enemies and the power | Owner looked up each frame; `SupportPowerManager` | `captured-sensor` |
+| An enemy unit ordered to capture its target or plant a charge on it | Not shown, though its line may share an attack's colour | `Enter` activities skipped | none: a script's capture or charge draws no order line, so only a player's order meets the case |
+| An enemy unit dies, or leaves range | Its line goes | Gathered afresh each tick | `reveals-orders`, for a death; a unit that leaves range is one out of it at the next look |
+| The sensor is captured | Its new owner gets the radar, the lines for its own enemies and the power | Owner read as the orders are gathered, each tick; `SupportPowerManager` | `captured-sensor` |
 | A spy enters it | Its owner's map resets | `InfiltrateForExploration` | none: M3's spy cases cover the trait |
 | The reveal is used under the shroud | The area appears for its owner, then is shrouded or fogged again as the map's settings say | The camera | `reveal-lifts-shroud` |
 | The sensor dies while the camera stands | The camera stays its time | It is an actor of its own | `reveal-outlives-sensor` |
@@ -165,12 +166,17 @@ lists.
 ## Test maps
 
 `psychic-reveal`: keeps the fog and the shroud, as the spy plane's map does, so the script
-can tell what Tester sees. Tester, a Yuri player, owns a powered sensor; Enemy's units,
-which hold their fire, take attack orders as a player gives them, through the new
-scripting method `OrderAttack` (D-097), since a script's `Attack` draws no order line. Its
-rules pin the sensor's range, the reveal's charge and radius, values that differ from the
-import's. A case per row of the table above that has one, each shown to fail under a break
-of its rule by `breaks_m4e.py`.
+can tell what Tester sees. Tester, a Yuri player, builds and places a sensor as a player
+does; the units, gunners of the map's own whose guns reach two cells, hold their fire and
+take attack orders as a player gives them, through the new scripting method `OrderAttack`
+(D-097), since a script's `Attack` draws no order line, while a hunter of the map's fires at
+will. Its rules pin the sensor's range and power, the reveal's charge and radius, and the
+plants' power, values that differ from the import's. A case per row of the table above that
+has one, each shown to fail under a break of its rule by `breaks_m4e.py` but where only the
+engine's code decides, as for allies' and the owner's own units, a dead unit's line and a
+target a unit takes up itself, which the report names; the reveal's two cases come last, the
+one that needs its camera only to stand before the one that needs it to see, so that a break
+of either fails its own case first.
 
 ## Open questions
 

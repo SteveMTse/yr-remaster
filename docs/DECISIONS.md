@@ -1728,7 +1728,9 @@ through the order line, which a target a unit takes up on its own doesn't get.
 Decision: a new `RevealsAttackOrders` trait draws, for its owner, the owner's allies and
 observers, and while the sensor has power, a dashed line from each enemy unit within range
 to each target of its attack orders: the order lines in the colour of one of its attack
-traits. A line takes the colour of the unit's owner. A new `DashedLineRenderable` draws it.
+traits. An order to enter the target, to capture it or plant a charge on it, shows no line,
+though it may share an attack's colour. A line takes the colour of the unit's owner. A new
+`DashedLineRenderable` draws it.
 Rejected: showing every order line (moves too), more than the original shows; showing
 every target a unit aims at, which needs an engine patch.
 Consequences: a unit firing on its own at what comes near shows no line. A scripting
@@ -1767,6 +1769,23 @@ the attack carries its order line.
 Rejected: showing a script's attacks too, which the original doesn't.
 Consequences: the order's client-side checks, which a targeting cursor makes, are skipped,
 as for every order a script gives.
+
+## D-098 — Animals die by their first animation to a psychic death (2026-12-16, M4)
+Context: upstream's animals inherit `^Infantry`, whose `WithDeathAnimation@effect` plays a
+soldier's radiation, psychic and electric deaths, `die4` to `die6`, which soldiers' images
+have. `^Animal` maps the radiation and electric deaths to the animals' own first and
+second animations, but its death types merge into the soldier's, so the psychic death's
+`die5` stays, and only the chimpanzee's image has it. A psychic wave (`PsiWave`), which hits
+infantry, that killed a cow, an alligator or a polar bear would throw as the game looked up
+the animation. The engine's sequence check reads the animation's name only as a prefix and
+lets it pass; the death-animation lint that M4e adds (docs/design/brute.md) finds it.
+Decision: our `^Animal` maps the psychic death to the first animation too, as upstream maps
+radiation, and as `^NotHuman` makes a soldier die by its first to the brute's blow and the
+mutation (D-091, D-092).
+Rejected: dropping the psychic death from the animals, which would leave no body; giving
+their images the soldiers' `die5`, drawn for a soldier's body; editing upstream's files,
+which we keep as upstream has them.
+Consequences: the chimpanzee, whose rules name its own effect deaths, keeps them.
 
 ## D-130 — The committed faithfulness report gives tallies only (2026-12-16, M5)
 Context: PLAN.md's M5 asks for a rules diff and combat checks that compare our rules

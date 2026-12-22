@@ -133,18 +133,16 @@ yapsyt:
 		Sequence: idle-active
 		RequiresCondition: !lowpower && !build-incomplete
 
-# Psychic dominator: its power, charged and powered, blasts the cell it is aimed at, then takes for good every enemy
-# unit left near it (D-059). Its name, cost, health, armor, sight, power and charge time are nairon's, and its size one
-# cell, until the importer replaces them with the original's, as it does the blast's damage, the reach of the take and
-# when the blast fires. One may stand at a time, and only where the lobby allows superweapons, as upstream's.
-yappet:
+# A Yuri superweapon's building: one may stand at a time, and only where the lobby allows superweapons, as upstream's;
+# its power's charge holds while its owner's power is low, and a spy who enters it resets the charge. Its name, cost,
+# health, armor, sight and power are nairon's, and its size one cell, until the importer replaces them with the
+# original's.
+^YuriSuperweapon:
 	Inherits: ^BaseBuilding
 	Buildable:
 		Queue: Support
-		BuildPaletteOrder: 80
 		BuildLimit: 1
 		Prerequisites: yatech, ~structures.yuri, ~techlevel.unrestricted
-		Description: actor-yappet.description
 	Valued:
 		Cost: 2500
 	Tooltip:
@@ -159,6 +157,26 @@ yappet:
 		Range: 4c0
 	Power:
 		Amount: -200
+	SupportPowerChargeBar:
+	InfiltrateForSupportPowerReset:
+		Types: SpyInfiltrate
+	Targetable:
+		TargetTypes: Ground, C4, DetonateAttack, Structure, SpyInfiltrate
+	GrantConditionOnPowerState@LOWPOWER:
+		Condition: lowpower
+		ValidPowerStates: Low, Critical
+	SpawnSurvivors:
+		DeathTypes: ExplosionDeath, BulletDeath
+		Actors: init, init, init, init, init, init, init
+
+# Psychic dominator: its power, charged and powered, blasts the cell it is aimed at, then takes for good every enemy
+# unit left near it (D-059). Its power's charge time is nairon's until the importer replaces it with the original's, as
+# it does the blast's damage, the reach of the take and when the blast fires.
+yappet:
+	Inherits: ^YuriSuperweapon
+	Buildable:
+		BuildPaletteOrder: 80
+		Description: actor-yappet.description
 	PsychicDominatorPower:
 		Icon: psychicdominator
 		ChargeInterval: 7500
@@ -174,20 +192,9 @@ yappet:
 		FirstEffectSequence: first
 		SecondEffectSequence: second
 		TakenCondition: dominated
-	SupportPowerChargeBar:
-	InfiltrateForSupportPowerReset:
-		Types: SpyInfiltrate
-	Targetable:
-		TargetTypes: Ground, C4, DetonateAttack, Structure, SpyInfiltrate
-	GrantConditionOnPowerState@LOWPOWER:
-		Condition: lowpower
-		ValidPowerStates: Low, Critical
 	WithIdleOverlay@active:
 		Sequence: idle-active
 		RequiresCondition: !lowpower && !build-incomplete
-	SpawnSurvivors:
-		DeathTypes: ExplosionDeath, BulletDeath
-		Actors: init, init, init, init, init, init, init
 
 # Grinder: its owner's infantry and vehicles go into it, each paid for and removed (docs/design/grinder.md). Its name,
 # cost, health, armor, sight and power are narefn's, its size one cell, and the share of a unit's cost it pays a human
@@ -333,31 +340,13 @@ naclon:
 		Actors: init, init, init, init
 
 # The genetic mutator: its power, charged and powered, detonates its blast where it is aimed, and the soldiers the blast
-# kills rise as brutes for its owner (D-090, D-091; docs/design/genetic-mutation.md). Its name, cost, health, armor,
-# sight, power and charge time are the dominator's placeholders, and its size one cell, until the importer replaces
-# them with the original's. One may stand at a time, and only where the lobby allows superweapons, as upstream's.
+# kills rise as brutes for its owner (D-090, D-091; docs/design/genetic-mutation.md). Its power's charge time is the
+# dominator's placeholder until the importer replaces it with the original's.
 yagntc:
-	Inherits: ^BaseBuilding
+	Inherits: ^YuriSuperweapon
 	Buildable:
-		Queue: Support
 		BuildPaletteOrder: 81
-		BuildLimit: 1
-		Prerequisites: yatech, ~structures.yuri, ~techlevel.unrestricted
 		Description: actor-yagntc.description
-	Valued:
-		Cost: 2500
-	Tooltip:
-		Name: actor-nairon.name
-	IsometricSelectable:
-		Height: 75
-	Health:
-		HP: 750
-	Armor:
-		Type: Concrete
-	RevealsShroud:
-		Range: 4c0
-	Power:
-		Amount: -200
 	DetonateWeaponPower:
 		Icon: geneticmutator
 		ChargeInterval: 7500
@@ -367,17 +356,6 @@ yagntc:
 		DisplayRadarPing: True
 		PauseOnCondition: lowpower
 		Weapon: MutateExplosion
-	SupportPowerChargeBar:
-	InfiltrateForSupportPowerReset:
-		Types: SpyInfiltrate
-	Targetable:
-		TargetTypes: Ground, C4, DetonateAttack, Structure, SpyInfiltrate
-	GrantConditionOnPowerState@LOWPOWER:
-		Condition: lowpower
-		ValidPowerStates: Low, Critical
-	SpawnSurvivors:
-		DeathTypes: ExplosionDeath, BulletDeath
-		Actors: init, init, init, init, init, init, init
 
 # Psychic sensor: the Yuri side's radar (D-093, docs/design/psychic-reveal.md), whose hand-written prerequisites
 # replace the base mod's Soviet ones. It grants radar and its own name, gives the radar map while powered, and a spy

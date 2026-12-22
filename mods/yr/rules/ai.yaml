@@ -75,7 +75,7 @@ Player:
 		# Missiles and strike planes are the AI's own actors too, but they act on their own and take no orders, and the
 		# slave miner and its slaves gather ore on their own, as the harvesters do.
 		ExcludeFromSquadsTypes: cmin, harv, amcv, smcv, v3rocket, dmisl, bpln, pcv, smin, slav
-		ProtectionTypes: gacnst, gapowr, gapile, garefn, gaairc, amradr, gaweap, gayard, gadept, gatech, gapill, nasam, gtgcan, gaorep, gaspysat, gagap, gaweat, gacsph, atesla, nacnst, napowr, nahand, narefn, naradr, naweap, nayard, nadept, nanrct, natech, naclon, napsis, nairon, namisl, naflak, tesla, nalasr, amcv, cmin, smcv, harv, nabnkr, naindp, garobo, smin, yarefn, yacnst, yapowr, yabrck, yaweap, yayard, yatech, yagrnd, yapsyt, yappet, pcv
+		ProtectionTypes: gacnst, gapowr, gapile, garefn, gaairc, amradr, gaweap, gayard, gadept, gatech, gapill, nasam, gtgcan, gaorep, gaspysat, gagap, gaweat, gacsph, atesla, nacnst, napowr, nahand, narefn, naradr, naweap, nayard, nadept, nanrct, natech, naclon, napsis, nairon, namisl, naflak, tesla, nalasr, amcv, cmin, smcv, harv, nabnkr, naindp, garobo, smin, yarefn, yacnst, yapowr, yabrck, yaweap, yayard, yatech, yagrnd, yapsyt, yappet, yagntc, pcv
 	McvManagerBotModule@test:
 		McvTypes: amcv, smcv, pcv
 		ConstructionYardTypes: gacnst, nacnst, yacnst

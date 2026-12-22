@@ -70,7 +70,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `GGI` | GDI | N | deploys to switch weapons | M3 | done; test map `guardian` |
 | `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | partial: done, test map `yuri-infantry`; its voice and its blast's sound in M5 |
 | `BORIS` | Nod | N | hero: flare marks a target for an air strike; immune to mind control | M3 | done; test maps `boris`, `boris-fog`, `fortress` |
-| `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | missing |
+| `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | done, test maps `brute` and `genetic-mutation` |
 | `VIRUS` | ThirdSide | N | sniper whose kills leave a poison cloud | M4 | missing |
 | `CLNT` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
 | `ARND` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
@@ -211,7 +211,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `NAREFN` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `NAWALL` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CAHSE07` | — | Y | — | M5 | upstream; values imported |
-| `NAPSIS` | GDI, Nod, ThirdSide | Y | psychic sensor reveals attack orders | M4 | check |
+| `NAPSIS` | GDI, Nod, ThirdSide | Y | psychic sensor reveals attack orders | M4 | done, test map `psychic-reveal` |
 | `CASYDN01` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `NALASR` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `NASAM` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
@@ -505,7 +505,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YAPSYT` | GDI, Nod, ThirdSide | N | defence that mind-controls attackers | M4 | done, test maps `mind-control`, `yuri-base` and `yuri-only` |
 | `NAINDP` | GDI, Nod, ThirdSide | N | Soviet plant that lowers vehicle costs | M3 | done; test map `plant` |
 | `YAGRND` | GDI, Nod, ThirdSide | N | recycles units into money | M4 | done, test maps `grinder`, `grinder-orders`, `yuri-base` and `yuri-only` |
-| `YAGNTC` | GDI, Nod, ThirdSide | N | power: turns infantry in an area into melee units | M4 | missing |
+| `YAGNTC` | GDI, Nod, ThirdSide | N | power: turns infantry in an area into melee units | M4 | partial: done, test map `genetic-mutation`; the AI's use in M5 |
 | `CASLAB` | — | N | tech building: unlocks a random unit for the owner | M5 | missing |
 | `CATIME` | — | N | civilian or map structure | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `YAPPET` | GDI, Nod, ThirdSide | N | power: mind-controls everything in an area | M4 | partial: done, test maps `psychic-dominator`, `yuri-base` and `yuri-only`; the AI's use in M5 |
@@ -609,9 +609,9 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `AmericanParaDropSpecial` | — | N | country bonus paratroopers | M3 | done; test map `paradrop` |
 | `PsychicDominatorSpecial` | — | N | area mind control power | M4 | partial: done, test map `psychic-dominator`; its warnings and sounds in M5 |
 | `SpyPlaneSpecial` | — | N | reveal power flown by a plane | M3 | done; test map `spyplane` |
-| `GeneticConverterSpecial` | — | N | area infantry conversion power | M4 | missing |
+| `GeneticConverterSpecial` | — | N | area infantry conversion power | M4 | partial: done, test map `genetic-mutation`, in the explosion mode (D-090); the AI's use in M5 |
 | `ForceShieldSpecial` | — | N | short invulnerability for buildings in an area | M3 | done; test map `forceshield` |
-| `PsychicRevealSpecial` | — | N | area reveal power | M4 | missing |
+| `PsychicRevealSpecial` | — | N | area reveal power | M4 | partial: done, test map `psychic-reveal`; the AI's use in M5 |
 
 ## Countries (14 types)
 

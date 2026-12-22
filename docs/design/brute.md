@@ -31,8 +31,10 @@ files is typed here.
   hits only the actor aimed at (`mods/ra2/weapons/melee.yaml`).
 - **Special deaths.** `^Infantry`'s `WithDeathAnimation@effect` plays, for each death type
   it lists, the sequence `die` plus that type's suffix, in the effect palette; the
-  sequences `die4` to `die6` of `^Animal`, which every soldier's image inherits, name
-  files of their own (`mods/ra2/sequences/defaults.yaml`).
+  sequences `die4` to `die6` of `^Animal`, which every soldier's image inherits but the
+  rocketeer's, name files of their own (`mods/ra2/sequences/defaults.yaml`). The
+  rocketeer, an aircraft in upstream's rules, drops `^Infantry`'s death animations, which
+  its image lacks.
 
 ## Behaviour
 
@@ -76,9 +78,10 @@ always does.
 |------|--------------|-----|------|
 | An enemy soldier in sight | The brute walks up to it and punches it to death | `AttackFrontal` with a melee weapon; auto-target | `punches-soldier` |
 | Its victim dies | It plays the brute's death animation, not its own | `WithDeathAnimation@brute` | `punches-soldier` |
-| Its victim isn't human | It plays its first death animation | `WithDeathAnimation@nothuman` | `punches-not-human` |
+| Its victim isn't human | It plays its first death animation | `WithDeathAnimation@nothuman` | none: a script can't see which animation plays; the screenshots show it |
 | A vehicle or a building | The brute punches it too, by the weapon's Versus | `ValidTargets` | `punches-vehicle`, `punches-building` |
 | The target moves off | The brute follows, as any soldier does | `AttackFrontal` | `punches-soldier` (the victim starts away) |
+| It rides in an open-topped carrier | It punches what comes within its reach from aboard | `Armament@opentopped` | `punches-from-fortress` |
 | Trained | A Yuri player with a Yuri barracks may train it; a Soviet player may not | Prerequisites | `trains-at-yuri-barracks` |
 | A vehicle drives over it | Crushed or not as the game's files say | The `Crushable` row's template, `^Uncrushable` | none: the import writes it, and the importer's tests cover the row |
 | A controller or the dominator aims at it | Taken or not as the game's files say | The `ImmuneToPsionics` row | none, as above |
@@ -86,6 +89,7 @@ always does.
 | It is mind-controlled, where its files allow | It punches for its controller | `MindControllable` | none: covered by M4b's controller cases for any soldier |
 | The genetic mutator kills it | It mutates into the firer's brute | `^Infantry`'s `MutatesOnDeath` | `brute-mutates`, in the mutation map |
 | It dies mid-punch | The punch it has thrown lands; no other is thrown | `InstantHit` lands at once | none |
+| It punches a rocketeer as it leaves its barracks | The rocketeer dies by no animation, as it does by any other blow | The rocketeer drops `^Infantry`'s death animations, the brute's too, which its image lacks | none: a rocketeer stands on the ground only for the tick it takes off; the lint `CheckDeathAnimations` refuses an image that lacks an animation its actor may play |
 
 ## Alternatives
 
@@ -109,10 +113,12 @@ template `^Uncrushable` in `rules/defaults.yaml`, and the brute's `[[infantry]]`
 
 ## Test maps
 
-`brute`: the map's brutes punch with weapons of the map's own, values that differ from the
-import's, and its soldiers carry a pinned `SpawnActorOnDeath` for `BruteDeath`, whose marker
-shows a case how they died. A case per row of the table above that has one, each shown to
-fail under a break of its rule by `breaks_m4e.py`.
+`brute`: the map's brutes punch with fists of the map's own, values that differ from the
+import's, which kill a soldier with one blow and reach a cell and a half, as far as a
+passenger of the battle fortress needs. What they punch wears armor of the map's own, which
+the blow hits in full, and its soldiers carry a pinned `SpawnActorOnDeath` for
+`BruteDeath`, whose marker shows a case how they died. A case per row of the table above
+that has one, each shown to fail under a break of its rule by `breaks_m4e.py`.
 
 ## Open questions
 

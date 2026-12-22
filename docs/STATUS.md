@@ -109,8 +109,9 @@ M4e, mutation, brute and reveal, runs beside M4d on `m4e-mutation-reveal` (D-087
        ranges, the reveal's radius, the powers) with their tests; art rows
  - [x] Rules: `brute`, `yagntc`, `napsis` on the Yuri side, `camera.psychicreveal`,
        weapons, sequences; the AI's lists
- - [ ] Test maps `genetic-mutation`, `brute`, `psychic-reveal`, each case shown to fail
-       under a break (in progress: scripts drafted by the local models, under review)
+ - [x] Test maps `genetic-mutation` (15 cases), `brute` (6) and `psychic-reveal` (8),
+       each case shown to fail under a break, or named in the report where only the
+       engine's code decides it
  - [ ] Every commit checked; every test map on the last commit
  - [ ] Screenshots; the independent reviews and their fixes; report; PR
 
