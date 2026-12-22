@@ -1,0 +1,117 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, mission-triggers.lua
+	MissionData:
+		Briefing: Regression test for a mission's triggers. Runs by itself and writes its results to lua.log.
+	MissionView:
+		HomeWaypoint: 33
+	MissionGoals:
+		Goals:
+			Watch:
+				Text: mission-triggers-goal
+	MissionHouses:
+		Houses:
+			Strider:
+				TechLevel: 5
+	MissionTeams:
+		StrayDistance: 2c0
+		ArrivalRange: 10
+		SafeDistance: 12
+	# What other cases blow up mustn't push the view aside while one watches it.
+	ScreenShaker:
+		MinMultiplier: 0,0
+		MaxMultiplier: 0,0
+	# A deck above the water. A car steps up onto it from the ground at its ends.
+	ElevatedBridgeLayer:
+	ElevatedBridgePlaceholder:
+		Location: 100,0
+		Orientation: X
+		Length: 8
+		Height: 4
+	MissionSounds:
+		Sounds:
+			Blast:
+				Files: expnew09.wav
+			Hum:
+				Files: gexpbara.wav
+				IsLooped: true
+		Speeches:
+			Hint: gexpbarb.wav
+
+# The plant that Builder's yard builds comes in seconds. Nobody's level is high enough for the tank at first.
+Player:
+	# So that a construction yard can pack up, as none does in a mission.
+	LobbyPrerequisiteCheckbox@GLOBALFACTUNDEPLOY:
+		Enabled: True
+	MissionTechLevels:
+		Levels:
+			mtnk: 6
+	ClassicProductionQueue@Building:
+		BuildDurationModifier: 5
+
+# The soldiers are as strong and fast as the cases count on, whatever the import gives them: any shot kills one.
+e1:
+	Health:
+		HP: 100
+	Armor:
+		Type: TestTarget
+
+e2:
+	Health:
+		HP: 100
+	Armor:
+		Type: TestTarget
+	Mobile:
+		Speed: 95
+	Passenger:
+		CargoType: Occupier
+	# Only one whom a trigger kills hurts whoever stands beside him, as no weapon here kills by an explosion.
+	FireWarheadsOnDeath:
+		Weapon: DeathByExplosion
+		EmptyWeapon: DeathByExplosion
+		DeathTypes: ExplosionDeath
+
+engineer:
+	Mobile:
+		Speed: 95
+
+spy:
+	Mobile:
+		Speed: 95
+
+# A friend's shot and an enemy's leave this one a quarter of its health.
+taxi:
+	Health:
+		HP: 400
+	Armor:
+		Type: TestTarget
+
+# One shot destroys a plant, which makes just what these barracks use, and a little less than both use together. Nobody
+# climbs out of any of them as it falls, who would count as a unit of its house.
+gapowr:
+	Health:
+		HP: 100
+	Armor:
+		Type: TestTarget
+	Power:
+		Amount: 100
+	-SpawnSurvivors:
+
+gapile:
+	Power:
+		Amount: -100
+	-SpawnSurvivors:
+
+nahand:
+	Power:
+		Amount: -15
+	-SpawnSurvivors:
+
+# No building of the game's stores a house's credits.
+gadept:
+	StoresPlayerResources:
+		Capacity: 500
+
+crate.money:
+	GiveCashCrateAction:
+		Amount: 700

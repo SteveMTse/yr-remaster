@@ -1,0 +1,911 @@
+# The triggers of this map, written as the importer writes a mission's (docs/design/mission-player.md). Those that have
+# events wait for what their scene does, and most do nothing but spring, which the script of the map counts. Those
+# that have none are there for the script to spring, so that it sees what their actions do.
+World:
+	MissionTriggers:
+		Locals: 5
+		Globals: 7
+		Waypoints:
+			20: 33,-19
+			30: 72,-22
+			31: 84,-22
+			32: 60,8
+			33: 70,8
+			34: 144,-22
+			35: 44,23
+		Tags:
+			gate:
+				Repeat: Always
+				Cells: 64,-52
+				Triggers:
+					gate-red:
+						Events:
+							0: EnteredBy
+								House: Red
+						Actions:
+					gate-blue:
+						Events:
+							0: EnteredBy
+								House: Blue
+						Actions:
+					gate-anyone:
+						Events:
+							0: EnteredBy
+								House: Anyone
+						Actions:
+			plot:
+				Repeat: Always
+				Cells: 64,-57
+				Triggers:
+					plot-entered:
+						Events:
+							0: EnteredBy
+								House: Anyone
+						Actions:
+			post:
+				Repeat: Always
+				Cells: 76,-52
+				Triggers:
+					post-entered:
+						Events:
+							0: EnteredBy
+								House: Red
+						Actions:
+			sky:
+				Repeat: Always
+				Cells: 92,-52
+				Triggers:
+					sky-over:
+						Events:
+							0: EnteredOrOverflownBy
+								House: Red
+						Actions:
+					sky-entered:
+						Events:
+							0: EnteredBy
+								House: Red
+						Actions:
+			deck:
+				Repeat: Always
+				Cells: 104,1
+				Triggers:
+					deck-entered:
+						Events:
+							0: EnteredBy
+								House: Red
+						Actions:
+			chosen:
+				Repeat: Always
+				Actors: Chosen
+				Triggers:
+					chosen-selected:
+						Events:
+							0: SelectedByPlayer
+						Actions:
+			lines:
+				Repeat: Always
+				Cells: 112,-52
+				Triggers:
+					row-crossed:
+						Events:
+							0: CrossesHorizontalLine
+								House: Strider
+						Actions:
+					column-crossed:
+						Events:
+							0: CrossesVerticalLine
+								House: Strider
+						Actions:
+			prize:
+				Repeat: Always
+				Actors: Prize
+				Triggers:
+					prize-by-red:
+						Events:
+							0: EnteredBy
+								House: Red
+						Actions:
+					prize-by-blue:
+						Events:
+							0: EnteredBy
+								House: Blue
+						Actions:
+					prize-spied:
+						Events:
+							0: SpiedOn
+						Actions:
+					prize-gone:
+						Events:
+							0: Destroyed
+						Actions:
+					prize-untouched:
+						Events:
+							0: DestroyedNotInfiltrated
+						Actions:
+			seized:
+				Repeat: Always
+				Actors: SeizedYard
+				Triggers:
+					seized-gone:
+						Events:
+							0: Destroyed
+						Actions:
+					seized-untouched:
+						Events:
+							0: DestroyedNotInfiltrated
+						Actions:
+			vault:
+				Repeat: Always
+				Actors: Vault
+				Triggers:
+					vault-by-red:
+						Events:
+							0: EnteredBy
+								House: Red
+						Actions:
+					vault-by-blue:
+						Events:
+							0: EnteredBy
+								House: Blue
+						Actions:
+					vault-spied:
+						Events:
+							0: SpiedOn
+						Actions:
+					vault-gone:
+						Events:
+							0: Destroyed
+						Actions:
+					vault-untouched:
+						Events:
+							0: DestroyedNotInfiltrated
+						Actions:
+			nest:
+				Repeat: Always
+				Actors: Nest
+				Triggers:
+					nest-by-red:
+						Events:
+							0: EnteredBy
+								House: Red
+						Actions:
+					nest-by-blue:
+						Events:
+							0: EnteredBy
+								House: Blue
+						Actions:
+					nest-spied:
+						Events:
+							0: SpiedOn
+						Actions:
+					nest-gone:
+						Events:
+							0: Destroyed
+						Actions:
+					nest-untouched:
+						Events:
+							0: DestroyedNotInfiltrated
+						Actions:
+			struck:
+				Repeat: Always
+				Actors: Struck
+				Triggers:
+					struck-by-friend:
+						Events:
+							0: AttackedBy
+								House: Friend
+						Actions:
+					struck-by-red:
+						Events:
+							0: AttackedBy
+								House: Red
+						Actions:
+					struck-by-foe:
+						Events:
+							0: AttackedByAnyone
+						Actions:
+					struck-at-all:
+						Events:
+							0: FirstDamaged
+						Actions:
+					struck-to-a-quarter:
+						Events:
+							0: QuarterHealth
+						Actions:
+			turncoat:
+				Repeat: Always
+				Actors: Turncoat
+				Triggers:
+					turncoat-by-foe:
+						Events:
+							0: AttackedByAnyone
+						Actions:
+			slain:
+				Repeat: Always
+				Actors: Slain
+				Triggers:
+					slain-gone:
+						Events:
+							0: Destroyed
+						Actions:
+					slain-by-foe:
+						Events:
+							0: DestroyedByAnyone
+						Actions:
+					slain-untouched:
+						Events:
+							0: DestroyedNotInfiltrated
+						Actions:
+			suicide:
+				Repeat: Always
+				Actors: Suicide
+				Triggers:
+					suicide-gone:
+						Events:
+							0: Destroyed
+						Actions:
+					suicide-by-foe:
+						Events:
+							0: DestroyedByAnyone
+						Actions:
+					suicide-untouched:
+						Events:
+							0: DestroyedNotInfiltrated
+						Actions:
+			sold:
+				Repeat: Always
+				Actors: Sold
+				Triggers:
+					sold-gone:
+						Events:
+							0: Destroyed
+						Actions:
+					sold-by-foe:
+						Events:
+							0: DestroyedByAnyone
+						Actions:
+					sold-untouched:
+						Events:
+							0: DestroyedNotInfiltrated
+						Actions:
+			vanished:
+				Repeat: Always
+				Actors: Vanished
+				Triggers:
+					vanished-gone:
+						Events:
+							0: Destroyed
+						Actions:
+					vanished-by-foe:
+						Events:
+							0: DestroyedByAnyone
+						Actions:
+					vanished-untouched:
+						Events:
+							0: DestroyedNotInfiltrated
+						Actions:
+			guards:
+				Repeat: OnceAll
+				Actors: GuardA, GuardB, GuardC
+				Triggers:
+					guards-gone:
+						Events:
+							0: Destroyed
+						Actions:
+			pair:
+				Repeat: OnceAll
+				Actors: PairA, PairB
+				Triggers:
+					pair-hurt:
+						Events:
+							0: FirstDamaged
+						Actions:
+							0: ChangeHouse
+								House: Friend
+			single:
+				Actors: Single
+				Triggers:
+					single-hurt:
+						Events:
+							0: FirstDamaged
+						Actions:
+			mover:
+				Repeat: Always
+				Actors: Mover
+				Triggers:
+					mover-gone:
+						Events:
+							0: Destroyed
+						Actions:
+			chain:
+				Repeat: Always
+				Cells: 82,-37
+				Triggers:
+					chain-first:
+						Events:
+							0: EnteredBy
+								House: Red
+						Actions:
+							0: DisableTrigger
+								Trigger: chain-first
+							1: EnableTrigger
+								Trigger: chain-second
+					chain-second:
+						Enabled: false
+						Events:
+							0: EnteredBy
+								House: Red
+						Actions:
+							0: DisableTrigger
+								Trigger: chain-second
+							1: EnableTrigger
+								Trigger: chain-third
+					chain-third:
+						Enabled: false
+						Events:
+							0: EnteredBy
+								House: Red
+						Actions:
+			dim:
+				Repeat: Always
+				Triggers:
+					dim-low:
+						Events:
+							0: LowPower
+								House: Dim
+						Actions:
+					dim-full:
+						Events:
+							0: FullPower
+								House: Dim
+						Actions:
+			poor:
+				Repeat: Always
+				Triggers:
+					poor-short:
+						House: Poor
+						Events:
+							0: CreditsBelow
+								Credits: 500
+						Actions:
+			idle:
+				Repeat: Always
+				Triggers:
+					idle-sits:
+						House: Idle
+						Events:
+							0: NoFactoriesLeft
+						Actions:
+			losing:
+				Repeat: Always
+				Triggers:
+					losing-units:
+						House: Losing
+						Events:
+							0: UnitsDestroyed
+								Count: 2
+						Actions:
+					losing-buildings:
+						House: Losing
+						Events:
+							0: BuildingsDestroyed
+								Count: 2
+						Actions:
+			fading:
+				Repeat: Always
+				Triggers:
+					fading-all:
+						Events:
+							0: AllDestroyed
+								House: Fading
+						Actions:
+					fading-units:
+						Events:
+							0: AllUnitsDestroyed
+								House: Fading
+						Actions:
+					fading-on-land:
+						Events:
+							0: AllLandUnitsDestroyed
+								House: Fading
+						Actions:
+					fading-at-sea:
+						Events:
+							0: AllNavalUnitsDestroyed
+								House: Fading
+						Actions:
+					fading-buildings:
+						Events:
+							0: AllBuildingsDestroyed
+								House: Fading
+						Actions:
+			types:
+				Repeat: Always
+				Triggers:
+					lab-there:
+						House: Builder
+						Events:
+							0: BuildingExists
+								Type: gatech
+						Actions:
+					lab-missing:
+						House: Builder
+						Events:
+							0: BuildingGone
+								Type: gatech
+						Actions:
+					two-limousines:
+						Events:
+							0: TypeExists
+								Type: limo
+								Count: 2
+						Actions:
+					no-truck:
+						Events:
+							0: TypeGone
+								Type: ptruck
+						Actions:
+			builds:
+				Repeat: Always
+				Triggers:
+					plant-built:
+						House: Builder
+						Events:
+							0: BuildingBuilt
+								Type: gapowr
+						Actions:
+					barracks-built:
+						House: Builder
+						Events:
+							0: BuildingBuilt
+								Type: gapile
+						Actions:
+					reds-plant-built:
+						House: Red
+						Events:
+							0: BuildingBuilt
+								Type: gapowr
+						Actions:
+			puts-up:
+				Repeat: Always
+				Triggers:
+					puts-up:
+						House: Builder
+						Events:
+						Actions:
+							0: CreateBuilding
+								Type: gapowr
+								Waypoint: 20
+			bridge-one:
+				Repeat: Always
+				Cells: 51,-22
+				Triggers:
+					bridge-one-fell:
+						Events:
+							0: BridgeDestroyed
+						Actions:
+			bridge-two:
+				Repeat: Always
+				Cells: 59,-22
+				Triggers:
+					bridge-two-fell:
+						Events:
+							0: BridgeDestroyed
+						Actions:
+			crate:
+				Repeat: Always
+				Triggers:
+					crate-comes:
+						Events:
+						Actions:
+							0: CreateCrate
+								Crate: Money
+								Waypoint: 30
+			blast:
+				Repeat: Always
+				Triggers:
+					blast-goes-off:
+						Events:
+						Actions:
+							0: Damage100
+								Waypoint: 31
+			gifts:
+				Repeat: Always
+				Actors: GiftA, GiftB
+				Triggers:
+					gifts-given:
+						Events:
+						Actions:
+							0: ChangeHouse
+								House: Friend
+			doomed:
+				Repeat: Always
+				Actors: DoomedA, DoomedB
+				Triggers:
+					doomed-die:
+						Events:
+						Actions:
+							0: DestroyAttached
+					doomed-gone:
+						Events:
+							0: Destroyed
+						Actions:
+			for-sale:
+				Repeat: Always
+				Actors: ForSale
+				Triggers:
+					for-sale-sells:
+						Events:
+						Actions:
+							0: SellBuilding
+					for-sale-gone:
+						Events:
+							0: Destroyed
+						Actions:
+			shelter:
+				Repeat: Always
+				Actors: Shelter
+				Triggers:
+					shelter-empties:
+						Events:
+						Actions:
+							0: EvictOccupiers
+			sleepers:
+				Repeat: Always
+				Actors: Sleeper, Peaceful
+				Triggers:
+					sleepers-wake:
+						Events:
+						Actions:
+							0: WakeSelf
+			shows:
+				Repeat: Always
+				Triggers:
+					shows-everything:
+						Events:
+						Actions:
+							0: ShowText
+								Text: mission-triggers-goal
+							1: TimerText
+								Text: mission-triggers-goal
+							2: PlayAnimation
+								Animation: crate
+								Waypoint: 34
+							3: PlaySpeech
+								Speech: Hint
+							4: PlaySound
+								Sound: Blast
+							5: PlaySoundAt
+								Sound: Hum
+								Waypoint: 34
+							6: StopSoundsAt
+								Waypoint: 34
+							7: RadarEvent
+								Waypoint: 34
+							8: BlackoutRadar
+								Ticks: 50
+							9: ChronoScreen
+								Ticks: 50
+							10: FlashBuildings
+								Type: gapowr
+								Ticks: 50
+							11: FlashCameo
+								Type: gapowr
+								Ticks: 50
+							12: OpenSidebarTab
+								Tab: Vehicle
+							13: Explosion
+								Waypoint: 34
+							14: ClearSmudges
+							15: Cheer
+								House: Tester
+							16: LockInput
+							17: UnlockInput
+							18: PlayMovie
+								Movie: film
+							19: PlayMovieInGame
+								Movie: film
+							20: PlayMoviePaused
+								Movie: film
+							21: Nothing
+							22: SetLocal
+								Variable: 90
+			near:
+				Repeat: Always
+				Actors: NearSecret
+				Triggers:
+					near-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			far:
+				Repeat: Always
+				Actors: FarSecret
+				Triggers:
+					far-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			island:
+				Repeat: Always
+				Actors: IslandSecret
+				Triggers:
+					island-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			late:
+				Repeat: Always
+				Triggers:
+					late-seen:
+						Events:
+							0: DiscoveredByPlayer
+						Actions:
+			late-comes:
+				Repeat: Always
+				Triggers:
+					late-comes:
+						Events:
+						Actions:
+							0: Reinforce
+								Team: late
+			around:
+				Repeat: Always
+				Triggers:
+					reveal-around:
+						Events:
+						Actions:
+							0: RevealAround
+								Waypoint: 35
+			zone:
+				Repeat: Always
+				Triggers:
+					reveal-zone:
+						Events:
+						Actions:
+							0: RevealZoneOf
+								Waypoint: 35
+			whole-map:
+				Repeat: Always
+				Triggers:
+					reveal-map:
+						Events:
+						Actions:
+							0: RevealMap
+			shroud:
+				Repeat: Always
+				Triggers:
+					reshroud:
+						Events:
+						Actions:
+							0: ReshroudMap
+			camera:
+				Repeat: Always
+				Triggers:
+					camera-jumps:
+						Events:
+						Actions:
+							0: JumpCamera
+								Waypoint: 32
+					camera-glides:
+						Events:
+						Actions:
+							0: MoveCamera
+								Waypoint: 33
+								Speed: 1
+					view-narrows:
+						Events:
+						Actions:
+							0: ResizeView
+								Bounds: 30, 70, 10, 20
+					view-widens:
+						Events:
+						Actions:
+							0: ResizeView
+								Bounds: 1, 1, 128, 144
+			countdown:
+				Repeat: Always
+				Triggers:
+					timer-set:
+						Events:
+						Actions:
+							0: SetTimer
+								Seconds: 4
+					timer-stop:
+						Events:
+						Actions:
+							0: StopTimer
+					timer-start:
+						Events:
+						Actions:
+							0: StartTimer
+					timer-over:
+						Events:
+							0: MissionTimerExpired
+						Actions:
+			clock:
+				Repeat: Always
+				Triggers:
+					every-two-seconds:
+						Events:
+							0: TimeElapsed
+								Seconds: 2
+						Actions:
+					two-seconds-after:
+						Enabled: false
+						Events:
+							0: TimeElapsed
+								Seconds: 2
+						Actions:
+					now-and-then:
+						Events:
+							0: RandomDelay
+								Ticks: 40
+						Actions:
+			mission-clock:
+				Triggers:
+					after-a-second:
+						Events:
+							0: MissionTimeElapsed
+								Seconds: 1
+						Actions:
+			easy:
+				Repeat: Always
+				Triggers:
+					only-when-easy:
+						Difficulties: easy
+						Events:
+							0: TimeElapsed
+								Seconds: 1
+						Actions:
+					up-to-medium:
+						Difficulties: easy, medium
+						Events:
+							0: TimeElapsed
+								Seconds: 1
+						Actions:
+			variables-one:
+				Triggers:
+					starts-on:
+						Events:
+							0: LocalSet
+								Variable: 5
+							1: GlobalSet
+								Variable: 7
+						Actions:
+							0: ClearLocal
+								Variable: 5
+							1: SetGlobal
+								Variable: 8
+							2: SetLocal
+								Variable: 6
+			variables-two:
+				Triggers:
+					turned-over:
+						Events:
+							0: LocalClear
+								Variable: 5
+							1: GlobalSet
+								Variable: 8
+							2: LocalSet
+								Variable: 6
+						Actions:
+			variables-three:
+				Repeat: Always
+				Triggers:
+					never-cleared:
+						Events:
+							0: GlobalClear
+								Variable: 7
+						Actions:
+					never-set:
+						Events:
+							0: LocalSet
+								Variable: 9
+						Actions:
+			variables-four:
+				Triggers:
+					once-allowed:
+						Events:
+							0: LocalSet
+								Variable: 10
+							1: TimeElapsed
+								Seconds: 1
+						Actions:
+			ended:
+				Repeat: Always
+				Triggers:
+					ended-clock:
+						Enabled: false
+						Events:
+							0: TimeElapsed
+								Seconds: 1
+						Actions:
+			ender:
+				Repeat: Always
+				Triggers:
+					ends-another:
+						Events:
+						Actions:
+							0: DestroyTrigger
+								Trigger: ended-clock
+							1: EnableTrigger
+								Trigger: ended-clock
+			asleep:
+				Repeat: Always
+				Triggers:
+					asleep-clock:
+						Enabled: false
+						Events:
+							0: TimeElapsed
+								Seconds: 1
+						Actions:
+			forcer:
+				Repeat: Always
+				Triggers:
+					forces-another:
+						Events:
+						Actions:
+							0: ForceTrigger
+								Trigger: asleep-clock
+			couple:
+				Triggers:
+					couple-forced:
+						Events:
+							0: Never
+						Actions:
+					couple-left:
+						Events:
+							0: TimeElapsed
+								Seconds: 20
+						Actions:
+			levels:
+				Repeat: Always
+				Triggers:
+					for-some:
+						Events:
+						Actions:
+							0: SetTechLevelOf
+								Type: mtnk
+								Level: 5
+					for-all:
+						Events:
+						Actions:
+							0: SetTechLevelOf
+								Type: mtnk
+					for-nobody:
+						Events:
+						Actions:
+							0: SetTechLevelOf
+								Type: mtnk
+								Level: -1
+			outcome:
+				Repeat: Always
+				Triggers:
+					player-wins:
+						Events:
+						Actions:
+							0: Win
+								House: Tester
+							1: SetLocal
+								Variable: 98
+					player-loses:
+						Events:
+						Actions:
+							0: Lose
+								House: Tester
+							1: SetLocal
+								Variable: 99
+	MissionTeams:
+		Scripts:
+			stays:
+				Steps:
+					0: Guard
+						Tenths: 100
+		Types:
+			late:
+				House: Blue
+				Members: taxi
+				Script: stays
+				Waypoint: 35
+				Tag: late
