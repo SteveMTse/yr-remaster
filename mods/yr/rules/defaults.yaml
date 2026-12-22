@@ -54,6 +54,40 @@
 	Inherits@erasable: ^Erasable
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
+	# A soldier is human unless the game's files say otherwise (D-091), and the genetic mutator's blast turns a human
+	# soldier it kills into a brute for the blast's owner.
+	GrantCondition@human:
+		Condition: human
+	MutatesOnDeath:
+		Actor: brute
+		DeathTypes: MutationDeath
+		Image: mutation
+		RequiresCondition: human
+	# A human soldier the brute kills plays the brute's death animation in place of its own (D-092); one that isn't
+	# dies by its first death animation, for the brute's blow and for the mutator's blast alike.
+	WithDeathAnimation@brute:
+		DeathSequencePalette: effect
+		DeathPaletteIsPlayerPalette: False
+		DeathTypes:
+			BruteDeath: 10
+		RequiresCondition: human
+	WithDeathAnimation@nothuman:
+		DeathTypes:
+			BruteDeath: 1
+			MutationDeath: 1
+		RequiresCondition: !human
+
+# A soldier that the game's files call not human, which the rules import makes inherit this: the genetic mutator's blast
+# and the brute's blow kill it by its first death animation, and no brute rises from it (D-091, D-092).
+^NotHuman:
+	GrantCondition@human:
+		RequiresCondition: false
+
+# A soldier that the game's files say vehicles can't crush, which the rules import makes inherit this (D-092). The trait
+# is switched off rather than taken away, so that a soldier and the soldier it inherits may both inherit this.
+^Uncrushable:
+	Crushable:
+		RequiresCondition: false
 
 # The rocketeer flies as an aircraft does, so it goes into no grinder.
 jumpjet:

@@ -25,3 +25,23 @@ DroneBite:
 		Damage: 1000
 		ValidTargets: Infantry
 		DamageTypes: BulletDeath
+
+# The brute's fists: a blow that hits only what it is aimed at, soldiers, vehicles and buildings alike, and kills a
+# soldier with the brute's death animation (D-092). The rules import fills in the original's range, reload, damage and
+# Versus for both, whose names it matches; until it runs, the numbers are placeholders: the brute closes to a cell's
+# reach and hits hard.
+Punch:
+	ReloadDelay: 30
+	Range: 1c128
+	ValidTargets: Ground
+	TargetActorCenter: true
+	Projectile: InstantHit
+	Warhead@1Dam: TargetDamage
+		Damage: 60
+		ValidTargets: Ground
+		DamageTypes: BruteDeath
+
+PunchE:
+	Inherits: Punch
+	Warhead@1Dam: TargetDamage
+		Damage: 90

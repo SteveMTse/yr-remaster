@@ -86,10 +86,10 @@ reason = "A jumpjet's flight values: M5c imports them, which D-134 left out."
 [[explained]]
 verdict = "unmapped"
 keys = [
-	"CloakingSpeed", "DeployTime", "UndeployDelay", "DetectDisguiseRange", "PsychicDetectionRadius",
-	"*GapRadiusInCells", "SensorsSight", "HarvestRate", "GateCloseDelay", "ProduceCash*", "SpawnReloadRate",
-	"AirRangeBonus", "RadialFireSegments", "DeployFacing", "ExitCoord", "NumberImpassableRows",
-	"NumberOfDocks", "SizeLimit", "BombSight",
+	"CloakingSpeed", "DeployTime", "UndeployDelay", "DetectDisguiseRange", "*GapRadiusInCells",
+	"HarvestRate", "GateCloseDelay", "ProduceCash*", "SpawnReloadRate", "AirRangeBonus",
+	"RadialFireSegments", "DeployFacing", "ExitCoord", "NumberImpassableRows", "NumberOfDocks", "SizeLimit",
+	"BombSight",
 ]
 reason = "A number an ability of ours takes by hand: M5c maps each one a trait of ours has a field for, and gives the reason for the rest."
 
@@ -104,7 +104,7 @@ verdict = "unmapped"
 subject = "(actor sections)"
 keys = [
 	"Agent", "Bombable", "BridgeRepairHut", "Bunkerable", "C4", "CanC4", "CanBeOccupied", "CanOccupyFire",
-	"CanDisguise", "Capturable", "Cloning", "Crusher", "OmniCrusher", "AutoCrush", "*Crushable",
+	"CanDisguise", "Capturable", "Cloning", "Crusher", "OmniCrusher", "AutoCrush", "DeployedCrushable",
 	"GapGenerator", "Helipad", "LegalTarget", "NukeSilo", "Radar", "RadarInvisible", "RadarVisible",
 	"Refinery", "RevealToAll", "SpySat", "Teleporter", "Turret", "CarriesCrate", "Civilian",
 	"ClickRepairable", "Cloakable", "Crewed", "DamageSelf", "DeployFire", "Deployer", "DeploysInto",
@@ -113,7 +113,7 @@ keys = [
 	"Harvester", "ResourceDestination", "ResourceGatherer", "OrePurifier", "Immune", "ImmuneToPsionicWeapons",
 	"ImmuneToRadiation", "ImmuneToVeins", "IsImmuneToRadiation", "TypeImmune", "TiberiumProof",
 	"InfantryAbsorb", "UnitAbsorb", "UnitReload", "UnitRepair", "InfantryGainSelfHeal", "SelfHealing",
-	"Infiltrate", "Spyable", "Ivan", "NeedsEngineer", "OpenTopped", "Organic", "NotHuman", "Natural",
+	"Infiltrate", "Spyable", "Ivan", "NeedsEngineer", "OpenTopped", "Organic", "Natural",
 	"Unnatural", "Nominal", "Overpowerable", "Powered*", "PowersUnit", "TogglePower", "Sensors",
 	"SensorArray", "Repairable", "Unsellable", "Slaved", "Spawned", "MissileSpawn", "Wall", "LeaveRubble",
 	"TargetLaser",

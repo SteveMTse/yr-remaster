@@ -413,3 +413,21 @@ yatech:
 			SNOW: yatechmk.shp
 	icon:
 		Filename: ytchicon.shp
+
+# The genetic mutator, whose build-up's frames and offset the importer writes as it does the dominator's.
+yagntc:
+	Inherits: ^Structure
+	Defaults:
+		Filename: yggntc.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yagntc.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yagntc.shp
+	make:
+		Filename: yggntcmk.shp
+		TilesetFilenames:
+			SNOW: yagntcmk.shp
+	icon:
+		Filename: gtncicon.shp

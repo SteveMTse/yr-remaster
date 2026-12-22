@@ -107,3 +107,20 @@ yadog:
 	Inherits: adog
 	Buildable:
 		Prerequisites: ~gapile, ~player.yuri
+
+# Brute: the Yuri side's strong soldier, who walks up to what it attacks and punches it (docs/design/brute.md). It
+# inherits the conscript, as the initiate does (D-092), and trains at the Yuri barracks; it punches in the open and from
+# an open-topped carrier, and has no weapon for a garrison. Its name, cost, health, speed and sight come from the
+# importer, as does whether vehicles crush it; it speaks as the conscript until M5 maps the original's sounds.
+brute:
+	Inherits: e2
+	Buildable:
+		BuildPaletteOrder: 25
+		Prerequisites: ~yabrck, ~player.yuri
+		Description: actor-brute.description
+	Armament@primary:
+		Weapon: Punch
+	Armament@elite:
+		Weapon: PunchE
+	-Armament@garrison:
+	-Armament@elite-garrison:

@@ -206,6 +206,8 @@ def test_the_committed_mapping_loads() -> None:
         "WeatherControlSupportPower",
         "AirstrikePower",
         "PsychicDominatorPower",
+        "DetonateWeaponPower",
+        "SpawnActorPower",
     )
     assert MAPPING.harmless_warhead_flags == ("MindControl",)
     assert MAPPING.power_rows == (
@@ -2194,7 +2196,8 @@ def test_a_missile_without_combat_damage_keeps_the_versus() -> None:
     _, weapon_tree, summary = _import_missile_rules(rules)
     assert weapon_tree["V3Rocket"]["Warhead@1Dam"][1] == {"Damage": "260"}
     assert weapon_tree["V3RocketE"]["Warhead@1Dam"][1] == {"Damage": "330"}
-    assert not any("CombatDamage" in entry or "Warhead" in entry for entry in summary.kept)
+    # Rows of other actors read [CombatDamage] too and report its absence; the missiles' weapons say nothing.
+    assert not any("V3" in entry or "Warhead" in entry for entry in summary.kept)
 
 
 def test_a_missile_weapon_with_two_damage_warheads_takes_no_damage() -> None:

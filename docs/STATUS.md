@@ -95,6 +95,25 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
       pass; its second review's fixes to commit, then part 3 of M5a to merge in, its report, its PR
 - [ ] M5c to M5f
 
+## M4e tasks
+
+M4e, mutation, brute and reveal, runs beside M4d on `m4e-mutation-reveal` (D-087).
+
+ - [x] Design notes: `docs/design/genetic-mutation.md`, `brute.md`, `psychic-reveal.md`;
+       D-090 to D-097
+ - [x] Interfaces as compiling stubs, then core tests: `DetonateWeaponPower`,
+       `MutatesOnDeath` and its effect, `RevealsAttackOrders`, the dashed line, the
+       scripting properties
+ - [x] Implementations delegated to the local models and reviewed
+ - [x] Importer rows (NotHuman, Crushable, the mutator's weapon, the sensor's two
+       ranges, the reveal's radius, the powers) with their tests; art rows
+ - [x] Rules: `brute`, `yagntc`, `napsis` on the Yuri side, `camera.psychicreveal`,
+       weapons, sequences; the AI's lists
+ - [ ] Test maps `genetic-mutation`, `brute`, `psychic-reveal`, each case shown to fail
+       under a break (in progress: scripts drafted by the local models, under review)
+ - [ ] Every commit checked; every test map on the last commit
+ - [ ] Screenshots; the independent reviews and their fixes; report; PR
+
 ## Left for later
 
 - **The dominator and a submarine under water** (open question 8 of the design note): no map

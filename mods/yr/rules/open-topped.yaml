@@ -122,3 +122,10 @@ boris:
 		Name: opentopped
 		Weapon: AKME
 		RequiresCondition: rank-elite
+
+# The brute punches out of an open-topped carrier at what is within its fists' reach.
+brute:
+	Armament@opentopped:
+		Weapon: Punch
+	Armament@elite-opentopped:
+		Weapon: PunchE
