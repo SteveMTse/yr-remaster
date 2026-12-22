@@ -38,9 +38,9 @@ crewtest:
 	RenderSprites:
 		Image: gapowr
 	Valued:
-		Cost: 600
+		Cost: 500
 	BuildingCrew:
-		RefundPercent: 50
+		RefundPercent: 60
 		EngineerChance: 0
 		ArmedTechnicianChance: 0
 		SurvivalOdds: 1
@@ -52,7 +52,7 @@ crewtest.poor:
 	Valued:
 		Cost: 100
 
-# A refund of twenty crews at the Yuri side's divisor.
+# A refund of twenty-four crews at the Yuri side's divisor.
 crewtest.rich:
 	Inherits: crewtest
 	Valued:
@@ -88,7 +88,7 @@ crewtest.flipped:
 crewtest.dear:
 	Inherits: crewtest
 	Valued:
-		Cost: 1200
+		Cost: 1000
 
 # Weak enough to be erased in a few seconds.
 crewtest.frail:
@@ -96,14 +96,15 @@ crewtest.frail:
 	Health:
 		HP: 100
 
-# An armed building, every member of whose crew is a technician.
+# An armed building, every member of whose crew is a technician, and whose one cell lets one out when it falls.
 crewtest.armed:
 	Inherits: gapill
 	RenderSprites:
 		Image: gapill
 	Valued:
-		Cost: 600
+		Cost: 500
 	BuildingCrew:
-		RefundPercent: 50
+		RefundPercent: 60
 		EngineerChance: 0
 		ArmedTechnicianChance: 100
+		SurvivalOdds: 1

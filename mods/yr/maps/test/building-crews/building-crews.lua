@@ -29,6 +29,9 @@
      sideless-sale           a building of a side with no crew leaves nobody.
    Destroyed, each cell of the foundation letting one out:
      falls                   a building leaves its count;
+     engineer-falls          one whose every member may be an engineer leaves engineers only, as a destruction lets
+                             out any number of them;
+     armed-falls             an armed one whose every member may be a technician leaves a technician from its cell;
      captured-falls          a taken one half of it, each cell by the odds for a taken building;
      spared                  one whose cells spare a survivor by a chance of one in a million leaves none;
      captured-spared         as does a taken one whose cells spare one so rarely once it is taken;
@@ -361,7 +364,7 @@ Cases = {
 	{ "at-least-one", Case("at-least-one", "crewtest.poor", Tester, Sell, { ["Tester init"] = 1 },
 		"a refund below the divisor still left one") },
 	{ "at-most-five", Case("at-most-five", "crewtest.rich", Tester, Sell, { ["Tester init"] = 5 },
-		"a refund of twenty left five") },
+		"a refund of twenty-four left five") },
 	{ "engineer", Case("engineer", "crewtest.engineer", Tester, Sell, { ["Tester yengineer"] = 1, ["Tester init"] = 2 },
 		"a sale let one engineer of the seller's side out, and the rest its soldiers") },
 	{ "armed-technician", Case("armed-technician", "crewtest.armed", Tester, Sell, { ["Tester ctech"] = 3 },
@@ -383,6 +386,10 @@ Cases = {
 		"a building of a side with no crew left nobody") },
 	{ "falls", Case("falls", "crewtest", Tester, Kill, { ["Tester init"] = 3 },
 		"destroyed, its cells let out its whole count") },
+	{ "engineer-falls", Case("engineer-falls", "crewtest.engineer", Tester, Kill, { ["Tester yengineer"] = 3 },
+		"destroyed, it let out engineers only, with no cap of one") },
+	{ "armed-falls", Case("armed-falls", "crewtest.armed", Tester, Kill, { ["Tester ctech"] = 1 },
+		"destroyed, the armed building's one cell let a technician out") },
 	{ "captured-falls", TakenCase("captured-falls", "crewtest.spared", Kill, { ["Tester init"] = 1 },
 		"taken and destroyed, it let out half, by the odds for a taken building") },
 	{ "spared", Case("spared", "crewtest.spared", Tester, Kill, { },

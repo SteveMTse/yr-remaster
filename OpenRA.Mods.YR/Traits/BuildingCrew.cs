@@ -54,7 +54,10 @@ namespace OpenRA.Mods.YR.Traits
 		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo ai)
 		{
 			Require(ai, nameof(MinimumCount), MinimumCount, 1, int.MaxValue);
-			Require(ai, nameof(MaximumCount), MaximumCount, MinimumCount, int.MaxValue);
+			if (MaximumCount < MinimumCount)
+				throw new YamlException(
+					$"{ai.Name}: BuildingCrew's MaximumCount must be at least its MinimumCount, {MinimumCount}, was {MaximumCount}.");
+
 			Require(ai, nameof(SurvivalOdds), SurvivalOdds, 1, int.MaxValue);
 			Require(ai, nameof(CapturedSurvivalOdds), CapturedSurvivalOdds, 1, int.MaxValue);
 			Require(ai, nameof(RefundPercent), RefundPercent, 0, int.MaxValue);
@@ -102,7 +105,7 @@ namespace OpenRA.Mods.YR.Traits
 			cells = self.Info.TraitInfo<BuildingInfo>().Tiles(self.Location).OrderBy(c => c.Y).ThenBy(c => c.X).ToArray();
 		}
 
-		/// <summary>How many a building lets out: its refund over the divisor, doubled once captured, within the bounds.</summary>
+		/// <summary>How many a building lets out: its refund over the divisor, the divisor doubled once captured, within the bounds.</summary>
 		public static int Count(int refund, int divisor, bool captured, int minimum, int maximum)
 		{
 			if (divisor <= 0)

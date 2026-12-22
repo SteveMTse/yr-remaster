@@ -94,12 +94,13 @@ All chances are drawn from `world.SharedRandom`, in the simulation, in a fixed o
 
 ## Tests
 
-- NUnit, queued with the cluster's agent (task a0026): the count (clamps, capture, no divisor) and the crew
-  member's choice for given rolls.
+- NUnit (`BuildingCrewTest`, `SideCrewInfoTest`): the count (clamps, capture, no divisor); the crew member's
+  choice for given rolls, with how many it draws; each field the rules refuse; two crews for one side.
 - Importer: the divisor rows, a map's own divisor, the crew rows onto `SideCrew`, `EngineerChance` from
   `Factory`, and one refund share for `Sellable` and `BuildingCrew`.
-- Test map `building-crews`: a sale's count and type per side; a captured building's half count and no
-  engineer, captured once or twice; one engineer at most from a sale; a building killed just before or just after
-  its sale in the same tick; a building given by script; a civilian's, a lost owner's and a crewless
-  side's building giving none; a crew that can't stand on the cells; destruction by each odds, on its own
-  cells; an erased building giving none. Planted mistakes in the trait show that each case can fail.
+- Test map `building-crews`: a sale's count and type per side; a captured building's half count and no engineer,
+  captured once or twice; one engineer at most from a sale; a building killed just before or just after its sale
+  in the same tick; a building given by script; a civilian's, a lost owner's and a crewless side's building
+  giving none; a crew that can't stand on the cells; destruction by each odds, on its own cells, with engineers
+  uncapped and an armed building's technician; an erased building giving none. Planted mistakes in the trait
+  show that each case can fail.

@@ -58,7 +58,8 @@ namespace OpenRA.Mods.YR.Tests
 			bool engineerBarred, int engineerChance, int technicianChance, int[] rolls, CrewMember member, int drawn)
 		{
 			var queue = new Queue<int>(rolls);
-			Assert.That(BuildingCrew.Choose(engineerBarred, engineerChance, technicianChance, queue.Dequeue), Is.EqualTo(member));
+			var chosen = BuildingCrew.Choose(engineerBarred, engineerChance, technicianChance, queue.Dequeue);
+			Assert.That(chosen, Is.EqualTo(member));
 			Assert.That(rolls.Length - queue.Count, Is.EqualTo(drawn));
 		}
 
@@ -81,26 +82,27 @@ namespace OpenRA.Mods.YR.Tests
 				("EngineerChance", "100"), ("ArmedTechnicianChance", "0"), ("SurvivalOdds", "1"), ("CapturedSurvivalOdds", "1")));
 		}
 
-		[TestCase("MinimumCount", "0")]
-		[TestCase("MaximumCount", "0")]
-		[TestCase("SurvivalOdds", "0")]
-		[TestCase("CapturedSurvivalOdds", "0")]
-		[TestCase("RefundPercent", "-1")]
-		[TestCase("EngineerChance", "-1")]
-		[TestCase("EngineerChance", "101")]
-		[TestCase("ArmedTechnicianChance", "-1")]
-		[TestCase("ArmedTechnicianChance", "101")]
-		public void AValueOutOfItsRangeIsRefused(string field, string value)
+		[TestCase("MinimumCount", "0", "at least 1")]
+		[TestCase("MaximumCount", "0", "at least its MinimumCount, 1")]
+		[TestCase("SurvivalOdds", "0", "at least 1")]
+		[TestCase("CapturedSurvivalOdds", "0", "at least 1")]
+		[TestCase("RefundPercent", "-1", "at least 0")]
+		[TestCase("EngineerChance", "-1", "from 0 to 100")]
+		[TestCase("EngineerChance", "101", "from 0 to 100")]
+		[TestCase("ArmedTechnicianChance", "-1", "from 0 to 100")]
+		[TestCase("ArmedTechnicianChance", "101", "from 0 to 100")]
+		public void AValueOutOfItsRangeIsRefused(string field, string value, string range)
 		{
 			var error = Assert.Throws<YamlException>(() => Check((field, value)));
-			Assert.That(error.Message, Does.Contain("crewtest").And.Contain(field).And.Contain("was " + value));
+			Assert.That(error.Message,
+				Does.Contain("crewtest").And.Contain(field).And.Contain(range).And.Contain("was " + value));
 		}
 
 		[Test]
 		public void AMaximumBelowTheMinimumIsRefused()
 		{
 			var error = Assert.Throws<YamlException>(() => Check(("MinimumCount", "4"), ("MaximumCount", "3")));
-			Assert.That(error.Message, Does.Contain("MaximumCount").And.Contain("at least 4").And.Contain("was 3"));
+			Assert.That(error.Message, Does.Contain("MaximumCount").And.Contain("MinimumCount, 4").And.Contain("was 3"));
 		}
 	}
 }
