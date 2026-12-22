@@ -1,0 +1,10 @@
+# The cloning vats, then all of Yuri's base.
+World:
+	MissionGoals:
+		Goals:
+			vats:
+				Text: csf-mission-destroycloning
+				ReachedBy: 0CB5F48C
+			base:
+				Text: csf-mission-destroyyuri05a
+				GivenBy: 0CB5F48C

@@ -1,0 +1,14 @@
+# The radar, the dominator, and then all that is left of Yuri's.
+World:
+	MissionGoals:
+		Goals:
+			radar:
+				Text: csf-mission-radar
+				ReachedBy: 0B2EB76C
+			dominator:
+				Text: csf-mission-killpd
+				GivenBy: 098DB96C
+				ReachedBy: 09000CDC
+			yuri:
+				Text: csf-mission-stopyuri
+				GivenBy: 09000CDC

@@ -90,6 +90,11 @@ ModContent:
 			Identifier: music
 			TestFiles: ^SupportDir|Content/yr/theme.mix, ^SupportDir|Content/yr/thememd.mix
 			Sources: origin
+		ContentPackage@missions:
+			Title: modcontent-package-missions
+			Identifier: missions
+			TestFiles: ^SupportDir|Content/yr/mapsmd03.mix
+			Sources: origin
 	Sources:
 		yrcontent|installer/origin.yaml
 

@@ -1,0 +1,186 @@
+# What every mission has, whatever its map (docs/design/mission-player.md): the frame of a game that one person plays,
+# without a skirmish's options, and the traits that play the original's triggers, teams and houses. A mission's map
+# lists this file first; its own rules then fill the traits with the mission, and bring the goals.
+Player:
+	-ConquestVictoryConditions:
+	MissionObjectives:
+		EarlyGameOver: True
+		GameOverDelay: 3000
+	# What the player never saw is black, and nothing covers again what they once saw.
+	Shroud:
+		FogCheckboxVisible: False
+		FogCheckboxLocked: True
+		FogCheckboxEnabled: False
+		ExploredMapCheckboxVisible: False
+		ExploredMapCheckboxLocked: True
+		ExploredMapCheckboxEnabled: False
+	# A house starts with the credits of its plan.
+	PlayerResources:
+		DefaultCashDropdownVisible: False
+		DefaultCashDropdownLocked: True
+		DefaultCash: 0
+	# The original has the packing up of construction yards among its rules for skirmishes alone.
+	LobbyPrerequisiteCheckbox@GLOBALFACTUNDEPLOY:
+		Enabled: False
+		Locked: True
+		Visible: False
+	DeveloperMode:
+		CheckboxVisible: False
+	MissionTechLevels:
+	MissionCameoFlash:
+
+World:
+	-CrateSpawner:
+	-MapStartingLocations:
+	-SpawnStartingUnits:
+	ObjectivesPanel:
+		PanelName: MISSION_OBJECTIVES
+	MapBuildRadius:
+		AllyBuildRadiusCheckboxVisible: False
+		AllyBuildRadiusCheckboxLocked: True
+		AllyBuildRadiusCheckboxEnabled: False
+		BuildRadiusCheckboxVisible: False
+		BuildRadiusCheckboxLocked: True
+		BuildRadiusCheckboxEnabled: True
+	MapOptions:
+		ShortGameCheckboxVisible: False
+		ShortGameCheckboxLocked: True
+		ShortGameCheckboxEnabled: False
+		TechLevelDropdownVisible: False
+		TechLevelDropdownLocked: True
+	TimeLimitManager:
+		TimeLimitDropdownVisible: False
+		TimeLimitLocked: True
+	ScriptLobbyDropdown@DIFFICULTY:
+		ID: difficulty
+		Label: dropdown-difficulty.label
+		Description: dropdown-difficulty.description
+		Values:
+			easy: options-difficulty.easy
+			medium: options-difficulty.medium
+			hard: options-difficulty.hard
+		Default: medium
+	MissionTriggers:
+		BlastWeapon: MissionBlast
+		ExplosionWeapon: MissionExplosion
+		DeathTypes: ExplosionDeath
+		Crates:
+			Money: crate.money
+	MissionTeams:
+		Plane: pdplane
+	MissionHouses:
+		Superweapons:
+			AmericanParaDropSpecial: AmericanParatroopers
+			ChronoSphereSpecial: Chronoshift
+			ForceShieldSpecial: ForceShield
+			GeneticConverterSpecial: GeneticMutation
+			IronCurtainSpecial: GrantExternalConditionPowerInfoOrder
+			LightningStormSpecial: WeatherControlDevice
+			NukeSpecial: NukePowerInfoOrder
+			PsychicDominatorSpecial: PsychicDominatorPowerInfoOrder
+			PsychicRevealSpecial: PsychicReveal
+			SpyPlaneSpecial: SovietSpyPlane
+		FiredSuperweapons: GeneticConverterSpecial, LightningStormSpecial, NukeSpecial, PsychicDominatorSpecial
+		Sides:
+			Allied: Allies
+			Soviet: Soviets
+			Yuri: Yuri
+	MissionView:
+	MissionSounds:
+	ChronoScreen:
+
+# What each type counts as goes by the original's own lists of types, in which whatever hovers is a vehicle.
+^Infantry:
+	MissionActor:
+		Force: Infantry
+	MissionPosture:
+	Cheers:
+
+# In the water, and dressed up as another, a soldier looks like none of those who cheer.
+^WithSwimSuit:
+	Cheers:
+		RequiresCondition: !swimming
+
+# Upstream's ccomand inherits a swimmer and takes its swim suit off, so nothing grants it the condition.
+ccomand:
+	Cheers:
+		-RequiresCondition:
+
+spy:
+	Cheers:
+		RequiresCondition: !disguise
+
+^Vehicle:
+	MissionActor:
+		Force: Vehicles
+	MissionPosture:
+
+^Ship:
+	MissionActor:
+		Force: Ships
+	MissionPosture:
+
+dlph:
+	MissionActor:
+		Force: Ships
+	MissionPosture:
+
+sqd:
+	MissionActor:
+		Force: Ships
+	MissionPosture:
+
+^Aircraft:
+	MissionActor:
+		Force: Aircraft
+	MissionPosture:
+
+disk:
+	MissionActor:
+		Force: Vehicles
+
+schp:
+	MissionActor:
+		Force: Vehicles
+
+shad:
+	MissionActor:
+		Force: Vehicles
+
+zep:
+	MissionActor:
+		Force: Vehicles
+
+# The planes that a ship or an airstrike launches are weapons of whoever does.
+^SpawnedPlane:
+	-MissionActor:
+	-MissionPosture:
+
+asw:
+	-MissionActor:
+	-MissionPosture:
+
+^Building:
+	MissionActor:
+		Force: Buildings
+
+# The repairers' hut beside a bridge.
+cabhut:
+	MissionActor:
+		Force: Buildings
+
+^LowBridge:
+	MissionBridge:
+
+# What is left of a bridge inherits it whole, and has fallen already.
+lobrdb_a_d:
+	-MissionBridge:
+
+lobrdb_b_d:
+	-MissionBridge:
+
+lobrdg_a_d:
+	-MissionBridge:
+
+lobrdg_b_d:
+	-MissionBridge:

@@ -1,0 +1,460 @@
+#!/usr/bin/env python3
+"""What a mission's map changes of the game's rules, as rules for that map alone.
+
+A map of the original's may hold sections of the rules: a unit's price, a weapon's damage, a building of its
+own that is another one's twin. The game reads them over its own. So this tool imports the rules twice, as the
+game has them and as the map changes them, and writes only where the two differ. What the map's player may
+build is worked out here too, since the original asks for the house's technology level and its country, and
+ours for prerequisites. docs/design/mission-maps.md tells how.
+"""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+from collections.abc import Iterable, Mapping, Set
+from dataclasses import dataclass, field, replace
+from typing import Any, TypeAlias
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+from conversions import ini_bool
+from ini import IniFile, IniSection
+from miniyaml import Node, Tree
+from mission_numbers import KEYS as NUMBER_KEYS
+from mission_numbers import SECTIONS as NUMBER_SECTIONS
+from rules_from_ini import Mapping as IniMapping
+from rules_from_ini import OwnKeys, import_rules
+from triggers_dump import LISTS
+
+Thing: TypeAlias = Mapping[str, Any]
+
+BUILT_LISTS = ("AircraftTypes", "BuildingTypes", "InfantryTypes", "VehicleTypes")
+DISABLED = "~disabled"  # nobody builds it
+WITHHELD = "~disabled.player"  # the player doesn't; the computer's houses may, which ask for DISABLED alone
+LEVEL_CHANGED = "~mission."  # and the type: the prerequisite that MissionTechLevels provides
+NEVER_BUILT = -1
+DRAWING = ("RenderSprites", "RenderVoxels")  # the traits that draw an actor by the name of an image
+
+# The keys that say who builds a type, and those of a country that the missions' tools read.
+BUILDER_KEYS = ("Owner", "Prerequisite", "TechLevel", "RequiredHouses", "ForbiddenHouses")
+COUNTRY_KEYS = ("MultiplayPassive", "ParentCountry", "Side")
+COLORS = "Colors"  # a section that they read whole, for the players
+
+# The parts of our prerequisites that stand for a country, which the original has in keys of their own.
+COUNTRY_GROUPS = ("aircraft", "infantry", "structures", "vehicles")
+SIDES_OF_OURS = ("allies", "soviets", "yuri")
+
+# What the original lets a type need instead of one certain building: any of a kind. Ours where it goes by
+# another name, or else the key of its rules that lists the kind.
+KINDS_OF_OURS = {"proc": "refinery"}
+LISTED_KINDS = {"factory": "PrerequisiteFactory", "tech": "PrerequisiteTech"}
+
+
+class MissionRulesError(ValueError):
+    """A change of the rules that ours can't have."""
+
+
+@dataclass(frozen=True)
+class RuleBook:
+    """What the import of the rules reads: the game's files, the table of what to import, and our rules."""
+
+    rules: IniFile
+    mapping: IniMapping
+    actors: dict[str, Node]
+    weapons: dict[str, Node]
+    own: OwnKeys
+    string_keys: frozenset[str]
+
+    def changed_by(self, mission: IniFile, dump: Thing) -> IniFile:
+        """The game's rules with those of a map in place of its own."""
+        return self.rules.changed_by(mission, dump["own-rules"], frozenset(LISTS.values()))
+
+
+@dataclass(frozen=True)
+class OwnRules:
+    """The rules and weapons of one map, and a line for each change that ours can't have."""
+
+    actors: Tree
+    weapons: Tree
+    left_out: list[str] = field(default_factory=list)
+
+
+def own_rules(book: RuleBook, mission: IniFile, dump: Thing) -> OwnRules:
+    """What `mission` changes, by the sections that its `dump` lists as rules."""
+    changed = book.changed_by(mission, dump)
+    twins, lacking = _twins(book, changed)
+    left_out = [f"type {name}: ours have no actor of its image" for name in lacking]
+    actors = {**book.actors, **{twin: book.actors[model] for twin, model in twins.items()}}
+    own = {**book.own, **{twin: book.own.get(model, ()) for twin, model in twins.items()}}
+
+    plain_actors, plain_weapons, plain = import_rules(
+        book.rules, book.mapping, book.actors, book.weapons, book.string_keys, own=book.own
+    )
+    map_actors, map_weapons, summary = import_rules(
+        changed, book.mapping, actors, book.weapons, book.string_keys, own=own
+    )
+    left_out += [f"rules: {line}" for line in summary.kept if line not in plain.kept]
+    skipped = {name.casefold() for name in (COLORS, *LISTS.values(), *lacking)}
+    own_sections = [mission.section(name) for name in dump["own-rules"] if name.casefold() not in skipped]
+    read = _read_elsewhere(changed, twins, actors)
+    left_out += _unread([section for section in own_sections if section], book.rules, summary.used, read)
+    for twin, model in twins.items():
+        # The twin inherits its model as the map changes that.
+        if model in map_actors:
+            plain_actors[twin] = map_actors[model]
+
+    tree = difference(plain_actors, map_actors, actors)
+    left_out += _take_templates_back(tree, plain_actors, actors, own)
+    for twin, model in twins.items():
+        nodes = tree.get(twin, Node(None, {})).nodes
+        tree[twin] = Node(None, {"Inherits": Node(model, {}), **_images(model, book.actors[model]), **nodes})
+    _add_prerequisites(tree, replace(book, actors=actors), changed, dump)
+    return OwnRules(tree, difference(plain_weapons, map_weapons, book.weapons), left_out)
+
+
+def _twins(book: RuleBook, changed: IniFile) -> tuple[dict[str, str], list[str]]:
+    """The map's own types that ours don't have, each with the actor whose image it has, and those without
+    one."""
+    twins: dict[str, str] = {}
+    lacking: list[str] = []
+    for section in BUILT_LISTS:
+        known = {name.casefold() for name in book.rules.type_list(section)}
+        for name in changed.type_list(section):
+            if name.casefold() in known or name.lower() in book.actors:
+                continue
+            rules = changed.section(name)
+            image = None if rules is None else rules.get("Image")
+            model = None if image is None else image.text.lower()
+            if model is None or model not in book.actors:
+                lacking.append(name)
+            else:
+                twins[name.lower()] = model
+    return twins, lacking
+
+
+def _images(model: str, actor: Node) -> dict[str, Node]:
+    """What has a twin look like its model, which it inherits: a trait that draws goes by the name of its own
+    actor where it names no image."""
+    return {
+        trait: Node(None, {"Image": Node(model, {})})
+        for trait, node in actor.nodes.items()
+        if trait.partition("@")[0] in DRAWING and "Image" not in node.nodes
+    }
+
+
+def _read_elsewhere(
+    changed: IniFile, twins: Iterable[str], actors: Mapping[str, Node]
+) -> set[tuple[str, str]]:
+    """Each section and key, in lower case, that another part of the missions' tools reads than the import."""
+    numbers = (*NUMBER_KEYS, *LISTED_KINDS.values())
+    keys = {
+        **dict.fromkeys(NUMBER_SECTIONS, numbers),
+        **dict.fromkeys(changed.type_list(LISTS["house"]), COUNTRY_KEYS),
+        **{name: BUILDER_KEYS for name, actor in actors.items() if _prerequisites(actor) is not None},
+    }
+    read = {(name.casefold(), key.casefold()) for name, listed in keys.items() for key in listed}
+    return read | {(twin, "image") for twin in twins}
+
+
+def _unread(
+    sections: Iterable[IniSection],
+    plain: IniFile,
+    used: Set[tuple[str, str]],
+    elsewhere: Set[tuple[str, str]],
+) -> list[str]:
+    """A line for each section of the map's rules with what it changes and nothing of ours reads."""
+    lines = []
+    for section in sections:
+        before = plain.section(section.name)
+        known = {key for read_in, key in used | elsewhere if read_in == section.name.casefold()}
+        unread = [
+            key
+            for key in map(str, section.keys())
+            if key.casefold() not in known and _text(before, key) != _text(section, key)
+        ]
+        if unread:
+            lines.append(f"rules: [{section.name}]: nothing of ours reads {', '.join(unread)}")
+    return lines
+
+
+def _text(section: IniSection | None, key: str) -> str | None:
+    value = None if section is None else section.get(key)
+    return None if value is None else value.text
+
+
+# The difference of two imports ----------------------------------------------------
+
+
+def difference(plain: Tree, changed: Tree, hand: Mapping[str, Node]) -> Tree:
+    """What has to be written over `plain` to come to `changed`. Both lie over the nodes of `hand`, so what
+    only `plain` has goes back to what those say."""
+    result: Tree = {}
+    for key in dict.fromkeys((*plain, *changed)):
+        before = plain.get(key)
+        after = changed.get(key)
+        if after is None:
+            result.update(_undone(key, plain[key], hand))
+        elif before is None:
+            result[key] = after
+        elif before != after:
+            below = hand[key].nodes if key in hand else {}
+            nodes = difference(before.nodes, after.nodes, below)
+            if after.value != before.value or nodes:
+                result[key] = Node(after.value, nodes)
+    return result
+
+
+def _undone(key: str, plain: Node, hand: Mapping[str, Node]) -> Tree:
+    """What takes back `plain`, a node that the plain import wrote: our own node without what only the import
+    has under it, or its removal if we have none."""
+    name = key.removeprefix("-")
+    if name in hand:
+        ours = hand[name]
+        extra = difference(plain.nodes, {}, ours.nodes)
+        return {name: Node(ours.value, {**ours.nodes, **extra})}
+    return {} if key.startswith("-") else {f"-{name}": Node(None, {})}
+
+
+def _take_templates_back(tree: Tree, plain: Tree, hand: Mapping[str, Node], own: OwnKeys) -> list[str]:
+    """Have each actor of `tree` that no longer takes a template lose the traits that it brought, and
+    return a line for each trait that it keeps.
+
+    The engine removes what an actor inherits, but not that it inherits it. A trait that our own rules give
+    the actor as well stays, with whatever the template sets of it: the index has a template's keys alone."""
+    kept = []
+    for name, actor in tree.items():
+        for key in [key for key in actor.nodes if key.startswith("-Inherits")]:
+            template = plain[name].nodes[key.removeprefix("-")].value
+            del actor.nodes[key]
+            for trait in sorted(_traits(template, own)):
+                if trait in hand[name].nodes:
+                    kept.append(f"type {name}: its {trait} stays as {template} has it")
+                else:
+                    actor.nodes[f"-{trait}"] = Node(None, {})
+    return kept
+
+
+def _traits(template: str | None, own: OwnKeys) -> set[str]:
+    """The traits that a template of our rules has, by itself or by those that it inherits."""
+    traits: set[str] = set()
+    for key, parent in own.get(template or "", ()):
+        if parent is not None:
+            traits |= _traits(parent, own)
+        elif key.startswith("-"):
+            traits.discard(key.removeprefix("-"))
+        else:
+            traits.add(key)
+    return traits
+
+
+# What the map's player may build --------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Builder:
+    """The house that the map's player has, as the rules on who builds what see it."""
+
+    country: str
+    level: int
+
+    def may_build(self, section: IniSection) -> bool:
+        """Whether the original lets this house build the type of `section`, once it has what that needs."""
+        level = _number(section, "TechLevel")
+        return level != NEVER_BUILT and level <= self.level and self.is_let(section)
+
+    def is_let(self, section: IniSection) -> bool:
+        """Whether the original gives the type of `section` to this house's country, whatever its level."""
+        required = _names(section, "RequiredHouses")
+        return (
+            self._is_in(_names(section, "Owner"))
+            and (not required or self._is_in(required))
+            and not self._is_in(_names(section, "ForbiddenHouses"))
+        )
+
+    def _is_in(self, countries: Iterable[str]) -> bool:
+        return self.country.casefold() in {name.casefold() for name in countries}
+
+
+class Needs:
+    """What a type of the original's needs before it, as prerequisites that something of ours provides."""
+
+    def __init__(self, rules: IniFile, builder: Builder, actors: Mapping[str, Node]) -> None:
+        self._rules = rules
+        self._builder = builder
+        self._provided = {
+            provided
+            for name, actor in actors.items()
+            for trait, node in actor.nodes.items()
+            if trait.partition("@")[0] == "ProvidesPrerequisite"
+            for provided in [node.nodes.get("Prerequisite", Node(name, {})).value]
+        }
+
+    def of(self, section: IniSection) -> list[str]:
+        """What the type of `section` needs."""
+        needed = self.names(section)
+        for name, ours in zip(_names(section, "Prerequisite"), needed, strict=True):
+            if ours not in self._provided:
+                raise MissionRulesError(f"[{section.name}] needs {name}, and nothing of ours provides that")
+        return needed
+
+    def names(self, section: IniSection) -> list[str]:
+        """What the type of `section` needs, whether anything of ours provides that or not."""
+        return [self._ours(name) for name in _names(section, "Prerequisite")]
+
+    def _ours(self, name: str) -> str:
+        """Ours for a name. Of a kind that ours have no common name for, it is what the builder's country has:
+        ours can't ask for one of several."""
+        kind = name.casefold()
+        general = self._rules.section("General")
+        if kind in KINDS_OF_OURS or kind not in LISTED_KINDS or general is None:
+            return KINDS_OF_OURS.get(kind, kind)
+        for listed in _names(general, LISTED_KINDS[kind]):
+            section = self._rules.section(listed)
+            if section is not None and self._builder.is_let(section):
+                return listed.lower()
+        return kind
+
+
+def _add_prerequisites(tree: Tree, book: RuleBook, changed: IniFile, dump: Thing) -> None:
+    """Write into `tree` the prerequisites of every type that this map's player may build where ours don't
+    let them, or the other way round, and the levels of the types whose level a trigger changes."""
+    house = dump["houses"][played_house(dump)]
+    builder = Builder(built_as(changed, house["country"]), house["tech-level"] or 0)
+    needs, needs_before = (Needs(rules, builder, book.actors) for rules in (changed, book.rules))
+    levels = _levels(changed, dump)
+
+    for section_name in BUILT_LISTS:
+        known = {name.casefold() for name in book.rules.type_list(section_name)}
+        for name in changed.type_list(section_name):
+            section = changed.section(name)
+            actor = book.actors.get(name.lower())
+            ours = None if actor is None or section is None else _prerequisites(actor)
+            if ours is None or section is None:
+                continue
+            has_level = name.lower() in levels
+            if builder.is_let(section) if has_level else builder.may_build(section):
+                plain = book.rules.section(name)
+                is_changed = plain is None or needs_before.names(plain) != needs.names(section)
+                of_ours = [item for item in ours if item.startswith("~")]
+                needed = [*of_ours, *needs.of(section)] if is_changed else ours
+                wanted = _without_gates(needed, section, needs)
+                if has_level:
+                    wanted.insert(0, LEVEL_CHANGED + name.lower())
+            elif has_level or _number(section, "TechLevel") != NEVER_BUILT:
+                wanted = [WITHHELD]
+            else:
+                wanted = ours if DISABLED in ours else [DISABLED]
+            # A type of the map's own would have the prerequisites of its model as the map changes them.
+            if wanted != ours or name.casefold() not in known:
+                node = tree.get(name.lower(), Node(None, {}))
+                buildable = node.nodes.get("Buildable", Node(None, {}))
+                fields = {**buildable.nodes, "Prerequisites": Node(", ".join(wanted), {})}
+                nodes = {**node.nodes, "Buildable": replace(buildable, nodes=fields)}
+                tree[name.lower()] = replace(node, nodes=nodes)
+    if levels:
+        nodes = {kind: Node(str(level), {}) for kind, level in levels.items()}
+        player = tree.get("Player", Node(None, {}))
+        trait = Node(None, {"Levels": Node(None, nodes)})
+        tree["Player"] = replace(player, nodes={**player.nodes, "MissionTechLevels": trait})
+
+
+def _without_gates(ours: list[str], section: IniSection, needs: Needs) -> list[str]:
+    """What a type asks for once this house may build it. A type that nobody or only a country of ours builds
+    may say nothing of what it needs besides, and then the original's `section` does."""
+    left = [item for item in ours if item != DISABLED and not _is_of_a_country(item)]
+    if left and DISABLED not in ours:
+        return left
+    needed = needs.of(section)
+    if not left and not needed:
+        raise MissionRulesError(f"[{section.name}] names nothing that it needs, and neither do ours")
+    return [*left, *(kind for kind in needed if kind not in left)]
+
+
+def _is_of_a_country(prerequisite: str) -> bool:
+    """Whether a prerequisite of ours lets only some countries build; each side's own aren't of that kind."""
+    group, dot, country = prerequisite.removeprefix("~").removeprefix("!").partition(".")
+    return bool(dot) and group in COUNTRY_GROUPS and country not in SIDES_OF_OURS
+
+
+def _prerequisites(actor: Node) -> list[str] | None:
+    """What an actor of ours asks for before it is built; None if nobody builds it at all."""
+    buildable = actor.nodes.get("Buildable")
+    if buildable is None:
+        return None
+    listed = buildable.nodes.get("Prerequisites")
+    return [] if listed is None or listed.value is None else [i.strip() for i in listed.value.split(",")]
+
+
+def _levels(changed: IniFile, dump: Thing) -> dict[str, int]:
+    """The level with which each type starts whose level a trigger of the map changes."""
+    kinds = {
+        action["type"].lower(): action["type"]
+        for trigger in dump["triggers"].values()
+        for action in trigger["actions"]
+        if action["action"] == "set-tech-level-of"
+    }
+    levels = {}
+    for ours, name in sorted(kinds.items()):
+        section = changed.section(name)
+        levels[ours] = NEVER_BUILT if section is None else _number(section, "TechLevel")
+    return levels
+
+
+def played_house(dump: Thing) -> str:
+    """The house that the player has. Others may be under their orders too, but are not theirs."""
+    name = dump["basic"].get("Player")
+    if name not in dump["houses"]:
+        raise MissionRulesError(f"the map gives its player the house {name}, which it doesn't have")
+    return str(name)
+
+
+def built_as(rules: IniFile, country: str) -> str:
+    """The country of the game's own that a country counts as for `Owner`: itself, or what it stems from."""
+    seen = set()
+    while country.casefold() not in seen:
+        seen.add(country.casefold())
+        section = rules.section(country)
+        parent = None if section is None else section.get("ParentCountry")
+        if parent is None:
+            return country
+        country = parent.text
+    raise MissionRulesError(f"country {country} stems from itself")
+
+
+def side_of(rules: IniFile, country: str) -> str:
+    """The side that a country is on."""
+    side = _of_country(rules, country, "Side")
+    if side is None:
+        raise MissionRulesError(f"country {country} is on no side")
+    return side
+
+
+def is_passive(rules: IniFile, country: str) -> bool:
+    """Whether a country takes no part in the war, as the civilians."""
+    flag = _of_country(rules, country, "MultiplayPassive")
+    return flag is not None and ini_bool(flag)
+
+
+def _of_country(rules: IniFile, country: str, key: str) -> str | None:
+    """What a country says of itself, or else the one that it stems from."""
+    own, inherited = (_text(rules.section(name), key) for name in (country, built_as(rules, country)))
+    return inherited if own is None else own
+
+
+def _names(section: IniSection | None, key: str) -> list[str]:
+    value = None if section is None else section.get(key)
+    return [] if value is None else [name.strip() for name in value.text.split(",") if name.strip()]
+
+
+def _number(section: IniSection, key: str) -> int:
+    """A whole number; a type without one has the level of what nobody builds."""
+    value = section.get(key)
+    if value is None:
+        return NEVER_BUILT
+    try:
+        return int(value.text)
+    except ValueError as error:
+        raise MissionRulesError(
+            f"{section.source}: [{section.name}] {key}: {value.text} is no number"
+        ) from error

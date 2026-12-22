@@ -1,0 +1,10 @@
+# The grinders, then Yuri's base.
+World:
+	MissionGoals:
+		Goals:
+			grinders:
+				Text: csf-mission-grinders
+				ReachedBy: 0C42981C
+			base:
+				Text: csf-mission-yuribase
+				GivenBy: 094D906C
