@@ -31,6 +31,12 @@ namespace OpenRA.Mods.YR
 	public sealed record ArtFile(string Tileset, string Filename, int[] Frames);
 
 	/// <summary>
+	/// The tilesets to list files for, and whether the mod has a file, which decides the file of a theater that a sequence
+	/// doesn't name.
+	/// </summary>
+	public sealed record ArtTilesets(IReadOnlyCollection<string> Names, Predicate<string> Exists);
+
+	/// <summary>
 	/// Something that is drawn from a file: which file, which frames of it or null for all, in which theatre, and in which
 	/// palette, or in none that the rules name. <paramref name="IsBody"/> tells what belongs to a unit or a building from
 	/// the effects, icons and scenery around them, and <paramref name="IsJoined"/> what meets its neighbours edge to edge,
@@ -84,7 +90,7 @@ namespace OpenRA.Mods.YR
 		/// </summary>
 		public static IReadOnlyCollection<ArtUse> Uses(
 			IReadOnlyCollection<ActorInfo> actors, IEnumerable<WeaponInfo> weapons, IEnumerable<MiniYamlNode> sequences,
-			IReadOnlyCollection<string> tilesets)
+			ArtTilesets tilesets)
 		{
 			var images = sequences
 				.Where(image => !image.Key.StartsWith(ActorInfo.AbstractActorPrefix))
@@ -173,7 +179,7 @@ namespace OpenRA.Mods.YR
 
 		/// <summary>The files that each of an image's sequences is drawn from, and the theatre that each is for.</summary>
 		public static Dictionary<string, List<ArtFile>> FilesBySequence(
-			MiniYaml image, IReadOnlyCollection<string> tilesets)
+			MiniYaml image, ArtTilesets tilesets)
 		{
 			var defaults = image.NodeWithKeyOrDefault("Defaults")?.Value;
 			return image.Nodes.Where(sequence => sequence.Key != "Defaults")
@@ -181,7 +187,7 @@ namespace OpenRA.Mods.YR
 		}
 
 		static List<ArtFile> FilesOf(
-			MiniYaml sequence, MiniYaml defaults, IReadOnlyCollection<string> tilesets)
+			MiniYaml sequence, MiniYaml defaults, ArtTilesets tilesets)
 		{
 			// The parts of a combined sequence have no defaults.
 			var combined = sequence.NodeWithKeyOrDefault("Combine")?.Value.Nodes.Select(part => part.Value);
@@ -197,9 +203,12 @@ namespace OpenRA.Mods.YR
 
 				var frames = combined == null ? LargerSpriteSequence.FramesOf(part, defaults) : LargerSpriteSequence.FramesOfPart(part);
 				var tilesetFilenames = Field("TilesetFilenames");
-				foreach (var tileset in tilesets)
+				foreach (var tileset in tilesets.Names)
 				{
-					var filename = tilesetFilenames?.NodeWithKeyOrDefault(tileset)?.Value.Value ?? Field("Filename")?.Value;
+					// As TheaterSpriteSequence draws them.
+					var filename = tilesetFilenames?.NodeWithKeyOrDefault(tileset)?.Value.Value
+						?? TheaterFiles.ForUnnamed(tilesetFilenames, tileset, tilesets.Exists)
+						?? Field("Filename")?.Value;
 					if (!string.IsNullOrEmpty(filename))
 						files.Add(new ArtFile(tileset, filename, frames));
 				}
