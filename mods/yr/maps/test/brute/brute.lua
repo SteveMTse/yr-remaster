@@ -4,7 +4,7 @@
    It plays itself. Run
      tools/testmaps/run_test_map.py brute
    which starts the game on this map and prints the "TEST brute" lines of the lua log.
-   Tester, of the Yuri side, has a Yuri barracks and a battle bunker; Enemy, Soviet, has a Soviet barracks and the two
+   Tester, of the Yuri side, has a Yuri barracks and a battle bunker; Enemy, Soviet, has a Soviet barracks and the three
    power plants the brute punches. The map places them, as a building a script creates plays its build-up first. The
    map's rules give the brute fists of its own, which kill a soldier with one blow, and dress what it punches in armor
    of the map's own, which the blow hits in full. The soldier it punches is the map's own conscript, which leaves a
@@ -17,6 +17,7 @@
      punches-building         with no order, it leaves a power plant two cells off alone; ordered to attack it, it
                               harms it;
      punches-on-the-way       ordered to move and attack past another power plant, it stops to harm that;
+     punches-on-guard         ordered to guard a tank that stands beside a third, it harms that too;
      punches-from-fortress    aboard a battle fortress told to fire at will, it kills a soldier beside the fortress;
      dies-with-transport      a brute aboard a flak track dies with it;
      occupies-no-building     a click on the battle bunker sends an initiate in, and not a brute;
@@ -28,9 +29,9 @@
 Tester = Player.GetPlayer("Tester")
 Enemy = Player.GetPlayer("Enemy")
 
--- The power plants that punches-building and punches-on-the-way punch, the bunker that occupies-no-building clicks on,
--- and the barracks that trains-at-yuri-barracks trains at: see above.
--- luacheck: read globals PunchedPlant PassedPlant TesterBunker TesterBarracks
+-- The power plants that punches-building, punches-on-the-way and punches-on-guard punch, the bunker that
+-- occupies-no-building clicks on, and the barracks that trains-at-yuri-barracks trains at: see above.
+-- luacheck: read globals PunchedPlant PassedPlant GuardedPlant TesterBunker TesterBarracks
 
 -- Enough for the brute Tester trains.
 StartingCash = 50000
@@ -55,6 +56,7 @@ TransportCell = CPos.New(110, 8)
 SeeksEnemiesCell = CPos.New(50, -12)
 OnTheWayCell = CPos.New(70, -12)
 OccupiesCell = CPos.New(90, -12)
+OnGuardCell = CPos.New(30, -12)
 
 -- True once the actor is dead or has lost health.
 Hurt = function(actor)
@@ -187,6 +189,27 @@ RunPunchesOnTheWay = function(onDone)
 	end)
 end
 
+-- The engine walks a unit that guards another behind it as if told to move and attack, so a brute on guard goes for the
+-- buildings it comes near as well.
+RunPunchesOnGuard = function(onDone)
+	local case = "punches-on-guard"
+	TestMap.Look(OnGuardCell)
+	local brute = Actor.Create("brute", true, { Owner = Tester, Location = OnGuardCell })
+	local guarded = CreateHoldingFire("htnk", Tester, OnGuardCell + CVec.New(0, 2))
+
+	Trigger.AfterDelay(SettleDelay, function()
+		if not brute.OrderGuard(guarded) then
+			TestMap.Report(case, false, "the brute refused to guard the tank")
+			return
+		end
+
+		WhenHurt(case, GuardedPlant, function()
+			TestMap.Report(case, true, "on guard over a tank beside a power plant, the brute punched the plant")
+			onDone()
+		end, "on guard over a tank beside a power plant, the brute never hurt the plant")
+	end)
+end
+
 -- A battle fortress fires its passengers' weapons, so a brute aboard punches what stands beside it. The fortress holds
 -- its fire until the brute is aboard, and how the soldier died shows in the marker it leaves.
 RunPunchesFromFortress = function(onDone)
@@ -293,6 +316,7 @@ WorldLoaded = function()
 		"seeks-enemies",
 		"punches-building",
 		"punches-on-the-way",
+		"punches-on-guard",
 		"punches-from-fortress",
 		"dies-with-transport",
 		"occupies-no-building",
@@ -305,6 +329,7 @@ WorldLoaded = function()
 		RunSeeksEnemies,
 		RunPunchesBuilding,
 		RunPunchesOnTheWay,
+		RunPunchesOnGuard,
 		RunPunchesFromFortress,
 		RunDiesWithTransport,
 		RunOccupiesNoBuilding,

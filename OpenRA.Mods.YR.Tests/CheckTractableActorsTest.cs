@@ -12,6 +12,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using OpenRA.Mods.Cnc.Traits;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Lint;
 using OpenRA.Mods.YR.Traits;
@@ -43,11 +44,21 @@ namespace OpenRA.Mods.YR.Tests
 			return new ActorInfo(name, Tractable(liftedCondition), mobile);
 		}
 
+		static MobileInfo StaysPutWhileLifted()
+		{
+			return TraitYaml.Load<MobileInfo>(("Locomotor", "tracked"), ("PauseOnCondition", "lifted"));
+		}
+
+		// A vehicle that stays put while it is lifted, but for what it leaps at.
+		static ActorInfo Drone(params (string Key, string Value)[] leapFields)
+		{
+			return new ActorInfo("drone", StaysPutWhileLifted(), Tractable(), TraitYaml.Load<AttackLeapInfo>(leapFields));
+		}
+
 		// A vehicle that stays put while it is lifted, with the trait named, which lets something in or out of it.
 		static ActorInfo Transport(string traitName, string requiresCondition)
 		{
-			var mobile = TraitYaml.Load<MobileInfo>(("Locomotor", "tracked"), ("PauseOnCondition", "lifted"));
-			return new ActorInfo("apc", mobile, Tractable(), LetsInOrOut(traitName, requiresCondition));
+			return new ActorInfo("apc", StaysPutWhileLifted(), Tractable(), LetsInOrOut(traitName, requiresCondition));
 		}
 
 		static TraitInfo LetsInOrOut(string traitName, string requiresCondition)
@@ -69,9 +80,9 @@ namespace OpenRA.Mods.YR.Tests
 			return TraitYaml.Load<T>(fields);
 		}
 
-		static string Report(string actor, string pausesOn)
+		static string Report(string actor, string pausesOn, string traitName = "Mobile")
 		{
-			return $"{actor}'s Mobile must pause while its Tractable's LiftedCondition, lifted, is granted, "
+			return $"{actor}'s {traitName} must pause while its Tractable's LiftedCondition, lifted, is granted, "
 				+ $"so that only the beam moves it, but pauses on {pausesOn}.";
 		}
 
@@ -136,6 +147,32 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			var actors = new[] { Tank("lifted"), Tank("launching", "lifted", "v3") };
 			Assert.That(Check(actors), Is.EqualTo(new[] { Report("v3", "'launching'") }));
+		}
+
+		[TestCase("lifted")]
+		[TestCase("attacking || lifted")]
+		public void LeapingAtNothingWhileLiftedPasses(string pauseOnCondition)
+		{
+			Assert.That(Check(Drone(("PauseOnCondition", pauseOnCondition))), Is.Empty);
+		}
+
+		[Test]
+		public void LeapingAtAllTimesIsReported()
+		{
+			Assert.That(Check(Drone()), Is.EqualTo(new[] { Report("drone", "empty", "AttackLeap") }));
+		}
+
+		[Test]
+		public void LeapingAtNothingOnlyWhileFrozenIsReported()
+		{
+			var report = Report("drone", "'attacking || chronodisable'", "AttackLeap");
+			Assert.That(Check(Drone(("PauseOnCondition", "attacking || chronodisable"))), Is.EqualTo(new[] { report }));
+		}
+
+		[Test]
+		public void ALeaperThatNoBeamLiftsIsLeftAlone()
+		{
+			Assert.That(Check(new ActorInfo("drone", TraitYaml.Load<AttackLeapInfo>())), Is.Empty);
 		}
 
 		[TestCase("Cargo", "!lifted")]

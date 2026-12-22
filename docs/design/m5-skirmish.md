@@ -42,8 +42,10 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   ([fidelity-harness.md](fidelity-harness.md), "What it doesn't cover"). M5c gives each its default.
 - The crews' pattern (D-086) has no row to compare: how many soldiers a building leaves, sold or
   destroyed, M5c works out for the three sides from the game's rules, and imports. Upstream's
-  buildings free theirs only where an explosion or a bullet destroyed them; ModEnc names no such
-  limit, so M5c settles which blows do.
+  buildings free theirs only where an explosion or a bullet destroyed them, so a brute's blow, an
+  initiate's fire and a mutation free none; ModEnc names no such limit, so M5c settles which blows
+  do. A crew may hold a civilian technician too (ModEnc, `[General]`'s `Technician`), whom neither
+  mod has.
 - The prerequisites and owners of every buildable type (D-080) are compared privately in M5c;
   how the hover transport moves and where it is built, with them.
 - How long each type takes to build: the original works it out from the cost, `[General]`'s
@@ -83,6 +85,33 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   factory plant's other discounts; how fast a shot flies; how far a blast reaches and how it falls
   off; the harm a shot does on its way or leaves behind. M5c maps each, or gives its family in
   `tools/fidelity/explained.toml` the reason it stays hand-written.
+- Which weapon a type uses against what. The original never uses a weapon against an armour that the
+  weapon's warhead can't hurt, and takes the type's second weapon there (ModEnc, `Verses`,
+  `Secondary`); ours fires at whatever its weapon's target types allow, and harms nothing. M5c's first
+  piece brings the rule over for every type at once, with the second and the elite weapons that our
+  types lack, and what a type fires from inside a carrier (`FireInTransport`, `OpenTransportWeapon`).
+- Where a turret and its muzzles sit. Ours are set by eye; the game's files say it (`TurretAnimX` and
+  its like, the `FLH` keys). M5c imports them.
+- What the pull requests' reviews of M4 found open, for M5c: how far a type without a `GuardRange` looks
+  when its weapon reaches past the original's 16 cells; deployed soldiers that vehicles don't crush
+  (`DeployedCrushable`); whether a cloaked ship surfaces before it fires (`DecloakToFire`); ships'
+  sensors (`Sensors`); a vehicle that a drone is in, which our tank bunker takes; a robot tank without
+  its centre in the factory's exit, and a vehicle on a high bridge, which a Magnetron can't lift; a
+  helicopter on the ground, the dolphin and the squid, which the chaos gas doesn't reach.
+- A vehicle on ground too high to drive down from beside a building counts as next to it, as the engine
+  looks at cells and not at their heights, for our tank bunker as for the engine's own `Enter`: it then
+  drives down the cliff into the building. M5c has both ask for the step, as a vehicle does that leaves
+  a bunker.
+- A unit asked to make way can be pushed up a cliff, and doesn't come down again: the engine's `Nudge`
+  and the path finder's answer for a cell beside the unit look at no heights. A vehicle that leaves a
+  bunker asks the units around it, which makes it likelier. For M5c.
+- What else goes wrong on a high bridge, for M5c, as the engine and upstream's layer of radiation look
+  for neighbours and cells on the ground alone (D-136): a unit leaves the bridge to board a transport on
+  it, and a transport does to let its passengers out; a desolator's radiation lies on the ground beneath
+  and hurts nobody on the deck; and a unit's shadow falls on that ground.
+- A tinted vehicle's shadow has the tint's color, the berserk red as upstream's iron curtain, since the
+  engine draws a voxel's shadow with the same tint as the voxel (`ModelRenderable`). It shows most under
+  a unit on a high bridge. M5c decides whether that is worth an engine patch.
 
 ## Decisions
 

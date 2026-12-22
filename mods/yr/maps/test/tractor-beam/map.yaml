@@ -81,6 +81,9 @@ Actors:
 	Refinery: narefn
 		Owner: Enemy
 		Location: 68,58
+	Chronosphere: gacsph
+		Owner: Enemy
+		Location: 150,-20
 
 Rules: yr|rules/test-map.yaml, rules.yaml
 

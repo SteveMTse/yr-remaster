@@ -17,3 +17,19 @@ e1:
 ptroop:
 	Passenger:
 		Weight: 1
+
+# Two soldiers that the rules mark as the import marks the original's: vehicles can't crush the first, and not even the
+# fortress can crush the second. Neither ever gets out of the way, which soldiers do by chance.
+uncrushable:
+	Inherits: e1
+	Inherits@uncrushable: ^Uncrushable
+	RenderSprites:
+		Image: e1
+	Crushable:
+		WarnProbability: -1
+	Crushable@omni:
+		WarnProbability: -1
+
+resistant:
+	Inherits: uncrushable
+	Inherits@resistant: ^OmniCrushResistant

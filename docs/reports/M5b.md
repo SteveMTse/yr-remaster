@@ -75,7 +75,8 @@ trace (`tools/import/extract_game_files.py`). M6a needed the same; the merge kee
   them.
 - **Not in the duels yet:** weapons whose damage spreads, bounces, charges up or depends on the path (the
   prism's chain, the Tesla coil, artillery, missiles with a blast, aircraft), and veterans. The formula
-  doesn't model them.
+  doesn't model them. Nor does every type whose weapon it does model have a duel; the note says which still
+  lack one.
 - **The checks need Wenbo's files**, so CI can't play them. It runs their tests.
 
 ## Delegation
@@ -113,7 +114,7 @@ source, and each time with changes asked for:
 2. **On 18 December**, with the review of the whole milestone. A log from before a change of the rules still
    passed; an attacker that fired another weapon was judged by one it doesn't have; nothing recorded that
    the breaks were caught; and no test noticed a duel that ended far too soon. All fixed, and eight more
-   duels make sure that enough of them take time.
+   duels came with the fixes.
 3. **On 19 December.** A break counted as caught when it did nothing; an elite's weapon stood in for the
    ordinary one; a gap as long as the reload loads the burst again, which the formula didn't know; and the
    public report gave a count that follows from the game's numbers. All fixed, each with a test that fails

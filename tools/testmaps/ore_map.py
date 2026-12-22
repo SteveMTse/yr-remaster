@@ -4,18 +4,17 @@ A self-checking test map for a harvester needs ore to gather, and the test maps 
 map, which has none. The tool gives every cell of one or more rectangles the same resource type and density
 (the RA2 world's ore at its greatest density by default) and copies every other byte of ``map.bin`` unchanged.
 
-    python tools/testmaps/ore_map.py map.bin ored.bin --rect 2 3 10 9 --density 8
+    python tools/testmaps/ore_map.py map.bin ored.bin --rect 10 2 18 8 --density 8
 """
 
 from __future__ import annotations
 
-import argparse
 import struct
 import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from map_cells import MapBinError, cells_count, map_index, read_header, rectangle
+from map_cells import MapBinError, cells_count, map_index, read_header, rectangle, tool_parser
 
 # The RA2 world's resource layer's ore and its greatest density there.
 _DEFAULT_TYPE = 1
@@ -49,19 +48,11 @@ def lay(data: bytes, cells: Iterable[tuple[int, int]], resource_type: int, densi
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Lay resources on the rectangles given on the command line; return a process exit code."""
-    parser = argparse.ArgumentParser(
-        prog="ore_map.py", description="Lay resources on rectangles of an OpenRA map."
-    )
-    parser.add_argument("source", help="the map.bin to read")
-    parser.add_argument("output", help="where to write the map with resources")
-    parser.add_argument(
-        "--rect",
-        nargs=4,
-        metavar=("X0", "Y0", "X1", "Y1"),
-        type=int,
-        required=True,
-        action="append",
-        help="a rectangle of cells to lay resources on; may be given more than once",
+    parser = tool_parser(
+        "ore_map.py",
+        "Lay resources on rectangles of an OpenRA map.",
+        "a rectangle of cells to lay resources on, of which there may be several",
+        several=True,
     )
     parser.add_argument(
         "--type", type=int, default=_DEFAULT_TYPE, help=f"resource type (default {_DEFAULT_TYPE})"
@@ -69,7 +60,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--density", type=int, default=_DEFAULT_DENSITY, help=f"density (default {_DEFAULT_DENSITY})"
     )
-    parser.add_argument("--dry-run", action="store_true", help="write nothing")
     args = parser.parse_args(argv)
 
     try:

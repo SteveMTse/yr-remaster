@@ -96,6 +96,20 @@ namespace OpenRA.Mods.YR.Scripting
 				Self.ResolveOrder(order);
 		}
 
+		// The script's own Guard only has the actor follow and gives no order, to which a trait such as Bunkerable would
+		// answer.
+		[Desc("Gives this actor the order that a player gives with the guard command and a click on the given actor,",
+			"resolved as the world resolves a player's order. False, giving nothing, when the actor refuses the order.")]
+		public bool OrderGuard(Actor target)
+		{
+			var order = new Order("Guard", Self, Target.FromActor(target), false);
+			if (!Self.AcceptsOrder(order.OrderString))
+				return false;
+
+			Self.ResolveOrder(order);
+			return true;
+		}
+
 		// Scripts' orders bypass the check the world makes of every order a player or a bot gives, so a test map asks it
 		// here whether the actor would take one.
 		[Desc("Whether the actor takes an order of the given name from a player or a bot, as the world's check of their",

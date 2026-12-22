@@ -99,7 +99,7 @@ def test_lay_refuses_a_value_a_cell_cannot_hold(resource_type: int, density: int
             _map(), (5, 3), "cell (5, 3) is map position (1, 8), outside the 4x8 map", id="v-past-height"
         ),
         pytest.param(
-            _map(), (-1, 3), "cell (-1, 3) is map position (-2, 2), outside the 4x8 map", id="u-below-0"
+            _map(), (-1, 3), "cell (-1, 3) lies left of the map, where no x is less than its y", id="left"
         ),
     ],
 )

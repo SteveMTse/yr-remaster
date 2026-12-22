@@ -1,8 +1,15 @@
 World:
 	LuaScript:
-		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/chrono-test.lua, yr|scripts/mind-control-test.lua, psychic-dominator.lua
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/bridge-test.lua, yr|scripts/chrono-test.lua, yr|scripts/mind-control-test.lua, psychic-dominator.lua
 	MissionData:
 		Briefing: Regression test for the psychic dominator. Runs by itself and writes its results to lua.log.
+	# The deck of a high bridge, four steps above the ground, for dominator-takes-on-bridge.
+	ElevatedBridgeLayer:
+	ElevatedBridgePlaceholder:
+		Location: 68,-13
+		Orientation: X
+		Length: 6
+		Height: 4
 
 # The map loads the mind-control map's rules first, for its controllers and units. The dominator charges in ten
 # seconds, takes the units within three cells of the cell it is used on, and fires its blast, the map's own, halfway
@@ -15,6 +22,13 @@ yappet:
 		CaptureRange: 3c0
 		FirePercentage: 50
 		Weapon: TestBlast
+
+# A hundredth of a tank's strength a second, at the tank's full price.
+nadept:
+	RepairsUnits:
+		Interval: 25
+		HpPerStep: 10
+		ValuePercentage: 100
 
 # The aircraft that the case dominator-takes places above its cell: one a controller can take. It holds its fire, so
 # that, given no order, it stays where the case creates it, and only its height keeps the dominator from taking it.

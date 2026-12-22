@@ -19,6 +19,8 @@ his files is typed here.
   `[General] InfantryBrute` names, owned by the neutral player, in place of its own death.
 - A type's own flags say whether vehicles crush it, whether psionics take it, whether it
   may garrison a building and how much room it takes in a transport.
+- An `OmniCrusher`, as the battle fortress, crushes whatever isn't `OmniCrushResistant`, and
+  so also a soldier whose own section says that other vehicles can't (`Crushable`).
 - `GuardRange` says how many cells off a type looks for an enemy, 16 at most, even where its
   weapon reaches farther (https://modenc.renegadeprojects.com/GuardRange); without it, a type
   looks as far as its weapons reach. An idle unit fires at an enemy it can reach, and one
@@ -47,8 +49,8 @@ his files is typed here.
   it lists, the sequence `die` plus that type's suffix, in the effect palette; the
   sequences `die4` to `die6` of `^BasicInfantry`, which every soldier's image inherits
   but the rocketeer's, name files of their own (`mods/ra2/sequences/defaults.yaml`). The
-  rocketeer, an aircraft in upstream's rules, drops `^Infantry`'s death animations, which
-  its image lacks.
+  rocketeer, an aircraft in upstream's rules, drops `^Infantry`'s death animations: its husk
+  falls from where it was in their place.
 
 ## Behaviour
 
@@ -60,9 +62,8 @@ give a soldier, and overrides what is its own (D-092):
 - it is trained in the Infantry queue, its prerequisites written by hand after upstream's
   pattern and checked privately (D-080);
 - its fists are its rookie's and elite's weapons, also fired from an open-topped carrier;
-- it occupies no building, as the original's can't either, so it drops the conscript's
-  garrison weapons and names its own cargo type, `Infantry`, over the one that the import
-  gives the conscript (D-083);
+- it occupies no building, so it drops the conscript's garrison weapons and names its own
+  cargo type, `Infantry`, over the one that the import gives the conscript (D-083);
 - its name, cost, health, speed and sight come from the importer, and its sequences from
   the art importer, with its own file and icon;
 - it starts on the stance of upstream's dogs, `AttackAnything`, which walks it up to an
@@ -70,12 +71,16 @@ give a soldier, and overrides what is its own (D-092):
   type with an `AutoTarget`): on the conscript's stance, fists that reach a cell would leave
   an idle brute standing beside the enemies of its owner. The stance also turns an idle unit
   on buildings that bear no weapon, which a player's unit of the original leaves alone, so a
-  brute goes for those only under an order to move and attack, by which a computer's squads
-  move too;
+  brute goes for those only under an order to move and attack. A computer's squads move by
+  that order, and so does the engine move a unit that guards another and one on its way to
+  the rally point of its barracks: those brutes go for such buildings too;
 - whether vehicles crush it comes from the importer: a new `[[flag_inherit]]` row gives
   every soldier whose section says it can't be crushed a template, `^Uncrushable`, that
   switches its `Crushable` off (D-092), as `^NotHuman` switches off what makes a soldier
-  human (D-091). As with every key the importer writes (D-083), the brute takes the
+  human (D-091). The battle fortress crushes such a soldier all the same: every soldier is
+  also in the crush class that only its locomotor names, by a trait of its own, which the
+  template `^OmniCrushResistant` switches off for a soldier whose section says that he
+  resists it too. As with every key the importer writes (D-083), the brute takes the
   conscript's template whatever its own section says; M5's rules diff finds any soldier
   whose own section says otherwise;
 - it speaks as the conscript, as the initiate does, until M5 maps the original's sounds.
@@ -106,7 +111,7 @@ building does but for its crew, who don't come out ("Edge cases").
 |------|--------------|-----|------|
 | It is ordered to attack a soldier | It walks up to it and punches it to death | `AttackFrontal` with a melee weapon | `punches-soldier` |
 | An enemy comes within its `GuardRange`, with no order given | It walks up to it and punches it; one farther off it leaves alone | The stance `AttackAnything`; the importer's `ScanRadius` | `seeks-enemies` |
-| It idles near a building without a weapon | It leaves it alone; told to move and attack, it punches it | `AutoTargetPriority@ATTACKANYTHING`, whose condition asks for such a move | `punches-building` while it idles, `punches-on-the-way` as it moves |
+| It idles near a building without a weapon | It leaves it alone; told to move and attack, or on guard over another unit, it punches it | `AutoTargetPriority@ATTACKANYTHING`, whose condition asks for such a move, as which the engine moves a guard too | `punches-building` while it idles, `punches-on-the-way` as it moves, `punches-on-guard` on guard |
 | Its victim dies | The victim plays the brute's death animation, not its own | `WithDeathAnimation@brute` | `punches-soldier`, for the death type; a script can't see which animation plays: the lint `CheckDeathAnimations` checks the image has it, and the screenshots show it |
 | Its victim swims | The victim plays its swim death, not the brute's | `^WithSwimSuit`'s `!swimming` (D-099) | none: a script can't see which animation plays; the lint checks the swimmer's image has it |
 | Its victim isn't human | It plays its first death animation | `WithDeathAnimation@nothuman` | none: a script can't see which animation plays; the lint checks the image has it |
@@ -115,14 +120,14 @@ building does but for its crew, who don't come out ("Edge cases").
 | The target moves off | The brute follows, as any soldier does | `AttackFrontal` | `punches-soldier` (the victim starts away) |
 | It rides in an open-topped carrier | It punches what comes within its reach from aboard | `Armament@opentopped` | `punches-from-fortress` |
 | Trained | A Yuri player with a Yuri barracks may train it; a Soviet player may not | Prerequisites | `trains-at-yuri-barracks` |
-| A vehicle drives over it | Crushed or not as the game's files say | The `Crushable` row's template, `^Uncrushable` | none: the import writes it, and the importer's tests cover the row |
+| A vehicle drives over it | Crushed or not as the game's files say; by the battle fortress, crushed unless they say that it resists that too | The templates of the `Crushable` and `OmniCrushResistant` rows | none here: the import writes them, and the importer's tests cover the rows; `crushes-any-soldier` on the fortress's map shows what the templates do |
 | A controller or the dominator aims at it | Taken or not as the game's files say | The `ImmuneToPsionics` row | none, as above |
 | It boards a transport, which dies | It dies with the transport, as every passenger does | `Cargo` | `dies-with-transport` |
 | It is clicked onto a building that soldiers occupy | It takes no order to go in | Its cargo type, `Infantry` | `occupies-no-building` |
 | It is mind-controlled, where its files allow | It punches for its controller | `MindControllable` | none: covered by M4b's controller cases for any soldier |
 | The genetic mutator kills it | It mutates into the firer's brute | `^Infantry`'s `MutatesOnDeath` | `brute-mutates`, in the mutation map |
 | It dies mid-punch | The punch it has thrown lands; no other is thrown | `InstantHit` lands at once | none |
-| It punches a rocketeer as it leaves its barracks | The rocketeer dies by no animation, as it does by any other blow | The rocketeer drops `^Infantry`'s death animations, the brute's too, which its image lacks | none: a rocketeer stands on the ground only for the tick it takes off; the lint `CheckDeathAnimations` refuses an image that lacks an animation its actor may play |
+| It punches a rocketeer on the ground, as that leaves its barracks or a hospital heals it | The rocketeer leaves its husk, as after any other blow | The rocketeer drops `^Infantry`'s death animations, the brute's too | none: its rules hold no such animation; the lint `CheckDeathAnimations` refuses an image that lacks an animation its actor may play |
 
 ## Alternatives
 
@@ -145,11 +150,12 @@ The brute itself needs no new code. Rules: `brute` in `rules/yuri-infantry.yaml`
 `^Infantry`'s `WithDeathAnimation@brute` and `@nothuman`, and our additions to upstream's
 `^WithSwimSuit`, in `rules/defaults.yaml`; `Punch` and `PunchE` in `weapons/melee.yaml`;
 `brute`'s sequences in `sequences/infantry.yaml` and `die10` on `^Animal` there; the AI's
-lists. Importer rows, in blocks of M4e's: the `[[flag_inherit]]` row on `Crushable`, with
-its template `^Uncrushable` in `rules/defaults.yaml`; an `[[actor]]` row from `GuardRange`
-to `AutoTarget.ScanRadius`, by the conversion `guard_range`, which ends at the original's
-16 cells, and whose missing key leaves the weapon's range to decide, as the original does;
-and the brute's `[[infantry]]` art row.
+lists. Importer rows, in blocks of M4e's: the `[[flag_inherit]]` rows on `Crushable` and
+`OmniCrushResistant`, with their templates `^Uncrushable` and `^OmniCrushResistant` in
+`rules/defaults.yaml`; an `[[actor]]` row from `GuardRange` to `AutoTarget.ScanRadius`, by
+the conversion `guard_range`, which ends at the original's 16 cells, and whose missing key
+leaves the weapon's range to decide, as the original does; and the brute's `[[infantry]]`
+art row.
 
 A lint, `OpenRA.Mods.YR/Lint/CheckDeathAnimations.cs`, run by `--check-yaml`, reports each
 death animation that an actor may play and that one of its images lacks, naming the actor,

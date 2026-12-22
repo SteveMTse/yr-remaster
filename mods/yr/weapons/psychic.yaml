@@ -72,3 +72,10 @@ ChaosAttack:
 	Warhead@2Eff: CreateEffect
 		Explosions: psi_wave
 		ImpactActors: false
+		# The deck of a high bridge counts as air, so high above the ground it lies.
+		ValidTargets: Ground, Water, Air
+
+# Yuri's and Yuri Prime's wave is upstream's, drawn on the deck of a high bridge too.
+PsiWave:
+	Warhead@2Eff: CreateEffect
+		ValidTargets: Ground, Water, Air

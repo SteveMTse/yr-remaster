@@ -51,6 +51,9 @@
      boarding-refused       a soldier can't board an IFV that hangs in the air, and boards it once it has landed;
      hangs-in-reach         a beam that can't fire as close as a tank hangs draws its tank in only as far as it can,
                             and holds it there;
+     shifted-in-its-step    a tank that a chronosphere shifts while the beam waits for the end of its step is shifted;
+     stopped-miner-stays    a miner told to stop just before the beam takes it doesn't go back to its harvest;
+     drone-does-not-leap    a terror drone that hangs in the beam doesn't leap at a tank it is ordered to attack;
      unloading-miner        a miner the beam takes as it unloads goes back once let go, and delivers what it still has.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each lane as its case begins, so a run can also be watched.
@@ -60,10 +63,10 @@
 
 -- The Yuri war factory, with the radar and power it needs, and Enemy's buildings: the power plant a tank is dropped
 -- on, the bunker that holds a tank, the ones a tank is hit on its way into and out of, the building the second beam
--- harms, the factory a miner comes out of, the depot that repairs a tank, the centre that controls the robot tanks, and
--- the refinery a miner unloads at.
+-- harms, the factory a miner comes out of, the depot that repairs a tank, the centre that controls the robot tanks, the
+-- refinery a miner unloads at, and the chronosphere that shifts a tank.
 -- luacheck: read globals Factory Obstacle EnemyBunker ApproachedBunker LeftBunker HarmedBuilding MinerFactory Depot
--- luacheck: read globals ControlCentre Refinery
+-- luacheck: read globals ControlCentre Refinery Chronosphere
 
 Tester = Player.GetPlayer("Tester")
 Enemy = Player.GetPlayer("Enemy")
@@ -140,6 +143,12 @@ BoardingSoldierCell = CPos.New(98, -60)
 BoardingMagnetronCell = CPos.New(98, -62)
 FarTankCell = CPos.New(110, -20)         -- hangs-in-reach
 FarMagnetronCell = CPos.New(115, -25)
+ShiftedCell = CPos.New(130, -20)         -- shifted-in-its-step, which uses the driving tank's lane
+StoppedMinerCell = CPos.New(80, 57)      -- stopped-miner-stays: six cells from the map's only ore, which it drives to
+StoppedMinerMagnetronCell = CPos.New(82, 52)
+DroneCell = CPos.New(122, 0)             -- drone-does-not-leap: the beam draws the drone to a cell short of its
+DroneMagnetronCell = CPos.New(127, -5)   -- Magnetron, two cells from the tank on the other side, which it faces
+DronePreyCell = CPos.New(128, -6)
 OreCell = CPos.New(74, 63)               -- unloading-miner: in the map's only ore, five cells from Refinery
 RefineryMagnetronCell = CPos.New(76, 59) -- five cells out from where a miner unloads
 WaterTankCell = CPos.New(49, 9)          -- dropped-in-water: six cells apart, the sea's from x 50 to 54 between them
@@ -1436,6 +1445,101 @@ RunHangsInReach = function(onDone)
 	end)
 end
 
+-- A chronosphere moves a tank that the beam has hit between two cells as soon as its step is over: the beam stops what
+-- the tank was doing, but not that.
+RunShiftedInItsStep = function(onDone)
+	local case = "shifted-in-its-step"
+	WhenHitWhileDriving(case, function(tank, magnetron)
+		Chronosphere.Chronoshift({ [tank] = ShiftedCell })
+		TestMap.Poll(1, MoveTimeout, function() return tank.Location == ShiftedCell end, function()
+			Trigger.AfterDelay(SettleDelay, function()
+				if not HasLanded(tank) or tank.LiftedBy ~= nil or not IsOnCellCentre(tank) then
+					TestMap.Report(case, false, "shifted out of the beam, the tank doesn't stand free on its cell")
+					return
+				end
+
+				TestMap.Report(case, true, "hit between two cells and shifted, the tank stands free on "
+					.. tostring(ShiftedCell))
+				magnetron.Destroy()
+				tank.Destroy()
+				onDone()
+			end)
+		end, function()
+			TestMap.Report(case, false, "hit between two cells, the tank was never shifted, and is at "
+				.. tostring(tank.Location))
+		end)
+	end)
+end
+
+-- A miner that its owner has told to stop ends the step it is in, and the beam takes it before that. Its harvest ended
+-- with the stop and not with the beam, so once let go it stays where it is.
+RunStoppedMinerStays = function(onDone)
+	local case = "stopped-miner-stays"
+	TestMap.Look(StoppedMinerCell)
+	local miner = CreateHoldingFire("beamslowminer", Enemy, StoppedMinerCell, Angle.West)
+	local magnetron = CreateHoldingFire("tele", Tester, StoppedMinerMagnetronCell, Angle.South)
+	local isInStep = function() return not miner.IsIdle and not IsOnCellCentre(miner) end
+
+	TestMap.Poll(1, MoveTimeout, isInStep, function()
+		miner.PressStop()
+		magnetron.Attack(miner, false)
+		WhenHeldBy(case, miner, magnetron, function()
+			if not isInStep() then
+				TestMap.Report(case, false, "the beam took the miner once its step was over, which shows nothing")
+				return
+			end
+
+			DropMiner(case, magnetron, miner, function() end, function()
+				if not miner.IsIdle then
+					TestMap.Report(case, false, "told to stop before the beam took it, the miner went back to harvest")
+					return
+				end
+
+				TestMap.Report(case, true, "told to stop before the beam took it, the miner stayed where it landed")
+				magnetron.Destroy()
+				miner.Destroy()
+				onDone()
+			end)
+		end)
+	end, function() TestMap.Report(case, false, "the miner never set out for the ore") end)
+end
+
+-- A terror drone leaps at its prey instead of driving there. Hanging in the beam it leaps at nothing, not even at a
+-- tank in its reach that it is ordered to attack and faces.
+RunDroneDoesNotLeap = function(onDone)
+	local case = "drone-does-not-leap"
+	TestMap.Look(DroneCell)
+	local drone = CreateHoldingFire("dron", Enemy, DroneCell, Angle.East)
+	local magnetron = CreateHoldingFire("tele", Tester, DroneMagnetronCell, Angle.West)
+	local prey = CreateHoldingFire("beamtest", Tester, DronePreyCell, Angle.West)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		Lift(case, magnetron, drone, function()
+			WhenDrawnIn(case, drone, magnetron, function()
+				local order = drone.ClickOn(prey)
+				if order ~= "Attack" then
+					TestMap.Report(case, false, "a click on the tank gave the lifted drone " .. tostring(order))
+					return
+				end
+
+				StaysHeldBy(case, drone, magnetron, StayWatch, function()
+					if prey.Health < prey.MaxHealth then
+						TestMap.Report(case, false, "the drone harmed the tank from the beam")
+						return
+					end
+
+					TestMap.Report(case, true, "ordered to attack a tank in its reach, the drone hung in the beam and "
+						.. "harmed nothing")
+					magnetron.Destroy()
+					drone.Destroy()
+					prey.Destroy()
+					onDone()
+				end, "ordered to attack a tank in its reach, the drone leapt out of the beam")
+			end)
+		end)
+	end)
+end
+
 -- The beam ends the unloading, and the miner drives clear of the refinery before it rises. Once let go it goes back to
 -- its harvest, and from there to the refinery with what it still had and what it added.
 RunUnloadingMiner = function(onDone)
@@ -1482,12 +1586,13 @@ WorldLoaded = function()
 		"lifted-while-driving", "let-go-early", "miner-goes-back", "new-miner-goes-out", "lifted-off-depot",
 		"apart-in-the-air", "none-from-below", "lifted-while-entering", "lifted-while-leaving", "robot-lifted",
 		"firer-dies-first", "transport-shot-down", "miner-shot-down", "boarding-refused", "hangs-in-reach",
-		"unloading-miner" })
+		"shifted-in-its-step", "stopped-miner-stays", "drone-does-not-leap", "unloading-miner" })
 	TestMap.RunInTurn({ RunBuiltAtFactory, RunLifts, RunAirTarget, RunDrawnIn, RunMoveRefused, RunFiresWhileLifted,
 		RunFallsUnharmed, RunStopLetsGo, RunDroppedInWater, RunSlavesDrown, RunDroppedOnBuilding, RunVehicleControlled,
 		RunMagnetronControlled, RunFirstBeamHolds, RunFallingNotTaken, RunBunkeredStays, RunTransportLifted,
 		RunInfantryNotLifted, RunBuildingHarmed, RunTeleportedLetGo, RunLiftedWhileDriving, RunLetGoEarly,
 		RunMinerGoesBack, RunNewMinerGoesOut, RunLiftedOffDepot, RunApartInTheAir, RunNoneFromBelow,
 		RunLiftedWhileEntering, RunLiftedWhileLeaving, RunRobotLifted, RunFirerDiesFirst, RunTransportShotDown,
-		RunMinerShotDown, RunBoardingRefused, RunHangsInReach, RunUnloadingMiner })
+		RunMinerShotDown, RunBoardingRefused, RunHangsInReach, RunShiftedInItsStep, RunStoppedMinerStays,
+		RunDroneDoesNotLeap, RunUnloadingMiner })
 end

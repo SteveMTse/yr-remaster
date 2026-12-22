@@ -94,10 +94,12 @@ criterion stands like this:
   whose section says vehicles can't crush it; the template switches the soldier's `Crushable`
   off, as `^NotHuman` switches off the grant of `human` (D-092). The first try, a removal row,
   would stop the rules loading where a soldier and the soldier it inherits are both marked
-  (D-083).
-- **The rocketeer,** an aircraft in upstream's rules whose image has no soldier's death
-  animations, drops the brute's and the mutation's, as upstream drops a soldier's: a brute
-  punching one as the rocketeer took off would have crashed the game. A new lint,
+  (D-083). The battle fortress crushes such a soldier all the same: each has a second
+  `Crushable` for it, which another row, `^OmniCrushResistant`, switches off where his section
+  says that nothing crushes him (added after the review of the pull request).
+- **The rocketeer,** an aircraft in upstream's rules that plays none of a soldier's death
+  animations, drops the brute's and the mutation's too: its image lacks the brute's, and a brute
+  punching one on the ground would have crashed the game. A new lint,
   `CheckDeathAnimations`, refuses any image that lacks a death animation its actor may play,
   since the engine's own check reads the animation's name only as a prefix.
 - **The animals:** run on the mod's rules, the lint found a crash of upstream's own. Upstream's
@@ -569,9 +571,9 @@ review of each draft did.
 - **Not in a map:** the brute crushed or taken by a controller as the game's files say (the
   import writes both, a map can't know whether it did, and the importer's tests cover the rows);
   a brute under mind control (M4b's controller cases cover every soldier); a brute that dies
-  mid-punch, whose blow lands at once; a rocketeer that the blast or a brute catches in the one
-  tick it stands on the ground as it takes off, whose rules drop both deaths and the mutation (the
-  death-animation lint refuses an image that lacks one its actor may play); the mutator destroyed
+  mid-punch, whose blow lands at once; a rocketeer that the blast or a brute catches on the
+  ground, as it takes off or while a hospital heals it, whose rules drop both deaths and the
+  mutation (the death-animation lint refuses an image that lacks one its actor may play); the mutator destroyed
   as its power fires, when nothing is in flight, since the blast lands as the power is used; the
   sensor finding a cloaked unit (upstream's trait, only its reach imported).
 - **A building that a brute punches down** frees no crew, where one that an explosion or a bullet

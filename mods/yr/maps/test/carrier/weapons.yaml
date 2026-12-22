@@ -1,0 +1,23 @@
+# How far the carrier sends its aircraft, and how soon after one the next.
+HornetLauncher:
+	ReloadDelay: 25
+	Range: 20c0
+
+# Every bomb deals exactly the script's BombDamage to the tank that it falls on or beside.
+HornetBomb:
+	ReloadDelay: 10
+	Warhead@1Dam: SpreadDamage
+		Spread: 1c0
+		Falloff: 100, 100
+		Damage: 100
+
+ASWLauncher:
+	ReloadDelay: 25
+	Range: 10c0
+
+ASWBomb:
+	ReloadDelay: 10
+	Warhead@1Dam: SpreadDamage
+		Spread: 1c0
+		Falloff: 100, 100
+		Damage: 100

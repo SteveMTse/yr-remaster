@@ -197,7 +197,7 @@ parser, and our tools stay dependency-free.
   Every vehicle is in the crush class `vehicle`, and those an omni-crusher may crush also
   in `omnicrushable`, which only its locomotor crushes; a resistant vehicle keeps
   `vehicle` because the engine reads an empty value as a missing one, which a crush class
-  list refuses.
+  list refuses. A soldier is in `omnicrushable` too, by a trait of its own (D-092).
 - A row may name the type lists it applies to (`lists`). `Aircraft.Speed` and
   `Aircraft.TurnSpeed` (D-134) are limited to `AircraftTypes`: jumpjet infantry and
   vehicles have an `Aircraft` trait too, but their flight speed and turn rate are INI keys
@@ -441,6 +441,7 @@ then.
 | string-table label (`UIName`) | Fluent key | the string import's key for the label | "Fluent keys" above |
 | boolean (`Occupier`) | cargo type | true → `Occupier`, else `Infantry` | a passenger has one cargo type; garrisons take only `Occupier` |
 | boolean (`OmniCrushResistant`) | crush classes | true → `vehicle`, else `vehicle, omnicrushable` | the engine reads an empty value as missing, which a crush class list refuses |
+| boolean (`OmniCrushResistant` of a soldier) | template | true → inherits `^OmniCrushResistant` | the battle fortress crushes every other soldier, also one whom no other vehicle can (D-092) |
 | `Passengers`, `MaxNumberOccupants`, `Size`, `Burst` | same | × 1 | seats and shots in both |
 | cells to look for a target in (`GuardRange`) | same | × 1, never more than 16 | the original's own limit (ModEnc, GuardRange) |
 | missile pitch (`PitchInitial`, `PitchFinal`) | `WAngle` | × 256, rounded half up; past straight up is refused, and so is a launch pitch (`PitchFinal`) of straight up, from which no arc reaches a target | the original gives a pitch as a fraction of a right angle, 1.0 straight up; a right angle is 256 `WAngle` steps |

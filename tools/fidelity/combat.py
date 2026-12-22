@@ -17,7 +17,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TypeVar
 
-from conversions import ConversionError, armor, frames_to_ticks, integer, versus
+from conversions import ConversionError, armor, frames_to_ticks, ini_bool, integer, versus
 from effective import EffectiveRules
 from ini import IniFile
 
@@ -31,6 +31,9 @@ of another would make it fail as `hits` (D-132)."""
 PERCENT = 100
 TOLERANCE_PERCENT = 10
 """How far the measured time may stray from the expected one (PLAN.md, M5)."""
+
+TYPE_LISTS = ("InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes")
+"""The game's lists of its types, in the spelling that tells a type's section from any other."""
 
 TIMED_DUELS = 40
 """The duels that have to pass, by PLAN.md's bar for M5. One that says nothing of its weapon's reload isn't
@@ -199,9 +202,19 @@ def _converted(section_name: str, key: str, text: str, conversion: Callable[[str
         raise CombatError(f"[{section_name}] {key}: {error}") from error
 
 
+def _type_name(rules: IniFile, name: str) -> str:
+    """The game's spelling of the type an actor of ours is named for. A warhead may share a type's name but
+    for the case of its letters, which the name of our actor, all in lower case, doesn't tell."""
+    for list_name in TYPE_LISTS:
+        for type_name in rules.type_list(list_name):
+            if type_name.casefold() == name.casefold():
+                return type_name
+    return name
+
+
 def weapon_of(rules: IniFile, case: Case) -> str:
     """The name of the game's weapon the case's attacker fires: its section's `WEAPON_KEY`."""
-    return _value(rules, case.attacker, WEAPON_KEY)
+    return _value(rules, _type_name(rules, case.attacker), WEAPON_KEY)
 
 
 def burst_delays(effective: EffectiveRules, weapon: str) -> list[int]:
@@ -242,11 +255,26 @@ def check_fired(effective: EffectiveRules, case: Case, weapon: str) -> None:
         raise CombatError(f"{case.name}: {case.attacker} fires {others}, not {weapon}")
 
 
-def _per_shot(rules: IniFile, case: Case, weapon: str) -> int:
+def _shots(rules: IniFile, case: Case, weapon: str) -> int:
+    """How many shots of `weapon` fell the case's target. A parasite's bite kills a soldier at once, whatever
+    its damage is (D-132)."""
+    warhead = _value(rules, weapon, "Warhead")
+    if ini_bool(_section_text(rules, warhead, "Parasite") or "") and _is_soldier(rules, case.target):
+        return 1
+    target = _type_name(rules, case.target)
+    strength = _converted(target, "Strength", _value(rules, target, "Strength"), integer)
+    return -(-strength // _per_shot(rules, case, weapon, warhead))
+
+
+def _is_soldier(rules: IniFile, name: str) -> bool:
+    return name.casefold() in (soldier.casefold() for soldier in rules.type_list("InfantryTypes"))
+
+
+def _per_shot(rules: IniFile, case: Case, weapon: str, warhead: str) -> int:
     """The harm one shot of `weapon` does to the case's target: its Damage times the Verses of its armor."""
     damage = _converted(weapon, "Damage", _value(rules, weapon, "Damage"), integer)
-    target_armor = _converted(case.target, "Armor", _value(rules, case.target, "Armor"), armor)
-    warhead = _value(rules, weapon, "Warhead")
+    target = _type_name(rules, case.target)
+    target_armor = _converted(target, "Armor", _value(rules, target, "Armor"), armor)
     verses_text = _section_text(rules, warhead, "Verses")
     percentage = (
         PERCENT if verses_text is None else _converted(warhead, "Verses", verses_text, versus)[target_armor]
@@ -285,9 +313,8 @@ def expected(rules: IniFile, case: Case, burst_delays: Sequence[int]) -> Expecte
     burst = 1 if burst_text is None else _converted(weapon, "Burst", burst_text, integer)
     if not burst_delays or (burst > 1 and len(burst_delays) not in (1, burst - 1)):
         raise CombatError(f"{case.name}: {len(burst_delays)} burst delays for a burst of {burst}")
-    strength = _converted(case.target, "Strength", _value(rules, case.target, "Strength"), integer)
     rof = _converted(weapon, "ROF", _value(rules, weapon, "ROF"), frames_to_ticks)
-    shots = -(-strength // _per_shot(rules, case, weapon))
+    shots = _shots(rules, case, weapon)
     ticks, reloads = _pauses(shots, max(1, burst), rof, burst_delays)
     return Expected(shots, ticks, reloads)
 

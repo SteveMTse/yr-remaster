@@ -1,7 +1,8 @@
 --[[
    Regression test for the battle fortress (bfrt): soldiers board it, a full one turns the next away, its
    passengers fire out of it while it drives, it crushes a tank in its way but not a construction vehicle the
-   original makes resistant, and its soldiers come back out when it unloads.
+   original makes resistant, nor does it spare a soldier whom other vehicles can't crush, and its soldiers come back
+   out when it unloads.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py fortress
@@ -18,7 +19,9 @@
      boris-fires-out   Boris, who holds his fire on the way in, boards beside the psi commando, and the engineer dies
                        while he is aboard.
    Each case follows from where the last left the fortress, so they run one after another and a failed case ends
-   the run. The camera follows the fortress's road, so a run can also be watched.
+   the run. The camera follows the fortress's road, so a run can also be watched. Meanwhile, on a road of their own:
+     crushes-any-soldier  a tank drives past a soldier whom vehicles can't crush and one whom nothing can, and
+                       harms neither; a fortress that takes the same way crushes the first and spares the second.
 
    Every soldier is ordered in as a player orders it (OrderEnterTransport), which the fortress refuses when it is
    full; the engine's EnterTransport would let anyone in. The construction vehicle resists crushing only once the
@@ -46,6 +49,12 @@ TankCell = CPos.New(100, 10)
 CrushEnd = CPos.New(104, 10)
 ConstructionVehicleCell = CPos.New(108, 10)
 ResistEnd = CPos.New(112, 10)
+
+-- The road of crushes-any-soldier, twenty rows from the fortress's: the two soldiers stand on it, six cells apart.
+SoldierRoadStart = CPos.New(60, 30)
+UncrushableCell = CPos.New(64, 30)
+ResistantCell = CPos.New(70, 30)
+SoldierRoadEnd = CPos.New(74, 30)
 
 -- Where the fortress stopped: the psi commando waits three cells west of it, and the engineer stands two cells east,
 -- in reach of any soldier's gun.
@@ -161,6 +170,37 @@ local function RunResistsCrushing(fortress, onDone)
 	end)
 end
 
+-- Other vehicles go round a soldier whom they can't crush, so the tank's drive shows that the rules make him one.
+local function RunCrushesAnySoldier()
+	local case = "crushes-any-soldier"
+	local function Stand(type, owner, cell)
+		local actor = Actor.Create(type, true, { Owner = owner, Location = cell })
+		actor.Stance = "HoldFire"
+		return actor
+	end
+
+	local uncrushable = Stand("uncrushable", Enemy, UncrushableCell)
+	local resistant = Stand("resistant", Enemy, ResistantCell)
+	local tank = Stand("htnk", Tester, SoldierRoadStart)
+	tank.Move(SoldierRoadEnd)
+
+	Trigger.AfterDelay(DriveDelay, function()
+		if tank.Location ~= SoldierRoadEnd or uncrushable.IsDead or resistant.IsDead then
+			TestMap.Report(case, false, "the tank didn't get past both soldiers without harming them")
+			return
+		end
+
+		tank.Destroy()
+		local fortress = Stand("bfrt", Tester, SoldierRoadStart)
+		fortress.Move(SoldierRoadEnd)
+		TestMap.WaitFor(case, function() return fortress.Location == SoldierRoadEnd end, DriveDelay, function()
+			TestMap.Report(case, uncrushable.IsDead and not resistant.IsDead, "after the fortress passed, the soldier "
+				.. "whom a tank can't crush is " .. DescribeHealth(uncrushable) .. " and the resistant one "
+				.. DescribeHealth(resistant))
+		end, "the fortress didn't get past both soldiers")
+	end)
+end
+
 local function RunUnload(fortress, gis, onDone)
 	fortress.UnloadPassengers()
 
@@ -250,7 +290,7 @@ end
 
 WorldLoaded = function()
 	TestMap.Start("fortress", { "board", "full", "fires-moving", "crushes-vehicle", "resists-crushing", "unload",
-		"psi-holds-fire", "boris-fires-out" })
+		"psi-holds-fire", "boris-fires-out", "crushes-any-soldier" })
 
 	local fortress = Actor.Create("bfrt", true, { Owner = Tester, Location = FortressCell })
 	local gis = { }
@@ -259,6 +299,7 @@ WorldLoaded = function()
 	end
 
 	TestMap.Look(EngineerCell)
+	RunCrushesAnySoldier()
 
 	Trigger.AfterDelay(SettleDelay, function()
 		RunBoard(fortress, gis, function()

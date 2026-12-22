@@ -29,8 +29,7 @@ VirusCloudLate:
 		Wind: 0,0,0
 		Drift: 0c0
 
-# The cloud of drifts-downwind's soldier, blown along a row of cells, from a lower x to a higher, a cell in some
-# twenty-three ticks.
+# The cloud of an e2, blown along a row of cells, from a lower x to a higher, a cell in some twenty-three ticks.
 VirusCloudWindy:
 	Inherits: VirusCloud
 	Warhead@2Gas: SpawnGas

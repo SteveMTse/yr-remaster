@@ -87,17 +87,17 @@ None of these is typed here.
     goes on working, as it does in a base that is low on power.
 - While it drains, the disc shows the drain animation: each drain that takes grants the
   disc its `ExternalCondition@draining` for the hold's window, and `WithIdleOverlay@drain`
-  needs it, so the animation shows only over a building it drains.
+  needs it. So it shows only once a building is drained, and goes on until the window of the
+  last drain ends, also where the disc has flown off in the meantime.
 - The import marks the buildings the game's files call drainable, and gives each the modes
   its files give it: money for a refinery, its owner's power for one whose power isn't
   negative, and the building's own power for one that is neither.
 
 ## How it looks
 
-- The disc is two voxels: its rim, which is the body (`idle`), and the dome in its middle,
-  its turret. `WithSpinningVoxel` draws the dome and turns it all the time, as the original
-  turns the turret of a type with `TurretSpins`. It is drawing only: ours fires its laser in
-  any direction (`FacingTolerance`), so no shot waits for the dome.
+- The dome is the disc's turret. `WithSpinningVoxel` draws it and turns it all the time, as the
+  original turns the turret of a type with `TurretSpins`. It is drawing only: ours fires its
+  laser in any direction (`FacingTolerance`), so no shot waits for the dome.
 - It flies as high as upstream's Kirov. The engine hides what is behind a building, however
   high it flies, and a disc over a building's middle is behind its front walls. From higher up
   it is drawn clear above most buildings; one that rises higher still hides a part of it. M5c
@@ -131,6 +131,7 @@ None of these is typed here.
 | The building is sold or destroyed while drained | The drain ends with it | The trait goes with the actor | none |
 | An iron curtain covers the drained building | The drain goes on | The curtain stops damage, and the drain does none; whether the original's stops its drain isn't known | none |
 | A building drainable for money and power | Both | Each mode on its own | `money-and-power` |
+| A disc told to move and attack meets a drainable building | It drains it, and goes no farther by itself | Such an order attacks what it meets until that is gone, and a drain never destroys a building. It is meant: the disc does what it was told, and the player sends it on | none |
 | A disc attacks a defence that gives neither | It stops firing, and fires again once the disc lets go | It has `lowpower` while a disc holds it | `defence-goes-dark` |
 | Tesla troopers charge the coil a disc drains | It fires on | Its attack pauses on `lowpower` only while it isn't `charged` | `charged-coil-strikes-on` |
 

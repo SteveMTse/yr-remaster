@@ -133,7 +133,8 @@ namespace OpenRA.Mods.YR.Traits
 			if (IsTraitDisabled || IsTraitPaused)
 				return;
 
-			if (rate.Tick(AnyAiming(attacks)))
+			// Aboard a transport the engine's attacks still aim at a target in reach of where the actor went aboard.
+			if (rate.Tick(self.IsInWorld && AnyAiming(attacks)))
 				UpdateConditions(self);
 		}
 

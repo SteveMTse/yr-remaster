@@ -12,7 +12,7 @@ TractorBeam:
 	Warhead@test: SpreadDamage
 		Spread: 64
 		Damage: 3
-		ValidTargets: Vehicle, Lifted
+		ValidTargets: Tractable, Lifted
 
 TractorBeamE:
 	Range: 9c0
@@ -41,6 +41,13 @@ MagneticWaveE:
 	ReloadDelay: 25
 	Warhead@1Dam: SpreadDamage
 		Damage: 0
+
+# The terror drone's leap and bite reach three cells.
+DroneJump:
+	Range: 3c0
+
+DroneBite:
+	Range: 3c0
 
 # The test tank's gun hits a ground target at once, for 10 every 20 ticks, within four cells.
 BeamTestGun:

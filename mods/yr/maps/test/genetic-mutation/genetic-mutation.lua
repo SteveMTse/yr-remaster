@@ -75,6 +75,9 @@ StayDelay = DateTime.Seconds(3)
 -- Longer than the mutator's ten-second charge, which without power holds where it is.
 NoPowerDelay = DateTime.Seconds(15)
 
+-- A new power plant builds up and gives power well within this.
+PowerTimeout = DateTime.Seconds(20)
+
 -- A spy walks the two cells to the mutator and enters it well within this.
 SpyTimeout = DateTime.Seconds(20)
 
@@ -692,7 +695,8 @@ RunFirerLost = function(onDone)
 end
 
 -- Without power the mutator's charge holds: used on an empty cell, so that its charge starts afresh, and then left
--- without Tester's only plant, it must not charge in the time a charge takes, and must once a new plant stands.
+-- without Tester's only plant for longer than a charge takes, it must have hardly charged when a new plant gives power,
+-- and must charge then. A power is never ready while it is held, so only that moment tells whether it charged on.
 RunPausedWithoutPower = function(onDone)
 	local case = "paused-without-power"
 	TestMap.Look(TesterPlantCell)
@@ -706,16 +710,22 @@ RunPausedWithoutPower = function(onDone)
 					return
 				end
 
-				if Tester.IsSupportPowerReady(MutatorOrder) then
-					TestMap.Report(case, false, "the mutator charged without power")
-					return
-				end
-
 				Actor.Create("gapowr", true, { Owner = Tester, Location = TesterPlantCell })
-				TestMap.WhenPowerReady(Tester, MutatorOrder, case, function()
-					TestMap.Report(case, true, "the mutator's charge held while Tester had no plant and ended once a "
-						.. "new one stood")
-					onDone()
+				TestMap.Poll(1, PowerTimeout, function() return Tester.PowerState == "Normal" end, function()
+					Trigger.AfterDelay(2, function()
+						if Tester.IsSupportPowerReady(MutatorOrder) then
+							TestMap.Report(case, false, "the mutator charged without power")
+							return
+						end
+
+						TestMap.WhenPowerReady(Tester, MutatorOrder, case, function()
+							TestMap.Report(case, true, "the mutator's charge held while Tester had no plant and ended once a "
+								.. "new one stood")
+							onDone()
+						end)
+					end)
+				end, function()
+					TestMap.Report(case, false, "the new plant never gave Tester power")
 				end)
 			end)
 		end)

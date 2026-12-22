@@ -34,7 +34,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CIV1` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CIV2` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CIV3` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
-| `CTECH` | GDI, Nod, ThirdSide | N | civilian infantry | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
+| `CTECH` | GDI, Nod, ThirdSide | N | civilian infantry; a building's crew may hold one | M5 | missing; M5c brings it with the buildings' crews, and M7's map importer places it (D-133) |
 | `WEEDGUY` | GDI | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `CLEG` | GDI | Y | YR: temporal erase; upstream only damages and freezes | M3 | done; test maps `chrono`, `chrono-hold` |
 | `SPY` | GDI | Y | — | M5 | upstream; values imported |

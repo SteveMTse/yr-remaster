@@ -44,9 +44,11 @@
 ^Berserkable:
 	ExternalCondition@berserk:
 		Condition: berserk
+	# One that never picks a target by itself, as a demolition truck, goes for what others go for while it is berserk.
 	Berserkable:
 		RequiresCondition: berserk
 		InvalidTargets: BerserkFriendly
+		DefaultTargets: Infantry, Vehicle, Water, Underwater, Defense
 	RejectsOrders@berserk:
 		RequiresCondition: berserk
 	WithColoredOverlay@berserk:
@@ -91,6 +93,11 @@
 	Inherits@berserk: ^Berserkable
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
+	# The battle fortress crushes any soldier, also one whom no other vehicle can crush, so every soldier is in the crush
+	# class that only its locomotor names, by a trait of its own: upstream takes the other away from many (D-092).
+	Crushable@omni:
+		CrushClasses: omnicrushable
+		CrushSound: igensqua.wav
 	# The virus's poison leaves a cloud where it kills a soldier, and no body, since no death animation plays for it
 	# (docs/design/virus-cloud.md). A soldier whose weapon is still reloading as it dies fires the empty weapon.
 	FireWarheadsOnDeath@virus:
@@ -131,17 +138,24 @@
 		Condition: human
 		RequiresCondition: false
 
-# A soldier that the game's files say vehicles can't crush, which the rules import makes inherit this (D-092). The trait
-# is switched off rather than taken away, so that a soldier and the soldier it inherits may both inherit this.
+# A soldier that the game's files say vehicles can't crush, which the rules import makes inherit this (D-092); the
+# battle fortress crushes him all the same. The trait is switched off rather than taken away, so that a soldier and
+# the soldier it inherits may both inherit this.
 ^Uncrushable:
 	Crushable:
 		RequiresCondition: false
 
-# The rocketeer flies as an aircraft does, so it goes into no grinder. Upstream's rules take away a soldier's death
-# animations from it, which its image lacks, and ours take away the brute's and the mutation's too: nothing that
-# punches or mutates reaches it in the air, and its image has no animation for either. Nothing left on it reads the
-# condition `human`, so it isn't granted. No gas on the ground reaches it either.
+# A soldier that the game's files say not even the battle fortress can crush, which the rules import makes inherit this.
+^OmniCrushResistant:
+	Crushable@omni:
+		RequiresCondition: false
+
+# The rocketeer flies as an aircraft does, so it goes into no grinder, and no vehicle crushes it. Whatever kills it, its
+# husk falls from where it was: upstream's rules take away a soldier's death animations from it for that, and ours take
+# away the brute's and the mutation's too, for the blow or the blast that reaches it where a hospital heals it on the
+# ground. Nothing left on it reads the condition `human`, so it isn't granted. Nor does the chaos gas reach it.
 jumpjet:
+	-Crushable@omni:
 	-Grindable:
 	-Berserkable:
 	-ExternalCondition@berserk:
@@ -221,6 +235,27 @@ ccomand:
 		Voice: Move
 		RepairActors: gayard, nayard, yayard
 
+# A hover transport is a ship on the water and a vehicle ashore to whatever aims at it: torpedoes reach it only afloat,
+# and the Boomer's missiles only ashore (docs/design/boomer.md).
+^HoverTransport:
+	GrantConditionOnTerrain@afloat:
+		Condition: afloat
+		TerrainTypes: Water
+	Targetable:
+		TargetTypes: Ground
+	Targetable@afloat:
+		TargetTypes: Water
+		RequiresCondition: afloat && !chronodisable
+	Targetable@ashore:
+		TargetTypes: Vehicle
+		RequiresCondition: !afloat && !chronodisable
+
+lcrf:
+	Inherits@hovers: ^HoverTransport
+
+sapc:
+	Inherits@hovers: ^HoverTransport
+
 # The original counts these among its vehicles too, so its plant discounts them, though upstream builds the Kirov and
 # the Night Hawk as aircraft and the dolphin and the giant squid as sea creatures of their own. The rules import
 # names any other actor the original discounts that lacks the multiplier.
@@ -235,14 +270,14 @@ dlph:
 	# The dolphin and the giant squid name the yards that repair them themselves, and are repaired as ships are.
 	-Repairable:
 	RepairableNear:
-		Voice: Move
+		Voice: Attack
 		RepairActors: gayard, nayard, yayard
 
 sqd:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	-Repairable:
 	RepairableNear:
-		Voice: Move
+		Voice: Attack
 		RepairActors: gayard, nayard, yayard
 
 # A force shield leaves the buildings under it unharmed for a while and tints them blue. Only buildings can take it,

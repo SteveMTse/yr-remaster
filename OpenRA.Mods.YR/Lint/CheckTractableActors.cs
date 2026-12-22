@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using OpenRA.Mods.Cnc.Traits;
 using OpenRA.Mods.Common.Lint;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
@@ -20,9 +21,9 @@ namespace OpenRA.Mods.YR.Lint
 	/// <summary>
 	/// Checks that a vehicle a tractor beam can lift moves only as the beam moves it, and that nothing goes in or out
 	/// of it in the air: whenever its <c>Tractable</c>'s lifted condition is granted, whatever else is, its
-	/// <c>Mobile</c> pauses, and its <c>Cargo</c>, <c>SlaveMinerParent</c> and <c>SlaveDock</c> are off. Several
-	/// vehicles set their own conditions on these, so the rules must name the lifted condition actor by actor, and this
-	/// finds one that doesn't.
+	/// <c>Mobile</c> and its <c>AttackLeap</c> pause, and its <c>Cargo</c>, <c>SlaveMinerParent</c> and
+	/// <c>SlaveDock</c> are off. Several vehicles set their own conditions on these, so the rules must name the lifted
+	/// condition actor by actor, and this finds one that doesn't.
 	/// </summary>
 	public class CheckTractableActors : ILintRulesPass
 	{
@@ -32,8 +33,8 @@ namespace OpenRA.Mods.YR.Lint
 		}
 
 		/// <summary>
-		/// Reports each <c>Mobile</c> of an actor among <paramref name="actors"/> that doesn't pause while a
-		/// <c>Tractable</c> of the actor has its lifted condition granted, and each <c>Cargo</c>,
+		/// Reports each <c>Mobile</c> or <c>AttackLeap</c> of an actor among <paramref name="actors"/> that doesn't
+		/// pause while a <c>Tractable</c> of the actor has its lifted condition granted, and each <c>Cargo</c>,
 		/// <c>SlaveMinerParent</c> or <c>SlaveDock</c> that isn't off then. An empty lifted condition is left alone.
 		/// </summary>
 		public static void Check(Action<string> emitError, IEnumerable<ActorInfo> actors)
@@ -46,10 +47,10 @@ namespace OpenRA.Mods.YR.Lint
 						continue;
 
 					foreach (var mobile in actor.TraitInfos<MobileInfo>())
-					{
-						if (!ConditionImplication.HoldsWhile(mobile.PauseOnCondition, tractable.LiftedCondition))
-							emitError(Report(actor, mobile, tractable));
-					}
+						CheckPaused(emitError, actor, mobile, tractable);
+
+					foreach (var leap in actor.TraitInfos<AttackLeapInfo>())
+						CheckPaused(emitError, actor, leap, tractable);
 
 					foreach (var cargo in actor.TraitInfos<CargoInfo>())
 						CheckOff(emitError, actor, cargo, tractable);
@@ -63,11 +64,15 @@ namespace OpenRA.Mods.YR.Lint
 			}
 		}
 
-		static string Report(ActorInfo actor, MobileInfo mobile, TractableInfo tractable)
+		static void CheckPaused(Action<string> emitError, ActorInfo actor, PausableConditionalTraitInfo pausable,
+			TractableInfo tractable)
 		{
-			return $"{actor.Name}'s {LintText.TraitKey(mobile)} must pause while its {LintText.TraitKey(tractable)}'s "
-				+ $"LiftedCondition, {tractable.LiftedCondition}, is granted, so that only the beam moves it, but pauses on "
-				+ $"{LintText.ExpressionText(mobile.PauseOnCondition)}.";
+			if (ConditionImplication.HoldsWhile(pausable.PauseOnCondition, tractable.LiftedCondition))
+				return;
+
+			emitError($"{actor.Name}'s {LintText.TraitKey(pausable)} must pause while its "
+				+ $"{LintText.TraitKey(tractable)}'s LiftedCondition, {tractable.LiftedCondition}, is granted, so that "
+				+ $"only the beam moves it, but pauses on {LintText.ExpressionText(pausable.PauseOnCondition)}.");
 		}
 
 		static void CheckOff(Action<string> emitError, ActorInfo actor, ConditionalTraitInfo conditional,

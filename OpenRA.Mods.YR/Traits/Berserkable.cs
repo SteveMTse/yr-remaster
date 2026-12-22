@@ -20,12 +20,16 @@ namespace OpenRA.Mods.YR.Traits
 	[Desc("Makes the actor attack whatever is near it, whoever owns it, while the trait is enabled by the condition a",
 		"berserk warhead grants. It takes over from the actor's auto-targeting and, when the actor is idle, picks the actor",
 		"its target priorities rank first at any relationship, nearest first, and attacks it as a forced attack that may",
-		"move. Being enabled or disabled stops the actor as a stop order does. Pair it with a RejectsOrders that the same",
-		"condition enables, so the actor takes no orders meanwhile.")]
+		"move. An actor without target priorities, as it never picks a target by itself, picks the nearest of",
+		"DefaultTargets. Being enabled or disabled stops the actor as a stop order does. Pair it with a RejectsOrders that",
+		"the same condition enables, so the actor takes no orders meanwhile.")]
 	public class BerserkableInfo : PausableConditionalTraitInfo
 	{
 		[Desc("Target types a berserk actor never picks.")]
 		public readonly BitSet<TargetableType> InvalidTargets = default;
+
+		[Desc("Target types a berserk actor that has no AutoTargetPriority picks.")]
+		public readonly BitSet<TargetableType> DefaultTargets = default;
 
 		[Desc("Fewest ticks between two looks for a target.")]
 		public readonly int MinimumScanTimeInterval = 3;
@@ -76,26 +80,16 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			// The gas takes the unit over at once, whatever it was doing, and it looks for a target on its next idle tick.
 			nextScanTick = self.World.WorldTick;
-			Stop(self);
+			self.StopActing();
 		}
 
 		protected override void TraitDisabled(Actor self)
 		{
 			// A unit coming to its senses stops attacking whatever the gas made it attack, and a harvester that can move
 			// goes back to work as it does when made: the gas took its harvest, and nothing else would send it out again.
-			Stop(self);
+			self.StopActing();
 			if (harvester != null && mobile != null && !harvester.IsTraitDisabled && harvester.Info.SearchOnCreation)
 				self.QueueActivity(new FindAndDeliverResources(self));
-		}
-
-		void Stop(Actor self)
-		{
-			// A cancelled attack leaves a turret firing on its target, still forced, for as long as it stays in range,
-			// which a stop order clears, as Turreted's does when the turret is disabled.
-			foreach (var ab in attackBases)
-				ab.OnStopOrder(self);
-
-			self.CancelActivity();
 		}
 
 		bool IOverrideAutoTarget.TryGetAutoTargetOverride(Actor self, out Target target)
@@ -172,6 +166,12 @@ namespace OpenRA.Mods.YR.Traits
 		// The highest priority of the enabled target priorities that accept the target types, at any relationship.
 		bool TryGetPriority(BitSet<TargetableType> targetTypes, out int priority)
 		{
+			if (priorities.Length == 0)
+			{
+				priority = 0;
+				return Info.DefaultTargets.Overlaps(targetTypes);
+			}
+
 			var accepted = false;
 			priority = int.MinValue;
 			foreach (var p in priorities)

@@ -1,0 +1,228 @@
+Keeps a unit on a movement layer above the ground at that layer's height (D-136).
+
+Upstream's fix for subcells on slopes (81bcff0, July 2024) takes the height above the
+ground off every place that a unit comes to rest in. For a unit on the deck of an elevated
+bridge that is the height of the deck: it drove across at the right height and dropped to
+the ground beneath as it stopped, where it was drawn under the bridge and where what hits
+by height passed it by. A leap on a deck, and a move into one of its cells from elsewhere,
+such as a passenger's out of a wreck there, went to the ground beneath too, the latter
+under a parachute. All of them now take the center of a subcell from the layer that the
+cell is on, and so does a unit that is created on one. For the units that a map places
+there, the two layers whose cells a map's rules lay out now lay them as they are made, as
+the other two layers do, rather than as the world loads, when the map's units may come
+first.
+
+What crushes or is crushed, a wrecked transport's passengers and a wreck's pilot ask whether
+the unit is at ground level. A unit on a layer where units may come to rest now is, at that
+layer's height.
+
+diff -ruN a/OpenRA.Mods.Cnc/Activities/Leap.cs b/OpenRA.Mods.Cnc/Activities/Leap.cs
+--- a/OpenRA.Mods.Cnc/Activities/Leap.cs
++++ b/OpenRA.Mods.Cnc/Activities/Leap.cs
+@@ -53,7 +53,7 @@
+ 				destinationSubCell = targetMobile.ToSubCell;
+ 
+ 			origin = self.CenterPosition;
+-			destination = self.World.Map.CenterOfSubCell(destinationCell, destinationSubCell);
++			destination = Common.Util.CenterOfSubCell(self.World, destinationCell, destinationSubCell);
+ 			length = Math.Max((origin - destination).Length / speed, 1);
+ 
+ 			// First check if we are still allowed to leap
+@@ -100,7 +100,7 @@
+ 				attack.DoAttack(self, target);
+ 
+ 				jumpComplete = true;
+-				QueueChild(mobile.LocalMove(self, position, self.World.Map.CenterOfSubCell(destinationCell, destinationSubCell)));
++				QueueChild(mobile.LocalMove(self, position, Common.Util.CenterOfSubCell(self.World, destinationCell, destinationSubCell)));
+ 			}
+ 
+ 			return false;
+diff -ruN a/OpenRA.Mods.Cnc/Activities/LeapAttack.cs b/OpenRA.Mods.Cnc/Activities/LeapAttack.cs
+--- a/OpenRA.Mods.Cnc/Activities/LeapAttack.cs
++++ b/OpenRA.Mods.Cnc/Activities/LeapAttack.cs
+@@ -143,8 +143,8 @@
+ 			var targetMobile = target.Actor.TraitOrDefault<Mobile>();
+ 			var targetSubcell = targetMobile != null ? targetMobile.ToSubCell : SubCell.Any;
+ 
+-			var destination = self.World.Map.CenterOfSubCell(target.Actor.Location, targetSubcell);
+-			var origin = self.World.Map.CenterOfSubCell(self.Location, mobile.FromSubCell);
++			var destination = Common.Util.CenterOfSubCell(self.World, target.Actor.Location, targetSubcell);
++			var origin = Common.Util.CenterOfSubCell(self.World, self.Location, mobile.FromSubCell);
+ 			var desiredFacing = (destination - origin).Yaw;
+ 			if (mobile.Facing != desiredFacing)
+ 			{
+diff -ruN a/OpenRA.Mods.Common/ActorExts.cs b/OpenRA.Mods.Common/ActorExts.cs
+--- a/OpenRA.Mods.Common/ActorExts.cs
++++ b/OpenRA.Mods.Common/ActorExts.cs
+@@ -18,6 +18,10 @@
+ {
+ 	public static class ActorExts
+ 	{
++		/// <summary>
++		/// Whether the actor stands on the ground, or on a movement layer that units stay on when they come to rest,
++		/// such as the deck of an elevated bridge.
++		/// </summary>
+ 		public static bool IsAtGroundLevel(this Actor self)
+ 		{
+ 			if (self.OccupiesSpace == null)
+@@ -30,6 +34,10 @@
+ 
+ 			if (!map.Contains(self.Location))
+ 				return false;
++
++			var layer = self.World.GetCustomMovementLayers()[self.Location.Layer];
++			if (layer != null && !layer.ReturnToGroundLayerOnIdle)
++				return self.CenterPosition.Z == layer.CenterOfCell(self.Location).Z;
+ 
+ 			return map.DistanceAboveTerrain(self.CenterPosition).Length == 0;
+ 		}
+diff -ruN a/OpenRA.Mods.Common/Traits/Mobile.cs b/OpenRA.Mods.Common/Traits/Mobile.cs
+--- a/OpenRA.Mods.Common/Traits/Mobile.cs
++++ b/OpenRA.Mods.Common/Traits/Mobile.cs
+@@ -285,7 +285,7 @@
+ 			if (locationInit != null)
+ 			{
+ 				FromCell = ToCell = locationInit.Value;
+-				SetCenterPosition(self, init.World.Map.CenterOfSubCell(FromCell, FromSubCell));
++				SetCenterPosition(self, Util.CenterOfSubCell(init.World, FromCell, FromSubCell));
+ 			}
+ 
+ 			Facing = oldFacing = init.GetValue<FacingInit, WAngle>(info.InitialFacing);
+@@ -468,14 +468,7 @@
+ 		{
+ 			subCell = GetValidSubCell(subCell);
+ 			SetLocation(cell, subCell, cell, subCell);
+-
+-			var position = cell.Layer == 0 ? self.World.Map.CenterOfCell(cell) :
+-				self.World.GetCustomMovementLayers()[cell.Layer].CenterOfCell(cell);
+-
+-			position += self.World.Map.Grid.OffsetOfSubCell(subCell);
+-			position -= new WVec(0, 0, self.World.Map.DistanceAboveTerrain(position).Length);
+-
+-			SetCenterPosition(self, position);
++			SetCenterPosition(self, Util.CenterOfSubCell(self.World, cell, subCell));
+ 			FinishedMoving(self);
+ 		}
+ 
+@@ -662,7 +655,8 @@
+ 			protected override void OnFirstRun(Actor self)
+ 			{
+ 				pos = self.CenterPosition;
+-				if (self.World.Map.DistanceAboveTerrain(pos) > WDist.Zero && self.TraitOrDefault<Parachutable>() != null)
++				if (mobile.ToCell.Layer == 0 && self.World.Map.DistanceAboveTerrain(pos) > WDist.Zero
++					&& self.TraitOrDefault<Parachutable>() != null)
+ 					QueueChild(new Parachute(self));
+ 			}
+ 
+@@ -686,7 +680,7 @@
+ 				if (delay > 0)
+ 					QueueChild(new Wait(delay));
+ 
+-				QueueChild(mobile.LocalMove(self, pos, self.World.Map.CenterOfSubCell(cell, subCell)));
++				QueueChild(mobile.LocalMove(self, pos, Util.CenterOfSubCell(self.World, cell, subCell)));
+ 				return true;
+ 			}
+ 		}
+diff -ruN a/OpenRA.Mods.Common/Traits/World/ElevatedBridgeLayer.cs b/OpenRA.Mods.Common/Traits/World/ElevatedBridgeLayer.cs
+--- a/OpenRA.Mods.Common/Traits/World/ElevatedBridgeLayer.cs
++++ b/OpenRA.Mods.Common/Traits/World/ElevatedBridgeLayer.cs
+@@ -10,7 +10,6 @@
+ #endregion
+ 
+ using System.Collections.Generic;
+-using OpenRA.Graphics;
+ using OpenRA.Mods.Common.Pathfinder;
+ using OpenRA.Traits;
+ 
+@@ -26,13 +25,13 @@
+ 	}
+ 
+ 	// For now this is mostly copies TerrainTunnelLayer. This will change once bridge destruction is implemented
+-	public class ElevatedBridgeLayer : ICustomMovementLayer, IWorldLoaded
++	public class ElevatedBridgeLayer : ICustomMovementLayer
+ 	{
+ 		readonly Map map;
+ 		readonly CellLayer<WPos> cellCenters;
+ 		readonly CellLayer<byte> terrainIndices;
+ 		readonly HashSet<CPos> ends = new();
+-		bool enabled;
++		readonly bool enabled;
+ 
+ 		public ElevatedBridgeLayer(Actor self, ElevatedBridgeLayerInfo info)
+ 		{
+@@ -40,12 +39,10 @@
+ 			cellCenters = new CellLayer<WPos>(map);
+ 			terrainIndices = new CellLayer<byte>(map);
+ 			terrainIndices.Clear(map.Rules.TerrainInfo.GetTerrainIndex(info.ImpassableTerrainType));
+-		}
+ 
+-		public void WorldLoaded(World world, WorldRenderer wr)
+-		{
+-			var cellHeight = world.Map.CellHeightStep.Length;
+-			foreach (var tti in world.WorldActor.Info.TraitInfos<ElevatedBridgePlaceholderInfo>())
++			// The map's actors are placed while the world loads, and those on this layer need its height.
++			var cellHeight = map.CellHeightStep.Length;
++			foreach (var tti in self.Info.TraitInfos<ElevatedBridgePlaceholderInfo>())
+ 			{
+ 				enabled = true;
+ 
+diff -ruN a/OpenRA.Mods.Common/Traits/World/TerrainTunnelLayer.cs b/OpenRA.Mods.Common/Traits/World/TerrainTunnelLayer.cs
+--- a/OpenRA.Mods.Common/Traits/World/TerrainTunnelLayer.cs
++++ b/OpenRA.Mods.Common/Traits/World/TerrainTunnelLayer.cs
+@@ -10,7 +10,6 @@
+ #endregion
+ 
+ using System.Collections.Generic;
+-using OpenRA.Graphics;
+ using OpenRA.Mods.Common.Pathfinder;
+ using OpenRA.Traits;
+ 
+@@ -25,13 +24,13 @@
+ 		public override object Create(ActorInitializer init) { return new TerrainTunnelLayer(init.Self, this); }
+ 	}
+ 
+-	public class TerrainTunnelLayer : ICustomMovementLayer, IWorldLoaded
++	public class TerrainTunnelLayer : ICustomMovementLayer
+ 	{
+ 		readonly Map map;
+ 		readonly CellLayer<WPos> cellCenters;
+ 		readonly CellLayer<byte> terrainIndices;
+ 		readonly HashSet<CPos> portals = new();
+-		bool enabled;
++		readonly bool enabled;
+ 
+ 		public TerrainTunnelLayer(Actor self, TerrainTunnelLayerInfo info)
+ 		{
+@@ -39,12 +38,10 @@
+ 			cellCenters = new CellLayer<WPos>(map);
+ 			terrainIndices = new CellLayer<byte>(map);
+ 			terrainIndices.Clear(map.Rules.TerrainInfo.GetTerrainIndex(info.ImpassableTerrainType));
+-		}
+ 
+-		public void WorldLoaded(World world, WorldRenderer wr)
+-		{
+-			var cellHeight = world.Map.CellHeightStep.Length;
+-			foreach (var tti in world.WorldActor.Info.TraitInfos<TerrainTunnelInfo>())
++			// The map's actors are placed while the world loads, and those on this layer need its height.
++			var cellHeight = map.CellHeightStep.Length;
++			foreach (var tti in self.Info.TraitInfos<TerrainTunnelInfo>())
+ 			{
+ 				enabled = true;
+ 
+diff -ruN a/OpenRA.Mods.Common/Util.cs b/OpenRA.Mods.Common/Util.cs
+--- a/OpenRA.Mods.Common/Util.cs
++++ b/OpenRA.Mods.Common/Util.cs
+@@ -134,6 +134,13 @@
+ 			return WPos.Lerp(fromPos, toPos, 1, 2);
+ 		}
+ 
++		/// <summary>The center of a subcell, at the height of the movement layer that the cell is on.</summary>
++		public static WPos CenterOfSubCell(World w, CPos cell, SubCell subCell)
++		{
++			return cell.Layer == 0 ? w.Map.CenterOfSubCell(cell, subCell) :
++				w.GetCustomMovementLayers()[cell.Layer].CenterOfCell(cell) + w.Map.Grid.OffsetOfSubCell(subCell);
++		}
++
+ 		public static WAngle GetVerticalAngle(WPos source, WPos target)
+ 		{
+ 			var delta = target - source;

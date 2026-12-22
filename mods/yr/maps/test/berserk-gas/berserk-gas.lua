@@ -40,16 +40,19 @@
                                      air, but at once when the tank comes down, and the gas another drone bursts
                                      there for a tank on the ground spares the one in the air;
      lifted-stays-berserk            a berserk tank that a beam lifts fires on the Magnetron from the air and takes no
-                                     order, not even one to attack, which it takes there once it comes to its senses.
+                                     order, not even one to attack, which it takes there once it comes to its senses;
+     picks-without-priorities        a gassed tank that never picks a target by itself, having no target priorities,
+                                     fires on its own side's tank Aside all the same;
+     on-high-bridge                  a drone on a high bridge gasses the tank beside it there, and not one under it.
    Each case runs after the last and its verdict starts the next, so a failed case stops the later ones. The camera
    looks at each case's lane as it starts, so a run can also be watched, and a case that passes takes its actors off
    the map, so that no berserk unit lingers.
 
    The map's rules and weapons fix the numbers the cases check: the gas's time, reach and falloff, the armour of the
    units it reaches, and their health, which outlasts every shot here, the tractor beam's reach and how it lifts the
-   tank. They also mark a tank immune to the gas and one
-   that berserk units spare, as the rules import marks the types the game's rules name, and give the Apocalypse tank
-   an armour that the gas gives no time.
+   tank. They also mark a tank immune to the gas and one that berserk units spare, as the rules import marks the types
+   the game's rules name, give the Apocalypse tank an armour that the gas gives no time, and lay the deck of a high
+   bridge, which isn't drawn, along the lane of on-high-bridge.
 ]]
 
 -- The sentry guns the map places: see above.
@@ -84,6 +87,8 @@ IronCurtainNoBerserkLane = CPos.New(72, 38)
 SparesWhatGasSparesLane = CPos.New(92, 38)
 LiftedSparedLane = CPos.New(60, 46)
 LiftedStaysBerserkLane = CPos.New(80, 46)
+PicksWithoutPrioritiesLane = CPos.New(40, -2)
+OnHighBridgeLane = CPos.New(60, -2)
 
 -- Where a lane's units stand, from its drone. The map's gas reaches two cells: a unit Near the drone, or Beside it,
 -- one cell south, takes its whole time, and one Far from it half. One Aside, three rows south of Near, is beyond the
@@ -925,18 +930,62 @@ RunLiftedStaysBerserk = function(onDone)
 	end)
 end
 
+-- A unit that never picks a target by itself has no target priorities for the gas to go by. Berserk, it picks the
+-- nearest unit it can hit all the same.
+RunPicksWithoutPriorities = function(onDone)
+	local case = "picks-without-priorities"
+	TestMap.Look(PicksWithoutPrioritiesLane)
+
+	local drone = CreateHoldingFire("caos", Tester, PicksWithoutPrioritiesLane)
+	local tank = Actor.Create("htnk.passive", true,
+		{ Owner = Enemy, Location = PicksWithoutPrioritiesLane + Near, Facing = Angle.East })
+	local own = CreateHoldingFire("htnk", Enemy, PicksWithoutPrioritiesLane + Aside)
+	local hits = RecordHits(own, tank)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		Gas(case, drone, tank, tank, function()
+			Remove(drone)
+			TestMap.WaitFor(case, function() return #hits > 0 end, FireTimeout, function()
+				Pass(case, "the gassed tank without target priorities fired on its own side's tank", { tank, own }, onDone)
+			end, "the gassed tank without target priorities never fired on its own side's tank")
+		end)
+	end)
+end
+
+-- The engine measures heights from the ground, so the deck of a high bridge counts as high in the air. The drone's gas
+-- spreads over what the drone stands on, the deck, far above the tank on the ground beneath.
+RunOnHighBridge = function(onDone)
+	local case = "on-high-bridge"
+	TestMap.Look(OnHighBridgeLane)
+
+	local drone = CreateOnDeck("caos", Tester, OnHighBridgeLane)
+	local tank = CreateOnDeck("htnk", Enemy, OnHighBridgeLane + Near)
+	local under = CreateHoldingFire("htnk", Enemy, OnHighBridgeLane + Near)
+
+	Trigger.AfterDelay(SettleDelay, function()
+		Gas(case, drone, tank, tank, function()
+			if IsBerserk(under) then
+				TestMap.Report(case, false, "the gas on the bridge sent the tank under it berserk")
+				return
+			end
+
+			Pass(case, "the gas sent the tank on the bridge berserk, and not the one under it", { drone, tank, under }, onDone)
+		end)
+	end)
+end
+
 WorldLoaded = function()
 	TestMap.Start("berserk-gas", { "turns-on-own-side", "own-units-unaffected", "ally-affected", "immune-unaffected",
 		"building-unaffected", "berserk-ends", "longer-hit-extends", "shorter-hit-keeps-time", "berserk-friendly-spared",
 		"unarmed-stands", "drone-death-keeps-berserk", "controlled-stays-berserk", "controlled-by-firer-unaffected",
 		"frozen-unaffected", "frozen-berserk-pauses", "passengers-untouched", "deploy-releases-gas",
 		"harvester-back-to-work", "no-time-no-berserk", "iron-curtain-no-berserk", "spares-what-gas-spares",
-		"lifted-spared", "lifted-stays-berserk" })
+		"lifted-spared", "lifted-stays-berserk", "picks-without-priorities", "on-high-bridge" })
 
 	TestMap.RunInTurn({ RunTurnsOnOwnSide, RunOwnUnitsUnaffected, RunAllyAffected, RunImmuneUnaffected,
 		RunBuildingUnaffected, RunBerserkEnds, RunLongerHitExtends, RunShorterHitKeepsTime, RunBerserkFriendlySpared,
 		RunUnarmedStands, RunDroneDeathKeepsBerserk, RunControlledStaysBerserk, RunControlledByFirerUnaffected,
 		RunFrozenUnaffected, RunFrozenBerserkPauses, RunPassengersUntouched, RunDeployReleasesGas,
 		RunHarvesterBackToWork, RunNoTimeNoBerserk, RunIronCurtainNoBerserk, RunSparesWhatGasSpares,
-		RunLiftedSpared, RunLiftedStaysBerserk })
+		RunLiftedSpared, RunLiftedStaysBerserk, RunPicksWithoutPriorities, RunOnHighBridge })
 end

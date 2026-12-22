@@ -102,7 +102,7 @@ its repair building's centre, which a naval yard covers. Every ship (`^Ship`), t
 giant squid now take the engine's `RepairableNear` and wait within reach of an allied yard of any
 side while it repairs them (D-102). The hover transport, a ship in our rules, is repaired the same
 way, on the water or the shore. Scripts keep `OrderRepair(building)`, which gained a twin for
-`RepairableNear`; both share `RepairOrders`. The orders keep upstream's move voice.
+`RepairableNear`; both share `RepairOrders`. The orders keep upstream's voices.
 
 ### The tank bunker
 

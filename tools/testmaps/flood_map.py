@@ -4,18 +4,17 @@ A self-checking test map for a ship needs water under its hull, and the test map
 map, which has none. The tool gives one rectangle of cells a single template (one-cell open water by default)
 and copies every other byte of ``map.bin`` unchanged, the cells' heights included.
 
-    python tools/testmaps/flood_map.py map.bin flooded.bin --rect 2 3 10 9 --template 322
+    python tools/testmaps/flood_map.py map.bin flooded.bin --rect 10 2 18 8 --template 322
 """
 
 from __future__ import annotations
 
-import argparse
 import struct
 import sys
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from map_cells import TILES_OFFSET, MapBinError, cells_count, map_index, read_header, rectangle
+from map_cells import TILES_OFFSET, MapBinError, cells_count, map_index, read_header, rectangle, tool_parser
 
 # The temperate tileset's one-cell open water, which the test maps' tileset has.
 _DEFAULT_TEMPLATE = 322
@@ -47,23 +46,14 @@ def flood(data: bytes, cells: Iterable[tuple[int, int]], template: int) -> bytes
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Flood the rectangle given on the command line; return a process exit code."""
-    parser = argparse.ArgumentParser(
-        prog="flood_map.py", description="Turn a rectangle of an OpenRA map into open water."
-    )
-    parser.add_argument("source", help="the map.bin to read")
-    parser.add_argument("output", help="where to write the flooded map")
-    parser.add_argument(
-        "--rect",
-        nargs=4,
-        metavar=("X0", "Y0", "X1", "Y1"),
-        type=int,
-        required=True,
-        help="the rectangle of cells to flood",
+    parser = tool_parser(
+        "flood_map.py",
+        "Turn a rectangle of an OpenRA map into open water.",
+        "the rectangle of cells to flood",
     )
     parser.add_argument(
         "--template", type=int, default=_DEFAULT_TEMPLATE, help=f"tile template (default {_DEFAULT_TEMPLATE})"
     )
-    parser.add_argument("--dry-run", action="store_true", help="write nothing")
     args = parser.parse_args(argv)
 
     try:

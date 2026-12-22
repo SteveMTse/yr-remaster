@@ -48,7 +48,7 @@
 # whose SpawnGas warhead releases the puffs, and `pulse`, which each puff fires.
 # [[drain]] rows set what a disc's drain takes from the owner of each building of `list` whose section sets the flag
 # `ini`, on its `trait`: money from one that sets the flag `refinery`, at the rate of [`section`]'s `amount` and
-# `interval`, and its power if its `power` isn't negative.
+# `interval`, and its power if its `power` isn't negative. A building that gives neither has `condition` meanwhile.
 
 actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"]
 # A berserk warhead's damage is how long it sends a unit berserk, scaled as damage is (D-120); a cell's
@@ -639,6 +639,15 @@ inherits_if = false
 default = true
 key = "Inherits@uncrushable"
 template = "^Uncrushable"
+
+# The battle fortress crushes even such a soldier, unless his section says that he resists it too.
+[[flag_inherit]]
+ini = "OmniCrushResistant"
+list = "InfantryTypes"
+inherits_if = true
+default = false
+key = "Inherits@omnicrushresistant"
+template = "^OmniCrushResistant"
 
 # The genetic mutator's blast in its explosion mode, the only one built: [SpecialWeapons] names its
 # warhead, whose spread, falloff and Verses it takes, while the original's engine fixes its damage.

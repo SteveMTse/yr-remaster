@@ -1,9 +1,21 @@
+# A parasite's bite kills a soldier outright, whatever its damage is. This takes ten times his strength, so that no rank
+# or crate shields him from it.
+^KillingBite:
+	ValidTargets: Infantry
+	Warhead@kill: HealthPercentageDamage
+		Damage: 1000
+		ValidTargets: Infantry
+		DamageTypes: BulletDeath
+
 # The original gives each side's dog its own weapon only for its projectile's art; the
-# import fills in each one's numbers.
+# import fills in each one's numbers. The killing warhead comes first, so that a bite is one blow: what is dead takes no
+# more.
 GoodTeeth:
+	Inherits@kill: ^KillingBite
 	Inherits: DogJaw
 
 BadTeeth:
+	Inherits@kill: ^KillingBite
 	Inherits: DogJaw
 
 # The terror drone's two weapons (D-047). The rules import fills in the original's numbers for DroneJump, whose name it
@@ -15,16 +27,11 @@ DroneJump:
 	Warhead@1Dam: TargetDamage
 		ValidTargets: Vehicle
 
-# The bite kills outright: ten times the soldier's strength, so that no rank or crate shields him from it.
 DroneBite:
 	Inherits: DroneJump
-	ValidTargets: Infantry
+	Inherits@kill: ^KillingBite
 	Projectile: InstantHit
 	-Warhead@1Dam:
-	Warhead@kill: HealthPercentageDamage
-		Damage: 1000
-		ValidTargets: Infantry
-		DamageTypes: BulletDeath
 
 # The brute's fists: a blow that hits only what it is aimed at, soldiers, vehicles and buildings alike, and kills a
 # soldier with the brute's death animation (D-092). The rules import fills in the original's range, reload, damage and

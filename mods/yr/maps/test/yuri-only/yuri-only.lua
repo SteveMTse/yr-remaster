@@ -20,8 +20,8 @@
      captured-yuri-barracks    Soviet given a captured Yuri barracks: every other type of the Yuri side is still
                                refused, the Yuri engineer among them, and Yuri trained;
      captured-yuri-factory     Soviet, keeping the captured Yuri barracks, given a captured Yuri war factory and tech
-                               centre: the side's buildings, MCV, hover transport and engineer are still refused,
-                               and the light tank, the Mastermind and Yuri Prime built;
+                               centre: the side's buildings, MCV, ships, engineer and virus are still refused, and
+                               the light tank, the Mastermind and Yuri Prime built;
      captured-soviet-barracks  Tester, of the Yuri side, with a captured Soviet barracks: the Soviet dog and engineer
                                are refused, and the conscript and the Yuri engineer trained;
      captured-allied-barracks  that barracks gone and a captured Allied one given: the Allied dog and engineer are
@@ -70,16 +70,16 @@ TesterAlliedBarracksCell = CPos.New(72, 26)
 -- own, in the order of their queues: buildings, defences, vehicles, ships and infantry.
 YuriTypes = {
 	"yapowr", "yabrck", "yarefn", "yaweap", "yagrnd", "napsis", "yatech", "naclon", "yayard",
-	"gafwll", "yapsyt", "yappet", "yagntc",
-	"pcv", "ltnk", "mind", "smin",
-	"yhvr",
-	"init", "ydog", "yadog", "yengineer", "brute"
+	"gafwll", "natbnk", "yaggun", "yapsyt", "yappet", "yagntc",
+	"pcv", "ltnk", "ytnk", "tele", "caos", "mind", "smin", "disk",
+	"yhvr", "bsub",
+	"init", "ydog", "yadog", "yengineer", "brute", "virus"
 }
 
 -- The types of YuriTypes that a captured Yuri war factory and tech centre give their captor, since they ask for no
--- more than those: the light tank and the Mastermind, which the case builds, and the slave miner, which asks for the
--- factory alone, as the light tank does, so isn't tried.
-CapturedFactoryGives = { ltnk = true, mind = true, smin = true }
+-- more than those and the Soviet base's psychic sensor: the light tank and the Mastermind, which the case builds, and
+-- five that ask for the same buildings as one of the two or for the sensor, so aren't tried.
+CapturedFactoryGives = { ltnk = true, ytnk = true, tele = true, caos = true, mind = true, smin = true, disk = true }
 
 -- Enough for every unit a player trains or builds here.
 StartingCash = 20000
@@ -142,9 +142,9 @@ RunCapturedYuriBarracks = function()
 	end)
 end
 
--- Gives Soviet a captured Yuri war factory and tech centre too: the side's buildings, MCV, hover transport and
--- engineer must still be refused, and the light tank, the Mastermind and Yuri Prime, which ask for nothing more than
--- those and the captured barracks, must be built.
+-- Gives Soviet a captured Yuri war factory and tech centre too: the side's buildings, MCV, ships, engineer and virus
+-- must still be refused, and the light tank, the Mastermind and Yuri Prime, which ask for nothing more than those and
+-- the captured barracks, must be built.
 RunCapturedYuriFactory = function()
 	local case = "captured-yuri-factory"
 	local refused = Utils.Where(YuriTypes, function(name) return not CapturedFactoryGives[name] end)

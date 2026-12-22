@@ -1724,6 +1724,14 @@ whether the import gave a soldier the template.
 
 Amended on 19 December 2026 (M5): `GuardRange` now ends at 16 cells, as far as the original
 looks at most (ModEnc).
+A soldier whom vehicles can't crush was proof against the battle fortress too, where the
+original's crushes whatever isn't `OmniCrushResistant` (ModEnc). Every soldier now has a
+second `Crushable`, in the crush class that only the fortress's locomotor names, and a
+second `[[flag_inherit]]` row switches that off by the template `^OmniCrushResistant`. The
+locomotor no longer names the class `infantry`: the engine would tell a soldier in two of
+its classes twice that it comes. An order to move and attack isn't the only one that takes a
+brute to a building without a weapon: the engine guards, and walks to a rally point, by the
+same activity.
 
 ## D-093 — The psychic sensor becomes the Yuri side's radar (2026-12-16, M4)
 Context: upstream's `napsis` is a Soviet building of the Support queue that sees cloaked
@@ -2041,7 +2049,9 @@ Consequences: a beam takes a vehicle a moment later, up to a second on a slow on
 just begun a step. One under repair first waits out the repair's step and leaves the depot,
 where the engine lets no vehicle stay. A frozen, sold or killed vehicle ends the wait as it
 ends a lift. A robot tank without its control centre is lifted too: the engine pauses a drive
-only between two steps, and a paused one still ends once it is cancelled.
+only between two steps, and a paused one still ends once it is cancelled. Only one that loses
+the centre on its way out of the factory is held on the ground and never lifted, since the
+engine pauses that drive where it is; M5 looks at it (`docs/design/m5-skirmish.md`).
 
 ## D-111 — A lifted vehicle hangs where the beam can still fire (2026-12-19, M4)
 Context: a beam holds a vehicle only while its weapon goes on hitting it, and the engine
@@ -2072,10 +2082,10 @@ engine fires at what a weapon's own types take and never asks its warheads.
 `RejectsOrders` of a berserk-able actor that refuses or excepts orders by name off while
 it does, since such an instance lets every other order through (`RejectsOrders.cs:50`):
 the GI's and the guardian GI's deployment ones now also need `!berserk`.
-Rejected: a timer of our own, which only the original's negative damage would need and no
-weapon has; a world order validator, which leaves the cursor offering orders; an engine
-patch to the order check, avoidable; copies of every armament that fire at every
-relationship.
+Rejected: a timer of our own, which only the original's negative damage, by which a hit
+shortens the time, would need; a world order validator, which leaves the cursor offering
+orders; an engine patch to the order check, avoidable; copies of every armament that fire
+at every relationship.
 Consequences: a frozen berserk unit's time runs on, as `ExternalCondition`'s timers do;
 only its attacks and its search for a target pause.
 
@@ -2104,6 +2114,10 @@ damage scaled by `Versus`, but those immune to poison, whose template's target t
 among its `InvalidTargets`.
 Rejected: a spread warhead, which reaches by distance across cell edges and scales by it.
 Consequences: a soldier at the edge of a puff's cell is hurt, and one just outside isn't.
+
+Amended on 19 December 2026 (M5): where a high bridge crosses a cell, the gas hurts only
+whoever is on the surface it lies on, the deck or the ground beneath. The puffs always lay
+on the ground, and a cloud on a bridge hurt whoever stood under it.
 
 ## D-124 — The disc drains from over the building, with a reach of half a cell (2026-12-16, M4)
 Context: the original's drain works only while the disc is over the building's foundation,
@@ -2242,6 +2256,9 @@ show that the imported numbers reach the game.
 Consequences: the combat map's expectations exist only on a Mac with the import. A rules
 break (`combat_breaks.py`) shows that a change of damage, of reload or of armour is
 caught, once a game of the map itself has passed every duel.
+Amended on 20 December 2026 (M5): the formula expects one hit where the weapon's warhead is
+a `Parasite` and the target a soldier, since the original kills that one at once, whatever
+the damage (ModEnc).
 
 ## D-133 — Skirmishes use upstream's maps until M7 imports the original's (2026-12-16, M5)
 Context: PLAN.md's M5 asks for a four-player game with every side, and earlier notes
@@ -2291,6 +2308,34 @@ the row that converts them.
 Consequences: a new kind of row calls `summary.use` where it reads a key, or the diff
 reports the key on every type that has it. A row without a default says only that our
 rules set something where the game's say nothing.
+
+## D-136 — An engine patch keeps units on a high bridge's deck (2026-12-19, M5)
+Context: a high bridge is a movement layer of its own above the ground (the engine's
+`ElevatedBridgeLayer`). Since an upstream fix for subcells on slopes (81bcff0, July 2024)
+`Mobile.SetPosition`, with which every move ends, takes the place of a subcell from the
+ground, whatever layer the cell is on. So a unit crossed a bridge at the deck's height and
+dropped to the ground beneath as it stopped: it was drawn under the bridge, and gas or the
+psychic dominator's wave on the deck, which reach by height, passed it by. The end of a
+leap did the same, and so did a unit that a map or a script sets on the deck. And once units
+stand at the deck's height, nothing there would crush or be crushed any more, as the engine's
+`IsAtGroundLevel` measures from the ground too.
+Upstream's development branch still has the fault (December 2026).
+Decision: patch 0050 gives the engine's `Util` a `CenterOfSubCell` that asks the cell's
+layer, as `BetweenCells` beside it has done all along, and uses it wherever a unit comes to
+rest or is created. `IsAtGroundLevel` takes a layer on which units may rest for the ground.
+And the two layers whose cells a map's rules lay out lay them as they are made, no longer as
+the world loads, when the map's units may come first. What of ours works by area asks
+`Surface` how high a place lies.
+Rejected: a mend in the mod. `SetPosition` isn't virtual, and `Mobile` is every unit's; a
+trait of ours that lifted units back would do so a tick late and fight the next move. Our
+effects alone could tell the deck by the cell's layer, but the unit would still be drawn
+under the bridge. Also that a map's units wait until the layers are laid: they would then
+come after the resources in our mod's world, which would lie under the map's buildings.
+Consequences: the test map `high-bridge` brings units onto a deck in each of these ways and
+has them crush there. Only ground cells are anyone's neighbours for the engine, so a unit on
+a deck still leaves the bridge to board a transport on it, from beneath, and a transport does
+to let its passengers out, which `docs/design/m5-skirmish.md` lists.
+The patch is fit for upstream as it is.
 
 ## D-160 — HD art stays in the game's palettes and file formats (2026-12-19, M6)
 Context: PLAN.md asks M6 to copy how the engine already loads HD art: RGBA PNG sheets

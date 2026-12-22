@@ -30,6 +30,13 @@ bunkertest:
 	RangeMultiplier@bunkered:
 		Modifier: 200
 
+# next-waits' first tank takes seconds to turn about in its bunker, where the second would reach it.
+bunkertest.slow:
+	Inherits: bunkertest
+	Mobile:
+		Speed: 24
+		TurnSpeed: 8
+
 # The tanks outlast every case here.
 htnk:
 	Health:

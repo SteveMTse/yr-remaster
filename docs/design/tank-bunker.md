@@ -45,15 +45,19 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
 - **Leaving.** The vehicle may leave once an order of `LeaveOrders` (move, attack-move, scatter,
   guard, enter a transport, repair, the grinder) comes after its latest order of `StayOrders`
   (attack, force-attack, stop) or into a bunker; an order in neither list, such as a change of
-  stance, changes nothing. Its next move then leaves: the vehicle loses `bunkered`, drives from
-  the bunker's centre to its own cell's centre, and the move takes it out of the building's cells.
-  The engine paths out of a blocked cell next to an open one, which the cell under the centre of a
-  bunker no more than two cells across one way or the other always is, and `TankBunker` refuses a
-  bigger building as the rules load. An order into another bunker leaves this one first. A
-  script's `EnterBunker(bunker)` gives the player's order, and its `LeaveBunker()` leaves and
-  drives out to the nearest free cell. A script's `Move` builds the engine's move activity itself,
-  which no wrapper sees, so it takes the vehicle off the bunker's centre and out, as a chronoshift
-  does.
+  stance, changes nothing. Its next move then leaves: the vehicle loses `bunkered` and drives
+  clear of the bunker, from its centre to the vehicle's own cell's and on to the free cell beside
+  it that lies nearest to where the move goes, and only then begins the move. Nothing cuts that
+  drive short, neither another order nor the stop key, and it doesn't count on the move to take
+  the vehicle out: one to a cell that nothing leads to ends where it begins, and a guard whose
+  charge stands beside the bunker is near enough already. The engine paths out of a blocked cell
+  next to an open one, which the cell under the centre of a bunker no more than two cells across
+  one way or the other always is, and `TankBunker` refuses a bigger building as the rules load.
+  The bunker takes the next vehicle once this one is on the cell beside it. An order into another
+  bunker leaves this one first. A script's `EnterBunker(bunker)` gives the player's order, and its
+  `LeaveBunker()` leaves and drives out to the nearest free cell. A script's `Move` builds the
+  engine's move activity itself, which no wrapper sees, so it takes the vehicle off the bunker's
+  centre and out, as a chronoshift does.
 - **Queued orders.** Orders are read as they come, so the latest decides: a move queued after an
   order into a bunker leaves once the vehicle is in, but one queued between orders into two
   bunkers is dropped in the first. A refused order into a bunker, such as a click on a full one,
@@ -66,7 +70,8 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
 - **The vehicle gone.** A vehicle killed or removed inside leaves the bunker empty; so does one
   moved away from the bunker's centre by anything else, such as a chronoshift.
 - **Held by a temporal beam**, a bunker takes no vehicle in; the vehicle inside keeps its place
-  and its bonuses (D-052). A held vehicle inside neither fires nor leaves, as anywhere.
+  and its bonuses (D-052). A held vehicle inside neither fires nor leaves, as anywhere: told to
+  leave, it stays the bunker's until the beam lets it go.
 - **Which vehicles.** Our rules give the bunkerable template to the vehicles whose rules give them
   a turret and a turreted attack: the Rhino, the Grizzly, the Apocalypse, the Tesla tank, the flak
   track, the IFV, the prism tank, and with the Rhino's rules the Lasher, the gattling tank and the
@@ -84,16 +89,15 @@ player gets it out, is M5's to compare in play (open questions 1 and 2).
 ## How it is drawn
 
 An empty bunker is a plate in the ground, which vehicles drive onto; its walls stand only round a
-vehicle inside, one behind it and one before it. The building's art rules name the parts, which the
-art list (`tools/import/art_sequences.toml`) reads: `BibShape` the plate, `SpecialAnim` the wall that
-rises before the vehicle and `SpecialAnimTwo` the one behind it, each with a `Damaged` twin, and
-`SpecialAnimThree` and `SpecialAnimFour` the same walls sinking.
+vehicle inside, one behind it and one before it. Each part is an animation of its own in the game's
+art, with one for the damaged building beside it; which key of the art rules names which part stands
+in the art list (`tools/import/art_sequences.toml`).
 
 - **The plate** is the building's body (`idle`, `damaged-idle`).
 - **The walls** are two overlays, `WithRaisedOverlay`, on the bunker's `OccupiedCondition`: they rise
   as the vehicle is taken in, stay up while it is there, and sink once it has gone, from whatever
-  height they have reached. The walls that sink are the rising ones played backwards, so
-  `SpecialAnimThree` and `SpecialAnimFour` stay unused.
+  height they have reached: the walls that sink are the rising ones played backwards, so any
+  animations of sinking walls that the art has stay unused.
 - **Depth.** The engine draws by depth as well as by order, and each part has a depth of its own.
   - The plate follows the ground's (`ZRamp: 1`), so whatever drives onto it is drawn over it. So does the
     build-up, which a sale plays backwards: at a building's depth it would hide the vehicle that drives out.
@@ -115,11 +119,19 @@ every side.
 |------|--------------|-----|------|
 | The bunker ordered from a yard | Built and placed as any building of the side | Its rules | `built-at-yard` |
 | A tank ordered into an empty allied bunker | It drives in and sits at the bunker's centre | `EnterBunker` | `enters` |
-| A second tank ordered into it | Refused while the first is in or on its way | The bunker's reservation | `full-refused` |
+| A second tank ordered into it | Refused while the first is in or on its way, and once that leaves, until it has driven clear | The bunker's reservation; `TankBunker` looks at who stands under its centre | `full-refused`, `next-waits` |
 | A vehicle that can't be bunkered, or an enemy's bunker | Refused | The rules; the order's targeter | `not-bunkerable`, `enemy-refused` |
 | Inside, firing at a tank | More damage a hit, hits closer together, and reach beyond its own | The three multipliers on `bunkered` | `reaches-farther`, `fires-harder`, `fires-faster` |
 | Ordered to attack beyond its reach | It stays in, and the attack ends | The move wrapper drops the chase with its attack | `holds-on-attack` |
 | Ordered to move | It leaves, loses the bonuses and moves | `LeaveOrders` | `leaves-on-move` |
+| Ordered to guard a tank beside the bunker | It drives clear, though it was near enough where it was | `LeaveBunker` drives clear before any move | `guard-leaves` |
+| Ordered to a cell that nothing leads to, as one cut off by water | It drives clear, and the move ends there | The same | `cut-off-cell` |
+| Told to stop, or given another order, as it drives out | It ends the drive first | `DriveClear` can't be interrupted | `stopped-on-its-way` |
+| Ordered to move while a temporal beam holds it inside | It keeps its place, and leaves once the beam lets go | `LeaveBunker` waits while `Mobile` is paused | `held-inside` |
+| Units on every cell beside the bunker, its own side's or an enemy's | It drives out once one of them has gone; until then it stays the bunker's, with the bonuses, and another order takes the place of this one | `LeaveBunker` asks them to make way (`WayOut`), which only idle friends do, and looks again every ten ticks | `hemmed-in`, `friends-make-way` |
+| The same, and the bunker is sold, destroyed or taken | It loses the bonuses and waits on its cell; it fires on what it is told to in reach, but drives nowhere until one of them has gone, or, the bunker being gone, the cell is its own | `DriveClear` asks and looks in the same way, and can't be interrupted | `ringed-in-taken`, `held-in-the-ruins` |
+| Every way out closed by buildings | It stays on its cell without the bonuses, and takes the next order, as the one back into the bunker | `DriveClear` ends where no unit stands on a cell that it could go to | `walled-in` |
+| A cliff beside the bunker, on the side of the order | It drives out beside the cliff and round it | `DriveClear` asks whether the step up is one to drive, which the engine's `CanEnterCell` doesn't | `beside-a-cliff` |
 | A script's `LeaveBunker()` | It drives clear of the bunker, which is empty again | `DriveOut` | `script-leaves` |
 | A script's `Move` | It leaves and goes on to the cell; the bunker is empty again | Moved off the bunker's centre | `script-move-leaves` |
 | The bunker destroyed, or sold | The vehicle, unharmed by the release, stays on its cell, or drives out | `INotifyKilled`, `INotifySold` | `bunker-destroyed`, `bunker-sold` |
@@ -180,12 +192,17 @@ every side.
   reservation, a drive to the centre, a turn, the take-in; on the way in it backs out to its cell
   when the bunker can no longer take it or it is canceled. Not the engine's `Enter`, whose last
   step sends the unit back to its cell.
-- **`LeaveBunker`** (`OpenRA.Mods.YR/Activities/LeaveBunker.cs`): the move wrapper's activity.
-- **`DriveClear`** (`OpenRA.Mods.YR/Activities/DriveClear.cs`): the drive out of a bunker that
-  sends its vehicle away. As it starts, it picks the nearest cell, the vehicle's own first, that
-  no building or other immovable actor holds and that the vehicle may stay in, and drives there.
-  The engine's own search for a cell to move to keeps a vehicle on its own cell even when a
-  building holds it, so a vehicle sent out that way would stay in the bunker's cells.
+- **`LeaveBunker`** (`OpenRA.Mods.YR/Activities/LeaveBunker.cs`): the move wrapper's activity,
+  which also sends a vehicle out that a script makes leave. While units hold every cell beside
+  the bunker, it asks them to make way and keeps the vehicle inside. Then it has the vehicle
+  leave the bunker and drives it clear, on the side of where the move goes.
+- **`DriveClear`** (`OpenRA.Mods.YR/Activities/DriveClear.cs`): the drive out of a bunker, which
+  can't be interrupted, and with which a sale or a change of hands sends the vehicle out. From the bunker's centre it goes to the vehicle's own cell's, and from
+  there, unless the vehicle may stay on that, to the free cell beside it nearest to the heading.
+  Where none is free, it asks the units on them to make way (`WayOut`, which both activities
+  use), as a transport asks those on its exits, and waits for one to go; where buildings and the ground hold them all, it ends. The
+  engine's own search for a cell to move to keeps a vehicle on its own cell even when a building
+  holds it, so a vehicle sent out that way would stay in the bunker's cells.
 - **`WithRaisedOverlay`** (`OpenRA.Mods.YR/Traits/Render/WithRaisedOverlay.cs`), on the building: an
   overlay whose `Sequence` plays forwards while the trait is enabled, holds its last frame, and plays
   backwards once it is disabled. `NextStep` decides which way it goes, and is unit-tested.
@@ -209,7 +226,9 @@ every side.
 - **Test map** `tank-bunker`, with the cases above. Its rules fix every number a case counts on:
   the three bonuses, the weapons' damage, reach and reload, the tanks' and the bunker's strength,
   the bunker's size of one cell, the gattling's stages, and the beam's and the controller's
-  weapons.
+  weapons. Upstream's blank map has neither water nor a cliff: `tools/testmaps/flood_map.py` lays the
+  ring of water around `cut-off-cell`'s cell, and `raise_map.py` the ground of `beside-a-cliff`, with
+  `--rect 173 -61 176 -58 --height 4`.
 
 ## Open questions
 
@@ -218,3 +237,5 @@ every side.
 2. How a player gets a vehicle out in the original: a move order, as here, or another command.
 3. ModEnc says that a vehicle with a parasite inside, such as a terror drone, can't enter a bunker.
    Ours takes one, and the drone goes on harming it there.
+4. ModEnc says that a weapon of less than a cell and a half of reach can't attack a vehicle inside.
+   Ours can: a vehicle inside is a target as it is outside.

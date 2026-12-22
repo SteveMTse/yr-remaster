@@ -1,0 +1,29 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, yr|scripts/bridge-test.lua, high-bridge.lua
+	MissionData:
+		Briefing: Regression test for units on the deck of a high bridge. Runs by itself and writes its results to lua.log.
+	# The deck, four steps above the ground, which isn't drawn.
+	ElevatedBridgeLayer:
+	ElevatedBridgePlaceholder:
+		Location: 58,21
+		Orientation: X
+		Length: 14
+		Height: 4
+
+# The soldiers that a tank drives at don't step aside.
+e1:
+	Crushable:
+		WarnProbability: -1
+	Crushable@omni:
+		WarnProbability: -1
+
+# The dog's first bite kills.
+e2:
+	Health:
+		HP: 1
+
+# Not one of our transports lets its passengers out as it is destroyed. The engine can, where the wreck is on the ground.
+htk:
+	Cargo:
+		EjectOnDeath: true

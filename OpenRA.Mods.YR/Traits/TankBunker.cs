@@ -62,7 +62,8 @@ namespace OpenRA.Mods.YR.Traits
 
 		/// <summary>
 		/// Whether the vehicle may drive in now: the bunker is in the world, enabled, not paused and not being sold, no
-		/// vehicle is inside, none but this one has reserved it, and its owner is the vehicle's owner's ally.
+		/// vehicle is inside or has yet to drive clear of it, none but this one has reserved it, and its owner is the
+		/// vehicle's owner's ally.
 		/// </summary>
 		public bool CanTake(Actor self, Actor vehicle)
 		{
@@ -73,7 +74,18 @@ namespace OpenRA.Mods.YR.Traits
 			if (reservedFor != null && reservedFor != vehicle && !reservedFor.IsDead)
 				return false;
 
-			return self.Owner.IsAlliedWith(vehicle.Owner);
+			return self.Owner.IsAlliedWith(vehicle.Owner) && !IsStillLeaving(self, vehicle);
+		}
+
+		// Whether another vehicle that has left still stands on the cell that one inside stands on.
+		static bool IsStillLeaving(Actor self, Actor vehicle)
+		{
+			var world = self.World;
+			foreach (var actor in world.ActorMap.GetActorsAt(world.Map.CellContaining(self.CenterPosition)))
+				if (actor != self && actor != vehicle && actor.Info.HasTraitInfo<BunkerableInfo>())
+					return true;
+
+			return false;
 		}
 
 		/// <summary>Keeps the bunker for the vehicle on its way in; false, and nothing kept, when it can't take it.</summary>
