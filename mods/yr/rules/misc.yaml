@@ -29,3 +29,27 @@ crate.unit:
 yuri.tech.infiltrated:
 	AlwaysVisible:
 	ProvidesPrerequisite:
+
+# Upstream draws this tower in the units' palette, where it is noise. Its art is made for the city's, but that for the
+# urban theatre is the temperate one's.
+^Palettes:
+	PaletteFromFile@temperatetower:
+		Name: tower
+		Tileset: TEMPERATE
+		Filename: citytem.pal
+		ShadowIndex: 1
+	PaletteFromFile@snowtower:
+		Name: tower
+		Tileset: SNOW
+		Filename: citysno.pal
+		ShadowIndex: 1
+	PaletteFromFile@urbantower:
+		Name: tower
+		Tileset: URBAN
+		Filename: citytem.pal
+		ShadowIndex: 1
+
+canewy05:
+	RenderSprites:
+		PlayerPalette:
+		Palette: tower

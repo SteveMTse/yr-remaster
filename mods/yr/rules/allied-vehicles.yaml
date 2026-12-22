@@ -47,11 +47,11 @@ fv:
 	WithVoxelTurret@hitech:
 		RequiresCondition: ifv-tesla || ifv-deso || ifv-demo || ifv-chrono || ifv-guardian || ifv-initiate || ifv-virus
 
-# Robot tank: it has no crew, so it can't be mind-controlled or promoted, and it runs only while its owner has a
-# powered robot control center. Its name, cost, health, armor, speeds and sight are mtnk's until the importer
+# Robot tank: it has no crew, so it can't be mind-controlled, and it runs only while its owner has a powered robot
+# control center. Its name, cost, health, armor, speeds and sight are mtnk's until the importer
 # replaces them with the original's; its gun sits where mtnk's does.
 robo:
-	Inherits: ^UntrainableVehicle
+	Inherits: ^Vehicle
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
 	Tooltip:
 		Name: actor-mtnk.name

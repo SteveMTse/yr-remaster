@@ -12,9 +12,10 @@ Two kinds of art go another way:
 - **Voxels** (vehicles, most aircraft): the engine draws them in 3D. Their lever is the size at
   which it draws them ("The run time").
 - **The interface** (the sidebar's and menus' frames and buttons) is full-colour PNG images, not
-  sprites, and the engine already takes an image of twice the size beside each (`Image2x` in the
-  chrome's YAML). M6b makes the ones that `tools/import/ui_art.py` writes from his files larger
-  in their own colours.
+  sprites. All but two of them, one side's radar insignia and flag, come with upstream's mod at the
+  classic size, so larger ones of those two would only stand out. It stays as it is; the cameos in
+  it are sprites and are made larger. The engine takes an image of twice the size beside each
+  (`Image2x` in the chrome's YAML), should upstream draw them anew.
 
 The art style is Wenbo's call (CLAUDE.md §2), so M6 runs in two parts with a stop between:
 
@@ -39,7 +40,7 @@ The art style is Wenbo's call (CLAUDE.md §2), so M6 runs in two parts with a st
 - **RGBA sprites from PNG sheets** (`PngSheetLoader`), with `PlayerColorShift` for the player's
   colour: the way that HD art in full colour would take.
 
-What it lacks, and M6b must add:
+What it lacks, and patches 0060 and 0061 add:
 
 - **The world is drawn into a buffer of one texel per world pixel** (`Renderer.BeginWorld`), which
   `BeginUI` then stretches over the window. A larger sprite drawn at a smaller scale into that
@@ -96,14 +97,17 @@ content folder.
      player's entries in grey, as the engine reads only their brightness. Each pixel of its picture
      then takes the nearest entry in OkLab (`colour.py`) of the kind that Scale2x gives the pixel.
      A frame with entries of a kind that changes with the theatre goes through the model in the
-     palette of each theatre that draws the file, once for each way that it looks. A pixel then
+     palette of each theatre that draws it, once for each way that it looks. A pixel then
      takes the entry that suits all of them best: the one whose squared distances from their
      pictures add up to the least. By one picture alone, two entries that are alike there but not
      in another theatre would be mixed up.
 5. **Outline.** A sprite has the outline that Scale2x draws, of the entries themselves in the first
    way and of their kinds in the second, so that the two differ by a few pixels at some corners. Art
    that joins its neighbours edge to edge, such as walls and bridges, keeps its classic outline pixel
-   for pixel. Tiles have rules of their own, below.
+   for pixel. A classic shadow ends where the drawing that casts it starts, but the two are separate
+   frames, so rounding the corners of each alone would open holes between them. Where the outline of
+   both together has a pixel that neither has, the one keeps it whose classic pixel lies there. Tiles
+   have rules of their own, below.
 6. **Write** the classic format (`write_shp`, `write_tmp`).
 
 ### Where a larger frame lies
@@ -151,56 +155,87 @@ chunks, because the upscaler loads the GPU that builds, games and the local mode
 no run has an option to try failed files again: every chunk would try the same ones and get no
 farther.
 
+With several workers, one run makes as many files at once, each in a process of its own, while the
+one that started them alone writes the files and the notes. Several runs that share the files would
+each need notes of its own, and a file that moved from one to another would be made again.
+However many work, only one upscaler runs at a time for one `--out` folder, also while the program of
+a killed worker still ends its file, and it takes a picture apart into tiles of 100 pixels: so it held
+at most 2 GiB in the runs over all the art (natural 0.2 GiB, crisp 1.96 GiB; ×2, 21 December). Most of a
+file's time goes into finding each pixel's palette entry again, on the CPU, so the others are seldom
+kept waiting.
+
 A file that is cut short while it is written leaves the old one whole, and a file counts as made only
 once it has its name. So whatever cuts a run short, no file ever counts as made from another source
 or recipe than its own. Two runs at once would each lose what the other noted, so the second is
 refused, by a lock that Windows doesn't have: the batch runs on the Mac. A job that would write over
 any job's source, or where git could track the HD file, is refused before the first one starts.
 
-M6b writes its list of jobs. `art_files.py` lists the files that the mod's sequences and tilesets
-name. Which palettes a file is drawn with, and whether it must keep its outline, stands in the
-traits that use it and not in the sequences, so a small committed table says it.
+`make_hd_art.py` writes the list of jobs, from what the mod itself says (D-165). Which palettes a file
+is drawn with, whether it belongs to a unit or a building, and whether it must keep its outline stand
+in the traits, projectiles and warheads that draw it, not in the sequences. The engine marks their
+fields that name a sequence and those that name a palette, for its own checks of the rules, so a
+utility command (`--list-art-palettes`, `ArtPalettes.cs`) reads them all and writes a line for every
+use of every file. A field that names a sequence takes the palette field named like it (its own
+name with `Palette` in place of `Sequence`), or like the field that names the sequence's image, or
+else the one called just `Palette`; where that says nothing, the art is in the palette of the actor's
+image. A few fields of the engine's follow no such rule and are listed. So are the smudges, whose layer draws
+every sequence of an image that no mark names. A file that nothing draws in a palette of the game's
+files stays classic, as does one of the engine's own in another format, and the tool names them.
 
-The natural style has a job for every file. The crisp one has jobs only for what it draws in its
-own way: the images of units and buildings, with the animations that belong to them. The ground and
-what lies or grows on it (ore, rocks, trees), the effects and the cameos are the natural style's in
-both, so they are made once and look the same.
+The sequences do say which frames of a file they draw, and each line has them. A building and its
+rubble lie in one file, each for a palette of its own, and in the other's both are noise. So a frame is
+made in the palettes of the lines that have it alone. One that no line has is made in all the file's.
+A sequence that no mark names but whose name ends like another's, as `damaged-idle` does, is played in
+that one's place, and so in its palettes. A trait that names a sequence only to count its facings
+draws nothing, so it is left out. An infantryman's deaths are drawn in two palettes by a trait each, which
+name them by one prefix and tell them apart by the kinds of damage, so those are read too.
+
+The sources and palettes are extracted again for every run, so that a file counts as made only from
+what the game has now. Installing asks the same: it takes the files that the notes call made from
+today's sources, and refuses to empty the content folder where there are none. What is only still to be
+made again stays installed as it was, since a tileset that lacks one file is classic altogether.
+
+The natural style has a job for every other file. The crisp one has jobs only for what it draws in
+its own way: the images of units and buildings, with the animations that belong to them. The ground
+and what lies or grows on it (ore, rocks, trees), the effects and the cameos are the natural style's
+in both, so they are made once and look the same.
 
 ## The run time
 
-M6b builds this. Each engine patch gets its own decision then.
-
 - **Files:** an HD file has its classic file's name with its style and scale, for example
   `gi@2x.shp` in the natural style and `gi@crisp2x.shp` in the crisp one, in a package of its
-  own, which `mod.yaml` mounts if it exists. No two files share a name, so no order of packages
-  decides which one is seen. A file that the crisp style lacks is taken from the natural one.
-- **The world's render scale** (engine patch 0060): the world buffer gets *S* texels each way for
-  a pixel of the world. `SetMaximumViewportSize` makes it *S* times as large, and everything that
-  divides by `WorldDownscaleFactor` multiplies by *S*: `BeginWorld`, the scissors and the chrono
-  vortex. The vortex's shader also moves its sample by a number of texels, which grows with *S*;
-  no mod of ours shows it. The passes over the whole picture (`RenderPostProcessPassBase`) read the
-  buffer texel for texel and need no change. *S* is capped so that the buffer fits a texture (16,384
-  texels on Metal), and falls back to 1 before `WorldDownscaleFactor` grows. With classic art it
-  is 1 and nothing changes. Any mod with art above the classic resolution needs this, so it is
-  written for upstream.
-- **Sprites:** a sequence class of ours, a subclass of the mod's `TilesetSpecificSpriteSequence`.
-  With HD on, and an HD file for every file that a sequence names, it loads those and gives the
-  sprites a scale of 1/*S* and 1/*S* of their offsets. That also serves the code that ignores a
-  sequence's `Scale`: cameos, bridges, placement previews, parachutes and pips. The depth sprite's
-  rectangle is the classic one's. A small patch (0061) lets a sprite keep its own scale where the
-  engine drops it, and counts a sequence's bounds in pixels of the world. The loader's
-  `IndexedSheetSize` grows with *S*, so that every frame fits its sheet as it does today.
-- **Terrain:** `TerrainRenderer` builds its tile cache anew for every map, from the names in the
-  tileset. The same patch lets the cache take the HD files of those names at 1/*S*. It takes them
-  only if every file of the tileset has one: a classic tile among larger ones keeps its coarse
+  own (`Content/yr-hd`), which `mod.yaml` mounts if it exists. No two files share a name, so no order
+  of packages decides which one is seen. A file that the crisp style lacks is taken from the natural
+  one. `WorldArtwork` (a section of `mod.yaml`) lists the styles and the resolution *S*.
+- **The world's render scale** (engine patch 0060, D-163): the world buffer gets *S* texels each way
+  for a pixel of the world, and everything that divides by `WorldDownscaleFactor` multiplies by *S*:
+  `BeginWorld`, the scissors and the chrono vortex, whose shader shifts the picture by so many pixels
+  of the world and so gets *S* too, in both renderers. The passes over the whole picture
+  (`RenderPostProcessPassBase`) read the buffer texel for texel and need no change. A viewport too
+  large for a buffer of 16,384 texels at *S* falls back to half of it, down to 1, before
+  `WorldDownscaleFactor` grows. With classic art *S* is 1 and nothing changes. The world actor's
+  `RendersWorldArtwork` sets it and puts it back.
+- **Sprites:** `LargerSpriteSequence`, a subclass of M7's `TheaterSpriteSequence`, loads the HD file
+  of every classic file that has one, after the theater's own file is found. Patch 0061 (D-164) lets a sequence say how many
+  texels its file has for a pixel of the world. The engine then gives the sprites a scale of 1/*S* and
+  1/*S* of their offsets, and counts their depth rectangle and bounds in pixels of the world. That also
+  serves the code that ignores a sequence's `Scale`: cameos, bridges, placement previews, parachutes
+  and pips. It is decided file by file: a sequence that combines several may have a classic one among
+  them, as each covers the same pixels of the world in either size. `IndexedSheetSize` grows with
+  *S*, so that every frame fits its sheet as it does today. A map may bring files of its own under the
+  names of the game's; those are drawn as the map has them, since the HD file was made from another.
+- **Terrain:** `LargerTerrain` hands the tile cache the HD files at 1/*S*, by the same patch. It takes
+  them only if every file of the tileset has one: a classic tile among larger ones keeps its coarse
   steps, which they leave to finer ones, so gaps would open around it. A terrain layer takes at
   most eight sheets, so *S* can grow no farther than a tileset's memory below allows.
 - **The setting** has three values: classic, natural (the default once the files are there) and
   crisp. It stands beside the engine's graphics settings, whose sections are fixed, so patch 0060
-  adds it. It takes effect at the next map, when the sequences and tiles are built, so only one
-  style is in memory at a time. The log names every file that stays classic.
-- **Voxels:** `ModelRenderer` draws them at one texel per world pixel. Drawn at *S*, they would
-  gain detail without any files, so M6b tries it.
+  adds the field; a logic of ours (`WorldArtworkSettingsLogic`) adds the dropdown, on the mod's copy of
+  the display panel. It takes effect at the next map, when the sequences and tiles are built, so only
+  one style is in memory at a time.
+- **Voxels:** `ModelRenderer` draws them at *S* texels for a pixel of the world, so they gain detail
+  without any files. Their depths stay those of the classic size, or a large model's would leave the
+  range that the depth buffer has.
 
 ## Memory
 
@@ -217,7 +252,10 @@ for the classic sprites. For the `yr` mod:
 A map has the sprites and one tileset's terrain in memory. In full colour, by the estimate that
 M6 first made for it, the same sprites would take 1,984 MiB at ×2 and 7,936 at ×4, and the terrain
 256 to 320 MiB at ×2 and 704 to 960 at ×4.
-M6b measures the real figures on one map, with the Metal device's `currentAllocatedSize`.
+Metal's own count (`currentAllocatedSize`, the most at the end of a frame) for the whole game on the
+scene of the `render-parity` map, which adds the world's buffers and what the driver keeps, is about
+600 MiB at ×1, 1,550 at ×2 and 5,300 at ×4 (M6b's report has the runs). ×4 is left out for that: the
+art of ×2 has as many texels as a window at twice the zoom shows.
 
 The engine doesn't check that a frame fits its sheet and would write outside its texture, so the
 tool refuses such art.
@@ -268,6 +306,7 @@ tool refuses such art.
 | A frame without pixels | stays empty, in its place | `test_enlarge.py` |
 | A frame of shadow alone | no model sees it; Scale2x draws its outline | `test_hd_methods.py` |
 | The same drawing cropped in another way | has the same outline | `test_enlarge.py` (every crop of one) |
+| A drawing that meets its shadow | no hole opens between the two | `test_enlarge.py` (drawn by chance, too) |
 | A cameo, which fills its canvas | keeps its corners | `test_enlarge.py` |
 | A frame or a canvas of an odd size | padded like the engine's, then enlarged | `test_enlarge.py` (the engine's rule, for every place and size) |
 | The player's entries beside others | each keeps its place, and no colour runs from one into the other | `test_hd_methods.py`, `test_entries.py` |
@@ -281,8 +320,20 @@ tool refuses such art.
 | A missing program, a full disk, a source that can't be read | the run ends, and the next one goes on from there | `test_batch.py` |
 | A batch cut short | resumes; a file made from another source or recipe is made again, also where the cut came between the file and its note | `test_batch.py`, `test_output_paths.py` |
 | Two jobs that would write one file, a job that would write over a source or where git tracks files | refused before the run starts | `test_batch.py` |
+| Several workers, one of which fails | the same files as with one; what ends a run ends them all | `test_batch.py` |
+| A worker that is killed | ends the run and the other workers; the run names the files that were at work or waiting for it | `test_batch.py` |
+| A run that is killed | its workers end with it | `test_batch.py` |
+| An upscaler's program whose worker is killed | ends with its file, and the next upscaler waits for that; the folder with its pictures stays in `work/` | `test_upscale.py` |
+| An upscaler that hangs after its worker was killed | the files that wait for it fail after an hour, and three of them end the batch | `test_upscale.py`, `test_batch.py` |
+| A file that changed since it was made | made again by the next run; not installed before | `test_make_hd_art.py`, `test_batch.py` |
 | A second run while one is at work | refused; the first goes on | `test_batch.py` |
 | A frame larger than a sheet | refused | `test_sheet_memory.py` |
+| A file without a palette of the game's files | stays classic; the tool counts it | `test_make_hd_art.py` |
+| A building and its rubble in one file, in different palettes | each frame is made in its own | `ArtPalettesTest.cs`, `test_make_hd_art.py` |
+| A tileset that lacks one HD file | all of its tiles stay classic, and the log says so | `LargerTerrainTest.cs` |
+| A larger sprite that is flipped, combined, moved or padded, or that has depths | takes the classic one's place | `LargerSpriteSequenceTest.cs` |
+| A map with a file of its own | drawn as the map has it | `LargerSpriteSequenceTest.cs` |
+| A style that isn't there, or no HD files at all | another style that is there, or classic art | `WorldArtworkTest.cs` |
 
 ## Interfaces (Python)
 
@@ -294,11 +345,14 @@ entries.file_colours(palettes, *, remap, shadow) -> Colours
 entries.Colours.views(kinds) -> tuple[Palette, ...]
 entries.EntryFinder(colours).find(pictures, kinds) -> bytes
 enlarge.Upscaler = Callable[[Sequence[Picture], int], list[bytes]]
-enlarge.enlarge_sprite(frames, scale, upscale, *, hard_edges=False) -> list[ShpFrame]
+enlarge.enlarge_sprite(frames, scale, upscale, *, hard_edges=False, shadow=()) -> list[ShpFrame]
 enlarge.enlarge_template(template, scale, upscale) -> TmpTemplate
 hd_methods.scale2x                                 hd_methods.RealEsrgan(model, colours, binary, workdir)
-batch.run(jobs, make, state_dir, *, recipe, limit) -> BatchReport
+batch.run(jobs, make, state_dir, *, recipe, limit, workers) -> BatchReport
+batch.standing(jobs, state_dir, *, recipe) -> Standing
 batch.forget_failures(state_dir)
+make_hd_art.drawn_files(listing) -> tuple[list[DrawnFile], list[str]]
+make_hd_art.install(made, left, content, ending, *, dry_run) -> tuple[int, int]
 ```
 
 ## Delegation

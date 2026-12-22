@@ -97,3 +97,8 @@ brute:
 		Filename: brutdie.shp
 		Length: *
 		Tick: 80
+
+# The same in every theatre, though its image has other art in the snow (defaults.yaml).
+ptroop:
+	muzzle:
+		TilesetFilenames:

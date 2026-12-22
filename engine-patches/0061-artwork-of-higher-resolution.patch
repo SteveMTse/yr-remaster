@@ -1,0 +1,311 @@
+Lets a mod draw its sprites and tiles from artwork of a higher resolution (D-164).
+
+A sprite has a scale, but the code that makes one sprite from another dropped it, and a
+sequence's bounds counted texels as pixels of the world. Both now go by the size that the
+sprite has in the world. A sequence class can say how many texels each of its files has
+for a pixel of the world, and a class of terrain can name other files for its tiles, with
+the same number. Offsets, depths and bounds stay those of the classic artwork. And a
+sequence class can tell from the cache's file system whether a map has a file of its own.
+
+A sprite's secondary data was looked up by the size of the primary sheet, which is only
+right as long as all sheets are of one size.
+
+--- a/OpenRA.Game/Graphics/Sprite.cs
++++ b/OpenRA.Game/Graphics/Sprite.cs
+@@ -23,6 +23,7 @@
+ 		public readonly float ZRamp;
+ 		public readonly float3 Size;
+ 		public readonly float3 Offset;
++		public readonly float Scale;
+ 		public readonly float Top, Left, Bottom, Right;
+ 
+ 		public Sprite(Sheet sheet, Rectangle bounds, TextureChannel channel, float scale = 1)
+@@ -35,6 +36,7 @@
+ 			Offset = offset;
+ 			ZRamp = zRamp;
+ 			Channel = channel;
++			Scale = scale;
+ 			Size = scale * new float3(bounds.Size.Width, bounds.Size.Height, bounds.Size.Height * zRamp);
+ 			BlendMode = blendMode;
+ 
+@@ -58,15 +60,15 @@
+ 		public readonly float SecondaryTop, SecondaryLeft, SecondaryBottom, SecondaryRight;
+ 
+ 		public SpriteWithSecondaryData(Sprite s, Sheet secondarySheet, Rectangle secondaryBounds, TextureChannel secondaryChannel)
+-			: base(s.Sheet, s.Bounds, s.ZRamp, s.Offset, s.Channel, s.BlendMode)
++			: base(s.Sheet, s.Bounds, s.ZRamp, s.Offset, s.Channel, s.BlendMode, s.Scale)
+ 		{
+ 			SecondarySheet = secondarySheet;
+ 			SecondaryBounds = secondaryBounds;
+ 			SecondaryChannel = secondaryChannel;
+-			SecondaryLeft = (float)Math.Min(secondaryBounds.Left, secondaryBounds.Right) / s.Sheet.Size.Width;
+-			SecondaryTop = (float)Math.Min(secondaryBounds.Top, secondaryBounds.Bottom) / s.Sheet.Size.Height;
+-			SecondaryRight = (float)Math.Max(secondaryBounds.Left, secondaryBounds.Right) / s.Sheet.Size.Width;
+-			SecondaryBottom = (float)Math.Max(secondaryBounds.Top, secondaryBounds.Bottom) / s.Sheet.Size.Height;
++			SecondaryLeft = (float)Math.Min(secondaryBounds.Left, secondaryBounds.Right) / secondarySheet.Size.Width;
++			SecondaryTop = (float)Math.Min(secondaryBounds.Top, secondaryBounds.Bottom) / secondarySheet.Size.Height;
++			SecondaryRight = (float)Math.Max(secondaryBounds.Left, secondaryBounds.Right) / secondarySheet.Size.Width;
++			SecondaryBottom = (float)Math.Max(secondaryBounds.Top, secondaryBounds.Bottom) / secondarySheet.Size.Height;
+ 		}
+ 	}
+ 
+--- a/OpenRA.Game/Graphics/SpriteCache.cs
++++ b/OpenRA.Game/Graphics/SpriteCache.cs
+@@ -22,8 +22,11 @@
+ 	public sealed class SpriteCache : IDisposable
+ 	{
+ 		public readonly Dictionary<SheetType, SheetBuilder> SheetBuilders;
++
++		/// <summary>Where the sprites are read from: a map, for one that has files of its own.</summary>
++		public readonly IReadOnlyFileSystem FileSystem;
++
+ 		readonly ISpriteLoader[] loaders;
+-		readonly IReadOnlyFileSystem fileSystem;
+ 
+ 		readonly Dictionary<
+ 			int,
+@@ -45,7 +48,7 @@
+ 				{ SheetType.BGRA, new SheetBuilder(SheetType.BGRA, bgraSheetSize, bgraSheetMargin) }
+ 			};
+ 
+-			this.fileSystem = fileSystem;
++			FileSystem = fileSystem;
+ 			this.loaders = loaders;
+ 		}
+ 
+@@ -75,7 +78,7 @@
+ 
+ 		public ISpriteFrame[] LoadFramesUncached(string filename)
+ 		{
+-			return GetFrames(fileSystem, filename, loaders);
++			return GetFrames(FileSystem, filename, loaders);
+ 		}
+ 
+ 		public void LoadReservations(ModData modData)
+@@ -90,7 +93,7 @@
+ 			foreach (var (filename, tokens) in reservationsByFilename)
+ 			{
+ 				modData.LoadScreen?.Display();
+-				var loadedFrames = GetFrames(fileSystem, filename, loaders);
++				var loadedFrames = GetFrames(FileSystem, filename, loaders);
+ 				foreach (var token in tokens)
+ 				{
+ 					if (spriteReservations.TryGetValue(token, out var rs))
+--- a/OpenRA.Mods.Common/Graphics/DefaultSpriteSequence.cs
++++ b/OpenRA.Mods.Common/Graphics/DefaultSpriteSequence.cs
+@@ -98,6 +98,7 @@
+ 			public float ZRamp;
+ 			public BlendMode BlendMode;
+ 			public int[] Frames;
++			public int Resolution;
+ 		}
+ 
+ 		protected readonly struct ReservationInfo
+@@ -107,15 +108,19 @@
+ 			public readonly int[] Frames;
+ 			public readonly MiniYamlNode.SourceLocation Location;
+ 
+-			public ReservationInfo(string filename, int[] loadFrames, int[] frames, MiniYamlNode.SourceLocation location)
+-				: this(filename, loadFrames?.ToList(), frames, location) { }
++			/// <summary>The number of texels that the file has for each pixel of the world, in each direction.</summary>
++			public readonly int Resolution;
+ 
+-			public ReservationInfo(string filename, List<int> loadFrames, int[] frames, MiniYamlNode.SourceLocation location)
++			public ReservationInfo(string filename, int[] loadFrames, int[] frames, MiniYamlNode.SourceLocation location, int resolution = 1)
++				: this(filename, loadFrames?.ToList(), frames, location, resolution) { }
++
++			public ReservationInfo(string filename, List<int> loadFrames, int[] frames, MiniYamlNode.SourceLocation location, int resolution = 1)
+ 			{
+ 				Filename = filename;
+ 				LoadFrames = loadFrames;
+ 				Frames = frames;
+ 				Location = location;
++				Resolution = resolution;
+ 			}
+ 		}
+ 
+@@ -468,7 +473,8 @@
+ 							FlipY = subFlipY ^ flipY,
+ 							BlendMode = blendMode,
+ 							ZRamp = zRamp,
+-							Frames = f.Frames
++							Frames = f.Frames,
++							Resolution = f.Resolution
+ 						});
+ 					}
+ 				}
+@@ -486,6 +492,7 @@
+ 						BlendMode = blendMode,
+ 						ZRamp = zRamp,
+ 						Frames = f.Frames,
++						Resolution = f.Resolution,
+ 					});
+ 				}
+ 			}
+@@ -511,17 +518,21 @@
+ 					if (s == null)
+ 						return null;
+ 
+-					var dx = r.Offset.X + (r.FlipX ? -s.Offset.X : s.Offset.X);
+-					var dy = r.Offset.Y + (r.FlipY ? -s.Offset.Y : s.Offset.Y);
+-					var dz = r.Offset.Z + s.Offset.Z + r.ZRamp * dy;
+-					var sprite = new Sprite(s.Sheet, FlipRectangle(s.Bounds, r.FlipX, r.FlipY), r.ZRamp, new float3(dx, dy, dz), s.Channel, r.BlendMode);
++					// The rest of the sequence counts in pixels of the world, whatever the resolution of the artwork
++					var spriteScale = s.Scale / r.Resolution;
++					var spriteOffset = 1f / r.Resolution * s.Offset;
++					var dx = r.Offset.X + (r.FlipX ? -spriteOffset.X : spriteOffset.X);
++					var dy = r.Offset.Y + (r.FlipY ? -spriteOffset.Y : spriteOffset.Y);
++					var dz = r.Offset.Z + spriteOffset.Z + r.ZRamp * dy;
++					var sprite = new Sprite(
++						s.Sheet, FlipRectangle(s.Bounds, r.FlipX, r.FlipY), r.ZRamp, new float3(dx, dy, dz), s.Channel, r.BlendMode, spriteScale);
+ 					if (depthSprite == null)
+ 						return sprite;
+ 
+-					var cw = (depthSprite.Bounds.Left + depthSprite.Bounds.Right) / 2 + (int)(s.Offset.X + depthSpriteOffset.X);
+-					var ch = (depthSprite.Bounds.Top + depthSprite.Bounds.Bottom) / 2 + (int)(s.Offset.Y + depthSpriteOffset.Y);
+-					var w = s.Bounds.Width / 2;
+-					var h = s.Bounds.Height / 2;
++					var cw = (depthSprite.Bounds.Left + depthSprite.Bounds.Right) / 2 + (int)(spriteOffset.X + depthSpriteOffset.X);
++					var ch = (depthSprite.Bounds.Top + depthSprite.Bounds.Bottom) / 2 + (int)(spriteOffset.Y + depthSpriteOffset.Y);
++					var w = (int)(spriteScale * s.Bounds.Width) / 2;
++					var h = (int)(spriteScale * s.Bounds.Height) / 2;
+ 
+ 					return new SpriteWithSecondaryData(sprite, depthSprite.Sheet, Rectangle.FromLTRB(cw - w, ch - h, cw + w, ch + h), depthSprite.Channel);
+ 				});
+@@ -572,7 +583,7 @@
+ 			return new Rectangle(
+ 				(int)(sprite.Offset.X - sprite.Size.X / 2),
+ 				(int)(sprite.Offset.Y - sprite.Size.Y / 2),
+-				sprite.Bounds.Width, sprite.Bounds.Height);
++				(int)sprite.Size.X, (int)sprite.Size.Y);
+ 		}
+ 
+ 		public Sprite GetSprite(int frame)
+--- a/OpenRA.Mods.Common/Terrain/DefaultTerrain.cs
++++ b/OpenRA.Mods.Common/Terrain/DefaultTerrain.cs
+@@ -64,6 +64,16 @@
+ 		}
+ 	}
+ 
++	/// <summary>The files that a tileset's templates are drawn from.</summary>
++	public class TileArtwork
++	{
++		/// <summary>The number of texels that the files have for each pixel of the world, in each direction.</summary>
++		public virtual int Resolution => 1;
++
++		/// <summary>The file to load in place of <paramref name="image"/>, which a template names.</summary>
++		public virtual string Filename(string image) { return image; }
++	}
++
+ 	public class DefaultTerrain : ITemplatedTerrainInfo, ITerrainInfoNotifyMapCreated
+ 	{
+ 		public readonly string Name;
+@@ -119,6 +129,11 @@
+ 				.Select(y => (TerrainTemplateInfo)new DefaultTerrainTemplateInfo(this, y)).ToDictionary(t => t.Id);
+ 		}
+ 
++		/// <summary>
++		/// Chooses the artwork for a new set of tile sprites. Mods can override this to offer the same tiles in several resolutions.
++		/// </summary>
++		public virtual TileArtwork SelectArtwork(IReadOnlyFileSystem fileSystem) { return new TileArtwork(); }
++
+ 		public TerrainTypeInfo this[byte index] => TerrainInfo[index];
+ 
+ 		public byte GetTerrainIndex(string type)
+--- a/OpenRA.Mods.Common/Terrain/DefaultTileCache.cs
++++ b/OpenRA.Mods.Common/Terrain/DefaultTileCache.cs
+@@ -48,6 +48,8 @@
+ 			// Seeded like World.LocalRandom, so that DebugSettings.ReproducibleCosmetics reproduces the tile variants.
+ 			random = new MersenneTwister(Game.CosmeticRandom.Next());
+ 
++			var artwork = terrainInfo.SelectArtwork(Game.ModData.DefaultFileSystem);
++			var scale = 1f / artwork.Resolution;
+ 			var frameCache = new FrameCache(Game.ModData.DefaultFileSystem, Game.ModData.SpriteLoaders);
+ 			foreach (var t in terrainInfo.Templates)
+ 			{
+@@ -56,7 +58,7 @@
+ 
+ 				for (var ii = 0; ii < templateInfo.Images.Length; ii++)
+ 				{
+-					var i = templateInfo.Images[ii];
++					var i = artwork.Filename(templateInfo.Images[ii]);
+ 
+ 					ISpriteFrame[] allFrames;
+ 					ISpriteFrame[] depthFrames = null;
+@@ -69,7 +71,7 @@
+ 						}
+ 						catch (FileNotFoundException)
+ 						{
+-							onMissingImage(t.Key, i);
++							onMissingImage(t.Key, templateInfo.Images[ii]);
+ 							continue;
+ 						}
+ 					}
+@@ -78,7 +80,7 @@
+ 
+ 					if (terrainInfo.EnableDepth && templateInfo.DepthImages != null && templateInfo.DepthImages.Length == templateInfo.Images.Length)
+ 					{
+-						var di = templateInfo.DepthImages[ii];
++						var di = artwork.Filename(templateInfo.DepthImages[ii]);
+ 						if (onMissingImage != null)
+ 						{
+ 							try
+@@ -87,7 +89,7 @@
+ 							}
+ 							catch (FileNotFoundException)
+ 							{
+-								onMissingImage(t.Key, di);
++								onMissingImage(t.Key, templateInfo.DepthImages[ii]);
+ 								continue;
+ 							}
+ 						}
+@@ -111,10 +113,10 @@
+ 						// The internal z axis is inverted from expectation (negative is closer)
+ 						var zOffset = tile != null ? -tile.ZOffset : 0;
+ 						var zRamp = tile != null ? tile.ZRamp : 1f;
+-						var offset = new float3(f.Offset, zOffset);
++						var offset = new float3(scale * f.Offset, zOffset);
+ 						var type = SheetBuilder.FrameTypeToSheetType(f.Type);
+ 
+-						var s = sheetBuilders[type].Allocate(f.Size, zRamp, offset);
++						var s = sheetBuilders[type].Allocate(f.Size, zRamp, offset, scale);
+ 						OpenRA.Graphics.Util.FastCopyIntoChannel(s, f.Data, f.Type);
+ 
+ 						if (terrainInfo.EnableDepth)
+@@ -134,7 +136,7 @@
+ 
+ 				// Ignore the offsets baked into R8 sprites
+ 				if (terrainInfo.IgnoreTileSpriteOffsets)
+-					allSprites = allSprites.Select(s => new Sprite(s.Sheet, s.Bounds, s.ZRamp, new float3(float2.Zero, s.Offset.Z), s.Channel, s.BlendMode));
++					allSprites = allSprites.Select(s => new Sprite(s.Sheet, s.Bounds, s.ZRamp, new float3(float2.Zero, s.Offset.Z), s.Channel, s.BlendMode, s.Scale));
+ 
+ 				if (onMissingImage != null && variants.Count == 0)
+ 					continue;
+--- a/OpenRA.Mods.Common/Traits/Buildings/Bridge.cs
++++ b/OpenRA.Mods.Common/Traits/Buildings/Bridge.cs
+@@ -243,11 +243,11 @@
+ 			foreach (var kv in footprint)
+ 			{
+ 				var xy = wr.ScreenPxPosition(wr.World.Map.CenterOfCell(kv.Key));
+-				var size = terrainRenderer.TileSprite(new TerrainTile(template, kv.Value)).Bounds.Size;
++				var size = terrainRenderer.TileSprite(new TerrainTile(template, kv.Value)).Size;
+ 
+ 				// Add an extra pixel padding to avoid issues with odd-sized sprites
+-				var halfWidth = size.Width / 2 + 1;
+-				var halfHeight = size.Height / 2 + 1;
++				var halfWidth = (int)size.X / 2 + 1;
++				var halfHeight = (int)size.Y / 2 + 1;
+ 
+ 				yield return Rectangle.FromLTRB(
+ 					xy.X - halfWidth,
+--- a/OpenRA.Mods.D2k/Traits/World/BuildableTerrainLayer.cs
++++ b/OpenRA.Mods.D2k/Traits/World/BuildableTerrainLayer.cs
+@@ -111,7 +111,7 @@
+ 					{
+ 						// Terrain tiles define their origin at the topleft
+ 						var s = terrainRenderer.TileSprite(tile.Value);
+-						var ss = new Sprite(s.Sheet, s.Bounds, s.ZRamp, float2.Zero, s.Channel, s.BlendMode);
++						var ss = new Sprite(s.Sheet, s.Bounds, s.ZRamp, float2.Zero, s.Channel, s.BlendMode, s.Scale);
+ 						render.Update(kv.Key, ss, paletteReference);
+ 					}
+ 					else

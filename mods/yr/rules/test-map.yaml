@@ -7,6 +7,10 @@ World:
 
 Player:
 	-ConquestVictoryConditions:
+	# A game that is over goes on for this many milliseconds of the clock, 1500 by default, and its scripts with it: 37
+	# ticks in a window, hundreds without one. With any wait a script could finish in one of the two runs alone.
+	MissionObjectives:
+		GameOverDelay: 0
 	Shroud:
 		FogCheckboxEnabled: False
 		FogCheckboxLocked: True

@@ -209,7 +209,7 @@ namespace OpenRA.Platforms.Metal
 			NativeMethods.Present(Handle);
 
 			// The GPU finishes a frame after it is presented, so this is the last frame it has finished.
-			NativeMethods.ContextStats(Handle, out var stats);
+			var stats = NativeMethods.ContextStats(Handle);
 			gpuTime.Val = stats.GpuMilliseconds;
 			drawableWait.Val = stats.DrawableWaitMilliseconds;
 			gpuWait.Val = stats.GpuWaitMilliseconds;
@@ -299,8 +299,9 @@ namespace OpenRA.Platforms.Metal
 
 			// Tells a game whose window was never seen, behind a locked screen or on a sleeping display, from one that
 			// drew to the screen: a run that measures or validates the window's pass needs the latter.
-			NativeMethods.ContextStats(Handle, out var stats);
+			var stats = NativeMethods.ContextStats(Handle);
 			Log.Write("graphics", $"Metal: {stats.ShownFrames} of {stats.Frames} frames were shown in the window");
+			Log.Write("graphics", $"Metal: at most {stats.PeakAllocatedBytes >> 20} MiB were allocated at the end of a frame");
 
 			NativeMethods.ContextDestroy(Handle);
 

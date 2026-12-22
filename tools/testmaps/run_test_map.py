@@ -21,10 +21,14 @@ content installed in the player's OpenRA folder and starts from a copy of the pl
 prompts they answered stay answered. Everything the game writes, its settings, logs and replays
 included, stays there: a run never changes the player's own settings.
 
+``--headless`` plays the same game without a window, a picture or a sound, as fast as its ticks can be
+worked out: see ``headless.py``. Nothing is drawn, so a mistake in the code that draws stays hidden.
+
 The launcher needs ``dotnet`` on ``PATH``, as ``make`` does.
 
-Exit codes: 0 when every run passed, 1 otherwise, and 2 without running anything when the launcher
-or ``dotnet`` is missing, no game content is installed, or a yr game was already running.
+Exit codes: 0 when every run passed, 1 otherwise, and 2 without running anything when the launcher,
+``dotnet`` or the headless platform is missing, the mod's manifest isn't one that ``headless.py`` can
+shorten the ticks in, no game content is installed, or a yr game was already running.
 """
 
 from __future__ import annotations
@@ -40,11 +44,18 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import BinaryIO, Protocol
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import headless
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 LAUNCHER = REPO / "launch-game.sh"
+MOD = REPO / "mods" / "yr"
+HEADLESS_MOD = REPO / "build" / "testmaps" / "headless" / MOD.name
+HEADLESS_PLATFORM = REPO / "engine" / "bin" / "OpenRA.Platforms.Null.dll"
 # The player's own OpenRA folder: the tools read its content and settings, and never write to it.
 USER_SUPPORT = pathlib.Path.home() / "Library" / "Application Support" / "OpenRA"
 SUPPORT = REPO / "build" / "testmaps" / "support"
@@ -100,13 +111,15 @@ class RunResult:
     verdicts: tuple[Verdict, ...]  # In log order.
     done: bool
     lua_errors: tuple[str, ...]  # The whole lines, prefix included.
+    drawn: bool = False  # In a window, though it was to be a headless run.
 
     @property
     def passed(self) -> bool:
-        """True when the script started, finished every case and none of them failed."""
+        """True when the script started, finished every case and none of them failed, in the run asked for."""
         return (
             self.started
             and self.done
+            and not self.drawn
             and not self.lua_errors
             and len(self.verdicts) > 0
             and all(verdict.passed for verdict in self.verdicts)
@@ -116,6 +129,9 @@ class RunResult:
         """Why the run passed or failed, as the one-line verdict of a run."""
         if self.passed:
             return f"every case passed ({len(self.verdicts)})"
+
+        if self.drawn:
+            return "the headless platform didn't start, so the game opened a window; its output says why"
 
         if not self.started:
             return "the script never started"
@@ -143,9 +159,14 @@ def game_args(support: pathlib.Path) -> list[str]:
     ]
 
 
-def launch_args(map_name: str, support: pathlib.Path) -> list[str]:
-    """The launcher arguments of one run of map_name."""
-    return [*game_args(support), f"Launch.Map={map_name}"]
+def launch_args(map_name: str, support: pathlib.Path, extra: Sequence[str] = ()) -> list[str]:
+    """The launcher arguments of one run of map_name; the `extra` ones override the usual."""
+    return [*game_args(support), *extra, f"Launch.Map={map_name}"]
+
+
+def extra_args(*, headless_run: bool) -> list[str]:
+    """The launcher arguments that a run has beyond the usual ones."""
+    return headless.game_args(HEADLESS_MOD) if headless_run else []
 
 
 def prepare_support_dir(support: pathlib.Path, user_support: pathlib.Path) -> None:
@@ -296,9 +317,11 @@ def start_game(
     )
 
 
-def launch(map_name: str, output: BinaryIO, support: pathlib.Path) -> subprocess.Popen[bytes]:
-    """Start the game on map_name in the support folder `support`; see start_game."""
-    return start_game(launch_args(map_name, support), output)
+def launch(
+    map_name: str, output: BinaryIO, support: pathlib.Path, extra: Sequence[str]
+) -> subprocess.Popen[bytes]:
+    """Start the game on map_name in the support folder `support`; see launch_args and start_game."""
+    return start_game(launch_args(map_name, support, extra), output)
 
 
 def stop(process: subprocess.Popen[bytes]) -> None:
@@ -324,26 +347,42 @@ def wait_for_result(
     *,
     launched_at: float,
     timeout: float,
+    headless_output: pathlib.Path | None = None,
     now: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> RunResult:
-    """Poll the game until its script is done or hits a Lua error, the game exits, or the timeout passes."""
+    """Poll the game until its script is done or hits a Lua error, the game exits, or the timeout passes.
+
+    `headless_output` is what a headless game prints. The engine replaces a platform that fails by one with a
+    window, so a game that hasn't named the headless one by the time its script starts is given up.
+    """
     started_at = now()
 
     while True:
         # Look for the exit before reading, so that the last read sees everything the game wrote.
         exited = process.poll() is not None
         result = parse_lua_log(_read_log(lua_log, launched_at), map_name)
+        if result.started and headless_output is not None:
+            said = headless_output.read_text(encoding="utf-8", errors="replace")
+            result = replace(result, drawn=fell_back(said) or not headless.draws_nothing(said))
+
         # A Lua error pauses the world but leaves the game running, so a run that already failed
         # would otherwise sit here until its whole timeout ran out.
-        if result.done or result.lua_errors or exited or now() - started_at > timeout:
+        if result.done or result.drawn or result.lua_errors or exited or now() - started_at > timeout:
             return result
 
         sleep(POLL_SECONDS)
 
 
 def run_once(
-    map_name: str, run: int, *, support: pathlib.Path, keep: pathlib.Path, timeout: float, stamp: str
+    map_name: str,
+    run: int,
+    *,
+    support: pathlib.Path,
+    keep: pathlib.Path,
+    timeout: float,
+    stamp: str,
+    headless_run: bool = False,
 ) -> RunResult:
     """One game launch of map_name in the support folder `support`; prints its TEST lines and verdict."""
     logs = support / LOGS_NAME
@@ -353,9 +392,16 @@ def run_once(
     launched_at = time.time()
 
     with output_log.open("wb") as output:
-        process = launch(map_name, output, support)
+        process = launch(map_name, output, support, extra_args(headless_run=headless_run))
         try:
-            result = wait_for_result(process, lua_log, map_name, launched_at=launched_at, timeout=timeout)
+            result = wait_for_result(
+                process,
+                lua_log,
+                map_name,
+                launched_at=launched_at,
+                timeout=timeout,
+                headless_output=output_log if headless_run else None,
+            )
             # Asked before stop(), whose signals would otherwise set the exit code.
             exit_code = process.poll()
         finally:
@@ -377,6 +423,24 @@ def run_once(
         print(f"kept {copy}")
 
     return result
+
+
+def missing(*, headless_run: bool) -> str | None:
+    """What this Mac lacks for a run to start, or None when everything is there."""
+    if not LAUNCHER.exists():
+        return f"no launcher at {LAUNCHER}"
+
+    if not dotnet_on_path():
+        return "dotnet is not on PATH, and the launcher needs it"
+
+    if headless_run and not HEADLESS_PLATFORM.exists():
+        # The game would start all the same, in a window and at a speed that nobody can watch.
+        return f"no headless platform at {HEADLESS_PLATFORM}; run make"
+
+    if not (USER_SUPPORT / CONTENT_NAME).is_dir():
+        return f"no game content at {USER_SUPPORT / CONTENT_NAME}"
+
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -404,6 +468,11 @@ def main(argv: list[str] | None = None) -> int:
         metavar="DIR",
         help="where the logs of every run are copied to (default: %(default)s)",
     )
+    parser.add_argument(
+        "--headless",
+        action="store_true",
+        help="play without a window, a picture or a sound, as fast as the game can be worked out",
+    )
     parser.add_argument("--dry-run", action="store_true", help="print what would run and exit")
 
     args = parser.parse_args(argv)
@@ -412,26 +481,26 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"--runs must be at least {MIN_RUNS}, got {args.runs}")
 
     if args.dry_run:
-        print(" ".join([str(LAUNCHER), *launch_args(args.map, SUPPORT)]))
+        extra = extra_args(headless_run=args.headless)
+        print(" ".join([str(LAUNCHER), *launch_args(args.map, SUPPORT, extra)]))
         print(f"support folder: {SUPPORT}")
         print(f"keep: {args.keep}")
         return EXIT_PASSED
 
-    if not LAUNCHER.exists():
-        print(f"run_test_map: no launcher at {LAUNCHER}", file=sys.stderr)
-        return EXIT_ERROR
-
-    if not dotnet_on_path():
-        print("run_test_map: dotnet is not on PATH, and the launcher needs it", file=sys.stderr)
-        return EXIT_ERROR
-
-    if not (USER_SUPPORT / CONTENT_NAME).is_dir():
-        print(f"run_test_map: no game content at {USER_SUPPORT / CONTENT_NAME}", file=sys.stderr)
+    if lack := missing(headless_run=args.headless):
+        print(f"run_test_map: {lack}", file=sys.stderr)
         return EXIT_ERROR
 
     if game_is_running():
         print("a yr game is already running; close it first", file=sys.stderr)
         return EXIT_ERROR
+
+    if args.headless:
+        try:
+            headless.prepare_mod(MOD, HEADLESS_MOD)
+        except ValueError as error:
+            print(f"run_test_map: {error}", file=sys.stderr)
+            return EXIT_ERROR
 
     stamp = time.strftime("%Y%m%dT%H%M%S")
     results = []
@@ -439,7 +508,15 @@ def main(argv: list[str] | None = None) -> int:
         # Fresh for every run, so that no run starts from what an earlier one wrote.
         prepare_support_dir(SUPPORT, USER_SUPPORT)
         results.append(
-            run_once(args.map, run, support=SUPPORT, keep=args.keep, timeout=args.timeout, stamp=stamp)
+            run_once(
+                args.map,
+                run,
+                support=SUPPORT,
+                keep=args.keep,
+                timeout=args.timeout,
+                stamp=stamp,
+                headless_run=args.headless,
+            )
         )
 
     passed = sum(1 for result in results if result.passed)

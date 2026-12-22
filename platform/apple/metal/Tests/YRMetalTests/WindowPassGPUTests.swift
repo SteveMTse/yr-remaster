@@ -1,3 +1,4 @@
+import Metal
 import Testing
 
 @testable import YRMetal
@@ -159,7 +160,28 @@ struct WindowPassGPUTests {
 		let statistics = rig.context.statistics()
 		#expect(statistics.frames == 3)
 		#expect(statistics.shown_frames == 1)
+		#expect(statistics.peak_allocated_bytes > 0)
 		#expect(rig.context.nextMessage() == nil)
+	}
+
+	/// The log tells how much memory a game needed, so what it gave back before it ended counts too.
+	@Test func thePeakOfTheMemoryOutlastsWhatItWasNeededFor() throws {
+		let rig = try GPURig(window: (width: 2, height: 2))
+		let size = 1 << 28
+
+		var before: UInt64 = 0
+		try autoreleasepool {
+			let device = try #require(MTLCreateSystemDefaultDevice())
+			let buffer = try #require(device.makeBuffer(length: size, options: .storageModeShared))
+			rig.context.present()
+			before = UInt64(device.currentAllocatedSize)
+			#expect(buffer.length == size)
+		}
+
+		rig.context.present()
+
+		#expect(before >= UInt64(size))
+		#expect(rig.context.statistics().peak_allocated_bytes >= UInt64(size))
 	}
 
 	/// Draws into the window, then into a framebuffer, then into the window again, clearing the window's depth before

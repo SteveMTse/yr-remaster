@@ -15,12 +15,13 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterator
-from typing import BinaryIO
+from typing import Any
 
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "testmaps"))
 
+import headless
 import run_test_map as rt
 
 # The shell, looked up once, so no test starts a process by a bare name.
@@ -98,6 +99,12 @@ def test_launch_args_is_the_exact_command_line(tmp_path: pathlib.Path) -> None:
         "Game.ViewportEdgeScroll=False",
         f"Launch.Map={MAP}",
     ]
+
+
+def test_launch_args_puts_the_extra_ones_after_those_they_override(tmp_path: pathlib.Path) -> None:
+    """The game takes the last value of an argument that it is given twice."""
+    args = rt.launch_args(MAP, tmp_path, ["Game.Mod=/copy/yr"])
+    assert args == [*rt.game_args(tmp_path), "Game.Mod=/copy/yr", f"Launch.Map={MAP}"]
 
 
 # --- start_game ---------------------------------------------------------------------
@@ -328,6 +335,12 @@ def test_parse_lua_log_of_empty_text() -> None:
             False,
             "no verdict for every case (crash or timeout)",
         ),
+        # Every case passed, in a window that wasn't asked for.
+        (
+            rt.RunResult(True, (rt.Verdict("a", True, "ok"),), True, (), drawn=True),
+            False,
+            "the headless platform didn't start, so the game opened a window; its output says why",
+        ),
         # Done with nothing to show for it; the last branch is the fallback text.
         (result_of(True, (), True), False, "no verdict for every case (crash or timeout)"),
     ],
@@ -482,6 +495,8 @@ def wait(
     launched_at: float,
     timeout: float,
     clock: FakeClock,
+    *,
+    headless_output: pathlib.Path | None = None,
 ) -> rt.RunResult:
     """Call `rt.wait_for_result` with the fake clock and the fake sleep."""
     return rt.wait_for_result(
@@ -490,6 +505,7 @@ def wait(
         MAP,
         launched_at=launched_at,
         timeout=timeout,
+        headless_output=headless_output,
         now=clock.now,
         sleep=clock.sleep,
     )
@@ -504,6 +520,34 @@ def test_wait_for_result_returns_as_soon_as_the_run_is_done(tmp_path: pathlib.Pa
     assert result.done is True
     assert result.passed is True
     assert clock.sleeps == []
+
+
+@pytest.mark.parametrize(
+    "said", ["", f"{headless.PLATFORM_LINE}\n"], ids=["at once", "after its platform's line"]
+)
+def test_wait_for_result_gives_up_a_headless_game_that_opened_a_window(
+    tmp_path: pathlib.Path, said: str
+) -> None:
+    """Nobody could watch it at that speed, and it isn't the run that was asked for."""
+    log = write_log(tmp_path / "lua.log", "TEST mymap started\nTEST mymap move: PASS (ok)\n", 1005.0)
+    output = write_log(tmp_path / "out.log", f"{said}{rt.FALLBACK_LINE}. Fallback in place.\n")
+    clock = FakeClock()
+
+    result = wait(FakeProcess(), log, 1000.0, 30.0, clock, headless_output=output)
+
+    assert result.drawn is True
+    assert clock.sleeps == []
+
+
+def test_wait_for_result_waits_for_a_headless_game_that_draws_nothing(tmp_path: pathlib.Path) -> None:
+    log = tmp_path / "lua.log"
+    output = write_log(tmp_path / "out.log", f"{headless.PLATFORM_LINE}\n")
+    clock = DoneWhileWaitingClock(log, PASSING_LOG)
+
+    result = wait(FakeProcess(), log, 1000.0, 30.0, clock, headless_output=output)
+
+    assert result.passed is True
+    assert len(clock.sleeps) == 3
 
 
 def test_wait_for_result_ignores_a_stale_log(tmp_path: pathlib.Path) -> None:
@@ -765,6 +809,7 @@ def run_with_fake_launcher(
     body: str,
     *,
     timeout: float = 30.0,
+    headless_run: bool = False,
 ) -> rt.RunResult:
     """Point the runner at a fake launcher script and run `MAP` once in tmp_path's support folder."""
     logs = tmp_path / "support" / rt.LOGS_NAME
@@ -774,7 +819,13 @@ def run_with_fake_launcher(
     monkeypatch.setattr(rt, "POLL_SECONDS", 0.05)
 
     return rt.run_once(
-        MAP, 1, support=tmp_path / "support", keep=tmp_path / "kept", timeout=timeout, stamp=STAMP
+        MAP,
+        1,
+        support=tmp_path / "support",
+        keep=tmp_path / "kept",
+        timeout=timeout,
+        stamp=STAMP,
+        headless_run=headless_run,
     )
 
 
@@ -801,6 +852,28 @@ def test_run_once_keeps_the_logs_of_a_passing_run(
     for line in ("TEST mymap started", "TEST mymap move: PASS (ok)", "TEST mymap done"):
         assert line in out
     assert out.count("kept ") == 2
+
+
+def test_run_once_hands_the_headless_arguments_to_the_game(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without them the game would open a window and play at its usual pace."""
+    launcher = f'echo "{headless.PLATFORM_LINE}"\n{PASSING_LAUNCHER}'
+    result = run_with_fake_launcher(tmp_path, monkeypatch, launcher, headless_run=True)
+
+    assert result.passed is True
+    expected = " ".join(rt.launch_args(MAP, tmp_path / "support", headless.game_args(rt.HEADLESS_MOD)))
+    output = (tmp_path / "kept" / f"{rt.run_prefix(MAP, STAMP, 1)}.out.log").read_text(encoding="utf-8")
+    assert f"launched with {expected}" in output
+
+
+def test_run_once_fails_a_headless_run_that_opened_a_window(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    result = run_with_fake_launcher(tmp_path, monkeypatch, PASSING_LAUNCHER, headless_run=True)
+
+    assert result.passed is False
+    assert "run 1: FAIL - the headless platform didn't start" in capsys.readouterr().out
 
 
 def test_run_once_keeps_no_log_from_an_earlier_run(
@@ -834,8 +907,8 @@ def test_run_once_stops_the_game_with_sigterm(
     launched: list[subprocess.Popen[bytes]] = []
     real_launch = rt.launch
 
-    def keeping_launch(map_name: str, output: BinaryIO, support: pathlib.Path) -> subprocess.Popen[bytes]:
-        launched.append(real_launch(map_name, output, support))
+    def keeping_launch(*args: Any) -> subprocess.Popen[bytes]:
+        launched.append(real_launch(*args))
         return launched[-1]
 
     monkeypatch.setattr(rt, "launch", keeping_launch)
@@ -910,7 +983,7 @@ def test_main_without_dotnet(
     """Without `dotnet` on PATH the run stops before launching anything."""
     launched: list[str] = []
 
-    def fake_launch(map_name: str, _output: BinaryIO, _support: pathlib.Path) -> subprocess.Popen[bytes]:
+    def fake_launch(map_name: str, *_: object) -> subprocess.Popen[bytes]:
         launched.append(map_name)
         raise AssertionError("nothing may be launched without dotnet")
 
@@ -946,6 +1019,80 @@ def test_main_without_content(
 
     assert rt.main([MAP]) == 2
     assert "no game content" in capsys.readouterr().err
+
+
+@pytest.fixture
+def ready(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Path:
+    """A Mac with everything that a headless run needs, in a folder of its own, which it returns."""
+    monkeypatch.setattr(rt, "LAUNCHER", launcher_in(tmp_path))
+    monkeypatch.setattr(rt, "dotnet_on_path", lambda: True)
+    monkeypatch.setattr(rt, "USER_SUPPORT", player_folder(tmp_path))
+    monkeypatch.setattr(rt, "game_is_running", lambda: False)
+    monkeypatch.setattr(rt, "SUPPORT", tmp_path / "support")
+    monkeypatch.setattr(rt, "HEADLESS_MOD", tmp_path / "headless" / "yr")
+    monkeypatch.setattr(rt, "HEADLESS_PLATFORM", write_log(tmp_path / "bin" / "null.dll", ""))
+    return tmp_path
+
+
+def test_a_headless_run_plays_the_mods_copy_with_nothing_drawn(
+    ready: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given: list[bool] = []
+
+    def fake_run_once(*_: object, headless_run: bool, **__: object) -> rt.RunResult:
+        assert (ready / "headless" / "yr" / "mod.yaml").is_file()
+        given.append(headless_run)
+        return passing_result()
+
+    monkeypatch.setattr(rt, "run_once", fake_run_once)
+
+    assert rt.main([MAP, "--headless"]) == 0
+    assert rt.main([MAP]) == 0
+    assert given == [True, False]
+
+
+def test_a_headless_run_leaves_the_copy_of_a_running_game_alone(
+    ready: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    copy = ready / "headless" / "yr"
+    copy.mkdir(parents=True)
+    kept = write_log(copy / "of-the-running-game.yaml", "")
+    monkeypatch.setattr(rt, "game_is_running", lambda: True)
+
+    assert rt.main([MAP, "--headless"]) == 2
+    assert "already running" in capsys.readouterr().err
+    assert kept.is_file()
+
+
+def test_a_manifest_that_cannot_be_played_headless_is_an_error(
+    ready: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    mod = ready / "mods" / "yr"
+    mod.mkdir(parents=True)
+    write_log(mod / "mod.yaml", "Metadata:\n")
+    monkeypatch.setattr(rt, "MOD", mod)
+    monkeypatch.setattr(rt, "run_once", lambda *_, **__: passing_result())
+
+    assert rt.main([MAP, "--headless"]) == 2
+    assert "run_test_map: the mod's manifest should have one speed" in capsys.readouterr().err
+
+
+def test_a_headless_run_needs_its_platform(
+    ready: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The game goes on with a window when a platform is missing, which is not what was asked for."""
+    monkeypatch.setattr(rt, "run_once", lambda *_, **__: passing_result())
+    monkeypatch.setattr(rt, "HEADLESS_PLATFORM", ready / "no-such.dll")
+
+    assert rt.main([MAP, "--headless"]) == 2
+    assert "no headless platform" in capsys.readouterr().err
+    assert rt.main([MAP]) == 0
+
+
+def test_a_headless_dry_run_makes_no_copy(ready: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert rt.main([MAP, "--headless", "--dry-run"]) == 0
+    assert " ".join(headless.game_args(ready / "headless" / "yr")) in capsys.readouterr().out
+    assert not (ready / "headless").exists()
 
 
 def test_main_while_the_game_is_running(

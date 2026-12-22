@@ -2373,6 +2373,24 @@ Consequences: a section is still drawn as large as its number of voxels, not exa
 box. The two differ by less than a voxel where the bounds were made from the model, as the tools
 do.
 
+## D-159 — Test games can run without a window, a picture or a wait (2026-12-21, M5)
+Context: a test map plays forty milliseconds a tick and draws a frame for each, though nobody
+watches, and the Mac plays one game at a time. The games had become what all work waits for.
+Decision: `run_test_map.py --headless` starts the game on a platform of our own,
+`OpenRA.Platforms.Null`, whose window says it is minimized, so that the engine draws nothing, and
+with ticks of a millisecond, in a copy of the mod's manifest that only that game sees. The
+simulation counts ticks, so it is the same game with the same verdicts. Two facts of the engine
+shape it: a map started from the command line gets the speed called `default`, and Lua turns
+seconds into ticks by the speed that the manifest names as `DefaultSpeed`; so the copy shortens
+the first and names another, as long as before, as the second. The one wait by the clock that
+could change a verdict, 1.5 seconds between a game's last win or loss and its end, is none in the
+test maps' shared rules (`docs/design/headless-tests.md`).
+Rejected: shorter ticks alone, since the loop still draws a frame a tick in a window; a game speed
+in the map's rules, which the start from the command line overrides without a word; an engine
+patch, where the platform interface is enough; the dedicated server, which simulates nothing.
+Consequences: code that draws isn't run, so a map that a change touches is still played once as it
+is before its PR, and whatever measures time or looks at pictures needs the real platforms.
+
 ## D-160 — HD art stays in the game's palettes and file formats (2026-12-19, M6)
 Context: PLAN.md asks M6 to copy how the engine already loads HD art: RGBA PNG sheets
 (`PngSheetLoader`), with `PlayerColorShift` turning every pixel of a hue band to the player's
@@ -2410,11 +2428,49 @@ The natural style has everything from `realesr-animevideov3`. The crisp style ha
 buildings from `realesrgan-x4plus-anime`, on the natural style's ground, since the anime model
 draws grass as cracks. The HD setting so has three values: classic, natural and crisp. What
 belongs to neither unit, building nor ground (effects, cameos) is the natural style's in both,
-so only the crisp style's units and buildings are made a second time. Rejected: MetalFX, which
+so only the crisp style's units and buildings are made a second time. A new installation starts
+with natural (his word too, 2026-12-21). Rejected: MetalFX, which
 is soft, though it needs neither files nor memory for art; Scale2x, which only rounds the steps
 of the classic outline. Consequences: the batch makes about as many files again as there are for
 units and buildings, and takes as much room on the disk for them. In memory there is one
 style at a time, so D-160's figures stand.
+
+## D-163 — The world is drawn with several texels for each of its pixels (2026-12-20, M6)
+Context: the engine draws the world into a buffer of one texel for each pixel of the world and
+stretches that over the window. Artwork of twice the size, drawn at half its scale, so loses its
+detail again. Decision: engine patch 0060 gives the renderer a scale for that buffer, a power of
+two that a mod asks for. A trait of ours asks for it while HD art is chosen. Why not in the mod:
+the buffer, its scissors and the way that it is stretched are private to the renderer. The voxels
+go into textures of their own, and the patch draws them larger too, so vehicles gain detail
+without any file. The patch also adds the setting's field, since a mod can't add to the settings'
+sections. Rejected: a larger tile size for the mod, which would change every offset, margin and
+zoom limit with the setting; a window-sized buffer, whose texels wouldn't be whole parts of a
+pixel, so that sprites would shimmer as the camera moves. Consequences: the buffer takes four
+times the memory and the fill at x2. Where it would grow past the largest texture, the world is
+drawn with half the texels, down to one. With classic art nothing changes. The game is offered x2:
+the whole of it then takes 1.6 GiB of the graphics memory, and 5.2 at x4 (measured with Metal).
+
+## D-164 — A sprite keeps its scale, and a sequence says how fine its files are (2026-12-20, M6)
+Context: a sprite of the engine's has a scale, but three places drop it when they make one sprite
+from another, and a sequence's bounds count texels as pixels of the world. An HD sprite so would
+be drawn too large, or be found by the mouse far outside its picture. Decision: engine patch 0061
+keeps the scale there, and lets a sequence class and a terrain class say how many texels a file
+has for each pixel of the world. The engine divides sizes, offsets, depths and bounds by it.
+Rejected: a sequence's own `Scale` field, which cameos, bridges, placement previews, parachutes and
+pips ignore; and classes of ours in place of the engine's, which would copy several hundred lines
+of its loading for a few that differ. Consequences: a mod's subclass is short, and a classic file
+may stand beside a larger one.
+
+## D-165 — The palettes that a file is drawn in come from the rules (2026-12-20, M6)
+Context: an upscaler has to know every palette that a file is drawn in (D-160). The sequences
+don't say it: the traits, projectiles and warheads that draw them do. M6's plan was a small
+committed table. Decision: a utility command of the mod reads it from the loaded rules, by the
+marks that the engine puts on fields that name a sequence or a palette, and lists each use of
+each file. Why: the table would repeat what the rules already say and go wrong silently with the
+next change to them, and it would have to be written for every actor. Rejected: the table; and the
+unit palette for everything, which would mix up the entries of effects and cameos. Consequences:
+the mod has to be built and its data imported before the batch runs. A file that nothing draws in
+a palette from the game's files stays classic, and the tool says how many those are.
 
 ## D-240 — A script of ours has the packaged game draw with Metal (2026-12-19, M11)
 Context: the engine picks its renderer before it loads a mod, and draws with OpenGL unless
@@ -2597,6 +2653,51 @@ Rejected: leaving the slave miner out of the list, since the engine then takes a
 at all and stops its units; a base builder of our own, a thousand lines for one count.
 Consequences: a bot may have no miner deployed for a while and still build on. The test map `yuri-bot`
 plays it.
+
+## D-149 — A blast reaches, falls off and spares the lying as the game's files say (2026-12-21, M5)
+Context: upstream typed how far each blast reaches and how it falls off, and measures from a unit's
+outline, so every blast reached further than its rules said. Its soldiers knew three shares for lying
+down.
+Decision: the import fills the two steps of every warhead that spreads from `CellSpread` and
+`PercentAtMax`, and measures to where a unit stands or to a building's nearest cell, as the original
+does. A shot without a spread, or with one shorter than between two soldiers in a cell, does its whole
+damage to what it hits, which the outline still says. `ProneDamage` becomes one of twenty-one
+damage types that every soldier knows. Missiles with a spread fly on into their target, where the
+engine's go off up to 298 units short of it.
+Rejected: keeping the outlines and cutting every reach by as much, since units have several outlines
+and a reach below their size couldn't be written; distances from the centre of a building, whose corner
+a shot could then miss; and measuring a shot without a spread to where a unit stands, since a shell
+would miss a tank on the move, and a shot that a wall stops the wall.
+Consequences: a shot without a spread spares the soldier beside the one it hits. What is in the air
+counts its whole distance, where the original halves it. A new missile needs a `CloseEnough` that fits
+its speed and its targets' (`design/blasts.md`).
+
+## D-150 — Prism beams and elite Tesla bolts throw shrapnel (2026-12-21, M5)
+Context: the original's prism beam breaks up where it hits and goes on to what is around, and an elite
+Tesla bolt leaps on. Upstream gave the beam a wide blast, which harmed the firer's own side too, and the
+bolts nothing.
+Decision: a warhead of ours, `Shrapnel`, throws a number of shots of another weapon from where it hits:
+one at each unit or building in reach that is neither the firer's nor an ally's, the nearest first, the
+rest at random cells within two. A `[[shrapnel]]` row of the import gives the weapon thrown and the
+number. An elite beam's shards break up once more. A hit on a building or a wall throws none.
+Rejected: the engine's `FireCluster`, which fires at a fixed pattern of cells and looks for nobody.
+Consequences: a prism tank is no danger to its own side but for the shots left over, as in the original.
+What was just hit isn't shot at again, for which no source says how the original does it.
+
+## D-151 — A unit is promoted, and gains by it, as the game's files say (2026-12-21, M5)
+Context: upstream gave every unit one template: ranks at five and ten times its cost, and fixed
+bonuses at each, some the original doesn't have, and none to sight.
+Decision: the import fills each type's worth for a rank from its cost and `VeteranRatio`, and each
+rank's bonuses from its `VeteranAbilities` and `EliteAbilities` and the `[General]` keys for them,
+sight up to ten cells. An elite unit has what a veteran has. The healing rank comes from the same
+lists. A type that the original doesn't train gains no experience, but keeps its ranks for a mission
+or a spy to give. Upstream's better aim for the elite is gone.
+Rejected: removing the ranks from what isn't trained, which would also take away what a mission gives;
+a template for each set of abilities, which would still need each type's sight.
+Consequences: our template's numbers are placeholders. A share that would leave a rank's speed,
+damage, pause between shots or sight at nothing is refused and the rank brings no change by it, since
+a veteran can't be meant to stand still or go blind. Abilities that nothing of ours does are reported
+by the import (`design/promotion.md`).
 
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say

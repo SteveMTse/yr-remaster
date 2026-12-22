@@ -81,12 +81,14 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   matches weapons by name (`importers.md`), so such a weapon keeps upstream's values. M5c checks
   each armament against the game's, points it at a weapon of the game's name, and lists privately the
   actors and weapons of ours that no section describes.
-- Numbers no mapping row reads yet that a trait, projectile or warhead of ours has a field for: a
-  jumpjet's flight values (left out by D-134); those our abilities take by hand (deploy and cloak
-  times, detection and gap radii, harvest and cash rates, the largest passenger a transport takes); a
-  factory plant's other discounts; how fast a shot flies; how far a blast reaches and how it falls
-  off; the harm a shot does on its way or leaves behind. M5c maps each, or gives its family in
-  `tools/fidelity/explained.toml` the reason it stays hand-written.
+- Numbers no mapping row reads yet that a trait, projectile or warhead of ours has a
+  field for: a jumpjet's flight values (left out by D-134); those our abilities take by
+  hand (deploy and cloak times, detection and gap radii, harvest and cash rates, the
+  largest passenger a transport takes); a factory plant's other discounts; how fast a
+  shot flies; how far a blast reaches and how it falls off (M5g,
+  [blasts.md](blasts.md)); the harm a shot does on its way or leaves behind. M5c maps
+  each, or gives its family in `tools/fidelity/explained.toml` the reason it stays
+  hand-written.
 - Which weapon a type uses against what. The original never uses a weapon against an armour that the
   weapon's warhead can't hurt, and takes the type's second weapon there (ModEnc, `Verses`,
   `Secondary`); ours fired at whatever its weapon's target types allow. Done in M5c for every type at

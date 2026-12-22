@@ -41,6 +41,7 @@ CODE = (
     "OpenRA.Mods.YR/",
     "OpenRA.Mods.RA2/",
     "OpenRA.Platforms.Metal/",
+    "OpenRA.Platforms.Null/",
     "platform/",
     "mods/yr/",
     "engine-patches/",

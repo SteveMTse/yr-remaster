@@ -513,6 +513,7 @@ final class Context {
 		drawableWait = .zero
 		gpuWait = .zero
 		stats.frames += 1
+		stats.peak_allocated_bytes = max(stats.peak_allocated_bytes, UInt64(device.currentAllocatedSize))
 		presenter?.endFrame(visible: shown != nil)
 	}
 

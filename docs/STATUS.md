@@ -35,12 +35,12 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
 | M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
 | M5 | Skirmish complete + fidelity | 🟡 M5a (#39, #41, #42) and M5b up for merge, beside M4 (D-087) | [M5a](reports/M5a.md), [M5b](reports/M5b.md) |
-| M6 | HD art | 🟡 M6a up for merge (D-087); M6b next, in the two styles you picked (D-162) | [M6a](reports/M6a.md) |
+| M6 | HD art | 🟡 M6a and M6b up for merge (D-087), in the two styles you picked (D-162) | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
 | M7 | Campaign framework + YR Allied | 🟡 finished, up for merge as fifteen PRs on top of M5c (D-190) | [M7](reports/M7.md) |
 | M8 | YR Soviet campaign | 🟡 finished, up for merge as eight PRs on top of M7 (D-207, D-210 to D-220) | [M8](reports/M8.md) |
 | M9 | RA2 Allied campaign | ⬜ | |
 | M10 | RA2 Soviet campaign | ⬜ | |
-| M11 | macOS .app — Mac version complete | 🟡 M11a, the package and its first start, up for merge (D-087); the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
+| M11 | macOS .app — Mac version complete | 🟡 M11a, the package and its first start, up for merge (D-087), built for real; the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
 | M12 | iOS feasibility spike | ⬜ | |
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
@@ -106,6 +106,14 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
       they found something and count slave miners on the drive ([design](design/bots.md), D-143, D-146,
       D-148); test maps `bots`, `yuri-bot` and `four-sides`
 - [x] M5c to M5f: four rounds of review, and the [report](reports/M5.md)
+- [x] M5g, on `m5g-uncompared-values`: how far a blast reaches, how it falls off and what lying down saves
+      come from the game's rules, and prism beams and elite Tesla bolts throw shrapnel
+      ([design](design/blasts.md), D-149, D-150); test map `blasts`; [report](reports/M5g.md)
+- [x] M5h, on `m5h-promotion`: what a unit has to destroy for each rank, what each rank brings it and
+      whether it is trained come from the game's rules ([design](design/promotion.md), D-151); test map
+      `promotion`; [report](reports/M5h.md)
+- [ ] The next of the values that nothing compares: how fast shots and jumpjets fly, and the plants'
+      other discounts
 - [ ] Wenbo's two skirmishes; his notes become issues
 
 ## M4e tasks
@@ -126,7 +134,7 @@ later reviews' fixes and the [report](reports/M4e.md)).
  - [x] Rules: `brute`, `yagntc`, `napsis` on the Yuri side, `camera.psychicreveal`,
        weapons, sequences; the AI's lists; two lints, for death animations and the
        mutation's search range
- - [x] Test maps `genetic-mutation` (20 cases), `brute` (9) and `psychic-reveal` (12),
+ - [x] Test maps `genetic-mutation` (20 cases), `brute` (9) and `psychic-reveal` (12, and one since),
        each case shown to fail under a break, or named in the report where none can show it;
        the mutator and the sensor added to `yuri-infantry`'s crew check
  - [x] Every commit checked; screenshots; four independent reviews and their fixes; report
@@ -210,10 +218,11 @@ M4g's: `m6a-1-formats`, `m6a-2-palette-way` and `m6a-3-batch-memory`.
 
 M6b, the batch and the run time, for both styles:
 
-- [ ] Batch and its list of files; the world's render scale (engine patch 0060); HD sprites and
-      terrain (0061); the setting with its three values
-- [ ] Player colour and edges in HD (screenshots); texture memory measured at x2 and x4
-- [ ] Reviews, report, PR
+- [x] Batch and its list of files (D-165); the world's render scale (engine patch 0060, D-163);
+      HD sprites and terrain (0061, D-164); the setting with its three values
+- [x] All art made and installed in both styles
+- [x] Player colour and edges in HD (screenshots); texture memory measured at x2 and x4
+- [x] Four reviews and their fixes; report; two PRs
 
 ## M7 tasks
 
@@ -265,7 +274,7 @@ rest waits for the campaigns and for M6's art.
 - [x] The app, archives of it and copies of the imported files kept out of git
 - [x] The category and the oldest macOS of both apps
 - [x] `platform/macos/package-app.sh`, `platform/macos/start-game.sh` and
-      `tools/macos/check_app.py`, tested with stand-ins. The packaging has never run for real
+      `tools/macos/check_app.py`, tested with stand-ins
 - [x] The content installer finds the game's folder, as the app has no checkout to install
       from, and gives no file its name before it is whole
 - [x] Rehearsed offline, with the installed .NET runtime in place of the published one: the app
@@ -274,7 +283,10 @@ rest waits for the campaigns and for M6's art.
 - [x] After a fatal error the launcher offers the logs (engine patch 0110), tried with the
       rehearsal's app
 - [x] On top of the stack, after the answers to the reviews; report M11a and its PR
-- [ ] The first real build, which downloads the .NET runtime (Wenbo's word first)
+- [x] The first real build (21 Dec, his word for the downloads): one fault of the packaging
+      mended; the first click on a button stops the game until #67 is merged
+- [x] The menus clicked through and a skirmish played in the packaged app, with #67's line
+      borrowed (21 Dec)
 - [ ] On a screen, with the real archives: the content prompt and the installation, the icon in
       the Dock, Retina and full screen (the settings' "legacy" mode switches high resolution
       off), Game Mode, a restart from the settings

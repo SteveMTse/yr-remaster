@@ -17,8 +17,9 @@
 # reads where a section leaves the flag out.
 # [[weapon]] rows set fields of the weapon itself, for sections that have a Warhead key.
 # [[damage_warhead]] rows set fields of the weapon's one damage warhead; the importer also
-# sets that warhead's Versus from the Verses of the INI warhead the weapon names, unless that
-# warhead sets a flag of `harmless_warhead_flags`.
+# sets that warhead's blast from the INI warhead the weapon names, unless that warhead sets a flag of
+# `harmless_warhead_flags`: its Versus, the share that a soldier takes lying down and, if `spread_warheads`
+# lists its type, its reach and falloff.
 # [[warhead_field]] rows set `field` of every warhead of the type `warhead` that a weapon the
 # [[weapon]] rows read carries, from the same section.
 # [[spawner]] rows name the trait field that takes the load a section names with two keys:
@@ -47,14 +48,16 @@
 # for it. Where the key names another type, that one comes out of a building instead of each of them.
 # [[land_speed]] rows give the percentages that the land types' sections hold under `key` to the terrain types that each
 # of the `locomotors` lists.
-# [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's Verses, come
+# [[general_weapon]] rows name a weapon of ours whose damage, and whose warhead's blast, come
 # from the keys under `prefix` of [General] or of the section that `section` names, or whose damage the original's
 # engine fixes (`fixed_damage`). A section of the weapon's own name fills its other fields, not this warhead.
 # [[engine_weapon]] rows name a weapon of ours that the original has in its engine, and the
-# `warhead` that the engine fires it with, whose Verses, spread and falloff it takes.
+# `warhead` that the engine fires it with, whose blast it takes.
 # [[unit_weapon]] rows fill `weapon`, a weapon of ours named for what it does, with the values
 # of the weapon the section of `actor` names with the key `ini`, as the [[weapon]] and
 # [[damage_warhead]] rows fill a weapon of ours named as the original's.
+# [[shrapnel]] rows name a weapon of ours whose shots throw others from where they hit, and the weapon of ours, `thrown`,
+# that takes the values of the weapon thrown. An earlier row may fill the thrower.
 # [[gas]] rows name a gas particle by the rules key of the animation that spawns it and its `link` of that animation's
 # chain, 1 for the one the animation spawns and 2 for the one that leaves behind, and our two weapons for it: `weapon`,
 # whose SpawnGas warhead releases the puffs, and `pulse`, which each puff fires.
@@ -69,6 +72,10 @@ actor_lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes"
 # A berserk warhead's damage is how long it sends a unit berserk, scaled as damage is (D-120); a cell's
 # damage is a gas puff's on the cell it is over (D-123).
 damage_warheads = ["SpreadDamage", "TargetDamage", "Berserk", "CellDamage"]
+
+# The damage warheads of ours that reach beside what they hit: they take the spread of the original's, and how it
+# falls off (docs/design/blasts.md).
+spread_warheads = ["SpreadDamage", "Berserk"]
 
 # A warhead that sets one of these flags does no harm with its weapon's Damage, which means
 # something else: a control weapon's is how many units it holds (D-056). Such a weapon's damage
@@ -525,6 +532,10 @@ conversion = "whole_percent"
 prefix = "Dominator"
 weapon = "DominatorBlast"
 
+[[general_weapon]]
+prefix = "Lightning"
+weapon = "LightningStorm"
+
 [[weapon]]
 ini = "ROF"
 field = "ReloadDelay"
@@ -796,7 +807,6 @@ section = "SpecialWeapons"
 prefix = "MutateExplosion"
 weapon = "MutateExplosion"
 fixed_damage = true
-spread = true
 requires_flag = "MutateExplosion"
 
 # The psychic reveal's camera sees as far as [CombatDamage] says (D-095, D-096).
@@ -1213,3 +1223,104 @@ weapon = "IvanBomberE"
 actor = "ivan"
 ini = "Primary"
 weapon = "IvanDeath"
+
+# M5g: what goes off where something dies (docs/design/blasts.md): the weapon that its section names for it, or the
+# one that it fires.
+[[unit_weapon]]
+actor = "apoc"
+ini = "Primary"
+weapon = "ApocExplode"
+
+[[unit_weapon]]
+actor = "zep"
+ini = "Primary"
+weapon = "KirovExplode"
+
+[[unit_weapon]]
+actor = "caoild"
+ini = "DeathWeapon"
+weapon = "DerrickExplode"
+
+[[unit_weapon]]
+actor = "camisc01"
+ini = "DeathWeapon"
+weapon = "LargeBarrelExplode"
+
+[[unit_weapon]]
+actor = "camisc02"
+ini = "DeathWeapon"
+weapon = "SmallBarrelExplode"
+
+# M5g: prism beams and elite Tesla bolts go on from what they hit (docs/design/blasts.md, D-150).
+[[shrapnel]]
+weapon = "Comet"
+thrown = "PrismShard"
+
+[[shrapnel]]
+weapon = "SuperComet"
+thrown = "PrismShardE"
+
+[[shrapnel]]
+weapon = "PrismShardE"
+thrown = "PrismShard"
+
+[[shrapnel]]
+weapon = "ElectricBoltE"
+thrown = "TeslaLeap"
+
+[[shrapnel]]
+weapon = "TankBoltE"
+thrown = "TeslaLeap"
+
+# M5h: what promotes a unit, and what each rank brings it (docs/design/promotion.md, D-151). SCATTER has soldiers
+# run from a shot, which ours don't.
+[[promotion]]
+ratio = "VeteranRatio"
+experience = "GainsExperience"
+heals = "SELF_HEAL"
+healing = "ChangesHealth@ELITE"
+left_out = ["SCATTER"]
+
+[[rank_bonus]]
+ability = "FASTER"
+ini = "VeteranSpeed"
+trait = "SpeedMultiplier"
+conversion = "rank_percent"
+
+[[rank_bonus]]
+ability = "STRONGER"
+ini = "VeteranArmor"
+trait = "DamageMultiplier"
+conversion = "reciprocal_percent"
+
+[[rank_bonus]]
+ability = "FIREPOWER"
+ini = "VeteranCombat"
+trait = "FirepowerMultiplier"
+conversion = "rank_percent"
+
+[[rank_bonus]]
+ability = "ROF"
+ini = "VeteranROF"
+trait = "ReloadDelayMultiplier"
+conversion = "rank_percent"
+
+[[rank_bonus]]
+ability = "SIGHT"
+ini = "VeteranSight"
+trait = "RevealsShroudMultiplier"
+conversion = "rank_percent"
+sight = "Sight"
+
+[[general]]
+ini = "RepairRate"
+trait = "ChangesHealth@ELITE"
+field = "Delay"
+conversion = "minutes"
+
+[[actor]]
+ini = "Trainable"
+trait = "GainsExperienceMultiplier@trainable"
+field = "Modifier"
+conversion = "yes_percent"
+default = "yes"

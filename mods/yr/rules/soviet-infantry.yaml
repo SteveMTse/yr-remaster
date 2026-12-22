@@ -1,6 +1,11 @@
 dog:
 	Buildable:
 		Prerequisites: ~barracks, ~player.soviets
+	# Upstream takes the traits of its ranks from its dog; ours takes the ones that our template adds (D-151). The
+	# other sides' dogs inherit this one.
+	-GainsExperienceMultiplier@trainable:
+	-RevealsShroudMultiplier@VETERAN:
+	-RevealsShroudMultiplier@ELITE:
 	Armament:
 		Weapon: BadTeeth
 	RenderSprites:

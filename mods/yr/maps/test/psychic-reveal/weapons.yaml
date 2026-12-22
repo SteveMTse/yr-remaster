@@ -7,3 +7,8 @@ TestGun:
 	Projectile: InstantHit
 	Warhead@1Dam: TargetDamage
 		Damage: 100
+
+# The raider's gun, which can't be aimed at a building: a click on one is always the order to capture it.
+RaiderGun:
+	Inherits: TestGun
+	InvalidTargets: Structure

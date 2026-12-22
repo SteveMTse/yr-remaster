@@ -13,7 +13,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from test_rules_from_ini import _import_with, _node
+from test_rules_from_ini import NO_SPREAD, _import_with, _node
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 COMMITTED = (ROOT / "tools" / "import" / "ini_mapping.toml").read_text(encoding="utf-8")
@@ -137,7 +137,10 @@ def test_the_gas_deploy_waits_for_the_gas_to_reload() -> None:
 
 
 def test_the_gas_takes_its_damage_as_its_time_and_its_warhead_verses() -> None:
-    assert WEAPONS["TGAS"]["Warhead@1Dam"] == ("Berserk", {"Damage": "90", "Versus": GAS_VERSUS})
+    assert WEAPONS["TGAS"]["Warhead@1Dam"] == (
+        "Berserk",
+        {"Damage": "90", "Versus": GAS_VERSUS, **NO_SPREAD},
+    )
 
 
 # A child of an immune parent inherits the parent's removals (D-103): one that is immune too writes none of

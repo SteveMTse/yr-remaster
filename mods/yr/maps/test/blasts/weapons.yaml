@@ -1,0 +1,99 @@
+# Each weapon fires one shot, or one burst, in a case: none reloads in time for a second. Their blasts are of the form
+# that the import writes, with numbers of the map's own, which the script knows.
+
+# Half its blast is a cell across, and a soldier lying down takes three tenths of it.
+105mm:
+	ReloadDelay: 1000
+	Range: 8c0
+	Warhead@1Dam: SpreadDamage
+		Range: 0, 2c0
+		Falloff: 100, 20
+		DamageCalculationType: ClosestTargetablePosition
+		Damage: 100
+		DamageTypes: Prone30Percent, TriggerProne, ExplosionDeath
+		Versus:
+			None: 100
+			Heavy: 100
+
+# Without a spread, as the import writes it. When the missile goes off is the rules' own.
+HoverMissile:
+	ReloadDelay: 1000
+	Range: 8c0
+	Burst: 1
+	Projectile: Missile
+		RangeLimit: 40c0
+	Warhead@1Dam: SpreadDamage
+		Range: 0, 0c96
+		Falloff: 100, 100
+		DamageCalculationType: HitShape
+		Damage: 100
+		Versus:
+			None: 100
+			Heavy: 100
+
+M60:
+	ReloadDelay: 1000
+	Range: 8c0
+	Warhead@1Dam: SpreadDamage
+		Range: 0, 0c96
+		Falloff: 100, 100
+		DamageCalculationType: HitShape
+		Damage: 100
+		Versus:
+			Heavy: 100
+			Concrete: 100
+
+Comet:
+	ReloadDelay: 1000
+	Range: 8c0
+	Warhead@1Dam: SpreadDamage
+		Range: 0, 0c96
+		Falloff: 100, 100
+		DamageCalculationType: HitShape
+		Damage: 100
+		Versus:
+			Heavy: 100
+	Warhead@Shrapnel: Shrapnel
+		Count: 3
+
+PrismShard:
+	Range: 4c0
+	Warhead@1Dam: SpreadDamage
+		Range: 0, 0c96
+		Falloff: 100, 100
+		DamageCalculationType: HitShape
+		Damage: 30
+		Versus:
+			Heavy: 100
+
+SuperComet:
+	Warhead@Shrapnel: Shrapnel
+		Count: 1
+
+PrismShardE:
+	Range: 2c512
+	Warhead@Shrapnel: Shrapnel
+		Count: 2
+
+ElectricBoltE:
+	ReloadDelay: 1000
+	Range: 8c0
+	Warhead@1Dam: SpreadDamage
+		Range: 0, 0c96
+		Falloff: 100, 100
+		DamageCalculationType: HitShape
+		Damage: 100
+		Versus:
+			Heavy: 100
+	Warhead@Shrapnel: Shrapnel
+		Count: 1
+
+TeslaLeap:
+	Range: 2c512
+	Warhead@1Dam: SpreadDamage
+		Range: 0, 0c96
+		Falloff: 100, 100
+		DamageCalculationType: HitShape
+		Damage: 30
+		Versus:
+			Heavy: 100
