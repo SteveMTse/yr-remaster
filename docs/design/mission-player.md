@@ -391,7 +391,8 @@ sends it.
 ### Postures
 
 What a unit does when nobody orders it about is its **posture** (`MissionPosture`, on every unit that moves). The map
-gives each placed unit one, and a script's `TakePosture` step sets it. Any other unit, also one that changes hands or
+gives each placed unit one, and a script's `TakePosture` step sets it. A posture that ours don't have is a step of its
+own, which the import names after both (`TakePostureHarvest`). Any other unit, also one that changes hands or
 leaves its team, takes up its house's: `Hunt` once a trigger sold the house's base, else `AreaGuard` for a house that
 guards its area, else `Guard`. In a team it takes `AreaGuard`, or `Guard` if the type ignores attacks, and whom the
 player orders about, or has told how to stand, takes `Guard`.

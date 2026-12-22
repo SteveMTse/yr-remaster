@@ -1047,6 +1047,13 @@ def test_a_posture_that_ours_don_t_have_takes_a_class_of_its_own() -> None:
     ]
 
 
+@pytest.mark.parametrize("played", [None, frozenset(("TakePostureHarvestStep",))], ids=["unasked", "played"])
+def test_a_posture_that_a_step_of_its_own_plays_names_the_step(played: frozenset[str] | None) -> None:
+    steps = [{"step": "take-posture", "mission": "harvest"}]
+    text, _ = _converted(_dump(scripts={SCRIPT: {"steps": steps}}), played)
+    assert _block(text, "World", "MissionTeams", "Scripts", SCRIPT, "Steps") == ["0: TakePostureHarvest"]
+
+
 @pytest.mark.parametrize("off", [{"enabled": False}, {"difficulties": []}])
 def test_a_team_of_an_ai_trigger_that_is_switched_off_is_left_out_without_a_word(off: dict[str, Any]) -> None:
     dump = _dump()

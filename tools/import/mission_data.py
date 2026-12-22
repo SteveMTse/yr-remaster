@@ -52,6 +52,9 @@ POSTURES = {
     **{word: word for word in ("area-guard", "guard", "harmless", "hunt", "sleep", "sticky")},
     **dict.fromkeys(("stop", "wait"), "sleep"),
 }
+# The postures that ours don't have, each of which a step of its own plays. The step is named after
+# `TakePosture` and the posture, and holds no posture.
+OWN_POSTURES = frozenset(("harvest",))
 EDGES = ("North", "East", "South", "West")
 TABLES = ("houses", "variables", "waypoints", "triggers", "tags", "teams", "scripts", "ai-triggers")
 ANY_GROUP = -2
@@ -504,7 +507,7 @@ class RulesWriter:
                 values = {
                     FIELDS.get(kind) or _joined(kind): Node(self._text(kind, value, holder), {})
                     for kind, value in thing.items()
-                    if kind != word and kind not in UNREAD
+                    if kind != word and kind not in UNREAD and (kind != "mission" or value in POSTURES)
                 }
                 nodes[str(number)] = Node(name, values)
             else:
@@ -513,12 +516,13 @@ class RulesWriter:
 
     def _class_of(self, word: str, thing: Thing, place: str) -> str:
         """The name of the class that plays an event, action or step, without what `word` adds to it. A
-        posture that ours don't have would take a class of its own."""
+        posture that ours don't have takes a class of its own, named after both; those of `OWN_POSTURES`
+        have one."""
         name = _joined(thing[word])
         posture = thing.get("mission", "guard")
         if posture in POSTURES:
             return name
-        if self._played is None:
+        if self._played is None and posture not in OWN_POSTURES:
             raise MissionDataError(f"{place}: units have no posture {posture}")
         return name + _joined(posture)
 
