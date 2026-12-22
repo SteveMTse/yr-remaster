@@ -46,8 +46,8 @@ None of these is typed here.
   (`InfiltrateForPowerOutage`).
 - **Low power.** Each building that needs power has the condition `lowpower` while its
   owner's power is low (`GrantConditionOnPowerState`), and what stops then, such as a
-  defence's attack, pauses on it. The Tesla coil doesn't take the condition while a trooper's
-  charge holds it (`charged`).
+  defence's attack, pauses on it. Upstream's Tesla coil doesn't take the condition while a
+  trooper's charge holds it (`charged`); ours counts its troopers, as the original does (D-154).
 - **Money.** A player's cash and stored ore together pay; `InfiltrateForCash` takes a share
   of both from the victim (`TakeCash`) and gives it to the spy's owner (`GiveCash`).
 - **Held targets.** M3c's temporal beam holds its target for twice its reload from each
@@ -83,8 +83,8 @@ None of these is typed here.
     never cut short. The outage ends a window after the last shot.
   - **The building's own power:** for as long as any disc holds it, the building has the
     condition `lowpower`, as if its base were low on power, and so stops what its rules stop
-    then; its owner's other buildings keep their power. A Tesla coil that its troopers charge
-    goes on working, as it does in a base that is low on power.
+    then; its owner's other buildings keep their power. A Tesla coil that two troopers charge
+    goes on working, as it does in a base that is low on power (D-154).
 - While it drains, the disc shows the drain animation: each drain that takes grants the
   disc its `ExternalCondition@draining` for the hold's window, and `WithIdleOverlay@drain`
   needs it. So it shows only once a building is drained, and goes on until the window of the

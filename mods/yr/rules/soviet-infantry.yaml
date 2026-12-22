@@ -44,6 +44,11 @@ e2:
 # calls an air strike by a team of jets; an elite Boris calls a team of his own. Like Tanya, he can't be
 # mind-controlled. His name, cost, health, speed and sight are upstream's Tanya's, and his teams placeholders, until
 # the rules import replaces them with the original's.
+# A Tesla trooper charges a coil only while it aims its charge at it, as the original counts its chargers
+# (docs/design/tesla-charge.md, D-154): upstream's charge of any coil it merely stands beside is gone.
+shk:
+	-ProximityExternalCondition:
+
 boris:
 	Inherits: ^Infantry
 	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
