@@ -1,0 +1,214 @@
+--[[
+   Regression test for the crew that leaves a building, counted as the original counts it (D-155,
+   docs/design/building-crews.md).
+
+   It plays itself. Run
+     tools/testmaps/run_test_map.py building-crews
+   which starts the game on this map and prints the "TEST building-crews" lines of the lua log.
+   The map's rules give each side a divisor and its buildings a refund of their own, and fix every chance at none or
+   all, so each count is exact whatever the import gives. Tester is of the Yuri side, Enemy of the Soviet side and
+   Allied of the Allied side. Sold:
+     yuri-sale               a Yuri player's building leaves its refund over the divisor in initiates;
+     soviet-sale             a Soviet player's, as many conscripts;
+     allied-sale             an Allied player's, at twice the divisor, fewer GIs;
+     at-least-one            a refund below the divisor still leaves one;
+     at-most-five            a refund of many more leaves five;
+     engineer                a building whose every member may be an engineer leaves engineers of the seller's side;
+     armed-technician        an armed building whose every member may be a technician leaves technicians;
+     unarmed-no-technician   an unarmed one with the same chance leaves its side's soldiers;
+     captured-sale           a building Tester's engineer takes leaves half as many, Tester's, and no engineer;
+     given-sale              a building handed to Tester by script, not taken, leaves its whole crew, Tester's;
+     neutral-sale            a building of a player who doesn't play leaves nobody.
+   Destroyed, each cell of the foundation letting one out:
+     falls                   a building leaves its count;
+     captured-falls          a taken one half of it;
+     spared                  one whose cells spare a survivor by a chance of one in a million leaves none;
+     neutral-falls           a building of a player who doesn't play leaves nobody.
+   Every case counts each soldier a crew could hold, of every player, so a crew of the wrong kind or side fails as
+   surely as a missing one. The cases run one after another, each on a cell of its own, and each clears the
+   soldiers it made before the next. A failed case ends the run, and every case without a verdict then fails as not
+   run. The camera looks at where the cases build, so a run can also be watched.
+]]
+
+Tester = Player.GetPlayer("Tester")
+Enemy = Player.GetPlayer("Enemy")
+Allied = Player.GetPlayer("Allied")
+Creeps = Player.GetPlayer("Creeps")
+Players = { Tester, Enemy, Allied, Creeps }
+
+-- Every soldier a crew could hold.
+CrewTypes = { "init", "yengineer", "e2", "sengineer", "e1", "engineer", "ctech" }
+
+-- A created actor joins the world at the end of its tick, and a crew at the end of the building's last.
+SettleDelay = DateTime.Seconds(1)
+
+-- A building plays its build-up before it can be sold, and then its sale.
+SellTimeout = DateTime.Seconds(30)
+
+-- An engineer walks to the building from two cells away.
+CaptureTimeout = DateTime.Seconds(45)
+
+-- The cell of each case's building, a row of them far from the map's edges: on its isometric grid, a cell's x and y
+-- together must stay within the map's rows.
+NextColumn = 26
+NextCell = function()
+	NextColumn = NextColumn + 5
+	return CPos.New(NextColumn, 30)
+end
+
+-- How many of each crew soldier each player has.
+CountCrew = function()
+	local counts = { }
+	for _, player in ipairs(Players) do
+		for _, soldier in ipairs(CrewTypes) do
+			counts[player.InternalName .. " " .. soldier] = #player.GetActorsByType(soldier)
+		end
+	end
+
+	return counts
+end
+
+-- What came of the crew against what was due: nil when each player has gained exactly the soldiers due, else a
+-- description of the first difference. `due` maps "<player> <soldier>" to a count.
+CrewDifference = function(before, after, due)
+	for key, count in pairs(after) do
+		local gained = count - before[key]
+		local expected = due[key] or 0
+		if gained ~= expected then
+			return gained .. " " .. key .. " where " .. expected .. " were due"
+		end
+	end
+
+	return nil
+end
+
+-- Destroys every crew soldier, then calls onCleared once they have left the world.
+ClearSoldiers = function(onCleared)
+	for _, player in ipairs(Players) do
+		for _, soldier in ipairs(CrewTypes) do
+			for _, unit in ipairs(player.GetActorsByType(soldier)) do
+				unit.Destroy()
+			end
+		end
+	end
+
+	Trigger.AfterDelay(SettleDelay, onCleared)
+end
+
+-- Creates the building and calls onReady with it once it is in the world.
+Build = function(type, owner, onReady)
+	local building = Actor.Create(type, true, { Owner = owner, Location = NextCell() })
+	TestMap.Look(building.Location)
+	Trigger.AfterDelay(SettleDelay, function() onReady(building) end)
+end
+
+-- Has Tester's engineer take the building, then calls onTaken.
+Capture = function(case, building, onTaken)
+	local engineer = Actor.Create("yengineer", true, { Owner = Tester, Location = building.Location + CVec.New(-2, 0) })
+	engineer.Capture(building)
+	TestMap.WaitFor(case, function() return building.Owner == Tester end, CaptureTimeout, onTaken,
+		"the engineer never took the " .. building.Type)
+end
+
+-- Ends the case once the crew that `act` lets out of the building, by selling or killing it, is the one due.
+Expect = function(case, building, act, due, detail, onDone)
+	local before = CountCrew()
+	act(building)
+	TestMap.WaitFor(case, function() return building.IsDead end, SellTimeout, function()
+		Trigger.AfterDelay(SettleDelay, function()
+			local difference = CrewDifference(before, CountCrew(), due)
+			if difference then
+				TestMap.Report(case, false, "the " .. building.Type .. " left " .. difference)
+				return
+			end
+
+			TestMap.Report(case, true, detail)
+			ClearSoldiers(onDone)
+		end)
+	end, "the " .. building.Type .. " never went")
+end
+
+-- Sells the building, again each second while its build-up keeps it from selling.
+Sell = function(building)
+	building.Sell()
+	Trigger.AfterDelay(SettleDelay, function()
+		if not building.IsDead then
+			Sell(building)
+		end
+	end)
+end
+
+Kill = function(building)
+	building.Kill()
+end
+
+-- A case that builds `type` for `owner`, and sells or kills it.
+Case = function(case, type, owner, act, due, detail)
+	return function(onDone)
+		Build(type, owner, function(building) Expect(case, building, act, due, detail, onDone) end)
+	end
+end
+
+-- A case whose building Tester's engineer takes from Enemy first.
+TakenCase = function(case, type, act, due, detail)
+	return function(onDone)
+		Build(type, Enemy, function(building)
+			Capture(case, building, function() Expect(case, building, act, due, detail, onDone) end)
+		end)
+	end
+end
+
+RunGivenSale = function(onDone)
+	local case = "given-sale"
+	Build("crewtest", Enemy, function(building)
+		building.Owner = Tester
+		TestMap.WaitFor(case, function() return building.Owner == Tester end, SellTimeout, function()
+			Expect(case, building, Sell, { ["Tester init"] = 3 },
+				"handed over, not taken, the building left its whole crew, of its new owner's side", onDone)
+		end, "the building never changed hands")
+	end)
+end
+
+Cases = {
+	{ "yuri-sale", Case("yuri-sale", "crewtest", Tester, Sell, { ["Tester init"] = 3 },
+		"the refund over the Yuri divisor left three initiates") },
+	{ "soviet-sale", Case("soviet-sale", "crewtest", Enemy, Sell, { ["Enemy e2"] = 3 },
+		"the same refund left three conscripts of a Soviet seller") },
+	{ "allied-sale", Case("allied-sale", "crewtest", Allied, Sell, { ["Allied e1"] = 1 },
+		"at twice the divisor, an Allied seller had one GI") },
+	{ "at-least-one", Case("at-least-one", "crewtest.poor", Tester, Sell, { ["Tester init"] = 1 },
+		"a refund below the divisor still left one") },
+	{ "at-most-five", Case("at-most-five", "crewtest.rich", Tester, Sell, { ["Tester init"] = 5 },
+		"a refund of twenty left five") },
+	{ "engineer", Case("engineer", "crewtest.engineer", Tester, Sell, { ["Tester yengineer"] = 3 },
+		"every member was the seller's side's engineer") },
+	{ "armed-technician", Case("armed-technician", "crewtest.armed", Tester, Sell, { ["Tester ctech"] = 3 },
+		"every member of the armed building was a technician") },
+	{ "unarmed-no-technician", Case("unarmed-no-technician", "crewtest.unarmed", Tester, Sell,
+		{ ["Tester init"] = 3 }, "an unarmed building left no technician") },
+	{ "captured-sale", TakenCase("captured-sale", "crewtest.engineer", Sell, { ["Tester init"] = 1 },
+		"taken, it left half its crew, Tester's, and no engineer") },
+	{ "given-sale", RunGivenSale },
+	{ "neutral-sale", Case("neutral-sale", "crewtest", Creeps, Sell, { },
+		"a building of a player who doesn't play left nobody") },
+	{ "falls", Case("falls", "crewtest", Tester, Kill, { ["Tester init"] = 3 },
+		"destroyed, its cells let out its whole count") },
+	{ "captured-falls", TakenCase("captured-falls", "crewtest", Kill, { ["Tester init"] = 1 },
+		"taken and destroyed, it let out half") },
+	{ "spared", Case("spared", "crewtest.spared", Tester, Kill, { },
+		"cells that spare a survivor by a chance of one in a million spared none") },
+	{ "neutral-falls", Case("neutral-falls", "crewtest", Creeps, Kill, { },
+		"a destroyed building of a player who doesn't play left nobody") }
+}
+
+WorldLoaded = function()
+	local names = { }
+	local runs = { }
+	for i, entry in ipairs(Cases) do
+		names[i] = entry[1]
+		runs[i] = entry[2]
+	end
+
+	TestMap.Start("building-crews", names)
+	Trigger.AfterDelay(SettleDelay, function() TestMap.RunInTurn(runs) end)
+end

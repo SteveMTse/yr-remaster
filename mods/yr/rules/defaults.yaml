@@ -345,11 +345,13 @@ sqd:
 ^Building:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
-	# Upstream gives a sold building's crew by the seller's country, Allied or Soviet; a Yuri seller's are initiates
-	# (D-086).
-	SpawnActorsOnSell@yuri:
-		ActorTypes: init
-		Factions: yuri
+	# A building's crew is counted as the original counts it (D-155). Upstream's sale crews stay, switched off:
+	# its naval yards remove them by name.
+	BuildingCrew:
+	SpawnActorsOnSell@allies:
+		RequiresCondition: false
+	SpawnActorsOnSell@soviets:
+		RequiresCondition: false
 	ExternalCondition@forceshield:
 		Condition: forceshield
 	DamageMultiplier@forceshield:

@@ -27,8 +27,7 @@ reactortest:
 		Amount: 35
 	ExternalCondition@outage:
 		Condition: power-outage
-	-SpawnSurvivors:
-	-SpawnActorsOnSell@yuri:
+	-BuildingCrew:
 
 # Each passenger's weight, so the room it takes doesn't depend on the import.
 yengineer:

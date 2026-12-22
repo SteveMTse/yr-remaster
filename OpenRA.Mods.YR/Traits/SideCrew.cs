@@ -37,7 +37,6 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The technician that an armed building may let out.")]
 		public readonly string Technician = null;
 
-		[FieldLoader.Require]
 		[Desc("How much of a building's refund one crew member stands for. Zero or less gives no crew.")]
 		public readonly int SurvivorDivisor = 0;
 	}

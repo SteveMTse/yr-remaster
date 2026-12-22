@@ -118,7 +118,13 @@ namespace OpenRA.Mods.YR.Traits
 			var count = Count(refund, side.SurvivorDivisor, captured, info.MinimumCount, info.MaximumCount);
 			var crew = new List<(string, CPos)>(count);
 			for (var i = 0; i < count; i++)
-				crew.Add((Member(side, random), cells.Random(random)));
+			{
+				// A member with no cell of the foundation to stand on, as a naval yard's on the water, stays inside.
+				var member = Member(side, random);
+				var standable = cells.Where(c => CanStand(self.World, member, c)).ToList();
+				if (standable.Count > 0)
+					crew.Add((member, standable.Random(random)));
+			}
 
 			LetOut(self, crew);
 		}
@@ -141,8 +147,13 @@ namespace OpenRA.Mods.YR.Traits
 				if (crew.Count == count)
 					break;
 
-				if (random.Next(odds) == 0)
-					crew.Add((Member(side, random), cell));
+				if (random.Next(odds) != 0)
+					continue;
+
+				// The original's survivor on a cell where it can't stand is lost, and doesn't count.
+				var member = Member(side, random);
+				if (CanStand(self.World, member, cell))
+					crew.Add((member, cell));
 			}
 
 			LetOut(self, crew);
@@ -175,6 +186,12 @@ namespace OpenRA.Mods.YR.Traits
 				default:
 					return side.Crew;
 			}
+		}
+
+		static bool CanStand(World world, string actor, CPos cell)
+		{
+			var mobile = world.Map.Rules.Actors[actor].TraitInfoOrDefault<MobileInfo>();
+			return mobile == null || mobile.CanEnterCell(world, null, cell, SubCell.FullCell, null, BlockedByActor.None);
 		}
 
 		static void LetOut(Actor self, List<(string Actor, CPos Cell)> crew)

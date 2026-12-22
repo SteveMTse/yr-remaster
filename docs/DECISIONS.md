@@ -1592,7 +1592,7 @@ drop the Yuri block, as upstream's drop every side's, and the wall's kind, upstr
 Rejected for now: an importer row that counts each building's crews from Wenbo's files.
 It is the faithful end state, but the same row would change every Allied and Soviet
 building's crews, upstream's among them, which belongs with M5's rules diff, as D-080
-says of prerequisites.
+says of prerequisites. *Superseded by D-155*, which counts every side's crews as the original does.
 Consequences: the three sides' crews follow one pattern until M5 compares them all with
 the original's (open question 5 of the design note). Since the block that serves is
 fixed when a building is made, a building that a Yuri player captures gives its

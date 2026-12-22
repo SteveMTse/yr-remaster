@@ -124,6 +124,9 @@ voices come from the sound import (`announcements.md`).
 
 ### Crews (D-086)
 
+*Superseded by D-155* ([building crews](building-crews.md)): every side's crew is now counted as the original
+counts it, and the `building-crews` map tests it. What follows is M4's record.
+
 The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 
 - **Sold.** `^Building` gets a third block, `SpawnActorsOnSell@yuri`, for the Yuri country,
@@ -173,11 +176,7 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 | An initiate rides in an IFV | The IFV keeps its own weapon | The IFV's passenger conditions don't name the initiate | none: M5 compares the IFV's weapons with his rules |
 | A soldier walks into the vats | It is turned into cash | Upstream's `AcceptsDeliveredCash` | none: upstream's, until M5 compares the vats with his rules |
 | A Yuri player captures a Soviet or Allied barracks | It trains that side's dog for the Yuri side | The dogs' prerequisites | `dogs-from-captured-barracks` |
-| A Yuri building is sold | Initiates come out, as many as its share pays for; a yard's list adds a Yuri engineer, so any engineer it leaves is a Yuri one | D-086 | `crew-on-sale` |
-| A Yuri player sells an Allied or a Soviet yard made for it | Any engineer it leaves is a Yuri one | The yards' Yuri blocks (D-086) | `crew-on-sale` |
-| A Yuri player sells a naval yard of any side, or a wall | No one comes out | The naval yards drop the Yuri block, as upstream's drop every side's, and the wall's kind, upstream's `^Wall`, has none (D-086) | `crew-on-sale` |
-| A Yuri building is destroyed, the dominator among them | Its initiates come out, and a yard's Yuri engineer; the naval yard, the psychic tower and the wall leave none | D-086 | `crew-on-death`, every Yuri building in turn |
-| A building a Yuri player captured is sold | Its builder's crew comes out | The block is fixed when the building is made | `captured-building-crew` |
+| A building is sold or destroyed | Its owner's side's crew, as many as its refund pays for | `BuildingCrew` (D-155) | the `building-crews` map |
 
 ## Alternatives
 

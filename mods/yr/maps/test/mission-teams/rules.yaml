@@ -103,7 +103,7 @@ gapowr:
 		HP: 620
 	Armor:
 		Type: Wood
-	-SpawnSurvivors:
+	-BuildingCrew:
 
 # This one outlives every shot at it.
 gacnst:
@@ -115,7 +115,7 @@ nahand:
 		HP: 620
 	Armor:
 		Type: Wood
-	-SpawnSurvivors:
+	-BuildingCrew:
 
 nabnkr:
 	Health:

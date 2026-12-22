@@ -1,7 +1,7 @@
 # Yuri construction yard: the Soviet yard's kind, for the Yuri side (docs/design/yuri-side.md). It grants
 # structures.yuri, which every Yuri building asks for, and packs up into the Yuri MCV. Its name, cost, health, armor,
-# sight and size are the Soviet yard's until the importer replaces them with the original's. Its crew, sold or
-# destroyed, are initiates and a Yuri engineer (D-086).
+# sight and size are the Soviet yard's until the importer replaces them with the original's. Its crew is the Yuri
+# side's (D-155).
 yacnst:
 	Inherits: nacnst
 	-ProvidesPrerequisite@soviets:
@@ -9,8 +9,6 @@ yacnst:
 		Prerequisite: structures.yuri
 	Transforms:
 		IntoActor: pcv
-	SpawnSurvivors:
-		Actors: yengineer, init, init, init, init, init, init
 
 # Bio reactor: the Soviet power plant's kind, for the Yuri side, into which the owner's and its allies' soldiers go to
 # add their power (D-084, D-085; docs/design/yuri-infantry.md). Each soldier aboard enables one of the importer's
@@ -41,8 +39,6 @@ yapowr:
 	WithIdleOverlay@idle:
 		Sequence: idle-anim
 		RequiresCondition: !build-incomplete
-	SpawnSurvivors:
-		Actors: init, init, init
 
 # Yuri barracks: the Soviet barracks' kind, for the Yuri side. It grants barracks, as every side's barracks does, and
 # its own name. Its name, cost, health, armor, sight, power and size are the Soviet barracks' until the importer
@@ -58,8 +54,6 @@ yabrck:
 	-Exit@0_2:
 	-Exit@1_2:
 	-Exit@2_2:
-	SpawnSurvivors:
-		Actors: init, init, init
 	WithIdleOverlay@active:
 		Sequence: idle-active
 		RequiresCondition: !build-incomplete
@@ -78,8 +72,6 @@ yaweap:
 	Inherits: naweap
 	Buildable:
 		Prerequisites: refinery, yabrck, ~structures.yuri
-	SpawnSurvivors:
-		Actors: init, init, init, init, init, init
 
 # Psychic tower: a defence whose control weapon takes the enemies in its range on its own, up to as many as it may hold,
 # and only while powered; without power it fires at nothing and keeps what it holds. Its name, cost, health, armor,
@@ -193,9 +185,6 @@ yaggun:
 	GrantConditionOnPowerState@LOWPOWER:
 		Condition: lowpower
 		ValidPowerStates: Low, Critical
-	SpawnSurvivors:
-		DeathTypes: ExplosionDeath, BulletDeath
-		Actors: init, init, init, init, init, init, init
 
 # Psychic dominator: its power, charged and powered, blasts the cell it is aimed at, then takes for good every enemy
 # unit left near it (D-059). Its power's charge time is nairon's until the importer replaces it with the original's, as
@@ -274,9 +263,6 @@ yagrnd:
 	WithIdleOverlay@rest:
 		Sequence: idle-active
 		RequiresCondition: !build-incomplete && !grinding
-	SpawnSurvivors:
-		DeathTypes: ExplosionDeath, BulletDeath
-		Actors: init, init, init
 
 # Deployed slave miner: a building that lets its slaves out whenever it stands idle and is paid for each load they
 # bring it. It may stand on ore, and undeploys into smin as its owner orders or on its own to move up to ore nearer
@@ -349,9 +335,6 @@ yarefn:
 	WithIdleOverlay@idle:
 		Sequence: idle-overlay
 		RequiresCondition: !build-incomplete
-	SpawnSurvivors:
-		DeathTypes: ExplosionDeath, BulletDeath
-		Actors: init, init, init
 
 # Yuri naval yard: the Soviet naval yard's kind, for the Yuri side. It grants its own name, which the side's types ask
 # for. Its name, cost, health, armor, sight, power and size are the Soviet yard's until the importer replaces them with
@@ -375,8 +358,6 @@ yatech:
 		Prerequisites: yaweap, radar, ~structures.yuri
 	InfiltrateForSupportPower:
 		Proxy: yuri.tech.infiltrated
-	SpawnSurvivors:
-		Actors: init, init, init, init, init, init, init, init, init
 	WithIdleOverlay@active:
 		Sequence: idle-active
 		RequiresCondition: !lowpower && !build-incomplete
@@ -387,8 +368,6 @@ yatech:
 naclon:
 	Buildable:
 		Prerequisites: yatech, ~structures.yuri
-	SpawnSurvivors:
-		Actors: init, init, init, init
 
 # The genetic mutator: its power, charged and powered, detonates its blast where it is aimed, and the soldiers the blast
 # kills rise as brutes for its owner (D-090, D-091; docs/design/genetic-mutation.md). Its power's charge time is the
@@ -421,7 +400,7 @@ yagntc:
 # (D-095), and charges with power or without, as the spy plane does; the ring of a move order flashes where it is aimed,
 # as at the target of the RA mod's sonar pulse. Its sight, power, cost, health and armor, the reach of its detection of
 # cloaked units and of the orders it shows, and the reveal's charge time, name and radius come from the importer, the
-# reveal's charge time and name the spy plane's until then; its crew are initiates.
+# reveal's charge time and name the spy plane's until then.
 napsis:
 	Buildable:
 		Queue: Building
@@ -454,8 +433,6 @@ napsis:
 		EffectSequence: idle
 		EffectPalette: moveflash
 	SupportPowerChargeBar:
-	SpawnSurvivors:
-		Actors: init, init, init
 
 # The psychic reveal's camera, which sees the area within its range for the reveal's owner while it stands,
 # as long as the spy plane's camera (D-095); its range comes from the importer.

@@ -23,7 +23,8 @@ from test_rules_from_ini import MAPPING, _import_with, _node
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 COMMITTED = (ROOT / "tools" / "import" / "ini_mapping.toml").read_text(encoding="utf-8")
 
-SALES = ("SpawnActorsOnSell@allies", "SpawnActorsOnSell@soviets", "SpawnActorsOnSell@yuri")
+SIDES = {"SideCrew@allies": "e1", "SideCrew@soviets": "e2", "SideCrew@yuri": "init"}
+ENGINEERS = {"SideCrew@allies": "engineer", "SideCrew@soviets": "sengineer", "SideCrew@yuri": "yengineer"}
 
 GENERAL = "[General]\nAlliedCrew=TDIVER\nEngineer=YENGINEER\n"
 RULES = f"""{GENERAL}
@@ -56,34 +57,36 @@ Sight=2
 
 def _building(**traits: Any) -> dict[str, Any]:
     """One of our buildings with everything that the flags may take away."""
-    crews: dict[str, Any] = {
-        SALES[0]: _node(ActorTypes=_node("e1, e1, engineer")),
-        SALES[1]: _node(ActorTypes=_node("e2, e2")),
-        SALES[2]: _node(ActorTypes=_node("init")),
-        "SpawnSurvivors": _node(Actors=_node("e1, sengineer")),
-    }
-    others: dict[str, Any] = {
+    ours: dict[str, Any] = {
+        "BuildingCrew": _node(),
         "Capturable": _node(),
         "CaptureNotification": _node(),
         "RevealsShroud@all": _node(Range=_node("4c0")),
     }
-    return _node(**{**crews, **others, **traits})
+    return _node(**{**ours, **traits})
 
 
-PRICES = {
-    "e1": 130,
-    "e2": 70,
-    "init": 170,
-    "engineer": 330,
-    "sengineer": 330,
-    "yengineer": 330,
-    "tdiver": 260,
-}
+def _player() -> dict[str, Any]:
+    """Our player actor, with each side's crew as player.yaml gives it."""
+    return _node(
+        **{
+            side: _node(
+                Side=_node(side.partition("@")[2]),
+                Crew=_node(crew),
+                Engineer=_node(ENGINEERS[side]),
+                Technician=_node("ctech"),
+            )
+            for side, crew in SIDES.items()
+        }
+    )
+
+
+SOLDIERS = ("e1", "e2", "init", "engineer", "sengineer", "yengineer", "ctech", "tdiver")
 
 
 def _index(**actors: Any) -> str:
-    soldiers = {name: _node(Valued=_node(Cost=_node(str(price)))) for name, price in PRICES.items()}
-    return json.dumps({"actors": {**soldiers, **actors}, "weapons": {}})
+    soldiers = {name: _node(Health=_node()) for name in SOLDIERS}
+    return json.dumps({"actors": {**soldiers, "Player": _player(), **actors}, "weapons": {}})
 
 
 def _tree_of(node: Node) -> dict[str, Any]:
@@ -119,6 +122,7 @@ def test_the_committed_crews_stand_for_every_side_of_ours() -> None:
         "SovietCrew": ("e2",),
         "ThirdCrew": ("init",),
         "Engineer": ("engineer", "sengineer", "yengineer"),
+        "Technician": ("ctech",),
     }
 
 
@@ -156,13 +160,7 @@ def test_a_building_loses_what_its_flags_dont_give_it(value: str | None) -> None
     )
     hut = _imported(RULES.replace("[THUT]\n", f"[THUT]\n{flags}"))[0]["thut"]
     assert hut == dict.fromkeys(
-        [
-            "-Capturable",
-            "-CaptureNotification",
-            *(f"-{sale}" for sale in SALES),
-            "-SpawnSurvivors",
-            "-RevealsShroud@all",
-        ]
+        ["-Capturable", "-CaptureNotification", "-BuildingCrew", "-RevealsShroud@all"]
     )
 
 
@@ -170,95 +168,75 @@ def test_nothing_is_taken_from_a_building_that_has_none_of_it() -> None:
     assert "thut" not in _imported(RULES, _node(Health=_node()))[0]
 
 
-# --- who comes out ---------------------------------------------------------------
+# --- who comes out (D-155) ---------------------------------------------------------
 
 
-def test_the_crew_that_the_game_names_comes_out_as_often_as_ours() -> None:
-    """The first side's soldier is another here, and the engineer one of those that stand for him. A key that
-    is missing changes nothing."""
-    yard = _imported(RULES)[0]["tyard"]
-    assert yard[SALES[0]]["ActorTypes"] == "tdiver, tdiver, engineer"
-    assert yard["SpawnSurvivors"] == {"Actors": "tdiver, sengineer"}
-    assert not {SALES[1], SALES[2]} & yard.keys()
+def test_the_crew_that_the_game_names_stands_in_for_ours() -> None:
+    """The first side's soldier is another here; the engineer named is one of ours, so each side keeps its
+    own. A key that is missing changes nothing."""
+    player = _imported(RULES)[0]["Player"]
+    assert player == {"SideCrew@allies": {"Crew": "tdiver"}}
 
 
 def test_one_type_may_crew_every_side_and_stand_for_every_engineer() -> None:
-    crews = "AlliedCrew=TDIVER\nSovietCrew=TDIVER\nThirdCrew=TDIVER\nEngineer=TDIVER\n"
-    rules = RULES.replace(GENERAL, f"[General]\n{crews}")
-    yard = _imported(rules)[0]["tyard"]
-    assert [yard[sale]["ActorTypes"] for sale in SALES] == [
-        "tdiver, tdiver, tdiver",
-        "tdiver, tdiver",
-        "tdiver",
-    ]
-    assert yard["SpawnSurvivors"] == {"Actors": "tdiver, tdiver"}
-
-
-def _left_by_a_sale(price: int, share: str, soldier: int) -> int:
-    """How many of one kind leave a whole building of that price, bought with a percentage of it."""
-    return int(share) * price // 100 // soldier
-
-
-@pytest.mark.parametrize("share", [None, "25"], ids=["the-engines-share", "a-share-of-ours"])
-@pytest.mark.parametrize("ours", ["e1", "e2", "init"])
-@pytest.mark.parametrize("cost", [65, 260, 1000])
-def test_as_many_leave_a_sold_building_whatever_another_soldier_costs(
-    share: str | None, ours: str, cost: int
-) -> None:
-    """Or one more, as the share is a whole percentage and rounded up."""
-    crews = "[General]\nAlliedCrew=TDIVER\nSovietCrew=TDIVER\nThirdCrew=TDIVER\n"
-    rules = RULES.replace(GENERAL, crews).replace("[TDIVER]\n", f"[TDIVER]\nCost={cost}\n")
-    shares = {} if share is None else {"ValuePercent": _node(share)}
-    building = _building(**{SALES[0]: _node(ActorTypes=_node(f"{ours}, {ours}"), **shares)})
-
-    sale = _imported(rules, building)[0]["tyard"][SALES[0]]
-
-    assert sale["ActorTypes"] == "tdiver, tdiver"
-    more = {
-        _left_by_a_sale(price, sale["ValuePercent"], cost)
-        - _left_by_a_sale(price, share or "40", PRICES[ours])
-        for price in range(100, 4100, 100)
+    crews = "AlliedCrew=TDIVER\nSovietCrew=TDIVER\nThirdCrew=TDIVER\nEngineer=TDIVER\nTechnician=TDIVER\n"
+    player = _imported(RULES.replace(GENERAL, f"[General]\n{crews}"))[0]["Player"]
+    assert player == {
+        side: {"Crew": "tdiver", "Engineer": "tdiver", "Technician": "tdiver"} for side in SIDES
     }
-    assert more <= {0, 1}
 
 
-def test_the_share_goes_by_what_the_whole_crew_costs() -> None:
-    sale = _imported(RULES)[0]["tyard"][SALES[0]]
-    assert sale == {"ActorTypes": "tdiver, tdiver, engineer", "ValuePercent": "58"}
-
-
-@pytest.mark.parametrize("ours", [PRICES["tdiver"], None])
-def test_the_share_stays_where_the_prices_say_nothing_else(ours: int | None) -> None:
-    """Our soldier costs what the other does, or has no price to go by."""
-    soldier = _node() if ours is None else _node(Valued=_node(Cost=_node(str(ours))))
-    building = _building(**{SALES[0]: _node(ActorTypes=_node("e1"))})
-    assert _imported(RULES, building, e1=soldier)[0]["tyard"][SALES[0]] == {"ActorTypes": "tdiver"}
+def test_the_technician_that_the_game_names_serves_every_side() -> None:
+    player = _imported(RULES.replace(GENERAL, "[General]\nTechnician=TDIVER\n"))[0]["Player"]
+    assert player == {side: {"Technician": "tdiver"} for side in SIDES}
 
 
 def test_a_crew_that_we_dont_have_leaves_ours_and_is_told() -> None:
     tree, summary = _imported(RULES.replace("AlliedCrew=TDIVER", "AlliedCrew=TROBOT"))
-    assert not {*SALES, "SpawnSurvivors"} & tree["tyard"].keys()
+    assert "Player" not in tree
     assert "[General] AlliedCrew: TROBOT is no actor of ours, so our crews stay" in summary.kept
 
 
-def test_a_crew_without_a_price_leaves_ours_and_is_told() -> None:
-    """The engine would have as many of them leave a sold building as its place holds."""
-    tree, summary = _imported(RULES.replace("AlliedCrew=TDIVER", "AlliedCrew=TROBOT"), trobot=_node())
-    assert not {*SALES, "SpawnSurvivors"} & tree["tyard"].keys()
-    assert (
-        "[General] AlliedCrew: TROBOT has no price, so a sold building would leave one on each of its cells;"
-        " our crews stay"
-    ) in summary.kept
-
-
 def test_rules_without_a_general_section_leave_our_crews() -> None:
-    rules = RULES.replace(GENERAL, "")
-    assert not {*SALES, "SpawnSurvivors"} & _imported(rules)[0]["tyard"].keys()
+    assert "Player" not in _imported(RULES.replace(GENERAL, ""))[0]
 
 
-def test_a_trait_that_names_no_crew_stays_as_it_is() -> None:
-    building = _node(**{SALES[0]: _node(Factions=_node("america")), "Health": _node()})
-    assert SALES[0] not in _imported(RULES, building)[0]["tyard"]
+def test_a_crew_of_ours_leaves_the_player_as_it_is() -> None:
+    assert "Player" not in _imported(RULES.replace(GENERAL, "[General]\nAlliedCrew=E1\nThirdCrew=INIT\n"))[0]
+
+
+@pytest.mark.parametrize(
+    ("key", "side"),
+    [
+        ("AlliedSurvivorDivisor", "SideCrew@allies"),
+        ("SovietSurvivorDivisor", "SideCrew@soviets"),
+        ("ThirdSurvivorDivisor", "SideCrew@yuri"),
+    ],
+)
+def test_each_side_counts_its_crew_by_its_own_divisor(key: str, side: str) -> None:
+    player = _imported(RULES.replace(GENERAL, f"[General]\n{key}=321\n"))[0]["Player"]
+    assert player == {side: {"SurvivorDivisor": "321"}}
+
+
+def test_a_building_counts_its_crew_from_the_refund_that_selling_it_pays() -> None:
+    """THUT has no crew, so it has no count to make either."""
+    tree = _imported(RULES.replace(GENERAL, "[General]\nRefundPercent=40%\n"))[0]
+    assert tree["tyard"]["BuildingCrew"] == {"RefundPercent": "40"}
+    assert "-BuildingCrew" in tree["thut"]
+    assert "BuildingCrew" not in tree["thut"]
+
+
+@pytest.mark.parametrize(
+    ("factory", "chance"),
+    [("BuildingType", "25"), ("buildingtype", "25"), ("UnitType", "0"), ("InfantryType", "0")],
+)
+def test_a_building_that_builds_buildings_may_let_an_engineer_out(factory: str, chance: str) -> None:
+    tree = _imported(RULES.replace("Sight=9\n", f"Sight=9\nFactory={factory}\n"))[0]
+    assert tree["tyard"]["BuildingCrew"] == {"EngineerChance": chance}
+
+
+def test_a_building_that_builds_nothing_keeps_no_engineer() -> None:
+    assert "BuildingCrew" not in _imported(RULES)[0]["tyard"]
 
 
 # --- a mission's map ----------------------------------------------------------------
@@ -286,12 +264,9 @@ def test_a_map_gives_a_building_what_the_games_rules_dont() -> None:
     flags = "Capturable=yes\nImmune=yes\nCrewed=yes\nRevealToAll=yes\n"
     own = _changed_by_a_map(f"[THUT]\n{flags}Sight=5\n")
     hut = _building()["nodes"]
-    crew = {"ActorTypes": {"value": "tdiver, tdiver, engineer"}, "ValuePercent": {"value": "58"}}
     assert own.left_out == []
     assert _tree_of(own.actors["thut"]) == {
         **hut,
-        SALES[0]: {"nodes": crew},
-        "SpawnSurvivors": {"nodes": {"Actors": {"value": "tdiver, sengineer"}}},
         "RevealsShroud@all": {"nodes": {"Range": {"value": "5c0"}}},
         "Inherits@capturable": {"value": "^CapturableBuilding"},
         "Inherits@immune": {"value": "^ImmuneBuilding"},
@@ -304,8 +279,7 @@ def test_a_map_takes_from_a_building_what_the_games_rules_give_it() -> None:
     assert own.actors["tyard"].nodes.keys() == {
         "-Capturable",
         "-CaptureNotification",
-        *(f"-{sale}" for sale in SALES),
-        "-SpawnSurvivors",
+        "-BuildingCrew",
         "-RevealsShroud@all",
     }
 
@@ -313,17 +287,13 @@ def test_a_map_takes_from_a_building_what_the_games_rules_give_it() -> None:
 def test_a_map_names_another_soldier_for_the_crews() -> None:
     own = _changed_by_a_map("[General]\nThirdCrew=TDIVER\n")
     assert own.left_out == []
-    crew = {"ActorTypes": {"value": "tdiver"}, "ValuePercent": {"value": "62"}}
-    assert _tree_of(own.actors["tyard"]) == {SALES[2]: {"nodes": crew}}
+    assert _tree_of(own.actors["Player"]) == {"SideCrew@yuri": {"nodes": {"Crew": {"value": "tdiver"}}}}
 
 
-def test_a_map_that_goes_back_to_our_soldiers_goes_back_to_our_share() -> None:
+def test_a_map_that_goes_back_to_our_soldiers_goes_back_to_our_crew() -> None:
     own = _changed_by_a_map("[General]\nAlliedCrew=E1\n")
     assert own.left_out == []
-    assert _tree_of(own.actors["tyard"]) == {
-        SALES[0]: {"nodes": {"ActorTypes": {"value": "e1, e1, engineer"}, "-ValuePercent": {}}},
-        "SpawnSurvivors": {"nodes": {"Actors": {"value": "e1, sengineer"}}},
-    }
+    assert _tree_of(own.actors["Player"]) == _player()["nodes"]
 
 
 # --- tables that can't be read ----------------------------------------------------

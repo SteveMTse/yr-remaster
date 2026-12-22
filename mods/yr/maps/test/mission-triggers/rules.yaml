@@ -92,7 +92,7 @@ gapowr:
 		Type: TestTarget
 	Power:
 		Amount: 100
-	-SpawnSurvivors:
+	-BuildingCrew:
 
 immune.plant:
 	Inherits: gapowr
@@ -103,12 +103,12 @@ immune.plant:
 gapile:
 	Power:
 		Amount: -100
-	-SpawnSurvivors:
+	-BuildingCrew:
 
 nahand:
 	Power:
 		Amount: -15
-	-SpawnSurvivors:
+	-BuildingCrew:
 
 # A bunker of nobody's is open to all, as a house in the street is. Here an engineer can take one, and whoever is inside
 # lets him come.

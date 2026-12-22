@@ -263,11 +263,21 @@ def test_light_rejects(text: str) -> None:
         c.light(text)
 
 
+@pytest.mark.parametrize(
+    ("text", "chance"),
+    [("BuildingType", "25"), (" buildingtype ", "25"), ("UnitType", "0"), ("AircraftType", "0"), ("", "0")],
+)
+def test_engineer_chance(text: str, chance: str) -> None:
+    """Only a building that builds buildings may let an engineer out (D-155)."""
+    assert c.CONVERSIONS["engineer_chance"](text) == chance
+
+
 def test_conversions_by_name() -> None:
     """The mapping table may name exactly these conversions."""
     assert set(c.CONVERSIONS) == {
         "integer",
         "count",
+        "engineer_chance",
         "prone_type",
         "yes_percent",
         "rank_percent",
