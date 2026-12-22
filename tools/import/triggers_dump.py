@@ -465,7 +465,7 @@ class MissionReader:
         for key in self._numbered(name):
             with self._reading(name, key) as text:
                 kind, x, y = _fields(text, 3)
-                base.append([kind, _number(x), _number(y)])
+                base.append([self._building(kind), _number(x), _number(y)])
         skill = self._value(name, "IQ", _number)
         return {
             "country": self._value(name, "Country") or name,
@@ -540,7 +540,11 @@ class MissionReader:
         if kind == "particles" and number >= self._names.count(kind):
             return number
         name = self._names.name(kind, number)
-        if kind == "building" and not self._names.is_described(name):
+        return self._building(name) if kind == "building" else name
+
+    def _building(self, name: str) -> str:
+        """The name of a building that the map means, noted as missing where no rules describe it."""
+        if not self._names.is_described(name):
             self._missing.setdefault("buildings", set()).add(name)
         return name
 

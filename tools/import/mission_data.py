@@ -31,7 +31,7 @@ from csf_to_fluent import fluent_key
 from ini import IniError, read_ini
 from miniyaml import MiniYamlError, Node, Tree, render
 from mission_rules import MissionRulesError, played_house
-from mission_sounds import SIDES, SoundLists, music_keys, sound_nodes, speech_nodes
+from mission_sounds import SIDES, SoundLists, animation_sounds, music_keys, sound_nodes, speech_nodes
 from output_paths import OutputPathError, check_output_path, write_atomically
 from triggers_dump import ANYONE, TYPES, load_types
 
@@ -150,6 +150,7 @@ def convert(dump: Thing, lists: SoundLists, played: frozenset[str] | None = None
         for table in TABLES:
             if not isinstance(dump[table], dict):
                 raise MissionDataError(f"the dump's {table} are no table")
+        dump = _planning_described(dump, left_out)
         parts = select_parts(dump, lists, left_out)
         return MissionRules(RulesWriter(dump, parts, played).tree(), left_out)
     except KeyError as error:
@@ -159,9 +160,28 @@ def convert(dump: Thing, lists: SoundLists, played: frozenset[str] | None = None
 # What plays -----------------------------------------------------------------------
 
 
+def _planning_described(dump: Thing, left_out: list[str]) -> Thing:
+    """The dump, the houses of which plan no building that no rules describe, as the dump lists them. The
+    original would put one up with no rules at all, which nothing of ours can copy (mission-pieces.md)."""
+    undescribed = set(dump["missing"].get("buildings", []))
+    houses = {}
+    for name, house in dump["houses"].items():
+        base = []
+        for number, node in enumerate(house["base"]):
+            if node[0] in undescribed:
+                left_out.append(f"house {name}, planned building {number}: no rules describe {node[0]}")
+            else:
+                base.append(node)
+        houses[name] = {**house, "base": base}
+    return {**dump, "houses": houses}
+
+
 def select_parts(dump: Thing, lists: SoundLists, left_out: list[str]) -> Parts:
     """The parts of a mission that play; what can't is noted in `left_out`."""
     triggers, tags = select_triggers(dump, left_out)
+    triggers = {
+        name: _with_start_sounds(name, trigger, lists, left_out) for name, trigger in triggers.items()
+    }
     teams = {name: team for name, team in dump["teams"].items() if team["members"]}
     music = music_keys(_named(triggers, "theme"), lists.themes)
     known = {
@@ -200,6 +220,28 @@ def select_parts(dump: Thing, lists: SoundLists, left_out: list[str]) -> Parts:
     sounds = sound_nodes(_named(triggers, "sound"), lists.sounds)
     speeches = speech_nodes(_named(triggers, "speech"), lists.speeches, lists.side)
     return Parts(triggers, tags, teams, scripts, ai_triggers, sounds, speeches, music)
+
+
+def _with_start_sounds(name: str, trigger: Thing, lists: SoundLists, left_out: list[str]) -> Thing:
+    """The trigger, each animation of which plays the sound that it starts with in the original."""
+    return {
+        **trigger,
+        "actions": [_with_start_sound(name, action, lists, left_out) for action in trigger["actions"]],
+    }
+
+
+def _with_start_sound(trigger: str, action: Thing, lists: SoundLists, left_out: list[str]) -> Thing:
+    """The action, with the sound that its animation starts with, if it plays one (mission-pieces.md). Where
+    the original picks one of several, or there is no such sound, the animation plays without it."""
+    sounds = animation_sounds(lists.art, str(action["animation"])) if "animation" in action else []
+    if len(sounds) == 1 and sound_nodes(sounds, lists.sounds):
+        return {**action, "sound": sounds[0]}
+    where = f"trigger {trigger}, {action['action']}"
+    if len(sounds) > 1:
+        left_out.append(f"{where}: its animation starts with one of {len(sounds)} sounds")
+    elif sounds:
+        left_out.append(f"{where}: there is no sound {sounds[0]}, which its animation starts with")
+    return action
 
 
 def followed_scripts(teams: Things, scripts: Things) -> set[str]:
@@ -695,6 +737,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="the list of the music (default: generated/extract/thememd.ini)",
     )
     parser.add_argument(
+        "--art",
+        type=pathlib.Path,
+        metavar="INI",
+        default=EXTRACTED / "artmd.ini",
+        help="what each animation sounds as it starts (default: generated/extract/artmd.ini)",
+    )
+    parser.add_argument(
         "--allow-missing",
         action="store_true",
         help="write an event, action or step that no class plays yet as NotPlayed, with its name",
@@ -709,7 +758,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     try:
-        lists = SoundLists(read_ini(args.sounds), read_ini(args.speeches), read_ini(args.themes), args.side)
+        lists = SoundLists(
+            read_ini(args.sounds),
+            read_ini(args.speeches),
+            read_ini(args.themes),
+            args.side,
+            read_ini(args.art),
+        )
         dump = json.loads(args.dump.read_text(encoding="utf-8"))
         if not isinstance(dump, dict):
             raise MissionDataError("the dump is no table")

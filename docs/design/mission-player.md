@@ -263,7 +263,7 @@ trigger's.
 | `MediaActions.cs` | `ShowText` (`Text`), `PlaySpeech` (`Speech`), `PlaySound` (`Sound`), `PlaySoundAt` (`Sound`, `Waypoint`), `StopSoundsAt` (`Waypoint`) | to the player alone |
 | | `PlayMusic` (`Music`) | the music track plays, if installed |
 | | `PlayMovie`, `PlayMovieInGame`, `PlayMoviePaused` (`Movie`) | nothing until M14 decides about movies |
-| `EffectActions.cs` | `PlayAnimation` (`Animation`, `Waypoint`), `Explosion` (`Waypoint`), `Damage100` (`Waypoint`), `CreateCrate` (`Crate`, `Waypoint`), `ClearSmudges` | in the world. The blast is our weapon `MissionBlast`, the explosion `MissionExplosion`, the crate with money our `crate.money` (D-192), the one with a unit our `crate.unit` (D-213) |
+| `EffectActions.cs` | `PlayAnimation` (`Animation`, `Waypoint`, `Sound` if it starts with one), `Explosion` (`Waypoint`), `Damage100` (`Waypoint`), `CreateCrate` (`Crate`, `Waypoint`), `ClearSmudges` | in the world. An animation's sound plays once at its waypoint, and `StopSoundsAt` doesn't stop it (docs/design/mission-pieces.md). The blast is our weapon `MissionBlast`, the explosion `MissionExplosion`, the crate with money our `crate.money` (D-192), the one with a unit our `crate.unit` (D-213) |
 
 **A type's level.** The engine asks for prerequisites and has no levels of technology. A type whose level a trigger
 changes asks for `~mission.<type>` in the map's rules, and the trait `MissionTechLevels` of each player gives that name

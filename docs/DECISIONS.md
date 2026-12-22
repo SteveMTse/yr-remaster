@@ -3504,6 +3504,21 @@ original's do. An effect that loops with `Translucent` stops the sequences impor
 refusals do, until a source says how such an animation fades. How the original splits a number of
 frames that four doesn't divide is open (docs/design/mission-pieces.md).
 
+## D-225 — A house plans no building that no rules describe (2026-12-22, M9)
+Context: a house's plan can name a building type that the game lists and of which its rules say
+nothing. The original then has a type with no rules at all, and no source says what it makes of one.
+The dump of a map already lists the buildings that its triggers mean and no rules describe, from the
+rules of the map's own game and the map's own, and its triggers that wait for one never fire.
+Decision: the dump lists a building that a house plans there too, and `mission_data.py` leaves each
+of those out of the plan, saying so. A type that the rules describe and the mod lacks stays in the
+plan, so that the lint names it.
+Rejected: a type of our own for it, which would have no numbers to import and nothing to copy.
+Working it out again in `mission_data.py`, from rules that `build_missions.py` hands it: a second
+definition, which would read other rules for a map of the first game than the dump does. Leaving out
+every planned building of a type that the mod lacks, as the map's import leaves out such actors: the
+plans would no longer show which types are still to come.
+Consequences: such a house never puts up that building; the rest of its plan goes up in its order.
+
 ## D-226 — The missions' cargo plane takes its look from the rules import (2026-12-22, M9)
 Context: the original draws the missions' cargo plane as the type that its section's `Image` names,
 and upstream's sequences give the type another model. Which model it is, is a fact of Wenbo's files,

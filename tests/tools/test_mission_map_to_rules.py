@@ -207,7 +207,7 @@ def test_a_map_becomes_rules_whose_classes_there_are(
     extract = tmp_path / "extract"
     extract.mkdir()
     files = {
-        "rules.ini": RULES,
+        "rules.ini": f"{RULES}[TPOWER]\nPower=10\n",
         "art.ini": "",
         "ai.ini": "",
         "soundmd.ini": "[THorn]\nSounds=thorna\n",
@@ -223,7 +223,12 @@ def test_a_map_becomes_rules_whose_classes_there_are(
     arguments = [str(tmp_path / "tmission.map"), "--extract", str(extract), "--output", str(folder)]
     assert triggers_dump.main(arguments) == 0
 
-    lists = {"--sounds": "soundmd.ini", "--speeches": "evamd.ini", "--themes": "thememd.ini"}
+    lists = {
+        "--sounds": "soundmd.ini",
+        "--speeches": "evamd.ini",
+        "--themes": "thememd.ini",
+        "--art": "art.ini",
+    }
     options = [text for option, name in lists.items() for text in (option, str(extract / name))]
     assert mission_data.main([str(dump), str(rules), "--side", "Allied", "--allow-missing", *options]) == 0
 
