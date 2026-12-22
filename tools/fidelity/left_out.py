@@ -1,9 +1,10 @@
-"""What our rules give a type or a weapon where its section of the game's rules leaves a key out
+"""What our rules give a type or a weapon where the import writes nothing for a key of its section
 (docs/design/fidelity-harness.md, "Left out").
 
-The import writes nothing for such a key, so our rules keep what a template, a counterpart of another side
-(D-083) or a hand-written block gave them, and no comparison with the import finds it. Where the mapping says
-what the original reads for a missing key, the two compare; elsewhere, a value that our rules set by hand is a
+It writes nothing for a key the section leaves out, nor for a flag that leaves the type an ability. Our rules
+then keep what a template, a hand-written block or a counterpart of another side gave them, the imported
+values and removals of either included (D-083), and no comparison with the import finds it. Where the mapping
+says what the original reads for a missing key, the two compare; elsewhere, a value that our rules set is a
 finding of its own.
 """
 
@@ -28,17 +29,21 @@ def left_out_keys(
     *,
     actors: dict[str, Node],
     weapons: dict[str, Node],
+    loaded_actors: dict[str, Node],
+    loaded_weapons: dict[str, Node],
     effective: EffectiveRules,
 ) -> list[Finding]:
     """The findings for the keys that the sections of our types and weapons leave out, of the `[[actor]]`,
-    `[[removal]]`, `[[weapon]]` and `[[damage_warhead]]` rows.
+    `[[removal]]`, `[[weapon]]` and `[[damage_warhead]]` rows, and for the flags that leave a type an ability.
+
+    `actors` and `weapons` are our hand-written rules, merged; the `loaded` ones have the import merged in.
 
     - A row with a default: `match` when our effective value is the default, converted, else `left-out`.
     - A row without one: `left-out` when our rules, and not only the engine's default, set the field.
-    - A removal row, for a type of its lists: `match` when our actor has the ability, which a missing flag
-      leaves a type, else `left-out`.
-    A trait or warhead that our actor or weapon lacks has nothing to compare. Every `left-out` finding has the
-    key as its key, and `ours` and the source are private.
+    - A removal row, for a type of its lists whose section leaves it the ability: `match` when our actor has
+      it, else `left-out` where the flag is missing and `lost` where it says so.
+    A trait or warhead that our actor or weapon lacks has nothing to compare. Every `left-out` and `lost`
+    finding has the key as its key, and `ours` and the source are private.
     """
     findings: list[Finding] = []
     for list_name, actor_key, section in listed_sections(rules, mapping.actor_lists, actors):
@@ -48,25 +53,25 @@ def left_out_keys(
         for row in mapping.actor_rows:
             if row.ini in section or row.trait not in traits or (row.lists and list_name not in row.lists):
                 continue
-            by_hand = actors[actor_key].nodes.get(row.trait)
+            trait = loaded_actors[actor_key].nodes.get(row.trait)
             findings += _compare_default(
                 section,
                 row,
                 subject=actor_key,
                 path=f"{row.trait}.{row.field}",
                 ours=traits[row.trait].get(row.field),
-                is_set=by_hand is not None and row.field in by_hand.nodes,
+                is_set=trait is not None and row.field in trait.nodes,
             )
         findings += [
             _ability_finding(section, removal, actor_key, removal.traits[0] in traits)
             for removal in mapping.removal_rows
-            if list_name in removal.lists and removal.ini not in section
+            if list_name in removal.lists and _leaves_ability(section, removal, actors[actor_key])
         ]
 
     for weapon_key, section in weapon_sections(rules, weapons):
         weapon = effective.weapons.get(weapon_key.lower())
         if weapon is not None:
-            for row, path, ours, is_set in _weapon_fields(mapping, weapons[weapon_key], weapon):
+            for row, path, ours, is_set in _weapon_fields(mapping, loaded_weapons[weapon_key], weapon):
                 if row.ini not in section:
                     findings += _compare_default(
                         section, row, subject=weapon_key, path=path, ours=ours, is_set=is_set
@@ -111,18 +116,29 @@ def _compare_default(
     ]
 
 
+def _leaves_ability(section: IniSection, row: RemovalRow, by_hand: Node) -> bool:
+    """Whether the section leaves its type the ability that the row's flag can take away.
+
+    A flag that says so where our hand-written rules lack the ability isn't used, which unused.py reports.
+    """
+    flag = section.get(row.ini)
+    return flag is None or (not row.removes(flag) and row.traits[0] in by_hand.nodes)
+
+
 def _ability_finding(section: IniSection, row: RemovalRow, subject: str, has_it: bool) -> Finding:
-    """Whether our actor has the ability that its section, which leaves the row's flag out, leaves it."""
+    """Whether our actor has the ability that its section leaves it: a removal that the import wrote for the
+    type it inherits takes it away all the same (D-083)."""
     if has_it:
         return Finding(Verdict.MATCH, subject=subject, path=row.traits[0], ours="present", original="present")
+    flag = section.get(row.ini)
     return Finding(
-        Verdict.LEFT_OUT,
+        Verdict.LEFT_OUT if flag is None else Verdict.LOST,
         subject=subject,
         path=row.traits[0],
         key=row.ini,
         ours="absent",
         original="present",
-        source=_source(section, row.ini),
+        source=_source(section, row.ini) if flag is None else f"[{section.name}] {row.ini}={flag.text}",
     )
 
 

@@ -31,6 +31,8 @@ def diff_rules(
     *,
     actors: dict[str, Node],
     weapons: dict[str, Node],
+    loaded_actors: dict[str, Node],
+    loaded_weapons: dict[str, Node],
     effective: EffectiveRules,
     string_keys: frozenset[str],
     drawn_from_art: dict[str, str],
@@ -38,16 +40,25 @@ def diff_rules(
     """Every finding of the rules diff.
 
     The import runs in-process (`import_rules` and `import_footprints`, which takes `drawn_from_art` as the
-    importer's `--art-list` gives it). Its trees are compared with `effective`; then come the keys the
-    sections leave out, the keys the import left unused, the types it found no discount trait on, the types
-    and weapons without one of ours, and the values it couldn't convert.
+    importer's `--art-list` gives it) on our hand-written rules, `actors` and `weapons`, and its trees are
+    compared with `effective`. Then come the keys the sections leave out, looked up in the `loaded` rules,
+    which have the import merged in; the keys the import left unused; the types it found no discount trait
+    on; the types and weapons without one of ours; and the values it couldn't convert.
     """
     actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys)
     import_footprints(rules, art, actors, actor_tree, summary, drawn_from_art=drawn_from_art)
 
     findings = diff_actor_tree(actor_tree, effective)
     findings += diff_weapon_tree(weapon_tree, effective)
-    findings += left_out_keys(rules, mapping, actors=actors, weapons=weapons, effective=effective)
+    findings += left_out_keys(
+        rules,
+        mapping,
+        actors=actors,
+        weapons=weapons,
+        loaded_actors=loaded_actors,
+        loaded_weapons=loaded_weapons,
+        effective=effective,
+    )
     findings += unused_keys(rules, mapping, actors=actors, weapons=weapons, used=summary.used)
     findings += undiscounted(mapping, summary.undiscounted)
     findings += unmatched_types(rules, mapping, actors)

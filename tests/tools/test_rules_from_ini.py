@@ -399,10 +399,17 @@ def test_load_index_runs_the_utility() -> None:
     assert set(weapons) == {"TGUN", "TMend", "TPair"}
     ((command, kwargs),) = run.calls
     assert command[0] == "dn"
-    assert command[-2:] == ["yr", "--rules-json"]
+    assert command[-2:] == ["yr", "--rules-json"], "the hand-written rules alone"
     assert kwargs["capture_output"] is True
     assert kwargs["text"] is True
     assert "MOD_SEARCH_PATHS" in kwargs["env"]
+
+
+def test_load_index_asks_for_the_imported_values_too_when_told() -> None:
+    run = FakeRun(subprocess.CompletedProcess([], 0, _index(), ""))
+    r.load_index(ROOT, mod="yr", dotnet="dn", with_imported=True, run=run)
+    ((command, _kwargs),) = run.calls
+    assert command[-2:] == ["--rules-json", "--with-imported"]
 
 
 def test_load_index_reports_a_failed_run() -> None:
@@ -2503,6 +2510,15 @@ def test_a_weapon_uses_its_warhead_only_with_one_damage_warhead_of_ours() -> Non
     assert _used(summary, "TPair").isdisjoint({"damage", "warhead"})
 
 
+def test_a_warhead_without_a_section_is_used_and_reported() -> None:
+    """Its weapon's damage is imported all the same, against every armour alike."""
+    _, weapon_tree, summary = _import()
+    assert weapon_tree["TMend"]["Warhead"] == ("TargetDamage", {"Damage": "-40"})
+    assert "warhead" in _used(summary, "TMend")
+    assert "[Nowhere]: missing, so TMend keeps its hand-written Versus" in summary.kept
+    assert not any("so TGUN keeps" in entry for entry in summary.kept)
+
+
 def test_a_removal_flag_is_used_where_it_changes_or_confirms_what_our_actor_has() -> None:
     """TWARPED's section keeps an ability that our actor lacks, which the import can't give it."""
     _, _, summary = _import_with(FIELD_LISTS + _INFEST_ROW + _WARP_ROW, FIELD_RULES, FIELD_INDEX)
@@ -2519,6 +2535,13 @@ def test_a_building_uses_its_power_only_with_a_trait_for_it() -> None:
     assert _used(summary, "TBEACON") == set()
     assert _used(summary, "TSECOND") == {"superweapon", "superweapon2"}
     assert _used(summary, "TMISSING") == {"superweapon"}
+
+
+def test_a_second_power_without_a_first_is_not_used() -> None:
+    """The import finds a building's power by its first key, so it never reads a second one alone."""
+    rules = TABLE_RULES.replace("[TSILO]\nSuperWeapon=", "[TSILO]\nSuperWeapon2=")
+    _, _, summary = _import_with(_TABLE_LISTS + _GOOD_POWER_ROW, rules)
+    assert _used(summary, "TSILO") == set()
 
 
 def test_a_factory_plants_flag_and_discount_are_used() -> None:

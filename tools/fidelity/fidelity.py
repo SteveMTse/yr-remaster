@@ -22,7 +22,6 @@ from effective import EffectiveRulesError, load_effective
 from explanations import Explanation, ExplanationError, apply, load_explained
 from findings import Verdict, unexplained
 from ini import IniError, read_ini
-from miniyaml import MiniYamlError
 from output_paths import OutputPathError, check_output_path, write_atomically
 from report import render_private, render_public
 from rules_diff import diff_rules
@@ -141,13 +140,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 def run_rules(args: argparse.Namespace) -> int:
     """The `rules` subcommand; its exit code."""
+    private_path: pathlib.Path = args.private_dir / "rules.md"
     try:
-        check_output_path(args.private_dir / "rules.md", REPO_ROOT)
+        check_output_path(private_path, REPO_ROOT)
         rules = read_ini(args.rules)
         art = read_ini(args.art)
         string_keys = csf_to_fluent.message_keys(parse_csf(args.csf.read_bytes()))
         mapping = load_mapping(args.mapping.read_text(encoding="utf-8"))
         actors, weapons = load_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
+        loaded_actors, loaded_weapons = load_index(
+            REPO_ROOT, mod=args.mod, dotnet=args.dotnet, with_imported=True
+        )
         effective = load_effective(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
         findings = diff_rules(
             rules,
@@ -155,6 +158,8 @@ def run_rules(args: argparse.Namespace) -> int:
             mapping,
             actors=actors,
             weapons=weapons,
+            loaded_actors=loaded_actors,
+            loaded_weapons=loaded_weapons,
             effective=effective,
             string_keys=string_keys,
             drawn_from_art=buildings_drawn_from_art(args.art_list.read_text(encoding="utf-8")),
@@ -166,7 +171,6 @@ def run_rules(args: argparse.Namespace) -> int:
         ExplanationError,
         IniError,
         CsfError,
-        MiniYamlError,
         OutputPathError,
         SequenceImportError,
         UnicodeDecodeError,
@@ -183,7 +187,6 @@ def run_rules(args: argparse.Namespace) -> int:
         if count > 0:
             print(f"{verdict.value}: {count}")
 
-    private_path: pathlib.Path = args.private_dir / "rules.md"
     if args.dry_run:
         print(f"would write {private_path}")
         if args.report is not None:

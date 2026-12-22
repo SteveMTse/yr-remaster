@@ -86,7 +86,7 @@ point); `FieldSaver.Save` whole (its dictionaries are lines of text meant for do
 |---|---|
 | `match` | our value is the original's: the one the import writes, or the one the original reads where a section leaves the key out |
 | `overridden` | our value isn't the one the import writes: something after the import changes it |
-| `lost` | our rules have no such trait, warhead or field for a value the import writes |
+| `lost` | our rules have no such trait, warhead or field for a value the import writes, or for an ability that a flag leaves the type |
 | `left-out` | a section leaves a key out, and our rules say something else there than the original reads |
 | `unapplied` | a section has a key that a row of the mapping reads, but our actor or weapon lacks the place it goes to, so the import didn't use it |
 | `unmapped` | a section has a key that no row reads in a section of its kind; one finding for each kind and key, with the number of sections |
@@ -112,14 +112,19 @@ go unread without a finding.
 
 A key that a section leaves out is read by what the mapping says of it, for the `[[actor]]`,
 `[[removal]]`, `[[weapon]]` and `[[damage_warhead]]` rows. The import writes nothing for it, so our
-rules keep what a template, a counterpart of another side (D-083) or a hand-written block gave them.
+rules keep what a template, a hand-written block or a counterpart of another side gave them, whether by
+hand or by the import of the counterpart's own section (D-083).
 
 - A row with a `default`, what the original reads for a missing key by the format's public
   documentation, compares our value with it: a `match`, or `left-out`.
 - A row without one, whose documentation gives none or whose default depends on other keys, is
-  `left-out` wherever our rules, and not only the engine's default, set the field.
-- A removal row names the `lists` whose types have its ability. A type of theirs whose section leaves
-  the flag out has the ability in the original: ours has it too (`match`), or it is `left-out`.
+  `left-out` wherever our rules, and not only the engine's default, set the field. The rules asked are
+  those with the import merged in (`--rules-json --with-imported`), since the hand-written ones alone
+  don't show a value that a type keeps from an imported counterpart.
+- A removal row names the `lists` whose types have its ability. A type of theirs has it in the original
+  where its section leaves the flag out, and where the flag says so: ours has it too (`match`), or it is
+  `left-out` or `lost`. A flag alone doesn't settle it, because a removal that the import writes for a
+  counterpart reaches the types that inherit it, whatever their own sections say.
 
 ### Explanations
 
@@ -130,8 +135,15 @@ reason. An entry names its `verdict` and at least one of `subject` (an actor, we
 `.*` takes every path below it) and `key` (an INI key name); `subjects` and `keys` list several names
 one reason covers. An entry that names only its verdict is refused, since it would also cover findings
 nobody has looked at. A key may be a pattern, `*` standing for any text, and matches ignoring case, as
-the diff counts keys. A pattern of the committed families takes no key that the import reads, nor one
-that another family names, which a test checks: were the key's row to go, the family would hide it.
+the diff counts keys. A key of `*` or a path of `.*` alone is refused too, as it names every one. The
+committed families take no key that a row of the mapping reads, nor two of them the same one, which
+tests check: were the row to go, the family would hide it. Three keys that the import reads for a few
+types only (`Image`, `Primary` and a weapon's `Speed`) have a family for the rest, whose reason says
+what it reads them for.
+
+A committed reason says what in our rules stands for a family's keys, not that the two agree: nothing
+compares a key that no row reads. Where they are to be compared or imported, it names the part of M5
+that does it.
 
 An entry that explains nothing is itself reported (`stale`), and so is each name of an entry's lists
 that matches nothing. Only the `keys` of an `unmapped` entry may go unmatched, since such a list is a
@@ -160,10 +172,16 @@ The diff answers for four kinds of section of the game's rules:
   `[AudioVisual]` and the rest, and the art rules, but for what the import itself reads of them (a
   missile's flight, a controller's overload, a building's size). M5c compares the countries and the
   projectiles' speeds; `[General]`'s and `[CombatDamage]`'s values land with the mechanic each belongs to;
-- **which weapon a unit fires, what builds what and who may**: relations between names, which M5c
-  compares (D-080); the families of `explained.toml` say so key by key;
-- **a key left out of the rows that aren't named above**: a spawner's, a controller's, a support
-  power's, the reactor's and a leap's, and a warhead that leaves its `Verses` out;
+- **what no row of the mapping reads**, whose reasons are the families of `explained.toml`. What a type is
+  and can do (can it be captured, crushed, bombed, promoted) is most of it, and which weapon a unit fires,
+  what builds what and who may. M5c compares both, the second as relations between names (D-080);
+- **an actor or a weapon of ours that no section describes**: a name of upstream's or a helper of the
+  engine's. Nothing lists them; M5c does, with the armaments;
+- **a key left out of the rows that "Left out" doesn't name**: a spawner's, a controller's, a support
+  power's, a factory plant's, the reactor's, a leap's and the `[[flag_inherit]]` flags, a warhead that
+  leaves its `Verses` out, and what `[General]` or `[CombatDamage]` leaves out of a missile's or a blast's
+  flight, damage and warhead. The import keeps our value there without a word, where for a `[[general]]`
+  row it says so. M5c gives each row its default;
 - **an inheritance the import adds** (`[[flag_inherit]]`): its key counts as used, but the engine's
   output has no inheritance to compare (D-131). M5c's immunity pass reads those flags.
 
@@ -176,11 +194,12 @@ tools/fidelity/
   normalize.py      canonical(text) -> Canonical; same_value(a, b) -> bool;
                     same_members(members, text) -> bool
   findings.py       Verdict (enum), Finding (dataclass: public and private fields), Finding.public()
-  rules_diff.py     diff_rules(rules, art, mapping, *, actors, weapons, effective, string_keys,
-                    drawn_from_art) -> list[Finding]
+  rules_diff.py     diff_rules(rules, art, mapping, *, actors, weapons, loaded_actors, loaded_weapons,
+                    effective, string_keys, drawn_from_art) -> list[Finding]
   compare.py        diff_actor_tree(tree, effective), diff_weapon_tree(tree, effective) -> list[Finding]
   unused.py         unused_keys(rules, mapping, *, actors, weapons, used) -> list[Finding]
-  left_out.py       left_out_keys(rules, mapping, *, actors, weapons, effective) -> list[Finding]
+  left_out.py       left_out_keys(rules, mapping, *, actors, weapons, loaded_actors, loaded_weapons,
+                    effective) -> list[Finding]
   explanations.py   load_explained(text) -> list[Explanation]; apply(findings, explanations)
                     -> list[Finding] (with `stale` findings appended)
   report.py         render_public(findings) -> str; render_private(findings) -> str

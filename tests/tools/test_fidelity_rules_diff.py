@@ -55,6 +55,11 @@ conversion = "percent"
 ini = "ROF"
 field = "ReloadDelay"
 conversion = "frames"
+
+[[weapon]]
+ini = "Range"
+field = "Range"
+conversion = "cells"
 """
 )
 
@@ -89,6 +94,7 @@ def test_a_weapon_without_a_weapon_of_ours_is_unmatched() -> None:
         pytest.param("[General]: missing, so ...", "General", "", id="a-section-left-out"),
         pytest.param("[TPET] art section TART: missing, so ...", "TPET", "", id="prose-after-a-section"),
         pytest.param("thall: its Exit@1 would lie on ...", "thall", "", id="an-actor-of-ours"),
+        pytest.param("prose alone", "", "", id="prose-that-names-nothing"),
     ],
 )
 def test_a_kept_entry_is_unconverted_with_its_text_private(entry: str, subject: str, key: str) -> None:
@@ -109,7 +115,7 @@ def test_diff_rules_runs_the_import_and_every_check() -> None:
         "tsoldier": branch(Health=branch(), Mobile=branch(), RevealsShroud=branch()),
         "twall": branch(Health=branch(), RevealsShroud=branch()),
         "tplant": branch(Health=branch()),
-        "thall": branch(Building=branch()),
+        "thall": branch(Building=branch(), Health=branch()),
     }
     effective = EffectiveRules(
         actors={
@@ -120,20 +126,26 @@ def test_diff_rules_runs_the_import_and_every_check() -> None:
             },
             "twall": {"Health": {"HP": "150"}, "RevealsShroud": {"Range": "5c0"}},
             "tplant": {"Health": {"HP": "1"}},
-            "thall": {"Building": {"Dimensions": "2,2", "Footprint": "x"}},
+            "thall": {"Building": {"Dimensions": "2,2", "Footprint": "x"}, "Health": {"HP": "300"}},
         },
         weapons={
             "tgun": EffectiveWeapon(
-                fields={"ReloadDelay": "20"}, warheads={"Warhead@1Eff": LoadedObject("CreateEffect", {})}
+                fields={"ReloadDelay": "20", "Range": "6c0"},
+                warheads={"Warhead@1Eff": LoadedObject("CreateEffect", {})},
             )
         },
     )
+    # With the import merged in, two of them keep a value that it gave to what they inherit.
+    inherited_health = {**actors, "thall": branch(Building=branch(), Health=branch(HP=leaf("300")))}
+    inherited_range = branch(Range=leaf("6c0"), **{"Warhead@1Eff": branch("CreateEffect")})
     findings = diff_rules(
         game_rules,
         parse_ini("[THALLART]\nFoundation=2x2\n", "artmd.ini"),
         MAPPING,
         actors=actors,
         weapons={"tgun": branch(**{"Warhead@1Eff": branch("CreateEffect")})},
+        loaded_actors=inherited_health,
+        loaded_weapons={"tgun": inherited_range},
         effective=effective,
         string_keys=frozenset(),
         drawn_from_art={},
@@ -147,6 +159,8 @@ def test_diff_rules_runs_the_import_and_every_check() -> None:
         (Verdict.MATCH, "thall", "Building.Dimensions", ""),
         (Verdict.MATCH, "tgun", "ReloadDelay", ""),
         (Verdict.LEFT_OUT, "twall", "RevealsShroud.Range", "Sight"),
+        (Verdict.LEFT_OUT, "thall", "Health.HP", "Strength"),
+        (Verdict.LEFT_OUT, "tgun", "Range", "Range"),
         (Verdict.UNAPPLIED, "tplant", "Mobile.Speed", "Speed"),
         (Verdict.UNAPPLIED, "tgun", "SpreadDamage.Versus", "Warhead"),
         (Verdict.UNAPPLIED, "tgun", "SpreadDamage.Versus", "Verses"),

@@ -226,7 +226,7 @@ namespace OpenRA.Mods.YR.UtilityCommands
 		/// A set's members, as an array sorted ordinally: the engine prints a bit set in the order its
 		/// members were first allocated anywhere in the rules, which says nothing about this field.
 		/// </summary>
-		public static void WriteUnordered(IEnumerable members, Utf8JsonWriter writer)
+		static void WriteUnordered(IEnumerable members, Utf8JsonWriter writer)
 		{
 			var texts = new List<string>();
 			foreach (var member in members)

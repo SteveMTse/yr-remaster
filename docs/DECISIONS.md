@@ -1531,9 +1531,12 @@ for the counterpart reaches the Yuri type through the inheritance whether the ty
 section leaves the flag out or gives it the value that keeps the trait, and where both
 sections give it the value that removes the trait, each gets the removal, so the engine,
 finding nothing left to remove from the Yuri type, refuses the rules as it loads them.
-M5's rules diff compares each type's effective values with the original's, defaults
-included, and so finds any such key or flag; making the removals follow the inheritance
-comes with it.
+M5's rules diff finds the first two (D-135): a value kept where the section leaves the key
+out, and an ability that the section leaves the type but ours has lost. The importer can't
+follow the inheritance, which the merged rules it reads no longer show, so the remedy for
+all three is by hand: the Yuri type names the value or the trait in its own rules, after
+what it inherits, and a removal written for it then finds something to remove. So far no
+type has needed that for a trait.
 
 ## D-084 — The bio reactor's occupants each switch on a power trait of their own (2026-12-16, M4)
 Context: the bio reactor gives more power for each soldier aboard. The engine's `Power`
@@ -1665,7 +1668,10 @@ sections hold); one report with values kept git-ignored (the PR's reviewer needs
 committed one); rounding, banding or hashing the values, which still give his numbers
 away.
 Consequences: a reviewer of the PR sees that every finding is matched or explained,
-not which; anyone checking a verdict reads the private listing on this Mac.
+not which; anyone checking a verdict reads the private listing on this Mac. FEATURES.md,
+the inventory of every type that PLAN.md asks for, was generated from the rules before this
+decision and keeps its column of owner sides, which the milestones' lists of work need; it
+states no other key and no value.
 
 ## D-131 — The rules diff compares the import with the rules as the engine loads them (2026-12-16, M5)
 Context: our rules come from upstream's YAML, ours on top, and the imported values on
@@ -1740,7 +1746,8 @@ Decision: the importer records each section and key where it takes it into accou
 isn't in the record. A mapping row may give a `default`, what the original reads for a
 missing key by the format's public documentation, and a `[[removal]]` row names the lists
 whose types have its ability unless the flag takes it away; the diff compares our rules
-with both. The import itself still writes nothing for a missing key.
+with both, the import merged in, since a type can keep what the import wrote for the one
+it inherits. The import itself still writes nothing for a missing key.
 Rejected: a test that the list names every key the code reads, which can't say what became
 of one; writing the defaults in the import, which would change hundreds of values of
 upstream's civilian buildings and helpers at once, where most differences are ours to

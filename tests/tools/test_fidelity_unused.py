@@ -122,6 +122,17 @@ def test_a_key_of_two_rows_is_unapplied_only_when_the_actor_has_the_trait_of_nei
     assert unapplied(findings) == [("tblock", "Mobile.Speed or BallisticMissile.Speed", "Speed")]
 
 
+def test_a_place_that_two_rows_send_a_key_to_is_named_once() -> None:
+    mapping = mapping_of(
+        '[[actor]]\nini = "Speed"\ntrait = "Mobile"\nfield = "Speed"\nconversion = "speed"\n'
+        'lists = ["VehicleTypes"]\n\n'
+        '[[actor]]\nini = "Speed"\ntrait = "Mobile"\nfield = "Speed"\nconversion = "integer"\n'
+        'lists = ["BuildingTypes"]\n'
+    )
+    ini = "[VehicleTypes]\n1=TTANK\n\n[TTANK]\nSpeed=4\n"
+    assert unapplied(unused(ini, mapping, {"ttank": branch()})) == [("ttank", "Mobile.Speed", "Speed")]
+
+
 def test_a_key_whose_rows_take_other_lists_is_unapplied() -> None:
     mapping = mapping_of(
         '[[actor]]\nini = "Passengers"\ntrait = "Cargo"\nfield = "MaxWeight"\nconversion = "integer"\n'
@@ -340,6 +351,23 @@ def test_unmapped_keys_are_counted_across_each_kinds_sections_in_any_case() -> N
     ]
 
 
+def test_a_key_spelled_twice_in_one_section_counts_once() -> None:
+    ini = "[VehicleTypes]\n1=TTANK\n\n[TTANK]\nBib=no\nbib=no\n"
+    assert unmapped(unused(ini, mapping_of(WEAPON_ROWS), {"ttank": branch()})) == [(ACTOR_SECTIONS, "Bib", 1)]
+
+
+def test_a_weapons_own_key_is_unapplied_when_the_record_lacks_it() -> None:
+    rules = parse_ini("[TGUN]\nROF=9\nWarhead=TAP\n", "rulesmd.ini")
+    findings = unused_keys(
+        rules,
+        mapping_of(WEAPON_ROWS),
+        actors={},
+        weapons={"tgun": weapon(Dam="SpreadDamage")},
+        used={("tgun", "warhead")},
+    )
+    assert unapplied(findings) == [("tgun", "ReloadDelay", "ROF")]
+
+
 def test_a_section_two_types_share_counts_once() -> None:
     ini = (
         "[BuildingTypes]\n1=TSILO\n2=TTWIN\n\n[TSILO]\nSuperWeapon=TNUKE\n\n[TTWIN]\nSuperWeapon=TNUKE\n\n"
@@ -349,11 +377,44 @@ def test_a_section_two_types_share_counts_once() -> None:
     assert unmapped(unused(ini, mapping_of(POWERS), actors)) == [(POWER_SECTIONS, "Action", 1)]
 
 
+DISCOUNT = (
+    '[[cost_bonus]]\nini = "UnitsCostBonus"\nlist = "VehicleTypes"\n'
+    'trait = "ProductionCostMultiplier@plant"\nfield = "Multiplier"\nconversion = "percent"\n'
+)
+INHERITANCE = (
+    '[[flag_inherit]]\nini = "ImmuneToPsionics"\nlist = "VehicleTypes"\ninherits_if = false\n'
+    'default = false\nkey = "Inherits@MC"\ntemplate = "^TControllable"\n'
+)
+
+
+@pytest.mark.parametrize(
+    "rows, entry, path",
+    [
+        pytest.param(
+            DISCOUNT,
+            "UnitsCostBonus=.75",
+            "ProductionCostMultiplier@plant.Multiplier",
+            id="a-discount-of-a-building-that-is-no-factory-plant",
+        ),
+        pytest.param(
+            INHERITANCE, "ImmuneToPsionics=no", "^TControllable", id="an-inheritance-of-another-lists-types"
+        ),
+    ],
+)
+def test_a_key_whose_row_passes_its_type_over_is_unapplied(rows: str, entry: str, path: str) -> None:
+    ini = f"[BuildingTypes]\n1=THALL\n\n[THALL]\n{entry}\n"
+    assert unapplied(unused(ini, mapping_of(rows), {"thall": branch()})) == [
+        ("thall", path, entry.partition("=")[0])
+    ]
+
+
 def test_a_type_the_plants_discount_without_its_trait_is_unapplied() -> None:
-    mapping = mapping_of(
-        '[[cost_bonus]]\nini = "UnitsCostBonus"\nlist = "VehicleTypes"\n'
-        'trait = "ProductionCostMultiplier@plant"\nfield = "Multiplier"\nconversion = "percent"\n'
-    )
-    assert [(f.verdict, f.subject, f.path) for f in undiscounted(mapping, ["ttank"])] == [
-        (Verdict.UNAPPLIED, "ttank", "ProductionCostMultiplier@plant.Multiplier")
+    mapping = mapping_of(DISCOUNT)
+    assert [(f.verdict, f.subject, f.path, f.source) for f in undiscounted(mapping, ["ttank"])] == [
+        (
+            Verdict.UNAPPLIED,
+            "ttank",
+            "ProductionCostMultiplier@plant.Multiplier",
+            "the factory plants' discount",
+        )
     ]
