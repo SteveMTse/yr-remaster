@@ -250,7 +250,8 @@ All 43 were caught:
 | P13 | a spy does nothing to the sensor | `spy-resets-map` | Tester kept the ground it had explored long after the spy had set out for its sensor |
 
 Four cases guard what no rule decides, `cell-taken` among them beside what G11 breaks. For them a
-copy of the code was broken instead, in five ways, and the case failed each time:
+copy of the code was broken instead, in five ways, and the case failed each time. The table's last
+row was added after M4e, with a fifth such case:
 
 | Break of the code | Case |
 |-------------------|------|
@@ -259,6 +260,7 @@ copy of the code was broken instead, in five ways, and the case failed each time
 | the brute takes any place of its cell | `rises-in-place` |
 | the search for room leaves out the cells next to the soldier's | `cell-taken` |
 | a charge on its way shows as an attack | `ignores-charges` |
+| a capture on its way shows as an attack | `ignores-captures` |
 
 `occupies-no-building` failed on the rules before its fix. The sensor's crash in a paused game,
 which no script can show, was tried by hand: the copy without the fix threw as the target died,
@@ -579,9 +581,9 @@ review of each draft did.
   the fix); and a brute takes another place of its cell when its soldier's is taken
   (`sub-cell-taken`). Each has its case, which passes; the code wasn't broken to try them, as it was
   for the four cases above.
-- **Two rows of the sensor's note that a case covers in part:** `ignores-charges` tries a charge on
-  its way but no capture, which the same line of code leaves out, and `reveals-unseen` tries an
-  attacker under the shroud but none under the fog or cloaked, over which the lines are drawn alike.
+- **A row of the sensor's note that a case covers in part:** `reveals-unseen` tries an attacker under
+  the shroud but none under the fog or cloaked, over which the lines are drawn alike. A capture,
+  which `ignores-charges` doesn't try, has had a case of its own since, `ignores-captures`.
 - **Guards that no rules of ours reach,** which neither a map nor a unit test can show, since
   the traits need a world: a soldier killed out of the world by the mutation's death type,
   which never happens to our passengers, since a carrier's passengers die with no death type at

@@ -187,8 +187,8 @@ Nothing that a test map checks tells how an effect looks, and four faults showed
 - **C# coverage is unmeasured**, as in M4a to M4f: it needs a coverage collector, a download that Wenbo
   hasn't approved. The pure logic (`GasPuffMotion`, `DrainHolds`, the gas's `PuffLife` and `PuffStep`, the
   completed table of normals) has NUnit tests of its own, as have the lints and the checks of the rules;
-  `TimedHolds` is tested through the two classes that stand on it, `DrainHolds` and `ErasureProgress`; the
-  traits are covered by the maps' cases.
+  `TimedHolds` is tested through the two classes that stand on it, `DrainHolds` and `ErasureProgress`, and
+  has had tests of its own since; the traits are covered by the maps' cases.
 
 ## Verification
 

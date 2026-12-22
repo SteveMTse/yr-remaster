@@ -76,6 +76,30 @@ hunter:
 	AutoTarget:
 		InitialStanceAI: AttackAnything
 
+# The sensor knows an attack by the colour of its line, so the SEAL of ignores-charges draws the line to a charge in the
+# colour of its attacks, as does the raider below the line to a capture: with two colours neither case could ever fail.
+ghost:
+	AttackFrontal:
+		TargetLineColor: FF0000
+	Demolition:
+		TargetLineColor: FF0000
+
+# A gunner that also captures buildings, for ignores-captures: the sensor shows only what a unit that can attack does,
+# and the game's own that capture can't. The tank has no voice for an action, which a capture speaks with by default.
+raider:
+	Inherits: gunner
+	AttackTurreted:
+		TargetLineColor: FF0000
+	Armament@primary:
+		Weapon: RaiderGun
+	Armament@elite:
+		Weapon: RaiderGun
+	CaptureManager:
+	Captures:
+		CaptureTypes: building
+		TargetLineColor: FF0000
+		Voice: Attack
+
 # Tester's refinery sends out slaves, which would gather the ore that ignores-harvesting's war miner harvests beside the
 # sensor: on this map they gather only gems, and there are none.
 slav:
