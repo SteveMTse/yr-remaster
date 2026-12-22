@@ -26,12 +26,25 @@ while M5a and M5b are reviewed, since nothing in it depends on them.
 
 Searched in `docs/` for "M5". Each item lands in the part named.
 
-- The rules diff (M5a) compares every type's effective values with the import's, so it finds a
-  key a Yuri type keeps from its counterpart (D-083), a removal that reaches through the
-  inheritance, and the crews' pattern (D-086). Fixes to what it finds land in the part that owns
-  the type: M5a for the importer's own bugs, M5c for prerequisites and owners.
+- The rules diff (M5a) compares every type's effective values with the import's, and with what the
+  original reads where a section leaves a key out (D-135). So it finds a key a Yuri type keeps from
+  its counterpart and a removal that reaches through the inheritance (D-083), for the keys the
+  mapping's rows read. Fixes to what it finds land in the part that owns the type: M5a for the
+  importer's own bugs, M5c for the values.
+- The crews' pattern (D-086) has no row to compare: how many soldiers a building leaves, sold or
+  destroyed, M5c works out for the three sides from the game's rules, and imports. Upstream's
+  buildings free theirs only where an explosion or a bullet destroyed them; ModEnc names no such
+  limit, so M5c settles which blows do.
 - The prerequisites and owners of every buildable type (D-080) are compared privately in M5c;
   how the hover transport moves and where it is built, with them.
+- How long each type takes to build: the original works it out from the cost, `[General]`'s
+  `BuildSpeed` and a type's `BuildTimeMultiplier` (M2's report, "Known gaps"). M5c writes the formula.
+- The speed factor, ×15, is calibrated against upstream rather than derived (D-017). M5b's duels don't
+  move, so M5c times drives over a known distance against the original's.
+- The land types' speeds, which the hovering units wait for: they move at upstream's hovercraft's
+  (`m3a-rules.md`). M5c imports them, with the robot tank's switch and marker when it is offline.
+- The ports through which the battle bunker's garrison fires, and whether its occupants die with it
+  (`m3a-rules.md`): M5c, with the civilian garrisons.
 - `MindControllable` on the units upstream leaves without it, and the eight open questions of
   `mind-control.md`: M5c's prerequisites pass reads the immunity flags with the rest; the open
   questions on how the game behaves are answered by play, in M5f.
@@ -39,8 +52,8 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   (D-072): M5d.
 - The slave miners' count for the AI (D-072), whether the AI grinds, the dominator fired by the
   bot, the stolen technology of the Yuri tech centre: M5f.
-- Which transports take the slave miner (D-077), the fortress's comparison (D-0xx in
-  `m3a-rules.md`), the flights side by side (`m3b-spawned-actors.md`): play in M5f, each answer
+- Which transports take the slave miner (D-077), the battle fortress beside the original's
+  (`m3a-rules.md`), the flights side by side (`m3b-spawned-actors.md`): play in M5f, each answer
   recorded as a decision.
 - The dominator against a submarine under water: M5f's skirmish maps have water.
 - FEATURES.md's other M5 rows: civilian garrisons (`CAWSH12`: soldiers enter a neutral building,
@@ -68,6 +81,7 @@ Searched in `docs/` for "M5". Each item lands in the part named.
 - D-133: the skirmishes use upstream's maps; importing the original's multiplayer maps waits for
   the map importer M7 builds for the campaign.
 - D-134: aircraft take their turn rate from the game's rules.
+- D-135: the importer records the keys it uses, and the mapping says what a missing one means.
 
 ## Acceptance (PLAN.md)
 

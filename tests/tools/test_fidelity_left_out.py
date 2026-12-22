@@ -1,0 +1,225 @@
+"""Tests for tools/fidelity/left_out.py: what our rules say where a section, written for the test, says
+nothing."""
+
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "fidelity"))
+
+from effective import EffectiveRules, EffectiveWeapon, FieldValue, LoadedObject, Members
+from findings import Finding, Verdict
+from ini import parse_ini
+from left_out import left_out_keys
+from miniyaml import Node
+from rules_from_ini import load_mapping
+
+MAPPING = load_mapping(
+    """\
+actor_lists = ["VehicleTypes", "BuildingTypes"]
+damage_warheads = ["SpreadDamage", "TargetDamage"]
+
+[[actor]]
+ini = "Sight"
+trait = "RevealsShroud"
+field = "Range"
+conversion = "cells"
+default = "1"
+
+[[actor]]
+ini = "Storage"
+trait = "StoresResources"
+field = "Capacity"
+conversion = "integer"
+lists = ["VehicleTypes"]
+
+[[actor]]
+ini = "OmniCrushResistant"
+trait = "Crushable"
+field = "CrushClasses"
+conversion = "omni_crush_classes"
+default = "no"
+
+[[removal]]
+ini = "Warpable"
+traits = ["Erasable", "Targetable@erasable"]
+lists = ["VehicleTypes"]
+
+[[weapon]]
+ini = "Burst"
+field = "Burst"
+conversion = "integer"
+default = "1"
+
+[[damage_warhead]]
+ini = "Damage"
+field = "Damage"
+conversion = "integer"
+"""
+)
+
+Traits = dict[str, dict[str, FieldValue]]
+
+
+def node(value: str | None = None, /, **children: Node) -> Node:
+    return Node(value, dict(children))
+
+
+def left_out_of_a_tank(section: str, ours: Traits, *, set_by_hand: dict[str, Node]) -> list[Finding]:
+    """The findings for a vehicle whose section reads `section`; its flag leaves no finding on its ability."""
+    rules = parse_ini(f"[VehicleTypes]\n1=TTANK\n\n[TTANK]\nWarpable=yes\n{section}", "rulesmd.ini")
+    return left_out_keys(
+        rules,
+        MAPPING,
+        actors={"TTank": node(**set_by_hand)},
+        weapons={},
+        effective=EffectiveRules(actors={"ttank": ours}, weapons={}),
+    )
+
+
+def test_a_value_where_the_section_says_nothing_compares_with_the_default() -> None:
+    ours: Traits = {"RevealsShroud": {"Range": "6c0"}}
+    assert left_out_of_a_tank("", ours, set_by_hand={"RevealsShroud": node(Range=node("6c0"))}) == [
+        Finding(
+            Verdict.LEFT_OUT,
+            subject="TTank",
+            path="RevealsShroud.Range",
+            key="Sight",
+            ours="6c0",
+            original="1c0",
+            source="[TTANK] Sight: left out",
+        )
+    ]
+
+
+def test_the_default_matches_whoever_set_it() -> None:
+    ours: Traits = {"RevealsShroud": {"Range": "1024"}}
+    for by_hand in (node(), node(Range=node("1024"))):
+        findings = left_out_of_a_tank("", ours, set_by_hand={"RevealsShroud": by_hand})
+        assert [(f.verdict, f.path) for f in findings] == [(Verdict.MATCH, "RevealsShroud.Range")]
+
+
+def test_the_engines_own_default_is_compared_too() -> None:
+    """A field that neither side sets still differs when the engine's default is not the original's."""
+    ours: Traits = {"RevealsShroud": {"Range": "0"}}
+    findings = left_out_of_a_tank("", ours, set_by_hand={"RevealsShroud": node()})
+    assert [f.verdict for f in findings] == [Verdict.LEFT_OUT]
+
+
+def test_a_default_that_names_a_set_compares_its_members() -> None:
+    ours: Traits = {"Crushable": {"CrushClasses": Members(frozenset({"omnicrushable", "vehicle"}))}}
+    findings = left_out_of_a_tank("", ours, set_by_hand={"Crushable": node()})
+    assert [f.verdict for f in findings] == [Verdict.MATCH]
+
+
+def test_without_a_default_only_a_value_set_by_hand_is_a_finding() -> None:
+    ours: Traits = {"StoresResources": {"Capacity": "9"}}
+    assert left_out_of_a_tank("", ours, set_by_hand={"StoresResources": node()}) == []
+    findings = left_out_of_a_tank("", ours, set_by_hand={"StoresResources": node(Capacity=node("9"))})
+    assert findings == [
+        Finding(
+            Verdict.LEFT_OUT,
+            subject="TTank",
+            path="StoresResources.Capacity",
+            key="Storage",
+            ours="9",
+            source="[TTANK] Storage: left out",
+        )
+    ]
+
+
+def test_a_key_the_section_has_is_the_imports() -> None:
+    ours: Traits = {"RevealsShroud": {"Range": "6c0"}, "StoresResources": {"Capacity": "9"}}
+    by_hand = {"RevealsShroud": node(Range=node("6c0")), "StoresResources": node(Capacity=node("9"))}
+    assert left_out_of_a_tank("sight=3\nStorage=4\n", ours, set_by_hand=by_hand) == []
+
+
+def test_a_trait_the_actor_lacks_has_nothing_to_compare() -> None:
+    assert left_out_of_a_tank("", {}, set_by_hand={}) == []
+
+
+def test_a_row_is_compared_for_its_own_lists_alone() -> None:
+    rules = parse_ini("[BuildingTypes]\n1=THALL\n\n[THALL]\nArmor=none\n", "rulesmd.ini")
+    findings = left_out_keys(
+        rules,
+        MAPPING,
+        actors={"thall": node(StoresResources=node(Capacity=node("9")))},
+        weapons={},
+        effective=EffectiveRules(actors={"thall": {"StoresResources": {"Capacity": "9"}}}, weapons={}),
+    )
+    assert findings == []
+
+
+@pytest.mark.parametrize(
+    "type_list, ours, expected",
+    [
+        pytest.param("VehicleTypes", {"Erasable": {}}, [(Verdict.MATCH, "")], id="has-the-ability"),
+        pytest.param("VehicleTypes", {}, [(Verdict.LEFT_OUT, "Warpable")], id="lacks-it"),
+        pytest.param(
+            "VehicleTypes",
+            {"Targetable@erasable": {}},
+            [(Verdict.LEFT_OUT, "Warpable")],
+            id="has-only-what-comes-with-it",
+        ),
+        pytest.param("BuildingTypes", {}, [], id="a-list-without-the-ability"),
+    ],
+)
+def test_a_missing_flag_leaves_a_type_its_ability(
+    type_list: str, ours: Traits, expected: list[tuple[Verdict, str]]
+) -> None:
+    rules = parse_ini(f"[{type_list}]\n1=TTANK\n\n[TTANK]\nArmor=none\n", "rulesmd.ini")
+    findings = left_out_keys(
+        rules,
+        MAPPING,
+        actors={"ttank": node()},
+        weapons={},
+        effective=EffectiveRules(actors={"ttank": ours}, weapons={}),
+    )
+    assert [(f.verdict, f.key) for f in findings] == expected
+    assert all(f.path == "Erasable" for f in findings)
+
+
+def test_an_actor_or_weapon_the_engine_lacks_is_the_comparisons_to_report() -> None:
+    rules = parse_ini(
+        "[VehicleTypes]\n1=TTANK\n\n[TTANK]\nArmor=none\n\n[TGUN]\nWarhead=TAP\n", "rulesmd.ini"
+    )
+    actors, weapons = {"ttank": node(RevealsShroud=node())}, {"tgun": node()}
+    nothing = EffectiveRules(actors={}, weapons={})
+    assert left_out_keys(rules, MAPPING, actors=actors, weapons=weapons, effective=nothing) == []
+
+
+def test_a_weapons_fields_and_its_one_damage_warheads_compare() -> None:
+    rules = parse_ini("[TGUN]\nROF=9\nWarhead=TAP\n", "rulesmd.ini")
+    ours = EffectiveWeapon(
+        fields={"Burst": "2"}, warheads={"Warhead@1Dam": LoadedObject("SpreadDamage", {"Damage": "5"})}
+    )
+    weapon = node(**{"Warhead@1Dam": node("SpreadDamage", Damage=node("5"))})
+    findings = left_out_keys(
+        rules,
+        MAPPING,
+        actors={},
+        weapons={"TGun": weapon},
+        effective=EffectiveRules(actors={}, weapons={"tgun": ours}),
+    )
+    assert [(f.verdict, f.subject, f.path, f.key) for f in findings] == [
+        (Verdict.LEFT_OUT, "TGun", "Burst", "Burst"),
+        (Verdict.LEFT_OUT, "TGun", "Warhead@1Dam.Damage", "Damage"),
+    ]
+
+
+def test_the_damage_of_a_weapon_with_two_damage_warheads_is_not_compared() -> None:
+    rules = parse_ini("[TGUN]\nROF=9\nBurst=1\nWarhead=TAP\n", "rulesmd.ini")
+    warheads = {"Warhead@1Dam": node("SpreadDamage", Damage=node("5")), "Warhead@2Dam": node("TargetDamage")}
+    loaded: dict[str, LoadedObject] = {
+        "Warhead@1Dam": LoadedObject("SpreadDamage", {"Damage": "5"}),
+        "Warhead@2Dam": LoadedObject("TargetDamage", {"Damage": "0"}),
+    }
+    effective = EffectiveRules(actors={}, weapons={"tgun": EffectiveWeapon(fields={}, warheads=loaded)})
+    assert (
+        left_out_keys(rules, MAPPING, actors={}, weapons={"tgun": node(**warheads)}, effective=effective)
+        == []
+    )

@@ -144,6 +144,43 @@ def test_a_failing_loader_exits_two(
     assert "fidelity: engine gone" in capsys.readouterr().err
 
 
+def test_a_malformed_art_list_exits_two(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    options = fake_inputs(monkeypatch, tmp_path, [])
+    art_list = tmp_path / "art_list.toml"
+    art_list.write_text("buildings = 1\n", encoding="utf-8")
+    assert fidelity.main(["rules", *options, "--art-list", str(art_list)]) == 2
+    assert capsys.readouterr().err.startswith("fidelity: ")
+
+
+@pytest.mark.parametrize("option", ["--mapping", "--explained", "--art-list"])
+def test_a_file_that_is_not_utf8_exits_two(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str], option: str
+) -> None:
+    options = fake_inputs(monkeypatch, tmp_path, [])
+    unreadable = tmp_path / "unreadable.toml"
+    unreadable.write_bytes(b"\xff\xfe")
+    assert fidelity.main(["rules", *options, option, str(unreadable)]) == 2
+    assert "utf-8" in capsys.readouterr().err
+
+
+def test_without_explained_each_default_file_that_exists_applies(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    options = fake_inputs(monkeypatch, tmp_path, [Finding(Verdict.UNMAPPED, key="VoiceMove")])
+    i = options.index("--explained")
+    del options[i : i + 2]
+    families = tmp_path / "families.toml"
+    families.write_text(
+        '[[explained]]\nverdict = "unmapped"\nreason = "r"\nkey = "Voice*"\n', encoding="utf-8"
+    )
+    monkeypatch.setattr(fidelity, "DEFAULT_EXPLAINED", (families, tmp_path / "missing.toml"))
+    assert fidelity.main(["rules", *options]) == 0
+    monkeypatch.setattr(fidelity, "DEFAULT_EXPLAINED", (tmp_path / "missing.toml",))
+    assert fidelity.main(["rules", *options]) == 1
+
+
 def test_private_dir_inside_the_repository_is_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
@@ -172,7 +209,7 @@ def test_a_malformed_explanations_file_is_named(
 ) -> None:
     options = fake_inputs(monkeypatch, tmp_path, [])
     (tmp_path / "explained.toml").write_text(
-        '[[explained]]\nverdict = "nonsense"\nreason = "r"\n', encoding="utf-8"
+        '[[explained]]\nverdict = "nonsense"\nreason = "r"\nkey = "K"\n', encoding="utf-8"
     )
     assert fidelity.main(["rules", *options]) == 2
     assert (

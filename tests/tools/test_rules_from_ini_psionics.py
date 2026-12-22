@@ -26,6 +26,7 @@ LISTS = (
 IMMUNITY = (
     '[[removal]]\nini = "ImmuneToPsionics"\nremoves_if = true\n'
     'traits = ["MindControllable", "Targetable@MC", "WithIdleOverlay@mindcontrol"]\n'
+    'lists = ["InfantryTypes"]\n'
 )
 OPEN_BUILDINGS = (
     '[[flag_inherit]]\nini = "ImmuneToPsionics"\nlist = "BuildingTypes"\ninherits_if = false\n'
@@ -193,14 +194,19 @@ def test_a_cleared_missing_or_unreadable_immunity_removes_nothing() -> None:
 
 
 def test_a_row_without_removes_if_still_removes_on_a_cleared_flag() -> None:
-    cleared = '[[removal]]\nini = "ImmuneToPsionics"\ntraits = ["WithMindControlArc"]\n'
+    cleared = (
+        '[[removal]]\nini = "ImmuneToPsionics"\ntraits = ["WithMindControlArc"]\nlists = ["InfantryTypes"]\n'
+    )
     actor_tree, _, _ = _import_with(LISTS + cleared, UNITS, _units_index())
     assert actor_tree == {"tstubborn": {"-WithMindControlArc": None}}
 
 
 @pytest.mark.parametrize("value", ['"yes"', "1", "[true]"])
 def test_a_removes_if_that_isnt_a_boolean_is_refused(value: str) -> None:
-    row = f'[[removal]]\nini = "ImmuneToPsionics"\nremoves_if = {value}\ntraits = ["MindControllable"]\n'
+    row = (
+        f'[[removal]]\nini = "ImmuneToPsionics"\nremoves_if = {value}\n'
+        'traits = ["MindControllable"]\nlists = ["InfantryTypes"]\n'
+    )
     with pytest.raises(
         r.RulesImportError, match=r"^mapping: removal row 1: removes_if must be true or false$"
     ):

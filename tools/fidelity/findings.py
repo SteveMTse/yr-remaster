@@ -18,6 +18,7 @@ class Verdict(enum.Enum):
     MATCH = "match"
     OVERRIDDEN = "overridden"
     LOST = "lost"
+    LEFT_OUT = "left-out"
     UNAPPLIED = "unapplied"
     UNMATCHED = "unmatched"
     UNCONVERTED = "unconverted"
@@ -40,7 +41,7 @@ class Finding:
 
     `subject` is our actor or weapon name, or the game's type ID for an unmatched type; `path` is the
     dotted trait and field (`Health.HP`, `Warhead@1Dam.Versus.heavy`); `key` is an INI key name. Any of
-    them may be empty where the verdict has none. `count` is how many types an `unmapped` key appears
+    them may be empty where the verdict has none. `count` is how many sections an `unmapped` key appears
     in, and 1 otherwise. `explained_as` keeps the verdict an explanation replaced.
 
     Only the verdicts are public (`public()`); the names, the reason and the count say what the game's

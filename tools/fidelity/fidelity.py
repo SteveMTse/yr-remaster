@@ -13,8 +13,24 @@ import os
 import pathlib
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "import"))
+
+import csf_to_fluent
+import sequences_from_art
+from csf import CsfError, parse_csf
+from effective import EffectiveRulesError, load_effective
+from explanations import Explanation, ExplanationError, apply, load_explained
+from findings import Verdict, unexplained
+from ini import IniError, read_ini
+from miniyaml import MiniYamlError
+from output_paths import OutputPathError, check_output_path, write_atomically
+from report import render_private, render_public
+from rules_diff import diff_rules
+from rules_from_ini import RulesImportError, buildings_drawn_from_art, load_index, load_mapping
+from sequences_from_art import SequenceImportError
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "tools" / "import"))
+
 # The committed explanations give families of the format's keys a reason; the private ones pair the game's
 # types with keys and fields, which only git-ignored files may do (D-130).
 DEFAULT_EXPLAINED = (
@@ -22,29 +38,22 @@ DEFAULT_EXPLAINED = (
     REPO_ROOT / "generated" / "fidelity" / "explained.toml",
 )
 
-import csf_to_fluent  # noqa: E402
-import sequences_from_art  # noqa: E402
-from csf import CsfError, parse_csf  # noqa: E402
-from effective import EffectiveRulesError, load_effective  # noqa: E402
-from explanations import Explanation, ExplanationError, apply, load_explained  # noqa: E402
-from findings import Verdict, unexplained  # noqa: E402
-from ini import IniError, read_ini  # noqa: E402
-from miniyaml import MiniYamlError  # noqa: E402
-from output_paths import OutputPathError, check_output_path, write_atomically  # noqa: E402
-from report import render_private, render_public  # noqa: E402
-from rules_diff import diff_rules  # noqa: E402
-from rules_from_ini import RulesImportError, buildings_drawn_from_art, load_index, load_mapping  # noqa: E402
-
 REPORT_HEADER = """\
 # Faithfulness report
 
 Written by `tools/fidelity/fidelity.py` ([design](../design/fidelity-harness.md)). The rules diff runs
-the importer on the game's rules and compares what it writes with the rules as the engine loads them,
-then sets every key of the game's sections against what the import reads. Each finding is to be a
-match or explained: by a family of the format's keys in `tools/fidelity/explained.toml`, or by a
-reason in the private explanations; the last line counts those that are neither. This report gives
-tallies over the whole comparison only; which type, field or key each finding concerns, and every
-value, are in the private listing under `generated/fidelity/`, which is never committed (D-130).
+the importer on the game's rules and compares what it writes with the rules as the engine loads them.
+It then accounts for every key of the sections of our infantry, vehicles, aircraft and buildings, of
+their support powers, of our weapons and of those weapons' warheads: each is one the import used, or a
+finding. Where a section leaves out a key that the import's rows read, it compares what our rules say
+with what the original reads there. It doesn't answer for the other sections, such as projectiles,
+countries, `[General]` and the art's: the design note's "What it doesn't cover" lists them.
+
+Each finding is to be a match or explained: by a family of the format's keys in
+`tools/fidelity/explained.toml`, or by a reason in the private explanations; the last line counts those
+that are neither. This report gives tallies over the whole comparison only; which type, field or key each
+finding concerns, and every value, are in the private listing under `generated/fidelity/`, which is never
+committed (D-130).
 
 """
 
@@ -159,6 +168,8 @@ def run_rules(args: argparse.Namespace) -> int:
         CsfError,
         MiniYamlError,
         OutputPathError,
+        SequenceImportError,
+        UnicodeDecodeError,
         OSError,
     ) as error:
         print(f"fidelity: {error}", file=sys.stderr)
