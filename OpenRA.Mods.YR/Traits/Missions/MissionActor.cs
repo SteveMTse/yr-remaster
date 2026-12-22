@@ -16,8 +16,8 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Traits
 {
-	[Desc("Makes the actor a part of a mission: it counts among its house's forces, and while it carries a tag, the tag's",
-		"triggers are told what happens to it. Does nothing in a game without MissionTriggers.")]
+	[Desc("Makes the actor a part of a mission: it counts among its house's forces, may be taken into a team, and while it",
+		"carries a tag, the tag's triggers are told what happens to it. Does nothing in a game without MissionTriggers.")]
 	public class MissionActorInfo : TraitInfo
 	{
 		[FieldLoader.Require]
@@ -34,6 +34,8 @@ namespace OpenRA.Mods.YR.Traits
 		readonly MissionForces forces;
 		readonly MissionTriggers mission;
 		readonly bool wasPlaced;
+		readonly MissionUnitInit placed;
+		MissionPosture posture;
 		bool isCounted;
 
 		public MissionActor(ActorInitializer init, MissionActorInfo info)
@@ -45,10 +47,14 @@ namespace OpenRA.Mods.YR.Traits
 
 			mission = self.World.WorldActor.TraitOrDefault<MissionTriggers>();
 			wasPlaced = init.Contains<PlaceBuildingInit>(info);
+			placed = init.GetOrDefault<MissionUnitInit>() ?? new MissionUnitInit();
 		}
 
 		/// <summary>The tag that the actor carries, or null.</summary>
 		public MissionTag Tag { get; private set; }
+
+		/// <summary>The team that the actor is in, or null.</summary>
+		public MissionTeam Team { get; private set; }
 
 		/// <summary>Whether a spy or an engineer ever got in.</summary>
 		public bool WasInfiltrated { get; private set; }
@@ -64,6 +70,42 @@ namespace OpenRA.Mods.YR.Traits
 			tag.Attach(self);
 			if (Hears(Occurrence.Discovered))
 				mission.AwaitDiscovery(this);
+		}
+
+		/// <summary>Whether a team may take the actor.</summary>
+		public bool CanJoin(MissionTeam team)
+		{
+			if (!self.IsInWorld || self.IsDead || !placed.IsRecruited || posture == null || !posture.IsRecruited)
+				return false;
+
+			if (Team != null && (!Team.Info.LetsMembersGo || Team.Info.Priority >= team.Info.Priority))
+				return false;
+
+			return team.Info.TakesAnyGroup || team.Info.Group == placed.Group;
+		}
+
+		/// <summary>Has the actor join a team as one of a type, and leave the one that it was in.</summary>
+		public void Join(MissionTeam team, string type)
+		{
+			Team?.Leave(self);
+			TakeUpIn(team);
+			team.Join(self, type);
+		}
+
+		/// <summary>Has the actor leave its team, with the team's tag, and do what its house's units do by themselves.</summary>
+		public void LeaveTeam()
+		{
+			if (Team == null)
+				return;
+
+			// What a team brought the person playing keeps its tag, as in the original.
+			if (Tag != null && Tag == TagOf(Team) && self.Owner != mission.Human)
+				Carry(null);
+
+			Team.Leave(self);
+			Team = null;
+			if (!self.IsDead)
+				posture?.TakeDefault();
 		}
 
 		/// <summary>Tells the triggers of the actor's tag, if any, what <paramref name="source"/> did to it.</summary>
@@ -91,6 +133,7 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifyCreated.Created(Actor self)
 		{
+			posture = self.TraitOrDefault<MissionPosture>();
 			if (mission == null)
 				return;
 
@@ -107,12 +150,17 @@ namespace OpenRA.Mods.YR.Traits
 
 			mission.Census.Remove(oldOwner, forces, self.Info.Name);
 			mission.Census.Add(newOwner, forces, self.Info.Name);
+			LeaveTeam();
 		}
 
 		void INotifyDamage.Damaged(Actor self, AttackInfo e)
 		{
-			if (e.Damage.Value > 0)
-				Raise(Occurrence.Attacked, e.Attacker, e.Attacker.Owner);
+			if (e.Damage.Value <= 0)
+				return;
+
+			Raise(Occurrence.Attacked, e.Attacker, e.Attacker.Owner);
+			if (Team != null && !self.Owner.IsAlliedWith(e.Attacker.Owner))
+				Team.OnAttacked(self, e.Attacker);
 		}
 
 		void INotifyKilled.Killed(Actor self, AttackInfo e)
@@ -137,6 +185,7 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			// Unless it was killed or sold, it left without being destroyed: into a building, or off the map.
 			Uncount();
+			LeaveTeam();
 			Carry(null);
 		}
 
@@ -172,8 +221,34 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifyTransform.AfterTransform(Actor toActor)
 		{
+			var successor = toActor.TraitOrDefault<MissionActor>();
+			if (successor == null)
+				return;
+
 			if (Tag != null)
-				toActor.TraitOrDefault<MissionActor>()?.Carry(Tag);
+				successor.Carry(Tag);
+
+			if (Team == null)
+				return;
+
+			Team.Replace(self, toActor);
+			successor.TakeUpIn(Team);
+			Team = null;
+		}
+
+		void TakeUpIn(MissionTeam team)
+		{
+			Team = team;
+			var tag = TagOf(team);
+			if (tag != null)
+				Carry(tag);
+
+			posture?.Take(team.Info.IgnoresAttacks ? Posture.Guard : Posture.AreaGuard);
+		}
+
+		MissionTag TagOf(MissionTeam team)
+		{
+			return team.Info.Tag != null ? mission.State.Tag(team.Info.Tag) : null;
 		}
 
 		bool Hears(Occurrence occurrence)
@@ -185,6 +260,8 @@ namespace OpenRA.Mods.YR.Traits
 		void BeGone(Actor source, Player sourceOwner)
 		{
 			Uncount();
+			Team?.Leave(self);
+			Team = null;
 			if (Tag == null)
 				return;
 

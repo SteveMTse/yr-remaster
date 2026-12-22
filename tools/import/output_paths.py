@@ -2,9 +2,10 @@
 
 Importers write data lifted verbatim from the original game files. Inside the
 repository, or another checkout of it, those values may only go where git ignores
-them and the pre-commit hook blocks them: under `generated/`, or under a folder
-named `imported` inside `mods/yr/`. Anything else is tracked source, so it has to be
-written by hand. The folder of the original game is only ever read.
+them and the pre-commit hook blocks them: under `generated/`, under a folder named
+`imported` inside `mods/yr/`, or under `mods/yr/maps/campaign/`, where the missions are
+assembled. Anything else is tracked source, so it has to be written by hand. The folder
+of the original game is only ever read.
 """
 
 from __future__ import annotations
@@ -16,6 +17,8 @@ import tempfile
 
 if sys.platform == "darwin":
     import fcntl
+
+CAMPAIGN = ("mods", "yr", "maps", "campaign")
 
 
 class OutputPathError(ValueError):
@@ -40,8 +43,13 @@ def check_output_path(path: pathlib.Path, repo_root: pathlib.Path) -> None:
         return
     if lowered[:2] == ("mods", "yr") and any(part == "imported" for part in lowered[2:-1]):
         return
+    if len(lowered) > len(CAMPAIGN) and lowered[: len(CAMPAIGN)] == CAMPAIGN:
+        return
 
-    raise OutputPathError(f"{path}: importers write only under generated/ or a mods/yr/**/imported/ folder")
+    raise OutputPathError(
+        f"{path}: importers write only under generated/, a mods/yr/**/imported/ folder or "
+        f"{'/'.join(CAMPAIGN)}/"
+    )
 
 
 def _is_same(path: pathlib.Path, folder: pathlib.Path) -> bool:

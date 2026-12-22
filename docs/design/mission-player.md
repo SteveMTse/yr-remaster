@@ -157,11 +157,6 @@ trigger's.
 | | `PlayMovie`, `PlayMovieInGame`, `PlayMoviePaused` (`Movie`) | nothing until M14 decides about movies |
 | `EffectActions.cs` | `PlayAnimation` (`Animation`, `Waypoint`), `Explosion` (`Weapon`, `Waypoint`), `Damage100` (`Waypoint`), `CreateCrate` (`Crate`, `Waypoint`), `ClearSmudges` | in the world |
 
-**Not played yet.** `mission_data.py` writes every event, action and step the map has, under the name above. One that no
-class plays is refused by the YAML lint, so a mission can't silently lack a part; while a mission is being worked on,
-`mission_data.py --allow-missing` writes those as `NotPlayed` with their name, and the player prints each the first time
-it comes up. That list is the mission's remaining work.
-
 **Who may do what.** An action that changes the world runs the same on every machine. One that only the player notices
 (a sound, the camera, a flash) may look at the local player, and then may not touch the world or `SharedRandom`.
 
@@ -300,33 +295,196 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 - For scripts, a global `Mission`: `OnSprung(trigger, func)`, `Force(trigger)`, `Enable`, `Disable`, `Local(n)`,
   `SetLocal(n, value)`, `Waypoint(n)`, `Goal(string ID, trigger)`.
 
-Data is the traits' own YAML, loaded with the engine's `FieldLoader`, so the lint checks every name in it. Events,
-actions and steps are numbered from 0, with the class as the value:
+## From the dump to `triggers.yaml`
+
+`mission_data.py DUMP OUTPUT` turns a mission's `triggers.json` (`mission-triggers.md`) into the rules that the traits
+load. Everything stands in the dump's order, in which tags and AI triggers are looked at. The classes refuse a key that
+they don't know, so a misspelled one fails the lint. A whole file, made up:
 
 ```yaml
 World:
 	MissionTriggers:
+		Locals: 1, 4
 		Waypoints:
 			7: 40,52
 		Tags:
-			bridge-tag:
-				Repeat: Once
+			02000001:
+				Repeat: Always
 				Cells: 41,50, 41,51
+				Actors: Structure4, Unit0
 				Triggers:
-					bridge-crossed:
+					01000001:
+						Name: The bridge is crossed
 						House: Blue
+						Enabled: false
+						Difficulties: medium, hard
 						Events:
 							0: EnteredBy
-								House: Red
+								House: Red Base
 							1: LocalClear
 								Variable: 2
 						Actions:
 							0: SetLocal
 								Variable: 2
 							1: ReinforceAt
-								Team: relief
+								Team: 01000010
 								Waypoint: 7
+	MissionTeams:
+		Scripts:
+			01000020:
+				Name: To the bridge
+				Steps:
+					0: MoveTo
+						Waypoint: 7
+					1: AttackBuilding
+						Type: gapowr
+						Which: Nearest
+		Types:
+			01000010:
+				Name: Relief
+				House: Blue
+				Members: mtnk, mtnk, e1
+				Script: 01000020
+				Waypoint: 7
+				Max: 5
+				Priority: 4
+				IsAggressive: true
+	MissionHouses:
+		Houses:
+			Red Base:
+				Cash: 5000
+				TechLevel: 9
+				Edge: East
+				Base:
+					0: gapowr
+						Cell: 60,44
+				Produces: true
+		AITriggers:
+			03000001:
+				Name: Rush
+				House: Red Base
+				Teams: 01000010
+				TechLevel: 3
+				Condition: EnemyOwns
+				Type: gapowr
+				Comparison: AtLeast
+				Amount: 2
+				Weight: 50
+				LeastWeight: 20
+				MostWeight: 70
 ```
+
+**Names.** The name of an event, action or step becomes its class's by joining its words, each with a capital:
+`time-elapsed` is `TimeElapsed`. The same goes for a word of one of the dump's tables, such as `most-threat`, and for
+the field of a value, whose name is its kind, such as `Seconds`. `ai` is written `AI`.
+
+**Values.** An event, action or step has a field for each of its values, whatever they are. These don't follow the rule
+above, in their names or in what they hold:
+
+| Kind | Field | Holds |
+| --- | --- | --- |
+| `house` | `House` | the house of the map that has this country, by its name; `Anyone` for `anyone` |
+| `building`, `unit`, `infantry`, `aircraft`, `type` | `Type` | the type in lower case, as our rules name it; a number as it is |
+| `local`, `global` | `Variable` | the number |
+| `superweapon` | `Power` | the name as it is |
+| `text` | `Text` | the key of the player's text, `csf_to_fluent.fluent_key` |
+| `frames` | `Ticks` | the number |
+| `time` | `Tenths` | the number |
+| `tech-level` | `Level` | the number |
+| `radar-event` | `Kind` | the word |
+| `mission` | `Posture` | the word |
+| `facing` | `Facing` | the angle: 896 for `north`, and 128 less for each step from there by way of `east` |
+| `cell` | `Cell` | the cell, converted |
+| `rectangle` | `Bounds` | the four numbers: left, top, width and height, as a map's `LocalSize` has them |
+
+**Cells** are the engine's: `x + 8`, and `y - width + 7` with the width of the dump's `size`. That is what the engine's
+importer makes of them, whose border is one cell on the left and sixteen at the top.
+
+**A field is left out** where it would hold what its class has without it: a number 0, or the one named below; an empty
+list; a wish that isn't there. `true` is the only value of a yes-or-no field but `Enabled`.
+
+| Of | Field | Holds |
+| --- | --- | --- |
+| the variables | `Locals` | the numbers of those that start set |
+| a tag | `Repeat` | `OnceAll` or `Always`, without it `Once` |
+| | `Cells`, `Actors` | the cells; the names of the objects |
+| | `Triggers` | its trigger, then the one that links to, and so on, by ID |
+| a trigger | `Name`, `House` | its name; its house |
+| | `Enabled` | `false` where it starts disabled |
+| | `Difficulties` | `easy`, `medium`, `hard`: those it exists in, unless it exists in all |
+| | `Events`, `Actions` | numbered from 0; always there, even if empty |
+| a script | `Name`, `Steps` | its name; its steps, numbered from 0 |
+| a team | `Name`, `House`, `Script`, `Tag` | as in the dump, the house by its name |
+| | `Members` | one type for each member: a type as often as the dump counts it |
+| | `Waypoint`, `TransportWaypoint` | the numbers; the second only if it has the flag `UseTransportOrigin` |
+| | `Max`, `Priority` | as in the dump; without the first, -1, for any number |
+| | `Group` | its group, without it -1 for none. For -2, which is any, `TakesAnyGroup` instead |
+| | `Level` | its `veterancy` less 1 |
+| | `MindControlled` | what becomes of those it takes over: `Recruit`, `Grind`, `BioReactor`, `Hunt` for 1 to 4; without it they are kept, as for 0 and 5 |
+| a house | `Cash` | its credits times 100 |
+| | `TechLevel`, `Edge` | as in the dump; without the second, `North` |
+| | `Base` | its buildings, numbered from 0: the type in lower case, with its `Cell` |
+| | `IsPlayed` | whether a person may play it |
+| an AI trigger | `Name`, `Teams`, `TechLevel`, `Amount` | as in the dump |
+| | `House` | its house's name; left out for `anyone` |
+| | `Condition` | the word; without it, `Always` |
+| | `Type` | its object in lower case, if the condition asks who owns one |
+| | `Comparison` | `Less`, `AtMost`, `Exactly`, `AtLeast`, `More`, `Not`, for the dump's signs; without it, `Less` |
+| | `Weight`, `LeastWeight`, `MostWeight` | its weights, which must be whole |
+| | `Side` | the word; without it, `Any` |
+| | `DefendsBase`, `Difficulties` | as a team's flag; as a trigger's |
+
+A team's flags, and the things that a house does by itself, each give a yes-or-no field or nothing:
+
+| Flag of a team | Field |
+| --- | --- |
+| `Aggressive` | `IsAggressive` |
+| `AreTeamMembersRecruitable` | `LetsMembersGo` |
+| `Droppod` | `ArrivesByPlane` |
+| `Full` | `ArrivesLoaded` |
+| `IsBaseDefense` | `DefendsBase` |
+| `Recruiter` | `TakesAnyGroup` |
+| `Reinforce` | `ReplacesLosses` |
+| `Suicide` | `IgnoresAttacks` |
+| `TransportsReturnOnUnload` | `TransportsReturn` |
+| `Annoyance`, `Autocreate`, `AvoidThreats`, `GuardSlower`, `LooseRecruit`, `OnlyTargetHouseEnemy`, `OnTransOnly`, `Whiner` | nothing: those that Yuri's Revenge reads change how a house's own teams are picked or which way they drive, and ours differ there anyway |
+
+| By itself, a house | Field |
+| --- | --- |
+| `GuardArea` | `GuardsArea` |
+| `Harvester` | `ReplacesMiners` |
+| `Production` | `Produces` |
+| `RepairSell` | `RepairsBuildings` |
+| `SuperWeapons` | `FiresSuperweapons` |
+| `Aircraft`, `AutoCrush`, `ContentScan`, `Scatter`, `SellBack` | nothing |
+
+**What can't play is left out**, and the tool prints what and why, a line for each:
+
+- a trigger that no tag leads to, one that exists in no difficulty, and one that waits for nothing and does nothing;
+- a tag without a trigger, also as the `Tag` of a team;
+- an action that names a trigger, tag, team or waypoint which the map doesn't hold or which was left out. A team without
+  members counts as one that the map doesn't hold;
+- an AI trigger that has no team, or whose condition asks who owns a type and names none.
+
+A trigger that waits for something and does nothing stays, since its springing ends the tag and what else that holds. A
+step to a waypoint that the map doesn't hold becomes a `JumpToLine` to the line after it, so that the lines keep their
+numbers; that is printed too.
+
+Some things are left out without a word, as the original never uses them either: a team that no action and no AI trigger
+names, a script that no such team follows, and an AI trigger that is switched off or that no difficulty has.
+
+**Whose.** A trigger's house may be missing from the map. Then it has no `House`: it acts for no one, and a team that it
+makes belongs to the house of the team's type. Everything else that names a house must find it.
+
+**An error**, and no file, is: a trigger that waits for nothing but does something; one that two tags lead to, or that
+links back to itself; a country of two houses; a team's script, tag or waypoint that the map doesn't hold; a flag or a
+habit in neither table; a weight that isn't whole; whatever YAML can't hold. A name loses its `#` and its outer blanks,
+and one that is empty then is left out.
+
+**Not played yet.** Without more, the tool writes every event, action and step under its name, and the rules don't load
+while no class plays one. With `--allow-missing` it looks up in our sources which classes there are and writes any other
+as `NotPlayed`, with the class's name as its `Name`; the player prints each the first time it comes up. That list is the
+mission's remaining work.
 
 ## Importing a map
 
