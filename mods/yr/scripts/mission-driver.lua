@@ -55,6 +55,7 @@ local Strikes = { }
 local Scouts = { }
 local Lookouts = { }
 local Made = { }
+local HadOwn = false
 local BereftSince = nil
 local Withheld = { }
 local Built = { }
@@ -463,7 +464,8 @@ local function GoOn()
 	end
 end
 
--- Notes when the player has nothing left but what the driver made, so that the verdict can say so.
+-- Notes when the player has nothing left but what the driver made, so that the verdict can say so. Their army may come
+-- only after the start.
 local function LookAfterPlayer()
 	if Plan.End ~= "wins" or BereftSince ~= nil then
 		return
@@ -474,10 +476,13 @@ local function LookAfterPlayer()
 	end)
 
 	Made = Utils.Where(Made, Stands)
-	if #own <= #Utils.Where(Made, function(actor) return actor.Owner == Human end) then
+	local hasOwn = #own > #Utils.Where(Made, function(actor) return actor.Owner == Human end)
+	if HadOwn and not hasOwn then
 		BereftSince = DateTime.GameTime
 		Say("the player has nothing left of their own")
 	end
+
+	HadOwn = HadOwn or hasOwn
 end
 
 local function Look()
