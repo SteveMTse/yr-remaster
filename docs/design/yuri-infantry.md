@@ -224,17 +224,15 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
   buildings' `SpawnSurvivors`, all gone since D-155 for `BuildingCrew`.
 - **The starting units:** the Yuri side's classes in `rules/world.yaml`, which M4c's lint of
   the starting units checks.
-- **Test maps** `yuri-reactor`, `yuri-vats` and `yuri-infantry`, with their cases above.
-  Each map gives the numbers its cases count on values of its own, so that no case depends
-  on a number from the import: the reactor's power, room and health, the room each soldier
-  aboard it takes, the vats' size, and the
-  initiate's weapons, which reach and hurt the conscripts' armor of the map's own while the
-  conscript's carbine does no harm, so a conscript loses health only to a weapon of the
-  initiate's. The reactor's map still needs the conditions that the import writes for its
-  second and third place. A building a script creates plays its build-up first, whose length
-  comes from the import and during which it can't be sold, so the buildings the infantry map
-  sells are the map's own, and the reactor map offers its reactor's sale every second until
-  it takes.
+- **Test maps** `yuri-reactor`, `yuri-vats` and `yuri-infantry`, with their cases above. Each
+  map gives the numbers its cases count on values of its own, so that no case depends on a
+  number from the import: the reactor's power, room and health, the room each soldier aboard it
+  takes, the vats' size, and the initiate's weapons, which reach and hurt the conscripts' armor
+  of the map's own while the conscript's carbine does no harm, so a conscript loses health only
+  to a weapon of the initiate's. The reactor's map still needs the conditions that the import
+  writes for its second and third place. A building a script creates plays its build-up first,
+  whose length comes from the import and during which it can't be sold, so the reactor map
+  offers its reactor's sale every second until it takes.
 
 ## Test maps
 

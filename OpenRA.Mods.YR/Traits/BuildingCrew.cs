@@ -60,7 +60,7 @@ namespace OpenRA.Mods.YR.Traits
 
 			Require(ai, nameof(SurvivalOdds), SurvivalOdds, 1, int.MaxValue);
 			Require(ai, nameof(CapturedSurvivalOdds), CapturedSurvivalOdds, 1, int.MaxValue);
-			Require(ai, nameof(RefundPercent), RefundPercent, 0, int.MaxValue);
+			Require(ai, nameof(RefundPercent), RefundPercent, 0, 100);
 			Require(ai, nameof(EngineerChance), EngineerChance, 0, 100);
 			Require(ai, nameof(ArmedTechnicianChance), ArmedTechnicianChance, 0, 100);
 		}
@@ -111,7 +111,8 @@ namespace OpenRA.Mods.YR.Traits
 			if (divisor <= 0)
 				return 0;
 
-			return (refund / (captured ? 2 * divisor : divisor)).Clamp(minimum, maximum);
+			var count = refund / divisor;
+			return (captured ? count / 2 : count).Clamp(minimum, maximum);
 		}
 
 		/// <summary>

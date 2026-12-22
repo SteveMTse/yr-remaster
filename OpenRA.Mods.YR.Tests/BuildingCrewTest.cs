@@ -32,6 +32,7 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase(4000, 100, true, ExpectedResult = 5)]
 		[TestCase(300, 0, false, ExpectedResult = 0)]
 		[TestCase(300, -5, true, ExpectedResult = 0)]
+		[TestCase(int.MaxValue, int.MaxValue / 2 + 1, true, ExpectedResult = 1)]
 		public int CountsTheRefundOverTheDivisor(int refund, int divisor, bool captured)
 		{
 			return BuildingCrew.Count(refund, divisor, captured, 1, 5);
@@ -86,7 +87,8 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("MaximumCount", "0", "at least its MinimumCount, 1")]
 		[TestCase("SurvivalOdds", "0", "at least 1")]
 		[TestCase("CapturedSurvivalOdds", "0", "at least 1")]
-		[TestCase("RefundPercent", "-1", "at least 0")]
+		[TestCase("RefundPercent", "-1", "from 0 to 100")]
+		[TestCase("RefundPercent", "101", "from 0 to 100")]
 		[TestCase("EngineerChance", "-1", "from 0 to 100")]
 		[TestCase("EngineerChance", "101", "from 0 to 100")]
 		[TestCase("ArmedTechnicianChance", "-1", "from 0 to 100")]

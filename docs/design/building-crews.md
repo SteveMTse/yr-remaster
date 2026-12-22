@@ -85,6 +85,8 @@ All chances are drawn from `world.SharedRandom`, in the simulation, in a fixed o
 - The owner has lost, or is a civilian or neutral player, or of a side without a `SideCrew`: no crew.
 - A building without an armament never gives a technician but to a house without a side, which gets no crew.
   Whether it is armed is its type's, not whether its weapon can fire now, as Yuri's Revenge asks the object.
+- The refund is the type's own, whatever cost multiplier a country or the industrial plant gives its owner; Ares
+  passes the owner to the count, so Yuri's Revenge may scale it.
 - A refund below the divisor still gives one; above five times it, five. A building without a value, or with a
   share of none, still gives one, as the original's bound does.
 - A cell that a survivor can't stand on: that survivor is lost, sold or destroyed, as RA1 deletes one it can't
