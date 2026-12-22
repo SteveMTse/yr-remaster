@@ -1,6 +1,6 @@
 World:
 	LuaScript:
-		Scripts: yr|scripts/test-map.lua, yr|scripts/trigger-test.lua, mission-later-errands.lua
+		Scripts: yr|scripts/test-map.lua, yr|scripts/trigger-test.lua, yr|scripts/ore-drop-test.lua, mission-later-errands.lua
 	MissionData:
 		Briefing: Regression test for the steps of the later campaigns' scripts. It writes its results to lua.log.
 	# Whoever a team sends somewhere stands in that cell when its script goes on.

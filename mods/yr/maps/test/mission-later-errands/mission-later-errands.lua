@@ -87,23 +87,6 @@ local function GoesOnAtOnce(case, after, trigger, house, type, variable, stands)
 	})
 end
 
--- Lays ore on each cell from the first up to but not including the second, as an ore drill might, and calls `onLaid`
--- once it lies there. A drop that a script makes comes into the world only as the tick ends, and one that dies before
--- lays no ore, so the drops die a tick later.
-local function LayOre(from, to, onLaid)
-	local drops = { }
-	for x = from.X, to.X - 1 do
-		for y = from.Y, to.Y - 1 do
-			drops[#drops + 1] = Actor.Create("oredrop", true, { Owner = Neutral, Location = CPos.New(x, y) })
-		end
-	end
-
-	Trigger.AfterDelay(1, function()
-		Utils.Do(drops, function(drop) drop.Kill() end)
-		onLaid()
-	end)
-end
-
 -- Puts up a wall in each cell that is `reach` cells along or across from the middle.
 local function WallIn(middle, reach)
 	for x = -reach, reach do
