@@ -80,7 +80,8 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			// The engine's list of objectives puts the two types apart under their names.
 			var type = goal.IsRequired ? "Primary" : "Secondary";
-			objectiveIds.Add(goal, objectives.Add(mission.Human, FluentProvider.GetMessage(goal.Text), type, goal.IsRequired));
+			var text = string.Join(" ", goal.Text.Select(line => FluentProvider.GetMessage(line)));
+			objectiveIds.Add(goal, objectives.Add(mission.Human, text, type, goal.IsRequired));
 		}
 	}
 }

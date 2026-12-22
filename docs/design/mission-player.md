@@ -235,7 +235,8 @@ World:
 				ReachedBy: 01000012, 01000013
 ```
 
-- `Text` is the key of a text: the player's own, or one of ours where the original has none.
+- `Text` is the key of a text: the player's own, or one of ours where the original has none. The first game's maps
+  break a long text into lines that are texts of their own, and a goal then names them all.
 - A goal comes with the first of the triggers in `GivenBy` that springs, and without any at the start. One that is
   required must be there from the start, or the engine would know nothing by which to lose the mission.
 - It is reached with the first in `ReachedBy`, and without any with the win.
