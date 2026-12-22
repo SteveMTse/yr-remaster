@@ -78,6 +78,10 @@ _OPTIONAL_WEAPON_ROW_KEYS = frozenset({"default"})
 _WARHEAD_FIELD_ROW_KEYS = frozenset({"ini", "warhead", "field", "conversion"})
 _POWER_ROW_KEYS = frozenset({"ini", "field", "conversion", "list", "traits"})
 _BONUS_ROW_KEYS = frozenset({"ini", "list", "trait", "field", "conversion"})
+_BONUS_ROW_OPTIONAL = frozenset({"combat_tab"})
+# The key whose value puts a building on the original's combat tab, and that value.
+_BUILD_CATEGORY = "BuildCat"
+_COMBAT = "combat"
 _SPAWNER_ROW_KEYS = frozenset({"trait", "field"})
 _SPAWNER_ROW_OPTIONAL = frozenset({"lists", "type_key", "count_key"})
 _MISSILE_FLIGHT_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
@@ -297,7 +301,8 @@ class PowerRow:
 class BonusRow:
     """One factory plant's discount mapping row.
 
-    Every building with a true `FactoryPlant` discounts the types of `list`; one prerequisite can't tell
+    Every building with a true `FactoryPlant` discounts the buildable types of `list`; with `combat_tab`
+    only those that the original builds on its combat tab, or only the others. One prerequisite can't tell
     two plants apart, so they must all name the same bonus.
     """
 
@@ -306,6 +311,7 @@ class BonusRow:
     trait: str
     field: str
     conversion: str
+    combat_tab: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -941,8 +947,9 @@ def _bonus_rows(data: dict[str, object], known_lists: set[str]) -> tuple[BonusRo
             trait=_text(entry, "trait", where),
             field=_text(entry, "field", where),
             conversion=_conversion(entry, where),
+            combat_tab=_boolean(entry, "combat_tab", where) if "combat_tab" in entry else None,
         )
-        for where, entry in _entries(data, "cost_bonus", _BONUS_ROW_KEYS)
+        for where, entry in _entries(data, "cost_bonus", _BONUS_ROW_KEYS, optional=_BONUS_ROW_OPTIONAL)
     )
 
 
@@ -3274,9 +3281,13 @@ def _import_bonus(
     tree: Tree,
     summary: ImportSummary,
 ) -> None:
-    """Import the factory plants' one discount into the traits of one list."""
+    """Import the factory plants' discounts, each into the traits of the buildable types of one list.
+
+    A type that two rows would discount is an error: the rows would write one multiplier twice.
+    """
     folded = by_folded_name(actors, "actor")
     plants = _factory_plants(rules, mapping.actor_lists, summary)
+    discounted_by: dict[str, str] = {}
     for row in mapping.bonus_rows:
         values: list[str] = []
         for _, section in plants:
@@ -3298,6 +3309,14 @@ def _import_bonus(
             if actor_key is None:
                 continue
             node = actors[actor_key]
+            if "Buildable" not in node.nodes:
+                continue
+            if row.combat_tab is not None and _on_combat_tab(rules, type_name, summary) != row.combat_tab:
+                continue
+            if (earlier := discounted_by.setdefault(actor_key, row.ini)) != row.ini:
+                raise RulesImportError(
+                    f"cost_bonus {row.ini}: {type_name} is already discounted by {earlier}"
+                )
             if row.trait not in node.nodes:
                 if actor_key not in summary.undiscounted:
                     summary.undiscounted.append(actor_key)
@@ -3305,6 +3324,15 @@ def _import_bonus(
             path = (actor_key, row.trait, row.field)
             _store(tree, path, discount, _current(node, row.trait, row.field), summary)
             summary.discounted += 1
+
+
+def _on_combat_tab(rules: IniFile, type_name: str, summary: ImportSummary) -> bool:
+    """Whether the original builds the type on its combat tab, as its section's `BuildCat` says."""
+    section = rules.section(type_name)
+    if section is None or (category := section.get(_BUILD_CATEGORY)) is None:
+        return False
+    summary.use(section, _BUILD_CATEGORY)
+    return category.text.strip().casefold() == _COMBAT
 
 
 # Upstream's shape templates turn every rectangle by this much, to lie along the isometric map's cells. They

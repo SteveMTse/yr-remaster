@@ -2643,6 +2643,19 @@ damage, pause between shots or sight at nothing is refused and the rank brings n
 a veteran can't be meant to stand still or go blind. Abilities that nothing of ours does are reported
 by the import (`design/promotion.md`).
 
+## D-152 — A factory plant discounts every kind, buildings by their tab (2026-12-21, M5)
+Context: the import read the plant's discount for vehicles only; soldiers, aircraft and buildings
+kept their full price, and the rules diff excused the four other keys.
+Decision: a `[[cost_bonus]]` row for each kind writes the one multiplier that every buildable type
+of ours now inherits, walls included. Buildings take the combat tab's discount when their
+section's `BuildCat` is `Combat` (ModEnc), the other one otherwise. Types nobody builds are passed
+over; a type two rows would discount is an error. Civilian buildings see ModEnc's default one
+cell, where upstream's template gave four.
+Rejected: splitting buildings by our sidebar's queues, which can differ from the original's tabs;
+a trait for each kind.
+Consequences: buildings' discounts are tested by the import's tests only, since a test map can't
+buy one (`design/discounts.md`).
+
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say
 what happens, nearly all of it in numbers. PLAN's step 5 of M7 has a local model translate

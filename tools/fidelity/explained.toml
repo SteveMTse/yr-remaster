@@ -45,12 +45,7 @@ keys = [
 	"AllowedToStartInMultiplayer", "RequiresStolen*Tech", "Category", "Eligib*ForAllyBuilding", "Upgrades",
 	"*Barracks", "WeaponsFactory", "Factory", "ConstructionYard",
 ]
-reason = "What builds what, and who may: OpenRA prerequisites and production traits, hand-written. Prerequisites and owners were compared privately in M5 (`docs/design/tech-buildings.md`)."
-
-[[explained]]
-verdict = "unmapped"
-keys = ["AircraftCostBonus", "BuildingsCostBonus", "DefensesCostBonus", "InfantryCostBonus"]
-reason = "How much cheaper a factory plant makes the other kinds of unit. A [[cost_bonus]] row reads the vehicles' discount alone; the others are hand-written and not compared."
+reason = "What builds what, and who may: OpenRA prerequisites and production traits, hand-written. Prerequisites and owners were compared privately in M5 (`docs/design/tech-buildings.md`). A building's BuildCat is read only for a factory plant's discount of buildings, where the plant gives one (D-152)."
 
 [[explained]]
 verdict = "unmapped"

@@ -3,3 +3,9 @@ World:
 		Scripts: yr|scripts/test-map.lua, plant.lua
 	MissionData:
 		Briefing: Regression test for the industrial plant's discount. Runs by itself and writes its results to lua.log.
+
+# The conscript's discount is the test's own, whatever the plant of the game's files gives soldiers, so that the
+# infantry cases hold however large it is, or if there is none.
+e2:
+	ProductionCostMultiplier@industrialplant:
+		Multiplier: 50

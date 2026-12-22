@@ -287,8 +287,9 @@ parser, and our tools stay dependency-free.
   the buildings whose powers got a value. A second row gives each power the name of its
   section's `UIName`, a label of the string table, as an actor's name is given; a label the
   table has no message for keeps the hand-written name and is reported once.
-- **The factory plant's discount** (`[[cost_bonus]]`): a building with `FactoryPlant=yes`
-  discounts one list's types by a fraction (`UnitsCostBonus`). The hand-written rules
+- **The factory plant's discount** (`[[cost_bonus]]`, D-152, `design/discounts.md`): a building
+  with `FactoryPlant=yes` discounts each kind it builds by a fraction of its own (`UnitsCostBonus` and the
+  others); a row with `combat_tab` discounts only the buildings whose `BuildCat` is, or isn't, `Combat`. The hand-written rules
   give those actors a `ProductionCostMultiplier@industrialplant` that needs the plant's
   prerequisite, and the row writes the percentage into its `Multiplier`. A plant without
   the key, or with a bonus of 1, discounts nothing, and nothing is written. Two plants

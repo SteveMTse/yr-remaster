@@ -126,7 +126,7 @@ def test_diff_rules_runs_the_import_and_every_check() -> None:
         "rulesmd.ini",
     )
     actors = {
-        "tsoldier": branch(Health=branch(), Mobile=branch(), RevealsShroud=branch()),
+        "tsoldier": branch(Health=branch(), Mobile=branch(), RevealsShroud=branch(), Buildable=branch()),
         "twall": branch(Health=branch(), RevealsShroud=branch()),
         "tplant": branch(Health=branch()),
         "thall": branch(Building=branch(), Health=branch()),

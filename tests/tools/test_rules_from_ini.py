@@ -222,14 +222,13 @@ def test_the_committed_mapping_loads() -> None:
         r.PowerRow("RechargeTime", "ChargeInterval", "minutes", "BuildingTypes", powers),
         r.PowerRow("UIName", "Name", "csf_key", "BuildingTypes", powers),
     )
+    plant = ("ProductionCostMultiplier@industrialplant", "Multiplier", "percent")
     assert MAPPING.bonus_rows == (
-        r.BonusRow(
-            "UnitsCostBonus",
-            "VehicleTypes",
-            "ProductionCostMultiplier@industrialplant",
-            "Multiplier",
-            "percent",
-        ),
+        r.BonusRow("UnitsCostBonus", "VehicleTypes", *plant),
+        r.BonusRow("InfantryCostBonus", "InfantryTypes", *plant),
+        r.BonusRow("AircraftCostBonus", "AircraftTypes", *plant),
+        r.BonusRow("BuildingsCostBonus", "BuildingTypes", *plant, combat_tab=False),
+        r.BonusRow("DefensesCostBonus", "BuildingTypes", *plant, combat_tab=True),
     )
 
 
@@ -887,8 +886,8 @@ TABLE_ACTORS: dict[str, Any] = {
     "tsecond": _node(ChargeUp=_node(Interval=_node("1250"))),
     "tmissing": _node(ChargeUp=_node(Interval=_node("1250"))),
     "tbadtime": _node(ChargeUp=_node(Interval=_node("1250"))),
-    "tguard": _node(**{"TMultiplier@plant": _node(Multiplier=_node("100"))}),
-    "tkiller": _node(Barracks=_node(Range=_node("3"))),
+    "tguard": _node(Buildable=_node(), **{"TMultiplier@plant": _node(Multiplier=_node("100"))}),
+    "tkiller": _node(Buildable=_node(), Barracks=_node(Range=_node("3"))),
 }
 
 TABLE_INDEX = json.dumps({"actors": TABLE_ACTORS, "weapons": {}})
