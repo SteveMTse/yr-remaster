@@ -205,6 +205,50 @@ its own way: the images of units and buildings, with the animations that belong 
 and what lies or grows on it (ore, rocks, trees), the effects and the cameos are the natural style's
 in both, so they are made once and look the same.
 
+## Colours that drift
+
+A model can turn a pattern finer than it can follow into another one, in other colours: the fine
+stripes of the desert's pyramid, two browns, become black and yellow bands. Such a file looks
+another colour than its classic one, so installing draws it with Scale2x instead (D-166), which
+only repeats the classic file's entries. Its file keeps the HD size, so a tileset with one stays HD,
+and it gets its outline and hard edges as the `scale2x` style's files do.
+
+`drift.py` says how far a file lies from its classic one. In each palette that draws a frame (or a
+tile of a template), it takes the colours of the frame's drawn pixels as a spread in OkLab, and
+compares the classic one's with the larger one's: on each of the three axes, the area between their
+cumulative distributions, which is the earth mover's distance on a line, and the three are added.
+The entries of nothing, of the shadow and of the player's colour are left out: the kinds keep them
+in their places, and the palette doesn't give the colour that the game draws them in. A frame counts
+in a palette where it has 64 drawn pixels or more, as a few pixels move the spread of their colours
+too easily; it lies as far off as in the palette where it lies farthest, and a file as its farthest
+frame. A frame that nothing draws, in a palette of the game's files or in one that a trait makes,
+doesn't count: a building's file has pictures that the mod's sequences leave out, and the listing
+gives no palette to a sequence that nothing it sees plays. It doesn't see a field without the mark
+for a sequence, as the flash of a move order has, nor the animations that missions' triggers play,
+nor maps' own rules: a frame that only those draw, in a file that something else draws, is made and
+installed but not measured. One drawn only in a trait's palette is measured in the palettes that
+the model drew it in, all the file's; where the trait's palette is of one colour, as the tints are,
+that can only send to Scale2x a file that didn't need it. The check reads the listing of the run
+that installs, so a frame that the mod comes to draw counts from the next install on.
+
+Averages miss the pyramid. Black and yellow average out about as its two browns do, and by their
+averages in linear light its pieces ranked among the files that change least; in OkLab, among the
+many that change a little. A comparison pixel by pixel finds every edge that a model sharpens.
+
+Each model has a limit (`Style.drift_limit`): 0.07 for the natural one and 0.09 for the crisp one,
+where the files on sheets from either side of them began to look wrong beside their classic ones.
+The crisp model darkens and sharpens everything, as it was picked to, so its files lie farther from
+the classic ones even where they look as they should. The `scale2x` style has none. The limits were
+judged on the files at x2, the scale that the game draws. The measure compares the spreads of the
+colours, which don't depend on the scale, so a batch at x4 takes the limits as they are, though
+nobody has looked at its files yet.
+
+The check is part of installing, not of the jobs. A job's recipe names all that its file depends
+on, so a check in the jobs would have had the models make every file again, hours of the GPU, for a
+verdict that needs only the file that a model made and the classic one. So the models' files stay
+in `generated/hd/` as they made them, and another limit needs no run. Installing measures every
+file that the notes call made, a dry run too, and says which ones Scale2x draws.
+
 ## The run time
 
 - **Files:** an HD file has its classic file's name with its style and scale, for example
@@ -303,6 +347,10 @@ tool refuses such art.
   only MetalFX at run time works on the composed frame.
 - **MetalFX at run time** (`MTLFXSpatialScaler` on the world buffer, in `BeginUI`): it needs no files
   and no memory for art, but its picture is soft, and Wenbo picked the files' (D-162).
+- **Keeping a file whose colours drift classic:** a tileset with a classic file is classic altogether,
+  and a classic sprite keeps its coarse steps among the HD ones.
+- **Another model or other settings for such files:** hours of the GPU for each try, and no sign that
+  any model follows patterns that fine. Wenbo picked Scale2x (D-166).
 
 ## Edge cases
 
@@ -339,6 +387,15 @@ tool refuses such art.
 | A larger sprite that is flipped, combined, moved or padded, or that has depths | takes the classic one's place | `LargerSpriteSequenceTest.cs` |
 | A map with a file of its own | drawn as the map has it | `LargerSpriteSequenceTest.cs` |
 | A style that isn't there, or no HD files at all | another style that is there, or classic art | `WorldArtworkTest.cs` |
+| A file whose colours drift past its model's limit | installed as Scale2x draws it, under the style's name | `test_make_hd_art.py` |
+| A template whose colours drift | installed as Scale2x draws it, so its tileset stays HD | `test_make_hd_art.py` |
+| A frame of fewer than 64 drawn pixels, or of shadow alone | doesn't count; a file of only such frames never drifts | `test_drift.py` |
+| A frame that no sequence draws, or only sequences that the listing gives no palette | doesn't count; one that only a trait's palette draws counts, in all the file's palettes | `test_make_hd_art.py` |
+| A frame that only a mission's trigger, a field without the mark for a sequence or a map's own rules draw | made and installed, but not measured, as the listing doesn't see them | known gap |
+| A made file that can't be read, or has other frames than its classic one | the install stops and names the file | `test_make_hd_art.py`, `test_drift.py` |
+| A larger frame that lost every drawn pixel of a classic one that counts | lies infinitely far off | `test_drift.py` |
+| A frame that several palettes draw | lies as far off as in the one where it lies farthest | `test_drift.py` |
+| The `scale2x` style | never measured, as it repeats the entries | `test_make_hd_art.py` |
 
 ## Interfaces (Python)
 
@@ -357,7 +414,13 @@ batch.run(jobs, make, state_dir, *, recipe, limit, workers) -> BatchReport
 batch.standing(jobs, state_dir, *, recipe) -> Standing
 batch.forget_failures(state_dir)
 make_hd_art.drawn_files(listing) -> tuple[list[DrawnFile], list[str]]
-make_hd_art.install(made, left, content, ending, *, dry_run) -> tuple[int, int]
+make_hd_art.DrawnFile.draws(frame) -> bool
+drift.Look(colours, left_out)
+drift.file_drift(classic, larger, looks) -> float
+drift.frame_drift(classic, larger, looks) -> float | None
+make_hd_art.Maker.drift(job, source, made) -> float
+make_hd_art.DriftCheck(maker, limit, jobs)(made) -> bytes, naming the files that Scale2x draws in .redrawn
+make_hd_art.install(made, left, content, ending, *, dry_run, contents) -> tuple[int, int]
 ```
 
 ## Delegation
