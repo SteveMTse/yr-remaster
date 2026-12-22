@@ -122,8 +122,12 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
       civilian buildings see a cell; a unit moves as far a tick as the original's frame
       ([design](design/discounts.md), D-152, D-153); test map `plant`; [report](reports/M5i.md).
       M7's and M8's mission plays must run again once it is merged
-- [ ] The next of the values that nothing compares: how a unit aims, what a hit does beside its damage,
-      the numbers of the abilities, crews by the game's own count and the Tesla coil's charge levels
+- [x] M5j part 1, on `m5j-abilities`: Tesla troopers charge a coil by the original's count, only by
+      aiming at it, and only a building the files call overpowerable takes a charge
+      ([design](design/tesla-charge.md), D-154); test maps `tesla-charge` and `disc-drain`;
+      [report](reports/M5j.md)
+- [ ] The next of the values that nothing compares: crews by the game's own count (M5j part 2), how a
+      unit aims, what a hit does beside its damage and the numbers of the abilities
 - [ ] Wenbo's two skirmishes; his notes become issues
 
 ## M4e tasks
