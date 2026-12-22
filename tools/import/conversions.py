@@ -351,6 +351,12 @@ def climb_rate(text: str) -> int:
     return value
 
 
+def thousandths(text: str) -> int:
+    """Read a share that the original reads as a decimal, such as that of its speed which a particle loses on
+    each frame, in thousandths, rounded half up."""
+    return _round_half_up(_decimal(text, "a share") * 1000)
+
+
 def jumpjet_height(text: str) -> int:
     """Read a jumpjet height in leptons as WDist, as `leptons` does.
 

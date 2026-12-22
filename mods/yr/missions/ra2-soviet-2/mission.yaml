@@ -1,0 +1,10 @@
+# A base, then the enemy's.
+World:
+	MissionGoals:
+		Goals:
+			base:
+				Text: csf-mission-sov02a
+				ReachedBy: 07C9EE70
+			enemies:
+				Text: csf-mission-sov02b
+				GivenBy: 0AABD06C

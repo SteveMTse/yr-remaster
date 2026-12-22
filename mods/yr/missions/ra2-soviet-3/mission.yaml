@@ -1,0 +1,14 @@
+# The laboratory, a psychic beacon of the player's own, and its defence.
+World:
+	MissionGoals:
+		Goals:
+			laboratory:
+				Text: csf-mission-sov03a
+				ReachedBy: 08E025BC
+			beacon:
+				Text: csf-mission-sov03b
+				GivenBy: 08E03DAC
+				ReachedBy: 0DC7AB70
+			defence:
+				Text: csf-mission-sov03c
+				GivenBy: 0DC7AB70

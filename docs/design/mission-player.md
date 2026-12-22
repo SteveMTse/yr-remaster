@@ -391,7 +391,8 @@ sends it.
 ### Postures
 
 What a unit does when nobody orders it about is its **posture** (`MissionPosture`, on every unit that moves). The map
-gives each placed unit one, and a script's `TakePosture` step sets it. Any other unit, also one that changes hands or
+gives each placed unit one, and a script's `TakePosture` step sets it. A posture that ours don't have is a step of its
+own, which the import names after both (`TakePostureHarvest`). Any other unit, also one that changes hands or
 leaves its team, takes up its house's: `Hunt` once a trigger sold the house's base, else `AreaGuard` for a house that
 guards its area, else `Guard`. In a team it takes `AreaGuard`, or `Guard` if the type ignores attacks, and whom the
 player orders about, or has told how to stand, takes `Guard`.
@@ -463,6 +464,10 @@ What the plan leaves unsaid or the original does otherwise:
 - The original also sells what draws power while its house is short of it (`PowerEmergency`), and sells by chance, where
   ours does so at the next look.
 - A team's own `tech-level` and an AI trigger's `skirmish` are read by nothing, and `mission_data.py` drops them.
+- The original's computer also builds aircraft, infantry and vehicles for no team, as many as the shares that
+  `aircraft-ratio`, `infantry-ratio` and `unit-ratio` leave to chance, and `ai-team-ratio` shares its teams out between
+  its AI triggers and the map's own (FinalAlert 2's tables). No source says what it builds then, nor what the shares
+  are before an action sets them. Ours build for their teams alone, and `mission_data.py` drops these actions.
 - In Red Alert's source the computer goes on thinking for a house that the player only commands. Ours leaves it alone,
   so that nothing takes its units out of the player's hands, and `mission_data.py` drops the habits that its `iq` would
   give it.

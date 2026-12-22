@@ -110,7 +110,7 @@ def test_particle_section_raises_on_a_broken_chain(
 def test_gas_frames_reads_the_particle() -> None:
     """gas_frames returns the image, the frames and the frames a state lasts of the section it reads."""
     frames = particles.gas_frames(_gas(GAS_A + FRAMES))
-    assert frames == particles.GasFrames(
+    assert frames == particles.ParticleFrames(
         image="puffa", start_frame=2, end_frame=9, frames_per_state=4, ends_on_last_frame=False
     )
 
@@ -188,21 +188,23 @@ def test_a_particle_may_show_one_frame(ends: str, lifetime: int) -> None:
     assert (frames.length, frames.max_lifetime) == (1, lifetime)
 
 
-# --- GasFrames ---
+# --- ParticleFrames ---
 
 
 def test_length_counts_the_frames_from_the_first_up_to_the_end() -> None:
-    """GasFrames.length is the number of frames it shows: from its first up to, not including, its end."""
+    """ParticleFrames.length is the number of frames it shows: from its first up to, not including, its
+    end."""
     assert particles.gas_frames(_gas(GAS_A + FRAMES)).length == 7
 
 
 def test_max_lifetime_lasts_until_the_last_frame_when_the_particle_ends_there() -> None:
-    """GasFrames.max_lifetime is (end - start) * frames per state when the particle ends on its last frame."""
+    """ParticleFrames.max_lifetime is (end - start) * frames per state when the particle ends on its last
+    frame."""
     assert particles.gas_frames(_gas(GAS_A + FRAMES + "DeleteOnStateLimit=yes\n")).max_lifetime == 28
 
 
 def test_max_lifetime_is_no_limit_when_the_particle_loops() -> None:
-    """GasFrames.max_lifetime is 0 when the particle loops its frames."""
+    """ParticleFrames.max_lifetime is 0 when the particle loops its frames."""
     assert particles.gas_frames(_gas(GAS_A + FRAMES)).max_lifetime == 0
 
 

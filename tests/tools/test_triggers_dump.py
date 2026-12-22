@@ -36,6 +36,9 @@ RULES = """\
 0=TBOOM
 [VoxelAnims]
 0=TDebris
+[ParticleSystems]
+0=TSparks
+1=TSmoke
 [IQ]
 MaxIQLevels=5
 TProduction=5
@@ -353,6 +356,16 @@ def test_an_event_names_what_it_waits_for(line: str, events: list[t.Json]) -> No
         ),
         pytest.param(
             "43,0,0,0,0,0,0,D", {"action": "voxel-animation", "voxel": "TDebris", "waypoint": 3}, id="a-voxel"
+        ),
+        pytest.param(
+            "88,0,1,0,0,0,0,D",
+            {"action": "play-particles", "particles": "TSmoke", "waypoint": 3},
+            id="a-system",
+        ),
+        pytest.param(
+            "88,0,2,0,0,0,0,D",
+            {"action": "play-particles", "particles": 2, "waypoint": 3},
+            id="past-the-list",
         ),
         pytest.param(
             "106,9,TTANK,0,0,0,0,3",
@@ -681,7 +694,6 @@ NUMBERS = frozenset(
         "line",
         "local",
         "percent",
-        "particles",
         "seconds",
         "size",
         "sound-number",

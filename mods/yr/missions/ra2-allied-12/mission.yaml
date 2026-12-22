@@ -1,0 +1,10 @@
+# The power of the city's defences, then the Kremlin.
+World:
+	MissionGoals:
+		Goals:
+			power:
+				Text: csf-mission-all12a
+				ReachedBy: 07E91990
+			kremlin:
+				Text: csf-mission-all12b
+				GivenBy: 090739C4
