@@ -3486,6 +3486,24 @@ makes an array in each tick, and more for a cloaked one, until the thing is disc
 let go once no trigger may ask any more; a mission with a trigger that waits for a carrier keeps it to
 its end, as a tag may come to a new carrier at any time.
 
+## D-224 — A translucent animation fades in steps that go with its frames (2026-12-22, M9)
+Context: the original draws an animation that sets `Translucent` a quarter more see-through with
+each quarter of its frames, and one that sets `Translucency` so many percent see-through for as long
+as it lasts (ModEnc). The engine's sequences have a constant `Alpha`, an `Alpha` for each frame, or
+`AlphaFade`, which fades smoothly to nothing. The import of the effects writes sequences that play a
+whole file (`Length: *`) without knowing how many frames it has.
+Decision: our `TheaterSpriteSequence` gets `SteppedAlphaFade`, which works the steps out from the
+sequence's length as the game loads it. The import writes it for `Translucent`, and a constant
+`Alpha` for `Translucency`. It refuses `Translucent` on an animation that loops, even over every
+frame, both keys together, and a `Translucency` that the game doesn't know.
+Rejected: `AlphaFade`, whose fade has no steps. An `Alpha` for each frame from the import, which
+would have to read the frame count of every effect's file. A patch of the engine's sequence, since a
+field of our own sequence does it.
+Consequences: the effects that the mod had before and that set `Translucent` fade now as the
+original's do. An effect that loops with `Translucent` stops the sequences import, as its other
+refusals do, until a source says how such an animation fades. How the original splits a number of
+frames that four doesn't divide is open (docs/design/mission-pieces.md).
+
 ## D-229 — A goal that the original never gives comes with the goal before it (2026-12-24, M9)
 Context: a mission's goal file names the triggers of the original that give each goal and that reach
 it. In one mission the only trigger that gives a goal starts asleep, and no trigger, team or script of
