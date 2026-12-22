@@ -493,7 +493,50 @@ file = "ygggunmk.shp"
 image = "natbnk"
 art = "NATBNK"
 
+# The bunker's build-up, its ground plate, which stands for its body, and the walls that rise round a vehicle
+# inside. docs/design/tank-bunker.md, "How it is drawn", says what each depth is chosen for.
 [[building.sequence]]
 name = "make"
 key = "Buildup"
 file = "ngtbnkmk.shp"
+depth = 2
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "ngtbnkbb.shp"
+depth = 2
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "ngtbnkbb.shp"
+depth = 2
+
+[[building.sequence]]
+name = "walls-back"
+key = "SpecialAnimTwo"
+file = "ngtbnk_b.shp"
+whole = true
+depth = 8
+
+[[building.sequence]]
+name = "damaged-walls-back"
+key = "SpecialAnimTwoDamaged"
+file = "ngtbnk_b.shp"
+whole = true
+depth = 8
+
+[[building.sequence]]
+name = "walls-front"
+key = "SpecialAnim"
+file = "ngtbnk_a.shp"
+whole = true
+depth = 48
+
+[[building.sequence]]
+name = "damaged-walls-front"
+key = "SpecialAnimDamaged"
+file = "ngtbnk_a.shp"
+whole = true
+depth = 48

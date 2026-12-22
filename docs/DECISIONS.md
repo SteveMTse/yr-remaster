@@ -2026,15 +2026,15 @@ player sees.
 Consequences: a beam takes a vehicle a moment later, up to a second on a slow one that has
 just begun a step. One under repair first waits out the repair's step and leaves the depot,
 where the engine lets no vehicle stay. A frozen, sold or killed vehicle ends the wait as it
-ends a lift, and a robot tank that loses its control centre in the middle of a step is held
-on the ground, since its step can't end.
+ends a lift. A robot tank without its control centre is lifted too: the engine pauses a drive
+only between two steps, and a paused one still ends once it is cancelled.
 
 ## D-111 — A lifted vehicle hangs where the beam can still fire (2026-12-19, M4)
 Context: a beam holds a vehicle only while its weapon goes on hitting it, and the engine
 fires no weapon at a target within its minimum range, which the rules import fills in.
 Where that is longer than the hang distance, the beam drew a vehicle in to where it
 couldn't hit it, let it fall, and the Magnetron backed off to lift it again. The test map
-didn't fix the beams' minimum range, so only a run on the import showed it.
+didn't fix the beams' minimum range, so its cases hung on the import's.
 Decision: each hit tells `Tractable` its weapon's minimum range, and the vehicle hangs at
 `HangDistance` or one world unit outside that range, whichever is farther.
 Rejected: a longer default `HangDistance`, which would have to follow a number the import
