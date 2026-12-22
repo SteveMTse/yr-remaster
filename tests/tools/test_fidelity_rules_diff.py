@@ -134,6 +134,7 @@ def test_diff_rules_runs_the_import_and_every_check() -> None:
     effective = EffectiveRules(
         actors={
             "tsoldier": {
+                "Buildable": {"Prerequisites": "barracks"},
                 "Health": {"HP": "100"},
                 "Mobile": {"Speed": "1"},
                 "RevealsShroud": {"Range": "3c0"},
@@ -173,6 +174,10 @@ def test_diff_rules_runs_the_import_and_every_check() -> None:
         (Verdict.OVERRIDDEN, "thall", "Building.Footprint", ""),
         (Verdict.MATCH, "thall", "Building.Dimensions", ""),
         (Verdict.MATCH, "tgun", "ReloadDelay", ""),
+        (Verdict.OVERRIDDEN, "tsoldier", "Buildable.Prerequisites", ""),
+        (Verdict.MATCH, "twall", "Buildable.Prerequisites", ""),
+        (Verdict.MATCH, "tplant", "Buildable.Prerequisites", ""),
+        (Verdict.MATCH, "thall", "Buildable.Prerequisites", ""),
         (Verdict.LEFT_OUT, "twall", "RevealsShroud.Range", "Sight"),
         (Verdict.LEFT_OUT, "thall", "Health.HP", "Strength"),
         (Verdict.LEFT_OUT, "tgun", "Range", "Range"),
@@ -314,6 +319,6 @@ def test_a_removal_our_actor_inherits_is_compared_where_the_import_writes_it() -
         drawn_from_art={},
         own={"tbase": (("GivesArea", None),), "tyard": (("Inherits", "tbase"),)},
     )
-    assert findings == [
+    assert [finding for finding in findings if finding.path != "Buildable.Prerequisites"] == [
         Finding(Verdict.MATCH, subject="tbase", path="-GivesArea", ours="absent", original="removed")
     ]

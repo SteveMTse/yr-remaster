@@ -3040,3 +3040,36 @@ moment in which none is there, and the next would bring the trigger back.
 Consequences: teams that are there at once share a tag. If it springs once, it does so for the first
 of them, and if it springs once for all of its carriers, it waits for the members of each. A trigger
 that brings back its own team has to be disabled, destroyed or left without that action to end it.
+
+## D-219 — Who builds a type goes by their own country and by the factory they have (2026-12-21, M8)
+Context: the original names the countries that may build a type, or that may not (`RequiredHouses`,
+`ForbiddenHouses`). With `Owner` it says which factories make it: each that has a country in common with
+the type ([ModEnc](https://modenc.renegadeprojects.com/Owner)). Ours went by other things. Upstream's
+buildings give the prerequisite of the country that built them, and keep it when somebody takes them, so
+that anyone made a country's special tank in its factory, and that country didn't in another's. M4 kept
+the Yuri side's soldiers from whoever captured their barracks (D-080). And M7's importer asked all three
+keys for the country that a mission's player stems from, which withheld from them whatever a captured
+factory makes, and some of their own types.
+Decision: the player gives the prerequisites for their side and for their country (`player.germany`). A
+country's own type asks for that and for its factory. The Yuri side's initiate, brute and virus ask for
+their barracks and what else they need, and no longer for the side, which reverses that part of D-080.
+The importer asks the first two keys for the player's country by its own name, as the original does
+([YRpp](https://github.com/Ares-Developers/YRpp/blob/master/HouseClass.h), `InRequiredHouses`), so a
+country that a map adds may build what the original forbids only to the game's own countries. The
+original's own missions agree: they name countries of their own in those two keys, and some give the
+player one that stems from the other side than what they are to build. Where a map has a type need
+something else, that list takes the place of all that the type's own stood for, its factory too: a
+factory that it names hides the type until it is there, and one that names a kind of building, or no
+factory, lets any of that kind make it. `Owner` isn't read, and a map that changes it has that printed.
+A map's own lists of what is of a kind (`PrerequisiteTech`) aren't read, and `FACTORY`, which nothing of
+ours gives, stops the import: no mission needs either, and the importer names what it leaves unread.
+Rejected: `ResetOnOwnerChange` on what the buildings give. A building that is placed from a captured
+yard has the yard's country, and never changes hands, so it would go on giving the prerequisite of a
+country that its owner isn't.
+Consequences: whoever captures a barracks or a factory makes in it what it makes, other than what ours
+keep for another side or country, such as a special or an engineer. A mission offers the player what its
+map lets them have. Ours let any building of a kind make a type that asks for that kind, and any factory
+of its kind one whose list names none, while the original asks of the factory a country in common with
+the type; in no mission does that let the player build a type in a factory that the original wouldn't
+let make it. The rules diff compares which countries may build each type by the game's rules and by ours
+(docs/design/fidelity-harness.md, "Who builds a type").

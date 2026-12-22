@@ -74,23 +74,15 @@ def country_sides(rules: IniFile) -> dict[str, str]:
     return sides
 
 
-def _names(section: IniSection, key: str) -> list[str]:
-    """The comma-separated names listed under ``key``, stripped and without empties."""
-    value = section.get(key)
-    if value is None:
-        return []
-    return [item.strip() for item in value.text.split(",") if item.strip()]
-
-
 def owner_sides(section: IniSection, sides: dict[str, str]) -> tuple[str, ...]:
     """The unique sides that may own the type described by ``section``."""
-    owners = _names(section, "Owner")
+    owners = section.names("Owner")
 
-    required = {item.casefold() for item in _names(section, "RequiredHouses")}
+    required = {item.casefold() for item in section.names("RequiredHouses")}
     if required:
         owners = [country for country in owners if country.casefold() in required]
 
-    banned = {item.casefold() for item in _names(section, "ForbiddenHouses")}
+    banned = {item.casefold() for item in section.names("ForbiddenHouses")}
 
     found: list[str] = []
     for country in owners:

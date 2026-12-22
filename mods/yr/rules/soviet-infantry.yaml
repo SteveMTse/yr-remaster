@@ -107,7 +107,7 @@ lunr:
 	Inherits: jumpjet
 	Buildable:
 		BuildPaletteOrder: 150
-		Prerequisites: ~disabled, ~barracks, ~player.soviets
+		Prerequisites: ~disabled, ~barracks
 		Description: actor-lunr.description
 	Armament@primary:
 		Weapon: Lunarlaser

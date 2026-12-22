@@ -35,20 +35,29 @@ whatever the import knows, with no second list of what that is, and a value that
   the template brought. The engine can remove what a type inherits, but not that it inherits it. Where our type has the
   trait by itself as well, it stays as the template has it, and that is printed.
 - A type of the map's own is a **twin**: it inherits the actor of ours that its `Image` names and looks like it, but its
-  own section says what it needs before it is built. One whose image we lack is left out, and named in the output. If
-  we have an actor of the type's own name, it is that one.
+  own section says what it needs before it is built, in place of what the model's says. Where that, or any list that
+  says what a type needs, names nothing, and nothing of ours hides the type for another reason, the import stops: no
+  mission has such a type. One whose image we lack is left out, and named in the output. If we have an actor of the
+  type's own name, it is that one.
 - What the map changes and nothing of ours reads, or what ours can't have, is printed: a section with its keys, or the
   value and what is wrong with it.
 - The original's rules name some prerequisites by what a building does (`PROC`, `TECH`). They become the names that our
   buildings give for the same. A building of ours that gives none yet, since nothing in a skirmish asks for it, gives
   its own (`ProvidesPrerequisite@mission`). A name that not even the original's rules have a building for is left out
-  and printed, and the type needs what is left; any other that ours can't provide stops the import. A map may fill the
-  two kinds anew that we have no name for, `FACTORY` and `TECH`: then every type that asks for one asks for what is in
-  it now. A change of the others is printed as something that nothing of ours reads.
-- What the player may build is worked out for the house that the map gives them. The original asks for the house's
-  level, for its country and for `Owner`, `RequiredHouses` and `ForbiddenHouses`; ours for prerequisites. So one
-  that the house may build loses the prerequisites that stand for a country, and where ours only said that nobody or one
-  country builds it, it needs what the original says. One that it may not build gets `~disabled.player`, which nothing
+  and printed, and the type needs what is left; any other that ours can't provide stops the import. A map that says anew
+  what is of a kind (`PrerequisiteTech`) has that printed as something that nothing of ours reads.
+- What the player may build is worked out for the house that the map gives them. The original asks for the house's level
+  and, by `RequiredHouses` and `ForbiddenHouses`, for its country, by that one's own name and not for the one that it
+  stems from (D-219); ours for prerequisites. So a type that the house may build loses those that go by who builds
+  (`player.soviets`). It keeps those that go by what the player has, so that a captured factory makes its own side's
+  types. Where the map leaves alone what the type needs, ours say it, unless they say that nobody builds it, or no more
+  than who does: then the original's list says it. Where a map has the type need something else, the map's list says it.
+  Either list takes the place of all that ours stood for, the factory too, and only what hides ours for another reason
+  stays, such as a technology that has to be stolen. A factory of the type's kind that the list names hides the type
+  until it is there, as ours do: a tank that the map has made in the other side's factory asks for that one alone. A
+  list that names a kind of building (`BARRACKS`), or no factory, lets any of that kind make it, where the original asks
+  besides that the factory have a country in common with the type (`Owner`), which ours don't read; in no mission does
+  that let the player build more (D-219). A type that the house may not build gets `~disabled.player`, which nothing
   provides: the computer's houses still build it, as they ask for no prerequisite but `~disabled`. That is what a type
   gets which nobody builds, by a `TechLevel` of -1.
 - A type whose level a trigger changes gets a prerequisite that `MissionTechLevels` provides.
@@ -70,9 +79,9 @@ A house besides the player's own that the map puts under their orders (`PlayerCo
 "Houses"; D-216).
 
 Its country says for itself what side it is on and whether it takes part, or else the country that it stems from does.
-Ours have one country both for the side and for what a house builds. A house of the computer's that fights on another
-side than the country it stems from gets one of its side: what it builds is in its teams and its plan, whatever its
-country. The player's own would build what the mission doesn't mean, so theirs stops the import.
+One that names itself as the country it stems from stems from none. A house that fights on another side than the country
+it stems from gets one of ours of its side. What it builds doesn't go by that: a house of the computer's has its teams
+and its plan, and for the player the prerequisites say it.
 
 Of what `[Basic]` says besides, `HomeCell` is the waypoint that the player's view starts at (`MissionView`),
 `FreeRadar` gives them the radar without a building for it, and `IgnoreGlobalAITriggers` counts for the dump

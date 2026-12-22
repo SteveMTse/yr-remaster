@@ -82,7 +82,7 @@ slav:
 init:
 	Inherits: e2
 	Buildable:
-		Prerequisites: ~yabrck, ~player.yuri
+		Prerequisites: ~yabrck
 		Description: actor-init.description
 	Armament@primary:
 		Weapon: PsychicJab
@@ -119,7 +119,7 @@ brute:
 	Inherits: e2
 	Buildable:
 		BuildPaletteOrder: 25
-		Prerequisites: ~yabrck, ~player.yuri
+		Prerequisites: ~yabrck
 		Description: actor-brute.description
 	Armament@primary:
 		Weapon: Punch
@@ -152,7 +152,7 @@ virus:
 	Inherits: snipe
 	-DeliversCash:
 	Buildable:
-		Prerequisites: radar, ~yabrck, ~player.yuri
+		Prerequisites: radar, ~yabrck
 		Description: actor-virus.description
 	Armament@primary:
 		Weapon: VirusGun

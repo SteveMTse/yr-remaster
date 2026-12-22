@@ -19,7 +19,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from ini import IniFile
 from miniyaml import Node, Tree
 from mission_data import map_bounds
-from mission_rules import built_as, is_passive, played_house, side_of
+from mission_rules import is_passive, played_house, root_of, side_of
 
 Thing: TypeAlias = Mapping[str, Any]
 
@@ -118,7 +118,7 @@ def players(dump: Thing, rules: IniFile) -> Tree:
                 LockSpawn="True",
                 LockTeam="True",
             )
-        node = _player(name, _faction(rules, house["country"], name in passive, name == played), **fields)
+        node = _player(name, _faction(rules, house["country"], name in passive), **fields)
         result[f"PlayerReference@{name}"] = node
     return result
 
@@ -128,19 +128,16 @@ def _player(name: str, faction: str, **fields: str) -> Node:
     return Node(None, {key: Node(value, {}) for key, value in held.items() if value})
 
 
-def _faction(rules: IniFile, country: str, is_civilian: bool, is_played: bool) -> str:
-    """Which of our countries a house of the original's has: the same, or the one that it stems from, or one
-    of its side."""
+def _faction(rules: IniFile, country: str, is_civilian: bool) -> str:
+    """Which of our countries a house of the original's has: the one that it is or stems from, unless ours
+    lack that or it is on another side, and then one of the house's side."""
     if is_civilian:
         return NO_SIDE
-    root = built_as(rules, country)
+    root = root_of(rules, country)
     faction = FACTIONS.get(root.casefold())
     side = side_of(rules, country)
-    if faction is not None:
-        if side.casefold() == side_of(rules, root).casefold():
-            return faction
-        if is_played:
-            raise MissionMapError(f"country {country} is on another side than {root}, as which it builds")
+    if faction is not None and side.casefold() == side_of(rules, root).casefold():
+        return faction
     if side.casefold() not in SIDE_FACTIONS:
         raise MissionMapError(f"country {country}: no country of ours is on the side {side}")
     return SIDE_FACTIONS[side.casefold()]

@@ -182,18 +182,22 @@ def test_the_passive_fight_nobody_and_nobody_fights_them() -> None:
     assert all("Village" not in str(fields(tree, name).get("Enemies")) for name in WAR)
 
 
-# A country that builds as the Americans do and fights for the other side, which ours can't have both of.
+# A country that stems from the Americans and fights for the other side.
 TURNCOATS = RULES.replace("ParentCountry=Americans\n", "ParentCountry=Americans\nSide=Nod\n")
 
 
-def test_the_player_cant_be_on_another_side_than_the_country_they_build_as() -> None:
-    with pytest.raises(m.MissionMapError, match="country Northland is on another side than Americans"):
-        m.players(dump("Hero", Hero=house("Northland")), rules(TURNCOATS))
-
-
-def test_a_house_of_the_computers_goes_by_its_side_if_it_builds_as_a_country_of_another() -> None:
-    war = m.players(dump("Hero", Hero=house(), Foe=house("Northland")), rules(TURNCOATS))
-    assert fields(war, "Foe")["Faction"] == "russia"
+@pytest.mark.parametrize(
+    ("name", "houses"),
+    [
+        pytest.param("Hero", {"Hero": house("Northland")}, id="the player's"),
+        pytest.param("Foe", {"Hero": house(), "Foe": house("Northland")}, id="the computer's"),
+    ],
+)
+def test_a_house_goes_by_its_side_if_its_country_stems_from_one_of_another(
+    name: str, houses: dict[str, dict[str, Any]]
+) -> None:
+    war = m.players(dump("Hero", **houses), rules(TURNCOATS))
+    assert fields(war, name)["Faction"] == "russia"
 
 
 @pytest.mark.parametrize(
