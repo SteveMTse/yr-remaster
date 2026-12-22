@@ -78,8 +78,10 @@ local function Stands(actor)
 	return not actor.IsDead and actor.IsInWorld
 end
 
-local function IsBuilding(actor)
-	return actor.HasProperty("Sell") or actor.HasProperty("StartBuildingRepairs")
+-- What the mission counts among a house's forces of a kind, as the events that ask what a house has left do: a
+-- building that can be neither sold nor repaired, as a civilian's can't, counts as well.
+local function CountsAmong(forces)
+	return function(actor) return Mission.CountsAmong(actor, forces) end
 end
 
 local function IsOnMap(cell)
@@ -343,7 +345,7 @@ local BringAbout = {
 		StrikeHouse(event.House, function(actor) return actor.Type == event.Type end)
 	end,
 	["all-destroyed"] = function(_, event) StrikeHouse(event.House, Anything) end,
-	["all-buildings-destroyed"] = function(_, event) StrikeHouse(event.House, IsBuilding) end,
+	["all-buildings-destroyed"] = function(_, event) StrikeHouse(event.House, CountsAmong("Buildings")) end,
 	["all-units-destroyed"] = function(_, event) StrikeHouse(event.House, IsOrHoldsUnit) end,
 	["entered-by"] = function(trigger, event) SendScout(trigger, event.House) end,
 	["selected-by-player"] = SelectCarrier,
@@ -366,7 +368,7 @@ end
 BringAbout["attacked-by-anyone"] = BringAbout["destroyed"]
 BringAbout["quarter-health"] = BringAbout["destroyed"]
 BringAbout["all-land-units-destroyed"] = BringAbout["all-units-destroyed"]
-BringAbout["no-factories-left"] = BringAbout["all-buildings-destroyed"]
+BringAbout["no-factories-left"] = function(_, event) StrikeHouse(event.House, CountsAmong("Factories")) end
 
 local function KeepEnemiesOff()
 	Utils.Do(Plan.Guarded, function(trigger)

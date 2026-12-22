@@ -115,6 +115,17 @@ namespace OpenRA.Mods.YR.Scripting
 			target.Kill(by.PlayerActor, Mission.Info.DeathTypes);
 		}
 
+		[Desc("Whether the mission counts the actor among a house's forces of this kind, as the events that ask what a house",
+			"has left do: Infantry, Vehicles, Ships, Aircraft, Units, Buildings, Factories or All.")]
+		public bool CountsAmong(Actor actor, string forces)
+		{
+			if (forces == nameof(MissionForces.None) || !Enum.GetNames<MissionForces>().Contains(forces))
+				throw new LuaException($"No forces are called {forces}.");
+
+			var member = actor.TraitOrDefault<MissionActor>();
+			return member != null && (member.Forces & Enum.Parse<MissionForces>(forces)) != MissionForces.None;
+		}
+
 		// Null if the mission has the trigger, but not at this difficulty.
 		MissionTrigger Find(string trigger)
 		{

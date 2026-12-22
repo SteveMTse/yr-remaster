@@ -36,7 +36,11 @@
                        jump elsewhere just before; the slaves of a slave miner on wheels go along, but not those of a
                        deployed one, nor a transport on its way out of the map;
      plays-music       a trigger that plays music goes on with its next action. Whether the music is heard is for the
-                       ear: a script can't ask what plays.
+                       ear: a script can't ask what plays;
+     counts-forces     the mission counts a civilian's hut among a house's buildings but not its factories, a barracks
+                       among both, a soldier among its infantry and its units but not its buildings, and a street lamp
+                       and a camera among nothing, as the events that ask what a house has left do; it knows no forces
+                       called None, nor any of a name that it lacks.
 ]]
 
 -- The actors that the map places.
@@ -435,10 +439,61 @@ PlaysMusic = function()
 	})
 end
 
+-- What the mission driver asks before it strikes a house's buildings or factories (mods/yr/scripts/mission-driver.lua).
+-- None of them enters the world, so no house's census counts them. Each still needs a cell inside the map, for the
+-- record of it that each player keeps under fog: on this grid, cell (x, y) lies in row x + y and column (x - y) / 2.
+CountsForces = function()
+	local function Make(type)
+		return Actor.Create(type, false, { Owner = Player.GetPlayer("Neutral"), Location = CPos.New(100, 20) })
+	end
+
+	local function Counts(actor, ...)
+		for _, forces in ipairs({ ... }) do
+			if not Mission.CountsAmong(actor, forces) then
+				return false
+			end
+		end
+
+		return true
+	end
+
+	local function CountsNone(actor, ...)
+		for _, forces in ipairs({ ... }) do
+			if Mission.CountsAmong(actor, forces) then
+				return false
+			end
+		end
+
+		return true
+	end
+
+	local made
+	PlaySteps("counts-forces", {
+		{
+			After = "a hut, a barracks, a soldier, a street lamp and a camera were made",
+			Act = function()
+				made = {
+					Hut = Make("cabhut"), Barracks = Make("gapile"), Soldier = Make("e1"), Lamp = Make("INGALITE"),
+					Camera = Make("CAMERA")
+				}
+			end,
+			Holds = function()
+				return Counts(made.Hut, "Buildings", "All") and CountsNone(made.Hut, "Factories", "Units")
+					and Counts(made.Barracks, "Buildings", "Factories", "All") and CountsNone(made.Barracks, "Infantry")
+					and Counts(made.Soldier, "Infantry", "Units", "All")
+					and CountsNone(made.Soldier, "Vehicles", "Buildings")
+					and CountsNone(made.Lamp, "Buildings", "All") and CountsNone(made.Camera, "All")
+					and not pcall(Mission.CountsAmong, made.Hut, "None")
+					and not pcall(Mission.CountsAmong, made.Hut, "Walls")
+			end
+		}
+	})
+end
+
 WorldLoaded = function()
 	TestMap.Start("mission-later-triggers", {
 		"springs-at-once", "destroys-tag", "darkens-around", "teleports-all", "keeps-members", "jumps-when-free",
-		"goes-on-working", "plays-music"
+		"goes-on-working", "plays-music", "counts-forces"
 	})
 
 	TestMap.Look(Mission.Waypoint(34))
@@ -447,7 +502,7 @@ WorldLoaded = function()
 	Trigger.AfterDelay(1, function()
 		Utils.Do({
 			SpringsAtOnce, DestroysTag, DarkensAround, TeleportsAll, KeepsMembers, JumpsWhenFree, GoesOnWorking,
-			PlaysMusic
+			PlaysMusic, CountsForces
 		}, function(scene) scene() end)
 	end)
 end

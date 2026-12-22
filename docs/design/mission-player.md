@@ -624,7 +624,10 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
   map leaves out is null, and whoever reads the init supplies the default, as the engine makes an init without running
   its constructor.
 - For scripts, a global `Mission`: `OnSprung(trigger, func)`, `Force(trigger)`, `Enable`, `Disable`, `IsEnabled`,
-  `Carriers(trigger)`, `Cells(trigger)`, `Local(n)`, `SetLocal(n, value)`, `Waypoint(n)`.
+  `Carriers(trigger)`, `Cells(trigger)`, `Local(n)`, `SetLocal(n, value)`, `Waypoint(n)`, `Kill(actor, by)`, and
+  `CountsAmong(actor, forces)`, whether the census counts the actor among a house's forces of that kind, as the events
+  that ask what a house has left do. The mission driver asks it, so that it strikes a building that can be neither sold
+  nor repaired, as a civilian's can't, as well.
 - For test maps alone, a global `Controls`, which does what the player at this machine does with the mouse and the keys,
   as far as the engine lets them: `Selected`, `Drag(from, to)`, `Click(cell)`, `WouldSendTo(actor)`, `SelectAll()`,
   `MakeGroup(n)`, `SelectGroup(n)`. What is selected is no part of the simulation, so no mission's script may go by it.
