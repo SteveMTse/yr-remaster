@@ -166,7 +166,9 @@ endif
 IMPORTED_FILES = mods/yr/fluent/imported/game.ftl mods/yr/rules/imported/values.yaml mods/yr/weapons/imported/values.yaml \
 	mods/yr/audio/imported/voices.yaml mods/yr/rules/imported/sounds.yaml mods/yr/weapons/imported/sounds.yaml \
 	mods/yr/sequences/imported/infantry.yaml mods/yr/sequences/imported/structures.yaml \
-	mods/yr/sequences/imported/effects.yaml mods/yr/uibits/imported/flags.png mods/yr/uibits/imported/radar-yuri.png
+	mods/yr/sequences/imported/effects.yaml mods/yr/uibits/imported/flags.png mods/yr/uibits/imported/radar-yuri.png \
+	mods/yr/tilesets/imported/snow.yaml mods/yr/tilesets/imported/urban.yaml mods/yr/tilesets/imported/newurban.yaml \
+	mods/yr/tilesets/imported/desert.yaml mods/yr/tilesets/imported/lunar.yaml
 
 check-imports:
 	@for f in $(IMPORTED_FILES); do \
