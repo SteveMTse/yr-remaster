@@ -19,24 +19,31 @@ namespace OpenRA.Mods.YR
 	/// </summary>
 	public sealed class SparkMotion
 	{
+		readonly int gravity;
+
 		/// <summary>A spark that has yet to live its first tick.</summary>
 		/// <param name="speed">How far it moves in its first tick.</param>
 		/// <param name="gravity">The upward speed that it loses on each tick: not below zero.</param>
 		public SparkMotion(WVec speed, WDist gravity)
 		{
-			throw new NotImplementedException();
+			if (gravity.Length < 0)
+				throw new ArgumentOutOfRangeException(nameof(gravity), gravity, "Gravity pulls a spark down, not up.");
+
+			Speed = speed;
+			this.gravity = gravity.Length;
 		}
 
 		/// <summary>How far it is from where it started.</summary>
-		public WVec Offset => throw new NotImplementedException();
+		public WVec Offset { get; private set; }
 
 		/// <summary>How far it moves in its next tick.</summary>
-		public WVec Speed => throw new NotImplementedException();
+		public WVec Speed { get; private set; }
 
 		/// <summary>Lives one tick: moves by the speed, then loses the gravity from its upward speed.</summary>
 		public void Tick()
 		{
-			throw new NotImplementedException();
+			Offset += Speed;
+			Speed = new WVec(Speed.X, Speed.Y, Speed.Z - gravity);
 		}
 
 		/// <summary>
@@ -46,7 +53,8 @@ namespace OpenRA.Mods.YR
 		/// </summary>
 		public static WVec FromCellAxes(int alongX, int alongY, int up)
 		{
-			throw new NotImplementedException();
+			// Long, as the products of a large speed would not fit an int; the quotients do.
+			return new WVec((int)((alongX - (long)alongY) * 724 / 1024), (int)((alongX + (long)alongY) * 724 / 1024), up);
 		}
 	}
 }
