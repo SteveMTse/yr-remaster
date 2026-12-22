@@ -73,8 +73,8 @@ class Goal:
 @dataclasses.dataclass(frozen=True)
 class Stage:
     """A part of the way to an end, which is over as soon as one of its triggers has sprung. One of a goal
-    that the player needn't reach holds up nothing; where it shows that goal to be reached, it counts only
-    if the stage `given` (counted from 1, as Lua does) has given the goal."""
+    that the player needn't reach isn't missed if it never comes; where it shows that goal to be reached, it
+    counts only if the stage `given` (counted from 1, as Lua does) has given the goal."""
 
     ends: tuple[str, ...]
     optional: bool = False
@@ -102,7 +102,8 @@ def _ids(listed: str | None) -> tuple[str, ...]:
 def stages(dump: Thing, end: str, goals: Sequence[Goal], able: Collection[str]) -> list[Stage]:
     """The way to an end. A win comes by way of each of the `goals`: the triggers that give one are a stage,
     and those that show it to be reached the next. A trigger that isn't `able` to spring, or that is the win
-    itself, marks no stage, and neither does reaching a goal that the player needn't reach and never gets."""
+    itself, marks no stage, and neither does reaching a goal that the player never gets, which the game
+    doesn't count as reached."""
     last = ending(dump, end)
     way: list[Stage] = []
     for goal in goals if end == "wins" else ():
@@ -111,7 +112,7 @@ def stages(dump: Thing, end: str, goals: Sequence[Goal], able: Collection[str]) 
         optional = not goal.required
         if given:
             way.append(Stage(given, optional))
-        if reached and not (optional and goal.given_by and not given):
+        if reached and not (goal.given_by and not given):
             way.append(Stage(reached, optional, len(way) if given and optional else None))
     return [*way, Stage(tuple(last))]
 

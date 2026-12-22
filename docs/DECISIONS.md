@@ -3018,9 +3018,9 @@ they were taken, a team ended as it changed sides and a second house obeyed nobo
 hang on these never came, and no run said so.
 Decision: the way to a win is a list of stages, one for each time that a goal is given or reached,
 and the driver brings about only what the next one needs. A run in which a stage is passed over
-fails, though the mission be won. A goal that no difficulty lets come fails the run too; one that
-the player needn't reach isn't missed if it never comes. What the player must lose on the way, as a
-hero to the enemy's mind control, the driver leaves to the enemy.
+fails, though the mission be won. A goal that no difficulty, each by itself, lets come fails the run
+too; one that the player needn't reach isn't missed if it never comes. What the player must lose on
+the way, as a hero to the enemy's mind control, the driver leaves to the enemy.
 Rejected: a walk-through by hand for each mission, as before (docs/design/mission-maps.md); and the
 driver of M7 with a check of the goals at the end, since it destroys at the start what a later goal
 needs.

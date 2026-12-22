@@ -133,7 +133,8 @@ def test_a_win_comes_by_way_of_each_goal_that_the_mission_can_give() -> None:
 
 
 def test_a_goal_that_the_player_neednt_reach_isnt_missed() -> None:
-    """Where it shows that goal to be reached, it counts only if the goal was given."""
+    """Where it shows that goal to be reached, it counts only if the goal was given. Reaching a goal that this
+    difficulty never gives is no stage, as the game counts only a goal that it gave as reached."""
     able = {"COMES", "SETS", "WAKES", "WON"}
     marks = [goal(("COMES",), ("SETS",), required=False), goal(reached=("WAKES",), required=False)]
     assert p.stages(DUMP, "wins", marks, able) == [
@@ -145,10 +146,7 @@ def test_a_goal_that_the_player_neednt_reach_isnt_missed() -> None:
     assert p.stages(DUMP, "wins", [goal(("COMES",), ("SETS",))], able)[1] == p.Stage(("SETS",))
     never_given = [goal(("HARDER",), ("SETS",), required=False)]
     assert p.stages(DUMP, "wins", never_given, able) == [p.Stage(("WON",))]
-    assert p.stages(DUMP, "wins", [goal(("HARDER",), ("SETS",))], able) == [
-        p.Stage(("SETS",)),
-        p.Stage(("WON",)),
-    ]
+    assert p.stages(DUMP, "wins", [goal(("HARDER",), ("SETS",))], able) == [p.Stage(("WON",))]
 
 
 @pytest.mark.parametrize(
@@ -511,3 +509,9 @@ def test_a_mission_whose_goals_cant_be_read_is_no_run(
     error = capsys.readouterr().err
     assert error.startswith("play_mission: the mission's goals: ")
     assert "run make missions" not in error
+
+
+def test_goals_that_arent_text_are_no_run(built: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (built / "yr-allied-1" / "mission.yaml").write_bytes(b"World:\n\xff\n")
+    assert p.main(["yr-allied-1"]) == 2
+    assert capsys.readouterr().err.startswith("play_mission: the mission's goals: ")
