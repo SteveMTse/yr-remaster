@@ -79,7 +79,9 @@ FileSystem: ContentInstallerFileSystem
 		isoubn.mix
 		isoubnmd.mix
 		~thememd.mix
-		# Yuri's Revenge's missions, which make missions reads.
+		# The missions of both games, which make missions reads.
+		~maps01.mix
+		~maps02.mix
 		~mapsmd03.mix
 		expandmd01.mix
 		# Yuri's Revenge keeps its own sound bank, named as Red Alert 2's, in audiomd.mix. Mounted by its plain name

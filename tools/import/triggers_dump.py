@@ -89,6 +89,7 @@ HIGHEST_SKILL = "maxiqlevels"  # and its one key that names no such thing, in lo
 NO_GROUP = -1  # the group of a team that is of its task force's, and of a task force that is of none
 LATER_SCRIPTS = 7  # how many the game's own list of scripts has gained since the maps were made (D-212)
 NEVER_BUILT = -1  # the technology level of what no house builds, which a type has without one
+EXPANSION = "md"  # what the names of the expansion's files, and of its maps, end in
 
 NUMBER = re.compile(r"-?[0-9]+")
 DECIMAL = re.compile(r"-?[0-9]+(\.[0-9]+)?")
@@ -745,10 +746,15 @@ def _switches(mission: IniFile, general: IniFile) -> IniFile:
     return parse_ini("".join(lines), general.source)
 
 
+def game_of(map_name: str) -> str:
+    """What the names of the files that a map was made for end in: EXPANSION, or nothing in the first game."""
+    return EXPANSION if map_name.lower().removesuffix(".map").endswith(EXPANSION) else ""
+
+
 def dump(path: pathlib.Path, extract: pathlib.Path, types: TriggerTypes) -> dict[str, Json]:
     """Read the mission map at `path`, with the rules, art and AI files in `extract` that it was made for."""
     name = path.stem.lower()
-    game = "md" if name.endswith("md") else ""
+    game = game_of(name)
     mission = read_ini(path)
     rules, art, general = (read_ini(extract / f"{file}{game}.ini") for file in ("rules", "art", "ai"))
     names = NumberedNames(rules, art, mission)

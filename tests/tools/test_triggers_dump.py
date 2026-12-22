@@ -935,6 +935,20 @@ def _run(tmp_path: pathlib.Path, *arguments: str) -> int:
     return t.main([*arguments, "--extract", str(extract), "--output", str(tmp_path / "missions")])
 
 
+@pytest.mark.parametrize(
+    ("name", "game"),
+    [
+        ("twomd.map", t.EXPANSION),
+        ("TWOMD.MAP", t.EXPANSION),
+        ("twomd", t.EXPANSION),
+        ("two.map", ""),
+        ("mdtwo.map", ""),
+    ],
+)
+def test_a_maps_name_ends_as_the_files_of_its_game_do(name: str, game: str) -> None:
+    assert t.game_of(name) == game
+
+
 def test_each_map_is_written_to_a_folder_of_its_own(tmp_path: pathlib.Path) -> None:
     for name in ("tmission.map", "other.map"):
         (tmp_path / name).write_text(MISSION, encoding="cp1252")

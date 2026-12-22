@@ -3,9 +3,10 @@
 
 A map of the original's may hold sections of the rules: a unit's price, a weapon's damage, a building of its
 own that is another one's twin. The game reads them over its own. So this tool imports the rules twice, as the
-game has them and as the map changes them, and writes only where the two differ. What the map's player may
-build is worked out here too, since the original asks for the house's technology level and its country, and
-ours for prerequisites. docs/design/mission-maps.md tells how.
+game has them and as the map changes them, and writes only where the two differ. Ours are made of the
+expansion's rules, so a map of the first game's brings what that game's rules say otherwise as well. What the
+map's player may build is worked out here too, since the original asks for the house's technology level and
+its country, and ours for prerequisites. docs/design/mission-maps.md tells how.
 """
 
 from __future__ import annotations
@@ -14,12 +15,13 @@ import pathlib
 import sys
 from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import Any, TypeAlias
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from conversions import ini_bool
-from ini import IniFile, IniSection, split_names
+from ini import IniFile, IniSection, parse_ini, split_names
 from miniyaml import Node, Tree
 from mission_numbers import KEYS as NUMBER_KEYS
 from mission_numbers import SECTIONS as NUMBER_SECTIONS
@@ -29,6 +31,7 @@ from triggers_dump import LISTS
 
 Thing: TypeAlias = Mapping[str, Any]
 
+NUMBERED = frozenset(LISTS.values())  # the sections that only list types, by number
 DISABLED = "~disabled"  # nobody builds it
 WITHHELD = "~disabled.player"  # the player doesn't; the computer's houses may, which ask for DISABLED alone
 LEVEL_CHANGED = "~mission."  # and the type: the prerequisite that MissionTechLevels provides
@@ -78,10 +81,28 @@ class RuleBook:
     weapons: dict[str, Node]
     own: OwnKeys
     string_keys: frozenset[str]
+    first: IniFile | None = None  # the first game's rules, if it is that game's maps that change them
+
+    @cached_property
+    def game(self) -> IniFile:
+        """The rules of the game that the maps were made for."""
+        return self.rules if self.first is None else of_first_game(self.rules, self.first)
 
     def changed_by(self, mission: IniFile, dump: Thing) -> IniFile:
         """The game's rules with those of a map in place of its own."""
-        return self.rules.changed_by(mission, dump["own-rules"], frozenset(LISTS.values()))
+        return self.game.changed_by(mission, dump["own-rules"], NUMBERED)
+
+
+def of_first_game(rules: IniFile, first: IniFile) -> IniFile:
+    """The rules that a map of the first game's changes: what `first` says, over those of the expansion, which
+    know more kinds of things and say more of each. Nobody builds what the expansion brought."""
+    both = rules.changed_by(first, [section.name for section in first.sections()], NUMBERED)
+    brought = []
+    for section in MADE_AS:
+        known = {name.casefold() for name in first.type_list(section)}
+        brought += [name for name in rules.type_list(section) if name.casefold() not in known]
+    withheld = "".join(f"[{name}]\nTechLevel={NEVER_BUILT}\n" for name in brought)
+    return both.changed_by(parse_ini(withheld, first.source), brought, NUMBERED)
 
 
 @dataclass(frozen=True)
@@ -111,7 +132,7 @@ def own_rules(book: RuleBook, mission: IniFile, dump: Thing) -> OwnRules:
     skipped = {name.casefold() for name in (COLORS, *LISTS.values(), *lacking)}
     own_sections = [mission.section(name) for name in dump["own-rules"] if name.casefold() not in skipped]
     read = _read_elsewhere(changed, twins, actors)
-    left_out += _unread([section for section in own_sections if section], book.rules, summary.used, read)
+    left_out += _unread([section for section in own_sections if section], book.game, summary.used, read)
     for twin, model in twins.items():
         # The twin inherits its model as the map changes that.
         if model in map_actors:
@@ -132,7 +153,7 @@ def _twins(book: RuleBook, changed: IniFile) -> tuple[dict[str, str], list[str]]
     twins: dict[str, str] = {}
     lacking: list[str] = []
     for section in MADE_AS:
-        known = {name.casefold() for name in book.rules.type_list(section)}
+        known = {name.casefold() for name in book.game.type_list(section)}
         for name in changed.type_list(section):
             if name.casefold() in known or name.lower() in book.actors:
                 continue
