@@ -46,12 +46,50 @@ namespace OpenRA.Mods.YR.Missions
 	/// <summary>A step in which each member does a part of its own, and which is done once nobody is at one any more.</summary>
 	public abstract class MemberStep : MissionStep
 	{
-		// The last activity that each member was given for its part. It is at its part while that is in its queue: one that
-		// gets dropped from a queue never ends by itself.
-		Dictionary<Actor, Activity> parts;
+		/// <summary>What a member was given to do last.</summary>
+		sealed class Part
+		{
+			/// <summary>Whether the member only packs up as yet, for a part that it has to move for.</summary>
+			public readonly bool IsPackingUp;
 
-		/// <summary>Has <paramref name="member"/> do its part, and returns whether it has one.</summary>
-		protected abstract bool Act(MissionTeam team, Actor member);
+			// The member is at its part while this is in its queue: one that gets dropped from a queue never ends by itself.
+			readonly Activity last;
+
+			readonly Standstill standstill = new();
+
+			public Part(Activity last, bool isPackingUp)
+			{
+				this.last = last;
+				IsPackingUp = isPackingUp;
+			}
+
+			public bool HasMember(Actor member)
+			{
+				for (var activity = member.CurrentActivity; activity != null; activity = activity.NextActivity)
+					if (activity == last)
+						return true;
+
+				return false;
+			}
+
+			/// <summary>Takes a look at how the member gets on, and returns whether it doesn't.</summary>
+			public bool IsStuck(Actor member)
+			{
+				return TeamOrders.IsStuck(member, standstill);
+			}
+		}
+
+		Dictionary<Actor, Part> parts;
+		int lookTicks;
+
+		/// <summary>Has <paramref name="member"/> do its part. It has none if it begins nothing new.</summary>
+		protected abstract void Act(MissionTeam team, Actor member);
+
+		/// <summary>Whether a member has to leave its place for its part. One that is deployed packs up first then.</summary>
+		protected virtual bool HasToMove(MissionTeam team, Actor member)
+		{
+			return false;
+		}
 
 		/// <summary>Whether the team needn't wait for a member although it is still at its part.</summary>
 		protected virtual bool IsCloseEnough(MissionTeam team, Actor member)
@@ -59,9 +97,25 @@ namespace OpenRA.Mods.YR.Missions
 			return false;
 		}
 
+		/// <summary>Whether a member that is no longer at its part did it. One that didn't begins it again.</summary>
+		protected virtual bool IsThrough(MissionTeam team, Actor member)
+		{
+			return true;
+		}
+
+		/// <summary>Whether a member goes on with its part however long it gets nowhere with it.</summary>
+		protected virtual bool IsPatient => false;
+
+		/// <summary>Whether a member can't do its part any more.</summary>
+		protected virtual bool HasToGiveUp(Actor member)
+		{
+			return false;
+		}
+
 		public override void Begin(MissionTeam team)
 		{
-			parts = new Dictionary<Actor, Activity>();
+			parts = new Dictionary<Actor, Part>();
+			lookTicks = TeamOrders.LookInterval;
 
 			// Whoever dies or changes hands over its part leaves the team.
 			foreach (var member in team.Members.ToArray())
@@ -70,11 +124,15 @@ namespace OpenRA.Mods.YR.Missions
 
 		public override bool IsDone(MissionTeam team)
 		{
-			foreach (var member in team.Members)
-				if (IsAtWork(member) && !IsCloseEnough(team, member))
-					return false;
+			var looks = --lookTicks <= 0;
+			if (looks)
+				lookTicks = TeamOrders.LookInterval;
 
-			return true;
+			var isDone = true;
+			for (var i = 0; i < team.Members.Count; i++)
+				isDone &= IsDoneBy(team, team.Members[i], looks);
+
+			return isDone;
 		}
 
 		public override void OnJoined(MissionTeam team, Actor member)
@@ -88,28 +146,62 @@ namespace OpenRA.Mods.YR.Missions
 			parts.Remove(member);
 
 			// Who rides in a transport goes where that goes.
-			if (!member.IsInWorld || !Act(team, member))
+			if (!member.IsInWorld)
 				return;
 
-			var part = member.CurrentActivity;
-			while (part?.NextActivity != null)
-				part = part.NextActivity;
+			var before = LastActivity(member);
+			var packsUp = HasToMove(team, member) && TeamOrders.PackUp(member);
+			if (!packsUp)
+				Act(team, member);
 
-			if (part != null)
-				parts.Add(member, part);
+			var last = LastActivity(member);
+			if (last != null && last != before)
+				parts.Add(member, new Part(last, packsUp));
 		}
 
 		/// <summary>Whether a member still does what it was given to do.</summary>
 		protected bool IsAtWork(Actor member)
 		{
+			return parts.TryGetValue(member, out var part) && part.HasMember(member);
+		}
+
+		/// <summary>Takes a member off its part, whether it did it or not.</summary>
+		protected void Release(Actor member)
+		{
+			parts.Remove(member);
+			TeamOrders.Stop(member);
+		}
+
+		bool IsDoneBy(MissionTeam team, Actor member, bool looks)
+		{
 			if (!parts.TryGetValue(member, out var part))
-				return false;
+				return true;
 
-			for (var activity = member.CurrentActivity; activity != null; activity = activity.NextActivity)
-				if (activity == part)
-					return true;
+			if (part.HasMember(member))
+			{
+				if (!looks || IsPatient || !(part.IsStuck(member) || HasToGiveUp(member)))
+					return IsCloseEnough(team, member);
 
-			return false;
+				Release(member);
+				return true;
+			}
+
+			if (!part.IsPackingUp && IsThrough(team, member))
+				return true;
+
+			if (part.IsPackingUp || looks)
+				SetToWork(team, member);
+
+			return !parts.ContainsKey(member);
+		}
+
+		static Activity LastActivity(Actor member)
+		{
+			var last = member.CurrentActivity;
+			while (last?.NextActivity != null)
+				last = last.NextActivity;
+
+			return last;
 		}
 	}
 }

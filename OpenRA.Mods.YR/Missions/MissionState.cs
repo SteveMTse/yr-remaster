@@ -90,10 +90,11 @@ namespace OpenRA.Mods.YR.Missions
 			return triggersById.GetValueOrDefault(id);
 		}
 
-		/// <summary>Has the tag's triggers look at something that happened, on the next tick.</summary>
+		/// <summary>Has the tag's triggers look at something that happened, on the next tick. Nothing does once it is over.</summary>
 		public void Raise(MissionTag tag, in MissionMoment moment)
 		{
-			raised.Add((tag, moment));
+			if (!IsOver)
+				raised.Add((tag, moment));
 		}
 
 		/// <summary>Raises something that happened to nobody in particular with every tag that listens for it.</summary>

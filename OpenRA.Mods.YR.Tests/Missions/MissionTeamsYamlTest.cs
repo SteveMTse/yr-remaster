@@ -22,6 +22,7 @@ namespace OpenRA.Mods.YR.Tests
 	{
 		const string Teams = @"
 StrayDistance: 2c0
+Plane: plane
 Scripts:
 	raid:
 		Name: The raid
@@ -116,12 +117,18 @@ Types:
 			Assert.That(wishes, Is.All.False);
 		}
 
-		[TestCase("		House: Blue\n", "House")]
-		[TestCase("		Members: e1\n", "Members")]
-		public void ATeamWithoutAHouseOrMembersIsRefused(string line, string field)
+		[Test]
+		public void ATeamWithoutMembersIsRefused()
 		{
-			var refusal = Assert.Throws<YamlException>(() => Load<MissionTeamsInfo>(Teams.Replace(line, ""))).Message;
-			Assert.That(refusal, Does.Contain("triggers.yaml:33").And.Contain(field));
+			var refusal = Assert.Throws<YamlException>(() => Load<MissionTeamsInfo>(Teams.Replace("		Members: e1\n", ""))).Message;
+			Assert.That(refusal, Does.Contain("triggers.yaml:34").And.Contain("Members"));
+		}
+
+		[Test]
+		public void ATeamMayComeForWhoeverMakesIt()
+		{
+			var teams = Load<MissionTeamsInfo>(Teams.Replace("		House: Blue\n", ""));
+			Assert.That(teams.Types.Count(t => t.House == null), Is.EqualTo(1));
 		}
 
 		[Test]

@@ -19,6 +19,24 @@ namespace OpenRA.Mods.YR.Tests
 	[TestFixture]
 	public class MissionTeamTest
 	{
+		// Writes down whenever the team has it do something, and whether its members would obey it or a person then.
+		sealed class Obeyed : MissionStep
+		{
+			public readonly List<string> Log = new();
+
+			public override void Begin(MissionTeam team) { Log.Add($"begin {team.IsCommanding}"); }
+
+			public override bool IsDone(MissionTeam team)
+			{
+				Log.Add($"look {team.IsCommanding}");
+				return false;
+			}
+
+			public override void OnJoined(MissionTeam team, Actor member) { Log.Add($"joined {team.IsCommanding}"); }
+
+			public override void OnAttacked(MissionTeam team, Actor member, Actor attacker) { Log.Add($"hit {team.IsCommanding}"); }
+		}
+
 		// Writes down what it is told, and is done when the test says so. The teams' copies share the list.
 		sealed class Told : MissionStep
 		{
@@ -111,6 +129,21 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void ATeamThatIsBroughtInWaitsUntilItHasCome()
+		{
+			var script = MissionRules.Script("SetLocal Variable=1");
+			var team = new MissionTeam(MissionRules.TeamType("e1"), script, mission, null, null, startsWhenFull: false);
+			team.Join(First, "e1");
+			Tick(team, 3);
+			Assert.That(team.HasStarted, Is.False);
+			Assert.That(mission.Locals[1], Is.False);
+
+			team.Start();
+			Tick(team, 1);
+			Assert.That(mission.Locals[1], Is.True);
+		}
+
+		[Test]
 		public void ItIsOverAfterItsLastStep()
 		{
 			var team = Started(Team("SetLocal Variable=1, ClearLocal Variable=1"));
@@ -160,6 +193,14 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void ItIsOverOnceItIsAnotherHousesEvenWithoutMembers()
+		{
+			var team = Team("Guard Tenths=1");
+			MissionRules.Script("ChangeHouse House=Red").Steps[0].Begin(team);
+			Assert.That(team.IsOver, Is.True);
+		}
+
+		[Test]
 		public void ItGuardsForTheTenthsOfAMinuteThatItsScriptSays()
 		{
 			var team = Started(Team("Guard Tenths=2, SetLocal Variable=1"));
@@ -191,16 +232,18 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(late.HasSucceeded, Is.True);
 		}
 
-		[Test]
-		public void ItIsOverWhenNobodyIsLeft()
+		[TestCase(null)]
+		[TestCase("ReplacesLosses")]
+		public void ItIsOverWhenNobodyIsLeft(string flag)
 		{
-			var team = Started(Team("Guard Tenths=10"));
+			var team = Started(Team("Guard Tenths=10, SetLocal Variable=1", flag: flag));
 			team.Leave(First);
 			Tick(team, 1);
 			Assert.That(team.IsOver, Is.False);
 			team.Leave(Second);
 			Tick(team, 1);
 			Assert.That(team.IsOver, Is.True);
+			Assert.That(mission.Locals[1], Is.False, "there is nobody to take the next step");
 		}
 
 		[Test]
@@ -251,6 +294,18 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void WhoJoinsBesideThoseItAsksForIsNeitherMissedNorReplaced()
+		{
+			var team = Started(Team("Guard Tenths=9", flag: "ReplacesLosses"));
+			team.Join(Third, null);
+			Assert.That(team.Members, Is.EqualTo(new[] { First, Second, Third }));
+
+			team.Leave(Third);
+			Assert.That(team.Members, Is.EqualTo(new[] { First, Second }));
+			Assert.That(team.Lacking, Is.Empty);
+		}
+
+		[Test]
 		public void ItsStepHearsOfWhoJoinsAndOfWhoIsHit()
 		{
 			var step = new Told();
@@ -268,6 +323,22 @@ namespace OpenRA.Mods.YR.Tests
 			var team = Started(Team(MissionRules.Script(step), flag: "IgnoresAttacks"));
 			team.OnAttacked(First, Third);
 			Assert.That(step.Log, Is.EqualTo(new[] { "begin" }));
+		}
+
+		[Test]
+		public void ItCommandsItsMembersOnlyWhileItsStepDoesSomething()
+		{
+			var step = new Obeyed();
+			var team = Started(Team(MissionRules.Script(step), flag: "ReplacesLosses"));
+			Assert.That(team.IsCommanding, Is.False);
+			Tick(team, 1);
+			Assert.That(team.IsCommanding, Is.False);
+			team.Leave(Second);
+			team.Join(Third, "dog");
+			Assert.That(team.IsCommanding, Is.False);
+			team.OnAttacked(First, Second);
+			Assert.That(team.IsCommanding, Is.False);
+			Assert.That(step.Log, Is.EqualTo(new[] { "begin True", "look True", "joined True", "hit True" }));
 		}
 
 		[Test]

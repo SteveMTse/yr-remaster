@@ -32,22 +32,33 @@ namespace OpenRA.Mods.YR.Missions
 		/// <summary>What ties the team to the world; null in a unit test.</summary>
 		public readonly MissionTeams Teams;
 
+		/// <summary>The mission's tick in which the team was made.</summary>
+		public readonly int MadeAt;
+
 		readonly IReadOnlyList<MissionStep> steps;
+		readonly bool startsWhenFull;
 		readonly List<Actor> members = new();
 		readonly List<string> lacking;
 
-		// What each member was taken as: it may have become something else since.
+		// What each member was taken as, null for one beside those that the type asks for. It may be something else by now.
 		readonly Dictionary<Actor, string> types = new();
 
 		MissionStep step;
 		int next;
 
-		public MissionTeam(MissionTeamInfo info, MissionScriptInfo script, MissionState state, Player owner, MissionTeams teams)
+		/// <summary>
+		/// A team without members. It starts by itself once it is full unless <paramref name="startsWhenFull"/> is false: a
+		/// team that is brought in has to arrive first.
+		/// </summary>
+		public MissionTeam(MissionTeamInfo info, MissionScriptInfo script, MissionState state, Player owner, MissionTeams teams,
+			bool startsWhenFull = true)
 		{
 			Info = info;
 			State = state;
 			Owner = owner;
 			Teams = teams;
+			MadeAt = state.Now;
+			this.startsWhenFull = startsWhenFull;
 			steps = script?.Steps ?? Array.Empty<MissionStep>();
 			lacking = new List<string>(info.Members);
 		}
@@ -67,13 +78,22 @@ namespace OpenRA.Mods.YR.Missions
 		/// <summary>Whether the script said that the team did what it was made for.</summary>
 		public bool HasSucceeded { get; private set; }
 
-		/// <summary>Takes <paramref name="member"/> in as one of <paramref name="type"/>.</summary>
+		/// <summary>Whether an order that a member is given now is the team's own, and no person's.</summary>
+		public bool IsCommanding { get; private set; }
+
+		/// <summary>
+		/// Takes <paramref name="member"/> in as one of <paramref name="type"/>, or as one beside those that the team's type
+		/// asks for if that is null.
+		/// </summary>
 		public void Join(Actor member, string type)
 		{
 			lacking.Remove(type);
 			members.Add(member);
 			types.Add(member, type);
+
+			IsCommanding = true;
 			step?.OnJoined(this, member);
+			IsCommanding = false;
 		}
 
 		/// <summary>Lets a member go that died, changed hands or was taken by another team.</summary>
@@ -83,7 +103,7 @@ namespace OpenRA.Mods.YR.Missions
 				return;
 
 			members.Remove(member);
-			if (!HasStarted || Info.ReplacesLosses)
+			if (type != null && (!HasStarted || Info.ReplacesLosses))
 				lacking.Add(type);
 		}
 
@@ -122,8 +142,12 @@ namespace OpenRA.Mods.YR.Missions
 		/// <summary>Tells the team that someone who is no friend of its house's hit one of its members.</summary>
 		public void OnAttacked(Actor member, Actor attacker)
 		{
-			if (!Info.IgnoresAttacks)
-				step?.OnAttacked(this, member, attacker);
+			if (Info.IgnoresAttacks)
+				return;
+
+			IsCommanding = true;
+			step?.OnAttacked(this, member, attacker);
+			IsCommanding = false;
 		}
 
 		/// <summary>Lets a tick go by. A team comes to one step in a tick at most, so a script may jump in circles.</summary>
@@ -132,12 +156,21 @@ namespace OpenRA.Mods.YR.Missions
 			if (IsOver)
 				return;
 
-			if (!HasStarted && lacking.Count == 0)
+			if (!HasStarted && startsWhenFull && lacking.Count == 0)
 				Start();
 
-			if (!HasStarted || (step != null && members.Count > 0 && !step.IsDone(this)))
+			if (!HasStarted)
 				return;
 
+			IsCommanding = true;
+			if (step == null || members.Count == 0 || step.IsDone(this))
+				GoOn();
+
+			IsCommanding = false;
+		}
+
+		void GoOn()
+		{
 			if (members.Count == 0 || next >= steps.Count)
 			{
 				End();

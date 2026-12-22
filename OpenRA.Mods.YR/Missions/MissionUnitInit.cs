@@ -11,16 +11,22 @@
 
 namespace OpenRA.Mods.YR.Missions
 {
-	/// <summary>What a mission's map says of a unit that it places, beside what every map says.</summary>
+	/// <summary>
+	/// What a mission's map says of a unit that it places, beside what every map says. A field that the map leaves out is null:
+	/// the engine makes an init without running its constructor, so that no other default would ever come to be.
+	/// </summary>
 	public sealed class MissionUnitInit : CompositeActorInit, ISingleInstanceInit
 	{
 		[Desc("What the unit does at first; its house's habit if the map doesn't say.")]
 		public readonly Posture? Posture = null;
 
-		[Desc("The group that the unit is of, which a team may ask for.")]
-		public readonly int Group = -1;
+		[Desc("The group that the unit is of, which a team may ask for; none if the map doesn't say.")]
+		public readonly int? Group = null;
 
-		[Desc("Whether a team may take the unit.")]
-		public readonly bool IsRecruited = true;
+		[Desc("The rank that the unit has from the start; none if the map doesn't say.")]
+		public readonly int? Rank = null;
+
+		[Desc("Whether a team may take the unit; one may if the map doesn't say.")]
+		public readonly bool? IsRecruited = null;
 	}
 }

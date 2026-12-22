@@ -111,11 +111,11 @@ namespace OpenRA.Mods.YR.Missions
 
 		/// <summary>
 		/// Looks at each event that isn't remembered, and returns whether the trigger springs. Something that happened is
-		/// only for a trigger that listens for it.
+		/// only for a trigger that listens for it. One without events waits for something to force it.
 		/// </summary>
 		public bool Look(in MissionMoment moment)
 		{
-			if (!IsEnabled || enabledAt == State.Now)
+			if (!IsEnabled || enabledAt == State.Now || Info.Events.Count == 0)
 				return false;
 
 			if (moment.Occurrence != Occurrence.None && (ListensTo & moment.Occurrence) == Occurrence.None)
@@ -135,7 +135,7 @@ namespace OpenRA.Mods.YR.Missions
 
 			var isMet = true;
 			for (var i = 0; i < events.Length; i++)
-				isMet &= remembered[i] || IsMetNow(i, moment);
+				isMet &= (remembered[i] && IsMetForAll(met[i])) || IsMetNow(i, moment);
 
 			return isMet;
 		}
@@ -156,20 +156,23 @@ namespace OpenRA.Mods.YR.Missions
 			if (e.ListensTo == Occurrence.None)
 				return e.IsMet(this, moment);
 
-			remembered[number] = (e.ListensTo & moment.Occurrence) != Occurrence.None && e.IsMet(this, moment)
-				&& IsMetForAll(met[number], moment.Carrier);
+			remembered[number] = false;
+			if ((e.ListensTo & moment.Occurrence) == Occurrence.None || !e.IsMet(this, moment))
+				return false;
 
-			return remembered[number];
+			if (moment.Carrier == null)
+				met[number].Clear();
+			else if (Tag.Info.Repeat == MissionRepeat.OnceAll)
+				met[number].Add(moment.Carrier);
+
+			return remembered[number] = IsMetForAll(met[number]);
 		}
 
-		// A tag for all of its carriers waits until each of those that still carry it has had the event happen to it.
-		bool IsMetForAll(HashSet<Actor> carriers, Actor carrier)
+		// A tag for all of its carriers waits until each of those that carry it by now has had the event happen to it. What
+		// happened to none of them goes for all.
+		bool IsMetForAll(HashSet<Actor> carriers)
 		{
-			if (carrier == null || Tag.Info.Repeat != MissionRepeat.OnceAll)
-				return true;
-
-			carriers.Add(carrier);
-			return Tag.Carriers.All(carriers.Contains);
+			return carriers.Count == 0 || Tag.Carriers.All(carriers.Contains);
 		}
 	}
 }

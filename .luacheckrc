@@ -6,11 +6,18 @@ std = "lua51"
 ignore = { "131/WorldLoaded", "131/Tick" }
 
 -- The engine's scripting API: every [ScriptGlobal] in OpenRA.Game and OpenRA.Mods.Common
--- at ENGINE_VERSION release-20250330.
+-- at ENGINE_VERSION release-20250330, and our own Mission (OpenRA.Mods.YR/Scripting/MissionGlobal.cs).
 read_globals = {
 	"Actor", "Angle", "Beacon", "CPos", "CVec", "DateTime", "HSLColor", "Lighting",
-	"Map", "Media", "Player", "Radar", "Reinforcements", "Trigger", "UserInterface", "Utils",
+	"Map", "Media", "Mission", "Player", "Radar", "Reinforcements", "Trigger", "UserInterface",
 	"WDist", "WPos", "WVec",
+	-- Named one by one, for scripts expect more of it than it has, such as a Map.
+	Utils = {
+		fields = {
+			"All", "Any", "Concat", "Do", "ExpandFootprint", "FormatTime", "Random", "RandomInteger", "Shuffle", "Skip",
+			"Take", "Where",
+		},
+	},
 	-- Scripts move the view by setting Camera.Position.
 	Camera = { fields = { Position = { read_only = false } } },
 }

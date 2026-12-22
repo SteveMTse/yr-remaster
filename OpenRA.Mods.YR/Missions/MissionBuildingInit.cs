@@ -11,13 +11,16 @@
 
 namespace OpenRA.Mods.YR.Missions
 {
-	/// <summary>What a mission's map says of a building that it places, beside what every map says.</summary>
+	/// <summary>
+	/// What a mission's map says of a building that it places, beside what every map says. As with
+	/// <see cref="MissionUnitInit"/>, a field that the map leaves out is null.
+	/// </summary>
 	public sealed class MissionBuildingInit : CompositeActorInit, ISingleInstanceInit
 	{
-		[Desc("Whether the computer may repair it.")]
-		public readonly bool IsRepaired = true;
+		[Desc("Whether the computer may repair it; it may if the map doesn't say.")]
+		public readonly bool? IsRepaired = null;
 
-		[Desc("Whether the computer may sell it.")]
-		public readonly bool IsSold = true;
+		[Desc("Whether the computer may sell it; it may if the map doesn't say.")]
+		public readonly bool? IsSold = null;
 	}
 }

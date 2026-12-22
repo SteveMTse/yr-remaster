@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -30,7 +31,7 @@ namespace OpenRA.Mods.YR.Tests
 
 		/// <summary>
 		/// A trigger whose events and actions are each given as their name and then their fields, such as
-		/// "TimeElapsed Seconds=3, Destroyed".
+		/// "TimeElapsed Seconds=3, Destroyed", or as nothing at all.
 		/// </summary>
 		public static MiniYamlNode Trigger(string id, string events, string actions, params MiniYamlNode[] more)
 		{
@@ -129,7 +130,7 @@ namespace OpenRA.Mods.YR.Tests
 
 		static MiniYamlNode Parts(string key, string parts)
 		{
-			var nodes = parts.Split(", ").Select((part, i) =>
+			var nodes = parts.Split(", ", StringSplitOptions.RemoveEmptyEntries).Select((part, i) =>
 			{
 				var words = part.Split(' ');
 				var fields = words.Skip(1).Select(w => w.Split('=')).Select(f => Node(f[0], f[1])).ToArray();
