@@ -126,8 +126,12 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
       aiming at it, and only a building the files call overpowerable takes a charge
       ([design](design/tesla-charge.md), D-154); test maps `tesla-charge` and `disc-drain`;
       [report](reports/M5j.md)
-- [ ] The next of the values that nothing compares: crews by the game's own count (M5j part 2), how a
-      unit aims, what a hit does beside its damage and the numbers of the abilities
+- [x] M5j part 2, on `m5j-crews`: a sold or destroyed building lets out a crew by the original's count,
+      its owner's side's soldiers, an engineer and a technician by chance ([design](design/building-crews.md),
+      D-155); test map `building-crews`, and `rules/test-no-crews.yaml` for maps that want none;
+      [report](reports/M5j-2.md)
+- [ ] The rest of the values that nothing compares (M5j part 3): how a unit aims, what a hit does beside
+      its damage and the numbers of the abilities
 - [ ] Wenbo's two skirmishes; his notes become issues
 
 ## M4e tasks
