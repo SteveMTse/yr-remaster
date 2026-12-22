@@ -2428,7 +2428,8 @@ The natural style has everything from `realesr-animevideov3`. The crisp style ha
 buildings from `realesrgan-x4plus-anime`, on the natural style's ground, since the anime model
 draws grass as cracks. The HD setting so has three values: classic, natural and crisp. What
 belongs to neither unit, building nor ground (effects, cameos) is the natural style's in both,
-so only the crisp style's units and buildings are made a second time. Rejected: MetalFX, which
+so only the crisp style's units and buildings are made a second time. A new installation starts
+with natural (his word too, 2026-12-21). Rejected: MetalFX, which
 is soft, though it needs neither files nor memory for art; Scale2x, which only rounds the steps
 of the classic outline. Consequences: the batch makes about as many files again as there are for
 units and buildings, and takes as much room on the disk for them. In memory there is one

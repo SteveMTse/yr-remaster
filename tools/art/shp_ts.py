@@ -56,6 +56,12 @@ _TRANSPARENT_RUN = re.compile(rb"\x00+")
 _LONGEST_RUN = 255
 
 
+def is_shp(data: bytes) -> bool:
+    """Whether a file says that it is a SHP (TS) one, by its first word. The older games' sprites, which have
+    the same ending, start with their number of frames."""
+    return data[: _U16.size] == bytes(_U16.size)
+
+
 def read_shp(data: bytes) -> list[ShpFrame]:
     """Every frame of the SHP (TS) file `data`, in file order; ShpError names what is wrong with a
     malformed file."""

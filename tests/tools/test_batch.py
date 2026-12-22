@@ -3,9 +3,15 @@
 from __future__ import annotations
 
 import json
+import multiprocessing
+import os
 import pathlib
 import re
+import signal
 import sys
+import time
+from collections.abc import Callable
+from dataclasses import replace
 
 import pytest
 
@@ -21,11 +27,13 @@ from batch import (
     BatchError,
     BatchState,
     Job,
+    Standing,
     fingerprint,
     forget_failures,
     load_state,
     run,
     save_state,
+    standing,
 )
 from output_paths import OutputPathError
 from shp_ts import ShpError
@@ -185,6 +193,148 @@ def test_failure_goes_on(tmp_path: pathlib.Path, error: Exception) -> None:
     assert "b" not in state.done
     assert state.failed["b"] == (fingerprint("r1", b"classic"), str(error))
     assert (tmp_path / ERRORS_FILE).read_text() == f"b: {error}\n"
+
+
+def test_a_jobs_own_recipe_makes_it_alone_again(tmp_path: pathlib.Path) -> None:
+    """A job whose own recipe changed is made again, and the others aren't."""
+    jobs = [job(tmp_path, "a"), job(tmp_path, "b")]
+    run(jobs, Maker(), tmp_path, recipe="r1")
+
+    report = run([jobs[0], replace(jobs[1], recipe="other palettes")], Maker(), tmp_path, recipe="r1")
+
+    assert report.made == ("b",)
+    assert report.skipped == ("a",)
+
+
+def test_a_batchs_recipe_counts_beside_the_jobs_own(tmp_path: pathlib.Path) -> None:
+    jobs = [replace(job(tmp_path, "a"), recipe="palettes")]
+    run(jobs, Maker(), tmp_path, recipe="r1")
+
+    assert run(jobs, Maker(), tmp_path, recipe="r2").made == ("a",)
+
+
+def test_standing_goes_by_what_the_jobs_would_make_now(tmp_path: pathlib.Path) -> None:
+    jobs = [job(tmp_path, name) for name in "abcde"]
+    run(jobs[:4], Maker(errors={"d": ShpError("odd")}), tmp_path, recipe="r1")
+    jobs[1].output.unlink()
+    jobs[2].source.write_bytes(b"another")
+
+    now = standing(jobs, tmp_path, recipe="r1")
+    assert [[j.name for j in its] for its in (now.made, now.failed, now.left)] == [
+        ["a"],
+        ["d"],
+        ["b", "c", "e"],
+    ]
+    assert standing(jobs, tmp_path, recipe="r2") == Standing((), (), tuple(jobs))
+
+
+def shout(job: Job, data: bytes) -> bytes:
+    """A make function that a worker's process can find."""
+    if data == b"odd":
+        raise ShpError(f"{job.name} is odd")
+    if data == b"broken":
+        raise UpscaleError("no GPU")
+    if data == b"fault":
+        raise ZeroDivisionError("a fault of the tools")
+    return data.upper()
+
+
+def test_workers_do_what_one_run_does(tmp_path: pathlib.Path) -> None:
+    jobs = [job(tmp_path, name, b"odd" if name == "c" else name.encode()) for name in "abcdefgh"]
+
+    first = run(jobs, shout, tmp_path, recipe="r1", limit=5, workers=3)
+    second = run(jobs, shout, tmp_path, recipe="r1", workers=3)
+
+    assert (sorted(first.made), first.failed, first.remaining) == (
+        ["a", "b", "d", "e"],
+        (("c", "c is odd"),),
+        3,
+    )
+    assert (sorted(second.made), second.skipped) == (["f", "g", "h"], ("a", "b", "d", "e"))
+    assert jobs[7].output.read_bytes() == b"H"
+
+
+@pytest.mark.parametrize(("data", "error"), [(b"broken", BatchError), (b"fault", ZeroDivisionError)])
+def test_what_ends_a_run_ends_its_workers(
+    tmp_path: pathlib.Path, data: bytes, error: type[Exception]
+) -> None:
+    jobs = [job(tmp_path, str(number), data) for number in range(20)]
+
+    with pytest.raises(error):
+        run(jobs, shout, tmp_path, recipe="r1", workers=2)
+
+    assert multiprocessing.active_children() == []
+    for each in jobs:
+        each.source.write_bytes(b"mended")
+    assert len(run(jobs, shout, tmp_path, recipe="r1", workers=2).made) == 20
+
+
+def die_of_bee(job: Job, data: bytes) -> bytes:
+    if job.name == "bee":
+        os.kill(os.getpid(), signal.SIGKILL)
+    return data
+
+
+@pytest.mark.parametrize("writing", [0, 0.5], ids=["at once", "while the run writes a file"])
+def test_a_killed_worker_ends_the_run_and_the_files_at_work_are_named(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, writing: float
+) -> None:
+    def write(path: pathlib.Path, data: bytes) -> None:
+        time.sleep(writing)
+        path.write_bytes(data)
+
+    monkeypatch.setattr(batch, "write_bytes_atomically", write)
+    (tmp_path / "out").mkdir()
+    jobs = [job(tmp_path, name) for name in ("ant", "asp", "bee", *(f"cat{i}" for i in range(9)))]
+
+    with pytest.raises(BatchError, match=r"killed.*bee"):
+        run(jobs, die_of_bee, tmp_path, recipe="r1", workers=2)
+    assert "run: ended, as a worker was killed" in (tmp_path / LOG_FILE).read_text()
+
+
+def linger(job: Job, data: bytes) -> bytes:
+    (job.source.parent / f"{os.getpid()}.worker").touch()
+    time.sleep(40)
+    return data
+
+
+def test_a_killed_run_takes_its_workers_with_it(tmp_path: pathlib.Path) -> None:
+    jobs = [job(tmp_path, name) for name in "abc"]
+    doomed = multiprocessing.get_context("spawn").Process(
+        target=run, args=(jobs, linger, tmp_path), kwargs={"recipe": "r1", "workers": 2}
+    )
+    doomed.start()
+    pids = eventually(lambda: [int(p.stem) for p in tmp_path.rglob("*.worker")], lambda pids: len(pids) == 2)
+    doomed.kill()
+    doomed.join()
+
+    left = eventually(lambda: [pid for pid in pids if is_alive(pid)], lambda left: not left)
+    for pid in left:
+        os.kill(pid, signal.SIGKILL)
+    assert len(pids) == 2
+    assert left == []
+
+
+def eventually(look: Callable[[], list[int]], enough: Callable[[list[int]], bool]) -> list[int]:
+    """What `look` sees once it is enough, or after half a minute."""
+    for _ in range(300):
+        if enough(look()):
+            break
+        time.sleep(0.1)
+    return look()
+
+
+def is_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_no_workers_are_refused(tmp_path: pathlib.Path) -> None:
+    with pytest.raises(ValueError, match="too few"):
+        run([job(tmp_path, "a")], shout, tmp_path, recipe="r1", workers=0)
 
 
 def test_failure_removes_a_stale_file(tmp_path: pathlib.Path) -> None:
@@ -375,9 +525,8 @@ def test_a_broken_upscaler_ends_the_run(tmp_path: pathlib.Path) -> None:
     assert maker.calls == ["a", "b", "c", "d", "e"]
     assert [j.name for j in jobs if j.output.exists()] == ["a", "f", "g"]
     assert (tmp_path / ERRORS_FILE).read_text().count("no GPU") == 3
-    assert (
-        (tmp_path / LOG_FILE).read_text().endswith("run: ended, as the upscaler failed on 3 files in a row\n")
-    )
+    last = (tmp_path / LOG_FILE).read_text().splitlines()[-1]
+    assert last.startswith("run: ended, as the upscaler failed on 3 files in a row, at last with: no GPU")
 
     forget_failures(tmp_path)
     report = run(jobs, Maker(), tmp_path, recipe="r2")

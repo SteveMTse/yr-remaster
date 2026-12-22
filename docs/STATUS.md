@@ -41,7 +41,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M3 | YR Allied + Soviet | ✅ merged: M3a (#15–#18), M3b (#20, #21), M3c (#22–#24) | [M3a](reports/M3a.md), [M3b](reports/M3b.md), [M3c](reports/M3c.md) |
 | M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
 | M5 | Skirmish complete + fidelity | 🟡 M5a (#39, #41, #42) and M5b up for merge, beside M4 (D-087) | [M5a](reports/M5a.md), [M5b](reports/M5b.md) |
-| M6 | HD art | 🟡 M6a up for merge (D-087); M6b next, in the two styles you picked (D-162) | [M6a](reports/M6a.md) |
+| M6 | HD art | 🟡 M6a and M6b up for merge (D-087), in the two styles you picked (D-162) | [M6a](reports/M6a.md), [M6b](reports/M6b.md) |
 | M7 | Campaign framework + YR Allied | 🟡 finished, up for merge as fifteen PRs on top of M5c (D-190) | [M7](reports/M7.md) |
 | M8 | YR Soviet campaign | ⬜ | |
 | M9 | RA2 Allied campaign | ⬜ | |
@@ -224,10 +224,11 @@ M4g's: `m6a-1-formats`, `m6a-2-palette-way` and `m6a-3-batch-memory`.
 
 M6b, the batch and the run time, for both styles:
 
-- [ ] Batch and its list of files; the world's render scale (engine patch 0060); HD sprites and
-      terrain (0061); the setting with its three values
-- [ ] Player colour and edges in HD (screenshots); texture memory measured at x2 and x4
-- [ ] Reviews, report, PR
+- [x] Batch and its list of files (D-165); the world's render scale (engine patch 0060, D-163);
+      HD sprites and terrain (0061, D-164); the setting with its three values
+- [x] All art made and installed in both styles
+- [x] Player colour and edges in HD (screenshots); texture memory measured at x2 and x4
+- [x] Four reviews and their fixes; report; two PRs
 
 ## M7 tasks
 

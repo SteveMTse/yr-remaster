@@ -97,7 +97,7 @@ content folder.
      player's entries in grey, as the engine reads only their brightness. Each pixel of its picture
      then takes the nearest entry in OkLab (`colour.py`) of the kind that Scale2x gives the pixel.
      A frame with entries of a kind that changes with the theatre goes through the model in the
-     palette of each theatre that draws the file, once for each way that it looks. A pixel then
+     palette of each theatre that draws it, once for each way that it looks. A pixel then
      takes the entry that suits all of them best: the one whose squared distances from their
      pictures add up to the least. By one picture alone, two entries that are alike there but not
      in another theatre would be mixed up.
@@ -158,9 +158,11 @@ farther.
 With several workers, one run makes as many files at once, each in a process of its own, while the
 one that started them alone writes the files and the notes. Several runs that share the files would
 each need notes of its own, and a file that moved from one to another would be made again.
-However many work, only one of them has the upscaler at a time, and that takes a picture apart into tiles
-of 100 pixels: so it never holds more than about 1.4 GiB of the GPU's memory. Most of a file's time goes
-into finding each pixel's palette entry again, on the CPU, so the others are seldom kept waiting.
+However many work, only one upscaler runs at a time for one `--out` folder, also while the program of
+a killed worker still ends its file, and it takes a picture apart into tiles of 100 pixels: so it held
+at most 2 GiB in the runs over all the art (natural 0.2 GiB, crisp 1.96 GiB; ×2, 21 December). Most of a
+file's time goes into finding each pixel's palette entry again, on the CPU, so the others are seldom
+kept waiting.
 
 A file that is cut short while it is written leaves the old one whole, and a file counts as made only
 once it has its name. So whatever cuts a run short, no file ever counts as made from another source
@@ -179,6 +181,14 @@ else the one called just `Palette`; where that says nothing, the art is in the p
 image. A few fields of the engine's follow no such rule and are listed. So are the smudges, whose layer draws
 every sequence of an image that no mark names. A file that nothing draws in a palette of the game's
 files stays classic, as does one of the engine's own in another format, and the tool names them.
+
+The sequences do say which frames of a file they draw, and each line has them. A building and its
+rubble lie in one file, each for a palette of its own, and in the other's both are noise. So a frame is
+made in the palettes of the lines that have it alone. One that no line has is made in all the file's.
+A sequence that no mark names but whose name ends like another's, as `damaged-idle` does, is played in
+that one's place, and so in its palettes. A trait that names a sequence only to count its facings
+draws nothing, so it is left out. An infantryman's deaths are drawn in two palettes by a trait each, which
+name them by one prefix and tell them apart by the kinds of damage, so those are read too.
 
 The sources and palettes are extracted again for every run, so that a file counts as made only from
 what the game has now. Installing asks the same: it takes the files that the notes call made from
@@ -243,9 +253,9 @@ A map has the sprites and one tileset's terrain in memory. In full colour, by th
 M6 first made for it, the same sprites would take 1,984 MiB at ×2 and 7,936 at ×4, and the terrain
 256 to 320 MiB at ×2 and 704 to 960 at ×4.
 Metal's own count (`currentAllocatedSize`, the most at the end of a frame) for the whole game on the
-scene of the `render-parity` map, which adds the world's buffers and what the driver keeps, is 658 MiB
-at ×1, 1,593 at ×2 and 5,302 at ×4. ×4 is left out for that: the art of ×2 has as many texels as a window at
-twice the zoom shows.
+scene of the `render-parity` map, which adds the world's buffers and what the driver keeps, is about
+600 MiB at ×1, 1,550 at ×2 and 5,300 at ×4 (M6b's report has the runs). ×4 is left out for that: the
+art of ×2 has as many texels as a window at twice the zoom shows.
 
 The engine doesn't check that a frame fits its sheet and would write outside its texture, so the
 tool refuses such art.
@@ -313,11 +323,13 @@ tool refuses such art.
 | Several workers, one of which fails | the same files as with one; what ends a run ends them all | `test_batch.py` |
 | A worker that is killed | ends the run and the other workers; the run names the files that were at work or waiting for it | `test_batch.py` |
 | A run that is killed | its workers end with it | `test_batch.py` |
-| An upscaler's program whose worker is killed | ends with its file; the folder with its pictures stays in `work/` | none |
+| An upscaler's program whose worker is killed | ends with its file, and the next upscaler waits for that; the folder with its pictures stays in `work/` | `test_upscale.py` |
+| An upscaler that hangs after its worker was killed | the files that wait for it fail after an hour, and three of them end the batch | `test_upscale.py`, `test_batch.py` |
 | A file that changed since it was made | made again by the next run; not installed before | `test_make_hd_art.py`, `test_batch.py` |
 | A second run while one is at work | refused; the first goes on | `test_batch.py` |
 | A frame larger than a sheet | refused | `test_sheet_memory.py` |
 | A file without a palette of the game's files | stays classic; the tool counts it | `test_make_hd_art.py` |
+| A building and its rubble in one file, in different palettes | each frame is made in its own | `ArtPalettesTest.cs`, `test_make_hd_art.py` |
 | A tileset that lacks one HD file | all of its tiles stay classic, and the log says so | `LargerTerrainTest.cs` |
 | A larger sprite that is flipped, combined, moved or padded, or that has depths | takes the classic one's place | `LargerSpriteSequenceTest.cs` |
 | A map with a file of its own | drawn as the map has it | `LargerSpriteSequenceTest.cs` |

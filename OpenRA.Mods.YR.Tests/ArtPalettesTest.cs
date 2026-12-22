@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -111,7 +112,8 @@ puff:
 		public void ATraitDrawsItsArtInThePaletteThatItNames()
 		{
 			var death = TraitYaml.Load<WithDeathAnimationInfo>(
-				("DeathSequence", "die"), ("DeathSequencePalette", "smoke"), ("DeathPaletteIsPlayerPalette", "false"));
+				("DeathSequence", "die"), ("UseDeathTypeSuffix", "false"),
+				("DeathSequencePalette", "smoke"), ("DeathPaletteIsPlayerPalette", "false"));
 
 			Assert.That(Of(Uses(Body(), new MobileInfo(), death), "ash.shp"), Is.EqualTo(new[] { ("smoke", false) }));
 		}
@@ -119,7 +121,8 @@ puff:
 		[Test]
 		public void AnAnimationInTheActorsOwnPaletteBelongsToTheActor()
 		{
-			var death = TraitYaml.Load<WithDeathAnimationInfo>(("DeathSequence", "die"), ("DeathSequencePalette", "player"));
+			var death = TraitYaml.Load<WithDeathAnimationInfo>(
+				("DeathSequence", "die"), ("UseDeathTypeSuffix", "false"), ("DeathSequencePalette", "player"));
 
 			Assert.That(Of(Uses(Body(), new MobileInfo(), death), "ash.shp"), Is.EqualTo(new[] { ("player", true) }));
 		}
@@ -266,6 +269,12 @@ puff:
 		}
 
 		[Test]
+		public void EveryReaderIsThere()
+		{
+			Assert.That(ArtPalettes.Readers.Except(Traits().Keys), Is.Empty);
+		}
+
+		[Test]
 		public void EveryOddPaletteFieldIsThere()
 		{
 			var traits = Traits();
@@ -282,8 +291,111 @@ puff:
 			var files = ArtPalettes.FilesBySequence(image, Tilesets);
 
 			Assert.That(files.Keys, Is.EqualTo(new[] { "idle", "make" }));
-			Assert.That(files["idle"], Is.EqualTo(new[] { ("SNOW", "igloo.shp"), ("URBAN", "den.shp") }));
-			Assert.That(files["make"], Is.EqualTo(new[] { ("SNOW", "dig.shp"), ("URBAN", "dig.shp") }));
+			Assert.That(files["idle"].Select(Place), Is.EqualTo(new[] { ("SNOW", "igloo.shp"), ("URBAN", "den.shp") }));
+			Assert.That(files["make"].Select(Place), Is.EqualTo(new[] { ("SNOW", "dig.shp"), ("URBAN", "dig.shp") }));
+		}
+
+		static (string Tileset, string Filename) Place(ArtFile file)
+		{
+			return (file.Tileset, file.Filename);
+		}
+
+		static int[] FramesOf(string sequence)
+		{
+			var image = new MiniYaml("", MiniYaml.FromString("Defaults:\n\tFilename: den.shp\nidle:\n" + sequence, ""));
+			return ArtPalettes.FilesBySequence(image, Tilesets)["idle"][0].Frames;
+		}
+
+		[TestCase("", 0)]
+		[TestCase("\tStart: 3\n\tLength: 2\n", 3, 4)]
+		[TestCase("\tStart: 1\n\tShadowStart: 5\n", 1, 5)]
+		[TestCase("\tLength: 2\n\tFacings: 2\n\tStride: 4\n", 0, 1, 4, 5)]
+		[TestCase("\tLength: 2\n\tFacings: -2\n\tTranspose: true\n", 0, 1, 2, 3)]
+		[TestCase("\tLength: 3\n\tFrames: 7, 2, 7\n", 2, 7)]
+		[TestCase("\tCombine:\n\t\t0:\n\t\t\tFilename: den.shp\n\t\t\tStart: 2\n\t\t\tLength: 2\n", 2, 3)]
+		[TestCase("\tCombine:\n\t\t0:\n\t\t\tFilename: den.shp\n\t\t\tFrames: 6, 4\n", 6, 4)]
+		public void ASequenceIsDrawnFromSomeFramesOfItsFile(string sequence, params int[] frames)
+		{
+			Assert.That(FramesOf(sequence), Is.EqualTo(frames));
+		}
+
+		[TestCase("\tLength: *\n")]
+		[TestCase("\tCombine:\n\t\t0:\n\t\t\tFilename: den.shp\n\t\t\tLength: *\n")]
+		public void ASequenceMayBeDrawnFromAllFrames(string sequence)
+		{
+			Assert.That(FramesOf(sequence), Is.Null);
+		}
+
+		static string[] PalettesOf(string sequence, params ActorInfo[] actors)
+		{
+			return ArtPalettes.Uses(
+					actors, Enumerable.Empty<GameRules.WeaponInfo>(), MiniYaml.FromString(Sequences, ""), Tilesets)
+				.Where(use => use.Sequence == sequence).Select(use => use.Palette).Distinct().ToArray();
+		}
+
+		[Test]
+		public void ASequenceForADamagedActorHasThePalettesOfTheOneThatItReplaces()
+		{
+			var cat = new ActorInfo("cat", Body(("Palette", "fur")), new WithSpriteBodyInfo());
+			var twin = new ActorInfo("twin", Body(("Image", "cat"), ("Palette", "fluff")), new WithSpriteBodyInfo());
+			var remains = new ActorInfo(
+				"remains", Body(("Image", "cat"), ("Palette", "dust")), TraitYaml.Load<WithSpriteBodyInfo>(("Sequence", "die")));
+
+			Assert.That(PalettesOf("damaged-idle", cat, twin, remains), Is.EquivalentTo(new[] { "fur", "fluff" }));
+		}
+
+		[Test]
+		public void EachDeathHasThePaletteOfTheTraitThatPlaysIt()
+		{
+			static WithDeathAnimationInfo Death(string palette, string types)
+			{
+				var death = new WithDeathAnimationInfo();
+				FieldLoader.Load(death, new MiniYaml("", MiniYaml.FromString($"DeathSequencePalette: {palette}\nDeathTypes:\n{types}", "")));
+				return death;
+			}
+
+			var cat = new ActorInfo(
+				"cat", Body(), Death("fur", "\tFall: 1\n\tBite: 2, 3\n"), Death("effect", "\tFire: 4\n"),
+				TraitYaml.Load<WithDeathAnimationInfo>(("DeathSequence", "die"), ("UseDeathTypeSuffix", "False"), ("DeathSequencePalette", "dust")));
+
+			string[] PalettesOfDeath(string sequence) => ArtPalettes.Uses(
+					new[] { cat }, Enumerable.Empty<GameRules.WeaponInfo>(),
+					MiniYaml.FromString("cat:\n\tDefaults:\n\t\tFilename: cat.shp\n\tdie:\n\tdie1:\n\tdie3:\n\tdie4:\n", ""), Tilesets)
+				.Where(use => use.Sequence == sequence).Select(use => use.Palette).Distinct().ToArray();
+
+			Assert.That(PalettesOfDeath("die"), Is.EqualTo(new[] { "dust" }));
+			Assert.That(PalettesOfDeath("die1"), Is.EqualTo(new[] { "fur" }));
+			Assert.That(PalettesOfDeath("die3"), Is.EqualTo(new[] { "fur" }));
+			Assert.That(PalettesOfDeath("die4"), Is.EqualTo(new[] { "effect" }));
+		}
+
+		[TestCase("", "")]
+		[TestCase("\t\tStart: 1\n", "player")]
+		public void ASequenceThatNoTraitNamesSaysNothingOfFramesThatTheRulesDrawElsewhere(string start, string palettes)
+		{
+			var sequences = "cat:\n\ticon:\n\t\tFilename: both.shp\nkitten:\n\ticon:\n\t\tFilename: both.shp\n" + start;
+			var cat = new ActorInfo(
+				"cat", Body(("Palette", "fur")), TraitYaml.Load<WithSpriteBodyInfo>(("Sequence", "icon")));
+			var uses = ArtPalettes.Uses(
+				new[] { cat, new ActorInfo("kitten", Body()) }, Enumerable.Empty<GameRules.WeaponInfo>(),
+				MiniYaml.FromString(sequences, ""), Tilesets);
+
+			Assert.That(
+				uses.Where(use => use.Image == "kitten").Select(use => use.Palette).Distinct(),
+				Is.EqualTo(palettes.Split(',', StringSplitOptions.RemoveEmptyEntries)));
+		}
+
+		[Test]
+		public void ATraitThatOnlyReadsASequenceDoesNotDrawIt()
+		{
+			var cat = new ActorInfo("cat", Body(("Palette", "fur")), new WithSpriteBodyInfo(), new QuantizeFacingsFromSequenceInfo());
+			var remains = new ActorInfo(
+				"remains", Body(("Image", "cat"), ("Palette", "dust")), TraitYaml.Load<WithSpriteBodyInfo>(("Sequence", "die")),
+				new QuantizeFacingsFromSequenceInfo());
+
+			Assert.That(PalettesOf("idle", cat, remains), Is.EqualTo(new[] { "fur" }));
+			Assert.That(PalettesOf("damaged-idle", cat, remains), Is.EqualTo(new[] { "fur" }));
+			Assert.That(PalettesOf("die", cat, remains), Is.EqualTo(new[] { "dust" }));
 		}
 
 		[Test]
@@ -293,7 +405,7 @@ puff:
 				"Defaults:\n\tTilesetFilenames:\n\t\tSNOW: igloo.shp\nidle:\n\tCombine:\n\t\t0:\n\t\t\tFilename: den.shp\n", ""));
 
 			Assert.That(
-				ArtPalettes.FilesBySequence(image, Tilesets)["idle"], Is.EqualTo(new[] { ("SNOW", "den.shp"), ("URBAN", "den.shp") }));
+				ArtPalettes.FilesBySequence(image, Tilesets)["idle"].Select(Place), Is.EqualTo(new[] { ("SNOW", "den.shp"), ("URBAN", "den.shp") }));
 		}
 
 		[Test]

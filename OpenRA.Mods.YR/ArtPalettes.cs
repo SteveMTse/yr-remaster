@@ -13,11 +13,13 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using OpenRA.GameRules;
 using OpenRA.Mods.Common.Lint;
 using OpenRA.Mods.Common.Terrain;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.Common.Traits.Render;
+using OpenRA.Mods.YR.Graphics;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR
@@ -25,13 +27,17 @@ namespace OpenRA.Mods.YR
 	/// <summary>A palette as one theatre has it: its file, and what the engine gives a meaning of its own.</summary>
 	public sealed record TheatrePalette(string Tileset, string Filename, int[] Shadow, int[] PlayerColor);
 
+	/// <summary>A file that a sequence is drawn from in a theatre, and the frames of it that are drawn, or null for all.</summary>
+	public sealed record ArtFile(string Tileset, string Filename, int[] Frames);
+
 	/// <summary>
-	/// Something that is drawn from a file: which file, in which theatre, and in which palette, or in none that the rules
-	/// name. <paramref name="IsBody"/> tells what belongs to a unit or a building from the effects, icons and scenery around
-	/// them, and <paramref name="IsJoined"/> what meets its neighbours edge to edge, as walls and bridges do.
+	/// Something that is drawn from a file: which file, which frames of it or null for all, in which theatre, and in which
+	/// palette, or in none that the rules name. <paramref name="IsBody"/> tells what belongs to a unit or a building from
+	/// the effects, icons and scenery around them, and <paramref name="IsJoined"/> what meets its neighbours edge to edge,
+	/// as walls and bridges do.
 	/// </summary>
 	public sealed record ArtUse(
-		string Filename, string Tileset, string Image, string Sequence, string Palette, bool IsBody, bool IsJoined);
+		string Filename, int[] Frames, string Tileset, string Image, string Sequence, string Palette, bool IsBody, bool IsJoined);
 
 	/// <summary>
 	/// Finds out from a mod's rules which palettes each of its art files is drawn in. The sequences don't say it: a palette
@@ -59,11 +65,15 @@ namespace OpenRA.Mods.YR
 				{ ("ChronoshiftPowerInfo", "SourceFootprintSequence"), new[] { "TargetOverlayPalette", "IconPalette" } },
 			};
 
-		readonly Dictionary<string, Dictionary<string, List<(string Tileset, string Filename)>>> images;
+		// The traits that name a sequence without drawing it: this one counts its facings. Rubble has it from ^SpriteActor, and
+		// would count as drawing the whole building.
+		public static readonly IReadOnlyCollection<string> Readers = new[] { "QuantizeFacingsFromSequenceInfo" };
+
+		readonly Dictionary<string, Dictionary<string, List<ArtFile>>> images;
 		readonly string[] factions;
 		readonly HashSet<ArtUse> uses = new();
 
-		ArtPalettes(Dictionary<string, Dictionary<string, List<(string Tileset, string Filename)>>> images, string[] factions)
+		ArtPalettes(Dictionary<string, Dictionary<string, List<ArtFile>>> images, string[] factions)
 		{
 			this.images = images;
 			this.factions = factions;
@@ -92,14 +102,31 @@ namespace OpenRA.Mods.YR
 				foreach (var part in weapon.Warheads.Cast<object>().Append(weapon.Projectile).Where(part => part != null))
 					palettes.AddHolder(part, nameless);
 
-			// The sequences for a damaged building and the like are played in place of those that a trait names, by every actor
-			// with that image. What is left is drawn by nothing that the rules name.
+			// The sequences for a damaged building and the like are played in place of those that a trait names, damaged-idle for
+			// idle, and so in their palettes. Any other may be played by every actor with that image, unless the rules say
+			// already in which palette those frames are drawn. What is left is drawn by nothing that the rules name.
+			var named = palettes.uses.ToLookup(use => use.Image);
+			var drawn = palettes.uses.Where(use => use.Palette != null).ToLookup(use => (use.Tileset, use.Filename), use => use.Frames);
+			bool IsDrawn(ArtFile file) => drawn[(file.Tileset, file.Filename)]
+				.Any(frames => frames == null || (file.Frames != null && file.Frames.All(frames.Contains)));
+
 			var unnamed = images.SelectMany(image => image.Value.Keys.Select(sequence => (Image: image.Key, Sequence: sequence)))
 				.Except(palettes.uses.Select(use => (use.Image, use.Sequence)))
 				.ToArray();
 			foreach (var (image, sequence) in unnamed)
+			{
+				var players = named[image].Where(use => sequence.EndsWith("-" + use.Sequence, StringComparison.Ordinal))
+					.Select(use => new Owner(Array.Empty<string>(), use.Palette, use.IsBody, use.IsJoined)).Distinct().ToArray();
+				foreach (var player in players)
+					palettes.Add(image, sequence, player);
+
+				if (players.Length > 0)
+					continue;
+
+				var files = images[image][sequence].Where(file => !IsDrawn(file)).ToArray();
 				foreach (var owner in owners.Select(o => o.Owner).Where(o => o.Images.Contains(image)).DefaultIfEmpty(nameless))
-					palettes.Add(image, sequence, owner);
+					palettes.Add(image, sequence, files, owner);
+			}
 
 			return palettes.uses;
 		}
@@ -108,7 +135,7 @@ namespace OpenRA.Mods.YR
 		public static IEnumerable<ArtUse> Uses(DefaultTerrain terrain)
 		{
 			return terrain.Templates.Values.Cast<DefaultTerrainTemplateInfo>().SelectMany(template => template.Images.Select(
-				image => new ArtUse(image, terrain.Id, null, null, template.Palette ?? terrain.Palette, false, false)));
+				image => new ArtUse(image, null, terrain.Id, null, null, template.Palette ?? terrain.Palette, false, false)));
 		}
 
 		/// <summary>Each palette that the world actor makes from a file, by name.</summary>
@@ -145,7 +172,7 @@ namespace OpenRA.Mods.YR
 		}
 
 		/// <summary>The files that each of an image's sequences is drawn from, and the theatre that each is for.</summary>
-		public static Dictionary<string, List<(string Tileset, string Filename)>> FilesBySequence(
+		public static Dictionary<string, List<ArtFile>> FilesBySequence(
 			MiniYaml image, IReadOnlyCollection<string> tilesets)
 		{
 			var defaults = image.NodeWithKeyOrDefault("Defaults")?.Value;
@@ -153,13 +180,13 @@ namespace OpenRA.Mods.YR
 				.ToDictionary(sequence => sequence.Key, sequence => FilesOf(sequence.Value, defaults, tilesets));
 		}
 
-		static List<(string Tileset, string Filename)> FilesOf(
+		static List<ArtFile> FilesOf(
 			MiniYaml sequence, MiniYaml defaults, IReadOnlyCollection<string> tilesets)
 		{
 			// The parts of a combined sequence have no defaults.
 			var combined = sequence.NodeWithKeyOrDefault("Combine")?.Value.Nodes.Select(part => part.Value);
 
-			var files = new List<(string, string)>();
+			var files = new List<ArtFile>();
 			foreach (var part in combined ?? new[] { sequence })
 			{
 				MiniYaml Field(string key) =>
@@ -168,12 +195,13 @@ namespace OpenRA.Mods.YR
 				if (Field("FilenamePattern") != null || Field("TilesetFilenamesPattern") != null)
 					throw new NotSupportedException("Sequences that name their files by a pattern can't be listed yet.");
 
+				var frames = combined == null ? LargerSpriteSequence.FramesOf(part, defaults) : LargerSpriteSequence.FramesOfPart(part);
 				var tilesetFilenames = Field("TilesetFilenames");
 				foreach (var tileset in tilesets)
 				{
 					var filename = tilesetFilenames?.NodeWithKeyOrDefault(tileset)?.Value.Value ?? Field("Filename")?.Value;
 					if (!string.IsNullOrEmpty(filename))
-						files.Add((tileset, filename));
+						files.Add(new ArtFile(tileset, filename, frames));
 				}
 			}
 
@@ -212,6 +240,9 @@ namespace OpenRA.Mods.YR
 
 		void AddHolder(object holder, Owner owner)
 		{
+			if (Readers.Contains(holder.GetType().Name))
+				return;
+
 			// Whatever sequences this image has are the smudges.
 			if (holder is SmudgeLayerInfo smudges && images.TryGetValue(smudges.Sequence.ToLowerInvariant(), out var kinds))
 				foreach (var kind in kinds.Keys)
@@ -241,13 +272,25 @@ namespace OpenRA.Mods.YR
 					.Select(name => (string)fields.FirstOrDefault(f => f.Name == name)?.GetValue(holder) ?? owner.Palette)
 					.Select(palette => isOwn && palette == owner.Palette ? owner : owner with { Palette = palette, IsBody = false })
 					.ToArray();
-				var names = LintExts.GetFieldValues(holder, field, reference.DictionaryReference) ?? Enumerable.Empty<string>();
+				var (names, arePrefixes) = NamesIn(holder, field, reference);
 				foreach (var image in played.Select(image => image.ToLowerInvariant()))
 					foreach (var name in names.Where(name => !string.IsNullOrEmpty(name)))
-						foreach (var sequence in SequencesOf(image, name, reference.Prefix))
+						foreach (var sequence in SequencesOf(image, name, arePrefixes))
 							foreach (var drawer in drawers)
 								Add(image, sequence, drawer);
 			}
+		}
+
+		/// <summary>The sequences that a field names, or what their names start with.</summary>
+		static (IEnumerable<string> Names, bool ArePrefixes) NamesIn(object holder, FieldInfo field, SequenceReferenceAttribute reference)
+		{
+			// An actor has one of these traits for each palette that its deaths are drawn in, so the prefix alone would mix them up.
+			if (holder is WithDeathAnimationInfo death && field.Name == nameof(death.DeathSequence))
+				return (death.UseDeathTypeSuffix
+					? death.DeathTypes.Values.SelectMany(suffixes => suffixes).Select(suffix => death.DeathSequence + suffix)
+					: new[] { death.DeathSequence }, false);
+
+			return (LintExts.GetFieldValues(holder, field, reference.DictionaryReference) ?? Enumerable.Empty<string>(), reference.Prefix);
 		}
 
 		static bool IsDictionaryOfHolders(Type type)
@@ -268,8 +311,13 @@ namespace OpenRA.Mods.YR
 
 		void Add(string image, string sequence, Owner owner)
 		{
-			foreach (var (tileset, filename) in images[image][sequence])
-				uses.Add(new ArtUse(filename, tileset, image, sequence, owner.Palette, owner.IsBody, owner.IsJoined));
+			Add(image, sequence, images[image][sequence], owner);
+		}
+
+		void Add(string image, string sequence, IEnumerable<ArtFile> files, Owner owner)
+		{
+			foreach (var (tileset, filename, frames) in files)
+				uses.Add(new ArtUse(filename, frames, tileset, image, sequence, owner.Palette, owner.IsBody, owner.IsJoined));
 		}
 
 		/// <summary>What the traits of an actor draw with unless they name something else.</summary>

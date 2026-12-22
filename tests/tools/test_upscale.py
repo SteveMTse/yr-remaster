@@ -2,20 +2,34 @@
 
 from __future__ import annotations
 
+import fcntl
+import os
 import pathlib
+import shlex
+import signal
 import subprocess
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "art"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 
+import upscale
 from ui_art import Image, read_png, write_png
-from upscale import TIME_LIMIT, Runner, UpscaleError, box_downscale, metalfx, realesrgan
+from upscale import Runner, UpscaleError, box_downscale, metalfx, realesrgan
 
+TOOLS = pathlib.Path(__file__).resolve().parents[2] / "tools"
 BINARY = pathlib.Path("/opt/esrgan/realesrgan-ncnn-vulkan")
 TOOL = pathlib.Path("/opt/mfx/yr-metalfx-upscale")
+
+
+@pytest.fixture(autouse=True)
+def short_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A turn that isn't given back fails its test, and doesn't hold the suite up for an hour."""
+    monkeypatch.setattr(upscale, "TIME_LIMIT", 5)
 
 
 def solid(width: int, height: int, rgba: tuple[int, int, int, int]) -> Image:
@@ -95,6 +109,104 @@ def test_realesrgan_native_scale(tmp_path: pathlib.Path) -> None:
     assert flag(fake.calls[0], "-n") == "realesr-animevideov3"
 
 
+def test_one_realesrgan_runs_at_a_time(tmp_path: pathlib.Path) -> None:
+    """Each takes a good part of the GPU's memory, however many workers the batch has."""
+    fake = FakeEsrgan()
+    at_work = []
+    most = 0
+
+    def slow(args: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+        nonlocal most
+        at_work.append(args)
+        most = max(most, len(at_work))
+        time.sleep(0.05)
+        at_work.pop()
+        return fake(args, **options)
+
+    def larger(shade: int) -> list[Image]:
+        image = solid(1, 1, (shade, 0, 0, 255))
+        return realesrgan(
+            [image], model="realesr-animevideov3", scale=2, binary=BINARY, workdir=tmp_path, run=slow
+        )
+
+    with ThreadPoolExecutor(4) as pool:
+        assert [out[0] for out in pool.map(larger, range(4))] == [
+            solid(2, 2, (shade, 0, 0, 255)) for shade in range(4)
+        ]
+    assert most == 1
+
+
+def test_a_killed_workers_program_keeps_its_turn(tmp_path: pathlib.Path) -> None:
+    """The program of a worker that is killed works on, and the next one waits for its end."""
+    work, marks = tmp_path / "work", tmp_path / "marks"
+    marks.mkdir()
+    program = tmp_path / "program"
+    program.write_text(f"#!/bin/sh\ncd {shlex.quote(str(marks))}\ntouch started\nsleep 1\ntouch ended\n")
+    program.chmod(0o755)
+    worker = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            "import pathlib, sys; sys.path[:0] = sys.argv[3:]\n"
+            "from ui_art import Image\nfrom upscale import realesrgan\n"
+            "realesrgan([Image(1, 1, bytes(4))], model='realesr-animevideov3', scale=2,"
+            " binary=pathlib.Path(sys.argv[1]), workdir=pathlib.Path(sys.argv[2]))",
+            str(program),
+            str(work),
+            str(TOOLS / "art"),
+            str(TOOLS / "import"),
+        ]
+    )
+    try:
+        deadline = time.monotonic() + 20
+        while not (marks / "started").exists():
+            assert worker.poll() is None and time.monotonic() < deadline, "the program never started"
+            time.sleep(0.01)
+    finally:
+        worker.send_signal(signal.SIGKILL)
+        worker.wait()
+    assert not (marks / "ended").exists()
+
+    fake = FakeEsrgan()
+
+    def next_one(args: list[str], **options: object) -> subprocess.CompletedProcess[str]:
+        assert (marks / "ended").exists(), "two at once"
+        return fake(args, **options)
+
+    realesrgan(
+        [solid(1, 1, (1, 2, 3, 255))],
+        model="realesr-animevideov3",
+        scale=2,
+        binary=BINARY,
+        workdir=work,
+        run=next_one,
+    )
+    assert len(fake.calls) == 1
+
+
+def test_a_failure_ends_the_turn(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The file after one that failed doesn't wait for it."""
+    monkeypatch.setattr(upscale, "TIME_LIMIT", 0.2)
+    images = [solid(1, 1, (1, 2, 3, 255))]
+    with pytest.raises(UpscaleError, match="failed code 1"):
+        run_esrgan(FakeEsrgan(returncode=1), images, tmp_path, model="realesr-animevideov3", scale=2)
+    assert run_esrgan(FakeEsrgan(), images, tmp_path, model="realesr-animevideov3", scale=2)
+
+
+def test_a_turn_that_never_comes(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A program that hangs with the turn fails the files that wait for it, and says why."""
+    monkeypatch.setattr(upscale, "TIME_LIMIT", 0.1)
+    fake = FakeEsrgan()
+    folder = os.open(tmp_path, os.O_RDONLY)
+    try:
+        fcntl.flock(folder, fcntl.LOCK_EX)
+        with pytest.raises(UpscaleError, match=r"no turn at the GPU within 0\.1 seconds"):
+            run_esrgan(fake, [solid(1, 1, (1, 2, 3, 255))], tmp_path, model="realesr-animevideov3", scale=2)
+    finally:
+        os.close(folder)
+    assert not fake.calls
+
+
 def test_realesrgan_arguments(tmp_path: pathlib.Path) -> None:
     """The binary gets its folders, model, scale, models folder and format."""
     fake = FakeEsrgan()
@@ -114,6 +226,10 @@ def test_realesrgan_arguments(tmp_path: pathlib.Path) -> None:
             "4",
             "-m",
             str(BINARY.parent / "models"),
+            "-t",
+            "100",
+            "-j",
+            "1:1:1",
             "-f",
             "png",
         ]
@@ -272,5 +388,5 @@ def test_a_program_that_hangs_is_stopped(tmp_path: pathlib.Path, program: str) -
     def hanging(args: list[str], *, timeout: float, **_: object) -> subprocess.CompletedProcess[str]:
         raise subprocess.TimeoutExpired(args, timeout)
 
-    with pytest.raises(UpscaleError, match=f"^{program} still ran after {TIME_LIMIT} seconds$"):
+    with pytest.raises(UpscaleError, match=f"^{program} still ran after {upscale.TIME_LIMIT} seconds$"):
         upscale_one(program, tmp_path, hanging)

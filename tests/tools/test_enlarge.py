@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import pathlib
+import random
 import sys
 from collections import Counter
 from collections.abc import Sequence
@@ -14,7 +15,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "art"))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 
-from enlarge import Picture, enlarge_sprite, enlarge_template
+from enlarge import Picture, Upscaler, enlarge_sprite, enlarge_template
 from hd_methods import scale2x
 from layers import scale_nearest
 from shp_ts import ShpFrame, read_shp, write_shp
@@ -177,6 +178,145 @@ def test_a_wall_keeps_its_corners_inside_its_canvas() -> None:
     wall = ShpFrame(6, 6, 2, 2, 2, 2, art("55", "55"))
     [frame] = enlarge_sprite([wall], 2, scale2x, hard_edges=True)
     assert frame.pixels == art("5555") * 4
+
+
+SHADOW = {1}
+CORNERS = [
+    ("5555....", "555.....", "55......", "5.......", "........"),
+    ("........", "5.......", "55......", "555.....", "5555...."),
+    ("..5.....", ".555....", "55555...", ".555....", "..5....."),
+]
+
+
+def trimmed(frame: ShpFrame) -> ShpFrame:
+    """The frame with only the part of its data that something is drawn in, as the game's files have it."""
+    places = drawn(frame)
+    left, right = min(x for x, _ in places), max(x for x, _ in places) + 1
+    top, bottom = min(y for _, y in places), max(y for _, y in places) + 1
+    rows = [
+        frame.pixels[(y - frame.y) * frame.width + left - frame.x :][: right - left]
+        for y in range(top, bottom)
+    ]
+    return replace(frame, x=left, y=top, width=right - left, height=bottom - top, pixels=b"".join(rows))
+
+
+def with_shadow(*rows: str) -> list[ShpFrame]:
+    """A drawing and a shadow that takes the rest of its rectangle."""
+    body = art(*rows)
+    return [
+        ShpFrame(12, 9, 1, 1, len(rows[0]), len(rows), pixels)
+        for pixels in (body, bytes(int(not entry) for entry in body))
+    ]
+
+
+@pytest.mark.parametrize("rows", CORNERS)
+@pytest.mark.parametrize("scale", [2, 4])
+@pytest.mark.parametrize("crop", [False, True])
+def test_no_hole_opens_between_a_drawing_and_its_shadow(
+    rows: Sequence[str], scale: int, *, crop: bool
+) -> None:
+    """The two meet along a slope, and together they fill a rectangle, whose corners alone are rounded."""
+    frames = with_shadow(*rows)
+    whole = enlarge_sprite([replace(frames[0], pixels=bytes([5]) * 40)], scale, scale2x)
+
+    larger = enlarge_sprite([trimmed(f) for f in frames] if crop else frames, scale, scale2x, shadow=SHADOW)
+
+    assert drawn(larger[0]) | drawn(larger[1]) >= drawn(whole[0])
+    assert set(larger[0].pixels) == {0, 5}
+    assert set(larger[1].pixels) == {0, 1}
+
+
+@pytest.mark.parametrize("scale", [2, 4])
+def test_a_drawing_and_its_shadow_keep_the_round_corners_of_both_together(scale: int) -> None:
+    frames = with_shadow(*CORNERS[2])
+
+    together = [replace(frames[0], pixels=bytes([5]) * 40)]
+    larger = enlarge_sprite(frames, scale, scale2x, shadow=SHADOW)
+
+    assert drawn(larger[0]) | drawn(larger[1]) == drawn(enlarge_sprite(together, scale, scale2x)[0])
+
+
+@pytest.mark.parametrize("scale", [2, 4])
+def test_a_drawing_and_its_shadow_meet_alike_however_the_file_crops_them(scale: int) -> None:
+    chance = random.Random(7)  # noqa: S311 - only reproducible
+    for _ in range(40):
+        rows = ["".join(chance.choice("5...55") for _ in range(6)) for _ in range(5)]
+        frames = with_shadow(*rows)
+        if not drawn(frames[0]) or not drawn(frames[1]):
+            continue
+
+        larger = [
+            enlarge_sprite(its, scale, scale2x, shadow=SHADOW) for its in (frames, [*map(trimmed, frames)])
+        ]
+
+        assert [drawn(f) for f in larger[0]] == [drawn(f) for f in larger[1]]
+
+
+def test_a_hole_takes_the_entry_beside_it_that_the_upscaler_chose() -> None:
+    """The nearest one in its row, or else in its column, or across, or the classic one, if there is none."""
+    frames = with_shadow("55..", "5...")
+    chosen = {(0, 0): 6, (0, 1): 7, (1, 0): 8}
+
+    def corner(*kept: tuple[int, int]) -> Upscaler:
+        """Draws only these pixels of the classic one at the right end of the upper row."""
+
+        def upscale(pictures: Sequence[Picture], scale: int) -> list[bytes]:
+            body, shadow = (bytearray(e) for e in repeated(pictures, scale))
+            across = pictures[0].width * scale
+            left, top = 2 * scale, scale  # Behind the rim and the first classic pixel.
+            for y in range(scale):
+                for x in range(scale):
+                    entry = chosen[y, x] if (y, x) in kept else 0
+                    body[(top + y) * across + left + x] = entry
+            return [bytes(body), bytes(shadow)]
+
+        return upscale
+
+    def at_corner(*kept: tuple[int, int]) -> int:
+        frame = enlarge_sprite(frames, 2, corner(*kept), shadow=SHADOW)[0]
+        return frame.pixels[1 * frame.width + 3]
+
+    assert at_corner((0, 0), (0, 1), (1, 0)) == 8
+    assert at_corner((0, 0), (0, 1)) == 7
+    assert at_corner((0, 0)) == 6
+    assert at_corner() == 5
+
+
+def test_a_drawing_away_from_its_shadow_keeps_its_rounded_outline() -> None:
+    body = ShpFrame(20, 7, 1, 1, 8, 5, art(*CORNERS[2]))
+    shadow = replace(body, x=11, pixels=body.pixels.replace(b"\5", b"\1"))
+
+    assert (
+        enlarge_sprite([body, shadow], 2, scale2x, shadow=SHADOW)[0] == enlarge_sprite([body], 2, scale2x)[0]
+    )
+
+
+@pytest.mark.parametrize("shadow", [set(), {2}])
+def test_only_frames_in_the_shadows_entries_are_shadows(shadow: set[int]) -> None:
+    """Any other frame keeps the outline that it has alone."""
+    frames = with_shadow(*CORNERS[0])
+
+    alone = [enlarge_sprite([frame], 2, scale2x)[0] for frame in frames]
+
+    assert enlarge_sprite(frames, 2, scale2x, shadow=shadow) == alone
+
+
+def test_a_sprite_of_an_odd_number_of_frames_has_no_shadows() -> None:
+    body, shadow = with_shadow(*CORNERS[0])
+    frames = [body, shadow, shadow]
+
+    alone = [enlarge_sprite([frame], 2, scale2x)[0] for frame in frames]
+
+    assert enlarge_sprite(frames, 2, scale2x, shadow=SHADOW) == alone
+
+
+def test_an_empty_frame_beside_a_shadow_stays_empty() -> None:
+    body, shadow = with_shadow(*CORNERS[0])
+    empty = ShpFrame(12, 9, 0, 0, 0, 0, b"")
+
+    larger = enlarge_sprite([empty, body, shadow, empty], 2, scale2x, shadow=SHADOW)
+
+    assert [bool(drawn(f)) for f in larger] == [False, True, True, False]
 
 
 # Templates -------------------------------------------------------------------
