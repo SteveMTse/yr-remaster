@@ -491,6 +491,14 @@ def test_a_type_with_an_actor_but_no_section_is_skipped_quietly() -> None:
     assert summary.unmatched_types == 0
 
 
+# What a warhead without a spread gives a blast of ours: its whole damage to what it hits alone.
+NO_SPREAD = {
+    "Range": "0, 0c96",
+    "Falloff": "100, 100",
+    "DamageCalculationType": "HitShape",
+}
+
+
 def test_weapons() -> None:
     _, weapon_tree, summary = _import()
     assert weapon_tree["TGUN"] == {
@@ -505,6 +513,7 @@ def test_weapons() -> None:
                 "None": "100", "Flak": "85", "Plate": "65", "Light": "45", "Medium": "30", "Heavy": "20",
                 "Wood": "70", "Steel": "55", "Concrete": "35", "Drone": "100", "Rocket": "90",
             },
+            **NO_SPREAD,
             },
         ),
     }  # fmt: skip
@@ -520,10 +529,11 @@ def test_values_and_changes_are_counted() -> None:
     _, _, summary = _import()
     # tinfantry: 5 values, only HP (100 -> 123) changes. tpet: HP, unchanged. tcrawler: HP, Mobile Speed and
     # TurnSpeed, Turreted TurnSpeed, Armor; only Mobile's TurnSpeed (24) is already there.
-    # TGUN: ReloadDelay (unchanged), Range, Damage, 11 Versus (Heavy unchanged) and InvalidTargets.
+    # TGUN: ReloadDelay (unchanged), Range, Damage, 11 Versus (Heavy unchanged), InvalidTargets
+    # and the blast's Range, Falloff and DamageCalculationType.
     # TMend: ReloadDelay and Damage. TPair: ReloadDelay.
-    assert summary.values == 5 + 1 + 5 + 15 + 2 + 1
-    assert summary.changed == 1 + 0 + 4 + 13 + 2 + 1
+    assert summary.values == 5 + 1 + 5 + 18 + 2 + 1
+    assert summary.changed == 1 + 0 + 4 + 16 + 2 + 1
 
 
 def test_a_bad_verses_line_keeps_the_versus() -> None:
@@ -623,7 +633,7 @@ def test_main_writes_both_files(tmp_path: pathlib.Path, capsys: pytest.CaptureFi
     assert "\tReloadDelay: 17\n" in weapons_text
     assert "\tWarhead@1Dam: SpreadDamage\n\t\tDamage: 27\n" in weapons_text
     out = capsys.readouterr().out.splitlines()
-    assert out[0] == "3 actors and 3 weapons: 29 values, 21 differ from the hand-written rules"
+    assert out[0] == "3 actors and 3 weapons: 32 values, 24 differ from the hand-written rules"
     assert out[2] == "0 spawners' loads, 0 missiles' flights and 0 gattlings' stages"
     assert out[3] == "0 controllers' holds, 0 controllers' overloads and 0 templates that flags give"
     assert out[4] == "0 carriers' power for each occupant"
@@ -692,7 +702,7 @@ def test_a_type_in_two_lists_is_imported_once() -> None:
     rules = RULES.replace("[VehicleTypes]\n1=TCRAWLER\n", "[VehicleTypes]\n1=TCRAWLER\n3=TINFANTRY\n")
     _, _, summary = _import(rules)
     assert summary.actors == 3
-    assert summary.values == 29
+    assert summary.values == 32
 
 
 def test_main_runs_the_engine_for_the_index(
@@ -2235,8 +2245,8 @@ def test_a_missile_whose_type_is_missing_is_reported() -> None:
     _, _, summary = _import_missile_rules()
     assert "[General] DMislType: missing" in summary.kept
     assert "[General] CMislType: missing" in summary.kept
-    assert summary.unmatched_weapons == 7, (
-        "the later missiles' two weapons each, the dominator's blast and Ivan's two bombs"
+    assert summary.unmatched_weapons == 8, (
+        "the later missiles' two weapons each, the dominator's blast, the storm's bolt and Ivan's two bombs"
     )
 
 
@@ -2276,13 +2286,13 @@ def test_a_missile_weapon_takes_its_launcher_section_and_its_warhead() -> None:
         "ReloadDelay": "300",
         "Range": "20c0",
         "MinRange": "4c512",
-        "Warhead@1Dam": ("SpreadDamage", {"Damage": "260", "Versus": _TWH_VERSES}),
+        "Warhead@1Dam": ("SpreadDamage", {"Damage": "260", "Versus": _TWH_VERSES, **NO_SPREAD}),
     }  # fmt: skip
     assert weapon_tree["V3RocketE"] == {
         "ReloadDelay": "300",
         "Range": "20c0",
         "MinRange": "4c512",
-        "Warhead@1Dam": ("SpreadDamage", {"Damage": "330", "Versus": _TEWH_VERSES}),
+        "Warhead@1Dam": ("SpreadDamage", {"Damage": "330", "Versus": _TEWH_VERSES, **NO_SPREAD}),
     }  # fmt: skip
     assert summary.weapons == 2
 
@@ -2307,8 +2317,8 @@ def test_a_missile_without_combat_damage_keeps_the_versus() -> None:
     assert weapon_tree["V3Rocket"]["Warhead@1Dam"][1] == {"Damage": "260"}
     assert weapon_tree["V3RocketE"]["Warhead@1Dam"][1] == {"Damage": "330"}
     assert [entry for entry in summary.kept if "V3" in entry] == [
-        "V3Rocket: the files name no warhead, so it keeps its hand-written Versus",
-        "V3RocketE: the files name no warhead, so it keeps its hand-written Versus",
+        "V3Rocket: the files name no warhead, so it keeps its hand-written blast",
+        "V3RocketE: the files name no warhead, so it keeps its hand-written blast",
     ]
     # The reveal's camera, the bonuses of the tank bunker and of garrisons and Ivan's bomb read [CombatDamage]
     # too, and report its absence for their own traits.

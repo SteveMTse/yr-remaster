@@ -224,7 +224,7 @@ here, and which types his files make immune or safe from berserk units is the im
 - **`caos`** (`rules/yuri-vehicles.yaml`) and its weapon `ChaosAttack`, the name the
   importer matches (`weapons/psychic.yaml`): `AreaFire`, a `Berserk` warhead and the gas's
   `CreateEffect`; the deploy as above, both in `rules/frozen.yaml` where the freeze lint
-  asks. Its spread and falloff are placeholders until M5, as the dominator's are.
+  asks. Its spread and falloff come from the import too, since M5 ([blasts.md](blasts.md)).
 - **Importer** (`tools/import/ini_mapping.toml`, a block of M4g's): `Berserk` joins the
   damage warheads, so that the gas takes its weapon's damage as its time and its
   warhead's Verses; a second `ImmuneToPsionics` removal takes `Berserkable`, its

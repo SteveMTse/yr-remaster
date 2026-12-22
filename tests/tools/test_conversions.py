@@ -268,6 +268,8 @@ def test_conversions_by_name() -> None:
     """The mapping table may name exactly these conversions."""
     assert set(c.CONVERSIONS) == {
         "integer",
+        "count",
+        "prone_type",
         "cells",
         "sight",
         "frames",

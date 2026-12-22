@@ -9,6 +9,11 @@
 ^LowBridge:
 	TargetableByArmor:
 
+# A tree is a building to the engine. By this type, shrapnel tells it from a real one (docs/design/blasts.md, D-150).
+^Tree:
+	Targetable:
+		TargetTypes: Ground, Wall, DetonateAttack, Tree
+
 # A vehicle the original never promotes (Trainable=no), so it has none of the experience upstream's vehicles gain
 # and nothing that experience grants.
 ^UntrainableVehicle:
@@ -105,6 +110,31 @@
 
 ^Infantry:
 	Inherits@erasable: ^Erasable
+	# The share of a hit that a soldier takes lying down. The import names one of these for each weapon, and refuses
+	# a share that isn't among them (docs/design/blasts.md, D-149).
+	TakeCover:
+		DamageModifiers:
+			Prone0Percent: 0
+			Prone10Percent: 10
+			Prone20Percent: 20
+			Prone30Percent: 30
+			Prone40Percent: 40
+			Prone50Percent: 50
+			Prone60Percent: 60
+			Prone70Percent: 70
+			Prone80Percent: 80
+			Prone90Percent: 90
+			Prone100Percent: 100
+			Prone110Percent: 110
+			Prone120Percent: 120
+			Prone130Percent: 130
+			Prone140Percent: 140
+			Prone150Percent: 150
+			Prone160Percent: 160
+			Prone170Percent: 170
+			Prone180Percent: 180
+			Prone190Percent: 190
+			Prone200Percent: 200
 	Inherits@berserk: ^Berserkable
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:

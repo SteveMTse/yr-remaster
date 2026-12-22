@@ -228,6 +228,15 @@ parser, and our tools stay dependency-free.
   warhead's `Versus`. A weapon with no damage warhead, or more than one, keeps its
   hand-written values. `MinimumRange` → `MinRange` for every weapon with the key, so the
   weapons that have one, the landed siege chopper's shell among them, gain the original's.
+- **Blasts** (D-149, `design/blasts.md`): `CellSpread` and `PercentAtMax` → the `Range` and
+  `Falloff` of a damage warhead of a type that `spread_warheads` lists, and `ProneDamage` → its
+  `Prone<N>Percent` damage type. They go wherever the Verses go: into the weapons with a section
+  of their own, a missile's, the engine's and those of `[[general_weapon]]` rows. A missing key
+  has the original's default: no spread, and the whole damage.
+- **Shrapnel** (`[[shrapnel]]`, D-150): the projectile that a `weapon`'s section names gives in
+  `ShrapnelWeapon` the weapon whose values ours, `thrown`, takes, and in `ShrapnelCount` the
+  `Count` of the thrower's `Shrapnel` warhead. An earlier row may fill the thrower. A count
+  below one, for which the original has rules of its own, is kept and reported.
 - **Ammunition**: `Ammo` → `AmmoPool.Ammo`, for every actor with the key: Boris's strike
   plane, and the aircraft whose `AmmoPool` upstream wrote by hand, which give way to the
   original's.
@@ -423,8 +432,8 @@ parser, and our tools stay dependency-free.
   our `IvanDeath`, which would else inherit the bomb's.
 - **A weapon of the engine's own** (`[[engine_weapon]]`, D-192, `design/mission-player.md`): the files
   say nothing of the blast with which a mission's trigger hurts what is at a place, but have the
-  warhead that the engine fires it with. A row names our weapon and that warhead, whose Verses,
-  `CellSpread` and `PercentAtMax` our weapon takes; its damage is the engine's and hand-written.
+  warhead that the engine fires it with. A row names our weapon and that warhead, whose Verses
+  and blast our weapon takes; its damage is the engine's and hand-written.
 - **A vehicle's bonuses in a tank bunker** (`[[general]]`, `[[range_bonus]]`, `[[removal]]`, D-104,
   `design/tank-bunker.md`): `[CombatDamage]` gives every vehicle the same three. A `[[general]]` row
   may name such a `section` (D-096): `BunkerDamageMultiplier` goes to the `Modifier` of each

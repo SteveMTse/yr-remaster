@@ -1,0 +1,67 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Blasts
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Allies: Friend
+		Enemies: Enemy
+	PlayerReference@Friend:
+		Name: Friend
+		Faction: america
+		Color: E0C030
+		Allies: Tester
+		Enemies: Enemy
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: russia
+		Color: FE1100
+		Enemies: Tester, Friend
+
+Actors:
+	BlastedPlant: gapowr
+		Owner: Enemy
+		Location: 82,6
+	SparedPlant: gapowr
+		Owner: Enemy
+		Location: 74,14
+	SparedYard: nayard
+		Owner: Enemy
+		Location: 72,44
+
+Rules: yr|rules/test-map.yaml, rules.yaml
+
+Weapons: weapons.yaml

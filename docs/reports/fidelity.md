@@ -18,17 +18,17 @@ committed (D-130).
 
 | Verdict | Findings |
 | --- | --- |
-| match | 7687 |
-| explained | 1171 |
+| match | 11120 |
+| explained | 1159 |
 
 ### Explained, by the verdict each replaced
 
 | Was | Findings |
 | --- | --- |
-| left-out | 174 |
-| unapplied | 202 |
-| unmatched | 279 |
-| unconverted | 14 |
-| unmapped | 502 |
+| left-out | 228 |
+| unapplied | 269 |
+| unmatched | 149 |
+| unconverted | 15 |
+| unmapped | 498 |
 
 Findings needing a fix or an explanation: 0.

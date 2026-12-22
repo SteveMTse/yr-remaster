@@ -1,0 +1,27 @@
+# The demolition truck's bomb is one blast, whose numbers the import gives (docs/design/blasts.md, D-149). Upstream's
+# has three more, each a moment later and wider.
+demobomb:
+	-Warhead@4Dam_areanuke1:
+	-Warhead@7Dam_areanuke2:
+	-Warhead@9Dam_areanuke3:
+
+# What a plane does as it crashes is upstream's still, as the original has it fire a weapon of its own then. It inherits
+# the Kirov's blast, which the import changes.
+PlaneExplode:
+	Warhead@2Dam: SpreadDamage
+		Range: 0, 426, 852, 1278, 1704, 2130, 2556
+		Falloff: 1000, 368, 135, 50, 18, 7, 0
+		DamageCalculationType: HitShape
+		DamageTypes: Prone50Percent, TriggerProne, ExplosionDeath
+		Versus:
+			None: 100
+			Flak: 100
+			Plate: 100
+			Light: 100
+			Medium: 100
+			Heavy: 100
+			Wood: 100
+			Steel: 100
+			Concrete: 100
+			Drone: 100
+			Rocket: 100

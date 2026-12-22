@@ -2616,6 +2616,36 @@ at all and stops its units; a base builder of our own, a thousand lines for one 
 Consequences: a bot may have no miner deployed for a while and still build on. The test map `yuri-bot`
 plays it.
 
+## D-149 — A blast reaches, falls off and spares the lying as the game's files say (2026-12-21, M5)
+Context: upstream typed how far each blast reaches and how it falls off, and measures from a unit's
+outline, so every blast reached further than its rules said. Its soldiers knew three shares for lying
+down.
+Decision: the import fills the two steps of every warhead that spreads from `CellSpread` and
+`PercentAtMax`, and measures to where a unit stands or to a building's nearest cell, as the original
+does. A shot without a spread, or with one shorter than between two soldiers in a cell, does its whole
+damage to what it hits, which the outline still says. `ProneDamage` becomes one of twenty-one
+damage types that every soldier knows. Missiles with a spread fly on into their target, where the
+engine's go off up to 298 units short of it.
+Rejected: keeping the outlines and cutting every reach by as much, since units have several outlines
+and a reach below their size couldn't be written; distances from the centre of a building, whose corner
+a shot could then miss; and measuring a shot without a spread to where a unit stands, since a shell
+would miss a tank on the move, and a shot that a wall stops the wall.
+Consequences: a shot without a spread spares the soldier beside the one it hits. What is in the air
+counts its whole distance, where the original halves it. A new missile needs a `CloseEnough` that fits
+its speed and its targets' (`design/blasts.md`).
+
+## D-150 — Prism beams and elite Tesla bolts throw shrapnel (2026-12-21, M5)
+Context: the original's prism beam breaks up where it hits and goes on to what is around, and an elite
+Tesla bolt leaps on. Upstream gave the beam a wide blast, which harmed the firer's own side too, and the
+bolts nothing.
+Decision: a warhead of ours, `Shrapnel`, throws a number of shots of another weapon from where it hits:
+one at each unit or building in reach that is neither the firer's nor an ally's, the nearest first, the
+rest at random cells within two. A `[[shrapnel]]` row of the import gives the weapon thrown and the
+number. An elite beam's shards break up once more. A hit on a building or a wall throws none.
+Rejected: the engine's `FireCluster`, which fires at a fixed pattern of cells and looks for nobody.
+Consequences: a prism tank is no danger to its own side but for the shots left over, as in the original.
+What was just hit isn't shot at again, for which no source says how the original does it.
+
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say
 what happens, nearly all of it in numbers. PLAN's step 5 of M7 has a local model translate

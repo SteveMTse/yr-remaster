@@ -31,6 +31,9 @@ ENGINE_BUILD_DURATION = 60
 # faster.
 MAX_FACTORIES = 7
 HUNDRED_PERCENT = 100
+# The shares of a hit that our soldiers know to take lying down: every tenth up to the double of it.
+PRONE_STEP = 10
+MOST_PRONE_SHARE = 200
 # WAngle steps in a right angle: the original's pitches are fractions of one.
 QUARTER_TURN = 256
 # The lowest jumpjet height, in leptons, that ModEnc doesn't call void.
@@ -186,6 +189,26 @@ def percent(text: str) -> int:
     if percent_match is not None:
         return int(percent_match.group(1))
     return (fixed(stripped) * 100 + FIXED_ONE // 2) // FIXED_ONE
+
+
+def count(text: str) -> str:
+    """Read how many of something there are: at least one."""
+    value = integer(text)
+    if value < 1:
+        raise ConversionError(f"not a count of at least 1: {text!r}")
+    return str(value)
+
+
+def prone_type(text: str) -> str:
+    """Read the share of a hit that a soldier takes lying down as the damage type that ours knows it by.
+
+    Our soldiers know every tenth from nothing to MOST_PRONE_SHARE percent (docs/design/blasts.md); a damage
+    type they don't know would count as the whole.
+    """
+    share = percent(text)
+    if share % PRONE_STEP != 0 or not 0 <= share <= MOST_PRONE_SHARE:
+        raise ConversionError(f"not a tenth from 0 to {MOST_PRONE_SHARE} %: {text!r}")
+    return f"Prone{share}Percent"
 
 
 def whole_percent(text: str) -> int:
@@ -606,6 +629,8 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "armor": armor,
     "minutes": _minutes_yaml,
     "percent": _percent_yaml,
+    "count": count,
+    "prone_type": prone_type,
     "reciprocal_percent": _reciprocal_percent_yaml,
     "whole_percent": _whole_percent_yaml,
     "build_pace": _build_pace_yaml,
