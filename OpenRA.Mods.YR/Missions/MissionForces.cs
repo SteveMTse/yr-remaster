@@ -22,9 +22,11 @@ namespace OpenRA.Mods.YR.Missions
 		Vehicles = 1 << 1,
 		Ships = 1 << 2,
 		Aircraft = 1 << 3,
+		Units = Infantry | Vehicles | Ships | Aircraft,
 		Buildings = 1 << 4,
 
 		/// <summary>The buildings that make units, each of which is one of <see cref="Buildings"/> as well.</summary>
-		Factories = 1 << 5
+		Factories = 1 << 5,
+		All = Units | Buildings | Factories
 	}
 }

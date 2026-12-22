@@ -50,7 +50,6 @@ FIELDS = {
     **dict.fromkeys(("global", "local"), "Variable"),
     "frames": "Ticks",
     "mission": "Posture",
-    "radar-event": "Kind",
     "rectangle": "Bounds",
     "superweapon": "Power",
     "tech-level": "Level",

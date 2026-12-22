@@ -25,6 +25,7 @@ alternatives didn't work.
 | `0050-rest-on-movement-layer.patch` | Keeps a unit on a movement layer above the ground, such as the deck of a high bridge, at that layer's height when it comes to rest or is created there, where upstream drops it to the ground beneath, and has the engine take it for a unit on the ground, so that it crushes and is crushed | D-136 |
 | `0051-support-power-fine-scan.patch` | Has a bot look for a support power's target in the square of the map where it has found one, where it looked at another part of an isometric map | D-146 |
 | `0052-bot-counts-mobile-refineries.patch` | Lets a bot count a refinery that isn't a building, such as a slave miner on the drive, instead of ordering one after the other | D-148 |
+| `0070-support-power-charge.patch` | Lets a mod set what a support power still has to charge and how long it takes, as the triggers of the original's missions do | D-191 |
 | `0110-macos-host-exit-code.patch` | Has the macOS host return the game's exit code, so that the launcher offers the logs after a fatal error | D-243 |
 
 `fetch-engine.sh` applies every `*.patch` here, in name order, right after it extracts

@@ -15,6 +15,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class SetTimerAction : MissionAction
 	{
 		[FieldLoader.Require]
+		[Desc("How many seconds it counts down.")]
 		public readonly int Seconds = 0;
 
 		public override void Run(MissionTrigger trigger, in MissionMoment moment)
@@ -38,6 +39,20 @@ namespace OpenRA.Mods.YR.Missions
 		public override void Run(MissionTrigger trigger, in MissionMoment moment)
 		{
 			trigger.State.Countdown.Stop();
+		}
+	}
+
+	[Desc("Sets the text that stands beside the countdown on the player's screen.")]
+	public sealed class TimerTextAction : MissionAction
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.Text)]
+		[Desc("Its key.")]
+		public readonly string Text = null;
+
+		public override void Run(MissionTrigger trigger, in MissionMoment moment)
+		{
+			trigger.Mission.View.CountdownText = Text;
 		}
 	}
 }

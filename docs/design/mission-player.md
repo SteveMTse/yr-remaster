@@ -17,7 +17,7 @@ sense, checked in private.
 | `map.yaml`, `map.bin` | the terrain, the players, every placed object under its own name | `--import-mission` |
 | `triggers.yaml` | waypoints, variables, tags, triggers, teams, scripts, AI triggers and the houses' plans | `mission_data.py` |
 | `rules.yaml` | what the map changes of the rules for itself | `rules_from_ini.py`, given the map |
-| `mission.yaml`, `<id>.lua` | our part: objectives by string ID, and what must differ from the original | copied from `mods/yr/missions/<id>/` |
+| `mission.yaml`, `<id>.lua` | our part: the goals, by string ID, and what must differ from the original | copied from `mods/yr/missions/<id>/` |
 
 Only the last row is in git. It names strings, triggers and objects by ID and holds no number of the original's. The
 texts that a mission shows need no file: the mod loads the player's whole string table.
@@ -35,7 +35,10 @@ skirmish traits away.
 | `MissionHouses` | the world | holds every house's plan: its base, whether it produces, its AI triggers; builds and replaces what the plan asks for |
 | `MissionActor` | every unit and building | says what the actor counts as, keeps its tag and its team, and tells both what happens to it |
 | `MissionPosture` | every unit that moves | what the unit does while nobody orders it about |
-| `MissionObjectives`, `LuaScript` | the engine's | objectives, and the mission's own script |
+| `MissionGoals` | the world | gives the player the mission's goals, notes those that are reached, and ends the mission |
+| `MissionView` | the world | does with the player's screen what the mission asks: moves the camera, takes no input, darkens the radar, says what the countdown counts to |
+| `ChronoScreen` | the world | takes the colour out of the player's view and lets it come back |
+| `MissionObjectives`, `LuaScript` | the engine's | the player's objectives, and the mission's own script |
 
 The plans are on the world and not on each player because a map's rules change every player alike. `MissionTriggers`
 ticks before `MissionTeams`, and that before `MissionHouses`, so what a trigger starts begins in the same tick.
@@ -143,16 +146,16 @@ trigger's.
 | | `MakeEnemy` (`House`) | its house and the one named are enemies |
 | | `ProductionBegins`, `AITriggersBegin`, `AITriggersStop` (`House`) | the house's plan (below) starts or stops |
 | | `DestroyAllOf`, `DestroyBuildingsOf`, `DestroyLandUnitsOf`, `DestroyNavalUnitsOf` (`House`) | kills them; aircraft go with all |
-| | `CreateBuilding` (`Type`, `Waypoint`) | its house gets the building there, at once |
+| | `CreateBuilding` (`Type`, `Waypoint`) | its house gets the building there, at once, unless another stands there |
 | | `RestoreStartingBuildingsOf` (`House`) | each building that the map gave the house is whole again, or stands again |
 | | `SetBaseCenter`, `SetPreferredTarget` (`Waypoint`), `ClearPreferredTarget` | where its base counts as being; where its superweapons aim |
 | | `SetSuperweaponCharge` (`Power`, `Percent`), `SetSuperweaponRecharge` (`Power`, `Ticks`) | of its house's superweapon |
 | | `SetTechLevelOf` (`Type`, `Level`) | the type can be built, or no longer |
-| | `Cheer` (`House`) | its idle infantry cheers |
+| | `Cheer` (`House`) | those of its infantry cheer who have nothing to do |
 | `CarrierActions.cs` | `ChangeHouse` (`House`), `DestroyAttached`, `SellBuilding`, `EvictOccupiers`, `WakeSelf` | done to every carrier of the trigger's tag |
 | `ViewActions.cs` | `RevealMap`, `ReshroudMap`, `RevealAround`, `RevealZoneOf` (`Waypoint`) | of the player's shroud |
 | | `MoveCamera` (`Speed`, `Waypoint`), `JumpCamera` (`Waypoint`), `LockInput`, `UnlockInput`, `ResizeView` (`Bounds`) | what the player sees and may do |
-| | `FlashBuildings`, `FlashCameo` (`Type`, `Ticks`), `OpenSidebarTab` (`Tab`), `RadarEvent` (`Kind`, `Waypoint`), `BlackoutRadar` (`Ticks`), `ChronoScreen` (`Ticks`) | to the player alone |
+| | `FlashBuildings`, `FlashCameo` (`Type`, `Ticks`), `OpenSidebarTab` (`Tab`), `RadarEvent` (`Waypoint`), `BlackoutRadar` (`Ticks`), `ChronoScreen` (`Ticks`) | to the player alone |
 | `MediaActions.cs` | `ShowText` (`Text`), `PlaySpeech` (`Speech`), `PlaySound` (`Sound`), `PlaySoundAt` (`Sound`, `Waypoint`), `StopSoundsAt` (`Waypoint`) | to the player alone |
 | | `PlayMovie`, `PlayMovieInGame`, `PlayMoviePaused` (`Movie`) | nothing until M14 decides about movies |
 | `EffectActions.cs` | `PlayAnimation` (`Animation`, `Waypoint`), `Explosion` (`Weapon`, `Waypoint`), `Damage100` (`Waypoint`), `CreateCrate` (`Crate`, `Waypoint`), `ClearSmudges` | in the world |
@@ -160,7 +163,58 @@ trigger's.
 **Who may do what.** An action that changes the world runs the same on every machine. One that only the player notices
 (a sound, the camera, a flash) may look at the local player, and then may not touch the world or `SharedRandom`.
 
-**Winning** completes every objective of the player's that is still open, and **losing** fails the first required one.
+## The goals and the end
+
+The original's maps hold no objectives: a mission tells the player what to do by the texts that it shows, and its win
+and its loss are actions. The engine's list of objectives, which the menu shows, needs them all the same, and the
+engine ends a game by them. So each mission gets a list of ours, the **goals**, in `mission.yaml`:
+
+```yaml
+World:
+	MissionGoals:
+		Goals:
+			base:
+				Text: MISSION-Something
+				ReachedBy: 01000005
+			rescue:
+				Text: yr-goal-something
+				IsRequired: false
+				GivenBy: 01000011
+				ReachedBy: 01000012, 01000013
+```
+
+- `Text` is the key of a text: the player's own, or one of ours where the original has none.
+- A goal comes with the first of the triggers in `GivenBy` that springs, and without any at the start. One that is
+  required must be there from the start, or the engine would know nothing by which to lose the mission.
+- It is reached with the first in `ReachedBy`, and without any with the win.
+- **The last required goal that is open is never closed before the win**, as the engine would end the game there and
+  then. It is looked at again whenever a trigger springs, since the next goal may have come by then.
+- **Winning** closes every goal that the player has, but for an optional one that no trigger showed to be reached.
+  **Losing** fails the first required one that is open, which is enough for the engine.
+- Then nothing springs any more, and no time goes by for the mission. The action's trigger still runs the rest of its
+  actions, which may show a last text. The engine plays on for a moment and shows the outcome, as after any game.
+
+## The player's screen
+
+What a mission does with the screen is the player's own: it never reaches the simulation, and a replay shows it without
+keeping its viewer from anything.
+
+- **The camera** jumps to a waypoint, or glides there in a straight line at a steady speed. It moves with every frame
+  and not only with every tick, or it would stutter.
+- **Locked input** leaves the player to watch. A widget in front of the world's controllers and the sidebar
+  (`MissionViewWidget`) takes the mouse and the keys before they do. It leaves the menu's key, so that nobody is shut
+  in, and the keys of the music, the sound and the screenshots. What the mouse holds already, such as a frame that is
+  being drawn around units, may finish. A mission that is over locks no one out.
+- **The radar** stays dark for so many ticks, as it does without power.
+- **The countdown** stands where the engine shows a mission's text, and beside it the text that `TimerText` named. So a
+  mission's own script leaves that text alone.
+- **The chronosphere's screen** is the engine's own effect, which our world has for nothing else.
+- **The radar points out** the place of a radar event with the ring that the engine has for such things. The original
+  has a kind for each event and a look for each kind; ours all look alike, so the import drops the kind.
+- **Speeches** are spoken one after the other, as two at once would drown each other. **Sounds** play at once. One that
+  the original loops goes on at its place, a file of its list after another with a pause in between, until `StopSoundsAt`
+  names that place. `MissionSounds` knows both by the original's names, and the files, the loudness and the pauses of
+  each come from the player's own lists.
 
 ## Teams
 
@@ -271,7 +325,10 @@ the countdown to the sync hash.
 Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 
 - `MissionState`: the mission apart from the world. `Now`, `Random`, `Locals`, `Globals`, `Countdown`, `Tag(id)`,
-  `Trigger(id)` (null where the difficulty lacks it), `Raise(tag, moment)`, `RaiseWithAll(moment)`, `Tick()`.
+  `Trigger(id)` (null where the difficulty lacks it), `Raise(tag, moment)`, `RaiseWithAll(moment)`, `Tick()`; `Sprung`,
+  an event raised before a trigger's actions run; `End()`, `IsOver`.
+- `MissionGoals`: `End(isWon)`. `MissionGoalBook` is its logic apart from the world: `Note(trigger)`, `Win()`,
+  `FirstOpen`.
 - `MissionMoment`, a read-only structure: `Occurrence`, `Carrier` (the actor, or null for a cell), `Source` (who did it,
   or null), `SourceOwner` (kept apart, as the source may be dead or have changed hands). The tick's look is
   `Occurrence.None`.
@@ -281,7 +338,13 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
   moment)`.
 - `MissionTag`: `Info`, its triggers, its carriers; `Attach(actor)`, `Detach(actor)`.
 - `MissionTriggers`: `State`, `Census`, `Human` (the player's house), `House(name)`, `Means(name, player)`,
-  `Waypoint(number)`.
+  `Waypoint(number)`; the traits beside it, `Teams`, `Houses`, `Goals` and `View`, for the actions.
+- `MissionView`: `JumpTo(cell)`, `GlideTo(cell, speed)`, `LockInput()`, `UnlockInput()`, `BlackOutRadar(ticks)`,
+  `CountdownText`. `CameraGlide` is a move of the camera apart from the world: `Tick()`, `PositionAfter(part)`,
+  `IsOver`. `ChronoScreen`: `Play(ticks)`.
+- `MissionHouses`: `Of(player)`, `BaseCenter(player)` (null without a base), `Enemy(player)` (null without one).
+- `MissionHouse`, what `Of` gives: `Player`, `Info`, and what the triggers change: `Produces`, `MakesTeams`,
+  `BaseCenter`, `PreferredTarget`.
 - `MissionStep`: `Begin(team)`, `IsDone(team)`, `OnJoined(team, member)`, `OnAttacked(team, member, attacker)`.
   `MemberStep` gives each member a part, in `Act(team, member)`, and is done once nobody is at one any more.
 - `MissionTeam`: `Info`, `Owner`, `State`, `Teams` (the trait), `Members`, `Lacking`, `JumpTo(line)`, `Succeed()`,
@@ -293,7 +356,7 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 - `ClickOrders.Give(actor, target)`: the order that a player's click would give.
 - `MissionUnit`, an actor's init in the map: its first `Posture`, its `Group` and whether it `IsRecruited`.
 - For scripts, a global `Mission`: `OnSprung(trigger, func)`, `Force(trigger)`, `Enable`, `Disable`, `Local(n)`,
-  `SetLocal(n, value)`, `Waypoint(n)`, `Goal(string ID, trigger)`.
+  `SetLocal(n, value)`, `Waypoint(n)`.
 
 ## From the dump to `triggers.yaml`
 
@@ -398,7 +461,6 @@ their names or in what they hold:
 | `frames` | `Ticks` | the number |
 | `time` | `Tenths` | the number |
 | `tech-level` | `Level` | the number |
-| `radar-event` | `Kind` | the word |
 | `mission` | `Posture` | the word |
 | `facing` | `Facing` | the angle: 896 for `north`, and 128 less for each step from there by way of `east` |
 | `cell` | `Cell` | the cell, converted |
@@ -548,15 +610,20 @@ importer, as its own comment asks, and ours a subclass of that.
 | An action breaks up a team in the tick that brought it in | its members arrive all the same, in no team | test map |
 | The house of a team is defeated | its teams play on | — |
 | A waypoint lies outside the map | its units arrive on the nearest cell inside | test map |
-| The mission ends while a trigger runs | the rest of its actions still run; nothing springs after | unit test |
+| The mission ends while a trigger runs | the rest of its actions still run; nothing springs after, and the clock and the countdown stand still | unit test |
+| The last required goal is reached before the win | it stays open until the win, or until another is given | unit test |
+| A trigger wins a mission that the player has just given up, or that is lost | nothing: a mission ends once | test map |
 | A saved game is loaded | the same triggers have sprung at the same tick | test map |
+| The input is locked while the player draws a frame, holds a key or has an order's cursor | the frame may finish; the key counts as let go of; the cursor is put away | by hand |
+| The mission ends with the input locked | the player has it back | by hand |
+| The camera is sent on while it still glides | it goes on from where it is | by hand |
 
 ## Tests
 
 The logic that asks the engine for nothing (the order of events, what is remembered, repeats, clocks, the countdown, the
-choice of an AI trigger, a script's lines) has unit tests with made-up events and actions. Three test maps with made-up
-data play the rest, `mission-triggers`, `mission-teams` and `mission-houses`, each with breaks that its cases must
-catch. Then every mission is played to a win and to a loss.
+goals, the choice of an AI trigger, a script's lines) has unit tests with made-up events and actions. Three test maps
+with made-up data play the rest, `mission-triggers`, `mission-teams` and `mission-houses`, each with breaks that its
+cases must catch. Then every mission is played to a win and to a loss.
 
 ## Open questions
 
@@ -566,3 +633,7 @@ Each is checked in play against the original, with what we do until then:
 2. Does enabling an enabled trigger start its clock again? Ours doesn't.
 3. Where exactly does a reinforcement without a transport enter? Ours stands at its waypoint at once.
 4. Does a team whose type ignores attacks fire while it stands? Ours fires at what is in its range.
+5. How fast are the camera's speeds? They count from 0, and no source gives their unit. Each of ours is faster than the
+   one before by an eighth of a cell a tick, and 0 is that fast itself.
+6. What does a looped sound's pause do? ModEnc gives it a meaning only before a sound that plays once. Ours pauses so
+   long between two files of the loop.

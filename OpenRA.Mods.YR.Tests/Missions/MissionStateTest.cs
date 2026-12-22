@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System.Collections.Generic;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Missions;
 using static OpenRA.Mods.YR.Tests.MissionRules;
@@ -117,6 +118,52 @@ namespace OpenRA.Mods.YR.Tests
 			var mission = Play(info);
 			Assert.That(new[] { mission.Locals[2], mission.Locals[3], mission.Locals[5] }, Is.EqualTo(new[] { true, false, true }));
 			Assert.That(new[] { mission.Globals[2], mission.Globals[3] }, Is.EqualTo(new[] { false, true }));
+		}
+
+		[Test]
+		public void WhatSpringsIsToldBeforeItsActionsRun()
+		{
+			var mission = Play(
+				Tag("t", "Always", Trigger("a", "Destroyed", "SetLocal Variable=1, ForceTrigger Trigger=b")),
+				Tag("u", "Once", Trigger("b", "Never", "SetLocal Variable=2")));
+
+			var told = new List<string>();
+			mission.Sprung += trigger => told.Add($"{trigger.Info.Id} {mission.Locals[1]} {mission.Locals[2]}");
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick(2);
+			Assert.That(told, Is.EqualTo(new[] { "a False False", "b True False" }));
+		}
+
+		[Test]
+		public void NothingSpringsOnceTheMissionIsOver()
+		{
+			var mission = Play(
+				Tag("t", "Always",
+					Trigger("a", "Destroyed", "ForceTrigger Trigger=c, SetLocal Variable=1"),
+					Trigger("b", "Destroyed", "SetLocal Variable=2")),
+				Tag("u", "Once", Trigger("c", "Never", "SetLocal Variable=3")),
+				Tag("v", "Once", Trigger("d", "MissionTimeElapsed Seconds=0", "SetLocal Variable=4")));
+
+			// As an action of the first does that wins or loses the mission.
+			mission.Sprung += _ => mission.End();
+			mission.Raise(Occurrence.Destroyed);
+			mission.Tick(2);
+			Assert.That(mission.Springs, Is.EqualTo(1));
+			Assert.That(mission.Locals[1], Is.True, "the trigger that ended it ran to its last action");
+			Assert.That(new[] { mission.Locals[2], mission.Locals[3], mission.Locals[4] }, Has.None.True);
+		}
+
+		[Test]
+		public void TimeStandsStillOnceTheMissionIsOver()
+		{
+			var mission = Play(Tag("t", "Once", Trigger("a", "MissionTimeElapsed Seconds=0", "SetTimer Seconds=2")));
+			mission.Tick(5);
+			var ticksLeft = mission.Countdown.TicksLeft;
+			mission.End();
+			mission.Tick(5);
+			Assert.That(mission.IsOver, Is.True);
+			Assert.That(mission.Now, Is.EqualTo(5));
+			Assert.That(mission.Countdown.TicksLeft, Is.EqualTo(ticksLeft));
 		}
 	}
 }

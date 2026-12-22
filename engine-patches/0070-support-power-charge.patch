@@ -1,0 +1,37 @@
+Lets a mod set what a support power still has to charge, and how long it takes
+to charge (D-191).
+
+A mission's triggers hand a house a superweapon that is nearly charged, or
+change how long one takes, and the mod couldn't do either: both numbers are
+read-only, and counting a power down by calling its Tick does nothing while it
+is out of power, nor can it make a charge longer. A power that is set back
+after it was ready says so again once it is.
+
+diff -ruN a/OpenRA.Mods.Common/Traits/SupportPowers/SupportPowerManager.cs b/OpenRA.Mods.Common/Traits/SupportPowers/SupportPowerManager.cs
+--- a/OpenRA.Mods.Common/Traits/SupportPowers/SupportPowerManager.cs
++++ b/OpenRA.Mods.Common/Traits/SupportPowers/SupportPowerManager.cs
+@@ -145,10 +145,22 @@
+ 		public readonly string Key;
+ 
+ 		public readonly List<SupportPower> Instances = new();
+-		public readonly int TotalTicks;
++		public int TotalTicks { get; set; }
+ 
+ 		protected int remainingSubTicks;
+-		public int RemainingTicks => remainingSubTicks / 100;
++		public int RemainingTicks
++		{
++			get => remainingSubTicks / 100;
++			set
++			{
++				remainingSubTicks = value * 100;
++
++				// A power that has to charge again says so again once it is ready.
++				if (value > 0)
++					notifiedReady = false;
++			}
++		}
++
+ 		public bool Active { get; private set; }
+ 		public bool Disabled =>
+ 			Manager.Self.Owner.WinState == WinState.Lost ||

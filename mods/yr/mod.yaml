@@ -250,6 +250,7 @@ ChromeLayout:
 	common|chrome/gamesave-loading.yaml
 	common|chrome/ingame-debuginfo.yaml
 	common|chrome/text-notifications.yaml
+	yr|chrome/mission.yaml
 
 Weapons:
 	ra2|weapons/bullets.yaml
@@ -305,6 +306,7 @@ FluentMessages:
 	ra2|fluent/assetbrowser.ftl
 	ra2|fluent/chrome.ftl
 	ra2|fluent/hotkeys.ftl
+	yr|fluent/chrome.ftl
 	yr|fluent/mod.ftl
 	yr|fluent/rules.ftl
 	imported|game.ftl

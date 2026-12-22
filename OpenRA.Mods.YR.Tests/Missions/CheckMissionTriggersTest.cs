@@ -22,6 +22,8 @@ namespace OpenRA.Mods.YR.Tests
 	public class CheckMissionTriggersTest
 	{
 		const string Triggers = @"
+Crates:
+	Money: crate
 Waypoints:
 	4: 10,12
 	5: 20,14
@@ -61,6 +63,8 @@ Types:
 ";
 
 		const string Houses = @"
+Superweapons:
+	Storm: StormPowerInfoOrder
 Houses:
 	Red:
 		Base:
@@ -72,10 +76,29 @@ AITriggers:
 		Teams: G
 ";
 
+		const string Goals = @"
+Goals:
+	Win:
+		Text: goal-win
+	Help:
+		Text: goal-help
+		IsRequired: false
+		GivenBy: A
+		ReachedBy: A
+";
+
+		const string Sounds = @"
+Sounds:
+	Bell:
+		Files: bell.wav
+Speeches:
+	Hello: hello.wav
+";
+
 		static readonly string[] Players = { "Blue", "Red", "Gold", "Grey" };
 
 		/// <summary>What the lint says of the mission on a map of 100 by 100 cells.</summary>
-		static string[] Errors(string triggers, string teams, string houses, params string[] players)
+		static string[] Errors(string triggers, string teams, string houses, string goals, params string[] players)
 		{
 			var map = new MissionMap
 			{
@@ -87,27 +110,30 @@ AITriggers:
 					{ "Waypoint4", ("waypoint", new CPos(10, 12)) }
 				},
 				Contains = cell => cell.X < 100 && cell.Y < 100,
-				IsMissionActor = type => type == "tank" || type == "plant"
+				IsMissionActor = type => type == "tank" || type == "plant",
+				HasText = key => key == "goal-win" || key == "goal-help"
 			};
 
 			var errors = new List<string>();
 			CheckMissionTriggers.Check(errors.Add, map, Load<MissionTriggersInfo>(triggers), Load<MissionTeamsInfo>(teams),
-				Load<MissionHousesInfo>(houses));
+				Load<MissionHousesInfo>(houses), Load<MissionGoalsInfo>(goals), Load<MissionSoundsInfo>(Sounds));
 			return errors.ToArray();
 		}
 
 		/// <summary>What it says once the one place in the mission's data that holds <paramref name="old"/> is changed.</summary>
 		static string[] ErrorsWith(string old, string changed)
 		{
-			var places = new[] { Triggers, Teams, Houses }.Sum(text => text.Split(old).Length - 1);
-			Assert.That(places, Is.EqualTo(1));
-			return Errors(Triggers.Replace(old, changed), Teams.Replace(old, changed), Houses.Replace(old, changed), Players);
+			var texts = new[] { Triggers, Teams, Houses, Goals };
+			Assert.That(texts.Sum(text => text.Split(old).Length - 1), Is.EqualTo(1));
+
+			var changedTexts = texts.Select(text => text.Replace(old, changed)).ToArray();
+			return Errors(changedTexts[0], changedTexts[1], changedTexts[2], changedTexts[3], Players);
 		}
 
 		[Test]
 		public void NothingIsSaidOfAMissionThatHasWhatItNames()
 		{
-			Assert.That(Errors(Triggers, Teams, Houses, Players), Is.Empty);
+			Assert.That(Errors(Triggers, Teams, Houses, Goals, Players), Is.Empty);
 		}
 
 		[TestCase("Cells: 10,12", "Cells: 10,12, 150,3", "Tag T1 is carried by the cell 150,3, which lies outside the map.")]
@@ -138,9 +164,41 @@ AITriggers:
 		[TestCase("Tag: T1", "Tag: T9", "Team G names the tag T9 in Tag, which the mission doesn't have.")]
 		[TestCase("House: Grey", "House: Green", "AI trigger W names the house Green in House, which the mission doesn't have.")]
 		[TestCase("Teams: G", "Teams: G, X", "AI trigger W names the team X in Teams, which the mission doesn't have.")]
+		[TestCase("Text: goal-win", "Text: goal-x", "Goal Win names the text goal-x in Text, which the mission doesn't have.")]
+		[TestCase("GivenBy: A", "GivenBy: A, B", "Goal Help names the trigger B in GivenBy, which the mission doesn't have.")]
+		[TestCase("ReachedBy: A", "ReachedBy: B",
+			"Goal Help names the trigger B in ReachedBy, which the mission doesn't have.")]
 		public void APartThatTheMissionDoesNotHaveIsReported(string old, string changed, string error)
 		{
 			Assert.That(ErrorsWith(old, changed), Is.EqualTo(new[] { error }));
+		}
+
+		[TestCase("SetSuperweaponCharge", "Power: Storm", "Power: Quake", "Percent: 5", "superweapon Quake in Power")]
+		[TestCase("CreateCrate", "Crate: Money", "Crate: Gold", "Waypoint: 4", "crate Gold in Crate")]
+		[TestCase("PlaySoundAt", "Sound: Bell", "Sound: Gong", "Waypoint: 4", "sound Gong in Sound")]
+		[TestCase("PlaySpeech", "Speech: Hello", "Speech: Bye", null, "speech Bye in Speech")]
+		public void WhatAnActionNamesMustBeThere(string action, string known, string unknown, string more, string named)
+		{
+			const string Place = "EnableTrigger\n\t\t\t\t\t\tTrigger: A";
+			string With(string name) => action + "\n\t\t\t\t\t\t" + name + (more == null ? "" : "\n\t\t\t\t\t\t" + more);
+
+			Assert.That(ErrorsWith(Place, With(known)), Is.Empty);
+			Assert.That(ErrorsWith(Place, With(unknown)), Is.EqualTo(new[]
+			{
+				$"Trigger A's action 0, {action}, names the {named}, which the mission doesn't have."
+			}));
+		}
+
+		[Test]
+		public void ATeamThatComesToItsOwnWaypointNeedsOne()
+		{
+			var triggers = Triggers.Replace("EnableTrigger\n\t\t\t\t\t\tTrigger: A", "Reinforce\n\t\t\t\t\t\tTeam: G");
+			Assert.That(Errors(triggers, Teams, Houses, Goals, Players), Is.Empty);
+
+			var teams = Teams.Replace("\t\tWaypoint: 5\n", "");
+			Assert.That(Errors(triggers, teams, Houses, Goals, Players),
+				Is.EqualTo(new[] { "Trigger A's action 0, Reinforce, brings in the team G, which has no waypoint." }));
+			Assert.That(Errors(Triggers, teams, Houses, Goals, Players), Is.Empty);
 		}
 
 		[TestCase("\t\t\t\tHouse: Blue\n", "")]
@@ -200,11 +258,13 @@ AITriggers:
 		[Test]
 		public void ErrorsComeInTheOrderOfTheRules()
 		{
-			Assert.That(Errors(Triggers, Teams, Houses, "Blue", "Gold"), Is.EqualTo(new[]
+			var goals = Goals.Replace("goal-win", "goal-x");
+			Assert.That(Errors(Triggers, Teams, Houses, goals, "Blue", "Gold"), Is.EqualTo(new[]
 			{
 				"Trigger A's event 0, EnteredBy, names the house Red in House, which the mission doesn't have.",
 				"The house Red isn't a player of the map.",
-				"AI trigger W names the house Grey in House, which the mission doesn't have."
+				"AI trigger W names the house Grey in House, which the mission doesn't have.",
+				"Goal Win names the text goal-x in Text, which the mission doesn't have."
 			}));
 		}
 	}

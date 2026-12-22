@@ -11,6 +11,12 @@
 
 namespace OpenRA.Mods.YR.Missions
 {
+	[Desc("Does nothing.")]
+	public sealed class NothingAction : MissionAction
+	{
+		public override void Run(MissionTrigger trigger, in MissionMoment moment) { }
+	}
+
 	/// <summary>
 	/// An action on a trigger, its own or another. One that the mission's difficulty doesn't have is let be.
 	/// </summary>
@@ -18,6 +24,7 @@ namespace OpenRA.Mods.YR.Missions
 	{
 		[FieldLoader.Require]
 		[MissionReference(MissionPart.Trigger)]
+		[Desc("The trigger.")]
 		public readonly string Trigger = null;
 
 		public override void Run(MissionTrigger trigger, in MissionMoment moment)

@@ -13,8 +13,8 @@ using System;
 
 namespace OpenRA.Mods.YR.Missions
 {
-	/// <summary>The things of a mission that its rules refer to by a name, an ID or a number.</summary>
-	public enum MissionPart { House, Trigger, Tag, Team, Script, Waypoint }
+	/// <summary>The things of a mission that its rules refer to by a name, an ID, a number or a key.</summary>
+	public enum MissionPart { House, Trigger, Tag, Team, Script, Waypoint, Superweapon, Crate, Sound, Speech, Text }
 
 	/// <summary>
 	/// Marks a field that names one of a mission's parts, or several, so that the lint can tell when there is none such. A

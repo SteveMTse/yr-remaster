@@ -34,6 +34,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class TimeElapsedEvent : ClockEvent
 	{
 		[FieldLoader.Require]
+		[Desc("How many seconds.")]
 		public readonly int Seconds = 0;
 
 		protected override int Delay(MissionState state)
@@ -47,6 +48,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class RandomDelayEvent : ClockEvent
 	{
 		[FieldLoader.Require]
+		[Desc("How many ticks.")]
 		public readonly int Ticks = 0;
 
 		protected override int Delay(MissionState state)
@@ -68,6 +70,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class MissionTimeElapsedEvent : MissionEvent
 	{
 		[FieldLoader.Require]
+		[Desc("How many seconds.")]
 		public readonly int Seconds = 0;
 
 		public override bool IsMet(MissionTrigger trigger, in MissionMoment moment)

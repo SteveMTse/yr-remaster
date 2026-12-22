@@ -33,6 +33,7 @@ namespace OpenRA.Mods.YR.Missions
 		[FieldLoader.Ignore]
 		public readonly string Id;
 
+		[Desc("How often its triggers spring.")]
 		public readonly MissionRepeat Repeat = MissionRepeat.Once;
 
 		[Desc("The cells that carry the tag.")]
