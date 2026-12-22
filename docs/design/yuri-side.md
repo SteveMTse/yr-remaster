@@ -67,7 +67,7 @@ plant or radar in M4c, so none of its buildings grants `power` or `radar` yet.
 
 Which buildings each type asks for, and which side may build it, follow Wenbo's rules: each
 `Buildable` is written by hand after upstream's pattern and checked against his rules before
-it is committed (D-080). Side-only infantry ask for `~barracks, ~player.yuri`, as M3's do.
+it is committed (D-080). The engineer asks for `~barracks, ~player.yuri`, as M3's do.
 The infantry `yuri`, which upstream's Soviet side trains, moves to the Yuri side.
 
 The lobby's starting units give the country the side's MCV in every class, with the side's
@@ -178,12 +178,12 @@ side's powers ([bots.md](bots.md), D-143), and the units their sounds (D-142).
 
 ## Edge cases
 
-- **A captured Yuri building** grants its own name and its kind's name to its new owner, and
-  the side-only types stay out of the captor's reach, since the player prerequisite follows
+- **A captured Yuri building** grants its own name and its kind's name to its new owner, and a
+  captured barracks, war factory and tech centre make what asks for nothing more than them (D-219).
+  The side's engineer and dogs stay out of the captor's reach, since the player prerequisite follows
   the player's country, and so do the side's buildings, since only the side's yard grants
-  `structures.yuri`; a captured war factory and tech centre build what asks for nothing more
-  than them and the captured barracks (`captured-yuri-barracks`, `captured-yuri-factory`,
-  `captured-soviet-barracks` and `captured-allied-barracks`).
+  `structures.yuri` (`captured-yuri-barracks`, `captured-yuri-factory`, `captured-soviet-barracks`
+  and `captured-allied-barracks`).
 - **The yard destroyed as it unfolds** from the MCV, or **as it packs up** into one: it
   leaves no MCV, and the first no yard either (`killed-deploying`, `killed-packing`).
 - **The hover transport destroyed over water** with infantry aboard: they die with it, as in
@@ -274,11 +274,11 @@ Three maps, each case checked against a break that must fail it:
   Yuri type, the Soviet player holding every building that the Soviet kinds of the side's
   types ask for in upstream's rules, so that only the side's own prerequisites refuse them,
   but for the grinder, the tech centre and the dominator, which ask for Yuri buildings too;
-  the captured barracks both ways, a captured Yuri barracks still refusing the side's other
-  types; and a captured Yuri war factory and tech centre, with which every Yuri building,
-  the MCV, the hover transport and the engineer are still refused, and the light tank, the
-  Mastermind and Yuri Prime, which ask for nothing more than those and the captured
-  barracks, built.
+  the captured barracks both ways, a captured Yuri barracks training the soldiers that ask for
+  it and still refusing the side's other types; and a captured Yuri war factory and tech centre,
+  with which every Yuri building, the MCV, the hover transport and the engineer are still refused,
+  and the light tank, the Mastermind and Yuri Prime, which ask for nothing more than those and the
+  captured barracks, built.
 
 The side has no power plant or radar in M4c, so the maps give the Yuri player another
 side's. Screenshots show the sidebar with its radar insignia, the flag, and the new

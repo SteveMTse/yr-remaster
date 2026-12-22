@@ -11,6 +11,7 @@ World:
 			33: 64,-28
 			40: 112,-28
 			41: 168,-26
+			42: 158,-40
 			50: 66,-6
 			51: 62,-10
 			60: 50,14
@@ -165,6 +166,15 @@ World:
 						Actions:
 							0: AITriggersStop
 								House: Waiter
+			giver-begins:
+				Repeat: Always
+				Triggers:
+					giver-begins:
+						House: Giver
+						Events:
+						Actions:
+							0: AITriggersBegin
+								House: Giver
 			takes-freed:
 				Repeat: Always
 				Triggers:
@@ -271,6 +281,14 @@ World:
 				Triggers:
 					hand-over:
 						House: Owner
+						Events:
+						Actions:
+							0: AllChangeHouse
+								House: Heir
+			warden-gives-all:
+				Triggers:
+					warden-gives-all:
+						House: Warden
 						Events:
 						Actions:
 							0: AllChangeHouse
@@ -411,6 +429,19 @@ World:
 						Waypoint: 32
 					2: Guard
 						Tenths: 9000
+			gives-away:
+				Steps:
+					0: ChangeHouse
+						House: Bystander
+					1: RegisterSuccess
+					2: Guard
+						Tenths: 9000
+			keeps:
+				Steps:
+					0: SetLocal
+						Variable: 43
+					1: Guard
+						Tenths: 9000
 			takes-freed:
 				Steps:
 					0: MoveTo
@@ -500,6 +531,17 @@ World:
 				House: Waiter
 				Members: e2, shk
 				Waypoint: 41
+			gives-away:
+				House: Giver
+				Members: e2
+				Waypoint: 42
+				Script: gives-away
+				Max: 4
+			keeps:
+				House: Giver
+				Members: e2
+				Waypoint: 42
+				Script: keeps
 			takes-freed:
 				House: Waiter
 				Members: e2
@@ -561,6 +603,7 @@ World:
 			Zapper:
 				FiresSuperweapons: true
 			Waiter:
+			Giver:
 			Shifter:
 		AITriggers:
 			defends:
@@ -599,6 +642,25 @@ World:
 				Weight: 5000
 				MostWeight: 5000
 				Difficulties: hard
+			gives-away:
+				Teams: gives-away
+				House: Giver
+				Condition: OwnerOwns
+				Type: e2
+				Comparison: AtLeast
+				Amount: 1
+				Weight: 10
+				MostWeight: 5000
+				DefendsBase: true
+			keeps:
+				Teams: keeps
+				House: Giver
+				Condition: OwnerOwns
+				Type: adog
+				Comparison: AtLeast
+				Amount: 1
+				Weight: 4000
+				MostWeight: 4000
 			never-full:
 				Teams: never-full
 				House: Waiter

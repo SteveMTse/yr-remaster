@@ -45,7 +45,7 @@ from conversions import (
 )
 from csf import CsfError, parse_csf
 from extract_game_files import Runner, UtilityError, utility_stdout
-from ini import IniError, IniFile, IniSection, IniValue, read_ini
+from ini import IniError, IniFile, IniSection, IniValue, read_ini, split_names
 from miniyaml import MiniYamlError, Node, Tree
 from output_paths import OutputPathError, check_output_path, write_atomically
 from text_files import TextFileError, read_utf8
@@ -1810,11 +1810,6 @@ def _import_removals(
     return resolved
 
 
-def _split_list(text: str) -> list[str]:
-    """The items of a comma-separated value, each without the blanks around it, and none empty."""
-    return [item.strip() for item in text.split(",") if item.strip()]
-
-
 def _counting_condition(
     tree: Tree, actor_key: str, row: ControllerRow, trait_node: Node, summary: ImportSummary
 ) -> str:
@@ -1836,7 +1831,7 @@ def _counting_condition(
 
 def _control_armament_names(trait_node: Node) -> frozenset[str]:
     """The names of a controller's control armaments: its ArmamentNames, or `primary` if it has none."""
-    return frozenset(_split_list(_current(trait_node, "ArmamentNames") or "")) or frozenset({"primary"})
+    return frozenset(split_names(_current(trait_node, "ArmamentNames") or "")) or frozenset({"primary"})
 
 
 def _weapon_control(
@@ -1971,7 +1966,7 @@ def _overload_list(section: str, key: str, text: str, conversion: str) -> list[i
     """
     convert = CONVERSIONS[conversion]
     try:
-        return [int(convert(item)) for item in _split_list(text)]
+        return [int(convert(item)) for item in split_names(text)]
     except ConversionError as error:
         raise RulesImportError(f"[{section}] overload: {key}: {error}") from error
 
@@ -2803,7 +2798,7 @@ def _import_crews(
             if field_name is None or (trait_node := traits.left(actor_key, node, trait)) is None:
                 continue
             listed = _current(trait_node, field_name) or ""
-            ours = _split_list(listed)
+            ours = split_names(listed)
             crew = [others.get(name, name) for name in ours]
             if crew == ours:
                 continue
@@ -2878,7 +2873,7 @@ def _general_types(
             summary.kept.append(f"[{row.section}] {key}: missing, so it adds nothing to {row.trait}")
             continue
         summary.use(general, key)
-        types = [name for name in _list(value) if name.casefold() != "none"]
+        types = [name for name in split_names(value.text) if name.casefold() != "none"]
         if counts and len(counts) != len(types):
             summary.kept.append(
                 f"[{row.section}] {row.counts}: {len(counts)} numbers for the {len(types)} types of {key}, so"
@@ -2894,11 +2889,6 @@ def _general_types(
     return names
 
 
-def _list(value: IniValue) -> list[str]:
-    """The entries of a comma list. The original skips the empty ones."""
-    return [part for part in (entry.strip() for entry in value.text.split(",")) if part]
-
-
 def _general_counts(general: IniSection, row: GeneralTypesRow, summary: ImportSummary) -> list[int]:
     """The numbers of a `[[general_types]]` row's `counts` key, or none where the row names no such key. Where
     the files lack it or one of them isn't a whole number, there are none either, which the import reports."""
@@ -2909,7 +2899,7 @@ def _general_counts(general: IniSection, row: GeneralTypesRow, summary: ImportSu
         summary.kept.append(f"[{row.section}] {row.counts}: missing, so each type counts once")
         return []
     summary.use(general, row.counts)
-    parts = _list(value)
+    parts = split_names(value.text)
     if not parts or not all(part.isdecimal() for part in parts):
         summary.kept.append(
             f"[{row.section}] {row.counts}={value.text}: not whole numbers, so each type counts once"
@@ -3095,7 +3085,7 @@ def _abilities(section: IniSection, key: str, known: set[str], summary: ImportSu
     if value is None:
         return frozenset()
     summary.use(section, key)
-    abilities = frozenset(name.upper() for name in _split_list(value.text) if name.casefold() != "none")
+    abilities = frozenset(name.upper() for name in split_names(value.text) if name.casefold() != "none")
     summary.kept += [
         f"[{section.name}] {key}: nothing of ours does {name}" for name in sorted(abilities - known)
     ]
@@ -3896,7 +3886,7 @@ def _refuse_unharmed_armors(
     some, and the engine takes an empty value for a missing one, which leaves the inherited value in place.
     """
     current = _current(node, "InvalidTargets")
-    refused = [name.strip() for name in (current or "").split(",") if name.strip()]
+    refused = split_names(current or "")
     refused += [_ARMOR_TARGET_PREFIX + armor for armor, percent in verses.items() if percent == 0]
     text = ", ".join(refused or [f"{_ARMOR_TARGET_PREFIX}Unnamed"])
     _store(tree, (weapon_key, "InvalidTargets"), text, current, summary)
@@ -3977,7 +3967,7 @@ def _import_prone_share(
         return
     summary.use(section, "ProneDamage")
     entry = section.get("ProneDamage")
-    current = _split_list(_current(warhead_node, "DamageTypes") or "")
+    current = split_names(_current(warhead_node, "DamageTypes") or "")
     others = [name for name in current if _PRONE_TYPE.fullmatch(name) is None]
     if entry is None and others == current:
         return

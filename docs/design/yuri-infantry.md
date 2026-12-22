@@ -94,11 +94,10 @@ is its size: the foundation that its images, drawn from the art rules, are place
 
 Upstream's actor and trait stay as they are; the vats become a Yuri building, asking for the
 Yuri side's building prerequisite as its other buildings do, with the rest of their
-prerequisites written after D-080's pattern. What a player of another side who captures
-those buildings may build is M5's, with the side's stolen technology (M4c). Their survivors
-are the Yuri side's crew ("Crews"). Upstream's vats also take the soldiers that walk into
-them for cash (`AcceptsDeliveredCash`), much as the grinder takes units; they keep that
-until M5 compares the vats with his rules.
+prerequisites written after D-080's pattern. Their survivors are the Yuri side's crew
+("Crews"). Upstream's vats also take the soldiers that walk into them for cash
+(`AcceptsDeliveredCash`), much as the grinder takes units; they keep that until M5 compares
+the vats with his rules.
 
 ### The initiate (`init`)
 
@@ -107,7 +106,8 @@ the initiate's own weapons, as its main armament does: the psychic weapon it fir
 open and the one it fires from a building. Our weapons' rules give each its projectile and
 warheads, and the importer's weapon rows fill in their numbers from his files (M3). The
 initiate joins the Yuri side's starting units where the Soviet side starts with its
-conscripts, in the same number.
+conscripts, in the same number. Whoever captures a Yuri barracks trains it, too, as they do
+the brute and the virus (D-219).
 
 It inherits the conscript's open-topped armaments too, which a battle fortress fires
 through its ports; ours name the initiate's psychic weapon, as `rules/open-topped.yaml`

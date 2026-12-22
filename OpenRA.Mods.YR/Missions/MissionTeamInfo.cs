@@ -85,7 +85,8 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("Whether a team with a higher priority may take the members while the script runs.")]
 		public readonly bool LetsMembersGo = false;
 
-		[Desc("Whether a team that has started replaces the members that it loses.")]
+		[Desc("Whether a team that has started replaces the members that it loses. One of a house that the player commands",
+			"doesn't.")]
 		public readonly bool ReplacesLosses = false;
 
 		[Desc("Whether a team on the move stops to fight whatever it meets.")]

@@ -126,6 +126,11 @@ namespace OpenRA.Mods.YR.Effects
 				var mindControllable = actor.Trait<MindControllable>();
 				var side = Side(actor, mindControllable);
 				mindControllable.UnlinkMaster(actor, mindControllable.Master);
+
+				// Whoever still has the unit loses it, even if a controller of the owner's was about to take it.
+				if (actor.Owner != owner)
+					actor.TraitOrDefault<MissionActor>()?.BeTaken(actor.Owner, owner.PlayerActor);
+
 				if (side != owner)
 				{
 					// What the unit was doing for its former owner ends, as it does under a controller: a repair at that

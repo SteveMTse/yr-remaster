@@ -23,6 +23,8 @@
                              is;
      ignores-charges         an enemy SEAL on its way to plant a charge on Tester's yard isn't shown, while an ordered
                              gunner is;
+     ignores-captures        an enemy raider on its way to capture Tester's yard isn't shown, while an ordered gunner
+                             is;
      reveals-unseen          an enemy gunner that Tester can't see, within the reach of a sensor of the case's own,
                              is shown as it attacks a neutral gunner;
      needs-power             with its plant gone, the sensor shows nothing; with a new plant, it shows again;
@@ -44,6 +46,8 @@
    engine report when Tester first sees the far plant or reveals-unseen's gunner (Trigger.OnDiscovered), and keep the
    slaves of Tester's refinery to gems, which the map has none of, so that they leave the ore to ignores-harvesting's
    war miner. The units take their orders as a player's clicks give them (ClickOn), since the sensor shows only those.
+   No unit of the game both attacks and captures, so the rules also make a raider for ignores-captures, a gunner that
+   does.
 ]]
 
 Tester = Player.GetPlayer("Tester")
@@ -52,7 +56,7 @@ Friend = Player.GetPlayer("Friend")
 Creeps = Player.GetPlayer("Creeps")
 
 -- The map's actors: Tester's plant, which needs-power kills, its yard, on which ignores-charges' SEAL would plant its
--- charge, and Enemy's far plant, which the reveal uncovers.
+-- charge and which ignores-captures' raider would capture, and Enemy's far plant, which the reveal uncovers.
 -- luacheck: read globals TesterPlant TesterYard HiddenPlant
 
 RevealOrder = "PsychicReveal"
@@ -86,7 +90,8 @@ HarvestedFullness = 10
 -- A gunner fires within seconds of its order: its turret turns to its target first.
 UnseenTimeout = DateTime.Seconds(20)
 
--- A soldier leaves its cell within a second of an order, and a spy enters the sensor two cells from it within a few.
+-- A soldier leaves its cell within a second of an order, a tank soon after, as it turns first, and a spy enters the
+-- sensor two cells from it within a few.
 SetOutTimeout = DateTime.Seconds(5)
 SpyTimeout = DateTime.Seconds(20)
 
@@ -109,8 +114,9 @@ PlainCell = CPos.New(60, -50)
 -- Where ignores-harvesting's war miner starts: two cells east of the map's ore, which covers (75, 15) to (76, 16).
 MinerCell = CPos.New(78, 16)
 
--- Where ignores-charges' SEAL starts: within the sensor's reach, three cells from Tester's yard.
-SealCell = CPos.New(86, 21)
+-- Where ignores-charges' SEAL starts and, once that is gone, ignores-captures' raider: within the sensor's reach, three
+-- cells from Tester's yard.
+ErrandCell = CPos.New(86, 21)
 
 -- Where spy-resets-map's spy starts: two cells east of the third sensor.
 SpyCell = CPos.New(107, 5)
@@ -414,43 +420,68 @@ RunIgnoresHarvesting = function(onDone)
 	end)
 end
 
--- A soldier sent to plant a charge walks up to its target under an order whose line shares an attack's colour, but it
--- carries out no attack: once an enemy SEAL has set out for Tester's yard, the sensor must not show it, while it shows
--- the attack order of an enemy gunner nearby. The SEAL goes once the case is decided, before it reaches the yard.
-RunIgnoresCharges = function(onDone)
-	local case = "ignores-charges"
+-- A unit sent to plant a charge on a building or to capture it goes up to its target under an order whose line shares
+-- an attack's colour, but it carries out no attack: once an enemy unit has set out for Tester's yard on such an errand,
+-- the sensor must not show it, while it shows the attack order of an enemy gunner nearby. The unit goes once the case
+-- is decided, before it reaches the yard.
+RunIgnoresErrand = function(errand, onDone)
 	TestMap.Look(SensorCell)
-	local seal = CreateHoldingFire("ghost", Enemy, SealCell)
-	local ordered = CreateGunner(Enemy, CPos.New(78, 20))
-	local target = CreateGunner(Tester, CPos.New(78, 21))
+	local unit = CreateHoldingFire(errand.Type, Enemy, ErrandCell)
+	local ordered = CreateGunner(Enemy, errand.GunnerCell)
+	local target = CreateGunner(Tester, errand.TargetCell)
 
 	Trigger.AfterDelay(SettleDelay, function()
 		OrderAttacks({ { ordered, target } })
-		local order = seal.ClickOn(TesterYard)
-		if order ~= "C4" then
-			TestMap.Report(case, false, "a click on Tester's yard gave the SEAL the order " .. tostring(order)
-				.. ", not the one to plant its charge")
+		local order = unit.ClickOn(TesterYard)
+		if order ~= errand.Order then
+			TestMap.Report(errand.Case, false, "a click on Tester's yard gave the " .. errand.Name .. " the order "
+				.. tostring(order) .. ", not the one to " .. errand.Purpose)
 			return
 		end
 
 		TestMap.Poll(1, SetOutTimeout, function()
-			return seal.Location ~= SealCell and Shows(Sensor, ordered)
+			return unit.Location ~= ErrandCell and Shows(Sensor, ordered)
 		end, function()
-			local shown = Shows(Sensor, seal)
-			seal.Kill()
+			local shown = Shows(Sensor, unit)
+			unit.Kill()
 			if shown then
-				TestMap.Report(case, false, "the sensor showed the SEAL on its way to plant its charge")
+				TestMap.Report(errand.Case, false, "the sensor showed the " .. errand.Name .. " on its way to "
+					.. errand.Purpose)
 				return
 			end
 
-			TestMap.Report(case, true, "the sensor showed the ordered gunner's attack order, not the SEAL on its way to "
-				.. "plant its charge")
+			TestMap.Report(errand.Case, true, "the sensor showed the ordered gunner's attack order, not the "
+				.. errand.Name .. " on its way to " .. errand.Purpose)
 			onDone()
 		end, function()
-			TestMap.Report(case, false, "the SEAL never set out for the yard while the sensor showed the ordered "
-				.. "gunner's attack order")
+			TestMap.Report(errand.Case, false, "the " .. errand.Name .. " never set out for the yard while the sensor "
+				.. "showed the ordered gunner's attack order")
 		end)
 	end)
+end
+
+RunIgnoresCharges = function(onDone)
+	RunIgnoresErrand({
+		Case = "ignores-charges",
+		Type = "ghost",
+		Name = "SEAL",
+		Order = "C4",
+		Purpose = "plant its charge",
+		GunnerCell = CPos.New(78, 20),
+		TargetCell = CPos.New(78, 21)
+	}, onDone)
+end
+
+RunIgnoresCaptures = function(onDone)
+	RunIgnoresErrand({
+		Case = "ignores-captures",
+		Type = "raider",
+		Name = "raider",
+		Order = "CaptureActor",
+		Purpose = "capture the yard",
+		GunnerCell = CPos.New(86, 16),
+		TargetCell = CPos.New(87, 16)
+	}, onDone)
 end
 
 -- The sensor shows the attack orders of the enemy units within its reach, seen or not: a gunner under the shroud,
@@ -662,6 +693,7 @@ WorldLoaded = function()
 		"ignores-own-targets",
 		"ignores-harvesting",
 		"ignores-charges",
+		"ignores-captures",
 		"reveals-unseen",
 		"needs-power",
 		"captured-sensor",
@@ -681,6 +713,7 @@ WorldLoaded = function()
 			RunIgnoresOwnTargets,
 			RunIgnoresHarvesting,
 			RunIgnoresCharges,
+			RunIgnoresCaptures,
 			RunRevealsUnseen,
 			RunNeedsPower,
 			RunCapturedSensor,

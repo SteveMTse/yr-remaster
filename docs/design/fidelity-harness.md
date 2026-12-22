@@ -90,7 +90,7 @@ point); `FieldSaver.Save` whole (its dictionaries are lines of text meant for do
 | Verdict | Meaning |
 |---|---|
 | `match` | our value is the original's: the one the import writes, or the one the original reads where a section leaves the key out |
-| `overridden` | our value isn't the one the import writes: something after the import changes it |
+| `overridden` | our value isn't the one the import writes: something after the import changes it; or other countries may build a type by ours than by the game's rules |
 | `lost` | our rules have no such trait, warhead or field for a value the import writes, or for an ability that a flag leaves the type |
 | `left-out` | a section leaves a key out, and our rules say something else there than the original reads |
 | `unapplied` | a section has a key that a row of the mapping reads, but the import didn't use it: our actor or weapon lacks the place it goes to, or the row isn't for types of that section's list |
@@ -134,6 +134,23 @@ hand or by the import of the counterpart's own section (D-083).
   flag. Where a section has the flag, its word counts for a type of any list. Ours has the ability too
   (`match`), or it is `left-out` or `lost`. A flag alone doesn't settle it, because a removal that the
   import writes for a counterpart reaches the types that inherit it, whatever their own sections say.
+
+### Who builds a type
+
+No row of the mapping reads what lets a country build a type: ours say it with prerequisites, and the
+game's rules with a level and the countries that a type's section names (D-219). `builders.py` compares
+the two by what comes of them, for each type of the lists with an actor of ours. By the game's rules, the
+countries that may build it are those that `mission_rules.Builder` lets, at the highest level that a
+skirmish has (`[MultiplayerDialogSettings]`; where the rules name none, no level is too high). By ours,
+they are the countries that can have each prerequisite that our player gives by the country
+(`ProvidesPrerequisite` with `Factions`), and that have none that the type must lack. Whatever else it
+needs, a building or a level, a player of any country can have. A type that ours never let anybody build,
+being `~disabled` or without `Buildable`, is built by nobody. The same countries are a `match`, and others
+`overridden`, which only a private entry, naming the type and `Buildable.Prerequisites`, can explain.
+
+Rejected: comparing the names that each side asks for. Ours name buildings where the game's rules name
+levels and countries, so no two would agree, and among an entry for every type a wrong country would go
+unseen.
 
 ### Explanations
 
@@ -185,8 +202,9 @@ The diff answers for four kinds of section of the game's rules:
   missile's flight, a controller's overload, a building's size). M5c compares the countries and the
   projectiles' speeds; `[General]`'s and `[CombatDamage]`'s values land with the mechanic each belongs to;
 - **what no row of the mapping reads**, whose reasons are the families of `explained.toml`. What a type is
-  and can do (can it be crushed, bombed, promoted) is most of it, and which weapon a unit fires,
-  what builds what and who may. M5c compares both, the second as relations between names (D-080);
+  and can do (can it be crushed, bombed, promoted) is most of it, and which weapon a unit fires and
+  what builds what. M5c compares both, the second as relations between names (D-080). Who may build a
+  type is compared by "Who builds a type", above;
 - **an actor or a weapon of ours that no section describes**: a name of upstream's or a helper of the
   engine's. Nothing lists them; M5c does, with the armaments;
 - **a key left out of the rows that "Left out" doesn't name**: a spawner's, a support power's, a factory
@@ -208,6 +226,7 @@ tools/fidelity/
   rules_diff.py     diff_rules(rules, art, mapping, *, actors, weapons, loaded_actors, loaded_weapons,
                     effective, string_keys, drawn_from_art, own) -> list[Finding]
   compare.py        diff_actor_tree(tree, effective), diff_weapon_tree(tree, effective) -> list[Finding]
+  builders.py       builder_findings(rules, lists, actors, effective) -> list[Finding]
   unused.py         unused_keys(rules, mapping, *, actors, weapons, unit_weapons, used)
                     -> list[Finding]; weapon_sections(rules, weapons, unit_weapons)
   left_out.py       left_out_keys(rules, mapping, *, actors, weapons, unit_weapons, imported_actors,

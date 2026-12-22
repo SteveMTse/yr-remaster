@@ -30,6 +30,7 @@ from conversions import ConversionError
 from csf_to_fluent import fluent_key
 from ini import IniError, read_ini
 from miniyaml import MiniYamlError, Node, Tree, render
+from mission_rules import MissionRulesError, played_house
 from mission_sounds import SIDES, SoundLists, music_keys, sound_nodes, speech_nodes
 from output_paths import OutputPathError, check_output_path, write_atomically
 from triggers_dump import ANYONE, TYPES, load_types
@@ -458,13 +459,14 @@ class RulesWriter:
             str(number): Node(kind.lower(), {"Cell": Node(self._cell(x, y), {})})
             for number, (kind, x, y) in enumerate(house["base"])
         }
+        # What the player commands does nothing by itself. A map may leave out that they command their own.
+        is_commanded = house["player"] or name == played_house(self._dump)
         return _node(
             Cash=_number_field((house["credits"] or 0) * 100),
             TechLevel=_number_field(house["tech-level"]),
             Edge=None if edge == "North" else edge,
             Base=_tree(base),
-            IsPlayed=_yes_field(house["player"]),
-            **_wishes(HABITS, house["automatic"], f"house {name}"),
+            **_wishes(HABITS, () if is_commanded else house["automatic"], f"house {name}"),
         )
 
     def _ai_trigger(self, name: str) -> Node:
@@ -707,6 +709,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         json.JSONDecodeError,
         MiniYamlError,
         MissionDataError,
+        MissionRulesError,
         OSError,
     ) as error:
         print(f"error: {args.dump}: {error}", file=sys.stderr)

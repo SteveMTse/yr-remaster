@@ -173,6 +173,10 @@ unit its new controller's side's for good, with no master. A count of the change
 control under way, each ended by that task, replaces the flag. Both changes are upstream
 candidates.
 
+A mission's trigger or script that gives a held unit to somebody else leaves it held, by
+`MindControllable.ChangeOwner`, a change of owner that counts among those under way: freed, the
+unit goes back to its creator and not to whom it was given (D-215).
+
 ### The psychic dominator (D-059)
 
 The power is aimed at a cell. There it plays its first effect, `DominatorFirstAnim`; once
@@ -270,7 +274,8 @@ rectangle of cells and it acts at once (task 0740).
 | A beam erases a held unit | Its controller's slot frees | an erase is a kill (D-049), `MindControllable`'s `Killed` | `held-erased` |
 | A beam holds a held unit whose controller then dies | It goes back to its creator, and the beams let it go | D-052 | `held-frozen-freed` |
 | A held unit is targeted by another enemy controller | It can't be: no control weapon may aim at it | upstream's target type needs `!controlled` | `held-not-retaken` |
-| A held unit changes hands by other means than control | It goes free, and stays with its new side when its controller dies | a change of owner once the take has ended ends the link (`MindControllable`'s `OnOwnerChanged`; D-063) | `held-given-away` |
+| A held unit changes hands by other means than control, such as an engineer's capture | It goes free, and stays with its new side when its controller dies | a change of owner once the take has ended ends the link (`MindControllable`'s `OnOwnerChanged`; D-063) | `held-given-away` |
+| A mission's trigger or script gives a held unit away | It stays held, and goes back to its creator once it is freed | `MindControllable.ChangeOwner` (D-215) | the maps `mission-triggers` and `mission-second-house` |
 | A controller frees a unit, and another side's controller takes it, on one tick | The second controller holds it, and its creator is still its own side, so it goes back there when the second controller frees it | `LinkMaster` records the side a freed unit goes back to, and the second change of owner keeps the link (D-063) | `freed-retaken` |
 | A controller frees a unit on the tick that a controller allied with the unit's side fires at it | The ally takes nothing, and the unit goes back to its side | a controller's check for allies judges a unit by the side it goes back to (`MindController`; D-063) | `freed-spared-by-ally` |
 | A held unit's creator has lost | Freed, it goes to the fallback player | `MindControllable`'s `RevokeMindControl` | `creator-lost` |

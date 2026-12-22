@@ -1,17 +1,20 @@
 --[[
-   Regression test for the types only one country may build (upstream's country rules, which this mod keeps): each
-   country's special needs a prerequisite that only its own country's buildings provide, and Korea builds its black
-   eagle in place of the harrier that the other Allied countries build.
+   Regression test for the types only one country may build: each country builds its own special and none of another's,
+   whichever country built the buildings it holds, and Korea builds its black eagle in place of the harrier.
 
    It plays itself. Run
      tools/testmaps/run_test_map.py countries
    which starts the game on this map and prints the "TEST countries" lines of the lua log.
-   Each player is one country, with its side's production buildings; Tester is America. Thirteen cases:
+   Each player is one country, with its side's production buildings; Tester is America. The next country of its side
+   built them, and the first country the last one's, so that each holds another's. Fifteen cases:
      america, germany, england, france, korea, cuba, libya, iraq, russia
                        the country's own queue takes its special, and every other country of its side refuses it;
      korea-no-harrier  Korea refuses the harrier, and the other Allied countries take it;
+     air-command       America refuses the air force command, whose place its special takes, and Korea, whose buildings
+                       America built, takes it;
      seal              Germany, whose own special leaves its barracks idle, takes the SEAL, and the Soviets refuse it;
      any-radar         Cuba, whose radar is an Allied one, takes its special all the same;
+     taken-airfield    that radar is an airfield that Korea built: Cuba takes the harrier, and refuses the black eagle;
      stolen            France, Tester and Libya each hold the technology of another tech centre, as if a spy had stolen
                        it, and take its commando; Korea, which holds none, refuses all three.
    A second after the map starts, once orders work, every refusal is ordered, and then every take. A queue takes an
@@ -56,14 +59,14 @@ Sides = {
 	},
 	{
 		Countries = {
-			{ Name = "cuba", Player = Cuba, Special = "terror", Origin = CPos.New(60, 6), Radar = "gaairc" },
+			{ Name = "cuba", Player = Cuba, Special = "terror", Origin = CPos.New(60, 6), Airfield = "korea" },
 			{ Name = "libya", Player = Libya, Special = "dtruck", Origin = CPos.New(67, 13) },
 			{ Name = "iraq", Player = Iraq, Special = "deso", Origin = CPos.New(74, 20) },
 			{ Name = "russia", Player = Russia, Special = "ttnk", Origin = CPos.New(81, 27) },
 		},
 
-		-- A barracks, war factory and radar: no Soviet special needs a construction yard. A country with a `Radar` of
-		-- its own has that building in place of its side's.
+		-- A barracks, war factory and radar: no Soviet special needs a construction yard. A country with an `Airfield`
+		-- has one that the country named there built, in place of its side's radar.
 		Buildings = {
 			{ Type = "nahand", Offset = CVec.New(0, 0) },
 			{ Type = "naweap", Offset = CVec.New(4, 0) },
@@ -74,9 +77,17 @@ Sides = {
 
 Allies = Sides[1].Countries
 
--- The harrier, and the one Allied country that doesn't build it.
+-- The harrier, and the one Allied country that doesn't build it but a plane of its own.
 Harrier = "orca"
 NoHarrier = "korea"
+BlackEagle = "beag"
+
+-- The country of another side that holds an airfield.
+AirfieldHolder = Sides[2].Countries[1]
+
+-- The air force command, which every Allied country but America builds, and one whose building queue is free.
+AirCommand = "gaairc"
+CommandTaker = Allies[5]
 
 -- The soldier that every Allied country trains, and the country that is asked for one.
 Seal = "ghost"
@@ -142,6 +153,9 @@ RunOrders = function()
 		Order("stolen", NoSpy, stolen.Type, false)
 	end
 
+	Order("taken-airfield", AirfieldHolder, BlackEagle, false)
+	Order("air-command", Allies[1], AirCommand, false)
+
 	for _, side in ipairs(Sides) do
 		for _, country in ipairs(side.Countries) do
 			Order(country.Name, country, country.Special, true)
@@ -155,6 +169,8 @@ RunOrders = function()
 	end
 
 	Order("seal", SealTrainer, Seal, true)
+	Order("taken-airfield", AirfieldHolder, Harrier, true)
+	Order("air-command", CommandTaker, AirCommand, true)
 
 	for _, stolen in ipairs(Stolen) do
 		Order("stolen", stolen.Country, stolen.Type, true)
@@ -175,21 +191,28 @@ RunOrders = function()
 
 	local refused = NoHarrier .. " refused " .. Harrier
 	TestMap.Report("korea-no-harrier", true, refused .. ", and the other Allied countries took it")
+	local command = Allies[1].Name .. " refused " .. AirCommand .. ", and " .. CommandTaker.Name .. " took it"
+	TestMap.Report("air-command", true, command)
 	TestMap.Report("seal", true, SealTrainer.Name .. " took " .. Seal .. ", and the Soviet countries refused it")
 	TestMap.Report("any-radar", true, "cuba took terror with an Allied radar")
+	TestMap.Report("taken-airfield", true, AirfieldHolder.Name .. " took " .. Harrier .. " and refused " .. BlackEagle)
 	TestMap.Report("stolen", true, "three countries took a commando each, and " .. NoSpy.Name .. " refused all three")
 end
 
 WorldLoaded = function()
 	TestMap.Start("countries", { "america", "germany", "england", "france", "korea", "cuba", "libya", "iraq", "russia",
-		"korea-no-harrier", "seal", "any-radar", "stolen" })
+		"korea-no-harrier", "air-command", "seal", "any-radar", "taken-airfield", "stolen" })
 
 	for _, side in ipairs(Sides) do
-		for _, country in ipairs(side.Countries) do
+		for i, country in ipairs(side.Countries) do
+			local builder = side.Countries[i % #side.Countries + 1].Name
 			for _, building in ipairs(side.Buildings) do
-				local cell = country.Origin + building.Offset
-				local type = building.IsRadar and country.Radar or building.Type
-				Actor.Create(type, true, { Owner = country.Player, Location = cell })
+				local airfield = building.IsRadar and country.Airfield
+				Actor.Create(airfield and AirCommand or building.Type, true, {
+					Owner = country.Player,
+					Location = country.Origin + building.Offset,
+					Faction = airfield or builder,
+				})
 			end
 		end
 	end

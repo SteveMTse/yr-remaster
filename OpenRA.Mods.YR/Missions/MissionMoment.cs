@@ -36,9 +36,6 @@ namespace OpenRA.Mods.YR.Missions
 		/// <summary>How much health the carrier has when it is whole.</summary>
 		public int CarrierMaxHP { get; init; }
 
-		/// <summary>Whether a spy or an engineer had got into the carrier by then.</summary>
-		public bool WasInfiltrated { get; init; }
-
 		public MissionMoment(Occurrence occurrence, Actor carrier = null, Actor source = null, Player sourceOwner = null)
 			: this()
 		{

@@ -15,6 +15,7 @@ World:
 		LookInterval: 15
 		UnfilledTeamTime: 200
 		NearlyReadyPercent: 50
+		SuccessWeight: 5000
 		TeamDelays:
 			medium: 12
 		MostTeams:

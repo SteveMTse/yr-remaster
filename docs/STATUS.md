@@ -46,7 +46,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M8 | YR Soviet campaign | ⬜ | |
 | M9 | RA2 Allied campaign | ⬜ | |
 | M10 | RA2 Soviet campaign | ⬜ | |
-| M11 | macOS .app — Mac version complete | 🟡 M11a, the package and its first start, up for merge (D-087); the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
+| M11 | macOS .app — Mac version complete | 🟡 M11a, the package and its first start, up for merge (D-087), built for real; the rest waits for the campaigns and M6's art | [M11a](reports/M11a.md) |
 | M12 | iOS feasibility spike | ⬜ | |
 | M13 | iOS full port | ⬜ | |
 | M14 | Cutscenes (stretch) | ⬜ | |
@@ -140,7 +140,7 @@ later reviews' fixes and the [report](reports/M4e.md)).
  - [x] Rules: `brute`, `yagntc`, `napsis` on the Yuri side, `camera.psychicreveal`,
        weapons, sequences; the AI's lists; two lints, for death animations and the
        mutation's search range
- - [x] Test maps `genetic-mutation` (20 cases), `brute` (9) and `psychic-reveal` (12),
+ - [x] Test maps `genetic-mutation` (20 cases), `brute` (9) and `psychic-reveal` (12, and one since),
        each case shown to fail under a break, or named in the report where none can show it;
        the mutator and the sensor added to `yuri-infantry`'s crew check
  - [x] Every commit checked; screenshots; four independent reviews and their fixes; report
@@ -262,7 +262,7 @@ rest waits for the campaigns and for M6's art.
 - [x] The app, archives of it and copies of the imported files kept out of git
 - [x] The category and the oldest macOS of both apps
 - [x] `platform/macos/package-app.sh`, `platform/macos/start-game.sh` and
-      `tools/macos/check_app.py`, tested with stand-ins. The packaging has never run for real
+      `tools/macos/check_app.py`, tested with stand-ins
 - [x] The content installer finds the game's folder, as the app has no checkout to install
       from, and gives no file its name before it is whole
 - [x] Rehearsed offline, with the installed .NET runtime in place of the published one: the app
@@ -271,7 +271,10 @@ rest waits for the campaigns and for M6's art.
 - [x] After a fatal error the launcher offers the logs (engine patch 0110), tried with the
       rehearsal's app
 - [x] On top of the stack, after the answers to the reviews; report M11a and its PR
-- [ ] The first real build, which downloads the .NET runtime (Wenbo's word first)
+- [x] The first real build (21 Dec, his word for the downloads): one fault of the packaging
+      mended; the first click on a button stops the game until #67 is merged
+- [x] The menus clicked through and a skirmish played in the packaged app, with #67's line
+      borrowed (21 Dec)
 - [ ] On a screen, with the real archives: the content prompt and the installation, the icon in
       the Dock, Retina and full screen (the settings' "legacy" mode switches high resolution
       off), Game Mode, a restart from the settings

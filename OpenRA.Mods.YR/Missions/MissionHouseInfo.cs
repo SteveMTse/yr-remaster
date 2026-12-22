@@ -53,9 +53,6 @@ namespace OpenRA.Mods.YR.Missions
 			"and its cell.")]
 		public readonly IReadOnlyList<PlannedBuilding> Base = null;
 
-		[Desc("Whether a person may play the house, so that it does nothing by itself.")]
-		public readonly bool IsPlayed = false;
-
 		[Desc("Whether the house's units, while nobody orders them about, go for enemies near them.")]
 		public readonly bool GuardsArea = false;
 

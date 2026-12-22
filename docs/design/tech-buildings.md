@@ -42,11 +42,12 @@ Sources: ModEnc's pages `SecretLab`, `Secret Lab System`, `InfantryGainSelfHeal`
 ## Countries
 
 Upstream gives each country its own type, and the test map `countries` plays all nine. What a type asks for was compared
-privately with the original's rules (D-080 did so for the Yuri side). Three kinds of differences are put right in
+privately with the original's rules (D-080 did so for the Yuri side). Four kinds of differences are put right in
 `mods/yr/rules/prerequisites.yaml`: a type that may ask for any side's building of a kind (`radar`, `refinery` and the
-new `tech`), where upstream names one building; the Navy SEAL, which upstream leaves out of every queue; and the three
-commandos that a spy's stolen technology gives, one for each side's tech centre and at any side's barracks. Not done:
-the original lets whoever holds certain landmarks train a few types without their other buildings
+new `tech`), where upstream names one building; the Navy SEAL, which upstream leaves out of every queue; the three
+commandos that a spy's stolen technology gives, one for each side's tech centre and at any side's barracks; and the
+countries' own types, which go by the country of whoever builds and not by the one that built the factory (D-219). Not
+done: the original lets whoever holds certain landmarks train a few types without their other buildings
 (`PrerequisiteOverride`).
 
 ## Rejected

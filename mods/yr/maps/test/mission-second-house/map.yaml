@@ -1,0 +1,102 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Mission second house
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: russia
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Allies: Second, Friend
+	PlayerReference@Second:
+		Name: Second
+		Commander: Tester
+		Faction: russia
+		Color: 40B040
+		Allies: Tester, Friend
+		Enemies: Foe
+	PlayerReference@Friend:
+		Name: Friend
+		Faction: russia
+		Color: C0C0C0
+		Allies: Tester, Second
+	PlayerReference@Foe:
+		Name: Foe
+		Faction: america
+		Color: B04040
+		Enemies: Second
+
+Actors:
+	OwnTank: mtnk
+		Owner: Tester
+		Location: 40,-10
+	SecondsTank: mtnk
+		Owner: Second
+		Location: 43,-10
+	FriendsTank: mtnk
+		Owner: Friend
+		Location: 46,-10
+	OwnFlyer: shad
+		Owner: Tester
+		Location: 73,57
+	Guest: e1
+		Owner: Second
+		Location: 104,-66
+	SpareSoldier: e1
+		Owner: Second
+		Location: 124,-84
+	FirstYuri: yuri
+		Owner: Foe
+		Location: 90,-44
+		MissionUnit:
+			Posture: Sleep
+	SecondYuri: yuri
+		Owner: Foe
+		Location: 96,-50
+		MissionUnit:
+			Posture: Sleep
+	CalledTank: mtnk
+		Owner: Foe
+		Location: 66,-22
+		MissionUnit:
+			Posture: Sleep
+	SecondsBarracks: nahand
+		Owner: Second
+		Location: 160,-30
+	SecondsYard: nacnst
+		Owner: Second
+		Location: 130,-100
+
+Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
+
+FluentMessages: yr|fluent/campaign.ftl, mission.ftl

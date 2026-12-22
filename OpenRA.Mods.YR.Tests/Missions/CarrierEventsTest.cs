@@ -9,11 +9,14 @@
  */
 #endregion
 
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Primitives;
+using static OpenRA.Mods.YR.Tests.MissionRules;
 
 namespace OpenRA.Mods.YR.Tests
 {
@@ -32,14 +35,13 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		// By the time that a trigger looks, the carrier may be out of the world and so without traits or owner, as here.
-		static MissionMoment Moment(Occurrence occurrence, Player by, int hp = 0, bool wasInfiltrated = false)
+		static MissionMoment Moment(Occurrence occurrence, Player by, int hp = 0)
 		{
 			return new MissionMoment(occurrence, MissionRules.Carrier(1), sourceOwner: by)
 			{
 				CarrierOwner = Blue,
 				CarrierHP = hp,
-				CarrierMaxHP = 410,
-				WasInfiltrated = wasInfiltrated
+				CarrierMaxHP = 410
 			};
 		}
 
@@ -60,12 +62,18 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(new QuarterHealthEvent().IsMet(null, Moment(Occurrence.Attacked, Red, hp)), Is.EqualTo(isMet));
 		}
 
-		[TestCase(false, true)]
-		[TestCase(true, false)]
-		public void WhoeverGotInKeepsItsLossFromCounting(bool wasInfiltrated, bool isMet)
+		[TestCase(Occurrence.Destroyed, "Destroyed, DestroyedNotInfiltrated, DestroyedByAnyone")]
+		[TestCase(Occurrence.Taken, "Destroyed, DestroyedNotInfiltrated")]
+		[TestCase(Occurrence.UsedUp, "Destroyed")]
+		public void EachKindOfLossSpringsWhatCountsIt(Occurrence loss, string springs)
 		{
-			var moment = Moment(Occurrence.Destroyed, Red, wasInfiltrated: wasInfiltrated);
-			Assert.That(new DestroyedNotInfiltratedEvent().IsMet(null, moment), Is.EqualTo(isMet));
+			var events = new[] { "Destroyed", "DestroyedNotInfiltrated", "DestroyedByAnyone" };
+			var mission = Play(Tag("t", "Always", events.Select(e => Trigger(e, e, "Nothing")).ToArray()));
+			var sprung = new List<string>();
+			mission.Sprung += t => sprung.Add(t.Info.Id);
+			mission.Raise(mission.Tags[0], Moment(loss, Red));
+			mission.Tick();
+			Assert.That(string.Join(", ", sprung), Is.EqualTo(springs));
 		}
 
 		[Test]

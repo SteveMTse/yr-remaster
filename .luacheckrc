@@ -6,9 +6,9 @@ std = "lua51"
 ignore = { "131/WorldLoaded", "131/Tick" }
 
 -- The engine's scripting API: every [ScriptGlobal] in OpenRA.Game and OpenRA.Mods.Common
--- at ENGINE_VERSION release-20250330, and our own Mission (OpenRA.Mods.YR/Scripting/MissionGlobal.cs).
+-- at ENGINE_VERSION release-20250330, and our own Controls and Mission (OpenRA.Mods.YR/Scripting).
 read_globals = {
-	"Actor", "Angle", "Beacon", "CPos", "CVec", "DateTime", "HSLColor", "Lighting",
+	"Actor", "Angle", "Beacon", "Controls", "CPos", "CVec", "DateTime", "HSLColor", "Lighting",
 	"Map", "Media", "Mission", "Player", "Radar", "Reinforcements", "Trigger", "UserInterface",
 	"WDist", "WPos", "WVec",
 	-- Named one by one, for scripts expect more of it than it has, such as a Map.
@@ -117,6 +117,7 @@ local triggers = { "SceneTimeout", "Springs", "Watch", "IsSpringing", "PlaySteps
 files["mods/yr/maps/test/mission-triggers"] = { read_globals = triggers }
 files["mods/yr/maps/test/mission-later-triggers"] = { read_globals = triggers }
 files["mods/yr/maps/test/mission-later-steps"] = { read_globals = triggers }
+files["mods/yr/maps/test/mission-second-house"] = { read_globals = triggers }
 
 -- The driver that plays a mission of the campaign to its end, and the plan that play_mission.py writes for it.
 files["mods/yr/scripts/mission-driver.lua"] = { read_globals = { "TestMap", "Plan" } }
