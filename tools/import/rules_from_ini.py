@@ -1280,6 +1280,18 @@ class _ResolvedTraits:
         return node.nodes.get(trait) if kept else None
 
 
+def _inherited(own: OwnKeys, name: str) -> set[str]:
+    """Every rules node that `name` inherits, straight or through others."""
+    found: set[str] = set()
+    waiting = [name]
+    while waiting:
+        for _, parent in own.get(waiting.pop(), ()):
+            if parent is not None and parent not in found:
+                found.add(parent)
+                waiting.append(parent)
+    return found
+
+
 def _import_removals(
     rules: IniFile,
     mapping: Mapping,
@@ -1995,28 +2007,41 @@ def _import_flag_inherits(
     actors: dict[str, Node],
     tree: Tree,
     summary: ImportSummary,
+    *,
+    own: OwnKeys,
 ) -> None:
     """Give each actor of a `[[flag_inherit]]` row's list whose flag reads as the row says the row's template.
 
     A building that its rules leave open to psionics, for instance, inherits our controllable building's
-    template, beside what it inherits already.
+    template, beside what it inherits already. The template reaches every actor that inherits one it is given
+    to, so an actor that takes it so although its own flag reads otherwise is reported (D-129).
     """
     folded = by_folded_name(actors, "actor")
     for row in mapping.flag_inherit_rows:
+        given: set[str] = set()
+        refusing: list[tuple[str, IniSection]] = []
         for _, type_name in listed_types(rules, (row.list,)):
             actor_key = folded.get(type_name.casefold())
             section = rules.section(type_name)
             if actor_key is None or section is None:
                 continue
-            node = actors[actor_key]
             flag = section.get(row.ini)
             if flag is not None:
                 summary.use(section, row.ini)
             reads = row.default if flag is None else ini_bool(flag.text, default=row.default)
             if reads != row.inherits_if:
+                refusing.append((actor_key, section))
                 continue
-            _store(tree, (actor_key, row.key), row.template, _current(node, row.key), summary)
+            _store(tree, (actor_key, row.key), row.template, _current(actors[actor_key], row.key), summary)
             summary.inherited += 1
+            given.add(actor_key)
+
+        for actor_key, section in refusing:
+            if givers := given & _inherited(own, actor_key):
+                summary.kept.append(
+                    f"[{section.name}] {row.ini}: {actor_key} takes {row.template} from"
+                    f" {', '.join(sorted(givers))}, which the import can't undo"
+                )
 
 
 def _import_general(
@@ -3191,7 +3216,7 @@ def import_rules(
 
     `string_keys` are the keys of the imported string table's messages, which string labels may name. `own`
     gives each rules node's own keys in the engine's merge order, so that a removal is written only for a
-    trait the actor still has (D-103).
+    trait the actor still has (D-103) and a template that reaches an actor through another is seen (D-129).
     """
     actor_tree: Tree = {}
     weapon_tree: Tree = {}
@@ -3201,7 +3226,7 @@ def import_rules(
     traits = _import_removals(rules, mapping, actors, actor_tree, summary, own=own or {})
     controllers = _import_controllers(rules, mapping, actors, actor_tree, summary)
     _import_overloads(rules, mapping, actors, actor_tree, summary, controllers=controllers)
-    _import_flag_inherits(rules, mapping, actors, actor_tree, summary)
+    _import_flag_inherits(rules, mapping, actors, actor_tree, summary, own=own or {})
     _import_general(rules, mapping, actors, actor_tree, summary, traits=traits)
     _import_range_bonuses(rules, mapping, actors, actor_tree, summary, traits=traits)
     _import_general_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)

@@ -53,3 +53,22 @@ UCPsychicJab:
 
 UCElitePsychicJab:
 	Inherits: PsychicJabE
+
+# The chaos drone's gas (docs/design/berserk-gas.md): it bursts at the drone's own cell and sends the units around it
+# berserk for as many ticks as its damage, scaled by falloff and Versus as damage would be. Its damage, reload, range
+# and Versus come from the importer; its spread and falloff are placeholders until M5, and its burst is upstream's
+# psychic wave until the art import brings the original's (D-126). Its target type, which ^Berserkable gives, keeps the
+# drone from bursting it at what it can't send berserk, which it would then never leave: the gas kills nothing.
+ChaosAttack:
+	ReloadDelay: 100
+	Range: 3c0
+	ValidTargets: Berserkable
+	Projectile: AreaFire
+	Warhead@1Dam: Berserk
+		Condition: berserk
+		Damage: 200
+		Spread: 1c0
+		Falloff: 100, 100, 100, 50, 0
+	Warhead@2Eff: CreateEffect
+		Explosions: psi_wave
+		ImpactActors: false

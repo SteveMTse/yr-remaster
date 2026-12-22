@@ -104,6 +104,7 @@ namespace OpenRA.Mods.YR.Tests
 				TraitYaml.Load<GrinderInfo>(("RefundPercent", "50"), paused),
 				TraitYaml.Load<GattlingInfo>(("Condition", "gattling"), ("Stages", "100"), paused),
 				TraitYaml.Load<TankBunkerInfo>(paused),
+				TraitYaml.Load<BerserkableInfo>(("RequiresCondition", "berserk"), paused),
 				TraitYaml.Load<CargoInfo>(disabled),
 				TraitYaml.Load<PeriodicExplosionInfo>(("Weapon", "blast"), ("RequiresCondition", "deployed && !frozen")),
 				TraitYaml.Load<SellableInfo>(disabled),
@@ -135,6 +136,7 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("Grinder")]
 		[TestCase("Gattling")]
 		[TestCase("TankBunker")]
+		[TestCase("Berserkable")]
 		public void ATraitThatGoesOnIsReported(string name)
 		{
 			var trait = name switch
@@ -153,6 +155,7 @@ namespace OpenRA.Mods.YR.Tests
 				"Grinder" => TraitYaml.Load<GrinderInfo>(("RefundPercent", "50")),
 				"Gattling" => TraitYaml.Load<GattlingInfo>(("Condition", "gattling"), ("Stages", "100")),
 				"TankBunker" => TraitYaml.Load<TankBunkerInfo>(),
+				"Berserkable" => TraitYaml.Load<BerserkableInfo>(("RequiresCondition", "berserk")),
 				_ => throw new ArgumentException($"No test builds a {name}.", nameof(name)),
 			};
 

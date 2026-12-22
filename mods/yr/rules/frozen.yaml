@@ -16,6 +16,16 @@
 	Sellable:
 		RequiresCondition: !build-incomplete && !chronodisable
 
+^Berserkable:
+	Berserkable:
+		PauseOnCondition: chronodisable
+	Targetable@berserkable:
+		RequiresCondition: !chronodisable
+
+^BerserkFriendly:
+	Targetable@BerserkFriendly:
+		RequiresCondition: !chronodisable
+
 ^Building:
 	Targetable:
 		RequiresCondition: !chronodisable
@@ -58,11 +68,14 @@
 	MindControllable:
 		PauseOnCondition: chronodisable
 
+# The gas on the ground doesn't reach a unit under its parachute, so the drone doesn't aim at one.
 ^Parachutable:
 	Targetable:
 		RequiresCondition: !parachute && !chronodisable
 	Targetable@airborne:
 		RequiresCondition: parachute && !chronodisable
+	Targetable@berserkable:
+		RequiresCondition: !parachute && !chronodisable
 	Targetable@erasable:
 		RequiresCondition: !parachute
 
@@ -85,6 +98,9 @@
 ^Vehicle:
 	Targetable@REPAIR:
 		RequiresCondition: damaged && !chronodisable
+	# Here rather than in ^ParachutableVehicle, which ^Vehicle inherits before ^Berserkable.
+	Targetable@berserkable:
+		RequiresCondition: !parachute && !chronodisable
 	Crushable:
 		RequiresCondition: !chronodisable
 	ChronoshiftableWithSpriteEffect:
@@ -129,6 +145,14 @@ bsub:
 bus:
 	Cargo:
 		RequiresCondition: !chronodisable
+
+caos:
+	AttackFrontal:
+		PauseOnCondition: chronodisable
+	GrantTimedConditionOnDeploy@gas:
+		PauseOnCondition: chronodisable
+	PeriodicExplosion@gas:
+		RequiresCondition: gassing && !chronodisable
 
 caoutp:
 	AttackTurreted:
@@ -415,6 +439,8 @@ sub:
 	Cloak:
 		PauseOnCondition: chronodisable
 	Targetable:
+		RequiresCondition: !underwater && !chronodisable
+	Targetable@berserkable:
 		RequiresCondition: !underwater && !chronodisable
 	Targetable@erasable:
 		RequiresCondition: !underwater

@@ -345,7 +345,8 @@ parser, and our tools stay dependency-free.
   to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
   section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under
   `Inherits@MC`, which lets Yuri Prime's weapon take it. A missing or unreadable flag reads
-  as true.
+  as true. A template that such a row gives an actor reaches whatever inherits that actor, so one
+  that reaches an actor whose own flag asks for none is reported (D-129).
 - **A gattling** (`[[gattling]]`, D-101, `design/gattling.md`): a unit whose section sets `IsGattling`
   and whose rules give it a `Gattling` trait takes the trait's rates and stage ends, and a copy of
   each stand-in armament of ours for each stage, which fires the weapon that the section names for

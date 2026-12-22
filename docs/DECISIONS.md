@@ -1819,6 +1819,7 @@ Rejected: a brute on the nearest land, which hands the firer a brute where none 
 victims stood; a brute on the water, where no soldier's locomotor lets it stand.
 Consequences: the mutation map's `swimmer-unmutated` checks it, on a patch of open water
 that `tools/testmaps/flood_map.py` floods into the map.
+
 ## D-100 — A gattling's spin-up is a trait of its own, driven by its aim (2026-12-16, M4)
 Context: the original's gattlings keep a rate that rises in each frame in which the unit
 fires and falls in each frame in which it doesn't; the stage ends it reaches pick the
@@ -2042,6 +2043,101 @@ may change; leaving the beam's minimum range out of the import, which would let 
 Magnetron lift a vehicle that stands beside it.
 Consequences: how near a vehicle hangs depends on the beam that holds it as well as on the
 vehicle, and M5's comparison of the hang distance looks at both.
+
+## D-120 — Berserk is a condition the gas grants, read by a trait of the unit (2026-12-16, M4)
+Context: the chaos drone's gas sends units berserk for a time its damage and the armour
+decide: they take no orders and attack what is near them, their own side included.
+Upstream has nothing of the kind; `OpenRA.Mods.AS`'s `Berserkable` attacks a random actor
+and drops its targets by taking its actor out of the world and back.
+Decision: `BerserkWarhead`, a spread warhead whose damage is a time, grants each unit it
+reaches an `ExternalCondition@berserk` for that time, scaled like damage. `Berserkable`,
+enabled by the condition, overrides the unit's auto-targeting and picks, by the unit's own
+target priorities but at every relationship, a target to attack as a forced attack.
+The gas's weapon is valid against one target type, which the same template gives, since the
+engine fires at what a weapon's own types take and never asks its warheads.
+`RejectsOrders@berserk` refuses every order while it holds, and a lint keeps every other
+`RejectsOrders` of a berserk-able actor that refuses or excepts orders by name off while
+it does, since such an instance lets every other order through (`RejectsOrders.cs:50`):
+the GI's and the guardian GI's deployment ones now also need `!berserk`.
+Rejected: a timer of our own, which only the original's negative damage would need and no
+weapon has; a world order validator, which leaves the cursor offering orders; an engine
+patch to the order check, avoidable; copies of every armament that fire at every
+relationship.
+Consequences: a frozen berserk unit's time runs on, as `ExternalCondition`'s timers do;
+only its attacks and its search for a target pause.
+
+## D-121 — A second gassing keeps the longer time (2026-12-16, M4)
+Context: ModEnc doesn't say what a second gassing does to a berserk unit's time.
+Decision: the time left becomes the longer of the two, as `ExternalCondition` without caps
+gives, each grant keeping its own timer.
+Rejected: adding the times, which would let one drone keep a unit berserk long after it
+stopped; replacing them, which would let a weak hit at the cloud's edge shorten a strong one.
+Consequences: M5's comparison with the original may change it.
+
+## D-122 — Poison gas is a world effect with no owner (2026-12-16, M4)
+Context: the virus's cloud drifts with the wind and hurts what it passes over for a long
+time after the kill, the virus dead or not.
+Decision: each puff is an `IEffect`, as projectiles are, that moves and pulses its weapon
+by the shared random only, with the world actor as the firer, as upstream's radiation
+hurts actors.
+Rejected: an actor per puff, which would add actors to the actor map and every actor query
+and still need movement of its own; crediting the dying soldier's owner or the virus's.
+Consequences: no player gets the kills the gas makes, and its damage counts in no score.
+
+## D-123 — The gas hurts its own cell, through a warhead of ours (2026-12-16, M4)
+Context: the original's gas hurts each object in the particle's cell, without spread.
+Decision: `CellDamageWarhead` hurts every actor in the impact's cell, each by the full
+damage scaled by `Versus`.
+Rejected: a spread warhead, which reaches by distance across cell edges and scales by it.
+Consequences: a soldier at the edge of a puff's cell is hurt, and one just outside isn't.
+
+## D-124 — The disc drains from over the building, with a reach of half a cell (2026-12-16, M4)
+Context: the original's drain works only while the disc is over the building's foundation,
+and its hovering moves it there whatever the weapon's range.
+Decision: the drain weapon reaches less than half a cell, a number of ours, so the
+engine's attack moves the disc over a footprint cell before it fires; `DrainWarhead`
+checks that it is over one. The import leaves the drain's range alone.
+Rejected: the original's range with an attack activity of our own.
+Consequences: a drain's reach is the only weapon number of the disc not imported.
+
+## D-125 — A drain never cuts an outage short (2026-12-16, M4)
+Context: `TriggerPowerOutage` sets the time left, shorter or longer, and the drain must
+keep the base out of power while it lasts.
+Decision: each drain puts its owner out of power for its hold's window only if the outage
+running has less left.
+Rejected: triggering it every shot, which would cut a spy's longer outage short.
+Consequences: the outage ends up to one window, two of the drain's reloads, after the last
+drain.
+
+## D-126 — Effect images come through the art import (2026-12-16, M4)
+Context: the gas, the virus's death and the drain each play an animation the game's rules
+name, and its file and frames are facts of his files.
+Decision: effect rows in `tools/import/art_sequences.toml` follow the rules' keys to each
+animation and write its sequence, under an image name of ours, into the git-ignored
+`sequences/imported/effects.yaml`; CI gets placeholders, as for the other imports.
+Rejected: typing the files in committed sequences.
+Consequences: without the import the three animations are placeholders.
+
+## D-127 — The floating disc is a hovering aircraft (2026-12-16, M4)
+Context: the original's disc hovers over its target; OpenRA's ground locomotors can't
+cross a building.
+Decision: `disk` is an `^Aircraft` with `CanHover`, `VTOL` and `CanSlide` that attacks
+with `AttackFrontal`, as upstream's Kirov does, built by the war factory.
+Rejected: a ground unit with a hover locomotor.
+Consequences: anti-air weapons hit it and anti-ground ones don't, as they do the Kirov.
+
+## D-129 — A template that reaches an heir is reported, as a removal is (2026-12-16, M4)
+Context: a `[[flag_inherit]]` row gives an actor a template, which reaches whatever
+inherits that actor in our rules too, even a type whose own section asks for none. The
+import's removals reach heirs the same way, for which the index's own keys stand (D-103).
+Decision: the import follows the own keys to whom an actor inherits, straight or through
+others, and reports each actor that takes a row's template from one although its own flag
+asks for none. It writes the template all the same.
+Rejected: stopping the import, which would leave every type without its values over one;
+M5's rules diff makes each report a finding that needs an explanation, so none is missed.
+M4g's own resolver of the rules' blocks, which refused such a removal or template: M4f
+solved the removals at the same time with D-103, and one mechanism is enough.
+Consequences: a type that a report names gets its own hand-written rules (D-083).
 
 ## D-130 — The committed faithfulness report gives tallies only (2026-12-16, M5)
 Context: PLAN.md's M5 asks for a rules diff and combat checks that compare our rules

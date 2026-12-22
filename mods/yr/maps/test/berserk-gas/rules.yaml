@@ -1,0 +1,68 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, berserk-gas.lua
+	MissionData:
+		Briefing: Regression test for the chaos drone's berserk gas. Runs by itself and writes its results to lua.log.
+
+# The units the gas sends berserk are tanks, a bus and a harvester, all armoured as the map's gas expects and strong
+# enough to outlive every shot a case sees. The drones are as strong, so that the berserk units beside them can't kill
+# them before they burst their gas.
+htnk:
+	Health:
+		HP: 3000
+	Armor:
+		Type: Heavy
+	# How a Magnetron lifts it: a cell and a half up, a thirty-second of a cell a tick, where it hangs as far from the
+	# Magnetron beside it as it stood, and down twice as fast.
+	Tractable:
+		LiftHeight: 1536
+		ClimbSpeed: 32
+		CrashSpeed: 32
+		HangDistance: 1536
+		AirborneHeight: 832
+
+# A berserk tank fires at the Magnetron that holds it.
+tele:
+	Health:
+		HP: 3000
+
+bus:
+	Health:
+		HP: 3000
+	Armor:
+		Type: Heavy
+
+# The harvester the gas sends berserk, whatever the import makes of it.
+cmin:
+	Inherits@again: ^Berserkable
+	Armor:
+		Type: Heavy
+
+caos:
+	Health:
+		HP: 3000
+
+# The tank that no berserk unit picks as its target, marked as the rules import marks a type whose rules ask for it.
+mtnk:
+	Inherits@BerserkFriendly: ^BerserkFriendly
+	Health:
+		HP: 3000
+	Armor:
+		Type: Heavy
+
+# The tank that is immune to the gas, marked as the rules import marks a type immune to psionics.
+ttnk:
+	-Berserkable:
+	-ExternalCondition@berserk:
+	-RejectsOrders@berserk:
+	-WithColoredOverlay@berserk:
+	-Targetable@berserkable:
+	Health:
+		HP: 3000
+	Armor:
+		Type: Heavy
+
+# The tank whose armour the gas gives no time, so that gassing it comes to nothing.
+apoc:
+	Armor:
+		Type: Gasproof

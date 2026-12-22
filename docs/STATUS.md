@@ -148,6 +148,24 @@ bunker, the submarine and its missile, and ships' repair at a naval yard. It is 
 - [x] Screenshots; four independent reviews and their fixes; report
 - [ ] The five PRs merged in order, after M4e's
 
+## M4g tasks
+
+Branch `m4g-effects`, built in parallel with M4d's last steps (D-087).
+
+- [x] Design notes `design/berserk-gas.md`, `design/virus-cloud.md` and
+      `design/disc-drain.md`, each edge case with its test-map case; D-120 to D-127
+- [ ] Interfaces as compiling stubs; the core tests
+- [ ] The berserk gas: its warhead, the berserk unit, the area fire, the lint; the
+      chaos drone
+- [ ] The poison cloud: the gas, its warheads; the virus
+- [ ] The drain: its warhead, the drainable buildings; the floating disc
+- [ ] Importer rows: the gas's time, the poison cloud, the drainable buildings, the
+      effect images
+- [ ] Test maps `berserk-gas`, `virus-cloud` and `disc-drain`, each case shown to fail
+      when what it checks is broken
+- [ ] Every commit built and tested on its own; every test map on the last commit
+- [ ] Screenshots; the independent reviews and their fixes; report; PR
+
 ## Left for later
 
 - **The dominator and a submarine under water** (open question 8 of the design note): no map

@@ -37,6 +37,29 @@
 	WithTranslucency@frozen:
 		RequiresCondition: chronodisable
 
+# A unit the chaos drone's gas can send berserk (docs/design/berserk-gas.md, D-120): for as long as the gas grants, it
+# refuses every order, attacks whatever is nearest whoever owns it, and is tinted red. A second gassing keeps the longer
+# time (D-121). The drone aims at its target type alone. The rules import takes all of it from the types immune to
+# psionics.
+^Berserkable:
+	ExternalCondition@berserk:
+		Condition: berserk
+	Berserkable:
+		RequiresCondition: berserk
+		InvalidTargets: BerserkFriendly
+	RejectsOrders@berserk:
+		RequiresCondition: berserk
+	WithColoredOverlay@berserk:
+		Color: E0202070
+		RequiresCondition: berserk
+	Targetable@berserkable:
+		TargetTypes: Berserkable
+
+# A unit that no berserk unit picks as its target. The rules import gives it to the types whose rules ask for it.
+^BerserkFriendly:
+	Targetable@BerserkFriendly:
+		TargetTypes: BerserkFriendly
+
 # A carrier's passengers as pips by its selection box, each in the colour its passenger asks for: upstream's carriers'
 # block, which each of them repeats.
 ^CargoPips:
@@ -52,6 +75,7 @@
 
 ^Infantry:
 	Inherits@erasable: ^Erasable
+	Inherits@berserk: ^Berserkable
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
 	# A soldier is human unless the game's files say otherwise (D-091), and the genetic mutator's blast turns a human
@@ -97,9 +121,14 @@
 # The rocketeer flies as an aircraft does, so it goes into no grinder. Upstream's rules take away a soldier's death
 # animations from it, which its image lacks, and ours take away the brute's and the mutation's too: nothing that
 # punches or mutates reaches it in the air, and its image has no animation for either. Nothing left on it reads the
-# condition `human`, so it isn't granted.
+# condition `human`, so it isn't granted. No gas on the ground reaches it either.
 jumpjet:
 	-Grindable:
+	-Berserkable:
+	-ExternalCondition@berserk:
+	-RejectsOrders@berserk:
+	-WithColoredOverlay@berserk:
+	-Targetable@berserkable:
 	-GrantCondition@human:
 	-MutatesOnDeath:
 	-WithDeathAnimation@brute:
@@ -143,6 +172,7 @@ ccomand:
 ^Vehicle:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
+	Inherits@berserk: ^Berserkable
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
 	# Every vehicle is in the crush class omnicrushable, which only the battle fortress's locomotor crushes; the
@@ -166,6 +196,7 @@ ccomand:
 ^Ship:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
+	Inherits@berserk: ^Berserkable
 	-Repairable:
 	RepairableNear:
 		Voice: Move

@@ -7,9 +7,10 @@
      tools/testmaps/run_test_map.py slave-miner
    which starts the game on this map and prints the "TEST slave-miner" lines of the lua log.
    Tester owns every miner; Enemy owns the two tanks that shoot one smin down, so its slaves go to Enemy;
-   Neutral takes the slaves of a death no player's unit caused, and owns ore-turns-up's oredrop. Every case but
-   left-ore, which plays on alone-on-ore's lane once alone-on-ore is done, has a lane of its own, out of reach of the
-   others' ore, and the ore it needs is laid in the map beside its lane:
+   Neutral takes the slaves of a death no player's unit caused, and owns ore-turns-up's oredrop. Every case has a lane
+   of its own, out of reach of the others' ore, but for left-ore, which plays on alone-on-ore's lane once that case is
+   done, and berserk-slave and berserk-unloading, which play on killed-by-no-one's and moving-away's, whose ore those
+   cases hardly touch. The ore a case needs is laid in the map beside its lane:
      freed-with-ore       a carrying slave is freed to Neutral by its miner's death, and it stops gathering;
      killed-inside        tanks kill an smin whose slaves never left it; they come out at the wreck for Enemy;
      killed-by-no-one     a death no player caused frees a carrying smin's slaves to Neutral;
@@ -19,6 +20,8 @@
      transform-in         the slaves inside an smin go into the yarefn it becomes and come back out for it again;
      transform-returning  a full slave walking home unloads at the yarefn its miner became;
      moving-away          an smin ordered away from every ore calls all its slaves in as it goes;
+     berserk-slave        a slave whose berserk has ended still answers that call;
+     berserk-unloading    so does one whose berserk ends while it unloads;
      ran-dry              an smin standing by ore that runs out takes its slaves back in;
      standing-on-ore      an smin driven onto a lone cell of ore, with a patch of ore a few cells off, takes its
                           slaves back in once the patch runs out, still standing on that cell: none goes for the ore
@@ -87,6 +90,11 @@ ProbeOffset = CVec.New(0, 3)
 
 -- Where moving-away sends its smin, past every ore rectangle on the map, so no slave can reach ore from there.
 MovingAwayDestination = CPos.New(76, 52)
+
+-- Where berserk-slave sends its smin, whose slaves find no ore within their ten cells of it there, and how many ticks
+-- the slave is berserk.
+BerserkSlaveDestination = CPos.New(52, 8)
+BerserkSlaveTime = 50
 
 -- The two Enemy tanks of killed-inside, east of that lane's smin and close enough to shoot it down at once.
 TankCells = { CPos.New(46, 7), CPos.New(46, 10) }
@@ -421,27 +429,54 @@ RunMovingAway = function(onDone)
 
 	-- Any full slave starts it: what is checked is that every one of them follows the smin in.
 	WhenFull("moving-away", miner, function()
-		local slaves = miner.Slaves
-		miner.Move(MovingAwayDestination)
+		TakesSlavesAlong("moving-away", miner, MovingAwayDestination,
+			"every slave followed the smin in as it left the ore behind", onDone)
+	end)
+end
 
-		TestMap.WaitFor("moving-away", function()
-			if miner.Location.X ~= MovingAwayDestination.X or miner.Location.Y ~= MovingAwayDestination.Y then
-				return false
+RunBerserkSlave = function(onDone)
+	TestMap.Look(KilledByNoOneLane)
+
+	local miner = CreateMiner("smin", KilledByNoOneLane)
+
+	WhenCarrying("berserk-slave", miner, function(slave)
+		-- Berserk as the chaos drone's gas sends it.
+		slave.GrantCondition("berserk", BerserkSlaveTime)
+
+		Trigger.AfterDelay(BerserkSlaveTime + SettleDelay, function()
+			TakesSlavesAlong("berserk-slave", miner, BerserkSlaveDestination,
+				"the slave that had been berserk followed the smin in with the others", onDone)
+		end)
+	end)
+end
+
+-- The engine's dock sequence, cut short as a slave unloads, sends the slave out on the engine's own search for ore, on
+-- which it would never answer its miner's call again.
+RunBerserkUnloading = function(onDone)
+	local case = "berserk-unloading"
+	TestMap.Look(MovingAwayLane)
+
+	local miner = CreateMiner("smin", MovingAwayLane)
+
+	WhenFull(case, miner, function(slave)
+		-- Berserk as it carries its load home, the slave goes on working, and comes to its senses once it has begun to
+		-- unload, a bale a tick.
+		local token = slave.GrantCondition("berserk")
+		TestMap.Poll(1, WorkTimeout, function() return slave.Fullness < 100 end, function()
+			slave.RevokeCondition(token)
+			if slave.Fullness == 0 then
+				TestMap.Report(case, false, "the slave had unloaded all of its load before its berserk ended")
+				return
 			end
 
-			for _, slave in ipairs(slaves) do
-				if not IsInside(slave) or not Contains(miner.Slaves, slave) then
-					return false
-				end
-			end
-
-			return SameActors(slaves, miner.Slaves)
-		end, WorkTimeout, function()
-			TestMap.Report("moving-away", true, "every slave followed the smin in as it left the ore behind")
-			Clear(slaves)
-			Clear({ miner })
-			onDone()
-		end, "the slaves never all followed the smin in")
+			-- The slave stands at its miner's door, so it has time to begin on whatever it does next.
+			Trigger.AfterDelay(SettleDelay, function()
+				TakesSlavesAlong(case, miner, MovingAwayDestination,
+					"the slave whose berserk ended as it unloaded followed the smin in with the others", onDone)
+			end)
+		end, function()
+			TestMap.Report(case, false, "the berserk slave never unloaded")
+		end)
 	end)
 end
 
@@ -687,11 +722,11 @@ end
 WorldLoaded = function()
 	TestMap.Start("slave-miner", {
 		"freed-with-ore", "killed-inside", "killed-by-no-one", "transform-out", "side-by-side",
-		"transform-in", "transform-returning", "moving-away", "ran-dry", "standing-on-ore", "alone-on-ore", "left-ore",
-		"ore-turns-up", "undeploy-lacking", "no-transport"
+		"transform-in", "transform-returning", "moving-away", "berserk-slave", "berserk-unloading", "ran-dry",
+		"standing-on-ore", "alone-on-ore", "left-ore", "ore-turns-up", "undeploy-lacking", "no-transport"
 	})
 
 	TestMap.RunInTurn({ RunFreedWithOre, RunKilledInside, RunKilledByNoOne, RunTransformOut, RunSideBySide,
-		RunTransformIn, RunTransformReturning, RunMovingAway, RunRanDry, RunStandingOnOre, RunAloneOnOre, RunLeftOre,
-		RunOreTurnsUp, RunUndeployLacking, RunNoTransport })
+		RunTransformIn, RunTransformReturning, RunMovingAway, RunBerserkSlave, RunBerserkUnloading, RunRanDry,
+		RunStandingOnOre, RunAloneOnOre, RunLeftOre, RunOreTurnsUp, RunUndeployLacking, RunNoTransport })
 end

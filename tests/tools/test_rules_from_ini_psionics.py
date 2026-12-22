@@ -243,6 +243,29 @@ def test_a_type_of_another_list_takes_no_template() -> None:
     assert actor_tree == {"topenman": {"Inherits@MC": "^MindControllableBuilding"}}
 
 
+def _heir_index(heir: str) -> str:
+    """The index of the buildings, in which `heir` inherits the open one through a template."""
+    index = json.loads(_buildings_index())
+    health = ["Health", None]
+    own = {"topen": [health], "^Mid": [["Inherits", "topen"]], heir: [["Inherits", "^Mid"], health]}
+    return json.dumps({**index, "own": own})
+
+
+def test_a_template_that_reaches_a_type_whose_own_flag_asks_for_none_is_reported() -> None:
+    actor_tree, _, summary = _import_with(LISTS + OPEN_BUILDINGS, BUILDINGS, _heir_index("tshut"))
+    assert actor_tree == _import_with(LISTS + OPEN_BUILDINGS, BUILDINGS, _buildings_index())[0]
+    assert summary.kept == [
+        "[TSHUT] ImmuneToPsionics: tshut takes ^MindControllableBuilding from topen,"
+        " which the import can't undo"
+    ]
+
+
+def test_a_type_without_a_section_takes_the_template_of_the_one_it_inherits() -> None:
+    actor_tree, _, summary = _import_with(LISTS + OPEN_BUILDINGS, BUILDINGS, _heir_index("tghost"))
+    assert actor_tree == _import_with(LISTS + OPEN_BUILDINGS, BUILDINGS, _buildings_index())[0]
+    assert summary.kept == []
+
+
 def test_the_template_is_written_as_the_engine_reads_an_inherit() -> None:
     actors, weapons = r.index_from_json(_buildings_index())
     rules = ini.parse_ini(BUILDINGS, "rulesmd.ini")

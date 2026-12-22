@@ -1,6 +1,7 @@
 --[[
-   What the terror drone's and the chrono legionnaire's test maps share: units that fire only when ordered, and a
-   drone watched as it leaps, goes into a vehicle and hits it from inside. Each map lists it after test-map.lua:
+   What the terror drone's, the chrono legionnaire's and the berserk gas's test maps share: units that fire only when
+   ordered and that a case takes off the map at once, the hits one unit lands on another, and a drone watched as it
+   leaps, goes into a vehicle and hits it from inside. Each map lists it after test-map.lua:
      LuaScript:
        Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, <map>.lua
 ]]
@@ -15,6 +16,17 @@ CreateHoldingFire = function(type, owner, cell, facing)
 	actor.Stance = "HoldFire"
 
 	return actor
+end
+
+-- Takes the actor off the map at once, if it still lives. Destroy alone queues the removal behind what the actor is
+-- doing, which, for a drone gassing a tank or a disc draining a building, may never end.
+Remove = function(actor)
+	if actor.IsDead then
+		return
+	end
+
+	actor.Stop()
+	actor.Destroy()
 end
 
 -- True while the drone rides in a vehicle: alive, but out of the world.

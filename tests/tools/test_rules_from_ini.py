@@ -163,7 +163,7 @@ def _import(
 def test_the_committed_mapping_loads() -> None:
     """The committed mapping parses, with the rows each step of the import relies on."""
     assert MAPPING.actor_lists == ("InfantryTypes", "VehicleTypes", "AircraftTypes", "BuildingTypes")
-    assert MAPPING.damage_warheads == ("SpreadDamage", "TargetDamage")
+    assert MAPPING.damage_warheads == ("SpreadDamage", "TargetDamage", "Berserk")
     assert r.Row("Strength", "HP", "integer", "Health") in MAPPING.actor_rows
     assert r.Row("Speed", "Speed", "speed", "Aircraft", ("AircraftTypes",)) in MAPPING.actor_rows
     assert (
@@ -869,7 +869,12 @@ def _import_with(
     """Import `rules` with a mapping read from TOML text and return the plain trees and summary."""
     actors, weapons = r.index_from_json(index or TABLE_INDEX)
     actor_tree, weapon_tree, summary = r.import_rules(
-        ini.parse_ini(rules, "rulesmd.ini"), r.load_mapping(mapping_toml), actors, weapons, string_keys
+        ini.parse_ini(rules, "rulesmd.ini"),
+        r.load_mapping(mapping_toml),
+        actors,
+        weapons,
+        string_keys,
+        own=r.own_keys_from_json(index or TABLE_INDEX),
     )
     return _plain(actor_tree), _plain(weapon_tree), summary
 

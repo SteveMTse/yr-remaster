@@ -34,8 +34,11 @@ ggi:
 	-Armament@garrison:
 	-Armament@elite-garrison:
 
-# The GI fires the original's garrison weapon from inside buildings.
+# The GI fires the original's garrison weapon from inside buildings. Deployed, it refuses a few orders by name, which
+# would let every other order through while it is berserk, so its refusal gives way to the berserk one's (D-120).
 e1:
+	RejectsOrders@deployment:
+		RequiresCondition: deployed && !berserk
 	Armament@garrison:
 		Name: garrison
 		Weapon: UCPara

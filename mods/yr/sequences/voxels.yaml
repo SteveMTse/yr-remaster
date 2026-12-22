@@ -71,3 +71,6 @@ bsub:
 
 cmisl:
 	idle: bsubmisl
+# The chaos drone.
+caos:
+	idle: caos

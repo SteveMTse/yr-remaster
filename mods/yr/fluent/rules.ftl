@@ -197,3 +197,9 @@ actor-bsub =
     on land.
       Strong vs Ships, Buildings
       Weak vs Aircraft
+actor-caos =
+    .description =
+    Drone whose gas sends the units around it
+    berserk for a while. Deploy to release it at once.
+      Strong vs Infantry, Vehicles
+      Weak vs Aircraft, Buildings

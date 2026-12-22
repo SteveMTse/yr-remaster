@@ -154,6 +154,7 @@ does to it where it lands. Those are M5's to compare in play (open questions 1 t
 | A click on a cell while lifted | No order; it stays held | `RejectsOrders@lifted` | `move-refused` |
 | Lifted, aimed at | A ground gun can't aim at it; an anti-air gun can | `airborne` | `air-target` |
 | A click on the Magnetron while lifted | The tank attacks it, and its gun hits | `RejectsOrders@lifted` lets attacks through | `fires-while-lifted` |
+| Berserk while lifted | It takes no order at all, and fires at whatever it reaches | `RejectsOrders@lifted` needs `!berserk` (D-120) | `lifted-stays-berserk`, in `berserk-gas` |
 | The Magnetron killed | The tank falls where it hangs and lands unharmed | The firer's target turns invalid | `falls-unharmed` |
 | The Magnetron stops firing | The tank falls once the window ends | The window | `stop-lets-go` |
 | Let go over water | It is killed as it lands | `CanEnterCell` | `dropped-in-water` |
