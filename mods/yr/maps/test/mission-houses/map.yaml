@@ -73,6 +73,14 @@ Players:
 		Name: Builder
 		Faction: russia
 		Color: A0C040
+	PlayerReference@Unlister:
+		Name: Unlister
+		Faction: russia
+		Color: 40A0C0
+	PlayerReference@Refunder:
+		Name: Refunder
+		Faction: russia
+		Color: C04060
 	PlayerReference@Bystander:
 		Name: Bystander
 		Faction: america
@@ -245,6 +253,15 @@ Actors:
 	Squatter: gapowr
 		Owner: Bystander
 		Location: 78,-52
+	UnlistersYard: nacnst
+		Owner: Unlister
+		Location: 58,-38
+	RefundersYard: nacnst
+		Owner: Refunder
+		Location: 58,-30
+	RefundersStore: ore-store
+		Owner: Refunder
+		Location: 63,-30
 	WallersYard: nacnst
 		Owner: Waller
 		Location: 162,-59

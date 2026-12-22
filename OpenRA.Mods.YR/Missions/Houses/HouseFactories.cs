@@ -48,7 +48,31 @@ namespace OpenRA.Mods.YR.Missions
 				|| HasAllItMay(type.Name, buildable.BuildLimit))
 				return null;
 
-			return queues.FirstOrDefault(q => q.Enabled && buildable.Queue.Contains(q.Info.Type));
+			return ListingQueue(buildable);
+		}
+
+		/// <summary>
+		/// Begins a building of the house's base plan if the house can build it now, or returns null. As in the original,
+		/// the plan doesn't ask what the type asks for beside it, even where nobody is to build it, and a type that no queue
+		/// lists goes up in a queue of the house's construction yard (D-207).
+		/// </summary>
+		public IHouseProject BeginForBase(ActorInfo type)
+		{
+			if (!techLevels.Allows(type.Name))
+				return null;
+
+			var buildable = type.TraitInfoOrDefault<BuildableInfo>();
+			if (buildable == null)
+			{
+				var yards = queues.FirstOrDefault(q => q.Enabled && IsYardsQueue(q));
+				return yards == null ? null : new UnlistedBuilding(type, yards);
+			}
+
+			if (HasAllItMay(type.Name, buildable.BuildLimit))
+				return null;
+
+			var queue = ListingQueue(buildable);
+			return queue == null ? null : new HouseProject(type, queue);
 		}
 
 		/// <summary>Has a finished unit leave a factory. Returns false while no factory has an exit free.</summary>
@@ -71,6 +95,19 @@ namespace OpenRA.Mods.YR.Missions
 			}
 
 			return false;
+		}
+
+		ProductionQueue ListingQueue(BuildableInfo buildable)
+		{
+			return queues.FirstOrDefault(q => q.Enabled && buildable.Queue.Contains(q.Info.Type));
+		}
+
+		/// <summary>
+		/// Whether a construction yard builds in the queue: of what produces anything, only a yard is a base building.
+		/// </summary>
+		static bool IsYardsQueue(ProductionQueue queue)
+		{
+			return queue.MostLikelyProducer().Actor?.Info.HasTraitInfo<BaseBuildingInfo>() ?? false;
 		}
 
 		bool HasAllItMay(string type, int limit)

@@ -18,6 +18,10 @@
      builds-nearby             it puts up the second near its place, where another's building stands,
      builds-all                then the third, and pays for just these three;
      rebuilds                  it puts up again what it lost;
+     builds-unlisted           a house puts up what its plan lists though no queue lists it or nobody is to build it,
+                               and pays for just those;
+     waits-for-money           one that has no money for such a building waits,
+     refunds-unlisted          and has back the ore and the cash that it paid once it loses its yard on the way;
      builds-walls              a house puts up its plan's walls in their places and pays for just those, although one
                                before them has no place: a soldier of its own is there and won't step aside, or a
                                building;
@@ -67,7 +71,7 @@
 
 -- The actors that the map places: see each case.
 -- luacheck: read globals DiggersMine Loiterer Squatter Sentry MendedPlant UnmendedPlant UnsoldPlant LostPlant
--- luacheck: read globals KeptPlant
+-- luacheck: read globals KeptPlant RefundersYard
 -- luacheck: read globals TaggedPlant SoundPlant SellersYard CheapPlant DearWorks Silo QuittersPlant QuittersHand
 -- luacheck: read globals WaitingSoldier QuittersTank
 -- luacheck: read globals HuntedPlant QuarryPlant ShootersPlant FriendsTank FriendsEngineer FellowsSoldier FellowsPlant
@@ -235,6 +239,38 @@ BuildsBase = function()
 			end, "the third was never put up")
 		end, "the second was never put up")
 	end, "the first was never put up")
+end
+
+BuildsUnlisted = function()
+	local funds = Funds("Unlister")
+	Await("builds-unlisted", function()
+		return BuildingAt("Unlister", "unlisted-hut", CPos.New(66, -38)) ~= nil
+			and BuildingAt("Unlister", "withheld-plant", CPos.New(66, -34)) ~= nil
+	end, function()
+		Trigger.AfterDelay(SettleDelay, function()
+			local spent = funds - Funds("Unlister")
+			TestMap.Report("builds-unlisted", spent == CostOf("unlisted-hut", "withheld-plant"), spent .. " credits spent")
+		end)
+	end, "one of the two was never put up")
+
+	Trigger.AfterDelay(SettleDelay, RefundsUnlisted)
+end
+
+RefundsUnlisted = function()
+	local refunder = Player.GetPlayer("Refunder")
+	TestMap.Report("waits-for-money", Funds("Refunder") == 0 and #OwnedBy("Refunder", "dear-hut") == 0,
+		Funds("Refunder") .. " credits left")
+
+	local cash, ore = 1900, 500
+	refunder.Cash = cash
+	refunder.Resources = ore
+	Await("refunds-unlisted", function() return Funds("Refunder") < cash end, function()
+		RefundersYard.Kill()
+		Trigger.AfterDelay(SettleDelay, function()
+			TestMap.Report("refunds-unlisted", refunder.Cash == cash and refunder.Resources == ore
+				and #OwnedBy("Refunder", "dear-hut") == 0, refunder.Cash .. " in cash, " .. refunder.Resources .. " in ore")
+		end)
+	end, "it never began to pay")
 end
 
 Mends = function()
@@ -599,8 +635,8 @@ end
 WorldLoaded = function()
 	TestMap.Start("mission-houses", {
 		"waits-for-production", "builds-for-team", "keeps-harvesting", "replaces-miner", "leaves-miner-lost",
-		"builds-in-order", "builds-nearby", "builds-all", "rebuilds", "builds-walls", "rebuilds-wall", "repairs",
-		"sells-unrepaired", "sells-lost",
+		"builds-in-order", "builds-nearby", "builds-all", "rebuilds", "builds-unlisted", "waits-for-money",
+		"refunds-unlisted", "builds-walls", "rebuilds-wall", "repairs", "sells-unrepaired", "sells-lost",
 		"spares", "draws-when-told", "keeps-few-defenders", "waits-for-condition", "keeps-to-most",
 		"leaves-others-triggers", "stops-drawing", "draws-again", "gives-up-unfilled", "gives-teams-away",
 		"learns-from-given", "counts-given-to-limit", "fires-at-target", "fires-at-dearest", "goes-on-uncurtained",
@@ -615,7 +651,7 @@ WorldLoaded = function()
 	-- The mission begins in the tick after the one that loads the script.
 	Trigger.AfterDelay(1, function()
 		Utils.Do({
-			BuildsForTeam, ReplacesMiner, BuildsBase, BuildsWalls, Mends, Sells, DrawsTeams, GivesUpUnfilled,
+			BuildsForTeam, ReplacesMiner, BuildsBase, BuildsUnlisted, BuildsWalls, Mends, Sells, DrawsTeams, GivesUpUnfilled,
 			GivesTeamsAway, FiresSuperweapon, CurtainsTeam, ShiftsTeam, SellsOut, DropsGround, MakesEnemies, GivesAndTakes,
 			FreesCaptives, Destroys, LosesMember, LeavesPersonsPower
 		}, function(scene) scene() end)

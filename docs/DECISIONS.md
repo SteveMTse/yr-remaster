@@ -2818,6 +2818,21 @@ Consequences: a side is out of buildings with its last own one. It isn't out of 
 of its soldiers stands. The question is on the mission player's list of what to compare with the
 original.
 
+## D-207 — A house's base plan puts up what nobody builds otherwise (2026-12-21, M7, found in M8)
+Context: a computer's house put up only the buildings of its plan that it could build in one of its
+queues, and none that nobody is to build. The original's plans may list a building that no queue
+lists, or one that nobody is to build, and a mission may wait for such a building to be gone once
+its enemy has had the time to put it up. While it was never there, such a mission was won before a
+goal that came on the way was given. Playing the missions goal by goal (D-220) showed it. ModEnc
+says that the computer doesn't ask what a type of its plan asks for beside it.
+Decision: the plan doesn't ask whether anybody may build a type. A type with a queue goes up in it,
+as before. One with none goes up in a queue of the house's construction yard, in the time and for
+the money that the engine gives a buildable with its defaults, paid as the work goes on.
+Rejected: giving such types a buildable in each mission's rules, which the mission builder can't
+tell apart without the engine's rules; and copying all of the engine's production item, which can't
+be made for a type without a buildable. The new project leaves out only its slowdown in low power.
+Consequences: what the house builds for its teams still keeps to what somebody may build.
+
 ## D-210 — A trigger can darken a part of the map (2026-12-21, M8)
 Context: an action of the later campaigns has the player forget what they explored around a
 waypoint. The engine's shroud can explore some cells and forget all of them, but not forget some.

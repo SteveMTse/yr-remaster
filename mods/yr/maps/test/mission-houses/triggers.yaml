@@ -579,6 +579,19 @@ World:
 						Cell: 78,-52
 					2: napowr
 						Cell: 70,-46
+			Unlister:
+				Cash: 5000
+				Produces: true
+				Base:
+					0: unlisted-hut
+						Cell: 66,-38
+					1: withheld-plant
+						Cell: 66,-34
+			Refunder:
+				Produces: true
+				Base:
+					0: dear-hut
+						Cell: 68,-26
 			Waller:
 				Cash: 5000
 				Produces: true

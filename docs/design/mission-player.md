@@ -423,10 +423,12 @@ original's computer does, and look about once a second, each in a tick of its ow
   nobody is to build (`~disabled` in our rules, a `TechLevel` of -1 in the original's) it doesn't build either.
 - **Base.** The plan lists buildings with their places, in order. One is there while a building of its type stands in
   its place, whoever has it. While its production is on and it has a construction yard, a house puts up the first that
-  is missing, at its cost and in its time, whatever the type asks for beside it. The house's own units step aside for
-  the building. If something else is in its place, or they stay, it goes up at the nearest cell with room, as the
-  original's does. A wall doesn't, as it is of no use elsewhere. What finds no place goes up once the rest of the plan
-  stands and there is one.
+  is missing, at its cost and in its time, whatever the type asks for beside it, even where nobody is to build it. A
+  type that no queue lists goes up in a queue of the yard, in the time and for the money of a buildable with the
+  engine's defaults, paid as the work goes on, though low power doesn't slow it (D-207). The house's own units step
+  aside for the building. If something else is in its place, or they stay, it goes up at the nearest cell with room, as
+  the original's does. A wall doesn't, as it is of no use elsewhere. What finds no place goes up once the rest of the
+  plan stands and there is one.
 - **Repairs and sales.** A house that repairs (`RepairsBuildings`) does so to each damaged building as long as it has
   money. One that sells (`SellsBuildings`) sells a building with less than a quarter of its health that it doesn't
   repair, but not its construction yard, nor one with a tag. The map says of each building whether either may happen to

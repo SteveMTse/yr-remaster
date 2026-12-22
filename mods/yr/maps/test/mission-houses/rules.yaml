@@ -111,3 +111,37 @@ naweap:
 namisl:
 	NukePower:
 		MissileWeapon: TestNuke
+
+# Buildings that a house's plan may list though nobody builds them otherwise: one that no queue lists, and one that
+# nobody is to build. Their costs are the case's own.
+unlisted-hut:
+	Inherits: napowr
+	-Buildable:
+	Valued:
+		Cost: 230
+	RenderSprites:
+		Image: napowr
+
+# One that takes long enough to lose its yard while it is under way.
+dear-hut:
+	Inherits: unlisted-hut
+	Valued:
+		Cost: 2400
+
+# Where a house keeps ore, so that it pays with both.
+ore-store:
+	Inherits: napowr
+	-Buildable:
+	StoresPlayerResources:
+		Capacity: 1000
+	RenderSprites:
+		Image: napowr
+
+withheld-plant:
+	Inherits: napowr
+	Buildable:
+		Prerequisites: ~disabled
+	Valued:
+		Cost: 340
+	RenderSprites:
+		Image: napowr
