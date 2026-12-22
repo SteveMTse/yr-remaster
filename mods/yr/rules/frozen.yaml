@@ -445,6 +445,10 @@ yagrnd:
 	Grinder:
 		PauseOnCondition: chronodisable
 
+yapowr:
+	Cargo:
+		RequiresCondition: !chronodisable
+
 yapsyt:
 	AttackOmni:
 		PauseOnCondition: lowpower || chronodisable

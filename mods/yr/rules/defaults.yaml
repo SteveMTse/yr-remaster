@@ -37,6 +37,19 @@
 	WithTranslucency@frozen:
 		RequiresCondition: chronodisable
 
+# A carrier's passengers as pips by its selection box, each in the colour its passenger asks for: upstream's carriers'
+# block, which each of them repeats.
+^CargoPips:
+	WithCargoPipsDecoration:
+		Position: BottomLeft
+		RequiresSelection: true
+		Palette: pips
+		CustomPipSequences:
+			blue: pip-blue
+			yellow: pip-yellow
+			green: pip-green
+			red: pip-red
+
 ^Infantry:
 	Inherits@erasable: ^Erasable
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
@@ -100,6 +113,11 @@ sqd:
 # so it passes over units.
 ^Building:
 	Inherits@erasable: ^Erasable
+	# Upstream gives a sold building's crew by the seller's country, Allied or Soviet; a Yuri seller's are initiates
+	# (D-086).
+	SpawnActorsOnSell@yuri:
+		ActorTypes: init
+		Factions: yuri
 	ExternalCondition@forceshield:
 		Condition: forceshield
 	DamageMultiplier@forceshield:

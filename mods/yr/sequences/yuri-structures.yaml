@@ -44,6 +44,51 @@ yacnst:
 	icon:
 		Filename: yconicon.shp
 
+# Bio reactor. The importer writes the frames of its body, its build-up and its three animations, and the offset its
+# foundation gives it (sequences/imported, D-041). The animations run at the engine's default rate until M5 reads the
+# art rules' rates.
+yapowr:
+	Inherits: ^Structure
+	Defaults:
+		Filename: ygpowr.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yapowr.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yapowr.shp
+	idle-active:
+		Filename: ygpowr_a.shp
+		TilesetFilenames:
+			SNOW: yapowr_a.shp
+	# The damaged animations play other frames of the same files.
+	damaged-idle-active:
+		Filename: ygpowr_a.shp
+		TilesetFilenames:
+			SNOW: yapowr_a.shp
+	idle-active-two:
+		Filename: ygpowr_b.shp
+		TilesetFilenames:
+			SNOW: yapowr_b.shp
+	damaged-idle-active-two:
+		Filename: ygpowr_b.shp
+		TilesetFilenames:
+			SNOW: yapowr_b.shp
+	idle-anim:
+		Filename: ygpowr_c.shp
+		TilesetFilenames:
+			SNOW: yapowr_c.shp
+	damaged-idle-anim:
+		Filename: ygpowr_c.shp
+		TilesetFilenames:
+			SNOW: yapowr_c.shp
+	make:
+		Filename: ygpowrmk.shp
+		TilesetFilenames:
+			SNOW: yapowrmk.shp
+	icon:
+		Filename: ypwricon.shp
+
 # Yuri barracks. The importer writes the frames of its body, its build-up and its animation, and the offset its
 # foundation gives it (sequences/imported, D-041). The animation runs at the engine's default rate until M5 reads the
 # art rules' rates.

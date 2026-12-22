@@ -1,0 +1,19 @@
+World:
+	LuaScript:
+		Scripts: yr|scripts/test-map.lua, yuri-vats.lua
+	MissionData:
+		Briefing: Regression test for the cloning vats. Runs by itself and writes its results to lua.log.
+
+# Each queue trains its units one after another, so each comes in seconds.
+Player:
+	ClassicProductionQueue@Infantry:
+		BuildDurationModifier: 20
+	ClassicProductionQueue@Vehicle:
+		BuildDurationModifier: 20
+
+# The vats' size, of the test's own: the walls of the blocked-exits case close every exit of vats of this size, so
+# the case holds whatever size the rules come to give them.
+naclon:
+	Building:
+		Footprint: xx xx
+		Dimensions: 2, 2

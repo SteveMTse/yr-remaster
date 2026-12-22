@@ -22,6 +22,10 @@ art = "BORIS"
 image = "slav"
 art = "SLAV"
 
+[[infantry]]
+image = "init"
+art = "INIT"
+
 # Buildings whose build-up and loops come from the art rules: their image and art section, and for each
 # imported sequence the art key that drives it and the file it plays, which the committed sequence names.
 [[building]]
@@ -124,6 +128,55 @@ file = "ygcnst_b.shp"
 name = "damaged-build"
 key = "ProductionAnimDamaged"
 file = "ygcnst_b.shp"
+
+[[building]]
+image = "yapowr"
+art = "YAPOWR"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygpowrmk.shp"
+
+[[building.sequence]]
+name = "idle"
+key = "Body"
+file = "ygpowr.shp"
+
+[[building.sequence]]
+name = "damaged-idle"
+key = "DamagedBody"
+file = "ygpowr.shp"
+
+[[building.sequence]]
+name = "idle-active"
+key = "ActiveAnim"
+file = "ygpowr_a.shp"
+
+[[building.sequence]]
+name = "damaged-idle-active"
+key = "ActiveAnimDamaged"
+file = "ygpowr_a.shp"
+
+[[building.sequence]]
+name = "idle-active-two"
+key = "ActiveAnimTwo"
+file = "ygpowr_b.shp"
+
+[[building.sequence]]
+name = "damaged-idle-active-two"
+key = "ActiveAnimTwoDamaged"
+file = "ygpowr_b.shp"
+
+[[building.sequence]]
+name = "idle-anim"
+key = "IdleAnim"
+file = "ygpowr_c.shp"
+
+[[building.sequence]]
+name = "damaged-idle-anim"
+key = "IdleAnimDamaged"
+file = "ygpowr_c.shp"
 
 [[building]]
 image = "yabrck"

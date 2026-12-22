@@ -40,6 +40,14 @@ slav:
 	icon:
 		Filename: e2icon.shp
 
+init:
+	Inherits: ^ImportedInfantry
+	Inherits@MC: ^MindControllable
+	Defaults:
+		Filename: init.shp
+	icon:
+		Filename: initicon.shp
+
 # Yuri's icon is the original's.
 yuri:
 	icon:

@@ -23,6 +23,7 @@ import csf_to_fluent
 import footprints
 import mind_control
 import miniyaml
+import sequences_from_art
 from conversions import CONVERSIONS, OCCUPIER_CARGO_TYPE, ConversionError, csf_key, ini_bool, versus
 from csf import CsfError, parse_csf
 from extract_game_files import Runner, utility_command, utility_environment
@@ -52,6 +53,7 @@ _MISSILE_FLIGHT_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
 
 _CONTROLLER_ROW_KEYS = frozenset({"weapon", "trait", "condition"})
 _OVERLOAD_ROW_KEYS = frozenset({"section", "counts", "damages", "frames", "trait", "damage_types"})
+_OCCUPANT_POWER_ROW_KEYS = frozenset({"count", "amount", "trait", "lists"})
 
 
 _FLAG_INHERIT_ROW_KEYS = frozenset({"ini", "list", "inherits_if", "default", "key", "template"})
@@ -221,6 +223,22 @@ class OverloadRow:
 
 
 @dataclass(frozen=True)
+class OccupantPowerRow:
+    """One mapping row of a carrier's power for each soldier aboard (D-084).
+
+    A section of `lists` gives how many soldiers fit with `count` and the power each adds with `amount`.
+    A carrier whose rules have `Cargo` with a `LoadedCondition`, and a `Power` of its own, takes the count
+    as its `Cargo.MaxWeight` and gets a trait `<trait><K>` for each place K, which adds the amount while at
+    least K soldiers are aboard and its own `Power` is enabled.
+    """
+
+    count: str
+    amount: str
+    trait: str
+    lists: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class FlagInheritRow:
     """One flag that gives the actors of one list a template of ours.
 
@@ -283,6 +301,7 @@ class Mapping:
     missile_flight_rows: tuple[Row, ...] = ()
     controller_rows: tuple[ControllerRow, ...] = ()
     overload_rows: tuple[OverloadRow, ...] = ()
+    occupant_power_rows: tuple[OccupantPowerRow, ...] = ()
     flag_inherit_rows: tuple[FlagInheritRow, ...] = ()
     general_rows: tuple[GeneralRow, ...] = ()
     general_weapon_rows: tuple[GeneralWeaponRow, ...] = ()
@@ -303,6 +322,7 @@ class ImportSummary:
     missiles: int = 0
     controllers: int = 0
     overloads: int = 0
+    occupant_powers: int = 0
     inherited: int = 0
     # Actors the original discounts whose rules lack the trait that would take the discount.
     undiscounted: list[str] = field(default_factory=list)
@@ -361,6 +381,18 @@ def _text(entry: dict[str, object], key: str, where: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise RulesImportError(f"{where}: {key} must be a non-empty string")
     return value
+
+
+def _numbered_trait(entry: dict[str, object], key: str, where: str) -> str:
+    """A row's trait whose copies the import numbers, which must name an instance, `Trait@name`.
+
+    The import writes each copy as the trait with a number after it, and the engine would read a name with no
+    `@` as the name of a trait, which no trait has.
+    """
+    trait = _text(entry, key, where)
+    if "@" not in trait:
+        raise RulesImportError(f"{where}: {key} must name a trait instance, Trait@name, to number its copies")
+    return trait
 
 
 def _name_list(entry: dict[str, object], key: str, where: str) -> tuple[str, ...]:
@@ -534,10 +566,23 @@ def _overload_rows(data: dict[str, object]) -> tuple[OverloadRow, ...]:
             counts=_text(entry, "counts", where),
             damages=_text(entry, "damages", where),
             frames=_text(entry, "frames", where),
-            trait=_text(entry, "trait", where),
+            trait=_numbered_trait(entry, "trait", where),
             damage_types=_text(entry, "damage_types", where),
         )
         for where, entry in _entries(data, "overload", _OVERLOAD_ROW_KEYS)
+    )
+
+
+def _occupant_power_rows(data: dict[str, object], known_lists: set[str]) -> tuple[OccupantPowerRow, ...]:
+    """Read the [[occupant_power]] table out of the mapping table."""
+    return tuple(
+        OccupantPowerRow(
+            count=_text(entry, "count", where),
+            amount=_text(entry, "amount", where),
+            trait=_numbered_trait(entry, "trait", where),
+            lists=tuple(_known_list(name, known_lists, where) for name in _name_list(entry, "lists", where)),
+        )
+        for where, entry in _entries(data, "occupant_power", _OCCUPANT_POWER_ROW_KEYS)
     )
 
 
@@ -600,6 +645,7 @@ def load_mapping(text: str) -> Mapping:
         "missile_flight",
         "controller",
         "overload",
+        "occupant_power",
         "flag_inherit",
         "general",
         "general_weapon",
@@ -628,6 +674,7 @@ def load_mapping(text: str) -> Mapping:
         missile_flight_rows=_rows(parsed, "missile_flight", _MISSILE_FLIGHT_ROW_KEYS, known_lists),
         controller_rows=_controller_rows(parsed),
         overload_rows=_overload_rows(parsed),
+        occupant_power_rows=_occupant_power_rows(parsed, known_lists),
         flag_inherit_rows=_flag_inherit_rows(parsed, known_lists),
         general_rows=_general_rows(parsed),
         general_weapon_rows=_general_weapon_rows(parsed),
@@ -1190,6 +1237,87 @@ def _import_overloads(
             summary.overloads += 1
 
 
+def _import_occupant_powers(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Give each carrier of an `[[occupant_power]]` row its room and a power for each place (D-084).
+
+    Only a carrier that our rules give a `Cargo` counting its passengers and a `Power` of its own takes the
+    row, so that a merged override can't make one.
+    """
+    folded = _by_folded_name(actors, "actor")
+    for list_name, type_name in _listed_types(rules, mapping.actor_lists):
+        actor_key = folded.get(type_name.casefold())
+        section = rules.section(type_name)
+        if actor_key is None or section is None:
+            continue
+        node = actors[actor_key]
+        loaded = _current(node, "Cargo", "LoadedCondition")
+        if not loaded or "Power" not in node.nodes:
+            continue
+        for row in mapping.occupant_power_rows:
+            if list_name not in row.lists:
+                continue
+            values = _occupant_values(section, row, summary)
+            if values is None:
+                continue
+            count, amount = values
+            _store(
+                tree,
+                (actor_key, "Cargo", "MaxWeight"),
+                str(count),
+                _current(node, "Cargo", "MaxWeight"),
+                summary,
+            )
+            own = _current(node, "Power", "RequiresCondition")
+            for place in range(1, count + 1):
+                trait = f"{row.trait}{place}"
+                fields = (("Amount", amount), ("RequiresCondition", _occupant_condition(own, loaded, place)))
+                for key, text in fields:
+                    _store(tree, (actor_key, trait, key), text, _current(node, trait, key), summary)
+            summary.occupant_powers += 1
+
+
+def _occupant_values(
+    section: IniSection, row: OccupantPowerRow, summary: ImportSummary
+) -> tuple[int, str] | None:
+    """How many soldiers a section's carrier holds and the power each adds, or None if it adds none.
+
+    A section without both keys adds none, quietly; either key read badly keeps both, and says why: room
+    without power, or power without room, would be half a reactor.
+    """
+    count, amount = section.get(row.count), section.get(row.amount)
+    if count is None or amount is None:
+        return None
+    count_text = _read(section, row.count, "integer", summary)
+    amount_text = _read(section, row.amount, "integer", summary)
+    # A value the conversion rejects was reported by it already; only a whole one below one is new.
+    if count_text is not None and int(count_text) < 1:
+        summary.kept.append(
+            f"[{section.name}] {row.count}={count.text}: a carrier's power needs at least one place"
+        )
+    if amount_text is not None and int(amount_text) < 1:
+        summary.kept.append(
+            f"[{section.name}] {row.amount}={amount.text}: an occupant's power must be positive"
+        )
+    if count_text is None or amount_text is None or int(count_text) < 1 or int(amount_text) < 1:
+        return None
+    return int(count_text), amount_text
+
+
+def _occupant_condition(own: str | None, loaded: str, place: int) -> str:
+    """When a carrier's power for its `place`th soldier is on: that many aboard, and its own power on."""
+    aboard = f"{loaded} >= {place}"
+    if own is None:
+        return aboard
+    # `&&` binds before `||`, so an own condition with an `||` keeps its meaning only in parentheses.
+    return f"({own}) && {aboard}" if "||" in own else f"{own} && {aboard}"
+
+
 def _import_flag_inherits(
     rules: IniFile,
     mapping: Mapping,
@@ -1439,8 +1567,12 @@ def _stands_on_one_cell(node: Node) -> bool:
     if "Building" not in node.nodes:
         return False
     footprint = "".join((_current(node, "Building", "Footprint") or "x").split())
-    dimensions = "".join((_current(node, "Building", "Dimensions") or "1,1").split())
-    return footprint == "x" and dimensions == "1,1"
+    return footprint == "x" and _current_dimensions(node) == "1,1"
+
+
+def _current_dimensions(node: Node) -> str:
+    """The building's Dimensions without spaces, or the engine's one cell when its rules give none."""
+    return "".join((_current(node, "Building", "Dimensions") or "1,1").split())
 
 
 def _store_hit_shape(
@@ -1470,12 +1602,16 @@ def _store_hit_shape(
 
 
 def _foundation(
-    rules: IniFile, art: IniFile, type_name: str, summary: ImportSummary
+    rules: IniFile, art: IniFile, type_name: str, summary: ImportSummary, art_name: str | None = None
 ) -> tuple[int, int] | None:
-    """The building's size from its art section, or None, recorded as kept, when it has none to read."""
-    section = rules.section(type_name)
-    image = None if section is None else section.get("Image")
-    art_name = type_name if image is None else image.text
+    """The building's size from its art section, or None, recorded as kept, when it has none to read.
+
+    The art section is `art_name` when given, else the one the building's Image names, else its own name's.
+    """
+    if art_name is None:
+        section = rules.section(type_name)
+        image = None if section is None else section.get("Image")
+        art_name = type_name if image is None else image.text
     art_section = art.section(art_name)
     if art_section is None:
         summary.kept.append(f"[{type_name}] art section {art_name}: missing, so its size stays hand-written")
@@ -1494,32 +1630,101 @@ def _foundation(
 
 
 def import_footprints(
-    rules: IniFile, art: IniFile, actors: dict[str, Node], tree: Tree, summary: ImportSummary
+    rules: IniFile,
+    art: IniFile,
+    actors: dict[str, Node],
+    tree: Tree,
+    summary: ImportSummary,
+    *,
+    drawn_from_art: dict[str, str],
 ) -> None:
-    """Write into `tree` the size of each one-cell building whose art's Foundation is bigger.
+    """Write into `tree` the size of each building that takes it from its art's Foundation.
 
-    A building's size is its Building trait's Footprint and Dimensions and the rectangle of its HitShape. One
-    cell is what a building's rules leave it when they give no size; a building whose rules give another
-    keeps everything as it stands.
+    A building's size is its Building trait's Footprint and Dimensions and the rectangle of its HitShape. A
+    building takes its art's size when its rules leave it one cell, which is what they leave a building that
+    they give no size. It takes it too, whatever size it inherits, when the sequence import places its images
+    over its art's foundation (D-041), so that it stands on the cells its images cover (D-088):
+    `drawn_from_art` maps each such building's image, its actor's name, to the art section the list names.
+    One whose rules give it that size already keeps their footprint, whose passable cells, such as a factory's
+    door, a solid one would close. Any other building keeps the size its rules give it, and so does one whose
+    new size would cover the cell of one of its exits, where the units it makes would be shut in.
     """
     folded = _by_folded_name(actors, "actor")
+    drawn = {image.casefold(): (image, art_name) for image, art_name in drawn_from_art.items()}
     for _, type_name in _listed_types(rules, ("BuildingTypes",)):
         actor_key = folded.get(type_name.casefold())
         if actor_key is None:
             continue
         node = actors[actor_key]
-        if not _stands_on_one_cell(node):
+        listed = drawn.pop(actor_key.casefold(), None)
+        if listed is None:
+            if not _stands_on_one_cell(node):
+                continue
+            size = _foundation(rules, art, type_name, summary)
+            if size is None or size == (1, 1):
+                continue
+        else:
+            if "Building" not in node.nodes:
+                summary.kept.append(f"{actor_key}: drawn from its art's foundation, but it is no building")
+                continue
+            size = _foundation(rules, art, type_name, summary, listed[1])
+            if size is None or _current_dimensions(node) == footprints.dimensions(*size):
+                continue
+        covered = _exits_covered(node, size, actor_key)
+        if covered:
+            summary.kept.append(
+                f"{actor_key}: its {', '.join(covered)} would lie on its art's foundation, so its size stays"
+                " hand-written"
+            )
             continue
-        size = _foundation(rules, art, type_name, summary)
-        if size is None or size == (1, 1):
+        _store_size(tree, actor_key, node, size, summary)
+    for image, _ in sorted(drawn.values()):
+        summary.kept.append(
+            f"{image}: drawn from its art's foundation, but no building of BuildingTypes, so nothing sizes it"
+        )
+
+
+def _exits_covered(node: Node, size: tuple[int, int], actor_key: str) -> list[str]:
+    """The building's exits whose cell a footprint of `size` covers, by trait name.
+
+    An exit's cell counts from the footprint's top-left cell. An exit that gives no cell has that top-left
+    cell, which every footprint covers, so counting it would keep each such building at its rules' size. It
+    is left out: production checks an exit's cell only for units with `Mobile`, which move on the ground or
+    water (`Production.CanUseExit`), and an exit without a cell serves aircraft, as an airfield's pads do.
+    """
+    width, height = size
+    covered = []
+    for key, child in node.nodes.items():
+        if key != "Exit" and not key.startswith("Exit@"):
             continue
-        fields = {"Footprint": footprints.footprint(*size), "Dimensions": footprints.dimensions(*size)}
-        for name, text in fields.items():
-            _store(tree, (actor_key, "Building", name), text, _current(node, "Building", name), summary)
-        summary.footprints += 1
-        top_left, bottom_right = footprints.hit_shape_corners(*size)
-        corners = {"LocalYaw": _SHAPE_YAW, "TopLeft": top_left, "BottomRight": bottom_right}
-        _store_hit_shape(tree, actor_key, node, corners, summary)
+        cell = _current(child, "ExitCell")
+        if cell is None:
+            continue
+        try:
+            x, y = (int(part) for part in cell.split(","))
+        except ValueError:
+            raise RulesImportError(f"{actor_key}: {key}: ExitCell {cell!r} is no cell offset") from None
+        if 0 <= x < width and 0 <= y < height:
+            covered.append(key)
+    return covered
+
+
+def buildings_drawn_from_art(list_text: str) -> dict[str, str]:
+    """Each building of the art sequences' list, by image, with the art section the list names for it."""
+    return {building.image: building.art for building in sequences_from_art.load_list(list_text).buildings}
+
+
+def _store_size(
+    tree: Tree, actor_key: str, node: Node, size: tuple[int, int], summary: ImportSummary
+) -> None:
+    """Write the building's Footprint, Dimensions and HitShape for a foundation of `size`."""
+    fields = {"Footprint": footprints.footprint(*size), "Dimensions": footprints.dimensions(*size)}
+    for name, text in fields.items():
+        _store(tree, (actor_key, "Building", name), text, _current(node, "Building", name), summary)
+    summary.footprints += 1
+    top_left, bottom_right = footprints.hit_shape_corners(*size)
+    corners = {"LocalYaw": _SHAPE_YAW, "TopLeft": top_left, "BottomRight": bottom_right}
+    _store_hit_shape(tree, actor_key, node, corners, summary)
 
 
 def _damage_warhead_keys(node: Node, damage_warheads: tuple[str, ...]) -> list[str]:
@@ -1991,6 +2196,7 @@ def import_rules(
     _import_general(rules, mapping, actors, actor_tree, summary)
     _import_general_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
     _import_spawners(rules, mapping, actors, actor_tree, summary)
+    _import_occupant_powers(rules, mapping, actors, actor_tree, summary)
     _import_powers(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     _import_bonus(rules, mapping, actors, actor_tree, summary)
     _import_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
@@ -2030,6 +2236,16 @@ def _build_parser() -> argparse.ArgumentParser:
         type=pathlib.Path,
         default=REPO_ROOT / "generated" / "extract" / "artmd.ini",
         help="the game's art rules (default: generated/extract/artmd.ini, written by extract_game_files.py)",
+    )
+    parser.add_argument(
+        "--art-list",
+        type=pathlib.Path,
+        default=sequences_from_art.LIST,
+        help=(
+            "the soldiers and buildings whose sequences come from the art rules; each listed building takes"
+            " its size from the art section its images are drawn from"
+            " (default: tools/import/art_sequences.toml)"
+        ),
     )
     parser.add_argument(
         "--csf",
@@ -2096,13 +2312,22 @@ def main(argv: list[str] | None = None) -> int:
             actors, weapons = index_from_json(args.index.read_text(encoding="utf-8"))
 
         actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys)
-        import_footprints(rules, art, actors, actor_tree, summary)
+        drawn = buildings_drawn_from_art(args.art_list.read_text(encoding="utf-8"))
+        import_footprints(rules, art, actors, actor_tree, summary, drawn_from_art=drawn)
         rules_text = render(actor_tree)
         weapons_text = render(weapon_tree)
         if not args.dry_run:
             write_atomically(args.rules_output, rules_text)
             write_atomically(args.weapons_output, weapons_text)
-    except (RulesImportError, IniError, CsfError, MiniYamlError, OutputPathError, OSError) as error:
+    except (
+        RulesImportError,
+        IniError,
+        CsfError,
+        MiniYamlError,
+        OutputPathError,
+        sequences_from_art.SequenceImportError,
+        OSError,
+    ) as error:
         print(f"rules_from_ini: {error}", file=sys.stderr)
         return 1
 
@@ -2120,6 +2345,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{summary.controllers} controllers' holds, {summary.overloads} controllers' overloads "
         f"and {summary.inherited} templates that flags give"
     )
+    print(f"{summary.occupant_powers} carriers' power for each occupant")
     print(f"{verb} {args.rules_output} and {args.weapons_output}")
     for entry in summary.kept:
         print(f"kept hand-written: {entry}")

@@ -1534,3 +1534,110 @@ finding nothing left to remove from the Yuri type, refuses the rules as it loads
 M5's rules diff compares each type's effective values with the original's, defaults
 included, and so finds any such key or flag; making the removals follow the inheritance
 comes with it.
+
+## D-084 — The bio reactor's occupants each switch on a power trait of their own (2026-12-16, M4)
+Context: the bio reactor gives more power for each soldier aboard. The engine's `Power`
+gives a fixed amount while its condition holds, and the `PowerManager` adds up only
+`Power` traits; `Cargo` grants its `LoadedCondition` once for each passenger aboard.
+Decision: the importer gives the reactor one `Power@occupantK` for each of its places, K
+from one to its capacity, each with one occupant's power, enabled while at least K
+soldiers are aboard and the plant's own power is on. How many places and how much power
+each come from Wenbo's files, so the traits are written only into the imported rules
+(`[[occupant_power]]` rows; design note `design/yuri-infantry.md`).
+Rejected: an engine patch that makes a `Power`'s amount follow the passengers, for what
+conditions already do; a power modifier, which scales the plant's own power by a
+percentage, so each occupant's power would have to become a rounded share of it; a trait
+of our own, which the `PowerManager` wouldn't count; and the traits written by hand,
+whose number would state the reactor's capacity.
+Consequences: the occupants' power stops with the plant's under a spy's sabotage and
+falls with the plant's as it is damaged, since `ScalePowerWithHealth` scales every
+`Power` of its actor; whether the original's does is open question 2 of the design note.
+A reactor created with passengers aboard would count them as one, since `Cargo` grants
+one token for all of them at creation; ours has no `InitialUnits` and never transforms.
+Our rules write the first place's trait themselves, without an amount, which states
+nothing of the capacity: where the import hasn't run, as in CI, it is the cargo's
+condition's only reader, and the engine's lint refuses a condition that nothing reads.
+
+## D-085 — The bio reactor's occupants die with it (2026-12-16, M4)
+Context: the wiki says nothing of what happens to the soldiers aboard a bio reactor that
+is sold, destroyed or captured.
+Decision: upstream's defaults stand: a sale puts them out alive, a death kills them with
+the reactor, by its killer, and a captor gets them with it, their power with them.
+Rejected: putting them out alive on death (`EjectOnDeath`), which would need a source to
+prefer it over upstream's default.
+Consequences: M5's faithfulness pass compares the reactor with the original's and
+changes the flag if the original saves them (open question 1 of the design note).
+
+## D-086 — The Yuri side's crews follow upstream's pattern (2026-12-16, M4)
+Context: upstream gives every building's seller soldiers of the building's side, through
+a `SpawnActorsOnSell` block for each side in `^Building`, and gives each destroyed
+building the soldiers of its own `SpawnSurvivors` list. It has no block or list for the
+Yuri side, and M4c's Yuri buildings leave no survivors.
+Decision: `^Building` gets a block for the Yuri country, whose soldiers are the
+initiate, and the yards' blocks add a Yuri engineer, as M3's add a Soviet one. Each Yuri
+building leaves as many initiates as the Soviet building of its role, the yard's
+engineer a Yuri engineer; the dominator leaves the superweapons' number. The naval yards
+drop the Yuri block, as upstream's drop every side's, and the wall's kind, upstream's
+`^Wall`, has none, so neither a naval yard nor a wall leaves a crew when sold.
+Rejected for now: an importer row that counts each building's crews from Wenbo's files.
+It is the faithful end state, but the same row would change every Allied and Soviet
+building's crews, upstream's among them, which belongs with M5's rules diff, as D-080
+says of prerequisites.
+Consequences: the three sides' crews follow one pattern until M5 compares them all with
+the original's (open question 5 of the design note). Since the block that serves is
+fixed when a building is made, a building that a Yuri player captures gives its
+builder's crew.
+
+## D-087 — M4e, M4f, M4g, M5 and M6 are built at the same time (2026-12-16, M4)
+Context: CLAUDE.md builds one milestone at a time, in PLAN.md's order, and M3c's report
+stacks each part of M4 on the one before. Wenbo asked for M4's last three parts, M5 and
+M6 to be built in parallel, and for the local models never to stand idle. One Mac plays
+every game and runs every build, and decisions, engine patches and delegation tasks are
+numbered in one sequence each.
+Decision: each of the five runs in a Claude Code session of its own, on a branch from
+M4d's tip, in a worktree under the main checkout's git-ignored `build/worktrees/`, while
+M4d finishes in the session that started them. One lock lets one game or .NET build run
+at a time across the sessions. Each branch takes blocks of numbers: decisions M4d up to
+D-089, M4e D-090–D-099, M4f D-100–D-119, M4g D-120–D-129, M5 D-130–D-159, M6
+D-160–D-189; engine patches M4d 0017–0019, M4e 0020–0029, M4f 0030–0039, M4g 0040–0049,
+M5 0050–0059, M6 0060–0069; delegation tasks M4e 2000–2999, M4f 3000–3999, M4g
+4000–4999, M5 5000–5999, M6 6000–6999. A block's unused numbers stay gaps. M4d merges
+first; after it, each branch merges `main` into itself rather than rebasing, passes its
+checks and CI against that `main`, and merges.
+Rejected: the plan's stacking of each part on the one before, which keeps every branch
+free of conflicts but builds one part at a time.
+Consequences: a branch may meet conflicts in the files every part touches: STATUS,
+FEATURES, DECISIONS, the importer's mapping and art rows and the AI's lists; the branch
+that merges later resolves them in its merge of `main`. M4's acceptance is checked once
+its last part is on `main`, and M5's work for the Yuri side, its AI and the
+four-player game with every side, waits for M4's parts. M6 stops for Wenbo to pick an
+upscaler before its batch, as PLAN.md asks.
+
+## D-088 — A building drawn from its art takes its size from the same foundation (2026-12-16, M4)
+Context: D-041 has the sequence import place each listed building's images over its art's
+foundation, and the rules import size a building from that foundation only when its rules
+leave it one cell. The Yuri buildings of M4c and the bio reactor inherit a Soviet
+building, and with it a size, so their images followed one foundation while their cells
+followed another: the importer sized none of them, as D-083 and their comments assumed
+it did. A building whose images and cells disagree is drawn off its cells, and is
+selected, hit and walked around where it isn't drawn.
+Decision: the rules import reads the art sequences' list (`tools/import/art_sequences.toml`,
+through `sequences_from_art`) and gives each listed building the size of the art section
+the list names, whatever size its rules give it, standing on every cell of it; one whose
+rules give it that size already keeps their footprint, with any cell it leaves passable,
+such as a factory's door. A building of one cell takes its art's size as before, and any
+other keeps its rules' size. Either way a building keeps its rules' size, and the import
+says so, when the new one would cover the cell of one of its exits, where the units it
+makes would be shut in. A listed image that no building of `BuildingTypes` matches, or
+whose actor is no building, is reported and left alone.
+Rejected: sizing every building from its art, which would change upstream's buildings,
+whose images upstream places for the sizes its rules give them, and belongs with M5's
+rules diff; resetting each listed building's size to one cell in our rules so that the
+old test catches it, which would write a size only to have it overwritten; a second
+list in the mapping, which would have to follow the art list by hand; and moving a
+parent's passable cells onto the new size, which would guess where the art's door is.
+Consequences: an inherited building's other fields sized for its parent stay
+placeholders, as D-083 says of the Yuri barracks' exits, and a building sized anew has no
+passable cell until its rules give it a footprint of that size. A building added to the art list
+takes its size from the import with its images, so no test map may lay out a case around
+an inherited size; a map that needs a size of its own pins it.

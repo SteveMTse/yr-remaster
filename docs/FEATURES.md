@@ -68,7 +68,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `JOSH` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `YENGINEER` | ThirdSide | N | Yuri engineer, as the Soviet one | M4 | done, test maps `yuri-units` and `yuri-only` |
 | `GGI` | GDI | N | deploys to switch weapons | M3 | done; test map `guardian` |
-| `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | missing |
+| `INIT` | ThirdSide | N | psychic short-range weapon; garrison weapon | M4 | partial: done, test map `yuri-infantry`; its voice and its blast's sound in M5 |
 | `BORIS` | Nod | N | hero: flare marks a target for an air strike; immune to mind control | M3 | done; test maps `boris`, `boris-fog`, `fortress` |
 | `BRUTE` | ThirdSide | N | melee infantry, also made by genetic mutation | M4 | missing |
 | `VIRUS` | ThirdSide | N | sniper whose kills leave a poison cloud | M4 | missing |
@@ -84,8 +84,8 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `DNOB` | Nod, ThirdSide | N | mission creature, melee | M7–M10 | missing |
 | `SLAV` | ThirdSide | N | slave miner's workers: gather ore, freed when the miner dies | M4 | partial: done, test maps `slave-miner`, `slave-miner-hands` and `slave-miner-seek`; its voice in M5 |
 | `WWLF` | GDI, Nod, ThirdSide | N | mission character; civilian, no new mechanics | M7–M10 | missing |
-| `YDOG` | ThirdSide | N | dog from a captured Soviet barracks | M4 | missing |
-| `YADOG` | ThirdSide | N | dog from a captured Allied barracks | M4 | missing |
+| `YDOG` | ThirdSide | N | dog from a captured Soviet barracks | M4 | partial: done, test map `yuri-infantry`; its own voice and sounds in M5 |
+| `YADOG` | ThirdSide | N | dog from a captured Allied barracks | M4 | partial: done, test map `yuri-infantry`; its own voice and sounds in M5 |
 
 ## Vehicles (80 types)
 
@@ -265,7 +265,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CATHOSP` | — | Y | — | M5 | upstream; values imported |
 | `CAAIRP` | — | Y | — | M5 | upstream; values imported |
 | `CAOILD` | — | Y | — | M5 | upstream; values imported |
-| `NACLON` | GDI, Nod, ThirdSide | Y | cloning vats: a copy of each trained infantry | M4 | check |
+| `NACLON` | GDI, Nod, ThirdSide | Y | cloning vats: a copy of each trained infantry | M4 | done, test map `yuri-vats` |
 | `GAOREP` | GDI, Nod, ThirdSide | Y | — | M5 | upstream; values imported |
 | `CACITY01` | — | Y | — | M5 | upstream; values imported |
 | `CACITY02` | — | Y | — | M5 | upstream; values imported |
@@ -494,7 +494,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CASTRT04` | — | Y | — | M5 | upstream; values imported |
 | `CASTRT05` | — | Y | — | M5 | upstream; values imported |
 | `YACNST` | ThirdSide | N | Yuri construction yard | M4 | done, test map `yuri-base` |
-| `YAPOWR` | GDI, Nod, ThirdSide | N | power plant that takes infantry for extra power | M4 | missing |
+| `YAPOWR` | GDI, Nod, ThirdSide | N | power plant that takes infantry for extra power | M4 | done, test map `yuri-reactor` |
 | `YABRCK` | GDI, Nod, ThirdSide | N | Yuri barracks | M4 | done, test maps `yuri-base` and `yuri-only` |
 | `YAWEAP` | GDI, Nod, ThirdSide | N | Yuri factory | M4 | done, test maps `yuri-base`, `yuri-units` and `yuri-only` |
 | `YAYARD` | GDI, Nod, ThirdSide | N | Yuri naval yard | M4 | partial: done, test maps `yuri-base`, `yuri-units` and `yuri-only`; ships' repair, which no naval yard gives yet, with M4f's ships |

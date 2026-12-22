@@ -15,19 +15,25 @@ Player:
 			ltnk: 50
 			mind: 10
 			yuripr: 1
+			init: 90
+			ydog: 1
+			yadog: 1
 		UnitLimits:
 			adog: 4
+			ydog: 4
+			yadog: 4
 	# A list given again replaces the base mod's whole, so each repeats upstream's before the new types: its yards,
 	# barracks, factories and naval yards before the Yuri side's, its refineries before the deployed slave miner, its
-	# defences before the psychic tower, its aircraft before the siege chopper, its ships before the dreadnought, the
-	# units it keeps out of squads before the missiles, strike planes, Yuri MCV, slave miner and slaves, and the buildings
-	# and units it defends before the battle bunker, industrial plant, robot control center, slave miner and the Yuri
-	# side's. The Yuri side's buildings come as often as their Soviet kinds', the grinder as the service depot, but for
-	# the psychic dominator: the bot fires none of the side's powers yet, and a superweapon it never fires would only
-	# cost it money and power.
+	# power plants before the bio reactor, its defences before the psychic tower, its aircraft before the siege chopper,
+	# its ships before the dreadnought, the units it keeps out of squads before the missiles, strike planes, Yuri MCV,
+	# slave miner and slaves, and the buildings and units it defends before the battle bunker, industrial plant, robot
+	# control center, slave miner and the Yuri side's. The Yuri side's buildings come as often as their Soviet kinds', the
+	# grinder as the service depot, but for the psychic dominator: the bot fires none of the side's powers yet, and a
+	# superweapon it never fires would only cost it money and power.
 	BaseBuilderBotModule@test:
 		ConstructionYardTypes: gacnst, nacnst, yacnst
 		RefineryTypes: garefn, narefn, yarefn
+		PowerTypes: gapowr, napowr, nanrct, yapowr
 		BarracksTypes: gapile, nahand, yabrck
 		VehiclesFactoryTypes: gaweap, naweap, yaweap
 		ProductionTypes: gapile, nahand, gaweap, naweap, gaairc, amradr, yabrck, yaweap
@@ -37,6 +43,7 @@ Player:
 			naindp: 1
 			garobo: 1
 			yarefn: 4
+			yapowr: 8
 			yabrck: 2
 			yaweap: 2
 			yayard: 1
@@ -46,6 +53,7 @@ Player:
 			naindp: 1
 			garobo: 1
 			yarefn: 30
+			yapowr: 25
 			yabrck: 1
 			yaweap: 1
 			yayard: 1
@@ -60,7 +68,7 @@ Player:
 		# Missiles and strike planes are the AI's own actors too, but they act on their own and take no orders, and the
 		# slave miner and its slaves gather ore on their own, as the harvesters do.
 		ExcludeFromSquadsTypes: cmin, harv, amcv, smcv, v3rocket, dmisl, bpln, pcv, smin, slav
-		ProtectionTypes: gacnst, gapowr, gapile, garefn, gaairc, amradr, gaweap, gayard, gadept, gatech, gapill, nasam, gtgcan, gaorep, gaspysat, gagap, gaweat, gacsph, atesla, nacnst, napowr, nahand, narefn, naradr, naweap, nayard, nadept, nanrct, natech, naclon, napsis, nairon, namisl, naflak, tesla, nalasr, amcv, cmin, smcv, harv, nabnkr, naindp, garobo, smin, yarefn, yacnst, yabrck, yaweap, yayard, yatech, yagrnd, yapsyt, yappet, pcv
+		ProtectionTypes: gacnst, gapowr, gapile, garefn, gaairc, amradr, gaweap, gayard, gadept, gatech, gapill, nasam, gtgcan, gaorep, gaspysat, gagap, gaweat, gacsph, atesla, nacnst, napowr, nahand, narefn, naradr, naweap, nayard, nadept, nanrct, natech, naclon, napsis, nairon, namisl, naflak, tesla, nalasr, amcv, cmin, smcv, harv, nabnkr, naindp, garobo, smin, yarefn, yacnst, yapowr, yabrck, yaweap, yayard, yatech, yagrnd, yapsyt, yappet, pcv
 	McvManagerBotModule@test:
 		McvTypes: amcv, smcv, pcv
 		ConstructionYardTypes: gacnst, nacnst, yacnst
