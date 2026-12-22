@@ -74,3 +74,8 @@ cmisl:
 # The chaos drone.
 caos:
 	idle: caos
+
+# The floating disc: its rim, and the dome in its middle, which spins.
+disk:
+	idle: disk
+	turret: disktur

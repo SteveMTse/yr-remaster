@@ -601,7 +601,7 @@ def test_main_writes_both_files(tmp_path: pathlib.Path, capsys: pytest.CaptureFi
     assert out[2] == "0 spawners' loads, 0 missiles' flights and 0 gattlings' stages"
     assert out[3] == "0 controllers' holds, 0 controllers' overloads and 0 templates that flags give"
     assert out[4] == "0 carriers' power for each occupant"
-    assert out[5] == "0 gases' particles"
+    assert out[5] == "0 gases' particles and 0 drainable buildings"
     assert out[6] == f"wrote {rules_out} and {weapons_out}"
     assert "kept hand-written: [TPET] Speed=x: not an integer: 'x'" in out
     # The committed table's gas rows name weapons this small index lacks (D-128).

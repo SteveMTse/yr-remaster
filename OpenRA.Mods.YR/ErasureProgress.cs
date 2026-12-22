@@ -10,7 +10,6 @@
 #endregion
 
 using System;
-using System.Collections.Generic;
 
 namespace OpenRA.Mods.YR
 {
@@ -24,8 +23,9 @@ namespace OpenRA.Mods.YR
 	/// as long as it may hold the target.</typeparam>
 	public sealed class ErasureProgress<TFirer>
 	{
-		// In the order they first held the target, so that every machine credits the same firer.
-		readonly List<Beam> beams = new();
+		// What is kept with a beam's hold is what it adds on each tick. The holds keep their order, so that every machine
+		// credits the same firer.
+		readonly TimedHolds<TFirer, int> beams = new();
 
 		/// <summary>Starts with no beam holding the target.</summary>
 		/// <param name="required">The sum that erases the target: at least 1.</param>
@@ -62,32 +62,18 @@ namespace OpenRA.Mods.YR
 		/// example.</param>
 		public void Hold(TFirer firer, int erasePerTick, int windowEnd, Func<TFirer, bool> canHold)
 		{
-			if (firer == null)
-				throw new ArgumentNullException(nameof(firer));
-
 			if (erasePerTick < 1)
 				throw new ArgumentOutOfRangeException(nameof(erasePerTick), erasePerTick, "A beam must add at least 1.");
 
-			if (!canHold(firer))
-				return;
-
-			var beam = new Beam(firer, erasePerTick, windowEnd);
-			for (var i = 0; i < beams.Count; i++)
-			{
-				if (EqualityComparer<TFirer>.Default.Equals(beams[i].Firer, firer))
-				{
-					beams[i] = beam;
-					return;
-				}
-			}
-
-			beams.Add(beam);
+			var beam = beams.Take(firer, windowEnd, canHold);
+			if (beam != null)
+				beam.State = erasePerTick;
 		}
 
 		/// <summary>Lets go of every beam and sets the progress back to zero, as the last beam to let go does.</summary>
 		public void LetGo()
 		{
-			beams.Clear();
+			beams.LetGo();
 			Progress = 0;
 		}
 
@@ -101,12 +87,7 @@ namespace OpenRA.Mods.YR
 		/// <returns>Whether the target is erased.</returns>
 		public bool Tick(int tick, Func<TFirer, bool> canHold)
 		{
-			var kept = 0;
-			for (var i = 0; i < beams.Count; i++)
-				if (beams[i].WindowEnd > tick && canHold(beams[i].Firer))
-					beams[kept++] = beams[i];
-
-			beams.RemoveRange(kept, beams.Count - kept);
+			beams.LetGoOfEnded(tick, canHold);
 			if (beams.Count == 0)
 			{
 				Progress = 0;
@@ -114,24 +95,10 @@ namespace OpenRA.Mods.YR
 			}
 
 			// Adds no more than the room left, so that a rate as high as an int allows can't overflow the sum.
-			foreach (var beam in beams)
-				Progress += Math.Min(beam.ErasePerTick, Required - Progress);
+			for (var i = 0; i < beams.Count; i++)
+				Progress += Math.Min(beams[i].State, Required - Progress);
 
 			return Progress == Required;
-		}
-
-		readonly struct Beam
-		{
-			public readonly TFirer Firer;
-			public readonly int ErasePerTick;
-			public readonly int WindowEnd;
-
-			public Beam(TFirer firer, int erasePerTick, int windowEnd)
-			{
-				Firer = firer;
-				ErasePerTick = erasePerTick;
-				WindowEnd = windowEnd;
-			}
 		}
 	}
 }

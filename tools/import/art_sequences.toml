@@ -561,3 +561,9 @@ link = 1
 image = "viruspufflate"
 animation = "[General] InfantryVirus"
 link = 2
+
+# The floating disc's drain (D-126): the animation it shows over a building it drains, for as long as it
+# drains.
+[[effect]]
+image = "diskdrain"
+animation = "[CombatDamage] DrainAnimationType"

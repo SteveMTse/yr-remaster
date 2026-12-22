@@ -66,6 +66,13 @@
 	Targetable@PoisonImmunity:
 		TargetTypes: PoisonImmune
 
+# A building the floating disc's drain takes power or money from (docs/design/disc-drain.md, D-124). The rules import
+# gives it to the buildings the game's rules mark drainable, with what the drain takes from each.
+^Drainable:
+	Drainable:
+	Targetable@drainable:
+		TargetTypes: Drainable
+
 # A carrier's passengers as pips by its selection box, each in the colour its passenger asks for: upstream's carriers'
 # block, which each of them repeats.
 ^CargoPips:

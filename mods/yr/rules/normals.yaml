@@ -1,3 +1,9 @@
+# The engine's copy of Red Alert 2's table of normals lacks its last one, so the voxels that use it would have the
+# ambient light alone (D-061).
+^Palettes:
+	CompletesNormalsPalette:
+		Palette: normals
+
 # Upstream's rules light these actors' voxels with a normals palette of a different kind from their normals', which
 # lights them wrongly (D-061). CheckVoxelNormals reads each voxel's kind and reports such an actor.
 beag:

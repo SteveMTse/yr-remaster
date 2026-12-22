@@ -1,0 +1,46 @@
+# The disc's laser burns a heavy target by its damage a shot, from four cells.
+DiskLaser:
+	ReloadDelay: 40
+	Range: 4c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 70
+		Versus:
+			Heavy: 100
+
+# The coil's bolts, its own and a charged coil's, hurt a heavy target, reach six cells, no farther than its lane, and
+# are ready again before the coil has charged for the next.
+CoilBolt:
+	ReloadDelay: 3
+	Range: 6c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 25
+		Versus:
+			Heavy: 80
+
+OPCoilBolt:
+	ReloadDelay: 3
+	Range: 6c0
+	Warhead@1Dam: SpreadDamage
+		Damage: 35
+		Versus:
+			Heavy: 80
+
+# A drain shot holds the building for twice the drain's reload: the script's Window.
+DiskDrainAbove:
+	ReloadDelay: 20
+
+# disk.reach's drain, which reaches three cells, and scratches what it hits, so that the script sees it fire. A shot
+# that lands on the building, not on the ground where it stands, is what the scratch needs: a target damage warhead
+# with no spread hurts only an actor it is fired at.
+DiskDrainReach:
+	Inherits: DiskDrainAbove
+	Range: 3c0
+	TargetActorCenter: true
+	Warhead@2Mark: TargetDamage
+		Damage: 10
+		ValidTargets: Drainable
+
+# Yuri takes a disc from beyond the drained building, quickly.
+MindControl:
+	ReloadDelay: 25
+	Range: 6c0

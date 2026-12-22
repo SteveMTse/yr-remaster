@@ -330,7 +330,10 @@ parser, and our tools stay dependency-free.
   sets `ImmuneToPsionics` loses `MindControllable`, its control target type and its control
   overlay, and the dominator's mark, a condition and its overlay, so no controller can aim
   at it and the dominator passes over it. It keeps the arc, with which a controller draws
-  its own arcs. A missing or unreadable flag reads as false, as the original reads it.
+  its own arcs. A missing or unreadable flag reads as false, as the original reads it. A
+  second row for the same flag takes what the chaos drone's gas needs of a unit, its
+  `Berserkable`, the condition, the order refusal and the tint that go with it and the target
+  type the drone aims at (`design/berserk-gas.md`).
 - **Build area** (`[[removal]]`): the original lets a building count as part of its owner's
   base, where other buildings may be placed near it, unless its section clears `BaseNormal`
   (ModEnc). A building that clears it loses `GivesBuildableArea`; a missing or unreadable
@@ -387,6 +390,30 @@ parser, and our tools stay dependency-free.
   `JumpjetSpeed` go to its `Tractable`'s `LiftHeight`, `ClimbSpeed`, `CrashSpeed` and `DragSpeed`. A
   height under the least that ModEnc doesn't call void, or a climb too slow to rise at all, is
   refused and reported. Each row's `default` is ModEnc's built-in value, which the trait has too.
+- **Units that berserk ones spare** (`[[flag_inherit]]`): an infantry, vehicle or aircraft
+  type whose section sets `BerserkFriendly` inherits `^BerserkFriendly`, a target type no
+  berserk unit picks. A missing or unreadable flag reads as false.
+- **Gas** (`[[gas]]`, D-126, D-128): the virus's poison cloud is named nowhere as a weapon.
+  `[General] InfantryVirus` names the animation its kill plays, whose art section names the
+  gas particle it spawns and how many, and that particle's section the one it leaves behind
+  (`particles.py`). A row names the rules key, never the animation, whose name is a fact of
+  the game's files. The particle's `MaxEC` is a puff's `Lifetime`, its `MaxDC` the
+  `PulseInterval`, the run of its frames the `MaxLifetime` of one that ends with them, and
+  `WindDirection` with its `WindEffect` the step it drifts on each tick; its `Damage` and
+  its warhead's `Verses` go to the weapon its puffs pulse. A life or an interval below a
+  tick is left out and reported; a chain that can't be followed stops the import.
+- **The disc's drain** (`[[drain]]`, `[[flag_inherit]]`, D-124, D-125): a building of
+  `BuildingTypes` whose section sets `Drainable` inherits `^Drainable`, and the row then
+  writes what the drain does: from a refinery's owner it takes `[CombatDamage]`'s
+  `DrainMoneyAmount` every `DrainMoneyFrameDelay`, and from the owner of a building whose
+  `Power` isn't negative its power; a building that is neither has the row's `condition`,
+  low power of its own, while it is drained. A pair the trait refuses, an amount below 0 or
+  one without an interval of a tick or more, is left out and reported, and the refinery pays
+  nothing.
+- **Effect animations** (`[[effect]]` of `art_sequences.toml`, D-126): an effect's image
+  takes the animation that a rules key names, or a particle of that animation's chain, as
+  its one sequence (`effect_sequences.py`). The virus's death, its two puffs and the drain
+  come so, each written as `[Section] Key`.
 
 Prerequisites, tech levels and owners are relations between names, not numbers.
 They need the faction and prerequisite naming that M4 designs, so they come

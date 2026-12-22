@@ -28,8 +28,8 @@ namespace OpenRA.Mods.YR.Lint
 	/// Checks that an actor a temporal beam can freeze does nothing while frozen: it stops moving, turning its
 	/// turrets, firing, spinning a gattling up or down, taking a vehicle into a tank bunker, leaping, teleporting,
 	/// going into a vehicle, deploying, transforming, exploding by itself, cloaking, taking units under its control
-	/// and looking for a target while berserk, neither loads nor unloads, can't be sold, captured, charged, crushed,
-	/// chronoshifted or taken under control, and is aimed at by nothing but a temporal weapon.
+	/// and looking for a target while berserk, neither loads nor unloads, pays no drain, can't be sold, captured,
+	/// charged, crushed, chronoshifted or taken under control, and is aimed at by nothing but a temporal weapon.
 	/// Many of the traits concerned are an actor's own rather than a template's, so the rules must name the frozen
 	/// condition actor by actor, and this finds a trait that doesn't.
 	/// </summary>
@@ -142,6 +142,9 @@ namespace OpenRA.Mods.YR.Lint
 					CheckDisabled(emitError, actor, conditional, frozen);
 
 				foreach (var conditional in actor.TraitInfos<DemolishableInfo>())
+					CheckDisabled(emitError, actor, conditional, frozen);
+
+				foreach (var conditional in actor.TraitInfos<DrainableInfo>())
 					CheckDisabled(emitError, actor, conditional, frozen);
 
 				foreach (var conditional in actor.TraitInfos<ChronoshiftableInfo>())

@@ -108,3 +108,8 @@ __pycache__/
 # Swift Package Manager build products and Xcode state (platform/apple)
 .build/
 .swiftpm/
+
+# Copies of test maps that a break run plays with a rule broken. The test-map runner plays only maps
+# under mods/yr/maps/test/, so they sit beside the maps they copy; each run deletes its copy, and
+# this keeps one that a killed run left out of git.
+mods/yr/maps/test/*-mutant*/

@@ -43,6 +43,12 @@ naindp:
 	-Capturable:
 	-CaptureNotification:
 
+# A Tesla coil that Tesla troopers charge works without power, whatever took it: its base's shortage, which upstream's
+# rules keep from such a coil, or a floating disc's drain of the coil itself. Its attack says so in frozen.yaml.
+tesla:
+	WithIdleOverlay@powered:
+		RequiresCondition: (!lowpower || charged) && !build-incomplete
+
 # Battle bunker: soldiers who may occupy buildings board it and fire from inside through their armaments named
 # garrison. Its name, cost, health, armor and sight are upstream's pillbox's, and its capacity that of upstream's
 # garrisonable cawsh12, until the importer replaces them with the original's; the importer also sizes it from its

@@ -197,6 +197,7 @@ actor-bsub =
     on land.
       Strong vs Ships, Buildings
       Weak vs Aircraft
+
 actor-caos =
     .description =
     Drone whose gas sends the units around it
@@ -211,3 +212,11 @@ actor-virus =
     it passes over, whoever owns it.
       Strong vs Infantry
       Weak vs Vehicles, Aircraft, Buildings
+
+actor-disk =
+    .description =
+    Hovering disc whose laser hits units and aircraft.
+    Over a power plant it cuts its owner's power;
+    over a refinery it takes its owner's money.
+      Strong vs Infantry, Vehicles, Aircraft
+      Weak vs Buildings

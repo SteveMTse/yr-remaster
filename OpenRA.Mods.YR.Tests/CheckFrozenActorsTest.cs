@@ -113,6 +113,7 @@ namespace OpenRA.Mods.YR.Tests
 				TraitYaml.Load<ChronoshiftableWithSpriteEffectInfo>(disabled),
 				TraitYaml.Load<SlaveMinerParentInfo>(("Actors", "slave"), disabled),
 				TraitYaml.Load<SlaveDockInfo>(("Type", "Slave"), disabled),
+				TraitYaml.Load<DrainableInfo>(disabled),
 				Crushable(disabled),
 				PortableChrono(paused),
 				TraitYaml.Load<TargetableInfo>(("TargetTypes", "Ground"), disabled),
@@ -191,6 +192,7 @@ namespace OpenRA.Mods.YR.Tests
 		[TestCase("ChronoshiftableWithSpriteEffect")]
 		[TestCase("SlaveMinerParent")]
 		[TestCase("SlaveDock")]
+		[TestCase("Drainable")]
 		public void ATraitThatStaysEnabledIsReported(string name)
 		{
 			var trait = name switch
@@ -205,6 +207,7 @@ namespace OpenRA.Mods.YR.Tests
 				"ChronoshiftableWithSpriteEffect" => TraitYaml.Load<ChronoshiftableWithSpriteEffectInfo>(),
 				"SlaveMinerParent" => TraitYaml.Load<SlaveMinerParentInfo>(("Actors", "slave")),
 				"SlaveDock" => TraitYaml.Load<SlaveDockInfo>(("Type", "Slave")),
+				"Drainable" => TraitYaml.Load<DrainableInfo>(),
 				_ => throw new ArgumentException($"No test builds a {name}.", nameof(name)),
 			};
 

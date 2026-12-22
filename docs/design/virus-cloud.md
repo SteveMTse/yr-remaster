@@ -61,7 +61,12 @@ every count and every image. No number from his files is typed here.
 - A puff that ends impacts its `ExpireWeapon`, if it has one, where it ends: the late
   cloud, `VirusCloudLate`, whose `SpawnGas` releases the next particle's puffs, which have
   none. A puff that drifts off the map ends without one.
-- A puff is drawn, looping its animation, only where its viewer sees through the fog.
+- A puff is drawn, looping its animation, only where its viewer sees through the fog. It
+  lies on the ground (`ZRamp: 1`), around the legs of whoever stands in it. The soldier's
+  burst stands up, nearer the viewer than its cell (`Offset`) by as much as upstream's
+  explosions. At their cell's depth, the terrain in front would hide the lower half of both.
+  The price is upstream's explosions' too: where a building or a cliff stands just in front of
+  the cell, what rises high enough in the burst shows over it.
 
 ## Edge cases
 
@@ -114,8 +119,14 @@ every count and every image. No number from his files is typed here.
   each at the hit shape nearest the impact.
 - **Rules:** `^Infantry`'s `FireWarheadsOnDeath@virus` and `^PoisonImmune`
   (`rules/defaults.yaml`), whose target type a frozen actor drops as its others; `virus`
-  (`rules/yuri-infantry.yaml`), its weapons with `DamageTypes: VirusDeath`, and
-  `VirusCloud`, `VirusCloudLate` and the two pulse weapons (`weapons/virus.yaml`).
+  (`rules/yuri-infantry.yaml`), which inherits upstream's sniper with its own rifles and
+  no cash to deliver, and so its red transport pip and its fire out of an open-topped
+  transport (`rules/open-topped.yaml`, with the virus's rifles); its weapons with
+  `DamageTypes: VirusDeath`, and `VirusCloud`, `VirusCloudLate` and the two pulse weapons
+  (`weapons/virus.yaml`). The virus asks for a radar, so the psychic sensor provides
+  `radar` (`rules/soviet-structures.yaml`), as upstream's radars do. That reaches beyond
+  the virus: every type that asks for a radar, the Yuri tech centre among them, can be
+  built with the sensor, where no Yuri building gave a radar before.
 - **Importer** (`tools/import/ini_mapping.toml`, a block of M4g's): a `[[gas]]` row
   that follows `[General] InfantryVirus` to its animation, its particle and that
   particle's next, and writes the counts, lifetimes, pulse intervals, wind steps and the
@@ -130,9 +141,10 @@ every count and every image. No number from his files is typed here.
 ## Test maps
 
 `virus-cloud`, with the cases above. The map's weapons have its own numbers — count,
-lifetimes, pulses, wind, damage — each different from the import, and it measures what a
+lifetimes, pulses, wind, damage — so no case depends on the import, and it measures what a
 cloud does by the health of the soldiers it places, since a script can't see effects. Each
-case is shown to fail under a break of the rules.
+case is shown to fail under a break of the rules, but for those that only the game's code
+decides, which M4g's report names.
 
 ## Open questions
 
@@ -141,3 +153,6 @@ case is shown to fail under a break of the rules.
 2. The original's puffs appear as the death animation ends; ours as it starts.
 3. How many puffs does an ending particle make of its next? Ours makes one, where
    ModEnc's note on smoke systems says each successor comes twice.
+4. A soldier the virus or its cloud kills falls without a cry: none of `^Infantry`'s
+   `DeathSounds` names `VirusDeath`. Which sound the original plays, if any, is left to M5,
+   with the other sounds.

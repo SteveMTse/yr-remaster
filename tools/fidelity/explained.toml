@@ -4,9 +4,9 @@
 # Families are written from the INI format's public documentation, never from what the game's files hold, so
 # an entry names keys, or patterns of them (`*` stands for any text), and never one of the game's types. No
 # entry takes a key that another one names, nor one that a row of the mapping reads: were the row to go, the
-# entry would hide the loss. The exceptions are Image, a weapon's Speed and the keys that name a unit's weapons,
-# which the import reads for a few types only: their reasons say for which. A `subject` limits an entry to one
-# kind of section. The reasons that pair a type with a key or field are private, in
+# entry would hide the loss. The exceptions are Image, ResourceDestination, a weapon's Speed and the keys that
+# name a unit's weapons, which the import reads for a few types only: their reasons say for which. A `subject`
+# limits an entry to one kind of section. The reasons that pair a type with a key or field are private, in
 # generated/fidelity/explained.toml.
 
 [[explained]]
@@ -22,7 +22,7 @@ keys = [
 	"Debris*", "MaxDebris", "MinDebris", "DestroyAnim", "Explosion", "*Anim", "ZFudge*",
 	"PixelSelectionBracketDelta", "Bright", "Is*Color", "IsLaser", "IsElectricBolt", "IsMagBeam", "IsRad*",
 	"IsSonic", "Laser*", "UseSparkParticles", "IsLine", "*RadialIndicator", "ChargedAnimTime", "NoSpawnAlt",
-	"UnloadingClass",
+	"UnloadingClass", "DiskLaser", "TurretSpins",
 ]
 reason = "How a unit or a shot is drawn: our sequences and render traits, written by hand from the art and upstream's. The import reads Image only to find a building's art."
 
@@ -75,7 +75,7 @@ keys = [
 	"Naval", "WaterBound", "Underwater", "TooBigToFitUnderBridge", "Pitch*", "IsTilter", "WalkRate",
 	"IdleRate", "Crashable", "ConsideredAircraft", "Fighter", "MoveToShroud", "Height", "Weight",
 	"PhysicalSize", "DeployToLand", "LandTargeting", "NavalTargeting", "TargetCoordOffset",
-	"CanApproachTarget", "PreventAttackMove", "FireAngle", "OmniFire", "Lobber",
+	"CanApproachTarget", "PreventAttackMove", "FireAngle", "OmniFire", "Lobber", "TiltCrashJumpjet",
 ]
 reason = "How a unit moves and aims: upstream's locomotors and Aircraft, Mobile and attack traits, chosen per kind of unit by hand; M5c checks the choice for each type."
 
@@ -110,7 +110,7 @@ keys = [
 	"Refinery", "RevealToAll", "SpySat", "Teleporter", "Turret", "CarriesCrate", "Civilian",
 	"ClickRepairable", "Cloakable", "Crewed", "DamageSelf", "DeployFire", "Deployer", "DeploysInto",
 	"UndeploysInto", "IsSimpleDeployer", "DetectDisguise", "DisguiseWhenStill", "PermaDisguise", "Dock",
-	"DockUnload", "Drainable", "Engineer", "Explodes", "Fearless", "FreeUnit", "Gate", "Grinding",
+	"DockUnload", "Engineer", "Explodes", "Fearless", "FreeUnit", "Gate", "Grinding",
 	"Harvester", "ResourceDestination", "ResourceGatherer", "OrePurifier", "Immune", "ImmuneToPsionicWeapons",
 	"ImmuneToRadiation", "ImmuneToVeins", "IsImmuneToRadiation", "TypeImmune", "TiberiumProof",
 	"InfantryAbsorb", "UnitAbsorb", "UnitReload", "UnitRepair", "InfantryGainSelfHeal", "SelfHealing",
@@ -119,7 +119,7 @@ keys = [
 	"SensorArray", "Repairable", "Unsellable", "Slaved", "Spawned", "MissileSpawn", "Wall", "LeaveRubble",
 	"TargetLaser",
 ]
-reason = "What a type is, can do and turns into: a trait given by hand where ours has the mechanic. Nothing compares them yet; M5c sets each beside the type's traits."
+reason = "What a type is, can do and turns into: a trait given by hand where ours has the mechanic. Nothing compares them yet; M5c sets each beside the type's traits. The import reads ResourceDestination only to tell what the disc's drain takes from a building."
 
 [[explained]]
 verdict = "unmapped"
@@ -135,6 +135,7 @@ subject = "(weapon sections)"
 keys = [
 	"AreaFire", "CellRangefinding", "DecloakToFire", "Disguise*", "FireInTransport", "FireOnce",
 	"LimboLaunch", "PenetratesBunker", "Projectile", "RevealOnFire", "Suicide", "TurboBoost", "Spawner",
+	"DrainWeapon", "FireWhileMoving",
 ]
 reason = "A weapon's behaviour beyond the timing and damage the rows import: our projectiles, warheads and armaments' conditions, hand-written per weapon; M5c checks them with the armaments."
 

@@ -73,3 +73,10 @@ caos:
 	Inherits@MC: ^MindControllable
 	icon:
 		Filename: caosicon.shp
+
+# The floating disc's body is a voxel model; its sprites are a held unit's overlay and its icon. The image its drain
+# shows is an effect of the art import's (D-126).
+disk:
+	Inherits@MC: ^MindControllable
+	icon:
+		Filename: diskicon.shp

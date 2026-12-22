@@ -108,7 +108,10 @@ here, and which types his files make immune or safe from berserk units is the im
   bursts at the drone's centre, the attack's `AreaFire` at the centre of its cell: the
   same point while the drone stands, as it does once it has turned to deploy.
 - The gas's animation plays where it detonates (`CreateEffect`), whatever stands there
-  (`ImpactActors: false`).
+  (`ImpactActors: false`). It lies on the ground (`ZRamp: 1`), as upstream's ring of the ion
+  storm does, which is the same file: standing up, as upstream's wave did, it loses its lower
+  part to the terrain in front. The wave is upstream's, so Yuri's and Yuri Prime's lies on the
+  ground now too.
 
 ## Edge cases
 
@@ -126,6 +129,7 @@ here, and which types his files make immune or safe from berserk units is the im
 | The time runs out | It stops its attack and obeys again | `Berserkable` stops it on disable | `berserk-ends` |
 | A harvester's time runs out | It goes back to work, as when it is made | The gas cancelled its harvest, and `Harvester` has no idle hook to resume it, so `Berserkable` queues the search on disable | `harvester-back-to-work` |
 | An enslaved slave's time runs out | It goes back to its miner's work, and comes in when the miner calls | `SlaveChild` gives an idle slave its work; with `SearchOnCreation: false` its `Harvester` gets no search of its own, which would never end | `berserk-slave`, in `slave-miner` |
+| A slave's time runs out as it unloads | The same | The end cuts the engine's dock sequence short, which then queues that endless search all the same; `SlaveHarvest` drops it | `berserk-unloading`, in `slave-miner` |
 | The gas gives a unit's armour no share | Unaffected, neither for no time nor for good | A time of nothing grants nothing | `no-time-no-berserk` |
 | A unit under the iron curtain is in the gas | Unaffected | The curtain's damage modifier of 0 scales its time to nothing | `iron-curtain-no-berserk` |
 | A second, longer hit lands | It stays berserk until the longer ends | Timed tokens, no caps | `longer-hit-extends` |
@@ -230,8 +234,9 @@ here, and which types his files make immune or safe from berserk units is the im
 ## Test maps
 
 `berserk-gas`, with the cases above. The map gives its own drone weapon and the gassed
-units its own numbers (time, reach, armour), each different from the import, so no case
-depends on it; each case is shown to fail under a break of the rules.
+units its own numbers (time, reach, armour), so no case depends on the import. Each case is
+shown to fail under a break of the rules, but for those that only the game's code decides,
+which M4g's report names.
 
 ## Open questions
 
