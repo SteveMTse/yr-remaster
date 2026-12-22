@@ -1,0 +1,10 @@
+# The psychic beacon, then the rest of the enemy.
+World:
+	MissionGoals:
+		Goals:
+			beacon:
+				Text: csf-mission-all08a1, csf-mission-all08a2
+				ReachedBy: 07BB91BC, 0CF745DC
+			enemies:
+				Text: csf-mission-all08b1, csf-mission-all08b2
+				GivenBy: 0B89FCFC

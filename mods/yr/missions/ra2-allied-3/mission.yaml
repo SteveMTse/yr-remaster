@@ -1,0 +1,6 @@
+# The psychic beacon.
+World:
+	MissionGoals:
+		Goals:
+			beacon:
+				Text: csf-mission-all03a

@@ -1,0 +1,14 @@
+# The outposts, the fort, then the enemy's base.
+World:
+	MissionGoals:
+		Goals:
+			outposts:
+				Text: csf-mission-all01a
+				ReachedBy: 07B92F3C
+			fort:
+				Text: csf-mission-all01b
+				GivenBy: 0874458C
+				ReachedBy: 096564CC
+			base:
+				Text: csf-mission-all01h
+				GivenBy: 08CD8C30

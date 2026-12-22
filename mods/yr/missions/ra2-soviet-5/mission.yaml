@@ -1,0 +1,14 @@
+# The tower, its defence, and the last attack.
+World:
+	MissionGoals:
+		Goals:
+			tower:
+				Text: csf-mission-sov05a
+				ReachedBy: 0897D490
+			defence:
+				Text: csf-mission-sov05b
+				GivenBy: 08B82CBC
+				ReachedBy: 08AB8750
+			attack:
+				Text: csf-mission-sov05c
+				GivenBy: 08978F40

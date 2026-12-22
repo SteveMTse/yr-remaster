@@ -1,0 +1,11 @@
+# Two enemies, each with buildings of their own.
+World:
+	MissionGoals:
+		Goals:
+			temple:
+				Text: csf-mission-all09a
+				ReachedBy: 098D410C
+			base:
+				Text: csf-mission-all09b
+				GivenBy: 07BA0BD0
+				ReachedBy: 098D135C

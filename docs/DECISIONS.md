@@ -3422,6 +3422,23 @@ types withheld: the missions would play with other prices and strengths than the
 Consequences: a map that places a unit of the expansion's keeps it, as PLAN asks; only building it
 is withheld. A change of our rules reaches these missions once they are built anew, as it does all.
 
+## D-229 — A goal that the original never gives comes with the goal before it (2026-12-24, M9)
+Context: a mission's goal file names the triggers of the original that give each goal and that reach
+it. In one mission the only trigger that gives a goal starts asleep, and no trigger, team or script of
+any difficulty wakes it: the original never gives that goal, though a later trigger reaches it. Given
+by that trigger, the goal never comes, the goal book can't reach it, and the driver finds it
+unreachable, as it must: a chain that leads to a goal must not be broken.
+Decision: such a goal is given by the trigger that reaches the goal before it, so that the player
+has it from the moment it matters until the original's trigger reaches it. A comment in the goal file
+says why. The driver's test stays as strict as it was: a goal's trigger that nothing makes spring
+still fails a run to win.
+Rejected: giving the goal from the start, beside a goal that comes first in the mission's own order.
+Leaving it out: the original has its text and the trigger that reaches it, so it is one of the
+mission's goals. Exempting from the driver's test a goal whose trigger nothing wakes: that is the
+very break the test is there to find, and the next such goal would pass unseen.
+Consequences: the player sees one goal that the original's map would never have shown; its text and
+its end are the original's.
+
 ## D-250 — The iOS spike runs now, beside the last campaigns (2026-12-22, M12)
 Context: CLAUDE.md §3 and PLAN.md put the Mac first: M12, the iOS spike, was to start after M11, once
 the Mac version was complete. On 22 December M0 to M4, M7 and M11 were merged, M5, M6 and M8 were being

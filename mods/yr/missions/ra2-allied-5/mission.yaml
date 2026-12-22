@@ -1,0 +1,10 @@
+# The laboratory for a spy, then the missile silos.
+World:
+	MissionGoals:
+		Goals:
+			laboratory:
+				Text: csf-mission-all05a
+				ReachedBy: 03E8CADC
+			silos:
+				Text: csf-mission-all05b
+				GivenBy: 098CFF60

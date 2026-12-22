@@ -1,0 +1,10 @@
+# The Pentagon, then all enemies in the city.
+World:
+	MissionGoals:
+		Goals:
+			pentagon:
+				Text: csf-mission-all06a1, csf-mission-all06a2
+				ReachedBy: 0A1FBADC
+			city:
+				Text: csf-mission-all06b1, csf-mission-all06b2
+				GivenBy: 0A4DF5BC

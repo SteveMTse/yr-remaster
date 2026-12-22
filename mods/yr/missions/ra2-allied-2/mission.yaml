@@ -1,0 +1,10 @@
+# The chapel, then all enemies around it.
+World:
+	MissionGoals:
+		Goals:
+			chapel:
+				Text: csf-mission-all02b
+				ReachedBy: 0A1A33BC, 0926B97C
+			enemies:
+				Text: csf-mission-all02c
+				GivenBy: 083E90DC
