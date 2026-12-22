@@ -1,0 +1,353 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Mission houses
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+	PlayerReference@Curtain:
+		Name: Curtain
+		Faction: russia
+		Color: B04040
+		Enemies: Assailant
+	PlayerReference@Assailant:
+		Name: Assailant
+		Faction: america
+		Color: 40B0B0
+		Enemies: Curtain, Tester
+	PlayerReference@Shifter:
+		Name: Shifter
+		Faction: america
+		Color: 4060E0
+		Enemies: Anchor
+	PlayerReference@Anchor:
+		Name: Anchor
+		Faction: russia
+		Color: E0A0A0
+		Enemies: Shifter
+	PlayerReference@Maker:
+		Name: Maker
+		Faction: russia
+		Color: FE1100
+	PlayerReference@Digger:
+		Name: Digger
+		Faction: russia
+		Color: E08020
+	PlayerReference@Pauper:
+		Name: Pauper
+		Faction: russia
+		Color: 804020
+	PlayerReference@Builder:
+		Name: Builder
+		Faction: russia
+		Color: A0C040
+	PlayerReference@Bystander:
+		Name: Bystander
+		Faction: america
+		Color: C0C0C0
+	PlayerReference@Mender:
+		Name: Mender
+		Faction: russia
+		Color: 903090
+	PlayerReference@Seller:
+		Name: Seller
+		Faction: russia
+		Color: 40C0C0
+	PlayerReference@Drawer:
+		Name: Drawer
+		Faction: russia
+		Color: E0E060
+		Enemies: Foil
+	PlayerReference@Foil:
+		Name: Foil
+		Faction: america
+		Color: 602060
+		Enemies: Drawer
+	PlayerReference@Waiter:
+		Name: Waiter
+		Faction: russia
+		Color: A08060
+	PlayerReference@Zapper:
+		Name: Zapper
+		Faction: russia
+		Color: 702020
+		Enemies: Struck
+	PlayerReference@Struck:
+		Name: Struck
+		Faction: america
+		Color: 3080A0
+		Enemies: Zapper
+	PlayerReference@Quitter:
+		Name: Quitter
+		Faction: russia
+		Color: 406040
+		Enemies: Hunted
+	PlayerReference@Hunted:
+		Name: Hunted
+		Faction: america
+		Color: 8080E0
+		Enemies: Quitter
+	PlayerReference@Shooter:
+		Name: Shooter
+		Faction: russia
+		Color: E07040
+		Enemies: Quarry
+	PlayerReference@Quarry:
+		Name: Quarry
+		Faction: america
+		Color: E080A0
+		Enemies: Shooter
+	PlayerReference@Friend:
+		Name: Friend
+		Faction: russia
+		Color: 2040C0
+		Allies: Fellow
+	PlayerReference@Fellow:
+		Name: Fellow
+		Faction: america
+		Color: 20A030
+		Allies: Friend
+	PlayerReference@Owner:
+		Name: Owner
+		Faction: russia
+		Color: C06090
+	PlayerReference@Taker:
+		Name: Taker
+		Faction: america
+		Color: 60C090
+	PlayerReference@Heir:
+		Name: Heir
+		Faction: russia
+		Color: 9060C0
+	PlayerReference@Doomed:
+		Name: Doomed
+		Faction: russia
+		Color: 609030
+	PlayerReference@Loser:
+		Name: Loser
+		Faction: russia
+		Color: A06030
+	PlayerReference@Finder:
+		Name: Finder
+		Faction: america
+		Color: 30A0A0
+
+Actors:
+	CurtainsEngine: nairon
+		Owner: Curtain
+		Location: 100,-94
+	CurtainsPower: napowr
+		Owner: Curtain
+		Location: 100,-88
+	FirstRifle: e2
+		Owner: Assailant
+		Location: 115,-94
+	SecondRifle: e2
+		Owner: Assailant
+		Location: 115,-84
+	OwnEngine: nairon
+		Owner: Tester
+		Location: 126,-14
+	OwnPower: napowr
+		Owner: Tester
+		Location: 126,-8
+	ThirdRifle: e2
+		Owner: Assailant
+		Location: 135,-10
+	ShiftersSphere: gacsph
+		Owner: Shifter
+		Location: 122,-94
+	ShiftersPower: napowr
+		Owner: Shifter
+		Location: 122,-88
+	AnchorsWorks: naweap
+		Owner: Anchor
+		Location: 152,-93
+	MakersPower: napowr
+		Owner: Maker
+		Location: 90,-74
+	MakersHand: nahand
+		Owner: Maker
+		Location: 95,-74
+	DiggersPower: napowr
+		Owner: Digger
+		Location: 112,-78
+	DiggersMine: narefn
+		Owner: Digger
+		Location: 112,-74
+	DiggersWorks: naweap
+		Owner: Digger
+		Location: 112,-67
+	PaupersPower: napowr
+		Owner: Pauper
+		Location: 142,-78
+	PaupersMine: narefn
+		Owner: Pauper
+		Location: 142,-74
+	PaupersWorks: naweap
+		Owner: Pauper
+		Location: 142,-67
+	BuildersYard: nacnst
+		Owner: Builder
+		Location: 62,-53
+	Loiterer: e2
+		Owner: Builder
+		Location: 71,-52
+	Squatter: gapowr
+		Owner: Bystander
+		Location: 78,-52
+	MendedPlant: gapowr
+		Owner: Mender
+		Location: 96,-52
+	UnmendedPlant: gapowr
+		Owner: Mender
+		Location: 101,-52
+		MissionBuilding:
+			IsRepaired: false
+	UnsoldPlant: gapowr
+		Owner: Mender
+		Location: 106,-52
+		MissionBuilding:
+			IsSold: false
+	LostPlant: gapowr
+		Owner: Seller
+		Location: 122,-52
+	KeptPlant: gapowr
+		Owner: Seller
+		Location: 127,-52
+		MissionBuilding:
+			IsSold: false
+	TaggedPlant: gapowr
+		Owner: Seller
+		Location: 132,-52
+	SoundPlant: gapowr
+		Owner: Seller
+		Location: 137,-52
+	SellersYard: nacnst
+		Owner: Seller
+		Location: 142,-53
+	Recruit0: e2
+		Owner: Drawer
+		Location: 42,-28
+	Recruit1: e2
+		Owner: Drawer
+		Location: 44,-28
+	Recruit2: e2
+		Owner: Drawer
+		Location: 46,-28
+	Recruit3: e2
+		Owner: Drawer
+		Location: 48,-28
+	Recruit4: e2
+		Owner: Drawer
+		Location: 50,-28
+	WaitingSoldier: e2
+		Owner: Waiter
+		Location: 162,-26
+	Silo: namisl
+		Owner: Zapper
+		Location: 84,-29
+	SilosPower: napowr
+		Owner: Zapper
+		Location: 84,-24
+	CheapPlant: gapowr
+		Owner: Struck
+		Location: 112,-28
+	DearWorks: naweap
+		Owner: Struck
+		Location: 136,-29
+	QuittersPlant: gapowr
+		Owner: Quitter
+		Location: 20,-8
+	QuittersHand: nahand
+		Owner: Quitter
+		Location: 25,-8
+	QuittersTank: mtnk
+		Owner: Quitter
+		Location: 22,-3
+	HuntedPlant: gapowr
+		Owner: Hunted
+		Location: 45,-8
+	ShootersPlant: gapowr
+		Owner: Shooter
+		Location: 61,-11
+	QuarryPlant: gapowr
+		Owner: Quarry
+		Location: 80,-8
+	FriendsTank: mtnk
+		Owner: Friend
+		Location: 100,-6
+	FriendsEngineer: engineer
+		Owner: Friend
+		Location: 98,-6
+	FellowsSoldier: e2
+		Owner: Fellow
+		Location: 104,-6
+	FellowsPlant: gapowr
+		Owner: Fellow
+		Location: 112,-2
+	WornPlant: gapowr
+		Owner: Owner
+		Location: 32,14
+	FelledPlant: gapowr
+		Owner: Owner
+		Location: 37,14
+	TakenPlant: gapowr
+		Owner: Owner
+		Location: 42,14
+	OwnersSoldier: e2
+		Owner: Owner
+		Location: 34,19
+	ShutInTank: mtnk
+		Owner: Taker
+		Location: 51,15
+	DoomedPlant: gapowr
+		Owner: Doomed
+		Location: 66,14
+	DoomedTank: mtnk
+		Owner: Doomed
+		Location: 70,14
+	DoomedSoldier: e2
+		Owner: Doomed
+		Location: 72,14
+	DoomedShip: dest
+		Owner: Doomed
+		Location: 80,16
+
+Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
+
+Weapons: weapons.yaml
+
+FluentMessages: yr|fluent/campaign.ftl, mission.ftl

@@ -1,0 +1,347 @@
+# The teams of this map, written as the importer writes a mission's (docs/design/mission-player.md). Each has one name
+# for its trigger, its tag, its type and its script. The script of the map springs the trigger, and the team's script
+# says how far it came by the mission's variables.
+World:
+	MissionTriggers:
+		Waypoints:
+			10: 60,-50
+			11: 60,-42
+			12: 80,-50
+			20: 122,-50
+			21: 112,-40
+			30: 146,-50
+			40: 170,-50
+			41: 160,-50
+			50: 50,-25
+			51: 40,-25
+			60: 75,-25
+			61: 80,-25
+			63: 100,-25
+			70: 20,0
+			71: 24,8
+			72: 45,0
+			74: 65,0
+			76: 88,0
+			78: 112,0
+		Tags:
+			dig-in:
+				Repeat: Always
+				Triggers:
+					dig-in:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: dig-in
+			too-late:
+				Repeat: Always
+				Triggers:
+					too-late:
+						House: Green
+						Events:
+						Actions:
+							0: Reinforce
+								Team: too-late
+			jump:
+				Repeat: Always
+				Triggers:
+					jump:
+						House: Red
+						Events:
+						Actions:
+							0: Reinforce
+								Team: jump
+			jump-from-edge:
+				Repeat: Always
+				Triggers:
+					jump-from-edge:
+						House: Blue
+						Events:
+						Actions:
+							0: Reinforce
+								Team: jump-from-edge
+			jump-into-lake:
+				Repeat: Always
+				Triggers:
+					jump-into-lake:
+						House: Drowned
+						Events:
+						Actions:
+							0: Reinforce
+								Team: jump-into-lake
+			shot-down:
+				Repeat: Always
+				Triggers:
+					shot-down:
+						House: Downed
+						Events:
+						Actions:
+							0: Reinforce
+								Team: shot-down
+			there-and-back:
+				Repeat: Always
+				Triggers:
+					there-and-back:
+						House: Ferry
+						Events:
+						Actions:
+							0: Reinforce
+								Team: there-and-back
+			wants-carrier:
+				Repeat: Always
+				Triggers:
+					wants-carrier:
+						House: Ferry
+						Events:
+						Actions:
+							0: CreateTeam
+								Team: wants-carrier
+			shut-in:
+				Repeat: Always
+				Triggers:
+					shut-in:
+						House: Islander
+						Events:
+						Actions:
+							0: Reinforce
+								Team: shut-in
+			recruits:
+				Repeat: Always
+				Triggers:
+					recruits:
+						House: Caller
+						Events:
+						Actions:
+							0: Reinforce
+								Team: recruits
+			grinds:
+				Repeat: Always
+				Triggers:
+					grinds:
+						House: Miller
+						Events:
+						Actions:
+							0: Reinforce
+								Team: grinds
+			burns:
+				Repeat: Always
+				Triggers:
+					burns:
+						House: Stoker
+						Events:
+						Actions:
+							0: Reinforce
+								Team: burns
+			lets-loose:
+				Repeat: Always
+				Triggers:
+					lets-loose:
+						House: Master
+						Events:
+						Actions:
+							0: Reinforce
+								Team: lets-loose
+			has-no-grinder:
+				Repeat: Always
+				Triggers:
+					has-no-grinder:
+						House: Keeper
+						Events:
+						Actions:
+							0: Reinforce
+								Team: has-no-grinder
+	MissionTeams:
+		Scripts:
+			dig-in:
+				Steps:
+					0: OccupyTankBunker
+					1: SetLocal
+						Variable: 10
+					2: Face
+						Facing: 256
+					3: Guard
+						Tenths: 1
+					4: MoveTo
+						Waypoint: 11
+					5: SetLocal
+						Variable: 11
+			too-late:
+				Steps:
+					0: OccupyTankBunker
+					1: SetLocal
+						Variable: 12
+					2: Guard
+						Tenths: 50
+			jump:
+				Steps:
+					0: SetLocal
+						Variable: 20
+					1: Guard
+						Tenths: 50
+			jump-from-edge:
+				Steps:
+					0: SetLocal
+						Variable: 30
+					1: Guard
+						Tenths: 50
+			jump-into-lake:
+				Steps:
+					0: SetLocal
+						Variable: 40
+			shot-down:
+				Steps:
+					0: SetLocal
+						Variable: 50
+					1: Guard
+						Tenths: 50
+			there-and-back:
+				Steps:
+					0: Unload
+						Keep: All
+					1: SetLocal
+						Variable: 60
+					2: MoveTo
+						Waypoint: 61
+					3: SetLocal
+						Variable: 61
+			wants-carrier:
+				Steps:
+					0: SetLocal
+						Variable: 62
+			shut-in:
+				Steps:
+					0: Unload
+						Keep: All
+					1: SetLocal
+						Variable: 63
+			recruits:
+				Steps:
+					0: Attack
+						Target: Infantry
+					1: SetLocal
+						Variable: 70
+					2: MoveTo
+						Waypoint: 71
+					3: SetLocal
+						Variable: 71
+					4: Guard
+						Tenths: 50
+			grinds:
+				Steps:
+					0: Attack
+						Target: Infantry
+					1: SetLocal
+						Variable: 72
+					2: Guard
+						Tenths: 50
+			burns:
+				Steps:
+					0: Attack
+						Target: Infantry
+					1: SetLocal
+						Variable: 74
+					2: Guard
+						Tenths: 50
+			lets-loose:
+				Steps:
+					0: Attack
+						Target: Infantry
+					1: SetLocal
+						Variable: 76
+					2: Guard
+						Tenths: 50
+			has-no-grinder:
+				Steps:
+					0: Attack
+						Target: Infantry
+					1: SetLocal
+						Variable: 78
+					2: Guard
+						Tenths: 50
+		Types:
+			dig-in:
+				House: Red
+				Members: mtnk, mtnk, mtnk
+				Waypoint: 10
+				Script: dig-in
+			too-late:
+				House: Green
+				Members: mtnk
+				Waypoint: 12
+				Script: too-late
+			jump:
+				House: Red
+				Members: e1, e1, e1, e1, e1, e1, e1, e1, e1, e1, e1, e1
+				Waypoint: 20
+				Script: jump
+				ArrivesByPlane: true
+				TransportWaypoint: 21
+			jump-from-edge:
+				House: Blue
+				Members: engineer, snipe, virus
+				Waypoint: 30
+				Script: jump-from-edge
+				ArrivesByPlane: true
+			jump-into-lake:
+				House: Drowned
+				Members: e1
+				Waypoint: 40
+				Script: jump-into-lake
+				ArrivesByPlane: true
+				TransportWaypoint: 41
+			shot-down:
+				House: Downed
+				Members: e1, e1, e1, e1, e1, e1
+				Waypoint: 50
+				Script: shot-down
+				ArrivesByPlane: true
+				TransportWaypoint: 51
+			there-and-back:
+				House: Ferry
+				Members: htk, e2, e2
+				Waypoint: 60
+				Script: there-and-back
+				ArrivesLoaded: true
+				TransportsReturn: true
+			wants-carrier:
+				House: Ferry
+				Members: htk
+				Waypoint: 60
+				Script: wants-carrier
+			shut-in:
+				House: Islander
+				Members: htk, e2
+				Waypoint: 63
+				Script: shut-in
+				ArrivesLoaded: true
+				TransportsReturn: true
+			recruits:
+				House: Caller
+				Members: yuri
+				Waypoint: 70
+				Script: recruits
+				MindControlled: Recruit
+			grinds:
+				House: Miller
+				Members: yuri
+				Waypoint: 72
+				Script: grinds
+				MindControlled: Grind
+			burns:
+				House: Stoker
+				Members: yuri
+				Waypoint: 74
+				Script: burns
+				MindControlled: BioReactor
+			lets-loose:
+				House: Master
+				Members: yuri
+				Waypoint: 76
+				Script: lets-loose
+				MindControlled: Hunt
+			has-no-grinder:
+				House: Keeper
+				Members: yuri
+				Waypoint: 78
+				Script: has-no-grinder
+				MindControlled: Grind
