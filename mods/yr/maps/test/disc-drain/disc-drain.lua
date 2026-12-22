@@ -743,8 +743,8 @@ CreateChargers = function(coil, count)
 	return troopers
 end
 
--- One Tesla trooper doesn't keep a drained coil working (D-154): its charge or none, the coil strikes nothing while
--- the disc drains it.
+-- One Tesla trooper doesn't keep a drained coil working (D-154): charged by it, the coil strikes nothing while the
+-- disc drains it.
 RunOneChargerCoilDark = function(onDone)
 	local case = "one-charger-coil-dark"
 	local coil = DarkCoil
@@ -759,6 +759,11 @@ RunOneChargerCoilDark = function(onDone)
 			Trigger.AfterDelay(HoldDelay, function()
 				if IsStruck(tank) then
 					TestMap.Report(case, false, "one trooper kept a drained coil striking")
+					return
+				end
+
+				if not coil.Owner.HasPrerequisites({ "test-coil-charged" }) then
+					TestMap.Report(case, false, "the trooper never charged the coil")
 					return
 				end
 

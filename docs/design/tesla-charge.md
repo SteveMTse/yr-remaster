@@ -58,8 +58,8 @@ power.
 
 - A trooper that dies, leaves or is taken stops renewing its token, which runs out (`ExternalCondition`'s timed
   tokens).
-- A coil that changes hands keeps its tokens until they run out; only its new owner's troopers and their allies
-  renew them (`ValidRelationships: Ally`).
+- A coil that changes hands keeps its tokens until they run out, and its old owner's troopers no longer renew them
+  (`ValidRelationships: Ally`); its new owner's troopers and their allies charge it as any owner's do.
 - A coil that the temporal beam holds (`chronodisable`) can't be aimed at, so no trooper renews its token, and a
   held trooper's attack pauses (frozen.yaml); tokens already given run out.
 - Each trooper's token (the charge warhead's `Duration`) lasts longer than the time between its charges, or the
@@ -76,8 +76,9 @@ power.
 Test map `tesla-charge`: the coil's state with none, one, two and three troopers, at full and at low power, read
 from its conditions and from what it does to a target that holds its fire: struck by the plain bolt, by the
 charged one, or not at all; a charge that stays steady while a trooper keeps at it, and runs out when it stops; an
-ally's trooper that charges, one beside the coil that doesn't aim at it, and an enemy's that can't; a coil and a
-trooper that change hands. The disc-drain map's coil, drained, strikes on with two troopers and not with one.
+ally's trooper that charges, one beside the coil that doesn't aim at it, and an enemy's that shoots it instead; a
+coil and a trooper that pass to a player who isn't an ally. The disc-drain map's coil, drained, strikes on with two
+troopers and not with one, which still charges it.
 Importer: `tests/tools/test_rules_from_ini_building_flags.py`.
 
 ## Left out

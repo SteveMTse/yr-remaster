@@ -104,6 +104,8 @@ Holds = function(case, check, ticks, onDone)
 end
 
 -- Waits for the coil's next strike at the tank and calls onStrike with what it took; fails the case if none comes.
+-- Whatever else hurts the tank reads as a strike, so nothing else may: its owner fights no one else, and every
+-- trooper is killed before it could turn on the tank.
 NextStrike = function(case, onStrike)
 	local before = Tank.Health
 	Await(case, function() return Tank.Health < before end, "a strike at the tank", function()
@@ -159,6 +161,8 @@ RunStandingBeside = function(onDone)
 	end)
 end
 
+-- The enemy's trooper shoots the coil instead of charging it: the case asks that it did, so that the hold watched an
+-- attack.
 RunEnemyCannotCharge = function(onDone)
 	local case = "enemy-cannot-charge"
 	local trooper = Charge(Enemy, TrooperCells[1])
@@ -167,6 +171,12 @@ RunEnemyCannotCharge = function(onDone)
 			trooper.Kill()
 		end
 
+		if Coil.Health == Coil.MaxHealth then
+			TestMap.Report(case, false, "the enemy's trooper never attacked the coil")
+			return
+		end
+
+		Coil.Health = Coil.MaxHealth
 		TestMap.Report(case, true, "an enemy's trooper attacking the coil charged nothing")
 		onDone()
 	end)
@@ -206,6 +216,8 @@ RunTrooperChangesHands = function(onDone)
 	local case = "trooper-changes-hands"
 	local trooper = Charge(Tester, TrooperCells[1])
 	Await(case, Overpowered, "the trooper's charge", function()
+		-- A player who isn't the coil's owner's ally: mind control hands a trooper to its enemy and cancels its order
+		-- too, so this is the milder of the two.
 		trooper.Owner = Creeps
 		WhenChargeRunsOut(case, "taken by another, the trooper stopped charging", function()
 			trooper.Kill()
