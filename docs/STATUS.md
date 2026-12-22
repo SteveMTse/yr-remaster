@@ -225,6 +225,8 @@ rest waits for the campaigns and for M6's art.
 - [x] On top of the stack, after the answers to the reviews; report M11a and its PR
 - [x] The first real build (21 Dec, his word for the downloads): one fault of the packaging
       mended; the first click on a button stops the game until #67 is merged
+- [x] The menus clicked through and a skirmish played in the packaged app, with #67's line
+      borrowed (21 Dec)
 - [ ] On a screen, with the real archives: the content prompt and the installation, the icon in
       the Dock, Retina and full screen (the settings' "legacy" mode switches high resolution
       off), Game Mode, a restart from the settings
