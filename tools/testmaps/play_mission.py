@@ -102,7 +102,7 @@ def _ids(listed: str | None) -> tuple[str, ...]:
 def stages(dump: Thing, end: str, goals: Sequence[Goal], able: Collection[str]) -> list[Stage]:
     """The way to an end. A win comes by way of each of the `goals`: the triggers that give one are a stage,
     and those that show it to be reached the next. A trigger that isn't `able` to spring, or that is the win
-    itself, marks no stage."""
+    itself, marks no stage, and neither does reaching a goal that the player needn't reach and never gets."""
     last = ending(dump, end)
     way: list[Stage] = []
     for goal in goals if end == "wins" else ():
@@ -111,7 +111,7 @@ def stages(dump: Thing, end: str, goals: Sequence[Goal], able: Collection[str]) 
         optional = not goal.required
         if given:
             way.append(Stage(given, optional))
-        if reached:
+        if reached and not (optional and goal.given_by and not given):
             way.append(Stage(reached, optional, len(way) if given and optional else None))
     return [*way, Stage(tuple(last))]
 
@@ -231,18 +231,15 @@ def _awaited(event: Thing) -> Cause:
 def plan(dump: Thing, end: str, difficulty: str, goals: Sequence[Goal], name: str) -> str:
     """The Lua table that the driver plays the mission `name` by, of the triggers that play.
 
-    A goal's trigger that no difficulty lets spring is `Unreachable`, which fails a run to win: a chain that
-    leads to it is broken. One that only another difficulty lets spring is `Never`, which the run names."""
+    A goal's trigger that no difficulty, each by itself, lets spring is `Unreachable`, which fails a run to
+    win: a chain that leads to it is broken. One that only another difficulty lets spring is `Never`, which
+    the run names."""
     playing, chains = mission_data.select_triggers(dump, [])
-    anywhere = able_to_spring({**dump, "triggers": playing})
-    dump = {
-        **dump,
-        "triggers": {
-            key: trigger for key, trigger in playing.items() if difficulty in trigger["difficulties"]
-        },
-    }
+    dump = _at(dump, playing, difficulty)
     causes = causes_in(dump)
     able = able_to_spring(dump, causes)
+    others = (_at(dump, playing, level) for level in DIFFICULTIES if level != difficulty)
+    anywhere = able.union(*map(able_to_spring, others))
     way = stages(dump, end, goals, able)
     marks = dict.fromkeys(name for goal in goals for name in (*goal.given_by, *goal.reached_by))
     unreachable = [mark for mark in marks if mark not in anywhere] if end == "wins" else []
@@ -262,6 +259,11 @@ def plan(dump: Thing, end: str, difficulty: str, goals: Sequence[Goal], name: st
         f"\tStages = {{\n{_lines(map(_stage, way))}\t}},\n"
         f"\tTriggers = {{\n{_lines(_triggers(dump, needed, repeating, causes))}\t}}\n}}\n"
     )
+
+
+def _at(dump: Thing, playing: Thing, difficulty: str) -> Thing:
+    """The mission as it is at a difficulty, with only those of the `playing` triggers that play there."""
+    return {**dump, "triggers": {key: t for key, t in playing.items() if difficulty in t["difficulties"]}}
 
 
 def patience(dump: Thing, names: Iterable[str]) -> int:
@@ -392,7 +394,7 @@ def main(argv: list[str] | None = None) -> int:
         return run_test_map.EXIT_ERROR
     try:
         goals = goals_of((folder / "mission.yaml").read_text(encoding="utf-8"))
-    except (OSError, content_spec.ContentSpecError) as error:
+    except (OSError, UnicodeDecodeError, content_spec.ContentSpecError) as error:
         print(f"play_mission: the mission's goals: {error}", file=sys.stderr)
         return run_test_map.EXIT_ERROR
     copy = folder.with_name(args.id + COPY)

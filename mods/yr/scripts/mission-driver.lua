@@ -13,11 +13,11 @@
        }
      }
    A stage is over as soon as one of its triggers has sprung: each before the last gives the player a goal or shows one
-   to be reached, and the last ends the mission. That of a goal which the player needn't reach holds up nothing, and
-   where it shows that goal to be reached it counts only once stage `Given` has given the goal. `Never` are the goals'
-   triggers that only another difficulty makes spring; `Unreachable` those that nothing makes spring, which fails the
-   run. `Triggers` are all that lead to a stage's, each with the triggers that wake it (`WokenBy`) or that bring one of
-   its events about (`By`).
+   to be reached, and the last ends the mission. That of a goal which the player needn't reach isn't missed if it never
+   comes, and where it shows that goal to be reached it counts only once stage `Given` has given the goal. `Never` are
+   the goals' triggers that only another difficulty makes spring; `Unreachable` those that no difficulty makes spring,
+   which fails the run. `Triggers` are all that lead to a stage's, each with the triggers that wake it (`WokenBy`) or
+   that bring one of its events about (`By`).
    The driver looks once a second what the stage's triggers need: those that sleep have to be woken, those that wait for
    other triggers need these to spring, and what else they wait for it brings about itself: it lands tanks beside
    whatever has to go, sends a soldier to where somebody has to come, puts up what has to be built, and clicks on whom
@@ -467,6 +467,7 @@ end
 -- Notes when the player has nothing left but what the driver made, so that the verdict can say so. Their army may come
 -- only after the start.
 local function LookAfterPlayer()
+	Made = Utils.Where(Made, Stands)
 	if Plan.End ~= "wins" or BereftSince ~= nil then
 		return
 	end
@@ -475,7 +476,6 @@ local function LookAfterPlayer()
 		return actor.Type ~= Plan.Witness and actor.HasProperty("Health") and Stands(actor)
 	end)
 
-	Made = Utils.Where(Made, Stands)
 	local hasOwn = #own > #Utils.Where(Made, function(actor) return actor.Owner == Human end)
 	if HadOwn and not hasOwn then
 		BereftSince = DateTime.GameTime

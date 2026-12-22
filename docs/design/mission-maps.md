@@ -167,10 +167,11 @@ for. It works out from the mission's triggers which of them lead there. A win co
 each one in the order of `mission.yaml`, the triggers that give it to the player are a stage, those that show it to be
 reached are the next, and what wins is the last (D-220). What leads to a stage is followed back over what enables or
 forces a trigger and over what changes the variables that it waits for, also by the script of a team that one makes.
-A goal that only another difficulty makes spring is no stage, and the run names it. One that nothing makes spring at
-any difficulty fails the run to win: a chain that leads to it is broken. The stages of a goal that the player needn't
-reach (`IsRequired: false`) hold up nothing, and where one shows that goal to be reached it counts only once the goal
-was given.
+A goal that only another difficulty makes spring is no stage, and the run names it. A trigger of a goal that no
+difficulty, each by itself, makes spring fails the run to win, even beside another one of the goal that does: a chain
+that leads to it is broken. A stage of a goal that the player needn't reach (`IsRequired: false`) isn't missed if it
+never comes, and where it shows that goal to be reached it counts only once the goal was given; if this difficulty
+never gives the goal, it is no stage.
 
 `mods/yr/scripts/mission-driver.lua` reads that plan and looks once a second at what the stage still needs. Where a
 trigger sleeps or waits for a variable, others have to spring first. The rest the driver brings about itself: it lands

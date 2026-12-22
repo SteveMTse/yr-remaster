@@ -132,7 +132,7 @@ def test_a_win_comes_by_way_of_each_goal_that_the_mission_can_give() -> None:
     assert p.stages(DUMP, "loses", marks, able) == [p.Stage(("LOST",))]
 
 
-def test_a_goal_that_the_player_neednt_reach_holds_up_nothing() -> None:
+def test_a_goal_that_the_player_neednt_reach_isnt_missed() -> None:
     """Where it shows that goal to be reached, it counts only if the goal was given."""
     able = {"COMES", "SETS", "WAKES", "WON"}
     marks = [goal(("COMES",), ("SETS",), required=False), goal(reached=("WAKES",), required=False)]
@@ -143,6 +143,12 @@ def test_a_goal_that_the_player_neednt_reach_holds_up_nothing() -> None:
         p.Stage(("WON",)),
     ]
     assert p.stages(DUMP, "wins", [goal(("COMES",), ("SETS",))], able)[1] == p.Stage(("SETS",))
+    never_given = [goal(("HARDER",), ("SETS",), required=False)]
+    assert p.stages(DUMP, "wins", never_given, able) == [p.Stage(("WON",))]
+    assert p.stages(DUMP, "wins", [goal(("HARDER",), ("SETS",))], able) == [
+        p.Stage(("SETS",)),
+        p.Stage(("WON",)),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -283,6 +289,20 @@ def test_a_goal_that_nothing_makes_spring_is_unreachable() -> None:
     text = planned(dump, marks=marks)
     assert '\tNever = {  }, Unreachable = { "SLEEPS", "UNTAGGED", "HARDER" },\n' in text
     assert "\tNever = {  }, Unreachable = {  },\n" in planned(dump, "loses", marks)
+
+
+def test_a_goal_woken_only_at_another_difficulty_than_its_own_is_unreachable() -> None:
+    """The difficulties don't play together, so what wakes a goal at one can't help it at another."""
+    goal_easy = {**trigger(events=(SOON,), sleeps=True), "difficulties": ["easy"]}
+    waker_hard = {
+        **trigger({"action": "enable-trigger", "trigger": "GOAL"}, events=(SOON,)),
+        "difficulties": ["hard"],
+    }
+    triggers = {"GOAL": goal_easy, "WAKER": waker_hard, **DUMP["triggers"]}
+    dump = {**DUMP, "triggers": triggers, "tags": {**DUMP["tags"], **tags("GOAL", "WAKER")}}
+    for difficulty in p.DIFFICULTIES:
+        text = p.plan(dump, "wins", difficulty, [goal(("GOAL",))], "x")
+        assert '\tNever = {  }, Unreachable = { "GOAL" },\n' in text
 
 
 def test_a_plan_leaves_out_what_plays_at_other_difficulties() -> None:
