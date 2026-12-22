@@ -22,6 +22,7 @@
                                and pays for just those;
      waits-for-money           one that has no money for such a building waits,
      refunds-unlisted          and has back the ore and the cash that it paid once it loses its yard on the way;
+     slows-unlisted            in low power such a building takes about three times as long;
      builds-walls              a house puts up its plan's walls in their places and pays for just those, although one
                                before them has no place: a soldier of its own is there and won't step aside, or a
                                building;
@@ -271,6 +272,20 @@ RefundsUnlisted = function()
 				and #OwnedBy("Refunder", "dear-hut") == 0, refunder.Cash .. " in cash, " .. refunder.Resources .. " in ore")
 		end)
 	end, "it never began to pay")
+end
+
+-- Both houses begin at once. The map's rules have low power make it three times as long.
+SlowsUnlisted = function()
+	local times = { }
+	Utils.Do({ "Brisk", "Sluggish" }, function(house)
+		Await("slows-unlisted", function() return #OwnedBy(house, "slow-hut") > 0 end, function()
+			times[house] = DateTime.GameTime
+			if times.Brisk and times.Sluggish then
+				TestMap.Report("slows-unlisted", times.Sluggish >= 2 * times.Brisk and times.Sluggish <= 4 * times.Brisk,
+					times.Brisk .. " and " .. times.Sluggish .. " ticks")
+			end
+		end, house .. "'s was never put up")
+	end)
 end
 
 Mends = function()
@@ -636,7 +651,7 @@ WorldLoaded = function()
 	TestMap.Start("mission-houses", {
 		"waits-for-production", "builds-for-team", "keeps-harvesting", "replaces-miner", "leaves-miner-lost",
 		"builds-in-order", "builds-nearby", "builds-all", "rebuilds", "builds-unlisted", "waits-for-money",
-		"refunds-unlisted", "builds-walls", "rebuilds-wall", "repairs", "sells-unrepaired", "sells-lost",
+		"refunds-unlisted", "slows-unlisted", "builds-walls", "rebuilds-wall", "repairs", "sells-unrepaired", "sells-lost",
 		"spares", "draws-when-told", "keeps-few-defenders", "waits-for-condition", "keeps-to-most",
 		"leaves-others-triggers", "stops-drawing", "draws-again", "gives-up-unfilled", "gives-teams-away",
 		"learns-from-given", "counts-given-to-limit", "fires-at-target", "fires-at-dearest", "goes-on-uncurtained",
@@ -651,9 +666,9 @@ WorldLoaded = function()
 	-- The mission begins in the tick after the one that loads the script.
 	Trigger.AfterDelay(1, function()
 		Utils.Do({
-			BuildsForTeam, ReplacesMiner, BuildsBase, BuildsUnlisted, BuildsWalls, Mends, Sells, DrawsTeams, GivesUpUnfilled,
-			GivesTeamsAway, FiresSuperweapon, CurtainsTeam, ShiftsTeam, SellsOut, DropsGround, MakesEnemies, GivesAndTakes,
-			FreesCaptives, Destroys, LosesMember, LeavesPersonsPower
+			BuildsForTeam, ReplacesMiner, BuildsBase, BuildsUnlisted, SlowsUnlisted, BuildsWalls, Mends, Sells,
+			DrawsTeams, GivesUpUnfilled, GivesTeamsAway, FiresSuperweapon, CurtainsTeam, ShiftsTeam, SellsOut,
+			DropsGround, MakesEnemies, GivesAndTakes, FreesCaptives, Destroys, LosesMember, LeavesPersonsPower
 		}, function(scene) scene() end)
 	end)
 end

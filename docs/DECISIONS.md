@@ -2827,10 +2827,11 @@ goal that came on the way was given. Playing the missions goal by goal (D-220) s
 says that the computer doesn't ask what a type of its plan asks for beside it.
 Decision: the plan doesn't ask whether anybody may build a type. A type with a queue goes up in it,
 as before. One with none goes up in a queue of the house's construction yard, in the time and for
-the money that the engine gives a buildable with its defaults, paid as the work goes on.
+the money that the engine gives a buildable with its defaults, paid as the work goes on and slowed
+down by low power, as a listed one is.
 Rejected: giving such types a buildable in each mission's rules, which the mission builder can't
 tell apart without the engine's rules; and copying all of the engine's production item, which can't
-be made for a type without a buildable. The new project leaves out only its slowdown in low power.
+be made for a type without a buildable. The new project repeats what of it a base building needs.
 Consequences: what the house builds for its teams still keeps to what somebody may build.
 
 ## D-210 — A trigger can darken a part of the map (2026-12-21, M8)

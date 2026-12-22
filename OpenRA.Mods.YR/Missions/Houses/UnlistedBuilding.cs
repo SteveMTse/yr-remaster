@@ -15,8 +15,8 @@ namespace OpenRA.Mods.YR.Missions
 {
 	/// <summary>
 	/// A building in a computer's base plan that nobody builds otherwise, so that no queue lists it, as the original's
-	/// plans may have (D-207). It takes the time and the money that the engine would give it with a buildable's defaults
-	/// and pays as the work goes on, as a listed one does, but low power doesn't slow it down.
+	/// plans may have (D-207). It takes the time and the money that the engine would give it with a buildable's defaults,
+	/// pays as the work goes on and slows down in low power, as a listed one does.
 	/// </summary>
 	public sealed class UnlistedBuilding : IHouseProject
 	{
@@ -25,11 +25,15 @@ namespace OpenRA.Mods.YR.Missions
 		readonly ActorInfo type;
 		readonly ProductionQueue queue;
 		readonly PlayerResources resources;
+		readonly PowerManager power;
 		readonly int cost;
 
 		// Set by the first tick, as the engine sets a listed one's.
 		int totalTime;
 		int remainingTime;
+
+		// How far the work is from its next step while the power is low, as the engine counts it.
+		int slowdown;
 
 		int cashPaid;
 		int resourcesPaid;
@@ -41,6 +45,7 @@ namespace OpenRA.Mods.YR.Missions
 			this.type = type;
 			this.queue = queue;
 			resources = queue.Actor.Trait<PlayerResources>();
+			power = queue.Actor.TraitOrDefault<PowerManager>();
 			cost = queue.GetProductionCost(type);
 		}
 
@@ -60,7 +65,8 @@ namespace OpenRA.Mods.YR.Missions
 				totalTime = remainingTime = time > 0 ? time : 1;
 			}
 
-			if (isPaused || IsDone)
+			// Low power holds the work back only while it goes on at all, as the engine counts it: last.
+			if (isPaused || IsDone || IsHeldBack())
 				return true;
 
 			// What is left to pay once this tick is over falls in step with the time that is left, as the engine has it.
@@ -90,6 +96,19 @@ namespace OpenRA.Mods.YR.Missions
 			resources.GiveResources(resourcesPaid);
 			resources.GiveCash(cashPaid);
 			resourcesPaid = cashPaid = 0;
+		}
+
+		bool IsHeldBack()
+		{
+			if (power == null || power.PowerState == PowerState.Normal)
+				return false;
+
+			slowdown -= 100;
+			if (slowdown >= 0)
+				return true;
+
+			slowdown += queue.Info.LowPowerModifier;
+			return false;
 		}
 	}
 }

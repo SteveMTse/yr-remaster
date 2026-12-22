@@ -81,6 +81,14 @@ Players:
 		Name: Refunder
 		Faction: russia
 		Color: C04060
+	PlayerReference@Brisk:
+		Name: Brisk
+		Faction: russia
+		Color: 60C060
+	PlayerReference@Sluggish:
+		Name: Sluggish
+		Faction: russia
+		Color: 606060
 	PlayerReference@Bystander:
 		Name: Bystander
 		Faction: america
@@ -262,6 +270,15 @@ Actors:
 	RefundersStore: ore-store
 		Owner: Refunder
 		Location: 63,-30
+	BrisksYard: nacnst
+		Owner: Brisk
+		Location: 58,-22
+	SluggishsYard: nacnst
+		Owner: Sluggish
+		Location: 72,-30
+	SluggishsSink: power-sink
+		Owner: Sluggish
+		Location: 77,-30
 	WallersYard: nacnst
 		Owner: Waller
 		Location: 162,-59

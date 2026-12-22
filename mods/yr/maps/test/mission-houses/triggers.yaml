@@ -592,6 +592,18 @@ World:
 				Base:
 					0: dear-hut
 						Cell: 68,-26
+			Brisk:
+				Cash: 5000
+				Produces: true
+				Base:
+					0: slow-hut
+						Cell: 66,-22
+			Sluggish:
+				Cash: 5000
+				Produces: true
+				Base:
+					0: slow-hut
+						Cell: 72,-24
 			Waller:
 				Cash: 5000
 				Produces: true

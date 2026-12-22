@@ -23,16 +23,19 @@ World:
 		MostDefensiveTeams:
 			medium: 2
 
-# What a house builds comes in seconds. The map isn't explored, as in a mission: the houses see it all the same.
+# What a house builds comes in seconds, and three times as slowly in low power. The map isn't explored, as in a mission:
+# the houses see it all the same.
 Player:
 	ClassicProductionQueue@Building:
 		BuildDurationModifier: 5
+		LowPowerModifier: 300
 	ClassicProductionQueue@Infantry:
 		BuildDurationModifier: 5
 	ClassicProductionQueue@Vehicle:
 		BuildDurationModifier: 5
 	ClassicProductionQueue@Support:
 		BuildDurationModifier: 5
+		LowPowerModifier: 300
 
 # The soldiers and the tank are as strong, fast and dear as the cases count on, whatever the import gives them.
 # A computer's house builds what a mission withholds from its player.
@@ -127,6 +130,21 @@ dear-hut:
 	Inherits: unlisted-hut
 	Valued:
 		Cost: 2400
+
+# One that takes long enough for low power to show.
+slow-hut:
+	Inherits: unlisted-hut
+	Valued:
+		Cost: 4000
+
+# What leaves a house short of power.
+power-sink:
+	Inherits: napowr
+	-Buildable:
+	Power:
+		Amount: -100
+	RenderSprites:
+		Image: napowr
 
 # Where a house keeps ore, so that it pays with both.
 ore-store:
