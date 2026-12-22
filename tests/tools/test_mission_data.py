@@ -328,6 +328,11 @@ def test_an_event_is_its_class_with_a_field_for_each_value(event: dict[str, Any]
             ["0: PlayAnimation", "Animation: tboom", "Waypoint: 7"],
             id="an-image",
         ),
+        pytest.param(
+            {"action": "play-particles", "particles": "TSmoke", "waypoint": 7},
+            ["0: PlayParticles", "Particles: tsmoke", "Waypoint: 7"],
+            id="a-particle-system",
+        ),
     ],
 )
 def test_an_action_is_its_class_with_a_field_for_each_value(action: dict[str, Any], lines: list[str]) -> None:
@@ -550,6 +555,11 @@ def test_a_tag_whose_trigger_the_map_doesn_t_hold_is_left_out() -> None:
         pytest.param({"action": "play-music", "theme": "TWaltz"}, "there is no theme TWaltz", id="a-track"),
         pytest.param(
             {"action": "flash-cameo", "type": 12, "frames": 30}, "there is no type 12", id="a-type-by-number"
+        ),
+        pytest.param(
+            {"action": "play-particles", "particles": 12, "waypoint": 7},
+            "there is no particles 12",
+            id="a-particle-system-past-the-list",
         ),
     ],
 )

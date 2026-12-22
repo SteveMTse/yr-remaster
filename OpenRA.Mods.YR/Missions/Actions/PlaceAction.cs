@@ -10,6 +10,7 @@
 #endregion
 
 using OpenRA.Mods.YR.Traits;
+using OpenRA.Primitives;
 
 namespace OpenRA.Mods.YR.Missions
 {
@@ -27,5 +28,15 @@ namespace OpenRA.Mods.YR.Missions
 		}
 
 		protected abstract void Act(CPos cell, MissionTriggers mission);
+
+		/// <summary>Puts an actor of <paramref name="type"/> on <paramref name="cell"/>, owned by nobody.</summary>
+		protected static void PutOwnerless(MissionTriggers mission, string type, CPos cell)
+		{
+			mission.World.AddFrameEndTask(w => w.CreateActor(type, new TypeDictionary
+			{
+				new LocationInit(cell),
+				new OwnerInit(w.WorldActor.Owner)
+			}));
+		}
 	}
 }

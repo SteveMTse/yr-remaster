@@ -286,7 +286,7 @@ def _select_actions(
 ) -> list[Thing]:
     """A trigger's actions without those that name something which isn't there, nor those that set a share
     (`SHARES`). `known` holds, for each kind of thing that an action may name, those there are. A type is
-    known by its name, never by a number."""
+    known by its name, never by a number, and so is a particle system that the list names."""
     selected: list[Thing] = []
     for action in actions:
         if action["action"] in SHARES:
@@ -296,7 +296,7 @@ def _select_actions(
             f"{kind} {value}"
             for kind, value in action.items()
             if (kind in known and str(value) not in known[kind])
-            or (kind == "type" and isinstance(value, int))
+            or (kind in ("type", "particles") and isinstance(value, int))
         ]
         if lacks:
             left_out.append(f"trigger {trigger}, {action['action']}: there is no {lacks[0]}")
@@ -593,7 +593,8 @@ def _plain(kind: str, value: Any) -> str:
         return fluent_key(value)
     if kind == "rectangle":
         return map_bounds(*value)
-    in_lower_case = isinstance(value, bool) or kind == "animation" or FIELDS.get(kind) == "Type"
+    named = kind in ("animation", "particles") or FIELDS.get(kind) == "Type"
+    in_lower_case = isinstance(value, bool) or named
     return str(value).lower() if in_lower_case else str(value)
 
 

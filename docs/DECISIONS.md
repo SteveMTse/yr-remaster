@@ -3422,6 +3422,24 @@ types withheld: the missions would play with other prices and strengths than the
 Consequences: a map that places a unit of the expansion's keeps it, as PLAN asks; only building it
 is withheld. A change of our rules reaches these missions once they are built anew, as it does all.
 
+## D-222 — A particle system that a mission plays is an actor of its own (2026-12-21, M9)
+Context: a trigger of the first game's missions puts one of the game's particle systems at a waypoint,
+by its number in a list that the game makes, for smoke over a place or sparks from it. Ours had no
+particle systems; the import knew only the gas that a warhead spawns (D-126).
+Decision: the trigger dump names the system by its place in the rules' `[ParticleSystems]`, and a
+number past the list's end leaves the action out, since no source says which system the game counts
+there. `particle_systems.py` writes each system that behaves like smoke or sparks as an actor of its
+name, inheriting `^SmokeSystem` or `^SparkSystem`, with the numbers of the system and of its particle
+in ours, and an image of the smoke's frames. `PlayParticles` puts that actor at the waypoint, owned by
+nobody; its trait puts out particles that only the eye sees, from the local random, and the actor goes
+when its own time is over, counted in the simulation. Smoke that the wind moves, and keys that no
+source explains, are not shown: the lint names a mission that plays such a system.
+Rejected: upstream's `FloatingSpriteEmitter`, whose sprites neither slow down nor fade and whose actor
+stays; a layer of the world that plays every system by name, which the lint could only check against a
+list of its own; and effects shared by the simulation, as gas is, for what changes nothing in the game.
+Consequences: the expansion's systems are written, and the first game's missions play those
+(docs/design/mission-particles.md, open questions). A spark's light for one frame is not shown.
+
 ## D-229 — A goal that the original never gives comes with the goal before it (2026-12-24, M9)
 Context: a mission's goal file names the triggers of the original that give each goal and that reach
 it. In one mission the only trigger that gives a goal starts asleep, and no trigger, team or script of

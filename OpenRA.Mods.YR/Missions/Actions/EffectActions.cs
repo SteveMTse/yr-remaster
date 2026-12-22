@@ -13,7 +13,6 @@ using System.Linq;
 using OpenRA.Mods.Common.Effects;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Traits;
-using OpenRA.Primitives;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Missions
@@ -72,6 +71,20 @@ namespace OpenRA.Mods.YR.Missions
 		}
 	}
 
+	[Desc("Puts one of the original's particle systems at a waypoint (docs/design/mission-particles.md).")]
+	public sealed class PlayParticlesAction : PlaceAction
+	{
+		[FieldLoader.Require]
+		[MissionReference(MissionPart.ParticleSystem)]
+		[Desc("The system: an actor whose rules make it one.")]
+		public readonly string Particles = null;
+
+		protected override void Act(CPos cell, MissionTriggers mission)
+		{
+			PutOwnerless(mission, Particles, cell);
+		}
+	}
+
 	[Desc("Puts a crate on a waypoint.")]
 	public sealed class CreateCrateAction : PlaceAction
 	{
@@ -82,12 +95,7 @@ namespace OpenRA.Mods.YR.Missions
 
 		protected override void Act(CPos cell, MissionTriggers mission)
 		{
-			var type = mission.Info.Crates[Crate];
-			mission.World.AddFrameEndTask(w => w.CreateActor(type, new TypeDictionary
-			{
-				new LocationInit(cell),
-				new OwnerInit(w.WorldActor.Owner)
-			}));
+			PutOwnerless(mission, mission.Info.Crates[Crate], cell);
 		}
 	}
 }

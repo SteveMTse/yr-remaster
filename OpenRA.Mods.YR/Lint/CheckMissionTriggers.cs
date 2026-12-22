@@ -17,6 +17,7 @@ using OpenRA.Mods.Common.Lint;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Mods.YR.Traits;
+using OpenRA.Mods.YR.Traits.Render;
 using OpenRA.Primitives;
 using OpenRA.Traits;
 
@@ -57,6 +58,9 @@ namespace OpenRA.Mods.YR.Lint
 
 		/// <summary>Whether the rules have a music track with this key.</summary>
 		public Func<string, bool> HasMusic { get; init; }
+
+		/// <summary>Whether an actor of this type is one of the original's particle systems.</summary>
+		public Func<string, bool> IsParticleSystem { get; init; }
 
 		/// <summary>Whether the map's sequences have the animation.</summary>
 		public Func<string, bool> HasAnimation { get; init; }
@@ -122,6 +126,8 @@ namespace OpenRA.Mods.YR.Lint
 				CanJump = type => map.Rules.Actors.TryGetValue(type, out var info) && TeamPlanes.CanJump(info),
 				HasText = key => modTexts.HasMessage(key) || mapTexts.HasMessage(key),
 				HasMusic = map.Rules.Music.ContainsKey,
+				IsParticleSystem = type => map.Rules.Actors.TryGetValue(type, out var info)
+					&& info.HasTraitInfo<IParticleSystemInfo>(),
 				HasAnimation = name => map.Sequences.Images.Contains(name)
 					&& map.Sequences.HasSequence(name, PlayAnimationAction.Sequence),
 				Difficulties = world.TraitInfos<ScriptLobbyDropdownInfo>()
@@ -184,7 +190,8 @@ namespace OpenRA.Mods.YR.Lint
 				{ MissionPart.Building, type => CountsAs(type, MissionForces.Buildings) },
 				{ MissionPart.Unit, type => CountsAs(type, MissionForces.Units) },
 				{ MissionPart.Structure, map.IsStructure },
-				{ MissionPart.TechLevel, map.TechLevels.Contains }
+				{ MissionPart.TechLevel, map.TechLevels.Contains },
+				{ MissionPart.ParticleSystem, map.IsParticleSystem }
 			};
 
 			var check = new MissionCheck(emitError, emitWarning, map, has, teams, triggers);

@@ -51,7 +51,8 @@ OUTPUT = REPO_ROOT / "generated" / "missions"
 Json: TypeAlias = "bool | int | float | str | list[Json] | dict[str, Json] | None"
 
 # Where a kind's numbers count from: the section of the rules that lists the things by position, to which a
-# map adds those of its own. The movies' list is in the art file.
+# map adds those of its own. The movies' list is in the art file. A particle system past its list's end stays
+# a number: the game knows more than the list names, in an order that no source gives (mission-particles.md).
 LISTS = {
     "aircraft": "AircraftTypes",
     "animation": "Animations",
@@ -59,6 +60,7 @@ LISTS = {
     "house": "Countries",
     "infantry": "InfantryTypes",
     "movie": "Movies",
+    "particles": "ParticleSystems",
     "superweapon": "SuperWeaponTypes",
     "unit": "VehicleTypes",
     "voxel": "VoxelAnims",
@@ -206,6 +208,10 @@ class NumberedNames:
         if not 0 <= number < len(names):
             raise ValueError(f"no {kind} {number}")
         return names[number]
+
+    def count(self, kind: str) -> int:
+        """How many things of a kind in `LISTS` have a number."""
+        return len(self._names[kind])
 
     def is_described(self, name: str) -> bool:
         """Whether the map's own rules or the game's say anything of a type, and don't only list it."""
@@ -526,11 +532,13 @@ class MissionReader:
             return self._word(kind, _number(value))
         return {"cell": _cell_of, "enabled": _flag}.get(kind, _number)(value)
 
-    def _position(self, kind: str, number: int) -> str:
+    def _position(self, kind: str, number: int) -> str | int:
         """The name of the thing at a place in its list, noted as missing where it is a building that no rules
-        describe."""
+        describe. A particle system past the list's end stays its number."""
         if kind == "house" and number == EVERY_HOUSE:
             return ANYONE
+        if kind == "particles" and number >= self._names.count(kind):
+            return number
         name = self._names.name(kind, number)
         if kind == "building" and not self._names.is_described(name):
             self._missing.setdefault("buildings", set()).add(name)
