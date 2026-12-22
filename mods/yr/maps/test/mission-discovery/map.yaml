@@ -1,0 +1,159 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: What the player discovers by their own means
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		Allies: Aide, Friend, Pal, Runner
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+	PlayerReference@Aide:
+		Name: Aide
+		Commander: Tester
+		Faction: america
+		Color: 4060E0
+		Allies: Tester
+	PlayerReference@Neighbour:
+		Name: Neighbour
+		Faction: russia
+		Color: B04040
+	PlayerReference@Lurker:
+		Name: Lurker
+		Faction: russia
+		Color: C08030
+	PlayerReference@Far:
+		Name: Far
+		Faction: russia
+		Color: 40B040
+	PlayerReference@Sleeper:
+		Name: Sleeper
+		Faction: russia
+		Color: 30A0A0
+	PlayerReference@Floater:
+		Name: Floater
+		Faction: america
+		Color: C0A030
+	PlayerReference@Latecomer:
+		Name: Latecomer
+		Faction: russia
+		Color: D02020
+	PlayerReference@Keeper:
+		Name: Keeper
+		Faction: russia
+		Color: 8040A0
+	PlayerReference@Friend:
+		Name: Friend
+		Faction: america
+		Color: A0D040
+		Allies: Tester
+	PlayerReference@Snoop:
+		Name: Snoop
+		Faction: russia
+		Color: 606060
+	PlayerReference@Pal:
+		Name: Pal
+		Faction: america
+		Color: E080C0
+		Allies: Tester
+	PlayerReference@Runner:
+		Name: Runner
+		Commander: Tester
+		Faction: america
+		Color: 80E0E0
+		Allies: Tester
+
+Actors:
+	Walker: e1
+		Owner: Tester
+		Location: 40,20
+	AideSentry: aide
+		Owner: Aide
+		Location: 60,0
+	OthersLamp: ingalite
+		Owner: Neutral
+		Location: 64,0
+	NeighbourCar: taxi
+		Owner: Neighbour
+		Location: 61,1
+		MissionUnit:
+			Posture: Sleep
+	EdgeLamp: ingalite
+		Owner: Neutral
+		Location: 80,-80
+	EdgeWatcher: e1
+		Owner: Tester
+		Location: 81,-79
+	Watchman: watchman
+		Owner: Tester
+		Location: 90,40
+	SleeperCar: taxi
+		Owner: Sleeper
+		Location: 91,41
+		MissionUnit:
+			Posture: Sleep
+	DozeLamp: ingalite
+		Owner: Neutral
+		Location: 101,41
+	Spotter: e1
+		Owner: Tester
+		Location: 107,17
+	HideawayTransport: htk
+		Owner: Keeper
+		Location: 30,0
+		MissionUnit:
+			Posture: Harmless
+	Hideaway: e1
+		Owner: Keeper
+		Location: 31,1
+		MissionUnit:
+			Posture: Sleep
+	TesterRadar: gaairc
+		Owner: Tester
+		Location: 100,-40
+	SnoopRadar: gaairc
+		Owner: Snoop
+		Location: 130,-90
+	SnoopLamp: ingalite
+		Owner: Neutral
+		Location: 124,-96
+	SentryLamp: ingalite
+		Owner: Neutral
+		Location: 151,-49
+	LandingLamp: ingalite
+		Owner: Neutral
+		Location: 171,-49
+
+Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
+
+FluentMessages: yr|fluent/campaign.ftl, mission.ftl
