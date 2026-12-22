@@ -12,10 +12,11 @@ RadSite:
 NukePayload:
 	-Warhead@4Radiation:
 
-# The missile inherits the payload's radiation, which lands with the rest of its blast.
+# The missile's radiation lands with the rest of its blast. Its level and reach are the import's; the type is named
+# here too, so that the rules load on a machine without the game, whose import writes none.
 atomic:
 	-Warhead@5Radiation:
-	Warhead@radiation:
+	Warhead@radiation: CreateRadiation
 		Delay: 25
 
 RadEruptionWeapon:
