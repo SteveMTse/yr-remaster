@@ -373,7 +373,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        _, missions = build_missions.load_list(build_missions.LIST.read_text(encoding="utf-8"))
+        missions = build_missions.load_list(build_missions.LIST.read_text(encoding="utf-8"))
     except build_missions.FAILURES as error:
         print(f"play_mission: {error}", file=sys.stderr)
         return run_test_map.EXIT_ERROR

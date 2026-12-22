@@ -65,6 +65,20 @@ whatever the import knows, with no second list of what that is, and a value that
 `mission_numbers.py` adds the numbers of the original's rules that every mission goes by, as the map has them: how far
 a member may stray from its team, how often a house looks for a new team, by difficulty, and how many it has at a time.
 
+## The first game's maps
+
+A map whose name ends in `md` is the expansion's. The others are the first game's and were made for its rules, which
+`game_of` in `triggers_dump.py` goes by. Ours are the expansion's, so such a map brings the difference (D-221):
+
+- The first game's rules are laid over the expansion's, key by key, and the map's own over both. What the import then
+  makes of them is compared with ours, as for any map.
+- A key that the first game's rules don't have stays the expansion's. That is so for the mechanics which came with the
+  expansion, and which ours have in every mission alike.
+- A type that only the expansion lists gets the `TechLevel` of what nobody builds. One that such a map places all the
+  same is there.
+- The numbers by which a map names its buildings, sounds and AI triggers count in the first game's lists, and so do its
+  name, its briefing, its speeches and its tracks.
+
 ## Players
 
 Every house of the map becomes a player that nobody can choose, but for the one of `[Basic] Player`. Who is whose ally
@@ -86,9 +100,8 @@ and its plan, and for the player the prerequisites say it.
 Of what `[Basic]` says besides, `HomeCell` is the waypoint that the player's view starts at (`MissionView`),
 `FreeRadar` gives them the radar without a building for it, and `IgnoreGlobalAITriggers` counts for the dump
 ([mission-triggers.md](mission-triggers.md)). `Theme` is the track that the mission begins with (`MusicPlaylist`). One
-that `thememd.ini` doesn't have is printed, and so is one that a trigger plays: the first game's maps name the tracks of
-its own list, `theme.ini`, which nothing reads yet. The rest is dropped on purpose, as are `[SpecialFlags]` and
-`[Ranking]`:
+that the map's own game doesn't have is printed, and so is one that a trigger plays. The rest is dropped on purpose, as
+are `[SpecialFlags]` and `[Ranking]`:
 
 | Dropped | Why |
 | --- | --- |
