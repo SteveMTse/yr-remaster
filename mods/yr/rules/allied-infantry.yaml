@@ -38,6 +38,7 @@ ggi:
 # would let every other order through while it is berserk, so its refusal gives way to the berserk one's (D-120).
 e1:
 	RejectsOrders@deployment:
+		Reject: Move, EnterTransport, EnterTransports, Garrison
 		RequiresCondition: deployed && !berserk
 	Armament@garrison:
 		Name: garrison
@@ -47,6 +48,8 @@ e1:
 		Name: garrison
 		Weapon: UCElitePara
 		RequiresCondition: rank-elite
+	Garrisoner:
+		MuzzleImage: garrisonflashe1
 
 # An elite legionnaire fires the original's elite beam. Upstream's legionnaire picks no targets of its own; ours does,
 # as the original's does, and its beam's target type limits them to what it can erase.

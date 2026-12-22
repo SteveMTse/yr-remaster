@@ -1,15 +1,15 @@
 # The robot tank's gun is an armor-piercing cannon like the Grizzly's. The importer replaces its numbers with the
-# original's; it sounds like the Grizzly's until the original's sounds are mapped.
+# original's, and so its sound.
 RoboGun:
 	Inherits: 105mm
 
 # The landed siege chopper's shell is artillery like upstream's 155 mm shell. The importer replaces its numbers with
-# the original's; it sounds like upstream's until the original's sounds are mapped.
+# the original's, and so its sound.
 160mm:
 	Inherits: 155mm
 
 # The light tank's gun is a cannon like the Rhino's, a veteran's like the Rhino veteran's. The importer replaces their
-# numbers with the original's; they sound like the Rhino's until the original's sounds are mapped.
+# numbers with the original's, and so their sounds.
 ATGUN:
 	Inherits: 120mm
 

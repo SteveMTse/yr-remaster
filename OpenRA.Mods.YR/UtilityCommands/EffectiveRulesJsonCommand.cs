@@ -190,7 +190,11 @@ namespace OpenRA.Mods.YR.UtilityCommands
 		{
 			var entries = new SortedDictionary<string, string>(StringComparer.Ordinal);
 			foreach (DictionaryEntry entry in dictionary)
-				entries.Add(FieldSaver.FormatValue(entry.Key), FieldSaver.FormatValue(entry.Value));
+			{
+				// The engine keeps a terrain's speed with the cost it works out from it, and FieldSaver has no form for the pair.
+				var value = entry.Value is LocomotorInfo.TerrainInfo terrain ? terrain.Speed : entry.Value;
+				entries.Add(FieldSaver.FormatValue(entry.Key), FieldSaver.FormatValue(value));
+			}
 
 			writer.WriteStartObject();
 			foreach (var entry in entries)

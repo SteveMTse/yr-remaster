@@ -46,16 +46,18 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   initiate's fire and a mutation free none; ModEnc names no such limit, so M5c settles which blows
   do. A crew may hold a civilian technician too (ModEnc, `[General]`'s `Technician`), whom neither
   mod has.
-- The prerequisites and owners of every buildable type (D-080) are compared privately in M5c;
-  how the hover transport moves and where it is built, with them.
+- The prerequisites and owners of every buildable type (D-080): compared privately in M5c, and put
+  right (`tech-buildings.md`, "Countries"). How the hover transport moves and where it is built is open.
 - How long each type takes to build: the original works it out from the cost, `[General]`'s
-  `BuildSpeed` and a type's `BuildTimeMultiplier` (M2's report, "Known gaps"). M5c writes the formula.
+  `BuildSpeed` and a type's `BuildTimeMultiplier` (M2's report, "Known gaps"). Done in
+  M5c (D-144); walls, which have a factor of their own, and the shortage's size, by which the original
+  slows production down step by step, are left out.
 - The speed factor, ×15, is calibrated against upstream rather than derived (D-017). M5b's duels don't
   move, so M5c times drives over a known distance against the original's.
 - The land types' speeds, which the hovering units wait for: they move at upstream's hovercraft's
-  (`m3a-rules.md`). M5c imports them, with the robot tank's switch and marker when it is offline.
+  (`m3a-rules.md`). Done in M5c (D-145). The robot tank's marker while it is offline is still to be made.
 - The ports through which the battle bunker's garrison fires, and whether its occupants die with it
-  (`m3a-rules.md`): M5c, with the civilian garrisons.
+  (`m3a-rules.md`): done in M5c, with the civilian garrisons (`civilian-garrisons.md`, D-139).
 - `MindControllable` on the units upstream leaves without it, and the eight open questions of
   `mind-control.md`: M5c's prerequisites pass reads the immunity flags with the rest; the open
   questions on how the game behaves are answered by play, in M5f.
@@ -67,8 +69,8 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   (`m3a-rules.md`), the flights side by side (`m3b-spawned-actors.md`): play in M5f, each answer
   recorded as a decision.
 - The dominator against a submarine under water: M5f's skirmish maps have water.
-- FEATURES.md's other M5 rows: civilian garrisons (`CAWSH12`: soldiers enter a neutral building,
-  which becomes theirs and fires their garrison weapons) and the ten types marked `check`, whose
+- FEATURES.md's other M5 rows: civilian garrisons, done in M5c (`civilian-garrisons.md`), and the
+  ten types marked `check`, whose
   use by maps or missions is to be found: M5c. Its civilian structures, vehicles and people stay
   for M7 (D-133), their status naming it.
 - What M5a's rules diff leaves to the parts that own the types: values the import can't apply
@@ -87,9 +89,13 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   `tools/fidelity/explained.toml` the reason it stays hand-written.
 - Which weapon a type uses against what. The original never uses a weapon against an armour that the
   weapon's warhead can't hurt, and takes the type's second weapon there (ModEnc, `Verses`,
-  `Secondary`); ours fires at whatever its weapon's target types allow, and harms nothing. M5c's first
-  piece brings the rule over for every type at once, with the second and the elite weapons that our
-  types lack, and what a type fires from inside a carrier (`FireInTransport`, `OpenTransportWeapon`).
+  `Secondary`); ours fired at whatever its weapon's target types allow. Done in M5c for every type at
+  once, with the brute's second blow (`weapons-by-armor.md`, D-140). Every type's armaments were compared
+  with the game's: the elite weapons that nine units lacked, the chrono commando's gun, the freed
+  slave's shovel, the deployed slave miner's gun, and those that three soldiers of Yuri's Revenge give an IFV are in, with the test map `armaments`; what each fires
+  from inside a carrier already agreed. Left out: the waves that Yuri and his Prime give an IFV, a
+  terrorist's own blast in one, the charges a hero sets on a ship, the squid's grip, and the weapon
+  that a psi commando has once elite.
 - Where a turret and its muzzles sit. Ours are set by eye; the game's files say it (`TurretAnimX` and
   its like, the `FLH` keys). M5c imports them.
 - What the pull requests' reviews of M4 found open, for M5c: how far a type without a `GuardRange` looks
@@ -123,6 +129,16 @@ Searched in `docs/` for "M5". Each item lands in the part named.
   the map importer M7 builds for the campaign.
 - D-134: aircraft take their turn rate from the game's rules.
 - D-135: the importer records the keys it uses, and the mapping says what a missing one means.
+- D-139: a garrisoned building lets its soldiers in itself, with traits of ours on the engine's `Cargo`.
+- D-140: a weapon refuses the armors that it can't harm.
+- D-141: tech buildings mend from afar, and a secret lab lifts one item's requirements.
+- D-142: voices and sounds come from an import of their own.
+- D-143: one bot in three difficulties, with two modules of ours for the Yuri side.
+- D-144: build times come from the game's rules.
+- D-145: the speeds over each kind of land come from the game's rules.
+- D-146: a bot aims its support powers where it has found something (engine patch 0051).
+- D-147: sounds without a header in the game's archives play.
+- D-148: a bot counts the slave miners that drive as refineries (engine patch 0052).
 
 ## Acceptance (PLAN.md)
 

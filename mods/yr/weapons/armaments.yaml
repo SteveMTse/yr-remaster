@@ -1,0 +1,47 @@
+# The weapons that an elite unit fires in place of its own, for units that upstream leaves with one weapon for life, the
+# chrono commando's, and those that soldiers of Yuri's Revenge give the IFV they ride in. Each is a copy of the weapon
+# next to it until the import writes the original's numbers.
+160mmE:
+	Inherits: 160mm
+
+BlackHawkCannonE:
+	Inherits: BlackHawkCannon
+
+ChronoMP5:
+	Inherits: MP5
+
+ChronoMP5E:
+	Inherits: MP5E
+
+CRMissileLauncher:
+	Inherits: MissileLauncher
+
+CRPsychicJab:
+	Inherits: PsychicJab
+
+CRVirusGun:
+	Inherits: VirusGun
+
+FlakTrackAAGunE:
+	Inherits: FlakTrackAAGun
+
+FlakTrackGunE:
+	Inherits: FlakTrackGun
+
+FlakWeaponE:
+	Inherits: FlakWeapon
+
+Maverick2E:
+	Inherits: Maverick2
+
+MaverickE:
+	Inherits: Maverick
+
+MedusaE:
+	Inherits: Medusa
+
+SonicZapE:
+	Inherits: SonicZap
+
+SquidPunchE:
+	Inherits: SquidPunch

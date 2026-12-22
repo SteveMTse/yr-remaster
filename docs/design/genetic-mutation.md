@@ -62,7 +62,7 @@ it resets its charge, and its crew are initiates. Its name, cost, health, armour
 power and charge time come from the importer, its prerequisites are written by hand after
 upstream's pattern and checked privately (D-080), and its body, damaged states and
 build-up come from the art importer. The animations the original plays on a superweapon's
-building as its power charges and fires wait for M5's superweapon presentation.
+building as its power charges and fires are still to be made.
 
 ### The power
 

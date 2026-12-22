@@ -1,0 +1,96 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Tech buildings
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+		Enemies: Enemy, Yurian
+	PlayerReference@Enemy:
+		Name: Enemy
+		Faction: russia
+		Color: FE1100
+		Enemies: Tester, Yurian
+	PlayerReference@Yurian:
+		Name: Yurian
+		Faction: yuri
+		Color: C040E0
+		Enemies: Tester, Enemy
+
+Actors:
+	Derrick: caoild
+		Owner: Neutral
+		Location: 60,-50
+	PowerPlant: capowr
+		Owner: Neutral
+		Location: 78,-50
+	MachineShop: camach
+		Owner: Neutral
+		Location: 96,-50
+	SecondShop: camach
+		Owner: Neutral
+		Location: 114,-50
+	Hospital: cahosp
+		Owner: Neutral
+		Location: 60,-36
+	SecondHospital: cathosp
+		Owner: Neutral
+		Location: 78,-36
+	Outpost: caoutp
+		Owner: Neutral
+		Location: 98,-36
+	Airport: caairp
+		Owner: Neutral
+		Location: 114,-36
+	FirstLab: caslab
+		Owner: Neutral
+		Location: 60,-22
+	SecondLab: caslab
+		Owner: Neutral
+		Location: 78,-22
+	Barracks: gapile
+		Owner: Tester
+		Location: 96,-22
+	Factory: gaweap
+		Owner: Tester
+		Location: 112,-22
+	Power: gapowr
+		Owner: Tester
+		Location: 60,-8
+	MorePower: gapowr
+		Owner: Tester
+		Location: 66,-8
+
+Rules: yr|rules/test-map.yaml, rules.yaml

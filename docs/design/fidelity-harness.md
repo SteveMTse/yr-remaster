@@ -193,7 +193,7 @@ The diff answers for four kinds of section of the game's rules:
   a word. It says so of a controller's weapon, of a warhead's `Verses`, and of each key that a row reads in
   `[General]` or `[CombatDamage]`, a missile's and a blast's among them. M5c gives each row its default;
 - **an inheritance the import adds** (`[[flag_inherit]]`): its key counts as used, but the engine's
-  output has no inheritance to compare (D-131). M5c's immunity pass reads those flags.
+  output has no inheritance to compare (D-131). No pass reads those flags yet.
 
 ### Interfaces
 

@@ -14,13 +14,15 @@ Content/yr/*.mix ──(engine utility --extract)──▶ generated/extract/{ru
                                                    and the SHP files of the listed buildings' animations
 generated/extract/ra2md.csf ──csf_to_fluent.py──▶ mods/yr/fluent/imported/game.ftl
 generated/extract/rulesmd.ini ──rules_from_ini.py + ini_mapping.toml──▶ mods/yr/{rules,weapons}/imported/values.yaml
+generated/extract/{rulesmd,soundmd}.ini ──sounds_from_ini.py + sounds.toml──▶
+                                                   mods/yr/{audio/imported/voices,{rules,weapons}/imported/sounds}.yaml
 generated/extract/artmd.ini + *.shp ──sequences_from_art.py + art_sequences.toml──▶
                                                    mods/yr/sequences/imported/{infantry,structures}.yaml
 Content/yr/*.mix ──ui_art.py + ui_art.toml (engine utility --extract, --png)──▶
                                                    mods/yr/uibits/imported/{flags,radar-<suffix>}.png
 ```
 
-The sequences step is described in `m3a-rules.md`.
+The sequences step is described in `m3a-rules.md`, the sounds step under "Sounds" below.
 
 The files of ours that the steps read (the mapping, the art list, the engine's index) are UTF-8, and
 one that isn't is named with the first byte at fault (`text_files.py`).
@@ -153,8 +155,8 @@ imported value for any mapped key its own section leaves out, where the original
 the key's default. The Guardian GI inherits the GI, and each side's dog and engineer inherit
 upstream's. Ten new weapons inherit too: the robot tank's and the siege chopper's guns, the
 dogs' jaws and the garrison weapons inherit upstream's, and the Guardian GI's missiles
-inherit upstream's and each other. None of their sections leaves out a key its parent's
-sets today; one that did would name the value in our own rules, by hand (D-083).
+inherit upstream's and each other. Where a section leaves out a key that its parent's sets, our own rules
+name the value, by hand (D-083), as those of two of the Yuri side's vehicles name their build time.
 
 The importer reads YR's `rulesmd.ini` only. It is a complete rule set that
 replaces RA2's `rules.ini` when the game runs in YR mode, and no M2 field comes
@@ -187,8 +189,8 @@ parser, and our tools stay dependency-free.
   upstream's names give way to the ones in the player's own table. The rules import reads
   the table too, and a label it has no message for keeps the hand-written name, since the
   engine would show the bare key; the import reports each one.
-- **Cargo and crushing**: `Occupier` → `Passenger.CargoType`, `Passengers` and
-  `MaxNumberOccupants` → `Cargo.MaxWeight`, `Size` → `Passenger.Weight`,
+- **Cargo and crushing**: `Occupier` → `Passenger.CargoType`, `Passengers` →
+  `Cargo.MaxWeight`, `Size` → `Passenger.Weight`,
   `OmniCrushResistant` → `Crushable.CrushClasses`. A passenger has one cargo type, so the
   infantry the original lets occupy buildings board with `Occupier`, which garrisons take
   alone, and every other infantry with `Infantry`; transports take both. Capacities and
@@ -236,6 +238,11 @@ parser, and our tools stay dependency-free.
   special names were checked against upstream's weapons, and they agree on every
   one. Upstream spells 14 actors' armor in lower case, which its versus tables
   never match; the import writes the capitalized names.
+- **What a weapon can't harm** (D-140): each armor at 0 % in the `Verses` above goes to the
+  weapon's `InvalidTargets` too, as `Armor.<name>`, after the types our rules refuse by
+  hand. The weapons that `[[missile]]` and `[[general_weapon]]` rows fill take no such refusals: a missile, a bomb and
+  a superweapon harm whatever stands where they go off. A weapon that harms every armor gets `Armor.Unnamed`, which no actor bears, so
+  that it doesn't inherit another's refusals: the engine reads an empty value as none.
 
 - **Support powers** (`[[support_power]]`): a power's `RechargeTime` lives in a section of
   its own, which the building that holds the power names with `SuperWeapon`. For each
@@ -279,7 +286,8 @@ parser, and our tools stay dependency-free.
   as they are. An unlisted building that gives a size of its own keeps it and its shapes,
   as does a listed one whose rules give its art's size already. `Foundation=Custom`, a size
   it can't read, or a missing art section or `Foundation` is reported, and the building
-  keeps what its rules give.
+  keeps what its rules give. The rubble that a building leaves (`<building>.rubble`) takes the size its
+  building gets from the art, with cells that units may cross, so that its image lies where the building's stood.
 - **A leap's speed** (`[[actor_weapon]]`): a dog or a terror drone leaps as its own
   weapon's projectile, so its `AttackLeap` takes `Speed` from the section of the weapon it
   names with `Primary`. As with an `[[actor]]` row, only an actor whose resolved rules have
@@ -375,6 +383,11 @@ parser, and our tools stay dependency-free.
   `DominatorBlast` takes its damage from `DominatorDamage` and its `Versus` from the
   warhead `DominatorWarhead` names, as a missile's weapons do. Its charge time and its name
   come from its power's section, as any support power's do.
+- **Crazy Ivan's bomb** (`[[general_weapon]]`): his weapon only places it. What it does as it goes off is
+  `[CombatDamage]`'s, so our `IvanBomber` and `IvanBomberE` take `IvanDamage` and the Verses of the warhead
+  `IvanWarhead` names. A section with the name of a `[[general_weapon]]` row's weapon fills its reload and range,
+  not that warhead. The damage in the section of his weapon is his death's, so a `[[unit_weapon]]` row gives it to
+  our `IvanDeath`, which would else inherit the bomb's.
 - **A vehicle's bonuses in a tank bunker** (`[[general]]`, `[[range_bonus]]`, `[[removal]]`, D-104,
   `design/tank-bunker.md`): `[CombatDamage]` gives every vehicle the same three. A `[[general]]` row
   may name such a `section` (D-096): `BunkerDamageMultiplier` goes to the `Modifier` of each
@@ -416,6 +429,26 @@ parser, and our tools stay dependency-free.
   low power of its own, while it is drained. A pair the trait refuses, an amount below 0 or
   one without an interval of a tick or more, is left out and reported, and the refinery pays
   nothing.
+- **Garrisons** (`[[flag_inherit]]`, `[[garrison]]`, `[[general]]`, `[[removal]]`, D-139,
+  `design/civilian-garrisons.md`): a building of `BuildingTypes` whose section sets
+  `CanBeOccupied` inherits `^Garrisonable`, and the garrison row then writes how many soldiers
+  it takes in, `MaxNumberOccupants`, none where the section leaves it out. Its art's
+  `MuzzleFlash0` and on are where they fire from, one for each place it has, as far as the art
+  gives them without a gap; the import says nothing of places left without one. The art counts
+  their pixels from the top corner of the foundation. The row puts each on the front wall, as
+  high up as it is drawn, in an offset from the building's centre (`footprints.py`), so that a
+  shot leaves from the wall itself. `[CombatDamage]`'s
+  `OccupyDamageMultiplier`, `OccupyROFMultiplier` and `OccupyWeaponRange` go to every
+  soldier's bonuses and reach. A building whose section clears `ClickRepairable` loses its
+  repairs.
+- **Tech buildings** (`[[general]]`, `[[general_types]]`, D-141, `design/tech-buildings.md`): a
+  `[[general]]` row reads how much a mended actor gets back and how often. A `[[general_types]]` row
+  turns `[General]`'s lists of types into a trait's list of our actors: whom a paradrop drops, each as
+  often as a second key counts, and what a secret lab may hold. A type we have no actor for is left
+  out and reported.
+- **Speeds over land** (`[[land_speed]]`, D-145): each land type's section gives a percentage for every
+  kind of movement, and a row gives one kind's to our locomotors, for the terrain types they list. One
+  that the original closes, with 0, keeps our speed.
 - **Effect animations** (`[[effect]]` of `art_sequences.toml`, D-126): an effect's image
   takes the animation that a rules key names, or a particle of that animation's chain, as
   its one sequence (`effect_sequences.py`). The virus's death, its two puffs and the drain
@@ -435,9 +468,14 @@ then.
 | `Speed` | `WDist` per tick | × 15 | **calibrated, not derived**: the factor upstream uses for 30 of 31 ground units and most aircraft. The original's movement formula couldn't be confirmed from a primary source; check it in M5's fidelity pass |
 | projectile `Speed` (`AttackLeap.Speed`) | `WDist` per tick | × 4; a negative one is refused | a projectile's speed is in leptons per frame (ModEnc), a lepton is 4 `WDist` as above, and a frame is a tick |
 | percentages (`Verses`) | integer percent | `N%` → N; a plain decimal is a fraction, × 100 and rounded half up to a whole percent | `FIXED.CPP` `Set_ASCII` |
+| announcer's event (`CaptureEvaEvent`) | notification | `EVA_Name` → `Name` | our notifications carry the event's name without its prefix |
 | whole percentage (`DominatorFireAtPercentage`) | integer percent | `N` or `N%` → N, from 0 to 100; a fraction is refused | the key is written as a whole number, which reading it as a fraction would make a hundred times too large |
 | `Strength`, `Cost`, `Damage`, `Power` | same | × 1 | same units; negative damage heals in both |
 | time in minutes (`RechargeTime`) | ticks | × 1500, rounded half up | **calibrated, not derived**: the factor upstream uses for every power whose RA2 time it kept, one minute at the default 40 ms tick |
+| build speed (`BuildSpeed`) | percentage of the engine's build time | × 150, rounded half up | minutes for 1000 credits (ModEnc), of the 900 frames that the original's animations count a minute by; a frame is a tick, and the engine takes 60 ticks for 100 credits |
+| multiple of the build time (`BuildTimeMultiplier`) | percentage of the cost | × 60, rounded half up | the engine's 60 is a factor of one |
+| build time of further factories (`MultipleFactory`) | percentages | its powers, for one to seven factories | the share compounds (ModEnc), and the engine's queue takes a list |
+| least pace in a shortage of power (`MinLowPowerProductionSpeed`) | percentage of the build time | 100 divided by it | a pace is the inverse of a time |
 | fraction (`UnitsCostBonus`) | integer percent | as percentages above | a plain decimal is a fraction |
 | string-table label (`UIName`) | Fluent key | the string import's key for the label | "Fluent keys" above |
 | boolean (`Occupier`) | cargo type | true → `Occupier`, else `Infantry` | a passenger has one cargo type; garrisons take only `Occupier` |
@@ -451,6 +489,26 @@ then.
 
 Negative distances are special values in the original (four support weapons
 use `Range=-2`), so the importer leaves them alone.
+
+## Sounds: `sounds_from_ini.py`
+
+What it gives is in `announcements.md`; these are its rules.
+
+- A type's section names a sound, and the section of that name in `soundmd.ini` lists files. A
+  leading `$`, which marks a file of the sound list's own bank, is dropped, and `.wav` added. The
+  sound plays one of them each time, as the engine does with a list.
+- A sound whose `Control` names an attack or a decay sets its first or last files apart, as many as
+  the key of that name says, one without it. Only the files between play.
+- A `[[voice]]` row of `sounds.toml` gives a phrase, and the keys that may name its sound, of which
+  the first with files counts. A type that lacks a phrase not marked `optional` keeps our voice, as
+  the engine stops a game over a phrase that a set lacks.
+- Only a type with an actor of ours that is `Voiced` gets a set, `Imported.<actor>`.
+- A weapon of the game's fills ours by name, or by the rows of the rules import's mapping that give
+  one of ours another's numbers, so both imports agree on which is which.
+- A `[[shared]]` row gives every actor with a trait the sound that one key of the rules names.
+
+What the game's files lack is reported and stays as we wrote it; a count or a table it can't read
+stops the import.
 
 ## UI art: `ui_art.py`
 

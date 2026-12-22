@@ -1,8 +1,7 @@
 # Yuri construction yard, whose parts play as upstream's Soviet yard's do, from the same kinds of art: the crane is the
 # body, so that it plays its build animation when a building is placed; the building itself is an overlay drawn
 # below it, and the active animation an overlay on top. The importer writes the frames of each and the offset the
-# yard's foundation gives it (sequences/imported, D-041); they run at the engine's default rate until M5 reads the art
-# rules' rates.
+# yard's foundation gives it (sequences/imported, D-041).
 yacnst:
 	Inherits: ^Structure
 	Defaults:
@@ -45,8 +44,7 @@ yacnst:
 		Filename: yconicon.shp
 
 # Bio reactor. The importer writes the frames of its body, its build-up and its three animations, and the offset its
-# foundation gives it (sequences/imported, D-041). The animations run at the engine's default rate until M5 reads the
-# art rules' rates.
+# foundation gives it (sequences/imported, D-041).
 yapowr:
 	Inherits: ^Structure
 	Defaults:
@@ -90,8 +88,7 @@ yapowr:
 		Filename: ypwricon.shp
 
 # Yuri barracks. The importer writes the frames of its body, its build-up and its animation, and the offset its
-# foundation gives it (sequences/imported, D-041). The animation runs at the engine's default rate until M5 reads the
-# art rules' rates.
+# foundation gives it (sequences/imported, D-041).
 yabrck:
 	Inherits: ^Structure
 	Defaults:
@@ -122,7 +119,7 @@ yabrck:
 # order of depth: the doors over the vehicle that leaves, the bib under the building, and the roof's two parts for
 # what leaves by air. Each part shows a frame of its file for damage, as the body does; the lights play a damaged
 # animation of their own. The importer writes the frames of each and the offset the factory's foundation gives it
-# (sequences/imported, D-041); the lights run at the engine's default rate until M5 reads the art rules' rates.
+# (sequences/imported, D-041).
 yaweap:
 	Inherits: ^Structure
 	Defaults:
@@ -208,8 +205,7 @@ gafwll:
 		TilesetFilenames:
 
 # Psychic tower. Its animation plays over its body while it is powered; the importer writes the frames of the
-# animation and of its build-up, and the offset its foundation gives it (sequences/imported, D-041). The animation
-# runs at the engine's default rate until M5 reads the art rules' rates.
+# animation and of its build-up, and the offset its foundation gives it (sequences/imported, D-041).
 yapsyt:
 	Inherits: ^Structure
 	Defaults:
@@ -256,8 +252,7 @@ yaggun:
 	icon:
 		Filename: ggunicon.shp
 
-# Psychic dominator, whose frames and offset the importer writes as it does the tower's, and whose animation also
-# runs at the engine's default rate until M5.
+# Psychic dominator, whose frames and offset the importer writes as it does the tower's.
 yappet:
 	Inherits: ^Structure
 	Defaults:
@@ -329,9 +324,10 @@ yagrnd:
 		Filename: grndicon.shp
 
 # Deployed slave miner, whose frames and offset the importer writes as it does the grinder's. Its idle animation
-# plays over its body.
+# plays over its body, and its gun's flash is the vehicle's.
 yarefn:
 	Inherits: ^Structure
+	Inherits@Muzzle: ^WithFlakMuzzle
 	Defaults:
 		Filename: ygrefn.shp
 	idle:
@@ -354,7 +350,7 @@ yarefn:
 # Yuri naval yard, whose parts play as upstream's Soviet yard's do where it has their kind: its crane and its waves all
 # the time, its repair while it repairs. While it builds it plays its own animation, over its body as the Soviet yard's
 # lights are. The importer writes the frames of each and the offset the yard's foundation gives it (sequences/imported,
-# D-041); they run at the engine's default rate until M5 reads the art rules' rates.
+# D-041).
 yayard:
 	Inherits: ^Structure
 	Defaults:
@@ -407,8 +403,7 @@ yayard:
 		Filename: yyrdicon.shp
 
 # Yuri tech centre, whose animation plays over its body while it has power. The importer writes the frames of each and
-# the offset the centre's foundation gives it (sequences/imported, D-041); the animation runs at the engine's default
-# rate until M5 reads the art rules' rates.
+# the offset the centre's foundation gives it (sequences/imported, D-041).
 yatech:
 	Inherits: ^Structure
 	Defaults:

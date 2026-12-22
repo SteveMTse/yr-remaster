@@ -12,12 +12,13 @@
      dog-refused       a dog ordered into it is turned away and stays on the field;
      guardian-refused  so is a Guardian GI, which the original doesn't let occupy buildings either;
      fires             an enemy engineer four cells east is shot by the garrison inside;
-     unload            the bunker unloads and both conscripts are back on the field.
+     unload            the bunker unloads and both conscripts are back on the field;
+     closes-for-sale   while the bunker is being sold, neither can go in again.
    Each case follows from where the last left the bunker, so they run one after another and a failed case stops
    the later ones. The camera looks at the bunker, so a run can also be watched.
 
-   Every soldier is ordered in as a player orders it (OrderEnterTransport), so the bunker turns away whoever a
-   player's order couldn't bring in, an enemy's soldier included; the engine's EnterTransport would let anyone in.
+   Every soldier is ordered in as a player orders it (Garrison), so the bunker turns away whoever a player's order
+   couldn't bring in, an enemy's soldier included; the engine's EnterTransport would let anyone in.
    The conscripts may garrison only once the rules import has given them the cargo type Occupier from the
    original's rules; without it the garrison case fails.
 ]]
@@ -51,7 +52,7 @@ FireDelay = DateTime.Seconds(15)
 -- import has not given it to them. A case with no onDone is the last one; its verdict ends the run.
 RunGarrison = function(bunker, conscripts, onDone)
 	for _, conscript in ipairs(conscripts) do
-		conscript.OrderEnterTransport(bunker)
+		conscript.Garrison(bunker)
 	end
 
 	Trigger.AfterDelay(EnterDelay, function()
@@ -70,7 +71,12 @@ end
 -- afterwards, so only the garrison can shoot in the later cases.
 RunTurnedAway = function(case, type, owner, cell, bunker, garrisoned, onDone)
 	local unit = Actor.Create(type, true, { Owner = owner, Location = cell })
-	unit.OrderEnterTransport(bunker)
+	-- A dog isn't even a soldier who could be told to go in, so a player's click on the bunker is all it gets.
+	if unit.HasProperty("Garrison") then
+		unit.Garrison(bunker)
+	else
+		unit.ClickOn(bunker)
+	end
 
 	Trigger.AfterDelay(EnterDelay, function()
 		local count = bunker.PassengerCount
@@ -101,7 +107,7 @@ RunFires = function(onDone)
 end
 
 -- The bunker unloads and both conscripts are back on the field.
-RunUnload = function(bunker, conscripts)
+RunUnload = function(bunker, conscripts, onDone)
 	bunker.UnloadPassengers()
 
 	Trigger.AfterDelay(EnterDelay, function()
@@ -116,11 +122,37 @@ RunUnload = function(bunker, conscripts)
 
 		TestMap.Report("unload", count == 0 and out == #conscripts, count .. " aboard and "
 			.. out .. " of " .. #conscripts .. " conscripts back on the field")
+
+		if count == 0 and out == #conscripts then
+			onDone()
+		end
+	end)
+end
+
+-- The conscripts stand beside the bunker, so they would be inside long before it has folded up.
+RunClosesForSale = function(bunker, conscripts)
+	bunker.Sell()
+	for _, conscript in ipairs(conscripts) do
+		conscript.Garrison(bunker)
+	end
+
+	local most = 0
+	TestMap.Poll(1, EnterDelay, function()
+		if bunker.IsInWorld then
+			most = math.max(most, bunker.PassengerCount)
+		end
+
+		return not bunker.IsInWorld
+	end, function()
+		TestMap.Report("closes-for-sale", most == 0, most .. " went in while it was being sold")
+	end, function()
+		TestMap.Report("closes-for-sale", false, "the bunker was never sold")
 	end)
 end
 
 WorldLoaded = function()
-	TestMap.Start("bunker", { "enemy-refused", "garrison", "dog-refused", "guardian-refused", "fires", "unload" })
+	TestMap.Start("bunker", { "enemy-refused", "garrison", "dog-refused", "guardian-refused", "fires", "unload",
+		"closes-for-sale" })
 
 	local bunker = Actor.Create("nabnkr", true, { Owner = Tester, Location = BunkerCell })
 	local conscripts = {}
@@ -137,7 +169,9 @@ WorldLoaded = function()
 				RunTurnedAway("dog-refused", "dog", Tester, DogCell, bunker, #conscripts, function()
 					RunTurnedAway("guardian-refused", "ggi", Tester, GuardianCell, bunker, #conscripts, function()
 						RunFires(function()
-							RunUnload(bunker, conscripts)
+							RunUnload(bunker, conscripts, function()
+								RunClosesForSale(bunker, conscripts)
+							end)
 						end)
 					end)
 				end)

@@ -120,7 +120,7 @@ for each soldier with his rules.
 The two dogs inherit `dog` and `adog`. Only a Yuri player who has captured a Soviet or
 Allied barracks trains them, at any of the player's barracks, as the infantry queue serves
 them all; their prerequisites are written by hand, as D-080 has every Yuri type's. Their
-voice and sounds are their parents' until M5 maps the original's.
+voices come from the sound import (`announcements.md`).
 
 ### Crews (D-086)
 

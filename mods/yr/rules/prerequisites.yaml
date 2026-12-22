@@ -1,0 +1,84 @@
+# Where the original asks for a building of a kind, whichever side's it is, and upstream for one building, or the other
+# way round; and a unit that upstream keeps from every queue (docs/design/tech-buildings.md, "Countries").
+gatech:
+	ProvidesPrerequisite@tech:
+		Prerequisite: tech
+
+natech:
+	ProvidesPrerequisite@tech:
+		Prerequisite: tech
+	Buildable:
+		Prerequisites: naweap, radar, ~structures.soviets
+
+yatech:
+	ProvidesPrerequisite@tech:
+		Prerequisite: tech
+
+gaorep:
+	Buildable:
+		Prerequisites: refinery, gatech, ~structures.allies
+
+gawall:
+	Buildable:
+		Prerequisites: gapile, ~structures.allies
+
+gaweap:
+	Buildable:
+		Prerequisites: refinery, gapile, ~structures.allies
+
+naradr:
+	Buildable:
+		Prerequisites: narefn, ~structures.soviets
+
+nawall:
+	Buildable:
+		Prerequisites: nahand, ~structures.soviets
+
+tesla:
+	Buildable:
+		Prerequisites: power, radar, ~structures.soviets
+
+carrier:
+	Buildable:
+		Prerequisites: tech, ~gayard
+
+# The three commandos come of what a spy steals from a tech centre, one for each side's, to any side's barracks.
+ccomand:
+	Buildable:
+		Prerequisites: ~barracks, ~allies.tech.infiltrated
+
+civan:
+	Buildable:
+		Prerequisites: ~barracks, ~soviets.tech.infiltrated
+
+cleg:
+	Buildable:
+		Prerequisites: ~gapile, tech
+
+deso:
+	Buildable:
+		Prerequisites: radar, ~infantry.iraq
+
+dtruck:
+	Buildable:
+		Prerequisites: radar, ~vehicles.libya
+
+ghost:
+	Buildable:
+		Prerequisites: ~gapile, radar
+
+ptroop:
+	Buildable:
+		Prerequisites: ~barracks, ~yuri.tech.infiltrated
+
+schp:
+	Buildable:
+		Prerequisites: ~naweap, tech
+
+terror:
+	Buildable:
+		Prerequisites: radar, ~infantry.cuba
+
+tnkd:
+	Buildable:
+		Prerequisites: radar, ~vehicles.germany

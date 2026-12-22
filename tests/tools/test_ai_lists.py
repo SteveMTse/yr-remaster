@@ -34,7 +34,28 @@ def _lists(modules: dict[str, YamlNode]) -> dict[tuple[str, str], list[str]]:
 
 
 UPSTREAM_LISTS = _lists(_modules("mods/ra2/rules/ai.yaml"))
-OUR_LISTS = _lists(_modules("mods/yr/rules/ai.yaml"))
+# What the mod gives a bot that upstream's has none of: three difficulties, and modules upstream doesn't use.
+OUR_OWN = {
+    "ModularBot@easyai",
+    "ModularBot@brutalai",
+    "GrantConditionOnBotOwner@easy",
+    "GrantConditionOnBotOwner@brutal",
+    "ProvidesPrerequisite@easybot",
+    "ResourcePurifier@brutalbot",
+    "SlaveMinerBotModule",
+    "GrinderBotModule",
+    "CaptureManagerBotModule@test",
+}
+# The one value the mod puts in the place of upstream's: the name of upstream's bot, now one of three.
+RENAMED = ("ModularBot@testai", "Name")
+ALL_OURS = _modules("mods/yr/rules/ai.yaml")
+OUR_LISTS = _lists({key: module for key, module in ALL_OURS.items() if key not in OUR_OWN})
+del OUR_LISTS[RENAMED]
+
+
+def test_the_mods_own_modules_are_those_upstream_lacks() -> None:
+    """A module that upstream has too can't pass for the mod's own, and so escape the checks of its lists."""
+    assert set(ALL_OURS) - set(_modules("mods/ra2/rules/ai.yaml")) == OUR_OWN
 
 
 def test_each_list_the_mod_gives_is_one_upstream_gives() -> None:

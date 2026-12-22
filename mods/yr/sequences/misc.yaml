@@ -58,9 +58,8 @@ viruspufflate:
 		ZRamp: 1
 		Offset: 0, 0, 2
 
-# The fire of the initiate's blast on what it hits: the image its art names, at the engine's default rate until M5
-# reads the art rules' rates. And upstream's psychic wave, laid on the ground as its ring of the ion storm is, which is
-# the same file: the terrain in front hid its lower part.
+# The fire of the initiate's blast on what it hits: the image its art names. And upstream's psychic wave, laid on the
+# ground as its ring of the ion storm is, which is the same file: the terrain in front hid its lower part.
 explosion:
 	initfire:
 		Filename: fire01.shp

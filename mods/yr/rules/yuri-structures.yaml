@@ -213,6 +213,9 @@ yappet:
 		ChargeInterval: 7500
 		Name: actor-nairon.grantexternalconditionpower-ironcurtain-name
 		Description: actor-yappet.power-description
+		DetectedSpeechNotification: PsychicDominatorDetected
+		EndChargeSpeechNotification: PsychicDominatorReady
+		SelectTargetSpeechNotification: SelectTarget
 		DisplayTimerRelationships: Ally, Neutral, Enemy
 		DisplayRadarPing: True
 		PauseOnCondition: lowpower
@@ -285,6 +288,7 @@ yagrnd:
 # Like every refinery it grants refinery, as the slave miner does in its other form.
 yarefn:
 	Inherits: ^BaseBuilding
+	Inherits@AUTOTARGET: ^AutoTargetGround
 	Buildable:
 		Queue: Building
 		BuildPaletteOrder: 30
@@ -325,6 +329,30 @@ yarefn:
 		Offset: 1,1
 		Facing: 384
 		DeployCursor: undeploy
+		RequiresCondition: !build-incomplete
+	# It keeps its gun, which needs no power. The turret stands where the vehicle's did, set by eye.
+	Armament:
+		Weapon: 20mmrapid
+		LocalOffset: 384,0,256
+		MuzzleSequence: muzzle
+	AttackTurreted:
+		RequiresCondition: !build-incomplete
+	Turreted:
+		TurnSpeed: 40
+		InitialFacing: 384
+		Offset: 0,0,1024
+	BodyOrientation:
+		QuantizedFacings: 16
+	WithMuzzleOverlay:
+	# Lit as the turrets of upstream's defences.
+	RenderVoxels:
+		Image: smin
+		Scale: 11.7
+		LightYaw: 800
+		LightPitch: 150
+		LightAmbientColor: -0.5,-0.5,-0.5
+		LightDiffuseColor: 1.4,1.4,1.4
+	WithVoxelTurret:
 		RequiresCondition: !build-incomplete
 	WithIdleOverlay@idle:
 		Sequence: idle-overlay
@@ -384,6 +412,11 @@ yagntc:
 		ChargeInterval: 7500
 		Name: actor-nairon.grantexternalconditionpower-ironcurtain-name
 		Description: actor-yagntc.power-description
+		DetectedSpeechNotification: GeneticMutatorDetected
+		EndChargeSpeechNotification: GeneticMutatorReady
+		SelectTargetSpeechNotification: SelectTarget
+		LaunchSpeechNotification: GeneticMutatorActivated
+		IncomingSpeechNotification: GeneticMutatorActivated
 		DisplayTimerRelationships: Ally, Neutral, Enemy
 		DisplayRadarPing: True
 		PauseOnCondition: lowpower
@@ -422,6 +455,7 @@ napsis:
 		ChargeInterval: 3750
 		Name: csf-name-spyp
 		Description: actor-napsis-psychicreveal.description
+		SelectTargetSpeechNotification: SelectTarget
 		Actor: camera.psychicreveal
 		LifeTime: 150
 		EffectImage: moveflsh

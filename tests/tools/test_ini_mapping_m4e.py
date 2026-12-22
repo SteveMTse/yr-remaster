@@ -59,6 +59,11 @@ def test_the_mutators_blast_takes_its_spread_in_explosion_mode_only() -> None:
     assert row in MAPPING.general_weapon_rows
 
 
+def test_ivans_bomb_goes_off_as_the_combat_damage_section_says() -> None:
+    for weapon in ("IvanBomber", "IvanBomberE"):
+        assert r.GeneralWeaponRow("Ivan", weapon, section="CombatDamage") in MAPPING.general_weapon_rows
+
+
 def test_the_reveals_camera_sees_as_far_as_the_combat_damage_section_says() -> None:
     row = r.GeneralRow(
         "PsychicRevealRadius",

@@ -257,7 +257,11 @@ def test_conversions_by_name() -> None:
         "percent",
         "reciprocal_percent",
         "whole_percent",
+        "build_pace",
+        "build_duration",
+        "factory_paces",
         "csf_key",
+        "announcement",
         "actor_name",
         "pitch",
         "launch_pitch",
@@ -268,6 +272,53 @@ def test_conversions_by_name() -> None:
         "occupier_cargo",
         "omni_crush_classes",
     }
+
+
+def test_build_pace() -> None:
+    assert c.build_pace("1.0") == 150
+    assert c.build_pace(".25") == 38
+    assert c.CONVERSIONS["build_pace"]("2") == "300"
+
+
+@pytest.mark.parametrize("text", ["", "0", "quick", ".001"])
+def test_build_pace_rejects(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.build_pace(text)
+
+
+def test_build_duration() -> None:
+    assert c.build_duration("1.0") == 60
+    assert c.build_duration("2.5") == 150
+    assert c.CONVERSIONS["build_duration"](".42") == "25"
+
+
+@pytest.mark.parametrize("text", ["", "0", "slow"])
+def test_build_duration_rejects(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.build_duration(text)
+
+
+def test_factory_paces() -> None:
+    assert c.factory_paces(".5") == [100, 50, 25, 13, 6, 3, 2]
+    assert c.factory_paces("1") == [100] * 7
+    assert c.CONVERSIONS["factory_paces"](".5") == "100, 50, 25, 13, 6, 3, 2"
+
+
+@pytest.mark.parametrize("text", ["", "0", "many", ".1"])
+def test_factory_paces_rejects(text: str) -> None:
+    with pytest.raises(c.ConversionError):
+        c.factory_paces(text)
+
+
+def test_announcement() -> None:
+    assert c.announcement(" EVA_UnitLost ") == "UnitLost"
+    assert c.announcement("eva_UnitLost") == "UnitLost"
+
+
+@pytest.mark.parametrize("text", ["", "UnitLost", "EVA_", "EVA_Unit Lost"])
+def test_announcement_rejects(text: str) -> None:
+    with pytest.raises(c.ConversionError, match="announcer's event"):
+        c.announcement(text)
 
 
 @pytest.mark.parametrize(

@@ -49,14 +49,12 @@ tesla:
 	WithIdleOverlay@powered:
 		RequiresCondition: (!lowpower || charged) && !build-incomplete
 
-# Battle bunker: soldiers who may occupy buildings board it and fire from inside through their armaments named
-# garrison. Its name, cost, health, armor and sight are upstream's pillbox's, and its capacity that of upstream's
-# garrisonable cawsh12, until the importer replaces them with the original's; the importer also sizes it from its
-# art.
+# Battle bunker: soldiers who may occupy buildings fire from inside it. Unlike a civilian building, it keeps them
+# inside when it is badly damaged (docs/design/civilian-garrisons.md). Its name, cost, health, armor and sight are
+# upstream's pillbox's until the importer replaces them with the original's; the importer also sizes it from its art.
 nabnkr:
 	Inherits: ^SupportBuilding
-	Inherits@AUTOTARGET: ^AutoTargetGround
-	Inherits@pips: ^CargoPips
+	Inherits@garrison: ^Garrisonable
 	Tooltip:
 		Name: actor-gapill.name
 	Buildable:
@@ -72,16 +70,13 @@ nabnkr:
 		Type: Steel
 	RevealsShroud:
 		Range: 7c0
+	# No one goes in while it is being built or sold.
 	Cargo:
-		Types: Occupier
-		MaxWeight: 5
-	# Upstream's ports for its garrisonable civilian building, until M5 reads the original's.
-	AttackGarrisoned:
-		Armaments: garrison
-		PortOffsets: 384,0,128, 224,-341,128, -224,-341,128, -384,0,128, -224,341,128, 224,341,128
-		PortYaws: 0, 176, 341, 512, 682, 853
-		PortCones: 86, 86, 86, 86, 86, 86
-		RequiresCondition: !build-incomplete
+		RequiresCondition: !chronodisable && !build-incomplete
+	Garrisonable:
+		EvictsWhenClosed: false
+	AttackFromGarrison:
+		RequiresCondition: garrisoned && !build-incomplete
 
 # The Soviet radar tower holds the spy plane power, as the original's does: it flies the plane over the target
 # and leaves a camera there a while. The charge time is the RA mod's spy plane's until the rules import replaces
@@ -95,6 +90,8 @@ naradr:
 		ChargeInterval: 3750
 		Name: csf-name-spyp
 		Description: actor-naradr-spyplane.description
+		EndChargeSpeechNotification: SpyPlaneReady
+		SelectTargetSpeechNotification: SelectTarget
 		UnitType: spyp
 		CameraActor: camera.spyplane
 		CameraRemoveDelay: 150

@@ -1,5 +1,5 @@
-"""The frames of listed buildings' build-ups and looping animations, from the art rules and the files' frame
-counts, and the offset that places their images, from their foundations.
+"""The frames of listed buildings' build-ups and looping animations, and the animations' speeds, from the art
+rules and the files' frame counts, and the offset that places their images, from their foundations.
 
 See docs/design/m3a-rules.md ("Building animations from the art rules").
 """
@@ -12,7 +12,9 @@ from dataclasses import dataclass
 import footprints
 import miniyaml
 from conversions import ConversionError, ini_bool, integer
+from effect_sequences import frame_milliseconds
 from ini import IniFile, IniSection
+from particles import ParticleError
 
 # The art key whose sequence is a build-up; every other listed key names an animation's art section.
 BUILDUP_KEY = "Buildup"
@@ -25,6 +27,10 @@ BODY_FRAMES: dict[str, int] = {"Body": 0, "DamagedBody": 1}
 # The key of an animation's art section for the first frame it plays, 0 if it has none. Its loop may start
 # later.
 START_KEY = "Start"
+
+# The key of an animation that shows its frames for a random time each time it plays. The engine's sequences
+# have one speed, so the import refuses a listed one: its speed is to be decided by hand.
+RANDOM_RATE_KEY = "RandomRate"
 
 # The art key that gives a building's size, from which the import places its image.
 FOUNDATION_KEY = "Foundation"
@@ -75,12 +81,13 @@ def sequence_frames(
     A build-up's file holds its frames, then as many shadows: `Length` and `ShadowStart` are half of `frames`.
     Any other key names an animation's art section: `Start` is its `LoopStart`, or, when the sequence is
     `whole`, the section's own `Start`, 0 if it has none, and `Length` is the frames from there to `LoopEnd`.
-    When the section's `Shadow` is true, shadows follow all of the file's frames, so `ShadowStart` is half of
-    `frames` past `Start`, and the frames must fit in the first half. A `BODY_FRAMES` key plays that frame of
-    a still part: `Start` is the frame and `ShadowStart` half of `frames` past it.
-    A missing art section or key, a bound that isn't an integer, frames that are none, start below 0 or don't
-    fit, a body frame among the shadows, or an odd frame count where shadows follow is a
-    `BuildingSequenceError` naming the building and the sequence.
+    When the section's `Shadow` is true, shadows follow all of the file's frames, so `ShadowStart` is half
+    of `frames` past `Start`, and the frames must fit in the first half. `Tick` is how long its `Rate` shows
+    each frame. A `BODY_FRAMES` key plays that frame of a still part: `Start` is the frame and `ShadowStart`
+    half of `frames` past it.
+    A missing art section or key, a bound that isn't an integer, a rate that shows no frame, a `RandomRate`,
+    frames that are none, start below 0 or don't fit, a body frame among the shadows, or an odd frame count
+    where shadows follow is a `BuildingSequenceError` naming the building and the sequence.
     """
     where = f"{building.image} {sequence.name}: "
     section = _section(art, building.art, where)
@@ -122,6 +129,13 @@ def sequence_frames(
     fields = {"Start": start, "Length": end - start}
     if shadows:
         fields["ShadowStart"] = available + start
+
+    if RANDOM_RATE_KEY in animation:
+        raise BuildingSequenceError(f"{where}[{animation.name}] {RANDOM_RATE_KEY}: not converted")
+    try:
+        fields["Tick"] = frame_milliseconds(animation)
+    except ParticleError as error:
+        raise BuildingSequenceError(f"{where}{error}") from error
 
     return fields
 

@@ -129,6 +129,16 @@ namespace OpenRA.Mods.YR.Tests
 		}
 
 		[Test]
+		public void ALocomotorsTerrainIsWrittenAsItsSpeed()
+		{
+			var locomotor = new LocomotorInfo();
+			FieldLoader.Load(locomotor, new MiniYaml("", MiniYaml.FromString("TerrainSpeeds:\n\tClear: 70\n\tRough: 45\n", "test.yaml")));
+			var speeds = Written(w => EffectiveRulesJsonCommand.WriteFields(locomotor, w)).GetProperty("TerrainSpeeds");
+			Assert.That(speeds.GetProperty("Clear").GetString(), Is.EqualTo("70"));
+			Assert.That(speeds.GetProperty("Rough").GetString(), Is.EqualTo("45"));
+		}
+
+		[Test]
 		public void AWeaponWritesItsWarheadsUnderTheirKeys()
 		{
 			var weapon = TraitYaml.Weapon(null, ("ReloadDelay", "40"));
