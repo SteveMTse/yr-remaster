@@ -11,6 +11,7 @@ into git-ignored OpenRA data that the `yr` mod loads.
 
 ```
 Content/yr/*.mix ──(engine utility --extract)──▶ generated/extract/{rulesmd,artmd,rules,art}.ini, ra2md.csf,
+                                                   {soundmd,evamd}.ini for the missions (mission-player.md),
                                                    and the SHP files of the listed buildings' animations
 generated/extract/ra2md.csf ──csf_to_fluent.py──▶ mods/yr/fluent/imported/game.ftl
 generated/extract/rulesmd.ini ──rules_from_ini.py + ini_mapping.toml──▶ mods/yr/{rules,weapons}/imported/values.yaml

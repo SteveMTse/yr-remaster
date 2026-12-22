@@ -35,6 +35,9 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("How many cells around its waypoint a team is brought in at.")]
 		public readonly int ArrivalRange = 10;
 
+		[Desc("How many cells from the middle of an enemy's base a team gathers.")]
+		public readonly int SafeDistance = 12;
+
 		[Desc("The image of the flash in which a unit that comes by chronosphere appears.")]
 		public readonly string ChronosphereImage = "chrono";
 
@@ -92,6 +95,12 @@ namespace OpenRA.Mods.YR.Traits
 
 		/// <summary>The teams there are, the oldest first.</summary>
 		public IReadOnlyList<MissionTeam> Teams => teams;
+
+		/// <summary>What the rules say of a type of team.</summary>
+		public MissionTeamInfo Type(string id)
+		{
+			return types[id];
+		}
 
 		/// <summary>Has a house, or without one the type's own, make a team of a type, of the units that it has first.</summary>
 		public MissionTeam Create(string type, Player owner = null)

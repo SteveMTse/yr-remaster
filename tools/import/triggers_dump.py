@@ -79,6 +79,7 @@ NUMBER_AND_TYPE = "2"  # the code of an event whose value the name of a type fol
 SKILL = "IQ"  # the rules' section that says from which skill on a house does each thing by itself
 HIGHEST_SKILL = "maxiqlevels"  # and its one key that names no such thing, in lower case
 NO_GROUP = -1  # the group of a team that is of its task force's, and of a task force that is of none
+NEVER_BUILT = -1  # the technology level of what no house builds, which a type has without one
 
 NUMBER = re.compile(r"-?[0-9]+")
 WAYPOINT = re.compile(r"[A-Z]+")
@@ -175,9 +176,11 @@ def _all_text(words: Sequence[object]) -> bool:
 
 class NumberedNames:
     """What the numbers in one map stand for: the names in the rules' lists, then those the map adds to them;
-    and what a house of a given skill does by itself."""
+    what a house of a given skill does by itself; and which technology a type needs."""
 
     def __init__(self, rules: IniFile, art: IniFile, mission: IniFile) -> None:
+        self._rules = rules
+        self._mission = mission
         self._names: dict[str, list[str]] = {}
         for kind, section in LISTS.items():
             names = (art if kind == "movie" else rules).type_list(section)
@@ -197,6 +200,19 @@ class NumberedNames:
     def automatic(self, skill: int) -> list[str]:
         """What a house of this skill does without being told, by the rules' names, in their order."""
         return [name for name, least in self._automatic if skill >= least]
+
+    def technology(self, kind: str) -> int:
+        """The technology level from which on a house can build a type, by the map's own rules or else by the
+        game's; ValueError where it is no number."""
+        for rules in (self._mission, self._rules):
+            section = rules.section(kind)
+            level = None if section is None else section.get("TechLevel")
+            if level is not None:
+                try:
+                    return _number(level.text)
+                except ValueError as error:
+                    raise ValueError(f"[{kind}] TechLevel: {error}") from error
+        return NEVER_BUILT
 
 
 def _skills(section: IniSection) -> list[tuple[str, int]]:
@@ -341,18 +357,19 @@ class MissionReader:
         """The AI trigger on line `name` of ``[AITriggerTypes]``."""
         with self._reading("AITriggerTypes", name) as text:
             (
-                title, team, house, tech_level, condition, thing, digits, *weights, skirmish, _unread,
+                title, team, house, _level, condition, thing, digits, *weights, skirmish, _unread,
                 side, base_defense, second_team, easy, medium, hard,
             ) = _fields(text, 18)  # fmt: skip
             if len(digits) != AMOUNT_DIGITS:
                 raise ValueError(f"{len(digits)} digits instead of {AMOUNT_DIGITS}")
             amount, comparison = AMOUNT.unpack_from(bytes.fromhex(digits))
+            teams = [each for each in (team, second_team) if _named(each)]
             return {
                 "name": title,
                 "enabled": self._value("AITriggerTypesEnable", name, _yes),
-                "teams": [self._known("teams", each) for each in (team, second_team) if _named(each)],
+                "teams": [self._known("teams", each) for each in teams],
                 "house": ANYONE if house.casefold() == EVERY_HOUSE_NAME else house,
-                "tech-level": _number(tech_level),
+                "tech-level": self._technology_for(teams),
                 "condition": self._word("condition", _number(condition)),
                 "object": _named(thing),
                 "comparison": self._word("comparison", comparison),
@@ -363,6 +380,16 @@ class MissionReader:
                 "base-defense": _flag(base_defense),
                 "difficulties": _difficulties(easy, medium, hard),
             }
+
+    def _technology_for(self, teams: Sequence[str]) -> int:
+        """The technology level from which on a house can build every member of these teams. The game works it
+        out by itself, whatever the AI trigger's line says."""
+        levels = [NEVER_BUILT]
+        for team in teams:
+            task_force = self._value(team, "TaskForce")
+            if isinstance(task_force, str):
+                levels += [self._names.technology(kind) for kind, _ in self._task_force(task_force)]
+        return max(levels)
 
     def _trigger(self, trigger: str) -> dict[str, Json]:
         with self._reading("Triggers", trigger) as text:
@@ -423,12 +450,16 @@ class MissionReader:
         }
 
     def _members(self, task_force: str) -> list[Json]:
-        members: list[Json] = []
-        if self._known("task-forces", task_force) is not None:
-            for key in self._numbered(task_force):
-                with self._reading(task_force, key) as text:
+        return [[kind, count] for kind, count in self._task_force(task_force)]
+
+    def _task_force(self, name: str) -> list[tuple[str, int]]:
+        """Each type of a task force, with how many it has of it."""
+        members: list[tuple[str, int]] = []
+        if self._known("task-forces", name) is not None:
+            for key in self._numbered(name):
+                with self._reading(name, key) as text:
                     count, kind = _fields(text, 2)
-                    members.append([kind, _number(count)])
+                    members.append((kind, _number(count)))
         return members
 
     def _own_rules(self) -> list[Json]:

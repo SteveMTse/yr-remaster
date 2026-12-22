@@ -47,6 +47,7 @@ namespace OpenRA.Mods.YR.Missions
 		public readonly string House = null;
 
 		[FieldLoader.Require]
+		[MissionReference(MissionPart.Unit)]
 		[Desc("The types of the members, one for each of them.")]
 		public readonly string[] Members = Array.Empty<string>();
 

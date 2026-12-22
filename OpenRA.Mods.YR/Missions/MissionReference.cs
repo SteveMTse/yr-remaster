@@ -14,7 +14,19 @@ using System;
 namespace OpenRA.Mods.YR.Missions
 {
 	/// <summary>The things of a mission that its rules refer to by a name, an ID, a number or a key.</summary>
-	public enum MissionPart { House, Trigger, Tag, Team, Script, Waypoint, Superweapon, Crate, Sound, Speech, Text }
+	public enum MissionPart
+	{
+		House, Trigger, Tag, Team, Script, Waypoint, Superweapon, Crate, Sound, Speech, Text,
+
+		/// <summary>The type of an actor that takes part in missions, which has MissionActor.</summary>
+		Actor,
+
+		/// <summary>The type of such an actor that is a building.</summary>
+		Building,
+
+		/// <summary>The type of such an actor that is none.</summary>
+		Unit
+	}
 
 	/// <summary>
 	/// Marks a field that names one of a mission's parts, or several, so that the lint can tell when there is none such. A

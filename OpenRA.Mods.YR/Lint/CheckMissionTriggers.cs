@@ -32,8 +32,8 @@ namespace OpenRA.Mods.YR.Lint
 		/// <summary>Whether a cell lies on the map.</summary>
 		public Func<CPos, bool> Contains { get; init; }
 
-		/// <summary>Whether the rules have an actor of this type with MissionActor.</summary>
-		public Func<string, bool> IsMissionActor { get; init; }
+		/// <summary>What an actor of this type counts as in a mission: None unless the rules give one such MissionActor.</summary>
+		public Func<string, MissionForces> ForcesOf { get; init; }
 
 		/// <summary>Whether the mod or the map has a text with this key.</summary>
 		public Func<string, bool> HasText { get; init; }
@@ -57,7 +57,7 @@ namespace OpenRA.Mods.YR.Lint
 			foreach (var kv in map.ActorDefinitions)
 			{
 				var actor = new ActorReference(kv.Value.Value, kv.Value.ToDictionary());
-				actors.Add(kv.Key, (actor.Type, actor.GetOrDefault<LocationInit>()?.Value ?? CPos.Zero));
+				actors.Add(kv.Key, (actor.Type.ToLowerInvariant(), actor.GetOrDefault<LocationInit>()?.Value ?? CPos.Zero));
 			}
 
 			var culture = modData.Manifest.FluentCulture;
@@ -69,8 +69,9 @@ namespace OpenRA.Mods.YR.Lint
 				Players = new MapPlayers(map.PlayerDefinitions).Players.Keys,
 				Actors = actors,
 				Contains = map.Contains,
-				IsMissionActor = type => map.Rules.Actors.TryGetValue(type.ToLowerInvariant(), out var info)
-					&& info.HasTraitInfo<MissionActorInfo>(),
+				ForcesOf = type => map.Rules.Actors.TryGetValue(type, out var info)
+					? info.TraitInfoOrDefault<MissionActorInfo>()?.Force ?? MissionForces.None
+					: MissionForces.None,
 				HasText = key => modTexts.HasMessage(key) || mapTexts.HasMessage(key)
 			};
 
@@ -110,7 +111,10 @@ namespace OpenRA.Mods.YR.Lint
 				{ MissionPart.Crate, triggers.Crates.ContainsKey },
 				{ MissionPart.Sound, sounds.Sounds.Select(s => s.Id).ToHashSet().Contains },
 				{ MissionPart.Speech, sounds.Speeches.ContainsKey },
-				{ MissionPart.Text, map.HasText }
+				{ MissionPart.Text, map.HasText },
+				{ MissionPart.Actor, type => map.ForcesOf(type) != MissionForces.None },
+				{ MissionPart.Building, type => (map.ForcesOf(type) & MissionForces.Buildings) != MissionForces.None },
+				{ MissionPart.Unit, type => (map.ForcesOf(type) & MissionForces.Units) != MissionForces.None }
 			};
 
 			var comeNowhere = teams.Types.Where(t => t.Waypoint == null).Select(t => t.Id).ToHashSet();
@@ -121,13 +125,14 @@ namespace OpenRA.Mods.YR.Lint
 				check.Script(script);
 
 			foreach (var type in teams.Types)
-				check.TeamType(type);
+				check.References($"Team {type.Id}", type);
 
+			check.References("MissionHouses", houses);
 			foreach (var house in houses.Houses)
 				check.House(house);
 
 			foreach (var trigger in houses.AITriggers)
-				check.References($"AI trigger {trigger.Id}", trigger);
+				check.AITrigger(trigger, houses.Sides);
 
 			foreach (var goal in goals.Goals)
 				check.References($"Goal {goal.Id}", goal);
@@ -178,7 +183,7 @@ namespace OpenRA.Mods.YR.Lint
 				{
 					if (!map.Actors.TryGetValue(name, out var actor))
 						emitError($"Tag {tag.Id} is carried by the actor {name}, which the map doesn't have.");
-					else if (!map.IsMissionActor(actor.Type))
+					else if (map.ForcesOf(actor.Type) == MissionForces.None)
 						emitError($"Tag {tag.Id} is carried by the actor {name}, a {actor.Type}, which has no MissionActor.");
 				}
 			}
@@ -229,23 +234,21 @@ namespace OpenRA.Mods.YR.Lint
 				}
 			}
 
-			public void TeamType(MissionTeamInfo type)
-			{
-				References($"Team {type.Id}", type);
-				foreach (var member in type.Members)
-					if (!map.IsMissionActor(member))
-						emitError($"Team {type.Id} has the member {member}, which the rules don't have with MissionActor.");
-			}
-
 			public void House(MissionHouseInfo house)
 			{
 				if (!map.Players.Contains(house.Id))
 					emitError($"The house {house.Id} isn't a player of the map.");
 
-				foreach (var building in house.Base)
-					if (!map.IsMissionActor(building.Type))
-						emitError(
-							$"House {house.Id} plans the building {building.Type}, which the rules don't have with MissionActor.");
+				for (var i = 0; i < house.Base.Count; i++)
+					References($"House {house.Id}'s planned building {i}", house.Base[i]);
+			}
+
+			public void AITrigger(MissionAITriggerInfo trigger, IReadOnlyDictionary<AISide, string> sides)
+			{
+				var place = $"AI trigger {trigger.Id}";
+				References(place, trigger);
+				if (trigger.Side != AISide.Any && !sides.ContainsKey(trigger.Side))
+					emitError($"{place} is for the side {trigger.Side}, which Sides doesn't name.");
 			}
 
 			/// <summary>Looks at an event, an action or a step, which the rules name by its class without the suffix.</summary>
@@ -266,7 +269,7 @@ namespace OpenRA.Mods.YR.Lint
 					if (reference == null)
 						continue;
 
-					foreach (var name in NamesIn(field.GetValue(holder)))
+					foreach (var name in NamesIn(field.GetValue(holder)).Distinct())
 					{
 						if (has[reference.To](name) || (name == MissionTriggers.Anyone && holder is ByHouseEvent))
 							continue;

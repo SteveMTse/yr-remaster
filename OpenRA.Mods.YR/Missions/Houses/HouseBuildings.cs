@@ -20,9 +20,12 @@ using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Missions
 {
-	/// <summary>The buildings that the map gave one house, and those that the mission's triggers have it put up.</summary>
+	/// <summary>The buildings that the map gave one house, and those that it puts up, by itself or for a trigger.</summary>
 	public sealed class HouseBuildings
 	{
+		/// <summary>How far from its own place a building may go up that has no room there.</summary>
+		const int NearbyCells = 10;
+
 		sealed class StartingBuilding
 		{
 			public readonly string Type;
@@ -71,6 +74,50 @@ namespace OpenRA.Mods.YR.Missions
 			}
 		}
 
+		/// <summary>Whether a building of a type stands at a cell, whoever has it.</summary>
+		public bool Stands(string type, CPos cell)
+		{
+			return TilesOf(type, cell).SelectMany(player.World.WorldActor.Trait<BuildingInfluence>().GetBuildingsAt)
+				.Any(b => b.Info.Name == type && b.Location == cell);
+		}
+
+		/// <summary>
+		/// Whether nothing is where a building would stand but units of the house's own, which <see cref="TryClear"/> has step
+		/// aside.
+		/// </summary>
+		public bool MayClear(string type, CPos cell)
+		{
+			return HasRoomFor(type, cell) && UnitsOn(TilesOf(type, cell)).All(u => u.Owner == player);
+		}
+
+		/// <summary>
+		/// Has the house's own units step aside that stand where a building is to come. Returns whether nobody is in the way.
+		/// </summary>
+		public bool TryClear(string type, CPos cell)
+		{
+			var tiles = TilesOf(type, cell).ToList();
+
+			// Not as orders, which would end what the units do by themselves.
+			foreach (var order in AIUtils.ClearBlockersOrders(tiles, player).ToArray())
+			{
+				var aside = player.World.Map.CellContaining(order.Target.CenterPosition);
+				order.Subject.QueueActivity(order.Subject.Trait<IMove>().MoveTo(aside, 0));
+			}
+
+			return !UnitsOn(tiles).Any();
+		}
+
+		/// <summary>The nearest cell to another at which a building of a type can stand now, or null if none near it can.</summary>
+		public CPos? NearestPlace(string type, CPos cell)
+		{
+			var world = player.World;
+			var building = world.Map.Rules.Actors[type];
+			return world.Map.FindTilesInCircle(cell, NearbyCells)
+				.Where(c => world.CanPlaceBuilding(c, building, building.TraitInfo<BuildingInfo>(), null))
+				.Select(c => (CPos?)c)
+				.FirstOrDefault();
+		}
+
 		/// <summary>
 		/// Gives the house a building at once, unless another one stands there. Whoever it would shut in is moved aside.
 		/// </summary>
@@ -78,8 +125,7 @@ namespace OpenRA.Mods.YR.Missions
 		{
 			player.World.AddFrameEndTask(w =>
 			{
-				var tiles = w.Map.Rules.Actors[type].TraitInfo<BuildingInfo>().Tiles(cell).ToArray();
-				if (tiles.Any(w.WorldActor.Trait<BuildingInfluence>().AnyBuildingAt))
+				if (!HasRoomFor(type, cell))
 					return;
 
 				var building = w.CreateActor(type, new TypeDictionary
@@ -89,7 +135,7 @@ namespace OpenRA.Mods.YR.Missions
 					new FactionInit(player.Faction.InternalName),
 				});
 
-				foreach (var unit in tiles.SelectMany(w.ActorMap.GetActorsAt).Distinct().ToArray())
+				foreach (var unit in TilesOf(type, cell).SelectMany(w.ActorMap.GetActorsAt).Distinct().ToArray())
 				{
 					var mobile = unit.TraitOrDefault<Mobile>();
 					if (mobile != null && !mobile.CanEnterCell(unit.Location, unit, BlockedByActor.Immovable))
@@ -98,6 +144,22 @@ namespace OpenRA.Mods.YR.Missions
 
 				onBuilt?.Invoke(building);
 			});
+		}
+
+		/// <summary>Whether no building stands where one of a type would.</summary>
+		bool HasRoomFor(string type, CPos cell)
+		{
+			return !TilesOf(type, cell).Any(player.World.WorldActor.Trait<BuildingInfluence>().AnyBuildingAt);
+		}
+
+		IEnumerable<Actor> UnitsOn(IEnumerable<CPos> tiles)
+		{
+			return tiles.SelectMany(player.World.ActorMap.GetActorsAt).Where(a => a.Info.HasTraitInfo<IMoveInfo>());
+		}
+
+		IEnumerable<CPos> TilesOf(string type, CPos cell)
+		{
+			return player.World.Map.Rules.Actors[type].TraitInfo<BuildingInfo>().Tiles(cell);
 		}
 	}
 }

@@ -212,9 +212,10 @@ keeping its viewer from anything.
 - **The radar points out** the place of a radar event with the ring that the engine has for such things. The original
   has a kind for each event and a look for each kind; ours all look alike, so the import drops the kind.
 - **Speeches** are spoken one after the other, as two at once would drown each other. **Sounds** play at once. One that
-  the original loops goes on at its place, a file of its list after another with a pause in between, until `StopSoundsAt`
-  names that place. `MissionSounds` knows both by the original's names, and the files, the loudness and the pauses of
-  each come from the player's own lists.
+  the original loops goes on at its place, a file of its list after another with a pause in between, until
+  `StopSoundsAt` names that place. One whose `Type` is `global` is as loud wherever the player looks, at a place or not.
+  `MissionSounds` knows both by the original's names, and what the player's own lists say of each comes with the
+  mission's rules.
 
 ## Teams
 
@@ -233,8 +234,8 @@ A **team type** is a list of members, a script and a few wishes; a **team** is o
 - **At the end of its script** a team breaks up. Its members stay where they are, on guard, and may join another.
 - **Its tag**, if the type has one, is carried by every member.
 
-**How many.** A type names how many of its teams may stand at one time. Only a house that makes its teams by itself
-asks; what an action makes or brings in is made.
+**How many.** A type names how many of its teams there may be at one time, whichever houses made them. Only a house
+that makes teams by itself asks; what an action makes or brings in is made.
 
 **On the way** a team goes by its type's two wishes:
 
@@ -262,11 +263,11 @@ once.
 | | `RegroupAtOwnBase`, `GatherAtEnemyBase` | go to the middle of their base; to the safe distance from the enemy's | the same |
 | | `Scatter`, `Face` (`Facing`) | leave their cells; turn | each has |
 | `AttackSteps.cs` | `Attack` (`Target`) | go for the enemy of that kind that is nearest to the team, all for the same, then for the next | none is left that one of them could hit |
-| | `AttackAt` (`Waypoint`) | each does to the building there what a click of a player's on it would: capture, plant, garrison, fire; without one, fires at the ground | it is gone, or no enemy any more, or nobody is at it |
-| | `AttackBuildingAt` (`Waypoint`), `AttackBuilding` (`Type`, `Which`) | the same, to the building there; to the one of the enemy's that `Which` picks | the same |
-| | `Mission` (`Posture`) | take up the posture | never, unless it is `Guard` |
+| | `AttackAt` (`Waypoint`) | each does to the building there what a click of a player's on it would: capture, plant, garrison, fire; without one, fires at the ground | it is gone or changed hands, or nobody is at it |
+| | `AttackBuildingAt` (`Waypoint`), `AttackBuilding` (`Type`, `Which`) | the same, to the building there; to the one that `Which` picks of those that aren't their side's | the same |
+| | `TakePosture` (`Posture`) | take up the posture | never, unless it is `Guard` |
 | `WaitSteps.cs` | `Guard` (`Tenths`) | stand guard | so many tenths of a minute have gone by |
-| | `Flash` (`Ticks`), `Panic` | flash; the infantry panics | at once |
+| | `Flash` (`Ticks`), `Panic` | flash; the infantry runs apart | at once |
 | | `JumpToLine` (`Line`) | — | at once; the next is that line, of which the first is 1 |
 | | `SetLocal`, `ClearLocal` (`Variable`), `RegisterSuccess` | — | at once |
 | | `DeleteTeam` | vanish | at once |
@@ -284,7 +285,7 @@ never on who sits at the machine.
 ### Postures
 
 What a unit does when nobody orders it about is its **posture** (`MissionPosture`, on every unit that moves). The map
-gives each placed unit one, a script's `Mission` step sets it, and a change of hands sets it back to `Guard`.
+gives each placed unit one, a script's `TakePosture` step sets it, and a change of hands sets it back to `Guard`.
 
 | Posture | The unit |
 | --- | --- |
@@ -298,20 +299,43 @@ gives each placed unit one, a script's `Mission` step sets it, and a change of h
 ## Houses
 
 Every house of the map is a player, named as in the map; `MissionHouses` holds their plans. The one that a person plays
-is marked, and nothing here acts for it. The others see the whole map, as the original's computer does.
+is marked, and nothing here acts for it. The others see the whole map, as the original's computer does, and look about
+once a second, each in a tick of its own.
 
 - **Units.** Once its production begins, a house builds what its teams lack, the team that has waited longest first: one
-  unit at a time for each kind of factory, at the type's cost and in the time that a skirmish would take. It needs the
-  factory, and not what the type asks for beside it: the original's computer can build what it needs.
-- **Base.** The plan lists buildings with their places, in order. While its production is on and it has a construction
-  yard, a house puts up the first that is missing, at its cost and in its time.
+  unit at a time for each kind of factory, at the type's cost and in the time that a skirmish would take. Before that it
+  builds a miner for each refinery that came with one and has none any more, if it replaces them (`ReplacesMiners`). It
+  needs the factory, and not what the type asks for beside it: the original's computer can build what it needs. What
+  nobody is to build (`~disabled` in our rules, a `TechLevel` of -1 in the original's) it doesn't build either.
+- **Base.** The plan lists buildings with their places, in order. One is there while a building of its type stands in
+  its place, whoever has it. While its production is on and it has a construction yard, a house puts up the first that
+  is missing, at its cost and in its time, whatever the type asks for beside it. The house's own units step aside for
+  the building. If something else is in its place, or they stay, it goes up at the nearest cell with room, as the
+  original's does; without one within ten cells, the house goes on with the next of its plan.
+- **Repairs and sales.** A house that repairs (`RepairsBuildings`) does so to each damaged building as long as it has
+  money. One that sells (`SellsBuildings`) sells a building with less than a quarter of its health that it doesn't
+  repair, but not its construction yard, nor one with a tag. The map says of each building whether either may happen to
+  it. A trigger that sells (`FireSale`, `SellBuilding`) doesn't ask.
 - **AI triggers** make teams once `AITriggersBegin` names the house: at each look, so many ticks apart, one whose
   condition holds is drawn by its weight, which rises when its team registers a success and falls when the team ends
-  without one.
-- **Superweapons** are fired as they are ready, at the preferred target if there is one, and else at the enemy's
-  costliest group of buildings, as a skirmish bot's are.
+  without one. It has to be for the house and its side, and for no more technology than the house has. The rules say for
+  each difficulty how long it is between two looks, how many teams of this kind a house has at one time, and how many
+  that are there to defend its base.
+- **Superweapons** are fired as they are ready, at the preferred target if a trigger has set one, and else at the
+  dearest of the enemy's buildings.
 - **Money** comes from the plan's credits and from its own miners, as a skirmish house's does.
 - **The enemy** of a house is the player's house if they are enemies, and else the first in the map's order that is.
+
+What the plan leaves unsaid or the original does otherwise:
+
+- The dump's `percent-built` says how much of the base stands as the mission begins. The map places those buildings by
+  itself, so nothing reads the number. No source says whether a house whose base stood whole puts up again what it lost
+  (ModEnc: such a house typically doesn't build from its plan); ours does, as Red Alert's source does.
+- Slave miners come with no refinery, so a house of Yuri's doesn't replace those that it lost. The original counts them
+  apart (`AISlaveMinerNumber`).
+- The original also sells what draws power while its house is short of it (`PowerEmergency`), and sells by chance, where
+  ours does so at the next look.
+- A team's own `tech-level` and an AI trigger's `skirmish` are read by nothing.
 
 ## Saved games and replays
 
@@ -360,9 +384,10 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 
 ## From the dump to `triggers.yaml`
 
-`mission_data.py DUMP OUTPUT` turns a mission's `triggers.json` (`mission-triggers.md`) into the rules that the traits
-load. Everything stands in the dump's order, in which tags and AI triggers are looked at, and a thing's fields in the
-order of the table below. The classes refuse a key that they don't know, so a misspelled one fails the lint. A whole
+`mission_data.py --side SIDE DUMP OUTPUT` turns a mission's `triggers.json` (`mission-triggers.md`) into the rules that
+the traits load, with the sounds and the speeches that it names from the player's own lists, which `make import`
+extracts. Everything stands in the dump's order, in which tags and AI triggers are looked at, and a thing's fields in
+the order of the table below. The classes refuse a key that they don't know, so a misspelled one fails the lint. A whole
 file, made up:
 
 ```yaml
@@ -393,6 +418,11 @@ World:
 							1: ReinforceAt
 								Team: 01000010
 								Waypoint: 7
+							2: PlaySoundAt
+								Sound: THorn
+								Waypoint: 7
+							3: PlaySpeech
+								Speech: TReady
 	MissionTeams:
 		Scripts:
 			01000020:
@@ -441,6 +471,13 @@ World:
 				Weight: 50
 				LeastWeight: 20
 				MostWeight: 70
+	MissionSounds:
+		Sounds:
+			THorn:
+				Files: thorna.wav, thornb.wav
+				Volume: 70
+		Speeches:
+			TReady: tall01.wav
 ```
 
 **Names.** The name of an event, action or step becomes its class's by joining its words, each with a capital:
@@ -508,6 +545,15 @@ list; a wish that isn't there. `true` is the only value of a yes-or-no field but
 | | `Weight`, `LeastWeight`, `MostWeight` | its weights, which must be whole |
 | | `Side` | the word; without it, `Any` |
 | | `DefendsBase`, `Difficulties` | as a team's flag; as a trigger's |
+| a sound | `Files` | its `Sounds`, each in lower case and with the ending `.wav`, without the `$` that may stand before it |
+| | `Volume` | its own, or that of the list's `[Defaults]`; without it, 100 |
+| | `IsLooped` | whether `loop` is a word of its `Control` |
+| | `Pause` | of one that loops: its `Delay` in ticks of 40 ms, one number, or two to draw between |
+| | `IsHeardEverywhere` | whether `global` is a word of its `Type`, its own or the list's |
+| a speech | | the file of the mission's side, as a sound's |
+
+The rest of what the list says of a sound has no counterpart in the engine: how far it carries, how often it may sound
+at once, which goes first, its changes of pitch and loudness, and a silence before it.
 
 A team's flags, and the things that a house does by itself, each give a yes-or-no field or nothing:
 
@@ -530,8 +576,9 @@ A team's flags, and the things that a house does by itself, each give a yes-or-n
 | `Harvester` | `ReplacesMiners` |
 | `Production` | `Produces` |
 | `RepairSell` | `RepairsBuildings` |
+| `SellBack` | `SellsBuildings` |
 | `SuperWeapons` | `FiresSuperweapons` |
-| `Aircraft`, `AutoCrush`, `ContentScan`, `Scatter`, `SellBack` | nothing |
+| `Aircraft`, `AutoCrush`, `ContentScan`, `Scatter` | nothing |
 
 **What can't play is left out**, and the tool prints what and why, a line for each:
 
@@ -539,6 +586,7 @@ A team's flags, and the things that a house does by itself, each give a yes-or-n
 - a tag without a trigger, also as the `Tag` of a team;
 - an action that names a trigger, tag, team or waypoint which the map doesn't hold or which was left out. A team without
   members counts as one that the map doesn't hold;
+- an action that names a sound or a speech which the player's lists don't hold or have no file for;
 - an AI trigger that has no team, or whose condition asks who owns a type and names none.
 
 A trigger that waits for something and does nothing stays, since its springing ends the tag and what else that holds. A

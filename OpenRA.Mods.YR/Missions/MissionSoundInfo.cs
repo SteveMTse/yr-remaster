@@ -32,6 +32,9 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("For how many ticks it pauses between two files then: so many, or drawn from the first number up to the second.")]
 		public readonly int[] Pause = { 0 };
 
+		[Desc("Whether it is as loud wherever the player looks, even if it is played at a place.")]
+		public readonly bool IsHeardEverywhere = false;
+
 		public MissionSoundInfo(string id)
 		{
 			Id = id;

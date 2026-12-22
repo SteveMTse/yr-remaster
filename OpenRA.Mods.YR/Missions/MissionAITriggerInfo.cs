@@ -74,6 +74,7 @@ namespace OpenRA.Mods.YR.Missions
 		[Desc("What has to hold.")]
 		public readonly AICondition Condition = AICondition.Always;
 
+		[MissionReference(MissionPart.Actor)]
 		[Desc("What is counted, if the condition asks who owns a type.")]
 		public readonly string Type = null;
 
@@ -104,6 +105,20 @@ namespace OpenRA.Mods.YR.Missions
 		public MissionAITriggerInfo(string id)
 		{
 			Id = id;
+		}
+
+		/// <summary>Whether what was counted compares with the amount as the trigger asks.</summary>
+		public bool IsMetBy(int count)
+		{
+			return Comparison switch
+			{
+				AIComparison.Less => count < Amount,
+				AIComparison.AtMost => count <= Amount,
+				AIComparison.Exactly => count == Amount,
+				AIComparison.AtLeast => count >= Amount,
+				AIComparison.More => count > Amount,
+				_ => count != Amount
+			};
 		}
 	}
 }

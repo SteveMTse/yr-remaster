@@ -13,6 +13,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Lint;
+using OpenRA.Mods.YR.Missions;
 using OpenRA.Mods.YR.Traits;
 using static OpenRA.Mods.YR.Tests.MissionRules;
 
@@ -65,6 +66,9 @@ Types:
 		const string Houses = @"
 Superweapons:
 	Storm: StormPowerInfoOrder
+FiredSuperweapons: Storm
+Sides:
+	Soviet: Reds
 Houses:
 	Red:
 		Base:
@@ -74,6 +78,9 @@ AITriggers:
 	W:
 		House: Grey
 		Teams: G
+		Condition: EnemyOwns
+		Type: plant
+		Side: Soviet
 ";
 
 		const string Goals = @"
@@ -110,7 +117,12 @@ Speeches:
 					{ "Waypoint4", ("waypoint", new CPos(10, 12)) }
 				},
 				Contains = cell => cell.X < 100 && cell.Y < 100,
-				IsMissionActor = type => type == "tank" || type == "plant",
+				ForcesOf = type => type switch
+				{
+					"tank" => MissionForces.Vehicles,
+					"plant" => MissionForces.Buildings,
+					_ => MissionForces.None
+				},
 				HasText = key => key == "goal-win" || key == "goal-help"
 			};
 
@@ -141,9 +153,7 @@ Speeches:
 		[TestCase("Actors: Unit0", "Actors: Unit0, Tree0",
 			"Tag T1 is carried by the actor Tree0, a tree, which has no MissionActor.")]
 		[TestCase("4: 10,12", "4: 11,12", "Waypoint 4 lies at 11,12, but the map's actor Waypoint4 stands at 10,12.")]
-		[TestCase("tank, tank", "tank, tree", "Team G has the member tree, which the rules don't have with MissionActor.")]
 		[TestCase("Red:", "Green:", "The house Green isn't a player of the map.")]
-		[TestCase("0: plant", "0: tree", "House Red plans the building tree, which the rules don't have with MissionActor.")]
 		public void WhatTheMapDoesNotHaveIsReported(string old, string changed, string error)
 		{
 			Assert.That(ErrorsWith(old, changed), Is.EqualTo(new[] { error }));
@@ -162,6 +172,14 @@ Speeches:
 		[TestCase("Waypoint: 6", "Waypoint: 9",
 			"Team G names the waypoint 9 in TransportWaypoint, which the mission doesn't have.")]
 		[TestCase("Tag: T1", "Tag: T9", "Team G names the tag T9 in Tag, which the mission doesn't have.")]
+		[TestCase("tank, tank", "tank, tree", "Team G names the unit tree in Members, which the mission doesn't have.")]
+		[TestCase("tank, tank", "plant, plant", "Team G names the unit plant in Members, which the mission doesn't have.")]
+		[TestCase("FiredSuperweapons: Storm", "FiredSuperweapons: Storm, Quake",
+			"MissionHouses names the superweapon Quake in FiredSuperweapons, which the mission doesn't have.")]
+		[TestCase("0: plant", "0: tank",
+			"House Red's planned building 0 names the building tank in Type, which the mission doesn't have.")]
+		[TestCase("Type: plant", "Type: tree", "AI trigger W names the actor tree in Type, which the mission doesn't have.")]
+		[TestCase("Type: plant", "Type: Plant", "AI trigger W names the actor Plant in Type, which the mission doesn't have.")]
 		[TestCase("House: Grey", "House: Green", "AI trigger W names the house Green in House, which the mission doesn't have.")]
 		[TestCase("Teams: G", "Teams: G, X", "AI trigger W names the team X in Teams, which the mission doesn't have.")]
 		[TestCase("Text: goal-win", "Text: goal-x", "Goal Win names the text goal-x in Text, which the mission doesn't have.")]
@@ -177,6 +195,8 @@ Speeches:
 		[TestCase("CreateCrate", "Crate: Money", "Crate: Gold", "Waypoint: 4", "crate Gold in Crate")]
 		[TestCase("PlaySoundAt", "Sound: Bell", "Sound: Gong", "Waypoint: 4", "sound Gong in Sound")]
 		[TestCase("PlaySpeech", "Speech: Hello", "Speech: Bye", null, "speech Bye in Speech")]
+		[TestCase("CreateBuilding", "Type: plant", "Type: tank", "Waypoint: 4", "building tank in Type")]
+		[TestCase("FlashBuildings", "Type: plant", "Type: tank", "Ticks: 5", "building tank in Type")]
 		public void WhatAnActionNamesMustBeThere(string action, string known, string unknown, string more, string named)
 		{
 			const string Place = "EnableTrigger\n\t\t\t\t\t\tTrigger: A";
@@ -187,6 +207,45 @@ Speeches:
 			{
 				$"Trigger A's action 0, {action}, names the {named}, which the mission doesn't have."
 			}));
+		}
+
+		[TestCase("BuildingExists", "plant", "tank", "building tank")]
+		[TestCase("BuildingGone", "plant", "tank", "building tank")]
+		[TestCase("BuildingBuilt", "plant", "tank", "building tank")]
+		[TestCase("TypeExists", "tank", "tree", "actor tree")]
+		[TestCase("TypeGone", "plant", "tree", "actor tree")]
+		public void WhatAnEventNamesMustBeThere(string name, string known, string unknown, string named)
+		{
+			const string Place = "EnteredBy\n\t\t\t\t\t\tHouse: Red";
+			string With(string type) => $"{name}\n\t\t\t\t\t\tType: {type}";
+
+			Assert.That(ErrorsWith(Place, With(known)), Is.Empty);
+			Assert.That(ErrorsWith(Place, With(unknown)), Is.EqualTo(new[]
+			{
+				$"Trigger A's event 0, {name}, names the {named} in Type, which the mission doesn't have."
+			}));
+		}
+
+		[TestCase("AttackBuilding", "tank", "Which: Nearest")]
+		[TestCase("MoveToOwnBuilding", "tank", "Which: Nearest")]
+		public void WhatAStepNamesMustBeThere(string step, string unknown, string more)
+		{
+			const string Place = "MoveTo\n\t\t\t\tWaypoint: 4";
+			string With(string type) => $"{step}\n\t\t\t\tType: {type}\n\t\t\t\t{more}";
+
+			Assert.That(ErrorsWith(Place, With("plant")), Is.Empty);
+			Assert.That(ErrorsWith(Place, With(unknown)), Is.EqualTo(new[]
+			{
+				$"Script S's step 0, {step}, names the building {unknown} in Type, which the mission doesn't have."
+			}));
+		}
+
+		[Test]
+		public void ASideOfTheAITriggersNeedsOneOfTheFactions()
+		{
+			Assert.That(ErrorsWith("Side: Soviet", "Side: Yuri"),
+				Is.EqualTo(new[] { "AI trigger W is for the side Yuri, which Sides doesn't name." }));
+			Assert.That(ErrorsWith("Side: Soviet", "Side: Any"), Is.Empty);
 		}
 
 		[Test]

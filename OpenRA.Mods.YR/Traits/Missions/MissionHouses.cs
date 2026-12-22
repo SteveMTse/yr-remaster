@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Graphics;
@@ -35,6 +36,39 @@ namespace OpenRA.Mods.YR.Traits
 		[Desc("The order of the support power that each of the original's superweapons is, by the original's name.")]
 		public readonly Dictionary<string, string> Superweapons = new();
 
+		[MissionReference(MissionPart.Superweapon)]
+		[Desc("The superweapons that a house fires as soon as they are ready, if it fires them by itself, by the original's",
+			"names.")]
+		public readonly string[] FiredSuperweapons = Array.Empty<string>();
+
+		[Desc("The ticks between two looks of a house's at what there is to build, to repair and to fire.")]
+		public readonly int LookInterval = 25;
+
+		[Desc("The ticks between two draws of an AI trigger, by the mission's difficulty.")]
+		public readonly Dictionary<string, int> TeamDelays = new();
+
+		[Desc("How many teams a house has at one time of those that its AI triggers make, by the mission's difficulty. While it",
+			"has as many, it draws none. Without a number it makes no teams.")]
+		public readonly Dictionary<string, int> MostTeams = new();
+
+		[Desc("How many of those teams may be there to defend its base, by the mission's difficulty.")]
+		public readonly Dictionary<string, int> MostDefensiveTeams = new();
+
+		[Desc("What an AI trigger's weight grows by when a team of its did what it was made for.")]
+		public readonly int SuccessWeight = 0;
+
+		[Desc("What it grows by when a team didn't. Below zero for less.")]
+		public readonly int FailureWeight = 0;
+
+		[Desc("How much the record of an AI trigger's teams counts when one fails, in percent.")]
+		public readonly int RecordPercent = 100;
+
+		[Desc("How far a superweapon has to be charged for the AI triggers that wait until it is nearly ready, in percent.")]
+		public readonly int NearlyReadyPercent = 100;
+
+		[Desc("The side of the mod's factions that each side of the AI triggers is.")]
+		public readonly Dictionary<AISide, string> Sides = new();
+
 		[Desc("The external condition under which a soldier cheers.")]
 		public readonly string CheerCondition = "cheering";
 
@@ -56,15 +90,19 @@ namespace OpenRA.Mods.YR.Traits
 
 	public class MissionHouses : IWorldLoaded, ITick
 	{
+		public readonly MissionHousesInfo Info;
+
 		readonly World world;
-		readonly MissionHousesInfo info;
 		readonly MissionTeams teams;
 		readonly Dictionary<Player, MissionHouse> houses = new();
 
+		// In the order of the rules. A house that a person plays, or may play, has none.
+		readonly List<HouseComputer> computers = new();
+
 		public MissionHouses(Actor self, MissionHousesInfo info)
 		{
+			Info = info;
 			world = self.World;
-			this.info = info;
 			teams = self.Trait<MissionTeams>();
 		}
 
@@ -76,8 +114,8 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			if (!houses.TryGetValue(player, out var house))
 			{
-				var plan = info.Houses.FirstOrDefault(h => h.Id == player.InternalName) ?? new MissionHouseInfo(player.InternalName);
-				houses.Add(player, house = new MissionHouse(player, plan, info.Superweapons, teams));
+				var plan = Info.Houses.FirstOrDefault(h => h.Id == player.InternalName) ?? new MissionHouseInfo(player.InternalName);
+				houses.Add(player, house = new MissionHouse(player, plan, Info.Superweapons, teams));
 			}
 
 			return house;
@@ -107,8 +145,8 @@ namespace OpenRA.Mods.YR.Traits
 			foreach (var soldier in Forces(player, MissionForces.Infantry).Select(s => s.Actor))
 				if (soldier.IsInWorld && soldier.IsIdle)
 					soldier.TraitsImplementing<ExternalCondition>()
-						.FirstOrDefault(c => c.Info.Condition == info.CheerCondition && c.CanGrantCondition(this))
-						?.GrantCondition(soldier, this, info.CheerTicks);
+						.FirstOrDefault(c => c.Info.Condition == Info.CheerCondition && c.CanGrantCondition(this))
+						?.GrantCondition(soldier, this, Info.CheerTicks);
 		}
 
 		/// <summary>Has two houses fight each other from now on.</summary>
@@ -143,12 +181,33 @@ namespace OpenRA.Mods.YR.Traits
 			foreach (var player in w.Players)
 				foreach (var building in Forces(player, MissionForces.Buildings))
 					Of(player).Buildings.Remember(building.Actor);
+
+			foreach (var plan in Info.Houses)
+			{
+				var player = w.Players.First(p => p.InternalName == plan.Id);
+				player.PlayerActor.Trait<PlayerResources>().Cash = plan.Cash;
+				if (plan.IsPlayed || player.Playable)
+					continue;
+
+				// Its teams go for what their scripts name, wherever that is.
+				player.Shroud.Disabled = true;
+				computers.Add(new HouseComputer(Of(player), this, teams));
+			}
 		}
 
 		void ITick.Tick(Actor self)
 		{
 			foreach (var player in world.Players)
 				Of(player).Superweapons.Tick();
+
+			for (var i = 0; i < computers.Count; i++)
+			{
+				computers[i].Tick();
+
+				// Each in a tick of its own, so that the houses' looks don't add up.
+				if ((world.WorldTick + i) % Info.LookInterval == 0)
+					computers[i].Look();
+			}
 		}
 
 		static void TurnAgainst(Player player, Player other)

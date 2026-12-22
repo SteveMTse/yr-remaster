@@ -9,6 +9,7 @@
  */
 #endregion
 
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using OpenRA.Mods.YR.Missions;
@@ -21,6 +22,24 @@ namespace OpenRA.Mods.YR.Tests
 	public class MissionHousesYamlTest
 	{
 		const string Houses = @"
+Superweapons:
+	Storm: StormPowerInfoOrder
+FiredSuperweapons: Storm, Quake
+LookInterval: 30
+TeamDelays:
+	easy: 900
+	hard: 300
+MostTeams:
+	easy: 4
+MostDefensiveTeams:
+	hard: 2
+SuccessWeight: 5
+FailureWeight: -6
+RecordPercent: 80
+NearlyReadyPercent: 90
+Sides:
+	Allied: Blues
+	Yuri: Greys
 Houses:
 	Red Base:
 		Cash: 5000
@@ -36,6 +55,7 @@ Houses:
 		ReplacesMiners: true
 		Produces: true
 		RepairsBuildings: true
+		SellsBuildings: true
 		FiresSuperweapons: true
 	Blue:
 AITriggers:
@@ -64,6 +84,27 @@ AITriggers:
 		}
 
 		[Test]
+		public void WhatHoldsForEveryHouseIsLoaded()
+		{
+			var houses = Load<MissionHousesInfo>(Houses);
+			Assert.That(houses.Superweapons, Is.EqualTo(new Dictionary<string, string> { { "Storm", "StormPowerInfoOrder" } }));
+			Assert.That(houses.FiredSuperweapons, Is.EqualTo(new[] { "Storm", "Quake" }));
+			Assert.That(houses.LookInterval, Is.EqualTo(30));
+			Assert.That(houses.TeamDelays, Is.EqualTo(new Dictionary<string, int> { { "easy", 900 }, { "hard", 300 } }));
+			Assert.That(houses.MostTeams, Is.EqualTo(new Dictionary<string, int> { { "easy", 4 } }));
+			Assert.That(houses.MostDefensiveTeams, Is.EqualTo(new Dictionary<string, int> { { "hard", 2 } }));
+			Assert.That(houses.SuccessWeight, Is.EqualTo(5));
+			Assert.That(houses.FailureWeight, Is.EqualTo(-6));
+			Assert.That(houses.RecordPercent, Is.EqualTo(80));
+			Assert.That(houses.NearlyReadyPercent, Is.EqualTo(90));
+			Assert.That(houses.Sides, Is.EqualTo(new Dictionary<AISide, string>
+			{
+				{ AISide.Allied, "Blues" },
+				{ AISide.Yuri, "Greys" }
+			}));
+		}
+
+		[Test]
 		public void EveryFieldOfAHouseIsLoaded()
 		{
 			var red = Load<MissionHousesInfo>(Houses).Houses[0];
@@ -78,6 +119,7 @@ AITriggers:
 			Assert.That(red.ReplacesMiners, Is.True);
 			Assert.That(red.Produces, Is.True);
 			Assert.That(red.RepairsBuildings, Is.True);
+			Assert.That(red.SellsBuildings, Is.True);
 			Assert.That(red.FiresSuperweapons, Is.True);
 		}
 
@@ -93,7 +135,8 @@ AITriggers:
 
 			var habits = new[]
 			{
-				blue.IsPlayed, blue.GuardsArea, blue.ReplacesMiners, blue.Produces, blue.RepairsBuildings, blue.FiresSuperweapons
+				blue.IsPlayed, blue.GuardsArea, blue.ReplacesMiners, blue.Produces, blue.RepairsBuildings, blue.SellsBuildings,
+				blue.FiresSuperweapons
 			};
 			Assert.That(habits, Is.All.False);
 		}
@@ -133,14 +176,27 @@ AITriggers:
 			Assert.That(new[] { any.TechLevel, any.Amount, any.Weight, any.LeastWeight, any.MostWeight }, Is.All.Zero);
 		}
 
-		[TestCase("1: nahand", "2: nahand", "triggers.yaml:10", "Base has 2 where 1 comes next")]
-		[TestCase("Cell: 62,40", "Place: 62,40", "triggers.yaml:11", "PlannedBuilding has no field Place")]
-		[TestCase("				Cell: 62,40\n", "", "triggers.yaml:10", "Cell")]
-		[TestCase("Teams: raiders, scouts", "Priority: 1", "triggers.yaml:23", "MissionAITriggerInfo has no field Priority")]
-		[TestCase("		Teams: raiders, scouts\n", "", "triggers.yaml:20", "Teams")]
-		public void WhatIsWrongIsRefusedWithItsLine(string old, string changed, string line, string reason)
+		[TestCase("1: nahand", "2: nahand", 9, "Base has 2 where 1 comes next")]
+		[TestCase("Cell: 62,40", "Place: 62,40", 10, "PlannedBuilding has no field Place")]
+		[TestCase("				Cell: 62,40\n", "", 9, "Cell")]
+		[TestCase("Teams: raiders, scouts", "Priority: 1", 23, "MissionAITriggerInfo has no field Priority")]
+		[TestCase("		Teams: raiders, scouts\n", "", 20, "Teams")]
+		public void WhatIsWrongIsRefusedWithItsLine(string old, string changed, int linesBelowHouses, string reason)
 		{
-			Assert.That(Refusal(old, changed), Does.Contain(line).And.Contain(reason));
+			var line = Houses[..Houses.IndexOf("\nHouses:", System.StringComparison.Ordinal)].Split('\n').Length + linesBelowHouses;
+			Assert.That(Refusal(old, changed), Does.Contain($"triggers.yaml:{line}").And.Contain(reason));
+		}
+
+		[TestCase(AIComparison.Less, true, false, false)]
+		[TestCase(AIComparison.AtMost, true, true, false)]
+		[TestCase(AIComparison.Exactly, false, true, false)]
+		[TestCase(AIComparison.AtLeast, false, true, true)]
+		[TestCase(AIComparison.More, false, false, true)]
+		[TestCase(AIComparison.Not, true, false, true)]
+		public void AnAITriggerComparesWhatWasCounted(AIComparison comparison, bool below, bool equal, bool above)
+		{
+			var two = Load<MissionHousesInfo>(Houses.Replace("Comparison: AtLeast", $"Comparison: {comparison}")).AITriggers[0];
+			Assert.That(new[] { two.IsMetBy(1), two.IsMetBy(2), two.IsMetBy(3) }, Is.EqualTo(new[] { below, equal, above }));
 		}
 	}
 }

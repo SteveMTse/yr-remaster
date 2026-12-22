@@ -15,11 +15,17 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 
 import mission_data as m
+from ini import parse_ini
 from miniyaml import render
+from mission_sounds import SoundLists
 
 NOTE = m.REPO_ROOT / "docs" / "design" / "mission-player.md"
 
 EVERY = ["easy", "medium", "hard"]
+
+SOUNDS = "[THorn]\nSounds=$thorna $thornb\nVolume=70\n"
+SPEECHES = "[TReady]\nAllied=tall01\nRussian=trus01\n"
+LISTS = SoundLists(parse_ini(SOUNDS, "soundmd.ini"), parse_ini(SPEECHES, "evamd.ini"), "Allied")
 
 DUMP: dict[str, Any] = {
     "map": "tmission",
@@ -70,6 +76,8 @@ DUMP: dict[str, Any] = {
             "actions": [
                 {"action": "set-local", "local": 2},
                 {"action": "reinforce-at", "team": "01000010", "waypoint": 7},
+                {"action": "play-sound-at", "sound": "THorn", "waypoint": 7},
+                {"action": "play-speech", "speech": "TReady"},
             ],
         }
     },
@@ -154,7 +162,7 @@ def _dump(**parts: dict[str, Any]) -> dict[str, Any]:
 
 def _converted(dump: dict[str, Any], played: frozenset[str] | None = None) -> tuple[str, list[str]]:
     """The rules as text, and what was left out."""
-    rules = m.convert(dump, played)
+    rules = m.convert(dump, LISTS, played)
     return render(rules.tree, "").lstrip("\n"), rules.left_out
 
 
@@ -204,9 +212,7 @@ def test_a_mission_with_nothing_in_it_has_only_its_houses() -> None:
     }
     text, left_out = _converted(dump)
     assert left_out == []
-    assert [
-        line for line in text.splitlines() if "Tags" in line or "Types" in line or "Scripts" in line
-    ] == []
+    assert [part for part in ("Tags:", "Types:", "Scripts:", "\tSounds:", "Speeches:") if part in text] == []
     assert _block(text, "World", "MissionHouses", "Houses", "Blue") == [
         "Cash: 2500",
         "TechLevel: 10",
@@ -295,8 +301,8 @@ def test_an_event_is_its_class_with_a_field_for_each_value(event: dict[str, Any]
             id="a-type-that-is-a-number",
         ),
         pytest.param(
-            {"action": "play-sound-at", "sound": "TBoom", "waypoint": 7},
-            ["0: PlaySoundAt", "Sound: TBoom", "Waypoint: 7"],
+            {"action": "play-sound-at", "sound": "THorn", "waypoint": 7},
+            ["0: PlaySoundAt", "Sound: THorn", "Waypoint: 7"],
             id="a-sound",
         ),
     ],
@@ -313,7 +319,9 @@ def test_an_action_is_its_class_with_a_field_for_each_value(action: dict[str, An
     [
         pytest.param({"step": "guard", "time": 20}, ["0: Guard", "Tenths: 20"], id="a-time"),
         pytest.param(
-            {"step": "mission", "mission": "area-guard"}, ["0: Mission", "Posture: AreaGuard"], id="a-posture"
+            {"step": "take-posture", "mission": "area-guard"},
+            ["0: TakePosture", "Posture: AreaGuard"],
+            id="a-posture",
         ),
         pytest.param(
             {"step": "unload", "keep": "passengers"}, ["0: Unload", "Keep: Passengers"], id="whom-it-keeps"
@@ -462,6 +470,8 @@ def test_a_tag_whose_trigger_the_map_doesn_t_hold_is_left_out() -> None:
             "there is no waypoint 12",
             id="a-waypoint",
         ),
+        pytest.param({"action": "play-sound", "sound": "TBell"}, "there is no sound TBell", id="a-sound"),
+        pytest.param({"action": "play-speech", "speech": "TGo"}, "there is no speech TGo", id="a-speech"),
     ],
 )
 def test_an_action_that_names_what_isn_t_there_is_left_out(action: dict[str, Any], why: str) -> None:
@@ -469,6 +479,16 @@ def test_an_action_that_names_what_isn_t_there_is_left_out(action: dict[str, Any
     text, left_out = _converted(_dump(triggers={TRIGGER: {"actions": actions}}))
     assert left_out == [f"trigger 01000001, {action['action']}: {why}"]
     assert _trigger(text)[-2:] == ["Actions:", "\t0: Nothing"]
+
+
+def test_a_sound_and_a_speech_that_no_action_plays_any_more_aren_t_written() -> None:
+    actions = [
+        {"action": "play-sound-at", "sound": "THorn", "waypoint": 12},
+        {"action": "play-speech", "speech": "TReady"},
+    ]
+    text, left_out = _converted(_dump(triggers={TRIGGER: {"actions": actions}}))
+    assert left_out == ["trigger 01000001, play-sound-at: there is no waypoint 12"]
+    assert _block(text, "World", "MissionSounds") == ["Speeches:", "\tTReady: tall01.wav"]
 
 
 def test_an_action_on_a_trigger_that_was_left_out_goes_too() -> None:
@@ -595,6 +615,7 @@ def test_a_house_s_habits_are_fields_of_their_own() -> None:
         "ReplacesMiners: true",
         "Produces: true",
         "RepairsBuildings: true",
+        "SellsBuildings: true",
         "FiresSuperweapons: true",
     ]
 
@@ -747,12 +768,12 @@ def test_what_the_tool_can_t_judge_is_an_error(
     dump = _dump()
     change(dump)
     with pytest.raises(m.MissionDataError, match=f"^{re.escape(message)}"):
-        m.convert(dump)
+        m.convert(dump, LISTS)
 
 
 def test_two_triggers_that_link_to_each_other_are_an_error() -> None:
     with pytest.raises(m.MissionDataError, match="links back to itself"):
-        m.convert(_chain(linked=TRIGGER))
+        m.convert(_chain(linked=TRIGGER), LISTS)
 
 
 # What isn't played yet ----------------------------------------------------------
@@ -769,6 +790,10 @@ def test_what_no_class_plays_yet_is_written_by_its_name_if_allowed() -> None:
     assert _block(text, "World", "MissionTriggers", "Tags", TAG, "Triggers", TRIGGER, "Actions")[2:] == [
         "1: NotPlayed",
         "\tName: ReinforceAt",
+        "2: NotPlayed",
+        "\tName: PlaySoundAt",
+        "3: NotPlayed",
+        "\tName: PlaySpeech",
     ]
     assert _block(text, "World", "MissionTeams", "Scripts", SCRIPT, "Steps")[2:] == [
         "1: NotPlayed",
@@ -799,12 +824,20 @@ def test_our_own_sources_play_the_first_names() -> None:
 @pytest.fixture
 def repo(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Path:
     monkeypatch.setattr(m, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(m, "EXTRACTED", tmp_path)
     (tmp_path / "triggers.json").write_text(json.dumps(DUMP), encoding="utf-8")
+    (tmp_path / "soundmd.ini").write_text(SOUNDS, encoding="utf-8")
+    (tmp_path / "evamd.ini").write_text(SPEECHES, encoding="utf-8")
     return tmp_path
 
 
-def _run(repo: pathlib.Path, *arguments: str, output: str = "mods/yr/maps/campaign/t/triggers.yaml") -> int:
-    return m.main([str(repo / "triggers.json"), str(repo / output), *arguments])
+def _run(
+    repo: pathlib.Path,
+    *arguments: str,
+    side: str = "Allied",
+    output: str = "mods/yr/maps/campaign/t/triggers.yaml",
+) -> int:
+    return m.main([str(repo / "triggers.json"), str(repo / output), "--side", side, *arguments])
 
 
 def test_the_command_writes_the_file(repo: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -813,6 +846,15 @@ def test_the_command_writes_the_file(repo: pathlib.Path, capsys: pytest.CaptureF
     assert text.startswith("# Generated by tools/import/mission_data.py")
     assert text.endswith("\n" + _converted(DUMP)[0])
     assert capsys.readouterr().out.startswith("wrote ")
+
+
+def test_the_announcer_is_the_side_s_and_the_lists_may_lie_elsewhere(repo: pathlib.Path) -> None:
+    for name in ("soundmd.ini", "evamd.ini"):
+        (repo / name).rename(repo / f"other-{name}")
+    sounds, speeches = str(repo / "other-soundmd.ini"), str(repo / "other-evamd.ini")
+    assert _run(repo, "--sounds", sounds, "--speeches", speeches, side="Russian") == 0
+    text = (repo / "mods/yr/maps/campaign/t/triggers.yaml").read_text(encoding="utf-8")
+    assert "\t\t\tTReady: trus01.wav\n" in text
 
 
 def test_a_dry_run_says_what_is_left_out_and_writes_nothing(
@@ -835,7 +877,7 @@ def test_the_command_allows_what_isn_t_played_yet_only_when_told(
     assert _run(repo) == 0
     assert "NotPlayed" not in output.read_text(encoding="utf-8")
     assert _run(repo, "--allow-missing") == 0
-    assert output.read_text(encoding="utf-8").count("NotPlayed") == 6
+    assert output.read_text(encoding="utf-8").count("NotPlayed") == 8
 
 
 @pytest.mark.parametrize(
@@ -862,10 +904,32 @@ def test_a_dump_that_can_t_be_turned_writes_nothing(
     assert not (repo / "mods").exists()
 
 
-def test_a_dump_that_isn_t_there_is_an_error(repo: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
-    (repo / "triggers.json").unlink()
+@pytest.mark.parametrize("file", ["triggers.json", "soundmd.ini", "evamd.ini"])
+def test_a_file_that_isn_t_there_is_an_error(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str], file: str
+) -> None:
+    (repo / file).unlink()
     assert _run(repo) == 1
-    assert "triggers.json" in capsys.readouterr().err
+    assert file in capsys.readouterr().err
+    assert not (repo / "mods").exists()
+
+
+@pytest.mark.parametrize(
+    ("sounds", "message"),
+    [
+        pytest.param(
+            "[THorn]\nSounds=thorn\nVolume=loud\n", "[THorn] Volume: not an integer", id="no-number"
+        ),
+        pytest.param("[THorn]\nSounds=thorn\nSounds=tbell\n", "Sounds has different values", id="two-values"),
+    ],
+)
+def test_a_list_that_can_t_be_turned_writes_nothing(
+    repo: pathlib.Path, capsys: pytest.CaptureFixture[str], sounds: str, message: str
+) -> None:
+    (repo / "soundmd.ini").write_text(sounds, encoding="utf-8")
+    assert _run(repo) == 1
+    assert message in capsys.readouterr().err
+    assert not (repo / "mods").exists()
 
 
 def test_nothing_is_written_where_git_would_see_it(

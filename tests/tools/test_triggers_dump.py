@@ -40,6 +40,10 @@ RULES = """\
 MaxIQLevels=5
 TProduction=5
 TGuardArea=2
+[TTANK]
+TechLevel=6
+[TSOLDIER]
+TechLevel=4
 """
 
 ART = "[Movies]\n0=tintro\n1=toutro\n"
@@ -257,7 +261,7 @@ GRAPH: dict[str, t.Json] = {
             "steps": [
                 {"step": "move-to", "waypoint": 27},
                 {"step": "attack-building", "building": "TTOWER", "which": "most-threat"},
-                {"step": "mission", "mission": "hunt"},
+                {"step": "take-posture", "mission": "hunt"},
             ],
         }
     },
@@ -267,7 +271,7 @@ GRAPH: dict[str, t.Json] = {
             "enabled": True,
             "teams": ["01000010"],
             "house": "Redling",
-            "tech-level": 3,
+            "tech-level": 6,
             "condition": "enemy-owns",
             "object": "TTOWER",
             "comparison": ">=",
@@ -460,6 +464,40 @@ def test_an_id_the_map_doesnt_hold_is_listed_as_missing(
 ) -> None:
     whole = {} if "01000099" in old else {"triggers": ["01000099"]}
     assert _reader(_changed(old, new)).graph()["missing"] == {**whole, **missing}
+
+
+ANOTHER_TEAM = "[0400000G]\nTaskForce=0400000F\n[0400000F]\n0=1,TPLANE\n[TPLANE]\nTechLevel=8\n"
+
+
+@pytest.mark.parametrize(
+    ("own_rules", "second_team", "level"),
+    [
+        pytest.param("", "<none>", 6, id="the-highest-of-its-members"),
+        pytest.param("TechLevel=5\n", "<none>", 5, id="the-map-s-own"),
+        pytest.param("TechLevel=-1\n", "<none>", 4, id="what-nobody-builds-asks-for-none"),
+        pytest.param("", "0400000G", 8, id="the-second-team-s"),
+        pytest.param("", "0400000H", 6, id="a-team-that-isn-t-there"),
+    ],
+)
+def test_an_ai_trigger_asks_for_the_technology_of_its_teams(
+    own_rules: str, second_team: str, level: int
+) -> None:
+    """The line's own level is 3: the game passes over it."""
+    mission = _changed(",<none>,0,1,1\n", f",{second_team},0,1,1\n") + ANOTHER_TEAM
+    mission = mission.replace("[TTANK]\n", f"[TTANK]\n{own_rules}")
+    assert _reader(mission).ai_trigger("03000001")["tech-level"] == level
+
+
+def test_a_team_of_types_without_a_level_asks_for_no_technology() -> None:
+    mission = _changed("1=4,TSOLDIER\n", "").replace("0=2,TTANK\n", "0=2,TPLANE\n")
+    assert _reader(mission).ai_trigger("03000001")["tech-level"] == -1
+
+
+def test_a_level_that_is_no_number_is_refused_by_its_place() -> None:
+    mission = _changed("[TTANK]\n", "[TTANK]\nTechLevel=high\n")
+    place = "tmission: [AITriggerTypes] 03000001: [TTANK] TechLevel: 'high' is no number"
+    with pytest.raises(t.TriggerError, match=f"^{re.escape(place)}$"):
+        _reader(mission).ai_trigger("03000001")
 
 
 def test_a_team_may_leave_out_its_script_and_where_it_comes_in() -> None:

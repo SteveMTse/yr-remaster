@@ -23,6 +23,9 @@ namespace OpenRA.Mods.YR.Missions
 	/// </summary>
 	public sealed class MissionState
 	{
+		/// <summary>The difficulty that the mission is played at.</summary>
+		public readonly string Difficulty;
+
 		/// <summary>The world's own generator, so that every machine draws the same.</summary>
 		public readonly MersenneTwister Random;
 
@@ -49,6 +52,7 @@ namespace OpenRA.Mods.YR.Missions
 		/// <param name="mission">What ties the mission to the world, which its triggers find it through.</param>
 		public MissionState(MissionTriggersInfo info, string difficulty, MersenneTwister random, MissionTriggers mission)
 		{
+			Difficulty = difficulty;
 			Random = random;
 			Locals = new MissionVariables(info.Locals);
 			Globals = new MissionVariables(info.Globals);

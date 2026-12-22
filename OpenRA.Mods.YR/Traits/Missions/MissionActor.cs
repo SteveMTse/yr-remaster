@@ -47,10 +47,20 @@ namespace OpenRA.Mods.YR.Traits
 			mission = self.World.WorldActor.TraitOrDefault<MissionTriggers>();
 			wasPlaced = init.Contains<PlaceBuildingInit>(info);
 			placed = init.GetOrDefault<MissionUnitInit>() ?? new MissionUnitInit();
+
+			var building = init.GetOrDefault<MissionBuildingInit>() ?? new MissionBuildingInit();
+			MayBeRepaired = building.IsRepaired;
+			MayBeSold = building.IsSold;
 		}
 
 		/// <summary>What the actor counts as.</summary>
 		public MissionForces Forces { get; }
+
+		/// <summary>Whether the computer may repair it, if it is a building of a house that the computer plays.</summary>
+		public bool MayBeRepaired { get; }
+
+		/// <summary>Whether the computer may sell it, if it is a building of a house that the computer plays.</summary>
+		public bool MayBeSold { get; }
 
 		/// <summary>The tag that the actor carries, or null.</summary>
 		public MissionTag Tag { get; private set; }

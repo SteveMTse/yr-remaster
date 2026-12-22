@@ -12,10 +12,11 @@
 using System;
 using System.Collections.Generic;
 using OpenRA.Mods.Common.Traits;
+using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Missions
 {
-	/// <summary>The superweapons of one house, by the original's names, as the mission's triggers charge them.</summary>
+	/// <summary>The superweapons of one house, by the original's names: how far they are charged, and their firing.</summary>
 	public sealed class HouseSuperweapons
 	{
 		readonly Player player;
@@ -44,6 +45,21 @@ namespace OpenRA.Mods.YR.Missions
 			recharges.RemoveAll(r => r.Order == order);
 			recharges.Add((order, ticks));
 			Apply(order, ticks);
+		}
+
+		/// <summary>Whether the house has a superweapon that is charged so far, of a hundred.</summary>
+		public bool IsCharged(string name, int percent)
+		{
+			return orders.TryGetValue(name, out var order) && TryGet(order, out var weapon) && weapon.Active
+				&& weapon.RemainingTicks * 100L <= weapon.TotalTicks * (100L - percent);
+		}
+
+		/// <summary>Fires a superweapon at a cell. Does nothing while it isn't ready.</summary>
+		public void Fire(string name, CPos target)
+		{
+			var order = orders[name];
+			if (TryGet(order, out var weapon))
+				weapon.Activate(new Order(order, player.PlayerActor, Target.FromCell(player.World, target), false));
 		}
 
 		public void Tick()

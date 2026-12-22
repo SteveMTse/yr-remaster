@@ -80,8 +80,7 @@ namespace OpenRA.Mods.YR.Traits
 		/// <summary>Plays a sound that belongs to no place.</summary>
 		public void Play(string name)
 		{
-			var sound = sounds[name];
-			Game.Sound.Play(SoundType.World, FileOf(sound), sound.Volume / 100f);
+			PlayEverywhere(sounds[name]);
 		}
 
 		/// <summary>Plays a sound at a place.</summary>
@@ -115,10 +114,15 @@ namespace OpenRA.Mods.YR.Traits
 
 		void PlayAgain(PlacedSound sound)
 		{
-			sound.Played = Game.Sound.Play(
+			sound.Played = sound.Info.IsHeardEverywhere ? PlayEverywhere(sound.Info) : Game.Sound.Play(
 				SoundType.World, FileOf(sound.Info), world.Map.CenterOfCell(sound.Cell), sound.Info.Volume / 100f);
 
 			sound.PauseTicks = Common.Util.RandomInRange(Game.CosmeticRandom, sound.Info.Pause);
+		}
+
+		static ISound PlayEverywhere(MissionSoundInfo sound)
+		{
+			return Game.Sound.Play(SoundType.World, FileOf(sound), sound.Volume / 100f);
 		}
 
 		static string FileOf(MissionSoundInfo sound)

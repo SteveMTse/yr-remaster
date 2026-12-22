@@ -119,6 +119,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class FlashBuildingsAction : MissionAction
 	{
 		[FieldLoader.Require]
+		[MissionReference(MissionPart.Building)]
 		[Desc("The type.")]
 		public readonly string Type = null;
 
