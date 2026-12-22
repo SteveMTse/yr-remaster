@@ -73,6 +73,24 @@ namespace OpenRA.Mods.YR.Scripting
 			Find(trigger)?.Disable();
 		}
 
+		[Desc("Whether the trigger looks at its events now.")]
+		public bool IsEnabled(string trigger)
+		{
+			return Find(trigger)?.IsEnabled ?? false;
+		}
+
+		[Desc("The actors that carry the trigger's tag now.")]
+		public Actor[] Carriers(string trigger)
+		{
+			return Find(trigger)?.Tag.Carriers.ToArray() ?? Array.Empty<Actor>();
+		}
+
+		[Desc("The cells that carry the trigger's tag.")]
+		public CPos[] Cells(string trigger)
+		{
+			return Find(trigger)?.Tag.Info.Cells ?? Array.Empty<CPos>();
+		}
+
 		[Desc("Whether the mission's variable of this number is set.")]
 		public bool Local(int number)
 		{

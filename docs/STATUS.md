@@ -42,7 +42,7 @@ _Claude Code updates this file at the end of every session and every milestone._
 | M4 | Yuri faction | 🟡 M4a (#25, #26), M4b (#33–#36) and M4c (#37, #38) merged; M4d (#40), M4e (#43–#45), M4f (#46–#50) and M4g up for merge (D-087) | [M4a](reports/M4a.md), [M4b](reports/M4b.md), [M4c](reports/M4c.md), [M4d](reports/M4d.md), [M4e](reports/M4e.md), [M4f](reports/M4f.md), [M4g](reports/M4g.md) |
 | M5 | Skirmish complete + fidelity | 🟡 M5a (#39, #41, #42) and M5b up for merge, beside M4 (D-087) | [M5a](reports/M5a.md), [M5b](reports/M5b.md) |
 | M6 | HD art | 🟡 M6a up for merge (D-087); M6b next, in the two styles you picked (D-162) | [M6a](reports/M6a.md) |
-| M7 | Campaign framework + YR Allied | ⬜ | |
+| M7 | Campaign framework + YR Allied | 🟡 finished, up for merge as fifteen PRs on top of M5c (D-190) | [M7](reports/M7.md) |
 | M8 | YR Soviet campaign | ⬜ | |
 | M9 | RA2 Allied campaign | ⬜ | |
 | M10 | RA2 Soviet campaign | ⬜ | |
@@ -220,6 +220,30 @@ M6b, the batch and the run time, for both styles:
       terrain (0061); the setting with its three values
 - [ ] Player colour and edges in HD (screenshots); texture memory measured at x2 and x4
 - [ ] Reviews, report, PR
+
+## M7 tasks
+
+M7, the campaign framework and the Allied campaign of Yuri's Revenge, is finished and up for merge
+as `m7-01-mission-dump` to `m7-15-report`, on top of M5c's `m5c-3-bots` ([report](reports/M7.md)).
+It plays a mission's own triggers, teams and houses instead of a script written for each mission
+(D-190; [the player](design/mission-player.md), [the triggers](design/mission-triggers.md)).
+
+- [x] Design notes; D-190 to D-192; engine patch 0070
+- [x] The import of a mission's triggers, teams, scripts, houses and strings; its first review's findings
+- [x] The trigger engine, the teams with their script steps, the houses with their bases; their first
+      reviews' findings
+- [x] The campaign's rules: difficulty, crates, blasts, cheering
+- [x] Test maps: `mission-triggers`, `mission-teams`, `mission-arrivals`, `mission-houses`, each with its
+      planted faults
+- [x] Occupying a tank bunker, teams that arrive by plane, what the destroying actions' damage counts as
+- [x] Garrisoning neutral buildings and a house's own battle bunker, on M5c's garrisons
+- [x] Ten rounds of independent review; the last one approved
+- [x] The map importer for missions: theaters, civilian buildings, the map's own rules, the game's own AI
+      triggers (D-196 to D-199, D-201)
+- [x] The seven missions, each played from its start to a win and to a loss on every difficulty
+      (`play_mission.py`, D-200)
+- [x] The campaign menu, briefings and objectives
+- [x] Report, PRs
 
 ## M11 tasks
 
