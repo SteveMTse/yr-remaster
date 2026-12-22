@@ -19,7 +19,7 @@ Cursors:
 Chrome:
 	content|chrome.yaml
 
-Assemblies: OpenRA.Mods.Common.dll, OpenRA.Mods.Cnc.dll, OpenRA.Mods.RA2.dll
+Assemblies: OpenRA.Mods.Common.dll, OpenRA.Mods.Cnc.dll, OpenRA.Mods.RA2.dll, OpenRA.Mods.YR.dll
 
 ChromeLayout:
 	content|content.yaml

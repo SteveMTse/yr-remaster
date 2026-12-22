@@ -717,15 +717,14 @@ def with_releases(env: Env, releases: str) -> None:
     installer.write_text(releases + installer.read_text(encoding="utf-8"), encoding="utf-8")
 
 
-def copy_install(folder: str = ".", sources: dict[str, str] | None = None) -> str:
+def copy_install(folder: str = ".", sources: dict[str, str] | None = None, action: str = "Copy") -> str:
     """An Install node copying each destination from `folder/<source>`, as the Origin release does."""
     sources = sources if sources is not None else {name: name for name in SOURCE_FILES}
     lines = "".join(
         f"\t\t\t\t\t^SupportDir|Content/{MOD_ID}/{dest}: {src}\n" for dest, src in sources.items()
     )
-    return (
-        f"\tInstall:\n\t\tContentPackage:\n\t\t\tName: base\n\t\t\tActions:\n\t\t\t\tCopy: {folder}\n" + lines
-    )
+    package = "\tInstall:\n\t\tContentPackage:\n\t\t\tName: base\n\t\t\tActions:\n"
+    return f"{package}\t\t\t\t{action}: {folder}\n{lines}"
 
 
 # Appended to release nodes: copies every fixture file from the top folder.
@@ -925,13 +924,15 @@ def identified_by_readme(env: Env, install: str) -> None:
     with_releases(env, f"known: A release\n\tIDFiles:\n\t\treadme.txt: {sha1(b'readme')}\n" + install)
 
 
-def test_identified_release_copies_from_its_own_folder_and_names(env: Env) -> None:
-    """CopySourceAction reads <source>/<Copy folder>/<entry value>, case-insensitively."""
+@pytest.mark.parametrize("action", ["Copy", "CopyWhole"])
+def test_identified_release_copies_from_its_own_folder_and_names(env: Env, action: str) -> None:
+    """Both actions read <source>/<their folder>/<entry value>, case-insensitively."""
     data = env.source_dir / "Data" / "Sub"
     data.mkdir(parents=True)
     for dest, (source_name, _) in SOURCE_FILES.items():
         (env.source_dir / source_name).rename(data / f"{dest.upper()}.ORIG")
-    identified_by_readme(env, copy_install("data/sub", {dest: f"{dest}.orig" for dest in SOURCE_FILES}))
+    sources = {dest: f"{dest}.orig" for dest in SOURCE_FILES}
+    identified_by_readme(env, copy_install("data/sub", sources, action))
 
     assert env.run() == ic.EXIT_OK
     for dest in SOURCE_FILES:

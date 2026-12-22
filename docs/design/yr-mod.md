@@ -34,8 +34,9 @@ upstream maps (GPL, made for OpenRA) work as skirmish maps until M5 brings our o
   `^SupportDir|Content/yr`, `ContentInstallerMod: yr-content`.
 - Content mod `mods/yr-content/` (`ModContent` with `Mod: yr`) defines the RA2
   and YR packages and one installer source, `origin` (C&C The Ultimate
-  Collection, Wenbo's copy), identified by a YR archive's SHA-1. The disc and
-  First Decade sources are left out until someone has those copies to verify
+  Collection, Wenbo's copy), identified by a YR archive's SHA-1 and looked for in
+  the folders that the installer's prompt names ([mac-app.md](mac-app.md)). The disc
+  and First Decade sources are left out until someone has those copies to verify
   them against.
 - `yr` gets its own folder instead of sharing `Content/ra2`, so it needs nothing
   from the reference mod at run time, and the iOS build (M12) ships one folder.
@@ -100,7 +101,8 @@ never from the game's maps. They use `Visibility: MissionSelector` and the categ
 
 ## Interfaces
 
-- `mod.config`: `MOD_ID="yr"`. Packaging values stay until M11 (the `.app`).
+- `mod.config`: `MOD_ID="yr"`, and the values that the macOS app is packaged with
+  ([mac-app.md](mac-app.md)).
 - `./launch-game.sh` starts `yr`; `Mod=ra2 ./utility.sh …` and
   `./launch-game.sh Game.Mod=ra2` still reach the reference mod.
 - `OpenRA.Mods.YR.UtilityCommands.ListPackageCommand : IUtilityCommand`, name

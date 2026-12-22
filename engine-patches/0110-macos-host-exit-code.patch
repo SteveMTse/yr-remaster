@@ -1,0 +1,22 @@
+Returns the game's exit code from the macOS host (D-243).
+
+The host dropped what hostfxr_run_app returns, the game's exit code, and ended
+with the result of hostfxr_close, which is 0. The launcher offers the crash logs
+when the host ends with anything else, so after a fatal error, for which the
+game returns a code of its own, the app closed without a word. The host now
+keeps the game's exit code and returns it.
+
+diff -ruN a/packaging/macos/apphost.c b/packaging/macos/apphost.c
+--- a/packaging/macos/apphost.c
++++ b/packaging/macos/apphost.c
+@@ -78,7 +78,8 @@
+ 	    &params,
+ 	    &host_context_handle);
+ 
+-	hostfxr_run_app(host_context_handle);
++	int32_t exit_code = hostfxr_run_app(host_context_handle);
++	hostfxr_close(host_context_handle);
+ 
+-	return hostfxr_close(host_context_handle);
++	return exit_code;
+ }

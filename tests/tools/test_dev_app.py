@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import pathlib
+import plistlib
+import re
 import subprocess
 import sys
 
@@ -11,6 +13,7 @@ import pytest
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 DEV_APP = REPO / "platform" / "macos" / "dev-app.sh"
+METAL_PACKAGE = REPO / "platform" / "apple" / "metal" / "Package.swift"
 APP_NAME = "YR Remaster (dev).app"
 
 pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="the dev app is a macOS bundle")
@@ -88,6 +91,20 @@ def test_an_argument_with_spaces_arrives_whole(app: pathlib.Path, fake_dotnet: p
     """An argument containing spaces must arrive as a single unbroken line."""
     lines = launch(app, fake_dotnet, "Launch.Replay=/a b/c.orarep")
     assert lines[-1] == "Launch.Replay=/a b/c.orarep"
+
+
+def test_the_app_is_listed_as_a_strategy_game(app: pathlib.Path) -> None:
+    """macOS offers Game Mode to the categories it knows as games, so the spelling matters."""
+    info = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
+    assert info["LSApplicationCategoryType"] == "public.app-category.strategy-games"
+
+
+def test_the_app_asks_for_the_macos_its_renderer_needs(app: pathlib.Path) -> None:
+    """On an older macOS the renderer's library wouldn't load, so the app must not start there."""
+    package = re.search(r"\.macOS\(\.v(\d+)\)", METAL_PACKAGE.read_text(encoding="utf-8"))
+    assert package is not None
+    info = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
+    assert info["LSMinimumSystemVersion"] == f"{package[1]}.0"
 
 
 def test_the_app_is_ad_hoc_signed(app: pathlib.Path) -> None:

@@ -962,6 +962,7 @@ def test_installer_keys_the_engine_would_merge_are_refused(
 
 
 def test_release_copies_join_the_copy_folder_and_source_name(tmp_path: pathlib.Path) -> None:
+    """Our own CopyWhole reads its entries as the engine's Copy does."""
     a = (
         "disc:\n"
         "\tInstall:\n"
@@ -970,7 +971,7 @@ def test_release_copies_join_the_copy_folder_and_source_name(tmp_path: pathlib.P
         "\t\t\t\tCopy: .\n"
         "\t\t\t\t\t^SupportDir|Content/ra2/ra2.mix: RA2.MIX\n"
         "\t\t\t\t\t^SupportDir|Content/other/x.mix: x.mix\n"
-        "\t\t\t\tCopy: Data/Music\n"
+        "\t\t\t\tCopyWhole: Data/Music\n"
         "\t\t\t\t\t^SupportDir|Content/ra2/theme.mix: SCORES.MIX\n"
         "\t\t\t\t\t^SupportDir|Content/ra2/ra2.mix: later.mix\n"
         "\t\t\t\tExtractMscab: x.cab\n"
@@ -979,7 +980,7 @@ def test_release_copies_join_the_copy_folder_and_source_name(tmp_path: pathlib.P
     mods = _mods_dir(tmp_path, RELEASES_MOD_YAML, {"installer/a.yaml": a, "installer/b.yaml": ""})
 
     (disc,) = content_spec.read_releases(mods, MOD_ID)
-    # Only Copy entries for this mod; the engine skips a target that already exists, so the first wins.
+    # Only what is copied for this mod; the engine skips a target that already exists, so the first wins.
     assert disc.copies == (
         content_spec.CopyEntry(destination="ra2.mix", source="RA2.MIX"),
         content_spec.CopyEntry(destination="theme.mix", source="Data/Music/SCORES.MIX"),
@@ -1083,7 +1084,7 @@ def test_real_yr_release_copies_every_file() -> None:
 
     assert origin.key == "origin"
     assert [id_file.path for id_file in origin.id_files] == ["ra2md.mix"]
-    assert set(origin.actions) == {"Copy"}
+    assert set(origin.actions) == {"CopyWhole"}
     names = [file.name for file in content_spec.read_content_spec(REPO_ROOT / "mods", "yr")]
     assert sorted(copy.destination for copy in origin.copies) == names
     assert all(copy.source == copy.destination for copy in origin.copies)

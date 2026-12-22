@@ -1,0 +1,180 @@
+# Design: the macOS app
+
+## Purpose
+
+`build/YR Remaster.app` is the game without this checkout. It brings the engine, the
+mods, the .NET runtime and our Metal renderer, starts with a double click, and runs from
+`/Applications` in every account of the Mac that built it. It needs Apple silicon and
+macOS 15, the oldest that the renderer's library loads on.
+
+The app also holds the values and pictures that `make import` took from Wenbo's files, so
+it is never distributed and never enters git ([pre-commit-hook.md](pre-commit-hook.md)). The
+original archives are not in it: each account installs them once (below).
+
+The development app of `platform/macos/dev-app.sh` is something else, a launcher for this
+checkout's own build.
+
+## What it is made of
+
+| In `Contents/` | What | From |
+|----------------|------|------|
+| `Info.plist` | name, version, category, Game Mode, oldest macOS | the engine's template, completed by the script |
+| `MacOS/Launcher` | starts the game | the engine's `launcher.m` |
+| `MacOS/apphost-arm64` | asks for the Metal renderer, and becomes `game-host` | `platform/macos/start-game.sh` |
+| `MacOS/game-host` | loads the .NET runtime and has it run `OpenRA.dll` | the engine's `apphost.c` |
+| `MacOS/arm64/` | the assemblies, the .NET runtime, SDL and the other native libraries, the renderer with its shaders | `dotnet publish`, `platform/apple/metal/build.sh` |
+| `Resources/mods/` | our mods, and of the engine's `common`, `common-content` and `ts` | `mods/`, `engine/mods/` |
+| `Resources/` | the icon; the engine's version, authors, licence and OpenGL shaders | `packaging/artwork/`, `engine/` |
+
+The engine's other content mods stay out: they offer downloads of game files.
+
+## How it is built
+
+`platform/macos/package-app.sh VERSION` (D-242):
+
+1. `make` gets the engine when it lacks one of this checkout's patches, builds the checkout,
+   and ends by checking that the imported files are the game's and not placeholders.
+2. The app is put together in `build/package-app/`. Our mods take VERSION in place of
+   `{DEV_VERSION}`. The test maps stay behind, as the player would find them among the
+   missions; their folder doesn't, as the mod mounts it.
+3. Its files are opened to every account of the Mac, since the importers write theirs for
+   one account alone. `tools/macos/check_app.py` then looks for what a trial run on this Mac
+   would hide or not explain: a part that is missing or empty, a start script that isn't
+   ours, a file that another account can't use, an archive of the original game, and code
+   that isn't for Apple silicon, needs a newer macOS than the app names, or loads a library
+   that the app lacks.
+4. The app is signed and its signature checked.
+5. Two renames put it in the place of the earlier one. When a step up to here fails, the
+   earlier app keeps its place, and `build/package-app/` shows how far the new one came.
+6. The earlier app is deleted. When that fails, the new one is in place all the same, and the
+   script names the folder that is left to delete.
+
+The build needs the network for what this Mac doesn't have yet: the .NET runtime that goes
+into the app, from NuGet, and the engine's country database, from GitHub, each time that one
+is older than 30 days. Only servers for other players read the database.
+
+## Signing
+
+`codesign --force --deep --sign -`: ad hoc, with no identity, entitlements or hardened
+runtime. macOS runs no unsigned code on Apple silicon, and asks no more than this of an app
+that was built on the same Mac. `--deep` signs every part alike, which would be wrong if one
+of them needed an entitlement of its own.
+
+The files in `Contents/MacOS` that aren't programs, our script among them, keep their
+signatures in their extended attributes. Finder, `cp -R` and `ditto` copy those. After
+`cp -RX` the app no longer verifies.
+
+Signing fails for a library that was cut off, and the strict check of the signature for a
+link that leads out of the app, so `check_app.py` looks for neither.
+
+## How it starts
+
+The launcher starts the game's host by the name `apphost-arm64`, with the mod and the
+player's own arguments. In the app that is our script. It puts `Game.Platform=Metal` before
+them and becomes the engine's host, `game-host` (D-240). The game restarts itself through the
+launcher, so every start goes this way. It keeps the last value of a key, so
+`open "YR Remaster.app" --args Game.Platform=Default` draws with OpenGL.
+
+The host ends with the game's exit code, for which the engine needs a patch (D-243). After an
+error the launcher says so and offers to open the logs.
+
+The host lies beside the launcher, not with the assemblies, because macOS counts a program's
+windows to the app only when it lies in `Contents/MacOS` itself. `lsappinfo` shows the running
+game as the app, with its name and bundle, and the launcher as a program in the background.
+Nobody has looked at the icon in the Dock yet.
+
+Settings, saves, replays and the player's maps lie in the account's
+`~/Library/Application Support/OpenRA/`, together with the development build's. The engine
+keeps the last three in a folder for each version, because a save plays the game's orders
+again and needs the rules it was made with. An app with a new VERSION therefore starts with
+empty lists, and the older files stay where they are.
+
+## How it finds the game's files
+
+When the original archives are missing from the content folder ([yr-mod.md](yr-mod.md)), the
+engine opens `yr-content`, its content installer. The prompt asks for the game's folder at
+`~/Games/RA2` or, for every account of the Mac, at `/Users/Shared/Games/RA2`. "Advanced
+Install" and then "Detect Disc or Installation" copy the archives from there. Only those that
+the game needs are ticked, so the prompt says to tick the music. The main menu's "Manage
+Content" opens the same installer later.
+
+Two classes in `OpenRA.Mods.YR` adapt the engine's installer (D-241), which finds them by the
+keys in `mods/yr-content/installer/origin.yaml`.
+
+`Type: GameFolder` is `GameFolderSourceResolver`. The engine's own types look in the Windows
+registry, at Steam's and GOG's records, and on discs; this one looks in folders:
+
+| Key | Meaning |
+|-----|---------|
+| `Variable` | an environment variable that may hold the folder, tried first: `YR_ORIGINAL_DIR`, as for our tools. An app started from the Finder doesn't see the shell's variables. |
+| `Folders` | the folders to try after it, in order. `~` is the player's home folder. |
+
+The source is the first folder whose `IDFiles` match by SHA-1. A relative path is skipped,
+because it would depend on the folder the game was started in.
+
+`CopyWhole` is `CopyWholeSourceAction`. It copies like the engine's `Copy`, but into a folder
+beside the file's place, named after the file with `.partial` added, and moves the file out
+of it once the contents are on the disk. The installer and the game take any file that is
+there for a whole one, so a file that isn't must not have its name.
+
+## Edge cases
+
+| Case | What happens |
+|------|--------------|
+| Imported files are missing or placeholders | The script stops, even with `ALLOW_IMPORT_PLACEHOLDERS=1` set. |
+| The engine lacks one of our patches | `make` fetches and patches it anew, or the script stops. |
+| A build, the check, the signing or a rename fails | The script stops, and the earlier app stays. |
+| A download is due and there is no network | The same. |
+| The script is cut off between the two renames, or can't undo the first when the second fails | The earlier app lies in `build/package-app/`. The next run puts it back first, and stops when it can't. |
+| The script is cut off while it deletes the earlier app | The new app is in place. The next run deletes what is left, also when the new app has been moved to `/Applications` since. |
+| A file of the earlier app is locked | The new app takes its place. The script then names the folder that it couldn't delete, and the next run stops until that is gone. |
+| A link lies among the mods | The app gets the file that it points to. |
+| Finder left information on a file of the mods | It stays behind, since `codesign` refuses it. |
+| The renderer can't start | The engine writes the reason to `graphics.log` and draws with OpenGL. |
+| The game restarts itself from its settings | It draws with Metal, also when the player had started it with OpenGL: the engine doesn't pass the player's arguments on. |
+| The game's folder is in neither place, or holds another release | The installer names the release it looks for, and can look again. |
+| The folder is there, but its files are closed to this account | The same. Files keep their permissions when they are copied, so the account that shares a folder has to open it to the others: `chmod -R a+rX /Users/Shared/Games/RA2`. |
+| An installation is cut off | The file that it was copying has no name yet. The next installation starts that file over. |
+| An installation fails, on a full disk for example | The engine deletes what that installation had copied, and offers to try again. |
+| The game stops with an error | The launcher offers the account's `OpenRA/Logs`, where `exception-….log` has the reason. |
+| The development build runs beside the app | The engine tells them apart by their versions. |
+
+## Alternatives rejected
+
+- **The Mod SDK's `packaging/macos/buildpackage.sh`,** which the plan names (D-242).
+- **An engine patch for the launcher, a launcher of our own, or a script in its place**
+  (D-240).
+- **A folder picker, or pointing the player to `install_content.py`** (D-241).
+- **Trimming the assemblies.** The engine finds traits and widgets by the names in YAML, so
+  the trimmer would take out what it sees no use of.
+- **The .NET installed on the Mac.** Other accounts don't have it, and an update of it could
+  stop the app.
+- **The original archives inside the app.** The importer and the development build need them
+  in the content folder anyway.
+
+## Tests
+
+- `tests/tools/test_package_app.py` runs the script in a small checkout. The engine's
+  build, the publishing and the renderer's build are stand-ins; the Makefile, the engine's
+  packaging functions, the compiler and `codesign` are real. The new app must be open to every
+  account, and each way to fail before it has its place must leave the earlier one there.
+- `tests/tools/test_start_game.py` starts the script by itself, through the engine's launcher,
+  and with the engine's host, whose exit code must come through.
+- `tests/tools/test_check_app.py` takes each part away and empties it, closes files and
+  folders to other accounts, adds archives, and builds libraries for Intel, for a newer macOS,
+  and ones that load each other in every way, inside the app and outside it.
+- `GameFolderSourceResolverTest` covers the folders and their order, `CopyWholeSourceActionTest`
+  the copying, and `ContentModSourceTest` that the content mod's keys, assembly and prompt
+  agree with the two classes, and the prompt with the engine's buttons.
+- `tests/tools/test_precommit_hook.py` covers that neither an app nor an archive of one is
+  added or committed.
+
+CI runs on Linux, which has neither the compiler for a Mac nor `codesign`. There
+`test_package_app.py` runs only its checks of the arguments and of `mod.config`,
+`test_start_game.py` skips the engine's programs, and `test_check_app.py` every case that
+reads a library. So CI covers neither the packaging, nor the app that comes out of it, nor the
+reading of libraries: after a change to one of them, `pytest tests/tools` on a Mac is what
+tells.
+
+Only a person can judge the real build: its first start in a fresh account with the
+installation, the picture on a Retina screen and full screen, and Game Mode.

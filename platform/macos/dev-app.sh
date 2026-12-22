@@ -71,8 +71,8 @@ cat >"$app/Contents/Info.plist" <<EOF
 	<key>CFBundleName</key><string>YR Remaster (dev)</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>0.0.0</string>
-	<key>LSApplicationCategoryType</key><string>public.app-category-strategy-games</string>
-	<key>LSMinimumSystemVersion</key><string>13.0</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.strategy-games</string>
+	<key>LSMinimumSystemVersion</key><string>15.0</string>
 	<key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>

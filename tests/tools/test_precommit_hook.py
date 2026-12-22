@@ -10,8 +10,16 @@ import os
 import pathlib
 import shutil
 import subprocess
+import sys
 
 import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
+
+import csf_to_fluent
+import rules_from_ini
+import sequences_from_art
+from csf import CsfTable
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 GIT_TOOLS = REPO_ROOT / "tools" / "git"
@@ -21,6 +29,90 @@ ALLOWED_SHP = "mods/ra2/bits/ammopips.shp"
 GIT = shutil.which("git") or "/usr/bin/git"
 # The developer's own git config (a global core.hooksPath, say) must not change results.
 ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+# The original game's kinds of files. .gitignore keeps `git add .` from picking them up, and the hook stops
+# what was added all the same.
+GAME_FILES = [
+    "test.mix",
+    "TEST.MIX",
+    "deep/dir/Unit.Shp",
+    "a.vxl",
+    "a.hva",
+    "a.tmp",
+    "a.pal",
+    "a.csf",
+    "a.aud",
+    "a.bag",
+    "a.idx",
+    "a.bik",
+    "a.wav",
+    "a.map",
+    "a.mpr",
+    "a.yrm",
+    "rulesmd.ini",
+    "a.mmx",
+    "a.yro",
+    "a.tem",
+    "a.sno",
+    "a.urb",
+    "a.ubn",
+    "a.des",
+    "a.lun",
+]
+# What the game's files end up in, wherever it lies, which both hold back in the same way.
+DATA_ANYWHERE = [
+    "mods/yr/rules/imported/values.yaml",
+    "mods/yr/fluent/imported/game.ftl",
+    "mods/yr/rules/Imported/values.yaml",
+    "staging/mods/yr/imported/values.yaml",
+    "staging/mods/yr/rules/imported/values.yaml",
+    "imported/values.yaml",
+    "backup/yr/rules/imported/values.yaml",
+    "mods/yr copy/uibits/imported/flags.png",
+    "other-mods/yr/rules/imported/values.yaml",
+    "mods/yr/rules/imported",
+    "mods/yr/rules/imported copy/values.yaml",
+    "backup/yr/uibits/Imported 2/flags.png",
+    "mods/yr/rules/imported.bak/values.yaml",
+    "YR Remaster.app/Contents/Info.plist",
+    "packaging/macos/build/YR Remaster.App/Contents/Resources/VERSION",
+    "packaging/macos/YR Remaster.dmg",
+    "YR Remaster.app.zip",
+    "backup/mods.ZIP",
+    "packaging/macos/YR Remaster.pkg",
+    "packaging/windows/YRRemaster-x64.Exe",
+    "packaging/linux/YRRemaster-x86_64.AppImage",
+    "backup/mods.tar",
+    "backup/mods.tar.gz",
+    "backup/mods.TGZ",
+    "backup/mods.tar.bz2",
+    "backup/mods.tar.XZ",
+    "backup/mods.7Z",
+    "backup/mods.rar",
+    "backup/discs.iso",
+    "platform/ios/YR Remaster.ipa",
+]
+# Names that look like those, and that neither may stop.
+LOOKALIKES = [
+    "mods/yr/maps/test/mind-control/map.yaml",
+    "mods/ra2/maps/imported-looking-name/map.yaml",
+    "docs/mixing-notes.md",
+    "tools/import/mix_reader.py",
+    "mods/yr/imported_rules_notes.md",
+    "docs/reimported/notes.md",
+    "staging/mods/yr/maps/test/mind-control/map.yaml",
+    "other-mods/yr/maps/arena/map.yaml",
+    "platform/macos/package-app.sh",
+    "docs/mac.app.md",
+    "docs/zip.md",
+    "docs/imported.md",
+    "docs/imported values.md",
+]
+# What the importers begin their text files with.
+IMPORTED_TEXTS = [
+    csf_to_fluent.to_fluent(CsfTable(3, 0, ()))[0],
+    rules_from_ini.HEADER,
+    sequences_from_art.HEADER,
+]
 
 
 def _git(repo: pathlib.Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -91,30 +183,7 @@ def test_nothing_staged_passes(repo: pathlib.Path) -> None:
     assert _run_hook(repo).returncode == 0
 
 
-@pytest.mark.parametrize(
-    "rel",
-    [
-        "test.mix",
-        "TEST.MIX",
-        "deep/dir/Unit.Shp",
-        "a.vxl",
-        "a.hva",
-        "a.tmp",
-        "a.pal",
-        "a.csf",
-        "a.aud",
-        "a.bag",
-        "a.idx",
-        "a.bik",
-        "a.wav",
-        "a.map",
-        "a.mpr",
-        "a.yrm",
-        "rulesmd.ini",
-        "a.mmx",
-        "a.yro",
-    ],
-)
+@pytest.mark.parametrize("rel", GAME_FILES)
 def test_game_data_extensions_are_blocked(repo: pathlib.Path, rel: str) -> None:
     _write(repo, rel)
     _git(repo, "add", "-f", rel)
@@ -131,16 +200,15 @@ def test_game_data_extensions_are_blocked(repo: pathlib.Path, rel: str) -> None:
         "generated/art/hd/gi.png",
         "build/screens/menu.png",
         ".delegation/log.jsonl",
-        "mods/yr/rules/imported/values.yaml",
-        "mods/yr/fluent/imported/game.ftl",
         "mods/yr/maps/campaign/all01/map.yaml",
         "GENERATED/art.png",
         "Engine/bin/x.txt",
-        "mods/yr/rules/Imported/values.yaml",
         "mods/YR/maps/campaign/a.yaml",
+        "staging/mods/yr/maps/campaign/all01/map.yaml",
+        *DATA_ANYWHERE,
     ],
 )
-def test_data_folders_are_blocked(repo: pathlib.Path, rel: str) -> None:
+def test_data_folders_and_packages_are_blocked(repo: pathlib.Path, rel: str) -> None:
     _write(repo, rel)
     _git(repo, "add", "-f", rel)
     result = _run_hook(repo)
@@ -148,21 +216,70 @@ def test_data_folders_are_blocked(repo: pathlib.Path, rel: str) -> None:
     assert rel in result.stderr
 
 
-@pytest.mark.parametrize(
-    "rel",
-    [
-        "mods/yr/maps/test/mind-control/map.yaml",
-        "mods/ra2/maps/imported-looking-name/map.yaml",
-        "docs/mixing-notes.md",
-        "tools/import/mix_reader.py",
-        "mods/yr/imported_rules_notes.md",
-    ],
-)
+@pytest.mark.parametrize("rel", LOOKALIKES)
 def test_lookalike_paths_pass(repo: pathlib.Path, rel: str) -> None:
     _write(repo, rel)
     _git(repo, "add", "-f", rel)
     result = _run_hook(repo)
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("rel", "ignored"),
+    [*((rel, True) for rel in [*GAME_FILES, *DATA_ANYWHERE]), *((rel, False) for rel in LOOKALIKES)],
+)
+def test_git_ignores_data_wherever_it_lies(repo: pathlib.Path, rel: str, ignored: bool) -> None:
+    """The hook is the second line of defence: a plain `git add .` doesn't pick these up either."""
+    shutil.copy2(REPO_ROOT / ".gitignore", repo)
+    # Git itself ignores case on a Mac, but not in CI or in a clone made elsewhere, so the patterns must.
+    _git(repo, "config", "core.ignoreCase", "false")
+    assert _git_status(repo, "check-ignore", "--quiet", rel).returncode == (0 if ignored else 1)
+
+
+@pytest.mark.parametrize("text", IMPORTED_TEXTS, ids=["texts", "values", "sequences"])
+@pytest.mark.parametrize("rel", ["mods/yr/rules/imported-old/values.yaml", "notes\n1/values.txt"])
+def test_an_importers_text_is_blocked_by_any_name(repo: pathlib.Path, text: str, rel: str) -> None:
+    """Its first line says what wrote it, in what is staged: the file may have changed since."""
+    _write(repo, rel, text.encode() + b"MTNK:\n\tValued:\n")
+    _write(repo, "notes.md", b"nothing imported\n")
+    _git(repo, "add", rel, "notes.md")
+    _write(repo, rel, b"nothing imported\n")
+    result = _run_hook(repo)
+    assert result.returncode == 1
+    assert f"{rel}  (written by an importer)" in result.stderr
+    assert "notes.md" not in result.stderr
+
+
+def test_an_importers_text_is_found_in_what_git_takes_for_binary(repo: pathlib.Path) -> None:
+    """A NUL is enough for that. Nor may it hide the file that git names next."""
+    header = rules_from_ini.HEADER.encode()
+    _write(repo, "a.yaml", header.replace(b"\n", b"\0\n"))
+    _write(repo, "b.yaml", header)
+    _git(repo, "add", "a.yaml", "b.yaml")
+    result = _run_hook(repo)
+    assert result.returncode == 1
+    for rel in ("a.yaml", "b.yaml"):
+        assert f"{rel}  (written by an importer)" in result.stderr
+
+
+def test_a_file_that_quotes_an_importers_first_line_passes(repo: pathlib.Path) -> None:
+    """Within its own first line, or further down."""
+    quoted = rules_from_ini.HEADER.encode()
+    _write(repo, "docs/importers.md", b"The values begin with " + quoted + quoted)
+    _git(repo, "add", "docs/importers.md")
+    result = _run_hook(repo)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [("color.grep", "always"), ("grep.patternType", "fixed"), ("grep.column", "true")],
+)
+def test_the_users_own_search_settings_hide_nothing(repo: pathlib.Path, setting: str, value: str) -> None:
+    _git(repo, "config", setting, value)
+    _write(repo, "values.yaml", rules_from_ini.HEADER.encode())
+    _git(repo, "add", "values.yaml")
+    assert _run_hook(repo).returncode == 1
 
 
 def test_allowlisted_upstream_file_may_change(repo: pathlib.Path) -> None:
@@ -233,6 +350,16 @@ def test_all_mode_checks_tracked_files(repo: pathlib.Path) -> None:
     assert "tracked.mix" in result.stderr
 
 
+def test_all_mode_looks_into_tracked_files(repo: pathlib.Path) -> None:
+    _write(repo, "values.yaml", rules_from_ini.HEADER.encode())
+    _git(repo, "add", "values.yaml")
+    _git(repo, "commit", "-q", "--no-verify", "-m", "slipped in")
+    assert _run_hook(repo).returncode == 0
+    result = _run_hook(repo, "--all")
+    assert result.returncode == 1
+    assert "values.yaml" in result.stderr
+
+
 def test_all_mode_includes_staged_additions(repo: pathlib.Path) -> None:
     """--all audits the index, so a staged but uncommitted addition counts too."""
     _write(repo, "staged.mix")
@@ -279,7 +406,19 @@ def test_git_failure_fails_closed(repo: pathlib.Path, args: tuple[str, ...]) -> 
     assert _run_hook(repo, *args).returncode != 0
 
 
-@pytest.mark.parametrize("name", ["engine", "generated", "build"])
+def test_search_failure_fails_closed(repo: pathlib.Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    """The same when git lists the paths and can't look into the files."""
+    tools = tmp_path_factory.mktemp("tools")
+    _write(tools, "git", f'#!/bin/sh\n[ "$1" != grep ] || exit 128\nexec "{GIT}" "$@"\n'.encode())
+    (tools / "git").chmod(0o755)
+    hook = [str(repo / "tools" / "git" / "pre-commit")]
+    env = {**ENV, "PATH": f"{tools}{os.pathsep}{ENV['PATH']}"}
+    assert subprocess.run(hook, cwd=repo, env=env, check=False, capture_output=True).returncode == 2
+
+
+@pytest.mark.parametrize(
+    "name", ["engine", "generated", "build", "mods/yr/rules/imported", "YR Remaster.app"]
+)
 def test_data_folder_name_itself_is_blocked(repo: pathlib.Path, name: str) -> None:
     """A gitlink or symlink called exactly like a data folder is as bad as the folder."""
     head = _git(repo, "rev-parse", "HEAD").stdout.strip()

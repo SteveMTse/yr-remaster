@@ -66,7 +66,7 @@ the nested archives are there.
    mount are errors, as is a path that is absolute or has a `..` segment.
 2. In every installer file, any node anywhere whose key starts with
    `^SupportDir|Content/<mod-id>/` names a destination file. That covers `Copy`,
-   `ExtractMscab` and `extract-iscab`/`Extract` actions alike; scanning the whole
+   `CopyWhole`, `ExtractMscab` and `extract-iscab`/`Extract` actions alike; scanning the whole
    file finds a superset of what the engine would run, which is the safe side for
    an installer. If such a node lies below a node keyed `ContentPackage` or
    `ContentPackage@<anything>`, that node's `Name` child is the package
@@ -113,9 +113,10 @@ the same line, in every case. The unit tests pin the quirks.
 ## Finding the source file
 
 When the source is an identified release, each file comes from that release's own
-`Copy` entries, as the engine's `CopySourceAction` reads them:
-`<source>/<Copy folder>/<entry value>`, resolved case-insensitively segment by
-segment (Wenbo's copy has `THEME.MIX`; Origin's entry says `theme.mix`). So a
+`Copy` entries, as the engine's `CopySourceAction` reads them, and from its `CopyWhole`
+entries, our action that copies the same way ([mac-app.md](mac-app.md)):
+`<source>/<action's folder>/<entry value>`, resolved case-insensitively segment by
+segment, since the names in a copy may differ in case from a release's entries. So a
 renamed copy (cnc's Covert Ops installs `scores-covertops.mix` from `SCORES.MIX`)
 or one from a subfolder (d2k's `Copy: Dune 2000/data`) is found where the engine
 finds it.
@@ -172,7 +173,7 @@ nothing and are skipped. If some release has `IDFiles` and none matches, the run
 stops with exit 1 before anything is copied.
 
 The tool only copies, so the identified release must install by copying: every
-action it would run must be `Copy`. Its actions are the children of `Actions`
+action it would run must be `Copy` or `CopyWhole`. Its actions are the children of `Actions`
 under the release's `Install` → `ContentPackage` (or `ContentPackage@…`),
 `BeforeInstall` and `AfterInstall`, the only ones `InstallFromSourceLogic` runs;
 an action key's `@suffix` is dropped first, as the engine does (`Copy@1` is a
@@ -267,8 +268,10 @@ A spec file absent from the manifest but present in the folder is a `mismatch`
 
 - **A hard-coded file list.** The plan warns against it, and the yr mod would
   need its own copy. Reading the mod's content definitions keeps one truth.
-- **Letting OpenRA's in-game installer do it.** It expects a disc or a Windows
-  registry entry, neither of which exists on this Mac.
+- **Letting OpenRA's in-game installer do it.** It keeps no record to verify the
+  content by later. For `ra2` it expects a disc or a Windows registry entry, neither
+  of which exists on this Mac; for `yr`, which the packaged app must install without
+  this tool, it looks in folders ([mac-app.md](mac-app.md)).
 - **Symlinking the archives instead of copying.** Cheaper, but then the content
   folder depends on the game folder staying in place, and the iOS port (M13) needs
   real copies anyway.

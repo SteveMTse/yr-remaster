@@ -34,6 +34,7 @@ from typing import Any, Literal
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from content_spec import (
+    COPY_ACTIONS,
     ContentFile,
     ContentSpecError,
     IdFile,
@@ -536,7 +537,7 @@ def _install_run(
                 file=sys.stderr,
             )
             return EXIT_MISMATCH
-        if not release.actions or set(release.actions) != {"Copy"}:
+        if not release.actions or not COPY_ACTIONS.issuperset(release.actions):
             how = ", ".join(sorted(set(release.actions))) or "no actions this engine runs"
             print(
                 f"install_content: {source_dir} is release {release.key} ({release.title}), which "

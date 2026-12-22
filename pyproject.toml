@@ -20,7 +20,7 @@ strict = true
 python_version = "3.11"
 files = ["tools", "tests"]
 # The tests import the tools as top-level modules, as pytest runs them.
-mypy_path = "tools/art:tools/import:tools/llm:tools/perf:tools/testmaps:tools/fidelity"
+mypy_path = "tools/art:tools/import:tools/llm:tools/macos:tools/perf:tools/testmaps:tools/fidelity"
 exclude = ["^engine/"]
 
 [[tool.mypy.overrides]]

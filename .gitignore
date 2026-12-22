@@ -67,16 +67,42 @@ _ReSharper.*/
 *.[mM][aA][pP]
 *.[mM][pP][rR]
 *.[yY][rR][mM]
+# Terrain tiles, whose files are named after their theater
+*.[tT][eE][mM]
+*.[sS][nN][oO]
+*.[uU][rR][bB]
+*.[uU][bB][nN]
+*.[dD][eE][sS]
+*.[lL][uU][nN]
 # Original rules (INI) and YR map archives
 *.[iI][nN][iI]
 *.[mM][mM][xX]
 *.[yY][rR][oO]
 /generated/
 /build/
-/mods/yr/**/imported/
+# What the importers take from the game's files, in any mod and in any copy of one, "imported copy" and
+# imported.bak among them. Only folders count there: imported.md may be a note of ours.
+[iI][mM][pP][oO][rR][tT][eE][dD]
+[iI][mM][pP][oO][rR][tT][eE][dD][ .]*/
 # Assembled maps are built from Wenbo's files; our own test maps are committed.
 /mods/yr/maps/*
 !/mods/yr/maps/test/
+# A packaged app holds the imported values, wherever it lies, and so do an installer and an archive of it.
+*.[aA][pP][pP]
+*.[iI][pP][aA]
+*.[dD][mM][gG]
+*.[iI][sS][oO]
+*.[pP][kK][gG]
+*.[eE][xX][eE]
+*.[aA][pP][pP][iI][mM][aA][gG][eE]
+*.[zZ][iI][pP]
+*.7[zZ]
+*.[rR][aA][rR]
+*.[tT][aA][rR]
+*.[tT][aA][rR].[gG][zZ]
+*.[tT][gG][zZ]
+*.[tT][aA][rR].[bB][zZ]2
+*.[tT][aA][rR].[xX][zZ]
 
 # Local model delegation scratch
 /.delegation/

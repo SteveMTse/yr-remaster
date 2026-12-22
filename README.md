@@ -32,6 +32,14 @@ make
 signed launcher for this checkout that gives the game a bundle id and window
 macOS tools can address.
 
+`platform/macos/package-app.sh 1.0` packages the whole game with its .NET runtime as
+`build/YR Remaster.app`, to run from `/Applications` without this checkout. The app holds the
+files that `make import` writes from your copy of the game, so keep it on your own Macs. The
+script downloads the .NET runtime from NuGet, and the engine's country database from GitHub
+when that one is older than 30 days. It hasn't run for real yet, only in tests and in a
+rehearsal with stand-ins for the downloads. The design is in
+[docs/design/mac-app.md](docs/design/mac-app.md).
+
 ## Installing the game content
 
 The game needs the original archives in OpenRA's content folder
@@ -62,6 +70,15 @@ tools/import/install_content.py --verify
   `--verify` checks the content folder the manifest recorded.
   `--help` lists every option. The design is in
   [docs/design/install-content.md](docs/design/install-content.md).
+
+Started without its archives, `yr` can install them itself: put your copy at
+`~/Games/RA2` or `/Users/Shared/Games/RA2`, then choose "Advanced Install" and "Detect Disc
+or Installation", and tick "Game Music" to install that too. Files keep their permissions
+when they are copied, so open the shared copy to the Mac's other accounts:
+
+```bash
+chmod -R a+rX /Users/Shared/Games/RA2
+```
 
 ## Documentation
 
