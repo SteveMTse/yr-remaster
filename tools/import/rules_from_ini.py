@@ -68,7 +68,7 @@ WARHEAD_KEY = "Warhead"
 NO_DISCOUNT = "100"
 
 _ACTOR_ROW_KEYS = frozenset({"ini", "trait", "field", "conversion"})
-_OPTIONAL_ACTOR_ROW_KEYS = frozenset({"lists", "default"})
+_OPTIONAL_ACTOR_ROW_KEYS = frozenset({"lists", "default", "actors"})
 _ACTOR_WEAPON_ROW_KEYS = frozenset({"ini", "weapon", "trait", "field", "conversion"})
 _UNIT_WEAPON_ROW_KEYS = frozenset({"actor", "ini", "weapon"})
 _REMOVAL_ROW_KEYS = frozenset({"ini", "traits"})
@@ -152,10 +152,11 @@ class Row:
     """One mapping row.
 
     It names an INI key, the OpenRA field it overrides and the conversion between them; actor rows also
-    name the trait that owns the field and optionally the type lists they apply to. An empty `lists`
-    means every list. `default` is the INI text the original reads where a section leaves the key out, or
-    None where the mapping doesn't say: the import writes nothing for such a section, and the faithfulness
-    harness compares what our rules give it with the default.
+    name the trait that owns the field and optionally the type lists, or the actors of ours, in lower case,
+    that they apply to. An empty `lists` means every list, and an empty `actors` every actor. `default` is
+    the INI text the original reads where a section leaves the key out, or None where the mapping doesn't
+    say: the import writes nothing for such a section, and the faithfulness harness compares what our rules
+    give it with the default.
     """
 
     ini: str
@@ -164,6 +165,15 @@ class Row:
     trait: str = ""
     lists: tuple[str, ...] = ()
     default: str | None = None
+    actors: tuple[str, ...] = ()
+
+    def is_for(self, list_name: str, actor: str) -> bool:
+        """Whether the row is for our actor `actor`, whose type the list `list_name` names."""
+        return (not self.lists or list_name in self.lists) and self.is_for_actor(actor)
+
+    def is_for_actor(self, actor: str) -> bool:
+        """Whether the row is for our actor `actor`, whatever the letters' case of its name and its list."""
+        return not self.actors or actor.casefold() in self.actors
 
 
 @dataclass(frozen=True)
@@ -794,6 +804,9 @@ def _rows(
         lists: tuple[str, ...] = ()
         if "lists" in entry:
             lists = tuple(_known_list(name, known_lists, where) for name in _name_list(entry, "lists", where))
+        actors: tuple[str, ...] = ()
+        if "actors" in entry:
+            actors = tuple(name.casefold() for name in _name_list(entry, "actors", where))
         result.append(
             Row(
                 ini=_text(entry, "ini", where),
@@ -802,6 +815,7 @@ def _rows(
                 trait=_text(entry, "trait", where) if "trait" in keys else "",
                 lists=lists,
                 default=_default(entry, where),
+                actors=actors,
             )
         )
     return tuple(result)
@@ -1587,6 +1601,12 @@ def _import_actors(
 ) -> None:
     """Import the mapped actor traits of every INI type into `tree`, but for those that a flag takes away."""
     folded = by_folded_name(actors, "actor")
+    summary.kept += [
+        f"[[actor]] {name} {row.ini}: our rules have no such actor"
+        for row in mapping.actor_rows
+        for name in row.actors
+        if name not in folded
+    ]
     for list_name, type_name in listed_types(rules, mapping.actor_lists):
         actor_key = folded.get(type_name.casefold())
         if actor_key is None:
@@ -1598,7 +1618,7 @@ def _import_actors(
         node = actors[actor_key]
         summary.actors += 1
         for row in mapping.actor_rows:
-            if row.lists and list_name not in row.lists:
+            if not row.is_for(list_name, actor_key):
                 continue
             trait_node = traits.left(actor_key, node, row.trait)
             if trait_node is None:

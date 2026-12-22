@@ -3504,6 +3504,19 @@ original's do. An effect that loops with `Translucent` stops the sequences impor
 refusals do, until a source says how such an animation fades. How the original splits a number of
 frames that four doesn't divide is open (docs/design/mission-pieces.md).
 
+## D-226 — The missions' cargo plane takes its look from the rules import (2026-12-22, M9)
+Context: the original draws the missions' cargo plane as the type that its section's `Image` names,
+and upstream's sequences give the type another model. Which model it is, is a fact of Wenbo's files,
+which committed sequences don't type (D-126).
+Decision: an `[[actor]]` row of `tools/import/ini_mapping.toml` may name the actors of ours that it
+is for (`actors`). The row of `Image` → `RenderVoxels.Image` is for the cargo plane alone, and the
+committed sequences keep upstream's model for it, which the import overrides.
+Rejected: following `Image` for every type, which would change the look of units that our sequences
+draw right today, each a change of its own to check by eye. The model typed into our sequences
+(D-126). An import of models of its own, for one unit.
+Consequences: without the import the plane has upstream's model. The fidelity report compares such a
+row for its own actors alone.
+
 ## D-229 — A goal that the original never gives comes with the goal before it (2026-12-24, M9)
 Context: a mission's goal file names the triggers of the original that give each goal and that reach
 it. In one mission the only trigger that gives a goal starts asleep, and no trigger, team or script of

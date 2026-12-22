@@ -33,6 +33,11 @@ dred:
 	idle: dred
 	empty: dredwo
 
+# The ship that only missions place, which is drawn as the dreadnought is.
+vlad:
+	idle: vlad
+	empty: vladwo
+
 dmisl:
 	idle: dmisl
 

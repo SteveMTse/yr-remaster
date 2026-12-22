@@ -66,3 +66,9 @@ dred:
 # The dreadnought's missile.
 dmisl:
 	Inherits: ^BallisticMissile
+
+# The ship that only the first game's missions place (docs/design/mission-pieces.md): a dreadnought that nobody
+# builds. The rules import gives it its own numbers; its missiles rest where the dreadnought's do.
+vlad:
+	Inherits: dred
+	-Buildable:

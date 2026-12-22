@@ -308,8 +308,10 @@ def test_the_committed_explanations_are_families_of_keys_only() -> None:
 
 
 def mapped_keys(mapping: Mapping) -> dict[str, set[str]]:
-    """The keys of each kind of section that a row of the mapping imports."""
-    actors = {row.ini for row in mapping.actor_rows} | {row.ini for row in mapping.bonus_rows}
+    """The keys of each kind of section that a row of the mapping imports. A row for some actors alone leaves
+    its key to a family for every other type."""
+    actors = {row.ini for row in mapping.actor_rows if not row.actors}
+    actors |= {row.ini for row in mapping.bonus_rows}
     actors |= {row.ini for row in mapping.removal_rows} | {row.ini for row in mapping.flag_inherit_rows}
     actors |= {key for row in mapping.spawner_rows for key in (row.type_key, row.count_key)}
     actors |= {key for row in mapping.occupant_power_rows for key in (row.count, row.amount)}

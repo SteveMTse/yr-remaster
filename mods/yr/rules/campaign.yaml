@@ -152,6 +152,12 @@ zep:
 	MissionActor:
 		Force: Vehicles
 
+# The missions' cargo plane is upstream's neutral plane, not one of ^Aircraft, and teams fly it as they fly those.
+cargoplane:
+	MissionActor:
+		Force: Aircraft
+	MissionPosture:
+
 # The planes that a ship or an airstrike launches are weapons of whoever does.
 ^SpawnedPlane:
 	-MissionActor:

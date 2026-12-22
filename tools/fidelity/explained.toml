@@ -24,7 +24,7 @@ keys = [
 	"IsSonic", "Laser*", "UseSparkParticles", "IsLine", "*RadialIndicator", "ChargedAnimTime", "NoSpawnAlt",
 	"UnloadingClass", "DiskLaser", "TurretSpins",
 ]
-reason = "How a unit or a shot is drawn: our sequences and render traits, written by hand from the art and upstream's. The import reads Image only to find a building's art."
+reason = "How a unit or a shot is drawn: our sequences and render traits, written by hand from the art and upstream's. The import reads Image only to find a building's art, and to draw the missions' cargo plane as the type it names."
 
 [[explained]]
 verdict = "unmapped"
