@@ -53,7 +53,7 @@ namespace OpenRA.Mods.YR.Graphics
 		static MiniYaml Named(ModData modData, string tileset, MiniYaml yaml)
 		{
 			var named = yaml.NodeWithKeyOrDefault(Key);
-			var file = named == null ? null : TheaterFiles.ForUnnamed(named.Value, tileset, modData.DefaultFileSystem.Exists);
+			var file = TheaterFiles.ForUnnamed(named?.Value, tileset, modData.DefaultFileSystem.Exists);
 			if (file == null)
 				return yaml;
 
@@ -80,11 +80,11 @@ namespace OpenRA.Mods.YR.Graphics
 
 		/// <summary>
 		/// The file that a sequence's TilesetFilenames gives a theater that it doesn't name, from the urban one's. Null where
-		/// it names the theater or no urban file, and for a theater that upstream has.
+		/// there are none, where they name the theater or no urban file, and for a theater that upstream has.
 		/// </summary>
 		public static string ForUnnamed(MiniYaml tilesetFilenames, string tileset, Predicate<string> exists)
 		{
-			if (tilesetFilenames.NodeWithKeyOrDefault(tileset) != null)
+			if (tilesetFilenames == null || tilesetFilenames.NodeWithKeyOrDefault(tileset) != null)
 				return null;
 
 			var urban = tilesetFilenames.NodeWithKeyOrDefault(Urban);

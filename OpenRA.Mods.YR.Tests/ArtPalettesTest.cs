@@ -50,6 +50,13 @@ puff:
 		Filename: mouse.shp
 ";
 
+		const string Plain = "idle:\n\tFilename: plain.shp\n";
+		const string UrbanDen = Plain + "\tTilesetFilenames:\n\t\tURBAN: cuden.shp\n";
+		const string SnowOnly = Plain + "\tTilesetFilenames:\n\t\tSNOW: igloo.shp\n";
+		const string DefaultUrbanDen = "Defaults:\n\tTilesetFilenames:\n\t\tURBAN: cuden.shp\n";
+		const string CombinedUrbanDen =
+			"idle:\n\tCombine:\n\t\t0:\n\t\t\tFilename: plain.shp\n\t\t\tTilesetFilenames:\n\t\t\t\tURBAN: cuden.shp\n";
+
 		static readonly ArtTilesets Tilesets = new(new[] { "SNOW", "URBAN" }, _ => false);
 
 		static List<ArtUse> Uses(params TraitInfo[] traits)
@@ -408,17 +415,23 @@ puff:
 				ArtPalettes.FilesBySequence(image, Tilesets)["idle"].Select(Place), Is.EqualTo(new[] { ("SNOW", "den.shp"), ("URBAN", "den.shp") }));
 		}
 
-		[Test]
-		public void ATheaterThatASequenceDoesNotNameHasTheFileTheGameDraws()
+		// As TheaterSpriteSequence draws them: the mod has cnden.shp and cgden.shp, of the files below.
+		[TestCase("NEWURBAN", UrbanDen, "cnden.shp", TestName = "A theater's own file")]
+		[TestCase("DESERT", UrbanDen, "cgden.shp", TestName = "The file for every theater")]
+		[TestCase("NEWURBAN", Plain + "\tTilesetFilenames:\n\t\tURBAN: cuhut.shp\n", "cuhut.shp", TestName = "The urban file before Filename")]
+		[TestCase("LUNAR", UrbanDen + "\t\tLUNAR: moon.shp\n", "moon.shp", TestName = "A named theater")]
+		[TestCase("SNOW", UrbanDen, "plain.shp", TestName = "Upstream's theater")]
+		[TestCase("NEWURBAN", SnowOnly, "plain.shp", TestName = "No urban file")]
+		[TestCase("NEWURBAN", DefaultUrbanDen + Plain, "cnden.shp", TestName = "Tileset files in the defaults")]
+		[TestCase("NEWURBAN", DefaultUrbanDen + SnowOnly, "plain.shp", TestName = "The sequence's own tileset files, whole")]
+		[TestCase("NEWURBAN", CombinedUrbanDen, "cnden.shp", TestName = "A part of a combined sequence")]
+		public void ATheaterHasTheFileThatTheGameDraws(string tileset, string yaml, string expected)
 		{
-			var image = new MiniYaml("", MiniYaml.FromString(
-				"idle:\n\tFilename: plain.shp\n\tTilesetFilenames:\n\t\tURBAN: cuden.shp\n\t\tLUNAR: lunar.shp\n", ""));
+			var image = new MiniYaml("", MiniYaml.FromString(yaml, ""));
 			var files = new[] { "cnden.shp", "cgden.shp" };
-			var tilesets = new ArtTilesets(new[] { "NEWURBAN", "DESERT", "LUNAR", "SNOW" }, file => files.Contains(file));
+			var tilesets = new ArtTilesets(new[] { tileset }, file => files.Contains(file));
 
-			Assert.That(
-				ArtPalettes.FilesBySequence(image, tilesets)["idle"].Select(Place),
-				Is.EqualTo(new[] { ("NEWURBAN", "cnden.shp"), ("DESERT", "cgden.shp"), ("LUNAR", "lunar.shp"), ("SNOW", "plain.shp") }));
+			Assert.That(ArtPalettes.FilesBySequence(image, tilesets)["idle"].Single().Filename, Is.EqualTo(expected));
 		}
 
 		[Test]

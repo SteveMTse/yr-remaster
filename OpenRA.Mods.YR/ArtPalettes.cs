@@ -30,7 +30,10 @@ namespace OpenRA.Mods.YR
 	/// <summary>A file that a sequence is drawn from in a theatre, and the frames of it that are drawn, or null for all.</summary>
 	public sealed record ArtFile(string Tileset, string Filename, int[] Frames);
 
-	/// <summary>The tilesets to list files for, and which files the mod has, as a theater's own are found by their names.</summary>
+	/// <summary>
+	/// The tilesets to list files for, and whether the mod has a file, which decides the file of a theater that a sequence
+	/// doesn't name.
+	/// </summary>
 	public sealed record ArtTilesets(IReadOnlyCollection<string> Names, Predicate<string> Exists);
 
 	/// <summary>
@@ -204,7 +207,7 @@ namespace OpenRA.Mods.YR
 				{
 					// As TheaterSpriteSequence draws them.
 					var filename = tilesetFilenames?.NodeWithKeyOrDefault(tileset)?.Value.Value
-						?? (tilesetFilenames == null ? null : TheaterFiles.ForUnnamed(tilesetFilenames, tileset, tilesets.Exists))
+						?? TheaterFiles.ForUnnamed(tilesetFilenames, tileset, tilesets.Exists)
 						?? Field("Filename")?.Value;
 					if (!string.IsNullOrEmpty(filename))
 						files.Add(new ArtFile(tileset, filename, frames));
