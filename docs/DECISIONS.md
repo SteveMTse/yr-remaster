@@ -2373,6 +2373,24 @@ Consequences: a section is still drawn as large as its number of voxels, not exa
 box. The two differ by less than a voxel where the bounds were made from the model, as the tools
 do.
 
+## D-159 — Test games can run without a window, a picture or a wait (2026-12-21, M5)
+Context: a test map plays forty milliseconds a tick and draws a frame for each, though nobody
+watches, and the Mac plays one game at a time. The games had become what all work waits for.
+Decision: `run_test_map.py --headless` starts the game on a platform of our own,
+`OpenRA.Platforms.Null`, whose window says it is minimized, so that the engine draws nothing, and
+with ticks of a millisecond, in a copy of the mod's manifest that only that game sees. The
+simulation counts ticks, so it is the same game with the same verdicts. Two facts of the engine
+shape it: a map started from the command line gets the speed called `default`, and Lua turns
+seconds into ticks by the speed that the manifest names as `DefaultSpeed`; so the copy shortens
+the first and names another, as long as before, as the second. The one wait by the clock that
+could change a verdict, 1.5 seconds between a game's last win or loss and its end, is none in the
+test maps' shared rules (`docs/design/headless-tests.md`).
+Rejected: shorter ticks alone, since the loop still draws a frame a tick in a window; a game speed
+in the map's rules, which the start from the command line overrides without a word; an engine
+patch, where the platform interface is enough; the dedicated server, which simulates nothing.
+Consequences: code that draws isn't run, so a map that a change touches is still played once as it
+is before its PR, and whatever measures time or looks at pictures needs the real platforms.
+
 ## D-160 — HD art stays in the game's palettes and file formats (2026-12-19, M6)
 Context: PLAN.md asks M6 to copy how the engine already loads HD art: RGBA PNG sheets
 (`PngSheetLoader`), with `PlayerColorShift` turning every pixel of a hue band to the player's
