@@ -2885,3 +2885,31 @@ Rejected: drawing one as well. That takes a list of the marked types, which the 
 to write, and a trait of our own to draw from it, and no mission needs either as long as its map
 names a type.
 Consequences: a mission whose map names none gives the same unit each time.
+
+## D-214 — A building's flags say who takes it, harms it, leaves it and sees it (2026-12-21, M8)
+Context: the original gives each type of building flags that say what it is: whether an engineer
+can take it (`Capturable`), whether weapons harm it (`Immune`), whether soldiers come out of it
+(`Crewed`), and whether everybody sees where it stands (`RevealToAll`). Ours said by hand which
+buildings can be taken, upstream's way, and who comes out of them (D-086), and had nothing of the
+other two. The rules of a mission's map may change each flag for its own buildings, and name other
+types for the soldiers.
+Decision: the importer reads all four, for the game's rules and for a map's, and takes a flag that
+is left out for a no, as the original does. An immune building keeps the target type `C4` alone, so
+nothing that does damage is aimed at it or harms it; a charge still brings it down, a chrono
+legionnaire erases it and a mission's trigger destroys it, as in the original. What a superweapon's
+building sees, those see too who are no friends of its owner, unless a gap generator hides it. How
+many soldiers come out of a building stays what our rules say (D-086); the game's rules say of which
+type they are. The engine has a sold building spend a share of its price on them, each at his own, so
+where another type stands in for ours the share changes by as much as what they cost, rounded up.
+Rejected: working out how many soldiers come out from the price of the building alone, as the
+original does, since D-086's lists and upstream's share say it already; and the ping on the radar
+with which the original tells the others of a superweapon's building, since the building's own
+notification does so.
+Consequences: a suicide attack, which the original lets harm an immune building, does nothing to
+ours, since its blast is made for the same targets as any other weapon's. No spy enters one and no
+Tesla trooper charges one, whose orders go by target types as well, but a disc drains one and Yuri
+Prime takes one that is open to that. `Immune` is read for buildings only. A map can't undo it: the
+import says so, for a building and for a type of the map's own that has its image. Nor can a map show
+everybody a building whose rules of ours lack the trait. And ours shows a superweapon's building from
+the moment that it stands, also one that a map places, where ModEnc speaks only of one that is built
+or captured.

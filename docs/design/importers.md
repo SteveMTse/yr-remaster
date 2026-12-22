@@ -373,6 +373,23 @@ parser, and our tools stay dependency-free.
   still has the trait (D-103). Where a removal of our own rules is left without its trait that
   way, be it in a template that no list names, the import stops and names both, as the rules
   wouldn't load.
+- **What kind of building one is** (`[[removal]]` with a `default`, `[[flag_inherit]]`,
+  `[[crew]]`, D-214): four flags that the original reads as false where a section leaves them
+  out, which is what a removal's `default` says. A building that sets `Capturable` inherits
+  `^CapturableBuilding`, and one of ours that doesn't loses `Capturable`; `Immune` brings
+  `^ImmuneBuilding`. Without `Crewed` nobody comes out of a building, sold or destroyed, and
+  without `RevealToAll` a superweapon's building keeps to its owner what it sees, which
+  otherwise reaches as far as its `Sight`. How many come out of a building, and of which side,
+  our rules say by hand (D-086). Where `[General]` names another type for a side's soldier or
+  for the engineer than the ones that the `[[crew]]` rows list, that one comes out in their
+  place, and about as many of them. A sold building buys its crew with a share of its price, so
+  one that costs more takes a larger share, and one that has no price is reported and leaves our
+  crews. A mission's map may change each of these for its buildings, but for three things that
+  the import reports: what is immune stays so; only a building of ours with `RevealsShroud@all`
+  can be shown to everybody; and a building of ours that inherits another may go by that one's
+  flag instead of its own. The report names each trait that is gained or lost that way, though
+  not a field that a trait of the building's own had from the other. Vehicles and planes have
+  `Crewed` as well, which nothing reads: nobody climbs out of one of ours.
 - **Buildings open to control** (`[[flag_inherit]]`): the original makes a building immune
   to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
   section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under

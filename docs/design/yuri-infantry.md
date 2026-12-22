@@ -140,7 +140,8 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
   service depot, the depot's; the dominator the two superweapons'. A list that a Yuri
   building inherits keeps its counterpart's kinds of damage, and a new one names the same
   kinds. The naval yard, the psychic tower and the wall leave none, as upstream's naval
-  yard, defences and walls don't.
+  yard, defences and walls don't. The import takes all of them from a building that has no
+  crew in the original (D-214).
 
 ## Edge cases
 
@@ -167,7 +168,7 @@ The Yuri side's crews follow upstream's two mechanisms, as the other sides' do:
 | Every exit of the vats is blocked | No copy, then or once the exits are clear; the next soldier is copied | `Production` finds no exit | `blocked-exits-copy-nothing` |
 | Another player's barracks trains a soldier | No copy | The owners differ | `other-owner-barracks` |
 | The owner's power is low | The vats still copy | The trait has no condition | `low-power-still-copies` |
-| The vats are captured | They copy for the captor | The owner check reads the new owner | `captured-vats-copies-for-captor` |
+| The vats are captured | They copy for the captor | The owner check reads the new owner | `captured-vats-copies-for-captor`, whose map lets an engineer take them whatever the rules come to say (D-214) |
 | The initiate meets an enemy in the open, in a building, or aboard a battle fortress | It fires its psychic weapon, or its garrison weapon from the building, and their elite forms once it is elite | Its armaments, the open-topped ones among them; each case's target is harmed by its weapon alone | `initiate-fires-in-open`, `initiate-fires-from-garrison`, `initiate-fires-from-fortress`, and the three `elite-` cases |
 | An initiate rides in an IFV | The IFV keeps its own weapon | The IFV's passenger conditions don't name the initiate | none: M5 compares the IFV's weapons with his rules |
 | A soldier walks into the vats | It is turned into cash | Upstream's `AcceptsDeliveredCash` | none: upstream's, until M5 compares the vats with his rules |

@@ -130,7 +130,8 @@ hand or by the import of the counterpart's own section (D-083).
 - Neither kind asks about a field that the import wrote from another key of the same section, as two rows
   may fill one field: the comparison of what the import writes answers for it.
 - A removal row names the `lists` whose types have its ability where their sections leave the flag out;
-  where a section has the flag, its word counts for a type of any list. Ours has the ability too
+  one with a `default` instead takes the ability away there, as the original gives it to nobody without the
+  flag. Where a section has the flag, its word counts for a type of any list. Ours has the ability too
   (`match`), or it is `left-out` or `lost`. A flag alone doesn't settle it, because a removal that the
   import writes for a counterpart reaches the types that inherit it, whatever their own sections say.
 
@@ -184,7 +185,7 @@ The diff answers for four kinds of section of the game's rules:
   missile's flight, a controller's overload, a building's size). M5c compares the countries and the
   projectiles' speeds; `[General]`'s and `[CombatDamage]`'s values land with the mechanic each belongs to;
 - **what no row of the mapping reads**, whose reasons are the families of `explained.toml`. What a type is
-  and can do (can it be captured, crushed, bombed, promoted) is most of it, and which weapon a unit fires,
+  and can do (can it be crushed, bombed, promoted) is most of it, and which weapon a unit fires,
   what builds what and who may. M5c compares both, the second as relations between names (D-080);
 - **an actor or a weapon of ours that no section describes**: a name of upstream's or a helper of the
   engine's. Nothing lists them; M5c does, with the armaments;

@@ -54,11 +54,6 @@ napsya = "napsya_a.shp"
 napsyb = "ngpsyb_a.shp"
 yarock = "ygrock_a.shp"
 
-# Those that are more than a part of the land: they can be captured, and one kind has a head that turns and fires.
+# The one that is more than a part of the land: a monument whose head turns and fires.
 [templates]
 caeast02 = "^ArmedMonument"
-napsya = "^MissionBuilding"
-napsyb = "^MissionBuilding"
-yacomd = "^MissionBuilding"
-yapppt = "^MissionBuilding"
-yarock = "^MissionBuilding"

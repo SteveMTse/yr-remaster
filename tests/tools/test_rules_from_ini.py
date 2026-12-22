@@ -250,6 +250,9 @@ def test_the_committed_removals_name_the_lists_that_have_each_ability() -> None:
         "BaseNormal": ("BuildingTypes",),
         "Bunkerable": ("VehicleTypes",),
         "ClickRepairable": ("BuildingTypes",),
+        "Capturable": (),
+        "Crewed": (),
+        "RevealToAll": (),
     }
 
 
@@ -307,7 +310,7 @@ _LISTS = 'actor_lists = ["InfantryTypes"]\ndamage_warheads = ["SpreadDamage"]\n'
             + 'weapon = "W"\ntrait = "T"\nlists = ["InfantryTypes"]\n',
             r"^mapping: actor_weapon row 1: unknown lists$",
         ),
-        (_LISTS + '[[removal]]\nini = "A"\n', r"^mapping: removal row 1: missing lists, traits$"),
+        (_LISTS + '[[removal]]\nini = "A"\n', r"^mapping: removal row 1: missing traits$"),
         (
             _LISTS + '[[removal]]\nini = "A"\ntraits = []\nlists = ["InfantryTypes"]\n',
             r"^mapping: removal row 1: traits must be a non-empty",

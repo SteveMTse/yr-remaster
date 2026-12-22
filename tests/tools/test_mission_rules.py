@@ -152,9 +152,7 @@ def _prerequisites(rules: str, actor: str, **changes: Any) -> str | None:
     return None if buildable is None else buildable.nodes["Prerequisites"].value
 
 
-def test_a_type_that_a_map_closes_to_soldiers_loses_what_the_template_brought() -> None:
-    """The engine finds nothing to remove where it is told to remove the inheritance itself."""
-    mapping = """
+OPEN_ROW = """
 [[flag_inherit]]
 ini = "CanBeOccupied"
 list = "BuildingTypes"
@@ -163,19 +161,67 @@ template = "^Open"
 default = false
 inherits_if = true
 """
+
+
+def test_a_type_that_a_map_closes_to_soldiers_loses_what_the_template_brought() -> None:
+    """The engine finds nothing to remove where it is told to remove the inheritance itself."""
     rules = ini.parse_ini(RULES.replace("[HALL]\n", "[HALL]\nCanBeOccupied=yes\n"), "rules.ini")
     templates: rules_from_ini.OwnKeys = {
         "hall": (("RenderSprites", None),),
         "^Open": (("Inherits", "^Room"), ("Doors", None), ("RenderSprites", None), ("-Lock", None)),
         "^Room": (("Beds", None), ("Lock", None)),
     }
-    book = replace(BOOK, rules=rules, mapping=rules_from_ini.load_mapping(MAPPING + mapping), own=templates)
+    book = replace(BOOK, rules=rules, mapping=rules_from_ini.load_mapping(MAPPING + OPEN_ROW), own=templates)
     closed = ini.parse_ini("[HALL]\nCanBeOccupied=no\n", "a.map")
 
     own = m.own_rules(book, closed, _dump("[HALL]\nCanBeOccupied=no\n"))
 
     assert list(own.actors["hall"].nodes) == ["-Beds", "-Doors"]
     assert own.left_out == ["type hall: its RenderSprites stays as ^Open has it"]
+
+
+def test_a_flag_takes_its_trait_away_though_our_own_rules_have_it_too() -> None:
+    """The flag that brought the template removes the trait by a row of its own, so nothing of it stays."""
+    removal = '[[removal]]\nini = "CanBeOccupied"\ntraits = ["Doors"]\ndefault = false\n'
+    rules = ini.parse_ini(RULES.replace("[HALL]\n", "[HALL]\nCanBeOccupied=yes\n"), "rules.ini")
+    hall = ACTORS["hall"]
+    book = replace(
+        BOOK,
+        rules=rules,
+        mapping=rules_from_ini.load_mapping(MAPPING + OPEN_ROW + removal),
+        actors={**ACTORS, "hall": Node(None, {**hall.nodes, "Doors": Node(None, {})})},
+        own={"hall": (("Doors", None),), "^Open": (("Doors", None),)},
+    )
+    closed = ini.parse_ini("[HALL]\nCanBeOccupied=no\n", "a.map")
+
+    own = m.own_rules(book, closed, _dump("[HALL]\nCanBeOccupied=no\n"))
+
+    assert list(own.actors["hall"].nodes) == ["-Doors"]
+    assert own.left_out == []
+
+
+def test_a_flag_takes_its_trait_from_a_type_and_from_one_that_inherits_it() -> None:
+    """The import takes it from the first alone, with which the second one loses it, but for what a template
+    of its own brings."""
+    occupied = "CanBeOccupied=yes\n"
+    rules = RULES.replace("1=HALL\n", "1=HALL\n2=ANNEX\n").replace(
+        "[HALL]\n", f"[ANNEX]\nStrength=90\n{occupied}\n[HALL]\n{occupied}"
+    )
+    removal = '[[removal]]\nini = "CanBeOccupied"\ntraits = ["Doors"]\ndefault = false\n'
+    hall = Node(None, {**ACTORS["hall"].nodes, "Doors": Node(None, {})})
+    book = replace(
+        BOOK,
+        rules=ini.parse_ini(rules, "rules.ini"),
+        mapping=rules_from_ini.load_mapping(MAPPING + OPEN_ROW + removal),
+        actors={**ACTORS, "hall": hall, "annex": hall},
+        own={"hall": (("Doors", None),), "annex": (("Inherits", "hall"),), "^Open": (("Doors", None),)},
+    )
+    closed = "[HALL]\nCanBeOccupied=no\n\n[ANNEX]\nCanBeOccupied=no\n"
+
+    own = m.own_rules(book, ini.parse_ini(closed, "a.map"), _dump(closed))
+
+    assert [list(own.actors[name].nodes) for name in ("hall", "annex")] == [["-Doors"], ["-Doors"]]
+    assert own.left_out == []
 
 
 # --- the difference of two imports --------------------------------------------
@@ -222,6 +268,22 @@ def test_a_removal_the_change_lacks_brings_our_own_node_back() -> None:
     hand: Tree = {"a": _node(T=_node(F=_node("7")))}
 
     assert m.difference(plain, {"a": Node(None, {})}, hand) == {"a": _node(T=_node(F=_node("7")))}
+
+
+def test_a_node_that_the_change_removes_is_only_removed() -> None:
+    plain: Tree = {"a": _node(T=_node(F=_node("1")))}
+    changed: Tree = {"a": Node(None, {"-T": Node(None, {})})}
+    hand: Tree = {"a": _node(T=_node(F=_node("7")))}
+
+    assert m.difference(plain, changed, hand) == changed
+
+
+def test_a_removed_node_that_the_change_has_comes_back_with_the_rest_of_our_own() -> None:
+    plain: Tree = {"a": Node(None, {"-T": Node(None, {})})}
+    changed: Tree = {"a": _node(T=_node(F=_node("9")))}
+    hand: Tree = {"a": _node(T=_node(F=_node("7"), G=_node("2")))}
+
+    assert m.difference(plain, changed, hand) == {"a": _node(T=_node(F=_node("9"), G=_node("2")))}
 
 
 # --- a map's rules ------------------------------------------------------------

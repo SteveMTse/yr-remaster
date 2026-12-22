@@ -97,6 +97,12 @@ gapowr:
 		Amount: 100
 	-SpawnSurvivors:
 
+immune.plant:
+	Inherits: gapowr
+	Inherits@immune: ^ImmuneBuilding
+	RenderSprites:
+		Image: gapowr
+
 gapile:
 	Power:
 		Amount: -100

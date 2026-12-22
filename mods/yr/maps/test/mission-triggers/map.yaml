@@ -338,6 +338,9 @@ Actors:
 	DoomedLamp: ingalite
 		Owner: Blue
 		Location: 97,-24
+	DoomedPlant: immune.plant
+		Owner: Blue
+		Location: 93,-30
 	Witness: taxi
 		Owner: Blue
 		Location: 95,-21

@@ -14,6 +14,8 @@
      sensor-unlocks-lab      without radar Tester's queue refuses the battle lab; it builds a sensor and places it,
                              which gives it radar, and then the queue takes the lab;
      soviet-refused          Enemy, with a refinery and a construction yard of its own side, may not build a sensor;
+     superweapon-shown       Tester sees where an iron curtain of Enemy's stands, far from everyone, until a gap
+                             generator hides it, and never a plant of Enemy's, as far from everyone;
      reveals-orders          the sensor shows Tester the attack order of an enemy gunner within its reach, but not one
                              out of it, an ally's or Tester's own, and no more once that enemy gunner is dead;
      ignores-own-targets     an enemy hunter that takes up a target on its own isn't shown, while an ordered gunner is;
@@ -104,6 +106,10 @@ SecondSensorCell = CPos.New(96, 4)
 ThirdSensorCell = CPos.New(104, 4)
 HiddenCell = CPos.New(110, -40)
 OutlivesCell = CPos.New(64, 48)
+
+-- superweapon-shown's buildings of Enemy's, more than thirty cells from each other and from anything else.
+SuperweaponCell = CPos.New(30, -20)
+PlainCell = CPos.New(60, -50)
 
 -- Where ignores-harvesting's war miner starts: two cells east of the map's ore, which covers (75, 15) to (76, 16).
 MinerCell = CPos.New(78, 16)
@@ -247,6 +253,33 @@ RunSovietRefused = function(onDone)
 			.. "sensor")
 		onDone()
 	end)
+end
+
+-- Everybody sees where a superweapon stands, and nobody but its owner and the owner's friends any other building. A
+-- gap generator hides it like the rest: the plant powers it.
+RunSuperweaponShown = function(onDone)
+	local case = "superweapon-shown"
+	TestMap.Look(SuperweaponCell)
+	if Tester.HasExplored(SuperweaponCell) then
+		TestMap.Report(case, false, "Tester had seen the ground before anything stood there")
+		return
+	end
+
+	Actor.Create("nairon", true, { Owner = Enemy, Location = SuperweaponCell })
+	Actor.Create("napowr", true, { Owner = Enemy, Location = PlainCell })
+	TestMap.WaitFor(case, function() return Tester.HasExplored(SuperweaponCell) end, LookTimeout, function()
+		if Tester.HasExplored(PlainCell) then
+			TestMap.Report(case, false, "Tester saw Enemy's plant too")
+			return
+		end
+
+		Actor.Create("gagap", true, { Owner = Enemy, Location = SuperweaponCell + CVec.New(4, 0) })
+		TestMap.WaitFor(case, function() return not Tester.HasExplored(SuperweaponCell) end, LookTimeout, function()
+			TestMap.Report(case, true, "Tester saw where Enemy's iron curtain stands until a gap generator hid it, and "
+				.. "not where its plant does")
+			onDone()
+		end, "Tester still saw where Enemy's iron curtain stands beside a gap generator")
+	end, "Tester never saw where Enemy's iron curtain stands")
 end
 
 -- The sensor shows its owner the attack orders of enemy units within its reach and no others: not those of an enemy
@@ -655,6 +688,7 @@ WorldLoaded = function()
 	TestMap.Start("psychic-reveal", {
 		"sensor-unlocks-lab",
 		"soviet-refused",
+		"superweapon-shown",
 		"reveals-orders",
 		"ignores-own-targets",
 		"ignores-harvesting",
@@ -674,6 +708,7 @@ WorldLoaded = function()
 		TestMap.RunInTurn({
 			RunSensorUnlocksLab,
 			RunSovietRefused,
+			RunSuperweaponShown,
 			RunRevealsOrders,
 			RunIgnoresOwnTargets,
 			RunIgnoresHarvesting,

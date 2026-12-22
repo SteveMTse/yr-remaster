@@ -528,7 +528,7 @@ World:
 								House: Friend
 			doomed:
 				Repeat: Always
-				Actors: DoomedA, DoomedB, DoomedLamp
+				Actors: DoomedA, DoomedB, DoomedLamp, DoomedPlant
 				Triggers:
 					doomed-die:
 						Events:

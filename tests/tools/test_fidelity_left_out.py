@@ -49,6 +49,11 @@ ini = "Warpable"
 traits = ["Erasable", "Targetable@erasable"]
 lists = ["VehicleTypes"]
 
+[[removal]]
+ini = "Capturable"
+traits = ["Capturable"]
+default = false
+
 [[weapon]]
 ini = "Burst"
 field = "Burst"
@@ -264,13 +269,25 @@ def test_a_missing_flag_leaves_a_type_its_ability(
     assert all((f.subject, f.path, f.original) == ("ttank", "Erasable", "present") for f in findings)
 
 
-def test_a_flag_that_takes_an_ability_away_asks_nothing_of_the_actor_without_it() -> None:
+@pytest.mark.parametrize(
+    "flag, ability",
+    [
+        pytest.param("Warpable=no", "Erasable", id="it-says-so"),
+        pytest.param(
+            "Warpable=no\nCapturable=no", "Capturable", id="it-says-so-though-the-row-has-a-default"
+        ),
+        pytest.param("Warpable=no", "Capturable", id="left-out-it-says-so-by-the-rows-default"),
+    ],
+)
+def test_a_flag_that_takes_an_ability_away_asks_nothing_of_the_actor_without_it(
+    flag: str, ability: str
+) -> None:
     """The comparison of what the import writes judges the removal itself."""
-    rules = parse_ini("[VehicleTypes]\n1=TTANK\n\n[TTANK]\nWarpable=no\n", "rulesmd.ini")
+    rules = parse_ini(f"[VehicleTypes]\n1=TTANK\n\n[TTANK]\n{flag}\n", "rulesmd.ini")
     findings = left_out_keys(
         rules,
         MAPPING,
-        actors={"ttank": node(Erasable=node())},
+        actors={"ttank": node(**{ability: node()})},
         weapons={},
         unit_weapons={},
         imported_actors={},
