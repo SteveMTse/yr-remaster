@@ -118,8 +118,12 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
 - [x] M5h, on `m5h-promotion`: what a unit has to destroy for each rank, what each rank brings it and
       whether it is trained come from the game's rules ([design](design/promotion.md), D-151); test map
       `promotion`; [report](reports/M5h.md)
-- [ ] The next of the values that nothing compares: how fast shots and jumpjets fly, and the plants'
-      other discounts
+- [x] M5i, on `m5i-speeds`: a factory plant discounts every kind it builds, buildings by their tab;
+      civilian buildings see a cell; a unit moves as far a tick as the original's frame
+      ([design](design/discounts.md), D-152, D-153); test map `plant`; [report](reports/M5i.md).
+      M7's and M8's mission plays must run again once it is merged
+- [ ] The next of the values that nothing compares: how a unit aims, what a hit does beside its damage,
+      the numbers of the abilities, crews by the game's own count and the Tesla coil's charge levels
 - [ ] Wenbo's two skirmishes; his notes become issues
 
 ## M4e tasks

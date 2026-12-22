@@ -18,7 +18,7 @@ committed (D-130).
 
 | Verdict | Findings |
 | --- | --- |
-| match | 12973 |
+| match | 13481 |
 | explained | 1157 |
 
 ### Explained, by the verdict each replaced
