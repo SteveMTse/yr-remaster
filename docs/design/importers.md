@@ -407,6 +407,10 @@ parser, and our tools stay dependency-free.
   flag instead of its own. The report names each trait that is gained or lost that way, though
   not a field that a trait of the building's own had from the other. Vehicles and planes have
   `Crewed` as well, which nothing reads: nobody climbs out of one of ours.
+- **Whom Tesla troopers charge** (`[[removal]]` with a `default`, D-154): a building whose
+  section doesn't say `Overpowerable` loses `ExternalCondition@CHARGED`, so no trooper's charge
+  takes. How many troopers it takes to keep it online or to charge its bolt are the engine's
+  numbers, in our rules (`docs/design/tesla-charge.md`).
 - **Buildings open to control** (`[[flag_inherit]]`): the original makes a building immune
   to psionics unless its section says otherwise, so a building of `BuildingTypes` whose
   section clears `ImmuneToPsionics` inherits `^MindControllableBuilding` under

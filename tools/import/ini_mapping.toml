@@ -423,6 +423,12 @@ ini = "RevealToAll"
 traits = ["RevealsShroud@all"]
 default = false
 
+# Whom Tesla troopers may charge: a building that isn't overpowerable takes no charge (D-154).
+[[removal]]
+ini = "Overpowerable"
+traits = ["ExternalCondition@CHARGED"]
+default = false
+
 # Who comes out of a building. A mission's map may name another for each side, and for the engineer.
 [[crew]]
 ini = "AlliedCrew"

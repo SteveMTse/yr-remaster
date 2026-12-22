@@ -98,7 +98,7 @@ keys = [
 	"ImmuneToRadiation", "ImmuneToVeins", "IsImmuneToRadiation", "TypeImmune", "TiberiumProof",
 	"InfantryAbsorb", "UnitAbsorb", "UnitReload", "UnitRepair", "SelfHealing",
 	"Infiltrate", "Spyable", "Ivan", "NeedsEngineer", "OpenTopped", "Organic", "Natural",
-	"Unnatural", "Nominal", "Overpowerable", "Powered*", "PowersUnit", "TogglePower", "Sensors",
+	"Unnatural", "Nominal", "Powered*", "PowersUnit", "TogglePower", "Sensors",
 	"SensorArray", "Repairable", "Unsellable", "Slaved", "Spawned", "MissileSpawn", "Wall", "LeaveRubble",
 	"TargetLaser", "SecretLab",
 ]

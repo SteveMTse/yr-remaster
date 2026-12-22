@@ -252,7 +252,14 @@ def test_the_committed_removals_name_the_lists_that_have_each_ability() -> None:
         "Capturable": (),
         "Crewed": (),
         "RevealToAll": (),
+        "Overpowerable": (),
     }
+
+
+def test_the_committed_mapping_lets_troopers_charge_only_an_overpowerable_building() -> None:
+    """A building whose section doesn't call it overpowerable takes no trooper's charge (D-154)."""
+    row = r.RemovalRow("Overpowerable", ("ExternalCondition@CHARGED",), default=False)
+    assert row in MAPPING.removal_rows
 
 
 _GOOD_ROW = 'ini = "A"\nfield = "B"\nconversion = "integer"\n'
