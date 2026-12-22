@@ -18,6 +18,7 @@ from output_paths import check_output_path
 from rules_from_ini import RulesImportError
 
 SENTINEL = "SENTINEL-VALUE-7731"
+NO_RULES = '{"actors": {}, "weapons": {}}'
 
 
 def fake_inputs(
@@ -35,6 +36,7 @@ def fake_inputs(
     monkeypatch.setattr(fidelity, "parse_csf", lambda data: data)
     monkeypatch.setattr(csf_to_fluent, "message_keys", lambda _table: frozenset())
     monkeypatch.setattr(fidelity, "load_mapping", lambda text: text)
+    monkeypatch.setattr(fidelity, "run_index", lambda _root, **_options: NO_RULES)
     monkeypatch.setattr(fidelity, "load_index", lambda _root, **_options: ({}, {}))
     monkeypatch.setattr(fidelity, "load_effective", lambda _root, **_options: None)
     monkeypatch.setattr(fidelity, "diff_rules", lambda *_args, **_kwargs: list(findings))
@@ -84,6 +86,10 @@ def test_the_files_and_the_mod_given_are_the_ones_compared(
     mods: list[str] = []
     inputs: list[object] = []
 
+    def index_text(_root: pathlib.Path, *, mod: str, **_options: object) -> str:
+        mods.append(mod)
+        return NO_RULES
+
     def index(_root: pathlib.Path, *, mod: str, **_options: object) -> tuple[dict[str, str], dict[str, str]]:
         mods.append(mod)
         return {}, {}
@@ -92,6 +98,7 @@ def test_the_files_and_the_mod_given_are_the_ones_compared(
         inputs.extend((rules, art))
         return []
 
+    monkeypatch.setattr(fidelity, "run_index", index_text)
     monkeypatch.setattr(fidelity, "load_index", index)
     monkeypatch.setattr(fidelity, "load_effective", lambda _root, *, mod, **_options: mods.append(mod))
     monkeypatch.setattr(fidelity, "diff_rules", diff)

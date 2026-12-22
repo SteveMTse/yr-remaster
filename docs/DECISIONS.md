@@ -1820,6 +1820,79 @@ victims stood; a brute on the water, where no soldier's locomotor lets it stand.
 Consequences: the mutation map's `swimmer-unmutated` checks it, on a patch of open water
 that `tools/testmaps/flood_map.py` floods into the map.
 
+## D-100 — A gattling's spin-up is a trait of its own, driven by its aim (2026-12-16, M4)
+Context: the original's gattlings keep a rate that rises in each frame in which the unit
+fires and falls in each frame in which it doesn't; the stage ends it reaches pick the
+weapons it fires, and an elite unit has stage ends of its own. The engine's nearest trait,
+`GrantConditionOnAttack`, counts shots and takes a level back after a delay.
+Decision: a `Gattling` trait keeps the rate in a pure class, `GattlingRate`, rises in each
+tick in which one of the unit's attacks aims at a target, neither paused nor disabled
+(its carrier's while it fires from a tank bunker), and falls in any other tick. It grants
+its condition once for each stage past the first, and each stage's armaments require
+their count. Promotion swaps the stage ends and keeps the rate; a pause holds it; a
+disabled trait drops it to zero.
+Rejected: `GrantConditionOnAttack`, whose times would follow the weapons' rates of fire
+rather than the original's frames; one armament with a `ReloadDelayMultiplier` for each
+stage, since a stage changes the whole weapon; two traits, one for each rank, which would
+start a promoted unit's rate from zero.
+Consequences: one frame is one tick, as in every other time the importer converts. Aim is
+the engine's: a target out of range, or out of the turret's arc, isn't aimed at, so the
+rate falls while the unit closes in (open question 1 of the design note).
+
+## D-101 — The importer writes a gattling's stages, armaments and weapons (2026-12-16, M4)
+Context: how many stages a gattling has, where they end, how fast its rate moves and which
+weapon each stage fires are all in Wenbo's files, which committed rules may not state.
+The stage armaments' number would state the stages' number.
+Decision: the committed rules give each gattling a ground and an air stand-in armament for
+each rank it can reach, firing two stand-in weapons of ours, and a `Gattling` trait with
+one stage. A `[[gattling]]` row of the mapping sets the trait's rates and stage ends from the
+unit's section, copies the stand-ins once for each stage with the stage's weapon and the
+stage's condition joined to theirs, and removes the stand-ins. A stage weapon that our
+rules don't define is written into the imported weapons as a weapon inheriting the
+stand-in it replaces, and the weapon rows give it the original's numbers.
+Rejected: stage armaments and weapons written by hand, which would state his numbers and
+names.
+Consequences: a checkout without the import loads, and each gattling fires its stand-ins
+there at one stage. The importer's tests build their own small INI and rules.
+
+## D-102 — Ships are repaired beside a naval yard (2026-12-16, M4)
+Context: upstream's ships and sea creatures name the naval yards in `Repairable`, which
+moves a unit onto its repair building's centre cell. A naval yard covers that cell, so a
+ship ordered there stops beside it and is never repaired, at any of the three yards
+(M4c's report).
+Decision: `^Ship`, the dolphin and the giant squid trade `Repairable` for the engine's
+`RepairableNear`, naming the three yards: a damaged ship waits within four cells of an
+allied yard while the yard repairs it at its owner's cost. A scripting property gives
+scripts the same `OrderRepair` for such units as for the others.
+Rejected: a dock in the yard, a centre cell ships may enter, which would change three
+buildings' footprints and let one ship in at a time; a trait of our own, since the
+engine's does the work, as it does for the engine's RA mod.
+Consequences: several ships can be repaired at one yard at once. Whether the original
+docks them one at a time is left for M5's comparison with it.
+
+## D-103 — A removal an actor inherits isn't imported twice (2026-12-16, M4)
+Context: the rules import writes a `-Trait:` override for each mapped actor whose section
+asks for the trait's removal and whose hand-written rules have the trait. Its index of
+those rules is resolved, so it can't tell that one mapped actor inherits another: when
+both ask for the same removal, the parent's override already takes the trait from the
+child, and the engine refuses the child's own override for a trait it no longer has, so
+the game doesn't load.
+Decision: the index command also writes each rules node's own keys, in the order in which
+the engine merges the mod's files, with the parent each Inherits key names. The import
+resolves a trait as the engine's `ResolveInherits` does, key by key: an Inherits key adds
+it if the parent still has it once the parent's own removal is merged, the trait's key
+adds it, its removal takes it. It writes a removal only for a trait the actor still has,
+and reports an actor whose section keeps a trait that an inherited removal takes, since
+an override can't give it back.
+Rejected: the parents alone, skipping a removal that an ancestor makes, which is wrong when
+the child's own key, even one that changes a field, brings the trait back; reading the
+files in Python, which would have to repeat how the engine finds them; leaving the trait in
+the parent, which would lose the original's value; writing the actor's rules without the
+actor it inherits, which would copy them.
+Consequences: the index's JSON has a third object, `own`, and the index command repeats,
+on keys, the engine's private merge of the files (tested against its cases). An index
+without it reads as before: the actor's resolved rules say whether it has the trait.
+
 ## D-130 — The committed faithfulness report gives tallies only (2026-12-16, M5)
 Context: PLAN.md's M5 asks for a rules diff and combat checks that compare our rules
 with the values the importer reads from Wenbo's files, and for a committed

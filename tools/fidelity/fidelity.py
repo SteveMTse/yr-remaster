@@ -25,7 +25,15 @@ from ini import IniError, read_ini
 from output_paths import OutputPathError, check_output_path, write_atomically
 from report import render_private, render_public
 from rules_diff import diff_rules
-from rules_from_ini import RulesImportError, buildings_drawn_from_art, load_index, load_mapping
+from rules_from_ini import (
+    RulesImportError,
+    buildings_drawn_from_art,
+    index_from_json,
+    load_index,
+    load_mapping,
+    own_keys_from_json,
+    run_index,
+)
 from sequences_from_art import SequenceImportError
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -147,7 +155,8 @@ def run_rules(args: argparse.Namespace) -> int:
         art = read_ini(args.art)
         string_keys = csf_to_fluent.message_keys(parse_csf(args.csf.read_bytes()))
         mapping = load_mapping(args.mapping.read_text(encoding="utf-8"))
-        actors, weapons = load_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
+        index_text = run_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
+        actors, weapons = index_from_json(index_text)
         loaded_actors, loaded_weapons = load_index(
             REPO_ROOT, mod=args.mod, dotnet=args.dotnet, with_imported=True
         )
@@ -163,6 +172,7 @@ def run_rules(args: argparse.Namespace) -> int:
             effective=effective,
             string_keys=string_keys,
             drawn_from_art=buildings_drawn_from_art(args.art_list.read_text(encoding="utf-8")),
+            own=own_keys_from_json(index_text),
         )
         findings = apply(findings, _explanations(args.explained))
     except (

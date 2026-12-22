@@ -75,6 +75,25 @@ _GENERAL_WEAPON_ROW_KEYS = frozenset({"prefix", "weapon"})
 _GENERAL_WEAPON_ROW_OPTIONAL = frozenset({"section", "spread", "requires_flag"})
 
 
+_GATTLING_ROW_KEYS = frozenset(
+    {
+        "flag",
+        "stages",
+        "rate_up",
+        "rate_down",
+        "stage_end",
+        "elite_stage_end",
+        "weapon",
+        "elite_weapon",
+        "trait",
+        "ground",
+        "air",
+        "elite_ground",
+        "elite_air",
+    }
+)
+
+
 class RulesImportError(ValueError):
     """The rules can't be imported: a bad mapping, index or output."""
 
@@ -133,6 +152,11 @@ class RemovalRow:
         """Whether a section that gives the flag this value, or none, takes the ability away."""
         default = not self.removes_if
         return (default if flag is None else ini_bool(flag.text, default=default)) == self.removes_if
+
+    def keeps(self, flag: IniValue) -> bool:
+        """Whether a section that gives the flag this value says that the type has the ability. A value that
+        the original can't read as a boolean says neither this nor that it has none."""
+        return ini_bool(flag.text, default=self.removes_if) != self.removes_if
 
 
 @dataclass(frozen=True)
@@ -311,6 +335,31 @@ class GeneralWeaponRow:
 
 
 @dataclass(frozen=True)
+class GattlingRow:
+    """One gattling unit's mapping row.
+
+    A unit whose INI section gives its `flag` and counts its stages under `stages`, ramping up at `rate_up`
+    and back down at `rate_down`; each stage ends at `<stage_end><n>` (and `<elite_stage_end><n>` when elite)
+    and fires the weapon named by `<weapon><...>` / `<elite_weapon><...>`. Our rules mirror it with a `trait`,
+    stand-in armaments (`ground`, `air`, `elite_ground`, `elite_air`) each copied once per stage.
+    """
+
+    flag: str
+    stages: str
+    rate_up: str
+    rate_down: str
+    stage_end: str
+    elite_stage_end: str
+    weapon: str
+    elite_weapon: str
+    trait: str
+    ground: str
+    air: str
+    elite_ground: str
+    elite_air: str
+
+
+@dataclass(frozen=True)
 class Mapping:
     """The whole mapping table: what to import and how each row converts."""
 
@@ -333,6 +382,7 @@ class Mapping:
     flag_inherit_rows: tuple[FlagInheritRow, ...] = ()
     general_rows: tuple[GeneralRow, ...] = ()
     general_weapon_rows: tuple[GeneralWeaponRow, ...] = ()
+    gattlings: tuple[GattlingRow, ...] = ()
     harmless_warhead_flags: tuple[str, ...] = ()
 
 
@@ -352,6 +402,7 @@ class ImportSummary:
     overloads: int = 0
     occupant_powers: int = 0
     inherited: int = 0
+    gattlings: int = 0
     # Actors the original discounts whose rules lack the trait that would take the discount.
     undiscounted: list[str] = field(default_factory=list)
     # Occupiers that weigh more than one soldier, each with its weight.
@@ -599,6 +650,28 @@ def _missile_rows(data: dict[str, object]) -> tuple[MissileRow, ...]:
     )
 
 
+def _gattling_rows(data: dict[str, object]) -> tuple[GattlingRow, ...]:
+    """Read the [[gattling]] table out of the mapping table."""
+    return tuple(
+        GattlingRow(
+            flag=_text(entry, "flag", where),
+            stages=_text(entry, "stages", where),
+            rate_up=_text(entry, "rate_up", where),
+            rate_down=_text(entry, "rate_down", where),
+            stage_end=_text(entry, "stage_end", where),
+            elite_stage_end=_text(entry, "elite_stage_end", where),
+            weapon=_text(entry, "weapon", where),
+            elite_weapon=_text(entry, "elite_weapon", where),
+            trait=_text(entry, "trait", where),
+            ground=_text(entry, "ground", where),
+            air=_text(entry, "air", where),
+            elite_ground=_text(entry, "elite_ground", where),
+            elite_air=_text(entry, "elite_air", where),
+        )
+        for where, entry in _entries(data, "gattling", _GATTLING_ROW_KEYS)
+    )
+
+
 def _controller_rows(data: dict[str, object]) -> tuple[ControllerRow, ...]:
     """Read the [[controller]] table out of the mapping table."""
     return tuple(
@@ -712,6 +785,7 @@ def load_mapping(text: str) -> Mapping:
         "flag_inherit",
         "general",
         "general_weapon",
+        "gattling",
         "harmless_warhead_flags",
     }
     unknown = sorted(set(parsed) - required - optional)
@@ -743,6 +817,7 @@ def load_mapping(text: str) -> Mapping:
         flag_inherit_rows=_flag_inherit_rows(parsed, known_lists),
         general_rows=_general_rows(parsed),
         general_weapon_rows=_general_weapon_rows(parsed),
+        gattlings=_gattling_rows(parsed),
         harmless_warhead_flags=(
             _names(parsed, "harmless_warhead_flags") if "harmless_warhead_flags" in parsed else ()
         ),
@@ -783,19 +858,79 @@ def _nodes(data: object, what: str) -> dict[str, Node]:
     return {key: node_from_json(value, key) for key, value in data.items()}
 
 
-def index_from_json(text: str) -> tuple[dict[str, Node], dict[str, Node]]:
-    """Parse the engine's rules index into its actor and weapon trees."""
+# Each rules node's own keys in the engine's merge order, each with the parent an Inherits key names (D-103).
+OwnKeys = dict[str, tuple[tuple[str, str | None], ...]]
+
+
+def _index_object(text: str) -> dict[str, object]:
+    """Parse the engine's index, whose top level every reader of it needs to be an object."""
     try:
         data = json.loads(text)
     except ValueError as e:
         raise RulesImportError(f"index: not JSON: {e}") from e
     if not isinstance(data, dict):
         raise RulesImportError("index: the top level must be an object")
-    if set(data) != {"actors", "weapons"}:
+    return data
+
+
+def index_from_json(text: str) -> tuple[dict[str, Node], dict[str, Node]]:
+    """Parse the engine's rules index into its actor and weapon trees."""
+    data = _index_object(text)
+    if not {"actors", "weapons"} <= set(data) <= {"actors", "weapons", "own"}:
         found = ", ".join(sorted(data)) or "nothing"
-        raise RulesImportError(f"index: expected exactly 'actors' and 'weapons', found {found}")
+        raise RulesImportError(f"index: expected 'actors' and 'weapons', and maybe 'own', found {found}")
 
     return _nodes(data["actors"], "actors"), _nodes(data["weapons"], "weapons")
+
+
+def own_keys_from_json(text: str) -> OwnKeys:
+    """Read each rules node's own keys from the engine's index; an index without them gives none."""
+    raw = _index_object(text).get("own")
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise RulesImportError("index: own must be an object")
+
+    own: OwnKeys = {}
+    for name, pairs in raw.items():
+        if not isinstance(pairs, list) or not all(_is_key_pair(pair) for pair in pairs):
+            raise RulesImportError(f"index: own/{name}: not a list of [key, parent] pairs")
+        for key, parent in pairs:
+            if _is_inherits(key) and parent is None:
+                raise RulesImportError(f"index: own/{name}: {key} names no parent")
+        own[name] = tuple((key, parent) for key, parent in pairs)
+
+    return own
+
+
+def _is_key_pair(pair: object) -> bool:
+    """Whether one item of a node's own keys is a key and its parent, or null."""
+    match pair:
+        case [str(), str() | None]:
+            return True
+    return False
+
+
+def _is_inherits(key: str) -> bool:
+    """Whether a node's key inherits another node, as the engine reads its keys."""
+    return key == "Inherits" or key.startswith("Inherits@")
+
+
+def run_index(
+    repo_root: pathlib.Path,
+    *,
+    mod: str,
+    dotnet: str,
+    with_imported: bool = False,
+    run: Runner | None = None,
+) -> str:
+    """The engine's index of the mod's merged rules, as JSON: the hand-written ones alone, which the import
+    builds on, or with the values of the last import as well."""
+    command = ["--rules-json", *(["--with-imported"] if with_imported else [])]
+    try:
+        return utility_stdout(repo_root, mod, command, dotnet=dotnet, run=run)
+    except UtilityError as error:
+        raise RulesImportError(f"index: {error}") from error
 
 
 def load_index(
@@ -806,14 +941,8 @@ def load_index(
     with_imported: bool = False,
     run: Runner | None = None,
 ) -> tuple[dict[str, Node], dict[str, Node]]:
-    """The actors and weapons of the mod's merged rules, from the engine: the hand-written ones alone, which
-    the import builds on, or with the values of the last import as well."""
-    command = ["--rules-json", *(["--with-imported"] if with_imported else [])]
-    try:
-        stdout = utility_stdout(repo_root, mod, command, dotnet=dotnet, run=run)
-    except UtilityError as error:
-        raise RulesImportError(f"index: {error}") from error
-    return index_from_json(stdout)
+    """The actors and weapons of the engine's index."""
+    return index_from_json(run_index(repo_root, mod=mod, dotnet=dotnet, with_imported=with_imported, run=run))
 
 
 def by_folded_name(nodes: dict[str, Node], what: str) -> dict[str, str]:
@@ -1026,33 +1155,97 @@ def _import_actor_weapons(
             )
 
 
+@dataclass
+class _ResolvedTraits:
+    """Whether a rules node has a trait once the import's removals are merged, found as the engine's
+    ResolveInherits finds it: in order, an Inherits key adds the trait if the parent keeps it after its own
+    removal, the trait's key adds it and its removal takes it away (D-103)."""
+
+    own: OwnKeys
+    asked: dict[str, set[str]]
+    _found: dict[tuple[str, str], bool] = field(default_factory=dict)
+    _resolving: set[tuple[str, str]] = field(default_factory=set)
+
+    def before_removal(self, name: str, trait: str) -> bool:
+        """Whether the node has the trait before the import's own removal of it, if any."""
+        found = self._found.get((name, trait))
+        if found is not None:
+            return found
+        if (name, trait) in self._resolving:
+            raise RulesImportError(f"index: {name} inherits itself")
+        keys = self.own.get(name)
+        if keys is None:
+            raise RulesImportError(f"index: no own keys for {name}")
+
+        self._resolving.add((name, trait))
+        present = False
+        for key, parent in keys:
+            if parent is not None:
+                present = self.after_removal(parent, trait) or present
+            elif key == trait:
+                present = True
+            elif key == f"-{trait}":
+                present = False
+        self._resolving.discard((name, trait))
+        self._found[(name, trait)] = present
+        return present
+
+    def after_removal(self, name: str, trait: str) -> bool:
+        """Whether the node has the trait once the import's removals are merged. Its own removal comes after
+        every hand-written key, since the import's file is merged last."""
+        return self.before_removal(name, trait) and trait not in self.asked.get(name, set())
+
+
 def _import_removals(
     rules: IniFile,
     mapping: Mapping,
     actors: dict[str, Node],
     tree: Tree,
     summary: ImportSummary,
+    *,
+    own: OwnKeys,
 ) -> None:
     """Remove each trait of a `[[removal]]` row from the mapped actors whose section gives its flag the row's
     `removes_if`.
 
     A section that lacks the flag, or gives it a value that isn't a boolean, leaves the actor as it is. The
-    removal is a `-Trait:` override, written only for a trait the actor's resolved rules have. A flag that
-    lets an actor keep an ability our rules don't give it is left unused.
+    removal is a `-Trait:` override. A flag that lets an actor keep an ability our rules don't give it is left
+    unused.
+
+    A removal is written only for a trait the actor still has once the removals of the actors it inherits are
+    merged: the engine refuses an override for a trait the actor no longer has (D-103). Without the index's
+    own keys, the actor's resolved hand-written rules say whether it has the trait.
     """
+    # Every removal is decided before any is written, since an actor's may depend on the actors it inherits.
+    decisions: list[tuple[str, IniSection, Node, str, str, bool]] = []
+    asked: dict[str, set[str]] = {}
     for actor_key, section, node in _mapped_actors(rules, mapping, actors):
         for row in mapping.removal_rows:
             flag = section.get(row.ini)
+            if flag is None:
+                continue
             removes = row.removes(flag)
-            if flag is not None and (removes or row.traits[0] in node.nodes):
+            if removes or row.traits[0] in node.nodes:
                 summary.use(section, row.ini)
-            if not removes:
+            if not (removes or row.keeps(flag)):
                 continue
             for trait in row.traits:
-                if trait in node.nodes:
-                    _child(tree, actor_key)[f"-{trait}"] = Node(None, {})
-                    summary.values += 1
-                    summary.changed += 1
+                decisions.append((actor_key, section, node, row.ini, trait, removes))
+                if removes:
+                    asked.setdefault(actor_key, set()).add(trait)
+
+    resolved = _ResolvedTraits(own, asked)
+    for actor_key, section, node, flag_key, trait, removes in decisions:
+        has = resolved.before_removal(actor_key, trait) if actor_key in own else trait in node.nodes
+        if removes and has:
+            _child(tree, actor_key)[f"-{trait}"] = Node(None, {})
+            summary.values += 1
+            summary.changed += 1
+        elif not removes and trait in node.nodes and not has:
+            summary.kept.append(
+                f"[{section.name}] {flag_key}: {actor_key} loses {trait} with a removal it inherits,"
+                " which the import can't undo"
+            )
 
 
 def _split_list(text: str) -> list[str]:
@@ -1363,13 +1556,350 @@ def _occupant_values(
     return int(count_text), amount_text
 
 
+def _stage_ends_problem(ends: list[int]) -> str | None:
+    """Why a gattling's stage ends are wrong, or None when they rise from above zero.
+
+    The same rule as the C# trait's `GattlingRate.CheckStageEnds`: at least one end, each above zero and each
+    above the one before it.
+    """
+    if not ends:
+        return "a gattling needs at least one stage"
+    previous = 0
+    for end in ends:
+        if end <= 0:
+            return "each stage end must be above zero"
+        if end <= previous:
+            return "each stage end must be above the one before"
+        previous = end
+    return None
+
+
+def _joined_condition(own: str | None, extra: str) -> str:
+    """The condition `own && extra`, parenthesised when `own` holds an `||`.
+
+    `&&` binds before `||`, so an own condition with an `||` keeps its meaning only in parentheses.
+    """
+    if own is None:
+        return extra
+    return f"({own}) && {extra}" if "||" in own else f"{own} && {extra}"
+
+
 def _occupant_condition(own: str | None, loaded: str, place: int) -> str:
     """When a carrier's power for its `place`th soldier is on: that many aboard, and its own power on."""
-    aboard = f"{loaded} >= {place}"
-    if own is None:
-        return aboard
-    # `&&` binds before `||`, so an own condition with an `||` keeps its meaning only in parentheses.
-    return f"({own}) && {aboard}" if "||" in own else f"{own} && {aboard}"
+    return _joined_condition(own, f"{loaded} >= {place}")
+
+
+@dataclass(frozen=True)
+class _GattlingStandIn:
+    """One stand-in armament of a gattling: its key and node in our rules, our weapon its `Weapon` names,
+    and for each stage the INI key that names the stage's weapon and that weapon's own section name.
+    """
+
+    key: str
+    node: Node
+    weapon_key: str
+    stages: tuple[tuple[str, str], ...]
+
+
+@dataclass(frozen=True)
+class _GattlingUnit:
+    """A gattling read whole from its INI section, ready to write.
+
+    `elite_ends` is None when the trait has no `EliteCondition` or the ends can't be read; a rate is None
+    for a key the section lacks or that can't be read.
+    """
+
+    ends: tuple[int, ...]
+    elite_ends: tuple[int, ...] | None
+    rate_up: str | None
+    rate_down: str | None
+    condition: str
+    stand_ins: tuple[_GattlingStandIn, ...]
+
+
+def _gattling_count(section: IniSection, row: GattlingRow, summary: ImportSummary) -> int | None:
+    """How many stages the section's gattling has, or None after reporting why it can't be read."""
+    value = section.get(row.stages)
+    if value is None:
+        summary.kept.append(f"[{section.name}] {row.stages}: missing")
+        return None
+    text = _read(section, row.stages, "integer", summary)
+    if text is None:
+        return None
+    if int(text) < 1:
+        summary.kept.append(
+            f"[{section.name}] {row.stages}={value.text}: a gattling needs at least one stage"
+        )
+        return None
+    return int(text)
+
+
+def _gattling_ends(
+    section: IniSection, prefix: str, count: int, summary: ImportSummary
+) -> tuple[int, ...] | None:
+    """The stage ends `<prefix>1` to `<prefix><count>`, or None after reporting why they can't be read."""
+    ends: list[int] = []
+    for n in range(1, count + 1):
+        key = f"{prefix}{n}"
+        if section.get(key) is None:
+            summary.kept.append(f"[{section.name}] {key}: missing")
+            return None
+        text = _read(section, key, "integer", summary)
+        if text is None:
+            return None
+        ends.append(int(text))
+    problem = _stage_ends_problem(ends)
+    if problem is not None:
+        summary.kept.append(f"[{section.name}] {prefix}1-{prefix}{count}: {problem}")
+        return None
+    return tuple(ends)
+
+
+def _gattling_rate(section: IniSection, key: str, summary: ImportSummary) -> str | None:
+    """One of the trait's rates, or None after reporting that the section lacks it or why it can't be read."""
+    value = section.get(key)
+    if value is None:
+        summary.kept.append(f"[{section.name}] {key}: missing, so its gattling keeps the hand-written rate")
+        return None
+    text = _read(section, key, "integer", summary)
+    if text is None:
+        return None
+    if int(text) < 0:
+        summary.kept.append(f"[{section.name}] {key}={value.text}: a rate can't be negative")
+        return None
+    return text
+
+
+def _gattling_stand_ins(
+    rules: IniFile,
+    section: IniSection,
+    row: GattlingRow,
+    node: Node,
+    *,
+    folded: dict[str, str],
+    count: int,
+    summary: ImportSummary,
+) -> tuple[_GattlingStandIn, ...] | None:
+    """The actor's stand-in armaments with each stage's weapon resolved, or None after reporting a problem."""
+    specs = (
+        (row.ground, False, True),
+        (row.air, False, False),
+        (row.elite_ground, True, True),
+        (row.elite_air, True, False),
+    )
+    stand_ins: list[_GattlingStandIn] = []
+    for arm_key, elite, ground in specs:
+        if arm_key not in node.nodes:
+            continue
+        prefix = row.elite_weapon if elite else row.weapon
+        stand_in_node = node.nodes[arm_key]
+        weapon = _current(stand_in_node, "Weapon")
+        weapon_key = folded.get(weapon.casefold()) if weapon is not None else None
+        if weapon_key is None:
+            summary.kept.append(f"[{section.name}] {arm_key}: our rules give it no weapon")
+            return None
+        stages: list[tuple[str, str]] = []
+        for n in range(1, count + 1):
+            ini_key = f"{prefix}{2 * n - 1 if ground else 2 * n}"
+            value = section.get(ini_key)
+            if value is None:
+                summary.kept.append(f"[{section.name}] {ini_key}: missing")
+                return None
+            summary.use(section, ini_key)
+            text = value.text.strip()
+            weapon_section = rules.section(text)
+            if weapon_section is None:
+                summary.kept.append(f"[{section.name}] {ini_key}={text}: no such weapon")
+                return None
+            stages.append((ini_key, weapon_section.name))
+        stand_ins.append(_GattlingStandIn(arm_key, stand_in_node, weapon_key, tuple(stages)))
+    return tuple(stand_ins)
+
+
+def _gattling_copy_weapon(
+    section: IniSection,
+    key: str,
+    name: str,
+    stand_in_weapon_key: str,
+    *,
+    folded: dict[str, str],
+    weapon_tree: Tree,
+    generated: dict[str, tuple[str, str]],
+    summary: ImportSummary,
+) -> str:
+    """The weapon a stage's copy of a stand-in fires: ours when our rules have the INI weapon `name`, else
+    a weapon generated once to inherit the stand-in's, so that it has a projectile and warheads for the
+    weapon rows to fill.
+    """
+    ours = folded.get(name.casefold())
+    if ours is not None:
+        return ours
+    first = generated.get(name.casefold())
+    if first is None:
+        weapon_tree[name] = Node(None, {"Inherits": Node(stand_in_weapon_key, {})})
+        summary.values += 1
+        summary.changed += 1
+        generated[name.casefold()] = (name, stand_in_weapon_key)
+    elif first[1] != stand_in_weapon_key:
+        summary.kept.append(
+            f"[{section.name}] {key}={name}: fires from stand-ins of two weapons; it inherits {first[1]}"
+        )
+    return name
+
+
+def _read_gattling(
+    rules: IniFile,
+    section: IniSection,
+    row: GattlingRow,
+    actor_key: str,
+    node: Node,
+    *,
+    folded: dict[str, str],
+    summary: ImportSummary,
+) -> _GattlingUnit | None:
+    """Read a mapped actor's gattling from its INI section into a unit, or None after reporting why not."""
+    count = _gattling_count(section, row, summary)
+    if count is None:
+        return None
+    ends = _gattling_ends(section, row.stage_end, count, summary)
+    if ends is None:
+        return None
+    trait_node = node.nodes[row.trait]
+    condition = _current(trait_node, "Condition")
+    if condition is None:
+        summary.kept.append(f"[{section.name}] {row.trait}: our rules give it no Condition")
+        return None
+    stand_ins = _gattling_stand_ins(rules, section, row, node, folded=folded, count=count, summary=summary)
+    if stand_ins is None:
+        return None
+    if not stand_ins:
+        summary.kept.append(f"[{section.name}] {row.flag}: our rules give {actor_key} no stand-in armaments")
+        return None
+    # Elite stage ends that can't be read leave a promoted unit on the rookie's, the rest of it imported.
+    elite_ends = None
+    if _current(trait_node, "EliteCondition") is not None:
+        elite_ends = _gattling_ends(section, row.elite_stage_end, count, summary)
+    rate_up = _gattling_rate(section, row.rate_up, summary)
+    rate_down = _gattling_rate(section, row.rate_down, summary)
+    return _GattlingUnit(ends, elite_ends, rate_up, rate_down, condition, stand_ins)
+
+
+def _write_gattling(
+    actor_key: str,
+    section: IniSection,
+    row: GattlingRow,
+    node: Node,
+    unit: _GattlingUnit,
+    *,
+    tree: Tree,
+    weapon_tree: Tree,
+    folded: dict[str, str],
+    generated: dict[str, tuple[str, str]],
+    summary: ImportSummary,
+) -> None:
+    """Write a gattling read whole: the trait's rates and stage ends, a copy of each stand-in for each
+    stage, and the stand-ins' removal.
+    """
+    trait_node = node.nodes[row.trait]
+    for field_name, text in (("RateUp", unit.rate_up), ("RateDown", unit.rate_down)):
+        if text is not None:
+            _store(tree, (actor_key, row.trait, field_name), text, _current(trait_node, field_name), summary)
+    _store(
+        tree,
+        (actor_key, row.trait, "Stages"),
+        ", ".join(str(end) for end in unit.ends),
+        _current(trait_node, "Stages"),
+        summary,
+    )
+    if unit.elite_ends is not None:
+        _store(
+            tree,
+            (actor_key, row.trait, "EliteStages"),
+            ", ".join(str(end) for end in unit.elite_ends),
+            _current(trait_node, "EliteStages"),
+            summary,
+        )
+    for stand_in in unit.stand_ins:
+        own = _current(stand_in.node, "RequiresCondition")
+        for n, (ini_key, text) in enumerate(stand_in.stages, 1):
+            trait = f"{stand_in.key}-{n}"
+            # The index gives every field of an armament a value.
+            for key, child in stand_in.node.nodes.items():
+                if key not in ("Weapon", "RequiresCondition") and child.value is not None:
+                    _store(tree, (actor_key, trait, key), child.value, None, summary)
+            weapon = _gattling_copy_weapon(
+                section,
+                ini_key,
+                text,
+                stand_in.weapon_key,
+                folded=folded,
+                weapon_tree=weapon_tree,
+                generated=generated,
+                summary=summary,
+            )
+            _store(tree, (actor_key, trait, "Weapon"), weapon, None, summary)
+            _store(
+                tree,
+                (actor_key, trait, "RequiresCondition"),
+                _joined_condition(own, f"{unit.condition} == {n - 1}"),
+                None,
+                summary,
+            )
+        _child(tree, actor_key)[f"-{stand_in.key}"] = Node(None, {})
+        summary.values += 1
+        summary.changed += 1
+    summary.gattlings += 1
+
+
+def _import_gattlings(
+    rules: IniFile,
+    mapping: Mapping,
+    actors: dict[str, Node],
+    weapons: dict[str, Node],
+    summary: ImportSummary,
+    *,
+    actor_tree: Tree,
+    weapon_tree: Tree,
+) -> dict[str, tuple[str, str]]:
+    """Import the gattling of each mapped actor whose section gives the row's flag (D-101).
+
+    Writes the trait's rates and stage ends and, for each stage, a copy of each stand-in armament that fires
+    the stage's weapon while the trait's condition counts the stage, and removes the stand-ins. Returns the
+    weapons it generated for stage weapons our rules don't define, by the INI weapon's folded name: the key
+    each was written under and the stand-in weapon it inherits, which `_import_weapons` fills from the INI
+    weapon as one of ours.
+    """
+    folded = by_folded_name(weapons, "weapon")
+    generated: dict[str, tuple[str, str]] = {}
+    for actor_key, section, node in _mapped_actors(rules, mapping, actors):
+        for row in mapping.gattlings:
+            flag = section.get(row.flag)
+            if flag is None:
+                continue
+            is_gattling = ini_bool(flag.text, default=False)
+            if is_gattling or row.trait not in node.nodes:
+                summary.use(section, row.flag)
+            if not is_gattling:
+                continue
+            if row.trait not in node.nodes:
+                summary.kept.append(f"[{section.name}] {row.flag}: our rules give {actor_key} no {row.trait}")
+                continue
+            unit = _read_gattling(rules, section, row, actor_key, node, folded=folded, summary=summary)
+            if unit is None:
+                continue
+            _write_gattling(
+                actor_key,
+                section,
+                row,
+                node,
+                unit,
+                tree=actor_tree,
+                weapon_tree=weapon_tree,
+                folded=folded,
+                generated=generated,
+                summary=summary,
+            )
+    return generated
 
 
 def _import_flag_inherits(
@@ -1989,20 +2519,30 @@ def _import_weapons(
     summary: ImportSummary,
     *,
     string_keys: frozenset[str],
+    generated: dict[str, tuple[str, str]],
 ) -> None:
-    """Import the mapped weapon fields and their damage warheads into `tree`."""
+    """Import the mapped weapon fields and their damage warheads into `tree`.
+
+    A section that names no weapon of ours but one a gattling's import generated is imported as one of ours,
+    with the values of the stand-in weapon it inherits as the ones it replaces.
+    """
     folded = by_folded_name(weapons, "weapon")
     for section in rules.sections():
         warhead = section.get("Warhead")
         if warhead is None:
             continue
 
-        weapon_key = folded.get(section.name.casefold())
-        if weapon_key is None:
+        low = section.name.casefold()
+        weapon_key = folded.get(low)
+        if weapon_key is not None:
+            node = weapons[weapon_key]
+        elif low in generated:
+            weapon_key, stand_in_key = generated[low]
+            node = weapons[stand_in_key]
+        else:
             summary.unmatched_weapons += 1
             continue
 
-        node = weapons[weapon_key]
         summary.weapons += 1
         for row in mapping.weapon_rows:
             _import_row(
@@ -2370,17 +2910,21 @@ def import_rules(
     actors: dict[str, Node],
     weapons: dict[str, Node],
     string_keys: frozenset[str],
+    *,
+    own: OwnKeys | None = None,
 ) -> tuple[Tree, Tree, ImportSummary]:
     """Import the mapped values of `rules` into an actor tree and a weapon tree.
 
-    `string_keys` are the keys of the imported string table's messages, which string labels may name.
+    `string_keys` are the keys of the imported string table's messages, which string labels may name. `own`
+    gives each rules node's own keys in the engine's merge order, so that a removal is written only for a
+    trait the actor still has (D-103).
     """
     actor_tree: Tree = {}
     weapon_tree: Tree = {}
     summary = ImportSummary()
     _import_actors(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     _import_actor_weapons(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
-    _import_removals(rules, mapping, actors, actor_tree, summary)
+    _import_removals(rules, mapping, actors, actor_tree, summary, own=own or {})
     controllers = _import_controllers(rules, mapping, actors, actor_tree, summary)
     _import_overloads(rules, mapping, actors, actor_tree, summary, controllers=controllers)
     _import_flag_inherits(rules, mapping, actors, actor_tree, summary)
@@ -2390,7 +2934,12 @@ def import_rules(
     _import_occupant_powers(rules, mapping, actors, actor_tree, summary)
     _import_powers(rules, mapping, actors, actor_tree, summary, string_keys=string_keys)
     _import_bonus(rules, mapping, actors, actor_tree, summary)
-    _import_weapons(rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys)
+    generated = _import_gattlings(
+        rules, mapping, actors, weapons, summary, actor_tree=actor_tree, weapon_tree=weapon_tree
+    )
+    _import_weapons(
+        rules, mapping, weapons, weapon_tree, summary, string_keys=string_keys, generated=generated
+    )
     _import_missiles(
         rules,
         mapping,
@@ -2498,11 +3047,13 @@ def main(argv: list[str] | None = None) -> int:
         string_keys = csf_to_fluent.message_keys(parse_csf(args.csf.read_bytes()))
         mapping = load_mapping(args.mapping.read_text(encoding="utf-8"))
         if args.index is None:
-            actors, weapons = load_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
+            index_text = run_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
         else:
-            actors, weapons = index_from_json(args.index.read_text(encoding="utf-8"))
+            index_text = args.index.read_text(encoding="utf-8")
+        actors, weapons = index_from_json(index_text)
+        own = own_keys_from_json(index_text)
 
-        actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys)
+        actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys, own=own)
         drawn = buildings_drawn_from_art(args.art_list.read_text(encoding="utf-8"))
         import_footprints(rules, art, actors, actor_tree, summary, drawn_from_art=drawn)
         rules_text = render(actor_tree)
@@ -2531,7 +3082,10 @@ def main(argv: list[str] | None = None) -> int:
         f"{summary.powers} buildings' powers, {summary.discounted} actors' discounts "
         f"and {summary.footprints} buildings' sizes"
     )
-    print(f"{summary.spawners} spawners' loads and {summary.missiles} missiles' flights")
+    print(
+        f"{summary.spawners} spawners' loads, {summary.missiles} missiles' flights"
+        f" and {summary.gattlings} gattlings' stages"
+    )
     print(
         f"{summary.controllers} controllers' holds, {summary.overloads} controllers' overloads "
         f"and {summary.inherited} templates that flags give"

@@ -149,6 +149,7 @@ def test_diff_rules_runs_the_import_and_every_check() -> None:
         effective=effective,
         string_keys=frozenset(),
         drawn_from_art={},
+        own={},
     )
     assert [(f.verdict, f.subject, f.path, f.key) for f in findings] == [
         (Verdict.MATCH, "tsoldier", "Health.HP", ""),
@@ -170,4 +171,99 @@ def test_diff_rules_runs_the_import_and_every_check() -> None:
         (Verdict.UNMATCHED, "TGHOST", "", ""),
         (Verdict.UNMATCHED, "TCANNON", "", "Warhead"),
         (Verdict.UNCONVERTED, "TPLANT", "", "Strength"),
+    ]
+
+
+GATTLING_ROWS = """\
+actor_lists = ["InfantryTypes"]
+damage_warheads = ["SpreadDamage"]
+
+[[weapon]]
+ini = "ROF"
+field = "ReloadDelay"
+conversion = "integer"
+
+[[weapon]]
+ini = "Range"
+field = "Range"
+conversion = "cells"
+
+[[gattling]]
+flag = "IsGattling"
+stages = "WeaponStages"
+rate_up = "RateUp"
+rate_down = "RateDown"
+stage_end = "Stage"
+elite_stage_end = "EliteStage"
+weapon = "Weapon"
+elite_weapon = "EliteWeapon"
+trait = "Gattling"
+ground = "Armament@primary"
+air = "Armament@antiair"
+elite_ground = "Armament@elite"
+elite_air = "Armament@antiair-elite"
+"""
+
+
+def test_a_weapon_the_import_makes_counts_as_ours() -> None:
+    """A gattling's stage weapon that our rules lack inherits its stand-in's: it isn't unmatched, and the
+    range it keeps from the stand-in, which its section leaves out, is found."""
+    game_rules = parse_ini(
+        "[InfantryTypes]\n1=TSPIN\n\n[TSPIN]\nIsGattling=yes\nWeaponStages=1\nStage1=10\nWeapon1=TSTAGE\n\n"
+        "[TSTAGE]\nROF=20\nWarhead=TAP\n\n[TOTHER]\nROF=30\nWarhead=TAP\n\n[TAP]\n",
+        "rulesmd.ini",
+    )
+    trait = branch(Condition=leaf("spin"), Stages=leaf("100"), RateUp=leaf("1"), RateDown=leaf("1"))
+    stand_in = {"Armament@primary": branch(Weapon=leaf("tstandin"))}
+    actors = {"tspin": branch(Gattling=trait, **stand_in)}
+    weapons = {"tstandin": branch(Range=leaf("6c0"))}
+    stage_armament = {"Weapon": "tstage", "RequiresCondition": "spin == 0"}
+    effective = EffectiveRules(
+        actors={"tspin": {"Gattling": {"Stages": "10"}, "Armament@primary-1": dict(stage_armament)}},
+        weapons={"tstage": EffectiveWeapon(fields={"ReloadDelay": "20", "Range": "6c0"}, warheads={})},
+    )
+    findings = diff_rules(
+        game_rules,
+        parse_ini("", "artmd.ini"),
+        load_mapping(GATTLING_ROWS),
+        actors=actors,
+        weapons=weapons,
+        loaded_actors=actors,
+        loaded_weapons={**weapons, "TSTAGE": branch(Range=leaf("6c0"), ReloadDelay=leaf("20"))},
+        effective=effective,
+        string_keys=frozenset(),
+        drawn_from_art={},
+        own={},
+    )
+    of_weapons = [f for f in findings if f.subject in ("TSTAGE", "TOTHER")]
+    assert [(f.verdict, f.subject, f.path, f.key) for f in of_weapons] == [
+        (Verdict.MATCH, "TSTAGE", "ReloadDelay", ""),
+        (Verdict.LEFT_OUT, "TSTAGE", "Range", "Range"),
+        (Verdict.UNAPPLIED, "TSTAGE", "SpreadDamage.Versus", "Warhead"),
+        (Verdict.UNMATCHED, "TOTHER", "", "Warhead"),
+    ]
+
+
+def test_a_removal_our_actor_inherits_is_compared_where_the_import_writes_it() -> None:
+    """The import writes no removal for a trait that the actor has lost already (D-103)."""
+    mapping = load_mapping(
+        'actor_lists = ["BuildingTypes"]\ndamage_warheads = ["SpreadDamage"]\n\n'
+        '[[removal]]\nini = "BaseNormal"\ntraits = ["GivesArea"]\nlists = ["BuildingTypes"]\n'
+    )
+    actors = {name: branch(GivesArea=branch()) for name in ("tbase", "tyard")}
+    findings = diff_rules(
+        parse_ini("[BuildingTypes]\n1=TBASE\n2=TYARD\n\n[TBASE]\nBaseNormal=no\n\n[TYARD]\nBaseNormal=no\n"),
+        parse_ini("", "artmd.ini"),
+        mapping,
+        actors=actors,
+        weapons={},
+        loaded_actors={name: branch() for name in actors},
+        loaded_weapons={},
+        effective=EffectiveRules(actors={name: {} for name in actors}, weapons={}),
+        string_keys=frozenset(),
+        drawn_from_art={},
+        own={"tbase": (("GivesArea", None),), "tyard": (("Inherits", "tbase"),)},
+    )
+    assert findings == [
+        Finding(Verdict.MATCH, subject="tbase", path="-GivesArea", ours="absent", original="removed")
     ]

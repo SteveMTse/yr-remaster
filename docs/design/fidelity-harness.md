@@ -102,7 +102,8 @@ gone and `overridden` when it remains; a removed field can't be seen, since it l
 The importer records a key (`ImportSummary.use`) where it takes it into account: it wrote what the key
 says, found that our rules say it already, or reported why it couldn't. Each other key of a section the
 diff answers for is a finding: `unapplied` where a row of the mapping reads it in that kind of section,
-since our rules then lack the trait or the warhead it goes to, and `unmapped` where none does.
+since our rules then lack the trait or the warhead it goes to, and `unmapped` where none does. A key that a
+row names by its start, a gattling's `Stage1` and so on, is one that the row reads.
 
 Rejected: a list of the keys the importer reads, kept beside its code, which was tried first. It called
 a key read whatever became of it, so a type's power, a removal's flag or a weapon's whole warhead could
@@ -137,9 +138,9 @@ one reason covers. An entry that names only its verdict is refused, since it wou
 nobody has looked at. A key may be a pattern, `*` standing for any text, and matches ignoring case, as
 the diff counts keys. A key of `*` or a path of `.*` alone is refused too, as it names every one. The
 committed families take no key that a row of the mapping reads, nor two of them the same one, which
-tests check: were the row to go, the family would hide it. Three keys that the import reads for a few
-types only (`Image`, `Primary` and a weapon's `Speed`) have a family for the rest, whose reason says
-what it reads them for.
+tests check: were the row to go, the family would hide it. The keys that the import reads for a few
+types only (`Image`, `Primary`, the numbered weapons of a gattling's stages and a weapon's `Speed`) have a
+family for the rest, whose reason says what it reads them for.
 
 A committed reason says what in our rules stands for a family's keys, not that the two agree: nothing
 compares a key that no row reads. Where they are to be compared or imported, it names the part of M5
@@ -163,7 +164,7 @@ The diff answers for four kinds of section of the game's rules:
 - the section of each type in `InfantryTypes`, `VehicleTypes`, `AircraftTypes` and `BuildingTypes`
   that has an actor of ours;
 - the section of each support power such a building names;
-- the section of each weapon of ours;
+- the section of each weapon of ours, the ones that the import makes for a gattling's stages included;
 - the section of the warhead such a weapon names.
 
 ### What it doesn't cover
@@ -195,7 +196,7 @@ tools/fidelity/
                     same_members(members, text) -> bool
   findings.py       Verdict (enum), Finding (dataclass: public and private fields), Finding.public()
   rules_diff.py     diff_rules(rules, art, mapping, *, actors, weapons, loaded_actors, loaded_weapons,
-                    effective, string_keys, drawn_from_art) -> list[Finding]
+                    effective, string_keys, drawn_from_art, own) -> list[Finding]
   compare.py        diff_actor_tree(tree, effective), diff_weapon_tree(tree, effective) -> list[Finding]
   unused.py         unused_keys(rules, mapping, *, actors, weapons, used) -> list[Finding]
   left_out.py       left_out_keys(rules, mapping, *, actors, weapons, loaded_actors, loaded_weapons,

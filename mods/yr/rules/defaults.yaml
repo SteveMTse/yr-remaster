@@ -161,11 +161,14 @@ ccomand:
 		TargetTypes: Infestable
 		RequiresCondition: !infested && !parachute && !chronodisable
 
+# A ship is repaired beside a naval yard, any of the three sides', since it can't reach the yard's centre, where
+# upstream's Repairable would take it (D-102).
 ^Ship:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
 	Inherits@erasable: ^Erasable
-	# The Yuri naval yard repairs ships as the other two do; upstream's list names only those two.
-	Repairable:
+	-Repairable:
+	RepairableNear:
+		Voice: Move
 		RepairActors: gayard, nayard, yayard
 
 # The original counts these among its vehicles too, so its plant discounts them, though upstream builds the Kirov and
@@ -179,13 +182,17 @@ shad:
 
 dlph:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
-	# The dolphin and the giant squid name the yards that repair them themselves.
-	Repairable:
+	# The dolphin and the giant squid name the yards that repair them themselves, and are repaired as ships are.
+	-Repairable:
+	RepairableNear:
+		Voice: Move
 		RepairActors: gayard, nayard, yayard
 
 sqd:
 	Inherits@industrialplant: ^IndustrialPlantDiscount
-	Repairable:
+	-Repairable:
+	RepairableNear:
+		Voice: Move
 		RepairActors: gayard, nayard, yayard
 
 # A force shield leaves the buildings under it unharmed for a while and tints them blue. Only buildings can take it,

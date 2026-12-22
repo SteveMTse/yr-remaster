@@ -16,7 +16,7 @@ from findings import Finding, Verdict
 from ini import IniFile
 from left_out import left_out_keys
 from miniyaml import Node
-from rules_from_ini import Mapping, by_folded_name, import_footprints, import_rules, listed_types
+from rules_from_ini import Mapping, OwnKeys, by_folded_name, import_footprints, import_rules, listed_types
 from unused import WARHEAD_KEY, undiscounted, unused_keys
 
 # One entry of the importer's summary: `[Section] Key=...` or `[Section] Key: ...`, `[Section]` followed by
@@ -36,17 +36,21 @@ def diff_rules(
     effective: EffectiveRules,
     string_keys: frozenset[str],
     drawn_from_art: dict[str, str],
+    own: OwnKeys,
 ) -> list[Finding]:
     """Every finding of the rules diff.
 
     The import runs in-process (`import_rules` and `import_footprints`, which takes `drawn_from_art` as the
-    importer's `--art-list` gives it) on our hand-written rules, `actors` and `weapons`, and its trees are
-    compared with `effective`. Then come the keys the sections leave out, looked up in the `loaded` rules,
-    which have the import merged in; the keys the import left unused; the types it found no discount trait
-    on; the types and weapons without one of ours; and the values it couldn't convert.
+    importer's `--art-list` gives it) on our hand-written rules, `actors` and `weapons`, with the order in
+    which the engine merged their keys, `own`, and its trees are compared with `effective`. Then come the
+    keys the sections leave out, looked up in the `loaded` rules, which have the import merged in; the keys
+    the import left unused; the types it found no discount trait on; the types and weapons without one of
+    ours; and the values it couldn't convert. A weapon that the import makes, as it does for a gattling's
+    stage, counts as ours from there on.
     """
-    actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys)
+    actor_tree, weapon_tree, summary = import_rules(rules, mapping, actors, weapons, string_keys, own=own)
     import_footprints(rules, art, actors, actor_tree, summary, drawn_from_art=drawn_from_art)
+    weapons = {**weapon_tree, **weapons}
 
     findings = diff_actor_tree(actor_tree, effective)
     findings += diff_weapon_tree(weapon_tree, effective)

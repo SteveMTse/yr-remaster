@@ -9,6 +9,7 @@ our rules then lack the place it goes to, and `unmapped` when none does.
 
 from __future__ import annotations
 
+import string
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
@@ -34,15 +35,25 @@ class _Targets:
 
     def __init__(self) -> None:
         self._places: dict[str, list[str]] = {}
+        self._numbered: dict[str, str] = {}
 
     def add(self, key: str, *places: str) -> None:
         """Note that the mapping sends `key` to `places`, each once."""
         known = self._places.setdefault(key.casefold(), [])
         known += [place for place in places if place not in known]
 
+    def add_numbered(self, prefix: str, place: str) -> None:
+        """Note that the mapping sends each key made of `prefix` and a number to `place`."""
+        self._numbered[prefix.casefold()] = place
+
     def of(self, key: str) -> str:
         """The places of `key`, joined by " or ", or nothing when no row reads it."""
-        return " or ".join(self._places.get(key.casefold(), []))
+        folded = key.casefold()
+        places = self._places.get(folded)
+        if places is not None:
+            return " or ".join(places)
+        prefix = folded.rstrip(string.digits)
+        return "" if prefix == folded else self._numbered.get(prefix, "")
 
 
 @dataclass(frozen=True)
@@ -197,6 +208,14 @@ def _actor_targets(mapping: Mapping) -> _Targets:
     for power in mapping.power_rows:
         for key in _POWER_KEYS:
             targets.add(key, *power.traits)
+    # The keys that name a gattling's weapons are left out, since other units name theirs with the same ones.
+    for gattling in mapping.gattlings:
+        targets.add(gattling.flag, gattling.trait)
+        targets.add(gattling.stages, f"{gattling.trait}.Stages")
+        targets.add(gattling.rate_up, f"{gattling.trait}.RateUp")
+        targets.add(gattling.rate_down, f"{gattling.trait}.RateDown")
+        targets.add_numbered(gattling.stage_end, f"{gattling.trait}.Stages")
+        targets.add_numbered(gattling.elite_stage_end, f"{gattling.trait}.EliteStages")
     return targets
 
 

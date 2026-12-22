@@ -377,6 +377,76 @@ def test_a_section_two_types_share_counts_once() -> None:
     assert unmapped(unused(ini, mapping_of(POWERS), actors)) == [(POWER_SECTIONS, "Action", 1)]
 
 
+GATTLING = """\
+[[gattling]]
+flag = "IsGattling"
+stages = "WeaponStages"
+rate_up = "RateUp"
+rate_down = "RateDown"
+stage_end = "Stage"
+elite_stage_end = "EliteStage"
+weapon = "Weapon"
+elite_weapon = "EliteWeapon"
+trait = "Gattling"
+ground = "Armament@primary"
+air = "Armament@antiair"
+elite_ground = "Armament@elite"
+elite_air = "Armament@antiair-elite"
+"""
+GATTLING_INI = (
+    "[VehicleTypes]\n1=TSPIN\n\n[TSPIN]\nIsGattling=yes\nWeaponStages=1\nRateUp=2\nRateDown=3\nStage1=10\n"
+    "EliteStage1=8\nWeapon1=TGUN\nEliteWeapon1=TGUN\n\n[TGUN]\nROF=9\nWarhead=TAP\n\n[TAP]\n"
+)
+
+
+def spinning(**armaments: str) -> Node:
+    """A gattling of ours that its rules promote, with the stand-in armaments given, each by its weapon."""
+    trait = branch(Condition=branch("spin"), Stages=branch("100"), EliteCondition=branch("elite"))
+    stand_ins = {f"Armament@{name}": branch(Weapon=branch(weapon)) for name, weapon in armaments.items()}
+    return branch(Gattling=trait, **stand_ins)
+
+
+def unused_of_gattling(ini: str, ours: Node) -> list[Finding]:
+    weapons = {"tgun": weapon(Dam="SpreadDamage")}
+    return unused(ini, mapping_of(WEAPON_ROWS + GATTLING), {"tspin": ours}, weapons)
+
+
+def test_a_gattlings_keys_are_used_up_by_the_trait_and_its_stand_ins() -> None:
+    findings = unused_of_gattling(GATTLING_INI, spinning(primary="tgun", elite="tgun"))
+    assert (unapplied(findings), unmapped(findings)) == ([], [])
+
+
+def test_a_stage_weapon_without_a_stand_in_of_ours_is_unmapped() -> None:
+    """Other units name their weapons with the same keys, so these belong to the weapons' family."""
+    findings = unused_of_gattling(GATTLING_INI, spinning(primary="tgun"))
+    assert (unapplied(findings), unmapped(findings)) == ([], [(ACTOR_SECTIONS, "EliteWeapon1", 1)])
+
+
+def test_a_gattling_whose_actor_lacks_the_trait_is_unapplied_at_each_of_its_fields() -> None:
+    """The import reports the flag itself, so that one counts as used."""
+    findings = unused_of_gattling(GATTLING_INI, branch())
+    assert unapplied(findings) == [
+        ("tspin", "Gattling.Stages", "WeaponStages"),
+        ("tspin", "Gattling.RateUp", "RateUp"),
+        ("tspin", "Gattling.RateDown", "RateDown"),
+        ("tspin", "Gattling.Stages", "Stage1"),
+        ("tspin", "Gattling.EliteStages", "EliteStage1"),
+    ]
+    assert unmapped(findings) == [(ACTOR_SECTIONS, "EliteWeapon1", 1), (ACTOR_SECTIONS, "Weapon1", 1)]
+
+
+@pytest.mark.parametrize(
+    "ours, expected",
+    [
+        pytest.param(branch(), [], id="nor-do-our-rules"),
+        pytest.param(spinning(primary="tgun"), [("tspin", "Gattling", "IsGattling")], id="but-our-rules-do"),
+    ],
+)
+def test_a_section_that_calls_its_type_no_gattling(ours: Node, expected: list[tuple[str, str, str]]) -> None:
+    ini = "[VehicleTypes]\n1=TSPIN\n\n[TSPIN]\nIsGattling=no\n"
+    assert unapplied(unused_of_gattling(ini, ours)) == expected
+
+
 DISCOUNT = (
     '[[cost_bonus]]\nini = "UnitsCostBonus"\nlist = "VehicleTypes"\n'
     'trait = "ProductionCostMultiplier@plant"\nfield = "Multiplier"\nconversion = "percent"\n'

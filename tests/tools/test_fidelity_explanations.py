@@ -300,6 +300,9 @@ def mapped_keys(mapping: Mapping) -> dict[str, set[str]]:
     actors |= {row.ini for row in mapping.removal_rows} | {row.ini for row in mapping.flag_inherit_rows}
     actors |= {key for row in mapping.spawner_rows for key in (row.type_key, row.count_key)}
     actors |= {key for row in mapping.occupant_power_rows for key in (row.count, row.amount)}
+    for row in mapping.gattlings:
+        actors |= {row.flag, row.stages, row.rate_up, row.rate_down}
+        actors |= {f"{prefix}1" for prefix in (row.stage_end, row.elite_stage_end)}
     weapons = {row.ini for row in (*mapping.weapon_rows, *mapping.damage_warhead_rows)}
     return {
         ACTOR_SECTIONS: actors | {"SuperWeapon", "SuperWeapon2", "FactoryPlant"},
@@ -324,10 +327,18 @@ def test_no_committed_family_covers_a_key_the_import_reads() -> None:
 
 
 @pytest.mark.parametrize(
-    "kind, key", [(ACTOR_SECTIONS, "Image"), (ACTOR_SECTIONS, "Primary"), (WEAPON_SECTIONS, "Speed")]
+    "kind, key",
+    [
+        (ACTOR_SECTIONS, "Image"),
+        (ACTOR_SECTIONS, "Primary"),
+        (ACTOR_SECTIONS, "Weapon1"),
+        (ACTOR_SECTIONS, "Weapon6"),
+        (ACTOR_SECTIONS, "EliteWeapon1"),
+        (WEAPON_SECTIONS, "Speed"),
+    ],
 )
 def test_a_family_with_a_key_the_import_reads_for_some_types_says_for_which(kind: str, key: str) -> None:
-    """Three keys have a family though the import reads them, each for one purpose that few types have."""
+    """These keys have a family though the import reads them, each for one purpose that few types have."""
     (reason,) = committed_reasons(kind, key)
     assert "The import reads" in reason
 

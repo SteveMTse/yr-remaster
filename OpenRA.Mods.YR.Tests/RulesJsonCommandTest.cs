@@ -12,6 +12,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using NUnit.Framework;
 using OpenRA.Mods.YR.UtilityCommands;
@@ -30,7 +31,8 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			using var stream = new MemoryStream();
 			using (var writer = new Utf8JsonWriter(stream))
-				RulesJsonCommand.WriteJson(rules, weapons, writer);
+				RulesJsonCommand.WriteJson(
+					rules, weapons, Array.Empty<KeyValuePair<string, KeyValuePair<string, string>[]>>(), writer);
 
 			return JsonDocument.Parse(stream.ToArray()).RootElement.Clone();
 		}
@@ -163,6 +165,90 @@ namespace OpenRA.Mods.YR.Tests
 
 			Assert.That(Value(actors, "a", "Health", "HP"), Is.EqualTo("1"));
 			Assert.That(Value(actors, "A", "Health", "HP"), Is.EqualTo("2"));
+		}
+
+		static List<KeyValuePair<string, KeyValuePair<string, string>[]>> OwnOf(params string[] files)
+		{
+			var sources = new List<IReadOnlyCollection<MiniYamlNode>>();
+			for (var i = 0; i < files.Length; i++)
+				sources.Add(MiniYaml.FromString(files[i], $"file{i}.yaml"));
+
+			return RulesJsonCommand.OwnKeys(sources).ToList();
+		}
+
+		static string Keys(KeyValuePair<string, string>[] keys)
+		{
+			return string.Join(", ", keys.Select(k => k.Value == null ? k.Key : $"{k.Key}={k.Value}"));
+		}
+
+		[Test]
+		public void OwnKeysAreEachNodesKeysInOrder()
+		{
+			var own = OwnOf("tank:\n\tInherits: ^Unit\n\tInherits@auto: ^Auto\n\tHealth:\n\t\tHP: 2\n");
+
+			Assert.That(own, Has.Count.EqualTo(1));
+			Assert.That(own[0].Key, Is.EqualTo("tank"));
+			Assert.That(Keys(own[0].Value), Is.EqualTo("Inherits=^Unit, Inherits@auto=^Auto, Health"));
+		}
+
+		[Test]
+		public void ALaterFileMergesAKeyInPlace()
+		{
+			var own = OwnOf("a:\n\tInherits: b\n\tHealth:\n", "a:\n\tArmor:\n\tInherits: c\n");
+
+			Assert.That(own, Has.Count.EqualTo(1));
+			Assert.That(own[0].Key, Is.EqualTo("a"));
+			Assert.That(Keys(own[0].Value), Is.EqualTo("Inherits=c, Health, Armor"));
+		}
+
+		[Test]
+		public void ARemovalIsKeptAndAKeyAfterItAppended()
+		{
+			var own = OwnOf("a:\n\tHealth:\n", "a:\n\t-Health:\n\tHealth:\n");
+
+			Assert.That(own, Has.Count.EqualTo(1));
+			Assert.That(Keys(own[0].Value), Is.EqualTo("Health, -Health, Health"));
+		}
+
+		[Test]
+		public void ADuplicateNodeInOneFileMergesIntoTheFirst()
+		{
+			var own = OwnOf("a:\n\tHealth:\nb:\n\tArmor:\na:\n\tInherits: c\n");
+
+			Assert.That(own, Has.Count.EqualTo(2));
+			Assert.That(own[0].Key, Is.EqualTo("a"));
+			Assert.That(Keys(own[0].Value), Is.EqualTo("Health, Inherits=c"));
+			Assert.That(own[1].Key, Is.EqualTo("b"));
+		}
+
+		[Test]
+		public void ARemovedNodeKeepsItsKeys()
+		{
+			var own = OwnOf("a:\n\tInherits: b\n", "-a:\n");
+
+			Assert.That(own, Has.Count.EqualTo(1));
+			Assert.That(own[0].Key, Is.EqualTo("a"));
+			Assert.That(Keys(own[0].Value), Is.EqualTo("Inherits=b"));
+		}
+
+		[Test]
+		public void WriteJsonWritesTheOwnKeys()
+		{
+			var own = OwnOf("tank:\n\tInherits: ^Unit\n\tHealth:\n");
+
+			using var stream = new MemoryStream();
+			using (var writer = new Utf8JsonWriter(stream))
+				RulesJsonCommand.WriteJson(new List<MiniYamlNode>(), new List<MiniYamlNode>(), own, writer);
+
+			var json = JsonDocument.Parse(stream.ToArray()).RootElement.Clone();
+			var tank = json.GetProperty("own").GetProperty("tank");
+
+			Assert.That(tank.ValueKind, Is.EqualTo(JsonValueKind.Array));
+			Assert.That(tank.GetArrayLength(), Is.EqualTo(2));
+			Assert.That(tank[0][0].GetString(), Is.EqualTo("Inherits"));
+			Assert.That(tank[0][1].GetString(), Is.EqualTo("^Unit"));
+			Assert.That(tank[1][0].GetString(), Is.EqualTo("Health"));
+			Assert.That(tank[1][1].ValueKind, Is.EqualTo(JsonValueKind.Null));
 		}
 	}
 }

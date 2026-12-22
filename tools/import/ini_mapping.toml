@@ -576,6 +576,26 @@ field = "SearchFromProcRadius"
 conversion = "integer"
 with_trait = "SlaveChild"
 
+# M4f: a gattling's stages (D-101, docs/design/gattling.md). A unit whose section sets the flag gets the trait's
+# rates and stage ends, and for each stage a copy of each stand-in armament our rules give it, firing that stage's
+# weapon: Weapon(2N - 1) at the ground and Weapon(2N) at the air for stage N, the elite stand-ins the elite weapons.
+# A copy's condition joins the stand-in's with the stage's, and the stand-ins go. A stage weapon our rules lack is
+# written as one that inherits its stand-in's weapon, which the [[weapon]] rows then give the original's numbers.
+[[gattling]]
+flag = "IsGattling"
+stages = "WeaponStages"
+rate_up = "RateUp"
+rate_down = "RateDown"
+stage_end = "Stage"
+elite_stage_end = "EliteStage"
+weapon = "Weapon"
+elite_weapon = "EliteWeapon"
+trait = "Gattling"
+ground = "Armament@primary"
+air = "Armament@antiair"
+elite_ground = "Armament@elite"
+elite_air = "Armament@antiair-elite"
+
 # M4e: genetic mutation, the brute and the psychic sensor (docs/design/genetic-mutation.md,
 # docs/design/brute.md, docs/design/psychic-reveal.md).
 
