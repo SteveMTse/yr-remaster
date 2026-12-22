@@ -193,7 +193,7 @@ def test_scaled_values() -> None:
     assert c.leptons(" 7 ") == 28
 
 
-@pytest.mark.parametrize(("text", "expected"), [("1", 0), ("2", 1), ("450", 449)])
+@pytest.mark.parametrize(("text", "expected"), [("1", 0), ("2", 0), ("3", 1), ("450", 448)])
 def test_a_trickle_pays_after_the_frames_given(text: str, expected: int) -> None:
     assert c.trickle_interval(text) == expected
 
@@ -620,7 +620,7 @@ def test_omni_crush_resistance_keeps_the_vehicle_class(text: str, classes: str) 
         ("cells", "1.5", "1c512"),
         ("sight", "11.5", "10c0"),
         ("frames", "20", "20"),
-        ("trickle_interval", "20", "19"),
+        ("trickle_interval", "20", "18"),
         ("speed", "6", "60"),
         ("leptons", "64", "256"),
         ("facing_rate", "5", "20"),

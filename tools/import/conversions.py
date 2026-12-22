@@ -329,14 +329,16 @@ def frames_to_ticks(text: str) -> int:
 
 
 def trickle_interval(text: str) -> int:
-    """Read how many frames lie between a building's payments as the engine's `CashTrickler` interval.
+    """Read a building's `ProduceCashDelay` as the engine's `CashTrickler` interval.
 
-    The engine pays one tick after its interval runs out, so the interval is a tick short of the frames.
+    The original pays when its timer of that many frames has one left, and starts it anew, so it pays every
+    frame short of the delay, and every frame for a delay of one; the engine pays one tick after its interval
+    runs out.
     """
     value = integer(text)
     if value < 1:
         raise ConversionError(f"not a time between payments: {text!r}")
-    return value - 1
+    return max(value - 2, 0)
 
 
 def build_limit(text: str) -> int:

@@ -57,10 +57,10 @@ def _derrick() -> dict[str, Any]:
 
 
 def test_a_derrick_pays_each_delay_and_its_taker_a_sum() -> None:
-    """The engine pays a tick after its interval runs out, so the interval is a tick short of the delay."""
+    """The original pays every frame short of the delay, and the engine a tick after its interval runs out."""
     tree = _imported(tderrick=_derrick())
     assert tree["tderrick"] == {
-        "CashTrickler": {"Amount": "3", "Interval": "9", "InitialDelay": "9"},
+        "CashTrickler": {"Amount": "3", "Interval": "8", "InitialDelay": "8"},
         "GivesCashOnCapture": {"Amount": "40"},
     }
 

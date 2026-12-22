@@ -2741,9 +2741,10 @@ Context: the import read `ROT` whole, and wrote nothing for `ProduceCash*` and `
 upstream's derrick and gap generator held by hand. YRpp's `FacingClass::SetROT` holds a turn rate to 127 of
 the 256 facings a frame, for a body and a turret alike. Ares's hooks of the derrick's functions
 (`BuildingClass_Update_ProduceCash`, `BuildingClass_ChangeOwnership_ProduceCash`) show that it pays
-`ProduceCashAmount` each `ProduceCashDelay` frames while powered and held by a house that isn't passive, and
-`ProduceCashStartup` to its new owner, starting its time anew. YRpp gives `GapRadiusInCells` as whole cells.
-Decision: `facing_rate` holds `ROT` to 127. `CashTrickler` takes the amount and the delay, one tick short as
+`ProduceCashAmount` when its timer of `ProduceCashDelay` frames has one left, and starts it anew, so every
+frame short of the delay, while powered and held by a house that isn't passive; and `ProduceCashStartup` to
+its new owner, starting its time anew. YRpp gives `GapRadiusInCells` as whole cells.
+Decision: `facing_rate` holds `ROT` to 127. `CashTrickler` takes the amount, and the delay two ticks short as
 its `Interval` and `InitialDelay` (the engine pays a tick after its interval runs out), and `GivesCashOnCapture`
 the sum. Our derrick pays only while `GrantConditionOnCombatantOwner` says its holder plays: the neutral
 holder that it has at the start gets nothing, and the time starts anew when a player takes it. `CreatesShroud`
@@ -2752,7 +2753,8 @@ Rejected: a trait of our own for the derrick, which would copy `CashTrickler` to
 change of owner.
 Consequences: when one player takes a derrick from another, its time runs on, where the original's starts anew:
 the first payment comes at most one delay early. A sum is paid on capture, not on an owner change that a
-mission's script makes.
+mission's script makes, and on every capture: ModEnc says only one from a passive house, but Ares's hook of
+the owner change shows no such test, and ModEnc alone is no source (D-153).
 
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say

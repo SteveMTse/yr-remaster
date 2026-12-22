@@ -1210,9 +1210,9 @@ field = "Shares"
 conversion = "integer"
 lists = ["BuildingTypes"]
 
-# M5j part 3 (D-156): a building that makes money pays its holder every so many frames, and its new holder a
-# sum when it changes hands. Our derrick pays only a holder who plays, which also starts its time anew when a
-# player takes it from a neutral one.
+# M5j part 3 (D-156): a building that makes money pays its holder every so many frames, one short of its
+# delay, and its new holder a sum when it changes hands. Our derrick pays only a holder who plays, which also
+# starts its time anew when a player takes it from a neutral one.
 [[actor]]
 ini = "ProduceCashAmount"
 trait = "CashTrickler"
