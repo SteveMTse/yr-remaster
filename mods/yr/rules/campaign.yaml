@@ -176,6 +176,21 @@ INGALITE:
 	MissionActor:
 		Force: None
 
+# A spy who gets into a radar darkens the map of its owner, and with it what the player has explored by their own means
+# if the radar is theirs. The types are those of the radars' InfiltrateForExploration.
+^MissionRadar:
+	MissionRadar:
+		Types: SpyInfiltrate
+
+gaairc:
+	Inherits@MISSION: ^MissionRadar
+
+naradr:
+	Inherits@MISSION: ^MissionRadar
+
+napsis:
+	Inherits@MISSION: ^MissionRadar
+
 ^LowBridge:
 	MissionBridge:
 
