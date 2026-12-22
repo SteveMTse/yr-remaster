@@ -216,6 +216,13 @@ namespace OpenRA.Mods.YR.Traits
 				mission.State.Raise(Tag, MomentOf(occurrence, source, sourceOwner, self.Owner));
 		}
 
+		/// <summary>Whether the player sees the actor on the map.</summary>
+		public bool IsSeenBy(Player player)
+		{
+			// One aboard a transport keeps the place where it got in, and so would be seen there.
+			return self.IsInWorld && self.CanBeViewedByPlayer(player);
+		}
+
 		/// <summary>
 		/// Raises the actor's discovery once <paramref name="player"/> sees it, and returns whether there is nothing left to
 		/// look out for.
@@ -225,7 +232,7 @@ namespace OpenRA.Mods.YR.Traits
 			if (self.Disposed)
 				return true;
 
-			if (!self.IsInWorld || !self.CanBeViewedByPlayer(player))
+			if (!IsSeenBy(player))
 				return false;
 
 			Raise(Occurrence.Discovered, null, player);

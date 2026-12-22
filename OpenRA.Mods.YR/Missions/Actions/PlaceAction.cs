@@ -11,7 +11,6 @@
 
 using OpenRA.Mods.YR.Traits;
 using OpenRA.Primitives;
-using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Missions
 {
