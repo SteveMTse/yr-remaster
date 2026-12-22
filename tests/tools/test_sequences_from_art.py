@@ -11,9 +11,12 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "
 import content_spec
 import ini
 import miniyaml
+import rules_from_ini as r
 import sequences_from_art as s
 import shp
 from building_sequences import Building, BuildingSequence
+from effect_sequences import Effect
+from particles import AnimationKey
 
 GOOD_LIST = """\
 [ticks]
@@ -168,7 +171,7 @@ def test_text_that_isnt_toml_is_refused() -> None:
     assert load_error("[ticks").startswith("list: ")
 
 
-TABLES = "list: expected the tables building, infantry and ticks, found"
+TABLES = "list: expected the tables building, infantry and ticks, and maybe effect, found"
 
 
 @pytest.mark.parametrize(
@@ -403,9 +406,11 @@ def test_placeholders_name_every_sequence_with_no_frames() -> None:
 
 
 def write_inputs(tmp_path: pathlib.Path, art_text: str = ART) -> list[str]:
-    """Options naming art rules, a list and the buildings' files written under `tmp_path`, and outputs."""
+    """Options naming art rules, rules, a list and buildings' files written under `tmp_path`, and outputs."""
     art_file = tmp_path / "artmd.ini"
     art_file.write_text(art_text, encoding="utf-8")
+    rules_file = tmp_path / "rulesmd.ini"
+    rules_file.write_text("", encoding="utf-8")
     list_file = tmp_path / "list.toml"
     list_file.write_text(GOOD_LIST, encoding="utf-8")
     files = tmp_path / "extract"
@@ -413,8 +418,9 @@ def write_inputs(tmp_path: pathlib.Path, art_text: str = ART) -> list[str]:
     for name, frames in FRAME_COUNTS.items():
         (files / name).write_bytes(shp.HEADER.pack(0, 60, 48, frames) + bytes(frames * shp.FRAME_HEADER_SIZE))
     return [
-        "--art", str(art_file), "--list", str(list_file), "--files", str(files),
+        "--art", str(art_file), "--rules", str(rules_file), "--list", str(list_file), "--files", str(files),
         "--output", str(output(tmp_path)), "--buildings-output", str(buildings_output(tmp_path)),
+        "--effects-output", str(effects_output(tmp_path)),
     ]  # fmt: skip
 
 
@@ -428,15 +434,22 @@ def buildings_output(tmp_path: pathlib.Path) -> pathlib.Path:
     return tmp_path / "out" / "structures.yaml"
 
 
+def effects_output(tmp_path: pathlib.Path) -> pathlib.Path:
+    """Where `write_inputs` sends the effects' sequences."""
+    return tmp_path / "out" / "effects.yaml"
+
+
 def test_main_writes_the_sequences(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
     """The files the mod loads are the header and the imported sequences, and the summary counts them."""
     assert s.main(write_inputs(tmp_path)) == 0
     assert output(tmp_path).read_text(encoding="utf-8") == s.HEADER + EXPECTED_RENDER
     assert buildings_output(tmp_path).read_text(encoding="utf-8") == s.HEADER + EXPECTED_BUILDINGS
+    assert effects_output(tmp_path).read_text(encoding="utf-8") == s.HEADER
     assert capsys.readouterr().out.splitlines() == [
         "2 images, 6 sequences",
         "1 buildings, 2 sequences",
-        f"wrote {output(tmp_path)} and {buildings_output(tmp_path)}",
+        "0 effects",
+        f"wrote {output(tmp_path)}, {buildings_output(tmp_path)} and {effects_output(tmp_path)}",
     ]
 
 
@@ -447,7 +460,8 @@ def test_main_dry_run_writes_nothing(tmp_path: pathlib.Path, capsys: pytest.Capt
     assert capsys.readouterr().out.splitlines() == [
         "2 images, 6 sequences",
         "1 buildings, 2 sequences",
-        f"would write {output(tmp_path)} and {buildings_output(tmp_path)}",
+        "0 effects",
+        f"would write {output(tmp_path)}, {buildings_output(tmp_path)} and {effects_output(tmp_path)}",
     ]
 
 
@@ -529,3 +543,117 @@ def test_each_listed_soldier_has_committed_sequences() -> None:
     committed = _committed_sequences()
     for image, _ in s.load_list(s.LIST.read_text(encoding="utf-8")).images:
         assert committed.get(image), image
+
+
+def _images_shown(weapon: content_spec.YamlNode, warhead_type: str) -> list[str | None]:
+    """The images that a weapon's warheads of one type show."""
+    warheads = [node for node in weapon.children if node.value == warhead_type]
+    return [field.value for warhead in warheads for field in warhead.children if field.key == "Image"]
+
+
+def test_each_gas_weapon_shows_the_particle_whose_keys_it_takes() -> None:
+    """A puff lives and pulses by its [[gas]] row's particle and looks like its image's [[effect]] row: were
+    the two to name different links of the chain, a puff would last another particle's time."""
+    mapping = r.load_mapping(s.LIST.with_name("ini_mapping.toml").read_text(encoding="utf-8"))
+    effects = {effect.image: effect for effect in s.load_list(s.LIST.read_text(encoding="utf-8")).effects}
+    path = s.REPO_ROOT / "mods" / "yr" / "weapons" / "virus.yaml"
+    weapons = {
+        node.key: node for node in content_spec.parse_miniyaml(path.read_text(encoding="utf-8"), str(path))
+    }
+    for row in mapping.gas_rows:
+        [image] = _images_shown(weapons[row.weapon], "SpawnGas")
+        assert image is not None
+        assert effects[image] == Effect(image, row.animation, row.link)
+
+
+EFFECTS = """
+[[effect]]
+image = "tdeath"
+animation = "[General] TDeathKey"
+
+[[effect]]
+image = "tpuff"
+animation = "[General] TDeathKey"
+link = 1
+"""
+
+
+def test_good_list_has_no_effects() -> None:
+    """A list without [[effect]] rows has no effects."""
+    assert s.load_list(GOOD_LIST).effects == ()
+
+
+def test_effects_rows_become_effects() -> None:
+    """Each [[effect]] row becomes an Effect in file order."""
+    assert s.load_list(GOOD_LIST + EFFECTS).effects == (
+        Effect("tdeath", AnimationKey("General", "TDeathKey"), 0),
+        Effect("tpuff", AnimationKey("General", "TDeathKey"), 1),
+    )
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        pytest.param(
+            '\n[[effect]]\nimage = "tdeath"\n',
+            "list: effect row 1: expected the keys animation and image, and maybe link, found image",
+            id="missing animation",
+        ),
+        pytest.param(
+            '\n[[effect]]\nimage = "tdeath"\nanimation = "[General] K"\nspeed = 2\n',
+            "list: effect row 1: expected the keys animation and image, "
+            "and maybe link, found animation, image, speed",
+            id="unknown key",
+        ),
+        pytest.param(
+            '\n[[effect]]\nimage = ""\nanimation = "[General] K"\n',
+            "list: effect row 1: image: not a non-empty string",
+            id="empty image",
+        ),
+        pytest.param(
+            '\n[[effect]]\nimage = "tdeath"\nanimation = "TDeathAnim"\n',
+            "list: effect row 1: animation: expected a rules key as [Section] Key, found 'TDeathAnim'",
+            id="animation without section",
+        ),
+        pytest.param(
+            '\n[[effect]]\nimage = "tdeath"\nanimation = "[General]TDeathKey"\n',
+            "list: effect row 1: animation: expected a rules key as "
+            "[Section] Key, found '[General]TDeathKey'",
+            id="animation without space",
+        ),
+        pytest.param(
+            '\n[[effect]]\nimage = "tdeath"\nanimation = "[General] K"\nlink = 3\n',
+            "list: effect row 1: link: not one of 0, 1, 2",
+            id="link 3",
+        ),
+        pytest.param(
+            '\n[[effect]]\nimage = "tdeath"\nanimation = "[General] K"\nlink = -1\n',
+            "list: effect row 1: link: not one of 0, 1, 2",
+            id="link -1",
+        ),
+        pytest.param(
+            '\n[[effect]]\nimage = "tdeath"\nanimation = "[General] K"\nlink = true\n',
+            "list: effect row 1: link: not one of 0, 1, 2",
+            id="link true",
+        ),
+        pytest.param(
+            '\n[[effect]]\nimage = "tdeath"\nanimation = "[General] K"\nlink = "1"\n',
+            "list: effect row 1: link: not one of 0, 1, 2",
+            id="link quoted",
+        ),
+        pytest.param(
+            EFFECTS + '\n[[effect]]\nimage = "TDEATH"\nanimation = "[General] K"\n',
+            "list: effect row 3: image TDEATH repeats row 1",
+            id="image repeats in another case",
+        ),
+    ],
+)
+def test_bad_effect_rows_are_refused(row: str, message: str) -> None:
+    """An effect row missing or mis-typing a key is refused."""
+    assert load_error(GOOD_LIST + row) == message
+
+
+def test_effect_key_not_a_list_of_tables() -> None:
+    """Effects that aren't a list of tables are refused; the key comes first, since TOML gives a key after a
+    table header to that table."""
+    assert load_error("effect = [1, 2]\n\n" + GOOD_LIST) == "list: effect: not a list of tables"

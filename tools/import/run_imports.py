@@ -33,6 +33,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import building_sequences
 import csf_to_fluent
+import effect_sequences
 import extract_game_files
 import miniyaml
 import rules_from_ini
@@ -124,8 +125,8 @@ def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, bytes]:
         ui_art.UPSTREAM_CHROME.read_text(encoding="utf-8"), ui_art.UPSTREAM_BUTTONS.read_bytes()
     )
     # Fluent and YAML both read "#" lines as comments, so the header alone is valid; but the YAML lint
-    # needs every string key the mod's own rules name, and every sequence the soldiers' and buildings'
-    # traits name, even without text or frames.
+    # needs every string key the mod's own rules name, and every sequence the soldiers', buildings' and
+    # effects' rules name, even without text or frames.
     strings = "".join(f"{key} = {key}\n" for key in referenced_string_keys(repo_root))
     texts = {
         repo_root / "mods/yr/fluent/imported/game.ftl": PLACEHOLDER_HEADER + strings,
@@ -136,6 +137,9 @@ def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, bytes]:
         ),
         repo_root / "mods/yr/sequences/imported/structures.yaml": miniyaml.render(
             building_sequences.placeholder_tree(listed.buildings), PLACEHOLDER_HEADER
+        ),
+        repo_root / "mods/yr/sequences/imported/effects.yaml": miniyaml.render(
+            effect_sequences.placeholder_tree(listed.effects), PLACEHOLDER_HEADER
         ),
     }
     outputs = {path: text.encode("utf-8") for path, text in texts.items()}

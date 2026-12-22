@@ -48,6 +48,14 @@ init:
 	icon:
 		Filename: initicon.shp
 
+virus:
+	Inherits: ^ImportedInfantry
+	Inherits@MC: ^MindControllable
+	Defaults:
+		Filename: virus.shp
+	icon:
+		Filename: vrusicon.shp
+
 # Yuri's icon is the original's.
 yuri:
 	icon:

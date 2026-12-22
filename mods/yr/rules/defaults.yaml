@@ -60,6 +60,12 @@
 	Targetable@BerserkFriendly:
 		TargetTypes: BerserkFriendly
 
+# A unit that the virus's poison cloud doesn't hurt (docs/design/virus-cloud.md). The rules import gives it to the types
+# whose rules make them immune to poison.
+^PoisonImmune:
+	Targetable@PoisonImmunity:
+		TargetTypes: PoisonImmune
+
 # A carrier's passengers as pips by its selection box, each in the colour its passenger asks for: upstream's carriers'
 # block, which each of them repeats.
 ^CargoPips:
@@ -78,6 +84,12 @@
 	Inherits@berserk: ^Berserkable
 	# Its owner may send it into a grinder of theirs (docs/design/grinder.md).
 	Grindable:
+	# The virus's poison leaves a cloud where it kills a soldier, and no body, since no death animation plays for it
+	# (docs/design/virus-cloud.md). A soldier whose weapon is still reloading as it dies fires the empty weapon.
+	FireWarheadsOnDeath@virus:
+		Weapon: VirusCloud
+		EmptyWeapon: VirusCloud
+		DeathTypes: VirusDeath
 	# A soldier is human unless the game's files say otherwise (D-091), and the genetic mutator's blast turns a human
 	# soldier it kills into a brute for the blast's owner.
 	GrantCondition@human:

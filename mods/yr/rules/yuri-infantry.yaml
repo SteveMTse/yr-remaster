@@ -141,3 +141,17 @@ brute:
 		RequiresCondition: !(stance-attackanything && attack-move) && !assault-move
 	AutoTargetPriority@ATTACKANYTHING:
 		RequiresCondition: (stance-attackanything && attack-move) || assault-move
+
+# Virus: the Yuri side's sniper, whose kills leave a poison cloud where the soldier fell (docs/design/virus-cloud.md):
+# upstream's sniper with its own rifles and no cash to deliver. Its name, cost, health, speed and sight and its rifles'
+# numbers come from the importer; it is otherwise upstream's sniper until M5 maps the original's sounds.
+virus:
+	Inherits: snipe
+	-DeliversCash:
+	Buildable:
+		Prerequisites: radar, ~yabrck, ~player.yuri
+		Description: actor-virus.description
+	Armament@primary:
+		Weapon: VirusGun
+	Armament@elite:
+		Weapon: VirusGunE

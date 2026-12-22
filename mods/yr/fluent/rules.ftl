@@ -203,3 +203,11 @@ actor-caos =
     berserk for a while. Deploy to release it at once.
       Strong vs Infantry, Vehicles
       Weak vs Aircraft, Buildings
+
+actor-virus =
+    .description =
+    Sniper whose kills leave a cloud of poison gas
+    that drifts with the wind and hurts every soldier
+    it passes over, whoever owns it.
+      Strong vs Infantry
+      Weak vs Vehicles, Aircraft, Buildings

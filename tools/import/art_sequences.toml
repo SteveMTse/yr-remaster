@@ -26,6 +26,11 @@ art = "SLAV"
 image = "init"
 art = "INIT"
 
+# M4g: effects left behind.
+[[infantry]]
+image = "virus"
+art = "VIRUS"
+
 # Buildings whose build-up and loops come from the art rules: their image and art section, and for each
 # imported sequence the art key that drives it and the file it plays, which the committed sequence names.
 [[building]]
@@ -540,3 +545,19 @@ key = "SpecialAnimDamaged"
 file = "ngtbnk_a.shp"
 whole = true
 depth = 48
+
+# The virus's poison cloud (D-126): the animation a soldier it kills plays, the gas particles that animation
+# spawns, and those they leave behind. Their files and frames come from the game's art and rules.
+[[effect]]
+image = "virusdeath"
+animation = "[General] InfantryVirus"
+
+[[effect]]
+image = "viruspuff"
+animation = "[General] InfantryVirus"
+link = 1
+
+[[effect]]
+image = "viruspufflate"
+animation = "[General] InfantryVirus"
+link = 2

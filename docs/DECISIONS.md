@@ -2087,7 +2087,8 @@ Consequences: no player gets the kills the gas makes, and its damage counts in n
 ## D-123 — The gas hurts its own cell, through a warhead of ours (2026-12-16, M4)
 Context: the original's gas hurts each object in the particle's cell, without spread.
 Decision: `CellDamageWarhead` hurts every actor in the impact's cell, each by the full
-damage scaled by `Versus`.
+damage scaled by `Versus`, but those immune to poison, whose template's target type is
+among its `InvalidTargets`.
 Rejected: a spread warhead, which reaches by distance across cell edges and scales by it.
 Consequences: a soldier at the edge of a puff's cell is hurt, and one just outside isn't.
 
@@ -2096,7 +2097,8 @@ Context: the original's drain works only while the disc is over the building's f
 and its hovering moves it there whatever the weapon's range.
 Decision: the drain weapon reaches less than half a cell, a number of ours, so the
 engine's attack moves the disc over a footprint cell before it fires; `DrainWarhead`
-checks that it is over one. The import leaves the drain's range alone.
+checks that it is over one, the cells that units may cross included. The import leaves
+the drain's range alone.
 Rejected: the original's range with an attack activity of our own.
 Consequences: a drain's reach is the only weapon number of the disc not imported.
 
@@ -2112,10 +2114,14 @@ drain.
 ## D-126 — Effect images come through the art import (2026-12-16, M4)
 Context: the gas, the virus's death and the drain each play an animation the game's rules
 name, and its file and frames are facts of his files.
-Decision: effect rows in `tools/import/art_sequences.toml` follow the rules' keys to each
-animation and write its sequence, under an image name of ours, into the git-ignored
-`sequences/imported/effects.yaml`; CI gets placeholders, as for the other imports.
-Rejected: typing the files in committed sequences.
+Decision: effect rows in `tools/import/art_sequences.toml` follow the rules' keys, written
+`[Section] Key`, to each animation and write its sequence, under an image name of ours,
+into the git-ignored `sequences/imported/effects.yaml`; CI gets placeholders, as for the
+other imports. An animation that loops for as long as it lasts gives its loop's frames,
+from `LoopStart` up to `LoopEnd`, and each frame shows for `900 // Rate` ticks (ModEnc's
+`Rate`); a key that changes the frames in another way is refused.
+Rejected: typing the files in committed sequences; playing a looping animation's frames
+before its loop, which an overlay shown for as long as the drain lasts can't repeat.
 Consequences: without the import the three animations are placeholders.
 
 ## D-127 — The floating disc is a hovering aircraft (2026-12-16, M4)
@@ -2125,6 +2131,22 @@ Decision: `disk` is an `^Aircraft` with `CanHover`, `VTOL` and `CanSlide` that a
 with `AttackFrontal`, as upstream's Kirov does, built by the war factory.
 Rejected: a ground unit with a hover locomotor.
 Consequences: anti-air weapons hit it and anti-ground ones don't, as they do the Kirov.
+
+## D-128 — Gas puffs live, pulse and drift as the original's particles do (2026-12-16, M4)
+Context: the virus's cloud is gas particles that its death animation spawns, each leaving
+another when it ends; the game's rules give their life, damage delay, wind and frames,
+which ModEnc documents.
+Decision: a `[[gas]]` mapping row imports one particle into a `SpawnGas` warhead: MaxEC is
+its lifetime, which each puff lengthens by a random bonus of up to as much again; MaxDC is
+its pulse interval; `[General]`'s wind direction and the particle's WindEffect give the
+step the wind moves it every tick; and a particle that is deleted on its last state lives
+no longer than its frames take (`MaxLifetime`). The weapon each puff pulses takes the
+particle's damage and its warhead's Verses. Its frames run from StartFrame up to
+EndStateAI, the limit of its states, which it never shows, as a range's end; each lasts
+StateAIAdvance ticks. The two-lepton random drift is a fixed field of ours.
+Rejected: one value of ours per field, as the hand-written weapons had them.
+Consequences: a particle whose life outlasts its frames shows its last frame until it
+ends, as the original's does.
 
 ## D-129 — A template that reaches an heir is reported, as a removal is (2026-12-16, M4)
 Context: a `[[flag_inherit]]` row gives an actor a template, which reaches whatever

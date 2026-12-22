@@ -347,6 +347,9 @@ parser, and our tools stay dependency-free.
   `Inherits@MC`, which lets Yuri Prime's weapon take it. A missing or unreadable flag reads
   as true. A template that such a row gives an actor reaches whatever inherits that actor, so one
   that reaches an actor whose own flag asks for none is reported (D-129).
+- **Immunity to poison** (`[[flag_inherit]]`, `design/virus-cloud.md`): a soldier or a vehicle whose
+  section sets `ImmuneToPoison` inherits `^PoisonImmune`, whose target type the virus's cloud doesn't
+  hit. A missing or unreadable flag reads as false.
 - **A gattling** (`[[gattling]]`, D-101, `design/gattling.md`): a unit whose section sets `IsGattling`
   and whose rules give it a `Gattling` trait takes the trait's rates and stage ends, and a copy of
   each stand-in armament of ours for each stage, which fires the weapon that the section names for

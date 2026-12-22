@@ -1,7 +1,7 @@
 --[[
-   What the terror drone's, the chrono legionnaire's and the berserk gas's test maps share: units that fire only when
-   ordered and that a case takes off the map at once, the hits one unit lands on another, and a drone watched as it
-   leaps, goes into a vehicle and hits it from inside. Each map lists it after test-map.lua:
+   What the test maps of the terror drone, the chrono legionnaire, the berserk gas and the poison cloud share: units
+   that fire only when ordered and that a case takes off the map at once, the hits one unit lands on another, and a
+   drone watched as it leaps, goes into a vehicle and hits it from inside. Each map lists it after test-map.lua:
      LuaScript:
        Scripts: yr|scripts/test-map.lua, yr|scripts/drone-test.lua, <map>.lua
 ]]
