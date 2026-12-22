@@ -1,0 +1,32 @@
+# A rookie's missile deals exactly the script's MissileDamage to a tank it lands on, and an elite's three times as
+# much before the rank's firepower bonus, which no rookie's hit reaches. The reload is far shorter than the missile's
+# rebuild, so the rebuild alone sets the pace of the launches; every target stands well inside the reach and beyond
+# the minimum.
+CMisl:
+	ReloadDelay: 15
+	Range: 18c0
+	MinRange: 3c0
+	Warhead@1Dam: SpreadDamage
+		Spread: 1c512
+		Damage: 120
+		Versus:
+			Heavy: 100
+
+CMislE:
+	ReloadDelay: 15
+	Range: 18c0
+	MinRange: 3c0
+	Warhead@1Dam: SpreadDamage
+		Spread: 1c512
+		Damage: 360
+		Versus:
+			Heavy: 100
+
+# Each torpedo deals exactly the script's TorpedoDamage to the ship, which stands well inside its reach.
+BoomerTorpedo:
+	ReloadDelay: 30
+	Range: 6c512
+	Warhead@1Dam: SpreadDamage
+		Damage: 70
+		Versus:
+			Heavy: 100

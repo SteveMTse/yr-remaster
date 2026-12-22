@@ -1,0 +1,71 @@
+# Each stage's weapons hit their target at once, for as much as the stage's number, so a hit names its stage; a later
+# stage fires more often. The ground weapons reach five cells and the air ones eight.
+^GatTestGround:
+	ValidTargets: Ground, Water
+	Range: 5c0
+	TargetActorCenter: true
+	Projectile: InstantHit
+	Warhead@1Dam: TargetDamage
+		Damage: 1
+		ValidTargets: Ground, Water
+
+GatTestGround1:
+	Inherits: ^GatTestGround
+	ReloadDelay: 20
+
+GatTestGround2:
+	Inherits: ^GatTestGround
+	ReloadDelay: 15
+	Warhead@1Dam: TargetDamage
+		Damage: 2
+
+GatTestGround3:
+	Inherits: ^GatTestGround
+	ReloadDelay: 10
+	Warhead@1Dam: TargetDamage
+		Damage: 3
+
+GatTestGround4:
+	Inherits: ^GatTestGround
+	ReloadDelay: 5
+	Warhead@1Dam: TargetDamage
+		Damage: 4
+
+^GatTestAir:
+	Inherits: ^GatTestGround
+	ValidTargets: Air
+	Range: 8c0
+	Warhead@1Dam: TargetDamage
+		ValidTargets: Air
+
+GatTestAir1:
+	Inherits: ^GatTestAir
+	ReloadDelay: 20
+
+GatTestAir2:
+	Inherits: ^GatTestAir
+	ReloadDelay: 15
+	Warhead@1Dam: TargetDamage
+		Damage: 2
+
+GatTestAir3:
+	Inherits: ^GatTestAir
+	ReloadDelay: 10
+	Warhead@1Dam: TargetDamage
+		Damage: 3
+
+GatTestAir4:
+	Inherits: ^GatTestAir
+	ReloadDelay: 5
+	Warhead@1Dam: TargetDamage
+		Damage: 4
+
+# The legionnaire's beam reaches past the four cells between it and the gattling it holds, and fires once a second.
+NeutronRifle:
+	ReloadDelay: 25
+	Range: 6c0
+
+# So does the controller's weapon.
+MultipleMindControlTank:
+	ReloadDelay: 25
+	Range: 5c0

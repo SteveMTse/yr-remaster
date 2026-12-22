@@ -51,3 +51,18 @@ yhvr:
 smin:
 	idle: smin
 	turret: smintur
+
+# The gattling tank, and the gattling cannon's turret.
+ytnk:
+	idle: ytnk
+	turret: ytnktur
+
+yaggun:
+	turret: yaggun
+
+# The Boomer, and the cruise missile it launches.
+bsub:
+	idle: bsub
+
+cmisl:
+	idle: bsubmisl

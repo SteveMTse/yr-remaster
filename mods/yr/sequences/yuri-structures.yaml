@@ -236,6 +236,26 @@ yapsyt:
 	icon:
 		Filename: psyticon.shp
 
+# Gattling cannon: a body whose build-up's frames and offset the importer writes as it does the tower's, and a voxel
+# turret (sequences/voxels.yaml) with its gun's flash.
+yaggun:
+	Inherits: ^Structure
+	Inherits@Muzzle: ^WithMachineGunMuzzle
+	Defaults:
+		Filename: ygggun.shp
+	idle:
+		TilesetFilenames:
+			SNOW: yaggun.shp
+	damaged-idle:
+		TilesetFilenames:
+			SNOW: yaggun.shp
+	make:
+		Filename: ygggunmk.shp
+		TilesetFilenames:
+			SNOW: yaggunmk.shp
+	icon:
+		Filename: ggunicon.shp
+
 # Psychic dominator, whose frames and offset the importer writes as it does the tower's, and whose animation also
 # runs at the engine's default rate until M5.
 yappet:

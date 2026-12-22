@@ -478,3 +478,13 @@ art = "YAGNTC"
 name = "make"
 key = "Buildup"
 file = "yggntcmk.shp"
+
+# M4f's buildings.
+[[building]]
+image = "yaggun"
+art = "YAGGUN"
+
+[[building.sequence]]
+name = "make"
+key = "Buildup"
+file = "ygggunmk.shp"

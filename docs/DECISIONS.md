@@ -1853,7 +1853,10 @@ stand-in it replaces, and the weapon rows give it the original's numbers.
 Rejected: stage armaments and weapons written by hand, which would state his numbers and
 names.
 Consequences: a checkout without the import loads, and each gattling fires its stand-ins
-there at one stage. The importer's tests build their own small INI and rules.
+there at one stage. Each gattling's first stand-in asks for that condition in a test that
+holds in any stage: where the import hasn't run, as in CI, it is the condition's only reader,
+and the engine's lint refuses a condition that nothing reads. The importer's tests build their
+own small INI and rules.
 
 ## D-102 — Ships are repaired beside a naval yard (2026-12-16, M4)
 Context: upstream's ships and sea creatures name the naval yards in `Repairable`, which

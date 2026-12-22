@@ -122,6 +122,10 @@ boris:
 	AttackFrontal:
 		PauseOnCondition: chronodisable
 
+bsub:
+	AttackFrontal@missile:
+		PauseOnCondition: chronodisable
+
 bus:
 	Cargo:
 		RequiresCondition: !chronodisable
@@ -441,6 +445,10 @@ v3:
 	AttackFrontal:
 		PauseOnCondition: chronodisable
 
+yaggun:
+	Gattling:
+		PauseOnCondition: chronodisable
+
 yagrnd:
 	Grinder:
 		PauseOnCondition: chronodisable
@@ -471,4 +479,8 @@ yuri:
 	PeriodicExplosion:
 		RequiresCondition: deployed && !chronodisable
 	GrantTimedConditionOnDeploy:
+		PauseOnCondition: chronodisable
+
+ytnk:
+	Gattling:
 		PauseOnCondition: chronodisable

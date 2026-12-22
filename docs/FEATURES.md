@@ -151,13 +151,13 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `SMIN` | ThirdSide | N | slave miner: deploys into a refinery, owns and respawns slaves | M4 | partial: done, test maps `slave-miner`, `slave-miner-hands`, `slave-miner-seek`, `yuri-units` and `yuri-only`; the AI's count in M5 |
 | `SMON` | ThirdSide | N | not buildable in skirmish; find where maps or missions use it | M5 | check |
 | `YCAB` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | missing |
+| `YTNK` | ThirdSide | N | gattling weapons: fire rate rises while firing | M4 | done; test map `gattling` |
 | `BFRT` | GDI | N | open-topped transport whose passengers fire out | M3 | done; test map `fortress` |
 | `TELE` | ThirdSide | N | tractor beam lifts and drags vehicles | M4 | missing |
 | `CAOS` | ThirdSide | N | deploys a gas that makes units attack anything | M4 | missing |
 | `DDBX` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `BCAB` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
-| `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | missing |
+| `BSUB` | ThirdSide | N | cloaked submarine; launches cruise missile actors | M4 | done; test map `boomer` |
 | `SCHP` | Nod | N | helicopter that deploys into ground artillery | M3 | done; test map `chopper` |
 | `JEEP` | Nod, ThirdSide | N | civilian vehicle | M7 | missing; only the original's maps place it, so M7's map importer brings it (D-133) |
 | `MIND` | ThirdSide | N | mind-controls several units; overload damages itself | M4 | done, test maps `mind-control`, `yuri-units` and `yuri-only` |
@@ -187,7 +187,7 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `CARGOPLANE` | GDI, Nod, ThirdSide | N | transport plane of the paradrop powers | M5 | missing |
 | `BPLN` | GDI, Nod, ThirdSide | N | strike plane called by the hero's flare | M3 | done; test maps `boris`, `boris-fog` |
 | `SPYP` | GDI, Nod, ThirdSide | N | plane of the reveal power | M3 | done; test map `spyplane` |
-| `CMISL` | ThirdSide | N | missile actor launched by the submarine | M4 | missing |
+| `CMISL` | ThirdSide | N | missile actor launched by the submarine | M4 | done; test map `boomer` |
 
 ## Buildings (402 types)
 
@@ -497,11 +497,11 @@ Traits from other GPL OpenRA projects that could cover these mechanics are liste
 | `YAPOWR` | GDI, Nod, ThirdSide | N | power plant that takes infantry for extra power | M4 | done, test map `yuri-reactor` |
 | `YABRCK` | GDI, Nod, ThirdSide | N | Yuri barracks | M4 | done, test maps `yuri-base` and `yuri-only` |
 | `YAWEAP` | GDI, Nod, ThirdSide | N | Yuri factory | M4 | done, test maps `yuri-base`, `yuri-units` and `yuri-only` |
-| `YAYARD` | GDI, Nod, ThirdSide | N | Yuri naval yard | M4 | partial: done, test maps `yuri-base`, `yuri-units` and `yuri-only`; ships' repair, which no naval yard gives yet, with M4f's ships |
+| `YAYARD` | GDI, Nod, ThirdSide | N | Yuri naval yard | M4 | done; test maps `yuri-base`, `yuri-units`, `yuri-only` and `ship-repair` |
 | `YADEPT` | GDI, Nod, ThirdSide | N | repair depot; never buildable | — | skip |
 | `YATECH` | GDI, Nod, ThirdSide | N | Yuri tech center; carries the shield power | M4 | partial: done, test maps `yuri-base` and `yuri-only`; the stolen technology its spy gives, in M5 |
 | `GAFWLL` | GDI, Nod, ThirdSide | N | Yuri wall | M4 | done, test maps `yuri-base` and `yuri-only` |
-| `YAGGUN` | GDI, Nod, ThirdSide | N | gattling defence: fire rate rises while firing | M4 | missing |
+| `YAGGUN` | GDI, Nod, ThirdSide | N | gattling defence: fire rate rises while firing | M4 | done; test map `gattling` |
 | `YAPSYT` | GDI, Nod, ThirdSide | N | defence that mind-controls attackers | M4 | done, test maps `mind-control`, `yuri-base` and `yuri-only` |
 | `NAINDP` | GDI, Nod, ThirdSide | N | Soviet plant that lowers vehicle costs | M3 | done; test map `plant` |
 | `YAGRND` | GDI, Nod, ThirdSide | N | recycles units into money | M4 | done, test maps `grinder`, `grinder-orders`, `yuri-base` and `yuri-only` |

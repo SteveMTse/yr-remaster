@@ -133,6 +133,33 @@ yapsyt:
 		Sequence: idle-active
 		RequiresCondition: !lowpower && !build-incomplete
 
+# Gattling cannon: the Soviet flak cannon's kind, for the Yuri side, a defence whose gattling gun fires at ground and
+# air while powered and spins up while it fires (docs/design/gattling.md). Its two armaments, ground and air, and its
+# gattling's one stage stand in for the stages the rules import writes (D-101). Its name, cost, health, armor, sight
+# and power are the flak cannon's, and its turret's place, until the importer replaces them with the original's.
+yaggun:
+	Inherits: naflak
+	Inherits@AUTOTARGET: ^AutoTargetAll
+	Buildable:
+		Prerequisites: barracks, ~structures.yuri
+		Description: actor-yaggun.description
+	-Armament:
+	# In any stage: this reads the gattling's condition where the import hasn't run, as in CI, whose lint refuses a
+	# condition that nothing reads.
+	Armament@primary:
+		Weapon: GattlingGun
+		LocalOffset: 640,0,1536
+		MuzzleSequence: muzzle
+		RequiresCondition: gattling >= 0
+	Armament@antiair:
+		Weapon: GattlingGunAA
+		LocalOffset: 640,0,1536
+		MuzzleSequence: muzzle
+	Gattling:
+		Condition: gattling
+		Stages: 100
+	-WithRangeCircle:
+
 # A Yuri superweapon's building: one may stand at a time, and only where the lobby allows superweapons, as upstream's;
 # its power's charge holds while its owner's power is low, and a spy who enters it resets the charge. Its name, cost,
 # health, armor, sight and power are nairon's, and its size one cell, until the importer replaces them with the
