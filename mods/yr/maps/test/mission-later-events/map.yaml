@@ -1,0 +1,195 @@
+MapFormat: 11
+
+RequiresMod: yr
+
+Title: Test: Mission events of the later campaigns
+
+Author: YR Remaster (upstream ra2's Blank map by Matthias Mailänder)
+
+Tileset: TEMPERATE
+
+MapSize: 130,146
+
+Bounds: 1,1,128,144
+
+Visibility: MissionSelector
+
+Categories: Test
+
+Players:
+	PlayerReference@Neutral:
+		Name: Neutral
+		OwnsWorld: True
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Creeps:
+		Name: Creeps
+		NonCombatant: True
+		Faction: america
+	PlayerReference@Tester:
+		Name: Tester
+		AllowBots: False
+		Playable: True
+		Required: True
+		LockFaction: True
+		Faction: america
+		Allies: Partner
+		LockColor: True
+		Color: 4A7DFF
+		LockSpawn: True
+		LockTeam: True
+	PlayerReference@Trainer:
+		Name: Trainer
+		Faction: russia
+		Color: B04040
+	PlayerReference@OtherTrainer:
+		Name: OtherTrainer
+		Faction: russia
+		Color: C08030
+	PlayerReference@Maker:
+		Name: Maker
+		Faction: russia
+		Color: 40B040
+	PlayerReference@OtherMaker:
+		Name: OtherMaker
+		Faction: russia
+		Color: 30A0A0
+	PlayerReference@Flyer:
+		Name: Flyer
+		Faction: america
+		Color: C0A030
+	PlayerReference@Red:
+		Name: Red
+		Enemies: Blue
+		Faction: russia
+		Color: D02020
+	PlayerReference@Blue:
+		Name: Blue
+		Allies: Friend
+		Enemies: Red
+		Faction: america
+		Color: 40B0B0
+	PlayerReference@Friend:
+		Name: Friend
+		Allies: Blue
+		Faction: america
+		Color: 8080E0
+	PlayerReference@Hidden:
+		Name: Hidden
+		Faction: russia
+		Color: 8040A0
+	PlayerReference@Early:
+		Name: Early
+		Faction: russia
+		Color: 40A0A0
+	PlayerReference@Partner:
+		Name: Partner
+		Faction: america
+		Color: 4060E0
+		Allies: Tester
+	PlayerReference@Turned:
+		Name: Turned
+		Faction: russia
+		Color: C08040
+	PlayerReference@Rider:
+		Name: Rider
+		Faction: russia
+		Color: 80C040
+	PlayerReference@Unseen:
+		Name: Unseen
+		Faction: russia
+		Color: 909090
+
+Actors:
+	TrainerBarracks: nahand
+		Owner: Trainer
+		Location: 30,-10
+	TrainerPower: napowr
+		Owner: Trainer
+		Location: 36,-10
+	TrainerVat: naclon
+		Owner: Trainer
+		Location: 30,-4
+	OtherTrainerBarracks: nahand
+		Owner: OtherTrainer
+		Location: 30,2
+	OtherTrainerPower: napowr
+		Owner: OtherTrainer
+		Location: 36,2
+	MakerFactory: naweap
+		Owner: Maker
+		Location: 60,-34
+	MakerPower: napowr
+		Owner: Maker
+		Location: 68,-40
+	OtherMakerFactory: naweap
+		Owner: OtherMaker
+		Location: 60,-18
+	OtherMakerPower: napowr
+		Owner: OtherMaker
+		Location: 68,-24
+	FlyerAirfield: gaairc
+		Owner: Flyer
+		Location: 92,-62
+	FlyerPower: gapowr
+		Owner: Flyer
+		Location: 98,-66
+	HalfStruck: taxi
+		Owner: Blue
+		Location: 120,-40
+		MissionUnit:
+			Posture: Sleep
+	RedShooter: e2
+		Owner: Red
+		Location: 122,-40
+		MissionUnit:
+			Posture: Sleep
+	RedSecondShooter: e2
+		Owner: Red
+		Location: 120,-42
+		MissionUnit:
+			Posture: Sleep
+	FriendStruck: taxi
+		Owner: Blue
+		Location: 120,-10
+		MissionUnit:
+			Posture: Sleep
+	FriendsShooter: e1
+		Owner: Friend
+		Location: 122,-10
+		MissionUnit:
+			Posture: Sleep
+	HiddenPlant: napowr
+		Owner: Hidden
+		Location: 60,40
+	EarlyCar: taxi
+		Owner: Early
+		Location: 66,38
+		MissionUnit:
+			Posture: Sleep
+	PartnerPlant: gapowr
+		Owner: Partner
+		Location: 40,30
+	UnseenCar: taxi
+		Owner: Unseen
+		Location: 130,5
+		MissionUnit:
+			Posture: Sleep
+	UnseenLamp: ingalite
+		Owner: Unseen
+		Location: 126,2
+	Scout: e1
+		Owner: Tester
+		Location: 100,30
+	Turncoat: e1
+		Owner: Tester
+		Location: 101,32
+	Ferry: htk
+		Owner: Tester
+		Location: 98,28
+
+Rules: yr|rules/campaign.yaml, rules.yaml, triggers.yaml
+
+Weapons: weapons.yaml
+
+FluentMessages: yr|fluent/campaign.ftl, mission.ftl

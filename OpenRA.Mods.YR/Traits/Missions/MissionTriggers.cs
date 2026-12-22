@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Linq;
 using OpenRA.GameRules;
 using OpenRA.Graphics;
+using OpenRA.Mods.Cnc.Traits;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Mods.YR.Missions;
 using OpenRA.Primitives;
@@ -163,6 +164,8 @@ namespace OpenRA.Mods.YR.Traits
 					placed[name].Trait<MissionActor>().Carry(tag);
 
 				WatchCells(tag);
+				foreach (var trigger in tag.Triggers)
+					trigger.WatchFromStart();
 			}
 		}
 
@@ -215,6 +218,10 @@ namespace OpenRA.Mods.YR.Traits
 		void INotifyOtherProduction.UnitProducedByOther(
 			Actor self, Actor producer, Actor produced, string productionType, TypeDictionary init)
 		{
+			// A cloning vat's copy comes of a soldier that the house trained, and is no other that it trained.
+			if (producer.Info.HasTraitInfo<ClonesProducedUnitsInfo>())
+				return;
+
 			ReportBuilt(produced);
 		}
 

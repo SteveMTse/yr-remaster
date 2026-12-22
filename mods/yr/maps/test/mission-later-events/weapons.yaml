@@ -1,0 +1,20 @@
+# Every soldier fires one shot and no more, which harms any target alike. The blast stays within its cell.
+M60:
+	Range: 5c0
+	ReloadDelay: 10000
+	Burst: 1
+	Warhead@1Dam: SpreadDamage
+		Damage: 50
+
+M1Carbine:
+	Range: 5c0
+	ReloadDelay: 10000
+	Burst: 1
+	Warhead@1Dam: SpreadDamage
+		Damage: 50
+
+MissionBlast:
+	Warhead@1Dam: SpreadDamage
+		Range: 0, 512
+		Falloff: 100, 100
+		Damage: 20
