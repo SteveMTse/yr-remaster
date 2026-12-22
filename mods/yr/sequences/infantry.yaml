@@ -56,6 +56,19 @@ virus:
 	icon:
 		Filename: vrusicon.shp
 
+# The cosmonaut moves as the rocketeer does, in a suit of his own.
+lunr:
+	Inherits: jumpjet
+	Defaults:
+		Filename: lunr.shp
+	icon:
+		Filename: lunricon.shp
+
+lunr.husk:
+	Inherits: jumpjet.husk
+	idle:
+		Filename: lunr.shp
+
 # Yuri's icon is the original's.
 yuri:
 	icon:

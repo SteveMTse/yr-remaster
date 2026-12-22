@@ -95,3 +95,23 @@ boris:
 		Sequence: stand
 	WithInfantryBody:
 		DefaultAttackSequence: shoot
+
+# The cosmonaut, whom only the mission on the moon has: a rocketeer of the Soviets' with a laser. His name, numbers and
+# voice are the rocketeer's until the rules import replaces them with the original's.
+lunr:
+	Inherits: jumpjet
+	Buildable:
+		BuildPaletteOrder: 150
+		Prerequisites: ~disabled, ~barracks, ~player.soviets
+		Description: actor-lunr.description
+	Armament@primary:
+		Weapon: Lunarlaser
+	Armament@elite:
+		Weapon: Lunarlaser
+	SpawnActorOnDeath:
+		Actor: lunr.husk
+
+lunr.husk:
+	Inherits: jumpjet.husk
+	Tooltip:
+		Name: csf-name-lunr

@@ -266,7 +266,7 @@ def read_sources(names: str, missions: Sequence[Mission], dotnet: str, run: Runn
     extract(REPO_ROOT, "yr", [m.map for m in missions], GENERATED / "mission-maps", dotnet=dotnet, run=run)
     extract(REPO_ROOT, "yr", [names], extracted, dotnet=dotnet, run=run)
     table = parse_csf((extracted / "ra2md.csf").read_bytes())
-    index = rules_from_ini.run_index(REPO_ROOT, mod="yr", dotnet=dotnet, run=run)
+    index = rules_from_ini.run_index_without_values(REPO_ROOT, mod="yr", dotnet=dotnet, run=run)
     actors, weapons = rules_from_ini.index_from_json(index)
     mapping = (REPO_ROOT / "tools" / "import" / "ini_mapping.toml").read_text(encoding="utf-8")
     book = mission_rules.RuleBook(

@@ -30,6 +30,8 @@ Player:
 		BuildDurationModifier: 5
 	ClassicProductionQueue@Vehicle:
 		BuildDurationModifier: 5
+	ClassicProductionQueue@Support:
+		BuildDurationModifier: 5
 
 # The soldiers and the tank are as strong, fast and dear as the cases count on, whatever the import gives them.
 # A computer's house builds what a mission withholds from its player.

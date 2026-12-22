@@ -40,8 +40,11 @@ namespace OpenRA.Mods.YR.Lint
 		/// <summary>Whether a bridge lies over a cell that tells the triggers when it falls.</summary>
 		public Func<CPos, bool> HasBridge { get; init; }
 
-		/// <summary>What an actor of this type counts as in a mission: None unless the rules give one such MissionActor.</summary>
-		public Func<string, MissionForces> ForcesOf { get; init; }
+		/// <summary>What an actor of this type counts as in a mission: null unless the rules give one such MissionActor.</summary>
+		public Func<string, MissionForces?> ForcesOf { get; init; }
+
+		/// <summary>Whether an actor of this type stands on the ground as buildings do, be it a wall.</summary>
+		public Func<string, bool> IsStructure { get; init; }
 
 		/// <summary>Whether the rules have an actor of this type, whatever it counts as.</summary>
 		public Func<string, bool> HasType { get; init; }
@@ -112,8 +115,9 @@ namespace OpenRA.Mods.YR.Lint
 				Contains = map.Contains,
 				HasBridge = bridges.Contains,
 				ForcesOf = type => map.Rules.Actors.TryGetValue(type, out var info)
-					? info.TraitInfoOrDefault<MissionActorInfo>()?.Force ?? MissionForces.None
-					: MissionForces.None,
+					? info.TraitInfoOrDefault<MissionActorInfo>()?.Force
+					: null,
+				IsStructure = type => map.Rules.Actors.TryGetValue(type, out var info) && info.HasTraitInfo<BuildingInfo>(),
 				HasType = map.Rules.Actors.ContainsKey,
 				CanJump = type => map.Rules.Actors.TryGetValue(type, out var info) && TeamPlanes.CanJump(info),
 				HasText = key => modTexts.HasMessage(key) || mapTexts.HasMessage(key),
@@ -157,6 +161,9 @@ namespace OpenRA.Mods.YR.Lint
 			MissionTriggersInfo triggers, MissionTeamsInfo teams, MissionHousesInfo houses, MissionGoalsInfo goals,
 			MissionSoundsInfo sounds)
 		{
+			bool CountsAs(string type, MissionForces forces) =>
+				map.ForcesOf(type) is { } counted && (counted & forces) != MissionForces.None;
+
 			var has = new Dictionary<MissionPart, Func<string, bool>>
 			{
 				{ MissionPart.House, map.Players.ToHashSet().Contains },
@@ -173,9 +180,10 @@ namespace OpenRA.Mods.YR.Lint
 				{ MissionPart.Music, map.HasMusic },
 				{ MissionPart.Text, map.HasText },
 				{ MissionPart.Difficulty, map.Difficulties.Contains },
-				{ MissionPart.Actor, type => map.ForcesOf(type) != MissionForces.None },
-				{ MissionPart.Building, type => (map.ForcesOf(type) & MissionForces.Buildings) != MissionForces.None },
-				{ MissionPart.Unit, type => (map.ForcesOf(type) & MissionForces.Units) != MissionForces.None },
+				{ MissionPart.Actor, type => CountsAs(type, MissionForces.All) },
+				{ MissionPart.Building, type => CountsAs(type, MissionForces.Buildings) },
+				{ MissionPart.Unit, type => CountsAs(type, MissionForces.Units) },
+				{ MissionPart.Structure, map.IsStructure },
 				{ MissionPart.TechLevel, map.TechLevels.Contains }
 			};
 
@@ -268,7 +276,7 @@ namespace OpenRA.Mods.YR.Lint
 				{
 					if (!map.Actors.TryGetValue(name, out var actor))
 						emitError($"Tag {tag.Id} is carried by the actor {name}, which the map doesn't have.");
-					else if (map.ForcesOf(actor.Type) == MissionForces.None)
+					else if (map.ForcesOf(actor.Type) == null)
 						emitError($"Tag {tag.Id} is carried by the actor {name}, a {actor.Type}, which has no MissionActor.");
 				}
 			}
@@ -396,7 +404,7 @@ namespace OpenRA.Mods.YR.Lint
 							continue;
 						}
 
-						// The original's missions also send teams to a kind of building that no rules describe.
+						// The original's missions also send teams to a kind of building that our rules don't have.
 						if (holder is MissionStep && reference.To == MissionPart.Building && !map.HasType(name))
 						{
 							emitWarning($"{place} finds nothing, since there is no {name}.");

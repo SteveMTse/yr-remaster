@@ -147,11 +147,14 @@ actor that has no `Mobile` trait would quietly *add* that trait with defaults an
 break the actor. The importer therefore writes a field only where the mod's own
 rules, resolved by the engine, already have that trait or warhead:
 
-1. `./utility.sh yr --rules-json` (our command in `OpenRA.Mods.YR`) prints the
-   merged, inheritance-resolved rules and weapons as JSON, without the abstract
-   `^` templates, and beside them each rules node's own keys (`own`), templates
-   included. It runs once per import; the engine's own `--resolved-rules` takes one
-   actor per run, which would cost minutes.
+1. `./utility.sh yr --rules-json --with-imported` (our command in `OpenRA.Mods.YR`)
+   prints the merged, inheritance-resolved rules and weapons as JSON, without the
+   abstract `^` templates, and beside them each rules node's own keys (`own`),
+   templates included. It is told to leave out the files that hold the last import's
+   values, or a value, and with it a trait, would outlive the hand-written rule that
+   it was for. The buildings that `civilian_buildings.py` makes whole stay in, and so
+   get their values as the hand-written ones do. It runs once per import; the engine's
+   own `--resolved-rules` takes one actor per run, which would cost minutes.
 2. `rules_from_ini.py` matches INI sections to those actors and weapons by name,
    ignoring case (upstream names them after the INI IDs), and writes only fields
    of traits and warheads the index lists.
@@ -460,7 +463,9 @@ parser, and our tools stay dependency-free.
   `[[general]]` row reads how much a mended actor gets back and how often. A `[[general_types]]` row
   turns `[General]`'s lists of types into a trait's list of our actors: whom a paradrop drops, each as
   often as a second key counts, and what a secret lab may hold. A type we have no actor for is left
-  out and reported.
+  out and reported. A row may name another `section` and the one `actor` that takes the list, as
+  `[CrateRules] UnitCrateType` is what a mission's `crate.unit` gives (D-213). Where that says `none`,
+  the original draws a unit, and ours gives the one of our own rules.
 - **Speeds over land** (`[[land_speed]]`, D-145): each land type's section gives a percentage for every
   kind of movement, and a row gives one kind's to our locomotors, for the terrain types they list. One
   that the original closes, with 0, keeps our speed.

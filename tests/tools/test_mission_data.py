@@ -342,6 +342,12 @@ def test_an_action_is_its_class_with_a_field_for_each_value(action: dict[str, An
             id="a-posture",
         ),
         pytest.param(
+            {"step": "take-posture", "mission": "stop"}, ["0: TakePosture", "Posture: Sleep"], id="who-stops"
+        ),
+        pytest.param(
+            {"step": "take-posture", "mission": "wait"}, ["0: TakePosture", "Posture: Sleep"], id="who-waits"
+        ),
+        pytest.param(
             {"step": "unload", "keep": "passengers"}, ["0: Unload", "Keep: Passengers"], id="whom-it-keeps"
         ),
         pytest.param(
@@ -430,6 +436,32 @@ def test_a_trigger_that_s_left_out_doesn_t_take_the_next_with_it() -> None:
     text, left_out = _converted(dump)
     assert left_out == ["trigger 01000001: it exists in no difficulty"]
     assert _trigger(text, "01000002")[0] == "Name: Then"
+
+
+@pytest.mark.parametrize(
+    ("event", "why"),
+    [
+        ("building-exists", ["trigger 01000002: it waits for TWELL, which no rules describe"]),
+        ("building-built", ["trigger 01000002: it waits for TWELL, which no rules describe"]),
+        ("building-gone", []),
+    ],
+)
+def test_a_trigger_that_waits_for_a_building_which_nobody_can_have_is_left_out(
+    event: str, why: list[str]
+) -> None:
+    dump = _chain(events=[{"event": event, "building": "TWELL"}])
+    assert _converted(dump)[1] == []
+    dump["missing"] = {"buildings": ["TWELL"]}
+    assert _converted(dump)[1] == why
+
+
+def test_a_trigger_that_waits_for_what_nobody_can_have_may_wait_to_be_forced() -> None:
+    dump = _chain(events=[{"event": "building-exists", "building": "TWELL"}])
+    dump["triggers"][TRIGGER]["actions"] = [{"action": "force-trigger", "trigger": "01000002"}]
+    dump["missing"] = {"buildings": ["TWELL"]}
+    text, left_out = _converted(dump)
+    assert left_out == []
+    assert _trigger(text, "01000002")[:4] == ["Name: Then", "House: Blue", "Events:", "Actions:"]
 
 
 def test_a_tag_repeats_once_unless_it_says_otherwise() -> None:
@@ -1017,7 +1049,7 @@ def test_a_team_of_an_ai_trigger_that_is_on_but_left_out_is_named_too() -> None:
 def test_the_postures_are_those_of_our_sources() -> None:
     source = (m.MISSIONS / "Posture.cs").read_text(encoding="utf-8")
     names = re.findall(r"^\t\t(\w+),?$", source, re.MULTILINE)
-    assert {re.sub(r"(?<=[a-z])(?=[A-Z])", "-", name).lower() for name in names} == m.POSTURES
+    assert {re.sub(r"(?<=[a-z])(?=[A-Z])", "-", name).lower() for name in names} == set(m.POSTURES.values())
 
 
 def test_the_classes_there_are_come_from_our_sources(tmp_path: pathlib.Path) -> None:

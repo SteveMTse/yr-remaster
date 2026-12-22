@@ -88,6 +88,13 @@ DiskLaser:
 DiskLaserE:
 	Inherits: DiskLaser
 
+# The cosmonaut's laser, which a rookie and an elite one fire alike. The rules import sets its numbers.
+Lunarlaser:
+	Inherits: DiskLaser
+	-InvalidTargets:
+	Warhead@1Dam: SpreadDamage
+		-InvalidTargets:
+
 # The disc's drain does no harm: each shot holds the building it was aimed at for twice the reload, while the disc is
 # over it (D-124). The rules import fills in its reload and range; the disc fires DiskDrainAbove, which keeps the
 # reload and not the range.

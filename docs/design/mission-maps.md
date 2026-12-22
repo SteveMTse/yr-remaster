@@ -40,9 +40,11 @@ whatever the import knows, with no second list of what that is, and a value that
 - What the map changes and nothing of ours reads, or what ours can't have, is printed: a section with its keys, or the
   value and what is wrong with it.
 - The original's rules name some prerequisites by what a building does (`PROC`, `TECH`). They become the names that our
-  buildings give for the same. A name that nothing of ours gives stops the import. A map may fill the two
-  kinds anew that we have no name for, `FACTORY` and `TECH`: then every type that asks for one asks for what is in it
-  now. A change of the others is printed as something that nothing of ours reads.
+  buildings give for the same. A building of ours that gives none yet, since nothing in a skirmish asks for it, gives
+  its own (`ProvidesPrerequisite@mission`). A name that not even the original's rules have a building for is left out
+  and printed, and the type needs what is left; any other that ours can't provide stops the import. A map may fill the
+  two kinds anew that we have no name for, `FACTORY` and `TECH`: then every type that asks for one asks for what is in
+  it now. A change of the others is printed as something that nothing of ours reads.
 - What the player may build is worked out for the house that the map gives them. The original asks for the house's
   level, for its country and for `Owner`, `RequiredHouses` and `ForbiddenHouses`; ours for prerequisites. So one
   that the house may build loses the prerequisites that stand for a country, and where ours only said that nobody or one
@@ -64,8 +66,9 @@ controls any more and whose former owner has lost, as on every other map. The en
 so a house that differs from one of them only in its capitals stops the import.
 
 Its country says for itself what side it is on and whether it takes part, or else the country that it stems from does.
-Ours have one country both for the side and for what a house builds, so one that fights on another side than the country
-it stems from stops the import.
+Ours have one country both for the side and for what a house builds. A house of the computer's that fights on another
+side than the country it stems from gets one of its side: what it builds is in its teams and its plan, whatever its
+country. The player's own would build what the mission doesn't mean, so theirs stops the import.
 
 Of what `[Basic]` says besides, `HomeCell` is the waypoint that the player's view starts at (`MissionView`),
 `FreeRadar` gives them the radar without a building for it, and `IgnoreGlobalAITriggers` counts for the dump
@@ -90,7 +93,7 @@ warns of each.
 
 ## The importer
 
-`ImportMissionCommand` derives from upstream's `ImportRA2MapCommand`, whose tables of overlays and lamps it needs. That
+`ImportMissionCommand` derives from upstream's `ImportRA2MapCommand`, whose tables of overlays it needs. That
 command was a copy of the engine's importer for the second generation of the games. It is now a subclass of that
 importer too, which leaves of it only what differs, so that one can derive from it.
 
@@ -98,10 +101,20 @@ importer too, which leaves of it only what differs, so that one can derive from 
   `Waypoint7`.
 - A placed unit's posture, its rank, its group and whether teams may recruit it are in `MissionUnitInit`, and a
   building's flags in `MissionBuildingInit`.
+- What the original lists as infantry has its place in the cell, but for those of ours that fill one, as the animal that
+  swims does.
 - A type that the mod lacks is left out, counted and named. So is what else the map says of a thing and ours don't have,
   such as a building's power that is switched off or its upgrades.
 - Every key of the frame has to be one that the command gives the map, and `build_missions.py` looks whether each is
   there afterwards.
+- The **bounds** end a little higher where a map ends with high ground. That is drawn further up, so nothing fills the
+  lowest rows, and the engine makes no preview of a map without ground right below its bounds.
+- A **lamp** is an actor like any other, with the light that the import of the rules gives it, and that the difference
+  of the two imports changes where the map does. Upstream's importer writes a map's lamps by itself, which ours leaves
+  out.
+- A **wall** is an overlay in the original, whose picture says how damaged it is. It becomes an actor of nobody's with
+  as much health as shows the same picture of ours. The Moon's **rocks** are overlays too. The one that stands for the
+  rubble of a fallen building stays unknown, as a map doesn't say what stood there.
 - The original draws a **high bridge** as overlays, one for each step along its middle. `HighBridgeDecks` finds each
   deck, and the map's rules get the engine's `ElevatedBridgePlaceholder` for it, on which units cross. A deck that
   breaks off, or that runs over the edge of the map, is only seen: it has no bridgehead at one of its ends. Its overlays
@@ -129,7 +142,10 @@ to say: `Foundation` gives the size and the offset, `Height` the height, `LeaveR
 Made that way, upstream's own come out as they were written, but for a few. `civilian_buildings.toml` lists the types
 and their files. The import of the rules then gives them health, armour, names and garrisons, as it does all others.
 
-The people, animals, vehicles and trees that are missing are few, and written by hand in `rules/civilians.yaml`.
+The people, animals, vehicles, trees, rocks and lamps that are missing are few, and written by hand in
+`rules/civilians.yaml`. So are the templates of the buildings that are more than a part of the land: those of a side's
+that nobody builds, which can be captured, and a monument whose head, a voxel of its own, turns and fires as long as its
+owner has power for it.
 
 ## Playing a mission without a person
 
@@ -162,5 +178,6 @@ is played, with two rules of its own: the driver's scripts and the difficulty.
 - `tests/tools/`: `test_mission_rules.py`, `test_mission_numbers.py`, `test_mission_map.py`, `test_build_missions.py`,
   `test_tilesets.py`, `test_civilian_buildings.py`, and `test_ini.py` for one file's changes to another.
 - `test_play_mission.py`: what leads to a mission's end, and the copy that is played.
-- NUnit: `HighBridgeDecksTest`, `MissionMapFieldsTest`, `TheaterFilesTest`.
+- NUnit: `HighBridgeDecksTest`, `MissionMapFieldsTest`, `ImportMissionCommandTest`, `TheaterFilesTest`.
+- The test map `mission-types`, for the armed monument, the animal that swims and the cosmonaut.
 - The missions themselves, each made and played (`docs/reports/M7.md`).

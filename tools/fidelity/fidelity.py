@@ -54,7 +54,7 @@ from rules_from_ini import (
     load_index,
     load_mapping,
     own_keys_from_json,
-    run_index,
+    run_index_without_values,
 )
 from sequences_from_art import SequenceImportError
 from text_files import TextFileError, read_utf8
@@ -232,7 +232,7 @@ def run_rules(args: argparse.Namespace) -> int:
         art = read_ini(args.art)
         string_keys = csf_to_fluent.message_keys(parse_csf(args.csf.read_bytes()))
         mapping = load_mapping(read_utf8(args.mapping))
-        index_text = run_index(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
+        index_text = run_index_without_values(REPO_ROOT, mod=args.mod, dotnet=args.dotnet)
         actors, weapons = index_from_json(index_text)
         loaded_actors, loaded_weapons = load_index(
             REPO_ROOT, mod=args.mod, dotnet=args.dotnet, with_imported=True

@@ -109,7 +109,7 @@ def own_rules(book: RuleBook, mission: IniFile, dump: Thing) -> OwnRules:
     for twin, model in twins.items():
         nodes = tree.get(twin, Node(None, {})).nodes
         tree[twin] = Node(None, {"Inherits": Node(model, {}), **_images(model, book.actors[model]), **nodes})
-    _add_prerequisites(tree, replace(book, actors=actors), changed, dump)
+    left_out += _add_prerequisites(tree, replace(book, actors=actors), changed, dump)
     return OwnRules(tree, difference(plain_weapons, map_weapons, book.weapons), left_out)
 
 
@@ -277,11 +277,18 @@ class Builder:
 
 
 class Needs:
-    """What a type of the original's needs before it, as prerequisites that something of ours provides."""
+    """What a type of the original's needs before it, as prerequisites that something of ours provides.
+
+    Every building of the original's counts by its own name, and ours only do where a rule says so: `unnamed`
+    holds those that a type needs and that lack such a rule. `unknown` has a line for each that a type needs
+    and that the original's rules don't have."""
 
     def __init__(self, rules: IniFile, builder: Builder, actors: Mapping[str, Node]) -> None:
         self._rules = rules
         self._builder = builder
+        self._actors = actors
+        self.unnamed: set[str] = set()
+        self.unknown: set[str] = set()
         self._provided = {
             provided
             for name, actor in actors.items()
@@ -292,11 +299,21 @@ class Needs:
 
     def of(self, section: IniSection) -> list[str]:
         """What the type of `section` needs."""
-        needed = self.names(section)
-        for name, ours in zip(_names(section, "Prerequisite"), needed, strict=True):
-            if ours not in self._provided:
-                raise MissionRulesError(f"[{section.name}] needs {name}, and nothing of ours provides that")
-        return needed
+        named = zip(_names(section, "Prerequisite"), self.names(section), strict=True)
+        return [ours for name, ours in named if self._exists(section, name, ours)]
+
+    def _exists(self, section: IniSection, name: str, ours: str) -> bool:
+        """Whether there is what the type of `section` needs by this name, for which we say `ours`. It is an
+        error if only the original has it."""
+        if ours in self._provided:
+            return True
+        if ours in self._actors and "Building" in self._actors[ours].nodes:
+            self.unnamed.add(ours)
+            return True
+        if name.casefold() in LISTED_KINDS or self._rules.section(name) is not None:
+            raise MissionRulesError(f"[{section.name}] needs {name}, and nothing of ours provides that")
+        self.unknown.add(f"rules: [{section.name}] Prerequisite={name}: no such building")
+        return False
 
     def names(self, section: IniSection) -> list[str]:
         """What the type of `section` needs, whether anything of ours provides that or not."""
@@ -316,14 +333,17 @@ class Needs:
         return kind
 
 
-def _add_prerequisites(tree: Tree, book: RuleBook, changed: IniFile, dump: Thing) -> None:
+def _add_prerequisites(tree: Tree, book: RuleBook, changed: IniFile, dump: Thing) -> list[str]:
     """Write into `tree` the prerequisites of every type that this map's player may build where ours don't
-    let them, or the other way round, and the levels of the types whose level a trigger changes."""
+    let them, or the other way round, and the levels of the types whose level a trigger changes. A line for
+    each building that a type needs and that doesn't exist."""
     house = dump["houses"][played_house(dump)]
     builder = Builder(built_as(changed, house["country"]), house["tech-level"] or 0)
     needs, needs_before = (Needs(rules, builder, book.actors) for rules in (changed, book.rules))
     levels = _levels(changed, dump)
 
+    all_wanted: dict[str, list[str]] = {}
+    written: set[str] = set()
     for section_name in BUILT_LISTS:
         known = {name.casefold() for name in book.rules.type_list(section_name)}
         for name in changed.type_list(section_name):
@@ -345,18 +365,45 @@ def _add_prerequisites(tree: Tree, book: RuleBook, changed: IniFile, dump: Thing
                 wanted = [WITHHELD]
             else:
                 wanted = ours if DISABLED in ours else [DISABLED]
-            # A type of the map's own would have the prerequisites of its model as the map changes them.
+            all_wanted[name.lower()] = wanted
             if wanted != ours or name.casefold() not in known:
-                node = tree.get(name.lower(), Node(None, {}))
-                buildable = node.nodes.get("Buildable", Node(None, {}))
-                fields = {**buildable.nodes, "Prerequisites": Node(", ".join(wanted), {})}
-                nodes = {**node.nodes, "Buildable": replace(buildable, nodes=fields)}
-                tree[name.lower()] = replace(node, nodes=nodes)
+                written.add(name.lower())
+
+    for name, wanted in all_wanted.items():
+        # One that is made after another would have that one's prerequisites as the map changes them.
+        if name in written or not written.isdisjoint(_inherited(name, book.own)):
+            _set_prerequisites(tree, name, wanted)
+    for name in sorted(needs.unnamed):
+        node = tree.get(name, Node(None, {}))
+        tree[name] = replace(node, nodes={**node.nodes, "ProvidesPrerequisite@mission": Node(None, {})})
     if levels:
         nodes = {kind: Node(str(level), {}) for kind, level in levels.items()}
         player = tree.get("Player", Node(None, {}))
         trait = Node(None, {"Levels": Node(None, nodes)})
         tree["Player"] = replace(player, nodes={**player.nodes, "MissionTechLevels": trait})
+    return sorted(needs.unknown)
+
+
+def _inherited(name: str, own: OwnKeys) -> set[str]:
+    """Whatever a type of ours inherits, by itself or by way of another."""
+    found: set[str] = set()
+    ahead = [name]
+    while ahead:
+        parents = {parent for _, parent in own.get(ahead.pop(), ()) if parent is not None} - found
+        found |= parents
+        ahead += parents
+    return found
+
+
+def _set_prerequisites(tree: Tree, name: str, wanted: list[str]) -> None:
+    """Write into `tree` what a type needs, which may be nothing. The engine keeps ours where the map's are
+    empty, so they have to go, and it refuses to take away what isn't there, so something is there first."""
+    node = tree.get(name, Node(None, {}))
+    buildable = node.nodes.get("Buildable", Node(None, {}))
+    fields = {**buildable.nodes, "Prerequisites": Node(", ".join(wanted or [DISABLED]), {})}
+    if not wanted:
+        fields["-Prerequisites"] = Node(None, {})
+    tree[name] = replace(node, nodes={**node.nodes, "Buildable": replace(buildable, nodes=fields)})
 
 
 def _without_gates(ours: list[str], section: IniSection, needs: Needs) -> list[str]:
@@ -366,7 +413,7 @@ def _without_gates(ours: list[str], section: IniSection, needs: Needs) -> list[s
     if left and DISABLED not in ours:
         return left
     needed = needs.of(section)
-    if not left and not needed:
+    if not left and not needs.names(section):
         raise MissionRulesError(f"[{section.name}] names nothing that it needs, and neither do ours")
     return [*left, *(kind for kind in needed if kind not in left)]
 

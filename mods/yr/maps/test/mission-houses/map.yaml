@@ -155,6 +155,10 @@ Players:
 		Name: Doomed
 		Faction: russia
 		Color: 609030
+	PlayerReference@Waller:
+		Name: Waller
+		Faction: russia
+		Color: 707070
 	PlayerReference@Loser:
 		Name: Loser
 		Faction: russia
@@ -228,6 +232,12 @@ Actors:
 	Squatter: gapowr
 		Owner: Bystander
 		Location: 78,-52
+	WallersYard: nacnst
+		Owner: Waller
+		Location: 162,-59
+	Sentry: e2
+		Owner: Waller
+		Location: 170,-59
 	MendedPlant: gapowr
 		Owner: Mender
 		Location: 96,-52

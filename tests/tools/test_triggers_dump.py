@@ -44,6 +44,8 @@ TGuardArea=2
 TechLevel=6
 [TSOLDIER]
 TechLevel=4
+[TTOWER]
+Power=-1
 """
 
 ART = "[Movies]\n0=tintro\n1=toutro\n"
@@ -486,6 +488,20 @@ def test_an_id_the_map_doesnt_hold_is_listed_as_missing(
 ) -> None:
     whole = {} if "01000099" in old else {"triggers": ["01000099"]}
     assert _reader(_changed(old, new)).graph()["missing"] == {**whole, **missing}
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        pytest.param("01000001=2,11,0,2,", "01000001=2,32,0,0,", id="an-event-s"),
+        pytest.param("1=46,65537", "1=46,65536", id="a-step-s"),
+    ],
+)
+def test_a_building_that_no_rules_describe_is_listed_as_missing(old: str, new: str) -> None:
+    """The game's list names more than its rules describe. The map's own may do that."""
+    mission = _changed(old, new)
+    assert _reader(mission).graph()["missing"] == {"buildings": ["TPOWER"], "triggers": ["01000099"]}
+    assert _reader(f"{mission}[tpower]\nPower=1\n").graph()["missing"] == GRAPH["missing"]
 
 
 def test_an_id_stands_for_the_same_thing_whatever_the_case_of_its_letters() -> None:

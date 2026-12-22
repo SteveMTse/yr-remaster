@@ -175,7 +175,7 @@ trigger's.
 | | `SetSuperweaponCharge` (`Power`, `Percent`), `SetSuperweaponRecharge` (`Power`, `Ticks`) | of its house's superweapon |
 | | `SetTechLevelOf` (`Type`, `Level`) | the houses whose level is as high can build the type from now on, and no others |
 | | `Cheer` (`House`) | those of its infantry cheer who have nothing to do |
-| `CarrierActions.cs` | `ChangeHouse` (`House`), `DestroyAttached`, `SellBuilding`, `EvictOccupiers`, `WakeSelf` | done to every carrier of the trigger's tag; who is destroyed dies as above. The tank in a bunker is no occupier and stays |
+| `CarrierActions.cs` | `ChangeHouse` (`House`), `DestroyAttached`, `SellBuilding`, `EvictOccupiers`, `WakeSelf` | done to every carrier of the trigger's tag; who is destroyed dies as above, and a lamp, which has no health to lose, is gone. The tank in a bunker is no occupier and stays |
 | `ViewActions.cs` | `RevealMap`, `ReshroudMap`, `RevealAround`, `RevealZoneOf` (`Waypoint`) | of the player's shroud |
 | | `ReshroudAround` (`Waypoint`) | what the player explored around a waypoint is dark again, but for what their units and buildings see |
 | | `MoveCamera` (`Speed`, `Waypoint`), `JumpCamera` (`Waypoint`), `LockInput`, `UnlockInput`, `ResizeView` (`Bounds`) | what the player sees and may do |
@@ -183,7 +183,7 @@ trigger's.
 | `MediaActions.cs` | `ShowText` (`Text`), `PlaySpeech` (`Speech`), `PlaySound` (`Sound`), `PlaySoundAt` (`Sound`, `Waypoint`), `StopSoundsAt` (`Waypoint`) | to the player alone |
 | | `PlayMusic` (`Music`) | the music track plays, if installed |
 | | `PlayMovie`, `PlayMovieInGame`, `PlayMoviePaused` (`Movie`) | nothing until M14 decides about movies |
-| `EffectActions.cs` | `PlayAnimation` (`Animation`, `Waypoint`), `Explosion` (`Waypoint`), `Damage100` (`Waypoint`), `CreateCrate` (`Crate`, `Waypoint`), `ClearSmudges` | in the world. The blast is our weapon `MissionBlast`, the explosion `MissionExplosion`, the crate with money our `crate.money` (D-192) |
+| `EffectActions.cs` | `PlayAnimation` (`Animation`, `Waypoint`), `Explosion` (`Waypoint`), `Damage100` (`Waypoint`), `CreateCrate` (`Crate`, `Waypoint`), `ClearSmudges` | in the world. The blast is our weapon `MissionBlast`, the explosion `MissionExplosion`, the crate with money our `crate.money` (D-192), the one with a unit our `crate.unit` (D-213) |
 
 **A type's level.** The engine asks for prerequisites and has no levels of technology. A type whose level a trigger
 changes asks for `~mission.<type>` in the map's rules, and the trait `MissionTechLevels` of each player gives that name
@@ -375,7 +375,7 @@ player orders about, or has told how to stand, takes `Guard`.
 | `Sticky` | the same, and no team takes it |
 | `AreaGuard` | goes for enemies that come near where it stands, and walks back once it has followed one too far from there. Who is busy with something else, such as mining, isn't called back |
 | `Hunt` | looks for enemies wherever they are |
-| `Sleep` | does nothing, even under fire, until it is woken |
+| `Sleep` | does nothing, even under fire, until it is woken. One that a script has stop or wait does no more than that either |
 | `Harmless` | the same, and nobody fires at it unless told to |
 
 ## Houses
@@ -393,7 +393,8 @@ once a second, each in a tick of its own.
   its place, whoever has it. While its production is on and it has a construction yard, a house puts up the first that
   is missing, at its cost and in its time, whatever the type asks for beside it. The house's own units step aside for
   the building. If something else is in its place, or they stay, it goes up at the nearest cell with room, as the
-  original's does; without one within ten cells, the house goes on with the next of its plan.
+  original's does. A wall doesn't, as it is of no use elsewhere. What finds no place goes up once the rest of the plan
+  stands and there is one.
 - **Repairs and sales.** A house that repairs (`RepairsBuildings`) does so to each damaged building as long as it has
   money. One that sells (`SellsBuildings`) sells a building with less than a quarter of its health that it doesn't
   repair, but not its construction yard, nor one with a tag. The map says of each building whether either may happen to
@@ -480,8 +481,8 @@ Namespace `OpenRA.Mods.YR.Missions`; the traits are in `OpenRA.Mods.YR.Traits`.
 - `MissionTeams`: `Create(type, owner)`, `Reinforce(type, owner, cell, byChronosphere)`, `Destroy(type)`, `Teams`,
   `IsNear(actor, cell)`, `SetDown(unit, cell)` (false without a free cell near), `ShowChronosphere(position)`.
 - `MissionTeleports`, the teams' `Teleports`: `Send(unit, cell)`, `HoldsUp(team)` (whether a member has yet to jump).
-- `MissionActor`: `Tag`, `Carry(tag)`, `Team`, `CanJoin(team)`, `Join(team, type)`, `LeaveTeam()`, `Salvos` (fired so
-  far).
+- `MissionActor`: `Tag`, `Carry(tag)`, `Team`, `CanJoin(team)`, `Join(team, type)`, `LeaveTeam()`, `Destroy()`, `Salvos`
+  (fired so far).
 - `MissionPosture`: `Take(posture)`, `TakeDefault()`.
 - `ClickOrders`: `Give(actor, target)` gives the order that a player's click would, `Pick` only says which. Null where
   there is none, or where the actor can't make the target out.
@@ -611,7 +612,7 @@ their names or in what they hold:
 | `frames` | `Ticks` | the number |
 | `time` | `Tenths` | the number |
 | `tech-level` | `Level` | the number |
-| `mission` | `Posture` | the word, if it is one of our six ("Postures") |
+| `mission` | `Posture` | the word, if it is one of our six ("Postures"), and `Sleep` for `stop` and `wait` |
 | `facing` | `Facing` | the angle: 896 for `north`, and 128 less for each step from there by way of `east`. The original's north is the screen's upper right; the engine's, at 0, its top |
 | `cell` | `Cell` | the cell, converted |
 | `rectangle` | `Bounds` | the part of our map, as its own `Bounds`: with the border of the cells, two rows for each of the file's, and two more at the bottom |
@@ -697,8 +698,8 @@ A team's flags, and the things that a house does by itself, each give a yes-or-n
 
 **What can't play is left out**, and the tool prints what and why, a line for each:
 
-- a trigger that no tag leads to, one that exists in no difficulty, and one that waits for nothing and does nothing,
-  unless another forces it;
+- a trigger that no tag leads to, one that exists in no difficulty, and, unless another forces it, one that waits for
+  nothing and does nothing or for a house to have a building which only the game's list names: nobody ever has one;
 - a tag without a trigger, also as the `Tag` of a team;
 - an action that names a trigger, tag, team or waypoint which the map doesn't hold or which was left out. A team without
   members counts as one that the map doesn't hold;
@@ -723,8 +724,8 @@ find it.
 
 **An error**, and no file, is: a trigger that waits for nothing but does something, and that no other forces; one that
 two tags lead to, or that links back to itself; an event that names a type by a number; a country of two houses;
-a team's script, tag or waypoint that the map doesn't hold; a step that asks for a posture other
-than our six; an edge of the map other than the four; a flag or a habit in neither table; a weight that isn't whole;
+a team's script, tag or waypoint that the map doesn't hold; a step that asks for a posture that none of our six stands
+for; an edge of the map other than the four; a flag or a habit in neither table; a weight that isn't whole;
 whatever YAML can't hold. The message names the trigger, team, script or house, and of a script the step. A name loses
 its `#` and its outer blanks, and one that is empty then is left out.
 
@@ -739,9 +740,8 @@ the carriers of its tag, and says so.
 
 `CheckMissionTriggers` runs with the other checks of a map, for each whose world has `MissionTriggers`. An error is
 
-- a name that the mission doesn't have, in any field marked `[MissionReference]` but the building of a script's step: a
-  house, trigger, tag, team, script, waypoint, type, animation, sound, speech, music, text, superweapon, crate or
-  difficulty;
+- a name that the mission doesn't have, in any field marked `[MissionReference]`: a house, trigger, tag, team, script,
+  waypoint, type, animation, sound, speech, music, text, superweapon, crate or difficulty (but see below for buildings);
 - a tag on a cell that the map doesn't have, or on an actor without `MissionActor`; a trigger of two tags;
 - a waypoint that lies elsewhere than the map's own, since two importers convert it;
 - a team without a waypoint that arrives at its own, one without a house that a trigger makes for the house of its type,
@@ -753,7 +753,7 @@ the carriers of its tag, and says so.
 
 What can't come about but stops nothing is a warning: a tag on a cell in the map's border, one that waits for a bridge
 to fall where none can, a member that can't jump of a team that arrives by plane, a step that sends a team
-to a kind of building that no rules describe, and a team that only AI triggers make
+to a kind of building that our rules don't have, and a team that only AI triggers make
 and that asks for what no house builds.
 
 ## Importing a map
@@ -823,7 +823,10 @@ How a mission's map, its rules, its players and its ground come from the player'
 | Two teams ask for the same unit | the one with the higher priority gets it, if the other's type lets it go | test map |
 | An action breaks up a team in the tick that brought it in | its members arrive all the same, in no team | test map |
 | The house of a team is defeated | its teams play on | — |
+| Something stands for long where a house's plan has a wall | the house pays for no wall there, goes on with the rest of the plan, and puts that one up once there is room | test map |
+| A trigger destroys a lamp | it is gone, with its light, and what waits for its end springs | test map |
 | A waypoint lies outside the map | its units arrive on the nearest cell inside | test map |
+| The unit of a crate fits on no cell around it | the crate gives nothing, and is gone, as the engine's own | — |
 | The mission ends while a trigger runs | the rest of its actions still run; nothing springs after, and the clock and the countdown stand still | unit test |
 | The last required goal is reached before the win | it stays open until the win, or until another is given | unit test |
 | A trigger wins a mission that the player has just given up, or that is lost | nothing: a mission ends once | test map |

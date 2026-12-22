@@ -34,6 +34,10 @@
 		Multiplier: 100
 		Prerequisites: industrialplant
 
+# In the original any building may use or give power, as a mission's map has some do that are else a part of the land.
+^CivBuilding:
+	Power:
+
 # A unit a chrono legionnaire's beam can hold and erase (D-048, D-049, D-052). While a beam holds it, it is frozen:
 # drawn see-through, unharmed by anything, and a target for nothing but the temporal weapon, whose target type it keeps.
 ^Erasable:
@@ -349,6 +353,7 @@ sqd:
 # ordered, and its launcher's warheads, not its own death, do the damage: shot down, it explodes in the air and harms
 # nothing. Its health, armor and flight are placeholders the rules import replaces with the original's.
 ^BallisticMissile:
+	Inherits@light: ^LitVoxel
 	ScriptTriggers:
 	TargetableByArmor:
 	HiddenUnderFog:
@@ -357,12 +362,6 @@ sqd:
 		QuantizedFacings: 0
 		CameraPitch: 85
 		UseClassicPerspectiveFudge: false
-	RenderVoxels:
-		Scale: 11.7
-		LightYaw: 800
-		LightPitch: 150
-		LightAmbientColor: -0.5,-0.5,-0.5
-		LightDiffuseColor: 1.4,1.4,1.4
 	WithVoxelBody:
 	Interactable:
 	RejectsOrders:
@@ -405,3 +404,12 @@ sqd:
 	Targetable@MC:
 		TargetTypes: MindControlBuilding
 		RequiresCondition: !controlled
+
+# Lights a voxel as upstream lights those of its units and defences, whose templates hold much more than the light.
+^LitVoxel:
+	RenderVoxels:
+		Scale: 11.7
+		LightYaw: 800
+		LightPitch: 150
+		LightAmbientColor: -0.5,-0.5,-0.5
+		LightDiffuseColor: 1.4,1.4,1.4

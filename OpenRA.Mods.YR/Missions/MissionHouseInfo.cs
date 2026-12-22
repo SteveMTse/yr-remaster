@@ -20,7 +20,7 @@ namespace OpenRA.Mods.YR.Missions
 	public sealed class PlannedBuilding
 	{
 		[FieldLoader.Ignore]
-		[MissionReference(MissionPart.Building)]
+		[MissionReference(MissionPart.Structure)]
 		public readonly string Type;
 
 		[FieldLoader.Require]

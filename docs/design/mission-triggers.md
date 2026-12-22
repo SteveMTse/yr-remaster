@@ -33,7 +33,7 @@ name follow the rules' entries, but for those the rules list already.
 | `teams` | by ID: `name`, `house` (a country), `script`, `members` as `[type, count]`, `waypoint`, `transport-waypoint`, `tag`, `max`, `priority`, `group` (its task force's where it has none of its own), `tech-level`, `veterancy`, `mind-control-decision`, and `flags`, the keys the map sets to yes |
 | `scripts` | by ID: `name` and `steps` |
 | `ai-triggers` | by ID: `name`, `enabled`, `teams` (one or two IDs), `house`, `tech-level` (see below), `condition`, `object`, `comparison`, `amount`, `weights` (at the start, least, most), `skirmish`, `side`, `base-defense`, `difficulties` |
-| `missing` | by kind (`teams`, `scripts`, `triggers`, `tags`, `task-forces`): the IDs the map refers to and doesn't hold, sorted |
+| `missing` | by kind, sorted: the IDs of `teams`, `scripts`, `triggers`, `tags` and `task-forces` which the map refers to and doesn't hold, and the `buildings` which it means by a number and neither its rules nor the game's describe |
 | `own-rules` | the names of the map's other sections, in order: rules the map changes for itself, which the assembly reads from the map |
 
 A field that names nothing is null: the map writes `<none>` or `None`, or leaves the key out. One that stands for every

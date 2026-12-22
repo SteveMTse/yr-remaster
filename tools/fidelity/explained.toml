@@ -18,7 +18,7 @@ reason = "Voices and sounds come from an import of their own, sounds_from_ini.py
 verdict = "unmapped"
 keys = [
 	"Image", "AltImage", "AlphaImage", "SidebarImage", "AlternateArcticArt", "Bib", "Barrel*", "TurretAnim*",
-	"TurretRecoil", "TurretTravel", "NoShadow", "Pip*", "OccupyPip", "Light*", "*Smoke*", "*ParticleSystem*",
+	"TurretRecoil", "TurretTravel", "NoShadow", "Pip*", "OccupyPip", "LightSize", "*Smoke*", "*ParticleSystem*",
 	"Debris*", "MaxDebris", "MinDebris", "DestroyAnim", "Explosion", "*Anim", "ZFudge*",
 	"PixelSelectionBracketDelta", "Bright", "Is*Color", "IsLaser", "IsElectricBolt", "IsMagBeam", "IsRad*",
 	"IsSonic", "Laser*", "UseSparkParticles", "IsLine", "*RadialIndicator", "ChargedAnimTime", "NoSpawnAlt",

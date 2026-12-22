@@ -23,7 +23,7 @@ namespace OpenRA.Mods.YR.Traits
 	public class MissionActorInfo : TraitInfo, NotBefore<GainsExperienceInfo>
 	{
 		[FieldLoader.Require]
-		[Desc("What the actor counts as: Infantry, Vehicles, Ships, Aircraft or Buildings.")]
+		[Desc("What the actor counts as: Infantry, Vehicles, Ships, Aircraft or Buildings, or None if it only carries a tag.")]
 		public readonly MissionForces Force = MissionForces.None;
 
 		public override object Create(ActorInitializer init) { return new MissionActor(init, this); }
@@ -161,6 +161,19 @@ namespace OpenRA.Mods.YR.Traits
 			PartFromTeam();
 			posture?.Take(Posture.Sticky);
 			self.QueueActivity(false, new LeaveMap(self));
+		}
+
+		/// <summary>Has the actor die, or be gone if it has no health to lose, as a lamp.</summary>
+		public void Destroy()
+		{
+			if (health != null)
+			{
+				self.Kill(self, mission.Info.DeathTypes);
+				return;
+			}
+
+			BeGone(self, self.Owner);
+			self.Dispose();
 		}
 
 		/// <summary>Tells the triggers of the actor's tag, if any, what <paramref name="source"/> did to it.</summary>

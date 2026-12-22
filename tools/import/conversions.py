@@ -285,6 +285,16 @@ def _decimal(text: str, what: str) -> Fraction:
     return Fraction(stripped)
 
 
+def light(text: str) -> Fraction:
+    """Read what a lamp adds to the light on the ground, or takes from it if it is negative.
+
+    A comma counts as a point, as it does for the engine's importer of maps.
+    """
+    amount = text.strip().replace(",", ".")
+    size = _decimal(amount.removeprefix("-"), "an amount of light")
+    return -size if amount.startswith("-") else size
+
+
 def _round_half_up(value: Fraction) -> int:
     """Round a fraction to the nearest integer, breaking ties up."""
     return math.floor(value + Fraction(1, 2))
@@ -575,6 +585,10 @@ def _climb_rate_yaml(text: str) -> str:
     return str(climb_rate(text))
 
 
+def _light_yaml(text: str) -> str:
+    return f"{float(light(text)):g}"
+
+
 def _jumpjet_height_yaml(text: str) -> str:
     return str(jumpjet_height(text))
 
@@ -606,6 +620,7 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "lepton_rate": _lepton_rate_yaml,
     "climb_rate": _climb_rate_yaml,
     "jumpjet_height": _jumpjet_height_yaml,
+    "light": _light_yaml,
     "occupier_cargo": occupier_cargo,
     "omni_crush_classes": omni_crush_classes,
 }

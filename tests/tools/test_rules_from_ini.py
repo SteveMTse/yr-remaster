@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import subprocess
 import sys
 from typing import Any
@@ -423,6 +424,19 @@ def test_load_index_asks_for_the_imported_values_too_when_told() -> None:
     assert command[-2:] == ["--rules-json", "--with-imported"]
 
 
+def test_an_import_builds_on_all_but_the_last_values() -> None:
+    """The buildings that an import makes whole get their values too, but none from the last import."""
+    run = FakeRun(subprocess.CompletedProcess([], 0, _index(), ""))
+    assert r.run_index_without_values(ROOT, mod="yr", dotnet="dn", run=run) == _index()
+    ((command, _kwargs),) = run.calls
+    option = command.index("--with-imported")
+    left_out = command[option + 1 :]
+    assert command[option - 1] == "--rules-json"
+    manifest = (ROOT / "mods" / "yr" / "mod.yaml").read_text(encoding="utf-8")
+    imported = re.findall(r"^\t(yr\|(?:rules|weapons)/imported/\S+)$", manifest, flags=re.MULTILINE)
+    assert sorted([*left_out, "yr|rules/imported/civilians.yaml"]) == sorted(imported)
+
+
 def test_load_index_reports_a_failed_run() -> None:
     run = FakeRun(subprocess.CompletedProcess([], 3, "", "first\nSome error\n\n"))
     with pytest.raises(r.RulesImportError, match=r"3.*Some error"):
@@ -687,7 +701,7 @@ def test_main_runs_the_engine_for_the_index(
         calls.append({"root": str(repo_root), "mod": mod, "dotnet": dotnet})
         return _index()
 
-    monkeypatch.setattr(r, "run_index", run_index)
+    monkeypatch.setattr(r, "run_index_without_values", run_index)
     rules = tmp_path / "rulesmd.ini"
     rules.write_bytes(RULES.encode("cp1252"))
     code = r.main(
