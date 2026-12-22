@@ -130,8 +130,11 @@ and Soviet bots, M5f the Yuri bot, the four-player game and Wenbo's play-test.
       its owner's side's soldiers, an engineer and a technician by chance ([design](design/building-crews.md),
       D-155); test map `building-crews`, and `rules/test-no-crews.yaml` for maps that want none;
       [report](reports/M5j-2.md)
-- [ ] The rest of the values that nothing compares (M5j part 3): how a unit aims, what a hit does beside
-      its damage and the numbers of the abilities
+- [x] M5j part 3, on `m5j-values`: turn rates held to 127, the derrick's pay and capture sum, the gap's
+      reach (D-156), and radiation as the original leaves it ([design](design/radiation.md), D-157); test map
+      `radiation`; [report](reports/M5j-3.md)
+- [ ] The rest of the values that nothing compares: how a unit aims (primary sources found), what a hit does
+      beside its damage and the abilities whose unit only ModEnc gives
 - [ ] Wenbo's two skirmishes; his notes become issues
 
 ## M4e tasks
