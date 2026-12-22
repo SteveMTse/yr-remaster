@@ -185,9 +185,10 @@ Nothing that a test map checks tells how an effect looks, and four faults showed
 - **`drone-test.lua`** holds helpers that maps without a drone load too; M4's wrap-up gives them a script of
   their own, once every map that uses it is on `main`.
 - **C# coverage is unmeasured**, as in M4a to M4f: it needs a coverage collector, a download that Wenbo
-  hasn't approved. The pure logic (`GasPuffMotion`, `DrainHolds`, `TimedHolds`, the gas's `PuffLife` and
-  `PuffStep`, the completed table of normals) has NUnit tests of its own, as have the lints and the checks
-  of the rules; the traits are covered by the maps' cases.
+  hasn't approved. The pure logic (`GasPuffMotion`, `DrainHolds`, the gas's `PuffLife` and `PuffStep`, the
+  completed table of normals) has NUnit tests of its own, as have the lints and the checks of the rules;
+  `TimedHolds` is tested through the two classes that stand on it, `DrainHolds` and `ErasureProgress`; the
+  traits are covered by the maps' cases.
 
 ## Verification
 
@@ -397,6 +398,22 @@ that leaves out an amount the drain would refuse; a puff's life as a function of
 move and so isn't sent to search; cases for a gassing of no time, for the new owner of a taken refinery and for
 the refinery that the disc Yuri takes was draining; and tests of some fifteen edges that nothing pinned, seven of
 them kept as one run wrote them (4075). The rest misread the code or asked for what the engine already does.
+
+### The pull requests' reviews
+
+On 19 December 2026 each of the three pull requests was read once more by a reviewer of its own. Part 1's was
+approved; parts 2 and 3 needed changes. The branches were pushed by then, so the answers go up with those to
+the rest of the stack, in pull requests of their own on top of it.
+
+| Part | Finding | Answer |
+|------|---------|--------|
+| 1 | A unit that never looks for a target by itself, as the terrorist, stood still while it was berserk | It attacks what upstream's armed units would; `picks-without-priorities` |
+| 1, 2 | On a high bridge the gas burst and lay on the ground beneath it, and hurt whoever stood there | Both lie on the surface they come down on, deck or ground (`Surface`), and the dominator's wave takes units on a deck as it does those on the ground; four cases on bridges. They showed that the engine itself sets a unit that stops on a bridge on the ground beneath it, which an engine patch mends (D-136) |
+| 2 | The comparison of the rules left the gas out: it ran all of the import but that step | It runs the import as a whole now, so no step can be missing |
+| 3 | Several discs over a small building pushed one another off it, so it went on working for much of the time | Discs may hover over one another; `group-keeps-coil-dark` |
+| 3 | A disc told to move and attack never gets past a building that it can drain | Meant; the note says so |
+| 3 | The note promised the drain's animation only over a drained building | Corrected: it runs on for the last moment of a drain |
+| 1–3 | Smaller points in the notes and in this report | Corrected |
 
 ## Delegation
 

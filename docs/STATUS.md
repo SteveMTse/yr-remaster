@@ -209,9 +209,6 @@ M6b, the batch and the run time, for both styles:
 
 - **The dominator and a submarine under water** (open question 8 of the design note): no map
   that carries the power has water yet; M5's skirmish maps will.
-- **Voxels whose normals mix both kinds** (D-061): one palette lights all of an actor's
-  voxels, so part of such an image is lit wrong until the voxels' normals are converted to
-  one kind as they load.
 - **Mind control's sounds**, the dominator's warnings and EVA notifications: M5, with the
   faithfulness pass.
 - **Units that upstream leaves without `MindControllable`**: M5's faithfulness pass compares

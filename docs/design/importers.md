@@ -29,12 +29,13 @@ one that isn't is named with the first byte at fault (`text_files.py`).
 prints each step's time. Every output path is git-ignored and blocked by the
 pre-commit hook.
 
-Its last step imports nothing. It asks our utility command `--list-blank-sequences` which
-sequences of the images in the mod's own files show nothing in any frame, in any tileset,
-and fails with their names. The tank bunker's main picture is such a one in the original's
-art, which shows the building through its animations: ours stood on the map unseen while
-every test passed. It can't be a lint, since the lint runs without the game's files. Upstream's own
-blank sequences don't count, nor do shadows, and voxels aren't looked at.
+Its last step imports nothing. It asks our utility command `--list-blank-sequences` which of
+the mod's own sequences show nothing in any frame, in any tileset, and fails with their names.
+A building whose art shows it only through its animations, with nothing in its main picture,
+would otherwise stand on the map unseen while every test passes. It can't be a lint, since the
+lint runs without the game's files. Upstream's own blank sequences don't count, nor do shadows,
+and voxels aren't looked at. In an image that upstream has too, ours are the sequences that our
+files name, or all of them once our files give the image `Defaults`.
 
 ### Extraction goes through the engine
 

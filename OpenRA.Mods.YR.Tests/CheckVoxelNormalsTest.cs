@@ -106,21 +106,26 @@ namespace OpenRA.Mods.YR.Tests
 			Assert.That(errors, Has.Count.EqualTo(2));
 		}
 
-		[TestCase("ts-normals")]
-		[TestCase("normals")]
-		public void AnImageWhoseVoxelsAreOfBothKindsIsPassedOver(string palette)
+		// All of it is loaded with Red Alert 2's normals.
+		[Test]
+		public void AnImageWhoseVoxelsAreOfBothKindsNeedsRedAlert2sPalette()
 		{
 			var files = new Dictionary<string, NormalType[]> { ["tank"] = new[] { TS }, ["tanktur"] = new[] { RA2 } };
+			const string Sequences = "tank:\n\tidle:\n\tturret: tanktur\n";
 
-			Assert.That(Check("tank:\n\tidle:\n\tturret: tanktur\n", files, Voxels("tank", palette: palette)), Is.Empty);
+			Assert.That(Check(Sequences, files, Voxels("tank", palette: "normals")), Is.Empty);
+			var errors = Check(Sequences, files, Voxels("tank", palette: "ts-normals"));
+			Assert.That(errors, Has.Count.EqualTo(1));
+			Assert.That(errors[0], Does.Contain("voxels tank, tanktur,").And.Contain(nameof(NormalType.RedAlert2)));
 		}
 
 		[Test]
-		public void AVoxelWhoseSectionsAreOfBothKindsIsPassedOver()
+		public void AVoxelWhoseSectionsAreOfBothKindsNeedsItToo()
 		{
 			var files = new Dictionary<string, NormalType[]> { ["tank"] = new[] { TS, RA2 } };
 
-			Assert.That(Check("tank:\n\tidle:\n", files, Voxels("tank")), Is.Empty);
+			Assert.That(Check("tank:\n\tidle:\n", files, Voxels("tank", palette: "normals")), Is.Empty);
+			Assert.That(Check("tank:\n\tidle:\n", files, Voxels("tank", palette: "ts-normals")), Has.Count.EqualTo(1));
 		}
 
 		[Test]
@@ -180,7 +185,8 @@ namespace OpenRA.Mods.YR.Tests
 		{
 			var sequences = MiniYaml.FromString(modelSequences, "voxels.yaml").ToDictionary(n => n.Key);
 			var errors = new List<string>();
-			CheckVoxelNormals.Check(errors.Add, actors, sequences, Palettes, file => files.TryGetValue(file, out var kinds) ? kinds : null);
+			CheckVoxelNormals.Check(errors.Add, actors, sequences, Palettes,
+				file => files.TryGetValue(file, out var kinds) ? kinds : null);
 
 			return errors;
 		}

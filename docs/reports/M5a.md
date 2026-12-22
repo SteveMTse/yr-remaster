@@ -259,6 +259,25 @@ seven smaller findings are fixed too:
   this report no longer calls the fifth reviewer a fresh one, nor gives part 2's share of drafted lines for
   all three parts'.
 
+### The pull requests' reviews
+
+On 18 and 19 December 2026 each of the three pull requests was read once more by a reviewer of its own. Part
+1's asked for changes; parts 2 and 3 were approved, with points to mend. The branches were pushed by then, so
+the answers go up with those to the rest of the stack, in pull requests of their own on top of it.
+
+| Part | Finding | Answer |
+|------|---------|--------|
+| 1 | An explanation for the weapon that a type fires as it dies also hid the key that scales that weapon's harm, which nothing of ours reads | The key is in the family of those that M5c maps |
+| 1 | No test map plays a type that launches aircraft: how many it carries, and how it gets new ones | The map `carrier` |
+| 1 | FEATURES.md said of one type that only the original's maps place it, though its rules use it too | Corrected |
+| 2 | A missing key's default was compared though the import had written that field from another key of the section | The comparison of what the import writes answers for such a field; tested |
+| 2 | A mapping, an index or an art list that isn't UTF-8 ended in a trace, or in a message without the file's name | Every file of ours that a tool reads goes through `text_files.read_utf8`, which names the file and the first byte at fault |
+| 2 | `unapplied` was described too narrowly, and a warhead that shares its section with a country has that country's keys counted with its own | The note and the module say both |
+| 3 | A removal row asked which list a type is on though its section had the flag | It asks only where the flag is missing; tested |
+| 3 | Of two weapon sections whose names differ only by case, the last won without a word | The first fills our weapon, and the import names the other, which it doesn't read |
+| 3 | An explanation that names no key, or no subject, could explain everything of its verdict | Refused, as a key of `*` is |
+| 3 | This report said that the import tells of every `[General]` key that a row reads and the files lack, but a blast's damage, the name of its warhead and a missile's flight stayed silent | It tells of all three |
+
 ## Delegation
 
 | Task | What | Model | Rounds | Outcome |

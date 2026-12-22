@@ -186,21 +186,24 @@ ytnk:
 		BuildPaletteOrder: 30
 		Prerequisites: ~yaweap
 		Description: actor-ytnk.description
-	# In any stage: this reads the gattling's condition where the import hasn't run, as the gattling cannon's does.
+	# In any stage: this reads the gattling's condition where the import hasn't run, as the gattling cannon's does. Its
+	# two guns fire in turn.
 	Armament@primary:
 		Weapon: GattlingGun
+		LocalOffset: 448,96,896, 448,-96,896
 		RequiresCondition: !rank-elite && gattling >= 0
 	Armament@elite:
 		Weapon: GattlingGun
+		LocalOffset: 448,96,896, 448,-96,896
 		MuzzleSequence: muzzle
 	Armament@antiair:
 		Weapon: GattlingGunAA
-		LocalOffset: 768,0,512
+		LocalOffset: 448,96,896, 448,-96,896
 		MuzzleSequence: muzzle
 		RequiresCondition: !rank-elite
 	Armament@antiair-elite:
 		Weapon: GattlingGunAA
-		LocalOffset: 768,0,512
+		LocalOffset: 448,96,896, 448,-96,896
 		MuzzleSequence: muzzle
 		RequiresCondition: rank-elite
 	Gattling:

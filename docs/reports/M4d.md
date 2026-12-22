@@ -482,6 +482,21 @@ The fourth round's summary:
 Both are fixed, as above. The three commits that fix its findings were checked as every commit
 was, and the new sale by its own break, rather than by a fifth round.
 
+### The pull request's review
+
+On 18 and 19 December 2026 every pull request of the stack was read once more, each by a fresh
+reviewer, all at the same time. This one's asked for changes. The branch was pushed by then, and
+pushed commits are never rewritten, so the answers to all of those reviews go up as pull requests
+of their own, on top of the stack.
+
+| # | Finding | Answer |
+|---|---------|--------|
+| 1 | The initiate's blast kills a soldier by fire, and the dogs had no animation for that death: a dog just vanished | A dog that burns dies by its first death animation, as upstream's other animals do. A new lint, `CheckDeathReactions`, refuses a soldier that shows nothing for the damage types that some weapon of the mod kills with. It found one more: whoever a lightning storm killed just vanished, and dies of electricity now |
+| 2 | A building that an initiate burns down frees no crew, since upstream's buildings free one only after an explosion or a bullet | Left to M5c, which settles for every weapon at once which deaths free a crew ([m5-skirmish.md](../design/m5-skirmish.md)) |
+| 3 | `yuri-only` claims to check all that the side builds and left five types out, and `yuri-base`'s head said that each building is built | The list is whole; the head names what the map builds |
+| 4 | This report and the note said that no case depends on the import, and that a case shows who killed the reactor's occupants | Corrected: `yuri-reactor` needs two conditions that the import writes, and its case shows only that the occupants die |
+| 5 | The note on mind control still had the dominator's survivors to do | Corrected |
+
 ## Delegation
 
 Forty-four tasks went to the local models for M4d, 1070, 1071, 1079 to 1082 and 1084 to 1121,

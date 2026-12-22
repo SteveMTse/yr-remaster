@@ -163,6 +163,7 @@ Sequences:
 	ra2|sequences/tech-structures.yaml
 	ra2|sequences/trees.yaml
 	ra2|sequences/vehicles.yaml
+	yr|sequences/defaults.yaml
 	yr|sequences/infantry.yaml
 	yr|sequences/allied-structures.yaml
 	yr|sequences/soviet-structures.yaml

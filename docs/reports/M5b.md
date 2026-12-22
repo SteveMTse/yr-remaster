@@ -129,6 +129,17 @@ source, and each time with changes asked for:
    the printed rules, whose answer had been put right for the grinder alone. All made. The reviewer judged the
    game and its three breaks again from their logs, with the same result; both were played once more after the
    last correction.
+6. **The pull request's own review, on 19 December,** with those of the whole stack, asked for changes. The
+   branch was pushed by then, so its answers go up in pull requests on top of the stack:
+   - the check expected of a parasite as many bites as its damage takes. ModEnc has every such weapon kill a
+     soldier at once, as our terror drone's bite did already: every one of ours does now, and the formula
+     expects it;
+   - some kinds of weapon had no duel, and the note didn't say so. The initiate, the brute, the tesla trooper,
+     the desolator, the virus sniper and the biting animals have one now, in place of as many that tested
+     nothing new, and the note names those that are still without;
+   - the note promised that a duel could be explained away, which the command has no place for: corrected;
+   - this report said how many of the first duels took a reload, which follows from the game's numbers
+     (D-130): reworded.
 
 ## Pull request
 
