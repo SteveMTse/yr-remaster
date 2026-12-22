@@ -111,11 +111,16 @@ fragment float4 postprocess_tint_fragment(PostProcessVaryings in [[stage_in]], t
 	return float4(uniforms.Tint, c.a) * c;
 }
 
-fragment float4 postprocess_textured_vortex_fragment(PostProcessTexturedVaryings in [[stage_in]], texture2d<float> VortexTexture [[texture(0)]], sampler VortexTextureSampler [[sampler(0)]], texture2d<float> WorldTexture [[texture(1)]])
+struct PostProcessTexturedVortexUniforms
+{
+	float RenderScale;
+};
+
+fragment float4 postprocess_textured_vortex_fragment(PostProcessTexturedVaryings in [[stage_in]], texture2d<float> VortexTexture [[texture(0)]], sampler VortexTextureSampler [[sampler(0)]], texture2d<float> WorldTexture [[texture(1)]], constant PostProcessTexturedVortexUniforms& uniforms [[buffer(YR_UNIFORMS)]])
 {
 	float4 vtx = VortexTexture.sample(VortexTextureSampler, in.vTexCoord.xy);
 
-	float2 delta = (vtx.zy - 0.5) * 256.0;
+	float2 delta = (vtx.zy - 0.5) * 256.0 * uniforms.RenderScale;
 	float frac = 16.0 * vtx.r + 0.0625;
 	if (vtx.r > 0.055)
 		discard_fragment();

@@ -2434,6 +2434,43 @@ of the classic outline. Consequences: the batch makes about as many files again 
 units and buildings, and takes as much room on the disk for them. In memory there is one
 style at a time, so D-160's figures stand.
 
+## D-163 — The world is drawn with several texels for each of its pixels (2026-12-20, M6)
+Context: the engine draws the world into a buffer of one texel for each pixel of the world and
+stretches that over the window. Artwork of twice the size, drawn at half its scale, so loses its
+detail again. Decision: engine patch 0060 gives the renderer a scale for that buffer, a power of
+two that a mod asks for. A trait of ours asks for it while HD art is chosen. Why not in the mod:
+the buffer, its scissors and the way that it is stretched are private to the renderer. The voxels
+go into textures of their own, and the patch draws them larger too, so vehicles gain detail
+without any file. The patch also adds the setting's field, since a mod can't add to the settings'
+sections. Rejected: a larger tile size for the mod, which would change every offset, margin and
+zoom limit with the setting; a window-sized buffer, whose texels wouldn't be whole parts of a
+pixel, so that sprites would shimmer as the camera moves. Consequences: the buffer takes four
+times the memory and the fill at x2. Where it would grow past the largest texture, the world is
+drawn with half the texels, down to one. With classic art nothing changes. The game is offered x2:
+the whole of it then takes 1.6 GiB of the graphics memory, and 5.2 at x4 (measured with Metal).
+
+## D-164 — A sprite keeps its scale, and a sequence says how fine its files are (2026-12-20, M6)
+Context: a sprite of the engine's has a scale, but three places drop it when they make one sprite
+from another, and a sequence's bounds count texels as pixels of the world. An HD sprite so would
+be drawn too large, or be found by the mouse far outside its picture. Decision: engine patch 0061
+keeps the scale there, and lets a sequence class and a terrain class say how many texels a file
+has for each pixel of the world. The engine divides sizes, offsets, depths and bounds by it.
+Rejected: a sequence's own `Scale` field, which cameos, bridges, placement previews, parachutes and
+pips ignore; and classes of ours in place of the engine's, which would copy several hundred lines
+of its loading for a few that differ. Consequences: a mod's subclass is short, and a classic file
+may stand beside a larger one.
+
+## D-165 — The palettes that a file is drawn in come from the rules (2026-12-20, M6)
+Context: an upscaler has to know every palette that a file is drawn in (D-160). The sequences
+don't say it: the traits, projectiles and warheads that draw them do. M6's plan was a small
+committed table. Decision: a utility command of the mod reads it from the loaded rules, by the
+marks that the engine puts on fields that name a sequence or a palette, and lists each use of
+each file. Why: the table would repeat what the rules already say and go wrong silently with the
+next change to them, and it would have to be written for every actor. Rejected: the table; and the
+unit palette for everything, which would mix up the entries of effects and cameos. Consequences:
+the mod has to be built and its data imported before the batch runs. A file that nothing draws in
+a palette from the game's files stays classic, and the tool says how many those are.
+
 ## D-240 — A script of ours has the packaged game draw with Metal (2026-12-19, M11)
 Context: the engine picks its renderer before it loads a mod, and draws with OpenGL unless
 `Game.Platform=Metal` is among its arguments (D-025). The dev app's launcher is a script of

@@ -128,6 +128,7 @@ typedef struct yrm_stats
 	double gpu_milliseconds;              // GPU time of the last completed frame
 	double drawable_wait_milliseconds;    // the last frame's wait for a drawable from the window's layer
 	double gpu_wait_milliseconds;         // the last frame's wait for an older command buffer to finish
+	uint64_t peak_allocated_bytes;        // most memory that Metal held for the process at the end of a frame
 } yrm_stats;
 
 // Context. `view` is the SDL_MetalView of the game's window (an NSView or UIView whose layer
@@ -137,7 +138,9 @@ yrm_context *yrm_context_create(void *view, const char *shader_directory, char *
 void yrm_context_destroy(yrm_context *context);
 void yrm_context_set_vsync(yrm_context *context, bool enabled);
 int32_t yrm_context_device_name(yrm_context *context, char *buffer, int32_t capacity);
-void yrm_context_stats(yrm_context *context, yrm_stats *stats);
+// Fills the first `size` bytes of `stats` at most, so a caller that was built for an older, shorter yrm_stats is
+// safe with a newer library.
+void yrm_context_stats(yrm_context *context, yrm_stats *stats, int32_t size);
 // Copies the oldest unread report into `buffer` and returns its length; 0 when there is none.
 int32_t yrm_context_next_message(yrm_context *context, char *buffer, int32_t capacity);
 

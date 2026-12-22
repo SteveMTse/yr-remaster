@@ -132,7 +132,7 @@ namespace OpenRA.Platforms.Metal.Tests
 		static List<(string EntryPoint, MethodInfo Method, DllImportAttribute Import)> Invokes()
 		{
 			var result = new List<(string EntryPoint, MethodInfo Method, DllImportAttribute Import)>();
-			foreach (var method in typeof(NativeMethods).GetMethods(BindingFlags.Public | BindingFlags.Static))
+			foreach (var method in typeof(NativeMethods).GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
 			{
 				var import = method.GetCustomAttribute<DllImportAttribute>();
 				if (import != null)

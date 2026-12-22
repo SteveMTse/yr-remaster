@@ -11,11 +11,11 @@ import Testing
 		#expect(try pixels(context, ofFramebuffer: framebuffer) == filled(redPixel))
 
 		var stats = yrm_stats()
-		yrm_context_stats(context, &stats)
+		yrm_context_stats(context, &stats, Int32(MemoryLayout<yrm_stats>.size))
 		#expect(stats.draws == 1)
 
 		yrm_present(context)
-		yrm_context_stats(context, &stats)
+		yrm_context_stats(context, &stats, Int32(MemoryLayout<yrm_stats>.size))
 		#expect(stats.frames == 1)
 		#expect(nextMessage(context) == nil)
 	}

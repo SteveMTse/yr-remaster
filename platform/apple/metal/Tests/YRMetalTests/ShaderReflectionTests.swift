@@ -116,7 +116,8 @@ struct EngineProgram: Sendable, CustomTestStringConvertible {
 			"Scroll": float2,
 			"p1": float2,
 			"p2": float2,
-			"Pos": float2
+			"Pos": float2,
+			"RenderScale": float
 		],
 		textures: ["WorldTexture", "VortexTexture"]
 	)

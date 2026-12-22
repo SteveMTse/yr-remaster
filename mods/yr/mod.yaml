@@ -21,6 +21,8 @@ FileSystem: ContentInstallerFileSystem
 		$ts: ts
 		^EngineDir|mods/common: common
 		~^SupportDir|Content/yr: content
+		# Larger artwork, which tools/art makes from the game's own files (docs/design/hd-art.md).
+		~^SupportDir|Content/yr-hd: hd
 	ContentInstallerMod: yr-content
 	ContentPackages:
 		ra2.mix
@@ -228,7 +230,7 @@ ChromeLayout:
 	common|chrome/ingame-perf.yaml
 	common|chrome/ingame-infochat.yaml
 	common|chrome/settings.yaml
-	common|chrome/settings-display.yaml
+	yr|chrome/settings-display.yaml
 	common|chrome/settings-audio.yaml
 	common|chrome/settings-input.yaml
 	common|chrome/settings-hotkeys.yaml
@@ -404,9 +406,9 @@ SpriteFormats: ShpTS, TmpTS, ShpTD, PngSheet
 
 VideoFormats: Vqa
 
-TerrainFormat: DefaultTerrain
+TerrainFormat: LargerTerrain
 
-SpriteSequenceFormat: TheaterSpriteSequence
+SpriteSequenceFormat: LargerSpriteSequence
 	TilesetExtensions:
 		TEMPERATE: .tem
 		SNOW: .sno
@@ -418,6 +420,13 @@ SpriteSequenceFormat: TheaterSpriteSequence
 		URBAN: u
 	TilesetSuffixes:
 		SNOW: a
+
+# The crisp style has files of its own only for units and buildings.
+WorldArtwork:
+	Resolution: 2
+	Styles:
+		natural: @2x
+		crisp: @crisp2x, @2x
 
 AssetBrowser:
 	SpriteExtensions: .shp, .tem, .urb, .sno
