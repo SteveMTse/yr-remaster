@@ -53,17 +53,22 @@ namespace OpenRA.Mods.YR.Traits
 
 		void IRulesetLoaded<ActorInfo>.RulesetLoaded(Ruleset rules, ActorInfo ai)
 		{
-			if (MinimumCount < 1 || MaximumCount < MinimumCount)
-				throw new YamlException($"{ai.Name}: BuildingCrew's counts must be 1 <= MinimumCount <= MaximumCount.");
+			Require(ai, nameof(MinimumCount), MinimumCount, 1, int.MaxValue);
+			Require(ai, nameof(MaximumCount), MaximumCount, MinimumCount, int.MaxValue);
+			Require(ai, nameof(SurvivalOdds), SurvivalOdds, 1, int.MaxValue);
+			Require(ai, nameof(CapturedSurvivalOdds), CapturedSurvivalOdds, 1, int.MaxValue);
+			Require(ai, nameof(RefundPercent), RefundPercent, 0, int.MaxValue);
+			Require(ai, nameof(EngineerChance), EngineerChance, 0, 100);
+			Require(ai, nameof(ArmedTechnicianChance), ArmedTechnicianChance, 0, 100);
+		}
 
-			if (SurvivalOdds < 1 || CapturedSurvivalOdds < 1)
-				throw new YamlException($"{ai.Name}: BuildingCrew's odds must be at least 1.");
-
-			if (RefundPercent < 0)
-				throw new YamlException($"{ai.Name}: BuildingCrew's RefundPercent must not be negative.");
-
-			if (EngineerChance < 0 || EngineerChance > 100 || ArmedTechnicianChance < 0 || ArmedTechnicianChance > 100)
-				throw new YamlException($"{ai.Name}: BuildingCrew's chances must be percentages, 0 to 100.");
+		static void Require(ActorInfo ai, string field, int value, int least, int most)
+		{
+			if (value < least || value > most)
+			{
+				var range = most == int.MaxValue ? $"at least {least}" : $"from {least} to {most}";
+				throw new YamlException($"{ai.Name}: BuildingCrew's {field} must be {range}, was {value}.");
+			}
 		}
 	}
 

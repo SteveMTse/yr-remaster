@@ -242,6 +242,13 @@ def test_a_building_that_builds_buildings_may_let_an_engineer_out(factory: str, 
     assert tree["tyard"]["BuildingCrew"] == {"EngineerChance": chance}
 
 
+def test_a_building_without_a_crew_gets_no_engineer_chance_back() -> None:
+    """The removal wins: the chance's row must not give back the trait that `Crewed` took."""
+    tree = _imported(RULES.replace("Sight=2\n", "Sight=2\nFactory=BuildingType\n"))[0]
+    assert "-BuildingCrew" in tree["thut"]
+    assert "BuildingCrew" not in tree["thut"]
+
+
 def test_a_building_that_builds_nothing_keeps_no_engineer() -> None:
     assert "BuildingCrew" not in _imported(RULES)[0]["tyard"]
 

@@ -41,8 +41,8 @@ FireTimeout = DateTime.Seconds(20)
 -- The engineer walks to the building and takes it well within this.
 CaptureTimeout = DateTime.Seconds(45)
 
--- The soldiers a case may leave behind: its initiates, and the crew of a building that falls under fire.
-CrewTypes = { "init", "yengineer", "e2", "sengineer", "e1", "engineer" }
+-- The soldiers a case may leave behind: its initiates, and the engineers and soldiers that it makes.
+LeftoverTypes = { "init", "yengineer", "e2", "sengineer", "e1", "engineer" }
 
 -- The other soldiers the cases make: the dogs and the conscripts the initiates shoot.
 CaseSoldierTypes = { "ydog", "yadog", "e2.open", "e2.open.elite", "e2.garrison", "e2.garrison.elite" }
@@ -83,7 +83,7 @@ end
 -- calls onCleared() once they have left the world, so every count of the next case starts afresh.
 ClearSoldiers = function(onCleared)
 	for _, player in ipairs({ Tester, Enemy }) do
-		DestroyAll(player, CrewTypes)
+		DestroyAll(player, LeftoverTypes)
 		DestroyAll(player, CaseSoldierTypes)
 	end
 

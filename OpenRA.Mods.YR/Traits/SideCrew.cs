@@ -45,7 +45,7 @@ namespace OpenRA.Mods.YR.Traits
 		{
 			foreach (var other in ai.TraitInfos<SideCrewInfo>())
 				if (other != this && other.Side == Side)
-					throw new YamlException($"{ai.Name}: two SideCrews are for the side {Side}.");
+					throw new YamlException($"{ai.Name}: two SideCrews are for the side `{Side}`.");
 		}
 	}
 
