@@ -50,11 +50,20 @@ class SequenceImportError(ValueError):
 
 
 @dataclass(frozen=True)
+class Soldier:
+    """One infantry row: the image, its art section, and the sequences that ours never show."""
+
+    image: str
+    art: str
+    unused: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class ArtList:
     """The committed list: each sequence's milliseconds a frame, the soldiers, buildings and effects."""
 
     ticks: dict[str, int]
-    images: tuple[tuple[str, str], ...]
+    soldiers: tuple[Soldier, ...]
     buildings: tuple[Building, ...]
     effects: tuple[Effect, ...] = ()
 
@@ -66,7 +75,7 @@ def load_list(text: str) -> ArtList:
     ticks = _load_ticks(document["ticks"])
     return ArtList(
         ticks=ticks,
-        images=_load_images(_rows(document["infantry"], "list: infantry")),
+        soldiers=_load_soldiers(_rows(document["infantry"], "list: infantry")),
         buildings=_load_buildings(_rows(document["building"], "list: building")),
         effects=_load_effects(_rows(document["effect"], "list: effect")) if "effect" in document else (),
     )
@@ -130,22 +139,33 @@ def _rows(value: object, where: str) -> list[dict[str, Any]]:
     return rows
 
 
-def _load_images(rows: list[dict[str, Any]]) -> tuple[tuple[str, str], ...]:
-    """Each row's image and art section, in file order."""
+def _load_soldiers(rows: list[dict[str, Any]]) -> tuple[Soldier, ...]:
+    """The soldiers that the rows list, in file order."""
     first_row: dict[str, int] = {}
-    images: list[tuple[str, str]] = []
+    soldiers: list[Soldier] = []
     for number, row in enumerate(rows, start=1):
         where = f"list: infantry row {number}"
-        if sorted(row) != ["art", "image"]:
-            raise SequenceImportError(f"{where}: expected the keys art and image, found {_names(row)}")
+        if sorted(row.keys() - {"unused"}) != ["art", "image"]:
+            raise SequenceImportError(
+                f"{where}: expected the keys art and image, and maybe unused, found {_names(row)}"
+            )
 
         image = _text(row, "image", where)
         art = _text(row, "art", where)
         _note_image(first_row, image, number, where)
 
-        images.append((image, art))
+        soldiers.append(Soldier(image, art, _unused(row, where)))
 
-    return tuple(images)
+    return tuple(soldiers)
+
+
+def _unused(row: dict[str, Any], where: str) -> tuple[str, ...]:
+    """The sequences that a soldier's row says ours never show."""
+    names = row.get("unused", [])
+    if not isinstance(names, list) or any(name not in SEQUENCE_NAMES for name in names):
+        raise SequenceImportError(f"{where}: unused: not a list of sequence names")
+
+    return tuple(names)
 
 
 def _note_image(first_row: dict[str, int], image: str, number: int, where: str) -> None:
@@ -230,14 +250,15 @@ def _load_effects(rows: list[dict[str, Any]]) -> tuple[Effect, ...]:
     effects: list[Effect] = []
     for number, row in enumerate(rows, start=1):
         where = f"list: effect row {number}"
-        if not {"animation", "image"} <= row.keys() <= {"animation", "image", "link"}:
+        if row.keys() not in ({"image"}, {"animation", "image"}, {"animation", "image", "link"}):
             raise SequenceImportError(
-                f"{where}: expected the keys animation and image, and maybe link, found {_names(row)}"
+                f"{where}: expected the key image, and maybe animation and then link, found {_names(row)}"
             )
 
         image = _text(row, "image", where)
         _note_image(first_row, image, number, where)
-        effects.append(Effect(image=image, animation=_animation_key(row, where), link=_link(row, where)))
+        key = _animation_key(row, where) if "animation" in row else None
+        effects.append(Effect(image=image, animation=key, link=_link(row, where)))
 
     return tuple(effects)
 
@@ -264,11 +285,16 @@ def _link(row: dict[str, Any], where: str) -> int:
 def import_sequences(art: IniFile, listed: ArtList) -> miniyaml.Tree:
     """Each listed soldier's sequences from its art section's sequence section, with the list's speeds."""
     tree: miniyaml.Tree = {}
-    for image, art_name in listed.images:
-        sequences = art_sequences.convert(*_sequence_section(art, image, art_name))
-        tree[image] = miniyaml.Node(
+    for soldier in listed.soldiers:
+        section, name_of_section = _sequence_section(art, soldier.image, soldier.art)
+        sequences = art_sequences.convert(section, name_of_section)
+        tree[soldier.image] = miniyaml.Node(
             None,
-            {name: _sequence_node(fields, listed.ticks.get(name)) for name, fields in sequences.items()},
+            {
+                name: _sequence_node(fields, listed.ticks.get(name))
+                for name, fields in sequences.items()
+                if name not in soldier.unused
+            },
         )
 
     return tree
@@ -307,13 +333,15 @@ def _yaml_value(value: int | list[int]) -> str:
 
 
 def placeholder_tree(listed: ArtList) -> miniyaml.Tree:
-    """Every listed soldier with every sequence and no frames.
+    """Every listed soldier with every sequence that it shows, and no frames.
 
     Without the game's files, the mod's lint still finds each sequence its soldiers' traits name.
     """
     return {
-        image: miniyaml.Node(None, {name: miniyaml.Node(None, {}) for name in SEQUENCE_NAMES})
-        for image, _art in listed.images
+        soldier.image: miniyaml.Node(
+            None, {name: miniyaml.Node(None, {}) for name in SEQUENCE_NAMES if name not in soldier.unused}
+        )
+        for soldier in listed.soldiers
     }
 
 

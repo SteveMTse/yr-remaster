@@ -1,0 +1,137 @@
+# The people, animals, vehicles and trees that the original's missions place and upstream lacks, and the template
+# of the buildings of a side's that only missions have. The import of the rules sets the numbers and names; the
+# buildings themselves come whole from tools/import/civilian_buildings.py (docs/design/mission-maps.md).
+
+# A building of a side's own which nobody builds. The missions' triggers say what its fall or capture means.
+^MissionBuilding:
+	Inherits: ^CivBuilding
+	Capturable:
+		Types: building
+		RequiresCondition: !chronodisable
+	CaptureNotification:
+
+^ArmedCivilian:
+	Inherits: ^CivilianInfantry
+	Voiced:
+		VoiceSet: GIVoice
+	Armament:
+		Weapon: DoublePistols
+	WithInfantryBody:
+		DefaultAttackSequence: shoot
+
+arnd:
+	Inherits: ^ArmedCivilian
+	Armament:
+		Weapon: TermiGun
+
+stln:
+	Inherits: ^ArmedCivilian
+	Armament:
+		Weapon: StalGun
+	Armament@secondary:
+		Name: secondary
+		Weapon: StalGren
+
+clnt:
+	Inherits: ^ArmedCivilian
+	RenderSprites:
+		Image: civc
+	Armament:
+		Weapon: ClintGun
+
+ctech:
+	Inherits: ^ArmedCivilian
+	RenderSprites:
+		Image: civ3
+	Voiced:
+		VoiceSet: CivilianAlliedMaleVoice
+	Armament:
+		Weapon: Pistola
+
+# The famous two: they carry nothing, and the missions say what becomes of them.
+eins:
+	Inherits: ^CivilianInfantry
+	Voiced:
+		VoiceSet: EinsteinVoice
+
+rmnv:
+	Inherits: ^CivilianInfantry
+	Voiced:
+		VoiceSet: RomanovVoice
+
+mumy:
+	Inherits: ^ArmedCivilian
+	Voiced:
+		VoiceSet: MummyVoice
+	Armament:
+		Weapon: Mummypunch
+	Armament@secondary:
+		Name: secondary
+		Weapon: Mummysmash
+
+caml:
+	Inherits: ^Animal
+	Voiced:
+		VoiceSet: CamelVoice
+	-Guard:
+	-AttackFrontal:
+	WithInfantryBody:
+		-DefaultAttackSequence:
+
+dnoa:
+	Inherits: ^Animal
+	Inherits@AUTOTARGET: ^AutoTargetGroundAssaultMove
+	Voiced:
+		VoiceSet: TyrannosaurVoice
+	# It eats soldiers whole, and only bites at the rest.
+	Armament@soldiers:
+		Weapon: TRexInfBite
+	Armament@others:
+		Weapon: TRexBite
+
+# What a civilian vehicle is called until the import gives it its own name.
+^CivVehicle:
+	Tooltip:
+		Name: meta-civvehicle-generic-name
+
+ambu:
+	Inherits: ^CivVehicle
+
+bcab:
+	Inherits: ^CivVehicle
+
+cblc:
+	Inherits: ^CivVehicle
+
+civp:
+	Inherits: ^CivVehicle
+
+ddbx:
+	Inherits: ^CivVehicle
+
+doly:
+	Inherits: ^CivVehicle
+
+ftrk:
+	Inherits: ^CivVehicle
+
+horv:
+	Inherits: ^CivVehicle
+
+jeep:
+	Inherits: ^CivVehicle
+	Turreted:
+		PauseOnCondition: chronodisable
+	WithVoxelTurret:
+
+ycab:
+	Inherits: ^CivVehicle
+
+tree31:
+	Inherits: ^Tree
+
+tree32:
+	Inherits: ^Tree
+
+tree33:
+	Inherits: ^Tree

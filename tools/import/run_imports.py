@@ -32,6 +32,7 @@ import time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import building_sequences
+import civilian_buildings
 import csf_to_fluent
 import effect_sequences
 import extract_game_files
@@ -41,6 +42,7 @@ import sequences_from_art
 import sounds_from_ini
 import tilesets
 import ui_art
+from ini import IniError, read_ini
 from output_paths import check_output_path
 from sequences_from_art import SequenceImportError
 from text_files import TextFileError, read_utf8
@@ -72,6 +74,18 @@ def _extract(argv: list[str]) -> int:
     return extract_game_files.main([*argv, *names])
 
 
+def _extract_civilians(argv: list[str]) -> int:
+    """The step after it: the pictures of the missions' buildings, whose names depend on the rules."""
+    try:
+        rules = read_ini(civilian_buildings.EXTRACTED / "rulesmd.ini")
+        listed = civilian_buildings.load_list(civilian_buildings.LIST.read_text(encoding="utf-8"), rules)
+    except (civilian_buildings.CivilianBuildingError, IniError, OSError) as error:
+        print(f"run_imports: {error}", file=sys.stderr)
+        return 1
+
+    return extract_game_files.main([*argv, *civilian_buildings.files(listed)])
+
+
 def _refuse_blank_sequences(argv: list[str]) -> int:
     """The last step: a sequence of the mod's own images in which no frame shows anything is a mistake, and
     one that neither the lint nor a test map can tell."""
@@ -94,8 +108,10 @@ def _refuse_blank_sequences(argv: list[str]) -> int:
 
 STEPS = (
     Step("extract", _extract),
+    Step("civilian pictures", _extract_civilians),
     Step("strings", csf_to_fluent.main),
     Step("tilesets", tilesets.main),
+    Step("civilian buildings", civilian_buildings.main),
     Step("rules", rules_from_ini.main),
     Step("sounds", sounds_from_ini.main),
     Step("sequences", sequences_from_art.main),
@@ -137,11 +153,13 @@ def placeholder_outputs(repo_root: pathlib.Path) -> dict[pathlib.Path, bytes]:
     strings = "".join(f"{key} = {key}\n" for key in referenced_string_keys(repo_root))
     texts = {
         repo_root / "mods/yr/fluent/imported/game.ftl": PLACEHOLDER_HEADER + strings,
+        repo_root / "mods/yr/rules/imported/civilians.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/rules/imported/values.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/weapons/imported/values.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/audio/imported/voices.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/rules/imported/sounds.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/weapons/imported/sounds.yaml": PLACEHOLDER_HEADER,
+        repo_root / "mods/yr/sequences/imported/civilians.yaml": PLACEHOLDER_HEADER,
         repo_root / "mods/yr/sequences/imported/infantry.yaml": miniyaml.render(
             sequences_from_art.placeholder_tree(listed), PLACEHOLDER_HEADER
         ),

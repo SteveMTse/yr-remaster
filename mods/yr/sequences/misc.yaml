@@ -65,3 +65,13 @@ explosion:
 		Filename: fire01.shp
 	psi_wave:
 		ZRamp: 1
+
+# What the triggers of the missions show: an arrow, over whatever it points at, and a wake, which lies on the water. The
+# art import names their files.
+arrwse:
+	Defaults:
+		Offset: 0, 0, 30
+wake2:
+	Defaults:
+		ZRamp: 1
+		Offset: 0, 0, 2

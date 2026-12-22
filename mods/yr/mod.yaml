@@ -150,7 +150,9 @@ Rules:
 	yr|rules/normals.yaml
 	yr|rules/announcements.yaml
 	yr|rules/theaters.yaml
+	yr|rules/civilians.yaml
 	# make import writes the game's own values here (git-ignored); loaded last to override.
+	yr|rules/imported/civilians.yaml
 	yr|rules/imported/values.yaml
 	yr|rules/imported/sounds.yaml
 
@@ -179,7 +181,9 @@ Sequences:
 	yr|sequences/vehicles.yaml
 	yr|sequences/aircraft.yaml
 	yr|sequences/misc.yaml
+	yr|sequences/civilians.yaml
 	# make import writes the frames of the game's own animations here (git-ignored); loaded last to complete them.
+	yr|sequences/imported/civilians.yaml
 	yr|sequences/imported/infantry.yaml
 	yr|sequences/imported/structures.yaml
 	yr|sequences/imported/effects.yaml
@@ -272,6 +276,7 @@ Weapons:
 	yr|weapons/virus.yaml
 	yr|weapons/armaments.yaml
 	yr|weapons/mission.yaml
+	yr|weapons/civilians.yaml
 	yr|weapons/imported/values.yaml
 	yr|weapons/imported/sounds.yaml
 
