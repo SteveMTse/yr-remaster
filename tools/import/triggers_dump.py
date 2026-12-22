@@ -32,7 +32,7 @@ import re
 import struct
 import sys
 import tomllib
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TypeAlias
@@ -102,6 +102,9 @@ ANYONE = "anyone"  # what the graph writes for either
 NOTHING = frozenset(("<none>", "none"))  # how the maps write that a field names nothing, in lower case
 CELL_ROW = 1000  # a cell is its Y times this plus its X
 WANTED = 65536  # a wanted building is its number plus a multiple of this, which says which of them
+# The keys under which the dump holds the values of these kinds, where they aren't the kind: a wanted building
+# is the building and which of them, and a value that nothing reads is left out.
+HELD_AS: Mapping[str, tuple[str, ...]] = {"-": (), "wanted-building": ("building", "which")}
 FIRST_LETTER = ord("A")
 LETTERS = 26
 AMOUNT = struct.Struct("<ii")  # an AI trigger's amount and how it compares, at the start of its 32 bytes
@@ -157,6 +160,12 @@ class TriggerTypes:
     script_actions: Mapping[int, Meaning]
     values: Mapping[str, Mapping[int, str]]  # a kind's words, by number
     sections: frozenset[str]  # the sections the game itself gives a map, whatever its lists name
+
+
+def keys_of(kinds: Iterable[str]) -> list[str]:
+    """The keys under which the dump holds the values of an event, action or step whose values are of these
+    kinds."""
+    return [key for kind in kinds for key in HELD_AS.get(kind, (kind,))]
 
 
 def load_types(text: str) -> TriggerTypes:
@@ -510,13 +519,17 @@ class MissionReader:
             raise ValueError(f"no {word} {number}")
         meant: dict[str, Json] = {word: meaning.name}
         for kind, value in zip(meaning.kinds, values, strict=False):
-            if kind == "wanted-building":
-                which, building = divmod(_number(value), WANTED)
-                meant["building"] = self._position("building", building)
-                meant["which"] = self._word("which", which)
-            elif kind != "-":
-                meant[kind] = self._named_value(kind, value)
+            meant.update(zip(keys_of((kind,)), self._dumped(kind, value), strict=True))
         return meant
+
+    def _dumped(self, kind: str, value: str) -> tuple[Json, ...]:
+        """What the dump holds for a value of some kind, in the order of the keys that `keys_of` gives it."""
+        if kind == "-":
+            return ()
+        if kind == "wanted-building":
+            which, building = divmod(_number(value), WANTED)
+            return self._position("building", building), self._word("which", which)
+        return (self._named_value(kind, value),)
 
     def _named_value(self, kind: str, value: str) -> Json:
         is_number = NUMBER.fullmatch(value) is not None

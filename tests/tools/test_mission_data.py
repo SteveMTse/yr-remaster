@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import itertools
 import json
 import pathlib
 import re
@@ -16,6 +17,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools" / "import"))
 
 import mission_data as m
+import triggers_dump
 from ini import parse_ini
 from miniyaml import render
 from mission_sounds import SoundLists
@@ -1228,6 +1230,72 @@ def test_the_classes_there_are_come_from_our_sources(tmp_path: pathlib.Path) -> 
 
 def test_our_own_sources_play_the_first_names() -> None:
     assert {"TimeElapsedEvent", "EnableTriggerAction", "JumpToLineStep"} <= m.played_classes(m.MISSIONS)
+
+
+# A public class of our sources: its name, the class it is made from if it says, and its body if it has one.
+CLASS = re.compile(
+    r"^\tpublic (?:sealed |abstract )?class (\w+)(?:<[^>\n]*>)?(?:\s*:\s*(\w+))?[^\n{]*"
+    r"(?:\{ \}|\n\t\{\n(.*?)\n\t\})$",
+    re.MULTILINE | re.DOTALL,
+)
+# A line of a class's body that declares a field that rules may give it: public, and of each of its things.
+FIELD = re.compile(r"\t\tpublic (?!static |const )[\w<>\[\]?,. ]+ (\w+)(?: = .*)?;")
+
+
+def _is_attribute(line: str) -> bool:
+    """Whether a line of a class's body is an attribute of what follows, or goes on with one."""
+    return line.startswith(("\t\t[", "\t\t\t"))
+
+
+def _loaded_fields(folder: pathlib.Path) -> dict[str, dict[str, bool]]:
+    """Each public class of the sources under `folder`, with the fields that rules may give it, its own and
+    those of the classes it is made from, each with whether the rules must (as `FieldLoader` loads them for
+    `MissionYaml.Load`)."""
+    made_from: dict[str, str] = {}
+    own: dict[str, dict[str, bool]] = {}
+    for path in sorted(folder.rglob("*.cs")):
+        for name, base, body in CLASS.findall(path.read_text(encoding="utf-8")):
+            made_from[name], own[name] = base, {}
+            lines = body.split("\n")
+            for number, line in enumerate(lines):
+                if field := FIELD.fullmatch(line):
+                    attributes = " ".join(itertools.takewhile(_is_attribute, reversed(lines[:number])))
+                    if "FieldLoader.Ignore" not in attributes:
+                        own[name][field[1]] = "FieldLoader.Require" in attributes
+
+    def loaded(name: str) -> dict[str, bool]:
+        return {**loaded(made_from[name]), **own[name]} if name in own else {}
+
+    return {name: loaded(name) for name in own}
+
+
+def _things(word: str, meaning: triggers_dump.Meaning) -> list[dict[str, Any]]:
+    """An event, action or step of this meaning as the dump holds it, each of its values 0; if it takes a
+    posture, once with one that ours have and once with each that has a class of its own."""
+    thing: dict[str, Any] = {word: meaning.name, **dict.fromkeys(triggers_dump.keys_of(meaning.kinds), 0)}
+    if "mission" not in thing:
+        return [thing]
+    return [{**thing, "mission": posture} for posture in (min(m.POSTURES), *sorted(m.OWN_POSTURES))]
+
+
+def test_each_of_our_classes_loads_what_the_import_writes_for_it() -> None:
+    # A class that lacks a field that the import writes, or needs one that it doesn't, refuses the rules of
+    # every mission with its event, action or step. No test map shows it, as they are written by hand.
+    types = triggers_dump.load_types(triggers_dump.TYPES.read_text(encoding="utf-8"))
+    sections = {"event": types.events, "action": types.actions, "step": types.script_actions}
+    loaded = _loaded_fields(m.MISSIONS)
+    played = m.played_classes(m.MISSIONS)
+    wrong = []
+    for word, meanings in sections.items():
+        for thing in (thing for meaning in meanings.values() for thing in _things(word, meaning)):
+            name = m.class_of(word, thing) + word.capitalize()
+            if name in played:
+                written = (kind for kind, value in thing.items() if m.is_written(word, kind, value))
+                fields = {m.field_of(kind) for kind in written}
+                needs = {field for field, must in loaded[name].items() if must}
+                if fields - loaded[name].keys() or needs - fields:
+                    wrong.append(f"{name}: written {sorted(fields)}, loads {loaded[name]}")
+    assert wrong == []
 
 
 # Command line -----------------------------------------------------------------

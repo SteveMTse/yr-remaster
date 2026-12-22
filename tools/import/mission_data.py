@@ -555,9 +555,9 @@ class RulesWriter:
             name = self._class_of(word, thing, f"{holder}, {word} {number + 1}")
             if self._played is None or f"{name}{word.capitalize()}" in self._played:
                 values = {
-                    FIELDS.get(kind) or _joined(kind): Node(self._text(kind, value, holder), {})
+                    field_of(kind): Node(self._text(kind, value, holder), {})
                     for kind, value in thing.items()
-                    if kind != word and kind not in UNREAD and (kind != "mission" or value in POSTURES)
+                    if is_written(word, kind, value)
                 }
                 nodes[str(number)] = Node(name, values)
             else:
@@ -565,16 +565,12 @@ class RulesWriter:
         return Node(None, nodes)
 
     def _class_of(self, word: str, thing: Thing, place: str) -> str:
-        """The name of the class that plays an event, action or step, without what `word` adds to it. A
-        posture that ours don't have takes a class of its own, named after both; those of `OWN_POSTURES`
-        have one."""
-        name = _joined(thing[word])
+        """`class_of`, which refuses a posture that ours don't have and that has no class of its own, unless
+        the classes that there are were asked for (`OWN_POSTURES` have one)."""
         posture = thing.get("mission", "guard")
-        if posture in POSTURES:
-            return name
-        if self._played is None and posture not in OWN_POSTURES:
+        if self._played is None and posture not in POSTURES and posture not in OWN_POSTURES:
             raise MissionDataError(f"{place}: units have no posture {posture}")
-        return name + _joined(posture)
+        return class_of(word, thing)
 
     def _text(self, kind: str, value: Any, holder: str) -> str:
         """What the field of a value of some kind holds."""
@@ -661,6 +657,26 @@ def _wishes(fields: Mapping[str, str | None], held: Sequence[str], holder: str) 
         if name not in fields:
             raise MissionDataError(f"{holder}: no field stands for {name}")
     return {field: "true" for name, field in fields.items() if field is not None and name in held}
+
+
+def class_of(word: str, thing: Thing) -> str:
+    """The name of the class that plays an event, action or step, without what `word` adds to it: a posture
+    that ours don't have takes a class of its own, named after both."""
+    name = _joined(thing[word])
+    posture = thing.get("mission", "guard")
+    return name if posture in POSTURES else name + _joined(posture)
+
+
+def is_written(word: str, kind: str, value: Any) -> bool:
+    """Whether the rules give a value of an event, action or step a field: all but its name, what nothing
+    reads, and a posture that names its class."""
+    return kind != word and kind not in UNREAD and (kind != "mission" or value in POSTURES)
+
+
+def field_of(kind: str) -> str:
+    """The field that holds an event's, action's or step's value of some kind: named after the kind, but for
+    those of `FIELDS`."""
+    return FIELDS.get(kind) or _joined(kind)
 
 
 def _joined(name: str) -> str:
