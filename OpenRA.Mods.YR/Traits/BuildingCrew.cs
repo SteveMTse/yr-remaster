@@ -14,7 +14,6 @@ using System.Collections.Generic;
 using System.Linq;
 using OpenRA.Mods.Common.Traits;
 using OpenRA.Primitives;
-using OpenRA.Support;
 using OpenRA.Traits;
 
 namespace OpenRA.Mods.YR.Traits
@@ -72,15 +71,22 @@ namespace OpenRA.Mods.YR.Traits
 		readonly int refund;
 		readonly bool armed;
 
-		// The foundation's cells, a row at a time from the top, as the original walks them.
+		// The foundation's cells in row-major order of their cell coordinates, Y then X, as the original walks them.
 		readonly CPos[] cells;
 
+		// A draw of 0 to 99 from the simulation's shared random, for each chance in turn.
+		readonly Func<int> roll;
+
 		bool captured;
-		bool sold;
+
+		// Set once the crew has left, by a sale or by a death, so that a building sold and killed in one tick, in
+		// either order, lets them out once, as Ares marks a sold building crewless.
+		bool crewLeft;
 
 		public BuildingCrew(Actor self, BuildingCrewInfo info)
 		{
 			this.info = info;
+			roll = () => self.World.SharedRandom.Next(100);
 			refund = self.GetSellValue() * info.RefundPercent / 100;
 			armed = self.Info.HasTraitInfo<ArmamentInfo>();
 			cells = self.Info.TraitInfo<BuildingInfo>().Tiles(self.Location).OrderBy(c => c.Y).ThenBy(c => c.X).ToArray();
@@ -97,11 +103,11 @@ namespace OpenRA.Mods.YR.Traits
 
 		/// <summary>
 		/// Which soldier one crew member is. Each chance draws a roll of 0 to 99 only when it can pass, an engineer's
-		/// first, as the original draws them.
+		/// first, as the original draws them. No engineer comes from a captured building, nor a second from a sale.
 		/// </summary>
-		public static CrewMember Choose(bool captured, int engineerChance, int technicianChance, Func<int> roll)
+		public static CrewMember Choose(bool engineerBarred, int engineerChance, int technicianChance, Func<int> roll)
 		{
-			if (!captured && engineerChance > 0 && roll() < engineerChance)
+			if (!engineerBarred && engineerChance > 0 && roll() < engineerChance)
 				return CrewMember.Engineer;
 
 			if (technicianChance > 0 && roll() < technicianChance)
@@ -114,7 +120,10 @@ namespace OpenRA.Mods.YR.Traits
 
 		void INotifySold.Sold(Actor self)
 		{
-			sold = true;
+			if (crewLeft)
+				return;
+
+			crewLeft = true;
 			var side = SideOf(self.Owner);
 			if (side == null)
 				return;
@@ -123,11 +132,17 @@ namespace OpenRA.Mods.YR.Traits
 			var count = Count(refund, side.SurvivorDivisor, captured, info.MinimumCount, info.MaximumCount);
 			var crew = new List<(string, CPos)>(count);
 			var standable = new Dictionary<string, List<CPos>>();
+			var engineerOut = false;
 			for (var i = 0; i < count; i++)
 			{
+				// A sale lets one engineer out at most: the original draws again for a member that would be a second.
+				// Drawing the rest as for a captured building gives the same odds, without the loop.
+				var kind = Choose(captured || engineerOut, info.EngineerChance, TechnicianChance, roll);
+				engineerOut |= kind == CrewMember.Engineer;
+
 				// A member with no cell of the foundation to stand on, as a naval yard's on the water, is lost, as the
 				// original deletes a sold building's survivor that it can't place.
-				var member = Member(side, random);
+				var member = TypeOf(side, kind);
 				if (!standable.TryGetValue(member, out var free))
 					standable[member] = free = cells.Where(c => CanStand(self.World, member, c)).ToList();
 
@@ -141,9 +156,10 @@ namespace OpenRA.Mods.YR.Traits
 		void INotifyKilled.Killed(Actor self, AttackInfo e)
 		{
 			// An erased building is killed out of the world (D-049), and leaves nobody behind.
-			if (sold || !self.IsInWorld)
+			if (crewLeft || !self.IsInWorld)
 				return;
 
+			crewLeft = true;
 			var side = SideOf(self.Owner);
 			if (side == null)
 				return;
@@ -161,7 +177,7 @@ namespace OpenRA.Mods.YR.Traits
 					continue;
 
 				// The original's survivor on a cell where it can't stand is lost, and doesn't count.
-				var member = Member(side, random);
+				var member = TypeOf(side, Choose(captured, info.EngineerChance, TechnicianChance, roll));
 				if (CanStand(self.World, member, cell))
 					crew.Add((member, cell));
 			}
@@ -187,10 +203,11 @@ namespace OpenRA.Mods.YR.Traits
 			return null;
 		}
 
-		string Member(SideCrewInfo side, MersenneTwister random)
+		int TechnicianChance => armed ? info.ArmedTechnicianChance : 0;
+
+		static string TypeOf(SideCrewInfo side, CrewMember kind)
 		{
-			var technicianChance = armed ? info.ArmedTechnicianChance : 0;
-			switch (Choose(captured, info.EngineerChance, technicianChance, () => random.Next(100)))
+			switch (kind)
 			{
 				case CrewMember.Engineer:
 					return side.Engineer;

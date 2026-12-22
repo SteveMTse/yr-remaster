@@ -2727,8 +2727,10 @@ crew is counted from. The player's `SideCrew` traits hold each side's types and 
 upstream's two sale traits, switched off by `RequiresCondition: false`, since upstream's naval yards remove them
 by name, as the template keeps other upstream traits that its children remove. A survivor that can't stand on a
 cell is lost, sold or destroyed, as RA1 deletes one it can't place; an erased building leaves nobody (D-049).
-Rejected: RA1's one engineer per sale and its sabotage odds, which no source shows for Yuri's Revenge or which
-ours can't tell apart; upstream's price share, which scales with health.
+A sale lets one engineer out at most, as Yuri's Revenge's own sale does (Ares's hook 0x44A5F0 shows its flag),
+and a building sold and killed in one tick lets its crew out once.
+Rejected: RA1's sabotage odds and its crewless forced damage, which ours can't tell apart from other damage;
+upstream's price share, which scales with health.
 Consequences: a sale gives a count of soldiers that the building's worth sets, whatever their price; a
 destroyed building lets out fewer, by chance; a civilian or neutral owner's building gives none. Yuri's Revenge's
 own loop for destruction isn't public: if a source shows other chances, `SurvivalOdds` changes.

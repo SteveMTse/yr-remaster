@@ -479,7 +479,8 @@ field = "SurvivorDivisor"
 conversion = "integer"
 
 # The share of its worth that selling a building pays, and the refund that its crew is counted from,
-# sold or destroyed (D-155): one key for both, so the cash and the crew never disagree.
+# sold or destroyed (D-155): one key for both, so the cash and the crew never disagree. The grinder reads
+# it too, below.
 [[general]]
 ini = "RefundPercent"
 trait = "Sellable"

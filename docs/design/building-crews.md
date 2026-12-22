@@ -9,8 +9,9 @@ Two primary sources, read for facts only (no code copied):
   most five. A sold building lets its whole crew out (`Mission_Deconstruction`), and a member that can't be placed
   is deleted. A destroyed one gives each cell
   of its foundation one survivor by chance while the count lasts (`Drop_Debris`): one in three, one in two if
-  sabotaged, one in nine if it was captured. A building forced out of the world gives none, and neither does one
-  whose owner is out of the game.
+  sabotaged, one in nine if it was captured. A building destroyed by forced damage (damage that ignores its
+  immunity, as a demolition charge's) gives none, and neither does one whose owner is out of the game. A sale lets
+  one engineer out at most, drawing again for a member that would be a second; destruction has no such cap.
 - **Ares's hooks** (read only; Ares has no license file) replace Yuri's Revenge's crew functions with their
   defaults: `BuildingClass_GetCrewCount` (0x451330) counts the type's refund for its owner over the owner's side's
   `SurvivorDivisor` (`[General]`'s `AlliedSurvivorDivisor`, `SovietSurvivorDivisor`, `ThirdSurvivorDivisor`),
@@ -19,8 +20,10 @@ Two primary sources, read for facts only (no code copied):
   by the hook's account, always for a house without a side, and otherwise the side's crew (`AlliedCrew`,
   `SovietCrew`, `ThirdCrew`). `BuildingClass_GetCrew` (0x44EB10) first makes it an engineer by a 25 % chance if
   the building builds buildings (`Factory=BuildingType`) and was never captured. `BuildingClass_Mi_Selling_Crew`
-  marks a sold building crewless once its crew is out, so a sale never lets them out twice. Phobos's notes say
-  that survivors of a destroyed object come by chance.
+  marks a sold building crewless once its crew is out, so a sale never lets them out twice, and
+  `BuildingClass_Mi_Selling_EngineerFreeze` (0x44A5F0) shows that Yuri's Revenge's sale keeps RA1's one engineer:
+  it holds a flag once an engineer is out and draws again for a member that would be another, which the hook
+  bounds to ten draws. Phobos's notes say that survivors of a destroyed object come by chance.
 
 Yuri's Revenge's own loop for a destroyed building is not public; RA1's is, and the count's shape is the same in
 both. Ours takes RA1's chances per cell with Yuri's Revenge's count (D-155).
@@ -38,7 +41,8 @@ both. Ours takes RA1's chances per cell with Yuri's Revenge's count (D-155).
     side's divisor, doubled once captured, 1..5; no crew for an owner whose faction's side has no `SideCrew` or
     who doesn't play (`NonCombatant`), or who has lost;
   - sold (`INotifySold.Sold`): the whole crew, each on a random cell of the foundation that it can stand on,
-    nudged off;
+    nudged off; once one member is an engineer, the rest are drawn as for a captured building, which gives the
+    original's odds for a member that isn't one without its loop;
   - destroyed (`INotifyKilled`): each cell of the foundation, in the footprint's order, gives one by a one in
     `SurvivalOdds` chance (3), or `CapturedSurvivalOdds` (9) once captured, until the count is spent;
   - each member: an engineer by `EngineerChance` % unless captured (the importer gives 25 to a type that builds
@@ -54,7 +58,10 @@ All chances are drawn from `world.SharedRandom`, in the simulation, in a fixed o
 
 - **Upstream's lists with a share of the price** (`SpawnActorsOnSell`): it buys crew by their price, which the
   original never does, and scales by health, which its refund doesn't.
-- **RA1's single engineer per sale:** no source shows Yuri's Revenge doing it.
+- **Ares's bound of ten draws for a second engineer:** at the files' chances it almost never ends a draw, and the
+  original's loop has none; drawing as for a captured building gives the same result without either.
+- **RA1's crewless forced damage:** ours has no damage that tells itself apart as forced; a demolition charge's or
+  a script's kill lets a crew out, a known gap.
 - **Sabotage odds (one in two):** ours has no sabotage that tells itself apart from damage; left out.
 - **Placing a sale's crew off the foundation when none can stand on it** (a naval yard's): RA1 deletes a member
   it can't place, so ours does too, sold or destroyed.
@@ -67,7 +74,10 @@ All chances are drawn from `world.SharedRandom`, in the simulation, in a fixed o
 
 - Captured, then sold: half as many, and never an engineer. Captured twice: still halved once, and the crew is
   the last owner's side's.
-- Sold: the crew leave once; the building is gone before it could be killed.
+- Sold and killed in one tick, in either order: a sale removes the building only at the frame's end, and a script's
+  handler or a shot can kill it first or after; the crew leave once, by whichever came first.
+- Mind-controlled (Yuri Prime's hold on a building): not a capture, so the crew is the controller's side's and
+  counted in full; what Yuri's Revenge does there is unverified.
 - Erased by a chrono legionnaire: killed out of the world (D-049), so nobody comes out.
 - The owner has lost, or is a civilian or neutral player, or of a side without a `SideCrew`: no crew.
 - A building without an armament never gives a technician but to a house without a side, which gets no crew.

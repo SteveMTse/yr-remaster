@@ -62,6 +62,8 @@ mind.overloaded:
 # its towers.
 yapsyt:
 	Inherits@HOLD: ^HoldsFire
+	# A crew from the tower a case destroys could shoot the case's GI, whose life the case asks for.
+	-BuildingCrew:
 	Power:
 		Amount: -50
 	MindController:

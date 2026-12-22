@@ -14,13 +14,15 @@
      allied-sale             an Allied player's, at twice the divisor, fewer GIs;
      at-least-one            a refund below the divisor still leaves one;
      at-most-five            a refund of many more leaves five;
-     engineer                a building whose every member may be an engineer leaves engineers of the seller's side;
+     engineer                a building whose every member may be an engineer leaves one, of the seller's side, and
+                             the rest its soldiers, as a sale lets one engineer out at most;
      armed-technician        an armed building whose every member may be a technician leaves technicians;
      unarmed-no-technician   an unarmed one with the same chance leaves its side's soldiers;
      captured-sale           a building Tester's engineer takes leaves half as many, Tester's, and no engineer;
      captured-twice          one taken back by Enemy's engineer still leaves half, not a quarter, and Enemy's;
      given-sale              a building handed to Tester by script, not taken, leaves its whole crew, Tester's;
      neutral-sale            a building of a player who doesn't play leaves nobody;
+     sold-and-killed         a building killed as it is sold leaves its crew once;
      sailor-sale             a building whose side's crew can't stand on its cells, ships on land, leaves nobody;
      sideless-sale           a building of a side with no crew leaves nobody.
    Destroyed, each cell of the foundation letting one out:
@@ -33,10 +35,10 @@
      lost-owner              nor one whose owner has just lost the game;
      erased                  nor one a chrono legionnaire erases, which is killed out of the world (D-049).
    Every case counts each soldier a crew could hold, of every player, so a crew of the wrong kind or side fails as
-   surely as a missing one, and every crew must stand on its building's cells or beside them. The cases run one after
-   another, each on a cell of its own, and each clears the soldiers it made before the next. A failed case ends the run,
-   and every case without a verdict then fails as not run. The camera looks at where the cases build, so a run can also
-   be watched.
+   surely as a missing one, and every crew must come out on its building's cells, or a step from them. The cases run one
+   after another, each on a cell of its own, and each clears the soldiers it made before the next. A failed case ends
+   the run, and every case without a verdict then fails as not run. The camera looks at where the cases build, so a run
+   can also be watched.
 ]]
 
 Tester = Player.GetPlayer("Tester")
@@ -57,8 +59,8 @@ SettleDelay = DateTime.Seconds(1)
 -- A building plays its build-up before it can be sold, and then its sale; a legionnaire takes a while to erase one.
 GoneTimeout = DateTime.Seconds(60)
 
--- A crew stands on its building's two by two cells, or is nudged a cell or two off them.
-CrewReach = { Lowest = -2, Highest = 3 }
+-- How many cells across each type's foundation is; the rest are two by two.
+Foundations = { ["crewtest.armed"] = 1 }
 
 -- An engineer walks to the building from two cells away.
 CaptureTimeout = DateTime.Seconds(45)
@@ -131,15 +133,15 @@ Capture = function(case, building, engineerType, player, onTaken)
 		player.InternalName .. "'s engineer never took the " .. building.Type)
 end
 
--- The first crew soldier, of any player, that stands neither on the cells from origin to two cells on nor beside
--- them; nil when all do. Each case clears the soldiers before the next, so every one there is its building's.
-Stray = function(origin)
+-- The first crew soldier, of any player, that stands neither on the foundation of `size` cells across from origin
+-- nor on a cell beside it; nil when all do. Each case clears the soldiers before the next, so every one there is
+-- its building's. It is asked the tick after the crew come out, when a nudged one may have taken its first step.
+Stray = function(origin, size)
 	for _, player in ipairs(Players) do
 		for _, soldier in ipairs(CrewTypes) do
 			for _, unit in ipairs(player.GetActorsByType(soldier)) do
 				local offset = unit.Location - origin
-				if offset.X < CrewReach.Lowest or offset.X > CrewReach.Highest
-					or offset.Y < CrewReach.Lowest or offset.Y > CrewReach.Highest then
+				if offset.X < -1 or offset.X > size or offset.Y < -1 or offset.Y > size then
 					return unit
 				end
 			end
@@ -153,6 +155,15 @@ end
 Expect = function(case, building, act, due, detail, onDone)
 	local before = CountCrew()
 	local origin = building.Location
+	local stray = nil
+	local strayAt = nil
+	Trigger.OnRemovedFromWorld(building, function()
+		Trigger.AfterDelay(1, function()
+			stray = Stray(origin, Foundations[building.Type] or 2)
+			strayAt = stray and stray.Location
+		end)
+	end)
+
 	act(building)
 	TestMap.WaitFor(case, function() return building.IsDead end, GoneTimeout, function()
 		Trigger.AfterDelay(SettleDelay, function()
@@ -162,10 +173,9 @@ Expect = function(case, building, act, due, detail, onDone)
 				return
 			end
 
-			local stray = Stray(origin)
 			if stray then
-				TestMap.Report(case, false, "a " .. stray.Type .. " of the crew stood at " .. tostring(stray.Location)
-					.. ", away from the building at " .. tostring(origin))
+				TestMap.Report(case, false, "a " .. stray.Type .. " of the crew came out at " .. tostring(strayAt)
+					.. ", off the building at " .. tostring(origin))
 				return
 			end
 
@@ -246,6 +256,12 @@ RunErased = function(onDone)
 	end)
 end
 
+-- A script kills the building as it is sold, whichever of the two the building hears of first.
+KillOnSale = function(building)
+	Trigger.OnSold(building, function() building.Kill() end)
+	Sell(building)
+end
+
 RunGivenSale = function(onDone)
 	local case = "given-sale"
 	Build("crewtest", Enemy, function(building)
@@ -268,8 +284,8 @@ Cases = {
 		"a refund below the divisor still left one") },
 	{ "at-most-five", Case("at-most-five", "crewtest.rich", Tester, Sell, { ["Tester init"] = 5 },
 		"a refund of twenty left five") },
-	{ "engineer", Case("engineer", "crewtest.engineer", Tester, Sell, { ["Tester yengineer"] = 3 },
-		"every member was the seller's side's engineer") },
+	{ "engineer", Case("engineer", "crewtest.engineer", Tester, Sell, { ["Tester yengineer"] = 1, ["Tester init"] = 2 },
+		"a sale let one engineer of the seller's side out, and the rest its soldiers") },
 	{ "armed-technician", Case("armed-technician", "crewtest.armed", Tester, Sell, { ["Tester ctech"] = 3 },
 		"every member of the armed building was a technician") },
 	{ "unarmed-no-technician", Case("unarmed-no-technician", "crewtest.unarmed", Tester, Sell,
@@ -280,6 +296,8 @@ Cases = {
 	{ "given-sale", RunGivenSale },
 	{ "neutral-sale", Case("neutral-sale", "crewtest", Creeps, Sell, { },
 		"a building of a player who doesn't play left nobody") },
+	{ "sold-and-killed", Case("sold-and-killed", "crewtest", Tester, KillOnSale, { ["Tester init"] = 3 },
+		"killed as it was sold, it left its crew once") },
 	{ "sailor-sale", Case("sailor-sale", "crewtest", Sailor, Sell, { },
 		"a crew of ships had no cell to stand on, and none came out") },
 	{ "sideless-sale", Case("sideless-sale", "crewtest", Sideless, Sell, { },
