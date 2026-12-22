@@ -378,6 +378,13 @@ traits = [
 ]
 lists = ["InfantryTypes", "VehicleTypes"]
 
+# A unit immune to radiation takes no harm from it (D-157).
+[[removal]]
+ini = "ImmuneToRadiation"
+removes_if = true
+traits = ["DamagedByRadiation"]
+lists = ["InfantryTypes", "VehicleTypes", "AircraftTypes"]
+
 # A building that doesn't count as part of its owner's base gives no build area: no other building may be placed
 # near it for its sake.
 [[removal]]
@@ -1248,6 +1255,55 @@ trait = "CreatesShroud"
 field = "Range"
 conversion = "cells"
 lists = ["BuildingTypes"]
+
+# M5j part 3 (D-157): the original's radiation (docs/design/radiation.md). How long a site lasts and fades, the most it
+# holds, how often it harms the units on it and how much each level takes; a weapon's own radiation comes with its
+# warheads, and RadSite takes the Versus of the warhead that harms them.
+[[general]]
+section = "Radiation"
+ini = "RadDurationMultiple"
+actor = "World"
+trait = "RadiationLayer"
+field = "DurationMultiple"
+conversion = "integer"
+
+[[general]]
+section = "Radiation"
+ini = "RadLevelDelay"
+actor = "World"
+trait = "RadiationLayer"
+field = "LevelDelay"
+conversion = "frames"
+
+[[general]]
+section = "Radiation"
+ini = "RadLevelMax"
+actor = "World"
+trait = "RadiationLayer"
+field = "LevelMax"
+conversion = "integer"
+
+[[general]]
+section = "Radiation"
+ini = "RadApplicationDelay"
+actor = "World"
+trait = "RadiationLayer"
+field = "ApplicationDelay"
+conversion = "frames"
+
+[[general]]
+section = "Radiation"
+ini = "RadLevelFactor"
+actor = "World"
+trait = "RadiationLayer"
+field = "LevelFactor"
+conversion = "exact_percent"
+
+[[general_weapon]]
+section = "Radiation"
+prefix = "RadSite"
+weapon = "RadSite"
+fixed_damage = true
 
 [[general]]
 ini = "SelfHealInfantryAmount"

@@ -95,7 +95,7 @@ keys = [
 	"UndeploysInto", "IsSimpleDeployer", "DetectDisguise", "DisguiseWhenStill", "PermaDisguise", "Dock",
 	"DockUnload", "Engineer", "Explodes", "Fearless", "FreeUnit", "Gate", "Grinding",
 	"Harvester", "ResourceDestination", "ResourceGatherer", "OrePurifier", "ImmuneToPsionicWeapons",
-	"ImmuneToRadiation", "ImmuneToVeins", "IsImmuneToRadiation", "TypeImmune", "TiberiumProof",
+	"ImmuneToVeins", "IsImmuneToRadiation", "TypeImmune", "TiberiumProof",
 	"InfantryAbsorb", "UnitAbsorb", "UnitReload", "UnitRepair", "SelfHealing",
 	"Infiltrate", "Spyable", "Ivan", "NeedsEngineer", "OpenTopped", "Organic", "Natural",
 	"Unnatural", "Nominal", "Powered*", "PowersUnit", "TogglePower", "Sensors",
@@ -125,8 +125,8 @@ reason = "A weapon's behaviour beyond the timing and damage the rows import: our
 [[explained]]
 verdict = "unmapped"
 subject = "(weapon sections)"
-keys = ["AmbientDamage", "RadLevel"]
-reason = "The harm a shot does on its way and leaves behind, in numbers our warheads take by hand; not compared."
+key = "AmbientDamage"
+reason = "The harm a shot does on its way, in numbers our warheads take by hand; not compared."
 
 [[explained]]
 verdict = "unmapped"

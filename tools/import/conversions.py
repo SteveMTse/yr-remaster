@@ -398,6 +398,21 @@ def light(text: str) -> Fraction:
     return -size if amount.startswith("-") else size
 
 
+def exact_percent(text: str) -> int:
+    """Read a share that the original holds as a floating point number, such as how much each level of
+    radiation harms, as a whole percentage, refusing one that a percentage can't hold exactly."""
+    share = _decimal(text, "a share") * HUNDRED_PERCENT
+    if share.denominator != 1:
+        raise ConversionError(f"not a whole percentage: {text!r}")
+    return int(share)
+
+
+def whole_cells(text: str) -> int:
+    """Read a distance in cells as the whole cells that the original counts a radiation site's reach in,
+    dropping the fraction."""
+    return math.floor(_decimal(text, "a distance in cells"))
+
+
 def _round_half_up(value: Fraction) -> int:
     """Round a fraction to the nearest integer, breaking ties up."""
     return math.floor(value + Fraction(1, 2))
@@ -626,6 +641,14 @@ def _trickle_interval_yaml(text: str) -> str:
     return str(trickle_interval(text))
 
 
+def _exact_percent_yaml(text: str) -> str:
+    return str(exact_percent(text))
+
+
+def _whole_cells_yaml(text: str) -> str:
+    return str(whole_cells(text))
+
+
 def _build_limit_yaml(text: str) -> str:
     return str(build_limit(text))
 
@@ -724,6 +747,8 @@ CONVERSIONS: dict[str, Callable[[str], str]] = {
     "armor": armor,
     "minutes": _minutes_yaml,
     "percent": _percent_yaml,
+    "exact_percent": _exact_percent_yaml,
+    "whole_cells": _whole_cells_yaml,
     "count": count,
     "engineer_chance": engineer_chance,
     "yes_percent": _yes_percent_yaml,

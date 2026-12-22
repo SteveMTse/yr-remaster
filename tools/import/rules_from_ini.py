@@ -3870,6 +3870,12 @@ def _refuse_unharmed_armors(
     _store(tree, (weapon_key, "InvalidTargets"), text, current, summary)
 
 
+# The warhead of ours that leaves a weapon's radiation, which the import gives each weapon that the files
+# say leaves some (docs/design/radiation.md).
+RADIATION_WARHEAD = "Warhead@radiation"
+# The most whole cells that our layer lets a site reach (RadiationLayerInfo.MaxSpread).
+MOST_RADIATION_CELLS = 32
+
 # Two soldiers who share a cell stand at least this far apart. A blast that reaches less counts as none
 # (docs/design/blasts.md).
 _LEAST_SPREAD = 362
@@ -4199,6 +4205,10 @@ def _import_weapon(
         string_keys=string_keys,
     )
 
+    _import_radiation(
+        rules, section, warhead_name, weapon_key=weapon_key, node=node, tree=tree, summary=summary
+    )
+
     for key in _warheads_of_type(node, "Shrapnel"):
         _import_shrapnel_count(
             rules, section, warhead_node=node.nodes[key], path=(weapon_key, key), tree=tree, summary=summary
@@ -4235,6 +4245,60 @@ def _import_weapon(
     if verses is not None:
         _refuse_unharmed_armors(weapon_key, node, verses, tree=tree, summary=summary)
     _keep_warhead_type(tree, weapon_key, warhead_key, warhead_node)
+
+
+def _import_radiation(
+    rules: IniFile,
+    section: IniSection,
+    warhead_name: str,
+    *,
+    weapon_key: str,
+    node: Node,
+    tree: Tree,
+    summary: ImportSummary,
+) -> None:
+    """Give our weapon the radiation that the INI weapon leaves where it hits (D-157,
+    docs/design/radiation.md).
+
+    A weapon whose `RadLevel` is above nothing leaves that much, reaching as many whole cells as its
+    warhead's `CellSpread`: ours gets a `CreateRadiation` warhead with both. A reach of less than a cell
+    makes no site, and one beyond `MOST_RADIATION_CELLS` more than the layer counts exactly; the import
+    says so of either.
+    """
+    entry = section.get("RadLevel")
+    if entry is None:
+        return
+    summary.use(section, "RadLevel")
+    level = _converted(entry.text, CONVERSIONS["integer"], section.name, "RadLevel", summary)
+    if level is None or int(level) <= 0:
+        return
+    warhead = rules.section(warhead_name)
+    spread = None if warhead is None else warhead.get("CellSpread")
+    cells = _converted(
+        "0" if spread is None else spread.text,
+        CONVERSIONS["whole_cells"],
+        warhead_name,
+        "CellSpread",
+        summary,
+    )
+    if cells is None:
+        return
+    if int(cells) < 1:
+        summary.kept.append(
+            f"[{section.name}] RadLevel: its warhead reaches less than a cell, so {weapon_key} leaves no "
+            "radiation"
+        )
+        return
+    if int(cells) > MOST_RADIATION_CELLS:
+        summary.kept.append(
+            f"[{section.name}] RadLevel: its warhead reaches more than {MOST_RADIATION_CELLS} cells, so "
+            f"{weapon_key} leaves no radiation"
+        )
+        return
+    path = (weapon_key, RADIATION_WARHEAD)
+    _store(tree, path, "CreateRadiation", _current(node, RADIATION_WARHEAD), summary)
+    for name, value in (("Level", level), ("Spread", cells)):
+        _store(tree, (*path, name), value, _current(node, RADIATION_WARHEAD, name), summary)
 
 
 def _import_shrapnel_count(

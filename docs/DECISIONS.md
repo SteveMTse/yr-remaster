@@ -2756,6 +2756,33 @@ the first payment comes at most one delay early. A sum is paid on capture, not o
 mission's script makes, and on every capture: ModEnc says only one from a passive house, but Ares's hook of
 the owner change shows no such test, and ModEnc alone is no source (D-153).
 
+## D-157 — Radiation as the original leaves it, in whole numbers (2026-12-22, M5)
+Context: upstream's radiation is `TintedCellsLayer`, a half-life model of its own that harms soldiers only,
+and the import read none of `[Radiation]`, `RadLevel` or `ImmuneToRadiation`. Phobos's rewrite of the
+original's radiation site (`src/Ext/RadSite`, `src/Ext/Bullet/Body.cpp`), which keeps the original's
+behaviour as its default, YRpp's `RadSiteClass.h` and Ares's hooks of the same functions show the
+original's: a shot of a weapon with `RadLevel` leaves a site of that level, held to `RadLevelMax`, reaching
+its warhead's `CellSpread` in whole cells; a cell's level falls off with its distance from the site's own;
+the site lasts `RadDurationMultiple` times its level in frames and falls to nothing in even steps of
+`RadLevelDelay`; a shot on a cell with a site of the same reach adds to what is left of it and starts its
+time anew; every `RadApplicationDelay` frames each unit on a cell takes the level, held to the most, times
+`RadLevelFactor`, through `RadSiteWarhead`'s Versus. The radiation has no owner, and buildings take none.
+Decision: our own `RadiationLayer` on the world, with its count in `RadiationField`, whole numbers only;
+a `CreateRadiation` warhead that the import gives each weapon with radiation; `DamagedByRadiation` on
+soldiers, vehicles, ships and aircraft, which fires the `RadSite` weapon at the unit from the world's actor
+with the harm as its modifier. The import writes the layer's numbers, `RadSite`'s Versus, each weapon's
+warhead and the removal of `DamagedByRadiation` from the types immune to it. Upstream's tinted cells stay
+in the rules but harm nothing, and its radiation warheads are removed from the weapons the import fills; the
+nuclear missile's, which it inherits from its payload, keeps upstream's delay. A cell's distance from a site
+runs over the grid of cells, whatever the ground's height, and a site's time left falls every tick.
+Rejected: upstream's `TintedCellsLayer`, whose falloff and fading aren't the original's and which can't add
+one shot to another; a port of Phobos's code, as the layer is determinism-critical and ours counts in whole
+numbers where Phobos uses floating point (docs/design/radiation.md).
+Consequences: the harm per application can be one hit point more than the original's where its floating
+point product falls a hair short of a whole number. The original's lighting of the ground isn't read: ours
+draws a tint whose strength follows the level. Flying aircraft take none, which the sources don't show either
+way, and the desolator keeps upstream's deploy timing.
+
 ## D-190 — The original's missions are data that one interpreter plays (2026-12-19, M7)
 Context: a mission of the original is a map whose triggers, teams, scripts and houses say
 what happens, nearly all of it in numbers. PLAN's step 5 of M7 has a local model translate

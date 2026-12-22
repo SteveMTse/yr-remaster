@@ -1,0 +1,38 @@
+# The original's radiation (docs/design/radiation.md, D-157): the RadiationLayer holds the sites that weapons leave,
+# each fading evenly to nothing, and every unit that moves takes harm from the radiation under it through the RadSite
+# weapon. The import gives the layer [Radiation]'s numbers, RadSite its warhead's Versus, a CreateRadiation warhead to
+# each weapon that leaves radiation, and takes DamagedByRadiation from a type that is immune; the numbers here are
+# placeholders of ours.
+#
+# Upstream's TintedCellsLayer and DamagedByTintedCells stay, switched off and fed by no warhead, as types of upstream's
+# change or remove them by name.
+
+World:
+	RadiationLayer:
+		DurationMultiple: 7
+		LevelDelay: 37
+		LevelMax: 333
+		ApplicationDelay: 13
+		LevelFactor: 3
+
+# A unit that the temporal beam holds takes none, as the original spares one that is being erased: its frozen
+# damage multiplier takes all harm away.
+^DamagedByRadiation:
+	DamagedByTintedCells:
+		RequiresCondition: false
+	DamagedByRadiation:
+		Weapon: RadSite
+
+^Vehicle:
+	Inherits@radiation: ^DamagedByRadiation
+
+^Ship:
+	Inherits@radiation: ^DamagedByRadiation
+
+# An aircraft takes radiation where it has landed: RadSite harms only what is on the ground or the water.
+^Aircraft:
+	Inherits@radiation: ^DamagedByRadiation
+
+jumpjet:
+	DamagedByTintedCells:
+		RequiresCondition: false

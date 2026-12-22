@@ -28,3 +28,10 @@ DroneJump:
 		Damage: 10
 		Versus:
 			Heavy: 100
+
+# radiation-harmless's desolator leaves radiation that reaches seven cells: the soldiers three and five cells from it,
+# and not the legionnaire nine cells away.
+RadEruptionWeapon:
+	Warhead@radiation: CreateRadiation
+		Level: 1000
+		Spread: 7
